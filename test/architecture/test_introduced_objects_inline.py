@@ -73,6 +73,8 @@ from vultron.wire.as2.factories import (
     em_propose_embargo_activity,
     offer_case_participant_activity,
     offer_case_participant_role_activity,
+    offer_case_reference_to_case_activity,
+    offer_vulnerability_item_to_case_activity,
     rm_create_report_activity,
     rm_invite_to_case_activity,
     rm_submit_report_activity,
@@ -213,6 +215,28 @@ INTRODUCES: dict[
 #: Factories that build the object they introduce from their arguments, so
 #: there is no object to pass as an id: ``(build, the slot it travels in)``.
 BUILDS_WHAT_IT_INTRODUCES: dict[str, tuple[Callable[[], as_Activity], str]] = {
+    # A content offer introduces the Add it builds, which carries the
+    # offered record inline in turn (CM-34-001, CM-34-003).
+    "offer_vulnerability_item_to_case_activity": (
+        lambda: offer_vulnerability_item_to_case_activity(
+            _example_object("add_vulnerability_item_to_case")(),
+            target=_CASE,
+            actor=_ACTOR,
+            to=[_PEER],
+            at=authored_at(),
+        ),
+        "object",
+    ),
+    "offer_case_reference_to_case_activity": (
+        lambda: offer_case_reference_to_case_activity(
+            _example_object("add_case_reference_to_case")(),
+            target=_CASE,
+            actor=_ACTOR,
+            to=[_PEER],
+            at=authored_at(),
+        ),
+        "object",
+    ),
     "offer_case_participant_activity": (
         lambda: offer_case_participant_activity(
             _PEER, target=_CASE, actor=_ACTOR, to=[_ACTOR], at=authored_at()
@@ -291,6 +315,8 @@ _ACTOR_REF = NoIntroduction(
 #: Factories that introduce no object, and why.
 INTRODUCES_NOTHING: dict[str, NoIntroduction] = {
     "accept_actor_recommendation_activity": _answers("offer"),
+    "accept_case_content_offer_activity": _answers("offer"),
+    "reject_case_content_offer_activity": _answers("offer"),
     "reject_actor_recommendation_activity": _answers("offer"),
     "accept_case_participant_offer_activity": _answers("offer"),
     "reject_case_participant_offer_activity": _answers("offer"),

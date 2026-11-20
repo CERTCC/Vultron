@@ -249,20 +249,6 @@ print(requirement_callout(
 ))
 ```
 
-### Tracked by [#6236](https://github.com/CERTCC/Vultron/issues/6236)
-
-```python exec="true" idprefix=""
-from vultron.metadata.specs.docs_render import requirement_callout
-print(requirement_callout(
-    "CM-34-001",
-    "CM-34-003",
-    "CM-34-004",
-    "CM-34-005",
-    "CM-34-006",
-    "CM-34-009",
-))
-```
-
 ### Tracked by [#6237](https://github.com/CERTCC/Vultron/issues/6237)
 
 ```python exec="true" idprefix=""

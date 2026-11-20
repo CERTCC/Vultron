@@ -100,6 +100,13 @@ class MessageSemantics(StrEnum):
     ADD_VULNERABILITY_ITEM_TO_CASE = auto()
     ADD_CASE_REFERENCE_TO_CASE = auto()
 
+    OFFER_VULNERABILITY_ITEM_TO_CASE = auto()
+    ACCEPT_VULNERABILITY_ITEM_OFFER = auto()
+    REJECT_VULNERABILITY_ITEM_OFFER = auto()
+    OFFER_CASE_REFERENCE_TO_CASE = auto()
+    ACCEPT_CASE_REFERENCE_OFFER = auto()
+    REJECT_CASE_REFERENCE_OFFER = auto()
+
     ADD_PARTICIPANT_STATUS_TO_PARTICIPANT = auto()
 
     # reserved for activities that don't fit any of the above semantics, but we want to be able to dispatch on them anyway

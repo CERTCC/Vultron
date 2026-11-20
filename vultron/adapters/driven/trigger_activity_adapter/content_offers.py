@@ -1,0 +1,144 @@
+#!/usr/bin/env python
+
+#  Copyright (c) 2026 Carnegie Mellon University and Contributors.
+#  - see Contributors.md for a full list of Contributors
+#  - see ContributionInstructions.md for information on how you can Contribute to this project
+#  Vultron Multiparty Coordinated Vulnerability Disclosure Protocol Prototype is
+#  licensed under a MIT (SEI)-style license, please see LICENSE.md distributed
+#  with this Software or contact permission@sei.cmu.edu for full terms.
+#  Created, in part, with funding and support from the United States Government
+#  (see Acknowledgments file). This program may include and/or can make use of
+#  certain third party source code, object code, documentation and other files
+#  ("Third Party Software"). See LICENSE.md for more details.
+#  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
+#  U.S. Patent and Trademark Office by Carnegie Mellon University
+
+"""Trigger activity methods for offers of case content and their answers.
+
+Implements
+:class:`~vultron.core.ports.trigger_activity.content_offers.TriggerContentOffersPort`
+(CM-34-001, CM-34-003, CM-34-004).
+"""
+
+from datetime import datetime
+
+from vultron.adapters.received_archive import read_received_as_received
+from vultron.core.models.case_reference import CaseReference
+from vultron.core.models.vulnerability_item import VulnerabilityItem
+from vultron.core.ports.case_outbox import CaseOutboxPersistence
+from vultron.errors import VultronValidationError
+from vultron.wire.as2.factories import (
+    accept_case_content_offer_activity,
+    offer_case_reference_to_case_activity,
+    offer_vulnerability_item_to_case_activity,
+    reject_case_content_offer_activity,
+)
+from vultron.wire.as2.vocab.base.objects.activities.transitive import (
+    as_Offer,
+)
+
+from ._base import _addressing, _create_and_seal
+
+
+class _ContentOffersMixin:
+    """Trigger activity methods for offers of case content."""
+
+    _dl: CaseOutboxPersistence
+
+    def offer_vulnerability_item_to_case(
+        self,
+        item: VulnerabilityItem,
+        case_id: str,
+        actor: str,
+        to: list[str],
+        *,
+        at: datetime,
+    ) -> tuple[str, str]:
+        """Create and persist ``Offer(Add(VulnerabilityItem))`` (CM-34-001)."""
+        activity = offer_vulnerability_item_to_case_activity(
+            item, target=case_id, **_addressing(actor, to, None), at=at
+        )
+        return _create_and_seal(
+            self._dl, activity, "offer_vulnerability_item_to_case"
+        )
+
+    def offer_case_reference_to_case(
+        self,
+        reference: CaseReference,
+        case_id: str,
+        actor: str,
+        to: list[str],
+        *,
+        at: datetime,
+    ) -> tuple[str, str]:
+        """Create and persist ``Offer(Add(CaseReference))`` (CM-34-003)."""
+        activity = offer_case_reference_to_case_activity(
+            reference, target=case_id, **_addressing(actor, to, None), at=at
+        )
+        return _create_and_seal(
+            self._dl, activity, "offer_case_reference_to_case"
+        )
+
+    def _held_content_offer(self, offer_id: str) -> as_Offer:
+        """The content offer *offer_id* as this actor received it.
+
+        The answer embeds the offer as its sender sent it, parsed from the
+        body intake recorded on arrival, never a rebuild (DL-06-004).
+
+        Raises:
+            VultronNotFoundError: when no activity with *offer_id* was
+                received.
+            VultronValidationError: when the activity received under
+                *offer_id* is not an Offer.
+        """
+        held = read_received_as_received(self._dl, offer_id, "Offer")
+        if not isinstance(held, as_Offer):
+            raise VultronValidationError(
+                f"content offer '{offer_id}' is held as"
+                f" {type(held).__name__}, not as an Offer"
+            )
+        return held
+
+    def emit_accept_case_content_offer(
+        self,
+        offer_id: str,
+        case_id: str,
+        actor: str,
+        to: list[str],
+        id_: str,
+        *,
+        at: datetime,
+    ) -> tuple[str, str]:
+        """Create and persist the CASE_MANAGER's ``Accept`` of an offer."""
+        activity = accept_case_content_offer_activity(
+            self._held_content_offer(offer_id),
+            context=case_id,
+            **_addressing(actor, to, id_),
+            at=at,
+        )
+        return _create_and_seal(
+            self._dl, activity, "emit_accept_case_content_offer"
+        )
+
+    def emit_reject_case_content_offer(
+        self,
+        offer_id: str,
+        case_id: str,
+        actor: str,
+        to: list[str],
+        id_: str,
+        summary: str,
+        *,
+        at: datetime,
+    ) -> tuple[str, str]:
+        """Create and persist the CASE_MANAGER's ``Reject`` of an offer."""
+        activity = reject_case_content_offer_activity(
+            self._held_content_offer(offer_id),
+            context=case_id,
+            summary=summary,
+            **_addressing(actor, to, id_),
+            at=at,
+        )
+        return _create_and_seal(
+            self._dl, activity, "emit_reject_case_content_offer"
+        )

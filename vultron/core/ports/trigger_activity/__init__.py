@@ -47,6 +47,7 @@ from typing import Protocol
 from vultron.core.ports.received_activity_loader import ReceivedActivityLoader
 
 from .cases import TriggerCasesPort
+from .content_offers import TriggerContentOffersPort
 from .embargo import TriggerEmbargoPort
 from .fault import TriggerFaultPort
 from .invites import TriggerInvitesPort
@@ -66,6 +67,7 @@ class TriggerActivityPort(
     TriggerNotesPort,
     TriggerReportsPort,
     TriggerCasesPort,
+    TriggerContentOffersPort,
     TriggerProposalsPort,
     TriggerInvitesPort,
     TriggerParticipantsPort,

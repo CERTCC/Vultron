@@ -74,6 +74,12 @@ from .case import (
     SetStubSummaryRequest,
     SyncLogEntryRequest,
 )
+from .content_offer import (
+    AcceptCaseContentOfferRequest,
+    OfferCaseReferenceToCaseRequest,
+    OfferVulnerabilityItemToCaseRequest,
+    RejectCaseContentOfferRequest,
+)
 from .embargo import (
     AcceptEmbargoRequest,
     ProposeEmbargoRequest,
@@ -94,6 +100,10 @@ from .report import (
 )
 
 __all__ = [
+    "AcceptCaseContentOfferRequest",
+    "OfferCaseReferenceToCaseRequest",
+    "OfferVulnerabilityItemToCaseRequest",
+    "RejectCaseContentOfferRequest",
     "AcceptActorRecommendationRequest",
     "AcceptCaseInviteRequest",
     "AcceptCaseOwnershipTransferRequest",

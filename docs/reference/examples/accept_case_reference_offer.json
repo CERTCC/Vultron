@@ -1,0 +1,68 @@
+{
+  "@context": [
+    "https://www.w3.org/ns/activitystreams",
+    "https://certcc.github.io/Vultron/ns/context.jsonld",
+    "https://w3id.org/security/data-integrity/v2"
+  ],
+  "type": "Accept",
+  "id": "urn:uuid:e54656f1-e9c8-4ec5-9a69-6cbf725e510a/references/2/offer/accept",
+  "name": "https://vultron.example/case-actors/vendorco-case-actor Accept https://vultron.example/organizations/vendorco Offer https://vultron.example/organizations/vendorco Add Vendor patch to urn:uuid:e54656f1-e9c8-4ec5-9a69-6cbf725e510a",
+  "context": "urn:uuid:e54656f1-e9c8-4ec5-9a69-6cbf725e510a",
+  "inReplyTo": "urn:uuid:e54656f1-e9c8-4ec5-9a69-6cbf725e510a/references/2/offer",
+  "published": "2026-06-01T19:12:00.000000+00:00",
+  "updated": "2026-06-01T19:12:00.000000+00:00",
+  "to": [
+    "https://vultron.example/organizations/vendorco"
+  ],
+  "actor": "https://vultron.example/case-actors/vendorco-case-actor",
+  "object": {
+    "type": "Offer",
+    "id": "urn:uuid:e54656f1-e9c8-4ec5-9a69-6cbf725e510a/references/2/offer",
+    "name": "https://vultron.example/organizations/vendorco Offer https://vultron.example/organizations/vendorco Add Vendor patch to urn:uuid:e54656f1-e9c8-4ec5-9a69-6cbf725e510a",
+    "context": "urn:uuid:e54656f1-e9c8-4ec5-9a69-6cbf725e510a",
+    "published": "2026-06-01T19:12:00.000000+00:00",
+    "updated": "2026-06-01T19:12:00.000000+00:00",
+    "to": [
+      "https://vultron.example/case-actors/vendorco-case-actor"
+    ],
+    "actor": "https://vultron.example/organizations/vendorco",
+    "object": {
+      "type": "Add",
+      "id": "urn:uuid:e54656f1-e9c8-4ec5-9a69-6cbf725e510a/references/2/offered-add",
+      "name": "https://vultron.example/organizations/vendorco Add Vendor patch to urn:uuid:e54656f1-e9c8-4ec5-9a69-6cbf725e510a",
+      "context": "urn:uuid:e54656f1-e9c8-4ec5-9a69-6cbf725e510a",
+      "published": "2026-06-01T19:12:00.000000+00:00",
+      "updated": "2026-06-01T19:12:00.000000+00:00",
+      "actor": "https://vultron.example/organizations/vendorco",
+      "target": "urn:uuid:e54656f1-e9c8-4ec5-9a69-6cbf725e510a",
+      "object": {
+        "id": "urn:uuid:e54656f1-e9c8-4ec5-9a69-6cbf725e510a/references/2",
+        "type": "CaseReference",
+        "name": "Vendor patch",
+        "url": {
+          "type": "Link",
+          "href": "https://example.org/patches/widget-overflow",
+          "rel": [
+            "https://certcc.github.io/Vultron/ns/rel/patch"
+          ]
+        },
+        "context": "urn:uuid:e54656f1-e9c8-4ec5-9a69-6cbf725e510a",
+        "published": "2026-06-01T19:12:00.000000+00:00",
+        "updated": "2026-06-01T19:12:00.000000+00:00"
+      }
+    }
+  },
+  "proof": {
+    "@context": [
+      "https://www.w3.org/ns/activitystreams",
+      "https://certcc.github.io/Vultron/ns/context.jsonld",
+      "https://w3id.org/security/data-integrity/v2"
+    ],
+    "type": "DataIntegrityProof",
+    "cryptosuite": "eddsa-jcs-2022",
+    "verificationMethod": "https://vultron.example/case-actors/vendorco-case-actor#main-key",
+    "proofPurpose": "assertionMethod",
+    "created": "2026-06-01T19:12:00.000000+00:00",
+    "proofValue": "z2pA3y5ff5jVa462Aa7rtQfBqqif36PTV2cjppTwyahxMmEf6xCinnBxpMwdbSFK6AzsSTmJMDWc8YuXvHKir5VKt"
+  }
+}
