@@ -341,12 +341,130 @@ class TestDemoNotifyFixReady:
             == before
         )
 
+    @pytest.mark.spec("CM-35-005")
+    def test_the_body_s_tracking_ids_ride_on_every_hop_sent(
+        self, client_demo: TestClient, dl, actor, vendor_case
+    ):
+        """A ``tracking_ids`` list in the body is the whole set each hop
+        sends, so the CASE_MANAGER records it with the status."""
+        from vultron.core.models.participant_status import ParticipantStatus
+
+        before = {obj.id_ for obj in dl.list_objects("ParticipantStatus")}
+        tracking_ids = [
+            {"value": "SEC-1234", "tracker": "PSIRT"},
+            {"value": "48812"},
+        ]
+
+        response = client_demo.post(
+            f"/actors/{actor.id_}/demo/notify-fix-ready",
+            json={"case_id": vendor_case.id_, "tracking_ids": tracking_ids},
+        )
+
+        assert response.status_code == status.HTTP_202_ACCEPTED, response.text
+        sent = [
+            obj
+            for obj in dl.list_objects("ParticipantStatus")
+            if isinstance(obj, ParticipantStatus) and obj.id_ not in before
+        ]
+        assert len(sent) == 2
+        for hop in sent:
+            assert [
+                e.model_dump(exclude_none=True) for e in hop.tracking_ids
+            ] == tracking_ids
+
+    @pytest.mark.spec("CM-35-003")
+    def test_a_body_with_a_repeated_tracking_id_value_is_refused(
+        self, client_demo: TestClient, dl, actor, vendor_case
+    ):
+        """Two entries with one ``value`` are refused before anything is
+        sent."""
+        before = len(list(dl.list_objects("ParticipantStatus")))
+
+        response = client_demo.post(
+            f"/actors/{actor.id_}/demo/notify-fix-ready",
+            json={
+                "case_id": vendor_case.id_,
+                "tracking_ids": [
+                    {"value": "SEC-1234", "tracker": "PSIRT"},
+                    {"value": "SEC-1234", "tracker": "Engineering"},
+                ],
+            },
+        )
+
+        assert response.status_code == 422, response.text
+        assert len(list(dl.list_objects("ParticipantStatus"))) == before
+
     def test_unknown_case_returns_404(self, client_demo: TestClient, actor):
         response = client_demo.post(
             f"/actors/{actor.id_}/demo/notify-fix-ready",
             json={"case_id": "urn:uuid:no-such-case"},
         )
         assert response.status_code == status.HTTP_404_NOT_FOUND
+
+
+class TestDemoNotifyBodiesCarryTrackingIds:
+    """Each one-hop ``notify-*`` route sends the body's tracking IDs."""
+
+    @pytest.fixture
+    def ready_case(self, dl, actor):
+        """The actor is a vendor and deployer whose fix is ready."""
+        from vultron.core.models.dimensions import RmDimension, VfDimension
+        from vultron.core.states.cs import CS_vf
+        from vultron.core.states.rm import RM
+        from vultron.wire.as2.vocab.objects.case_participant import (
+            as_ParticipantStatus,
+        )
+
+        case_obj = make(
+            as_VulnerabilityCase,
+            attributed_to=CASE_OWNER_ID,
+            name="TEST-DEMO-READY-CASE",
+        )
+        participant = make(
+            as_CaseParticipant,
+            attributed_to=actor.id_,
+            context=case_obj.id_,
+            case_roles=[CVDRole.VENDOR, CVDRole.DEPLOYER],
+            participant_statuses=[
+                make(
+                    as_ParticipantStatus,
+                    attributed_to=actor.id_,
+                    context=case_obj.id_,
+                    rm=RmDimension(state=RM.ACCEPTED),
+                    vf=VfDimension(state=CS_vf.VF),
+                    cvd_role=[CVDRole.VENDOR, CVDRole.DEPLOYER],
+                )
+            ],
+        )
+        case_obj.case_participants.append(participant.id_)
+        case_obj.actor_participant_index[actor.id_] = participant.id_
+        dl.create(case_obj)
+        dl.create(participant)
+        _add_case_manager(case_obj, dl)
+        return case_obj
+
+    @pytest.mark.spec("CM-35-005")
+    @pytest.mark.parametrize(
+        "verb", ["notify-fix-deployed", "notify-published"]
+    )
+    def test_the_body_s_tracking_ids_are_the_set_sent(
+        self, client_demo: TestClient, dl, actor, ready_case, verb
+    ):
+        from vultron.core.models.participant_status import ParticipantStatus
+
+        tracking_ids = [{"value": "SEC-1234", "tracker": "PSIRT"}]
+
+        response = client_demo.post(
+            f"/actors/{actor.id_}/demo/{verb}",
+            json={"case_id": ready_case.id_, "tracking_ids": tracking_ids},
+        )
+
+        assert response.status_code == status.HTTP_202_ACCEPTED, response.text
+        sent = dl.read(response.json()["status_id"])
+        assert isinstance(sent, ParticipantStatus)
+        assert [
+            e.model_dump(exclude_none=True) for e in sent.tracking_ids
+        ] == tracking_ids
 
 
 # ---------------------------------------------------------------------------

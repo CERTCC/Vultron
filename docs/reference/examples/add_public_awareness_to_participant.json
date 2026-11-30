@@ -24,6 +24,7 @@
     "cvdRole": [
       "REPORTER"
     ],
+    "trackingIds": [],
     "caseStatus": {
       "id": "https://vultron.example/cases/1/status/5",
       "type": "CaseStatus",
@@ -45,6 +46,6 @@
     "verificationMethod": "https://vultron.example/organizations/finder#main-key",
     "proofPurpose": "assertionMethod",
     "created": "2026-06-01T19:12:00.000000+00:00",
-    "proofValue": "z2K1VgzDW22uFMggwEY2NtmSHJ3ndbZ2197krE76YfRCDiC1pfGt2iuqQbTyLiq9uxMLtd1FzwduGXqbFnPxqrD2V"
+    "proofValue": "z3HFcRvRqsdF7iTWdADGnFoueureJHjxTHqhkm88BMdJNjwZksBeCtHjJEgq4hQ8AbfWKmCdhHaCXhQULjD6M4z1j"
   }
 }

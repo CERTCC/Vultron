@@ -72,50 +72,53 @@ class TestCaseStatusContextField(unittest.TestCase):
         assert "must be a non-empty string" in str(exc_info.value)
 
 
-class TestParticipantStatusTrackingIdField(unittest.TestCase):
-    """Tests for as_ParticipantStatus.tracking_id empty-string validation (CS-08-001)."""
+class TestParticipantStatusTrackingIdsField(unittest.TestCase):
+    """as_ParticipantStatus.tracking_ids entries are non-empty (CS-08-001)."""
 
-    def test_tracking_id_none_accepted(self):
-        """tracking_id=None is valid (optional field)."""
-        ps = make(
+    def _status(self, *entries: dict[str, str]) -> as_ParticipantStatus:
+        return make(
             as_ParticipantStatus,
             attributed_to=ACTOR_ID,
             context=CASE_ID,
-            tracking_id=None,
+            tracking_ids=list(entries),
         )
-        self.assertIsNone(ps.tracking_id)
 
-    def test_tracking_id_non_empty_accepted(self):
-        """tracking_id with a non-empty string is valid."""
+    def test_no_tracking_ids_is_an_empty_set(self):
+        """A status built with none holds an empty list (CM-35-001)."""
         ps = make(
-            as_ParticipantStatus,
-            attributed_to=ACTOR_ID,
-            context=CASE_ID,
-            tracking_id="TICKET-123",
+            as_ParticipantStatus, attributed_to=ACTOR_ID, context=CASE_ID
         )
-        self.assertEqual("TICKET-123", ps.tracking_id)
+        self.assertEqual([], ps.tracking_ids)
 
-    def test_tracking_id_empty_string_rejected(self):
-        """tracking_id must not be an empty string (CS-08-001)."""
-        with pytest.raises(ValidationError) as exc_info:
-            make(
-                as_ParticipantStatus,
-                attributed_to=ACTOR_ID,
-                context=CASE_ID,
-                tracking_id="",
-            )
-        assert "must be a non-empty string" in str(exc_info.value)
+    def test_an_entry_without_a_tracker_is_accepted(self):
+        """``tracker`` is optional (CM-35-001)."""
+        (entry,) = self._status({"value": "TICKET-123"}).tracking_ids
+        self.assertEqual(("TICKET-123", None), (entry.value, entry.tracker))
 
-    def test_tracking_id_whitespace_only_rejected(self):
-        """tracking_id must not be whitespace-only (CS-08-001)."""
-        with pytest.raises(ValidationError) as exc_info:
-            make(
-                as_ParticipantStatus,
-                attributed_to=ACTOR_ID,
-                context=CASE_ID,
-                tracking_id="   ",
-            )
-        assert "must be a non-empty string" in str(exc_info.value)
+    def test_a_blank_value_or_tracker_is_rejected(self):
+        """Neither field may be empty or whitespace-only (CS-08-001)."""
+        for entry in (
+            {"value": ""},
+            {"value": "   "},
+            {"value": "TICKET-123", "tracker": ""},
+            {"value": "TICKET-123", "tracker": "   "},
+        ):
+            with self.subTest(entry=entry):
+                with pytest.raises(ValidationError) as exc_info:
+                    self._status(entry)
+                assert "must be a non-empty string" in str(exc_info.value)
+
+    def test_the_retired_single_tracking_id_is_refused(self):
+        """``tracking_id`` is gone, with no backward compatibility (CM-35)."""
+        for key in ("tracking_id", "trackingId"):
+            with self.subTest(key=key):
+                with pytest.raises(ValidationError, match=key):
+                    make(
+                        as_ParticipantStatus,
+                        attributed_to=ACTOR_ID,
+                        context=CASE_ID,
+                        **{key: "TICKET-123"},
+                    )
 
 
 class TestAs2RoundTripPreservesPublished(unittest.TestCase):

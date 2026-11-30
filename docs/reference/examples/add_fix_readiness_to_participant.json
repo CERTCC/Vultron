@@ -25,6 +25,7 @@
     "cvdRole": [
       "VENDOR"
     ],
+    "trackingIds": [],
     "caseStatus": {
       "id": "https://vultron.example/cases/1/status/1",
       "type": "CaseStatus",
@@ -46,6 +47,6 @@
     "verificationMethod": "https://vultron.example/organizations/vendor#main-key",
     "proofPurpose": "assertionMethod",
     "created": "2026-06-01T19:12:00.000000+00:00",
-    "proofValue": "z6NE2YLEt3svSJx5hx7uxpDxB9FV4YvYYuyZueZpB9s54ikUBP7BhrqwR15it63UNSCw3fsWL89Pi4muYL85coUX"
+    "proofValue": "z3pB1nh8g9AhJ6zCHHdB2NC9Gto9rsfWEmQm4Jh6rSkNETjNk8psZiK7E7rVqaDAdyVSqy7ZB5RVKFGJ7RCgJ6Nzq"
   }
 }
