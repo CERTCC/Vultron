@@ -118,15 +118,14 @@ the last one writes what it carries:
    it" scan (`case_is_announced`, `recorded_stub_invites`, #4866). Not its inline
    objects: a stored inline object *is* the receiver's record, so a stored case is a
    replica whose trust check trusts the sender's own snapshot (PCR-03-004, #4674).
-2. **Routing reads through a staging store.** The routed activity is rebuilt by the
-   store's read pipeline, which is what turns the parsed graph into the shape the
-   patterns match, so the activity's row and its inline objects are staged in
-   `InlineObjectStaging` (`vultron/adapters/inbox_staging/staging.py`): an
-   in-memory store read after the receiver's own store for every other id, and
-   emptied around each use. Without the staged object the activity's `object_`
-   stays a bare id, which no pattern's object type accepts (SE-01-006), so an
-   activity whose sender carried its object inline would be read as
-   `UNKNOWN_UNRESOLVABLE_OBJECT`.
+2. **Routing acts on the message as sent** (ADR-0221). The routed activity is the
+   parsed one, with each inline object as its sender sent it; only references are
+   resolved against the receiver's store (`resolve_received_references`, called by
+   `InboxHolding` in `vultron/adapters/inbox_holding/holding.py`): a bare id, and a
+   typed reference whose held object is of the type it names (MV-10-011). Reason:
+   a store read merges what the sender said with what the receiver holds, so a held
+   copy silently replaces a carried status or type (#6625, #6632). A guard that needs
+   the receiver's record reads it by id (HP-08-006).
 3. **The handler writes the core record, after its guards** (CLP-10-039). Once the
    door guards admit the message, intake records the received body as a `HELD`
    `ReceivedActivityRecord` under the receiver's key (CLP-10-010, CLP-10-017), and an

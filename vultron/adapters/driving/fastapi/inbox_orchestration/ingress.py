@@ -1,4 +1,4 @@
-"""Inbox ingress adapter: parse (wire) and rehydrate (staged) one delivery.
+"""Inbox ingress adapter: parse one delivery and route it as received.
 
 :class:`FastAPIIngressAdapter` implements the
 :mod:`vultron.core.behaviors.inbox` ingress protocol, with the helpers that
@@ -24,9 +24,7 @@ from dataclasses import dataclass
 from typing import Literal, cast
 
 from vultron.adapters.driving.fastapi.verified_proofs import VerifiedProofs
-from vultron.adapters.inbox_staging import (
-    InlineObjectStaging,
-)
+from vultron.adapters.inbox_holding import InboxHolding
 from vultron.core.models.received_body import received_body_digest
 from vultron.core.ports.case_persistence import CasePersistence
 from vultron.core.ports.datalayer import DataLayer
@@ -34,38 +32,19 @@ from vultron.core.services.received_activity import held_received_record
 from vultron.errors import VultronReusedActivityIdError, VultronWiringError
 from vultron.wire.as2.errors import VultronParseError
 from vultron.wire.as2.parser import parse_activity as _parse_activity
-from vultron.wire.as2.typed_reference import as_TypedReference
 from vultron.wire.as2.vocab.base.objects.activities.base import as_Activity
 
 logger = logging.getLogger(__name__)
 
 
-def _is_inline_ledger_entry_add(activity: as_Activity) -> bool:
-    """Return True for an ``Add`` carrying an inline ``CaseLedgerEntry``.
-
-    Used to select the in-memory rehydration path that does not depend on the
-    entry being pre-stored (SYNC-13-002/003).  Detected structurally via the
-    inline object's ``type_`` so no domain import is needed here.  A typed
-    reference to an entry carries no entry (MV-10-011), so it takes the staged
-    path, where rehydration reads the held entry or leaves its bare id.
-    """
-    if getattr(activity, "type_", None) != "Add":
-        return False
-    nested = getattr(activity, "object_", None)
-    if isinstance(nested, as_TypedReference):
-        return False
-    return getattr(nested, "type_", None) == "CaseLedgerEntry"
-
-
 def _carry_received_evidence(
     artifact: as_Activity, routing_copy: as_Activity
 ) -> as_Activity:
-    """Give the hydrated routing copy (B) its artifact's (A) received evidence.
+    """Give the routing copy (B) its artifact's (A) received evidence.
 
-    The rebuild reads B back through the store's read pipeline, which never
-    keeps the body, so without this the evidence sealed at parse would stop at
-    the first pipeline step and core would only ever see the rebuilt form
-    (VM-08-002, ISSUE-3584).
+    B is the copy references are resolved on, and it starts with no evidence
+    (:meth:`~as_Activity.unsealed_copy`), so without this the evidence sealed
+    at parse would stop at the first pipeline step (VM-08-002, ISSUE-3584).
     The evidence is the artifact's; B only carries it, which is why the text is
     copied rather than re-derived from B.
     """
@@ -161,26 +140,27 @@ class FastAPIIngressAdapter:
     records the activity under the receiver's key once it is routed and its
     doors admit it.
 
-    ``rehydrate`` rebuilds the parsed activity with it and its inline objects
-    staged in a throwaway store (:mod:`.inbox_staging`).  A redelivery is
+    ``rehydrate`` routes the parsed activity as received: its references
+    resolved, its inline objects as sent (ADR-0221, :mod:`.inbox_holding`).
+    A redelivery is
     detected there, from what the receiver holds under a key it derives from
     the activity id (IE-10-001): one ``ReceivedActivityRecord``, whose stage
     says whether a replay is still owed for it (ADR-0154).
 
     Args:
-        dl: The receiving actor's own DataLayer, read to rebuild the activity.
-        staging: The inbox run's inline-object staging, shared with its queue
-            port so a deferred delivery is held whole for replay.
+        dl: The receiving actor's own DataLayer, read to resolve references.
+        holding: The inbox run's holding, shared with its queue port so a
+            deferred delivery is held whole for replay.
     """
 
     def __init__(
         self,
         dl: DataLayer,
-        staging: InlineObjectStaging | None = None,
+        holding: InboxHolding | None = None,
         verified_proofs: VerifiedProofs | None = None,
     ) -> None:
         self._dl = dl
-        self._staging = staging or InlineObjectStaging(dl)
+        self._holding = holding or InboxHolding(dl)
         self._verified = verified_proofs or VerifiedProofs()
 
     def parse(self, payload: object) -> as_Activity | None:
@@ -218,16 +198,14 @@ class FastAPIIngressAdapter:
         return activity
 
     def rehydrate(self, activity: as_Activity) -> as_Activity:
-        """Resolve nested object references for the activity.
+        """Route *activity* as received, with its references resolved.
 
-        For most activities this stages the parsed activity's row and its
-        inline objects in a throwaway store and reads the activity back by id
-        through the canonical DataLayer pipeline (``_from_row`` → field
-        expansion → semantic coercion).  The staging store reads through to
-        the receiver's own store for every other id, so an object the
-        receiver already holds is the one routing sees
-        (:class:`~.inbox_staging.InlineObjectStaging`).  Nothing staged
-        reaches the receiver's store (DL-06-006, IO-03-004).
+        The routed copy is the parsed activity with each inline object as its
+        sender sent it: a bare id or a typed reference is resolved from the
+        receiver's store, and nothing the receiver holds replaces an inline
+        object (ADR-0221, MV-10-011).  A guard that needs the receiver's
+        record reads it by id.  Nothing is written to the receiver's store
+        (DL-06-006, IO-03-004).
 
         When the receiver already holds the activity id, under a key it
         derives from it, this delivery's sealed body is compared with the
@@ -256,32 +234,7 @@ class FastAPIIngressAdapter:
 
         Production deliveries always carry a sealed body, and a held record
         always holds one, so meeting either side without one is a wiring
-        fault (ARCH-15-001), as is a held copy that does not rebuild: it is
-        the same text as this delivery's.
-
-        An ``Add(CaseLedgerEntry)`` is the exception to the staged
-        rebuild: per SYNC-13-002 the inline entry is deliberately NOT staged,
-        so a by-ID re-read would collapse ``object_`` to a bare ID string and
-        mis-route the message (SYNC-13-004).  For that case the already-typed
-        in-memory activity is hydrated in place (:meth:`DataLayer.hydrate`
-        expands any scalar/list ID references) and returned, so routing sees
-        the typed ``CaseLedgerEntry`` without the adapter ever writing the
-        ledger.
-
-        The same hazard bit ``Create(CaseProposal)``, which inlines the
-        vulnerability report inside the proposal (CP-01-004): the report was never
-        staged, so the by-ID re-read collapsed it and the receiver had no report
-        (#2482). That is fixed neither here nor at ingress, but in *storage*: the
-        proposal declares ``object_`` in ``inline_required_refs``, so persistence
-        keeps the report inline instead of dehydrating it to an id that nothing
-        could resolve. The re-read is correct once the staged row is faithful to
-        what the sender inlined.
-
-        Resist adding activity types to the exception above. An in-place hydration
-        skips the wire→core normalisation the by-ID path performs, so routing
-        downstream sees `as_`-prefixed types and fails with "Expected
-        VulnerabilityCase, got as_VulnerabilityCase". Fix what the store keeps, not
-        the read.
+        fault (ARCH-15-001).
         """
         held = self._held_body(activity.id_)
         if isinstance(held, _HeldStub):
@@ -297,32 +250,21 @@ class FastAPIIngressAdapter:
                 activity, received_body_digest(held.body), held.kind
             )
 
-        if _is_inline_ledger_entry_add(activity):
-            # A repeat entry is the SYNC-12-003 already-stored gate's to
-            # answer, not this adapter's (SYNC-13-004).  The inbox may still
-            # defer it, so the staging keeps it to hold for the replay.
-            self._staging.note_routed_in_place(activity)
+        if held is None:
             return _carry_received_evidence(
-                activity, self._hydrate_in_place(activity)
+                activity, self._holding.rehydrate_parsed(activity)
             )
 
-        if held is None:
-            result = self._staging.rehydrate_parsed(activity)
-            if result is None:
-                return activity
-            return _carry_received_evidence(activity, result)
-
         routed = (
-            self._staging.rehydrate_held(activity.id_)
+            self._holding.rehydrate_held(activity.id_)
             if held.kind == "awaiting_replay"
-            else self._staging.rehydrate_archived(activity.id_)
+            else self._holding.rehydrate_archived(activity.id_)
         )
         if routed is None:
-            # The held copy is this delivery's own text, so this body would
-            # not rebuild either.
+            # The held record was read a moment ago in the same run.
             raise VultronWiringError(
                 f"redelivered activity '{activity.id_}' is held"
-                f" ({held.kind}) but its held copy does not rebuild"
+                f" ({held.kind}) but its held copy could not be read"
             )
         self._log_redelivery(activity, held.kind)
         return routed
@@ -386,18 +328,3 @@ class FastAPIIngressAdapter:
             kind,
             evidence,
         )
-
-    def _hydrate_in_place(self, activity: as_Activity) -> as_Activity:
-        """Expand reference fields on the *parsed* activity, without a re-read."""
-        try:
-            hydrated = self._dl.hydrate(activity)
-        except Exception as exc:  # noqa: BLE001  # ruff-baseline #3326  # pragma: no cover - defensive
-            logger.warning(
-                "FastAPIIngressAdapter.rehydrate: hydrate failed (%s);"
-                " returning parsed activity unchanged.",
-                exc,
-            )
-            return activity
-        if isinstance(hydrated, as_Activity):
-            return hydrated
-        return activity

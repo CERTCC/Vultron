@@ -45,7 +45,7 @@ from vultron.adapters.driven.http_object_fetch import (
     parse_fetched_object,
 )
 from vultron.adapters.driven.inbox_replay_adapter import InboxReplayAdapter
-from vultron.adapters.inbox_staging import InlineObjectStaging
+from vultron.adapters.inbox_holding import InboxHolding
 from vultron.core.models.activity import VultronActivity
 from vultron.core.models.base import CoreObject
 from vultron.core.models.events import VultronEvent
@@ -84,7 +84,7 @@ class FastAPIDereferencePort:
         actor_dl: The receiving actor's DataLayer, which holds the fetch
             records and the held activities.
         actor_id: Canonical URI of the receiving actor.
-        staging: The inbox run's inline-object staging, which holds a
+        holding: The inbox run's holding, which holds a
             waiting activity for its replay.
     """
 
@@ -92,11 +92,11 @@ class FastAPIDereferencePort:
         self,
         actor_dl: DataLayer,
         actor_id: str,
-        staging: InlineObjectStaging,
+        holding: InboxHolding,
     ) -> None:
         self._dl = actor_dl
         self._actor_id = actor_id
-        self._staging = staging
+        self._holding = holding
 
     def references_to_fetch(
         self, event: VultronEvent, context_id: str | None
@@ -126,7 +126,7 @@ class FastAPIDereferencePort:
         *at*, its arrival stamp, for the replay (ADR-0176).
         """
         with self._dl.transaction():
-            self._staging.hold_for_replay(activity_id, received_at=at)
+            self._holding.hold_for_replay(activity_id, received_at=at)
             for reference in references:
                 record = _fetch_record(
                     self._dl, reference.object_id

@@ -37,6 +37,7 @@ from vultron.adapters.driven.datalayer_sqlite.engine import (
     dispose_actor_engines,
     get_actor_engine,
     reset_store_claimants,
+    scratch_memory_url,
 )
 
 
@@ -376,3 +377,22 @@ class TestDisposeActorEngines:
         before = dict(_ENGINES)
         dispose_actor_engines("sqlite:///:memory:", "…/actors/disp-absent")
         assert before == _ENGINES
+
+
+def test_a_scratch_store_never_shares_an_actor_store_name():
+    """A slug never contains ``~``, so no actor resolves to a scratch name."""
+    scratch = actor_db_url(
+        scratch_memory_url("sqlite:///:memory:", "rebuild"), "x"
+    )
+    lookalike = actor_db_url("sqlite:///:memory:", "rebuild-x")
+
+    assert scratch != lookalike
+    assert scratch.startswith("sqlite:///file:vultron-")
+
+
+def test_a_scratch_store_of_a_file_deployment_is_in_memory():
+    url = scratch_memory_url("sqlite:////data/mydb.sqlite", "rebuild")
+
+    assert url == (
+        "sqlite:///file:mydb-~rebuild?mode=memory&cache=shared&uri=true"
+    )

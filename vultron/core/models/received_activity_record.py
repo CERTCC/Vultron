@@ -221,12 +221,6 @@ class ReceivedActivityRecord(CoreRecord):
             save, beside the body, and kept by every later one through the
             archive.  A receipt stub keeps none: a refused message was not
             accepted (SIG-03-005).
-        replay_rows_json: The storage rows staged from the activity's inline
-            objects, which the replay stages again for routing (IO-03-009).
-            Rows (``id_``, ``type_``, ``data_``), not domain objects, so no
-            read by an object's own id ever reaches them, and held as one
-            JSON string because storage normalises the keys of a nested
-            mapping (``id_`` to ``id``).
     """
 
     type_: Literal["ReceivedActivityRecord"] = Field(  # type: ignore[assignment]
@@ -297,13 +291,6 @@ class ReceivedActivityRecord(CoreRecord):
         description=(
             "The proofs the inbox verified on the delivery and the key each"
             " verified against, as fetched (SIG-03-004)"
-        ),
-    )
-    replay_rows_json: NonEmptyString = Field(
-        default="[]",
-        description=(
-            "JSON array of the storage rows (id_, type_, data_) staged from"
-            " the activity's inline objects"
         ),
     )
 

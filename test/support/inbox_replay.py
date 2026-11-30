@@ -32,7 +32,7 @@ from typing import Any, cast
 from test.support.act_clock import ACT_AT
 from test.support.objects import authored_at, with_times
 from test.support.received import delivered_body, received_event
-from vultron.adapters.inbox_staging import InlineObjectStaging
+from vultron.adapters.inbox_holding import InboxHolding
 from vultron.core.models._helpers import now_utc
 from vultron.core.models.case_ledger_entry import CaseLedgerEntry
 from vultron.core.models.events.sync import AddLogEntryReceivedEvent
@@ -101,7 +101,7 @@ def replayed_event(
     carries the first delivery's received evidence (VM-08-008); the held
     record is released.
     """
-    activity = InlineObjectStaging(dl).rehydrate_deferred(activity_id)
+    activity = InboxHolding(dl).rehydrate_deferred(activity_id)
     assert activity is not None, f"nothing holds {activity_id}"
     event = cast(AddLogEntryReceivedEvent, extract_event(activity))
     return event.model_copy(update={"receiving_actor_id": receiving_actor_id})
@@ -178,9 +178,9 @@ def hold_activity(
     """
     if activity.received_evidence_json is None:
         activity = parse_activity(delivered_body(activity))
-    staging = InlineObjectStaging(dl)
-    staging.rehydrate_parsed(activity)
-    return staging.hold_for_replay(
+    holding = InboxHolding(dl)
+    holding.rehydrate_parsed(activity)
+    return holding.hold_for_replay(
         activity.id_,
         received_at=now_utc() if received_at is None else received_at,
     )

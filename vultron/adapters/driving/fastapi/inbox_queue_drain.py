@@ -34,7 +34,7 @@ import logging
 from datetime import datetime
 from typing import Any, cast
 
-from vultron.adapters.inbox_staging import InlineObjectStaging
+from vultron.adapters.inbox_holding import InboxHolding
 from vultron.adapters.outbox_dead_letter import RetryStore
 from vultron.config.actor import ActorConfig
 from vultron.core.behaviors.inbox import (
@@ -171,7 +171,7 @@ class StoredActivityIngressAdapter:
 
     Args:
         dl: The receiving actor's own DataLayer, which holds the records.
-        staging: The inbox run's inline-object staging, which holds each
+        holding: The inbox run's holding, which holds each
             deferred activity for its replay.
         attempt: When given, the rebuild and any raise are recorded on it,
             so the queue drain can retry the item (IE-06-004).
@@ -180,11 +180,11 @@ class StoredActivityIngressAdapter:
     def __init__(
         self,
         dl: DataLayer,
-        staging: InlineObjectStaging | None = None,
+        holding: InboxHolding | None = None,
         attempt: ReplayAttempt | None = None,
     ) -> None:
         self._dl = dl
-        self._staging = staging or InlineObjectStaging(dl)
+        self._holding = holding or InboxHolding(dl)
         self._attempt = attempt
 
     def parse(
@@ -204,8 +204,8 @@ class StoredActivityIngressAdapter:
             return None
 
         try:
-            # ``None`` when nothing is held; the staging logs why.
-            activity = self._staging.rehydrate_deferred(activity_id)
+            # ``None`` when nothing is held; the holding logs why.
+            activity = self._holding.rehydrate_deferred(activity_id)
         except Exception as exc:
             # Recorded for the queue drain's retry decision, then re-raised:
             # ``ParsePayloadNode`` still rejects the attempt (IE-06-004).
@@ -305,7 +305,7 @@ def _retry_or_dead_letter(
     queue_dl: DataLayer,
     retry: RetryStore,
     max_attempts: int,
-    staging: InlineObjectStaging,
+    holding: InboxHolding,
     received_at: datetime,
 ) -> bool:
     """Count a failed attempt; dead-letter on exhaustion, re-queue otherwise.
@@ -322,7 +322,7 @@ def _retry_or_dead_letter(
             letters.
         max_attempts: Maximum cumulative attempts before dead-lettering
             (``AppConfig.max_inbox_retry_attempts``).
-        staging: The staging whose rebuild released the item's record; a
+        holding: The holding whose rebuild released the item's record; a
             re-queued item is held again through it, or the retry would find
             nothing to rebuild (DL-06-006).
         received_at: The item's arrival stamp, which the record held again
@@ -336,7 +336,7 @@ def _retry_or_dead_letter(
     total = retry.get_inbox_attempt_count(item_id) + 1
     # The rebuild released the record, and the retry, or an operator reading
     # the dead letter, needs the activity it held (DL-06-006).
-    staging.hold_again(item_id, received_at=received_at)
+    holding.hold_again(item_id, received_at=received_at)
     if total >= max_attempts:
         retry.inbox_dead_letter_append(
             item_id,
@@ -371,7 +371,7 @@ def drain_inbox_queue(
     actor_id: str,
     dispatch: DispatchAdapter,
     queue: PendingCaseQueuePort,
-    staging: InlineObjectStaging,
+    holding: InboxHolding,
     actor_config: ActorConfig | None,
     max_attempts: int,
     dereference: ObjectDereferencePort | None = None,
@@ -412,7 +412,7 @@ def drain_inbox_queue(
         actor_id: Canonical URI of the receiving actor.
         dispatch: The delivery's dispatch adapter, wrapped for each replay.
         queue: The pending-case queue port.
-        staging: The inbox run's staging, which holds each item for replay.
+        holding: The inbox run's holding, which holds each item for replay.
         actor_config: The receiving actor's configuration, or ``None``.
         max_attempts: ``AppConfig.max_inbox_retry_attempts``.
         dereference: The fetch-and-defer port; a replayed item that still
@@ -423,7 +423,7 @@ def drain_inbox_queue(
     """
     attempt = ReplayAttempt()
     ingress = StoredActivityIngressAdapter(
-        dl=actor_dl, staging=staging, attempt=attempt
+        dl=actor_dl, holding=holding, attempt=attempt
     )
     replay_dispatch = ReplayDispatchAdapter(dispatch, attempt, actor_dl)
     # SqliteDataLayer satisfies RetryStore structurally, as for the outbox.
@@ -440,7 +440,7 @@ def drain_inbox_queue(
             item_id = actor_dl.inbox_pop()
             if item_id is None:
                 break
-            held = staging.held(item_id)
+            held = holding.held(item_id)
             if held is None:
                 # Nothing to rebuild and no arrival stamp to run at: the
                 # item is refused as a rebuild that found nothing is.
@@ -485,7 +485,7 @@ def drain_inbox_queue(
                     actor_dl,
                     retry,
                     max_attempts,
-                    staging,
+                    holding,
                     held.received_at,
                 ):
                     replay_dispatch.send_held_fault()

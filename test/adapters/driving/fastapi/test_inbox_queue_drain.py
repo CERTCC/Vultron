@@ -44,7 +44,7 @@ from vultron.adapters.driving.fastapi.inbox_orchestration import (
     ports,
 )
 from vultron.adapters.driving.fastapi.inbox_queue_drain import log_if_rejected
-from vultron.adapters.inbox_staging import InlineObjectStaging
+from vultron.adapters.inbox_holding import InboxHolding
 from vultron.adapters.outbox_sealed_body import read_sealed_body_dict
 from vultron.core.behaviors.inbox import InboxOutcome, InboxOutcomeStatus
 from vultron.core.models._helpers import now_utc
@@ -171,10 +171,10 @@ def _run(dl: SqliteDataLayer, dispatcher: Mock) -> None:
 
 
 def _rebuild_raises(monkeypatch: pytest.MonkeyPatch, error: Exception) -> None:
-    def _raise(self: InlineObjectStaging, _pending: Any) -> Any:
+    def _raise(self: InboxHolding, _pending: Any) -> Any:
         raise error
 
-    monkeypatch.setattr(InlineObjectStaging, "_rebuild_from", _raise)
+    monkeypatch.setattr(InboxHolding, "_route_from", _raise)
 
 
 def _logged(caplog: pytest.LogCaptureFixture, *parts: str) -> bool:
@@ -260,7 +260,7 @@ def test_a_dead_lettered_item_stays_held(
 
     _run(dl, _dispatcher(_raises))
 
-    assert InlineObjectStaging(dl).held(item.id_) is not None
+    assert InboxHolding(dl).held(item.id_) is not None
     assert dl.read(item.id_) is None
 
 
@@ -418,7 +418,7 @@ def test_a_replay_rejected_before_dispatch_is_not_lost(
     (entry,) = dl.inbox_dead_letter_list()
     assert entry.activity_id == item.id_
     assert "extraction failed" in entry.last_error
-    assert InlineObjectStaging(dl).held(item.id_) is not None
+    assert InboxHolding(dl).held(item.id_) is not None
 
 
 def test_a_rejection_with_no_reason_is_still_a_failure() -> None:
@@ -543,7 +543,7 @@ def test_the_queue_port_queues_nothing_when_the_hold_fails(
     queue = ports.FastAPIQueuePort(
         dl=dl,
         actor_dl=dl,
-        staging=InlineObjectStaging(dl),
+        holding=InboxHolding(dl),
     )
 
     with pytest.raises(VultronWiringError):
@@ -588,7 +588,7 @@ def _writes_then(dl: SqliteDataLayer, error: BaseException) -> Callable:
 def _assert_untouched(dl: SqliteDataLayer, item: as_Activity, count: int):
     """The four IE-06-005 facts after an interrupted attempt."""
     assert dl.inbox_list() == [item.id_], "the id is still queued"
-    assert InlineObjectStaging(dl).held(item.id_) is not None, "still held"
+    assert InboxHolding(dl).held(item.id_) is not None, "still held"
     assert dl.get_inbox_attempt_count(item.id_) == count, "count unchanged"
     assert dl.read(_ACT_WRITE) is None, "nothing the act wrote is kept"
     assert dl.inbox_dead_letter_list() == []
@@ -653,7 +653,7 @@ def test_an_interrupted_attempt_is_replayed_by_the_next_drain(
 
     dispatcher.dispatch.assert_called_once()
     assert dl.inbox_list() == []
-    assert InlineObjectStaging(dl).held(item.id_) is None
+    assert InboxHolding(dl).held(item.id_) is None
 
 
 def _serve_once(

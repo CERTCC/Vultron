@@ -1031,7 +1031,7 @@ groups:
       under the proposal-derived id, a `Create` and a stub `Invite` whose `actor` names
       the receiver), asserting `case_is_announced`, `announced_case_id`,
       `find_case_create_sent_by` and `recorded_stub_invites` do not count it; all pass.
-      `test/adapters/driving/fastapi/test_inbox_staging.py` asserts a deferred
+      `test/adapters/driving/fastapi/test_inbox_holding.py` asserts a deferred
       activity is held only in its own `ReceivedActivityRecord` and that no row under
       the sender's id is replayed. For the received-side trees, the
       `Invite(EmbargoEvent)`, `Offer(VulnerabilityReport)` and ownership-transfer

@@ -62,8 +62,8 @@ from vultron.adapters.driven.wire_render.as2 import As2WireRenderAdapter
 from vultron.adapters.driving.fastapi.inbox_orchestration import (
     FastAPIReceivedOutcomePort,
 )
-from vultron.adapters.inbox_staging import (
-    InlineObjectStaging,
+from vultron.adapters.inbox_holding import (
+    InboxHolding,
 )
 from vultron.adapters.received_archive import (
     load_received_view,
@@ -582,18 +582,18 @@ def hold_deferred(
     ``ReceivedActivityRecord`` is in the ``HELD`` stage and owes a replay,
     under the receiver's key (DL-06-006, IO-03-009, ADR-0154).  *activity* is
     delivered as a sender would send it: its body is parsed, staged and held
-    through the inbox's own staging.  *awaiting_case_id* names the case it
+    through the inbox's own holding.  *awaiting_case_id* names the case it
     waits on, when the test needs the wait to be findable by case.  The
     body is signed by its author, as :func:`body_of` signs an archived one,
     so a signed resend matches the held body (IE-10-001).
     """
     parsed = parse_activity(delivered_body(activity))
-    staging = InlineObjectStaging(dl)
-    staging.rehydrate_parsed(parsed)
-    staging.hold_for_replay(
+    holding = InboxHolding(dl)
+    holding.rehydrate_parsed(parsed)
+    holding.hold_for_replay(
         parsed.id_, awaiting_case_id=awaiting_case_id, received_at=now_utc()
     )
-    held = staging.held(parsed.id_)
+    held = holding.held(parsed.id_)
     if held is None:
         raise AssertionError(f"{parsed.id_!r} was not held for replay")
     return held

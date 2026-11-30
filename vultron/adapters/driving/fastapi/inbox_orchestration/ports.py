@@ -31,8 +31,8 @@ from vultron.adapters.driving.fastapi.inbox_pending_queue import (
     _queue_pending_case_activity,
     _replay_pending_case_activities,
 )
-from vultron.adapters.inbox_staging import (
-    InlineObjectStaging,
+from vultron.adapters.inbox_holding import (
+    InboxHolding,
 )
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.events import VultronEvent
@@ -98,7 +98,7 @@ class FastAPIQueuePort:
     Args:
         dl: Shared DataLayer, for case reads.
         actor_dl: Actor-scoped DataLayer for queue management.
-        staging: The inbox run's inline-object staging; a deferred activity's
+        holding: The inbox run's holding; a deferred activity's
             staged inline objects are held through it for the replay.
     """
 
@@ -106,11 +106,11 @@ class FastAPIQueuePort:
         self,
         dl: DataLayer,
         actor_dl: DataLayer,
-        staging: InlineObjectStaging | None = None,
+        holding: InboxHolding | None = None,
     ) -> None:
         self._dl = dl
         self._actor_dl = cast(DataLayer, actor_dl)
-        self._staging = staging or InlineObjectStaging(actor_dl)
+        self._holding = holding or InboxHolding(actor_dl)
 
     def is_case_known(self, case_id: str) -> bool:
         """Return ``True`` if the case replica is locally available."""
@@ -126,9 +126,9 @@ class FastAPIQueuePort:
     ) -> None:
         """Persist *activity_id* in the deferred queue for *case_id*.
 
-        The activity is held whole with its staged inline objects, because
-        the replay rebuilds it after this delivery's staging is gone, and the
-        receiver keeps no copy under its id (DL-06-006).  It is held before
+        The activity is held whole, as its sealed body, because the replay
+        parses it again after this delivery's run is over, and the receiver
+        keeps no copy under its id (DL-06-006).  It is held before
         it is queued, so a failed hold queues nothing.  The hold is what
         records the wait: the held record names *case_id* it waits on, and
         the per-case record only opens the expiry window (ADR-0154).  Both
@@ -138,7 +138,7 @@ class FastAPIQueuePort:
         # the waiting, so only a reading taken first tells a first arrival
         # from a redelivery of the only waiter (CBT-03-003).
         window_already_open = _case_window_is_open(self._actor_dl, case_id)
-        self._staging.hold_for_replay(
+        self._holding.hold_for_replay(
             activity_id, received_at=at, awaiting_case_id=case_id
         )
         _queue_pending_case_activity(

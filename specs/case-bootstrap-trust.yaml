@@ -773,7 +773,7 @@ groups:
       ADR-0163).
     verification: >-
       `test_deferred_activity_replays_with_its_inline_object` in
-      `test/adapters/driving/fastapi/test_inbox_staging.py` confirms that a queued
+      `test/adapters/driving/fastapi/test_inbox_holding.py` confirms that a queued
       activity is held, not stored, until the case arrives.
       `test_pending_case_queue_expires_drops_and_warns` and
       `test_pending_case_queue_expiry_sends_nothing` in
