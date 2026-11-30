@@ -384,6 +384,7 @@ The dedicated object type is preferred over a `target`-field discriminator ([SE-
   The sender changes nothing on its own replica.
 - **On receipt:** the CASE_MANAGER records the offer, then admits or declines it, and answers either way ([CM-34-004](../vultron-spec/requirements/case-management.md#cm-34-004)).
   It holds each offer until it decides it.
+  It declines an offer of an item the case already lists at once, unless its sender offered that item before: that offer is a repeat, and gets no answer.
   It refuses an offer from a sender that is not an active participant, records nothing and sends no answer ([CM-34-009](../vultron-spec/requirements/case-management.md#cm-34-009)).
 - **Triggering transition:** none — a proposal, decided by the CASE_MANAGER.
 
@@ -395,7 +396,7 @@ The dedicated object type is preferred over a `target`-field discriminator ([SE-
 
 {% include-markdown "./_occasions/sections/accept-vulnerability-item-offer.md" %}
 
-- **Protocol role:** the CASE_MANAGER admits the offer, then records the offered `Add` as its own entry after the offer's ([CM-34-005](../vultron-spec/requirements/case-management.md#cm-34-005)).
+- **Protocol role:** the CASE_MANAGER admits the offer, then records its own `Add` of the offered item as an entry after the offer's ([CM-34-005](../vultron-spec/requirements/case-management.md#cm-34-005)).
   The offerer and every other participant learn of the new item from that entry.
 - **On receipt:** the offerer records the answer and changes nothing else.
 - **Triggering transition:** none — the case's content changes through the CASE_MANAGER's entry.
@@ -418,14 +419,17 @@ The dedicated object type is preferred over a `target`-field discriminator ([SE-
 - **On receipt:** the offerer records the answer and changes nothing else.
 - **Triggering transition:** none.
 
-{% include-markdown "./_occasions/sections/create-case-participant.md" %}
+{% include-markdown "./_occasions/sections/add-case-participant-to-case.md" %}
 
 - **Protocol role:** a participant record comes into existence only as the CASE_MANAGER's consequence of an act it records ([ADR-0137](../../adr/0137-case-records-are-attached-by-one-message-never-created-first.md), VAM-01-020).
-  The CASE_MANAGER creates the invitee's participant record when it sends a stub Invite, and commits that creation as its own entry, carrying the record in full ([CLP-07-021](../vultron-spec/requirements/ledger-replication.md#clp-07-021)).
-  Replicas copy the record from the ledger fan-out ([§10.2 Routing Topology](../vultron-spec/interactions.md#102-routing-topology)).
+  The CASE_MANAGER creates the invitee's participant record when it sends a stub Invite.
+  The record joins the case's participant list.
+  The CASE_MANAGER commits it as its own `Add`, with the case as its `target` and `context`, and carries the record in full ([CLP-07-021](../vultron-spec/requirements/ledger-replication.md#clp-07-021)).
+  Replicas copy the record from the ledger fan-out ([§10.2 Routing Topology](../vultron-spec/interactions.md#102-routing-topology)) into the case its `target` names.
+  A `Create(CaseParticipant)` is not a protocol message: an inbox refuses it as an unrecognized activity (VAM-01-017).
   An actor joins a case by accepting its stub Invite (see [Accept Invite to Case](#accept-invite-to-case)).
 - **On receipt:** the activity is recognized, but no use case handles it, so an inbox reports "no use case found" and changes nothing (VAM-01-018).
-- **Triggering transition:** none — object construction.
+- **Triggering transition:** none — the case's participant list changes.
 
 {% include-markdown "./_occasions/sections/update-case-participant.md" %}
 
