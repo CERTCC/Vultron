@@ -202,7 +202,7 @@ It sends the CASE_MANAGER an `Offer` of the `Add`:
 The CASE_MANAGER records the offer and answers it once.
 An `Accept` admits the offer, and the CASE_MANAGER then records the offered `Add` as its own ledger entry, so each participant learns of the new item or reference from the ledger.
 A `Reject` declines the offer, with its reason in `summary`, and leaves the case unchanged.
-An offer from a participant that may not act on the case is declined.
+An offer from a sender that is not an active participant is refused: the CASE_MANAGER records nothing and sends no answer.
 
 ```python exec="true" idprefix=""
 from vultron.metadata.specs.docs_render import requirement_callout; print(requirement_callout("CM-34-001", "CM-34-003", "CM-34-004", "CM-34-005", "CM-34-006", "CM-34-009"))

@@ -272,9 +272,8 @@ class EmitAcceptCaseContentOfferNode(_AnswerCaseContentOfferNode):
 class EmitRejectCaseContentOfferNode(_AnswerCaseContentOfferNode):
     """Send the offerer the CASE_MANAGER's ``Reject``, with its reason (CM-34-004).
 
-    The reason is the decision's own wording, not a value of the act: a
-    fixed one for a decline the received tree takes, the CASE_MANAGER's for
-    one it takes through its trigger.
+    The reason is the CASE_MANAGER's own wording of its decision, given to
+    its trigger.
     """
 
     _ACCEPTS = False

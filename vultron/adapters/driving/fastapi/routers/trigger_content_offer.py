@@ -79,7 +79,7 @@ def trigger_offer_vulnerability_item_to_case(
             case_id=body.case_id,
             name=body.name,
             ids=body.ids,
-            notes=body.notes,
+            vul_notes=body.vul_notes,
         ),
         dispatcher=dispatcher,
         dl=actor_dl,

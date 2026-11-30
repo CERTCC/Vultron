@@ -90,7 +90,7 @@ class _SvcOfferCaseContentBase(SvcActivityTriggerBase):
 
     Subclasses build the record (:meth:`_build_record`) and the Offer
     (:meth:`_build_offer`).  An actor that may not act on the case is
-    refused before anything is built: the CASE_MANAGER would decline its
+    refused before anything is built: the CASE_MANAGER would refuse its
     offer (CM-34-009, RSH-09).
     """
 
@@ -109,7 +109,7 @@ class _SvcOfferCaseContentBase(SvcActivityTriggerBase):
         if not may_act_on_case(case, self._dl, self._actor_id):
             raise VultronValidationError(
                 f"'{self._actor_id}' is not an active participant of case"
-                f" '{self._case_id}', whose CASE_MANAGER declines its offers"
+                f" '{self._case_id}', whose CASE_MANAGER refuses its offers"
                 " (CM-34-009)"
             )
         self._record = self._build_record()
@@ -161,7 +161,7 @@ class SvcOfferVulnerabilityItemToCaseUseCase(_SvcOfferCaseContentBase):
         return VulnerabilityItem(
             name=request.name,
             ids=list(request.ids),
-            notes=list(request.notes),
+            vul_notes=list(request.vul_notes),
             context=self._case_id,
             attributed_to=self._actor_id,
             published=self._at,

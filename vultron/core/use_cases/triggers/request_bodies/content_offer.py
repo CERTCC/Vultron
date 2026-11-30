@@ -38,14 +38,14 @@ class OfferVulnerabilityItemToCaseRequest(CaseTriggerRequest):
     """Request body for the offer-vulnerability-item-to-case trigger.
 
     The fields of the item the participant proposes (CM-05-018): a ``name``
-    (CSAF's ``title``), its tracking ``ids`` and its ``notes``.  An item
+    (CSAF's ``title``), its tracking ``ids`` and its ``vul_notes``.  An item
     must name its vulnerability or identify it, so ``name`` or ``ids`` is
     required.
     """
 
     name: NonEmptyString | None = None
     ids: list[VulnerabilityItemId] = Field(default_factory=list)
-    notes: list[VulnerabilityItemNote] = Field(default_factory=list)
+    vul_notes: list[VulnerabilityItemNote] = Field(default_factory=list)
 
     @model_validator(mode="after")
     def _names_or_identifies_the_vulnerability(self) -> Self:

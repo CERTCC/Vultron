@@ -383,8 +383,8 @@ The dedicated object type is preferred over a `target`-field discriminator ([SE-
 - **Protocol role:** a participant proposes a new vulnerability item by offering the act itself, an `Add` of the item with the case as the `Add`'s `target`, addressed to the CASE_MANAGER alone ([CM-34-001](../vultron-spec/requirements/case-management.md#cm-34-001)).
   The sender changes nothing on its own replica.
 - **On receipt:** the CASE_MANAGER records the offer, then admits or declines it, and answers either way ([CM-34-004](../vultron-spec/requirements/case-management.md#cm-34-004)).
-  It declines an offer from a participant that may not act on the case at once ([CM-34-009](../vultron-spec/requirements/case-management.md#cm-34-009)).
-  It holds any other offer until it decides it.
+  It holds each offer until it decides it.
+  It refuses an offer from a sender that is not an active participant, records nothing and sends no answer ([CM-34-009](../vultron-spec/requirements/case-management.md#cm-34-009)).
 - **Triggering transition:** none — a proposal, decided by the CASE_MANAGER.
 
 {% include-markdown "./_occasions/sections/offer-case-reference-to-case.md" %}

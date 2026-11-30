@@ -22,9 +22,10 @@ At the CASE_MANAGER:
 - :class:`OfferCaseReferenceToCaseReceivedUseCase` —
   ``Offer(Add(CaseReference)[target=VulnerabilityCase])`` (CM-34-003).
 
-Each records the offer's receipt and declines it when its sender may not
-act on the case (CM-34-009); otherwise the offer waits for the
-CASE_MANAGER's decision (CM-34-010).
+Each records the offer's receipt, and the offer waits for the
+CASE_MANAGER's decision (CM-34-010).  An offer from a sender that is not an
+active participant is refused by the sender guard, recorded nowhere and
+answered with nothing (CM-34-009).
 
 At the offering participant, the CASE_MANAGER's answers (CM-34-004):
 :class:`AcceptVulnerabilityItemOfferReceivedUseCase`,
@@ -92,14 +93,14 @@ type CaseContentOfferAnswerEvent = (
 class _CaseContentOfferReceivedUseCase:
     """The CASE_MANAGER received a participant's offer of case content.
 
-    Only a participant of the case may offer it content (ADR-0187): the
-    sender guard refuses anyone the case does not list before anything is
-    written (HP-01-006), and the tree declines an offer from a participant
-    that may not act on the case (CM-34-009).
+    Only an active participant of the case may offer it content (ADR-0187,
+    CM-34-009): the sender guard refuses anyone else before anything is
+    written, as it refuses their ``Add(Note)``, with no answer (HP-01-006,
+    CLP-05-006).
     """
 
     sender_entitlement: ClassVar[SenderRule] = SenderRule.at_case_manager_only(
-        SenderEntitlementKind.PARTICIPANT
+        SenderEntitlementKind.ACTIVE_PARTICIPANT
     )
 
     #: What the offer offers; each subclass sets it.

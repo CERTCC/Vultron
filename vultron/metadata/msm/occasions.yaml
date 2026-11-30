@@ -246,14 +246,14 @@ groups:
     when: a Participant proposes a new vulnerability item for a case
     send: Offer(Add(VulnerabilityItem)[target=VulnerabilityCase])
     send_to: the CASE_MANAGER
-    sent_by: a participant
+    sent_by: an active participant
     semantics: offer_vulnerability_item_to_case
     status: none
     description: 'Offers the act itself: an `Add` carrying the new item in full, with the
       case as the `Add`''s target.'
     notes: 'The CASE_MANAGER records the offer and decides it: it answers with an `Accept`
-      when it admits the offer and a `Reject` when it declines it. An offer from a participant
-      that may not act on the case is declined.'
+      when it admits the offer and a `Reject` when it declines it. An offer from a sender
+      that is not an active participant is refused, with no answer.'
     seen_in: []
     example: offer_vulnerability_item_to_case
   - anchor: offer-case-reference-to-case
@@ -261,14 +261,14 @@ groups:
     when: a Participant proposes a new case reference
     send: Offer(Add(CaseReference)[target=VulnerabilityCase])
     send_to: the CASE_MANAGER
-    sent_by: a participant
+    sent_by: an active participant
     semantics: offer_case_reference_to_case
     status: none
     description: 'Offers the act itself: an `Add` carrying the reference object, with its
       id and its `url` Link, and the case as the `Add`''s target.'
     notes: 'The CASE_MANAGER records the offer and decides it: it answers with an `Accept`
-      when it admits the offer and a `Reject` when it declines it. An offer from a participant
-      that may not act on the case is declined.'
+      when it admits the offer and a `Reject` when it declines it. An offer from a sender
+      that is not an active participant is refused, with no answer.'
     seen_in: []
     example: offer_case_reference_to_case
   - anchor: accept-vulnerability-item-offer

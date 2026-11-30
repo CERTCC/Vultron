@@ -7,7 +7,7 @@
     - **When…** a Participant proposes a new case reference
     - **Send:** `Offer(Add(CaseReference)[target=VulnerabilityCase])`
     - **Send to:** the CASE_MANAGER
-    - **Sent by:** a participant
+    - **Sent by:** an active participant
     - **Reference:** [Offer case reference to case](../../case_management.md#offer-case-reference-to-case)
 
     ??? example "Example activity"

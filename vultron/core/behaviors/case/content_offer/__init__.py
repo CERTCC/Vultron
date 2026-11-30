@@ -21,14 +21,12 @@ records it is :mod:`vultron.core.services.case_content_offer`.
 """
 
 from vultron.core.behaviors.case.content_offer.trees import (
-    INACTIVE_SENDER_REASON,
     admit_case_content_offer_bt,
     create_case_content_offer_received_tree,
     decline_case_content_offer_bt,
 )
 
 __all__ = [
-    "INACTIVE_SENDER_REASON",
     "admit_case_content_offer_bt",
     "create_case_content_offer_received_tree",
     "decline_case_content_offer_bt",
