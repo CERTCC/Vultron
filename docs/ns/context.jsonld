@@ -31,7 +31,6 @@
         "@container": "@index"
       },
       "attacksObserved": "vultron:attacksObserved",
-      "caseEngagement": "vultron:caseEngagement",
       "caseInputs": "vultron:caseInputs",
       "caseParticipants": {
         "@id": "vultron:caseParticipants",
