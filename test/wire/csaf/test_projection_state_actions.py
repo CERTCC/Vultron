@@ -36,7 +36,7 @@ from test.support.case_projection import (
     projected_case,
     projected_ledger,
 )
-from test.support.embargo_register import register
+from test.support.embargo_register import register, registered
 from test.support.objects import make
 from vultron.core.models.case_participant import CaseParticipant
 from vultron.core.models.case_preview import CasePreview
@@ -53,7 +53,6 @@ from vultron.core.models.case_projection_profile import (
 from vultron.core.models.dimensions import RmDimension
 from vultron.core.models.embargo_consent import EmbargoConsent
 from vultron.core.models.embargo_event import EmbargoEvent
-from vultron.core.models.embargo_register import EmbargoRegisterEntry
 from vultron.core.models.participant_status import ParticipantStatus
 from vultron.core.states.embargo_register import EmbargoRegisterStatus
 from vultron.core.states.participant_embargo_consent import (
@@ -115,14 +114,14 @@ def _vendor(
 def _render(
     participant: CaseParticipant,
     *,
-    entries: list[EmbargoRegisterEntry] | None = None,
+    entries: list[EmbargoEvent] | None = None,
     profile: ProjectionProfile = JOINED_PROFILE,
     ledger: bool = True,
 ) -> dict[str, Any]:
     if entries is None:
         entries = register(active=_EMBARGO, proposed=[_REVISION])
     # Every register entry has a row (CM-18-005): the rest are UNINVITED.
-    participant.write_uninvited_rows([entry.embargo_id for entry in entries])
+    participant.write_uninvited_rows([entry.id_ for entry in entries])
     case = projected_case(
         case_participants=[participant], embargo_register=entries
     )
@@ -222,7 +221,7 @@ def test_an_invitation_to_a_closed_embargo_version_is_not_open(
     """An answer to a rejected, cancelled or replaced version changes
     nothing (CM-18-003), so its invitation is no longer outstanding."""
     entries = [
-        EmbargoRegisterEntry(embargo=_REVISION, status=register_status),
+        registered(_REVISION, status=register_status),
         *register(active=_EMBARGO),
     ]
     rendered = _render(
@@ -458,7 +457,7 @@ def _parsed_participant(**fields: Any) -> CasePreview:
             "id": CASE_ID,
             "ledgerPosition": {"logIndex": 0, "entryHash": "ef"},
             "embargoRegister": [
-                {"embargo": _EMBARGO.id_, "status": "ACTIVE"},
+                {"id": _EMBARGO.id_, "status": "ACTIVE"},
             ],
             "caseParticipants": [
                 {
@@ -489,7 +488,7 @@ def _rendered(preview: CasePreview) -> dict[str, Any]:
     return rendered
 
 
-def test_a_register_naming_its_embargo_by_id_still_answers() -> None:
+def test_a_register_parsed_from_its_wire_keys_still_answers() -> None:
     (action,) = _state_actions(_rendered(_parsed_participant()))
 
     assert action["status"] == "outstanding"
@@ -570,10 +569,10 @@ def _with_register(entry: dict[str, Any]) -> CasePreview:
 @pytest.mark.parametrize(
     "entry",
     [
-        {"embargo": _EMBARGO.id_, "status": {"type": "Redacted"}},
-        {"embargo": {"type": "Redacted"}, "status": "ACTIVE"},
+        {"id": _EMBARGO.id_, "status": {"type": "Redacted"}},
+        {"id": {"type": "Redacted"}, "status": "ACTIVE"},
     ],
-    ids=["status", "embargo"],
+    ids=["status", "id"],
 )
 def test_a_withheld_register_value_opens_no_invitation(
     entry: dict[str, Any],

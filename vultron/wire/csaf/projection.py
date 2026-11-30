@@ -560,24 +560,15 @@ class _StateAction:
         return template.format(embargo=EMBARGO_PHRASES[self.embargo])
 
 
-def _embargo_id(embargo: object) -> str | None:
-    """The id a register entry's ``embargo`` names: itself as an id, else
-    the shown object's ``id``."""
-    embargo = _shown(embargo)
-    if isinstance(embargo, str):
-        return embargo or None
-    return _shown_text(getattr(embargo, "id_", None))
-
-
 def _answerable_embargoes(
     preview: CasePreview,
 ) -> dict[str, EmbargoRegisterStatus]:
     """The register status of each embargo the register shows that an
     invitee can still answer, by its id."""
     answerable: dict[str, EmbargoRegisterStatus] = {}
-    for entry in _shown_items(preview.embargo_register):
-        status = _shown(getattr(entry, "status", None))
-        embargo_id = _embargo_id(getattr(entry, "embargo", None))
+    for embargo in _shown_items(preview.embargo_register):
+        status = _shown(getattr(embargo, "status", None))
+        embargo_id = _shown_text(getattr(embargo, "id_", None))
         if status in ANSWERABLE_EMBARGO_STATUSES and embargo_id is not None:
             answerable[embargo_id] = EmbargoRegisterStatus(str(status))
     return answerable
