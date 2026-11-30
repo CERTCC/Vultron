@@ -307,9 +307,7 @@ class ApplyAdmittedCaseContentNode(
         at = self._require_act_instant()
         if offer.kind.updates:
             revised = revised_item(
-                held_item(dl, case, offer),
-                cast(VulnerabilityItem, record),
-                at=at,
+                held_item(dl, case, offer), cast(VulnerabilityItem, record)
             )
             built = port.record_vulnerability_item_updated(
                 revised, self.case_id, self.actor_id, self.offer_id, at=at

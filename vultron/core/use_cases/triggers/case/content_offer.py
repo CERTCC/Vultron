@@ -228,8 +228,10 @@ class SvcOfferVulnerabilityItemUpdateUseCase(_SvcOfferCaseContentBase):
     Sends ``Offer(Update(VulnerabilityItem))[target=VulnerabilityCase]`` to
     the case's CASE_MANAGER only.  The ``Update`` carries the item's id and
     only the fields the request supplies, so an admitted update changes
-    those alone (CM-34-007); the item's own ``published`` comes from this
-    actor's replica, since every item states it.  An item the replica's
+    those alone (CM-34-007).  The item's own ``published`` and ``updated``
+    come from this actor's replica: every item states ``published``, and
+    this actor is not the item's author, so it reads no time of its own
+    into it (AKM-02-006).  An item the replica's
     case does not hold is refused before anything is built: there is no
     item to name, and the CASE_MANAGER would decline the update
     (CM-34-008, RSH-09).
@@ -255,7 +257,7 @@ class SvcOfferVulnerabilityItemUpdateUseCase(_SvcOfferCaseContentBase):
         return VulnerabilityItem(
             id_=held.id_,
             published=held.published,
-            updated=self._at,
+            updated=held.updated,
             name=request.name,
             ids=list(request.ids),
             vul_notes=list(request.vul_notes),

@@ -258,7 +258,6 @@ def test_an_admitted_update_changes_only_the_fields_it_supplies():
     assert item.name == "Use after free in the widget parser"
     assert item.ids == [HELD_ID, CVE_ID]
     assert item.vul_notes == [HELD_NOTE]
-    assert item.published == held_item().published or item.published
     change = entries(dl)[-1].payload_snapshot
     assert change["type"] == "Update"
     assert change["actor"] == CASE_MANAGER_ID
@@ -274,9 +273,9 @@ def test_an_admitted_update_changes_only_the_fields_it_supplies():
     assert listed(dl, _K) == [HELD_ITEM_ID]
 
 
-def test_an_admitted_update_keeps_the_items_identity_and_stamps_updated():
-    """The update states only content; the item's id, author and
-    publication time stay, and ``updated`` is the admission's instant."""
+def test_an_admitted_update_keeps_the_items_identity_and_times():
+    """The update states only content; the item's id, author and times
+    stay, since the CASE_MANAGER authored none of them (AKM-02-006)."""
     dl = _held_store()
     before = stored_item(dl)
 
@@ -287,7 +286,7 @@ def test_an_admitted_update_keeps_the_items_identity_and_stamps_updated():
     assert after.published == before.published
     assert after.attributed_to == before.attributed_to
     assert after.context == before.context
-    assert after.updated is not None and after.updated >= before.published
+    assert after.updated == before.updated
 
 
 @pytest.mark.spec("CM-34-004")
