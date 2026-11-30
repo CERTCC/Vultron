@@ -380,7 +380,8 @@ The dedicated object type is preferred over a `target`-field discriminator ([SE-
 
 {% include-markdown "./_occasions/sections/update-vulnerability-item.md" %}
 
-- **Protocol role:** the CASE_MANAGER records each item update it admits as its own entry, an `Update` carrying the revised item in full with the case as its `context` ([CM-34-005](../vultron-spec/requirements/case-management.md#cm-34-005)).
+- **Protocol role:** the CASE_MANAGER records each item update it admits as its own entry ([CM-34-005](../vultron-spec/requirements/case-management.md#cm-34-005)).
+  The entry is an `Update` carrying the revised item in full, with the case as its `context`.
   The entry follows the update offer's entry and the CASE_MANAGER's `Accept` of it.
   Replicas copy the revised item from the ledger fan-out and merge nothing themselves ([CM-34-011](../vultron-spec/requirements/case-management.md#cm-34-011)).
 - **On receipt:** the activity is recognized, but no use case handles it, so an inbox reports "no use case found" and changes nothing.
@@ -429,11 +430,13 @@ The dedicated object type is preferred over a `target`-field discriminator ([SE-
 
 {% include-markdown "./_occasions/sections/offer-vulnerability-item-update.md" %}
 
-- **Protocol role:** a participant proposes a change to an item the case holds, such as a newly assigned CVE ID, by offering the act itself: an `Update` carrying the item's id and only the fields it changes, with the case as the `Offer`'s `target` ([CM-34-002](../vultron-spec/requirements/case-management.md#cm-34-002)).
+- **Protocol role:** a participant proposes a change to an item the case holds, such as a newly assigned Common Vulnerabilities and Exposures (CVE) ID, by offering the act itself ([CM-34-002](../vultron-spec/requirements/case-management.md#cm-34-002)).
+  The `Update` carries the item's id and only the fields it changes, and the case is the `Offer`'s `target`.
   It is addressed to the CASE_MANAGER alone, and the sender changes nothing on its own replica.
 - **On receipt:** the CASE_MANAGER records the offer, then admits or declines it, and answers either way ([CM-34-004](../vultron-spec/requirements/case-management.md#cm-34-004)).
   It declines an update of an item the case does not hold at once ([CM-34-008](../vultron-spec/requirements/case-management.md#cm-34-008)), and so it does an update that changes nothing the item holds.
-  An admitted update replaces each single-valued field it supplies and appends each list entry the item lacks; it removes nothing ([CM-34-007](../vultron-spec/requirements/case-management.md#cm-34-007), [CM-34-011](../vultron-spec/requirements/case-management.md#cm-34-011)).
+  An admitted update replaces each single-valued field it supplies and appends each list entry the item lacks ([CM-34-007](../vultron-spec/requirements/case-management.md#cm-34-007)).
+  It removes nothing ([CM-34-011](../vultron-spec/requirements/case-management.md#cm-34-011)).
   It refuses an update from a sender that is not an active participant, records nothing and sends no answer ([CM-34-009](../vultron-spec/requirements/case-management.md#cm-34-009)).
 - **Triggering transition:** none — a proposal, decided by the CASE_MANAGER.
 

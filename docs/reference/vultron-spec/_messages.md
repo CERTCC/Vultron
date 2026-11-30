@@ -193,7 +193,8 @@ from vultron.metadata.specs.docs_render import requirement_callout; print(requir
 ```
 
 **A participant offers the case new content as the act it proposes.**
-A participant that knows of a vulnerability or a reference the case does not hold does not add it, and one that knows of a change to an item the case holds does not make it.
+A participant that knows of a vulnerability or a reference the case does not hold does not add it.
+A participant that knows of a change to an item the case holds does not make it either.
 It sends the CASE_MANAGER an `Offer` of the act:
 
 - `Offer(Add(VulnerabilityItem)[target=VulnerabilityCase])` proposes a new vulnerability item, carried in full.
