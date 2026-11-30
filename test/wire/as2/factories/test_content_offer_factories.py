@@ -1,0 +1,92 @@
+#  Copyright (c) 2026 Carnegie Mellon University and Contributors.
+#  - see Contributors.md for a full list of Contributors
+#  - see ContributionInstructions.md for information on how you can Contribute to this project
+#  Vultron Multiparty Coordinated Vulnerability Disclosure Protocol Prototype is
+#  licensed under a MIT (SEI)-style license, please see LICENSE.md distributed
+#  with this Software or contact permission@sei.cmu.edu for full terms.
+#  Created, in part, with funding and support from the United States Government
+#  (see Acknowledgments file). This program may include and/or can make use of
+#  certain third party source code, object code, documentation and other files
+#  ("Third Party Software"). See LICENSE.md for more details.
+#  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
+#  U.S. Patent and Trademark Office by Carnegie Mellon University
+"""The content-offer factories (CM-34-001, CM-34-003, CM-34-004)."""
+
+from datetime import UTC, datetime
+
+import pytest
+
+from test.support.objects import make
+from vultron.core.models.vulnerability_item import (
+    VulnerabilityItem,
+    VulnerabilityItemId,
+)
+from vultron.wire.as2.factories import (
+    VultronActivityConstructionError,
+    accept_case_content_offer_activity,
+    offer_vulnerability_item_to_case_activity,
+    recommend_actor_activity,
+    reject_case_content_offer_activity,
+)
+
+_CASE = "https://example.org/cases/c1"
+_ACTOR = "https://example.org/actors/finder"
+_MANAGER = "https://example.org/actors/case-actor"
+_AT = datetime(2026, 6, 1, tzinfo=UTC)
+
+
+def test_the_offer_carries_the_add_and_the_add_carries_the_item():
+    item = make(
+        VulnerabilityItem,
+        name="Overflow",
+        ids=[VulnerabilityItemId.cve("CVE-2026-0002")],
+    )
+
+    offer = offer_vulnerability_item_to_case_activity(
+        item,
+        target=_CASE,
+        add_id=f"{_CASE}/add",
+        actor=_ACTOR,
+        to=[_MANAGER],
+        at=_AT,
+    )
+
+    add = offer.object_
+    assert add.id_ == f"{_CASE}/add"
+    assert add.actor == _ACTOR
+    assert add.target == _CASE
+    assert add.object_.id_ == item.id_
+    assert offer.context == _CASE
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [accept_case_content_offer_activity, reject_case_content_offer_activity],
+)
+def test_an_answer_names_the_offer_it_answers(answer):
+    offer = offer_vulnerability_item_to_case_activity(
+        make(VulnerabilityItem, name="Overflow"),
+        target=_CASE,
+        actor=_ACTOR,
+        to=[_MANAGER],
+        at=_AT,
+    )
+
+    built = answer(offer, actor=_MANAGER, to=[_ACTOR], at=_AT)
+
+    assert built.in_reply_to == offer.id_
+    assert built.object_.id_ == offer.id_
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [accept_case_content_offer_activity, reject_case_content_offer_activity],
+)
+def test_an_answer_to_an_offer_of_no_content_is_refused(answer):
+    """An Offer whose object is no Add of an item or reference has no answer."""
+    not_content = recommend_actor_activity(
+        _MANAGER, target=_CASE, actor=_ACTOR, to=[_MANAGER], at=_AT
+    )
+
+    with pytest.raises(VultronActivityConstructionError, match="no Add"):
+        answer(not_content, actor=_MANAGER, to=[_ACTOR], at=_AT)

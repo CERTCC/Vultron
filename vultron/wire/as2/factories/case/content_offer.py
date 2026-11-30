@@ -22,6 +22,7 @@ target=<case>))`` or ``Offer(Add(CaseReference, target=<case>))``
 Spec: ``specs/activity-factories.yaml`` AF-01-001 through AF-04-003.
 """
 
+import logging
 from datetime import datetime
 from typing import Any, NamedTuple
 
@@ -53,6 +54,8 @@ from vultron.wire.as2.vocab.objects.vulnerability_case import (
 from vultron.wire.as2.vocab.objects.vulnerability_item import (
     as_VulnerabilityItem,
 )
+
+logger = logging.getLogger(__name__)
 
 
 def _add_fields(
@@ -163,10 +166,12 @@ def _answers_for(label: str, offer: as_Offer) -> _OfferAnswers:
     record_type = str(getattr(record, "type_", ""))
     answers = _ANSWERS.get(record_type)
     if answers is None:
-        raise VultronActivityConstructionError(
+        message = (
             f"{label}: offer '{offer.id_}' carries no Add of a vulnerability"
             f" item or case reference (got {record_type or 'nothing'})"
         )
+        logger.warning("%s", message)
+        raise VultronActivityConstructionError(message)
     return answers
 
 

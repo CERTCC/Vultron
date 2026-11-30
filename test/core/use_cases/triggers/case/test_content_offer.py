@@ -172,6 +172,28 @@ def test_a_declined_offer_is_rejected_and_changes_nothing(kind: OfferKind):
     assert dl.read(kind.record().id_) is None
 
 
+@each_kind
+def test_an_offer_of_a_record_the_case_now_lists_is_not_admitted(
+    kind: OfferKind,
+):
+    """Two held offers of one record: once one is admitted, the other is not."""
+    dl = store(CASE_MANAGER_ID)
+    first = offer_of(kind)
+    second = offer_of(kind, offer_id=f"{CASE_ID}/offers/second")
+    deliver(dl, kind, first)
+    deliver(dl, kind, second)
+    decide(dl, first.id_, admit=True)
+    recorded = semantic_types(dl)
+    queued = answers(dl)
+
+    with pytest.raises(VultronInvalidStateTransitionError, match="lists"):
+        decide(dl, second.id_, admit=True)
+
+    assert semantic_types(dl) == recorded
+    assert answers(dl) == queued
+    assert listed(dl, kind) == [kind.record().id_]
+
+
 @pytest.mark.parametrize("first_admit", [True, False])
 @pytest.mark.parametrize("then_admit", [True, False])
 @each_kind
