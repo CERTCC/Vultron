@@ -39,6 +39,8 @@ from vultron.core.behaviors.case.nodes.content_offer import (
     EmitAcceptCaseContentOfferNode,
     EmitRejectCaseContentOfferNode,
     HoldCaseContentOfferNode,
+)
+from vultron.core.behaviors.case.nodes.content_offer_guards import (
     OfferedRecordIsListedNode,
     OfferIsNotARepeatNode,
 )

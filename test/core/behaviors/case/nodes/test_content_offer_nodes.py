@@ -25,6 +25,8 @@ from vultron.core.behaviors.act_key_scope import with_act_keys
 from vultron.core.behaviors.act_keys import CASE_ID
 from vultron.core.behaviors.case.nodes.content_offer import (
     ApplyAdmittedCaseContentNode,
+)
+from vultron.core.behaviors.case.nodes.content_offer_guards import (
     OfferIsNotARepeatNode,
 )
 from vultron.core.models.case_content_offer import CASE_CONTENT_OFFER_KINDS
