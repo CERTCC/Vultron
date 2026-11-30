@@ -2534,6 +2534,7 @@ class TestInviteDispositions:
         )
 
     @pytest.mark.spec("HP-01-003")
+    @pytest.mark.spec("RF-08-005")
     def test_reject_invite_at_case_manager_is_applied_with_inert_record(
         self, make_payload
     ):
@@ -2596,6 +2597,15 @@ class TestInviteDispositions:
         )
 
         assert result.disposition == HandlerDisposition.APPLIED
+        # The closing status names the Reject that caused it (RF-08-005).
+        closing = [
+            e.payload_snapshot
+            for e in dl.list_objects("CaseLedgerEntry")
+            if getattr(e, "context", None) == case_id
+            and getattr(e, "semantic_type", None)
+            == "add_participant_status_to_participant"
+        ]
+        assert [c["inReplyTo"] for c in closing] == [event.activity_id]
 
     @pytest.mark.spec("HP-01-003")
     def test_accept_invite_without_invitee_is_refused(self):

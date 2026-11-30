@@ -71,6 +71,7 @@ def broadcast_case_update(
     trigger_activity: TriggerActivityPort,
     excluded_actor_ids: set[str] | None = None,
     *,
+    in_reply_to: str | None,
     at: datetime,
 ) -> None:
     """Create and queue an ``Announce`` for a case update (CM-06-001).
@@ -90,6 +91,8 @@ def broadcast_case_update(
         excluded_actor_ids: Further participants to omit.  The active check
             (CM-10-004) is applied regardless: recipients come from the shared
             selection (CM-10-007).
+        in_reply_to: The received act the update follows from, which the
+            ``Announce`` names (ADR-0204, CM-24-023).
 
     This used to resolve the announcing identity itself, via a scan for a
     ``Service`` whose ``context`` matched *case_id*, and then enqueue against
@@ -116,6 +119,7 @@ def broadcast_case_update(
         actor=actor_id,
         context_id=case_id,
         to=participant_ids,
+        in_reply_to=in_reply_to,
         at=at,
     )
     cast(CaseOutboxPersistence, dl).outbox_append(broadcast_id)

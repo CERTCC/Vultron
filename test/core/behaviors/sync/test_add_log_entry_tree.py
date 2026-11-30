@@ -920,6 +920,7 @@ class TestAddLogEntryAppliesEmbargoInviteRelay:
             case_id=CASE_ID,
             actor=case_actor.id_,
             cause_id="invite-expired:https://example.org/activities/invite-0",
+            in_reply_to=None,
             at=authored_at(),
         )
         _announce(

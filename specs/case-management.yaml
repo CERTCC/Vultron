@@ -8596,6 +8596,37 @@ groups:
     see_also:
     - spec_id: CM-24-005
       reason: 'names the shared helper the rule applies to'
+  - id: CM-24-023
+    priority: MUST
+    kind: project
+    statement: >-
+      Every node in this codebase that builds an activity a commit causes (RF-08-005)
+      MUST pass as its `in_reply_to` the received activity read from the
+      `/activity` run key through `ReceivedRequestInputMixin`, or an id the node
+      holds for that same activity, and `None` only for an act with no received
+      cause: one a trigger makes, or a clock decision, which runs with `/activity`
+      hidden.
+    rationale: >-
+      The received activity is already on every received run (BT-05-003), and the
+      mixin is the one reader the delegated emits use (CM-24-020), so the cause
+      comes from one place, with no per-act parameter (BTND-01-009). A clock
+      decision follows the deadline, not the activity that happened to arrive, so
+      its stage hides the key. Unlike the delegation's `in_reply_to`, which
+      CM-24-021 withholds from a self-asked act, this one is set whenever a
+      received cause exists (ADR-0204).
+    verification: >-
+      `test_every_commit_caused_emit_names_its_cause` in
+      `test/architecture/test_delegated_act_names_request.py` asserts no core call
+      of a commit-caused port method, or of a helper that forwards its cause to one,
+      omits `in_reply_to`, and that each literal `None` is a listed act with no
+      received cause; `test_the_scan_finds_the_known_commit_caused_emits` is its
+      positive control, and `test_every_received_request_reader_maps_the_run_key`
+      asserts every reader maps `/activity`.
+    relationships:
+    - rel_type: refines
+      spec_id: RF-08-005
+    adr:
+    - ADR-0204
 
 - id: CM-25
   title: Observer Participant Semantics

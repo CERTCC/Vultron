@@ -421,6 +421,7 @@ def test_the_managers_own_accept_is_its_rows_entry():
 @pytest.mark.spec("CM-23-016")
 @pytest.mark.spec("MSM-07-017")
 @pytest.mark.spec("MSM-07-018")
+@pytest.mark.spec("RF-08-005")
 def test_the_managers_own_reject_is_its_update_of_the_row():
     """The CASE_MANAGER declines as its own ``Update(EmbargoConsent)``.
 
@@ -438,6 +439,16 @@ def test_the_managers_own_reject_is_its_update_of_the_row():
     assert entries == [UPDATE_EMBARGO_CONSENT_SEMANTIC_TYPE]
     assert net.queued(MANAGER, to=BYSTANDER, type_="Reject") == []
     assert _row(net, MANAGER, MANAGER, revision_id) is _S.DECLINED
+    # Its own consent by trigger answers no received act (RF-08-005).
+    (own,) = [
+        e
+        for e in net.stores[MANAGER].list_objects("CaseLedgerEntry")
+        if getattr(e, "context", None) == net.case_id
+        and getattr(e, "semantic_type", None)
+        == UPDATE_EMBARGO_CONSENT_SEMANTIC_TYPE
+        and e.payload_snapshot["object"]["attributedTo"] == MANAGER
+    ]
+    assert "inReplyTo" not in own.payload_snapshot
     _assert_replica_copies(net, BYSTANDER)
     assert _row(net, BYSTANDER, MANAGER, revision_id) is _S.DECLINED
     assert revision_id in net.case(BYSTANDER).proposed_embargo_ids
@@ -758,6 +769,19 @@ def test_a_re_issued_stub_invites_to_the_embargo_in_force(stub_first):
     stub_entry = entries.index("invite_actor_to_case")
     assert entries[stub_entry + 1] == UPDATE_EMBARGO_CONSENT_SEMANTIC_TYPE
     _assert_replica_copies(net, BYSTANDER)
+    # The re-issue follows the CASE_MANAGER's own Accept, by trigger, so
+    # the row names no received cause (RF-08-005, ADR-0204).
+    rows = [
+        e
+        for e in net.stores[MANAGER].list_objects("CaseLedgerEntry")
+        if getattr(e, "context", None) == net.case_id
+        and getattr(e, "semantic_type", None)
+        == UPDATE_EMBARGO_CONSENT_SEMANTIC_TYPE
+        and e.payload_snapshot["object"]["attributedTo"] == INVITEE
+        and e.payload_snapshot["object"].get("rsvpDeadline") is not None
+    ]
+    assert rows
+    assert all("inReplyTo" not in e.payload_snapshot for e in rows)
 
 
 @pytest.mark.spec("CM-11-016")

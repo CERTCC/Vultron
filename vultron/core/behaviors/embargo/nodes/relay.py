@@ -80,6 +80,7 @@ from vultron.core.behaviors.helpers import (
     DataLayerActionWithPorts,
     PortInformation,
 )
+from vultron.core.behaviors.received_request import ReceivedRequestInputMixin
 from vultron.core.behaviors.state_write_capable import StateWriteCapable
 from vultron.core.behaviors.sync.commit_tree import commit_emitted_activity
 from vultron.core.models.activity_ids import derived_activity_id
@@ -169,7 +170,10 @@ class CollectEmbargoInviteRecipientsNode(DataLayerActionWithPorts):
 
 
 class RelayEmbargoInviteToEachNode(
-    DataLayerActionWithPorts, EmitCapable, StateWriteCapable
+    ReceivedRequestInputMixin,
+    DataLayerActionWithPorts,
+    EmitCapable,
+    StateWriteCapable,
 ):
     """Emit, commit and record one relayed ``Invite(EmbargoEvent)`` per recipient.
 
@@ -242,6 +246,16 @@ class RelayEmbargoInviteToEachNode(
 
     @classmethod
     def _domain_port_remappings(cls) -> dict[str, str]:
+        # The received-request reader's ``/activity`` always; a subclass
+        # names its own relay inputs in :meth:`_relay_input_remappings`.
+        return {
+            **super()._domain_port_remappings(),
+            **cls._relay_input_remappings(),
+        }
+
+    @classmethod
+    def _relay_input_remappings(cls) -> dict[str, str]:
+        """The relay inputs' remappings; a subclass with others overrides it."""
         return {
             _RECIPIENTS_KEY: f"/{_RECIPIENTS_KEY}",
             **EMBARGO_PROPOSER_REMAPPING,
@@ -436,7 +450,9 @@ class RelayEmbargoInviteToEachNode(
         *cause_id*), then the row as the CASE_MANAGER's
         own ``Update(EmbargoConsent)`` entry, and only then is the row
         written, by copying (ADR-0124, CLP-07-013).  Where INVITE does not
-        apply the Invite is still committed, and no row entry follows.
+        apply the Invite is still committed, and no row entry follows.  The
+        row's entry names the received act that caused the relay, none on
+        the trigger path (ADR-0204, CM-24-023).
         """
         # Regime 1 (ADR-0087): the relay follows the manager's own EM write on
         # this case, so a missing case or invitee is an anomaly, not a lenient
@@ -460,6 +476,7 @@ class RelayEmbargoInviteToEachNode(
                 trigger_activity=self.trigger_activity_factory,
                 actor_id=self.actor_id,
                 cause_id=cause_id,
+                in_reply_to=self._received_request_id(),
                 act_commit=send_and_commit,
                 at=self._require_act_instant(),
             )

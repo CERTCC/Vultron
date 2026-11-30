@@ -31,6 +31,7 @@ from typing import TYPE_CHECKING, Any, cast
 from py_trees.common import Status
 
 from vultron.core.behaviors.helpers import DataLayerActionWithPorts
+from vultron.core.behaviors.received_request import ReceivedRequestInputMixin
 from vultron.core.behaviors.state_write_capable import StateWriteCapable
 from vultron.core.behaviors.sync.commit_tree import commit_emitted_activity
 from vultron.core.models.case import VulnerabilityCase
@@ -57,7 +58,9 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 
-class _TransferCaseOwnershipNode(DataLayerActionWithPorts, StateWriteCapable):
+class _TransferCaseOwnershipNode(
+    ReceivedRequestInputMixin, DataLayerActionWithPorts, StateWriteCapable
+):
     """Apply an ownership-transfer acceptance to the case record.
 
     Enforces the at-most-one CASE_OWNER invariant atomically (CM-21-001,
@@ -116,7 +119,9 @@ class _TransferCaseOwnershipNode(DataLayerActionWithPorts, StateWriteCapable):
     received ``Accept``, so that entry is already committed by then.
 
     Subclasses name the new owner through :meth:`_new_owner_id`, and the act
-    the entries follow through :meth:`_cause_id`.
+    the entries follow through :meth:`_cause_id`.  Each entry names the
+    received ``Accept`` that caused it in ``inReplyTo`` (ADR-0204,
+    CM-24-023).
     """
 
     def __init__(self, case_id: str, name: str | None = None) -> None:
@@ -325,6 +330,7 @@ class _TransferCaseOwnershipNode(DataLayerActionWithPorts, StateWriteCapable):
         """
         actor_id = cast(str, self.actor_id)
         cause_id = self._cause_id()
+        in_reply_to = self._received_request_id()
         for participant in participants:
             self._commit(
                 UPDATE_CASE_PARTICIPANT_SEMANTIC_TYPE,
@@ -333,6 +339,7 @@ class _TransferCaseOwnershipNode(DataLayerActionWithPorts, StateWriteCapable):
                     case_id=self.case_id,
                     actor=actor_id,
                     cause_id=cause_id,
+                    in_reply_to=in_reply_to,
                     at=self._require_act_instant(),
                 ),
             )
@@ -346,6 +353,7 @@ class _TransferCaseOwnershipNode(DataLayerActionWithPorts, StateWriteCapable):
                 ),
                 actor=actor_id,
                 cause_id=cause_id,
+                in_reply_to=in_reply_to,
                 at=self._require_act_instant(),
             ),
         )

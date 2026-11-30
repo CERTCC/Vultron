@@ -238,6 +238,7 @@ def sealed_announce_body(case_manager_dl: SqliteDataLayer) -> dict[str, Any]:
         actor=CASE_ACTOR_ID,
         context_id=CASE_ID,
         to=[INVITEE_ID],
+        in_reply_to=None,
         at=authored_at(),
     )
     body = read_sealed_body_dict(case_manager_dl, announce_id)

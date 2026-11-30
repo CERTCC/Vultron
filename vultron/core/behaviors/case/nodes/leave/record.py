@@ -131,13 +131,14 @@ class CommitRMClosureEntriesNode(CommitParticipantStatusEntriesNode):
         self._closing_case_id = case_id
 
     # The closing actor and the case are this node's own arguments (#6576
-    # moves them to keys), so it reads neither key.
+    # moves them to keys), so it reads neither key; it still reads the
+    # received Leave each entry names (ADR-0204, CM-24-023).
     INPUT_PORTS: dict[str, PortInformation] = {
         **DataLayerActionWithPorts.INPUT_PORTS,
     }
 
     @classmethod
-    def _domain_port_remappings(cls) -> dict[str, str]:
+    def _subject_key_remappings(cls) -> dict[str, str]:
         return {}
 
     def _subject(self) -> str:

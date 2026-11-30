@@ -617,6 +617,18 @@ class TestCreateCaseTriggerLedger:
             (e.semantic_type, e.log_object_id) for e in entries
         ] == creation_entry_sequence(self.dl, case)
 
+    @pytest.mark.spec("RF-08-005")
+    @pytest.mark.spec("CM-24-023")
+    def test_a_creation_by_trigger_names_no_cause(self):
+        """No act was received, so no creation record names one (ADR-0204)."""
+        case = self._create(report=False)
+
+        assert [
+            e.semantic_type
+            for e in ledger_entries(self.dl, case.id_)
+            if "inReplyTo" in e.payload_snapshot
+        ] == []
+
     @pytest.mark.spec("CLP-07-013")
     def test_a_case_with_no_report_commits_no_report_entry(self):
         case = self._create(report=False)

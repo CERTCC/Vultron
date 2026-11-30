@@ -64,6 +64,7 @@ from vultron.core.behaviors.helpers import (
 )
 from vultron.core.behaviors.helpers.emit import _EmitSingleActivityBase
 from vultron.core.behaviors.idempotency import DeclaredRefusalMixin
+from vultron.core.behaviors.received_request import ReceivedRequestInputMixin
 from vultron.core.behaviors.sync.nodes.embargo_pause import peer_is_withheld
 from vultron.core.behaviors.sync.nodes.replay_guard import (
     cooldown_elapsed,
@@ -145,6 +146,7 @@ def announce_case_to_peer(
     actor_id: str,
     case_id: str,
     peer_id: str,
+    in_reply_to: str | None,
     at: datetime,
 ) -> str:
     """Build and store *actor_id*'s ``Announce(VulnerabilityCase)`` of
@@ -152,22 +154,27 @@ def announce_case_to_peer(
 
     The one case-copy send the genesis pre-seed (SYNC-15-015) and the
     re-seed (SYNC-16-003) share.  The copy names the case's ledger position
-    (SYNC-16-005).  Queueing it is the caller's.
+    (SYNC-16-005), and *in_reply_to* the received activity it answers
+    (ADR-0204, CM-24-023).  Queueing it is the caller's.
     """
     return factory.announce_vulnerability_case(
         case_id=case_id,
         actor=actor_id,
         context_id=case_id,
         to=[peer_id],
+        in_reply_to=in_reply_to,
         at=at,
     )
 
 
-class ReseedPeerNode(DeclaredRefusalMixin, _EmitSingleActivityBase):
+class ReseedPeerNode(
+    DeclaredRefusalMixin, ReceivedRequestInputMixin, _EmitSingleActivityBase
+):
     """Send the peer ``Announce(VulnerabilityCase)`` of its case, rate-bounded.
 
     The case is ``/case_id`` and the peer is ``/sender_id``, the sender of
-    the received activity the re-seed answers (BTND-01-008).
+    the received activity the re-seed answers (BTND-01-008); the copy names
+    that activity in ``inReplyTo`` (ADR-0204, CM-24-023).
 
     Returns SUCCESS whether or not it sends, and says which it was:
     ``withheld`` when the peer is not an active participant, so it is sent
@@ -281,6 +288,7 @@ class ReseedPeerNode(DeclaredRefusalMixin, _EmitSingleActivityBase):
                     actor_id=self.actor_id,
                     case_id=self.case_id,
                     peer_id=self.peer_id,
+                    in_reply_to=self._received_request_id(),
                     at=self._require_act_instant(),
                 )
                 self._emit_through_seam(activity_id, "")

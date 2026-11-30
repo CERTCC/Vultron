@@ -46,6 +46,7 @@ from vultron.core.behaviors.helpers import (
 )
 from vultron.core.behaviors.narrative_log import log_em_transition
 from vultron.core.behaviors.node_logger import fail_with_reason
+from vultron.core.behaviors.received_request import ReceivedRequestInputMixin
 from vultron.core.behaviors.state_write_capable import StateWriteCapable
 from vultron.core.behaviors.sync.nodes._helpers import _extract_id_from_field
 from vultron.core.behaviors.sync.nodes.embargo_copy_effect import (
@@ -276,7 +277,9 @@ class ApplyEmbargoTeardownNode(ApplyEmbargoChangeFromLedgerNode):
         return super().update()
 
 
-class SendAnnounceEmbargoEventNode(_SendEmbargoActivityForCaseKey):
+class SendAnnounceEmbargoEventNode(
+    ReceivedRequestInputMixin, _SendEmbargoActivityForCaseKey
+):
     """Emit an ``Announce(EmbargoEvent)`` after embargo teardown.
 
     Resolves the Case Manager actor ID from the case, builds the outbound
@@ -375,6 +378,8 @@ class SendAnnounceEmbargoEventNode(_SendEmbargoActivityForCaseKey):
             case_id=self._case_id,
             actor=actor_id,
             to=self._recipients,
+            # The received Remove it announces (ADR-0204, CM-24-023).
+            in_reply_to=self._received_request_id(),
             at=self._require_act_instant(),
         )
 

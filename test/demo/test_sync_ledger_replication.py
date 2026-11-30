@@ -845,6 +845,7 @@ def test_a_diverged_replica_converges_after_the_case_managers_reseed(
                     ),
                     cause_id=f"{case.id_}/activities/invite",
                     sync_port=SyncActivityAdapter(case_actor_dl),
+                    in_reply_to=None,
                     at=authored_at(),
                 )
             ],

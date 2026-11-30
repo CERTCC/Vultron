@@ -32,6 +32,7 @@ from vultron.core.behaviors.helpers import (
     PortInformation,
 )
 from vultron.core.behaviors.helpers.emit import _EmitSingleActivityBase
+from vultron.core.behaviors.received_request import ReceivedRequestInputMixin
 from vultron.core.behaviors.sync.nodes.embargo_pause import (
     send_ledger_suffix,
 )
@@ -129,12 +130,15 @@ class BackfillCanonicalLedgerToInviteeNode(DataLayerActionWithPorts):
         return Status.SUCCESS
 
 
-class EmitAnnounceCaseToInviteeNode(_EmitSingleActivityBase):
+class EmitAnnounceCaseToInviteeNode(
+    ReceivedRequestInputMixin, _EmitSingleActivityBase
+):
     """Queue Announce(VulnerabilityCase) to the invitee from the CaseActor.
 
     Per MV-10-003/MV-10-005, the CaseActor sends the full case object after
     embargo consent has been resolved (auto-signed above when an embargo is
-    in force).
+    in force).  The ``Announce`` names the invitee's received ``Accept`` in
+    ``inReplyTo`` (ADR-0204, CM-24-023).
     Failures to enqueue Announce are logged but treated as non-fatal so the
     join-time canonical ledger backfill can still run.
     """
@@ -169,6 +173,7 @@ class EmitAnnounceCaseToInviteeNode(_EmitSingleActivityBase):
                 actor=self.actor_id,
                 context_id=self.case_id,
                 to=[self.invitee_id],
+                in_reply_to=self._received_request_id(),
                 at=self._require_act_instant(),
             )
             # Route through the shared emit seam (OX-14-001, ASK-04-008).

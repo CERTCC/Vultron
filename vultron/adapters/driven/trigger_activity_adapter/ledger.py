@@ -27,6 +27,10 @@ nothing new and hands back the body the first run sealed (ID-04-004), which
 is what lets the commit boundary recognise the retry as the entry it already
 holds.
 
+Each but the genesis and the demo verb's names, in ``inReplyTo``, the
+received act that caused the change, or nothing on a run with no received
+act (ADR-0204, CM-24-023).
+
 Each object is carried as the CASE_MANAGER holds it: the participant or status
 the caller has just written.  A replica stores what the entry carries
 (ADR-0124).  Two snapshots carry a case with its participants and reports
@@ -107,6 +111,7 @@ class _LedgerRecordsMixin:
         case_id: str,
         actor: str,
         *,
+        in_reply_to: str | None,
         at: datetime,
     ) -> tuple[str, str]:
         """Build and seal ``Create(EmbargoEvent)``, the embargo in full."""
@@ -114,6 +119,7 @@ class _LedgerRecordsMixin:
             embargo=embargo,
             actor=actor,
             context=case_id,
+            in_reply_to=in_reply_to,
             id_=derived_activity_id(
                 "embargo-event-created", actor, embargo.id_
             ),
@@ -126,13 +132,13 @@ class _LedgerRecordsMixin:
         report_id: str,
         case_id: str,
         actor: str,
-        offer_id: str | None = None,
         *,
+        in_reply_to: str | None,
         at: datetime,
     ) -> tuple[str, str]:
         """Build and seal ``Add(VulnerabilityReport)[target=VulnerabilityCase]``.
 
-        ``offer_id`` names the report's Offer in ``inReplyTo`` (CP-01-007).
+        ``in_reply_to`` names the report's Offer (CP-01-007).
         """
         report = _to_wire(self._dl.read(report_id), as_VulnerabilityReport)
         activity = add_report_to_case_activity(
@@ -140,7 +146,7 @@ class _LedgerRecordsMixin:
             target=case_id,
             actor=actor,
             context=case_id,
-            in_reply_to=offer_id or None,
+            in_reply_to=in_reply_to,
             id_=derived_activity_id(
                 "report-added-to-case", actor, case_id, report_id
             ),
@@ -154,6 +160,7 @@ class _LedgerRecordsMixin:
         case_id: str,
         actor: str,
         *,
+        in_reply_to: str | None,
         at: datetime,
     ) -> tuple[str, str]:
         """Build and seal ``Add(VulnerabilityItem)``, the item in full."""
@@ -161,6 +168,7 @@ class _LedgerRecordsMixin:
             item,
             target=case_id,
             actor=actor,
+            in_reply_to=in_reply_to,
             id_=derived_activity_id(
                 "vulnerability-item-added-to-case", actor, case_id, item.id_
             ),
@@ -174,6 +182,7 @@ class _LedgerRecordsMixin:
         case_id: str,
         actor: str,
         *,
+        in_reply_to: str | None,
         at: datetime,
     ) -> tuple[str, str]:
         """Build and seal ``Add(CaseReference)``, the reference in full."""
@@ -181,6 +190,7 @@ class _LedgerRecordsMixin:
             reference,
             target=case_id,
             actor=actor,
+            in_reply_to=in_reply_to,
             id_=derived_activity_id(
                 "case-reference-added-to-case", actor, case_id, reference.id_
             ),
@@ -195,6 +205,7 @@ class _LedgerRecordsMixin:
         case_id: str,
         actor: str,
         *,
+        in_reply_to: str | None,
         at: datetime,
     ) -> tuple[str, str]:
         """Build and seal ``Add(ParticipantStatus, target=<participant>/statuses)``."""
@@ -203,6 +214,7 @@ class _LedgerRecordsMixin:
             participant=participant,
             actor=actor,
             context=case_id,
+            in_reply_to=in_reply_to,
             id_=derived_activity_id(
                 "participant-status-added", actor, status.id_
             ),
@@ -216,6 +228,7 @@ class _LedgerRecordsMixin:
         case_id: str,
         actor: str,
         *,
+        in_reply_to: str | None,
         at: datetime,
     ) -> tuple[str, str]:
         """Build and seal ``Add(CaseStatus, target=<case>/statuses)``."""
@@ -224,6 +237,7 @@ class _LedgerRecordsMixin:
             case=case_id,
             actor=actor,
             context=case_id,
+            in_reply_to=in_reply_to,
             id_=derived_activity_id("case-status-added", actor, status.id_),
             at=at,
         )
@@ -235,6 +249,7 @@ class _LedgerRecordsMixin:
         case_id: str,
         actor: str,
         *,
+        in_reply_to: str | None,
         at: datetime,
     ) -> tuple[str, str]:
         """Build and seal ``Add(CaseParticipant, target=<case>)``."""
@@ -243,6 +258,7 @@ class _LedgerRecordsMixin:
             target=case_id,
             actor=actor,
             context=case_id,
+            in_reply_to=in_reply_to,
             id_=derived_activity_id(
                 "case-participant-added", actor, participant.id_
             ),
@@ -257,6 +273,7 @@ class _LedgerRecordsMixin:
         actor: str,
         cause_id: str,
         *,
+        in_reply_to: str | None,
         at: datetime,
     ) -> tuple[str, str]:
         """Build and seal ``Update(CaseParticipant)``, the record in full."""
@@ -264,6 +281,7 @@ class _LedgerRecordsMixin:
             participant=participant,
             actor=actor,
             context=case_id,
+            in_reply_to=in_reply_to,
             id_=derived_activity_id(
                 "case-participant-updated", actor, cause_id, participant.id_
             ),
@@ -277,6 +295,7 @@ class _LedgerRecordsMixin:
         actor: str,
         cause_id: str,
         *,
+        in_reply_to: str | None,
         at: datetime,
     ) -> tuple[str, str]:
         """Build and seal ``Update(VulnerabilityCase)`` naming the new owner."""
@@ -289,6 +308,7 @@ class _LedgerRecordsMixin:
             case=case,
             actor=actor,
             context=case.id_,
+            in_reply_to=in_reply_to,
             id_=derived_activity_id(
                 "case-owner-updated", actor, cause_id, case.id_
             ),
@@ -302,6 +322,7 @@ class _LedgerRecordsMixin:
         case_id: str,
         actor: str,
         *,
+        in_reply_to: str | None,
         at: datetime,
     ) -> tuple[str, str]:
         """Build and seal ``Create(EmbargoConsent)``, the new row in full."""
@@ -309,6 +330,7 @@ class _LedgerRecordsMixin:
             row=row,
             actor=actor,
             context=case_id,
+            in_reply_to=in_reply_to,
             id_=derived_activity_id("embargo-consent-created", actor, row.id_),
             at=at,
         )
@@ -321,6 +343,7 @@ class _LedgerRecordsMixin:
         actor: str,
         cause_id: str,
         *,
+        in_reply_to: str | None,
         at: datetime,
     ) -> tuple[str, str]:
         """Build and seal ``Update(EmbargoConsent)``, the changed row in full."""
@@ -328,6 +351,7 @@ class _LedgerRecordsMixin:
             row=row,
             actor=actor,
             context=case_id,
+            in_reply_to=in_reply_to,
             id_=derived_activity_id(
                 "embargo-consent-updated", actor, cause_id, row.id_
             ),

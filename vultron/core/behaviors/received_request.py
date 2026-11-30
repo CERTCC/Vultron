@@ -13,13 +13,16 @@
 #  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 
-"""The received request a delegated emit carries out, read from the blackboard.
+"""The received activity a run carries out or follows, read from the blackboard.
 
 A delegated emit in a received tree names the activity the CASE_MANAGER
-received in ``inReplyTo`` (CM-24-020).  That activity is the ``activity`` run
-key ``BTBridge`` places on every received run (BT-05-003), so a node reads it
-from there instead of taking a per-act constructor parameter (BTND-01-009).
-:class:`ReceivedRequestInputMixin` is the one reader.
+received in ``inReplyTo`` (CM-24-020), and so does every act a commit of that
+activity causes (RF-08-005, CM-24-023, ADR-0204).  That activity is the
+``activity`` run key ``BTBridge`` places on every received run (BT-05-003),
+so a node reads it from there instead of taking a per-act constructor
+parameter (BTND-01-009).  :class:`ReceivedRequestInputMixin` is the one
+reader.  A clock decision runs with the key hidden (``ClockDecision``), so
+what it emits names no cause.
 """
 
 from typing import Any
@@ -30,11 +33,14 @@ from py_trees.ports import PortInformation
 class ReceivedRequestInputMixin:
     """Read the received activity's id and sender from the ``/activity`` run key.
 
-    Mix it in before the node's ports base.  It adds an optional
+    The id is the request a delegated emit carries out (CM-24-020) and the
+    cause a commit-caused emit names (CM-24-023).  Mix it in before the
+    node's ports base.  It adds an optional
     ``activity`` input port remapped to ``/activity`` and reads it in
     :meth:`initialise`.  Outside a received run the port is empty and both
     readers return ``None``; the delegated-authorship helper then refuses a
-    distinct asker with no request (CM-24-022).
+    distinct asker with no request (CM-24-022), and a commit-caused emit names
+    no cause (RF-08-005).
     """
 
     # Annotation only: binding a value here would make every class that mixes

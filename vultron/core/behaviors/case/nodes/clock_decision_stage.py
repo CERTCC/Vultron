@@ -55,9 +55,15 @@ case-scoped trigger composes the same gated stage ahead of its own tree
 point; :func:`create_clock_decision_gate` builds it for both.
 """
 
+from collections.abc import Iterator
+
 import py_trees
 from py_trees.common import Status
 
+from vultron.core.behaviors.blackboard_scope import (
+    restore_keys,
+    snapshot_keys,
+)
 from vultron.core.behaviors.bridge import BTBridge
 from vultron.core.behaviors.case.nodes.role_gates import (
     CaseManagerGate,
@@ -75,9 +81,18 @@ __all__ = [
 #: Name of the CASE_MANAGER gate around the clock-decision stage.
 CLOCK_DECISION_GATE_NAME = "ClockDecisionsIfCaseManager"
 
+#: The run key holding the received activity (BT-05-003), which a clock
+#: decision does not see.
+_RECEIVED_ACTIVITY_KEY = "activity"
+
 
 class ClockDecision(py_trees.decorators.Decorator):
     """One clock decision; a refused commit never ends the tree.
+
+    The decision runs with the received activity hidden from it: it decides
+    from the CASE_MANAGER's own clock, never from the activity (CLP-10-025),
+    so nothing it emits names that activity as its cause (RF-08-005,
+    ADR-0204).  ``/activity`` is put back once the decision has ticked.
 
     ``SUCCESS`` when the decision recorded nothing or committed its entry.
     When the decision fails — typically its commit was refused — the failure
@@ -85,6 +100,16 @@ class ClockDecision(py_trees.decorators.Decorator):
     its ``FAILURE`` status for inspection.  An exception the decision raises
     is not caught, so an internal error still ends the tree (ADR-0095).
     """
+
+    def tick(self) -> Iterator[py_trees.behaviour.Behaviour]:
+        storage = py_trees.blackboard.Blackboard.storage
+        saved = snapshot_keys(storage, [_RECEIVED_ACTIVITY_KEY])
+        for alias in saved:
+            storage.pop(alias, None)
+        try:
+            yield from super().tick()
+        finally:
+            restore_keys(storage, saved)
 
     def update(self) -> Status:
         child = self.decorated

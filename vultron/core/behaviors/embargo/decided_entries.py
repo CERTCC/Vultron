@@ -317,6 +317,7 @@ def commit_and_apply_decision(
     trigger_activity: TriggerActivityPort,
     actor_id: str,
     cause_id: str,
+    in_reply_to: str | None,
     act_commit: Callable[[], Any] | None = None,
     on_row_commit: Callable[[dict[str, Any]], None] | None = None,
     at: datetime,
@@ -328,7 +329,9 @@ def commit_and_apply_decision(
     ADR-0151) or when the act has no entry of
     its own (the CASE_MANAGER's policy consent is its row's entry alone).
     *cause_id* names the act each consent-row ``Update`` follows; its id is
-    derived from it and the row (ID-04-004).  *actor_id* is the executing
+    derived from it and the row (ID-04-004).  *in_reply_to* is the received
+    act that caused the rows, which each names, or ``None`` on a run with no
+    received act (ADR-0204, CM-24-023).  *actor_id* is the executing
     CASE_MANAGER, who authors every consent-row entry.  *on_row_commit*,
     when given, is called with each consent-row entry's committed snapshot.
 
@@ -351,6 +354,7 @@ def commit_and_apply_decision(
             case_id=decision.case_id,
             change=row,
             cause_id=cause_id,
+            in_reply_to=in_reply_to,
             on_commit=on_row_commit,
             at=at,
         )
@@ -369,6 +373,7 @@ def decide_commit_and_apply(
     trigger_activity: TriggerActivityPort,
     actor_id: str,
     cause_id: str,
+    in_reply_to: str | None,
     step: RegisterStep | None = None,
     answer: ConsentRowChange | None = None,
     act_commit: Callable[[], Any] | None = None,
@@ -388,6 +393,7 @@ def decide_commit_and_apply(
         trigger_activity=trigger_activity,
         actor_id=actor_id,
         cause_id=cause_id,
+        in_reply_to=in_reply_to,
         act_commit=act_commit,
         at=at,
     )

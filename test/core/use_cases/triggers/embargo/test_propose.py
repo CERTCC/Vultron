@@ -105,6 +105,50 @@ def test_propose_embargo_updates_case_state_via_bt_path(
     assert not activity_of(result).get("to")
 
 
+@pytest.mark.spec("RF-08-005")
+@pytest.mark.spec("CM-24-023")
+def test_the_case_managers_own_proposal_causes_entries_naming_no_cause(
+    finder_actor_and_dl: tuple[as_Service, SqliteDataLayer],
+) -> None:
+    """A trigger has no received act, so what its commit causes names none.
+
+    The consent rows and the case-status snapshot that follow the
+    CASE_MANAGER's own proposal carry no ``inReplyTo`` (ADR-0204): an
+    invented cause would point at an act nobody sent.
+    """
+    finder, finder_dl = finder_actor_and_dl
+    case = _build_unbound_case_with_case_manager(finder_dl, finder.id_)
+    before = len(ledger_entries(finder_dl, case.id_))
+
+    run_in_act(
+        SvcProposeEmbargoUseCase(
+            finder_dl,
+            ProposeEmbargoTriggerRequest(
+                actor_id=finder.id_,
+                case_id=case.id_,
+                end_time=datetime.now(tz=UTC) + timedelta(days=7),
+            ),
+            trigger_activity=TriggerActivityAdapter(finder_dl),
+            sync_port=SyncActivityAdapter(finder_dl),
+            wire_render_port=As2WireRenderAdapter(),
+            clock=SystemClock(),
+        )
+    )
+
+    caused = [
+        e
+        for e in ledger_entries(finder_dl, case.id_)[before:]
+        if e.semantic_type != EMBARGO_INVITE_SEMANTIC_TYPE
+    ]
+    assert {e.semantic_type for e in caused} >= {
+        "add_case_status_to_case",
+        "create_embargo_consent",
+    }
+    assert [
+        e.semantic_type for e in caused if "inReplyTo" in e.payload_snapshot
+    ] == []
+
+
 @pytest.mark.spec("EP-09-010")
 @pytest.mark.spec("VAM-05-005")
 def test_the_case_managers_own_proposal_names_it_in_target(

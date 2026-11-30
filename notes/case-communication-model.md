@@ -24,6 +24,7 @@ related_specs:
   - specs/em-behavior.yaml
   - specs/message-semantics-mapping.yaml
   - specs/rm-behavior.yaml
+  - specs/response-format.yaml
 related_notes:
   - notes/sync-ledger-replication.md
   - notes/case-ledger-authority.md
@@ -73,6 +74,13 @@ ledger, `<case>/ledger`, the only way participants learn of case-state changes.
 That `Add` names the committed act in `inReplyTo`, so it is also the act's
 positive acknowledgement to its sender (ADR-0204). No participant messages another
 directly.
+
+**Each act the commit causes names the received act in its own `inReplyTo`.**
+Pass it from `/activity` through `ReceivedRequestInputMixin`, never a per-act
+parameter; a trigger's own act and a clock decision name none, and the clock
+stage hides `/activity` so a decision cannot borrow an unrelated cause. Reason:
+causation is read from effect to cause, and an invented cause names an act nobody
+sent (RF-08-005, CM-24-023).
 
 | Phase | Rule |
 |---|---|

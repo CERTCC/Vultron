@@ -42,6 +42,7 @@ from vultron.core.behaviors.case.nodes.creation_records import (
 )
 from vultron.core.behaviors.case.offer_provenance import offer_for_report_or
 from vultron.core.behaviors.helpers import DataLayerActionWithPorts
+from vultron.core.behaviors.received_request import ReceivedRequestInputMixin
 from vultron.core.behaviors.sync.commit_tree import (
     create_commit_log_entry_tree,
 )
@@ -63,7 +64,9 @@ from vultron.core.sync_helpers.recorded_entries import (
 logger = logging.getLogger(__name__)
 
 
-class CommitNativeLedgerEntriesNode(DataLayerActionWithPorts):
+class CommitNativeLedgerEntriesNode(
+    ReceivedRequestInputMixin, DataLayerActionWithPorts
+):
     """Commit canonical ledger entries natively for a new case's initialization.
 
     The CASE_MANAGER runs it: the CaseActor on the proposal path, the
@@ -105,6 +108,11 @@ class CommitNativeLedgerEntriesNode(DataLayerActionWithPorts):
     Reads ``case_id`` from the blackboard, and ``create_case_activity_id``,
     the id of the ``Create(VulnerabilityCase)`` the creation built: that
     activity is the genesis entry, delivered and ledgered (CLP-07-011).
+
+    Each entry after the genesis names, in ``inReplyTo``, the act that caused
+    it (ADR-0204, CM-24-023): the received ``Create(CaseProposal)`` on the
+    proposal path, nothing on the trigger path, which has no received act.
+    A report's entry names the report's Offer instead (CP-01-007).
     """
 
     def __init__(
@@ -130,6 +138,7 @@ class CommitNativeLedgerEntriesNode(DataLayerActionWithPorts):
     @classmethod
     def _domain_port_remappings(cls) -> dict[str, str]:
         return {
+            **super()._domain_port_remappings(),
             "case_id": "/case_id",
             "create_case_activity_id": "/create_case_activity_id",
         }
@@ -187,6 +196,7 @@ class CommitNativeLedgerEntriesNode(DataLayerActionWithPorts):
                     embargo=embargo,
                     case_id=case_id,
                     actor=self.actor_id,
+                    in_reply_to=self._received_request_id(),
                     at=self._require_act_instant(),
                 ),
             )
@@ -280,7 +290,7 @@ class CommitNativeLedgerEntriesNode(DataLayerActionWithPorts):
                 report_id=report_id,
                 case_id=case_id,
                 actor=self.actor_id,
-                offer_id=offer_id,
+                in_reply_to=offer_id,
                 at=self._require_act_instant(),
             )
             self._commit_one(
@@ -338,6 +348,7 @@ class CommitNativeLedgerEntriesNode(DataLayerActionWithPorts):
                     participant=created,
                     case_id=case_id,
                     actor=self.actor_id,
+                    in_reply_to=self._received_request_id(),
                     at=self._require_act_instant(),
                 ),
             )
@@ -351,6 +362,7 @@ class CommitNativeLedgerEntriesNode(DataLayerActionWithPorts):
                         participant=participant,
                         case_id=case_id,
                         actor=self.actor_id,
+                        in_reply_to=self._received_request_id(),
                         at=self._require_act_instant(),
                     ),
                 )
@@ -379,6 +391,7 @@ class CommitNativeLedgerEntriesNode(DataLayerActionWithPorts):
                 status=status,
                 case_id=case_id,
                 actor=actor,
+                in_reply_to=self._received_request_id(),
                 at=self._require_act_instant(),
             )
             self._commit_one(
@@ -445,6 +458,7 @@ class CommitNativeLedgerEntriesNode(DataLayerActionWithPorts):
                 case,
                 self.actor_id,
                 self._require_act_instant(),
+                in_reply_to=self._received_request_id(),
             ):
                 self._commit_one(case_id, object_id, semantic_type, activity)
             # 4. per record: add_case_participant_to_case, then its later

@@ -2126,6 +2126,45 @@ class TestADR0041LedgerEntries:
             for e in entries[: len(expected)]
         ] == expected
 
+    @pytest.mark.spec("RF-08-005")
+    @pytest.mark.spec("CM-24-023")
+    def test_each_creation_record_names_the_received_proposal(
+        self, make_payload
+    ):
+        """The records the received proposal causes name it (ADR-0204); the genesis
+        ``Create`` is the act itself, and a report's ``Add`` names the
+        report's Offer instead (CP-01-007)."""
+        from test.support.ledger import ledger_entries
+        from vultron.core.use_cases.received.case_proposal import (
+            CreateCaseProposalReceivedUseCase,
+        )
+
+        dl = SqliteDataLayer("sqlite:///:memory:", actor_id=_CASE_ACTOR_URI)
+        _seed_report(dl)
+        event = _make_full_event(make_payload)
+        run_in_act(
+            CreateCaseProposalReceivedUseCase(
+                dl,
+                event,
+                wire_render_port=As2WireRenderAdapter(),
+                trigger_activity=TriggerActivityAdapter(dl),
+                sync_port=SyncActivityAdapter(dl),
+            )
+        )
+        (case,) = dl.list_objects("VulnerabilityCase")
+
+        named = {
+            e.semantic_type: e.payload_snapshot.get("inReplyTo")
+            for e in ledger_entries(dl, case.id_)
+            if e.semantic_type not in ("create_case", "add_report_to_case")
+        }
+        assert {
+            "add_case_participant_to_case",
+            "add_case_status_to_case",
+        } <= set(named)
+        # The received act is the proposer's Create(CaseProposal).
+        assert set(named.values()) == {event.activity_id}
+
     def test_create_case_ledger_entry_present(self, make_payload):
         from vultron.core.models.case import VulnerabilityCase
 

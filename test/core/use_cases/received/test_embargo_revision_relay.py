@@ -965,6 +965,33 @@ def test_each_relayed_invite_is_committed_after_the_proposal(make_payload):
     assert {s["id"] for s in snapshots[1:]} == queued
 
 
+@pytest.mark.spec("RF-08-005")
+@pytest.mark.spec("CM-24-023")
+def test_each_consent_row_entry_names_the_received_proposal(make_payload):
+    """Every row the proposal causes names it in ``inReplyTo`` (ADR-0204)."""
+    case_id = "https://example.org/cases/relay-rows-name-the-proposal"
+    dl, revision = _active_case_with_revision(
+        case_id,
+        store_actor=MANAGER,
+        participants=[PROPOSER, OTHER_A, OTHER_B],
+    )
+    proposal = _proposal(revision, case_id)
+
+    _deliver(dl, proposal, make_payload, MANAGER)
+
+    rows = [
+        e.payload_snapshot
+        for e in _ledger_entries(dl, case_id)
+        if e.semantic_type
+        in (
+            CREATE_EMBARGO_CONSENT_SEMANTIC_TYPE,
+            UPDATE_EMBARGO_CONSENT_SEMANTIC_TYPE,
+        )
+    ]
+    assert rows, "the proposal changed no consent row"
+    assert {row["inReplyTo"] for row in rows} == {proposal.id_}
+
+
 @pytest.mark.spec("EP-09-002")
 @pytest.mark.spec("MSM-07-002")
 @pytest.mark.spec("CM-18-003")

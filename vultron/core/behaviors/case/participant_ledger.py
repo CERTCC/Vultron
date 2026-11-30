@@ -26,6 +26,10 @@ verbatim (VM-08-003).
 - :func:`commit_participant_status_added` -- the existing
   ``add_participant_status_to_participant``
 
+Each takes *in_reply_to*, the received act that caused the change, which the
+activity names in ``inReplyTo``; ``None`` on a run with no received act
+(ADR-0204, CM-24-023).
+
 The caller runs inside a CASE_MANAGER-gated tree (BT-17-005); each function
 raises ``RuntimeError`` when the commit does not succeed, so the node fails
 rather than leaving a change no replica can learn of.
@@ -54,11 +58,16 @@ def commit_case_participant_added(
     case_id: str,
     participant: CaseParticipant,
     trigger_activity: TriggerActivityPort,
+    in_reply_to: str | None,
     at: datetime,
 ) -> None:
     """Commit ``Add(CaseParticipant, target=<case>)`` for the record just seated."""
     _, blob = trigger_activity.record_case_participant_added(
-        participant=participant, case_id=case_id, actor=actor_id, at=at
+        participant=participant,
+        case_id=case_id,
+        actor=actor_id,
+        in_reply_to=in_reply_to,
+        at=at,
     )
     commit_emitted_activity(
         datalayer=datalayer,
@@ -78,6 +87,7 @@ def commit_participant_status_added(
     participant: CaseParticipant,
     status: ParticipantStatus,
     trigger_activity: TriggerActivityPort,
+    in_reply_to: str | None,
     at: datetime,
 ) -> None:
     """Commit ``Add(ParticipantStatus)`` for the status just appended."""
@@ -86,6 +96,7 @@ def commit_participant_status_added(
         participant=participant,
         case_id=case_id,
         actor=actor_id,
+        in_reply_to=in_reply_to,
         at=at,
     )
     commit_emitted_activity(

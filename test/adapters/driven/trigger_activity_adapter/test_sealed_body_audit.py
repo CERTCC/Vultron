@@ -256,6 +256,7 @@ class _World:
             to=[_PEER],
             ledger_log_index=3,
             ledger_entry_hash="ab" * 32,
+            in_reply_to=None,
             at=authored_at(),
         )
         self.deliver(_ACTOR, invite_id, _PEER)
@@ -450,7 +451,7 @@ RECIPES: dict[str, Recipe] = {
         report_id=str(w.report.id_),
         case_id=w.case_id,
         actor=_CASE_ACTOR,
-        offer_id=w.offer_id(holder=_CASE_ACTOR),
+        in_reply_to=w.offer_id(holder=_CASE_ACTOR),
         at=authored_at(),
     ),
     "record_participant_status_added": lambda w: w.adapter_as(
@@ -460,6 +461,7 @@ RECIPES: dict[str, Recipe] = {
         participant=w.participant,
         case_id=w.case_id,
         actor=_CASE_ACTOR,
+        in_reply_to=None,
         at=authored_at(),
     ),
     "record_case_status_added": lambda w: w.adapter_as(
@@ -468,6 +470,7 @@ RECIPES: dict[str, Recipe] = {
         status=w.case.current_status,
         case_id=w.case_id,
         actor=_CASE_ACTOR,
+        in_reply_to=None,
         at=authored_at(),
     ),
     "record_case_participant_added": lambda w: w.adapter_as(
@@ -476,6 +479,7 @@ RECIPES: dict[str, Recipe] = {
         participant=w.participant,
         case_id=w.case_id,
         actor=_CASE_ACTOR,
+        in_reply_to=None,
         at=authored_at(),
     ),
     "record_case_participant_updated": lambda w: w.adapter_as(
@@ -485,6 +489,7 @@ RECIPES: dict[str, Recipe] = {
         case_id=w.case_id,
         actor=_CASE_ACTOR,
         cause_id=_CAUSE_ID,
+        in_reply_to=None,
         at=authored_at(),
     ),
     "record_embargo_event_created": lambda w: w.adapter_as(
@@ -493,6 +498,7 @@ RECIPES: dict[str, Recipe] = {
         embargo=w.embargo,
         case_id=w.case_id,
         actor=_CASE_ACTOR,
+        in_reply_to=None,
         at=authored_at(),
     ),
     "record_embargo_consent_created": lambda w: w.adapter_as(
@@ -501,6 +507,7 @@ RECIPES: dict[str, Recipe] = {
         row=w.consent_row(EmbargoConsentState.UNINVITED),
         case_id=w.case_id,
         actor=_CASE_ACTOR,
+        in_reply_to=None,
         at=authored_at(),
     ),
     "record_embargo_consent_updated": lambda w: w.adapter_as(
@@ -510,6 +517,7 @@ RECIPES: dict[str, Recipe] = {
         case_id=w.case_id,
         actor=_CASE_ACTOR,
         cause_id=_CAUSE_ID,
+        in_reply_to=None,
         at=authored_at(),
     ),
     "record_vulnerability_item_added": lambda w: w.adapter_as(
@@ -520,6 +528,7 @@ RECIPES: dict[str, Recipe] = {
         ),
         case_id=w.case_id,
         actor=_CASE_ACTOR,
+        in_reply_to=None,
         at=authored_at(),
     ),
     "record_case_reference_added": lambda w: w.adapter_as(
@@ -528,12 +537,17 @@ RECIPES: dict[str, Recipe] = {
         reference=make(CaseReference, url={"href": "https://example.org/a"}),
         case_id=w.case_id,
         actor=_CASE_ACTOR,
+        in_reply_to=None,
         at=authored_at(),
     ),
     "record_case_owner_updated": lambda w: w.adapter_as(
         _CASE_ACTOR
     ).record_case_owner_updated(
-        case=w.case, actor=_CASE_ACTOR, cause_id=_CAUSE_ID, at=authored_at()
+        case=w.case,
+        actor=_CASE_ACTOR,
+        cause_id=_CAUSE_ID,
+        in_reply_to=None,
+        at=authored_at(),
     ),
     "record_case_announced": lambda w: w.adapter_as(
         _CASE_ACTOR
@@ -556,6 +570,7 @@ RECIPES: dict[str, Recipe] = {
             actor=_ACTOR,
             context_id=w.case_id,
             to=[_PEER],
+            in_reply_to=None,
             at=authored_at(),
         )
     ),
@@ -632,6 +647,7 @@ RECIPES: dict[str, Recipe] = {
         case_id=w.case_id,
         actor=_ACTOR,
         to=[_PEER],
+        in_reply_to=None,
         at=authored_at(),
     ),
     "terminate_embargo": lambda w: w.adapter.terminate_embargo(
@@ -639,6 +655,7 @@ RECIPES: dict[str, Recipe] = {
         case_id=w.case_id,
         actor=_ACTOR,
         to=[_PEER],
+        in_reply_to=None,
         at=authored_at(),
     ),
     "withdraw_from_embargo": lambda w: w.adapter.withdraw_from_embargo(
@@ -670,6 +687,7 @@ RECIPES: dict[str, Recipe] = {
         to=[_PEER],
         ledger_log_index=3,
         ledger_entry_hash="ab" * 32,
+        in_reply_to=None,
         at=authored_at(),
     ),
     "accept_full_case_invite": lambda w: w.adapter_as(
@@ -1215,6 +1233,7 @@ def test_an_answer_to_a_held_activity_that_is_no_offer_is_refused(world):
         actor=_PEER,
         context_id=world.case_id,
         to=[_ACTOR],
+        in_reply_to=None,
         at=authored_at(),
     )
     world.deliver(_PEER, announce_id, _ACTOR)

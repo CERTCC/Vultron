@@ -144,6 +144,7 @@ class TriggerCasesPort(Protocol):
         context_id: str,
         to: list[str],
         *,
+        in_reply_to: str | None,
         at: datetime,
     ) -> str:
         """Create and persist an ``Announce(VulnerabilityCase)`` activity.
@@ -151,6 +152,9 @@ class TriggerCasesPort(Protocol):
         Sent by the case owner to a newly accepted participant after their
         embargo consent is resolved (MV-10-003).  The full case object is
         sent inline so the recipient can seed their local DataLayer.
+        *in_reply_to* names the received act the copy follows from, such as
+        the joiner's ``Accept`` or a position statement it answers, or
+        ``None`` on a run with no received act (ADR-0204, CM-24-023).
 
         Returns the activity ID.
         """

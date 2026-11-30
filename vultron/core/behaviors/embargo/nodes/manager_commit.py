@@ -144,6 +144,9 @@ class CommitEmbargoDecisionNode(
             trigger_activity=self._require_trigger_activity_port(),
             actor_id=cast(str, self.actor_id),
             cause_id=activity_id,
+            # A trigger's own act: no received act to name (ADR-0204,
+            # CM-24-023).
+            in_reply_to=None,
             act_commit=send_and_commit,
             at=self._require_act_instant(),
         )
@@ -254,6 +257,9 @@ class CommitOwnConsentDecisionNode(
             trigger_activity=self._require_trigger_activity_port(),
             actor_id=cast(str, self.actor_id),
             cause_id=f"own-consent:{self._embargo_id}",
+            # The CASE_MANAGER's own consent, by trigger: no received act to
+            # name (ADR-0204, CM-24-023).
+            in_reply_to=None,
             on_row_commit=committed.append,
             at=self._require_act_instant(),
         )

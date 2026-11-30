@@ -154,6 +154,9 @@ class _CommitConsentRowDecisionNode(
             case_id=self._case_id,
             change=change,
             cause_id=f"{self._CAUSE}:{self._cause_object_id}",
+            # A clock decision: the row follows the deadline passing, not an
+            # act, so it names none (ADR-0204, CM-24-023).
+            in_reply_to=None,
             at=self._require_act_instant(),
         )
         try:

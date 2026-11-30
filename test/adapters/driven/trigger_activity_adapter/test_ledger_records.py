@@ -80,6 +80,8 @@ STORE_OWNER = CASE_ACTOR_ID
 CASE_ID = "https://example.org/cases/urn:uuid:snapshot-test"
 REPORT_ID = "https://example.org/reports/urn:uuid:report-1"
 OFFER_ID = "https://example.org/activities/urn:uuid:offer-1"
+#: The received act a commit-caused record names (ADR-0204, CM-24-023).
+CAUSE_ID = "https://example.org/activities/urn:uuid:received-accept-1"
 #: A creation-time embargo, built once so two builds of its record compare.
 _EMBARGO = make(
     EmbargoEvent,
@@ -158,7 +160,7 @@ def recipes(case, report, participant) -> dict[str, Recipe]:
             report_id=REPORT_ID,
             case_id=CASE_ID,
             actor=CASE_ACTOR_ID,
-            offer_id=OFFER_ID,
+            in_reply_to=OFFER_ID,
             at=authored_at(),
         ),
         "record_participant_status_added": lambda a: (
@@ -167,6 +169,7 @@ def recipes(case, report, participant) -> dict[str, Recipe]:
                 participant=participant,
                 case_id=CASE_ID,
                 actor=CASE_ACTOR_ID,
+                in_reply_to=CAUSE_ID,
                 at=authored_at(),
             )
         ),
@@ -174,6 +177,7 @@ def recipes(case, report, participant) -> dict[str, Recipe]:
             status=status,
             case_id=CASE_ID,
             actor=CASE_ACTOR_ID,
+            in_reply_to=CAUSE_ID,
             at=authored_at(),
         ),
         "record_case_participant_added": lambda a: (
@@ -181,6 +185,7 @@ def recipes(case, report, participant) -> dict[str, Recipe]:
                 participant=participant,
                 case_id=CASE_ID,
                 actor=CASE_ACTOR_ID,
+                in_reply_to=CAUSE_ID,
                 at=authored_at(),
             )
         ),
@@ -190,6 +195,7 @@ def recipes(case, report, participant) -> dict[str, Recipe]:
                 case_id=CASE_ID,
                 actor=CASE_ACTOR_ID,
                 cause_id=OFFER_ID,
+                in_reply_to=CAUSE_ID,
                 at=authored_at(),
             )
         ),
@@ -198,6 +204,7 @@ def recipes(case, report, participant) -> dict[str, Recipe]:
                 embargo=_EMBARGO,
                 case_id=CASE_ID,
                 actor=CASE_ACTOR_ID,
+                in_reply_to=CAUSE_ID,
                 at=authored_at(),
             )
         ),
@@ -206,6 +213,7 @@ def recipes(case, report, participant) -> dict[str, Recipe]:
                 row=_consent_row(EmbargoConsentState.UNINVITED),
                 case_id=CASE_ID,
                 actor=CASE_ACTOR_ID,
+                in_reply_to=CAUSE_ID,
                 at=authored_at(),
             )
         ),
@@ -215,11 +223,16 @@ def recipes(case, report, participant) -> dict[str, Recipe]:
                 case_id=CASE_ID,
                 actor=CASE_ACTOR_ID,
                 cause_id=OFFER_ID,
+                in_reply_to=CAUSE_ID,
                 at=authored_at(),
             )
         ),
         "record_case_owner_updated": lambda a: a.record_case_owner_updated(
-            case=case, actor=CASE_ACTOR_ID, cause_id=OFFER_ID, at=authored_at()
+            case=case,
+            actor=CASE_ACTOR_ID,
+            cause_id=OFFER_ID,
+            in_reply_to=CAUSE_ID,
+            at=authored_at(),
         ),
         "record_vulnerability_item_added": lambda a: (
             a.record_vulnerability_item_added(
@@ -230,6 +243,7 @@ def recipes(case, report, participant) -> dict[str, Recipe]:
                 ),
                 case_id=CASE_ID,
                 actor=CASE_ACTOR_ID,
+                in_reply_to=CAUSE_ID,
                 at=authored_at(),
             )
         ),
@@ -241,6 +255,7 @@ def recipes(case, report, participant) -> dict[str, Recipe]:
             ),
             case_id=CASE_ID,
             actor=CASE_ACTOR_ID,
+            in_reply_to=CAUSE_ID,
             at=authored_at(),
         ),
         "record_case_announced": lambda a: a.record_case_announced(
@@ -444,6 +459,39 @@ def test_the_report_record_omits_absent_offer_provenance(adapter, case):
         report_id=REPORT_ID,
         case_id=CASE_ID,
         actor=CASE_ACTOR_ID,
+        in_reply_to=None,
+        at=authored_at(),
+    )
+    assert "inReplyTo" not in json.loads(blob)
+
+
+#: The records an act's commit causes, each naming that act (ADR-0204).
+_COMMIT_CAUSED = sorted(
+    set(_SHAPES)
+    - {
+        "record_case_created",
+        "record_case_announced",
+        "record_report_added_to_case",
+    }
+)
+
+
+@pytest.mark.spec("CM-24-023")
+@pytest.mark.spec("RF-08-005")
+@pytest.mark.parametrize("method", _COMMIT_CAUSED)
+def test_a_commit_caused_record_names_its_cause(adapter, recipes, method):
+    """The record names the received act that caused it in ``inReplyTo``."""
+    assert _snapshot(recipes[method], adapter)["inReplyTo"] == CAUSE_ID
+
+
+@pytest.mark.spec("CM-24-023")
+def test_a_record_with_no_received_act_names_none(adapter, case):
+    """On a run with no received act, the record carries no ``inReplyTo``."""
+    _, blob = adapter.record_case_status_added(
+        status=case.case_statuses[0],
+        case_id=CASE_ID,
+        actor=CASE_ACTOR_ID,
+        in_reply_to=None,
         at=authored_at(),
     )
     assert "inReplyTo" not in json.loads(blob)

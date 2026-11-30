@@ -538,16 +538,18 @@ class TestEngageCaseLedgerCommit:
         return [a for a in queued if isinstance(a, as_Announce)]
 
     @pytest.mark.spec("CM-06-003")
+    @pytest.mark.spec("RF-08-005")
     def test_engage_received_by_case_manager_broadcasts(self, seeded_dl):
         """The CASE_MANAGER announces the updated case under its own URL.
 
         The ``Announce``'s ``actor`` is the CASE_MANAGER, so a recipient knows
         whom to fetch current case state from (CM-06-001, CM-06-003).
         """
+        event = self._engage_event(seeded_dl)
         run_in_act(
             EngageCaseReceivedUseCase(
                 seeded_dl,
-                self._engage_event(seeded_dl),
+                event,
                 trigger_activity=TriggerActivityAdapter(seeded_dl),
                 wire_render_port=As2WireRenderAdapter(),
                 sync_port=SyncActivityAdapter(seeded_dl),
@@ -557,6 +559,8 @@ class TestEngageCaseLedgerCommit:
         announces = self._queued_announces(seeded_dl)
         assert len(announces) == 1
         assert announces[0].actor == self._CASE_MANAGER_ID
+        # The case copy names the received Join it follows (RF-08-005).
+        assert announces[0].in_reply_to == event.activity_id
 
     @pytest.mark.spec("CM-10-004")
     @pytest.mark.spec("PCR-02-006")

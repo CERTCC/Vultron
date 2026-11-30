@@ -75,6 +75,7 @@ related_specs:
   - specs/case-bootstrap-trust.yaml
   - specs/vultron-protocol-spec.yaml
   - specs/architecture.yaml
+  - specs/response-format.yaml
 related_notes:
   - notes/activitystreams-semantics.md
   - notes/activitystreams-state-update.md
@@ -864,8 +865,9 @@ to `Add` with one.
 `context` naming another case than `target`. `record_case_participant_added` seals it
 for both seating paths (stub Invite, case creation). The replica's
 `ApplyAddCaseParticipantToCaseFromLedgerNode` reads the case from the entry's `target`
-and fails an entry whose `target` names no case or another case. The entry names no
-`inReplyTo` yet: like every other commit-caused act, it gets one in #6726 (ADR-0204).
+and fails an entry whose `target` names no case or another case. Like every
+commit-caused act it names, in `inReplyTo`, the received act that caused it, and none
+on the Owner's own trigger (RF-08-005, CM-24-023, ADR-0204).
 
 ---
 

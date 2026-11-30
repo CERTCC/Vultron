@@ -61,12 +61,15 @@ def _commit_latest_status(
     *,
     case_id: str,
     actor_id: str | None,
+    in_reply_to: str,
     at: datetime,
 ) -> Status | None:
     """Commit the participant's newest status as its own entry; None on success.
 
     Every state change the CASE_MANAGER makes emits an entry (ADR-0114), so the
     status the writer just appended is ledgered from the very object it stored.
+    It names *in_reply_to*, the received Reject that caused it (ADR-0204,
+    CM-24-023).
     """
     assert node.datalayer is not None and actor_id is not None
     try:
@@ -77,6 +80,7 @@ def _commit_latest_status(
             participant=participant,
             status=participant.participant_statuses[-1],
             trigger_activity=node._require_trigger_activity_port(),
+            in_reply_to=in_reply_to,
             at=at,
         )
     except RuntimeError as exc:
@@ -206,6 +210,7 @@ class ApplyInviteRejectToParticipantNode(
                 participant,
                 case_id=self.case_id,
                 actor_id=self.actor_id,
+                in_reply_to=self.activity.activity_id,
                 at=self._require_act_instant(),
             )
         ) is not None:
