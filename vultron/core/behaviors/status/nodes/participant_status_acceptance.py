@@ -19,7 +19,9 @@ An inbound ``Add(ParticipantStatus, target=<participant>/statuses)`` states the
 sender's whole status, so the CASE_MANAGER accepts it as sent or refuses all of it
 (RSH-09-001, RSH-09-010).  It never records a status the sender did not send: a status
 rewritten before it is recorded is one nobody asserted, and the ledger exists
-to record what was asserted (ADR-0107, CLP-07-013).
+to record what was asserted (ADR-0107, CLP-07-013).  The one exception is an
+omitted tracking-ID list, which means "no change", so the CASE_MANAGER records
+the participant's previous set (CM-35-004; ``tracking_ids.py``).
 
 :func:`participant_status_refusals` applies each dimension's acceptance rule
 and the cross-machine entailments to the status as received, and reports every

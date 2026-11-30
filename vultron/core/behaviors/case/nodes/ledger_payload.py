@@ -21,12 +21,58 @@ sealed (VM-08-002), carried onto the dispatched event at the parse edge
 merges a field, so a replica holds what the sender sent, byte for byte, and
 an object it was sent by id alone is dereferenced, not filled in from this
 receiver's store (CLP-07-006).
+
+The one exception is a :class:`LedgerObjectFill`: a field the received
+object leaves out, whose omission the protocol gives a meaning the
+CASE_MANAGER records.  The only such field is a participant status's tracking
+IDs, whose omission means "no change", so the CASE_MANAGER records the
+participant's previous set (CM-35-004, RSH-09-010).  A fill sets only keys
+the object lacks, so nothing the sender sent is changed.
 """
 
+from collections.abc import Mapping
+from dataclasses import dataclass
 from typing import Any
 
 from vultron.core.models.events.base import VultronEvent
 from vultron.errors import VultronWiringError
+
+#: The blackboard key a :class:`LedgerObjectFill` is published under.
+LEDGER_OBJECT_FILL_KEY = "ledger_object_fill"
+
+
+@dataclass(frozen=True)
+class LedgerObjectFill:
+    """Fields the CASE_MANAGER records for a received object that omits them.
+
+    Published under :data:`LEDGER_OBJECT_FILL_KEY` by a node that decides
+    what an omission means, and applied by ``CommitCaseLedgerEntryNode`` to
+    the entry of :attr:`activity_id` alone.  :attr:`object_fields` maps each
+    AS2 key to its value in the wire form, rendered through
+    ``WireRenderPort`` (ARCH-20-001).
+    """
+
+    activity_id: str
+    object_fields: Mapping[str, Any]
+
+    def filled(
+        self, snapshot: dict[str, Any], activity_id: str
+    ) -> dict[str, Any]:
+        """*snapshot*, of *activity_id*, with the fields set where absent.
+
+        A snapshot of another activity, or whose ``object`` is not inline,
+        is returned as it is.  A key the object already holds is never
+        replaced, so only an omission is filled (RSH-09-010).
+        """
+        if activity_id != self.activity_id:
+            return snapshot
+        obj = snapshot.get("object")
+        if not isinstance(obj, dict):
+            return snapshot
+        missing = {k: v for k, v in self.object_fields.items() if k not in obj}
+        if not missing:
+            return snapshot
+        return {**snapshot, "object": {**obj, **missing}}
 
 
 def _extract_payload_snapshot(activity: Any) -> dict[str, Any]:

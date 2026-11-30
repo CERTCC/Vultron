@@ -80,7 +80,7 @@ from pathlib import Path
 from typing import Any, Literal
 
 import annotated_types
-from pydantic import BaseModel, BeforeValidator
+from pydantic import AfterValidator, BaseModel, BeforeValidator
 from pydantic.fields import FieldInfo
 
 from vultron.core.models._helpers import (
@@ -98,10 +98,13 @@ from vultron.core.models.dimensions import (
     is_dimension_model,
 )
 from vultron.core.models.embargo_consent import EmbargoConsent
-from vultron.core.models.participant_status import ParticipantStatus
+from vultron.core.models.participant_status import (
+    ParticipantStatus,
+    ParticipantTrackingId,
+)
 from vultron.metadata.demo_scenarios.export_states import REPO_ROOT
 from vultron.metadata.generated_files import read_committed, write_generated
-from vultron.primitives import NonEmptyString, NormalisedActorId
+from vultron.primitives import NonEmptyString, NormalisedActorId, UniqueBy
 
 #: Where the artifact lives, beside the other generated ``ui/`` artifacts.
 OUTPUT_PATH = REPO_ROOT / "ui" / "src" / "data" / "ledgerTypes.ts"
@@ -130,16 +133,18 @@ class LedgerType:
     key is tolerated, as the parse edge sets it aside (MV-11-003).
     """
 
-    model: type[CoreObject]
+    model: type[BaseModel]
     role: Role
 
 
 #: The exported models, in output order.  ``CaseParticipant`` carries the
 #: ``caseRoles`` the Log Replay lanes are labelled by (#4729 AC-5), and
-#: ``EmbargoConsent`` is the row type it holds.
+#: ``EmbargoConsent`` is the row type it holds.  ``ParticipantTrackingId``
+#: is the entry type of a status's ``trackingIds`` (CM-35-001).
 LEDGER_TYPES: tuple[LedgerType, ...] = (
     LedgerType(CaseLedgerEntry, "written"),
     LedgerType(ParticipantStatus, "received"),
+    LedgerType(ParticipantTrackingId, "received"),
     LedgerType(CaseStatus, "received"),
     LedgerType(CaseParticipant, "received"),
     LedgerType(EmbargoConsent, "received"),
@@ -375,6 +380,13 @@ def _constrained(
             and shape["kind"] == "array"
         ):
             shape["minItems"] = item.min_length
+        elif (
+            isinstance(item, AfterValidator)
+            and isinstance(item.func, UniqueBy)
+            and shape["kind"] == "array"
+        ):
+            # A set keyed on one field of its items (CM-35-003).
+            shape["uniqueBy"] = item.func.key
         else:
             raise TypeError(
                 f"No ledger shape for constraint {item!r} on {annotation!r}. "
@@ -563,7 +575,7 @@ export type FieldShape =
   | {{ readonly kind: 'object' }}
   | {{ readonly kind: 'literal'; readonly value: string }}
   | {{ readonly kind: 'enum'; readonly type: string; readonly values: readonly string[] }}
-  | {{ readonly kind: 'array'; readonly items: FieldShape; readonly minItems?: number }}
+  | {{ readonly kind: 'array'; readonly items: FieldShape; readonly minItems?: number; readonly uniqueBy?: string }}
   | {{ readonly kind: 'map'; readonly keys: FieldShape; readonly values: FieldShape }}
   | {{ readonly kind: 'ref'; readonly type: LedgerTypeName }}
   | {{ readonly kind: 'union'; readonly of: readonly FieldShape[] }}

@@ -33,6 +33,7 @@ from vultron.core.use_cases.triggers.request_bodies import (
     CaseTriggerRequest,
     CreateCaseRequest,
     LeaveCaseRequest,
+    ParticipantStatusBody,
     ReinstateParticipantRequest,
     RemoveParticipantRequest,
     SetStubSummaryRequest,
@@ -121,7 +122,7 @@ class AddReportToCaseTriggerRequest(
 
 
 class AddParticipantStatusTriggerRequest(
-    TriggerRequest[StatusResult], CaseTriggerRequest
+    TriggerRequest[StatusResult], ParticipantStatusBody
 ):
     """Trigger request to send a ParticipantStatus update to the case.
 

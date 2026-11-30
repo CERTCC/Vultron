@@ -34,7 +34,7 @@ from test.support.act_clock import ACT_AT
 from test.support.act_runner import run_tree
 from test.support.case_owner import CASE_OWNER_ID
 from test.support.objects import authored_at, make, with_times
-from test.support.received import received_event
+from test.support.received import delivered_body, received_event
 from test.support.rm_declaration import (
     ACTOR_ID,
     CASE_ID,
@@ -49,6 +49,7 @@ from test.support.rm_declaration import (
     recorded_rm,
     seed_case as _seed_case,
 )
+from test.support.signing import resigned
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.adapters.driven.sync_activity_adapter import SyncActivityAdapter
 from vultron.adapters.driven.trigger_activity_adapter import (
@@ -91,6 +92,7 @@ from vultron.wire.as2.factories import (
     add_log_entry_activity,
     add_status_to_participant_activity,
 )
+from vultron.wire.as2.parser import parse_activity
 from vultron.wire.as2.vocab.objects.case_ledger_entry import (
     as_CaseLedgerEntry as WireCaseLedgerEntry,
 )
@@ -252,12 +254,15 @@ def _run_tree(
     executing_actor_id: str,
     make_payload: Any,
     anomaly: dict | None = None,
+    omitted: tuple[str, ...] = (),
 ) -> Any:
     """Run the full ``add_participant_status_tree`` for *asserted*.
 
     When *anomaly* is provided, the tree is wrapped in an
     :class:`RMAnomalyProbe` that records the ``BB_RM_ANOMALY`` the run
-    published under ``anomaly["anomaly"]``.
+    published under ``anomaly["anomaly"]``.  *omitted* names keys the
+    delivered status leaves out of its wire form, as a sender that never
+    states them would (CM-35-004).
     """
     activity = add_status_to_participant_activity(
         status=asserted,
@@ -277,7 +282,16 @@ def _run_tree(
         ),
         at=authored_at(),
     )
-    event = make_payload(activity, at=dl)
+    if omitted:
+
+        def _drop(body: dict[str, Any]) -> None:
+            for key in omitted:
+                del body["object"][key]
+
+        sent = resigned(delivered_body(activity, at=dl), alter=_drop)
+        event = make_payload(parse_activity(sent), as_sent=True)
+    else:
+        event = make_payload(activity, at=dl)
     bridge = BTBridge(
         datalayer=dl,
         trigger_activity=TriggerActivityAdapter(dl),
@@ -388,13 +402,6 @@ class TestAcceptedStatusIsRecordedAsSent:
         assert "vfState" not in snap
         assert "caseStatus" not in snap
 
-    @pytest.mark.xfail(
-        strict=True,
-        reason=(
-            "CM-35: participant tracking IDs are not built yet."
-            " Tracked by #6762."
-        ),
-    )
     @pytest.mark.spec("CM-35-004")
     def test_an_omitted_tracking_id_list_is_recorded_as_the_previous_set(
         self, store_for, make_payload
@@ -414,15 +421,63 @@ class TestAcceptedStatusIsRecordedAsSent:
         dl = store_for(CASE_MANAGER_ID)
         _seed_case(dl, current, asserted)
 
-        result = _run_tree(dl, asserted, CASE_MANAGER_ID, make_payload)
+        result = _run_tree(
+            dl,
+            asserted,
+            CASE_MANAGER_ID,
+            make_payload,
+            omitted=("trackingIds",),
+        )
         assert result.status == Status.SUCCESS, result.feedback_message
 
         latest = _latest_status(dl, PARTICIPANT_ID)
         assert latest.id_ == ASSERTED_STATUS_ID
         wire = latest.model_dump(by_alias=True, exclude_none=True, mode="json")
         assert wire["trackingIds"] == tracking_ids
+        assert dl.read(ASSERTED_STATUS_ID) == latest
         (entry,) = _receipt_entries(dl)
-        assert entry.payload_snapshot["object"]["trackingIds"] == tracking_ids
+        snap = entry.payload_snapshot["object"]
+        assert snap["trackingIds"] == tracking_ids
+        # The fill is the one difference from the status sent (RSH-09-010).
+        sent = As2WireRenderAdapter().render(asserted)
+        assert {k: v for k, v in snap.items() if k != "trackingIds"} == {
+            k: v
+            for k, v in sent.items()
+            if k not in ("@context", "trackingIds")
+        }
+
+    @pytest.mark.spec("CM-35-005")
+    @pytest.mark.spec("RSH-09-010")
+    @pytest.mark.parametrize(
+        "sent_ids", [[{"value": "48812"}], []], ids=["replaced", "cleared"]
+    )
+    def test_a_sent_tracking_id_list_is_recorded_as_sent(
+        self, store_for, make_payload, sent_ids
+    ):
+        """A sent list, ``[]`` included, replaces the set: nothing is filled."""
+        current = make(
+            as_ParticipantStatus,
+            id_=f"{PARTICIPANT_ID}/statuses/current-tracked",
+            context=CASE_ID,
+            rm=RmDimension(state=RM.ACCEPTED),
+            vf=VfDimension(state=CS_vf.Vf),
+            tracking_ids=[{"value": "SEC-1234", "tracker": "PSIRT"}],
+        )
+        asserted = _asserted_status(RM.ACCEPTED, CS_vf.VF, None)
+        asserted.tracking_ids = list(sent_ids)
+        dl = store_for(CASE_MANAGER_ID)
+        _seed_case(dl, current, asserted)
+
+        result = _run_tree(dl, asserted, CASE_MANAGER_ID, make_payload)
+        assert result.status == Status.SUCCESS, result.feedback_message
+
+        latest = _latest_status(dl, PARTICIPANT_ID)
+        assert latest.id_ == ASSERTED_STATUS_ID
+        assert [
+            e.model_dump(exclude_none=True) for e in latest.tracking_ids
+        ] == sent_ids
+        (entry,) = _receipt_entries(dl)
+        assert entry.payload_snapshot["object"]["trackingIds"] == sent_ids
 
     @pytest.mark.spec("RSH-09-001")
     def test_a_status_reaching_closed_records_its_vf_advance(
@@ -1196,13 +1251,6 @@ class TestLedgerApplyCopiesTheStatus:
         assert first == second
         assert first["id_"] == ASSERTED_STATUS_ID
 
-    @pytest.mark.xfail(
-        strict=True,
-        reason=(
-            "CM-35: participant tracking IDs are not built yet."
-            " Tracked by #6762."
-        ),
-    )
     @pytest.mark.spec("CM-35-006")
     def test_an_admitted_statuss_tracking_ids_reach_another_replica(
         self, store_for, make_payload
@@ -1232,6 +1280,28 @@ class TestLedgerApplyCopiesTheStatus:
         assert latest.id_ == ASSERTED_STATUS_ID
         wire = latest.model_dump(by_alias=True, exclude_none=True, mode="json")
         assert wire["trackingIds"] == tracking_ids
+
+    @pytest.mark.spec("CM-35-004")
+    def test_a_replica_fills_no_tracking_ids_the_entry_omits(self, store_for):
+        """The CASE_MANAGER fills an omission before it commits, so an entry
+        without the key records an empty set, and the replica copies that
+        rather than its own previous set."""
+        dl = store_for(ACTOR_ID)
+        current = make(
+            as_ParticipantStatus,
+            id_=f"{PARTICIPANT_ID}/statuses/current-tracked",
+            context=CASE_ID,
+            rm=RmDimension(state=RM.RECEIVED),
+            vf=VfDimension(state=CS_vf.Vf),
+            tracking_ids=[{"value": "SEC-1234"}],
+        )
+        _seed_case(dl, current, None)
+
+        assert self._apply(dl) == Status.SUCCESS
+
+        latest = _latest_status(dl, PARTICIPANT_ID)
+        assert latest.id_ == ASSERTED_STATUS_ID
+        assert latest.tracking_ids == []
 
     @pytest.mark.spec("CM-23-016")
     def test_a_status_already_stored_locally_is_appended_as_carried(

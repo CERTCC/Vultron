@@ -341,6 +341,59 @@ class TestDemoNotifyFixReady:
             == before
         )
 
+    @pytest.mark.spec("CM-35-005")
+    def test_the_body_s_tracking_ids_ride_on_every_hop_sent(
+        self, client_demo: TestClient, dl, actor, vendor_case
+    ):
+        """A ``tracking_ids`` list in the body is the whole set each hop
+        sends, so the CASE_MANAGER records it with the status."""
+        from vultron.core.models.participant_status import ParticipantStatus
+
+        before = {obj.id_ for obj in dl.list_objects("ParticipantStatus")}
+        tracking_ids = [
+            {"value": "SEC-1234", "tracker": "PSIRT"},
+            {"value": "48812"},
+        ]
+
+        response = client_demo.post(
+            f"/actors/{actor.id_}/demo/notify-fix-ready",
+            json={"case_id": vendor_case.id_, "tracking_ids": tracking_ids},
+        )
+
+        assert response.status_code == status.HTTP_202_ACCEPTED, response.text
+        sent = [
+            obj
+            for obj in dl.list_objects("ParticipantStatus")
+            if isinstance(obj, ParticipantStatus) and obj.id_ not in before
+        ]
+        assert len(sent) == 2
+        for hop in sent:
+            assert [
+                e.model_dump(exclude_none=True) for e in hop.tracking_ids
+            ] == tracking_ids
+
+    @pytest.mark.spec("CM-35-003")
+    def test_a_body_with_a_repeated_tracking_id_value_is_refused(
+        self, client_demo: TestClient, dl, actor, vendor_case
+    ):
+        """Two entries with one ``value`` are refused before anything is
+        sent."""
+        before = len(list(dl.list_objects("ParticipantStatus")))
+
+        response = client_demo.post(
+            f"/actors/{actor.id_}/demo/notify-fix-ready",
+            json={
+                "case_id": vendor_case.id_,
+                "tracking_ids": [
+                    {"value": "SEC-1234", "tracker": "PSIRT"},
+                    {"value": "SEC-1234", "tracker": "Engineering"},
+                ],
+            },
+        )
+
+        assert response.status_code == 422, response.text
+        assert len(list(dl.list_objects("ParticipantStatus"))) == before
+
     def test_unknown_case_returns_404(self, client_demo: TestClient, actor):
         response = client_demo.post(
             f"/actors/{actor.id_}/demo/notify-fix-ready",

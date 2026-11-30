@@ -64,7 +64,10 @@ from vultron.core.models._helpers import authored_times
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_participant import CaseParticipant
 from vultron.core.models.dimensions import RmDimension, VfDimension
-from vultron.core.models.participant_status import ParticipantStatus
+from vultron.core.models.participant_status import (
+    ParticipantStatus,
+    carried_tracking_ids,
+)
 from vultron.core.ports.case_outbox import CaseOutboxPersistence
 from vultron.core.states.cs import CS_vf
 from vultron.core.states.participant_embargo_consent import PEC_Trigger
@@ -145,6 +148,9 @@ class _SeatInertInviteeBase(DataLayerActionWithPorts, StateWriteCapable):
             rm=RmDimension(state=RM.RECEIVED),
             vf=vf,
             cvd_role=roles,
+            # A birth status follows none, so it starts with no tracking IDs;
+            # the one rule says so for every writer (CM-35-004).
+            tracking_ids=carried_tracking_ids(None),
             **authored_times(self._require_act_instant()),
         )
 

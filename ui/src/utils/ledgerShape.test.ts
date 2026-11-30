@@ -187,6 +187,18 @@ describe('ledgerLineProblems', () => {
     ])
   })
 
+  it('checks a status\'s tracking IDs as a set keyed on value', () => {
+    const trackingIds = [{ value: 'SEC-1234', tracker: 'PSIRT' }, { value: '48812' }]
+    expect(ledgerLineProblems(entry({ ...participantStatus(), trackingIds }))).toEqual([])
+    const repeated = [{ value: 'SEC-1234', tracker: 'PSIRT' }, { value: 'SEC-1234', tracker: 'Eng' }]
+    expect(ledgerLineProblems(entry({ ...participantStatus(), trackingIds: repeated }))).toEqual([
+      'payloadSnapshot.object.trackingIds: more than one item holds value "SEC-1234"',
+    ])
+    expect(ledgerLineProblems(entry({ ...participantStatus(), trackingIds: [{ tracker: 'PSIRT' }] }))).toEqual([
+      'payloadSnapshot.object.trackingIds[0].value: missing (ParticipantTrackingId requires it)',
+    ])
+  })
+
   it('refuses a wrong boolean, a wrong type literal and a non-object status', () => {
     const record = {
       type: 'CaseParticipant',

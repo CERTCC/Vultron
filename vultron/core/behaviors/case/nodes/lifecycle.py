@@ -29,6 +29,8 @@ from py_trees.ports import NoDataAvailable, PortInformation
 
 from vultron.core.behaviors.bridge import BTBridge
 from vultron.core.behaviors.case.nodes.ledger_payload import (
+    LEDGER_OBJECT_FILL_KEY,
+    LedgerObjectFill,
     _extract_payload_snapshot,
     carries_no_received_body,
     unrecordable_resend_reason,
@@ -128,12 +130,16 @@ class CommitCaseLedgerEntryNode(DataLayerActionWithPorts):
     def __init__(self, name: str | None = None):
         super().__init__(name=name or self.__class__.__name__)
         self._sync_port: Any = None
+        self._object_fill: object = None
 
     INPUT_PORTS: dict[str, PortInformation] = {
         **DataLayerActionWithPorts.INPUT_PORTS,
         "case_id": PortInformation(data_type=str, required=False),
         "activity": PortInformation(data_type=object, required=False),
         "sync_port": PortInformation(data_type=object, required=False),
+        LEDGER_OBJECT_FILL_KEY: PortInformation(
+            data_type=object, required=False
+        ),
     }
 
     @classmethod
@@ -142,6 +148,7 @@ class CommitCaseLedgerEntryNode(DataLayerActionWithPorts):
             "case_id": "/case_id",
             "activity": "/activity",
             "sync_port": "/sync_port",
+            LEDGER_OBJECT_FILL_KEY: f"/{LEDGER_OBJECT_FILL_KEY}",
         }
 
     def initialise(self) -> None:
@@ -158,6 +165,10 @@ class CommitCaseLedgerEntryNode(DataLayerActionWithPorts):
             self._sync_port = self.get_input("sync_port")
         except NoDataAvailable, NotImplementedError:
             self._sync_port = None
+        try:
+            self._object_fill = self.get_input(LEDGER_OBJECT_FILL_KEY)
+        except NoDataAvailable, NotImplementedError:
+            self._object_fill = None
 
     def _resolve_case_id(self) -> str | None:
         return self._case_id_bb
@@ -221,7 +232,13 @@ class CommitCaseLedgerEntryNode(DataLayerActionWithPorts):
     ) -> tuple[str, str, dict[str, Any]]:
         object_id = getattr(activity, "activity_id", case_id)
         semantic_type = _semantic_type_of(activity)
+        # The received body, with any omission the CASE_MANAGER decided the
+        # meaning of filled in: a status's tracking IDs (CM-35-004).
         payload_snapshot = _extract_payload_snapshot(activity)
+        if isinstance(self._object_fill, LedgerObjectFill):
+            payload_snapshot = self._object_fill.filled(
+                payload_snapshot, object_id
+            )
         return object_id, semantic_type, payload_snapshot
 
     def update(self) -> Status:

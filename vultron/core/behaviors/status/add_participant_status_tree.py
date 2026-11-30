@@ -41,6 +41,7 @@ path by which a participant's P, X or A report reaches the case status:
     │   ├─ CarriedObjectInTargetCaseNode      # Guard: status of this case (HP-08-007)
     │   ├─ OnBehalfAssertion                  # Another's record: only v→V/d→D (RSH-08-014)
     │   ├─ CheckParticipantStatusAcceptableNode  # Guard: accept whole or refuse whole (RSH-09)
+    │   ├─ ResolveOmittedTrackingIdsNode  # Omitted tracking IDs keep the previous set (CM-35-004)
     │   └─ RefusalEffects → IfCaseManager[EmitRMGapNoteNode]  # Note on a wholly refused regression (RSH-06-004)
     └─ AddParticipantStatusBTAct (ActTransaction, only if case_id)  # One act (CLP-07-015)
         ├─ GuardedCommitOrSkip (Selector)  # Record receipt first (CLP-10-006)
@@ -49,6 +50,7 @@ path by which a participant's P, X or A report reaches the case status:
         │   └─ CommitCaseLedgerEntryNode
         └─ AdoptParticipantStatusIfCaseManager (CaseManagerGate, from the factory)  # RSH-08-003
             └─ Body (Sequence)                 # CASE_MANAGER only (#3814)
+                ├─ RecordFilledTrackingIdsNode # Store the filled set (CM-35-004)
                 ├─ AppendParticipantStatusNode # Step 2: append status to participant record
                 └─ AdoptOrWithhold (Selector)  # A withheld adoption keeps the act
                     ├─ AdoptionWithheld (Inverter)
@@ -133,6 +135,10 @@ from vultron.core.behaviors.status.nodes.target_participant import (
 )
 from vultron.core.behaviors.status.nodes.threat_termination import (
     ThreatTerminationBranchNode,
+)
+from vultron.core.behaviors.status.nodes.tracking_ids import (
+    RecordFilledTrackingIdsNode,
+    ResolveOmittedTrackingIdsNode,
 )
 from vultron.core.models.events.status import (
     AddParticipantStatusToParticipantReceivedEvent,
@@ -398,6 +404,10 @@ def add_participant_status_tree(
                 status_id=status_id,
                 status_obj_fallback=status_obj,
             ),
+            # CM-35-004: a status that names no tracking IDs keeps the
+            # participant's previous set.  Decided here, before the commit,
+            # so the entry records the resolved set (RSH-09-010).
+            ResolveOmittedTrackingIdsNode(),
         ],
         # RSH-08-003: the adoption pipeline — append the raw peer
         # status, decide adoption, write the canonical ``CaseStatus``, run the
@@ -409,6 +419,8 @@ def add_participant_status_tree(
         # the emit, teardown reads the emitted status), so it moves under the
         # gate as one unit.
         manager_effects=[
+            # The stored status holds the set the entry records (CM-35-004).
+            RecordFilledTrackingIdsNode(),
             append_participant_status_tree(
                 status_id=status_id,
                 participant_id=participant_id,

@@ -120,13 +120,13 @@ _EQUIVALENT_STATES = [
             "rm": RM.VALID,
             "vf": CS_vf.Vf,
             "cvd_role": [CVDRole.VENDOR],
-            "tracking_id": "VU#123",
+            "tracking_ids": [{"value": "VU#123", "tracker": "VINCE"}],
         },
         {
             "rm": RM.VALID,
             "vf": CS_vf.Vf,
             "cvd_role": [CVDRole.VENDOR],
-            "tracking_id": "VU#123",
+            "tracking_ids": [{"value": "VU#123", "tracker": "VINCE"}],
         },
     ),
     (
@@ -149,14 +149,14 @@ _EQUIVALENT_STATES = [
             "vf": CS_vf.VF,
             "d": CS_d.D,
             "cvd_role": [CVDRole.VENDOR, CVDRole.DEPLOYER],
-            "tracking_id": "VU#9",
+            "tracking_ids": [{"value": "VU#9"}],
         },
         {
             "rm": RM.ACCEPTED,
             "vf": CS_vf.VF,
             "d": CS_d.D,
             "cvd_role": [CVDRole.VENDOR, CVDRole.DEPLOYER],
-            "tracking_id": "VU#9",
+            "tracking_ids": [{"value": "VU#9"}],
         },
     ),
     # The nested-CaseStatus case. Kept because it is the only one of these that

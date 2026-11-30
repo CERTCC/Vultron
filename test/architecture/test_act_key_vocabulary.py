@@ -115,6 +115,7 @@ _NOT_PER_ACT: dict[str, str] = {
     "/initial_embargo_duration": _HANDOFF,
     "/invitee_case": _HANDOFF,
     "/invitee_vf_status_id": _HANDOFF,
+    "/ledger_object_fill": _HANDOFF,
     "/ledger_position_standing": _HANDOFF,
     "/log_entry": _HANDOFF,
     "/log_entry_preexisting": _HANDOFF,

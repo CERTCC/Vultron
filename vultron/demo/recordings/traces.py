@@ -198,7 +198,10 @@ VERDICT_FIELDS: frozenset[str] = frozenset(
         "removalActivity",
         "siblingCases",
         "stubSummary",
-        "trackingId",
+        # A participant's own tracking IDs for the case (CM-35-001).
+        "tracker",
+        "trackingIds",
+        "value",
         "vulnerabilityItems",
         "vulnerabilityReports",
         # The case inputs a proposal states (CP-01-022).  A stated
