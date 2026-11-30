@@ -498,6 +498,7 @@ class TestSvcAddParticipantStatusExecuteUpdatesSenderRecord:
                 clock=SystemClock(),
             )
         )
+        assert result.status_id is not None
         sent = self.dl.read(result.status_id)
         assert isinstance(sent, ParticipantStatus)
         return sent.id_, list(sent.tracking_ids)
