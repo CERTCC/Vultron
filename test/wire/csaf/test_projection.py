@@ -35,11 +35,11 @@ from test.support.case_projection import (
     RELATED_CASE,
     REPORTER,
     VENDOR,
+    csaf_schema_validator,
     ledger_entry,
     projected_case,
     projected_ledger,
 )
-from test.support.csaf_schema import csaf_schema_validator
 from test.support.objects import make
 from vultron.core.models.case_preview import CasePreview
 from vultron.core.models.case_projection import (
@@ -284,7 +284,10 @@ def test_the_same_inputs_give_an_identical_document(
 def test_the_tracking_id_derives_from_case_profile_and_log_index() -> None:
     tracking = _document(_render(PUBLIC_PROFILE))["tracking"]
 
-    assert tracking["id"] == f"{CASE_ID}/public-v1/{POSITION.log_index}"
+    assert (
+        tracking["id"]
+        == f"{CASE_ID}/{PUBLIC_PROFILE.name}/{POSITION.log_index}"
+    )
 
 
 def _tracking_id(
@@ -339,7 +342,7 @@ def test_the_default_credit_adds_no_digest_but_caller_credit_does() -> None:
         preview, _inputs(PUBLIC_PROFILE)
     )
     assert _tracking_id(preview, caller).startswith(
-        f"{CASE_ID}/public-v1/7/ack-"
+        f"{CASE_ID}/{PUBLIC_PROFILE.name}/7/ack-"
     )
     assert _tracking_id(preview, none_credited) != _tracking_id(
         preview, default
@@ -347,8 +350,9 @@ def test_the_default_credit_adds_no_digest_but_caller_credit_does() -> None:
 
 
 def test_tracking_id_names_its_parts_in_order() -> None:
-    assert tracking_id("https://x.org/c", "joined-v1", 3, None) == (
-        "https://x.org/c/joined-v1/3"
+    name = JOINED_PROFILE.name
+    assert tracking_id("https://x.org/c", name, 3, None) == (
+        f"https://x.org/c/{name}/3"
     )
 
 
@@ -644,7 +648,7 @@ def test_the_position_is_read_from_the_preview() -> None:
 
     tracking = _document(_csaf(preview, _inputs(PUBLIC_PROFILE)))["tracking"]
 
-    assert tracking["id"].endswith("/public-v1/11")
+    assert tracking["id"].endswith(f"/{PUBLIC_PROFILE.name}/11")
 
 
 def test_an_action_that_loses_a_distinction_says_it_in_its_summary() -> None:

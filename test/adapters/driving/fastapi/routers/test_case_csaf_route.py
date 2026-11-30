@@ -27,9 +27,9 @@ from fastapi.testclient import TestClient
 from test.support.case_projection import (
     CASE_ID,
     JOINED_ONLY_VALUES,
+    schema_errors,
     store_projected_replica,
 )
-from test.support.csaf_schema import schema_errors
 from test.support.objects import make
 from vultron.adapters.driven import case_projection as projection_adapters
 from vultron.adapters.driven.actor_hosts import canonical_actor_uri

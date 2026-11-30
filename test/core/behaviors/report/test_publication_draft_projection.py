@@ -35,9 +35,9 @@ from test.support.case_projection import (
     JOINED_ONLY_VALUES,
     REPORTER,
     publication_draft_run,
+    schema_errors,
     store_projected_replica,
 )
-from test.support.csaf_schema import schema_errors
 from vultron.adapters.driven import case_projection as projection_adapters
 from vultron.adapters.driven.case_projection import CsafProjectionAdapter
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
