@@ -28,13 +28,11 @@ from vultron.core.behaviors.sync.nodes._event_condition_base import (
     _SingleSemanticTypeNode,
 )
 from vultron.core.behaviors.sync.nodes._helpers import _LedgerEffectNode
-from vultron.core.models._helpers import (
-    _as_id,
-    project_wire_snapshot_to_core,
-)
+from vultron.core.models._helpers import project_wire_snapshot_to_core
 from vultron.core.models.case_reference import CaseReference
 from vultron.core.models.events.base import MessageSemantics
 from vultron.core.models.vulnerability_item import VulnerabilityItem
+from vultron.core.services.case_content import attach_case_content
 
 
 class IsAddVulnerabilityItemEventNode(_SingleSemanticTypeNode):
@@ -90,10 +88,7 @@ class _ApplyCaseContentFromLedgerNode(_LedgerEffectNode):
         if case is None:
             return Status.SUCCESS  # Regime 2 (ADR-0087): partial replica
 
-        if self.datalayer.read(record.id_) is None:
-            self.datalayer.create(record)
-        listed = getattr(case, self.FIELD)
-        if record.id_ in [_as_id(ref) for ref in listed]:
+        if not attach_case_content(self.datalayer, case, self.FIELD, record):
             self.logger.debug(
                 "%s: '%s' already in case '%s' %s — idempotent no-op",
                 self.name,
@@ -102,9 +97,6 @@ class _ApplyCaseContentFromLedgerNode(_LedgerEffectNode):
                 self.FIELD,
             )
             return Status.SUCCESS
-        # Assigned, not appended, so the case validates the new list.
-        setattr(case, self.FIELD, [*listed, record.id_])
-        self.datalayer.save(case)
         self.logger.info(
             "%s: listed %s '%s' on case '%s' from the ledger (CLP-07-021)",
             self.name,

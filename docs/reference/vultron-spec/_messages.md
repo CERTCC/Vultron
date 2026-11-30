@@ -192,6 +192,23 @@ The joined participant judges the case by answering the full-case `Invite`, `Inv
 from vultron.metadata.specs.docs_render import requirement_callout; print(requirement_callout("CM-16-001", "CM-16-004", "CM-11-011", "CM-11-034", "CM-11-020", "CM-11-051"))
 ```
 
+**A participant offers the case new content as the act it proposes.**
+A participant that knows of a vulnerability or a reference the case does not hold does not add it.
+It sends the CASE_MANAGER an `Offer` of the `Add`:
+
+- `Offer(Add(VulnerabilityItem)[target=VulnerabilityCase])` proposes a new vulnerability item, carried in full.
+- `Offer(Add(CaseReference)[target=VulnerabilityCase])` proposes a new case reference, carried with its id and its `url` Link.
+
+The CASE_MANAGER records the offer and decides it once, answering either way.
+An `Accept` admits the offer, and the CASE_MANAGER then records its own `Add` of the offered item or reference as a ledger entry, so each participant learns of the new item or reference from the ledger.
+A `Reject` declines the offer, with its reason in `summary`, and leaves the case unchanged.
+An offer of an item or reference the case already lists is declined at once with a `Reject`, unless its sender offered that record before: that offer is a repeat, and gets no answer.
+An offer from a sender that is not an active participant is refused: the CASE_MANAGER records nothing and sends no answer.
+
+```python exec="true" idprefix=""
+from vultron.metadata.specs.docs_render import requirement_callout; print(requirement_callout("CM-34-001", "CM-34-003", "CM-34-004", "CM-34-005", "CM-34-006", "CM-34-009"))
+```
+
 ### 4.8 Embargo Management Messages
 
 These messages negotiate the case's embargo ([§7 Embargo Management (EM) State Machine](tracking-models.md#7-embargo-management-em-state-machine-n)).

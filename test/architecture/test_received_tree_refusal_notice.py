@@ -167,8 +167,8 @@ NO_COMMIT_TREES: dict[_Site, str] = {
         "create_reject_case_proposal_received_tree",
     ): _PARTICIPANT_SIDE,
     (
-        f"{_C}/suggest_actor_tree/answer.py",
-        "create_recommendation_answer_received_tree",
+        f"{_C}/case_manager_answer_tree.py",
+        "create_case_manager_answer_received_tree",
     ): _PARTICIPANT_SIDE,
     (
         "vultron/core/behaviors/dead_letter/dead_letter_tree.py",

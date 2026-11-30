@@ -1,0 +1,93 @@
+#!/usr/bin/env python
+# pyright: reportGeneralTypeIssues=false
+#  Copyright (c) 2026 Carnegie Mellon University and Contributors.
+#  - see Contributors.md for a full list of Contributors
+#  - see ContributionInstructions.md for information on how you can Contribute to this project
+#  Vultron Multiparty Coordinated Vulnerability Disclosure Protocol Prototype is
+#  licensed under a MIT (SEI)-style license, please see LICENSE.md distributed
+#  with this Software or contact permission@sei.cmu.edu for full terms.
+#  Created, in part, with funding and support from the United States Government
+#  (see Acknowledgments file). This program may include and/or can make use of
+#  certain third party source code, object code, documentation and other files
+#  ("Third Party Software"). See LICENSE.md for more details.
+#  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
+#  U.S. Patent and Trademark Office by Carnegie Mellon University
+"""A participant's offer of case content, and the CASE_MANAGER's answers.
+
+A participant proposes a new vulnerability item or case reference by
+offering the act itself: ``Offer(Add(VulnerabilityItem, target=<case>))``
+or ``Offer(Add(CaseReference, target=<case>))``, sent to the CASE_MANAGER
+(CM-34-001, CM-34-003, ADR-0187).  The CASE_MANAGER answers each with an
+``Accept`` when it admits the offer and a ``Reject`` when it declines it
+(CM-34-004); each answer embeds the offer as it arrived.
+"""
+
+from pydantic import Field
+
+from vultron.wire.as2.vocab.activities.base import RepliesToObject
+from vultron.wire.as2.vocab.activities.case.content import (
+    _AddCaseReferenceToCaseActivity,
+    _AddVulnerabilityItemToCaseActivity,
+)
+from vultron.wire.as2.vocab.base.objects.activities.transitive import (
+    as_Accept,
+    as_Offer,
+    as_Reject,
+)
+
+
+class _OfferVulnerabilityItemToCaseActivity(as_Offer):
+    """A participant offers a new vulnerability item for a case (CM-34-001).
+
+    object_: the ``Add(VulnerabilityItem)[target=VulnerabilityCase]`` the
+    participant proposes, carrying the new item in full.
+    """
+
+    object_: _AddVulnerabilityItemToCaseActivity = Field(
+        ..., validation_alias="object", serialization_alias="object"
+    )
+
+
+class _OfferCaseReferenceToCaseActivity(as_Offer):
+    """A participant offers a new case reference for a case (CM-34-003).
+
+    object_: the ``Add(CaseReference)[target=VulnerabilityCase]`` the
+    participant proposes, carrying the reference object with its id and its
+    ``url`` Link, not the bare Link (CM-34-003).
+    """
+
+    object_: _AddCaseReferenceToCaseActivity = Field(
+        ..., validation_alias="object", serialization_alias="object"
+    )
+
+
+class _AcceptVulnerabilityItemOfferActivity(RepliesToObject, as_Accept):
+    """The CASE_MANAGER admits a participant's item offer (CM-34-004)."""
+
+    object_: _OfferVulnerabilityItemToCaseActivity = Field(
+        ..., validation_alias="object", serialization_alias="object"
+    )
+
+
+class _RejectVulnerabilityItemOfferActivity(RepliesToObject, as_Reject):
+    """The CASE_MANAGER declines a participant's item offer (CM-34-004)."""
+
+    object_: _OfferVulnerabilityItemToCaseActivity = Field(
+        ..., validation_alias="object", serialization_alias="object"
+    )
+
+
+class _AcceptCaseReferenceOfferActivity(RepliesToObject, as_Accept):
+    """The CASE_MANAGER admits a participant's reference offer (CM-34-004)."""
+
+    object_: _OfferCaseReferenceToCaseActivity = Field(
+        ..., validation_alias="object", serialization_alias="object"
+    )
+
+
+class _RejectCaseReferenceOfferActivity(RepliesToObject, as_Reject):
+    """The CASE_MANAGER declines a participant's reference offer (CM-34-004)."""
+
+    object_: _OfferCaseReferenceToCaseActivity = Field(
+        ..., validation_alias="object", serialization_alias="object"
+    )

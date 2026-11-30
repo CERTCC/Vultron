@@ -45,6 +45,7 @@ from vultron.wire.as2.factories.actor import (
     reject_case_participant_offer_activity,
 )
 from vultron.wire.as2.factories.case import (
+    accept_case_content_offer_activity,
     accept_case_ownership_transfer_activity,
     accept_case_participant_role_activity,
     accept_case_proposal_activity,
@@ -57,6 +58,9 @@ from vultron.wire.as2.factories.case import (
     create_case_activity,
     offer_case_ownership_transfer_activity,
     offer_case_participant_role_activity,
+    offer_case_reference_to_case_activity,
+    offer_vulnerability_item_to_case_activity,
+    reject_case_content_offer_activity,
     reject_case_ownership_transfer_activity,
     reject_case_participant_role_activity,
     reject_case_proposal_activity,
@@ -201,4 +205,8 @@ __all__ = [
     "read_ledger_at_entry_activity",
     "read_ledger_position_activity",
     "reject_log_entry_activity",
+    "accept_case_content_offer_activity",
+    "offer_case_reference_to_case_activity",
+    "offer_vulnerability_item_to_case_activity",
+    "reject_case_content_offer_activity",
 ]

@@ -894,6 +894,10 @@ KNOWN_PER_ACT_PARAMETERS: Mapping[str, int] = MappingProxyType(
         "vultron/core/behaviors/case/announce_case_received_tree.py::create_announce_vulnerability_case_received_tree::case_obj": 6586,
         "vultron/core/behaviors/case/announce_case_received_tree.py::create_announce_vulnerability_case_received_tree::request": 6586,
         "vultron/core/behaviors/case/case_clock_decisions.py::case_clock_decisions::case_id": 6586,
+        # Moved, not added: suggest_actor_tree/answer.py's two sites, whose
+        # name is now an alias (#6236).  Removed by #6586.
+        "vultron/core/behaviors/case/case_manager_answer_tree.py::create_case_manager_answer_received_tree::case_id": 6586,
+        "vultron/core/behaviors/case/case_manager_answer_tree.py::create_case_manager_answer_received_tree::sender_id": 6586,
         "vultron/core/behaviors/case/case_participant_received_tree.py::create_add_case_participant_received_tree::activity_id": 6586,
         "vultron/core/behaviors/case/case_participant_received_tree.py::create_add_case_participant_received_tree::case_id": 6586,
         "vultron/core/behaviors/case/case_participant_received_tree.py::create_add_case_participant_received_tree::sender_id": 6586,
@@ -921,6 +925,12 @@ KNOWN_PER_ACT_PARAMETERS: Mapping[str, int] = MappingProxyType(
         "vultron/core/behaviors/case/case_proposal_received_tree/factory.py::create_case_proposal_received_tree::proposer_case_roles": 6586,
         "vultron/core/behaviors/case/case_proposal_received_tree/factory.py::create_case_proposal_received_tree::proposer_uri": 6586,
         "vultron/core/behaviors/case/case_proposal_received_tree/factory.py::create_case_proposal_received_tree::report_id": 6586,
+        # Stopgap added by #6236 with the user's leave: the content-offer
+        # factory's nodes read their keys, but the receive stages still need
+        # the case and the sender at build time until #6582 lands; #6586
+        # then removes both.
+        "vultron/core/behaviors/case/content_offer_tree.py::create_case_content_offer_received_tree::case_id": 6586,
+        "vultron/core/behaviors/case/content_offer_tree.py::create_case_content_offer_received_tree::sender_id": 6586,
         "vultron/core/behaviors/case/create_case_received_tree.py::create_create_case_received_tree::case_id": 6586,
         "vultron/core/behaviors/case/create_case_received_tree.py::create_create_case_received_tree::case_obj": 6586,
         "vultron/core/behaviors/case/create_case_received_tree.py::create_create_case_received_tree::sender_id": 6586,
@@ -1011,8 +1021,6 @@ KNOWN_PER_ACT_PARAMETERS: Mapping[str, int] = MappingProxyType(
         "vultron/core/behaviors/case/stub_invite_lifetime.py::recorded_stub_invites::case_id": 6586,
         "vultron/core/behaviors/case/stub_invite_lifetime.py::recorded_stub_invites::invitee_id": 6586,
         "vultron/core/behaviors/case/stub_invite_lifetime.py::recorded_stub_invites::issuer_id": 6586,
-        "vultron/core/behaviors/case/suggest_actor_tree/answer.py::create_recommendation_answer_received_tree::case_id": 6586,
-        "vultron/core/behaviors/case/suggest_actor_tree/answer.py::create_recommendation_answer_received_tree::sender_id": 6586,
         "vultron/core/behaviors/case/suggest_actor_tree/owner_offer.py::create_accept_actor_recommendation_received_tree::answer_id": 6586,
         "vultron/core/behaviors/case/suggest_actor_tree/owner_offer.py::create_accept_actor_recommendation_received_tree::case_id": 6586,
         "vultron/core/behaviors/case/suggest_actor_tree/owner_offer.py::create_accept_actor_recommendation_received_tree::sender_id": 6586,

@@ -1,0 +1,109 @@
+#  Copyright (c) 2026 Carnegie Mellon University and Contributors.
+#  - see Contributors.md for a full list of Contributors
+#  - see ContributionInstructions.md for information on how you can Contribute to this project
+#  Vultron Multiparty Coordinated Vulnerability Disclosure Protocol Prototype is
+#  licensed under a MIT (SEI)-style license, please see LICENSE.md distributed
+#  with this Software or contact permission@sei.cmu.edu for full terms.
+#  Created, in part, with funding and support from the United States Government
+#  (see Acknowledgments file). This program may include and/or can make use of
+#  certain third party source code, object code, documentation and other files
+#  ("Third Party Software"). See LICENSE.md for more details.
+#  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
+#  U.S. Patent and Trademark Office by Carnegie Mellon University
+
+"""Builders for the content-offer semantics (CM-34).
+
+A participant's offer of a vulnerability item or a case reference, received
+by the CASE_MANAGER, which records it and holds it; and the CASE_MANAGER's
+answers to it, received by the offerer, which records them and nothing else.
+"""
+
+from typing import Any
+
+from test.support.content_offer import (
+    CASE_ID,
+    CASE_MANAGER_ID,
+    KINDS,
+    OFFERER_ID,
+    OfferKind,
+    offer_of,
+    store,
+)
+from test.support.objects import authored_at
+from test.support.received import received_event
+from vultron.core.models.events.base import MessageSemantics
+from vultron.wire.as2.factories import (
+    accept_case_content_offer_activity,
+    reject_case_content_offer_activity,
+)
+
+from . import Scenario, applied
+from .actor import _receipt_recorded
+
+_ITEM, _REFERENCE = KINDS
+
+
+def _offer_received(kind: OfferKind) -> Scenario:
+    """The CASE_MANAGER receives a fresh offer: committed and held."""
+    dl = store(CASE_MANAGER_ID)
+    return Scenario(
+        dl=dl,
+        event=received_event(
+            offer_of(kind), receiving_actor_id=CASE_MANAGER_ID, at=dl
+        ),
+    )
+
+
+def _answer_received(kind: OfferKind, *, accept: bool) -> Scenario:
+    """The offerer receives the CASE_MANAGER's answer to its offer."""
+    dl = store(OFFERER_ID)
+    extra: dict[str, Any] = {} if accept else {"summary": "Declined."}
+    build = (
+        accept_case_content_offer_activity
+        if accept
+        else reject_case_content_offer_activity
+    )
+    answer = build(
+        offer_of(kind),
+        context=CASE_ID,
+        actor=CASE_MANAGER_ID,
+        to=[OFFERER_ID],
+        at=authored_at(),
+        **extra,
+    )
+    event = received_event(answer, receiving_actor_id=OFFERER_ID, at=dl)
+    return Scenario(
+        dl=dl,
+        event=event,
+        reached=lambda held: _receipt_recorded(held, event.activity_id),
+    )
+
+
+@applied(MessageSemantics.OFFER_VULNERABILITY_ITEM_TO_CASE)
+def offer_vulnerability_item_to_case() -> Scenario:
+    return _offer_received(_ITEM)
+
+
+@applied(MessageSemantics.OFFER_CASE_REFERENCE_TO_CASE)
+def offer_case_reference_to_case() -> Scenario:
+    return _offer_received(_REFERENCE)
+
+
+@applied(MessageSemantics.ACCEPT_VULNERABILITY_ITEM_OFFER)
+def accept_vulnerability_item_offer() -> Scenario:
+    return _answer_received(_ITEM, accept=True)
+
+
+@applied(MessageSemantics.REJECT_VULNERABILITY_ITEM_OFFER)
+def reject_vulnerability_item_offer() -> Scenario:
+    return _answer_received(_ITEM, accept=False)
+
+
+@applied(MessageSemantics.ACCEPT_CASE_REFERENCE_OFFER)
+def accept_case_reference_offer() -> Scenario:
+    return _answer_received(_REFERENCE, accept=True)
+
+
+@applied(MessageSemantics.REJECT_CASE_REFERENCE_OFFER)
+def reject_case_reference_offer() -> Scenario:
+    return _answer_received(_REFERENCE, accept=False)
