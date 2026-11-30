@@ -79,12 +79,10 @@ class _Capture(py_trees.behaviour.Behaviour):
 
 @pytest.fixture
 def dl() -> Iterator[SqliteDataLayer]:
-    py_trees.blackboard.Blackboard.storage.clear()
     with SqliteDataLayer(
         fresh_memory_url("publication-draft"), actor_id=COORDINATOR
     ) as store:
         yield store
-    py_trees.blackboard.Blackboard.storage.clear()
 
 
 def _run(
@@ -291,4 +289,3 @@ def test_a_run_without_its_store_or_actor_is_a_wiring_error(
 
         with pytest.raises(VultronWiringError, match="DataLayer or actor_id"):
             tick_call_out(backend)
-    py_trees.blackboard.Blackboard.storage.clear()

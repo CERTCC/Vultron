@@ -56,6 +56,10 @@ states their rules. Both call sites project through
 - **A format's own choices stay in its adapter.** The CSAF adapter takes the
   category from `csaf_category(preview)`, the one selection both call sites reach,
   so #6785 extends that function and touches no call site.
+- **A runner of the publication tree passes the port.** No use case runs the
+  tree yet. The one that does gives its `BTBridge` a `case_projection_port`
+  (`CsafProjectionAdapter`), because the DETERMINISTIC draft raises
+  `VultronWiringError` without one and has no fallback (ADR-0219).
 - **No invite-site call site yet.** It waits until Vultron can invite a party that
   does not use Vultron.
 
