@@ -978,14 +978,17 @@ groups:
     priority: MUST
     kind: project
     statement: >-
-      A CSAF projection MUST take its acknowledgments from its caller, or from
-      the participants that hold the `REPORTER` role when the caller supplies
-      none, and MUST NOT derive them from other case data.
+      A CSAF projection MUST take its acknowledgments from its caller, or, at
+      the operator CSAF endpoint only, from the participants that hold the
+      `REPORTER` role when the caller supplies none, and MUST NOT derive them
+      from other case data.
     rationale: >-
       A case records no public credit, so a projection needs an input from
       outside the case; the `REPORTER` default is an implementation choice that
-      ADR-0218 permits. Any other case data, such as a finder named in a
-      report, is text with no credit meaning (ADR-0078).
+      ADR-0218 permits. The public draft takes no default, because the public
+      profile omits the participants and a projection holds no value its
+      profile omits (CSAF-06-002). Any other case data, such as a finder named
+      in a report, is text with no credit meaning (ADR-0078).
     adr:
     - ADR-0219
     - ADR-0218
@@ -997,6 +1000,10 @@ groups:
       `::test_with_no_caller_credit_the_document_credits_the_default` and
       `::test_a_caller_that_credits_no_one_gives_no_acknowledgments` render each
       case;
+      `test/adapters/driving/fastapi/routers/test_case_csaf_route.py::test_the_endpoint_credits_the_reporter_participants`
+      checks the endpoint's default, and
+      `test/core/behaviors/report/test_publication_draft_projection.py::test_the_public_draft_names_no_reporter_participant`
+      that the public draft credits no one;
       `test/core/models/test_case_projection_profile.py::test_the_default_credit_is_the_reporter_participants`
       checks that the default names the `REPORTER` participants and no one else,
       and `::test_a_participant_held_by_id_is_not_credited` that a participant

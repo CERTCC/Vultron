@@ -93,6 +93,7 @@ def _project(dl: SqliteDataLayer, port: Any, **overrides: Any):
         "profile": JOINED_PROFILE,
         "status": PublicationStatus.INTERIM,
         "port": port,
+        "credit_reporters": True,
         **overrides,
     }
     return project_case(dl, **args)
@@ -178,6 +179,20 @@ def test_the_default_credit_is_the_reporter_the_store_holds_by_id(
     (credit,) = inputs.default_acknowledgments
     assert isinstance(credit, Acknowledgment)
     assert len(credit.names) == 1
+
+
+@pytest.mark.spec("CSAF-06-009")
+def test_a_call_site_that_credits_no_reporter_gives_no_default(
+    dl: SqliteDataLayer,
+) -> None:
+    store_projected_replica(dl)
+    port = _Recording()
+
+    _project(dl, port, credit_reporters=False)
+
+    ((_, inputs),) = port.calls
+    assert inputs.default_acknowledgments == ()
+    assert inputs.acknowledgments == ()
 
 
 def test_a_case_the_store_does_not_hold_is_not_found(

@@ -93,6 +93,19 @@ def test_the_endpoint_returns_the_joined_interim_projection(
     assert JOINED_ONLY_VALUES["content"] in response.text
 
 
+@pytest.mark.spec("CSAF-06-009")
+def test_the_endpoint_credits_the_reporter_participants(
+    client_actors: TestClient, host: SqliteDataLayer
+) -> None:
+    store_projected_replica(host)
+
+    document = _get(client_actors).json()["document"]
+
+    assert document["acknowledgments"] == [
+        {"names": [JOINED_ONLY_VALUES["reporter_name"]]}
+    ]
+
+
 def test_the_publisher_is_the_addressed_actor(
     client_actors: TestClient, host: SqliteDataLayer
 ) -> None:

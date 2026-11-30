@@ -31,8 +31,11 @@ the two cannot cut or date a projection differently.
 - **The inputs come from the store, never a clock.**  Every document date is
   the commit time of the ledger entry at the case's position
   (:func:`position_committed_at`, ADR-0176); the publisher is the projecting
-  actor with the roles it holds in the case; the default credit is the
-  case's ``REPORTER`` participants (ADR-0218).
+  actor with the roles it holds in the case.
+- **The default credit is the call site's to choose.**  The operator's
+  joined document credits the case's ``REPORTER`` participants when its
+  caller supplies no credit (ADR-0218); the public draft credits no one, as
+  its profile omits the participants (CSAF-06-002, CSAF-06-009).
 - **It writes nothing.**  No DataLayer write, no ledger entry, no activity:
   a projection is a read of the replica.
 """
@@ -199,6 +202,8 @@ def case_projection(
     actor_id: str,
     profile: ProjectionProfile,
     status: PublicationStatus,
+    *,
+    credit_reporters: bool,
 ) -> tuple[ProjectionCut, ProjectionInputs]:
     """The cut of *case_id* by *profile* and the inputs its call site passes.
 
@@ -208,6 +213,10 @@ def case_projection(
         actor_id: The projecting actor, the document's publisher.
         profile: The call site's profile.
         status: The call site's publication status.
+        credit_reporters: Whether the default credit, when no caller credit
+            is given, is the case's ``REPORTER`` participants; otherwise the
+            default credits no one (CSAF-06-009).  No default value, so each
+            call site chooses.
 
     Raises:
         VultronNotFoundError: *dl* holds no case *case_id*.
@@ -225,7 +234,9 @@ def case_projection(
         status=status,
         projecting_actor=projecting_actor(case, actor_id, dl),
         position_committed_at=position_committed_at(case, ledger),
-        default_acknowledgments=reporter_acknowledgments(case),
+        default_acknowledgments=(
+            reporter_acknowledgments(case) if credit_reporters else ()
+        ),
     )
     return ProjectionCut.of(case, ledger, profile), inputs
 
@@ -237,6 +248,8 @@ def project_case(
     profile: ProjectionProfile,
     status: PublicationStatus,
     port: object,
+    *,
+    credit_reporters: bool,
 ) -> dict[str, JsonValue]:
     """The projection of *case_id*, rendered through *port*.
 
@@ -249,7 +262,14 @@ def project_case(
         VultronProjectionError: The replica cannot be projected.
     """
     renderer = require_projection_port(port)
-    cut, inputs = case_projection(dl, case_id, actor_id, profile, status)
+    cut, inputs = case_projection(
+        dl,
+        case_id,
+        actor_id,
+        profile,
+        status,
+        credit_reporters=credit_reporters,
+    )
     return renderer.render(cut, inputs)
 
 

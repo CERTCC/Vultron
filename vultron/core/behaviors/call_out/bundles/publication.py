@@ -101,7 +101,8 @@ class DraftAdvisoryArtifactByProjection(DraftAdvisoryArtifactCapability):
     Reads the case id from its input port, and the store, the executing
     actor and the ``case_projection_port`` from the run's blackboard
     (BTBridge places them).  It cuts the case with the public profile and
-    renders it with ``tracking.status`` ``final`` (ADR-0219), through
+    renders it with ``tracking.status`` ``final`` (ADR-0219), crediting no
+    one but whom a caller names (CSAF-06-009), through
     :func:`~vultron.core.services.case_projection.project_case`, and answers
     *yes* with the document's JSON text as the draft (BT-23-013).
 
@@ -150,6 +151,9 @@ class DraftAdvisoryArtifactByProjection(DraftAdvisoryArtifactCapability):
                 PUBLIC_PROFILE,
                 PublicationStatus.FINAL,
                 port,
+                # The public profile omits the participants, so the draft
+                # names none in its credit (CSAF-06-002, CSAF-06-009).
+                credit_reporters=False,
             )
         except PROJECTION_FAILURES as exc:
             return CallOutAnswer.error(

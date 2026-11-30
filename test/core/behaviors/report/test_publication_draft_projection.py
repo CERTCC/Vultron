@@ -33,6 +33,7 @@ from test.support.case_projection import (
     COORDINATOR,
     JOINED_ONLY_UNRENDERED,
     JOINED_ONLY_VALUES,
+    REPORTER,
     publication_draft_run,
     store_projected_replica,
 )
@@ -155,14 +156,7 @@ def test_the_public_draft_holds_none_of_the_joined_only_content(
 
 
 @pytest.mark.spec("CSAF-06-002")
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "CSAF-06-002: the public draft's default credit names the REPORTER"
-        " participants, which the public profile omits, because CSAF-06-009"
-        " makes them the default at every call site. Tracked by #6706."
-    ),
-)
+@pytest.mark.spec("CSAF-06-009")
 def test_the_public_draft_names_no_reporter_participant(
     dl: SqliteDataLayer,
 ) -> None:
@@ -174,7 +168,10 @@ def test_the_public_draft_names_no_reporter_participant(
         CsafProjectionAdapter(),
     )
 
-    assert JOINED_ONLY_VALUES["reporter_name"] not in seen[DRAFT_ARTIFACT_KEY]
+    draft = seen[DRAFT_ARTIFACT_KEY]
+    assert JOINED_ONLY_VALUES["reporter_name"] not in draft
+    assert REPORTER not in draft
+    assert "acknowledgments" not in _draft(seen)["document"]
 
 
 @pytest.mark.spec("BT-23-013")

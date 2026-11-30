@@ -98,6 +98,9 @@ def get_case_csaf(
             JOINED_PROFILE,
             PublicationStatus.INTERIM,
             _CSAF,
+            # The joined profile shows the participants, so the document
+            # credits the case's REPORTER participants (CSAF-06-009).
+            credit_reporters=True,
         )
     except PROJECTION_FAILURES as exc:
         logger.warning(
