@@ -38,8 +38,10 @@ from test.support.case_projection import (
     schema_errors,
     store_projected_replica,
 )
-from vultron.adapters.driven import case_projection as projection_adapters
-from vultron.adapters.driven.case_projection import CsafProjectionAdapter
+from vultron.adapters.driven.case_projection import (
+    CsafProjectionAdapter,
+    csaf as csaf_adapter,
+)
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.adapters.driven.datalayer_sqlite.engine import fresh_memory_url
 from vultron.core.behaviors.bridge import BTBridge
@@ -205,7 +207,7 @@ def test_the_draft_takes_its_category_from_the_shared_selection(
         asked.append(preview)
         return "csaf_base"
 
-    monkeypatch.setattr(projection_adapters.csaf, "csaf_category", selection)
+    monkeypatch.setattr(csaf_adapter, "csaf_category", selection)
 
     _run(
         dl,

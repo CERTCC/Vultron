@@ -31,8 +31,8 @@ from test.support.case_projection import (
     store_projected_replica,
 )
 from test.support.objects import make
-from vultron.adapters.driven import case_projection as projection_adapters
 from vultron.adapters.driven.actor_hosts import canonical_actor_uri
+from vultron.adapters.driven.case_projection import csaf as csaf_adapter
 from vultron.adapters.driven.datalayer_sqlite import (
     SqliteDataLayer,
     get_datalayer,
@@ -130,7 +130,7 @@ def test_the_endpoint_takes_its_category_from_the_shared_selection(
         asked.append(preview)
         return "csaf_base"
 
-    monkeypatch.setattr(projection_adapters.csaf, "csaf_category", selection)
+    monkeypatch.setattr(csaf_adapter, "csaf_category", selection)
 
     _get(client_actors)
 
@@ -171,7 +171,7 @@ def test_a_preview_that_renders_no_document_is_409(
     def refuse(*_: object, **__: object) -> None:
         raise VultronValidationError("the preview shows no ledger position")
 
-    monkeypatch.setattr(projection_adapters.csaf, "render_csaf", refuse)
+    monkeypatch.setattr(csaf_adapter, "render_csaf", refuse)
 
     response = _get(client_actors)
 

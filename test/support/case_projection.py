@@ -23,7 +23,7 @@ against the pinned CSAF 2.1 schema.
 """
 
 import json
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Mapping
 from contextlib import AbstractContextManager, contextmanager
 from datetime import UTC, datetime
 from functools import cache
@@ -274,7 +274,7 @@ def csaf_schema_validator() -> Draft202012Validator:
     )
 
 
-def schema_errors(document: object) -> list[str]:
+def schema_errors(document: Mapping[str, Any]) -> list[str]:
     """The message of each way *document* fails the pinned schema."""
     return [e.message for e in csaf_schema_validator().iter_errors(document)]
 
