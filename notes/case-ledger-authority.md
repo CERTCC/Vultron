@@ -470,7 +470,7 @@ A computable hash still leaves a targeted-DoS gap; the planned fix is in
   means "no change", so the CASE_MANAGER sets the previous set on the
   snapshot's object, and only a key the object lacks (CM-35-004, RSH-09-010).
   A new omission whose meaning the CASE_MANAGER records needs its own spec
-  exception first; see `ledger_payload.filled_payload_snapshot`.
+  exception first; see `LedgerObjectFill.filled` in `ledger_payload.py`.
 - `_validate_canonical_entry` refuses a bare-string `object` only: its type is
   half the signature. Any other slot is recorded as sent, references included
   (CLP-07-006). Do not add a core-side rewrite to satisfy the validator; fix the

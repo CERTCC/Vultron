@@ -47,7 +47,6 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
-/** A short description of a value's JSON kind, for a problem message. */
 /** The problem when two items of `items` hold one value under `key`, or null. */
 function sharedKeyProblem(items: readonly unknown[], key: string): string | null {
   const seen = new Set<unknown>()
@@ -63,6 +62,7 @@ function sharedKeyProblem(items: readonly unknown[], key: string): string | null
     : `more than one item holds ${key} ${shared.map((v) => JSON.stringify(v)).join(', ')}`
 }
 
+/** A short description of a value's JSON kind, for a problem message. */
 function describe(value: unknown): string {
   if (value === null) return 'null'
   if (Array.isArray(value)) return 'an array'

@@ -402,6 +402,71 @@ class TestDemoNotifyFixReady:
         assert response.status_code == status.HTTP_404_NOT_FOUND
 
 
+class TestDemoNotifyBodiesCarryTrackingIds:
+    """Each one-hop ``notify-*`` route sends the body's tracking IDs."""
+
+    @pytest.fixture
+    def ready_case(self, dl, actor):
+        """The actor is a vendor and deployer whose fix is ready."""
+        from vultron.core.models.dimensions import RmDimension, VfDimension
+        from vultron.core.states.cs import CS_vf
+        from vultron.core.states.rm import RM
+        from vultron.wire.as2.vocab.objects.case_participant import (
+            as_ParticipantStatus,
+        )
+
+        case_obj = make(
+            as_VulnerabilityCase,
+            attributed_to=CASE_OWNER_ID,
+            name="TEST-DEMO-READY-CASE",
+        )
+        participant = make(
+            as_CaseParticipant,
+            attributed_to=actor.id_,
+            context=case_obj.id_,
+            case_roles=[CVDRole.VENDOR, CVDRole.DEPLOYER],
+            participant_statuses=[
+                make(
+                    as_ParticipantStatus,
+                    attributed_to=actor.id_,
+                    context=case_obj.id_,
+                    rm=RmDimension(state=RM.ACCEPTED),
+                    vf=VfDimension(state=CS_vf.VF),
+                    cvd_role=[CVDRole.VENDOR, CVDRole.DEPLOYER],
+                )
+            ],
+        )
+        case_obj.case_participants.append(participant.id_)
+        case_obj.actor_participant_index[actor.id_] = participant.id_
+        dl.create(case_obj)
+        dl.create(participant)
+        _add_case_manager(case_obj, dl)
+        return case_obj
+
+    @pytest.mark.spec("CM-35-005")
+    @pytest.mark.parametrize(
+        "verb", ["notify-fix-deployed", "notify-published"]
+    )
+    def test_the_body_s_tracking_ids_are_the_set_sent(
+        self, client_demo: TestClient, dl, actor, ready_case, verb
+    ):
+        from vultron.core.models.participant_status import ParticipantStatus
+
+        tracking_ids = [{"value": "SEC-1234", "tracker": "PSIRT"}]
+
+        response = client_demo.post(
+            f"/actors/{actor.id_}/demo/{verb}",
+            json={"case_id": ready_case.id_, "tracking_ids": tracking_ids},
+        )
+
+        assert response.status_code == status.HTTP_202_ACCEPTED, response.text
+        sent = dl.read(response.json()["status_id"])
+        assert isinstance(sent, ParticipantStatus)
+        assert [
+            e.model_dump(exclude_none=True) for e in sent.tracking_ids
+        ] == tracking_ids
+
+
 # ---------------------------------------------------------------------------
 # Tests: POST /actors/{actor_id}/demo/add-note-to-case  (TRIG-09-001, -003,
 #                                                         TRIG-10-003)

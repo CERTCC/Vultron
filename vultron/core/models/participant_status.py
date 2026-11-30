@@ -131,7 +131,10 @@ def carried_tracking_ids(
     one, so an empty list clears it (CM-35-005).  No list (``None``) means no
     change: the new status keeps the set of *previous*, the participant's
     status before it, and a participant with no status before has none
-    (CM-35-004).  Every writer of a status goes through this one rule.
+    (CM-35-004).  ``CreateParticipantStatusNode``, and so the on-behalf
+    write, and the inert invitee's birth status apply this rule; a status
+    built by a model or fixture with no previous status starts with the
+    field's empty default, which is the same answer.
     """
     if supplied is not None:
         return list(supplied)
