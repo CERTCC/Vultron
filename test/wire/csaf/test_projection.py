@@ -68,6 +68,7 @@ from vultron.errors import VultronValidationError
 from vultron.wire.csaf.projection import (
     ACTION_CATEGORIES,
     ACTION_SUMMARIES,
+    csaf_category,
     render_csaf,
     role_category,
     tracking_id,
@@ -877,3 +878,14 @@ def test_an_actor_the_preview_does_not_show_is_an_other_entity() -> None:
     (entity,) = _joined_document(preview)["involvement"]["entities"]
 
     assert (entity["category"], entity["name"]) == ("other", REPORTER)
+
+
+# --- AC-3a: one category selection for every call site --------------------
+
+
+@pytest.mark.spec("CSAF-06-004")
+@pytest.mark.parametrize("profile", _PROFILES, ids=lambda p: p.name)
+def test_the_shared_selection_gives_csaf_base_while_no_case_holds_products(
+    profile: ProjectionProfile,
+) -> None:
+    assert csaf_category(_preview(profile)) == "csaf_base"
