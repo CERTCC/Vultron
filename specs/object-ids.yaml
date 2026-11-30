@@ -328,7 +328,9 @@ groups:
   - id: OID-02-003
     priority: MUST
     kind: project
-    statement: '`record_to_object()` MUST rehydrate objects using the full-URI `as_id` stored in the record'
+    statement: >-
+      `record_to_object()` MUST rehydrate objects using the full-URI `as_id` stored in
+      the record
     rationale: >-
       The id on a rebuilt object is what core compares and what outbound activities
       carry. Rebuilding it from anything other than the stored full URI could give the
