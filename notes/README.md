@@ -69,8 +69,8 @@ These describe unbuilt work. Each one ends when the issues it tracks close.
   publication draft-step backend or the operator CSAF endpoint.
 - **`csaf-report-content.md`** · `plan`
   Carrying, checking and reading a CSAF 2.1 attachment on a report (ADR-0184).
-  **Load when**: building the CSAF reader, its models, the claims record or the
-  draft-watch job.
+  **Load when**: building the CSAF reader, its models, a reader of a report's
+  claims or signals, or the draft-watch job.
 - **`cvd-recipe-injects.md`** · `plan`
   CERT Guide to CVD recipes classified as demo injects, by implementability tier.
   **Load when**: designing a failure-path demo or checking whether a recipe is tracked.

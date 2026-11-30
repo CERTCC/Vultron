@@ -685,6 +685,61 @@ groups:
       document setting P, X or A proposes no embargo end, and
       `::test_a_past_disclosure_date_proposes_no_embargo_end` that a disclosure
       date already passed when the Offer is sent proposes no embargo end.
+  - id: CSAF-04-011
+    priority: MUST
+    kind: project
+    statement: >-
+      This codebase MUST log at INFO, when it receives a report with a CSAF
+      attachment, the schema verdict and its errors and each value it read from the
+      document.
+    rationale: >-
+      An operator who looks into a report sees what its document claimed at
+      receipt, before anything uses it. The log is the receiver's own and is never
+      sent; each actor that receives the report reads the document for itself.
+    verification: >-
+      A test delivers a schema-valid and a schema-invalid CSAF document and checks
+      that the INFO log of each receipt names the activity, its sender, the verdict,
+      each schema error and each value read.
+    relationships:
+    - rel_type: extends
+      spec_id: CSAF-04-001
+  - id: CSAF-04-012
+    priority: MUST
+    kind: project
+    statement: >-
+      This codebase MUST log at INFO, when it creates a case from a report whose
+      CSAF document filled the case inputs, each value of the document that the
+      case applied and each that a Vultron field overrode.
+    rationale: >-
+      Which claims shaped the case is known only when the case is built: only the
+      CASE_MANAGER judges the disclosure date, at case creation (CP-01-023), and a
+      Vultron field beats the document's value (CSAF-02-003).
+    verification: >-
+      A test creates a case from a CSAF report whose proposal states a name and
+      takes the document's summary, and checks that the INFO log of the creation
+      names the summary as applied and the name as overridden.
+    relationships:
+    - rel_type: extends
+      spec_id: CSAF-04-011
+  - id: CSAF-04-013
+    priority: MUST
+    kind: project
+    statement: >-
+      A reader that raises a signal of CSAF-04-006 after the report is received
+      MUST measure each future disclosure date against the instant of its own act.
+    rationale: >-
+      A signal informs the decision of the act that reads it. A disclosure date that
+      was in the future at receipt may have passed when the Case Owner weighs a
+      split, and the split is weighed on the case as it is then. The receipt's INFO
+      log keeps the signal as it was at receipt.
+    verification: >-
+      A test raises the case-split signal for a document whose only differing
+      vulnerability has a disclosure date between receipt and the reading act's
+      instant, and checks that the reading raises no future-disclosure-date
+      difference.
+    relationships:
+    - rel_type: refines
+      spec_id: CSAF-04-006
 - id: CSAF-05
   title: Following the CSAF 2.1 Draft
   specs:
