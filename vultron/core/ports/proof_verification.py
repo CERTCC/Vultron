@@ -40,8 +40,9 @@ class ProofVerificationPort(Protocol):
         *document* is the decoded JSON body as received.  Async because the
         author's key may have to be fetched.  Returns one
         :class:`~vultron.core.models.verified_proof.VerifiedProof` per proof
-        checked, the activity's first, then a ledger snapshot's: the
-        receiver keeps them on the delivery's archived record (SIG-03-004).
+        checked, the activity's first, then each embedded act's, a ledger
+        snapshot's included (SIG-03-006, SIG-04-002): the receiver keeps
+        them on the delivery's archived record (SIG-03-004).
 
         Raises:
             VultronProofVerificationError: A proof is missing or does not

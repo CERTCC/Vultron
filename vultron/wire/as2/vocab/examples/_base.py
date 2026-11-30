@@ -431,7 +431,9 @@ def _example_json(obj: as_Base | BaseModel) -> str:
     that names an ``actor`` is an activity that actor sends, so it is shown
     as that actor's outbox would seal it: with a proof made by the example's
     own ``actor`` (:func:`vultron.wire.as2.signing.sign_docs_example`,
-    SIG-01-001).  The proof's ``created`` is the activity's ``published``,
+    SIG-01-001).  An act it embeds that another actor wrote is shown as that
+    actor sent it, with that actor's own proof (:func:`_with_embedded_proofs`,
+    SIG-01-004).  The proof's ``created`` is the activity's ``published``,
     the rule the outbox follows (``signing.authored_time``), so the proof
     asserts the time the example says it was sent and the signed bytes are
     the same on every regeneration.  The proof covers the body as shown, so
@@ -442,8 +444,37 @@ def _example_json(obj: as_Base | BaseModel) -> str:
     document = json.loads(text)
     if not isinstance(document, dict) or "actor" not in document:
         return text
-    signed = signing.sign_docs_example(document)
+    signed = signing.sign_docs_example(
+        _with_embedded_proofs(document, signing.author_of(document))
+    )
     return json.dumps(signed, indent=2, ensure_ascii=False)
+
+
+def _with_embedded_proofs(node: Any, signer: str) -> Any:
+    """*node* with every act another actor than *signer* wrote signed by it.
+
+    An embedded act travels as its author sent it, proof included
+    (SIG-01-004), so an example shows it that way.  Inner acts are signed
+    first, so each proof covers what it holds as shown.  An act of *signer*
+    itself is covered by *signer*'s proof and is left as it is.
+    """
+    if isinstance(node, list):
+        return [_with_embedded_proofs(item, signer) for item in node]
+    if not isinstance(node, dict):
+        return node
+    author = node.get("actor")
+    if author is not None and "proof" not in node:
+        author_id = signing.author_of(node)
+        if author_id != signer:
+            inner = {
+                key: _with_embedded_proofs(value, author_id)
+                for key, value in node.items()
+            }
+            return signing.sign_docs_example(inner)
+    return {
+        key: _with_embedded_proofs(value, signer)
+        for key, value in node.items()
+    }
 
 
 def json2md(obj: as_Base | BaseModel) -> str:

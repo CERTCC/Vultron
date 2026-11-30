@@ -20,6 +20,9 @@ The receiver gets the key from the actor profile of the author, and from no othe
 
 The `proof` stays in the activity when the CASE_MANAGER relays it or records it in the case ledger.
 A replica can thus check who wrote each ledger entry that it applies (SIG-04-001, SIG-04-002).
+An activity that embeds another act, such as an `Accept` of an `Invite`, carries that act exactly as its author sent it, with the author's own `proof`, or names the act by its id only (SIG-01-004).
+A receiver checks the `proof` of each embedded act against the key of the act's own author, and refuses the whole activity when one fails (SIG-03-006).
+So a reply proves both sides of an exchange: what the other actor sent, and that the replier answered it.
 HTTP Message Signatures on each delivery are not required; a production deployment can add them to authenticate the server that delivers a request.
 The reference implementation signs each activity that it sends, and its inbox refuses an activity whose `proof` is missing or does not verify.
 

@@ -142,3 +142,41 @@ def test_sign_docs_example_refuses_an_activity_with_no_published_time():
 
     with pytest.raises(VultronUnsignableJsonError, match="published"):
         signing.sign_docs_example(document)
+
+
+def _embedded_acts(node: object, signer: str) -> list[tuple[str, dict]]:
+    """Every act nested in *node* that another actor than *signer* wrote."""
+    found: list[tuple[str, dict]] = []
+    if isinstance(node, list):
+        for item in node:
+            found += _embedded_acts(item, signer)
+    elif isinstance(node, dict):
+        inner = signer
+        if "actor" in node and signing.author_of(node) != signer:
+            found.append((signing.author_of(node), node))
+            inner = signing.author_of(node)
+        for key, value in node.items():
+            if key != "proof":
+                found += _embedded_acts(value, inner)
+    return found
+
+
+@pytest.mark.spec("SIG-01-004")
+def test_an_embedded_act_of_another_actor_shows_its_authors_proof():
+    """A committed example embedding another actor's act shows that act as
+    its author sent it, with the author's own proof (ADR-0222)."""
+    shown = [
+        (name, author, act)
+        for name, document in _committed()
+        if "actor" in document
+        for author, act in _embedded_acts(
+            {k: v for k, v in document.items() if k != "actor"},
+            signing.author_of(document),
+        )
+    ]
+    assert shown, "no committed example embeds another actor's act"
+    for name, author, act in shown:
+        assert act["proof"]["verificationMethod"] == (
+            signing.key_id_for(author)
+        ), name
+        signing.verify(act, _published_key(author))

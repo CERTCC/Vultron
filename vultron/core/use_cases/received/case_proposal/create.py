@@ -248,7 +248,7 @@ class CreateCaseProposalReceivedUseCase:
                 "object"
             )
             if isinstance(rendered, dict):
-                proposal_dict = rendered
+                proposal_dict = _with_offer_as_received(rendered, request)
 
         inline_report = self._core_inline_report(activity_obj, proposal_id)
         # A proposal with no id is refused in-tree, so its terms are never
@@ -341,3 +341,25 @@ def _admission_arm_reader(proposal_id: str) -> OutcomeReader:
         return None
 
     return read
+
+
+def _with_offer_as_received(
+    proposal: dict[str, Any], request: CreateCaseProposalReceivedEvent
+) -> dict[str, Any]:
+    """*proposal* carrying its inline ``Offer`` exactly as it was received.
+
+    The rendering is of the parsed proposal, and a parsed copy has no
+    ``proof``, so the Reporter's ``Offer`` the proposal embeds in
+    ``inReplyTo`` is taken from the body as received, its author's proof
+    included: a reply that embeds the proposal carries that act exactly as
+    its author sent it, never a re-dump (SIG-01-004, ADR-0222).  A request
+    carrying no received body, or whose proposal names its Offer by id, is
+    left as rendered.
+    """
+    if request.received_evidence is None:
+        return proposal
+    received = request.received_body().get("object")
+    offer = received.get("inReplyTo") if isinstance(received, dict) else None
+    if not isinstance(offer, dict):
+        return proposal
+    return {**proposal, "inReplyTo": offer}

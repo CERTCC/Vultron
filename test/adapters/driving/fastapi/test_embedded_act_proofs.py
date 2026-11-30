@@ -1,0 +1,233 @@
+#  Copyright (c) 2026 Carnegie Mellon University and Contributors.
+#  - see Contributors.md for a full list of Contributors
+#  - see ContributionInstructions.md for information on how you can Contribute to this project
+#  Vultron Multiparty Coordinated Vulnerability Disclosure Protocol Prototype is
+#  licensed under a MIT (SEI)-style license, please see LICENSE.md distributed
+#  with this Software or contact permission@sei.cmu.edu for full terms.
+#  Created, in part, with funding and support from the United States Government
+#  (see Acknowledgments file). This program may include and/or can make use of
+#  certain third party source code, object code, documentation and other files
+#  ("Third Party Software"). See LICENSE.md for more details.
+#  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
+#  U.S. Patent and Trademark Office by Carnegie Mellon University
+"""Every act a delivery embeds is verified by its own author's key (SIG-03-006).
+
+An embedded act travels exactly as its author sent it, proof included
+(SIG-01-004), so "I accepted the thing that you offered" is provable on both
+sides: the ``Accept``'s proof shows the invitee answered, and the embedded
+``Invite``'s proof shows the Owner offered exactly that.  These tests drive
+:class:`ProfileKeyProofVerifier`; ``test_inbox_verification.py`` covers the
+ledger snapshot, the case SIG-04-002 names.
+"""
+
+import asyncio
+import copy
+import re
+from typing import Any
+
+import pytest
+
+from test.support.objects import authored_at, make
+from test.support.received import delivered_body
+from test.support.signing import PublishedProfileFetcher, signed_body
+from vultron.adapters.driving.fastapi.inbox_verification import (
+    ProfileKeyProofVerifier,
+)
+from vultron.core.models.verified_proof import VerifiedProof
+from vultron.errors import VultronProofVerificationError
+from vultron.wire.as2 import signing
+from vultron.wire.as2.factories import (
+    rm_accept_invite_to_case_activity,
+    rm_invite_to_case_activity,
+)
+from vultron.wire.as2.parser import parse_activity
+from vultron.wire.as2.vocab.base.objects.actors import as_Organization
+from vultron.wire.as2.vocab.objects.vulnerability_case import (
+    as_VulnerabilityCase,
+)
+
+RECEIVER = "https://receiver.example/actors/manager"
+OWNER = "https://owner.example/actors/owner"
+INVITEE = "https://invitee.example/actors/invitee"
+CASE_ID = "https://owner.example/cases/embedded"
+
+
+def _verify(document: dict[str, Any]) -> tuple[VerifiedProof, ...]:
+    verifier = ProfileKeyProofVerifier(PublishedProfileFetcher(), RECEIVER)
+    return asyncio.run(verifier.verify(document))
+
+
+def _invite_as_received() -> Any:
+    """The Owner's case ``Invite`` as the invitee parsed it from its body."""
+    invite = rm_invite_to_case_activity(
+        invitee=make(as_Organization, id_=INVITEE, name="Invitee"),
+        actor=OWNER,
+        case=make(
+            as_VulnerabilityCase,
+            id_=CASE_ID,
+            name="Embedded",
+            stub_summary="A case to join",
+            attributed_to=OWNER,
+        ),
+        roles=["vendor"],
+        to=[INVITEE],
+        at=authored_at(),
+    )
+    return parse_activity(delivered_body(invite))
+
+
+def _accept_body() -> dict[str, Any]:
+    """The invitee's ``Accept`` of the received ``Invite``, as delivered."""
+    accept = rm_accept_invite_to_case_activity(
+        invite=_invite_as_received(),
+        actor=INVITEE,
+        to=[OWNER],
+        at=authored_at(),
+    )
+    return delivered_body(accept)
+
+
+def _resigned_by_invitee(body: dict[str, Any]) -> dict[str, Any]:
+    unsigned = {k: v for k, v in body.items() if k != "proof"}
+    return signed_body(unsigned, author=INVITEE)
+
+
+def _proof_authors(proofs: tuple[VerifiedProof, ...]) -> list[str]:
+    return [proof.author_id for proof in proofs]
+
+
+@pytest.mark.spec("SIG-03-006")
+@pytest.mark.spec("SIG-01-004")
+def test_a_reply_embedding_the_act_as_received_is_verified():
+    """Both sides of the exchange verify, each by its own author's key."""
+    body = _accept_body()
+    assert body["object"]["proof"]["verificationMethod"] == (
+        signing.key_id_for(OWNER)
+    )
+
+    proofs = _verify(body)
+
+    assert _proof_authors(proofs) == [INVITEE, OWNER]
+
+
+@pytest.mark.spec("SIG-03-006")
+def test_a_forged_embedded_invite_is_refused():
+    """``Accept(Invite{id: X, object: B, context: C2})``, signed only by the
+    invitee, is refused: the Owner never offered that ``Invite``."""
+    body = _accept_body()
+    forged = copy.deepcopy(body["object"])
+    del forged["proof"]
+    forged["object"] = {"type": "VulnerabilityCase", "id": f"{CASE_ID}-b"}
+    forged["context"] = f"{CASE_ID}-c2"
+    body["object"] = forged
+
+    with pytest.raises(VultronProofVerificationError) as refused:
+        _verify(_resigned_by_invitee(body))
+
+    message = str(refused.value)
+    assert forged["id"] in message
+    assert OWNER in message
+
+
+@pytest.mark.spec("SIG-03-006")
+def test_an_embedded_act_without_its_authors_proof_is_refused():
+    body = _accept_body()
+    del body["object"]["proof"]
+
+    with pytest.raises(VultronProofVerificationError, match="no proof"):
+        _verify(_resigned_by_invitee(body))
+
+
+@pytest.mark.spec("SIG-03-006")
+def test_an_altered_embedded_act_is_refused():
+    """The embedded act keeps its author's proof but no longer the JSON it
+    covers: a re-serialization would differ the same way."""
+    body = _accept_body()
+    body["object"]["content"] = "an offer the Owner never made"
+
+    with pytest.raises(VultronProofVerificationError, match="embedded"):
+        _verify(_resigned_by_invitee(body))
+
+
+@pytest.mark.spec("SIG-03-006")
+def test_an_embedded_act_signed_by_another_key_is_refused():
+    body = _accept_body()
+    invite = {k: v for k, v in body["object"].items() if k != "proof"}
+    body["object"] = signed_body(invite, author=INVITEE)
+
+    with pytest.raises(VultronProofVerificationError, match=re.escape(OWNER)):
+        _verify(_resigned_by_invitee(body))
+
+
+def _undo(embedded: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "type": "Undo",
+        "id": "https://owner.example/activities/undo",
+        "published": "2026-01-01T00:00:00+00:00",
+        "actor": OWNER,
+        "object": embedded,
+    }
+
+
+def _owners_offer() -> dict[str, Any]:
+    return {
+        "type": "Offer",
+        "id": "https://owner.example/activities/offer",
+        "published": "2026-01-01T00:00:00+00:00",
+        "actor": OWNER,
+        "object": CASE_ID,
+    }
+
+
+@pytest.mark.spec("SIG-03-006")
+def test_an_own_act_is_covered_by_the_enclosing_proof():
+    """An embedded act of the actor whose proof covers it needs none."""
+    proofs = _verify(signed_body(_undo(_owners_offer())))
+
+    assert _proof_authors(proofs) == [OWNER]
+
+
+@pytest.mark.spec("SIG-03-006")
+def test_an_own_act_carrying_its_proof_is_verified_too():
+    proofs = _verify(signed_body(_undo(signed_body(_owners_offer()))))
+
+    assert _proof_authors(proofs) == [OWNER, OWNER]
+
+
+@pytest.mark.spec("SIG-03-006")
+def test_a_bare_id_is_not_refused():
+    proofs = _verify(signed_body(_undo(_owners_offer()["id"]), author=OWNER))
+
+    assert _proof_authors(proofs) == [OWNER]
+
+
+@pytest.mark.spec("SIG-03-006")
+def test_an_act_embedded_in_a_list_is_checked():
+    body = _undo(_owners_offer())
+    body["actor"] = INVITEE
+    body["object"] = [_owners_offer()]
+
+    with pytest.raises(VultronProofVerificationError, match="no proof"):
+        _verify(signed_body(body))
+
+
+@pytest.mark.spec("SIG-03-006")
+def test_an_act_nested_in_an_embedded_act_is_checked_by_its_own_author():
+    """Below an embedded act carrying a proof, that act's author is the
+    signer, so the Owner's act inside the invitee's act needs its own."""
+    inner = _owners_offer()
+    middle = signed_body(
+        {
+            "type": "Accept",
+            "id": "https://invitee.example/activities/accept",
+            "published": "2026-01-01T00:00:00+00:00",
+            "actor": INVITEE,
+            "object": inner,
+        }
+    )
+    outer = signed_body(_undo(middle))
+
+    with pytest.raises(
+        VultronProofVerificationError, match=re.escape("object.object")
+    ):
+        _verify(outer)

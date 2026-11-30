@@ -38,6 +38,7 @@ from vultron.errors import (
     VultronAlreadyExistsError,
     VultronNotFoundError,
 )
+from vultron.wire.as2.errors import VultronParseError
 from vultron.wire.as2.factories import (
     embedded_as_received,
     parse_submit_report_offer,
@@ -47,6 +48,7 @@ from vultron.wire.as2.factories.case import (
     create_case_proposal_activity,
     reject_case_proposal_activity,
 )
+from vultron.wire.as2.parser import parse_activity
 from vultron.wire.as2.vocab.base.objects.activities.transitive import as_Offer
 from vultron.wire.as2.vocab.base.objects.actors import as_Actor
 from vultron.wire.as2.vocab.objects.case_proposal import as_CaseProposal
@@ -58,6 +60,48 @@ from ._base import (
 )
 
 logger = logging.getLogger(__name__)
+
+
+def _proposal_as_received(proposal: dict, label: str) -> as_CaseProposal:
+    """*proposal* as the reply embeds it, its Offer exactly as received.
+
+    The proposal's inline ``inReplyTo`` is the Reporter's
+    ``Offer(VulnerabilityReport)``, another actor's act, so it is embedded
+    exactly as it arrived, its author's proof included, never re-dumped from
+    a parsed copy (SIG-01-004, ADR-0222): it is parsed from the JSON the
+    proposal carried and embedded through the shared helper
+    (:func:`embedded_as_received`).  The rest of the proposal is validated
+    as given.
+
+    Raises:
+        VultronActivityConstructionError: *proposal*, or the Offer it
+            carries, is not valid.  The proposal is peer-supplied, so a
+            malformed one is a protocol outcome, never an internal error.
+    """
+    offer_body = proposal.get("inReplyTo")
+    carried = isinstance(offer_body, dict)
+    fields = (
+        {key: value for key, value in proposal.items() if key != "inReplyTo"}
+        if carried
+        else proposal
+    )
+    try:
+        wire_proposal = as_CaseProposal.model_validate(fields)
+        if carried:
+            received = parse_activity(cast(dict[str, Any], offer_body))
+            _, offer = parse_submit_report_offer(cast(as_Offer, received))
+            wire_proposal = wire_proposal.model_copy()
+            # The assignment is validated (ARCH-21-001).
+            wire_proposal.in_reply_to = embedded_as_received(offer, received)
+    except (
+        ValidationError,
+        VultronParseError,
+        VultronActivityConstructionError,
+    ) as exc:
+        raise VultronActivityConstructionError(
+            f"{label}: the proposal to embed is not a valid as_CaseProposal"
+        ) from exc
+    return wire_proposal
 
 
 class _ProposalsMixin:
@@ -220,13 +264,7 @@ class _ProposalsMixin:
         # boundary as a non-VultronError, which BTBridge classifies as
         # internal_error=True — reporting someone else's bad message as a fault
         # in this service.
-        try:
-            wire_proposal = as_CaseProposal.model_validate(proposal)
-        except ValidationError as exc:
-            raise VultronActivityConstructionError(
-                "reject_case_proposal: the proposal to embed is not a valid"
-                " as_CaseProposal"
-            ) from exc
+        wire_proposal = _proposal_as_received(proposal, "reject_case_proposal")
         try:
             self._dl.create(wire_proposal)
         except VultronAlreadyExistsError:
@@ -272,13 +310,7 @@ class _ProposalsMixin:
         is answered with the stored Accept under its original id and sealed
         body, never a second Accept (CP-05-006, ID-04-004).
         """
-        try:
-            wire_proposal = as_CaseProposal.model_validate(proposal)
-        except ValidationError as exc:
-            raise VultronActivityConstructionError(
-                "accept_case_proposal: the proposal to embed is not a valid"
-                " as_CaseProposal"
-            ) from exc
+        wire_proposal = _proposal_as_received(proposal, "accept_case_proposal")
         # Persisted alongside the activity for the reason ``reject_case_proposal``
         # gives: storage dehydrates an inline sub-object to its URI, and a
         # read-back of the Accept should still show the proposal it answers.

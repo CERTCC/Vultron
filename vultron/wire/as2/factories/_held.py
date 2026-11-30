@@ -13,17 +13,24 @@
 
 """Embed an answered activity as the class a reply embeds (DL-06-004).
 
+The one way a factory embeds another act (ADR-0222): exactly as its author
+sent it, the author's proof included, never a dump of a parsed copy
+(SIG-01-004).  ``test/architecture/test_embedded_acts_as_sent.py`` holds every
+embedding factory to it.
+
 A reply factory embeds the activity it answers as that activity's pattern
 class (an ``Accept`` of an embargo ``Invite`` embeds the embargo-proposal
 class).  The answered activity is read back from the actor's own store.  An
 activity the actor received is held as the body that arrived (ADR-0149); the
 adapter's reply seam parses that body, so the activity reaches here as the
-parsed wire activity, sealed with the body as its received evidence.
-:func:`as_answered` validates it into the class the reply embeds and makes
-the copy's AS2 form that body, verbatim, so the reply carries every field the
-sender sent (``as_Activity.inlined_as_received``).  An activity the actor
-sent, held under its own id, carries no received evidence and is passed to
-the reply as it is.
+parsed wire activity, sealed with the body as its received evidence.  An
+activity the actor sent is parsed the same way from the body its outbox
+sealed.  :func:`as_answered` validates it into the class the reply embeds and
+makes the copy's AS2 form that body, verbatim, so the reply carries every
+field the sender sent, its proof included (``as_Activity.inlined_as_received``).
+An activity with no such body, a record no outbox sealed, is passed to the
+reply as it is; it can only be the replier's own, since a receiver refuses
+another actor's embedded act that carries no proof (SIG-03-006).
 """
 
 import json

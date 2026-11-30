@@ -42,13 +42,15 @@ import pytest
 
 from test.support.future_dates import days_from_now
 from test.support.objects import authored_at, make
-from test.support.received import archive_delivered
+from test.support.received import archive_delivered, delivered_body
 from test.support.signatures import signature_of
+from test.support.signing import signed_body
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.adapters.driven.trigger_activity_adapter import (
     TriggerActivityAdapter,
 )
 from vultron.adapters.driven.wire_render.as2 import As2WireRenderAdapter
+from vultron.adapters.driving.fastapi.inbox_verification import embedded_acts
 from vultron.adapters.driving.fastapi.outbox_addressing import type_label
 from vultron.adapters.driving.fastapi.outbox_delivery import (
     _INLINE_OBJECT_ACTIVITY_TYPES,
@@ -76,6 +78,8 @@ from vultron.core.states.participant_embargo_consent import (
     EmbargoConsentState,
 )
 from vultron.enums.roles import CVDRole
+from vultron.wire.as2 import signing
+from vultron.wire.as2.factories import rm_submit_report_activity
 from vultron.wire.as2.typed_reference import is_typed_reference_shape
 from vultron.wire.as2.vocab.base.objects.actors import as_Service
 from vultron.wire.as2.vocab.examples.status import (
@@ -912,8 +916,9 @@ RECIPES: dict[str, Recipe] = {
     "refusal_notice": lambda w: w.adapter.refusal_notice(
         case_id="https://example.org/cases/refused-1",
         actor=_ACTOR,
-        refused_activity=json.loads(
-            dump_outbound_body(add_fix_readiness_to_participant())
+        # The refused body as the asserter's outbox signed it (SIG-01-001).
+        refused_activity=signed_body(
+            json.loads(dump_outbound_body(add_fix_readiness_to_participant()))
         ),
         asserter=_PEER,
         reason="a precondition did not hold",
@@ -1006,6 +1011,33 @@ def test_the_activity_is_sealed_complete(world, method):
         f"{method} carried a copy of the case where an act names it:"
         f" {copies}; send its typed reference (AKM-03-004, ADR-0165)"
     )
+
+
+@pytest.mark.spec("SIG-01-004")
+@pytest.mark.parametrize("method", sorted(RECIPES))
+def test_an_embedded_act_is_sealed_as_its_author_sent_it(world, method):
+    """Every act a sealed body embeds that another actor wrote carries that
+    author's proof, which verifies: it is the act as received, never a dump
+    of a parsed or stored copy (ADR-0222), so the receiver's check
+    (SIG-03-006) admits it."""
+    result = RECIPES[method](world)
+    activity_id = result[0] if isinstance(result, tuple) else result
+    _store, sealed = world.sealed_by(activity_id)
+    body = json.loads(sealed.body)
+
+    for embedded in embedded_acts(body, signing.author_of(body)):
+        if not embedded.proof_required and "proof" not in embedded.act:
+            continue
+        author = signing.author_of(embedded.act)
+        assert "proof" in embedded.act, (
+            f"{method} embedded {author}'s act at {embedded.where} without"
+            " its author's proof: a reconstruction (SIG-01-004)"
+        )
+        key = signing.seeded_signing_key(author)
+        signing.verify(
+            embedded.act,
+            signing.published_multikey(key, author).public_key_multibase,
+        )
 
 
 def _carried_case_copies(value: Any, path: str = "body") -> list[str]:
@@ -1296,3 +1328,31 @@ def test_an_answer_to_a_held_offer_that_recommends_no_actor_is_refused(world):
 
     with pytest.raises(VultronActivityConstructionError):
         _answer_held(world, invite_id)
+
+
+_REPORTER = "https://example.org/actors/reporter"
+
+
+@pytest.mark.spec("SIG-01-004")
+@pytest.mark.parametrize(
+    "method", ["accept_case_proposal", "reject_case_proposal"]
+)
+def test_a_proposal_reply_embeds_the_reporters_offer_as_received(
+    world, method
+):
+    """The proposal's inline ``Offer`` is the Reporter's act, so the
+    CASE_MANAGER's answer carries it exactly as the Reporter sent it, its
+    proof included, never re-dumped from the parsed proposal (ADR-0222)."""
+    offer = delivered_body(
+        rm_submit_report_activity(
+            world.report, to=_PEER, actor=_REPORTER, at=authored_at()
+        )
+    )
+    proposal = {**world.case_proposal(), "inReplyTo": offer}
+
+    activity_id, _ = getattr(world.adapter_as(_CASE_ACTOR), method)(
+        actor=_CASE_ACTOR, proposal=proposal, to=[_PEER], at=authored_at()
+    )
+
+    _store, sealed = world.sealed_by(activity_id)
+    assert json.loads(sealed.body)["object"]["inReplyTo"] == offer
