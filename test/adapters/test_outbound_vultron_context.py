@@ -25,6 +25,7 @@ verb a ``SEMANTIC_REGISTRY`` pattern matches and every outbound activity
 shape the protocol uses (#5168, #6006).
 """
 
+import copy
 import json
 from typing import Any
 
@@ -126,10 +127,34 @@ def test_outbound_activity_cites_as2_then_the_vultron_context(example: str):
     assert _BODIES[example]["@context"] == _DEFAULT_CONTEXT
 
 
-#: Examples that embed a document received from a peer, by the key holding it.
-#: That document is carried as received, so it keeps the ``@context`` it
-#: arrived with (a refusal carries the refused activity, CLP-05-001).
-_RECEIVED_EMBEDS: dict[str, str] = {"refusal_notice": "object"}
+#: Examples that embed a document received from a peer, by the dotted path
+#: holding it.  That document is carried as received, so it keeps the
+#: ``@context`` it arrived with: a refusal carries the refused activity
+#: (CLP-05-001), and a ledger entry's ``payloadSnapshot`` the act it records
+#: (SIG-04-001).
+_RECEIVED_EMBEDS: dict[str, str] = {
+    "refusal_notice": "object",
+    "add_case_ledger_entry": "object.payloadSnapshot",
+    "reject_case_ledger_entry": "object.payloadSnapshot",
+}
+
+
+def _at(body: dict[str, Any], path: str) -> dict[str, Any]:
+    """The object *body* holds at the dotted *path*."""
+    for key in path.split("."):
+        body = body[key]
+    return body
+
+
+def _without(body: dict[str, Any], path: str) -> dict[str, Any]:
+    """A copy of *body* with the object at the dotted *path* removed."""
+    trimmed = copy.deepcopy(body)
+    *parents, last = path.split(".")
+    holder = trimmed
+    for key in parents:
+        holder = holder[key]
+    del holder[last]
+    return trimmed
 
 
 @pytest.mark.spec("VM-10-004")
@@ -142,8 +167,9 @@ def test_nested_objects_do_not_restate_the_context(example: str):
     embedded document received from a peer is not built here, so it is left
     out (:data:`_RECEIVED_EMBEDS`).
     """
-    body = dict(_BODIES[example])
-    body.pop(_RECEIVED_EMBEDS.get(example, ""), None)
+    body = _BODIES[example]
+    if example in _RECEIVED_EMBEDS:
+        body = _without(body, _RECEIVED_EMBEDS[example])
     nested = _nested_objects(body)
     assert [obj for obj in nested if "@context" in obj] == []
 
@@ -152,9 +178,10 @@ def test_nested_objects_do_not_restate_the_context(example: str):
 @pytest.mark.parametrize("example", sorted(_RECEIVED_EMBEDS))
 def test_an_embedded_received_document_keeps_its_context(example: str):
     """A received document carried inline keeps the context it arrived with."""
-    embedded = _BODIES[example][_RECEIVED_EMBEDS[example]]
+    embedded = _at(_BODIES[example], _RECEIVED_EMBEDS[example])
 
-    assert embedded["@context"] == _DEFAULT_CONTEXT
+    # A signed act's context also cites the proof vocabulary, after these.
+    assert embedded["@context"][: len(_DEFAULT_CONTEXT)] == _DEFAULT_CONTEXT
 
 
 @pytest.mark.spec("VM-10-001")

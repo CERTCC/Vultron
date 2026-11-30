@@ -16,7 +16,7 @@ import uuid
 from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
-from typing import Any, TypedDict, get_args
+from typing import Any, TypedDict, cast, get_args
 from unittest.mock import patch
 
 from pydantic import BaseModel
@@ -30,7 +30,7 @@ from vultron.core.models._helpers import (
 from vultron.core.models.actor import hosted_endpoints
 from vultron.core.models.vulnerability_item import VulnerabilityItemId
 from vultron.wire.as2 import signing
-from vultron.wire.as2.embedded_acts import names_an_actor
+from vultron.wire.as2.embedded_acts import embedded_acts
 from vultron.wire.as2.vocab.base.base import as_Base
 from vultron.wire.as2.vocab.base.objects.actors import (
     as_Organization,
@@ -446,38 +446,33 @@ def _example_json(obj: as_Base | BaseModel) -> str:
     document = json.loads(text)
     if not isinstance(document, dict) or "actor" not in document:
         return text
-    signed = signing.sign_docs_example(
-        _with_embedded_proofs(document, signing.author_of(document))
-    )
+    signed = signing.sign_docs_example(_with_embedded_proofs(document))
     return json.dumps(signed, indent=2, ensure_ascii=False)
 
 
-def _with_embedded_proofs(node: Any, signer: str) -> Any:
-    """*node* with every act another actor than *signer* wrote signed by it.
+def _with_embedded_proofs(document: dict[str, Any]) -> dict[str, Any]:
+    """*document* with every embedded act that needs a proof signed by its author.
 
     An embedded act travels as its author sent it, proof included
-    (SIG-01-004), so an example shows it that way.  An act is what
-    :func:`vultron.wire.as2.embedded_acts.embedded_acts` finds: an object
-    naming an ``actor``.  Inner acts are signed
-    first, so each proof covers what it holds as shown.  An act of *signer*
-    itself is covered by *signer*'s proof and is left as it is.
+    (SIG-01-004), so an example shows it that way.  Which acts need a proof
+    is the receiver's own rule, read from the one walk that applies it
+    (:func:`vultron.wire.as2.embedded_acts.embedded_acts`): an act of
+    another actor than the one whose proof covers it, and a ledger
+    snapshot.  The outermost such act is signed after the acts it holds,
+    since its proof covers them as shown and its author becomes their
+    signer.  An act that already carries a proof is left as it is.  The
+    acts are signed in place, in *document*, which is returned.
     """
-    if isinstance(node, list):
-        return [_with_embedded_proofs(item, signer) for item in node]
-    if not isinstance(node, dict):
-        return node
-    if names_an_actor(node) and "proof" not in node:
-        author_id = signing.author_of(node)
-        if author_id != signer:
-            inner = {
-                key: _with_embedded_proofs(value, author_id)
-                for key, value in node.items()
-            }
-            return signing.sign_docs_example(inner)
-    return {
-        key: _with_embedded_proofs(value, signer)
-        for key, value in node.items()
-    }
+    while unsigned := [
+        embedded
+        for embedded in embedded_acts(document)
+        if embedded.proof_required and not embedded.carries_proof
+    ]:
+        act = cast(dict[str, Any], unsigned[0].act)
+        signed = signing.sign_docs_example(_with_embedded_proofs(act))
+        act.clear()
+        act.update(signed)
+    return document
 
 
 def json2md(obj: as_Base | BaseModel) -> str:

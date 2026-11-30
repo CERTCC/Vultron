@@ -166,6 +166,9 @@ def embedded_acts(document: Mapping[str, Any]) -> list[EmbeddedAct]:
     fetches.  Every key is walked, so no spelling the parser accepts steps
     around the walk.
 
+    The walk keeps its own stack rather than recursing, so a body as deep as
+    the decoder admits is walked whatever the caller's stack depth.
+
     Raises:
         VultronProofInvalidError: *document* or an embedded act names no
             actor, or a ledger entry's ``payloadSnapshot`` is not a JSON
@@ -173,9 +176,14 @@ def embedded_acts(document: Mapping[str, Any]) -> list[EmbeddedAct]:
     """
     found: list[EmbeddedAct] = []
     signer = author_of(document, "activity")
-    _visit_children(
-        document, "", signer, found, is_add=has_type(document, "Add")
-    )
+    pending: list[_Step] = [
+        _Children(document, "", signer, is_add=has_type(document, "Add"))
+    ]
+    while pending:
+        step = pending.pop()
+        # Pushed in reverse, so the next step popped is the first in order:
+        # the walk visits the body depth first, outermost act first.
+        pending.extend(reversed(step.expand(found)))
     return found
 
 
@@ -184,107 +192,162 @@ def acts_needing_a_proof(document: Mapping[str, Any]) -> Iterator[EmbeddedAct]:
     return (act for act in embedded_acts(document) if act.proof_required)
 
 
-def _visit_children(
-    node: Mapping[str, Any],
-    where: str,
-    signer: str,
-    found: list[EmbeddedAct],
-    *,
-    is_add: bool = False,
-    is_ledger_entry: bool = False,
-) -> None:
+class _Children:
     """Visit every content value of the JSON object *node*.
 
     *is_add*: *node* is an ``Add``, so a ledger entry in its ``object``
     relays a snapshot.  *is_ledger_entry*: *node* is that entry.
     """
-    for key, value in node.items():
-        if key in _NOT_CONTENT or normalise(key) == "proof":
-            continue
-        name = normalise(key)
-        path = f"{where}.{key}" if where else key
-        if is_ledger_entry and name == _SNAPSHOT:
-            if not isinstance(value, Mapping):
-                raise VultronProofInvalidError(
-                    "the ledger entry's payloadSnapshot is not a JSON"
-                    " object, so its author's proof cannot be read"
-                    " (SIG-04-002)"
+
+    __slots__ = ("is_add", "is_ledger_entry", "node", "signer", "where")
+
+    def __init__(
+        self,
+        node: Mapping[str, Any],
+        where: str,
+        signer: str,
+        *,
+        is_add: bool = False,
+        is_ledger_entry: bool = False,
+    ) -> None:
+        self.node = node
+        self.where = where
+        self.signer = signer
+        self.is_add = is_add
+        self.is_ledger_entry = is_ledger_entry
+
+    def expand(self, found: list[EmbeddedAct]) -> list[_Step]:
+        steps: list[_Step] = []
+        for key, value in self.node.items():
+            if key in _NOT_CONTENT or normalise(key) == "proof":
+                continue
+            name = normalise(key)
+            path = f"{self.where}.{key}" if self.where else key
+            if self.is_ledger_entry and name == _SNAPSHOT:
+                if not isinstance(value, Mapping):
+                    raise VultronProofInvalidError(
+                        "the ledger entry's payloadSnapshot is not a JSON"
+                        " object, so its author's proof cannot be read"
+                        " (SIG-04-002)"
+                    )
+                steps.append(
+                    _Record(value, path, self.signer, is_snapshot=True)
                 )
-            _record(value, path, signer, found, is_snapshot=True)
-            continue
-        _visit(
-            value,
-            path,
-            signer,
-            found,
-            in_add_object=is_add and name == _OBJECT,
-        )
+                continue
+            steps.append(
+                _Value(
+                    value,
+                    path,
+                    self.signer,
+                    in_add_object=self.is_add and name == _OBJECT,
+                )
+            )
+        return steps
 
 
-def _visit(
-    value: Any,
-    where: str,
-    signer: str,
-    found: list[EmbeddedAct],
-    *,
-    in_add_object: bool = False,
-) -> None:
+class _Value:
     """Record *value* if it is an embedded act, and visit what it holds.
 
     *in_add_object*: *value* is an ``Add``'s ``object``, or an item of it,
     so a ledger entry here relays a snapshot.
     """
-    if isinstance(value, list):
-        for item in value:
-            _visit(item, where, signer, found, in_add_object=in_add_object)
-        return
-    if not isinstance(value, Mapping):
-        return
-    is_ledger_entry = in_add_object and has_type(value, LEDGER_ENTRY_TYPE)
-    if names_an_actor(value):
-        _record(
-            value,
-            where,
-            signer,
-            found,
-            is_snapshot=False,
-            is_ledger_entry=is_ledger_entry,
+
+    __slots__ = ("in_add_object", "signer", "value", "where")
+
+    def __init__(
+        self, value: Any, where: str, signer: str, *, in_add_object: bool
+    ) -> None:
+        self.value = value
+        self.where = where
+        self.signer = signer
+        self.in_add_object = in_add_object
+
+    def expand(self, found: list[EmbeddedAct]) -> list[_Step]:
+        value = self.value
+        if isinstance(value, list):
+            return [
+                _Value(
+                    item,
+                    self.where,
+                    self.signer,
+                    in_add_object=self.in_add_object,
+                )
+                for item in value
+            ]
+        if not isinstance(value, Mapping):
+            return []
+        is_ledger_entry = self.in_add_object and has_type(
+            value, LEDGER_ENTRY_TYPE
         )
-    else:
-        _visit_children(
-            value, where, signer, found, is_ledger_entry=is_ledger_entry
-        )
+        if names_an_actor(value):
+            return [
+                _Record(
+                    value,
+                    self.where,
+                    self.signer,
+                    is_snapshot=False,
+                    is_ledger_entry=is_ledger_entry,
+                )
+            ]
+        return [
+            _Children(
+                value,
+                self.where,
+                self.signer,
+                is_ledger_entry=is_ledger_entry,
+            )
+        ]
 
 
-def _record(
-    act: Mapping[str, Any],
-    where: str,
-    signer: str,
-    found: list[EmbeddedAct],
-    *,
-    is_snapshot: bool,
-    is_ledger_entry: bool = False,
-) -> None:
+class _Record:
     """Record the embedded *act*, then visit what it holds in turn."""
-    author = author_of(act, "payloadSnapshot" if is_snapshot else where)
-    another = normalise_actor_id(author) != normalise_actor_id(signer)
-    found.append(
-        EmbeddedAct(
-            act,
-            where,
-            author,
-            is_snapshot=is_snapshot,
-            proof_required=is_snapshot or another,
+
+    __slots__ = ("act", "is_ledger_entry", "is_snapshot", "signer", "where")
+
+    def __init__(
+        self,
+        act: Mapping[str, Any],
+        where: str,
+        signer: str,
+        *,
+        is_snapshot: bool,
+        is_ledger_entry: bool = False,
+    ) -> None:
+        self.act = act
+        self.where = where
+        self.signer = signer
+        self.is_snapshot = is_snapshot
+        self.is_ledger_entry = is_ledger_entry
+
+    def expand(self, found: list[EmbeddedAct]) -> list[_Step]:
+        act = self.act
+        author = author_of(
+            act, "payloadSnapshot" if self.is_snapshot else self.where
         )
-    )
-    _visit_children(
-        act,
-        where,
-        author if "proof" in act else signer,
-        found,
-        is_add=has_type(act, "Add"),
-        is_ledger_entry=is_ledger_entry,
-    )
+        another = normalise_actor_id(author) != normalise_actor_id(self.signer)
+        found.append(
+            EmbeddedAct(
+                act,
+                self.where,
+                author,
+                is_snapshot=self.is_snapshot,
+                proof_required=self.is_snapshot or another,
+            )
+        )
+        return [
+            _Children(
+                act,
+                self.where,
+                author if "proof" in act else self.signer,
+                is_add=has_type(act, "Add"),
+                is_ledger_entry=self.is_ledger_entry,
+            )
+        ]
+
+
+#: One step of the walk: each one records what it finds and returns the
+#: steps that visit what it holds, in order.
+_Step = _Children | _Value | _Record
 
 
 __all__ = [

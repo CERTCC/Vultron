@@ -23,6 +23,7 @@ ledger snapshot, the case SIG-04-002 names.
 import asyncio
 import copy
 import re
+import sys
 from typing import Any
 
 import pytest
@@ -36,6 +37,7 @@ from vultron.adapters.driving.fastapi.inbox_verification import (
 from vultron.core.models.verified_proof import VerifiedProof
 from vultron.errors import VultronProofVerificationError
 from vultron.wire.as2 import signing
+from vultron.wire.as2.embedded_acts import embedded_acts
 from vultron.wire.as2.factories import (
     rm_accept_invite_to_case_activity,
     rm_invite_to_case_activity,
@@ -361,3 +363,26 @@ def test_one_delivery_fetches_each_authors_key_once():
 
     assert _proof_authors(proofs) == [OWNER, OWNER, OWNER]
     assert fetcher.asked == [OWNER]
+
+
+def _at_stack_depth(depth: int, call: Any) -> Any:
+    """*call*'s result, called *depth* frames below this one."""
+    if depth == 0:
+        return call()
+    return _at_stack_depth(depth - 1, call)
+
+
+@pytest.mark.spec("SIG-03-006")
+def test_a_body_as_deep_as_the_decoder_admits_is_walked_on_a_deep_stack():
+    """The walk keeps its own stack, so a body the decoder admits is walked
+    however deep the caller's stack already is, never a RecursionError."""
+    body: dict[str, Any] = _owners_offer()
+    # Each act nests one JSON level; the decoder admits MAX_JSON_DEPTH.
+    for _ in range(signing.MAX_JSON_DEPTH - 2):
+        body = _undo(body)
+    caller_depth = sys.getrecursionlimit() - 50
+
+    found = _at_stack_depth(caller_depth, lambda: embedded_acts(body))
+
+    assert len(found) == signing.MAX_JSON_DEPTH - 2
+    assert not any(act.proof_required for act in found)

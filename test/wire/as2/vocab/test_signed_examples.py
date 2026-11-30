@@ -35,6 +35,7 @@ from vultron.wire.as2.vocab.examples._base import (
     EXAMPLE_TIMESTAMP,
     _example_json,
     _example_scope,
+    _with_embedded_proofs,
     json2md,
 )
 from vultron.wire.as2.vocab.examples.vocab_examples import (
@@ -161,3 +162,51 @@ def test_an_embedded_act_of_another_actor_shows_its_authors_proof():
             signing.key_id_for(embedded.author)
         ), name
         signing.verify(embedded.act, _published_key(embedded.author))
+
+
+_MANAGER = "https://vultron.example/case-actors/manager"
+_PEER = "https://vultron.example/organizations/peer"
+
+
+def _act(actor: str, name: str, **fields: object) -> dict:
+    return {
+        "type": "Offer",
+        "id": f"https://vultron.example/activities/{name}",
+        "published": format_timestamp(EXAMPLE_TIMESTAMP),
+        "actor": actor,
+        **fields,
+    }
+
+
+@pytest.mark.spec("SIG-04-002")
+def test_an_example_signs_a_snapshot_of_its_own_actor():
+    """A ledger snapshot needs its own proof whoever wrote it, so the docs
+    signer applies the receiver's rule, not a rule of its own."""
+    snapshot = _act(_MANAGER, "native")
+    add = _act(
+        _MANAGER,
+        "add",
+        type="Add",
+        object={"type": "CaseLedgerEntry", "payloadSnapshot": snapshot},
+    )
+
+    signed = _with_embedded_proofs(add)
+
+    shown = signed["object"]["payloadSnapshot"]
+    signing.verify(shown, _published_key(_MANAGER))
+
+
+@pytest.mark.spec("SIG-01-004")
+def test_an_example_leaves_an_act_already_signed_as_it_is():
+    """An embedded act that carries its author's proof is shown exactly as
+    sent: its author's own act under it is judged against its proof, not
+    the reply's, so nothing is signed again and the proof still verifies."""
+    held = signing.sign_docs_example(
+        _act(_PEER, "held", object=_act(_PEER, "inner"))
+    )
+    reply = _act(_MANAGER, "reply", object=json.loads(json.dumps(held)))
+
+    signed = _with_embedded_proofs(reply)
+
+    assert signed["object"] == held
+    signing.verify(signed["object"], _published_key(_PEER))
