@@ -2,11 +2,15 @@
 status: accepted-provisional
 status_override: >-
   Revision 2 rewritten in place by the maintainer's #4425 planning interview while the
-  ADR was unreleased, rather than superseded.
+  ADR was unreleased, rather than superseded. Revision 3 edited in place with the
+  decider's approval (Allen D. Householder, Epic #6509 run, issue #6295,
+  2026-11-30): a record that joins a case list, the inert invitee's participant
+  record included, is an Add of the record with the case as its target
+  (CLP-07-021); Create stays the form for any other record.
 date: 2026-10-07
 created: 2026-10-07
-updated: 2026-11-20
-revision: 2
+updated: 2026-11-30
+revision: 3
 deciders: Allen D. Householder
 consulted: >-
   Claude Opus 5.5; Concern #4284, Issue #4178, Concern #4425; ADR-0107, ADR-0111,
@@ -76,7 +80,7 @@ Examples are `Add(Note, target=Case)` with the note inline, and an invitee's `Ac
 Applying such an entry writes only what the activity states, with any time taken from the entry.
 Each other change the act causes follows as its own CASE_MANAGER-authored entry, in the order the CASE_MANAGER writes them, and carries the changed object in full (CLP-07-006):
 
-- a record the CASE_MANAGER brings into existence is `Create(Object)`, such as the inert invitee's `Create(CaseParticipant)` (`create_case_participant`) after a stub Invite;
+- a record that joins one of the case's lists is an `Add` of the record with the case as its `target`, such as the inert invitee's `Add(CaseParticipant, target=<case>)` (`add_case_participant_to_case`) after a stub Invite, and any other record the CASE_MANAGER brings into existence is `Create(Object)`;
 - a changed record is `Update(Object)`, such as the old and new owners' `Update(CaseParticipant)` after an ownership transfer, or a status entry for each RM step a Leave causes (CM-23-001).
 
 The CASE_MANAGER's records of clock-driven acts, such as an expired invitation (CM-28-009), and its decisions from local policy, such as agreeing to a proposal by its own embargo policy, are entries too: attributed to the CASE_MANAGER and committed like any other message.
@@ -154,16 +158,6 @@ A domain whose replay does not yet meet it is a defect to fix, not an exception,
 - Bad, because every case-file write in today's lifecycle and behavior-tree code must become an entry, and every replica step that works a change out must become a copy.
 - Neutral, because a replica trusts the CASE_MANAGER's working of each consequence instead of checking it; the single-writer regime already makes the CASE_MANAGER the authority for the case.
 
-## Amendment — 2026-11-20
-
-Corrected by decision of Allen D. Householder (Issue #6330, recorded on Issue #6295; built in Issue #6295).
-
-Replaced: "a record the CASE_MANAGER brings into existence is `Create(Object)`, such as the inert invitee's `Create(CaseParticipant)` (`create_case_participant`) after a stub Invite;"
-A record that joins one of the case's lists, its participants included, is recorded as an `Add` of the record with the case as its `target` (CLP-07-021).
-The inert invitee's record is therefore `Add(CaseParticipant)` with the case as its `target` and `context` (`add_case_participant_to_case`, VAM-06-004).
-`Create(Object)` stays the form for any other record the CASE_MANAGER brings into existence.
-The rest of the decision is unchanged.
-
 ## Validation
 
 - A rebuild-from-ledger test replays each demo and integration scenario's CASE_MANAGER ledger into an empty store and asserts the result equals the CASE_MANAGER's case file, including participant records, consent rows and the embargo register.
@@ -202,5 +196,6 @@ This was revision 1 of this ADR.
 
 Revision 1 was decided in the maintainer's design session of 2026-10-07, recorded in Concern #4284.
 Revision 2, the copy model, was decided in the planning of Concern #4425 on 2026-10-09.
+Revision 3, the `Add` form for a record that joins a case list, was approved by the maintainer on 2026-11-30 (Epic #6509, issue #6295), following the participant-record decision recorded on Concern #6330.
 Implementation is tracked under epic #4283: embargo and consent in #4294, RM and participant records in #4295, and the remaining gaps in #4439, #4440, #4441, #4442, #4443 and #4444.
 ADR-0122 is the first domain designed against this rule; its activation consequences become consequence entries under #4294.

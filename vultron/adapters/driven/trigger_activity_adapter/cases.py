@@ -77,8 +77,8 @@ _ADD_OBJECT_TO_CASE_SEMANTICS: frozenset[MessageSemantics] = frozenset(
 ) - {
     MessageSemantics.REINSTATE_PARTICIPANT_IN_CASE,
     MessageSemantics.ACTIVATE_EMBARGO_ON_CASE,
-    # The CASE_MANAGER's own seating entry: a participant record comes into
-    # existence only as its consequence of an act it records (VAM-01-020,
+    # The CASE_MANAGER's own seating entry: a participant record joins a case
+    # only as the consequence of an act the CASE_MANAGER records (VAM-01-020,
     # VAM-06-004), never by a participant's generic Add.
     MessageSemantics.ADD_CASE_PARTICIPANT_TO_CASE,
 }
