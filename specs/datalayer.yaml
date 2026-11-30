@@ -474,13 +474,13 @@ groups:
     priority: MUST
     kind: project
     verification_debt: '#2575'
-    statement: '`dl.read(id)` and `dl.list_objects(type_key)` MUST reconstruct persisted domain entities using the core
+    statement: '`dl.read(id)` and `dl.list_objects(type_key)` MUST rehydrate persisted domain entities using the core
       vocabulary registry (`vultron.core.models.registry.CORE_VOCABULARY`) so that the returned instance is a
       `vultron.core.models` type (e.g. core `VulnerabilityCase`), never a `vultron.wire.as2.vocab` type
       (e.g. `as_VulnerabilityCase`), whenever the persisted `type_` has a registered core counterpart.'
     rationale: >-
       Core code MUST receive core domain objects so that core validators run and static analysis sees the real type
-      (ARCH-01-002). Reconstructing via the wire `VOCABULARY` returns wire objects that only work in core by structural
+      (ARCH-01-002). Rehydrating via the wire `VOCABULARY` returns wire objects that only work in core by structural
       coincidence of field names. Decided in ADR-0034; derived from ARCH-01-002 and DL-03-002.
     relationships:
     - rel_type: derives_from
@@ -681,9 +681,9 @@ groups:
     verification_debt: '#2575'
     statement: >-
       The wire vocabulary registry MUST NOT be the mechanism by which core objects are
-      reconstructed on the DataLayer read path.
+      rehydrated on the DataLayer read path.
     rationale: >-
-      Using the wire registry for core object reconstruction leaks wire-layer concerns into the
+      Using the wire registry for core object rehydration leaks wire-layer concerns into the
       adapter read path, violating DL-03-002.
     tags:
     - persistence
