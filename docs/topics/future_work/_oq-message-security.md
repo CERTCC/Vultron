@@ -23,7 +23,8 @@
     The prototype can also find the key that a proof names.
     It always fetches the author's profile from the author's own URL, and it never reads a key from a stored copy or from an actor profile that a received activity embeds.
     The inbox of each actor verifies the proof on each activity before it parses the activity.
-    A replica also checks the proof of the author inside each ledger entry that it receives.
+    It also checks the proof of each act that a received activity embeds, such as the `Invite` inside an `Accept` or the author's act inside a ledger entry, against the key of the author of that act ([ADR-0222](../../adr/0222-an-embedded-act-travels-exactly-as-its-author-sent-it-or-by-its-id.md)).
+    An activity that embeds the act of another actor carries that act exactly as its author sent it, or names the act by its id only.
     `specs/signing.yaml` (SIG-01 through SIG-05) puts a proof inside each activity that an actor sends ([ADR-0164](../../adr/0164-actors-sign-content-with-object-level-proofs-from-seeded-keys.md)).
     The proof uses the FEP-8b32 `eddsa-jcs-2022` form.
     It thus stays in the activity when the CASE_MANAGER relays the activity or records it in the case ledger.
@@ -32,6 +33,7 @@
     The inner proof comes from the Participant that originated the activity.
     The outer proof comes from the CASE_MANAGER that relayed it.
     A recipient can thus verify the source and the relay position independently.
+    A reply works the same way: the proof of the replier covers the reply, and the proof of the original author stays on the act that the reply embeds.
 
     A receiver gets each key from the actor profile of the author, and it refuses an activity without a valid proof.
     The prototype calculates each key pair from a fixed seed, so its keys make no security claim.
