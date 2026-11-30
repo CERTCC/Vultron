@@ -126,6 +126,29 @@ def test_a_preview_without_its_summary_is_refused(summary: object) -> None:
         _parse(body)
 
 
+@pytest.mark.spec("CM-17-025")
+@pytest.mark.parametrize(
+    ("key", "value"),
+    [
+        ("ledgerPosition", {"logIndex": 0, "entryHash": "ab" * 32}),
+        ("ledgerEntries", [{"type": "Redacted"}]),
+    ],
+)
+def test_a_preview_carrying_ledger_bookkeeping_is_refused(
+    key: str, value: object
+) -> None:
+    """The two preview fields only a projection fills (ADR-0219) are refused
+    in a stub Invite's preview, not set aside as unknown keys."""
+    body = _invite_json(_case())
+    body["object"]["preview"][key] = value
+
+    with pytest.raises(VultronParseValidationError) as exc:
+        _parse(body)
+
+    assert f"bookkeeping at {key!r}" in str(exc.value)
+    assert "CM-17-025" in str(exc.value)
+
+
 def _without_register(preview: dict[str, Any]) -> None:
     del preview["embargoRegister"]
 
@@ -135,7 +158,7 @@ def _register_marked(preview: dict[str, Any]) -> None:
 
 
 def _embargo_marked(preview: dict[str, Any]) -> None:
-    preview["embargoRegister"][0]["embargo"] = {"type": "Redacted"}
+    preview["embargoRegister"][0] = {"type": "Redacted"}
 
 
 def _em_state_marked(preview: dict[str, Any]) -> None:
@@ -149,7 +172,8 @@ def _statuses_absent(preview: dict[str, Any]) -> None:
 def _open_proposal_added(preview: dict[str, Any]) -> None:
     preview["embargoRegister"].append(
         {
-            "embargo": "https://example.org/embargoes/revision",
+            "type": "EmbargoEvent",
+            "id": "https://example.org/embargoes/revision",
             "status": "PROPOSED",
         }
     )
@@ -164,7 +188,7 @@ def _open_proposal_added(preview: dict[str, Any]) -> None:
     [
         (_without_register, "lacks the in-force entry in 'embargoRegister'"),
         (_register_marked, "marks 'embargoRegister' Redacted"),
-        (_embargo_marked, "lacks or marks the in-force embargo"),
+        (_embargo_marked, "lacks the in-force entry in 'embargoRegister'"),
         (_em_state_marked, "lacks or marks the EM state"),
         (_statuses_absent, "lacks or marks the EM state"),
         (
@@ -266,26 +290,21 @@ def _item(**fields: Any) -> VulnerabilityItem:
     )
 
 
-#: The register shapes a case can be in: no embargo, an embargo in force
-#: (held inline or by id), a revision open beside it, only a proposal, and
-#: an ended embargo.
-_REGISTERS = ("none", "active", "active-by-id", "revise", "proposed", "ended")
+#: The register shapes a case can be in: no embargo, an embargo in force, a
+#: revision open beside it, only a proposal, and an ended embargo.
+_REGISTERS = ("none", "active", "revise", "proposed", "ended")
 #: What else the case holds, each a value the preview withholds or cuts.
 _CONTENT = ("bare", "full")
 _ITEMS = ("none", "object", "by-id")
 
 
-def _variant(
-    shape: str, content: str, items: str
-) -> tuple[VulnerabilityCase, EmbargoEvent | None]:
-    """A valid case of the given shape, and the embargo to pass when its
-    register names the one in force by id."""
+def _variant(shape: str, content: str, items: str) -> VulnerabilityCase:
+    """A valid case of the given shape."""
     embargo = _embargo()
     revision = _embargo()
     registers = {
         "none": [],
         "active": register(active=embargo),
-        "active-by-id": register(active=embargo.id_),
         "revise": register(active=embargo, proposed=[revision]),
         "proposed": register(proposed=[embargo]),
         "ended": register(terminated=embargo),
@@ -307,7 +326,7 @@ def _variant(
         fields["vulnerability_items"] = [_item()]
     elif items == "by-id":
         fields["vulnerability_items"] = ["https://example.org/items/i1"]
-    return _case(**fields), embargo if shape == "active-by-id" else None
+    return _case(**fields)
 
 
 @pytest.mark.spec("CM-17-010")
@@ -321,9 +340,9 @@ def test_the_cut_of_every_valid_case_is_a_valid_preview(
 ) -> None:
     """Built by the sender, sent and parsed by the receiver: the preview
     passes the envelope check on both sides and reads back as sent."""
-    case, embargo = _variant(shape, content, items)
+    case = _variant(shape, content, items)
 
-    body = _invite_json(case, embargo_obj=embargo)
+    body = _invite_json(case)
     sent = copy.deepcopy(body["object"]["preview"])
     activity = _parse(body)
 
