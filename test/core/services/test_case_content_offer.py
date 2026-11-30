@@ -21,10 +21,28 @@ from typing import Any
 
 import pytest
 
-from vultron.core.models.case_content_offer import CASE_CONTENT_OFFER_KINDS
+from test.support.content_offer import (
+    CASE_ID,
+    CASE_MANAGER_ID,
+    HELD_ITEM_ID,
+    ITEM_UPDATE,
+    deliver,
+    seed_held_item,
+    store,
+    update_offer_of,
+)
+from test.support.objects import make
+from vultron.core.models.actor import VultronOrganization
+from vultron.core.models.case_content_offer import (
+    CASE_CONTENT_OFFER_KINDS,
+    VULNERABILITY_ITEM_UPDATE_OFFER,
+)
 from vultron.core.services.case_content_offer import (
     _offered_record_id,
     _offerer_id,
+    holds_item,
+    offer_is_answered,
+    recorded_content_offer,
 )
 from vultron.errors import VultronValidationError
 
@@ -51,3 +69,30 @@ def test_a_snapshot_naming_no_sender_is_refused(actor: Any) -> None:
 def test_an_add_carrying_no_record_id_is_refused(add: Any) -> None:
     with pytest.raises(VultronValidationError, match="carries no"):
         _offered_record_id(_ITEM, {"object": add}, _OFFER)
+
+
+def test_an_update_needs_an_item_the_store_holds_as_an_item() -> None:
+    """A listed id whose stored object is no item: the case holds no item to
+    change (CM-34-008)."""
+
+    dl = store(CASE_MANAGER_ID)
+    seed_held_item(dl)
+    offer = update_offer_of()
+    deliver(dl, ITEM_UPDATE, offer)
+    case = dl.read_case(CASE_ID)
+    assert case is not None
+    recorded = recorded_content_offer(dl, CASE_ID, offer.id_)
+    assert recorded.kind is VULNERABILITY_ITEM_UPDATE_OFFER
+    assert holds_item(dl, case, recorded)
+
+    dl.delete("VulnerabilityItem", HELD_ITEM_ID)
+    dl.create(make(VultronOrganization, id_=HELD_ITEM_ID, name="Other"))
+
+    assert not holds_item(dl, case, recorded)
+
+
+def test_an_offer_the_ledger_does_not_hold_is_not_answered() -> None:
+
+    assert not offer_is_answered(
+        store(CASE_MANAGER_ID), CASE_ID, f"{CASE_ID}/offers/never"
+    )

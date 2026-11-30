@@ -15,8 +15,11 @@
 
 The CASE_MANAGER records each item or reference it brings into a case as one
 ``Add`` carrying the record in full, with the case as its target
-(CLP-07-021).  A replica copies the record and lists it on its case, as the
-entry states: it decides nothing (CM-23-016, CM-23-044).
+(CLP-07-021), and each item update it admits as one ``Update`` carrying the
+revised item in full (CM-34-005).  A replica copies the record and lists it
+on its case, or replaces its copy of the item, as the entry states: it
+decides nothing (CM-23-016, CM-23-044).  The merge an update states is the
+CASE_MANAGER's to make (CM-34-011); the replica stores its result.
 """
 
 from typing import ClassVar, Literal
@@ -29,10 +32,14 @@ from vultron.core.behaviors.sync.nodes._event_condition_base import (
 )
 from vultron.core.behaviors.sync.nodes._helpers import _LedgerEffectNode
 from vultron.core.models._helpers import project_wire_snapshot_to_core
+from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_reference import CaseReference
 from vultron.core.models.events.base import MessageSemantics
 from vultron.core.models.vulnerability_item import VulnerabilityItem
-from vultron.core.services.case_content import attach_case_content
+from vultron.core.services.case_content import (
+    attach_case_content,
+    case_lists,
+)
 
 
 class IsAddVulnerabilityItemEventNode(_SingleSemanticTypeNode):
@@ -55,6 +62,31 @@ class IsAddCaseReferenceEventNode(_SingleSemanticTypeNode):
     matched_semantic_type = MessageSemantics.ADD_CASE_REFERENCE_TO_CASE.value
 
 
+class IsUpdateVulnerabilityItemEventNode(_SingleSemanticTypeNode):
+    """Precondition: SUCCESS when this entry updates a vulnerability item.
+
+    Per BTND-08-001, SYNC-12-001, CM-34-005.
+    """
+
+    matched_semantic_type = MessageSemantics.UPDATE_VULNERABILITY_ITEM.value
+
+
+def _carried_record(
+    record_class: type[VulnerabilityItem | CaseReference], data: object
+) -> VulnerabilityItem | CaseReference:
+    """The *record_class* record *data*, an entry's ``object``, states inline.
+
+    Raises:
+        TypeError: *data* is not an inline object.
+        ValidationError: *data* is not a valid record.
+    """
+    if not isinstance(data, dict):
+        raise TypeError("the entry's object is not inline")
+    return record_class.model_validate(
+        project_wire_snapshot_to_core(record_class, data)
+    )
+
+
 class _ApplyCaseContentFromLedgerNode(_LedgerEffectNode):
     """Store the record an ``Add`` entry carries and list it on the case.
 
@@ -75,7 +107,9 @@ class _ApplyCaseContentFromLedgerNode(_LedgerEffectNode):
 
         entry = self._get_entry()
         try:
-            record = self._carried_record(entry.payload_snapshot.get("object"))
+            record = _carried_record(
+                self.RECORD, entry.payload_snapshot.get("object")
+            )
         except (TypeError, ValidationError) as exc:
             self.feedback_message = (
                 f"'{entry.semantic_type}' entry '{entry.id_}' carries no"
@@ -87,7 +121,16 @@ class _ApplyCaseContentFromLedgerNode(_LedgerEffectNode):
         case = self._resolve_case_replica(entry.context)
         if case is None:
             return Status.SUCCESS  # Regime 2 (ADR-0087): partial replica
+        self._apply(case, record)
+        return Status.SUCCESS
 
+    def _apply(
+        self,
+        case: VulnerabilityCase,
+        record: VulnerabilityItem | CaseReference,
+    ) -> None:
+        """Store *record* and list it on *case*, unless it is listed."""
+        assert self.datalayer is not None
         if not attach_case_content(self.datalayer, case, self.FIELD, record):
             self.logger.debug(
                 "%s: '%s' already in case '%s' %s — idempotent no-op",
@@ -96,29 +139,13 @@ class _ApplyCaseContentFromLedgerNode(_LedgerEffectNode):
                 case.id_,
                 self.FIELD,
             )
-            return Status.SUCCESS
+            return
         self.logger.info(
             "%s: listed %s '%s' on case '%s' from the ledger (CLP-07-021)",
             self.name,
             self.RECORD.__name__,
             record.id_,
             case.id_,
-        )
-        return Status.SUCCESS
-
-    def _carried_record(
-        self, data: object
-    ) -> VulnerabilityItem | CaseReference:
-        """The record *data* states inline.
-
-        Raises:
-            TypeError: *data* is not an inline object.
-            ValidationError: *data* is not a valid record.
-        """
-        if not isinstance(data, dict):
-            raise TypeError("the entry's object is not inline")
-        return self.RECORD.model_validate(
-            project_wire_snapshot_to_core(self.RECORD, data)
         )
 
 
@@ -136,9 +163,55 @@ class ApplyCaseReferenceFromLedgerNode(_ApplyCaseContentFromLedgerNode):
     FIELD = "case_references"
 
 
+class ApplyVulnerabilityItemUpdateFromLedgerNode(
+    _ApplyCaseContentFromLedgerNode
+):
+    """Store the revised item an ``update_vulnerability_item`` entry carries.
+
+    The carried item replaces the replica's copy, as the CASE_MANAGER stored
+    it (CM-23-016, CM-34-005); applying the entry again stores the same
+    item, so a replay changes nothing.  Lenient on a replica that holds no
+    copy of the case (Regime 2, ADR-0087), or whose case does not list the
+    item, which it then learns from the item's own ``Add`` entry: both are
+    SUCCESS with nothing written.  A snapshot whose ``object`` is not a
+    valid item fails the node, so the entry is not persisted as applied
+    (SYNC-12-004).
+    """
+
+    RECORD = VulnerabilityItem
+    FIELD = "vulnerability_items"
+
+    def _apply(
+        self,
+        case: VulnerabilityCase,
+        record: VulnerabilityItem | CaseReference,
+    ) -> None:
+        """Replace the replica's copy of the item *case* lists."""
+        assert self.datalayer is not None
+        if not case_lists(case, self.FIELD, record.id_):
+            self.logger.warning(
+                "%s: case '%s' does not list vulnerability item '%s' —"
+                " skipping the update (non-fatal)",
+                self.name,
+                case.id_,
+                record.id_,
+            )
+            return
+        self.datalayer.save(record)
+        self.logger.info(
+            "%s: stored vulnerability item '%s' of case '%s' as the entry"
+            " carries it (CM-34-005)",
+            self.name,
+            record.id_,
+            case.id_,
+        )
+
+
 __all__ = [
     "ApplyCaseReferenceFromLedgerNode",
     "ApplyVulnerabilityItemFromLedgerNode",
+    "ApplyVulnerabilityItemUpdateFromLedgerNode",
     "IsAddCaseReferenceEventNode",
     "IsAddVulnerabilityItemEventNode",
+    "IsUpdateVulnerabilityItemEventNode",
 ]

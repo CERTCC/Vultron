@@ -145,6 +145,11 @@ _BODIES: dict[str, dict[str, Any]] = {
         "case_id": _CASE,
         "url": {"href": "https://example.org/advisories/a1"},
     },
+    "offer-vulnerability-item-update": {
+        "case_id": _CASE,
+        "item_id": "urn:uuid:item",
+        "name": "Item",
+    },
     "accept-case-content-offer": {
         "case_id": _CASE,
         "offer_id": "urn:uuid:offer",

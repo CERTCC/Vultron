@@ -75,6 +75,7 @@ from vultron.wire.as2.factories import (
     offer_case_participant_role_activity,
     offer_case_reference_to_case_activity,
     offer_vulnerability_item_to_case_activity,
+    offer_vulnerability_item_update_activity,
     rm_create_report_activity,
     rm_invite_to_case_activity,
     rm_submit_report_activity,
@@ -237,6 +238,18 @@ BUILDS_WHAT_IT_INTRODUCES: dict[str, tuple[Callable[[], as_Activity], str]] = {
         ),
         "object",
     ),
+    # An update offer introduces the Update it builds, which carries the
+    # item's id and the fields it changes (CM-34-002).
+    "offer_vulnerability_item_update_activity": (
+        lambda: offer_vulnerability_item_update_activity(
+            _example_object("update_vulnerability_item")(),
+            target=_CASE,
+            actor=_ACTOR,
+            to=[_PEER],
+            at=authored_at(),
+        ),
+        "object",
+    ),
     "offer_case_participant_activity": (
         lambda: offer_case_participant_activity(
             _PEER, target=_CASE, actor=_ACTOR, to=[_ACTOR], at=authored_at()
@@ -353,6 +366,8 @@ INTRODUCES_NOTHING: dict[str, NoIntroduction] = {
     "refusal_notice_activity": _answers("refused"),
     "update_case_activity": _held("case"),
     "update_participant_activity": _held("participant"),
+    # The item it revises is one the case already lists (CM-34-005).
+    "update_vulnerability_item_activity": _held("item"),
     "update_embargo_consent_activity": _held("row"),
     "rm_engage_case_activity": _NAMES_CASE,
     "rm_defer_case_activity": _NAMES_CASE,

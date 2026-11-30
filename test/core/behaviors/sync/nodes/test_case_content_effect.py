@@ -36,6 +36,7 @@ from test.support.objects import make
 from vultron.core.behaviors.sync.nodes import (
     ApplyCaseReferenceFromLedgerNode,
     ApplyVulnerabilityItemFromLedgerNode,
+    ApplyVulnerabilityItemUpdateFromLedgerNode,
 )
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_ledger import HashChainLedgerRecord
@@ -205,4 +206,141 @@ def test_a_replica_without_the_case_skips(datalayer, bridge):
     )
 
     assert result.status == Status.SUCCESS
+    assert datalayer.read(ITEM_ID) is None
+
+
+# ---------------------------------------------------------------------------
+# An admitted item update, the revised item in full (CM-34-005)
+# ---------------------------------------------------------------------------
+
+
+def _update_entry(record: Any) -> CaseLedgerEntry:
+    return _to_persistable_entry(
+        HashChainLedgerRecord(
+            case_id=CASE_ID,
+            log_index=2,
+            object_id=f"{ITEM_ID}/update",
+            semantic_type="update_vulnerability_item",
+            payload_snapshot={
+                "type": "Update",
+                "id": f"{ITEM_ID}/update",
+                "actor": MANAGER_ACTOR_ID,
+                "context": CASE_ID,
+                "object": record,
+            },
+            prev_log_hash="0" * 64,
+            received_at=ACT_AT,
+        )
+    )
+
+
+_REVISED = {
+    **_ITEM,
+    "name": "Use after free",
+    "ids": [
+        {"systemName": "CVE", "identifier": "CVE-2026-0001"},
+        {"systemName": "GHSA", "identifier": "GHSA-w1dg-7x2p-q9rv"},
+    ],
+}
+
+
+@pytest.fixture
+def listed_item(datalayer, replica) -> VulnerabilityItem:
+    """The replica's case lists the item, as its Add entry left it."""
+    item = VulnerabilityItem.model_validate(
+        {k: v for k, v in _ITEM.items() if k != "type"}
+    )
+    datalayer.create(item)
+    replica.vulnerability_items = [ITEM_ID]
+    datalayer.save(replica)
+    return item
+
+
+@pytest.mark.spec("CM-34-005", "CM-23-016")
+def test_an_update_entry_replaces_the_replicas_item(
+    datalayer, bridge, listed_item
+):
+    """The replica stores the revised item as the entry carries it; it
+    merges nothing itself (CM-34-011 binds only the admission)."""
+    result = _run(
+        bridge,
+        ApplyVulnerabilityItemUpdateFromLedgerNode,
+        _update_entry(_REVISED),
+    )
+
+    assert result.status == Status.SUCCESS, result.feedback_message
+    stored = cast(VulnerabilityItem, datalayer.read(ITEM_ID))
+    assert stored.name == "Use after free"
+    assert [entry.identifier for entry in stored.ids] == [
+        "CVE-2026-0001",
+        "GHSA-w1dg-7x2p-q9rv",
+    ]
+    assert _listed(datalayer, "vulnerability_items") == [ITEM_ID]
+
+
+@pytest.mark.spec("CM-34-005")
+def test_a_replayed_update_entry_changes_nothing(
+    datalayer, bridge, listed_item
+):
+    _run(
+        bridge,
+        ApplyVulnerabilityItemUpdateFromLedgerNode,
+        _update_entry(_REVISED),
+    )
+    first = datalayer.read(ITEM_ID)
+
+    result = _run(
+        bridge,
+        ApplyVulnerabilityItemUpdateFromLedgerNode,
+        _update_entry(_REVISED),
+    )
+
+    assert result.status == Status.SUCCESS, result.feedback_message
+    assert datalayer.read(ITEM_ID) == first
+
+
+def test_an_update_of_an_item_the_replica_does_not_list_is_skipped(
+    datalayer, bridge, replica
+):
+    """It learns the item from the item's own Add entry; nothing is stored."""
+    result = _run(
+        bridge,
+        ApplyVulnerabilityItemUpdateFromLedgerNode,
+        _update_entry(_REVISED),
+    )
+
+    assert result.status == Status.SUCCESS, result.feedback_message
+    assert datalayer.read(ITEM_ID) is None
+
+
+@pytest.mark.spec("SYNC-12-004")
+@pytest.mark.parametrize(
+    "record",
+    [ITEM_ID, {**_ITEM, "ids": [{"systemName": "CVE", "identifier": "x"}]}],
+    ids=["by-id-only", "invalid"],
+)
+def test_an_update_entry_without_a_valid_item_fails(
+    datalayer, bridge, listed_item, record
+):
+    result = _run(
+        bridge,
+        ApplyVulnerabilityItemUpdateFromLedgerNode,
+        _update_entry(record),
+    )
+
+    assert result.status == Status.FAILURE
+    stored = cast(VulnerabilityItem, datalayer.read(ITEM_ID))
+    assert stored.name is None
+
+
+def test_an_update_entry_for_a_replica_without_the_case_skips(
+    datalayer, bridge
+):
+    result = _run(
+        bridge,
+        ApplyVulnerabilityItemUpdateFromLedgerNode,
+        _update_entry(_REVISED),
+    )
+
+    assert result.status == Status.SUCCESS, result.feedback_message
     assert datalayer.read(ITEM_ID) is None

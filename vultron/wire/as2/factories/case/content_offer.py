@@ -15,9 +15,10 @@
 """Factories for a participant's offer of case content and its answers.
 
 A participant offers the act it proposes, ``Offer(Add(VulnerabilityItem,
-target=<case>))`` or ``Offer(Add(CaseReference, target=<case>))``
-(CM-34-001, CM-34-003); the CASE_MANAGER answers with an ``Accept`` or a
-``Reject`` that embeds the offer as it arrived (CM-34-004).
+target=<case>))``, ``Offer(Add(CaseReference, target=<case>))`` or
+``Offer(Update(VulnerabilityItem), target=<case>)`` (CM-34-001 to
+CM-34-003); the CASE_MANAGER answers with an ``Accept`` or a ``Reject``
+that embeds the offer as it arrived (CM-34-004).
 
 Spec: ``specs/activity-factories.yaml`` AF-01-001 through AF-04-003.
 """
@@ -33,14 +34,18 @@ from vultron.wire.as2.factories._held import as_answered
 from vultron.wire.as2.factories.case.content import (
     add_case_reference_to_case_activity,
     add_vulnerability_item_to_case_activity,
+    update_vulnerability_item_activity,
 )
 from vultron.wire.as2.vocab.activities.case.content_offer import (
     _AcceptCaseReferenceOfferActivity,
     _AcceptVulnerabilityItemOfferActivity,
+    _AcceptVulnerabilityItemUpdateOfferActivity,
     _OfferCaseReferenceToCaseActivity,
     _OfferVulnerabilityItemToCaseActivity,
+    _OfferVulnerabilityItemUpdateActivity,
     _RejectCaseReferenceOfferActivity,
     _RejectVulnerabilityItemOfferActivity,
+    _RejectVulnerabilityItemUpdateOfferActivity,
 )
 from vultron.wire.as2.vocab.base.objects.activities.transitive import (
     as_Accept,
@@ -61,7 +66,7 @@ logger = logging.getLogger(__name__)
 def _add_fields(
     offer_kwargs: dict[str, Any], add_id: str | None
 ) -> dict[str, Any]:
-    """The offered ``Add``'s own fields: the offering actor, and *add_id*."""
+    """The offered act's own fields: the offering actor, and *add_id*."""
     fields: dict[str, Any] = {"actor": offer_kwargs.get("actor")}
     if add_id is not None:
         fields["id_"] = add_id
@@ -131,6 +136,46 @@ def offer_case_reference_to_case_activity(
     )
 
 
+def offer_vulnerability_item_update_activity(
+    item: as_VulnerabilityItem,
+    target: as_VulnerabilityCaseRef,
+    *,
+    at: datetime,
+    update_id: str | None = None,
+    **kwargs,
+) -> as_Offer:
+    """Build ``Offer(Update(VulnerabilityItem))[target=VulnerabilityCase]``.
+
+    The participant offers the act it proposes (CM-34-002): an ``Update`` of
+    an item the case holds, carrying the item's id and only the fields it
+    changes (CM-34-007).  An ``Update`` has no target, so the case is the
+    Offer's ``target``; the ``Update``'s and the Offer's ``context`` default
+    to the case (CLP-07-007).  The ``Update`` is the offering participant's.
+
+    Args:
+        item: The item's id and the fields the update supplies, inline.
+        target: The case (or its URI) that holds the item.
+        update_id: The offered ``Update``'s id; minted when absent.
+        **kwargs: AS2 fields of the Offer (``actor``, ``to``, ``id_``).
+
+    Raises:
+        VultronActivityConstructionError: If Pydantic validation fails.
+    """
+    update = update_vulnerability_item_activity(
+        item, target, **_add_fields(kwargs, update_id), at=at
+    )
+    return build_activity(
+        "offer_vulnerability_item_update_activity",
+        _OfferVulnerabilityItemUpdateActivity,
+        at,
+        lambda: {
+            "object_": update,
+            "target": target,
+            **with_case_context(kwargs, target),
+        },
+    )
+
+
 class _OfferAnswers(NamedTuple):
     """The offer class one kind of content offer has, and its two answers."""
 
@@ -139,36 +184,44 @@ class _OfferAnswers(NamedTuple):
     reject: type[as_Reject]
 
 
-#: Each kind of content offer, keyed by the type of the record its ``Add``
-#: carries.
-_ANSWERS: dict[str, _OfferAnswers] = {
-    "VulnerabilityItem": _OfferAnswers(
+#: Each kind of content offer, keyed by the type of the act it offers and
+#: the type of the record that act carries.
+_ANSWERS: dict[tuple[str, str], _OfferAnswers] = {
+    ("Add", "VulnerabilityItem"): _OfferAnswers(
         _OfferVulnerabilityItemToCaseActivity,
         _AcceptVulnerabilityItemOfferActivity,
         _RejectVulnerabilityItemOfferActivity,
     ),
-    "CaseReference": _OfferAnswers(
+    ("Add", "CaseReference"): _OfferAnswers(
         _OfferCaseReferenceToCaseActivity,
         _AcceptCaseReferenceOfferActivity,
         _RejectCaseReferenceOfferActivity,
+    ),
+    ("Update", "VulnerabilityItem"): _OfferAnswers(
+        _OfferVulnerabilityItemUpdateActivity,
+        _AcceptVulnerabilityItemUpdateOfferActivity,
+        _RejectVulnerabilityItemUpdateOfferActivity,
     ),
 }
 
 
 def _answers_for(label: str, offer: as_Offer) -> _OfferAnswers:
-    """The answer classes for *offer*, read from the record its ``Add`` carries.
+    """The answer classes for *offer*, read from the act it offers.
 
     Raises:
-        VultronActivityConstructionError: *offer* carries no ``Add`` of a
-            record a content offer may propose.
+        VultronActivityConstructionError: *offer* carries no ``Add`` or
+            ``Update`` of a record a content offer may propose.
     """
-    record = getattr(getattr(offer, "object_", None), "object_", None)
-    record_type = str(getattr(record, "type_", ""))
-    answers = _ANSWERS.get(record_type)
+    act = getattr(offer, "object_", None)
+    act_type = str(getattr(act, "type_", ""))
+    record_type = str(getattr(getattr(act, "object_", None), "type_", ""))
+    answers = _ANSWERS.get((act_type, record_type))
     if answers is None:
+        offered = f"{act_type}({record_type})" if act_type else "nothing"
         message = (
             f"{label}: offer '{offer.id_}' carries no Add of a vulnerability"
-            f" item or case reference (got {record_type or 'nothing'})"
+            f" item or case reference, nor an Update of a vulnerability item"
+            f" (got {offered})"
         )
         logger.warning("%s", message)
         raise VultronActivityConstructionError(message)
@@ -241,6 +294,7 @@ def reject_case_content_offer_activity(
 
 __all__ = [
     "accept_case_content_offer_activity",
+    "offer_vulnerability_item_update_activity",
     "offer_case_reference_to_case_activity",
     "offer_vulnerability_item_to_case_activity",
     "reject_case_content_offer_activity",

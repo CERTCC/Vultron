@@ -25,10 +25,15 @@ from vultron.wire.as2.factories import (
     VultronActivityConstructionError,
     accept_case_content_offer_activity,
     offer_vulnerability_item_to_case_activity,
+    offer_vulnerability_item_update_activity,
     recommend_actor_activity,
     reject_case_content_offer_activity,
+    update_vulnerability_item_activity,
 )
-from vultron.wire.as2.vocab.base.objects.activities.transitive import as_Add
+from vultron.wire.as2.vocab.base.objects.activities.transitive import (
+    as_Add,
+    as_Update,
+)
 from vultron.wire.as2.vocab.objects.vulnerability_item import (
     as_VulnerabilityItem,
 )
@@ -96,3 +101,66 @@ def test_an_answer_to_an_offer_of_no_content_is_refused(answer):
 
     with pytest.raises(VultronActivityConstructionError, match="no Add"):
         answer(not_content, actor=_MANAGER, to=[_ACTOR], at=_AT)
+
+
+def _update_offer():
+    item = make(
+        VulnerabilityItem,
+        id_=f"{_CASE}/items/1",
+        ids=[VulnerabilityItemId.cve("CVE-2026-0002")],
+    )
+    return item, offer_vulnerability_item_update_activity(
+        item,
+        target=_CASE,
+        update_id=f"{_CASE}/update",
+        actor=_ACTOR,
+        to=[_MANAGER],
+        at=_AT,
+    )
+
+
+@pytest.mark.spec("CM-34-002")
+def test_the_update_offer_targets_the_case_and_carries_the_update():
+    """The case is the Offer's target, since an Update has none."""
+    item, offer = _update_offer()
+
+    update = offer.object_
+    assert isinstance(update, as_Update)
+    assert update.id_ == f"{_CASE}/update"
+    assert update.actor == _ACTOR
+    assert update.context == _CASE
+    assert isinstance(update.object_, as_VulnerabilityItem)
+    assert update.object_.id_ == item.id_
+    assert offer.target == _CASE
+    assert offer.context == _CASE
+
+
+@pytest.mark.parametrize(
+    ("answer", "answer_type"),
+    [
+        (accept_case_content_offer_activity, "Accept"),
+        (reject_case_content_offer_activity, "Reject"),
+    ],
+)
+def test_an_answer_to_an_update_offer_takes_the_update_kind(
+    answer, answer_type
+):
+    _, offer = _update_offer()
+
+    built = answer(offer, actor=_MANAGER, to=[_ACTOR], at=_AT)
+
+    assert built.type_ == answer_type
+    assert built.in_reply_to == offer.id_
+    assert isinstance(built.object_.object_, as_Update)
+
+
+def test_the_case_managers_update_carries_the_item_with_the_case_as_context():
+    item = make(VulnerabilityItem, id_=f"{_CASE}/items/1", name="Overflow")
+
+    update = update_vulnerability_item_activity(
+        item, _CASE, actor=_MANAGER, at=_AT
+    )
+
+    assert isinstance(update, as_Update)
+    assert update.context == _CASE
+    assert update.object_.id_ == item.id_

@@ -50,14 +50,18 @@ from vultron.core.models.events.case import (
     DeferCaseReceivedEvent,
     EngageCaseReceivedEvent,
     UpdateCaseOwnerReceivedEvent,
+    UpdateVulnerabilityItemReceivedEvent,
 )
 from vultron.core.models.events.case_content_offer import (
     AcceptCaseReferenceOfferReceivedEvent,
     AcceptVulnerabilityItemOfferReceivedEvent,
+    AcceptVulnerabilityItemUpdateOfferReceivedEvent,
     OfferCaseReferenceToCaseReceivedEvent,
     OfferVulnerabilityItemToCaseReceivedEvent,
+    OfferVulnerabilityItemUpdateReceivedEvent,
     RejectCaseReferenceOfferReceivedEvent,
     RejectVulnerabilityItemOfferReceivedEvent,
+    RejectVulnerabilityItemUpdateOfferReceivedEvent,
 )
 from vultron.core.models.events.case_context import (
     CASE_BOOTSTRAP_SEMANTICS,
@@ -146,6 +150,10 @@ AnyReceivedEvent = (
     | OfferVulnerabilityItemToCaseReceivedEvent
     | RejectCaseReferenceOfferReceivedEvent
     | RejectVulnerabilityItemOfferReceivedEvent
+    | UpdateVulnerabilityItemReceivedEvent
+    | OfferVulnerabilityItemUpdateReceivedEvent
+    | AcceptVulnerabilityItemUpdateOfferReceivedEvent
+    | RejectVulnerabilityItemUpdateOfferReceivedEvent
     | CloseCaseReceivedEvent
     |
     # actor
@@ -252,6 +260,10 @@ __all__ = [
     "OfferVulnerabilityItemToCaseReceivedEvent",
     "RejectCaseReferenceOfferReceivedEvent",
     "RejectVulnerabilityItemOfferReceivedEvent",
+    "UpdateVulnerabilityItemReceivedEvent",
+    "OfferVulnerabilityItemUpdateReceivedEvent",
+    "AcceptVulnerabilityItemUpdateOfferReceivedEvent",
+    "RejectVulnerabilityItemUpdateOfferReceivedEvent",
     "CloseCaseReceivedEvent",
     # actor
     "OfferActorToCaseReceivedEvent",

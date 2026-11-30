@@ -17,7 +17,9 @@
 A participant proposes a new vulnerability item or case reference by
 offering the act itself: ``Offer(Add(VulnerabilityItem, target=<case>))``
 or ``Offer(Add(CaseReference, target=<case>))``, sent to the CASE_MANAGER
-(CM-34-001, CM-34-003, ADR-0187).  The CASE_MANAGER answers each with an
+(CM-34-001, CM-34-003, ADR-0187).  It proposes a change to an item the
+case holds as ``Offer(Update(VulnerabilityItem), target=<case>)``
+(CM-34-002).  The CASE_MANAGER answers each with an
 ``Accept`` when it admits the offer and a ``Reject`` when it declines it
 (CM-34-004); each answer embeds the offer as it arrived.
 """
@@ -28,11 +30,15 @@ from vultron.wire.as2.vocab.activities.base import RepliesToObject
 from vultron.wire.as2.vocab.activities.case.content import (
     _AddCaseReferenceToCaseActivity,
     _AddVulnerabilityItemToCaseActivity,
+    _UpdateVulnerabilityItemActivity,
 )
 from vultron.wire.as2.vocab.base.objects.activities.transitive import (
     as_Accept,
     as_Offer,
     as_Reject,
+)
+from vultron.wire.as2.vocab.objects.vulnerability_case import (
+    as_VulnerabilityCaseRef,
 )
 
 
@@ -59,6 +65,20 @@ class _OfferCaseReferenceToCaseActivity(as_Offer):
     object_: _AddCaseReferenceToCaseActivity = Field(
         ..., validation_alias="object", serialization_alias="object"
     )
+
+
+class _OfferVulnerabilityItemUpdateActivity(as_Offer):
+    """A participant offers a change to one of a case's items (CM-34-002).
+
+    object_: the ``Update(VulnerabilityItem)`` the participant proposes,
+    carrying the item's id and only the fields it changes.  An ``Update``
+    has no target, so the case is the Offer's ``target``.
+    """
+
+    object_: _UpdateVulnerabilityItemActivity = Field(
+        ..., validation_alias="object", serialization_alias="object"
+    )
+    target: as_VulnerabilityCaseRef = None
 
 
 class _AcceptVulnerabilityItemOfferActivity(RepliesToObject, as_Accept):
@@ -89,5 +109,21 @@ class _RejectCaseReferenceOfferActivity(RepliesToObject, as_Reject):
     """The CASE_MANAGER declines a participant's reference offer (CM-34-004)."""
 
     object_: _OfferCaseReferenceToCaseActivity = Field(
+        ..., validation_alias="object", serialization_alias="object"
+    )
+
+
+class _AcceptVulnerabilityItemUpdateOfferActivity(RepliesToObject, as_Accept):
+    """The CASE_MANAGER admits a participant's item update (CM-34-004)."""
+
+    object_: _OfferVulnerabilityItemUpdateActivity = Field(
+        ..., validation_alias="object", serialization_alias="object"
+    )
+
+
+class _RejectVulnerabilityItemUpdateOfferActivity(RepliesToObject, as_Reject):
+    """The CASE_MANAGER declines a participant's item update (CM-34-004)."""
+
+    object_: _OfferVulnerabilityItemUpdateActivity = Field(
         ..., validation_alias="object", serialization_alias="object"
     )

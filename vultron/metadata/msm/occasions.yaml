@@ -227,6 +227,20 @@ groups:
     notes: Each participant learns of it from the case ledger, so it is addressed to nobody.
     seen_in: []
     example: add_vulnerability_item_to_case
+  - anchor: update-vulnerability-item
+    heading: Update vulnerability item
+    when: the CASE_MANAGER admits a participant's update of one of the case's vulnerability
+      items
+    send: Update(VulnerabilityItem)
+    send_to: a participant
+    sent_by: internal to the CASE_MANAGER
+    semantics: update_vulnerability_item
+    status: none
+    description: Carries the revised item in full, with the case as its context. It follows
+      the update offer's entry and its `Accept`.
+    notes: Each participant learns of it from the case ledger, so it is addressed to nobody.
+    seen_in: []
+    example: update_vulnerability_item
   - anchor: add-case-reference-to-case
     heading: Add case reference to case
     when: the CASE_MANAGER brings a case reference into a case, such as one a new case takes
@@ -319,6 +333,50 @@ groups:
       The case is not changed.
     seen_in: []
     example: reject_case_reference_offer
+  - anchor: offer-vulnerability-item-update
+    heading: Offer vulnerability item update
+    when: a Participant proposes a change to one of a case's vulnerability items, such as
+      a newly assigned CVE ID
+    send: Offer(Update(VulnerabilityItem))[target=VulnerabilityCase]
+    send_to: the CASE_MANAGER
+    sent_by: an active participant
+    semantics: offer_vulnerability_item_update
+    status: none
+    description: 'Offers the act itself: an `Update` carrying the item''s id and only the
+      fields it changes, with the case as the `Offer`''s target. An admitted update replaces
+      each single-valued field it supplies and appends each list entry the item lacks; it
+      removes nothing.'
+    notes: 'The CASE_MANAGER records the offer and decides it: it answers with an `Accept`
+      when it admits the offer and a `Reject` when it declines it. An offer from a sender
+      that is not an active participant is refused, with no answer. An update of an item the
+      case does not hold, or one that changes nothing the item holds, is declined.'
+    seen_in: []
+    example: offer_vulnerability_item_update
+  - anchor: accept-vulnerability-item-update-offer
+    heading: Accept vulnerability item update offer
+    when: the CASE_MANAGER admits a participant's vulnerability item update
+    send: Accept(Offer(Update(VulnerabilityItem))[target=VulnerabilityCase])
+    send_to: a participant
+    sent_by: the CASE_MANAGER
+    semantics: accept_vulnerability_item_update_offer
+    status: none
+    description: Admits the update, with `inReplyTo` naming the offer. The revised item reaches
+      the case as the CASE_MANAGER's own `Update` entry, carrying the item in full, after
+      the offer's entry.
+    seen_in: []
+    example: accept_vulnerability_item_update_offer
+  - anchor: reject-vulnerability-item-update-offer
+    heading: Reject vulnerability item update offer
+    when: the CASE_MANAGER declines a participant's vulnerability item update
+    send: Reject(Offer(Update(VulnerabilityItem))[target=VulnerabilityCase])
+    send_to: a participant
+    sent_by: the CASE_MANAGER
+    semantics: reject_vulnerability_item_update_offer
+    status: none
+    description: Declines the update, with `inReplyTo` naming the offer and the reason in
+      `summary`. The item is not changed.
+    seen_in: []
+    example: reject_vulnerability_item_update_offer
   - anchor: offer-case-participant-role
     heading: Offer case participant role
     when: the Case Owner offers a CVD role on the case to another participant

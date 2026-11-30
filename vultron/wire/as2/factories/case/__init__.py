@@ -32,11 +32,13 @@ from vultron.wire.as2.factories.case.content import (
     announce_vulnerability_case_activity,
     create_case_activity,
     update_case_activity,
+    update_vulnerability_item_activity,
 )
 from vultron.wire.as2.factories.case.content_offer import (
     accept_case_content_offer_activity,
     offer_case_reference_to_case_activity,
     offer_vulnerability_item_to_case_activity,
+    offer_vulnerability_item_update_activity,
     reject_case_content_offer_activity,
 )
 from vultron.wire.as2.factories.case.full_case_invite import (
@@ -101,7 +103,9 @@ __all__ = [
     "rm_tentative_reject_full_case_invite_activity",
     "undo_case_ownership_transfer_activity",
     "update_case_activity",
+    "update_vulnerability_item_activity",
     "accept_case_content_offer_activity",
+    "offer_vulnerability_item_update_activity",
     "offer_case_reference_to_case_activity",
     "offer_vulnerability_item_to_case_activity",
     "reject_case_content_offer_activity",

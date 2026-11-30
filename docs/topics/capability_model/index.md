@@ -499,8 +499,9 @@ The [Trigger API Reference](../../reference/trigger-api.md) gives each endpoint'
 - `leave-case` — leave a case: runs your `PreCloseAction`, then sends `Leave(VulnerabilityCase)` to the CASE_MANAGER; the Case Owner's Leave closes the case, so it fails while the case has an active embargo, and you terminate the embargo first
 - `offer-vulnerability-item-to-case` — offer the CASE_MANAGER a new vulnerability item for a case, which it admits or declines
 - `offer-case-reference-to-case` — offer the CASE_MANAGER a new case reference, which it admits or declines
-- `accept-case-content-offer` — as the CASE_MANAGER, admit an item or reference offer you hold: answer `Accept` and add the record to the case
-- `reject-case-content-offer` — as the CASE_MANAGER, decline an item or reference offer you hold: answer `Reject` and leave the case unchanged
+- `offer-vulnerability-item-update` — offer the CASE_MANAGER a change to one of the case's vulnerability items, such as a new CVE ID, which it admits or declines
+- `accept-case-content-offer` — as the CASE_MANAGER, admit an item, reference or item-update offer you hold: answer `Accept` and make the change it offers
+- `reject-case-content-offer` — as the CASE_MANAGER, decline an item, reference or item-update offer you hold: answer `Reject` and leave the case unchanged
 
 ### Embargo
 

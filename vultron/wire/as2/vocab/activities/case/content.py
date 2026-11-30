@@ -131,6 +131,25 @@ class _AddCaseReferenceToCaseActivity(as_Add):
     target: as_VulnerabilityCaseRef = None
 
 
+class _UpdateVulnerabilityItemActivity(as_Update):
+    """A change to one of a case's vulnerability items (CM-34-002, CM-34-007).
+
+    Two acts take this shape.  A participant's proposed change, carried
+    inside its ``Offer`` to the CASE_MANAGER, states only the fields it
+    changes (CM-34-002).  The CASE_MANAGER's own record of a change it
+    admitted, labelled ``update_vulnerability_item``, carries the revised
+    item in full (CLP-07-021).  ``context`` names the case.  The registry
+    recognizes it, but no received use case handles it (ADR-0140): a
+    participant takes the revised item from the ledger.
+
+    object_: as_VulnerabilityItem
+    """
+
+    object_: as_VulnerabilityItem = Field(
+        ..., validation_alias="object", serialization_alias="object"
+    )
+
+
 ########################################################################################
 # Activities in which the VulnerabilityCase is an object #
 ########################################################################################

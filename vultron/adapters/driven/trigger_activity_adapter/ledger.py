@@ -61,6 +61,7 @@ from vultron.wire.as2.factories import (
     update_case_activity,
     update_embargo_consent_activity,
     update_participant_activity,
+    update_vulnerability_item_activity,
 )
 from vultron.wire.as2.factories.case import (
     announce_vulnerability_case_activity,
@@ -163,6 +164,27 @@ class _LedgerRecordsMixin:
             actor=actor,
             id_=derived_activity_id(
                 "vulnerability-item-added-to-case", actor, case_id, item.id_
+            ),
+            at=at,
+        )
+        return _seal_record(self._dl, activity)
+
+    def record_vulnerability_item_updated(
+        self,
+        item: VulnerabilityItem,
+        case_id: str,
+        actor: str,
+        cause_id: str,
+        *,
+        at: datetime,
+    ) -> tuple[str, str]:
+        """Build and seal ``Update(VulnerabilityItem)``, the revised item in full."""
+        activity = update_vulnerability_item_activity(
+            item,
+            case_id,
+            actor=actor,
+            id_=derived_activity_id(
+                "vulnerability-item-updated", actor, cause_id, item.id_
             ),
             at=at,
         )

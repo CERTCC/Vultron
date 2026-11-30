@@ -28,6 +28,7 @@ from vultron.core.models.events.case import (
     DeferCaseReceivedEvent,
     EngageCaseReceivedEvent,
     UpdateCaseOwnerReceivedEvent,
+    UpdateVulnerabilityItemReceivedEvent,
 )
 from vultron.core.models.events.case_proposal import (
     AcceptCaseProposalReceivedEvent,
@@ -69,6 +70,7 @@ from vultron.wire.as2.extractor import (
     RejectCaseProposalPattern,
     ReportSubmissionPattern,
     UpdateCaseOwnerPattern,
+    UpdateVulnerabilityItemPattern,
 )
 from vultron.wire.as2.vocab.activities.case.content import (
     _AddCaseReferenceToCaseActivity,
@@ -76,6 +78,7 @@ from vultron.wire.as2.vocab.activities.case.content import (
     _AddVulnerabilityItemToCaseActivity,
     _CreateCaseActivity,
     _UpdateCaseActivity,
+    _UpdateVulnerabilityItemActivity,
 )
 from vultron.wire.as2.vocab.activities.case.rm import (
     _RmDeferCaseActivity,
@@ -336,6 +339,37 @@ ENTRIES: list[SemanticEntry] = [
                     "At a case's creation it follows the genesis entry."
                 ),
                 example="add_vulnerability_item_to_case",
+                notes=(
+                    "Each participant learns of it from the case ledger, so "
+                    "it is addressed to nobody."
+                ),
+            ),
+        ),
+        page=MessagePage.CASE_MANAGEMENT,
+    ),
+    SemanticEntry(
+        semantics=MessageSemantics.UPDATE_VULNERABILITY_ITEM,
+        pattern=UpdateVulnerabilityItemPattern,
+        event_class=UpdateVulnerabilityItemReceivedEvent,
+        use_case_class=None,
+        phrase="{actor} changed a vulnerability item",
+        wire_activity_class=_UpdateVulnerabilityItemActivity,
+        include_activity=True,
+        occasions=(
+            Occasion(
+                when=(
+                    "the CASE_MANAGER admits a participant's update of one of "
+                    "the case's vulnerability items"
+                ),
+                anchor="update-vulnerability-item",
+                addressee=AddresseeSide.PARTICIPANT,
+                heading="Update vulnerability item",
+                description=(
+                    "Carries the revised item in full, with the case as its "
+                    "context. It follows the update offer's entry and its "
+                    "`Accept`."
+                ),
+                example="update_vulnerability_item",
                 notes=(
                     "Each participant learns of it from the case ledger, so "
                     "it is addressed to nobody."

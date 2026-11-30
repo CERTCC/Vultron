@@ -15,9 +15,11 @@
 """Received events for a participant's offer of case content (CM-34).
 
 A participant offers the act it proposes,
-``Offer(Add(VulnerabilityItem, target=<case>))`` or
-``Offer(Add(CaseReference, target=<case>))`` (CM-34-001, CM-34-003); the
-CASE_MANAGER answers each with an ``Accept`` or a ``Reject`` (CM-34-004).
+``Offer(Add(VulnerabilityItem, target=<case>))``,
+``Offer(Add(CaseReference, target=<case>))`` or
+``Offer(Update(VulnerabilityItem), target=<case>)`` (CM-34-001 to
+CM-34-003); the CASE_MANAGER answers each with an ``Accept`` or a
+``Reject`` (CM-34-004).
 """
 
 from typing import ClassVar, Literal
@@ -66,6 +68,25 @@ class OfferCaseReferenceToCaseReceivedEvent(_CaseContentOfferReceivedEvent):
     semantic_type: Literal[MessageSemantics.OFFER_CASE_REFERENCE_TO_CASE] = (
         MessageSemantics.OFFER_CASE_REFERENCE_TO_CASE
     )
+
+
+class OfferVulnerabilityItemUpdateReceivedEvent(
+    _CaseContentOfferReceivedEvent
+):
+    """``Offer(Update(VulnerabilityItem))[target=VulnerabilityCase]`` (CM-34-002).
+
+    An ``Update`` has no target of its own, so the case is the Offer's
+    ``target``; the offered item is the ``Update``'s object.
+    """
+
+    semantic_type: Literal[
+        MessageSemantics.OFFER_VULNERABILITY_ITEM_UPDATE
+    ] = MessageSemantics.OFFER_VULNERABILITY_ITEM_UPDATE
+
+    @property
+    def case_id(self) -> str:
+        """The case the Offer targets."""
+        return self._required("case_id", self.target_id)
 
 
 class _CaseContentOfferAnswerReceivedEvent(LedgerPositionedEvent):
@@ -122,7 +143,30 @@ class RejectCaseReferenceOfferReceivedEvent(
     )
 
 
+class AcceptVulnerabilityItemUpdateOfferReceivedEvent(
+    _CaseContentOfferAnswerReceivedEvent
+):
+    """The CASE_MANAGER admitted this participant's item update (CM-34-004)."""
+
+    semantic_type: Literal[
+        MessageSemantics.ACCEPT_VULNERABILITY_ITEM_UPDATE_OFFER
+    ] = MessageSemantics.ACCEPT_VULNERABILITY_ITEM_UPDATE_OFFER
+
+
+class RejectVulnerabilityItemUpdateOfferReceivedEvent(
+    _CaseContentOfferAnswerReceivedEvent
+):
+    """The CASE_MANAGER declined this participant's item update (CM-34-004)."""
+
+    semantic_type: Literal[
+        MessageSemantics.REJECT_VULNERABILITY_ITEM_UPDATE_OFFER
+    ] = MessageSemantics.REJECT_VULNERABILITY_ITEM_UPDATE_OFFER
+
+
 __all__ = [
+    "AcceptVulnerabilityItemUpdateOfferReceivedEvent",
+    "OfferVulnerabilityItemUpdateReceivedEvent",
+    "RejectVulnerabilityItemUpdateOfferReceivedEvent",
     "AcceptCaseReferenceOfferReceivedEvent",
     "AcceptVulnerabilityItemOfferReceivedEvent",
     "OfferCaseReferenceToCaseReceivedEvent",

@@ -53,6 +53,7 @@ from vultron.core.behaviors.sync.nodes import (
     ApplyRemoveCaseParticipantFromLedgerNode,
     ApplyRemoveNoteFromLedgerNode,
     ApplyVulnerabilityItemFromLedgerNode,
+    ApplyVulnerabilityItemUpdateFromLedgerNode,
     IsAcceptCaseParticipantRoleEventNode,
     IsAcceptEmbargoInviteEventNode,
     IsAddCaseParticipantToCaseEventNode,
@@ -76,6 +77,7 @@ from vultron.core.behaviors.sync.nodes import (
     IsSubmitReportEventNode,
     IsUndoEmbargoInviteEventNode,
     IsUpdateCaseParticipantEventNode,
+    IsUpdateVulnerabilityItemEventNode,
     IsWithdrawFromEmbargoEventNode,
 )
 from vultron.core.behaviors.sync.nodes.embargo_copy_effect import (
@@ -275,6 +277,12 @@ def create_log_entry_event_effects() -> py_trees.composites.Sequence:
                 "CaseReference",
                 IsAddCaseReferenceEventNode,
                 ApplyCaseReferenceFromLedgerNode,
+            ),
+            # An admitted item update, the revised item in full (CM-34-005).
+            _event_effect_slot(
+                "UpdateVulnerabilityItem",
+                IsUpdateVulnerabilityItemEventNode,
+                ApplyVulnerabilityItemUpdateFromLedgerNode,
             ),
             # Unreachable from this implementation's CASE_MANAGER, which
             # commits no remove_note_from_case entry: removing ledgered
