@@ -55,12 +55,11 @@ def _adapter_holding(
 def test_an_id_held_as_another_activity_is_no_offer_to_answer(
     monkeypatch: pytest.MonkeyPatch,
 ):
-    held = as_Add(
+    held = make(
+        as_Add,
         actor=_OFFERER,
         object_=make(as_Note, content="a note"),
         target=_CASE,
-        published=authored_at(),
-        updated=authored_at(),
     )
     adapter = _adapter_holding(monkeypatch, held)
 

@@ -163,6 +163,8 @@ class OfferedRecordIsNewNode(
 
     def initialise(self) -> None:
         super().initialise()
+        # Set only by the base's update(), on a repeat (FlaggedRepeatGuardMixin).
+        self.is_duplicate = False
         self.case_id = act_value(self, CASE_ID, str)
         record_id = getattr(self._received, "record_id", None)
         if not isinstance(record_id, str) or not record_id:
