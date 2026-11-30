@@ -76,6 +76,7 @@
         "name": "START",
         "published": "2026-01-02T03:04:05.000000+00:00",
         "rmState": "START",
+        "trackingIds": [],
         "type": "ParticipantStatus",
         "updated": "2026-01-02T03:04:05.000000+00:00"
       }
@@ -214,6 +215,7 @@
     "name": "START",
     "published": "2026-01-02T03:04:05.000000+00:00",
     "rmState": "START",
+    "trackingIds": [],
     "type": "ParticipantStatus",
     "updated": "2026-01-02T03:04:05.000000+00:00"
   },

@@ -19,6 +19,7 @@
 from pydantic import BaseModel, ConfigDict, field_validator, model_validator
 
 from vultron.core.models.base import NonEmptyString, UriString
+from vultron.core.models.participant_status import TrackingIdSet
 from vultron.core.states.cs import CS_d, CS_vf
 from vultron.core.use_cases.triggers.request_bodies._base import (
     CaseTriggerRequest,
@@ -141,7 +142,19 @@ class AddOnBehalfStatusRequest(CaseTriggerRequest):
         return self
 
 
-class NotifyFixReadyRequest(CaseTriggerRequest):
+class ParticipantStatusBody(CaseTriggerRequest):
+    """A request body that sends the actor's own ``ParticipantStatus``.
+
+    ``tracking_ids`` is the actor's whole set of tracking IDs for the case,
+    sent with the status: ``None`` (absent) keeps the set the actor's
+    previous status holds, a list replaces it, and ``[]`` clears it
+    (CM-35-004, CM-35-005).
+    """
+
+    tracking_ids: TrackingIdSet | None = None
+
+
+class NotifyFixReadyRequest(ParticipantStatusBody):
     """Request body for the notify-fix-ready demo trigger.
 
     Signals that the vendor has a fix ready (VFD → VFd).
@@ -149,7 +162,7 @@ class NotifyFixReadyRequest(CaseTriggerRequest):
     """
 
 
-class NotifyFixDeployedRequest(CaseTriggerRequest):
+class NotifyFixDeployedRequest(ParticipantStatusBody):
     """Request body for the notify-fix-deployed demo trigger.
 
     Signals that the fix has been deployed (VFd → VFD).
@@ -157,7 +170,7 @@ class NotifyFixDeployedRequest(CaseTriggerRequest):
     """
 
 
-class NotifyPublishedRequest(CaseTriggerRequest):
+class NotifyPublishedRequest(ParticipantStatusBody):
     """Request body for the notify-published demo trigger.
 
     Signals that the vulnerability has been publicly disclosed (CS.VFDPxa).

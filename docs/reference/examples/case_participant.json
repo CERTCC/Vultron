@@ -27,6 +27,7 @@
       "cvdRole": [
         "OBSERVER"
       ],
+      "trackingIds": [],
       "caseStatus": {
         "id": "https://vultron.example/cases/1/status/1",
         "type": "CaseStatus",

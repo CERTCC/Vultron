@@ -20,7 +20,7 @@
    gets a class the wire registry holds (VM-06-008). It never consults
    `VOCABULARY`, because a class name such as `as_Activity` is not an AS2
    `type` value (VM-01-016).
-   Only a persistence read path that reconstructs whatever was stored passes
+   Only a persistence read path that rehydrates whatever was stored passes
    `include_core=True` to fall back to `CORE_TYPE_MAP` (core domain types that
    MUST NOT appear in the wire `VOCABULARY` per ARCH-12-014), and it says why in
    a comment at the call. It MUST raise `KeyError` for names not found in any

@@ -508,6 +508,13 @@ The rows below carry the names and the distinctions, not the obligations.
     - A refused assertion is the **CASE_MANAGER**'s **Ledger Admission** verdict that an inbound assertion does not enter the ledger, and it is never ledgered (CLP-04-007).
     - **Recommendation**: Use "Accept" and "Reject" only for the **Activities**; write "admitted" and "refused" for the ledger verdict, never "accepted" and "rejected" (CLP-02-012).
 
+23. **"Rehydrate" vs. "retrieve" vs. "reconstruct"**:
+    - **Rehydration** reads the actor's own stored record into a typed object and computes nothing.
+    - **Retrieval** fetches an object the actor lacks from the actor that holds it (AKM-05-007).
+    - **Reconstruction** derives data that was never stored, received, or fetched, and it is usually a defect (CBT-05-008).
+    - Rehydrating a record whose reference fields were dehydrated to ids fills them from what the store holds now, so it can differ from what was sent; a sent body is read from its sealed copy (OX-07-004), and a received one from its archived copy (DL-06-004).
+    - **Recommendation**: Write "rehydrate" for a store read and "retrieve" or "fetch" for dereferencing an id; keep "reconstruct" for data that is derived, and name what a deliberate computation computes.
+
 ---
 
 ## Reference Implementation Vocabulary
@@ -557,11 +564,13 @@ The [Concept Taxonomy](vultron-taxonomy.md) explains the boundary: `vultron/core
 
 | Term | Definition | Aliases to avoid |
 |------|-----------|-----------------|
-| **DataLayer** | A broad, generic persistence port that core modules use to store and retrieve case data; provides raw `dict` access | Persistence, storage, database |
+| **DataLayer** | A broad, generic persistence port that core modules use to store and read case data; provides raw `dict` access | Persistence, storage, database |
 | **CasePersistence** | A narrow, typed persistence port for case-specific queries; replaces broad `get()`/`by_type()` with domain-specific methods like `read_by_id()` and `list_by_status()` | Case DAO, case repository |
 | **CaseOutboxPersistence** | A narrow, typed persistence port for outbox (outbound activity queue) queries; separate from case data | Outbox DAO, outbox repository |
-| **Auto-Rehydration** | The design contract that `dl.read()` and `dl.list_objects()` MUST return fully typed, rehydrated domain objects (never raw storage records or dehydrated string references), eliminating the need for `model_validate()` coercion in use cases | Automatic deserialization, typed retrieval |
-| **Rehydration** | The process of deserializing raw persisted records (dicts) into typed domain objects (Pydantic models) | Deserialization, model coercion, casting |
+| **Auto-Rehydration** | The design contract that `dl.read()` and `dl.list_objects()` MUST return fully typed, rehydrated domain objects (never raw storage records or dehydrated string references), eliminating the need for `model_validate()` coercion in use cases | Automatic deserialization, typed retrieval, reconstruction |
+| **Rehydration** | Reading an actor's own stored record into a typed domain object (a Pydantic model). It parses what was stored and computes nothing. A field that persistence dehydrated to an id is filled from what the store holds at read time, so rehydrating a record is not a faithful copy of a body that was sent or received; that is why the outbox relays the sealed body and never a re-read (OX-07-004) | Deserialization, model coercion, casting, reconstruction |
+| **Retrieval** | Getting an object the actor does not hold by dereferencing its id: fetching it from the actor that holds it, as AKM-05-007 requires. A case object comes from the case's **CASE_MANAGER** and a profile from its actor. An actor never retrieves from itself (AKM-05-011), and an object the protocol requires inline is refused when missing, not retrieved (CBT-05-008). Not the **Retriever** capability shape, which queries an external source | Lookup, rehydration, reconstruction |
+| **Reconstruction** | Deriving or synthesizing data from something other than what was stored, received, or fetched, such as presenting a store read as a body that was sent, or filling missing protocol data from domain knowledge. Usually a defect (CBT-05-008, OX-07-005). A deliberate computation that is part of the protocol, such as computing a chain tail hash, names what it computes | Rehydration, retrieval |
 | **Compatibility Method** | A deprecated method (`get()`, `by_type()`) still present for backward compatibility but marked for removal | Escape hatch, legacy method |
 | **Actor Knowledge Model** | The architectural invariant that an **Actor**'s knowledge of the world is bounded only by what it has **received** via AS2 **Activities**. Recipients cannot access senders' DataLayers. Therefore an outbound **Activity** MUST carry an object the recipient does not hold inline, or by a reference the recipient can dereference | Knowledge boundary, isolation invariant |
 | **Bare Object URI** | An anti-pattern in outbound **Activities** where an object is referenced as a bare string URI (e.g., `object_="urn:uuid:abc123"`) instead of a full inline object. It causes recipient pattern-matching failure when the recipient holds no record of the referenced object and cannot dereference it, as the reference implementation mostly cannot | String reference, bare ID |

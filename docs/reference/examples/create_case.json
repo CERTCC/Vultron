@@ -43,7 +43,8 @@
             "vfState": "vf",
             "cvdRole": [
               "VENDOR"
-            ]
+            ],
+            "trackingIds": []
           }
         ],
         "embargoConsents": [],
@@ -102,6 +103,6 @@
     "verificationMethod": "https://vultron.example/organizations/vendorco#main-key",
     "proofPurpose": "assertionMethod",
     "created": "2026-06-01T19:12:00.000000+00:00",
-    "proofValue": "z2TFkenuPRMoyAriFVs4RcCU7V1XA3qNGfngBf9SZkGVse28DJbHQo9kC35Mw3T3sKCSmZr9yZDoqnH5v4g7sJ6Rb"
+    "proofValue": "z2dGYxiig6sWaFWomR5TSYfNKpkCqFrQenhkudAchXyznFPucyLpxUmnrN2BYH96tjw5U6Z5f5KFr8HP4mYh2rte6"
   }
 }

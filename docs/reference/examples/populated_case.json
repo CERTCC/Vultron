@@ -33,7 +33,8 @@
           "rmState": "START",
           "cvdRole": [
             "REPORTER"
-          ]
+          ],
+          "trackingIds": []
         }
       ],
       "embargoConsents": [],
@@ -63,7 +64,8 @@
           "vfState": "Vf",
           "cvdRole": [
             "OBSERVER"
-          ]
+          ],
+          "trackingIds": []
         }
       ],
       "embargoConsents": [],

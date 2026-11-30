@@ -309,6 +309,10 @@ KNOWN_PER_ACT_PARAMETERS: Mapping[str, int] = MappingProxyType(
         "vultron/core/behaviors/case/nodes/embargo_revision_relay.py::RelayCreationTimeRevisionNode::report_id": 6577,
         "vultron/core/behaviors/case/nodes/participant/status.py::CreateParticipantStatusNode::actor_id": 6577,
         "vultron/core/behaviors/case/nodes/participant/status.py::CreateParticipantStatusNode::written_ids": 6577,
+        # A request's tracking-ID list, which may be None ("no change",
+        # CM-35-004); a seeded act key cannot hold None yet, which #6577
+        # takes on with this entry.
+        "vultron/core/behaviors/case/nodes/participant/status.py::CreateParticipantStatusNode::tracking_ids": 6577,
         "vultron/core/behaviors/case/nodes/participant/status_entries.py::CommitParticipantStatusEntriesNode::status_ids": 6577,
         "vultron/core/behaviors/case/nodes/participant/trigger_validation.py::ValidateTriggerTransitionsNode::actor_id": 6577,
         "vultron/core/behaviors/case/nodes/participant/trigger_validation.py::ValidateTriggerTransitionsNode::case_id": 6577,
@@ -1066,6 +1070,9 @@ KNOWN_PER_ACT_PARAMETERS: Mapping[str, int] = MappingProxyType(
         "vultron/core/behaviors/case/add_on_behalf_status_trigger_tree.py::add_on_behalf_status_trigger_bt::target_actor_id": 6587,
         "vultron/core/behaviors/case/add_participant_status_trigger_tree.py::add_participant_status_trigger_bt::actor_id": 6587,
         "vultron/core/behaviors/case/add_participant_status_trigger_tree.py::add_participant_status_trigger_bt::case_id": 6587,
+        # May be None ("no change", CM-35-004); a seeded act key cannot
+        # hold None yet, which #6587 takes on with this entry.
+        "vultron/core/behaviors/case/add_participant_status_trigger_tree.py::add_participant_status_trigger_bt::tracking_ids": 6587,
         "vultron/core/behaviors/case/create_case_trigger_tree.py::create_case_trigger_bt::actor_id": 6587,
         "vultron/core/behaviors/case/create_case_trigger_tree.py::create_case_trigger_bt::case_content": 6587,
         "vultron/core/behaviors/case/create_case_trigger_tree.py::create_case_trigger_bt::case_name": 6587,

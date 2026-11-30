@@ -56,6 +56,8 @@ from vultron.core.models.dimensions import (
 )
 from vultron.core.models.participant_status import (
     ParticipantStatus,
+    ParticipantTrackingId,
+    carried_tracking_ids,
     coerce_cvd_roles,
 )
 from vultron.core.states.cs import (
@@ -104,6 +106,7 @@ class CreateParticipantStatusNode(
         written_ids: list[str] | None = None,
         attach: bool = True,
         follows: list[str] | None = None,
+        tracking_ids: list[ParticipantTrackingId] | None = None,
     ) -> None:
         """Create the node.
 
@@ -159,6 +162,10 @@ class CreateParticipantStatusNode(
                 them; the write is validated as the step after the last of
                 them rather than after the record's current status.  A
                 trigger that sends two steps in order passes it.
+            tracking_ids: The participant's whole set of tracking IDs for the
+                status, replacing the previous set; ``[]`` clears it.
+                ``None`` (the default) keeps the set of the status the write
+                follows (CM-35-004, CM-35-005).
         """
         super().__init__(name=name or self.__class__.__name__)
         self._actor_id = actor_id
@@ -176,6 +183,7 @@ class CreateParticipantStatusNode(
         self._written_ids = written_ids
         self._attach = attach
         self._follows = follows
+        self._tracking_ids = tracking_ids
 
     def initialise(self) -> None:
         super().initialise()
@@ -331,6 +339,9 @@ class CreateParticipantStatusNode(
                 else None
             ),
             cvd_role=status_roles,
+            tracking_ids=carried_tracking_ids(
+                context.previous_status, self._tracking_ids
+            ),
             case_status=case_status,
             # The construction-time check is the adjacency rule, so it is
             # armed only for a TRANSITION write.  A DECLARATION write has had

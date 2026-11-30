@@ -15,21 +15,27 @@
 
 """Domain representation of a participant RM-state status record."""
 
+from collections.abc import Sequence
 from datetime import datetime
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
 from pydantic import (
+    AfterValidator,
     AliasChoices,
+    BaseModel,
+    ConfigDict,
     Field,
     field_serializer,
     field_validator,
     model_validator,
 )
+from pydantic.alias_generators import to_camel
 
 from vultron.core.models.base import (
     CoreObject,
     NonEmptyString,
     PropertyValueKind,
+    ValidatedAssignmentMixin,
     vultron_property,
 )
 from vultron.core.models.case_status import CaseStatus
@@ -46,6 +52,7 @@ from vultron.errors import (
     VultronProtocolViolationError,
     VultronValidationError,
 )
+from vultron.primitives import UniqueBy
 
 
 def coerce_cvd_roles(value: object) -> list[CVDRole]:
@@ -71,6 +78,79 @@ def coerce_cvd_roles(value: object) -> list[CVDRole]:
             )
         return roles
     raise TypeError(f"Unsupported cvd_role type: {type(value).__name__}")
+
+
+class ParticipantTrackingId(ValidatedAssignmentMixin, BaseModel):
+    """One of a participant's own tracking IDs for a case (CM-35-001).
+
+    ``value`` is the ID in the participant's own system, such as a ticket
+    number, and ``tracker`` optionally names that system.  Both are opaque:
+    nothing parses either, and ``tracker`` takes any name (CM-35-002).  The
+    field is not named ``id``, which AS2's context maps to ``@id``, so a
+    reader would take a ticket number for the IRI of the entry itself.
+
+    It is a type of its own, not a
+    :class:`~vultron.core.models.vulnerability_item.VulnerabilityItemId`,
+    though the shape is alike: each refuses the other's keys, so a
+    participant's ticket number can never be read as a vulnerability's
+    identifier, or the reverse (CM-35-007).
+    """
+
+    model_config = ConfigDict(
+        alias_generator=to_camel, populate_by_name=True, extra="forbid"
+    )
+
+    value: NonEmptyString = Field(
+        json_schema_extra=vultron_property(
+            (
+                "The ID a participant's own system gives a case, such as a "
+                "ticket number, as opaque text"
+            ),
+            PropertyValueKind.PLAIN,
+        )
+    )
+    tracker: NonEmptyString | None = Field(
+        default=None,
+        json_schema_extra=vultron_property(
+            (
+                "The name of the participant's own system that a tracking "
+                "ID comes from, as free text"
+            ),
+            PropertyValueKind.PLAIN,
+        ),
+    )
+
+
+def carried_tracking_ids(
+    previous: ParticipantStatus | None,
+    supplied: Sequence[ParticipantTrackingId] | None = None,
+) -> list[ParticipantTrackingId]:
+    """The tracking IDs a new status of a participant holds (CM-35-004/005).
+
+    A supplied list is the participant's whole set and replaces the previous
+    one, so an empty list clears it (CM-35-005).  No list (``None``) means no
+    change: the new status keeps the set of *previous*, the participant's
+    status before it, and a participant with no status before has none
+    (CM-35-004).  ``CreateParticipantStatusNode``, and so the on-behalf
+    write, and the inert invitee's birth status apply this rule; a status
+    built by a model or fixture with no previous status starts with the
+    field's empty default, which is the same answer.
+    """
+    if supplied is not None:
+        return list(supplied)
+    if previous is None:
+        return []
+    return list(previous.tracking_ids)
+
+
+#: A participant's set of tracking IDs, keyed on ``value`` (CM-35-003).  The
+#: one type for the set, on a status and on every request that supplies one.
+#: Two entries for one value are refused, even with different ``tracker``
+#: labels: keeping one would pick a label the sender did not choose.
+TrackingIdSet = Annotated[
+    list[ParticipantTrackingId],
+    AfterValidator(UniqueBy("value", "CM-35-003")),
+]
 
 
 class ParticipantStatus(CoreObject):
@@ -153,14 +233,18 @@ class ParticipantStatus(CoreObject):
             PropertyValueKind.SET,
         ),
     )
-    tracking_id: NonEmptyString | None = Field(
-        default=None,
+    # The participant's whole current set, keyed on ``value`` (CM-35-001,
+    # CM-35-003).  A status written with none supplied keeps the previous set
+    # (CM-35-004), through :func:`carried_tracking_ids`.
+    tracking_ids: TrackingIdSet = Field(
+        default_factory=list,
         json_schema_extra=vultron_property(
             (
-                "A participant's own tracking identifier for a case, such as "
-                "its internal ticket number"
+                "A participant's own tracking IDs for a case, such as its "
+                "internal ticket numbers, each an object with a value and an "
+                "optional tracker"
             ),
-            PropertyValueKind.PLAIN,
+            PropertyValueKind.SET,
         ),
     )
     case_status: CaseStatus | None = Field(

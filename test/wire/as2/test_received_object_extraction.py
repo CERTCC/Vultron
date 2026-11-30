@@ -269,7 +269,9 @@ def test_a_whole_participant_reaches_core_with_the_statuses_it_carries(
                 ParticipantStatus,
                 context=case_id,
                 rm=RM.ACCEPTED,
-                tracking_id="VND-7",
+                # A field off the model's default, so a status rebuilt
+                # with defaults would differ from the one sent (#5265).
+                tracking_ids=[{"value": "VND-7", "tracker": "Vendor Jira"}],
             )
         ],
     )
@@ -287,6 +289,8 @@ def test_a_whole_participant_reaches_core_with_the_statuses_it_carries(
 
     received = event.object_
     assert isinstance(received, CaseParticipant)
+    # Not the default, so the comparison below can catch a rebuilt status.
+    assert sent.participant_statuses[0].tracking_ids
     assert received.participant_statuses == sent.participant_statuses
     assert received.joined is False
     assert received.removal_activity == sent.removal_activity
@@ -294,18 +298,18 @@ def test_a_whole_participant_reaches_core_with_the_statuses_it_carries(
 
 
 @pytest.mark.spec("AKM-02-006")
-def test_a_received_participant_status_keeps_its_tracking_id(
+def test_a_received_participant_status_keeps_its_tracking_ids(
     store: tuple[SqliteDataLayer, str, CaseParticipant],
 ) -> None:
-    """A status carrying the participant's tracking ID is not read back
-    with the status model's default in its place (#5265)."""
+    """A status carrying the participant's tracking IDs is not read back
+    with the status model's default in their place (#5265)."""
     _, case_id, participant = store
     status = make(
         ParticipantStatus,
         context=case_id,
         attributed_to=participant.attributed_to,
         rm=RM.DEFERRED,
-        tracking_id="VND-42",
+        tracking_ids=[{"value": "VND-42"}, {"value": "7", "tracker": "Eng"}],
     )
 
     event = extract_event(

@@ -67,10 +67,6 @@ These describe unbuilt work. Each one ends when the issues it tracks close.
   the case and its ledger into a preview, and a renderer translates it (ADR-0219).
   **Load when**: building the CSAF projection profiles, the renderer, the
   publication draft-step backend or the operator CSAF endpoint.
-- **`csaf-report-content.md`** · `plan`
-  Carrying, checking and reading a CSAF 2.1 attachment on a report (ADR-0184).
-  **Load when**: building the CSAF reader, its models, the claims record or the
-  draft-watch job.
 - **`cvd-recipe-injects.md`** · `plan`
   CERT Guide to CVD recipes classified as demo injects, by implementability tier.
   **Load when**: designing a failure-path demo or checking whether a recipe is tracked.
@@ -166,6 +162,10 @@ These describe unbuilt work. Each one ends when the issues it tracks close.
 - **`activity-factories.md`** · `guidance`
   Design rules for the outbound activity factory layer.
   **Load when**: adding or changing an outbound activity factory.
+- **`csaf-report-content.md`** · `guidance`
+  Carrying, checking and reading a CSAF 2.1 attachment on a report (ADR-0184).
+  **Load when**: building the CSAF reader, its models, a reader of a report's
+  claims or signals, or the draft-watch job.
 - **`vocabulary-registry.md`** · `guidance`
   Auto-registration, the generated JSON-LD context, and disjoint registry keys.
   **Load when**: adding a vocabulary class or debugging a type-resolution failure.

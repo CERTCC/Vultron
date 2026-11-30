@@ -35,7 +35,8 @@
         "rmState": "START",
         "cvdRole": [
           "COORDINATOR"
-        ]
+        ],
+        "trackingIds": []
       }
     ],
     "embargoConsents": [],
@@ -52,6 +53,6 @@
     "verificationMethod": "https://vultron.example/case-actors/vendorco-case-actor#main-key",
     "proofPurpose": "assertionMethod",
     "created": "2026-06-01T19:12:00.000000+00:00",
-    "proofValue": "zmfHUYucptfaMjeJjAda9kRg3G7xgBc5Q6Edw27GyCM4xzYmPaucDzbzE6t5bb9av2DEuoNUEWSJCYZZ25r1gWHQ"
+    "proofValue": "z2YwhmTfyNS4ibg7QAeV8WCJiLduqnx1zoTkctHayH4e8jvxd2m4BSjJQeVu7QghNKFxUWh6gFzVCWNYgJmbZMMBD"
   }
 }
