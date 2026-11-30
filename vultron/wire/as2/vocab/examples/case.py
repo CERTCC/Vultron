@@ -11,14 +11,9 @@
 #  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 
-from vultron.core.models.case_reference import (
-    CVE_REFERENCE_TAG_RELS,
-    CaseReferenceLink,
-)
-from vultron.core.models.vulnerability_item import VulnerabilityItemId
+from vultron.core.models.case_reference import CaseReferenceLink
 from vultron.enums.roles import CVDRole
 from vultron.wire.as2.factories import (
-    accept_case_content_offer_activity,
     accept_case_ownership_transfer_activity,
     accept_case_participant_role_activity,
     add_case_reference_to_case_activity,
@@ -28,9 +23,6 @@ from vultron.wire.as2.factories import (
     create_case_activity,
     offer_case_ownership_transfer_activity,
     offer_case_participant_role_activity,
-    offer_case_reference_to_case_activity,
-    offer_vulnerability_item_to_case_activity,
-    reject_case_content_offer_activity,
     reject_case_ownership_transfer_activity,
     reject_case_participant_role_activity,
     rm_close_case_activity,
@@ -72,9 +64,6 @@ from vultron.wire.as2.vocab.objects.case_participant import as_CaseParticipant
 from vultron.wire.as2.vocab.objects.case_reference import as_CaseReference
 from vultron.wire.as2.vocab.objects.vulnerability_case import (
     as_VulnerabilityCase,
-)
-from vultron.wire.as2.vocab.objects.vulnerability_item import (
-    as_VulnerabilityItem,
 )
 
 
@@ -341,114 +330,6 @@ def add_case_reference_to_case() -> as_Add:
         target=_case.id_,
         id_=f"{reference.id_}/add",
         actor=case_actor().id_,
-        at=EXAMPLE_TIMESTAMP,
-    )
-
-
-def offer_vulnerability_item_to_case() -> as_Offer:
-    """A participant offers the CASE_MANAGER a new vul item (CM-34-001).
-
-    The vendor proposes an item for a second vulnerability it found: the
-    Offer carries the ``Add`` of the item, in full, with the case as the
-    ``Add``'s target, and goes to the CASE_MANAGER alone (PCR-08-001).
-    """
-    _case = case()
-    item = as_VulnerabilityItem(
-        id_=f"{_case.id_}/items/2",
-        ids=[VulnerabilityItemId.cve("CVE-2026-0002")],
-        name="Use after free in the widget renderer",
-        context=_case.id_,
-        **_example_stamp(),
-    )
-    return offer_vulnerability_item_to_case_activity(
-        item,
-        target=_case.id_,
-        add_id=f"{item.id_}/offered-add",
-        id_=f"{item.id_}/offer",
-        actor=vendor().id_,
-        to=[case_actor().id_],
-        at=EXAMPLE_TIMESTAMP,
-    )
-
-
-def offer_case_reference_to_case() -> as_Offer:
-    """A participant offers the CASE_MANAGER a new case reference (CM-34-003).
-
-    The ``Add`` carries the reference object, its id and its ``url`` Link,
-    not the bare Link.
-    """
-    _case = case()
-    reference = as_CaseReference(
-        id_=f"{_case.id_}/references/2",
-        url=CaseReferenceLink(
-            href="https://example.org/patches/widget-overflow",
-            rel=[CVE_REFERENCE_TAG_RELS["patch"]],
-        ),
-        name="Vendor patch",
-        context=_case.id_,
-        **_example_stamp(),
-    )
-    return offer_case_reference_to_case_activity(
-        reference,
-        target=_case.id_,
-        add_id=f"{reference.id_}/offered-add",
-        id_=f"{reference.id_}/offer",
-        actor=vendor().id_,
-        to=[case_actor().id_],
-        at=EXAMPLE_TIMESTAMP,
-    )
-
-
-def accept_vulnerability_item_offer() -> as_Accept:
-    """The CASE_MANAGER admits a participant's item offer (CM-34-004)."""
-    offer = offer_vulnerability_item_to_case()
-    return accept_case_content_offer_activity(
-        offer,
-        id_=f"{offer.id_}/accept",
-        actor=case_actor().id_,
-        context=case().id_,
-        to=[vendor().id_],
-        at=EXAMPLE_TIMESTAMP,
-    )
-
-
-def reject_vulnerability_item_offer() -> as_Reject:
-    """The CASE_MANAGER declines a participant's item offer (CM-34-004)."""
-    offer = offer_vulnerability_item_to_case()
-    return reject_case_content_offer_activity(
-        offer,
-        id_=f"{offer.id_}/reject",
-        actor=case_actor().id_,
-        context=case().id_,
-        to=[vendor().id_],
-        summary="The case already tracks this vulnerability.",
-        at=EXAMPLE_TIMESTAMP,
-    )
-
-
-def accept_case_reference_offer() -> as_Accept:
-    """The CASE_MANAGER admits a participant's reference offer (CM-34-004)."""
-    offer = offer_case_reference_to_case()
-    return accept_case_content_offer_activity(
-        offer,
-        id_=f"{offer.id_}/accept",
-        actor=case_actor().id_,
-        context=case().id_,
-        to=[vendor().id_],
-        at=EXAMPLE_TIMESTAMP,
-    )
-
-
-def reject_case_reference_offer() -> as_Reject:
-    """The CASE_MANAGER declines a participant's reference offer (CM-34-004)."""
-    offer = offer_case_reference_to_case()
-    return reject_case_content_offer_activity(
-        offer,
-        id_=f"{offer.id_}/reject",
-        actor=case_actor().id_,
-        context=case().id_,
-        to=[vendor().id_],
-        summary="The reference does not concern this case.",
         at=EXAMPLE_TIMESTAMP,
     )
 

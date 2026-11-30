@@ -46,10 +46,16 @@ from test.support.content_offer import (
 )
 from test.support.objects import make
 from vultron.adapters.driven.clock import SystemClock
+from vultron.adapters.driven.trigger_activity_adapter import (
+    TriggerActivityAdapter,
+)
 from vultron.core.models.actor import VultronOrganization
 from vultron.core.use_cases.triggers.case import (
     SvcAcceptCaseContentOfferUseCase,
     SvcRejectCaseContentOfferUseCase,
+)
+from vultron.core.use_cases.triggers.case.content_offer import (
+    DEFAULT_DECLINE_REASON,
 )
 from vultron.core.use_cases.triggers.requests import (
     AcceptCaseContentOfferTriggerRequest,
@@ -250,3 +256,90 @@ def test_only_the_case_manager_decides_an_offer(kind: OfferKind, admit: bool):
                 clock=SystemClock(),
             )
         )
+
+
+@each_kind
+def test_a_decline_with_no_reason_gives_the_default_one(kind: OfferKind):
+    dl = store(CASE_MANAGER_ID)
+    offer = offer_of(kind)
+    deliver(dl, kind, offer)
+
+    decide(dl, offer.id_, admit=False, reason=None)
+
+    (reject,) = answers(dl)
+    assert reject["summary"] == DEFAULT_DECLINE_REASON
+
+
+@each_kind
+def test_an_offered_record_with_a_key_set_aside_is_admitted(kind: OfferKind):
+    """The record is read as the parse edge took it, its unknown key aside."""
+    dl = store(CASE_MANAGER_ID)
+    offer = offer_of(kind)
+    deliver(
+        dl,
+        kind,
+        offer,
+        alter_record=lambda record: record.update(futureField="x"),
+    )
+
+    decide(dl, offer.id_, admit=True)
+
+    assert listed(dl, kind) == [kind.record().id_]
+    assert entries(dl)[-1].semantic_type == kind.change_type
+
+
+@each_kind
+def test_an_offered_record_id_that_names_a_held_object_is_not_admitted(
+    kind: OfferKind,
+):
+    """An id the sender chose that names an object this store holds."""
+    dl = store(CASE_MANAGER_ID)
+    dl.create(make(VultronOrganization, id_=kind.record().id_, name="Other"))
+    offer = offer_of(kind)
+    deliver(dl, kind, offer)
+    recorded = semantic_types(dl)
+
+    with pytest.raises(VultronInvalidStateTransitionError, match="names"):
+        decide(dl, offer.id_, admit=True)
+
+    assert semantic_types(dl) == recorded
+    assert answers(dl) == []
+    assert listed(dl, kind) == []
+    assert isinstance(dl.read(kind.record().id_), VultronOrganization)
+
+
+@each_kind
+def test_a_failed_change_commit_takes_the_accept_back_and_a_retry_sends_one(
+    kind: OfferKind, monkeypatch: pytest.MonkeyPatch
+):
+    """Admission is one act: the Accept is queued only with the change."""
+    dl = store(CASE_MANAGER_ID)
+    offer = offer_of(kind)
+    deliver(dl, kind, offer)
+    method = (
+        "record_vulnerability_item_added"
+        if kind.name == "item"
+        else "record_case_reference_added"
+    )
+
+    def _fail(*args: object, **kwargs: object) -> tuple[str, str]:
+        raise RuntimeError("the change could not be built")
+
+    with monkeypatch.context() as patched:
+        patched.setattr(TriggerActivityAdapter, method, _fail)
+        with pytest.raises(Exception):  # noqa: B017 - any failure rolls back
+            decide(dl, offer.id_, admit=True)
+    assert answers(dl) == []
+    assert semantic_types(dl) == [kind.offer_type]
+    assert listed(dl, kind) == []
+
+    decide(dl, offer.id_, admit=True)
+
+    (accept,) = answers(dl)
+    assert accept["type"] == "Accept"
+    assert semantic_types(dl) == [
+        kind.offer_type,
+        kind.accept_type,
+        kind.change_type,
+    ]
+    assert listed(dl, kind) == [kind.record().id_]

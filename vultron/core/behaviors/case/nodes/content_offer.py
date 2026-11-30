@@ -55,12 +55,12 @@ from vultron.core.behaviors.helpers.emit import _EmitSingleActivityBase
 from vultron.core.behaviors.received_request import ReceivedRequestInputMixin
 from vultron.core.behaviors.state_write_capable import StateWriteCapable
 from vultron.core.behaviors.sync.commit_tree import commit_emitted_activity
-from vultron.core.models._helpers import _as_id
 from vultron.core.models.activity_ids import derived_activity_id
 from vultron.core.models.case_content_offer import CaseContentOfferKind
 from vultron.core.models.case_reference import CaseReference
 from vultron.core.ports.case_outbox import CaseOutboxPersistence
 from vultron.core.ports.trigger_activity import TriggerActivityPort
+from vultron.core.services.case_content import attach_case_content
 from vultron.core.services.case_content_offer import (
     RecordedContentOffer,
     recorded_content_offer,
@@ -313,6 +313,8 @@ class ApplyAdmittedCaseContentNode(
     The change is exactly what the offered ``Add`` states, recorded as the
     CASE_MANAGER's own ``Add`` of the record, in full, with the case as its
     target (CLP-07-021), committed after the offer's entry.  The record is
+    the one the offer carries, read from the offer as received
+    (``held_offered_content``).  The record is
     then stored and listed on the case, as a replica applies the same entry
     (CM-23-044).  A failed commit raises, so the enclosing act rolls back and
     the case is left as it was.
@@ -327,8 +329,8 @@ class ApplyAdmittedCaseContentNode(
         assert self.datalayer is not None and self.actor_id is not None
         dl = cast(CaseOutboxPersistence, self.datalayer)
         offer = self._recorded_offer()
-        record = offer.record
         port = self._require_trigger_activity_port()
+        record = port.held_offered_content(self.offer_id)
         at = self._require_act_instant()
         if isinstance(record, CaseReference):
             built = port.record_case_reference_added(
@@ -352,14 +354,7 @@ class ApplyAdmittedCaseContentNode(
         case, failure = self._require_case(self.case_id)
         if failure is not None:
             return failure  # Regime 1 (ADR-0087)
-        if dl.read(record.id_) is None:
-            dl.create(record)
-        field = offer.kind.list_field
-        listed = getattr(case, field)
-        if record.id_ not in [_as_id(ref) for ref in listed]:
-            # Assigned, not appended, so the case validates the new list.
-            setattr(case, field, [*listed, record.id_])
-            dl.save(case)
+        attach_case_content(dl, case, offer.kind.list_field, record)
         self.logger.info(
             "%s: listed %s '%s' on case '%s' from offer '%s' (CM-34-005)",
             self.name,

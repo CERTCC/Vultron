@@ -19,6 +19,7 @@ CASE_MANAGER, and the CASE_MANAGER's decision.  Every kind of content runs
 through the same steps (:data:`KINDS`).
 """
 
+import json
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any, cast
@@ -35,6 +36,7 @@ from test.core.use_cases.received.conftest import (
 from test.support.act_runner import run_in_act
 from test.support.objects import authored_at, make
 from test.support.received import received_event
+from test.support.signing import resigned
 from vultron.adapters.driven.clock import SystemClock
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.adapters.driven.sync_activity_adapter import SyncActivityAdapter
@@ -187,14 +189,28 @@ def offer_of(
     )
 
 
-def deliver(dl: SqliteDataLayer, kind: OfferKind, offer: Any) -> Any:
-    return run_in_act(
-        kind.use_case(
-            dl,
-            received_event(offer, receiving_actor_id=dl.actor_id, at=dl),
-            **ports(dl),
+def deliver(
+    dl: SqliteDataLayer,
+    kind: OfferKind,
+    offer: Any,
+    *,
+    alter_record: Callable[[dict[str, Any]], None] | None = None,
+) -> Any:
+    """Deliver *offer* to *dl*'s inbox; *alter_record* edits its record.
+
+    The edit changes the body the offer arrived as, so its author signs it
+    again, as a sender's own body would be.
+    """
+    event = received_event(offer, receiving_actor_id=dl.actor_id, at=dl)
+    if alter_record is not None:
+        body = resigned(
+            event.received_body(),
+            alter=lambda copy: alter_record(copy["object"]["object"]),
         )
-    )
+        event = event.model_copy(
+            update={"received_evidence": json.dumps(body)}
+        )
+    return run_in_act(kind.use_case(dl, event, **ports(dl)))
 
 
 def entries(dl: SqliteDataLayer) -> list[CaseLedgerEntry]:
@@ -235,7 +251,13 @@ def listed(dl: SqliteDataLayer, kind: OfferKind) -> list[str]:
     return [_as_id(ref) or "" for ref in getattr(case, kind.list_field)]
 
 
-def decide(dl: SqliteDataLayer, offer_id: str, *, admit: bool) -> Any:
+def decide(
+    dl: SqliteDataLayer,
+    offer_id: str,
+    *,
+    admit: bool,
+    reason: str | None = "Not about this case.",
+) -> Any:
     if admit:
         return run_in_act(
             SvcAcceptCaseContentOfferUseCase(
@@ -256,7 +278,7 @@ def decide(dl: SqliteDataLayer, offer_id: str, *, admit: bool) -> Any:
                 actor_id=CASE_MANAGER_ID,
                 case_id=CASE_ID,
                 offer_id=offer_id,
-                reason="Not about this case.",
+                reason=reason,
             ),
             **ports(dl),
             clock=SystemClock(),

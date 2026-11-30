@@ -70,8 +70,6 @@ from vultron.wire.as2.vocab.examples.case import *  # noqa: F403  # CS-03-001
 from vultron.wire.as2.vocab.examples.case import (
     accept_case_ownership_transfer,
     accept_case_participant_role,
-    accept_case_reference_offer,
-    accept_vulnerability_item_offer,
     add_case_reference_to_case,
     add_report_to_case,
     add_vulnerability_item_to_case,
@@ -83,15 +81,11 @@ from vultron.wire.as2.vocab.examples.case import (
     forward_case_participant_role,
     offer_case_ownership_transfer,
     offer_case_participant_role,
-    offer_case_reference_to_case,
-    offer_vulnerability_item_to_case,
     populated_case,
     propose_case_ownership_transfer,
     reengage_case,
     reject_case_ownership_transfer,
     reject_case_participant_role,
-    reject_case_reference_offer,
-    reject_vulnerability_item_offer,
     undo_case_ownership_transfer,
     update_case,
 )
@@ -100,6 +94,15 @@ from vultron.wire.as2.vocab.examples.case_proposal import (
     accept_case_proposal,
     create_case_proposal,
     reject_case_proposal,
+)
+from vultron.wire.as2.vocab.examples.content_offer import *  # noqa: F403  # CS-03-001
+from vultron.wire.as2.vocab.examples.content_offer import (
+    accept_case_reference_offer,
+    accept_vulnerability_item_offer,
+    offer_case_reference_to_case,
+    offer_vulnerability_item_to_case,
+    reject_case_reference_offer,
+    reject_vulnerability_item_offer,
 )
 from vultron.wire.as2.vocab.examples.embargo import *  # noqa: F403  # CS-03-001
 from vultron.wire.as2.vocab.examples.embargo import (

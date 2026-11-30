@@ -47,7 +47,7 @@ import py_trees.behaviour
 
 from vultron.core.behaviors.act_key_scope import with_act_keys
 from vultron.core.behaviors.act_keys import CASE_ID, OFFER_ID
-from vultron.core.behaviors.case.content_offer import (
+from vultron.core.behaviors.case.content_offer_tree import (
     admit_case_content_offer_bt,
     decline_case_content_offer_bt,
 )
@@ -281,18 +281,30 @@ class SvcAcceptCaseContentOfferUseCase(_SvcCaseContentOfferDecisionBase):
     Sends the offerer ``Accept``, then commits the change the offered act
     states as its own entry after the offer's and applies it to the case.
     An offer whose record the case already lists is refused: the case would
-    gain nothing, and the answer would claim a change it did not make.
+    gain nothing, and the answer would claim a change it did not make.  So is
+    one whose record id already names an object this store holds.
     """
 
     _VERB = "admitted"
 
     def _check_decidable(self, case: VulnerabilityCase) -> None:
+        record_id = self._offer.record_id
         listed = getattr(case, self._offer.kind.list_field)
-        if self._offer.record.id_ in [_as_id(ref) for ref in listed]:
+        if record_id in [_as_id(ref) for ref in listed]:
             raise VultronInvalidStateTransitionError(
                 f"case '{self._case_id}' already lists"
-                f" {self._offer.kind.label} '{self._offer.record.id_}'"
+                f" {self._offer.kind.label} '{record_id}'"
                 f" that offer '{self._offer.offer_id}' proposes"
+            )
+        # The offer proposes a new record under an id its sender chose: one
+        # that names an object this store already holds is not new, and
+        # admitting it would list that object while the ledger records the
+        # offered one.
+        if self._dl.read(record_id) is not None:
+            raise VultronInvalidStateTransitionError(
+                f"offer '{self._offer.offer_id}' proposes"
+                f" {self._offer.kind.label} '{record_id}', an id that"
+                " already names an object this CASE_MANAGER holds"
             )
 
     def _build_tree(self) -> py_trees.behaviour.Behaviour:

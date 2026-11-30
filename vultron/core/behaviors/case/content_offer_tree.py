@@ -34,7 +34,7 @@ import py_trees
 from vultron.core.behaviors.act_key_scope import with_act_keys
 from vultron.core.behaviors.act_keys import CASE_ID
 from vultron.core.behaviors.act_transaction import ActTransaction
-from vultron.core.behaviors.case.content_offer.nodes import (
+from vultron.core.behaviors.case.nodes.content_offer import (
     ApplyAdmittedCaseContentNode,
     EmitAcceptCaseContentOfferNode,
     EmitRejectCaseContentOfferNode,

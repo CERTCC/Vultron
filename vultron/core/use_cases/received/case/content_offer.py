@@ -42,7 +42,7 @@ from typing import TYPE_CHECKING, ClassVar
 from vultron.core.behaviors.case.case_manager_answer_tree import (
     create_case_manager_answer_received_tree,
 )
-from vultron.core.behaviors.case.content_offer import (
+from vultron.core.behaviors.case.content_offer_tree import (
     create_case_content_offer_received_tree,
 )
 from vultron.core.behaviors.case.received_run import run_received_tree

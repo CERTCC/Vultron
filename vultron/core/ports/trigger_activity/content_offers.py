@@ -67,6 +67,22 @@ class TriggerContentOffersPort(Protocol):
         """
         ...
 
+    def held_offered_content(
+        self, offer_id: str
+    ) -> VulnerabilityItem | CaseReference:
+        """The record the held content offer *offer_id* proposes, in full.
+
+        Read from the offer as this actor received it: the parse edge set
+        aside every key the record does not define (MV-11), so the record
+        is the one the offer states (ASK-01-004, DL-06-007).
+
+        Raises:
+            VultronNotFoundError: no offer is held under *offer_id*.
+            VultronValidationError: the offer held under *offer_id* carries
+                no vulnerability item or case reference.
+        """
+        ...
+
     def emit_accept_case_content_offer(
         self,
         offer_id: str,

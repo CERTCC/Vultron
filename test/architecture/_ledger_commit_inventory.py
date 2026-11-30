@@ -242,7 +242,7 @@ _MODULE_PASS_THROUGH_SEMANTIC_TYPES: dict[str, frozenset[str]] = {
     # The CASE_MANAGER's answer to a content offer and the change an
     # admitted one makes take their types from the offer's kind;
     # :func:`_content_offer_semantic_types` reads them from the kinds table.
-    "vultron.core.behaviors.case.content_offer.nodes": frozenset(
+    "vultron.core.behaviors.case.nodes.content_offer": frozenset(
         {"self._semantic_type()", "offer.kind.change.value"}
     ),
 }

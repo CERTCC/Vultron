@@ -18,26 +18,21 @@
 Every decision on an offer reads the offer from its ledger entry, the
 CASE_MANAGER's record of what arrived: the action an answer authorizes comes
 from the ask, never from anything else (ASK-01-004), and whether an offer is
-still open is the ledger's to say (ASK-02-004).  The entry's snapshot is the
-offer verbatim, so the offered record is read back from it in full, as a
-replica reads an ``Add`` entry (CLP-07-011).
+still open is the ledger's to say (ASK-02-004).  The entry names the offer's
+sender, its kind and the id of the record it offers; the record itself, in
+full, is read from the offer as it was received, through the trigger port
+(``held_offered_content``), where the parse edge set aside every key the
+record does not define (MV-11, DL-06-007).
 """
 
 from dataclasses import dataclass
 
-from pydantic import ValidationError
-
-from vultron.core.models._helpers import (
-    _as_id,
-    project_wire_snapshot_to_core,
-)
+from vultron.core.models._helpers import _as_id
 from vultron.core.models.case_content_offer import (
     CASE_CONTENT_OFFER_KINDS,
     CaseContentOfferKind,
 )
 from vultron.core.models.case_ledger_entry import CaseLedgerEntry
-from vultron.core.models.case_reference import CaseReference
-from vultron.core.models.vulnerability_item import VulnerabilityItem
 from vultron.core.models.wire_keys import wire_key
 from vultron.core.ports.case_persistence import CasePersistence
 from vultron.core.sync_helpers.recorded_entries import (
@@ -59,7 +54,8 @@ class RecordedContentOffer:
         case_id: The case the offer is about.
         offerer_id: The participant that sent it.
         kind: What kind of content it offers.
-        record: The item or reference the offered ``Add`` carries, in full.
+        record_id: The id of the item or reference the offered ``Add``
+            carries.
         answer: The CASE_MANAGER's ``Accept`` or ``Reject`` entry for it, or
             ``None`` while the offer is open.
     """
@@ -68,7 +64,7 @@ class RecordedContentOffer:
     case_id: str
     offerer_id: str
     kind: CaseContentOfferKind
-    record: VulnerabilityItem | CaseReference
+    record_id: str
     answer: CaseLedgerEntry | None
 
     @property
@@ -84,8 +80,8 @@ def recorded_content_offer(
 
     Raises:
         VultronNotFoundError: The ledger holds no content offer *offer_id*.
-        VultronValidationError: The recorded offer carries no valid record
-            of its kind.
+        VultronValidationError: The recorded offer's ``Add`` carries no
+            record with an id.
     """
     entries = recorded_entries_for_case(case_id=case_id, dl=dl)
     offer_entry = next(
@@ -117,34 +113,26 @@ def recorded_content_offer(
         case_id=case_id,
         offerer_id=normalise_actor_id(_as_id(snapshot.get("actor")) or ""),
         kind=kind,
-        record=_offered_record(kind, snapshot, offer_id),
+        record_id=_offered_record_id(kind, snapshot, offer_id),
         answer=answer,
     )
 
 
-def _offered_record(
+def _offered_record_id(
     kind: CaseContentOfferKind, snapshot: dict, offer_id: str
-) -> VulnerabilityItem | CaseReference:
-    """The record the offered ``Add`` in *snapshot* carries, in full.
+) -> str:
+    """The id of the record the offered ``Add`` in *snapshot* carries.
 
     Raises:
-        VultronValidationError: The ``Add`` carries no inline record, or one
-            that is not a valid record of *kind*.
+        VultronValidationError: The ``Add`` carries no record with an id.
     """
     add = snapshot.get("object")
-    data = add.get("object") if isinstance(add, dict) else None
-    if not isinstance(data, dict):
+    record_id = _as_id(add.get("object")) if isinstance(add, dict) else None
+    if not record_id:
         raise VultronValidationError(
-            f"content offer '{offer_id}' carries no {kind.label} inline"
+            f"content offer '{offer_id}' carries no {kind.label} with an id"
         )
-    try:
-        return kind.record_class.model_validate(
-            project_wire_snapshot_to_core(kind.record_class, data)
-        )
-    except ValidationError as exc:
-        raise VultronValidationError(
-            f"content offer '{offer_id}' carries no valid {kind.label}: {exc}"
-        ) from exc
+    return record_id
 
 
 __all__ = ["RecordedContentOffer", "recorded_content_offer"]

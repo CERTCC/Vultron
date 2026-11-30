@@ -199,7 +199,7 @@ It sends the CASE_MANAGER an `Offer` of the `Add`:
 - `Offer(Add(VulnerabilityItem)[target=VulnerabilityCase])` proposes a new vulnerability item, carried in full.
 - `Offer(Add(CaseReference)[target=VulnerabilityCase])` proposes a new case reference, carried with its id and its `url` Link.
 
-The CASE_MANAGER records the offer and answers it once.
+The CASE_MANAGER records the offer and decides it once, answering either way.
 An `Accept` admits the offer, and the CASE_MANAGER then records the offered `Add` as its own ledger entry, so each participant learns of the new item or reference from the ledger.
 A `Reject` declines the offer, with its reason in `summary`, and leaves the case unchanged.
 An offer from a sender that is not an active participant is refused: the CASE_MANAGER records nothing and sends no answer.

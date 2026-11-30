@@ -162,6 +162,26 @@ def test_bt_area_has_no_flat_nodes_module(area: Path) -> None:
     )
 
 
+@pytest.mark.parametrize("area", _BT_AREAS, ids=_AREA_IDS)
+def test_bt_area_has_no_nested_flat_nodes_module(area: Path) -> None:
+    """BTND-07-001: no ``nodes.py`` anywhere below the area's root either.
+
+    A sub-area package (``case/<flow>/``) with its own flat ``nodes.py``
+    escapes the root-only check above, so every ``nodes.py`` outside the
+    area's ``nodes/`` subpackage is non-compliant.
+    """
+    nodes_dir = area / "nodes"
+    flat = sorted(
+        p.relative_to(area).as_posix()
+        for p in area.rglob("nodes.py")
+        if nodes_dir not in p.parents
+    )
+    assert not flat, (
+        f"{area.name}: flat nodes.py below the area root is non-compliant"
+        f" (BTND-07-001): {flat}.  Move its nodes into {area.name}/nodes/."
+    )
+
+
 # ---------------------------------------------------------------------------
 # BTND-07-003: tree composition files belong at the area root
 # ---------------------------------------------------------------------------

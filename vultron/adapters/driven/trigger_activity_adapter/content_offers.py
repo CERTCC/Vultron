@@ -99,6 +99,22 @@ class _ContentOffersMixin:
             )
         return held
 
+    def held_offered_content(
+        self, offer_id: str
+    ) -> VulnerabilityItem | CaseReference:
+        """The record the held content offer *offer_id* proposes, in full."""
+        record = getattr(
+            getattr(self._held_content_offer(offer_id), "object_", None),
+            "object_",
+            None,
+        )
+        if not isinstance(record, (VulnerabilityItem, CaseReference)):
+            raise VultronValidationError(
+                f"content offer '{offer_id}' carries no vulnerability item or"
+                f" case reference (got {type(record).__name__})"
+            )
+        return record
+
     def emit_accept_case_content_offer(
         self,
         offer_id: str,
