@@ -17,6 +17,7 @@ names no offer, carries no offered record, or has no store to read the
 offer from.
 """
 
+import py_trees
 import pytest
 
 from test.core.behaviors.bt_harness import BTTestScenario
@@ -32,10 +33,12 @@ from vultron.errors import VultronWiringError
 _CASE = "https://example.org/cases/content-offer-nodes"
 
 
-def _wiring_error(bt_scenario: BTTestScenario, node: object) -> str:
+def _wiring_error(
+    bt_scenario: BTTestScenario, node: py_trees.behaviour.Behaviour
+) -> str:
     result = bt_scenario.run(with_act_keys(node, {CASE_ID: _CASE}))
     assert result.internal_error is True
-    (error,) = result.errors
+    (error,) = result.errors or []
     assert "VultronWiringError" in error
     return error
 
