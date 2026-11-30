@@ -29,3 +29,7 @@ proofs would refuse every filled entry (PR #6820, held as a draft).
 **Implication.** When a spec change adds an exception, search the corpus for
 the requirements that forbid the excepted behavior (here: "verbatim",
 "patched", "proof"), and amend or reconcile each one in the same change.
+
+**Resolution.** The user dropped the received-status fill from #6762: the
+entry stays verbatim, and the carry-over for a received claim moves to #6654
+(ADR-0215, proposed).

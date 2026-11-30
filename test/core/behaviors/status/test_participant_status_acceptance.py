@@ -88,6 +88,7 @@ from vultron.core.use_cases.received.status import (
     AddParticipantStatusToParticipantReceivedUseCase,
 )
 from vultron.enums.roles import CVDRole
+from vultron.wire.as2 import signing
 from vultron.wire.as2.factories import (
     add_log_entry_activity,
     add_status_to_participant_activity,
@@ -402,20 +403,24 @@ class TestAcceptedStatusIsRecordedAsSent:
         assert "vfState" not in snap
         assert "caseStatus" not in snap
 
-    @pytest.mark.spec("CM-35-004")
-    def test_an_omitted_tracking_id_list_is_recorded_as_the_previous_set(
+    @pytest.mark.spec("RSH-09-010")
+    @pytest.mark.spec("CLP-07-011")
+    def test_an_omitted_tracking_id_list_is_recorded_as_received(
         self, store_for, make_payload
     ):
-        """The one fill RSH-09-010 allows: a received status with no
-        ``trackingIds`` is recorded, and ledgered, with the previous set."""
-        tracking_ids = [{"value": "SEC-1234", "tracker": "PSIRT"}]
+        """A received status with no ``trackingIds`` is stored and ledgered
+        exactly as sent, so its sender's proof still verifies (SIG-04-002).
+
+        The CASE_MANAGER fills nothing in: the received-claim carry-over of
+        the previous set is #6654's (ADR-0215, proposed), so until then the
+        stored status holds no tracking IDs."""
         current = make(
             as_ParticipantStatus,
             id_=f"{PARTICIPANT_ID}/statuses/current-tracked",
             context=CASE_ID,
             rm=RmDimension(state=RM.ACCEPTED),
             vf=VfDimension(state=CS_vf.Vf),
-            tracking_ids=tracking_ids,
+            tracking_ids=[{"value": "SEC-1234", "tracker": "PSIRT"}],
         )
         asserted = _asserted_status(RM.ACCEPTED, CS_vf.VF, None)
         dl = store_for(CASE_MANAGER_ID)
@@ -432,19 +437,15 @@ class TestAcceptedStatusIsRecordedAsSent:
 
         latest = _latest_status(dl, PARTICIPANT_ID)
         assert latest.id_ == ASSERTED_STATUS_ID
-        wire = latest.model_dump(by_alias=True, exclude_none=True, mode="json")
-        assert wire["trackingIds"] == tracking_ids
-        assert dl.read(ASSERTED_STATUS_ID) == latest
+        assert latest.tracking_ids == []
         (entry,) = _receipt_entries(dl)
-        snap = entry.payload_snapshot["object"]
-        assert snap["trackingIds"] == tracking_ids
-        # The fill is the one difference from the status sent (RSH-09-010).
-        sent = As2WireRenderAdapter().render(asserted)
-        assert {k: v for k, v in snap.items() if k != "trackingIds"} == {
-            k: v
-            for k, v in sent.items()
-            if k not in ("@context", "trackingIds")
-        }
+        snapshot = entry.payload_snapshot
+        assert "trackingIds" not in snapshot["object"]
+        assert "proof" in snapshot
+        signing.verify(
+            snapshot,
+            signing.seeded_signing_key(ACTOR_ID).public_key_multibase,
+        )
 
     @pytest.mark.spec("CM-35-005")
     @pytest.mark.spec("RSH-09-010")
@@ -1281,11 +1282,11 @@ class TestLedgerApplyCopiesTheStatus:
         wire = latest.model_dump(by_alias=True, exclude_none=True, mode="json")
         assert wire["trackingIds"] == tracking_ids
 
-    @pytest.mark.spec("CM-35-004")
+    @pytest.mark.spec("CM-23-044")
     def test_a_replica_fills_no_tracking_ids_the_entry_omits(self, store_for):
-        """The CASE_MANAGER fills an omission before it commits, so an entry
-        without the key records an empty set, and the replica copies that
-        rather than its own previous set."""
+        """A replica copies the status an entry carries and derives nothing,
+        so an entry without the key records an empty set, not the replica's
+        own previous set (CM-23-016)."""
         dl = store_for(ACTOR_ID)
         current = make(
             as_ParticipantStatus,

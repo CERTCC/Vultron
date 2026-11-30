@@ -333,11 +333,6 @@ class BTBridge(_BridgeSetup, _BridgeExecution):
                 # adjudication that never ticked it, so a previous
                 # execution's anomaly must not survive to be noted again.
                 "rm_transition_anomaly",
-                # Published by ResolveOmittedTrackingIdsNode, read by
-                # CommitCaseLedgerEntryNode and RecordFilledTrackingIdsNode
-                # (CM-35-004).  Keyed on its activity, and restored here, so
-                # no other delivery's commit records this one's fill.
-                "ledger_object_fill",
                 # The executing actor's identity is execution-scoped too, and for
                 # a sharper reason than the ports above.  Every node base in
                 # `helpers/` re-reads `/actor_id` into `self.actor_id` in

@@ -7,9 +7,8 @@ description: >
   CASE_MANAGER-admitted entries, the three authority/address/store questions,
   what belongs in the ledger, one entry per change and one transaction per
   act, the two timestamps, native
-  case-initialization entries, the genesis hash, the one fill of a received
-  snapshot (omitted tracking IDs), and why an unrecorded transition is
-  invisible to every replica.
+  case-initialization entries, the genesis hash, and why an unrecorded transition
+  is invisible to every replica.
 related_specs:
   - specs/architecture.yaml
   - specs/code-style.yaml
@@ -466,11 +465,6 @@ A computable hash still leaves a targeted-DoS gap; the planned fix is in
 - A received entry's `payloadSnapshot` is the received body verbatim, read from
   `VultronEvent.received_body()` (CLP-07-011). Core never inlines, patches or
   rebuilds it; there is no fallback when the event carries no evidence.
-- The one exception is a `LedgerObjectFill`: a status that omits `trackingIds`
-  means "no change", so the CASE_MANAGER sets the previous set on the
-  snapshot's object, and only a key the object lacks (CM-35-004, RSH-09-010).
-  A new omission whose meaning the CASE_MANAGER records needs its own spec
-  exception first; see `LedgerObjectFill.filled` in `ledger_payload.py`.
 - `_validate_canonical_entry` refuses a bare-string `object` only: its type is
   half the signature. Any other slot is recorded as sent, references included
   (CLP-07-006). Do not add a core-side rewrite to satisfy the validator; fix the
