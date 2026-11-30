@@ -38,6 +38,10 @@ from test.support.objects import authored_at, make
 from test.support.received import delivered_body
 from vultron.adapters.outbox_sealed_body import OUTBOUND_DUMP_KWARGS
 from vultron.core.models.ledger_position import LedgerPosition
+from vultron.core.models.vulnerability_item import (
+    VulnerabilityItem,
+    VulnerabilityItemId,
+)
 from vultron.enums.roles import CVDRole
 from vultron.wire.as2 import factories
 from vultron.wire.as2.parser import parse_activity
@@ -157,6 +161,20 @@ def _ownership_offer(author: str) -> as_Activity:
     )
 
 
+def _content_offer() -> as_Activity:
+    return factories.offer_vulnerability_item_to_case_activity(
+        make(
+            VulnerabilityItem,
+            name="Overflow",
+            ids=[VulnerabilityItemId.cve("CVE-2026-0002")],
+        ),
+        target=CASE_ID,
+        actor=AUTHOR,
+        to=[REPLIER],
+        at=authored_at(),
+    )
+
+
 def _report_offer() -> as_Activity:
     return factories.rm_submit_report_activity(
         make(as_VulnerabilityReport, name="Report", attributed_to=AUTHOR),
@@ -247,6 +265,14 @@ _EMBEDDERS: dict[
     "undo_case_ownership_transfer_activity": (
         lambda: _ownership_offer(REPLIER),
         _reply("undo_case_ownership_transfer_activity"),
+    ),
+    "accept_case_content_offer_activity": (
+        _content_offer,
+        _reply("accept_case_content_offer_activity"),
+    ),
+    "reject_case_content_offer_activity": (
+        _content_offer,
+        _reply("reject_case_content_offer_activity"),
     ),
     "rm_read_report_activity": (
         _report_offer,
