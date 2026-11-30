@@ -332,7 +332,11 @@ def test_a_held_record_holds_the_body_and_no_rows_staged_from_it(dl):
     stored = dl.read(ReceivedActivityRecord.build_id(ACTIVITY_ID))
     assert isinstance(stored, ReceivedActivityRecord)
     assert stored.replay_owed
-    assert stored.replay_rows_json == "[]"
+    assert "replay_rows_json" not in type(stored).model_fields
+    with pytest.raises(ValidationError):
+        ReceivedActivityRecord.model_validate(
+            {**stored.model_dump(), "replay_rows_json": "[]"}
+        )
 
 
 # --------------------------------------------------------------------------

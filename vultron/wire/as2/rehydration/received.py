@@ -45,14 +45,26 @@ logger = logging.getLogger(__name__)
 __all__ = ["resolve_received_references"]
 
 
-def _resolve_object_slots(owner: BaseModel, dl: DataLayer, depth: int) -> None:
+def _actor_id(activity: as_Activity) -> str | None:
+    actor = activity.actor
+    if actor is None:
+        return None
+    found = actor if isinstance(actor, str) else getattr(actor, "id_", None)
+    return found if isinstance(found, str) and found else None
+
+
+def _resolve_object_slots(
+    owner: BaseModel, dl: DataLayer, depth: int, sender_id: str | None
+) -> None:
     """Resolve the reference in *owner*'s ``object_``, in place, recursively.
 
     A bare id or a typed reference is resolved as :func:`rehydrate` resolves
     a nested ``object_``: from the receiver's store, or left as the bare id
-    no pattern's ``object_`` accepts (SE-01-006, MV-10-011).  An inline
-    object is walked into, never cast or replaced, so its own ``object_``
-    is resolved the same way.
+    no pattern's ``object_`` accepts (SE-01-006, MV-10-011).  An embedded
+    activity its sender *sender_id* did not perform is a reference too: a
+    sender speaks only for its own acts, so its inline copy is read as its
+    id and none of its fields are read (ADR-0221).  Any other inline object
+    is the sender's content: walked into, never cast or replaced.
     """
     if depth > MAX_REHYDRATION_DEPTH:
         raise RecursionError(
@@ -61,11 +73,21 @@ def _resolve_object_slots(owner: BaseModel, dl: DataLayer, depth: int) -> None:
     nested = getattr(owner, "object_", None)
     if nested is None:
         return
+    if isinstance(nested, as_Activity) and _actor_id(nested) != sender_id:
+        logger.debug(
+            "Embedded activity %s was performed by %s, not by the sender %s;"
+            " reading it as a reference (ADR-0221).",
+            nested.id_,
+            _actor_id(nested),
+            sender_id,
+        )
+        object.__setattr__(owner, "object_", nested.id_)
+        nested = nested.id_
     if isinstance(nested, (str, as_TypedReference)):
         _rehydrate_nested_object_field(cast(as_Object, owner), dl, depth)
         return
     if isinstance(nested, BaseModel):
-        _resolve_object_slots(nested, dl, depth + 1)
+        _resolve_object_slots(nested, dl, depth + 1, sender_id)
 
 
 def resolve_received_references(
@@ -98,5 +120,5 @@ def resolve_received_references(
             f"hydrating received activity {activity.id_!r} returned a"
             f" {type(hydrated).__name__}, not an activity"
         )
-    _resolve_object_slots(hydrated, dl, depth=0)
+    _resolve_object_slots(hydrated, dl, 0, _actor_id(activity))
     return hydrated
