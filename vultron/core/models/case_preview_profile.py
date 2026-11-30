@@ -49,7 +49,7 @@ from pydantic import BaseModel
 from vultron.core.models._helpers import new_object_id
 from vultron.core.models.base import CoreObject
 from vultron.core.models.case.vulnerability_case import VulnerabilityCase
-from vultron.core.models.embargo_event import EmbargoEvent
+from vultron.core.models.case_status import CaseStatus
 from vultron.core.models.preview_object import to_loose
 from vultron.core.models.redacted import Redacted
 from vultron.errors import VultronActivityConstructionError
@@ -171,46 +171,48 @@ def _preview_id(_case: VulnerabilityCase) -> object:
     return new_object_id()
 
 
-def _preview_type(_case: VulnerabilityCase) -> object:
+def preview_type(_case: VulnerabilityCase) -> object:
     """The preview's own type, the case's defined preview (MV-10-012)."""
     return "CasePreview"
 
 
-def _current_status(case: VulnerabilityCase) -> object:
-    """The case's statuses reduced to the current one, whole (CM-17-013).
+def held_current_status(case: VulnerabilityCase) -> CaseStatus:
+    """The case's current status, held as an object (CM-17-013).
 
     Raises:
         VultronActivityConstructionError: When the case holds no status
             object to show, only ids.
     """
     try:
-        current = case.current_status
+        return case.current_status
     except ValueError as exc:
         raise VultronActivityConstructionError(
             f"case {case.id_!r} holds no case status to show its current one"
             " (CM-17-013)"
         ) from exc
-    return [to_loose(current)]
+
+
+def current_status(case: VulnerabilityCase) -> object:
+    """The case's statuses reduced to the current one, whole (CM-17-013).
+
+    Raises:
+        VultronActivityConstructionError: When the case holds no status
+            object to show, only ids.
+    """
+    return [to_loose(held_current_status(case))]
 
 
 def _in_force_embargo(case: VulnerabilityCase) -> object:
-    """The register reduced to the in-force entry, whole (CM-17-011).
+    """The register reduced to the in-force embargo, whole (CM-17-011).
 
-    Raises:
-        VultronActivityConstructionError: When the entry names its embargo
-            by id alone: the preview carries the embargo whole, and the
-            invitee has no way to read the terms by id (CM-17-024).
+    The register holds each embargo whole (ADR-0202), so the preview carries
+    its terms and status and the invitee need not read them by id
+    (CM-17-024).
     """
-    entry = case.active_register_entry
-    if entry is None:
+    embargo = case.active_embargo
+    if embargo is None:
         return None
-    if not isinstance(entry.embargo, EmbargoEvent):
-        raise VultronActivityConstructionError(
-            f"case {case.id_!r} has embargo {entry.embargo!r} in force but"
-            " holds only its id, so the preview cannot carry it whole"
-            " (CM-17-011, CM-17-024)"
-        )
-    return [to_loose(entry)]
+    return [to_loose(embargo)]
 
 
 def _item_ids(case: VulnerabilityCase) -> object:
@@ -278,7 +280,7 @@ _NAMED_ROWS: dict[str, PreviewFieldRule] = {
     "type_": PreviewFieldRule(
         permitted=frozenset({_OP.SUBSTITUTE}),
         chosen=_OP.SUBSTITUTE,
-        substitution=_preview_type,
+        substitution=preview_type,
         reason="the preview's type is CasePreview (MV-10-012)",
     ),
     # The JSON-LD context is not content.
@@ -295,7 +297,7 @@ _NAMED_ROWS: dict[str, PreviewFieldRule] = {
         reason="nobody joins a case without knowing who runs it",
     ),
     "case_statuses": _shown_in_force(
-        _current_status,
+        current_status,
         "the invitee needs the EM state while an embargo is in force"
         " (CM-17-013)",
     ),
@@ -434,5 +436,8 @@ __all__ = [
     "PreviewFieldRule",
     "PreviewOperation",
     "Substitution",
+    "current_status",
     "cut_case",
+    "held_current_status",
+    "preview_type",
 ]

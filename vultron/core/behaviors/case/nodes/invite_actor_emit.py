@@ -59,7 +59,7 @@ def build_stub_invite(
     actor_id: str,
     case_id: str,
     invitee_id: str,
-    roles: list[str] | None,
+    offered_roles: list[str] | None,
     authorship: DelegatedAuthorship | None = None,
     in_reply_to: str | None = None,
     actor_config: ActorConfig | None = None,
@@ -100,7 +100,7 @@ def build_stub_invite(
     # embargo Invite (CM-11-014, CM-28-012, ASK-03-004); the cap is the end of
     # the embargo the stub carries, when it carries one.
     stamp = stamp_rsvp_deadline(
-        current_preview_embargo_end(datalayer, case), at, actor_config
+        current_preview_embargo_end(case), at, actor_config
     )
     # ``None`` is the manager's own invitation; otherwise the participant who
     # asked for it is the attributed author (PCR-08-007, CM-24-005), and a
@@ -113,7 +113,7 @@ def build_stub_invite(
         to=[invitee_id],
         id_=activity_id,
         attributed_to=authorship.attributed_to if authorship else None,
-        roles=roles,
+        roles=offered_roles,
         case=case,
         rsvp_deadline=stamp.rsvp_deadline,
         in_reply_to=in_reply_to or named_request,
@@ -243,7 +243,7 @@ class _StubInviteEmitBase(_EmitSingleActivityBase):
             actor_id=self.actor_id,
             case_id=self.case_id,
             invitee_id=self._invitee(),
-            roles=roles,
+            offered_roles=roles,
             authorship=self._authorship(),
             in_reply_to=self._in_reply_to_id(),
             actor_config=self._actor_config,

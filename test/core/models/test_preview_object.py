@@ -47,7 +47,7 @@ from vultron.core.models.case_reference import CaseReference, CaseReferenceLink
 from vultron.core.models.case_status import CaseStatus
 from vultron.core.models.dimensions import EmDimension
 from vultron.core.models.embargo_event import EmbargoEvent
-from vultron.core.models.embargo_register import EmbargoRegisterEntry
+from vultron.core.models.embargo_termination import EmbargoTermination
 from vultron.core.models.preview_object import (
     PreviewObject,
     PreviewValue,
@@ -76,7 +76,7 @@ OMIT_ONLY = {
 
 @pytest.mark.parametrize(
     "full",
-    [VulnerabilityItem, CaseParticipant, CaseStatus, EmbargoRegisterEntry],
+    [VulnerabilityItem, CaseParticipant, CaseStatus, EmbargoTermination],
 )
 def test_a_loose_form_has_every_field_of_its_class_under_its_names(
     full: type[BaseModel],
@@ -115,7 +115,7 @@ def test_each_class_has_one_loose_form() -> None:
 
 def test_a_loose_form_derives_from_the_base_its_kind_takes() -> None:
     assert issubclass(loose_form(VulnerabilityItem), PreviewObject)
-    assert issubclass(loose_form(EmbargoRegisterEntry), PreviewValue)
+    assert issubclass(loose_form(EmbargoTermination), PreviewValue)
 
 
 def test_a_loose_form_names_its_full_class() -> None:
@@ -247,12 +247,25 @@ def test_the_profile_names_the_known_bookkeeping_as_omit_only() -> None:
     } == OMIT_ONLY
 
 
+#: The one preview field that is not a case field: the ledger list a
+#: preview cut for a projection carries (ADR-0219).
+NON_CASE_FIELDS = {"ledger_entries"}
+#: The case bookkeeping an invitation omits and a projection shows: the
+#: snapshot it is a cut of (ADR-0219).  The preview declares it, and an
+#: invitation preview that carries it is faulted (CM-17-025).
+PROJECTION_BOOKKEEPING = {"ledger_position"}
+
+
 @pytest.mark.spec("MV-12-001")
 def test_every_preview_field_is_a_case_field() -> None:
-    """The preview carries no field of its own: the embargo in force travels
-    as the case's ``embargoRegister`` and the status as its ``caseStatuses``,
-    so no ``activeEmbargo`` or ``caseStatus`` remains (ADR-0217)."""
-    assert set(CasePreview.model_fields) <= set(VulnerabilityCase.model_fields)
+    """The preview carries no field of its own but the ledger list: the
+    embargo in force travels as the case's ``embargoRegister`` and the
+    status as its ``caseStatuses``, so no ``activeEmbargo`` or
+    ``caseStatus`` remains (ADR-0217, ADR-0219)."""
+    assert set(CasePreview.model_fields) - NON_CASE_FIELDS <= set(
+        VulnerabilityCase.model_fields
+    )
+    assert set(CasePreview.model_fields) >= NON_CASE_FIELDS
     assert not {"active_embargo", "case_status"} & set(
         CasePreview.model_fields
     )
@@ -262,12 +275,15 @@ def test_every_preview_field_is_a_case_field() -> None:
 def test_every_case_field_is_a_preview_field_or_an_omit_only_row() -> None:
     """A case field is shown in the preview's field of the same name, or it
     is a profile row that permits only omit, which the preview does not
-    declare, so a received one is set aside (MV-11-003).  A new case field
-    fails here until it is classified."""
+    declare, so a received one is set aside (MV-11-003), unless a projection
+    shows it.  A new case field fails here until it is classified."""
     case_fields = set(VulnerabilityCase.model_fields)
+    hidden = OMIT_ONLY - PROJECTION_BOOKKEEPING
 
-    assert case_fields - OMIT_ONLY == set(CasePreview.model_fields)
-    assert case_fields >= OMIT_ONLY
+    assert case_fields - hidden == (
+        set(CasePreview.model_fields) - NON_CASE_FIELDS
+    )
+    assert case_fields >= OMIT_ONLY >= PROJECTION_BOOKKEEPING
 
 
 #: The case fields of the preview a marker may not stand in: the preview's
@@ -278,7 +294,11 @@ _NOT_WITHHELD = {"id_", "type_", "summary", "context_"}
 @pytest.mark.spec("MV-12-001")
 @pytest.mark.parametrize(
     "field",
-    sorted(set(VulnerabilityCase.model_fields) - OMIT_ONLY - _NOT_WITHHELD),
+    sorted(
+        (set(VulnerabilityCase.model_fields) - OMIT_ONLY - _NOT_WITHHELD)
+        | PROJECTION_BOOKKEEPING
+        | NON_CASE_FIELDS
+    ),
 )
 def test_every_case_field_of_the_preview_holds_a_marker(field: str) -> None:
     preview = CasePreview.model_validate(
@@ -296,10 +316,10 @@ def test_the_preview_identity_and_summary_hold_no_marker(field: str) -> None:
         CasePreview.model_validate(data)
 
 
-def _in_force(embargo: object) -> PreviewValue:
-    """A preview's register entry for *embargo*, in force."""
-    return loose_form(EmbargoRegisterEntry).model_validate(
-        {"embargo": embargo, "status": "ACTIVE"}
+def _shown(status: str, **fields: object) -> PreviewObject:
+    """A preview's registered embargo, showing *status* (ADR-0202)."""
+    return loose_form(EmbargoEvent).model_validate(
+        {"status": status, **fields}
     )
 
 
@@ -326,31 +346,19 @@ def test_the_preview_status_and_embargo_readers_skip_a_marker(
     assert preview_embargo_id(preview) is None
 
 
-def test_the_preview_embargo_reader_reads_an_id_or_a_shown_embargo() -> None:
-    embargo_form = loose_form(EmbargoEvent)
-    by_id = CasePreview(
-        summary="a case", embargo_register=[_in_force("urn:uuid:e1")]
-    )
+def test_the_preview_embargo_reader_reads_the_shown_active_embargo() -> None:
     shown = CasePreview(
         summary="a case",
-        embargo_register=[
-            _in_force(embargo_form.model_validate({"id": "urn:uuid:e2"}))
-        ],
+        embargo_register=[_shown("ACTIVE", id="urn:uuid:e2")],
     )
     without_id = CasePreview(
-        summary="a case",
-        embargo_register=[_in_force(embargo_form.model_validate({}))],
+        summary="a case", embargo_register=[_shown("ACTIVE")]
     )
     proposed_only = CasePreview(
         summary="a case",
-        embargo_register=[
-            loose_form(EmbargoRegisterEntry).model_validate(
-                {"embargo": "urn:uuid:e3", "status": "PROPOSED"}
-            )
-        ],
+        embargo_register=[_shown("PROPOSED", id="urn:uuid:e3")],
     )
 
-    assert preview_embargo_id(by_id) == "urn:uuid:e1"
     assert preview_embargo_id(shown) == "urn:uuid:e2"
     assert preview_embargo_id(without_id) is None
     assert preview_embargo_id(proposed_only) is None
