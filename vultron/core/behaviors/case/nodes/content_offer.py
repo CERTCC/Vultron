@@ -60,6 +60,7 @@ from vultron.core.ports.case_outbox import CaseOutboxPersistence
 from vultron.core.ports.trigger_activity import TriggerActivityPort
 from vultron.core.services.case_content import (
     attach_case_content,
+    replace_listed_item,
 )
 from vultron.core.services.case_content_offer import (
     RecordedContentOffer,
@@ -280,7 +281,7 @@ class ApplyAdmittedCaseContentNode(
     - An ``Update`` is recorded as the CASE_MANAGER's own ``Update`` of the
       revised item: the held item with the fields the update supplies
       merged in (CM-34-007, CM-34-011).  The revised item then replaces the
-      held one, as a replica copies it.
+      held one, inline or by id as the case lists it, as a replica copies it.
 
     A failed commit raises, so the enclosing act rolls back and the case is
     left as it was.
@@ -329,14 +330,15 @@ class ApplyAdmittedCaseContentNode(
             activity_blob=blob,
             semantic_type=offer.kind.change.value,
         )
+        # Read after the commit, which moved the case's ledger position, so
+        # a save of the case keeps it (SYNC-16-005).
+        case, failure = self._require_case(self.case_id)
+        if failure is not None:
+            return failure  # Regime 1 (ADR-0087)
         if offer.kind.updates:
-            dl.save(revised)
+            # Inline or by id, as the case lists it (CM-34-007).
+            replace_listed_item(dl, case, revised)
         else:
-            # Read after the commit, which moved the case's ledger position,
-            # so the save keeps it (SYNC-16-005).
-            case, failure = self._require_case(self.case_id)
-            if failure is not None:
-                return failure  # Regime 1 (ADR-0087)
             self._list_record(dl, case, offer, record)
         self.logger.info(
             "%s: %s %s '%s' on case '%s' from offer '%s' (CM-34-005)",

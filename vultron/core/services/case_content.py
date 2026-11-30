@@ -18,7 +18,10 @@
 The one apply of an ``Add`` that brings a record into one of the case's
 lists (CLP-07-021): the CASE_MANAGER's, once it has committed the ``Add`` of
 an admitted offer (CM-34-005), and a replica's, as it copies the same entry
-from the ledger (CM-23-044).
+from the ledger (CM-23-044).  Also the one read and the one replace of an
+item a case lists, whichever way it lists it: by id, with the item a record
+of its own, or inline, as a replica seeded from an ``Announce`` holds its
+case's items (CM-34-002, CM-34-007).
 """
 
 from vultron.core.models._helpers import _as_id
@@ -58,4 +61,51 @@ def attach_case_content(
     return True
 
 
-__all__ = ["attach_case_content", "case_lists"]
+def listed_item(
+    dl: CasePersistence, case: VulnerabilityCase, item_id: str
+) -> VulnerabilityItem | None:
+    """The item *case* lists under *item_id*, or ``None`` if it lists none.
+
+    An inline entry is the item itself; an entry by id is the item the store
+    holds under it.  An id whose stored object is no item lists none.
+    """
+    for entry in case.vulnerability_items:
+        if _as_id(entry) != item_id:
+            continue
+        held = entry if isinstance(entry, VulnerabilityItem) else None
+        if held is None:
+            stored = dl.read(item_id)
+            held = stored if isinstance(stored, VulnerabilityItem) else None
+        return held
+    return None
+
+
+def replace_listed_item(
+    dl: CasePersistence, case: VulnerabilityCase, item: VulnerabilityItem
+) -> bool:
+    """Replace the item *case* lists under *item*'s id; ``True`` if it did.
+
+    An inline entry is replaced in the case's list and the case saved, so
+    the case and its copy agree; an entry by id has its record saved.
+    """
+    entries = list(case.vulnerability_items)
+    for index, entry in enumerate(entries):
+        if _as_id(entry) != item.id_:
+            continue
+        if isinstance(entry, VulnerabilityItem):
+            entries[index] = item
+            # Assigned, not edited in place, so the case validates the list.
+            case.vulnerability_items = entries
+            dl.save(case)
+        else:
+            dl.save(item)
+        return True
+    return False
+
+
+__all__ = [
+    "attach_case_content",
+    "case_lists",
+    "listed_item",
+    "replace_listed_item",
+]

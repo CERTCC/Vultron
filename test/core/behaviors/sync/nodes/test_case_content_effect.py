@@ -344,3 +344,28 @@ def test_an_update_entry_for_a_replica_without_the_case_skips(
 
     assert result.status == Status.SUCCESS, result.feedback_message
     assert datalayer.read(ITEM_ID) is None
+
+
+@pytest.mark.spec("CM-23-016")
+def test_an_update_entry_revises_an_item_the_replica_holds_inline(
+    datalayer, bridge, replica
+):
+    """An Announce seeded the case with its item inline: the inline copy is
+    the one replaced, so the case and its item agree."""
+    replica.vulnerability_items = [
+        VulnerabilityItem.model_validate(
+            {k: v for k, v in _ITEM.items() if k != "type"}
+        )
+    ]
+    datalayer.save(replica)
+
+    result = _run(
+        bridge,
+        ApplyVulnerabilityItemUpdateFromLedgerNode,
+        _update_entry(_REVISED),
+    )
+
+    assert result.status == Status.SUCCESS, result.feedback_message
+    (entry,) = _listed(datalayer, "vulnerability_items")
+    assert isinstance(entry, VulnerabilityItem)
+    assert entry.name == "Use after free"

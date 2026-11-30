@@ -22,7 +22,7 @@ decides nothing (CM-23-016, CM-23-044).  The merge an update states is the
 CASE_MANAGER's to make (CM-34-011); the replica stores its result.
 """
 
-from typing import ClassVar, Literal
+from typing import ClassVar, Literal, cast
 
 from py_trees.common import Status
 from pydantic import ValidationError
@@ -38,7 +38,7 @@ from vultron.core.models.events.base import MessageSemantics
 from vultron.core.models.vulnerability_item import VulnerabilityItem
 from vultron.core.services.case_content import (
     attach_case_content,
-    case_lists,
+    replace_listed_item,
 )
 
 
@@ -168,8 +168,9 @@ class ApplyVulnerabilityItemUpdateFromLedgerNode(
 ):
     """Store the revised item an ``update_vulnerability_item`` entry carries.
 
-    The carried item replaces the replica's copy, as the CASE_MANAGER stored
-    it (CM-23-016, CM-34-005); applying the entry again stores the same
+    The carried item replaces the replica's copy, inline in its case or a
+    record of its own, as the CASE_MANAGER stored it (CM-23-016, CM-34-005);
+    applying the entry again stores the same
     item, so a replay changes nothing.  Lenient on a replica that holds no
     copy of the case (Regime 2, ADR-0087), or whose case does not list the
     item, which it then learns from the item's own ``Add`` entry: both are
@@ -188,7 +189,10 @@ class ApplyVulnerabilityItemUpdateFromLedgerNode(
     ) -> None:
         """Replace the replica's copy of the item *case* lists."""
         assert self.datalayer is not None
-        if not case_lists(case, self.FIELD, record.id_):
+        # Inline, as an Announce seeded it, or by id (CM-23-016).
+        if not replace_listed_item(
+            self.datalayer, case, cast(VulnerabilityItem, record)
+        ):
             self.logger.warning(
                 "%s: case '%s' does not list vulnerability item '%s' —"
                 " skipping the update (non-fatal)",
@@ -197,7 +201,6 @@ class ApplyVulnerabilityItemUpdateFromLedgerNode(
                 record.id_,
             )
             return
-        self.datalayer.save(record)
         self.logger.info(
             "%s: stored vulnerability item '%s' of case '%s' as the entry"
             " carries it (CM-34-005)",

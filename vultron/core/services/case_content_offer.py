@@ -39,7 +39,7 @@ from vultron.core.models.case_reference import CaseReference
 from vultron.core.models.vulnerability_item import VulnerabilityItem
 from vultron.core.models.wire_keys import wire_key
 from vultron.core.ports.case_persistence import CasePersistence
-from vultron.core.services.case_content import case_lists
+from vultron.core.services.case_content import case_lists, listed_item
 from vultron.core.services.vulnerability_item_update import (
     item_update_changes,
 )
@@ -66,8 +66,8 @@ class RecordedContentOffer:
         case_id: The case the offer is about.
         offerer_id: The participant that sent it.
         kind: What kind of content it offers.
-        record_id: The id of the item or reference the offered ``Add``
-            carries.
+        record_id: The id of the item or reference the offered ``Add`` or
+            ``Update`` carries.
         answer: The CASE_MANAGER's ``Accept`` or ``Reject`` entry for it, or
             ``None`` while the offer is open.
     """
@@ -115,8 +115,7 @@ def recorded_content_offer(
         (
             entry
             for entry in entries
-            if entry.semantic_type in kind.answers
-            and _as_id(entry.payload_snapshot.get(_IN_REPLY_TO)) == offer_id
+            if _answers_offer(entry, kind.answers, offer_id)
         ),
         None,
     )
@@ -139,15 +138,24 @@ def offer_is_answered(
     offer has nothing left to decide; one the ledger does not hold, or
     holds unanswered, is still open.
     """
-    answers = {
+    answers = frozenset(
         answer
         for kind in CASE_CONTENT_OFFER_KINDS.values()
         for answer in kind.answers
-    }
+    )
     return any(
+        _answers_offer(entry, answers, offer_id)
+        for entry in recorded_entries_for_case(case_id=case_id, dl=dl)
+    )
+
+
+def _answers_offer(
+    entry: CaseLedgerEntry, answers: frozenset[str], offer_id: str
+) -> bool:
+    """Whether *entry* is one of *answers*, replying to *offer_id*."""
+    return (
         entry.semantic_type in answers
         and _as_id(entry.payload_snapshot.get(_IN_REPLY_TO)) == offer_id
-        for entry in recorded_entries_for_case(case_id=case_id, dl=dl)
     )
 
 
@@ -243,11 +251,10 @@ def holds_item(
 ) -> bool:
     """Whether *case* holds the vulnerability item update *offer* changes.
 
-    The case must list the item and the store hold it as an item (CM-34-008).
+    The case must list the item, inline or by the id of an item the store
+    holds (CM-34-008, :func:`listed_item`).
     """
-    return case_lists(
-        case, offer.kind.list_field, offer.record_id
-    ) and isinstance(dl.read(offer.record_id), VulnerabilityItem)
+    return listed_item(dl, case, offer.record_id) is not None
 
 
 def held_item(
@@ -257,16 +264,15 @@ def held_item(
 ) -> VulnerabilityItem:
     """The vulnerability item *offer* updates, as *case* holds it (CM-34-008).
 
-    An update needs an item to change: one the case does not list, or that
-    the store does not hold as an item, would be created by a path meant
-    only for changes.
+    An update needs an item to change: one the case does not list would be
+    created by a path meant only for changes.
 
     Raises:
         VultronInvalidStateTransitionError: The case does not hold the item
             (:func:`holds_item`).
     """
-    held = dl.read(offer.record_id) if holds_item(dl, case, offer) else None
-    if not isinstance(held, VulnerabilityItem):
+    held = listed_item(dl, case, offer.record_id)
+    if held is None:
         raise VultronInvalidStateTransitionError(
             f"case '{offer.case_id}' holds no vulnerability item"
             f" '{offer.record_id}' for update offer '{offer.offer_id}'"

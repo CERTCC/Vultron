@@ -45,8 +45,10 @@ from test.support.content_offer import (
     held_item,
     item_update,
     listed,
+    listed_items,
     ports,
     seed_held_item,
+    seed_inline_item,
     semantic_types,
     store,
     stored_item,
@@ -60,6 +62,7 @@ from vultron.adapters.driven.trigger_activity_adapter import (
 from vultron.core.models.use_case_result import HandlerDisposition
 from vultron.core.models.vulnerability_item import (
     NoteCategory,
+    VulnerabilityItem,
     VulnerabilityItemNote,
 )
 from vultron.core.use_cases.received.case import (
@@ -67,6 +70,8 @@ from vultron.core.use_cases.received.case import (
     RejectVulnerabilityItemUpdateOfferReceivedUseCase,
 )
 from vultron.errors import (
+    VultronBTInternalError,
+    VultronError,
     VultronInvalidStateTransitionError,
     VultronNotFoundError,
 )
@@ -441,7 +446,9 @@ def _fail(*args: object, **kwargs: object) -> Any:
     "method", ["record_vulnerability_item_updated", "save"]
 )
 def test_a_failed_update_step_takes_the_accept_back_and_a_retry_sends_one(
-    method: str, monkeypatch: pytest.MonkeyPatch
+    method: str,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
 ):
     """Admission is one act: before the change commits, or as the revised
     item is saved after it, a failure keeps no Accept and no change."""
@@ -461,8 +468,10 @@ def test_a_failed_update_step_takes_the_accept_back_and_a_retry_sends_one(
             patched.setattr(dl, "save", _save)
         else:
             patched.setattr(TriggerActivityAdapter, method, _fail)
-        with pytest.raises(Exception):  # noqa: B017 - any failure rolls back
+        with pytest.raises(VultronError) as raised:
             decide(dl, offer.id_, admit=True)
+    # The injected failure, logged by the bridge, is what failed the act.
+    assert "failed" in str(raised.value) or "failed" in caplog.text
     assert answers(dl) == []
     assert semantic_types(dl) == [_K.offer_type]
     assert stored_item(dl).ids == [HELD_ID]
@@ -477,3 +486,51 @@ def test_a_failed_update_step_takes_the_accept_back_and_a_retry_sends_one(
         _K.change_type,
     ]
     assert stored_item(dl).ids == [HELD_ID, CVE_ID]
+
+
+# ---------------------------------------------------------------------------
+# An item the case lists inline, as an Announce seeds a replica's case
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.spec("CM-34-008")
+def test_an_item_the_case_lists_inline_is_held_and_its_update_admitted():
+    """Held inline, with no record of its own: the update is admitted and
+    the case's inline copy is the one revised."""
+    dl = store(CASE_MANAGER_ID)
+    seed_inline_item(dl)
+    offer = update_offer_of(item_update(ids=[CVE_ID]))
+    deliver(dl, _K, offer)
+
+    decide(dl, offer.id_, admit=True)
+
+    assert semantic_types(dl)[-1] == _K.change_type
+    (entry,) = listed_items(dl)
+    assert isinstance(entry, VulnerabilityItem)
+    assert entry.ids == [HELD_ID, CVE_ID]
+
+
+# ---------------------------------------------------------------------------
+# A decline whose Reject fails fails the run, never falls through to a hold
+# ---------------------------------------------------------------------------
+
+
+def test_a_decline_whose_reject_fails_does_not_hold_the_offer(
+    monkeypatch: pytest.MonkeyPatch,
+):
+    """The decline arm is a refusal arm: its failure fails the tree, so the
+    offer is neither held unanswered nor admitted."""
+    dl = store(CASE_MANAGER_ID)
+    monkeypatch.setattr(
+        TriggerActivityAdapter, "emit_reject_case_content_offer", _fail
+    )
+
+    offer = update_offer_of(
+        item_update(f"{CASE_ID}/items/unknown", ids=[CVE_ID])
+    )
+
+    with pytest.raises(VultronBTInternalError, match="refusal failed"):
+        deliver(dl, _K, offer)
+
+    assert answers(dl) == []
+    assert semantic_types(dl) == []

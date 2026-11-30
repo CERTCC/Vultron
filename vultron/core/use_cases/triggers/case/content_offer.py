@@ -64,7 +64,7 @@ from vultron.core.models.case_reference import CaseReference
 from vultron.core.models.vulnerability_item import VulnerabilityItem
 from vultron.core.participants.recipients import may_act_on_case
 from vultron.core.participants.role_predicate import has_role
-from vultron.core.services.case_content import case_lists
+from vultron.core.services.case_content import listed_item
 from vultron.core.services.case_content_offer import (
     RecordedContentOffer,
     recorded_content_offer,
@@ -243,10 +243,8 @@ class SvcOfferVulnerabilityItemUpdateUseCase(_SvcOfferCaseContentBase):
         request = cast(
             OfferVulnerabilityItemUpdateTriggerRequest, self._request
         )
-        held = self._dl.read(request.item_id)
-        if not case_lists(
-            case, "vulnerability_items", request.item_id
-        ) or not isinstance(held, VulnerabilityItem):
+        held = listed_item(self._dl, case, request.item_id)
+        if held is None:
             raise VultronValidationError(
                 f"case '{self._case_id}' holds no vulnerability item"
                 f" '{request.item_id}' to update (CM-34-008)"

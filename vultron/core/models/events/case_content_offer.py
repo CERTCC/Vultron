@@ -34,8 +34,10 @@ from vultron.core.models.events.base import (
 class _CaseContentOfferReceivedEvent(LedgerPositionedEvent):
     """The CASE_MANAGER received a participant's offer of case content.
 
-    The offer's ``object`` is the ``Add`` the participant proposes, so the
-    offered record is the inner object and the case the ``Add``'s target.
+    The offer's ``object`` is the act the participant proposes, so the
+    offered record is the inner object.  For an ``Add`` the case is the
+    ``Add``'s target; a subclass whose act has no target reads the case
+    from elsewhere (:class:`OfferVulnerabilityItemUpdateReceivedEvent`).
     """
 
     activity: VultronActivity  # pyright: ignore[reportGeneralTypeIssues]

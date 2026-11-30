@@ -37,6 +37,7 @@ from test.support.content_offer import (
     ports,
     run_offer_trigger,
     seed_held_item,
+    seed_inline_item,
     semantic_types,
     store,
     stored_item,
@@ -46,14 +47,17 @@ from test.support.objects import make
 from vultron.adapters.driven.clock import SystemClock
 from vultron.core.models.actor import VultronOrganization
 from vultron.core.use_cases.triggers.case import (
+    SvcAcceptCaseContentOfferUseCase,
     SvcOfferVulnerabilityItemUpdateUseCase,
 )
 from vultron.core.use_cases.triggers.requests import (
+    AcceptCaseContentOfferTriggerRequest,
     OfferVulnerabilityItemUpdateTriggerRequest,
 )
 from vultron.errors import (
     VultronInvalidStateTransitionError,
     VultronValidationError,
+    VultronWiringError,
 )
 
 
@@ -171,3 +175,41 @@ def test_the_case_manager_cannot_admit_an_update_the_item_now_reflects():
     decide(dl, second.id_, admit=False)
 
     assert semantic_types(dl)[-1] == ITEM_UPDATE.reject_type
+
+
+@pytest.mark.spec("CM-34-002")
+def test_a_replica_that_holds_the_item_inline_can_offer_an_update():
+    """An Announce seeds a replica's case with its items inline and no
+    record of their own: the item is held all the same."""
+    dl = store(OFFERER_ID)
+    seed_inline_item(dl)
+
+    run_offer_trigger(dl, ITEM_UPDATE, OFFERER_ID)
+
+    (offer,) = queued_bodies(dl)
+    assert offer["object"]["object"]["id"] == HELD_ITEM_ID
+
+
+def test_the_accept_trigger_without_a_trigger_port_is_a_wiring_error():
+    """It reads the offer as received through the port before any act."""
+    dl = store(CASE_MANAGER_ID)
+    seed_held_item(dl)
+    offer = update_offer_of()
+    deliver(dl, ITEM_UPDATE, offer)
+    wired = {k: v for k, v in ports(dl).items() if k != "trigger_activity"}
+
+    with pytest.raises(VultronWiringError, match="TriggerActivityPort"):
+        run_in_act(
+            SvcAcceptCaseContentOfferUseCase(
+                dl,
+                AcceptCaseContentOfferTriggerRequest(
+                    actor_id=CASE_MANAGER_ID,
+                    case_id=CASE_ID,
+                    offer_id=offer.id_,
+                ),
+                **wired,
+                clock=SystemClock(),
+            )
+        )
+
+    assert answers(dl) == []

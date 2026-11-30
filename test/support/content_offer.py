@@ -192,6 +192,27 @@ def seed_held_item(dl: SqliteDataLayer) -> VulnerabilityItem:
     return item
 
 
+def seed_inline_item(dl: SqliteDataLayer) -> VulnerabilityItem:
+    """List :func:`held_item` inline on the case, with no record of its own.
+
+    The shape of a replica seeded from an ``Announce``, which keeps the
+    case's items inside the case.
+    """
+    case = dl.read_case(CASE_ID)
+    assert case is not None
+    item = held_item()
+    case.vulnerability_items = [item]
+    dl.save(case)
+    return item
+
+
+def listed_items(dl: SqliteDataLayer) -> list[Any]:
+    """The case's item list as stored: ids, or inline items."""
+    case = dl.read_case(CASE_ID)
+    assert case is not None
+    return list(case.vulnerability_items)
+
+
 def item_update(
     item_id: str = HELD_ITEM_ID, **fields: Any
 ) -> VulnerabilityItem:
@@ -463,7 +484,9 @@ __all__ = [
     "offer_of",
     "ports",
     "run_offer_trigger",
+    "listed_items",
     "seed_held_item",
+    "seed_inline_item",
     "semantic_types",
     "store",
     "stored_item",

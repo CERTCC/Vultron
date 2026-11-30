@@ -34,7 +34,10 @@ import py_trees
 
 from vultron.core.behaviors.act_key_scope import with_act_keys
 from vultron.core.behaviors.act_keys import CASE_ID
-from vultron.core.behaviors.act_transaction import ActTransaction
+from vultron.core.behaviors.act_transaction import (
+    ActTransaction,
+    RefusalActTransaction,
+)
 from vultron.core.behaviors.call_out.bundles.case_content_offer import (
     CASE_CONTENT_OFFER_DETERMINISTIC,
     CaseContentOfferCallOutBundle,
@@ -89,7 +92,7 @@ def admit_case_content_offer_bt(
 
 
 def decline_case_content_offer_bt(
-    reason: str, captured: dict | None = None
+    reason: str, captured: dict | None = None, *, in_selector: bool = False
 ) -> ActTransaction:
     """Decline the content offer ``/offer_id`` names, and change nothing.
 
@@ -101,8 +104,15 @@ def decline_case_content_offer_bt(
         reason: Why the offer is declined.
         captured: Optional dict; ``captured["activity"]`` is set to the
             ``Reject`` sent.
+        in_selector: The decline is an arm of a ``Selector`` whose later
+            arms admit or hold the offer.  It is then a
+            :class:`RefusalActTransaction`, so a decline whose ``Reject``
+            fails fails the tree rather than falling through to them
+            (``notes/bt-pitfalls.md`` § 'A Refusal Arm in a Selector Fails
+            Toward "Admit"').
     """
-    return ActTransaction(
+    transaction = RefusalActTransaction if in_selector else ActTransaction
+    return transaction(
         name="DeclineCaseContentOffer",
         children=[
             EmitRejectCaseContentOfferNode(reason=reason, captured=captured)
@@ -145,7 +155,10 @@ def _declines(
         py_trees.composites.Sequence(
             name=f"{label}{suffix}",
             memory=False,
-            children=[condition, decline_case_content_offer_bt(reason)],
+            children=[
+                condition,
+                decline_case_content_offer_bt(reason, in_selector=True),
+            ],
         )
         for suffix, condition, reason in reasons
     ]
