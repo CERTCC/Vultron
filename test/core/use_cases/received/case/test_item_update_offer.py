@@ -54,6 +54,9 @@ from test.support.content_offer import (
 )
 from test.support.objects import authored_at
 from test.support.received import received_event
+from vultron.adapters.driven.trigger_activity_adapter import (
+    TriggerActivityAdapter,
+)
 from vultron.core.models.use_case_result import HandlerDisposition
 from vultron.core.models.vulnerability_item import (
     NoteCategory,
@@ -429,3 +432,49 @@ def test_the_offerer_archives_the_case_managers_answer_to_its_update(
     assert result.disposition is expected
     assert semantic_types(dl) == []
     assert stored_item(dl).ids == [HELD_ID]
+
+
+def _fail(*args: object, **kwargs: object) -> Any:
+    raise RuntimeError("the change step failed")
+
+
+@pytest.mark.parametrize(
+    "method", ["record_vulnerability_item_updated", "save"]
+)
+def test_a_failed_update_step_takes_the_accept_back_and_a_retry_sends_one(
+    method: str, monkeypatch: pytest.MonkeyPatch
+):
+    """Admission is one act: before the change commits, or as the revised
+    item is saved after it, a failure keeps no Accept and no change."""
+    dl = _held_store()
+    offer = update_offer_of()
+    deliver(dl, _K, offer)
+
+    with monkeypatch.context() as patched:
+        if method == "save":
+            real_save = dl.save
+
+            def _save(obj: Any) -> Any:
+                if getattr(obj, "id_", None) == HELD_ITEM_ID:
+                    raise RuntimeError("the save failed")
+                return real_save(obj)
+
+            patched.setattr(dl, "save", _save)
+        else:
+            patched.setattr(TriggerActivityAdapter, method, _fail)
+        with pytest.raises(Exception):  # noqa: B017 - any failure rolls back
+            decide(dl, offer.id_, admit=True)
+    assert answers(dl) == []
+    assert semantic_types(dl) == [_K.offer_type]
+    assert stored_item(dl).ids == [HELD_ID]
+
+    decide(dl, offer.id_, admit=True)
+
+    (accept,) = answers(dl)
+    assert accept["type"] == "Accept"
+    assert semantic_types(dl) == [
+        _K.offer_type,
+        _K.accept_type,
+        _K.change_type,
+    ]
+    assert stored_item(dl).ids == [HELD_ID, CVE_ID]
