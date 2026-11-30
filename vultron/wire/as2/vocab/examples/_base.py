@@ -245,9 +245,10 @@ _REPORT = as_VulnerabilityReport(
 # The one shared object a hand-pinned id and stamp are not enough for: the
 # ``as_VulnerabilityCase`` constructor builds an initial ``CaseStatus``
 # inline, whose own id it draws (its ``published`` is the case's).  So this single
-# construction runs inside a scope.  It is the only import-time use of
-# ``_example_scope``; see that function on why the id source it installs must
-# not be entered while another thread is minting ids.
+# construction runs inside a scope.  It and the ledger chain ``sync.py``
+# builds are the import-time uses of ``_example_scope``; see that function on
+# why the id source it installs must not be entered while another thread is
+# minting ids.
 with _example_scope("shared-case"):
     _CASE = as_VulnerabilityCase(
         name=f"{_VENDOR.name} Case #{case_number}",

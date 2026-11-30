@@ -18,9 +18,9 @@ The factories do it through one helper, ``factories._held``.  This ratchet
 builds every embedding factory from an act parsed from its signed body and
 checks the embedded JSON is that body, proof included; a factory that
 re-dumped the parsed copy would lose the proof and fail.  A new factory
-taking an activity parameter must be added to :data:`_EMBEDDERS`, so none is
-added unexamined, and only ``_held`` may make a copy's AS2 form its received
-body.
+taking an activity parameter, or reaching a ``_held`` helper from its
+source, must be added to :data:`_EMBEDDERS`, so none is added unexamined,
+and only ``_held`` may make a copy's AS2 form its received body.
 """
 
 import ast
@@ -306,7 +306,16 @@ _EMBEDDERS: dict[
 }
 
 #: Factories that take an activity but embed nothing: they read it.
-_READERS = frozenset({"parse_submit_report_offer"})
+_READERS = frozenset(
+    {
+        "is_ledger_request",
+        "ledger_position_case_ids",
+        "named_case_ids",
+        "object_states_its_own_position",
+        "parse_submit_report_offer",
+        "sender_sequence_case_ids",
+    }
+)
 
 
 def _takes_an_activity(function: Callable[..., Any]) -> bool:
@@ -322,29 +331,67 @@ def _names_an_activity(hint: Any) -> bool:
 
 
 def _activity_factories() -> set[str]:
+    """Every public factory with a parameter typed as an activity."""
     return {
         name
         for name in factories.__all__
-        if name.endswith("_activity")
-        and callable(function := getattr(factories, name))
+        if callable(function := getattr(factories, name))
         and not isinstance(function, type)
         and _takes_an_activity(function)
     }
 
 
+#: The ``factories._held`` helpers that embed an act as sent.
+_HELD_HELPERS = frozenset({"as_answered", "embedded_as_received"})
+
+
+def _held_callers() -> set[str]:
+    """Every public factory that reaches a ``_held`` helper.
+
+    Read from the source, not from names or signatures: a function calls a
+    helper, or calls a function of its own module that does.  So a factory
+    that embeds through ``_held`` is found whatever it is called and
+    whatever it takes, the refusal notice's received body included.
+    """
+    found: set[str] = set()
+    for path, tree in _corpus.all_trees(_FACTORIES_DIR):
+        if path.name == "_held.py":
+            continue
+        calls = {
+            node.name: {
+                name
+                for call in ast.walk(node)
+                if isinstance(call, ast.Call)
+                and (name := _corpus.callee_name(call.func))
+            }
+            for node in ast.iter_child_nodes(tree)
+            if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef)
+        }
+        reaching = set(_HELD_HELPERS)
+        while grown := {
+            name
+            for name, callees in calls.items()
+            if name not in reaching and callees & reaching
+        }:
+            reaching |= grown
+        found |= {name for name in calls if name in reaching}
+    return found & set(factories.__all__)
+
+
 @pytest.mark.spec("SIG-01-004")
 def test_every_embedding_factory_is_checked():
-    """A factory taking an activity is either checked below or reads it."""
-    unchecked = _activity_factories() - set(_EMBEDDERS) - _READERS
-    assert not unchecked, (
-        f"{sorted(unchecked)} take an activity: add each to _EMBEDDERS, so"
-        " the ratchet checks it embeds the act as sent (SIG-01-004)"
+    """A factory that takes an activity or embeds through ``_held`` is
+    checked below, unless it only reads the activity; and every entry below
+    is such a factory, so a renamed or retired one cannot linger."""
+    takers = _activity_factories() | _held_callers()
+    assert takers >= _READERS, f"stale readers: {sorted(_READERS - takers)}"
+    discovered = takers - _READERS
+    assert discovered == set(_EMBEDDERS), (
+        f"unchecked: {sorted(discovered - set(_EMBEDDERS))}; add each to"
+        " _EMBEDDERS, so the ratchet checks it embeds the act as sent"
+        f" (SIG-01-004).  Stale: {sorted(set(_EMBEDDERS) - discovered)}"
     )
-    # The refusal notice takes the received body itself, so discovery by
-    # parameter type does not find it; every other entry it does.
-    assert set(_EMBEDDERS) - _activity_factories() == {
-        "refusal_notice_activity"
-    }
+    assert _held_callers(), "discovery found no factory calling _held"
 
 
 @pytest.mark.spec("SIG-01-004")

@@ -145,17 +145,6 @@ def test_sign_docs_example_refuses_an_activity_with_no_published_time():
         signing.sign_docs_example(document)
 
 
-#: Examples whose ledger snapshot ``examples/sync.py`` trims to the act's id,
-#: so they show no act to check.
-_TRIMMED_SNAPSHOTS = frozenset(
-    {
-        "add_case_ledger_entry.json",
-        "case_ledger_entry.json",
-        "reject_case_ledger_entry.json",
-    }
-)
-
-
 @pytest.mark.spec("SIG-01-004")
 def test_an_embedded_act_of_another_actor_shows_its_authors_proof():
     """A committed example embedding another actor's act shows that act as
@@ -163,7 +152,7 @@ def test_an_embedded_act_of_another_actor_shows_its_authors_proof():
     shown = [
         (name, embedded)
         for name, document in _committed()
-        if "actor" in document and name not in _TRIMMED_SNAPSHOTS
+        if "actor" in document
         for embedded in acts_needing_a_proof(document)
     ]
     assert shown, "no committed example embeds another actor's act"

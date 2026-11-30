@@ -155,9 +155,7 @@ def test_an_own_act_is_read_as_its_outbox_sealed_it(dl):
 
     assert isinstance(held, as_Activity)
     assert held.received_evidence == sealed
-    assert held.received_evidence["proof"]["verificationMethod"] == (
-        signing.key_id_for(_ME)
-    )
+    assert sealed["proof"]["verificationMethod"] == signing.key_id_for(_ME)
 
 
 @pytest.mark.spec("SIG-01-004")
