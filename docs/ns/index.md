@@ -54,7 +54,6 @@ A type with a "Subtype of" entry refines that ActivityStreams type: it is transm
 | `activeParticipants` | set of iri | The ids of the participants a case finds active |
 | `actorParticipantIndex` | index of iri | A map from the id of each actor in a case to the id of its CaseParticipant |
 | `attacksObserved` | plain | Whether a case proposer states that attacks are observed |
-| `caseEngagement` | plain | Whether a participant reports itself engaged in a case |
 | `caseInputs` | plain | The starting content a case proposer states for the case it proposes; present, it speaks for every input |
 | `caseParticipants` | set of iri | The participants of a case, each a CaseParticipant or its id |
 | `caseReferences` | set of iri | The external references of a case, each a CaseReference or its id |
