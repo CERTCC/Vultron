@@ -218,7 +218,6 @@ VERDICT_FIELDS: frozenset[str] = frozenset(
         "role",
         "roles",
         # States.
-        "caseEngagement",
         "caseStatus",
         "caseStatuses",
         "dState",
@@ -234,6 +233,7 @@ VERDICT_FIELDS: frozenset[str] = frozenset(
         "vfState",
         # Embargoes, consent to them, and how they end.
         "cause",
+        "causedBy",
         "duration",
         "embargo",
         "embargoConsents",
