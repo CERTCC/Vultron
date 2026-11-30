@@ -323,25 +323,16 @@ def test_the_default_record_is_an_archive_owing_nothing():
 
 @pytest.mark.spec("IO-03-009")
 def test_a_held_record_holds_the_body_and_no_rows_staged_from_it(dl):
-    """A replay re-parses the body, so the record keeps nothing beside it."""
-    record = ReceivedActivityRecord(
-        activity_id=ACTIVITY_ID,
-        received_body=_body(),
-        stage=ReceivedStage.HELD,
-        replay_owed=True,
-        received_at=ACT_AT,
+    """A replay re-parses the body, so a hold keeps nothing beside it."""
+    from vultron.core.services.received_holding import hold_for_replay
+
+    assert hold_for_replay(
+        dl, ACTIVITY_ID, _body(), received_at=ACT_AT, awaiting_case_id=None
     )
-    dl.create(record)
     stored = dl.read(ReceivedActivityRecord.build_id(ACTIVITY_ID))
-    assert stored == record
-    assert "replay_rows_json" not in type(record).model_fields
-    with pytest.raises(ValidationError):
-        ReceivedActivityRecord.model_validate(
-            {
-                **record.model_dump(),
-                "replay_rows_json": "[]",
-            }
-        )
+    assert isinstance(stored, ReceivedActivityRecord)
+    assert stored.replay_owed
+    assert stored.replay_rows_json == "[]"
 
 
 # --------------------------------------------------------------------------

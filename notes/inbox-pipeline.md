@@ -66,7 +66,7 @@ then logs at ERROR and drops it; a protocol violation is dropped at once.
 ## A Queue Replay Attempt Commits Whole, or the Item Is Lost
 
 Run each `drain_inbox_queue` attempt inside one `actor_dl.transaction()`: the
-`inbox_pop`, the rebuild's release of the held `ReceivedActivityRecord`,
+`inbox_pop`, the replay's release of the held `ReceivedActivityRecord`,
 `process_payload`
 and the settlement (`hold_again`, the attempt count, `inbox_append`, the dead letter
 and the held fault) (IE-06-005).

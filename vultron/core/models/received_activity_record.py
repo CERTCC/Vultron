@@ -293,6 +293,17 @@ class ReceivedActivityRecord(CoreRecord):
             " verified against, as fetched (SIG-03-004)"
         ),
     )
+    # Written by nothing since ADR-0221: a replay re-parses the sealed body,
+    # so no rows are held beside it.  Kept only so records stored before
+    # that, which all carry the key, still load under ``extra="forbid"``;
+    # removing it is a stored-schema change awaiting the maintainer (#6819).
+    replay_rows_json: NonEmptyString = Field(
+        default="[]",
+        description=(
+            "Retired: always the empty JSON array; a replay re-parses the"
+            " sealed body (ADR-0221)"
+        ),
+    )
 
     @classmethod
     def build_id(cls, activity_id: str) -> str:

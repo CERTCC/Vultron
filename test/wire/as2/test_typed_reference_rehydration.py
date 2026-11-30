@@ -289,12 +289,14 @@ def test_a_received_typed_reference_is_resolved_only_to_its_named_type(
 
     routed = resolve_received_references(activity, dl)
 
+    assert isinstance(routed, as_TransitiveActivity)
     inner = routed.object_
     assert isinstance(inner, as_TransitiveActivity)
     if held_in_place:
         assert isinstance(inner.object_, CaseParticipant)
     else:
         assert inner.object_ == participant.id_
+    assert isinstance(activity, as_TransitiveActivity)
     assert isinstance(activity.object_, as_TransitiveActivity)
     assert isinstance(activity.object_.object_, as_TypedReference), (
         "the parsed activity is left as it arrived"
@@ -313,6 +315,7 @@ def test_a_received_inline_object_is_kept_over_the_held_one(
 
     routed = resolve_received_references(activity, dl)
 
+    assert isinstance(routed, as_TransitiveActivity)
     inner = routed.object_
     assert isinstance(inner, as_TransitiveActivity)
     assert getattr(inner.object_, "name", None) == "as the sender sent it"

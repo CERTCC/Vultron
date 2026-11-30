@@ -581,7 +581,7 @@ def hold_deferred(
     An activity waiting on its case has not reached intake, so its one
     ``ReceivedActivityRecord`` is in the ``HELD`` stage and owes a replay,
     under the receiver's key (DL-06-006, IO-03-009, ADR-0154).  *activity* is
-    delivered as a sender would send it: its body is parsed, staged and held
+    delivered as a sender would send it: its body is parsed, routed and held
     through the inbox's own holding.  *awaiting_case_id* names the case it
     waits on, when the test needs the wait to be findable by case.  The
     body is signed by its author, as :func:`body_of` signs an archived one,

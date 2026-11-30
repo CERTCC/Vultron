@@ -52,7 +52,8 @@ Chosen option: "Route the parsed activity, with references resolved in place", b
    No step replaces an inline object with an object the receiver holds.
 2. **Rehydration resolves references only.**
    A bare id is resolved from the receiver's store.
-   A typed reference is resolved only to a held object of the type it names, and otherwise it goes on as its bare id (MV-10-011).
+   A typed reference in an `object` slot is resolved only to a held object of the type it names, and otherwise it goes on as its bare id (MV-10-011).
+   A typed reference in any other slot stays as it arrived.
    A reference that carries a preview, and a case reference, stay as they arrived (ADR-0205, ADR-0165).
    An inline object whose `type` the wire vocabulary does not name stays as sent, so a pattern that asks for a type does not match it (VM-06-013).
 3. **A guard that needs the receiver's record reads it by id.**

@@ -393,8 +393,8 @@ groups:
     statement: >-
       The ingress payload adapter MUST route the parsed received activity with each
       inline object as its sender sent it, resolving against the receiving actor's
-      DataLayer only a bare id and a typed reference whose held object is of the type
-      it names (MV-10-011).
+      DataLayer only a bare id and an `object` typed reference whose held object is of
+      the type it names (MV-10-011).
     rationale: >-
       The received message is what the handler judges. A held copy that replaces the
       carried one hides what the sender said, such as a new embargo status or the type

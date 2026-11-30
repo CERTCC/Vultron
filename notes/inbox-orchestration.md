@@ -6,7 +6,8 @@ description: >
   Rules for the core BT-backed inbox orchestration module: orchestration
   belongs in core/, the narrow route-level guard exception, the two-adapter
   seam and verdict mapping, the path from receipt to permanent storage (ingress
-  writes nothing; one staged record per message holds a deferred activity),
+  writes nothing; routing acts on the message as sent, ADR-0221; one staged
+  record per message holds a deferred activity),
   redelivery detection and the reused-id refusal, which evidence a routed copy
   carries, the door order and the seen-before door's answer to a resend, what
   each final outcome leaves (the archive, a receipt stub, the hold),
@@ -30,6 +31,7 @@ related_specs:
   - specs/idempotency.yaml
   - specs/protocol-asks.yaml
   - specs/actor-knowledge-model.yaml
+  - specs/message-validation.yaml
 related_notes:
   - notes/architecture-hexagonal.md
   - notes/use-case-protocol.md
@@ -40,6 +42,8 @@ related_notes:
 relevant_packages:
   - vultron/core/behaviors/inbox
   - vultron/adapters/driving/fastapi
+  - vultron/adapters/inbox_holding
+  - vultron/wire/as2/rehydration
 ---
 
 # Inbox Orchestration — BT Module Design
@@ -309,8 +313,8 @@ ledgered (ASK-07-008).
 
 **The queue replay retries back to back and settles on what it saw.** A re-queued item
 goes to the back of the inbox queue and is attempted again in the same drain, so the
-retries are not spaced in time; the persisted count matters across runs. The rebuild
-releases the held record, so a rejection after the rebuild and before dispatch (a node
+retries are not spaced in time; the persisted count matters across runs. The replay's
+re-parse releases the held record, so a rejection after it and before dispatch (a node
 that caught its own raise, such as extraction) is retried like a raise, or the item is
 lost; a handler's verdict is final. A dead-lettered item stays held for the operator, so
 a resend of it routes the held copy as a redelivery (IE-10-001) and does not release it.

@@ -214,6 +214,22 @@ def test_deferred_activity_replays_with_its_inline_object(dl):
     assert dl.read(ReceivedActivityRecord.build_id(routed.id_)) is None
 
 
+@pytest.mark.spec("IO-03-009", "IO-03-008")
+def test_a_replay_routes_the_inline_object_as_sent_over_a_copy_held_since(dl):
+    """A copy stored between the hold and the replay never replaces the
+    carried one: the replay re-parses the body and nothing else."""
+    holding = InboxHolding(dl)
+    routed = _routed(dl, _add_note_body(content="sender's"), holding=holding)
+    assert holding.hold_for_replay(routed.id_, received_at=now_utc())
+    dl.create(make(as_Note, id_=_NOTE_ID, content="held", context=_CASE_ID))
+
+    replayed = InboxHolding(dl).rehydrate_deferred(routed.id_)
+
+    assert replayed is not None
+    assert getattr(replayed.object_, "content", None) == "sender's"
+    assert getattr(dl.read(_NOTE_ID), "content", None) == "held"
+
+
 @pytest.mark.spec("IO-03-004", "CBT-03-003")
 @pytest.mark.spec("IO-03-009")
 def test_expired_queue_drops_the_inline_objects_held_for_replay(dl):

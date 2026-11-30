@@ -744,8 +744,8 @@ groups:
       (IE-10-001). The endpoint MUST refuse the delivery when its sealed received body
       (VM-08-002) is not exactly the body held for that id. The held body is the
       deferred record's while the first delivery is still deferred, else the body intake
-      recorded. This applies to every activity type, including an
-      `Add(CaseLedgerEntry)` that ingress hydrates in place (SYNC-13-004).
+      recorded. This applies to every activity type, `Add(CaseLedgerEntry)` included
+      (SYNC-13-004).
     rationale: >-
       An activity id names one activity (ID-01-001). A second body under a held id is a
       sender bug or a changed version of what was said. The comparison uses the exact

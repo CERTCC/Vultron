@@ -206,7 +206,9 @@ def test_a_deferred_delivery_keeps_its_proofs_through_its_replay():
     dl = net.stores[MANAGER]
     activity = _parsed(net, "https://example.org/notes/deferred", (_proof(),))
     holding = InboxHolding(dl)
-    assert holding.rehydrate_parsed(activity) is not None
+    routed = holding.rehydrate_parsed(activity)
+    assert routed.id_ == activity.id_
+    assert routed.verified_proofs == (), "the caller seals them on the copy"
 
     assert holding.hold_for_replay(activity.id_, received_at=now_utc())
 
@@ -227,7 +229,9 @@ def test_a_replay_deferred_again_is_held_again_with_its_proofs():
     dl = net.stores[MANAGER]
     activity = _parsed(net, "https://example.org/notes/again", (_proof(),))
     holding = InboxHolding(dl)
-    assert holding.rehydrate_parsed(activity) is not None
+    routed = holding.rehydrate_parsed(activity)
+    assert routed.id_ == activity.id_
+    assert routed.verified_proofs == (), "the caller seals them on the copy"
     assert holding.hold_for_replay(activity.id_, received_at=now_utc())
     replaying = InboxHolding(dl)
     assert replaying.rehydrate_deferred(activity.id_) is not None

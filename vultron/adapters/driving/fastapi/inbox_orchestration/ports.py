@@ -98,8 +98,8 @@ class FastAPIQueuePort:
     Args:
         dl: Shared DataLayer, for case reads.
         actor_dl: Actor-scoped DataLayer for queue management.
-        holding: The inbox run's holding; a deferred activity's
-            staged inline objects are held through it for the replay.
+        holding: The inbox run's holding; a deferred activity's sealed
+            body is held through it for the replay.
     """
 
     def __init__(
