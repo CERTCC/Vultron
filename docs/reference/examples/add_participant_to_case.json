@@ -33,7 +33,6 @@
         "updated": "2026-06-01T19:12:00.000000+00:00",
         "attributedTo": "https://vultron.example/organizations/coordinator",
         "rmState": "START",
-        "caseEngagement": true,
         "cvdRole": [
           "COORDINATOR"
         ]
@@ -53,6 +52,6 @@
     "verificationMethod": "https://vultron.example/case-actors/vendorco-case-actor#main-key",
     "proofPurpose": "assertionMethod",
     "created": "2026-06-01T19:12:00.000000+00:00",
-    "proofValue": "z5Tn1myvN8Yvdxt5KN5vwnBzZt2UWXwXqFQAhF9T3syDrPRuLk1CqxQFDPtBvNR7evaewqewm4vxe7BnJDzFvgXVA"
+    "proofValue": "zmfHUYucptfaMjeJjAda9kRg3G7xgBc5Q6Edw27GyCM4xzYmPaucDzbzE6t5bb9av2DEuoNUEWSJCYZZ25r1gWHQ"
   }
 }

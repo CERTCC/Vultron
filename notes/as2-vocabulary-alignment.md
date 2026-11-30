@@ -21,7 +21,6 @@ tracks:
   - "#6408"   # PR may not close a ratchet's open owner
   - "#6409"   # typed term for every Vultron field
   - "#6422"   # term check and owned ratchets
-  - "#6416"   # CSAF item field name clashes
   - "#6417"   # one roles field on Invite and Offer
   - "#6480"   # EmbargoEvent subtype of Event (slice of #6246)
   - "#6481"   # embargo stores its status; register is a list (slice of #6246)
@@ -331,6 +330,12 @@ Issue: #6246. Records: ADR-0201, ADR-0202, ADR-0203.
 and the embargo patterns match `EmbargoEvent` only, so a plain `Event` is no
 embargo (#6480).
 
+**Built (embargo state).** `EmbargoEvent` stores `status`, `replaces` and, once
+terminated, `termination` (cause required, `causedBy`, `summary`); the case's
+`embargoRegister` is a list of whole embargoes, with no entry type (#6481). A
+`Remove` naming no cause stores `OTHER`. The `Update`, `Announce` and the
+termination's `causedBy` and `summary` are still to build (#6625, #6482, #6483).
+
 **Decision.**
 
 - **The embargo is its own wire type.** `"type": ["EmbargoEvent", "Event"]`, a
@@ -373,8 +378,8 @@ natural language summarization of the object".
 included, in the Vultron `terminationCause`
 (`vultron/wire/as2/vocab/activities/embargo.py`,
 `vultron/core/models/embargo_termination.py`); `content` carries no what. The status,
-`replaces` and termination are on the register entry
-(`vultron/core/models/embargo_register/entry.py`), not the embargo. The Owner's
+`replaces` and termination are on the embargo
+(`vultron/core/models/embargo_event.py`, ADR-0202). The Owner's
 `Remove` is ledgered as received (EMB-13-003, EMB-13-013). Teardown:
 `vultron/core/behaviors/embargo/nodes/teardown.py`; EMB-19.
 
@@ -580,19 +585,17 @@ CID v1 after its own contexts (`PROFILE_KEY_CONTEXTS` in
 JSON-LD processor. Each field the check
 refuses today is an entry in its owner's ratchet in
 `test/metadata/wire_term_ratchets.py`. An unmarked field named like a marked one
-resolves to the marked one's meaning until its owner renames it: the item's `notes`
-takes the case's list of Note ids (#6416). The check walks computed fields too, so
-the case's derived `activeParticipants` is marked.
+resolves to the marked one's meaning, so the check reports it as having no term.
+The check walks computed fields too, so the case's derived `activeParticipants` is
+marked.
 
-**Field review.** Each row names the Task that fixes it. A row is a ratchet entry
-only when a rule refuses the field. The note's `audience` breaks no rule (it is
-an AS2 term), so its owner's own acceptance criteria track it. An Offer and an
-Invite carry the roles they propose in one field, `roles`, declared on
+**Field review.** Every field the review found has been fixed by its Task, so no
+row and no ratchet entry is left. A ratchet entry holds a field only when a rule
+refuses it. A field that reuses an AS2 term with another
+meaning breaks no rule, so only this review finds it: CSAF's free-text note
+`audience` travels as `intendedAudience`, not AS2 `audience` (CM-05-018). An Offer
+and an Invite carry the roles they propose in one field, `roles`, declared on
 `as_Offer` and inherited by `as_Invite` (#6417).
-
-| Field (class) | Finding | Becomes | Owner |
-|---|---|---|---|
-| `notes` (item vs case), `text` (note vs identifier), `audience` (`VulnerabilityItemNote`) | name clash, AS2 clash | renamed apart | #6416 |
 
 Every other field is a Vultron term. `state`, `status` and `kind` are each used once
 on the wire, and `caseStatus` is declared once, on a participant status, so none of
