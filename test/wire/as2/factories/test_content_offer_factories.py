@@ -28,6 +28,10 @@ from vultron.wire.as2.factories import (
     recommend_actor_activity,
     reject_case_content_offer_activity,
 )
+from vultron.wire.as2.vocab.base.objects.activities.transitive import as_Add
+from vultron.wire.as2.vocab.objects.vulnerability_item import (
+    as_VulnerabilityItem,
+)
 
 _CASE = "https://example.org/cases/c1"
 _ACTOR = "https://example.org/actors/finder"
@@ -52,9 +56,11 @@ def test_the_offer_carries_the_add_and_the_add_carries_the_item():
     )
 
     add = offer.object_
+    assert isinstance(add, as_Add)
     assert add.id_ == f"{_CASE}/add"
     assert add.actor == _ACTOR
     assert add.target == _CASE
+    assert isinstance(add.object_, as_VulnerabilityItem)
     assert add.object_.id_ == item.id_
     assert offer.context == _CASE
 
