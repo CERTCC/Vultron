@@ -15,8 +15,10 @@
 
 """BT nodes for the CASE_MANAGER's decision on a content offer (CM-34).
 
-- :class:`OfferedRecordIsNewNode` — the case does not list the offered
-  record yet; a record it lists is a repeat, ``SKIPPED``.
+- :class:`OfferIsNotARepeatNode` — the offer is not its sender's repeat of
+  a record the case lists; a repeat is ``SKIPPED``.
+- :class:`OfferedRecordIsListedNode` — the case lists the offered record,
+  so another sender's offer of it is declined, not held.
 - :class:`EmitAcceptCaseContentOfferNode` and
   :class:`EmitRejectCaseContentOfferNode` — the CASE_MANAGER's answer, sent
   to the offerer and then committed (CM-34-004).
@@ -60,12 +62,21 @@ from vultron.core.models.case_content_offer import CaseContentOfferKind
 from vultron.core.models.case_reference import CaseReference
 from vultron.core.ports.case_outbox import CaseOutboxPersistence
 from vultron.core.ports.trigger_activity import TriggerActivityPort
-from vultron.core.services.case_content import attach_case_content
+from vultron.core.services.case_content import (
+    attach_case_content,
+    case_lists,
+)
 from vultron.core.services.case_content_offer import (
     RecordedContentOffer,
+    has_offered_record,
     recorded_content_offer,
+    require_admissible,
 )
-from vultron.errors import VultronWiringError
+from vultron.errors import (
+    VultronInvalidStateTransitionError,
+    VultronValidationError,
+    VultronWiringError,
+)
 
 #: The per-act keys every decision node reads.
 _OFFER_KEYS = (CASE_ID, OFFER_ID)
@@ -125,15 +136,19 @@ class _OfferKeysMixin:
         return recorded_content_offer(datalayer, self.case_id, self.offer_id)
 
 
-class OfferedRecordIsNewNode(
+class OfferIsNotARepeatNode(
     ReceivedRequestInputMixin, CaseReferenceEditPendingNode
 ):
-    """Guard: the case does not list the offered record yet.
+    """Guard: the offer is not its sender's repeat of a listed record.
 
-    A record the case already lists is not new: the offer repeats a change
-    already in place, so it fails with ``is_duplicate`` set and the handler
-    reports ``SKIPPED``, with nothing committed.  The case is read from
-    ``/case_id`` and the record from the received offer (``record_id``).
+    An offer of a record the case already lists, from a sender whose earlier
+    offer of it the ledger holds, repeats a change already in place and
+    already answered: it fails with ``is_duplicate`` set and the handler
+    reports ``SKIPPED``, with nothing committed.  Another sender's offer of
+    a listed record passes, to be recorded and declined
+    (:class:`OfferedRecordIsListedNode`), so that sender is answered
+    (CM-34-004).  The case is read from ``/case_id``, and the record and the
+    sender from the received offer.
     """
 
     INPUT_PORTS = {
@@ -172,6 +187,66 @@ class OfferedRecordIsNewNode(
                 f"{self.name}: the run carries no offered record to check"
             )
         self.ref_id = record_id
+
+    def update(self) -> Status:
+        status = super().update()
+        if status is not Status.FAILURE or not self.is_duplicate:
+            return status
+        sender_id = self._received_sender_id()
+        if sender_id is None:
+            raise VultronWiringError(
+                f"{self.name}: the run carries no sender to check"
+            )
+        assert self.datalayer is not None  # the base read the case
+        if has_offered_record(
+            self.datalayer, self.case_id, sender_id, self.ref_id
+        ):
+            return status
+        # Listed, but not this sender's to repeat: recorded and declined.
+        self.is_duplicate = False
+        self.logger.debug(
+            "%s: '%s' offers '%s', which case '%s' lists from another"
+            " source; it is recorded and declined",
+            self.name,
+            sender_id,
+            self.ref_id,
+            self.case_id,
+        )
+        return Status.SUCCESS
+
+
+class OfferedRecordIsListedNode(
+    _OfferKeysMixin, ReceivedRequestInputMixin, DataLayerConditionWithPorts
+):
+    """Condition: the case already lists the record the offer proposes.
+
+    Read after the offer is committed, from its ledger entry, so the branch
+    it opens declines the offer rather than holding it for a decision that
+    could only refuse it.  A plain condition, never a repeat flag: one tree
+    asks the repeat question once (:class:`OfferIsNotARepeatNode`).
+    """
+
+    def __init__(self, name: str | None = None) -> None:
+        super().__init__(name=name or self.__class__.__name__)
+
+    def update(self) -> Status:
+        if (f := self._require_datalayer()) is not None:
+            return f
+        offer = self._recorded_offer()
+        case, failure = self._require_case(self.case_id)
+        if failure is not None:
+            return failure  # Regime 1 (ADR-0087)
+        if not case_lists(case, offer.kind.list_field, offer.record_id):
+            return Status.FAILURE
+        self.logger.debug(
+            "%s: case '%s' already lists %s '%s' that offer '%s' proposes",
+            self.name,
+            self.case_id,
+            offer.kind.label,
+            offer.record_id,
+            self.offer_id,
+        )
+        return Status.SUCCESS
 
 
 class _AnswerCaseContentOfferNode(
@@ -304,6 +379,31 @@ class EmitRejectCaseContentOfferNode(_AnswerCaseContentOfferNode):
         )
 
 
+def _require_offered_record(
+    offer: RecordedContentOffer, record: object
+) -> None:
+    """Check the held record is the one *offer*'s ledger entry names.
+
+    The kind and the record id come from the ledger entry (ASK-01-004); the
+    record, in full, from the offer as received.  Both describe one offer,
+    so a mismatch is a broken store, never a choice to make.
+
+    Raises:
+        VultronValidationError: The record is not of the offer's kind, or
+            has another id.
+    """
+    if not isinstance(record, offer.kind.record_class):
+        raise VultronValidationError(
+            f"offer '{offer.offer_id}' is recorded as a {offer.kind.label}"
+            f" offer, but the held offer carries a {type(record).__name__}"
+        )
+    if record.id_ != offer.record_id:
+        raise VultronValidationError(
+            f"offer '{offer.offer_id}' is recorded as offering"
+            f" '{offer.record_id}', but the held offer carries '{record.id_}'"
+        )
+
+
 class ApplyAdmittedCaseContentNode(
     _OfferKeysMixin,
     ReceivedRequestInputMixin,
@@ -333,6 +433,13 @@ class ApplyAdmittedCaseContentNode(
         offer = self._recorded_offer()
         port = self._require_trigger_activity_port()
         record = port.held_offered_content(self.offer_id)
+        _require_offered_record(offer, record)
+        # Before any write: a record that would not be new is refused here as
+        # in the trigger, so an automatic admission asks it too (CM-34-010).
+        case, failure = self._require_case(self.case_id)
+        if failure is not None:
+            return failure  # Regime 1 (ADR-0087)
+        require_admissible(dl, case, offer)
         at = self._require_act_instant()
         if isinstance(record, CaseReference):
             built = port.record_case_reference_added(
@@ -356,7 +463,13 @@ class ApplyAdmittedCaseContentNode(
         case, failure = self._require_case(self.case_id)
         if failure is not None:
             return failure  # Regime 1 (ADR-0087)
-        attach_case_content(dl, case, offer.kind.list_field, record)
+        if not attach_case_content(dl, case, offer.kind.list_field, record):
+            # The check above makes this unreachable; raised, not logged, so
+            # a committed Add that changed nothing rolls back with the act.
+            raise VultronInvalidStateTransitionError(
+                f"case '{self.case_id}' already lists {offer.kind.label}"
+                f" '{record.id_}' that offer '{self.offer_id}' proposes"
+            )
         self.logger.info(
             "%s: listed %s '%s' on case '%s' from offer '%s' (CM-34-005)",
             self.name,
@@ -398,5 +511,6 @@ __all__ = [
     "EmitAcceptCaseContentOfferNode",
     "EmitRejectCaseContentOfferNode",
     "HoldCaseContentOfferNode",
-    "OfferedRecordIsNewNode",
+    "OfferIsNotARepeatNode",
+    "OfferedRecordIsListedNode",
 ]

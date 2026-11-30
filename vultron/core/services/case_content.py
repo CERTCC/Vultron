@@ -29,6 +29,13 @@ from vultron.core.models.vulnerability_item import VulnerabilityItem
 from vultron.core.ports.case_persistence import CasePersistence
 
 
+def case_lists(
+    case: VulnerabilityCase, field: ContentListField, record_id: str
+) -> bool:
+    """Whether *case*'s *field* already lists the record *record_id*."""
+    return record_id in [_as_id(ref) for ref in getattr(case, field)]
+
+
 def attach_case_content(
     dl: CasePersistence,
     case: VulnerabilityCase,
@@ -43,13 +50,12 @@ def attach_case_content(
     """
     if dl.read(record.id_) is None:
         dl.create(record)
-    listed = getattr(case, field)
-    if record.id_ in [_as_id(ref) for ref in listed]:
+    if case_lists(case, field, record.id_):
         return False
     # Assigned, not appended, so the case validates the new list.
-    setattr(case, field, [*listed, record.id_])
+    setattr(case, field, [*getattr(case, field), record.id_])
     dl.save(case)
     return True
 
 
-__all__ = ["attach_case_content"]
+__all__ = ["attach_case_content", "case_lists"]

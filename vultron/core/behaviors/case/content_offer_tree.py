@@ -39,7 +39,8 @@ from vultron.core.behaviors.case.nodes.content_offer import (
     EmitAcceptCaseContentOfferNode,
     EmitRejectCaseContentOfferNode,
     HoldCaseContentOfferNode,
-    OfferedRecordIsNewNode,
+    OfferedRecordIsListedNode,
+    OfferIsNotARepeatNode,
 )
 from vultron.core.behaviors.case.nodes.received_path import ReceivedPath
 from vultron.core.behaviors.case.receive_activity_tree import (
@@ -58,8 +59,10 @@ def admit_case_content_offer_bt(
     ``Accept`` goes to the offerer and is committed, then the change the
     offered act states is committed as the CASE_MANAGER's own entry and
     applied (CM-34-004, CM-34-005).  One act: a failed step leaves no answer
-    queued and the case unchanged (ADR-0146).  The caller seeds ``/case_id``
-    and ``/offer_id`` (BTND-01-008).
+    queued and the case unchanged (ADR-0146).  The apply step refuses a
+    record that would not be new to the case (``require_admissible``), so
+    every admission asks it, not only the trigger's.  The caller seeds
+    ``/case_id`` and ``/offer_id`` (BTND-01-008).
 
     Args:
         captured: Optional dict; ``captured["activity"]`` is set to the
@@ -111,16 +114,25 @@ def create_case_content_offer_received_tree(
 
         <kind>OfferReceivedBT (Sequence)
         ├── doors, the manager path, the sender guard, intake
-        ├── OfferedRecordIsNew             — a record the case lists: SKIPPED
+        ├── OfferIsNotARepeat              — sender's own repeat: SKIPPED
         ├── GuardedCommitCaseLedgerEntryBT — record receipt (CLP-10-006)
-        └── HoldCaseContentOfferNode       — behind the CASE_MANAGER gate
+        └── <kind>OfferDecision (Selector) — behind the CASE_MANAGER gate
+            ├── Sequence
+            │   ├── OfferedRecordIsListed
+            │   └── decline_case_content_offer_bt("already lists …")
+            └── HoldCaseContentOfferNode
 
-    The offer stays open in the ledger until the CASE_MANAGER admits or
-    declines it through its trigger: admission is a deployment's choice, and
-    the default asks (CM-34-010).  Automatic admission goes in front of the
-    hold, as ``Selector(Sequence(<auto-admit call-out>,
-    admit_case_content_offer_bt()), HoldCaseContentOfferNode)``, and needs no
-    other change.
+    A sender's repeat of its own offer of a record the case lists was
+    answered the first time, so it is ``SKIPPED``.  Another sender's offer
+    of a listed record is recorded and declined at once, so that sender is
+    answered (CM-34-004); a colliding or reused id, or a record re-offered
+    from a replica, is how it arises.  Any other offer stays open in the
+    ledger until the CASE_MANAGER admits or declines it through its
+    trigger: admission is a deployment's choice, and the default asks
+    (CM-34-010).  Automatic admission goes between the decline branch and
+    the hold, as ``Sequence(<auto-admit call-out>,
+    admit_case_content_offer_bt())``, and needs no other change: the admit
+    step refuses a record that is not new on its own (``require_admissible``).
 
     Only an active participant of the case may offer it content: the
     declared sender rule's guard refuses anyone else before anything is
@@ -153,12 +165,32 @@ def create_case_content_offer_received_tree(
             sender_id=sender_id, case_id=case_id
         ),
         precondition_guards=[
-            # A record the case already lists is not new: a repeat whose
-            # effect is in place, SKIPPED with nothing committed.
-            with_act_keys(OfferedRecordIsNewNode(kind), {CASE_ID: case_id})
+            # The sender's own repeat of a listed record: its effect is in
+            # place and it was answered, so SKIPPED with nothing committed.
+            with_act_keys(OfferIsNotARepeatNode(kind), {CASE_ID: case_id})
         ],
         manager_effects=[
-            with_act_keys(HoldCaseContentOfferNode(), {CASE_ID: case_id})
+            with_act_keys(
+                py_trees.composites.Selector(
+                    name=f"{label}OfferDecision",
+                    memory=False,
+                    children=[
+                        py_trees.composites.Sequence(
+                            name=f"{label}AlreadyListed",
+                            memory=False,
+                            children=[
+                                OfferedRecordIsListedNode(),
+                                decline_case_content_offer_bt(
+                                    f"the case already lists this {kind.label}"
+                                    " (CM-34-004)"
+                                ),
+                            ],
+                        ),
+                        HoldCaseContentOfferNode(),
+                    ],
+                ),
+                {CASE_ID: case_id},
+            )
         ],
         manager_case_id=case_id,
         manager_gate_name=f"{label}OfferIfCaseManager",

@@ -20,6 +20,9 @@ offer it holds (CM-34-004 to CM-34-006).  Each test runs for both kinds of
 content.
 """
 
+from collections.abc import Callable
+from typing import Any
+
 import pytest
 
 from test.core.use_cases.received.conftest import (
@@ -30,6 +33,7 @@ from test.support.content_offer import (
     CASE_ID,
     CASE_MANAGER_ID,
     INVITEE_ID,
+    KINDS,
     OFFERER_ID,
     OfferKind,
     answers,
@@ -49,6 +53,9 @@ from vultron.adapters.driven.clock import SystemClock
 from vultron.adapters.driven.trigger_activity_adapter import (
     TriggerActivityAdapter,
 )
+from vultron.core.behaviors.case.nodes import (
+    content_offer as content_offer_nodes,
+)
 from vultron.core.models.actor import VultronOrganization
 from vultron.core.use_cases.triggers.case import (
     SvcAcceptCaseContentOfferUseCase,
@@ -63,6 +70,7 @@ from vultron.core.use_cases.triggers.requests import (
     RejectCaseContentOfferTriggerRequest,
 )
 from vultron.errors import (
+    VultronError,
     VultronInvalidStateTransitionError,
     VultronNotFoundError,
     VultronValidationError,
@@ -308,30 +316,51 @@ def test_an_offered_record_id_that_names_a_held_object_is_not_admitted(
     assert isinstance(dl.read(kind.record().id_), VultronOrganization)
 
 
-@each_kind
-def test_a_failed_change_commit_takes_the_accept_back_and_a_retry_sends_one(
-    kind: OfferKind, monkeypatch: pytest.MonkeyPatch
-):
-    """Admission is one act: the Accept is queued only with the change."""
-    dl = store(CASE_MANAGER_ID)
-    offer = offer_of(kind)
-    deliver(dl, kind, offer)
+def _fail(*args: object, **kwargs: object) -> Any:
+    raise RuntimeError("the change step failed")
+
+
+def _fail_building_the_change(
+    kind: OfferKind, patched: pytest.MonkeyPatch
+) -> None:
+    """Fail before the change entry is committed."""
     method = (
         "record_vulnerability_item_added"
         if kind.name == "item"
         else "record_case_reference_added"
     )
+    patched.setattr(TriggerActivityAdapter, method, _fail)
 
-    def _fail(*args: object, **kwargs: object) -> tuple[str, str]:
-        raise RuntimeError("the change could not be built")
+
+def _fail_applying_the_change(
+    kind: OfferKind, patched: pytest.MonkeyPatch
+) -> None:
+    """Fail after the change entry is committed, as the case is changed."""
+    patched.setattr(content_offer_nodes, "attach_case_content", _fail)
+
+
+@pytest.mark.parametrize(
+    "fail_step", [_fail_building_the_change, _fail_applying_the_change]
+)
+@each_kind
+def test_a_failed_change_step_takes_the_accept_back_and_a_retry_sends_one(
+    kind: OfferKind,
+    fail_step: Callable[[OfferKind, pytest.MonkeyPatch], None],
+    monkeypatch: pytest.MonkeyPatch,
+):
+    """Admission is one act: the Accept is queued only with the change."""
+    dl = store(CASE_MANAGER_ID)
+    offer = offer_of(kind)
+    deliver(dl, kind, offer)
 
     with monkeypatch.context() as patched:
-        patched.setattr(TriggerActivityAdapter, method, _fail)
+        fail_step(kind, patched)
         with pytest.raises(Exception):  # noqa: B017 - any failure rolls back
             decide(dl, offer.id_, admit=True)
     assert answers(dl) == []
     assert semantic_types(dl) == [kind.offer_type]
     assert listed(dl, kind) == []
+    assert dl.read(kind.record().id_) is None
 
     decide(dl, offer.id_, admit=True)
 
@@ -343,3 +372,97 @@ def test_a_failed_change_commit_takes_the_accept_back_and_a_retry_sends_one(
         kind.change_type,
     ]
     assert listed(dl, kind) == [kind.record().id_]
+
+
+def _hold_an_object_under_the_record_id(
+    dl: Any, kind: OfferKind, offer: Any
+) -> str:
+    dl.create(make(VultronOrganization, id_=kind.record().id_, name="Other"))
+    deliver(dl, kind, offer)
+    return "names"
+
+
+def _admit_another_offer_of_the_record(
+    dl: Any, kind: OfferKind, offer: Any
+) -> str:
+    first = offer_of(kind, offer_id=f"{CASE_ID}/offers/first")
+    deliver(dl, kind, first)
+    deliver(dl, kind, offer)
+    decide(dl, first.id_, admit=True)
+    return "lists"
+
+
+@pytest.mark.parametrize(
+    "not_new",
+    [_hold_an_object_under_the_record_id, _admit_another_offer_of_the_record],
+)
+@each_kind
+def test_the_admit_step_itself_refuses_a_record_that_is_not_new(
+    kind: OfferKind,
+    not_new: Callable[[Any, OfferKind, Any], str],
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+):
+    """The admit subtree asks, so an admission the trigger does not make
+    (the automatic one of CM-34-010) is refused the same way.
+
+    The trigger reports only that its tree failed; the reason is the node's,
+    logged by the bridge.
+    """
+    dl = store(CASE_MANAGER_ID)
+    offer = offer_of(kind)
+    reason = not_new(dl, kind, offer)
+    recorded = semantic_types(dl)
+    queued = answers(dl)
+    held_list = listed(dl, kind)
+    monkeypatch.setattr(
+        SvcAcceptCaseContentOfferUseCase,
+        "_check_decidable",
+        lambda self, case: None,
+    )
+
+    with pytest.raises(VultronError):
+        decide(dl, offer.id_, admit=True)
+
+    assert f"already {reason}" in caplog.text
+    assert semantic_types(dl) == recorded
+    assert answers(dl) == queued
+    assert listed(dl, kind) == held_list
+
+
+def _another_kind(kind: OfferKind) -> Any:
+    (other,) = [k for k in KINDS if k.name != kind.name]
+    return other.record()
+
+
+def _another_id(kind: OfferKind) -> Any:
+    return kind.record().model_copy(update={"id_": f"{CASE_ID}/other"})
+
+
+@pytest.mark.parametrize("held", [_another_kind, _another_id])
+@each_kind
+def test_a_held_record_unlike_its_ledger_entry_is_not_admitted(
+    kind: OfferKind,
+    held: Callable[[OfferKind], Any],
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+):
+    """The kind and the id are the ledger entry's; the record must match."""
+    dl = store(CASE_MANAGER_ID)
+    offer = offer_of(kind)
+    deliver(dl, kind, offer)
+    record = held(kind)
+    monkeypatch.setattr(
+        TriggerActivityAdapter,
+        "held_offered_content",
+        lambda self, offer_id: record,
+    )
+
+    with pytest.raises(VultronError):
+        decide(dl, offer.id_, admit=True)
+
+    assert "VultronValidationError" in caplog.text
+    assert "the held offer carries" in caplog.text
+    assert semantic_types(dl) == [kind.offer_type]
+    assert answers(dl) == []
+    assert listed(dl, kind) == []

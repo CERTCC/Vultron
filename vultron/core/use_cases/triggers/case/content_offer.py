@@ -52,7 +52,6 @@ from vultron.core.behaviors.case.content_offer_tree import (
     decline_case_content_offer_bt,
 )
 from vultron.core.behaviors.sender.send_tree import sender_side_bt
-from vultron.core.models._helpers import _as_id
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_reference import CaseReference
 from vultron.core.models.vulnerability_item import VulnerabilityItem
@@ -61,6 +60,7 @@ from vultron.core.participants.role_predicate import has_role
 from vultron.core.services.case_content_offer import (
     RecordedContentOffer,
     recorded_content_offer,
+    require_admissible,
 )
 from vultron.core.use_cases.triggers._base import SvcActivityTriggerBase
 from vultron.core.use_cases.triggers._helpers import (
@@ -288,24 +288,9 @@ class SvcAcceptCaseContentOfferUseCase(_SvcCaseContentOfferDecisionBase):
     _VERB = "admitted"
 
     def _check_decidable(self, case: VulnerabilityCase) -> None:
-        record_id = self._offer.record_id
-        listed = getattr(case, self._offer.kind.list_field)
-        if record_id in [_as_id(ref) for ref in listed]:
-            raise VultronInvalidStateTransitionError(
-                f"case '{self._case_id}' already lists"
-                f" {self._offer.kind.label} '{record_id}'"
-                f" that offer '{self._offer.offer_id}' proposes"
-            )
-        # The offer proposes a new record under an id its sender chose: one
-        # that names an object this store already holds is not new, and
-        # admitting it would list that object while the ledger records the
-        # offered one.
-        if self._dl.read(record_id) is not None:
-            raise VultronInvalidStateTransitionError(
-                f"offer '{self._offer.offer_id}' proposes"
-                f" {self._offer.kind.label} '{record_id}', an id that"
-                " already names an object this CASE_MANAGER holds"
-            )
+        # Asked here so the caller hears a refusal before any act runs; the
+        # admit subtree asks it again, for an automatic admission too.
+        require_admissible(self._dl, case, self._offer)
 
     def _build_tree(self) -> py_trees.behaviour.Behaviour:
         return self._seeded(

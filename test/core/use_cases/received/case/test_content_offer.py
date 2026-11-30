@@ -52,6 +52,7 @@ from vultron.core.use_cases.received.case import (
     RejectCaseReferenceOfferReceivedUseCase,
 )
 from vultron.errors import (
+    VultronInvalidStateTransitionError,
     VultronNotFoundError,
 )
 from vultron.wire.as2.factories import (
@@ -106,7 +107,8 @@ def test_an_offer_from_a_sender_not_an_active_participant_is_refused(
 
 @each_kind
 def test_an_offer_of_a_record_the_case_lists_is_skipped(kind: OfferKind):
-    """A second offer of an admitted record changes and records nothing."""
+    """The offerer's second offer of its admitted record: it was answered
+    the first time, so this one changes and records nothing."""
     dl = store(CASE_MANAGER_ID)
     first = offer_of(kind)
     deliver(dl, kind, first)
@@ -119,6 +121,35 @@ def test_an_offer_of_a_record_the_case_lists_is_skipped(kind: OfferKind):
 
     assert result.disposition is HandlerDisposition.SKIPPED
     assert semantic_types(dl) == recorded
+
+
+@pytest.mark.spec("CM-34-004")
+@each_kind
+def test_another_senders_offer_of_a_listed_record_is_recorded_and_declined(
+    kind: OfferKind,
+):
+    """Only the first offerer was answered, so this sender gets a Reject."""
+    dl = store(CASE_MANAGER_ID)
+    first = offer_of(kind)
+    deliver(dl, kind, first)
+    decide(dl, first.id_, admit=True)
+    recorded = semantic_types(dl)
+    answered = answers(dl)
+    other = offer_of(kind, sender=OWNER_ID, offer_id=f"{CASE_ID}/offers/other")
+
+    result = deliver(dl, kind, other)
+
+    assert result.disposition is HandlerDisposition.APPLIED
+    assert semantic_types(dl) == [*recorded, kind.offer_type, kind.reject_type]
+    (reject,) = answers(dl)[len(answered) :]
+    assert reject["type"] == "Reject"
+    assert reject["to"] == [OWNER_ID]
+    assert reject["inReplyTo"] == other.id_
+    assert "already lists" in reject["summary"]
+    assert listed(dl, kind) == [kind.record().id_]
+    # Answered, so nothing is left open to decide.
+    with pytest.raises(VultronInvalidStateTransitionError):
+        decide(dl, other.id_, admit=False)
 
 
 # ---------------------------------------------------------------------------

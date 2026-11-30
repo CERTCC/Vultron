@@ -28,6 +28,7 @@ record does not define (MV-11, DL-06-007).
 from dataclasses import dataclass
 
 from vultron.core.models._helpers import _as_id
+from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_content_offer import (
     CASE_CONTENT_OFFER_KINDS,
     CaseContentOfferKind,
@@ -35,10 +36,15 @@ from vultron.core.models.case_content_offer import (
 from vultron.core.models.case_ledger_entry import CaseLedgerEntry
 from vultron.core.models.wire_keys import wire_key
 from vultron.core.ports.case_persistence import CasePersistence
+from vultron.core.services.case_content import case_lists
 from vultron.core.sync_helpers.recorded_entries import (
     recorded_entries_for_case,
 )
-from vultron.errors import VultronNotFoundError, VultronValidationError
+from vultron.errors import (
+    VultronInvalidStateTransitionError,
+    VultronNotFoundError,
+    VultronValidationError,
+)
 from vultron.primitives import normalise_actor_id
 
 #: The snapshot key an answer names the offer it answers in.
@@ -80,8 +86,8 @@ def recorded_content_offer(
 
     Raises:
         VultronNotFoundError: The ledger holds no content offer *offer_id*.
-        VultronValidationError: The recorded offer's ``Add`` carries no
-            record with an id.
+        VultronValidationError: The recorded offer names no sender, or its
+            ``Add`` carries no record with an id.
     """
     entries = recorded_entries_for_case(case_id=case_id, dl=dl)
     offer_entry = next(
@@ -111,11 +117,49 @@ def recorded_content_offer(
     return RecordedContentOffer(
         offer_id=offer_id,
         case_id=case_id,
-        offerer_id=normalise_actor_id(_as_id(snapshot.get("actor")) or ""),
+        offerer_id=_offerer_id(snapshot, offer_id),
         kind=kind,
         record_id=_offered_record_id(kind, snapshot, offer_id),
         answer=answer,
     )
+
+
+def has_offered_record(
+    dl: CasePersistence, case_id: str, sender_id: str, record_id: str
+) -> bool:
+    """Whether *case_id*'s ledger holds an offer of *record_id* by *sender_id*.
+
+    Tells a sender's repeat of its own offer of a listed record, which is
+    ``SKIPPED``, from another sender's offer of it, which is declined so
+    that sender is answered (CM-34-004).
+    """
+    sender = normalise_actor_id(sender_id)
+    for entry in recorded_entries_for_case(case_id=case_id, dl=dl):
+        kind = CASE_CONTENT_OFFER_KINDS.get(entry.semantic_type)
+        if kind is None:
+            continue
+        snapshot = entry.payload_snapshot
+        offer_id = entry.log_object_id
+        if (
+            _offerer_id(snapshot, offer_id) == sender
+            and _offered_record_id(kind, snapshot, offer_id) == record_id
+        ):
+            return True
+    return False
+
+
+def _offerer_id(snapshot: dict, offer_id: str) -> str:
+    """The sender the offer in *snapshot* names, its answer's addressee.
+
+    Raises:
+        VultronValidationError: The offer names no sender.
+    """
+    actor_id = _as_id(snapshot.get("actor"))
+    if not actor_id:
+        raise VultronValidationError(
+            f"content offer '{offer_id}' names no sender to answer"
+        )
+    return normalise_actor_id(actor_id)
 
 
 def _offered_record_id(
@@ -135,4 +179,40 @@ def _offered_record_id(
     return record_id
 
 
-__all__ = ["RecordedContentOffer", "recorded_content_offer"]
+def require_admissible(
+    dl: CasePersistence,
+    case: VulnerabilityCase,
+    offer: RecordedContentOffer,
+) -> None:
+    """Refuse to admit *offer* when its record would not be new to *case*.
+
+    A record the case already lists gains the case nothing, and an answer
+    would claim a change it did not make.  The offer proposes a new record
+    under an id its sender chose, so an id that already names an object
+    this store holds is not new either: admitting it would list that object
+    while the ledger records the offered one.  Every admission asks this,
+    the trigger's and an automatic one alike (CM-34-005, CM-34-010).
+
+    Raises:
+        VultronInvalidStateTransitionError: The case lists the record, or
+            its id names an object the store holds.
+    """
+    if case_lists(case, offer.kind.list_field, offer.record_id):
+        raise VultronInvalidStateTransitionError(
+            f"case '{offer.case_id}' already lists {offer.kind.label}"
+            f" '{offer.record_id}' that offer '{offer.offer_id}' proposes"
+        )
+    if dl.read(offer.record_id) is not None:
+        raise VultronInvalidStateTransitionError(
+            f"offer '{offer.offer_id}' proposes {offer.kind.label}"
+            f" '{offer.record_id}', an id that already names an object"
+            " this CASE_MANAGER holds"
+        )
+
+
+__all__ = [
+    "RecordedContentOffer",
+    "has_offered_record",
+    "recorded_content_offer",
+    "require_admissible",
+]

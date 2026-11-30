@@ -100,13 +100,13 @@ REFUSAL_UNREACHABLE: dict[MessageSemantics, str] = {
         " door refuses first"
     ),
     MessageSemantics.OFFER_VULNERABILITY_ITEM_TO_CASE: (
-        "its one guard (OfferedRecordIsNewNode) fails only on a repeat, which"
+        "its one guard (OfferIsNotARepeatNode) fails only on a repeat, which"
         " is SKIPPED with no effects, or on an unknown case, which a door"
         " refuses first; a sender that may not offer is refused by the"
         " sender guard, which sends no notice (CM-34-009)"
     ),
     MessageSemantics.OFFER_CASE_REFERENCE_TO_CASE: (
-        "its one guard (OfferedRecordIsNewNode) fails only on a repeat, which"
+        "its one guard (OfferIsNotARepeatNode) fails only on a repeat, which"
         " is SKIPPED with no effects, or on an unknown case, which a door"
         " refuses first; a sender that may not offer is refused by the"
         " sender guard, which sends no notice (CM-34-009)"
