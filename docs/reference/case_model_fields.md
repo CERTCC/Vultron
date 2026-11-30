@@ -114,7 +114,7 @@ Stored in `CaseParticipant.participant_statuses`.
 | `vf` | `VfDimension` — Vendor-awareness / Fix-readiness state (vf → Vf → VF); present only for VENDOR participants |
 | `d` | `DDimension` — Fix-deployment state (d → D); present only for DEPLOYER participants |
 | `cvd_role` | The CVD roles this participant held at the time of the snapshot |
-| `tracking_ids` | The participant's whole set of its own tracking IDs for the case, such as ticket numbers; each entry is a `ParticipantTrackingId` with a required `value` and an optional free-text `tracker`, and no two entries share a `value` (CM-35-001, CM-35-003). A status that names no set keeps the previous one, a list replaces it, and `[]` clears it (CM-35-004, CM-35-005). For a received status that names no set, the CASE_MANAGER records the previous set in the ledger (RSH-09-010). |
+| `tracking_ids` | The participant's whole set of its own tracking IDs for the case, such as ticket numbers. Each entry is a `ParticipantTrackingId` with a required `value` and an optional free-text `tracker`, and no two entries share a `value` (CM-35-001, CM-35-003). A status that names no set keeps the previous one, a list replaces it, and `[]` clears it (CM-35-004, CM-35-005). For a received status that names no set, the CASE_MANAGER records the previous set in the ledger (RSH-09-010). |
 | `case_status` | Optional `CaseStatus` the participant believes the case to be in |
 
 ## Dimension objects
