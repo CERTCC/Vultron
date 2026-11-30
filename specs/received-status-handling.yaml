@@ -1404,8 +1404,10 @@ groups:
     verification: >
       `TestAcceptedStatusIsRecordedAsSent` in
       `test/core/behaviors/status/test_participant_status_acceptance.py` confirms the
-      ledger entry records an object identical to the status sent, and that an omitted
-      dimension is recorded as omitted.
+      ledger entry records an object identical to the status sent, that an omitted
+      dimension is recorded as omitted, and that an omitted tracking-ID list is
+      recorded as omitted with the sender's proof still verifying over the snapshot
+      (`test_an_omitted_tracking_id_list_is_recorded_as_received`).
     stories:
     - story_2026_040
     adr:

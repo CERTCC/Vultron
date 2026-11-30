@@ -32,4 +32,4 @@ the requirements that forbid the excepted behavior (here: "verbatim",
 
 **Resolution.** The user dropped the received-status fill from #6762: the
 entry stays verbatim, and the carry-over for a received claim moves to #6654
-(ADR-0215, proposed).
+(the case manager's own whole status for each claim).

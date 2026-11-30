@@ -412,7 +412,7 @@ class TestAcceptedStatusIsRecordedAsSent:
         exactly as sent, so its sender's proof still verifies (SIG-04-002).
 
         The CASE_MANAGER fills nothing in: the received-claim carry-over of
-        the previous set is #6654's (ADR-0215, proposed), so until then the
+        the previous set is #6654's, so until then the
         stored status holds no tracking IDs."""
         current = make(
             as_ParticipantStatus,
