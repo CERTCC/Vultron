@@ -124,6 +124,10 @@ def read_held_as_received(
 
     Raises:
         VultronNotFoundError: When this store holds no such activity.
+        VultronParseError: When a held body no longer parses.  A body the
+            outbox sealed is the one its receivers parse, so this is a
+            defect in this actor's own store, raised rather than answered
+            with the stored record in its place.
     """
     parsed = _parsed(dl, activity_id)
     if parsed is not None:

@@ -344,12 +344,15 @@ groups:
       origin. The ledger snapshot check (SIG-04-002) is a case of this rule.
     verification: >-
       `test/adapters/driving/fastapi/test_embedded_act_proofs.py::test_a_forged_embedded_invite_is_refused`
-      posts an `Accept(Invite)` whose `Invite` is signed only by the invitee;
+      verifies an `Accept(Invite)` whose `Invite` is signed only by the invitee;
       `test_an_embedded_act_without_its_authors_proof_is_refused` and
-      `test_an_altered_embedded_act_is_refused` post an embedded act whose proof is
-      missing or no longer verifies; and
-      `test_a_reply_embedding_the_act_as_received_is_verified` posts a reply built from
-      a received act and reads both proofs from what the verifier returned.
+      `test_an_altered_embedded_act_is_refused` verify an embedded act whose proof is
+      missing or no longer verifies;
+      `test_a_reply_embedding_the_act_as_received_is_verified` verifies a reply built
+      from a received act and reads both proofs from what the verifier returned; and
+      `test/adapters/driving/fastapi/test_signed_delivery_refusal.py::test_a_forged_embedded_act_is_refused_and_stores_nothing`
+      posts a forged embedded act to a served inbox and checks the 422 and that
+      nothing is stored.
     relationships:
     - rel_type: implements
       spec_id: SIG-01-004

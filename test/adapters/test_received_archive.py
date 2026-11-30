@@ -27,7 +27,11 @@ from test.support.received import (
 )
 from test.support.signing import resigned
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
-from vultron.adapters.outbox_sealed_body import seal_outbound_body
+from vultron.adapters.outbox_sealed_body import (
+    SealedOutboundBody,
+    seal_outbound_body,
+    sealed_body_id,
+)
 from vultron.adapters.received_archive import (
     load_received_view,
     read_held_as_received,
@@ -36,6 +40,7 @@ from vultron.adapters.received_archive import (
 from vultron.core.models.received_activity_view import ReceivedActivityView
 from vultron.errors import VultronNotFoundError
 from vultron.wire.as2 import signing
+from vultron.wire.as2.errors import VultronParseError
 from vultron.wire.as2.factories import add_note_to_case_activity
 from vultron.wire.as2.vocab.base.objects.activities.base import as_Activity
 from vultron.wire.as2.vocab.base.objects.object_types import as_Note
@@ -153,3 +158,20 @@ def test_an_own_act_is_read_as_its_outbox_sealed_it(dl):
     assert held.received_evidence["proof"]["verificationMethod"] == (
         signing.key_id_for(_ME)
     )
+
+
+@pytest.mark.spec("SIG-01-004")
+def test_an_own_sealed_body_that_no_longer_parses_is_raised(dl):
+    """A sealed body that does not parse is a defect in this actor's own
+    store: it is raised, never answered with the stored record instead."""
+    activity_id = "https://example.org/activities/own-broken"
+    dl.save(
+        SealedOutboundBody(
+            id_=sealed_body_id(activity_id),
+            activity_id=activity_id,
+            body=json.dumps({"type": "NotAnActivity", "id": activity_id}),
+        )
+    )
+
+    with pytest.raises(VultronParseError):
+        read_held_as_received(dl, activity_id)

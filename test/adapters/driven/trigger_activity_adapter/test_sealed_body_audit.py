@@ -50,7 +50,6 @@ from vultron.adapters.driven.trigger_activity_adapter import (
     TriggerActivityAdapter,
 )
 from vultron.adapters.driven.wire_render.as2 import As2WireRenderAdapter
-from vultron.adapters.driving.fastapi.inbox_verification import embedded_acts
 from vultron.adapters.driving.fastapi.outbox_addressing import type_label
 from vultron.adapters.driving.fastapi.outbox_delivery import (
     _INLINE_OBJECT_ACTIVITY_TYPES,
@@ -78,7 +77,9 @@ from vultron.core.states.participant_embargo_consent import (
     EmbargoConsentState,
 )
 from vultron.enums.roles import CVDRole
+from vultron.errors import VultronActivityConstructionError
 from vultron.wire.as2 import signing
+from vultron.wire.as2.embedded_acts import acts_needing_a_proof
 from vultron.wire.as2.factories import rm_submit_report_activity
 from vultron.wire.as2.typed_reference import is_typed_reference_shape
 from vultron.wire.as2.vocab.base.objects.actors import as_Service
@@ -1013,6 +1014,47 @@ def test_the_activity_is_sealed_complete(world, method):
     )
 
 
+def _sealed_body_of(world, method: str) -> dict[str, Any]:
+    result = RECIPES[method](world)
+    activity_id = result[0] if isinstance(result, tuple) else result
+    _store, sealed = world.sealed_by(activity_id)
+    body: dict[str, Any] = json.loads(sealed.body)
+    return body
+
+
+def _published_key(author: str) -> str:
+    key = signing.seeded_signing_key(author)
+    return signing.published_multikey(key, author).public_key_multibase
+
+
+#: Recipes whose sealed body embeds an act another actor wrote: an answer
+#: to a received Invite or Offer, a refusal notice.  Named so the check
+#: below cannot pass by finding nothing to check.
+_EMBED_ANOTHER_ACTORS_ACT = frozenset(
+    {
+        "accept_case_invite",
+        "accept_case_ownership_transfer",
+        "accept_case_participant_role",
+        "accept_embargo",
+        "accept_full_case_invite",
+        "ack_report",
+        "announce_admitted_act",
+        "close_report",
+        "emit_accept_actor_recommendation",
+        "emit_reject_actor_recommendation",
+        "invalidate_report",
+        "refusal_notice",
+        "reject_case_invite",
+        "reject_case_ownership_transfer",
+        "reject_case_participant_role",
+        "reject_embargo",
+        "reject_full_case_invite",
+        "tentative_reject_full_case_invite",
+        "validate_report",
+    }
+)
+
+
 @pytest.mark.spec("SIG-01-004")
 @pytest.mark.parametrize("method", sorted(RECIPES))
 def test_an_embedded_act_is_sealed_as_its_author_sent_it(world, method):
@@ -1020,24 +1062,16 @@ def test_an_embedded_act_is_sealed_as_its_author_sent_it(world, method):
     author's proof, which verifies: it is the act as received, never a dump
     of a parsed or stored copy (ADR-0222), so the receiver's check
     (SIG-03-006) admits it."""
-    result = RECIPES[method](world)
-    activity_id = result[0] if isinstance(result, tuple) else result
-    _store, sealed = world.sealed_by(activity_id)
-    body = json.loads(sealed.body)
+    needing = list(acts_needing_a_proof(_sealed_body_of(world, method)))
 
-    for embedded in embedded_acts(body, signing.author_of(body)):
-        if not embedded.proof_required and "proof" not in embedded.act:
-            continue
-        author = signing.author_of(embedded.act)
-        assert "proof" in embedded.act, (
-            f"{method} embedded {author}'s act at {embedded.where} without"
-            " its author's proof: a reconstruction (SIG-01-004)"
+    if method in _EMBED_ANOTHER_ACTORS_ACT:
+        assert needing, f"{method} embeds no act of another actor to check"
+    for embedded in needing:
+        assert embedded.carries_proof, (
+            f"{method} embedded {embedded.author}'s act at {embedded.where}"
+            " without its author's proof: a reconstruction (SIG-01-004)"
         )
-        key = signing.seeded_signing_key(author)
-        signing.verify(
-            embedded.act,
-            signing.published_multikey(key, author).public_key_multibase,
-        )
+        signing.verify(embedded.act, _published_key(embedded.author))
 
 
 def _carried_case_copies(value: Any, path: str = "body") -> list[str]:
@@ -1356,3 +1390,35 @@ def test_a_proposal_reply_embeds_the_reporters_offer_as_received(
 
     _store, sealed = world.sealed_by(activity_id)
     assert json.loads(sealed.body)["object"]["inReplyTo"] == offer
+
+
+@pytest.mark.spec("SIG-01-004")
+def test_a_proposal_naming_its_offer_by_id_keeps_the_id(world):
+    """An Offer named by id only is embedded by that id: nothing is rebuilt."""
+    offer_id = "https://example.org/actors/reporter/offers/1"
+    proposal = {**world.case_proposal(), "inReplyTo": offer_id}
+
+    activity_id, _ = world.adapter_as(_CASE_ACTOR).accept_case_proposal(
+        actor=_CASE_ACTOR, proposal=proposal, to=[_PEER], at=authored_at()
+    )
+
+    _store, sealed = world.sealed_by(activity_id)
+    assert json.loads(sealed.body)["object"]["inReplyTo"] == offer_id
+
+
+@pytest.mark.parametrize(
+    "method", ["accept_case_proposal", "reject_case_proposal"]
+)
+def test_a_proposal_carrying_a_malformed_offer_is_refused(world, method):
+    """The proposal is peer-supplied, so an Offer that does not parse is a
+    protocol outcome, raised as a construction error, never an internal
+    one."""
+    proposal = {
+        **world.case_proposal(),
+        "inReplyTo": {"type": "Offer", "id": "https://example.org/o/1"},
+    }
+
+    with pytest.raises(VultronActivityConstructionError, match=method):
+        getattr(world.adapter_as(_CASE_ACTOR), method)(
+            actor=_CASE_ACTOR, proposal=proposal, to=[_PEER], at=authored_at()
+        )

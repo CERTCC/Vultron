@@ -27,6 +27,7 @@ import pytest
 
 from vultron.core.models._helpers import format_timestamp
 from vultron.wire.as2 import signing
+from vultron.wire.as2.embedded_acts import acts_needing_a_proof
 from vultron.wire.as2.errors import (
     VultronUnsignableJsonError,
 )
@@ -144,21 +145,15 @@ def test_sign_docs_example_refuses_an_activity_with_no_published_time():
         signing.sign_docs_example(document)
 
 
-def _embedded_acts(node: object, signer: str) -> list[tuple[str, dict]]:
-    """Every act nested in *node* that another actor than *signer* wrote."""
-    found: list[tuple[str, dict]] = []
-    if isinstance(node, list):
-        for item in node:
-            found += _embedded_acts(item, signer)
-    elif isinstance(node, dict):
-        inner = signer
-        if "actor" in node and signing.author_of(node) != signer:
-            found.append((signing.author_of(node), node))
-            inner = signing.author_of(node)
-        for key, value in node.items():
-            if key != "proof":
-                found += _embedded_acts(value, inner)
-    return found
+#: Examples whose ledger snapshot ``examples/sync.py`` trims to the act's id,
+#: so they show no act to check.
+_TRIMMED_SNAPSHOTS = frozenset(
+    {
+        "add_case_ledger_entry.json",
+        "case_ledger_entry.json",
+        "reject_case_ledger_entry.json",
+    }
+)
 
 
 @pytest.mark.spec("SIG-01-004")
@@ -166,17 +161,14 @@ def test_an_embedded_act_of_another_actor_shows_its_authors_proof():
     """A committed example embedding another actor's act shows that act as
     its author sent it, with the author's own proof (ADR-0222)."""
     shown = [
-        (name, author, act)
+        (name, embedded)
         for name, document in _committed()
-        if "actor" in document
-        for author, act in _embedded_acts(
-            {k: v for k, v in document.items() if k != "actor"},
-            signing.author_of(document),
-        )
+        if "actor" in document and name not in _TRIMMED_SNAPSHOTS
+        for embedded in acts_needing_a_proof(document)
     ]
     assert shown, "no committed example embeds another actor's act"
-    for name, author, act in shown:
-        assert act["proof"]["verificationMethod"] == (
-            signing.key_id_for(author)
+    for name, embedded in shown:
+        assert embedded.act["proof"]["verificationMethod"] == (
+            signing.key_id_for(embedded.author)
         ), name
-        signing.verify(act, _published_key(author))
+        signing.verify(embedded.act, _published_key(embedded.author))

@@ -40,6 +40,7 @@ from test.support.signing import (
     AcceptingProofVerifier,
     resigned,
     serve_published_profiles,
+    signed_body,
 )
 from vultron.adapters.driven.trigger_activity_adapter import (
     TriggerActivityAdapter,
@@ -358,3 +359,29 @@ def test_a_stored_peer_key_is_ignored(
     response = client.post(_INBOX, json=body)
 
     assert response.status_code == 202, response.text
+
+
+@pytest.mark.spec("SIG-03-006")
+def test_a_forged_embedded_act_is_refused_and_stores_nothing(
+    served_manager: tuple[TestClient, LedgerNetwork],
+):
+    """The owner's genuine proof does not vouch for another actor's act it
+    embeds: one carrying no proof of its author's is refused at the inbox,
+    before anything is stored."""
+    client, net = served_manager
+    body = _owner_note(net, "https://example.org/notes/forged-embed")
+    unsigned = {key: value for key, value in body.items() if key != "proof"}
+    unsigned["object"]["inReplyTo"] = {
+        "type": "Offer",
+        "id": "https://example.org/activities/never-offered",
+        "published": "2026-01-01T00:00:00+00:00",
+        "actor": MANAGER,
+        "object": CASE_ID,
+    }
+    forged = signed_body(unsigned)
+
+    response = client.post(_INBOX, json=forged)
+
+    _assert_refused_for_its_proof(response)
+    assert "SIG-03-006" in response.text
+    _assert_nothing_stored(net, forged["id"])

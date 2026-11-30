@@ -30,6 +30,7 @@ from vultron.core.models._helpers import (
 from vultron.core.models.actor import hosted_endpoints
 from vultron.core.models.vulnerability_item import VulnerabilityItemId
 from vultron.wire.as2 import signing
+from vultron.wire.as2.embedded_acts import names_an_actor
 from vultron.wire.as2.vocab.base.base import as_Base
 from vultron.wire.as2.vocab.base.objects.actors import (
     as_Organization,
@@ -454,7 +455,9 @@ def _with_embedded_proofs(node: Any, signer: str) -> Any:
     """*node* with every act another actor than *signer* wrote signed by it.
 
     An embedded act travels as its author sent it, proof included
-    (SIG-01-004), so an example shows it that way.  Inner acts are signed
+    (SIG-01-004), so an example shows it that way.  An act is what
+    :func:`vultron.wire.as2.embedded_acts.embedded_acts` finds: an object
+    naming an ``actor``.  Inner acts are signed
     first, so each proof covers what it holds as shown.  An act of *signer*
     itself is covered by *signer*'s proof and is left as it is.
     """
@@ -462,8 +465,7 @@ def _with_embedded_proofs(node: Any, signer: str) -> Any:
         return [_with_embedded_proofs(item, signer) for item in node]
     if not isinstance(node, dict):
         return node
-    author = node.get("actor")
-    if author is not None and "proof" not in node:
+    if names_an_actor(node) and "proof" not in node:
         author_id = signing.author_of(node)
         if author_id != signer:
             inner = {

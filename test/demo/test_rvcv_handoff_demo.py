@@ -1557,6 +1557,9 @@ def _otc_ownership_transferred(
                 cdl.create(reporter_p)
                 # Coordinator's DL needs to know about the other actors
                 # for outbox delivery routing.
+                from vultron.wire.as2.vocab.base.objects.activities.transitive import (
+                    as_Offer,
+                )
                 from vultron.wire.as2.vocab.base.objects.actors import (
                     as_Service,
                 )
@@ -1600,7 +1603,7 @@ def _otc_ownership_transferred(
                 # The Reporter answers the Offer as it received it, the
                 # Coordinator's proof included (SIG-01-004, SIG-03-006).
                 accept = accept_case_ownership_transfer_activity(
-                    offer=delivered(offer, as_sent=True),
+                    offer=cast(as_Offer, delivered(offer, as_sent=True)),
                     actor=reporter_id,
                     to=[coordinator_id],
                     at=authored_at(),

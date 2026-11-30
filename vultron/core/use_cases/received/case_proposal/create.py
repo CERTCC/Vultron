@@ -21,6 +21,8 @@ CP-05-001 through CP-05-004).
 import logging
 from typing import TYPE_CHECKING, Any, ClassVar
 
+from pydantic import BaseModel
+
 from vultron.config.actor import ActorConfig
 from vultron.core.behaviors.case.case_proposal_received_tree import (
     create_case_proposal_received_tree,
@@ -45,6 +47,8 @@ from vultron.core.behaviors.sender_entitlement import (
     SenderRule,
     any_of,
 )
+from vultron.core.models.activity import VultronActivity
+from vultron.core.models.case_proposal import CaseProposal
 from vultron.core.models.embargo_event import EmbargoEvent
 from vultron.core.models.events.case_proposal import (
     CreateCaseProposalReceivedEvent,
@@ -54,6 +58,7 @@ from vultron.core.models.use_case_result import (
     HandlerDisposition,
     HandlerResult,
 )
+from vultron.core.models.wire_keys import wire_key
 from vultron.core.ports.case_outbox import CaseOutboxPersistence
 from vultron.core.services.report_case_inputs import StatedReportFields
 from vultron.core.use_cases.received._sender_embargo_proposal import (
@@ -358,8 +363,23 @@ def _with_offer_as_received(
     """
     if request.received_evidence is None:
         return proposal
-    received = request.received_body().get("object")
-    offer = received.get("inReplyTo") if isinstance(received, dict) else None
+    received = _either(request.received_body(), "object_", VultronActivity)
+    offer = (
+        _either(received, "in_reply_to", CaseProposal)
+        if isinstance(received, dict)
+        else None
+    )
     if not isinstance(offer, dict):
         return proposal
-    return {**proposal, "inReplyTo": offer}
+    return {**proposal, wire_key("in_reply_to", CaseProposal): offer}
+
+
+def _either(
+    document: dict[str, Any], field: str, model: type[BaseModel]
+) -> Any:
+    """*document*'s value for *model*'s *field*, under either spelling.
+
+    The parser reads a field under its AS2 alias or its field name
+    (CS-14-001), so a body as received may use either.
+    """
+    return document.get(wire_key(field, model), document.get(field))

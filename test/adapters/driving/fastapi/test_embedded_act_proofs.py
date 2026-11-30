@@ -159,7 +159,7 @@ def test_an_embedded_act_signed_by_another_key_is_refused():
         _verify(_resigned_by_invitee(body))
 
 
-def _undo(embedded: dict[str, Any]) -> dict[str, Any]:
+def _undo(embedded: Any) -> dict[str, Any]:
     return {
         "type": "Undo",
         "id": "https://owner.example/activities/undo",
@@ -231,3 +231,133 @@ def test_an_act_nested_in_an_embedded_act_is_checked_by_its_own_author():
         VultronProofVerificationError, match=re.escape("object.object")
     ):
         _verify(outer)
+
+
+def _foreign(**extra: Any) -> dict[str, Any]:
+    """An act of the invitee the Owner embeds, carrying no proof."""
+    return {
+        "type": "Offer",
+        "id": "https://invitee.example/activities/offer",
+        "published": "2026-01-01T00:00:00+00:00",
+        "actor": INVITEE,
+        "object": CASE_ID,
+        **extra,
+    }
+
+
+@pytest.mark.spec("SIG-03-006")
+@pytest.mark.parametrize(
+    "slot", ["object", "object_", "context", "target", "inReplyTo"]
+)
+def test_another_actors_act_in_any_slot_is_checked(slot: str):
+    """Every key is walked: the AS2 ``context`` is not ``@context``, and the
+    field-name spelling the parser accepts is no way around the check."""
+    body = _undo(CASE_ID)
+    body[slot] = _foreign()
+
+    with pytest.raises(VultronProofVerificationError, match="no proof"):
+        _verify(signed_body(body))
+
+
+@pytest.mark.spec("SIG-03-006")
+def test_an_act_whose_actor_is_an_inline_object_is_checked():
+    body = _undo(_foreign(actor={"type": "Organization", "id": INVITEE}))
+
+    with pytest.raises(
+        VultronProofVerificationError, match=re.escape(INVITEE)
+    ):
+        _verify(signed_body(body))
+
+
+@pytest.mark.spec("SIG-03-006")
+def test_an_act_naming_its_author_with_a_trailing_slash_is_the_same_actor():
+    """Ids are compared normalised (OID-01-006): the Owner's own act is
+    covered by the Owner's proof however its id is spelled."""
+    proofs = _verify(
+        signed_body(_undo({**_owners_offer(), "actor": f"{OWNER}/"}))
+    )
+
+    assert _proof_authors(proofs) == [OWNER]
+
+
+@pytest.mark.spec("SIG-03-006")
+def test_a_null_proof_is_refused():
+    body = _undo(signed_body(_owners_offer()))
+    body["object"]["proof"] = None
+
+    with pytest.raises(VultronProofVerificationError, match="no proof"):
+        _verify(signed_body(body))
+
+
+def _ledger_add(entry: dict[str, Any], actor: str = OWNER) -> dict[str, Any]:
+    return {
+        "type": "Add",
+        "id": "https://owner.example/activities/add",
+        "published": "2026-01-01T00:00:00+00:00",
+        "actor": actor,
+        "object": entry,
+    }
+
+
+def _entry(snapshot: Any, **extra: Any) -> dict[str, Any]:
+    return {
+        "type": "CaseLedgerEntry",
+        "id": "https://owner.example/entries/0",
+        "payloadSnapshot": snapshot,
+        **extra,
+    }
+
+
+@pytest.mark.spec("SIG-04-002")
+@pytest.mark.parametrize(
+    "entry",
+    [
+        pytest.param(
+            _entry(_owners_offer(), actor=OWNER), id="entry-names-actor"
+        ),
+        pytest.param(
+            {**_entry(_owners_offer()), "type": ["CaseLedgerEntry"]},
+            id="entry-type-list",
+        ),
+        pytest.param([_entry(_owners_offer())], id="object-is-a-list"),
+    ],
+)
+def test_a_snapshot_needs_its_own_proof_however_the_entry_is_written(entry):
+    """The Owner's own snapshot still needs its proof (SIG-04-002): an entry
+    that names an actor, a ``type`` list or an ``object`` list does not
+    hide it."""
+    with pytest.raises(VultronProofVerificationError, match="payloadSnapshot"):
+        _verify(signed_body(_ledger_add(entry)))
+
+
+@pytest.mark.spec("SIG-04-002")
+def test_a_ledger_add_named_by_a_type_list_is_checked():
+    body = {**_ledger_add(_entry(_owners_offer())), "type": ["Add"]}
+
+    with pytest.raises(VultronProofVerificationError, match="payloadSnapshot"):
+        _verify(signed_body(body))
+
+
+@pytest.mark.spec("SIG-04-002")
+def test_a_ledger_add_embedded_in_an_act_keeps_its_snapshot_rule():
+    """An ``Add(CaseLedgerEntry)`` relayed inside another act still needs
+    its snapshot's own proof."""
+    inner = signed_body(_ledger_add(_entry(_owners_offer())))
+    body = _undo(inner)
+    body["actor"] = INVITEE
+
+    with pytest.raises(VultronProofVerificationError, match="payloadSnapshot"):
+        _verify(signed_body(body))
+
+
+@pytest.mark.spec("SIG-02-003")
+def test_one_delivery_fetches_each_authors_key_once():
+    """An author whose acts are embedded several times is fetched once."""
+    fetcher = PublishedProfileFetcher()
+    body = _undo([signed_body(_owners_offer()), signed_body(_owners_offer())])
+    verifier = ProfileKeyProofVerifier(fetcher, RECEIVER)
+
+    proofs = asyncio.run(verifier.verify(signed_body(body)))
+
+    assert _proof_authors(proofs) == [OWNER, OWNER, OWNER]
+    assert fetcher.asked == [OWNER]
