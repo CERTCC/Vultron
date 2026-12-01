@@ -60,6 +60,7 @@ from vultron.wire.as2.factories.case import (
     offer_case_participant_role_activity,
     offer_case_reference_to_case_activity,
     offer_vulnerability_item_to_case_activity,
+    offer_vulnerability_item_update_activity,
     reject_case_content_offer_activity,
     reject_case_ownership_transfer_activity,
     reject_case_participant_role_activity,
@@ -76,6 +77,7 @@ from vultron.wire.as2.factories.case import (
     rm_tentative_reject_full_case_invite_activity,
     undo_case_ownership_transfer_activity,
     update_case_activity,
+    update_vulnerability_item_activity,
 )
 from vultron.wire.as2.factories.case_participant import (
     add_participant_to_case_activity,
@@ -171,6 +173,7 @@ __all__ = [
     "rm_reject_invite_to_case_activity",
     "rm_tentative_reject_full_case_invite_activity",
     "update_case_activity",
+    "update_vulnerability_item_activity",
     # case_participant
     "add_status_to_participant_activity",
     "announce_admitted_act_activity",
@@ -206,6 +209,7 @@ __all__ = [
     "read_ledger_position_activity",
     "reject_log_entry_activity",
     "accept_case_content_offer_activity",
+    "offer_vulnerability_item_update_activity",
     "offer_case_reference_to_case_activity",
     "offer_vulnerability_item_to_case_activity",
     "reject_case_content_offer_activity",

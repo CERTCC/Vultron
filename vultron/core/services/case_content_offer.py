@@ -26,6 +26,7 @@ record does not define (MV-11, DL-06-007).
 """
 
 from dataclasses import dataclass
+from typing import cast
 
 from vultron.core.models._helpers import _as_id
 from vultron.core.models.case import VulnerabilityCase
@@ -34,9 +35,14 @@ from vultron.core.models.case_content_offer import (
     CaseContentOfferKind,
 )
 from vultron.core.models.case_ledger_entry import CaseLedgerEntry
+from vultron.core.models.case_reference import CaseReference
+from vultron.core.models.vulnerability_item import VulnerabilityItem
 from vultron.core.models.wire_keys import wire_key
 from vultron.core.ports.case_persistence import CasePersistence
-from vultron.core.services.case_content import case_lists
+from vultron.core.services.case_content import case_lists, listed_item
+from vultron.core.services.vulnerability_item_update import (
+    item_update_changes,
+)
 from vultron.core.sync_helpers.recorded_entries import (
     recorded_entries_for_case,
 )
@@ -60,8 +66,8 @@ class RecordedContentOffer:
         case_id: The case the offer is about.
         offerer_id: The participant that sent it.
         kind: What kind of content it offers.
-        record_id: The id of the item or reference the offered ``Add``
-            carries.
+        record_id: The id of the item or reference the offered ``Add`` or
+            ``Update`` carries.
         answer: The CASE_MANAGER's ``Accept`` or ``Reject`` entry for it, or
             ``None`` while the offer is open.
     """
@@ -109,8 +115,7 @@ def recorded_content_offer(
         (
             entry
             for entry in entries
-            if entry.semantic_type in kind.answers
-            and _as_id(entry.payload_snapshot.get(_IN_REPLY_TO)) == offer_id
+            if _answers_offer(entry, kind.answers, offer_id)
         ),
         None,
     )
@@ -124,6 +129,36 @@ def recorded_content_offer(
     )
 
 
+def offer_is_answered(
+    dl: CasePersistence, case_id: str, offer_id: str
+) -> bool:
+    """Whether *case_id*'s ledger holds the CASE_MANAGER's answer to *offer_id*.
+
+    An offer is decided once (ASK-02-002), so a run that meets an answered
+    offer has nothing left to decide; one the ledger does not hold, or
+    holds unanswered, is still open.
+    """
+    answers = frozenset(
+        answer
+        for kind in CASE_CONTENT_OFFER_KINDS.values()
+        for answer in kind.answers
+    )
+    return any(
+        _answers_offer(entry, answers, offer_id)
+        for entry in recorded_entries_for_case(case_id=case_id, dl=dl)
+    )
+
+
+def _answers_offer(
+    entry: CaseLedgerEntry, answers: frozenset[str], offer_id: str
+) -> bool:
+    """Whether *entry* is one of *answers*, replying to *offer_id*."""
+    return (
+        entry.semantic_type in answers
+        and _as_id(entry.payload_snapshot.get(_IN_REPLY_TO)) == offer_id
+    )
+
+
 def has_offered_record(
     dl: CasePersistence, case_id: str, sender_id: str, record_id: str
 ) -> bool:
@@ -131,12 +166,13 @@ def has_offered_record(
 
     Tells a sender's repeat of its own offer of a listed record, which is
     ``SKIPPED``, from another sender's offer of it, which is declined so
-    that sender is answered (CM-34-004).
+    that sender is answered (CM-34-004).  Only offers of a new record
+    count: an update offer names a record the case lists by design.
     """
     sender = normalise_actor_id(sender_id)
     for entry in recorded_entries_for_case(case_id=case_id, dl=dl):
         kind = CASE_CONTENT_OFFER_KINDS.get(entry.semantic_type)
-        if kind is None:
+        if kind is None or kind.updates:
             continue
         snapshot = entry.payload_snapshot
         offer_id = entry.log_object_id
@@ -165,10 +201,13 @@ def _offerer_id(snapshot: dict, offer_id: str) -> str:
 def _offered_record_id(
     kind: CaseContentOfferKind, snapshot: dict, offer_id: str
 ) -> str:
-    """The id of the record the offered ``Add`` in *snapshot* carries.
+    """The id of the record the offered act in *snapshot* carries.
+
+    The offered ``Add`` or ``Update`` is the offer's object, and the record
+    is that act's object (CM-34-001 to CM-34-003).
 
     Raises:
-        VultronValidationError: The ``Add`` carries no record with an id.
+        VultronValidationError: The act carries no record with an id.
     """
     add = snapshot.get("object")
     record_id = _as_id(add.get("object")) if isinstance(add, dict) else None
@@ -179,24 +218,104 @@ def _offered_record_id(
     return record_id
 
 
+def require_offered_record(
+    offer: RecordedContentOffer, record: object
+) -> VulnerabilityItem | CaseReference:
+    """Check *record*, as the held offer carries it, is the one *offer* names.
+
+    The kind and the record id come from the ledger entry (ASK-01-004); the
+    record, in full, from the offer as received.  Both describe one offer,
+    so a mismatch is a broken store, never a choice to make.
+
+    Raises:
+        VultronValidationError: The record is not of the offer's kind, or
+            has another id.
+    """
+    if not isinstance(record, offer.kind.record_class):
+        raise VultronValidationError(
+            f"offer '{offer.offer_id}' is recorded as a {offer.kind.label}"
+            f" offer, but the held offer carries a {type(record).__name__}"
+        )
+    if record.id_ != offer.record_id:
+        raise VultronValidationError(
+            f"offer '{offer.offer_id}' is recorded as offering"
+            f" '{offer.record_id}', but the held offer carries '{record.id_}'"
+        )
+    return record
+
+
+def holds_item(
+    dl: CasePersistence,
+    case: VulnerabilityCase,
+    offer: RecordedContentOffer,
+) -> bool:
+    """Whether *case* holds the vulnerability item update *offer* changes.
+
+    The case must list the item, inline or by the id of an item the store
+    holds (CM-34-008, :func:`listed_item`).
+    """
+    return listed_item(dl, case, offer.record_id) is not None
+
+
+def held_item(
+    dl: CasePersistence,
+    case: VulnerabilityCase,
+    offer: RecordedContentOffer,
+) -> VulnerabilityItem:
+    """The vulnerability item *offer* updates, as *case* holds it (CM-34-008).
+
+    An update needs an item to change: one the case does not list would be
+    created by a path meant only for changes.
+
+    Raises:
+        VultronInvalidStateTransitionError: The case does not hold the item
+            (:func:`holds_item`).
+    """
+    held = listed_item(dl, case, offer.record_id)
+    if held is None:
+        raise VultronInvalidStateTransitionError(
+            f"case '{offer.case_id}' holds no vulnerability item"
+            f" '{offer.record_id}' for update offer '{offer.offer_id}'"
+            " to change (CM-34-008)"
+        )
+    return held
+
+
 def require_admissible(
     dl: CasePersistence,
     case: VulnerabilityCase,
     offer: RecordedContentOffer,
+    record: VulnerabilityItem | CaseReference,
 ) -> None:
-    """Refuse to admit *offer* when its record would not be new to *case*.
+    """Refuse to admit *offer*, which offers *record*, unless it is admissible.
 
-    A record the case already lists gains the case nothing, and an answer
-    would claim a change it did not make.  The offer proposes a new record
-    under an id its sender chose, so an id that already names an object
-    this store holds is not new either: admitting it would list that object
-    while the ledger records the offered one.  Every admission asks this,
-    the trigger's and an automatic one alike (CM-34-005, CM-34-010).
+    An offer of a new record is admissible when the record is new to
+    *case*.  A record the case already lists gains the case nothing, and an
+    answer would claim a change it did not make.  The offer proposes a new
+    record under an id its sender chose, so an id that already names an
+    object this store holds is not new either: admitting it would list that
+    object while the ledger records the offered one.
+
+    An update is admissible when the case holds the item (CM-34-008) and
+    the update changes it (CM-34-007, CM-34-011): one the item already
+    reflects would commit an entry that changes nothing.
+
+    Every admission asks this, the trigger's and an automatic one alike
+    (CM-34-005, CM-34-010).
 
     Raises:
-        VultronInvalidStateTransitionError: The case lists the record, or
-            its id names an object the store holds.
+        VultronValidationError: *record* is not the record *offer* names.
+        VultronInvalidStateTransitionError: The offer is not admissible.
     """
+    require_offered_record(offer, record)
+    if offer.kind.updates:
+        held = held_item(dl, case, offer)
+        if not item_update_changes(held, cast(VulnerabilityItem, record)):
+            raise VultronInvalidStateTransitionError(
+                f"vulnerability item '{offer.record_id}' already holds every"
+                f" value update offer '{offer.offer_id}' supplies"
+            )
+        return
     if case_lists(case, offer.kind.list_field, offer.record_id):
         raise VultronInvalidStateTransitionError(
             f"case '{offer.case_id}' already lists {offer.kind.label}"
@@ -213,6 +332,10 @@ def require_admissible(
 __all__ = [
     "RecordedContentOffer",
     "has_offered_record",
+    "held_item",
+    "holds_item",
+    "offer_is_answered",
     "recorded_content_offer",
     "require_admissible",
+    "require_offered_record",
 ]

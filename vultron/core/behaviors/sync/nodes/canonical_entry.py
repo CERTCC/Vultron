@@ -94,11 +94,16 @@ _CANONICAL_PAYLOAD_SIGNATURES: tuple[tuple[str, str], ...] = (
     # it brought into the case, each one Add carrying it in full (CLP-07-021).
     ("Add", "VulnerabilityItem"),
     ("Add", "CaseReference"),
-    # A participant's offer of the act itself: Offer(Add(VulnerabilityItem))
-    # or Offer(Add(CaseReference)), committed as received (CM-34-001,
-    # CM-34-003).  Participant-authored.  The CASE_MANAGER's Accept or
-    # Reject of it is ("Accept", "Offer") or ("Reject", "Offer").
+    # CASE_MANAGER-authored record of an item update it admitted, carrying
+    # the revised item in full (update_vulnerability_item, CM-34-005).
+    ("Update", "VulnerabilityItem"),
+    # A participant's offer of the act itself: Offer(Add(VulnerabilityItem)),
+    # Offer(Add(CaseReference)) or Offer(Update(VulnerabilityItem)),
+    # committed as received (CM-34-001 to CM-34-003).  Participant-authored.
+    # The CASE_MANAGER's Accept or Reject of it is ("Accept", "Offer") or
+    # ("Reject", "Offer").
     ("Offer", "Add"),
+    ("Offer", "Update"),
     ("Add", "ParticipantStatus"),
     # The Case Owner's activation of a proposed embargo (ADR-0180), the pair
     # of the Remove that ends one.

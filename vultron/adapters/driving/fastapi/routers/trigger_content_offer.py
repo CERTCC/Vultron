@@ -17,7 +17,8 @@
 """Trigger routes for offers of case content and their decision (CM-34).
 
 A participant offers the CASE_MANAGER a new vulnerability item or case
-reference; the CASE_MANAGER admits or declines each offer it holds.
+reference, or a change to an item the case holds; the CASE_MANAGER admits or
+declines each offer it holds.
 """
 
 from fastapi import APIRouter, BackgroundTasks, Depends, status
@@ -34,12 +35,14 @@ from vultron.core.use_cases.triggers.request_bodies import (
     AcceptCaseContentOfferRequest,
     OfferCaseReferenceToCaseRequest,
     OfferVulnerabilityItemToCaseRequest,
+    OfferVulnerabilityItemUpdateRequest,
     RejectCaseContentOfferRequest,
 )
 from vultron.core.use_cases.triggers.requests import (
     AcceptCaseContentOfferTriggerRequest,
     OfferCaseReferenceToCaseTriggerRequest,
     OfferVulnerabilityItemToCaseTriggerRequest,
+    OfferVulnerabilityItemUpdateTriggerRequest,
     RejectCaseContentOfferTriggerRequest,
 )
 
@@ -77,6 +80,50 @@ def trigger_offer_vulnerability_item_to_case(
         OfferVulnerabilityItemToCaseTriggerRequest(
             actor_id=actor_id,
             case_id=body.case_id,
+            name=body.name,
+            ids=body.ids,
+            vul_notes=body.vul_notes,
+        ),
+        dispatcher=dispatcher,
+        dl=actor_dl,
+        background_tasks=background_tasks,
+    )
+
+
+@router.post(
+    "/{actor_id}/trigger/offer-vulnerability-item-update",
+    status_code=status.HTTP_202_ACCEPTED,
+    summary="Offer a change to one of the case's vulnerability items.",
+    description=(
+        "Queues Offer(Update(VulnerabilityItem))[target=VulnerabilityCase], "
+        "the item's id and only the fields the body supplies, addressed to "
+        "the case's CASE_MANAGER alone (CM-34-002, PCR-08-001).  An admitted"
+        " update replaces the name and appends each id and note the item "
+        "lacks (CM-34-007, CM-34-011).  Returns 422 and queues nothing when "
+        "the actor is not an active participant of the case (CM-34-009) or "
+        "its case holds no such item (CM-34-008)."
+    ),
+    operation_id="actors_trigger_offer_vulnerability_item_update",
+    response_model=ActivityResult,
+)
+def trigger_offer_vulnerability_item_update(
+    actor_id: str,
+    body: OfferVulnerabilityItemUpdateRequest,
+    background_tasks: BackgroundTasks,
+    dispatcher: TriggerDispatcher = Depends(get_trigger_dispatcher),
+    actor_dl: DataLayer = Depends(get_trigger_dl),
+) -> ActivityResult:
+    """Offer the CASE_MANAGER a change to a vulnerability item.
+
+    Implements:
+        CM-34-002, TRIG-01-001, TRIG-01-002, HTTP-03-005, TRIG-02-004,
+        TRIG-03-001, TRIG-03-002, TRIG-04-001, TRIG-12-001
+    """
+    return run_trigger(
+        OfferVulnerabilityItemUpdateTriggerRequest(
+            actor_id=actor_id,
+            case_id=body.case_id,
+            item_id=body.item_id,
             name=body.name,
             ids=body.ids,
             vul_notes=body.vul_notes,

@@ -270,6 +270,11 @@ BUILDERS: dict[str, Callable[[], as_Activity]] = {
             _reference(), target=_case(), **_sent()
         )
     ),
+    "Offer(Update(VulnerabilityItem))": lambda: (
+        F.offer_vulnerability_item_update_activity(
+            _item(), target=_case(), **_sent()
+        )
+    ),
     "Add(CaseLedgerEntry)": lambda: F.add_log_entry_activity(
         _ledger_entry(), **_sent()
     ),
@@ -526,6 +531,20 @@ CASES: tuple[SlotCase, ...] = (
             ("Offer(Add(CaseReference))", _S.OFFER_CASE_REFERENCE_TO_CASE),
         )
         for slot, field in (("record_id", "object_"), ("case_id", "target"))
+    ),
+    # The updated item is the Update's object; an Update has no target, so
+    # the case is the Offer's (CM-34-002).
+    SlotCase(
+        "Offer(Update(VulnerabilityItem))",
+        _S.OFFER_VULNERABILITY_ITEM_UPDATE,
+        "record_id",
+        (("object_", "object_"),),
+    ),
+    SlotCase(
+        "Offer(Update(VulnerabilityItem))",
+        _S.OFFER_VULNERABILITY_ITEM_UPDATE,
+        "case_id",
+        (("target",),),
     ),
     SlotCase(
         "Add(CaseLedgerEntry)",

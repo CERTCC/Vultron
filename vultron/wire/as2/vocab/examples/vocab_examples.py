@@ -99,10 +99,14 @@ from vultron.wire.as2.vocab.examples.content_offer import *  # noqa: F403  # CS-
 from vultron.wire.as2.vocab.examples.content_offer import (
     accept_case_reference_offer,
     accept_vulnerability_item_offer,
+    accept_vulnerability_item_update_offer,
     offer_case_reference_to_case,
     offer_vulnerability_item_to_case,
+    offer_vulnerability_item_update,
     reject_case_reference_offer,
     reject_vulnerability_item_offer,
+    reject_vulnerability_item_update_offer,
+    update_vulnerability_item,
 )
 from vultron.wire.as2.vocab.examples.embargo import *  # noqa: F403  # CS-03-001
 from vultron.wire.as2.vocab.examples.embargo import (
@@ -234,6 +238,10 @@ EXAMPLES: tuple[tuple[Callable[[], BaseModel], str | None], ...] = (
     (offer_case_reference_to_case, None),
     (accept_case_reference_offer, None),
     (reject_case_reference_offer, None),
+    (offer_vulnerability_item_update, None),
+    (accept_vulnerability_item_update_offer, None),
+    (reject_vulnerability_item_update_offer, None),
+    (update_vulnerability_item, None),
     (add_note_to_case, None),
     (remove_note_from_case, None),
     # case ownership transfer

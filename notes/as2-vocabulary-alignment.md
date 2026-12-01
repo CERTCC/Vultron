@@ -759,18 +759,24 @@ Issue: #6250.
 
 A `VulnerabilityItem` is case content, not one participant's own object, so a
 participant changes it by offering the `Update` to the CASE_MANAGER
-(`Offer(Update(VulnerabilityItem))[target=case]`, CM-34-002 and ADR-0187 as
-proposed in PR #6262), the pattern of § "Approvals Are Offers of the Act".
+(`Offer(Update(VulnerabilityItem))[target=case]`, CM-34-002, ADR-0187), the pattern
+of § "Approvals Are Offers of the Act".
 
-**`Update` is partial.** ADR-0187, proposed in PR #6262, makes an `Update` replace
-the fields it carries and leave the rest. Every `Update` in this note follows that
-meaning, including the merge freeze and the embargo end. AS2 itself leaves
-`Update`'s scope open (ActivityPub makes client-to-server `Update` partial and
-server-to-server a full replacement), so the meaning is Vultron's rule, not AS2's.
+**`Update` is partial.** ADR-0187 makes an `Update` replace the fields it carries
+and leave the rest, merging a list rather than replacing it (CM-34-007, CM-34-011).
+Every `Update` in this note follows that meaning, including the merge freeze and the
+embargo end. AS2 itself leaves `Update`'s scope open (ActivityPub makes
+client-to-server `Update` partial and server-to-server a full replacement), so the
+meaning is Vultron's rule, not AS2's.
 
-**Today.** `Update` is sent only by the CASE_MANAGER (case owner, participant records,
-consent rows) and nothing receives it. `REMOVE_NOTE_FROM_CASE` has a received use case
-but no factory or trigger, and every receiver refuses it (CM-30-003, #6430).
+**Today.** A bare `Update` is sent only by the CASE_MANAGER, as a ledger entry
+(case owner, participant records, consent rows, revised vulnerability items), and no
+received use case handles it: replicas apply it from the ledger. A participant's
+`Update` travels only inside its `Offer(Update(VulnerabilityItem))`, which the
+CASE_MANAGER receives (CM-34-002). An author's own `Update` (#6250) attaches its use
+case to the semantic the CASE_MANAGER's entry already has, so one `Update` of an
+object has one received path. `REMOVE_NOTE_FROM_CASE` has a received use case but no
+factory or trigger, and every receiver refuses it (CM-30-003, #6430).
 
 **Open for planning.** A revised report is an authored statement others may have
 relied on; decide whether a report revision is an `Update` or a new report. Signing:

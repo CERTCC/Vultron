@@ -18,9 +18,10 @@
 :class:`~vultron.core.ports.trigger_activity.TriggerActivityPort`.
 
 A participant offers the act it proposes, ``Offer(Add(VulnerabilityItem,
-target=<case>))`` or ``Offer(Add(CaseReference, target=<case>))``
-(CM-34-001, CM-34-003), and the CASE_MANAGER answers with an ``Accept`` or a
-``Reject`` (CM-34-004).
+target=<case>))``, ``Offer(Add(CaseReference, target=<case>))`` or
+``Offer(Update(VulnerabilityItem), target=<case>)`` (CM-34-001 to
+CM-34-003), and the CASE_MANAGER answers with an ``Accept`` or a ``Reject``
+(CM-34-004).
 """
 
 from datetime import datetime
@@ -64,6 +65,22 @@ class TriggerContentOffersPort(Protocol):
         """``Offer(Add(CaseReference)[target=VulnerabilityCase])`` (CM-34-003).
 
         The ``Add`` carries *reference* in full, its id and its ``url`` Link.
+        """
+        ...
+
+    def offer_vulnerability_item_update(
+        self,
+        item: VulnerabilityItem,
+        case_id: str,
+        actor: str,
+        to: list[str],
+        *,
+        at: datetime,
+    ) -> tuple[str, str]:
+        """``Offer(Update(VulnerabilityItem))[target=VulnerabilityCase]`` (CM-34-002).
+
+        The ``Update`` carries *item*: the id of an item the case holds and
+        only the fields the participant changes (CM-34-007).
         """
         ...
 

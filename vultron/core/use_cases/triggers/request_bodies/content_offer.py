@@ -70,6 +70,33 @@ class OfferCaseReferenceToCaseRequest(CaseTriggerRequest):
     name: NonEmptyString | None = None
 
 
+class OfferVulnerabilityItemUpdateRequest(CaseTriggerRequest):
+    """Request body for the offer-vulnerability-item-update trigger.
+
+    ``item_id`` names an item the case holds, and the other fields are the
+    change the participant proposes (CM-34-002): a new ``name``, and
+    ``ids`` and ``vul_notes`` entries to add.  An admitted update replaces
+    the name and appends each entry the item lacks; it removes nothing
+    (CM-34-007, CM-34-011).  An update that supplies none of them would
+    change nothing, so one of them is required.
+    """
+
+    item_id: NonEmptyString
+    name: NonEmptyString | None = None
+    ids: list[VulnerabilityItemId] = Field(default_factory=list)
+    vul_notes: list[VulnerabilityItemNote] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def _supplies_a_change(self) -> Self:
+        """Refuse an update that supplies no field to change."""
+        if self.name is None and not self.ids and not self.vul_notes:
+            raise ValueError(
+                "an offered vulnerability item update needs a name, an id or"
+                " a note to supply (CM-34-007)"
+            )
+        return self
+
+
 class AcceptCaseContentOfferRequest(CaseTriggerRequest):
     """Request body for the accept-case-content-offer trigger.
 
@@ -95,5 +122,6 @@ __all__ = [
     "AcceptCaseContentOfferRequest",
     "OfferCaseReferenceToCaseRequest",
     "OfferVulnerabilityItemToCaseRequest",
+    "OfferVulnerabilityItemUpdateRequest",
     "RejectCaseContentOfferRequest",
 ]

@@ -635,6 +635,17 @@ AddCaseReferenceToCasePattern = ActivityPattern(
     object_=VOtype.CASE_REFERENCE,
     target_=VOtype.VULNERABILITY_CASE,
 )
+UpdateVulnerabilityItemPattern = ActivityPattern(
+    description=(
+        "A change to a case's vulnerability item: an UPDATE of the item "
+        "whose context is the case.  The CASE_MANAGER's own record of a "
+        "change it admitted carries the revised item in full (CM-34-005, "
+        "CLP-07-021); inside a participant's Offer it is the change the "
+        "participant proposes (CM-34-002)."
+    ),
+    activity_=TAtype.UPDATE,
+    object_=VOtype.VULNERABILITY_ITEM,
+)
 # A participant's offer of case content, the act itself (CM-34-001,
 # CM-34-003), and the CASE_MANAGER's answers to it (CM-34-004).
 OfferVulnerabilityItemToCasePattern = ActivityPattern(
@@ -654,6 +665,17 @@ OfferCaseReferenceToCasePattern = ActivityPattern(
     ),
     activity_=TAtype.OFFER,
     object_=AddCaseReferenceToCasePattern,
+)
+OfferVulnerabilityItemUpdatePattern = ActivityPattern(
+    description=(
+        "A participant offers the CASE_MANAGER a change to one of a case's "
+        "vulnerability items: an OFFER whose object is the UPDATE of the "
+        "item, carrying only the fields it changes, with the case as the "
+        "OFFER's target (CM-34-002, ADR-0187)."
+    ),
+    activity_=TAtype.OFFER,
+    object_=UpdateVulnerabilityItemPattern,
+    target_=VOtype.VULNERABILITY_CASE,
 )
 AcceptVulnerabilityItemOfferPattern = ActivityPattern(
     description=(
@@ -686,6 +708,22 @@ RejectCaseReferenceOfferPattern = ActivityPattern(
     ),
     activity_=TAtype.REJECT,
     object_=OfferCaseReferenceToCasePattern,
+)
+AcceptVulnerabilityItemUpdateOfferPattern = ActivityPattern(
+    description=(
+        "The CASE_MANAGER admits a participant's vulnerability item update, "
+        "received on the offering participant's inbox (CM-34-004)."
+    ),
+    activity_=TAtype.ACCEPT,
+    object_=OfferVulnerabilityItemUpdatePattern,
+)
+RejectVulnerabilityItemUpdateOfferPattern = ActivityPattern(
+    description=(
+        "The CASE_MANAGER declines a participant's vulnerability item update, "
+        "received on the offering participant's inbox (CM-34-004)."
+    ),
+    activity_=TAtype.REJECT,
+    object_=OfferVulnerabilityItemUpdatePattern,
 )
 AddParticipantStatusToParticipantPattern = ActivityPattern(
     description=(

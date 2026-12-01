@@ -15,14 +15,24 @@
 
 """BT guards for a content offer the CASE_MANAGER receives (CM-34).
 
+- :class:`OfferIsNotAnsweredNode` — the CASE_MANAGER has not answered the
+  offer yet; a run that meets an answered one is ``SKIPPED``.
 - :class:`OfferIsNotARepeatNode` — the offer is not its sender's repeat of
   a record the case lists; a repeat is ``SKIPPED``.
 - :class:`OfferedRecordIsListedNode` — the case lists the offered record,
   so another sender's offer of it is declined, not held.
+- :class:`OfferedItemIsNotHeldNode` — the case does not hold the item an
+  update offer changes, so the offer is declined (CM-34-008).
+- :class:`OfferedUpdateChangesNothingNode` — the item already holds every
+  value an update offer supplies, so the offer is declined (CM-34-007).
+- :class:`OfferIsAdmissibleNode` — the offer may be admitted, so an
+  automatic admission goes ahead rather than failing the run (CM-34-010).
 
-Both read the case from ``/case_id`` (BTND-01-008); the decision nodes they
-gate are in :mod:`vultron.core.behaviors.case.nodes.content_offer`.
+Each reads the case from ``/case_id`` (BTND-01-008); the decision nodes
+they gate are in :mod:`vultron.core.behaviors.case.nodes.content_offer`.
 """
+
+from typing import cast
 
 from py_trees.common import Status
 
@@ -36,12 +46,65 @@ from vultron.core.behaviors.case.nodes.content_offer import _OfferKeysMixin
 from vultron.core.behaviors.case.nodes.reference_list import (
     CaseReferenceEditPendingNode,
 )
-from vultron.core.behaviors.helpers import DataLayerConditionWithPorts
+from vultron.core.behaviors.helpers import (
+    DataLayerActionWithPorts,
+    DataLayerConditionWithPorts,
+)
+from vultron.core.behaviors.idempotency import SilentIdempotencyGuardMixin
 from vultron.core.behaviors.received_request import ReceivedRequestInputMixin
 from vultron.core.models.case_content_offer import CaseContentOfferKind
+from vultron.core.models.vulnerability_item import VulnerabilityItem
 from vultron.core.services.case_content import case_lists
-from vultron.core.services.case_content_offer import has_offered_record
-from vultron.errors import VultronWiringError
+from vultron.core.services.case_content_offer import (
+    has_offered_record,
+    held_item,
+    holds_item,
+    offer_is_answered,
+    require_admissible,
+    require_offered_record,
+)
+from vultron.core.services.vulnerability_item_update import (
+    item_update_changes,
+)
+from vultron.errors import (
+    VultronInvalidStateTransitionError,
+    VultronWiringError,
+)
+
+
+class OfferIsNotAnsweredNode(
+    SilentIdempotencyGuardMixin,
+    _OfferKeysMixin,
+    ReceivedRequestInputMixin,
+    DataLayerConditionWithPorts,
+):
+    """Guard: the CASE_MANAGER has not answered the received offer yet.
+
+    The tree reads the exchange's state before any branch that answers
+    (ASK-02-001): an offer is decided once (ASK-02-002), so a run of an
+    offer its ledger shows answered, such as one re-run from holding, fails
+    as a repeat and the handler reports ``SKIPPED``, with nothing committed
+    and no second answer (CLP-13-001).  A fresh offer, which the ledger does
+    not hold yet, and a held one pass.
+    """
+
+    def __init__(self, name: str | None = None) -> None:
+        super().__init__(name=name or self.__class__.__name__)
+
+    def update(self) -> Status:
+        if (f := self._require_datalayer()) is not None:
+            return f
+        assert self.datalayer is not None
+        if offer_is_answered(self.datalayer, self.case_id, self.offer_id):
+            return self._idempotent_failure(
+                self.logger,
+                "%s: offer '%s' in case '%s' is already answered — skipping"
+                " (CLP-13-001)",
+                self.name,
+                self.offer_id,
+                self.case_id,
+            )
+        return Status.SUCCESS
 
 
 class OfferIsNotARepeatNode(
@@ -157,4 +220,134 @@ class OfferedRecordIsListedNode(
         return Status.SUCCESS
 
 
-__all__ = ["OfferIsNotARepeatNode", "OfferedRecordIsListedNode"]
+class OfferedItemIsNotHeldNode(
+    _OfferKeysMixin, ReceivedRequestInputMixin, DataLayerConditionWithPorts
+):
+    """Condition: the case does not hold the item an update offer changes.
+
+    Read after the offer is committed, from its ledger entry, so the branch
+    it opens declines the offer (CM-34-008): admitting it would create the
+    item by a path meant only for changes.
+    """
+
+    def __init__(self, name: str | None = None) -> None:
+        super().__init__(name=name or self.__class__.__name__)
+
+    def update(self) -> Status:
+        if (f := self._require_datalayer()) is not None:
+            return f
+        assert self.datalayer is not None
+        offer = self._recorded_offer()
+        case, failure = self._require_case(self.case_id)
+        if failure is not None:
+            return failure  # Regime 1 (ADR-0087)
+        if holds_item(self.datalayer, case, offer):
+            return Status.FAILURE
+        self.logger.debug(
+            "%s: case '%s' holds no vulnerability item '%s' for update"
+            " offer '%s' to change",
+            self.name,
+            self.case_id,
+            offer.record_id,
+            self.offer_id,
+        )
+        return Status.SUCCESS
+
+
+class OfferedUpdateChangesNothingNode(
+    _OfferKeysMixin, ReceivedRequestInputMixin, DataLayerActionWithPorts
+):
+    """Condition: the item already holds every value an update supplies.
+
+    An admitted update changes only the fields it supplies, replacing a
+    single-valued field and merging a list (CM-34-007, CM-34-011).  When
+    that would change nothing, admitting the offer would commit an entry
+    that changes nothing, so the branch it opens declines the offer.  It
+    reads the offered item from the offer as received, through the trigger
+    port, so it takes the action base that carries that port.  Asked only
+    once :class:`OfferedItemIsNotHeldNode` has failed, so the case holds the
+    item.
+    """
+
+    def __init__(self, name: str | None = None) -> None:
+        super().__init__(name=name or self.__class__.__name__)
+
+    def update(self) -> Status:
+        if (f := self._require_datalayer()) is not None:
+            return f
+        assert self.datalayer is not None
+        offer = self._recorded_offer()
+        case, failure = self._require_case(self.case_id)
+        if failure is not None:
+            return failure  # Regime 1 (ADR-0087)
+        record = require_offered_record(
+            offer,
+            self._require_trigger_activity_port().held_offered_content(
+                self.offer_id
+            ),
+        )
+        held = held_item(self.datalayer, case, offer)
+        # The update kind's record class is VulnerabilityItem, which
+        # require_offered_record has checked.
+        if item_update_changes(held, cast(VulnerabilityItem, record)):
+            return Status.FAILURE
+        self.logger.debug(
+            "%s: vulnerability item '%s' already holds every value update"
+            " offer '%s' supplies",
+            self.name,
+            offer.record_id,
+            self.offer_id,
+        )
+        return Status.SUCCESS
+
+
+class OfferIsAdmissibleNode(
+    _OfferKeysMixin, ReceivedRequestInputMixin, DataLayerActionWithPorts
+):
+    """Condition: the offer may be admitted (``require_admissible``).
+
+    Asked before an automatic admission (CM-34-010).  The admit step asks
+    the same question and raises on a refusal, which fails the whole run;
+    asked here first, an offer that may not be admitted fails this branch
+    instead, and the offer is held for the CASE_MANAGER, who can decline
+    it.  The declines ahead of it already answer every refusal but one: an
+    offered record whose id names an object this store holds.
+    """
+
+    def __init__(self, name: str | None = None) -> None:
+        super().__init__(name=name or self.__class__.__name__)
+
+    def update(self) -> Status:
+        if (f := self._require_datalayer()) is not None:
+            return f
+        assert self.datalayer is not None
+        offer = self._recorded_offer()
+        case, failure = self._require_case(self.case_id)
+        if failure is not None:
+            return failure  # Regime 1 (ADR-0087)
+        record = self._require_trigger_activity_port().held_offered_content(
+            self.offer_id
+        )
+        try:
+            require_admissible(self.datalayer, case, offer, record)
+        except VultronInvalidStateTransitionError as exc:
+            self.logger.info(
+                "%s: offer '%s' in case '%s' is not admitted at once, so it"
+                " is held: %s",
+                self.name,
+                self.offer_id,
+                self.case_id,
+                exc,
+            )
+            return Status.FAILURE
+        return Status.SUCCESS
+
+
+__all__ = [
+    "OfferIsAdmissibleNode",
+    "OfferIsNotAnsweredNode",
+    "OfferIsNotARepeatNode",
+    "OfferedItemIsNotHeldNode",
+    "OfferedRecordIsListedNode",
+    "OfferedUpdateChangesNothingNode",
+]

@@ -17,9 +17,10 @@
 A participant offers the act it proposes, and the CASE_MANAGER admits or
 declines it (ADR-0187).  Each kind names its offer's semantic type, the two
 answers that close it (ASK-03-001), the ledger semantic type of the change
-an admitted offer makes, the record the offered act carries and the case
-list it joins.  One table serves every tree and trigger that handles an
-offer, so a new kind is one more row.
+an admitted offer makes, the record the offered act carries, the case list
+that holds it and whether the offer brings a new record or changes one the
+case holds.  One table serves every tree and trigger that handles an offer,
+so a new kind is one more row.
 """
 
 from dataclasses import dataclass
@@ -31,6 +32,11 @@ from vultron.core.models.vulnerability_item import VulnerabilityItem
 
 #: The case list an admitted offer's record joins.
 type ContentListField = Literal["vulnerability_items", "case_references"]
+
+#: What an admitted offer does to its record: ``"add"`` lists a record new
+#: to the case (CM-34-001, CM-34-003), ``"update"`` changes one the case
+#: already holds (CM-34-002, CM-34-007).
+type ContentOfferAction = Literal["add", "update"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -44,8 +50,9 @@ class CaseContentOfferKind:
         change: The ledger label of the change an admitted offer makes, the
             CASE_MANAGER's own entry after the offer's (CM-34-005).
         record_class: The record the offered act carries.
-        list_field: The case list the record joins.
+        list_field: The case list that holds the record.
         label: The kind in words, for log lines and reasons.
+        action: Whether the offer adds a new record or updates a held one.
     """
 
     offer: MessageSemantics
@@ -55,6 +62,12 @@ class CaseContentOfferKind:
     record_class: type[VulnerabilityItem | CaseReference]
     list_field: ContentListField
     label: str
+    action: ContentOfferAction = "add"
+
+    @property
+    def updates(self) -> bool:
+        """Whether an admitted offer changes a record the case holds."""
+        return self.action == "update"
 
     @property
     def answers(self) -> frozenset[str]:
@@ -84,10 +97,26 @@ CASE_REFERENCE_OFFER = CaseContentOfferKind(
     label="case reference",
 )
 
+#: ``Offer(Update(VulnerabilityItem))[target=<case>]`` (CM-34-002).
+VULNERABILITY_ITEM_UPDATE_OFFER = CaseContentOfferKind(
+    offer=MessageSemantics.OFFER_VULNERABILITY_ITEM_UPDATE,
+    accept=MessageSemantics.ACCEPT_VULNERABILITY_ITEM_UPDATE_OFFER,
+    reject=MessageSemantics.REJECT_VULNERABILITY_ITEM_UPDATE_OFFER,
+    change=MessageSemantics.UPDATE_VULNERABILITY_ITEM,
+    record_class=VulnerabilityItem,
+    list_field="vulnerability_items",
+    label="vulnerability item update",
+    action="update",
+)
+
 #: Every kind, keyed by its offer's semantic type.
 CASE_CONTENT_OFFER_KINDS: dict[str, CaseContentOfferKind] = {
     kind.offer.value: kind
-    for kind in (VULNERABILITY_ITEM_OFFER, CASE_REFERENCE_OFFER)
+    for kind in (
+        VULNERABILITY_ITEM_OFFER,
+        CASE_REFERENCE_OFFER,
+        VULNERABILITY_ITEM_UPDATE_OFFER,
+    )
 }
 
 
@@ -96,5 +125,7 @@ __all__ = [
     "CASE_REFERENCE_OFFER",
     "CaseContentOfferKind",
     "ContentListField",
+    "ContentOfferAction",
     "VULNERABILITY_ITEM_OFFER",
+    "VULNERABILITY_ITEM_UPDATE_OFFER",
 ]

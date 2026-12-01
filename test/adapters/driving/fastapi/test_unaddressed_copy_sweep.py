@@ -91,6 +91,7 @@ _UNHANDLED = frozenset(
         "update_embargo_consent",
         "add_vulnerability_item_to_case",
         "add_case_reference_to_case",
+        "update_vulnerability_item",
     }
 )
 

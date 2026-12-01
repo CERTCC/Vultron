@@ -144,6 +144,29 @@ class AddCaseReferenceToCaseReceivedEvent(LedgerPositionedEvent):
         return self.target_id
 
 
+class UpdateVulnerabilityItemReceivedEvent(LedgerPositionedEvent):
+    """The CASE_MANAGER changed one of the case's vulnerability items (CM-34-007).
+
+    ``Update(VulnerabilityItem)``: the CASE_MANAGER's own record, carrying
+    the revised item in full, of an item update it admitted (CM-34-005,
+    CLP-07-021); ``context`` names the case.  No received use case handles
+    it: a participant copies the item from the committed entry (ADR-0140
+    item 5).
+    """
+
+    semantic_type: Literal[MessageSemantics.UPDATE_VULNERABILITY_ITEM] = (
+        MessageSemantics.UPDATE_VULNERABILITY_ITEM
+    )
+
+    @property
+    def item_id(self) -> str | None:
+        return self.object_id
+
+    @property
+    def case_id(self) -> str | None:
+        return self.context_id
+
+
 class CloseCaseReceivedEvent(LedgerPositionedEvent):
     """Actor left (closed) a VulnerabilityCase.
 
