@@ -163,4 +163,5 @@ def test_the_case_managers_update_carries_the_item_with_the_case_as_context():
 
     assert isinstance(update, as_Update)
     assert update.context == _CASE
+    assert isinstance(update.object_, as_VulnerabilityItem)
     assert update.object_.id_ == item.id_

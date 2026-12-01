@@ -46,6 +46,10 @@ from test.support.content_offer import (
 from test.support.objects import make
 from vultron.adapters.driven.clock import SystemClock
 from vultron.core.models.actor import VultronOrganization
+from vultron.core.models.vulnerability_item import (
+    NoteCategory,
+    VulnerabilityItemNote,
+)
 from vultron.core.use_cases.triggers.case import (
     SvcAcceptCaseContentOfferUseCase,
     SvcOfferVulnerabilityItemUpdateUseCase,
@@ -135,7 +139,11 @@ def test_the_update_trigger_offers_a_name_and_notes_too():
                 case_id=CASE_ID,
                 item_id=HELD_ITEM_ID,
                 name="Use after free",
-                vul_notes=[{"category": "summary", "content": "RCE."}],
+                vul_notes=[
+                    VulnerabilityItemNote(
+                        category=NoteCategory.SUMMARY, content="RCE."
+                    )
+                ],
             ),
             **ports(dl),
             clock=SystemClock(),
@@ -143,7 +151,9 @@ def test_the_update_trigger_offers_a_name_and_notes_too():
     )
 
     (offer,) = queued_bodies(dl)
-    item = offer["object"]["object"]
+    update = offer["object"]
+    assert isinstance(update, dict)
+    item = update["object"]
     assert item["name"] == "Use after free"
     assert item["vulNotes"] == [{"category": "summary", "content": "RCE."}]
     assert not item.get("ids")
@@ -187,7 +197,9 @@ def test_a_replica_that_holds_the_item_inline_can_offer_an_update():
     run_offer_trigger(dl, ITEM_UPDATE, OFFERER_ID)
 
     (offer,) = queued_bodies(dl)
-    assert offer["object"]["object"]["id"] == HELD_ITEM_ID
+    update = offer["object"]
+    assert isinstance(update, dict)
+    assert update["object"]["id"] == HELD_ITEM_ID
 
 
 def test_the_accept_trigger_without_a_trigger_port_is_a_wiring_error():
