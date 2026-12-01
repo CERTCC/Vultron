@@ -336,8 +336,15 @@ class ApplyAdmittedCaseContentNode(
         if failure is not None:
             return failure  # Regime 1 (ADR-0087)
         if offer.kind.updates:
-            # Inline or by id, as the case lists it (CM-34-007).
-            replace_listed_item(dl, case, revised)
+            # Inline or by id, as the case lists it (CM-34-007).  A case
+            # that no longer lists the item would keep a committed Update
+            # that changed nothing, so the act rolls back instead.
+            if not replace_listed_item(dl, case, revised):
+                raise VultronInvalidStateTransitionError(
+                    f"case '{self.case_id}' no longer lists vulnerability"
+                    f" item '{revised.id_}' that offer '{self.offer_id}'"
+                    " updates (CM-34-008)"
+                )
         else:
             self._list_record(dl, case, offer, record)
         self.logger.info(

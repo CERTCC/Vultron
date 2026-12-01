@@ -59,6 +59,10 @@ from test.support.received import received_event
 from vultron.adapters.driven.trigger_activity_adapter import (
     TriggerActivityAdapter,
 )
+from vultron.core.behaviors.case.nodes import (
+    content_offer as content_offer_nodes,
+)
+from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.use_case_result import HandlerDisposition
 from vultron.core.models.vulnerability_item import (
     NoteCategory,
@@ -442,39 +446,72 @@ def _fail(*args: object, **kwargs: object) -> Any:
     raise RuntimeError("the change step failed")
 
 
+def _fail_saving(dl: Any, patched: pytest.MonkeyPatch, inline: bool) -> None:
+    """Fail the save that stores the revised item: the item's own record,
+    or, for an item the case lists inline, the case that carries it."""
+    real_save = dl.save
+
+    def _carries_revision(obj: Any) -> bool:
+        if not inline:
+            return getattr(obj, "id_", None) == HELD_ITEM_ID
+        return isinstance(obj, VulnerabilityCase) and any(
+            isinstance(entry, VulnerabilityItem) and CVE_ID in entry.ids
+            for entry in obj.vulnerability_items
+        )
+
+    def _save(obj: Any) -> Any:
+        if _carries_revision(obj):
+            raise RuntimeError("the save failed")
+        return real_save(obj)
+
+    patched.setattr(dl, "save", _save)
+
+
+def _held_ids(dl: Any, inline: bool) -> list[Any]:
+    """The ids of the held item, as the case or its own record holds it."""
+    if not inline:
+        return list(stored_item(dl).ids)
+    (entry,) = listed_items(dl)
+    assert isinstance(entry, VulnerabilityItem)
+    return list(entry.ids)
+
+
 @pytest.mark.parametrize(
-    "method", ["record_vulnerability_item_updated", "save"]
+    ("method", "inline", "message"),
+    [
+        ("record_vulnerability_item_updated", False, "the change step failed"),
+        ("save", False, "the save failed"),
+        ("save", True, "the save failed"),
+    ],
+    ids=["change-step", "item-save", "inline-case-save"],
 )
 def test_a_failed_update_step_takes_the_accept_back_and_a_retry_sends_one(
     method: str,
+    inline: bool,
+    message: str,
     monkeypatch: pytest.MonkeyPatch,
-    caplog: pytest.LogCaptureFixture,
 ):
     """Admission is one act: before the change commits, or as the revised
-    item is saved after it, a failure keeps no Accept and no change."""
-    dl = _held_store()
+    item is saved after it (its own record, or the case that lists it
+    inline), a failure keeps no Accept and no change."""
+    dl = store(CASE_MANAGER_ID)
+    if inline:
+        seed_inline_item(dl)
+    else:
+        seed_held_item(dl)
     offer = update_offer_of()
     deliver(dl, _K, offer)
 
     with monkeypatch.context() as patched:
         if method == "save":
-            real_save = dl.save
-
-            def _save(obj: Any) -> Any:
-                if getattr(obj, "id_", None) == HELD_ITEM_ID:
-                    raise RuntimeError("the save failed")
-                return real_save(obj)
-
-            patched.setattr(dl, "save", _save)
+            _fail_saving(dl, patched, inline)
         else:
             patched.setattr(TriggerActivityAdapter, method, _fail)
-        with pytest.raises(VultronError) as raised:
+        with pytest.raises(VultronError, match=message):
             decide(dl, offer.id_, admit=True)
-    # The injected failure, logged by the bridge, is what failed the act.
-    assert "failed" in str(raised.value) or "failed" in caplog.text
     assert answers(dl) == []
     assert semantic_types(dl) == [_K.offer_type]
-    assert stored_item(dl).ids == [HELD_ID]
+    assert _held_ids(dl, inline) == [HELD_ID]
 
     decide(dl, offer.id_, admit=True)
 
@@ -485,7 +522,30 @@ def test_a_failed_update_step_takes_the_accept_back_and_a_retry_sends_one(
         _K.accept_type,
         _K.change_type,
     ]
-    assert stored_item(dl).ids == [HELD_ID, CVE_ID]
+    assert _held_ids(dl, inline) == [HELD_ID, CVE_ID]
+
+
+def test_an_update_the_case_no_longer_lists_at_the_save_rolls_back(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+):
+    """A replace that finds no listed item would leave a committed Update
+    that changed nothing: the act fails and keeps neither."""
+    dl = _held_store()
+    offer = update_offer_of()
+    deliver(dl, _K, offer)
+    monkeypatch.setattr(
+        content_offer_nodes, "replace_listed_item", lambda *_: False
+    )
+
+    with pytest.raises(VultronError):
+        decide(dl, offer.id_, admit=True)
+    # The domain error the act failed on, as the bridge logs it.
+    assert "VultronInvalidStateTransitionError" in caplog.text
+    assert "no longer lists vulnerability item" in caplog.text
+
+    assert answers(dl) == []
+    assert semantic_types(dl) == [_K.offer_type]
+    assert stored_item(dl).ids == [HELD_ID]
 
 
 # ---------------------------------------------------------------------------
@@ -508,6 +568,13 @@ def test_an_item_the_case_lists_inline_is_held_and_its_update_admitted():
     (entry,) = listed_items(dl)
     assert isinstance(entry, VulnerabilityItem)
     assert entry.ids == [HELD_ID, CVE_ID]
+    # The case saved with the revised item still reflects the change entry
+    # (SYNC-16-005): it was read after the commit, not before it.
+    case = dl.read_case(CASE_ID)
+    assert case is not None
+    last = entries(dl)[-1]
+    assert case.ledger_position.log_index == last.log_index
+    assert case.ledger_position.entry_hash == last.entry_hash
 
 
 # ---------------------------------------------------------------------------
