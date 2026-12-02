@@ -34,9 +34,14 @@ from vultron.core.behaviors.case.nodes.lifecycle import (
 )
 from vultron.core.behaviors.case.nodes.path_branch import (
     OnPaths,
+    PathBranch,
+    path_skip_arm,
     resolve_path_branches,
 )
-from vultron.core.behaviors.case.nodes.received_path import ReceivedPathNode
+from vultron.core.behaviors.case.nodes.received_path import (
+    ReceivedPath,
+    ReceivedPathNode,
+)
 from vultron.core.behaviors.case.nodes.refusal_stage import (
     PreconditionGuardStage,
     RefusalEffectsBestEffort,
@@ -72,6 +77,7 @@ def refusal_stage(
     guards_name: str = "PreconditionGuards",
     gate_suffix: str = "RefusalIfCaseManager",
     argument: str = "refusal_effects",
+    path_stage: ReceivedPathNode | None = None,
 ) -> PreconditionGuardStage:
     """Wrap the guards so *refusal_effects* run only when they refuse.
 
@@ -81,7 +87,10 @@ def refusal_stage(
 
     The refusal effects sit inside the CASE_MANAGER gate on *case_id*, the
     case the guards judged: the CASE_MANAGER adjudicates, so only it answers a
-    refusal (BT-17-008).  The gate reads a case this store does not hold as
+    refusal (BT-17-008).  A door stage of a tree with a *path_stage* reads
+    that stage's answer instead, so the door guards ask the role question
+    once (HP-01-012, HP-01-036): its effects run on the manager path and are
+    skipped on any other.  The gate reads a case this store does not hold as
     "not the CASE_MANAGER" at ``debug`` level, because the guard that refused
     an unknown case has already reported it.  Each effect is best-effort on
     its own, so one that fails (a refusal notice that cannot be built) does
@@ -122,16 +131,19 @@ def refusal_stage(
             f" emit and write no case state; not emit-capable:"
             f" {not_emitters}, state writers: {writers} (CLP-10-047, CLP-10-048)"
         )
-    gate = create_case_manager_gated_tree(
-        name=f"{name}{gate_suffix}",
-        case_id=case_id,
-        children=[
-            RefusalEffectsBestEffort(
-                name=f"{effect.name}BestEffort", child=effect
-            )
-            for effect in refusal_effects
-        ],
-        case_may_be_absent=True,
+    effects: list[py_trees.behaviour.Behaviour] = [
+        RefusalEffectsBestEffort(name=f"{effect.name}BestEffort", child=effect)
+        for effect in refusal_effects
+    ]
+    gate = (
+        create_case_manager_gated_tree(
+            name=f"{name}{gate_suffix}",
+            case_id=case_id,
+            children=effects,
+            case_may_be_absent=True,
+        )
+        if path_stage is None
+        else _on_manager_path(f"{name}{gate_suffix}", path_stage, effects)
     )
     return PreconditionGuardStage(
         name=stage_name,
@@ -143,6 +155,34 @@ def refusal_stage(
         refusal=RefusalEffectsBestEffort(name="RefusalEffects", child=gate),
         first_run=FirstRunOfMessageNode(
             intake_ran=intake_ran, name=f"{stage_name}FirstRun"
+        ),
+    )
+
+
+def _on_manager_path(
+    name: str,
+    stage: ReceivedPathNode,
+    effects: list[py_trees.behaviour.Behaviour],
+) -> PathBranch:
+    """Run *effects* on the manager path the *stage* resolved, else skip.
+
+    A :class:`PathBranch` on the manager path, built as
+    :func:`~vultron.core.behaviors.case.nodes.path_branch.path_branch_stage`
+    builds one, so the gate walkers read it as a manager-only branch
+    (BT-17-008).  It is built here rather than by that
+    function, which refuses a branch that covers every declared path or
+    none: a door's answer must work on a tree that declares only the
+    manager path, and on one that does not declare it at all.  It succeeds
+    without running *effects* off that path, as the CASE_MANAGER gate does,
+    so a skipped answer is never logged as a failed refusal effect.
+    """
+    manager = frozenset({ReceivedPath.CASE_MANAGER})
+    return PathBranch(
+        name=name,
+        paths=manager,
+        skip_arm=path_skip_arm(name, stage, manager),
+        branch=py_trees.composites.Sequence(
+            name=f"{name}Body", memory=False, children=effects
         ),
     )
 

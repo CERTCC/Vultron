@@ -54,7 +54,10 @@ from vultron.core.behaviors.sender_entitlement import (
     SenderEntitlementKind,
     SenderRule,
 )
-from vultron.core.behaviors.sender_guard import SenderCheckContext
+from vultron.core.behaviors.sender_guard import (
+    SenderCheckContext,
+    composed_sender_guard_in,
+)
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_participant import CaseParticipant
 from vultron.core.predicates.addressing import (
@@ -399,7 +402,10 @@ def test_the_factory_places_it_first_ahead_of_the_seen_before_door():
     assert tree.children[0].label == "Probe"
     assert tree.children[1].name == "ActivityNotSeenBeforeNode"
     assert isinstance(unscoped(tree.children[2]), CaseOpenToExternalWritesNode)
-    assert tree.children[3].name == "SenderIsParticipantNode"
+    # The sender guard, in the stage that answers a refused participant
+    # (CLP-05-006).
+    guard = composed_sender_guard_in(tree.children[3])
+    assert guard is not None and guard.name == "SenderIsParticipantNode"
     assert tree.children[0] in tree.door_guards
 
 

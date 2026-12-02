@@ -215,9 +215,9 @@ class CloseReportReceivedUseCase:
     and the Case Owner closes the case by ``Leave(VulnerabilityCase)``
     (CM-23-001).  A ``Reject(Offer(VulnerabilityReport))`` for it is the wrong
     closing act from the owner and a message no other sender has a report to
-    send, so the declared rule admits no sender on either case side: the
-    tree's sender guard refuses every one, and nothing is written, committed
-    or sent.
+    send, so the type addresses no receiver that holds the case: the path
+    stage refuses every one, a door that sends no notice, and nothing is
+    written, committed or sent (CM-23-051, HP-01-039).
     Before any case exists the receiver holds no case to apply the sender's
     closure to, so the tree refuses the activity as one about a case it does
     not hold (#2255), as it always has.  Either way the outcome stage leaves
@@ -226,8 +226,9 @@ class CloseReportReceivedUseCase:
 
     # Before any case, the report's receiver closes it to the reporter (the
     # Offer's addressee, RMB-14-004).  Once a case holds the report, no
-    # sender may send one to a case actor (CM-23-019): an empty side admits
-    # no one, and a sender-guard refusal is owed no answer (HP-01-006).
+    # sender may send one to a case actor (CM-23-019): the type declares only
+    # the no-case path, so the path stage refuses it, with no notice
+    # (CM-23-051, HP-01-039).
     sender_entitlement: ClassVar[SenderRule] = SenderRule.before_case(
         SenderEntitlementKind.NAMED_ACTOR
     )

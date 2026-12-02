@@ -267,7 +267,8 @@ groups:
       case as the `Add`''s target.'
     notes: 'The CASE_MANAGER records the offer and decides it: it answers with an `Accept`
       when it admits the offer and a `Reject` when it declines it. An offer from a sender
-      that is not an active participant is refused, with no answer.'
+      that is not an active participant is refused: an inert or removed participant is told
+      why, and anyone else gets no answer.'
     seen_in: []
     example: offer_vulnerability_item_to_case
   - anchor: offer-case-reference-to-case
@@ -282,7 +283,8 @@ groups:
       id and its `url` Link, and the case as the `Add`''s target.'
     notes: 'The CASE_MANAGER records the offer and decides it: it answers with an `Accept`
       when it admits the offer and a `Reject` when it declines it. An offer from a sender
-      that is not an active participant is refused, with no answer.'
+      that is not an active participant is refused: an inert or removed participant is told
+      why, and anyone else gets no answer.'
     seen_in: []
     example: offer_case_reference_to_case
   - anchor: accept-vulnerability-item-offer
@@ -348,8 +350,9 @@ groups:
       removes nothing.'
     notes: 'The CASE_MANAGER records the offer and decides it: it answers with an `Accept`
       when it admits the offer and a `Reject` when it declines it. An offer from a sender
-      that is not an active participant is refused, with no answer. An update of an item the
-      case does not hold, or one that changes nothing the item holds, is declined.'
+      that is not an active participant is refused: an inert or removed participant is told
+      why, and anyone else gets no answer. An update of an item the case does not hold, or
+      one that changes nothing the item holds, is declined.'
     seen_in: []
     example: offer_vulnerability_item_update
   - anchor: accept-vulnerability-item-update-offer

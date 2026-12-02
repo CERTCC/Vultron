@@ -53,7 +53,7 @@ from vultron.core.behaviors.report.prioritize_tree import (
 from vultron.core.behaviors.report.received_report_trees import (
     create_invalidate_report_received_tree,
 )
-from vultron.core.behaviors.sender_guard import is_composed_sender_guard
+from vultron.core.behaviors.sender_guard import composed_sender_guard_in
 from vultron.core.behaviors.sync.add_log_entry_tree import (
     create_add_log_entry_tree,
 )
@@ -189,34 +189,33 @@ def _guard(tree: py_trees.behaviour.Behaviour) -> py_trees.behaviour.Behaviour:
     after that stage, on the case the tree's lookup would publish
     (BT-25-009, HP-01-036).
     """
-    composed = [c for c in tree.children if is_composed_sender_guard(c)]
-    if (
-        composed
-        and getattr(unscoped(composed[0]), "guards_kind", None) is None
-    ):
+    assert isinstance(tree, py_trees.composites.Composite)
+    # The factory wraps the guard in the stage that answers a refused
+    # participant (CLP-05-006); the guard alone is what is judged here.
+    (wrapper,) = [
+        c for c in tree.children if composed_sender_guard_in(c) is not None
+    ]
+    guard = composed_sender_guard_in(wrapper)
+    assert guard is not None
+    parent = guard.parent
+    assert isinstance(parent, py_trees.composites.Composite)
+    parent.remove_child(guard)
+    if getattr(unscoped(guard), "guards_kind", None) is None:
         (stage,) = [
             c for c in tree.children if isinstance(c, ReceivedPathNode)
         ]
-        assert isinstance(tree, py_trees.composites.Composite)
         tree.remove_child(stage)
-        tree.remove_child(composed[0])
         return with_case_id(
             py_trees.composites.Sequence(
                 name="PathThenGuard",
                 memory=False,
-                children=[stage, composed[0]],
+                children=[stage, guard],
             ),
             CASE_ID,
         )
-    guards = [
-        child
-        for child in tree.children
-        # A membership guard arrives in the scope that seeds its case; the
-        # scope is kept so the guard runs seeded (BTND-01-006).
-        if getattr(unscoped(child), "guards_kind", None) is not None
-    ]
-    assert len(guards) == 1, [child.name for child in tree.children]
-    return guards[0]
+    # A membership guard arrives in the scope that seeds its case; the
+    # scope is kept so the guard runs seeded (BTND-01-006).
+    return guard
 
 
 def _admits(label: str, sender: str) -> bool:

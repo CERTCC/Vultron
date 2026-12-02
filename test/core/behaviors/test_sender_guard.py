@@ -109,6 +109,7 @@ from vultron.core.behaviors.sender_guard import (
     ReportOfferRequest,
     SenderCheckContext,
     compose_sender_guard,
+    composed_sender_guard_in,
     is_composed_sender_guard,
     sender_guard_refused,
 )
@@ -690,7 +691,9 @@ def test_addressee_checks_compare_and_refuse_the_same_way(
     refused, reason = _run_addressee_check(scenario, request_record, STRANGER)
     assert refused == Status.FAILURE
     assert f"Sender '{STRANGER}' is not" in reason
-    assert f"('{VENDOR}')" in reason
+    # The reason may reach a participant as a refusal notice, so it never
+    # names the recorded addressee (CLP-05-010, ADR-0141).
+    assert VENDOR not in reason
     assert f"REFUSED ({spec}, HP-01-006)" in reason
 
 
@@ -830,6 +833,10 @@ def test_author_kind_admits_only_the_objects_author(
     )
     assert not result.internal_error, result.feedback_message
     assert (result.status == Status.SUCCESS) is admitted
+    if not admitted:
+        # The reason may reach a participant as a refusal notice, so it
+        # never names the note's author (CLP-05-006, ADR-0141).
+        assert VENDOR not in check.feedback_message
 
 
 @pytest.mark.spec("CM-10-004")
@@ -943,7 +950,10 @@ def test_author_kind_admits_only_a_proposals_recorded_proposer(
     assert not result.internal_error, result.feedback_message
     assert (result.status == Status.SUCCESS) is admitted
     if not admitted:
-        assert VENDOR in result.feedback_message
+        # The reason may reach a participant as a refusal notice, so it
+        # names only the sender, never the recorded proposer (CLP-05-006).
+        assert VENDOR not in result.feedback_message
+        assert sender in result.feedback_message
         assert "HP-01-006" in result.feedback_message
 
 
@@ -1494,7 +1504,10 @@ def test_case_resolution_runs_just_before_the_sender_guard() -> None:
     names = [child.name for child in tree.children]
     at = names.index("ResolveCase")
     assert names[at - 1] == "CaseOpenToExternalWrites"
-    assert names[at + 1] == "SenderIsParticipantNode"
+    # The guard, inside the stage that answers a refused participant
+    # (CLP-05-006).
+    guard = composed_sender_guard_in(tree.children[at + 1])
+    assert guard is not None and guard.name == "SenderIsParticipantNode"
 
 
 def test_factory_rejects_a_case_resolution_without_a_rule() -> None:

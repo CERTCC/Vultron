@@ -110,8 +110,17 @@ def _tree(
 
 
 def _branch_of(tree) -> PathBranch:
+    # The sender guard's door stage holds a manager-only PathBranch of its
+    # own (CLP-10-085); the branch under test is the tree's.
+    in_doors = {
+        id(node) for door in tree.door_guards for node in door.iterate()
+    }
     branch = next(
-        (node for node in tree.iterate() if isinstance(node, PathBranch)),
+        (
+            node
+            for node in tree.iterate()
+            if isinstance(node, PathBranch) and id(node) not in in_doors
+        ),
         None,
     )
     assert branch is not None, "the factory built no PathBranch"

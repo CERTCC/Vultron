@@ -187,10 +187,20 @@ class SenderIsRequestAddresseeNode(SenderEntitlementConditionNode):
         sender = self.sender_actor_id
         if is_addressed_to(sender, request.addressees):
             return
-        shown = ", ".join(f"'{a}'" for a in request.addressees) or "nobody"
+        # The reason may reach a refused participant as a refusal notice,
+        # so it names only the sender's own standing; the addressees are
+        # logged here (CLP-05-010, ADR-0141).
+        self.logger.debug(
+            "%s: %s is addressed to %s",
+            self.name,
+            request.description,
+            ", ".join(f"'{a}'" for a in request.addressees) or "nobody",
+        )
+        # "nobody" names no one, so it may stay in the reason.
+        nobody = "" if request.addressees else " (nobody)"
         raise NoStandingError(
             f"Sender '{sender}' is not {request.position} of"
-            f" {request.description} ({shown})"
+            f" {request.description}{nobody}"
         )
 
     def update(self) -> Status:

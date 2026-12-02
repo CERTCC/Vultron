@@ -635,14 +635,16 @@ def test_the_case_manager_originated_offer_path_is_omitted():
 def test_offer_from_a_participant_that_is_not_the_owner_is_refused(
     make_payload,
 ):
-    """Only the Case Owner hands out roles."""
+    """Only the Case Owner hands out roles; a participant that is not is
+    told why, and nothing else is sent (CLP-05-006)."""
     dl = _store(_CASE_MANAGER_ID)
 
     result = _deliver_offer(dl, make_payload, _offer(sender=_BYSTANDER_ID))
 
     assert result.disposition is HandlerDisposition.REFUSED
     assert _semantic_types(dl) == []
-    assert _queued(dl) == []
+    (notice,) = _queued(dl)
+    assert _notices_to(dl, [], _BYSTANDER_ID) == [notice]
 
 
 @pytest.mark.spec("CM-33-003")
@@ -758,8 +760,10 @@ def test_accept_from_a_participant_that_is_not_the_target_is_refused(
     assert "is not the target" in (result.reason or "")
     assert _semantic_types(dl) == entries_before
     assert not _target_holds(dl, CVDRole.VENDOR)
-    # A sender with no standing is answered with nothing (CLP-05-006).
-    assert dl.outbox_list() == queued_before
+    # A participant with no standing is told why, and nothing else is sent
+    # (CLP-05-006).
+    assert len(_notices_to(dl, queued_before, _BYSTANDER_ID)) == 1
+    assert len(dl.outbox_list()) == len(queued_before) + 1
 
 
 @pytest.mark.spec("CM-33-005")
@@ -1336,20 +1340,24 @@ def _deliver_altered_answer(
 @pytest.mark.spec("CM-33-005")
 @pytest.mark.spec("CLP-05-001")
 @pytest.mark.parametrize(
-    ("update", "reason"),
+    ("update", "reason", "notices"),
     [
         (
             # This store is no CASE_MANAGER of a case it does not hold, so
-            # the path stage refuses it on the no-case path (HP-01-039).
+            # the path stage refuses it on the no-case path (HP-01-039),
+            # a door that answers nothing (CLP-05-006).
             {"context": "https://example.org/cases/not-held"},
             "holds no replica of case",
+            0,
         ),
-        ({"object_": None}, "names no role Offer"),
+        # The sender guard refuses it, and the sender is a participant of
+        # the case, so it is told why (CLP-05-006).
+        ({"object_": None}, "names no role Offer", 1),
     ],
     ids=["unheld-case", "no-offer"],
 )
-def test_answer_with_no_standing_is_refused_with_no_notice(
-    make_payload, update, reason
+def test_answer_with_no_standing_is_refused(
+    make_payload, update, reason, notices
 ):
     """An answer naming a case this store does not hold, or no Offer, has
     nothing to establish the sender's standing against."""
@@ -1364,7 +1372,7 @@ def test_answer_with_no_standing_is_refused_with_no_notice(
     assert reason in (result.reason or "")
     assert _semantic_types(dl) == entries_before
     assert not _target_holds(dl, CVDRole.VENDOR)
-    assert _notices_to(dl, queued_before, _TARGET_ID) == []
+    assert len(_notices_to(dl, queued_before, _TARGET_ID)) == notices
 
 
 @pytest.mark.spec("CM-33-005")

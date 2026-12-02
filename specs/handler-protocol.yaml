@@ -298,12 +298,16 @@ groups:
       sender clause names it per message (CM-11-017, CM-16-019, CM-21-011, CM-30-001,
       CM-30-002, CM-33-002, CM-33-004, CM-33-005, CP-06-005, HP-01-010, RMB-08-004,
       SYNC-03-005). A receiver role check, such as the CASE_MANAGER gate (BT-17-001),
-      never satisfies it.
+      never satisfies it. A sender it refuses is sent the refusal notice only when it
+      is a participant of the case that has not left it (CLP-05-010); any other sender
+      is sent nothing (CLP-05-006).
     rationale: >-
       A received activity is an assertion about the state of the sender (HP-00-001).
       Thus the first question is whether the sender has the right to assert it. A
       CASE_MANAGER gate checks only the receiver. If only that gate protected a handler,
       any actor could claim ownership, admit itself, or get the full ledger (ADR-0115).
+      An answer to an outsider would let anyone probe which cases exist; a
+      participant learns nothing new from it (#6784, ADR-0141).
     verification: >-
       A test marked `HP-01-006`
       drives a received handler with a sender that holds no entitlement and asserts
@@ -1302,9 +1306,10 @@ groups:
     verification: >-
       `test/test_behavior_dispatcher.py::test_dispatch_rejects_a_use_case_that_returns_no_handler_result`
       shows a contract breach raising `TypeError` rather than returning;
-      `test/architecture/test_no_broad_except_outside_bt_update.py` (CS-23-001)
-      fails on any `except Exception` outside a BT node's `update()` under
-      `vultron/core/behaviors/`, so a handler's tree cannot swallow an unexpected error.
+      `test/architecture/test_no_broad_except_outside_bt_update.py` (CS-23-001,
+      BTND-09-004) fails on any broad `except` under `vultron/core/behaviors/` that is
+      neither a declared boundary nor a node site its ratchet still lists, so no new
+      catch in a handler's tree can swallow an unexpected error.
   - id: HP-05-002
     priority: MUST
     kind: architecture

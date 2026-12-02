@@ -2,8 +2,8 @@
 status: accepted-provisional
 date: 2026-11-17
 created: 2026-11-17
-updated: 2026-11-17
-revision: 1
+updated: 2026-12-02
+revision: 2
 deciders: Allen D. Householder
 consulted: >-
   Claude Opus 5.5; ADR-0111, ADR-0135, ADR-0151, ADR-0154 (the records this one
@@ -11,6 +11,10 @@ consulted: >-
   ADR-0155; specs/case-ledger-processing.yaml CLP-10; specs/handler-protocol.yaml
   HP-01; specs/inbox-endpoint.yaml IE-10; specs/sync-ledger-replication.yaml SYNC-14
 informed: []
+status_override: >-
+  Edited in place with the maintainer's approval (#6784: "adjust/amend ADRs as
+  needed"): the sender guard answers a refused participant with the refusal
+  notice, decided by the maintainer on 2026-11-20 while planning #6466.
 supersedes:
   - 0111-intake-is-the-first-received-side-stage.md
   - 0135-compose-received-trees-never-chain-them.md
@@ -83,7 +87,7 @@ It is the only option under which every delivery is one tree that a reader can s
    6. The commit of the received activity's own entry (detail 4).
    7. The protocol effects.
 
-   The doors only read, so nothing is written before intake but the post-close reply, an emit-only answer at the CASE_MANAGER to a late activity the boundary refused (CM-23-057), and a message a door rules out costs one read and one receipt stub (CLP-10-010).
+   The doors only read, so nothing is written before intake but two emit-only answers at the CASE_MANAGER: the post-close reply to a late activity the boundary refused (CM-23-057), and the refusal notice to a participant the sender guard refused (CLP-05-010). A message a door rules out costs one read and one receipt stub (CLP-10-010).
    The post-close boundary sits beside the sender guard, because whether a closed case takes the write is a question about the case, asked once the message is known to be for the receiver.
 
 3. **Intake writes the message's one staged record, and nothing else.**
@@ -116,6 +120,7 @@ It is the only option under which every delivery is one tree that a reader can s
 6. **A refusal commits nothing, and may answer the sender.**
    The factory adds the refusal notice, a `Refuse` of the refused activity (CLP-05-001), as the first refusal effect of every tree that commits to a case (ADR-0141, CLP-10-022).
    A tree passes any further answer it owes as `refusal_effects`; they run only when a precondition guard refuses, only at the CASE_MANAGER, and never for a door's refusal, a repeat, a diversion or a redelivery (CLP-10-041 to CLP-10-044, CLP-10-070).
+   The sender guard answers its own refusals: the factory wraps it in a refusal stage ahead of intake whose one effect sends the notice to a sender that is a participant of the case and has not left it, and sends nothing to any other sender, so the CASE_MANAGER cannot be used to probe which cases exist (CLP-05-006, CLP-05-010, CLP-10-085).
    A refusal effect only emits; the CASE_MANAGER's own note is the one exception, and commits itself as its own entry (CLP-10-048).
    The tree still fails with the guard's refusal, and the handler reports `REFUSED` for the guard's reason (CLP-10-046).
 

@@ -75,7 +75,7 @@ from vultron.core.behaviors.report.received_report_trees.verdicts import (
     create_invalidate_report_received_tree,
 )
 from vultron.core.behaviors.sender_entitlement import NoSenderAdmittedNode
-from vultron.core.behaviors.sender_guard import is_composed_sender_guard
+from vultron.core.behaviors.sender_guard import composed_sender_guard_in
 from vultron.core.behaviors.status.add_participant_status_tree import (
     add_participant_status_tree,
 )
@@ -806,7 +806,11 @@ def test_a_report_verdict_judges_the_outside_case_side_with_no_case() -> None:
     )
     assert isinstance(tree, ReceivedActivityTree)
     stage = next(n for n in tree.iterate() if isinstance(n, ReceivedPathNode))
-    guard = next(n for n in tree.door_guards if is_composed_sender_guard(n))
+    guard = next(
+        g
+        for n in tree.door_guards
+        if (g := composed_sender_guard_in(n)) is not None
+    )
 
     assert stage.declared == frozenset({CM, NC})
     outside_case = next(n for n in guard.children if n.name == "OutsideCase")

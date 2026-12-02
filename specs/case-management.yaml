@@ -7828,9 +7828,6 @@ groups:
     - ADR-0115
     stories:
     - story_2022_066
-    see_also:
-    - spec_id: CLP-05-006
-      reason: 'context for the reader'
   - id: CM-23-048
     priority: MUST
     kind: protocol
@@ -8033,11 +8030,11 @@ groups:
       On refusing a `Reject(Offer(VulnerabilityReport))` (CM-23-019), the CASE_MANAGER
       or replica holder MUST write no RM state, commit no entry and send nothing, a
       refusal notice included.
-      The refusal is the sender guard's: no sender is entitled to send it to a case
-      actor (CLP-02-005, HP-01-006).
+      The refusal is the path stage's: the type addresses no receiver that holds the
+      case, and a door's refusal sends no notice (HP-01-039, CLP-05-006).
     rationale: >-
-      A sender guard refuses before any write (HP-01-006), so the refused act leaves no
-      trace. A refusal notice would answer a message that no sender may send.
+      A door refuses before any write (CLP-10-010), so the refused act leaves no trace.
+      A refusal notice would answer a message that no receiver of the case takes.
     verification: >-
       `test/core/use_cases/received/test_close_report_on_case.py` asserts no RM change,
       no ledger entry and no outbound activity for each refused
@@ -8046,6 +8043,10 @@ groups:
       `test/core/use_cases/received/test_receive_tree_ledger_commit.py` asserts nothing
       is committed at any actor.
     relationships:
+    - rel_type: uses_definition
+      spec_id: CLP-05-006
+    - rel_type: uses_definition
+      spec_id: HP-01-039
     - rel_type: extends
       spec_id: CM-23-019
     - rel_type: refines
@@ -8055,9 +8056,6 @@ groups:
     stories:
     - story_2022_066
     - story_2022_067
-    see_also:
-    - spec_id: CLP-02-005
-      reason: 'context for the reader'
   - id: CM-23-052
     priority: MUST_NOT
     kind: protocol
@@ -10722,13 +10720,16 @@ groups:
       not hold `CASE_OWNER`, committing nothing.
     rationale: >-
       Reinstatement is the Case Owner's decision, as removal is (CM-31-004). The
-      sender guard refuses it, so no refusal notice is sent (CLP-05-006); the
+      sender guard refuses it: a sender that is a participant of the case is sent the
+      refusal notice (CLP-05-010) and any other sender nothing (CLP-05-006); the
       received runner logs the refusal at WARNING (SL-03-002).
     verification: >-
-      `test_add_from_a_non_owner_is_refused` in
-      `test/core/use_cases/received/test_participant_reinstatement.py` asserts that
-      a non-owner's reinstatement is refused with no ledger entry, no `Announce`
-      and no refusal notice, and that the refusal is logged once at WARNING.
+      `test_add_from_a_non_owner_is_refused` and
+      `test_add_from_a_stranger_is_refused_silently` in
+      `test/core/use_cases/received/test_participant_reinstatement.py` assert that
+      a reinstatement from a non-Owner participant is refused with no ledger entry
+      and no `Announce` and one refusal notice to it, one from a stranger with no
+      notice, and that each refusal is logged once at WARNING.
     relationships:
     - rel_type: extends
       spec_id: CM-31-011
@@ -12581,20 +12582,30 @@ groups:
     kind: protocol
     statement: >-
       The CASE_MANAGER MUST refuse an item or reference offer from a sender that is
-      not an active participant of the case, recording nothing and sending no answer.
+      not an active participant of the case, recording nothing and sending no `Accept`
+      or `Reject` of the offer. It sends the refusal notice only to a sender that holds
+      a participant record in the case and has not left it (CLP-05-010), and nothing
+      to any other sender (CLP-05-006).
     rationale: >-
       Only the case's active participants may make claims about it, as with their other
       assertions (ADR-0187), so the sender guard refuses such an offer as it refuses an
-      `Add(Note)` from the same sender (HP-01-006, CLP-05-006). A refused offer is
-      neither admitted nor declined, so it takes no `Accept` or `Reject` (CM-34-004).
+      `Add(Note)` from the same sender (HP-01-006). A refused offer is neither admitted
+      nor declined, so it takes no `Accept` or `Reject` (CM-34-004). An inert invitee
+      is told why its offer had no effect; an actor outside the case is not, so the
+      CASE_MANAGER cannot be used to probe which cases exist.
     verification: >-
-      A test marked `CM-34-009` delivers each offer from an actor that is not an active
-      participant and asserts `REFUSED`, no ledger entry, no answer and an unchanged
-      case.
+      A test marked `CM-34-009` delivers each offer from an inert invitee and from an
+      actor off the roster and asserts `REFUSED`, no ledger entry and an unchanged
+      case, with one refusal notice to the invitee and nothing to the other.
     adr:
     - ADR-0187
     stories:
     - story_2022_030
+    relationships:
+    - rel_type: uses_definition
+      spec_id: CLP-05-006
+    - rel_type: uses_definition
+      spec_id: CLP-05-010
   - id: CM-34-010
     priority: MAY
     kind: protocol

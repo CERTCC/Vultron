@@ -5046,11 +5046,12 @@ groups:
     statement: >-
       The CASE_MANAGER MUST hold an activity (SYNC-21-010) or refuse it for its number
       (SYNC-21-014, SYNC-21-017) only after the door and sender guards admit it. One
-      they refuse is refused there with no refusal notice (CLP-02-005), and is neither
-      held nor counted.
+      they refuse is refused there, answered only as that guard answers it
+      (CLP-02-005, CLP-05-010), and is neither held nor counted.
     rationale: >-
-      A door or sender-guard refusal gets no notice (CLP-05-006), and a sequence check
-      run first would send one to a closed sender, a stranger or a misaddressed copy.
+      A door's refusal gets no notice, and the sender guard's reaches only a
+      participant that has not left (CLP-05-006); a sequence check run first would
+      send one to a closed sender, a stranger or a misaddressed copy.
       Checking the guards first also keeps a stranger from filling a hold, so the hold's
       storage is bounded by the case's participants. The guards run again when a held
       activity is judged, so a sender's earlier `Leave` still closes the door on its
@@ -5058,6 +5059,8 @@ groups:
     relationships:
     - rel_type: uses_definition
       spec_id: CLP-02-005
+    - rel_type: uses_definition
+      spec_id: CLP-05-010
     - rel_type: refines
       spec_id: SYNC-21-010
     - rel_type: refines

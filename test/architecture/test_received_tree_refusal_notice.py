@@ -68,11 +68,15 @@ from vultron.core.behaviors.case.nodes.refusal_notice import (
 from vultron.core.behaviors.case.nodes.refusal_stage import (
     PreconditionGuardStage,
 )
+from vultron.core.behaviors.case.nodes.standing_refusal_notice import (
+    EmitStandingRefusalNoticeNode,
+)
 from vultron.core.behaviors.case.receive_activity_tree import (
     ReceivedActivityTree,
     received_stages,
 )
 from vultron.core.behaviors.case_id_scope import with_case_id
+from vultron.core.behaviors.sender_guard import composed_sender_guard_in
 from vultron.core.behaviors.sync.nodes.ledger_position import (
     LedgerPositionAnswer,
 )
@@ -308,14 +312,60 @@ def _guards(tree: ReceivedActivityTree) -> list[py_trees.behaviour.Behaviour]:
 
 
 def _notices(tree: ReceivedActivityTree) -> list[EmitRefusalNoticeNode]:
-    """The refusal notices among the refusal effects of *tree*'s guards."""
+    """The refusal notices among the refusal effects of *tree*'s guards.
+
+    A door's stage (the sender guard's, the post-close reply's) answers a
+    door's refusal, not a precondition guard's, so it is not counted.
+    """
+    doors = {id(guard) for guard in tree.door_guards}
     return [
         n
         for child in tree.children
-        if isinstance(child, PreconditionGuardStage)
+        if isinstance(child, PreconditionGuardStage) and id(child) not in doors
         for n in child.refusal.iterate()
         if isinstance(n, EmitRefusalNoticeNode)
     ]
+
+
+def _sender_notices(
+    tree: ReceivedActivityTree,
+) -> list[EmitStandingRefusalNoticeNode]:
+    """The sender refusal notices among *tree*'s door stages."""
+    return [
+        n
+        for child in tree.door_guards
+        if isinstance(child, PreconditionGuardStage)
+        for n in child.refusal.iterate()
+        if isinstance(n, EmitStandingRefusalNoticeNode)
+    ]
+
+
+def _sender_guarded(tree: ReceivedActivityTree) -> bool:
+    return any(
+        composed_sender_guard_in(child) is not None
+        for child in tree.door_guards
+    )
+
+
+@pytest.mark.spec("CLP-10-085")
+@pytest.mark.spec("CLP-05-010")
+def test_every_sender_guard_answers_a_refused_participant() -> None:
+    """Each built tree with a sender guard holds one sender refusal notice,
+    in the stage that wraps the guard, and a tree with none holds none.
+
+    The notice itself decides, at run time, whether the sender holds a
+    participant record and so is owed it (CLP-05-006).
+    """
+    wrong: list[str] = []
+    for (rel, scope), tree in sorted(built_received_trees().items()):
+        for received in _received_trees(tree):
+            expected = 1 if _sender_guarded(received) else 0
+            if len(_sender_notices(received)) != expected:
+                wrong.append(f"{rel}:{scope} [{received.name}]")
+    assert wrong == [], (
+        f"trees whose sender guard is not answered by exactly one sender"
+        f" refusal notice: {wrong} (CLP-05-006)"
+    )
 
 
 @pytest.mark.spec("CLP-02-005")
