@@ -13,7 +13,7 @@
 
 """Cap how many glibc malloc arenas a test process keeps (#6727).
 
-glibc gives a thread that finds the main heap busy an arena of its own, up to
+glibc gives each new thread an arena of its own on its first allocation, up to
 eight per core, and keeps every page a freed allocation leaves in an arena for
 that arena's next allocation rather than handing it back to the kernel.  An
 in-process demo test runs its deliveries on many short-lived threads (the
@@ -27,16 +27,18 @@ Capping the arenas makes threads share them, so pages one test freed are the
 pages the next test allocates.  It changes nothing the code under test can
 observe: only where glibc places an allocation.
 
-Only glibc has arenas.  On another libc (macOS, musl) the cap is skipped, and
-``MALLOC_ARENA_MAX`` set in the environment wins, since glibc has already
-read it.
+Only glibc has arenas.  On another libc (macOS, musl) the cap is skipped.  An
+arena limit the environment already sets, through ``MALLOC_ARENA_MAX`` or a
+``glibc.malloc.arena_max`` entry in ``GLIBC_TUNABLES``, wins, since glibc has
+already read it.
 """
 
 import ctypes
 import os
-import platform
 import tempfile
 from pathlib import Path
+
+import pytest
 
 #: How many arenas a test process may keep: the main heap and one that every
 #: other thread shares.  The threads seldom contend for it, because the
@@ -48,6 +50,41 @@ _M_ARENA_MAX = -8
 
 #: The environment variable glibc reads for the same limit at startup.
 ARENA_ENV = "MALLOC_ARENA_MAX"
+
+#: The environment variable carrying glibc's tunables, colon-separated.
+TUNABLES_ENV = "GLIBC_TUNABLES"
+
+#: The tunable that sets the same limit as :data:`ARENA_ENV`.
+ARENA_TUNABLE = "glibc.malloc.arena_max"
+
+#: Where the root conftest records how many arenas the process held when it
+#: set the cap.  Those arenas stay, so a test of the cap bounds against them.
+ARENAS_AT_CAP = pytest.StashKey[int]()
+
+
+def is_glibc() -> bool:
+    """Whether this process runs on glibc, asked of the C library itself."""
+    try:
+        version = os.confstr("CS_GNU_LIBC_VERSION")
+    except ValueError, OSError:
+        return False
+    return bool(version) and version.startswith("glibc")
+
+
+def environment_sets_arena_limit() -> bool:
+    """Whether ``MALLOC_ARENA_MAX`` or ``GLIBC_TUNABLES`` sets an arena limit."""
+    if os.environ.get(ARENA_ENV):
+        return True
+    tunables = os.environ.get(TUNABLES_ENV, "")
+    return any(
+        entry.partition("=")[0] == ARENA_TUNABLE
+        for entry in tunables.split(":")
+    )
+
+
+def _libc() -> ctypes.CDLL:
+    """This process's C library (the seam tests replace)."""
+    return ctypes.CDLL(None)
 
 
 def cap_malloc_arenas(limit: int = ARENA_LIMIT) -> bool:
@@ -61,7 +98,7 @@ def cap_malloc_arenas(limit: int = ARENA_LIMIT) -> bool:
 
     Returns:
         ``True`` when the cap was set; ``False`` on a libc other than glibc,
-        or when ``MALLOC_ARENA_MAX`` in the environment already sets one.
+        or when the environment already sets an arena limit.
 
     Raises:
         ValueError: *limit* is below 1.
@@ -69,10 +106,9 @@ def cap_malloc_arenas(limit: int = ARENA_LIMIT) -> bool:
     """
     if limit < 1:
         raise ValueError(f"an arena limit must be at least 1, not {limit}")
-    if platform.libc_ver()[0] != "glibc" or os.environ.get(ARENA_ENV):
+    if not is_glibc() or environment_sets_arena_limit():
         return False
-    libc = ctypes.CDLL(None)
-    if libc.mallopt(_M_ARENA_MAX, limit) != 1:
+    if _libc().mallopt(_M_ARENA_MAX, limit) != 1:
         raise OSError(f"glibc refused mallopt(M_ARENA_MAX, {limit})")
     return True
 
@@ -86,9 +122,9 @@ def malloc_arena_count() -> int:
         OSError: on a libc other than glibc, or when the report cannot be
             written.
     """
-    if platform.libc_ver()[0] != "glibc":
+    if not is_glibc():
         raise OSError("malloc arenas are a glibc feature")
-    libc = ctypes.CDLL(None)
+    libc = _libc()
     libc.fopen.restype = ctypes.c_void_p
     libc.fopen.argtypes = [ctypes.c_char_p, ctypes.c_char_p]
     libc.malloc_info.argtypes = [ctypes.c_int, ctypes.c_void_p]

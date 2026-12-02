@@ -178,8 +178,10 @@ _PREFIX_LEN = len(REPORTER_TELLS_THE_VENDOR.items)
 #: How far this module may raise its worker's peak memory, in MiB (#6727).
 #: Run alone, it rose at least 253 MiB while every tree run left its
 #: blackboard clients registered, 165-193 MiB once they were released, and
-#: about 125 MiB once the root conftest capped glibc's malloc arenas.  The
-#: budget sits below the uncapped growth, so losing the cap fails it.
+#: about 125 MiB once the root conftest capped glibc's malloc arenas.  It
+#: bounds growth only, and only when the module runs alone; the margin to the
+#: uncapped growth is too thin to detect a lost cap, which
+#: ``test/support/test_malloc_arenas.py`` does.
 _PEAK_RSS_GROWTH_BUDGET_MIB = 160
 
 

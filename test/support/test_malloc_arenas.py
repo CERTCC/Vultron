@@ -13,7 +13,6 @@
 
 """Tests for the test processes' malloc arena cap (#6727)."""
 
-import platform
 import subprocess
 import sys
 import threading
@@ -26,13 +25,17 @@ from test.support.child_env import child_env
 from test.support.malloc_arenas import (
     ARENA_ENV,
     ARENA_LIMIT,
+    ARENA_TUNABLE,
+    ARENAS_AT_CAP,
+    TUNABLES_ENV,
     cap_malloc_arenas,
+    environment_sets_arena_limit,
+    is_glibc,
     malloc_arena_count,
 )
 
 glibc_only = pytest.mark.skipif(
-    platform.libc_ver()[0] != "glibc",
-    reason="malloc arenas are a glibc feature",
+    not is_glibc(), reason="malloc arenas are a glibc feature"
 )
 
 #: More threads than the cap, all allocating at once, so an uncapped glibc
@@ -74,6 +77,7 @@ def _arenas_in_a_child(tmp_path: Path, mode: str) -> int:
     script.write_text(_CHILD, encoding="utf-8")
     env = child_env()
     env.pop(ARENA_ENV, None)
+    env.pop(TUNABLES_ENV, None)
     done = subprocess.run(
         [sys.executable, str(script), mode],
         env=env,
@@ -100,27 +104,64 @@ def test_an_uncapped_process_grows_an_arena_per_busy_thread(tmp_path):
 
 
 @glibc_only
-def test_this_test_process_runs_under_the_cap():
-    """The root conftest capped this process (a worker, under ``-n``)."""
+def test_this_test_process_runs_under_the_cap(request):
+    """The root conftest capped this process (a worker, under ``-n``).
+
+    The arenas held when the cap was set stay (under xdist, execnet's own
+    thread holds one), so the bound is the larger of those and the cap.
+    """
+    if environment_sets_arena_limit():
+        pytest.skip("the environment sets this run's arena limit")
+    at_cap = request.config.stash.get(ARENAS_AT_CAP, None)
+    assert at_cap is not None, "the root conftest did not cap this process"
     _allocate_on_busy_threads()
-    assert malloc_arena_count() <= ARENA_LIMIT
+    assert malloc_arena_count() <= max(ARENA_LIMIT, at_cap)
 
 
-def test_an_arena_limit_in_the_environment_wins(monkeypatch):
+@pytest.fixture
+def on_glibc(monkeypatch):
+    """Report glibc with no arena limit in the environment."""
+    monkeypatch.delenv(ARENA_ENV, raising=False)
+    monkeypatch.delenv(TUNABLES_ENV, raising=False)
+    monkeypatch.setattr(malloc_arenas, "is_glibc", lambda: True)
+
+
+def test_an_arena_limit_in_the_environment_wins(on_glibc, monkeypatch):
     monkeypatch.setenv(ARENA_ENV, "4")
     assert cap_malloc_arenas() is False
 
 
+def test_an_arena_tunable_in_the_environment_wins(on_glibc, monkeypatch):
+    monkeypatch.setenv(
+        TUNABLES_ENV, f"glibc.malloc.tcache_count=0:{ARENA_TUNABLE}=4"
+    )
+    assert cap_malloc_arenas() is False
+
+
+def test_another_tunable_leaves_the_cap_to_the_conftest(on_glibc, monkeypatch):
+    monkeypatch.setenv(TUNABLES_ENV, "glibc.malloc.tcache_count=0")
+    assert environment_sets_arena_limit() is False
+
+
 def test_another_libc_is_left_alone(monkeypatch):
     monkeypatch.delenv(ARENA_ENV, raising=False)
-    monkeypatch.setattr(malloc_arenas.platform, "libc_ver", lambda: ("", ""))
+    monkeypatch.setattr(malloc_arenas, "is_glibc", lambda: False)
     assert cap_malloc_arenas() is False
 
 
 def test_another_libc_has_no_arena_count(monkeypatch):
-    monkeypatch.setattr(malloc_arenas.platform, "libc_ver", lambda: ("", ""))
+    monkeypatch.setattr(malloc_arenas, "is_glibc", lambda: False)
     with pytest.raises(OSError, match="glibc"):
         malloc_arena_count()
+
+
+@pytest.mark.parametrize("error", [ValueError, OSError])
+def test_a_libc_with_no_gnu_version_is_not_glibc(monkeypatch, error):
+    def refuse(name: str) -> str:
+        raise error(name)
+
+    monkeypatch.setattr(malloc_arenas.os, "confstr", refuse)
+    assert is_glibc() is False
 
 
 @pytest.mark.parametrize("limit", [0, -1])
@@ -129,21 +170,47 @@ def test_a_limit_below_one_is_refused(limit):
         cap_malloc_arenas(limit)
 
 
-class _RefusingLibc:
-    """A glibc whose ``mallopt`` refuses every setting, as it returns 0."""
+class _FakeFunction:
+    """A ctypes function stand-in that accepts ``argtypes``/``restype``."""
 
-    @staticmethod
-    def mallopt(param: int, value: int) -> int:
-        return 0
+    def __init__(self, result: int) -> None:
+        self.result = result
+        self.calls: list[tuple[object, ...]] = []
+
+    def __call__(self, *args: object) -> int:
+        self.calls.append(args)
+        return self.result
 
 
-def test_a_refused_cap_raises(monkeypatch):
-    monkeypatch.delenv(ARENA_ENV, raising=False)
-    monkeypatch.setattr(
-        malloc_arenas.platform, "libc_ver", lambda: ("glibc", "2.36")
-    )
-    monkeypatch.setattr(
-        malloc_arenas.ctypes, "CDLL", lambda name: _RefusingLibc()
-    )
+class _FakeLibc:
+    """A glibc whose calls return fixed results."""
+
+    def __init__(
+        self, mallopt: int = 1, fopen: int = 1, malloc_info: int = 0
+    ) -> None:
+        self.mallopt = _FakeFunction(mallopt)
+        self.fopen = _FakeFunction(fopen)
+        self.malloc_info = _FakeFunction(malloc_info)
+        self.fclose = _FakeFunction(0)
+
+
+def test_a_refused_cap_raises(on_glibc, monkeypatch):
+    monkeypatch.setattr(malloc_arenas, "_libc", lambda: _FakeLibc(mallopt=0))
     with pytest.raises(OSError, match="refused"):
         cap_malloc_arenas()
+
+
+def test_an_unopenable_report_raises(on_glibc, monkeypatch):
+    monkeypatch.setattr(malloc_arenas, "_libc", lambda: _FakeLibc(fopen=0))
+    with pytest.raises(OSError, match="could not open"):
+        malloc_arena_count()
+
+
+def test_a_failed_malloc_info_raises_and_closes_the_report(
+    on_glibc, monkeypatch
+):
+    libc = _FakeLibc(malloc_info=-1)
+    monkeypatch.setattr(malloc_arenas, "_libc", lambda: libc)
+    with pytest.raises(OSError, match="malloc_info failed"):
+        malloc_arena_count()
+    assert libc.fclose.calls == [(1,)]
