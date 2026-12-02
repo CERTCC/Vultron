@@ -21,20 +21,6 @@ from vultron.metadata.specs.backstop import (
     changed_paths,
 )
 
-#: Always part of the targeted set (PAD-18-002): the layering and ratchet
-#: tests are cheap and catch the change shapes an import index cannot see.
-ARCHITECTURE_TESTS = "test/architecture/"
-
-
-#: Always part of the targeted set (PAD-18-002): the generated-file sync
-#: checks and size ratchets, which read the tree rather than import a symbol.
-METADATA_TESTS = "test/metadata/"
-
-
-#: The directories every targeted set selects whole, in output order.
-ALWAYS_SELECTED = (ARCHITECTURE_TESTS, METADATA_TESTS)
-
-
 #: Repository-root files that configure every test run (PAD-18-012).
 SHARED_CONFIG_FILES = ("pyproject.toml", "uv.lock")
 
@@ -80,7 +66,10 @@ class Selection:
     """The local gate for one branch diff.
 
     Every selection is a file list: no diff sends the gate to the full unit
-    and integration suites, whatever paths it touches (PAD-18-003).
+    and integration suites, whatever paths it touches (PAD-18-003). It holds
+    the change's own tests and nothing else: no directory is selected whole,
+    and CI runs every directory in full (PAD-18-002). So a diff that maps to
+    no test selects an empty list, and the gate has no test to run.
     """
 
     tests: list[str] = field(default_factory=list)
@@ -101,19 +90,14 @@ def shared_infrastructure(path: str) -> UnboundedPath | None:
     ways no import records: a fixture by parameter name, a data file by
     path, a configuration key by every run reading it.
 
-    Anything under :data:`ALWAYS_SELECTED` is the exception, whatever kind of
-    file it is, ``conftest.py`` included: those directories are always
-    selected whole, so the set does bound them, and a test elsewhere that
-    imports one of their helpers is selected through the index
-    (:func:`build_index`). The exclusion comes first for that reason — an arm
-    that fired ahead of it would report a path the gate already runs.
+    This holds in every directory under ``test/``, ``test/architecture/``
+    and ``test/metadata/`` included: no directory is selected whole, so no
+    directory's support files are bounded by the set (PAD-18-002).
 
     The answer is a report, not a verdict. The gate still runs the set it
-    can select plus :data:`ALWAYS_SELECTED`, and CI's required full run
-    covers the reach beyond it (PAD-18-003, PAD-18-012).
+    can select, and CI's required full run covers the reach beyond it
+    (PAD-18-003, PAD-18-012).
     """
-    if path.startswith(ALWAYS_SELECTED):
-        return None
     if PurePosixPath(path).name == "conftest.py":
         return UnboundedPath(path, "conftest.py (shared test fixtures)")
     if path in SHARED_CONFIG_FILES:
@@ -140,8 +124,9 @@ def select_tests(
 ) -> Selection:
     """The targeted set for a branch diff.
 
-    The set is always the always-selected directories plus whatever the
-    import index maps: no path escalates it to the full suite
+    The set is what the import index maps — each changed test file, each
+    test file importing a changed name, each changed module's mirror test —
+    and nothing else (PAD-18-002): no path escalates it to the full suite
     (PAD-18-003). A path whose reach the index cannot bound is reported in
     :attr:`Selection.unbounded` instead, and CI covers it (PAD-18-012).
 
@@ -169,10 +154,7 @@ def select_tests(
         if found_tests or change.path.startswith(TEST_PREFIX):
             mapped.add(change.path)
         selected.update(found_tests)
-    selection.tests = [
-        *ALWAYS_SELECTED,
-        *sorted(t for t in selected if not t.startswith(ALWAYS_SELECTED)),
-    ]
+    selection.tests = sorted(selected)
     selection.unmapped = [
         p
         for p in paths
@@ -181,7 +163,6 @@ def select_tests(
         and not (
             p.startswith(TEST_PREFIX) and p.endswith(_INERT_TEST_SUFFIXES)
         )
-        and not p.startswith(ALWAYS_SELECTED)
     ]
     return selection
 
@@ -198,9 +179,8 @@ def pytest_argv(selection: Selection) -> list[str]:
         ValueError: when *selection* names no test. A path-free command runs
             the whole suite, which no local gate does (PAD-18-003), so an
             empty selection has no command rather than a dangerous one.
-            :func:`select_tests` always prepends :data:`ALWAYS_SELECTED`, so
-            this is unreachable through the CLI; it is enforced here because
-            the invariant belongs to the function that would break it.
+            :func:`gate_argv` is the caller that meets an empty selection,
+            and it prints :data:`NO_TEST_GATE` instead.
     """
     if not selection.tests:
         raise ValueError(
@@ -209,6 +189,31 @@ def pytest_argv(selection: Selection) -> list[str]:
             "(PAD-18-003)"
         )
     return list(PYTEST_BASE) + selection.tests
+
+
+#: The gate command for a selection that names no test. It runs nothing
+#: and exits 0, and says why in the gate log: the diff maps to no test, so
+#: the local gate has nothing to run, and CI's required run tests the whole
+#: tree (PAD-18-002, PAD-18-003).
+NO_TEST_GATE = (
+    "echo",
+    "targeted-tests: no test file maps to this diff, so the local gate runs "
+    "no test; CI runs every test",
+)
+
+
+def gate_argv(selection: Selection) -> list[str]:
+    """The command ``targeted-tests --pytest`` prints for *selection*.
+
+    :func:`pytest_argv` when the selection names a test, and
+    :data:`NO_TEST_GATE` when it names none. The empty case is a diff that
+    maps to no test (a script outside ``vultron/``, a module nothing
+    imports): the local gate covers the change only, so it has nothing to
+    run, and the unmapped paths are named on stderr (PAD-18-002).
+    """
+    if not selection.tests:
+        return list(NO_TEST_GATE)
+    return pytest_argv(selection)
 
 
 def overlap(branch: Iterable[str], base: Iterable[str]) -> list[str]:

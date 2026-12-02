@@ -89,9 +89,12 @@ than it saves.
 ## The Targeted Gate
 
 Every local test gate is this command. `targeted-tests` derives the set from
-a diff: the test files that import a changed symbol, the mirror test file of
-each changed module, each changed test file, and always `test/architecture/`
-and `test/metadata/` (PAD-18-002).
+a diff, and the set holds only the change's own tests: the test files that
+import a changed symbol, the mirror test file of each changed module, and each
+changed test file (PAD-18-002). No directory is selected whole.
+`test/architecture/` and `test/metadata/` hold whole-repo rules (ratchets,
+spec links, docs and skill checks), and they run on CI, which runs every
+directory in full. A changed test file inside either one is still selected.
 
 ```bash
 logs="/tmp/vultron-$(basename "$(git rev-parse --show-toplevel)")"  # one set per worktree
@@ -110,6 +113,11 @@ host's heavy-check slots, and then runs under the wall-clock ceiling. It
 carries `-m ""`, so integration-marked tests among the selected files are not
 deselected by the `addopts` default (PAD-18-011).
 
+When no test maps to the diff (a script outside `vultron/`, a module nothing
+imports), the set is empty. `--pytest` then prints an `echo` that says so and
+exits 0, never a path-free `pytest`, and stderr names the unmapped paths. The
+gate passes with no test run, and CI covers the change.
+
 Where it runs, with the scope each one passes:
 
 | Gate | Scope | Rule |
@@ -125,18 +133,19 @@ with no test run at all, and its `Suite runs:` counts both start at zero
 (PAD-18-006, PAD-18-010, PAD-18-016).
 
 **No scope escalates it.** Whatever paths the diff touches, the printed
-command names files (PAD-18-003). When the diff includes shared test
+command names files, or is the no-test `echo` when no file maps; it is never
+a path-free `pytest` (PAD-18-003). When the diff includes shared test
 infrastructure — `conftest.py`, `pyproject.toml`, `uv.lock`,
 `vultron/__init__.py`, or a test fixture, factory, helper or data file —
 `targeted-tests` names that path on stderr as one no targeted set bounds, and
-the gate is the set it could select plus the always-selected directories
-(PAD-18-012). CI's required full run covers the reach beyond it. An
-integration-bearing path is gated by its importers like any other
-(ADR-0209).
+the gate is the set it could select (PAD-18-012). CI's required full run
+covers the reach beyond it. An integration-bearing path is gated by its
+importers like any other (ADR-0209).
 
 `targeted-tests` cannot see CI: when the fix is for a CI failure in a test
-outside the printed set, append that test's file to the printed command
-(PAD-18-013).
+outside the printed set, pass that test's file to `--add` (PAD-18-013).
+Do not append it to the printed command: on an empty set that command is an
+`echo`, which prints the path, runs nothing and exits 0.
 
 ## Constraints
 

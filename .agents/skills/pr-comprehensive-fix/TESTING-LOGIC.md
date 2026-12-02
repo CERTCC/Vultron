@@ -4,8 +4,9 @@
 
 ### One Gate, Always Targeted
 
-The gate is the test files `targeted-tests` derives from the diff, plus
-`test/architecture/` and `test/metadata/` (PAD-18-002). No scope escalates it
+The gate is the test files `targeted-tests` derives from the diff: the
+change's own tests, with no directory selected whole (PAD-18-002). No scope
+escalates it
 to the whole suite (PAD-18-003), and no local gate runs one (PAD-18-008,
 PAD-18-015): CI runs both suites on every push, and GitHub's required
 `CI gate` refuses the merge until that run passes.
