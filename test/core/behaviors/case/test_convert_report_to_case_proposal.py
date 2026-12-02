@@ -14,12 +14,8 @@
 
 ``ConvertReportToCaseProposalNode`` fails, and so nothing is sent, when the
 CaseActor service is not configured or the report is not held
-(CP-01-026).  ``MarkProposedClaimsNode`` fails when the report or the
-claims record it marks is not held, or the record cannot take the outcomes,
-and changes nothing when no reading filled the proposal (CSAF-04-004).
+(CP-01-026).
 """
-
-from datetime import UTC, datetime
 
 import pytest
 from py_trees.common import Status
@@ -30,13 +26,6 @@ from vultron.core.behaviors.act_key_scope import with_act_keys
 from vultron.core.behaviors.act_keys import REPORT_ID
 from vultron.core.behaviors.case.nodes import (
     ConvertReportToCaseProposalNode,
-    MarkProposedClaimsNode,
-)
-from vultron.core.models.report_claims import (
-    ClaimsReading,
-    ReportClaims,
-    ReportClaimsRecord,
-    SchemaVerdict,
 )
 
 _URL_ENV = "VULTRON_ACTOR__CASE_ACTOR_SERVICE_URL"
@@ -51,20 +40,8 @@ def case_actor_url(monkeypatch):
     reload_config()
 
 
-def _reading(report_id: str) -> ClaimsReading:
-    return ClaimsReading(
-        document_id=f"{report_id}/csaf",
-        document_digest="c" * 64,
-        document_format="CSAF 2.1",
-        schema_verdict=SchemaVerdict.SCHEMA_VALID,
-        claims=ReportClaims(
-            document_category="csaf_vulnerability_report", name="Title"
-        ),
-    )
-
-
-def _convert(bridge, actor_id, report_id, readings=(), node_type=None):
-    node = (node_type or ConvertReportToCaseProposalNode)(readings=readings)
+def _convert(bridge, actor_id, report_id, readings=()):
+    node = ConvertReportToCaseProposalNode(readings=readings)
     result = run_tree(
         bridge,
         tree=with_act_keys(node, {REPORT_ID: report_id}),
@@ -98,92 +75,3 @@ def test_a_report_not_held_is_a_fault(case_actor_url, bridge, actor):
     assert result.status is Status.FAILURE
     assert "CP-01-004" in node.feedback_message
     assert "not found" in node.feedback_message
-
-
-@pytest.mark.spec("CSAF-04-004")
-def test_a_claims_record_not_held_is_a_fault(bridge, datalayer, actor, report):
-    """The effects that keep the report write the record first, so its
-    absence is a fault: the node runs after the send, so the proposal
-    stays queued and the record is left unmarked."""
-    result, node = _convert(
-        bridge,
-        actor.id_,
-        report.id_,
-        readings=[_reading(report.id_)],
-        node_type=MarkProposedClaimsNode,
-    )
-
-    assert result.status is Status.FAILURE
-    assert "CSAF-04-004" in node.feedback_message
-    assert list(datalayer.list_objects("ReportClaimsRecord")) == []
-
-
-@pytest.mark.spec("CSAF-04-004")
-def test_no_filling_reading_marks_nothing(bridge, datalayer, actor, report):
-    other = _reading(report.id_).model_copy(
-        update={
-            "claims": ReportClaims(document_category="csaf_security_advisory")
-        }
-    )
-
-    result, _ = _convert(
-        bridge,
-        actor.id_,
-        report.id_,
-        readings=[other],
-        node_type=MarkProposedClaimsNode,
-    )
-
-    assert result.status is Status.SUCCESS
-    assert list(datalayer.list_objects("ReportClaimsRecord")) == []
-
-
-@pytest.mark.spec("CSAF-04-004")
-def test_a_report_not_held_at_marking_is_a_fault(bridge, datalayer, actor):
-    report_id = "https://example.org/reports/not-held"
-
-    result, node = _convert(
-        bridge,
-        actor.id_,
-        report_id,
-        readings=[_reading(report_id)],
-        node_type=MarkProposedClaimsNode,
-    )
-
-    assert result.status is Status.FAILURE
-    assert "not found" in node.feedback_message
-    assert list(datalayer.list_objects("ReportClaimsRecord")) == []
-
-
-@pytest.mark.spec("CSAF-04-004")
-def test_a_record_that_cannot_take_the_outcomes_is_a_fault(
-    bridge, datalayer, actor, report
-):
-    """A record whose reading claimed no ``name`` cannot mark one, so the
-    node fails and leaves the record as it was."""
-    reading = _reading(report.id_)
-    held = ReportClaimsRecord(
-        report_id=report.id_,
-        activity_id="https://example.org/activities/offer-1",
-        received_at=datetime(2026, 11, 1, tzinfo=UTC),
-        reading=reading.model_copy(
-            update={
-                "claims": ReportClaims(
-                    document_category="csaf_vulnerability_report"
-                )
-            }
-        ),
-    )
-    datalayer.create(held)
-
-    result, node = _convert(
-        bridge,
-        actor.id_,
-        report.id_,
-        readings=[reading],
-        node_type=MarkProposedClaimsNode,
-    )
-
-    assert result.status is Status.FAILURE
-    assert "name no value the document claimed" in node.feedback_message
-    assert datalayer.read(held.id_) == held

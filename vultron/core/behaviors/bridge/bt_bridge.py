@@ -418,7 +418,7 @@ class BTBridge(_BridgeSetup, _BridgeExecution):
                 "sender_proposed_embargo",
                 # Published by ResolveReportCaseInputsNode, read by
                 # CreateCaseFromProposalNode and
-                # StoreCaseInputClaimsRecordsNode on the new-case arm: one
+                # LogCaseInputClaimOutcomesNode on the new-case arm: one
                 # proposal's inputs must never fill another's case.
                 "report_case_inputs",
                 # Published by ConvertReportToCaseProposalNode, read by
