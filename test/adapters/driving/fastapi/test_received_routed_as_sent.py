@@ -40,7 +40,11 @@ from vultron.adapters.driving.fastapi.inbox_orchestration import (
     FastAPIDispatchAdapter,
     FastAPIIngressAdapter,
 )
-from vultron.core.behaviors.inbox import InboxOutcome, process_payload
+from vultron.core.behaviors.inbox import (
+    InboxOutcome,
+    InboxOutcomeStatus,
+    process_payload,
+)
 from vultron.core.dispatcher import DirectActivityDispatcher
 from vultron.core.models.events import MessageSemantics
 from vultron.core.models.use_case_result import HandlerResult
@@ -96,6 +100,13 @@ def _recording_dispatcher(recorded: _Recorded) -> DirectActivityDispatcher:
 
 
 def _process(dl: SqliteDataLayer, body: dict[str, Any]) -> _Recorded:
+    recorded, _ = _process_with_outcome(dl, body)
+    return recorded
+
+
+def _process_with_outcome(
+    dl: SqliteDataLayer, body: dict[str, Any]
+) -> tuple[_Recorded, InboxOutcome]:
     recorded = _Recorded()
     outcome: InboxOutcome = process_payload(
         body,
@@ -108,7 +119,7 @@ def _process(dl: SqliteDataLayer, body: dict[str, Any]) -> _Recorded:
         arrived_at=SystemClock().now(),
     )
     assert outcome is not None
-    return recorded
+    return recorded, outcome
 
 
 def _add_note_body(content: str) -> dict[str, Any]:
@@ -296,3 +307,86 @@ def test_another_actors_embedded_act_the_receiver_does_not_hold_routes(dl):
         is MessageSemantics.ACCEPT_INVITE_TO_EMBARGO_ON_CASE
     )
     assert event.embargo_id == _HELD_EMBARGO_ID
+
+
+# ---------------------------------------------------------------------------
+# An answered act is the other side's act, under its own id (#6819)
+# ---------------------------------------------------------------------------
+
+_THIRD_ID = "https://example.org/actors/third-as-sent"
+
+
+def _forged_accept(invite: Any, invite_actor: str) -> dict[str, Any]:
+    """The sender's Accept of *invite*, its embedded Invite naming
+    *invite_actor* and another embargo and case than the held Invite X."""
+    other_case = "https://example.org/cases/c-forged"
+    body = _accept_body(invite)
+
+    def forge(copy: dict[str, Any]) -> None:
+        inner = copy["object"]
+        inner.pop("proof", None)
+        inner["actor"] = invite_actor
+        inner["context"] = other_case
+        inner["object"] = {
+            **inner["object"],
+            "id": f"{other_case}/embargo_events/e-forged",
+            "context": other_case,
+        }
+        copy["context"] = other_case
+
+    return resigned(body, alter=forge)
+
+
+@pytest.mark.spec("IE-10-006")
+def test_an_accept_of_an_invite_forged_as_the_senders_own_never_runs(dl):
+    """``Accept(Invite{id: X, actor: sender, object: B, context: C2})``: the
+    sender's own proof covers the embedded Invite, so SIG-03-006 admits it,
+    but the receiver holds X as its own act, so the embedded act is not X:
+    the delivery is refused, no handler runs and nothing is stored."""
+    invite = _receivers_invite()
+    dl.create(invite.object_)
+    dl.create(invite)
+    before = dl.count_all()
+
+    recorded, outcome = _process_with_outcome(
+        dl, _forged_accept(invite, _SENDER_ID)
+    )
+
+    assert recorded.requests == []
+    assert outcome.status is InboxOutcomeStatus.REJECTED
+    assert "IE-10-006" in (outcome.failure_reason or "")
+    assert dl.count_all() == before
+
+
+@pytest.mark.spec("IE-10-006")
+def test_an_embedded_act_under_another_actors_act_id_is_refused(dl):
+    """The embedded Invite takes the id of the receiver's own Invite X but
+    names a third actor: it is not X, so the delivery is refused before any
+    handler runs, and nothing is stored (ID-01-001)."""
+    invite = _receivers_invite()
+    dl.create(invite.object_)
+    dl.create(invite)
+    before = dl.count_all()
+
+    recorded, outcome = _process_with_outcome(
+        dl, _forged_accept(invite, _THIRD_ID)
+    )
+
+    assert recorded.requests == []
+    assert outcome.status is InboxOutcomeStatus.REJECTED
+    assert "IE-10-006" in (outcome.failure_reason or "")
+    assert dl.count_all() == before
+
+
+@pytest.mark.spec("IE-10-006")
+def test_an_embedded_act_naming_its_held_actor_routes(dl):
+    """The control: the Accept embedding X as its actor made it routes."""
+    invite = _receivers_invite()
+    dl.create(invite.object_)
+    dl.create(invite)
+
+    recorded = _process(dl, _accept_body(invite))
+
+    assert [r.semantic_type for r in recorded.requests] == [
+        MessageSemantics.ACCEPT_INVITE_TO_EMBARGO_ON_CASE
+    ]

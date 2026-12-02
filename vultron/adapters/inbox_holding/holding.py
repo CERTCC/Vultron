@@ -57,6 +57,26 @@ class _Routed:
     verified_proofs: tuple[VerifiedProof, ...] = ()
 
 
+def carry_received_evidence(
+    routing_copy: as_Activity,
+    evidence: str | None,
+    verified_proofs: Sequence[VerifiedProof],
+) -> as_Activity:
+    """Seal *evidence* and *verified_proofs* on *routing_copy*, and return it.
+
+    A routing copy starts with no evidence (:meth:`~as_Activity.unsealed_copy`),
+    so without this the evidence sealed at parse would stop at the first
+    pipeline step (VM-08-002).  The evidence is the parsed body's, and the
+    proofs are the ones the inbox verified on it (SIG-03-004): the copy only
+    carries them, so they are copied, never re-derived.  With no *evidence*
+    the copy is left with none.
+    """
+    if evidence is not None:
+        routing_copy.seal_received_evidence(evidence)
+        routing_copy.seal_verified_proofs(verified_proofs)
+    return routing_copy
+
+
 class InboxHolding:
     """One actor's inbox holding: route as received, hold for replay, release.
 
@@ -179,10 +199,9 @@ class InboxHolding:
             received_body=evidence,
             verified_proofs=record.verified_proofs,
         )
-        if evidence is not None:
-            result.seal_received_evidence(evidence)
-            result.seal_verified_proofs(record.verified_proofs)
-        return result
+        return carry_received_evidence(
+            result, evidence, record.verified_proofs
+        )
 
     def rehydrate_deferred(self, activity_id: str) -> as_Activity | None:
         """Route a held activity from its record, and release it.
@@ -219,13 +238,11 @@ class InboxHolding:
             result, parsed = self._route_from(pending)
         finally:
             release_from_holding(self._store, activity_id)
-        evidence = parsed.received_evidence_json
-        if evidence is not None:
-            result.seal_received_evidence(evidence)
-            # The proofs the inbox verified on the held body, so the
-            # replay's intake records them again (SIG-03-004).
-            result.seal_verified_proofs(pending.verified_proofs)
-        return result
+        # The proofs the inbox verified on the held body, so the replay's
+        # intake records them again (SIG-03-004).
+        return carry_received_evidence(
+            result, parsed.received_evidence_json, pending.verified_proofs
+        )
 
     def hold_for_replay(
         self,

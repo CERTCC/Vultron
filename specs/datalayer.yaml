@@ -1630,17 +1630,18 @@ groups:
     kind: project
     statement: >-
       An in-memory node MUST NOT list as hosted an actor whose store was opened only
-      under another deployment in the same process, or a scratch store.
+      under another deployment in the same process.
     rationale: >-
-      The process-wide store cache holds every deployment's stores and the `~` scratch
-      stores. Listing them made `GET /actors/` and `/info` open an empty store on this
+      The process-wide store cache holds every deployment's stores. Listing them
+      made `GET /actors/` and `/info` open an empty store on this
       node for each foreign actor (#5319).
     relationships:
     - rel_type: refines
       spec_id: DL-07-011
     verification: >-
-      `test/adapters/driven/test_actor_hosts.py` asserts that scratch stores are not
-      enumerated; `test/adapters/driving/fastapi/test_app_isolation.py` asserts that
+      `test/adapters/driven/test_actor_hosts.py` asserts that two in-memory
+      deployments in one process each enumerate only their own actors;
+      `test/adapters/driving/fastapi/test_app_isolation.py` asserts that
       `GET /actors/` and `/info` on each of two in-process nodes list only that node's
       actors.
     tags:

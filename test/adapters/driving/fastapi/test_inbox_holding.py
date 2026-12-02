@@ -535,6 +535,58 @@ def test_replaying_an_activity_nothing_holds_finds_nothing(dl, caplog):
     assert "urn:uuid:never-held" in caplog.text
 
 
+@pytest.mark.spec("IE-10-001", "DL-06-006")
+def test_a_redelivery_nothing_holds_routes_no_held_copy(dl):
+    """With no record of the id, neither redelivery route has a held copy
+    to route in the delivery's place."""
+    holding = InboxHolding(dl)
+
+    assert holding.rehydrate_held("urn:uuid:never-held") is None
+    assert holding.rehydrate_archived("urn:uuid:never-held") is None
+
+
+@pytest.mark.spec("CLP-10-018", "IE-10-001")
+def test_a_receipt_stub_has_no_archived_copy_to_route(dl):
+    """A refusal gave the body up, so there is no archived copy to route."""
+    from vultron.core.services.received_activity import (
+        held_received_record,
+    )
+
+    parsed = parse_activity(_add_note_body())
+    holding = InboxHolding(dl)
+    holding.rehydrate_parsed(parsed)
+    holding.hold_for_replay(parsed.id_, received_at=now_utc())
+    record = held_received_record(dl, parsed.id_)
+    assert record is not None
+    dl.save(
+        record.model_copy(
+            update={
+                "received_body": None,
+                "body_hash": "0" * 64,
+                "refusal_reason": "refused",
+                "replay_owed": False,
+            }
+        )
+    )
+
+    assert holding.rehydrate_archived(parsed.id_) is None
+
+
+@pytest.mark.spec("VM-08-002", "VM-08-010")
+def test_a_routing_copy_given_no_evidence_carries_none():
+    """With no evidence to carry, the routing copy is left with none and no
+    proofs, so it is never taken for a delivery (VM-08-010)."""
+    from vultron.adapters.inbox_holding import carry_received_evidence
+
+    copy = parse_activity(_add_note_body()).unsealed_copy()
+
+    carried = carry_received_evidence(copy, None, ())
+
+    assert carried is copy
+    assert carried.received_evidence_json is None
+    assert tuple(carried.verified_proofs) == ()
+
+
 @pytest.mark.spec("DL-06-006")
 def test_a_row_under_the_senders_id_is_not_replayed(dl):
     """A row of the activity's type under its id is never the held copy."""

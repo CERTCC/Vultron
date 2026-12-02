@@ -496,11 +496,11 @@ def test_the_same_body_under_a_refused_id_is_routed_on_its_own(
 
 @pytest.mark.spec("IE-10-002")
 @pytest.mark.spec("SYNC-12-003")
-def test_a_repeat_of_an_archived_ledger_add_is_hydrated_in_place(
+def test_a_repeat_of_an_archived_ledger_add_reaches_the_stored_gate(
     dl: SqliteDataLayer,
 ):
-    """The same ``Add(CaseLedgerEntry)`` body still takes the in-place
-    path, so the SYNC-12-003 already-stored gate answers it (SYNC-13-004)."""
+    """The same ``Add(CaseLedgerEntry)`` body is routed as a redelivery, so
+    the SYNC-12-003 already-stored gate answers it (SYNC-13-004)."""
     body = _add_entry_body()
     archive_received(dl, parse_activity(copy.deepcopy(body)))
     adapter = FastAPIIngressAdapter(dl=dl)

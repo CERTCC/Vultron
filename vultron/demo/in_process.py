@@ -389,7 +389,7 @@ class IsolatedActorApp:
         """Close every store this node opened, as stopping its container would.
 
         Disposes the node's whole in-memory deployment (:func:`node_db_url`):
-        each actor store it hosts and its scratch stores, which destroys them.
+        each actor store it hosts, which destroys them.
         Closing only ``dl`` left the node's other stores open, and since ``dl``
         opens lazily it would also open the node's own actor store only to
         close it again.

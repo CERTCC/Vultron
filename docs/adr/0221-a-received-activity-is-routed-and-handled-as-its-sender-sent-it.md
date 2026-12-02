@@ -58,6 +58,7 @@ Chosen option: "Route the parsed activity, with references resolved in place", b
 2. **An embedded act of another actor is read as sent.**
    Its author's proof was verified at the inbox before the delivery was parsed (SIG-03-006, ADR-0222), so the carried copy is authentic.
    A delivery whose embedded act carries no valid proof of its author's is refused there, so it reaches no handler.
+   An act's id names one act, so a delivery that embeds an act under an id the receiver holds as an act of a different actor is refused at ingress (IE-10-006); only the two actors are compared, never the content.
    An inline object that is not an act carries no proof of its own yet, so until objects do (#6843), it is the sender's content and the proof of the act that carries it covers it.
 3. **References are rehydrated or retrieved, and nothing else is resolved.**
    A bare id is rehydrated from the receiver's held record.
@@ -90,6 +91,7 @@ Chosen option: "Route the parsed activity, with references resolved in place", b
   The same file asserts that a deferred activity is held as its body alone and replays as it arrived.
 - `test/adapters/driving/fastapi/test_received_routed_as_sent.py` drives the real inbox and asserts that the handler gets the carried copy, that a typed reference never routes as a held object of another type, and that an inline `target` of a type the wire does not name routes no actor-target pattern.
 - The same file asserts that an embedded act of another actor routes as carried, both over a held copy and where the receiver holds none.
+- The same file delivers an `Accept` whose embedded `Invite` takes the id of the receiver's own `Invite` as the sender's act, and as a third actor's act, and asserts that neither reaches a handler.
 - `test/adapters/driving/fastapi/test_signed_delivery_refusal.py` posts a forged `Accept(Invite{id: X, object: B, context: C2})` to the real inbox and asserts that it is refused for its embedded act's missing proof and that nothing is stored.
 - `test/adapters/driving/fastapi/test_inbox_outcome_chain.py` drives an untrusted `Announce(VulnerabilityCase)` and the retired `Create`s through the real inbox and asserts their refusal.
 
@@ -122,4 +124,4 @@ Chosen option: "Route the parsed activity, with references resolved in place", b
 - [ADR-0222](0222-an-embedded-act-travels-exactly-as-its-author-sent-it-or-by-its-id.md) decides that an embedded act of another actor carries its author's proof, which the inbox verifies.
 - [ADR-0198](0198-an-object-slot-holds-a-whole-object-a-typed-reference-or-a-uri.md) decides what an object slot holds.
 
-Generated spec requirements: IO-03-004 (rationale), IO-03-008, IO-03-009, IO-03-010.
+Generated spec requirements: IO-03-004 (rationale), IO-03-008, IO-03-009, IO-03-010, IE-10-006.

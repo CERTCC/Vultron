@@ -64,8 +64,9 @@ def _resolve_object_slots(owner: BaseModel, dl: DataLayer, depth: int) -> None:
     if isinstance(nested, (str, as_TypedReference)):
         _rehydrate_nested_object_field(cast(as_Object, owner), dl, depth)
         return
-    if isinstance(nested, BaseModel):
-        _resolve_object_slots(nested, dl, depth + 1)
+    # An inline object or link: walk into it.  One with no ``object_`` of
+    # its own ends the walk at the check above.
+    _resolve_object_slots(nested, dl, depth + 1)
 
 
 def resolve_received_references(

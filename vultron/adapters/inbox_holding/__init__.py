@@ -34,8 +34,12 @@ and routes it as a first delivery is routed
 #  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 
-from vultron.adapters.inbox_holding.holding import InboxHolding
+from vultron.adapters.inbox_holding.holding import (
+    InboxHolding,
+    carry_received_evidence,
+)
 
 __all__ = [
     "InboxHolding",
+    "carry_received_evidence",
 ]

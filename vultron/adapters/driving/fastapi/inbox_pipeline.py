@@ -147,7 +147,7 @@ class InboxPipeline:
     ) -> bool:
         """Re-queue *activity_id* unless its retry budget is spent.
 
-        The rebuild released the record holding the activity, so a re-queued
+        The re-parse released the record holding the activity, so a re-queued
         item is held again first, stamped *at*, its arrival, or the retry
         would find nothing.
 
@@ -184,7 +184,7 @@ class InboxPipeline:
 
         The act's instant is the arrival stamp the item's held record
         carries, as in the production queue drain (ADR-0176).  With no
-        record owing the item's replay there is nothing to rebuild, so
+        record owing the item's replay there is no body to re-parse, so
         ``None`` is returned.
         """
         held = held_for_replay(cast(CasePersistence, self._dl), activity_id)
@@ -205,7 +205,7 @@ class InboxPipeline:
     def _process(self, activity_id: str, at: datetime) -> VultronEvent | None:
         """Process one queued activity ID within its act, at *at*.
 
-        The activity is rebuilt from the record that holds it for the inbox
+        The activity is parsed again from the body of the record that holds it for the inbox
         replay (its own ``ReceivedActivityRecord``), never read under its own
         id: the receiver keeps no copy of a received activity there
         (DL-06-006).
@@ -225,7 +225,7 @@ class InboxPipeline:
             obj = holding.rehydrate_deferred(activity_id)
             if not isinstance(obj, as_Activity):
                 logger.error(
-                    "Inbox item %s holds no activity to rebuild",
+                    "Inbox item %s holds no activity to re-parse",
                     activity_id,
                 )
                 return None

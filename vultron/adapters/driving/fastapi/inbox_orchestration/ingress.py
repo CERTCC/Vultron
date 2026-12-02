@@ -19,40 +19,35 @@ body.
 #  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 
+import json
 import logging
 from dataclasses import dataclass
 from typing import Literal, cast
 
 from vultron.adapters.driving.fastapi.verified_proofs import VerifiedProofs
-from vultron.adapters.inbox_holding import InboxHolding
+from vultron.adapters.inbox_holding import (
+    InboxHolding,
+    carry_received_evidence,
+)
 from vultron.core.models.received_body import received_body_digest
 from vultron.core.ports.case_persistence import CasePersistence
 from vultron.core.ports.datalayer import DataLayer
 from vultron.core.services.received_activity import held_received_record
-from vultron.errors import VultronReusedActivityIdError, VultronWiringError
-from vultron.wire.as2.errors import VultronParseError
+from vultron.errors import (
+    VultronEmbeddedActMisattributedError,
+    VultronReusedActivityIdError,
+    VultronWiringError,
+)
+from vultron.primitives import normalise_actor_id
+from vultron.wire.as2.embedded_acts import embedded_acts
+from vultron.wire.as2.errors import (
+    VultronParseError,
+    VultronProofInvalidError,
+)
 from vultron.wire.as2.parser import parse_activity as _parse_activity
 from vultron.wire.as2.vocab.base.objects.activities.base import as_Activity
 
 logger = logging.getLogger(__name__)
-
-
-def _carry_received_evidence(
-    artifact: as_Activity, routing_copy: as_Activity
-) -> as_Activity:
-    """Give the routing copy (B) its artifact's (A) received evidence.
-
-    B is the copy references are resolved on, and it starts with no evidence
-    (:meth:`~as_Activity.unsealed_copy`), so without this the evidence sealed
-    at parse would stop at the first pipeline step (VM-08-002, ISSUE-3584).
-    The evidence is the artifact's; B only carries it, which is why the text is
-    copied rather than re-derived from B.
-    """
-    evidence = artifact.received_evidence_json
-    if evidence is not None:
-        routing_copy.seal_received_evidence(evidence)
-        routing_copy.seal_verified_proofs(artifact.verified_proofs)
-    return routing_copy
 
 
 @dataclass(frozen=True)
@@ -126,6 +121,74 @@ def _refuse_a_different_body(
         kind,
     )
     raise VultronReusedActivityIdError(activity.id_, sender)
+
+
+def _held_act_actor(dl: DataLayer, act_id: str) -> str | None:
+    """The actor of the act the receiver holds under *act_id*, if any.
+
+    A received act is held under a key derived from its id, with its sender
+    recorded (DL-06-006); an act the receiver made is held under its own id.
+    ``None`` when the receiver holds no act under *act_id*.
+    """
+    record = held_received_record(cast(CasePersistence, dl), act_id)
+    if record is not None:
+        return record.sender_id
+    held = dl.read(act_id)
+    if not isinstance(held, as_Activity):
+        return None
+    return _sender_id(held)
+
+
+def _refuse_a_misattributed_embedded_act(
+    activity: as_Activity, dl: DataLayer
+) -> None:
+    """Refuse *activity* if it embeds an act under another actor's act id.
+
+    An activity id names one act (ID-01-001).  For each act the sealed body
+    embeds, at any depth, the actor it names is compared with the actor of
+    the act the receiver holds under that id; when they differ the embedded
+    act is not the held one, so the delivery is refused (IE-10-006).  Only
+    the two actors are compared: a held act's content never stands in for,
+    or is checked against, the carried one (ADR-0221).
+
+    Raises:
+        VultronEmbeddedActMisattributedError: When an embedded act's actor
+            is not the actor of the act held under its id.  Logged here, at
+            WARNING, with the activity id and the sender.
+    """
+    evidence = activity.received_evidence_json
+    if evidence is None or activity.actor is None:
+        # Nothing sealed to walk, or no signer to walk it from: the inbox's
+        # verification stage refuses a body naming no actor (SIG-05-005).
+        return
+    try:
+        found = embedded_acts(json.loads(evidence))
+    except VultronProofInvalidError:
+        # A body whose embedded acts cannot be read for their authors is the
+        # verification stage's to refuse (SIG-05-005), not this id rule's.
+        return
+    for embedded in found:
+        act_id = embedded.act.get("id")
+        if not isinstance(act_id, str) or not act_id:
+            continue
+        held_actor = _held_act_actor(dl, act_id)
+        if held_actor is None or normalise_actor_id(
+            held_actor
+        ) == normalise_actor_id(embedded.author):
+            continue
+        logger.warning(
+            "FastAPIIngressAdapter.rehydrate: refusing activity %s (actor"
+            " %s): it embeds act %s as %s's, but the act held under that id"
+            " is %s's (IE-10-006).",
+            activity.id_,
+            _sender_id(activity),
+            act_id,
+            embedded.author,
+            held_actor,
+        )
+        raise VultronEmbeddedActMisattributedError(
+            activity.id_, act_id, embedded.author, held_actor
+        )
 
 
 class FastAPIIngressAdapter:
@@ -232,10 +295,16 @@ class FastAPIIngressAdapter:
           no verdict, such as an act that failed, runs again and commits
           with the held body (ADR-0151, CLP-10-074).
 
+        Before either, an act the body embeds under an id the receiver holds
+        as an act of a different actor is refused
+        (:exc:`~vultron.errors.VultronEmbeddedActMisattributedError`,
+        IE-10-006).
+
         Production deliveries always carry a sealed body, and a held record
         always holds one, so meeting either side without one is a wiring
         fault (ARCH-15-001).
         """
+        _refuse_a_misattributed_embedded_act(activity, self._dl)
         held = self._held_body(activity.id_)
         if isinstance(held, _HeldStub):
             # A refusal left only the digest.  A different body is a reused
@@ -251,8 +320,10 @@ class FastAPIIngressAdapter:
             )
 
         if held is None:
-            return _carry_received_evidence(
-                activity, self._holding.rehydrate_parsed(activity)
+            return carry_received_evidence(
+                self._holding.rehydrate_parsed(activity),
+                activity.received_evidence_json,
+                activity.verified_proofs,
             )
 
         routed = (
