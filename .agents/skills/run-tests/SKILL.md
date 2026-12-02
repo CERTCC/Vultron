@@ -134,8 +134,9 @@ covers the reach beyond it. An integration-bearing path is gated by its
 importers like any other (ADR-0209).
 
 `targeted-tests` cannot see CI: when the fix is for a CI failure in a test
-outside the printed set, append that test's file to the printed command
-(PAD-18-013).
+outside the printed set, pass that test's file to `--add` (PAD-18-013).
+Appending it to the printed command fails on an empty set, whose command is an
+`echo`.
 
 ## Constraints
 

@@ -62,6 +62,16 @@ def _build_parser() -> argparse.ArgumentParser:
             "changed"
         ),
     )
+    parser.add_argument(
+        "--add",
+        nargs="+",
+        metavar="TEST",
+        default=[],
+        help=(
+            "add these test files to the selection before it is printed: "
+            "the file of a CI failure outside the set (PAD-18-013)"
+        ),
+    )
     output = parser.add_mutually_exclusive_group()
     output.add_argument("--json", action="store_true", help="JSON output")
     output.add_argument(
@@ -122,6 +132,10 @@ def _run_selection(args: argparse.Namespace, root: Path) -> int:
 
 
 def _report_selection(selection: Selection, args: argparse.Namespace) -> int:
+    # Added before rendering, never appended to the printed command: an empty
+    # selection prints `NO_TEST_GATE`, an `echo`, and a path appended to it
+    # would be echoed, not run (PAD-18-013).
+    selection.tests += [t for t in args.add if t not in selection.tests]
     rendered = _render_selection(selection, args)
     # An empty file list prints no line at all, not one blank line a reader
     # of `targeted-tests | while read` would take for a path.
@@ -179,6 +193,8 @@ def main() -> int:
         parser.error("--pytest does not apply to --overlap")
     if args.overlap and args.paths:
         parser.error("--paths does not apply to --overlap")
+    if args.overlap and args.add:
+        parser.error("--add does not apply to --overlap")
     try:
         root = git_toplevel(Path.cwd()).resolve()
         if args.overlap:

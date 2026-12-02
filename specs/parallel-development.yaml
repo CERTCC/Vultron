@@ -2688,13 +2688,12 @@ groups:
           runs every directory in full. A conflict merge with no fix in it is
           not a fix commit; PAD-18-015 sets its gate.
         rationale: >-
-          A full local run costs 9 to 18 minutes on a 2-CPU slot, and CI runs
-          the full suite again. The targeted set catches a broken fix first,
-          at a fraction of that cost. The import index cannot reach a changed
-          test file, so the set names it. Per the Epic #6849 planning
-          decision (#6852), the set no longer holds `test/architecture/` and
-          `test/metadata/` whole: their whole-repo rules bear on nearly no
-          single change, cost minutes per gate, and rarely failed in CI.
+          A full local run costs 9 to 18 minutes on a 2-CPU slot; the
+          targeted set catches a broken fix at a fraction of that. The index
+          cannot reach a changed test file, so the set names it. Per the Epic
+          #6849 decision (#6852), `test/architecture/` and `test/metadata/`
+          left the set: their whole-repo rules cost minutes per gate, and of
+          150 failed CI runs (2026-11-09 to 11-30) they failed in 14 and 12.
         verification: >-
           Inspection: `pr-execute` gates post-first-push fixes with the
           targeted-test command, not the full suite. Test:
@@ -2766,7 +2765,7 @@ groups:
         kind: process
         statement: >-
           When a local test gate's paths include shared test infrastructure,
-          it MUST run the targeted set it can select, and no more. Shared
+          it MUST run the targeted set it can select. Shared
           test infrastructure is `conftest.py`, `pyproject.toml`, `uv.lock`,
           `vultron/__init__.py`, and the test fixtures, factories, helpers
           and data files anywhere under `test/`.
@@ -2799,8 +2798,9 @@ groups:
           For a CI failure outside the set, the gate runs that test, not the whole
           suite, because CI runs the rest again on the push.
         verification: >-
-          Inspection: `pr-execute` Phase 5 Step 3 appends the file of a CI
-          failure outside a targeted set to the gate command.
+          Inspection: `pr-execute` Phase 5 Step 3 passes the file of a CI
+          failure outside a targeted set to `targeted-tests --add`. Test:
+          `test/metadata/test_targeted_tests.py::test_cli_add_turns_an_empty_selection_into_a_pytest_gate`.
         relationships:
         - rel_type: extends
           spec_id: PAD-18-002

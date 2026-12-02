@@ -820,7 +820,8 @@ spec links, docs and skill checks) run on CI, which runs every directory in full
 (PAD-18-002). A rule there that reads a file you changed, such as a spec, a
 skill or `AGENTS.md`, fails first on CI. When you know which rule reads your
 file, run that rule's test file by hand while you work. When CI reports one,
-add its file to the gate (PAD-18-013).
+pass its file to `targeted-tests --add`, never append it to the printed
+command, which is an `echo` when no test maps to the diff (PAD-18-013).
 
 ### A Single-File Re-Run of an `integration` Test Needs `-m ""`
 

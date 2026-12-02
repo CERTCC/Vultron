@@ -23,6 +23,7 @@ the merger refreshes the Pull Request on GitHub before merging it::
     targeted-tests --json
     targeted-tests --overlap           # files changed on both sides
     targeted-tests --paths F [F ...]   # the gate after a conflict merge
+    targeted-tests --pytest --add T    # the gate plus a CI failure's file
 
 Output contract (stable; pipeline skills parse it):
 
@@ -102,6 +103,9 @@ selects the tests that imported its old name.
 
 PAD-18-013 — a CI failure in a test the targeted set does not
 include joins the gate — is the caller's to apply: this command cannot see CI.
+The caller passes that file with ``--add``, which joins the selection before
+the command is printed; appending it to the printed command would fail on an
+empty selection, whose command is an ``echo``.
 
 Requirements: specs/parallel-development.yaml PAD-18-002, PAD-18-003,
 PAD-18-004, PAD-18-009, PAD-18-011 to PAD-18-015, PAD-18-019.

@@ -434,7 +434,8 @@ The list is empty when no test maps to the diff, and `--pytest` then prints an
 
 Run the command `targeted-tests --pytest` prints. It carries `-m ""` so
 integration-marked tests among the selected files are not deselected by the
-`addopts` default (PAD-18-011), and it always names paths:
+`addopts` default (PAD-18-011), and it names paths. When no test maps to the
+diff it is an `echo` that runs no test and exits 0:
 
 ```bash
 logs="/tmp/vultron-$(basename "$(git rev-parse --show-toplevel)")"  # one set per worktree
@@ -444,17 +445,14 @@ gate=$(PYTHONPATH= uv run targeted-tests <scope> --pytest); rc=$?
 
 **Add the CI failure being fixed when it is outside the set.**
 `targeted-tests` cannot see CI (PAD-18-013). If the iteration's input
-includes a CI test failure whose test file is not one of the printed paths
-(and is not under a listed directory), append that file to the gate, not the
-full suite: CI runs everything else on the push.
-
-Re-derive it in the same command. Shell state does not persist between tool
-calls (AGENTS.md § Bash), so `$gate` is empty in a block of its own and
-`eval " test/foo.py"` would try to execute the test file:
+includes a CI test failure whose test file is not one of the printed paths,
+pass that file to `--add`, not the full suite: CI runs everything else on the
+push. Do not append it to the printed command: for an empty selection that
+command is an `echo`, which would print the file and run nothing.
 
 ```bash
 logs="/tmp/vultron-$(basename "$(git rev-parse --show-toplevel)")"  # one set per worktree
-gate=$(PYTHONPATH= uv run targeted-tests <scope> --pytest) && gate="$gate <failing test file>"; rc=$?
+gate=$(PYTHONPATH= uv run targeted-tests <scope> --pytest --add <failing test file>); rc=$?
 [ "$rc" -eq 0 ] && { eval "$gate" > "$logs-gate.log" 2>&1; rc=$?; tail -20 "$logs-gate.log"; }; echo "exit: $rc"; (exit $rc)
 ```
 

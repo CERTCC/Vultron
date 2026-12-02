@@ -1,7 +1,7 @@
 """Tests for the ``targeted-tests`` local test gate.
 
 Requirements: specs/parallel-development.yaml PAD-18-002, PAD-18-003,
-PAD-18-009, PAD-18-011, PAD-18-012, PAD-18-015, PAD-18-019.
+PAD-18-009, PAD-18-011, PAD-18-012, PAD-18-013, PAD-18-015, PAD-18-019.
 """
 
 import argparse
@@ -851,6 +851,44 @@ def test_cli_an_empty_selection_prints_a_command_that_runs_no_test(
     )
     assert ran.returncode == 0
     assert "runs no test" in ran.stdout
+
+
+@pytest.mark.spec("PAD-18-013")
+def test_cli_add_turns_an_empty_selection_into_a_pytest_gate(
+    git_repo, monkeypatch, capsys
+):
+    """A CI failure's file joins the set before the command is printed.
+
+    Appended to the printed command instead, it would follow the `echo` of
+    an empty selection and be printed, not run.
+    """
+    (git_repo / "docs" / "index.md").write_text("# y\n")
+    added = "test/a/test_other.py"
+    assert (
+        _main(monkeypatch, "--base", "main", "--pytest", "--add", added) == 0
+    )
+    argv = shlex.split(capsys.readouterr().out)
+    assert argv[argv.index("-m") + 1 :] == ["", added]
+    assert "pytest" in argv
+
+
+@pytest.mark.spec("PAD-18-013")
+def test_cli_add_does_not_repeat_a_selected_file(
+    git_repo, monkeypatch, capsys
+):
+    _edit(git_repo / "vultron" / "a" / "mod.py", "return 1", "return 3")
+    assert (
+        _main(monkeypatch, "--base", "main", "--add", "test/a/test_mod.py")
+        == 0
+    )
+    assert capsys.readouterr().out.splitlines() == ["test/a/test_mod.py"]
+
+
+@pytest.mark.spec("PAD-18-013")
+def test_cli_add_with_overlap_is_a_usage_error(git_repo, monkeypatch):
+    with pytest.raises(SystemExit) as exc:
+        _main(monkeypatch, "--overlap", "--add", "test/a/test_mod.py")
+    assert exc.value.code == 2
 
 
 @pytest.mark.spec("PAD-18-002")
