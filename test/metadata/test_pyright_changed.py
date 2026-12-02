@@ -104,6 +104,14 @@ def test_scope_matches_a_file_a_directory_and_a_glob() -> None:
     assert not scope.covers("srcx/mod.py")  # a prefix is not a parent
 
 
+@pytest.mark.parametrize("root_pattern", ["", ".", "./"])
+def test_an_include_of_the_root_covers_every_path(root_pattern: str) -> None:
+    scope = PyrightScope(include=(root_pattern,), exclude=("docs",))
+    assert scope.covers("vultron/a.py")
+    assert scope.covers("top.py")
+    assert not scope.covers("docs/hook.py")
+
+
 def test_the_scope_is_read_from_pyrightconfig() -> None:
     """The selection reads the scope CI's run reads (IMPLTS-07-021)."""
     config = json.loads(
@@ -121,6 +129,8 @@ def test_the_scope_is_read_from_pyrightconfig() -> None:
         ("{}", "no 'include' list"),
         ('{"include": []}', "no 'include' list"),
         ('{"include": ["src"], "exclude": [1]}', "'exclude' is not a list"),
+        ('["src"]', "no 'include' list"),  # the top level is not an object
+        ('{"include": ["src", 1]}', "no 'include' list"),  # a non-path entry
     ],
 )
 def test_a_config_without_a_usable_scope_is_refused(
@@ -200,6 +210,20 @@ def test_the_command_passes_without_pyright_when_nothing_is_in_scope(
     assert pyright_changed.main([]) == 0
     assert calls == []
     assert "nothing to check" in capsys.readouterr().out
+
+
+def test_a_non_ascii_path_is_selected_by_its_real_name(
+    branch: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """git C-quotes such a path by default, which would name no file."""
+    _touch(branch, "src/café.py")
+    commit_all(branch)
+    _touch(branch, "src/naïve.py")
+
+    assert pyright_changed.main(["--list"]) == 0
+    assert capsys.readouterr().out.split() == ["src/café.py", "src/naïve.py"]
 
 
 def test_list_prints_the_selection_and_runs_nothing(

@@ -159,16 +159,18 @@ MIRROR_CHECKS: tuple[MirrorCheck, ...] = (
     MirrorCheck(
         "pyright",
         f"{_PY}::lint-pyright::Type-check with pyright",
+        # The memo key carries the base, as `run-linters` names it, so a pass
+        # against one base never skips the run against another.
         command=(
-            *_memoized(
-                "pyright-changed",
-                "vultron/",
-                "test/",
-                "pyrightconfig.json",
-                "uv.lock",
-            ),
-            "--base",
-            "{base}",
+            "bash",
+            RUN_IF_CHANGED,
+            "pyright-changed-{base}",
+            "vultron/",
+            "test/",
+            "pyrightconfig.json",
+            "uv.lock",
+            "--",
+            *("uv", "run", "pyright-changed", "--base", "{base}"),
         ),
         note=(
             "pyright on the branch's changed files in pyright's scope, not "

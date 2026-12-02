@@ -243,7 +243,7 @@ Run the appropriate suite based on PR type:
 # run-if-changed.sh, so Phase 3c reuses the pass.
 G=.agents/skills/shared/run-if-changed.sh
 uv run ruff check && uv run ruff format --check
-"$G" pyright-changed vultron/ test/ pyrightconfig.json uv.lock -- uv run pyright-changed
+"$G" pyright-changed-main vultron/ test/ pyrightconfig.json uv.lock -- uv run pyright-changed
 ```
 
 If any linter fails, fix the failure, stage, and amend the relevant commit
@@ -260,7 +260,7 @@ PR as a draft (PAD-18-028).
 ```bash
 G=.agents/skills/shared/run-if-changed.sh
 uv run ruff check --fix && uv run ruff format
-uv run ruff check && "$G" pyright-changed vultron/ test/ pyrightconfig.json uv.lock -- uv run pyright-changed; rc=$?; echo "lint exit: $rc"; (exit $rc)
+uv run ruff check && "$G" pyright-changed-main vultron/ test/ pyrightconfig.json uv.lock -- uv run pyright-changed; rc=$?; echo "lint exit: $rc"; (exit $rc)
 ```
 
 ruff over the whole repository, and pyright on the branch's changed Python

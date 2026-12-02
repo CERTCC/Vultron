@@ -269,7 +269,8 @@ def test_the_mirror_runs_pyright_on_the_changed_files_only() -> None:
     command = tuple(check.command)
 
     cut = command.index("--") + 1
-    assert command[:3] == ("bash", RUN_IF_CHANGED, "pyright-changed")
+    # The memo key carries the base, so a pass on one base skips no other.
+    assert command[:3] == ("bash", RUN_IF_CHANGED, "pyright-changed-{base}")
     assert command[cut:] == (
         "uv",
         "run",

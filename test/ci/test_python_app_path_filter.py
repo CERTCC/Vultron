@@ -45,9 +45,6 @@ defect that found it, each with the file the suite reads through it:
   image runs the ``requires-python`` floor or later (IMPLTS-01-010), and no
   other entry matches the Dockerfile, so a base-image bump alone ran no test
   (#6052).
-- ``pyrightconfig.json``. It configures the pyright job and declares the
-  floor that ``test_python_version_floor.py`` compares with
-  ``requires-python`` (IMPLTS-01-009).
 
 Markdown guarded by a pytest ratchet is the same gap, tracked by #5708.
 """

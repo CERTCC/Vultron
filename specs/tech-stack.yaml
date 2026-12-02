@@ -361,9 +361,9 @@ groups:
       time on each run and catches nothing more.
     verification: >-
       `test/metadata/test_gate_ceiling.py` fails an agent-instruction file, workflow,
-      hook, editor instruction or pull-request template that names a second type
-      checker, a checker configuration file beside `pyrightconfig.json`, and a
-      development dependency that installs one.
+      hook, editor instruction or pull-request template that names mypy, the removed
+      second checker; a `.mypy.ini` file; and a development dependency or `[tool]`
+      table that installs or configures mypy.
   - id: IMPLTS-07-008
     priority: MUST
     kind: project

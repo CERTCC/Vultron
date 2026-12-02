@@ -402,7 +402,7 @@ Run the linters first, as their own command, and stop on a non-zero
 ```bash
 G=.agents/skills/shared/run-if-changed.sh
 uv run ruff check && uv run ruff format --check \
-  && "$G" pyright-changed vultron/ test/ pyrightconfig.json uv.lock -- uv run pyright-changed --base <base_ref>; rc=$?; echo "lint exit: $rc"; (exit $rc)
+  && "$G" pyright-changed-<base_ref> vultron/ test/ pyrightconfig.json uv.lock -- uv run pyright-changed --base <base_ref>; rc=$?; echo "lint exit: $rc"; (exit $rc)
 ```
 
 ruff over the whole repository, and pyright on the branch's changed Python files

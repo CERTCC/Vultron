@@ -344,7 +344,7 @@ later) are separate decisions. Apply
    ```bash
    G=.agents/skills/shared/run-if-changed.sh
    uv run ruff check --fix && uv run ruff format
-   uv run ruff check && "$G" pyright-changed vultron/ test/ pyrightconfig.json uv.lock -- uv run pyright-changed
+   uv run ruff check && "$G" pyright-changed-main vultron/ test/ pyrightconfig.json uv.lock -- uv run pyright-changed
    ```
 
    ruff over the repository and pyright on the changed files; the

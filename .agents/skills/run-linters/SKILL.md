@@ -9,7 +9,7 @@ tags:
   - dev-workflow
 shell: "zsh"
 commands:
-  - "G=.agents/skills/shared/run-if-changed.sh; uv run ruff check --fix && uv run ruff format && uv run ruff check && \"$G\" pyright-changed vultron/ test/ pyrightconfig.json uv.lock -- uv run pyright-changed"
+  - "G=.agents/skills/shared/run-if-changed.sh; uv run ruff check --fix && uv run ruff format && uv run ruff check && \"$G\" pyright-changed-main vultron/ test/ pyrightconfig.json uv.lock -- uv run pyright-changed"
 inputs:
   - name: repo_root
     description: "Repository root where the command will be executed"
@@ -40,11 +40,13 @@ uv run ruff check --fix
 uv run ruff format
 uv run ruff check
 G=.agents/skills/shared/run-if-changed.sh
-"$G" pyright-changed vultron/ test/ pyrightconfig.json uv.lock -- uv run pyright-changed
+"$G" pyright-changed-main vultron/ test/ pyrightconfig.json uv.lock -- uv run pyright-changed
 ```
 
 `uv run pyright-changed --list` prints the selected files and runs nothing.
-Pass `--base <branch>` when the branch targets a base other than `main`.
+Pass `--base <branch>` when the branch targets a base other than `main`, and
+name the memo key `pyright-changed-<branch>` to match: the key carries the
+base, so a pass against one base never skips a run against another.
 
 **Whole-project pyright is CI's** (PAD-18-027). It takes minutes on a shared
 host and enough memory to starve a parallel test run, while CI's `lint-pyright`
