@@ -37,6 +37,8 @@ from test.support.future_dates import days_from_now
 from test.support.objects import authored_at, make
 from test.support.received import delivered_body
 from vultron.adapters.outbox_sealed_body import OUTBOUND_DUMP_KWARGS
+from vultron.core.models.base.core_object import CoreObject
+from vultron.core.models.case_reference import CaseReference
 from vultron.core.models.ledger_position import LedgerPosition
 from vultron.core.models.vulnerability_item import (
     VulnerabilityItem,
@@ -44,9 +46,13 @@ from vultron.core.models.vulnerability_item import (
 )
 from vultron.enums.roles import CVDRole
 from vultron.wire.as2 import factories
+from vultron.wire.as2.embedded_acts import embedded_object
+from vultron.wire.as2.factories.case import create_case_proposal_activity
 from vultron.wire.as2.parser import parse_activity
 from vultron.wire.as2.vocab.base.objects.activities.base import as_Activity
 from vultron.wire.as2.vocab.base.objects.actors import as_Organization
+from vultron.wire.as2.vocab.base.objects.base import as_Object
+from vultron.wire.as2.vocab.objects.case_proposal import as_CaseProposal
 from vultron.wire.as2.vocab.objects.embargo_event import as_EmbargoEvent
 from vultron.wire.as2.vocab.objects.vulnerability_case import (
     as_VulnerabilityCase,
@@ -429,4 +435,247 @@ def test_only_the_shared_helper_embeds_a_copy_as_received():
     assert not calls, (
         f"{calls} embed a copy as received outside factories._held:"
         " use as_answered or embedded_as_received"
+    )
+
+
+# ---------------------------------------------------------------------------
+# Objects another actor wrote (SIG-01-004): embedded as the JSON they had in
+# the signed act that carried them, through ``factories._held``.
+# ---------------------------------------------------------------------------
+
+
+def _report_carrier() -> as_Activity:
+    return _report_offer()
+
+
+def _reference_carrier() -> as_Activity:
+    return factories.offer_case_reference_to_case_activity(
+        make(CaseReference, url={"href": "https://author.example/advisory"}),
+        target=CASE_ID,
+        actor=AUTHOR,
+        to=[REPLIER],
+        at=authored_at(),
+    )
+
+
+def _proposal_carrier() -> as_Activity:
+    proposal = make(
+        as_CaseProposal,
+        attributed_to=AUTHOR,
+        object_=make(as_VulnerabilityReport, attributed_to=AUTHOR),
+        target=REPLIER,
+    )
+    return create_case_proposal_activity(
+        actor=make(as_Organization, id_=AUTHOR, name="Author"),
+        proposal=proposal,
+        to=[REPLIER],
+        at=authored_at(),
+    )
+
+
+#: An extension key, which the parser sets aside rather than refuses.
+_FOREIGN_KEY = "https://author.example/ns#note"
+
+
+def _object_reply(name: str, **kwargs: Any) -> Callable[[Any], Any]:
+    factory = getattr(factories, name)
+    return lambda held: factory(
+        held, actor=REPLIER, at=authored_at(), **kwargs
+    )
+
+
+def _proposal_reply(name: str) -> Callable[[Any], Any]:
+    factory = getattr(factories, name)
+    return lambda held: factory(REPLIER, held, to=[AUTHOR], at=authored_at())
+
+
+#: Every factory that embeds an object another actor wrote: the act that
+#: carries the object, how the object is read off it, and the factory call.
+_OBJECT_EMBEDDERS: dict[
+    str,
+    tuple[
+        Callable[[], as_Activity],
+        Callable[[Any], Any],
+        Callable[[Any], Any],
+    ],
+] = {
+    "add_report_to_case_activity": (
+        _report_carrier,
+        lambda carrier: carrier.object_,
+        _object_reply("add_report_to_case_activity", target=CASE_ID),
+    ),
+    "add_vulnerability_item_to_case_activity": (
+        _content_offer,
+        lambda carrier: carrier.object_.object_,
+        _object_reply(
+            "add_vulnerability_item_to_case_activity", target=CASE_ID
+        ),
+    ),
+    "add_case_reference_to_case_activity": (
+        _reference_carrier,
+        lambda carrier: carrier.object_.object_,
+        _object_reply("add_case_reference_to_case_activity", target=CASE_ID),
+    ),
+    "accept_case_proposal_activity": (
+        _proposal_carrier,
+        lambda carrier: carrier.object_,
+        _proposal_reply("accept_case_proposal_activity"),
+    ),
+    "reject_case_proposal_activity": (
+        _proposal_carrier,
+        lambda carrier: carrier.object_,
+        _proposal_reply("reject_case_proposal_activity"),
+    ),
+}
+
+#: Factories that embed objects but not, here, another actor's: the
+#: embedding actor wrote what they carry (its own case status, note, fault,
+#: report, offer or ledger records).
+_OWN_OBJECT_FACTORIES = frozenset(
+    {
+        "add_log_entry_activity",
+        "add_note_to_case_activity",
+        "add_participant_to_case_activity",
+        "add_status_to_case_activity",
+        "add_status_to_participant_activity",
+        "create_embargo_consent_activity",
+        "create_processing_fault_activity",
+        "em_propose_embargo_activity",
+        "offer_case_reference_to_case_activity",
+        "offer_vulnerability_item_to_case_activity",
+        "read_ledger_at_entry_activity",
+        "reject_log_entry_activity",
+        "rm_create_report_activity",
+        "rm_submit_report_activity",
+        "update_embargo_consent_activity",
+        "update_participant_activity",
+    }
+)
+
+#: Factories that can embed another actor's object and do not yet carry it
+#: as it was received: case snapshots, other actors' embargo events and
+#: actor profiles.  Each is held to the rule by #6843; this list may only
+#: shrink.
+_NOT_YET_AS_CARRIED = frozenset(
+    {
+        "activate_embargo_activity",
+        "announce_embargo_activity",
+        "announce_vulnerability_case_activity",
+        "carried_actor",
+        "create_case_activity",
+        "create_embargo_event_activity",
+        "offer_case_ownership_transfer_activity",
+        "offer_case_participant_activity",
+        "offer_case_participant_role_activity",
+        "recommend_actor_activity",
+        "reinstate_participant_activity",
+        "reject_embargo_proposal_activity",
+        "remove_participant_activity",
+        "remove_embargo_from_case_activity",
+        "rm_close_case_activity",
+        "rm_defer_case_activity",
+        "rm_engage_case_activity",
+        "rm_invite_to_case_activity",
+        "rm_invite_to_full_case_activity",
+        "update_case_activity",
+        "withdraw_from_embargo_activity",
+    }
+)
+
+
+def _names_an_object(hint: Any) -> bool:
+    if isinstance(hint, type):
+        return issubclass(hint, CoreObject | as_Object) and not issubclass(
+            hint, as_Activity
+        )
+    return any(_names_an_object(arg) for arg in typing.get_args(hint))
+
+
+def _object_factories() -> set[str]:
+    """Every public factory with a parameter typed as a non-activity object.
+
+    A factory embedding an act is held to the act rule above, and the act
+    carries its objects as it was received, so it is not listed again.
+    """
+    found: set[str] = set()
+    for name in sorted(set(factories.__all__) - set(_EMBEDDERS)):
+        function = getattr(factories, name)
+        if not callable(function) or isinstance(function, type):
+            continue
+        hints = typing.get_type_hints(function)
+        hints.pop("return", None)
+        if any(_names_an_object(hint) for hint in hints.values()):
+            found.add(name)
+    return found
+
+
+@pytest.mark.spec("SIG-01-004")
+def test_every_object_embedding_factory_is_classified():
+    """A factory taking an object is checked below, embeds only its own
+    actor's objects, or is on the shrinking list #6843 owns."""
+    tables = (
+        set(_OBJECT_EMBEDDERS),
+        set(_OWN_OBJECT_FACTORIES),
+        set(_NOT_YET_AS_CARRIED),
+    )
+    assert not set.intersection(*tables[:2]) and not (
+        (tables[0] | tables[1]) & tables[2]
+    ), "a factory is in more than one table"
+    discovered = _object_factories()
+    classified = set().union(*tables)
+    assert discovered == classified, (
+        f"unclassified: {sorted(discovered - classified)}; stale:"
+        f" {sorted(classified - discovered)} (SIG-01-004)"
+    )
+
+
+@pytest.mark.spec("SIG-01-004")
+@pytest.mark.parametrize("name", sorted(_OBJECT_EMBEDDERS))
+def test_every_object_embedder_embeds_the_object_as_carried(name: str):
+    """Built from another actor's object as a signed act carried it, the
+    factory embeds the JSON the object had there, not a re-dump."""
+    build_carrier, read_object, build = _OBJECT_EMBEDDERS[name]
+    body = delivered_body(build_carrier())
+    object_id = read_object(parse_activity(body)).id_
+    # A key no vocabulary names: the parser sets it aside, so only the
+    # JSON as carried still holds it, and a re-dump would lose it.
+    carried = embedded_object(body, object_id)
+    assert isinstance(carried, dict)
+    carried[_FOREIGN_KEY] = "kept as its author wrote it"
+    carrier = parse_activity(body)
+    evidence = carrier.received_evidence
+    assert evidence is not None
+    held = factories.object_as_received(read_object(carrier), evidence)
+
+    activity = build(held)
+
+    embedded = json.loads(activity.model_dump_json(**OUTBOUND_DUMP_KWARGS))[
+        "object"
+    ]
+    assert embedded == embedded_object(evidence, held.id_)
+    assert embedded[_FOREIGN_KEY] == "kept as its author wrote it"
+
+
+@pytest.mark.spec("SIG-01-004")
+def test_only_the_shared_helper_makes_an_object_dump_json_it_was_given():
+    """``factories._held`` is the one caller of ``inlined_as_carried``, so
+    every object embedded as carried goes through the one helper."""
+    calls = {
+        str(path.relative_to(_corpus.REPO_ROOT)): lines
+        for path, tree in _corpus.files_mentioning(
+            "inlined_as_carried", under=_corpus.REPO_ROOT / "vultron"
+        )
+        if path.name != "_held.py"
+        and (
+            lines := [
+                node.lineno
+                for node in ast.walk(tree)
+                if isinstance(node, ast.Call)
+                and _corpus.callee_name(node.func) == "inlined_as_carried"
+            ]
+        )
+    }
+    assert not calls, (
+        f"{calls} make an object's AS2 form given JSON outside"
+        " factories._held: use object_as_received or object_as_carried"
     )

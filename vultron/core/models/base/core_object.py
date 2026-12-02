@@ -18,12 +18,14 @@
 ARCH-25-004 (ADR-0099): the core classes *are* the AS2 objects.
 """
 
+import json
 from collections.abc import Sequence
 from datetime import datetime, timedelta
 from typing import (
     Annotated,
     Any,
     ClassVar,
+    Self,
     TypeAlias,
     get_args,
     get_origin,
@@ -34,6 +36,7 @@ from pydantic import (
     ConfigDict,
     Field,
     PlainValidator,
+    PrivateAttr,
     SerializationInfo,
     SerializeAsAny,
     SerializerFunctionWrapHandler,
@@ -401,6 +404,27 @@ class CoreObject(CoreRecord):
             return None
         return format_timestamp(value)
 
+    #: Set only by :meth:`inlined_as_carried`: the JSON this object had in
+    #: the signed act that carried it, as text, which its AS2 form is then
+    #: (SIG-01-004, ADR-0222).  Beside the object graph, never stored.
+    _as_received: str | None = PrivateAttr(default=None)
+
+    def inlined_as_carried(self, as_received: str) -> Self:
+        """A copy of this object whose AS2 form is *as_received*, verbatim.
+
+        For an activity that embeds an object another actor wrote: it carries
+        the JSON the object had in the signed act that carried it, never a
+        dump of the parsed or stored copy (SIG-01-004, ADR-0222).  The copy is
+        still the validated object, for the embedding activity's own
+        construction; only its ``by_alias`` dump is the JSON given.  A
+        storage dump (``by_alias=False``) is unchanged.  The wire layer's
+        ``factories._held`` finds that JSON and is this method's one caller
+        (``object_as_carried``).
+        """
+        copy = self.model_copy()
+        copy._as_received = as_received
+        return copy
+
     @model_serializer(mode="wrap")
     def _serialize_with_jsonld_context(
         self,
@@ -437,6 +461,8 @@ class CoreObject(CoreRecord):
         wire round-trips with the context it arrived with instead of being
         silently relabelled.
         """
+        if self._as_received is not None and info.by_alias:
+            return json.loads(self._as_received)
         if not info.by_alias:
             data = handler(self)
             if isinstance(data, dict):

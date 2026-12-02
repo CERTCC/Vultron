@@ -298,7 +298,7 @@ General information about architectural decision records is available at <https:
 - [ADR-0217 A Case Preview Is Cut From the Case Field by Field, Inside an Envelope the Protocol Sets](0217-a-case-preview-is-cut-from-the-case-field-by-field-inside-an-envelope-the-protocol-sets.md) *(provisional)*
 - [ADR-0218 Whether a Case Records Public Credit](0218-whether-a-case-records-public-credit.md) *(provisional)*
 - [ADR-0219 A CSAF Projection Is a Case Preview Cut by Its Call Site's Profile, Then Rendered to CSAF](0219-a-csaf-projection-is-a-case-preview-cut-by-its-call-sites-profile-then-rendered-to-csaf.md) *(provisional)*
-- [ADR-0222 An Embedded Act Travels Exactly as Its Author Sent It, or by Its Id](0222-an-embedded-act-travels-exactly-as-its-author-sent-it-or-by-its-id.md) *(provisional)*
+- [ADR-0222 An Embedded Act Travels Exactly as Its Author Sent It, or by Its Id](0222-an-embedded-act-travels-exactly-as-its-author-sent-it-or-by-its-id.md) *(revision 2)* *(provisional)*
 
 ## Proposed ADRs
 

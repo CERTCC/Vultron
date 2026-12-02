@@ -38,9 +38,11 @@ from vultron.errors import (
     VultronAlreadyExistsError,
     VultronNotFoundError,
 )
+from vultron.wire.as2.embedded_acts import without_proofs
 from vultron.wire.as2.errors import VultronParseError
 from vultron.wire.as2.factories import (
     embedded_as_received,
+    object_as_carried,
     parse_submit_report_offer,
 )
 from vultron.wire.as2.factories.case import (
@@ -63,36 +65,34 @@ logger = logging.getLogger(__name__)
 
 
 def _proposal_as_received(proposal: dict, label: str) -> as_CaseProposal:
-    """*proposal* as the reply embeds it, its Offer exactly as received.
+    """*proposal* as the reply embeds it: exactly the JSON given.
 
-    The proposal's inline ``inReplyTo`` is the Reporter's
-    ``Offer(VulnerabilityReport)``, another actor's act, so it is embedded
-    exactly as it arrived, its author's proof included, never re-dumped from
-    a parsed copy (SIG-01-004, ADR-0222): it is parsed from the JSON the
-    proposal carried and embedded through the shared helper
-    (:func:`embedded_as_received`).  The rest of the proposal is validated
-    as given.
+    The proposal is another actor's object, so the reply carries it exactly
+    as it sat in the signed ``Create`` that carried it, the Reporter's
+    ``Offer`` in its ``inReplyTo`` included with that author's proof, never
+    a re-dump of a parsed copy (SIG-01-004, ADR-0222).  Core hands that JSON
+    on (``CreateCaseProposalReceivedUseCase``); it is validated as an
+    ``as_CaseProposal`` for the reply's construction, and the copy's AS2
+    form is the JSON itself (:func:`object_as_carried`).
 
     Raises:
         VultronActivityConstructionError: *proposal*, or the Offer it
             carries, is not valid.  The proposal is peer-supplied, so a
             malformed one is a protocol outcome, never an internal error.
     """
-    offer_body = proposal.get("inReplyTo")
-    carried = isinstance(offer_body, dict)
-    fields = (
-        {key: value for key, value in proposal.items() if key != "inReplyTo"}
-        if carried
-        else proposal
-    )
     try:
+        # Validated as the parser would: its proofs are set aside, and stay
+        # in the JSON the reply embeds.
+        fields = without_proofs(proposal)
         wire_proposal = as_CaseProposal.model_validate(fields)
-        if carried:
-            received = parse_activity(cast(dict[str, Any], offer_body))
-            _, offer = parse_submit_report_offer(cast(as_Offer, received))
-            wire_proposal = wire_proposal.model_copy()
-            # The assignment is validated (ARCH-21-001).
-            wire_proposal.in_reply_to = embedded_as_received(offer, received)
+        offer_body = fields.get("inReplyTo")
+        if isinstance(offer_body, dict):
+            # The Offer is the Reporter's act: it must parse as one.
+            parse_submit_report_offer(
+                cast(
+                    as_Offer, parse_activity(cast(dict[str, Any], offer_body))
+                )
+            )
     except (
         ValidationError,
         VultronParseError,
@@ -101,7 +101,7 @@ def _proposal_as_received(proposal: dict, label: str) -> as_CaseProposal:
         raise VultronActivityConstructionError(
             f"{label}: the proposal to embed is not a valid as_CaseProposal"
         ) from exc
-    return wire_proposal
+    return object_as_carried(wire_proposal, proposal)
 
 
 class _ProposalsMixin:

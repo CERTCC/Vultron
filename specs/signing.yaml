@@ -80,9 +80,9 @@ groups:
     priority: MUST_NOT
     kind: protocol
     statement: >-
-      An activity that embeds another act MUST NOT carry a serialization of a parsed
-      or stored copy of it; it carries the act exactly as its author sent it, the
-      author's `proof` included, or only its id.
+      An activity that embeds an act or an object another actor wrote MUST NOT carry a
+      serialization of a parsed or stored copy of it; it carries it exactly as it was
+      received, its author's `proof` included, or only its id.
     rationale: >-
       A reply asserts "I answered the act you sent", and only the author's own proof on
       the exact JSON shows what the author sent. A proof covers the JSON as sent
@@ -90,8 +90,13 @@ groups:
       an alias change breaks it. A copy without it is signed only by the outer sender,
       so a forged act could not be told from the real one. For a received act the exact
       JSON is the body the receiver holds as received (ADR-0149); for the sender's own
-      act it is the body its outbox sealed. The id alone is always allowed, since the
-      receiver resolves it from its own record or from the origin.
+      act it is the body its outbox sealed. An object another actor wrote, such as a
+      reporter's report or a proposer's case proposal, is carried as the JSON it had in
+      the signed act that carried it. Objects carry their author's own proof too, so
+      they can be checked outside the activities that carry them; signing objects and
+      verifying their proofs come with #6843, and until then such an object is covered
+      by the proof of the act it travels in, or is sent by id. The id alone is always
+      allowed, since the receiver resolves it from its own record or from the origin.
     verification: >-
       `test/architecture/test_embedded_acts_as_sent.py::test_every_embedding_factory_embeds_the_act_as_sent`
       builds every factory that embeds an act from a received, signed act and checks
@@ -104,7 +109,15 @@ groups:
       checks every act another actor wrote in every sealed trigger body carries a
       verifying proof, and
       `test_a_proposal_reply_embeds_the_reporters_offer_as_received` checks a
-      proposal's Accept or Reject carries the Reporter's Offer as received.
+      proposal's Accept or Reject carries the Reporter's Offer as received;
+      `test/architecture/test_embedded_acts_as_sent.py::test_every_object_embedder_embeds_the_object_as_carried`
+      builds every factory that embeds another actor's object from the object as a
+      signed act carried it and checks the embedded JSON is that JSON, and
+      `test_only_the_shared_helper_makes_an_object_dump_json_it_was_given` fails on a
+      copy made outside `factories._held`; and
+      `test/adapters/driven/trigger_activity_adapter/test_objects_as_carried.py` checks
+      that the CASE_MANAGER's `Add` of a reporter's report or an offered item carries
+      it as the `Offer` did.
     relationships:
     - rel_type: refines
       spec_id: SIG-01-003

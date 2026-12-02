@@ -25,6 +25,8 @@
     The inbox of each actor verifies the proof on each activity before it parses the activity.
     It also checks the proof of each act that a received activity embeds, such as the `Invite` inside an `Accept` or the author's act inside a ledger entry, against the key of the author of that act ([ADR-0222](../../adr/0222-an-embedded-act-travels-exactly-as-its-author-sent-it-or-by-its-id.md)).
     An activity that embeds the act of another actor carries that act exactly as its author sent it, or names the act by its id only.
+    An object that another actor wrote is carried the same way: exactly as the signed act that carried it had it, or by its id only.
+    A later change gives each object a proof by its own author, so a receiver can check an object outside the activity that carries it.
     `specs/signing.yaml` (SIG-01 through SIG-05) puts a proof inside each activity that an actor sends ([ADR-0164](../../adr/0164-actors-sign-content-with-object-level-proofs-from-seeded-keys.md)).
     The proof uses the FEP-8b32 `eddsa-jcs-2022` form.
     It thus stays in the activity when the CASE_MANAGER relays the activity or records it in the case ledger.

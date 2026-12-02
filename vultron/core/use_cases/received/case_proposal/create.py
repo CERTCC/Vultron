@@ -21,8 +21,6 @@ CP-05-001 through CP-05-004).
 import logging
 from typing import TYPE_CHECKING, Any, ClassVar
 
-from pydantic import BaseModel
-
 from vultron.config.actor import ActorConfig
 from vultron.core.behaviors.case.case_proposal_received_tree import (
     create_case_proposal_received_tree,
@@ -48,7 +46,6 @@ from vultron.core.behaviors.sender_entitlement import (
     any_of,
 )
 from vultron.core.models.activity import VultronActivity
-from vultron.core.models.case_proposal import CaseProposal
 from vultron.core.models.embargo_event import EmbargoEvent
 from vultron.core.models.events.case_proposal import (
     CreateCaseProposalReceivedEvent,
@@ -253,7 +250,7 @@ class CreateCaseProposalReceivedUseCase:
                 "object"
             )
             if isinstance(rendered, dict):
-                proposal_dict = _with_offer_as_received(rendered, request)
+                proposal_dict = _proposal_as_received(rendered, request)
 
         inline_report = self._core_inline_report(activity_obj, proposal_id)
         # A proposal with no id is refused in-tree, so its terms are never
@@ -348,38 +345,27 @@ def _admission_arm_reader(proposal_id: str) -> OutcomeReader:
     return read
 
 
-def _with_offer_as_received(
-    proposal: dict[str, Any], request: CreateCaseProposalReceivedEvent
+def _proposal_as_received(
+    rendered: dict[str, Any], request: CreateCaseProposalReceivedEvent
 ) -> dict[str, Any]:
-    """*proposal* carrying its inline ``Offer`` exactly as it was received.
+    """The proposal exactly as it was received, or *rendered* if it was not.
 
-    The rendering is of the parsed proposal, and a parsed copy has no
-    ``proof``, so the Reporter's ``Offer`` the proposal embeds in
-    ``inReplyTo`` is taken from the body as received, its author's proof
-    included: a reply that embeds the proposal carries that act exactly as
-    its author sent it, never a re-dump (SIG-01-004, ADR-0222).  A request
-    carrying no received body, or whose proposal names its Offer by id, is
-    left as rendered.
+    The proposal is another actor's object, and the reply that answers it
+    embeds it exactly as it sat in the signed ``Create`` that carried it,
+    the Reporter's ``Offer`` in its ``inReplyTo`` included with that
+    author's proof, never a re-dump of the parsed copy (SIG-01-004,
+    ADR-0222).  So the received body's ``object`` is handed on when it is
+    the proposal *rendered* renders.  A request carrying no received body,
+    or whose ``Create`` names its proposal by id, is left as rendered.
     """
     if request.received_evidence is None:
-        return proposal
-    received = _either(request.received_body(), "object_", VultronActivity)
-    offer = (
-        _either(received, "in_reply_to", CaseProposal)
-        if isinstance(received, dict)
-        else None
-    )
-    if not isinstance(offer, dict):
-        return proposal
-    return {**proposal, wire_key("in_reply_to", CaseProposal): offer}
-
-
-def _either(
-    document: dict[str, Any], field: str, model: type[BaseModel]
-) -> Any:
-    """*document*'s value for *model*'s *field*, under either spelling.
-
-    The parser reads a field under its AS2 alias or its field name
-    (CS-14-001), so a body as received may use either.
-    """
-    return document.get(wire_key(field, model), document.get(field))
+        return rendered
+    received = request.received_body()
+    carried = received.get(wire_key("object_", VultronActivity))
+    if carried is None:
+        carried = received.get("object_")
+    if not isinstance(carried, dict) or carried.get("id") != rendered.get(
+        "id"
+    ):
+        return rendered
+    return carried

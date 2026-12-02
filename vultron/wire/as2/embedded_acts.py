@@ -187,6 +187,59 @@ def embedded_acts(document: Mapping[str, Any]) -> list[EmbeddedAct]:
     return found
 
 
+def embedded_object(
+    document: Mapping[str, Any], object_id: str
+) -> Mapping[str, Any] | None:
+    """The JSON object *document* embeds with the id *object_id*, if any.
+
+    The object as it sits in the body, every key as its author wrote it:
+    what an activity that embeds the object carries (SIG-01-004).  Read
+    depth first, outermost match first, under every key but ``@context`` and
+    ``proof``; *document* itself is not a match.  ``None`` when the body
+    names the object by id only, or not at all.
+    """
+    wanted = normalise_actor_id(object_id)
+    pending: list[Any] = [
+        value
+        for key, value in reversed(list(document.items()))
+        if key not in _NOT_CONTENT
+    ]
+    while pending:
+        value = pending.pop()
+        if isinstance(value, list):
+            pending.extend(reversed(value))
+            continue
+        if not isinstance(value, Mapping):
+            continue
+        found = value.get("id")
+        if isinstance(found, str) and normalise_actor_id(found) == wanted:
+            return value
+        pending.extend(
+            item
+            for key, item in reversed(list(value.items()))
+            if key not in _NOT_CONTENT
+        )
+    return None
+
+
+def without_proofs(value: Any) -> Any:
+    """A copy of the JSON *value* with every ``proof`` it holds left out.
+
+    A proof is not a field of any vocabulary class: the parser sets it aside
+    (MV-11-003), so a body that embeds signed acts is validated without
+    them, and its proofs stay in the JSON it travels as.
+    """
+    if isinstance(value, list):
+        return [without_proofs(item) for item in value]
+    if not isinstance(value, Mapping):
+        return value
+    return {
+        key: without_proofs(item)
+        for key, item in value.items()
+        if normalise(key) != "proof"
+    }
+
+
 def acts_needing_a_proof(document: Mapping[str, Any]) -> Iterator[EmbeddedAct]:
     """The acts *document* embeds that must carry their own proof."""
     return (act for act in embedded_acts(document) if act.proof_required)
@@ -356,7 +409,9 @@ __all__ = [
     "acts_needing_a_proof",
     "author_of",
     "embedded_acts",
+    "embedded_object",
     "has_type",
     "names_an_actor",
     "spelled",
+    "without_proofs",
 ]

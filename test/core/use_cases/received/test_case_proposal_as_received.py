@@ -10,10 +10,11 @@
 #  ("Third Party Software"). See LICENSE.md for more details.
 #  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
-"""The proposal a CASE_MANAGER answers carries the Reporter's Offer as received.
+"""The proposal a CASE_MANAGER answers is handed on exactly as received.
 
-The rendering of the parsed proposal has no ``proof``, so the ``Offer`` in its
-``inReplyTo`` is taken from the body as received (SIG-01-004, ADR-0222).
+The proposal is another actor's object, so the reply embeds the JSON it had
+in the signed ``Create``, the Reporter's ``Offer`` with its proof included,
+never the rendering of the parsed copy (SIG-01-004, ADR-0222).
 """
 
 import json
@@ -26,27 +27,31 @@ from vultron.core.models.events.case_proposal import (
     CreateCaseProposalReceivedEvent,
 )
 from vultron.core.use_cases.received.case_proposal.create import (
-    _with_offer_as_received,
+    _proposal_as_received,
 )
 
-_RENDERED_OFFER: dict[str, Any] = {
-    "type": "Offer",
-    "id": "https://reporter.example/o/1",
-}
 _RENDERED: dict[str, Any] = {
     "type": "CaseProposal",
     "id": "https://vendor.example/proposals/1",
-    "inReplyTo": _RENDERED_OFFER,
+    "inReplyTo": {"type": "Offer", "id": "https://reporter.example/o/1"},
 }
-_RECEIVED_OFFER: dict[str, Any] = {
-    **_RENDERED_OFFER,
-    "proof": {"type": "DataIntegrityProof"},
+#: The proposal as it sat in the signed Create, keys the rendering lacks
+#: and the Reporter's proof on its Offer included.
+_RECEIVED: dict[str, Any] = {
+    "id": "https://vendor.example/proposals/1",
+    "type": "CaseProposal",
+    "summary": "as the proposer wrote it",
+    "inReplyTo": {
+        "type": "Offer",
+        "id": "https://reporter.example/o/1",
+        "proof": {"type": "DataIntegrityProof"},
+    },
 }
 
 
 @dataclass
 class _Request:
-    """The two members of the event the splice reads."""
+    """The two members of the event the read uses."""
 
     received_evidence: str | None
 
@@ -56,9 +61,9 @@ class _Request:
         return body
 
 
-def _spliced(evidence: dict[str, Any] | None) -> dict[str, Any]:
+def _handed_on(evidence: dict[str, Any] | None) -> dict[str, Any]:
     request = _Request(None if evidence is None else json.dumps(evidence))
-    return _with_offer_as_received(
+    return _proposal_as_received(
         dict(_RENDERED), cast(CreateCaseProposalReceivedEvent, request)
     )
 
@@ -66,14 +71,15 @@ def _spliced(evidence: dict[str, Any] | None) -> dict[str, Any]:
 @pytest.mark.spec("SIG-01-004")
 @pytest.mark.parametrize(
     "evidence",
-    [
-        {"object": {"inReplyTo": _RECEIVED_OFFER}},
-        {"object_": {"in_reply_to": _RECEIVED_OFFER}},
-    ],
-    ids=["aliases", "field-names"],
+    [{"object": _RECEIVED}, {"object_": _RECEIVED}],
+    ids=["alias", "field-name"],
 )
-def test_the_offer_is_taken_as_received(evidence: dict[str, Any]):
-    assert _spliced(evidence)["inReplyTo"] == _RECEIVED_OFFER
+def test_the_proposal_is_handed_on_exactly_as_received(
+    evidence: dict[str, Any],
+):
+    """The proposal is another actor's object: the reply embeds the JSON
+    it had in the signed Create, never the rendering (ADR-0222)."""
+    assert _handed_on(evidence) == _RECEIVED
 
 
 @pytest.mark.spec("SIG-01-004")
@@ -82,11 +88,11 @@ def test_the_offer_is_taken_as_received(evidence: dict[str, Any]):
     [
         None,
         {"object": "https://vendor.example/proposals/1"},
-        {"object": {"inReplyTo": "https://reporter.example/o/1"}},
+        {"object": {**_RECEIVED, "id": "https://vendor.example/proposals/2"}},
     ],
-    ids=["no-received-body", "proposal-by-id", "offer-by-id"],
+    ids=["no-received-body", "proposal-by-id", "another-proposal"],
 )
-def test_without_a_received_offer_the_rendering_is_kept(
+def test_without_the_received_proposal_the_rendering_is_kept(
     evidence: dict[str, Any] | None,
 ):
-    assert _spliced(evidence) == _RENDERED
+    assert _handed_on(evidence) == _RENDERED

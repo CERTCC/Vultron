@@ -190,6 +190,12 @@ The rules are SIG-01 to SIG-05; these notes say how to build them.
   makes the copy's AS2 form the received evidence, proof included, and
   `read_held_as_received` gives an own act its sealed body the same way
   (SIG-01-004). `test_embedded_acts_as_sent.py` holds every embedding factory to it.
+- **Another actor's object is embedded as the act that carried it had it**
+  (SIG-01-004): `object_as_received(held, carrier_body)` finds it by id in the
+  carrying act's held body, and `object_as_carried` is the one way to make an
+  object's AS2 form given JSON. Case snapshots, other actors' embargo events
+  and actor profiles are still re-dumped; the ratchet lists them in
+  `_NOT_YET_AS_CARRIED`, which only shrinks (#6843).
 - **A failed proof raises `VultronProofVerificationError`** (EH-03-005), which
   `translate_domain_errors` answers 422 as `ProofVerificationError`, not 401:
   the proof is content, not an HTTP credential. `signing.verify` raises its

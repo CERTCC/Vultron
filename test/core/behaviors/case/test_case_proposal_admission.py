@@ -235,7 +235,9 @@ def _run_tree_result(
         proposal_id=proposal_uri,
         proposer_uri=proposer_uri,
         proposal_dict=(
-            proposal.model_dump(by_alias=True, serialize_as_any=True)
+            proposal.model_dump(
+                mode="json", by_alias=True, serialize_as_any=True
+            )
             if with_proposal_dict
             else None
         ),

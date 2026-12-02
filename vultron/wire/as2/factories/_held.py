@@ -34,13 +34,17 @@ another actor's embedded act that carries no proof (SIG-03-006).
 """
 
 import json
+from collections.abc import Mapping
 from typing import Any, TypeVar, cast
 
 from pydantic import BaseModel
 
+from vultron.core.models.base.core_object import CoreObject
+from vultron.wire.as2.embedded_acts import embedded_object
 from vultron.wire.as2.vocab.base.objects.activities.base import as_Activity
 
 _Answered = TypeVar("_Answered", bound=BaseModel)
+_Object = TypeVar("_Object", bound=CoreObject)
 
 
 def as_answered(cls: type[_Answered], activity: object) -> _Answered:
@@ -90,6 +94,37 @@ def embedded_as_received(answered: _Answered, received: object) -> _Answered:
         return answered
     answered.seal_received_evidence(evidence)
     return cast(_Answered, answered.inlined_as_received())
+
+
+def object_as_carried(held: _Object, carried: Mapping[str, Any]) -> _Object:
+    """*held*, embedded as *carried*: the JSON it had in the act carrying it.
+
+    An object another actor wrote travels exactly as it sat in the signed
+    act that carried it, never a dump of the parsed or stored copy
+    (SIG-01-004, ADR-0222).  The copy returned is still the validated
+    object; its AS2 form is *carried*, verbatim
+    (``CoreObject.inlined_as_carried``).  This module is the one place that
+    makes a copy's AS2 form JSON it was given.
+    """
+    return held.inlined_as_carried(json.dumps(carried))
+
+
+def object_as_received(
+    held: _Object, carrier: Mapping[str, Any] | None
+) -> _Object:
+    """*held*, embedded as the JSON it had in the signed act *carrier*.
+
+    *carrier* is that act's body as held; the object is found in it by id
+    (:func:`embedded_object`) and embedded as it sat there
+    (:func:`object_as_carried`).  When there is no carrier, or it names the
+    object by id only, *held* is returned as it is.
+    """
+    if carrier is None or held.id_ is None:
+        return held
+    found = embedded_object(carrier, held.id_)
+    if found is None:
+        return held
+    return object_as_carried(held, found)
 
 
 def validated_as(cls: type[_Answered], activity: BaseModel) -> _Answered:
