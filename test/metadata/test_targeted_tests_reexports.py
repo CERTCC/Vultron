@@ -67,6 +67,30 @@ PACKAGE = {
         "from vultron.pkg.limited import *  # noqa: F403\n"
     ),
     "vultron/pkg/module_alias.py": "import vultron.pkg.source as src\n",
+    "vultron/pkg/alias_listed.py": (
+        'import vultron.pkg.source as src\n__all__ = ["src"]\n'
+    ),
+    "vultron/pkg/alias_marked.py": (
+        "import vultron.pkg.source as src  # noqa: F401\n"
+    ),
+    "vultron/pkg/marked_inline.py": (
+        "from vultron.pkg.source import (\n"
+        "    changed_fn,  # noqa: F401\n"
+        "    other_fn,\n"
+        ")\n"
+    ),
+    "vultron/pkg/marked_other.py": (
+        "from vultron.pkg.source import (\n"
+        "    changed_fn,\n"
+        "    other_fn,  # noqa: F401\n"
+        ")\n"
+    ),
+    "vultron/pkg/marked_statement.py": (
+        "from vultron.pkg.source import (  # noqa: F401\n"
+        "    other_fn,\n"
+        "    changed_fn,\n"
+        ")\n"
+    ),
     "vultron/pkg/cycle_a.py": "from vultron.pkg.cycle_b import *  # noqa: F403\n",
     "vultron/pkg/cycle_b.py": "from vultron.pkg.cycle_a import *  # noqa: F403\n",
 }
@@ -79,7 +103,9 @@ def _write(root: Path, files: dict[str, str]) -> None:
         file.write_text(text)
 
 
-def _selected(root: Path, test_source: str, lines=frozenset({1, 2})) -> bool:
+def _selected(
+    root: Path, test_source: str, lines: frozenset[int] = frozenset({1, 2})
+) -> bool:
     """Whether a test with *test_source* is selected for a ``changed_fn`` edit."""
     _write(root, {**PACKAGE, "test/test_probe.py": test_source})
     change = FileChange("vultron/pkg/source.py", SOURCE, lines)
@@ -116,6 +142,17 @@ def test_star_reexport_selects_the_importer(tmp_path, test_source):
         pytest.param("import vultron.pkg.marked\n", id="noqa-F401"),
         pytest.param("import vultron.pkg.aliased as a\n", id="as-itself"),
         pytest.param(
+            "import vultron.pkg.marked_inline\n", id="noqa-F401-on-name-line"
+        ),
+        pytest.param(
+            "import vultron.pkg.marked_statement\n",
+            id="noqa-F401-on-first-line",
+        ),
+        pytest.param("import vultron.pkg.alias_listed\n", id="module-in-all"),
+        pytest.param(
+            "import vultron.pkg.alias_marked\n", id="module-noqa-F401"
+        ),
+        pytest.param(
             "from vultron.pkg.module_alias import src\n", id="module"
         ),
     ],
@@ -131,6 +168,13 @@ def test_named_reexport_selects_the_importer(tmp_path, test_source):
         # A whole-module import does not follow the module's own imports:
         # that reach is CI's (ADR-0126). Only a declared re-export counts.
         pytest.param("import vultron.pkg.used\n", id="used-not-declared"),
+        pytest.param(
+            "import vultron.pkg.module_alias\n", id="module-not-declared"
+        ),
+        # A name's own marker covers that name, not its neighbours.
+        pytest.param(
+            "import vultron.pkg.marked_other\n", id="noqa-on-other-name"
+        ),
         pytest.param("from vultron.pkg.used import wrapper\n", id="other"),
         # The module's own definition hides the star-imported one.
         pytest.param(
@@ -151,8 +195,17 @@ def test_unrelated_reexport_importer_is_not_selected(tmp_path, test_source):
 
 
 @pytest.mark.spec("PAD-18-002")
-def test_a_reexport_cycle_terminates(tmp_path):
-    assert not _selected(tmp_path, "import vultron.pkg.cycle_a\n")
+@pytest.mark.parametrize(
+    "test_source",
+    [
+        pytest.param("import vultron.pkg.cycle_a\n", id="whole-module"),
+        pytest.param(
+            "from vultron.pkg.cycle_a import changed_fn\n", id="by-name"
+        ),
+    ],
+)
+def test_a_reexport_cycle_terminates(tmp_path, test_source):
+    assert not _selected(tmp_path, test_source)
 
 
 @pytest.mark.spec("PAD-18-002")
@@ -214,8 +267,8 @@ def test_a_package_resolves_a_relative_import_from_itself():
     assert found is not None
     assert found.stars == ("vultron.pkg.source",)
     assert found.named["sub"] == ("vultron.pkg", "sub")
-    # ``vultron`` itself is not a module the index follows.
-    assert "up" not in found.named
+    # ``vultron`` itself is a package a re-export can come from.
+    assert found.named["up"] == ("vultron", "up")
 
 
 def test_a_relative_import_above_the_root_is_ignored():
@@ -269,3 +322,27 @@ def test_a_star_import_of_a_missing_module_adds_nothing(tmp_path):
     )
     change = FileChange("vultron/pkg/source.py", SOURCE, frozenset({1, 2}))
     assert importers(change, build_index(tmp_path)) == []
+
+
+@pytest.mark.spec("PAD-18-002")
+@pytest.mark.parametrize(
+    "reexport",
+    [
+        pytest.param("from vultron import top  # noqa: F401\n", id="from"),
+        pytest.param("import vultron.top as top  # noqa: F401\n", id="alias"),
+    ],
+)
+def test_a_reexport_from_the_root_package_is_followed(tmp_path, reexport):
+    """A module re-exporting a top-level ``vultron`` module (#6222)."""
+    _write(
+        tmp_path,
+        {
+            "vultron/__init__.py": "",
+            "vultron/top.py": SOURCE,
+            "vultron/pkg/__init__.py": "",
+            "vultron/pkg/root.py": reexport,
+            "test/test_probe.py": "import vultron.pkg.root\n",
+        },
+    )
+    change = FileChange("vultron/top.py", SOURCE, frozenset({1, 2}))
+    assert importers(change, build_index(tmp_path)) == ["test/test_probe.py"]

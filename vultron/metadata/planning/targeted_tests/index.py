@@ -331,7 +331,10 @@ def module_exports(
     for node in tree.body:
         defined.update(symbol_names(node))
         if isinstance(node, ast.Import):
-            named.update(_module_aliases(node))
+            for alias, bound, origin in _module_aliases(node):
+                named[bound] = origin
+                if _declares(alias, _marked(lines, node, alias), all_names):
+                    declared.add(bound)
             continue
         source_module = (
             _absolute(module, package, node)
@@ -342,14 +345,13 @@ def module_exports(
             source_module
         ):
             continue
-        marked = bool(_REEXPORT_MARKER.search(lines[node.lineno - 1]))
         for alias in node.names:
             if alias.name == "*":
                 stars.append(source_module)
                 continue
             bound = alias.asname or alias.name
             named[bound] = (source_module, alias.name)
-            if _declares(alias, marked, all_names):
+            if _declares(alias, _marked(lines, node, alias), all_names):
                 declared.add(bound)
     return ModuleExports(
         frozenset(defined),
@@ -360,20 +362,34 @@ def module_exports(
     )
 
 
-def _module_aliases(node: ast.Import) -> dict[str, tuple[str, str]]:
+def _module_aliases(
+    node: ast.Import,
+) -> list[tuple[ast.alias, str, tuple[str, str]]]:
     """``import vultron.a.b as c`` binds ``c`` to ``("vultron.a", "b")``."""
-    aliases: dict[str, tuple[str, str]] = {}
+    aliases: list[tuple[ast.alias, str, tuple[str, str]]] = []
     for alias in node.names:
         parent, _, leaf = alias.name.rpartition(".")
         if alias.asname and _is_vultron_module(parent):
-            aliases[alias.asname] = (parent, leaf)
+            aliases.append((alias, alias.asname, (parent, leaf)))
     return aliases
+
+
+def _marked(lines: list[str], node: ast.stmt, alias: ast.alias) -> bool:
+    """Whether a ``# noqa: F401`` covers *alias* of the import *node*.
+
+    Ruff reads the marker on the statement's first line, where it covers
+    every name, and on the alias's own line in a parenthesized import.
+    """
+    return any(
+        _REEXPORT_MARKER.search(lines[n - 1])
+        for n in {node.lineno, alias.lineno}
+    )
 
 
 def _declares(
     alias: ast.alias, marked: bool, all_names: frozenset[str] | None
 ) -> bool:
-    """Whether a ``from`` import of *alias* declares a re-export."""
+    """Whether an import of *alias* declares a re-export."""
     bound = alias.asname or alias.name
     return (
         marked
@@ -383,7 +399,10 @@ def _declares(
 
 
 def _is_vultron_module(module: str | None) -> TypeGuard[str]:
-    return module is not None and module.startswith("vultron.")
+    """Whether *module* is ``vultron`` or a module below it."""
+    return module is not None and (
+        module == "vultron" or module.startswith("vultron.")
+    )
 
 
 def module_reader(root: Path) -> Callable[[str], ModuleExports | None]:

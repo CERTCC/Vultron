@@ -98,18 +98,18 @@ selects the test, and a changed helper or test module selects its
 importers. Re-exports inside ``vultron`` are followed too (#6222): a test
 that imports a module whole also imports every module it star-imports and
 every name it declares a re-export (listed in ``__all__``, imported as
-itself, or on an import line that suppresses ruff's F401), and a test that
-imports a name from a module also imports that name from where the module
-got it, star imports included, transitively. The index reads only top-level
-import statements, so it cannot see a name bound by a module
+itself, or marked with ruff's ``# noqa: F401`` on the statement's first
+line or the name's own line), and a test that imports a name from a module
+also imports that name from where the module got it, star imports included,
+transitively. The index reads only top-level import statements, so it
+cannot see a name bound by a module
 ``__getattr__``, by ``importlib`` or ``globals()``, by an import inside a
 function or an ``if`` or ``try`` block, or by assignment from another
 module's attribute (``f = other.f``). Other imports *inside* ``vultron`` are
 not followed: a test of ``vultron.b`` is not selected for a change to
 ``vultron.a`` that ``b`` calls, unless it imports ``a`` too. That reach is
-CI's (ADR-0126). Changed symbols
-are read from both sides of the diff, so a deleted or renamed function
-selects the tests that imported its old name.
+CI's (ADR-0126). Changed symbols are read from both sides of the diff, so a
+deleted or renamed function selects the tests that imported its old name.
 
 PAD-18-013 — a CI failure in a test the targeted set does not
 include joins the gate — is the caller's to apply: this command cannot see CI.
