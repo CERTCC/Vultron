@@ -135,7 +135,7 @@ def _status_move_faults(
     *,
     tested: bool,
 ) -> list[str]:
-    """Refuse an unexplained status move back or ahead (MS-14-012).
+    """Refuse an unexplained status move back or ahead (MS-14-012, MS-14-029).
 
     A move back, or a promotion ahead of the epoch (including one out of a
     retired or rejected status), needs a ``status_override:`` that this edit
@@ -160,7 +160,7 @@ def _status_move_faults(
         return []
     remedy = (
         "add or change 'status_override:' with a human's reason; an "
-        "override already on the base does not count (MS-14-012)"
+        "override already on the base does not count (MS-14-029)"
     )
     epoch = epoch_for(new_fm.updated, today, tested=tested)
     if new_epoch > epoch:

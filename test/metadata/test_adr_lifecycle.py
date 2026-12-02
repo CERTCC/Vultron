@@ -553,7 +553,7 @@ def test_bumping_updated_on_a_tested_adr_needs_override() -> None:
     assert "MS-14-024" in faults[0]
 
 
-# --- MS-14-012: status only moves forward ----------------------------------
+# --- MS-14-012, MS-14-029: a status moves back or ahead only with an override
 
 
 @pytest.mark.spec("MS-14-012")
@@ -569,7 +569,7 @@ def test_promotion_ahead_of_the_epoch_needs_an_override() -> None:
     old = _adr("proposed", "2026-10-15")
     new = _adr("accepted-provisional", "2026-10-15")
     (fault,) = edit_faults("x", old, new, TODAY)
-    assert "MS-14-012" in fault
+    assert "MS-14-029" in fault
     assert "ahead of epoch 1" in fault
 
 
@@ -1075,7 +1075,7 @@ def test_an_accepted_adr_is_frozen_however_recently_updated() -> None:
     assert "Decision Outcome" in fault
 
 
-@pytest.mark.spec("MS-14-012")
+@pytest.mark.spec("MS-14-029")
 @pytest.mark.spec("MS-14-030")
 def test_a_material_promotion_ahead_reports_both_faults() -> None:
     """Every violation is reported, not only the first (EH-07-001)."""
@@ -1083,4 +1083,4 @@ def test_a_material_promotion_ahead_reports_both_faults() -> None:
     new = _adr("accepted", "2026-10-20")
     faults = edit_faults("x", old, new, TODAY)
     assert any("MS-14-007" in f for f in faults)
-    assert any("MS-14-012" in f for f in faults)
+    assert any("MS-14-029" in f for f in faults)
