@@ -102,8 +102,10 @@ def pytest_configure(config):
 
 @pytest.hookimpl(tryfirst=True, optionalhook=True)
 def pytest_xdist_auto_num_workers(config: pytest.Config) -> int | None:
-    """Size ``-n auto`` to the container's cgroup limits (``worker_count``).
+    """Size ``-n auto`` to this agent's share of the container (``worker_count``).
 
+    The share is the cgroup limits divided by ``VULTRON_AGENTS_PER_CONTAINER``
+    (default 1), less a reserve for the agent's own processes (#6797).
     ``PYTEST_XDIST_AUTO_NUM_WORKERS`` still wins: returning ``None`` hands the
     decision back to xdist, which reads it.  ``-n logical`` is left to xdist.
     """
@@ -111,7 +113,10 @@ def pytest_xdist_auto_num_workers(config: pytest.Config) -> int | None:
         return None
     if config.option.numprocesses == "logical":
         return None
-    return worker_count()
+    try:
+        return worker_count()
+    except ValueError as exc:
+        raise pytest.UsageError(str(exc)) from exc
 
 
 def apply_integration_timeout(items):

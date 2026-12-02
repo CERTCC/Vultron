@@ -17,7 +17,10 @@ git fetch -q origin main || { echo "fetch failed — stop and report"; exit 1; }
 ```
 
 Run **exactly once**; never re-run for counts, a longer tail, or `-q`. `-n auto`
-in the printed command is sized to the slot's cgroup, not `nproc`.
+in the printed command is sized to the slot's cgroup, not `nproc`, divided by
+`VULTRON_AGENTS_PER_CONTAINER` (default 1) when several agents share the container
+([testing-pitfalls](../notes/testing-pitfalls.md) § "`nproc` Lies Inside a
+Worktree Slot", #6797).
 
 **No local gate runs the whole suite** (PAD-18-003, PAD-18-008, PAD-18-015).
 `targeted-tests` prints the files; CI runs both suites on every push and the

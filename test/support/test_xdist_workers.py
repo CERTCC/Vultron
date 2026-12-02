@@ -23,8 +23,11 @@ import pytest
 from test import conftest as root_conftest
 from test.support import xdist_workers
 from test.support.xdist_workers import (
+    AGENT_RESERVE_BYTES,
+    AGENTS_PER_CONTAINER_ENV,
     CHILD_MEMORY_BYTES,
     WORKER_MEMORY_BYTES,
+    agents_per_container,
     cgroup_cpu_limit,
     cgroup_memory_limit,
     child_process_budget,
@@ -32,6 +35,12 @@ from test.support.xdist_workers import (
 )
 
 GIB = 1024**3
+
+
+@pytest.fixture(autouse=True)
+def _one_agent_unless_stated(monkeypatch):
+    """Pin the tests to one agent, whatever the agent running them shares."""
+    monkeypatch.delenv(AGENTS_PER_CONTAINER_ENV, raising=False)
 
 
 def _cgroup(root: Path, **files: str) -> Path:
@@ -133,7 +142,7 @@ def test_memory_caps_workers_below_the_cpu_limit(tmp_path):
         tmp_path,
         **{
             "cpu.max": "800000 100000",
-            "memory.max": str(3 * WORKER_MEMORY_BYTES),
+            "memory.max": str(3 * WORKER_MEMORY_BYTES + AGENT_RESERVE_BYTES),
         },
     )
     assert worker_count(root, cpus=12) == 3
@@ -200,3 +209,93 @@ def test_child_budget_is_never_below_one(tmp_path):
     """A slot too small for one worker still runs one child, not zero."""
     root = _cgroup(tmp_path, **{"memory.max": str(WORKER_MEMORY_BYTES // 2)})
     assert child_process_budget(root, cpus=4) == 1
+
+
+def _six_cpu_twelve_gib(root: Path) -> Path:
+    """The shared devcontainer the agent-count tests are pinned to (#6797)."""
+    return _cgroup(
+        root, **{"cpu.max": "600000 100000", "memory.max": str(12 * GIB)}
+    )
+
+
+@pytest.mark.parametrize(("agents", "expected"), [(1, 6), (2, 3), (3, 2)])
+def test_each_agent_gets_its_share_of_a_six_cpu_twelve_gib_container(
+    tmp_path, agents, expected
+):
+    """Three agents with six workers each OOM-killed workers (#6797).
+
+    One agent: 12 GiB less the reserve pays for seven workers, capped at six
+    CPUs.  Two: three CPUs, and (6 - 1) GiB pays for three.  Three: two CPUs,
+    and (4 - 1) GiB pays for two.
+    """
+    root = _six_cpu_twelve_gib(tmp_path)
+    assert worker_count(root, cpus=16, agents=agents) == expected
+
+
+@pytest.mark.parametrize(("agents", "expected"), [(1, 6), (2, 3), (3, 2)])
+def test_unlimited_memory_shares_only_the_cpus(tmp_path, agents, expected):
+    root = _cgroup(
+        tmp_path, **{"cpu.max": "600000 100000", "memory.max": "max"}
+    )
+    assert worker_count(root, cpus=16, agents=agents) == expected
+
+
+def test_unlimited_container_shares_the_available_cpus(tmp_path):
+    assert worker_count(tmp_path, cpus=12, agents=3) == 4
+
+
+def test_a_share_smaller_than_one_budget_still_gets_one_worker(tmp_path):
+    root = _cgroup(
+        tmp_path, **{"cpu.max": "600000 100000", "memory.max": str(2 * GIB)}
+    )
+    assert worker_count(root, cpus=16, agents=3) == 1
+
+
+def test_more_agents_than_cpus_still_gets_one_worker(tmp_path):
+    root = _six_cpu_twelve_gib(tmp_path)
+    assert worker_count(root, cpus=16, agents=8) == 1
+
+
+def test_the_reserve_comes_off_each_agents_memory_share(tmp_path):
+    """The share is ``memory / agents - reserve``, then the worker budget."""
+    share = 3 * WORKER_MEMORY_BYTES + AGENT_RESERVE_BYTES
+    root = _cgroup(tmp_path, **{"memory.max": str(2 * share)})
+    assert worker_count(root, cpus=16, agents=2) == 3
+    root = _cgroup(tmp_path, **{"memory.max": str(2 * share - 2)})
+    assert worker_count(root, cpus=16, agents=2) == 2
+
+
+def test_agent_count_is_read_from_the_named_setting(tmp_path, monkeypatch):
+    root = _six_cpu_twelve_gib(tmp_path)
+    monkeypatch.setenv(AGENTS_PER_CONTAINER_ENV, "3")
+    assert agents_per_container() == 3
+    assert worker_count(root, cpus=16) == 2
+
+
+@pytest.mark.parametrize("value", [None, ""])
+def test_an_unset_agent_count_means_one_agent(monkeypatch, value):
+    if value is None:
+        monkeypatch.delenv(AGENTS_PER_CONTAINER_ENV, raising=False)
+    else:
+        monkeypatch.setenv(AGENTS_PER_CONTAINER_ENV, value)
+    assert agents_per_container() == 1
+
+
+@pytest.mark.parametrize("value", ["0", "-2", "two", "1.5"])
+def test_a_malformed_agent_count_is_refused_by_name(monkeypatch, value):
+    """A typo must not silently size the run as if it had the container."""
+    monkeypatch.setenv(AGENTS_PER_CONTAINER_ENV, value)
+    with pytest.raises(ValueError, match=AGENTS_PER_CONTAINER_ENV):
+        agents_per_container()
+
+
+def test_hook_reports_a_malformed_agent_count_as_a_usage_error(monkeypatch):
+    monkeypatch.delenv("PYTEST_XDIST_AUTO_NUM_WORKERS", raising=False)
+    monkeypatch.setenv(AGENTS_PER_CONTAINER_ENV, "zero")
+    with pytest.raises(pytest.UsageError, match=AGENTS_PER_CONTAINER_ENV):
+        root_conftest.pytest_xdist_auto_num_workers(_config("auto"))
+
+
+def test_child_budget_is_capped_by_the_agents_share(tmp_path):
+    root = _six_cpu_twelve_gib(tmp_path)
+    assert child_process_budget(root, cpus=16, agents=3) == 2
