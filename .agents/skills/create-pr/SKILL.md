@@ -291,13 +291,17 @@ host's heavy-check slots, and it carries `-m ""`, so integration-marked tests
 among the selected files still run (PAD-18-011). No diff escalates it: a path
 whose reach the index cannot bound — `conftest.py`, `pyproject.toml`,
 `uv.lock`, `vultron/__init__.py`, a test fixture, factory, helper or data
-file — is named on stderr, and the gate is the set it could select plus
-`test/architecture/` and `test/metadata/` (PAD-18-003, PAD-18-012). Paths
-printed as `no test maps to` are left to CI; that is expected, not an error.
+file — is named on stderr, and the gate is the set it could select
+(PAD-18-003, PAD-18-012). The set holds only the change's own tests; CI runs
+`test/architecture/`, `test/metadata/` and every other directory in full
+(PAD-18-002). Paths printed as `no test maps to` are left to CI; that is
+expected, not an error. A diff that maps to no test prints an `echo` that
+exits 0 instead of a `pytest` command.
 
 Read the `exit:` line, not just the tail. **This run counts as one targeted
 run** in the PR's `Suite runs:` line, and the full count stays zero
-(PAD-18-016).
+(PAD-18-016). The no-test `echo` ran no test, so it is not counted: its
+targeted count stays zero.
 
 If any step fails, fix, re-validate, and continue. Do not open a PR with
 failing tests or lint errors. See `run-tests` § "The Targeted Gate" for the

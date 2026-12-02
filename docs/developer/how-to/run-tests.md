@@ -25,6 +25,10 @@ The outer `( … )` is there because you are pasting this into your own shell.
 A failed fetch has to stop the gate rather than let it run against a stale base, and inside a subshell `exit 1` ends the gate instead of closing your terminal.
 The subshell's status is still the gate's, so `echo $?` after it reads the same verdict an agent would read.
 
+Those files are the change's own tests: the test files that import a changed name, each changed module's mirror test, and each changed test file.
+No directory is selected whole, so the whole-repo rules in `test/architecture/` and `test/metadata/` run on CI.
+When no test maps to the diff, the printed command is an `echo` that runs no test and exits 0.
+
 CI runs both suites on every push, and the required `CI gate` check refuses the merge until that run passes.
 The commands below are for a human who wants the whole suite anyway — a long bisect, a local reproduction of a CI failure, a first-day check that the checkout works.
 None of them is a step a pull request waits on.
@@ -38,8 +42,11 @@ uv run pytest -n auto --tb=short > /tmp/last-test-run.log 2>&1; rc=$?; tail -5 /
 ```
 
 This runs the unit suite by hand.
-`-n auto` runs the tests on parallel `pytest-xdist` workers, one per CPU the container may use.
+`-n auto` runs the tests on parallel `pytest-xdist` workers, one per CPU the container may use, unless memory or a shared container allows fewer.
 The worker count comes from the container's CPU and memory limits, not from `nproc`, so a worktree slot gets one worker per CPU it is capped at (`SLOT_CPUS`), memory permitting.
+When several agents or sessions share one container, set `VULTRON_AGENTS_PER_CONTAINER` to their number (the default is 1).
+Each run then takes its share: the CPU and memory limits are divided by that number, and 1 GiB of each memory share is kept for the session's own processes.
+On a 6-CPU, 12 GiB container, one, two and three sharers get 6, 3 and 2 workers each.
 Set `PYTEST_XDIST_AUTO_NUM_WORKERS` to choose a different count.
 
 Each slot container sizes its workers from its own limits and cannot see the other slots on the same host.

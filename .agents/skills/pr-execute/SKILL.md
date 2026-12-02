@@ -384,9 +384,8 @@ depends on what this iteration changed:
   wholly changed. A conflicted shared file (`conftest.py`, `pyproject.toml`,
   `uv.lock`, `vultron/__init__.py`, a test fixture, factory, helper or data
   file) is reported as one no targeted set bounds, and the gate is still the
-  set it could select plus `test/architecture/` and `test/metadata/`
-  (PAD-18-012): the merge changed no other line the PR wrote, and CI runs
-  both suites on the push.
+  set it could select (PAD-18-012): the merge changed no other line the PR
+  wrote, and CI runs both suites on the push.
 - **A Step 2 merge that resolved no conflict, and nothing else**
   (`sync-with-main.sh` exit `0`: GitHub's `CONFLICTING` was stale, or
   `merge-tree` and `git merge` disagreed): the linters alone. The merge
@@ -420,21 +419,24 @@ logs="/tmp/vultron-$(basename "$(git rev-parse --show-toplevel)")"  # one set pe
 PYTHONPATH= uv run targeted-tests <scope> > "$logs-targeted.txt"; rc=$?; cat "$logs-targeted.txt"; echo "exit: $rc"; (exit $rc)
 ```
 
-`"$logs-targeted.txt"` holds the gate's file list, one path per line, always
-beginning with `test/architecture/` and `test/metadata/`. Two kinds of note
-go to stderr, and neither is an error:
+`"$logs-targeted.txt"` holds the gate's file list, one path per line: the
+change's own tests only, with no directory selected whole (PAD-18-002). CI
+runs `test/architecture/`, `test/metadata/` and every other directory in full.
+The list is empty when no test maps to the diff, and `--pytest` then prints an
+`echo` that exits 0. Two kinds of note go to stderr, and neither is an error:
 
 - `no test maps to <paths>` — nothing in the index reaches them; CI covers
   them.
 - `no targeted set bounds <path>: <reason>` — shared test infrastructure,
-  whose reach no index can see. The gate is still the set it could select
-  plus the always-selected directories, and CI's required full run covers
-  the rest (PAD-18-003, PAD-18-012). An integration-bearing path is gated by
-  its importers like any other (ADR-0221).
+  whose reach no index can see. The gate is still the set it could select,
+  and CI's required full run covers the rest (PAD-18-003, PAD-18-012). An
+  integration-bearing path is gated by its importers like any other
+  (ADR-0221).
 
 Run the command `targeted-tests --pytest` prints. It carries `-m ""` so
 integration-marked tests among the selected files are not deselected by the
-`addopts` default (PAD-18-011), and it always names paths:
+`addopts` default (PAD-18-011), and it names paths. When no test maps to the
+diff it is an `echo` that runs no test and exits 0:
 
 ```bash
 logs="/tmp/vultron-$(basename "$(git rev-parse --show-toplevel)")"  # one set per worktree
@@ -444,17 +446,14 @@ gate=$(PYTHONPATH= uv run targeted-tests <scope> --pytest); rc=$?
 
 **Add the CI failure being fixed when it is outside the set.**
 `targeted-tests` cannot see CI (PAD-18-013). If the iteration's input
-includes a CI test failure whose test file is not one of the printed paths
-(and is not under a listed directory), append that file to the gate, not the
-full suite: CI runs everything else on the push.
-
-Re-derive it in the same command. Shell state does not persist between tool
-calls (AGENTS.md § Bash), so `$gate` is empty in a block of its own and
-`eval " test/foo.py"` would try to execute the test file:
+includes a CI test failure whose test file is not one of the printed paths,
+pass that file to `--add`, not the full suite: CI runs everything else on the
+push. Do not append it to the printed command: for an empty selection that
+command is an `echo`, which would print the file and run nothing.
 
 ```bash
 logs="/tmp/vultron-$(basename "$(git rev-parse --show-toplevel)")"  # one set per worktree
-gate=$(PYTHONPATH= uv run targeted-tests <scope> --pytest) && gate="$gate <failing test file>"; rc=$?
+gate=$(PYTHONPATH= uv run targeted-tests <scope> --pytest --add <failing test file>); rc=$?
 [ "$rc" -eq 0 ] && { eval "$gate" > "$logs-gate.log" 2>&1; rc=$?; tail -20 "$logs-gate.log"; }; echo "exit: $rc"; (exit $rc)
 ```
 
@@ -466,8 +465,10 @@ A piped form would report 0 for a killed run and this step would push it.
 
 **Count every gate run** for the execute summary's `Suite runs:` line
 (PAD-18-006, PAD-18-016): a targeted run, of either scope, adds one to
-`suite_runs.targeted`. `suite_runs.full` stays at zero — no gate can produce
-a full local run (PAD-18-003, PAD-18-008, PAD-18-015) — and the field stays
+`suite_runs.targeted`; the no-test `echo` runs no test and adds nothing
+(PAD-18-016 counts only runs that happened). `suite_runs.full` stays at
+zero — no gate can produce a full local run (PAD-18-003, PAD-18-008,
+PAD-18-015) — and the field stays
 because merged comments and velocity reporting parse it. Single-test re-runs
 while debugging a failure are not gate runs and are not counted.
 
