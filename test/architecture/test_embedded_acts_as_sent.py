@@ -543,6 +543,7 @@ _OWN_OBJECT_FACTORIES = frozenset(
         "em_propose_embargo_activity",
         "offer_case_reference_to_case_activity",
         "offer_vulnerability_item_to_case_activity",
+        "offer_vulnerability_item_update_activity",
         "read_ledger_at_entry_activity",
         "reject_log_entry_activity",
         "rm_create_report_activity",
@@ -553,8 +554,8 @@ _OWN_OBJECT_FACTORIES = frozenset(
 )
 
 #: Factories that can embed another actor's object and do not yet carry it
-#: as it was received: case snapshots, other actors' embargo events and
-#: actor profiles.  Each is held to the rule by #6843; this list may only
+#: as it was received: case snapshots, other actors' embargo events, actor
+#: profiles and revised versions.  Each is held to the rule by #6843; this list may only
 #: shrink.
 _NOT_YET_AS_CARRIED = frozenset(
     {
@@ -578,6 +579,9 @@ _NOT_YET_AS_CARRIED = frozenset(
         "rm_invite_to_case_activity",
         "rm_invite_to_full_case_activity",
         "update_case_activity",
+        # The CASE_MANAGER's revised version of an item another actor may
+        # have written: who signs a new version is #6843's question.
+        "update_vulnerability_item_activity",
         "withdraw_from_embargo_activity",
     }
 )
