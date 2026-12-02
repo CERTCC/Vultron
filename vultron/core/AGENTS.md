@@ -127,15 +127,15 @@ assertion rather than suppressing the error with `# type: ignore`. Example:
 before reading report fields off `activity.object_`. This keeps the type checker
 accurate and makes implicit subtype assumptions explicit and runtime-verified.
 
-### Untyped Closures Are Invisible to mypy — Extract to Named Functions
+### Untyped Closures Hide Type Errors — Extract to Named Functions
 
-mypy does not check the body of an untyped function, so hidden type errors
-surface only once logic is promoted to a named, typed function. Always
-extract closures (e.g. inside `extractor.py`) rather than leaving logic in
+A type checker cannot check an unannotated parameter against the values passed to it,
+so hidden type errors surface only once logic is promoted to a named, typed function.
+Always extract closures (e.g. inside `extractor.py`) rather than leaving logic in
 lambdas or nested functions. Specifically: AS2 fields carrying an object or ID
 reference (`context`, `origin`, `in_reply_to`) MUST be converted with `_get_id(field)`
 before assignment to a `NonEmptyString | None` snapshot field — passing the raw AS2
-object is an error mypy catches only after extraction.
+object is an error the type checker catches only after extraction.
 
 ### Domain Objects Belong in `core/models/`, Not `wire/as2/vocab/objects/`
 

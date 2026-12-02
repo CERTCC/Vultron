@@ -122,8 +122,8 @@ def _real_dl_path(base_url: str, actor_id: str, key: str = "") -> str:
 
     Delegation rather than borrowing ``DataLayerClient.dl_path`` as an unbound
     method — which is what these stubs used to do. That passed a non-client
-    ``self`` to a method annotated for ``DataLayerClient``, which mypy rejects
-    when run over ``test/`` as CI does. The anti-drift property is the same,
+    ``self`` to a method annotated for ``DataLayerClient``, which the type checker
+    rejects when run over ``test/`` as CI does. The anti-drift property is the same,
     because the real implementation is still what computes the path.
     """
     return DataLayerClient(base_url=base_url, actor_id=actor_id).dl_path(key)

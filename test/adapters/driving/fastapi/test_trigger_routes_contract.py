@@ -673,7 +673,7 @@ def test_an_ambiguous_short_case_id_is_refused_as_unknown(
 
 def test_canned_dispatcher_conforms_to_the_port(store) -> None:
     """The stub is a ``TriggerDispatcher``: the annotated assignment is the
-    static check (mypy, pyright), and a call through the port-typed name
+    static check (pyright), and a call through the port-typed name
     returns the request's bound result, so the contract tests above exercise
     the same seam the real dispatcher fills."""
     dispatcher: TriggerDispatcher = _CannedDispatcher(store)

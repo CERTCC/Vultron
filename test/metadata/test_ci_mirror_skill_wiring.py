@@ -48,12 +48,19 @@ def test_pr_execute_runs_the_mirror_before_each_push():
 
 
 @pytest.mark.spec("PAD-18-021")
-@pytest.mark.parametrize("skill", ["create-pr", "pr-execute"])
-def test_the_type_checker_shares_the_mirrors_memo(skill: str):
-    # The mirror runs mypy through run-if-changed.sh; a bare run just before
-    # it would leave no record and type-check the tree twice. pyright is no
-    # longer either one's business (PAD-18-027).
+@pytest.mark.parametrize(
+    ("skill", "base"), [("create-pr", "main"), ("pr-execute", "<base_ref>")]
+)
+def test_the_type_checker_shares_the_mirrors_memo(skill: str, base: str):
+    # The mirror runs pyright-changed through run-if-changed.sh under the key
+    # `pyright-changed-{base}`; a bare run just before it would leave no
+    # record and type-check the files twice, and a key without the base would
+    # let a pass against one base skip the run against another. A
+    # whole-project pyright run is neither one's business (PAD-18-027).
     text = _text(skill)
 
-    assert "uv run ruff check && uv run mypy" not in text
-    assert '"$G" mypy vultron/ test/ .mypy.ini uv.lock -- uv run mypy' in text
+    assert "uv run ruff check && uv run pyright-changed" not in text
+    assert (
+        f'"$G" pyright-changed-{base} vultron/ test/ pyrightconfig.json '
+        "uv.lock -- uv run pyright-changed"
+    ) in text

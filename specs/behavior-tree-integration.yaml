@@ -3061,7 +3061,7 @@ groups:
       The CallOutBackendFactory type MUST be defined as a typing.Protocol, not as a bare
       Callable type alias.
     rationale: >
-      A Protocol produces IDE completion and pyright/mypy enforcement of the
+      A Protocol produces IDE completion and pyright enforcement of the
       factory signature without requiring runtime registration overhead. Duck-
       typing via Protocol is consistent with how other ports in the codebase are
       typed (vultron/core/ports/use_case.py), and avoids the coupling risk of a
@@ -3081,7 +3081,7 @@ groups:
       name: str and returning py_trees.behaviour.Behaviour.
     rationale: >-
       One fixed call signature lets every tree builder construct any backend the same
-      way. Static type checking (mypy/pyright) validates that signature, so no central
+      way. Static type checking (pyright) validates that signature, so no central
       registration or base class inheritance is required.
     relationships:
     - rel_type: extends

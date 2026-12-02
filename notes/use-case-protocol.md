@@ -155,7 +155,7 @@ line between "what they told us" and "what we are doing" (ADR-0040).
 
 ## The ratchet is the enforcement
 
-Nothing types a call site against the `UseCase` Protocol, so mypy does not check
+Nothing types a call site against the `UseCase` Protocol, so pyright does not check
 `execute()`'s return type. `test/architecture/test_use_case_execute_returns_result.py`
 does (UCORG-05-004), and also rejects an `execute()` that takes any parameter
 beyond `self` (HP-01-001). Do not cite a ratchet as validation before the test

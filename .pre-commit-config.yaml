@@ -345,7 +345,7 @@ repos:
         name: ruff (lint + format check)
         # Invoked directly, not through run-if-changed.sh: the whole-tree run
         # takes about a second, so a fingerprint lookup would cost a real share
-        # of the work it saves (ADR-0094). Fail-only, like every hook here: fix
+        # of the work it saves (ADR-0221). Fail-only, like every hook here: fix
         # with `uv run ruff check --fix` and `uv run ruff format`.
         # pre-commit appends the staged filenames; `force-exclude = true` in
         # [tool.ruff] makes ruff apply the config's exclusions to them, so this

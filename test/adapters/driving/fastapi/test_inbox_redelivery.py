@@ -110,7 +110,7 @@ def _create_report_body() -> dict[str, Any]:
 def _store_snapshot(dl: SqliteDataLayer) -> dict[str, Any]:
     """Snapshot the full store state: object-id set and outbox."""
     # dl.all() with no table argument returns dict[str, PersistableModel].
-    # The overloaded signature cannot express this so mypy sees a union;
+    # The overloaded signature cannot express this so pyright sees a list;
     # cast narrows it so .keys() type-checks cleanly.
     all_objects = cast(dict[str, Any], dl.all())
     return {

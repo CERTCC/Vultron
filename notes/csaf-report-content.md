@@ -93,7 +93,7 @@ second path to any of them.
 
 - **Import the models from `vultron.wire.csaf.models`.** The root is
   `CommonSecurityAdvisoryFramework`. They are generated, then `ruff`-fixed and
-  formatted, and `mypy` and `pyright` skip the package; never edit it by hand
+  formatted, and `pyright` skips the package; never edit it by hand
   (CSAF-05-003).
 - **Read the pin through `vultron.metadata.csaf.pin.load_pin()`.** The copy
   and its record sit in `third_party/csaf/`, outside `vultron/`, because they
