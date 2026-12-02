@@ -673,13 +673,18 @@ groups:
     priority: MUST
     kind: project
     statement: >-
-      This codebase MUST log at INFO, when it creates a case from a report whose
-      CSAF document filled the case inputs, each value of the document that the
-      case applied and each that a Vultron field overrode.
+      This codebase MUST log at INFO, where it turns a report's CSAF document into
+      case inputs, each value of the document that it applied and each that a
+      Vultron field overrode: the report receiver when it converts the document
+      into its proposal's `caseInputs`, and the CASE_MANAGER when it creates a
+      case from a document it read itself.
     rationale: >-
-      Which claims shaped the case is known only when the case is built: only the
-      CASE_MANAGER judges the disclosure date, at case creation (CP-01-023), and a
-      Vultron field beats the document's value (CSAF-02-003).
+      Only the side that reads the document knows which of its values shaped the
+      case. When the proposal carries `caseInputs`, the CASE_MANAGER reads no
+      document (CP-01-028), so the receiver's conversion is the one place the
+      outcomes are known; otherwise the CASE_MANAGER judges them at case creation,
+      where it also judges the disclosure date (CP-01-023). A Vultron field beats
+      the document's value (CSAF-02-003).
     verification: >-
       `test/core/use_cases/received/test_case_from_csaf_report.py::test_a_vultron_field_beats_the_csaf_value`
       creates a case from a CSAF report whose Offer states a name and takes the
@@ -688,6 +693,9 @@ groups:
       `test/core/behaviors/case/nodes/test_proposal_case_inputs.py::test_case_creation_logs_each_applied_and_overridden_value`
       checks that each line names the value, the case, the activity and its
       sender.
+      `test/core/use_cases/received/test_case_from_csaf_report.py::test_the_side_that_converts_the_document_logs_what_it_used`
+      checks that the receiver logs what its `caseInputs` took, with the Offer
+      and its sender, and that the CASE_MANAGER then logs no outcome.
     relationships:
     - rel_type: extends
       spec_id: CSAF-04-011

@@ -256,6 +256,8 @@ def test_a_resent_offer_logs_its_claims_again_and_stores_nothing(
     receipt = Receipt(csaf(vulnerability_report_document()))
     receipt.handle()
     stored = receipt.dl.count_all()
+    # Under --log-level=INFO the first receipt's lines are captured too.
+    caplog.clear()
 
     with caplog.at_level(logging.INFO):
         receipt.handle()

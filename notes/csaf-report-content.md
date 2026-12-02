@@ -50,8 +50,10 @@ previous report's embargo (BT-09).
   `used_claims` (CSAF-04-014). A stored copy had no reader and two writers that
   had to agree (#6821).
 - **Log, don't record.** Receipt logs the verdict, each value read and each
-  signal at INFO; case creation logs each applied and overridden value at INFO
-  (CSAF-04-011, CSAF-04-012).
+  signal at INFO (CSAF-04-011). Whichever side turns the document into case
+  inputs logs each applied and overridden value at INFO: the receiver's
+  conversion for `caseInputs`, else case creation, since a CASE_MANAGER given
+  `caseInputs` reads no document (CSAF-04-012, CP-01-028).
 - **Measure a later signal at the reader's act instant.** Pass the reading act's
   instant as `reference_time`, never a stored receipt time: a disclosure date can
   pass between receipt and the decision (CSAF-04-013, ADR-0176).

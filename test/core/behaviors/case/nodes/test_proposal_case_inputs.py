@@ -185,7 +185,7 @@ def test_case_creation_logs_each_applied_and_overridden_value(
         ([_reading("csaf_security_advisory")], True),
         ([], True),
     ],
-    ids=["filled-by-case-inputs", "no-filling-reading", "no-reading"],
+    ids=["inputs-not-from-the-document", "no-filling-reading", "no-reading"],
 )
 def test_case_creation_logs_nothing_when_no_document_filled_it(
     caplog: pytest.LogCaptureFixture,
@@ -198,3 +198,26 @@ def test_case_creation_logs_nothing_when_no_document_filled_it(
     )
 
     assert _logged_outcomes(caplog, readings, inputs) == []
+
+
+def test_an_outcome_for_a_value_never_stated_is_a_warning_not_a_line(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """A mapping fault is logged at WARNING; the case is never undone for it."""
+    inputs = ReportCaseInputs(
+        outcomes={"summary": ClaimOutcome.APPLIED}, filled_from_document=True
+    )
+
+    assert (
+        _logged_outcomes(
+            caplog, [_reading("csaf_vulnerability_report")], inputs
+        )
+        == []
+    )
+    [warning] = [
+        r
+        for r in caplog.records
+        if r.levelno == logging.WARNING
+        and r.getMessage().startswith("LogCaseInputClaimOutcomesNode:")
+    ]
+    assert "names 'summary'" in warning.getMessage()

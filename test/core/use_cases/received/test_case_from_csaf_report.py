@@ -41,6 +41,7 @@ from test.core.use_cases.received._csaf_receipt import (
     VENDOR,
     CaseManager,
     Receipt,
+    conversion_outcomes,
     creation_outcomes,
     csaf,
     document,
@@ -319,10 +320,10 @@ def test_a_first_known_exploitation_date_sets_a() -> None:
 
 
 @pytest.mark.spec("CSAF-02-001", "CSAF-04-012", "CP-01-028")
-def test_a_case_manager_that_reads_no_document_logs_no_outcome(
+def test_the_side_that_converts_the_document_logs_what_it_used(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    """The receiver converts the document, so the proposal says what it
+    """The receiver converts the document, so it logs what its proposal
     took, and the CASE_MANAGER, reading no document, logs no outcome."""
     receipt = Receipt(
         csaf(_quiet_document(disclosure_date=_SOONER)), report_name=None
@@ -336,7 +337,15 @@ def test_a_case_manager_that_reads_no_document_logs_no_outcome(
         outcomes["vulnerabilities[0].disclosure_date"] is ClaimOutcome.APPLIED
     )
     assert "distribution_label" not in outcomes
+    assert conversion_outcomes(caplog) == outcomes
     assert creation_outcomes(caplog) == {}
+    [name] = [
+        m
+        for m in caplog.messages
+        if m.startswith("ConvertReportToCaseProposalNode: applied 'name'")
+    ]
+    assert f'= "{_TITLE}"' in name
+    assert receipt.event.activity_id in name and "finder" in name
 
 
 @pytest.mark.spec("CP-01-023")
@@ -1132,7 +1141,9 @@ class _OwnerEdits(py_trees.behaviour.Behaviour):
 
 
 @pytest.mark.spec("CP-01-026")
-def test_the_receiver_may_change_its_proposal_before_it_is_sent() -> None:
+def test_the_receiver_may_change_its_proposal_before_it_is_sent(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     receipt = Receipt(csaf(_two_vulnerabilities()), report_name=None)
     # Keep the report, and propose nothing yet.
     receipt.handle(actor_config=ActorConfig(auto_create_case=False))
@@ -1153,9 +1164,16 @@ def test_the_receiver_may_change_its_proposal_before_it_is_sent() -> None:
     inputs = receipt.proposal_body()["object"]["caseInputs"]
     assert inputs["name"] == "Owner's name"
     assert [i["name"] for i in inputs["proposedItems"]] == ["Widget overflow"]
-    # What the conversion took is computed again from the stored report;
-    # the owner's later change is its own (CP-01-026).
+    # The conversion logs what it took, computed again from the stored
+    # report; the owner's later change is its own (CP-01-026).
     assert receipt.proposal_outcomes()["name"] is ClaimOutcome.APPLIED
+    assert conversion_outcomes(caplog)["name"] is ClaimOutcome.APPLIED
+    # Run outside a received run: the line names no activity it lacks.
+    assert not [
+        m
+        for m in caplog.messages
+        if m.startswith("ConvertReportToCaseProposalNode:") and "'None'" in m
+    ]
     manager, case = _created_from(receipt.proposal_body())
     assert case.name == "Owner's name"
     assert [item.name for item in _items(manager, case)] == ["Widget overflow"]
@@ -1222,7 +1240,7 @@ def test_a_csaf_report_that_creates_a_case_leaves_no_claims_record(
         stores.append((receipt.dl.count_all(), manager.dl.count_all()))
 
     (receiver_csaf, manager_csaf), (receiver_plain, manager_plain) = stores
-    assert set(receiver_csaf) == set(receiver_plain)
+    assert receiver_csaf == receiver_plain
     added = set(manager_csaf) - set(manager_plain)
     assert added <= {"VulnerabilityItem", "CaseReference"}, added
     assert "VulnerabilityItem" in added, "the document did fill the case"

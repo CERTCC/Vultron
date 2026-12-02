@@ -220,23 +220,34 @@ def logged(
 
 
 def creation_outcomes(
-    caplog: pytest.LogCaptureFixture, case_id: str | None = None
+    caplog: pytest.LogCaptureFixture,
+    case_id: str | None = None,
+    node: str = "LogCaseInputClaimOutcomesNode",
 ) -> dict[str, ClaimOutcome]:
     """What case creation logged of each document value, by path.
 
     Read from the CASE_MANAGER's INFO log (CSAF-04-012), for the case
     *case_id* when given, else for every case created.  A value the log
-    does not name stayed display only.
+    does not name stayed display only.  *node* names the logging node.
     """
     outcomes: dict[str, ClaimOutcome] = {}
-    for message in logged(
-        caplog, "LogCaseInputClaimOutcomesNode", "(CSAF-04-012)"
-    ):
+    for message in logged(caplog, node, "(CSAF-04-012)"):
         if case_id is not None and f"for case '{case_id}'" not in message:
             continue
         outcome, path = message.split(": ", 1)[1].split(" ", 1)
         outcomes[path.split("'")[1]] = ClaimOutcome(outcome)
     return outcomes
+
+
+def conversion_outcomes(
+    caplog: pytest.LogCaptureFixture,
+) -> dict[str, ClaimOutcome]:
+    """What the receiver's conversion logged of each document value, by path.
+
+    The receiver turns the document into ``caseInputs``, so it logs the
+    outcomes (CSAF-04-012).
+    """
+    return creation_outcomes(caplog, node="ConvertReportToCaseProposalNode")
 
 
 def sent_bodies(dl: SqliteDataLayer) -> list[dict[str, Any]]:

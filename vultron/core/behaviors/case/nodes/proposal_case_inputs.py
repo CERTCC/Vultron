@@ -45,7 +45,8 @@ on the new-case arm, so a proposal that resolves to an existing case changes
 nothing from its inputs (CSAF-02-002, EP-04-029).
 """
 
-from collections.abc import Sequence
+import logging
+from collections.abc import Mapping, Sequence
 from datetime import datetime
 
 from py_trees.common import Status
@@ -59,7 +60,11 @@ from vultron.core.models._helpers import embargo_authored_times
 from vultron.core.models.activity_ids import derived_object_id
 from vultron.core.models.case_proposal import ProposedCaseInputs
 from vultron.core.models.embargo_event import EmbargoEvent
-from vultron.core.models.report_claims import ClaimsReading, claim_text
+from vultron.core.models.report_claims import (
+    ClaimOutcome,
+    ClaimsReading,
+    claim_text,
+)
 from vultron.core.services.report_case_inputs import (
     ReportCaseInputs,
     StatedReportFields,
@@ -225,6 +230,47 @@ class ResolveReportCaseInputsNode(DataLayerActionWithPorts):
         )
 
 
+def log_claim_outcomes(
+    logger: logging.Logger,
+    node_name: str,
+    reading: ClaimsReading,
+    outcomes: Mapping[str, ClaimOutcome],
+    *,
+    where: str,
+) -> None:
+    """Log at INFO each outcome of *reading*'s values, with its value.
+
+    One line per outcome, naming the document and *where* (CSAF-04-012).
+    The side that turns the document into case data calls it: the report
+    receiver for its proposal's ``caseInputs``, the CASE_MANAGER for a
+    document it read itself.  An outcome for a path the document does not
+    state is a mapping fault, logged at WARNING: a log line never fails the
+    act that writes it.
+    """
+    values = reading.claims.stated_values()
+    document = f"document '{reading.document_id}'"
+    for path, outcome in outcomes.items():
+        if path not in values:
+            logger.warning(
+                "%s: outcome %s names '%s', which %s does not state"
+                " (CSAF-04-012)",
+                node_name,
+                outcome.value,
+                path,
+                document,
+            )
+            continue
+        logger.info(
+            "%s: %s '%s' = %s of %s %s (CSAF-04-012)",
+            node_name,
+            outcome.value,
+            path,
+            claim_text(values[path]),
+            document,
+            where,
+        )
+
+
 class LogCaseInputClaimOutcomesNode(
     ReceivedRequestInputMixin, DataLayerActionWithPorts
 ):
@@ -276,21 +322,17 @@ class LogCaseInputClaimOutcomesNode(
         if not inputs.filled_from_document:
             return Status.SUCCESS
         case_id: str = self.get_input("case_id")
-        values = self._filling.claims.stated_values()
-        where = (
-            f"document '{self._filling.document_id}' for case '{case_id}'"
-            f" from activity '{self._received_request_id()}', actor"
-            f" '{self._received_sender_id()}'"
+        log_claim_outcomes(
+            self.logger,
+            self.name,
+            self._filling,
+            inputs.outcomes,
+            where=(
+                f"for case '{case_id}' from activity"
+                f" '{self._received_request_id()}', actor"
+                f" '{self._received_sender_id()}'"
+            ),
         )
-        for path, outcome in inputs.outcomes.items():
-            self.logger.info(
-                "%s: %s '%s' = %s of %s (CSAF-04-012)",
-                self.name,
-                outcome.value,
-                path,
-                claim_text(values.get(path)),
-                where,
-            )
         return Status.SUCCESS
 
 
@@ -299,5 +341,6 @@ __all__ = [
     "REPORT_CASE_INPUTS_KEY",
     "ResolveReportCaseInputsNode",
     "csaf_proposed_embargo_id",
+    "log_claim_outcomes",
     "filling_reading",
 ]

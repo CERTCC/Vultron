@@ -579,8 +579,8 @@ def proposed_claim_outcomes(
     only.  Whether that date then sets P or proposes the end, or is set
     aside for the Offer's own ``proposedEmbargo`` or an X or A, is the
     CASE_MANAGER's judgment at case creation, which no receiver can make
-    ahead of it without reading a clock; the receiver's record states what
-    its proposal took.  Reads no clock.  A document of any category but
+    ahead of it without reading a clock; these outcomes state what its
+    proposal took.  Reads no clock.  A document of any category but
     ``csaf_vulnerability_report`` fills nothing, so no outcome is given
     (CSAF-02-002).
     """
