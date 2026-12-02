@@ -1,5 +1,9 @@
 ---
-status: accepted-provisional
+status: proposed
+status_override: >-
+  Moved back to proposed by the maintainer in #6812: the ADR was written early, and the
+  statechart format it picks is still undecided (#6351), so it is held until that
+  question is taken up.
 date: 2026-10-27
 created: 2026-10-27
 updated: 2026-10-27

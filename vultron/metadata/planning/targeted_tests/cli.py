@@ -14,7 +14,7 @@ from vultron.metadata.planning.targeted_tests.index import build_index
 from vultron.metadata.planning.targeted_tests.selection import (
     Selection,
     branch_overlap,
-    pytest_argv,
+    gate_argv,
     select_tests,
 )
 from vultron.metadata.specs.backstop import (
@@ -62,6 +62,16 @@ def _build_parser() -> argparse.ArgumentParser:
             "changed"
         ),
     )
+    parser.add_argument(
+        "--add",
+        nargs="+",
+        metavar="TEST",
+        default=[],
+        help=(
+            "add these test files to the selection before it is printed: "
+            "the file of a CI failure outside the set (PAD-18-013)"
+        ),
+    )
     output = parser.add_mutually_exclusive_group()
     output.add_argument("--json", action="store_true", help="JSON output")
     output.add_argument(
@@ -73,10 +83,10 @@ def _build_parser() -> argparse.ArgumentParser:
 
 
 def _render_selection(selection: Selection, args: argparse.Namespace) -> str:
-    # `pytest_argv` is derived inside the two branches that print it, never
-    # ahead of them: it raises on a selection naming no test, and a raise on
-    # the file-list or `--paths` rendering would surface as a traceback
-    # rather than this CLI's documented exit status.
+    # The command is derived inside the two branches that print it, never
+    # ahead of them: the file-list and `--paths` renderings print no command.
+    # `gate_argv`, not `pytest_argv`, because a diff that maps to no test has
+    # an empty selection, and `pytest_argv` refuses one (PAD-18-003).
     if args.json:
         return json.dumps(
             {
@@ -86,12 +96,12 @@ def _render_selection(selection: Selection, args: argparse.Namespace) -> str:
                     for u in selection.unbounded
                 ],
                 "unmapped": selection.unmapped,
-                "pytest": pytest_argv(selection),
+                "pytest": gate_argv(selection),
             },
             indent=2,
         )
     if args.pytest:
-        return shlex.join(pytest_argv(selection))
+        return shlex.join(gate_argv(selection))
     return "\n".join(selection.tests)
 
 
@@ -122,7 +132,17 @@ def _run_selection(args: argparse.Namespace, root: Path) -> int:
 
 
 def _report_selection(selection: Selection, args: argparse.Namespace) -> int:
-    print(_render_selection(selection, args))
+    # Added before rendering, never appended to the printed command: an empty
+    # selection prints `NO_TEST_GATE`, an `echo`, and a path appended to it
+    # would be echoed, not run (PAD-18-013).
+    for test in args.add:
+        if test not in selection.tests:
+            selection.tests.append(test)
+    rendered = _render_selection(selection, args)
+    # An empty file list prints no line at all, not one blank line a reader
+    # of `targeted-tests | while read` would take for a path.
+    if rendered:
+        print(rendered)
     for unbounded in selection.unbounded:
         print(
             f"targeted-tests: no targeted set bounds {unbounded.path}: "
@@ -175,6 +195,8 @@ def main() -> int:
         parser.error("--pytest does not apply to --overlap")
     if args.overlap and args.paths:
         parser.error("--paths does not apply to --overlap")
+    if args.overlap and args.add:
+        parser.error("--add does not apply to --overlap")
     try:
         root = git_toplevel(Path.cwd()).resolve()
         if args.overlap:
