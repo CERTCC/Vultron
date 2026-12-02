@@ -130,8 +130,9 @@ Deferring" and "The Two Gates".
 4. **On silence or no approval**: DEFER is unavailable. Fix it now (fold into
    the Phase 2 batch), `- Closes #N`, and record `outcome: fixed`. If it cannot
    be finished, hold the PR: record `outcome: halted`, mark the PR draft/blocked
-   with the unfinished item stated, and stop. Never leave the work on the filed
-   issue and let the PR proceed. Silence is never consent to defer.
+   with the unfinished item stated, and stop work on it (§ "A halted run").
+   Never leave the work on the filed issue and let the PR proceed. Silence is
+   never consent to defer.
 
 Only *second-order* findings are eligible for `defer-ask`. A first-order
 finding is never deferred — fix it. The one exception is a missing test or
@@ -144,7 +145,8 @@ check the task needs (`completeness-doctrine.md` § "Depth").
    language and ask if/what to file.
 3. **On response**: act as directed (file and/or fix per the human's call).
 4. **On silence**: record `outcome: halted`, mark the PR draft/blocked, and
-   stop. An inversion is a circuit breaker.
+   stop work on that finding. An inversion is a circuit breaker. The run
+   still writes its artifact (§ "A halted run").
 
 **Pre-existing findings are not exempt (BW-07-009, BW-07-010).** A finding in a
 file this PR did not touch still gets an issue here, before the session ends — `Bug`,
@@ -555,7 +557,8 @@ green run as a pass (#3902).
    after this point is caught by `pr-verify`'s live merge-state gate or by the
    merger's pre-merge check (PAD-18-009, PAD-18-018), which re-runs `pr-ship`.
 
-2. **Mark the PR ready for review** (PAD-18-029). `wait-for-ci.sh` exited 0,
+2. **Mark the PR ready for review** (PAD-18-029), unless a result is
+   `halted` (§ "A halted run"). `wait-for-ci.sh` exited 0,
    which means every check on this exact head commit finished and passed, so
    the condition PAD-18-029 sets is met — and once it is met the transition
    is owed, not optional: a green draft may not be left a draft.
@@ -584,7 +587,21 @@ Record `final_ci_status: "failing"`. List the unresolved CI failures. Run
 ### Phase 6 — Emit Artifact and Post Comment
 
 1. Build the execute artifact in memory throughout Phases 2–5; write it only now.
-   Write `.claude/pr-{number}-execute.json` per the schema in [REFERENCE.md](REFERENCE.md).
+   Write `.claude/pr-{number}-execute.json` per [REFERENCE.md](REFERENCE.md)
+   § "Execute Artifact Schema", with `execute_comment_url: null`, then check
+   it:
+
+   ```bash
+   PYTHONPATH= uv run execute-artifact check .claude/pr-<number>-execute.json
+   ```
+
+   Exit `1` lists every field that does not match the schema. Fix the artifact
+   and re-run the check until it exits `0`. Do not post the summary of an
+   artifact that fails the check. `pr-verify` runs the same check and treats a
+   failure as `MALFORMED-EXECUTE`. The `results` key is not the triage
+   artifact's `findings`. Each `outcome` is one of the four in § "Outcome
+   Values", and that section's mapping table places a partial fix or a
+   decision to defer.
 2. Render the execute summary comment by filling in the template in
    [REFERENCE.md](REFERENCE.md) § "Execute Comment Format" — copy its lines,
    do not write the summary freehand. It carries the `Suite runs: <N> full,
@@ -593,8 +610,21 @@ Record `final_ci_status: "failing"`. List the unresolved CI failures. Run
    `scripts/velocity.py`: write it exactly, unbolded, numbers before the words,
    with nothing between them. The full count includes `create-pr`'s
    first-push run only when that run happened.
-3. Post comment: `gh pr review <number> --comment --body "<summary>"`
-4. Record `execute_comment_url` in the artifact; re-write the file with the URL.
+3. Write the summary to a file and post it. The script prints the URL of the
+   comment it just posted, and nothing else:
+
+   ```bash
+   url=$(bash .agents/skills/shared/post-pr-comment.sh <number> <summary-file>)
+   ```
+
+   On exit `1` nothing was posted, or `gh` printed no URL for this PR. Leave
+   `execute_comment_url` `null`, say so, and do not post again: the comment
+   may already be on the PR, and a second post would duplicate it. Never
+   look the URL up afterwards: a lookup can return an earlier comment, such
+   as triage's.
+4. On exit `0`, record `$url` as `execute_comment_url`, re-write the file,
+   and run `execute-artifact check` again. The check refuses a URL that is
+   not a comment on this PR.
 5. Print artifact path and outcome summary to stdout.
 
 ## User Prompts: The Two Gates and a Decision
@@ -624,7 +654,8 @@ inversion-ask:
 > that shared it. Is this a real inversion, and if so what should I file?"
 
 Wait for a response. **On silence: halt** — record `outcome: halted`, set the PR
-to draft/blocked, and stop. Do not proceed on the new premise unreviewed.
+to draft/blocked, and stop work on that finding (§ "A halted run"). Do not
+proceed on the new premise unreviewed.
 
 **A decision a fix needs**: when a FAIL or IMPROVE fix turns on a choice you
 cannot make (two plausible behaviors, two conflicting specs), ask it per
@@ -633,6 +664,18 @@ sub-agent, return the `Question:` block instead. **On silence: halt** as for
 Gate 2 (`outcome: halted`, PR draft/blocked), with the question stated on the
 PR. Update the PR body's `Questions:`
 line with each question asked, and each one filed in its place.
+
+### A halted run
+
+A halt holds the PR, not the run. Whichever path records `outcome: halted`
+(Gate 1 unfinished, Gate 2, or an unanswered decision), execute stops work on
+that finding and does not act on its open question, but finishes the rest:
+the other findings, Phase 3b, the CI loop and Phase 6. So the artifact carries
+`merge_state` and `docs_refresh` like any other, and `pr-verify` lists the
+held finding as blocking (its Phase 6 step 4). The one step a halted run
+skips is marking the PR ready on CI green (Phase 5, "On CI green" step 2):
+the PR stays a draft until the held finding is answered, and `undrafted` is
+`false`.
 
 ## Artifact Location
 

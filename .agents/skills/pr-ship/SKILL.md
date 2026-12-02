@@ -192,9 +192,9 @@ Before invoking it, check that the PR is no longer a draft:
 gh pr view <number> --json isDraft --jq .isDraft
 ```
 
-If it still reads `true` and the execute artifact recorded
-`final_ci_status: "passing"`, the transition execute owed was missed — make it
-now (PAD-18-029):
+If it still reads `true`, the execute artifact recorded
+`final_ci_status: "passing"`, and no result is `outcome: halted`, the
+transition execute owed was missed — make it now (PAD-18-029):
 
 ```bash
 gh pr ready <number>
@@ -203,7 +203,9 @@ gh pr ready <number>
 This is the resume path's backstop,
 not a second decision: the condition comes from execute's recorded CI result,
 never re-derived here. If `final_ci_status` is anything else, leave the draft
-alone and let verify report `PR-IS-DRAFT`: CI has not passed on this head.
+alone and let verify report `PR-IS-DRAFT`: CI has not passed on this head. A
+halted result keeps the PR a draft on purpose (`pr-execute` § "A halted
+run").
 
 Then invoke the `pr-verify` skill with the PR number.
 
