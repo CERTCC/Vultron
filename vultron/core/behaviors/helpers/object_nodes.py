@@ -32,6 +32,7 @@ from vultron.core.behaviors.helpers.ports_base import (
 )
 from vultron.core.behaviors.node_logger import port_wiring_logger
 from vultron.core.ports.datalayer import DataLayer, StorableRecord
+from vultron.errors import INTERNAL_FAULTS, VultronError
 
 
 class ReadObject(DataLayerConditionWithPorts):
@@ -84,33 +85,25 @@ class ReadObject(DataLayerConditionWithPorts):
         Read object from DataLayer and store in blackboard.
 
         Returns:
-            SUCCESS if object found, FAILURE if not found or error
+            SUCCESS if object found, FAILURE if not found (a store fault raises)
         """
         if (f := self._require_datalayer()) is not None:
             return f
         assert self.datalayer is not None
 
-        try:
-            record = self.datalayer.read(self.object_id)
+        record = self.datalayer.read(self.object_id)
 
-            if record is None:
-                self.feedback_message = (
-                    f"Object not found: {self.table}/{self.object_id}"
-                )
-                self.logger.debug("%s", self.feedback_message)
-                return Status.FAILURE
-
-            self._set_output("object_data", record)
-            self.feedback_message = f"Read {self.table}/{self.object_id}"
-            self.logger.debug("%s", self.feedback_message)
-            return Status.SUCCESS
-
-        except Exception as e:  # noqa: BLE001  # ruff-baseline #3768
+        if record is None:
             self.feedback_message = (
-                f"Error reading {self.table}/{self.object_id}: {e}"
+                f"Object not found: {self.table}/{self.object_id}"
             )
-            self.logger.error("%s", self.feedback_message)  # noqa: TRY400  # ruff-baseline #3353
+            self.logger.debug("%s", self.feedback_message)
             return Status.FAILURE
+
+        self._set_output("object_data", record)
+        self.feedback_message = f"Read {self.table}/{self.object_id}"
+        self.logger.debug("%s", self.feedback_message)
+        return Status.SUCCESS
 
 
 class UpdateObject(DataLayerActionWithPorts):
@@ -118,7 +111,7 @@ class UpdateObject(DataLayerActionWithPorts):
     Update an object in DataLayer with new values.
 
     Reads current object from blackboard (stored by ReadObject), applies updates, and persists.
-    Returns SUCCESS if update completes, FAILURE if error occurs.
+    Returns SUCCESS if update completes, FAILURE on a domain error (a store fault raises).
     """
 
     def __init__(
@@ -176,7 +169,7 @@ class UpdateObject(DataLayerActionWithPorts):
         Update object in DataLayer.
 
         Returns:
-            SUCCESS if update completes, FAILURE if error occurs
+            SUCCESS if update completes, FAILURE on a domain error (a store fault raises)
         """
         if (f := self._require_datalayer()) is not None:
             return f
@@ -231,7 +224,9 @@ class UpdateObject(DataLayerActionWithPorts):
             self.logger.info("%s", self.feedback_message)
             return Status.SUCCESS
 
-        except Exception as e:  # noqa: BLE001  # ruff-baseline #3768
+        except INTERNAL_FAULTS:
+            raise  # our own fault, never a refusal (BTND-09-004)
+        except VultronError as e:
             self.feedback_message = f"Error updating {self.object_id}: {e}"
             self.logger.error("%s", self.feedback_message)  # noqa: TRY400  # ruff-baseline #3353
             return Status.FAILURE
@@ -242,7 +237,7 @@ class CreateObject(DataLayerAction):
     Create a new object in DataLayer.
 
     Creates object from provided data and persists to DataLayer.
-    Returns SUCCESS if creation completes, FAILURE if error occurs.
+    Returns SUCCESS if creation completes, FAILURE on a domain error (a store fault raises).
     """
 
     def __init__(
@@ -269,7 +264,7 @@ class CreateObject(DataLayerAction):
         Create object in DataLayer.
 
         Returns:
-            SUCCESS if creation completes, FAILURE if error occurs
+            SUCCESS if creation completes, FAILURE on a domain error (a store fault raises)
         """
         if (f := self._require_datalayer()) is not None:
             return f
@@ -302,7 +297,9 @@ class CreateObject(DataLayerAction):
             self.logger.info("%s", self.feedback_message)
             return Status.SUCCESS
 
-        except Exception as e:  # noqa: BLE001  # ruff-baseline #3768
+        except INTERNAL_FAULTS:
+            raise  # our own fault, never a refusal (BTND-09-004)
+        except VultronError as e:
             self.feedback_message = (
                 f"Error creating object in {self.table}: {e}"
             )

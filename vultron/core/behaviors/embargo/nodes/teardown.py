@@ -287,10 +287,11 @@ class SendAnnounceEmbargoEventNode(
     and queues it to the actor's outbox.
 
     Best-effort semantics: returns SUCCESS with a WARNING log when the
-    factory is unavailable, no Case Manager can be resolved, or the outbox
-    write fails after the activity is already constructed — teardown must
-    not be blocked by notification gaps.  Returns FAILURE only on hard data
-    errors (case read fails, case not found, factory dispatch raises).
+    factory is unavailable or no Case Manager can be resolved — teardown
+    must not be blocked by notification gaps.  Returns FAILURE only on hard
+    data errors (case read fails, case not found, the factory refuses the
+    activity).  A failed outbox write is a store fault and leaves the tree
+    as an internal error (BTND-09-004).
 
     Used immediately after ``ClearActiveEmbargoNode`` in the CASE_MANAGER's
     ``ActiveTeardown`` sequence of ``remove_embargo_from_case_tree`` so
@@ -382,14 +383,3 @@ class SendAnnounceEmbargoEventNode(
             in_reply_to=self._followed_act_id(),
             at=self._require_act_instant(),
         )
-
-    def _on_outbox_write_failure(
-        self, activity_id: str, exc: Exception
-    ) -> Status:
-        self.feedback_message = (
-            f"Outbox write failed for Announce(EmbargoEvent)"
-            f" '{activity_id}': {exc}"
-            " — activity constructed but not queued"
-        )
-        self.logger.warning("%s: %s", self.name, self.feedback_message)
-        return Status.SUCCESS

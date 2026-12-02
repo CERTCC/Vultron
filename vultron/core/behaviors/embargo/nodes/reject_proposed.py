@@ -118,6 +118,8 @@ class DecideRejectedEmbargoProposalNode(
                 embargo_id=self.embargo_id,
                 actor_id=self.actor_id,
             )
+        except INTERNAL_FAULTS:
+            raise  # our own fault, never a refusal (BTND-09-004)
         except VultronError as exc:
             self.feedback_message = str(exc)
             self.logger.warning("%s: %s", self.name, self.feedback_message)

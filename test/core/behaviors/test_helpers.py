@@ -1040,8 +1040,31 @@ class TestEmitSingleActivityBase:
         assert result.status == Status.SUCCESS
         assert calls == [(activity_id, activity_blob)]
 
-    def test_update_returns_failure_on_factory_exception(self, datalayer):
-        """Returns FAILURE and sets feedback_message when factory raises."""
+    def test_update_returns_failure_on_factory_refusal(self, datalayer):
+        """Returns FAILURE and sets feedback_message when the factory refuses."""
+        from unittest.mock import MagicMock
+
+        from vultron.core.behaviors.bridge import BTBridge
+        from vultron.core.ports.trigger_activity import TriggerActivityPort
+        from vultron.errors import VultronValidationError
+
+        factory = MagicMock(spec=TriggerActivityPort)
+
+        def _raising(self_node):
+            raise VultronValidationError("factory refused")
+
+        node = _StubEmitNode()
+        node.factory_fn = _raising
+        bridge = BTBridge(datalayer, trigger_activity=factory)
+        result = run_tree(bridge, node, actor_id=_ACTOR_URI)
+
+        assert result.status == Status.FAILURE
+        assert result.internal_error is False
+        assert "failed" in node.feedback_message
+
+    @pytest.mark.spec("BTND-09-004")
+    def test_update_lets_a_factory_fault_leave_the_tree(self, datalayer):
+        """Any other factory error is internal, and nothing is queued."""
         from unittest.mock import MagicMock
 
         from vultron.core.behaviors.bridge import BTBridge
@@ -1058,7 +1081,40 @@ class TestEmitSingleActivityBase:
         result = run_tree(bridge, node, actor_id=_ACTOR_URI)
 
         assert result.status == Status.FAILURE
-        assert "failed" in node.feedback_message
+        assert result.internal_error is True
+        assert "factory exploded" in (result.feedback_message or "")
+        assert datalayer.outbox_list() == []
+
+    @pytest.mark.spec("BTND-09-004")
+    def test_update_lets_an_outbox_fault_leave_the_tree(
+        self, datalayer, monkeypatch
+    ):
+        """A failed outbox write is a store fault: internal, never a refusal."""
+        from unittest.mock import MagicMock
+
+        from vultron.core.behaviors.bridge import BTBridge
+        from vultron.core.ports.trigger_activity import TriggerActivityPort
+
+        def _outbox_down(self_dl: object, activity_id: str) -> bool:
+            raise RuntimeError("outbox unavailable")
+
+        activity_id = "https://example.org/activities/emit-outbox-fault"
+        # Patched on the class: the node reads the store through the act's
+        # view of it, not this instance.
+        monkeypatch.setattr(type(datalayer), "outbox_append", _outbox_down)
+        node = _StubEmitNode()
+        node.factory_fn = lambda self_node: (
+            activity_id,
+            json.dumps({"id": activity_id}),
+        )
+        bridge = BTBridge(
+            datalayer, trigger_activity=MagicMock(spec=TriggerActivityPort)
+        )
+        result = run_tree(bridge, node, actor_id=_ACTOR_URI)
+
+        assert result.status == Status.FAILURE
+        assert result.internal_error is True
+        assert "outbox unavailable" in (result.feedback_message or "")
 
     def test_on_success_raising_after_committed_write_propagates(
         self, datalayer

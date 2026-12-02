@@ -660,12 +660,16 @@ def test_owner_introduces_the_reporter_once():
 
 
 @pytest.mark.spec("CBT-01-001")
-def test_redelivery_retries_an_introduction_that_failed_to_queue(monkeypatch):
-    """A first delivery that stored but could not queue the introduction.
+@pytest.mark.spec("BTND-09-004")
+def test_an_outbox_fault_queuing_the_introduction_raises_and_keeps_nothing(
+    monkeypatch,
+):
+    """A store fault queuing the introduction is the owner's own fault.
 
-    The CASE_MANAGER's redelivery of its Create takes the redelivery route,
-    which queues the stored introduction: the reporter still gets exactly
-    one, under the first attempt's id.
+    It leaves the tree, so the bridge reports an internal error, never a
+    refusal of the CASE_MANAGER's Create, and the act keeps nothing.  The
+    redelivery runs the act again: the reporter still gets exactly one
+    introduction (BTND-09-004, ADR-0151).
     """
     case = _owned_case(extra=(_participant(_REPORTER, CVDRole.REPORTER),))
     owner_dl = _owner_store()
@@ -675,17 +679,19 @@ def test_redelivery_retries_an_introduction_that_failed_to_queue(monkeypatch):
         raise RuntimeError("outbox unavailable")
 
     monkeypatch.setattr(owner_dl, "outbox_append", _outbox_down)
-    _, status = _run_at_owner(case, owner_dl=owner_dl)
-    assert status == Status.FAILURE
-    [stored] = _introductions(owner_dl)
+    _, result = _run_at_owner_result(case, owner_dl=owner_dl)
+    assert result.status == Status.FAILURE
+    assert result.internal_error is True
+    assert "outbox unavailable" in (result.feedback_message or "")
+    assert _introductions(owner_dl) == []
     assert owner_dl.outbox_list() == []
 
     monkeypatch.setattr(owner_dl, "outbox_append", queue)
-    _, status = _run_at_owner(case, owner_dl=owner_dl, pending_link=False)
+    _, status = _run_at_owner(case, owner_dl=owner_dl)
 
     assert status == Status.SUCCESS
-    assert [i.id_ for i in _introductions(owner_dl)] == [stored.id_]
-    assert owner_dl.outbox_list() == [stored.id_]
+    [introduction] = _introductions(owner_dl)
+    assert owner_dl.outbox_list() == [introduction.id_]
 
 
 @pytest.mark.spec("CBT-01-005")

@@ -138,9 +138,9 @@ class SendTerminateEmbargoActivityNode(_SendEmbargoActivityForCaseKey):
     itself.
 
     Returns FAILURE (BT-14-001) when the factory is unavailable, a required
-    blackboard key is missing, the outbox write fails, or dispatch raises an
-    exception.  Returns SUCCESS when the activity is created, queued and
-    recorded.
+    blackboard key is missing, or the factory refuses the activity.  A
+    failed outbox write is a store fault and leaves the tree (BTND-09-004).
+    Returns SUCCESS when the activity is created, queued and recorded.
 
     Raises :class:`VultronWiringError` when the executing actor is the
     manager; the bridge reports it by type.  A failure to record the queued
@@ -226,16 +226,6 @@ class SendTerminateEmbargoActivityNode(_SendEmbargoActivityForCaseKey):
             subject_id=self.embargo_id,
             at=read_act_instant(),
         )
-
-    def _on_outbox_write_failure(
-        self, activity_id: str, exc: Exception
-    ) -> Status:
-        self.feedback_message = (
-            f"Outbox write failed for Remove(EmbargoEvent)"
-            f" '{activity_id}': {exc}"
-        )
-        self.logger.warning("%s: %s", self.name, self.feedback_message)
-        return Status.FAILURE
 
 
 def ask_case_manager_to_terminate_once(

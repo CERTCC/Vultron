@@ -52,7 +52,11 @@ from vultron.core.models.fault_classes import (
     VULTRON_FAILURE_INTERNAL_PROCESSING_ERROR,
 )
 from vultron.core.models.use_case_result import HandlerResult
-from vultron.errors import VultronProtocolViolationError, VultronWiringError
+from vultron.errors import (
+    VultronProtocolViolationError,
+    VultronValidationError,
+    VultronWiringError,
+)
 from vultron.wire.as2.factories import (
     add_note_to_case_activity,
     create_processing_fault_activity,
@@ -395,19 +399,33 @@ def test_a_protocol_violation_in_the_rebuild_is_dropped(
 
 @pytest.mark.spec("IE-06-004")
 @pytest.mark.usefixtures("outbox_drains")
+@pytest.mark.parametrize(
+    ("error", "last_error"),
+    [
+        # The item's own bad data: extraction rejects it with the reason.
+        (VultronValidationError("extraction failed"), "extraction failed"),
+        # Our own fault leaves the node (BTND-09-004); the pipeline records
+        # no reason, and the item is still kept.
+        (RuntimeError("extraction crashed"), "rejected before dispatch"),
+    ],
+    ids=["refused", "crashed"],
+)
 def test_a_replay_rejected_before_dispatch_is_not_lost(
-    dl: SqliteDataLayer, monkeypatch: pytest.MonkeyPatch
+    dl: SqliteDataLayer,
+    monkeypatch: pytest.MonkeyPatch,
+    error: Exception,
+    last_error: str,
 ) -> None:
-    """Extraction catches its own raise and rejects the item.  The rebuild
-    already released the record, so the rejection is retried and then
-    dead-lettered, not dropped."""
+    """Extraction fails and the item is rejected before dispatch.  The
+    rebuild already released the record, so the rejection is retried and
+    then dead-lettered, not dropped."""
     from vultron.core.behaviors.inbox.nodes import pipeline
 
     _max_attempts(monkeypatch, 2)
     item = _queued_item(dl)
 
     def _extract_raises(*_args: Any, **_kwargs: Any) -> Any:
-        raise RuntimeError("extraction failed")
+        raise error
 
     monkeypatch.setattr(pipeline, "extract_event", _extract_raises)
     dispatcher = _dispatcher(Mock(return_value=HandlerResult.applied()))
@@ -417,7 +435,7 @@ def test_a_replay_rejected_before_dispatch_is_not_lost(
     dispatcher.dispatch.assert_not_called()
     (entry,) = dl.inbox_dead_letter_list()
     assert entry.activity_id == item.id_
-    assert "extraction failed" in entry.last_error
+    assert last_error in entry.last_error
     assert InlineObjectStaging(dl).held(item.id_) is not None
 
 

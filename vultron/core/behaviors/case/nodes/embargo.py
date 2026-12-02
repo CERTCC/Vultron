@@ -62,7 +62,7 @@ from vultron.core.services.embargo_lifecycle.creation import (
     CreationRevision,
 )
 from vultron.enums.roles import CVDRole
-from vultron.errors import VultronError
+from vultron.errors import INTERNAL_FAULTS, VultronError
 from vultron.primitives import same_actor_id
 
 logger = logging.getLogger(__name__)
@@ -326,6 +326,8 @@ class InitializeCreationEmbargoNode(
                 actor_id=self.actor_id,
                 revision=revision,
             )
+        except INTERNAL_FAULTS:
+            raise  # our own fault, never a refusal (BTND-09-004)
         except VultronError as exc:
             self.feedback_message = (
                 f"{self.name}: failed to initialize embargo '{embargo.id_}'"

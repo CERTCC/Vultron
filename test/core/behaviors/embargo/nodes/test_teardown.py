@@ -66,6 +66,7 @@ from vultron.core.states.embargo_register import (
 from vultron.core.states.participant_embargo_consent import (
     EmbargoConsentState,
 )
+from vultron.errors import VultronValidationError
 from vultron.wire.as2.vocab.objects.case_participant import as_CaseParticipant
 
 ACTOR_ID = "https://example.org/actors/vendor"
@@ -1185,12 +1186,12 @@ class TestSendAnnounceEmbargoEventNode:
         assert node.status == py_trees.common.Status.FAILURE
         factory.announce_embargo.assert_not_called()
 
-    def test_returns_failure_when_factory_raises(self):
-        """Node returns FAILURE when the factory call raises an exception."""
+    def test_returns_failure_when_factory_refuses(self):
+        """Node returns FAILURE when the factory refuses the activity."""
         case, _, dl = make_case_with_manager("saee5", em_state=EM.ACTIVE)
         _, embargo = make_case_and_embargo("saee5")
         factory = self._make_factory()
-        factory.announce_embargo.side_effect = RuntimeError("boom")
+        factory.announce_embargo.side_effect = VultronValidationError("boom")
 
         _setup_blackboard_with_factory(dl, factory)
         node = SendAnnounceEmbargoEventNode()
@@ -1206,8 +1207,9 @@ class TestSendAnnounceEmbargoEventNode:
 
         assert node.status == py_trees.common.Status.FAILURE
 
-    def test_returns_success_when_outbox_write_fails(self):
-        """Node returns SUCCESS (best-effort) when factory succeeds but outbox write raises."""
+    @pytest.mark.spec("BTND-09-004")
+    def test_outbox_write_failure_leaves_the_tree(self):
+        """A failed outbox write is a store fault: it escapes, never SUCCESS."""
         case, _, dl = make_case_with_manager("saee6", em_state=EM.ACTIVE)
         _, embargo = make_case_and_embargo("saee6")
         factory = self._make_factory()
@@ -1225,9 +1227,11 @@ class TestSendAnnounceEmbargoEventNode:
         patch_target = (
             "vultron.core.behaviors.embargo.nodes.emit.add_activity_to_outbox"
         )
-        with patch(patch_target, side_effect=RuntimeError("outbox error")):
-            with in_act():
-                bt.tick()
+        with (
+            patch(patch_target, side_effect=RuntimeError("outbox error")),
+            in_act(),
+            pytest.raises(RuntimeError, match="outbox error"),
+        ):
+            bt.tick()
 
-        assert node.status == py_trees.common.Status.SUCCESS
         factory.announce_embargo.assert_called_once()

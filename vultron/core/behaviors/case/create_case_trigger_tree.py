@@ -44,6 +44,7 @@ from vultron.core.models._helpers import authored_times
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_participant import CaseParticipant
 from vultron.enums.roles import CVDRole
+from vultron.errors import INTERNAL_FAULTS, VultronError
 from vultron.primitives import normalise_actor_id
 
 
@@ -195,7 +196,9 @@ class _BuildCreateCaseActivityNode(DataLayerActionWithPorts):
 
         try:
             activity_id, activity_dict = self._activity_builder(case_id)
-        except Exception as exc:  # noqa: BLE001  # ruff-baseline #3768
+        except INTERNAL_FAULTS:
+            raise  # our own fault, never a refusal (BTND-09-004)
+        except VultronError as exc:
             self.feedback_message = (
                 f"CreateCase activity construction failed: {exc}"
             )

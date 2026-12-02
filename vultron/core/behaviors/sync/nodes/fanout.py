@@ -68,6 +68,7 @@ from vultron.core.participants.recipients import (
 from vultron.core.ports.case_persistence import CasePersistence
 from vultron.core.ports.sync_activity import SyncActivityPort
 from vultron.errors import (
+    INTERNAL_FAULTS,
     VultronError,
     VultronUnverifiedLedgerEntryError,
     VultronWiringError,
@@ -297,6 +298,8 @@ class SendLogEntryToEachNode(DataLayerActionWithPorts):
                 held_back = self._pause_and_backfill(
                     entry, self._sync_port, at
                 )
+            except INTERNAL_FAULTS:
+                raise  # our own fault, never a refusal (BTND-09-004)
             except VultronError as exc:
                 self.feedback_message = str(exc)
                 self.logger.exception(

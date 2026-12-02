@@ -56,6 +56,7 @@ from vultron.core.behaviors.report.nodes.develop_fix_conditions import (
 from vultron.core.behaviors.state_write_capable import StateWriteCapable
 from vultron.core.participants.authority import resolve_case_manager_id
 from vultron.core.states.cs import CS_vf
+from vultron.errors import INTERNAL_FAULTS, VultronError
 
 logger = logging.getLogger(__name__)
 
@@ -275,7 +276,9 @@ class _EmitParticipantStatusActivityBase(_EmitSingleActivityBase):
                 self._case_id,
             )
             return Status.SUCCESS
-        except Exception as e:  # noqa: BLE001  # ruff-baseline #3768
+        except INTERNAL_FAULTS:
+            raise  # our own fault, never a refusal (BTND-09-004)
+        except VultronError as e:
             self.logger.error(  # noqa: TRY400  # ruff-baseline #3353
                 "%s: Error emitting participant-status activity: %s",
                 self.name,

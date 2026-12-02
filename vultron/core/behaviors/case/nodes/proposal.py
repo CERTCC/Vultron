@@ -70,7 +70,11 @@ from vultron.core.services.report_case_proposal import (
     case_proposal_from_report,
     used_claims,
 )
-from vultron.errors import VultronError, VultronNotFoundError
+from vultron.errors import (
+    INTERNAL_FAULTS,
+    VultronError,
+    VultronNotFoundError,
+)
 
 #: Blackboard key for the receiver's core ``CaseProposal``, written by
 #: :class:`ConvertReportToCaseProposalNode` and sent by
@@ -179,6 +183,8 @@ class ConvertReportToCaseProposalNode(
                 proposer_case_roles=get_config().actor.default_case_roles,
                 at=self._require_act_instant(),
             )
+        except INTERNAL_FAULTS:
+            raise  # our own fault, never a refusal (BTND-09-004)
         except (VultronError, ValueError) as exc:
             return fail_with_fault(
                 self,
@@ -273,7 +279,9 @@ class ProposeReportCaseToActorNode(_EmitSingleActivityBase):
             )
             # Route through the shared emit seam (OX-14-001, ASK-04-008).
             self._emit_through_seam(activity_id, "")
-        except Exception as exc:  # noqa: BLE001  # ruff-baseline #3768
+        except INTERNAL_FAULTS:
+            raise  # our own fault, never a refusal (BTND-09-004)
+        except VultronError as exc:
             self.feedback_message = f"create_case_proposal failed: {exc}"
             self.logger.warning("%s: %s", self.name, self.feedback_message)
             return Status.FAILURE

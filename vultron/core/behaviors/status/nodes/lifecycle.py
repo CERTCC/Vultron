@@ -41,6 +41,7 @@ from vultron.core.behaviors.status.nodes.threat_termination import (  # noqa: F4
     pxa_embargo_teardown_bt,
     read_pxa_state,
 )
+from vultron.errors import INTERNAL_FAULTS, VultronError
 
 logger = logging.getLogger(__name__)
 
@@ -123,7 +124,9 @@ class EmitCloseCaseNode(_EmitSingleActivityBase):
                 activity_id,
                 case_manager_id,
             )
-        except Exception as e:  # noqa: BLE001  # ruff-baseline #3768
+        except INTERNAL_FAULTS:
+            raise  # our own fault, never a refusal (BTND-09-004)
+        except VultronError as e:
             self.feedback_message = (
                 f"EmitCloseCase: failed to emit close_case: {e}"
             )

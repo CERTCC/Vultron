@@ -49,6 +49,8 @@ from vultron.core.services.case_replica_seeding import (
 )
 from vultron.core.services.genesis_reject_limit import forget_genesis_rejects
 from vultron.errors import (
+    INTERNAL_FAULTS,
+    VultronError,
     VultronNotFoundError,
     VultronValidationError,
 )
@@ -205,7 +207,9 @@ class SeedAnnouncedCaseNode(DataLayerActionWithPorts, StateWriteCapable):
                 self._request.actor_id,
             )
             return Status.SUCCESS
-        except Exception as exc:  # noqa: BLE001  # ruff-baseline #3768
+        except INTERNAL_FAULTS:
+            raise  # our own fault, never a refusal (BTND-09-004)
+        except VultronError as exc:
             self.feedback_message = str(exc)
             self.logger.error(  # noqa: TRY400  # ruff-baseline #3353
                 "%s: failed to seed case '%s': %s",

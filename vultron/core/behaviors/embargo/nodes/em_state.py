@@ -39,6 +39,7 @@ from vultron.core.models._helpers import _as_id
 from vultron.core.ports.case_persistence import CasePersistence
 from vultron.core.states.em import EM, is_em_embargo_active, is_em_exited
 from vultron.errors import (
+    INTERNAL_FAULTS,
     BtNodePreconditionError,
     VultronError,
     VultronInvalidStateTransitionError,
@@ -91,6 +92,8 @@ class ReadEmStateNode(DataLayerConditionWithPorts):
 
         try:
             em_state = case.em_state
+        except INTERNAL_FAULTS:
+            raise  # our own fault, never a refusal (BTND-09-004)
         except ValueError, KeyError, AttributeError, VultronError:
             err = VultronValidationError(
                 f"Case '{self._case_id}' has no derivable EM state."

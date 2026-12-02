@@ -18,6 +18,7 @@
 from unittest.mock import MagicMock, patch
 
 import py_trees
+import pytest
 from py_trees.common import Status
 
 from test.core.behaviors.embargo.nodes.conftest import (
@@ -28,6 +29,7 @@ from test.core.behaviors.embargo.nodes.conftest import (
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.core.behaviors.embargo.nodes.emit import _SendEmbargoActivityBase
 from vultron.core.states.em import EM
+from vultron.errors import VultronValidationError, VultronWiringError
 
 ACTOR_ID = "https://example.org/actors/vendor"
 CASE_ID = "https://example.org/cases/case_emit1"
@@ -43,7 +45,6 @@ def _make_concrete(
         CASE_MANAGER_ACTOR,
     ),
     call_result: tuple[str, str] | Exception = (ACTIVITY_ID, "{}"),
-    outbox_fail_returns: Status = Status.FAILURE,
 ) -> _SendEmbargoActivityBase:
     """Create a minimal concrete subclass for contract testing."""
 
@@ -60,11 +61,6 @@ def _make_concrete(
             if isinstance(call_result, Exception):
                 raise call_result
             return call_result
-
-        def _on_outbox_write_failure(
-            self, _activity_id: str, _exc: Exception
-        ) -> Status:
-            return outbox_fail_returns
 
     return _ConcreteNode(case_id=CASE_ID, name="_ConcreteNode")
 
@@ -142,21 +138,38 @@ class TestSendEmbargoActivityBaseContract:
         assert node.status == Status.SUCCESS
         factory.assert_not_called()
 
-    def test_factory_exception_returns_failure(self):
-        """When _call_factory raises, update() returns FAILURE."""
+    def test_factory_refusal_returns_failure(self):
+        """When _call_factory refuses with a VultronError, update() returns FAILURE."""
         _, _, dl = make_case_with_manager("emit4", em_state=EM.ACTIVE)
         factory = MagicMock()
         _setup_with_factory(dl, factory)
 
-        node = _make_concrete(call_result=RuntimeError("factory boom"))
+        node = _make_concrete(call_result=VultronValidationError("refused"))
         bt = py_trees.trees.BehaviourTree(root=node)
         bt.setup()
         bt.tick()
 
         assert node.status == Status.FAILURE
 
-    def test_outbox_write_failure_delegates_to_hook(self):
-        """When outbox write fails, _on_outbox_write_failure determines the status."""
+    @pytest.mark.spec("BTND-09-004")
+    def test_factory_fault_leaves_the_tree(self):
+        """Any other factory error is our own fault: it escapes update()."""
+        for n, fault in enumerate(
+            (RuntimeError("factory boom"), VultronWiringError("no instant"))
+        ):
+            py_trees.blackboard.Blackboard.storage.clear()
+            _, _, dl = make_case_with_manager(f"emit4{n}", em_state=EM.ACTIVE)
+            _setup_with_factory(dl, MagicMock())
+
+            node = _make_concrete(call_result=fault)
+            bt = py_trees.trees.BehaviourTree(root=node)
+            bt.setup()
+            with pytest.raises(type(fault)):
+                bt.tick()
+
+    @pytest.mark.spec("BTND-09-004")
+    def test_outbox_write_failure_leaves_the_tree(self):
+        """A failed outbox write is a store fault: it escapes update()."""
         _, _, dl = make_case_with_manager("emit5", em_state=EM.ACTIVE)
         factory = MagicMock()
         _setup_with_factory(dl, factory)
@@ -164,18 +177,15 @@ class TestSendEmbargoActivityBaseContract:
         patch_target = (
             "vultron.core.behaviors.embargo.nodes.emit.add_activity_to_outbox"
         )
-        for expected in (Status.SUCCESS, Status.FAILURE):
-            py_trees.blackboard.Blackboard.storage.clear()
-            _setup_with_factory(dl, factory)
+        node = _make_concrete()
+        bt = py_trees.trees.BehaviourTree(root=node)
+        bt.setup()
 
-            node = _make_concrete(outbox_fail_returns=expected)
-            bt = py_trees.trees.BehaviourTree(root=node)
-            bt.setup()
-
-            with patch(patch_target, side_effect=RuntimeError("outbox error")):
-                bt.tick()
-
-            assert node.status == expected
+        with (
+            patch(patch_target, side_effect=RuntimeError("outbox error")),
+            pytest.raises(RuntimeError, match="outbox error"),
+        ):
+            bt.tick()
 
     def test_missing_datalayer_returns_failure(self):
         """FAILURE when blackboard has no datalayer."""

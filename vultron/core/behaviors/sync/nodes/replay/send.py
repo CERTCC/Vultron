@@ -60,6 +60,7 @@ from vultron.core.models.case_ledger_entry import (
 from vultron.core.ports.case_persistence import CasePersistence
 from vultron.core.ports.sync_activity import SyncActivityPort
 from vultron.errors import (
+    INTERNAL_FAULTS,
     VultronError,
     VultronWiringError,
 )
@@ -178,6 +179,8 @@ class SendMissingEntriesNode(DataLayerActionWithPorts):
                     entries=entries,
                 )
             )
+        except INTERNAL_FAULTS:
+            raise  # our own fault, never a refusal (BTND-09-004)
         except VultronError as exc:
             self.feedback_message = str(exc)
             self.logger.exception("%s: embargo gate undecidable", self.name)

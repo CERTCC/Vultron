@@ -24,6 +24,7 @@ from vultron.core.use_cases.received.actor.case_participant_role import (
     OfferCaseParticipantRoleReceivedUseCase,
 )
 from vultron.enums.roles import CVDRole
+from vultron.errors import VultronBTInternalError, VultronValidationError
 from vultron.wire.as2.factories import (
     offer_case_participant_role_activity,
 )
@@ -381,26 +382,43 @@ class TestOfferCaseParticipantRoleReceivedUseCase:
         ]
         assert recipients == [self._TARGET_URI]
 
-    @pytest.mark.spec("HP-01-003")
-    def test_offer_case_participant_role_refused_when_neither_reply_sent(
-        self, make_payload
-    ):
-        """When the target can neither Accept nor Reject, the offer is refused."""
+    def _answer_with(self, make_payload, error: Exception):
+        """Run the offer with a port whose Accept and Reject both raise."""
         dl = self._store(self._TARGET_URI)
         event = make_payload(
             self._make_forward(), receiving_actor_id=self._TARGET_URI, at=dl
         )
 
         trigger = MagicMock()
-        trigger.accept_case_participant_role.side_effect = RuntimeError("down")
-        trigger.reject_case_participant_role.side_effect = RuntimeError("down")
+        trigger.accept_case_participant_role.side_effect = error
+        trigger.reject_case_participant_role.side_effect = error
 
-        result = run_in_act(
-            OfferCaseParticipantRoleReceivedUseCase(
-                dl, event, trigger_activity=trigger
-            )
+        return dl, OfferCaseParticipantRoleReceivedUseCase(
+            dl, event, trigger_activity=trigger
         )
+
+    @pytest.mark.spec("HP-01-003")
+    def test_offer_case_participant_role_refused_when_neither_reply_sent(
+        self, make_payload
+    ):
+        """When the port refuses both Accept and Reject, the offer is refused."""
+        dl, use_case = self._answer_with(
+            make_payload, VultronValidationError("cannot answer")
+        )
+
+        result = run_in_act(use_case)
 
         assert result.disposition is HandlerDisposition.REFUSED
         assert result.reason
+        assert dl.outbox_list() == []
+
+    @pytest.mark.spec("HP-01-003")
+    @pytest.mark.spec("BTND-09-004")
+    def test_a_port_fault_answering_the_offer_raises(self, make_payload):
+        """A port that is down is the receiver's fault, never a refusal."""
+        dl, use_case = self._answer_with(make_payload, RuntimeError("down"))
+
+        with pytest.raises(VultronBTInternalError, match="down"):
+            run_in_act(use_case)
+
         assert dl.outbox_list() == []

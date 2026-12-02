@@ -52,7 +52,7 @@ from vultron.core.use_cases.received.actor.invite import (
     InviteActorToCaseReceivedUseCase,
     RejectInviteActorToCaseReceivedUseCase,
 )
-from vultron.errors import VultronBTInternalError
+from vultron.errors import VultronBTInternalError, VultronValidationError
 from vultron.wire.as2.factories import (
     rm_accept_invite_to_case_activity,
     rm_invite_to_case_activity,
@@ -1915,11 +1915,13 @@ class TestInviteActorUseCases:
         )
 
         sync_port = MagicMock()
-        # The port builds the CASE_MANAGER's own entries, but the Announce
-        # cannot be built: the accept tree logs that and goes on (MV-10-003).
+        # The port builds the CASE_MANAGER's own entries, but refuses to
+        # build the Announce: the accept tree logs that and goes on
+        # (MV-10-003).  A store fault queuing it would fail the act instead
+        # (BTND-09-004).
         trigger_activity = with_ledger_records(MagicMock(), dl)
         trigger_activity.announce_vulnerability_case.side_effect = (
-            RuntimeError("announce unavailable")
+            VultronValidationError("announce unavailable")
         )
         # The full-case Invite is part of the same act, so it must be built
         # for the act to keep its backfill (CLP-07-015).

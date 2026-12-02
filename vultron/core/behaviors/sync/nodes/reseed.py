@@ -79,6 +79,7 @@ from vultron.core.ports.case_persistence import CasePersistence
 from vultron.core.ports.trigger_activity import TriggerActivityPort
 from vultron.core.sync_helpers import sorted_case_ledger_entries
 from vultron.errors import (
+    INTERNAL_FAULTS,
     VultronBTInternalError,
     VultronError,
 )
@@ -245,6 +246,8 @@ class ReseedPeerNode(
             self.withheld = peer_is_withheld(
                 datalayer, case_id=self.case_id, peer_id=self.peer_id
             )
+        except INTERNAL_FAULTS:
+            raise  # our own fault, never a refusal (BTND-09-004)
         except VultronError as exc:
             self.feedback_message = str(exc)
             self.logger.exception("%s: embargo gate undecidable", self.name)
@@ -299,6 +302,8 @@ class ReseedPeerNode(
                     position=position,
                     at=at,
                 )
+        except INTERNAL_FAULTS:
+            raise  # our own fault, never a refusal (BTND-09-004)
         except (VultronError, ValueError) as exc:
             # ValueError: a model's own validation (a pydantic
             # ValidationError) refused the record; this actor's fault too.

@@ -36,6 +36,7 @@ from __future__ import annotations
 import logging
 
 from py_trees.common import Status
+from pydantic import ValidationError
 
 from vultron.core.behaviors.helpers import (
     DataLayerActionWithPorts,
@@ -48,6 +49,7 @@ from vultron.core.behaviors.sync.nodes.ledger_entry_fault import (
     EmitLedgerEntryFaultNode,
 )
 from vultron.core.models._helpers import (
+    DuplicateKeySpellingError,
     _as_id,
     project_wire_snapshot_to_core,
 )
@@ -178,7 +180,10 @@ class ApplyParticipantStatusFromLedgerNode(
             status_obj = ParticipantStatus.model_validate(
                 project_wire_snapshot_to_core(ParticipantStatus, status_data)
             )
-        except Exception as exc:  # noqa: BLE001  # ruff-baseline #3768
+        except (ValidationError, DuplicateKeySpellingError) as exc:
+            # The snapshot is received data: a malformed one is skipped.
+            # Any other error is our own fault and leaves the tree
+            # (BTND-09-004).
             self.logger.warning(
                 "%s: failed to reconstruct ParticipantStatus from"
                 " payload_snapshot for '%s': %s",

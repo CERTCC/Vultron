@@ -1113,12 +1113,15 @@ groups:
     adr:
     - ADR-0223
     verification: >-
-      `test/architecture/test_no_broad_except_outside_bt_update.py` fails on a broad
-      `except` inside a node's `update()` in `vultron/core/behaviors/` unless the
-      node site is still listed in its `_NODE_CATCH_BASELINE` ratchet;
+      `test/architecture/test_no_broad_except_outside_bt_update.py` fails on any
+      broad `except` inside a node's `update()` in `vultron/core/behaviors/`, and on
+      an `update()` that catches `VultronError` without re-raising
+      `INTERNAL_FAULTS` first;
       `test/core/use_cases/received/test_node_internal_error_not_refusal.py` checks
       that a store fault while saving a received note raises
-      `VultronBTInternalError` instead of a refusal.
+      `VultronBTInternalError` instead of a refusal, and each handler area's node
+      tests check that a store or outbox fault inside a node reaches the bridge as
+      an internal error.
     relationships:
     - rel_type: refines
       spec_id: BTND-09-003
