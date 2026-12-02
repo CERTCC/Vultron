@@ -869,7 +869,7 @@ class TestTheGateIsKeyedOnTheProposalNotTheReport:
                 proposal_id=second_proposal_uri,
                 proposer_uri=second_proposer_uri,
                 proposal_dict=proposal.model_dump(
-                    by_alias=True, serialize_as_any=True
+                    mode="json", by_alias=True, serialize_as_any=True
                 ),
                 inline_report=make(
                     VulnerabilityReport,
