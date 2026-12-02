@@ -127,3 +127,23 @@ def test_another_libc_has_no_arena_count(monkeypatch):
 def test_a_limit_below_one_is_refused(limit):
     with pytest.raises(ValueError, match="at least 1"):
         cap_malloc_arenas(limit)
+
+
+class _RefusingLibc:
+    """A glibc whose ``mallopt`` refuses every setting, as it returns 0."""
+
+    @staticmethod
+    def mallopt(param: int, value: int) -> int:
+        return 0
+
+
+def test_a_refused_cap_raises(monkeypatch):
+    monkeypatch.delenv(ARENA_ENV, raising=False)
+    monkeypatch.setattr(
+        malloc_arenas.platform, "libc_ver", lambda: ("glibc", "2.36")
+    )
+    monkeypatch.setattr(
+        malloc_arenas.ctypes, "CDLL", lambda name: _RefusingLibc()
+    )
+    with pytest.raises(OSError, match="refused"):
+        cap_malloc_arenas()
