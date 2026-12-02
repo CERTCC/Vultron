@@ -102,7 +102,7 @@ def _alias_keys(alias: object) -> list[str]:
 
 @cache
 def class_spellings(cls: type[BaseModel]) -> Spellings:
-    """Enumerate the keys the parse edge treats as declared for *cls* (MV-11-001).
+    """Enumerate every key *cls* accepts on input (MV-11-001).
 
     A declared spelling is a field name (both roots validate by name, CS-14-001
     and CS-14-002), the alias the class generates or declares for it, any
@@ -110,17 +110,6 @@ def class_spellings(cls: type[BaseModel]) -> Spellings:
     checked against the derived one rather than refused, ARCH-23-005), and
     ``@context``.  A refusal names the alias ahead of the field name, because
     the alias is the AS2 spelling a sender reads.
-
-    A field the class never serialises (``exclude=True``) has no declared
-    spelling (MV-11-013).  It is local to the process that builds the object,
-    such as ``ParticipantStatus.force_rm_state``, which skips the RM adjacency
-    check (RMB-14-005), so a peer's key for it is decided as any unknown key:
-    a near miss refuses (MV-11-002), anything else is set aside (MV-11-003).
-    Pydantic would still accept such a key; the partition removes it first.
-    ``@context`` is declared in its own right, and the Python name of the
-    field behind it (``context_``, excluded on core, serialised on the wire
-    root) is no wire spelling on either, so the key decides the same way
-    whatever the object's class.
     """
     by_name = bool(
         cls.model_config.get("validate_by_name")
@@ -130,11 +119,7 @@ def class_spellings(cls: type[BaseModel]) -> Spellings:
     preferred: list[str] = []
     fallback: list[str] = []
     for name, info in cls.model_fields.items():
-        if info.exclude:
-            continue
         aliases = _alias_keys(info.validation_alias) + _alias_keys(info.alias)
-        if CONTEXT_KEY in aliases:
-            continue  # ``@context`` is declared above; ``context_`` is not
         spellings = aliases + ([name] if by_name or not aliases else [])
         for spelling in spellings:
             annotations[spelling] = (info.annotation,)

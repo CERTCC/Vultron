@@ -431,15 +431,20 @@ def test_a_received_case_preview_still_needs_its_own_id() -> None:
         )
 
 
+class _KeepsOneFieldLocal(BaseModel):
+    """A class with a field excluded from every dump."""
+
+    shown: str | None = None
+    kept_here: bool = PydanticField(default=False, exclude=True)
+
+
 def test_a_loose_form_sends_no_field_its_full_class_keeps_local() -> None:
-    """``ParticipantStatus.force_rm_state`` is excluded from every dump, so
-    its loose form leaves it out too."""
-    from vultron.core.models.participant_status import ParticipantStatus
+    """A field its full class excludes from every dump stays out of the
+    loose form's dump too."""
+    form = loose_form(_KeepsOneFieldLocal)
+    shown = form.model_validate({"shown": "x", "kept_here": True})
 
-    form = loose_form(ParticipantStatus)
-    shown = form.model_validate({"force_rm_state": True})
-
-    assert "forceRmState" not in shown.model_dump(by_alias=True)
+    assert shown.model_dump(by_alias=True) == {"shown": "x"}
 
 
 def test_a_loose_form_loosens_a_field_its_class_narrows() -> None:

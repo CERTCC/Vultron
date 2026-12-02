@@ -20,7 +20,7 @@ import logging
 import pkgutil
 from collections.abc import Callable, Collection
 from pathlib import Path
-from typing import Any, cast
+from typing import Any
 
 import pytest
 from pydantic import BaseModel
@@ -135,30 +135,6 @@ FOREIGN_KEY_POSITIONS: list[tuple[str, dict[str, Any], str]] = [
 # ``attributedTo`` — see ``test_snake_case_field_name_is_declared`` below.
 NEAR_MISS_POSITIONS: list[tuple[str, dict[str, Any], str, str]] = [
     ("envelope case variant", _envelope(Actor="dup"), "Actor", "actor"),
-    # ``context_`` is the Python name of the field behind ``@context``, so it
-    # is no declared spelling on a core object or an envelope (MV-11-013),
-    # and reads as a separator variant of ``context`` on both.
-    (
-        "envelope context field name",
-        _envelope(context_="https://www.w3.org/ns/activitystreams"),
-        "context_",
-        "context",
-    ),
-    (
-        "inline domain object excluded field name",
-        _with_inline_object(
-            {
-                **INBOUND_CASE_OWNERSHIP,
-                "type": "VulnerabilityCase",
-                "published": PUBLISHED,
-                "id": "https://example.org/cases/1",
-                "name": "a case",
-                "context_": "https://www.w3.org/ns/activitystreams",
-            }
-        ),
-        "context_",
-        "context",
-    ),
     (
         "envelope separator variant",
         _envelope(**{"attributed-to": "z"}),
@@ -221,11 +197,8 @@ def _assert_set_aside_and_reported(
     key: str,
     path: str,
     caplog: pytest.LogCaptureFixture,
-) -> as_TransitiveActivity:
-    """*key* never refuses, never lands on the object, and is logged once.
-
-    Returns the parsed activity, for a caller that checks what it holds.
-    """
+) -> None:
+    """*key* never refuses, never lands on the object, and is logged once."""
     caplog.set_level(logging.INFO)
     activity = parse_activity(body)
 
@@ -246,7 +219,6 @@ def _assert_set_aside_and_reported(
         assert f"'{path}'" in message
     else:
         assert "envelope" in message
-    return cast(as_TransitiveActivity, activity)
 
 
 @pytest.mark.spec("MV-11-001")
@@ -515,94 +487,41 @@ def test_a_former_field_name_is_set_aside_and_reported(
     _assert_set_aside_and_reported(body, key, "object", caplog)
 
 
-@pytest.mark.spec("MV-11-013", "MV-11-003", "RMB-14-005")
+@pytest.mark.spec("MV-11-003", "RMB-14-005")
 @pytest.mark.parametrize(
     "key,value",
     [
         ("forceRmState", True),
         ("force_rm_state", True),
-        # Not a near miss either: the field has no declared spelling to miss.
-        ("ForceRmState", True),
         ("previousRmState", "CLOSED"),
         ("previous_rm_state", "CLOSED"),
     ],
 )
-def test_a_peer_cannot_set_a_participant_status_rm_check_field(
+def test_a_peers_rm_check_key_is_an_unknown_key(
     key: str, value: object, caplog: pytest.LogCaptureFixture
 ) -> None:
-    """A peer's ``forceRmState``/``previousRmState`` is set aside (#6566).
+    """A status carries no RM-check field, so a peer cannot set one (#6566).
 
-    Both fields are local to the process that builds a status and never
-    serialised (``exclude=True``): ``force_rm_state`` skips the RM adjacency
-    check, which only the enumerated bootstrap writes may do (RMB-14-005).
-    A field no peer is sent has no wire spelling, so its key is an ordinary
-    unknown key (MV-11-013): set aside, reported once, and the status reaches
-    core with both fields at their defaults.
+    The RM step is checked by the code that writes a status, from its own
+    arguments (RMB-14-005).  A peer's ``forceRmState`` or
+    ``previousRmState`` names no field, so the parse edge sets it aside and
+    logs it once (MV-11-003), and the status parses exactly as it would
+    without the key.
     """
     body = _with_inline_object(_inline_participant_status(**{key: value}))
 
-    activity = _assert_set_aside_and_reported(body, key, "object", caplog)
+    _assert_set_aside_and_reported(body, key, "object", caplog)
 
-    status = activity.object_
-    assert isinstance(status, ParticipantStatus)
-    assert status.force_rm_state is False
-    assert status.previous_rm_state is None
-
-
-@pytest.mark.spec("MV-11-013")
-def test_no_class_declares_a_field_it_never_serialises() -> None:
-    """No registered class, nor its preview loose form, takes an
-    ``exclude=True`` field from a peer, nor the Python name of the field
-    behind ``@context``.
-
-    Read through ``class_spellings``, the partition's own definition of
-    "declared".  ``@context`` is declared in its own right (MV-11-001), not
-    as a spelling of ``context_``.
-    """
-    from vultron.wire.as2.inline_class import (
-        CONTEXT_KEY,
-        _alias_keys,
-        class_spellings,
+    with_key = parse_activity(body)
+    without_key = parse_activity(
+        _with_inline_object(_inline_participant_status())
     )
-
-    registered = _registered_classes()
-    classes = [*registered, *_loose_forms(registered)]
-    undeclared = {
-        (cls, name, info)
-        for cls in classes
-        for name, info in cls.model_fields.items()
-        if info.exclude or CONTEXT_KEY in _alias_keys(info.validation_alias)
-    }
-    # The two the bug concerned, so an empty set cannot pass vacuously.
-    assert {
-        (ParticipantStatus, name)
-        for name in ("force_rm_state", "previous_rm_state")
-    } <= {(cls, name) for cls, name, _ in undeclared}
-    offenders = [
-        f"{cls.__module__}.{cls.__qualname__}.{name}: {spelling!r}"
-        for cls, name, info in undeclared
-        for spelling in {
-            name,
-            *_alias_keys(info.alias),
-            *_alias_keys(info.validation_alias),
-        }
-        if spelling != CONTEXT_KEY
-        and spelling in class_spellings(cls).annotations
-    ]
-    assert offenders == [], sorted(offenders)
-
-
-def _loose_forms(
-    classes: Collection[type[BaseModel]],
-) -> list[type[BaseModel]]:
-    """The preview loose form of each class in *classes* that has one."""
-    forms: list[type[BaseModel]] = []
-    for cls in classes:
-        try:
-            forms.append(loose_form(cls))
-        except TypeError:  # no loose form (ADR-0217)
-            continue
-    return forms
+    assert isinstance(with_key, as_TransitiveActivity)
+    assert isinstance(without_key, as_TransitiveActivity)
+    status, plain = with_key.object_, without_key.object_
+    assert isinstance(status, ParticipantStatus)
+    assert isinstance(plain, ParticipantStatus)
+    assert status.model_dump() == plain.model_dump()
 
 
 @pytest.mark.spec("MV-11-003", "VM-10-012")

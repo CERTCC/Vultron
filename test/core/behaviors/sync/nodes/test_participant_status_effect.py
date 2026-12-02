@@ -174,6 +174,63 @@ def test_apply_participant_status_roundtrip_preserves_vf_state(
     assert new_status.rm.state == RM.ACCEPTED
 
 
+def _apply_status_entry(bridge, case_actor, participant, **extra) -> str:
+    """Apply one ``ParticipantStatus`` entry carrying *extra* keys; return
+    the status id."""
+    status_id = f"urn:uuid:{uuid.uuid4()}"
+    entry = _make_status_entry(
+        status_id=status_id, participant_id=participant.id_
+    )
+    entry.payload_snapshot["object"].update(extra)
+    result = run_tree(
+        bridge,
+        tree=ApplyParticipantStatusFromLedgerNode(
+            name="ApplyParticipantStatusFromLedger"
+        ),
+        actor_id=PARTICIPANT_ACTOR_ID,
+        activity=_make_event(entry, actor_id=case_actor.id_),
+    )
+    assert result.status == Status.SUCCESS, result.feedback_message
+    return status_id
+
+
+@pytest.mark.spec("SYNC-12-001", "RMB-14-005")
+@pytest.mark.parametrize(
+    "key,value", [("forceRmState", True), ("previousRmState", "RECEIVED")]
+)
+def test_a_peers_rm_check_key_in_a_snapshot_is_any_unknown_key(
+    bridge, datalayer, case_actor, participant, key, value
+):
+    """A replica takes nothing from a peer's RM-check key (#6566).
+
+    The CASE_MANAGER ledgers the received body verbatim, so a key its parse
+    edge set aside is still in the snapshot a replica rebuilds from.  A
+    status carries no RM-check field, so the key can set no RM-check state:
+    the rebuild treats it exactly as a foreign key (``fooBar``), which
+    #6858 owns.
+    """
+    with_key = _apply_status_entry(
+        bridge, case_actor, participant, **{key: value}
+    )
+    with_foreign_key = _apply_status_entry(
+        bridge, case_actor, participant, fooBar=1
+    )
+
+    updated = cast(as_CaseParticipant, datalayer.read(participant.id_))
+    held = {
+        status.id_: status
+        for status in cast(
+            list[ParticipantStatus], updated.participant_statuses
+        )
+    }
+    assert not {"force_rm_state", "previous_rm_state"} & set(
+        ParticipantStatus.model_fields
+    )
+    assert (with_key in held) == (with_foreign_key in held)
+    for status_id in {with_key, with_foreign_key} & set(held):
+        assert held[status_id].rm.state == RM.ACCEPTED
+
+
 @pytest.mark.spec("SYNC-12-001")
 def test_an_entry_targeting_no_status_history_is_skipped(
     bridge, datalayer, case_actor, participant
