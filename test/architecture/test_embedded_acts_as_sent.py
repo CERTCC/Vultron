@@ -702,7 +702,7 @@ def test_a_slot_holding_another_object_is_refused():
     """The slot must hold the very object held: another id is refused."""
     body = delivered_body(_report_carrier())
     carrier = parse_activity(body)
-    held = carrier.object_.model_copy(
+    held = _parsed_in_slot(carrier, ("object",)).model_copy(
         update={"id_": "https://author.example/reports/other"}
     )
     with pytest.raises(VultronValidationError, match="is not"):
@@ -714,7 +714,9 @@ def test_a_held_object_that_differs_from_its_carried_copy_is_refused():
     """A held copy changed since it was carried is not shipped as carried."""
     body = delivered_body(_report_carrier())
     carrier = parse_activity(body)
-    held = carrier.object_.model_copy(update={"name": "changed since"})
+    held = _parsed_in_slot(carrier, ("object",)).model_copy(
+        update={"name": "changed since"}
+    )
     with pytest.raises(VultronValidationError, match="differs"):
         factories.object_as_received(held, body, ("object",))
 
@@ -750,7 +752,9 @@ def test_an_object_changed_after_it_was_made_to_embed_is_never_shipped():
     the carried JSON, which no longer states it."""
     body = delivered_body(_report_carrier())
     carrier = parse_activity(body)
-    held = factories.object_as_received(carrier.object_, body, ("object",))
+    held = factories.object_as_received(
+        _parsed_in_slot(carrier, ("object",)), body, ("object",)
+    )
     held.name = "changed since"
 
     with pytest.raises(ValueError, match="changed after it was made"):
