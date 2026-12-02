@@ -415,6 +415,31 @@ def test_a_document_of_another_category_changes_no_case_data(
     assert case.em_state is EM.ACTIVE
     assert (case.vulnerability_items, case.case_references) == ([], [])
     assert creation_outcomes(caplog) == {}
+    assert conversion_outcomes(caplog) == {}
+
+
+@pytest.mark.spec("CSAF-04-012")
+def test_a_report_with_no_document_logs_no_conversion_outcome(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """With no reading to fill ``caseInputs``, the conversion logs no
+    outcome, though it still converts the report."""
+    receipt = Receipt()
+
+    _created(receipt)
+
+    assert [
+        m
+        for m in caplog.messages
+        if m.startswith("ConvertReportToCaseProposalNode: converted report")
+    ], "the conversion ran and its INFO log was captured"
+    assert conversion_outcomes(caplog) == {}
+    assert not [
+        r
+        for r in caplog.records
+        if r.levelno == logging.WARNING
+        and r.getMessage().startswith("ConvertReportToCaseProposalNode:")
+    ]
 
 
 @pytest.mark.spec("CSAF-02-002")
@@ -1168,12 +1193,15 @@ def test_the_receiver_may_change_its_proposal_before_it_is_sent(
     # report; the owner's later change is its own (CP-01-026).
     assert receipt.proposal_outcomes()["name"] is ClaimOutcome.APPLIED
     assert conversion_outcomes(caplog)["name"] is ClaimOutcome.APPLIED
-    # Run outside a received run: the line names no activity it lacks.
-    assert not [
+    # Run outside a received run: the line names the report and the
+    # proposal, and no activity it lacks.
+    [name] = [
         m
         for m in caplog.messages
-        if m.startswith("ConvertReportToCaseProposalNode:") and "'None'" in m
+        if m.startswith("ConvertReportToCaseProposalNode: applied 'name'")
     ]
+    assert f"on report '{REPORT_ID}', taken by proposal '" in name
+    assert " for activity " not in name and "'None'" not in name
     manager, case = _created_from(receipt.proposal_body())
     assert case.name == "Owner's name"
     assert [item.name for item in _items(manager, case)] == ["Widget overflow"]

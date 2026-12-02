@@ -756,6 +756,10 @@ groups:
       `test/core/use_cases/received/test_case_from_csaf_report.py::test_the_side_that_converts_the_document_logs_what_it_used`
       computes the conversion's outcomes again from the stored report with
       `used_claims` and checks that they match what the receiver logged.
+      Neither would fail on its own if a reader used a stored copy instead, so
+      `test/core/use_cases/received/test_case_from_csaf_report.py::test_a_csaf_report_that_creates_a_case_leaves_no_claims_record`
+      checks that no such copy exists: with nothing else stored, a read of the
+      report is the only source a reader has.
     relationships:
     - rel_type: refines
       spec_id: CSAF-04-014

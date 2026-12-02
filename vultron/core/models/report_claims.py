@@ -21,8 +21,10 @@ a CSAF 2.1 document (CSAF-01-001).  The wire edge reads it (for CSAF,
 the schema verdict, the values the document states, and the fields it could
 not read.  Core stores no copy of a reading: the report stays exactly as
 received (VM-08-002), so a reader that needs the claims reads its attachment
-again (CSAF-04-014, CSAF-04-015).  Receipt and case creation log what was read and what
-became of it (CSAF-04-011, CSAF-04-012).
+again (CSAF-04-014, CSAF-04-015).  Receipt logs what was read
+(CSAF-04-011); the side that turns the document into case inputs, the
+receiver's conversion or else case creation, logs what became of each value
+(CSAF-04-012).
 
 The models name what a value *means* to a case, not where a format keeps it,
 so a reader for another format (CVE JSON, OSV) fills the same types.  Every

@@ -159,7 +159,7 @@ class Receipt:
 
         Nothing stores a reading (CSAF-04-014): the report stays as received
         (VM-08-002), so its attachments are read again, as any later reader
-        would read them.
+        would read them (CSAF-04-015).
         """
         return read_report_attachments(
             self.stored_report().attachment,
@@ -175,7 +175,7 @@ class Receipt:
         """What the receiver's conversion took from the filling document.
 
         Computed again from the stored report and its readings, as any
-        reader would (CSAF-04-014); a value it does not name stays display
+        reader would (CSAF-04-015); a value it does not name stays display
         only.
         """
         return used_claims(self.stored_report(), self.readings())[1]
