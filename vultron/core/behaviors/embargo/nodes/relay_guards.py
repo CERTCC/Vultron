@@ -205,11 +205,13 @@ class ProposedEmbargoIsTheCasesNode(DataLayerConditionWithPorts):
     of its reports (:func:`~vultron.core.services.carried_embargo.embargo_for_case`),
     so a proposal cannot carry, or reuse the id of, another case's embargo.
     An inline copy whose id the store already holds must also hold the held
-    record's terms, its register state aside (:meth:`EmbargoEvent.with_register_state`,
+    record's terms, its register state aside
+    (:meth:`~vultron.core.models.embargo_event.EmbargoEvent.with_register_state`,
     EMB-18-015).  Writes nothing.
 
-    ``FAILURE`` on another case's embargo, or on other terms under a held id.  A bare id the store does not hold
-    is left to the node that reads the terms, which refuses it (EMB-18-003).
+    ``FAILURE`` on another case's embargo, or on other terms under a held id.
+    A bare id the store does not hold is left to the node that reads the
+    terms, which refuses it (EMB-18-003).
     A case this store does not hold is the path stage's to refuse, so it is
     ``SUCCESS`` here.  The case, the embargo id and the inline copy are read
     from ``/case_id``, ``/embargo_id`` and ``/embargo`` (BTND-01-008).
