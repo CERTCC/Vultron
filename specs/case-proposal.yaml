@@ -348,8 +348,8 @@ groups:
       `test_case_inputs_survive_the_parser_and_reach_the_event` in
       `test/core/models/test_case_proposal.py` confirms the edge reads no document,
       and `test_a_case_is_built_from_the_case_inputs_a_proposal_states` in
-      `test/core/use_cases/received/test_case_from_csaf_report.py` that no claims record
-      is written.
+      `test/core/use_cases/received/test_case_from_csaf_report.py` that the
+      CASE_MANAGER logs no outcome of the document.
     relationships:
     - rel_type: refines
       spec_id: CP-01-024

@@ -22,9 +22,9 @@ One mapping, in two halves, serves every side of a report:
 - :func:`case_inputs_from_proposal` is the date step, which judges the
   disclosure date at a reference time (CSAF-03-001, CSAF-03-003);
 - :func:`case_inputs_from_claims` composes the two and names what became of
-  each claimed value (CSAF-04-004);
+  each claimed value, which case creation logs (CSAF-04-012);
 - :func:`proposed_claim_outcomes` names the values the first half used, for
-  the record of a report receiver that carries them on its proposal.
+  a report receiver that carries them on its proposal.
 
 The CASE_MANAGER runs the date step at the instant it creates a case from a
 proposal: on the proposal's ``caseInputs`` when it carries them (CP-01-024),
@@ -129,7 +129,7 @@ class ReportCaseInputs(BaseModel):
     report or Offer states them.  ``outcomes`` names
     each document value this mapping used (``APPLIED``) or set aside for a
     stated one (``OVERRIDDEN``); a value it names nowhere stays display only
-    (CSAF-04-004).  ``filled_from_document`` is ``False`` when the document
+    (CSAF-04-012).  ``filled_from_document`` is ``False`` when the document
     may fill nothing (CSAF-02-002): the stated fields then pass through and
     no outcome is given.
 
@@ -571,16 +571,16 @@ def proposed_claim_outcomes(
 ) -> dict[str, ClaimOutcome]:
     """Name each value :func:`proposed_case_inputs_from_claims` used.
 
-    What a report receiver's own record marks once it has carried the
-    document's values on its proposal as ``caseInputs`` (CSAF-04-004): a
+    What became of the document's values a report receiver carries on its
+    proposal as ``caseInputs`` (CSAF-04-012): a
     value it took is ``APPLIED``, a name or summary *stated* beats is
     ``OVERRIDDEN``.  The earliest ``disclosure_date`` is ``APPLIED`` because
     the proposal carries it, unjudged (CP-01-023); a later one stays display
     only.  Whether that date then sets P or proposes the end, or is set
     aside for the Offer's own ``proposedEmbargo`` or an X or A, is the
     CASE_MANAGER's judgment at case creation, which no receiver can make
-    ahead of it without reading a clock; the receiver's record states what
-    its proposal took.  Reads no clock.  A document of any category but
+    ahead of it without reading a clock; these outcomes state what its
+    proposal took.  Reads no clock.  A document of any category but
     ``csaf_vulnerability_report`` fills nothing, so no outcome is given
     (CSAF-02-002).
     """
@@ -609,7 +609,7 @@ def _claim_outcomes(
     reference_time: datetime,
     eligible: bool,
 ) -> dict[str, ClaimOutcome]:
-    """Name each document value the mapping used or set aside (CSAF-04-004).
+    """Name each document value the mapping used or set aside (CSAF-04-012).
 
     A past ``disclosure_date`` is ``APPLIED``: it sets P.  A future one is
     ``OVERRIDDEN`` by a stated embargo end, ``APPLIED`` when it is the

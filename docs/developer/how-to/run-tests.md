@@ -38,8 +38,11 @@ uv run pytest -n auto --tb=short > /tmp/last-test-run.log 2>&1; rc=$?; tail -5 /
 ```
 
 This runs the unit suite by hand.
-`-n auto` runs the tests on parallel `pytest-xdist` workers, one per CPU the container may use.
+`-n auto` runs the tests on parallel `pytest-xdist` workers, one per CPU the container may use, unless memory or a shared container allows fewer.
 The worker count comes from the container's CPU and memory limits, not from `nproc`, so a worktree slot gets one worker per CPU it is capped at (`SLOT_CPUS`), memory permitting.
+When several agents or sessions share one container, set `VULTRON_AGENTS_PER_CONTAINER` to their number (the default is 1).
+Each run then takes its share: the CPU and memory limits are divided by that number, and 1 GiB of each memory share is kept for the session's own processes.
+On a 6-CPU, 12 GiB container, one, two and three sharers get 6, 3 and 2 workers each.
 Set `PYTEST_XDIST_AUTO_NUM_WORKERS` to choose a different count.
 
 Each slot container sizes its workers from its own limits and cannot see the other slots on the same host.

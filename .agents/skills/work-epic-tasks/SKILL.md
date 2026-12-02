@@ -94,6 +94,13 @@ Write the status file, then run up to the agent cap at once. Per task:
    `pr-ship` prompt says: a decision you cannot make comes back to me as a
    `Question:` block, not a filed Concern (`completeness-doctrine.md`
    § "Ask, Then Finish").
+   Every one of those prompts also states the agent count: start each test
+   command with `export VULTRON_AGENTS_PER_CONTAINER=<cap>;`, and put the
+   same line in the prompt of any sub-agent you spawn. `<cap>` is the run's
+   agent cap, not the number running now: the count is fixed, because a live
+   count races as agents start and stop. Without it each test run sizes its
+   workers to the whole container, and the agents' runs together exceed its
+   memory (#6797; the `run-tests` skill says how a run reads it).
 3. On PR open, spawn a **fresh** agent in the same worktree to run `pr-ship`.
 4. Merge only on `READY-TO-MERGE`, as soon as it arrives. Right before
    merging, check this PR, and only this PR, against current `main` from its

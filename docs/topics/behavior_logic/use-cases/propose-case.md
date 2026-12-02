@@ -40,7 +40,8 @@ The proposal can also state the case's starting content as `caseInputs`: its nam
 In the reference implementation, a report receiver whose report carries a Common Security Advisory Framework (CSAF) Vulnerability Report converts that document into `caseInputs` (CP-01-026).
 The first document of that category fills them, and a name or summary that the report states beats the document's (CSAF-02-001, CSAF-02-003).
 The receiver can change the converted proposal before it sends it, for example to rename the case or drop a vulnerability item.
-The receiver's own record of the document marks each value that the conversion used, and that record is never sent (CSAF-04-004, CSAF-04-005).
+The reference implementation stores no record of what the document claimed beside the report (CSAF-04-014).
+Receipt logs what it read from the document, and the conversion logs which values the proposal applied and which a Vultron field overrode (CSAF-04-011, CSAF-04-012).
 
 The receiver passes the disclosure date along as the document states it, and `caseInputs` has no field that says the vulnerability is public (CP-01-023, CP-01-027).
 The accepting service decides whether the date has passed when it builds the case, and that can be well after the receiver received the report.

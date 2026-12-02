@@ -29,7 +29,8 @@ case, which may be well after this receipt.
 The result is a core object (ARCH-01-001): the receiver may change it before
 its adapter renders and sends it, and nothing here reads a clock or the
 store (ADR-0176).  :func:`used_claims` names the claimed values the
-conversion used, for the receiver's own record (CSAF-04-004).
+conversion used, read again from the report and its readings when a reader
+needs them (CSAF-04-015); nothing stores them (CSAF-04-014).
 """
 
 from collections.abc import Sequence
@@ -129,9 +130,9 @@ def used_claims(
     """The reading the conversion fills ``caseInputs`` from, and its outcomes.
 
     The outcomes of the values :func:`case_proposal_from_report` takes
-    from that reading (CSAF-04-004); ``(None, {})`` when no reading fills
-    case inputs.  Pure, so the receiver can mark its record after the
-    proposal is sent without carrying them across the send.
+    from that reading (CSAF-04-012); ``(None, {})`` when no reading fills
+    case inputs.  Pure, so a reader can compute them again from the stored
+    report at any time (CSAF-04-015).
     """
     reading = filling_reading(readings)
     if reading is None:

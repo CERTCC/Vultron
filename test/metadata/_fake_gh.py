@@ -84,8 +84,11 @@ def main() -> int:
             text=True,
             check=True,
         ).stdout
-    sys.stdout.write(stdout)
+    # stderr first, as gh prints its notices before the reply: a script that
+    # merges the two with `2>&1` then sees the notice ahead of the JSON (#6847).
     sys.stderr.write(stderr)
+    sys.stderr.flush()
+    sys.stdout.write(stdout)
     return code
 
 
