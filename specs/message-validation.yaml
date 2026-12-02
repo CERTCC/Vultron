@@ -802,8 +802,8 @@ groups:
       include each object in a fetched body (AKM-05-007), which `parse_fetched_object`
       in `vultron/adapters/driven/http_object_fetch.py` partitions the same way. A
       declared spelling is a field name, the camelCase alias the class generates for
-      it, an explicit validation alias, or `@context`, for a field the class
-      serialises (MV-11-013).
+      it, an explicit validation alias, or `@context`. Only a field the class
+      serialises has one (MV-11-013).
     rationale: >-
       Without one rule at the parse edge, the result for an unknown key depends on the
       class of its object. A core class with `extra="forbid"` (ARCH-12-003) refuses the
@@ -1084,8 +1084,9 @@ groups:
     statement: >-
       A field that a class never serialises (`exclude=True`) MUST NOT have a declared
       spelling at the parse edge (MV-11-001). An inbound key that spells such a field
-      is thus an unrecognised key, set aside and reported (MV-11-003). `@context` is
-      declared in its own right (MV-11-001), not as a spelling of `CoreObject.context_`.
+      is thus an unrecognised key, set aside and reported (MV-11-003). The key
+      `@context` is declared in its own right (MV-11-001), not as a spelling of
+      `CoreObject.context_`.
     rationale: >-
       An excluded field is local to the process that builds the object: no peer is
       sent it, and it has no JSON-LD term (VM-10-007). A peer that could set one would
