@@ -211,6 +211,9 @@ select = [
     "RET",  # flake8-return
     "G",    # flake8-logging-format
     "PYI",  # flake8-pyi
+    "ANN",  # flake8-annotations
+    "PT",   # flake8-pytest-style
+    "PERF", # perflint
 ]
 # Every entry states what the rule reports and why it is not enforced
 # (IMPLTS-07-019). Tighten by deleting one line — see notes/lint-tooling.md.
@@ -282,6 +285,31 @@ ignore = [
     # narrows types and states invariants; the -O stripping hazard it guards
     # against does not apply to how this project is run.
     "S101",
+    # TEMPORARY (#6854): each line below is deleted by the commit that clears
+    # its findings; none survives this PR.
+    "ANN001",
+    "ANN002",
+    "ANN003",
+    "ANN201",
+    "ANN202",
+    "ANN204",
+    "ANN205",
+    "ANN206",
+    "ANN401",
+    "PT001",
+    "PT006",
+    "PT009",
+    "PT011",
+    "PT012",
+    "PT013",
+    "PT015",
+    "PT017",
+    "PT018",
+    "PT019",
+    "PT022",
+    "PT027",
+    "PERF401",
+    "PERF403",
 ]
 
 [tool.ruff.lint.pycodestyle]
