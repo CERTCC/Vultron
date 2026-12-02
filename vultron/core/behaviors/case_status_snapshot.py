@@ -384,14 +384,13 @@ class EmitCaseStatusUpdateNode(
         # the factory and sealed; its blob is the snapshot, verbatim
         # (VM-08-003, CLP-07-013).  The status is carried inline before it is
         # persisted: it is stored only once the commit succeeds (below).  It
-        # names the received act that caused it, none on a trigger (ADR-0204,
-        # CM-24-023).
+        # names the act it follows in its thread (RF-08-005, CM-24-023).
         _, blob = (
             self._require_trigger_activity_port().record_case_status_added(
                 status=new_status,
                 case_id=self.case_id,
                 actor=self.actor_id,
-                in_reply_to=self._received_request_id(),
+                in_reply_to=self._thread_parent_id(),
                 at=self._require_act_instant(),
             )
         )

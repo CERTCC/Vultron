@@ -236,8 +236,10 @@ def test_the_seating_entry_names_the_owners_invite():
 
 
 @pytest.mark.spec("RF-08-005")
-def test_a_seating_with_no_received_act_names_none():
-    """On the Owner's own direct-invite trigger nothing was received."""
+@pytest.mark.spec("RF-08-006")
+def test_a_seating_that_follows_no_act_names_none():
+    """Nothing was received and nothing committed before it in the run, so
+    the seating starts the thread."""
     s = _scenario([CVDRole.VENDOR], embargo=True, received=None)
 
     (seated,) = _of_type(s, "add_case_participant_to_case")

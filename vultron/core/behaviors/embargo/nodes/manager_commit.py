@@ -46,6 +46,11 @@ from py_trees.common import Status
 from vultron.core.behaviors.case_manager_commit import (
     _CommitCaseManagerActivityBase,
 )
+from vultron.core.behaviors.embargo.copy_commit import (
+    PlannedEmbargoEntry,
+    commit_and_apply_embargo_entries,
+    consent_row_entry,
+)
 from vultron.core.behaviors.embargo.decided_entries import (
     EMBARGO_DECISION_KEY,
     EmbargoDecision,
@@ -57,6 +62,7 @@ from vultron.core.behaviors.embargo.proposal_index import (
 from vultron.core.behaviors.helpers import (
     DataLayerActionWithPorts,
 )
+from vultron.core.behaviors.received_request import ReceivedRequestInputMixin
 from vultron.core.behaviors.state_write_capable import StateWriteCapable
 from vultron.core.models.embargo_apply import ConsentRowChange
 from vultron.core.models.embargo_event import EmbargoEvent
@@ -144,9 +150,9 @@ class CommitEmbargoDecisionNode(
             trigger_activity=self._require_trigger_activity_port(),
             actor_id=cast(str, self.actor_id),
             cause_id=activity_id,
-            # A trigger's own act: no received act to name (ADR-0204,
-            # CM-24-023).
-            in_reply_to=None,
+            # The rows follow the CASE_MANAGER's own act, which started the
+            # thread: each names it (RF-08-005, ADR-0204).
+            in_reply_to=activity_id,
             act_commit=send_and_commit,
             at=self._require_act_instant(),
         )
@@ -189,7 +195,7 @@ class CommitEmbargoProposalNode(CommitEmbargoDecisionNode):
 
 
 class CommitOwnConsentDecisionNode(
-    DataLayerActionWithPorts, StateWriteCapable
+    ReceivedRequestInputMixin, DataLayerActionWithPorts, StateWriteCapable
 ):
     """Commit the CASE_MANAGER's own consent change as its row's entry alone.
 
@@ -205,6 +211,8 @@ class CommitOwnConsentDecisionNode(
     in ``decision_from[EMBARGO_DECISION_KEY]``; the row its act states is
     committed first, then any other row it changes, and only then applied by
     copying (ADR-0124, CLP-07-013), in one transaction (ADR-0146).  The
+    act's own row starts its thread, so it names nothing in ``inReplyTo``;
+    each row after it names the act it follows (RF-08-005).  The
     snapshot of the first ``Update`` is written to ``captured["activity"]``
     when *captured* is given, so the trigger reports the activity it
     committed (TRIG-04-001).  A missing decision, or one whose act carries a
@@ -244,24 +252,43 @@ class CommitOwnConsentDecisionNode(
             )
         return decision.rows
 
+    def _row_entry(
+        self,
+        change: ConsentRowChange,
+        on_commit: Callable[[dict[str, Any]], None],
+    ) -> PlannedEmbargoEntry:
+        """The entry of one row, naming what precedes it when it commits.
+
+        Read at commit time: the act's own row starts the thread and names
+        nothing, and each row after it names that row (RF-08-005).
+        """
+
+        def _commit() -> Any:
+            planned = consent_row_entry(
+                datalayer=cast(CaseOutboxPersistence, self.datalayer),
+                trigger_activity=self._require_trigger_activity_port(),
+                actor_id=cast(str, self.actor_id),
+                case_id=self._case_id,
+                change=change,
+                cause_id=f"own-consent:{self._embargo_id}",
+                in_reply_to=self._thread_parent_id(),
+                on_commit=on_commit,
+                at=self._require_act_instant(),
+            )
+            assert planned.commit is not None  # a row's entry always commits
+            return planned.commit()
+
+        return PlannedEmbargoEntry(change=change, commit=_commit)
+
     def update(self) -> Status:
         if (f := self._require_datalayer_and_actor()) is not None:
             return f
         rows = self._rows()
         committed: list[dict[str, Any]] = []
-        commit_and_apply_decision(
-            datalayer=cast(CaseOutboxPersistence, self.datalayer),
-            decision=EmbargoDecision(
-                case_id=self._case_id, act=None, rows=rows
-            ),
-            trigger_activity=self._require_trigger_activity_port(),
-            actor_id=cast(str, self.actor_id),
-            cause_id=f"own-consent:{self._embargo_id}",
-            # The CASE_MANAGER's own consent, by trigger: no received act to
-            # name (ADR-0204, CM-24-023).
-            in_reply_to=None,
-            on_row_commit=committed.append,
-            at=self._require_act_instant(),
+        commit_and_apply_embargo_entries(
+            cast(CaseOutboxPersistence, self.datalayer),
+            self._case_id,
+            [self._row_entry(row, committed.append) for row in rows],
         )
         if self._captured is not None and committed:
             self._captured["activity"] = committed[0]

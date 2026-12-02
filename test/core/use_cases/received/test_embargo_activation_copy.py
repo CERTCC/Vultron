@@ -660,13 +660,21 @@ def test_a_received_activations_rows_name_the_received_add():
 
 
 @pytest.mark.spec("RF-08-005")
-def test_a_trigger_activations_rows_name_no_cause():
+def test_a_trigger_activations_rows_name_its_own_add():
+    """The CASE_MANAGER's own ``Add`` starts the thread; each carry-over row
+    follows it and names it (ADR-0204)."""
     net = _managing_owner("https://example.org/cases/ac-trigger-causes")
     _manager_revises(net, 30)
     since = _count(net)
 
     _manager_activates(net)
 
+    entries = ledger_entries(net.stores[MANAGER], net.case_id)[since:]
+    (add,) = [
+        e
+        for e in entries
+        if e.semantic_type == EMBARGO_ACTIVATION_SEMANTIC_TYPE
+    ]
     causes = _carry_over_causes(net, since)
     assert causes
-    assert set(causes) == {None}
+    assert set(causes) == {add.payload_snapshot["id"]}

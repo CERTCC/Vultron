@@ -175,14 +175,6 @@ class CommitAndApplyEmbargoActivationNode(
             )
         return event.activity_id
 
-    def _received_add_id(self) -> str | None:
-        """The received ``Add`` the carry-over entries name; ``None`` on a trigger.
-
-        A trigger's own ``Add`` has no received act to name (ADR-0204,
-        CM-24-023).
-        """
-        return None if self._builder is not None else self._cause_id()
-
     def _commit_row(self, change: ConsentRowChange) -> None:
         commit = consent_row_entry(
             datalayer=cast(CaseOutboxPersistence, self.datalayer),
@@ -191,7 +183,9 @@ class CommitAndApplyEmbargoActivationNode(
             case_id=self._act_case_id(),
             change=change,
             cause_id=self._cause_id(),
-            in_reply_to=self._received_add_id(),
+            # The ``Add`` they follow, received or the trigger's own: a later
+            # step names the act it follows (RF-08-005, ADR-0204).
+            in_reply_to=self._cause_id(),
             at=self._require_act_instant(),
         ).commit
         assert commit is not None  # a consent-row entry always commits

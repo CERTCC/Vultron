@@ -8600,31 +8600,34 @@ groups:
     priority: MUST
     kind: project
     statement: >-
-      Every node in this codebase that builds an activity a commit causes (RF-08-005)
-      MUST pass as its `in_reply_to` the received activity read from the
-      `/activity` run key through `ReceivedRequestInputMixin`, or an id the node
-      holds for that same activity, and `None` only for an act with no received
-      cause: one a trigger makes, or a clock decision, which runs with `/activity`
-      hidden.
+      Every node in this codebase that builds a later step of a thread (RF-08-005)
+      MUST pass as its `in_reply_to` the act it follows: the received activity
+      read from the `/activity` run key, or on a run with none the act that
+      started the executing actor's thread in that run, both read through
+      `ReceivedRequestInputMixin._thread_parent_id`, or an id the node holds for
+      the act it follows; it passes `None` only for an act that starts a thread
+      (RF-08-006). A clock decision runs with `/activity` hidden and in a thread
+      of its own.
     rationale: >-
-      The received activity is already on every received run (BT-05-003), and the
-      mixin is the one reader the delegated emits use (CM-24-020), so the cause
+      The received activity is on every received run (BT-05-003), and a run's
+      first commit starts the thread of a run with none, so the act a step follows
       comes from one place, with no per-act parameter (BTND-01-009). A clock
-      decision follows the deadline, not the activity that happened to arrive, so
-      its stage hides the key. Unlike the delegation's `in_reply_to`, which
-      CM-24-021 withholds from a self-asked act, this one is set whenever a
-      received cause exists (ADR-0204).
+      decision follows the deadline, so its stage hides the key. This is not the
+      delegation's `in_reply_to`, which CM-24-021 withholds from a self-asked act
+      (ADR-0204).
     verification: >-
       `test_every_commit_caused_emit_names_its_cause` in
       `test/architecture/test_delegated_act_names_request.py` asserts no core call
       of a commit-caused port method, or of a helper that forwards its cause to one,
-      omits `in_reply_to`, and that each literal `None` is a listed act with no
-      received cause; `test_the_scan_finds_the_known_commit_caused_emits` is its
+      omits `in_reply_to`, and that each literal `None` is a listed thread
+      starter; `test_the_scan_finds_the_known_commit_caused_emits` is its
       positive control, and `test_every_received_request_reader_maps_the_run_key`
       asserts every reader maps `/activity`.
     relationships:
     - rel_type: refines
       spec_id: RF-08-005
+    - rel_type: refines
+      spec_id: RF-08-006
     adr:
     - ADR-0204
 

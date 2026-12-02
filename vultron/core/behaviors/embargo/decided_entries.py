@@ -329,9 +329,9 @@ def commit_and_apply_decision(
     ADR-0151) or when the act has no entry of
     its own (the CASE_MANAGER's policy consent is its row's entry alone).
     *cause_id* names the act each consent-row ``Update`` follows; its id is
-    derived from it and the row (ID-04-004).  *in_reply_to* is the received
-    act that caused the rows, which each names, or ``None`` on a run with no
-    received act (ADR-0204, CM-24-023).  *actor_id* is the executing
+    derived from it and the row (ID-04-004).  *in_reply_to* is the act the
+    rows follow in their thread, which each names, or ``None`` when they
+    start it (RF-08-005, ADR-0204).  *actor_id* is the executing
     CASE_MANAGER, who authors every consent-row entry.  *on_row_commit*,
     when given, is called with each consent-row entry's committed snapshot.
 

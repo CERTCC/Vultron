@@ -322,11 +322,19 @@ class ApplyAdmittedCaseContentNode(
         at = self._require_act_instant()
         if isinstance(record, CaseReference):
             built = port.record_case_reference_added(
-                record, self.case_id, self.actor_id, at=at
+                record,
+                self.case_id,
+                self.actor_id,
+                in_reply_to=self._thread_parent_id(),
+                at=at,
             )
         else:
             built = port.record_vulnerability_item_added(
-                record, self.case_id, self.actor_id, at=at
+                record,
+                self.case_id,
+                self.actor_id,
+                in_reply_to=self._thread_parent_id(),
+                at=at,
             )
         activity_id, blob = built
         commit_emitted_activity(

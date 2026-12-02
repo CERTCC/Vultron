@@ -73,8 +73,8 @@ class BroadcastCaseUpdateNode(
     ``CASE_MANAGER`` may announce canonical case state, and this node authors
     the ``Announce`` as the executing actor. ``create_engage_case_tree``
     places it in the factory's CASE_MANAGER-gated ``manager_effects``.  The
-    ``Announce`` names the received act in ``inReplyTo`` (ADR-0204,
-    CM-24-023).
+    ``Announce`` names the act it follows in its thread in ``inReplyTo``
+    (RF-08-005, CM-24-023).
     """
 
     def __init__(self, case_id: str, name: str | None = None) -> None:
@@ -119,7 +119,7 @@ class BroadcastCaseUpdateNode(
                 self.actor_id,
                 self.trigger_activity_factory,
                 excluded_actor_ids=self.excluded_actor_ids,
-                in_reply_to=self._received_request_id(),
+                in_reply_to=self._thread_parent_id(),
                 at=self._require_act_instant(),
             )
         except VultronError as exc:

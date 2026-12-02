@@ -27,9 +27,9 @@ nothing new and hands back the body the first run sealed (ID-04-004), which
 is what lets the commit boundary recognise the retry as the entry it already
 holds.
 
-Each but the genesis and the demo verb's names, in ``inReplyTo``, the
-received act that caused the change, or nothing on a run with no received
-act (ADR-0204, CM-24-023).
+Each but the genesis and the demo verb's names, in ``inReplyTo``, the act
+the change follows in its thread, or nothing when it starts the thread
+(RF-08-005, ADR-0204).
 
 Each object is carried as the CASE_MANAGER holds it: the participant or status
 the caller has just written.  A replica stores what the entry carries

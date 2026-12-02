@@ -31,7 +31,11 @@ import pytest
 
 from test.support.act_runner import FixedClock, run_in_act, run_tree
 from test.support.future_dates import days_from_now
-from test.support.ledger import committed_semantic_types, fail_commits
+from test.support.ledger import (
+    committed_semantic_types,
+    fail_commits,
+    ledger_entries,
+)
 from test.support.objects import authored_at, make
 from vultron.adapters.driven.clock import SystemClock
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer, crud
@@ -439,7 +443,8 @@ def test_the_managers_own_reject_is_its_update_of_the_row():
     assert entries == [UPDATE_EMBARGO_CONSENT_SEMANTIC_TYPE]
     assert net.queued(MANAGER, to=BYSTANDER, type_="Reject") == []
     assert _row(net, MANAGER, MANAGER, revision_id) is _S.DECLINED
-    # Its own consent by trigger answers no received act (RF-08-005).
+    # Its own consent by trigger starts a thread: its row names nothing
+    # (RF-08-005).
     (own,) = [
         e
         for e in net.stores[MANAGER].list_objects("CaseLedgerEntry")
@@ -759,6 +764,7 @@ def test_a_re_issued_stub_invites_to_the_embargo_in_force(stub_first):
     assert start.state is (_S.INVITED if stub_first else _S.UNINVITED)
 
     at = _later()
+    before = len(ledger_entries(net.stores[MANAGER], net.case_id))
     entries = _new_entries(net, lambda: _accept(net, at=at))
 
     assert net.case(MANAGER).active_embargo_id == revision_id
@@ -769,19 +775,21 @@ def test_a_re_issued_stub_invites_to_the_embargo_in_force(stub_first):
     stub_entry = entries.index("invite_actor_to_case")
     assert entries[stub_entry + 1] == UPDATE_EMBARGO_CONSENT_SEMANTIC_TYPE
     _assert_replica_copies(net, BYSTANDER)
-    # The re-issue follows the CASE_MANAGER's own Accept, by trigger, so
-    # the row names no received cause (RF-08-005, ADR-0204).
+    # The re-issue follows the CASE_MANAGER's own acceptance, by trigger,
+    # so the row names the run's first act, its ``Add`` of the embargo
+    # (RF-08-005).
+    starter, *later = ledger_entries(net.stores[MANAGER], net.case_id)[before:]
     rows = [
         e
-        for e in net.stores[MANAGER].list_objects("CaseLedgerEntry")
-        if getattr(e, "context", None) == net.case_id
-        and getattr(e, "semantic_type", None)
-        == UPDATE_EMBARGO_CONSENT_SEMANTIC_TYPE
+        for e in later
+        if e.semantic_type == UPDATE_EMBARGO_CONSENT_SEMANTIC_TYPE
         and e.payload_snapshot["object"]["attributedTo"] == INVITEE
         and e.payload_snapshot["object"].get("rsvpDeadline") is not None
     ]
     assert rows
-    assert all("inReplyTo" not in e.payload_snapshot for e in rows)
+    assert {e.payload_snapshot.get("inReplyTo") for e in rows} == {
+        starter.payload_snapshot["id"]
+    }
 
 
 @pytest.mark.spec("CM-11-016")

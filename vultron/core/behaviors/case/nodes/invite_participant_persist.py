@@ -208,7 +208,7 @@ class CommitInviteeAcceptEntriesNode(
                 participant=record,
                 status=status,
                 trigger_activity=self._require_trigger_activity_port(),
-                in_reply_to=self._received_request_id(),
+                in_reply_to=self._thread_parent_id(),
                 at=self._require_act_instant(),
             )
         except RuntimeError as exc:

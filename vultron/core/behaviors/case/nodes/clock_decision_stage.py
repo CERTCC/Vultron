@@ -70,6 +70,7 @@ from vultron.core.behaviors.case.nodes.role_gates import (
     create_case_manager_gated_tree,
 )
 from vultron.core.behaviors.node_logger import node_logger
+from vultron.core.behaviors.run_thread import own_run_thread
 
 __all__ = [
     "CLOCK_DECISION_GATE_NAME",
@@ -89,10 +90,12 @@ _RECEIVED_ACTIVITY_KEY = "activity"
 class ClockDecision(py_trees.decorators.Decorator):
     """One clock decision; a refused commit never ends the tree.
 
-    The decision runs with the received activity hidden from it: it decides
-    from the CASE_MANAGER's own clock, never from the activity (CLP-10-025),
-    so nothing it emits names that activity as its cause (RF-08-005,
-    ADR-0204).  ``/activity`` is put back once the decision has ticked.
+    The decision runs with the received activity hidden from it, in a thread
+    of its own: it decides from the CASE_MANAGER's own clock, never from the
+    activity (CLP-10-025), so it starts a thread, and what follows it in the
+    decision names the decision's own act, never that activity (RF-08-005,
+    ADR-0204).  ``/activity`` and the run's thread are put back once the
+    decision has ticked, on every outcome.
 
     ``SUCCESS`` when the decision recorded nothing or committed its entry.
     When the decision fails — typically its commit was refused — the failure
@@ -107,7 +110,8 @@ class ClockDecision(py_trees.decorators.Decorator):
         for alias in saved:
             storage.pop(alias, None)
         try:
-            yield from super().tick()
+            with own_run_thread():
+                yield from super().tick()
         finally:
             restore_keys(storage, saved)
 

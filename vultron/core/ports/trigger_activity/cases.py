@@ -153,8 +153,9 @@ class TriggerCasesPort(Protocol):
         embargo consent is resolved (MV-10-003).  The full case object is
         sent inline so the recipient can seed their local DataLayer.
         *in_reply_to* names the received act the copy follows from, such as
-        the joiner's ``Accept`` or a position statement it answers, or
-        ``None`` on a run with no received act (ADR-0204, CM-24-023).
+        the joiner's ``Accept`` or a position statement it answers, or the
+        act that started the run's thread; ``None`` only when the copy starts
+        it (RF-08-005, ADR-0204).
 
         Returns the activity ID.
         """

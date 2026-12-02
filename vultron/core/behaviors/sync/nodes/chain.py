@@ -39,6 +39,7 @@ from vultron.core.behaviors.helpers import (
     DataLayerActionWithPorts,
     PortInformation,
 )
+from vultron.core.behaviors.run_thread import note_committed_act
 from vultron.core.behaviors.sync.nodes.canonical_entry import (
     _validate_canonical_entry,
 )
@@ -436,6 +437,12 @@ class PersistLogEntryNode(DataLayerActionWithPorts):
             "log_entry_preexisting", default=False
         )
 
+    def _note_thread(self, entry: CaseLedgerEntry) -> None:
+        """Note the committed act: a run's first starts its thread (RF-08-005)."""
+        act_id = entry.payload_snapshot.get("id")
+        if self.actor_id is not None and isinstance(act_id, str) and act_id:
+            note_committed_act(self.actor_id, act_id)
+
     def update(self) -> Status:
         if (f := self._require_datalayer()) is not None:
             return f
@@ -444,6 +451,7 @@ class PersistLogEntryNode(DataLayerActionWithPorts):
         entry = cast(CaseLedgerEntry, self.log_entry)
         preexisting = bool(self.log_entry_preexisting)
         if preexisting:
+            self._note_thread(entry)
             self.logger.info(
                 "%s: log entry already exists for case_id=%s semantic_type=%s "
                 "log_index=%d actor_id=%s",
@@ -471,6 +479,7 @@ class PersistLogEntryNode(DataLayerActionWithPorts):
                 self.actor_id,
             )
             return Status.FAILURE
+        self._note_thread(entry)
         self.logger.info(
             "%s: committed log entry case_id=%s semantic_type=%s log_index=%d actor_id=%s",
             self.name,

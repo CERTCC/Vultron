@@ -26,9 +26,9 @@ verbatim (VM-08-003).
 - :func:`commit_participant_status_added` -- the existing
   ``add_participant_status_to_participant``
 
-Each takes *in_reply_to*, the received act that caused the change, which the
-activity names in ``inReplyTo``; ``None`` on a run with no received act
-(ADR-0204, CM-24-023).
+Each takes *in_reply_to*, the act the change follows in its thread, which the
+activity names in ``inReplyTo``; ``None`` only when the change starts the
+thread (RF-08-005, ADR-0204).
 
 The caller runs inside a CASE_MANAGER-gated tree (BT-17-005); each function
 raises ``RuntimeError`` when the commit does not succeed, so the node fails

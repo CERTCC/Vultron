@@ -1,9 +1,13 @@
 ---
 status: accepted-provisional
+status_override: >-
+  Revision 2 edited in place with the maintainer's approval (Allen D. Householder,
+  Epic #6509 run, issue #6726, 2026-12-02): the causation rule is stated as the
+  email-thread rule.
 date: 2026-11-16
 created: 2026-11-16
-updated: 2026-11-19
-revision: 1
+updated: 2026-12-02
+revision: 2
 deciders: Allen D. Householder
 consulted: >-
   Claude Opus 5.5; ADR-0107, ADR-0124, ADR-0137;
@@ -58,7 +62,12 @@ This is identity only: it opens no fetch surface.
 The CASE_MANAGER publishes each commit as `Add(CaseLedgerEntry, target=<case>/ledger)`, with `context` the case and `inReplyTo` the committed act.
 That `Add` is the positive acknowledgement of the act; there is no separate acknowledgement message, and a refusal stays the refusal notice.
 The `Add` lists nothing in `result`.
-An act that a commit causes names its cause in its own `inReplyTo`, so causation is read from effect to cause, with no ids made in advance and no waiting.
+Acts thread as the messages of an email thread do, so causation is read from effect to cause, with no ids made in advance and no waiting.
+An actor that acts of its own volition starts a new thread: its act carries no `inReplyTo`.
+Every later step of the same process replies in that thread: it names the act it follows in `inReplyTo`.
+That holds for the actor's own next step and for an answer to another actor's act, and whether or not anything was received.
+So an act that a commit causes names the act it follows: the received act the CASE_MANAGER committed, or, on the CASE_MANAGER's own trigger or clock decision, the act that started that run's thread, such as the `Create(VulnerabilityCase)` of a case created by trigger.
+A reader follows a thread as a mail reader does, from any message back to the one that started it.
 
 ### A position statement is a Read of the ledger
 

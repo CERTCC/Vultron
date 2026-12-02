@@ -91,8 +91,8 @@ def broadcast_case_update(
         excluded_actor_ids: Further participants to omit.  The active check
             (CM-10-004) is applied regardless: recipients come from the shared
             selection (CM-10-007).
-        in_reply_to: The received act the update follows from, which the
-            ``Announce`` names (ADR-0204, CM-24-023).
+        in_reply_to: The act the update follows in its thread, which the
+            ``Announce`` names (RF-08-005, CM-24-023).
 
     This used to resolve the announcing identity itself, via a scan for a
     ``Service`` whose ``context`` matched *case_id*, and then enqueue against

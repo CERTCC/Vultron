@@ -16,31 +16,40 @@
 """The received activity a run carries out or follows, read from the blackboard.
 
 A delegated emit in a received tree names the activity the CASE_MANAGER
-received in ``inReplyTo`` (CM-24-020), and so does every act a commit of that
-activity causes (RF-08-005, CM-24-023, ADR-0204).  That activity is the
-``activity`` run key ``BTBridge`` places on every received run (BT-05-003),
-so a node reads it from there instead of taking a per-act constructor
-parameter (BTND-01-009).  :class:`ReceivedRequestInputMixin` is the one
-reader.  A clock decision runs with the key hidden (``ClockDecision``), so
-what it emits names no cause.
+received in ``inReplyTo`` (CM-24-020).  That activity is the ``activity`` run
+key ``BTBridge`` places on every received run (BT-05-003), so a node reads it
+from there instead of taking a per-act constructor parameter (BTND-01-009).
+:class:`ReceivedRequestInputMixin` is the one reader.
+
+Every later step of a process replies in its thread, as in an email thread:
+it names the act it follows (RF-08-005, CM-24-023, ADR-0204).  That act is
+the received activity, or, on a run with none (a trigger, a clock decision),
+the act that started the executing actor's thread in the run
+(:mod:`vultron.core.behaviors.run_thread`).  The mixin reads that too
+(:meth:`ReceivedRequestInputMixin._thread_parent_id`).
 """
 
 from typing import Any
 
 from py_trees.ports import PortInformation
 
+from vultron.core.behaviors.run_thread import thread_starter
+
 
 class ReceivedRequestInputMixin:
     """Read the received activity's id and sender from the ``/activity`` run key.
 
-    The id is the request a delegated emit carries out (CM-24-020) and the
-    cause a commit-caused emit names (CM-24-023).  Mix it in before the
-    node's ports base.  It adds an optional
-    ``activity`` input port remapped to ``/activity`` and reads it in
-    :meth:`initialise`.  Outside a received run the port is empty and both
-    readers return ``None``; the delegated-authorship helper then refuses a
-    distinct asker with no request (CM-24-022), and a commit-caused emit names
-    no cause (RF-08-005).
+    The id is the request a delegated emit carries out (CM-24-020).  Mix it
+    in before the node's ports base.  It adds an optional ``activity`` input
+    port remapped to ``/activity`` and reads it in :meth:`initialise`.
+    Outside a received run the port is empty and both readers return
+    ``None``; the delegated-authorship helper then refuses a distinct asker
+    with no request (CM-24-022).
+
+    A later step of the process names :meth:`_thread_parent_id` instead
+    (CM-24-023): the received activity, else the act that started the
+    executing actor's thread in this run, else ``None``, when the step
+    itself starts the thread (RF-08-005).
     """
 
     # Annotation only: binding a value here would make every class that mixes
@@ -73,6 +82,20 @@ class ReceivedRequestInputMixin:
         """The id of the received activity, or ``None`` outside a received run."""
         value = getattr(self._received, "activity_id", None)
         return value if isinstance(value, str) and value else None
+
+    def _thread_parent_id(self) -> str | None:
+        """The act a later step of the run names in ``inReplyTo`` (RF-08-005).
+
+        The received activity; on a run with none, the act the executing
+        actor committed first in the run, read when called, since the
+        thread starts with that commit; ``None`` when nothing precedes the
+        step, which then starts the thread itself.
+        """
+        received = self._received_request_id()
+        if received is not None:
+            return received
+        actor_id = getattr(self, "actor_id", None)
+        return thread_starter(actor_id) if isinstance(actor_id, str) else None
 
     def _received_sender_id(self) -> str | None:
         """The received activity's sender, or ``None`` outside a received run."""

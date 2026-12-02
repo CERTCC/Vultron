@@ -107,14 +107,14 @@ def test_propose_embargo_updates_case_state_via_bt_path(
 
 @pytest.mark.spec("RF-08-005")
 @pytest.mark.spec("CM-24-023")
-def test_the_case_managers_own_proposal_causes_entries_naming_no_cause(
+@pytest.mark.spec("RF-08-006")
+def test_the_case_managers_own_proposal_starts_the_thread_its_entries_follow(
     finder_actor_and_dl: tuple[as_Service, SqliteDataLayer],
 ) -> None:
-    """A trigger has no received act, so what its commit causes names none.
+    """The CASE_MANAGER's own proposal starts a thread; what follows names it.
 
-    The consent rows and the case-status snapshot that follow the
-    CASE_MANAGER's own proposal carry no ``inReplyTo`` (ADR-0204): an
-    invented cause would point at an act nobody sent.
+    The proposal names nothing, and the consent rows and the case-status
+    snapshot that follow it name it in ``inReplyTo`` (RF-08-005, ADR-0204).
     """
     finder, finder_dl = finder_actor_and_dl
     case = _build_unbound_case_with_case_manager(finder_dl, finder.id_)
@@ -135,18 +135,19 @@ def test_the_case_managers_own_proposal_causes_entries_naming_no_cause(
         )
     )
 
-    caused = [
-        e
-        for e in ledger_entries(finder_dl, case.id_)[before:]
-        if e.semantic_type != EMBARGO_INVITE_SEMANTIC_TYPE
+    new = ledger_entries(finder_dl, case.id_)[before:]
+    (proposal,) = [
+        e for e in new if e.semantic_type == EMBARGO_INVITE_SEMANTIC_TYPE
     ]
+    caused = [e for e in new if e is not proposal]
+    assert "inReplyTo" not in proposal.payload_snapshot
     assert {e.semantic_type for e in caused} >= {
         "add_case_status_to_case",
         "create_embargo_consent",
     }
-    assert [
-        e.semantic_type for e in caused if "inReplyTo" in e.payload_snapshot
-    ] == []
+    assert {e.payload_snapshot.get("inReplyTo") for e in caused} == {
+        proposal.payload_snapshot["id"]
+    }
 
 
 @pytest.mark.spec("EP-09-010")

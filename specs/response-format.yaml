@@ -454,25 +454,29 @@ groups:
     priority: MUST
     kind: protocol
     statement: >-
-      An activity the CASE_MANAGER makes because it committed a received activity
-      MUST name that received activity in `inReplyTo`. Such an activity is one of
-      its own case-file changes that follow the commit, such as the seating
-      `Add(CaseParticipant)`, a status `Add`, a case-status snapshot or a consent
-      row, or a follow-on send such as an `Announce(VulnerabilityCase)` case copy.
-      One with no received cause, made on the CASE_MANAGER's own trigger, at a
-      creation by trigger or for a passed deadline, carries no `inReplyTo`. A
-      report's `Add` names the report's Offer instead (CP-01-007).
+      Every later step of a process, whether an actor's own next step or an answer
+      to another actor's activity, MUST name the activity it follows in
+      `inReplyTo`, as a reply in an email thread does, whether or not anything was
+      received. For the CASE_MANAGER, such a step is one of its own case-file
+      changes that follow a commit, such as the seating `Add(CaseParticipant)`, a
+      status `Add`, a case-status snapshot or a consent row, or a follow-on send
+      such as an `Announce(VulnerabilityCase)` case copy. It names the received
+      activity it committed, or on its own trigger or clock decision, the first
+      activity that run committed, such as the `Create(VulnerabilityCase)` of a
+      case created by trigger. A report's `Add` names the report's Offer instead
+      (CP-01-007).
     rationale: >-
       A commit's `Add(CaseLedgerEntry)` names the act it commits and lists nothing
-      in `result`, so causation is read from effect to cause (ADR-0204). Each
-      follow-on activity names its cause itself, so a reader finds why it exists
-      without ids made in advance. An activity with no received cause names none,
-      because an invented cause would point at an act nobody sent.
+      in `result`, so causation is read from effect to cause (ADR-0204). As in an
+      email thread, each step names the step it follows, so a reader finds why
+      it exists without ids made in advance, and a step with no antecedent
+      starts the thread, because an invented antecedent would point at an act
+      nobody sent.
     verification: >-
       `test/architecture/test_delegated_act_names_request.py` asserts every core
       call that builds such an activity passes an `in_reply_to`, with a stated
-      reason for each with no received cause, and the tests marked `RF-08-005`
-      assert the activity each family names.
+      reason for each thread starter that passes none, and the tests marked
+      `RF-08-005` assert the activity each family names.
     relationships:
     - rel_type: refines
       spec_id: RF-08-001
@@ -481,6 +485,31 @@ groups:
     see_also:
     - spec_id: CP-01-007
       reason: 'the report Offer a report entry names instead'
+    stories:
+    - story_2026_045
+  - id: RF-08-006
+    priority: MUST
+    kind: protocol
+    statement: >-
+      An activity an actor makes of its own volition, which starts a new thread,
+      MUST NOT carry `inReplyTo`.
+    rationale: >-
+      As in an email thread, a message that answers nothing starts the thread
+      (ADR-0204). Naming an antecedent it does not have would point at an act
+      nobody sent, and a reader following the thread back would stop at the
+      wrong act.
+    verification: >-
+      `test/architecture/test_delegated_act_names_request.py` asserts each core
+      site that passes `None` is a listed thread starter with its reason, and the
+      tests marked `RF-08-006` assert that a thread starter, such as the genesis
+      `Create(VulnerabilityCase)` of a case created by trigger, the
+      CASE_MANAGER's own proposal or a clock decision's first act, carries no
+      `inReplyTo`.
+    relationships:
+    - rel_type: refines
+      spec_id: RF-08-005
+    adr:
+    - ADR-0204
     stories:
     - story_2026_045
 - id: RF-09

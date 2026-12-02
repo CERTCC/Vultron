@@ -507,10 +507,11 @@ def test_a_participants_activity_after_the_end_time_ends_the_embargo() -> None:
 
 @pytest.mark.spec("RF-08-005")
 @pytest.mark.spec("CLP-10-025")
-def test_a_clock_decision_in_a_received_run_names_no_cause() -> None:
+@pytest.mark.spec("RF-08-006")
+def test_a_clock_decision_in_a_received_run_starts_its_own_thread() -> None:
     """The end-time termination follows the deadline, not the activity that
-    happened to arrive, so nothing it commits names that activity
-    (ADR-0204): the clock decision runs with ``/activity`` hidden."""
+    happened to arrive (ADR-0204): its first act starts a thread and names
+    nothing, and every later act of the decision names that first act."""
     world = _World(end_time=now_utc() - timedelta(minutes=5))
     before = {e.id_ for e in ledger_entries(world.dl, world.case_id)}
 
@@ -523,9 +524,12 @@ def test_a_clock_decision_in_a_received_run_names_no_cause() -> None:
         and e.payload_snapshot.get("actor") == world.manager.id_
     ]
     assert decided, "the clock decision committed nothing"
-    assert [
-        e.semantic_type for e in decided if "inReplyTo" in e.payload_snapshot
-    ] == []
+    first, *later = decided
+    assert "inReplyTo" not in first.payload_snapshot
+    assert later, "the decision committed only its first act"
+    assert {e.payload_snapshot.get("inReplyTo") for e in later} == {
+        first.payload_snapshot["id"]
+    }
 
 
 @pytest.mark.spec("CLP-10-025")

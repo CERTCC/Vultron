@@ -105,9 +105,8 @@ class CommitParticipantStatusEntriesNode(
     Authority: the receiver must hold ``CVDRole.CASE_MANAGER`` on the case at
     invocation time (CLP-09-001, BT-17-005); otherwise the node fails.
 
-    Each entry names the received act that caused the status in
-    ``inReplyTo``, and nothing on a run with no received act (ADR-0204,
-    CM-24-023).
+    Each entry names the act it follows in its thread in ``inReplyTo``
+    (RF-08-005, CM-24-023).
 
     Per CLP-07-013, CM-23-016, ADR-0124.
     """
@@ -320,7 +319,7 @@ class CommitParticipantStatusEntriesNode(
                 participant=participant,
                 case_id=self._case_id,
                 actor=self.actor_id,
-                in_reply_to=self._received_request_id(),
+                in_reply_to=self._thread_parent_id(),
                 at=self._require_act_instant(),
             )
         )

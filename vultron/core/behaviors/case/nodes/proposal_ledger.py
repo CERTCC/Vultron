@@ -109,9 +109,10 @@ class CommitNativeLedgerEntriesNode(
     the id of the ``Create(VulnerabilityCase)`` the creation built: that
     activity is the genesis entry, delivered and ledgered (CLP-07-011).
 
-    Each entry after the genesis names, in ``inReplyTo``, the act that caused
-    it (ADR-0204, CM-24-023): the received ``Create(CaseProposal)`` on the
-    proposal path, nothing on the trigger path, which has no received act.
+    Each entry after the genesis names, in ``inReplyTo``, the act it follows
+    (RF-08-005, ADR-0204): the received ``Create(CaseProposal)`` on the
+    proposal path, and on the trigger path the genesis
+    ``Create(VulnerabilityCase)``, which starts the run's thread.
     A report's entry names the report's Offer instead (CP-01-007).
     """
 
@@ -196,7 +197,7 @@ class CommitNativeLedgerEntriesNode(
                     embargo=embargo,
                     case_id=case_id,
                     actor=self.actor_id,
-                    in_reply_to=self._received_request_id(),
+                    in_reply_to=self._thread_parent_id(),
                     at=self._require_act_instant(),
                 ),
             )
@@ -348,7 +349,7 @@ class CommitNativeLedgerEntriesNode(
                     participant=created,
                     case_id=case_id,
                     actor=self.actor_id,
-                    in_reply_to=self._received_request_id(),
+                    in_reply_to=self._thread_parent_id(),
                     at=self._require_act_instant(),
                 ),
             )
@@ -362,7 +363,7 @@ class CommitNativeLedgerEntriesNode(
                         participant=participant,
                         case_id=case_id,
                         actor=self.actor_id,
-                        in_reply_to=self._received_request_id(),
+                        in_reply_to=self._thread_parent_id(),
                         at=self._require_act_instant(),
                     ),
                 )
@@ -391,7 +392,7 @@ class CommitNativeLedgerEntriesNode(
                 status=status,
                 case_id=case_id,
                 actor=actor,
-                in_reply_to=self._received_request_id(),
+                in_reply_to=self._thread_parent_id(),
                 at=self._require_act_instant(),
             )
             self._commit_one(
@@ -458,7 +459,7 @@ class CommitNativeLedgerEntriesNode(
                 case,
                 self.actor_id,
                 self._require_act_instant(),
-                in_reply_to=self._received_request_id(),
+                in_reply_to=self._thread_parent_id(),
             ):
                 self._commit_one(case_id, object_id, semantic_type, activity)
             # 4. per record: add_case_participant_to_case, then its later

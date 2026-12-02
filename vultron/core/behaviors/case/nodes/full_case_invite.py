@@ -300,7 +300,7 @@ class EmitInviteActorToFullCaseNode(
             ledger_entry_hash=tail.entry_hash,
             id_=self._invite_id(),
             # The invitee's received Accept it follows from (ADR-0204).
-            in_reply_to=self._received_request_id(),
+            in_reply_to=self._thread_parent_id(),
             at=self._require_act_instant(),
         )
 

@@ -866,8 +866,8 @@ to `Add` with one.
 for both seating paths (stub Invite, case creation). The replica's
 `ApplyAddCaseParticipantToCaseFromLedgerNode` reads the case from the entry's `target`
 and fails an entry whose `target` names no case or another case. Like every
-commit-caused act it names, in `inReplyTo`, the received act that caused it, and none
-on the Owner's own trigger (RF-08-005, CM-24-023, ADR-0204).
+later step of a thread it names, in `inReplyTo`, the act it follows: the received act,
+or on the Owner's own trigger the act that started the run (RF-08-005, ADR-0204).
 
 ---
 

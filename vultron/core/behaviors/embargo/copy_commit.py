@@ -186,10 +186,10 @@ def consent_row_entry(
     (the CASE_MANAGER) when the entry commits.  *cause_id* names the act the
     change follows; an ``Update``'s id derives from it and the row, so a
     re-run commits the entry its first run committed (ID-04-004).
-    *in_reply_to* is the received act that caused the change, which the
-    activity names in ``inReplyTo``; ``None`` on a run with no received act,
-    such as the CASE_MANAGER's own trigger or a clock decision (ADR-0204,
-    CM-24-023).  *sync_port*, when given, fans the entry out to the case's participants;
+    *in_reply_to* is the act the change follows in its thread, which the
+    activity names in ``inReplyTo``; ``None`` only when the change starts the
+    thread (RF-08-005, ADR-0204).  *sync_port*, when given, fans the entry
+    out to the case's participants;
     a node inside a tree that carries one may leave it unset, and the nested
     commit inherits the tree's.  *on_commit*, when given, is called with the
     committed snapshot, so a caller can report the activity it committed.

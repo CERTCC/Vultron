@@ -294,8 +294,9 @@ class TestOwnerDecision:
         (entry,) = _expiries(dl)
         assert _row_actor(entry) == _INVITEE
         assert entry.payload_snapshot["actor"] == _MANAGER
-        # A clock decision follows the deadline, not the owner's received
-        # decision, so it names no cause (RF-08-005, ADR-0204).
+        # The row would continue the expired Invite's thread, never the
+        # owner's received decision's; this ledger records no Invite, so it
+        # names none (RF-08-005).
         assert "inReplyTo" not in entry.payload_snapshot
 
     @pytest.mark.spec("CM-28-015")

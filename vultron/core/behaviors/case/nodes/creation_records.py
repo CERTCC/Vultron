@@ -116,7 +116,8 @@ def creation_contents(
     items first, each list in its order (CLP-07-021, CSAF-03-008,
     CSAF-03-009), as ``(object_id, semantic_type, activity)``, each built
     at *at*, the act's instant (ADR-0176), and naming *in_reply_to*, the
-    received act that caused the creation, if any (ADR-0204, CM-24-023).
+    act the records follow: the received act that caused the creation, or
+    the genesis ``Create`` of a creation by trigger (RF-08-005, ADR-0204).
 
     Raises:
         _EntryNotCommitted: The case lists a record this store cannot read.

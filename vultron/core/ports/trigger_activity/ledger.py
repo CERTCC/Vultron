@@ -45,10 +45,10 @@ class TriggerLedgerRecordsPort(Protocol):
     returns ``(activity_id, activity_blob)``.
 
     Each but the genesis and the demo verb's takes ``in_reply_to``, the act
-    that caused the change, which the activity names in ``inReplyTo``
-    (ADR-0204, CM-24-023): the received activity that caused the change,
-    or ``None`` on a run with no received act, such as the
-    CASE_MANAGER's own trigger, a creation by trigger or a clock decision.
+    the change follows in its thread, which the activity names in
+    ``inReplyTo`` (RF-08-005, ADR-0204): the received activity, or on the
+    CASE_MANAGER's own trigger or clock decision the act that started the
+    run's thread; ``None`` only for a change that starts the thread.
     """
 
     def record_case_created(

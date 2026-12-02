@@ -272,8 +272,8 @@ class ReissueStubInvitesNode(
         ``Update(EmbargoConsent)`` entry after the replacement's, and written
         by copying (ADR-0124, CLP-07-013).  With no embargo in force
         (*embargo_id* ``None``, the re-issue after a termination) no row
-        changes and none is committed.  The row's entry names the received
-        act that caused the re-issue, if any (ADR-0204, CM-24-023).
+        changes and none is committed.  The row's entry names the act
+        the re-issue follows in its thread (RF-08-005, CM-24-023).
         *send_and_commit* queues and
         commits the replacement *activity_id*.
         """
@@ -298,9 +298,8 @@ class ReissueStubInvitesNode(
             trigger_activity=self.trigger_activity_factory,
             actor_id=self.actor_id,
             cause_id=activity_id,
-            # The row names the received act that caused the re-issue, none
-            # on a trigger (ADR-0204, CM-24-023).
-            in_reply_to=self._received_request_id(),
+            # The row names the act the re-issue follows (RF-08-005).
+            in_reply_to=self._thread_parent_id(),
             act_commit=send_and_commit,
             at=self._require_act_instant(),
         )

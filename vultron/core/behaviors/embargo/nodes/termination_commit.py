@@ -155,9 +155,10 @@ class CommitAndApplyEmbargoTerminationNode(
             actor=cast(str, self.actor_id),
             cause=recorded.cause,
             to=to,
-            # The received act whose adoption ended the embargo; none for a
-            # clock decision, which runs with no received act (ADR-0204).
-            in_reply_to=self._received_request_id(),
+            # The received act whose adoption ended the embargo, else the act
+            # that started the run's thread; none when this act starts it, as
+            # a clock decision's does (RF-08-005).
+            in_reply_to=self._thread_parent_id(),
             at=self._require_act_instant(),
         )
 

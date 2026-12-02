@@ -116,10 +116,10 @@ class _SeatInertInviteeBase(
     The record is built and attached through the shared
     ``_create_and_attach_participant`` helper (BTND-05-003); this node
     supplies only the seating policy (roles, birth status, consent row).
-    Its ``Add(CaseParticipant)`` names the received act that caused the
-    seating in ``inReplyTo`` (the Owner's Invite, or the Owner's Accept of a
-    recorded Offer), and nothing on the CASE_MANAGER's own direct-invite
-    trigger (ADR-0204, CM-24-023).
+    Its ``Add(CaseParticipant)`` names the act the seating follows in
+    ``inReplyTo`` (RF-08-005, CM-24-023): the received act (the Owner's
+    Invite, or the Owner's Accept of a recorded Offer), or on the
+    CASE_MANAGER's own direct-invite trigger the act that started the run.
     An invitee that already has a record is decided before anything is
     built (:meth:`_existing_record_outcome`): a re-invite keeps the same
     record (CM-11-015), so the node never resets or re-seats it.
@@ -289,7 +289,7 @@ class _SeatInertInviteeBase(
                 case_id=self.case_id,
                 participant=stored,
                 trigger_activity=self._require_trigger_activity_port(),
-                in_reply_to=self._received_request_id(),
+                in_reply_to=self._thread_parent_id(),
                 at=self._require_act_instant(),
             )
         except RuntimeError as exc:
