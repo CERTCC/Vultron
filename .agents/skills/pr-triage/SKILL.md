@@ -131,8 +131,9 @@ not re-emitted, so `pr-execute` sees only what still stands.
      `gh pr view --json number,title,body,headRefName,headRefOid,baseRefName,files`
 3. Fetch PR metadata: title, body, linked issues, changed files, CI status.
    Record `headRefOid` as `pr_metadata.head_sha` — the commit triage judged.
-   `pr-verify` treats every non-merge commit after it as an execute fix
-   commit.
+   `pr-verify` treats every non-merge commit after it on the branch's own
+   line (`--first-parent`, so not the base's commits a sync merge brings
+   in) as an execute fix commit.
 
 ### Phase 2 — Issue Linkage
 

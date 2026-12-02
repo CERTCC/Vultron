@@ -189,6 +189,22 @@ def test_pr_verify_cites_the_schema_rather_than_restating_it() -> None:
     assert "schema_version ==" not in text, "the reader restates the schema"
 
 
+_FIX_COMMIT_LISTING = re.compile(r"git log --no-merges[^`]*")
+
+
+def test_pr_verify_lists_only_the_branchs_own_fix_commits() -> None:
+    """After a base merge, a plain range also lists the base's commits.
+
+    `docs_refresh.fix_commits_checked` holds only execute's fix commits, so
+    a listing that includes the commits a sync merge brought in reads every
+    one of them as unchecked, and a `docs/` page they changed as a false
+    `STALE-DOCS-LINE`.
+    """
+    listings = _FIX_COMMIT_LISTING.findall(_VERIFY.read_text(encoding="utf-8"))
+    assert listings, "pr-verify lists no fix commits — the pattern went stale"
+    assert [x for x in listings if "--first-parent" not in x] == []
+
+
 # --- both sides run the one check ---------------------------------------------
 
 

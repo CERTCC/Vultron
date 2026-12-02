@@ -239,18 +239,21 @@ not stale relative to execute's fix commits (PD-03-013):
    line or `Docs: pending check-docs-sync` → flag `STALE-DOCS-LINE`.
 2. Read `execute.docs_refresh`. A valid artifact always carries it (Phase 1
    step 2). Steps 3 and 4 compare its contents to the PR.
-3. List execute's fix commits: the non-merge commits after the commit triage
-   judged (`git log --no-merges <triage.pr_metadata.head_sha>..HEAD`),
+3. List execute's fix commits: the non-merge commits on the branch's own
+   line after the commit triage judged
+   (`git log --no-merges --first-parent <triage.pr_metadata.head_sha>..HEAD`),
    excluding every SHA in `docs_refresh.docs_commit_refs`. With no
-   `head_sha` (an older triage artifact), use `origin/<base_ref>..HEAD`;
-   the extra author commits are then answered by the Q1 fallback below.
-   Base-sync merge commits carry the base's changes, not the PR's, so they
-   are not checked. Every listed commit must appear in
-   `docs_refresh.fix_commits_checked`, and the live `Docs:` line must equal
-   `docs_refresh.docs_line`. Otherwise answer `check-docs-sync` Q1 for the
-   unchecked commits yourself: if any of them changes behavior a `docs/` page
-   describes and that page is neither listed on the line nor updated in the
-   diff → flag `STALE-DOCS-LINE`.
+   `head_sha` (an older triage artifact), use
+   `git log --no-merges --first-parent origin/<base_ref>..HEAD`; the extra
+   author commits are then answered by the Q1 fallback below. Base-sync
+   merge commits carry the base's changes, not the PR's, so neither they nor
+   the base commits they bring in are checked: `--first-parent` keeps the
+   base's commits out of the list, which a plain range would include. Every
+   listed commit must appear in `docs_refresh.fix_commits_checked`, and the
+   live `Docs:` line must equal `docs_refresh.docs_line`. Otherwise answer
+   `check-docs-sync` Q1 for the unchecked commits yourself: if any of them
+   changes behavior a `docs/` page describes and that page is neither listed
+   on the line nor updated in the diff → flag `STALE-DOCS-LINE`.
 4. Every page named on an `updated` line must be changed in the PR diff; one
    that is not → flag `STALE-DOCS-LINE`.
 
