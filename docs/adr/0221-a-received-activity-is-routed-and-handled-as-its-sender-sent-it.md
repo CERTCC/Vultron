@@ -71,6 +71,8 @@ Chosen option: "Route the parsed activity, with references resolved in place", b
 4. **A guard that needs the receiver's record reads it by id.**
    A guard that compares a claim with what the receiver holds reads the stored record explicitly.
    It does not rely on the routed activity already being the stored copy.
+   An answer's entitlement is read from the recorded request, as CM-11-017 and the invitee and addressee kinds require, while the answered act's other fields are read as carried.
+   These are one act, so no single source is needed: with the id rule (IE-10-006) and the proof check (SIG-03-006), a carried answered act is either the act its actor signed under that id or refused.
 5. **A deferred activity is replayed by parsing its sealed body again.**
    The record that holds a deferred activity holds its sealed body (IO-03-009).
    The replay parses that body and resolves its references, as a first delivery is resolved.
