@@ -451,7 +451,8 @@ def test_every_participant_holds_one_row_per_register_entry_after_a_join(
 
     case = cast(VulnerabilityCase, dl.read_case(case_id))
     register_ids = [e.id_ for e in case.embargo_register]
-    assert revision.id_ in register_ids and len(register_ids) == 2
+    assert revision.id_ in register_ids
+    assert len(register_ids) == 2
     rows = _rows_by_participant(dl, case_id)
     assert JOINER in case.actor_participant_index
     assert len(rows) >= 3

@@ -182,7 +182,10 @@ class TestVulnerabilityCaseCurrentStatus:
     def test_current_status_raises_when_empty(self):
         c = make(VulnerabilityCase, attributed_to=CASE_OWNER_ID, id_=_CASE_ID)
         c.case_statuses = []
-        with pytest.raises(ValueError):
+        with pytest.raises(
+            ValueError,
+            match="VulnerabilityCase has no materialized CaseStatus",
+        ):
             _ = c.current_status
 
     @pytest.mark.spec("CM-29-001")

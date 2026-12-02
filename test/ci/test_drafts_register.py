@@ -134,7 +134,8 @@ def test_an_entry_missing_or_breaking_a_field_is_refused_at_its_entry(
 ):
     (fault,) = _faults(text)
     assert fault.path == SHOWN
-    assert fault.line == 2 and fault.column is not None, fault
+    assert fault.line == 2, fault
+    assert fault.column is not None, fault
     assert expected in fault.detail
 
 
@@ -153,7 +154,8 @@ def test_a_register_with_no_entries_is_refused(text: str):
 def test_a_yaml_fault_is_named_at_its_position():
     (fault,) = _faults("drafts:\n  - version: draft-1\n   status: [\n")
     assert fault.path == SHOWN
-    assert fault.line is not None and fault.column is not None
+    assert fault.line is not None
+    assert fault.column is not None
     assert "YAML parse error" in fault.detail
 
 
@@ -583,7 +585,8 @@ def test_a_removed_released_entry_fails(repo):
     _released_at_tag(repo)
     _commit_register(repo, _register(_open(1)))
     (fault,) = dr.check_releases(repo)
-    assert "draft-1" in fault and "v2026.11.0" in fault
+    assert "draft-1" in fault
+    assert "v2026.11.0" in fault
 
 
 @pytest.mark.spec("DOCBW-08-003")
@@ -603,7 +606,8 @@ def test_a_new_entry_naming_an_existing_tag_that_never_carried_it_fails(repo):
     git(repo, "tag", "-a", "v2026.10.0", "-m", "earlier release")
     _commit_register(repo, _register(_released(1, "v2026.10.0")))
     (fault,) = dr.check_releases(repo)
-    assert "v2026.10.0" in fault and "does not hold the same entry" in fault
+    assert "v2026.10.0" in fault
+    assert "does not hold the same entry" in fault
 
 
 @pytest.mark.spec("DOCBW-08-003")
@@ -660,7 +664,8 @@ def test_the_review_workflow_runs_the_check_after_the_build():
         for i, step in enumerate(wf_steps)
         if "uv run drafts-register check-releases" in live_text(step)
     )
-    assert build is not None and build < check, "the build fetches the tags"
+    assert build is not None, "the build fetches the tags"
+    assert build < check, "the build fetches the tags"
     assert neutering(wf_steps[check]) == []
 
 
@@ -830,7 +835,8 @@ def test_release_with_a_given_freeze_does_not_predict(clone):
     entry, freeze = dr.release_open_draft(
         clone, FREEZE, predict=_never_predicted
     )
-    assert freeze == FREEZE and entry.release == "v2026.11.1"
+    assert freeze == FREEZE
+    assert entry.release == "v2026.11.1"
 
 
 @pytest.mark.spec("DOCBW-08-041", "DOCBW-08-043", "DOCBW-08-045")

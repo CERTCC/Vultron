@@ -49,7 +49,7 @@ _ZERO = _shift((0, 0), (0, 0))
 
 
 @pytest.mark.parametrize(
-    "shift, expected",
+    ("shift", "expected"),
     [
         (_shift((1, 0), (0, 0)), Band.HARM_FREE),
         (_shift((1, -5), (0, 0)), Band.HARM_FREE),
@@ -152,7 +152,8 @@ def test_marks_go_only_to_harm_free_and_trade_off_moves():
         "nothing": _ZERO,
     }
     advice = advise(shifts, yours=lambda m: m != "fix")
-    assert advice["fix"].top and advice["publish"].top
+    assert advice["fix"].top
+    assert advice["publish"].top
     assert not advice["dominated trade-off"].top
     assert advice["dominated trade-off"].layer == 2
     assert not advice["nothing"].top

@@ -159,7 +159,7 @@ class TestVendorVfStateIsValid:
         assert vendor_vf_state_is_valid([CVDRole.DEPLOYER], vf) is True
 
     @pytest.mark.parametrize(
-        "vf,expected",
+        ("vf", "expected"),
         [
             (CS_vf.vf, False),
             (CS_vf.Vf, True),

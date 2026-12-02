@@ -107,7 +107,8 @@ def test_the_emitter_receives_the_blob_the_adapter_returned_to_core(dl):
     )
 
     sealed = read_sealed_body(dl, activity_id)
-    assert sealed is not None and sealed.body == blob
+    assert sealed is not None
+    assert sealed.body == blob
     delivered_id, delivered_body, recipients = _deliver(dl, activity_id)
     assert delivered_id == activity_id
     assert delivered_body == blob

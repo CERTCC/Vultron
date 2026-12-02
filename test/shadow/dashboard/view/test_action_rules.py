@@ -87,7 +87,8 @@ def test_a_rule_disagreement_and_a_misplaced_rule_are_flagged(standing):
     assert flags.count(view.RESULT_FLAGS[ResultKind.MISPLACED_RULE]) == 2
     assert rows.flagged == 3
     note = view.flagged_note(rows)
-    assert note is not None and note.startswith("3 flagged results")
+    assert note is not None
+    assert note.startswith("3 flagged results")
     assert all(
         str(f).startswith("⚠️")
         for f in flags
@@ -98,7 +99,8 @@ def test_a_rule_disagreement_and_a_misplaced_rule_are_flagged(standing):
 def test_one_flagged_result_reads_in_the_singular(standing):
     rows = _rows(standing, _publish())
     note = view.flagged_note(rows)
-    assert note is not None and note.startswith("1 flagged result:")
+    assert note is not None
+    assert note.startswith("1 flagged result:")
 
 
 def test_no_flagged_result_gives_no_warning(standing):
@@ -173,7 +175,9 @@ def test_the_rows_number_the_authored_table_by_default(standing):
 
 def test_a_rule_outside_the_numbering_table_is_refused(standing):
     comparisons = view.rule_comparisons(standing, [_publish()])
-    with pytest.raises(ValueError):
+    with pytest.raises(
+        ValueError, match="the rule is not one of the numbered table's rules"
+    ):
         view.action_rule_rows(comparisons, _NAMES, [])
 
 

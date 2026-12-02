@@ -316,7 +316,7 @@ class TestInviteeJoinsTheCase:
         """
         state = story_state(*CAST, JOINER, case=mock_case())
 
-        with (
+        with (  # noqa: PT012 - the body runs in the context manager under test
             pytest.raises(DemoFailureError, match="1 demo failure"),
             _join_stubs() as stubs,
         ):

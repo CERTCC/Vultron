@@ -615,7 +615,10 @@ def test_entry_refuses_a_same_addressee_occasion_without_a_distinguisher(
 
 @pytest.mark.spec("MSM-08-011")
 def test_entry_reports_every_undistinguished_sibling():
-    with pytest.raises(ValueError) as caught:
+    with pytest.raises(
+        ValueError,
+        match="ADD_NOTE_TO_CASE: occasion 'first-situation' shares the",
+    ) as caught:
         _entry(occasions=_siblings(None, None))
     assert "'first-situation'" in str(caught.value)
     assert "'second-situation'" in str(caught.value)

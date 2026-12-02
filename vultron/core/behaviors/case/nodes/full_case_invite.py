@@ -285,7 +285,8 @@ class EmitInviteActorToFullCaseNode(_EmitSingleActivityBase):
         return super().update()
 
     def _call_factory(self) -> tuple[str, str]:
-        assert self.datalayer is not None and self.actor_id is not None
+        assert self.datalayer is not None
+        assert self.actor_id is not None
         assert self.trigger_activity_factory is not None
         tail = ledger_tail_position(self.case_id, self.datalayer)
         return self.trigger_activity_factory.invite_actor_to_full_case(
@@ -300,7 +301,8 @@ class EmitInviteActorToFullCaseNode(_EmitSingleActivityBase):
         )
 
     def _record_sent(self, activity_id: str, activity_blob: str) -> None:
-        assert self.datalayer is not None and self.actor_id is not None
+        assert self.datalayer is not None
+        assert self.actor_id is not None
         commit_emitted_activity(
             datalayer=cast(CaseOutboxPersistence, self.datalayer),
             actor_id=self.actor_id,

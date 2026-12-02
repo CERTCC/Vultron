@@ -622,7 +622,8 @@ def test_detect_and_apply_expiry_times_out_the_row_after_its_deadline(
         embargo_id=active_id,
         now=now_utc(),
     )
-    assert before.is_expired is False and before.participant_changes == []
+    assert before.is_expired is False
+    assert before.participant_changes == []
     assert _consents_of(dl, pid) == {active_id: "INVITED", rev_id: "INVITED"}
 
     after = lifecycle.detect_and_apply_expiry(

@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import pytest
+from pydantic import ValidationError
 
 from test.support.objects import with_times
 from vultron.metadata.adr.lifecycle import (
@@ -55,7 +56,7 @@ def _fm(status: str, updated: dt.date, **extra: object) -> AdrFrontmatter:
 
 
 @pytest.mark.parametrize(
-    "age_days, epoch",
+    ("age_days", "epoch"),
     [
         (0, AdrEpoch.PROPOSED),
         (13, AdrEpoch.PROPOSED),
@@ -71,7 +72,7 @@ def test_epoch_boundaries(age_days: int, epoch: AdrEpoch) -> None:
 
 
 @pytest.mark.parametrize(
-    "age_days, epoch",
+    ("age_days", "epoch"),
     [
         (0, AdrEpoch.PROVISIONAL),
         (13, AdrEpoch.PROVISIONAL),
@@ -90,7 +91,7 @@ def test_tested_dependent_ends_epoch_one_whatever_the_date(
 
 
 @pytest.mark.parametrize(
-    "status, age_days, faulty",
+    ("status", "age_days", "faulty"),
     [
         ("proposed", 1, False),
         ("proposed", 14, True),
@@ -111,7 +112,7 @@ def test_status_must_agree_with_epoch(
 
 
 @pytest.mark.parametrize(
-    "status, age_days, tested, behind",
+    ("status", "age_days", "tested", "behind"),
     [
         ("proposed", 13, False, False),
         ("proposed", 14, False, True),
@@ -133,7 +134,7 @@ def test_drift_fault_is_one_sided(
 
 
 @pytest.mark.parametrize(
-    "status, age_days, credited",
+    ("status", "age_days", "credited"),
     [
         ("proposed", 0, True),  # the dependent ended epoch 1
         ("proposed", 14, False),  # the clock ended epoch 1 first
@@ -161,7 +162,7 @@ def test_status_override_lets_disagreement_stand() -> None:
 
 
 def test_lifecycle_fields_are_required() -> None:
-    with pytest.raises(ValueError):
+    with pytest.raises(ValidationError):
         AdrFrontmatter.model_validate(
             with_times(AdrFrontmatter, {"status": "accepted"})
         )
@@ -644,7 +645,7 @@ def test_override_already_on_the_base_does_not_cover_a_move_back() -> None:
 
 @pytest.mark.spec("MS-14-012")
 @pytest.mark.parametrize(
-    "old_status, new_status",
+    ("old_status", "new_status"),
     [
         ("accepted-provisional", "proposed"),
         ("accepted", "accepted-provisional"),
@@ -668,7 +669,7 @@ def test_move_back_with_an_added_or_changed_override_passes(
 
 @pytest.mark.spec("MS-14-029")
 @pytest.mark.parametrize(
-    "retired, extra_fm",
+    ("retired", "extra_fm"),
     [("rejected", ""), ("deprecated", "superseded_by: 0002-y.md\n")],
 )
 def test_a_retired_status_revived_ahead_of_its_epoch_needs_an_override(
@@ -875,7 +876,7 @@ def test_adding_the_named_test_file_needs_the_flip(
 
 @pytest.mark.spec("MS-14-010")
 @pytest.mark.parametrize(
-    "status, extra_fm",
+    ("status", "extra_fm"),
     [
         ("accepted-provisional", ""),
         ("accepted", ""),

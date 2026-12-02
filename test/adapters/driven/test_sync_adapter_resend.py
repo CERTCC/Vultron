@@ -78,4 +78,5 @@ def test_a_delivered_id_is_queued_again_with_its_first_body(dl) -> None:
     assert outcome is ResendOutcome.QUEUED
     assert dl.outbox_list() == [INVITE]
     sealed = read_sealed_body(dl, INVITE)
-    assert sealed is not None and sealed.body == BODY
+    assert sealed is not None
+    assert sealed.body == BODY

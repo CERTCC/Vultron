@@ -878,7 +878,8 @@ def test_a_diverged_replica_converges_after_the_case_managers_reseed(
             ).id_
         ),
     )
-    assert state is not None and state.last_reseeded_at is not None
+    assert state is not None
+    assert state.last_reseeded_at is not None
     assert held_depth(peer_dl, case.id_) == 0
     manager_case = cast(VulnerabilityCase, case_actor_dl.read(case.id_))
     peer_case = cast(VulnerabilityCase, peer_dl.read(case.id_))

@@ -79,7 +79,8 @@ def test_a_signed_add_is_stored_sealed_and_queued():
     [queued] = dl.outbox_list()
     assert dl.read(queued) is not None
     body = sync_activity_adapter.read_sealed_body_dict(dl, queued)
-    assert body is not None and "proof" in body
+    assert body is not None
+    assert "proof" in body
 
 
 @pytest.mark.spec("SYNC-02-001")

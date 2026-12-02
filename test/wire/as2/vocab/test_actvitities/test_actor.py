@@ -89,23 +89,21 @@ class MyTestCase(unittest.TestCase):
             )
 
             # check activity is correct type
-            self.assertIsInstance(_object, as_Activity)
-            self.assertIsInstance(_object, expect_class)
-            self.assertIsInstance(_object, cls)
+            assert isinstance(_object, as_Activity)
+            assert isinstance(_object, expect_class)
+            assert isinstance(_object, cls)
             # check the _object of the activity is a RecommendActor
-            self.assertIsInstance(
-                _object.object_, actor._RecommendActorActivity
-            )
+            assert isinstance(_object.object_, actor._RecommendActorActivity)
             # check the target of the activity is correct instance
-            self.assertEqual(_object.target, _case)
+            assert _object.target == _case
             # check the actor of the activity is correct instance
-            self.assertEqual(_object.actor, _actor)
+            assert _object.actor == _actor
 
             # check json
             _json = _object.to_json()
-            self.assertIn('"object"', _json)
-            self.assertIn('"type"', _json)
-            self.assertIn('"target"', _json)
+            assert '"object"' in _json
+            assert '"type"' in _json
+            assert '"target"' in _json
 
     def _test_base_actor_activity(
         self,
@@ -123,41 +121,41 @@ class MyTestCase(unittest.TestCase):
             _object = make(cls, actor=_actor, object_=_actor, target=_case)
 
             # check activity is correct type
-            self.assertIsInstance(_object, as_Activity)
-            self.assertIsInstance(_object, expect_class)
-            self.assertIsInstance(_object, cls)
+            assert isinstance(_object, as_Activity)
+            assert isinstance(_object, expect_class)
+            assert isinstance(_object, cls)
             # check the _object of the activity is correct instance
-            self.assertEqual(_object.object_, _actor)
+            assert _object.object_ == _actor
             # check the target of the activity is correct instance
-            self.assertEqual(_object.target, _case)
+            assert _object.target == _case
             # check the actor of the activity is correct instance
-            self.assertEqual(_object.actor, _actor)
+            assert _object.actor == _actor
 
             # check json
             _json = _object.to_json()
-            self.assertIn('"object"', _json)
-            self.assertIn('"type"', _json)
-            self.assertIn('"target"', _json)
+            assert '"object"' in _json
+            assert '"type"' in _json
+            assert '"target"' in _json
 
             # check json loads back in correctly
             reloaded = cls.model_validate_json(_json)
 
             # the type should be Reject, not RejectActorRecommendation, etc.
-            self.assertEqual(reloaded.type_, expect_type)
+            assert reloaded.type_ == expect_type
 
             reloaded_object = reloaded.object_
             assert not isinstance(reloaded_object, str)
-            self.assertEqual(reloaded_object.id_, _actor.id_)
-            self.assertIsNotNone(_actor.type_)
-            self.assertIn(reloaded_object.type_, [_actor.type_])
-            self.assertEqual(reloaded_object.name, actor_class.__name__)
+            assert reloaded_object.id_ == _actor.id_
+            assert _actor.type_ is not None
+            assert reloaded_object.type_ in [_actor.type_]
+            assert reloaded_object.name == actor_class.__name__
 
             reloaded_target = reloaded.target
             assert reloaded_target is not None
             assert not isinstance(reloaded_target, str)
-            self.assertEqual(reloaded_target.id_, _case.id_)
-            self.assertEqual(reloaded_target.type_, _case.type_)
-            self.assertEqual(reloaded_target.name, _case.name)
+            assert reloaded_target.id_ == _case.id_
+            assert reloaded_target.type_ == _case.type_
+            assert reloaded_target.name == _case.name
 
 
 if __name__ == "__main__":

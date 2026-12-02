@@ -434,7 +434,7 @@ _VENDOR_ID = "https://example.org/actors/vendor-co"
 @pytest.mark.spec("EMB-14-001")
 @pytest.mark.spec("EMB-13-005")
 @pytest.mark.parametrize(
-    "cause,recorded",
+    ("cause", "recorded"),
     [
         (None, OtherCause()),
         (FixDeployedCause(), FixDeployedCause()),
@@ -508,7 +508,7 @@ def test_an_end_time_request_names_the_end_time_cause() -> None:
 @pytest.mark.spec("EMB-14-001")
 @pytest.mark.spec("EMB-13-005")
 @pytest.mark.parametrize(
-    "cause,carried",
+    ("cause", "carried"),
     [(None, OtherCause()), (FixDeployedCause(), FixDeployedCause())],
 )
 def test_a_participant_ask_carries_the_requested_cause_or_other(

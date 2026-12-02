@@ -184,7 +184,8 @@ def test_a_read_after_a_rolled_back_savepoint_returns_the_row_it_undid(
 
     with dl.transaction():
         assert _content(dl) == "before"
-        with pytest.raises(_Boom):
+        # PT012: the body runs in the context manager under test.
+        with pytest.raises(_Boom):  # noqa: PT012
             with dl.transaction():
                 dl.save(_note("undone"))
                 assert _content(dl) == "undone"

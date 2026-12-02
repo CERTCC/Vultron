@@ -537,7 +537,7 @@ def test_a_case_status_names_the_owner_of_its_history():
 
 
 @pytest.mark.parametrize(
-    "cls,semantic,fields,alias_pairs",
+    ("cls", "semantic", "fields", "alias_pairs"),
     _CASES,
     ids=[c[0].__name__ for c in _CASES],
 )
@@ -556,7 +556,7 @@ def test_named_aliases_resolve_to_correct_base_fields(
 
 
 @pytest.mark.parametrize(
-    "cls,semantic,alias_names",
+    ("cls", "semantic", "alias_names"),
     [
         (
             CreateReportReceivedEvent,
@@ -614,7 +614,7 @@ _STUB_CASES = [
 
 @pytest.mark.spec("CM-11-003")
 @pytest.mark.parametrize(
-    "cls,semantic,fields,slot",
+    ("cls", "semantic", "fields", "slot"),
     _STUB_CASES,
     ids=[c[0].__name__ for c in _STUB_CASES],
 )
@@ -630,7 +630,7 @@ def test_stub_invite_case_id_is_the_id_its_object_names(
 
 @pytest.mark.spec("CM-11-003")
 @pytest.mark.parametrize(
-    "cls,semantic,fields,slot",
+    ("cls", "semantic", "fields", "slot"),
     _STUB_CASES,
     ids=[c[0].__name__ for c in _STUB_CASES],
 )

@@ -30,10 +30,10 @@ class MyTestCase(unittest.TestCase):
         for state in self.model.states:
             result = vep.vep(state)
             # result should always be a list of non-zero length of strings of non-zero length
-            self.assertIsInstance(result, list)
-            self.assertGreater(len(result), 0)
+            assert isinstance(result, list)
+            assert len(result) > 0
             for item in result:
-                self.assertIsInstance(item, vultron.core.scoring.vep.VEP)
+                assert isinstance(item, vultron.core.scoring.vep.VEP)
 
 
 if __name__ == "__main__":

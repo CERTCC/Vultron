@@ -57,7 +57,7 @@ class TestCaseStatusContextField(unittest.TestCase):
     def test_context_non_empty_accepted(self):
         """context with a non-empty string (case ID) is valid."""
         cs = make(as_CaseStatus, context=CASE_ID)
-        self.assertEqual(CASE_ID, cs.context)
+        assert cs.context == CASE_ID
 
     def test_context_empty_string_rejected(self):
         """context must not be an empty string (CS-08-001)."""
@@ -88,12 +88,12 @@ class TestParticipantStatusTrackingIdsField(unittest.TestCase):
         ps = make(
             as_ParticipantStatus, attributed_to=ACTOR_ID, context=CASE_ID
         )
-        self.assertEqual([], ps.tracking_ids)
+        assert ps.tracking_ids == []
 
     def test_an_entry_without_a_tracker_is_accepted(self):
         """``tracker`` is optional (CM-35-001)."""
         (entry,) = self._status({"value": "TICKET-123"}).tracking_ids
-        self.assertEqual(("TICKET-123", None), (entry.value, entry.tracker))
+        assert (entry.value, entry.tracker) == ("TICKET-123", None)
 
     def test_a_blank_value_or_tracker_is_rejected(self):
         """Neither field may be empty or whitespace-only (CS-08-001)."""
@@ -145,7 +145,7 @@ class TestAs2RoundTripPreservesPublished(unittest.TestCase):
                 as_CaseStatus, core.model_dump(by_alias=True, mode="json")
             )
         )
-        self.assertEqual(self._FIXED_TIME, rebuilt.published)
+        assert rebuilt.published == self._FIXED_TIME
 
 
 class TestCoerceUnknownEnumNames(unittest.TestCase):
@@ -235,7 +235,7 @@ class TestAs2RoundTripPreservesFields(unittest.TestCase):
                 core.model_dump(by_alias=True, mode="json"),
             )
         )
-        self.assertEqual(self._FIXED_TIME, rebuilt.published)
+        assert rebuilt.published == self._FIXED_TIME
 
     def test_as2_round_trip_preserves_cvd_role(self):
         expected_roles = [CVDRole.REPORTER, CVDRole.VENDOR]
@@ -251,7 +251,7 @@ class TestAs2RoundTripPreservesFields(unittest.TestCase):
                 core.model_dump(by_alias=True, mode="json"),
             )
         )
-        self.assertEqual(expected_roles, rebuilt.cvd_role)
+        assert expected_roles == rebuilt.cvd_role
 
 
 class TestRetiredVfdKeyRejection(unittest.TestCase):
@@ -299,7 +299,7 @@ class TestRetiredVfdKeyRejection(unittest.TestCase):
             context=CASE_ID,
             attributed_to=ACTOR_ID,
         )
-        self.assertEqual(CASE_ID, ps.context)
+        assert ps.context == CASE_ID
 
 
 if __name__ == "__main__":

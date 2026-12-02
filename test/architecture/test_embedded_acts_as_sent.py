@@ -618,9 +618,12 @@ def test_every_object_embedding_factory_is_classified():
         set(_OWN_OBJECT_FACTORIES),
         set(_NOT_YET_AS_CARRIED),
     )
-    assert not set.intersection(*tables[:2]) and not (
-        (tables[0] | tables[1]) & tables[2]
-    ), "a factory is in more than one table"
+    assert not set.intersection(*tables[:2]), (
+        "a factory is in more than one table"
+    )
+    assert not ((tables[0] | tables[1]) & tables[2]), (
+        "a factory is in more than one table"
+    )
     discovered = _object_factories()
     classified = set().union(*tables)
     assert discovered == classified, (

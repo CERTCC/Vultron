@@ -291,7 +291,9 @@ class TestDemoGate:
         """
         ran = []
         with demo_gate("precondition"):
-            assert False, "gate fails here"  # noqa: B011
+            # A demo precondition fails as an AssertionError; pytest.fail()
+            # raises a BaseException the gate does not catch.
+            raise AssertionError("gate fails here")
             ran.append("dependent step ran")  # unreachable
         assert ran == [], "dependent step must not have run when gate failed"
 

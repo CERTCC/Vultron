@@ -32,20 +32,20 @@ class MyTestCase(unittest.TestCase):
             node.bb = MockActorState()
 
             node.bb.q_rm = rm_state
-            self.assertEqual(rm_state, node.bb.q_rm)
+            assert rm_state == node.bb.q_rm
 
             node.tick()
 
             if rm_state in allowed:
                 # if the transition is allowed, the node should succeed
-                self.assertEqual(NodeStatus.SUCCESS, node.status)
+                assert node.status == NodeStatus.SUCCESS
                 # and the state should change to the target
-                self.assertEqual(node.bb.q_rm, target)
+                assert node.bb.q_rm == target
             else:
                 # if the transition is not allowed, the node should fail
-                self.assertEqual(NodeStatus.FAILURE, node.status)
+                assert node.status == NodeStatus.FAILURE
                 # and the state should not change
-                self.assertEqual(node.bb.q_rm, rm_state)
+                assert node.bb.q_rm == rm_state
 
     def test_q_rm_to_R(self):
         self._test_generic_transition(

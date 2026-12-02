@@ -181,4 +181,5 @@ def test_the_authored_table_holds_one_row_for_each_carried_over_rule():
 def test_a_pattern_with_other_parts_shows_them_beside_its_cs_part():
     rows = _rows(built_fragments()[AUTHORED_TABLE])
     (first, *_) = rows
-    assert first[1].startswith("$") and "<br/>EM ACTIVE, REVISE" in first[1]
+    assert first[1].startswith("$")
+    assert "<br/>EM ACTIVE, REVISE" in first[1]

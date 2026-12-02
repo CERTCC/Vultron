@@ -300,9 +300,8 @@ def test_ownership_accept_from_non_transferee_is_refused(
     )
 
     assert result.disposition is HandlerDisposition.REFUSED
-    assert (
-        result.reason is not None and "is not the transferee" in result.reason
-    )
+    assert result.reason is not None
+    assert "is not the transferee" in result.reason
     assert _reload_case(cm_store, owned_case.id_).attributed_to == _OWNER_ID
     # No ledger commit and nothing sent for the refused Accept.
     assert list(cm_store.list_objects("CaseLedgerEntry")) == entries_before
@@ -329,9 +328,8 @@ def test_ownership_reject_from_non_transferee_is_refused(
     )
 
     assert result.disposition is HandlerDisposition.REFUSED
-    assert (
-        result.reason is not None and "is not the transferee" in result.reason
-    )
+    assert result.reason is not None
+    assert "is not the transferee" in result.reason
     # No ledger commit and nothing sent for the refused Reject: the Offer
     # stays open.
     assert cm_store.outbox_list() == outbox_before
@@ -1387,7 +1385,7 @@ def test_embargo_reject_from_a_non_invitee_is_refused(
 @pytest.mark.spec("EP-09-005")
 @pytest.mark.spec("HP-01-006")
 @pytest.mark.parametrize(
-    "factory, use_case",
+    ("factory", "use_case"),
     [
         (seeded_activation, ActivateEmbargoOnCaseReceivedUseCase),
         (
@@ -1689,7 +1687,7 @@ def test_report_addition_by_a_closed_owner_is_refused(
 @pytest.mark.spec("CM-23-018")
 @pytest.mark.spec("EP-09-005")
 @pytest.mark.parametrize(
-    "factory, use_case",
+    ("factory", "use_case"),
     [
         (seeded_activation, ActivateEmbargoOnCaseReceivedUseCase),
         (

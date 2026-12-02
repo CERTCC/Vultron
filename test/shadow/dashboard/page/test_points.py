@@ -140,7 +140,8 @@ def test_the_state_maps_and_band_legends_follow_the_picked_point(
         log_index,
     )
     standing = analysis.standing
-    assert standing is not None and standing.case is not None
+    assert standing is not None
+    assert standing.case is not None
     participants = minimap.participant_minimaps(
         standing.participants, analysis.actor_names
     )

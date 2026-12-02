@@ -91,7 +91,7 @@ _CASE_ACTOR_PARTICIPANT_ID = f"{_CASE_ID}/participants/case-actor"
 _VENDOR_PARTICIPANT_ID = f"{_CASE_ID}/participants/vendor"
 
 
-@pytest.fixture()
+@pytest.fixture
 def dl():
     return SqliteDataLayer(
         "sqlite:///:memory:",
@@ -99,7 +99,7 @@ def dl():
     )
 
 
-@pytest.fixture()
+@pytest.fixture
 def case():
     return make(
         as_VulnerabilityCase,
@@ -119,7 +119,7 @@ def _owned(case: as_VulnerabilityCase) -> as_VulnerabilityCase:
     )
 
 
-@pytest.fixture()
+@pytest.fixture
 def case_actor():
     return make(
         VultronService,
@@ -153,7 +153,7 @@ def _anchor_expected_authority(
     )
 
 
-@pytest.fixture()
+@pytest.fixture
 def announce_activity(case, case_actor):
     return announce_vulnerability_case_activity(
         case,
@@ -164,7 +164,7 @@ def announce_activity(case, case_actor):
     )
 
 
-@pytest.fixture()
+@pytest.fixture
 def event(make_payload, announce_activity):
     return make_payload(announce_activity)
 
@@ -638,7 +638,7 @@ class TestAnnounceDrainsPreGenesisBuffer:
     seed's delivery (SYNC-15-005, SYNC-14-009, ADR-0135).
     """
 
-    @pytest.fixture()
+    @pytest.fixture
     def case_with_actor(self):
         """A case whose attributed_to yields a deterministic genesis hash.
 
@@ -761,7 +761,7 @@ class TestAnnounceStoresEmbeddedParticipants:
     would then fail with participant-not-found on the Announce path.
     """
 
-    @pytest.fixture()
+    @pytest.fixture
     def dl(self):
         """DataLayer with an invite trust anchor naming _CASE_ACTOR_ID.
 
@@ -778,7 +778,7 @@ class TestAnnounceStoresEmbeddedParticipants:
         _anchor_expected_authority(_dl)
         return _dl
 
-    @pytest.fixture()
+    @pytest.fixture
     def case_with_participants(self):
         """as_VulnerabilityCase with two embedded participants (inline objects)."""
         case_actor_p = make(
@@ -809,7 +809,7 @@ class TestAnnounceStoresEmbeddedParticipants:
         )
         return case, case_actor_p, vendor_p
 
-    @pytest.fixture()
+    @pytest.fixture
     def announce_with_participants_event(
         self, make_payload, case_with_participants
     ):
@@ -1042,7 +1042,8 @@ class TestFirstSeedStatesLedgerPosition:
 
         assert result.disposition is HandlerDisposition.APPLIED
         stored = dl.read(_CASE_ID)
-        assert stored is not None and stored.ledger_position == ahead
+        assert stored is not None
+        assert stored.ledger_position == ahead
         # The replacement asks for what it lacks (SYNC-16-007): its chain
         # stores no entry, so it states the empty chain's position, naming
         # the copy's Announce, beside the first seed's statement

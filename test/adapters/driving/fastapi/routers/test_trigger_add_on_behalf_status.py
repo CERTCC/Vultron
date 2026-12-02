@@ -61,7 +61,7 @@ _FLUSH = "vultron.adapters.driving.fastapi.trigger_runner.outbox_handler"
 
 
 @pytest.fixture(autouse=True)
-def _no_outbox_delivery():
+def no_outbox_delivery():
     with patch(_FLUSH, new_callable=AsyncMock) as flush:
         yield flush
 
@@ -222,15 +222,19 @@ def test_v_to_V_on_behalf_of_a_vendor(client, dl, actor, managed_case):
     assert resp.status_code == status.HTTP_202_ACCEPTED, resp.text
     body = resp.json()
     assert set(body) == {"activity_id", "status_id"}
-    assert body["activity_id"] and body["status_id"]
+    assert body["activity_id"]
+    assert body["status_id"]
     stored = _stored_status(dl, body["status_id"])
-    assert stored.vf is not None and stored.vf.state == CS_vf.Vf
-    assert stored.rm is not None and stored.rm.state == RM.RECEIVED
+    assert stored.vf is not None
+    assert stored.vf.state == CS_vf.Vf
+    assert stored.rm is not None
+    assert stored.rm.state == RM.RECEIVED
     participant = _participant_for(dl, managed_case.id_, _VENDOR_ID)
     assert participant.has_role(CVDRole.VENDOR)
     assert len(participant.participant_statuses) == 1
     last = participant.participant_statuses[-1]
-    assert last.vf is not None and last.vf.state == CS_vf.vf
+    assert last.vf is not None
+    assert last.vf.state == CS_vf.vf
     assert _roster(dl, managed_case.id_) == roster_before
 
 
@@ -241,7 +245,7 @@ def test_v_to_V_on_behalf_of_a_vendor(client, dl, actor, managed_case):
     ids=["v-to-V", "d-to-D"],
 )
 def test_on_behalf_for_a_non_participant_is_refused(
-    client, dl, actor, managed_case, _no_outbox_delivery, target, dimension
+    client, dl, actor, managed_case, no_outbox_delivery, target, dimension
 ):
     """A status update is never a way into a case: refused, nothing created."""
     if target == _DEPLOYER_ID:
@@ -266,13 +270,13 @@ def test_on_behalf_for_a_non_participant_is_refused(
     assert "PRM-06-006" in detail["message"]
     assert _roster(dl, managed_case.id_) == roster_before
     assert set(dl.outbox_list()) == outbox_before
-    _no_outbox_delivery.assert_not_awaited()
+    no_outbox_delivery.assert_not_awaited()
 
 
 @pytest.mark.spec("TRIG-07-001")
 @pytest.mark.spec("PCR-08-001")
 def test_v_to_V_queues_the_activity_to_the_case_manager_and_flushes(
-    client, dl, actor, managed_case, _no_outbox_delivery
+    client, dl, actor, managed_case, no_outbox_delivery
 ):
     _add_inert_vendor(dl, managed_case)
     before = set(dl.outbox_list())
@@ -289,8 +293,8 @@ def test_v_to_V_queues_the_activity_to_the_case_manager_and_flushes(
     new_ids = set(dl.outbox_list()) - before
     assert new_ids == {resp.json()["activity_id"]}
     assert actor.id_ in recipient_ids(dl.read(next(iter(new_ids))))
-    _no_outbox_delivery.assert_awaited_once()
-    assert _no_outbox_delivery.await_args.args == (actor.id_, dl)
+    no_outbox_delivery.assert_awaited_once()
+    assert no_outbox_delivery.await_args.args == (actor.id_, dl)
 
 
 # ---------------------------------------------------------------------------
@@ -315,8 +319,10 @@ def test_d_to_D_on_behalf_of_a_deployer(client, dl, actor, managed_case):
     assert resp.status_code == status.HTTP_202_ACCEPTED, resp.text
     assert set(resp.json()) == {"activity_id", "status_id"}
     stored = _stored_status(dl, resp.json()["status_id"])
-    assert stored.d is not None and stored.d.state == CS_d.D
-    assert stored.rm is not None and stored.rm.state == RM.ACCEPTED
+    assert stored.d is not None
+    assert stored.d.state == CS_d.D
+    assert stored.rm is not None
+    assert stored.rm.state == RM.ACCEPTED
     participant = _participant_for(dl, managed_case.id_, _DEPLOYER_ID)
     assert participant.has_role(CVDRole.DEPLOYER)
     assert len(participant.participant_statuses) == 1
@@ -349,7 +355,8 @@ def test_d_to_D_for_a_deployer_at_received_is_refused_by_entailment(
     last = _participant_for(
         dl, managed_case.id_, _DEPLOYER_ID
     ).participant_statuses[-1]
-    assert last.rm is not None and last.rm.state == RM.RECEIVED
+    assert last.rm is not None
+    assert last.rm.state == RM.RECEIVED
     assert last.d is None or last.d.state == CS_d.d
 
 
@@ -381,7 +388,7 @@ def test_d_to_D_is_refused_when_no_vendor_has_a_fix(
 @pytest.mark.spec("PRM-06-005")
 @pytest.mark.spec("TRIG-01-003")
 def test_f_to_F_is_refused_with_a_structured_error(
-    client, dl, actor, managed_case, _no_outbox_delivery
+    client, dl, actor, managed_case, no_outbox_delivery
 ):
     resp = client.post(
         _PATH.format(actor=actor.id_),
@@ -394,13 +401,15 @@ def test_f_to_F_is_refused_with_a_structured_error(
 
     assert resp.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
     detail = resp.json()["detail"]
-    assert isinstance(detail, list) and detail
+    assert isinstance(detail, list)
+    assert detail
     (violation,) = [d for d in detail if "vf_state" in d["loc"]]
     assert "PRM-06-005" in violation["msg"]
     # Refused at the body boundary: no participant, no status, no flush.
     case = dl.read_case(managed_case.id_)
-    assert case is not None and _VENDOR_ID not in case.actor_participant_index
-    _no_outbox_delivery.assert_not_awaited()
+    assert case is not None
+    assert _VENDOR_ID not in case.actor_participant_index
+    no_outbox_delivery.assert_not_awaited()
 
 
 @pytest.mark.spec("PRM-06-003")
@@ -466,7 +475,7 @@ def test_non_manager_asserting_actor_is_refused(
 
 
 @pytest.mark.spec("TRIG-01-003")
-def test_unknown_case_is_404(client, actor, _no_outbox_delivery):
+def test_unknown_case_is_404(client, actor, no_outbox_delivery):
     resp = client.post(
         _PATH.format(actor=actor.id_),
         json={
@@ -477,7 +486,7 @@ def test_unknown_case_is_404(client, actor, _no_outbox_delivery):
     )
     assert resp.status_code == status.HTTP_404_NOT_FOUND
     assert resp.json()["detail"]["error"] == "NotFound"
-    _no_outbox_delivery.assert_not_awaited()
+    no_outbox_delivery.assert_not_awaited()
 
 
 @pytest.mark.spec("TRIG-01-003")

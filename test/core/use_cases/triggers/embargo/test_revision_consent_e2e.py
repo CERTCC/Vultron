@@ -308,7 +308,7 @@ class _Revision:
         assert excluded == set(self.participants) - self.signatories()
 
 
-@pytest.fixture()
+@pytest.fixture
 def revision():
     scenario = _Revision()
     try:

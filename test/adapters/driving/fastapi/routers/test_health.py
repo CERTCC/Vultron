@@ -30,7 +30,7 @@ def client_health():
     app = FastAPI()
     app.include_router(health_router.router)
     client = TestClient(app)
-    yield client
+    return client
 
 
 @pytest.fixture
@@ -48,7 +48,7 @@ def client_health_unready(monkeypatch):
     app = FastAPI()
     app.include_router(health_router.router)
     client = TestClient(app)
-    yield client
+    return client
 
 
 @pytest.fixture
@@ -64,7 +64,7 @@ def client_health_probe_raises(monkeypatch):
     app = FastAPI()
     app.include_router(health_router.router)
     client = TestClient(app)
-    yield client
+    return client
 
 
 def test_liveness_returns_200(client_health):

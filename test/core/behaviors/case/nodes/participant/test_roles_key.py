@@ -29,7 +29,7 @@ from vultron.core.behaviors.case.nodes.suggest_actor import (
 
 
 @pytest.mark.parametrize(
-    "recommendation_id, key",
+    ("recommendation_id", "key"),
     [
         ("https://example.org/activities/offer-1", "suggested_roles_offer-1"),
         ("urn:uuid:abc", "suggested_roles_urn:uuid:abc"),

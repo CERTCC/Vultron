@@ -136,7 +136,7 @@ class TestStoreEmbeddedParticipantsProjectsWireIngress:
     _ACTOR_ID = "https://vendor.example.org/actors/vendor-2232"
     _PARTICIPANT_ID = f"{_CASE_ID}/participants/vendor-2232"
 
-    @pytest.fixture()
+    @pytest.fixture
     def dl(self):
         return SqliteDataLayer(
             "sqlite:///:memory:",
@@ -316,7 +316,7 @@ class TestLinkReportCaseLinksBindsOnlyPendingLinks:
     _FIRST_MANAGER_ID = "https://example.org/actors/case-actor-4970"
     _RECEIVER_ID = "https://vendor.example.org/actors/vendor-4970"
 
-    @pytest.fixture()
+    @pytest.fixture
     def dl(self):
         return SqliteDataLayer(
             "sqlite:///:memory:", actor_id=self._REPORTER_ID

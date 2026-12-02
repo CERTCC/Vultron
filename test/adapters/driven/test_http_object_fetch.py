@@ -367,7 +367,7 @@ class TestAFetchedObjectsUnknownKeys:
     """A fetched body is inbound data, partitioned as the parse edge does."""
 
     @pytest.mark.spec("MV-11-003", "MV-11-006")
-    @pytest.mark.parametrize("body, branch", _BRANCHES)
+    @pytest.mark.parametrize(("body", "branch"), _BRANCHES)
     def test_a_foreign_key_is_set_aside_and_reported(
         self,
         body: dict[str, Any],
@@ -488,7 +488,7 @@ class TestAFetchedObjectsUnknownKeys:
             parse_fetched_object(document, _FETCHED_ID, _HOST)
 
     @pytest.mark.spec("MV-11-002", "MV-11-006", "MV-11-008")
-    @pytest.mark.parametrize("body, branch", _BRANCHES)
+    @pytest.mark.parametrize(("body", "branch"), _BRANCHES)
     def test_a_near_miss_is_refused_naming_both_spellings(
         self, body: dict[str, Any], branch: type
     ):
@@ -503,7 +503,7 @@ class TestAFetchedObjectsUnknownKeys:
         assert _FETCHED_ID in message
 
     @pytest.mark.spec("ARCH-25-008", "MV-11-003")
-    @pytest.mark.parametrize("body, branch", _BRANCHES)
+    @pytest.mark.parametrize(("body", "branch"), _BRANCHES)
     def test_a_language_map_is_read_not_set_aside(
         self,
         body: dict[str, Any],
@@ -568,7 +568,7 @@ class TestAFetchedObjectsUnknownKeys:
 
 class TestParseFetchedObject:
     @pytest.mark.parametrize(
-        "body, match",
+        ("body", "match"),
         [
             ({"id": "urn:uuid:x"}, "names no type"),
             ({"type": "NoSuchType", "id": "urn:uuid:x"}, "not a valid"),

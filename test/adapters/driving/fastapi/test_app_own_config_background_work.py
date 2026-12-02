@@ -387,7 +387,8 @@ def test_lifespan_work_that_lost_its_scope_raises_at_shutdown(
         _lose_scope_async if path == "outbox monitor" else _lose_scope,
     )
 
-    with pytest.raises(VultronWiringError, match="ADR-0206"):
+    # PT012: the body runs in the context manager under test.
+    with pytest.raises(VultronWiringError, match="ADR-0206"):  # noqa: PT012
         with node.client:
             _wait_for(reached.is_set, f"the {path} to read its config")
             _wait_for(

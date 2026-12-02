@@ -58,7 +58,7 @@ class TestBareSerialization:
     """Every dimension writes and reads its state without the wrapper."""
 
     @pytest.mark.parametrize(
-        "dimension, expected",
+        ("dimension", "expected"),
         [
             (RmDimension(), "START"),
             (EmDimension(), "NONE"),
@@ -71,7 +71,7 @@ class TestBareSerialization:
         assert dimension.model_dump(mode="json") == expected
 
     @pytest.mark.parametrize(
-        "cls, value",
+        ("cls", "value"),
         [
             (RmDimension, "ACCEPTED"),
             (EmDimension, "EXITED"),
@@ -83,7 +83,7 @@ class TestBareSerialization:
         assert cls.model_validate(with_times(cls, value)).state.name == value
 
     @pytest.mark.parametrize(
-        "cls, value",
+        ("cls", "value"),
         [
             (RmDimension, "ACCEPTED"),
             (EmDimension, "EXITED"),
@@ -187,7 +187,7 @@ _EQUIVALENT_STATES = [
 
 
 @pytest.mark.parametrize(
-    "label, core_kwargs, wire_kwargs",
+    ("label", "core_kwargs", "wire_kwargs"),
     _EQUIVALENT_STATES,
     ids=[case[0] for case in _EQUIVALENT_STATES],
 )
@@ -356,7 +356,7 @@ class TestExplicitNullIsRefused:
     """
 
     @pytest.mark.parametrize(
-        "cls, payload",
+        ("cls", "payload"),
         [
             (CaseStatus, {"context": "urn:case:1", "emState": None}),
             (CaseStatus, {"context": "urn:case:1", "pxaState": None}),
@@ -368,7 +368,7 @@ class TestExplicitNullIsRefused:
             cls.model_validate(with_times(cls, payload))
 
     @pytest.mark.parametrize(
-        "cls, expected_field, expected_state",
+        ("cls", "expected_field", "expected_state"),
         [
             (CaseStatus, "em", EM.NONE),
             (ParticipantStatus, "rm", RM.START),

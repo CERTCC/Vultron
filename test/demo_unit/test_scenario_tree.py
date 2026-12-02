@@ -345,9 +345,11 @@ def test_committed_registry_is_one_tree_with_every_scenario_one_ending() -> (
         # Every node is exactly one of an ending (no children) or an
         # interior node deciding one branch point.
         if node.scenario is not None:
-            assert not node.children and node.branch_point is None
+            assert not node.children
+            assert node.branch_point is None
         else:
-            assert node.children and node.branch_point in BRANCH_POINTS
+            assert node.children
+            assert node.branch_point in BRANCH_POINTS
     by_name = {spec.name: spec for spec in specs}
     for name, node in root.endings().items():
         assert node.prefix == by_name[name].path

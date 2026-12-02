@@ -72,6 +72,7 @@ from vultron.core.use_cases.triggers.requests import (
     RejectEmbargoTriggerRequest,
     TerminateEmbargoTriggerRequest,
 )
+from vultron.errors import VultronBTInternalError
 from vultron.wire.as2.factories import em_propose_embargo_activity
 from vultron.wire.as2.parser import parse_activity
 from vultron.wire.as2.rehydration import rehydrate
@@ -428,7 +429,8 @@ def test_a_participant_with_pxa_set_rejects_a_relayed_invite_to_the_case_manager
     ((_, verdict),) = net.deliver(MANAGER, to=OWNER, type_="Invite")
 
     assert verdict.disposition is HandlerDisposition.REFUSED
-    assert verdict.reason is not None and "EMB-01-002" in verdict.reason
+    assert verdict.reason is not None
+    assert "EMB-01-002" in verdict.reason
     (reject,) = net.queued(OWNER, to=MANAGER, type_="Reject")
     assert reject.to == [MANAGER]
     sealed = read_sealed_body_dict(net.stores[OWNER], reject.id_)
@@ -545,7 +547,8 @@ def test_a_bare_uri_invite_with_pxa_set_gets_an_er_once_its_terms_are_fetched():
     again = _receive_after_fetch(net, body)
 
     assert verdict.disposition is HandlerDisposition.REFUSED
-    assert verdict.reason is not None and "EMB-01-002" in verdict.reason
+    assert verdict.reason is not None
+    assert "EMB-01-002" in verdict.reason
     # The resend is refused again from the receipt stub, for the first
     # reason, and runs nothing (ADR-0154).
     assert again.disposition is HandlerDisposition.REFUSED
@@ -573,7 +576,8 @@ def test_a_case_manager_with_pxa_set_rejects_a_participants_acceptance():
     ((_, verdict),) = net.deliver(BYSTANDER, to=MANAGER, type_="Accept")
 
     assert verdict.disposition is HandlerDisposition.REFUSED
-    assert verdict.reason is not None and "EMB-02-004" in verdict.reason
+    assert verdict.reason is not None
+    assert "EMB-02-004" in verdict.reason
     (reject,) = net.queued(MANAGER, to=BYSTANDER, type_="Reject")
     assert reject.to == [BYSTANDER]
     sealed = read_sealed_body_dict(net.stores[MANAGER], reject.id_)
@@ -697,7 +701,8 @@ def test_an_invite_with_pxa_set_addressed_to_another_actor_gets_no_er(caplog):
     assert verdict.disposition is HandlerDisposition.REFUSED
     assert verdict.reason is not None
     assert "neither the sender nor a recipient" in verdict.reason
-    assert BYSTANDER in verdict.reason and OWNER in verdict.reason
+    assert BYSTANDER in verdict.reason
+    assert OWNER in verdict.reason
     assert net.queued(BYSTANDER, to=MANAGER) == []
     assert net.queued(BYSTANDER, to=OWNER) == []
     assert not any(
@@ -1073,7 +1078,8 @@ def test_an_invite_with_zero_or_several_recipients_gets_a_processing_fault(
     again = net.receive(OWNER, body)
 
     assert verdict.disposition is HandlerDisposition.REFUSED
-    assert verdict.reason is not None and "EP-09-010" in verdict.reason
+    assert verdict.reason is not None
+    assert "EP-09-010" in verdict.reason
     assert again.disposition is HandlerDisposition.REFUSED
     (fault,) = _faults(net, OWNER, MANAGER)
     assert fault["object"]["failureClass"].endswith("MisroutedEmbargoInvite")
@@ -1139,7 +1145,7 @@ def test_a_refusal_whose_queue_write_failed_is_queued_on_redelivery(
 
     with monkeypatch.context() as broken:
         broken.setattr(owner_dl, "outbox_append", _outbox_down)
-        with pytest.raises(Exception):  # noqa: B017  # the delivery fails
+        with pytest.raises(VultronBTInternalError):  # the delivery fails
             net.receive(OWNER, body)
     assert net.queued(OWNER, to=MANAGER, type_="Reject") == []
 
@@ -1189,7 +1195,8 @@ def test_a_refusal_with_no_trigger_port_stands_without_its_er(caplog):
     owner_dl = net.stores[OWNER]
     assert owner_dl.read(body["id"]) is None
     record = received_record(owner_dl, body["id"])
-    assert record is not None and record.is_receipt_stub
+    assert record is not None
+    assert record.is_receipt_stub
 
 
 @pytest.mark.spec("EP-09-010")

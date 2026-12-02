@@ -127,7 +127,8 @@ def test_disposal_stops_a_leaked_timer_then_disposes_then_fails_by_name(
             _run_teardown(root_disposal)
 
         assert timer.stop.is_set()
-        assert timer.task.done() and not timer.task.cancelled()
+        assert timer.task.done()
+        assert not timer.task.cancelled()
     assert disposals == ["stores", "claimants"]
 
 
@@ -214,4 +215,5 @@ def test_the_production_lifespan_stops_its_hold_timer_at_shutdown(
     # Closing the portal's loop would cancel a timer the shutdown forgot and
     # empty the registry anyway; only a signalled stop ends it uncancelled.
     assert timer.stop.is_set()
-    assert timer.task.done() and not timer.task.cancelled()
+    assert timer.task.done()
+    assert not timer.task.cancelled()

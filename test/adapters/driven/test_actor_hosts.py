@@ -365,7 +365,10 @@ class TestAssertHostedSlug:
     @pytest.mark.parametrize("bad", ["", "/", ".."])
     def test_rejects_a_segment_that_cannot_become_a_filename(self, bad):
         """Inbound URL segments reach the storage layer as path components."""
-        with pytest.raises(ValueError):
+        with pytest.raises(
+            ValueError,
+            match=r"must not be empty|names no actor|yields no usable storage slug",
+        ):
             assert_hosted_slug(bad)
 
     def test_neutralises_a_traversal_attempt(self, monkeypatch):

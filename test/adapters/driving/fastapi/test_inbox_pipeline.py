@@ -2,7 +2,6 @@ import logging
 from typing import TypeAlias
 
 import pytest
-from pytest import MonkeyPatch
 
 from test.support.act_clock import ACT_AT
 from test.support.case_owner import CASE_OWNER_ID
@@ -70,7 +69,7 @@ UNKNOWN_CASE_ID = "https://example.org/cases/case-unknown"
 
 
 def _patch_execute_with_marker(
-    monkeypatch: MonkeyPatch, use_case_class: type, marker_id: str
+    monkeypatch: pytest.MonkeyPatch, use_case_class: type, marker_id: str
 ) -> None:
     def _execute(self) -> HandlerResult:
         self._dl.save(make(as_Note, id_=marker_id, content=marker_id))
@@ -626,7 +625,7 @@ def _drain_cycles(
 )
 def test_requeue_stops_after_max_attempts(
     test_pipeline: PipelineFixture,
-    monkeypatch: MonkeyPatch,
+    monkeypatch: pytest.MonkeyPatch,
     caplog: pytest.LogCaptureFixture,
     exc: Exception,
 ) -> None:
@@ -659,7 +658,7 @@ def test_requeue_stops_after_max_attempts(
 
 
 def test_successful_dispatch_resets_requeue_budget(
-    test_pipeline: PipelineFixture, monkeypatch: MonkeyPatch
+    test_pipeline: PipelineFixture, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """A dispatch that succeeds clears the item's failure count, so a later
     failure of the same item gets the full retry budget again (#2901)."""
@@ -694,7 +693,7 @@ def test_successful_dispatch_resets_requeue_budget(
 
 
 def test_failure_after_dispatch_is_still_bounded(
-    test_pipeline: PipelineFixture, monkeypatch: MonkeyPatch
+    test_pipeline: PipelineFixture, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """A failure raised after a successful dispatch — here, the pending-case
     replay that follows a case bootstrap — still spends the retry budget, so
@@ -726,7 +725,7 @@ def test_failure_after_dispatch_is_still_bounded(
 
 @pytest.mark.spec("IBP-01-001")
 def test_an_item_with_nothing_held_resets_requeue_budget(
-    test_pipeline: PipelineFixture, monkeypatch: MonkeyPatch
+    test_pipeline: PipelineFixture, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """An item no held record owes a replay is not re-queued, so its failure
     count is cleared: held again later, it gets the full retry budget."""
@@ -771,7 +770,7 @@ def test_an_item_with_nothing_held_resets_requeue_budget(
 )
 def test_bootstrap_replays_only_when_the_verdict_took_effect(
     test_pipeline: PipelineFixture,
-    monkeypatch: MonkeyPatch,
+    monkeypatch: pytest.MonkeyPatch,
     verdict: HandlerResult,
     replays: bool,
 ) -> None:
@@ -800,7 +799,7 @@ def test_bootstrap_replays_only_when_the_verdict_took_effect(
 
 
 def test_deferral_resets_requeue_budget(
-    test_pipeline: PipelineFixture, monkeypatch: MonkeyPatch
+    test_pipeline: PipelineFixture, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """An item deferred to the pending-case queue after earlier failures is
     replayed with the full retry budget, not what was left of it (#2901)."""

@@ -38,6 +38,7 @@ from vultron.demo.helpers.workflow import (
     case_lookup,
     report as workflow_report,
 )
+from vultron.errors import DemoFailureError
 
 #: Clear the process-global failure accumulator around every test.
 pytestmark = pytest.mark.usefixtures("fresh_demo_failures")
@@ -131,7 +132,7 @@ def test_answer_without_case_replica_records_gate_and_posts_nothing(
         answer(MagicMock(name="receiver_client"), receiver, _OFFER_ID)
 
     assert call_order == []
-    with pytest.raises(Exception) as excinfo:
+    with pytest.raises(DemoFailureError) as excinfo:
         demo_utils.assert_demo_success()
     failures = getattr(excinfo.value, "failures", [])
     assert len(failures) == 1
@@ -182,7 +183,7 @@ def test_trigger_demo_without_case_replica_records_one_gate(demo_name, posted):
     for trigger in posted:
         getattr(quiet, trigger).assert_not_called()
     terminate.assert_not_called()
-    with pytest.raises(Exception) as excinfo:
+    with pytest.raises(DemoFailureError) as excinfo:
         demo_utils.assert_demo_success()
     failures = getattr(excinfo.value, "failures", [])
     assert len(failures) == 1

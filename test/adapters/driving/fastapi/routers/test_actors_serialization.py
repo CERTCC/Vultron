@@ -189,7 +189,7 @@ def vultron_group():
 
 
 @pytest.mark.parametrize(
-    "fixture_name,actor_type",
+    ("fixture_name", "actor_type"),
     [
         ("vultron_person", "Person"),
         ("vultron_organization", "Organization"),
@@ -236,7 +236,7 @@ def test_get_actors_list_includes_embargo_policy(
 
 
 @pytest.mark.parametrize(
-    "fixture_name,actor_type",
+    ("fixture_name", "actor_type"),
     [
         ("vultron_person", "Person"),
         ("vultron_organization", "Organization"),
@@ -266,7 +266,7 @@ def test_get_actor_by_id_includes_embargo_policy(
 
 
 @pytest.mark.parametrize(
-    "fixture_name,actor_type",
+    ("fixture_name", "actor_type"),
     [
         ("vultron_person", "Person"),
         ("vultron_organization", "Organization"),

@@ -157,7 +157,8 @@ class _DefersAndHolds:
     def execute(self) -> HandlerResult:
         persistence = cast(CasePersistence, self._dl)
         record = held_received_record(persistence, self._request.activity_id)
-        assert record is not None and record.received_body is not None
+        assert record is not None
+        assert record.received_body is not None
         hold_for_replay(
             persistence,
             self._request.activity_id,
@@ -369,7 +370,8 @@ def test_the_run_reads_the_body_before_the_stub_replaces_it(
     assert _REASON in outcome.failure_reason
     assert [read["id"] for read in use_case.bodies_read] == [activity.id_]
     record = held_received_record(dl, activity.id_)
-    assert record is not None and record.is_receipt_stub
+    assert record is not None
+    assert record.is_receipt_stub
 
 
 # ---------------------------------------------------------------------------
@@ -493,7 +495,8 @@ def test_a_refusal_before_any_intake_leaves_a_stub_of_the_delivered_body(
 
     assert outcome.status is InboxOutcomeStatus.REJECTED
     record = held_received_record(dl, activity.id_)
-    assert record is not None and record.is_receipt_stub
+    assert record is not None
+    assert record.is_receipt_stub
     assert record.body_hash == received_body_digest(sealed)
     assert record.sender_id == _SENDER_ID
 

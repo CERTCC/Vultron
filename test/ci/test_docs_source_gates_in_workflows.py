@@ -404,7 +404,7 @@ _KEPT_GATE = {"name": "A", "run": "docs-gate", "if": "${{ !cancelled() }}"}
 
 
 @pytest.mark.parametrize(
-    "job_steps,expected",
+    ("job_steps", "expected"),
     [
         ([_BUILD, _SITE_CHECK, _KEPT_GATE], []),
         (
@@ -462,7 +462,7 @@ def test_review_problems_reports_each_violation(
 
 
 @pytest.mark.parametrize(
-    "job,step,expected",
+    ("job", "step", "expected"),
     [
         ({}, {"run": "x"}, True),
         ({}, {"run": "x", "if": "${{ !cancelled() }}"}, True),
@@ -500,7 +500,7 @@ def test_a_commented_out_command_does_not_count():
 
 
 @pytest.mark.parametrize(
-    "run,expected",
+    ("run", "expected"),
     [
         ("uv run docs-gate  # check", "uv run docs-gate"),
         ("# uv run docs-gate", ""),
@@ -520,7 +520,7 @@ def test_a_quoted_hash_does_not_hide_a_swallowed_failure():
 
 
 @pytest.mark.parametrize(
-    "pattern,path,expected",
+    ("pattern", "path", "expected"),
     [
         ("docs/**", "docs/reference/specs/protocol.md", True),
         ("**/*.md", "README.md", True),
@@ -543,7 +543,7 @@ def test_glob_translation(pattern: str, path: str, expected: bool):
 
 
 @pytest.mark.parametrize(
-    "event,path,expected",
+    ("event", "path", "expected"),
     [
         (None, "docs/a.md", True),
         ({"branches": ["main"]}, "docs/a.md", True),

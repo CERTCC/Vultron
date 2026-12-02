@@ -467,7 +467,7 @@ class TestWireTypeValues:
         )
 
     @pytest.mark.parametrize(
-        "type_value,expected_class_name",
+        ("type_value", "expected_class_name"),
         [
             ("VulnerabilityCase", "VulnerabilityCase"),
             ("VulnerabilityReport", "VulnerabilityReport"),
@@ -581,7 +581,7 @@ class TestWireTypeValues:
     @pytest.mark.spec("VM-03-002")
     @pytest.mark.spec("VM-06-008")
     @pytest.mark.parametrize(
-        "type_value,expected",
+        ("type_value", "expected"),
         [
             ("Collection", as_Collection),
             ("OrderedCollection", as_OrderedCollection),

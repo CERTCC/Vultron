@@ -189,7 +189,9 @@ def test_a_hash_refusal_queues_a_fault_to_the_case_manager_only(
     assert body is not None
     assert body["type"] == "Create"
     assert body["to"] == [_CASE_ACTOR_ID]
-    assert not body.get("cc") and not body.get("bto") and not body.get("bcc")
+    assert not body.get("cc")
+    assert not body.get("bto")
+    assert not body.get("bcc")
     assert body["object"]["failureClass"] == _HASH_MISMATCH
     assert body["object"]["inReplyTo"] == event.activity_id
     assert event.log_entry is not None

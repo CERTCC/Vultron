@@ -114,7 +114,7 @@ def test_an_untyped_link_dict_parses():
 
 
 @pytest.mark.parametrize(
-    "url, fault",
+    ("url", "fault"),
     [
         pytest.param(
             {"type": "Link", "href": _HREF, "rel": ["patch"]},
@@ -140,7 +140,7 @@ def _set_aside_records(caplog: pytest.LogCaptureFixture) -> list[str]:
 
 
 @pytest.mark.parametrize(
-    "key, value",
+    ("key", "value"),
     [
         pytest.param("hreflang", "en", id="an-as2-link-property"),
         pytest.param("id", "urn:test:link:1", id="an-id-a-link-does-not-hold"),

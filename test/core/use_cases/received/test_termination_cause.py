@@ -205,7 +205,8 @@ def test_parse_edge_promotes_a_carried_cause_onto_the_event() -> None:
     event = _extract(parse_activity(signed_body(body)))
 
     cause = event.model_dump(mode="json").get("termination_cause")
-    assert cause is not None and cause["kind"] == "FIX_DEPLOYED"
+    assert cause is not None
+    assert cause["kind"] == "FIX_DEPLOYED"
     # The activity the ledger entry records carries it too.
     assert event.activity is not None
     assert event.activity.termination_cause == FixDeployedCause()
@@ -400,7 +401,8 @@ def test_an_owner_fix_ready_cause_is_not_checked_against_the_vendors() -> None:
 
     assert result.disposition is HandlerDisposition.APPLIED, result.reason
     recorded = net.case(MANAGER).embargo_termination
-    assert recorded is not None and recorded.cause == cause
+    assert recorded is not None
+    assert recorded.cause == cause
 
 
 @pytest.mark.spec("EMB-13-005")
@@ -538,7 +540,8 @@ def test_the_threat_cascade_remove_carries_the_signals_it_records() -> None:
     assert recorded == EmbargoTermination.threat(
         [ThreatSignal.P, ThreatSignal.A]
     )
-    assert recorded is not None and recorded.cause is not None
+    assert recorded is not None
+    assert recorded.cause is not None
     expected = recorded.cause.model_dump(mode="json", by_alias=True)
     sent = _sent_removes(net)
     assert sent, "the cascade queued no Remove"
@@ -569,9 +572,8 @@ def test_an_other_end_carries_its_cause() -> None:
 
     assert result.status == py_trees.common.Status.SUCCESS
     sent = _sent_removes(net)
-    assert sent and all(
-        body["terminationCause"] == {"kind": "OTHER"} for body in sent
-    )
+    assert sent
+    assert all(body["terminationCause"] == {"kind": "OTHER"} for body in sent)
 
 
 def _owner_ask(

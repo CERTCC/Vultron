@@ -87,7 +87,8 @@ class TestCliSubcommands:
     def test_tree_prints_hash_and_labels(self, tmp_path, capsys):
         nu.main(["tree", *self._config(tmp_path)])
         out = capsys.readouterr().out
-        assert out.startswith("nav hash: ") and "- Titled By H1" in out
+        assert out.startswith("nav hash: ")
+        assert "- Titled By H1" in out
 
     def test_prompt_prints_the_briefing(self, tmp_path, capsys):
         suite = str(_suite_file(tmp_path))

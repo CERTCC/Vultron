@@ -116,7 +116,8 @@ def test_tag_links_ignore_a_trailing_slash_on_the_repo_url() -> None:
 def test_values_are_escaped_into_the_html() -> None:
     publish = Publish('publish-<b>"x"', date(2026, 10, 30))
     text = describe_build("<script>", publish, REPO)
-    assert "<b>" not in text and "<script>" not in text
+    assert "<b>" not in text
+    assert "<script>" not in text
     assert "&lt;script&gt;" in text
     assert "/tree/publish-%3Cb%3E%22x%22" in text
 

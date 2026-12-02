@@ -48,7 +48,8 @@ def test_a_store_reopened_in_the_configured_namespace_fails_the_run():
         "the configured base URL must differ from the serving one"
     )
 
-    with pytest.raises(AssertionError, match="two authorities") as failure:
+    # PT012: the body runs in the context manager under test.
+    with pytest.raises(AssertionError, match="two authorities") as failure:  # noqa: PT012
         with no_store_shared_across_authorities():
             get_datalayer(_served_actor_id())
             get_datalayer(configured_id)
@@ -75,7 +76,8 @@ def test_a_quieter_engine_logger_still_fails_the_run_and_is_restored():
     previous_level = logger.level
     logger.setLevel(logging.ERROR)
     try:
-        with pytest.raises(AssertionError, match="two authorities"):
+        # PT012: the body runs in the context manager under test.
+        with pytest.raises(AssertionError, match="two authorities"):  # noqa: PT012
             with no_store_shared_across_authorities():
                 get_datalayer(_served_actor_id())
                 get_datalayer(actor_hosts.canonical_actor_uri(_SLUG))
@@ -85,7 +87,8 @@ def test_a_quieter_engine_logger_still_fails_the_run_and_is_restored():
 
 
 def test_an_error_in_the_run_is_not_masked_by_the_guard():
-    with pytest.raises(RuntimeError, match="the run's own failure"):
+    # PT012: the body runs in the context manager under test.
+    with pytest.raises(RuntimeError, match="the run's own failure"):  # noqa: PT012
         with no_store_shared_across_authorities():
             get_datalayer(_served_actor_id())
             get_datalayer(actor_hosts.canonical_actor_uri(_SLUG))

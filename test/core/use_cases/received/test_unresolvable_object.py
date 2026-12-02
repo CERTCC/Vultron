@@ -73,7 +73,8 @@ class TestUnresolvableObjectUseCase:
             dl.read(ReceivedActivityRecord.build_id(event.activity_id)),
             ReceivedActivityRecord,
         )
-        assert result.reason is not None and "dead-lettered" in result.reason
+        assert result.reason is not None
+        assert "dead-lettered" in result.reason
 
         # by_type("DeadLetterRecord") returns only records of that type;
         # a non-empty result confirms the record was stored correctly.

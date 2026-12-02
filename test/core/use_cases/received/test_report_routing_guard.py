@@ -416,7 +416,8 @@ class TestCloseInvalidateDisposition:
         dl = _make_dl(sender_rm=RM.ACCEPTED)
         result = _run_invalidate(dl, _make_invalidate_event())
         assert result.disposition == HandlerDisposition.REFUSED
-        assert result.reason and "RSH-06-002" in result.reason
+        assert result.reason
+        assert "RSH-06-002" in result.reason
         assert _rm_state(dl, SENDER_ACTOR_ID) == RM.ACCEPTED
 
     @pytest.mark.spec("HP-01-006")
@@ -438,7 +439,8 @@ class TestCloseInvalidateDisposition:
         result = _run_invalidate(dl, _make_invalidate_event())
         assert result.disposition == HandlerDisposition.REFUSED
         # The lookup's miss guard declares the refusal (BT-25-010).
-        assert result.reason and "(BT-25-010)" in result.reason
+        assert result.reason
+        assert "(BT-25-010)" in result.reason
 
     @pytest.mark.spec("HP-01-003")
     def test_close_without_local_case_is_refused(self):

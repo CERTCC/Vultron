@@ -35,6 +35,7 @@ from __future__ import annotations
 import dataclasses
 import importlib
 import pkgutil
+import re
 from typing import Any
 
 import py_trees
@@ -163,11 +164,20 @@ def test_binary_declaration_names_no_outputs() -> None:
 
 
 def test_declaration_refuses_a_blank_or_repeated_reason_key() -> None:
-    with pytest.raises(ValueError):
+    with pytest.raises(
+        ValueError, match="refusal_reason_key must be a non-empty string"
+    ):
         CallOutContract(refusal_reason_key=" ")
-    with pytest.raises(ValueError):
+    with pytest.raises(
+        ValueError, match="refusal field 'r' repeats the refusal reason key"
+    ):
         CallOutContract(refusal_reason_key="r", refusal_fields={"r": str})
-    with pytest.raises(ValueError):
+    with pytest.raises(
+        ValueError,
+        match=re.escape(
+            "ports ['k'] are declared both as outputs and as refusal"
+        ),
+    ):
         CallOutContract(outputs={"k": str}, refusal_fields={"k": str})
 
 
@@ -307,7 +317,8 @@ def test_simulated_refusal_carries_zero_valued_refusal_fields() -> None:
 
     answer = _FuzzRefusal("Fuzz").answer()
     assert answer.verdict is CallOutVerdict.NO
-    assert answer.reason and "Fuzz" in answer.reason
+    assert answer.reason
+    assert "Fuzz" in answer.reason
     assert answer.refusal == {"probe_refusal_code": ""}
     assert tick_call_out(_FuzzRefusal("Fuzz")) == Status.FAILURE
 

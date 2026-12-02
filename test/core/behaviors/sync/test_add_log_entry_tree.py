@@ -2730,7 +2730,8 @@ def test_an_unheld_early_entry_inside_the_interval_names_the_withheld_reject(
     )
 
     assert result.disposition == HandlerDisposition.REFUSED
-    assert result.reason is not None and "SYNC-15-016" in result.reason
+    assert result.reason is not None
+    assert "SYNC-15-016" in result.reason
     # The Reject node declares the whole reason (#5775).
     assert result.reason == (
         f"case '{second.context}' is not seeded here; a Reject for replay"

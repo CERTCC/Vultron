@@ -440,7 +440,8 @@ def test_monitor_wakes_on_enqueue_not_on_poll_timeout():
 
     asyncio.run(_run())
     # Drain should happen well before the 5s poll interval
-    assert drain_times and drain_times[0] < 1.0
+    assert drain_times
+    assert drain_times[0] < 1.0
 
 
 # ---------------------------------------------------------------------------

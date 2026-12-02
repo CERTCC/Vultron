@@ -129,7 +129,7 @@ def _build_link(
 # ---------------------------------------------------------------------------
 
 
-@pytest.fixture()
+@pytest.fixture
 def dl():
     return SqliteDataLayer(
         "sqlite:///:memory:",
@@ -137,13 +137,13 @@ def dl():
     )
 
 
-@pytest.fixture()
+@pytest.fixture
 def case_with_participant():
     """Return (as_VulnerabilityCase, CaseParticipant) with CASE_MANAGER role."""
     return _case_with_case_actor_participant()
 
 
-@pytest.fixture()
+@pytest.fixture
 def create_activity(case_with_participant):
     case, _ = case_with_participant
     return create_case_activity(
@@ -151,7 +151,7 @@ def create_activity(case_with_participant):
     )
 
 
-@pytest.fixture()
+@pytest.fixture
 def create_event(make_payload, create_activity):
     return make_payload(create_activity)
 
@@ -229,14 +229,14 @@ class TestBootstrapCreateAccepted:
 class TestBootstrapCreateRejectedBadSender:
     """CBT-05-002 — imposter sender is rejected; case is NOT seeded."""
 
-    @pytest.fixture()
+    @pytest.fixture
     def imposter_activity(self, case_with_participant):
         case, _ = case_with_participant
         return create_case_activity(
             case, actor=_IMPOSTER_ID, to=[_REPORTER_ID], at=authored_at()
         )
 
-    @pytest.fixture()
+    @pytest.fixture
     def imposter_event(self, make_payload, imposter_activity):
         return make_payload(imposter_activity)
 
@@ -253,7 +253,8 @@ class TestBootstrapCreateRejectedBadSender:
         )
         # HP-01-003: an untrusted sender is refused, not "processed".
         assert result.disposition == HandlerDisposition.REFUSED
-        assert result.reason is not None and _IMPOSTER_ID in result.reason
+        assert result.reason is not None
+        assert _IMPOSTER_ID in result.reason
 
     def test_link_not_updated(self, dl, imposter_event, case_with_participant):
         """ReportCaseLink must NOT be updated when bootstrap is rejected."""
@@ -301,7 +302,7 @@ class TestBootstrapCreateNoLink:
 class TestAnnounceValidatedByTrustedCaseActorId:
     """CBT-05-004 — only the bootstrapped CaseActor may push Announce updates."""
 
-    @pytest.fixture()
+    @pytest.fixture
     def case_obj(self):
         return make(
             as_VulnerabilityCase,
@@ -310,13 +311,13 @@ class TestAnnounceValidatedByTrustedCaseActorId:
             name="CBT announce gate case",
         )
 
-    @pytest.fixture()
+    @pytest.fixture
     def announce_from_trusted(self, case_obj):
         return announce_vulnerability_case_activity(
             case_obj, actor=_CASE_ACTOR_ID, to=[_REPORTER_ID], at=authored_at()
         )
 
-    @pytest.fixture()
+    @pytest.fixture
     def announce_from_imposter(self, case_obj):
         return announce_vulnerability_case_activity(
             case_obj, actor=_IMPOSTER_ID, to=[_REPORTER_ID], at=authored_at()

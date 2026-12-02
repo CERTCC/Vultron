@@ -436,7 +436,7 @@ class TestParticipantStatusCarriesNoFlatShim:
     @pytest.mark.spec("SDO-03-003")
     @pytest.mark.spec("SDO-03-005")
     @pytest.mark.spec("SDO-03-008")
-    @pytest.mark.parametrize("flat, value", _FLAT_SHIMS)
+    @pytest.mark.parametrize(("flat", "value"), _FLAT_SHIMS)
     def test_flat_input_key_is_refused_by_extra_forbid(self, flat, value):
         """A flat key raises through ``extra="forbid"`` (SDO-03-008)."""
         with pytest.raises(ValidationError) as excinfo:
@@ -451,7 +451,7 @@ class TestParticipantStatusCarriesNoFlatShim:
         assert [e["loc"] for e in excinfo.value.errors()] == [(flat,)]
 
     @pytest.mark.parametrize(
-        "key, value, read",
+        ("key", "value", "read"),
         [
             ("rmState", "RECEIVED", lambda s: s.rm.state),
             ("rm", "RECEIVED", lambda s: s.rm.state),

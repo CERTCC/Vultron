@@ -32,7 +32,7 @@ _P_A = f"{_CASE_ID}/participants/actor-a"
 _P_B = f"{_CASE_ID}/participants/actor-b"
 
 
-@pytest.fixture()
+@pytest.fixture
 def dl() -> SqliteDataLayer:
     return SqliteDataLayer(
         "sqlite:///:memory:",
@@ -40,7 +40,7 @@ def dl() -> SqliteDataLayer:
     )
 
 
-@pytest.fixture()
+@pytest.fixture
 def participant_a() -> CaseParticipant:
     return make(
         CaseParticipant,
@@ -51,7 +51,7 @@ def participant_a() -> CaseParticipant:
     )
 
 
-@pytest.fixture()
+@pytest.fixture
 def participant_b() -> CaseParticipant:
     return make(
         CaseParticipant,

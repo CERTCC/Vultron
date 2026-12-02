@@ -246,7 +246,8 @@ def test_restore_core_registries_restores_both_maps():
 @pytest.mark.spec("TB-06-003")
 def test_restore_core_registries_restores_on_exception():
     """A failing test body must not leave its local class registered."""
-    with pytest.raises(RuntimeError):
+    # PT012: the body runs in the context manager under test.
+    with pytest.raises(RuntimeError):  # noqa: PT012
         with restore_core_registries():
 
             class RestoreProbeRaises(CoreObject):

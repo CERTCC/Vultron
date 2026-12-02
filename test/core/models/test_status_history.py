@@ -13,6 +13,8 @@
 
 """The named status histories a status ``Add`` extends (ADR-0204)."""
 
+import re
+
 import pytest
 
 from vultron.core.models.status_history import (
@@ -43,17 +45,29 @@ def test_anything_else_is_no_history(ref):
 
 
 def test_a_history_has_no_history_of_its_own():
-    with pytest.raises(ValueError):
+    with pytest.raises(
+        ValueError,
+        match=re.escape(
+            "'https://example.org/cases/1/participants/vendor/statuses'"
+        ),
+    ):
         status_history_id(f"{_PARTICIPANT}/statuses")
 
 
 def test_a_history_needs_an_owner():
-    with pytest.raises(ValueError):
+    with pytest.raises(
+        ValueError, match="a status history needs a non-empty owner id"
+    ):
         status_history_id("")
 
 
 def test_an_id_that_is_no_history_has_no_owner():
-    with pytest.raises(ValueError):
+    with pytest.raises(
+        ValueError,
+        match=re.escape(
+            "'https://example.org/cases/1/participants/vendor' is not a"
+        ),
+    ):
         status_history_owner(_PARTICIPANT)
 
 

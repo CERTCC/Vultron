@@ -101,7 +101,7 @@ class TestSameAuthority:
         )
 
     @pytest.mark.parametrize(
-        "a, b", [("", _OWN), (_OWN, ""), ("", ""), (None, _OWN)]
+        ("a", "b"), [("", _OWN), (_OWN, ""), ("", ""), (None, _OWN)]
     )
     def test_an_absent_id_is_never_the_same_authority(self, a, b):
         """Refusing is the safe answer: an unknown authority is not "mine"."""
@@ -244,7 +244,7 @@ class TestHostsActor:
     """The non-refusing form of the same question (provisioning callers)."""
 
     @pytest.mark.parametrize(
-        "actor_id, expected",
+        ("actor_id", "expected"),
         [(_OWN, True), (_SIBLING, True), (_FOREIGN, False), ("", True)],
     )
     def test_answers_by_authority(self, actor_id, expected):

@@ -84,7 +84,7 @@ class TestEmDimension:
             status.em.state = EM.ACTIVE  # type: ignore[misc]
 
     @pytest.mark.parametrize(
-        "flat, value", [("em_state", EM.ACTIVE), ("pxa_state", CS_pxa.PXA)]
+        ("flat", "value"), [("em_state", EM.ACTIVE), ("pxa_state", CS_pxa.PXA)]
     )
     def test_flat_assignment_raises(self, flat, value):
         """A flat spelling such as ``status.em_state = X`` raises (SDO-03-010)."""
@@ -204,7 +204,7 @@ class TestCaseStatusCarriesNoFlatShim:
     @pytest.mark.spec("SDO-03-005")
     @pytest.mark.spec("SDO-03-008")
     @pytest.mark.parametrize(
-        "flat, value", [("em_state", "ACTIVE"), ("pxa_state", "PXA")]
+        ("flat", "value"), [("em_state", "ACTIVE"), ("pxa_state", "PXA")]
     )
     def test_flat_input_key_is_refused_by_extra_forbid(self, flat, value):
         """A flat key raises through ``extra="forbid"`` (SDO-03-008)."""
@@ -218,7 +218,7 @@ class TestCaseStatusCarriesNoFlatShim:
         assert [e["loc"] for e in excinfo.value.errors()] == [(flat,)]
 
     @pytest.mark.parametrize(
-        "key, value, read",
+        ("key", "value", "read"),
         [
             ("emState", "NONE", lambda s: s.em.state),
             ("em", "NONE", lambda s: s.em.state),
@@ -271,7 +271,7 @@ class TestDimensionStateRead:
         assert dimension_state(SimpleNamespace(pxa_state="PXA"), "pxa") is None
 
     @pytest.mark.parametrize(
-        "annotation, expected",
+        ("annotation", "expected"),
         [
             (PxaDimension, True),
             (EmDimension, True),

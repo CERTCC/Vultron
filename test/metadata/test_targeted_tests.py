@@ -643,7 +643,7 @@ def test_the_renderings_that_print_a_command_print_the_no_test_one():
 
 
 @pytest.mark.spec("PAD-18-012")
-@pytest.mark.parametrize("path,reason", SHARED_INFRASTRUCTURE_PATHS)
+@pytest.mark.parametrize(("path", "reason"), SHARED_INFRASTRUCTURE_PATHS)
 def test_shared_infrastructure_is_reported_with_its_reason(path, reason):
     """Each arm of the classifier answers with its own reason."""
     found = shared_infrastructure(path)

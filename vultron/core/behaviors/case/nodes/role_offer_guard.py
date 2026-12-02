@@ -118,7 +118,8 @@ class RoleOfferAdmissibleNode(
 
     def _redelivery(self, recorded: CaseLedgerEntry) -> Status:
         """Judge an Offer whose id the ledger already records."""
-        assert self.datalayer is not None and self.actor_id is not None
+        assert self.datalayer is not None
+        assert self.actor_id is not None
         assert self.role is not None
         if not entry_names_role_offer(
             recorded, self.role, self.target_actor_id

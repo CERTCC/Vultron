@@ -589,7 +589,7 @@ class TestHistoryLoaders:
         assert info.value.path == "plan/history/2609/e.md"
 
     def test_cli_no_path_form(self):
-        with pytest.raises(ValueError) as info:
+        with pytest.raises(MetadataLoadError) as info:
             _validate_frontmatter("---\n" + _UNQUOTED_COLON + "---\n")
 
         assert isinstance(info.value, MetadataLoadError)

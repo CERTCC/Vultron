@@ -294,7 +294,8 @@ def _same_note(net: LedgerNetwork, note_id: str) -> None:
     """The owner's replica holds the note as the CASE_MANAGER holds it."""
     held = net.stores[OWNER].read(note_id)
     source = net.stores[MANAGER].read(note_id)
-    assert held is not None and source is not None
+    assert held is not None
+    assert source is not None
     assert held.model_dump(mode="json") == source.model_dump(mode="json")
     assert note_id in [_as_id(n) for n in net.case(OWNER).notes]
 

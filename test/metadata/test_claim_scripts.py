@@ -160,7 +160,7 @@ class Sandbox:
         return [b for b in out.split() if b != "main"]
 
 
-@pytest.fixture()
+@pytest.fixture
 def box(tmp_path: Path) -> Sandbox:
     origin = tmp_path / "origin.git"
     work = tmp_path / "work"

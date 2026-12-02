@@ -1205,7 +1205,8 @@ def test_rm_invite_stub_is_enriched_from_an_inline_active_embargo(
     shown = preview_in_force_embargo(stub)
     assert is_loose_form_of(shown, as_EmbargoEvent)
     expected = case.active_embargo
-    assert expected is not None and _as2(shown) == _as2(expected)
+    assert expected is not None
+    assert _as2(shown) == _as2(expected)
     assert getattr(shown, "status", None) == "ACTIVE"
     assert is_loose_form_of(preview_current_status(stub), as_CaseStatus)
     assert preview_em_state(stub) is EM.ACTIVE

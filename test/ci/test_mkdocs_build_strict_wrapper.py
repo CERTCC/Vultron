@@ -52,7 +52,7 @@ def _run(
 
 
 @pytest.mark.parametrize(
-    "log, rc, passes",
+    ("log", "rc", "passes"),
     [
         ("INFO    -  Documentation built", 0, True),
         (f"{SUPPRESSED}\n{ABORTED.format(n=1)}", 1, True),

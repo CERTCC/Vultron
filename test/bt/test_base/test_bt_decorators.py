@@ -75,7 +75,7 @@ class MyTestCase(unittest.TestCase):
                 _children = (child,)
 
             instance = Cls()
-            self.assertEqual(result, instance.tick())
+            assert result == instance.tick()
 
     def test_force_success(self):
         expect = {
@@ -107,18 +107,18 @@ class MyTestCase(unittest.TestCase):
             _children = (fail,)
 
         parent = Retry100()
-        self.assertEqual(0, parent.count)
+        assert parent.count == 0
         parent.tick()
-        self.assertEqual(parent.n, parent.count)
+        assert parent.n == parent.count
         parent.tick()
-        self.assertEqual(2 * parent.n, parent.count)
+        assert 2 * parent.n == parent.count
         parent.tick()
-        self.assertEqual(3 * parent.n, parent.count)
+        assert 3 * parent.n == parent.count
 
         # counter resets every time
         parent.reset = True
         parent.tick()
-        self.assertEqual(parent.n, parent.count)
+        assert parent.n == parent.count
 
     def test_repeat_n(self):
         for _n in range(1, 100):
@@ -128,18 +128,18 @@ class MyTestCase(unittest.TestCase):
                 _children = (succeed,)
 
             parent = Repeat_n()
-            self.assertEqual(0, parent.count)
+            assert parent.count == 0
             parent.tick()
-            self.assertEqual(parent.n, parent.count)
+            assert parent.n == parent.count
             parent.tick()
-            self.assertEqual(2 * parent.n, parent.count)
+            assert 2 * parent.n == parent.count
             parent.tick()
-            self.assertEqual(3 * parent.n, parent.count)
+            assert 3 * parent.n == parent.count
 
             # counter resets every time
             parent.reset = True
             parent.tick()
-            self.assertEqual(parent.n, parent.count)
+            assert parent.n == parent.count
 
     def test_repeat_until_fail(self):
         for n in range(1, 100):
@@ -159,9 +159,9 @@ class MyTestCase(unittest.TestCase):
                 _children = (WinBeforeLose,)
 
             parent = UntilFail()
-            self.assertEqual(0, parent.count)
+            assert parent.count == 0
             parent.tick()
-            self.assertEqual(n, parent.count)
+            assert n == parent.count
 
 
 if __name__ == "__main__":

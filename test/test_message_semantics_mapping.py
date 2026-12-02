@@ -339,7 +339,8 @@ def test_faults_are_partitioned_by_failure_mode_not_state_machine():
     assert MessageSemantics.REFUSAL_NOTICE in registered
     decline = lookup_entry(MessageSemantics.REJECT_INVITE_ACTOR_TO_CASE)
     refusal = lookup_entry(MessageSemantics.REFUSAL_NOTICE)
-    assert decline.pattern is not None and refusal.pattern is not None
+    assert decline.pattern is not None
+    assert refusal.pattern is not None
     assert decline.pattern.activity_ == TAtype.REJECT
     assert refusal.pattern.activity_ == TAtype.REFUSE
     # needs narrative explanation

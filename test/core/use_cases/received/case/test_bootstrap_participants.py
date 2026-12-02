@@ -97,7 +97,7 @@ def _build_link(
 # ---------------------------------------------------------------------------
 
 
-@pytest.fixture()
+@pytest.fixture
 def dl():
     return SqliteDataLayer(
         "sqlite:///:memory:",
@@ -105,7 +105,7 @@ def dl():
     )
 
 
-@pytest.fixture()
+@pytest.fixture
 def case_with_two_participants():
     """as_VulnerabilityCase with CASE_MANAGER and vendor participants inline."""
     case_actor_p = make(
@@ -137,7 +137,7 @@ def case_with_two_participants():
     return case, case_actor_p, vendor_p
 
 
-@pytest.fixture()
+@pytest.fixture
 def create_event(make_payload, case_with_two_participants):
     case, _, _ = case_with_two_participants
     activity = create_case_activity(

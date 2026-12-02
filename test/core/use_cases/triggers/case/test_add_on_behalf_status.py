@@ -260,8 +260,10 @@ class TestAddOnBehalfStatusVtoV:
         result = _run(self.dl, self._request())
 
         status = _queued_status(self.dl, result.status_id)
-        assert status.vf is not None and status.vf.state == CS_vf.Vf
-        assert status.rm is not None and status.rm.state == RM.RECEIVED
+        assert status.vf is not None
+        assert status.vf.state == CS_vf.Vf
+        assert status.rm is not None
+        assert status.rm.state == RM.RECEIVED
         assert status.d is None
         participant, last = _last_status(
             self.dl, self.case.id_, self.vendor_actor.id_
@@ -269,7 +271,8 @@ class TestAddOnBehalfStatusVtoV:
         assert [s.id_ for s in participant.participant_statuses] == [
             s.id_ for s in participant_before.participant_statuses
         ]
-        assert last.vf is not None and last.vf.state == CS_vf.vf
+        assert last.vf is not None
+        assert last.vf.state == CS_vf.vf
         assert participant.roles == [CVDRole.VENDOR]
         after = _store_state(self.dl, self.case.id_)
         assert (after.roster, after.participants) == (
@@ -445,8 +448,10 @@ class TestAddOnBehalfStatusDtoD:
         result = _run(self.dl, self._request())
 
         status = _queued_status(self.dl, result.status_id)
-        assert status.d is not None and status.d.state == CS_d.D
-        assert status.rm is not None and status.rm.state == rm
+        assert status.d is not None
+        assert status.d.state == CS_d.D
+        assert status.rm is not None
+        assert status.rm.state == rm
         participant, last = _last_status(
             self.dl, self.case.id_, self.deployer_actor.id_
         )
@@ -474,7 +479,8 @@ class TestAddOnBehalfStatusDtoD:
         assert excinfo.value.violations, "the entailment names its rule"
         assert _store_state(self.dl, self.case.id_) == before
         _, last = _last_status(self.dl, self.case.id_, self.deployer_actor.id_)
-        assert last.rm is not None and last.rm.state == rm
+        assert last.rm is not None
+        assert last.rm.state == rm
         assert last.d is None or last.d.state == CS_d.d
 
     @pytest.mark.spec("PRM-06-006")

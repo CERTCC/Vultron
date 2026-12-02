@@ -71,7 +71,8 @@ class TestWritePrerunSentinel:
         assert data["caseId"] is None
         assert data["ledgerFileCount"] == 0
         assert data["targetCount"] == 0
-        assert isinstance(data["reason"], str) and data["reason"]
+        assert isinstance(data["reason"], str)
+        assert data["reason"]
         assert data["actors"] == []
 
     def test_sentinel_reason_string_matches_spec(self, tmp_path):

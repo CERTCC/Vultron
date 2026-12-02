@@ -9,6 +9,7 @@
 from datetime import UTC, datetime
 
 import pytest
+from pydantic import ValidationError
 
 from test.support.blank_strings import BLANKS
 from test.support.objects import make, with_times
@@ -47,7 +48,7 @@ def test_unparseable_timestamp_is_still_rejected(field: str):
     Pins the boundary the blank check must not cross.  A guard broad enough to
     absorb ``"not-a-date"`` would report a corrupt timestamp as a missing one.
     """
-    with pytest.raises(ValueError):
+    with pytest.raises(ValidationError):
         as_Object.model_validate(
             with_times(as_Object, {"type": "Object", **{field: "not-a-date"}})
         )

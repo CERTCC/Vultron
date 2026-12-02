@@ -26,7 +26,7 @@ pytestmark = pytest.mark.spec("VM-03-006")
 
 
 @pytest.mark.parametrize(
-    "value, terms",
+    ("value", "terms"),
     [
         ("Join", ("Join",)),
         (["Foo", "Join"], ("Foo", "Join")),

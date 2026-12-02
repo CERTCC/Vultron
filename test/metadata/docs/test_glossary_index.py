@@ -70,7 +70,8 @@ def test_real_glossary_loses_no_term_or_section():
     out = render_index(text)
     terms = re.findall(r"^\|\s*\*\*(.+?)\*\*", text, flags=re.MULTILINE)
     headings = re.findall(r"^## (.+?)\s*$", text, flags=re.MULTILINE)
-    assert terms and headings
+    assert terms
+    assert headings
     assert [t for t in terms if t not in out] == []
     assert [h for h in headings if h not in out] == []
     for line in out.splitlines():

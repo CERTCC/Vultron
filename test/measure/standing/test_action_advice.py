@@ -74,7 +74,8 @@ def test_once_attacks_are_observed_the_advice_moves_on():
 def test_a_participant_with_no_case_state_gets_no_action_advice():
     record = case_standing(_vendor_case().case_ledger())
     owner = record.for_participant(OWNER)
-    assert owner is not None and owner.case_state is None
+    assert owner is not None
+    assert owner.case_state is None
     assert _actions_of(record, OWNER) == []
 
 

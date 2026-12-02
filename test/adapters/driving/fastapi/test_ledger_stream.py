@@ -357,7 +357,8 @@ class TestInstallShutdownSignalHook:
         undo = install_shutdown_signal_hook(shutdown)
 
         hook = signal.getsignal(signal.SIGTERM)
-        assert callable(hook) and hook is not server_exit
+        assert callable(hook)
+        assert hook is not server_exit
         hook(signal.SIGTERM, None)
 
         assert shutdown.is_set()

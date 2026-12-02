@@ -534,7 +534,8 @@ class TestRelayEmbargoInviteToEachNode:
         )
         bt_scenario.assert_success(result)
         (invite,) = _queued_invites(bt_scenario)
-        assert invite.end_time is not None and invite.published is not None
+        assert invite.end_time is not None
+        assert invite.published is not None
         assert invite.end_time - invite.published == timedelta(days=10)
 
     @pytest.mark.executes_as(MANAGER)

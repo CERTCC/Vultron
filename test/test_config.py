@@ -19,6 +19,7 @@ Per specs/configuration.yaml CFG-06-001 through CFG-06-005.
 """
 
 import pytest
+from pydantic import ValidationError
 
 from vultron.config import (
     RunMode,
@@ -262,7 +263,7 @@ def test_no_config_file_no_env_uses_defaults():
 
 
 def test_server_config_rejects_invalid_base_url():
-    with pytest.raises(Exception):  # noqa: B017  # ruff-baseline #3353
+    with pytest.raises(ValidationError):  # ruff-baseline #3353
         ServerConfig(base_url="not-a-url")
 
 
@@ -272,7 +273,7 @@ def test_server_config_normalises_log_level_to_uppercase():
 
 
 def test_server_config_rejects_invalid_log_level():
-    with pytest.raises(Exception):  # noqa: B017  # ruff-baseline #3353
+    with pytest.raises(ValidationError):  # ruff-baseline #3353
         ServerConfig(log_level="VERBOSE")  # type: ignore[arg-type]
 
 

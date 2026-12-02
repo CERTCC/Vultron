@@ -108,7 +108,8 @@ def test_a_deferred_body_is_loaded_both_ways(dl):
     view = load_received_view(dl, add.id_)
     parsed = read_received_as_received(dl, add.id_)
 
-    assert view is not None and view.id_ == add.id_
+    assert view is not None
+    assert view.id_ == add.id_
     assert parsed.received_evidence_json is not None
 
 

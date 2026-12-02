@@ -434,7 +434,7 @@ class _Report:
 
 
 @pytest.mark.parametrize(
-    "report, checked",
+    ("report", "checked"),
     [(_Report(True), True), (_Report(False), False), (None, False)],
     ids=["passed", "failed", "never-called"],
 )

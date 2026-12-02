@@ -43,7 +43,7 @@ class TestCsEventLabel:
     """cs_event_label() names the sub-dimension(s) that advanced."""
 
     @pytest.mark.parametrize(
-        "before,after,expected",
+        ("before", "after", "expected"),
         [
             (CS_vf.vf, CS_vf.Vf, "vendor aware"),
             (CS_vf.Vf, CS_vf.VF, "fix ready"),
@@ -67,7 +67,7 @@ class TestCsEventLabel:
         assert cs_event_label(CS_vf.Vf, CS_vf.Vf) == NO_CHANGE_LABEL
 
     @pytest.mark.parametrize(
-        "before,after",
+        ("before", "after"),
         [
             (CS_vf.VF, CS_vf.vf),
             (CS_d.D, CS_d.d),

@@ -449,7 +449,7 @@ def _make_wire_vulnerability_item():
 
 
 @pytest.mark.parametrize(
-    "make_wire_obj,expected_type",
+    ("make_wire_obj", "expected_type"),
     [
         (_make_wire_vulnerability_report, "VulnerabilityReport"),
         (_make_wire_vulnerability_case, "VulnerabilityCase"),
@@ -854,7 +854,7 @@ def _ownership_offer_naming_a_peer():
 
 
 @pytest.mark.parametrize(
-    "builder, fields",
+    ("builder", "fields"),
     [
         (_invite_naming_a_peer, {"target"}),
         (_recommendation_naming_a_peer, {"object_"}),
@@ -883,7 +883,7 @@ def test_peer_actor_ref_is_declared_inline_required(builder, fields):
 
 
 @pytest.mark.parametrize(
-    "builder, semantic_cls_name",
+    ("builder", "semantic_cls_name"),
     [
         (_invite_naming_a_peer, "_RmInviteToCaseActivity"),
         (_recommendation_naming_a_peer, "_RecommendActorActivity"),
@@ -1266,7 +1266,8 @@ def test_a_case_reference_round_trips_as_a_reference():
     )
     record = object_to_record(cast(Any, join))
     stored = record.data_.get("object_")
-    assert isinstance(stored, dict) and stored.get("id") == case_id
+    assert isinstance(stored, dict)
+    assert stored.get("id") == case_id
     # The row reads back as a base ``Join``, whose object a case's own
     # validation would refuse; it is retyped as the reference it is.
     assert is_case_reference(getattr(record.to_obj(), "object_", None))

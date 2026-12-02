@@ -28,6 +28,7 @@ from vultron.adapters.driven.datalayer_sqlite.engine import actor_db_url
 from vultron.adapters.driven.db_record import Record
 from vultron.core.models.participant_status import ParticipantStatus
 from vultron.core.states.rm import RM
+from vultron.errors import VultronAlreadyExistsError
 
 #: The author's time a raw stored row states (ADR-0176).
 _AT = authored_at().isoformat()
@@ -82,7 +83,7 @@ def test_create_inserts_record(dl, record_factory):
 def test_create_raises_on_duplicate_id(dl, record_factory):
     record = record_factory()
     dl.create(record)
-    with pytest.raises(ValueError):
+    with pytest.raises(VultronAlreadyExistsError):
         dl.create(record)
 
 
@@ -183,7 +184,8 @@ def test_create_wire_shaped_storable_record_reads_back_as_core(dl):
     stored = dl.read("urn:uuid:ps-wire-create-001")
 
     assert isinstance(stored, ParticipantStatus)
-    assert stored.rm is not None and stored.rm.state == RM.RECEIVED
+    assert stored.rm is not None
+    assert stored.rm.state == RM.RECEIVED
 
 
 def test_update_wire_shaped_storable_record_reads_back_as_core(dl):
@@ -224,7 +226,8 @@ def test_update_wire_shaped_storable_record_reads_back_as_core(dl):
 
     stored = dl.read("urn:uuid:ps-wire-update-001")
     assert isinstance(stored, ParticipantStatus)
-    assert stored.rm is not None and stored.rm.state == RM.RECEIVED
+    assert stored.rm is not None
+    assert stored.rm.state == RM.RECEIVED
 
 
 def test_retired_embargo_adherence_row_does_not_read_back_as_clean_core(

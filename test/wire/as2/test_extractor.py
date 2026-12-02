@@ -1022,7 +1022,7 @@ def test_activity_snapshot_carries_attributed_to():
 
 @pytest.mark.spec("CLP-07-011")
 @pytest.mark.parametrize(
-    "raw, expected",
+    ("raw", "expected"),
     [
         pytest.param(
             {

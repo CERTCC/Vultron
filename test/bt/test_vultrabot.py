@@ -33,7 +33,7 @@ class MyTestCase(unittest.TestCase):
             vultrabot._print_sim_result()
 
         # test the output
-        self.assertIsNotNone(stdout)
+        assert stdout is not None
         output = stdout.getvalue()
 
         # things that are consistently in the output
@@ -49,12 +49,12 @@ class MyTestCase(unittest.TestCase):
         ]
         for item in always_present:
             with self.subTest(item=item):
-                self.assertIn(item, output)
+                assert item in output
 
         # CLOSED only appears when at least one simulation reached closure
         if any_closed:
             with self.subTest(item="CLOSED"):
-                self.assertIn("CLOSED", output)
+                assert "CLOSED" in output
 
 
 def test_reset_statelog_empties_the_list_every_importer_holds():

@@ -118,7 +118,8 @@ def test_the_standing_and_the_narrative_share_one_walk(monkeypatch):
     reading = VultronCaseReader(root=RECORDINGS_DIR).read_case(str(_RECORDING))
     analysis = analyse(reading)
     assert len(walks) == 1
-    assert analysis.standing is not None and analysis.narrative
+    assert analysis.standing is not None
+    assert analysis.narrative
 
 
 def test_a_reading_with_no_entry_has_no_standing_but_keeps_its_report():
@@ -199,7 +200,8 @@ def test_a_fact_that_names_no_event_leaves_the_standing_as_it_was():
 def test_a_move_that_rests_on_an_unobservable_event_has_a_reason_not_a_number():
     plain = analyse(_recorded_with()).standing
     unseen = analyse(_recorded_with(_NO_FIX)).standing
-    assert plain is not None and unseen is not None
+    assert plain is not None
+    assert unseen is not None
     pairs = list(zip(plain.moves, unseen.moves, strict=True))
     newly = [
         u for p, u in pairs if p.changes is not None and u.changes is None
@@ -297,8 +299,10 @@ def test_a_prefix_before_a_hole_has_a_standing_and_one_past_it_has_none(
     holed = VultronCaseReader(root=tmp_path).read_case("holed.jsonl")
     before = analyse_prefix(holed, 2).standing
     past = analyse_prefix(holed, 3).standing
-    assert before is not None and before.gap is None
-    assert past is not None and past.gap is not None
+    assert before is not None
+    assert before.gap is None
+    assert past is not None
+    assert past.gap is not None
     assert past.gap.missing_log_indices == [2]
 
 

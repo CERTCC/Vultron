@@ -710,7 +710,8 @@ def test_received_create_of_a_case_record_is_refused_case_unchanged(
     assert dl.outbox_list() == []
     assert dl.list_objects("CaseLedgerEntry") == []
     stored_case = dl.read(_RETIRED_CASE_ID)
-    assert stored_case is not None and stored_case.notes == []
+    assert stored_case is not None
+    assert stored_case.notes == []
     assert dl.read(activity.object_.id_) is None
 
 

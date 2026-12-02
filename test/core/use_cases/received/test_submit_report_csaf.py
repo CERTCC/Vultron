@@ -294,7 +294,8 @@ def test_an_image_beside_the_csaf_document_is_kept_and_not_read() -> None:
     assert result.disposition is HandlerDisposition.APPLIED
     assert [r.document_id for r in receipt.readings()] == [CSAF_ID]
     stored = receipt.stored_report().attachment
-    assert stored is not None and type(stored[0]) is AttachedImage
+    assert stored is not None
+    assert type(stored[0]) is AttachedImage
 
 
 @pytest.mark.spec("CSAF-02-006")
@@ -322,5 +323,6 @@ def test_an_attachment_that_is_no_file_never_refuses_the_report(
     assert result.disposition is HandlerDisposition.APPLIED
     assert [r.document_id for r in receipt.readings()] == [CSAF_ID]
     stored = receipt.stored_report().attachment
-    assert stored is not None and len(stored) == 2
+    assert stored is not None
+    assert len(stored) == 2
     assert type(stored[1]) is AttachedDocument

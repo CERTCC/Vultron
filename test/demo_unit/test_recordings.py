@@ -763,7 +763,7 @@ class TestScenarioNodes:
     def test_the_blackboard_registry_is_cleared_when_the_run_raises(self):
         """A failed scenario must not leave its clients for the next one."""
         registry = py_trees.blackboard.Blackboard.clients
-        with (
+        with (  # noqa: PT012 - the body runs in the context manager under test
             pytest.raises(RuntimeError),
             runner.scenario_nodes([], load_topology()),
         ):

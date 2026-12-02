@@ -198,7 +198,7 @@ class _StubQueuePort:
 # ---------------------------------------------------------------------------
 
 
-@pytest.fixture()
+@pytest.fixture
 def report_activity():
     report = make(
         as_VulnerabilityReport,
@@ -210,7 +210,7 @@ def report_activity():
     )
 
 
-@pytest.fixture()
+@pytest.fixture
 def case_activity():
     case = make(
         as_VulnerabilityCase,
@@ -223,7 +223,7 @@ def case_activity():
     )
 
 
-@pytest.fixture()
+@pytest.fixture
 def note_activity_unknown_case():
     note = make(
         as_Note, id_="https://example.org/notes/n-io-1", content="note"

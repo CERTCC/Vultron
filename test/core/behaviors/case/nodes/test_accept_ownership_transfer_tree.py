@@ -180,7 +180,7 @@ def _sender_admitted():
 
 
 @pytest.mark.parametrize(
-    "actor_id,expect_commit",
+    ("actor_id", "expect_commit"),
     [
         (CASE_ACTOR_ID, True),
         (TRANSFEREE_ID, False),

@@ -300,7 +300,8 @@ def test_loader_names_path_line_and_column_of_a_parse_error(tmp_path):
         load_occasion_table(path, root=tmp_path)
 
     assert exc.value.path == "occasions.yaml"
-    assert exc.value.line is not None and exc.value.column is not None
+    assert exc.value.line is not None
+    assert exc.value.column is not None
     assert str(exc.value).startswith(
         f"occasions.yaml:{exc.value.line}:{exc.value.column} — "
     )
@@ -319,7 +320,8 @@ def test_loader_names_line_and_column_of_a_fault_deep_in_the_table(
     with pytest.raises(MetadataLoadError) as exc:
         load_occasion_table(path, root=tmp_path)
 
-    assert exc.value.line is not None and exc.value.column is not None
+    assert exc.value.line is not None
+    assert exc.value.column is not None
     assert lines[exc.value.line - 1][exc.value.column - 1 :].startswith(
         "status: sideways"
     )
@@ -769,7 +771,8 @@ def test_table_links_target_the_group_page_and_a_generated_section(table):
             path, anchor = _resolve(slice_path, target)
             if path.parent != page.parent:
                 continue  # not a Details link
-            assert path == page and page.is_file(), (slice_path, target)
+            assert path == page, (slice_path, target)
+            assert page.is_file(), (slice_path, target)
             assert anchor in anchors, (slice_path, target)
             assert (_FRAGMENTS / "sections" / f"{anchor}.md").is_file()
             seen.add(anchor)

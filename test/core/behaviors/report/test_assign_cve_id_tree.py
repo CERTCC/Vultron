@@ -354,7 +354,7 @@ def test_deterministic_default_writes_declared_outputs_on_success():
 
 
 @pytest.mark.parametrize(
-    "roll,expected", [(0.0, Status.SUCCESS), (0.99, Status.FAILURE)]
+    ("roll", "expected"), [(0.0, Status.SUCCESS), (0.99, Status.FAILURE)]
 )
 @pytest.mark.spec("BT-18-003")
 def test_stochastic_eligibility_writes_outputs_only_on_success(
@@ -504,7 +504,7 @@ def test_stochastic_bundle_produces_fuzzer_nodes():
 
 
 @pytest.mark.parametrize(
-    "field_name,expected_label",
+    ("field_name", "expected_label"),
     [
         ("id_assigned_factory", "CustomIdAssigned"),
         ("in_scope_factory", "CustomInScope"),

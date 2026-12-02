@@ -19,6 +19,7 @@ from environment variables and from a YAML file.
 
 import pytest
 import yaml
+from pydantic import ValidationError
 
 from vultron.demo.seed_config import (
     LocalActorConfig,
@@ -53,7 +54,7 @@ class TestLocalActorConfig:
 
 class TestPeerActorConfig:
     def test_requires_id(self):
-        with pytest.raises(Exception):  # noqa: B017  # ruff-baseline #3353
+        with pytest.raises(ValidationError):
             PeerActorConfig.model_validate({"name": "Bob"})  # id required
 
     def test_valid_peer(self):
@@ -181,7 +182,7 @@ class TestSeedConfigFromFile:
     def test_from_file_invalid_schema_raises(self, tmp_path):
         config_file = tmp_path / "bad.yaml"
         config_file.write_text("bad_key: bad_value\n")
-        with pytest.raises(Exception):  # noqa: B017  # ruff-baseline #3353
+        with pytest.raises(ValidationError):
             SeedConfig.from_file(str(config_file))
 
 

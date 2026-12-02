@@ -128,7 +128,7 @@ def test_registry_matches_modules_on_disk() -> None:
 
     missing = sorted(on_disk - registered)
     extra = sorted(registered - on_disk)
-    assert not missing and not extra, (
+    failure = (
         "the scenario registry disagrees with the modules in "
         f"{SCENARIO_DIR}/:\n"
         f"  on disk but unregistered: {missing}\n"
@@ -136,6 +136,8 @@ def test_registry_matches_modules_on_disk() -> None:
         "Decorate the module's main() with @scenario(...) from "
         f"{SCENARIO_PACKAGE}.registry."
     )
+    assert not missing, failure
+    assert not extra, failure
 
 
 def test_discovery_walks_the_package() -> None:

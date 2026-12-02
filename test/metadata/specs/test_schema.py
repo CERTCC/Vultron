@@ -135,9 +135,12 @@ def test_statement_spec_full():
     assert spec.testable is False
     assert spec.kind == SpecKind.PROJECT
     assert spec.scope == [Scope.PROTOTYPE]
-    assert spec.tags is not None and len(spec.tags) == 1
-    assert spec.relationships is not None and len(spec.relationships) == 1
-    assert spec.lint_suppress is not None and len(spec.lint_suppress) == 1
+    assert spec.tags is not None
+    assert len(spec.tags) == 1
+    assert spec.relationships is not None
+    assert len(spec.relationships) == 1
+    assert spec.lint_suppress is not None
+    assert len(spec.lint_suppress) == 1
 
 
 def test_statement_spec_extra_field_rejected():
@@ -375,10 +378,13 @@ def test_behavioral_spec_with_steps():
         ],
         postconditions=[Postcondition(description="State updated")],
     )
-    assert spec.steps is not None and len(spec.steps) == 1
+    assert spec.steps is not None
+    assert len(spec.steps) == 1
     assert spec.steps[0].order == 1
-    assert spec.preconditions is not None and len(spec.preconditions) == 1
-    assert spec.postconditions is not None and len(spec.postconditions) == 1
+    assert spec.preconditions is not None
+    assert len(spec.preconditions) == 1
+    assert spec.postconditions is not None
+    assert len(spec.postconditions) == 1
 
 
 def test_behavioral_spec_absent_steps_valid():
@@ -1198,7 +1204,8 @@ def test_behavioral_spec_full_new_fields():
     )
     assert spec.preconditions is not None
     assert spec.preconditions[0].em_state == [EM.NONE]
-    assert spec.steps is not None and len(spec.steps) == 2
+    assert spec.steps is not None
+    assert len(spec.steps) == 2
     assert spec.postconditions is not None
     assert spec.relationships is not None
     assert spec.relationships[0].rel_type == RelationType.SATISFIES
@@ -1260,7 +1267,8 @@ def test_behavioral_spec_round_trips_through_yaml(tmp_path):
     assert isinstance(spec, BehavioralSpec)
     assert spec.preconditions is not None
     assert spec.preconditions[0].cs_pattern == "...pxa"
-    assert spec.steps is not None and spec.steps[0].order == 1
+    assert spec.steps is not None
+    assert spec.steps[0].order == 1
     assert spec.relationships is not None
     assert spec.relationships[0].rel_type == RelationType.SATISFIES
     group = registry.all_groups["BTB-01"]
@@ -1292,7 +1300,7 @@ def test_spec_kind_contains_exactly_five_tiers():
 
 
 @pytest.mark.parametrize(
-    "model_cls,kwargs",
+    ("model_cls", "kwargs"),
     [
         (
             StatementSpec,
@@ -1418,7 +1426,9 @@ def test_adr_status_lookup_by_value():
 
 def test_adr_status_rejects_unknown():
     """An unknown status value is not a member (linter raises MS-14-001)."""
-    with pytest.raises(ValueError):
+    with pytest.raises(
+        ValueError, match="'kinda-accepted' is not a valid AdrStatus"
+    ):
         AdrStatus("kinda-accepted")
 
 

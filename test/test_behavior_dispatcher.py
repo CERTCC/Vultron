@@ -34,7 +34,8 @@ def _use_case_returning(
 def test_get_dispatcher_returns_local_dispatcher():
     """get_dispatcher should return an object implementing dispatch()."""
     dispatcher = get_dispatcher(use_case_map={})
-    assert hasattr(dispatcher, "dispatch") and callable(dispatcher.dispatch)
+    assert hasattr(dispatcher, "dispatch")
+    assert callable(dispatcher.dispatch)
 
 
 def test_local_dispatcher_dispatch_logs_payload(caplog):

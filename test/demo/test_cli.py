@@ -107,7 +107,7 @@ class TestCliLogging:
 class TestCliSubCommands:
     """Tests that each sub-command invokes the correct demo function (DC-05-004)."""
 
-    @pytest.mark.parametrize("name,module", DEMOS)
+    @pytest.mark.parametrize(("name", "module"), DEMOS)
     def test_subcommand_invokes_demo_main(self, name, module):
         """Each sub-command must call module.main() exactly once."""
         runner = CliRunner()
@@ -236,7 +236,7 @@ class TestCliAll:
 class TestCliSubCommandFailure:
     """Tests that individual sub-commands exit non-zero on exception (DC-05-003)."""
 
-    @pytest.mark.parametrize("name,module", DEMOS[:3])
+    @pytest.mark.parametrize(("name", "module"), DEMOS[:3])
     def test_subcommand_exits_nonzero_on_exception(self, name, module):
         """A sub-command must exit with non-zero status when its demo raises."""
         runner = CliRunner()

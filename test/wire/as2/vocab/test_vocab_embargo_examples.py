@@ -31,65 +31,65 @@ from vultron.wire.as2.vocab.base.objects.activities.transitive import (
 class TestVocabEmbargoExamples(unittest.TestCase):
     def test_embargo_event(self):
         obj = examples.embargo_event()
-        self.assertIsInstance(obj, EmbargoEvent)
+        assert isinstance(obj, EmbargoEvent)
 
-        self.assertIsNotNone(obj.id_)
-        self.assertIsNotNone(obj.name)
-        self.assertIsNotNone(obj.context)
+        assert obj.id_ is not None
+        assert obj.name is not None
+        assert obj.context is not None
 
-        self.assertIsNotNone(obj.end_time)
-        self.assertIsInstance(obj.end_time, datetime.datetime)
-        self.assertIsNotNone(obj.end_time.tzinfo)
+        assert obj.end_time is not None
+        assert isinstance(obj.end_time, datetime.datetime)
+        assert obj.end_time.tzinfo is not None
 
         if obj.start_time is not None:
-            self.assertIsNotNone(obj.start_time)
-            self.assertIsInstance(obj.start_time, datetime.datetime)
-            self.assertIsNotNone(obj.start_time.tzinfo)
-            self.assertLessEqual(obj.start_time, obj.end_time)
+            assert obj.start_time is not None
+            assert isinstance(obj.start_time, datetime.datetime)
+            assert obj.start_time.tzinfo is not None
+            assert obj.start_time <= obj.end_time
 
     def test_propose_embargo(self):
         activity = examples.propose_embargo()
-        self.assertIsInstance(activity, as_Activity)
+        assert isinstance(activity, as_Activity)
         vendor = examples.vendor()
         case = examples.case()
         embargo = examples.embargo_event()
 
-        self.assertIsInstance(activity, as_Invite)
-        self.assertEqual(activity.type_, "Invite")
+        assert isinstance(activity, as_Invite)
+        assert activity.type_ == "Invite"
 
-        self.assertEqual(activity.actor, vendor.id_)
-        self.assertEqual(activity.object_, embargo)
-        self.assertEqual(activity.context, case.id_)
+        assert activity.actor == vendor.id_
+        assert activity.object_ == embargo
+        assert activity.context == case.id_
 
     def test_accept_embargo(self):
         activity = examples.accept_embargo()
-        self.assertIsInstance(activity, as_Activity)
+        assert isinstance(activity, as_Activity)
         vendor = examples.vendor()
         proposal = examples.propose_embargo()
 
-        self.assertIsInstance(activity, as_Accept)
-        self.assertEqual(activity.type_, "Accept")
+        assert isinstance(activity, as_Accept)
+        assert activity.type_ == "Accept"
 
-        self.assertEqual(activity.actor, vendor.id_)
-        self.assertIsNotNone(activity.context)
-        self.assertIsNotNone(activity.to)
+        assert activity.actor == vendor.id_
+        assert activity.context is not None
+        assert activity.to is not None
         accepted_proposal = cast(as_Offer, activity.object_)
-        self.assertEqual(accepted_proposal.id_, proposal.id_)
+        assert accepted_proposal.id_ == proposal.id_
 
     def test_reject_embargo(self):
         activity = examples.reject_embargo()
-        self.assertIsInstance(activity, as_Activity)
+        assert isinstance(activity, as_Activity)
         vendor = examples.vendor()
         proposal = examples.propose_embargo()
 
-        self.assertIsInstance(activity, as_Reject)
-        self.assertEqual(activity.type_, "Reject")
+        assert isinstance(activity, as_Reject)
+        assert activity.type_ == "Reject"
 
-        self.assertEqual(activity.actor, vendor.id_)
-        self.assertIsNotNone(activity.context)
-        self.assertIsNotNone(activity.to)
+        assert activity.actor == vendor.id_
+        assert activity.context is not None
+        assert activity.to is not None
         rejected_proposal = cast(as_Offer, activity.object_)
-        self.assertEqual(rejected_proposal.id_, proposal.id_)
+        assert rejected_proposal.id_ == proposal.id_
 
     def test_activate_embargo(self):
         """The owner adds the EmbargoEvent itself to the case (ADR-0180)."""
@@ -98,13 +98,13 @@ class TestVocabEmbargoExamples(unittest.TestCase):
         case = examples.case()
         embargo = examples.embargo_event()
 
-        self.assertIsInstance(activity, as_Add)
-        self.assertEqual(activity.type_, "Add")
-        self.assertEqual(activity.in_reply_to, examples.propose_embargo().id_)
+        assert isinstance(activity, as_Add)
+        assert activity.type_ == "Add"
+        assert activity.in_reply_to == examples.propose_embargo().id_
 
-        self.assertEqual(activity.actor, vendor.id_)
-        self.assertEqual(activity.target, case.id_)
-        self.assertEqual(activity.object_, embargo)
+        assert activity.actor == vendor.id_
+        assert activity.target == case.id_
+        assert activity.object_ == embargo
 
     def test_reject_embargo_proposal(self):
         """The owner's Reject of the EmbargoEvent itself (ADR-0122, ADR-0180)."""
@@ -113,13 +113,13 @@ class TestVocabEmbargoExamples(unittest.TestCase):
         case = examples.case()
         embargo = examples.embargo_event()
 
-        self.assertIsInstance(activity, as_Reject)
-        self.assertEqual(activity.type_, "Reject")
-        self.assertEqual(activity.in_reply_to, examples.propose_embargo().id_)
+        assert isinstance(activity, as_Reject)
+        assert activity.type_ == "Reject"
+        assert activity.in_reply_to == examples.propose_embargo().id_
 
-        self.assertEqual(activity.actor, vendor.id_)
-        self.assertEqual(activity.target, case.id_)
-        self.assertEqual(activity.object_, embargo)
+        assert activity.actor == vendor.id_
+        assert activity.target == case.id_
+        assert activity.object_ == embargo
 
     def test_revision_decisions_name_the_revision_invite(self):
         """An owner decision on a revision names the revision's Invite (ADR-0180)."""
@@ -129,94 +129,89 @@ class TestVocabEmbargoExamples(unittest.TestCase):
             examples.reject_embargo_revision_proposal(),
         ):
             with self.subTest(type_=activity.type_):
-                self.assertEqual(activity.in_reply_to, revision.id_)
-                self.assertNotEqual(
-                    activity.in_reply_to, examples.propose_embargo().id_
-                )
+                assert activity.in_reply_to == revision.id_
+                assert activity.in_reply_to != examples.propose_embargo().id_
 
     def test_announce_embargo(self):
         activity = examples.announce_embargo()
-        self.assertIsInstance(activity, as_Activity)
+        assert isinstance(activity, as_Activity)
         vendor = examples.vendor()
         case = examples.case()
         embargo = examples.embargo_event(days=90)
 
-        self.assertIsInstance(activity, as_Announce)
-        self.assertEqual(activity.type_, "Announce")
+        assert isinstance(activity, as_Announce)
+        assert activity.type_ == "Announce"
 
-        self.assertEqual(activity.actor, vendor.id_)
-        self.assertEqual(activity.context, case.id_)
-        self.assertEqual(activity.object_, embargo)
-        self.assertIsNotNone(activity.to)
+        assert activity.actor == vendor.id_
+        assert activity.context == case.id_
+        assert activity.object_ == embargo
+        assert activity.to is not None
 
     def test_announce_embargo_termination(self):
         """The CASE_MANAGER's announcement after it applies a termination."""
         activity = examples.announce_embargo_termination()
-        self.assertIsInstance(activity, as_Announce)
+        assert isinstance(activity, as_Announce)
 
-        self.assertEqual(activity.actor, examples.case_actor().id_)
-        self.assertEqual(
-            activity.to,
-            [
-                examples.vendor().id_,
-                examples.coordinator().id_,
-                examples.finder().id_,
-            ],
-        )
-        self.assertEqual(activity.context, examples.case().id_)
-        self.assertEqual(activity.object_, examples.embargo_event(90))
+        assert activity.actor == examples.case_actor().id_
+        assert activity.to == [
+            examples.vendor().id_,
+            examples.coordinator().id_,
+            examples.finder().id_,
+        ]
+        assert activity.context == examples.case().id_
+        assert activity.object_ == examples.embargo_event(90)
 
     def test_remove_embargo(self):
         activity = examples.remove_embargo()
-        self.assertIsInstance(activity, as_Activity)
+        assert isinstance(activity, as_Activity)
         vendor = examples.vendor()
         case = examples.case()
 
-        self.assertIsInstance(activity, as_Remove)
-        self.assertEqual(activity.type_, "Remove")
+        assert isinstance(activity, as_Remove)
+        assert activity.type_ == "Remove"
 
-        self.assertEqual(activity.actor, vendor.id_)
-        self.assertEqual(activity.origin, case.id_)
-        self.assertIsNone(activity.target)
+        assert activity.actor == vendor.id_
+        assert activity.origin == case.id_
+        assert activity.target is None
         # Extract the embargo from the returned activity rather than
         # recreating it independently to avoid flakiness from time-based
         # ID generation (BUG-FLAKY-1).
         embargo_raw = activity.object_
-        self.assertIsNotNone(embargo_raw)
-        self.assertIsInstance(embargo_raw, EmbargoEvent)
+        assert embargo_raw is not None
+        assert isinstance(embargo_raw, EmbargoEvent)
         embargo = cast(EmbargoEvent, embargo_raw)
-        self.assertEqual(embargo.context, case.id_)
+        assert embargo.context == case.id_
 
     def test_relay_embargo_proposal(self):
         """The CASE_MANAGER's relay of a proposal to one participant."""
         activity = examples.relay_embargo_proposal()
-        self.assertIsInstance(activity, as_Invite)
+        assert isinstance(activity, as_Invite)
         case = examples.case()
         embargo = examples.embargo_event()
 
-        self.assertEqual(activity.actor, examples.case_actor().id_)
-        self.assertEqual(activity.attributed_to, examples.vendor().id_)
-        self.assertEqual(activity.to, [examples.coordinator().id_])
-        self.assertEqual(activity.context, case.id_)
-        self.assertEqual(activity.object_, embargo)
+        assert activity.actor == examples.case_actor().id_
+        assert activity.attributed_to == examples.vendor().id_
+        assert activity.to == [examples.coordinator().id_]
+        assert activity.context == case.id_
+        assert activity.object_ == embargo
         # The relay always carries the RSVP deadline the CASE_MANAGER
         # stamped, inside the embargo (CM-28-012, EP-07-006).
         assert activity.end_time is not None
         assert activity.published is not None
-        self.assertGreater(activity.end_time, activity.published)
-        self.assertLessEqual(activity.end_time, embargo.end_time)
+        assert activity.end_time > activity.published
+        assert activity.end_time <= embargo.end_time
 
     def test_notify_embargo_termination(self):
         """The CASE_MANAGER's termination notice to one participant."""
         activity = examples.notify_embargo_termination()
-        self.assertIsInstance(activity, as_Remove)
+        assert isinstance(activity, as_Remove)
         case = examples.case()
 
-        self.assertEqual(activity.actor, examples.case_actor().id_)
-        self.assertEqual(activity.attributed_to, examples.vendor().id_)
-        self.assertEqual(activity.to, [examples.coordinator().id_])
-        self.assertEqual(activity.origin, case.id_)
-        self.assertIsInstance(activity.object_, EmbargoEvent)
+        assert activity.actor == examples.case_actor().id_
+        assert activity.attributed_to == examples.vendor().id_
+        assert activity.to == [examples.coordinator().id_]
+        assert activity.origin == case.id_
+        assert isinstance(activity.object_, EmbargoEvent)
 
 
 if __name__ == "__main__":

@@ -88,7 +88,7 @@ class TestEmbargoMessagesForUnknownCaseAreRefused:
     @pytest.mark.spec("HP-01-039")
     @pytest.mark.spec("HP-01-040")
     @pytest.mark.parametrize(
-        "factory, use_case",
+        ("factory", "use_case"),
         [
             (seeded_activation, ActivateEmbargoOnCaseReceivedUseCase),
             (

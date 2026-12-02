@@ -66,7 +66,7 @@ _MOVES: dict[str, tuple[Any, ...]] = {
 }
 
 
-@pytest.fixture()
+@pytest.fixture
 def dl() -> SqliteDataLayer:
     return SqliteDataLayer("sqlite:///:memory:", actor_id=_STORE_ACTOR)
 

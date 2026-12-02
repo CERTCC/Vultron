@@ -14,6 +14,8 @@
 
 import unittest
 
+import pytest
+
 import vultron.core.case_states.hypercube as sg
 import vultron.core.case_states.patterns.embargo as mb
 from vultron.errors import StateValidationError
@@ -31,7 +33,8 @@ class MyTestCase(unittest.TestCase):
         bogus_states = ["abbso", "abs", "absd", "absdx", "absdxa", "absdpxa"]
         for func in funcs:
             for state in bogus_states:
-                self.assertRaises(StateValidationError, func, state)
+                with pytest.raises(StateValidationError):
+                    func(state)
 
     def test_embargo_viable(self):
         m = self.model
@@ -39,9 +42,9 @@ class MyTestCase(unittest.TestCase):
         # walk all the states and check the embargo_viable function
         for state in m.states:
             if "pxa" in state:
-                self.assertTrue(mb.embargo_viable(state))
+                assert mb.embargo_viable(state)
             else:
-                self.assertFalse(mb.embargo_viable(state))
+                assert not mb.embargo_viable(state)
 
     def test_can_start_embargo(self):
         m = self.model
@@ -49,9 +52,9 @@ class MyTestCase(unittest.TestCase):
         # walk all the states and check the can_start_embargo function
         for state in m.states:
             if "dpxa" in state:
-                self.assertTrue(mb.can_start_embargo(state))
+                assert mb.can_start_embargo(state)
             else:
-                self.assertFalse(mb.can_start_embargo(state))
+                assert not mb.can_start_embargo(state)
 
 
 if __name__ == "__main__":

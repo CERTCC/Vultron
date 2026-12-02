@@ -237,7 +237,8 @@ def test_rv_fix_lifecycle_gates_on_rm_accepted(monkeypatch):
         c.get("expected_states") == {RM.ACCEPTED, RM.DEFERRED, RM.CLOSED}
         for c in rm_calls
     ), "expected_states must be {ACCEPTED, DEFERRED, CLOSED} (CSB-18-001)"
-    assert "rm_wait" in call_order and "fix_ready" in call_order
+    assert "rm_wait" in call_order
+    assert "fix_ready" in call_order
     assert call_order.index("rm_wait") < call_order.index("fix_ready"), (
         "wait_for_participant_rm_state must precede actor_notifies_fix_ready (ADR-0058)"
     )

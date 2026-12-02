@@ -176,7 +176,8 @@ def assert_only_refusal_notice(
     assert notice["inReplyTo"] == refused_id
     assert notice["to"] == [asserter]
     refused = notice["object"]
-    assert isinstance(refused, dict) and refused["id"] == refused_id
+    assert isinstance(refused, dict)
+    assert refused["id"] == refused_id
     assert notice["summary"]
     return notice
 
@@ -322,7 +323,8 @@ def seed_store_owner_as_case_manager(
     (BT-17-005, BT-05-006).
     """
     owner = dl.actor_id
-    assert isinstance(owner, str) and owner, "store must name its actor"
+    assert isinstance(owner, str), "store must name its actor"
+    assert owner, "store must name its actor"
     return seed_case_manager_participant(dl, case, owner)
 
 

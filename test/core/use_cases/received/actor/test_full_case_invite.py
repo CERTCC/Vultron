@@ -348,7 +348,7 @@ def test_a_reply_with_an_unparseable_position_is_refused_at_the_edge(
 @pytest.mark.spec("RSH-06-006")
 @pytest.mark.spec("RSH-08-002")
 @pytest.mark.parametrize(
-    "second,expected_rm,expected_disposition,new_records",
+    ("second", "expected_rm", "expected_disposition", "new_records"),
     [
         # CONFIRMATION: idempotent, RM stays VALID, nothing new recorded.
         ("accept", RM.VALID, HandlerDisposition.SKIPPED, 0),

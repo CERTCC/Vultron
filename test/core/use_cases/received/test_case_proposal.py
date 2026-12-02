@@ -845,7 +845,8 @@ class TestCaseProposalDisposition:
             call_out=_declining_bundle(),
         )
         assert result.disposition == HandlerDisposition.REFUSED
-        assert result.reason and "declined" in result.reason
+        assert result.reason
+        assert "declined" in result.reason
         assert list(dl.list_objects("VulnerabilityCase")) == []
         # CLP-10-018: the refused Create(CaseProposal) is still recorded by intake.
         assert len(list(dl.list_objects("ReceivedActivityRecord"))) == 1
@@ -862,7 +863,8 @@ class TestCaseProposalDisposition:
         _run_create_proposal(dl, proposal, make_payload, **kwargs)
         result = _run_create_proposal(dl, proposal, make_payload, **kwargs)
         assert result.disposition == HandlerDisposition.SKIPPED
-        assert result.reason and "declined" in result.reason
+        assert result.reason
+        assert "declined" in result.reason
 
     @pytest.mark.spec("HP-01-003")
     @pytest.mark.spec("CP-05-006")
@@ -879,7 +881,8 @@ class TestCaseProposalDisposition:
         result = _run_create_proposal(dl, proposal, make_payload)
 
         assert result.disposition == HandlerDisposition.REFUSED
-        assert result.reason and "fully closed" in result.reason
+        assert result.reason
+        assert "fully closed" in result.reason
         assert case.id_ in result.reason
         again = _run_create_proposal(dl, proposal, make_payload)
         assert again.disposition == HandlerDisposition.SKIPPED
@@ -905,7 +908,8 @@ class TestCaseProposalDisposition:
         )
 
         assert result.disposition == HandlerDisposition.REFUSED
-        assert result.reason and "author" in result.reason
+        assert result.reason
+        assert "author" in result.reason
         assert len(list(dl.list_objects("VulnerabilityCase"))) == 1
         assert dl.outbox_list() == []
 
@@ -1051,10 +1055,8 @@ class TestCaseProposalDisposition:
             )
         )
         assert result.disposition == HandlerDisposition.SKIPPED
-        assert (
-            result.reason is not None
-            and "VultronReportCaseLink" in result.reason
-        )
+        assert result.reason is not None
+        assert "VultronReportCaseLink" in result.reason
 
     @pytest.mark.spec("HP-01-003")
     def test_reject_is_applied(self, make_payload):
@@ -1084,10 +1086,8 @@ class TestCaseProposalDisposition:
             )
         )
         assert result.disposition == HandlerDisposition.SKIPPED
-        assert (
-            result.reason is not None
-            and "VultronReportCaseLink" in result.reason
-        )
+        assert result.reason is not None
+        assert "VultronReportCaseLink" in result.reason
 
 
 @pytest.mark.spec("ARCH-20-008")

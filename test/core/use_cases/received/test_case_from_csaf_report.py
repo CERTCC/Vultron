@@ -345,7 +345,8 @@ def test_the_side_that_converts_the_document_logs_what_it_used(
         if m.startswith("ConvertReportToCaseProposalNode: applied 'name'")
     ]
     assert f'= "{_TITLE}"' in name
-    assert receipt.event.activity_id in name and "finder" in name
+    assert receipt.event.activity_id in name
+    assert "finder" in name
 
 
 @pytest.mark.spec("CP-01-023")
@@ -484,7 +485,8 @@ def test_the_first_vulnerability_report_document_fills_the_case() -> None:
     assert case.name == _TITLE
     assert case.current_status.pxa.state is CS_pxa.pxa
     reading, _ = used_claims(receipt.stored_report(), receipt.readings())
-    assert reading is not None and reading.claims.name == _TITLE
+    assert reading is not None
+    assert reading.claims.name == _TITLE
 
 
 @pytest.mark.spec("CSAF-03-001", "CSAF-03-003")
@@ -779,7 +781,8 @@ def test_each_item_and_reference_is_an_add_entry_after_the_genesis_entry() -> (
         in ("add_vulnerability_item_to_case", "add_case_reference_to_case")
     ]
     items, references = _items(manager, case), _references(manager, case)
-    assert len(items) == 2 and references
+    assert len(items) == 2
+    assert references
     assert [entry.semantic_type for entry in added] == [
         *(["add_vulnerability_item_to_case"] * len(items)),
         *(["add_case_reference_to_case"] * len(references)),
@@ -1201,7 +1204,8 @@ def test_the_receiver_may_change_its_proposal_before_it_is_sent(
         if m.startswith("ConvertReportToCaseProposalNode: applied 'name'")
     ]
     assert f"on report '{REPORT_ID}', taken by proposal '" in name
-    assert " for activity " not in name and "'None'" not in name
+    assert " for activity " not in name
+    assert "'None'" not in name
     manager, case = _created_from(receipt.proposal_body())
     assert case.name == "Owner's name"
     assert [item.name for item in _items(manager, case)] == ["Widget overflow"]

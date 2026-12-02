@@ -60,4 +60,4 @@ def straddling_clock(monkeypatch: pytest.MonkeyPatch) -> Iterator[type]:
     monkeypatch.setattr(
         _embargo_examples, "datetime", _StraddlingClock, raising=False
     )
-    yield _StraddlingClock
+    return _StraddlingClock

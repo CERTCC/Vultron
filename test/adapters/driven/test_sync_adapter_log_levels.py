@@ -37,14 +37,14 @@ _ZERO_HASH = "0" * 64
 _ADAPTER_LOGGER = "vultron.adapters.driven.sync_activity_adapter"
 
 
-@pytest.fixture()
+@pytest.fixture
 def dl():
     datalayer = SqliteDataLayer("sqlite:///:memory:", actor_id=_CASE_ACTOR)
     yield datalayer
     datalayer.close()
 
 
-@pytest.fixture()
+@pytest.fixture
 def entry() -> CaseLedgerEntry:
     chain = HashChainLedgerRecord(
         case_id=_CASE_URI,

@@ -102,7 +102,8 @@ class TestWaitForReplicaLedgerCoverage:
         assert failure.startswith("GATE FAILED")
         assert auth.base_url in failure
         assert "holds no CaseLedgerEntry" in failure
-        assert "R1" not in failure and "R2" not in failure
+        assert "R1" not in failure
+        assert "R2" not in failure
 
     def test_polls_every_replica_in_order_against_the_authority_tail(self):
         replicas = [(_client(f"r{i}"), f"R{i}") for i in range(3)]

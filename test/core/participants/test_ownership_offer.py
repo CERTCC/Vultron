@@ -230,7 +230,8 @@ def test_the_offer_made_from_a_proposal_is_found_by_the_proposal(dl):
 
     offer = offer_made_from_proposal(dl, _CASE_ID, "urn:proposal:1", _OWNER_ID)
 
-    assert offer is not None and offer.offer_id == made
+    assert offer is not None
+    assert offer.offer_id == made
     assert offer.offerer_id == _OWNER_ID
     assert (
         offer_made_from_proposal(dl, _CASE_ID, "urn:proposal:2", _OWNER_ID)
@@ -437,7 +438,8 @@ def test_deadline_is_read_from_the_ledgered_offer_in_utc(dl):
     offer = recorded_ownership_offer(dl, _CASE_ID, _OFFER_ID)
 
     assert offer.end_time == _T0
-    assert offer.end_time is not None and offer.end_time.tzinfo == UTC
+    assert offer.end_time is not None
+    assert offer.end_time.tzinfo == UTC
     assert not offer.is_past_deadline(_T0 - timedelta(seconds=1))
     # The deadline instant itself is too late.
     assert offer.is_past_deadline(_T0)

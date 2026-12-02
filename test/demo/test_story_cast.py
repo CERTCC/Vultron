@@ -309,19 +309,17 @@ class TestOpenStoryCast:
         seats = _seats(*_SEATS)
         from vultron.demo.utils.failures import _demo_failures
 
-        with (
-            _opening(None) as recorder,
-            pytest.raises(DemoStoryError) as raised,
-        ):
+        with _opening(None) as recorder:
             recorder.seed.side_effect = RuntimeError("container unreachable")
-            open_story_cast(
-                MagicMock(),
-                seats=seats,
-                seed=recorder.seed,
-                seed_step=_SEED_STEP,
-                case_actor_client=mock_client(),
-                dump=lambda _state: None,
-            )
+            with pytest.raises(DemoStoryError) as raised:
+                open_story_cast(
+                    MagicMock(),
+                    seats=seats,
+                    seed=recorder.seed,
+                    seed_step=_SEED_STEP,
+                    case_actor_client=mock_client(),
+                    dump=lambda _state: None,
+                )
 
         message = str(raised.value)
         assert "could not be seeded" in message

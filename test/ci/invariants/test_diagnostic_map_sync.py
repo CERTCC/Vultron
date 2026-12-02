@@ -236,11 +236,13 @@ def test_diagnostic_map_lists_every_universal_invariant() -> None:
 
     missing = sorted(expected - listed)
     extra = sorted(listed - expected)
-    assert not missing and not extra, (
+    failure = (
         f"{_DIAGNOSTIC_MAP.name} § 'Per-Invariant Diagnostic Map' is out of "
         "step with make_universal_invariant_tests(): "
         f"missing rows for {missing}; rows for non-existent invariants {extra}"
     )
+    assert not missing, failure
+    assert not extra, failure
 
 
 @pytest.mark.parametrize("name", sorted(_factory_invariants()))
@@ -420,15 +422,14 @@ def test_every_harness_passes_a_narrative_path(
     )
 
     node = keywords["narrative_path"]
-    assert (
-        isinstance(node, ast.Constant)
-        and isinstance(node.value, str)
-        and node.value
-    ), (
+    failure = (
         f"{test_file} passes a narrative_path this ratchet cannot resolve: "
         f"{ast.unparse(node)}. Pass a literal string — a None or computed "
         "value would drop invariant 16 (or skip it) without failing anything."
     )
+    assert isinstance(node, ast.Constant), failure
+    assert isinstance(node.value, str), failure
+    assert node.value, failure
 
     page = _REPO_ROOT / node.value
     assert page.is_file(), (

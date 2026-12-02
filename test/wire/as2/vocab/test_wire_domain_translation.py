@@ -71,7 +71,8 @@ def test_vulnerability_report_round_trips_between_core_and_wire():
     data = core.model_dump(by_alias=True, exclude_none=True, mode="json")
     # The wire shape uses the AS2 spellings, not the Python field names.
     assert data["attributedTo"] == core.attributed_to
-    assert "attributed_to" not in data and "id_" not in data
+    assert "attributed_to" not in data
+    assert "id_" not in data
     restored = as_VulnerabilityReport.model_validate(
         with_times(as_VulnerabilityReport, data)
     )
@@ -243,7 +244,8 @@ def test_vulnerability_case_round_trips_between_core_and_wire():
         "siblingCases",
     ):
         assert key in data, f"wire dump is missing AS2 key {key!r}"
-    assert "case_statuses" not in data and "embargo_register" not in data
+    assert "case_statuses" not in data
+    assert "embargo_register" not in data
     restored = as_VulnerabilityCase.model_validate(
         with_times(as_VulnerabilityCase, data)
     )

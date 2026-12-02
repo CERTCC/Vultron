@@ -27,7 +27,7 @@ from vultron.core.states.rm import (
 class MyTestCase(unittest.TestCase):
     @pytest.mark.spec("RMB-01-001")
     def test_rm_enum(self):
-        self.assertGreater(len(RM), 0)
+        assert len(RM) > 0
 
         for medname in [
             "START",
@@ -39,40 +39,28 @@ class MyTestCase(unittest.TestCase):
             "CLOSED",
         ]:
             shortname = medname[0]
-            self.assertTrue(
-                hasattr(RM, shortname), f"RM does not have {shortname}"
-            )
-            self.assertEqual(
-                medname,
-                getattr(RM, shortname).value,
-                f"RM.{shortname} does not have value {medname}",
+            assert hasattr(RM, shortname), f"RM does not have {shortname}"
+            assert medname == getattr(RM, shortname).value, (
+                f"RM.{shortname} does not have value {medname}"
             )
 
-            self.assertTrue(
-                hasattr(RM, medname), f"RM does not have {medname}"
-            )
-            self.assertEqual(
-                medname,
-                getattr(RM, medname).value,
-                f"RM.{medname} does not have value {medname}",
+            assert hasattr(RM, medname), f"RM does not have {medname}"
+            assert medname == getattr(RM, medname).value, (
+                f"RM.{medname} does not have value {medname}"
             )
 
             longname = f"REPORT_MANAGEMENT_{medname}"
-            self.assertTrue(
-                hasattr(RM, longname), f"RM does not have {longname}"
-            )
-            self.assertEqual(
-                medname,
-                getattr(RM, longname).value,
-                f"RM.{longname} does not have value {medname}",
+            assert hasattr(RM, longname), f"RM does not have {longname}"
+            assert medname == getattr(RM, longname).value, (
+                f"RM.{longname} does not have value {medname}"
             )
 
     def _test_convenience_aliases(self, alias, values: Sequence[RM]):
         for s in RM:
             if s in values:
-                self.assertIn(s, alias)
+                assert s in alias
             else:
-                self.assertNotIn(s, alias)
+                assert s not in alias
 
     @pytest.mark.spec("RMB-14-001")
     @pytest.mark.spec("RMB-14-004")

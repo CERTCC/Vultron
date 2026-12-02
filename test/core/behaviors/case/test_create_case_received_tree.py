@@ -726,7 +726,8 @@ def test_the_link_for_the_named_report_is_bound(dl, make_payload):
     _, result, route, _ = _run(dl, make_payload, _CREATOR, _case())
 
     assert result.status == Status.SUCCESS
-    assert route.link is not None and route.link.report_id == _REPORT_ID
+    assert route.link is not None
+    assert route.link.report_id == _REPORT_ID
     still_pending = dl.read(other.id_)
     assert isinstance(still_pending, VultronReportCaseLink)
     assert still_pending.case_id is None

@@ -39,7 +39,7 @@ class TestComposites(unittest.TestCase):
                 _children = children
 
             instance = Cls()
-            self.assertEqual(result, instance.tick())
+            assert result == instance.tick()
 
     def test_sequence(self):
         # SequenceNode should return the first failure, or success if all succeed

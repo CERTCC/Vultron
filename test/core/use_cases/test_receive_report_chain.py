@@ -177,7 +177,7 @@ def _build_case(
 # ---------------------------------------------------------------------------
 
 
-@pytest.fixture()
+@pytest.fixture
 def chain_context():
     """Vendor DataLayer pre-seeded with report, offer, and case.
 

@@ -773,7 +773,8 @@ def test_a_replay_of_the_same_sender_embargo_is_idempotent(
 
     assert status == Status.SUCCESS
     active = _active_embargo(bt_scenario)
-    assert active is not None and active.id_ == event_id
+    assert active is not None
+    assert active.id_ == event_id
 
 
 @pytest.mark.spec("EP-04-003")

@@ -200,7 +200,8 @@ def test_an_entry_point_that_is_not_a_connector_plugin_is_refused_by_name(
     assert set(refused) == {"nameless", "blank", "number"}
     assert all("not a connector plugin" in r for r in refused.values())
     message = str(excinfo.value)
-    assert all(name in message for name in refused) and dist in message
+    assert all(name in message for name in refused)
+    assert dist in message
 
 
 @pytest.mark.spec("ARCH-05-006")

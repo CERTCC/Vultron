@@ -921,7 +921,8 @@ class TestSubmitReportDisposition:
         """A cc-only receiver arrives with an empty ``to`` (ADR-0109)."""
         result, _ = self._run(to=None)
         assert result.disposition == HandlerDisposition.REFUSED
-        assert result.reason and "cc" in result.reason
+        assert result.reason
+        assert "cc" in result.reason
 
     @pytest.mark.spec("HP-01-010")
     @pytest.mark.spec("HP-01-030")
@@ -958,9 +959,8 @@ class TestSubmitReportDisposition:
     def test_not_a_recipient_is_refused(self):
         result, _ = self._run(to=[self.OTHER_ID])
         assert result.disposition == HandlerDisposition.REFUSED
-        assert result.reason and (
-            "neither the sender nor a recipient" in result.reason
-        )
+        assert result.reason
+        assert "neither the sender nor a recipient" in result.reason
 
     @pytest.mark.spec("HP-01-003")
     def test_auto_create_disabled_is_skipped(self):
@@ -971,7 +971,8 @@ class TestSubmitReportDisposition:
             actor_config=ActorConfig(auto_create_case=False),
         )
         assert result.disposition == HandlerDisposition.SKIPPED
-        assert result.reason and "auto_create_case" in result.reason
+        assert result.reason
+        assert "auto_create_case" in result.reason
 
     @pytest.mark.spec("HP-01-003")
     def test_no_report_id_is_skipped(self):

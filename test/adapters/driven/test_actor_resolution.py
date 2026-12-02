@@ -92,7 +92,8 @@ def test_static_adapter_hands_out_a_copy():
     first.name = "edited by a caller"
 
     again = adapter.resolve_actor(PEER, REQUESTER)
-    assert again is not None and again.name == "Peer Org"
+    assert again is not None
+    assert again.name == "Peer Org"
 
 
 def test_static_adapter_answers_none_for_an_id_it_holds_no_profile_for():
@@ -177,7 +178,8 @@ def test_live_adapter_gives_up_at_its_budget_on_a_daemon_worker():
             t for t in threading.enumerate() if t.name == "actor-resolution"
         ]
         # The fetch outlived the wait, and never holds up interpreter exit.
-        assert workers and all(t.daemon for t in workers)
+        assert workers
+        assert all(t.daemon for t in workers)
     finally:
         release.set()
 
@@ -208,7 +210,8 @@ def test_live_adapter_runs_the_fetch_off_the_calling_thread():
         _Recording(), budget=timedelta(seconds=5)
     ).resolve_actor(PEER, REQUESTER)
 
-    assert seen and seen[0] != threading.get_ident()
+    assert seen
+    assert seen[0] != threading.get_ident()
 
 
 def test_live_adapter_refuses_a_budget_that_is_not_positive():

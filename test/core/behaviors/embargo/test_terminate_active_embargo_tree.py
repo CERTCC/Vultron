@@ -208,7 +208,7 @@ def test_reason_selector_has_three_children():
 
 @pytest.mark.spec("EMB-14-001")
 @pytest.mark.parametrize(
-    "index,cls",
+    ("index", "cls"),
     [
         (0, AlwaysFail),  # ExitEmbargoWhenDeployed (p=0.33)
         (1, AlwaysFail),  # ExitEmbargoWhenFixReady (p=0.25)
@@ -226,7 +226,7 @@ def test_reason_selector_deterministic_defaults(index, cls):
 
 @pytest.mark.spec("EMB-14-001")
 @pytest.mark.parametrize(
-    "index,cls",
+    ("index", "cls"),
     [
         (0, ExitEmbargoWhenDeployed),
         (1, ExitEmbargoWhenFixReady),
@@ -245,7 +245,7 @@ def test_reason_selector_stochastic_classes(index, cls):
 
 @pytest.mark.spec("EMB-14-001")
 @pytest.mark.parametrize(
-    "index,kind",
+    ("index", "kind"),
     [
         (0, TerminationCauseKind.FIX_DEPLOYED),
         (1, TerminationCauseKind.FIX_READY),
@@ -392,7 +392,7 @@ _TERMINATE_FACTORY_FIELDS = [
 
 
 @pytest.mark.parametrize(
-    "field,parent_idx,child_idx", _TERMINATE_FACTORY_FIELDS
+    ("field", "parent_idx", "child_idx"), _TERMINATE_FACTORY_FIELDS
 )
 def test_factory_field_is_wired(field, parent_idx, child_idx):
     sentinel = {"called": False}
@@ -597,7 +597,7 @@ def _succeeding(field: str) -> EmbargoCallOutBundle:
 @pytest.mark.spec("EMB-13-004")
 @pytest.mark.spec("VP-14-015")
 @pytest.mark.parametrize(
-    "field,expected",
+    ("field", "expected"),
     [
         ("exit_embargo_when_deployed_factory", lambda w: FixDeployedCause()),
         (
@@ -707,7 +707,7 @@ def test_an_unchosen_cause_at_the_commit_is_a_wiring_fault():
 
 
 @pytest.mark.parametrize(
-    "kind,name",
+    ("kind", "name"),
     [
         (TerminationCauseKind.FIX_DEPLOYED, "ChooseFixDeployedCause"),
         (TerminationCauseKind.FIX_READY, "ChooseFixReadyCause"),

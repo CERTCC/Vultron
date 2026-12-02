@@ -124,7 +124,7 @@ class TestCaseParticipantUseCases:
 
     @pytest.mark.spec("HP-01-003")
     @pytest.mark.parametrize(
-        "use_case, build",
+        ("use_case", "build"),
         [
             (
                 ReinstateParticipantInCaseReceivedUseCase,

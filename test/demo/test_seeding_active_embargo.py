@@ -48,7 +48,7 @@ from vultron.errors import VultronNotFoundError
 _TOLERANCE = timedelta(seconds=2)
 
 
-@pytest.fixture()
+@pytest.fixture
 def owner_and_dl() -> Generator[tuple[VultronService, SqliteDataLayer]]:
     owner = make(VultronService, name="Seeded Vendor")
     reset_datalayer(owner.id_)

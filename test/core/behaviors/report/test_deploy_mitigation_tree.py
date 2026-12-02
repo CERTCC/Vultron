@@ -298,7 +298,9 @@ _CALL_OUT_SEAMS = [
 ]
 
 
-@pytest.mark.parametrize("field,label,arm_idx,child_idx", _CALL_OUT_SEAMS)
+@pytest.mark.parametrize(
+    ("field", "label", "arm_idx", "child_idx"), _CALL_OUT_SEAMS
+)
 def test_each_factory_is_wired(field, label, arm_idx, child_idx):
     """Each of the 7 factory fields is individually wired into the tree."""
     sentinel = {"called": False}

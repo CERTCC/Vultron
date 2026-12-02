@@ -141,7 +141,7 @@ def _discovered_singletons():
 
 
 @pytest.mark.parametrize(
-    "module_path,class_name", _discovered_bundle_classes()
+    ("module_path", "class_name"), _discovered_bundle_classes()
 )
 def test_bundle_is_frozen_dataclass(module_path, class_name):
     """Each bundle class is a frozen dataclass (mutation must raise FrozenInstanceError)."""
@@ -170,7 +170,7 @@ def test_bundle_is_frozen_dataclass(module_path, class_name):
 
 
 @pytest.mark.parametrize(
-    "module_path,singleton_name", _discovered_singletons()
+    ("module_path", "singleton_name"), _discovered_singletons()
 )
 def test_singletons_are_immutable(module_path, singleton_name):
     """Every pre-built bundle singleton is immutable, whatever its mode.

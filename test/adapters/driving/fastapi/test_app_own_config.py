@@ -125,7 +125,8 @@ def test_lifespan_reads_the_apps_own_config(monkeypatch) -> None:
     with TestClient(_app(own)) as client:
         client.get("/probe/async")
 
-    assert tasks and tasks[0].done()
+    assert tasks
+    assert tasks[0].done()
     assert reads == {"startup": own, "task": own, "shutdown": own}
 
 

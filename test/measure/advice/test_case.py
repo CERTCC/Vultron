@@ -132,7 +132,8 @@ def test_the_case_has_a_move_in_each_band(two_vendors):
     publication = _move(two_vendors, VENDOR, "cs.public_becomes_aware")
     validation = _move(two_vendors, VENDOR_2, "rm.validate")
     assert fix.band is Band.HARM_FREE
-    assert fix.shift[0].end > 0 and fix.shift[1] == VendorShift(
+    assert fix.shift[0].end > 0
+    assert fix.shift[1] == VendorShift(
         vendor=VENDOR_2, end=Fraction(0), embargo=Fraction(0)
     )
     assert publication.band is Band.TRADE_OFF
@@ -186,7 +187,8 @@ def test_closing_a_report_gains_nothing_from_the_scopes_it_closes():
     ):
         assert changes[notation] == 0
     close = _move(case_advice(record), VENDOR, "rm.close")
-    assert close.band is Band.UNHELPFUL and not close.top
+    assert close.band is Band.UNHELPFUL
+    assert not close.top
     assert _parts(close, VENDOR).end < 0
 
 
@@ -226,7 +228,8 @@ def test_the_coordinators_undominated_move_is_leading_among_yours(
     """The owner's proposal is not top, since the fix dominates it, but no
     other move of the coordinator's does (ADR-0200)."""
     proposal = _move(two_vendors, OWNER, "em.propose")
-    assert proposal.leading_among_yours and not proposal.top
+    assert proposal.leading_among_yours
+    assert not proposal.top
     leading = [m for m in two_vendors.moves if m.leading_among_yours]
     assert leading == [proposal]
 
@@ -253,8 +256,10 @@ def test_the_record_says_how_to_show_each_band(two_vendors):
     assert {harm_free.colour_map, trade_off.colour_map} <= set(ColourMap)
     assert harm_free.colour_map != trade_off.colour_map
     assert {m.value for m in ColourMap} <= _UNIFORM_COLOUR_BLIND_SAFE
-    assert not harm_free.collapsed and not trade_off.collapsed
-    assert unhelpful.collapsed and unhelpful.colour_map is None
+    assert not harm_free.collapsed
+    assert not trade_off.collapsed
+    assert unhelpful.collapsed
+    assert unhelpful.colour_map is None
     assert two_vendors.help_text == HELP_TEXT
     assert HELP_TEXT == (
         "Prefer the harm-free band; inside a band, moves at the 'better' end"
@@ -330,7 +335,8 @@ def test_a_move_that_keeps_every_state_has_no_band():
         if isinstance(u.move, EMMove)
         and u.move.source is u.move.destination is EM.PROPOSED
     ]
-    assert kept and all(u.reason == KEEPS_EVERY_STATE for u in kept)
+    assert kept
+    assert all(u.reason == KEEPS_EVERY_STATE for u in kept)
     assert not [
         m
         for m in advice.moves

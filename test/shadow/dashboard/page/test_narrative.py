@@ -34,7 +34,9 @@ def test_a_recorded_case_shows_its_narrative_one_line_per_entry(
     assert narrative["#"].tolist() == list(range(len(entries)))
     assert narrative["Activity"].tolist()[0] == "Case Actor created the case"
     changes = " ".join(narrative["State changes"])
-    assert "EM: " in changes and "VFD: " in changes and "PXA: " in changes
+    assert "EM: " in changes
+    assert "VFD: " in changes
+    assert "PXA: " in changes
 
 
 def test_each_narrative_line_carries_its_hindsight_mark_in_its_shade(
@@ -51,7 +53,8 @@ def test_each_narrative_line_carries_its_hindsight_mark_in_its_shade(
     marks = narrative[view.HINDSIGHT_COLUMN].tolist()
     labels = {f"{icon} {mark}" for mark, icon in view.HINDSIGHT_ICONS.items()}
     assert set(marks) <= labels
-    assert "⭐ best" in marks and "💬 not a move" in marks
+    assert "⭐ best" in marks
+    assert "💬 not a move" in marks
     notes = narrative[view.HINDSIGHT_NOTE_COLUMN].tolist()
     assert all(
         note for mark, note in zip(marks, notes, strict=True) if "💬" in mark

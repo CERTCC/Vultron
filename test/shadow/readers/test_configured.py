@@ -11,7 +11,7 @@ Spec: ARCH-05-003, SHD-01-002.
 from collections.abc import Mapping
 
 import pytest
-from pydantic import SecretStr
+from pydantic import SecretStr, ValidationError
 
 from test.support.case_reader import FakeCaseReader
 from vultron.adapters.connectors.base import ConnectorPlugin
@@ -117,7 +117,7 @@ def test_a_connector_that_reads_no_case_is_refused():
 
 
 def test_a_blank_connector_name_is_refused_at_load():
-    with pytest.raises(ValueError):
+    with pytest.raises(ValidationError):
         ShadowConfig(connector="  ")
 
 

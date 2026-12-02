@@ -61,7 +61,8 @@ def test_a_block_that_raises_writes_nothing(dl: SqliteDataLayer):
     dl.save(kept)
     first, second = example_note("first"), example_note("second")
 
-    with pytest.raises(_Boom):
+    # PT012: the body runs in the context manager under test.
+    with pytest.raises(_Boom):  # noqa: PT012
         with dl.transaction():
             dl.save(first)
             dl.outbox_append(first.id_)
@@ -91,7 +92,8 @@ def test_another_instance_on_the_same_store_joins_the_block(
     the instance that opened it (a nested tree may clone the store)."""
     note = example_note("clone")
 
-    with pytest.raises(_Boom):
+    # PT012: the body runs in the context manager under test.
+    with pytest.raises(_Boom):  # noqa: PT012
         with dl.transaction():
             clone = dl.clone_for_actor(POOL_KIND_ACTOR)
             clone.save(note)
@@ -104,7 +106,8 @@ def test_another_instance_on_the_same_store_joins_the_block(
 def test_a_block_inside_another_joins_it(dl: SqliteDataLayer):
     inner, outer = example_note("inner"), example_note("outer")
 
-    with pytest.raises(_Boom):
+    # PT012: the body runs in the context manager under test.
+    with pytest.raises(_Boom):  # noqa: PT012
         with dl.transaction():
             with dl.transaction():
                 dl.save(inner)
@@ -145,7 +148,8 @@ def test_a_failed_flush_inside_the_block_does_not_poison_it(
     after = example_note("after-flush")
 
     with dl.transaction():
-        with pytest.raises(IntegrityError):
+        # PT012: the body runs in the context manager under test.
+        with pytest.raises(IntegrityError):  # noqa: PT012
             with dl._session() as session:
                 session.add(_row(kept.id_))
                 session.flush()
@@ -163,7 +167,8 @@ def test_an_inner_block_that_raises_rolls_back_only_its_own_writes(
 
     with dl.transaction():
         dl.save(outer)
-        with pytest.raises(_Boom):
+        # PT012: the body runs in the context manager under test.
+        with pytest.raises(_Boom):  # noqa: PT012
             with dl.transaction():
                 dl.save(inner)
                 dl.outbox_append(inner.id_)
@@ -212,7 +217,8 @@ def test_a_store_opened_on_another_thread_does_not_end_the_block(
         except BaseException as exc:  # noqa: BLE001 — surfaced below
             errors.append(exc)
 
-    with pytest.raises(_Boom):
+    # PT012: the body runs in the context manager under test.
+    with pytest.raises(_Boom):  # noqa: PT012
         with dl.transaction():
             dl.save(first)
             thread = threading.Thread(target=_open)
@@ -245,7 +251,8 @@ def test_a_rolled_back_block_fires_no_enqueue_callback(dl: SqliteDataLayer):
     calls: list[str] = []
     dl.set_enqueue_callback(calls.append)
 
-    with pytest.raises(_Boom):
+    # PT012: the body runs in the context manager under test.
+    with pytest.raises(_Boom):  # noqa: PT012
         with dl.transaction():
             dl.outbox_append(example_note("dropped").id_)
             raise _Boom

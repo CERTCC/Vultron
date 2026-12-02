@@ -589,11 +589,13 @@ class TestBootstrapSequence:
             f"case '{_DIRECT_CASE_ID}' even though its replica already "
             f"exists. Activity was incorrectly deferred (PCR-07-006 AC-2)."
         )
-        assert not record.replay_owed and record.awaiting_case_id is None, (
+        failure = (
             f"Activity '{note_activity.id_}' is still owed a replay "
             f"(awaiting_case_id={record.awaiting_case_id!r}): it was held, "
             f"not routed (PCR-07-006 AC-2)."
         )
+        assert not record.replay_owed, failure
+        assert record.awaiting_case_id is None, failure
 
         # Assert 2: The Add(Note) handler ran on the case `context` names and
         # gave its own verdict.  Only the CASE_MANAGER attaches a note; a

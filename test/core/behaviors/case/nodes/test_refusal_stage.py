@@ -419,7 +419,8 @@ def test_a_refusal_ahead_of_a_diversion_taken_last_run_runs_the_effects() -> (
     effect = _Counting("Effect")
     stage = _stage_with(guards, effect)
     stage.tick_once()
-    assert stage.skipped_as_diversion and diversion.taken
+    assert stage.skipped_as_diversion
+    assert diversion.taken
 
     before._status = Status.FAILURE
     stage.tick_once()

@@ -213,7 +213,8 @@ class TestDiversionStage:
     def test_a_condition_that_holds_answers_and_ends_the_tree(self) -> None:
         root, stage, effects, after = _stage(Status.SUCCESS)
 
-        assert stage.taken and stage.effects_succeeded
+        assert stage.taken
+        assert stage.effects_succeeded
         assert effects.ticks == 1
         assert stage.status is Status.FAILURE
         assert after.ticks == 0
@@ -225,7 +226,8 @@ class TestDiversionStage:
     def test_an_answer_that_fails_still_ends_the_tree(self) -> None:
         root, stage, _, after = _stage(Status.SUCCESS, Status.FAILURE)
 
-        assert stage.taken and not stage.effects_succeeded
+        assert stage.taken
+        assert not stage.effects_succeeded
         assert after.ticks == 0
         assert root.status is Status.FAILURE
 
@@ -384,7 +386,8 @@ class TestDiversionStageRefusalStandingUnanswered:
             reason="why",
         )
 
-        assert stage.taken and not stage.effects_succeeded
+        assert stage.taken
+        assert not stage.effects_succeeded
         assert stage.declared_refusal is None
 
     @pytest.mark.spec("HP-01-003")
@@ -423,7 +426,8 @@ class TestDiversionStageRefusalStandingUnanswered:
         stage = next(
             n for n in tree.iterate() if isinstance(n, DiversionStage)
         )
-        assert stage.refuses and stage.refuses_unanswered
+        assert stage.refuses
+        assert stage.refuses_unanswered
 
 
 #: The declaration a tree that reaches a diversion at any receiver makes.
@@ -665,8 +669,10 @@ class TestManagerOnlyDeclarationReachesItsDiversion:
     def test_the_case_manager_diverts(self) -> None:
         stage, condition, effect = self._run(CASE_MANAGER_ACTOR)
 
-        assert stage.taken and stage.effects_succeeded
-        assert condition.ticks == 1 and effect.ticks == 1
+        assert stage.taken
+        assert stage.effects_succeeded
+        assert condition.ticks == 1
+        assert effect.ticks == 1
 
     @pytest.mark.spec("HP-01-039")
     @pytest.mark.spec("CLP-10-026")
@@ -675,4 +681,5 @@ class TestManagerOnlyDeclarationReachesItsDiversion:
         stage, condition, effect = self._run(OTHER_PARTICIPANT_ACTOR)
 
         assert not stage.taken
-        assert condition.ticks == 0 and effect.ticks == 0
+        assert condition.ticks == 0
+        assert effect.ticks == 0

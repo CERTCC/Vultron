@@ -283,7 +283,7 @@ def test_srcset_data_uri_is_not_split_at_its_comma(tmp_path):
 
 
 @pytest.mark.parametrize(
-    "site_url, expected",
+    ("site_url", "expected"),
     [(SITE_URL, "/Vultron/"), ("https://example.org", "/"), (None, "/")],
 )
 def test_site_base_path(tmp_path, site_url, expected):

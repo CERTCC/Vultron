@@ -161,7 +161,8 @@ def test_a_case_naming_no_case_manager_records_no_closure() -> None:
     longer names a CASE_MANAGER, so there is no one to key the boundary on."""
     dl = _store(MANAGER, closed=True)
     held = dl.read_case(CASE_ID)
-    assert held is not None and case_is_fully_closed(dl, held)
+    assert held is not None
+    assert case_is_fully_closed(dl, held)
     unmanaged = held.model_copy(
         update={"case_participants": [], "actor_participant_index": {}}
     )

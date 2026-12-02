@@ -24,8 +24,8 @@ class MyTestCase(unittest.TestCase):
         node = cls()
         node.bb = ActorState()
 
-        self.assertIn("q_rm", node.name)
-        self.assertIn(state.value, node.name)
+        assert "q_rm" in node.name
+        assert state.value in node.name
 
         for rm_state in RM:
             node.bb.q_rm = rm_state
@@ -34,10 +34,10 @@ class MyTestCase(unittest.TestCase):
 
             if rm_state == state:
                 # success when they agree
-                self.assertEqual(NodeStatus.SUCCESS, node.status)
+                assert node.status == NodeStatus.SUCCESS
             else:
                 # failure when they disagree
-                self.assertEqual(NodeStatus.FAILURE, node.status)
+                assert node.status == NodeStatus.FAILURE
 
     def _test_generic_rm_not_in_state(self, cls, state):
         node = cls()
@@ -50,10 +50,10 @@ class MyTestCase(unittest.TestCase):
 
             if rm_state != state:
                 # success when they disagree
-                self.assertEqual(NodeStatus.SUCCESS, node.status)
+                assert node.status == NodeStatus.SUCCESS
             else:
                 # failure when they agree
-                self.assertEqual(NodeStatus.FAILURE, node.status)
+                assert node.status == NodeStatus.FAILURE
 
     def test_rm_in_state_start(self):
         self._test_generic_rm_in_state(rmc.RMinStateStart, RM.START)
@@ -93,10 +93,10 @@ class MyTestCase(unittest.TestCase):
 
             if rm_state in states:
                 # success when they agree
-                self.assertEqual(NodeStatus.SUCCESS, node.status)
+                assert node.status == NodeStatus.SUCCESS
             else:
                 # failure when they disagree
-                self.assertEqual(NodeStatus.FAILURE, node.status)
+                assert node.status == NodeStatus.FAILURE
 
     def test_rm_in_state_deferred_or_accepted(self):
         self._test_generic_multi_state_check(

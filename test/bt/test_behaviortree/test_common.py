@@ -54,44 +54,44 @@ class MyTestCase(unittest.TestCase):
 
         for key, state in product("abcdefghij", MockEnum):
             xclass = c.to_end_state_factory(key, state)
-            self.assertTrue(callable(xclass))
+            assert callable(xclass)
 
             x = xclass()
-            self.assertIn(key, x.name)
-            self.assertIn(str(state), x.name)
+            assert key in x.name
+            assert str(state) in x.name
 
             setattr(bb, key, 99999)
             histkey = f"{key}_history"
             setattr(bb, histkey, [])
             x.bb = bb
 
-            self.assertEqual(99999, getattr(x.bb, key))
+            assert getattr(x.bb, key) == 99999
             result = x.tick()
-            self.assertEqual(NodeStatus.SUCCESS, result)
-            self.assertEqual(state, getattr(x.bb, key))
-            self.assertIn(state, getattr(x.bb, histkey))
+            assert result == NodeStatus.SUCCESS
+            assert state == getattr(x.bb, key)
+            assert state in getattr(x.bb, histkey)
 
     def test_make_check_state(self):
         bb = MockState()
 
         for key, state in product("abcdefghij", MockEnum):
             xclass = c.state_in(key, state)
-            self.assertTrue(callable(xclass))
+            assert callable(xclass)
 
             x = xclass()
-            self.assertIn(key, x.name)
-            self.assertIn(str(state), x.name)
+            assert key in x.name
+            assert str(state) in x.name
 
             x.bb = bb
             # check that it returns false / FAILURE when false
             setattr(bb, key, 99999)
-            self.assertFalse(x.func())
-            self.assertEqual(NodeStatus.FAILURE, x.tick())
+            assert not x.func()
+            assert x.tick() == NodeStatus.FAILURE
 
             # check that it returns true / SUCCESS when true
             setattr(bb, key, state)
-            self.assertTrue(x.func())
-            self.assertEqual(NodeStatus.SUCCESS, x.tick())
+            assert x.func()
+            assert x.tick() == NodeStatus.SUCCESS
 
     def test_make_state_change(self):
         bb = MockState()
@@ -103,14 +103,14 @@ class MyTestCase(unittest.TestCase):
                     start_states=start_states, end_state=end_state
                 )
                 xclass = c.state_change(key, transition)
-                self.assertTrue(callable(xclass))
-                self.assertNotEqual("Node", xclass.__name__)
-                self.assertIn(key, xclass.__name__)
+                assert callable(xclass)
+                assert xclass.__name__ != "Node"
+                assert key in xclass.__name__
                 x = xclass()
 
-                self.assertTrue(isinstance(x, FallbackNode))
-                self.assertIn(key, x.name)
-                self.assertIn(str(end_state), x.name)
+                assert isinstance(x, FallbackNode)
+                assert key in x.name
+                assert str(end_state) in x.name
 
                 x.bb = bb
                 x.setup()
@@ -120,7 +120,7 @@ class MyTestCase(unittest.TestCase):
                 setattr(bb, histkey, [])
 
                 result = x.tick()
-                self.assertEqual(NodeStatus.FAILURE, result)
+                assert result == NodeStatus.FAILURE
 
                 # make sure all the start states are allowed
                 for i in range(15):
@@ -128,12 +128,12 @@ class MyTestCase(unittest.TestCase):
                     result = x.tick()
                     if i in start_states or i == end_state:
                         # node succeeds, transition allowed
-                        self.assertEqual(NodeStatus.SUCCESS, result)
-                        self.assertEqual(end_state, getattr(bb, key))
+                        assert result == NodeStatus.SUCCESS
+                        assert end_state == getattr(bb, key)
                     else:
                         # node fails, transition disallowed, state does not change
-                        self.assertEqual(NodeStatus.FAILURE, result)
-                        self.assertEqual(i, getattr(bb, key))
+                        assert result == NodeStatus.FAILURE
+                        assert i == getattr(bb, key)
 
 
 if __name__ == "__main__":

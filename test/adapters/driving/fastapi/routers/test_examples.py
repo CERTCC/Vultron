@@ -37,7 +37,7 @@ class TestActorSubtypeExampleEndpoints:
     _BASE = "https://example.org/actors"
 
     @pytest.mark.parametrize(
-        "path, expected_type, slug",
+        ("path", "expected_type", "slug"),
         [
             ("/examples/actors/person", "Person", "alice"),
             ("/examples/actors/organization", "Organization", "acme-inc"),
@@ -51,7 +51,7 @@ class TestActorSubtypeExampleEndpoints:
         assert resp.status_code == 200
 
     @pytest.mark.parametrize(
-        "path, expected_type, slug",
+        ("path", "expected_type", "slug"),
         [
             ("/examples/actors/person", "Person", "alice"),
             ("/examples/actors/organization", "Organization", "acme-inc"),
@@ -69,7 +69,7 @@ class TestActorSubtypeExampleEndpoints:
         )
 
     @pytest.mark.parametrize(
-        "path, expected_type, slug",
+        ("path", "expected_type", "slug"),
         [
             ("/examples/actors/person", "Person", "alice"),
             ("/examples/actors/organization", "Organization", "acme-inc"),
@@ -87,7 +87,7 @@ class TestActorSubtypeExampleEndpoints:
         assert policy["type"] == "EmbargoPolicy"
 
     @pytest.mark.parametrize(
-        "path, expected_type, slug",
+        ("path", "expected_type", "slug"),
         [
             ("/examples/actors/person", "Person", "alice"),
             ("/examples/actors/organization", "Organization", "acme-inc"),

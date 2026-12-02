@@ -192,7 +192,8 @@ def test_publication_after_an_embargo_ended_on_its_own_terms_is_graded(
     exit_embargo(ledger, cause=cause)
     mark = _publication_mark(ledger)
     assert mark.mark in GRADED
-    assert isinstance(mark.move, CSMove) and mark.move.event is CSEvent.P
+    assert isinstance(mark.move, CSMove)
+    assert mark.move.event is CSEvent.P
 
 
 def test_an_embargo_ended_on_its_own_terms_counts_from_its_own_entry():

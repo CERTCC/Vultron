@@ -83,7 +83,7 @@ def _blank_probes(slots: tuple[str, ...]) -> list[tuple[str, Any]]:
 
 
 @pytest.mark.spec("CS-08-001")
-@pytest.mark.parametrize("key,value", _blank_probes(WIRE_SLOTS))
+@pytest.mark.parametrize(("key", "value"), _blank_probes(WIRE_SLOTS))
 def test_wire_object_refuses_a_blank_reference(key: str, value: Any) -> None:
     """A blank IRI is refused in every AS2 reference slot, bare or listed."""
     with pytest.raises(ValidationError):
@@ -91,7 +91,7 @@ def test_wire_object_refuses_a_blank_reference(key: str, value: Any) -> None:
 
 
 @pytest.mark.spec("CS-08-001")
-@pytest.mark.parametrize("key,value", _blank_probes(CORE_SLOTS))
+@pytest.mark.parametrize(("key", "value"), _blank_probes(CORE_SLOTS))
 def test_core_object_refuses_a_blank_reference(key: str, value: Any) -> None:
     """The core mirror refuses the same blanks when the object is built."""
     with pytest.raises(ValidationError):
@@ -100,7 +100,7 @@ def test_core_object_refuses_a_blank_reference(key: str, value: Any) -> None:
 
 @pytest.mark.spec("CS-08-001")
 @pytest.mark.parametrize(
-    "key,value",
+    ("key", "value"),
     [
         ("to", [""]),
         ("cc", " "),
@@ -274,7 +274,7 @@ def _id_less_probes() -> list[tuple[str, Any]]:
 
 
 @pytest.mark.spec("OID-01-013")
-@pytest.mark.parametrize("key,value", _id_less_probes())
+@pytest.mark.parametrize(("key", "value"), _id_less_probes())
 def test_parse_edge_refuses_an_id_less_object_in_a_reference_slot(
     key: str, value: Any
 ) -> None:

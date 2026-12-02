@@ -31,60 +31,60 @@ class MyTestCase(unittest.TestCase):
         pass
 
     def test_report_management_states(self):
-        self.assertIs(RM.START, RM.S)
-        self.assertIs(RM.RECEIVED, RM.R)
-        self.assertIs(RM.INVALID, RM.I)
-        self.assertIs(RM.VALID, RM.V)
-        self.assertIs(RM.DEFERRED, RM.D)
-        self.assertIs(RM.ACCEPTED, RM.A)
-        self.assertIs(RM.CLOSED, RM.C)
+        assert RM.START is RM.S
+        assert RM.RECEIVED is RM.R
+        assert RM.INVALID is RM.I
+        assert RM.VALID is RM.V
+        assert RM.DEFERRED is RM.D
+        assert RM.ACCEPTED is RM.A
+        assert RM.CLOSED is RM.C
 
     def test_report_management_state_names(self):
-        self.assertEqual("START", RM.S.name)
-        self.assertEqual("RECEIVED", RM.R.name)
-        self.assertEqual("INVALID", RM.I.name)
-        self.assertEqual("VALID", RM.V.name)
-        self.assertEqual("DEFERRED", RM.D.name)
-        self.assertEqual("ACCEPTED", RM.A.name)
-        self.assertEqual("CLOSED", RM.C.name)
+        assert RM.S.name == "START"
+        assert RM.R.name == "RECEIVED"
+        assert RM.I.name == "INVALID"
+        assert RM.V.name == "VALID"
+        assert RM.D.name == "DEFERRED"
+        assert RM.A.name == "ACCEPTED"
+        assert RM.C.name == "CLOSED"
 
     def test_rm_closable(self):
-        self.assertNotIn(RM.S, RM_CLOSABLE)
-        self.assertIn(RM.R, RM_CLOSABLE)
+        assert RM.S not in RM_CLOSABLE
+        assert RM.R in RM_CLOSABLE
 
-        self.assertIn(RM.I, RM_CLOSABLE)
+        assert RM.I in RM_CLOSABLE
 
-        self.assertNotIn(RM.V, RM_CLOSABLE)
+        assert RM.V not in RM_CLOSABLE
 
-        self.assertIn(RM.D, RM_CLOSABLE)
-        self.assertIn(RM.A, RM_CLOSABLE)
+        assert RM.D in RM_CLOSABLE
+        assert RM.A in RM_CLOSABLE
 
-        self.assertNotIn(RM.C, RM_CLOSABLE)
+        assert RM.C not in RM_CLOSABLE
 
     def test_rm_unclosed(self):
-        self.assertIn(RM.S, RM_UNCLOSED)
-        self.assertIn(RM.R, RM_UNCLOSED)
-        self.assertIn(RM.I, RM_UNCLOSED)
-        self.assertIn(RM.V, RM_UNCLOSED)
-        self.assertIn(RM.D, RM_UNCLOSED)
-        self.assertIn(RM.A, RM_UNCLOSED)
+        assert RM.S in RM_UNCLOSED
+        assert RM.R in RM_UNCLOSED
+        assert RM.I in RM_UNCLOSED
+        assert RM.V in RM_UNCLOSED
+        assert RM.D in RM_UNCLOSED
+        assert RM.A in RM_UNCLOSED
 
-        self.assertNotIn(RM.C, RM_UNCLOSED)
+        assert RM.C not in RM_UNCLOSED
 
     def test_rm_active(self):
-        self.assertNotIn(RM.S, RM_ACTIVE)
+        assert RM.S not in RM_ACTIVE
 
-        self.assertIn(RM.R, RM_ACTIVE)
+        assert RM.R in RM_ACTIVE
 
-        self.assertNotIn(RM.I, RM_ACTIVE)
+        assert RM.I not in RM_ACTIVE
 
-        self.assertIn(RM.V, RM_ACTIVE)
+        assert RM.V in RM_ACTIVE
 
-        self.assertNotIn(RM.D, RM_ACTIVE)
+        assert RM.D not in RM_ACTIVE
 
-        self.assertIn(RM.A, RM_ACTIVE)
+        assert RM.A in RM_ACTIVE
 
-        self.assertNotIn(RM.C, RM_ACTIVE)
+        assert RM.C not in RM_ACTIVE
 
 
 if __name__ == "__main__":

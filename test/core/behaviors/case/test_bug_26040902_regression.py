@@ -65,44 +65,44 @@ def configure_case_actor_url(monkeypatch):
 
 
 @pytest.fixture
-def _fresh_datalayer(_actor_id):
+def bug_fresh_datalayer(bug_actor_id):
     """The vendor's own store, with NO pre-seeded vocabulary imports.
 
-    Scoped to ``_actor_id`` because the tree executes as that actor and a BT's
+    Scoped to ``bug_actor_id`` because the tree executes as that actor and a BT's
     store follows its executing actor (ADR-0073).
     """
     from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 
-    return SqliteDataLayer("sqlite:///:memory:", actor_id=_actor_id)
+    return SqliteDataLayer("sqlite:///:memory:", actor_id=bug_actor_id)
 
 
 @pytest.fixture
-def _actor_id():
+def bug_actor_id():
     return "https://example.org/actors/vendor"
 
 
 @pytest.fixture
-def _reporter_actor_id():
+def bug_reporter_actor_id():
     return "https://example.org/actors/reporter"
 
 
 @pytest.fixture
-def _report_id():
+def bug_report_id():
     return "https://example.org/reports/BUG-26040902-regression"
 
 
 @pytest.fixture
-def _offer_id():
+def bug_offer_id():
     return "https://example.org/activities/offer-BUG-26040902"
 
 
 @pytest.mark.spec("CM-12-001")
 def test_receive_report_case_bt_succeeds_without_conftest_imports(
-    _fresh_datalayer,
-    _actor_id,
-    _reporter_actor_id,
-    _report_id,
-    _offer_id,
+    bug_fresh_datalayer,
+    bug_actor_id,
+    bug_reporter_actor_id,
+    bug_report_id,
+    bug_offer_id,
 ):
     """BUG-26040902 regression: BT works without explicit vocab side-effect imports.
 
@@ -124,7 +124,7 @@ def test_receive_report_case_bt_succeeds_without_conftest_imports(
     from vultron.core.models.report_case_link import VultronReportCaseLink
     from vultron.wire.as2.vocab.base.registry import WIRE_TYPE_MAP
 
-    dl = _fresh_datalayer
+    dl = bug_fresh_datalayer
 
     # Verify key types ARE registered (dynamic discovery must have run).
     # After ARCH-23-002, collision keys live in WIRE_TYPE_MAP, not VOCABULARY.
@@ -138,17 +138,17 @@ def test_receive_report_case_bt_succeeds_without_conftest_imports(
     )
 
     # Seed minimal DataLayer state (mirrors what upstream use cases create)
-    actor = make(VultronService, id_=_actor_id, name="Vendor Co")
+    actor = make(VultronService, id_=bug_actor_id, name="Vendor Co")
     dl.create(actor)
 
     reporter_actor = make(
-        VultronService, id_=_reporter_actor_id, name="Reporter Co"
+        VultronService, id_=bug_reporter_actor_id, name="Reporter Co"
     )
     dl.create(reporter_actor)
 
     report = make(
         VulnerabilityReport,
-        id_=_report_id,
+        id_=bug_report_id,
         name="BUG-26040902 Regression Report",
         content="Buffer overflow in regression test component",
     )
@@ -156,10 +156,10 @@ def test_receive_report_case_bt_succeeds_without_conftest_imports(
 
     offer = make(
         VultronOffer,
-        id_=_offer_id,
-        actor=_reporter_actor_id,
-        object_=_report_id,
-        target=_actor_id,
+        id_=bug_offer_id,
+        actor=bug_reporter_actor_id,
+        object_=bug_report_id,
+        target=bug_actor_id,
     )
     dl.create(offer)
 
@@ -173,18 +173,18 @@ def test_receive_report_case_bt_succeeds_without_conftest_imports(
 
     offer_activity_snapshot = make(
         VultronActivity,
-        id_=_offer_id,
+        id_=bug_offer_id,
         type_="Offer",
-        actor=_reporter_actor_id,
+        actor=bug_reporter_actor_id,
         object_=report,
-        to=[_actor_id],
+        to=[bug_actor_id],
     )
     submit_report_event = with_evidence(
         SubmitReportReceivedEvent(
             semantic_type=MessageSemantics.SUBMIT_REPORT,
-            activity_id=_offer_id,
+            activity_id=bug_offer_id,
             activity_type="Offer",
-            actor_id=_reporter_actor_id,
+            actor_id=bug_reporter_actor_id,
             activity=offer_activity_snapshot,
         )
     )
@@ -193,12 +193,12 @@ def test_receive_report_case_bt_succeeds_without_conftest_imports(
         datalayer=dl, trigger_activity=TriggerActivityAdapter(dl)
     )
     tree = create_receive_report_case_tree(
-        report_id=_report_id,
-        offer_id=_offer_id,
-        reporter_actor_id=_reporter_actor_id,
+        report_id=bug_report_id,
+        offer_id=bug_offer_id,
+        reporter_actor_id=bug_reporter_actor_id,
     )
     result = run_tree(
-        bridge, tree=tree, actor_id=_actor_id, activity=submit_report_event
+        bridge, tree=tree, actor_id=bug_actor_id, activity=submit_report_event
     )
 
     assert result.status == Status.SUCCESS, (
@@ -207,7 +207,7 @@ def test_receive_report_case_bt_succeeds_without_conftest_imports(
     )
 
     # ADR-0041: verify a pending VultronReportCaseLink was written
-    link_id = VultronReportCaseLink.build_id(_report_id)
+    link_id = VultronReportCaseLink.build_id(bug_report_id)
     link = dl.read(link_id)
     assert isinstance(link, VultronReportCaseLink), (
         "BUG-26040902 regression (ADR-0041): no VultronReportCaseLink written"
@@ -216,7 +216,7 @@ def test_receive_report_case_bt_succeeds_without_conftest_imports(
     assert link.case_id is None, "Link must be pending (case_id=None)"
 
     # Verify outbox has the Create(CaseProposal) notification
-    outbox_items = dl.clone_for_actor(_actor_id).outbox_list()
+    outbox_items = dl.clone_for_actor(bug_actor_id).outbox_list()
     assert len(outbox_items) > 0, (
         "BUG-26040902 regression: no outbox entry created — "
         "CaseActor would never receive the CaseProposal"

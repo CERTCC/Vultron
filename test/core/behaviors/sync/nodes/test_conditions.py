@@ -38,7 +38,7 @@ from vultron.core.models.participant_semantic_types import (
 
 
 @pytest.mark.parametrize(
-    "node_cls, matching_semantic_type",
+    ("node_cls", "matching_semantic_type"),
     [
         (IsRemoveEmbargoEventNode, _REMOVE_EMBARGO_EVENT),
         (IsParticipantStatusEventNode, _ADD_PARTICIPANT_STATUS_EVENT),

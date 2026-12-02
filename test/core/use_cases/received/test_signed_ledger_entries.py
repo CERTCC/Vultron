@@ -253,5 +253,6 @@ def test_a_replica_refuses_an_entry_whose_author_proof_fails(
 
     assert status_code == 422, refusal
     assert "ProofVerificationError" in refusal
-    assert "payloadSnapshot" in refusal and OWNER in refusal, refusal
+    assert "payloadSnapshot" in refusal, refusal
+    assert OWNER in refusal, refusal
     assert _owner_note_entries(net) == []

@@ -99,7 +99,7 @@ def test_edit_without_a_case_id_is_a_noop(dl):
 
 
 @pytest.mark.parametrize(
-    "attach,present,passes",
+    ("attach", "present", "passes"),
     [
         (True, False, True),
         (True, True, False),
@@ -154,7 +154,7 @@ def _note_author_guard(sender: str):
 
 @pytest.mark.spec("CM-30-001")
 @pytest.mark.parametrize(
-    "note_author,sender,participant,passes",
+    ("note_author", "sender", "participant", "passes"),
     [
         (
             "https://example.org/a/author",

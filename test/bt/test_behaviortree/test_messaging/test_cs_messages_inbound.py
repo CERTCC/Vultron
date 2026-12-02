@@ -11,6 +11,7 @@
 #  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 
+import re
 import unittest
 from collections.abc import Callable
 from itertools import product
@@ -73,15 +74,13 @@ class MyTestCase(unittest.TestCase):
                 node = self._build_and_tick(cls, msg_type, q_cs)
 
                 if node.bb.current_message.msg_type == expect_success_on:
-                    self.assertEqual(NodeStatus.SUCCESS, node.status)
-                    self.assertRegex(
-                        node.bb.q_cs.name,
-                        pattern,
-                        f"{cls} {msg_type} {q_cs} {expect_success_on} {pattern}",
+                    assert node.status == NodeStatus.SUCCESS
+                    assert re.search(pattern, node.bb.q_cs.name), (
+                        f"{cls} {msg_type} {q_cs} {expect_success_on} {pattern}"
                     )
                 else:
-                    self.assertEqual(NodeStatus.FAILURE, node.status)
-                    self.assertEqual(q_cs, node.bb.q_cs)
+                    assert node.status == NodeStatus.FAILURE
+                    assert q_cs == node.bb.q_cs
 
     def _build_and_tick(self, cls, msg_type, q_cs):
         node = cls()
@@ -90,7 +89,7 @@ class MyTestCase(unittest.TestCase):
         msg.msg_type = msg_type
         node.bb.current_message = msg
         node.bb.q_cs = q_cs
-        self.assertIsNone(node.status)
+        assert node.status is None
         node.tick()
         return node
 
@@ -114,12 +113,12 @@ class MyTestCase(unittest.TestCase):
                     node = self._build_and_tick(cls, msg_type, q_cs)
 
                     # CV doesn't change the case state
-                    self.assertEqual(q_cs, node.bb.q_cs)
+                    assert q_cs == node.bb.q_cs
 
                     if node.bb.current_message.msg_type == expect_success_on:
-                        self.assertEqual(NodeStatus.SUCCESS, node.status)
+                        assert node.status == NodeStatus.SUCCESS
                     else:
-                        self.assertEqual(NodeStatus.FAILURE, node.status)
+                        assert node.status == NodeStatus.FAILURE
 
 
 if __name__ == "__main__":

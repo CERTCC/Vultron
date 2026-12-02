@@ -134,7 +134,8 @@ class TestParticipantStatusSummary:
         }
         summary = participant_status_summary(data)
         assert "n_statuses=2" in summary
-        assert "[0]" in summary and "[1]" in summary
+        assert "[0]" in summary
+        assert "[1]" in summary
         assert "rm='START'" in summary
         assert "rm='RECEIVED'" in summary
 

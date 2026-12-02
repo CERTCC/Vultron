@@ -68,11 +68,13 @@ class TestNavExclusionFault:
         fault = nav_exclusion_fault(
             "adr/0001-x.md", nav_paths(root), not_in_nav_spec(root)
         )
-        assert fault is not None and "listed in the mkdocs.yml nav" in fault
+        assert fault is not None
+        assert "listed in the mkdocs.yml nav" in fault
 
     def test_unmatched_page_is_reported(self, tmp_path):
         root = _write(tmp_path, "nav:\n  - index.md\n")
         fault = nav_exclusion_fault(
             "adr/0001-x.md", nav_paths(root), not_in_nav_spec(root)
         )
-        assert fault is not None and "not matched by not_in_nav" in fault
+        assert fault is not None
+        assert "not matched by not_in_nav" in fault

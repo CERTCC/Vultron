@@ -288,7 +288,7 @@ def test_seal_refuses_an_activity_without_an_id(dl):
         def model_dump_json(self, **_kw):  # pragma: no cover - never reached
             return "{}"
 
-    with pytest.raises(ValueError):
+    with pytest.raises(VultronValidationError):
         seal_outbound_body(dl, _NoId())  # type: ignore[arg-type]
 
 

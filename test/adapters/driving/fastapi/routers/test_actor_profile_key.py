@@ -196,7 +196,8 @@ def test_an_actors_key_is_the_same_in_every_store(tmp_path: Path):
         _profile(tmp_path / "other.db", "profile-key-coordinator")
     )
 
-    assert first and other
+    assert first
+    assert other
     assert first == again
     assert first[0]["publicKeyMultibase"] != other[0]["publicKeyMultibase"]
 

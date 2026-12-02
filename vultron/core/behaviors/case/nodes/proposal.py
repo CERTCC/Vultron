@@ -155,7 +155,8 @@ class ConvertReportToCaseProposalNode(
     def update(self) -> Status:
         if (f := self._require_datalayer_and_actor()) is not None:
             return f
-        assert self.datalayer is not None and self.actor_id is not None
+        assert self.datalayer is not None
+        assert self.actor_id is not None
         report_id = act_value(self, REPORT_ID, str)
         case_actor_id = case_actor_identity()
         if case_actor_id is None:

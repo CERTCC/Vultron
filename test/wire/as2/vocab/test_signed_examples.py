@@ -66,7 +66,7 @@ def test_the_examples_directory_is_not_empty():
 
 @pytest.mark.spec("SIG-01-001")
 @pytest.mark.parametrize(
-    "name,document",
+    ("name", "document"),
     [item for item in _committed() if "actor" in item[1]],
     ids=lambda value: value if isinstance(value, str) else "",
 )

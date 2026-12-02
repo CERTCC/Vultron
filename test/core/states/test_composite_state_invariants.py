@@ -198,7 +198,7 @@ class TestAdr0089EntailmentEnumeration:
     # RM ∈ RM_STATES_CONSISTENT_WITH_FIX ⟹ RM-coupled rules never fire.
     @pytest.mark.parametrize("rm", [RM.ACCEPTED, RM.DEFERRED, RM.CLOSED])
     @pytest.mark.parametrize(
-        "vf,d",
+        ("vf", "d"),
         [
             (None, None),
             (CS_vf.vf, None),

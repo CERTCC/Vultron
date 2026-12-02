@@ -58,7 +58,7 @@ _OWNER_ID = "https://example.org/actors/owner"
 _OTHER_ID = "https://example.org/actors/other"
 
 
-@pytest.fixture()
+@pytest.fixture
 def dl():
     return SqliteDataLayer("sqlite:///:memory:", actor_id=_MANAGER_ID)
 
@@ -175,7 +175,8 @@ def test_unknown_case_is_refused(dl):
     result = _add(dl, gen_report())
 
     assert result.disposition == HandlerDisposition.REFUSED
-    assert result.reason is not None and _CASE_ID in result.reason
+    assert result.reason is not None
+    assert _CASE_ID in result.reason
 
 
 @pytest.mark.spec("CM-17-004")

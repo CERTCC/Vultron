@@ -265,7 +265,8 @@ def test_the_mirror_runs_pyright_on_the_changed_files_only() -> None:
     whole-project run, and shares the linter step's memo (PAD-18-021)."""
     [check] = [c for c in MIRROR_CHECKS if c.step and "lint-pyright" in c.step]
     assert check.step not in EXCLUSIONS
-    assert check.command is not None and not callable(check.command)
+    assert check.command is not None
+    assert not callable(check.command)
     command = tuple(check.command)
 
     cut = command.index("--") + 1
@@ -301,9 +302,9 @@ def _resolved_commands() -> dict[str, tuple[str, ...]]:
     for check in MIRROR_CHECKS:
         if check.command is None:
             step = steps.get(check.step) if check.step else None
-            assert step is not None and step.run is not None, (
-                f"{check.id}: no command and no step run: script"
-            )
+            failure = f"{check.id}: no command and no step run: script"
+            assert step is not None, failure
+            assert step.run is not None, failure
             resolved[check.id] = (step.run,)
         elif callable(check.command):
             builder = check.command
@@ -420,7 +421,8 @@ def test_markdownlint_reads_the_tree_when_a_config_changes(tmp_path: Path):
 
     argv = markdownlint_command(context)
 
-    assert argv is not None and argv[-1] == "**/*.md"
+    assert argv is not None
+    assert argv[-1] == "**/*.md"
 
 
 def test_markdownlint_has_nothing_to_read_without_markdown(tmp_path: Path):
@@ -924,7 +926,8 @@ def test_locking_a_memoized_command_goes_inside_its_memo():
     # registry's one remaining memoized command rather than a hand-built
     # argv, which could drift from the shape `_memoized` really produces.
     [pyright] = [c for c in MIRROR_CHECKS if c.id == "pyright"]
-    assert not callable(pyright.command) and pyright.command is not None
+    assert not callable(pyright.command)
+    assert pyright.command is not None
 
     argv = locked(pyright.command, 900, which=_found)
 
@@ -1051,7 +1054,9 @@ def test_stopping_the_mirror_kills_its_running_checks(tmp_path: Path):
     stop_running()
     worker.join(timeout=20)
 
-    assert len(finished) == 1 and finished[0] is not None and finished[0] < 0
+    assert len(finished) == 1
+    assert finished[0] is not None
+    assert finished[0] < 0
     assert not _run._RUNNING
     time.sleep(3.5)
     assert not marker.exists()
@@ -1092,7 +1097,8 @@ def test_stopping_the_mirror_ends_a_heavy_checks_command(
     stop_running()
     worker.join(timeout=60)
 
-    assert len(finished) == 1 and finished[0] != 0
+    assert len(finished) == 1
+    assert finished[0] != 0
     time.sleep(4)
     assert not marker.exists(), "the command outlived the stopped mirror"
 

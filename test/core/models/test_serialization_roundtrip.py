@@ -108,7 +108,7 @@ SUBCLASS_TEST_CASES = [
 ]
 
 
-@pytest.mark.parametrize("cls, expected_type", SUBCLASS_TEST_CASES)
+@pytest.mark.parametrize(("cls", "expected_type"), SUBCLASS_TEST_CASES)
 class TestSubclassTypeAlias:
     """Subclasses that override type_ must retain serialization aliases."""
 

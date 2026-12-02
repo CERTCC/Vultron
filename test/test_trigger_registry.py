@@ -243,4 +243,5 @@ def test_offer_case_ownership_transfer_trigger_accepts_end_time() -> None:
         row for row in entries() if row.verb == "offer-case-ownership-transfer"
     ]
     field = row.request_model.model_fields.get("end_time")
-    assert field is not None and not field.is_required()
+    assert field is not None
+    assert not field.is_required()

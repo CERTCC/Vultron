@@ -25,7 +25,7 @@ def test_a_shade_between_two_stops_mixes_them():
     assert view.shade(ColourMap.VIRIDIS, 2, 33).background == "#450c5e"
 
 
-@pytest.mark.parametrize("layer, deepest", [(0, 2), (3, 2), (-1, 1)])
+@pytest.mark.parametrize(("layer", "deepest"), [(0, 2), (3, 2), (-1, 1)])
 def test_a_layer_outside_the_advice_has_no_shade(layer, deepest):
     with pytest.raises(ValueError, match=f"layer {layer} is not from 1"):
         view.shade(ColourMap.CIVIDIS, layer, deepest)
@@ -53,5 +53,5 @@ def test_a_legend_is_each_layers_shade_from_better_to_dominated(deepest):
 
 
 def test_a_legend_needs_a_layer():
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="the deepest layer 0 is below 1"):
         view.band_legend_shades(ColourMap.VIRIDIS, 0)

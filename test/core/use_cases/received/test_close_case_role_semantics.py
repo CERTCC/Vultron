@@ -615,9 +615,11 @@ class TestOwnerLeaveReceivePath:
         ), [(e.semantic_type, e.log_object_id) for e in own_steps]
         last_own = max(e.log_index for e in to_owner)
         later = [entry for entry, _ in sent if entry.log_index > last_own]
-        assert later and _is_boundary(later[-1]), (
+        failure = (
             "the CASE_MANAGER's steps, its RM.CLOSED last, follow the owner's"
         )
+        assert later, failure
+        assert _is_boundary(later[-1]), failure
 
 
 class TestNonOwnerLeaveReceivePath:
@@ -696,7 +698,8 @@ class TestNonOwnerLeaveReceivePath:
         )
 
         assert result.disposition is HandlerDisposition.REFUSED
-        assert result.reason is not None and "CM-23-010" in result.reason
+        assert result.reason is not None
+        assert "CM-23-010" in result.reason
         assert _case_ledger(dl) == []
         assert RM.CLOSED not in _participant_rm_states(dl, CASE_ACTOR_ID)
         assert not _case_is_fully_closed(dl)
@@ -932,10 +935,12 @@ class TestPostCloseBoundary:
             if is_consent_row_update(e, EmbargoConsentState.TIMED_OUT)
         ]
         assert _is_boundary(ledger[-1]), types
-        assert rm_closed_idx and lapse_idx, (
+        failure = (
             "owner close must commit the CASE_MANAGER's RM.CLOSED entry and"
             f" a TIMED_OUT consent Update (CM-23-014); got {types}"
         )
+        assert rm_closed_idx, failure
+        assert lapse_idx, failure
         assert max(lapse_idx) < min(rm_closed_idx), (
             "the TIMED_OUT consent Update must precede the CASE_MANAGER's"
             f" RM.CLOSED entry, the boundary (CM-23-014); got {types}"
@@ -980,7 +985,8 @@ class TestOwnerCloseSettlesPendingInvites:
         ]
         assert len(boundaries) == 1, types
         assert boundaries == [len(ledger) - 1], types
-        assert lapses and max(lapses) < boundaries[0], types
+        assert lapses, types
+        assert max(lapses) < boundaries[0], types
 
     @pytest.mark.spec("CM-23-014")
     def test_close_without_pending_invite_commits_no_expiry_entry(self):
@@ -2639,7 +2645,8 @@ class TestOwnerLeaveDuringActiveEmbargo:
 
         # HP-01-003: a refused close is a refusal, not "processed".
         assert result.disposition == HandlerDisposition.REFUSED
-        assert result.reason is not None and "embargo" in result.reason
+        assert result.reason is not None
+        assert "embargo" in result.reason
 
         assert RM.CLOSED not in _participant_rm_states(dl, OWNER_ID), (
             "Owner must NOT reach RM.CLOSED while an embargo is live"
@@ -2773,7 +2780,8 @@ class TestOwnerLeaveDuringActiveEmbargo:
         )
 
         assert result.disposition == HandlerDisposition.REFUSED
-        assert result.reason is not None and "embargo" in result.reason
+        assert result.reason is not None
+        assert "embargo" in result.reason
         assert _case_ledger(dl) == [], (
             "A refused owner-close commits no close_case entry (CM-23-035)"
         )
@@ -2851,7 +2859,8 @@ class TestOwnerLeaveDuringActiveEmbargo:
             )
         )
         assert result.disposition == HandlerDisposition.REFUSED
-        assert result.reason is not None and "embargo" in result.reason
+        assert result.reason is not None
+        assert "embargo" in result.reason
 
         assert RM.CLOSED not in _participant_rm_states(dl, OWNER_ID), (
             "Owner must NOT reach RM.CLOSED when the notice could not be sent"

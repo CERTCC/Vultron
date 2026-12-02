@@ -45,8 +45,10 @@ class TestNavTree:
     def test_render_shows_labels_never_paths_or_numbers(self, tmp_path):
         rendered = nu.render_tree(_nodes(tmp_path))
         assert rendered.splitlines()[0] == "- Home"
-        assert "\n    - Leaf" in rendered and "[" not in rendered
-        assert ".md" not in rendered and "example.org" not in rendered
+        assert "\n    - Leaf" in rendered
+        assert "[" not in rendered
+        assert ".md" not in rendered
+        assert "example.org" not in rendered
 
     def test_unlabelled_missing_page_fails(self, tmp_path):
         nav = {"nav": [{"G": ["g/index.md", "g/missing.md"]}]}

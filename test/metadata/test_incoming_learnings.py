@@ -9,6 +9,7 @@ from pathlib import Path
 
 import pytest
 
+from vultron.metadata.file_loading import MetadataLoadErrors
 from vultron.metadata.history import incoming
 from vultron.metadata.history.incoming import (
     LEARNINGS_DIR,
@@ -63,7 +64,7 @@ class TestValidateIncomingLearnings:
             'timestamp: "2026-09-01T00:00:00Z"', "timestamp: 2026-09-01"
         )
         root = _repo(tmp_path, **{"20260901-bare.md": bad})
-        with pytest.raises(ValueError) as exc:
+        with pytest.raises(MetadataLoadErrors) as exc:
             validate_incoming_learnings(root)
         assert "20260901-bare.md" in str(exc.value)
         assert "timestamp" in str(exc.value)
@@ -78,7 +79,7 @@ class TestValidateIncomingLearnings:
             "title: Chose degrade over fail-fast for an invite with no to:",
         )
         root = _repo(tmp_path, **{"20260901-colon.md": bad})
-        with pytest.raises(ValueError) as exc:
+        with pytest.raises(MetadataLoadErrors) as exc:
             validate_incoming_learnings(root)
         assert "20260901-colon.md" in str(exc.value)
 
@@ -86,7 +87,7 @@ class TestValidateIncomingLearnings:
     def test_rejects_missing_required_field(self, tmp_path: Path) -> None:
         bad = _GOOD.replace("source: ISSUE-2762\n", "")
         root = _repo(tmp_path, **{"20260901-nosource.md": bad})
-        with pytest.raises(ValueError) as exc:
+        with pytest.raises(MetadataLoadErrors) as exc:
             validate_incoming_learnings(root)
         assert "source" in str(exc.value)
 
@@ -94,7 +95,7 @@ class TestValidateIncomingLearnings:
         """BW-07-002 defines the signal set; invented values must not pass."""
         bad = _GOOD.replace("signal: concern", "signal: deferred-bug")
         root = _repo(tmp_path, **{"20260901-signal.md": bad})
-        with pytest.raises(ValueError) as exc:
+        with pytest.raises(MetadataLoadErrors) as exc:
             validate_incoming_learnings(root)
         assert "signal" in str(exc.value)
 
@@ -111,7 +112,7 @@ class TestValidateIncomingLearnings:
                 "20260901-ok.md": _GOOD,
             },
         )
-        with pytest.raises(ValueError) as exc:
+        with pytest.raises(MetadataLoadErrors) as exc:
             validate_incoming_learnings(root)
         message = str(exc.value)
         assert "20260901-a.md" in message

@@ -244,7 +244,8 @@ def test_a_message_left_in_holding_with_no_verdict_runs_again(scenario):
     assert result.status == Status.SUCCESS
     assert ran.ticks == 1
     record = _record(scenario.dl)
-    assert record is not None and record.stage is ReceivedStage.HANDLED
+    assert record is not None
+    assert record.stage is ReceivedStage.HANDLED
     assert began_in_an_earlier_run(
         scenario.dl, record.activity_id, intake_ran=True
     )
@@ -260,7 +261,8 @@ def test_a_second_rerun_keeps_the_record_handled(scenario):
 
     assert result.status == Status.SUCCESS
     record = _record(scenario.dl)
-    assert record is not None and record.stage is ReceivedStage.HANDLED
+    assert record is not None
+    assert record.stage is ReceivedStage.HANDLED
 
 
 @pytest.mark.spec("CLP-10-017")
@@ -318,7 +320,8 @@ def test_a_nested_received_tree_runs_past_its_enclosing_trees_record(
     ]
     assert [d.status for d in doors] == [Status.SUCCESS]
     record = _record(scenario.dl)
-    assert record is not None and record.stage is ReceivedStage.HELD
+    assert record is not None
+    assert record.stage is ReceivedStage.HELD
 
 
 @pytest.mark.spec("CLP-10-010")

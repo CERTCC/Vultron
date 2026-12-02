@@ -59,19 +59,22 @@ def dl():
 
 def test_find_case_by_full_id(dl) -> None:
     case = find_case(_CASE, dl)
-    assert case is not None and case.id_ == _CASE
+    assert case is not None
+    assert case.id_ == _CASE
 
 
 def test_find_case_by_short_id(dl) -> None:
     case = find_case(_SHORT, dl)
-    assert case is not None and case.id_ == _CASE
+    assert case is not None
+    assert case.id_ == _CASE
 
 
 def test_find_case_skips_a_non_case_object_of_that_id(dl) -> None:
     """An object that is not a case does not answer for the reference."""
     dl.create(make(as_Note, id_=_SHORT, content="not a case"))
     case = find_case(_SHORT, dl)
-    assert case is not None and case.id_ == _CASE
+    assert case is not None
+    assert case.id_ == _CASE
 
 
 def test_find_case_answers_nothing_for_an_unknown_reference(dl) -> None:

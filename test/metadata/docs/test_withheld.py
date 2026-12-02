@@ -271,7 +271,7 @@ def test_main_succeeds_when_nothing_withheld_is_published(tmp_path, capsys):
 
 
 @pytest.mark.parametrize(
-    "site_path,covered",
+    ("site_path", "covered"),
     [
         ("withheld", True),
         ("withheld/index.html", True),

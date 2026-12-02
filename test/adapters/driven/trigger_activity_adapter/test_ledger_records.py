@@ -402,7 +402,8 @@ def test_the_registry_labels_the_record_with_its_entry_type(
 def test_the_record_carries_a_parseable_published(adapter, recipes, method):
     """A snapshot without ``published`` is not the verbatim activity (#2824)."""
     published = _snapshot(recipes[method], adapter).get("published")
-    assert published and parse_published(published) is not None
+    assert published
+    assert parse_published(published) is not None
 
 
 @pytest.mark.spec("ID-04-004")

@@ -364,7 +364,8 @@ def test_the_private_tempdir_takes_the_runs_temporary_files(outer_tmp):
 
 @pytest.mark.usefixtures("outer_tmp")
 def test_the_private_tempdir_is_removed_when_the_run_raises():
-    with pytest.raises(RuntimeError), private_tempdir() as private:
+    # PT012: the body runs in the context manager under test.
+    with pytest.raises(RuntimeError), private_tempdir() as private:  # noqa: PT012
         (private / "work.txt").write_text("transient")
         raise RuntimeError("a read failed")
     assert not private.exists()

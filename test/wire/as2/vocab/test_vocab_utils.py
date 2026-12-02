@@ -110,8 +110,8 @@ class TestRenderedTimestamps(unittest.TestCase):
 
     def test_frozen_wire_object_carries_both_timestamps(self):
         report = _frozen_report()
-        self.assertIsNotNone(report.published)
-        self.assertIsNotNone(report.updated)
+        assert report.published is not None
+        assert report.updated is not None
 
     def test_json2md_keeps_timestamps_of_frozen_model(self):
         report = _frozen_report()
@@ -121,12 +121,11 @@ class TestRenderedTimestamps(unittest.TestCase):
             rendered.removeprefix("```json").removesuffix("```")
         )
 
-        assert report.published is not None and report.updated is not None
-        self.assertEqual(
-            payload["published"], format_timestamp(report.published)
-        )
-        self.assertEqual(payload["updated"], format_timestamp(report.updated))
-        self.assertEqual(payload["name"], "FDR-0000001")
+        assert report.published is not None
+        assert report.updated is not None
+        assert payload["published"] == format_timestamp(report.published)
+        assert payload["updated"] == format_timestamp(report.updated)
+        assert payload["name"] == "FDR-0000001"
 
     def test_json2md_does_not_mutate_the_object_it_renders(self):
         """The examples are shared singletons served live by the example API.
@@ -140,8 +139,8 @@ class TestRenderedTimestamps(unittest.TestCase):
 
         examples.json2md(report)
 
-        self.assertEqual(report.published, published)
-        self.assertEqual(report.updated, updated)
+        assert report.published == published
+        assert report.updated == updated
 
     def test_obj_to_file_keeps_timestamps_of_frozen_model(self):
         report = _frozen_report()
@@ -152,12 +151,11 @@ class TestRenderedTimestamps(unittest.TestCase):
             with open(filename) as f:
                 payload = json.load(f)
 
-        assert report.published is not None and report.updated is not None
-        self.assertEqual(
-            payload["published"], format_timestamp(report.published)
-        )
-        self.assertEqual(payload["updated"], format_timestamp(report.updated))
-        self.assertEqual(payload["name"], "FDR-0000001")
+        assert report.published is not None
+        assert report.updated is not None
+        assert payload["published"] == format_timestamp(report.published)
+        assert payload["updated"] == format_timestamp(report.updated)
+        assert payload["name"] == "FDR-0000001"
 
 
 @pytest.mark.parametrize("func", _example_funcs(), ids=lambda f: f.__name__)
@@ -214,22 +212,22 @@ class TestVocabUtils(unittest.TestCase):
         foo = Foo(bar="baz")
 
         txt = examples.json2md(foo)
-        self.assertTrue(txt.startswith("```json"))
-        self.assertTrue(txt.endswith("```"))
-        self.assertTrue("bar" in txt)
-        self.assertTrue("baz" in txt)
+        assert txt.startswith("```json")
+        assert txt.endswith("```")
+        assert "bar" in txt
+        assert "baz" in txt
 
     def test_obj_to_file(self):
         foo = Foo(bar="baz")
         with tempfile.TemporaryDirectory() as tmpdirname:
             filename = tmpdirname + "/test.md"
-            self.assertFalse(os.path.exists(filename))
+            assert not os.path.exists(filename)
             examples.obj_to_file(foo, filename)
-            self.assertTrue(os.path.exists(filename))
+            assert os.path.exists(filename)
 
             with open(filename) as f:
                 obj = json.load(f)
-            self.assertEqual(obj["bar"], "baz")
+            assert obj["bar"] == "baz"
 
 
 def test_rendered_example_keeps_an_inline_subclass_fields():

@@ -41,7 +41,8 @@ def test_root_lifespan_starts_the_outbox_monitor_and_stops_it_on_shutdown():
             " (OX-09-002); main.py's root lifespan did not start one"
         )
         task = monitor._task
-        assert task is not None and not task.done()
+        assert task is not None
+        assert not task.done()
     assert getattr(app.state, "outbox_monitor", None) is None
 
 

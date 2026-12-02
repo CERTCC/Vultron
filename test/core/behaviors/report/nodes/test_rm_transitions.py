@@ -492,6 +492,7 @@ def test_two_participants_one_report_both_reach_valid_in_shared_store(
 
     pa = bt_scenario.dl.read(case.actor_participant_index[actor_a])
     pb = bt_scenario.dl.read(case.actor_participant_index[actor_b])
-    assert isinstance(pa, CaseParticipant) and isinstance(pb, CaseParticipant)
+    assert isinstance(pa, CaseParticipant)
+    assert isinstance(pb, CaseParticipant)
     assert participant_status_rm_state(pa.participant_status) == RM.VALID
     assert participant_status_rm_state(pb.participant_status) == RM.VALID

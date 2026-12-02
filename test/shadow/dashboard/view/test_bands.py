@@ -112,7 +112,8 @@ def test_only_a_top_move_carries_the_top_icon(advice):
 def test_the_unhelpful_band_has_no_shade_and_no_mark(advice):
     """AC-2: no layer, top icon or leading mark in the unhelpful band."""
     unhelpful = _views(advice)[Band.UNHELPFUL]
-    assert unhelpful.rows and not unhelpful.shades
+    assert unhelpful.rows
+    assert not unhelpful.shades
     for row in unhelpful.rows:
         assert not {"Layer", "Mark", "Yours"} & set(row)
         assert view.TOP_MARK not in row.values()
@@ -245,7 +246,7 @@ _SHADE = view.Shade(background="#440154", text="#ffffff")
 
 
 @pytest.mark.parametrize(
-    "band, shades, message",
+    ("band", "shades", "message"),
     [
         (Band.HARM_FREE, (_SHADE, _SHADE), "2 shades for 1 rows"),
         (Band.TRADE_OFF, (), "0 shades for 1 rows"),

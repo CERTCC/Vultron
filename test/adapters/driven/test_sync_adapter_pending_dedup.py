@@ -211,7 +211,8 @@ def test_a_sealed_reject_that_was_never_queued_is_queued_on_redelivery(dl):
     )
     # A crash between sealing and queueing: sealed, nothing queued.
     dl.outbox_pop()
-    assert is_sealed(dl, reject_id) and dl.outbox_list() == []
+    assert is_sealed(dl, reject_id)
+    assert dl.outbox_list() == []
 
     adapter.send_reject_log_entry(
         entry,

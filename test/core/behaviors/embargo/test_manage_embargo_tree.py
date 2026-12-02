@@ -119,14 +119,18 @@ def test_default_children_count():
     assert len(tree.children) == 10
 
 
-@pytest.mark.parametrize("index,cls", list(enumerate(_EXPECTED_DETERMINISTIC)))
+@pytest.mark.parametrize(
+    ("index", "cls"), list(enumerate(_EXPECTED_DETERMINISTIC))
+)
 def test_default_child_is_deterministic(index, cls):
     """DETERMINISTIC: ceiling/floor of each node's stochastic p (BT-23-002)."""
     tree = create_manage_embargo_tree(case_id=CASE_ID)
     assert isinstance(unwrap_call_out(tree.children[index]), cls)
 
 
-@pytest.mark.parametrize("index,cls", list(enumerate(_EXPECTED_STOCHASTIC)))
+@pytest.mark.parametrize(
+    ("index", "cls"), list(enumerate(_EXPECTED_STOCHASTIC))
+)
 def test_stochastic_child_is_correct_fuzzer_node(index, cls):
     """STOCHASTIC bundle produces the expected fuzzer class at each index."""
     tree = create_manage_embargo_tree(
@@ -136,7 +140,7 @@ def test_stochastic_child_is_correct_fuzzer_node(index, cls):
 
 
 @pytest.mark.parametrize(
-    "field,index", list(zip(_FACTORY_FIELDS, range(10), strict=False))
+    ("field", "index"), list(zip(_FACTORY_FIELDS, range(10), strict=False))
 )
 def test_each_factory_is_wired(field, index):
     """Each factory field in a bundle is individually wired into the corresponding child."""

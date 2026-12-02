@@ -243,7 +243,8 @@ class TestCLI:
     def test_lines_reports_the_band_and_the_measurement(self, capsys):
         assert main(["--lines", "1700"]) == 0
         out = capsys.readouterr().out
-        assert "size:L" in out and "1700 diff lines" in out
+        assert "size:L" in out
+        assert "1700 diff lines" in out
 
     def test_quiet_prints_only_the_label_for_shell_capture(self, capsys):
         assert main(["--lines", "42", "--quiet"]) == 0
@@ -252,7 +253,8 @@ class TestCLI:
     def test_acs_reports_the_estimate(self, capsys):
         assert main(["--acs", "2"]) == 0
         out = capsys.readouterr().out
-        assert "size:M" in out and "estimate" in out
+        assert "size:M" in out
+        assert "estimate" in out
 
     def test_acs_past_the_ceiling_reports_decompose_and_no_label(self, capsys):
         past = _LAST_AC_CEILING + 1

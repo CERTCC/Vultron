@@ -257,7 +257,8 @@ def test_every_fault_of_a_preview_is_named_in_one_refusal() -> None:
         _parse(body)
 
     message = str(exc.value)
-    assert "Case Owner" in message and "in-force entry" in message
+    assert "Case Owner" in message
+    assert "in-force entry" in message
 
 
 @pytest.mark.spec("MV-12-006")

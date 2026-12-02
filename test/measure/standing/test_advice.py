@@ -202,7 +202,8 @@ def test_a_move_that_keeps_every_state_is_advice_with_no_number():
         and m.move.trigger is EM_Trigger.ACCEPT
         and m.move.destination is EM.ACTIVE
     ]
-    assert accept and all(m.changes for m in accept)
+    assert accept
+    assert all(m.changes for m in accept)
 
 
 def test_an_owners_end_before_any_fix_is_ready_is_an_other_exit():
@@ -225,7 +226,8 @@ def test_each_vendor_gets_its_own_changes_and_the_cross_vendor_ones():
     assert len(move.changes) == len(vendor_desiderata(2))
     assert {c.vendor for c in move.changes} == {VENDOR, VENDOR_2}
     crossed = {(c.vendor, c.other_vendor) for c in move.changes}
-    assert (VENDOR, VENDOR_2) in crossed and (VENDOR_2, VENDOR) in crossed
+    assert (VENDOR, VENDOR_2) in crossed
+    assert (VENDOR_2, VENDOR) in crossed
 
 
 def test_an_exited_embargo_stands_at_the_cause_its_exit_records():
@@ -338,7 +340,8 @@ def test_a_vendors_move_refused_from_an_ephemeral_state_says_so():
     publish(ledger, "pXa")
     record = case_standing(ledger.case_ledger())
     move = _scored(record, VENDOR, "rm.validate")
-    assert move.changes is None and move.unscored is not None
+    assert move.changes is None
+    assert move.unscored is not None
     assert "allows no rm.validate" in move.unscored
     publication = _scored(record, VENDOR, "cs.public_becomes_aware")
     assert publication.changes
@@ -422,7 +425,8 @@ def test_a_vendor_not_yet_notified_is_a_vendor_of_the_joint_model():
     record = case_standing(ledger.case_ledger())
     assert record.vendors == [VENDOR, VENDOR_2]
     unnotified = record.for_participant(VENDOR_2)
-    assert unnotified is not None and unnotified.score is None
+    assert unnotified is not None
+    assert unnotified.score is None
     notice = _scored(record, VENDOR_2, "rm.receive")
     assert notice.changes is not None
     assert {c.vendor for c in notice.changes} == {VENDOR, VENDOR_2}
@@ -473,7 +477,8 @@ def test_a_record_with_a_gap_holds_no_scored_move(tmp_path):
     path.write_text("".join(json.dumps(r) + "\n" for r in rows))
     (holed,) = read_case_ledgers([path]).cases.values()
     record = case_standing(holed)
-    assert record.gap is not None and record.moves == []
+    assert record.gap is not None
+    assert record.moves == []
     assert record.vendors == []
 
 

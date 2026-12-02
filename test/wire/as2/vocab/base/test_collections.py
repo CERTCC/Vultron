@@ -7,17 +7,17 @@ from vultron.wire.as2.vocab.base.objects.base import as_Object
 from vultron.wire.as2.vocab.base.objects.collections import as_Collection
 
 
-@pytest.fixture()
+@pytest.fixture
 def item_a() -> as_Object:
     return make(as_Object, id_="https://example.com/objects/a")
 
 
-@pytest.fixture()
+@pytest.fixture
 def item_b() -> as_Object:
     return make(as_Object, id_="https://example.com/objects/b")
 
 
-@pytest.fixture()
+@pytest.fixture
 def item_a_dup() -> as_Object:
     """Same id_ as item_a, different object instance."""
     return make(as_Object, id_="https://example.com/objects/a")

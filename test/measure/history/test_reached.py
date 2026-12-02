@@ -102,7 +102,8 @@ def test_each_participant_keeps_the_last_state_it_reached():
         joined=True,
     )
     manager = reached.for_participant(CM)
-    assert manager is not None and manager.rm is RM.ACCEPTED
+    assert manager is not None
+    assert manager.rm is RM.ACCEPTED
     assert reached.for_participant("urn:unknown") is None
 
 
@@ -113,7 +114,8 @@ def test_a_state_behind_the_one_reached_is_not_reached():
     ledger.add_status(OWNER, status("owner-v", OWNER, "VALID"))
     ledger.add_status(OWNER, status("owner-r2", OWNER, "RECEIVED"))
     owner = _reached(ledger).for_participant(OWNER)
-    assert owner is not None and owner.rm is RM.VALID
+    assert owner is not None
+    assert owner.rm is RM.VALID
 
 
 @pytest.mark.spec("CEH-04-010")
@@ -377,7 +379,8 @@ def test_with_no_stated_case_roles_every_role_named_is_reached():
         VENDOR, status("v-r", VENDOR, "RECEIVED", vf="Vf", roles=("VENDOR",))
     )
     vendor = _reached(ledger).for_participant(VENDOR)
-    assert vendor is not None and vendor.roles == ("VENDOR",)
+    assert vendor is not None
+    assert vendor.roles == ("VENDOR",)
 
 
 @pytest.mark.spec("CEH-04-003")
@@ -408,7 +411,8 @@ def test_a_fix_path_behind_the_one_reached_is_not_reached():
     seat_vendor(ledger, VENDOR, "VF")
     ledger.add_status(VENDOR, status("v-back", VENDOR, "RECEIVED", vf="Vf"))
     vendor = _reached(ledger).for_participant(VENDOR)
-    assert vendor is not None and vendor.vf is CS_vf.VF
+    assert vendor is not None
+    assert vendor.vf is CS_vf.VF
 
 
 def test_the_steps_hold_one_state_per_entry_and_end_where_the_case_does():
@@ -422,9 +426,11 @@ def test_the_steps_hold_one_state_per_entry_and_end_where_the_case_does():
     assert (history, steps[-1]) == derive_case(case_ledger)
     assert steps[0].for_participant(VENDOR) is None
     seated = steps[1].for_participant(VENDOR)
-    assert seated is not None and seated.rm is RM.RECEIVED
+    assert seated is not None
+    assert seated.rm is RM.RECEIVED
     validated = steps[2].for_participant(VENDOR)
-    assert validated is not None and validated.rm is RM.VALID
+    assert validated is not None
+    assert validated.rm is RM.VALID
 
 
 def test_a_ledger_with_no_row_reaches_the_starting_state():

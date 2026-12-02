@@ -49,12 +49,12 @@ _CASE_ACTOR_ID = "https://example.org/actors/case-actor"
 _CASE_ID = "https://example.org/cases/case-one-tree"
 
 
-@pytest.fixture()
+@pytest.fixture
 def dl() -> SqliteDataLayer:
     return SqliteDataLayer("sqlite:///:memory:", actor_id=TEST_ACTOR_ID)
 
 
-@pytest.fixture()
+@pytest.fixture
 def event(make_payload) -> Any:
     case = make(
         as_VulnerabilityCase,
@@ -88,7 +88,7 @@ def _anchor(dl: SqliteDataLayer) -> None:
 @pytest.mark.spec("CLP-10-005")
 @pytest.mark.spec("CLP-10-018")
 @pytest.mark.parametrize(
-    "activity_update, reason",
+    ("activity_update", "reason"),
     [
         # An event with no activity names no recipient, so the addressee
         # door guard refuses it before the incomplete-activity guard

@@ -146,7 +146,7 @@ def test_event_trigger_maps_cover_their_dimensions():
 
 
 @pytest.mark.parametrize(
-    "event,trigger",
+    ("event", "trigger"),
     [
         (CSEvent.P, PXA_Trigger.P),
         (CSEvent.X, PXA_Trigger.X),
@@ -214,7 +214,7 @@ def test_cs_from_dimensions_covers_the_full_cross_product():
 
 @pytest.mark.spec("CSB-17-001")
 @pytest.mark.parametrize(
-    "vf_state,d_state",
+    ("vf_state", "d_state"),
     [
         (CS_vf.vf, CS_d.D),
         (CS_vf.Vf, CS_d.D),
@@ -246,7 +246,7 @@ def test_ephemeral_states_are_the_twelve_vp_and_px_states():
 
 
 @pytest.mark.parametrize(
-    "state,expected",
+    ("state", "expected"),
     [
         (CS.vfdPxa, {CSEvent.V}),
         (CS.vfdPXA, {CSEvent.V}),
@@ -388,7 +388,7 @@ def test_ensure_valid_cs_transition_allows_null_when_asked():
 
 @pytest.mark.spec("CSB-17-002")
 @pytest.mark.parametrize(
-    "src,dst",
+    ("src", "dst"),
     [
         (CS.vfdpxa, CS.Vfdpxa),  # V
         (CS.Vfdpxa, CS.VFdpxa),  # F
@@ -409,7 +409,7 @@ def test_valid_transitions(src, dst):
 @pytest.mark.spec("CSB-17-008")
 @pytest.mark.spec("CSB-17-013")
 @pytest.mark.parametrize(
-    "src,dst,reason",
+    ("src", "dst", "reason"),
     [
         (CS.Vfdpxa, CS.vfdpxa, "not monotone"),
         (CS.vfdpxa, CS.VfdPxa, "two dimensions change"),
@@ -584,7 +584,7 @@ def test_accepted_histories(history):
 
 @pytest.mark.spec("CSB-17-004")
 @pytest.mark.parametrize(
-    "history,reason",
+    ("history", "reason"),
     [
         ("FVDPXA", "V must precede F"),
         ("VDFPXA", "F must precede D"),
@@ -751,7 +751,7 @@ def test_replay_of_empty_sequence_returns_the_start_state():
 
 @pytest.mark.spec("CSB-17-004")
 @pytest.mark.parametrize(
-    "history,expected",
+    ("history", "expected"),
     [
         ("VFDPXA", True),
         ("FVDPXA", False),  # F before V

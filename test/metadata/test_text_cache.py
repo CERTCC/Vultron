@@ -13,7 +13,7 @@ from vultron.metadata.text_cache import CACHE_DIR_ENV, cached_read
 
 
 @pytest.fixture(autouse=True)
-def _cache_dir(tmp_path, monkeypatch):
+def cache_dir(tmp_path, monkeypatch):
     monkeypatch.setenv(CACHE_DIR_ENV, str(tmp_path / "cache"))
     return tmp_path / "cache"
 
@@ -91,10 +91,10 @@ def test_an_entry_that_does_not_decode_is_a_miss():
 
 
 def test_an_unwritable_cache_costs_the_read_not_the_answer(
-    _cache_dir, monkeypatch
+    cache_dir, monkeypatch
 ):
-    _cache_dir.parent.mkdir(parents=True, exist_ok=True)
-    _cache_dir.write_text("a file, not a directory")
+    cache_dir.parent.mkdir(parents=True, exist_ok=True)
+    cache_dir.write_text("a file, not a directory")
     reader = _CountingReader()
     assert cached_strings("ns", "v1", "text", reader) == {"A", "B"}
     assert cached_strings("ns", "v1", "text", reader) == {"A", "B"}
@@ -156,7 +156,7 @@ def test_a_cached_file_that_does_not_parse_names_the_path_each_time():
 
 
 def test_a_write_that_fails_after_the_temporary_file_leaves_no_file(
-    _cache_dir, monkeypatch
+    cache_dir, monkeypatch
 ):
     def refuse(src, dst):
         raise OSError("disk full")
@@ -164,7 +164,7 @@ def test_a_write_that_fails_after_the_temporary_file_leaves_no_file(
     monkeypatch.setattr(text_cache.os, "replace", refuse)
     reader = _CountingReader()
     assert cached_strings("ns", "v1", "text", reader) == {"A", "B"}
-    assert [p for p in _cache_dir.rglob("*") if p.is_file()] == []
+    assert [p for p in cache_dir.rglob("*") if p.is_file()] == []
 
 
 def test_no_home_directory_costs_the_read_not_the_answer(monkeypatch):

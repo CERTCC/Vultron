@@ -484,10 +484,12 @@ class TestOwnerInviteThroughARemoteCaseActor:
         wire = read_sealed_body_dict(ca_dl, str(invite.id_))
         assert wire is not None, "the CaseActor sealed no body for its Invite"
         reference = wire.get("object")
-        assert isinstance(reference, dict) and "preview" in reference, (
+        failure = (
             "the Invite's object carries no case preview, so the emit read a"
             f" store with no case in it. object={reference!r}"
         )
+        assert isinstance(reference, dict), failure
+        assert "preview" in reference, failure
         preview = reference["preview"]
         assert in_force_embargo(preview), (
             "the preview carries no embargo terms, so the invitee could not"

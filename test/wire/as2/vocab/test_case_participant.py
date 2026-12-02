@@ -78,7 +78,7 @@ class TestCaseParticipantEmbargoConsents(unittest.TestCase):
         Every register entry has a row on every participant (ADR-0122), so a
         missing row is a defect, never "not asked".
         """
-        self.assertEqual([], self.participant.embargo_consents)
+        assert self.participant.embargo_consents == []
         with pytest.raises(VultronNotFoundError):
             self.participant.consent_for(self.embargo_id_1)
 
@@ -89,13 +89,13 @@ class TestCaseParticipantEmbargoConsents(unittest.TestCase):
             context=self.case_id,
             embargo_consents=self._rows(),
         )
-        self.assertEqual(
-            EmbargoConsentState.AGREED,
-            participant.consent_for(self.embargo_id_1),
+        assert (
+            participant.consent_for(self.embargo_id_1)
+            == EmbargoConsentState.AGREED
         )
-        self.assertEqual(
-            EmbargoConsentState.INVITED,
-            participant.consent_for(self.embargo_id_2),
+        assert (
+            participant.consent_for(self.embargo_id_2)
+            == EmbargoConsentState.INVITED
         )
 
     def test_embargo_consents_serialize_as_camel_case_rows(self):
@@ -110,43 +110,41 @@ class TestCaseParticipantEmbargoConsents(unittest.TestCase):
         )
         # Each row is an AS2 object attributed to the participant's actor,
         # under the id its actor and embargo derive (ADR-0122, CLP-07-009).
-        self.assertEqual(
-            [
-                {
-                    "id": EmbargoConsent.build_id(
-                        self.embargo_id_1, self.actor_id
-                    ),
-                    "type": "EmbargoConsent",
-                    "attributedTo": self.actor_id,
-                    "embargoId": self.embargo_id_1,
-                    "state": "AGREED",
-                },
-                {
-                    "id": EmbargoConsent.build_id(
-                        self.embargo_id_2, self.actor_id
-                    ),
-                    "type": "EmbargoConsent",
-                    "attributedTo": self.actor_id,
-                    "embargoId": self.embargo_id_2,
-                    "state": "INVITED",
-                    # The fixed six-digit form, not bare isoformat: a whole
-                    # second is padded to ``.000000`` (CS-13-007).
-                    "rsvpDeadline": self.rsvp_deadline.isoformat(
-                        timespec="microseconds"
-                    ),
-                },
-            ],
-            [
-                {k: v for k, v in row.items() if k != "@context"}
-                for row in dumped["embargoConsents"]
-            ],
-        )
+        expected = [
+            {
+                "id": EmbargoConsent.build_id(
+                    self.embargo_id_1, self.actor_id
+                ),
+                "type": "EmbargoConsent",
+                "attributedTo": self.actor_id,
+                "embargoId": self.embargo_id_1,
+                "state": "AGREED",
+            },
+            {
+                "id": EmbargoConsent.build_id(
+                    self.embargo_id_2, self.actor_id
+                ),
+                "type": "EmbargoConsent",
+                "attributedTo": self.actor_id,
+                "embargoId": self.embargo_id_2,
+                "state": "INVITED",
+                # The fixed six-digit form, not bare isoformat: a whole
+                # second is padded to ``.000000`` (CS-13-007).
+                "rsvpDeadline": self.rsvp_deadline.isoformat(
+                    timespec="microseconds"
+                ),
+            },
+        ]
+        assert expected == [
+            {k: v for k, v in row.items() if k != "@context"}
+            for row in dumped["embargoConsents"]
+        ]
         for retired in (
             "acceptedEmbargoIds",
             "embargoConsentState",
             "embargoAdherence",
         ):
-            self.assertNotIn(retired, dumped)
+            assert retired not in dumped
 
     def test_embargo_consents_round_trip_json(self):
         participant = make(
@@ -158,9 +156,7 @@ class TestCaseParticipantEmbargoConsents(unittest.TestCase):
         restored = as_CaseParticipant.model_validate_json(
             participant.model_dump_json(by_alias=True)
         )
-        self.assertEqual(
-            participant.embargo_consents, restored.embargo_consents
-        )
+        assert participant.embargo_consents == restored.embargo_consents
 
     def test_embargo_consents_round_trip_object_to_record(self):
         participant = make(
@@ -171,14 +167,12 @@ class TestCaseParticipantEmbargoConsents(unittest.TestCase):
         )
         record = object_to_record(participant)
         restored = cast(as_CaseParticipant, record_to_object(record))
-        self.assertEqual(
-            participant.embargo_consents, restored.embargo_consents
-        )
+        assert participant.embargo_consents == restored.embargo_consents
 
     def test_empty_embargo_consents_round_trip_object_to_record(self):
         record = object_to_record(self.participant)
         restored = cast(as_CaseParticipant, record_to_object(record))
-        self.assertEqual([], restored.embargo_consents)
+        assert restored.embargo_consents == []
 
     def test_retired_scalar_fields_are_refused(self):
         for key, value in (
@@ -206,11 +200,10 @@ class TestCaseParticipantEmbargoConsents(unittest.TestCase):
                 context=self.case_id,
                 embargo_consents=self._rows(),
             )
-            self.assertEqual(
-                EmbargoConsentState.AGREED,
-                participant.consent_for(self.embargo_id_1),
-                f"{cls.__name__} should inherit embargo_consents",
-            )
+            assert (
+                participant.consent_for(self.embargo_id_1)
+                == EmbargoConsentState.AGREED
+            ), f"{cls.__name__} should inherit embargo_consents"
 
     def test_embargo_consents_subclass_round_trip(self):
         """embargo_consents survive the record round-trip for a subclass."""
@@ -222,7 +215,7 @@ class TestCaseParticipantEmbargoConsents(unittest.TestCase):
         )
         record = object_to_record(vendor)
         restored = cast(VendorParticipant, record_to_object(record))
-        self.assertEqual(vendor.embargo_consents, restored.embargo_consents)
+        assert vendor.embargo_consents == restored.embargo_consents
 
 
 class TestCaseParticipantNameField(unittest.TestCase):
@@ -235,7 +228,7 @@ class TestCaseParticipantNameField(unittest.TestCase):
     def test_name_none_accepted(self):
         """name=None is valid when attributed_to is also not set."""
         participant = make(as_CaseParticipant, context=self.case_id, name=None)
-        self.assertIsNone(participant.name)
+        assert participant.name is None
 
     def test_name_non_empty_accepted(self):
         """name with a non-empty string is valid."""
@@ -245,7 +238,7 @@ class TestCaseParticipantNameField(unittest.TestCase):
             context=self.case_id,
             name="Alice",
         )
-        self.assertEqual("Alice", participant.name)
+        assert participant.name == "Alice"
 
     def test_name_empty_string_rejected(self):
         """name must not be an empty string (CS-08-001)."""
@@ -325,15 +318,15 @@ class TestParticipantStatusProperty(unittest.TestCase):
             attributed_to=self.actor_id,
             context=self.case_id,
         )
-        self.assertEqual(1, len(participant.participant_statuses))
+        assert len(participant.participant_statuses) == 1
         participant.participant_statuses.append(appended)
 
         latest = participant.participant_status
-        self.assertIsNotNone(latest)
+        assert latest is not None
         assert latest is not None  # narrow for type checker
         assert latest.vf is not None
-        self.assertEqual(self.CS_vf.Vf, latest.vf.state)
-        self.assertEqual(self.RM.ACCEPTED, latest.rm.state)
+        assert self.CS_vf.Vf == latest.vf.state
+        assert latest.rm.state == self.RM.ACCEPTED
 
     def test_returns_none_when_empty(self):
         """participant_status returns None when the list is empty."""
@@ -345,7 +338,7 @@ class TestParticipantStatusProperty(unittest.TestCase):
         # init_participant_status_if_empty populates one status by default;
         # use object.__setattr__ to bypass frozen and exercise the empty branch.
         object.__setattr__(participant, "participant_statuses", [])
-        self.assertIsNone(participant.participant_status)
+        assert participant.participant_status is None
 
     def test_returns_single_status_when_only_one_present(self):
         only = make(
@@ -359,4 +352,4 @@ class TestParticipantStatusProperty(unittest.TestCase):
             context=self.case_id,
             participant_statuses=[only],
         )
-        self.assertIs(only, participant.participant_status)
+        assert only is participant.participant_status

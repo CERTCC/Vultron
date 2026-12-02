@@ -43,19 +43,15 @@ class TestEmbargoManagementConditions(unittest.TestCase):
             c = check()
             c.bb = MockState()
             c.bb.q_em = expect_success
-            self.assertEqual(
-                NodeStatus.SUCCESS,
-                c.tick(),
-                f"State {expect_success} should have succeeded",
+            assert c.tick() == NodeStatus.SUCCESS, (
+                f"State {expect_success} should have succeeded"
             )
 
             expect_fails = [x for x in self.emstates if x != expect_success]
             for state in expect_fails:
                 c.bb.q_em = state
-                self.assertEqual(
-                    NodeStatus.FAILURE,
-                    c.tick(),
-                    f"State {state} should have failed",
+                assert c.tick() == NodeStatus.FAILURE, (
+                    f"State {state} should have failed"
                 )
 
     def test_em_in_state_active(self):
@@ -89,9 +85,9 @@ class TestEmbargoManagementConditions(unittest.TestCase):
             node.tick()
 
             if state in expected_states:
-                self.assertEqual(NodeStatus.SUCCESS, node.status)
+                assert node.status == NodeStatus.SUCCESS
             else:
-                self.assertEqual(NodeStatus.FAILURE, node.status)
+                assert node.status == NodeStatus.FAILURE
 
     def test_em_in_state_proposed(self):
         """Test that the EMinStateProposed node is instantiated with the correct state

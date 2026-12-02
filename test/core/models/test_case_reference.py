@@ -230,7 +230,8 @@ class TestRelVocabulary:
         with pytest.raises(ValidationError) as exc_info:
             _ref(rel=[_PATCH, "bogus-1", "bogus-2"])
         message = str(exc_info.value)
-        assert "bogus-1" in message and "bogus-2" in message
+        assert "bogus-1" in message
+        assert "bogus-2" in message
 
     @pytest.mark.spec("CM-05-012")
     def test_empty_rel_string_refused(self):

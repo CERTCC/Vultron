@@ -62,7 +62,7 @@ class TestEmbargoLogEntryCascade:
 
     @pytest.mark.spec("CLP-10-006", "EP-09-007")
     @pytest.mark.parametrize(
-        "factory, use_case, semantic_type",
+        ("factory", "use_case", "semantic_type"),
         [
             (
                 seeded_activation,

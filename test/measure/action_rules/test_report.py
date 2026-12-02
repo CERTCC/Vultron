@@ -18,6 +18,7 @@
 from functools import cache
 
 import pytest
+from pydantic import ValidationError
 
 from test.measure.action_rules.builders import ACTION_RULES_GROUP
 from vultron.core.states.cs import CS
@@ -130,7 +131,8 @@ def test_the_report_states_every_rules_result_at_every_valid_position():
                 (conditional,) = here
                 assert {b.outcome for b in conditional.branches} == got
             else:
-                assert spans == [] and here == []
+                assert spans == []
+                assert here == []
 
 
 def test_the_extension_rule_disagrees_and_cites_its_blind_spot():
@@ -233,7 +235,7 @@ def test_an_outcome_label_names_its_blind_spot_and_reason():
 
 def test_a_conditional_outcome_needs_two_branches():
     branch = OutcomeBranch(outcome=Outcome(kind=UNDECIDED), open=("D≺P",))
-    with pytest.raises(ValueError):
+    with pytest.raises(ValidationError):
         ConditionalOutcome(position=_EXTENSION, branches=(branch,))
 
 
@@ -244,7 +246,8 @@ def test_the_report_over_given_points_and_rules_reads_only_them():
     points = [p for p in vendor_points() if _key(p) == _EXTENSION]
     report = comparison_report(points, [rule])
     (only,) = report.rules
-    assert only.number == 1 and only.rule == rule
+    assert only.number == 1
+    assert only.rule == rule
     (span,) = only.spans
     assert span.outcome.kind is ResultKind.RULE_DISAGREEMENT
     assert all(_covers(p, _EXTENSION) for p in span.patterns)

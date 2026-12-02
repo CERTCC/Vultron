@@ -57,11 +57,11 @@ class MyTestCase(unittest.TestCase):
             c = check()
             c.bb = MockState()
             c.bb.q_rm = expect_success
-            self.assertEqual(NodeStatus.SUCCESS, c.tick())
+            assert c.tick() == NodeStatus.SUCCESS
 
             for state in [x for x in self.rmstates if x != expect_success]:
                 c.bb.q_rm = state
-                self.assertEqual(NodeStatus.FAILURE, c.tick())
+                assert c.tick() == NodeStatus.FAILURE
 
     def test_q_rm_not_in_whatever(self):
         for expect_fail, check in self.not_checks.items():
@@ -69,11 +69,11 @@ class MyTestCase(unittest.TestCase):
             c.bb = MockState()
             c.setup()
             c.bb.q_rm = expect_fail
-            self.assertEqual(NodeStatus.FAILURE, c.tick())
+            assert c.tick() == NodeStatus.FAILURE
 
             for state in [x for x in self.rmstates if x != expect_fail]:
                 c.bb.q_rm = state
-                self.assertEqual(NodeStatus.SUCCESS, c.tick())
+                assert c.tick() == NodeStatus.SUCCESS
 
 
 if __name__ == "__main__":

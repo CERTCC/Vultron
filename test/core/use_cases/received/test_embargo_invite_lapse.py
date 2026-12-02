@@ -1179,7 +1179,8 @@ class TestInviteeIsTheAddressee:
         assert result.disposition is HandlerDisposition.REFUSED
         reason = result.reason or ""
         assert "neither the sender nor a recipient" in reason
-        assert _OTHER in reason and _INVITEE in reason
+        assert _OTHER in reason
+        assert _INVITEE in reason
         assert not any(
             "is not the invitee" in record.message for record in caplog.records
         )
@@ -2341,7 +2342,8 @@ class TestLateAcceptHandling:
             result = run_in_act(use_case)
 
         assert result.disposition is HandlerDisposition.APPLIED
-        assert judged and set(judged) == {case_id}
+        assert judged
+        assert set(judged) == {case_id}
         assert any(
             r.levelname == "WARNING"
             and "ledger refused the expiry entry" in r.getMessage()
@@ -2392,7 +2394,7 @@ class TestLateAcceptHandling:
 
     @pytest.mark.spec("EMB-17-002", "CM-18-003")
     @pytest.mark.parametrize(
-        "start, triggers",
+        ("start", "triggers"),
         [
             (EmbargoConsentState.TIMED_OUT, [PEC_Trigger.AGREE]),
             (EmbargoConsentState.DECLINED, [PEC_Trigger.AGREE]),

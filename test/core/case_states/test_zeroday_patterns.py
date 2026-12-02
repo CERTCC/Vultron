@@ -54,34 +54,34 @@ class MyTestCase(unittest.TestCase):
         for state in self.sg.states:
             result = zd.zeroday_type(state)
             # should be a list
-            self.assertIsInstance(result, list)
+            assert isinstance(result, list)
             if state in not_zero_day_states:
                 # should be n
-                self.assertEqual(len(result), 1)
-                self.assertIn(zd.ZeroDayType.NOT_APPLICABLE, result)
+                assert len(result) == 1
+                assert zd.ZeroDayType.NOT_APPLICABLE in result
             else:
                 # should be non-empty
-                self.assertGreater(len(result), 0)
+                assert len(result) > 0
                 # should be a list of enums
                 for r in result:
-                    self.assertIsInstance(r, zd.ZeroDayType)
+                    assert isinstance(r, zd.ZeroDayType)
                 # should be unique
-                self.assertEqual(len(result), len(set(result)))
+                assert len(result) == len(set(result))
 
     def test_type_from_history(self):
         for history in self.sg.histories:
             result = zd.type_from_history(history)
             if history in not_zero_day_histories:
                 # should be empty
-                self.assertEqual(len(result), 0)
+                assert len(result) == 0
             else:
                 # should be non-empty
-                self.assertGreaterEqual(len(result), 1)
+                assert len(result) >= 1
                 # should be a list of enums
                 for r in result:
-                    self.assertIsInstance(r, zd.ZeroDayType)
+                    assert isinstance(r, zd.ZeroDayType)
                 # should be unique
-                self.assertEqual(len(result), len(set(result)))
+                assert len(result) == len(set(result))
 
 
 if __name__ == "__main__":

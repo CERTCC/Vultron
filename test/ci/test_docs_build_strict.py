@@ -97,7 +97,7 @@ def test_no_strict_build_is_quiet(workflow: Path):
 
 @pytest.mark.spec("DOCBW-03-011")
 @pytest.mark.parametrize(
-    "section, key",
+    ("section", "key"),
     [("links", "anchors"), ("nav", "omitted_files")],
 )
 def test_validation_setting_stays_at_warn(section: str, key: str):
@@ -146,7 +146,7 @@ def test_strict_build_with_project_validation_passes_a_clean_site(
 
 @pytest.mark.spec("DOCBW-03-011")
 @pytest.mark.parametrize(
-    "index_body, extra_page, expected",
+    ("index_body", "extra_page", "expected"),
     [
         ("[Gone](#no-such-heading)", False, "no-such-heading"),
         ("[Top](#home)", True, "orphan.md"),

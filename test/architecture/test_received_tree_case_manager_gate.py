@@ -656,7 +656,8 @@ def test_the_marked_families_cover_the_named_emitters() -> None:
         QueueToOutboxNode,
         UpdateActorOutbox,
     ):
-        assert inspect.isclass(cls) and issubclass(cls, EmitCapable), cls
+        assert inspect.isclass(cls), cls
+        assert issubclass(cls, EmitCapable), cls
 
 
 class TestPinnedDiff:

@@ -273,7 +273,8 @@ def test_a_revise_stub_deadline_is_capped_by_the_embargo_in_force(
     invite = _send_stub_invite(dl, manager.id_, case.id_, invitee.id_)
 
     shown = in_force_embargo(wire_preview(invite))
-    assert shown is not None and shown["id"] == in_force.id_
+    assert shown is not None
+    assert shown["id"] == in_force.id_
     assert _deadline(invite) == in_force.end_time
 
 
@@ -362,7 +363,7 @@ def test_a_late_reject_closes_the_record_as_a_live_one_would(
 
 @pytest.mark.spec("CM-11-039")
 @pytest.mark.parametrize(
-    "offset,reissued",
+    ("offset", "reissued"),
     [(timedelta(0), False), (-timedelta(microseconds=1), True)],
     ids=["at-the-deadline-is-expired", "one-instant-before-is-live"],
 )
@@ -420,7 +421,8 @@ def test_reinvite_replaces_the_earlier_stub_on_the_same_record(
         invite_id=first["id"],
     )
     assert old.disposition is HandlerDisposition.REFUSED
-    assert old.reason is not None and second["id"] in old.reason
+    assert old.reason is not None
+    assert second["id"] in old.reason
     new = _answer(
         dl,
         as_Accept,
@@ -518,7 +520,8 @@ def test_manager_refuses_a_reinvite_of_a_closed_participant(
     )
 
     assert result.disposition is HandlerDisposition.REFUSED
-    assert result.reason is not None and "RM.CLOSED" in result.reason
+    assert result.reason is not None
+    assert "RM.CLOSED" in result.reason
     assert set(dl.outbox_list()) == before
 
 
@@ -802,7 +805,8 @@ def _send_stub_invite_during_revision(
 
     # The stub carries the embargo in force, not the open revision (CM-17-002, CM-17-014).
     shown = in_force_embargo(wire_preview(invite))
-    assert shown is not None and shown["id"] == in_force
+    assert shown is not None
+    assert shown["id"] == in_force
     stored = dl.read_case(case.id_)
     assert stored is not None
     return owner, invitee, dl, stored, revision.id_, invite
@@ -965,7 +969,8 @@ def test_accept_of_a_superseded_stub_names_the_replacement_and_it_can_be_accepte
         invite_id=original["id"],
     )
     assert refused.disposition is HandlerDisposition.REFUSED
-    assert refused.reason is not None and replacement.id_ in refused.reason
+    assert refused.reason is not None
+    assert replacement.id_ in refused.reason
 
     accepted = _answer(
         dl,
@@ -1073,7 +1078,8 @@ def test_the_end_time_decision_commits_the_reissued_stub_invite_last(
     original = _send_stub_invite(dl, owner.id_, case.id_, invitee.id_)
     # The embargo's end time passes while the stub is still outstanding.
     case = dl.read_case(case.id_)
-    assert case is not None and case.active_embargo_id is not None
+    assert case is not None
+    assert case.active_embargo_id is not None
     retime(dl, case.id_, case.active_embargo_id, now_utc())
     before = {e.id_ for e in ledger_entries(dl, case.id_)}
 

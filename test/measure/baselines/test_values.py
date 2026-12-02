@@ -143,7 +143,8 @@ def test_a_shared_event_moves_every_vendors_values():
     }
     assert len(shifts) == 1
     shift = shifts.pop()
-    assert shift is not None and shift > 0
+    assert shift is not None
+    assert shift > 0
 
 
 def test_notifying_a_vendor_raises_its_own_awareness_value():

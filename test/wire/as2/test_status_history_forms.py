@@ -109,7 +109,7 @@ def _activity_class(semantics: MessageSemantics) -> type:
 
 
 @pytest.mark.parametrize(
-    "target,context,reason",
+    ("target", "context", "reason"),
     [
         (_PARTICIPANT, _CASE, "must be a status history"),
         (_HISTORY, None, "must name its one case"),

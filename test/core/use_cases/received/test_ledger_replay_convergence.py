@@ -735,7 +735,8 @@ def test_add_note_trigger_makes_one_add_note_to_case_entry():
             clock=SystemClock(),
         )
     )
-    assert result.activity is not None and result.note is not None
+    assert result.activity is not None
+    assert result.note is not None
     add_id: str = result.activity["id"]
     note_id: str = result.note["id"]
 

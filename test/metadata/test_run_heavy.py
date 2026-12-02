@@ -36,7 +36,8 @@ WAIT_LINE = "heavy-check slots on this host are busy; waiting"
 
 def _load() -> ModuleType:
     spec = importlib.util.spec_from_file_location("run_heavy", SCRIPT)
-    assert spec is not None and spec.loader is not None
+    assert spec is not None
+    assert spec.loader is not None
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
@@ -516,9 +517,8 @@ def test_start_dev_writes_the_slot_count_on_create_and_on_attach():
     ]
     create = text[text.index('docker run -d "${DOCKER_ARGS[@]}"') :]
 
-    assert (
-        '"$dir/slots"' in writer and "dir=/home/vscode/.data/locks" in writer
-    )
+    assert '"$dir/slots"' in writer
+    assert "dir=/home/vscode/.data/locks" in writer
     # Each writer has its own temp file in the shared directory.
     assert 'mktemp "$dir/slots.XXXXXX"' in writer
     assert "_write_heavy_slots" in attach

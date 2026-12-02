@@ -204,9 +204,8 @@ def test_each_entry_credits_the_participant_who_acted():
         for entry in reading.ledger
         if "VINCE-RM-05" in _rules(reading, entry.id_)
     ]
-    assert affected and {e.payload_snapshot["actor"] for e in affected} == {
-        alpha
-    }
+    assert affected
+    assert {e.payload_snapshot["actor"] for e in affected} == {alpha}
     (alpha_post,) = [
         note
         for note in records(reading, "Note")

@@ -996,10 +996,12 @@ def test_the_activity_is_sealed_complete(world, method):
         )
     if type_label(body["type"]) in _INLINE_OBJECT_ACTIVITY_TYPES:
         obj = body.get("object")
-        assert isinstance(obj, dict) and obj.get("type"), (
+        failure = (
             f"{method} emitted {body['type']} with a non-inline object"
             f" {obj!r} (AKM-03-003)"
         )
+        assert isinstance(obj, dict), failure
+        assert obj.get("type"), failure
     # MV-10-001 now lives in the factory: nothing downstream collapses a case
     # in ``target`` or ``context`` any more, so a case there is either its
     # URI or the selective-disclosure stub — never the full object.  Checked

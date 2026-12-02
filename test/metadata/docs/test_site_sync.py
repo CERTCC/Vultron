@@ -679,7 +679,8 @@ class TestSectionIndexDecisions:
             {"Guides": ["guides/index.md", "guides/essay/index.md"]}
         ]
         indexes = discover_section_indexes(_repo(tmp_path, files, nav))
-        assert indexes.routing == () and indexes.rendered == ()
+        assert indexes.routing == ()
+        assert indexes.rendered == ()
         assert [p.path for p in indexes.generated] == ["guides/index.md"]
 
     def test_routing_is_never_the_only_shape(self, tmp_path):

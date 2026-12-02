@@ -177,7 +177,8 @@ def test_a_proof_naming_a_key_outside_the_authors_profile_is_refused(
     response = client.post(_INBOX, json=body)
 
     _assert_refused_for_its_proof(response)
-    assert foreign_key in response.text and OWNER in response.text
+    assert foreign_key in response.text
+    assert OWNER in response.text
     _assert_nothing_stored(net, body["id"])
 
 

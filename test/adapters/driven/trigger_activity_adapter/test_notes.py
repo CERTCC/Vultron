@@ -21,7 +21,7 @@ import pytest
 from test.support.objects import authored_at, make
 from vultron.core.models.activity_ids import derived_activity_id
 from vultron.core.models.note import VultronNote
-from vultron.errors import VultronNotFoundError
+from vultron.errors import VultronAlreadyExistsError, VultronNotFoundError
 from vultron.wire.as2.vocab.base.objects.object_types import as_Note
 
 _ACTOR = "https://example.org/actors/reporter"
@@ -98,7 +98,7 @@ class TestCreateNote:
         # Simulate the adapter building the *same* note (same id_)
         # by injecting it directly; the adapter's create_note always makes
         # a fresh UUID, so we test the ValueError branch via the DL directly.
-        with pytest.raises(ValueError):
+        with pytest.raises(VultronAlreadyExistsError):
             dl.create(note)
 
 

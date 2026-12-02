@@ -94,7 +94,8 @@ def test_holds_the_received_body_and_finds_it_by_predecessor(dl):
     hold_received(dl, event)
 
     held = held_successor(dl, _CASE, "a" * 64)
-    assert held is not None and held.activity_id == event.activity_id
+    assert held is not None
+    assert held.activity_id == event.activity_id
     # A buffered Announce stays in holding, owing a replay: it has not been
     # applied, so it is not archived (ADR-0154).
     record = received_record(dl, event.activity_id)
@@ -167,7 +168,8 @@ def test_a_failed_fork_replacement_keeps_the_old_hold(dl, monkeypatch):
         hold_ledger_announce(dl, entry, fork.activity_id)
 
     held = held_successor(dl, _CASE, "4" * 64)
-    assert held is not None and held.activity_id == old.activity_id
+    assert held is not None
+    assert held.activity_id == old.activity_id
     assert _replay_is_owed(dl, old.activity_id)
     assert _replay_is_owed(dl, fork.activity_id) is False
 
@@ -211,5 +213,6 @@ def test_a_redelivery_reholds_a_held_entry_that_owes_no_replay(dl):
     hold_received(dl, second)
 
     held = held_successor(dl, _CASE, "4" * 64)
-    assert held is not None and held.activity_id == second.activity_id
+    assert held is not None
+    assert held.activity_id == second.activity_id
     assert holds_held_body(dl, held)

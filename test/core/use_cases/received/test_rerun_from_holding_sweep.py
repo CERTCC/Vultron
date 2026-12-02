@@ -252,7 +252,8 @@ def test_a_refused_rerun_from_holding_answers_once(
 
     _assert_refusal_reached(semantic, rerun.first, before, rerun.after_first)
     stages = _refusal_stages(tree_runs[start])
-    assert stages and not stages[0].skipped_as_redelivery
+    assert stages
+    assert not stages[0].skipped_as_redelivery
     _assert_doubled_nothing(
         semantic, rerun.doubled, rerun.after_first, rerun.after_second
     )
@@ -367,7 +368,8 @@ def test_a_replay_after_a_held_rerun_answers_a_lagging_position_once() -> None:
 
     rerun = run_use_case(manager_dl, event)
     record = held_received_record(manager_dl, event.activity_id)
-    assert record is not None and record.stage is ReceivedStage.HANDLED
+    assert record is not None
+    assert record.stage is ReceivedStage.HANDLED
     assert hold_for_replay(
         manager_dl,
         event.activity_id,

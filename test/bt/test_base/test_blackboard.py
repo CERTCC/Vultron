@@ -25,7 +25,7 @@ class TestBlackBoard(unittest.TestCase):
             foo: str = "bar"
 
         bb = BB()
-        self.assertEqual("bar", bb.foo)
+        assert bb.foo == "bar"
 
 
 if __name__ == "__main__":

@@ -46,25 +46,25 @@ class TestRMTransitions(unittest.TestCase):
             # set up the node
             node = factory()
             node.bb = MockState()
-            self.assertIsNotNone(node.bb)
-            self.assertIsNone(node.bb.q_rm)
+            assert node.bb is not None
+            assert node.bb.q_rm is None
             node.bb.q_rm = state
             node.setup()
-            self.assertIsNotNone(node.bb.q_rm)
+            assert node.bb.q_rm is not None
 
-            self.assertEqual(NodeStatus.SUCCESS, node.tick())
+            assert node.tick() == NodeStatus.SUCCESS
 
         for state in expect_fail:
             # set up the node
             node = factory()
             node.bb = MockState()
-            self.assertIsNotNone(node.bb)
-            self.assertIsNone(node.bb.q_rm)
+            assert node.bb is not None
+            assert node.bb.q_rm is None
             node.bb.q_rm = state
             node.setup()
-            self.assertIsNotNone(node.bb.q_rm)
+            assert node.bb.q_rm is not None
 
-            self.assertEqual(NodeStatus.FAILURE, node.tick())
+            assert node.tick() == NodeStatus.FAILURE
 
     def test_q_rm_to_R(self):
         expect_success = rmt._to_R.start_states

@@ -321,7 +321,7 @@ def test_a_carried_embargo_of_another_case_is_refused(bridge, datalayer):
 @pytest.mark.spec("RSH-08-004")
 @pytest.mark.spec("EP-08-001")
 @pytest.mark.parametrize(
-    "em_before, em_after", [(EM.PROPOSED, EM.NONE), (EM.REVISE, EM.ACTIVE)]
+    ("em_before", "em_after"), [(EM.PROPOSED, EM.NONE), (EM.REVISE, EM.ACTIVE)]
 )
 def test_the_rejection_entry_rejects_the_proposal_on_the_replica(
     bridge, datalayer, em_before, em_after

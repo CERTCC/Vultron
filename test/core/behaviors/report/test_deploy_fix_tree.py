@@ -338,7 +338,9 @@ _CALL_OUT_SEAMS = [
 ]
 
 
-@pytest.mark.parametrize("field,label,arm_idx,child_idx", _CALL_OUT_SEAMS)
+@pytest.mark.parametrize(
+    ("field", "label", "arm_idx", "child_idx"), _CALL_OUT_SEAMS
+)
 def test_each_factory_is_wired(field, label, arm_idx, child_idx):
     """Each of the 5 factory fields is individually wired into the tree."""
     sentinel = {"called": False}
@@ -481,7 +483,7 @@ class TestCheckCSFixNotYetDeployed:
         )
         assert result.status == Status.SUCCESS
 
-    @pytest.mark.parametrize("vf,d", [(None, None), (CS_vf.Vf, None)])
+    @pytest.mark.parametrize(("vf", "d"), [(None, None), (CS_vf.Vf, None)])
     def test_failure_when_fix_not_ready(
         self,
         bt_scenario: BTTestScenario,
@@ -864,10 +866,12 @@ def test_full_deploy_arm_completes_and_emits_cd(
     assert getattr(activity, "to", None) == [CASE_MANAGER_ACTOR_ID]
     announced = getattr(activity, "object_", None)
     assert isinstance(announced, ParticipantStatus)
-    assert announced.d is not None and announced.d.state == CS_d.D
+    assert announced.d is not None
+    assert announced.d.state == CS_d.D
     stored = bt_scenario.dl.read(announced.id_)
     assert isinstance(stored, ParticipantStatus)
-    assert stored.d is not None and stored.d.state == CS_d.D
+    assert stored.d is not None
+    assert stored.d.state == CS_d.D
 
 
 def test_deploy_arm_falls_through_to_monitor_when_deployfix_fails(

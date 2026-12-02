@@ -94,7 +94,8 @@ class TestLateAnswerIsRefused:
         result = _accept(dl, make_payload, offer)
 
         assert result.disposition is HandlerDisposition.REFUSED
-        assert result.reason is not None and "CM-21-016" in result.reason
+        assert result.reason is not None
+        assert "CM-21-016" in result.reason
         assert "expired" in result.reason
         assert _owner(dl, case_id) == _VENDOR_ID
         assert _owner_roles(dl, case_id) == roles_before
@@ -111,7 +112,8 @@ class TestLateAnswerIsRefused:
         result = _reject(dl, make_payload, offer)
 
         assert result.disposition is HandlerDisposition.REFUSED
-        assert result.reason is not None and "CM-21-016" in result.reason
+        assert result.reason is not None
+        assert "CM-21-016" in result.reason
         assert _semantic_types(dl) == before[0]
         assert _ledger_adds(dl, before[1]) == []
 
@@ -131,7 +133,8 @@ class TestLateAnswerIsRefused:
 
         assert first.disposition is HandlerDisposition.REFUSED
         assert second.disposition is HandlerDisposition.REFUSED
-        assert second.reason is not None and "expired" in second.reason
+        assert second.reason is not None
+        assert "expired" in second.reason
         assert _semantic_types(dl) == before
 
     @pytest.mark.spec("CM-21-016")
@@ -164,7 +167,8 @@ class TestAnExpiredOfferIsClosed:
         result = _undo(dl, make_payload, offer)
 
         assert result.disposition is HandlerDisposition.REFUSED
-        assert result.reason is not None and "CM-21-017" in result.reason
+        assert result.reason is not None
+        assert "CM-21-017" in result.reason
         assert _semantic_types(dl) == before[0]
         assert _ledger_adds(dl, before[1]) == []
 
@@ -231,7 +235,7 @@ class TestTheActivityIsNotTheEvidence:
         ids=["claims-before-deadline", "claims-after-deadline"],
     )
     @pytest.mark.parametrize(
-        "deadline_seconds, expired",
+        ("deadline_seconds", "expired"),
         [(-5, True), (120, False)],
         ids=["deadline-passed", "deadline-ahead"],
     )
@@ -287,7 +291,7 @@ def test_the_offer_carries_the_proposals_deadline(make_payload):
 @pytest.mark.spec("HP-01-006")
 @pytest.mark.spec("CM-21-016")
 @pytest.mark.parametrize(
-    "reply, sender",
+    ("reply", "sender"),
     [
         # Not the transferee: an outsider, and the offerer itself.
         (_accept, "https://example.org/users/mallory"),
@@ -326,7 +330,8 @@ def test_a_late_reply_changes_nothing_once_the_case_is_fully_closed(
     result = _accept(dl, make_payload, offer)
 
     assert result.disposition is HandlerDisposition.REFUSED
-    assert result.reason is not None and "CM-23-013" in result.reason
+    assert result.reason is not None
+    assert "CM-23-013" in result.reason
     assert _semantic_types(dl) == before
 
 
@@ -417,7 +422,9 @@ def test_a_replica_never_evaluates_the_offers_deadline(make_payload):
     )
 
     check = find_node(tree, OwnershipOfferOpenNode)
-    assert check is not None and check.status is Status.INVALID
+    assert check is not None
+    assert check.status is Status.INVALID
     stage = find_node(tree, ReceivedPathNode)
-    assert stage is not None and stage.status is Status.FAILURE
+    assert stage is not None
+    assert stage.status is Status.FAILURE
     assert stage.resolved_path is ReceivedPath.PARTICIPANT_REPLICA

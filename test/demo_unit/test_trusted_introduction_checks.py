@@ -131,7 +131,8 @@ class TestExpectTrustedIntroductions:
 
     def test_a_logged_refusal_fails(self, monkeypatch, caplog):
         self._stub(monkeypatch, case_id=_CASE, links=[(_RECEIVER.id_, _CASE)])
-        with pytest.raises(AssertionError, match="refused"):
+        # PT012: the body runs in the context manager under test.
+        with pytest.raises(AssertionError, match="refused"):  # noqa: PT012
             with (
                 caplog.at_level(logging.WARNING),
                 expect_trusted_introductions(caplog),
@@ -185,7 +186,8 @@ class TestExpectTrustedIntroductions:
         monkeypatch.setattr(
             _helpers, "_reporter_links", lambda *_a: [(_RECEIVER.id_, _CASE)]
         )
-        with pytest.raises(AssertionError, match="never bound"):
+        # PT012: the body runs in the context manager under test.
+        with pytest.raises(AssertionError, match="never bound"):  # noqa: PT012
             with (
                 caplog.at_level(logging.WARNING),
                 expect_trusted_introductions(caplog),

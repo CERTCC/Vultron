@@ -277,12 +277,16 @@ def test_a_seeded_key_is_the_same_for_one_actor_id_and_differs_across_ids():
 
 
 def test_a_seeded_key_needs_an_actor_id():
-    with pytest.raises(ValueError):
+    with pytest.raises(
+        ValueError, match="a seeded key needs a non-empty actor id"
+    ):
         signing.seeded_signing_key("")
 
 
 def test_a_signing_key_needs_a_key_id():
-    with pytest.raises(ValueError):
+    with pytest.raises(
+        ValueError, match="a signing key needs a non-empty key id"
+    ):
         signing.SigningKey.from_secret_multibase(VECTOR_PRIVATE_KEY, "")
 
 

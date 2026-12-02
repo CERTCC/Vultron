@@ -110,7 +110,8 @@ def test_a_number_whose_body_is_never_sealed_is_given_back() -> None:
         at=authored_at(),
     )
 
-    with pytest.raises(_Abort):
+    # PT012: the body runs in the context manager under test.
+    with pytest.raises(_Abort):  # noqa: PT012
         with dl.transaction():
             assert with_outbound_stamps(dl, note).sender_sequence == 1
             raise _Abort

@@ -188,7 +188,8 @@ class EmbargoDuration(BaseModel):
                 f"a duration {_named(reason)} names no vendor without a fix"
             )
         if not problems and has["last fix"] and has["start"]:
-            assert self.last_fix is not None and self.start is not None
+            assert self.last_fix is not None
+            assert self.start is not None
             after = self.last_fix > self.start
             if reason is None and not after:
                 problems.append(

@@ -52,10 +52,9 @@ def test_bt_node_precondition_error_can_be_raised_with_message():
 def test_bt_node_precondition_error_message_preserved():
     """str(exc) returns the original message."""
     msg = "blackboard entry 'x' is not a VulnerabilityCase"
-    try:
-        raise BtNodePreconditionError(msg)  # noqa: TRY301  # ruff-baseline #3353
-    except BtNodePreconditionError as exc:
-        assert str(exc) == msg
+    with pytest.raises(BtNodePreconditionError) as exc_info:
+        raise BtNodePreconditionError(msg)
+    assert str(exc_info.value) == msg
 
 
 def test_bt_node_precondition_error_is_catchable_as_vultron_error():
@@ -67,10 +66,9 @@ def test_bt_node_precondition_error_is_catchable_as_vultron_error():
 def test_bt_node_precondition_error_supports_chained_cause():
     """BtNodePreconditionError supports exception chaining via __cause__."""
     original = KeyError("missing_key")
-    try:
-        raise BtNodePreconditionError("key missing") from original  # noqa: TRY301  # ruff-baseline #3353
-    except BtNodePreconditionError as exc:
-        assert exc.__cause__ is original
+    with pytest.raises(BtNodePreconditionError) as exc_info:
+        raise BtNodePreconditionError("key missing") from original
+    assert exc_info.value.__cause__ is original
 
 
 def test_update_catches_bt_node_precondition_error():

@@ -36,7 +36,7 @@ class TestWireKey:
     """``wire_key`` reads the declared serialization alias, else camel-cases."""
 
     @pytest.mark.parametrize(
-        "model, field_name, expected",
+        ("model", "field_name", "expected"),
         [
             # Declared serialization_alias wins — this is the whole point.
             (ParticipantStatus, "rm", "rmState"),
@@ -86,7 +86,7 @@ class TestInputKeys:
     """``input_keys`` reports every spelling a field is accepted under."""
 
     @pytest.mark.parametrize(
-        "model, field_name, expected",
+        ("model", "field_name", "expected"),
         [
             (
                 ParticipantStatus,
@@ -136,7 +136,7 @@ class TestEveryReportedSpellingActuallyValidates:
     """
 
     @pytest.mark.parametrize(
-        "model, field_name, sample",
+        ("model", "field_name", "sample"),
         [
             (CaseStatus, "em", "EXITED"),
             (CaseStatus, "pxa", "Pxa"),
@@ -154,7 +154,7 @@ class TestEveryReportedSpellingActuallyValidates:
             )
 
     @pytest.mark.parametrize(
-        "model, field_name",
+        ("model", "field_name"),
         [
             (CaseStatus, "em"),
             (CaseStatus, "pxa"),

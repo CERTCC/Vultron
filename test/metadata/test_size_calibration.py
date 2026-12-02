@@ -144,7 +144,8 @@ class TestBandScheme:
         text = report.render_report(window, scheme)
         assert "(target 30%)" in text
         assert "(target 20%)" in text
-        assert "p80" in text and "size:M ceiling 500" in text
+        assert "p80" in text
+        assert "size:M ceiling 500" in text
 
     @pytest.mark.parametrize("percentiles", [(30,), (30, 60, 90)])
     def test_a_percentile_count_off_the_bounded_bands_is_refused(
@@ -191,7 +192,9 @@ class TestDiffPercentiles:
         )
 
     def test_an_empty_window_is_refused(self):
-        with pytest.raises(ValueError):
+        with pytest.raises(
+            ValueError, match="percentile of an empty sequence is undefined"
+        ):
             measures.diff_percentiles([])
 
 
@@ -317,7 +320,8 @@ class TestReport:
 
     def test_band_lines_carry_share_and_target(self):
         text = report.render_report(self._window(), SCHEME)
-        assert "size:S" in text and "25.0%  (target 23%)" in text
+        assert "size:S" in text
+        assert "25.0%  (target 23%)" in text
         large = size_bands.SIZE_BANDS[2]
         assert f"{large.label} ceiling {large.max_lines}" in text
 

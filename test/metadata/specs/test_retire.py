@@ -242,7 +242,7 @@ def test_retire_rolls_back_when_archive_write_fails(
     monkeypatch.setattr(Path, "write_text", partial_write)
     before = (repo / "specs/specs.yaml").read_text()
 
-    with pytest.raises(OSError):
+    with pytest.raises(OSError, match="disk full"):
         _retire(repo)
 
     assert (repo / "specs/specs.yaml").read_text() == before

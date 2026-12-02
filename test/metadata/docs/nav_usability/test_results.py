@@ -28,11 +28,9 @@ class TestTally:
             _results("b", {"T1": [S], "T2": [F]}),
             _results("p", {"T1": [F], "T2": [S]}),
         )
-        assert (
-            verdict.passed
-            and verdict.worse == ["T1"]
-            and verdict.better == ["T2"]
-        )
+        assert verdict.passed
+        assert verdict.worse == ["T1"]
+        assert verdict.better == ["T2"]
 
     def test_worse_fails(self):
         verdict = nu.tally(
@@ -46,7 +44,8 @@ class TestTally:
             _results("b", {"T1": [F]}),
             _results("p", {"T1": [S], "T2": [F]}, stall="T2"),
         )
-        assert not verdict.passed and verdict.stalls == ["T2"]
+        assert not verdict.passed
+        assert verdict.stalls == ["T2"]
 
     def test_repeated_runs_average(self):
         verdict = nu.tally(

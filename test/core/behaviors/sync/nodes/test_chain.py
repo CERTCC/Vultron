@@ -292,7 +292,7 @@ class TestReconstructChainTailPreGenesisLogging:
 class TestPersistLogEntryNodeLogging:
     """Verify INFO and DEBUG log emission from PersistLogEntryNode."""
 
-    @pytest.fixture()
+    @pytest.fixture
     def entry(self, owner_store):
         # A ledger entry belongs to a stored case, whose position its commit
         # moves (SYNC-16-005); the commit runs in the owner's store.

@@ -44,24 +44,24 @@ class TestEMTransitions(unittest.TestCase):
             # set up the node
             node = factory()
             node.bb = MockState()
-            self.assertIsNotNone(node.bb)
-            self.assertIsNone(node.bb.q_em)
+            assert node.bb is not None
+            assert node.bb.q_em is None
             node.bb.q_em = state
             node.setup()
-            self.assertIsNotNone(node.bb.q_em)
+            assert node.bb.q_em is not None
 
-            self.assertEqual(NodeStatus.SUCCESS, node.tick(), state)
+            assert node.tick() == NodeStatus.SUCCESS, state
 
         for state in expect_fail:
             # set up the node
             node = factory()
             node.bb = MockState()
-            self.assertIsNotNone(node.bb)
-            self.assertIsNone(node.bb.q_em)
+            assert node.bb is not None
+            assert node.bb.q_em is None
             node.bb.q_em = state
             node.setup()
-            self.assertIsNotNone(node.bb.q_em)
-            self.assertEqual(NodeStatus.FAILURE, node.tick(), state)
+            assert node.bb.q_em is not None
+            assert node.tick() == NodeStatus.FAILURE, state
 
     def test_q_em_to_P(self):
         expect_success = emt._to_P.start_states

@@ -302,6 +302,7 @@ def test_reset_during_an_open_does_not_open_the_store_twice(
     release.set()
     for thread in (first, second):
         thread.join(timeout=30)
-    assert not first.is_alive() and not second.is_alive(), "an opener hung"
+    assert not first.is_alive(), "an opener hung"
+    assert not second.is_alive(), "an opener hung"
     assert opens == ["first"]
     assert results["first"] is results["second"]

@@ -154,7 +154,8 @@ def test_vince_cannot_be_chosen_without_its_url_and_credential(app):
     _choose(at, CaseSource.OUTSIDE)
     assert VINCE_NOT_SET_UP in texts(at.sidebar.info)
     assert NO_SOURCE_NOTE in texts(at.info)
-    assert not at.selectbox and not at.text_input
+    assert not at.selectbox
+    assert not at.text_input
 
 
 @pytest.mark.spec("SHD-02-003")

@@ -159,7 +159,8 @@ def test_a_redelivered_engage_queues_no_second_case_announce():
     entries_after_first = [e.id_ for e in ledger_entries(dl, CASE_ID)]
     # Preconditions: the first delivery did reach the CASE_MANAGER's effects.
     status = net.record(MANAGER, BYSTANDER).participant_status
-    assert status is not None and status.rm.state is RM.ACCEPTED
+    assert status is not None
+    assert status.rm.state is RM.ACCEPTED
     assert _case_announces(net), "precondition: the first delivery announced"
 
     second = _deliver(net, body)
@@ -242,9 +243,9 @@ def test_an_engage_confirming_an_already_declared_move_announces_nothing():
     # (RSH-01-002) whose conservative default is expected to change
     # (RSH-07-004), and this test must not pin it.
     status = net.record(MANAGER, BYSTANDER).participant_status
-    assert status is not None and status.rm.state is RM.ACCEPTED, (
-        "precondition: the declaration recorded the sender's ACCEPTED"
-    )
+    failure = "precondition: the declaration recorded the sender's ACCEPTED"
+    assert status is not None, failure
+    assert status.rm.state is RM.ACCEPTED, failure
     announces_after_declaration = len(_case_announces(net))
 
     engaged = _deliver(net, _engage_body(net, BYSTANDER))

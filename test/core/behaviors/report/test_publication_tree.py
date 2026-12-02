@@ -466,7 +466,7 @@ def _write_intent(decision: PublicationIntentDecision) -> None:
 
 
 @pytest.mark.parametrize(
-    "gate_cls, field",
+    ("gate_cls", "field"),
     [
         (ShouldPublishExploit, "publish_exploit"),
         (ShouldPublishFix, "publish_fix"),

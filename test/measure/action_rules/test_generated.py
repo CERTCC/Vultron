@@ -129,7 +129,8 @@ def test_a_six_event_desideratum_is_closed_once_either_event_happens():
         for p in vendor_points()
         if _key(p) == (RM.START, CS.vfdpxa, EM.NONE)
     ]
-    assert start is not None and {"D≺P", "V≺P", "X≺A"} <= set(start)
+    assert start is not None
+    assert {"D≺P", "V≺P", "X≺A"} <= set(start)
     done = {
         p.open_desiderata
         for p in vendor_points()

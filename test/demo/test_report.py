@@ -795,7 +795,8 @@ class TestMarkdownRenderer:
         header = next(ln for ln in lines if ln.startswith("| #"))
         # Distilled field columns + one column per actor.
         assert "| reporter | vendor |" in header
-        assert "Actor" in header and "Event" in header
+        assert "Actor" in header
+        assert "Event" in header
         assert "PEC" not in header
         # Separator row present.
         sep_idx = lines.index(header) + 1
@@ -922,7 +923,8 @@ class TestHtmlRenderer:
         events, actors = _sample_events()
         out = render_html(events, actors)
         assert out.startswith("<!DOCTYPE html>")
-        assert "<table>" in out and "</table>" in out
+        assert "<table>" in out
+        assert "</table>" in out
         assert out.rstrip().endswith("</html>")
 
     def test_self_contained_no_external_assets(self):

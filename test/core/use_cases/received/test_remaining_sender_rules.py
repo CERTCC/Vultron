@@ -560,7 +560,8 @@ def test_a_closed_senders_repeat_leave_at_a_replica_is_refused() -> None:
         )
     )
     closed = world.dl.read(deployer_record_id)
-    assert isinstance(closed, CaseParticipant) and closed.rm_closed
+    assert isinstance(closed, CaseParticipant)
+    assert closed.rm_closed
     before = world.ledger_size()
 
     result = world.leave_from(world.deployer.id_, suffix="again")

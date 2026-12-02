@@ -206,7 +206,7 @@ def test_validate_roles_non_list_raises():
 
 def test_validate_roles_invalid_value():
     """validate_roles raises ValueError for unknown string values."""
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="'no_role' is not a valid CVDRole"):
         validate_roles(["no_role"])
 
 
@@ -258,7 +258,7 @@ def test_parse_role_is_case_insensitive_for_live_roles():
 
 def test_parse_role_refuses_unknown_value():
     """An unknown role string is refused."""
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="'no_role' is not a valid CVDRole"):
         parse_role("no_role")
 
 
@@ -295,7 +295,8 @@ def test_describe_authority_roles_names_each_role_and_the_reason():
     text = describe_authority_roles(["vendor", "case_owner", "CASE_MANAGER"])
     assert text is not None
     assert text.startswith("case_owner, case_manager")
-    assert "transfer" in text and "delegation" in text
+    assert "transfer" in text
+    assert "delegation" in text
 
 
 def test_describe_authority_roles_is_none_without_an_authority_role():

@@ -1641,7 +1641,7 @@ class TestExceptionResultConsistency:
         assert records[0].exc_info is not None
 
     @pytest.mark.parametrize(
-        "patched,raised,expected_prefix,expected_flag",
+        ("patched", "raised", "expected_prefix", "expected_flag"),
         [
             ("setup_tree", VultronError("boom"), "BT setup failed", False),
             ("setup_tree", TypeError("boom"), "BT setup failed", True),
@@ -1685,7 +1685,7 @@ class TestExceptionResultConsistency:
         assert "boom" in result.feedback_message
 
     @pytest.mark.parametrize(
-        "node,expected_flag",
+        ("node", "expected_flag"),
         [
             (_DomainErrorNode(name="DomainErrorInTick"), False),
             (_BrokenNode(name="BrokenInTick"), True),
@@ -2038,7 +2038,7 @@ class TestNestedExecutionKeyIsolation:
     # restores anything.
 
     @pytest.mark.parametrize(
-        "inner_tree_factory, expected_inner_status",
+        ("inner_tree_factory", "expected_inner_status"),
         [
             (AlwaysFail, Status.FAILURE),
             (ExceptionNode, Status.FAILURE),

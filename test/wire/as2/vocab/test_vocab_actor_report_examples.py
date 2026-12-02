@@ -35,118 +35,118 @@ from vultron.wire.as2.vocab.objects.vulnerability_report import (
 class TestVocabActorExamples(unittest.TestCase):
     def test_finder(self):
         finder = examples.finder()
-        self.assertIsInstance(finder, as_Actor)
+        assert isinstance(finder, as_Actor)
 
     def test_vendor(self):
         vendor = examples.vendor()
-        self.assertIsInstance(vendor, as_Actor)
+        assert isinstance(vendor, as_Actor)
 
     def test_coordinator(self):
         coordinator = examples.coordinator()
-        self.assertIsInstance(coordinator, as_Actor)
+        assert isinstance(coordinator, as_Actor)
 
-        self.assertTrue(hasattr(coordinator, "to_json"))
-        self.assertIsInstance(coordinator, as_Organization)
+        assert hasattr(coordinator, "to_json")
+        assert isinstance(coordinator, as_Organization)
         assert coordinator.name is not None
-        self.assertIn("coordinator", coordinator.name.lower())
+        assert "coordinator" in coordinator.name.lower()
 
 
 class TestVocabReportExamples(unittest.TestCase):
     def test_report(self):
         report = examples.gen_report()
-        self.assertIsInstance(report, as_VulnerabilityReport)
+        assert isinstance(report, as_VulnerabilityReport)
 
         json = report.model_dump_json(exclude_none=True, by_alias=True)
-        self.assertIsInstance(json, str)
+        assert isinstance(json, str)
 
     def test_create_report(self):
         create_report = examples.create_report()
-        self.assertIsInstance(create_report, as_Activity)
+        assert isinstance(create_report, as_Activity)
         finder = examples.finder()
         report = examples.gen_report()
 
-        self.assertIsInstance(create_report, as_Create)
-        self.assertEqual(create_report.type_, "Create")
-        self.assertEqual(create_report.actor, finder.id_)
-        self.assertEqual(create_report.object_, report)
+        assert isinstance(create_report, as_Create)
+        assert create_report.type_ == "Create"
+        assert create_report.actor == finder.id_
+        assert create_report.object_ == report
 
     def test_submit_report(self):
         submit_report = examples.submit_report()
-        self.assertIsInstance(submit_report, as_Activity)
+        assert isinstance(submit_report, as_Activity)
         finder = examples.finder()
         report = examples.gen_report()
 
-        self.assertIsInstance(submit_report, as_Offer)
-        self.assertEqual(submit_report.type_, "Offer")
-        self.assertEqual(submit_report.actor, finder.id_)
-        self.assertEqual(submit_report.object_, report)
+        assert isinstance(submit_report, as_Offer)
+        assert submit_report.type_ == "Offer"
+        assert submit_report.actor == finder.id_
+        assert submit_report.object_ == report
 
     def test_read_report(self):
         read_report = examples.read_report()
-        self.assertIsInstance(read_report, as_Activity)
+        assert isinstance(read_report, as_Activity)
         vendor = examples.vendor()
         report = examples.gen_report()
 
-        self.assertIsInstance(read_report, as_Read)
-        self.assertEqual(read_report.type_, "Read")
-        self.assertEqual(read_report.actor, vendor.id_)
-        self.assertIsInstance(read_report.object_, as_Offer)
+        assert isinstance(read_report, as_Read)
+        assert read_report.type_ == "Read"
+        assert read_report.actor == vendor.id_
+        assert isinstance(read_report.object_, as_Offer)
         offer_obj = cast(as_Offer, read_report.object_)
-        self.assertEqual(offer_obj.object_, report)
+        assert offer_obj.object_ == report
 
     def test_validate_report(self):
         activity = examples.validate_report(verbose=True)
-        self.assertIsInstance(activity, as_Activity)
+        assert isinstance(activity, as_Activity)
         vendor = examples.vendor()
         finder = examples.finder()
         report = examples.gen_report()
 
-        self.assertIsInstance(activity, as_Accept)
-        self.assertEqual(activity.type_, "Accept")
-        self.assertEqual(activity.actor, vendor)
+        assert isinstance(activity, as_Accept)
+        assert activity.type_ == "Accept"
+        assert activity.actor == vendor
 
         offer = cast(as_Offer, activity.object_)
-        self.assertEqual(offer.type_, "Offer")
-        self.assertEqual(offer.actor, finder)
+        assert offer.type_ == "Offer"
+        assert offer.actor == finder
 
         report_ = cast(as_VulnerabilityReport, offer.object_)
-        self.assertEqual(report, report_)
+        assert report == report_
 
     def test_invalidate_report(self):
         activity = examples.invalidate_report(verbose=True)
-        self.assertIsInstance(activity, as_Activity)
+        assert isinstance(activity, as_Activity)
         vendor = examples.vendor()
         finder = examples.finder()
         report = examples.gen_report()
 
-        self.assertIsInstance(activity, as_TentativeReject)
-        self.assertEqual(activity.type_, "TentativeReject")
-        self.assertEqual(activity.actor, vendor)
+        assert isinstance(activity, as_TentativeReject)
+        assert activity.type_ == "TentativeReject"
+        assert activity.actor == vendor
 
         offer = cast(as_Offer, activity.object_)
-        self.assertEqual(offer.type_, "Offer")
-        self.assertEqual(offer.actor, finder)
+        assert offer.type_ == "Offer"
+        assert offer.actor == finder
 
         report_ = cast(as_VulnerabilityReport, offer.object_)
-        self.assertEqual(report, report_)
+        assert report == report_
 
     def test_close_report(self):
         activity = examples.close_report(verbose=True)
-        self.assertIsInstance(activity, as_Activity)
+        assert isinstance(activity, as_Activity)
         vendor = examples.vendor()
         finder = examples.finder()
         report = examples.gen_report()
 
-        self.assertIsInstance(activity, as_Reject)
-        self.assertEqual(activity.type_, "Reject")
-        self.assertEqual(vendor, activity.actor)
+        assert isinstance(activity, as_Reject)
+        assert activity.type_ == "Reject"
+        assert vendor == activity.actor
 
         offer = cast(as_Offer, activity.object_)
-        self.assertEqual(offer.type_, "Offer")
-        self.assertEqual(offer.actor, finder)
+        assert offer.type_ == "Offer"
+        assert offer.actor == finder
 
         report_ = cast(as_VulnerabilityReport, offer.object_)
-        self.assertEqual(report, report_)
+        assert report == report_
 
 
 if __name__ == "__main__":

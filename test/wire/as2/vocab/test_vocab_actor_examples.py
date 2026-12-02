@@ -63,19 +63,19 @@ class TestRecommendActor(unittest.TestCase):
         self.case = case()
 
     def test_return_type(self):
-        self.assertIsInstance(self.activity, as_Offer)
+        assert isinstance(self.activity, as_Offer)
 
     def test_actor_is_finder(self):
-        self.assertEqual(self.activity.actor, self.finder.id_)
+        assert self.activity.actor == self.finder.id_
 
     def test_to_is_the_case_manager(self):
-        self.assertEqual(self.activity.to, _CASE_ACTOR.id_)
+        assert self.activity.to == _CASE_ACTOR.id_
 
     def test_object_is_recommended_actor(self):
-        self.assertEqual(self.activity.object_, self.coordinator)
+        assert self.activity.object_ == self.coordinator
 
     def test_target_is_case(self):
-        self.assertEqual(self.activity.target, self.case.id_)
+        assert self.activity.target == self.case.id_
 
 
 class TestOwnerInviteActorToCase(unittest.TestCase):
@@ -85,22 +85,24 @@ class TestOwnerInviteActorToCase(unittest.TestCase):
         self.activity = owner_invite_actor_to_case()
 
     def test_wire_form_is_the_stub_invite(self):
-        self.assertIsInstance(self.activity, as_Invite)
+        assert isinstance(self.activity, as_Invite)
 
     def test_sent_by_the_case_owner_to_the_case_manager(self):
-        self.assertEqual(self.activity.actor, vendor().id_)
-        self.assertEqual(self.activity.to, _CASE_ACTOR.id_)
+        assert self.activity.actor == vendor().id_
+        assert self.activity.to == _CASE_ACTOR.id_
 
     def test_names_the_case_and_the_invitee(self):
         invited_to = self.activity.object_
         invitee = self.activity.target
-        assert invited_to is not None and not isinstance(invited_to, str)
-        assert invitee is not None and not isinstance(invitee, str)
-        self.assertEqual(invited_to.id_, case().id_)
-        self.assertEqual(invitee.id_, _COORDINATOR.id_)
+        assert invited_to is not None
+        assert not isinstance(invited_to, str)
+        assert invitee is not None
+        assert not isinstance(invitee, str)
+        assert invited_to.id_ == case().id_
+        assert invitee.id_ == _COORDINATOR.id_
 
     def test_carries_the_offered_roles(self):
-        self.assertEqual(self.activity.roles, ["coordinator"])
+        assert self.activity.roles == ["coordinator"]
 
 
 class TestAcceptActorRecommendation(unittest.TestCase):
@@ -111,24 +113,24 @@ class TestAcceptActorRecommendation(unittest.TestCase):
         self.case = case()
 
     def test_return_type(self):
-        self.assertIsInstance(self.activity, as_Accept)
+        assert isinstance(self.activity, as_Accept)
 
     def test_actor_is_case_manager(self):
         """Only the CASE_MANAGER answers a recommendation (CM-16-006/007)."""
-        self.assertEqual(self.activity.actor, self.case_actor.id_)
+        assert self.activity.actor == self.case_actor.id_
 
     def test_to_is_finder(self):
-        self.assertEqual(self.activity.to, self.finder.id_)
+        assert self.activity.to == self.finder.id_
 
     def test_in_reply_to_is_the_recommendation(self):
         recommendation = cast(_RecommendActorActivity, self.activity.object_)
-        self.assertEqual(self.activity.in_reply_to, recommendation.id_)
+        assert self.activity.in_reply_to == recommendation.id_
 
     def test_object_is_recommendation_offer(self):
-        self.assertIsInstance(self.activity.object_, _RecommendActorActivity)
+        assert isinstance(self.activity.object_, _RecommendActorActivity)
 
     def test_target_is_case(self):
-        self.assertEqual(self.activity.target, self.case.id_)
+        assert self.activity.target == self.case.id_
 
 
 class TestRejectActorRecommendation(unittest.TestCase):
@@ -139,24 +141,24 @@ class TestRejectActorRecommendation(unittest.TestCase):
         self.case = case()
 
     def test_return_type(self):
-        self.assertIsInstance(self.activity, as_Reject)
+        assert isinstance(self.activity, as_Reject)
 
     def test_actor_is_case_manager(self):
         """Only the CASE_MANAGER answers a recommendation (CM-16-006/007)."""
-        self.assertEqual(self.activity.actor, self.case_actor.id_)
+        assert self.activity.actor == self.case_actor.id_
 
     def test_to_is_finder(self):
-        self.assertEqual(self.activity.to, self.finder.id_)
+        assert self.activity.to == self.finder.id_
 
     def test_in_reply_to_is_the_recommendation(self):
         recommendation = cast(_RecommendActorActivity, self.activity.object_)
-        self.assertEqual(self.activity.in_reply_to, recommendation.id_)
+        assert self.activity.in_reply_to == recommendation.id_
 
     def test_object_is_recommendation_offer(self):
-        self.assertIsInstance(self.activity.object_, _RecommendActorActivity)
+        assert isinstance(self.activity.object_, _RecommendActorActivity)
 
     def test_target_is_case(self):
-        self.assertEqual(self.activity.target, self.case.id_)
+        assert self.activity.target == self.case.id_
 
 
 class TestOfferCaseParticipant(unittest.TestCase):
@@ -168,31 +170,31 @@ class TestOfferCaseParticipant(unittest.TestCase):
         self.case = case()
 
     def test_return_type(self):
-        self.assertIsInstance(self.activity, as_Offer)
+        assert isinstance(self.activity, as_Offer)
 
     def test_actor_is_case_actor(self):
-        self.assertEqual(self.activity.actor, self.case_actor.id_)
+        assert self.activity.actor == self.case_actor.id_
 
     def test_to_is_vendor(self):
-        self.assertEqual(self.activity.to, [self.vendor.id_])
+        assert self.activity.to == [self.vendor.id_]
 
     def test_object_is_case_participant(self):
         participant = cast(as_CaseParticipant, self.activity.object_)
-        self.assertIsInstance(participant, as_CaseParticipant)
+        assert isinstance(participant, as_CaseParticipant)
 
     def test_participant_attributed_to_coordinator(self):
         participant = cast(as_CaseParticipant, self.activity.object_)
         attr = participant.attributed_to
         attr_id = getattr(attr, "id_", None) or attr
-        self.assertEqual(attr_id, self.coordinator.id_)
+        assert attr_id == self.coordinator.id_
 
     def test_target_is_case(self):
-        self.assertEqual(self.activity.target, self.case.id_)
+        assert self.activity.target == self.case.id_
 
     def test_in_reply_to_names_the_recommendation_not_origin(self):
         # CM-16-004: the forward answers the recommender's Offer(Actor).
-        self.assertIsNotNone(self.activity.in_reply_to)
-        self.assertIsNone(self.activity.origin)
+        assert self.activity.in_reply_to is not None
+        assert self.activity.origin is None
 
 
 class TestAcceptCaseParticipantOffer(unittest.TestCase):
@@ -203,21 +205,19 @@ class TestAcceptCaseParticipantOffer(unittest.TestCase):
         self.case = case()
 
     def test_return_type(self):
-        self.assertIsInstance(self.activity, as_Accept)
+        assert isinstance(self.activity, as_Accept)
 
     def test_actor_is_vendor(self):
-        self.assertEqual(self.activity.actor, self.vendor.id_)
+        assert self.activity.actor == self.vendor.id_
 
     def test_to_is_case_actor(self):
-        self.assertEqual(self.activity.to, [self.case_actor.id_])
+        assert self.activity.to == [self.case_actor.id_]
 
     def test_object_is_case_participant_offer(self):
-        self.assertIsInstance(
-            self.activity.object_, _OfferCaseParticipantActivity
-        )
+        assert isinstance(self.activity.object_, _OfferCaseParticipantActivity)
 
     def test_target_is_case(self):
-        self.assertEqual(self.activity.target, self.case.id_)
+        assert self.activity.target == self.case.id_
 
 
 class TestRejectCaseParticipantOffer(unittest.TestCase):
@@ -228,21 +228,19 @@ class TestRejectCaseParticipantOffer(unittest.TestCase):
         self.case = case()
 
     def test_return_type(self):
-        self.assertIsInstance(self.activity, as_Reject)
+        assert isinstance(self.activity, as_Reject)
 
     def test_actor_is_vendor(self):
-        self.assertEqual(self.activity.actor, self.vendor.id_)
+        assert self.activity.actor == self.vendor.id_
 
     def test_to_is_case_actor(self):
-        self.assertEqual(self.activity.to, [self.case_actor.id_])
+        assert self.activity.to == [self.case_actor.id_]
 
     def test_object_is_case_participant_offer(self):
-        self.assertIsInstance(
-            self.activity.object_, _OfferCaseParticipantActivity
-        )
+        assert isinstance(self.activity.object_, _OfferCaseParticipantActivity)
 
     def test_target_is_case(self):
-        self.assertEqual(self.activity.target, self.case.id_)
+        assert self.activity.target == self.case.id_
 
 
 if __name__ == "__main__":

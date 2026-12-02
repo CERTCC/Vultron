@@ -314,8 +314,10 @@ def test_the_gate_reports_each_kind_of_problem(tmp_path):
         committed_dir=tmp_path,
     )
     assert len(problems) == 3
-    assert "a.md:1" in problems[0] and "not a string literal" in problems[0]
-    assert "b.md:2" in problems[1] and "'no_such'" in problems[1]
+    assert "a.md:1" in problems[0]
+    assert "not a string literal" in problems[0]
+    assert "b.md:2" in problems[1]
+    assert "'no_such'" in problems[1]
     assert problems[2].startswith("case_status:")
 
 

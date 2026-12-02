@@ -91,7 +91,7 @@ def containers(container_nodes: StartContainers) -> Iterator[ScenarioNodes]:
                 },
             )
             assert resp.status_code in (200, 201), resp.text
-    yield nodes
+    return nodes
 
 
 def _vendor_seat_on_the_case_actor(nodes: ScenarioNodes) -> CaseParticipant:

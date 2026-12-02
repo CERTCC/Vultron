@@ -40,7 +40,8 @@ def _load_script() -> ModuleType:
     spec = importlib.util.spec_from_file_location(
         "publish_theme_fit_report", _SCRIPT
     )
-    assert spec is not None and spec.loader is not None
+    assert spec is not None
+    assert spec.loader is not None
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
@@ -260,7 +261,8 @@ def test_an_open_report_is_rewritten_in_place(run_publish: Any) -> None:
     # The body comes with the list record: no second read of the Issue.
     assert gh.verbs() == [("api", "--paginate"), ("issue", "edit")]
     assert gh.calls[-1][:5] == ("issue", "edit", "12", "--repo", "OWNER/REPO")
-    assert gh.written is not None and gh.written.endswith(_REPORT)
+    assert gh.written is not None
+    assert gh.written.endswith(_REPORT)
     assert triaged == [(12, _script.DEFAULT_THEME)]
     # The report is cut to what is left of the body after the prefix.
     ((_, max_chars),) = theme_fit_calls
@@ -361,7 +363,8 @@ def test_a_failed_theme_fit_run_fails_the_script(
         _script.run_theme_fit("OWNER/REPO", 1000)
     ((*cmd,),) = calls
     # The workflow's GITHUB_TOKEN cannot read Project #24.
-    assert cmd[0] == "theme-fit" and "--no-schedule" in cmd
+    assert cmd[0] == "theme-fit"
+    assert "--no-schedule" in cmd
 
 
 _WRITES = {("issue", "edit"), ("issue", "reopen"), ("issue", "close")}
@@ -554,7 +557,8 @@ def test_findings_publish_and_the_run_ends_green(
     monkeypatch.setattr(_script.subprocess, "run", lambda *_a, **_k: _Done())
     monkeypatch.setattr(_script, "_triage", lambda *_a: None)
     assert _script.main(["--repo", "OWNER/REPO"]) == 0
-    assert gh.written is not None and gh.written.endswith(_REPORT)
+    assert gh.written is not None
+    assert gh.written.endswith(_REPORT)
 
 
 @pytest.mark.parametrize("returncode", [0, 1])
@@ -603,7 +607,9 @@ def test_workflow_runs_daily_and_on_dispatch() -> None:
     assert set(on) == {"schedule", "workflow_dispatch"}
     (cron,) = [entry["cron"] for entry in on["schedule"]]
     minute, hour, *rest = cron.split()
-    assert minute.isdigit() and hour.isdigit() and rest == ["*", "*", "*"]
+    assert minute.isdigit()
+    assert hour.isdigit()
+    assert rest == ["*", "*", "*"]
 
 
 def test_workflow_token_is_least_privilege() -> None:

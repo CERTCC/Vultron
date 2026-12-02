@@ -57,7 +57,7 @@ class _StubClient:
         return _ACTORS
 
 
-@pytest.fixture()
+@pytest.fixture
 def client() -> DataLayerClient:
     return cast(DataLayerClient, _StubClient())
 

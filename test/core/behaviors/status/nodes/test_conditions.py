@@ -253,7 +253,7 @@ class TestParticipantKindsDiffer:
 
     @pytest.mark.spec("HP-01-006")
     @pytest.mark.parametrize(
-        "sender, case_id",
+        ("sender", "case_id"),
         [(OUTSIDER_ID, CASE_ID), (ACTOR_ID, None)],
         ids=["unlisted", "no-case"],
     )

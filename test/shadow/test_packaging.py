@@ -83,7 +83,8 @@ def test_the_service_names_the_credential_with_no_value():
     for item in environment:
         name, sep, value = str(item).partition("=")
         if name == VINCE_API_TOKEN_ENV_VAR:
-            assert not sep and not value, item
+            assert not sep, item
+            assert not value, item
     assert not re.search(
         rf"{VINCE_API_TOKEN_ENV_VAR}\s*[:=]", _COMPOSE.read_text()
     )

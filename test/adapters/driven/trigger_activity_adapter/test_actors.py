@@ -630,7 +630,7 @@ class TestOwnersParticipantMoves:
     """The Case Owner's removal and reinstatement name the actor (ADR-0199)."""
 
     @pytest.mark.parametrize(
-        "method, verb, slot",
+        ("method", "verb", "slot"),
         [
             ("remove_participant", "Remove", "origin"),
             ("reinstate_participant", "Add", "target"),
@@ -1135,7 +1135,8 @@ class TestAnswerReceivedOwnershipOffer:
         assert body["object"]["id"] == case.id_
         assert body["target"]["id"] == _INVITEE
         assert body["endTime"].startswith(deadline.isoformat()[:10])
-        assert "attributedTo" not in body and "inReplyTo" not in body
+        assert "attributedTo" not in body
+        assert "inReplyTo" not in body
 
     @pytest.mark.spec("CM-21-005")
     def test_the_offer_built_under_a_derived_id_is_built_once(

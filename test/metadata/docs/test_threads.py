@@ -102,9 +102,11 @@ class TestThreadSchema:
             },
         )
         first, second = declared.thread
-        assert first.kind is StageKind.CHAIN and first.stopping_point
+        assert first.kind is StageKind.CHAIN
+        assert first.stopping_point
         assert first.members[1].path == "b/c.md"
-        assert second.kind is StageKind.SET and second.framing == "Prose."
+        assert second.kind is StageKind.SET
+        assert second.framing == "Prose."
 
     @pytest.mark.parametrize(
         ("stage", "fault"),
@@ -222,7 +224,8 @@ class TestPosition:
         )
         first = position(thread, "a.md")
         last = position(thread, "b.md")
-        assert first is not None and last is not None
+        assert first is not None
+        assert last is not None
         assert _paths(first.before) == ["x.md", "y.md"]
         assert _paths(first.after) == ["b.md"]
         assert _paths(last.before) == ["a.md"]
@@ -232,8 +235,10 @@ class TestPosition:
         thread = _thread(_chain("a.md", "b.md"))
         first = position(thread, "a.md")
         last = position(thread, "b.md")
-        assert first is not None and last is not None
-        assert first.before == () and last.after == ()
+        assert first is not None
+        assert last is not None
+        assert first.before == ()
+        assert last.after == ()
 
     def test_a_fragment_does_not_hide_the_page(self):
         thread = _thread(_chain("a.md", "g.md#part", "c.md"))
@@ -302,7 +307,8 @@ class TestListing:
         )
         spliced = splice_thread_listing(current, self._thread(), titles)
         assert spliced.startswith("# T\n\nHand-written.\n\n")
-        assert "stale" not in spliced and "[A](../topics/a.md)" in spliced
+        assert "stale" not in spliced
+        assert "[A](../topics/a.md)" in spliced
         again = splice_thread_listing(spliced, self._thread(), titles)
         assert again == spliced
 
@@ -370,7 +376,8 @@ class TestThreadCheck:
             },
         )
         (thread,) = check_threads(root)
-        assert thread.path == "start/s.md" and thread.title == "S"
+        assert thread.path == "start/s.md"
+        assert thread.title == "S"
 
     def test_a_missing_page_fails(self, tmp_path):
         root = tree(

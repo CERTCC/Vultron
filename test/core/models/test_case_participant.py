@@ -265,7 +265,7 @@ _ROLE_SUBCLASS_CASES = [
 class TestRoleSubclasses:
     """Role subclasses auto-set case_roles via model validators."""
 
-    @pytest.mark.parametrize("cls,expected_roles", _ROLE_SUBCLASS_CASES)
+    @pytest.mark.parametrize(("cls", "expected_roles"), _ROLE_SUBCLASS_CASES)
     def test_case_roles_set_by_validator(self, cls, expected_roles):
         """Role subclass sets exactly the expected roles."""
         p = make(cls, attributed_to=_ACTOR, context=_CONTEXT)
@@ -274,12 +274,12 @@ class TestRoleSubclasses:
             f"got {p.case_roles}"
         )
 
-    @pytest.mark.parametrize("cls,expected_roles", _ROLE_SUBCLASS_CASES)
+    @pytest.mark.parametrize(("cls", "expected_roles"), _ROLE_SUBCLASS_CASES)
     def test_is_case_participant_subclass(self, cls, expected_roles):
         """All role subclasses are subclasses of CaseParticipant."""
         assert issubclass(cls, CaseParticipant)
 
-    @pytest.mark.parametrize("cls,expected_roles", _ROLE_SUBCLASS_CASES)
+    @pytest.mark.parametrize(("cls", "expected_roles"), _ROLE_SUBCLASS_CASES)
     def test_type_still_case_participant(self, cls, expected_roles):
         """All role subclasses retain type_ == 'CaseParticipant'."""
         p = make(cls, attributed_to=_ACTOR, context=_CONTEXT)

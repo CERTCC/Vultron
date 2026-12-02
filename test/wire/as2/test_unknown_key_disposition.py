@@ -205,7 +205,8 @@ def _assert_set_aside_and_reported(
     assert key not in dumped
     if path:
         inline = dumped[path]
-        assert isinstance(inline, dict) and key not in inline
+        assert isinstance(inline, dict)
+        assert key not in inline
 
     records = _info_records_naming(caplog, key)
     assert len(records) == 1, [r.getMessage() for r in caplog.records]
@@ -223,7 +224,7 @@ def _assert_set_aside_and_reported(
 @pytest.mark.spec("MV-11-001")
 @pytest.mark.spec("MV-11-003")
 @pytest.mark.parametrize(
-    "body,path",
+    ("body", "path"),
     [(b, p) for _, b, p in FOREIGN_KEY_POSITIONS],
     ids=[label for label, _, _ in FOREIGN_KEY_POSITIONS],
 )
@@ -238,7 +239,7 @@ def test_foreign_key_is_set_aside_and_reported_once(
 @pytest.mark.spec("MV-11-001")
 @pytest.mark.spec("MV-11-002")
 @pytest.mark.parametrize(
-    "body,arriving,declared",
+    ("body", "arriving", "declared"),
     [(b, a, d) for _, b, a, d in NEAR_MISS_POSITIONS],
     ids=[label for label, _, _, _ in NEAR_MISS_POSITIONS],
 )
@@ -285,7 +286,7 @@ def _inline_case_status(**extra: Any) -> dict[str, Any]:
 @pytest.mark.spec("MV-11-002")
 @pytest.mark.spec("SDO-03-003")
 @pytest.mark.parametrize(
-    "flat,declared,value",
+    ("flat", "declared", "value"),
     [("em_state", "emState", "ACTIVE"), ("pxa_state", "pxaState", "PXA")],
 )
 @pytest.mark.parametrize(
@@ -318,7 +319,7 @@ def test_flat_case_status_spelling_is_a_near_miss_of_its_wire_spelling(
 @pytest.mark.spec("MV-11-002")
 @pytest.mark.spec("SDO-03-003")
 @pytest.mark.parametrize(
-    "flat,declared,value",
+    ("flat", "declared", "value"),
     [
         ("rm_state", "rmState", "RECEIVED"),
         ("vf_state", "vfState", "Vf"),
@@ -470,7 +471,7 @@ FORMER_NAME_POSITIONS: list[tuple[str, dict[str, Any], str]] = [
 
 @pytest.mark.spec("MV-11-002", "MV-11-003")
 @pytest.mark.parametrize(
-    "body,key",
+    ("body", "key"),
     [(b, k) for _, b, k in FORMER_NAME_POSITIONS],
     ids=[label for label, _, _ in FORMER_NAME_POSITIONS],
 )
@@ -514,7 +515,7 @@ def test_an_offers_former_suggested_roles_key_is_set_aside_and_reported(
 
 @pytest.mark.spec("MV-11-003", "CM-05-018")
 @pytest.mark.parametrize(
-    "key,value",
+    ("key", "value"),
     [
         ("cve", "CVE-2026-0001"),
         ("title", "Buffer overflow"),
@@ -547,7 +548,7 @@ def test_a_vulnerability_items_former_key_is_set_aside_and_reported(
 
 @pytest.mark.spec("MV-11-003", "CM-05-018")
 @pytest.mark.parametrize(
-    "slot,entry,key",
+    ("slot", "entry", "key"),
     [
         (
             "vulNotes",
@@ -685,7 +686,8 @@ def test_every_near_miss_is_named_in_one_refusal() -> None:
         ("Name", "name"),
         ("Context", "context"),
     ):
-        assert repr(arriving) in message and repr(declared) in message
+        assert repr(arriving) in message
+        assert repr(declared) in message
     assert "'object.caseStatuses[0]'" in message
 
 
@@ -791,7 +793,7 @@ AS2_SLOT_POSITIONS: list[tuple[str, dict[str, Any], str]] = [
 @pytest.mark.spec("MV-11-001")
 @pytest.mark.spec("MV-11-003")
 @pytest.mark.parametrize(
-    "body,path",
+    ("body", "path"),
     [(b, p) for _, b, p in AS2_SLOT_POSITIONS],
     ids=[label for label, _, _ in AS2_SLOT_POSITIONS],
 )
@@ -805,7 +807,8 @@ def test_untyped_dict_in_an_as2_reference_slot_is_partitioned_by_the_slot(
     dumped = activity.model_dump(by_alias=True, exclude_none=True)
     key = path.split("[", maxsplit=1)[0]
     inline = dumped[key][0] if path.endswith("[0]") else dumped[key]
-    assert isinstance(inline, dict) and FOREIGN_KEY not in inline
+    assert isinstance(inline, dict)
+    assert FOREIGN_KEY not in inline
     records = _info_records_naming(caplog, FOREIGN_KEY)
     assert len(records) == 1, [r.getMessage() for r in caplog.records]
     assert f"'{path}'" in records[0].getMessage()
@@ -820,7 +823,8 @@ def test_near_miss_in_an_untyped_as2_slot_object_is_refused() -> None:
     with pytest.raises(VultronParseValidationError) as exc_info:
         parse_activity(body)
     message = str(exc_info.value)
-    assert "'Name'" in message and "'name'" in message
+    assert "'Name'" in message
+    assert "'name'" in message
     assert "'to[0]'" in message
 
 
@@ -913,7 +917,7 @@ def test_opaque_payload_snapshot_is_carried_unexamined() -> None:
 
 @pytest.mark.spec("MV-11-002")
 @pytest.mark.parametrize(
-    "key,expected",
+    ("key", "expected"),
     [
         ("attributedTo", "attributedto"),
         ("attributed-to", "attributedto"),
@@ -1009,7 +1013,8 @@ def test_embargoed_invite_stub_is_judged_as_the_stub(
     assert is_loose_form_of(preview_current_status(parsed), CaseStatus)
     assert preview_em_state(parsed) is EM.ACTIVE
     records = _info_records_naming(caplog, FOREIGN_KEY)
-    assert len(records) == 1 and "'object.preview'" in records[0].getMessage()
+    assert len(records) == 1
+    assert "'object.preview'" in records[0].getMessage()
     assert not _info_records_naming(caplog, "caseStatuses")
 
 
@@ -1046,7 +1051,8 @@ def test_near_miss_of_a_stub_key_is_refused(misspelled: str) -> None:
     with pytest.raises(VultronParseValidationError) as exc_info:
         parse_activity(body)
     message = str(exc_info.value)
-    assert repr(misspelled) in message and "'caseStatuses'" in message
+    assert repr(misspelled) in message
+    assert "'caseStatuses'" in message
 
 
 @pytest.mark.spec("MV-10-001")
@@ -1226,7 +1232,8 @@ def test_the_type_alone_selects_the_stub_or_the_case(
 
     inline = {"type": wire_type, "id": "urn:uuid:c1", spelling: "x"}
     resolved = resolve_inline_class(inline)
-    assert resolved is not None and resolved.__name__ == expected
+    assert resolved is not None
+    assert resolved.__name__ == expected
 
 
 # ---------------------------------------------------------------------------
@@ -1282,7 +1289,7 @@ _KEYWORD_BUILDER_PARAMS = pytest.mark.parametrize(
     ids=[label for label, _, _ in _KEYWORD_POSITIONS],
 )
 _KEYWORD_POSITION_PARAMS = pytest.mark.parametrize(
-    "build,location",
+    ("build", "location"),
     [(b, loc) for _, b, loc in _KEYWORD_POSITIONS],
     ids=[label for label, _, _ in _KEYWORD_POSITIONS],
 )
@@ -1292,7 +1299,9 @@ _KEYWORD_POSITION_PARAMS = pytest.mark.parametrize(
 @pytest.mark.spec("MV-01-001")
 @pytest.mark.spec("MV-02-002")
 @pytest.mark.parametrize(
-    "arriving,declared", JSONLD_KEYWORDS, ids=[k for k, _ in JSONLD_KEYWORDS]
+    ("arriving", "declared"),
+    JSONLD_KEYWORDS,
+    ids=[k for k, _ in JSONLD_KEYWORDS],
 )
 @_KEYWORD_POSITION_PARAMS
 def test_jsonld_keyword_is_a_near_miss_of_its_as2_spelling(

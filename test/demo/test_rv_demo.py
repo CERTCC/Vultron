@@ -678,7 +678,8 @@ class TestTheVendorHoldsTheFinalCase:
         # note assertions entirely (#5643).  The props carry real `as_Note`s,
         # so a non-None id is what each equality below asserts
         # (DEMOCI-11-017).
-        assert question.id_ and answer.id_
+        assert question.id_
+        assert answer.id_
         assert kwargs["question_note_id"] == question.id_
         assert kwargs["reply_note_id"] == answer.id_
 
@@ -1740,11 +1741,13 @@ class TestReceiverValidatesReport:
 
         encoded = quote(quote(link_id, safe=""), safe="")
         link = vendor_client.get(vendor_client.dl_path(encoded))
-        assert isinstance(link, dict) and link.get("id") == link_id, (
+        failure = (
             f"Expected a VultronReportCaseLink at '{link_id}' after"
             " validate-report (ADR-0041 pending proposal marker, CP-04-001),"
             f" got {link!r}"
         )
+        assert isinstance(link, dict), failure
+        assert link.get("id") == link_id, failure
 
 
 class TestParticipantAddsNoteToCase:
@@ -2298,10 +2301,12 @@ class TestWaitForAllParticipantsRmClosed:
         actor_id = url_based_actor_ids[0]
         encoded = quote(actor_id, safe="")
         result = vendor_client.get(vendor_client.dl_path(encoded))
-        assert isinstance(result, dict) and result.get("id") == actor_id, (
+        failure = (
             f"Expected Service record for URL-format ID {actor_id!r}, got"
             f" {result!r}"
         )
+        assert isinstance(result, dict), failure
+        assert result.get("id") == actor_id, failure
 
         try:
             _all_fetchable_participants_rm_closed(vendor_client, fetched_case)

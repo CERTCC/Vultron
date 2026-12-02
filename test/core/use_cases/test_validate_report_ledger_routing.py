@@ -725,14 +725,13 @@ class TestCaseActorReceivedWritesLedgerEntry:
         )
 
         link = dl.read(VultronReportCaseLink.build_id(self.REPORT_ID))
-        assert (
-            isinstance(link, VultronReportCaseLink)
-            and link.rm_state == RM.VALID
-        ), (
+        failure = (
             f"Vendor (sender) {self.VENDOR_ID!r} must have RM.VALID persisted "
             "after validate-report; sender_actor_id threading may be broken "
             "(ADR-0022 single-BT migration)"
         )
+        assert isinstance(link, VultronReportCaseLink), failure
+        assert link.rm_state == RM.VALID, failure
 
     def _validate(self, dl: SqliteDataLayer) -> HandlerResult:
         return run_in_act(

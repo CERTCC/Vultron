@@ -61,7 +61,7 @@ class TestEligibility:
         assert rejected == []
 
     @pytest.mark.parametrize(
-        "kwargs,reason_fragment",
+        ("kwargs", "reason_fragment"),
         [
             ({"state": "CLOSED"}, "closed"),
             ({"assignees": ["someone"]}, "assigned"),
@@ -396,7 +396,8 @@ class TestEpicClaim:
     def test_the_reason_names_the_epic_and_its_assignee(self):
         reason = epic_hold_reason(10, ["me"])
         assert reason is not None
-        assert "#10" in reason and "me" in reason
+        assert "#10" in reason
+        assert "me" in reason
 
     @pytest.mark.parametrize("issue_type", ["Task", "Feature"])
     def test_the_build_lane_is_held_as_not_workable_yet(self, issue_type):
@@ -725,7 +726,7 @@ class TestParseGraphQL:
         assert by_number[3355].schedule == "Now"
 
     @pytest.mark.parametrize(
-        "blocker,expected",
+        ("blocker", "expected"),
         [
             ({"number": 7, "state": "CLOSED"}, []),
             ({"number": 7, "state": "OPEN"}, [7]),

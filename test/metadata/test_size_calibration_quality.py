@@ -219,7 +219,8 @@ class TestCommitOwners:
         stacked = pr(20, merged=OLD, commits=("a", "b"))
         base = pr(30, merged=OLD - timedelta(hours=1), commits=("a",))
         owners = measures.commit_owners([stacked, base])
-        assert owners["a"] == 30 and owners["b"] == 20
+        assert owners["a"] == 30
+        assert owners["b"] == 20
 
 
 class TestLaterFixes:

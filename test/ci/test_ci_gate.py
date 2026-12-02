@@ -34,7 +34,8 @@ OWN = ".github/workflows/ci-gate.yml"
 
 def _load_script() -> ModuleType:
     spec = importlib.util.spec_from_file_location("ci_gate", _SCRIPT)
-    assert spec is not None and spec.loader is not None
+    assert spec is not None
+    assert spec.loader is not None
     module = importlib.util.module_from_spec(spec)
     # dataclasses resolve string annotations through sys.modules.
     sys.modules[spec.name] = module
@@ -332,7 +333,7 @@ def test_own_workflow_path_reads_the_workflow_ref(ref: str, path: str) -> None:
 
 @pytest.mark.parametrize("ref", ["", "o/r", "o/r/@refs/heads/main"])
 def test_a_malformed_workflow_ref_raises(ref: str) -> None:
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="not a workflow ref:"):
         gate.own_workflow_path(ref)
 
 
@@ -580,7 +581,8 @@ def test_it_runs_on_every_pull_request_to_main(
     assert set(on) == {"pull_request"}
     pr = on["pull_request"]
     assert pr["branches"] == ["main"]
-    assert "paths" not in pr and "paths-ignore" not in pr
+    assert "paths" not in pr
+    assert "paths-ignore" not in pr
     # The exact set, so a type dropped here fails with the reason, beside
     # `test_the_gate_judges_every_event_another_workflow_runs_on`, which fails
     # when a sibling workflow gains a type this list lacks.

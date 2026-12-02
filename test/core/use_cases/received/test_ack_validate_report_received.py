@@ -541,10 +541,9 @@ class TestFullReportFlow:
         )
 
         link = dl.read(VultronReportCaseLink.build_id(self.REPORT_ID))
-        assert (
-            isinstance(link, VultronReportCaseLink)
-            and link.rm_state == RM.RECEIVED
-        ), "a replica writes no RM.VALID; it converges from the ledger (#3814)"
+        failure = "a replica writes no RM.VALID; it converges from the ledger (#3814)"
+        assert isinstance(link, VultronReportCaseLink), failure
+        assert link.rm_state == RM.RECEIVED, failure
 
 
 class TestValidateReportReceivedGuardedCommit:

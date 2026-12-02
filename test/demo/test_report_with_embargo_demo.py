@@ -45,7 +45,7 @@ def demo_env(client):
 @pytest.mark.spec("EP-04-009")
 @pytest.mark.spec("EP-04-011")
 @pytest.mark.parametrize(
-    "demo_fn, verified",
+    ("demo_fn", "verified"),
     [
         (
             demo.demo_reporter_proposes_shorter,

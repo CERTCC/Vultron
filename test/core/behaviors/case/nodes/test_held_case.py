@@ -218,7 +218,7 @@ def _stage_act(
 @pytest.mark.spec("AKM-03-004")
 @pytest.mark.spec("AKM-03-006")
 @pytest.mark.parametrize(
-    "build, act",
+    ("build", "act"),
     [
         (
             lambda: create_engage_case_tree(

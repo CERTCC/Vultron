@@ -441,57 +441,57 @@ _EMBARGO_BINARY_RETRIEVER_NODES = [
 ]
 
 
-@pytest.mark.parametrize("node_cls, output_key", _EMBARGO_EVALUATOR_NODES)
+@pytest.mark.parametrize(("node_cls", "output_key"), _EMBARGO_EVALUATOR_NODES)
 def test_embargo_node_subclasses_evaluator(node_cls, output_key):
     assert issubclass(node_cls, EvaluatorCallOutPoint)
 
 
-@pytest.mark.parametrize("node_cls, output_key", _EMBARGO_EVALUATOR_NODES)
+@pytest.mark.parametrize(("node_cls", "output_key"), _EMBARGO_EVALUATOR_NODES)
 def test_embargo_node_output_key_declared(node_cls, output_key):
     assert output_key in node_cls.contract.outputs
 
 
-@pytest.mark.parametrize("node_cls, output_key", _EMBARGO_EVALUATOR_NODES)
+@pytest.mark.parametrize(("node_cls", "output_key"), _EMBARGO_EVALUATOR_NODES)
 def test_embargo_node_output_key_type_is_str(node_cls, output_key):
     assert node_cls.contract.outputs[output_key] is str
 
 
-@pytest.mark.parametrize("node_cls, output_key", _RM_EVALUATOR_NODES)
+@pytest.mark.parametrize(("node_cls", "output_key"), _RM_EVALUATOR_NODES)
 def test_rm_evaluator_node_subclasses_evaluator(node_cls, output_key):
     assert issubclass(node_cls, EvaluatorCallOutPoint)
 
 
-@pytest.mark.parametrize("node_cls, output_key", _RM_EVALUATOR_NODES)
+@pytest.mark.parametrize(("node_cls", "output_key"), _RM_EVALUATOR_NODES)
 def test_rm_evaluator_node_output_key_declared(node_cls, output_key):
     assert output_key in node_cls.contract.outputs
 
 
-@pytest.mark.parametrize("node_cls, output_key", _RM_EVALUATOR_NODES)
+@pytest.mark.parametrize(("node_cls", "output_key"), _RM_EVALUATOR_NODES)
 def test_rm_evaluator_node_output_key_type_is_str(node_cls, output_key):
     assert node_cls.contract.outputs[output_key] is str
 
 
-@pytest.mark.parametrize("node_cls, output_key", _RM_RETRIEVER_NODES)
+@pytest.mark.parametrize(("node_cls", "output_key"), _RM_RETRIEVER_NODES)
 def test_rm_retriever_node_subclasses_retriever(node_cls, output_key):
     assert issubclass(node_cls, RetrieverCallOutPoint)
 
 
-@pytest.mark.parametrize("node_cls, output_key", _RM_RETRIEVER_NODES)
+@pytest.mark.parametrize(("node_cls", "output_key"), _RM_RETRIEVER_NODES)
 def test_rm_retriever_node_output_key_declared(node_cls, output_key):
     assert output_key in node_cls.contract.outputs
 
 
-@pytest.mark.parametrize("node_cls, output_key", _RM_RETRIEVER_STR_NODES)
+@pytest.mark.parametrize(("node_cls", "output_key"), _RM_RETRIEVER_STR_NODES)
 def test_rm_retriever_node_output_key_type_is_str(node_cls, output_key):
     assert node_cls.contract.outputs[output_key] is str
 
 
-@pytest.mark.parametrize("node_cls, output_key", _RM_RETRIEVER_LIST_NODES)
+@pytest.mark.parametrize(("node_cls", "output_key"), _RM_RETRIEVER_LIST_NODES)
 def test_rm_retriever_node_output_key_type_is_list(node_cls, output_key):
     assert node_cls.contract.outputs[output_key] is list
 
 
-@pytest.mark.parametrize("node_cls, output_key", _RM_RETRIEVER_NODES)
+@pytest.mark.parametrize(("node_cls", "output_key"), _RM_RETRIEVER_NODES)
 def test_rm_retriever_node_has_blackboard_contract_docstring(
     node_cls, output_key
 ):
@@ -552,22 +552,22 @@ _RM_COMPOSER_NODES = [
 ]
 
 
-@pytest.mark.parametrize("node_cls, output_key", _RM_COMPOSER_NODES)
+@pytest.mark.parametrize(("node_cls", "output_key"), _RM_COMPOSER_NODES)
 def test_rm_composer_node_subclasses_composer(node_cls, output_key):
     assert issubclass(node_cls, ComposerCallOutPoint)
 
 
-@pytest.mark.parametrize("node_cls, output_key", _RM_COMPOSER_NODES)
+@pytest.mark.parametrize(("node_cls", "output_key"), _RM_COMPOSER_NODES)
 def test_rm_composer_node_output_key_declared(node_cls, output_key):
     assert output_key in node_cls.contract.outputs
 
 
-@pytest.mark.parametrize("node_cls, output_key", _RM_COMPOSER_NODES)
+@pytest.mark.parametrize(("node_cls", "output_key"), _RM_COMPOSER_NODES)
 def test_rm_composer_node_output_key_type_is_str(node_cls, output_key):
     assert node_cls.contract.outputs[output_key] is str
 
 
-@pytest.mark.parametrize("node_cls, output_key", _RM_COMPOSER_NODES)
+@pytest.mark.parametrize(("node_cls", "output_key"), _RM_COMPOSER_NODES)
 def test_rm_composer_node_has_blackboard_contract_docstring(
     node_cls, output_key
 ):
@@ -694,7 +694,8 @@ _ACQUIRE_EXPLOIT_CONTRACT_NODES = [
 
 
 @pytest.mark.parametrize(
-    "node_cls, output_key, expected_type", _ACQUIRE_EXPLOIT_CONTRACT_NODES
+    ("node_cls", "output_key", "expected_type"),
+    _ACQUIRE_EXPLOIT_CONTRACT_NODES,
 )
 def test_acquire_exploit_node_writes_blackboard_on_success(
     node_cls, output_key, expected_type

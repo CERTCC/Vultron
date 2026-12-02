@@ -221,7 +221,8 @@ def test_a_register_with_no_em_state_says_so_once_and_changes_no_em():
     _, first, second = case_narrative(ledger.case_ledger())
     (note,) = first.notes
     assert note.startswith("Embargo register breaks its invariants: ")
-    assert "ACTIVE" in note and "TERMINATED" in note
+    assert "ACTIVE" in note
+    assert "TERMINATED" in note
     assert first.changes == second.changes == ()
     assert second.notes == ()
 

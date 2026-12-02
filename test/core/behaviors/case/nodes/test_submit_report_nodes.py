@@ -132,7 +132,8 @@ def test_claims_node_logs_each_reading_and_writes_nothing(caplog):
         "candidate-parties signal for vendors ['Other Vendor']",
     ):
         [line] = [r for r in lines if marker in r.getMessage()]
-        assert OFFER in line.getMessage() and FINDER in line.getMessage()
+        assert OFFER in line.getMessage()
+        assert FINDER in line.getMessage()
 
 
 def test_claims_node_with_no_reading_logs_nothing(caplog):

@@ -203,7 +203,8 @@ def test_a_first_delivery_is_archived_and_its_resend_skipped(
     first = _deliver(dl, body)
     assert first.status is InboxOutcomeStatus.PROCESSED, first.failure_reason
     record = _record(dl, activity)
-    assert record is not None and record.stage is ReceivedStage.ARCHIVED
+    assert record is not None
+    assert record.stage is ReceivedStage.ARCHIVED
     sent = list(dl.outbox_list())
 
     again = _deliver(dl, body)

@@ -747,7 +747,8 @@ def test_an_ending_notice_carries_no_other_case_content(
         body = read_sealed_body_dict(manager.dl, notice.id_)
         assert body is not None
         assert body["to"] == [recipient]
-        assert not body.get("cc") and not body.get("bto")
+        assert not body.get("cc")
+        assert not body.get("bto")
         assert _as_id(body["object"]) == embargo_id
         # The proof is the sender's signature, not carried case content.
         carried = _typed_objects(
@@ -800,7 +801,8 @@ def test_embargo_ending_notice_decision() -> None:
     )
     # Equal terms are contained: the EP-05-003 carry-over arm.
     tie = embargo_ending_notice(dl, before=a, after=same, at=at)
-    assert tie is not None and tie.kind is EmbargoEndingKind.SHORTENED
+    assert tie is not None
+    assert tie.kind is EmbargoEndingKind.SHORTENED
     assert embargo_ending_notice(dl, before=short, after=a, at=at) is None
     # A termination judged at or after the agreed end is expiry: no notice,
     # and the instant is the act's, not the clock's (ADR-0176).

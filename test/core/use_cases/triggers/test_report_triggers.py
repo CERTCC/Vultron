@@ -272,10 +272,8 @@ class TestSvcValidateReportUseCase:
 
         assert set(self.dl.outbox_list()) - before
         link = self.dl.read(VultronReportCaseLink.build_id(self.report.id_))
-        assert (
-            isinstance(link, VultronReportCaseLink)
-            and link.rm_state == RM.RECEIVED
-        )
+        assert isinstance(link, VultronReportCaseLink)
+        assert link.rm_state == RM.RECEIVED
 
     @pytest.mark.spec("TRIG-02-001")
     def test_validate_report_leaves_the_participant_to_the_case_manager(

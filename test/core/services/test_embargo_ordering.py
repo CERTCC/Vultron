@@ -37,7 +37,7 @@ _CASE = "https://example.org/cases/1"
 _START = FAR_FUTURE  # far-future; tests compare relative ordering, not absolute dates
 
 
-@pytest.fixture()
+@pytest.fixture
 def dl() -> Generator[SqliteDataLayer]:
     reset_datalayer(_ACTOR)
     store = SqliteDataLayer("sqlite:///:memory:", actor_id=_ACTOR)

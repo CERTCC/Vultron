@@ -325,7 +325,8 @@ class ApplyEmbargoProposalFromLedgerNode(_CopiedEmbargoEntryNode):
     def _after_apply(
         self, case: VulnerabilityCase, entry: CaseLedgerEntry
     ) -> None:
-        assert self.datalayer is not None and self._embargo is not None
+        assert self.datalayer is not None
+        assert self._embargo is not None
         proposal_id = _extract_id_from_field(entry.payload_snapshot.get("id"))
         if proposal_id:
             record_embargo_proposal_index(

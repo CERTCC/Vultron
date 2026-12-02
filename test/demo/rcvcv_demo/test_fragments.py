@@ -1010,7 +1010,8 @@ class TestBothVendorsRunTheFixLifecycle:
         deployed = [
             i for i, step in enumerate(order) if step.startswith("deployed")
         ]
-        assert ready and deployed, order
+        assert ready, order
+        assert deployed, order
         assert max(ready) < min(deployed), order
 
     def test_neither_verification_is_called_with_the_wrong_role(self):

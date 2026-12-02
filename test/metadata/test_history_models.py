@@ -19,7 +19,7 @@ _UTC = datetime.UTC
 class TestNewHistoryEntry:
     """NewHistoryEntry (write model) self-timestamps and validates."""
 
-    @pytest.fixture()
+    @pytest.fixture
     def model_cls(self):  # type: ignore[no-untyped-def]
         from vultron.metadata.history.models import NewHistoryEntry
 
@@ -71,7 +71,7 @@ class TestNewHistoryEntry:
 class TestHistoryEntryFrontmatter:
     """HistoryEntryFrontmatter (read model) requires timestamp; fails loudly."""
 
-    @pytest.fixture()
+    @pytest.fixture
     def model_cls(self):  # type: ignore[no-untyped-def]
         from vultron.metadata.history.models import HistoryEntryFrontmatter
 

@@ -164,7 +164,7 @@ def test_domain_object_expected_as_types():
 
 
 def test_vultron_note_content_required():
-    with pytest.raises(Exception):  # noqa: B017  # ruff-baseline #3353
+    with pytest.raises(ValidationError):  # ruff-baseline #3353
         make(VultronNote)
     note = make(VultronNote, content="test content")
     assert note.content == "test content"
@@ -190,7 +190,7 @@ def test_vultron_participant_required_fields():
 
 
 def test_vultron_case_status_required_fields():
-    with pytest.raises(Exception):  # noqa: B017  # ruff-baseline #3353
+    with pytest.raises(ValidationError):  # ruff-baseline #3353
         make(CaseStatus)
     # attributed_to is optional; context alone is sufficient
     cs_no_attr = make(CaseStatus, context="urn:uuid:case-123")
@@ -207,11 +207,11 @@ def test_vultron_case_status_required_fields():
 
 def test_vultron_embargo_event_required_fields():
     # context is required; omitting it must raise
-    with pytest.raises(Exception):  # noqa: B017  # ruff-baseline #3353
+    with pytest.raises(ValidationError):  # ruff-baseline #3353
         make(EmbargoEvent, end_time=_FUTURE_DT)
     # end_time is required too — no implicit default duration (EP-04-023,
     # #3404); context alone is not sufficient
-    with pytest.raises(Exception):  # noqa: B017  # ruff-baseline #3353
+    with pytest.raises(ValidationError):  # ruff-baseline #3353
         make(EmbargoEvent, context="urn:uuid:case-123")
     # both supplied is the only valid construction
     em = make(EmbargoEvent, context="urn:uuid:case-123", end_time=_FUTURE_DT)

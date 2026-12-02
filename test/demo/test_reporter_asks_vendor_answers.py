@@ -391,10 +391,12 @@ def test_reporter_asks_returns_nothing_when_its_replica_gate_fails():
 
     assert posted == [], f"a failed gate names no notes; got {posted!r}"
     add_note.assert_not_called()
-    assert failures and "Reporter's replica" in failures[0], (
+    failure = (
         "the gate's own label must be what is recorded, so the cause reads as"
         f" the Reporter's missing replica; it recorded {failures!r}"
     )
+    assert failures, failure
+    assert "Reporter's replica" in failures[0], failure
 
 
 # The phase-form of this check covered ``rccv-extension`` and

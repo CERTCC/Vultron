@@ -708,7 +708,7 @@ class TestSvcInviteActorToCaseUseCase:
             invitee_id=invitee.id_,
             roles=[CVDRole.VENDOR],
         )
-        with pytest.raises(Exception):  # noqa: B017  # ruff-baseline #3353
+        with pytest.raises(VultronNotFoundError):  # ruff-baseline #3353
             run_in_act(
                 SvcInviteActorToCaseUseCase(
                     dl,
@@ -878,7 +878,8 @@ class TestCaseManagerJudgesTheOwnersInvite:
         )
 
         accepted = accept.object_
-        assert accepted is not None and not isinstance(accepted, str)
+        assert accepted is not None
+        assert not isinstance(accepted, str)
         assert accepted.id_ == stub.id_
         assert result.disposition.value == "applied", result
 
@@ -1237,7 +1238,8 @@ class TestInviteRolesAndEmbargoEnrichment:
         result = harness.deliver_to_manager(owner_invite_id, make_payload)
 
         assert result.disposition.value == "refused", result
-        assert result.reason is not None and "no role" in result.reason
+        assert result.reason is not None
+        assert "no role" in result.reason
 
     @pytest.mark.spec("CM-17-007")
     @pytest.mark.spec("PCR-07-008")
@@ -2178,7 +2180,7 @@ class TestSvcActorRecommendationAnswerUseCases:
             cp_offer_id="https://example.org/activities/no-such-offer",
             case_actor_id=case_actor.id_,
         )
-        with pytest.raises(Exception):  # noqa: B017  # ruff-baseline #3353
+        with pytest.raises(VultronValidationError):  # ruff-baseline #3353
             self._execute(use_case_cls, dl, request)
 
     def test_answer_raises_when_actor_not_found(
@@ -2467,7 +2469,7 @@ class TestSvcOfferCaseOwnershipTransferUseCase:
     @pytest.mark.spec("TRIG-11-007")
     @pytest.mark.spec("CS-13-002")
     @pytest.mark.parametrize(
-        "offset_us, refused",
+        ("offset_us", "refused"),
         [(-1, True), (0, True), (1, False)],
         ids=["before-the-act", "at-the-act", "just-after-the-act"],
     )
@@ -2603,7 +2605,7 @@ class TestSvcOfferCaseOwnershipTransferUseCase:
             case_id="https://example.org/cases/nope",
             transferee_id=transferee.id_,
         )
-        with pytest.raises(Exception):  # noqa: B017  # ruff-baseline #3353
+        with pytest.raises(VultronNotFoundError):  # ruff-baseline #3353
             run_in_act(
                 SvcOfferCaseOwnershipTransferUseCase(
                     dl,

@@ -39,7 +39,8 @@ class TestWalk:
         assert view.links == [
             ("Embargo / Embargo again", "topics/em/index.html")
         ]
-        assert "Body & text." in view.text and "var x" not in view.text
+        assert "Body & text." in view.text
+        assert "var x" not in view.text
 
     def test_missing_page_fails(self, tmp_path):
         with pytest.raises(FileNotFoundError):
@@ -94,7 +95,8 @@ class TestWalk:
         walk.start(site)
         walk.finish("gave-up")
         result = nu.score_walk(suite, "T2", walk.state())
-        assert result.outcome is nu.Outcome.GAVE_UP and result.stalled_at_home
+        assert result.outcome is nu.Outcome.GAVE_UP
+        assert result.stalled_at_home
 
     @pytest.mark.parametrize(
         ("docs_path", "built"),
@@ -114,7 +116,8 @@ class TestWalkPrompt:
             _suite(tmp_path), "p1", Path("/site"), Path("/s"), ["T2"]
         )
         assert "--session /s/T2.json" in prompt
-        assert "There is no search" in prompt and "8 clicks" in prompt
+        assert "There is no search" in prompt
+        assert "8 clicks" in prompt
         assert "T2: Find the embargo page." in prompt
         assert "T1:" not in prompt
 

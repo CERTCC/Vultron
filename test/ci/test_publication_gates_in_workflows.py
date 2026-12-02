@@ -188,7 +188,7 @@ _CASES = [
 @pytest.mark.spec("DOCBW-03-012")
 @pytest.mark.spec("DOCBW-03-020")
 @pytest.mark.spec("DOCBW-03-026")
-@pytest.mark.parametrize("workflow,command", _CASES)
+@pytest.mark.parametrize(("workflow", "command"), _CASES)
 def test_site_building_workflow_runs_the_gate(workflow: Path, command: str):
     """Every workflow that builds the site runs every built-site gate."""
     steps = _steps(load_workflow(workflow))
@@ -204,13 +204,14 @@ def test_site_building_workflow_runs_the_gate(workflow: Path, command: str):
 @pytest.mark.spec("DOCBW-03-017")
 @pytest.mark.spec("DOCBW-03-021")
 @pytest.mark.spec("DOCBW-06-002")
-@pytest.mark.parametrize("workflow,command", _CASES)
+@pytest.mark.parametrize(("workflow", "command"), _CASES)
 def test_gate_runs_after_the_build(workflow: Path, command: str):
     """The checks read ``site/``, so they are meaningless before the build."""
     steps = _steps(load_workflow(workflow))
     build = _index_of(steps, MKDOCS_BUILD, "run")
     gate = _gate_index(steps, command)
-    assert build is not None and gate is not None
+    assert build is not None
+    assert gate is not None
     assert gate > build, (
         f"In {workflow.name} the '{command}' step precedes 'mkdocs build', so "
         "it would fail on an absent site/ rather than checking the build's "
@@ -223,7 +224,7 @@ def test_gate_runs_after_the_build(workflow: Path, command: str):
 @pytest.mark.spec("DOCBW-03-008")
 @pytest.mark.spec("DOCBW-03-012")
 @pytest.mark.spec("DOCBW-03-017")
-@pytest.mark.parametrize("workflow,command", _CASES)
+@pytest.mark.parametrize(("workflow", "command"), _CASES)
 def test_gate_is_not_neutered(workflow: Path, command: str):
     """The step must run on every trigger and be able to fail the workflow.
 

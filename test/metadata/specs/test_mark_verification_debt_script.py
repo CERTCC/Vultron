@@ -28,7 +28,8 @@ def _load(name: str) -> ModuleType:
     spec = importlib.util.spec_from_file_location(
         name, _SCRIPTS / f"{name}.py"
     )
-    assert spec is not None and spec.loader is not None
+    assert spec is not None
+    assert spec.loader is not None
     module = importlib.util.module_from_spec(spec)
     sys.modules[name] = module
     spec.loader.exec_module(module)
@@ -205,7 +206,8 @@ def test_ownerless_kind_is_reported_not_marked(tmp_path, capsys):
     assert code == 1
     assert "kind: foundation\n    statement: TST-01-001" in after
     err = capsys.readouterr().err
-    assert "MS-10-026" in err and "TST-01-001" in err
+    assert "MS-10-026" in err
+    assert "TST-01-001" in err
 
 
 def test_every_project_owner_is_in_the_owner_table():

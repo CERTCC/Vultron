@@ -600,7 +600,7 @@ def test_a_rule_is_numbered_by_its_place_in_the_table():
     rules = authored_rules()
     assert rule_number(rules[0], rules) == 1
     assert rule_label(rule_number(rules[-1], rules)) == f"Rule {len(rules)}"
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="not in list"):
         rule_number(make_rule(), rules[:1])
 
 
@@ -613,5 +613,7 @@ def test_a_numbered_table_numbers_each_rule_object_once():
     assert twin == same
     numbered = RuleNumbers([twin, same])
     assert (numbered(twin), numbered(same)) == (1, 2)
-    with pytest.raises(ValueError):
+    with pytest.raises(
+        ValueError, match="the rule is not one of the numbered table's rules"
+    ):
         numbered(make_rule())

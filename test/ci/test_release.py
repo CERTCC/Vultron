@@ -205,7 +205,8 @@ def test_release_tag_message_names_the_publish_and_the_actor() -> None:
     assert message.splitlines()[0] == (
         "Release v2026.11.0, promoted from publish-2026-11-02.1 by @octocat."
     )
-    assert "Commit: c1" in message and f"Run: {RUN_URL}" in message
+    assert "Commit: c1" in message
+    assert f"Run: {RUN_URL}" in message
 
 
 # --- staleness --------------------------------------------------------------------
@@ -383,7 +384,8 @@ def test_next_freeze_refuses_a_bad_time(
     assert _rel.main(["next-freeze", "--now", now]) == 1
     assert words in capsys.readouterr().err
     text = summary.read_text(encoding="utf-8")
-    assert "No freeze predicted" in text and "Promotion" not in text
+    assert "No freeze predicted" in text
+    assert "Promotion" not in text
 
 
 def _promote(publish_tag: str = "", ref: str = MAIN) -> int:
@@ -729,7 +731,8 @@ def _assert_notify_pair(
         if s.get("uses") == "./.github/actions/notify-failure"
     ]
     by_mode = {s["with"]["mode"]: s for s in notify_steps}
-    assert set(by_mode) == {"notify", "close"} and len(notify_steps) == 2
+    assert set(by_mode) == {"notify", "close"}
+    assert len(notify_steps) == 2
     assert by_mode["notify"]["if"] == "failure()"
     assert by_mode["close"]["if"] == close_if
     assert {s["with"]["workflow-label"] for s in notify_steps} == {label}

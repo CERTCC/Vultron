@@ -61,27 +61,25 @@ class MyTestCase(unittest.TestCase):
 
         for state in CS:
             node.bb.q_cs = state
-            self.assertEqual(node.bb.q_cs, state)
+            assert node.bb.q_cs == state
 
             # do the thing
             node.tick()
 
-            self.assertEqual(node.bb.q_cs, state)
+            assert node.bb.q_cs == state
 
             if expect_true_when in state.name or any(
                 [x in state.name for x in extra]
             ):
-                self.assertEqual(
-                    NodeStatus.SUCCESS,
-                    node.status,
-                    f"{node.name} expected SUCCESS on state:{state.name}",
+                assert node.status == NodeStatus.SUCCESS, (
+                    f"{node.name} expected SUCCESS on state:{state.name}"
                 )
                 continue
 
             # for each letter in expect_true, generate all the other case permutations and check for failure
             casings = list(all_casings(expect_true_when))
             casings.remove(expect_true_when)
-            self.assertNotIn(expect_true_when, casings)
+            assert expect_true_when not in casings
 
             for s in casings:
                 if s not in state.name:
@@ -91,10 +89,8 @@ class MyTestCase(unittest.TestCase):
                     continue
 
                 # if s in state.name:
-                self.assertEqual(
-                    NodeStatus.FAILURE,
-                    node.status,
-                    f"{node.name} expected FAILURE on state:{state.name}",
+                assert node.status == NodeStatus.FAILURE, (
+                    f"{node.name} expected FAILURE on state:{state.name}"
                 )
 
     def test_cs_in_state_vendor_aware(self):

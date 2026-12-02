@@ -355,7 +355,7 @@ def test_unresolvable_reference_in_object_slot_is_refused() -> None:
     Uses as_CaseParticipant.participant_statuses (list[as_ParticipantStatus])
     because a string slot defers rather than refuses.
     """
-    with pytest.raises(ValueError) as excinfo:
+    with pytest.raises(VultronReferenceResolutionError) as excinfo:
         materialise_object_slots(
             as_CaseParticipant,
             {
@@ -374,7 +374,7 @@ def test_refusal_does_not_leave_a_bare_string_behind() -> None:
 
     Uses as_CaseParticipant.participant_statuses (list[as_ParticipantStatus]).
     """
-    with pytest.raises(ValueError):
+    with pytest.raises(VultronReferenceResolutionError):
         materialise(
             as_CaseParticipant,
             {
@@ -389,7 +389,7 @@ def test_refusal_does_not_leave_a_bare_string_behind() -> None:
 
 
 def test_unresolvable_scalar_reference_is_refused() -> None:
-    with pytest.raises(ValueError):
+    with pytest.raises(VultronReferenceResolutionError):
         materialise_object_slots(
             as_ParticipantStatus,
             {

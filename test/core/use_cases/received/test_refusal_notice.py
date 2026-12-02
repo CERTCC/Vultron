@@ -295,7 +295,8 @@ def test_a_sender_guard_refusal_queues_no_notice():
     assert result.status == Status.FAILURE
     assert _notices(net, MANAGER, STRANGER) == []
     stage = find_node(tree, PreconditionGuardStage)
-    assert stage is not None and stage.status == Status.INVALID
+    assert stage is not None
+    assert stage.status == Status.INVALID
 
 
 @pytest.mark.spec("CLP-05-006")
@@ -314,7 +315,8 @@ def test_a_skipped_repeat_answer_under_a_new_id_queues_no_notice():
 
     assert result.status == Status.FAILURE
     stage = find_node(tree, PreconditionGuardStage)
-    assert stage is not None and stage.skipped_as_repeat
+    assert stage is not None
+    assert stage.skipped_as_repeat
     assert _notices(net, MANAGER, BYSTANDER) == []
 
 
@@ -336,7 +338,8 @@ def test_a_rerun_whose_stub_was_never_written_queues_no_second_notice():
 
     assert result.status == Status.FAILURE
     stage = find_node(tree, PreconditionGuardStage)
-    assert stage is not None and stage.skipped_as_redelivery
+    assert stage is not None
+    assert stage.skipped_as_redelivery
     assert _notices(net, MANAGER, BYSTANDER) == first
 
 
@@ -428,11 +431,14 @@ def test_a_redelivery_queues_no_second_notice():
     _run(net, MANAGER, tree, event)
 
     door = find_node(tree, ActivityNotSeenBeforeNode)
-    assert door is not None and door.seen is SeenBefore.REFUSED
+    assert door is not None
+    assert door.seen is SeenBefore.REFUSED
     stage = find_node(tree, PreconditionGuardStage)
-    assert stage is not None and stage.status == Status.INVALID
+    assert stage is not None
+    assert stage.status == Status.INVALID
     emit = find_node(tree, EmitRefusalNoticeNode)
-    assert emit is not None and emit.status == Status.INVALID
+    assert emit is not None
+    assert emit.status == Status.INVALID
     assert _notices(net, MANAGER, BYSTANDER) == first
 
 
@@ -446,9 +452,11 @@ def test_a_replica_queues_no_notice():
 
     assert result.status == Status.FAILURE
     stage = find_node(tree, PreconditionGuardStage)
-    assert stage is not None and stage.refusal_reason == REFUSAL
+    assert stage is not None
+    assert stage.refusal_reason == REFUSAL
     emit = find_node(tree, EmitRefusalNoticeNode)
-    assert emit is not None and emit.status == Status.INVALID
+    assert emit is not None
+    assert emit.status == Status.INVALID
     assert _notices(net, BYSTANDER, OWNER) == []
 
 
@@ -494,7 +502,8 @@ def test_a_notice_that_cannot_be_built_does_not_stop_the_next_effect(
     assert result.status == Status.FAILURE
     assert BTBridge.get_failure_reason(tree) == REFUSAL
     emit = find_node(tree, EmitRefusalNoticeNode)
-    assert emit is not None and emit.status == Status.FAILURE
+    assert emit is not None
+    assert emit.status == Status.FAILURE
     assert after.ran
     assert _notices(net, MANAGER, BYSTANDER) == []
 

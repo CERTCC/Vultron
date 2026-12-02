@@ -68,7 +68,8 @@ def _commit_latest_status(
     Every state change the CASE_MANAGER makes emits an entry (ADR-0114), so the
     status the writer just appended is ledgered from the very object it stored.
     """
-    assert node.datalayer is not None and actor_id is not None
+    assert node.datalayer is not None
+    assert actor_id is not None
     try:
         commit_participant_status_added(
             datalayer=cast(CaseOutboxPersistence, node.datalayer),

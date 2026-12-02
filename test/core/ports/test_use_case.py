@@ -78,7 +78,8 @@ class TestUnknownUseCase:
         use_case = UnknownUseCase(mock_dl, unknown_event)
         result = run_in_act(use_case)
         assert result.disposition == HandlerDisposition.REFUSED
-        assert result.reason is not None and "unrecognized" in result.reason
+        assert result.reason is not None
+        assert "unrecognized" in result.reason
 
     def test_dl_injected_via_constructor(self, mock_dl, unknown_event):
         use_case = UnknownUseCase(mock_dl, unknown_event)

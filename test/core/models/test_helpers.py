@@ -385,8 +385,9 @@ def test_helpers_package_exposes_no_stale_seam(seam: str) -> None:
     assert not hasattr(helpers_package, seam)
 
 
+@pytest.mark.usefixtures("_frozen_clock")
 @pytest.mark.spec("CS-13-008")
-def test_now_utc_keeps_microseconds(_frozen_clock: None) -> None:
+def test_now_utc_keeps_microseconds() -> None:
     assert now_utc() == _PINNED
     assert now_utc().microsecond == 987654
 

@@ -237,7 +237,8 @@ def test_the_terminated_entry_records_the_termination(termination) -> None:
     terminate(case, termination)
 
     entry = case.registered_embargo(A)
-    assert entry is not None and entry.status is S.TERMINATED
+    assert entry is not None
+    assert entry.status is S.TERMINATED
     assert entry.termination == termination
     assert case.embargo_termination == termination
     assert case.embargo_register_status(B) is S.CANCELLED
@@ -295,7 +296,8 @@ def test_end_time_reached_is_refused_before_the_end_time() -> None:
         end_time=end,
         at=end - timedelta(seconds=1),
     )
-    assert violations and "before" in violations[0]
+    assert violations
+    assert "before" in violations[0]
 
 
 @pytest.mark.spec("EMB-13-003")

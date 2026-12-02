@@ -332,7 +332,8 @@ def test_removal_keeps_the_status_history_and_the_ledger() -> None:
         for status in removal_case.participant(VENDOR).participant_statuses
     ]
     entries = {entry.id_ for entry in removal_case.ledger()}
-    assert statuses and entries
+    assert statuses
+    assert entries
 
     result = removal_case.remove(VENDOR)
 

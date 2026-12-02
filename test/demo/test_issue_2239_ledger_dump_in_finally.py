@@ -174,7 +174,7 @@ class TestManifestWrittenWhenScenarioDiesEarly:
     """A scenario that dies before the case exists still produces an artifact."""
 
     @pytest.mark.parametrize(
-        "module_path, run_name, demo_name, first_step",
+        ("module_path", "run_name", "demo_name", "first_step"),
         SCENARIOS,
         ids=[demo_name for _, _, demo_name, _ in SCENARIOS],
     )
@@ -280,6 +280,8 @@ class TestDumpRunsAfterMidStoryFailure:
         )
         cause = RuntimeError("wait_for_case_participants timeout")
 
+        run_fn = module.run_rvv_demo
+        kwargs = _client_kwargs(run_fn)
         with (
             self._stubbed_cast(module),
             patch.object(
@@ -290,8 +292,7 @@ class TestDumpRunsAfterMidStoryFailure:
             patch.object(module, "dump_vendor_ledgers") as dump,
             pytest.raises(RuntimeError, match="timeout"),
         ):
-            run_fn = module.run_rvv_demo
-            run_fn(**_client_kwargs(run_fn))
+            run_fn(**kwargs)
 
         assert dump.called, (
             "run_rvv_demo skipped the case-ledger dump when a fragment "
@@ -316,6 +317,8 @@ class TestDumpRunsAfterMidStoryFailure:
         )
         cause = RuntimeError("the real cause")
 
+        run_fn = module.run_rvv_demo
+        kwargs = _client_kwargs(run_fn)
         with (
             self._stubbed_cast(module),
             patch.object(
@@ -330,5 +333,4 @@ class TestDumpRunsAfterMidStoryFailure:
             ),
             pytest.raises(RuntimeError, match="the real cause"),
         ):
-            run_fn = module.run_rvv_demo
-            run_fn(**_client_kwargs(run_fn))
+            run_fn(**kwargs)

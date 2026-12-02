@@ -60,7 +60,7 @@ CM_PARTICIPANT_ID = f"{CM_CASE_ID}/participants/case-manager-001"
 # ---------------------------------------------------------------------------
 
 
-@pytest.fixture()
+@pytest.fixture
 def datalayer():
     dl = SqliteDataLayer(
         "sqlite:///:memory:",
@@ -71,7 +71,7 @@ def datalayer():
     return dl
 
 
-@pytest.fixture()
+@pytest.fixture
 def bridge(datalayer):
     return BTBridge(datalayer=datalayer)
 

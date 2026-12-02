@@ -993,7 +993,8 @@ class TestNoteUseCases:
             )
         )
 
-        assert stored_at_fan_out and all(stored_at_fan_out)
+        assert stored_at_fan_out
+        assert all(stored_at_fan_out)
 
         # Exactly one CaseLedgerEntry should be persisted for this case.
         entries = [

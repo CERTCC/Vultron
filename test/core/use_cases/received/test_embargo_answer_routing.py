@@ -488,7 +488,8 @@ def test_a_late_accept_of_an_open_revision_is_honoured(seeded):
     _deliver_all(net, OWNER)
     _seed_bystander_row(net, bystander_pid, revision_id, seeded)
     active_id = net.case(MANAGER).active_embargo_id
-    assert active_id is not None and active_id != revision_id
+    assert active_id is not None
+    assert active_id != revision_id
 
     verdict = net.receive(MANAGER, body)
     assert verdict.disposition is HandlerDisposition.APPLIED, verdict.reason

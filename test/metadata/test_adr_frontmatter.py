@@ -65,7 +65,8 @@ class TestAdrFrontmatterSchema:
                 {**_LC, "status": "accepted", "date": "2026-07-29"},
             )
         )
-        assert fm.date is not None and fm.date.year == 2026
+        assert fm.date is not None
+        assert fm.date.year == 2026
 
     def test_superseded_requires_superseded_by(self):
         with pytest.raises(ValidationError, match="superseded_by"):
@@ -412,7 +413,9 @@ class TestTwoWaySupersession:
             superseded_by=_POINTER_FORMS[form],
         )
         _adr(adr_dir, "0002-new.md")
-        with pytest.raises(ValueError) as exc:
+        with pytest.raises(
+            ValueError, match="ADR supersession links are invalid:"
+        ) as exc:
             load_adr_registry(tmp_path)
         message = str(exc.value)
         assert "docs/adr/archived/0001-old.md: superseded_by" in message
@@ -431,7 +434,9 @@ class TestTwoWaySupersession:
         )
         _adr(adr_dir, "0003-other.md", supersedes="0001-old.md")
         _adr(adr_dir, "0002-new.md", supersedes=_RETIRED_POINTER_FORMS[form])
-        with pytest.raises(ValueError) as exc:
+        with pytest.raises(
+            ValueError, match="ADR supersession links are invalid:"
+        ) as exc:
             load_adr_registry(tmp_path)
         message = str(exc.value)
         assert "docs/adr/0002-new.md: supersedes" in message
@@ -450,7 +455,9 @@ class TestTwoWaySupersession:
             partially_superseded_by=_POINTER_FORMS[form],
         )
         _adr(adr_dir, "0002-new.md")
-        with pytest.raises(ValueError) as exc:
+        with pytest.raises(
+            ValueError, match="ADR supersession links are invalid:"
+        ) as exc:
             load_adr_registry(tmp_path)
         message = str(exc.value)
         assert "docs/adr/0001-old.md: partially_superseded_by" in message
@@ -466,7 +473,9 @@ class TestTwoWaySupersession:
     ):
         _adr(adr_dir, "0001-old.md")
         _adr(adr_dir, "0002-new.md", partially_supersedes=form)
-        with pytest.raises(ValueError) as exc:
+        with pytest.raises(
+            ValueError, match="ADR supersession links are invalid:"
+        ) as exc:
             load_adr_registry(tmp_path)
         message = str(exc.value)
         assert "docs/adr/0002-new.md: partially_supersedes" in message
@@ -503,7 +512,9 @@ class TestTwoWaySupersession:
                 superseded_by="0003-new.md",
             )
         _adr(adr_dir, "0003-new.md", supersedes=["0001-a.md"])
-        with pytest.raises(ValueError) as exc:
+        with pytest.raises(
+            ValueError, match="ADR supersession links are invalid:"
+        ) as exc:
             load_adr_registry(tmp_path)
         message = str(exc.value)
         assert "archived/0002-b.md: superseded_by" in message
@@ -514,7 +525,9 @@ class TestTwoWaySupersession:
         _adr(adr_dir, "0001-a.md", partially_superseded_by="0003-new.md")
         _adr(adr_dir, "0002-b.md", partially_superseded_by="0003-new.md")
         _adr(adr_dir, "0003-new.md")
-        with pytest.raises(ValueError) as exc:
+        with pytest.raises(
+            ValueError, match="ADR supersession links are invalid:"
+        ) as exc:
             load_adr_registry(tmp_path)
         message = str(exc.value)
         assert "0001-a.md: partially_superseded_by" in message
@@ -557,7 +570,9 @@ class TestTwoWaySupersession:
         _adr(adr_dir, "0001-a.md", partially_superseded_by="0002-new.md")
         _adr(adr_dir, "0002-new.md", partially_supersedes="0001-a.md")
         _adr(adr_dir / "archived", "0001-z.md")
-        with pytest.raises(ValueError) as exc:
+        with pytest.raises(
+            ValueError, match="ADR supersession links are invalid:"
+        ) as exc:
             load_adr_registry(tmp_path)
         message = str(exc.value)
         assert "0002-new.md: partially_supersedes names ADR-0001" in message

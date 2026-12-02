@@ -70,7 +70,7 @@ SHORT_ID = CANONICAL_URI.rsplit("/", 1)[-1]  # "myactor"
 ACTIVITY_ID = "https://example.org/activities/act-001"
 
 
-@pytest.fixture()
+@pytest.fixture
 def myactor_dl() -> Generator[SqliteDataLayer]:
     """The addressed actor's own in-memory store.
 

@@ -150,7 +150,8 @@ def test_received_fault_is_skipped_until_ask_register_exists(make_payload):
     result = run_in_act(CreateProcessingFaultReceivedUseCase(dl, event))
 
     assert result.disposition == HandlerDisposition.SKIPPED
-    assert result.reason is not None and "#2883" in result.reason
+    assert result.reason is not None
+    assert "#2883" in result.reason
     assert isinstance(
         dl.read(ReceivedActivityRecord.build_id(activity.id_)),
         ReceivedActivityRecord,

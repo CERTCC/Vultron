@@ -37,38 +37,38 @@ class MyTestCase(unittest.TestCase):
         Returns:
 
         """
-        self.assertIs(MessageTypes.RS, MessageTypes.ReportSubmission)
-        self.assertIs(MessageTypes.RI, MessageTypes.ReportInvalid)
-        self.assertIs(MessageTypes.RV, MessageTypes.ReportValid)
-        self.assertIs(MessageTypes.RD, MessageTypes.ReportDeferred)
-        self.assertIs(MessageTypes.RA, MessageTypes.ReportAccepted)
-        self.assertIs(MessageTypes.RC, MessageTypes.ReportClosed)
-        self.assertIs(MessageTypes.RK, MessageTypes.ReportManagementAck)
-        self.assertIs(MessageTypes.RE, MessageTypes.ReportManagementError)
+        assert MessageTypes.RS is MessageTypes.ReportSubmission
+        assert MessageTypes.RI is MessageTypes.ReportInvalid
+        assert MessageTypes.RV is MessageTypes.ReportValid
+        assert MessageTypes.RD is MessageTypes.ReportDeferred
+        assert MessageTypes.RA is MessageTypes.ReportAccepted
+        assert MessageTypes.RC is MessageTypes.ReportClosed
+        assert MessageTypes.RK is MessageTypes.ReportManagementAck
+        assert MessageTypes.RE is MessageTypes.ReportManagementError
 
-        self.assertIs(MessageTypes.EP, MessageTypes.EmbargoProposal)
-        self.assertIs(MessageTypes.ER, MessageTypes.EmbargoRejected)
-        self.assertIs(MessageTypes.EA, MessageTypes.EmbargoAccepted)
+        assert MessageTypes.EP is MessageTypes.EmbargoProposal
+        assert MessageTypes.ER is MessageTypes.EmbargoRejected
+        assert MessageTypes.EA is MessageTypes.EmbargoAccepted
         # EV, EJ, EC are aliases for EP, ER, EA — embargo revision uses the same message codes
-        self.assertIs(MessageTypes.EV, MessageTypes.EP)
-        self.assertIs(MessageTypes.EJ, MessageTypes.ER)
-        self.assertIs(MessageTypes.EC, MessageTypes.EA)
-        self.assertIs(MessageTypes.ET, MessageTypes.EmbargoTerminated)
-        self.assertIs(MessageTypes.EK, MessageTypes.EmbargoManagementAck)
-        self.assertIs(MessageTypes.EE, MessageTypes.EmbargoManagementError)
+        assert MessageTypes.EV is MessageTypes.EP
+        assert MessageTypes.EJ is MessageTypes.ER
+        assert MessageTypes.EC is MessageTypes.EA
+        assert MessageTypes.ET is MessageTypes.EmbargoTerminated
+        assert MessageTypes.EK is MessageTypes.EmbargoManagementAck
+        assert MessageTypes.EE is MessageTypes.EmbargoManagementError
 
-        self.assertIs(MessageTypes.CV, MessageTypes.CaseStateVendorAware)
-        self.assertIs(MessageTypes.CF, MessageTypes.CaseStateFixReady)
-        self.assertIs(MessageTypes.CD, MessageTypes.CaseStateFixDeployed)
-        self.assertIs(MessageTypes.CP, MessageTypes.CaseStatePublicAware)
-        self.assertIs(MessageTypes.CX, MessageTypes.CaseStateExploitPublished)
-        self.assertIs(MessageTypes.CA, MessageTypes.CaseStateAttacksObserved)
-        self.assertIs(MessageTypes.CK, MessageTypes.CaseStateAck)
-        self.assertIs(MessageTypes.CE, MessageTypes.CaseStateError)
+        assert MessageTypes.CV is MessageTypes.CaseStateVendorAware
+        assert MessageTypes.CF is MessageTypes.CaseStateFixReady
+        assert MessageTypes.CD is MessageTypes.CaseStateFixDeployed
+        assert MessageTypes.CP is MessageTypes.CaseStatePublicAware
+        assert MessageTypes.CX is MessageTypes.CaseStateExploitPublished
+        assert MessageTypes.CA is MessageTypes.CaseStateAttacksObserved
+        assert MessageTypes.CK is MessageTypes.CaseStateAck
+        assert MessageTypes.CE is MessageTypes.CaseStateError
 
-        self.assertIs(MessageTypes.GI, MessageTypes.GeneralInformationRequest)
-        self.assertIs(MessageTypes.GK, MessageTypes.GeneralInformationAck)
-        self.assertIs(MessageTypes.GE, MessageTypes.GeneralInformationError)
+        assert MessageTypes.GI is MessageTypes.GeneralInformationRequest
+        assert MessageTypes.GK is MessageTypes.GeneralInformationAck
+        assert MessageTypes.GE is MessageTypes.GeneralInformationError
 
     def _check_expected_in_list(self, expected, actual) -> None:
         """Check that all expected items are in the actual list
@@ -81,7 +81,7 @@ class MyTestCase(unittest.TestCase):
             None
         """
         for e in expected:
-            self.assertIn(e, actual)
+            assert e in actual
 
     def test_report_management_message_types(self):
         """Check that all expected report management message types are in the list of report management message types

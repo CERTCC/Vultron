@@ -70,7 +70,7 @@ def _artifact(prefix: str) -> WithheldArtifact:
 
 
 @pytest.mark.parametrize(
-    "source,url",
+    ("source", "url"),
     [
         ("index.md", ""),
         ("README.md", ""),
@@ -169,7 +169,7 @@ def test_a_redirect_loop_is_unmapped(tmp_path):
 
 
 @pytest.mark.parametrize(
-    "target,built",
+    ("target", "built"),
     [
         ("../index.html", "index.html"),
         ("../new/index.html", "new/index.html"),
@@ -505,7 +505,7 @@ def test_cli_require_recorded_passes_when_every_page_is_recorded(
 @pytest.mark.spec("DOCBW-03-027")
 @pytest.mark.spec("DF-09-009")
 @pytest.mark.parametrize(
-    "files,pages,message",
+    ("files", "pages", "message"),
     [
         (["docs/img.png"], ["index.md"], "builds no docs/ pages"),
         (["docs/index.md"], [], "baseline is empty"),

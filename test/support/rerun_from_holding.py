@@ -176,7 +176,8 @@ def rerun_then_replay(
     """
     rerun = rerun_from_holding(dl, event, run=run)
     record = held_received_record(dl, event.activity_id)
-    assert record is not None and record.stage in HOLDING_STAGES, record
+    assert record is not None, record
+    assert record.stage in HOLDING_STAGES, record
     assert hold_for_replay(
         dl, event.activity_id, sealed_body_of(record), received_at=now_utc()
     )
@@ -316,7 +317,8 @@ def drained_rerun(
         rerun_queued = effects(dl).outbox
         deliver_outbox(dl)
         record = held_received_record(dl, event.activity_id)
-        assert record is not None and record.stage in HOLDING_STAGES, record
+        assert record is not None, record
+        assert record.stage in HOLDING_STAGES, record
         assert hold_for_replay(
             dl,
             event.activity_id,

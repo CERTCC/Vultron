@@ -300,7 +300,8 @@ class TestCli:
             monkeypatch, capsys, "--slim", "--topic", "CM", str(dump_dir)
         )
         for rec in json.loads(out.out)["requirements"]:
-            assert "rationale" not in rec and "group" not in rec
+            assert "rationale" not in rec
+            assert "group" not in rec
 
     @pytest.mark.spec("SR-07-011")
     @pytest.mark.parametrize(

@@ -1120,7 +1120,8 @@ class TestPxaRejectionAttribution:
         assert result.disposition is HandlerDisposition.REFUSED
         reason = result.reason or ""
         assert "neither the sender nor a recipient" in reason
-        assert self.RECEIVER_ID in reason and self.INVITEE_ID in reason
+        assert self.RECEIVER_ID in reason
+        assert self.INVITEE_ID in reason
         assert dl.outbox_list() == []
 
     @pytest.mark.spec("EMB-02-004")
@@ -1245,7 +1246,8 @@ class _AnsweredInvite:
         assert record.consent_for(embargo.id_) == consent
         # The answer commits its entry and queues its relay, so a ledger and
         # outbox left unchanged by a later delivery show it added none.
-        assert self.ledger_ids() and self.dl.outbox_list()
+        assert self.ledger_ids()
+        assert self.dl.outbox_list()
 
     def build_answer(self) -> Any:
         return self._factory(
@@ -1273,7 +1275,8 @@ class _AnsweredInvite:
     def case_and_sender(self) -> tuple[Any, Any]:
         stored_case = self.dl.read(self._case_id)
         record = self.dl.read(self._sender_id)
-        assert stored_case is not None and record is not None
+        assert stored_case is not None
+        assert record is not None
         return stored_case.model_dump(mode="json"), record.model_dump(
             mode="json"
         )

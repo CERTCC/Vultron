@@ -604,7 +604,8 @@ def test_an_ownership_reply_naming_no_offer_is_refused() -> None:
         for node in tree.iterate()
         if isinstance(node, SenderIsOwnershipTransfereeNode)
     ]
-    assert reasons and "names no ownership-transfer Offer" in reasons[0]
+    assert reasons
+    assert "names no ownership-transfer Offer" in reasons[0]
 
 
 def test_named_actor_without_its_request_record_is_a_wiring_error() -> None:

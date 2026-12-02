@@ -1349,11 +1349,13 @@ class TestInviteActorUseCases:
         # Counted, not just truthiness-checked: a list of unreadable rows is
         # truthy, so `assert emitted` alone would pass with every subject
         # silently dropped (#5535).
-        assert len(emitted) == len(queued) and emitted, (
+        failure = (
             "the Accept must emit the join cascade (CM-11-008, CM-11-010) and"
             f" every queued activity must be readable; {len(emitted)} of"
             f" {len(queued)} read back"
         )
+        assert len(emitted) == len(queued), failure
+        assert emitted, failure
         # The precondition, not a second assertion: "every sender is the
         # processing actor" only excludes the invitee while the two are
         # distinct actors, and both are fixture literals.  Asserting
@@ -2423,7 +2425,8 @@ class TestInviteDispositions:
         )
 
         assert result.disposition == HandlerDisposition.REFUSED
-        assert result.reason is not None and "CASE_MANAGER" in result.reason
+        assert result.reason is not None
+        assert "CASE_MANAGER" in result.reason
 
     @pytest.mark.spec("BT-17-001")
     @pytest.mark.spec("HP-01-005")
@@ -2459,7 +2462,8 @@ class TestInviteDispositions:
         )
 
         assert result.disposition == HandlerDisposition.REFUSED
-        assert result.reason is not None and "CASE_MANAGER" in result.reason
+        assert result.reason is not None
+        assert "CASE_MANAGER" in result.reason
         reloaded = cast(Any, dl.read(case.id_))
         assert self._INVITEE not in reloaded.actor_participant_index
         assert dl.outbox_list() == []

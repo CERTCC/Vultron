@@ -31,36 +31,36 @@ class MyTestCase(unittest.TestCase):
             for state in self.model.states:
                 result = cvss.find_matches(state, patterndict)
                 # result should always be a list of non-zero length of strings of non-zero length
-                self.assertIsInstance(result, list)
+                assert isinstance(result, list)
                 for item in result:
-                    self.assertIsInstance(item, Enum)
+                    assert isinstance(item, Enum)
 
     def test_cvss_31(self):
         for state in self.model.states:
             result = cvss.cvss_31(state)
             # result should always be a list of non-zero length of strings of non-zero length
-            self.assertIsInstance(result, list)
+            assert isinstance(result, list)
             for item in result:
-                self.assertIsInstance(item, Enum)
+                assert isinstance(item, Enum)
 
     def test_cvss_exploitation_state(self):
         for state in self.model.states:
             result = cvss.find_matches(state, cvss.CVSS_31_E_)
             # if A in state, then Exploitation: Active should be in result
             if "A" in state:
-                self.assertIn(cvss.CVSS_31_E.HIGH, result)
-                self.assertIn(cvss.CVSS_31_E.FUNCTIONAL, result)
+                assert cvss.CVSS_31_E.HIGH in result
+                assert cvss.CVSS_31_E.FUNCTIONAL in result
             elif "X" in state:
-                self.assertIn(cvss.CVSS_31_E.HIGH, result)
-                self.assertIn(cvss.CVSS_31_E.FUNCTIONAL, result)
-                self.assertIn(cvss.CVSS_31_E.PROOF_OF_CONCEPT, result)
+                assert cvss.CVSS_31_E.HIGH in result
+                assert cvss.CVSS_31_E.FUNCTIONAL in result
+                assert cvss.CVSS_31_E.PROOF_OF_CONCEPT in result
             else:
-                self.assertIn(cvss.CVSS_31_E.UNPROVEN, result)
-                self.assertIn(cvss.CVSS_31_E.NOT_DEFINED, result)
+                assert cvss.CVSS_31_E.UNPROVEN in result
+                assert cvss.CVSS_31_E.NOT_DEFINED in result
 
-                self.assertNotIn(cvss.CVSS_31_E.PROOF_OF_CONCEPT, result)
-                self.assertNotIn(cvss.CVSS_31_E.FUNCTIONAL, result)
-                self.assertNotIn(cvss.CVSS_31_E.HIGH, result)
+                assert cvss.CVSS_31_E.PROOF_OF_CONCEPT not in result
+                assert cvss.CVSS_31_E.FUNCTIONAL not in result
+                assert cvss.CVSS_31_E.HIGH not in result
 
 
 if __name__ == "__main__":

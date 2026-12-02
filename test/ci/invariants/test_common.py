@@ -1129,8 +1129,10 @@ class TestLoadDevlogsManifestHandling:
             common.load_devlogs("rvv")
 
         msg = excinfo.value.msg or ""
-        assert "'case-actor'" in msg and "missing_index" in msg
-        assert "'vendor'" in msg and "negative_index" in msg
+        assert "'case-actor'" in msg
+        assert "missing_index" in msg
+        assert "'vendor'" in msg
+        assert "negative_index" in msg
 
     def test_skip_survives_when_no_demo_name_and_no_manifest(
         self, tmp_path, monkeypatch

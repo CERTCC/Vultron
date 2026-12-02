@@ -84,7 +84,7 @@ class TestIsMonotonicVfForward:
     ALL = list(CS_vf)
 
     @pytest.mark.parametrize(
-        "source,dest",
+        ("source", "dest"),
         list(itertools.product(list(CS_vf), repeat=2)),
         ids=lambda m: m.name,
     )
@@ -99,7 +99,7 @@ class TestIsMonotonicVfForward:
         assert is_monotonic_vf_forward(state, state) is False
 
     @pytest.mark.parametrize(
-        "source,dest",
+        ("source", "dest"),
         [
             (CS_vf.vf, CS_vf.Vf),
             (CS_vf.Vf, CS_vf.VF),
@@ -114,7 +114,7 @@ class TestIsMonotonicVfForward:
         assert is_monotonic_vf_forward(CS_vf.vf, CS_vf.VF) is True
 
     @pytest.mark.parametrize(
-        "source,dest",
+        ("source", "dest"),
         [
             (CS_vf.VF, CS_vf.Vf),
             (CS_vf.Vf, CS_vf.vf),
@@ -149,7 +149,7 @@ class TestIsMonotonicDForward:
     ALL = list(CS_d)
 
     @pytest.mark.parametrize(
-        "source,dest",
+        ("source", "dest"),
         list(itertools.product(list(CS_d), repeat=2)),
         ids=lambda m: m.name,
     )
@@ -193,7 +193,7 @@ class TestIsMonotonicPxaForward:
     ALL = list(CS_pxa)
 
     @pytest.mark.parametrize(
-        "source,dest",
+        ("source", "dest"),
         list(itertools.product(list(CS_pxa), repeat=2)),
         ids=lambda m: m.name,
     )
@@ -207,7 +207,7 @@ class TestIsMonotonicPxaForward:
         assert is_monotonic_pxa_forward(state, state) is False
 
     @pytest.mark.parametrize(
-        "source,dest",
+        ("source", "dest"),
         [
             (CS_pxa.pxa, CS_pxa.Pxa),
             (CS_pxa.pxa, CS_pxa.pXa),
@@ -232,7 +232,7 @@ class TestIsMonotonicPxaForward:
         assert is_monotonic_pxa_forward(source, dest) is True
 
     @pytest.mark.parametrize(
-        "source,dest",
+        ("source", "dest"),
         [
             (CS_pxa.Pxa, CS_pxa.pxa),
             (CS_pxa.PxA, CS_pxa.PXa),

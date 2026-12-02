@@ -205,7 +205,8 @@ def test_the_entry_is_the_case_managers_factory_built_announce(actor_and_dl):
     assert snapshot["actor"] == actor.id_
     assert snapshot["object"]["id"] == case.id_
     sealed = read_sealed_body(dl, snapshot["id"])
-    assert sealed is not None and json.loads(sealed.body) == snapshot
+    assert sealed is not None
+    assert json.loads(sealed.body) == snapshot
 
 
 def test_a_repeated_request_commits_one_entry(actor_and_dl):

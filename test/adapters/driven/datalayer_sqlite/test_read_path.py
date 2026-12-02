@@ -61,7 +61,8 @@ def test_a_read_inside_the_block_sees_a_write_made_earlier_in_it(
     with dl.transaction():
         dl.save(note)
         got = dl.read(note.id_)
-        assert got is not None and got.id_ == note.id_
+        assert got is not None
+        assert got.id_ == note.id_
         dl.save(example_note("after-read"))
 
     assert dl.read(note.id_) is not None

@@ -65,7 +65,8 @@ def test_the_counting_source_is_an_id_source(counting):
 @pytest.mark.spec("OID-01-011")
 def test_the_system_source_draws_distinct_version_4_uuids():
     first, second = system_id_source(), system_id_source()
-    assert first.version == 4 and second.version == 4
+    assert first.version == 4
+    assert second.version == 4
     assert first != second
 
 

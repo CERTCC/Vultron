@@ -70,6 +70,7 @@ from vultron.core.use_cases.triggers.requests import (
     RejectCaseContentOfferTriggerRequest,
 )
 from vultron.errors import (
+    VultronBTInternalError,
     VultronError,
     VultronInvalidStateTransitionError,
     VultronNotFoundError,
@@ -95,7 +96,8 @@ def test_the_offer_trigger_sends_the_add_to_the_case_manager(kind: OfferKind):
     assert add["type"] == "Add"
     assert add["target"] == CASE_ID
     record = add["object"]
-    assert isinstance(record, dict) and record["id"]
+    assert isinstance(record, dict)
+    assert record["id"]
     if kind.name == "reference":
         # The reference object, with its id and its url Link (CM-34-003).
         assert record["type"] == "CaseReference"
@@ -162,7 +164,8 @@ def test_an_admitted_offer_is_accepted_applied_and_ledgered(kind: OfferKind):
     assert change["object"]["id"] == kind.record().id_
     assert listed(dl, kind) == [kind.record().id_]
     stored = dl.read(kind.record().id_)
-    assert stored is not None and stored.type_ == kind.record().type_
+    assert stored is not None
+    assert stored.type_ == kind.record().type_
 
 
 @pytest.mark.spec("CM-34-004")
@@ -355,7 +358,7 @@ def test_a_failed_change_step_takes_the_accept_back_and_a_retry_sends_one(
 
     with monkeypatch.context() as patched:
         fail_step(kind, patched)
-        with pytest.raises(Exception):  # noqa: B017 - any failure rolls back
+        with pytest.raises(VultronBTInternalError):
             decide(dl, offer.id_, admit=True)
     assert answers(dl) == []
     assert semantic_types(dl) == [kind.offer_type]

@@ -27,9 +27,9 @@ class MyTestCase(unittest.TestCase):
     def test_create_graph(self):
         G = graph._create_graph()
         states = valid_states()
-        self.assertEqual(len(G.nodes), len(states))
+        assert len(G.nodes) == len(states)
         for state in states:
-            self.assertIn(state, G.nodes)
+            assert state in G.nodes
 
     def test_diffstate(self):
         states = valid_states()
@@ -40,34 +40,34 @@ class MyTestCase(unittest.TestCase):
                 continue
 
             # only one character should be different
-            self.assertNotEqual(s1, s2)
+            assert s1 != s2
             diff = [x for x in zip(s1, s2, strict=False) if x[0] != x[1]]
-            self.assertEqual(len(diff), 1)
+            assert len(diff) == 1
 
             # and it should be a lower to upper case transition
-            self.assertTrue(diff[0][0].islower())
-            self.assertTrue(diff[0][1].isupper())
-            self.assertEqual(diff[0][0].upper(), diff[0][1])
+            assert diff[0][0].islower()
+            assert diff[0][1].isupper()
+            assert diff[0][0].upper() == diff[0][1]
 
     def test_model_states(self):
         states = valid_states()
         m = hc.CVDmodel()
-        self.assertEqual(len(m.states), len(states))
+        assert len(m.states) == len(states)
         for state in states:
-            self.assertIn(state, m.states)
+            assert state in m.states
 
     def test_model_graph(self):
         m = hc.CVDmodel()
-        self.assertEqual(len(m.G.nodes), len(m.states))
+        assert len(m.G.nodes) == len(m.states)
         for state in m.states:
-            self.assertIn(state, m.G.nodes)
+            assert state in m.G.nodes
 
     def test_model_previous_state(self):
         m = hc.CVDmodel()
         for state in m.states:
             previous = m.previous_state(state)
             for pred in m.G.predecessors(state):
-                self.assertIn(pred, previous)
+                assert pred in previous
 
     def test_model_next_state(self):
         m = hc.CVDmodel()
@@ -75,22 +75,22 @@ class MyTestCase(unittest.TestCase):
             next = m.next_state(state)
             assert isinstance(next, list)
             for succ in m.G.successors(state):
-                self.assertIn(succ, next)
+                assert succ in next
 
     def test_paths_between(self):
         m = hc.CVDmodel()
         paths = list(m.paths_between("vfdpxa", "VFDPXA"))
-        self.assertEqual(len(paths), 70)
+        assert len(paths) == 70
 
     def test_paths_from(self):
         m = hc.CVDmodel()
         paths = list(m.paths_from("vfdpxa"))
-        self.assertEqual(len(paths), 70)
+        assert len(paths) == 70
 
     def test_paths_to(self):
         m = hc.CVDmodel()
         paths = list(m.paths_to("VFDPXA"))
-        self.assertEqual(len(paths), 70)
+        assert len(paths) == 70
 
 
 if __name__ == "__main__":

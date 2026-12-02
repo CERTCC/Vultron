@@ -427,7 +427,8 @@ def test_null_valued_keys_are_still_emitted(
     }
     assert null_keys, row.result_type.__name__
     for key in null_keys:
-        assert key in body and body[key] is None, (key, body)
+        assert key in body, (key, body)
+        assert body[key] is None, (key, body)
 
 
 @pytest.mark.spec("TRIG-06-001")

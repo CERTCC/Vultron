@@ -80,8 +80,10 @@ def test_protocol_code_reference_message_advises_reword_or_split(
     write_yaml(spec_dir, data)
     lint(spec_dir)
     (line,) = _ms12_lines(capsys.readouterr().err)
-    assert "Reword" in line and "split" in line
-    assert "MS-12-002" in line and "MS-12-010" in line
+    assert "Reword" in line
+    assert "split" in line
+    assert "MS-12-002" in line
+    assert "MS-12-010" in line
     assert "relabel" not in line.lower()
     for kind in ("project", "process", "architecture", "foundation"):
         assert f"kind: {kind}" not in line

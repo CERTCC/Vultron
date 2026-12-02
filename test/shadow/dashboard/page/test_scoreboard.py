@@ -110,7 +110,8 @@ def test_each_state_is_shown_on_its_machines_map(recordings_app):
     assert not at.exception
     analysis = recording_analysis(RECORDINGS_DIR / case)
     standing = analysis.standing
-    assert standing is not None and standing.case is not None
+    assert standing is not None
+    assert standing.case is not None
     participants = minimap.participant_minimaps(
         standing.participants, analysis.actor_names
     )

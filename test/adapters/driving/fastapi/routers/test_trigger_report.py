@@ -372,10 +372,9 @@ def test_trigger_validate_report_sends_to_case_manager_and_writes_nothing(
 
     link_id = VultronReportCaseLink.build_id(offer.object_)
     link = dl.read(link_id)
-    assert (
-        isinstance(link, VultronReportCaseLink)
-        and link.rm_state == RM.RECEIVED
-    ), "The validate-report trigger must not latch its own report link"
+    failure = "The validate-report trigger must not latch its own report link"
+    assert isinstance(link, VultronReportCaseLink), failure
+    assert link.rm_state == RM.RECEIVED, failure
 
 
 def test_trigger_validate_report_non_report_offer_returns_404(

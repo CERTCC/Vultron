@@ -21,7 +21,8 @@ def test_a_connector_that_is_not_installed_stops_the_page_with_why():
     assert not at.exception
     (error,) = texts(at.error)
     assert "'no-such-connector'" in error
-    assert not at.selectbox and not at.text_input
+    assert not at.selectbox
+    assert not at.text_input
     # The menu stays, so the analyst can pick another source.
     assert at.sidebar.radio[0].value == CaseSource.OUTSIDE
 
@@ -38,7 +39,8 @@ def test_a_setting_that_does_not_load_stops_the_page_with_why(monkeypatch):
     assert not at.exception
     (error,) = texts(at.error)
     assert "shadow.connector" in error
-    assert not at.selectbox and not at.text_input
+    assert not at.selectbox
+    assert not at.text_input
 
 
 def test_suggestions_are_the_ledger_files_under_the_ledger_dir(tmp_path):

@@ -139,7 +139,8 @@ def test_the_runner_hands_the_sync_port_to_its_bridge():
     (bridge,) = _runner_module_calls("BTBridge")
     kw = _keyword(bridge, "sync_port")
     assert kw is not None
-    assert isinstance(kw.value, ast.Name) and kw.value.id == "sync_port"
+    assert isinstance(kw.value, ast.Name)
+    assert kw.value.id == "sync_port"
 
 
 def test_sync_port_travels_by_one_idiom():

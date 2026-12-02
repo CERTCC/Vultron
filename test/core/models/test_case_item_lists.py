@@ -16,6 +16,7 @@
 """A case holds its vulnerability items and case references (CM-05-021)."""
 
 import pytest
+from pydantic import ValidationError
 
 from test.support.objects import make
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
@@ -103,7 +104,7 @@ def test_the_lists_ride_the_case_snapshot_to_a_replica():
 
 @pytest.mark.spec("CM-05-021")
 def test_a_blank_entry_is_refused():
-    with pytest.raises(ValueError):
+    with pytest.raises(ValidationError):
         make(VulnerabilityCase, attributed_to=OWNER, vulnerability_items=[" "])
 
 

@@ -488,7 +488,8 @@ def test_stage_inline_object_stages_parsed_class_after_a_set_aside_key(
     assert not [r for r in caplog.records if r.levelno >= logging.WARNING]
     # The key survives only in the received evidence (VM-08-002).
     evidence = activity.received_evidence
-    assert evidence is not None and evidence["object"]["fooBar"] == 1
+    assert evidence is not None
+    assert evidence["object"]["fooBar"] == 1
 
 
 @pytest.mark.spec("VM-06-008")

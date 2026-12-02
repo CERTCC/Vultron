@@ -274,7 +274,8 @@ class TestOwnershipTransferUseCases:
         )
 
         assert result.disposition == HandlerDisposition.REFUSED
-        assert result.reason is not None and "names no case" in result.reason
+        assert result.reason is not None
+        assert "names no case" in result.reason
         assert _semantic_types(dl) == []
         assert _archived(dl, event.activity_id)
 
@@ -449,7 +450,8 @@ class TestOwnershipTransferUseCases:
         result = _propose(dl, make_payload, proposal, trigger_activity)
 
         assert result.disposition is HandlerDisposition.REFUSED
-        assert result.reason is not None and reason in result.reason
+        assert result.reason is not None
+        assert reason in result.reason
         _assert_nothing_changed(dl, case_id, roles_before, [])
         trigger_activity.offer_case_ownership_transfer.assert_not_called()
 
@@ -765,7 +767,8 @@ class TestOwnershipOfferAtNonRecipient:
         )
 
         assert result.disposition == HandlerDisposition.REFUSED
-        assert result.reason is not None and bystander_id in result.reason
+        assert result.reason is not None
+        assert bystander_id in result.reason
         assert dl.get(activity.type_.value, activity.id_) is None, (
             "a refused Offer must not be left behind in the bystander's store"
         )
@@ -855,7 +858,8 @@ class TestOwnershipOfferNamingNoCase:
         )
 
         assert result.disposition == HandlerDisposition.REFUSED
-        assert result.reason and "names no case" in result.reason
+        assert result.reason
+        assert "names no case" in result.reason
         assert dl.read(ReceivedActivityRecord.build_id(offer.id_)) is not None
         # Only the archive keeps it: the refused Offer is not stored (#4737).
         assert dl.get(offer.type_.value, offer.id_) is None
@@ -891,7 +895,8 @@ class TestOwnershipOfferNamingNoCase:
         )
 
         assert result.disposition is HandlerDisposition.REFUSED
-        assert result.reason and "names no case" in result.reason
+        assert result.reason
+        assert "names no case" in result.reason
         assert _archived(dl, proposal.id_)
         assert _semantic_types(dl) == []
         trigger_activity.offer_case_ownership_transfer.assert_not_called()
@@ -1496,7 +1501,8 @@ class TestAcceptIsActedOnOnlyFromTheTransferee:
         result = _accept(dl, make_payload, named)
 
         assert result.disposition is HandlerDisposition.REFUSED
-        assert result.reason is not None and "never recorded" in result.reason
+        assert result.reason is not None
+        assert "never recorded" in result.reason
         _assert_nothing_changed(dl, case_id, roles_before, entries_before)
 
     @pytest.mark.spec("CM-21-011")
@@ -1521,7 +1527,8 @@ class TestAcceptIsActedOnOnlyFromTheTransferee:
         result = _accept(dl, make_payload, offer)
 
         assert result.disposition is HandlerDisposition.REFUSED
-        assert result.reason is not None and "never recorded" in result.reason
+        assert result.reason is not None
+        assert "never recorded" in result.reason
         _assert_nothing_changed(dl, case_id, roles_before, [])
         assert dl.outbox_list() == []
 
@@ -1543,7 +1550,8 @@ class TestAcceptIsActedOnOnlyFromTheTransferee:
         again = _accept(dl, make_payload, offer)
 
         assert again.disposition is HandlerDisposition.REFUSED
-        assert again.reason is not None and "already closed" in again.reason
+        assert again.reason is not None
+        assert "already closed" in again.reason
         assert _semantic_types(dl) == entries_after_first
 
     @pytest.mark.spec("HP-01-003")
@@ -1643,7 +1651,8 @@ class TestAcceptIsActedOnOnlyFromTheTransferee:
         result = _accept(dl, make_payload, planted, sender=target)
 
         assert result.disposition is HandlerDisposition.REFUSED
-        assert result.reason is not None and reason in result.reason
+        assert result.reason is not None
+        assert reason in result.reason
         _assert_nothing_changed(dl, case_id, roles_before, entries_before)
         assert dl.outbox_list() == outbox_before
 
@@ -2031,7 +2040,8 @@ class TestOfferAtTheTransferee:
         )
 
         assert result.disposition is HandlerDisposition.REFUSED
-        assert result.reason is not None and "CASE_MANAGER" in result.reason
+        assert result.reason is not None
+        assert "CASE_MANAGER" in result.reason
         assert dl.read(offer.id_) is None
         assert dl.outbox_list() == []
 
@@ -2261,7 +2271,8 @@ class TestRejectOfOwnershipTransfer:
         late = _accept(dl, make_payload, offer)
 
         assert late.disposition is HandlerDisposition.REFUSED
-        assert late.reason is not None and "already closed" in late.reason
+        assert late.reason is not None
+        assert "already closed" in late.reason
         _assert_nothing_changed(dl, case_id, roles_before, entries_before)
 
     @pytest.mark.spec("CM-21-013")
@@ -2282,7 +2293,8 @@ class TestRejectOfOwnershipTransfer:
         late = _reject(dl, make_payload, offer)
 
         assert late.disposition is HandlerDisposition.REFUSED
-        assert late.reason is not None and "already closed" in late.reason
+        assert late.reason is not None
+        assert "already closed" in late.reason
         assert _semantic_types(dl) == entries_before
         assert _owner(dl, case_id) == _COORDINATOR_ID
 
@@ -2339,7 +2351,8 @@ class TestRejectOfOwnershipTransfer:
         )
 
         assert result.disposition is HandlerDisposition.REFUSED
-        assert result.reason is not None and "names no case" in result.reason
+        assert result.reason is not None
+        assert "names no case" in result.reason
         assert _semantic_types(dl) == []
         assert _archived(dl, event.activity_id)
 
@@ -2732,7 +2745,8 @@ class TestWithdrawalOfOwnershipTransfer:
             if answer == "accept"
             else "already closed"
         )
-        assert late.reason is not None and expected in late.reason
+        assert late.reason is not None
+        assert expected in late.reason
         assert _semantic_types(dl) == entries_before
         # A refusal by a precondition guard (the Offer is already closed) is
         # answered with one refusal notice to the offerer; a refusal by the
@@ -2794,7 +2808,8 @@ class TestWithdrawalOfOwnershipTransfer:
         late = reply(dl, make_payload, offer)
 
         assert late.disposition is HandlerDisposition.REFUSED
-        assert late.reason is not None and "already closed" in late.reason
+        assert late.reason is not None
+        assert "already closed" in late.reason
         _assert_nothing_changed(dl, case_id, roles_before, entries_before)
 
     @pytest.mark.spec("CM-21-014")
@@ -2862,7 +2877,8 @@ class TestWithdrawalOfOwnershipTransfer:
         )
 
         assert result.disposition is HandlerDisposition.REFUSED
-        assert result.reason is not None and "names no case" in result.reason
+        assert result.reason is not None
+        assert "names no case" in result.reason
         assert _semantic_types(dl) == []
         assert _archived(dl, event.activity_id)
 
@@ -3003,7 +3019,8 @@ class TestStandingIsCheckedBeforeTheOfferState:
         result = send(dl, make_payload, offer, sender=party)
 
         assert result.disposition is HandlerDisposition.REFUSED
-        assert result.reason is not None and "already closed" in result.reason
+        assert result.reason is not None
+        assert "already closed" in result.reason
 
     @pytest.mark.spec("CM-21-016")
     @pytest.mark.parametrize("reply", sorted(_REPLIES))
@@ -3017,7 +3034,8 @@ class TestStandingIsCheckedBeforeTheOfferState:
         result = send(dl, make_payload, offer, sender=party)
 
         assert result.disposition is HandlerDisposition.REFUSED
-        assert result.reason is not None and "too late" in result.reason
+        assert result.reason is not None
+        assert "too late" in result.reason
         assert f"from '{party}' came too late" in result.reason
         assert _owner(dl, case_id) == _VENDOR_ID
 

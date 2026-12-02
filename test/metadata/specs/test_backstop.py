@@ -328,7 +328,8 @@ def test_render_text_sections():
     report = analyze([_change({13})], _tests(), REQS)
     text = render_text(report)
     assert "MUST (3 groups)" in text
-    assert "AA-01" in text and "AA-01-001" in text
+    assert "AA-01" in text
+    assert "AA-01-001" in text
     assert "INFO (1 groups): CC-01(1)" in text
 
 

@@ -242,7 +242,8 @@ class CreateCaseFromProposalNode(DataLayerActionWithPorts, StateWriteCapable):
     def update(self) -> Status:
         if (f := self._require_datalayer_and_actor()) is not None:
             return f
-        assert self.datalayer is not None and self.actor_id is not None
+        assert self.datalayer is not None
+        assert self.actor_id is not None
 
         inputs: ReportCaseInputs = self.get_input(REPORT_CASE_INPUTS_KEY)
         # The new case, its items and its references are all stamped at the

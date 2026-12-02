@@ -533,7 +533,7 @@ class TestLookupArtifact:
         assert f"docs/{LOOKUP_PATH} is stale" in capsys.readouterr().err
 
     @pytest.mark.parametrize(
-        "host, text",
+        ("host", "text"),
         [
             ("docs/index.md", "[Look](lookup.md)\n"),
             ("docs/start/go.md", LOOKUP_LINK),
@@ -549,7 +549,8 @@ class TestLookupArtifact:
             site_sync.main(["--check"])
         assert exc.value.code == 1
         err = capsys.readouterr().err
-        assert host in err and "lookup.md" in err
+        assert host in err
+        assert "lookup.md" in err
         with pytest.raises(MetadataLoadErrors):
             site_sync.write_artifacts(site)
 

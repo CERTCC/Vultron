@@ -60,7 +60,7 @@ class TestLoadRegistry:
             ),
         )
 
-        with pytest.raises(ValueError) as info:
+        with pytest.raises(MetadataLoadErrors) as info:
             load_registry(tmp_path / "specs")
 
         assert "specs/ts.yaml:12:" in str(info.value)
@@ -73,7 +73,7 @@ class TestLoadRegistry:
             _SPEC_FILE.replace("scope:", 'version: "1.0.0"\nscope:'),
         )
 
-        with pytest.raises(ValueError) as info:
+        with pytest.raises(MetadataLoadErrors) as info:
             load_registry(tmp_path / "specs")
 
         assert "specs/ts.yaml — " in str(info.value)
@@ -85,7 +85,7 @@ class TestLoadRegistry:
             _SPEC_FILE.replace("priority: MUST", "priority: OUGHT"),
         )
 
-        with pytest.raises(ValueError) as info:
+        with pytest.raises(MetadataLoadErrors) as info:
             load_registry(tmp_path / "specs")
 
         assert "specs/ts.yaml — " in str(info.value)

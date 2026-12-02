@@ -89,9 +89,9 @@ def _render_args(source: str) -> list[tuple[str, ...]]:
         ):
             args: list[str] = []
             for arg in node.args:
-                assert isinstance(arg, ast.Constant) and isinstance(
-                    arg.value, str
-                ), "name each declaration module as a string literal"
+                failure = "name each declaration module as a string literal"
+                assert isinstance(arg, ast.Constant), failure
+                assert isinstance(arg.value, str), failure
                 args.append(arg.value)
             calls.append(tuple(args))
     return calls

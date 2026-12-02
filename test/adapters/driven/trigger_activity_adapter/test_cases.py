@@ -729,7 +729,8 @@ class TestCaseOnTheWireCarriesItsParticipants:
         ), carried
         assert {p["id"] for p in carried} == participant_ids
         [report] = wire_case["vulnerabilityReports"]
-        assert report["id"] == report_id and report["content"] == "PoC"
+        assert report["id"] == report_id
+        assert report["content"] == "PoC"
 
     @pytest.mark.spec("VM-10-005")
     @pytest.mark.spec("AKM-02-004")
@@ -933,7 +934,8 @@ class TestCaseOnTheWireCarriesItsParticipants:
         )
 
         (carried,) = self._sealed_case(dl, activity_id)["embargoRegister"]
-        assert isinstance(carried, dict) and carried["id"] == embargo.id_
+        assert isinstance(carried, dict)
+        assert carried["id"] == embargo.id_
 
 
 class TestAnnounceVulnerabilityCaseEmbedsEveryReport:

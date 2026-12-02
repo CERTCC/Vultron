@@ -86,7 +86,7 @@ def _received_entries():
 
 
 @pytest.mark.parametrize(
-    "semantics,use_case_class",
+    ("semantics", "use_case_class"),
     list(_received_entries()),
     ids=[semantics.name for semantics, _ in _received_entries()],
 )
@@ -191,7 +191,7 @@ OLD_NAMES = [
 
 
 @pytest.mark.parametrize(
-    "module_path,class_name",
+    ("module_path", "class_name"),
     OLD_NAMES,
     ids=[f"{m}.{c}" for m, c in OLD_NAMES],
 )

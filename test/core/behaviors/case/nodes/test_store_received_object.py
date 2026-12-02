@@ -59,7 +59,8 @@ def test_stores_the_object_and_archives_the_activity(datalayer, actor_id):
 
     assert result.status == Status.SUCCESS
     node = find_node(tree, StoreReceivedObjectNode)
-    assert node is not None and node.outcome is not None
+    assert node is not None
+    assert node.outcome is not None
     assert node.outcome.disposition is HandlerDisposition.APPLIED
     assert datalayer.read(note.id_) is not None
     assert isinstance(
@@ -77,7 +78,8 @@ def test_an_object_already_held_is_skipped(datalayer, actor_id):
 
     node = find_node(tree, StoreReceivedObjectNode)
     assert result.status == Status.SUCCESS
-    assert node is not None and node.outcome is not None
+    assert node is not None
+    assert node.outcome is not None
     assert node.outcome.disposition is HandlerDisposition.SKIPPED
     assert "already stored" in (node.outcome.reason or "")
 

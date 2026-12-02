@@ -177,7 +177,8 @@ def test_a_node_lost_for_good_ends_the_follow_with_why():
     assert _sizes(items) == [1, "refused"]
     refusal = items[-1]
     assert isinstance(refusal, VultronNodeCaseReadError)
-    assert refusal.node_url == NODE and refusal.case_id == _CASE
+    assert refusal.node_url == NODE
+    assert refusal.case_id == _CASE
     assert "cannot be reached (ConnectError)" in str(refusal.violations)
     # The first connection, then two reconnect tries.
     assert len(script.requests) == 3

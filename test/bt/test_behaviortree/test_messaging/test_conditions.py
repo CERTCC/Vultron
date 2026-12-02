@@ -73,16 +73,14 @@ class MyTestCase(unittest.TestCase):
             node.bb.current_message.msg_type = mtype
             if mtype == msg_type:
                 with self.subTest(msg_type=mtype):
-                    self.assertEqual(node.tick(), NodeStatus.SUCCESS)
+                    assert node.tick() == NodeStatus.SUCCESS
             else:
                 with self.subTest(msg_type=mtype):
-                    self.assertEqual(node.tick(), NodeStatus.FAILURE)
+                    assert node.tick() == NodeStatus.FAILURE
 
     def test_is_msg_type(self):
-        self.assertEqual(
-            len(_TO_TEST),
-            len(MessageTypes),
-            msg="Not all message types are tested",
+        assert len(_TO_TEST) == len(MessageTypes), (
+            "Not all message types are tested"
         )
 
         for msg_type, cls in _TO_TEST.items():
@@ -97,10 +95,10 @@ class MyTestCase(unittest.TestCase):
 
             if msg_type.value.startswith(pfx):
                 # if the message type starts with the prefix, it should succeed
-                self.assertEqual(NodeStatus.SUCCESS, node.tick())
+                assert node.tick() == NodeStatus.SUCCESS
             else:
                 # if the message type does not start with the prefix, it should fail
-                self.assertEqual(NodeStatus.FAILURE, node.tick())
+                assert node.tick() == NodeStatus.FAILURE
 
     def test_is_rm_msg(self):
         self._test_msg_type_compound(vmc.IsRMMessage, "R")

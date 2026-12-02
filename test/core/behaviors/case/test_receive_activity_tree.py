@@ -23,6 +23,7 @@ emit-capable node in ``replica_effects`` that no registered exemption covers.
 import py_trees
 import pytest
 from py_trees.common import Status
+from pydantic import ValidationError
 
 from test.support.act_runner import run_tree
 from vultron.core.behaviors import act_keys
@@ -497,7 +498,7 @@ class TestNamedExemption:
             )
 
     def test_an_exemption_needs_a_reason(self) -> None:
-        with pytest.raises(ValueError):
+        with pytest.raises(ValidationError):
             ReplicaEmitExemption(name="x", reason="", covers=frozenset())
 
 
@@ -867,7 +868,7 @@ class TestRefusalNotice:
             RefusalNoticeExemption,
         )
 
-        with pytest.raises(ValueError):
+        with pytest.raises(ValidationError):
             RefusalNoticeExemption(name="x", reason="")
 
 
@@ -1365,7 +1366,8 @@ class TestClockDecisionOutcomes:
             )
 
         assert result.status is Status.SUCCESS
-        assert second.ran == 1 and after.ran == 1
+        assert second.ran == 1
+        assert after.ran == 1
         warnings = [
             r.getMessage() for r in caplog.records if r.levelname == "WARNING"
         ]

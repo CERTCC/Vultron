@@ -75,12 +75,12 @@ CASE_GENESIS_HASH = compute_genesis_hash(
 _ZERO_HASH: str = "0" * 64  # arbitrary prev_log_hash for test chains
 
 
-@pytest.fixture()
+@pytest.fixture
 def empty_log() -> CaseLedger:
     return CaseLedger(case_id=CASE_ID, genesis_hash=CASE_GENESIS_HASH)
 
 
-@pytest.fixture()
+@pytest.fixture
 def log_with_one_entry(empty_log: CaseLedger) -> CaseLedger:
     empty_log.append(
         object_id=OBJECT_ID, semantic_type="report_received", at=ACT_AT
@@ -88,7 +88,7 @@ def log_with_one_entry(empty_log: CaseLedger) -> CaseLedger:
     return empty_log
 
 
-@pytest.fixture()
+@pytest.fixture
 def log_with_three_entries(empty_log: CaseLedger) -> CaseLedger:
     empty_log.append(
         object_id="urn:uuid:obj1",

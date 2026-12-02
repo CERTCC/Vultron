@@ -100,7 +100,7 @@ def test_a_replica_takes_the_rejects_published_time():
 
 
 @pytest.mark.parametrize(
-    "case, held",
+    ("case", "held"),
     [(_case(in_force=False), _S.INVITED), (_case(), _S.DECLINED)],
     ids=["no-embargo-in-force", "already-declined"],
 )

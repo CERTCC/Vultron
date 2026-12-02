@@ -293,7 +293,8 @@ class ApplyAdmittedCaseContentNode(
     def update(self) -> Status:
         if (f := self._require_datalayer_and_actor()) is not None:
             return f
-        assert self.datalayer is not None and self.actor_id is not None
+        assert self.datalayer is not None
+        assert self.actor_id is not None
         dl = cast(CaseOutboxPersistence, self.datalayer)
         offer = self._recorded_offer()
         port = self._require_trigger_activity_port()

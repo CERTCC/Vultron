@@ -187,7 +187,8 @@ def test_bootstrap_bare_uri_participant_is_refused(make_payload):
 
     # Rejected before any write, as a refusal the inbox reports (#2255).
     assert result.disposition == HandlerDisposition.REFUSED
-    assert result.reason is not None and "CBT-05-008" in result.reason
+    assert result.reason is not None
+    assert "CBT-05-008" in result.reason
     assert dl.read(_CASE_ID) is None
 
 

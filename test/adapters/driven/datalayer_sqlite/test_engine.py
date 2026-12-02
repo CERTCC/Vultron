@@ -89,7 +89,7 @@ class TestActorSlug:
         assert actor_slug("finder") == "finder"
 
     @pytest.mark.parametrize(
-        "unsafe, expected",
+        ("unsafe", "expected"),
         [
             ("https://example.org/actors/a b", "a_b"),
             ("https://example.org/actors/a;rm -rf", "a_rm_-rf"),
@@ -105,7 +105,10 @@ class TestActorSlug:
     @pytest.mark.parametrize("bad", ["", "/", "..", "/..", "./"])
     def test_rejects_an_id_that_yields_no_usable_slug(self, bad):
         """Failing loudly beats silently sharing another actor's store."""
-        with pytest.raises(ValueError):
+        with pytest.raises(
+            ValueError,
+            match=r"non-empty canonical actor URI|yields no usable storage slug",
+        ):
             actor_slug(bad)
 
     def test_two_authorities_with_one_segment_collide(self):

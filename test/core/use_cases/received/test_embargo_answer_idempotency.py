@@ -496,8 +496,10 @@ def test_the_repeat_guard_admits_an_answer_with_no_recorded_one(
         net, BYSTANDER, f"{net.case_id}/embargo_events/unknown", answer
     )
 
-    assert stranger_status is Status.SUCCESS and not stranger.is_repeat
-    assert unknown_status is Status.SUCCESS and not unknown.is_repeat
+    assert stranger_status is Status.SUCCESS
+    assert not stranger.is_repeat
+    assert unknown_status is Status.SUCCESS
+    assert not unknown.is_repeat
 
 
 @pytest.mark.spec("CM-13-005")
@@ -535,7 +537,8 @@ def test_the_accept_trees_own_repeat_guard_stops_a_repeat():
 
     assert result.status is Status.FAILURE
     guard = find_node(tree, EmbargoAnswerNotRecordedNode)
-    assert guard is not None and guard.is_repeat
+    assert guard is not None
+    assert guard.is_repeat
     assert _entries(net) == entries
 
 

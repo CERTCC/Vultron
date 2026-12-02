@@ -107,7 +107,7 @@ def _store(
 
 class TestParticipantsCollectionCaseId:
     @pytest.mark.parametrize(
-        "address, case_id",
+        ("address", "case_id"),
         [
             (_COLLECTION, _CASE),
             (f"{_COLLECTION}/", _CASE),
@@ -137,7 +137,7 @@ class TestAddressedToReceiver:
     @pytest.mark.spec("HP-01-012")
     @pytest.mark.spec("HP-01-005")
     @pytest.mark.parametrize(
-        "receiver, to",
+        ("receiver", "to"),
         [
             (_SENDER, []),
             (f"{_SENDER}/", []),
@@ -242,7 +242,7 @@ class TestOfferReportReadsTheToHalf:
     @pytest.mark.spec("HP-09-001")
     @pytest.mark.spec("CM-10-004")
     @pytest.mark.parametrize(
-        "members, removed",
+        ("members", "removed"),
         [((_SENDER, _MANAGER), ()), ((_SENDER,), (_BYSTANDER,))],
         ids=["non-member", "removed-participant"],
     )
@@ -255,7 +255,7 @@ class TestOfferReportReadsTheToHalf:
 class TestUnaddressedCopyReason:
     @pytest.mark.spec("HP-01-005")
     @pytest.mark.parametrize(
-        "receiver, to",
+        ("receiver", "to"),
         [
             (_SENDER, []),
             (_MANAGER, [_MANAGER]),

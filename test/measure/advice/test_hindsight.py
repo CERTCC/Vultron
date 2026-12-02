@@ -293,7 +293,8 @@ def test_a_register_step_names_its_em_trigger(before, after, trigger):
 
 
 def test_only_rm_and_fix_path_moves_move_the_participant_they_name():
-    assert owns_state(_ACCEPT) and owns_state(_FIX)
+    assert owns_state(_ACCEPT)
+    assert owns_state(_FIX)
     assert not owns_state(_PUBLISH)
     assert not owns_state(_START)
 

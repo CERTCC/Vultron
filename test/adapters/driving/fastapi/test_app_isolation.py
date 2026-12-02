@@ -103,7 +103,8 @@ def test_create_app_per_app_dispatcher_on_state(app1):
     with TestClient(app1):
         d = getattr(app1.state, "dispatcher", None)
         assert d is not None
-        assert hasattr(d, "dispatch") and callable(d.dispatch)
+        assert hasattr(d, "dispatch")
+        assert callable(d.dispatch)
 
 
 def test_create_app_does_not_mutate_global_dispatcher(app1):

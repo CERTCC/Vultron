@@ -847,7 +847,8 @@ class TestAcceptanceRules:
         latest = _asserted_status(
             RM.ACCEPTED, None, None, status_id=f"{ASSERTED_STATUS_ID}-0"
         )
-        assert latest.vf is None and latest.case_status is None
+        assert latest.vf is None
+        assert latest.case_status is None
         asserted = _asserted_status(RM.ACCEPTED, CS_vf.Vf, CS_pxa.pxa)
         assert _refused(latest, asserted, _VENDOR, history=[earlier]) == [
             "vf",

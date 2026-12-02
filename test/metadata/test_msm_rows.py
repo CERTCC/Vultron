@@ -37,21 +37,24 @@ from vultron.semantic_registry import lookup_entry
 def test_format_pattern_scalar_object():
     """Scalar activity+object renders as Verb(ObjectType)."""
     entry = lookup_entry(MessageSemantics.SUBMIT_REPORT)
-    assert entry is not None and entry.pattern is not None
+    assert entry is not None
+    assert entry.pattern is not None
     assert format_pattern(entry.pattern) == "Offer(VulnerabilityReport)"
 
 
 def test_format_pattern_nested_object():
     """Nested ActivityPattern renders recursively, e.g. Read(Offer(X))."""
     entry = lookup_entry(MessageSemantics.ACK_REPORT)
-    assert entry is not None and entry.pattern is not None
+    assert entry is not None
+    assert entry.pattern is not None
     assert format_pattern(entry.pattern) == "Read(Offer(VulnerabilityReport))"
 
 
 def test_format_pattern_with_target_qualifier():
     """Patterns with a target include a [target=X] qualifier."""
     entry = lookup_entry(MessageSemantics.ADD_CASE_STATUS_TO_CASE)
-    assert entry is not None and entry.pattern is not None
+    assert entry is not None
+    assert entry.pattern is not None
     assert "target=" in format_pattern(entry.pattern)
 
 
@@ -79,7 +82,8 @@ def test_format_pattern_writes_the_embargo_type_the_sender_emits(
     """An embargo pattern matches ``EmbargoEvent``, the type the sender
     emits, which is what Wire Activity notation writes (Annex C, ADR-0201)."""
     entry = lookup_entry(semantics)
-    assert entry is not None and entry.pattern is not None
+    assert entry is not None
+    assert entry.pattern is not None
     assert format_pattern(entry.pattern) == expected
 
 
@@ -111,14 +115,16 @@ def test_format_pattern_writes_the_object_form(
     """Two Invite patterns that differ only in the form they require of
     their object render apart (SE-01-009, ADR-0205)."""
     entry = lookup_entry(semantics)
-    assert entry is not None and entry.pattern is not None
+    assert entry is not None
+    assert entry.pattern is not None
     assert format_pattern(entry.pattern) == expected
 
 
 def test_wire_summary_of_a_none_status_entry_is_its_pattern():
     """An entry with no formal shorthand still has a wire form."""
     entry = lookup_entry(MessageSemantics.CREATE_REPORT)
-    assert entry is not None and entry.pattern is not None
+    assert entry is not None
+    assert entry.pattern is not None
     assert wire_summary(entry) == format_pattern(entry.pattern)
 
 

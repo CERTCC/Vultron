@@ -150,7 +150,8 @@ def test_the_stored_activity_and_its_sealed_body_carry_one_position(
 
     body = read_sealed_body_dict(dl, activity_id)
     stored = dl.read(activity_id)
-    assert body is not None and "ledgerPosition" in body
+    assert body is not None
+    assert "ledgerPosition" in body
     assert getattr(stored, "ledger_position", None) == LedgerPosition(
         **body["ledgerPosition"]
     )
@@ -216,7 +217,8 @@ def test_an_empty_chain_read_repeat_under_another_announce_names_the_first(
 
     (read_id,) = dl.outbox_list()
     body = read_sealed_body_dict(dl, read_id)
-    assert body is not None and body["inReplyTo"] == first
+    assert body is not None
+    assert body["inReplyTo"] == first
 
     ask("cd" * 32, "https://example.org/activities/later-announce")
 

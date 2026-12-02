@@ -29,13 +29,13 @@ pytestmark = pytest.mark.usefixtures("fresh_demo_failures")
 @pytest.fixture(autouse=True)
 def stub_summary_seed():
     """Override the conftest stub: these tests exercise the real seed."""
-    yield
+    return
 
 
 @pytest.fixture(autouse=True)
 def stub_full_case_reply():
     """Override the conftest stub: these tests exercise the real reply."""
-    yield
+    return
 
 
 @pytest.fixture

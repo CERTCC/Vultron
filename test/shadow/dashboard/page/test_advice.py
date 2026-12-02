@@ -123,13 +123,15 @@ def test_each_shaded_band_shows_a_legend_in_its_rows_shades(advice_app):
     }
     for heading in ("Harm-free", "Trade-off"):
         legend = markdowns[markdowns.index(f"**{heading}**") + 1]
-        assert LEGEND_BETTER in legend and LEGEND_DOMINATED in legend
+        assert LEGEND_BETTER in legend
+        assert LEGEND_DOMINATED in legend
         assert legend.index(LEGEND_BETTER) < legend.index(LEGEND_DOMINATED)
         cells = BACKGROUND.findall(legend)
         assert cells == [s.background for s in expected[heading].legend]
         styles = page_frame(at, heading).proto.arrow_data.styler.styles
         row_backgrounds = set(BACKGROUND.findall(styles))
-        assert row_backgrounds and row_backgrounds <= set(cells)
+        assert row_backgrounds
+        assert row_backgrounds <= set(cells)
 
 
 def test_the_moves_with_no_band_are_listed_with_why(advice_app):

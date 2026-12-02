@@ -139,7 +139,8 @@ def test_by_id_rehydration_carries_the_evidence_as_received(
     assert isinstance(report, VulnerabilityReport), "precondition: hydrated"
     evidence = routed.received_evidence
     assert evidence == received
-    assert evidence is not None and evidence["object"] == REPORT_ID
+    assert evidence is not None
+    assert evidence["object"] == REPORT_ID
 
     report.content = "edited after hydration"
 

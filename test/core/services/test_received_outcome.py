@@ -277,7 +277,8 @@ def test_the_stub_line_keeps_the_reason_without_the_group(dl, caplog):
         for r in caplog.records
         if "receipt stub" in r.getMessage()
     ]
-    assert lines and lines[0].endswith("Reason: not a participant")
+    assert lines
+    assert lines[0].endswith("Reason: not a participant")
     assert not [
         r for r in caplog.records if carries_refusal_group(r.getMessage())
     ]

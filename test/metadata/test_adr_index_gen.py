@@ -409,7 +409,8 @@ class TestDuplicateNumbers:
         assert exc.value.code == 1
         err = capsys.readouterr().err
         assert "ADR-0070 is claimed by 2 files" in err
-        assert "0070-a.md" in err and "0070-b.md" in err
+        assert "0070-a.md" in err
+        assert "0070-b.md" in err
 
     def test_write_refuses_rather_than_rendering_a_duplicate(
         self, tmp_path, monkeypatch, capsys

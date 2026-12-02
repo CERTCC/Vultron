@@ -276,7 +276,7 @@ class TestRegisterSteps:
         assert _dump(case_file) == before
 
     @pytest.mark.parametrize(
-        "kind, field",
+        ("kind", "field"),
         [(_K.TERMINATE, None), (_K.ACTIVATE, "termination")],
     )
     def test_the_termination_fits_the_kind(self, kind, field):
@@ -355,7 +355,7 @@ class TestConsentRows:
         assert after.participants[BOB].rsvp_deadline_for(E1.id_) == later
 
     @pytest.mark.parametrize(
-        "change, problem",
+        ("change", "problem"),
         [
             (_create(ALICE, E1), "already holds a row"),
             (_update(ALICE, E1, _S.UNINVITED), "changes nothing"),
@@ -516,9 +516,8 @@ def test_a_dropped_entry_refuses_the_next_and_is_never_patched_over():
     with pytest.raises(VultronEntryRefusedError, match="holds no row"):
         apply_embargo_change(rows_dropped, _update(ALICE, E1, _S.AGREED))
     # A gap is never mistaken for a seed that is past the entry.
-    assert not case_file_is_past(
-        replica, _step(_K.TERMINATE, E1)
-    ) and not case_file_is_past(rows_dropped, _update(ALICE, E1, _S.AGREED))
+    assert not case_file_is_past(replica, _step(_K.TERMINATE, E1))
+    assert not case_file_is_past(rows_dropped, _update(ALICE, E1, _S.AGREED))
 
 
 @pytest.mark.spec("CM-23-016")

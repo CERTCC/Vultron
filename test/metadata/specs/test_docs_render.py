@@ -18,6 +18,7 @@ from pathlib import Path
 
 import pytest
 import yaml
+from pydantic import ValidationError
 
 from vultron.metadata.docs.anchor_ids import anchor_ids_in
 from vultron.metadata.docs.exec_page import EXEC_PAGE_ENV
@@ -233,7 +234,8 @@ def test_render_for_kind_with_no_specs_renders_a_notice(general_registry):
     output = render_for_kind("project", general_registry)
     assert "No requirements yet" in output
     assert "`kind: project`" in output
-    assert "<h2" not in output and "##" not in output
+    assert "<h2" not in output
+    assert "##" not in output
 
 
 @pytest.mark.spec("SR-09-004", "DF-12-002")
@@ -526,7 +528,7 @@ def test_behavioral_spec_empty_scope_raises():
     """BehavioralSpec must still reject scope=[] (parent validator not shadowed)."""
     from vultron.metadata.specs.schema import BehavioralSpec, RFC2119Priority
 
-    with pytest.raises(Exception):  # noqa: B017  # ruff-baseline #3353
+    with pytest.raises(ValidationError):  # ruff-baseline #3353
         BehavioralSpec(
             id="BHV-01-001",
             priority=RFC2119Priority.MUST,
@@ -545,7 +547,7 @@ def test_behavioral_spec_empty_preconditions_raises():
         Scope,
     )
 
-    with pytest.raises(Exception):  # noqa: B017  # ruff-baseline #3353
+    with pytest.raises(ValidationError):  # ruff-baseline #3353
         BehavioralSpec(
             id="BHV-01-001",
             priority=RFC2119Priority.MUST,
@@ -981,7 +983,8 @@ def test_per_kind_and_catalog_rows_are_one_format(
         for line in catalog_md.splitlines()
         if line.startswith('| <a id="gen-')
     }
-    assert kind_rows and kind_rows == catalog_rows
+    assert kind_rows
+    assert kind_rows == catalog_rows
 
 
 @pytest.mark.spec("DF-12-008")

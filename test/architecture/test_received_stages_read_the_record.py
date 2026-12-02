@@ -260,7 +260,8 @@ def test_no_handling_node_reads_a_key_a_door_wrote(set_up_trees) -> None:
         for key in _keys(node, written=False)
     }
     # Non-vacuous: the trees were set up, so their nodes' keys are known.
-    assert "/case_id" in keys_seen and "/activity" in keys_seen
+    assert "/case_id" in keys_seen
+    assert "/activity" in keys_seen
     found = {
         (site, finding)
         for site, root in set_up_trees.items()
