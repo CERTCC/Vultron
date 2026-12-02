@@ -34,12 +34,13 @@ from vultron.core.behaviors.case.nodes.lifecycle import (
 )
 from vultron.core.behaviors.case.nodes.path_branch import (
     OnPaths,
+    PathBranch,
+    path_skip_arm,
     resolve_path_branches,
 )
 from vultron.core.behaviors.case.nodes.received_path import (
     ReceivedPath,
     ReceivedPathNode,
-    on_any_of_paths,
 )
 from vultron.core.behaviors.case.nodes.refusal_stage import (
     PreconditionGuardStage,
@@ -162,25 +163,27 @@ def _on_manager_path(
     name: str,
     stage: ReceivedPathNode,
     effects: list[py_trees.behaviour.Behaviour],
-) -> py_trees.behaviour.Behaviour:
+) -> PathBranch:
     """Run *effects* on the manager path the *stage* resolved, else skip.
 
-    Succeeds without running them on any other path, as the CASE_MANAGER
-    gate does for a receiver that is not the case's CASE_MANAGER, so a
-    skipped answer is never logged as a failed refusal effect.
+    A :class:`PathBranch` on the manager path, built as
+    :func:`~vultron.core.behaviors.case.nodes.path_branch.path_branch_stage`
+    builds one, so the gate walkers read it as a manager-only branch
+    (BT-17-008).  It is built here rather than by that
+    function, which refuses a branch that covers every declared path or
+    none: a door's answer must work on a tree that declares only the
+    manager path, and on one that does not declare it at all.  It succeeds
+    without running *effects* off that path, as the CASE_MANAGER gate does,
+    so a skipped answer is never logged as a failed refusal effect.
     """
-    on_manager = on_any_of_paths(stage, {ReceivedPath.CASE_MANAGER})
-    return py_trees.composites.Selector(
+    manager = frozenset({ReceivedPath.CASE_MANAGER})
+    return PathBranch(
         name=name,
-        memory=False,
-        children=[
-            py_trees.decorators.Inverter(
-                name=f"{name}NotOnManagerPath", child=on_manager
-            ),
-            py_trees.composites.Sequence(
-                name=f"{name}Body", memory=False, children=effects
-            ),
-        ],
+        paths=manager,
+        skip_arm=path_skip_arm(name, stage, manager),
+        branch=py_trees.composites.Sequence(
+            name=f"{name}Body", memory=False, children=effects
+        ),
     )
 
 

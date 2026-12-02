@@ -23,6 +23,7 @@ import pytest
 
 from test.support.objects import make
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
+from vultron.adapters.driven.datalayer_sqlite.engine import fresh_memory_url
 from vultron.core.behaviors.case.nodes.standing_refusal_notice import (
     EmitStandingRefusalNoticeNode,
 )
@@ -47,7 +48,9 @@ def _node(dl: SqliteDataLayer | None, case_id: str | None):
 
 
 def _store() -> SqliteDataLayer:
-    dl = SqliteDataLayer("sqlite:///:memory:", actor_id=_MANAGER)
+    dl = SqliteDataLayer(
+        fresh_memory_url("standing-notice"), actor_id=_MANAGER
+    )
     case = make(as_VulnerabilityCase, id_=_CASE, attributed_to=_MANAGER)
     seed_case_participant(dl, case, _PARTICIPANT)
     dl.create(case)

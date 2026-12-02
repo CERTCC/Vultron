@@ -797,13 +797,11 @@ groups:
       processed. A participant the sender guard refuses is answered instead
       (CLP-05-010).
     rationale: >-
-      An answer to a sender outside the case would confirm that the case exists and
-      that this CASE_MANAGER handles it, so anyone could use the CASE_MANAGER to probe
-      which cases exist and who is in them, and it would send replies on behalf of a
-      forged sender. A participant that has left is sent nothing further (CM-23-018).
-      A repeat was already answered, so a second notice adds nothing and could
-      contradict an effect already in place. The maintainer chose these two paths for
-      the sender guard on 2026-11-20 (#6784, ADR-0141).
+      An answer to a sender outside the case would confirm the case exists, so anyone
+      could use the CASE_MANAGER to probe which cases exist and who is in them. A
+      participant that has left is sent nothing further (CM-23-018). A repeat was
+      already answered, and a second notice could contradict its effect. Decided by
+      the maintainer on 2026-11-20 (#6784, ADR-0141).
     verification: >-
       `test_a_sender_guard_refusal_of_a_non_participant_queues_nothing`,
       `test_a_sender_guard_refusal_queues_no_notice`,
@@ -903,14 +901,12 @@ groups:
       (CLP-05-001), committing nothing. The notice's `summary` names only the sender's
       own standing, never another participant's.
     rationale: >-
-      A participant without the needed role, such as a non-Owner sending an Owner's
-      act or a former Owner just after an ownership transfer, would otherwise never
-      learn why its act had no effect, and its pending request would stay open until
-      it timed out (CLP-06-004). The notice reveals nothing to it, because it is
-      already in the case, so long as the reason names no one else's standing. An
-      inert invitee is owed it too: a stranger is owed nothing, but a potential
-      collaborator is owed the reason. The maintainer chose this path on 2026-11-20
-      and confirmed it for inert invitees on 2026-12-02 (#6784, ADR-0141).
+      A participant without the needed role, such as a non-Owner or a former Owner,
+      would otherwise wait for its request to time out (CLP-06-004). The notice tells
+      it nothing new while the reason names only its own standing. A stranger is owed
+      nothing, but an inert invitee, a potential collaborator, is owed the reason.
+      Decided by the maintainer on 2026-11-20, inert invitees confirmed 2026-12-02
+      (#6784, ADR-0141).
     verification: >-
       `test_a_sender_guard_refusal_of_a_participant_queues_one_notice` and
       `test_a_rerun_of_a_sender_guard_refusal_queues_one_notice` in

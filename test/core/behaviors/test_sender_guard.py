@@ -691,7 +691,9 @@ def test_addressee_checks_compare_and_refuse_the_same_way(
     refused, reason = _run_addressee_check(scenario, request_record, STRANGER)
     assert refused == Status.FAILURE
     assert f"Sender '{STRANGER}' is not" in reason
-    assert f"('{VENDOR}')" in reason
+    # The reason may reach a participant as a refusal notice, so it never
+    # names the recorded addressee (CLP-05-010, ADR-0141).
+    assert VENDOR not in reason
     assert f"REFUSED ({spec}, HP-01-006)" in reason
 
 

@@ -39,7 +39,7 @@ from vultron.core.participants.recipients import (
     closure_recorded,
     listed_participant_record,
 )
-from vultron.errors import VultronWiringError
+from vultron.errors import VultronError, VultronWiringError
 
 __all__ = ["EmitStandingRefusalNoticeNode", "standing_refusal_notice"]
 
@@ -72,9 +72,21 @@ class EmitStandingRefusalNoticeNode(EmitRefusalNoticeNode):
     def update(self) -> Status:
         """Queue the notice when the sender is owed it; else no answer."""
         event = self._event
-        if isinstance(event, VultronEvent) and not self._owed_notice(
-            event.actor_id
-        ):
+        if not isinstance(event, VultronEvent):
+            return super().update()
+        try:
+            owed = self._owed_notice(event.actor_id)
+        except VultronError as exc:
+            # The guard's refusal stands; a notice that cannot be decided is
+            # a failed refusal effect, which the stage logs at WARNING and
+            # never lets replace the refusal (CLP-10-022).
+            self.feedback_message = (
+                f"{self.name}: cannot tell whether '{event.actor_id}' is owed"
+                f" a refusal notice: {exc}"
+            )
+            self.logger.exception("%s", self.feedback_message)
+            return Status.FAILURE
+        if not owed:
             self.logger.debug(
                 "Sender '%s' of refused activity '%s' is not a participant"
                 " of case '%s' that has not left it; no refusal notice"

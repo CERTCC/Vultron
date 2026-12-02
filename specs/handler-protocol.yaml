@@ -306,9 +306,8 @@ groups:
       Thus the first question is whether the sender has the right to assert it. A
       CASE_MANAGER gate checks only the receiver. If only that gate protected a handler,
       any actor could claim ownership, admit itself, or get the full ledger (ADR-0115).
-      An answer to a sender outside the case would let anyone use the CASE_MANAGER to
-      probe which cases exist and who is in them. A participant learns nothing new from
-      the answer, and without it waits for its request to time out (#6784, ADR-0141).
+      An answer to an outsider would let anyone probe which cases exist; a
+      participant learns nothing new from it (#6784, ADR-0141).
     verification: >-
       A test marked `HP-01-006`
       drives a received handler with a sender that holds no entitlement and asserts

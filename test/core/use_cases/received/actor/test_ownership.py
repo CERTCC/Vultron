@@ -1459,6 +1459,9 @@ class TestAcceptIsActedOnOnlyFromTheTransferee:
         assert result.disposition is HandlerDisposition.REFUSED
         assert result.reason is not None
         assert "is not the transferee" in result.reason
+        # The reason reaches the sender as the notice's summary, so it names
+        # no other participant, the real transferee included (CLP-05-010).
+        assert _COORDINATOR_ID not in result.reason
         _assert_nothing_changed(dl, case_id, roles_before, entries_before)
         _assert_one_refusal_notice_to(dl, outbox_before, _VENDOR_ID)
 
