@@ -42,9 +42,13 @@ description: >
   sizes its fan-out from the cgroup rather than the host's cores, and why a
   harness that fails for the environment — a filesystem that refuses the
   fixture, a bash the construct needs — hides real failures.
+  Also: why the local gate runs only a change's own tests and leaves the
+  whole-repo rules to CI, and why a single-file re-run of an
+  `integration`-marked test needs `-m ""`.
   `test/AGENTS.md` keeps the short index and the rules you need on every run.
 related_specs:
   - specs/testability.yaml
+  - specs/parallel-development.yaml
   - specs/behavior-tree-integration.yaml
   - specs/spec-registry.yaml
   - specs/meta-specifications.yaml
@@ -806,6 +810,24 @@ so it cannot drift out of the branch. See
   the per-node configuration fix is tracked in #4541.
 
 ## Test Layout and Markers
+
+### The Local Gate Runs Only the Change's Own Tests
+
+`targeted-tests` selects the test files that import a changed name, each changed
+module's mirror test, and each changed test file. It selects no directory whole,
+so the whole-repo rules in `test/architecture/` and `test/metadata/` (ratchets,
+spec links, docs and skill checks) run on CI, which runs every directory in full
+(PAD-18-002). A rule there that reads a file you changed, such as a spec, a
+skill or `AGENTS.md`, fails first on CI. When you know which rule reads your
+file, run that rule's test file by hand while you work. When CI reports one,
+add its file to the gate (PAD-18-013).
+
+### A Single-File Re-Run of an `integration` Test Needs `-m ""`
+
+`addopts` carries `-m 'not integration'`, so a bare `uv run pytest <file>` on an
+`integration`-marked test, by decorator or by a directory hook, deselects it and
+collects nothing (`N deselected`, exit 5). Add `-m ""` to re-run it by hand. The
+printed gate command carries it already (PAD-18-011).
 
 ### A Test MUST Not Assert Over the Whole Collection
 

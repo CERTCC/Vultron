@@ -14,7 +14,7 @@ from vultron.metadata.planning.targeted_tests.index import build_index
 from vultron.metadata.planning.targeted_tests.selection import (
     Selection,
     branch_overlap,
-    pytest_argv,
+    gate_argv,
     select_tests,
 )
 from vultron.metadata.specs.backstop import (
@@ -73,10 +73,10 @@ def _build_parser() -> argparse.ArgumentParser:
 
 
 def _render_selection(selection: Selection, args: argparse.Namespace) -> str:
-    # `pytest_argv` is derived inside the two branches that print it, never
-    # ahead of them: it raises on a selection naming no test, and a raise on
-    # the file-list or `--paths` rendering would surface as a traceback
-    # rather than this CLI's documented exit status.
+    # The command is derived inside the two branches that print it, never
+    # ahead of them: the file-list and `--paths` renderings print no command.
+    # `gate_argv`, not `pytest_argv`, because a diff that maps to no test has
+    # an empty selection, and `pytest_argv` refuses one (PAD-18-003).
     if args.json:
         return json.dumps(
             {
@@ -86,12 +86,12 @@ def _render_selection(selection: Selection, args: argparse.Namespace) -> str:
                     for u in selection.unbounded
                 ],
                 "unmapped": selection.unmapped,
-                "pytest": pytest_argv(selection),
+                "pytest": gate_argv(selection),
             },
             indent=2,
         )
     if args.pytest:
-        return shlex.join(pytest_argv(selection))
+        return shlex.join(gate_argv(selection))
     return "\n".join(selection.tests)
 
 
@@ -122,7 +122,11 @@ def _run_selection(args: argparse.Namespace, root: Path) -> int:
 
 
 def _report_selection(selection: Selection, args: argparse.Namespace) -> int:
-    print(_render_selection(selection, args))
+    rendered = _render_selection(selection, args)
+    # An empty file list prints no line at all, not one blank line a reader
+    # of `targeted-tests | while read` would take for a path.
+    if rendered:
+        print(rendered)
     for unbounded in selection.unbounded:
         print(
             f"targeted-tests: no targeted set bounds {unbounded.path}: "

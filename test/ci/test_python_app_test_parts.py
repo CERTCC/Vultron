@@ -487,3 +487,80 @@ def test_a_red_part_does_not_cancel_its_siblings() -> None:
         "the `test` matrix needs `fail-fast: false`; otherwise the first red "
         "part cancels the others and one round reports one failure at a time"
     )
+
+
+#: The directories the local gate no longer selects whole (PAD-18-002,
+#: #6852): their whole-repo rules run on CI only, so CI must collect each in
+#: full.
+CI_ONLY_WHOLE_DIRS = ("test/architecture", "test/metadata")
+
+
+def whole_dir_owners(
+    directory: str, parts: tuple[Part, ...]
+) -> tuple[list[str], list[str]]:
+    """The parts that collect *directory* whole, and the ignores that cut it.
+
+    A part collects it whole when it claims the directory or an ancestor of
+    it. An ignore cuts it when the ignored path is the directory, lies inside
+    it, or contains it, in any part other than the catch-all's own ignore of
+    a named part's claim, which the partition tests already pair.
+    """
+
+    def covers(claim: str) -> bool:
+        return directory == claim or directory.startswith(f"{claim}/")
+
+    owners = [
+        p.name
+        for p in parts
+        if not p.has_ignores and any(map(covers, p.claims))
+    ]
+    claimed = {c for p in parts if not p.has_ignores for c in p.claims}
+    cuts = [
+        f"{p.name}:{ignored}"
+        for p in parts
+        for ignored in p.ignores
+        if ignored not in claimed
+        and (covers(ignored) or ignored.startswith(f"{directory}/"))
+    ]
+    return owners, cuts
+
+
+@pytest.mark.spec("PAD-18-002", "PAD-18-008")
+@pytest.mark.parametrize("directory", CI_ONLY_WHOLE_DIRS)
+def test_ci_collects_each_ci_only_directory_in_full(directory: str) -> None:
+    """The local gate leaves these directories to CI, so CI runs all of them.
+
+    `targeted-tests` selects only a change's own tests (#6852). The
+    whole-repo rules in `test/architecture/` and `test/metadata/` then run
+    nowhere but here: exactly one part must claim each directory whole, and
+    no ignore may cut a path out of it. Markers are covered by
+    `test_each_part_runs_its_selection_with_every_marker_enabled`.
+    """
+    owners, cuts = whole_dir_owners(directory, _parts())
+    assert len(owners) == 1, (
+        f"{directory} is collected whole by parts {owners}; the local gate "
+        "no longer runs it, so exactly one CI part must"
+    )
+    assert not cuts, f"these ignores cut tests out of {directory}: {cuts}"
+
+
+def test_an_ignore_inside_a_ci_only_directory_is_reported() -> None:
+    """The control: the check bites on a part that drops a subdirectory."""
+    parts = (
+        Part("meta", ("test/metadata",), ()),
+        Part("rest", ("test",), ("test/metadata", "test/metadata/docs")),
+    )
+    owners, cuts = whole_dir_owners("test/metadata", parts)
+    assert owners == ["meta"]
+    assert cuts == ["rest:test/metadata/docs"]
+
+
+def test_a_ci_only_directory_no_part_claims_is_reported() -> None:
+    """And on a matrix that claims it nowhere and ignores it in the catch-all."""
+    parts = (
+        Part("core", ("test/core",), ()),
+        Part("rest", ("test",), ("test/core", "test/metadata")),
+    )
+    owners, cuts = whole_dir_owners("test/metadata", parts)
+    assert owners == []
+    assert cuts == ["rest:test/metadata"]

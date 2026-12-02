@@ -21,10 +21,9 @@ them (PAD-18-012, ADR-0209):
 
 No gate reports `full`, and none runs the full suite, whatever paths the
 diff touches (PAD-18-003). Shared test infrastructure — `conftest.py`, test
-fixtures, factories, helpers or data files outside `test/architecture/` and
-`test/metadata/`, `pyproject.toml`, `uv.lock`, and `vultron/__init__.py` —
-is named on stderr as a path no targeted set bounds, and the gate is still
-the set it could select plus the always-selected directories (PAD-18-012).
+fixtures, factories, helpers or data files, `pyproject.toml`, `uv.lock`, and
+`vultron/__init__.py` — is named on stderr as a path no targeted set bounds,
+and the gate is still the set it could select (PAD-18-012).
 CI's required full run covers the reach beyond it.
 
 The docker-driven scripts under `integration_tests/` are not pytest tests; CI

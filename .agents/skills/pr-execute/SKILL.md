@@ -384,9 +384,8 @@ depends on what this iteration changed:
   wholly changed. A conflicted shared file (`conftest.py`, `pyproject.toml`,
   `uv.lock`, `vultron/__init__.py`, a test fixture, factory, helper or data
   file) is reported as one no targeted set bounds, and the gate is still the
-  set it could select plus `test/architecture/` and `test/metadata/`
-  (PAD-18-012): the merge changed no other line the PR wrote, and CI runs
-  both suites on the push.
+  set it could select (PAD-18-012): the merge changed no other line the PR
+  wrote, and CI runs both suites on the push.
 - **A Step 2 merge that resolved no conflict, and nothing else**
   (`sync-with-main.sh` exit `0`: GitHub's `CONFLICTING` was stale, or
   `merge-tree` and `git merge` disagreed): the linters alone. The merge
@@ -419,17 +418,19 @@ logs="/tmp/vultron-$(basename "$(git rev-parse --show-toplevel)")"  # one set pe
 PYTHONPATH= uv run targeted-tests <scope> > "$logs-targeted.txt"; rc=$?; cat "$logs-targeted.txt"; echo "exit: $rc"; (exit $rc)
 ```
 
-`"$logs-targeted.txt"` holds the gate's file list, one path per line, always
-beginning with `test/architecture/` and `test/metadata/`. Two kinds of note
-go to stderr, and neither is an error:
+`"$logs-targeted.txt"` holds the gate's file list, one path per line: the
+change's own tests only, with no directory selected whole (PAD-18-002). CI
+runs `test/architecture/`, `test/metadata/` and every other directory in full.
+The list is empty when no test maps to the diff, and `--pytest` then prints an
+`echo` that exits 0. Two kinds of note go to stderr, and neither is an error:
 
 - `no test maps to <paths>` — nothing in the index reaches them; CI covers
   them.
 - `no targeted set bounds <path>: <reason>` — shared test infrastructure,
-  whose reach no index can see. The gate is still the set it could select
-  plus the always-selected directories, and CI's required full run covers
-  the rest (PAD-18-003, PAD-18-012). An integration-bearing path is gated by
-  its importers like any other (ADR-0209).
+  whose reach no index can see. The gate is still the set it could select,
+  and CI's required full run covers the rest (PAD-18-003, PAD-18-012). An
+  integration-bearing path is gated by its importers like any other
+  (ADR-0209).
 
 Run the command `targeted-tests --pytest` prints. It carries `-m ""` so
 integration-marked tests among the selected files are not deselected by the

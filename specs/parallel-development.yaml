@@ -2682,23 +2682,27 @@ groups:
         statement: >-
           After a PR's first push, an agent MUST gate each fix commit locally
           with the linters and the branch diff's targeted test set. The set
-          holds each test file that imports a changed symbol, the mirror test
-          file of each changed module, and each changed test file.
-          It also holds `test/architecture/` and `test/metadata/`. A conflict
-          merge with no fix in it is not a fix commit; PAD-18-015 sets its
-          gate.
+          holds only the change's own tests. Those are the test files that
+          import a changed symbol, each changed module's mirror test file,
+          and each changed test file. No directory is in the set as a whole; CI
+          runs every directory in full. A conflict merge with no fix in it is
+          not a fix commit; PAD-18-015 sets its gate.
         rationale: >-
-          After a one-line fix, a full local run costs 9 to 18 minutes on a
-          2-CPU slot, and CI then runs the full suite again in 6 to 9. The
-          targeted set catches a broken fix first, at a fraction of that cost.
-          The checks in `test/architecture/` and `test/metadata/` read the
-          tree, not an imported symbol, and nearly every red local full run
-          failed there (ADR-0209). The import index cannot reach a changed test
-          file: no `vultron` symbol changed, and the mirror lookup covers only
-          `vultron/` paths.
+          A full local run costs 9 to 18 minutes on a 2-CPU slot, and CI runs
+          the full suite again. The targeted set catches a broken fix first,
+          at a fraction of that cost. The import index cannot reach a changed
+          test file, so the set names it. Per the Epic #6849 planning
+          decision (#6852), the set no longer holds `test/architecture/` and
+          `test/metadata/` whole: their whole-repo rules bear on nearly no
+          single change, cost minutes per gate, and rarely failed in CI.
         verification: >-
           Inspection: `pr-execute` gates post-first-push fixes with the
-          targeted-test command, not the full suite.
+          targeted-test command, not the full suite. Test:
+          `test/metadata/test_targeted_tests.py::test_no_directory_is_selected_whole`
+          and `::test_a_changed_test_file_under_a_whole_repo_rule_dir_is_selected`
+          pin the set, and
+          `test/ci/test_python_app_test_parts.py::test_ci_collects_each_ci_only_directory_in_full`
+          checks that CI still collects both directories in full.
         see_also:
         - spec_id: PAD-18-015
           reason: >-
@@ -2762,25 +2766,22 @@ groups:
         kind: process
         statement: >-
           When a local test gate's paths include shared test infrastructure,
-          it MUST run the targeted set it can select and the always-selected
-          directories of PAD-18-002. Shared test infrastructure is
-          `conftest.py`, `pyproject.toml`, `uv.lock`, `vultron/__init__.py`,
-          and the test fixtures, factories, helpers and data files outside
-          those directories.
+          it MUST run the targeted set it can select, and no more. Shared
+          test infrastructure is `conftest.py`, `pyproject.toml`, `uv.lock`,
+          `vultron/__init__.py`, and the test fixtures, factories, helpers
+          and data files anywhere under `test/`.
         rationale: >-
           The import index cannot see the tests that reach a change through
           fixtures or configuration, so no targeted set bounds such a path.
-          The gate still runs what it can select, and the directories where
-          nearly every red local run failed. CI's required full run covers
-          the rest.
+          The gate still runs what it can select. CI's required full run
+          covers the rest.
         verification: >-
           Inspection: for a branch diff that touches `conftest.py`,
           `pyproject.toml`, `uv.lock`, `vultron/__init__.py` or a shared
           fixture, factory, helper or data file, the gate in `create-pr` and
-          `pr-execute` runs the importers and mirror tests it can select,
-          with `test/architecture/` and `test/metadata/`, and no gate command
-          expands to the whole suite. Stated over the paths, not over any
-          verdict the selection tool reports for them.
+          `pr-execute` runs the importers and mirror tests it can select, and
+          no gate command expands to the whole suite. Stated over the paths,
+          not over any verdict the selection tool reports for them.
         relationships:
         - rel_type: extends
           spec_id: PAD-18-003
@@ -2861,8 +2862,7 @@ groups:
         statement: >-
           After resolving a conflict, the agent MUST gate the merge with the
           linters and the targeted set for the conflicted files alone. Each
-          conflicted file counts as wholly changed. The gate also runs
-          `test/architecture/` and `test/metadata/`.
+          conflicted file counts as wholly changed.
         rationale: >-
           A gate from the whole branch diff would test paths that the merge did
           not change. The gate treats a conflicted file as wholly changed,
@@ -2870,8 +2870,8 @@ groups:
           that the PR wrote, and CI runs the full suite on the push.
         verification: >-
           Inspection: `pr-execute` Phase 5 Step 3 gates a conflict merge with
-          `targeted-tests --paths` over the conflicted files, adds
-          `test/architecture/` and `test/metadata/`, and runs no full suite.
+          `targeted-tests --paths` over the conflicted files and runs no full
+          suite.
         relationships:
         - rel_type: extends
           spec_id: PAD-18-004

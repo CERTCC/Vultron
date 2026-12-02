@@ -27,12 +27,14 @@ the merger refreshes the Pull Request on GitHub before merging it::
 Output contract (stable; pipeline skills parse it):
 
 - **Selection mode** (default) exits 0 and prints the targeted set, one path
-  per line (``test/architecture/`` and ``test/metadata/`` are always among
-  them). ``--pytest`` prints instead a single runnable command line; it
-  carries ``-m ""`` to override the ``-m 'not integration'`` default in
+  per line: the change's own tests only, with no directory selected whole
+  (PAD-18-002). ``--pytest`` prints instead a single runnable command line;
+  it carries ``-m ""`` to override the ``-m 'not integration'`` default in
   ``addopts``, so integration-marked tests among the selected files still
-  run (PAD-18-011), and it always carries the selected paths. ``--json``
-  prints ``{"tests", "unbounded", "unmapped", "pytest"}``.
+  run (PAD-18-011), and it always carries the selected paths. When the set
+  is empty it prints :data:`NO_TEST_GATE`, an ``echo`` that exits 0, never a
+  path-free ``pytest`` (PAD-18-003). ``--json`` prints ``{"tests",
+  "unbounded", "unmapped", "pytest"}``, its ``pytest`` the same command.
 - **Overlap mode** (``--overlap``) prints the paths the base changed since
   the merge base that this branch also changes, one per line, and exits 1
   when there are any and 0 when there are none (PAD-18-009). ``--json``
@@ -61,12 +63,18 @@ integration suites takes longer than CI's run of both, which GitHub requires
 before the merge, so there is nothing to gain by waiting for the slower of
 two runs that give the same answer. Shared test infrastructure —
 ``conftest.py``, ``pyproject.toml``, ``uv.lock``, ``vultron/__init__.py``,
-and the test fixtures, factories, helpers and data files outside the
-always-selected directories — is the one path shape no targeted set bounds,
-because tests reach it by fixture name, by file path or by every run reading
-it. Such a path is *reported* on stderr and in ``unbounded``, and the gate
-still runs the set it can select plus the always-selected directories
-(PAD-18-012). A change to an integration-bearing layer
+and the test fixtures, factories, helpers and data files — is the one path
+shape no targeted set bounds, because tests reach it by fixture name, by file
+path or by every run reading it. Such a path is *reported* on stderr and in
+``unbounded``, and the gate still runs the set it can select (PAD-18-012).
+
+**No directory is selected whole** (PAD-18-002). ``test/architecture/`` and
+``test/metadata/`` hold whole-repo rules (ratchets, spec links, docs and skill
+checks) that read the tree, not an imported name, so they bear on nearly no
+single change, and selecting them on every gate cost minutes each time. The
+local gate covers the change; CI's required run covers every directory in
+full. A changed test file in either directory is still selected, like any
+changed test file. A change to an integration-bearing layer
 (``vultron/core/behaviors/``, ``vultron/adapters/``, …) is gated by its
 importers like any other change, integration-marked ones included
 (ADR-0143). The docker-driven scripts under ``integration_tests/`` are not
@@ -109,10 +117,10 @@ from vultron.metadata.planning.targeted_tests.index import (
     widen_index,
 )
 from vultron.metadata.planning.targeted_tests.selection import (
-    ALWAYS_SELECTED,
     GATE_CEILING,
-    METADATA_TESTS,
+    NO_TEST_GATE,
     branch_overlap,
+    gate_argv,
     overlap,
     pytest_argv,
     select_tests,
@@ -120,11 +128,11 @@ from vultron.metadata.planning.targeted_tests.selection import (
 )
 
 __all__ = [
-    "ALWAYS_SELECTED",
     "GATE_CEILING",
-    "METADATA_TESTS",
+    "NO_TEST_GATE",
     "branch_overlap",
     "build_index",
+    "gate_argv",
     "main",
     "overlap",
     "pytest_argv",
