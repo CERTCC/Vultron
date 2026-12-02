@@ -635,6 +635,58 @@ AddCaseReferenceToCasePattern = ActivityPattern(
     object_=VOtype.CASE_REFERENCE,
     target_=VOtype.VULNERABILITY_CASE,
 )
+# A participant's offer of case content, the act itself (CM-34-001,
+# CM-34-003), and the CASE_MANAGER's answers to it (CM-34-004).
+OfferVulnerabilityItemToCasePattern = ActivityPattern(
+    description=(
+        "A participant offers the CASE_MANAGER a new vulnerability item: an "
+        "OFFER whose object is the ADD of the item, carried in full, with "
+        "the case as the ADD's target (CM-34-001, ADR-0187)."
+    ),
+    activity_=TAtype.OFFER,
+    object_=AddVulnerabilityItemToCasePattern,
+)
+OfferCaseReferenceToCasePattern = ActivityPattern(
+    description=(
+        "A participant offers the CASE_MANAGER a new case reference: an "
+        "OFFER whose object is the ADD of the reference, carried in full, "
+        "with the case as the ADD's target (CM-34-003, ADR-0187)."
+    ),
+    activity_=TAtype.OFFER,
+    object_=AddCaseReferenceToCasePattern,
+)
+AcceptVulnerabilityItemOfferPattern = ActivityPattern(
+    description=(
+        "The CASE_MANAGER admits a participant's vulnerability item offer, "
+        "received on the offering participant's inbox (CM-34-004)."
+    ),
+    activity_=TAtype.ACCEPT,
+    object_=OfferVulnerabilityItemToCasePattern,
+)
+RejectVulnerabilityItemOfferPattern = ActivityPattern(
+    description=(
+        "The CASE_MANAGER declines a participant's vulnerability item offer, "
+        "received on the offering participant's inbox (CM-34-004)."
+    ),
+    activity_=TAtype.REJECT,
+    object_=OfferVulnerabilityItemToCasePattern,
+)
+AcceptCaseReferenceOfferPattern = ActivityPattern(
+    description=(
+        "The CASE_MANAGER admits a participant's case reference offer, "
+        "received on the offering participant's inbox (CM-34-004)."
+    ),
+    activity_=TAtype.ACCEPT,
+    object_=OfferCaseReferenceToCasePattern,
+)
+RejectCaseReferenceOfferPattern = ActivityPattern(
+    description=(
+        "The CASE_MANAGER declines a participant's case reference offer, "
+        "received on the offering participant's inbox (CM-34-004)."
+    ),
+    activity_=TAtype.REJECT,
+    object_=OfferCaseReferenceToCasePattern,
+)
 AddParticipantStatusToParticipantPattern = ActivityPattern(
     description=(
         "A participant status is added to the participant's status history: "

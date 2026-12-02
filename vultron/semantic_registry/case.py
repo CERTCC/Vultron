@@ -54,6 +54,9 @@ from vultron.semantic_registry._occasion import (
     Occasion,
     ProtocolShorthand,
 )
+from vultron.semantic_registry.case_content_offer import (
+    ENTRIES as _CONTENT_OFFER_ENTRIES,
+)
 from vultron.wire.as2.extractor import (
     AcceptCaseProposalPattern,
     AddCaseReferenceToCasePattern,
@@ -373,3 +376,7 @@ ENTRIES: list[SemanticEntry] = [
         page=MessagePage.CASE_MANAGEMENT,
     ),
 ]
+
+# A participant's offers of case content and the CASE_MANAGER's answers
+# (CM-34) follow the CASE_MANAGER's own records of the content they add.
+ENTRIES += _CONTENT_OFFER_ENTRIES

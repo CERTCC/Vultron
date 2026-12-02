@@ -60,7 +60,7 @@ from vultron.adapters.outbox_sealed_body import (
 from vultron.core.models.activity import VultronCreateCaseActivity
 from vultron.core.models.case_naming import CASE_NAMING_ACTIVITY_TYPES
 from vultron.core.models.case_proposal import CaseProposal
-from vultron.core.models.case_reference import CaseReference
+from vultron.core.models.case_reference import CaseReference, CaseReferenceLink
 from vultron.core.models.embargo_consent import EmbargoConsent
 from vultron.core.models.fault_classes import (
     VULTRON_FAILURE_STATUS_ASSERTION_REFUSED,
@@ -114,6 +114,8 @@ _NOT_AN_ACTIVITY = frozenset(
         # The ReceivedActivityLoader half of the port loads; it builds no
         # activity (ADR-0149).
         "load_received_activity",
+        # Reads the record a held content offer proposes; builds nothing.
+        "held_offered_content",
     }
 )
 
@@ -286,6 +288,18 @@ class _World:
         )
         self.deliver(_PEER, rec_id, _ACTOR)
         return rec_id
+
+    def content_offer_id(self) -> str:
+        """The peer's item offer, as the coordinator received it (CM-34)."""
+        offer_id, _ = self.adapter_as(_PEER).offer_vulnerability_item_to_case(
+            item=make(VulnerabilityItem, name="Offered item"),
+            case_id=self.case_id,
+            actor=_PEER,
+            to=[_ACTOR],
+            at=authored_at(),
+        )
+        self.deliver(_PEER, offer_id, _ACTOR)
+        return offer_id
 
     def cp_offer_id(self) -> str:
         cp_id, body = self.adapter.offer_actor_to_case(
@@ -748,6 +762,48 @@ RECIPES: dict[str, Recipe] = {
             cp_offer_id=w.cp_offer_id(),
             actor=_ACTOR,
             to=[_CASE_ACTOR],
+            at=authored_at(),
+        )
+    ),
+    "offer_vulnerability_item_to_case": lambda w: w.adapter_as(
+        _PEER
+    ).offer_vulnerability_item_to_case(
+        item=make(VulnerabilityItem, name="Offered item"),
+        case_id=w.case_id,
+        actor=_PEER,
+        to=[_ACTOR],
+        at=authored_at(),
+    ),
+    "offer_case_reference_to_case": lambda w: w.adapter_as(
+        _PEER
+    ).offer_case_reference_to_case(
+        reference=make(
+            CaseReference,
+            url=CaseReferenceLink(href="https://example.org/advisories/a1"),
+        ),
+        case_id=w.case_id,
+        actor=_PEER,
+        to=[_ACTOR],
+        at=authored_at(),
+    ),
+    "emit_accept_case_content_offer": lambda w: (
+        w.adapter.emit_accept_case_content_offer(
+            offer_id=w.content_offer_id(),
+            case_id=w.case_id,
+            actor=_ACTOR,
+            to=[_PEER],
+            id_=f"{w.case_id}/content-offer-accept",
+            at=authored_at(),
+        )
+    ),
+    "emit_reject_case_content_offer": lambda w: (
+        w.adapter.emit_reject_case_content_offer(
+            offer_id=w.content_offer_id(),
+            case_id=w.case_id,
+            actor=_ACTOR,
+            to=[_PEER],
+            id_=f"{w.case_id}/content-offer-reject",
+            summary="Declined.",
             at=authored_at(),
         )
     ),

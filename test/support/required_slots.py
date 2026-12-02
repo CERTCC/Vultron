@@ -13,10 +13,10 @@
 """Messages that each carry every slot their event requires, and their cuts.
 
 Shared by the tests that pin where a message missing a required slot is
-refused (#6493): one :class:`SlotCase` per slot a received ``execute()``
-used to test for, a builder of each complete message from the production
-factories, and :func:`without_slot`, which cuts the wire field that holds
-the slot (ARCH-10-001, ADR-0032).
+refused (#6493): one :class:`SlotCase` per required slot an event declares,
+a builder of each complete message from the production factories, and
+:func:`without_slot`, which cuts the wire field that holds the slot
+(ARCH-10-001, ADR-0032).
 """
 
 from collections.abc import Callable
@@ -27,8 +27,10 @@ from test.support.future_dates import days_from_now
 from test.support.objects import authored_at, make
 from test.support.received import stamped
 from vultron.core.models.case_ledger import HashChainLedgerRecord
+from vultron.core.models.case_reference import CaseReference, CaseReferenceLink
 from vultron.core.models.events import MessageSemantics
 from vultron.core.models.ledger_position import LedgerPosition
+from vultron.core.models.vulnerability_item import VulnerabilityItem
 from vultron.wire.as2 import factories as F
 from vultron.wire.as2.vocab.base.objects.activities.base import as_Activity
 from vultron.wire.as2.vocab.base.objects.activities.transitive import (
@@ -118,6 +120,24 @@ def _participant_offer() -> as_Offer:
         "https://example.org/actors/slot-recommended",
         target=_case(),
         **_sent(),
+    )
+
+
+def _item() -> VulnerabilityItem:
+    return make(
+        VulnerabilityItem,
+        id_=f"{CASE_ID}/items/slot-item",
+        name="slot item",
+        context=CASE_ID,
+    )
+
+
+def _reference() -> CaseReference:
+    return make(
+        CaseReference,
+        id_=f"{CASE_ID}/references/slot-reference",
+        url=CaseReferenceLink(href="https://example.org/patches/slot"),
+        context=CASE_ID,
     )
 
 
@@ -240,6 +260,16 @@ BUILDERS: dict[str, Callable[[], as_Activity]] = {
             **_answered(),
         )
     ),
+    "Offer(Add(VulnerabilityItem))": lambda: (
+        F.offer_vulnerability_item_to_case_activity(
+            _item(), target=_case(), **_sent()
+        )
+    ),
+    "Offer(Add(CaseReference))": lambda: (
+        F.offer_case_reference_to_case_activity(
+            _reference(), target=_case(), **_sent()
+        )
+    ),
     "Add(CaseLedgerEntry)": lambda: F.add_log_entry_activity(
         _ledger_entry(), **_sent()
     ),
@@ -273,7 +303,8 @@ class SlotCase:
 _S = MessageSemantics
 _OBJ = ("object_",)
 
-#: Every slot one of #6493's 28 removed ``execute()`` checks tested.
+#: Every declared required slot: those #6493's removed ``execute()`` checks
+#: tested, and each one an event has declared since.
 CASES: tuple[SlotCase, ...] = (
     SlotCase(
         "Invite(full case)",
@@ -482,6 +513,19 @@ CASES: tuple[SlotCase, ...] = (
         _S.VALIDATE_REPORT,
         "report_id",
         (("object_", "object_"),),
+    ),
+    # The offered record is the Add's object, and the case the Add's target
+    # (CM-34-001, CM-34-003).
+    *(
+        SlotCase(message, semantics, slot, (("object_", field),))
+        for message, semantics in (
+            (
+                "Offer(Add(VulnerabilityItem))",
+                _S.OFFER_VULNERABILITY_ITEM_TO_CASE,
+            ),
+            ("Offer(Add(CaseReference))", _S.OFFER_CASE_REFERENCE_TO_CASE),
+        )
+        for slot, field in (("record_id", "object_"), ("case_id", "target"))
     ),
     SlotCase(
         "Add(CaseLedgerEntry)",

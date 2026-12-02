@@ -241,6 +241,84 @@ groups:
     notes: Each participant learns of it from the case ledger, so it is addressed to nobody.
     seen_in: []
     example: add_case_reference_to_case
+  - anchor: offer-vulnerability-item-to-case
+    heading: Offer vulnerability item to case
+    when: a Participant proposes a new vulnerability item for a case
+    send: Offer(Add(VulnerabilityItem)[target=VulnerabilityCase])
+    send_to: the CASE_MANAGER
+    sent_by: an active participant
+    semantics: offer_vulnerability_item_to_case
+    status: none
+    description: 'Offers the act itself: an `Add` carrying the new item in full, with the
+      case as the `Add`''s target.'
+    notes: 'The CASE_MANAGER records the offer and decides it: it answers with an `Accept`
+      when it admits the offer and a `Reject` when it declines it. An offer from a sender
+      that is not an active participant is refused, with no answer.'
+    seen_in: []
+    example: offer_vulnerability_item_to_case
+  - anchor: offer-case-reference-to-case
+    heading: Offer case reference to case
+    when: a Participant proposes a new case reference
+    send: Offer(Add(CaseReference)[target=VulnerabilityCase])
+    send_to: the CASE_MANAGER
+    sent_by: an active participant
+    semantics: offer_case_reference_to_case
+    status: none
+    description: 'Offers the act itself: an `Add` carrying the reference object, with its
+      id and its `url` Link, and the case as the `Add`''s target.'
+    notes: 'The CASE_MANAGER records the offer and decides it: it answers with an `Accept`
+      when it admits the offer and a `Reject` when it declines it. An offer from a sender
+      that is not an active participant is refused, with no answer.'
+    seen_in: []
+    example: offer_case_reference_to_case
+  - anchor: accept-vulnerability-item-offer
+    heading: Accept vulnerability item offer
+    when: the CASE_MANAGER admits a participant's vulnerability item offer
+    send: Accept(Offer(Add(VulnerabilityItem)[target=VulnerabilityCase]))
+    send_to: a participant
+    sent_by: the CASE_MANAGER
+    semantics: accept_vulnerability_item_offer
+    status: none
+    description: Admits the offer, with `inReplyTo` naming it. The item joins the case as
+      the CASE_MANAGER's own `Add` entry, after the offer's entry.
+    seen_in: []
+    example: accept_vulnerability_item_offer
+  - anchor: reject-vulnerability-item-offer
+    heading: Reject vulnerability item offer
+    when: the CASE_MANAGER declines a participant's vulnerability item offer
+    send: Reject(Offer(Add(VulnerabilityItem)[target=VulnerabilityCase]))
+    send_to: a participant
+    sent_by: the CASE_MANAGER
+    semantics: reject_vulnerability_item_offer
+    status: none
+    description: Declines the offer, with `inReplyTo` naming it and the reason in `summary`.
+      The case is not changed.
+    seen_in: []
+    example: reject_vulnerability_item_offer
+  - anchor: accept-case-reference-offer
+    heading: Accept case reference offer
+    when: the CASE_MANAGER admits a participant's case reference offer
+    send: Accept(Offer(Add(CaseReference)[target=VulnerabilityCase]))
+    send_to: a participant
+    sent_by: the CASE_MANAGER
+    semantics: accept_case_reference_offer
+    status: none
+    description: Admits the offer, with `inReplyTo` naming it. The reference joins the case
+      as the CASE_MANAGER's own `Add` entry, after the offer's entry.
+    seen_in: []
+    example: accept_case_reference_offer
+  - anchor: reject-case-reference-offer
+    heading: Reject case reference offer
+    when: the CASE_MANAGER declines a participant's case reference offer
+    send: Reject(Offer(Add(CaseReference)[target=VulnerabilityCase]))
+    send_to: a participant
+    sent_by: the CASE_MANAGER
+    semantics: reject_case_reference_offer
+    status: none
+    description: Declines the offer, with `inReplyTo` naming it and the reason in `summary`.
+      The case is not changed.
+    seen_in: []
+    example: reject_case_reference_offer
   - anchor: offer-case-participant-role
     heading: Offer case participant role
     when: the Case Owner offers a CVD role on the case to another participant

@@ -39,6 +39,12 @@ from .add_object import SvcAddObjectToCaseUseCase
 from .add_on_behalf_status import SvcAddOnBehalfStatusUseCase
 from .add_participant_status import SvcAddParticipantStatusUseCase
 from .add_report import SvcAddReportToCaseUseCase
+from .content_offer import (
+    SvcAcceptCaseContentOfferUseCase,
+    SvcOfferCaseReferenceToCaseUseCase,
+    SvcOfferVulnerabilityItemToCaseUseCase,
+    SvcRejectCaseContentOfferUseCase,
+)
 from .create import SvcCreateCaseUseCase
 from .defer import SvcDeferCaseUseCase
 from .engage import SvcEngageCaseUseCase
@@ -50,6 +56,10 @@ from .participant_move import (
 from .set_stub_summary import SvcSetStubSummaryUseCase
 
 __all__ = [
+    "SvcAcceptCaseContentOfferUseCase",
+    "SvcOfferCaseReferenceToCaseUseCase",
+    "SvcOfferVulnerabilityItemToCaseUseCase",
+    "SvcRejectCaseContentOfferUseCase",
     "AddObjectToCaseTriggerRequest",
     "AddOnBehalfStatusTriggerRequest",
     "AddParticipantStatusTriggerRequest",

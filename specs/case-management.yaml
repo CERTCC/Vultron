@@ -12576,14 +12576,17 @@ groups:
     priority: MUST
     kind: protocol
     statement: >-
-      The CASE_MANAGER MUST decline an item or reference offer from a sender that is
-      not an active participant of the case.
+      The CASE_MANAGER MUST refuse an item or reference offer from a sender that is
+      not an active participant of the case, recording nothing and sending no answer.
     rationale: >-
       Only the case's active participants may make claims about it, as with their other
-      assertions (ADR-0187).
+      assertions (ADR-0187), so the sender guard refuses such an offer as it refuses an
+      `Add(Note)` from the same sender (HP-01-006, CLP-05-006). A refused offer is
+      neither admitted nor declined, so it takes no `Accept` or `Reject` (CM-34-004).
     verification: >-
       A test marked `CM-34-009` delivers each offer from an actor that is not an active
-      participant and asserts a `Reject` and an unchanged case.
+      participant and asserts `REFUSED`, no ledger entry, no answer and an unchanged
+      case.
     adr:
     - ADR-0187
     stories:

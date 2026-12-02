@@ -1,3 +1,11 @@
+from vultron.core.use_cases.received.case.content_offer import (
+    AcceptCaseReferenceOfferReceivedUseCase,
+    AcceptVulnerabilityItemOfferReceivedUseCase,
+    OfferCaseReferenceToCaseReceivedUseCase,
+    OfferVulnerabilityItemToCaseReceivedUseCase,
+    RejectCaseReferenceOfferReceivedUseCase,
+    RejectVulnerabilityItemOfferReceivedUseCase,
+)
 from vultron.core.use_cases.received.case.create import (
     CreateCaseReceivedUseCase,
 )
@@ -16,4 +24,10 @@ __all__ = [
     "DeferCaseReceivedUseCase",
     "AddReportToCaseReceivedUseCase",
     "CloseCaseReceivedUseCase",
+    "AcceptCaseReferenceOfferReceivedUseCase",
+    "AcceptVulnerabilityItemOfferReceivedUseCase",
+    "OfferCaseReferenceToCaseReceivedUseCase",
+    "OfferVulnerabilityItemToCaseReceivedUseCase",
+    "RejectCaseReferenceOfferReceivedUseCase",
+    "RejectVulnerabilityItemOfferReceivedUseCase",
 ]

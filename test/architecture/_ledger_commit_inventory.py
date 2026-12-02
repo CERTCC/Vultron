@@ -239,7 +239,30 @@ _MODULE_PASS_THROUGH_SEMANTIC_TYPES: dict[str, frozenset[str]] = {
     "vultron.core.behaviors.case.nodes.lifecycle": frozenset(
         {"semantic_type"}
     ),
+    # The CASE_MANAGER's answer to a content offer and the change an
+    # admitted one makes take their types from the offer's kind;
+    # :func:`_content_offer_semantic_types` reads them from the kinds table.
+    "vultron.core.behaviors.case.nodes.content_offer": frozenset(
+        {"self._semantic_type()", "offer.kind.change.value"}
+    ),
 }
+
+
+def _content_offer_semantic_types() -> set[str]:
+    """Every type a content offer's decision commits: answers and changes.
+
+    One table names them per kind (CM-34), so a new kind's types are
+    found without a scan of the nodes that commit them.
+    """
+    from vultron.core.models.case_content_offer import (
+        CASE_CONTENT_OFFER_KINDS,
+    )
+
+    return {
+        value
+        for kind in CASE_CONTENT_OFFER_KINDS.values()
+        for value in (kind.accept.value, kind.reject.value, kind.change.value)
+    }
 
 
 def _constant_value(expr: ast.expr, module: ModuleType) -> str | None:
@@ -472,7 +495,7 @@ def explicit_semantic_types() -> set[str]:
     ):
         module = importlib.import_module(_module_name(path))
         found.update(_semantic_type_keyword_values(path, tree, module))
-    return found
+    return found | _content_offer_semantic_types()
 
 
 @functools.cache
