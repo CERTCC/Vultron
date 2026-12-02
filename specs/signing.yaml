@@ -77,12 +77,12 @@ groups:
     stories:
     - story_2022_089
   - id: SIG-01-004
-    priority: MUST_NOT
+    priority: MUST
     kind: protocol
     statement: >-
-      An activity that embeds an act or an object another actor wrote MUST NOT carry a
-      serialization of a parsed or stored copy of it; it carries it exactly as it was
-      received, its author's `proof` included, or only its id.
+      An activity that embeds an act or an object another actor wrote MUST carry either
+      that act or object exactly as it was received, its author's `proof` included, or
+      only its id, never a copy re-serialized from a parsed or stored record.
     rationale: >-
       A reply asserts "I answered the act you sent", and only the author's own proof on
       the exact JSON shows what the author sent. A proof covers the JSON as sent
@@ -343,10 +343,11 @@ groups:
     priority: MUST
     kind: protocol
     statement: >-
-      A receiver MUST refuse a whole received activity when the `proof` of an act it
-      embeds, at any depth, fails to verify by the key of that act's own `actor`, or
-      when an embedded act of another actor than the one whose proof covers it
-      carries no proof.
+      When a received activity embeds another act, at any depth, a receiver MUST verify
+      the `proof` at every level by the key of that level's own `actor`, and MUST refuse
+      the whole activity when any of them fails, or when an act by another author than
+      the level around it carries no proof. For example, in an `Accept` of an `Invite`,
+      the `Accept` verifies by the invitee's key and the `Invite` by the inviter's.
     rationale: >-
       An embedded act travels exactly as its author sent it (SIG-01-004), so its own
       proof shows its author wrote it, whoever relays it. Without this check a forged
@@ -354,7 +355,8 @@ groups:
       Owner's offer. An embedded act of the actor whose proof already covers it needs no
       proof of its own, since that proof shows the same actor wrote it. A bare id is not
       refused: it is resolved from the receiver's own record or fetched from its
-      origin. The ledger snapshot check (SIG-04-002) is a case of this rule.
+      origin. The ledger snapshot check (SIG-04-002) is a case of this rule. Embedded
+      objects join this check when they carry their own proofs (#6843).
     verification: >-
       `test/adapters/driving/fastapi/test_embedded_act_proofs.py::test_a_forged_embedded_invite_is_refused`
       verifies an `Accept(Invite)` whose `Invite` is signed only by the invitee;
