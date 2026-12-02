@@ -70,7 +70,7 @@ class CheckAutoCaseCreationEnabledNode(py_trees.behaviour.Behaviour):
 
     # Declare the managed logger type so subclass log calls are type-checked
     # against the stdlib logging.Logger API (not py_trees.logging.Logger).
-    logger: logging.Logger  # type: ignore[assignment]
+    logger: logging.Logger
 
     def __init__(
         self,
@@ -78,7 +78,7 @@ class CheckAutoCaseCreationEnabledNode(py_trees.behaviour.Behaviour):
         name: str | None = None,
     ) -> None:
         super().__init__(name=name or self.__class__.__name__)
-        self.logger = node_logger(self)  # type: ignore[assignment]
+        self.logger = node_logger(self)
         self.actor_config = actor_config
 
     def update(self) -> Status:

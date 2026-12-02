@@ -114,7 +114,7 @@ class PendingObjectFetch(CoreRecord):
     naming the object fetches it afresh.
     """
 
-    type_: Literal["PendingObjectFetch"] = Field(  # type: ignore[assignment]
+    type_: Literal["PendingObjectFetch"] = Field(
         default="PendingObjectFetch",
         validation_alias="type",
         serialization_alias="type",

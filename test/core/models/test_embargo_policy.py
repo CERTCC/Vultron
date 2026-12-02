@@ -72,11 +72,11 @@ class TestCoreEmbargoPolicyCreation:
 
     def test_missing_attributed_to_raises(self) -> None:
         with pytest.raises(ValidationError):
-            make(EmbargoPolicy, preferred_duration=_P90D)  # type: ignore[call-arg]
+            make(EmbargoPolicy, preferred_duration=_P90D)
 
     def test_missing_preferred_duration_raises(self) -> None:
         with pytest.raises(ValidationError):
-            make(EmbargoPolicy, attributed_to=ACTOR_ID)  # type: ignore[call-arg]
+            make(EmbargoPolicy, attributed_to=ACTOR_ID)
 
     def test_empty_attributed_to_raises(self) -> None:
         with pytest.raises(ValidationError):

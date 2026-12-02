@@ -59,9 +59,7 @@ PROPOSAL_ID = f"{CASE_ID}/proposals/the-proposal"
 
 
 def _declining_bundle() -> EmbargoCallOutBundle:
-    return EmbargoCallOutBundle(
-        evaluate_embargo_proposal_factory=call_out_no  # type: ignore[arg-type]
-    )
+    return EmbargoCallOutBundle(evaluate_embargo_proposal_factory=call_out_no)
 
 
 def _seed(

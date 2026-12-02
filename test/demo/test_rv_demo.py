@@ -2595,7 +2595,7 @@ class TestDeliveryIsolation:
         router.register(config_base_url, vendor_isolated.client)
 
         previous_emitter = get_default_emitter()
-        configure_default_emitter(router)  # type: ignore[arg-type]
+        configure_default_emitter(router)
 
         with reporter_isolated.client as reporter_tc:
             with vendor_isolated.client as vendor_tc:
@@ -2606,7 +2606,7 @@ class TestDeliveryIsolation:
                     vendor_tc,
                 )
 
-        configure_default_emitter(previous_emitter)  # type: ignore[arg-type]
+        configure_default_emitter(previous_emitter)
         reporter_isolated.close()
         vendor_isolated.close()
         mp.undo()

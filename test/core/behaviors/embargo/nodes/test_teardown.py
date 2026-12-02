@@ -744,7 +744,7 @@ def _copy_node(
     node.trigger_activity_factory = MagicMock()
     node.activity = type("Carrier", (), {"log_entry": entry})()
     # Ticked by hand, outside a tree run: the act's instant is stated here.
-    node._require_act_instant = authored_at  # type: ignore[method-assign]
+    node._require_act_instant = authored_at
     return node
 
 

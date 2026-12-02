@@ -125,14 +125,14 @@ def two_app_setup() -> Iterator[
     router.register(owner_config.server.base_url.rstrip("/"), owner_iso.client)
 
     previous_emitter = get_default_emitter()
-    configure_default_emitter(router)  # type: ignore[arg-type]
+    configure_default_emitter(router)
 
     with app_config_scope(owner_config):
         with owner_iso.client as owner_tc:
             with reporter_iso.client as reporter_tc:
                 yield (owner_iso, reporter_iso, owner_tc, reporter_tc)
 
-    configure_default_emitter(previous_emitter)  # type: ignore[arg-type]
+    configure_default_emitter(previous_emitter)
     owner_iso.close()
     reporter_iso.close()
 

@@ -195,13 +195,13 @@ def test_validate_roles_empty() -> None:
 
 def test_validate_roles_none_returns_empty() -> None:
     """validate_roles returns [] for None (field omitted)."""
-    assert validate_roles(None) == []  # type: ignore[arg-type]
+    assert validate_roles(None) == []
 
 
 def test_validate_roles_non_list_raises() -> None:
     """validate_roles raises ValueError for non-list, non-None input."""
     with pytest.raises(ValueError, match="must be a list"):
-        validate_roles("reporter")  # type: ignore[arg-type]
+        validate_roles("reporter")
 
 
 def test_validate_roles_invalid_value() -> None:

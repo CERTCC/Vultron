@@ -82,49 +82,49 @@ class EmbargoCallOutBundle(CallOutBundle):
     """
 
     exit_embargo_when_deployed_factory: CallOutBackendFactory = field(
-        default=always_fail_as(ExitEmbargoWhenDeployedCapability)  # type: ignore[assignment]
+        default=always_fail_as(ExitEmbargoWhenDeployedCapability)
     )
     exit_embargo_when_fix_ready_factory: CallOutBackendFactory = field(
-        default=always_fail_as(ExitEmbargoWhenFixReadyCapability)  # type: ignore[assignment]
+        default=always_fail_as(ExitEmbargoWhenFixReadyCapability)
     )
     exit_embargo_for_other_reason_factory: CallOutBackendFactory = field(
-        default=always_fail_as(ExitEmbargoForOtherReasonCapability)  # type: ignore[assignment]
+        default=always_fail_as(ExitEmbargoForOtherReasonCapability)
     )
     stop_proposing_embargo_factory: CallOutBackendFactory = field(
-        default=always_fail_as(StopProposingEmbargoCapability)  # type: ignore[assignment]
+        default=always_fail_as(StopProposingEmbargoCapability)
     )
     select_embargo_offer_terms_factory: CallOutBackendFactory = field(
-        default=always_succeed_as(SelectEmbargoOfferTermsCapability)  # type: ignore[assignment]
+        default=always_succeed_as(SelectEmbargoOfferTermsCapability)
     )
     want_to_propose_embargo_factory: CallOutBackendFactory = field(
-        default=always_succeed_as(WantToProposeEmbargoCapability)  # type: ignore[assignment]
+        default=always_succeed_as(WantToProposeEmbargoCapability)
     )
     willing_to_counter_factory: CallOutBackendFactory = field(
-        default=always_fail_as(WillingToCounterEmbargoProposalCapability)  # type: ignore[assignment]
+        default=always_fail_as(WillingToCounterEmbargoProposalCapability)
     )
     reason_to_propose_when_deployed_factory: CallOutBackendFactory = field(
-        default=always_fail_as(ReasonToProposeEmbargoWhenDeployedCapability)  # type: ignore[assignment]
+        default=always_fail_as(ReasonToProposeEmbargoWhenDeployedCapability)
     )
     evaluate_embargo_proposal_factory: CallOutBackendFactory = field(
-        default=always_succeed_as(EvaluateEmbargoProposalCapability)  # type: ignore[assignment]
+        default=always_succeed_as(EvaluateEmbargoProposalCapability)
     )
     current_embargo_acceptable_factory: CallOutBackendFactory = field(
-        default=always_succeed_as(CurrentEmbargoAcceptableCapability)  # type: ignore[assignment]
+        default=always_succeed_as(CurrentEmbargoAcceptableCapability)
     )
     on_embargo_exit_factory: CallOutBackendFactory = field(
-        default=always_succeed_as(OnEmbargoExitCapability)  # type: ignore[assignment]
+        default=always_succeed_as(OnEmbargoExitCapability)
     )
     on_embargo_accept_factory: CallOutBackendFactory = field(
-        default=always_succeed_as(OnEmbargoAcceptCapability)  # type: ignore[assignment]
+        default=always_succeed_as(OnEmbargoAcceptCapability)
     )
     on_embargo_reject_factory: CallOutBackendFactory = field(
-        default=always_succeed_as(OnEmbargoRejectCapability)  # type: ignore[assignment]
+        default=always_succeed_as(OnEmbargoRejectCapability)
     )
     embargo_exit_policy_guard_factory: CallOutBackendFactory = field(
-        default=always_succeed_as(EmbargoExitPolicyGuardCapability)  # type: ignore[assignment]
+        default=always_succeed_as(EmbargoExitPolicyGuardCapability)
     )
     embargo_exit_override_factory: CallOutBackendFactory = field(
-        default=always_fail_as(EmbargoExitOverrideCapability)  # type: ignore[assignment]
+        default=always_fail_as(EmbargoExitOverrideCapability)
     )
 
 

@@ -51,7 +51,7 @@ class InviteResendRecord(CoreRecord):
         last_resent_at: When the last resend was queued.
     """
 
-    type_: Literal["InviteResendRecord"] = Field(  # type: ignore[assignment]
+    type_: Literal["InviteResendRecord"] = Field(
         default="InviteResendRecord",
         validation_alias="type",
         serialization_alias="type",

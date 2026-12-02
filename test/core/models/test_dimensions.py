@@ -71,19 +71,19 @@ class TestEmDimension:
         """``EmDimension`` is frozen: assigning to .state raises (SDO-03-010)."""
         d = EmDimension(state=EM.NONE)
         with pytest.raises(ValidationError):
-            d.state = EM.ACTIVE  # type: ignore[misc]
+            d.state = EM.ACTIVE
 
     def test_status_em_assignment_raises(self) -> None:
         """``CaseStatus.em`` is a frozen field: reassignment raises (SDO-03-010)."""
         status = make(CaseStatus, context="urn:case:1")
         with pytest.raises(ValidationError):
-            status.em = EmDimension(state=EM.ACTIVE)  # type: ignore[misc]
+            status.em = EmDimension(state=EM.ACTIVE)
 
     def test_status_em_state_assignment_raises(self) -> None:
         """Writing to ``status.em.state`` raises because EmDimension is frozen."""
         status = make(CaseStatus, context="urn:case:1")
         with pytest.raises(ValidationError):
-            status.em.state = EM.ACTIVE  # type: ignore[misc]
+            status.em.state = EM.ACTIVE
 
     @pytest.mark.parametrize(
         ("flat", "value"), [("em_state", EM.ACTIVE), ("pxa_state", CS_pxa.PXA)]

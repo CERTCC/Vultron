@@ -795,7 +795,7 @@ class TestProposeEmbargoLifecycleNodeOnBehalfOfAProposer:
             case_id=case.id_, embargo_id=revision_id, result_out={}
         )
         node.datalayer = dl
-        dl.read = counting_read  # type: ignore[method-assign]
+        dl.read = counting_read
         node._register_step()
         node._proposed_embargo()
         assert reads == [revision_id]

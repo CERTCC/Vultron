@@ -93,7 +93,7 @@ class Completion(BaseModel):
             raise ValueError("; ".join(problems))
         return self
 
-    @computed_field  # type: ignore[prop-decorator]
+    @computed_field
     @property
     def score(self) -> Fraction:
         """The history's desiderata score (:func:`.history_score`)."""
@@ -176,7 +176,7 @@ class SequenceScore(BaseModel):
         """Whether the prefix already holds all six case-state events."""
         return len(self.prefix) == len(CS_EVENTS)
 
-    @computed_field  # type: ignore[prop-decorator]
+    @computed_field
     @property
     def expected(self) -> Fraction:
         """The score expected if the case went on by chance from here."""
@@ -184,13 +184,13 @@ class SequenceScore(BaseModel):
             (c.probability * c.score for c in self.completions), Fraction(0)
         )
 
-    @computed_field  # type: ignore[prop-decorator]
+    @computed_field
     @property
     def best(self) -> Fraction:
         """The highest score the case can still reach."""
         return max(c.score for c in self.completions)
 
-    @computed_field  # type: ignore[prop-decorator]
+    @computed_field
     @property
     def worst(self) -> Fraction:
         """The lowest score the case can still reach."""
@@ -234,7 +234,7 @@ class TermScore(BaseModel):
             raise ValueError("; ".join(problems))
         return self
 
-    @computed_field  # type: ignore[prop-decorator]
+    @computed_field
     @property
     def expected(self) -> Fraction:
         """What the term is expected to add, if the case goes on by chance."""
@@ -290,7 +290,7 @@ class WalkScore(BaseModel):
             raise ValueError("; ".join(problems))
         return self
 
-    @computed_field  # type: ignore[prop-decorator]
+    @computed_field
     @property
     def expected(self) -> Fraction:
         """The score expected if the case went on by chance from here."""
@@ -392,7 +392,7 @@ class VendorScore(BaseModel):
     score: SequenceScore
     extended: ExtendedScore | UnscoredScope
 
-    @computed_field  # type: ignore[prop-decorator]
+    @computed_field
     @property
     def end(self) -> PartScore | None:
         """The end part: the original twelve and report handling;
@@ -401,7 +401,7 @@ class VendorScore(BaseModel):
             return None
         return PartScore.of((self.score, self.extended.end))
 
-    @computed_field  # type: ignore[prop-decorator]
+    @computed_field
     @property
     def embargo(self) -> PartScore | None:
         """The embargo part; ``None`` with the extended desiderata
@@ -410,7 +410,7 @@ class VendorScore(BaseModel):
             return None
         return PartScore.of((self.extended.embargo,))
 
-    @computed_field  # type: ignore[prop-decorator]
+    @computed_field
     @property
     def total(self) -> PartScore | None:
         """Both parts added up; ``None`` with the extended desiderata

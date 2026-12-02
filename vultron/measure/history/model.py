@@ -208,7 +208,7 @@ class CaseEvent(BaseModel):
         "committed_at", "claimed_at", "deadline", "rsvp_deadline"
     )
 
-    @computed_field  # type: ignore[prop-decorator]
+    @computed_field
     @property
     def scope(self) -> EventScope:
         """Whether the event belongs to the case or to :attr:`participant`."""

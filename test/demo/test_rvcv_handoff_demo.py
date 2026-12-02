@@ -1534,7 +1534,7 @@ def _otc_ownership_transferred(
         )
 
         previous_emitter = get_default_emitter()
-        configure_default_emitter(router)  # type: ignore[arg-type]
+        configure_default_emitter(router)
 
         try:
             with (
@@ -1665,7 +1665,7 @@ def _otc_ownership_transferred(
 
                 yield reporter_iso
         finally:
-            configure_default_emitter(previous_emitter)  # type: ignore[arg-type]
+            configure_default_emitter(previous_emitter)
             vendor_iso.close()
             coordinator_iso.close()
             reporter_iso.close()

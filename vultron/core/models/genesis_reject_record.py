@@ -54,7 +54,7 @@ class GenesisRejectRecord(CoreRecord):
             the case.
     """
 
-    type_: Literal["GenesisRejectRecord"] = Field(  # type: ignore[assignment]
+    type_: Literal["GenesisRejectRecord"] = Field(
         default="GenesisRejectRecord",
         validation_alias="type",
         serialization_alias="type",

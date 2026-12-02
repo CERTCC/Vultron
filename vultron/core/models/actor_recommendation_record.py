@@ -51,7 +51,7 @@ class ActorRecommendationRecord(CoreRecord):
             the actor the owner's decision is reported back to.
     """
 
-    type_: Literal["ActorRecommendationRecord"] = Field(  # type: ignore[assignment]
+    type_: Literal["ActorRecommendationRecord"] = Field(
         default="ActorRecommendationRecord",
         validation_alias="type",
         serialization_alias="type",

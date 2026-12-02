@@ -58,7 +58,7 @@ class DataLayerCondition(py_trees.behaviour.Behaviour):
 
     # Declare the managed logger type so subclass log calls are type-checked
     # against the stdlib logging.Logger API (not py_trees.logging.Logger).
-    logger: logging.Logger  # type: ignore[assignment]
+    logger: logging.Logger
 
     def __init__(self, name: str) -> None:
         """
@@ -71,7 +71,7 @@ class DataLayerCondition(py_trees.behaviour.Behaviour):
         # py_trees creates self.logger = logging.Logger(name) with parent=None,
         # so messages are silently dropped.  Replace with a proper managed logger
         # so BT node log messages propagate through the standard logging hierarchy.
-        self.logger = node_logger(self)  # type: ignore[assignment]
+        self.logger = node_logger(self)
         self.datalayer: CasePersistence | None = None
         self.actor_id: str | None = None
         self.wire_render_port: WireRenderPort | None = None
@@ -162,7 +162,7 @@ class DataLayerAction(py_trees.behaviour.Behaviour):
 
     # Declare the managed logger type so subclass log calls are type-checked
     # against the stdlib logging.Logger API (not py_trees.logging.Logger).
-    logger: logging.Logger  # type: ignore[assignment]
+    logger: logging.Logger
 
     def __init__(self, name: str) -> None:
         """
@@ -175,7 +175,7 @@ class DataLayerAction(py_trees.behaviour.Behaviour):
         # py_trees creates self.logger = logging.Logger(name) with parent=None,
         # so messages are silently dropped.  Replace with a proper managed logger
         # so BT node log messages propagate through the standard logging hierarchy.
-        self.logger = node_logger(self)  # type: ignore[assignment]
+        self.logger = node_logger(self)
         self.datalayer: CasePersistence | None = None
         self.actor_id: str | None = None
         self.trigger_activity_factory: TriggerActivityPort | None = None

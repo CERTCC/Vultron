@@ -130,13 +130,13 @@ def participant_setup() -> Iterator[tuple[IsolatedActorApp, TestClient]]:
         participant_isolated.app, [_DIRECT_OWNER_ACTOR_ID]
     )
     previous_emitter = get_default_emitter()
-    configure_default_emitter(router)  # type: ignore[arg-type]
+    configure_default_emitter(router)
     with (
         app_config_scope(participant_config),
         participant_isolated.client as participant_tc,
     ):
         yield participant_isolated, participant_tc
-    configure_default_emitter(previous_emitter)  # type: ignore[arg-type]
+    configure_default_emitter(previous_emitter)
     participant_isolated.close()
 
 
@@ -192,7 +192,7 @@ def two_app_setup() -> Iterator[
     # trigger endpoints use the router instead of HttpDeliveryAdapter (real
     # HTTP with retry backoff).
     previous_emitter = get_default_emitter()
-    configure_default_emitter(router)  # type: ignore[arg-type]
+    configure_default_emitter(router)
 
     with app_config_scope(owner_config):
         with owner_iso.client as owner_tc:
@@ -200,7 +200,7 @@ def two_app_setup() -> Iterator[
                 yield owner_iso, participant_iso, owner_tc, participant_tc
 
     # Restore previous emitter to avoid polluting other tests.
-    configure_default_emitter(previous_emitter)  # type: ignore[arg-type]
+    configure_default_emitter(previous_emitter)
     owner_iso.close()
     participant_iso.close()
 

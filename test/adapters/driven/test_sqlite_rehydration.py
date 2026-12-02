@@ -89,7 +89,7 @@ def test_activity_nested_object_retrievable_separately_after_dehydration(
 
     retrieved_report = dl.read(report.id_)
     assert retrieved_report is not None
-    assert retrieved_report.id_ == report.id_  # type: ignore[union-attr]
+    assert retrieved_report.id_ == report.id_
 
 
 def test_reading_activity_back_yields_expanded_nested_object(

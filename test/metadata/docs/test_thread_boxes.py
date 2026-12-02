@@ -16,7 +16,7 @@ import dataclasses
 import re
 from pathlib import Path
 
-import markdown  # type: ignore[import-untyped]  # Python-Markdown ships no stubs
+import markdown  # Python-Markdown ships no stubs
 import pytest
 
 from test.metadata.docs._thread_tree import member, page, start_page, tree

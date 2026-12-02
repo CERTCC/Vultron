@@ -54,7 +54,7 @@ class VultronReplicationState(CoreRecord):
     Spec: SYNC-04-001, SYNC-04-002; the embargo pause is CM-10-005/006.
     """
 
-    type_: Literal["ReplicationState"] = Field(  # type: ignore[assignment]
+    type_: Literal["ReplicationState"] = Field(
         default="ReplicationState",
         validation_alias="type",
         serialization_alias="type",

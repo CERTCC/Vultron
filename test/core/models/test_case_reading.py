@@ -141,7 +141,7 @@ def test_every_problem_is_reported_at_once() -> None:
 def test_a_reading_is_frozen() -> None:
     reading = _reading()
     with pytest.raises(ValidationError):
-        reading.inferences = ()  # type: ignore[misc]
+        reading.inferences = ()
 
 
 @pytest.mark.spec("CRD-02-003")

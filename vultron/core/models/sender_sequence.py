@@ -116,7 +116,7 @@ class SenderSequenceCounter(_PerSenderCaseKey, CoreRecord):
         last_used: The last number it used; 0 before its first.
     """
 
-    type_: Literal["SenderSequenceCounter"] = Field(  # type: ignore[assignment]
+    type_: Literal["SenderSequenceCounter"] = Field(
         default="SenderSequenceCounter",
         validation_alias="type",
         serialization_alias="type",
@@ -172,7 +172,7 @@ class SenderSequenceOrder(_PerSenderCaseKey, CoreRecord):
         held: The activities held past a gap, in number order (SYNC-21-010).
     """
 
-    type_: Literal["SenderSequenceOrder"] = Field(  # type: ignore[assignment]
+    type_: Literal["SenderSequenceOrder"] = Field(
         default="SenderSequenceOrder",
         validation_alias="type",
         serialization_alias="type",

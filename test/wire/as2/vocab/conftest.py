@@ -41,7 +41,7 @@ class _StraddlingClock(datetime):
     reads = 0
 
     @classmethod
-    def now(cls, tz=None) -> datetime:  # type: ignore[override]
+    def now(cls, tz=None) -> datetime:
         moment = STRADDLE_START + timedelta(milliseconds=cls.reads)
         cls.reads += 1
         return moment if tz is None else moment.astimezone(tz)

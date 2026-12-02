@@ -113,7 +113,7 @@ def _entry(
 def test_occasion_is_frozen() -> None:
     occasion = _occasion()
     with pytest.raises(ValidationError, match="frozen"):
-        occasion.when = "something else"  # type: ignore[misc]
+        occasion.when = "something else"
 
 
 @pytest.mark.spec("MSM-08-001")

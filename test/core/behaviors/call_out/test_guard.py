@@ -290,7 +290,7 @@ def test_no_answer_is_a_protocol_failure_not_internal(
             id="no-refusal-field-replaces-the-reason",
         ),
         pytest.param(
-            CallOutAnswer.model_construct(verdict="maybe"),  # type: ignore[arg-type]
+            CallOutAnswer.model_construct(verdict="maybe"),
             id="verdict-outside-the-three",
         ),
     ],
@@ -333,7 +333,7 @@ def test_simulated_refusal_carries_zero_valued_refusal_fields() -> None:
 @pytest.mark.spec("BT-18-036")
 def test_seam_rejects_a_value_that_is_not_an_answer() -> None:
     class _NotAnAnswer(CallOutBackend):
-        def answer(self) -> Status:  # type: ignore[override]
+        def answer(self) -> Status:
             return Status.SUCCESS
 
     with pytest.raises(CallOutContractError):
@@ -410,7 +410,7 @@ def test_answering_factory_is_guarded_by_a_bundle() -> None:
     )
 
     bundle = CaseProposalCallOutBundle(
-        evaluate_proposal_factory=answering(CallOutAnswer.no("closed")),  # type: ignore[arg-type]
+        evaluate_proposal_factory=answering(CallOutAnswer.no("closed")),
     )
     node = bundle.evaluate_proposal_factory("EvaluateCaseProposal")
     node.tick_once()

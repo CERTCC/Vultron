@@ -577,7 +577,7 @@ class TestWireTypeValues:
         with patch.dict(WIRE_TYPE_MAP), patch.dict(VOCABULARY):
 
             class as_DefaultlessWidget(as_Object):
-                type_: Literal["DefaultlessWidget"] = Field(  # type: ignore[assignment]
+                type_: Literal["DefaultlessWidget"] = Field(
                     ..., validation_alias="type", serialization_alias="type"
                 )
 

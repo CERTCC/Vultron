@@ -265,7 +265,7 @@ class TestEmitCaseStatusUpdateNode:
         expected: CS_pxa,
     ) -> None:
         """The committed CaseStatus adds the reported latches, clearing none."""
-        case.case_statuses.append(  # type: ignore[arg-type]
+        case.case_statuses.append(
             make(
                 as_CaseStatus,
                 context=CASE_ID,

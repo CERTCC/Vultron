@@ -61,8 +61,8 @@ _always_succeed_factory = call_out_yes
 
 
 _ALWAYS_SUCCEED_BUNDLE = ValidationCallOutBundle(
-    credibility_factory=_always_succeed_factory,  # type: ignore[arg-type]
-    validity_factory=_always_succeed_factory,  # type: ignore[arg-type]
+    credibility_factory=_always_succeed_factory,
+    validity_factory=_always_succeed_factory,
 )
 
 
@@ -1006,7 +1006,7 @@ def test_validate_tree_custom_credibility_factory_used(
 
         return _Marker(name="CustomCredibility")
 
-    bundle = ValidationCallOutBundle(credibility_factory=custom_factory)  # type: ignore[arg-type]
+    bundle = ValidationCallOutBundle(credibility_factory=custom_factory)
     tree = create_validate_report_tree(
         report_id=report.id_,
         offer_id=offer.id_,
@@ -1031,7 +1031,7 @@ def test_validate_tree_custom_validity_factory_used(
 
         return _Marker(name="CustomValidity")
 
-    bundle = ValidationCallOutBundle(validity_factory=custom_factory)  # type: ignore[arg-type]
+    bundle = ValidationCallOutBundle(validity_factory=custom_factory)
     tree = create_validate_report_tree(
         report_id=report.id_,
         offer_id=offer.id_,
@@ -1059,7 +1059,7 @@ def test_validate_tree_gather_info_factory_signature_accepted(
 
         return _Marker(name="CustomGather")
 
-    bundle = ValidationCallOutBundle(gather_info_factory=gather_factory)  # type: ignore[arg-type]
+    bundle = ValidationCallOutBundle(gather_info_factory=gather_factory)
     tree = create_validate_report_tree(
         report_id=report.id_,
         offer_id=offer.id_,

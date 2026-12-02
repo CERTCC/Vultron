@@ -419,7 +419,7 @@ def test_factory_field_is_wired(
 
         return _Marker(name=name)
 
-    bundle = EmbargoCallOutBundle(**{field: custom_factory})  # type: ignore[arg-type]
+    bundle = EmbargoCallOutBundle(**{field: custom_factory})
     tree = create_terminate_active_embargo_tree(
         case_id=CASE_ID, result_out=_make_result_out(), call_out=bundle
     )

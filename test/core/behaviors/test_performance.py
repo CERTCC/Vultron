@@ -63,8 +63,8 @@ def _make_always_succeed_bundle() -> ValidationCallOutBundle:
     from vultron.demo.fuzzer.bundles.validation import ValidationCallOutBundle
 
     return ValidationCallOutBundle(
-        credibility_factory=_always_succeed_factory,  # type: ignore[arg-type]
-        validity_factory=_always_succeed_factory,  # type: ignore[arg-type]
+        credibility_factory=_always_succeed_factory,
+        validity_factory=_always_succeed_factory,
     )
 
 

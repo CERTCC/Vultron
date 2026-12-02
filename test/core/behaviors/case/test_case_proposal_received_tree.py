@@ -2969,7 +2969,7 @@ class TestADR0041GenesisCommitFailure:
         node._case_id_bb = case.id_
         node._create_activity_id_bb = _CREATE_ID
         # Updated by hand, outside a tree run: the act's instant is stated here.
-        node._require_act_instant = authored_at  # type: ignore[method-assign]
+        node._require_act_instant = authored_at
 
         assert node.update() == Status.FAILURE
         assert missing in node.feedback_message

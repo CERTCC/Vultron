@@ -247,7 +247,7 @@ def test_page_hook_writes_the_publish_date_into_every_slot(
 def test_page_hook_runs_before_the_print_page_copies_the_html() -> None:
     """MkDocs orders the event by priority; print-site's runs at the default."""
     from mkdocs.plugins import PluginCollection
-    from mkdocs_print_site_plugin.plugin import (  # type: ignore[import-untyped]  # ships no stubs
+    from mkdocs_print_site_plugin.plugin import (  # ships no stubs
         PrintSitePlugin,
     )
 

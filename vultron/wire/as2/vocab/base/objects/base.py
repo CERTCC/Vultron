@@ -18,7 +18,7 @@ from collections.abc import Sequence
 from datetime import datetime, timedelta
 from typing import Any, TypeAlias, cast
 
-import isodate  # type: ignore[import-untyped]
+import isodate
 from pydantic import ConfigDict, Field, field_serializer, field_validator
 
 from vultron.core.models._helpers import as_utc, format_timestamp

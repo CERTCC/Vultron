@@ -569,7 +569,7 @@ def test_core_object_strips_computed_field_input(
         type_: Literal["_Derived"] = "_Derived"
         is_sealed_now: bool = False
 
-        @computed_field  # type: ignore[misc]
+        @computed_field
         @property
         def is_unsealed(self) -> bool:
             return not self.is_sealed_now
@@ -613,7 +613,7 @@ def test_computed_field_with_a_field_serializer_is_refused(
             type_: Literal["_Counted"] = "_Counted"
             items: list[str] = []
 
-            @computed_field  # type: ignore[prop-decorator]
+            @computed_field
             @property
             def item_count(self) -> int:
                 return len(self.items)

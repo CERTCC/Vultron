@@ -399,7 +399,7 @@ def _path_bundle(
     """DETERMINISTIC bundle whose eligibility backend returns *eligibility_status*."""
     return dataclasses.replace(
         ASSIGN_CVE_ID_DETERMINISTIC,
-        evaluate_cve_eligibility_factory=_marker_factory(  # type: ignore[arg-type]
+        evaluate_cve_eligibility_factory=_marker_factory(
             "EvaluateCveEligibility", eligibility_status
         ),
     )
@@ -538,7 +538,7 @@ def test_each_factory_is_injectable(
         called["called"] = True
         return _marker_factory(expected_label)(name)
 
-    bundle = AssignCveIdCallOutBundle(**{field_name: custom_factory})  # type: ignore[arg-type]
+    bundle = AssignCveIdCallOutBundle(**{field_name: custom_factory})
     tree = create_assign_cve_id_tree(case_id=CASE_ID, call_out=bundle)
     assert called["called"], f"factory {field_name!r} was not called"
     assert expected_label in _collect_all_names(tree), (

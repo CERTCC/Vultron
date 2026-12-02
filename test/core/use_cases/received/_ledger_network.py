@@ -235,7 +235,7 @@ class LedgerNetwork:
                 self._seed = self._case_file_records(manager_dl)
             return save(obj, *args, **kwargs)
 
-        manager_dl.save = _save  # type: ignore[method-assign]
+        manager_dl.save = _save
 
     def reopen(self, actor: str) -> SqliteDataLayer:
         """Replace *actor*'s DataLayer with a fresh instance on the same store.

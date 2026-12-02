@@ -501,7 +501,7 @@ def client() -> Iterator[TestClient]:
                 router.register(cfg_netloc_base, test_client)
 
         previous_emitter = get_default_emitter()
-        configure_default_emitter(router)  # type: ignore[arg-type]
+        configure_default_emitter(router)
 
         # Tell the serving app which node it is. These tests address actors as
         # `{TestClient base}/api/v2/actors/{slug}` — TestClient's base_url, not
@@ -527,7 +527,7 @@ def client() -> Iterator[TestClient]:
         try:
             yield test_client
         finally:
-            configure_default_emitter(previous_emitter)  # type: ignore[arg-type]
+            configure_default_emitter(previous_emitter)
             app_v2.state.node_base_url = previous_node_base_url
             setattr(
                 app_v2.state, ACTOR_PROFILE_FETCHER_STATE, previous_fetcher

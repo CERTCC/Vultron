@@ -265,7 +265,7 @@ def _overdue() -> datetime:
 def test_use_case_declares_its_sender_rule(
     use_case: type, rule: SenderRule
 ) -> None:
-    assert use_case.sender_entitlement == rule  # type: ignore[attr-defined]
+    assert use_case.sender_entitlement == rule
 
 
 # ---------------------------------------------------------------------------

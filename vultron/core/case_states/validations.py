@@ -99,7 +99,7 @@ def ensure_valid_pattern(func: F) -> F:
         the decorated function
     """
 
-    @wraps(func)  # type: ignore[misc]
+    @wraps(func)
     def wrapper(*args: Any, **kwargs: Any):
         # get the pattern from the first arg
         pat = args[0]
@@ -183,7 +183,7 @@ def ensure_valid_state(func: F) -> F:
         the decorated function
     """
 
-    @wraps(func)  # type: ignore[misc]
+    @wraps(func)
     def wrapper(*args: Any, **kwargs: Any):
         # get the state from the first arg
         state = args[0]
@@ -215,7 +215,7 @@ def ensure_valid_state_method_wrapper(func: F) -> F:
         the decorated method
     """
 
-    @wraps(func)  # type: ignore[misc]
+    @wraps(func)
     def wrapper(self, *args: Any, **kwargs: Any):
         # todo: this part would be cool to use, but it slows things down (doubled the time to run tests)
         # # get method default arguments and add them to the dict we are going to check
@@ -389,7 +389,7 @@ def ensure_valid_history(func: F) -> F:
         HistoryValidationError: if the history is invalid
     """
 
-    @wraps(func)  # type: ignore[misc]
+    @wraps(func)
     def wrapper(*args: Any, **kwargs: Any):
         # get the history from the first arg
         history = args[0]

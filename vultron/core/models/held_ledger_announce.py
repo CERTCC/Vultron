@@ -63,7 +63,7 @@ class HeldLedgerAnnounce(CoreRecord):
             body is held under ``ReceivedActivityRecord.build_id`` of it.
     """
 
-    type_: Literal["HeldLedgerAnnounce"] = Field(  # type: ignore[assignment]
+    type_: Literal["HeldLedgerAnnounce"] = Field(
         default="HeldLedgerAnnounce",
         validation_alias="type",
         serialization_alias="type",

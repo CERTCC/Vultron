@@ -22,7 +22,7 @@ from typing import Any
 
 import pytest
 import yaml
-from markdown.extensions import toc  # type: ignore[import-untyped]
+from markdown.extensions import toc
 
 from vultron.core.behaviors.sender_entitlement import (
     AddresseeSide,

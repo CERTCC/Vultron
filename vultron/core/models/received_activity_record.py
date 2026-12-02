@@ -229,7 +229,7 @@ class ReceivedActivityRecord(CoreRecord):
             mapping (``id_`` to ``id``).
     """
 
-    type_: Literal["ReceivedActivityRecord"] = Field(  # type: ignore[assignment]
+    type_: Literal["ReceivedActivityRecord"] = Field(
         default="ReceivedActivityRecord",
         validation_alias="type",
         serialization_alias="type",

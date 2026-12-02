@@ -78,7 +78,7 @@ def dl() -> SqliteDataLayer:
         # EM is derived from the embargo register (ADR-0122), never set on a
         # status.
         embargo_register=register(active=EMBARGO_ID),
-        case_statuses=[  # type: ignore[arg-type]
+        case_statuses=[
             make(
                 CaseStatus,
                 pxa=PxaDimension(state=CS_pxa.Pxa),
@@ -330,7 +330,7 @@ class TestGetActionRulesUseCase:
                 case_participants=[PARTICIPANT_ID],
                 actor_participant_index={ACTOR_ID: PARTICIPANT_ID},
                 embargo_register=embargo_register,
-                case_statuses=[  # type: ignore[arg-type]
+                case_statuses=[
                     make(
                         CaseStatus,
                         pxa=PxaDimension(state=CS_pxa.pxa),

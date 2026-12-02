@@ -734,7 +734,7 @@ def test_owner_decision_invalid_raises(
             embargo="not-an-embargo",
             in_reply_to=_PROPOSAL_URI,
             at=authored_at(),
-        )  # type: ignore[arg-type]
+        )
     assert exc_info.value.__cause__ is not None
 
 

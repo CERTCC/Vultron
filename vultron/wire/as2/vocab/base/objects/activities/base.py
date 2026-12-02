@@ -72,7 +72,7 @@ class as_Activity(as_Object):
     # never seed the case replica (ADR-0041, PCR-01-003).
     #
     # The type errors this produced on the subclass overrides were suppressed with
-    # ``# type: ignore[assignment]`` rather than fixed, which is why the type
+    # ```` rather than fixed, which is why the type
     # checkers stayed green while the wire protocol did not work. Widening here is
     # what lets those suppressions be deleted: a subclass narrowing
     # ``target`` to ``VulnerabilityCase | as_Link | NonEmptyString | None`` is

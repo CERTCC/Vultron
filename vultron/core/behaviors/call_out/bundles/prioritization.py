@@ -54,19 +54,19 @@ class PrioritizationCallOutBundle(CallOutBundle):
     """
 
     evaluate_priority_factory: CallOutBackendFactory = field(
-        default=always_succeed_as(EvaluateCasePriorityCapability)  # type: ignore[assignment]
+        default=always_succeed_as(EvaluateCasePriorityCapability)
     )
     on_accept_factory: CallOutBackendFactory = field(
-        default=always_succeed_as(OnAcceptCapability)  # type: ignore[assignment]
+        default=always_succeed_as(OnAcceptCapability)
     )
     on_defer_factory: CallOutBackendFactory = field(
-        default=always_succeed_as(OnDeferCapability)  # type: ignore[assignment]
+        default=always_succeed_as(OnDeferCapability)
     )
     enough_info_factory: CallOutBackendFactory = field(
-        default=always_succeed_as(EnoughPrioritizationInfoCapability)  # type: ignore[assignment]
+        default=always_succeed_as(EnoughPrioritizationInfoCapability)
     )
     gather_info_factory: CallOutBackendFactory = field(
-        default=always_succeed_as(GatherPrioritizationInfoCapability)  # type: ignore[assignment]
+        default=always_succeed_as(GatherPrioritizationInfoCapability)
     )
     """GatherPrioritizationInfo (Retriever): p=0.90 → AlwaysSucceed.
 

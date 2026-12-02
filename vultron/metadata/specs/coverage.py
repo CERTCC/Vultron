@@ -192,7 +192,7 @@ class ImplementerCoverageReport(BaseModel):
             return 0.0
         return 100.0 * len(self.verified) / self.total
 
-    @computed_field  # type: ignore[prop-decorator]
+    @computed_field
     @property
     def summary(self) -> CoverageSummary:
         """The counts of each state, written with the requirements."""

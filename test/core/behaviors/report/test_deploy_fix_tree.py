@@ -361,7 +361,7 @@ def test_each_factory_is_wired(
 
         return _Marker(name=label)
 
-    bundle = DeployFixCallOutBundle(**{field: custom_factory})  # type: ignore[arg-type]
+    bundle = DeployFixCallOutBundle(**{field: custom_factory})
     tree = create_deploy_fix_tree(
         case_id=CASE_ID, actor_id=DEPLOYER_ACTOR_ID, call_out=bundle
     )
@@ -588,7 +588,7 @@ def test_new_deployment_info_ends_stay_deferred(
     """
     _seed_status(bt_scenario, CASE_ID, DEPLOYER_ACTOR_ID, rm=RM.DEFERRED)
     bundle = DeployFixCallOutBundle(
-        no_new_deployment_info_factory=AlwaysFail,  # type: ignore[arg-type]
+        no_new_deployment_info_factory=AlwaysFail,
     )
     tree = create_deploy_fix_tree(
         case_id=CASE_ID, actor_id=DEPLOYER_ACTOR_ID, call_out=bundle
@@ -843,7 +843,7 @@ def test_full_deploy_arm_completes_and_emits_cd(
     before = len(participant.participant_statuses)
 
     bundle = DeployFixCallOutBundle(
-        deploy_fix_factory=AlwaysSucceed,  # type: ignore[arg-type]
+        deploy_fix_factory=AlwaysSucceed,
     )
     tree = create_deploy_fix_tree(
         case_id=CASE_ID, actor_id=DEPLOYER_ACTOR_ID, call_out=bundle

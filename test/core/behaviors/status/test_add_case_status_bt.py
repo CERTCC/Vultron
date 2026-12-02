@@ -841,7 +841,7 @@ class TestAddCaseStatusTree:
             context=CASE_ID,
             em=EmDimension(state=EM.NONE),
         )
-        case.case_statuses.append(initial)  # type: ignore[arg-type]
+        case.case_statuses.append(initial)
         dl = _replica_store(case)
 
         bad_status = make(
@@ -1062,9 +1062,9 @@ def _replica_with_status(
         attributed_to=CASE_MANAGER_ID,
     )
     if initial is not None:
-        case.case_statuses.append(initial)  # type: ignore[arg-type]
+        case.case_statuses.append(initial)
     if preload:
-        case.case_statuses.append(status_obj)  # type: ignore[arg-type]
+        case.case_statuses.append(status_obj)
     dl = _replica_store(case)
     dl.create(status_obj)
     return dl

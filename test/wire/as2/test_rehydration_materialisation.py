@@ -557,7 +557,7 @@ def test_reference_resolving_to_a_non_object_is_still_refused() -> None:
         id_ = "https://example.org/statuses/not-an-object"
 
     stray = _NotAnObject()
-    dl = FakeDataLayer({stray.id_: stray})  # type: ignore[dict-item]
+    dl = FakeDataLayer({stray.id_: stray})
 
     with pytest.raises(
         VultronReferenceResolutionError, match="neither an AS2 object"

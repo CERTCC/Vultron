@@ -1072,7 +1072,7 @@ class TestAddParticipantStatusTree:
         """
         bridge = self._bridge_with_factory(populated_dl)
         reject_bundle = StatusAuthorizationCallOutBundle(
-            status_adoption_gate_factory=AlwaysFail  # type: ignore[arg-type]
+            status_adoption_gate_factory=AlwaysFail
         )
         cm_status_id = f"{STATUS_ID}/cm"
         cm_status = make(
@@ -1571,7 +1571,7 @@ class TestStatusAuthorizationCallOutBundle:
     ) -> None:
         """Custom bundle with AlwaysFail factory → call-out denies approval."""
         bundle = StatusAuthorizationCallOutBundle(
-            status_adoption_gate_factory=AlwaysFail  # type: ignore[arg-type]
+            status_adoption_gate_factory=AlwaysFail
         )
         node = bundle.status_adoption_gate_factory(
             "CaseOwnerApprovesStatusUpdate"
@@ -2351,7 +2351,7 @@ class TestAdoptedPxaReachesTheCaseStatus:
                 )
             ),
             call_out=StatusAuthorizationCallOutBundle(
-                status_adoption_gate_factory=AlwaysFail  # type: ignore[arg-type]
+                status_adoption_gate_factory=AlwaysFail
             ),
         )
 

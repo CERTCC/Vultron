@@ -33,7 +33,7 @@ from pathlib import Path
 from typing import cast
 
 import pytest
-from markdown.extensions.toc import slugify  # type: ignore[import-untyped]
+from markdown.extensions.toc import slugify
 from py_trees.ports import PortInformation
 
 from test.support.fuzzer_nodes import FUZZER_PACKAGE, fuzzer_capability_classes

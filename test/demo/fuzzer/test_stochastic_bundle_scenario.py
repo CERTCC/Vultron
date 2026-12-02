@@ -228,7 +228,7 @@ def test_three_mode_comparison() -> None:
         return _Custom(name="CustomDeployFix")
 
     custom_bundle = DeployFixCallOutBundle(
-        deploy_fix_factory=_custom_deploy_fix  # type: ignore[arg-type]
+        deploy_fix_factory=_custom_deploy_fix
     )
     cust_tree = create_deploy_fix_tree(
         case_id=case_id, actor_id=actor_id, call_out=custom_bundle

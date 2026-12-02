@@ -55,7 +55,7 @@ def count_all(
     with dl._session() as session:
         stmt = select(
             VultronObjectRecord.type_,
-            func.count(),  # type: ignore[call-overload]
+            func.count(),
         ).group_by(VultronObjectRecord.type_)
         rows = session.exec(stmt).all()
     counts: dict[str, int] = {"_default": 0}

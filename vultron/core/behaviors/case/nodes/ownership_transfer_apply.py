@@ -258,7 +258,7 @@ class _TransferCaseOwnershipNode(DataLayerActionWithPorts, StateWriteCapable):
 
         # CM-21-024: update attributed_to.
 
-        case.attributed_to = new_owner_id  # type: ignore[assignment]
+        case.attributed_to = new_owner_id
         to_save.append(case)
 
         # CM-21-002: grant CASE_OWNER to the new owner.

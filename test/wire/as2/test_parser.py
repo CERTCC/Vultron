@@ -256,7 +256,7 @@ def test_parse_activity_raises_validation_error_for_invalid_data(
         @classmethod
         def model_validate(
             cls, data: dict[str, str], **kwargs: object
-        ) -> Never:  # type: ignore[override]
+        ) -> Never:
             raise ValueError("bad data")
 
     monkeypatch.setattr(p, "resolve_wire_type", lambda _: _FailingModel)

@@ -360,7 +360,7 @@ def _overdue() -> datetime:
 def test_use_case_declares_its_sender_rule(
     use_case: type, rule: SenderRule
 ) -> None:
-    assert use_case.sender_entitlement == rule  # type: ignore[attr-defined]
+    assert use_case.sender_entitlement == rule
 
 
 @pytest.mark.spec("HP-01-007")
@@ -373,7 +373,7 @@ def test_use_case_with_nothing_to_gate_declares_no_sender_check(
     use_case: type,
 ) -> None:
     """No issue owns a check for them: the reason says why none applies."""
-    declared = use_case.sender_entitlement  # type: ignore[attr-defined]
+    declared = use_case.sender_entitlement
     assert isinstance(declared, SenderExemption)
     assert declared.permanent
     assert declared.reason.strip()

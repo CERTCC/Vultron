@@ -94,7 +94,7 @@ def ext() -> Iterator[SimpleNamespace]:
         class as_TestDecline(as_Reject):
             _vocab_ns: ClassVar[VocabNamespace] = VocabNamespace.VULTRON
             _as2_core_supertype = as_Reject
-            type_: Literal["TestDecline"] = Field(  # type: ignore[assignment]  # pyright: ignore[reportIncompatibleVariableOverride]
+            type_: Literal["TestDecline"] = Field(
                 default="TestDecline",
                 validation_alias="type",
                 serialization_alias="type",
@@ -103,7 +103,7 @@ def ext() -> Iterator[SimpleNamespace]:
         class as_TestMemo(as_Note):
             _vocab_ns: ClassVar[VocabNamespace] = VocabNamespace.VULTRON
             _as2_core_supertype = as_Note
-            type_: Literal["TestMemo"] = Field(  # type: ignore[assignment]  # pyright: ignore[reportIncompatibleVariableOverride]
+            type_: Literal["TestMemo"] = Field(
                 default="TestMemo",
                 validation_alias="type",
                 serialization_alias="type",
@@ -271,7 +271,7 @@ class TestCoreSupertypeDeclaration:
             class as_TestStray(as_Reject):
                 _vocab_ns: ClassVar[VocabNamespace] = VocabNamespace.VULTRON
                 _as2_core_supertype = as_Note
-                type_: Literal["TestStray"] = "TestStray"  # type: ignore[assignment]  # pyright: ignore[reportIncompatibleVariableOverride]
+                type_: Literal["TestStray"] = "TestStray"
 
     def test_the_supertype_must_be_an_as2_class(
         self, ext: SimpleNamespace
@@ -280,14 +280,14 @@ class TestCoreSupertypeDeclaration:
 
             class as_TestDeeper(ext.Decline):
                 _as2_core_supertype = ext.Decline
-                type_: Literal["TestDeeper"] = "TestDeeper"  # type: ignore[assignment]  # pyright: ignore[reportIncompatibleVariableOverride]
+                type_: Literal["TestDeeper"] = "TestDeeper"
 
     def test_the_class_must_be_a_vultron_extension(self) -> None:
         with pytest.raises(TypeError, match="Vultron extension class"):
 
             class as_TestPlain(as_Reject):
                 _as2_core_supertype = as_Reject
-                type_: Literal["TestPlain"] = "TestPlain"  # type: ignore[assignment]  # pyright: ignore[reportIncompatibleVariableOverride]
+                type_: Literal["TestPlain"] = "TestPlain"
 
     def test_a_refused_declaration_registers_nothing(self) -> None:
         before = (dict(WIRE_TYPE_MAP), dict(VOCABULARY))
@@ -297,7 +297,7 @@ class TestCoreSupertypeDeclaration:
             class as_TestSame(as_Reject):
                 _vocab_ns: ClassVar[VocabNamespace] = VocabNamespace.VULTRON
                 _as2_core_supertype = as_Reject
-                type_: Literal["Reject"] = "Reject"  # type: ignore[assignment]  # pyright: ignore[reportIncompatibleVariableOverride]
+                type_: Literal["Reject"] = "Reject"
 
         assert (dict(WIRE_TYPE_MAP), dict(VOCABULARY)) == before
 
@@ -307,7 +307,7 @@ class TestCoreSupertypeDeclaration:
             class as_TestSame(as_Reject):
                 _vocab_ns: ClassVar[VocabNamespace] = VocabNamespace.VULTRON
                 _as2_core_supertype = as_Reject
-                type_: Literal["Reject"] = "Reject"  # type: ignore[assignment]  # pyright: ignore[reportIncompatibleVariableOverride]
+                type_: Literal["Reject"] = "Reject"
 
     def test_the_supertype_must_be_a_wire_class(self) -> None:
         with pytest.raises(TypeError, match="must be a wire class"):
@@ -315,7 +315,7 @@ class TestCoreSupertypeDeclaration:
             class as_TestOdd(as_Reject):
                 _vocab_ns: ClassVar[VocabNamespace] = VocabNamespace.VULTRON
                 _as2_core_supertype = "Reject"  # type: ignore[assignment]
-                type_: Literal["TestOdd"] = "TestOdd"  # type: ignore[assignment]  # pyright: ignore[reportIncompatibleVariableOverride]
+                type_: Literal["TestOdd"] = "TestOdd"
 
 
 @pytest.mark.spec("VM-03-006")
@@ -564,7 +564,7 @@ class TestAs2SubtypeOutsideTheClassHierarchy:
             class as_TestWebPage(as_Page):
                 _vocab_ns: ClassVar[VocabNamespace] = VocabNamespace.VULTRON
                 _as2_core_supertype = as_Page
-                type_: Literal["TestWebPage"] = Field(  # type: ignore[assignment]  # pyright: ignore[reportIncompatibleVariableOverride]
+                type_: Literal["TestWebPage"] = Field(
                     default="TestWebPage",
                     validation_alias="type",
                     serialization_alias="type",

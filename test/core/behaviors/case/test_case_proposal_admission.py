@@ -168,7 +168,7 @@ def _spy_bundle(
         return _SpyBackend(name, ticks, verdict)
 
     return CaseProposalCallOutBundle(
-        evaluate_proposal_factory=_factory,  # type: ignore[arg-type]
+        evaluate_proposal_factory=_factory,
     )
 
 
@@ -712,12 +712,12 @@ class TestDeclineReasonReachesTheProposer:
 class _AnsweredGuardFaults(SqliteDataLayer):
     """Store whose "was this already answered?" reads both fault."""
 
-    def list_objects(self, type_key: str) -> list[PersistableModel]:  # type: ignore[override]
+    def list_objects(self, type_key: str) -> list[PersistableModel]:
         if type_key == "Accept":
             raise RuntimeError("database is locked")
         return super().list_objects(type_key)
 
-    def find_case_by_report_id(self, report_id) -> Never:  # type: ignore[override]
+    def find_case_by_report_id(self, report_id) -> Never:
         raise RuntimeError("database is locked")
 
 
@@ -726,7 +726,7 @@ class _OutboxAppendFaults(SqliteDataLayer):
 
     fail = True
 
-    def outbox_append(self, activity_id: str) -> bool:  # type: ignore[override]
+    def outbox_append(self, activity_id: str) -> bool:
         if self.fail:
             raise RuntimeError("queue write fault")
         return super().outbox_append(activity_id)
@@ -737,7 +737,7 @@ class _AcceptWriteFaults(SqliteDataLayer):
 
     fail = True
 
-    def create(self, obj) -> None:  # type: ignore[override]
+    def create(self, obj) -> None:
         if self.fail and str(getattr(obj, "type_", "")) == "Accept":
             raise ValueError("simulated Accept write fault")
         return super().create(obj)

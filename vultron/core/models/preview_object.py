@@ -191,27 +191,27 @@ class PreviewObject(_LooseForm, CoreObject):
             return data
         return type_from_class_name(cls, data)
 
-    id_: Redactable[NonEmptyString] | None = Field(  # type: ignore[assignment]
+    id_: Redactable[NonEmptyString] | None = Field(
         default=None,
         validation_alias="id",
         serialization_alias="id",
     )
-    name: Redactable[NonEmptyString] | None = None  # type: ignore[assignment]
-    preview: Redactable[NonEmptyString] | None = None  # type: ignore[assignment]
-    media_type: Redactable[NonEmptyString] | None = None  # type: ignore[assignment]
-    url: Redactable[NonEmptyString] | None = None  # type: ignore[assignment]
-    replies: Redactable[CoreObjectOrIri] | None = None  # type: ignore[assignment]
-    duration: Redactable[timedelta] | None = None  # type: ignore[assignment]
-    start_time: Redactable[datetime] | None = None  # type: ignore[assignment]
-    end_time: Redactable[datetime] | None = None  # type: ignore[assignment]
-    published: Redactable[datetime] | None = None  # type: ignore[assignment]
-    updated: Redactable[datetime] | None = None  # type: ignore[assignment]
-    content: Redactable[NonEmptyString] | None = None  # type: ignore[assignment]
-    summary: Redactable[NonEmptyString] | None = None  # type: ignore[assignment]
-    attributed_to: Redactable[NonEmptyString] | None = None  # type: ignore[assignment]
-    content_map: Redactable[LanguageMap] = language_map_field()  # type: ignore[assignment]
-    name_map: Redactable[LanguageMap] = language_map_field()  # type: ignore[assignment]
-    summary_map: Redactable[LanguageMap] = language_map_field()  # type: ignore[assignment]
+    name: Redactable[NonEmptyString] | None = None
+    preview: Redactable[NonEmptyString] | None = None
+    media_type: Redactable[NonEmptyString] | None = None
+    url: Redactable[NonEmptyString] | None = None
+    replies: Redactable[CoreObjectOrIri] | None = None
+    duration: Redactable[timedelta] | None = None
+    start_time: Redactable[datetime] | None = None
+    end_time: Redactable[datetime] | None = None
+    published: Redactable[datetime] | None = None
+    updated: Redactable[datetime] | None = None
+    content: Redactable[NonEmptyString] | None = None
+    summary: Redactable[NonEmptyString] | None = None
+    attributed_to: Redactable[NonEmptyString] | None = None
+    content_map: Redactable[LanguageMap] = language_map_field()
+    name_map: Redactable[LanguageMap] = language_map_field()
+    summary_map: Redactable[LanguageMap] = language_map_field()
 
 
 class PreviewValue(_LooseForm):
@@ -436,16 +436,16 @@ def _loose_container(origin: Any, ann: Any) -> Any:
     args = get_args(ann)
     item = _loose_value(args[0] if args else Any)
     if origin in (list, Sequence):
-        return list[item]  # type: ignore[valid-type]
+        return list[item]
     if origin is set:
-        return set[item]  # type: ignore[valid-type]
+        return set[item]
     if origin is frozenset:
-        return frozenset[item]  # type: ignore[valid-type]
+        return frozenset[item]
     if origin is tuple and len(args) == 2 and args[1] is ...:
-        return tuple[item, ...]  # type: ignore[valid-type]
+        return tuple[item, ...]
     if origin is dict:
         key, value = args or (Any, Any)
-        return dict[key, _loose_value(value)]  # type: ignore[misc,valid-type]
+        return dict[key, _loose_value(value)]
     return ann
 
 
@@ -453,7 +453,7 @@ def _loose_value(ann: Any) -> Any:
     """*ann* loosened, with the marker admitted in its place."""
     if ann is type(None) or ann is Any:
         return ann
-    return Redactable[_loose_inner(ann)]  # type: ignore[misc]
+    return Redactable[_loose_inner(ann)]
 
 
 def _names_the_object(name: str, info: FieldInfo) -> bool:
@@ -559,7 +559,7 @@ _HELD: set[type[BaseModel]] = set()
 
 
 @overload
-def loose_form(cls: type[CoreObject]) -> type[PreviewObject]: ...  # type: ignore[overload-overlap]
+def loose_form(cls: type[CoreObject]) -> type[PreviewObject]: ...
 
 
 @overload
@@ -642,7 +642,7 @@ def _derive(cls: type[BaseModel]) -> type[PreviewObject | PreviewValue]:
 
 
 @overload
-def to_loose(  # type: ignore[overload-overlap]
+def to_loose(
     obj: CoreObject, fields: Collection[str] | None = None
 ) -> PreviewObject: ...
 

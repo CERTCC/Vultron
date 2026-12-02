@@ -18,7 +18,7 @@ from html.parser import HTMLParser
 from types import SimpleNamespace
 from typing import Any, cast
 
-import markdown  # type: ignore[import-untyped]  # Python-Markdown ships no stubs
+import markdown  # Python-Markdown ships no stubs
 import pytest
 from markdown_exec import (
     formatter as exec_formatter,

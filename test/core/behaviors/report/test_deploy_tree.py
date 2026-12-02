@@ -144,7 +144,7 @@ def test_fix_call_out_bundle_forwarded_to_fix_arm() -> None:
         return AlwaysSucceed(name)
 
     bundle = DeployFixCallOutBundle(
-        deploy_fix_factory=custom_deploy_fix,  # type: ignore[arg-type]
+        deploy_fix_factory=custom_deploy_fix,
     )
     create_deploy_tree(case_id=CASE_ID, actor_id=ACTOR_ID, fix_call_out=bundle)
     assert sentinel["called"]
@@ -159,7 +159,7 @@ def test_mitigation_call_out_bundle_forwarded_to_mitigation_arm() -> None:
         return AlwaysFail(name)
 
     bundle = DeployMitigationCallOutBundle(
-        mitigation_deployed_factory=custom_mitigation_deployed,  # type: ignore[arg-type]
+        mitigation_deployed_factory=custom_mitigation_deployed,
     )
     create_deploy_tree(
         case_id=CASE_ID, actor_id=ACTOR_ID, mitigation_call_out=bundle
@@ -233,10 +233,10 @@ def test_both_bundles_are_invoked_during_construction() -> None:
         return AlwaysFail(name)
 
     fix_bundle = DeployFixCallOutBundle(
-        deploy_fix_factory=tracking_deploy_fix,  # type: ignore[arg-type]
+        deploy_fix_factory=tracking_deploy_fix,
     )
     mit_bundle = DeployMitigationCallOutBundle(
-        mitigation_deployed_factory=tracking_mitigation_deployed,  # type: ignore[arg-type]
+        mitigation_deployed_factory=tracking_mitigation_deployed,
     )
 
     create_deploy_tree(

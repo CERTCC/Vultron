@@ -746,7 +746,7 @@ class TestOfferActorToCaseAtNonCaseManager:
         from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 
         dl = SqliteDataLayer("sqlite:///:memory:", actor_id=TEST_ACTOR_ID)
-        dl.create(make(as_Actor, id_=TEST_ACTOR_ID))  # type: ignore[arg-type]
+        dl.create(make(as_Actor, id_=TEST_ACTOR_ID))
         case = make(
             as_VulnerabilityCase,
             id_=self._CASE_ID,

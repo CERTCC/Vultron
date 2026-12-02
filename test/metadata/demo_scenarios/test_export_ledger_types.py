@@ -314,7 +314,7 @@ class _UnknownKind(CoreObject):
 class _Computed(CoreObject):
     """No ``type_``, so it is not registered in the core vocabulary."""
 
-    @computed_field  # type: ignore[prop-decorator]
+    @computed_field
     @property
     def derived(self) -> str:
         return "x"

@@ -380,7 +380,7 @@ def loads_yaml_cached(
         MetadataLoadError: As :func:`loads_yaml` documents.
     """
     # A class is hashable; the PyYAML stubs leave the loader types unproven.
-    parsed = _parsed_yaml(text, shown, loader)  # type: ignore[arg-type]
+    parsed = _parsed_yaml(text, shown, loader)
     return parsed if shared else copy.deepcopy(parsed)
 
 

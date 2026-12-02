@@ -3393,7 +3393,7 @@ class TestActorResolutionCallOut:
             return AlwaysFail(name)
 
         fail_bundle = ActorResolutionCallOutBundle(
-            resolve_actor_factory=_always_fail  # type: ignore[arg-type]
+            resolve_actor_factory=_always_fail
         )
 
         actor, dl = _make_actor_dl("Coordinator")
@@ -3436,7 +3436,7 @@ class TestActorResolutionCallOut:
             return AlwaysFail(name)
 
         fail_bundle = ActorResolutionCallOutBundle(
-            resolve_actor_factory=_always_fail  # type: ignore[arg-type]
+            resolve_actor_factory=_always_fail
         )
 
         actor, dl = _make_actor_dl("Coordinator")
@@ -3519,7 +3519,7 @@ class TestActorResolutionCallOut:
                 return Status.RUNNING
 
         running_bundle = ActorResolutionCallOutBundle(
-            resolve_actor_factory=_Running  # type: ignore[arg-type]
+            resolve_actor_factory=_Running
         )
 
         actor, dl = _make_actor_dl("Coordinator")

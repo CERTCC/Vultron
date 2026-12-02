@@ -66,7 +66,7 @@ class CaseProposalDeclineRecord(CoreRecord):
     Spec: CP-05-002, CP-05-004.
     """
 
-    type_: Literal["CaseProposalDeclineRecord"] = Field(  # type: ignore[assignment]
+    type_: Literal["CaseProposalDeclineRecord"] = Field(
         default="CaseProposalDeclineRecord",
         validation_alias="type",
         serialization_alias="type",

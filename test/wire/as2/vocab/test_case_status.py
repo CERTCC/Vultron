@@ -52,7 +52,7 @@ class TestCaseStatusContextField(unittest.TestCase):
         and a status belonging to no case cannot be acted on.
         """
         with pytest.raises(ValidationError):
-            make(as_CaseStatus, context=None)  # type: ignore[arg-type]
+            make(as_CaseStatus, context=None)
 
     def test_context_non_empty_accepted(self) -> None:
         """context with a non-empty string (case ID) is valid."""
@@ -163,7 +163,7 @@ class TestCoerceUnknownEnumNames(unittest.TestCase):
                 as_ParticipantStatus,
                 attributed_to=ACTOR_ID,
                 context=CASE_ID,
-                vf="BOGUS_VF",  # type: ignore[arg-type]
+                vf="BOGUS_VF",
             )
 
     def test_d_state_unknown_raises_validation_error(self) -> None:
@@ -173,18 +173,18 @@ class TestCoerceUnknownEnumNames(unittest.TestCase):
                 as_ParticipantStatus,
                 attributed_to=ACTOR_ID,
                 context=CASE_ID,
-                d="BOGUS_D",  # type: ignore[arg-type]
+                d="BOGUS_D",
             )
 
     def test_pxa_state_unknown_raises_validation_error(self) -> None:
         """as_CaseStatus with bogus pxa raises ValidationError."""
         with pytest.raises(ValidationError):
-            make(as_CaseStatus, pxa="BOGUS_PXA")  # type: ignore[arg-type]
+            make(as_CaseStatus, pxa="BOGUS_PXA")
 
     def test_em_state_unknown_raises_validation_error(self) -> None:
         """as_CaseStatus with bogus em raises ValidationError."""
         with pytest.raises(ValidationError):
-            make(as_CaseStatus, em="BOGUS_EM")  # type: ignore[arg-type]
+            make(as_CaseStatus, em="BOGUS_EM")
 
     def test_rm_state_unknown_raises_validation_error(self) -> None:
         """as_ParticipantStatus with bogus rm raises ValidationError."""
@@ -193,7 +193,7 @@ class TestCoerceUnknownEnumNames(unittest.TestCase):
                 as_ParticipantStatus,
                 attributed_to=ACTOR_ID,
                 context=CASE_ID,
-                rm="BOGUS_RM",  # type: ignore[arg-type]
+                rm="BOGUS_RM",
             )
 
     def test_retired_consent_key_raises_validation_error(self) -> None:

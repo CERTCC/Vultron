@@ -114,7 +114,7 @@ def test_read_returns_object(
     dl.save(note)
     result = dl.read(note.id_)
     assert result is not None
-    assert result.id_ == note.id_  # type: ignore[union-attr]
+    assert result.id_ == note.id_
 
 
 def test_read_returns_none_for_missing_id(dl: SqliteDataLayer) -> None:
@@ -133,7 +133,7 @@ def test_read_does_not_resolve_a_bare_uuid(dl: SqliteDataLayer) -> None:
     assert dl.read(bare) is None
     found = dl.read(note.id_)
     assert found is not None
-    assert found.id_ == note.id_  # type: ignore[union-attr]
+    assert found.id_ == note.id_
 
 
 # ---------------------------------------------------------------------------

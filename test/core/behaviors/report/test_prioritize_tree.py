@@ -1212,7 +1212,7 @@ def test_prioritize_subtree_defers_when_engage_path_fails(
         return AlwaysFail(name)
 
     bundle = PrioritizationCallOutBundle(
-        evaluate_priority_factory=_always_fail,  # type: ignore[arg-type]
+        evaluate_priority_factory=_always_fail,
     )
 
     tree = create_prioritize_subtree(

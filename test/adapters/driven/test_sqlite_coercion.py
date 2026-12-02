@@ -73,8 +73,8 @@ class TestRehydrateFields:
         result = dl.read(offer.id_)
 
         assert isinstance(result, as_Offer)
-        assert isinstance(result.object_, as_VulnerabilityReport)  # type: ignore[union-attr]
-        assert result.object_.name == "CVE-TEST-001"  # type: ignore[union-attr]
+        assert isinstance(result.object_, as_VulnerabilityReport)
+        assert result.object_.name == "CVE-TEST-001"
 
     def test_missing_nested_object_keeps_string(
         self, dl: SqliteDataLayer
@@ -152,11 +152,11 @@ class TestRehydrateFields:
         assert not isinstance(inline_offer, str), (
             "Accept.object_ should be the inline Offer, not a bare string"
         )
-        assert not isinstance(inline_offer.target, str), (  # type: ignore[union-attr]
+        assert not isinstance(inline_offer.target, str), (
             f"Offer.target should be the typed actor after recursion,"
-            f" not bare string {inline_offer.target!r}"  # type: ignore[union-attr]
+            f" not bare string {inline_offer.target!r}"
         )
-        assert isinstance(inline_offer.target, (as_Actor, CoreActor))  # type: ignore[union-attr]
+        assert isinstance(inline_offer.target, (as_Actor, CoreActor))
 
     def test_minimal_peer_target_reads_back_as_its_actor_reference(
         self, dl: SqliteDataLayer
@@ -378,9 +378,9 @@ class TestCoerceToSemanticClass:
         result = dl.read(announce.id_)
 
         assert isinstance(result, as_Add)
-        assert isinstance(result.object_, WireCaseLedgerEntry)  # type: ignore[union-attr]
-        assert result.object_.context == entry.context  # type: ignore[union-attr]
-        assert result.object_.log_object_id == entry.log_object_id  # type: ignore[union-attr]
+        assert isinstance(result.object_, WireCaseLedgerEntry)
+        assert result.object_.context == entry.context
+        assert result.object_.log_object_id == entry.log_object_id
 
     def test_retype_inline_object_refs_recurses_into_sub_activities(
         self,
@@ -462,7 +462,7 @@ class TestCoerceToSemanticClass:
         result = dl.read(invite.id_)
 
         assert type(result) is as_Invite
-        assert result.object_ == (  # type: ignore[union-attr]
+        assert result.object_ == (
             "https://example.org/cases/c1/embargo_events/unheld"
         )
 

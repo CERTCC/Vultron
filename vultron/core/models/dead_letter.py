@@ -46,7 +46,7 @@ class DeadLetterRecord(CoreRecord):
         received_at: UTC timestamp when the dead-letter was recorded.
     """
 
-    type_: Literal["DeadLetterRecord"] = Field(  # type: ignore[assignment]
+    type_: Literal["DeadLetterRecord"] = Field(
         default="DeadLetterRecord",
         validation_alias="type",
         serialization_alias="type",

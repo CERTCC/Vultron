@@ -144,7 +144,7 @@ class CheckReportReferenceNode(py_trees.behaviour.Behaviour):
     the link is not enough on its own: it may hold a case for another report.
     """
 
-    logger: logging.Logger  # type: ignore[assignment]
+    logger: logging.Logger
 
     def __init__(
         self,
@@ -157,7 +157,7 @@ class CheckReportReferenceNode(py_trees.behaviour.Behaviour):
         self.route = route
         self.report_ids = tuple(report_ids)
         self.case_id = case_id
-        self.logger = node_logger(self)  # type: ignore[assignment]
+        self.logger = node_logger(self)
 
     def update(self) -> Status:
         link = self.route.link
@@ -183,7 +183,7 @@ class CheckInlineParticipantsNode(py_trees.behaviour.Behaviour):
     CBT-05-008).
     """
 
-    logger: logging.Logger  # type: ignore[assignment]
+    logger: logging.Logger
 
     def __init__(
         self, case_obj: Any, case_id: str, name: str | None = None
@@ -191,7 +191,7 @@ class CheckInlineParticipantsNode(py_trees.behaviour.Behaviour):
         super().__init__(name=name or self.__class__.__name__)
         self.case_obj = case_obj
         self.case_id = case_id
-        self.logger = node_logger(self)  # type: ignore[assignment]
+        self.logger = node_logger(self)
 
     def update(self) -> Status:
         participants = getattr(self.case_obj, "case_participants", []) or []

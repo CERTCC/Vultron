@@ -184,7 +184,7 @@ class TestCaseParticipantEmbargoConsents(unittest.TestCase):
                     as_CaseParticipant,
                     attributed_to=self.actor_id,
                     context=self.case_id,
-                    **{key: value},  # type: ignore[arg-type]
+                    **{key: value},
                 )
 
     def test_embargo_consents_present_in_subclasses(self) -> None:

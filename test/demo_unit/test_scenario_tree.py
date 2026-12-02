@@ -251,7 +251,7 @@ def test_spec_refuses_an_unknown_branch_point() -> None:
 def test_spec_refuses_a_mutable_path() -> None:
     spec = _specs_by_name()["rv"]
     with pytest.raises(DemoScenarioRegistryError, match="not a tuple"):
-        replace(spec, path=list(spec.path))  # type: ignore[arg-type]
+        replace(spec, path=list(spec.path))
 
 
 @pytest.mark.spec("DEMOCI-11-022")

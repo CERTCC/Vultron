@@ -56,7 +56,7 @@ class NoClock(datetime):
     """
 
     @classmethod
-    def now(cls, tz: tzinfo | None = None) -> datetime:  # type: ignore[override]
+    def now(cls, tz: tzinfo | None = None) -> datetime:
         raise AssertionError(
             "read the clock below an act's edge; take the act's instant"
             " instead (ADR-0176)"
@@ -87,9 +87,9 @@ def recorded_clock_reads() -> Iterator[list[datetime]]:
     reads: list[datetime] = []
     real = helpers_clock.datetime
 
-    class _Counting(real):  # type: ignore[valid-type, misc]
+    class _Counting(real):
         @classmethod
-        def now(cls, tz: tzinfo | None = None) -> datetime:  # type: ignore[override]
+        def now(cls, tz: tzinfo | None = None) -> datetime:
             value = real.now(tz)
             reads.append(value)
             return value

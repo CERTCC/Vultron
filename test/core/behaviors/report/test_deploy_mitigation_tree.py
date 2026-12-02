@@ -321,7 +321,7 @@ def test_each_factory_is_wired(
 
         return _Marker(name=label)
 
-    bundle = DeployMitigationCallOutBundle(**{field: custom_factory})  # type: ignore[arg-type]
+    bundle = DeployMitigationCallOutBundle(**{field: custom_factory})
     tree = create_deploy_mitigation_tree(
         case_id=CASE_ID, actor_id=DEPLOYER_ACTOR_ID, call_out=bundle
     )
@@ -409,7 +409,7 @@ def test_early_exit_when_mitigation_already_deployed(
     must not run.
     """
     bundle = DeployMitigationCallOutBundle(
-        mitigation_deployed_factory=AlwaysSucceed,  # type: ignore[arg-type]
+        mitigation_deployed_factory=AlwaysSucceed,
     )
     tree = create_deploy_mitigation_tree(
         case_id=CASE_ID, actor_id=DEPLOYER_ACTOR_ID, call_out=bundle
@@ -457,7 +457,7 @@ def test_stay_deferred_fails_when_new_info_present(
     _seed_rm_status(bt_scenario, CASE_ID, DEPLOYER_ACTOR_ID, rm=RM.DEFERRED)
 
     bundle = DeployMitigationCallOutBundle(
-        no_new_deployment_info_factory=AlwaysFail,  # type: ignore[arg-type]
+        no_new_deployment_info_factory=AlwaysFail,
     )
     tree = create_deploy_mitigation_tree(
         case_id=CASE_ID, actor_id=DEPLOYER_ACTOR_ID, call_out=bundle
@@ -489,9 +489,9 @@ def test_deploy_arm_completes_when_mitigation_succeeds(
     # Pin all three deploy-arm call-outs explicitly so the test is independent
     # of future changes to the DETERMINISTIC defaults.
     bundle = DeployMitigationCallOutBundle(
-        mitigation_available_factory=AlwaysSucceed,  # type: ignore[arg-type]
-        prioritize_deployment_factory=AlwaysSucceed,  # type: ignore[arg-type]
-        deploy_mitigation_factory=AlwaysSucceed,  # type: ignore[arg-type]
+        mitigation_available_factory=AlwaysSucceed,
+        prioritize_deployment_factory=AlwaysSucceed,
+        deploy_mitigation_factory=AlwaysSucceed,
     )
     tree = create_deploy_mitigation_tree(
         case_id=CASE_ID, actor_id=DEPLOYER_ACTOR_ID, call_out=bundle
@@ -514,7 +514,7 @@ def test_deploy_arm_falls_through_to_monitor_when_deploy_mitigation_fails(
     _seed_rm_status(bt_scenario, CASE_ID, DEPLOYER_ACTOR_ID, rm=RM.ACCEPTED)
 
     bundle = DeployMitigationCallOutBundle(
-        mitigation_available_factory=AlwaysFail,  # type: ignore[arg-type]
+        mitigation_available_factory=AlwaysFail,
     )
     tree = create_deploy_mitigation_tree(
         case_id=CASE_ID, actor_id=DEPLOYER_ACTOR_ID, call_out=bundle

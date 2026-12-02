@@ -183,7 +183,7 @@ class CasePreview(PreviewObject):
     # The preview's own identity: required on a received one, as on any
     # object (MV-10-001), and minted when built here.
     _received_without_id: ClassVar[bool] = False
-    id_: NonEmptyString = Field(  # type: ignore[assignment]
+    id_: NonEmptyString = Field(
         default_factory=new_object_id,
         validation_alias="id",
         serialization_alias="id",
@@ -195,7 +195,7 @@ class CasePreview(PreviewObject):
         validation_alias="type",
         serialization_alias="type",
     )
-    summary: NonEmptyString | None = None  # type: ignore[assignment]
+    summary: NonEmptyString | None = None
 
     case_participants: (
         Redactable[list[Redactable[NonEmptyString | CaseParticipantPreview]]]

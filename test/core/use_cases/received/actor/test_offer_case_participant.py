@@ -145,7 +145,7 @@ def _seed_dl_for_case_owner() -> tuple[SqliteDataLayer, str]:
         attributed_to=CASE_OWNER_ID,
     )
     seed_case_manager_participant(dl, case, CASE_ACTOR_ID)
-    dl.create(owner_actor)  # type: ignore[arg-type]
+    dl.create(owner_actor)
     dl.create(case)
     return dl, CASE_OWNER_ID
 
@@ -1274,7 +1274,7 @@ def test_with_both_unrecorded_each_answer_reports_its_first_lookup(
     result = run_in_act(
         _ANSWER_USE_CASES[verb](
             dl,
-            received_event(activity, at=dl),  # type: ignore[arg-type]
+            received_event(activity, at=dl),
             trigger_activity=TriggerActivityAdapter(dl),
             wire_render_port=As2WireRenderAdapter(),
             sync_port=SyncActivityAdapter(dl),

@@ -182,7 +182,7 @@ class DataLayerConditionWithPorts(
     Per BTND-03-011: get_input() replaces direct blackboard attribute access.
     """
 
-    logger: logging.Logger  # type: ignore[assignment]
+    logger: logging.Logger
 
     def __init__(self, name: str) -> None:
         super().__init__(name=name)
@@ -263,7 +263,7 @@ class DataLayerActionWithPorts(
     Per BTND-03-009 through BTND-03-011.
     """
 
-    logger: logging.Logger  # type: ignore[assignment]
+    logger: logging.Logger
 
     def __init__(self, name: str) -> None:
         super().__init__(name=name)

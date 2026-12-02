@@ -173,12 +173,12 @@ def topology(request: pytest.FixtureRequest) -> Iterator[_Topology]:
     )
 
     previous_emitter = get_default_emitter()
-    configure_default_emitter(router)  # type: ignore[arg-type]
+    configure_default_emitter(router)
 
     with topo.ca_host.client, topo.owner.client, topo.invitee.client:
         yield topo
 
-    configure_default_emitter(previous_emitter)  # type: ignore[arg-type]
+    configure_default_emitter(previous_emitter)
 
 
 # ---------------------------------------------------------------------------

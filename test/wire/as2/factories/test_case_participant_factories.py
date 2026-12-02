@@ -142,7 +142,7 @@ def test_the_seating_entry_refuses_no_case(
     with pytest.raises(VultronActivityConstructionError):
         add_participant_to_case_activity(
             participant=sample_participant,
-            target=None,  # type: ignore[arg-type]
+            target=None,
             actor=_ACTOR_URI,
             at=authored_at(),
         )

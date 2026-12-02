@@ -151,7 +151,7 @@ def test_clp_14_002_published_non_null_enforced_by_model() -> None:
             context=CASE_ID,
             log_object_id=OBJ_ID,
             semantic_type="test",
-            published=None,  # type: ignore[arg-type]
+            published=None,
             received_at=ACT_AT,
         )
 

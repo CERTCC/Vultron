@@ -106,7 +106,7 @@ class TestIterCaseParticipants:
         case = make(
             VulnerabilityCase, attributed_to=CASE_OWNER_ID, id_=_CASE_ID
         )
-        case.case_participants.append(participant_a)  # type: ignore[arg-type]
+        case.case_participants.append(participant_a)
 
         result = list(iter_case_participants(case, dl))
         assert len(result) == 1
@@ -124,7 +124,7 @@ class TestIterCaseParticipants:
         )
         case.actor_participant_index[_ACTOR_A] = _P_A
         # Also in case_participants as an inline object
-        case.case_participants.append(participant_a)  # type: ignore[arg-type]
+        case.case_participants.append(participant_a)
 
         result = list(iter_case_participants(case, dl))
         ids = [p.id_ for p in result]
@@ -169,7 +169,7 @@ class TestIterCaseParticipants:
         )
         case.actor_participant_index[_ACTOR_A] = _P_A
         # Inline object in case_participants (as received from Announce wire)
-        case.case_participants.append(participant_a)  # type: ignore[arg-type]
+        case.case_participants.append(participant_a)
 
         result = list(iter_case_participants(case, dl))
         assert len(result) == 1

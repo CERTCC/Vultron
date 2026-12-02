@@ -80,7 +80,7 @@ def _replica_store(
     store and the vendor's participant record.
     """
     dl = SqliteDataLayer("sqlite:///:memory:", actor_id=REPLICA_ID)
-    dl.create(make(as_Actor, id_=REPLICA_ID))  # type: ignore[arg-type]
+    dl.create(make(as_Actor, id_=REPLICA_ID))
     case = make(
         as_VulnerabilityCase,
         id_=CASE_ID,

@@ -490,7 +490,7 @@ def test_a_binding_refuses_a_declaration_that_shadows_the_constant(
     shadowing = type("_ShadowingCapability", (EvaluatorCapability,), namespace)
 
     with pytest.raises(TypeError, match="would override AlwaysFail"):
-        always_fail_as(shadowing)  # type: ignore[arg-type]
+        always_fail_as(shadowing)
 
 
 def test_a_floor_binding_refuses_a_capability_with_refusal_ports() -> None:

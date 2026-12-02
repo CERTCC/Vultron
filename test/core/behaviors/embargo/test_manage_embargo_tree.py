@@ -160,7 +160,7 @@ def test_each_factory_is_wired(field: str, index: int) -> None:
 
         return _Marker(name=label)
 
-    bundle = EmbargoCallOutBundle(**{field: custom_factory})  # type: ignore[arg-type]
+    bundle = EmbargoCallOutBundle(**{field: custom_factory})
     tree = create_manage_embargo_tree(case_id=CASE_ID, call_out=bundle)
     assert sentinel["called"]
     assert tree.children[index].name == label

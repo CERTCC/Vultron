@@ -49,7 +49,7 @@ class VultronPendingCaseInbox(CoreRecord):
     (``invite_accepted``); until then a later stub Invite replaces it.
     """
 
-    type_: Literal["PendingCaseInbox"] = Field(  # type: ignore[assignment]
+    type_: Literal["PendingCaseInbox"] = Field(
         default="PendingCaseInbox",
         validation_alias="type",
         serialization_alias="type",

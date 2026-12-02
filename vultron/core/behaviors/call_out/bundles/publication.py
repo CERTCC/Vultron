@@ -178,28 +178,28 @@ class PublicationCallOutBundle(CallOutBundle):
     """
 
     prioritize_publication_intents_factory: CallOutBackendFactory = field(
-        default=always_succeed_as(PrioritizePublicationIntentsCapability)  # type: ignore[assignment]
+        default=always_succeed_as(PrioritizePublicationIntentsCapability)
     )
     prepare_exploit_factory: CallOutBackendFactory = field(
-        default=always_succeed_as(PrepareExploitCapability)  # type: ignore[assignment]
+        default=always_succeed_as(PrepareExploitCapability)
     )
     prepare_fix_factory: CallOutBackendFactory = field(
-        default=always_succeed_as(PrepareFixCapability)  # type: ignore[assignment]
+        default=always_succeed_as(PrepareFixCapability)
     )
     prepare_report_factory: CallOutBackendFactory = field(
-        default=always_succeed_as(PrepareReportCapability)  # type: ignore[assignment]
+        default=always_succeed_as(PrepareReportCapability)
     )
     draft_advisory_artifact_factory: CallOutBackendFactory = field(
-        default=_draft_by_projection  # type: ignore[assignment]
+        default=_draft_by_projection
     )
     review_advisory_draft_factory: CallOutBackendFactory = field(
-        default=always_succeed_as(ReviewAdvisoryDraftCapability)  # type: ignore[assignment]
+        default=always_succeed_as(ReviewAdvisoryDraftCapability)
     )
     revise_advisory_draft_factory: CallOutBackendFactory = field(
-        default=always_succeed_as(ReviseAdvisoryDraftCapability)  # type: ignore[assignment]
+        default=always_succeed_as(ReviseAdvisoryDraftCapability)
     )
     submit_advisory_artifact_factory: CallOutBackendFactory = field(
-        default=always_succeed_as(SubmitAdvisoryArtifactCapability)  # type: ignore[assignment]
+        default=always_succeed_as(SubmitAdvisoryArtifactCapability)
     )
 
 

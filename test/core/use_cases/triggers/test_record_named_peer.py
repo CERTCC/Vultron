@@ -404,7 +404,7 @@ def test_a_wrong_typed_resolved_actor_fails_the_whole_run(
 ) -> None:
     kept: dict[str, CoreActor] = {}
     bundle = ActorResolutionCallOutBundle(
-        resolve_actor_factory=_counting_backend([])  # type: ignore[arg-type]
+        resolve_actor_factory=_counting_backend([])
     )
     tree = create_actor_resolution_tree(bundle.resolve_actor_factory, kept)
 

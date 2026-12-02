@@ -89,10 +89,7 @@ def _replica(*, with_manager: bool) -> BTTestScenario:
             name="REPLICA-REFUSALS",
             attributed_to=OWNER_ID,
             case_participants=[m.id_ for m in members],
-            actor_participant_index={
-                m.attributed_to: m.id_
-                for m in members  # type: ignore[misc]
-            },
+            actor_participant_index={m.attributed_to: m.id_ for m in members},
         ),
     )
     return scenario

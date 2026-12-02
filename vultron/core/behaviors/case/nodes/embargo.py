@@ -32,7 +32,7 @@ notes/protocol-event-cascades.md § "Cascades MUST Be BT Subtrees".
 
 import logging
 
-import isodate  # type: ignore[import-untyped]
+import isodate
 from py_trees.common import Status
 
 from vultron.core.behaviors.case.nodes.embargo_revision import (

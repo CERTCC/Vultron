@@ -24,14 +24,14 @@ class TestNewHistoryEntry:
     """NewHistoryEntry (write model) self-timestamps and validates."""
 
     @pytest.fixture
-    def model_cls(self) -> type[NewHistoryEntry]:  # type: ignore[no-untyped-def]
+    def model_cls(self) -> type[NewHistoryEntry]:
         from vultron.metadata.history.models import NewHistoryEntry
 
         return NewHistoryEntry
 
     def test_auto_timestamps_to_utc_now(
         self, model_cls: type[NewHistoryEntry]
-    ) -> None:  # type: ignore[no-untyped-def]
+    ) -> None:
         """HM-06-001: model is the timestamper-of-record; no explicit timestamp needed."""
         before = datetime.datetime.now(_UTC)
         entry = model_cls(title="T", type=HistoryEntryType.idea, source="SRC")
@@ -41,7 +41,7 @@ class TestNewHistoryEntry:
 
     def test_explicit_timestamp_override_accepted(
         self, model_cls: type[NewHistoryEntry]
-    ) -> None:  # type: ignore[no-untyped-def]
+    ) -> None:
         """Backfill callers may supply a timestamp explicitly (HM-07-002)."""
         ts = datetime.datetime(2026, 1, 15, 10, 30, 0, tzinfo=_UTC)
         entry = model_cls(
@@ -51,7 +51,7 @@ class TestNewHistoryEntry:
 
     def test_naive_timestamp_rejected(
         self, model_cls: type[NewHistoryEntry]
-    ) -> None:  # type: ignore[no-untyped-def]
+    ) -> None:
         with pytest.raises(ValidationError):
             model_cls(
                 title="T",
@@ -62,7 +62,7 @@ class TestNewHistoryEntry:
 
     def test_offset_timestamp_normalised_to_utc(
         self, model_cls: type[NewHistoryEntry]
-    ) -> None:  # type: ignore[no-untyped-def]
+    ) -> None:
         plus_two = datetime.timezone(datetime.timedelta(hours=2))
         ts = datetime.datetime(2026, 4, 28, 14, 0, 0, tzinfo=plus_two)
         entry = model_cls(
@@ -73,13 +73,13 @@ class TestNewHistoryEntry:
 
     def test_missing_title_rejected(
         self, model_cls: type[NewHistoryEntry]
-    ) -> None:  # type: ignore[no-untyped-def]
+    ) -> None:
         with pytest.raises(ValidationError):
             model_cls(type=HistoryEntryType.idea, source="SRC")
 
     def test_empty_source_rejected(
         self, model_cls: type[NewHistoryEntry]
-    ) -> None:  # type: ignore[no-untyped-def]
+    ) -> None:
         with pytest.raises(ValidationError):
             model_cls(title="T", type=HistoryEntryType.idea, source="")
 
@@ -88,14 +88,14 @@ class TestHistoryEntryFrontmatter:
     """HistoryEntryFrontmatter (read model) requires timestamp; fails loudly."""
 
     @pytest.fixture
-    def model_cls(self) -> type[HistoryEntryFrontmatter]:  # type: ignore[no-untyped-def]
+    def model_cls(self) -> type[HistoryEntryFrontmatter]:
         from vultron.metadata.history.models import HistoryEntryFrontmatter
 
         return HistoryEntryFrontmatter
 
     def test_valid_model_with_timestamp_accepted(
         self, model_cls: type[HistoryEntryFrontmatter]
-    ) -> None:  # type: ignore[no-untyped-def]
+    ) -> None:
         ts = datetime.datetime(2026, 4, 28, 12, 0, 0, tzinfo=_UTC)
         m = model_cls(
             title="Test",
@@ -110,7 +110,7 @@ class TestHistoryEntryFrontmatter:
 
     def test_missing_timestamp_rejected(
         self, model_cls: type[HistoryEntryFrontmatter]
-    ) -> None:  # type: ignore[no-untyped-def]
+    ) -> None:
         """HM-06-002: missing timestamp must fail loudly."""
         with pytest.raises(ValidationError):
             model_cls.model_validate(
@@ -122,7 +122,7 @@ class TestHistoryEntryFrontmatter:
 
     def test_legacy_date_field_rejected(
         self, model_cls: type[HistoryEntryFrontmatter]
-    ) -> None:  # type: ignore[no-untyped-def]
+    ) -> None:
         """date: field is no longer supported; all entries must use timestamp:."""
         with pytest.raises(ValidationError):
             model_cls.model_validate(
@@ -139,7 +139,7 @@ class TestHistoryEntryFrontmatter:
 
     def test_naive_timestamp_rejected(
         self, model_cls: type[HistoryEntryFrontmatter]
-    ) -> None:  # type: ignore[no-untyped-def]
+    ) -> None:
         """HM-06-005: naive timestamps (no tz info) must be rejected."""
         with pytest.raises(ValidationError):
             model_cls.model_validate(
@@ -157,7 +157,7 @@ class TestHistoryEntryFrontmatter:
     @pytest.mark.spec("BW-02-004")
     def test_bare_date_string_timestamp_rejected(
         self, model_cls: type[HistoryEntryFrontmatter]
-    ) -> None:  # type: ignore[no-untyped-def]
+    ) -> None:
         """BW-02-004: a bare ``YYYY-MM-DD`` timestamp must not validate.
 
         This is the form an incoming learning file acquires when its
@@ -182,7 +182,7 @@ class TestHistoryEntryFrontmatter:
     @pytest.mark.spec("BW-02-004")
     def test_tz_aware_string_timestamp_accepted(
         self, model_cls: type[HistoryEntryFrontmatter]
-    ) -> None:  # type: ignore[no-untyped-def]
+    ) -> None:
         """BW-02-004: the prescribed replacement form validates."""
         m = model_cls.model_validate(
             with_times(
@@ -201,7 +201,7 @@ class TestHistoryEntryFrontmatter:
     @pytest.mark.spec("BW-02-002")
     def test_source_need_not_match_any_filename_stem(
         self, model_cls: type[HistoryEntryFrontmatter]
-    ) -> None:  # type: ignore[no-untyped-def]
+    ) -> None:
         """BW-02-002: ``source`` is the originating work-item identifier.
 
         Several incoming files may share one ``source`` when a single work
@@ -223,7 +223,7 @@ class TestHistoryEntryFrontmatter:
 
     def test_timezone_normalised_to_utc(
         self, model_cls: type[HistoryEntryFrontmatter]
-    ) -> None:  # type: ignore[no-untyped-def]
+    ) -> None:
         """Offset-aware timestamps are normalised to UTC (HM-06-005)."""
         plus_two = datetime.timezone(datetime.timedelta(hours=2))
         ts_local = datetime.datetime(2026, 4, 28, 14, 0, 0, tzinfo=plus_two)
@@ -244,7 +244,7 @@ class TestHistoryEntryFrontmatter:
     @pytest.mark.parametrize("missing", ["title", "type", "source"])
     def test_missing_field_raises(
         self, model_cls: type[HistoryEntryFrontmatter], missing: str
-    ) -> None:  # type: ignore[no-untyped-def]
+    ) -> None:
         ts = datetime.datetime(2026, 4, 28, 12, 0, 0, tzinfo=_UTC)
         data = {
             "title": "T",
@@ -259,7 +259,7 @@ class TestHistoryEntryFrontmatter:
     @pytest.mark.parametrize("field", ["title", "source"])
     def test_empty_string_rejected(
         self, model_cls: type[HistoryEntryFrontmatter], field: str
-    ) -> None:  # type: ignore[no-untyped-def]
+    ) -> None:
         ts = datetime.datetime(2026, 4, 28, 12, 0, 0, tzinfo=_UTC)
         data = {
             "title": "T",
@@ -274,7 +274,7 @@ class TestHistoryEntryFrontmatter:
     @pytest.mark.parametrize("field", ["title", "source"])
     def test_whitespace_only_rejected(
         self, model_cls: type[HistoryEntryFrontmatter], field: str
-    ) -> None:  # type: ignore[no-untyped-def]
+    ) -> None:
         ts = datetime.datetime(2026, 4, 28, 12, 0, 0, tzinfo=_UTC)
         data = {
             "title": "T",
@@ -288,7 +288,7 @@ class TestHistoryEntryFrontmatter:
 
     def test_invalid_type_rejected(
         self, model_cls: type[HistoryEntryFrontmatter]
-    ) -> None:  # type: ignore[no-untyped-def]
+    ) -> None:
         ts = datetime.datetime(2026, 4, 28, 12, 0, 0, tzinfo=_UTC)
         with pytest.raises(ValidationError):
             model_cls.model_validate(
@@ -305,7 +305,7 @@ class TestHistoryEntryFrontmatter:
 
     def test_signal_field_accepted(
         self, model_cls: type[HistoryEntryFrontmatter]
-    ) -> None:  # type: ignore[no-untyped-def]
+    ) -> None:
         """Optional signal field is parsed and stored (BW-07-002)."""
         ts = datetime.datetime(2026, 4, 28, 12, 0, 0, tzinfo=_UTC)
         m = model_cls.model_validate(
@@ -324,7 +324,7 @@ class TestHistoryEntryFrontmatter:
 
     def test_signal_field_optional(
         self, model_cls: type[HistoryEntryFrontmatter]
-    ) -> None:  # type: ignore[no-untyped-def]
+    ) -> None:
         """Entries without signal: are valid; signal defaults to None."""
         ts = datetime.datetime(2026, 4, 28, 12, 0, 0, tzinfo=_UTC)
         m = model_cls.model_validate(
@@ -342,7 +342,7 @@ class TestHistoryEntryFrontmatter:
 
     def test_invalid_signal_rejected(
         self, model_cls: type[HistoryEntryFrontmatter]
-    ) -> None:  # type: ignore[no-untyped-def]
+    ) -> None:
         """Unknown signal values are rejected by Pydantic."""
         ts = datetime.datetime(2026, 4, 28, 12, 0, 0, tzinfo=_UTC)
         with pytest.raises(ValidationError):
@@ -361,7 +361,7 @@ class TestHistoryEntryFrontmatter:
 
     def test_timestamp_string_coerced(
         self, model_cls: type[HistoryEntryFrontmatter]
-    ) -> None:  # type: ignore[no-untyped-def]
+    ) -> None:
         """ISO 8601 timestamp strings are accepted and normalised to datetime."""
         m = model_cls.model_validate(
             with_times(

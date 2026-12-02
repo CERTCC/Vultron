@@ -254,7 +254,7 @@ def test_a_delivery_runs_at_its_arrival_stamp_under_the_tree_lock(
     process_payload(
         delivered_body(_report_activity()),
         FastAPIIngressAdapter(dl=dl),
-        FastAPIDispatchAdapter(dl=dl, actor_id=_RECEIVER, dispatcher=probe),  # type: ignore[arg-type]
+        FastAPIDispatchAdapter(dl=dl, actor_id=_RECEIVER, dispatcher=probe),
         arrived_at=_ARRIVED,
     )
 

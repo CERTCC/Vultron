@@ -176,7 +176,7 @@ def _sealed_class() -> type[CoreObject]:
         type_: Literal["_Sealed"] = "_Sealed"
         sealed_by: str | None = None
 
-        @computed_field  # type: ignore[misc]
+        @computed_field
         @property
         def is_sealed(self) -> bool:
             return self.sealed_by is not None
@@ -310,12 +310,12 @@ def test_all_computed_field_contradictions_named_in_one_error(
         type_: Literal["_TwoComputedFields"] = "_TwoComputedFields"
         base_val: int = 3
 
-        @computed_field  # type: ignore[misc]
+        @computed_field
         @property
         def doubled(self) -> int:
             return self.base_val * 2
 
-        @computed_field  # type: ignore[misc]
+        @computed_field
         @property
         def tripled(self) -> int:
             return self.base_val * 3
@@ -354,7 +354,7 @@ def test_json_mode_dump_round_trips_for_non_bool_computed_field(
     class _DatetimeComputed(CoreObject):
         type_: Literal["_DatetimeComputed"] = "_DatetimeComputed"
 
-        @computed_field  # type: ignore[misc]
+        @computed_field
         @property
         def when(self) -> datetime:
             return datetime(2026, 1, 1, tzinfo=UTC)

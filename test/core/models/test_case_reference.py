@@ -70,7 +70,7 @@ class TestUrlIsALink:
     @pytest.mark.spec("CM-05-005")
     def test_url_required(self) -> None:
         with pytest.raises(ValidationError) as exc_info:
-            make(CaseReference)  # pyright: ignore[reportCallIssue]
+            make(CaseReference)
         assert _errors(exc_info.value) == [(("url",), "missing")]
 
     @pytest.mark.spec("CM-05-005")

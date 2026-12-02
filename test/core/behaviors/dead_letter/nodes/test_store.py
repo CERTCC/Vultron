@@ -54,7 +54,7 @@ def unresolvable_event() -> UnresolvableObjectReceivedEvent:
     accept = make(as_Accept, actor=ACTOR_URI, object_=UNRESOLVABLE_URI)
     event = extract_event(accept)
     assert event.semantic_type == MessageSemantics.UNKNOWN_UNRESOLVABLE_OBJECT
-    return event  # type: ignore[return-value]
+    return event
 
 
 class TestStoreDeadLetterRecordNode:

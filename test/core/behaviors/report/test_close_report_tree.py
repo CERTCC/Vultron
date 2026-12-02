@@ -77,7 +77,7 @@ def test_custom_factory_used() -> None:
         return _Marker(name="CustomOtherClose")
 
     bundle = CloseReportCallOutBundle(
-        other_close_criteria_factory=custom_factory,  # type: ignore[arg-type]
+        other_close_criteria_factory=custom_factory,
     )
     tree = create_close_report_tree(case_id=CASE_ID, call_out=bundle)
     assert sentinel["called"]
@@ -108,7 +108,7 @@ def test_pre_close_action_custom_factory_accepted() -> None:
         return _Marker(name="CustomPreClose")
 
     bundle = CloseReportCallOutBundle(
-        pre_close_action_factory=custom_factory,  # type: ignore[arg-type]
+        pre_close_action_factory=custom_factory,
     )
     tree = create_close_report_tree(case_id=CASE_ID, call_out=bundle)
     assert tree is not None

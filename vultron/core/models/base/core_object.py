@@ -531,7 +531,7 @@ class CoreObject(CoreRecord):
         refuse_computed_field_serializers(cls)
 
     def __init_subclass__(cls, **kwargs: object) -> None:
-        super().__init_subclass__(**kwargs)  # type: ignore[arg-type]
+        super().__init_subclass__(**kwargs)
         # Register only subclasses that override ``type_`` with a concrete
         # (non-union) annotation — e.g. ``type_: Literal["FooBar"] = "FooBar"``.
         # We inspect the subclass's *own* annotations (``own_annotations``,

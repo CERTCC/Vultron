@@ -120,7 +120,7 @@ def test_vultron_participant_status_context_required() -> None:
 def test_vultron_activity_as_type_required() -> None:
     with pytest.raises(ValidationError):
         make(
-            VultronActivity,  # pyright: ignore[reportCallIssue]
+            VultronActivity,
             actor="https://example.org/actors/test",
         )
     act = make(

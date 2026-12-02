@@ -1009,7 +1009,7 @@ class TestNoteUseCases:
             stored_at_fan_out.append(dl.read(entry.id_) is not None)
             return bool(send_announce(entry, actor_id, to, at=at))
 
-        sync_port.send_add_log_entry = recording_send_announce  # type: ignore[method-assign]
+        sync_port.send_add_log_entry = recording_send_announce
         run_in_act(
             AddNoteToCaseReceivedUseCase(
                 dl,

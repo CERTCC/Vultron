@@ -31,7 +31,7 @@ def _cause(exc: ValidationError) -> object:
 def test_case_status_requires_published() -> None:
     """A status built without a time fails at construction, not at sorting."""
     with pytest.raises(ValidationError):
-        make(CaseStatus, context=CASE_ID, published=None)  # type: ignore[arg-type]
+        make(CaseStatus, context=CASE_ID, published=None)
 
 
 @pytest.mark.spec("SM-05-003")

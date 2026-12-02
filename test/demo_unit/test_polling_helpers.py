@@ -1262,7 +1262,7 @@ def _case_client(em: EM, active_embargo_id: str | None) -> MagicMock:
         attributed_to=CASE_OWNER_ID,
         id_=CASE_ID,
         embargo_register=register(active=active_embargo_id or "urn:embargo"),
-        case_statuses=[make(CaseStatus, context=CASE_ID)],  # type: ignore[call-arg]
+        case_statuses=[make(CaseStatus, context=CASE_ID)],
     )
     client.get.return_value = case.model_dump(
         mode="json", by_alias=True, exclude_none=True

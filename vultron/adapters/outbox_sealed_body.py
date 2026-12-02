@@ -104,7 +104,7 @@ class SealedOutboundBody(CoreRecord):
             what core records as ``payloadSnapshot``.
     """
 
-    type_: Literal["SealedOutboundBody"] = Field(  # type: ignore[assignment]
+    type_: Literal["SealedOutboundBody"] = Field(
         default="SealedOutboundBody",
         validation_alias="type",
         serialization_alias="type",

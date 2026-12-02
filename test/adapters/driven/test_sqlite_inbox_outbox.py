@@ -227,7 +227,7 @@ def test_file_backed_store_and_retrieve(file_dl: SqliteDataLayer) -> None:
     file_dl.save(note)
     result = file_dl.read(note.id_)
     assert result is not None
-    assert result.id_ == note.id_  # type: ignore[union-attr]
+    assert result.id_ == note.id_
 
 
 # ---------------------------------------------------------------------------

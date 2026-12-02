@@ -1033,7 +1033,7 @@ class TestEmitSingleActivityBase:
 
         node = _StubEmitNode()
         bridge = BTBridge(datalayer)
-        result = run_tree(bridge, node, actor_id=None)  # type: ignore[arg-type]
+        result = run_tree(bridge, node, actor_id=None)
         assert result.status == Status.FAILURE
 
     def test_update_fails_when_factory_missing(

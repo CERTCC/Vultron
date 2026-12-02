@@ -95,7 +95,7 @@ def test_recommend_actor_invalid_raises() -> None:
     with pytest.raises(VultronActivityConstructionError) as exc_info:
         recommend_actor_activity(
             recommended="not-an-actor",
-            at=authored_at(),  # type: ignore[arg-type]
+            at=authored_at(),
         )
     assert exc_info.value.__cause__ is not None
 

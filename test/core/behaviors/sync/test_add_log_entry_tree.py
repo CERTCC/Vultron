@@ -710,7 +710,7 @@ class TestAddLogEntryAppliesEmbargoTeardown:
             call_count += 1
             return cast(Status, real_update())
 
-        apply_node.update = tracking_update  # type: ignore[method-assign]
+        apply_node.update = tracking_update
 
         result = run_tree(
             bridge,
@@ -1880,7 +1880,7 @@ class TestEffectsFailureBlocksPersist:
         )
         apply_node = _find_node_by_name(tree, "ApplyEmbargoTeardownFromLedger")
         assert apply_node is not None
-        apply_node.update = lambda: Status.FAILURE  # type: ignore[method-assign]
+        apply_node.update = lambda: Status.FAILURE
 
         result = run_tree(
             bridge,
@@ -1913,7 +1913,7 @@ class TestEffectsFailureBlocksPersist:
             tree, "ApplyParticipantStatusFromLedger"
         )
         assert apply_node is not None
-        apply_node.update = lambda: Status.FAILURE  # type: ignore[method-assign]
+        apply_node.update = lambda: Status.FAILURE
 
         result = run_tree(
             bridge,
@@ -1944,7 +1944,7 @@ class TestEffectsFailureBlocksPersist:
         )
         apply_node = _find_node_by_name(tree, "ApplyNoteFromLedger")
         assert apply_node is not None
-        apply_node.update = lambda: Status.FAILURE  # type: ignore[method-assign]
+        apply_node.update = lambda: Status.FAILURE
 
         result = run_tree(
             bridge,
@@ -1975,7 +1975,7 @@ class TestEffectsFailureBlocksPersist:
         )
         apply_node = _find_node_by_name(tree, "ApplyInviteAcceptFromLedger")
         assert apply_node is not None
-        apply_node.update = lambda: Status.FAILURE  # type: ignore[method-assign]
+        apply_node.update = lambda: Status.FAILURE
 
         result = run_tree(
             bridge,

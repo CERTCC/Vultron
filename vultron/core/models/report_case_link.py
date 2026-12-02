@@ -51,7 +51,7 @@ class VultronReportCaseLink(CoreRecord):
     through protocol messages (PCR-01-003), never a shared link.
     """
 
-    type_: Literal["ReportCaseLink"] = Field(  # type: ignore[assignment]
+    type_: Literal["ReportCaseLink"] = Field(
         default="ReportCaseLink",
         validation_alias="type",
         serialization_alias="type",

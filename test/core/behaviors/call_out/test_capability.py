@@ -175,7 +175,7 @@ def test_a_bound_class_cannot_restate_ports(attribute: str) -> None:
     [
         ({_OUT: str}, "not a PortInformation"),
         ({_OUT: _port(object)}, "concrete class"),
-        ({_OUT: _port(list[str])}, "concrete class"),  # type: ignore[arg-type]
+        ({_OUT: _port(list[str])}, "concrete class"),
         (
             {_OUT: PortInformation(data_type=str, default_value="x")},
             "declares a default",

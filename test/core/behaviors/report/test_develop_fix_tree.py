@@ -318,7 +318,7 @@ def test_custom_factory_is_wired() -> None:
         return _Marker(name="CustomCreateFix")
 
     bundle = DevelopFixCallOutBundle(
-        create_fix_factory=custom_factory,  # type: ignore[arg-type]
+        create_fix_factory=custom_factory,
     )
     tree = create_develop_fix_tree(
         case_id=CASE_ID, actor_id=VENDOR_ACTOR_ID, call_out=bundle

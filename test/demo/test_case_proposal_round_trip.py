@@ -259,14 +259,14 @@ def two_app_setup() -> Iterator[
     )
 
     previous_emitter = get_default_emitter()
-    configure_default_emitter(router)  # type: ignore[arg-type]
+    configure_default_emitter(router)
 
     with app_config_scope(vendor_config):
         with vendor_iso.client as vendor_tc:
             with reporter_iso.client as reporter_tc:
                 yield vendor_iso, reporter_iso, vendor_tc, reporter_tc
 
-    configure_default_emitter(previous_emitter)  # type: ignore[arg-type]
+    configure_default_emitter(previous_emitter)
     vendor_iso.close()
     reporter_iso.close()
 
@@ -681,7 +681,7 @@ class TestCaseProposalRejectRoundTrip:
         # The deployment's admission policy: refuse.  Patched on the adapter
         # module, which is where a real deployment substitutes its own bundle.
         declining = CaseProposalCallOutBundle(
-            evaluate_proposal_factory=AlwaysFail,  # type: ignore[arg-type]
+            evaluate_proposal_factory=AlwaysFail,
         )
         monkeypatch.setattr(
             importlib.import_module(

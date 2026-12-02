@@ -363,7 +363,7 @@ def test_empty_list_rejected(field: str) -> None:
         field: [],
     }
     with pytest.raises(ValidationError, match="non-empty"):
-        StatementSpec(**kwargs)  # type: ignore[arg-type]
+        StatementSpec(**kwargs)
 
 
 # ---------------------------------------------------------------------------
@@ -420,7 +420,7 @@ def test_behavioral_spec_empty_list_rejected(field: str) -> None:
         field: [],
     }
     with pytest.raises(ValidationError, match="non-empty"):
-        BehavioralSpec(**kwargs)  # type: ignore[arg-type]
+        BehavioralSpec(**kwargs)
 
 
 # ---------------------------------------------------------------------------

@@ -278,7 +278,9 @@ class TestResetEmbargoConsentWithInlineParticipants:
             attributed_to=actor_id,
         )
         activate(case, embargo)
-        case.case_participants.append(participant)  # type: ignore[arg-type]  # inline wire object (regression test for #609)
+        case.case_participants.append(
+            participant
+        )  # inline wire object (regression test for #609)
         case.actor_participant_index[actor_id] = participant_id
         case_manager_id = "https://example.org/users/case-manager"
         seed_case_manager_participant(dl, case, case_manager_id)

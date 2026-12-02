@@ -169,7 +169,7 @@ class TestStatusUseCases:
 
         # HP-01-003: an Add of a status the replica already holds (taken
         # from the ledger) is a no-op, not a refusal.
-        stored.case_statuses.append(status)  # type: ignore[arg-type]
+        stored.case_statuses.append(status)
         dl.save(stored)
         again = run_in_act(
             AddCaseStatusToCaseReceivedUseCase(
@@ -208,7 +208,7 @@ class TestStatusUseCases:
             context=case.id_,
         )
         _seed_replica(dl, case)
-        case.case_statuses.append(status)  # type: ignore[arg-type]
+        case.case_statuses.append(status)
         dl.create(case)
         dl.create(status)
         activity = add_status_to_case_activity(
@@ -324,7 +324,7 @@ class TestStatusUseCases:
             context=case.id_,
             em=EmDimension(state=EM.NONE),
         )
-        case.case_statuses.append(initial_status)  # type: ignore[arg-type]
+        case.case_statuses.append(initial_status)
         _seed_replica(dl, case)
         dl.create(case)
 
@@ -395,7 +395,7 @@ class TestStatusUseCases:
             context=case.id_,
             em=EmDimension(state=EM.NONE),
         )
-        case.case_statuses.append(initial_status)  # type: ignore[arg-type]
+        case.case_statuses.append(initial_status)
         # The sender holds standing, so its content is refused, not it.
         _seed_replica(dl, case)
         dl.create(case)
@@ -456,7 +456,7 @@ class TestStatusUseCases:
             context=case.id_,
             em=EmDimension(state=EM.NONE),
         )
-        case.case_statuses.append(initial_status)  # type: ignore[arg-type]
+        case.case_statuses.append(initial_status)
         _seed_replica(dl, case)
         dl.create(case)
 
@@ -679,7 +679,7 @@ class TestStatusUseCases:
             context=case.id_,
             em=EmDimension(state=EM.NONE),
         )
-        case.case_statuses.append(initial_status)  # type: ignore[arg-type]
+        case.case_statuses.append(initial_status)
         _seed_replica(dl, case)
         dl.create(case)
 

@@ -91,13 +91,13 @@ _always_succeed_factory = call_out_yes
 
 def _build(decision: PublicationIntentDecision, ran: set[str]) -> Behaviour:
     bundle = PublicationCallOutBundle(
-        prioritize_publication_intents_factory=_intent_factory(decision),  # type: ignore[arg-type]
+        prioritize_publication_intents_factory=_intent_factory(decision),
         prepare_exploit_factory=lambda n: _RecordingPrepare(n, ran),  # type: ignore[arg-type]
         prepare_fix_factory=lambda n: _RecordingPrepare(n, ran),  # type: ignore[arg-type]
         prepare_report_factory=lambda n: _RecordingPrepare(n, ran),  # type: ignore[arg-type]
-        draft_advisory_artifact_factory=_always_succeed_factory,  # type: ignore[arg-type]
-        review_advisory_draft_factory=_always_succeed_factory,  # type: ignore[arg-type]
-        revise_advisory_draft_factory=_always_succeed_factory,  # type: ignore[arg-type]
+        draft_advisory_artifact_factory=_always_succeed_factory,
+        review_advisory_draft_factory=_always_succeed_factory,
+        revise_advisory_draft_factory=_always_succeed_factory,
         submit_advisory_artifact_factory=lambda name: _RecordingSubmit(
             name, ran
         ),
@@ -172,14 +172,14 @@ def test_prepare_failure_fails_intended_arm() -> None:
     ran: set[str] = set()
 
     bundle = PublicationCallOutBundle(
-        prioritize_publication_intents_factory=_intent_factory(  # type: ignore[arg-type]
+        prioritize_publication_intents_factory=_intent_factory(
             PublicationIntentDecision(publish_fix=True, publish_report=True)
         ),
-        prepare_fix_factory=call_out_no,  # type: ignore[arg-type]
+        prepare_fix_factory=call_out_no,
         prepare_report_factory=lambda n: _RecordingPrepare(n, ran),  # type: ignore[arg-type]
-        draft_advisory_artifact_factory=_always_succeed_factory,  # type: ignore[arg-type]
-        review_advisory_draft_factory=_always_succeed_factory,  # type: ignore[arg-type]
-        revise_advisory_draft_factory=_always_succeed_factory,  # type: ignore[arg-type]
+        draft_advisory_artifact_factory=_always_succeed_factory,
+        review_advisory_draft_factory=_always_succeed_factory,
+        revise_advisory_draft_factory=_always_succeed_factory,
         submit_advisory_artifact_factory=lambda name: _RecordingSubmit(
             name, ran
         ),

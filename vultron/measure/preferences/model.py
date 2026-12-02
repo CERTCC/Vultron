@@ -71,7 +71,7 @@ class ParticipantPathCounts(BaseModel):
     timed_out: int = Field(default=0, ge=0)
     timed_out_by_close: int = Field(default=0, ge=0)
 
-    @computed_field  # type: ignore[prop-decorator]
+    @computed_field
     @property
     def answered_ratio(self) -> Fraction | None:
         """The Invites answered out of those answered or timed out at their
@@ -204,7 +204,7 @@ class EmbargoDuration(BaseModel):
             raise ValueError("; ".join(problems))
         return self
 
-    @computed_field  # type: ignore[prop-decorator]
+    @computed_field
     @property
     def ratio(self) -> Fraction | None:
         """The embargo duration over the time until the last fix; ``None``

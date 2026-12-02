@@ -213,7 +213,7 @@ def _stub_invite() -> py_trees.behaviour.Behaviour:
 @_case("suggest-actor")
 def _suggest_actor() -> py_trees.behaviour.Behaviour:
     node = _bare(RoleOfferOpenNode)
-    status = refusal_status(node, "not invitable — REFUSED (CM-31-013)")  # type: ignore[arg-type]
+    status = refusal_status(node, "not invitable — REFUSED (CM-31-013)")
     assert status is Status.FAILURE
     return node
 
@@ -330,7 +330,7 @@ def test_an_inbox_stage_outcome_line_drops_the_group(
     without the group."""
     node = ParsePayloadNode.__new__(ParsePayloadNode)
     py_trees.behaviour.Behaviour.__init__(node, name="ParsePayload")
-    node.logger = node_logger(node)  # type: ignore[assignment]
+    node.logger = node_logger(node)
     node._set_output = lambda *_: None  # type: ignore[method-assign]
     with caplog.at_level(logging.DEBUG):
         status = node._record_outcome(
@@ -357,7 +357,7 @@ def test_the_sent_refusal_notice_line_drops_the_group(
         _case_id=_CASE,
         _reason="stale — REFUSED (HP-01-006)",
     )
-    node.logger = node_logger(node)  # type: ignore[assignment]
+    node.logger = node_logger(node)
     with caplog.at_level(logging.DEBUG):
         node._on_success("urn:notice", "{}")
     messages = [r.getMessage() for r in caplog.records]

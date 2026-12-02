@@ -96,7 +96,7 @@ def test_id_assignable_factory_used() -> None:
         return _Marker(name="CustomIdAssignable")
 
     bundle = AssignVulIdCallOutBundle(
-        id_assignable_factory=custom_factory,  # type: ignore[arg-type]
+        id_assignable_factory=custom_factory,
     )
     tree = create_assign_vul_id_tree(case_id=CASE_ID, call_out=bundle)
     assert sentinel["called"]
@@ -116,7 +116,7 @@ def test_in_scope_factory_used() -> None:
         return _Marker(name="CustomInScope")
 
     bundle = AssignVulIdCallOutBundle(
-        in_scope_factory=custom_factory,  # type: ignore[arg-type]
+        in_scope_factory=custom_factory,
     )
     tree = create_assign_vul_id_tree(case_id=CASE_ID, call_out=bundle)
     assert sentinel["called"]

@@ -819,14 +819,14 @@ class TestRejectCaseProposalReceivedUseCase:
 def _declining_bundle() -> CaseProposalCallOutBundle:
     """An admission policy that refuses every proposal (CP-05-002)."""
     return CaseProposalCallOutBundle(
-        evaluate_proposal_factory=call_out_no,  # type: ignore[arg-type]
+        evaluate_proposal_factory=call_out_no,
     )
 
 
 def _unreachable_policy_bundle() -> CaseProposalCallOutBundle:
     """An admission backend whose policy service cannot be reached."""
     return CaseProposalCallOutBundle(
-        evaluate_proposal_factory=call_out_error(  # type: ignore[arg-type]
+        evaluate_proposal_factory=call_out_error(
             "admission policy service unreachable"
         ),
     )

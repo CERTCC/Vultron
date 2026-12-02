@@ -290,7 +290,7 @@ class _Projector:
         # field, but an object on the wire) is not one either way; checking
         # the export first keeps an exported model a reference regardless.
         if annotation in self._exported:
-            return {"kind": "ref", "type": self._exported[annotation]}  # type: ignore[index]
+            return {"kind": "ref", "type": self._exported[annotation]}
         # An embedded AS2 object in an AS2 reference slot (an inline case, a
         # wire Link) is a JSON object the export does not model (#3894).
         if annotation is CoreObject:
@@ -348,7 +348,7 @@ def _strip_absent_as_empty(annotation: object) -> tuple[object, bool]:
         return annotation, False
     if not kept:
         return base, True
-    return typing.Annotated[(base, *kept)], True  # type: ignore[valid-type]
+    return typing.Annotated[(base, *kept)], True
 
 
 def _metadata(items: Sequence[object]) -> list[object]:
@@ -476,7 +476,7 @@ def _full_annotation(field: FieldInfo) -> object:
     """
     if not field.metadata:
         return field.annotation
-    return typing.Annotated[(field.annotation, *field.metadata)]  # type: ignore[valid-type]
+    return typing.Annotated[(field.annotation, *field.metadata)]
 
 
 def _wire_key(name: str, field: FieldInfo) -> str:

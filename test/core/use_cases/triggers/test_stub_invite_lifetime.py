@@ -1136,7 +1136,7 @@ def test_a_re_issue_credits_the_asker_and_names_the_stub_it_supersedes(
     node.case_id = "https://example.org/cases/c"
     node.actor_id = "https://example.org/actors/manager"
     node.trigger_activity_factory = object()  # type: ignore[assignment]
-    node._require_act_instant = now_utc  # type: ignore[method-assign]
+    node._require_act_instant = now_utc
     stale = dataclasses.replace(
         _stub(
             "https://example.org/invites/stale",

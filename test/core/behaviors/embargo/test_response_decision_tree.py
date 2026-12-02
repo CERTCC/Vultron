@@ -228,7 +228,7 @@ class TestEvaluateEmbargoProposalCallOut:
             return _Custom(name="CustomEvaluate")
 
         bundle = EmbargoCallOutBundle(
-            evaluate_embargo_proposal_factory=custom_factory  # type: ignore[arg-type]
+            evaluate_embargo_proposal_factory=custom_factory
         )
         tree = _make_tree(call_out=bundle)
         assert called["flag"]
@@ -311,7 +311,7 @@ class TestCounterArm:
             return _Custom(name="CustomCounter")
 
         bundle = EmbargoCallOutBundle(
-            willing_to_counter_factory=custom_factory  # type: ignore[arg-type]
+            willing_to_counter_factory=custom_factory
         )
         tree = _make_tree(counter=True, call_out=bundle)
         assert called["flag"]
@@ -451,7 +451,7 @@ class TestBTBridgeIntegration:
             return _Evaluate(name=name)
 
         bundle = EmbargoCallOutBundle(
-            evaluate_embargo_proposal_factory=evaluate_factory  # type: ignore[arg-type]
+            evaluate_embargo_proposal_factory=evaluate_factory
         )
         scenario = BTTestScenario(actor_id=actor_id)
         _make_case_with_participants(
@@ -485,7 +485,7 @@ class TestBTBridgeIntegration:
         actor with no participant record; its no falls through to reject.
         """
         bundle = EmbargoCallOutBundle(
-            evaluate_embargo_proposal_factory=(  # type: ignore[arg-type]
+            evaluate_embargo_proposal_factory=(
                 _stub if accepts else call_out_no
             ),
         )
@@ -551,8 +551,8 @@ class TestBTBridgeIntegration:
         # reaches accept_bt).
         # WillingToCounter returns SUCCESS so counter arm is then taken.
         accept_fail_bundle = EmbargoCallOutBundle(
-            evaluate_embargo_proposal_factory=call_out_no,  # type: ignore[arg-type]
-            willing_to_counter_factory=_stub,  # type: ignore[arg-type]
+            evaluate_embargo_proposal_factory=call_out_no,
+            willing_to_counter_factory=_stub,
         )
         scenario = BTTestScenario(actor_id=_UNKNOWN_ACTOR)
         known_p = _make_participant(_NON_OWNER_ACTOR, CVDRole.COORDINATOR)
@@ -594,8 +594,8 @@ class TestBTBridgeIntegration:
         Counter arm fails because WillingToCounter → FAILURE.
         """
         deny_all = EmbargoCallOutBundle(
-            evaluate_embargo_proposal_factory=call_out_no,  # type: ignore[arg-type]
-            willing_to_counter_factory=call_out_no,  # type: ignore[arg-type]
+            evaluate_embargo_proposal_factory=call_out_no,
+            willing_to_counter_factory=call_out_no,
         )
         scenario = BTTestScenario(actor_id=_UNKNOWN_ACTOR)
         known_p = _make_participant(_NON_OWNER_ACTOR, CVDRole.COORDINATOR)
@@ -661,7 +661,7 @@ class TestBTBridgeIntegration:
         The accept arm fails because EvaluateEmbargoProposal → FAILURE.
         """
         deny_accept = EmbargoCallOutBundle(
-            evaluate_embargo_proposal_factory=call_out_no,  # type: ignore[arg-type]
+            evaluate_embargo_proposal_factory=call_out_no,
         )
         scenario = BTTestScenario(actor_id=_UNKNOWN_ACTOR)
         known_p = _make_participant(_NON_OWNER_ACTOR, CVDRole.COORDINATOR)

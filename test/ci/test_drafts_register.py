@@ -15,7 +15,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
-import markdown  # type: ignore[import-untyped]  # Python-Markdown ships no stubs
+import markdown  # Python-Markdown ships no stubs
 import pytest
 import yaml
 

@@ -145,7 +145,7 @@ def recorded_topology(
         invitee=node(f"http://invitee-{tag}.test", "invitee"),
     )
     previous_emitter = get_default_emitter()
-    configure_default_emitter(router)  # type: ignore[arg-type]
+    configure_default_emitter(router)
     # The body drives the scenario in the CaseActor host's config scope.
     with (
         app_config_scope(topo.ca_host.config),
@@ -154,7 +154,7 @@ def recorded_topology(
         topo.invitee.client,
     ):
         yield topo, router
-    configure_default_emitter(previous_emitter)  # type: ignore[arg-type]
+    configure_default_emitter(previous_emitter)
 
 
 @pytest.mark.integration

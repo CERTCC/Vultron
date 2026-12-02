@@ -137,7 +137,7 @@ class CaseParticipant(CoreObject, EmbargoConsentRowsMixin):
     # so one spelling here is one key there (OID-01-006).  A received record
     # is normalised at its parse; any other construction with a trailing
     # slash is refused (ARCH-10-001, #5919).
-    attributed_to: NormalisedActorId | None = None  # pyright: ignore[reportIncompatibleVariableOverride]
+    attributed_to: NormalisedActorId | None = None
     case_roles: list[CVDRole] = Field(
         default_factory=list,
         json_schema_extra=vultron_property(

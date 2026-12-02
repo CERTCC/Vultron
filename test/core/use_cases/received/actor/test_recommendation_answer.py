@@ -160,7 +160,7 @@ def _store(receiver_id: str = RECOMMENDER_ID) -> SqliteDataLayer:
     )
     seed_case_manager_participant(dl, case, CASE_ACTOR_ID)
     seed_case_participant(dl, case, receiver_id, [CVDRole.REPORTER])
-    dl.create(make(as_Actor, id_=receiver_id))  # type: ignore[arg-type]
+    dl.create(make(as_Actor, id_=receiver_id))
     dl.create(case)
     return dl
 
@@ -300,7 +300,7 @@ def test_case_manager_refuses_an_answer_addressed_to_itself(
         attributed_to=CASE_OWNER_ID,
     )
     seed_case_manager_participant(dl, case, CASE_ACTOR_ID)
-    dl.create(make(as_Actor, id_=CASE_ACTOR_ID))  # type: ignore[arg-type]
+    dl.create(make(as_Actor, id_=CASE_ACTOR_ID))
     dl.create(case)
 
     result = _run(dl, verb, _event(verb, to=[CASE_ACTOR_ID]))
@@ -328,7 +328,7 @@ def test_a_store_holding_no_replica_is_refused_for_holding_none(
     replica, not the role (HP-01-039).
     """
     dl = SqliteDataLayer("sqlite:///:memory:", actor_id=RECOMMENDER_ID)
-    dl.create(make(as_Actor, id_=RECOMMENDER_ID))  # type: ignore[arg-type]
+    dl.create(make(as_Actor, id_=RECOMMENDER_ID))
 
     result = _run(dl, verb)
 

@@ -50,7 +50,7 @@ def _normalize_expr(expr: str) -> str:
 
 
 def _load_workflow(path: Path) -> dict[str, Any]:
-    return yaml.safe_load(path.read_text())  # type: ignore[no-any-return]
+    return yaml.safe_load(path.read_text())
 
 
 def _is_qualifying(wf_data: dict[str, Any]) -> bool:

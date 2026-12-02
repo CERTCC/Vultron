@@ -156,7 +156,7 @@ class TestResolveCaseParticipantIdForActor:
         )
         # Store participant inline (not as a string ID) — simulates wire-layer
         # round-trips where objects arrive embedded rather than referenced.
-        case.case_participants.append(participant)  # type: ignore[arg-type]
+        case.case_participants.append(participant)
         case.actor_participant_index[_ACTOR_ID] = _PARTICIPANT_ID
         dl.create(participant)
         dl.create(case)
@@ -355,7 +355,7 @@ class TestResolveCaseManagerId:
             id_=_CM_CASE_ID,
             name="CM Inline Test",
         )
-        case.case_participants.append(cm_participant)  # type: ignore[arg-type]
+        case.case_participants.append(cm_participant)
         result = resolve_case_manager_id(cast(VulnerabilityCase, case), cm_dl)
         assert result == _CM_ACTOR_ID
 

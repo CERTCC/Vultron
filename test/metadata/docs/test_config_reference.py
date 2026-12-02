@@ -472,7 +472,7 @@ class _BareList(BaseModel):
         items: Anything.
     """
 
-    items: list = Field(default_factory=list)  # type: ignore[type-arg]
+    items: list = Field(default_factory=list)
 
 
 @pytest.mark.parametrize("model", [_MixedLiteral, _BareList])

@@ -169,14 +169,14 @@ def two_app_setup() -> Iterator[tuple]:
     )
 
     previous_emitter = get_default_emitter()
-    configure_default_emitter(router)  # type: ignore[arg-type]
+    configure_default_emitter(router)
 
     with app_config_scope(case_actor_config):
         with case_actor_iso.client as case_actor_tc:
             with peer_iso.client as peer_tc:
                 yield case_actor_iso, peer_iso, case_actor_tc, peer_tc
 
-    configure_default_emitter(previous_emitter)  # type: ignore[arg-type]
+    configure_default_emitter(previous_emitter)
     case_actor_iso.close()
     peer_iso.close()
 

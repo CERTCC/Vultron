@@ -172,7 +172,7 @@ def three_app_setup() -> Iterator[
     # trigger endpoints use the router instead of HttpDeliveryAdapter (real
     # HTTP with retry backoff).
     previous_emitter = get_default_emitter()
-    configure_default_emitter(router)  # type: ignore[arg-type]
+    configure_default_emitter(router)
 
     with app_config_scope(owner_config):
         with owner_iso.client as owner_tc:
@@ -188,7 +188,7 @@ def three_app_setup() -> Iterator[
                     )
 
     # Restore previous emitter to avoid polluting other tests.
-    configure_default_emitter(previous_emitter)  # type: ignore[arg-type]
+    configure_default_emitter(previous_emitter)
     owner_iso.close()
     reporter_iso.close()
     late_joiner_iso.close()

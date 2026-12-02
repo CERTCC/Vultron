@@ -382,14 +382,14 @@ class TestLedgerPortDeclarations:
     @pytest.mark.parametrize("decl", LEDGER_READERS, ids=decl_id)
     def test_reader_declares_ledger_entry(self, decl: PortDecl) -> None:
         node_cls, port_name = decl
-        port = node_cls.input_ports()[port_name]  # type: ignore[attr-defined]
+        port = node_cls.input_ports()[port_name]
         assert port.data_type is CaseLedgerEntry
         assert port.required is True
 
     @pytest.mark.parametrize("decl", LEDGER_WRITERS, ids=decl_id)
     def test_writer_declares_ledger_entry(self, decl: PortDecl) -> None:
         node_cls, port_name = decl
-        port = node_cls.output_ports()[port_name]  # type: ignore[attr-defined]
+        port = node_cls.output_ports()[port_name]
         assert port.data_type is CaseLedgerEntry
         assert port.required is True
 

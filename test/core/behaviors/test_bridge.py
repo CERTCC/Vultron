@@ -1532,7 +1532,7 @@ class TestClassificationRobustness:
         def _explode(*args: Any, **kwargs: Any) -> Any:
             raise TypeError("store wired wrong")
 
-        bridge.setup_tree = _explode  # type: ignore[method-assign]
+        bridge.setup_tree = _explode
         result = bridge.execute_with_setup(
             tree=AlwaysSucceed(), actor_id=test_actor_id
         )
@@ -1550,7 +1550,7 @@ class TestClassificationRobustness:
         def _reject(*args: Any, **kwargs: Any) -> Any:
             raise VultronError("actor store is not readable")
 
-        bridge.setup_tree = _reject  # type: ignore[method-assign]
+        bridge.setup_tree = _reject
         result = bridge.execute_with_setup(
             tree=AlwaysSucceed(), actor_id=test_actor_id
         )
@@ -1582,7 +1582,7 @@ class TestPhaseLabelling:
         def _explode(*args: Any, **kwargs: Any) -> Any:
             raise TypeError("store wired wrong")
 
-        bridge.setup_tree = _explode  # type: ignore[method-assign]
+        bridge.setup_tree = _explode
         result = bridge.execute_with_setup(
             tree=AlwaysSucceed(), actor_id=test_actor_id
         )
@@ -1600,7 +1600,7 @@ class TestPhaseLabelling:
         def _explode(*args: Any, **kwargs: Any) -> Any:
             raise TypeError("tick machinery wired wrong")
 
-        bridge.execute_tree = _explode  # type: ignore[method-assign]
+        bridge.execute_tree = _explode
         result = bridge.execute_with_setup(
             tree=AlwaysSucceed(), actor_id=test_actor_id
         )
@@ -1619,7 +1619,7 @@ class TestPhaseLabelling:
         def _reject(*args: Any, **kwargs: Any) -> Any:
             raise VultronError("peer message rejected")
 
-        bridge.execute_tree = _reject  # type: ignore[method-assign]
+        bridge.execute_tree = _reject
         result = bridge.execute_with_setup(
             tree=AlwaysSucceed(), actor_id=test_actor_id
         )
@@ -1639,7 +1639,7 @@ class TestPhaseLabelling:
         def _explode(*args: Any, **kwargs: Any) -> Any:
             raise TypeError("tick machinery wired wrong")
 
-        bridge.execute_tree = _explode  # type: ignore[method-assign]
+        bridge.execute_tree = _explode
         result = bridge.execute_with_setup(
             tree=AlwaysSucceed(), actor_id=test_actor_id
         )
@@ -1666,7 +1666,7 @@ class TestExceptionResultConsistency:
         def _reject(*args: Any, **kwargs: Any) -> Any:
             raise VultronError("actor store is not readable")
 
-        bridge.setup_tree = _reject  # type: ignore[method-assign]
+        bridge.setup_tree = _reject
         with caplog.at_level(logging.DEBUG):
             bridge.execute_with_setup(
                 tree=AlwaysSucceed(), actor_id=test_actor_id
@@ -1687,7 +1687,7 @@ class TestExceptionResultConsistency:
         def _explode(*args: Any, **kwargs: Any) -> Any:
             raise TypeError("store wired wrong")
 
-        bridge.setup_tree = _explode  # type: ignore[method-assign]
+        bridge.setup_tree = _explode
         with caplog.at_level(logging.DEBUG):
             bridge.execute_with_setup(
                 tree=AlwaysSucceed(), actor_id=test_actor_id

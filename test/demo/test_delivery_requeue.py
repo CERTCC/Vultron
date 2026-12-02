@@ -108,7 +108,7 @@ def test_delivery_failure_triggers_requeue() -> None:
         assert r.status_code in (200, 201), f"reporter create: {r.text}"
 
         prev_emitter = get_default_emitter()
-        configure_default_emitter(router)  # type: ignore[arg-type]
+        configure_default_emitter(router)
         try:
             # Inject a persistent delivery failure for the reporter's base URL.
             # Unlike a one-shot failure, this fires on every emit attempt
@@ -156,4 +156,4 @@ def test_delivery_failure_triggers_requeue() -> None:
                 f"got: {vendor_iso.dl.outbox_list()}"
             )
         finally:
-            configure_default_emitter(prev_emitter)  # type: ignore[arg-type]
+            configure_default_emitter(prev_emitter)

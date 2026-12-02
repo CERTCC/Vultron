@@ -127,7 +127,7 @@ def test_docstring_contract_names_the_declared_ports(
     assert _SECTION in doc, f"{_id(declaration)} documents no contract"
     named = _contract_section(doc)
 
-    def declared(ports: Mapping[str, PortInformation]) -> dict[str, Any]:  # type: ignore[no-untyped-def]
+    def declared(ports: Mapping[str, PortInformation]) -> dict[str, Any]:
         return {k: p.data_type.__name__ for k, p in ports.items()}
 
     assert named["inputs"] == declared(declaration.INPUT_PORTS)
