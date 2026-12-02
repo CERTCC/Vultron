@@ -80,6 +80,7 @@ from vultron.wire.as2.factories import (
     undo_case_ownership_transfer_activity,
 )
 from vultron.wire.as2.vocab.base.objects.actors import as_Service
+from vultron.wire.as2.vocab.extension_activities import as_Refuse
 from vultron.wire.as2.vocab.objects.vulnerability_case import (
     as_VulnerabilityCase,
 )
@@ -1399,7 +1400,7 @@ def _assert_nothing_changed(dl, case_id: str, roles_before, entries_before):
     assert _semantic_types(dl) == entries_before
 
 
-def _assert_one_refusal_notice_to(dl, outbox_before, sender: str):
+def _assert_one_refusal_notice_to(dl, outbox_before, sender: str) -> as_Refuse:
     """The only thing queued is one refusal notice to *sender*.
 
     The sender guard refused a participant of the case, which is told why
@@ -1407,8 +1408,10 @@ def _assert_one_refusal_notice_to(dl, outbox_before, sender: str):
     """
     new = [dl.read(i) for i in dl.outbox_list() if i not in outbox_before]
     assert [getattr(a, "type_", None) for a in new] == ["Refuse"], new
-    assert [_as_id(t) for t in new[0].to] == [sender]
-    return new[0]
+    (notice,) = new
+    assert isinstance(notice, as_Refuse), notice
+    assert [_as_id(t) for t in (notice.to or [])] == [sender]
+    return notice
 
 
 def _plant_offer(
@@ -1830,6 +1833,7 @@ class TestProposalIsAdmittedOnlyFromTheCaseOwner:
             for item in (dl.read(i) for i in dl.outbox_list())
             if getattr(item, "type_", None) == "Refuse"
         ]
+        assert isinstance(notice, as_Refuse), notice
         # The reason names the sender's own standing, no one else's (AC-6).
         assert _COORDINATOR_ID in (notice.summary or "")
         assert _VENDOR_ID not in (notice.summary or "")
