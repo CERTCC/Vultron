@@ -37,9 +37,10 @@ git fetch -q origin main || { echo "fetch failed — stop and report"; exit 1; }
 # Single test file (faster feedback)
 uv run pytest test/test_semantic_activity_patterns.py -v
 
-# All linters (ruff reads its scope from pyproject.toml)
+# All linters (ruff reads its scope from pyproject.toml; pyright-changed
+# type-checks the branch's changed files inside pyrightconfig.json's scope)
 uv run ruff check && uv run ruff format --check
-uv run mypy
+uv run pyright-changed
 ./mdlint.sh                     # markdown only
 
 # Docs
@@ -52,14 +53,15 @@ uv run mkdocs serve
 
 ## Common Pitfalls & Type Checking
 
-### mypy/pyright: dict Variance and Protocol Types
+### pyright: dict Variance and Protocol Types
 
-mypy and pyright are strict about type variance. If you encounter an error like
+pyright is strict about type variance. If you encounter an error like
 "`dict[K, V]` is not assignable to `dict[K, V] | None`", the issue is likely
 that `V` involves a callable with a `Protocol` type parameter. **Fix this by
 switching to `Mapping[K, V]` (covariant in value type) instead of `dict`.**
-`mypy` must pass before committing. `pyright` runs in CI only (PAD-18-027), so
-read its findings off the `Lint (pyright)` job.
+`uv run pyright-changed` must pass before committing (PAD-18-026). The
+whole-project run is CI's `Lint (pyright)` job (PAD-18-027): read an error in a
+file you did not change off that job.
 
 ### Spec File Format & References
 

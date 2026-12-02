@@ -27,8 +27,8 @@ groups:
     priority: MUST
     kind: project
     statement: >-
-      Ruff's `target-version`, mypy's `python_version`, pyright's `pythonVersion`
-      and the `setup-python-uv` CI action's default interpreter MUST name the
+      Ruff's `target-version`, pyright's `pythonVersion` and the
+      `setup-python-uv` CI action's default interpreter MUST name the
       `requires-python` floor.
     rationale: >-
       The floor is the oldest version the project claims to support. The static
@@ -39,9 +39,8 @@ groups:
       floor leaves the floor untested.
     verification: >-
       `test/ci/test_python_version_floor.py` checks that ruff's `target-version`,
-      mypy's `python_version` in `.mypy.ini`, pyright's `pythonVersion` and the
-      `setup-python-uv` action's default `python-version` equal the
-      `requires-python` floor.
+      pyright's `pythonVersion` and the `setup-python-uv` action's default
+      `python-version` equal the `requires-python` floor.
     relationships:
     - rel_type: refines
       spec_id: IMPLTS-01-001
@@ -79,7 +78,7 @@ groups:
     verification_debt: '#2575'
     statement: >-
       Before a maintainer raises the `requires-python` floor in `pyproject.toml`,
-      `mypy`, `pyright` and the linters MUST pass under the new runtime.
+      `pyright` and the linters MUST pass under the new runtime.
     rationale: >-
       Type checkers and linters can report a different result on a new Python version.
       A floor raised before they pass can ship code that the checks would refuse on
@@ -350,28 +349,27 @@ groups:
   - id: IMPLTS-07-002
     priority: MUST
     kind: project
-    verification_debt: '#2575'
-    statement: The project MUST use pyright for static type checking.
+    adr:
+    - ADR-0221
+    statement: >-
+      The project MUST use pyright as its only static type checker.
     rationale: >-
       pyright is the type checker in common editors, such as VS Code through Pylance.
       When CI uses it too, a contributor sees the same type errors in the editor as in
-      CI. mypy (IMPLTS-07-003) reads some typing rules differently, so the project runs
-      both.
-  - id: IMPLTS-07-003
-    priority: MUST
-    kind: project
-    verification_debt: '#2575'
-    statement: The project MUST use mypy for static type checking.
-    rationale: >-
-      mypy is the reference type checker for the Python typing rules. It reports some
-      errors that pyright does not, and pyright reports some that mypy does not, so the
-      project runs both (IMPLTS-07-002).
+      CI. One checker gives one set of findings and one suppression syntax to keep
+      correct. A second checker that never fails a run the first one passes costs
+      time on each run and catches nothing more.
+    verification: >-
+      `test/metadata/test_gate_ceiling.py` fails an agent-instruction file, workflow,
+      hook, editor instruction or pull-request template that names a second type
+      checker, a checker configuration file beside `pyrightconfig.json`, and a
+      development dependency that installs one.
   - id: IMPLTS-07-008
     priority: MUST
     kind: project
     verification_debt: '#2575'
     adr:
-    - ADR-0094
+    - ADR-0221
     statement: >-
       All functions and methods MUST have cyclomatic complexity ≤ 10, the generally accepted
       upper bound for maintainable code. Enforced via `max-complexity = 10` under
@@ -388,10 +386,10 @@ groups:
     kind: project
     verification_debt: '#2575'
     adr:
-    - ADR-0094
+    - ADR-0221
     statement: >-
-      The CI pipeline MUST run `pytest`, ruff (`ruff check` and `ruff format --check`),
-      `mypy` and `pyright` as separate parallel jobs.
+      The CI pipeline MUST run `pytest`, ruff (`ruff check` and `ruff format --check`)
+      and `pyright` as separate parallel jobs.
     rationale: >-
       Parallel jobs report all failures in one CI run, so a contributor can fix them
       together and not one per run. ruff lint and format share one job: ruff does both
@@ -401,7 +399,7 @@ groups:
     kind: project
     verification_debt: '#2575'
     adr:
-    - ADR-0094
+    - ADR-0221
     statement: >-
       The CI build job MUST run only when every parallel check job passes.
     rationale: >-
@@ -448,32 +446,6 @@ groups:
     relationships:
     - rel_type: extends
       spec_id: IMPLTS-07-002
-  - id: IMPLTS-07-011
-    priority: MUST
-    kind: project
-    verification_debt: '#2575'
-    statement: >-
-      mypy MUST run in CI on every commit to `main` and on every pull request
-      targeting `main`.
-    rationale: >-
-      A type check that runs only on a contributor's machine can be skipped or run on a
-      different scope. When CI runs mypy on pull requests and on pushes to `main`, a
-      type error is found before or when it reaches `main`.
-    relationships:
-    - rel_type: extends
-      spec_id: IMPLTS-07-003
-  - id: IMPLTS-07-012
-    priority: MUST
-    kind: project
-    verification_debt: '#2575'
-    statement: mypy MUST pass with zero errors.
-    rationale: >-
-      When a check allows some errors, a new error hides among the old ones. With zero
-      errors as the limit, each new mypy error fails the check, and the contributor who
-      caused it sees it at once.
-    relationships:
-    - rel_type: extends
-      spec_id: IMPLTS-07-003
   - id: IMPLTS-07-016
     priority: MUST_NOT
     kind: project
@@ -493,7 +465,7 @@ groups:
     priority: MUST
     kind: project
     adr:
-    - ADR-0094
+    - ADR-0221
     statement: >-
       The project MUST use ruff as its sole Python linter and formatter, configured
       under `[tool.ruff]` in `pyproject.toml`.
@@ -512,7 +484,7 @@ groups:
     priority: MUST
     kind: project
     adr:
-    - ADR-0094
+    - ADR-0221
     statement: >-
       The project MUST enforce ruff in its pre-commit hooks and in the CI pipeline.
     rationale: >-
@@ -529,7 +501,7 @@ groups:
     priority: MUST_NOT
     kind: project
     adr:
-    - ADR-0094
+    - ADR-0221
     statement: >-
       The project MUST NOT reintroduce Black, flake8 or isort alongside ruff.
     rationale: >-
@@ -547,7 +519,7 @@ groups:
     priority: MUST
     kind: project
     adr:
-    - ADR-0094
+    - ADR-0221
     statement: >-
       CI MUST run `ruff check` and `ruff format --check` on every commit to `main` and
       on every pull request that targets `main`.
@@ -565,7 +537,7 @@ groups:
     priority: MUST
     kind: project
     adr:
-    - ADR-0094
+    - ADR-0221
     statement: >-
       The CI `ruff check` and `ruff format --check` steps MUST fail on any finding.
     rationale: >-
@@ -582,7 +554,7 @@ groups:
     priority: MUST
     kind: process
     adr:
-    - ADR-0094
+    - ADR-0221
     statement: >-
       Each ruff `ignore` entry MUST carry an inline comment that states what the rule
       reports and why this project does not enforce it.
@@ -602,7 +574,7 @@ groups:
     priority: MAY
     kind: process
     adr:
-    - ADR-0094
+    - ADR-0221
     statement: >-
       When an exclusion is provisional, its ruff `ignore` entry MAY cite a tracking
       issue in place of a standing reason.
@@ -616,7 +588,7 @@ groups:
     priority: MUST
     kind: process
     adr:
-    - ADR-0094
+    - ADR-0221
     statement: >-
       A contributor MUST suppress a ruff finding kept to hold the gate green with a
       per-line `# noqa` marker. The marker names the rule and the issue that tracks
@@ -625,7 +597,7 @@ groups:
     rationale: >-
       A new finding with no marker fails the check because its rule is selected. The
       issue number on each marker shows that the suppression is planned work, not an
-      unexplained exception. ADR-0094 records why file-wide `per-file-ignores` cannot
+      unexplained exception. ADR-0221 records why file-wide `per-file-ignores` cannot
       do the same job.
     verification: >-
       Every `# noqa` added for baselining names a rule code and an issue number.
@@ -641,7 +613,7 @@ groups:
     priority: MUST
     kind: process
     adr:
-    - ADR-0094
+    - ADR-0221
     statement: >-
       The ruff configuration MUST keep `RUF100` selected.
     rationale: >-
@@ -658,12 +630,14 @@ groups:
     priority: MUST
     kind: process
     adr:
-    - ADR-0094
+    - ADR-0221
     statement: >-
       A lint, format or type check MUST declare its scope in its tool's configuration
       file, not in the arguments of the commands that invoke it. Every caller then
       invokes the tool with no path operands. Callers are CI jobs, pre-commit hooks,
-      agent skills and documented developer commands.
+      agent skills and documented developer commands. The one exception is the local
+      changed-file type check, which passes only changed files that lie inside the
+      scope the configuration file declares.
     rationale: >-
       When each caller passes its own paths, the same scope is written in many places,
       and nothing checks that they agree. Two callers can then check different files:
@@ -671,10 +645,12 @@ groups:
       in the tool's configuration file, all callers check the same files, and a scope
       change is one edit in one file.
     verification: >-
-      No invocation of `ruff`, `mypy` or `pyright` in `.github/workflows/`,
+      No invocation of `ruff` or `pyright` in `.github/workflows/`,
       `.agents/skills/`, `.pre-commit-config.yaml`, `Makefile`, `CONTRIBUTING.md`, or
       `docs/developer/` passes a path operand, and each tool's configuration declares
-      its own scope. `Makefile` and `CONTRIBUTING.md` are named explicitly because they
+      its own scope. `pyright-changed` reads its scope from `pyrightconfig.json`, and
+      `test/metadata/test_pyright_changed.py` checks that it selects only files inside
+      that scope. `Makefile` and `CONTRIBUTING.md` are named explicitly because they
       are the two call sites most easily missed: the `Makefile` carries a target for
       each tool and an aggregate `lint` target, and `CONTRIBUTING.md` is the invocation
       new contributors copy.

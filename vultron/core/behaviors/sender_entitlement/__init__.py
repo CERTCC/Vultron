@@ -98,7 +98,7 @@ the verdict, logs the one ``REFUSED`` line (SL-03-002 to SL-03-004, #6477).
 
 A check that composes its own citation around a shorter *why* does it in a
 ``_refuse_citing`` method that delegates — never in a ``_refuse``, which would
-shadow a base method of that name with neither mypy nor pyright reporting it.
+shadow a base method of that name with pyright not reporting it.
 ``SenderIsParticipantNode`` — the one check here that records a refusal without
 being a ``SenderEntitlementConditionNode`` subclass — calls ``fail_with_reason``
 directly.

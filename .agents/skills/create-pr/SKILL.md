@@ -109,7 +109,7 @@ Docs: pending check-docs-sync
 ## Verification
 
 - Targeted gate: N tests pass over M files (K new), `exit: 0`
-- ruff and mypy clean (the type-check second pass is CI's, PAD-18-027)
+- ruff and `pyright-changed` clean (the whole-project type check is CI's, PAD-18-027)
 ```
 
 Under `## Specs`, paste the `manifest` file's contents verbatim: Phase 3b
@@ -238,11 +238,12 @@ Run the appropriate suite based on PR type:
 
 ```bash
 # Linters only — no Python changed. Each tool reads its scope from config.
-# ruff and mypy, never pyright: that is CI's (PAD-18-026, PAD-18-027).
-# mypy goes through run-if-changed.sh, so Phase 3c reuses the pass.
+# ruff over the repository, pyright on the changed files: the whole-project
+# pyright run is CI's (PAD-18-026, PAD-18-027). pyright-changed goes through
+# run-if-changed.sh, so Phase 3c reuses the pass.
 G=.agents/skills/shared/run-if-changed.sh
 uv run ruff check && uv run ruff format --check
-"$G" mypy vultron/ test/ .mypy.ini uv.lock -- uv run mypy
+"$G" pyright-changed vultron/ test/ pyrightconfig.json uv.lock -- uv run pyright-changed
 ```
 
 If any linter fails, fix the failure, stage, and amend the relevant commit
@@ -259,13 +260,15 @@ PR as a draft (PAD-18-028).
 ```bash
 G=.agents/skills/shared/run-if-changed.sh
 uv run ruff check --fix && uv run ruff format
-uv run ruff check && "$G" mypy vultron/ test/ .mypy.ini uv.lock -- uv run mypy; rc=$?; echo "lint exit: $rc"; (exit $rc)
+uv run ruff check && "$G" pyright-changed vultron/ test/ pyrightconfig.json uv.lock -- uv run pyright-changed; rc=$?; echo "lint exit: $rc"; (exit $rc)
 ```
 
-ruff and mypy, never pyright: CI's `lint-pyright` job owns it and the
-required `CI gate` refuses a merge until it is green (PAD-18-026,
-PAD-18-027). A pyright finding in new code is therefore invisible here and
-arrives in CI's first round; that is expected, not a gate failure.
+ruff over the whole repository, and pyright on the branch's changed Python
+files (PAD-18-026). The whole-project pyright run is CI's `lint-pyright` job,
+and the required `CI gate` refuses a merge until it is green (PAD-18-027). A
+pyright finding in an unchanged file, such as a caller of a changed signature,
+is therefore invisible here and arrives in CI's first round; that is expected,
+not a gate failure.
 
 Stop on a non-zero `lint exit:` — a lint failure must not be masked by the
 test step's status. Then the targeted set, over the freshened branch's diff

@@ -143,7 +143,7 @@ explicitly in the narrative and flag it as a future improvement.
 
 ### 9. Pipeline cost (`pipeline_cost`)
 
-The `pipeline_cost` section is the empirical check for ADR-0209.
+The `pipeline_cost` section is the empirical check for ADR-0221.
 It is absent when the script ran with `--no-pipeline-cost`.
 It has four sub-keys:
 
@@ -206,7 +206,7 @@ bad merge that breaks three workflows is one failed CI run on `main`.
 **Open-to-merge time trend** (`open_to_merge_hours`)
 
 - Is the median falling week-over-week since 2026-10-09, when CI became the full-suite
-  authority (ADR-0209)?
+  authority (ADR-0221)?
 - A sustained drop with no corresponding rise in `failed_ci_runs_on_main`
   is the primary positive signal the decision targeted.
 - A flat or rising median despite fewer local reruns suggests the bottleneck
@@ -228,7 +228,7 @@ bad merge that breaks three workflows is one failed CI run on `main`.
 
 - Counts merge commits (two or more parents) in the PR whose headline
   names `main`.
-- Under ADR-0209 (PAD-18-004, PAD-18-009), an agent merges `main` locally
+- Under ADR-0221 (PAD-18-004, PAD-18-009), an agent merges `main` locally
   only on conflict, and every other sync is one `gh pr update-branch` by
   GitHub: for `BEHIND`, or by the merger for an overlapping PR right before it
   merges. GitHub's update is a merge commit naming `main` too, so it counts
@@ -263,7 +263,7 @@ bad merge that breaks three workflows is one failed CI run on `main`.
 
 **Failed CI runs on main** (`failed_ci_runs_on_main` in `weekly_main_failures`)
 
-This is the field that **falsifies ADR-0209**.
+This is the field that **falsifies ADR-0221**.
 A material rise in `failed_ci_runs_on_main` alongside a fall in
 `open_to_merge_hours` means the time was saved by moving failures onto `main`
 rather than catching them pre-merge — the trade was mispriced.
@@ -292,7 +292,7 @@ several workflows with one `first_red_sha` are one break; classify it once.
 Only semantic conflicts count toward the reopen condition; report the
 classified count per 100 merges for the month, not the raw episode rate.
 
-#### Integrated read: the ADR-0209 trade
+#### Integrated read: the ADR-0221 trade
 
 The decision accepted rare semantic-conflict failures on `main` in exchange for
 eliminating per-PR full reruns and merge-from-main loops.

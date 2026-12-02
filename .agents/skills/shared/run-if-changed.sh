@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
 # run-if-changed.sh — run a command only if its relevant inputs changed since
-# the last successful run. Lets ruff/mypy/pyright be invoked from
+# the last successful run. Lets a linter such as pyright-changed be invoked from
 # several places (format-code, run-linters, the pre-commit hook) without
 # re-doing identical whole-tree work when nothing relevant changed.
 #

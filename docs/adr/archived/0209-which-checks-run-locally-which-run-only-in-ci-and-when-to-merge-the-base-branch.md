@@ -1,5 +1,5 @@
 ---
-status: accepted-provisional
+status: superseded
 date: 2026-11-18
 created: 2026-11-18
 updated: 2026-11-18
@@ -17,7 +17,12 @@ supersedes:
   - 0173-a-push-is-gated-by-cis-non-suite-checks-and-a-scratch-merge-of-the-overlap.md
   - 0179-a-local-check-runs-only-when-it-answers-before-a-required-ci-gate.md
 stakeholder_type: [project-contributor]
+superseded_by: 0221-local-checks-run-on-what-a-change-touches-and-ci-runs-everything.md
 ---
+
+> **Superseded by [ADR-0221](../0221-local-checks-run-on-what-a-change-touches-and-ci-runs-everything.md).**
+> ADR-0221 states which checks run locally on what a change touches and which run in CI on everything, consolidating ADR-0094 and ADR-0209.
+> This record is kept as it stood when it was superseded.
 
 # Which Checks Run Locally, Which Run Only in CI, and When to Merge the Base Branch
 
@@ -174,15 +179,15 @@ Chosen option: **"CI is the full-suite authority"**, because it removes the loca
 
 This record supersedes, whole:
 
-- [ADR-0126](archived/0126-ci-is-the-full-suite-authority-after-the-first-push.md): CI as the full-suite authority, the targeted fix-commit gate, `pr-verify` deferring to GitHub's merge state, and the measured trade are details 2, 3, 5 and 8; its full local run before the first push and its merge on `BEHIND` or overlap had been replaced.
-- [ADR-0138](archived/0138-a-pushed-pull-request-is-merged-locally-only-on-conflict.md): the local merge only on conflict, the conflict gate, and the merger's update are details 5 and 6.
-- [ADR-0143](archived/0143-a-fix-commits-local-gate-escalates-only-for-shared-test-infrastructure.md): the always-selected directories and the narrowed shared-infrastructure paths are detail 3; its full local run for shared test infrastructure had been replaced.
-- [ADR-0173](archived/0173-a-push-is-gated-by-cis-non-suite-checks-and-a-scratch-merge-of-the-overlap.md): the mirror and its registry are detail 4; its heavy mirror checks and scratch-merge test run had been replaced.
-- [ADR-0179](archived/0179-a-local-check-runs-only-when-it-answers-before-a-required-ci-gate.md): the rule and its precondition are detail 1, the CI-only checks are details 2 and 4, and the draft until CI passes is detail 7.
+- [ADR-0126](0126-ci-is-the-full-suite-authority-after-the-first-push.md): CI as the full-suite authority, the targeted fix-commit gate, `pr-verify` deferring to GitHub's merge state, and the measured trade are details 2, 3, 5 and 8; its full local run before the first push and its merge on `BEHIND` or overlap had been replaced.
+- [ADR-0138](0138-a-pushed-pull-request-is-merged-locally-only-on-conflict.md): the local merge only on conflict, the conflict gate, and the merger's update are details 5 and 6.
+- [ADR-0143](0143-a-fix-commits-local-gate-escalates-only-for-shared-test-infrastructure.md): the always-selected directories and the narrowed shared-infrastructure paths are detail 3; its full local run for shared test infrastructure had been replaced.
+- [ADR-0173](0173-a-push-is-gated-by-cis-non-suite-checks-and-a-scratch-merge-of-the-overlap.md): the mirror and its registry are detail 4; its heavy mirror checks and scratch-merge test run had been replaced.
+- [ADR-0179](0179-a-local-check-runs-only-when-it-answers-before-a-required-ci-gate.md): the rule and its precondition are detail 1, the CI-only checks are details 2 and 4, and the draft until CI passes is detail 7.
 
 Related:
 
-- [ADR-0139](0139-a-fresh-agent-reviews-the-branch-before-its-first-push.md) decides the fresh-agent review before the first push.
+- [ADR-0139](../0139-a-fresh-agent-reviews-the-branch-before-its-first-push.md) decides the fresh-agent review before the first push.
 - #5945 is the ruleset that requires the CI gate before a merge into `main`, the precondition of detail 1.
 - Concern #4015, issues #4699 and #5580, and Epic #5944 carry the measurements behind the five records.
 

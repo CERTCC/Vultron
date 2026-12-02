@@ -96,7 +96,7 @@ Docs: pending check-docs-sync   <!-- create-pr writes this; check-docs-sync's re
 ## Verification
 
 - Targeted gate: N tests pass over M files (K new), `exit: 0`
-- ruff and mypy clean (the type-check second pass is CI's, PAD-18-027)
+- ruff and `pyright-changed` clean (the whole-project type check is CI's, PAD-18-027)
 - Self-check:   <!-- shared/pre-review-self-check.md; one result per item -->
   - Affected text: <search terms used; files updated, or "no hits">
   - Failure paths: <per write: on failure / on retry / test, or "no writes changed">

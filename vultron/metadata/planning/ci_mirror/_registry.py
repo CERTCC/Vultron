@@ -22,13 +22,14 @@ local command cannot drift from CI's. A check with a ``command`` says in
 ``note`` why it differs. A check with ``paths`` runs on a narrower diff than
 its workflow's filter and says why in ``narrowed``.
 
-Every check left here answers in seconds to a couple of minutes. The five
-expensive ones — pyright, the spec-corpus suite, the guard-test set, the site
-build and the checks that read the built site — are CI's, and each is in
+Every check left here answers in seconds to a couple of minutes. The four
+expensive ones — the spec-corpus suite, the guard-test set, the site build
+and the checks that read the built site — are CI's, and each is in
 :data:`EXCLUSIONS` under the job that owns it (PAD-18-023). They cost most of
 the mirror's former median 824 seconds on every push, and the required
 ``CI gate`` judges the jobs that run them, so dropping them locally leaves no
-check unenforced (PAD-18-031).
+check unenforced (PAD-18-031). pyright is mirrored on the branch's changed
+files only, and CI's job checks the whole project (PAD-18-026, PAD-18-027).
 """
 
 from __future__ import annotations
@@ -147,7 +148,7 @@ def _memoized(tool: str, *inputs: str) -> tuple[str, ...]:
 
 _MEMOIZED_NOTE = (
     "run through run-if-changed.sh, which skips the tool when its inputs are "
-    "unchanged since its last pass (ADR-0094)"
+    "unchanged since its last pass (ADR-0221)"
 )
 
 MIRROR_CHECKS: tuple[MirrorCheck, ...] = (
@@ -156,10 +157,24 @@ MIRROR_CHECKS: tuple[MirrorCheck, ...] = (
         "ruff-format", f"{_PY}::lint-ruff::Check formatting with ruff"
     ),
     MirrorCheck(
-        "mypy",
-        f"{_PY}::lint-mypy::Type-check with mypy",
-        command=_memoized("mypy", "vultron/", "test/", ".mypy.ini", "uv.lock"),
-        note=_MEMOIZED_NOTE,
+        "pyright",
+        f"{_PY}::lint-pyright::Type-check with pyright",
+        command=(
+            *_memoized(
+                "pyright-changed",
+                "vultron/",
+                "test/",
+                "pyrightconfig.json",
+                "uv.lock",
+            ),
+            "--base",
+            "{base}",
+        ),
+        note=(
+            "pyright on the branch's changed files in pyright's scope, not "
+            "the whole project CI checks (PAD-18-026, PAD-18-027); "
+            + _MEMOIZED_NOTE
+        ),
     ),
     MirrorCheck(
         "package-build",
@@ -359,14 +374,9 @@ EXCLUSIONS: Mapping[str, str] = {
         "(PAD-18-008). Each push runs the branch diff's targeted set instead "
         "(PAD-18-001, PAD-18-002)"
     ),
-    # PAD-18-023: the five checks that cost most of the mirror's former
+    # PAD-18-023: the four checks that cost most of the mirror's former
     # median 824 s. Each names the CI job that owns it; the required
     # `CI gate` judges that job, so none is merged past unseen (PAD-18-031).
-    f"{_PY}::lint-pyright::Type-check with pyright": (
-        "CI's lint-pyright job owns pyright: it took a median of two minutes "
-        "in each local linter step and enough memory to starve a parallel "
-        "test run, against 81-149 s there (PAD-18-023, PAD-18-027)"
-    ),
     f"{_SPEC}::spec-tests::Run spec_corpus pytest suite": (
         "CI's spec-tests job owns the spec-corpus suite: 230 s locally "
         "against about 1.8 min there (PAD-18-023)"

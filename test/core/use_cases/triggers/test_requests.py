@@ -103,7 +103,7 @@ def _trigger(request: TriggerRequest[ResultT_co]) -> ResultT_co:
     """The one-method driving port's shape (UCORG-05-006), minus the port.
 
     Returns an instance of the bound result type so the runtime check below
-    exercises the same binding mypy and pyright resolve statically.
+    exercises the same binding pyright resolves statically.
     """
     result_cls = result_type_of(type(request))
     sample: dict[str, dict[str, object]] = {
@@ -129,7 +129,7 @@ def _trigger(request: TriggerRequest[ResultT_co]) -> ResultT_co:
 
 
 def test_static_binding_resolves_each_verbs_result_without_a_cast() -> None:
-    """mypy and pyright resolve ``ResultT_co`` through ``_trigger`` alone.
+    """pyright resolves ``ResultT_co`` through ``_trigger`` alone.
 
     ``assert_type`` is checked by both type checkers and is a no-op at runtime;
     the ``isinstance`` lines confirm the runtime value agrees with the type.

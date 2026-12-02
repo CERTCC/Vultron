@@ -344,10 +344,11 @@ later) are separate decisions. Apply
    ```bash
    G=.agents/skills/shared/run-if-changed.sh
    uv run ruff check --fix && uv run ruff format
-   uv run ruff check && "$G" mypy vultron/ test/ .mypy.ini uv.lock -- uv run mypy
+   uv run ruff check && "$G" pyright-changed vultron/ test/ pyrightconfig.json uv.lock -- uv run pyright-changed
    ```
 
-   ruff and mypy, never pyright: CI owns it (PAD-18-026, PAD-18-027).
+   ruff over the repository and pyright on the changed files; the
+   whole-project pyright run is CI's (PAD-18-026, PAD-18-027).
 
    Do **not** run `pytest` here. The local gate — the linters plus the
    branch diff's targeted test set — runs once before the first push, in

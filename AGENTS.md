@@ -55,7 +55,7 @@ Small tweaks need no ADR; architectural/protocol changes SHOULD have one before 
 
 Runtime: Python **3.14+** (CI: 3.14), **FastAPI** (BackgroundTasks for long
 ops), **Pydantic v2**, **pytest**, **mkdocs** (Material). Dev tools: **uv**,
-**ruff** (lint/format), **mypy**, **markdownlint-cli2** (`mdlint.sh`), **pyright** (CI).
+**ruff** (lint/format), **pyright** (types), **markdownlint-cli2** (`mdlint.sh`).
 No other frameworks/package managers without approval (`ui/` Node/React: ADR-0104;
 Streamlit, shadow tool only: ADR-0192).
 
@@ -194,13 +194,13 @@ entry vs. both.
 
 **Before committing**, run skills in order:
 
-1. `run-linters` — ruff (lint + format) and mypy pass; pyright is CI's
-   (PAD-18-026/027). Supersedes `format-code`: run it alone.
+1. `run-linters` — ruff (lint + format) and `pyright-changed` (changed files) pass;
+   whole-project pyright is CI's (PAD-18-026/027). Supersedes `format-code`.
 2. `run-tests` — every local gate is linters plus `targeted-tests`, never the
    whole suite: the first push (PAD-18-001/008), a fix commit (PAD-18-002/003),
    a conflict merge (PAD-18-012/015). Read `exit:`. An overlap runs no local test
    (PAD-18-024). Every push runs `prepush-ci-mirror` last (PAD-18-021/023,
-   ADR-0209). An implementation PR opens as a draft; `pr-ship` marks it ready
+   ADR-0221). An implementation PR opens as a draft; `pr-ship` marks it ready
    once CI's run on its head passes (PAD-18-028/029).
 3. `build-docs` if `docs/` modified; `check-docs-sync` runs regardless (PD-03-008)
 4. `commit` skill — include Co-authored-by trailer
@@ -211,11 +211,11 @@ entry vs. both.
 **`append-history`**: stage the new entry file (`git add plan/history/`).
 The monthly `README.md` under `plan/history/YYMM/` is gitignored — do not stage it.
 
-Pre-commit hooks are fail-only. If a hook fails, run `run-linters` (ruff, mypy)
+Pre-commit hooks are fail-only. If a hook fails, run `run-linters` (ruff, pyright)
 or `format-code` (ruff fixes + format), re-stage, then commit.
 
-**Lint memoization**: mypy runs through `run-if-changed.sh`, which skips it when
-its inputs are unchanged since the last success (a `... skipping` line is
+**Lint memoization**: `pyright-changed` runs through `run-if-changed.sh`, which skips
+it when its inputs are unchanged since the last success (a `... skipping` line is
 expected, not an error); ruff is fast enough to run bare. See `run-linters`.
 
 **After a PR merges** in a named worktree slot:
