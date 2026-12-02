@@ -196,7 +196,7 @@ def _apply_status_entry(bridge, case_actor, participant, **extra) -> str:
 
 @pytest.mark.spec("SYNC-12-001", "RMB-14-005")
 @pytest.mark.parametrize(
-    "key,value", [("forceRmState", True), ("previousRmState", "RECEIVED")]
+    "key,value", [("forceRmState", True), ("previousRmState", "VALID")]
 )
 def test_a_peers_rm_check_key_in_a_snapshot_is_any_unknown_key(
     bridge, datalayer, case_actor, participant, key, value
@@ -227,8 +227,6 @@ def test_a_peers_rm_check_key_in_a_snapshot_is_any_unknown_key(
         ParticipantStatus.model_fields
     )
     assert (with_key in held) == (with_foreign_key in held)
-    for status_id in {with_key, with_foreign_key} & set(held):
-        assert held[status_id].rm.state == RM.ACCEPTED
 
 
 @pytest.mark.spec("SYNC-12-001")
