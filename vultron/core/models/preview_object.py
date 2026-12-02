@@ -248,6 +248,20 @@ def _has_own_wire_shape(cls: type[BaseModel]) -> bool:
     return any(serializer.info.mode == "plain" for serializer in serializers)
 
 
+#: The package of the CSAF models generated from the pinned schema
+#: (ADR-0225).  A preview holds a value of one as declared: a loose form
+#: would spell its fields in camelCase, which is not CSAF's spelling, and a
+#: preview shows a product's CSAF content whole or redacts the field.
+_GENERATED_CSAF_PACKAGE = "vultron.core.models.csaf"
+
+
+def _is_generated_csaf(cls: type) -> bool:
+    module = cls.__module__
+    return module == _GENERATED_CSAF_PACKAGE or module.startswith(
+        f"{_GENERATED_CSAF_PACKAGE}."
+    )
+
+
 def _is_loosenable(ann: object) -> TypeGuard[type[BaseModel]]:
     return (
         isinstance(ann, type)
@@ -255,6 +269,7 @@ def _is_loosenable(ann: object) -> TypeGuard[type[BaseModel]]:
         and ann not in (BaseModel, CoreObject)
         and not issubclass(ann, _KEPT)
         and not _has_own_wire_shape(ann)
+        and not _is_generated_csaf(ann)
     )
 
 

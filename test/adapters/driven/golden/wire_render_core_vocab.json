@@ -81,6 +81,7 @@
         "updated": "2026-01-02T03:04:05.000000+00:00"
       }
     ],
+    "products": [],
     "published": "2026-01-02T03:04:05.000000+00:00",
     "type": "CaseParticipant",
     "updated": "2026-01-02T03:04:05.000000+00:00"
@@ -217,6 +218,19 @@
     "rmState": "START",
     "trackingIds": [],
     "type": "ParticipantStatus",
+    "updated": "2026-01-02T03:04:05.000000+00:00"
+  },
+  "Product": {
+    "@context": [
+      "https://www.w3.org/ns/activitystreams",
+      "https://certcc.github.io/Vultron/ns/context.jsonld"
+    ],
+    "branches": [],
+    "id": "urn:test:product:golden",
+    "name": "urn:test:name:1",
+    "published": "2026-01-02T03:04:05.000000+00:00",
+    "subpaths": [],
+    "type": "Product",
     "updated": "2026-01-02T03:04:05.000000+00:00"
   },
   "VulnerabilityCase": {
