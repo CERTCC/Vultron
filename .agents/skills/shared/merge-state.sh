@@ -29,10 +29,14 @@ fi
 FIELDS="number,mergeable,mergeStateStatus,isDraft,baseRefName,headRefName,state"
 
 for i in $(seq 1 "$ATTEMPTS"); do
-  if ! JSON=$(gh pr view "${PR_ARG[@]+"${PR_ARG[@]}"}" --json "$FIELDS" 2>&1); then
-    echo "❌ merge-state: gh pr view failed: $JSON" >&2
+  GH_ERR=$(mktemp)
+  trap 'rm -f "$GH_ERR"' EXIT
+  if ! JSON=$(gh pr view "${PR_ARG[@]+"${PR_ARG[@]}"}" --json "$FIELDS" 2>"$GH_ERR"); then
+    echo "❌ merge-state: gh pr view failed: $(cat "$GH_ERR")" >&2
+    rm -f "$GH_ERR"
     exit 2
   fi
+  rm -f "$GH_ERR"
 
   MERGEABLE=$(printf '%s' "$JSON" | jq -r '.mergeable // "UNKNOWN"')
 

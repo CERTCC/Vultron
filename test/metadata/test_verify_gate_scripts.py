@@ -639,3 +639,110 @@ def test_ci_gate_refuses_an_unknown_option(tmp_path: Path, repo: Path) -> None:
     rc, out = _ci(tmp_path, repo, [], "--bogus")
     assert rc == 2
     assert "verdict" not in out
+
+
+# --- gh stderr hint handling (#6847) ------------------------------------------
+
+
+_GH_HINT = """hint: if you need to wait for this pull request to be reviewed, merged, or closed before continuing, use this instead of polling:
+
+    gh event listen pull_request.reviews.submitted pull_request.merged pull_request.closed --filter '.pull_request.id == PULL_REQUEST_ID' --jq '.pull_request.state'
+
+For more information, see https://cli.github.com/manual/gh_event_listen
+"""
+
+
+def test_merge_state_parses_only_stdout_when_gh_writes_hint_to_stderr(
+    tmp_path: Path, repo: Path
+) -> None:
+    """gh 2.105.0+ prints an 810-byte hint on stderr for every open PR (#6847).
+
+    The script must parse only stdout and report the merge state with exit 0.
+    If it captured stderr with `2>&1`, jq would fail on the hint text.
+    """
+    rules = [
+        {
+            "match": ["pr view", "mergeable"],
+            "stdout": json.dumps(
+                {
+                    "number": 7,
+                    "mergeable": "MERGEABLE",
+                    "mergeStateStatus": "CLEAN",
+                    "isDraft": False,
+                    "baseRefName": "main",
+                    "headRefName": "task/7-x",
+                    "state": "OPEN",
+                }
+            ),
+            "stderr": _GH_HINT,
+        }
+    ]
+    result = run_script(tmp_path, "merge-state.sh", "7", cwd=repo, rules=rules)
+    assert result.returncode == 0, result.stderr
+    # merge-state.sh outputs JSON, not key=value format
+    out = json.loads(result.stdout)
+    assert out["mergeable"] == "MERGEABLE"
+    assert out["merge_state_status"] == "CLEAN"
+    # The hint must not appear in the parsed JSON or cause jq to fail.
+    assert "hint:" not in result.stdout
+
+
+def test_wait_for_ci_accepts_head_when_gh_writes_hint_to_stderr(
+    tmp_path: Path, repo: Path
+) -> None:
+    """The hint must not pollute the headRefOid comparison (#6847).
+
+    If captured with `2>&1`, the HEAD_OID would be hint+hash and never match
+    WAIT_CI_HEAD_SHA, so the wait would poll until timeout.
+    """
+    expected_sha = "a" * 40
+    rules = [
+        {
+            "match": ["pr view", "headRefOid"],
+            "stdout": json.dumps({"headRefOid": expected_sha}),
+            "stderr": _GH_HINT,
+        },
+        *_checks(("Tests (pytest)", "pass"))[1:],  # the checks rule only
+    ]
+    env = {
+        **_ONE_POLL,
+        "WAIT_CI_HEAD_SHA": expected_sha,
+    }
+    result = run_script(
+        tmp_path, "wait-for-ci.sh", "7", cwd=repo, rules=rules, env=env
+    )
+    assert result.returncode == 0, result.stderr
+    # wait-for-ci.sh outputs JSON with the checks summary
+    out = json.loads(result.stdout)
+    assert out["passing"] == 1
+    assert out["failing"] == 0
+    # The hint must not appear in the captured HEAD_OID.
+    assert "hint:" not in result.stdout
+
+
+def test_no_gh_capture_uses_2_and_1_for_parsing() -> None:
+    """Every gh call whose output is parsed must capture only stdout (#6847).
+
+    `2>&1` merges stderr into the output the script parses. gh 2.105.0+ prints
+    hints on stderr for open PRs, so a `2>&1` capture would break jq parsing
+    and string comparisons. Scripts must capture stderr separately and show it
+    only on gh failures, never parse it.
+
+    Plain `2>/dev/null` discards are permitted — they're not parsing stderr.
+    """
+    shared = Path(__file__).resolve().parents[2] / ".agents/skills/shared"
+    violations = []
+    for script in shared.glob("*.sh"):
+        content = script.read_text()
+        for line_no, line in enumerate(content.splitlines(), start=1):
+            # Match `gh ... 2>&1` where the capture is assigned or piped.
+            if (
+                "gh " in line
+                and "2>&1" in line
+                and ("$(" in line or "|" in line)
+            ):
+                violations.append(f"{script.name}:{line_no}")
+    assert not violations, (
+        f"These scripts capture gh output with 2>&1, which mixes stderr "
+        f"into the parsed output: {', '.join(violations)}"
+    )
