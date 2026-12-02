@@ -346,9 +346,10 @@ in `## Spec amended`) pass at this stage; the caller's final-stage run after
 Run CI's cheap pull-request checks on the whole branch diff, last, right before
 the push (PAD-18-021). The gate above does not cover them. The mirror runs CI's
 generated-file sync, front matter, ADR index, spec-lint, Markdown and workflow
-checks — the ones that answer in a few minutes — on whatever PR type this is.
-It runs none of CI's expensive checks: pyright, the spec-corpus suite, the
-guard tests and the site build are CI's, and the required `CI gate` judges the
+checks — the ones that answer in a few minutes — on whatever PR type this is,
+and pyright on the branch's changed files. It runs none of CI's expensive
+checks: whole-project pyright, the spec-corpus suite, the guard tests and the
+site build are CI's, and the required `CI gate` judges the
 jobs that run them (PAD-18-023, PAD-18-031). The tree must be clean: commit
 every fix from Phases 3 and 3b first.
 
