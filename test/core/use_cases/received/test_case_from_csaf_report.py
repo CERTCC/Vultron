@@ -15,15 +15,18 @@
 Receive-path tests for CSAF-02-001 to CSAF-02-003, CSAF-03-001 to
 CSAF-03-009 and CP-01-022 to CP-01-029.  The Vendor receives the Finder's
 ``Offer(VulnerabilityReport)``, converts its CSAF document into the
-``caseInputs`` of its ``Create(CaseProposal)`` (CP-01-026) and marks what the
-conversion used on its own claims record; a separate CASE_MANAGER, in its own
-store, receives that sealed proposal and creates the case from those inputs
-(CP-01-024).  ``_created_by_fallback`` takes the ``caseInputs`` off, so the
-CASE_MANAGER fills the case from the CSAF document on the Offer the proposal
-carries and keeps its own record of it (CP-01-025, CP-01-029).
+``caseInputs`` of its ``Create(CaseProposal)`` (CP-01-026); a separate
+CASE_MANAGER, in its own store, receives that sealed proposal and creates the
+case from those inputs (CP-01-024).  ``_created_by_fallback`` takes the
+``caseInputs`` off, so the CASE_MANAGER fills the case from the CSAF document
+on the Offer the proposal carries and logs what became of each of its values
+(CP-01-025, CP-01-029, CSAF-04-012).  Nothing stores those outcomes
+(CSAF-04-014): the receiver's are computed again from its stored report, and
+the CASE_MANAGER's are read from its log.
 """
 
 import json
+import logging
 from datetime import UTC, datetime, timedelta
 from typing import Any
 from unittest.mock import patch
@@ -38,6 +41,7 @@ from test.core.use_cases.received._csaf_receipt import (
     VENDOR,
     CaseManager,
     Receipt,
+    creation_outcomes,
     csaf,
     document,
 )
@@ -49,6 +53,7 @@ from test.support.received import received_event
 from test.support.report_proposal import proposal_nodes
 from test.support.signing import resigned
 from test.wire.csaf._documents import section, vulnerability_report_document
+from vultron.adapters.driven.datalayer_sqlite import fresh_memory_url
 from vultron.adapters.driven.trigger_activity_adapter import (
     TriggerActivityAdapter,
 )
@@ -70,6 +75,7 @@ from vultron.core.models.vulnerability_item import (
     NoteCategory,
     VulnerabilityItem,
 )
+from vultron.core.services.report_case_proposal import used_claims
 from vultron.core.states.cs.states import CS_pxa
 from vultron.core.states.em import EM
 from vultron.core.use_cases.received.case.create import (
@@ -126,6 +132,12 @@ def _ssvc(key: str) -> list[dict[str, Any]]:
     ]
 
 
+@pytest.fixture(autouse=True)
+def _info_logs(caplog: pytest.LogCaptureFixture) -> None:
+    """Capture INFO, which carries what case creation did with each value."""
+    caplog.set_level(logging.INFO)
+
+
 def _created(receipt: Receipt) -> tuple[CaseManager, VulnerabilityCase]:
     """Deliver *receipt*'s proposal, as sent, to a separate CASE_MANAGER."""
     receipt.handle()
@@ -166,16 +178,18 @@ def _when(stamp: str) -> datetime:
 
 
 @pytest.mark.spec("CSAF-02-001", "CSAF-03-007")
-def test_a_missing_name_and_summary_come_from_the_csaf_document() -> None:
+def test_a_missing_name_and_summary_come_from_the_csaf_document(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     receipt = Receipt(csaf(_quiet_document()), report_name=None)
 
-    manager, case = _created(receipt)
+    _, case = _created(receipt)
 
     assert (case.name, case.summary) == (_TITLE, _SUMMARY_NOTE)
-    record = receipt.record()
-    assert record.outcomes["name"] is ClaimOutcome.APPLIED
-    assert record.outcomes["summary"] is ClaimOutcome.APPLIED
-    assert manager.records() == []
+    outcomes = receipt.proposal_outcomes()
+    assert outcomes["name"] is ClaimOutcome.APPLIED
+    assert outcomes["summary"] is ClaimOutcome.APPLIED
+    assert creation_outcomes(caplog) == {}
 
 
 @pytest.mark.spec("CSAF-03-007")
@@ -204,8 +218,10 @@ def test_a_case_starts_with_its_reports_name_and_summary() -> None:
     assert (case.name, case.summary) == ("Widget overflow", "It overflows.")
 
 
-@pytest.mark.spec("CSAF-02-003")
-def test_a_vultron_field_beats_the_csaf_value() -> None:
+@pytest.mark.spec("CSAF-02-003", "CSAF-04-012")
+def test_a_vultron_field_beats_the_csaf_value(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     proposed_end = _when(_LATER)
     receipt = Receipt(
         csaf(_quiet_document(disclosure_date=_SOONER)),
@@ -218,25 +234,27 @@ def test_a_vultron_field_beats_the_csaf_value() -> None:
     assert case.name == "Widget overflow"
     assert case.summary == _SUMMARY_NOTE
     assert _embargo_end(manager, case) == proposed_end
-    assert receipt.record().outcomes["name"] is ClaimOutcome.OVERRIDDEN
-    [record] = manager.records()
-    assert record.outcomes["name"] is ClaimOutcome.OVERRIDDEN
+    assert receipt.proposal_outcomes()["name"] is ClaimOutcome.OVERRIDDEN
+    outcomes = creation_outcomes(caplog)
+    assert outcomes["name"] is ClaimOutcome.OVERRIDDEN
+    assert outcomes["summary"] is ClaimOutcome.APPLIED
     assert (
-        record.outcomes["vulnerabilities[0].disclosure_date"]
+        outcomes["vulnerabilities[0].disclosure_date"]
         is ClaimOutcome.OVERRIDDEN
     )
 
 
 @pytest.mark.spec("CSAF-03-001")
-def test_a_future_disclosure_date_proposes_the_embargo_end() -> None:
+def test_a_future_disclosure_date_proposes_the_embargo_end(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     receipt = Receipt(csaf(_quiet_document(disclosure_date=_SOONER)))
 
     manager, case = _created_by_fallback(receipt)
 
     assert _embargo_end(manager, case) == _when(_SOONER)
-    [record] = manager.records()
     assert (
-        record.outcomes["vulnerabilities[0].disclosure_date"]
+        creation_outcomes(caplog)["vulnerabilities[0].disclosure_date"]
         is ClaimOutcome.APPLIED
     )
 
@@ -300,38 +318,42 @@ def test_a_first_known_exploitation_date_sets_a() -> None:
     assert case.em_state is EM.NONE
 
 
-@pytest.mark.spec("CSAF-02-001", "CSAF-04-004", "CP-01-028")
-def test_the_side_that_converts_the_document_marks_what_it_used() -> None:
-    """The receiver converts the document, so its record says what the
-    proposal took, and the CASE_MANAGER, reading no document, keeps none."""
+@pytest.mark.spec("CSAF-02-001", "CSAF-04-012", "CP-01-028")
+def test_a_case_manager_that_reads_no_document_logs_no_outcome(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """The receiver converts the document, so the proposal says what it
+    took, and the CASE_MANAGER, reading no document, logs no outcome."""
     receipt = Receipt(
         csaf(_quiet_document(disclosure_date=_SOONER)), report_name=None
     )
 
-    manager, _ = _created(receipt)
+    _created(receipt)
 
-    outcomes = receipt.record().outcomes
+    outcomes = receipt.proposal_outcomes()
     assert outcomes["name"] is ClaimOutcome.APPLIED
     assert (
         outcomes["vulnerabilities[0].disclosure_date"] is ClaimOutcome.APPLIED
     )
-    assert outcomes["distribution_label"] is ClaimOutcome.DISPLAY_ONLY
-    assert manager.records() == []
+    assert "distribution_label" not in outcomes
+    assert creation_outcomes(caplog) == {}
 
 
-@pytest.mark.spec("CSAF-04-004", "CP-01-023")
-def test_the_receiver_marks_the_date_its_proposal_carries() -> None:
-    """The receiver judges no date, so its record marks the disclosure date
-    by what its proposal carries, even when the Offer's own proposed end or
-    the document's X will decide the embargo at the CASE_MANAGER."""
+@pytest.mark.spec("CP-01-023")
+def test_the_receiver_applies_the_date_its_proposal_carries(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """The receiver judges no date, so its conversion applies the disclosure
+    date it carries, even when the Offer's own proposed end or the
+    document's X will decide the embargo at the CASE_MANAGER."""
     receipt = Receipt(
         csaf(_quiet_document(disclosure_date=_SOONER, metrics=_ssvc("P"))),
         proposed_embargo_end=_when(_LATER),
     )
 
-    manager, case = _created(receipt)
+    _, case = _created(receipt)
 
-    outcomes = receipt.record().outcomes
+    outcomes = receipt.proposal_outcomes()
     assert (
         outcomes["vulnerabilities[0].disclosure_date"] is ClaimOutcome.APPLIED
     )
@@ -339,47 +361,56 @@ def test_the_receiver_marks_the_date_its_proposal_carries() -> None:
     # X set: the case starts with no embargo (EP-04-020).
     assert case.current_status.pxa.state is CS_pxa.PXa
     assert case.em_state is EM.NONE
-    assert manager.records() == []
+    assert creation_outcomes(caplog) == {}
 
 
-@pytest.mark.spec("CSAF-02-001", "CSAF-04-004")
-def test_the_case_manager_marks_what_it_read_when_no_inputs_are_stated() -> (
-    None
-):
+@pytest.mark.spec("CSAF-02-001", "CSAF-04-012")
+def test_the_case_manager_logs_what_it_read_when_no_inputs_are_stated(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     """Without ``caseInputs`` the CASE_MANAGER reads the document itself and
-    keeps its own record, keyed on the case it filled."""
+    logs each value the case applied, with the case it filled."""
     receipt = Receipt(
         csaf(_quiet_document(disclosure_date=_SOONER)), report_name=None
     )
 
-    manager, _ = _created_by_fallback(receipt)
+    _, case = _created_by_fallback(receipt)
 
-    [record] = manager.records()
-    assert record.reading == receipt.record().reading
-    assert record.case_id == manager.case().id_
-    assert record.outcomes["name"] is ClaimOutcome.APPLIED
+    outcomes = creation_outcomes(caplog, case_id=case.id_)
+    assert outcomes["name"] is ClaimOutcome.APPLIED
+    assert outcomes == creation_outcomes(caplog)
+    [name] = [
+        m
+        for m in caplog.messages
+        if m.startswith("LogCaseInputClaimOutcomesNode: applied 'name'")
+    ]
+    assert f'= "{_TITLE}"' in name
+    assert receipt.event.activity_id not in name, (
+        "the CASE_MANAGER's act is the proposal, not the report's Offer"
+    )
 
 
 @pytest.mark.spec("CSAF-02-002")
-def test_a_document_of_another_category_changes_no_case_data() -> None:
+def test_a_document_of_another_category_changes_no_case_data(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     data = _quiet_document(disclosure_date=_PAST, metrics=_ssvc("A"))
     section(data, "document")["category"] = "csaf_security_advisory"
     receipt = Receipt(csaf(data), report_name=None)
 
-    manager, case = _created(receipt)
+    _, case = _created(receipt)
 
     assert case.name is None
     assert case.current_status.pxa.state is CS_pxa.pxa
     assert case.em_state is EM.ACTIVE
     assert (case.vulnerability_items, case.case_references) == ([], [])
-    [record] = manager.records()
-    assert set(record.outcomes.values()) == {ClaimOutcome.DISPLAY_ONLY}
+    assert creation_outcomes(caplog) == {}
 
 
 @pytest.mark.spec("CSAF-02-002")
-def test_csaf_on_a_report_that_already_has_a_case_changes_no_case_data() -> (
-    None
-):
+def test_csaf_on_a_report_that_already_has_a_case_changes_no_case_data(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     first = Receipt(report_name="Widget overflow")
     manager, case = _created(first)
     later = Receipt(
@@ -401,7 +432,7 @@ def test_csaf_on_a_report_that_already_has_a_case_changes_no_case_data() -> (
     # Nor stores an item or reference the case does not list.
     assert list(manager.dl.list_objects("VulnerabilityItem")) == []
     assert list(manager.dl.list_objects("CaseReference")) == []
-    assert manager.records() == []
+    assert creation_outcomes(caplog) == {}
 
 
 def test_the_first_vulnerability_report_document_fills_the_case() -> None:
@@ -417,10 +448,8 @@ def test_the_first_vulnerability_report_document_fills_the_case() -> None:
 
     assert case.name == _TITLE
     assert case.current_status.pxa.state is CS_pxa.pxa
-    second = next(
-        r for r in receipt.records() if r.reading.claims.name != _TITLE
-    )
-    assert set(second.outcomes.values()) == {ClaimOutcome.DISPLAY_ONLY}
+    reading, _ = used_claims(receipt.stored_report(), receipt.readings())
+    assert reading is not None and reading.claims.name == _TITLE
 
 
 @pytest.mark.spec("CSAF-03-001", "CSAF-03-003")
@@ -440,18 +469,18 @@ def test_the_reference_time_is_the_case_managers_receipt_of_the_proposal() -> (
     )
     later = between + timedelta(days=1)
 
-    manager, case = _created_by_fallback(receipt, at=later)
+    _, case = _created_by_fallback(receipt, at=later)
 
     assert case.current_status.pxa.state is CS_pxa.Pxa
     assert case.em_state is EM.NONE
-    [record] = manager.records()
-    assert record.received_at == later
     # The new case is stamped at the act's instant (ADR-0176).
     assert case.published == later
 
 
 @pytest.mark.spec("CSAF-02-003")
-def test_an_offer_embargo_that_has_run_out_sets_no_csaf_date_aside() -> None:
+def test_an_offer_embargo_that_has_run_out_sets_no_csaf_date_aside(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     receipt = Receipt(
         csaf(_quiet_document(disclosure_date=_SOONER)),
         proposed_embargo_end=_when(_PAST),
@@ -460,17 +489,18 @@ def test_an_offer_embargo_that_has_run_out_sets_no_csaf_date_aside() -> None:
     manager, case = _created_by_fallback(receipt)
 
     assert _embargo_end(manager, case) == _when(_SOONER)
-    [record] = manager.records()
     assert (
-        record.outcomes["vulnerabilities[0].disclosure_date"]
+        creation_outcomes(caplog)["vulnerabilities[0].disclosure_date"]
         is ClaimOutcome.APPLIED
     )
 
 
-@pytest.mark.spec("CSAF-04-004")
-def test_two_cases_from_one_report_each_keep_their_record() -> None:
+@pytest.mark.spec("CSAF-04-012")
+def test_two_cases_from_one_report_each_log_their_outcomes(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     """A second proposer gets a case of its own (CBT-06-002), filled and
-    recorded apart from the first."""
+    logged apart from the first."""
     manager = CaseManager()
     document_ = csaf(_quiet_document(disclosure_date=_SOONER))
     for receiver in (VENDOR, "https://coordinator.example.org/actors/coord"):
@@ -482,14 +512,15 @@ def test_two_cases_from_one_report_each_keep_their_record() -> None:
     cases = manager.cases()
     assert len(cases) == 2
     assert {c.name for c in cases} == {_TITLE}
-    records = manager.records()
-    assert {r.case_id for r in records} == {c.id_ for c in cases}
-    for record in records:
-        assert record.outcomes["name"] is ClaimOutcome.APPLIED
+    for case in cases:
+        outcomes = creation_outcomes(caplog, case_id=case.id_)
+        assert outcomes["name"] is ClaimOutcome.APPLIED
 
 
 @pytest.mark.spec("CSAF-02-002")
-def test_csaf_on_the_proposal_itself_changes_no_case_data() -> None:
+def test_csaf_on_the_proposal_itself_changes_no_case_data(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     """A proposal with no carried Offer: the document on its own report is
     on another activity than the initial Offer, so it fills nothing."""
     report = make(
@@ -522,7 +553,7 @@ def test_csaf_on_the_proposal_itself_changes_no_case_data() -> None:
     assert case.name == "Widget overflow"
     assert case.current_status.pxa.state is CS_pxa.pxa
     assert case.em_state is EM.ACTIVE
-    assert manager.records() == []
+    assert creation_outcomes(caplog) == {}
 
 
 @pytest.mark.spec("CSAF-03-001")
@@ -628,7 +659,7 @@ def test_each_csaf_vulnerability_becomes_a_vulnerability_item() -> None:
     assert {first.published, second.published, first_ref.published} == {
         case.published
     }
-    record = receipt.record()
+    outcomes = receipt.proposal_outcomes()
     for path in (
         "vulnerabilities[0].cve",
         "vulnerabilities[0].ids[0]",
@@ -637,7 +668,7 @@ def test_each_csaf_vulnerability_becomes_a_vulnerability_item() -> None:
         "vulnerabilities[0].references[0]",
         "vulnerabilities[1].ids[0]",
     ):
-        assert record.outcomes[path] is ClaimOutcome.APPLIED, path
+        assert outcomes[path] is ClaimOutcome.APPLIED, path
 
 
 @pytest.mark.spec("CSAF-03-008")
@@ -652,11 +683,7 @@ def test_a_vulnerability_with_no_cve_and_no_ids_makes_no_item() -> None:
     assert ("CVE", "CVE-2026-0001") in [
         (i.system_name, i.identifier) for i in item.ids
     ]
-    record = receipt.record()
-    assert (
-        record.outcomes["vulnerabilities[1].title"]
-        is ClaimOutcome.DISPLAY_ONLY
-    )
+    assert "vulnerabilities[1].title" not in receipt.proposal_outcomes()
 
 
 @pytest.mark.spec("CSAF-03-009", "CM-05-004", "CM-05-005")
@@ -676,9 +703,9 @@ def test_each_csaf_reference_becomes_a_case_reference() -> None:
     ]
     # A vulnerability's own references stay on its item, not on the case.
     assert _BULLETIN not in {r.url.href for r in refs}
-    record = receipt.record()
-    assert record.outcomes["references[0]"] is ClaimOutcome.APPLIED
-    assert record.outcomes["references[1]"] is ClaimOutcome.APPLIED
+    outcomes = receipt.proposal_outcomes()
+    assert outcomes["references[0]"] is ClaimOutcome.APPLIED
+    assert outcomes["references[1]"] is ClaimOutcome.APPLIED
 
 
 @pytest.mark.spec("CSAF-03-008", "CSAF-03-009", "CLP-07-013")
@@ -845,9 +872,11 @@ def _noisy_document() -> dict[str, Any]:
 
 
 @pytest.mark.spec("CP-01-022", "CP-01-024", "CP-01-028")
-def test_a_case_is_built_from_the_case_inputs_a_proposal_states() -> None:
-    """The case takes the owner's inputs, and no document is read: no claims
-    record is written and nothing of the document reaches the case."""
+def test_a_case_is_built_from_the_case_inputs_a_proposal_states(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """The case takes the owner's inputs, and no document is read: no
+    outcome is logged and nothing of the document reaches the case."""
     body = _with_inputs(
         Receipt(csaf(_noisy_document()), report_name=None),
         _owner_inputs(disclosureDate=_LATER),
@@ -869,11 +898,13 @@ def test_a_case_is_built_from_the_case_inputs_a_proposal_states() -> None:
     [case_ref] = _references(manager, case)
     assert case_ref.url.href == _BULLETIN
     assert _embargo_end(manager, case) == _when(_LATER)
-    assert manager.records() == []
+    assert creation_outcomes(caplog) == {}
 
 
 @pytest.mark.spec("CP-01-024")
-def test_emptied_inputs_are_never_refilled_from_the_document() -> None:
+def test_emptied_inputs_are_never_refilled_from_the_document(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     """All or nothing: an empty item list and false X and A are the owner's
     word, though the document states items and attacks."""
     body = _with_inputs(
@@ -881,11 +912,11 @@ def test_emptied_inputs_are_never_refilled_from_the_document() -> None:
         _owner_inputs(proposedItems=[], referenceLinks=[]),
     )
 
-    manager, case = _created_from(body)
+    _, case = _created_from(body)
 
     assert (case.vulnerability_items, case.case_references) == ([], [])
     assert case.current_status.pxa.state is CS_pxa.pxa
-    assert manager.records() == []
+    assert creation_outcomes(caplog) == {}
 
 
 @pytest.mark.spec("CP-01-024", "EP-04-020")
@@ -984,38 +1015,39 @@ def test_a_stated_date_is_weighed_against_the_owners_actor_default(
 
 
 @pytest.mark.spec("CP-01-024")
-def test_empty_case_inputs_give_a_case_with_nothing_the_owner_left_out() -> (
-    None
-):
+def test_empty_case_inputs_give_a_case_with_nothing_the_owner_left_out(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     """All or nothing: inputs that state no name leave the case unnamed, even
     though the report and its document name it."""
     body = _with_inputs(
         Receipt(csaf(_quiet_document()), report_name="Widget overflow"), {}
     )
 
-    manager, case = _created_from(body)
+    _, case = _created_from(body)
 
     assert (case.name, case.summary) == (None, None)
     assert case.vulnerability_items == []
-    assert manager.records() == []
+    assert creation_outcomes(caplog) == {}
 
 
-@pytest.mark.spec("CP-01-025", "CP-01-029")
-def test_a_proposal_with_no_case_inputs_is_filled_from_the_document() -> None:
+@pytest.mark.spec("CP-01-025", "CP-01-029", "CSAF-04-012")
+def test_a_proposal_with_no_case_inputs_is_filled_from_the_document(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     """The CASE_MANAGER's fallback: it reads the carried Offer's document and
-    records what each claimed value became."""
+    logs what each claimed value became."""
     receipt = Receipt(csaf(_quiet_document(disclosure_date=_SOONER)))
 
     manager, case = _created_by_fallback(receipt)
 
     assert case.name == "Widget overflow"
     assert _embargo_end(manager, case) == _when(_SOONER)
-    [record] = manager.records()
+    outcomes = creation_outcomes(caplog)
     assert (
-        record.outcomes["vulnerabilities[0].disclosure_date"]
-        is ClaimOutcome.APPLIED
+        outcomes["vulnerabilities[0].disclosure_date"] is ClaimOutcome.APPLIED
     )
-    assert record.outcomes["name"] is ClaimOutcome.OVERRIDDEN
+    assert outcomes["name"] is ClaimOutcome.OVERRIDDEN
 
 
 @pytest.mark.spec("CP-01-026", "CP-01-023", "CP-01-027")
@@ -1062,9 +1094,7 @@ def test_a_document_of_another_category_sends_no_case_inputs() -> None:
     receipt.handle()
 
     assert "caseInputs" not in receipt.proposal_body()["object"]
-    assert set(receipt.record().outcomes.values()) == {
-        ClaimOutcome.DISPLAY_ONLY
-    }
+    assert receipt.proposal_outcomes() == {}
 
 
 class _OwnerEdits(py_trees.behaviour.Behaviour):
@@ -1103,7 +1133,7 @@ class _OwnerEdits(py_trees.behaviour.Behaviour):
 @pytest.mark.spec("CP-01-026")
 def test_the_receiver_may_change_its_proposal_before_it_is_sent() -> None:
     receipt = Receipt(csaf(_two_vulnerabilities()), report_name=None)
-    # Keep the report and its claims record, and propose nothing yet.
+    # Keep the report, and propose nothing yet.
     receipt.handle(actor_config=ActorConfig(auto_create_case=False))
     assert receipt.sent_bodies() == []
     tree = proposal_nodes(
@@ -1122,21 +1152,21 @@ def test_the_receiver_may_change_its_proposal_before_it_is_sent() -> None:
     inputs = receipt.proposal_body()["object"]["caseInputs"]
     assert inputs["name"] == "Owner's name"
     assert [i["name"] for i in inputs["proposedItems"]] == ["Widget overflow"]
-    # The record says what the conversion took, marked once the proposal
-    # is sent; the owner's later change is its own (CSAF-04-004).
-    assert receipt.record().outcomes["name"] is ClaimOutcome.APPLIED
+    # What the conversion took is computed again from the stored report;
+    # the owner's later change is its own (CP-01-026).
+    assert receipt.proposal_outcomes()["name"] is ClaimOutcome.APPLIED
     manager, case = _created_from(receipt.proposal_body())
     assert case.name == "Owner's name"
     assert [item.name for item in _items(manager, case)] == ["Widget overflow"]
 
 
-@pytest.mark.spec("CP-01-024", "CP-01-026", "CP-01-028", "CSAF-04-005")
-def test_a_csaf_report_reaches_a_separate_case_manager_as_case_inputs() -> (
-    None
-):
+@pytest.mark.spec("CP-01-024", "CP-01-026", "CP-01-028")
+def test_a_csaf_report_reaches_a_separate_case_manager_as_case_inputs(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     """Two actors: the case takes the document's name, summary, items,
-    references and embargo end from the proposal's ``caseInputs``, and only
-    the receiver holds a claims record."""
+    references and embargo end from the proposal's ``caseInputs``, and the
+    CASE_MANAGER reads no document, so it logs no outcome."""
     data = _two_vulnerabilities()
     data["vulnerabilities"][0]["disclosure_date"] = _SOONER
     receipt = Receipt(csaf(data), report_name=None)
@@ -1151,9 +1181,47 @@ def test_a_csaf_report_reaches_a_separate_case_manager_as_case_inputs() -> (
     ]
     assert [r.url.href for r in _references(manager, case)] == [_WRITE_UP]
     assert _embargo_end(manager, case) == _when(_SOONER)
-    assert manager.records() == []
-    assert receipt.record().case_id is None
-    # The receiver's record is its own: no sealed body carries it.
+    assert creation_outcomes(caplog) == {}
+    # Nothing the receiver concluded about the document is sent.
     sent = json.dumps(receipt.sent_bodies())
-    assert "ReportClaimsRecord" not in sent
-    assert "display-only" not in sent
+    for marker in ("schema-valid", "display-only", "applied", "overridden"):
+        assert marker not in sent
+
+
+@pytest.mark.spec("CSAF-04-014")
+@pytest.mark.parametrize(
+    "stated", [True, False], ids=["case-inputs", "case-manager-reads"]
+)
+def test_a_csaf_report_that_creates_a_case_leaves_no_claims_record(
+    stated: bool,
+) -> None:
+    """Neither store keeps anything about the document beside the report.
+
+    The same report, with and without its CSAF document, creates a case in
+    stores of their own; the document adds no stored type to the receiver's
+    store, and only the case content it filled to the CASE_MANAGER's.
+    """
+    stores: list[tuple[dict[str, int], dict[str, int]]] = []
+    for name, attachments in (
+        ("csaf", (csaf(_two_vulnerabilities()),)),
+        ("plain", ()),
+    ):
+        receipt = Receipt(
+            *attachments, store_url=fresh_memory_url(f"receiver-{name}")
+        )
+        receipt.handle()
+        manager = CaseManager(store_url=fresh_memory_url(f"manager-{name}"))
+        body = (
+            receipt.proposal_body()
+            if stated
+            else receipt.proposal_body_without_case_inputs()
+        )
+        result = manager.receive(body)
+        assert result.disposition is HandlerDisposition.APPLIED, result.reason
+        stores.append((receipt.dl.count_all(), manager.dl.count_all()))
+
+    (receiver_csaf, manager_csaf), (receiver_plain, manager_plain) = stores
+    assert set(receiver_csaf) == set(receiver_plain)
+    added = set(manager_csaf) - set(manager_plain)
+    assert added <= {"VulnerabilityItem", "CaseReference"}, added
+    assert "VulnerabilityItem" in added, "the document did fill the case"

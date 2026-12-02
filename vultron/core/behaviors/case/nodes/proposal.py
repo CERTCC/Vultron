@@ -25,9 +25,11 @@ proposal between the conversion and the send (CP-01-026):
   its ``caseInputs`` filled from the first ``csaf_vulnerability_report``
   reading;
 - :class:`ProposeReportCaseToActorNode` hands that proposal to the adapter,
-  which renders and sends it as ``Create(CaseProposal)`` (ADR-0041);
-- :class:`MarkProposedClaimsNode` then marks on the receiver's own claims
-  record each value the conversion used (CSAF-04-004).
+  which renders and sends it as ``Create(CaseProposal)`` (ADR-0041).
+
+The receiver stores no record of what the conversion took from the document
+(CSAF-04-014); the CASE_MANAGER logs what became of each value when it builds
+the case (CSAF-04-012).
 
 Both run from a ``report_id`` without a ``VulnerabilityCase`` in the
 DataLayer.  The CaseActor's identity comes from
@@ -59,13 +61,9 @@ from vultron.core.behaviors.helpers.emit import _EmitSingleActivityBase
 from vultron.core.behaviors.node_logger import fail_with_fault
 from vultron.core.models.case_proposal import CaseProposal
 from vultron.core.models.report import VulnerabilityReport
-from vultron.core.models.report_claims import (
-    ClaimsReading,
-    ReportClaimsRecord,
-)
+from vultron.core.models.report_claims import ClaimsReading
 from vultron.core.services.report_case_proposal import (
     case_proposal_from_report,
-    used_claims,
 )
 from vultron.errors import VultronError, VultronNotFoundError
 
@@ -190,64 +188,6 @@ class ConvertReportToCaseProposalNode(_ReceivedReportNode):
                 if converted.reading is not None
                 else "with no caseInputs"
             ),
-        )
-        return Status.SUCCESS
-
-
-class MarkProposedClaimsNode(_ReceivedReportNode):
-    """Mark on the receiver's record the values its conversion used.
-
-    Runs after ``ProposeReportCaseToActorNode``, so no record says a value
-    was used by a proposal that was never sent.  The marks are the
-    conversion's account, not a reading of the sent proposal: a change a
-    node makes between the conversion and the send is the owner's own
-    (CP-01-026).  The claims record of the reading that filled
-    ``caseInputs`` gets the outcomes of
-    :func:`~vultron.core.services.report_case_proposal.used_claims`:
-    ``applied`` or ``overridden`` for each value the conversion used
-    (CSAF-04-004).  The record stays this actor's own (CSAF-04-005).
-
-    Returns ``FAILURE`` when the report or the claims record of the filling
-    reading is not held: the effects that keep the report write the record
-    first, so its absence is a fault.  Does nothing when no reading filled
-    the proposal.
-    """
-
-    def update(self) -> Status:
-        if (f := self._require_datalayer_and_actor()) is not None:
-            return f
-        assert self.datalayer is not None
-        report_id = act_value(self, REPORT_ID, str)
-        try:
-            reading, outcomes = used_claims(
-                self._held_report(report_id), self._readings
-            )
-            if reading is None:
-                return Status.SUCCESS
-            record_id = ReportClaimsRecord.build_id(
-                report_id, reading.document_digest
-            )
-            record = self.datalayer.read(record_id)
-            if not isinstance(record, ReportClaimsRecord):
-                return fail_with_fault(
-                    self,
-                    f"the claims record '{record_id}' of document"
-                    f" '{reading.document_id}' on report '{report_id}' is"
-                    " not held, so the values the proposal took cannot be"
-                    " marked (CSAF-04-004)",
-                )
-            self.datalayer.save(record.with_outcomes(outcomes))
-        except (VultronError, ValueError, KeyError) as exc:
-            return fail_with_fault(
-                self, f"cannot mark the claims of '{report_id}': {exc}"
-            )
-        self.logger.info(
-            "%s: marked %d value(s) of document '%s' on report '%s' as"
-            " taken by the sent proposal (CSAF-04-004)",
-            self.name,
-            len(outcomes),
-            reading.document_id,
-            report_id,
         )
         return Status.SUCCESS
 

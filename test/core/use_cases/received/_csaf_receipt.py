@@ -18,9 +18,11 @@ extractor as the inbox delivers it, and handled by
 """
 
 import json
+import logging
 from datetime import UTC, datetime
 from typing import Any
 
+import pytest
 from pydantic import JsonValue
 
 from test.support.act_clock import clock_at
@@ -49,8 +51,9 @@ from vultron.core.models.report import (
     ReportAttachment,
     VulnerabilityReport,
 )
-from vultron.core.models.report_claims import ReportClaimsRecord
+from vultron.core.models.report_claims import ClaimOutcome, ClaimsReading
 from vultron.core.models.use_case_result import HandlerResult
+from vultron.core.services.report_case_proposal import used_claims
 from vultron.core.use_cases.received.case_proposal import (
     CreateCaseProposalReceivedUseCase,
 )
@@ -59,6 +62,7 @@ from vultron.wire.as2.factories.report import rm_submit_report_activity
 from vultron.wire.as2.parser import parse_activity
 from vultron.wire.as2.vocab.base.objects.activities.base import as_Activity
 from vultron.wire.as2.vocab.objects.embargo_event import as_EmbargoEvent
+from vultron.wire.csaf.reader import read_report_attachments
 
 VENDOR = "https://vendor.example.org/actors/vendor"
 FINDER = "https://finder.example.org/actors/finder"
@@ -93,7 +97,11 @@ class Receipt:
         report_name: str | None = "Widget overflow",
         report_summary: str | None = None,
         proposed_embargo_end: datetime | None = None,
+        store_url: str = "sqlite:///:memory:",
     ) -> None:
+        """*store_url* names the receiver's store; every handle opened for
+        one actor from one URL reaches one store (DL-07-004), so a test that
+        compares two receipts gives one of them a ``fresh_memory_url``."""
         self.report_id = report_id
         report = make(
             VulnerabilityReport,
@@ -125,7 +133,7 @@ class Receipt:
         event = received_event(offer, receiving_actor_id=receiver_id)
         assert isinstance(event, SubmitReportReceivedEvent)
         self.event = event
-        self.dl = SqliteDataLayer("sqlite:///:memory:", actor_id=receiver_id)
+        self.dl = SqliteDataLayer(store_url, actor_id=receiver_id)
         self.dl.save(make(VultronService, id_=receiver_id, name=receiver_name))
 
     def handle(
@@ -146,19 +154,31 @@ class Receipt:
                 at=at,
             )
 
-    def records(self) -> list[ReportClaimsRecord]:
-        found = self.dl.list_objects("ReportClaimsRecord")
-        assert all(isinstance(r, ReportClaimsRecord) for r in found)
-        return [
-            r
-            for r in found
-            if isinstance(r, ReportClaimsRecord)
-            and r.report_id == self.report_id
-        ]
+    def readings(self) -> list[ClaimsReading]:
+        """The CSAF readings of the stored report, read again from it.
 
-    def record(self) -> ReportClaimsRecord:
-        [only] = self.records()
+        Nothing stores a reading (CSAF-04-014): the report stays as received
+        (VM-08-002), so its attachments are read again, as any later reader
+        would read them.
+        """
+        return read_report_attachments(
+            self.stored_report().attachment,
+            activity_id=self.event.activity_id,
+            actor_id=FINDER,
+        )
+
+    def reading(self) -> ClaimsReading:
+        [only] = self.readings()
         return only
+
+    def proposal_outcomes(self) -> dict[str, ClaimOutcome]:
+        """What the receiver's conversion took from the filling document.
+
+        Computed again from the stored report and its readings, as any
+        reader would (CSAF-04-014); a value it does not name stays display
+        only.
+        """
+        return used_claims(self.stored_report(), self.readings())[1]
 
     def stored_report(self) -> VulnerabilityReport:
         report = self.dl.read(self.report_id)
@@ -184,6 +204,39 @@ class Receipt:
             body["object"].pop("caseInputs", None)
 
         return resigned(self.proposal_body(), alter=strip)
+
+
+def logged(
+    caplog: pytest.LogCaptureFixture, node: str, marker: str
+) -> list[str]:
+    """The INFO messages *node* logged that cite *marker*, in order."""
+    return [
+        r.getMessage()
+        for r in caplog.records
+        if r.levelno == logging.INFO
+        and r.getMessage().startswith(f"{node}:")
+        and marker in r.getMessage()
+    ]
+
+
+def creation_outcomes(
+    caplog: pytest.LogCaptureFixture, case_id: str | None = None
+) -> dict[str, ClaimOutcome]:
+    """What case creation logged of each document value, by path.
+
+    Read from the CASE_MANAGER's INFO log (CSAF-04-012), for the case
+    *case_id* when given, else for every case created.  A value the log
+    does not name stayed display only.
+    """
+    outcomes: dict[str, ClaimOutcome] = {}
+    for message in logged(
+        caplog, "LogCaseInputClaimOutcomesNode", "(CSAF-04-012)"
+    ):
+        if case_id is not None and f"for case '{case_id}'" not in message:
+            continue
+        outcome, path = message.split(": ", 1)[1].split(" ", 1)
+        outcomes[path.split("'")[1]] = ClaimOutcome(outcome)
+    return outcomes
 
 
 def sent_bodies(dl: SqliteDataLayer) -> list[dict[str, Any]]:
@@ -217,11 +270,11 @@ def schema_invalid() -> dict[str, JsonValue]:
 class CaseManager:
     """A separate CASE_MANAGER, in its own store, that a proposal reaches."""
 
-    def __init__(self) -> None:
+    def __init__(self, store_url: str = "sqlite:///:memory:") -> None:
         case_actor_id = case_actor_identity()
         assert case_actor_id is not None, "the CaseActor URL is configured"
         self.actor_id = case_actor_id
-        self.dl = SqliteDataLayer("sqlite:///:memory:", actor_id=case_actor_id)
+        self.dl = SqliteDataLayer(store_url, actor_id=case_actor_id)
         self.dl.save(make(VultronService, id_=case_actor_id))
 
     def receive(
@@ -260,13 +313,6 @@ class CaseManager:
     def case(self) -> VulnerabilityCase:
         [case] = self.cases()
         return case
-
-    def records(self) -> list[ReportClaimsRecord]:
-        return [
-            r
-            for r in self.dl.list_objects("ReportClaimsRecord")
-            if isinstance(r, ReportClaimsRecord)
-        ]
 
     def case_create_body(self) -> dict[str, Any]:
         """The ``Create(VulnerabilityCase)`` this CASE_MANAGER sent, as sealed."""

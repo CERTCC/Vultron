@@ -47,8 +47,7 @@ Structure (ADR-0041):
           ├─ EnsureCaseActorHostedNode        # CaseActor record in its own store
           ├─ ConvertReportToCaseProposalNode  # core CaseProposal, caseInputs
           ├─ WritePendingReportCaseLinkNode   # VultronReportCaseLink(case_id=None)
-          ├─ ProposeReportCaseToActorNode     # Create(CaseProposal) → CaseActor
-          └─ MarkProposedClaimsNode           # claims record: what it took
+          └─ ProposeReportCaseToActorNode     # Create(CaseProposal) → CaseActor
 
 The conversion fills the proposal's ``caseInputs`` from the first
 ``csaf_vulnerability_report`` document on the report, and the receiver may
@@ -81,7 +80,6 @@ from vultron.core.behaviors.case.nodes import (
     CheckProposalAlreadySentForReport,
     ConvertReportToCaseProposalNode,
     EnsureCaseActorHostedNode,
-    MarkProposedClaimsNode,
     ProposeReportCaseToActorNode,
     WritePendingReportCaseLinkNode,
 )
@@ -170,10 +168,6 @@ def create_receive_report_case_tree(
             ),
             WritePendingReportCaseLinkNode(report_id=report_id),
             ProposeReportCaseToActorNode(),
-            with_act_keys(
-                MarkProposedClaimsNode(readings=claims_readings),
-                {REPORT_ID: report_id},
-            ),
         ],
     )
 

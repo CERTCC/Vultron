@@ -38,14 +38,11 @@ it builds the case, and the receiver's receipt time travels on no message
 
 :class:`ResolveReportCaseInputsNode` resolves the inputs ahead of
 ``CreateCaseFromProposalNode``, which builds the case from its result;
-:class:`StoreCaseInputClaimsRecordsNode` records, after the case exists, what
-became of each claimed value of a document it read (CSAF-04-004).  Only the
-side that read the document marks a value ``applied`` or ``overridden``: the
-receiver, for the ``caseInputs`` it converted
-(:class:`~vultron.core.behaviors.case.nodes.proposal.ConvertReportToCaseProposalNode`),
-or this CASE_MANAGER, for a document it read itself.  Both run only on the
-new-case arm, so a proposal that resolves to an existing case changes nothing
-from its inputs (CSAF-02-002, EP-04-029).
+:class:`LogCaseInputClaimOutcomesNode` logs, after the case exists, what
+became of each value of a document this CASE_MANAGER read itself
+(CSAF-04-012).  Nothing stores those outcomes (CSAF-04-014).  Both run only
+on the new-case arm, so a proposal that resolves to an existing case changes
+nothing from its inputs (CSAF-02-002, EP-04-029).
 """
 
 from collections.abc import Sequence
@@ -57,14 +54,12 @@ from vultron.core.behaviors.helpers import (
     DataLayerActionWithPorts,
     PortInformation,
 )
+from vultron.core.behaviors.received_request import ReceivedRequestInputMixin
 from vultron.core.models._helpers import embargo_authored_times
 from vultron.core.models.activity_ids import derived_object_id
 from vultron.core.models.case_proposal import ProposedCaseInputs
 from vultron.core.models.embargo_event import EmbargoEvent
-from vultron.core.models.report_claims import (
-    ClaimsReading,
-    ReportClaimsRecord,
-)
+from vultron.core.models.report_claims import ClaimsReading, claim_text
 from vultron.core.services.report_case_inputs import (
     ReportCaseInputs,
     StatedReportFields,
@@ -230,15 +225,23 @@ class ResolveReportCaseInputsNode(DataLayerActionWithPorts):
         )
 
 
-class StoreCaseInputClaimsRecordsNode(DataLayerActionWithPorts):
-    """Record what became of each value the carried CSAF document claimed.
+class LogCaseInputClaimOutcomesNode(
+    ReceivedRequestInputMixin, DataLayerActionWithPorts
+):
+    """Log at INFO what became of each value of the document that filled a case.
 
-    One :class:`ReportClaimsRecord` per reading, in the CASE_MANAGER's own
-    store, keyed on the case it filled (``case_id``), so a second proposer's
-    case for the same report keeps its own record (CBT-06-002).  The reading
-    that filled the case carries the ``applied`` and ``overridden`` outcomes
-    of ``report_case_inputs``; every other value stays display only
-    (CSAF-04-004).  The record is never sent (CSAF-04-005).
+    Runs after ``CreateCaseFromProposalNode``, on the new-case arm only, so a
+    proposal that resolves to an existing case logs nothing (CSAF-02-002).
+    When the reading that filled the case is this CASE_MANAGER's own (the
+    proposal carried no ``caseInputs``, CP-01-025), each value of the
+    ``report_case_inputs`` outcomes is logged, applied or overridden by a
+    Vultron field, with the value, the case and the received activity and
+    its sender (CSAF-04-012).  A value the case did not use stays display
+    only and is not logged again: receipt logged it (CSAF-04-011).
+
+    A proposal that carries ``caseInputs`` gives no reading, since its
+    CASE_MANAGER reads no document (CP-01-028), so this logs nothing.  It
+    writes nothing to the store (CSAF-04-014).
     """
 
     INPUT_PORTS: dict[str, PortInformation] = {
@@ -252,6 +255,7 @@ class StoreCaseInputClaimsRecordsNode(DataLayerActionWithPorts):
     @classmethod
     def _domain_port_remappings(cls) -> dict[str, str]:
         return {
+            **super()._domain_port_remappings(),
             REPORT_CASE_INPUTS_KEY: f"/{REPORT_CASE_INPUTS_KEY}",
             "case_id": "/case_id",
         }
@@ -259,56 +263,41 @@ class StoreCaseInputClaimsRecordsNode(DataLayerActionWithPorts):
     def __init__(
         self,
         *,
-        report_id: str | None,
-        activity_id: str,
         readings: Sequence[ClaimsReading],
         name: str | None = None,
     ) -> None:
         super().__init__(name=name or self.__class__.__name__)
-        self._report_id = report_id
-        self._activity_id = activity_id
-        self._readings = list(readings)
         self._filling = filling_reading(readings)
 
     def update(self) -> Status:
-        if (f := self._require_datalayer()) is not None:
-            return f
-        assert self.datalayer is not None
-        if not self._readings or self._report_id is None:
+        if self._filling is None:
             return Status.SUCCESS
         inputs: ReportCaseInputs = self.get_input(REPORT_CASE_INPUTS_KEY)
+        if not inputs.filled_from_document:
+            return Status.SUCCESS
         case_id: str = self.get_input("case_id")
-        received_at = self._require_act_instant()
-        for reading in self._readings:
-            record = ReportClaimsRecord(
-                report_id=self._report_id,
-                activity_id=self._activity_id,
-                received_at=received_at,
-                case_id=case_id,
-                reading=reading,
-            )
-            if reading is self._filling:
-                record = record.with_outcomes(inputs.outcomes)
-            # Keyed on the case it filled, and written in the creation act, so
-            # a failed creation leaves none and two cases from one report keep
-            # a record each; a held one is this case's own.
-            self.datalayer.save(record)
+        values = self._filling.claims.stated_values()
+        where = (
+            f"document '{self._filling.document_id}' for case '{case_id}'"
+            f" from activity '{self._received_request_id()}', actor"
+            f" '{self._received_sender_id()}'"
+        )
+        for path, outcome in inputs.outcomes.items():
             self.logger.info(
-                "%s: recorded what became of the claims of document '%s' on"
-                " report '%s' for case '%s' from activity '%s' (CSAF-04-004)",
+                "%s: %s '%s' = %s of %s (CSAF-04-012)",
                 self.name,
-                reading.document_id,
-                self._report_id,
-                case_id,
-                self._activity_id,
+                outcome.value,
+                path,
+                claim_text(values.get(path)),
+                where,
             )
         return Status.SUCCESS
 
 
 __all__ = [
+    "LogCaseInputClaimOutcomesNode",
     "REPORT_CASE_INPUTS_KEY",
     "ResolveReportCaseInputsNode",
-    "StoreCaseInputClaimsRecordsNode",
     "csaf_proposed_embargo_id",
     "filling_reading",
 ]

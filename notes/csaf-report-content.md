@@ -47,8 +47,8 @@ previous report's embargo (BT-09).
 - **Store nothing about a document apart from the report.** The report stays as
   received (VM-08-002), so a reader that needs its claims, their outcomes or a
   signal reads the attachment again with the wire reader, `claims_signals` and
-  `used_claims`. A stored copy had no reader and two writers that had to agree
-  (#6821).
+  `used_claims` (CSAF-04-014). A stored copy had no reader and two writers that
+  had to agree (#6821).
 - **Log, don't record.** Receipt logs the verdict, each value read and each
   signal at INFO; case creation logs each applied and overridden value at INFO
   (CSAF-04-011, CSAF-04-012).
@@ -66,7 +66,7 @@ previous report's embargo (BT-09).
    each error path (CSAF-04-001, CSAF-04-002).
 2. **Stage 2, the claims model.** A hand-written model of only the fields
    CSAF-03 reads, plus the display-only TLP label, acknowledgments and involved
-   parties (CSAF-04-004). One field reader serves both cases: it reads the
+   parties (CSAF-04-011). One field reader serves both cases: it reads the
    stage-1 object's `exclude_unset` dump when stage 1 passes, and the raw JSON
    when it fails, skipping what cannot be read (CSAF-04-003).
 

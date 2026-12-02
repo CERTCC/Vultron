@@ -27,7 +27,8 @@ class _AttachedFile(CoreObject):
 
     Abstract: each concrete subclass names one AS2 document type.  A file is
     kept exactly as it was received (VM-08-002).  What a receiver read from
-    it lives in a record of its own, never on the file (CSAF-04-004).
+    it is logged at receipt and read again from the file when needed, never
+    stored beside it (CSAF-04-011, CSAF-04-014).
     """
 
 

@@ -52,8 +52,8 @@ from vultron.core.behaviors.case.nodes.proposal_announcement import (
     CheckCaseAlreadyAnnouncedNode,
 )
 from vultron.core.behaviors.case.nodes.proposal_case_inputs import (
+    LogCaseInputClaimOutcomesNode,
     ResolveReportCaseInputsNode,
-    StoreCaseInputClaimsRecordsNode,
 )
 from vultron.core.behaviors.case.nodes.proposal_case_resolution import (
     CreateCaseFromProposalNode,
@@ -113,7 +113,6 @@ def create_case_from_proposal_act(
     claims_readings: Sequence[ClaimsReading] = (),
     stated_report_fields: StatedReportFields | None = None,
     case_inputs: ProposedCaseInputs | None = None,
-    activity_id: str | None = None,
 ) -> ActTransaction:
     """Build ``CreateCaseFromProposalAct``, the accept arm, as one act (ADR-0146).
 
@@ -122,13 +121,12 @@ def create_case_from_proposal_act(
     reads them, so a proposal that resolves to an existing case changes
     nothing from the document (CSAF-02-001, CSAF-02-002, EP-04-029).
     *case_inputs*, the proposal's ``caseInputs``, replaces the readings
-    whole: given, no document is read and no claims record is written
-    (CP-01-024).
+    whole: given, no document is read (CP-01-024, CP-01-028).
     """
     # The new case starts from the proposal's caseInputs when it carries
     # them (CP-01-024), else from the CSAF document the carried Offer's
     # report holds (CSAF-03, CP-01-025); what became of each claimed value of
-    # a document read is recorded with the case (CSAF-04-004).
+    # a document read is logged when the case is created (CSAF-04-012).
     readings = () if case_inputs is not None else claims_readings
     new_case = py_trees.composites.Sequence(
         name="CreateCaseFromReportSequence",
@@ -144,11 +142,7 @@ def create_case_from_proposal_act(
             CreateCaseFromProposalNode(
                 report_id=report_id, owner_id=proposer_uri
             ),
-            StoreCaseInputClaimsRecordsNode(
-                report_id=report_id,
-                activity_id=activity_id or proposal_id,
-                readings=readings,
-            ),
+            LogCaseInputClaimOutcomesNode(readings=readings),
         ],
     )
     # Sub-Selector: reuse existing case (duplicate) OR create new (normal path)

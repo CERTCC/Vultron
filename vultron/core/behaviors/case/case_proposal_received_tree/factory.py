@@ -77,7 +77,6 @@ def create_case_proposal_received_tree(
     claims_readings: Sequence[ClaimsReading] = (),
     stated_report_fields: StatedReportFields | None = None,
     case_inputs: ProposedCaseInputs | None = None,
-    activity_id: str | None = None,
 ) -> py_trees.behaviour.Behaviour:
     """Return the received-side BT for processing a ``Create(CaseProposal)``.
 
@@ -249,7 +248,6 @@ def create_case_proposal_received_tree(
         case_inputs: The proposal's ``caseInputs``; when given, a new case
             is built from them and *claims_readings* are not read
             (CP-01-024).
-        activity_id: The ``Create(CaseProposal)`` the claims records name.
 
     Returns:
         The root ``Sequence`` (intake, then the idempotency Selector), ready
@@ -282,7 +280,6 @@ def create_case_proposal_received_tree(
         claims_readings=claims_readings,
         stated_report_fields=stated_report_fields,
         case_inputs=case_inputs,
-        activity_id=activity_id,
     )
     closed_case_arm = decline_closed_case_proposal_arm(
         report_id=report_id,
