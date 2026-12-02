@@ -78,6 +78,7 @@ A change of the chosen option is a new ADR that supersedes the old one; the old 
 Never rewrite an accepted ADR under its own number.
 The `adr-lifecycle-check` pre-commit hook holds one part of this mechanically: on an ADR that is `accepted`, or was last changed 28 or more days ago, it refuses a changed `## Decision Outcome` or `## Considered Options` section that adds no new dated Amendment heading (MS-14-009).
 It also refuses an `updated` bump that carries no `status_override` on an ADR past its first epoch (MS-14-024).
+It refuses a `status` moved back, or moved ahead of its epoch, unless the same change adds or changes a `status_override` that names a human's reason (MS-14-012, MS-14-029).
 It reads no other section and does not check that an Amendment quotes what it replaces, so the remaining tiers are yours to honour.
 
 **What not to write into an ADR body.**
