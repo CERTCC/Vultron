@@ -68,7 +68,6 @@ from vultron.core.behaviors.embargo.nodes.relay_guards import (
     EmbargoInviteNotYetAnsweredNode,
     EmbargoProposalNotYetRecordedNode,
     EmStateAdmitsProposalNode,
-    ProposedEmbargoIsTheCasesNode,
     case_manager_admits_proposal_guard,
     invitee_not_yet_answered_guard,
 )
@@ -495,7 +494,6 @@ __all__ = [
     "EmStateAdmitsProposalNode",
     "EmbargoInviteNotYetAnsweredNode",
     "EmbargoProposalNotYetRecordedNode",
-    "ProposedEmbargoIsTheCasesNode",
     "case_manager_admits_proposal_guard",
     "invitee_not_yet_answered_guard",
     "RelayEmbargoInviteToEachNode",

@@ -128,7 +128,6 @@ from vultron.core.behaviors.embargo.nodes.relay import (
     EmbargoInviteNotYetAnsweredNode,
     EmbargoProposalNotYetRecordedNode,
     EmStateAdmitsProposalNode,
-    ProposedEmbargoIsTheCasesNode,
     RelayEmbargoInviteToEachNode,
     case_manager_admits_proposal_guard,
     invitee_not_yet_answered_guard,
@@ -139,6 +138,9 @@ from vultron.core.behaviors.embargo.nodes.relay_effect import (
     ApplyEmbargoInviteFromLedgerNode,
     ApplyEmbargoProposalFromLedgerNode,
     ApplyEmbargoRejectionFromLedgerNode,
+)
+from vultron.core.behaviors.embargo.nodes.relay_guards import (
+    ProposedEmbargoIsTheCasesNode,
 )
 from vultron.core.behaviors.embargo.nodes.teardown import (
     ApplyEmbargoTeardownNode,

@@ -54,9 +54,11 @@ from vultron.core.behaviors.embargo.nodes.relay import (
     CollectEmbargoInviteRecipientsNode,
     EmbargoProposalNotYetRecordedNode,
     EmStateAdmitsProposalNode,
-    ProposedEmbargoIsTheCasesNode,
     RelayEmbargoInviteToEachNode,
     case_manager_admits_proposal_guard,
+)
+from vultron.core.behaviors.embargo.nodes.relay_guards import (
+    ProposedEmbargoIsTheCasesNode,
 )
 from vultron.core.behaviors.helpers import TRIGGER_FACTORY_UNAVAILABLE
 from vultron.core.models.activity import VultronActivity
