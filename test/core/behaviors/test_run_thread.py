@@ -20,6 +20,7 @@ import py_trees
 import pytest
 from py_trees.common import Status
 
+from test.support.act_runner import run_tree
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.core.behaviors.bridge import BTBridge
 from vultron.core.behaviors.run_thread import (
@@ -57,20 +58,25 @@ class _Commit(py_trees.behaviour.Behaviour):
     def update(self) -> Status:
         self.seen_starter = thread_starter(_ACTOR)
         if self._nested:
-            BTBridge(
-                datalayer=SqliteDataLayer(
-                    "sqlite:///:memory:", actor_id=_ACTOR
-                )
-            ).execute_with_setup(tree=_Commit(self._act_id), actor_id=_ACTOR)
+            run_tree(
+                BTBridge(
+                    datalayer=SqliteDataLayer(
+                        "sqlite:///:memory:", actor_id=_ACTOR
+                    )
+                ),
+                tree=_Commit(self._act_id),
+                actor_id=_ACTOR,
+            )
         else:
             note_committed_act(_ACTOR, self._act_id)
         return Status.SUCCESS
 
 
 def _run(*children: py_trees.behaviour.Behaviour) -> None:
-    BTBridge(
-        datalayer=SqliteDataLayer("sqlite:///:memory:", actor_id=_ACTOR)
-    ).execute_with_setup(
+    run_tree(
+        BTBridge(
+            datalayer=SqliteDataLayer("sqlite:///:memory:", actor_id=_ACTOR)
+        ),
         tree=py_trees.composites.Sequence(
             name="Run", memory=False, children=list(children)
         ),

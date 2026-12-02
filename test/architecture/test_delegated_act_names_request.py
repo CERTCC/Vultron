@@ -473,6 +473,7 @@ def _unnamed_causes(
 
 @pytest.mark.spec("CM-24-023")
 @pytest.mark.spec("RF-08-005")
+@pytest.mark.spec("RF-08-006")
 @pytest.mark.spec("ARCH-18-001")
 def test_every_commit_caused_emit_names_its_cause() -> None:
     names = _commit_caused_names()
