@@ -43,6 +43,7 @@ from .content_offer import (
     SvcAcceptCaseContentOfferUseCase,
     SvcOfferCaseReferenceToCaseUseCase,
     SvcOfferVulnerabilityItemToCaseUseCase,
+    SvcOfferVulnerabilityItemUpdateUseCase,
     SvcRejectCaseContentOfferUseCase,
 )
 from .create import SvcCreateCaseUseCase
@@ -59,6 +60,7 @@ __all__ = [
     "SvcAcceptCaseContentOfferUseCase",
     "SvcOfferCaseReferenceToCaseUseCase",
     "SvcOfferVulnerabilityItemToCaseUseCase",
+    "SvcOfferVulnerabilityItemUpdateUseCase",
     "SvcRejectCaseContentOfferUseCase",
     "AddObjectToCaseTriggerRequest",
     "AddOnBehalfStatusTriggerRequest",

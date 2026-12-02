@@ -13,9 +13,10 @@
 
 """Builders for the content-offer semantics (CM-34).
 
-A participant's offer of a vulnerability item or a case reference, received
-by the CASE_MANAGER, which records it and holds it; and the CASE_MANAGER's
-answers to it, received by the offerer, which records them and nothing else.
+A participant's offer of a vulnerability item, a case reference or an item
+update, received by the CASE_MANAGER, which records it and holds it; and the
+CASE_MANAGER's answers to it, received by the offerer, which records them and
+nothing else.
 """
 
 from typing import Any
@@ -23,10 +24,12 @@ from typing import Any
 from test.support.content_offer import (
     CASE_ID,
     CASE_MANAGER_ID,
+    ITEM_UPDATE,
     KINDS,
     OFFERER_ID,
     OfferKind,
     offer_of,
+    seed_held_item,
     store,
 )
 from test.support.objects import authored_at
@@ -46,6 +49,8 @@ _ITEM, _REFERENCE = KINDS
 def _offer_received(kind: OfferKind) -> Scenario:
     """The CASE_MANAGER receives a fresh offer: committed and held."""
     dl = store(CASE_MANAGER_ID)
+    if kind is ITEM_UPDATE:
+        seed_held_item(dl)
     return Scenario(
         dl=dl,
         event=received_event(
@@ -107,3 +112,18 @@ def accept_case_reference_offer() -> Scenario:
 @applied(MessageSemantics.REJECT_CASE_REFERENCE_OFFER)
 def reject_case_reference_offer() -> Scenario:
     return _answer_received(_REFERENCE, accept=False)
+
+
+@applied(MessageSemantics.OFFER_VULNERABILITY_ITEM_UPDATE)
+def offer_vulnerability_item_update() -> Scenario:
+    return _offer_received(ITEM_UPDATE)
+
+
+@applied(MessageSemantics.ACCEPT_VULNERABILITY_ITEM_UPDATE_OFFER)
+def accept_vulnerability_item_update_offer() -> Scenario:
+    return _answer_received(ITEM_UPDATE, accept=True)
+
+
+@applied(MessageSemantics.REJECT_VULNERABILITY_ITEM_UPDATE_OFFER)
+def reject_vulnerability_item_update_offer() -> Scenario:
+    return _answer_received(ITEM_UPDATE, accept=False)

@@ -77,6 +77,11 @@
       "phrase": "{actor} added a vulnerability item to the case"
     },
     {
+      "semanticType": "update_vulnerability_item",
+      "wire": "Update(VulnerabilityItem)",
+      "phrase": "{actor} changed a vulnerability item"
+    },
+    {
       "semanticType": "add_case_reference_to_case",
       "wire": "Add(CaseReference)[target=VulnerabilityCase]",
       "phrase": "{actor} added a reference to the case"
@@ -110,6 +115,21 @@
       "semanticType": "reject_case_reference_offer",
       "wire": "Reject(Offer(Add(CaseReference)[target=VulnerabilityCase]))",
       "phrase": "{actor} declined the case reference offer"
+    },
+    {
+      "semanticType": "offer_vulnerability_item_update",
+      "wire": "Offer(Update(VulnerabilityItem))[target=VulnerabilityCase]",
+      "phrase": "{actor} offered a change to a vulnerability item"
+    },
+    {
+      "semanticType": "accept_vulnerability_item_update_offer",
+      "wire": "Accept(Offer(Update(VulnerabilityItem))[target=VulnerabilityCase])",
+      "phrase": "{actor} admitted the vulnerability item update"
+    },
+    {
+      "semanticType": "reject_vulnerability_item_update_offer",
+      "wire": "Reject(Offer(Update(VulnerabilityItem))[target=VulnerabilityCase])",
+      "phrase": "{actor} declined the vulnerability item update"
     },
     {
       "semanticType": "offer_actor_to_case",

@@ -442,15 +442,23 @@ def _another_id(kind: OfferKind) -> Any:
     return kind.record().model_copy(update={"id_": f"{CASE_ID}/other"})
 
 
+@pytest.mark.parametrize(
+    "trigger_checks", [True, False], ids=["trigger", "admit-step"]
+)
 @pytest.mark.parametrize("held", [_another_kind, _another_id])
 @each_kind
 def test_a_held_record_unlike_its_ledger_entry_is_not_admitted(
     kind: OfferKind,
     held: Callable[[OfferKind], Any],
+    trigger_checks: bool,
     monkeypatch: pytest.MonkeyPatch,
     caplog: pytest.LogCaptureFixture,
 ):
-    """The kind and the id are the ledger entry's; the record must match."""
+    """The kind and the id are the ledger entry's; the record must match.
+
+    The trigger refuses first; with its check bypassed, the admit step
+    refuses too, its reason logged by the bridge.
+    """
     dl = store(CASE_MANAGER_ID)
     offer = offer_of(kind)
     deliver(dl, kind, offer)
@@ -460,12 +468,22 @@ def test_a_held_record_unlike_its_ledger_entry_is_not_admitted(
         "held_offered_content",
         lambda self, offer_id: record,
     )
+    if not trigger_checks:
+        monkeypatch.setattr(
+            SvcAcceptCaseContentOfferUseCase,
+            "_check_decidable",
+            lambda self, case: None,
+        )
 
-    with pytest.raises(VultronError):
+    with pytest.raises(VultronError) as raised:
         decide(dl, offer.id_, admit=True)
 
-    assert "VultronValidationError" in caplog.text
-    assert "the held offer carries" in caplog.text
+    if trigger_checks:
+        assert isinstance(raised.value, VultronValidationError)
+        assert "the held offer carries" in str(raised.value)
+    else:
+        assert "VultronValidationError" in caplog.text
+        assert "the held offer carries" in caplog.text
     assert semantic_types(dl) == [kind.offer_type]
     assert answers(dl) == []
     assert listed(dl, kind) == []

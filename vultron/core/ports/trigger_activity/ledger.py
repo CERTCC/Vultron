@@ -118,6 +118,25 @@ class TriggerLedgerRecordsPort(Protocol):
         """
         ...
 
+    def record_vulnerability_item_updated(
+        self,
+        item: VulnerabilityItem,
+        case_id: str,
+        actor: str,
+        cause_id: str,
+        *,
+        at: datetime,
+    ) -> tuple[str, str]:
+        """``Update(VulnerabilityItem)`` (``update_vulnerability_item``), the revised item.
+
+        The item in full, as the admission left it, with the case as the
+        ``Update``'s ``context`` (CM-34-005, CLP-07-021): a replica copies
+        it and decides nothing.  An item may be updated many times, so the
+        id is derived from *cause_id*, the update offer admitted, and the
+        item.
+        """
+        ...
+
     def record_case_reference_added(
         self,
         reference: CaseReference,

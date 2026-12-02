@@ -545,6 +545,17 @@ RECIPES: dict[str, Recipe] = {
         in_reply_to=None,
         at=authored_at(),
     ),
+    "record_vulnerability_item_updated": lambda w: w.adapter_as(
+        _CASE_ACTOR
+    ).record_vulnerability_item_updated(
+        item=make(
+            VulnerabilityItem, ids=[VulnerabilityItemId.cve("CVE-2026-0001")]
+        ),
+        case_id=w.case_id,
+        actor=_CASE_ACTOR,
+        cause_id=_CAUSE_ID,
+        at=authored_at(),
+    ),
     "record_case_reference_added": lambda w: w.adapter_as(
         _CASE_ACTOR
     ).record_case_reference_added(
@@ -769,6 +780,17 @@ RECIPES: dict[str, Recipe] = {
         _PEER
     ).offer_vulnerability_item_to_case(
         item=make(VulnerabilityItem, name="Offered item"),
+        case_id=w.case_id,
+        actor=_PEER,
+        to=[_ACTOR],
+        at=authored_at(),
+    ),
+    "offer_vulnerability_item_update": lambda w: w.adapter_as(
+        _PEER
+    ).offer_vulnerability_item_update(
+        item=make(
+            VulnerabilityItem, ids=[VulnerabilityItemId.cve("CVE-2026-0002")]
+        ),
         case_id=w.case_id,
         actor=_PEER,
         to=[_ACTOR],

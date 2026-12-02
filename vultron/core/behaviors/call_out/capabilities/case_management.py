@@ -44,6 +44,23 @@ class EvaluateCaseProposalCapability(EvaluatorCapability):
     }
 
 
+class AdmitCaseContentOfferCapability(EvaluatorCapability):
+    """Decide whether to admit a participant's content offer at once (CM-34-010).
+
+    The CASE_MANAGER's own policy for an offer of a new vulnerability item,
+    a new case reference or an item update.  *Yes* admits the offer with no
+    further input; *no* leaves it held for the CASE_MANAGER to decide through
+    its triggers, which is the default (ADR-0187).  The admission it opens
+    still refuses an offer that is not admissible (``require_admissible``).
+
+    Blackboard contract (BT-18-001):
+      Input keys:  (none — reads the received offer from the DataLayer)
+      Output keys: (none — the verdict is the decision)
+      Refusal keys: call_out_refusal_reason: str  (no only)
+    """
+
+
 __all__ = [
+    "AdmitCaseContentOfferCapability",
     "EvaluateCaseProposalCapability",
 ]

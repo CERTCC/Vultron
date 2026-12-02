@@ -194,19 +194,25 @@ from vultron.metadata.specs.docs_render import requirement_callout; print(requir
 
 **A participant offers the case new content as the act it proposes.**
 A participant that knows of a vulnerability or a reference the case does not hold does not add it.
-It sends the CASE_MANAGER an `Offer` of the `Add`:
+A participant that knows of a change to an item the case holds does not make it either.
+It sends the CASE_MANAGER an `Offer` of the act:
 
 - `Offer(Add(VulnerabilityItem)[target=VulnerabilityCase])` proposes a new vulnerability item, carried in full.
 - `Offer(Add(CaseReference)[target=VulnerabilityCase])` proposes a new case reference, carried with its id and its `url` Link.
+- `Offer(Update(VulnerabilityItem))[target=VulnerabilityCase]` proposes a change to an item the case holds, such as a newly assigned CVE ID: the `Update` carries the item's id and only the fields it changes.
 
 The CASE_MANAGER records the offer and decides it once, answering either way.
-An `Accept` admits the offer, and the CASE_MANAGER then records its own `Add` of the offered item or reference as a ledger entry, so each participant learns of the new item or reference from the ledger.
+An `Accept` admits the offer, and the CASE_MANAGER then records the change as its own ledger entry, so each participant learns of it from the ledger.
+For a new item or reference that entry is its own `Add` of the record; for an update it is its own `Update` carrying the revised item in full.
+An admitted update replaces each single-valued field it supplies and appends each list entry the item lacks, so it never removes an identifier, a note or a reference.
 A `Reject` declines the offer, with its reason in `summary`, and leaves the case unchanged.
 An offer of an item or reference the case already lists is declined at once with a `Reject`, unless its sender offered that record before: that offer is a repeat, and gets no answer.
+An update of an item the case does not hold, or one that changes nothing the item holds, is declined at once with a `Reject`.
 An offer from a sender that is not an active participant is refused: the CASE_MANAGER records nothing and sends no answer.
+A CASE_MANAGER may admit offers automatically; by default it holds each one for its own decision.
 
 ```python exec="true" idprefix=""
-from vultron.metadata.specs.docs_render import requirement_callout; print(requirement_callout("CM-34-001", "CM-34-003", "CM-34-004", "CM-34-005", "CM-34-006", "CM-34-009"))
+from vultron.metadata.specs.docs_render import requirement_callout; print(requirement_callout("CM-34-001", "CM-34-002", "CM-34-003", "CM-34-004", "CM-34-005", "CM-34-006", "CM-34-007", "CM-34-008", "CM-34-009", "CM-34-010", "CM-34-011"))
 ```
 
 ### 4.8 Embargo Management Messages
