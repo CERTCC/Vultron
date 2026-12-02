@@ -468,3 +468,20 @@ def test_pipeline_skills_post_through_the_script(path: Path) -> None:
     assert any(_POST in line for line in lines)
     assert [line for line in lines if _REVIEW_POST.search(line)] == []
     assert "gh pr review" not in path.read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize(
+    "args",
+    [
+        pytest.param((), id="none"),
+        pytest.param(("seven", "body.md"), id="non-numeric-pr"),
+        pytest.param(("7", "absent.md"), id="unreadable-body"),
+    ],
+)
+def test_the_post_refuses_bad_arguments_without_calling_gh(
+    tmp_path: Path, args: tuple[str, ...]
+) -> None:
+    (tmp_path / "body.md").write_text("x\n")
+    result = run_script(tmp_path, _POST, *args, cwd=tmp_path, rules=[])
+    assert result.returncode == 2
+    assert not (tmp_path / "gh-log.jsonl").exists()
