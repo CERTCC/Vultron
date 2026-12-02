@@ -135,24 +135,28 @@ def _status_move_faults(
     *,
     tested: bool,
 ) -> list[str]:
-    """Refuse a status change that is not forward to its epoch (MS-14-012).
+    """Refuse an unexplained status move back or ahead (MS-14-012).
 
-    A move back is always refused: a status only moves forward. A promotion
-    ahead of the epoch, including one out of a retired or rejected status,
-    needs a ``status_override:`` that this edit adds or changes: an override
-    already on the base was written for some earlier reason.
+    A move back, or a promotion ahead of the epoch (including one out of a
+    retired or rejected status), needs a ``status_override:`` that this edit
+    adds or changes: the human's reason for that move. An override already
+    on the base was written for some earlier reason, so it covers neither.
     """
     old_epoch = _EPOCH_OF_STATUS.get(old_fm.status)
     new_epoch = _EPOCH_OF_STATUS.get(new_fm.status)
     if new_epoch is None or old_fm.status is new_fm.status:
         return []
+    override_is_new = _override_is_new(old_fm, new_fm)
     if old_epoch is not None and new_epoch < old_epoch:
+        if override_is_new:
+            return []
         return [
             f"{name}: status moved back from '{old_fm.status.value}' to "
-            f"'{new_fm.status.value}'; a status only moves forward, so keep "
-            f"it, or supersede the ADR (MS-14-012)"
+            f"'{new_fm.status.value}'; a status moves back only with a "
+            f"human's reason, so keep it, or add or change "
+            f"'status_override:' (MS-14-012)"
         ]
-    if old_epoch is new_epoch or _override_is_new(old_fm, new_fm):
+    if old_epoch is new_epoch or override_is_new:
         return []
     remedy = (
         "add or change 'status_override:' with a human's reason; an "
@@ -188,8 +192,8 @@ def edit_faults(
       unless a ``status_override`` says why. An edit that leaves ``updated``
       alone is not held to this: drift on an untouched ADR is the scheduled
       report's.
-    - A status change must move forward (MS-14-012). It must not move ahead
-      of the epoch unless the edit adds or changes a ``status_override``.
+    - A status change that moves back (MS-14-012) or ahead of the epoch
+      (MS-14-029) needs a ``status_override`` the edit adds or changes.
     - Bumping ``updated`` on an ADR that was past epoch 1 needs a
       ``status_override`` (MS-14-024).
     - Changing Decision Outcome or Considered Options of an epoch-3 ADR needs a

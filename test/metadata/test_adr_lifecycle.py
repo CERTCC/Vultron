@@ -625,16 +625,45 @@ def test_promotion_onto_the_epoch_needs_no_override() -> None:
 
 
 @pytest.mark.spec("MS-14-012")
-def test_moving_a_status_back_is_refused_even_with_an_override() -> None:
+def test_moving_a_status_back_without_an_override_is_refused() -> None:
     old = _adr("accepted-provisional", "2026-10-01")
     new = _adr("proposed", "2026-10-01")
     (fault,) = edit_faults("x", old, new, TODAY)
     assert "moved back" in fault
-    reopened = _adr(
-        "proposed", "2026-10-01", extra_fm="status_override: reopened\n"
-    )
-    (fault,) = edit_faults("x", old, reopened, TODAY)
+    assert "status_override" in fault
+
+
+@pytest.mark.spec("MS-14-012")
+def test_override_already_on_the_base_does_not_cover_a_move_back() -> None:
+    held = "status_override: held for an earlier reason\n"
+    old = _adr("accepted-provisional", "2026-10-01", extra_fm=held)
+    new = _adr("proposed", "2026-10-01", extra_fm=held)
+    (fault,) = edit_faults("x", old, new, TODAY)
     assert "moved back" in fault
+
+
+@pytest.mark.spec("MS-14-012")
+@pytest.mark.parametrize(
+    "old_status, new_status",
+    [
+        ("accepted-provisional", "proposed"),
+        ("accepted", "accepted-provisional"),
+        ("accepted", "proposed"),
+    ],
+)
+@pytest.mark.parametrize(
+    "old_override", ["", "status_override: an earlier reason\n"]
+)
+def test_move_back_with_an_added_or_changed_override_passes(
+    old_status: str, new_status: str, old_override: str
+) -> None:
+    old = _adr(old_status, "2026-09-01", extra_fm=old_override)
+    reopened = _adr(
+        new_status,
+        "2026-09-01",
+        extra_fm="status_override: the maintainer reopened it\n",
+    )
+    assert edit_faults("x", old, reopened, TODAY) == []
 
 
 @pytest.mark.spec("MS-14-029")
