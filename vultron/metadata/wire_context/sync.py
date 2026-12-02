@@ -390,7 +390,10 @@ def wire_field_classes() -> list[type[BaseModel]]:
     ``EmbargoEvent`` in a case's register, a ``LedgerPosition`` or an
     embargo termination's cause count (VM-10-007), however deep.  An excluded field is not
     followed, since nothing under it is sent, and a model that serializes as
-    one value is left out (:func:`_serializes_its_fields`).  Ordered by
+    one value is left out (:func:`_serializes_its_fields`).  Nor is a field
+    whose Vultron property is a JSON literal (``"@type": "@json"``): a
+    JSON-LD reader expands none of its keys, so they need no term, as a
+    product's CSAF structures do not (ADR-0225).  Ordered by
     qualified name so the walk, and any error it raises, is deterministic.
     """
     seen: set[type[BaseModel]] = set()
@@ -403,7 +406,9 @@ def wire_field_classes() -> list[type[BaseModel]]:
         if cls in seen or not _serializes_its_fields(cls):
             continue
         seen.add(cls)
-        for _, info in serialized_fields(cls):
+        for name, info in serialized_fields(cls):
+            if _is_json_literal(cls, name, info):
+                continue
             pending.extend(
                 _nested_models(
                     info.annotation
@@ -412,6 +417,14 @@ def wire_field_classes() -> list[type[BaseModel]]:
                 )
             )
     return sorted(seen, key=lambda c: f"{c.__module__}.{c.__qualname__}")
+
+
+def _is_json_literal(cls: type[BaseModel], name: str, info: WireField) -> bool:
+    """Whether field *name* of *cls* is a Vultron property kept as JSON."""
+    declaration = field_declaration(cls, name, info)
+    return (
+        declaration is not None and declaration.kind is PropertyValueKind.JSON
+    )
 
 
 def _wire_object_classes() -> list[type[BaseModel]]:

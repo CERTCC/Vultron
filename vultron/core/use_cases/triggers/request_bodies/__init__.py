@@ -78,6 +78,8 @@ from .case import (
 from .content_offer import (
     AcceptCaseContentOfferRequest,
     OfferCaseReferenceToCaseRequest,
+    OfferProductToParticipantRequest,
+    OfferProductUpdateRequest,
     OfferVulnerabilityItemToCaseRequest,
     OfferVulnerabilityItemUpdateRequest,
     RejectCaseContentOfferRequest,
@@ -106,6 +108,8 @@ __all__ = [
     "OfferCaseReferenceToCaseRequest",
     "OfferVulnerabilityItemToCaseRequest",
     "OfferVulnerabilityItemUpdateRequest",
+    "OfferProductToParticipantRequest",
+    "OfferProductUpdateRequest",
     "RejectCaseContentOfferRequest",
     "AcceptActorRecommendationRequest",
     "AcceptCaseInviteRequest",

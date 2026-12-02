@@ -30,6 +30,7 @@ from vultron.core.models.case_status import CaseStatus
 from vultron.core.models.embargo_consent import EmbargoConsent
 from vultron.core.models.embargo_event import EmbargoEvent
 from vultron.core.models.participant_status import ParticipantStatus
+from vultron.core.models.product import Product
 from vultron.core.models.vulnerability_item import VulnerabilityItem
 
 
@@ -151,6 +152,44 @@ class TriggerLedgerRecordsPort(Protocol):
 
         The reference in full, as :meth:`record_vulnerability_item_added`
         carries an item (CLP-07-021).
+        """
+        ...
+
+    def record_product_added(
+        self,
+        product: Product,
+        participant_id: str,
+        case_id: str,
+        actor: str,
+        *,
+        in_reply_to: str | None,
+        at: datetime,
+    ) -> tuple[str, str]:
+        """``Add(Product)[target=CaseParticipant]`` (``add_product_to_participant``).
+
+        The product in full, with the vendor's participant record as the
+        ``Add``'s ``target`` and the case as its ``context`` (CM-36-001,
+        CLP-07-021).  A product joins a record once, so the id is derived
+        from the case, the record and the product.
+        """
+        ...
+
+    def record_product_updated(
+        self,
+        product: Product,
+        case_id: str,
+        actor: str,
+        cause_id: str,
+        *,
+        in_reply_to: str | None,
+        at: datetime,
+    ) -> tuple[str, str]:
+        """``Update(Product)`` (``update_product``), the revised product.
+
+        The product in full, as the admission left it, with the case as the
+        ``Update``'s ``context`` (CM-34-005, CM-36-007): a replica copies it
+        and decides nothing.  The id is derived from *cause_id*, the update
+        offer admitted, and the product.
         """
         ...
 

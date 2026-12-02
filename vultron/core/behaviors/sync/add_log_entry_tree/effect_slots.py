@@ -49,6 +49,8 @@ from vultron.core.behaviors.sync.nodes import (
     ApplyOfferReportFromLedgerNode,
     ApplyOwnershipTransferFromLedgerNode,
     ApplyParticipantStatusFromLedgerNode,
+    ApplyProductFromLedgerNode,
+    ApplyProductUpdateFromLedgerNode,
     ApplyReinstateCaseParticipantFromLedgerNode,
     ApplyRemoveCaseParticipantFromLedgerNode,
     ApplyRemoveNoteFromLedgerNode,
@@ -60,6 +62,7 @@ from vultron.core.behaviors.sync.nodes import (
     IsAddCaseReferenceEventNode,
     IsAddCaseStatusEventNode,
     IsAddNoteEventNode,
+    IsAddProductEventNode,
     IsAddVulnerabilityItemEventNode,
     IsCreateEmbargoEventNode,
     IsEmbargoAbandonmentEventNode,
@@ -77,6 +80,7 @@ from vultron.core.behaviors.sync.nodes import (
     IsSubmitReportEventNode,
     IsUndoEmbargoInviteEventNode,
     IsUpdateCaseParticipantEventNode,
+    IsUpdateProductEventNode,
     IsUpdateVulnerabilityItemEventNode,
     IsWithdrawFromEmbargoEventNode,
 )
@@ -283,6 +287,19 @@ def create_log_entry_event_effects() -> py_trees.composites.Sequence:
                 "UpdateVulnerabilityItem",
                 IsUpdateVulnerabilityItemEventNode,
                 ApplyVulnerabilityItemUpdateFromLedgerNode,
+            ),
+            # An admitted product, on its vendor's record, and an admitted
+            # product update, each the product in full (CM-36-001,
+            # CM-36-007).
+            _event_effect_slot(
+                "AddProduct",
+                IsAddProductEventNode,
+                ApplyProductFromLedgerNode,
+            ),
+            _event_effect_slot(
+                "UpdateProduct",
+                IsUpdateProductEventNode,
+                ApplyProductUpdateFromLedgerNode,
             ),
             # Unreachable from this implementation's CASE_MANAGER, which
             # commits no remove_note_from_case entry: removing ledgered

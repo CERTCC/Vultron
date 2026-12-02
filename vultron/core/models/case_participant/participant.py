@@ -50,6 +50,7 @@ from vultron.core.models.participant_status import (
     coerce_cvd_roles,
     participant_status_rm_state,
 )
+from vultron.core.models.product import Product
 from vultron.core.models.wire_keys import first_input, input_keys
 from vultron.core.states.rm import RM
 from vultron.enums.roles import CVDRole, serialize_roles, validate_roles
@@ -155,6 +156,17 @@ class CaseParticipant(CoreObject, EmbargoConsentRowsMixin):
             PropertyValueKind.LIST,
         ),
     )
+    # A vendor's products, each a CSAF full product name (CM-36-001,
+    # ADR-0220).  Held here, on the record of the product's vendor, so a
+    # product names its vendor by where it sits and statements about it meet
+    # on one object.  Only a VENDOR's record holds any (CM-36-002).
+    products: list[Product] = Field(
+        default_factory=list,
+        json_schema_extra=vultron_property(
+            "The products of a vendor participant, in the order they were admitted",
+            PropertyValueKind.LIST,
+        ),
+    )
     # Consent is per (participant, embargo) (ADR-0122, CM-10-001, CM-18-001):
     # one row for every entry in the case's embargo register, and the only
     # record of consent.  Each invitation's RSVP deadline is on its row.
@@ -241,6 +253,33 @@ class CaseParticipant(CoreObject, EmbargoConsentRowsMixin):
     @classmethod
     def _validate_case_roles(cls, value: object) -> list[CVDRole]:
         return validate_roles(value, field_name="case_roles")
+
+    @model_validator(mode="after")
+    def _products_are_a_vendors(self) -> CaseParticipant:
+        """Refuse products on a record that is not a VENDOR's (CM-36-002).
+
+        Also refuses two products with one id: a product is one object, and
+        statements about it point at it by id (ADR-0220).
+        """
+        if not self.products:
+            return self
+        if CVDRole.VENDOR not in self.case_roles:
+            raise ValueError(
+                "only the participant record of a VENDOR holds products"
+                f" (CM-36-002); '{self.id_}' holds"
+                f" {[p.id_ for p in self.products]}"
+            )
+        ids = [p.id_ for p in self.products]
+        if len(ids) != len(set(ids)):
+            raise ValueError(
+                f"participant record '{self.id_}' holds a product id twice:"
+                f" {ids}"
+            )
+        return self
+
+    def held_product(self, product_id: str) -> Product | None:
+        """The product this record holds under *product_id*, if any."""
+        return next((p for p in self.products if p.id_ == product_id), None)
 
     @model_validator(mode="before")
     @classmethod

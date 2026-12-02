@@ -33,6 +33,7 @@ from vultron.core.behaviors.helpers import (
 from vultron.core.behaviors.idempotency import FlaggedRepeatGuardMixin
 from vultron.core.behaviors.state_write_capable import StateWriteCapable
 from vultron.core.models._helpers import _as_id
+from vultron.core.models.case import VulnerabilityCase
 
 ReferenceField = Literal[
     "notes",
@@ -137,6 +138,10 @@ class CaseReferenceEditPendingNode(
         #: datalayer or case also fails the node but is not a duplicate.
         self.is_duplicate = False
 
+    def _present(self, case: VulnerabilityCase) -> bool:
+        """Whether *case* already lists ``ref_id`` in its ``field``."""
+        return self.ref_id in [_as_id(r) for r in getattr(case, self.field)]
+
     def update(self) -> Status:
         self.is_duplicate = False
         if (f := self._require_datalayer()) is not None:
@@ -145,8 +150,7 @@ class CaseReferenceEditPendingNode(
         if failure is not None:
             return failure  # Regime 1 (ADR-0087)
 
-        present = self.ref_id in [_as_id(r) for r in getattr(case, self.field)]
-        if present != self.attach:
+        if self._present(case) != self.attach:
             return Status.SUCCESS
         self.is_duplicate = True
         self.feedback_message = (

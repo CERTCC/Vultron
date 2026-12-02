@@ -25,6 +25,8 @@
   update offer changes, so the offer is declined (CM-34-008).
 - :class:`OfferedUpdateChangesNothingNode` — the item already holds every
   value an update offer supplies, so the offer is declined (CM-34-007).
+- :class:`OfferFailsProductCheckNode` — one of a product offer's checks
+  refuses it, so the offer is declined with that check's reason (CM-36-006).
 - :class:`OfferIsAdmissibleNode` — the offer may be admitted, so an
   automatic admission goes ahead rather than failing the run (CM-34-010).
 
@@ -45,6 +47,7 @@ from vultron.core.behaviors.act_keys import CASE_ID
 from vultron.core.behaviors.case.nodes.content_offer import _OfferKeysMixin
 from vultron.core.behaviors.case.nodes.reference_list import (
     CaseReferenceEditPendingNode,
+    ReferenceField,
 )
 from vultron.core.behaviors.helpers import (
     DataLayerActionWithPorts,
@@ -52,20 +55,21 @@ from vultron.core.behaviors.helpers import (
 )
 from vultron.core.behaviors.idempotency import SilentIdempotencyGuardMixin
 from vultron.core.behaviors.received_request import ReceivedRequestInputMixin
+from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_content_offer import CaseContentOfferKind
-from vultron.core.models.vulnerability_item import VulnerabilityItem
+from vultron.core.models.product import Product
 from vultron.core.services.case_content import case_lists
 from vultron.core.services.case_content_offer import (
+    ProductOfferCheck,
     has_offered_record,
-    held_item,
-    holds_item,
+    holds_updated_record,
     offer_is_answered,
     require_admissible,
+    require_held_record,
     require_offered_record,
+    update_changes,
 )
-from vultron.core.services.vulnerability_item_update import (
-    item_update_changes,
-)
+from vultron.core.services.case_products import held_product
 from vultron.errors import (
     VultronInvalidStateTransitionError,
     VultronWiringError,
@@ -139,13 +143,23 @@ class OfferIsNotARepeatNode(
     ) -> None:
         # The case and the record are the act's, read in ``initialise()``
         # (BTND-01-008).
+        # A product sits on a participant record, not on a list of the
+        # case's own, so ``_present`` reads it there (CM-36-001); its field
+        # is never read.
         super().__init__(
             ref_id="",
             case_id="",
-            field=kind.list_field,
+            field=cast(ReferenceField, kind.list_field),
             attach=True,
             name=name,
         )
+        self.kind = kind
+
+    def _present(self, case: VulnerabilityCase) -> bool:
+        if not self.kind.on_participant:
+            return super()._present(case)
+        assert self.datalayer is not None  # the base checked it
+        return held_product(self.datalayer, case, self.ref_id) is not None
 
     def initialise(self) -> None:
         super().initialise()
@@ -241,7 +255,7 @@ class OfferedItemIsNotHeldNode(
         case, failure = self._require_case(self.case_id)
         if failure is not None:
             return failure  # Regime 1 (ADR-0087)
-        if holds_item(self.datalayer, case, offer):
+        if holds_updated_record(self.datalayer, case, offer):
             return Status.FAILURE
         self.logger.debug(
             "%s: case '%s' holds no vulnerability item '%s' for update"
@@ -286,10 +300,8 @@ class OfferedUpdateChangesNothingNode(
                 self.offer_id
             ),
         )
-        held = held_item(self.datalayer, case, offer)
-        # The update kind's record class is VulnerabilityItem, which
-        # require_offered_record has checked.
-        if item_update_changes(held, cast(VulnerabilityItem, record)):
+        held = require_held_record(self.datalayer, case, offer)
+        if update_changes(held, record):
             return Status.FAILURE
         self.logger.debug(
             "%s: vulnerability item '%s' already holds every value update"
@@ -297,6 +309,53 @@ class OfferedUpdateChangesNothingNode(
             self.name,
             offer.record_id,
             self.offer_id,
+        )
+        return Status.SUCCESS
+
+
+class OfferFailsProductCheckNode(
+    _OfferKeysMixin, ReceivedRequestInputMixin, DataLayerActionWithPorts
+):
+    """Condition: *check* refuses the product offer (CM-36-006).
+
+    Read after the offer is committed, from its ledger entry and the
+    product as received, so the branch it opens declines the offer, with
+    the check's reason, rather than holding it for a decision that could
+    only refuse it (CM-34-004).  It reads the offered product through the
+    trigger port, so it takes the action base that carries that port.
+    """
+
+    def __init__(
+        self, check: ProductOfferCheck, name: str | None = None
+    ) -> None:
+        super().__init__(name=name or f"OfferFails{check.name}Check")
+        self.check = check
+
+    def update(self) -> Status:
+        if (f := self._require_datalayer()) is not None:
+            return f
+        assert self.datalayer is not None
+        offer = self._recorded_offer()
+        case, failure = self._require_case(self.case_id)
+        if failure is not None:
+            return failure  # Regime 1 (ADR-0087)
+        product = cast(
+            Product,
+            require_offered_record(
+                offer,
+                self._require_trigger_activity_port().held_offered_content(
+                    self.offer_id
+                ),
+            ),
+        )
+        if not self.check.refuses(self.datalayer, case, offer, product):
+            return Status.FAILURE
+        self.logger.debug(
+            "%s: offer '%s' in case '%s' is declined: %s",
+            self.name,
+            self.offer_id,
+            self.case_id,
+            self.check.reason,
         )
         return Status.SUCCESS
 
@@ -344,6 +403,7 @@ class OfferIsAdmissibleNode(
 
 
 __all__ = [
+    "OfferFailsProductCheckNode",
     "OfferIsAdmissibleNode",
     "OfferIsNotAnsweredNode",
     "OfferIsNotARepeatNode",
