@@ -99,6 +99,7 @@ from vultron.core.behaviors.sender_check_context import (
 )
 from vultron.core.behaviors.sender_guard.compose import (
     compose_sender_guard,
+    composed_sender_guard_in,
     is_composed_sender_guard,
     sender_guard_refused,
 )
@@ -129,6 +130,7 @@ __all__ = [
     "closed_sender_guard",
     "closed_sender_turned_away",
     "compose_sender_guard",
+    "composed_sender_guard_in",
     "embargo_sender_context",
     "is_composed_sender_guard",
     "sender_guard_refused",

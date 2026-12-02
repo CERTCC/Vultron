@@ -27,7 +27,8 @@ The same actor often holds both roles, but it need not.
 If the CASE_MANAGER refuses one of these messages because a precondition does not hold, it answers the sender with the [refusal notice](faults_and_acknowledgements.md#refusal-notice).
 That notice is a `Refuse` of the refused message, with the reason in `summary` ([CLP-02-005](../vultron-spec/requirements/ledger-replication.md#clp-02-005), [CLP-05-001](../vultron-spec/requirements/ledger-replication.md#clp-05-001)).
 The CASE_MANAGER records nothing of the refused message in the ledger.
-It sends no answer when the sender may not send the message at all, or when the message repeats one whose effect is already in place.
+When the sender may not send the message at all, the CASE_MANAGER sends the notice only to a participant of the case that has not left it ([CLP-05-010](../vultron-spec/requirements/ledger-replication.md#clp-05-010)).
+It sends no answer to any other sender, or when the message repeats one whose effect is already in place.
 
 Each message on this page also states its sender's ledger position.
 The sender puts the tail of its copy of the case ledger in the activity's `ledgerPosition`, an object with `logIndex` and `entryHash`, when it builds the message ([SYNC-18-001](../vultron-spec/requirements/ledger-replication.md#sync-18-001)).
@@ -394,7 +395,7 @@ The dedicated object type is preferred over a `target`-field discriminator ([SE-
 - **On receipt:** the CASE_MANAGER records the offer, then admits or declines it, and answers either way ([CM-34-004](../vultron-spec/requirements/case-management.md#cm-34-004)).
   It holds each offer until it decides it, unless its deployment admits offers automatically ([CM-34-010](../vultron-spec/requirements/case-management.md#cm-34-010)).
   It declines an offer of an item the case already lists at once, unless its sender offered that item before: that offer is a repeat, and gets no answer.
-  It refuses an offer from a sender that is not an active participant, records nothing and sends no answer ([CM-34-009](../vultron-spec/requirements/case-management.md#cm-34-009)).
+  It refuses an offer from a sender that is not an active participant and records nothing; it sends the refusal notice only to a participant of the case, and no answer to anyone else ([CM-34-009](../vultron-spec/requirements/case-management.md#cm-34-009)).
 - **Triggering transition:** none — a proposal, decided by the CASE_MANAGER.
 
 {% include-markdown "./_occasions/sections/offer-case-reference-to-case.md" %}
@@ -437,7 +438,7 @@ The dedicated object type is preferred over a `target`-field discriminator ([SE-
   It declines an update of an item the case does not hold at once ([CM-34-008](../vultron-spec/requirements/case-management.md#cm-34-008)), and so it does an update that changes nothing the item holds.
   An admitted update replaces each single-valued field it supplies and appends each list entry the item lacks ([CM-34-007](../vultron-spec/requirements/case-management.md#cm-34-007)).
   It removes nothing ([CM-34-011](../vultron-spec/requirements/case-management.md#cm-34-011)).
-  It refuses an update from a sender that is not an active participant, records nothing and sends no answer ([CM-34-009](../vultron-spec/requirements/case-management.md#cm-34-009)).
+  It refuses an update from a sender that is not an active participant and records nothing; it sends the refusal notice only to a participant of the case, and no answer to anyone else ([CM-34-009](../vultron-spec/requirements/case-management.md#cm-34-009)).
 - **Triggering transition:** none — a proposal, decided by the CASE_MANAGER.
 
 {% include-markdown "./_occasions/sections/accept-vulnerability-item-update-offer.md" %}

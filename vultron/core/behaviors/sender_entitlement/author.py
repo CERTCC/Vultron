@@ -118,10 +118,19 @@ class SenderIsNoteAuthorNode(SenderEntitlementConditionNode):
         ):
             return Status.SUCCESS
 
+        # The reason may reach the sender as a refusal notice, so it names
+        # only the sender's own standing; the author is logged here
+        # (CLP-05-006, ADR-0141).
+        self.logger.debug(
+            "%s: note '%s' is attributed to '%s'",
+            self.name,
+            self.note_id,
+            author,
+        )
         return self._fail_with_reason(
             f"Sender '{self.sender_actor_id}' is not the author of note"
-            f" '{self.note_id}' (author: '{author}') or not an active"
-            f" participant of case '{self.case_id}' that has not left it"
+            f" '{self.note_id}' or not an active participant of case"
+            f" '{self.case_id}' that has not left it"
             " — REFUSED (CM-30-001, CM-23-018, HP-01-006)"
         )
 
@@ -205,10 +214,17 @@ class SenderIsProposalAuthorNode(SenderEntitlementConditionNode):
         for proposer in self._recorded_proposers():
             if same_actor_id(proposer, self.sender_actor_id):
                 continue
+            # The reason may reach the sender as a refusal notice, so it
+            # names only the sender's own standing (CLP-05-006).
+            self.logger.debug(
+                "%s: CaseProposal '%s' is recorded for '%s'",
+                self.name,
+                self.proposal_id,
+                proposer,
+            )
             return self._fail_with_reason(
                 f"Sender '{self.sender_actor_id}' is not the author of"
-                f" CaseProposal '{self.proposal_id}', which this store"
-                f" recorded for '{proposer}' — REFUSED"
+                f" CaseProposal '{self.proposal_id}' — REFUSED"
                 " (CP-05-010, HP-01-006)"
             )
         return Status.SUCCESS

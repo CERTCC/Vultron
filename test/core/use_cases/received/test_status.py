@@ -58,6 +58,7 @@ from vultron.core.behaviors.status.add_case_status_tree import (
 from vultron.core.behaviors.status.add_participant_status_tree import (
     add_participant_status_tree,
 )
+from vultron.core.models._helpers import _as_id
 from vultron.core.models.actor import VultronService
 from vultron.core.models.case_ledger_entry import CaseLedgerEntry
 from vultron.core.models.dimensions import (
@@ -2122,6 +2123,15 @@ class TestParticipantStatusSubjectIsTheSender:
             == as_TransitiveActivityType.REFUSE
         ]
 
+    @classmethod
+    def _assert_one_notice_to(cls, dl: SqliteDataLayer, sender: str) -> None:
+        """One refusal notice went out, to the refused participant alone
+        (CLP-05-001, CLP-05-006)."""
+        (notice,) = cls._notices_sent(dl)
+        assert [_as_id(t) for t in getattr(notice, "to", None) or []] == [
+            sender
+        ]
+
     @staticmethod
     def _assert_admitted(
         dl: SqliteDataLayer,
@@ -2162,9 +2172,10 @@ class TestParticipantStatusSubjectIsTheSender:
             dl, result, ids[_SUBJ_VENDOR], status.id_, before
         )
         # A sender refusal: the reporter holds none of the rule's standings,
-        # and an unentitled sender is sent no notice (HP-01-006, CLP-05-006).
+        # and as a participant of the case it is told why (HP-01-006,
+        # CLP-05-006).
         assert "HP-01-006" in (result.reason or ""), result.reason
-        assert self._notices_sent(dl) == []
+        self._assert_one_notice_to(dl, _SUBJ_REPORTER)
 
     @pytest.mark.spec("RSH-08-007")
     def test_a_participant_writing_an_rm_status_onto_another_record_is_refused(
@@ -2182,7 +2193,7 @@ class TestParticipantStatusSubjectIsTheSender:
             dl, result, ids[_SUBJ_DEPLOYER], status.id_, before
         )
         assert "HP-01-006" in (result.reason or ""), result.reason
-        assert self._notices_sent(dl) == []
+        self._assert_one_notice_to(dl, _SUBJ_VENDOR)
 
     @pytest.mark.spec("RSH-08-007")
     def test_a_participant_asserting_its_own_status_is_admitted(self):

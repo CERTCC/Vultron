@@ -81,15 +81,18 @@ def test_a_fresh_offer_is_recorded_and_held_unanswered(kind: OfferKind):
 
 @pytest.mark.spec("CM-34-009")
 @pytest.mark.parametrize(
-    "sender",
-    [INVITEE_ID, STRANGER_ID],
+    ("sender", "notices"),
+    # A participant, even one that has not joined, is told why; an actor
+    # off the roster is not answered (CLP-05-006).
+    [(INVITEE_ID, 1), (STRANGER_ID, 0)],
     ids=["invitee-not-joined", "not-on-the-roster"],
 )
 @each_kind
 def test_an_offer_from_a_sender_not_an_active_participant_is_refused(
-    kind: OfferKind, sender: str
+    kind: OfferKind, sender: str, notices: int
 ):
-    """The sender guard refuses it: no entry, no answer, the case unchanged."""
+    """The sender guard refuses it: no entry, no answer but a
+    participant's refusal notice, the case unchanged."""
     dl = store(CASE_MANAGER_ID)
     offer = offer_of(kind, sender=sender)
 
@@ -97,7 +100,9 @@ def test_an_offer_from_a_sender_not_an_active_participant_is_refused(
 
     assert result.disposition is HandlerDisposition.REFUSED
     assert semantic_types(dl) == []
-    assert answers(dl) == []
+    assert [body["type"] for body in answers(dl)] == [
+        ["Refuse", "Reject"]
+    ] * notices
     assert listed(dl, kind) == []
     assert dl.read(kind.record().id_) is None
     # Nothing is held open for the CASE_MANAGER to decide later.

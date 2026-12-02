@@ -69,6 +69,7 @@ from vultron.core.behaviors.sender_entitlement import (
 from vultron.core.behaviors.sender_guard import (
     ClosedSenderCheck,
     SenderCheckContext,
+    composed_sender_guard_in,
 )
 from vultron.core.behaviors.state_write_capable import StateWriteCapable
 from vultron.core.behaviors.sync.ledger_position_stage import (
@@ -85,6 +86,9 @@ POST_CLOSE = "CaseOpenToExternalWrites"
 ADDRESSEE = "ActivityAddressedToReceiverNode"
 SEEN = "ActivityNotSeenBeforeNode"
 INTAKE = "IntakeReceivedActivityNode"
+#: The stage that wraps the sender guard so a refused participant is told
+#: why (CLP-05-006).
+SENDER_GUARD = "SenderGuardStage"
 CLOCK_GATE = "ClockDecisionsIfCaseManager"
 POSITION_GATE = LEDGER_POSITION_GATE_NAME
 #: The sender-sequence stage every case tree with a sender guard takes, after
@@ -585,7 +589,7 @@ class TestRefusalEffects:
             ADDRESSEE,
             SEEN,
             POST_CLOSE,
-            "SenderIsCaseManagerNode",
+            SENDER_GUARD,
             INTAKE,
             POSITION_GATE,
             SEQUENCE_GATE,
@@ -1060,7 +1064,7 @@ class TestClockDecisionStage:
             ADDRESSEE,
             SEEN,
             POST_CLOSE,
-            "SenderIsCaseManagerNode",
+            SENDER_GUARD,
             INTAKE,
             POSITION_GATE,
             SEQUENCE_GATE,
@@ -1085,7 +1089,7 @@ class TestClockDecisionStage:
             ADDRESSEE,
             SEEN,
             POST_CLOSE,
-            "SenderIsCaseManagerNode",
+            SENDER_GUARD,
             INTAKE,
             POSITION_GATE,
             SEQUENCE_GATE,
@@ -1199,7 +1203,7 @@ class TestClockDecisionStage:
             ADDRESSEE,
             SEEN,
             POST_CLOSE,
-            "SenderIsCaseManagerNode",
+            SENDER_GUARD,
             INTAKE,
             POSITION_GATE,
             SEQUENCE_GATE,
@@ -1413,9 +1417,9 @@ class TestClosedSenderStage:
         door = names.index("SenderClosureNotRecordedNode")
         assert names.index(POST_CLOSE) < door
         assert tree.children[door] in tree.door_guards
-        assert isinstance(
-            unscoped(tree.children[door + 1]), SenderIsParticipantNode
-        )
+        guard = composed_sender_guard_in(tree.children[door + 1])
+        assert guard is not None
+        assert isinstance(unscoped(guard), SenderIsParticipantNode)
 
     @pytest.mark.spec("CM-23-002")
     def test_only_a_closing_act_lets_the_case_owner_complete(self) -> None:

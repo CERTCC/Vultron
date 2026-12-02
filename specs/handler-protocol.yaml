@@ -298,12 +298,16 @@ groups:
       sender clause names it per message (CM-11-017, CM-16-019, CM-21-011, CM-30-001,
       CM-30-002, CM-33-002, CM-33-004, CM-33-005, CP-06-005, HP-01-010, RMB-08-004,
       SYNC-03-005). A receiver role check, such as the CASE_MANAGER gate (BT-17-001),
-      never satisfies it.
+      never satisfies it. A sender it refuses is sent the refusal notice only when it
+      is a participant of the case that has not left it (CLP-05-010); any other sender
+      is sent nothing (CLP-05-006).
     rationale: >-
       A received activity is an assertion about the state of the sender (HP-00-001).
       Thus the first question is whether the sender has the right to assert it. A
       CASE_MANAGER gate checks only the receiver. If only that gate protected a handler,
       any actor could claim ownership, admit itself, or get the full ledger (ADR-0115).
+      An answer to an outsider would let anyone probe which cases exist; a
+      participant learns nothing new from it (#6784, ADR-0141).
     verification: >-
       A test marked `HP-01-006`
       drives a received handler with a sender that holds no entitlement and asserts

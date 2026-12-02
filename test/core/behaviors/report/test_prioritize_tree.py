@@ -51,6 +51,7 @@ from vultron.core.behaviors.report.prioritize_tree import (
     create_engage_case_tree,
     create_prioritize_subtree,
 )
+from vultron.core.behaviors.sender_guard import composed_sender_guard_in
 from vultron.core.models.activity import VultronActivity
 from vultron.core.models.actor import VultronService
 from vultron.core.models.base import CoreObject
@@ -450,8 +451,12 @@ def test_engage_tree_node_names(case_with_participant, actor_id):
         "ActivityNotSeenBeforeNode",
         "ReceivedPathNode",
         "CaseOpenToExternalWrites",
-        "SenderIsParticipantNode",
+        # The guard, in the stage that answers a refused participant
+        # (CLP-10-085).
+        "SenderGuardStage",
     ]
+    guard = composed_sender_guard_in(stages[4])
+    assert guard is not None and guard.name == "SenderIsParticipantNode"
     # ... then intake records what arrived (CLP-10-017) ...
     assert stages[5].name == "IntakeReceivedActivityNode"
     # ... the CASE_MANAGER answers its ledger position (SYNC-18-007) ...
@@ -532,8 +537,12 @@ def test_defer_tree_node_names(case_with_participant, actor_id):
         "ActivityNotSeenBeforeNode",
         "ReceivedPathNode",
         "CaseOpenToExternalWrites",
-        "SenderIsParticipantNode",
+        # The guard, in the stage that answers a refused participant
+        # (CLP-10-085).
+        "SenderGuardStage",
     ]
+    guard = composed_sender_guard_in(stages[4])
+    assert guard is not None and guard.name == "SenderIsParticipantNode"
     # ... then intake records what arrived (CLP-10-017) ...
     assert stages[5].name == "IntakeReceivedActivityNode"
     # ... the CASE_MANAGER answers its ledger position (SYNC-18-007) ...
