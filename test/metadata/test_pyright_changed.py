@@ -41,7 +41,7 @@ _REPO_ROOT = Path(__file__).parents[2]
 #: directory, a `**` glob, a nested directory and a top-level one.
 _SCOPE = PyrightScope(
     include=("vultron", "test"),
-    exclude=("**/__pycache__", "site", "docs", "vultron/wire/csaf/models"),
+    exclude=("**/__pycache__", "site", "docs", "vultron/core/models/csaf"),
 )
 
 
@@ -59,7 +59,7 @@ def test_selects_changed_python_files_inside_the_scope(tmp_path: Path) -> None:
         "scripts/tool.py",  # ruff lints it; pyright's scope does not hold it
         ".agents/skills/x/run.py",
         "docs/hook.py",  # excluded by name
-        "vultron/wire/csaf/models/generated.py",  # excluded nested directory
+        "vultron/core/models/csaf/generated.py",  # excluded nested directory
         "vultron/core/__pycache__/a.py",  # excluded by a `**` glob
     ]
     not_python = ["vultron/core/AGENTS.md", "test/fixtures/x.json"]

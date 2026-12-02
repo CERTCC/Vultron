@@ -107,9 +107,8 @@ built yet.
     justification of a `known_not_affected` product.
 - **No Vultron-only enum beside them.** End of life is a `no_fix_planned`
   remediation whose `details` says so; a fixed version is a product of its own in
-  `fixed`. Generate the types from the pinned schema's definitions
-  (`vultron/wire/csaf/models/`) or import them, so a draft change is one regeneration
-  (CSAF-05-002).
+  `fixed`. Import the generated types from `vultron.core.models.csaf`, which core
+  owns, so a draft change is one regeneration (CSAF-05-002, ADR-0225).
 - **Declared, not offered.** `Add(ProductStatus, target=<participant>)` to the
   CASE_MANAGER, admitted whole or refused whole on checks alone, as a participant
   status is (RSH-09-001, RSH-09-002): the sender is an active participant (CM-10-004),

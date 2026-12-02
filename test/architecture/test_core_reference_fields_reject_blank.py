@@ -45,7 +45,10 @@ from test.support.blank_strings import (
     rejects_blank,
     string_leaves,
 )
-from test.support.core_vocab import import_all_core_models
+from test.support.core_vocab import (
+    import_all_core_models,
+    is_generated_csaf_module,
+)
 
 #: Fields where ``""`` is a documented sentinel, never a reference.  Each entry
 #: names the meaning its own field description or writer gives the blank:
@@ -84,11 +87,15 @@ def core_model_classes() -> dict[str, type[BaseModel]]:
     import_all_core_models()
     found: dict[str, type[BaseModel]] = {}
     for module_name, module in list(sys.modules.items()):
-        if not module_name.startswith("vultron.core.models"):
+        if not module_name.startswith(
+            "vultron.core.models"
+        ) or is_generated_csaf_module(module_name):
             continue
         for _, obj in inspect.getmembers(module, inspect.isclass):
-            if issubclass(obj, BaseModel) and obj.__module__.startswith(
-                "vultron.core.models"
+            if (
+                issubclass(obj, BaseModel)
+                and obj.__module__.startswith("vultron.core.models")
+                and not is_generated_csaf_module(obj.__module__)
             ):
                 found[obj.__qualname__] = obj
     return found

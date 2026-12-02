@@ -66,6 +66,7 @@ from pydantic import BaseModel
 
 import vultron.core.models
 from test.architecture import _corpus
+from test.support.core_vocab import is_generated_csaf_module
 
 _CORE_ROOT = _corpus.REPO_ROOT / "vultron" / "core"
 _MODELS_PACKAGE = "vultron.core.models"
@@ -235,6 +236,8 @@ def _core_model_classes() -> dict[str, type[BaseModel]]:
     for info in pkgutil.walk_packages(
         vultron.core.models.__path__, prefix=f"{_MODELS_PACKAGE}."
     ):
+        if is_generated_csaf_module(info.name):
+            continue
         module = importlib.import_module(info.name)
         for obj in vars(module).values():
             if (
@@ -242,6 +245,7 @@ def _core_model_classes() -> dict[str, type[BaseModel]]:
                 and issubclass(obj, BaseModel)
                 and obj is not BaseModel
                 and obj.__module__.startswith(_MODELS_PACKAGE)
+                and not is_generated_csaf_module(obj.__module__)
             ):
                 classes[obj.__qualname__] = obj
     return classes
