@@ -79,6 +79,7 @@ from .content_offer import (
     AcceptCaseContentOfferRequest,
     OfferCaseReferenceToCaseRequest,
     OfferVulnerabilityItemToCaseRequest,
+    OfferVulnerabilityItemUpdateRequest,
     RejectCaseContentOfferRequest,
 )
 from .embargo import (
@@ -104,6 +105,7 @@ __all__ = [
     "AcceptCaseContentOfferRequest",
     "OfferCaseReferenceToCaseRequest",
     "OfferVulnerabilityItemToCaseRequest",
+    "OfferVulnerabilityItemUpdateRequest",
     "RejectCaseContentOfferRequest",
     "AcceptActorRecommendationRequest",
     "AcceptCaseInviteRequest",

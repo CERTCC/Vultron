@@ -29,6 +29,7 @@ The protocol coordinates the case; the judgment, the data, and the side effects 
 | judge whether a report is credible or valid | [EvaluateReportCredibility, EvaluateReportValidity](#report-validation) | Evaluator |
 | prioritize cases | [EvaluateCasePriority](#report-prioritization), the natural home for a Stakeholder-Specific Vulnerability Categorization (SSVC) decision | Evaluator |
 | decide which cases to host for others | [EvaluateCaseProposal](#case-admission) | Evaluator |
+| decide which participant claims about a case to admit without review | [AdmitCaseContentOffer](#case-admission) | Evaluator |
 | set or accept embargo terms | [SelectEmbargoOfferTerms, EvaluateEmbargoProposal](#embargo-management) | Evaluator |
 | assign Common Vulnerabilities and Exposures (CVE) IDs | [IdAssigned, InScope, AssignId](#cve-vulnerability-id-assignment) | Retriever, Evaluator, Composer |
 | develop or deploy fixes | [CreateFix](#fix-development), [DeployFix](#fix-and-mitigation-deployment) | Composer, Evaluator |
@@ -272,6 +273,10 @@ An unreachable policy service answers *error*, which leaves the proposal in hold
 Build this one if you run a case actor service for others.
 The [Propose case](../behavior_logic/use-cases/propose-case.md#where-judgment-enters) page carries the full reasoning: what the policy decides, why the decision sits ahead of every write, and the two ways a refusal gate can be defeated.
 
+`AdmitCaseContentOffer` is a CASE_MANAGER's choice to admit a participant's offered vulnerability item, case reference or item update with no review ([CM-34-010](../../reference/vultron-spec/requirements/case-management.md#cm-34-010)).
+Answering *yes* admits the offer at once; the default answers *no*, which holds the offer for the CASE_MANAGER to accept or reject through its triggers.
+An offer the case cannot take is declined before the call-out is asked, so an automatic admission never admits one.
+
 ```python exec="true" idprefix=""
 from vultron.metadata.docs.capability_catalog import render_capability_table
 
@@ -499,8 +504,9 @@ The [Trigger API Reference](../../reference/trigger-api.md) gives each endpoint'
 - `leave-case` — leave a case: runs your `PreCloseAction`, then sends `Leave(VulnerabilityCase)` to the CASE_MANAGER; the Case Owner's Leave closes the case, so it fails while the case has an active embargo, and you terminate the embargo first
 - `offer-vulnerability-item-to-case` — offer the CASE_MANAGER a new vulnerability item for a case, which it admits or declines
 - `offer-case-reference-to-case` — offer the CASE_MANAGER a new case reference, which it admits or declines
-- `accept-case-content-offer` — as the CASE_MANAGER, admit an item or reference offer you hold: answer `Accept` and add the record to the case
-- `reject-case-content-offer` — as the CASE_MANAGER, decline an item or reference offer you hold: answer `Reject` and leave the case unchanged
+- `offer-vulnerability-item-update` — offer the CASE_MANAGER a change to one of the case's vulnerability items, such as a new CVE ID, which it admits or declines
+- `accept-case-content-offer` — as the CASE_MANAGER, admit an item, reference or item-update offer you hold: answer `Accept` and make the change it offers
+- `reject-case-content-offer` — as the CASE_MANAGER, decline an item, reference or item-update offer you hold: answer `Reject` and leave the case unchanged
 
 ### Embargo
 

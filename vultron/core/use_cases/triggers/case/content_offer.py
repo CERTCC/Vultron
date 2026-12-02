@@ -17,12 +17,16 @@
 
 A participant proposes a new vulnerability item or case reference by
 offering the act itself, ``Offer(Add(<record>)[target=VulnerabilityCase])``,
-to the case's CASE_MANAGER alone (CM-34-001, CM-34-003, PCR-08-001):
+and a change to an item the case holds as
+``Offer(Update(VulnerabilityItem))[target=VulnerabilityCase]``, to the
+case's CASE_MANAGER alone (CM-34-001 to CM-34-003, PCR-08-001):
 
 - ``offer-vulnerability-item-to-case``
   (:class:`SvcOfferVulnerabilityItemToCaseUseCase`);
 - ``offer-case-reference-to-case``
-  (:class:`SvcOfferCaseReferenceToCaseUseCase`).
+  (:class:`SvcOfferCaseReferenceToCaseUseCase`);
+- ``offer-vulnerability-item-update``
+  (:class:`SvcOfferVulnerabilityItemUpdateUseCase`).
 
 The sender changes nothing on its own replica: an admitted offer's change
 reaches it as the CASE_MANAGER's own ledger entry (CM-34-005).
@@ -53,10 +57,14 @@ from vultron.core.behaviors.case.content_offer_tree import (
 )
 from vultron.core.behaviors.sender.send_tree import sender_side_bt
 from vultron.core.models.case import VulnerabilityCase
+from vultron.core.models.case_content_offer import (
+    VULNERABILITY_ITEM_UPDATE_OFFER,
+)
 from vultron.core.models.case_reference import CaseReference
 from vultron.core.models.vulnerability_item import VulnerabilityItem
 from vultron.core.participants.recipients import may_act_on_case
 from vultron.core.participants.role_predicate import has_role
+from vultron.core.services.case_content import listed_item
 from vultron.core.services.case_content_offer import (
     RecordedContentOffer,
     recorded_content_offer,
@@ -71,12 +79,14 @@ from vultron.core.use_cases.triggers.requests import (
     AcceptCaseContentOfferTriggerRequest,
     OfferCaseReferenceToCaseTriggerRequest,
     OfferVulnerabilityItemToCaseTriggerRequest,
+    OfferVulnerabilityItemUpdateTriggerRequest,
     RejectCaseContentOfferTriggerRequest,
 )
 from vultron.enums.roles import CVDRole
 from vultron.errors import (
     VultronInvalidStateTransitionError,
     VultronValidationError,
+    VultronWiringError,
 )
 
 logger = logging.getLogger(__name__)
@@ -100,7 +110,8 @@ class _SvcOfferCaseContentBase(SvcActivityTriggerBase):
     def _prepare(self) -> None:
         request = cast(
             OfferVulnerabilityItemToCaseTriggerRequest
-            | OfferCaseReferenceToCaseTriggerRequest,
+            | OfferCaseReferenceToCaseTriggerRequest
+            | OfferVulnerabilityItemUpdateTriggerRequest,
             self._request,
         )
         self._actor_id = resolve_actor(request.actor_id, self._dl).id_
@@ -112,9 +123,11 @@ class _SvcOfferCaseContentBase(SvcActivityTriggerBase):
                 f" '{self._case_id}', whose CASE_MANAGER refuses its offers"
                 " (CM-34-009)"
             )
-        self._record = self._build_record()
+        self._record = self._build_record(case)
 
-    def _build_record(self) -> VulnerabilityItem | CaseReference:
+    def _build_record(
+        self, case: VulnerabilityCase
+    ) -> VulnerabilityItem | CaseReference:
         """The record the participant proposes, authored at this act."""
         raise NotImplementedError
 
@@ -154,7 +167,7 @@ class SvcOfferVulnerabilityItemToCaseUseCase(_SvcOfferCaseContentBase):
 
     _LABEL = "vulnerability item"
 
-    def _build_record(self) -> VulnerabilityItem:
+    def _build_record(self, case: VulnerabilityCase) -> VulnerabilityItem:
         request = cast(
             OfferVulnerabilityItemToCaseTriggerRequest, self._request
         )
@@ -188,7 +201,7 @@ class SvcOfferCaseReferenceToCaseUseCase(_SvcOfferCaseContentBase):
 
     _LABEL = "case reference"
 
-    def _build_record(self) -> CaseReference:
+    def _build_record(self, case: VulnerabilityCase) -> CaseReference:
         request = cast(OfferCaseReferenceToCaseTriggerRequest, self._request)
         return CaseReference(
             url=request.url,
@@ -202,6 +215,55 @@ class SvcOfferCaseReferenceToCaseUseCase(_SvcOfferCaseContentBase):
     def _build_offer(self, case_manager_id: str) -> tuple[str, str]:
         return self._factory.offer_case_reference_to_case(
             reference=cast(CaseReference, self._record),
+            case_id=self._case_id,
+            actor=self._actor_id,
+            to=[case_manager_id],
+            at=self._at,
+        )
+
+
+class SvcOfferVulnerabilityItemUpdateUseCase(_SvcOfferCaseContentBase):
+    """Offer the CASE_MANAGER a change to an item the case holds (CM-34-002).
+
+    Sends ``Offer(Update(VulnerabilityItem))[target=VulnerabilityCase]`` to
+    the case's CASE_MANAGER only.  The ``Update`` carries the item's id and
+    only the fields the request supplies, so an admitted update changes
+    those alone (CM-34-007).  The item's own ``published`` and ``updated``
+    come from this actor's replica: every item states ``published``, and
+    this actor is not the item's author, so it reads no time of its own
+    into it (AKM-02-006).  An item the replica's
+    case does not hold is refused before anything is built: there is no
+    item to name, and the CASE_MANAGER would decline the update
+    (CM-34-008, RSH-09).
+    """
+
+    _LABEL = VULNERABILITY_ITEM_UPDATE_OFFER.label
+
+    def _build_record(self, case: VulnerabilityCase) -> VulnerabilityItem:
+        request = cast(
+            OfferVulnerabilityItemUpdateTriggerRequest, self._request
+        )
+        held = listed_item(self._dl, case, request.item_id)
+        if held is None:
+            raise VultronValidationError(
+                f"case '{self._case_id}' holds no vulnerability item"
+                f" '{request.item_id}' to update (CM-34-008)"
+            )
+        # A field the request leaves out stays absent or empty, which
+        # supplies nothing, so the update states only what it changes
+        # (CM-34-007).
+        return VulnerabilityItem(
+            id_=held.id_,
+            published=held.published,
+            updated=held.updated,
+            name=request.name,
+            ids=list(request.ids),
+            vul_notes=list(request.vul_notes),
+        )
+
+    def _build_offer(self, case_manager_id: str) -> tuple[str, str]:
+        return self._factory.offer_vulnerability_item_update(
+            item=cast(VulnerabilityItem, self._record),
             case_id=self._case_id,
             actor=self._actor_id,
             to=[case_manager_id],
@@ -290,7 +352,19 @@ class SvcAcceptCaseContentOfferUseCase(_SvcCaseContentOfferDecisionBase):
     def _check_decidable(self, case: VulnerabilityCase) -> None:
         # Asked here so the caller hears a refusal before any act runs; the
         # admit subtree asks it again, for an automatic admission too.
-        require_admissible(self._dl, case, self._offer)
+        # Read through the port given to the use case: ``_factory`` is set
+        # only once ``_prepare()`` returns.
+        if self._trigger_activity is None:
+            raise VultronWiringError(
+                f"{type(self).__name__} requires a TriggerActivityPort to"
+                f" read offer '{self._offer.offer_id}' as received"
+            )
+        require_admissible(
+            self._dl,
+            case,
+            self._offer,
+            self._trigger_activity.held_offered_content(self._offer.offer_id),
+        )
 
     def _build_tree(self) -> py_trees.behaviour.Behaviour:
         return self._seeded(
@@ -322,5 +396,6 @@ __all__ = [
     "SvcAcceptCaseContentOfferUseCase",
     "SvcOfferCaseReferenceToCaseUseCase",
     "SvcOfferVulnerabilityItemToCaseUseCase",
+    "SvcOfferVulnerabilityItemUpdateUseCase",
     "SvcRejectCaseContentOfferUseCase",
 ]

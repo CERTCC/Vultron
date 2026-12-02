@@ -26,14 +26,22 @@ so the received tree and the CASE_MANAGER's triggers compose the same ones:
   (CM-34-004, CM-34-006).
 
 :func:`create_case_content_offer_received_tree` is the CASE_MANAGER's
-handling of a fresh offer.
+handling of a fresh offer, of any kind: a new item, a new reference or an
+item update (CM-34-001 to CM-34-003).
 """
 
 import py_trees
 
 from vultron.core.behaviors.act_key_scope import with_act_keys
 from vultron.core.behaviors.act_keys import CASE_ID
-from vultron.core.behaviors.act_transaction import ActTransaction
+from vultron.core.behaviors.act_transaction import (
+    ActTransaction,
+    RefusalActTransaction,
+)
+from vultron.core.behaviors.call_out.bundles.case_content_offer import (
+    CASE_CONTENT_OFFER_DETERMINISTIC,
+    CaseContentOfferCallOutBundle,
+)
 from vultron.core.behaviors.case.nodes.content_offer import (
     ApplyAdmittedCaseContentNode,
     EmitAcceptCaseContentOfferNode,
@@ -41,7 +49,11 @@ from vultron.core.behaviors.case.nodes.content_offer import (
     HoldCaseContentOfferNode,
 )
 from vultron.core.behaviors.case.nodes.content_offer_guards import (
+    OfferedItemIsNotHeldNode,
     OfferedRecordIsListedNode,
+    OfferedUpdateChangesNothingNode,
+    OfferIsAdmissibleNode,
+    OfferIsNotAnsweredNode,
     OfferIsNotARepeatNode,
 )
 from vultron.core.behaviors.case.nodes.received_path import ReceivedPath
@@ -80,7 +92,7 @@ def admit_case_content_offer_bt(
 
 
 def decline_case_content_offer_bt(
-    reason: str, captured: dict | None = None
+    reason: str, captured: dict | None = None, *, in_selector: bool = False
 ) -> ActTransaction:
     """Decline the content offer ``/offer_id`` names, and change nothing.
 
@@ -92,13 +104,64 @@ def decline_case_content_offer_bt(
         reason: Why the offer is declined.
         captured: Optional dict; ``captured["activity"]`` is set to the
             ``Reject`` sent.
+        in_selector: The decline is an arm of a ``Selector`` whose later
+            arms admit or hold the offer.  It is then a
+            :class:`RefusalActTransaction`, so a decline whose ``Reject``
+            fails fails the tree rather than falling through to them
+            (``notes/bt-pitfalls.md`` § 'A Refusal Arm in a Selector Fails
+            Toward "Admit"').
     """
-    return ActTransaction(
+    transaction = RefusalActTransaction if in_selector else ActTransaction
+    return transaction(
         name="DeclineCaseContentOffer",
         children=[
             EmitRejectCaseContentOfferNode(reason=reason, captured=captured)
         ],
     )
+
+
+def _declines(
+    kind: CaseContentOfferKind, label: str
+) -> list[py_trees.behaviour.Behaviour]:
+    """The branches that decline *kind*'s offer at once, each with its reason.
+
+    Each pairs a condition read from the committed offer with
+    :func:`decline_case_content_offer_bt`, so the offer is answered rather
+    than held for a decision that could only refuse it (CM-34-004).
+    """
+    if kind.updates:
+        reasons: list[tuple[str, py_trees.behaviour.Behaviour, str]] = [
+            (
+                "NotHeld",
+                OfferedItemIsNotHeldNode(),
+                "the case does not hold this vulnerability item (CM-34-008)",
+            ),
+            (
+                "ChangesNothing",
+                OfferedUpdateChangesNothingNode(),
+                "the vulnerability item already holds every value this"
+                " update supplies (CM-34-007)",
+            ),
+        ]
+    else:
+        reasons = [
+            (
+                "AlreadyListed",
+                OfferedRecordIsListedNode(),
+                f"the case already lists this {kind.label} (CM-34-004)",
+            )
+        ]
+    return [
+        py_trees.composites.Sequence(
+            name=f"{label}{suffix}",
+            memory=False,
+            children=[
+                condition,
+                decline_case_content_offer_bt(reason, in_selector=True),
+            ],
+        )
+        for suffix, condition, reason in reasons
+    ]
 
 
 def create_case_content_offer_received_tree(
@@ -107,34 +170,48 @@ def create_case_content_offer_received_tree(
     sender_id: str,
     *,
     sender_rule: SenderRule,
+    call_out: CaseContentOfferCallOutBundle = CASE_CONTENT_OFFER_DETERMINISTIC,
 ) -> py_trees.behaviour.Behaviour:
     """Received-side BT for a content offer on the CASE_MANAGER's inbox.
 
     The offer is ``Offer(Add(<record>)[target=VulnerabilityCase])``
-    (CM-34-001, CM-34-003).  The CASE_MANAGER commits the offer's receipt
-    and holds it::
+    (CM-34-001, CM-34-003) or ``Offer(Update(VulnerabilityItem))`` with the
+    case as its target (CM-34-002).  The CASE_MANAGER commits the offer's
+    receipt, then declines, admits or holds it::
 
         <kind>OfferReceivedBT (Sequence)
         ├── doors, the manager path, the sender guard, intake
+        ├── OfferIsNotAnswered             — an answered offer: SKIPPED
         ├── OfferIsNotARepeat              — sender's own repeat: SKIPPED
+        │                                    (new records only)
         ├── GuardedCommitCaseLedgerEntryBT — record receipt (CLP-10-006)
         └── <kind>OfferDecision (Selector) — behind the CASE_MANAGER gate
-            ├── Sequence
-            │   ├── OfferedRecordIsListed
-            │   └── decline_case_content_offer_bt("already lists …")
+            ├── Sequence(<decline condition>, decline(reason))  — per kind
+            ├── Sequence(AdmitCaseContentOffer call-out,
+            │            OfferIsAdmissible,
+            │            admit_case_content_offer_bt())
             └── HoldCaseContentOfferNode
 
-    A sender's repeat of its own offer of a record the case lists was
-    answered the first time, so it is ``SKIPPED``.  Another sender's offer
-    of a listed record is recorded and declined at once, so that sender is
-    answered (CM-34-004); a colliding or reused id, or a record re-offered
-    from a replica, is how it arises.  Any other offer stays open in the
-    ledger until the CASE_MANAGER admits or declines it through its
-    trigger: admission is a deployment's choice, and the default asks
-    (CM-34-010).  Automatic admission goes between the decline branch and
-    the hold, as ``Sequence(<auto-admit call-out>,
-    admit_case_content_offer_bt())``, and needs no other change: the admit
-    step refuses a record that is not new on its own (``require_admissible``).
+    A new record's offer is declined when the case already lists the
+    record.  A sender's repeat of its own offer of a listed record was
+    answered the first time, so it is ``SKIPPED`` before the commit; another
+    sender's offer of a listed record is recorded and declined, so that
+    sender is answered (CM-34-004).  An update offer is declined when the
+    case does not hold its item (CM-34-008) or when the item already holds
+    every value it supplies (CM-34-007): an admission would change nothing.
+    A resend of an offer already received meets the seen-before door; a run
+    of an offer the ledger shows answered, such as one re-run from holding,
+    is ``SKIPPED`` before anything is written, so no offer is answered
+    twice (ASK-02-001, ASK-02-002).
+
+    Any other offer is admitted at once when the deployment's
+    ``AdmitCaseContentOffer`` call-out answers *yes* (CM-34-010), and is
+    otherwise held open in the ledger until the CASE_MANAGER admits or
+    declines it through its trigger: admission is a deployment's choice,
+    and the default bundle asks.  An automatic admission first asks whether
+    the offer is admissible (``OfferIsAdmissible``, the question the admit
+    step and the CASE_MANAGER's trigger ask), so one that is not is held,
+    not failed.
 
     Only an active participant of the case may offer it content: the
     declared sender rule's guard refuses anyone else before anything is
@@ -147,12 +224,25 @@ def create_case_content_offer_received_tree(
 
     Args:
         kind: What the offer offers.
-        case_id: The case the offered ``Add`` targets.
+        case_id: The case the offer is about.
         sender_id: The offer's sender, which the sender guard checks.
         sender_rule: The use case's declared sender rule; the factory
             composes the sender guard from it (HP-01-025).
+        call_out: The deployment's admission policy (CM-34-010); the
+            default holds every offer.
     """
     label = kind.label.title().replace(" ", "")
+    # An answered offer has nothing left to decide (ASK-02-002).
+    precondition_guards: list[py_trees.behaviour.Behaviour] = [
+        with_act_keys(OfferIsNotAnsweredNode(), {CASE_ID: case_id})
+    ]
+    if not kind.updates:
+        # The sender's own repeat of a listed record: its effect is in place
+        # and it was answered, so SKIPPED with nothing committed.  An update
+        # names a listed record by design, so it has no such repeat.
+        precondition_guards.append(
+            with_act_keys(OfferIsNotARepeatNode(kind), {CASE_ID: case_id})
+        )
     return create_receive_activity_tree(
         name=f"{label}OfferReceivedBT",
         # The offerer addresses the CASE_MANAGER alone (PCR-08-001); a
@@ -166,26 +256,23 @@ def create_case_content_offer_received_tree(
         sender_context=SenderCheckContext(
             sender_id=sender_id, case_id=case_id
         ),
-        precondition_guards=[
-            # The sender's own repeat of a listed record: its effect is in
-            # place and it was answered, so SKIPPED with nothing committed.
-            with_act_keys(OfferIsNotARepeatNode(kind), {CASE_ID: case_id})
-        ],
+        precondition_guards=precondition_guards,
         manager_effects=[
             with_act_keys(
                 py_trees.composites.Selector(
                     name=f"{label}OfferDecision",
                     memory=False,
                     children=[
+                        *_declines(kind, label),
                         py_trees.composites.Sequence(
-                            name=f"{label}AlreadyListed",
+                            name=f"{label}AutoAdmit",
                             memory=False,
                             children=[
-                                OfferedRecordIsListedNode(),
-                                decline_case_content_offer_bt(
-                                    f"the case already lists this {kind.label}"
-                                    " (CM-34-004)"
+                                call_out.admit_offer_factory(
+                                    "AdmitCaseContentOffer"
                                 ),
+                                OfferIsAdmissibleNode(),
+                                admit_case_content_offer_bt(),
                             ],
                         ),
                         HoldCaseContentOfferNode(),

@@ -17,7 +17,7 @@
 
 Implements
 :class:`~vultron.core.ports.trigger_activity.content_offers.TriggerContentOffersPort`
-(CM-34-001, CM-34-003, CM-34-004).
+(CM-34-001 to CM-34-004).
 """
 
 from datetime import datetime
@@ -32,6 +32,7 @@ from vultron.wire.as2.factories import (
     object_as_received,
     offer_case_reference_to_case_activity,
     offer_vulnerability_item_to_case_activity,
+    offer_vulnerability_item_update_activity,
     reject_case_content_offer_activity,
 )
 from vultron.wire.as2.vocab.base.objects.activities.transitive import (
@@ -78,6 +79,23 @@ class _ContentOffersMixin:
         )
         return _create_and_seal(
             self._dl, activity, "offer_case_reference_to_case"
+        )
+
+    def offer_vulnerability_item_update(
+        self,
+        item: VulnerabilityItem,
+        case_id: str,
+        actor: str,
+        to: list[str],
+        *,
+        at: datetime,
+    ) -> tuple[str, str]:
+        """Create and persist ``Offer(Update(VulnerabilityItem))`` (CM-34-002)."""
+        activity = offer_vulnerability_item_update_activity(
+            item, target=case_id, **_addressing(actor, to, None), at=at
+        )
+        return _create_and_seal(
+            self._dl, activity, "offer_vulnerability_item_update"
         )
 
     def _held_content_offer(self, offer_id: str) -> as_Offer:

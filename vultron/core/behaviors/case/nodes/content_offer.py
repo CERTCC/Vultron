@@ -53,20 +53,24 @@ from vultron.core.behaviors.received_request import ReceivedRequestInputMixin
 from vultron.core.behaviors.state_write_capable import StateWriteCapable
 from vultron.core.behaviors.sync.commit_tree import commit_emitted_activity
 from vultron.core.models.activity_ids import derived_activity_id
+from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_reference import CaseReference
+from vultron.core.models.vulnerability_item import VulnerabilityItem
 from vultron.core.ports.case_outbox import CaseOutboxPersistence
 from vultron.core.ports.trigger_activity import TriggerActivityPort
 from vultron.core.services.case_content import (
     attach_case_content,
+    replace_listed_item,
 )
 from vultron.core.services.case_content_offer import (
     RecordedContentOffer,
+    held_item,
     recorded_content_offer,
     require_admissible,
 )
+from vultron.core.services.vulnerability_item_update import revised_item
 from vultron.errors import (
     VultronInvalidStateTransitionError,
-    VultronValidationError,
     VultronWiringError,
 )
 
@@ -258,31 +262,6 @@ class EmitRejectCaseContentOfferNode(_AnswerCaseContentOfferNode):
         )
 
 
-def _require_offered_record(
-    offer: RecordedContentOffer, record: object
-) -> None:
-    """Check the held record is the one *offer*'s ledger entry names.
-
-    The kind and the record id come from the ledger entry (ASK-01-004); the
-    record, in full, from the offer as received.  Both describe one offer,
-    so a mismatch is a broken store, never a choice to make.
-
-    Raises:
-        VultronValidationError: The record is not of the offer's kind, or
-            has another id.
-    """
-    if not isinstance(record, offer.kind.record_class):
-        raise VultronValidationError(
-            f"offer '{offer.offer_id}' is recorded as a {offer.kind.label}"
-            f" offer, but the held offer carries a {type(record).__name__}"
-        )
-    if record.id_ != offer.record_id:
-        raise VultronValidationError(
-            f"offer '{offer.offer_id}' is recorded as offering"
-            f" '{offer.record_id}', but the held offer carries '{record.id_}'"
-        )
-
-
 class ApplyAdmittedCaseContentNode(
     _OfferKeysMixin,
     ReceivedRequestInputMixin,
@@ -291,14 +270,21 @@ class ApplyAdmittedCaseContentNode(
 ):
     """Commit and apply the change an admitted offer makes (CM-34-005).
 
-    The change is exactly what the offered ``Add`` states, recorded as the
-    CASE_MANAGER's own ``Add`` of the record, in full, with the case as its
-    target (CLP-07-021), committed after the offer's entry.  The record is
-    the one the offer carries, read from the offer as received
-    (``held_offered_content``).  The record is
-    then stored and listed on the case, as a replica applies the same entry
-    (CM-23-044).  A failed commit raises, so the enclosing act rolls back and
-    the case is left as it was.
+    The change is exactly what the offered act states, recorded as the
+    CASE_MANAGER's own entry carrying the record in full (CLP-07-021),
+    committed after the offer's entry.  The record is the one the offer
+    carries, read from the offer as received (``held_offered_content``).
+
+    - An ``Add`` is recorded as the CASE_MANAGER's own ``Add`` of the
+      record, with the case as its target; the record is then stored and
+      listed on the case, as a replica applies the same entry (CM-23-044).
+    - An ``Update`` is recorded as the CASE_MANAGER's own ``Update`` of the
+      revised item: the held item with the fields the update supplies
+      merged in (CM-34-007, CM-34-011).  The revised item then replaces the
+      held one, inline or by id as the case lists it, as a replica copies it.
+
+    A failed commit raises, so the enclosing act rolls back and the case is
+    left as it was.
     """
 
     def __init__(self, name: str | None = None) -> None:
@@ -312,15 +298,22 @@ class ApplyAdmittedCaseContentNode(
         offer = self._recorded_offer()
         port = self._require_trigger_activity_port()
         record = port.held_offered_content(self.offer_id)
-        _require_offered_record(offer, record)
-        # Before any write: a record that would not be new is refused here as
-        # in the trigger, so an automatic admission asks it too (CM-34-010).
+        # Before any write: an offer that is not admissible is refused here
+        # as in the trigger, so an automatic admission asks it too
+        # (CM-34-010).
         case, failure = self._require_case(self.case_id)
         if failure is not None:
             return failure  # Regime 1 (ADR-0087)
-        require_admissible(dl, case, offer)
+        require_admissible(dl, case, offer, record)
         at = self._require_act_instant()
-        if isinstance(record, CaseReference):
+        if offer.kind.updates:
+            revised = revised_item(
+                held_item(dl, case, offer), cast(VulnerabilityItem, record)
+            )
+            built = port.record_vulnerability_item_updated(
+                revised, self.case_id, self.actor_id, self.offer_id, at=at
+            )
+        elif isinstance(record, CaseReference):
             built = port.record_case_reference_added(
                 record, self.case_id, self.actor_id, at=at
             )
@@ -338,26 +331,53 @@ class ApplyAdmittedCaseContentNode(
             semantic_type=offer.kind.change.value,
         )
         # Read after the commit, which moved the case's ledger position, so
-        # the save keeps it (SYNC-16-005).
+        # a save of the case keeps it (SYNC-16-005).
         case, failure = self._require_case(self.case_id)
         if failure is not None:
             return failure  # Regime 1 (ADR-0087)
-        if not attach_case_content(dl, case, offer.kind.list_field, record):
-            # The check above makes this unreachable; raised, not logged, so
-            # a committed Add that changed nothing rolls back with the act.
-            raise VultronInvalidStateTransitionError(
-                f"case '{self.case_id}' already lists {offer.kind.label}"
-                f" '{record.id_}' that offer '{self.offer_id}' proposes"
-            )
+        if offer.kind.updates:
+            # Inline or by id, as the case lists it (CM-34-007).  A case
+            # that no longer lists the item would keep a committed Update
+            # that changed nothing, so the act rolls back instead.
+            if not replace_listed_item(dl, case, revised):
+                raise VultronInvalidStateTransitionError(
+                    f"case '{self.case_id}' no longer lists vulnerability"
+                    f" item '{revised.id_}' that offer '{self.offer_id}'"
+                    " updates (CM-34-008)"
+                )
+        else:
+            self._list_record(dl, case, offer, record)
         self.logger.info(
-            "%s: listed %s '%s' on case '%s' from offer '%s' (CM-34-005)",
+            "%s: %s %s '%s' on case '%s' from offer '%s' (CM-34-005)",
             self.name,
+            "updated" if offer.kind.updates else "listed",
             offer.kind.label,
             record.id_,
             self.case_id,
             self.offer_id,
         )
         return Status.SUCCESS
+
+    def _list_record(
+        self,
+        dl: CaseOutboxPersistence,
+        case: VulnerabilityCase,
+        offer: RecordedContentOffer,
+        record: VulnerabilityItem | CaseReference,
+    ) -> None:
+        """Store *record* and list it on *case*, once its ``Add`` commits.
+
+        Raises:
+            VultronInvalidStateTransitionError: The case already lists it.
+        """
+        if not attach_case_content(dl, case, offer.kind.list_field, record):
+            # The admissibility check makes this unreachable; raised, not
+            # logged, so a committed Add that changed nothing rolls back
+            # with the act.
+            raise VultronInvalidStateTransitionError(
+                f"case '{self.case_id}' already lists {offer.kind.label}"
+                f" '{record.id_}' that offer '{self.offer_id}' proposes"
+            )
 
 
 class HoldCaseContentOfferNode(

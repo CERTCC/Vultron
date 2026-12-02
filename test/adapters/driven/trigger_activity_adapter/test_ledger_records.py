@@ -233,6 +233,19 @@ def recipes(case, report, participant) -> dict[str, Recipe]:
                 at=authored_at(),
             )
         ),
+        "record_vulnerability_item_updated": lambda a: (
+            a.record_vulnerability_item_updated(
+                item=make(
+                    VulnerabilityItem,
+                    id_=f"{CASE_ID}/items/1",
+                    ids=[VulnerabilityItemId.cve("CVE-2026-0001")],
+                ),
+                case_id=CASE_ID,
+                actor=CASE_ACTOR_ID,
+                cause_id=OFFER_ID,
+                at=authored_at(),
+            )
+        ),
         "record_case_reference_added": lambda a: a.record_case_reference_added(
             reference=make(
                 CaseReference,
@@ -309,6 +322,11 @@ _SHAPES: dict[str, tuple[str, str, str]] = {
         "Add",
         "VulnerabilityItem",
         "add_vulnerability_item_to_case",
+    ),
+    "record_vulnerability_item_updated": (
+        "Update",
+        "VulnerabilityItem",
+        "update_vulnerability_item",
     ),
     "record_case_reference_added": (
         "Add",
