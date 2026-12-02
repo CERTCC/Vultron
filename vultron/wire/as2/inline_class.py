@@ -110,6 +110,13 @@ def class_spellings(cls: type[BaseModel]) -> Spellings:
     checked against the derived one rather than refused, ARCH-23-005), and
     ``@context``.  A refusal names the alias ahead of the field name, because
     the alias is the AS2 spelling a sender reads.
+
+    A field the class never serialises (``exclude=True``) has no declared
+    spelling (MV-11-013).  It is local to the process that builds the object,
+    such as ``ParticipantStatus.force_rm_state``, which skips the RM adjacency
+    check (RMB-14-005), so a peer's key for it is an unknown key, set aside
+    like any other (MV-11-003).  ``@context`` is declared in its own right,
+    not as a spelling of the excluded ``CoreObject.context_``.
     """
     by_name = bool(
         cls.model_config.get("validate_by_name")
@@ -119,6 +126,8 @@ def class_spellings(cls: type[BaseModel]) -> Spellings:
     preferred: list[str] = []
     fallback: list[str] = []
     for name, info in cls.model_fields.items():
+        if info.exclude:
+            continue
         aliases = _alias_keys(info.validation_alias) + _alias_keys(info.alias)
         spellings = aliases + ([name] if by_name or not aliases else [])
         for spelling in spellings:

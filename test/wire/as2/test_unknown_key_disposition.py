@@ -20,10 +20,10 @@ import logging
 import pkgutil
 from collections.abc import Callable, Collection
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import pytest
-from pydantic import BaseModel
+from pydantic import AliasChoices, BaseModel
 
 from test.support.act_clock import ACT_AT
 from test.support.case_owner import INBOUND_CASE_OWNERSHIP
@@ -36,6 +36,7 @@ from vultron.core.models.case_preview import (
 )
 from vultron.core.models.case_status import CaseStatus
 from vultron.core.models.embargo_event import EmbargoEvent
+from vultron.core.models.participant_status import ParticipantStatus
 from vultron.core.models.preview_object import (
     is_loose_form_of,
     loose_form,
@@ -134,6 +135,23 @@ FOREIGN_KEY_POSITIONS: list[tuple[str, dict[str, Any], str]] = [
 # ``attributedTo`` — see ``test_snake_case_field_name_is_declared`` below.
 NEAR_MISS_POSITIONS: list[tuple[str, dict[str, Any], str, str]] = [
     ("envelope case variant", _envelope(Actor="dup"), "Actor", "actor"),
+    # ``context_`` names the excluded ``@context`` field, so it is no declared
+    # spelling (MV-11-013) and reads as a separator variant of ``context``.
+    (
+        "inline domain object excluded field name",
+        _with_inline_object(
+            {
+                **INBOUND_CASE_OWNERSHIP,
+                "type": "VulnerabilityCase",
+                "published": PUBLISHED,
+                "id": "https://example.org/cases/1",
+                "name": "a case",
+                "context_": "https://www.w3.org/ns/activitystreams",
+            }
+        ),
+        "context_",
+        "context",
+    ),
     (
         "envelope separator variant",
         _envelope(**{"attributed-to": "z"}),
@@ -196,8 +214,11 @@ def _assert_set_aside_and_reported(
     key: str,
     path: str,
     caplog: pytest.LogCaptureFixture,
-) -> None:
-    """*key* never refuses, never lands on the object, and is logged once."""
+) -> as_TransitiveActivity:
+    """*key* never refuses, never lands on the object, and is logged once.
+
+    Returns the parsed activity, for a caller that checks what it holds.
+    """
     caplog.set_level(logging.INFO)
     activity = parse_activity(body)
 
@@ -218,6 +239,7 @@ def _assert_set_aside_and_reported(
         assert f"'{path}'" in message
     else:
         assert "envelope" in message
+    return cast(as_TransitiveActivity, activity)
 
 
 @pytest.mark.spec("MV-11-001")
@@ -484,6 +506,83 @@ def test_a_former_field_name_is_set_aside_and_reported(
     at INFO, and the activity proceeds on its declared fields (MV-11-003).
     """
     _assert_set_aside_and_reported(body, key, "object", caplog)
+
+
+@pytest.mark.spec("MV-11-013", "MV-11-003", "RMB-14-005")
+@pytest.mark.parametrize(
+    "key,value",
+    [
+        ("forceRmState", True),
+        ("force_rm_state", True),
+        # Not a near miss either: the field has no declared spelling to miss.
+        ("ForceRmState", True),
+        ("previousRmState", "CLOSED"),
+        ("previous_rm_state", "CLOSED"),
+    ],
+)
+def test_a_peer_cannot_set_a_participant_status_rm_check_field(
+    key: str, value: object, caplog: pytest.LogCaptureFixture
+) -> None:
+    """A peer's ``forceRmState``/``previousRmState`` is set aside (#6566).
+
+    Both fields are local to the process that builds a status and never
+    serialised (``exclude=True``): ``force_rm_state`` skips the RM adjacency
+    check, which only the enumerated bootstrap writes may do (RMB-14-005).
+    A field no peer is sent has no wire spelling, so its key is an ordinary
+    unknown key (MV-11-013): set aside, reported once, and the status reaches
+    core with both fields at their defaults.
+    """
+    body = _with_inline_object(_inline_participant_status(**{key: value}))
+
+    activity = _assert_set_aside_and_reported(body, key, "object", caplog)
+
+    status = activity.object_
+    assert isinstance(status, ParticipantStatus)
+    assert status.force_rm_state is False
+    assert status.previous_rm_state is None
+
+
+@pytest.mark.spec("MV-11-013")
+def test_no_class_declares_a_field_it_never_serialises() -> None:
+    """No registered class takes an ``exclude=True`` field from a peer.
+
+    Read through ``class_spellings``, the partition's own definition of
+    "declared".  ``@context`` is declared in its own right (MV-11-001), not
+    as a spelling of ``CoreObject.context_``.
+    """
+    from vultron.wire.as2.inline_class import CONTEXT_KEY, class_spellings
+
+    classes = _registered_classes()
+    excluded = {
+        (cls, name, info)
+        for cls in classes
+        for name, info in cls.model_fields.items()
+        if info.exclude
+    }
+    # The two the bug concerned, so an empty set cannot pass vacuously.
+    assert {
+        (ParticipantStatus, name)
+        for name in ("force_rm_state", "previous_rm_state")
+    } <= {(cls, name) for cls, name, _ in excluded}
+    offenders = [
+        f"{cls.__module__}.{cls.__qualname__}.{name}: {spelling!r}"
+        for cls, name, info in excluded
+        for spelling in {name, info.alias, *_validation_keys(info)}
+        if spelling
+        and spelling != CONTEXT_KEY
+        and spelling in class_spellings(cls).annotations
+    ]
+    assert offenders == [], sorted(offenders)
+
+
+def _validation_keys(info: Any) -> list[str]:
+    """The top-level keys a field's ``validation_alias`` reads."""
+    alias = info.validation_alias
+    if isinstance(alias, str):
+        return [alias]
+    if isinstance(alias, AliasChoices):
+        return [c for c in alias.choices if isinstance(c, str)]
+    return []
 
 
 @pytest.mark.spec("MV-11-003", "VM-10-012")

@@ -802,7 +802,8 @@ groups:
       include each object in a fetched body (AKM-05-007), which `parse_fetched_object`
       in `vultron/adapters/driven/http_object_fetch.py` partitions the same way. A
       declared spelling is a field name, the camelCase alias the class generates for
-      it, an explicit validation alias, or `@context`.
+      it, an explicit validation alias, or `@context`, for a field the class
+      serialises (MV-11-013).
     rationale: >-
       Without one rule at the parse edge, the result for an unknown key depends on the
       class of its object. A core class with `extra="forbid"` (ARCH-12-003) refuses the
@@ -1077,6 +1078,39 @@ groups:
     adr:
     - ADR-0211
     - ADR-0175
+  - id: MV-11-013
+    priority: MUST_NOT
+    kind: project
+    statement: >-
+      A field that a class never serialises (`exclude=True`) MUST NOT have a declared
+      spelling at the parse edge (MV-11-001). An inbound key that spells such a field
+      is thus an unrecognised key, set aside and reported (MV-11-003). `@context` is
+      declared in its own right (MV-11-001), not as a spelling of `CoreObject.context_`.
+    rationale: >-
+      An excluded field is local to the process that builds the object: no peer is
+      sent it, and it has no JSON-LD term (VM-10-007). A peer that could set one would
+      set internal state, such as `ParticipantStatus.force_rm_state`, which skips the
+      RM adjacency check (#6566). Setting the key aside, not refusing it, treats it as
+      any key outside the wire vocabulary, as an actor key embedded in a received
+      activity is treated (SIG-02-003).
+    verification: >-
+      `test_a_peer_cannot_set_a_participant_status_rm_check_field` in
+      `test/wire/as2/test_unknown_key_disposition.py` asserts that each spelling of the
+      two fields on an inline `ParticipantStatus` is set aside and reported, and that
+      the parsed status holds both at their defaults.
+      `test_no_class_declares_a_field_it_never_serialises` in the same file asserts that
+      no registered class has a declared spelling for an excluded field.
+      `test_a_fetched_status_cannot_set_its_rm_check_fields` in
+      `test/adapters/driven/test_http_object_fetch.py` asserts the same for a fetched
+      status.
+    relationships:
+    - rel_type: refines
+      spec_id: MV-11-001
+    - rel_type: extends
+      spec_id: MV-11-003
+    adr:
+    - ADR-0032
+    - ADR-0211
   - id: MV-11-005
     priority: MUST_NOT
     kind: architecture

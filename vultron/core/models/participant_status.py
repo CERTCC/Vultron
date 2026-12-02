@@ -256,6 +256,9 @@ class ParticipantStatus(CoreObject):
         ),
     )
 
+    # Both RM-check fields are process-local: ``exclude=True`` keeps them off
+    # every dump, and so off the parse edge's declared spellings, which sets a
+    # peer's key for either aside (MV-11-013, #6566).
     previous_rm_state: RM | None = Field(
         default=None,
         exclude=True,

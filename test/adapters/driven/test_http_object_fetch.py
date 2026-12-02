@@ -390,6 +390,33 @@ class TestAFetchedObjectsUnknownKeys:
         assert _HOST in message
         assert "the fetched object" in message
 
+    @pytest.mark.spec("MV-11-013", "RMB-14-005")
+    def test_a_fetched_status_cannot_set_its_rm_check_fields(
+        self, caplog: pytest.LogCaptureFixture
+    ):
+        """A fetched ``ParticipantStatus`` takes no ``forceRmState`` or
+        ``previousRmState`` from the serving peer (#6566): fields no peer is
+        sent have no declared spelling, so each key is set aside."""
+        from vultron.core.models.participant_status import ParticipantStatus
+
+        caplog.set_level(logging.INFO)
+        document = {
+            "type": "ParticipantStatus",
+            "id": _FETCHED_ID,
+            "published": _PUBLISHED,
+            "context": _CASE,
+            "forceRmState": True,
+            "previousRmState": "CLOSED",
+        }
+
+        parsed = parse_fetched_object(document, _FETCHED_ID, _HOST)
+
+        assert isinstance(parsed, ParticipantStatus)
+        assert parsed.force_rm_state is False
+        assert parsed.previous_rm_state is None
+        for key in ("forceRmState", "previousRmState"):
+            assert len(_set_aside_records(caplog, key)) == 1, key
+
     @pytest.mark.spec("CLP-15-011")
     @pytest.mark.parametrize(
         "body",
