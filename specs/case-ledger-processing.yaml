@@ -1250,9 +1250,11 @@ groups:
       order the CASE_MANAGER writes them. Each one's `payloadSnapshot` carries the
       object in full (CLP-07-006). A record the change adds to one of the case's
       lists (its participants, reports, notes, statuses, vulnerability items or case
-      references) is recorded as an `Add` of the record with the case as its `target`.
-      Any other record the CASE_MANAGER brings into existence is recorded as a
-      `Create`, and a changed record as an `Update`.
+      references) is recorded as an `Add` of the record with the case as its `target`,
+      and a product the change adds to a vendor's participant record as an `Add` of the
+      product with that record as its `target` and the case as its `context`. Any other
+      record the CASE_MANAGER brings into existence is recorded as a `Create`, and a
+      changed record as an `Update`.
     rationale: >-
       One act can cause several changes, such as a stub Invite and the participant
       record it creates for the invitee. If only the act is recorded, each replica must
@@ -1277,6 +1279,9 @@ groups:
       `test/core/use_cases/received/test_stub_invite_replay.py` asserts that the
       invitee's new participant record is an `Add(CaseParticipant)` entry with the
       case as its `target` and `context`.
+      A test marked `CLP-07-021` admits a product offer and asserts the CASE_MANAGER's
+      own `Add(Product)` entry carries the product in full with the vendor's participant
+      record as its `target` and the case as its `context`.
     relationships:
     - rel_type: extends
       spec_id: CLP-07-013

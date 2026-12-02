@@ -188,7 +188,7 @@ Some areas of the Vultron object model are not yet defined in detail, and an ite
 <tr markdown="1">
 <td markdown="span">`product_tree`: branches, full product names, relationships, and product groups</td>
 <td markdown="span">Identifies each product and version that a document refers to.</td>
-<td markdown="span">Vultron does not describe products. A description of products is the purpose of CSAF.</td>
+<td markdown="span">Partly held. A vendor's participant record holds its products, each a CSAF full product name with the branches below the vendor and its identification helpers, and a combined product is a CSAF product path ([ADR-0220](../../adr/0220-affected-products-live-on-the-vendors-participant-record-as-authored-status-claims-and-fix-readiness-stays-binary.md)). The vendor branch is the record's own vendor, and CSAF's `product_id` is assigned by a projection, which does not render a `product_tree` yet ([#6785](https://github.com/CERTCC/Vultron/issues/6785){:target="_blank"}). Product groups have no Vultron counterpart.</td>
 </tr>
 <tr markdown="1">
 <td markdown="span">`vulnerabilities[].product_status`, with lists such as `known_affected`, `known_not_affected`, `fixed`, `under_investigation`, `recommended`, and `unknown`</td>

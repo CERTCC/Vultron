@@ -47,6 +47,7 @@ from vultron.core.models.case_reference import CaseReference
 from vultron.core.models.case_status import CaseStatus
 from vultron.core.models.embargo_consent import EmbargoConsent
 from vultron.core.models.embargo_event import EmbargoEvent
+from vultron.core.models.product import Product
 from vultron.core.models.report import VulnerabilityReport
 from vultron.core.models.vulnerability_item import (
     VulnerabilityItem,
@@ -261,6 +262,30 @@ def recipes(case, report, participant) -> dict[str, Recipe]:
                 at=authored_at(),
             )
         ),
+        "record_product_added": lambda a: a.record_product_added(
+            product=make(
+                Product,
+                id_=f"{CASE_ID}/participants/vendor/products/1",
+                name="Widget 2.4.1",
+            ),
+            participant_id=f"{CASE_ID}/participants/vendor",
+            case_id=CASE_ID,
+            actor=CASE_ACTOR_ID,
+            in_reply_to=CAUSE_ID,
+            at=authored_at(),
+        ),
+        "record_product_updated": lambda a: a.record_product_updated(
+            product=make(
+                Product,
+                id_=f"{CASE_ID}/participants/vendor/products/1",
+                name="Widget 2.4.2",
+            ),
+            case_id=CASE_ID,
+            actor=CASE_ACTOR_ID,
+            cause_id=OFFER_ID,
+            in_reply_to=CAUSE_ID,
+            at=authored_at(),
+        ),
         "record_case_reference_added": lambda a: a.record_case_reference_added(
             reference=make(
                 CaseReference,
@@ -343,6 +368,16 @@ _SHAPES: dict[str, tuple[str, str, str]] = {
         "Update",
         "VulnerabilityItem",
         "update_vulnerability_item",
+    ),
+    "record_product_added": (
+        "Add",
+        "Product",
+        "add_product_to_participant",
+    ),
+    "record_product_updated": (
+        "Update",
+        "Product",
+        "update_product",
     ),
     "record_case_reference_added": (
         "Add",

@@ -41,8 +41,8 @@ relevant_packages:
 # Affected Products and Product Status: Implementation Plan
 
 A vendor's participant record holds its products, and every participant's
-statements about them, as authored product statuses (ADR-0220). Nothing here is
-built yet.
+statements about them, as authored product statuses (ADR-0220). The product and
+its offers are built (CM-36, `vultron/core/models/product.py`); the rest is not.
 
 ## Order
 
@@ -56,29 +56,26 @@ built yet.
 
 ## The Product
 
-- **CSAF's full product name is the record format, held on the vendor's record.**
-  A product is a CSAF full product name with its branch path below the vendor
-  (`product_name`, `product_version`, `product_version_range` and the other branch
-  categories) and its `product_identification_helper` (`cpe`, `purls` and the
-  rest), in the structure of the pinned schema in `third_party/csaf/`
-  (CSAF-05-002); Vultron adds only the object's id. The vendor branch is the
-  record's own vendor, so the product does not repeat it.
-- **Its own id, so statements meet on one object.** "X 2.1" stated by the vendor
-  and "X v2.1" stated by a coordinator are one product once the CASE_MANAGER has
-  admitted them as one; a status points at the product by id.
-- **Offer it as vulnerability items are offered.** `Offer(Add(Product,
-  target=<participant>))` and `Offer(Update(Product))`, answered with `Accept` or
-  `Reject`, decided by a call-out point whose default asks; an admitted update
-  merges helpers and does not shrink a list (CM-34-004 to CM-34-011). Reuse the
-  vulnerability-item offer tree and its list merge rather than copying it
-  (CS-22-001; `notes/vulnerability-items.md` § "The offers").
-- **A combined product is a CSAF product path.** It names a beginning product, then
-  an ordered list of (relationship category, next product) steps, using CSAF's five
-  categories. Its parts may be other vendors' held products. It is held on the record of
-  the beginning product's vendor. Its status says nothing about any part: CSAF
-  declares a path when "a product is e.g. vulnerable only when installed together
-  with another" (CSAF 2.1 prose, § Product Tree Property - Product Paths, at the
-  pinned commit).
+The product, its offers and its ledger entries are built (CM-36, ADR-0225).
+What the later work needs from them:
+
+- **Read a held product through `vultron/core/services/case_products.py`.** A
+  product sits inline on its vendor's participant record, never as a stored
+  object of its own, so `dl.read(product_id)` finds nothing; `held_product` and
+  `product_holder` are the one read (CM-36-001). A status (#6781) names its
+  product by id and checks it there.
+- **A projection assigns CSAF's `product_id`.** A product has none of its own:
+  the token names a product inside one document. The projection (#6785) maps each
+  Vultron id to its token, a combined product's `beginning_product_reference` and
+  `subpaths` included, which name Vultron ids (CM-36-003, CM-36-004).
+- **Reuse the offer flow by adding a row, not a tree.** A new kind of offered
+  content is a row in `CASE_CONTENT_OFFER_KINDS`, and its own declines are checks
+  like `PRODUCT_OFFER_CHECKS` in `vultron/core/services/case_content_offer.py`;
+  a merge is an `UpdatePolicy` (`vultron/core/services/record_update.py`), so the
+  offer tree and the list merge stay one copy (CS-22-001).
+- **An `Update(Product)` restates the name.** CSAF requires a full product name's
+  `name`, so the product class does too; an update carries the held name when it
+  changes none, and an equal name changes nothing (CM-36-007).
 
 ## The Product Status
 
@@ -225,13 +222,9 @@ changes them.
 
 ## Requirement Text the Implementation Adds
 
-Each lands with the code that tests it, citing ADR-0220.
+Each lands with the code that tests it, citing ADR-0220. The product's own
+requirements are CM-36.
 
-- MUST: A product MUST be held on the participant record of its vendor.
-- MUST: A participant record that holds a product MUST belong to a participant that
-  holds the VENDOR role.
-- MUST: A participant that proposes a new product, or a change to a held product,
-  MUST send the CASE_MANAGER an `Offer` of the `Add` or `Update` of that product.
 - MUST: Every product status MUST name its author, its product and its
   vulnerability item.
 - MUST_NOT: An admitted product status MUST NOT replace or change a product status
@@ -240,14 +233,13 @@ Each lands with the code that tests it, citing ADR-0220.
   from the CASE_MANAGER or Case Owner for a vendor that is not active, when its
   target, product, vulnerability item and values pass the checks, and refuse it
   whole otherwise.
-- MUST: A product and a product status MUST use the CSAF 2.1 record format for
-  their content: a product is a CSAF full product name, and a product status holds
-  CSAF product status lists, remediations and flags, with CSAF's field names and
-  values.
+- MUST: A product status MUST use the CSAF 2.1 record format for its content: CSAF
+  product status lists, remediations and flags, with CSAF's field names and values
+  (CM-36-003 is the product's).
 - MUST_NOT: A product status MUST NOT put its product in CSAF status lists that
   contradict each other.
-- MUST_NOT: The case MUST NOT hold a product or product status of a vendor that is
-  not a participant.
+- MUST_NOT: The case MUST NOT hold a product status of a vendor that is not a
+  participant (CM-36-001 holds products only on participant records).
 - MAY: An actor MAY read a case's original report again when its information
   becomes relevant, and take the sender's statements in it as that sender's
   (replaces CSAF-02-002's clause on a report that already belongs to a case).

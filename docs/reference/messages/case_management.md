@@ -388,6 +388,22 @@ The dedicated object type is preferred over a `target`-field discriminator ([SE-
 - **On receipt:** the activity is recognized, but no use case handles it, so an inbox reports "no use case found" and changes nothing.
 - **Triggering transition:** none — the case's content changes.
 
+{% include-markdown "./_occasions/sections/add-product-to-participant.md" %}
+
+- **Protocol role:** the CASE_MANAGER records each product offer it admits as its own entry, an `Add` carrying the product in full with the vendor's participant record as its `target` and the case as its `context` ([CM-36-001](../vultron-spec/requirements/case-management.md#cm-36-001), [CM-34-005](../vultron-spec/requirements/case-management.md#cm-34-005)).
+  The entry follows the product offer's entry and the CASE_MANAGER's `Accept` of it.
+  Replicas copy the product onto the vendor's record from the ledger fan-out.
+- **On receipt:** the activity is recognized, but no use case handles it, so an inbox reports "no use case found" and changes nothing.
+- **Triggering transition:** none — the case's content changes.
+
+{% include-markdown "./_occasions/sections/update-product.md" %}
+
+- **Protocol role:** the CASE_MANAGER records each product update it admits as its own entry, an `Update` carrying the revised product in full with the case as its `context` ([CM-36-007](../vultron-spec/requirements/case-management.md#cm-36-007), [CM-34-005](../vultron-spec/requirements/case-management.md#cm-34-005)).
+  The entry follows the update offer's entry and the CASE_MANAGER's `Accept` of it.
+  Replicas copy the revised product from the ledger fan-out and merge nothing themselves.
+- **On receipt:** the activity is recognized, but no use case handles it, so an inbox reports "no use case found" and changes nothing.
+- **Triggering transition:** none — the case's content changes.
+
 {% include-markdown "./_occasions/sections/offer-vulnerability-item-to-case.md" %}
 
 - **Protocol role:** a participant proposes a new vulnerability item by offering the act itself, an `Add` of the item with the case as the `Add`'s `target`, addressed to the CASE_MANAGER alone ([CM-34-001](../vultron-spec/requirements/case-management.md#cm-34-001)).
@@ -451,6 +467,52 @@ The dedicated object type is preferred over a `target`-field discriminator ([SE-
 {% include-markdown "./_occasions/sections/reject-vulnerability-item-update-offer.md" %}
 
 - **Protocol role:** the CASE_MANAGER declines the update and leaves the item unchanged ([CM-34-006](../vultron-spec/requirements/case-management.md#cm-34-006)).
+- **On receipt:** the offerer records the answer and changes nothing else.
+- **Triggering transition:** none.
+
+{% include-markdown "./_occasions/sections/offer-product-to-participant.md" %}
+
+- **Protocol role:** a participant proposes a new product for a vendor by offering the act itself, an `Add` of the product, a CSAF full product name, with the vendor's participant record as the `Add`'s `target` and the case as the `Offer`'s `target` ([CM-36-005](../vultron-spec/requirements/case-management.md#cm-36-005)).
+  It is addressed to the CASE_MANAGER alone, and the sender changes nothing on its own replica.
+- **On receipt:** the CASE_MANAGER records the offer, then admits or declines it, and answers either way ([CM-34-004](../vultron-spec/requirements/case-management.md#cm-34-004)).
+  It holds each offer until it decides it, unless its deployment admits offers automatically ([CM-34-010](../vultron-spec/requirements/case-management.md#cm-34-010)).
+  It declines at once an offer for a record that does not hold the VENDOR role, and a combined product that names a product the case does not hold ([CM-36-006](../vultron-spec/requirements/case-management.md#cm-36-006)).
+  It refuses an offer from a sender that is not an active participant, records nothing and sends no answer ([CM-34-009](../vultron-spec/requirements/case-management.md#cm-34-009)).
+- **Triggering transition:** none — a proposal, decided by the CASE_MANAGER.
+
+{% include-markdown "./_occasions/sections/accept-product-offer.md" %}
+
+- **Protocol role:** the CASE_MANAGER admits the offer, then records its own `Add` of the product as an entry after the offer's ([CM-34-005](../vultron-spec/requirements/case-management.md#cm-34-005)).
+  The offerer and every other participant learn of the new product from that entry.
+- **On receipt:** the offerer records the answer and changes nothing else.
+- **Triggering transition:** none — the case's content changes through the CASE_MANAGER's entry.
+
+{% include-markdown "./_occasions/sections/reject-product-offer.md" %}
+
+- **Protocol role:** the CASE_MANAGER declines the offer and leaves the case unchanged ([CM-34-006](../vultron-spec/requirements/case-management.md#cm-34-006)).
+- **On receipt:** the offerer records the answer and changes nothing else.
+- **Triggering transition:** none.
+
+{% include-markdown "./_occasions/sections/offer-product-update.md" %}
+
+- **Protocol role:** a participant proposes a change to a product a vendor's record holds, such as a new package URL, by offering the act itself: an `Update` carrying the product's id, its name and only the other fields it changes, with the case as the `Offer`'s `target` ([CM-36-005](../vultron-spec/requirements/case-management.md#cm-36-005)).
+  It is addressed to the CASE_MANAGER alone, and the sender changes nothing on its own replica.
+- **On receipt:** the CASE_MANAGER records the offer, then admits or declines it, and answers either way ([CM-34-004](../vultron-spec/requirements/case-management.md#cm-34-004)).
+  It declines an update of a product the case does not hold at once ([CM-36-006](../vultron-spec/requirements/case-management.md#cm-36-006)).
+  An admitted update replaces each single-valued field it supplies and merges the identification helpers, keeping each held entry of a helper list ([CM-36-007](../vultron-spec/requirements/case-management.md#cm-36-007)).
+  It refuses an update from a sender that is not an active participant, records nothing and sends no answer ([CM-34-009](../vultron-spec/requirements/case-management.md#cm-34-009)).
+- **Triggering transition:** none — a proposal, decided by the CASE_MANAGER.
+
+{% include-markdown "./_occasions/sections/accept-product-update-offer.md" %}
+
+- **Protocol role:** the CASE_MANAGER admits the update, then records its own `Update` of the revised product as an entry after the offer's ([CM-34-005](../vultron-spec/requirements/case-management.md#cm-34-005)).
+  The offerer and every other participant learn of the change from that entry.
+- **On receipt:** the offerer records the answer and changes nothing else.
+- **Triggering transition:** none — the case's content changes through the CASE_MANAGER's entry.
+
+{% include-markdown "./_occasions/sections/reject-product-update-offer.md" %}
+
+- **Protocol role:** the CASE_MANAGER declines the update and leaves the product unchanged ([CM-34-006](../vultron-spec/requirements/case-management.md#cm-34-006)).
 - **On receipt:** the offerer records the answer and changes nothing else.
 - **Triggering transition:** none.
 

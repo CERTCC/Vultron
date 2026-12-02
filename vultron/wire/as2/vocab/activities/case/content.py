@@ -29,8 +29,12 @@ from vultron.wire.as2.vocab.base.objects.activities.transitive import (
     as_Update,
 )
 from vultron.wire.as2.vocab.base.objects.object_types import as_Note
+from vultron.wire.as2.vocab.objects.case_participant import (
+    as_CaseParticipantRef,
+)
 from vultron.wire.as2.vocab.objects.case_reference import as_CaseReference
 from vultron.wire.as2.vocab.objects.case_status import as_CaseStatus
+from vultron.wire.as2.vocab.objects.product import as_Product
 from vultron.wire.as2.vocab.objects.vulnerability_case import (
     as_VulnerabilityCase,
     as_VulnerabilityCaseRef,
@@ -146,6 +150,47 @@ class _UpdateVulnerabilityItemActivity(as_Update):
     """
 
     object_: as_VulnerabilityItem = Field(
+        ..., validation_alias="object", serialization_alias="object"
+    )
+
+
+class _AddProductToParticipantActivity(as_Add):
+    """A product added to its vendor's participant record (CM-36-001).
+
+    The ``Add`` targets the vendor's participant record, which holds the
+    product, and ``context`` names the case.  Two acts take this shape.  A
+    participant's proposed product, carried in full inside its ``Offer`` to
+    the CASE_MANAGER (CM-36-005).  The CASE_MANAGER's own record of a
+    product it admitted, labelled ``add_product_to_participant``
+    (CLP-07-021).  The registry recognizes it, but no received use case
+    handles it (ADR-0140): a participant takes the product from the ledger.
+
+    object_: as_Product
+    target: as_CaseParticipant
+    """
+
+    object_: as_Product = Field(
+        ..., validation_alias="object", serialization_alias="object"
+    )
+    target: as_CaseParticipantRef = None
+
+
+class _UpdateProductActivity(as_Update):
+    """A change to a product a vendor's participant record holds (CM-36-007).
+
+    Two acts take this shape.  A participant's proposed change, carried
+    inside its ``Offer`` to the CASE_MANAGER, carries the product's id, its
+    name and only the other fields it changes (CM-36-005).  The
+    CASE_MANAGER's own record of a change it admitted, labelled
+    ``update_product``, carries the revised product in full (CLP-07-021).
+    ``context`` names the case.  The registry recognizes it, but no received
+    use case handles it (ADR-0140): a participant takes the revised product
+    from the ledger.
+
+    object_: as_Product
+    """
+
+    object_: as_Product = Field(
         ..., validation_alias="object", serialization_alias="object"
     )
 

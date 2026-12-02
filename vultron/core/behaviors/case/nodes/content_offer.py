@@ -433,10 +433,15 @@ class ApplyAdmittedCaseContentNode(
             else replace_listed_item(dl, case, revised)
         )
         if not replaced:
+            what = (
+                "holds product"
+                if isinstance(revised, Product)
+                else "lists vulnerability item"
+            )
             raise VultronInvalidStateTransitionError(
-                f"case '{self.case_id}' no longer holds"
-                f" {type(revised).__name__} '{revised.id_}' that offer"
-                f" '{self.offer_id}' updates (CM-34-008, CM-36-006)"
+                f"case '{self.case_id}' no longer {what} '{revised.id_}'"
+                f" that offer '{self.offer_id}' updates (CM-34-008,"
+                " CM-36-006)"
             )
 
     def _attach_product(

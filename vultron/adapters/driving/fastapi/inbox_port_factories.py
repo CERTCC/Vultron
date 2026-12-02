@@ -337,14 +337,16 @@ def _status_auth_trigger_port_factory(dl: DataLayer) -> dict[str, Any]:
     }
 
 
-# The three content offers a participant sends its CASE_MANAGER (CM-34-001
-# to CM-34-003) share one auto-admit call-out point (CM-34-010), injected
+# The content offers a participant sends its CASE_MANAGER (CM-34-001 to
+# CM-34-003, CM-36-005) share one auto-admit call-out point (CM-34-010), injected
 # as a CaseContentOfferCallOutBundle.  See _content_offer_port_factory.
 _CONTENT_OFFER_SEMANTICS = frozenset(
     {
         MessageSemantics.OFFER_VULNERABILITY_ITEM_TO_CASE,
         MessageSemantics.OFFER_CASE_REFERENCE_TO_CASE,
         MessageSemantics.OFFER_VULNERABILITY_ITEM_UPDATE,
+        MessageSemantics.OFFER_PRODUCT_TO_PARTICIPANT,
+        MessageSemantics.OFFER_PRODUCT_UPDATE,
     }
 )
 

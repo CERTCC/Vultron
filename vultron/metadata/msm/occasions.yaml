@@ -255,6 +255,33 @@ groups:
     notes: Each participant learns of it from the case ledger, so it is addressed to nobody.
     seen_in: []
     example: add_case_reference_to_case
+  - anchor: add-product-to-participant
+    heading: Add product to participant
+    when: the CASE_MANAGER admits a participant's offer of a new product for a vendor
+    send: Add(Product)[target=CaseParticipant]
+    send_to: a participant
+    sent_by: internal to the CASE_MANAGER
+    semantics: add_product_to_participant
+    status: none
+    description: Carries the product in full, with the vendor's participant record as its
+      target and the case as its context. It follows the product offer's entry and its `Accept`.
+    notes: Each participant learns of it from the case ledger, so it is addressed to nobody.
+    seen_in: []
+    example: add_product_to_participant
+  - anchor: update-product
+    heading: Update product
+    when: the CASE_MANAGER admits a participant's update of a product a vendor's participant
+      record holds
+    send: Update(Product)
+    send_to: a participant
+    sent_by: internal to the CASE_MANAGER
+    semantics: update_product
+    status: none
+    description: Carries the revised product in full, with the case as its context. It follows
+      the update offer's entry and its `Accept`.
+    notes: Each participant learns of it from the case ledger, so it is addressed to nobody.
+    seen_in: []
+    example: update_product
   - anchor: offer-vulnerability-item-to-case
     heading: Offer vulnerability item to case
     when: a Participant proposes a new vulnerability item for a case
@@ -380,6 +407,93 @@ groups:
       `summary`. The item is not changed.
     seen_in: []
     example: reject_vulnerability_item_update_offer
+  - anchor: offer-product-to-participant
+    heading: Offer product to participant
+    when: a Participant proposes a new product for a vendor in a case, such as an affected
+      product version
+    send: Offer(Add(Product)[target=CaseParticipant])[target=VulnerabilityCase]
+    send_to: the CASE_MANAGER
+    sent_by: an active participant
+    semantics: offer_product_to_participant
+    status: none
+    description: 'Offers the act itself: an `Add` carrying the new product in full, a CSAF
+      full product name, with the vendor''s participant record as the `Add`''s target and
+      the case as the `Offer`''s target.'
+    notes: 'The CASE_MANAGER records the offer and decides it: it answers with an `Accept`
+      when it admits the offer and a `Reject` when it declines it. An offer from a sender
+      that is not an active participant is refused, with no answer. A product offered for
+      a record that is not a vendor''s, or a combined product that names a product the case
+      does not hold, is declined.'
+    seen_in: []
+    example: offer_product_to_participant
+  - anchor: accept-product-offer
+    heading: Accept product offer
+    when: the CASE_MANAGER admits a participant's product offer
+    send: Accept(Offer(Add(Product)[target=CaseParticipant])[target=VulnerabilityCase])
+    send_to: a participant
+    sent_by: the CASE_MANAGER
+    semantics: accept_product_offer
+    status: none
+    description: Admits the offer, with `inReplyTo` naming it. The product joins the vendor's
+      participant record as the CASE_MANAGER's own `Add` entry, after the offer's entry.
+    seen_in: []
+    example: accept_product_offer
+  - anchor: reject-product-offer
+    heading: Reject product offer
+    when: the CASE_MANAGER declines a participant's product offer
+    send: Reject(Offer(Add(Product)[target=CaseParticipant])[target=VulnerabilityCase])
+    send_to: a participant
+    sent_by: the CASE_MANAGER
+    semantics: reject_product_offer
+    status: none
+    description: Declines the offer, with `inReplyTo` naming it and the reason in `summary`.
+      The case is not changed.
+    seen_in: []
+    example: reject_product_offer
+  - anchor: offer-product-update
+    heading: Offer product update
+    when: a Participant proposes a change to a product a vendor's participant record holds,
+      such as a new package URL
+    send: Offer(Update(Product))[target=VulnerabilityCase]
+    send_to: the CASE_MANAGER
+    sent_by: an active participant
+    semantics: offer_product_update
+    status: none
+    description: 'Offers the act itself: an `Update` carrying the product''s id, its name
+      and only the other fields it changes, with the case as the `Offer`''s target. An admitted
+      update replaces each single-valued field it supplies and keeps each held entry of an
+      identification helper list.'
+    notes: 'The CASE_MANAGER records the offer and decides it: it answers with an `Accept`
+      when it admits the offer and a `Reject` when it declines it. An offer from a sender
+      that is not an active participant is refused, with no answer. An update of a product
+      the case does not hold is declined.'
+    seen_in: []
+    example: offer_product_update
+  - anchor: accept-product-update-offer
+    heading: Accept product update offer
+    when: the CASE_MANAGER admits a participant's product update
+    send: Accept(Offer(Update(Product))[target=VulnerabilityCase])
+    send_to: a participant
+    sent_by: the CASE_MANAGER
+    semantics: accept_product_update_offer
+    status: none
+    description: Admits the update, with `inReplyTo` naming the offer. The revised product
+      reaches the case as the CASE_MANAGER's own `Update` entry, carrying the product in full,
+      after the offer's entry.
+    seen_in: []
+    example: accept_product_update_offer
+  - anchor: reject-product-update-offer
+    heading: Reject product update offer
+    when: the CASE_MANAGER declines a participant's product update
+    send: Reject(Offer(Update(Product))[target=VulnerabilityCase])
+    send_to: a participant
+    sent_by: the CASE_MANAGER
+    semantics: reject_product_update_offer
+    status: none
+    description: Declines the update, with `inReplyTo` naming the offer and the reason in
+      `summary`. The product is not changed.
+    seen_in: []
+    example: reject_product_update_offer
   - anchor: offer-case-participant-role
     heading: Offer case participant role
     when: the Case Owner offers a CVD role on the case to another participant

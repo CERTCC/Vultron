@@ -12780,3 +12780,178 @@ groups:
       A test marked `CM-35-007` asserts a tracking ID's wire form fails to validate as
       a `VulnerabilityItemId`, and a `VulnerabilityItemId`'s wire form fails to
       validate as a tracking ID.
+- id: CM-36
+  title: Products on a Vendor's Participant Record
+  description: >-
+    A vendor's participant record holds its products, so that statements by different
+    participants about one product meet on one object (ADR-0220). A product is a CSAF
+    2.1 full product name in the pinned schema's own structure, and a combined product
+    is a CSAF product path. A participant offers a new product, or a change to a held
+    one, as it offers a vulnerability item (CM-34), and the CASE_MANAGER admits or
+    declines it.
+  specs:
+  - id: CM-36-001
+    priority: MUST
+    kind: protocol
+    statement: >-
+      A product MUST be held on the participant record of its vendor, in a list of
+      products that is empty by default.
+    rationale: >-
+      The vendor is the one participant whose record every statement about its product
+      can find, and a product held elsewhere would need a second field naming its
+      vendor. Holding products only on participant records also keeps a vendor that is
+      not a participant from having products in the case.
+    verification: >-
+      A test marked `CM-36-001` builds a vendor participant record with a product,
+      round-trips it through its wire form, and asserts the product comes back on the
+      record; and asserts a record built without products holds an empty list.
+    adr:
+    - ADR-0220
+    stories:
+    - story_2022_107
+    - story_2022_111
+  - id: CM-36-002
+    priority: MUST
+    kind: protocol
+    statement: >-
+      A participant record that holds a product MUST belong to a participant that holds
+      the VENDOR role.
+    rationale: >-
+      A product is a vendor's statement of what it makes, so a record of a participant
+      that makes nothing in the case has no products to hold.
+    verification: >-
+      A test marked `CM-36-002` builds a participant record that holds a product without
+      the VENDOR role and asserts construction is refused.
+    adr:
+    - ADR-0220
+    stories:
+    - story_2022_107
+    - story_2022_111
+  - id: CM-36-003
+    priority: MUST
+    kind: protocol
+    statement: >-
+      A product MUST be a CSAF 2.1 full product name in the structure of the pinned
+      schema, with CSAF's field names and values: its `name`, its `branches` below its
+      vendor, each with a branch `category` and `name`, and its
+      `product_identification_helper`. Vultron adds only the product's id.
+    rationale: >-
+      CSAF already has a record format for products, and a parallel Vultron format would
+      need a translation table kept in step with it (ADR-0220). CSAF's `product_id`
+      names a product inside one document, so a projection assigns it, and the product's
+      own id is what statements about it point at. The vendor branch is the record's own
+      vendor, so the path does not repeat it.
+    verification: >-
+      A test marked `CM-36-003` builds a product with a branch path and identification
+      helpers and asserts its content, given a `product_id`, validates as the CSAF full
+      product name and branches models generated from the pinned schema; and asserts a
+      branch path holding a `vendor` branch, or a branch with branches of its own, is
+      refused.
+    adr:
+    - ADR-0220
+    - ADR-0225
+    stories:
+    - story_2022_107
+    - story_2022_111
+  - id: CM-36-004
+    priority: MAY
+    kind: protocol
+    statement: >-
+      A product MAY be a combined product, a CSAF product path that names a beginning
+      product and an ordered list of steps, each a CSAF relationship category and the
+      next product. Each product it names is a product the case holds, by its id, and
+      the combined product is held on the record of its beginning product's vendor.
+    rationale: >-
+      CSAF declares a product path when a product is vulnerable only when installed
+      together with another, and its parts may be other vendors' products. A status of
+      the combination says nothing about any part, so the combination is a product of
+      its own, and its beginning product's vendor is the one whose product it extends.
+    verification: >-
+      A test marked `CM-36-004` admits a combined product whose parts are two vendors'
+      held products, and asserts it lands on the beginning product's vendor's record;
+      and asserts a combined product with a beginning product but no step is refused.
+    adr:
+    - ADR-0220
+    stories:
+    - story_2022_107
+    - story_2022_111
+  - id: CM-36-005
+    priority: MUST
+    kind: protocol
+    statement: >-
+      A participant that proposes a new product, or a change to a held product, MUST
+      send the CASE_MANAGER an `Offer` whose `object` is an `Add` of the `Product` with
+      the vendor's participant record as the `Add`'s `target`, or an `Update` of the
+      product, with the case as the `Offer`'s `target`. The CASE_MANAGER answers,
+      admits, declines and refuses it as it does a vulnerability item offer (CM-34-004
+      to CM-34-006, CM-34-009, CM-34-010).
+    rationale: >-
+      A product is a claim about the case until the CASE_MANAGER admits it, as a
+      vulnerability item is (ADR-0187), so one offer flow serves both. Offering the act
+      itself means the change committed on admission is exactly what the offered `Add`
+      or `Update` states.
+    verification: >-
+      A test marked `CM-36-005` runs each product offer trigger and asserts one queued
+      `Offer` addressed to the CASE_MANAGER with the case as its `target`; and delivers
+      each offer to the CASE_MANAGER, admits it, and asserts an `Accept`, then the
+      CASE_MANAGER's own `Add` or `Update` entry after the offer's, and the product on
+      the vendor's record of a replica that applied the entry.
+    relationships:
+    - rel_type: extends
+      spec_id: CM-34-004
+    - rel_type: extends
+      spec_id: CM-34-005
+    - rel_type: extends
+      spec_id: CM-34-006
+    - rel_type: extends
+      spec_id: CM-34-009
+    - rel_type: extends
+      spec_id: CM-34-010
+    adr:
+    - ADR-0220
+    stories:
+    - story_2022_107
+    - story_2022_111
+  - id: CM-36-006
+    priority: MUST
+    kind: protocol
+    statement: >-
+      The CASE_MANAGER MUST decline, changing nothing, a product offer whose target does
+      not hold the VENDOR role, an offered update of a product the case does not hold,
+      and a combined product that names a product the case does not hold.
+    rationale: >-
+      Each would put the case in a state CM-36-001 to CM-36-004 forbid: a product on a
+      record that may not hold one, a product created by a path meant only for changes,
+      or a combination with a part no participant states. The sender is answered, so it
+      does not wait on silence (CM-34-004).
+    verification: >-
+      A test marked `CM-36-006` delivers each of the three offers and asserts a `Reject`
+      and an unchanged case.
+    adr:
+    - ADR-0220
+    stories:
+    - story_2022_107
+    - story_2022_111
+  - id: CM-36-007
+    priority: MUST
+    kind: protocol
+    statement: >-
+      An admitted update of a product MUST replace each single-valued field it supplies
+      and merge its identification helpers, replacing a single helper value and keeping
+      each held entry of a helper list (CM-34-011).
+    rationale: >-
+      A sender may know only some of a product's package URLs or identifiers, so
+      replacing a helper list would erase what it cannot see. A name or branch path is
+      one statement, so a supplied one replaces the held one.
+    verification: >-
+      A test marked `CM-36-007` admits an update that supplies a new name and one new
+      package URL and asserts the product holds the new name and both its held and the
+      new package URLs.
+    relationships:
+    - rel_type: extends
+      spec_id: CM-34-011
+    adr:
+    - ADR-0220
+    stories:
+    - story_2022_107
+    - story_2022_111

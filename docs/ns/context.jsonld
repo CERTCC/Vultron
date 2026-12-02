@@ -15,6 +15,7 @@
       "EmbargoPolicy": "vultron:EmbargoPolicy",
       "ParticipantStatus": "vultron:ParticipantStatus",
       "ProcessingFault": "vultron:ProcessingFault",
+      "Product": "vultron:Product",
       "Redacted": "vultron:Redacted",
       "Refuse": "vultron:Refuse",
       "VulnerabilityCase": "vultron:VulnerabilityCase",
