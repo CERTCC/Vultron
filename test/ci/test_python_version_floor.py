@@ -5,8 +5,9 @@ Implements IMPLTS-01-001, IMPLTS-01-009 and IMPLTS-01-010 from
 
 The floor is declared in ``requires-python`` and read by ruff's
 ``target-version``, pyright's ``pythonVersion``, the CI setup action's default
-interpreter and the Docker base image. When the first three disagree with it, the declared floor is a claim nothing tests: the checks
-accept code for a version CI never runs, or reject syntax the floor supports.
+interpreter and the Docker base image. When the first three disagree with it,
+the declared floor is a claim nothing tests: the checks accept code for a
+version CI never runs, or reject syntax the floor supports.
 This module keeps them on one version, so raising the floor is one change that
 moves them together. The container may run ahead of the floor, never behind it.
 """

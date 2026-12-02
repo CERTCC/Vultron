@@ -766,8 +766,8 @@ _MYPY = re.compile(r"\bmypy", re.IGNORECASE)
 
 #: A pinned exemption set, not a ratchet: each file that names mypy without
 #: running or configuring it here, with why (ARCH-18-005).
-# permanent: the scanner maps any repository's tooling, so its list of known
-# config file names keeps every common type checker's.
+# permanent: ADR-0221 removes mypy from this repository only; the scanner maps
+# any repository's tooling, so its list of known config file names keeps it.
 _MYPY_MENTION_EXEMPTIONS = {
     ".agents/skills/acquire-codebase-knowledge/scripts/scan.py": (
         "a codebase scanner's list of config file names it recognizes in any "
