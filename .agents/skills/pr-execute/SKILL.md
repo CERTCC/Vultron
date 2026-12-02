@@ -582,7 +582,21 @@ Record `final_ci_status: "failing"`. List the unresolved CI failures. Run
 ### Phase 6 — Emit Artifact and Post Comment
 
 1. Build the execute artifact in memory throughout Phases 2–5; write it only now.
-   Write `.claude/pr-{number}-execute.json` per the schema in [REFERENCE.md](REFERENCE.md).
+   Write `.claude/pr-{number}-execute.json` per [REFERENCE.md](REFERENCE.md)
+   § "Execute Artifact Schema", with `execute_comment_url: null`, then check
+   it:
+
+   ```bash
+   PYTHONPATH= uv run execute-artifact check .claude/pr-<number>-execute.json
+   ```
+
+   Exit `1` lists every field that does not match the schema. Fix the artifact
+   and re-run the check until it exits `0`. Do not post the summary of an
+   artifact that fails the check. `pr-verify` runs the same check and treats a
+   failure as `MALFORMED-EXECUTE`. The `results` key is not the triage
+   artifact's `findings`. Each `outcome` is one of the four in § "Outcome
+   Values", and that section's mapping table places a partial fix or a
+   decision to defer.
 2. Render the execute summary comment by filling in the template in
    [REFERENCE.md](REFERENCE.md) § "Execute Comment Format" — copy its lines,
    do not write the summary freehand. It carries the `Suite runs: <N> full,
@@ -591,8 +605,19 @@ Record `final_ci_status: "failing"`. List the unresolved CI failures. Run
    `scripts/velocity.py`: write it exactly, unbolded, numbers before the words,
    with nothing between them. The full count includes `create-pr`'s
    first-push run only when that run happened.
-3. Post comment: `gh pr review <number> --comment --body "<summary>"`
-4. Record `execute_comment_url` in the artifact; re-write the file with the URL.
+3. Write the summary to a file and post it. The script prints the URL of the
+   comment it just posted, and nothing else:
+
+   ```bash
+   url=$(bash .agents/skills/shared/post-pr-comment.sh <number> <summary-file>)
+   ```
+
+   On exit `1` nothing was posted, or `gh` printed no URL for this PR. Leave
+   `execute_comment_url` `null` and say so. Never look the URL up
+   afterwards: a lookup can return an earlier comment, such as triage's.
+4. Record `$url` as `execute_comment_url`, re-write the file, and run
+   `execute-artifact check` again. The check refuses a URL that is not a
+   comment on this PR.
 5. Print artifact path and outcome summary to stdout.
 
 ## User Prompts: The Two Gates and a Decision

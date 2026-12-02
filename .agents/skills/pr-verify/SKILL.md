@@ -52,16 +52,32 @@ comment.
 ### Phase 1 — Load Artifacts
 
 1. Detect PR number (current branch or explicit argument).
-2. Read `.claude/pr-{number}-execute.json`; validate `schema_version == "1.0"`.
+2. Check `.claude/pr-{number}-execute.json` against its schema,
+   `pr-execute/REFERENCE.md` § "Execute Artifact Schema". This skill reads the
+   artifact by that section and does not restate it:
+
+   ```bash
+   PYTHONPATH= uv run execute-artifact check .claude/pr-<number>-execute.json
+   ```
+
+   On exit `1`, flag `MALFORMED-EXECUTE` and quote the fields the check
+   names. The artifact cannot be read, so do not read any value from it.
+   Run Phase 2 with `--check-markers` and Phase 3 with `--integration`,
+   because those are the strict choices. Skip Phase 3b's artifact steps (2
+   and 3) and Phases 4–5, and give the overall verdict `GAPS-FOUND`. The
+   remedy is a re-run of `/pr-execute`, which writes a new artifact. Do not
+   re-derive what the artifact should have said: execute owns that record.
 3. Read `.claude/pr-{number}-triage.json` if present.
 4. **Integrity check**: verify `len(execute.results) == len(triage.findings)`.
    If counts diverge, flag `INCOMPLETE-EXECUTE` and **continue to Phase 2**
    (merge state and CI must still be checked). After Phase 3, skip Phases 4–5
    and go directly to Phase 6 with an overall verdict of `GAPS-FOUND`.
 5. **Merge-state block check**: flag `UNSYNCED-EXECUTE` if
-   `execute.merge_state` is absent, if `merge_state.conflict_free` is not
-   `true`, or if `merge_state.merge_required` is `true` with a null
+   `merge_state.conflict_free` is not `true`, or if
+   `merge_state.merge_required` is `true` with a null
    `sync_commit_ref` (PAD-18-004 called for a merge that never happened).
+   A valid artifact always carries the block (step 2), so the flag is about
+   what execute recorded, never about a missing block.
    `merge_reason: "deferred"` with `merge_required: false` and a null
    `sync_commit_ref` is **not** that: execute found an overlap and, by design,
    left it to the merger's `gh pr update-branch` (PAD-18-019, ADR-0209). Do not
@@ -213,8 +229,8 @@ not stale relative to execute's fix commits (PD-03-013):
 
 1. Read the live PR body (`gh pr view <number> --json body`). A missing `Docs:`
    line or `Docs: pending check-docs-sync` → flag `STALE-DOCS-LINE`.
-2. Read `execute.docs_refresh`. If it is absent → flag `STALE-DOCS-LINE`
-   (execute never checked its fix commits).
+2. Read `execute.docs_refresh`. A valid artifact always carries it (Phase 1
+   step 2). Steps 3 and 4 compare its contents to the PR.
 3. List execute's fix commits: the non-merge commits after the commit triage
    judged (`git log --no-merges <triage.pr_metadata.head_sha>..HEAD`),
    excluding every SHA in `docs_refresh.docs_commit_refs`. With no
@@ -280,8 +296,11 @@ Lighter check:
 3. Assign `CONFIRMED` or `UNRESOLVED`.
 
 For findings with `outcome: deferred-ask`, `halted`, or `skipped`: assign
-`NOTED` — no code check needed, just confirm the issue number is real:
-`gh issue view <issue_number> --json number,state` must return an open issue.
+`NOTED`. No code check is needed. When the result has an `issue_number`,
+confirm the issue is real: `gh issue view <issue_number> --json number,state`
+must return an open issue. A `deferred-ask` always has one. A `deferred-ask`
+with a `commit_ref` is a partial fix: also confirm that commit is on the
+branch, as in Phase 4 step 1.
 
 ### Phase 6 — Render Verdict and Post Comment
 
@@ -292,10 +311,10 @@ For findings with `outcome: deferred-ask`, `halted`, or `skipped`: assign
    | # | Condition | Verdict |
    |---|---|---|
    | 1 | `MERGE-CONFLICT` flagged | `CONFLICTS-FOUND` |
-   | 2 | Any FAIL `UNRESOLVED`/`MISSING-COMMIT`, or `INCOMPLETE-EXECUTE`, `UNVERIFIED-CI-FAILING`, `STALE-DOCS-LINE`, or `MISSING-SPEC-AMENDED` | `GAPS-FOUND` |
+   | 2 | Any FAIL `UNRESOLVED`/`MISSING-COMMIT`, or `MALFORMED-EXECUTE`, `INCOMPLETE-EXECUTE`, `UNVERIFIED-CI-FAILING`, `STALE-DOCS-LINE`, or `MISSING-SPEC-AMENDED` | `GAPS-FOUND` |
    | 3 | `MERGE-STATE-UNKNOWN` flagged | `PENDING-MERGE-CHECK` |
    | 4 | CI still pending | `PENDING-CI` |
-   | 5 | All FAIL findings `CONFIRMED`, CI green, `mergeable == MERGEABLE`, and no `STALE-DOCS-LINE` / `MISSING-SPEC-AMENDED` / `UNSYNCED-EXECUTE` / `BRANCH-BEHIND` / `PR-IS-DRAFT` flag | `READY-TO-MERGE` |
+   | 5 | All FAIL findings `CONFIRMED`, CI green, `mergeable == MERGEABLE`, and no `MALFORMED-EXECUTE` / `STALE-DOCS-LINE` / `MISSING-SPEC-AMENDED` / `UNSYNCED-EXECUTE` / `BRANCH-BEHIND` / `PR-IS-DRAFT` flag | `READY-TO-MERGE` |
    | 6 | Otherwise | `GAPS-FOUND` (name the flag that blocked it) |
 
    `READY-TO-MERGE` requires a live `MERGEABLE`. There is no path to it via
@@ -308,7 +327,12 @@ For findings with `outcome: deferred-ask`, `halted`, or `skipped`: assign
 4. If `deferred-ask` or `halted` items exist: list them explicitly for user decision (a
    `halted` item, an unresolved inversion or an unfinished item, means the PR is
    blocked, not mergeable).
-5. Post comment: `gh pr review <number> --comment --body "<verdict>"`
+5. Write the verdict to a file and post it with the pipeline's posting
+   script, as triage and execute do:
+
+   ```bash
+   bash .agents/skills/shared/post-pr-comment.sh <number> <verdict-file>
+   ```
 
 See [REFERENCE.md](REFERENCE.md) § "Verify Comment Format" for the template.
 

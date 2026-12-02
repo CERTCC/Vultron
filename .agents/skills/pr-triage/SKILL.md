@@ -389,9 +389,18 @@ step 1 assigns.
 2. Write `.claude/pr-{number}-triage.json` per the schema in [REFERENCE.md](REFERENCE.md).
 3. Render a human-readable markdown comment from the finding list (format in
    [REFERENCE.md](REFERENCE.md) § "Triage Comment Format").
-4. Post comment: `gh pr review <number> --comment --body "<report>"`
-5. Record the returned comment URL in the artifact (`triage_comment_url`), then
-   re-write the artifact with the URL filled in.
+4. Write the report to a file and post it. The script prints the URL of the
+   comment it just posted, and nothing else:
+
+   ```bash
+   url=$(bash .agents/skills/shared/post-pr-comment.sh <number> <report-file>)
+   ```
+
+5. Record `$url` in the artifact (`triage_comment_url`), then re-write the
+   artifact with the URL filled in. On exit `1` nothing was posted, or `gh`
+   printed no URL for this PR. Leave `triage_comment_url` `null` and say so.
+   Never look the URL up afterwards. A lookup can return an earlier comment,
+   such as the pre-push one, and nothing shows that it is the wrong one.
 6. Print artifact path and finding count summary to stdout.
 
 ## Artifact Location
