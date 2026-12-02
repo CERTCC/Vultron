@@ -42,14 +42,13 @@ too (ARCH-18-001, ARCH-18-006).
 It also checks every act a ledger commit causes (#6726, ADR-0204,
 CM-24-023): the CASE_MANAGER's own case-file changes, built by the ledger
 records port, its case copies, embargo announcements, cascade terminations
-and full-case Invites.  Each is a later step of a thread, so it names in
-``inReplyTo`` the act it follows (RF-08-005): the received act, or on a
-run with none the act that started the thread, such as a trigger's own act
-or a clock decision's.  So every call of one of those port methods passes
-an ``in_reply_to``.  A helper that takes an ``in_reply_to`` and hands it to
-one of them is read as one of them, so its callers are checked in turn.  A
-site that passes literal ``None`` builds an act that starts a thread, and is
-listed in :data:`_THREAD_STARTER_EXEMPTIONS` with the reason; the RF-08
+and full-case Invites.  Each names its immediate cause in ``inReplyTo``
+(RF-08-005): the act that caused it, received or the CASE_MANAGER's own.
+So every call of one of those port methods passes an ``in_reply_to``.  A
+helper that takes an ``in_reply_to`` and hands it to one of them is read as
+one of them, so its callers are checked in turn.  A
+site that passes literal ``None`` builds an act no other act caused, and is
+listed in :data:`_NO_CAUSE_EXEMPTIONS` with the reason; the RF-08
 responses keep their own ratchet, ``test_response_in_reply_to.py``.
 
 Known gaps: a positional ``attributed_to`` or ``in_reply_to`` is not read;
@@ -320,10 +319,10 @@ _OTHER_COMMIT_CAUSED = frozenset(
 )
 
 #: ``<path>::<Class.function>`` of an emit that passes literal ``None``: an
-#: act that starts a new thread, made by an actor of its own volition, so it
-#: follows no act, with the reason.
-# permanent: RF-08-005 (an act that starts a thread names none)
-_THREAD_STARTER_EXEMPTIONS: dict[str, str] = {
+#: act an actor makes of its own volition, which no other act caused, with
+#: the reason.
+# permanent: RF-08-006 (an act with no cause names none)
+_NO_CAUSE_EXEMPTIONS: dict[str, str] = {
     "vultron/core/behaviors/embargo/nodes/terminate.py"
     "::SendTerminateEmbargoActivityNode._call_factory": (
         "a participant's own ask to end the embargo, made by its trigger"
@@ -488,12 +487,12 @@ def test_every_commit_caused_emit_names_its_cause() -> None:
         "an act a ledger commit causes is built with no in_reply_to"
         f" (ADR-0204, CM-24-023): {sorted(missing)}"
     )
-    assert literal_none == set(_THREAD_STARTER_EXEMPTIONS), (
-        "an act passes no in_reply_to but is not listed as a thread"
-        " starter, or a listed site no longer passes None"
+    assert literal_none == set(_NO_CAUSE_EXEMPTIONS), (
+        "an act passes no in_reply_to but is not listed as an act with"
+        " no cause, or a listed site no longer passes None"
         " (RF-08-005, ARCH-18-006):\n"
-        f"  not listed: {sorted(literal_none - set(_THREAD_STARTER_EXEMPTIONS))}\n"
-        f"  stale: {sorted(set(_THREAD_STARTER_EXEMPTIONS) - literal_none)}"
+        f"  not listed: {sorted(literal_none - set(_NO_CAUSE_EXEMPTIONS))}\n"
+        f"  stale: {sorted(set(_NO_CAUSE_EXEMPTIONS) - literal_none)}"
     )
 
 

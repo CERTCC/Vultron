@@ -8600,18 +8600,19 @@ groups:
     priority: MUST
     kind: project
     statement: >-
-      Every node in this codebase that builds a later step of a thread (RF-08-005)
-      MUST pass as its `in_reply_to` the act it follows: the received activity
-      read from the `/activity` run key, or on a run with none the act that
-      started the executing actor's thread in that run, both read through
-      `ReceivedRequestInputMixin._thread_parent_id`, or an id the node holds for
-      the act it follows; it passes `None` only for an act that starts a thread
-      (RF-08-006). A clock decision runs with `/activity` hidden and in a thread
-      of its own.
+      Every node in this codebase that builds an act another act caused (RF-08-005)
+      MUST pass as its `in_reply_to` that act's immediate cause: an id the node
+      holds for it, or, through `ReceivedRequestInputMixin._followed_act_id`, the
+      act an earlier node of the run committed and declared as the cause of the
+      nodes after it (`run_cause.declare_cause`), else the received activity read
+      from the `/activity` run key; it passes `None` only for an act no other act
+      caused (RF-08-006). No act becomes a cause by being committed first. A clock
+      decision runs with `/activity` hidden and a cause record of its own.
     rationale: >-
-      The received activity is on every received run (BT-05-003), and a run's
-      first commit starts the thread of a run with none, so the act a step follows
-      comes from one place, with no per-act parameter (BTND-01-009). A clock
+      A node that commits an act knows that act, so it either names it in the
+      follow-ons it builds or declares it for the nodes after it; the received
+      activity is on every received run (BT-05-003). The cause thus comes from
+      the node that made it, with no per-act parameter (BTND-01-009). A clock
       decision follows the deadline, so its stage hides the key. This is not the
       delegation's `in_reply_to`, which CM-24-021 withholds from a self-asked act
       (ADR-0204).
@@ -8619,8 +8620,8 @@ groups:
       `test_every_commit_caused_emit_names_its_cause` in
       `test/architecture/test_delegated_act_names_request.py` asserts no core call
       of a commit-caused port method, or of a helper that forwards its cause to one,
-      omits `in_reply_to`, and that each literal `None` is a listed thread
-      starter; `test_the_scan_finds_the_known_commit_caused_emits` is its
+      omits `in_reply_to`, and that each literal `None` is a listed act with no
+      cause; `test_the_scan_finds_the_known_commit_caused_emits` is its
       positive control, and `test_every_received_request_reader_maps_the_run_key`
       asserts every reader maps `/activity`.
     relationships:

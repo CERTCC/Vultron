@@ -50,6 +50,7 @@ from vultron.core.behaviors.helpers import (
 )
 from vultron.core.behaviors.helpers.emit import _EmitSingleActivityBase
 from vultron.core.behaviors.received_request import ReceivedRequestInputMixin
+from vultron.core.behaviors.run_cause import declare_cause
 from vultron.core.behaviors.state_write_capable import StateWriteCapable
 from vultron.core.behaviors.sync.commit_tree import commit_emitted_activity
 from vultron.core.models.activity_ids import derived_activity_id
@@ -196,6 +197,10 @@ class _AnswerCaseContentOfferNode(
             activity_blob=activity_blob,
             semantic_type=self._semantic_type(),
         )
+        if self._ACCEPTS:
+            # The admitted change follows the Accept, so it names it as its
+            # immediate cause (RF-08-005).
+            declare_cause(self.actor_id, activity_id)
 
     def _on_success(self, activity_id: str, activity_blob: str) -> None:
         offer = self._offer()
@@ -315,7 +320,7 @@ class ApplyAdmittedCaseContentNode(
                 self.case_id,
                 self.actor_id,
                 self.offer_id,
-                in_reply_to=self._thread_parent_id(),
+                in_reply_to=self._followed_act_id(),
                 at=at,
             )
         elif isinstance(record, CaseReference):
@@ -323,7 +328,7 @@ class ApplyAdmittedCaseContentNode(
                 record,
                 self.case_id,
                 self.actor_id,
-                in_reply_to=self._thread_parent_id(),
+                in_reply_to=self._followed_act_id(),
                 at=at,
             )
         else:
@@ -331,7 +336,7 @@ class ApplyAdmittedCaseContentNode(
                 record,
                 self.case_id,
                 self.actor_id,
-                in_reply_to=self._thread_parent_id(),
+                in_reply_to=self._followed_act_id(),
                 at=at,
             )
         activity_id, blob = built

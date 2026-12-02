@@ -169,8 +169,8 @@ class RecordManagerEmbargoConsentNode(
     ``Update(EmbargoConsent)`` entry before it is written, and written by
     copying the entry (ADR-0124, CLP-07-013); every replica copies it from
     the same entry.  *cause_id* is the proposal the manager answers, which
-    the entry's id derives from.  The entry names the act it follows in its
-    thread in ``inReplyTo`` (RF-08-005, CM-24-023).
+    the entry's id derives from, and which it names in ``inReplyTo``: the
+    consent answers it (RF-08-005, CM-24-023).
     """
 
     def __init__(
@@ -212,7 +212,8 @@ class RecordManagerEmbargoConsentNode(
             trigger_activity=self._require_trigger_activity_port(),
             actor_id=actor_id,
             cause_id=self._cause_id,
-            in_reply_to=self._thread_parent_id(),
+            # Consenting answers the proposal: the row names it (RF-08-005).
+            in_reply_to=self._cause_id,
             at=self._require_act_instant(),
         )
         self.feedback_message = (

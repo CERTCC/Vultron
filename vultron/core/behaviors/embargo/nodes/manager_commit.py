@@ -62,7 +62,6 @@ from vultron.core.behaviors.embargo.proposal_index import (
 from vultron.core.behaviors.helpers import (
     DataLayerActionWithPorts,
 )
-from vultron.core.behaviors.received_request import ReceivedRequestInputMixin
 from vultron.core.behaviors.state_write_capable import StateWriteCapable
 from vultron.core.models.embargo_apply import ConsentRowChange
 from vultron.core.models.embargo_event import EmbargoEvent
@@ -195,7 +194,7 @@ class CommitEmbargoProposalNode(CommitEmbargoDecisionNode):
 
 
 class CommitOwnConsentDecisionNode(
-    ReceivedRequestInputMixin, DataLayerActionWithPorts, StateWriteCapable
+    DataLayerActionWithPorts, StateWriteCapable
 ):
     """Commit the CASE_MANAGER's own consent change as its row's entry alone.
 
@@ -211,8 +210,8 @@ class CommitOwnConsentDecisionNode(
     in ``decision_from[EMBARGO_DECISION_KEY]``; the row its act states is
     committed first, then any other row it changes, and only then applied by
     copying (ADR-0124, CLP-07-013), in one transaction (ADR-0146).  The
-    act's own row starts its thread, so it names nothing in ``inReplyTo``;
-    each row after it names the act it follows (RF-08-005).  The
+    act's own row answers the proposal, so it names the proposal's act in
+    ``inReplyTo``; each row after it names that row (RF-08-005).  The
     snapshot of the first ``Update`` is written to ``captured["activity"]``
     when *captured* is given, so the trigger reports the activity it
     committed (TRIG-04-001).  A missing decision, or one whose act carries a
@@ -252,18 +251,28 @@ class CommitOwnConsentDecisionNode(
             )
         return decision.rows
 
+    def _proposal_id(self) -> str | None:
+        """The proposal the consent answers: its indexed act (EP-09-001)."""
+        case, failure = self._require_case(self._case_id)
+        if failure is not None:
+            return None
+        return case.pending_embargo_proposal_index.get(self._embargo_id)
+
     def _row_entry(
         self,
         change: ConsentRowChange,
-        on_commit: Callable[[dict[str, Any]], None],
+        committed: list[dict[str, Any]],
+        answers: str | None,
     ) -> PlannedEmbargoEntry:
-        """The entry of one row, naming what precedes it when it commits.
+        """The entry of one row, naming its immediate cause when it commits.
 
-        Read at commit time: the act's own row starts the thread and names
-        nothing, and each row after it names that row (RF-08-005).
+        The act's own row answers the proposal, so names *answers*; each row
+        after it follows that row, so names it (RF-08-005).  Read at commit
+        time, since the own row's id is known only once it commits.
         """
 
         def _commit() -> Any:
+            cause = committed[0].get("id") if committed else answers
             planned = consent_row_entry(
                 datalayer=cast(CaseOutboxPersistence, self.datalayer),
                 trigger_activity=self._require_trigger_activity_port(),
@@ -271,8 +280,8 @@ class CommitOwnConsentDecisionNode(
                 case_id=self._case_id,
                 change=change,
                 cause_id=f"own-consent:{self._embargo_id}",
-                in_reply_to=self._thread_parent_id(),
-                on_commit=on_commit,
+                in_reply_to=cause if isinstance(cause, str) else None,
+                on_commit=committed.append,
                 at=self._require_act_instant(),
             )
             assert planned.commit is not None  # a row's entry always commits
@@ -284,11 +293,12 @@ class CommitOwnConsentDecisionNode(
         if (f := self._require_datalayer_and_actor()) is not None:
             return f
         rows = self._rows()
+        answers = self._proposal_id()
         committed: list[dict[str, Any]] = []
         commit_and_apply_embargo_entries(
             cast(CaseOutboxPersistence, self.datalayer),
             self._case_id,
-            [self._row_entry(row, committed.append) for row in rows],
+            [self._row_entry(row, committed, answers) for row in rows],
         )
         if self._captured is not None and committed:
             self._captured["activity"] = committed[0]

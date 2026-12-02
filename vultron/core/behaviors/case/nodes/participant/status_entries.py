@@ -319,7 +319,7 @@ class CommitParticipantStatusEntriesNode(
                 participant=participant,
                 case_id=self._case_id,
                 actor=self.actor_id,
-                in_reply_to=self._thread_parent_id(),
+                in_reply_to=self._followed_act_id(),
                 at=self._require_act_instant(),
             )
         )

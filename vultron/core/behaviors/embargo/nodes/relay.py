@@ -445,7 +445,7 @@ class RelayEmbargoInviteToEachNode(
         PEC ``INVITE`` on *recipient_id*'s row where legal, with the Invite's
         deadline (CM-18-003, CM-28-013), decided on a staged store.  The
         Invite *cause_id* commits first (*send_and_commit*), then the row's
-        ``Update(EmbargoConsent)``, naming the act its thread follows
+        ``Update(EmbargoConsent)``, naming that Invite, its immediate cause
         (RF-08-005), then the row is copied in (ADR-0124, CLP-07-013).
         Where INVITE does not apply, no row entry follows the Invite.
         """
@@ -471,7 +471,7 @@ class RelayEmbargoInviteToEachNode(
                 trigger_activity=self.trigger_activity_factory,
                 actor_id=self.actor_id,
                 cause_id=cause_id,
-                in_reply_to=self._thread_parent_id(),
+                in_reply_to=cause_id,  # the row follows the Invite
                 act_commit=send_and_commit,
                 at=self._require_act_instant(),
             )

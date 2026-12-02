@@ -12,17 +12,17 @@
 #  ("Third Party Software"). See LICENSE.md for more details.
 #  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
-"""The CASE_MANAGER's own consent: its row starts the thread (RF-08-005).
+"""The CASE_MANAGER's own consent answers the proposal (RF-08-005).
 
-The act's own row names nothing; each row after it names that row, read
-when it commits, since the thread starts with the first row's commit.
+The act's own row names the proposal it consents to; each row the consent
+changes after it is caused by that row, so names it.
 """
 
-from collections.abc import Callable, Iterator, Sequence
+from collections.abc import Sequence
 from datetime import UTC, datetime
+from types import SimpleNamespace
 from typing import Any
 
-import py_trees
 import pytest
 from py_trees.common import Status
 
@@ -35,38 +35,26 @@ from vultron.core.behaviors.embargo.nodes import manager_commit
 from vultron.core.behaviors.embargo.nodes.manager_commit import (
     CommitOwnConsentDecisionNode,
 )
-from vultron.core.behaviors.run_thread import (
-    RUN_THREAD_KEY,
-    RunThread,
-    note_committed_act,
-)
 
 _MANAGER = "https://example.org/actors/manager"
-
-
-@pytest.fixture
-def run_thread() -> Iterator[RunThread]:
-    storage = py_trees.blackboard.Blackboard.storage
-    thread = RunThread()
-    storage[RUN_THREAD_KEY] = storage[f"/{RUN_THREAD_KEY}"] = thread
-    yield thread
-    for key in (RUN_THREAD_KEY, f"/{RUN_THREAD_KEY}"):
-        storage.pop(key, None)
+_EMBARGO = "urn:embargo"
+_PROPOSAL = "urn:proposal-invite"
 
 
 @pytest.mark.spec("RF-08-005")
-@pytest.mark.spec("RF-08-006")
-def test_the_own_row_starts_the_thread_and_later_rows_name_it(
-    monkeypatch: pytest.MonkeyPatch, run_thread: RunThread
+def test_the_own_row_names_the_proposal_and_later_rows_name_it(
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     named: list[tuple[object, str | None]] = []
 
-    def _entry(*, change: object, in_reply_to: str | None, **_: Any):
+    def _entry(
+        *, change: object, in_reply_to: str | None, on_commit: Any, **_: Any
+    ) -> PlannedEmbargoEntry:
         def _commit() -> dict[str, Any]:
-            act = f"urn:row:{change}"
             named.append((change, in_reply_to))
-            note_committed_act(_MANAGER, act)
-            return {"id": act}
+            snapshot = {"id": f"urn:row:{change}"}
+            on_commit(snapshot)
+            return snapshot
 
         return PlannedEmbargoEntry(change=None, commit=_commit)
 
@@ -90,16 +78,19 @@ def test_the_own_row_starts_the_thread_and_later_rows_name_it(
     }
     node = CommitOwnConsentDecisionNode(
         case_id="urn:case",
-        embargo_id="urn:embargo",
+        embargo_id=_EMBARGO,
         decision_from=decision_from,
     )
+    case = SimpleNamespace(
+        pending_embargo_proposal_index={_EMBARGO: _PROPOSAL}
+    )
     node.datalayer = object()  # type: ignore[assignment]
+    monkeypatch.setattr(node, "_require_case", lambda _id: (case, None))
     node.actor_id = _MANAGER
-    port: Callable[[], object] = object
-    monkeypatch.setattr(node, "_require_trigger_activity_port", port)
+    monkeypatch.setattr(node, "_require_trigger_activity_port", object)
     monkeypatch.setattr(
         node, "_require_act_instant", lambda: datetime(2026, 1, 1, tzinfo=UTC)
     )
 
     assert node.update() == Status.SUCCESS
-    assert named == [("own", None), ("other", "urn:row:own")]
+    assert named == [("own", _PROPOSAL), ("other", "urn:row:own")]

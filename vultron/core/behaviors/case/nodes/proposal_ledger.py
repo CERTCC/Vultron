@@ -43,6 +43,7 @@ from vultron.core.behaviors.case.nodes.creation_records import (
 from vultron.core.behaviors.case.offer_provenance import offer_for_report_or
 from vultron.core.behaviors.helpers import DataLayerActionWithPorts
 from vultron.core.behaviors.received_request import ReceivedRequestInputMixin
+from vultron.core.behaviors.run_cause import declare_cause
 from vultron.core.behaviors.sync.commit_tree import (
     create_commit_log_entry_tree,
 )
@@ -107,13 +108,9 @@ class CommitNativeLedgerEntriesNode(
 
     Reads ``case_id`` from the blackboard, and ``create_case_activity_id``,
     the id of the ``Create(VulnerabilityCase)`` the creation built: that
-    activity is the genesis entry, delivered and ledgered (CLP-07-011).
-
-    Each entry after the genesis names, in ``inReplyTo``, the act it follows
-    (RF-08-005, ADR-0204): the received ``Create(CaseProposal)`` on the
-    proposal path, and on the trigger path the genesis
-    ``Create(VulnerabilityCase)``, which starts the run's thread.
-    A report's entry names the report's Offer instead (CP-01-007).
+    activity is the genesis entry, delivered and ledgered (CLP-07-011).  Each
+    later entry, and each later node, names its immediate cause, that
+    ``Create``, in ``inReplyTo``; a report's, its Offer (RF-08-005).
     """
 
     def __init__(
@@ -146,6 +143,7 @@ class CommitNativeLedgerEntriesNode(
 
     def initialise(self) -> None:
         super().initialise()
+        self._genesis_id: str | None = None  # the Create the records name
         self._case_id_bb = None
         self._create_activity_id_bb = None
         try:
@@ -197,7 +195,7 @@ class CommitNativeLedgerEntriesNode(
                     embargo=embargo,
                     case_id=case_id,
                     actor=self.actor_id,
-                    in_reply_to=self._thread_parent_id(),
+                    in_reply_to=self._genesis_id,
                     at=self._require_act_instant(),
                 ),
             )
@@ -349,7 +347,7 @@ class CommitNativeLedgerEntriesNode(
                     participant=created,
                     case_id=case_id,
                     actor=self.actor_id,
-                    in_reply_to=self._thread_parent_id(),
+                    in_reply_to=self._genesis_id,
                     at=self._require_act_instant(),
                 ),
             )
@@ -363,7 +361,7 @@ class CommitNativeLedgerEntriesNode(
                         participant=participant,
                         case_id=case_id,
                         actor=self.actor_id,
-                        in_reply_to=self._thread_parent_id(),
+                        in_reply_to=self._genesis_id,
                         at=self._require_act_instant(),
                     ),
                 )
@@ -392,7 +390,7 @@ class CommitNativeLedgerEntriesNode(
                 status=status,
                 case_id=case_id,
                 actor=actor,
-                in_reply_to=self._thread_parent_id(),
+                in_reply_to=self._genesis_id,
                 at=self._require_act_instant(),
             )
             self._commit_one(
@@ -444,6 +442,11 @@ class CommitNativeLedgerEntriesNode(
             self._commit_genesis(case_id)
         except _EntryNotCommitted as exc:
             return self._genesis_failed(case, str(exc))
+        self._genesis_id = (
+            self._create_activity_id_bb or self._followed_act_id()
+        )
+        if self._genesis_id is not None:
+            declare_cause(self.actor_id, self._genesis_id)
 
         failed: str | None = None
         try:
@@ -459,7 +462,7 @@ class CommitNativeLedgerEntriesNode(
                 case,
                 self.actor_id,
                 self._require_act_instant(),
-                in_reply_to=self._thread_parent_id(),
+                in_reply_to=self._genesis_id,
             ):
                 self._commit_one(case_id, object_id, semantic_type, activity)
             # 4. per record: add_case_participant_to_case, then its later

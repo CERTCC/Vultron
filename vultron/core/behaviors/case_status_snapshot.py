@@ -390,7 +390,7 @@ class EmitCaseStatusUpdateNode(
                 status=new_status,
                 case_id=self.case_id,
                 actor=self.actor_id,
-                in_reply_to=self._thread_parent_id(),
+                in_reply_to=self._followed_act_id(),
                 at=self._require_act_instant(),
             )
         )

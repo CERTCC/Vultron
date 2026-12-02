@@ -2128,12 +2128,11 @@ class TestADR0041LedgerEntries:
 
     @pytest.mark.spec("RF-08-005")
     @pytest.mark.spec("CM-24-023")
-    def test_each_creation_record_names_the_received_proposal(
-        self, make_payload
-    ):
-        """The records the received proposal causes name it (ADR-0204); the genesis
-        ``Create`` is the act itself, and a report's ``Add`` names the
-        report's Offer instead (CP-01-007)."""
+    def test_each_creation_record_names_the_create(self, make_payload):
+        """The case's ``Create`` causes every opening record, so each names it,
+        its immediate cause, not the proposal that caused the ``Create``
+        (RF-08-005, ADR-0204); a report's ``Add`` names the report's Offer
+        instead (CP-01-007)."""
         from test.support.ledger import ledger_entries
         from vultron.core.use_cases.received.case_proposal import (
             CreateCaseProposalReceivedUseCase,
@@ -2153,17 +2152,19 @@ class TestADR0041LedgerEntries:
         )
         (case,) = dl.list_objects("VulnerabilityCase")
 
+        entries = ledger_entries(dl, case.id_)
+        (genesis,) = [e for e in entries if e.semantic_type == "create_case"]
         named = {
             e.semantic_type: e.payload_snapshot.get("inReplyTo")
-            for e in ledger_entries(dl, case.id_)
+            for e in entries
             if e.semantic_type not in ("create_case", "add_report_to_case")
         }
         assert {
             "add_case_participant_to_case",
             "add_case_status_to_case",
         } <= set(named)
-        # The received act is the proposer's Create(CaseProposal).
-        assert set(named.values()) == {event.activity_id}
+        assert set(named.values()) == {genesis.payload_snapshot["id"]}
+        assert genesis.payload_snapshot["id"] != event.activity_id
 
     def test_create_case_ledger_entry_present(self, make_payload):
         from vultron.core.models.case import VulnerabilityCase

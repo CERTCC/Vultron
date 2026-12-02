@@ -158,7 +158,7 @@ class CommitAndApplyEmbargoTerminationNode(
             # The received act whose adoption ended the embargo, else the act
             # that started the run's thread; none when this act starts it, as
             # a clock decision's does (RF-08-005).
-            in_reply_to=self._thread_parent_id(),
+            in_reply_to=self._followed_act_id(),
             at=self._require_act_instant(),
         )
 

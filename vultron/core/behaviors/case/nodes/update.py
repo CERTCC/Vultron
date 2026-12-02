@@ -119,7 +119,7 @@ class BroadcastCaseUpdateNode(
                 self.actor_id,
                 self.trigger_activity_factory,
                 excluded_actor_ids=self.excluded_actor_ids,
-                in_reply_to=self._thread_parent_id(),
+                in_reply_to=self._followed_act_id(),
                 at=self._require_act_instant(),
             )
         except VultronError as exc:

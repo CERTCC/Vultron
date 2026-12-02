@@ -872,8 +872,8 @@ to `Add` with one.
 for both seating paths (stub Invite, case creation). The replica's
 `ApplyAddCaseParticipantToCaseFromLedgerNode` reads the case from the entry's `target`
 and fails an entry whose `target` names no case or another case. Like every
-later step of a thread it names, in `inReplyTo`, the act it follows: the received act,
-or on the Owner's own trigger the act that started the run (RF-08-005, ADR-0204).
+act another act caused it names, in `inReplyTo`, its immediate cause: the received
+act, or on the Owner's own trigger the Owner's own stub Invite (RF-08-005, ADR-0204).
 
 ---
 

@@ -288,7 +288,7 @@ class ReseedPeerNode(
                     actor_id=self.actor_id,
                     case_id=self.case_id,
                     peer_id=self.peer_id,
-                    in_reply_to=self._thread_parent_id(),
+                    in_reply_to=self._followed_act_id(),
                     at=self._require_act_instant(),
                 )
                 self._emit_through_seam(activity_id, "")

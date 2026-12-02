@@ -379,7 +379,7 @@ class SendAnnounceEmbargoEventNode(
             actor=actor_id,
             to=self._recipients,
             # The received Remove it announces (ADR-0204, CM-24-023).
-            in_reply_to=self._thread_parent_id(),
+            in_reply_to=self._followed_act_id(),
             at=self._require_act_instant(),
         )
 

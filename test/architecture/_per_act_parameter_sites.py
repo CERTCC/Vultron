@@ -765,7 +765,7 @@ KNOWN_PER_ACT_PARAMETERS: Mapping[str, int] = MappingProxyType(
         "vultron/core/behaviors/sync/nodes/reseed.py::announce_case_to_peer::actor_id": 6583,
         "vultron/core/behaviors/sync/nodes/reseed.py::announce_case_to_peer::case_id": 6583,
         "vultron/core/behaviors/sync/nodes/reseed.py::announce_case_to_peer::peer_id": 6583,
-        # #6726: the act the step follows (RF-08-005); as #6464's
+        # #6726: the act's immediate cause (RF-08-005); as #6464's
         #   request_id, a tick-time value helper with no key to read
         "vultron/core/behaviors/sync/nodes/reseed.py::announce_case_to_peer::in_reply_to": 6583,
         "vultron/core/behaviors/sync/nodes/reseed.py::record_reseed::case_id": 6583,
@@ -791,7 +791,7 @@ KNOWN_PER_ACT_PARAMETERS: Mapping[str, int] = MappingProxyType(
         "vultron/core/behaviors/case/nodes/case_participant_received.py::case_manager_admits_removal_guard::case_id": 6585,
         "vultron/core/behaviors/case/nodes/conditions.py::activity_case_id::activity": 6585,
         "vultron/core/behaviors/case/nodes/creation_records.py::genesis_record::case_id": 6585,
-        # #6726: the act the step follows (RF-08-005); as #6464's
+        # #6726: the act's immediate cause (RF-08-005); as #6464's
         #   request_id, a tick-time value helper with no key to read
         "vultron/core/behaviors/case/nodes/creation_records.py::creation_contents::in_reply_to": 6585,
         "vultron/core/behaviors/case/nodes/creation_records.py::genesis_record::create_activity_id": 6585,
@@ -808,7 +808,7 @@ KNOWN_PER_ACT_PARAMETERS: Mapping[str, int] = MappingProxyType(
         "vultron/core/behaviors/case/nodes/invite_actor_emit.py::commit_stub_invite::case_id": 6585,
         "vultron/core/behaviors/case/nodes/invite_reject_participant.py::_commit_latest_status::actor_id": 6585,
         "vultron/core/behaviors/case/nodes/invite_reject_participant.py::_commit_latest_status::case_id": 6585,
-        # #6726: the act the step follows (RF-08-005); as #6464's
+        # #6726: the act's immediate cause (RF-08-005); as #6464's
         #   request_id, a tick-time value helper with no key to read
         "vultron/core/behaviors/case/nodes/invite_reject_participant.py::_commit_latest_status::in_reply_to": 6585,
         "vultron/core/behaviors/case/nodes/ledger_payload.py::_extract_payload_snapshot::activity": 6585,
@@ -991,7 +991,7 @@ KNOWN_PER_ACT_PARAMETERS: Mapping[str, int] = MappingProxyType(
         "vultron/core/behaviors/case/participant_ledger.py::commit_case_participant_added::case_id": 6586,
         "vultron/core/behaviors/case/participant_ledger.py::commit_participant_status_added::actor_id": 6586,
         "vultron/core/behaviors/case/participant_ledger.py::commit_participant_status_added::case_id": 6586,
-        # #6726: the act the step follows (RF-08-005); as #6464's
+        # #6726: the act's immediate cause (RF-08-005); as #6464's
         #   request_id, a tick-time value helper with no key to read
         "vultron/core/behaviors/case/participant_ledger.py::commit_case_participant_added::in_reply_to": 6586,
         "vultron/core/behaviors/case/participant_ledger.py::commit_participant_status_added::in_reply_to": 6586,
@@ -1044,7 +1044,7 @@ KNOWN_PER_ACT_PARAMETERS: Mapping[str, int] = MappingProxyType(
         "vultron/core/behaviors/case/update_support.py::broadcast_case_update::actor_id": 6586,
         "vultron/core/behaviors/case/update_support.py::broadcast_case_update::case_id": 6586,
         "vultron/core/behaviors/case/update_support.py::broadcast_case_update::excluded_actor_ids": 6586,
-        # #6726: the act the step follows (RF-08-005); as #6464's
+        # #6726: the act's immediate cause (RF-08-005); as #6464's
         #   request_id, a tick-time value helper with no key to read
         "vultron/core/behaviors/case/update_support.py::broadcast_case_update::in_reply_to": 6586,
         # #6587: Every case trigger-tree factory declares its tree's inputs
@@ -1131,19 +1131,19 @@ KNOWN_PER_ACT_PARAMETERS: Mapping[str, int] = MappingProxyType(
         "vultron/core/behaviors/embargo/copy_commit.py::consent_row_entry::actor_id": 6588,
         "vultron/core/behaviors/embargo/copy_commit.py::consent_row_entry::case_id": 6588,
         "vultron/core/behaviors/embargo/copy_commit.py::consent_row_entry::cause_id": 6588,
-        # #6726: the act the step follows (RF-08-005); as #6464's
+        # #6726: the act's immediate cause (RF-08-005); as #6464's
         #   request_id, a tick-time value helper with no key to read
         "vultron/core/behaviors/embargo/copy_commit.py::consent_row_entry::in_reply_to": 6588,
         "vultron/core/behaviors/embargo/decided_entries.py::_answer_out_of::case_id": 6588,
         "vultron/core/behaviors/embargo/decided_entries.py::commit_and_apply_decision::actor_id": 6588,
         "vultron/core/behaviors/embargo/decided_entries.py::commit_and_apply_decision::cause_id": 6588,
-        # #6726: the act the step follows (RF-08-005); as #6464's
+        # #6726: the act's immediate cause (RF-08-005); as #6464's
         #   request_id, a tick-time value helper with no key to read
         "vultron/core/behaviors/embargo/decided_entries.py::commit_and_apply_decision::in_reply_to": 6588,
         "vultron/core/behaviors/embargo/decided_entries.py::decide_commit_and_apply::actor_id": 6588,
         "vultron/core/behaviors/embargo/decided_entries.py::decide_commit_and_apply::case_id": 6588,
         "vultron/core/behaviors/embargo/decided_entries.py::decide_commit_and_apply::cause_id": 6588,
-        # #6726: the act the step follows (RF-08-005); as #6464's
+        # #6726: the act's immediate cause (RF-08-005); as #6464's
         #   request_id, a tick-time value helper with no key to read
         "vultron/core/behaviors/embargo/decided_entries.py::decide_commit_and_apply::in_reply_to": 6588,
         "vultron/core/behaviors/embargo/decided_entries.py::decide_embargo_act::case_id": 6588,

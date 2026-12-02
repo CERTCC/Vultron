@@ -330,7 +330,7 @@ class _TransferCaseOwnershipNode(
         """
         actor_id = cast(str, self.actor_id)
         cause_id = self._cause_id()
-        in_reply_to = self._thread_parent_id()
+        in_reply_to = self._followed_act_id()
         for participant in participants:
             self._commit(
                 UPDATE_CASE_PARTICIPANT_SEMANTIC_TYPE,

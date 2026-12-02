@@ -49,9 +49,9 @@ from vultron.core.behaviors.blackboard_scope import (
     snapshot_keys,
 )
 from vultron.core.behaviors.call_out.guard import call_out_written_keys
-from vultron.core.behaviors.run_thread import (
-    RUN_THREAD_KEY,
-    place_run_thread,
+from vultron.core.behaviors.run_cause import (
+    RUN_CAUSE_KEY,
+    place_run_cause,
 )
 from vultron.core.ports.case_persistence import CasePersistence
 from vultron.errors import (
@@ -481,7 +481,7 @@ class BTBridge(_BridgeSetup, _BridgeExecution):
                 "activity",
                 # The run's thread (RF-08-005): placed by the outermost run,
                 # inherited by every nested one, so it ends with the act.
-                RUN_THREAD_KEY,
+                RUN_CAUSE_KEY,
                 *context_data.keys(),
                 *call_out_written_keys(tree),
             ]
@@ -506,7 +506,7 @@ class BTBridge(_BridgeSetup, _BridgeExecution):
                 # (CONCERN-3019).
                 try:
                     self._place_act_instant(at)
-                    place_run_thread()
+                    place_run_cause()
                     bt = self.setup_tree(
                         tree, actor_id, activity, **context_data
                     )

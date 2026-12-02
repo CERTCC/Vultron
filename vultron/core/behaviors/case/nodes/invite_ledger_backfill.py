@@ -173,7 +173,7 @@ class EmitAnnounceCaseToInviteeNode(
                 actor=self.actor_id,
                 context_id=self.case_id,
                 to=[self.invitee_id],
-                in_reply_to=self._thread_parent_id(),
+                in_reply_to=self._followed_act_id(),
                 at=self._require_act_instant(),
             )
             # Route through the shared emit seam (OX-14-001, ASK-04-008).

@@ -151,13 +151,11 @@ The acknowledgment above runs from a replica to the CASE_MANAGER.
 The sender of an act learns the other way that its act committed: from the `Add(CaseLedgerEntry)` that commits it, which names the act in `inReplyTo` ([MSM-05-009](../vultron-spec/requirements/messages.md#msm-05-009), [ADR-0204](../../adr/0204-the-case-ledger-and-status-histories-are-named-ordered-collections.md)).
 The sender is an active participant, so it receives that `Add` like every other participant, and no separate acknowledgment message is sent.
 A refused act gets the [refusal notice](#refusal-notice) instead.
-The `Add` lists nothing in `result`: acts thread as the messages of an email thread do (RF-08-005).
-An act an actor makes of its own volition starts a new thread and carries no `inReplyTo`.
-Every later step of the same process names the act it follows in `inReplyTo`, whether or not anything was received.
-So an act that a commit causes names the received activity the CASE_MANAGER committed.
+The `Add` lists nothing in `result`: every act names the act that caused it, its immediate cause, in `inReplyTo` (RF-08-005).
+If B and C are each caused by A, each names A; if C is caused by B, which A caused, C names B and B names A.
+An act an actor makes of its own volition has no cause and carries no `inReplyTo` (RF-08-006).
 Examples are the seating `Add(CaseParticipant)`, a status `Add`, a case-status snapshot, a consent row, the `Announce(VulnerabilityCase)` that seeds a joiner and the full-case Invite that follows the joiner's `Accept`.
-On the CASE_MANAGER's own trigger or clock decision, each later step names the act that started the run's thread instead.
-For example, the opening records of a case created by trigger name its `Create(VulnerabilityCase)`, and an expired invitation's consent row names the expired Invite.
+The opening records of a case name its `Create(VulnerabilityCase)`, a consent row that a relayed Invite causes names that Invite, the CASE_MANAGER's own consent names the proposal it answers, and an expired invitation's consent row names the expired Invite.
 A report's `Add` names the report's Offer instead (CP-01-007).
 
 #### Liveness
