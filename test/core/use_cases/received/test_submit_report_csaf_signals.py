@@ -220,7 +220,7 @@ def test_a_document_of_another_category_raises_signals_too(
     assert _vendors(caplog) == ["Other Vendor"]
 
 
-@pytest.mark.spec("CSAF-04-013")
+@pytest.mark.spec("CSAF-04-013", "CSAF-04-015")
 def test_a_later_reading_measures_disclosure_dates_at_its_own_act(
     caplog: pytest.LogCaptureFixture,
 ) -> None:

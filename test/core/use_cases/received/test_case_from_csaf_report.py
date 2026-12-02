@@ -319,7 +319,7 @@ def test_a_first_known_exploitation_date_sets_a() -> None:
     assert case.em_state is EM.NONE
 
 
-@pytest.mark.spec("CSAF-02-001", "CSAF-04-012", "CP-01-028")
+@pytest.mark.spec("CSAF-02-001", "CSAF-04-012", "CSAF-04-015", "CP-01-028")
 def test_the_side_that_converts_the_document_logs_what_it_used(
     caplog: pytest.LogCaptureFixture,
 ) -> None:

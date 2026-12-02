@@ -47,8 +47,8 @@ previous report's embargo (BT-09).
 - **Store nothing about a document apart from the report.** The report stays as
   received (VM-08-002), so a reader that needs its claims, their outcomes or a
   signal reads the attachment again with the wire reader, `claims_signals` and
-  `used_claims` (CSAF-04-014). A stored copy had no reader and two writers that
-  had to agree (#6821).
+  `used_claims` (CSAF-04-014, CSAF-04-015). A stored copy had no reader and two
+  writers that had to agree (#6821).
 - **Log, don't record.** Receipt logs the verdict, each value read and each
   signal at INFO (CSAF-04-011). Whichever side turns the document into case
   inputs logs each applied and overridden value at INFO: the receiver's

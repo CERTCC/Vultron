@@ -724,15 +724,11 @@ groups:
     kind: project
     statement: >-
       This codebase MUST NOT store a record of what a report's CSAF document
-      claimed apart from the report; a reader that needs the claims, their
-      outcomes or a signal MUST read them again from the stored report and its
-      case proposal.
+      claimed apart from the report.
     rationale: >-
       The report stays as received (VM-08-002), so the claims can always be read
       from it again. A stored copy had no reader and two writers, the report
-      receiver and the CASE_MANAGER, whose copies had to agree; a reader that
-      computes them at its own act also measures each date at that act
-      (CSAF-04-013).
+      receiver and the CASE_MANAGER, whose copies had to agree.
     verification: >-
       `test/core/use_cases/received/test_case_from_csaf_report.py::test_a_csaf_report_that_creates_a_case_leaves_no_claims_record`
       creates a case from the same report with and without a CSAF document, with
@@ -744,6 +740,25 @@ groups:
     relationships:
     - rel_type: depends_on
       spec_id: VM-08-002
+  - id: CSAF-04-015
+    priority: MUST
+    kind: project
+    statement: >-
+      A reader that needs what a report's CSAF document claimed, their outcomes or
+      a signal MUST read them again from the stored report and its case proposal.
+    rationale: >-
+      Nothing stores them (CSAF-04-014). A reader that computes them at its own
+      act also measures each date at that act (CSAF-04-013).
+    verification: >-
+      `test/core/use_cases/received/test_submit_report_csaf_signals.py::test_a_later_reading_measures_disclosure_dates_at_its_own_act`
+      reads the stored report's attachment again with the wire reader and raises
+      its signals from that reading.
+      `test/core/use_cases/received/test_case_from_csaf_report.py::test_the_side_that_converts_the_document_logs_what_it_used`
+      computes the conversion's outcomes again from the stored report with
+      `used_claims` and checks that they match what the receiver logged.
+    relationships:
+    - rel_type: refines
+      spec_id: CSAF-04-014
 - id: CSAF-05
   title: Following the CSAF 2.1 Draft
   specs:
