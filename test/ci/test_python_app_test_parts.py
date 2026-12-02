@@ -39,6 +39,7 @@ the selections, so read it off them.
 from __future__ import annotations
 
 import re
+import shlex
 import subprocess
 from dataclasses import dataclass
 from typing import Any
@@ -531,6 +532,41 @@ def unrecognized_selectors(parts: tuple[Part, ...]) -> list[str]:
         for token in p.claims
         if token.startswith("-")
     ]
+
+
+#: The tokens the part's pytest step may carry besides the part's selection.
+#: Each one selects nothing, so none can cut a directory.
+_RUN_LINE_KNOWN = ("uv", "run", "pytest", "-m", "", "-n", "auto", "--tb=short")
+
+
+def run_line_selectors(run: str) -> list[str]:
+    """Each token of the part's pytest step not in :data:`_RUN_LINE_KNOWN`.
+
+    `whole_dir_owners` reads ``matrix.select`` only. An option written on
+    the step's own line (``--deselect``, ``--ignore=``, ``-k``) applies to
+    every part and would cut a directory that check cannot see.
+    """
+    tokens = shlex.split(run.replace("${{ matrix.select }}", ""))
+    return [t for t in tokens if t not in _RUN_LINE_KNOWN]
+
+
+@pytest.mark.spec("PAD-18-002", "PAD-18-008")
+def test_the_part_step_adds_no_selection_of_its_own() -> None:
+    """Only ``matrix.select`` picks tests, so the owner check sees them all."""
+    extra = run_line_selectors(_step_run(TEST_JOB, "pytest"))
+    assert not extra, (
+        f"the part's pytest step carries {extra}, which may cut "
+        f"{CI_ONLY_WHOLE_DIRS} from every part unseen"
+    )
+
+
+def test_an_option_on_the_part_step_is_reported() -> None:
+    """The control: a ``--deselect`` on the step's own line is seen."""
+    run = (
+        'uv run pytest -m "" -n auto --tb=short '
+        "--deselect test/metadata/x.py ${{ matrix.select }}"
+    )
+    assert run_line_selectors(run) == ["--deselect", "test/metadata/x.py"]
 
 
 @pytest.mark.spec("PAD-18-002", "PAD-18-008")

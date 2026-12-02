@@ -104,8 +104,9 @@ selects the tests that imported its old name.
 PAD-18-013 — a CI failure in a test the targeted set does not
 include joins the gate — is the caller's to apply: this command cannot see CI.
 The caller passes that file with ``--add``, which joins the selection before
-the command is printed; appending it to the printed command would fail on an
-empty selection, whose command is an ``echo``.
+the command is printed. Appended to the printed command instead, it would
+follow the ``echo`` of an empty selection: the path would be printed, not
+run, and the gate would still exit 0.
 
 Requirements: specs/parallel-development.yaml PAD-18-002, PAD-18-003,
 PAD-18-004, PAD-18-009, PAD-18-011 to PAD-18-015, PAD-18-019.

@@ -464,8 +464,10 @@ A piped form would report 0 for a killed run and this step would push it.
 
 **Count every gate run** for the execute summary's `Suite runs:` line
 (PAD-18-006, PAD-18-016): a targeted run, of either scope, adds one to
-`suite_runs.targeted`. `suite_runs.full` stays at zero — no gate can produce
-a full local run (PAD-18-003, PAD-18-008, PAD-18-015) — and the field stays
+`suite_runs.targeted`; the no-test `echo` runs no test and adds nothing
+(PAD-18-016 counts only runs that happened). `suite_runs.full` stays at
+zero — no gate can produce a full local run (PAD-18-003, PAD-18-008,
+PAD-18-015) — and the field stays
 because merged comments and velocity reporting parse it. Single-test re-runs
 while debugging a failure are not gate runs and are not counted.
 

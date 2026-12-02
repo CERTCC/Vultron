@@ -452,7 +452,7 @@ selected integration test runs (PAD-18-011); no gate selects the whole suite.
 | Field | Meaning |
 |---|---|
 | `full` | Full-suite local runs this PR has cost. Always `0`: no gate can make one (PAD-18-003, PAD-18-008, PAD-18-015). The field stays because merged comments and velocity reporting parse it (PAD-18-016) |
-| `targeted` | Targeted-set gate runs this PR has cost, including `create-pr`'s first-push run **only when it ran** (PAD-18-016) |
+| `targeted` | Targeted-set gate runs this PR has cost, including `create-pr`'s first-push run **only when it ran**; a no-test `echo` gate is not a run (PAD-18-016) |
 
 Derivation, so the count is cumulative across every execute run on the PR:
 

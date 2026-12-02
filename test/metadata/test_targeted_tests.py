@@ -870,6 +870,37 @@ def test_cli_add_turns_an_empty_selection_into_a_pytest_gate(
     argv = shlex.split(capsys.readouterr().out)
     assert argv[argv.index("-m") + 1 :] == ["", added]
     assert "pytest" in argv
+    assert argv[: len(_GATE_PREFIX)] == list(_GATE_PREFIX), (
+        "a gate made non-empty by --add runs under the ceiling (TB-14-005)"
+    )
+
+
+@pytest.mark.spec("PAD-18-013")
+def test_cli_add_reaches_both_json_keys(git_repo, monkeypatch, capsys):
+    (git_repo / "docs" / "index.md").write_text("# y\n")
+    added = "test/a/test_other.py"
+    assert _main(monkeypatch, "--base", "main", "--json", "--add", added) == 0
+    data = json.loads(capsys.readouterr().out)
+    assert data["tests"] == [added]
+    assert data["pytest"][-1] == added
+    assert "pytest" in data["pytest"]
+
+
+@pytest.mark.spec("PAD-18-013", "PAD-18-015")
+def test_cli_add_joins_a_paths_gate(git_repo, monkeypatch, capsys):
+    added = "test/a/test_other.py"
+    assert _main(monkeypatch, "--paths", "docs/index.md", "--add", added) == 0
+    assert capsys.readouterr().out.splitlines() == [added]
+
+
+@pytest.mark.spec("PAD-18-013")
+def test_cli_add_given_one_file_twice_lists_it_once(
+    git_repo, monkeypatch, capsys
+):
+    (git_repo / "docs" / "index.md").write_text("# y\n")
+    added = "test/a/test_other.py"
+    assert _main(monkeypatch, "--base", "main", "--add", added, added) == 0
+    assert capsys.readouterr().out.splitlines() == [added]
 
 
 @pytest.mark.spec("PAD-18-013")

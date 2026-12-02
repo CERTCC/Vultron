@@ -297,7 +297,8 @@ exits 0 instead of a `pytest` command.
 
 Read the `exit:` line, not just the tail. **This run counts as one targeted
 run** in the PR's `Suite runs:` line, and the full count stays zero
-(PAD-18-016).
+(PAD-18-016). The no-test `echo` ran no test, so it is not counted: its
+targeted count stays zero.
 
 If any step fails, fix, re-validate, and continue. Do not open a PR with
 failing tests or lint errors. See `run-tests` § "The Targeted Gate" for the

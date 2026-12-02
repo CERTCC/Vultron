@@ -125,7 +125,8 @@ with no test run at all, and its `Suite runs:` counts both start at zero
 (PAD-18-006, PAD-18-010, PAD-18-016).
 
 **No scope escalates it.** Whatever paths the diff touches, the printed
-command names files (PAD-18-003). When the diff includes shared test
+command names files, or is the no-test `echo` when no file maps; it is never
+a path-free `pytest` (PAD-18-003). When the diff includes shared test
 infrastructure — `conftest.py`, `pyproject.toml`, `uv.lock`,
 `vultron/__init__.py`, or a test fixture, factory, helper or data file —
 `targeted-tests` names that path on stderr as one no targeted set bounds, and
@@ -135,8 +136,8 @@ importers like any other (ADR-0209).
 
 `targeted-tests` cannot see CI: when the fix is for a CI failure in a test
 outside the printed set, pass that test's file to `--add` (PAD-18-013).
-Appending it to the printed command fails on an empty set, whose command is an
-`echo`.
+Do not append it to the printed command: on an empty set that command is an
+`echo`, which prints the path, runs nothing and exits 0.
 
 ## Constraints
 

@@ -135,7 +135,9 @@ def _report_selection(selection: Selection, args: argparse.Namespace) -> int:
     # Added before rendering, never appended to the printed command: an empty
     # selection prints `NO_TEST_GATE`, an `echo`, and a path appended to it
     # would be echoed, not run (PAD-18-013).
-    selection.tests += [t for t in args.add if t not in selection.tests]
+    for test in args.add:
+        if test not in selection.tests:
+            selection.tests.append(test)
     rendered = _render_selection(selection, args)
     # An empty file list prints no line at all, not one blank line a reader
     # of `targeted-tests | while read` would take for a path.
