@@ -79,6 +79,7 @@ from vultron.adapters.driven.trigger_activity_adapter import (
 )
 from vultron.adapters.driven.wire_render.as2 import As2WireRenderAdapter
 from vultron.core.behaviors.sender_entitlement import SenderEntitlementKind
+from vultron.core.models._helpers import _as_id
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_participant import CaseParticipant
 from vultron.core.models.events.actor import (
@@ -492,6 +493,10 @@ def test_accept_from_a_sender_that_is_not_the_recorded_invitee_is_refused(
 
     assert result.disposition is HandlerDisposition.REFUSED
     assert "is not the invitee" in (result.reason or "")
+    # The reason names only the sender's own standing, never the invitee,
+    # since it may reach a participant sender as a refusal notice
+    # (CLP-05-006, ADR-0141).
+    assert _INVITEE_ID not in (result.reason or "")
     case = _reload_case(cm_store, owned_case.id_)
     assert sender not in case.actor_participant_index
     assert _INVITEE_ID not in case.actor_participant_index
@@ -672,7 +677,8 @@ def test_recommendation_accept_from_non_owner_is_refused():
 
     assert result.disposition is HandlerDisposition.REFUSED
     assert "Case Owner" in (result.reason or "")
-    assert dl.outbox_list() == []
+    # A participant is told why, and nothing else is sent (CLP-05-006).
+    _assert_notified_only(dl, _IMPOSTOR_ID)
 
 
 def _seed_impostor_participant(dl: SqliteDataLayer) -> None:
@@ -715,7 +721,9 @@ def test_recommendation_reject_from_non_owner_is_refused():
 
     assert result.disposition is HandlerDisposition.REFUSED
     assert "Case Owner" in (result.reason or "")
-    assert dl.outbox_list() == []
+    # Only the impostor, a participant, is told why; the recommender is not
+    # (CLP-05-006).
+    _assert_notified_only(dl, _IMPOSTOR_ID)
     assert dl.list_objects("CaseLedgerEntry") == []
 
 
@@ -1128,8 +1136,13 @@ def _assert_embargo_untouched(
     em_state: EM,
     embargo_id: str,
     active: bool,
+    notified: str | None = None,
 ) -> None:
-    """The refused activity changed no EM, consent or ledger state."""
+    """The refused activity changed no EM, consent or ledger state.
+
+    Nothing is sent, except one refusal notice to *notified*: a participant
+    the sender guard refused is told why (CLP-05-006).
+    """
     case = _reload_case(store, case_id)
     assert case.current_status.em.state == em_state
     if active:
@@ -1144,7 +1157,20 @@ def _assert_embargo_untouched(
             participant.consent_for(embargo_id) != EmbargoConsentState.AGREED
         )
     assert store.list_objects("CaseLedgerEntry") == []
-    assert store.outbox_list() == []
+    _assert_notified_only(store, notified)
+
+
+def _assert_notified_only(
+    store: SqliteDataLayer, notified: str | None
+) -> None:
+    """The outbox holds nothing, or one refusal notice to *notified* alone."""
+    queued = [store.read(i) for i in store.outbox_list()]
+    if notified is None:
+        assert queued == []
+        return
+    (notice,) = queued
+    assert getattr(notice, "type_", None) == "Refuse"
+    assert [_as_id(t) for t in getattr(notice, "to", None) or []] == [notified]
 
 
 def _embargo_ports(store: SqliteDataLayer) -> dict[str, Any]:
@@ -1288,6 +1314,7 @@ def test_embargo_accept_from_a_non_invitee_is_refused(
         em_state=EM.PROPOSED,
         embargo_id=embargo.id_,
         active=False,
+        notified=_BYSTANDER_ID,
     )
 
 
@@ -1335,6 +1362,7 @@ def test_embargo_accept_of_an_unrecorded_invite_is_refused(
         em_state=EM.PROPOSED,
         embargo_id=embargo.id_,
         active=False,
+        notified=_BYSTANDER_ID,
     )
 
 

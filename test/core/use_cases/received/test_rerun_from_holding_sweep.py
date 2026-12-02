@@ -157,7 +157,23 @@ def _assert_reached(
 def _refusal_stages(
     tree: py_trees.behaviour.Behaviour,
 ) -> list[PreconditionGuardStage]:
-    return [n for n in tree.iterate() if isinstance(n, PreconditionGuardStage)]
+    """The precondition-guard refusal stages *tree* runs.
+
+    A door's stage (the sender guard's, which answers a refused participant,
+    CLP-05-006) answers a refusal before intake, so no record of the message
+    is held for a re-run to find; ``test_refusal_notice.py`` covers its
+    re-run.
+    """
+    doors = {
+        id(door)
+        for received in tree.iterate()
+        for door in getattr(received, "door_guards", ())
+    }
+    return [
+        n
+        for n in tree.iterate()
+        if isinstance(n, PreconditionGuardStage) and id(n) not in doors
+    ]
 
 
 @pytest.mark.spec("SYNC-09-002", "OX-06-002", "ID-02-003", "CLP-10-005")

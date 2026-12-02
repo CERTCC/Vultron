@@ -34,9 +34,11 @@ registered :class:`RefusalNoticeExemption` that says what answers its
 refusals instead: :data:`REFUSAL_NOTICE_EXEMPTIONS` is the whole list, and
 ``test/architecture/test_received_tree_refusal_notice.py`` pins which tree
 uses each one.
-The factory runs the notice only when a precondition guard refuses, only at
-the case's CASE_MANAGER, never for a sender-guard refusal, a repeat reported
-``SKIPPED`` or a redelivery (CLP-10-042, CLP-10-044).  The close-case tree
+The factory runs the notice when a precondition guard refuses, only at the
+case's CASE_MANAGER, never for a repeat reported ``SKIPPED`` or a redelivery
+(CLP-10-042, CLP-10-044).  A sender-guard refusal is answered by the
+subclass in :mod:`~vultron.core.behaviors.case.nodes.standing_refusal_notice`,
+to a participant only (CLP-05-010).  The close-case tree
 also passes :func:`refusal_notice` as its optional ``post_close_reply``,
 which the post-close stage runs ahead of intake (CM-23-057); the notice then
 embeds the received event's own body.  It writes no state: the notice's

@@ -207,7 +207,9 @@ def test_create_reject_log_entry_tree_returns_sequence():
         "ActivityAddressedToReceiverNode",
         "ActivityNotSeenBeforeNode",
         "ReceivedPathNode",
-        "SenderIsActiveLedgerParticipant",
+        # The guard, in the stage that answers a refused participant
+        # (CLP-10-085).
+        "SenderGuardStage",
         "IntakeReceivedActivityNode",
         "FindCaseActor",
         "AnswerRejectIfCaseManager",

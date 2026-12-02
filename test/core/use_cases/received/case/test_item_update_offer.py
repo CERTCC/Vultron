@@ -182,14 +182,17 @@ def test_an_update_that_changes_nothing_is_declined(fields: dict):
 
 @pytest.mark.spec("CM-34-009")
 @pytest.mark.parametrize(
-    "sender",
-    [INVITEE_ID, STRANGER_ID],
+    ("sender", "notices"),
+    # A participant, even one that has not joined, is told why; an actor
+    # off the roster is not answered (CLP-05-006).
+    [(INVITEE_ID, 1), (STRANGER_ID, 0)],
     ids=["invitee-not-joined", "not-on-the-roster"],
 )
 def test_an_update_from_a_sender_not_an_active_participant_is_refused(
-    sender: str,
+    sender: str, notices: int
 ):
-    """The sender guard refuses it: no entry, no answer, the item unchanged."""
+    """The sender guard refuses it: no entry, no answer but a
+    participant's refusal notice, the item unchanged."""
     dl = _held_store()
     offer = update_offer_of(sender=sender)
 
@@ -197,7 +200,9 @@ def test_an_update_from_a_sender_not_an_active_participant_is_refused(
 
     assert result.disposition is HandlerDisposition.REFUSED
     assert semantic_types(dl) == []
-    assert answers(dl) == []
+    assert [body["type"] for body in answers(dl)] == [
+        ["Refuse", "Reject"]
+    ] * notices
     assert stored_item(dl).ids == [HELD_ID]
     with pytest.raises(VultronNotFoundError):
         decide(dl, offer.id_, admit=True)

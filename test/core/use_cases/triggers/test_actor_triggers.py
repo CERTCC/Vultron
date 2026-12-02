@@ -927,6 +927,47 @@ class TestCaseManagerJudgesTheOwnersInvite:
             harness, result, invite_id, asserter=other.id_, reason="CASE_OWNER"
         )
 
+    @pytest.mark.spec("CM-17-026", "CLP-05-006", "HP-01-006")
+    def test_an_invite_from_an_actor_off_the_roster_is_refused_silently(
+        self, make_payload
+    ):
+        """The sender guard refuses a sender the case does not list, and the
+        CASE_MANAGER does not answer it: a notice would tell it the case
+        exists (CLP-05-006)."""
+        harness = _OwnerDirectInvite()
+        # The stranger builds its Invite from a store that holds the case,
+        # but the CASE_MANAGER's roster does not list it.
+        stranger, stranger_dl = _make_actor_dl("Stranger")
+        stranger_dl.create(harness.invitee)
+        stranger_dl.create(harness.manager)
+        for obj_id in (
+            harness.case.id_,
+            *(
+                p if isinstance(p, str) else p.id_
+                for p in harness.case.case_participants
+            ),
+        ):
+            stranger_dl.create(cast(Any, harness.owner_dl.read(obj_id)))
+        invite_id = harness.owner_invite(
+            roles=["vendor"], actor=stranger.id_, dl=stranger_dl
+        )
+        invite = stranger_dl.read(invite_id)
+        assert invite is not None
+
+        result = run_in_act(
+            InviteActorToCaseReceivedUseCase(
+                harness.manager_dl,
+                make_payload(invite, receiving_actor_id=harness.manager.id_),
+                trigger_activity=TriggerActivityAdapter(harness.manager_dl),
+                sync_port=SyncActivityAdapter(harness.manager_dl),
+                wire_render_port=As2WireRenderAdapter(),
+            )
+        )
+
+        assert result.disposition.value == "refused", result
+        assert _entries_for(harness.manager_dl, invite_id) == []
+        assert harness.manager_dl.outbox_list() == []
+
     @pytest.mark.spec("CM-17-015")
     @pytest.mark.parametrize("who", ["manager", "owner"])
     def test_an_invite_naming_the_manager_or_the_owner_is_refused(

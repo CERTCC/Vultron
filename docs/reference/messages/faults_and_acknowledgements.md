@@ -77,8 +77,11 @@ Its `object` is the refused activity, inline, and `inReplyTo` names that activit
 It goes to the asserting participant alone, and its `summary` gives the refusing guard's reason.
 Its id is derived from the CASE_MANAGER and the refused activity, so a refused activity is answered once.
 
-The CASE_MANAGER sends it only when a precondition guard refuses the assertion, or when it refuses the assertion for its `senderSequence`.
-It sends none when a door guard refuses the delivery before any precondition is judged, when the sender guard refuses the sender, when the activity repeats one whose effect is already in place, or when the activity is a redelivery ([CLP-02-005](../vultron-spec/requirements/ledger-replication.md#clp-02-005)).
+The CASE_MANAGER sends it when a precondition guard refuses the assertion, or when it refuses the assertion for its `senderSequence`.
+It also sends it when the sender guard refuses a sender that is a participant of the case and has not left it, such as a participant that is not the Case Owner sending an act only the Owner may send ([CLP-05-010](../vultron-spec/requirements/ledger-replication.md#clp-05-010)).
+That notice tells the participant why its act had no effect, so its pending request does not wait for a timeout.
+It sends none when the sender guard refuses any other sender, because an answer would tell an actor outside the case that the case exists and who handles it ([CLP-05-006](../vultron-spec/requirements/ledger-replication.md#clp-05-006)).
+It sends none when a door guard refuses the delivery before any precondition is judged, when the activity repeats one whose effect is already in place, or when the activity is a redelivery ([CLP-02-005](../vultron-spec/requirements/ledger-replication.md#clp-02-005)).
 The one door refusal it may answer is a late `Leave(VulnerabilityCase)` at the post-close write boundary, when it is configured to reply ([CM-23-057](../specs/project.md#cm-23-057)).
 The door guards, in order, are the addressee check, the seen-before door, which answers a resend from what the receiver recorded for it, the path stage, the post-close write boundary, which is how a fully closed case turns a delivery away, and the closed-sender door.
 A receiver on a path the message type does not address is refused at the path stage, so the refusal is about who received the activity rather than about what it asserts, and the sender is owed no answer about its content.

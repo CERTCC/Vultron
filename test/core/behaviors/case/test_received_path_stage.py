@@ -389,7 +389,7 @@ def test_the_stage_runs_after_the_addressee_check_and_before_the_guard() -> (
     addressee = stages.index(ActivityAddressedToReceiverNode.__name__)
     seen = stages.index("ActivityNotSeenBeforeNode")
     path = stages.index(ReceivedPathNode.__name__)
-    guard = names.index("SenderRuleGuard")
+    guard = names.index("SenderGuardStage")
 
     assert addressee < seen < path < guard
     # Directly after the seen-before door (HP-01-035).
@@ -487,7 +487,9 @@ def test_the_door_guards_run_in_the_clp_10_010_order() -> None:
         "ActivityNotSeenBeforeNode",
         "ReceivedPathNode",
         "CaseOpenToExternalWritesNode",
-        "Sequence",  # the composed SenderRuleGuard
+        # The composed SenderRuleGuard, in the stage that answers a refused
+        # participant (CLP-05-006).
+        "PreconditionGuardStage",
     ]
 
 
@@ -563,7 +565,11 @@ def test_a_run_time_resolved_case_may_declare_the_no_case_path_alone() -> None:
     assert stage.declared == frozenset({ReceivedPath.NO_CASE})
     # The guard is the rule's outside-case side, which this rule leaves
     # empty, so no in-case check is composed with no case to read.
-    assert any(isinstance(n, NoSenderAdmittedNode) for n in tree.door_guards)
+    assert any(
+        isinstance(n, NoSenderAdmittedNode)
+        for guard in tree.door_guards
+        for n in guard.iterate()
+    )
 
 
 @pytest.mark.spec("HP-01-036")
@@ -671,6 +677,7 @@ def test_a_two_sided_rule_without_a_path_stage_is_a_wiring_error() -> None:
 
 
 @pytest.mark.spec("HP-01-036")
+@pytest.mark.spec("CLP-10-085")
 def test_the_declared_tree_asks_the_role_question_once() -> None:
     """One role read answers the path and both sender-guard arms.
 

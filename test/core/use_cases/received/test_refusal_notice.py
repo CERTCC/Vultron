@@ -198,6 +198,37 @@ def _notices(net: LedgerNetwork, sender: str, to: str) -> list[Any]:
     return list(net.queued(sender, to=to, type_="Refuse"))
 
 
+def _all_refusals(net: LedgerNetwork, sender: str) -> list[str]:
+    """Every ``Refuse`` *sender*'s outbox holds, whoever it is addressed to."""
+    dl = net.stores[sender]
+    return [
+        activity_id
+        for activity_id in dl.outbox_list()
+        if getattr(dl.read(activity_id), "type_", None) == "Refuse"
+    ]
+
+
+def _guard_stage(tree: ReceivedActivityTree) -> PreconditionGuardStage | None:
+    """The precondition-guard stage, not the sender guard's door stage."""
+    doors = {id(door) for door in tree.door_guards}
+    return next(
+        (
+            n
+            for n in tree.iterate()
+            if isinstance(n, PreconditionGuardStage) and id(n) not in doors
+        ),
+        None,
+    )
+
+
+def _guard_notice(tree: ReceivedActivityTree) -> EmitRefusalNoticeNode | None:
+    """The precondition guards' refusal notice, not the sender guard's."""
+    stage = _guard_stage(tree)
+    if stage is None:
+        return None
+    return find_node(stage, EmitRefusalNoticeNode)
+
+
 @pytest.mark.spec("CLP-05-001")
 @pytest.mark.spec("CLP-02-005")
 @pytest.mark.spec("CLP-10-022")
@@ -282,6 +313,81 @@ def test_a_refusal_notice_commits_nothing():
     assert len(net.stores[MANAGER].list_objects("CaseLedgerEntry")) == before
 
 
+def _owner_only_tree(case_id: str, sender: str) -> ReceivedActivityTree:
+    """A tree whose sender guard admits only the Case Owner."""
+    return create_receive_activity_tree(
+        name="OwnerOnlyTestBT",
+        case_id=case_id,
+        sender_rule=SenderRule.on_every_path(SenderEntitlementKind.CASE_OWNER),
+        sender_context=SenderCheckContext(sender_id=sender, case_id=case_id),
+        precondition_guards=[],
+    )
+
+
+@pytest.mark.spec("CLP-05-010")
+@pytest.mark.spec("CLP-05-001")
+@pytest.mark.spec("HP-01-006")
+def test_a_sender_guard_refusal_of_a_participant_queues_one_notice():
+    """A participant without the standing is told why, and nothing is
+    committed (CLP-05-006, ADR-0141): the notice reveals nothing to a sender
+    already in the case."""
+    net, _, invite_id = _network("participant-guard")
+    event = _accept_event(net, invite_id)
+    tree = _owner_only_tree(net.case_id, BYSTANDER)
+    before = len(net.stores[MANAGER].list_objects("CaseLedgerEntry"))
+
+    result = _run(net, MANAGER, tree, event)
+
+    assert result.status == Status.FAILURE
+    reason = BTBridge.get_failure_reason(tree)
+    assert "not the Case Owner" in reason
+    body = assert_refusal_notice(
+        net.stores[MANAGER],
+        manager=MANAGER,
+        refused_id=event.activity_id,
+        asserter=BYSTANDER,
+        reason=reason,
+        case_id=net.case_id,
+    )
+    assert body["object"]["id"] == event.activity_id
+    assert len(net.stores[MANAGER].list_objects("CaseLedgerEntry")) == before
+    # Nothing past the door ran: the message was not taken in.
+    intake = find_node(tree, IntakeReceivedActivityNode)
+    assert intake is not None and intake.status == Status.INVALID
+
+
+@pytest.mark.spec("CLP-05-006")
+@pytest.mark.spec("HP-01-006")
+def test_a_sender_guard_refusal_of_a_non_participant_queues_nothing():
+    """A sender the case does not list is not answered: a notice would tell
+    it the case exists (CLP-05-006)."""
+    net, _, invite_id = _network("stranger-guard")
+    event = _accept_event(net, invite_id, sender=STRANGER)
+    tree = _owner_only_tree(net.case_id, STRANGER)
+    before = len(net.stores[MANAGER].list_objects("CaseLedgerEntry"))
+
+    result = _run(net, MANAGER, tree, event)
+
+    assert result.status == Status.FAILURE
+    assert _notices(net, MANAGER, STRANGER) == []
+    assert _all_refusals(net, MANAGER) == []
+    assert len(net.stores[MANAGER].list_objects("CaseLedgerEntry")) == before
+
+
+@pytest.mark.spec("CLP-05-006")
+@pytest.mark.spec("HP-01-006")
+def test_a_replica_answers_no_sender_guard_refusal():
+    """Only the CASE_MANAGER answers a refusal (BT-17-008): a replica that
+    refuses a participant's activity at its sender guard sends nothing."""
+    net, _, invite_id = _network("replica-guard")
+    event = _accept_event(net, invite_id, receiver=OWNER)
+
+    result = _run(net, OWNER, _owner_only_tree(net.case_id, BYSTANDER), event)
+
+    assert result.status == Status.FAILURE
+    assert _all_refusals(net, OWNER) == []
+
+
 @pytest.mark.spec("CLP-02-005")
 @pytest.mark.spec("CLP-05-006")
 @pytest.mark.spec("CLP-10-042")
@@ -294,7 +400,7 @@ def test_a_sender_guard_refusal_queues_no_notice():
 
     assert result.status == Status.FAILURE
     assert _notices(net, MANAGER, STRANGER) == []
-    stage = find_node(tree, PreconditionGuardStage)
+    stage = _guard_stage(tree)
     assert stage is not None and stage.status == Status.INVALID
 
 
@@ -313,7 +419,7 @@ def test_a_skipped_repeat_answer_under_a_new_id_queues_no_notice():
     result = _run(net, MANAGER, tree, _accept_event(net, invite_id, tag="2"))
 
     assert result.status == Status.FAILURE
-    stage = find_node(tree, PreconditionGuardStage)
+    stage = _guard_stage(tree)
     assert stage is not None and stage.skipped_as_repeat
     assert _notices(net, MANAGER, BYSTANDER) == []
 
@@ -335,9 +441,29 @@ def test_a_rerun_whose_stub_was_never_written_queues_no_second_notice():
     result = _run(net, MANAGER, tree, event)
 
     assert result.status == Status.FAILURE
-    stage = find_node(tree, PreconditionGuardStage)
+    stage = _guard_stage(tree)
     assert stage is not None and stage.skipped_as_redelivery
     assert _notices(net, MANAGER, BYSTANDER) == first
+
+
+@pytest.mark.spec("CLP-05-010")
+@pytest.mark.spec("ID-04-004")
+@pytest.mark.spec("OX-06-002")
+def test_a_rerun_of_a_sender_guard_refusal_queues_one_notice():
+    """The sender guard refuses ahead of intake, so a lost receipt stub
+    leaves no record of the message for a re-run to read; the re-run
+    answers again, and the notice's derived id queues it once."""
+    net, _, invite_id = _network("sender-guard-rerun")
+    event = _accept_event(net, invite_id)
+    _run(net, MANAGER, _owner_only_tree(net.case_id, BYSTANDER), event)
+    first = _notices(net, MANAGER, BYSTANDER)
+    assert len(first) == 1
+
+    _run(net, MANAGER, _owner_only_tree(net.case_id, BYSTANDER), event)
+
+    assert [n.id_ for n in _notices(net, MANAGER, BYSTANDER)] == [
+        n.id_ for n in first
+    ]
 
 
 @pytest.mark.spec("CLP-10-044")
@@ -429,9 +555,9 @@ def test_a_redelivery_queues_no_second_notice():
 
     door = find_node(tree, ActivityNotSeenBeforeNode)
     assert door is not None and door.seen is SeenBefore.REFUSED
-    stage = find_node(tree, PreconditionGuardStage)
+    stage = _guard_stage(tree)
     assert stage is not None and stage.status == Status.INVALID
-    emit = find_node(tree, EmitRefusalNoticeNode)
+    emit = _guard_notice(tree)
     assert emit is not None and emit.status == Status.INVALID
     assert _notices(net, MANAGER, BYSTANDER) == first
 
@@ -445,9 +571,9 @@ def test_a_replica_queues_no_notice():
     result = _run(net, BYSTANDER, tree, event)
 
     assert result.status == Status.FAILURE
-    stage = find_node(tree, PreconditionGuardStage)
+    stage = _guard_stage(tree)
     assert stage is not None and stage.refusal_reason == REFUSAL
-    emit = find_node(tree, EmitRefusalNoticeNode)
+    emit = _guard_notice(tree)
     assert emit is not None and emit.status == Status.INVALID
     assert _notices(net, BYSTANDER, OWNER) == []
 
@@ -493,7 +619,7 @@ def test_a_notice_that_cannot_be_built_does_not_stop_the_next_effect(
 
     assert result.status == Status.FAILURE
     assert BTBridge.get_failure_reason(tree) == REFUSAL
-    emit = find_node(tree, EmitRefusalNoticeNode)
+    emit = _guard_notice(tree)
     assert emit is not None and emit.status == Status.FAILURE
     assert after.ran
     assert _notices(net, MANAGER, BYSTANDER) == []

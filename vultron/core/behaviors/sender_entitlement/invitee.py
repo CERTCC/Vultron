@@ -190,10 +190,16 @@ class SenderIsInviteeNode(SenderEntitlementConditionNode):
                 " recipients, so it has no invitee"
             )
         else:
-            why = (
-                f"Invite '{self._invite_id}' was addressed to"
-                f" '{recipients[0]}'"
+            # The reason may reach the sender as a refusal notice, so it
+            # names only the sender's own standing; the invitee is logged
+            # here (CLP-05-006, ADR-0141).
+            self.logger.debug(
+                "%s: Invite '%s' was addressed to '%s'",
+                self.name,
+                self._invite_id,
+                recipients[0],
             )
+            why = f"Invite '{self._invite_id}' was addressed to another actor"
         return self._fail_with_reason(
             f"Sender '{sender}' is not the invitee: {why}"
             " — REFUSED (EP-09-010, HP-01-006)"
