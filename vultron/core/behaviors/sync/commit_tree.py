@@ -15,7 +15,6 @@ from vultron.core.behaviors.act_keys import (
 from vultron.core.behaviors.act_transaction import ActTransaction
 from vultron.core.behaviors.bridge import BTBridge
 from vultron.core.behaviors.case_id_scope import with_case_id
-from vultron.errors import VultronBTInternalError
 
 if TYPE_CHECKING:
     from vultron.core.ports.case_outbox import CaseOutboxPersistence
@@ -173,14 +172,12 @@ def commit_emitted_activity(
         actor_id=actor_id,
         **context,
     )
-    if result.internal_error:
-        # Carry the nested bridge's classification across the hop: a missing
-        # sync port or a crash in the commit tree is our fault, never a
-        # refusal a caller may absorb (ADR-0095, #4113).
-        raise VultronBTInternalError(
-            f"nested ledger commit for {semantic_type}/{activity_id} failed:"
-            f" {result.feedback_message}"
-        )
+    # Carry the nested bridge's classification across the hop: a missing sync
+    # port or a crash in the commit tree is our fault, never a refusal a
+    # caller may absorb (ADR-0095, #4113).
+    result.raise_if_internal(
+        f"nested ledger commit for {semantic_type}/{activity_id}"
+    )
     if result.status != py_trees.common.Status.SUCCESS:
         raise RuntimeError(
             f"ledger commit failed for {semantic_type}/{activity_id}:"

@@ -504,7 +504,10 @@ class BTBridge(_BridgeSetup, _BridgeExecution):
                     )
                 except VultronError as e:
                     return self._exception_result(e, prefix="BT setup failed")
-                except Exception as e:  # noqa: BLE001  # ruff-baseline #3768
+                # BTBridge setup boundary (CS-23-001): any non-Vultron error
+                # setting the tree up is classified as internal, never raised
+                # into the caller's background task.
+                except Exception as e:  # noqa: BLE001  # BTBridge setup boundary
                     return self._exception_result(
                         e, prefix="BT setup failed", internal_error=True
                     )
@@ -520,7 +523,7 @@ class BTBridge(_BridgeSetup, _BridgeExecution):
                     return self._exception_result(
                         e, prefix="BT execution failed"
                     )
-                except Exception as e:  # noqa: BLE001  # ruff-baseline #3768
+                except Exception as e:  # noqa: BLE001  # BTBridge execution boundary
                     return self._exception_result(
                         e, prefix="BT execution failed", internal_error=True
                     )

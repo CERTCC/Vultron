@@ -320,14 +320,12 @@ class CommitParticipantStatusEntriesNode(
             ),
             actor_id=self.actor_id,
         )
-        if result.internal_error:
-            # A crash in the nested commit is our fault, not a refusal: carry
-            # the nested bridge's classification across the hop (#4113).
-            raise VultronBTInternalError(
-                f"{self.name}: nested commit of the RM.{rm_name} entry of"
-                f" '{self._subject_actor_id}' for case '{self._case_id}'"
-                f" failed: {result.feedback_message}"
-            )
+        # A crash in the nested commit is our fault, not a refusal: carry the
+        # nested bridge's classification across the hop (#4113).
+        result.raise_if_internal(
+            f"{self.name}: nested commit of the RM.{rm_name} entry of"
+            f" '{self._subject_actor_id}' for case '{self._case_id}'"
+        )
         if result.status != Status.SUCCESS:
             return (
                 f"could not commit the RM.{rm_name} entry of"

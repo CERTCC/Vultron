@@ -14,10 +14,9 @@
 
 A handler reports ``REFUSED`` only when it rejected the inbound assertion
 (HP-01-003, ADR-0095).  A DataLayer fault inside a node is the receiver's own
-failure, so the handler must raise ``VultronBTInternalError`` instead.  Today
-the node's broad ``except Exception`` in ``update()`` turns the fault into a
-bare ``FAILURE``, which the verdict reading takes for a refusal (#3768): the
-test is a strict ``xfail`` until that contract is fixed.
+failure, so the node lets it leave the tree, ``BTBridge`` marks it as
+internal, and the handler raises ``VultronBTInternalError`` instead
+(BTND-09-004, ADR-0223).
 """
 
 from typing import Any
@@ -31,7 +30,6 @@ from test.support.objects import authored_at, make
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.adapters.driven.sync_activity_adapter import SyncActivityAdapter
 from vultron.adapters.driven.wire_render.as2 import As2WireRenderAdapter
-from vultron.core.models.use_case_result import HandlerDisposition
 from vultron.core.use_cases.received.note import AddNoteToCaseReceivedUseCase
 from vultron.errors import VultronBTInternalError
 from vultron.wire.as2.factories import add_note_to_case_activity
@@ -42,7 +40,7 @@ _CASE_ID = "https://example.org/cases/case_ie1"
 _NOTE_ID = "https://example.org/notes/note-ie1"
 
 
-def _add_note_with_failing_note_save(make_payload: Any) -> Any:
+def _add_note_with_failing_note_save(make_payload: Any) -> object:
     """Run a CASE_MANAGER's ``Add(Note)`` whose note save hits a store fault."""
     dl = SqliteDataLayer("sqlite:///:memory:", actor_id=_CASE_ACTOR)
     case = test_note.TestNoteUseCases()._setup_case_with_case_manager(
@@ -84,17 +82,8 @@ def _add_note_with_failing_note_save(make_payload: Any) -> Any:
 
 
 @pytest.mark.spec("HP-01-003")
-@pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason="#3768: SaveNoteNode's broad catch turns the store fault into a"
-    " refusal",
-)
 def test_a_store_fault_saving_the_note_raises_instead_of_refusing(
     make_payload: Any,
 ) -> None:
-    with pytest.raises(VultronBTInternalError):
-        result = _add_note_with_failing_note_save(make_payload)
-        assert result.disposition is not HandlerDisposition.REFUSED, (
-            f"store fault reported to the sender as a refusal: {result.reason}"
-        )
+    with pytest.raises(VultronBTInternalError, match="database is locked"):
+        _add_note_with_failing_note_save(make_payload)
