@@ -210,6 +210,9 @@ class SendTerminateEmbargoActivityNode(_SendEmbargoActivityForCaseKey):
             actor=actor_id,
             cause=self._resolved.participant_cause,
             to=[case_manager_id],
+            # The participant's own ask, by its trigger: nothing it answers
+            # (ADR-0204, CM-24-023).
+            in_reply_to=None,
             at=self._require_act_instant(),
         )
 

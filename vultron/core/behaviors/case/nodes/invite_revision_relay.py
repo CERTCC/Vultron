@@ -91,8 +91,10 @@ class RelayOpenProposalsToJoinerNode(RelayEmbargoInviteToEachNode):
     }
 
     @classmethod
-    def _domain_port_remappings(cls) -> dict[str, str]:
-        return {"sync_port": "/sync_port"}
+    def _relay_input_remappings(cls) -> dict[str, str]:
+        return {
+            "sync_port": "/sync_port",
+        }
 
     def _load_relay_inputs(self) -> None:
         self._recipients = [self._invitee_id]

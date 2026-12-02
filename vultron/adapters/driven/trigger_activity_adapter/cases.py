@@ -281,6 +281,7 @@ class _CasesMixin:
         context_id: str,
         to: list[str],
         *,
+        in_reply_to: str | None,
         at: datetime,
     ) -> str:
         """Create and persist an ``Announce(VulnerabilityCase)`` activity.
@@ -324,6 +325,7 @@ class _CasesMixin:
             actor=actor,
             context=context_id,
             to=to,
+            in_reply_to=in_reply_to,
             at=at,
         )
         # One transaction, so a body that cannot be signed leaves no stored,

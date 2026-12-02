@@ -144,6 +144,8 @@ class SvcTerminateEmbargoUseCase(SvcEmbargoTriggerBase):
                 actor=self._actor_id,
                 cause=self._termination.cause,
                 to=to,
+                # The actor's own act, by trigger: nothing it answers.
+                in_reply_to=None,
                 at=self._at,
             )
             self._captured["activity"] = json.loads(remove_blob)

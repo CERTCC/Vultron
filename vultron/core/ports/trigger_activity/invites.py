@@ -78,6 +78,7 @@ class TriggerInvitesPort(Protocol):
         to: list[str] | None = None,
         id_: str | None = None,
         *,
+        in_reply_to: str | None,
         at: datetime,
     ) -> tuple[str, str]:
         """Create and persist the full-case ``Invite(<case>)[target=<invitee>]``.
@@ -87,6 +88,8 @@ class TriggerInvitesPort(Protocol):
         ledger tail
         (``ledger_log_index``, ``ledger_entry_hash``) as the floor the
         invitee's reply must reach (CM-11-010, VAM-04-011).
+        *in_reply_to* names the invitee's received ``Accept`` the Invite
+        follows from (ADR-0204, CM-24-023).
         Returns ``(activity_id, activity_blob)``.
         """
         ...

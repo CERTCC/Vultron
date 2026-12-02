@@ -861,6 +861,7 @@ def test_replicas_add_a_new_member_from_the_accept_entry_alone(
                 participant=stored,
                 case_id=CASE_ID,
                 actor=MANAGER,
+                in_reply_to=None,
                 at=authored_at(),
             )[1],
             semantic_type=ADD_CASE_PARTICIPANT_TO_CASE_SEMANTIC_TYPE,

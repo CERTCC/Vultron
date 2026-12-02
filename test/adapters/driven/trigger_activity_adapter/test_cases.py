@@ -593,6 +593,7 @@ class TestAnnounceVulnerabilityCase:
                 actor=_ACTOR,
                 context_id=case.id_,
                 to=[_PEER],
+                in_reply_to=None,
                 at=authored_at(),
             )
 
@@ -606,6 +607,7 @@ class TestAnnounceVulnerabilityCase:
             actor=_ACTOR,
             context_id=_CONTEXT_ID,
             to=[_PEER],
+            in_reply_to=None,
             at=authored_at(),
         )
 
@@ -619,6 +621,7 @@ class TestAnnounceVulnerabilityCase:
             actor=_ACTOR,
             context_id=_CONTEXT_ID,
             to=[_PEER],
+            in_reply_to=None,
             at=authored_at(),
         )
 
@@ -638,6 +641,7 @@ class TestAnnounceVulnerabilityCase:
             actor=_ACTOR,
             context_id=case.id_,
             to=[_PEER],
+            in_reply_to=None,
             at=authored_at(),
         )
 
@@ -749,6 +753,7 @@ class TestCaseOnTheWireCarriesItsParticipants:
                 actor=_ACTOR,
                 context_id=case.id_,
                 to=[_PEER],
+                in_reply_to=None,
                 at=authored_at(),
             )
 
@@ -843,6 +848,7 @@ class TestCaseOnTheWireCarriesItsParticipants:
             actor=_ACTOR,
             context_id=case_id,
             to=[_PEER],
+            in_reply_to=None,
             at=authored_at(),
         )
 
@@ -862,6 +868,7 @@ class TestCaseOnTheWireCarriesItsParticipants:
             actor=_ACTOR,
             context_id=case.id_,
             to=[_PEER],
+            in_reply_to=None,
             at=authored_at(),
         )
 
@@ -903,6 +910,7 @@ class TestCaseOnTheWireCarriesItsParticipants:
                 actor=_ACTOR,
                 context_id=case.id_,
                 to=[_PEER],
+                in_reply_to=None,
                 at=authored_at(),
             )
 
@@ -963,6 +971,7 @@ class TestAnnounceVulnerabilityCaseEmbedsEveryReport:
                 actor=_ACTOR,
                 context_id=_CONTEXT_ID,
                 to=[_PEER],
+                in_reply_to=None,
                 at=authored_at(),
             )
 
@@ -985,6 +994,7 @@ class TestAnnounceVulnerabilityCaseEmbedsEveryReport:
             actor=_ACTOR,
             context_id=_CONTEXT_ID,
             to=[_PEER],
+            in_reply_to=None,
             at=authored_at(),
         )
 
@@ -1020,6 +1030,7 @@ class TestAnnounceVulnerabilityCaseEmbedsEveryReport:
             actor=_ACTOR,
             context_id=_CONTEXT_ID,
             to=[_PEER],
+            in_reply_to=None,
             at=authored_at(),
         )
 

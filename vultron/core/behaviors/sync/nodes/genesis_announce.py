@@ -220,6 +220,8 @@ class AnnounceCaseOnGenesisRejectNode(_EmitSingleActivityBase):
                 actor_id=self.actor_id,
                 case_id=case_id,
                 peer_id=peer_id,
+                # The copy answers the genesis Reject (ADR-0204, CM-24-023).
+                in_reply_to=activity.activity_id,
                 at=self._require_act_instant(),
             )
             # Route through the shared emit seam (OX-14-001, ASK-04-008).

@@ -617,6 +617,23 @@ class TestCreateCaseTriggerLedger:
             (e.semantic_type, e.log_object_id) for e in entries
         ] == creation_entry_sequence(self.dl, case)
 
+    @pytest.mark.spec("RF-08-005")
+    @pytest.mark.spec("CM-24-023")
+    @pytest.mark.spec("RF-08-006")
+    def test_a_creation_by_trigger_threads_on_its_create(self):
+        """The ``Create`` starts the thread and names nothing; each opening
+        record follows it and names it (RF-08-005, ADR-0204)."""
+        case = self._create(report=False)
+
+        genesis, *records = ledger_entries(self.dl, case.id_)
+        assert genesis.semantic_type == "create_case"
+        assert "inReplyTo" not in genesis.payload_snapshot
+        assert records
+        assert {
+            e.semantic_type: e.payload_snapshot.get("inReplyTo")
+            for e in records
+        } == {e.semantic_type: genesis.payload_snapshot["id"] for e in records}
+
     @pytest.mark.spec("CLP-07-013")
     def test_a_case_with_no_report_commits_no_report_entry(self):
         case = self._create(report=False)
