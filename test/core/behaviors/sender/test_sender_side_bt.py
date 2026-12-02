@@ -293,6 +293,32 @@ class TestSenderSideStaleKeyRegression:
         assert storage.get("/activity_ids") is None
 
     @pytest.mark.spec("BTND-09-004")
+    def test_an_outbox_fault_queuing_is_internal(
+        self, dl, bridge, monkeypatch
+    ):
+        """A failed outbox write is a store fault: internal, never a refusal."""
+        store, actor = dl
+        case = _make_case_with_case_manager(store, actor.id_)
+
+        def _outbox_down(self_dl: object, activity_id: str) -> bool:
+            raise RuntimeError("outbox unavailable")
+
+        # Patched on the class: the node reads the store through the act's
+        # view of it, not this instance.
+        monkeypatch.setattr(type(store), "outbox_append", _outbox_down)
+        result = run_tree(
+            bridge,
+            tree=sender_side_bt(
+                case_id=case.id_, activity_builder=lambda _: [ACTIVITY_ID]
+            ),
+            actor_id=actor.id_,
+        )
+
+        assert result.status == Status.FAILURE
+        assert result.internal_error is True
+        assert "outbox unavailable" in result.feedback_message
+
+    @pytest.mark.spec("BTND-09-004")
     def test_a_builder_fault_is_internal_and_clears_stale_ids(
         self, dl, bridge
     ):
