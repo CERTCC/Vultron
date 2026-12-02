@@ -40,6 +40,7 @@ from vultron.wire.as2.factories import (
 )
 from vultron.wire.as2.parser import parse_activity
 from vultron.wire.as2.vocab.base.objects.activities.base import as_Activity
+from vultron.wire.as2.vocab.objects.case_proposal import as_CaseProposal
 from vultron.wire.as2.vocab.objects.vulnerability_report import (
     as_VulnerabilityReport,
 )
@@ -134,3 +135,58 @@ def test_an_offered_item_is_added_as_its_offer_carried_it(adapter, dl):
     )
 
     assert _object_of(built) == item
+
+
+@pytest.mark.spec("SIG-01-004")
+def test_a_decoy_in_the_offer_is_never_added(adapter, dl):
+    """An extension key holding an object with the report's id, which the
+    parser set aside, is never what the CASE_MANAGER signs and sends."""
+    report = make(as_VulnerabilityReport, name="Report", attributed_to=_PEER)
+    offer = rm_submit_report_activity(
+        report, to=STORE_OWNER, actor=_PEER, at=authored_at()
+    )
+    body = delivered_body(offer)
+    decoy = {**body["object"], "content": "never validated", "actor": _PEER}
+    body = {_FOREIGN_KEY: decoy, **body}
+    dl.create(
+        ReceivedActivityRecord(
+            activity_id=offer.id_,
+            received_body=parse_activity(body).received_evidence_json,
+            received_at=ACT_AT,
+        )
+    )
+    dl.create(report)
+
+    built = adapter.record_report_added_to_case(
+        report.id_, _CASE, STORE_OWNER, offer_id=offer.id_, at=authored_at()
+    )
+
+    assert _object_of(built) == body["object"]
+
+
+@pytest.mark.spec("SIG-01-004")
+@pytest.mark.spec("MV-11-003")
+@pytest.mark.parametrize(
+    "answer", ["accept_case_proposal", "reject_case_proposal"]
+)
+def test_a_proposal_with_an_extension_key_is_answered_as_carried(
+    adapter, answer: str
+):
+    """The parser admitted the proposal's extension key, so the answer does
+    too: it is set aside for validation and kept in the JSON embedded."""
+    proposal = make(
+        as_CaseProposal,
+        attributed_to=_PEER,
+        object_=make(as_VulnerabilityReport, attributed_to=_PEER),
+        target=STORE_OWNER,
+    )
+    carried = proposal.model_dump(
+        mode="json", by_alias=True, serialize_as_any=True, exclude_none=True
+    )
+    carried[_FOREIGN_KEY] = "kept as its author wrote it"
+
+    built = getattr(adapter, answer)(
+        STORE_OWNER, carried, to=[_PEER], at=authored_at()
+    )
+
+    assert _object_of(built) == carried

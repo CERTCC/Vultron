@@ -102,6 +102,39 @@ def _json_kind(value: Any) -> str:
 #: The keys one delivery's verification fetched, by author and key id.
 _KeyMemo = dict[tuple[str, str], Multikey]
 
+#: The most embedded proofs one delivery may ask a receiver to check, and
+#: the most distinct authors whose keys it may make the receiver fetch
+#: (SIG-03-006).  A reply, a relay or a ledger entry embeds a handful; the
+#: caps keep one delivery from making the receiver fetch and verify without
+#: bound.
+MAX_EMBEDDED_PROOFS = 64
+MAX_PROOF_AUTHORS = 16
+
+
+def _refuse_beyond_the_caps(author: str, to_check: list[EmbeddedAct]) -> None:
+    """Refuse a delivery past either cap, before any key is fetched.
+
+    Raises:
+        VultronProofVerificationError: The delivery embeds more acts to
+            verify than :data:`MAX_EMBEDDED_PROOFS`, or names more distinct
+            authors than :data:`MAX_PROOF_AUTHORS`.
+    """
+    if len(to_check) > MAX_EMBEDDED_PROOFS:
+        raise VultronProofVerificationError(
+            f"the activity embeds {len(to_check)} acts whose proofs must be"
+            f" verified, more than the {MAX_EMBEDDED_PROOFS} a delivery may"
+            " carry, so the whole delivery is refused (SIG-03-006)"
+        )
+    authors = {normalise_actor_id(author)} | {
+        normalise_actor_id(embedded.author) for embedded in to_check
+    }
+    if len(authors) > MAX_PROOF_AUTHORS:
+        raise VultronProofVerificationError(
+            f"the activity's proofs name {len(authors)} authors, more than"
+            f" the {MAX_PROOF_AUTHORS} whose keys a delivery may make this"
+            " receiver fetch, so the whole delivery is refused (SIG-03-006)"
+        )
+
 
 class ProfileKeyProofVerifier:
     """Verify a received body by keys fetched from its authors' profiles.
@@ -149,13 +182,18 @@ class ProfileKeyProofVerifier:
                 canonicalized, such as an integer outside ±(2^53 - 1).
         """
         author = author_of(document, "activity")
+        to_check = [
+            embedded
+            for embedded in embedded_acts(document)
+            if embedded.carries_proof or embedded.proof_required
+        ]
+        _refuse_beyond_the_caps(author, to_check)
         # One fetch per key in a delivery: an author whose acts are embedded
         # several times is fetched once (SIG-02-003 allows a fetch's copy).
         keys: _KeyMemo = {}
         verified = [await self._verify_as(document, author, keys)]
-        for embedded in embedded_acts(document):
-            if embedded.carries_proof or embedded.proof_required:
-                verified.append(await self._verify_embedded(embedded, keys))
+        for embedded in to_check:
+            verified.append(await self._verify_embedded(embedded, keys))
         return tuple(verified)
 
     async def _verify_embedded(

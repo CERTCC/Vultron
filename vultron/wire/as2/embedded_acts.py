@@ -47,7 +47,6 @@ LEDGER_ENTRY_TYPE = "CaseLedgerEntry"
 #: never be checked.
 _NOT_CONTENT = frozenset({"@context", "proof"})
 _SNAPSHOT = normalise("payloadSnapshot")
-_OBJECT = normalise("object")
 
 
 def author_of(document: Mapping[str, Any], what: str) -> str:
@@ -113,7 +112,7 @@ class EmbeddedAct:
         where: Its path in the body, such as ``object`` or
             ``object.payloadSnapshot``, to name it in a refusal.
         author: Its own ``actor``, whose key its proof is made with.
-        is_snapshot: The act is an ``Add(CaseLedgerEntry)``'s
+        is_snapshot: The act is a ``CaseLedgerEntry``'s
             ``payloadSnapshot``, which needs its own proof whoever wrote it
             (SIG-04-002).
         proof_required: The act must carry its own proof: another actor
@@ -157,8 +156,9 @@ def embedded_acts(document: Mapping[str, Any]) -> list[EmbeddedAct]:
     An embedded act is a nested JSON object naming an ``actor``.  One that
     another actor wrote than the one whose proof covers it must carry its
     author's proof, since it travels exactly as its author sent it
-    (SIG-01-004), and so must an ``Add(CaseLedgerEntry)``'s
-    ``payloadSnapshot`` whoever wrote it (SIG-04-002).  An act of the same
+    (SIG-01-004), and so must a ``CaseLedgerEntry``'s
+    ``payloadSnapshot``, wherever the entry sits and whoever wrote it
+    (SIG-04-002).  An act of the same
     actor with no proof of its own is covered by the enclosing proof
     (SIG-01-003).  The outermost signer is *document*'s ``actor``; below an
     act that carries a proof, that act's author is the signer.  A bare id is
@@ -176,9 +176,7 @@ def embedded_acts(document: Mapping[str, Any]) -> list[EmbeddedAct]:
     """
     found: list[EmbeddedAct] = []
     signer = author_of(document, "activity")
-    pending: list[_Step] = [
-        _Children(document, "", signer, is_add=has_type(document, "Add"))
-    ]
+    pending: list[_Step] = [_Children(document, "", signer)]
     while pending:
         step = pending.pop()
         # Pushed in reverse, so the next step popped is the first in order:
@@ -187,57 +185,26 @@ def embedded_acts(document: Mapping[str, Any]) -> list[EmbeddedAct]:
     return found
 
 
-def embedded_object(
-    document: Mapping[str, Any], object_id: str
+def carried_at(
+    document: Mapping[str, Any], slot: tuple[str, ...]
 ) -> Mapping[str, Any] | None:
-    """The JSON object *document* embeds with the id *object_id*, if any.
+    """The JSON object *document* carries at the field path *slot*, if any.
 
-    The object as it sits in the body, every key as its author wrote it:
-    what an activity that embeds the object carries (SIG-01-004).  Read
-    depth first, outermost match first, under every key but ``@context`` and
-    ``proof``; *document* itself is not a match.  ``None`` when the body
-    names the object by id only, or not at all.
+    Each step is a field name, read under every spelling the parser accepts
+    (:func:`spelled`), so the value is the one the parser validated in that
+    field, never a value under some other key that happens to share its id.
+    ``None`` when a step is absent, names its value by id only, is a list,
+    or is spelled twice: then there is no one object the parser read there.
     """
-    wanted = normalise_actor_id(object_id)
-    pending: list[Any] = [
-        value
-        for key, value in reversed(list(document.items()))
-        if key not in _NOT_CONTENT
-    ]
-    while pending:
-        value = pending.pop()
-        if isinstance(value, list):
-            pending.extend(reversed(value))
-            continue
-        if not isinstance(value, Mapping):
-            continue
-        found = value.get("id")
-        if isinstance(found, str) and normalise_actor_id(found) == wanted:
-            return value
-        pending.extend(
-            item
-            for key, item in reversed(list(value.items()))
-            if key not in _NOT_CONTENT
-        )
-    return None
-
-
-def without_proofs(value: Any) -> Any:
-    """A copy of the JSON *value* with every ``proof`` it holds left out.
-
-    A proof is not a field of any vocabulary class: the parser sets it aside
-    (MV-11-003), so a body that embeds signed acts is validated without
-    them, and its proofs stay in the JSON it travels as.
-    """
-    if isinstance(value, list):
-        return [without_proofs(item) for item in value]
-    if not isinstance(value, Mapping):
-        return value
-    return {
-        key: without_proofs(item)
-        for key, item in value.items()
-        if normalise(key) != "proof"
-    }
+    node: Any = document
+    for step in slot:
+        if not isinstance(node, Mapping):
+            return None
+        values = spelled(node, step)
+        if len(values) != 1:
+            return None
+        node = values[0]
+    return node if isinstance(node, Mapping) else None
 
 
 def acts_needing_a_proof(document: Mapping[str, Any]) -> Iterator[EmbeddedAct]:
@@ -248,11 +215,12 @@ def acts_needing_a_proof(document: Mapping[str, Any]) -> Iterator[EmbeddedAct]:
 class _Children:
     """Visit every content value of the JSON object *node*.
 
-    *is_add*: *node* is an ``Add``, so a ledger entry in its ``object``
-    relays a snapshot.  *is_ledger_entry*: *node* is that entry.
+    *is_ledger_entry*: *node* is a ``CaseLedgerEntry``, so its
+    ``payloadSnapshot`` is a snapshot, which needs its own proof whoever
+    wrote it and wherever the entry sits (SIG-04-002).
     """
 
-    __slots__ = ("is_add", "is_ledger_entry", "node", "signer", "where")
+    __slots__ = ("is_ledger_entry", "node", "signer", "where")
 
     def __init__(
         self,
@@ -260,13 +228,11 @@ class _Children:
         where: str,
         signer: str,
         *,
-        is_add: bool = False,
         is_ledger_entry: bool = False,
     ) -> None:
         self.node = node
         self.where = where
         self.signer = signer
-        self.is_add = is_add
         self.is_ledger_entry = is_ledger_entry
 
     def expand(self, found: list[EmbeddedAct]) -> list[_Step]:
@@ -287,51 +253,29 @@ class _Children:
                     _Record(value, path, self.signer, is_snapshot=True)
                 )
                 continue
-            steps.append(
-                _Value(
-                    value,
-                    path,
-                    self.signer,
-                    in_add_object=self.is_add and name == _OBJECT,
-                )
-            )
+            steps.append(_Value(value, path, self.signer))
         return steps
 
 
 class _Value:
-    """Record *value* if it is an embedded act, and visit what it holds.
+    """Record *value* if it is an embedded act, and visit what it holds."""
 
-    *in_add_object*: *value* is an ``Add``'s ``object``, or an item of it,
-    so a ledger entry here relays a snapshot.
-    """
+    __slots__ = ("signer", "value", "where")
 
-    __slots__ = ("in_add_object", "signer", "value", "where")
-
-    def __init__(
-        self, value: Any, where: str, signer: str, *, in_add_object: bool
-    ) -> None:
+    def __init__(self, value: Any, where: str, signer: str) -> None:
         self.value = value
         self.where = where
         self.signer = signer
-        self.in_add_object = in_add_object
 
     def expand(self, found: list[EmbeddedAct]) -> list[_Step]:
         value = self.value
         if isinstance(value, list):
-            return [
-                _Value(
-                    item,
-                    self.where,
-                    self.signer,
-                    in_add_object=self.in_add_object,
-                )
-                for item in value
-            ]
+            return [_Value(item, self.where, self.signer) for item in value]
         if not isinstance(value, Mapping):
             return []
-        is_ledger_entry = self.in_add_object and has_type(
-            value, LEDGER_ENTRY_TYPE
-        )
+        # A ledger entry's snapshot needs its own proof wherever the entry
+        # sits: in an Add, a Reject, a Read or nested deeper (SIG-04-002).
+        is_ledger_entry = has_type(value, LEDGER_ENTRY_TYPE)
         if names_an_actor(value):
             return [
                 _Record(
@@ -392,7 +336,6 @@ class _Record:
                 act,
                 self.where,
                 author if "proof" in act else self.signer,
-                is_add=has_type(act, "Add"),
                 is_ledger_entry=self.is_ledger_entry,
             )
         ]
@@ -409,9 +352,8 @@ __all__ = [
     "acts_needing_a_proof",
     "author_of",
     "embedded_acts",
-    "embedded_object",
+    "carried_at",
     "has_type",
     "names_an_actor",
     "spelled",
-    "without_proofs",
 ]

@@ -38,7 +38,6 @@ from vultron.errors import (
     VultronAlreadyExistsError,
     VultronNotFoundError,
 )
-from vultron.wire.as2.embedded_acts import without_proofs
 from vultron.wire.as2.errors import VultronParseError
 from vultron.wire.as2.factories import (
     embedded_as_received,
@@ -50,7 +49,7 @@ from vultron.wire.as2.factories.case import (
     create_case_proposal_activity,
     reject_case_proposal_activity,
 )
-from vultron.wire.as2.parser import parse_activity
+from vultron.wire.as2.parser import parse_activity, parse_inline_object
 from vultron.wire.as2.vocab.base.objects.activities.transitive import as_Offer
 from vultron.wire.as2.vocab.base.objects.actors import as_Actor
 from vultron.wire.as2.vocab.objects.case_proposal import as_CaseProposal
@@ -81,11 +80,11 @@ def _proposal_as_received(proposal: dict, label: str) -> as_CaseProposal:
             malformed one is a protocol outcome, never an internal error.
     """
     try:
-        # Validated as the parser would: its proofs are set aside, and stay
-        # in the JSON the reply embeds.
-        fields = without_proofs(proposal)
-        wire_proposal = as_CaseProposal.model_validate(fields)
-        offer_body = fields.get("inReplyTo")
+        # Validated as the parser validated it on arrival: a key no
+        # vocabulary names, such as an extension or the Offer's proof, is
+        # set aside and stays in the JSON the reply embeds (MV-11-003).
+        wire_proposal = parse_inline_object(proposal, as_CaseProposal)
+        offer_body = proposal.get("inReplyTo")
         if isinstance(offer_body, dict):
             # The Offer is the Reporter's act: it must parse as one.
             parse_submit_report_offer(

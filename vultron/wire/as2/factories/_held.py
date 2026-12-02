@@ -40,7 +40,10 @@ from typing import Any, TypeVar, cast
 from pydantic import BaseModel
 
 from vultron.core.models.base.core_object import CoreObject
-from vultron.wire.as2.embedded_acts import embedded_object
+from vultron.errors import VultronValidationError
+from vultron.wire.as2.embedded_acts import carried_at
+from vultron.wire.as2.errors import VultronParseError
+from vultron.wire.as2.parser import parse_inline_object
 from vultron.wire.as2.vocab.base.objects.activities.base import as_Activity
 
 _Answered = TypeVar("_Answered", bound=BaseModel)
@@ -110,21 +113,55 @@ def object_as_carried(held: _Object, carried: Mapping[str, Any]) -> _Object:
 
 
 def object_as_received(
-    held: _Object, carrier: Mapping[str, Any] | None
+    held: _Object,
+    carrier: Mapping[str, Any] | None,
+    slot: tuple[str, ...],
 ) -> _Object:
     """*held*, embedded as the JSON it had in the signed act *carrier*.
 
-    *carrier* is that act's body as held; the object is found in it by id
-    (:func:`embedded_object`) and embedded as it sat there
-    (:func:`object_as_carried`).  When there is no carrier, or it names the
-    object by id only, *held* is returned as it is.
+    *carrier* is that act's body as held, and *slot* the field path the
+    object sits at in it, such as ``("object",)`` for an ``Offer``'s object:
+    the value the parser validated there (:func:`carried_at`), never a value
+    found elsewhere in the body by its id.  The copy returned dumps that
+    JSON verbatim (:func:`object_as_carried`).  When there is no carrier, or
+    the slot names the object by id only, *held* is returned as it is.
+
+    Raises:
+        VultronValidationError: The slot holds another object than *held*,
+            or one that differs from *held* in any field the parser reads:
+            embedding it would ship what this actor does not hold.
     """
-    if carrier is None or held.id_ is None:
+    if carrier is None:
         return held
-    found = embedded_object(carrier, held.id_)
-    if found is None:
+    carried = carried_at(carrier, slot)
+    if carried is None:
         return held
-    return object_as_carried(held, found)
+    if carried.get("id") != held.id_ or not _names_type(
+        carried, str(held.type_)
+    ):
+        raise VultronValidationError(
+            f"the {'.'.join(slot)} the carrying act holds is not"
+            f" {held.type_} {held.id_!r}, so it cannot be embedded as"
+            " received (SIG-01-004)"
+        )
+    try:
+        validated = parse_inline_object(carried, type(held))
+    except VultronParseError as exc:
+        raise VultronValidationError(
+            f"{held.type_} {held.id_!r} as carried does not parse: {exc}"
+        ) from exc
+    if validated.model_dump(mode="json") != held.model_dump(mode="json"):
+        raise VultronValidationError(
+            f"{held.type_} {held.id_!r} as carried differs from the copy held,"
+            " so embedding it would ship what this actor does not hold"
+            " (SIG-01-004)"
+        )
+    return object_as_carried(held, carried)
+
+
+def _names_type(document: Mapping[str, Any], type_name: str) -> bool:
+    value = document.get("type")
+    return type_name in (value if isinstance(value, list) else [value])
 
 
 def validated_as(cls: type[_Answered], activity: BaseModel) -> _Answered:

@@ -45,8 +45,8 @@ from vultron.core.models.vulnerability_item import (
     VulnerabilityItemId,
 )
 from vultron.enums.roles import CVDRole
+from vultron.errors import VultronValidationError
 from vultron.wire.as2 import factories
-from vultron.wire.as2.embedded_acts import embedded_object
 from vultron.wire.as2.factories.case import create_case_proposal_activity
 from vultron.wire.as2.parser import parse_activity
 from vultron.wire.as2.vocab.base.objects.activities.base import as_Activity
@@ -493,37 +493,33 @@ def _proposal_reply(name: str) -> Callable[[Any], Any]:
 #: carries the object, how the object is read off it, and the factory call.
 _OBJECT_EMBEDDERS: dict[
     str,
-    tuple[
-        Callable[[], as_Activity],
-        Callable[[Any], Any],
-        Callable[[Any], Any],
-    ],
+    tuple[Callable[[], as_Activity], tuple[str, ...], Callable[[Any], Any]],
 ] = {
     "add_report_to_case_activity": (
         _report_carrier,
-        lambda carrier: carrier.object_,
+        ("object",),
         _object_reply("add_report_to_case_activity", target=CASE_ID),
     ),
     "add_vulnerability_item_to_case_activity": (
         _content_offer,
-        lambda carrier: carrier.object_.object_,
+        ("object", "object"),
         _object_reply(
             "add_vulnerability_item_to_case_activity", target=CASE_ID
         ),
     ),
     "add_case_reference_to_case_activity": (
         _reference_carrier,
-        lambda carrier: carrier.object_.object_,
+        ("object", "object"),
         _object_reply("add_case_reference_to_case_activity", target=CASE_ID),
     ),
     "accept_case_proposal_activity": (
         _proposal_carrier,
-        lambda carrier: carrier.object_,
+        ("object",),
         _proposal_reply("accept_case_proposal_activity"),
     ),
     "reject_case_proposal_activity": (
         _proposal_carrier,
-        lambda carrier: carrier.object_,
+        ("object",),
         _proposal_reply("reject_case_proposal_activity"),
     ),
 }
@@ -637,27 +633,90 @@ def test_every_object_embedding_factory_is_classified():
 @pytest.mark.parametrize("name", sorted(_OBJECT_EMBEDDERS))
 def test_every_object_embedder_embeds_the_object_as_carried(name: str):
     """Built from another actor's object as a signed act carried it, the
-    factory embeds the JSON the object had there, not a re-dump."""
-    build_carrier, read_object, build = _OBJECT_EMBEDDERS[name]
+    factory embeds the JSON the object had in its slot, not a re-dump."""
+    build_carrier, slot, build = _OBJECT_EMBEDDERS[name]
     body = delivered_body(build_carrier())
-    object_id = read_object(parse_activity(body)).id_
     # A key no vocabulary names: the parser sets it aside, so only the
     # JSON as carried still holds it, and a re-dump would lose it.
-    carried = embedded_object(body, object_id)
-    assert isinstance(carried, dict)
-    carried[_FOREIGN_KEY] = "kept as its author wrote it"
+    _in_slot(body, slot)[_FOREIGN_KEY] = "kept as its author wrote it"
     carrier = parse_activity(body)
     evidence = carrier.received_evidence
     assert evidence is not None
-    held = factories.object_as_received(read_object(carrier), evidence)
+    held = factories.object_as_received(
+        _parsed_in_slot(carrier, slot), evidence, slot
+    )
 
     activity = build(held)
 
     embedded = json.loads(activity.model_dump_json(**OUTBOUND_DUMP_KWARGS))[
         "object"
     ]
-    assert embedded == embedded_object(evidence, held.id_)
+    assert embedded == _in_slot(evidence, slot)
     assert embedded[_FOREIGN_KEY] == "kept as its author wrote it"
+
+
+def _in_slot(body: dict[str, Any], slot: tuple[str, ...]) -> dict[str, Any]:
+    """The JSON object at the field path *slot*, read by plain indexing."""
+    node: Any = body
+    for step in slot:
+        node = node[step]
+    assert isinstance(node, dict)
+    return node
+
+
+def _parsed_in_slot(activity: Any, slot: tuple[str, ...]) -> Any:
+    """The parsed object at the field path *slot*."""
+    node = activity
+    for step in slot:
+        node = getattr(node, f"{step}_")
+    return node
+
+
+@pytest.mark.spec("SIG-01-004")
+@pytest.mark.parametrize("name", sorted(_OBJECT_EMBEDDERS))
+def test_a_decoy_sharing_the_objects_id_is_never_embedded(name: str):
+    """Only the slot the parser validated is read: an extension key holding
+    an object with the same id, which the parser set aside, never is."""
+    build_carrier, slot, build = _OBJECT_EMBEDDERS[name]
+    body = delivered_body(build_carrier())
+    real = _in_slot(body, slot)
+    # Ahead of every other key, so a search by id would meet it first.
+    decoy = {**real, "content": "a decoy the parser never validated"}
+    body = {_FOREIGN_KEY: decoy, **body}
+    carrier = parse_activity(body)
+    evidence = carrier.received_evidence
+    assert evidence is not None
+    held = factories.object_as_received(
+        _parsed_in_slot(carrier, slot), evidence, slot
+    )
+
+    embedded = json.loads(build(held).model_dump_json(**OUTBOUND_DUMP_KWARGS))[
+        "object"
+    ]
+
+    assert embedded == real
+
+
+@pytest.mark.spec("SIG-01-004")
+def test_a_slot_holding_another_object_is_refused():
+    """The slot must hold the very object held: another id is refused."""
+    body = delivered_body(_report_carrier())
+    carrier = parse_activity(body)
+    held = carrier.object_.model_copy(
+        update={"id_": "https://author.example/reports/other"}
+    )
+    with pytest.raises(VultronValidationError, match="is not"):
+        factories.object_as_received(held, body, ("object",))
+
+
+@pytest.mark.spec("SIG-01-004")
+def test_a_held_object_that_differs_from_its_carried_copy_is_refused():
+    """A held copy changed since it was carried is not shipped as carried."""
+    body = delivered_body(_report_carrier())
+    carrier = parse_activity(body)
+    held = carrier.object_.model_copy(update={"name": "changed since"})
+    with pytest.raises(VultronValidationError, match="differs"):
+        factories.object_as_received(held, body, ("object",))
 
 
 @pytest.mark.spec("SIG-01-004")
@@ -683,3 +742,16 @@ def test_only_the_shared_helper_makes_an_object_dump_json_it_was_given():
         f"{calls} make an object's AS2 form given JSON outside"
         " factories._held: use object_as_received or object_as_carried"
     )
+
+
+@pytest.mark.spec("SIG-01-004")
+def test_an_object_changed_after_it_was_made_to_embed_is_never_shipped():
+    """A copy changed after it was made to embed as carried refuses to dump
+    the carried JSON, which no longer states it."""
+    body = delivered_body(_report_carrier())
+    carrier = parse_activity(body)
+    held = factories.object_as_received(carrier.object_, body, ("object",))
+    held.name = "changed since"
+
+    with pytest.raises(ValueError, match="changed after it was made"):
+        held.model_dump_json(**OUTBOUND_DUMP_KWARGS)

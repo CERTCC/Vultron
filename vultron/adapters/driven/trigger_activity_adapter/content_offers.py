@@ -134,7 +134,10 @@ class _ContentOffersMixin:
                 f"content offer '{offer_id}' carries no vulnerability item or"
                 f" case reference (got {type(record).__name__})"
             )
-        return object_as_received(record, offer.received_evidence)
+        # The Offer's object is the proposed act, whose object is the record.
+        return object_as_received(
+            record, offer.received_evidence, ("object", "object")
+        )
 
     def emit_accept_case_content_offer(
         self,

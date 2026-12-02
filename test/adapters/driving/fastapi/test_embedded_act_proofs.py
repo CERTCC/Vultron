@@ -32,6 +32,8 @@ from test.support.objects import authored_at, make
 from test.support.received import delivered_body
 from test.support.signing import PublishedProfileFetcher, signed_body
 from vultron.adapters.driving.fastapi.inbox_verification import (
+    MAX_EMBEDDED_PROOFS,
+    MAX_PROOF_AUTHORS,
     ProfileKeyProofVerifier,
 )
 from vultron.core.models.verified_proof import VerifiedProof
@@ -386,3 +388,63 @@ def test_a_body_as_deep_as_the_decoder_admits_is_walked_on_a_deep_stack():
 
     assert len(found) == signing.MAX_JSON_DEPTH - 2
     assert not any(act.proof_required for act in found)
+
+
+@pytest.mark.spec("SIG-04-002")
+@pytest.mark.parametrize("verb", ["Reject", "Read", "Announce"])
+def test_a_snapshot_needs_its_own_proof_wherever_its_entry_sits(verb: str):
+    """Not only an ``Add``: an entry in any act keeps its snapshot rule, so
+    the Owner's own snapshot still needs its proof."""
+    body = {**_ledger_add(_entry(_owners_offer())), "type": verb}
+
+    with pytest.raises(VultronProofVerificationError, match="payloadSnapshot"):
+        _verify(signed_body(body))
+
+
+@pytest.mark.spec("SIG-03-006")
+def test_a_delivery_embedding_more_proofs_than_the_cap_is_refused_unfetched():
+    fetcher = PublishedProfileFetcher()
+    offers = [signed_body(_owners_offer())] * (MAX_EMBEDDED_PROOFS + 1)
+    verifier = ProfileKeyProofVerifier(fetcher, RECEIVER)
+
+    with pytest.raises(VultronProofVerificationError, match="more than"):
+        asyncio.run(verifier.verify(signed_body(_undo(offers))))
+    assert fetcher.asked == []
+
+
+@pytest.mark.spec("SIG-03-006")
+def test_a_delivery_naming_more_authors_than_the_cap_is_refused_unfetched():
+    fetcher = PublishedProfileFetcher()
+    acts = [
+        signed_body(
+            {
+                **_owners_offer(),
+                "id": f"https://peer{n}.example/activities/offer",
+                "actor": f"https://peer{n}.example/actors/peer",
+            }
+        )
+        for n in range(MAX_PROOF_AUTHORS)
+    ]
+    verifier = ProfileKeyProofVerifier(fetcher, RECEIVER)
+
+    with pytest.raises(VultronProofVerificationError, match="authors"):
+        asyncio.run(verifier.verify(signed_body(_undo(acts))))
+    assert fetcher.asked == []
+
+
+@pytest.mark.spec("SIG-03-006")
+def test_a_delivery_at_the_caps_is_verified():
+    acts = [
+        signed_body(
+            {
+                **_owners_offer(),
+                "id": f"https://peer{n}.example/activities/offer",
+                "actor": f"https://peer{n}.example/actors/peer",
+            }
+        )
+        for n in range(MAX_PROOF_AUTHORS - 1)
+    ]
+
+    proofs = _verify(signed_body(_undo(acts)))
+
+    assert len(proofs) == MAX_PROOF_AUTHORS

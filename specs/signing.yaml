@@ -355,8 +355,12 @@ groups:
       Owner's offer. An embedded act of the actor whose proof already covers it needs no
       proof of its own, since that proof shows the same actor wrote it. A bare id is not
       refused: it is resolved from the receiver's own record or fetched from its
-      origin. The ledger snapshot check (SIG-04-002) is a case of this rule. Embedded
-      objects join this check when they carry their own proofs (#6843).
+      origin. The ledger snapshot check (SIG-04-002) is a case of this rule, wherever
+      the ledger entry sits. Embedded objects join this check when they carry their own
+      proofs (#6843). The prototype refuses, before fetching any key, a delivery that
+      embeds more than 64 acts whose proofs it must check or whose proofs name more
+      than 16 distinct authors, so one delivery cannot make a receiver fetch and verify
+      without bound; a reply, a relay or a ledger entry embeds a handful.
     verification: >-
       `test/adapters/driving/fastapi/test_embedded_act_proofs.py::test_a_forged_embedded_invite_is_refused`
       verifies an `Accept(Invite)` whose `Invite` is signed only by the invitee;
@@ -367,7 +371,12 @@ groups:
       from a received act and reads both proofs from what the verifier returned; and
       `test/adapters/driving/fastapi/test_signed_delivery_refusal.py::test_a_forged_embedded_act_is_refused_and_stores_nothing`
       posts a forged embedded act to a served inbox and checks the 422 and that
-      nothing is stored.
+      nothing is stored;
+      `test_a_snapshot_needs_its_own_proof_wherever_its_entry_sits` checks the snapshot
+      rule in every act; and
+      `test_a_delivery_embedding_more_proofs_than_the_cap_is_refused_unfetched` and
+      `test_a_delivery_naming_more_authors_than_the_cap_is_refused_unfetched` check the
+      caps.
     relationships:
     - rel_type: implements
       spec_id: SIG-01-004

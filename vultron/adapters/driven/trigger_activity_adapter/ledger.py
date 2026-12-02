@@ -142,6 +142,7 @@ class _LedgerRecordsMixin:
         report = object_as_received(
             _to_wire(self._dl.read(report_id), as_VulnerabilityReport),
             _held_body(self._dl, offer_id),
+            ("object",),
         )
         activity = add_report_to_case_activity(
             report=report,
