@@ -6,7 +6,7 @@ description: >
   Rules for the core BT-backed inbox orchestration module: orchestration
   belongs in core/, the narrow route-level guard exception, the two-adapter
   seam and verdict mapping, the path from receipt to permanent storage (ingress
-  writes nothing; routing acts on the message as sent, ADR-0221; one staged
+  writes nothing; routing acts on the message as sent, ADR-0221; one held
   record per message holds a deferred activity),
   redelivery detection and the reused-id refusal, which evidence a routed copy
   carries, the door order and the seen-before door's answer to a resend, what
@@ -28,6 +28,7 @@ related_specs:
   - specs/handler-protocol.yaml
   - specs/inbox-endpoint.yaml
   - specs/datalayer.yaml
+  - specs/signing.yaml
   - specs/idempotency.yaml
   - specs/protocol-asks.yaml
   - specs/actor-knowledge-model.yaml
@@ -128,8 +129,11 @@ the last one writes what it carries:
    `InboxHolding` in `vultron/adapters/inbox_holding/holding.py`): a bare id, and a
    typed reference whose held object is of the type it names (MV-10-011). Reason:
    a store read merges what the sender said with what the receiver holds, so a held
-   copy silently replaces a carried status or type (#6625, #6632). A guard that needs
-   the receiver's record reads it by id (HP-08-006).
+   copy silently replaces a carried status or type (#6625, #6632). An embedded act of
+   another actor routes as carried too, held or not: the inbox verified its author's
+   proof before parsing (SIG-03-006), so no held record stands in for it and nothing
+   compares the two. A guard that needs the receiver's record reads it by id
+   (HP-08-006).
 3. **The handler writes the core record, after its guards** (CLP-10-039). Once the
    door guards admit the message, intake records the received body as a `HELD`
    `ReceivedActivityRecord` under the receiver's key (CLP-10-010, CLP-10-017), and an

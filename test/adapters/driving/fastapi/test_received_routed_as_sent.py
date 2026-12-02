@@ -213,12 +213,11 @@ def test_an_inline_target_of_a_type_the_wire_names_not_routes_no_actor_pattern(
 
 
 # ---------------------------------------------------------------------------
-# An embedded activity its sender did not perform is a reference (ADR-0221)
+# Another actor's embedded act is read as sent (ADR-0221, SIG-03-006)
 # ---------------------------------------------------------------------------
 
 _INVITE_ID = "https://example.org/activities/invite-as-sent"
 _HELD_EMBARGO_ID = f"{_CASE_ID}/embargo_events/e-held"
-_OTHER_CASE_ID = "https://example.org/cases/c-forged"
 
 
 def _receivers_invite() -> Any:
@@ -239,97 +238,61 @@ def _receivers_invite() -> Any:
     )
 
 
-def _forged_accept_body(invite: Any) -> dict[str, Any]:
-    """The sender's Accept of *invite*, changed to name another embargo and
-    another case."""
-    accept = em_accept_embargo_activity(
-        invite,
-        context=_CASE_ID,
-        actor=_SENDER_ID,
-        to=[_RECEIVER_ID],
-        at=authored_at(),
-    )
-    body = delivered_body(accept)
-    forged = dict(body["object"])
-    forged["object"] = {
-        **forged["object"],
-        "id": f"{_OTHER_CASE_ID}/embargo_events/e-forged",
-        "context": _OTHER_CASE_ID,
-    }
-    forged["context"] = _OTHER_CASE_ID
-    # The parse edge refuses parts naming different cases (HP-08-015), so a
-    # forger names the other case throughout.
-    return resigned(body, object=forged, context=_OTHER_CASE_ID)
-
-
-def _routed(dl: SqliteDataLayer, body: dict[str, Any]) -> Any:
-    ingress = FastAPIIngressAdapter(dl=dl)
-    parsed = ingress.parse(body)
-    assert parsed is not None
-    return parsed, ingress.rehydrate(parsed)
-
-
-@pytest.mark.spec("IO-03-008", "MV-10-011")
-def test_a_forged_embedded_invite_is_judged_against_the_receivers_record(dl):
-    """``Accept(Invite{id: X, object: B, context: C2})`` reads as an Accept
-    of the receiver's own Invite X: the sender did not perform X, so its
-    inline copy is read as X's id and none of its fields are read."""
-    from vultron.semantic_registry import extract_event
-
-    invite = _receivers_invite()
-    dl.create(invite.object_)
-    dl.create(invite)
-
-    parsed, routed = _routed(dl, _forged_accept_body(invite))
-
-    assert getattr(parsed.object_.object_, "id_", None) != _HELD_EMBARGO_ID
-    event = extract_event(routed)
-    assert (
-        event.semantic_type
-        is MessageSemantics.ACCEPT_INVITE_TO_EMBARGO_ON_CASE
-    )
-    assert event.embargo_id == _HELD_EMBARGO_ID
-    assert event.case_id == _CASE_ID
-
-
-@pytest.mark.spec("IO-03-008", "AKM-05-007", "SE-01-006")
-def test_an_embedded_act_the_receiver_does_not_hold_goes_on_as_its_id(dl):
-    """A reference the receiver does not hold is never read from its inline
-    copy: it goes on as its bare id, so the activity routes as
-    ``UNKNOWN_UNRESOLVABLE_OBJECT``, the event the inbox's fetch path
-    answers (AKM-05-007)."""
-    from vultron.semantic_registry import extract_event
-
-    invite = _receivers_invite()  # never stored: the receiver holds no X
-
-    _, routed = _routed(dl, _forged_accept_body(invite))
-
-    assert routed.object_ == _INVITE_ID
-    event = extract_event(routed)
-    assert event.semantic_type is MessageSemantics.UNKNOWN_UNRESOLVABLE_OBJECT
-
-
-@pytest.mark.spec("IO-03-008")
-def test_an_embedded_act_the_sender_performed_is_its_content(dl):
-    """The sender speaks for its own acts: an embedded activity whose actor
-    is the sender is read as sent, even over a held copy under its id."""
-    invite = _receivers_invite()
-    own = invite.model_copy(update={"actor": _SENDER_ID})
-    dl.create(invite.object_)
-    dl.create(invite)
+def _accept_body(invite: Any, **embedded: Any) -> dict[str, Any]:
+    """The sender's Accept of *invite*, its embedded Invite carrying
+    *embedded* over what the receiver holds."""
     body = delivered_body(
         em_accept_embargo_activity(
-            own,
+            invite,
             context=_CASE_ID,
             actor=_SENDER_ID,
             to=[_RECEIVER_ID],
             at=authored_at(),
         )
     )
-    wrapped = resigned(
-        body, object={**body["object"], "summary": "the sender's own words"}
+    if not embedded:
+        return body
+    return resigned(body, object={**body["object"], **embedded})
+
+
+def _routed(dl: SqliteDataLayer, body: dict[str, Any]) -> Any:
+    ingress = FastAPIIngressAdapter(dl=dl)
+    parsed = ingress.parse(body)
+    assert parsed is not None
+    return ingress.rehydrate(parsed)
+
+
+@pytest.mark.spec("IO-03-008", "SIG-03-006")
+def test_another_actors_embedded_act_is_read_as_sent_over_a_held_copy(dl):
+    """The embedded Invite is the receiver's own act, and the receiver holds
+    it; the copy the Accept carries is still the one routed.  Its author's
+    proof is verified at the inbox before parsing (SIG-03-006), so no held
+    record stands in for it and no disagreement check runs."""
+    invite = _receivers_invite()
+    dl.create(invite.object_)
+    dl.create(invite)
+
+    routed = _routed(dl, _accept_body(invite, summary="as carried"))
+
+    assert routed.object_.id_ == _INVITE_ID
+    assert getattr(routed.object_, "summary", None) == "as carried"
+    assert getattr(dl.read(_INVITE_ID), "summary", None) is None
+
+
+@pytest.mark.spec("IO-03-008", "SIG-03-006")
+def test_another_actors_embedded_act_the_receiver_does_not_hold_routes(dl):
+    """An embedded act the receiver holds no record of is routed as sent,
+    never reduced to its id: the Accept routes as the embargo acceptance."""
+    from vultron.semantic_registry import extract_event
+
+    invite = _receivers_invite()  # never stored: the receiver holds no X
+
+    routed = _routed(dl, _accept_body(invite))
+
+    assert routed.object_.id_ == _INVITE_ID
+    event = extract_event(routed)
+    assert (
+        event.semantic_type
+        is MessageSemantics.ACCEPT_INVITE_TO_EMBARGO_ON_CASE
     )
-
-    _, routed = _routed(dl, wrapped)
-
-    assert getattr(routed.object_, "summary", None) == "the sender's own words"
+    assert event.embargo_id == _HELD_EMBARGO_ID

@@ -392,23 +392,31 @@ groups:
     kind: project
     statement: >-
       The ingress payload adapter MUST route the parsed received activity with each
-      inline object as its sender sent it, resolving against the receiving actor's
-      DataLayer only a bare id and an `object` typed reference whose held object is of
-      the type it names (MV-10-011).
+      inline act and object as its sender sent it, an embedded act of another actor
+      included, resolving against the receiving actor's DataLayer only a bare id and an
+      `object` typed reference whose held object is of the type it names (MV-10-011).
+      It MUST NOT replace an inline act or object with a record the receiver holds,
+      nor compare the two to choose which one routes.
     rationale: >-
-      The received message is what the handler judges. A held copy that replaces the
-      carried one hides what the sender said, such as a new embargo status or the type
-      the sender stated (#6625, #6632). A guard that compares a claim with the
-      receiver's record reads that record by id, so the trust decision is explicit in
-      the guard (HP-08-006, ADR-0221).
+      The received message is what the handler judges. A held copy in place of the
+      carried one hides what the sender said, such as a new embargo status (#6625).
+      An embedded act of another actor is authentic as carried, because the inbox
+      verified its author's proof before parsing (SIG-03-006), so it routes with no
+      record of it held. A guard that compares a claim with the receiver's record
+      reads that record by id, so the trust decision is explicit (HP-08-006,
+      ADR-0221).
     verification: >-
       `test/adapters/driving/fastapi/test_inbox_holding.py` asserts that the routed
       activity carries its inline object as sent when the receiver holds another copy
       under its id, and that a bare id is resolved from the receiver's store.
       `test/adapters/driving/fastapi/test_received_routed_as_sent.py` drives the real
       inbox and asserts that the handler gets the carried copy, that a typed reference
-      never routes as a held object of another type, and that an inline `target` of a
-      type the wire does not name routes no actor-target pattern.
+      never routes as a held object of another type, that an inline `target` of a
+      type the wire does not name routes no actor-target pattern, and that an
+      embedded act of another actor routes as carried, over a held copy and where the
+      receiver holds none. `test/adapters/driving/fastapi/test_signed_delivery_refusal.py`
+      asserts that a forged `Accept(Invite{id: X, object: B, context: C2})` is
+      refused at the inbox and stores nothing.
     relationships:
     - rel_type: implements
       spec_id: IO-03-004
