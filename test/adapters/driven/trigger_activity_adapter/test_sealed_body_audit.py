@@ -42,8 +42,9 @@ import pytest
 
 from test.support.future_dates import days_from_now
 from test.support.objects import authored_at, make
-from test.support.received import archive_delivered
+from test.support.received import archive_delivered, delivered_body
 from test.support.signatures import signature_of
+from test.support.signing import signed_body
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.adapters.driven.trigger_activity_adapter import (
     TriggerActivityAdapter,
@@ -76,6 +77,10 @@ from vultron.core.states.participant_embargo_consent import (
     EmbargoConsentState,
 )
 from vultron.enums.roles import CVDRole
+from vultron.errors import VultronActivityConstructionError
+from vultron.wire.as2 import signing
+from vultron.wire.as2.embedded_acts import acts_needing_a_proof
+from vultron.wire.as2.factories import rm_submit_report_activity
 from vultron.wire.as2.typed_reference import is_typed_reference_shape
 from vultron.wire.as2.vocab.base.objects.actors import as_Service
 from vultron.wire.as2.vocab.examples.status import (
@@ -934,8 +939,9 @@ RECIPES: dict[str, Recipe] = {
     "refusal_notice": lambda w: w.adapter.refusal_notice(
         case_id="https://example.org/cases/refused-1",
         actor=_ACTOR,
-        refused_activity=json.loads(
-            dump_outbound_body(add_fix_readiness_to_participant())
+        # The refused body as the asserter's outbox signed it (SIG-01-001).
+        refused_activity=signed_body(
+            json.loads(dump_outbound_body(add_fix_readiness_to_participant()))
         ),
         asserter=_PEER,
         reason="a precondition did not hold",
@@ -1028,6 +1034,68 @@ def test_the_activity_is_sealed_complete(world, method):
         f"{method} carried a copy of the case where an act names it:"
         f" {copies}; send its typed reference (AKM-03-004, ADR-0165)"
     )
+
+
+def _sealed_body_of(world, method: str) -> dict[str, Any]:
+    result = RECIPES[method](world)
+    activity_id = result[0] if isinstance(result, tuple) else result
+    _store, sealed = world.sealed_by(activity_id)
+    body: dict[str, Any] = json.loads(sealed.body)
+    return body
+
+
+def _published_key(author: str) -> str:
+    key = signing.seeded_signing_key(author)
+    return signing.published_multikey(key, author).public_key_multibase
+
+
+#: Recipes whose sealed body embeds an act another actor wrote: an answer
+#: to a received Invite or Offer, a refusal notice.  Named so the check
+#: below cannot pass by finding nothing to check.
+_EMBED_ANOTHER_ACTORS_ACT = frozenset(
+    {
+        "accept_case_invite",
+        "accept_case_ownership_transfer",
+        "accept_case_participant_role",
+        "accept_embargo",
+        "accept_full_case_invite",
+        "ack_report",
+        "announce_admitted_act",
+        "close_report",
+        "emit_accept_actor_recommendation",
+        "emit_accept_case_content_offer",
+        "emit_reject_actor_recommendation",
+        "emit_reject_case_content_offer",
+        "invalidate_report",
+        "refusal_notice",
+        "reject_case_invite",
+        "reject_case_ownership_transfer",
+        "reject_case_participant_role",
+        "reject_embargo",
+        "reject_full_case_invite",
+        "tentative_reject_full_case_invite",
+        "validate_report",
+    }
+)
+
+
+@pytest.mark.spec("SIG-01-004")
+@pytest.mark.parametrize("method", sorted(RECIPES))
+def test_an_embedded_act_is_sealed_as_its_author_sent_it(world, method):
+    """Every act a sealed body embeds that another actor wrote carries that
+    author's proof, which verifies: it is the act as received, never a dump
+    of a parsed or stored copy (ADR-0222), so the receiver's check
+    (SIG-03-006) admits it."""
+    needing = list(acts_needing_a_proof(_sealed_body_of(world, method)))
+
+    if method in _EMBED_ANOTHER_ACTORS_ACT:
+        assert needing, f"{method} embeds no act of another actor to check"
+    for embedded in needing:
+        assert embedded.carries_proof, (
+            f"{method} embedded {embedded.author}'s act at {embedded.where}"
+            " without its author's proof: a reconstruction (SIG-01-004)"
+        )
+        signing.verify(embedded.act, _published_key(embedded.author))
 
 
 def _carried_case_copies(value: Any, path: str = "body") -> list[str]:
@@ -1318,3 +1386,63 @@ def test_an_answer_to_a_held_offer_that_recommends_no_actor_is_refused(world):
 
     with pytest.raises(VultronActivityConstructionError):
         _answer_held(world, invite_id)
+
+
+_REPORTER = "https://example.org/actors/reporter"
+
+
+@pytest.mark.spec("SIG-01-004")
+@pytest.mark.parametrize(
+    "method", ["accept_case_proposal", "reject_case_proposal"]
+)
+def test_a_proposal_reply_embeds_the_reporters_offer_as_received(
+    world, method
+):
+    """The proposal's inline ``Offer`` is the Reporter's act, so the
+    CASE_MANAGER's answer carries it exactly as the Reporter sent it, its
+    proof included, never re-dumped from the parsed proposal (ADR-0222)."""
+    offer = delivered_body(
+        rm_submit_report_activity(
+            world.report, to=_PEER, actor=_REPORTER, at=authored_at()
+        )
+    )
+    proposal = {**world.case_proposal(), "inReplyTo": offer}
+
+    activity_id, _ = getattr(world.adapter_as(_CASE_ACTOR), method)(
+        actor=_CASE_ACTOR, proposal=proposal, to=[_PEER], at=authored_at()
+    )
+
+    _store, sealed = world.sealed_by(activity_id)
+    assert json.loads(sealed.body)["object"]["inReplyTo"] == offer
+
+
+@pytest.mark.spec("SIG-01-004")
+def test_a_proposal_naming_its_offer_by_id_keeps_the_id(world):
+    """An Offer named by id only is embedded by that id: nothing is rebuilt."""
+    offer_id = "https://example.org/actors/reporter/offers/1"
+    proposal = {**world.case_proposal(), "inReplyTo": offer_id}
+
+    activity_id, _ = world.adapter_as(_CASE_ACTOR).accept_case_proposal(
+        actor=_CASE_ACTOR, proposal=proposal, to=[_PEER], at=authored_at()
+    )
+
+    _store, sealed = world.sealed_by(activity_id)
+    assert json.loads(sealed.body)["object"]["inReplyTo"] == offer_id
+
+
+@pytest.mark.parametrize(
+    "method", ["accept_case_proposal", "reject_case_proposal"]
+)
+def test_a_proposal_carrying_a_malformed_offer_is_refused(world, method):
+    """The proposal is peer-supplied, so an Offer that does not parse is a
+    protocol outcome, raised as a construction error, never an internal
+    one."""
+    proposal = {
+        **world.case_proposal(),
+        "inReplyTo": {"type": "Offer", "id": "https://example.org/o/1"},
+    }
+
+    with pytest.raises(VultronActivityConstructionError, match=method):
+        getattr(world.adapter_as(_CASE_ACTOR), method)(
+            actor=_CASE_ACTOR, proposal=proposal, to=[_PEER], at=authored_at()
+        )

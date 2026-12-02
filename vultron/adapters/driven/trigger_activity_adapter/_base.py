@@ -27,7 +27,10 @@ from vultron.adapters.outbox_sealed_body import (
     read_sealed_body,
     seal_outbound_body,
 )
-from vultron.adapters.received_archive import load_received_view
+from vultron.adapters.received_archive import (
+    load_received_view,
+    read_held_as_received,
+)
 from vultron.core.models.base import CoreObject
 from vultron.core.models.received_activity_view import ReceivedActivityView
 from vultron.core.ports.case_outbox import CaseOutboxPersistence
@@ -38,6 +41,7 @@ from vultron.errors import (
     VultronNotFoundError,
     VultronValidationError,
 )
+from vultron.wire.as2.vocab.base.objects.activities.base import as_Activity
 from vultron.wire.as2.vocab.base.objects.base import as_Object
 from vultron.wire.as2.vocab.base.registry import declared_wire_type
 from vultron.wire.as2.vocab.objects.vulnerability_case import (
@@ -67,6 +71,27 @@ def _to_wire(core_obj: Any, wire_cls: type[_BM]) -> _BM:
     if isinstance(core_obj, wire_cls):
         return core_obj
     return wire_cls.from_core(core_obj)  # type: ignore[attr-defined,return-value,no-any-return]
+
+
+def _held_body(
+    dl: CasePersistence, activity_id: str | None
+) -> dict[str, Any] | None:
+    """The body of the act *activity_id* as this actor holds it, or ``None``.
+
+    The JSON an object another actor wrote had in the signed act that
+    carried it is read from that act's held body, received or sent
+    (:func:`read_held_as_received`), so an activity can embed the object
+    exactly as it sat there (SIG-01-004, ADR-0222).  ``None`` when there is
+    no such act, or this actor holds no body for it.
+    """
+    if not activity_id:
+        return None
+    try:
+        held = read_held_as_received(dl, activity_id)
+    except VultronNotFoundError:
+        return None
+    # A record no outbox sealed holds no body (DL-06-006).
+    return held.received_evidence if isinstance(held, as_Activity) else None
 
 
 def _to_wire_object(core_obj: Any, object_id: str) -> Any:

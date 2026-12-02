@@ -102,7 +102,7 @@ for this reason; `test_core_guard_inside_wire_union_fails_the_branch` holds it.
 Widen a union consistently across every slot that can carry the value. Widening
 some slots (`actor`, `object`) but not others (`target`, `origin`, `instrument`)
 lets a promoted class escape its declared union, and suppressing the resulting
-type errors with `# type: ignore` hides a protocol break from mypy and pyright.
+type errors with `# type: ignore` hides a protocol break from pyright.
 Core classes in wire slots MUST be exactly AS2-representable (ARCH-23-006,
 `test/architecture/test_wire_no_core_object_annotations.py`).
 

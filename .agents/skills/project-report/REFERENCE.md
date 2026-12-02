@@ -187,7 +187,7 @@ See [PR #NNN](https://github.com/CERTCC/Vultron/pull/NNN).
 For dependency bumps, a single aggregate sentence is sufficient:
 
 > 20+ automated dependency bumps were merged cleanly during the period,
-> including updates to `pydantic`, `fastapi`, `uvicorn`, and `mypy`.
+> including updates to `pydantic`, `fastapi`, `uvicorn`, and `ruff`.
 
 ---
 

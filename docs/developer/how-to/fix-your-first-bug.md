@@ -208,11 +208,11 @@ uv run ruff format
 
 ```bash
 uv run ruff check
-uv run mypy
+uv run pyright-changed
 ```
 
 If any checks fail, fix them and reformat.
-pyright is not in this list: CI's `Lint (pyright)` job runs it, and no local gate does (PAD-18-027).
+`pyright-changed` type-checks the files you changed; CI's `Lint (pyright)` job checks the whole project (PAD-18-027).
 
 ### 3. Run the test gate
 

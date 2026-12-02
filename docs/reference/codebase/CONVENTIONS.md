@@ -26,7 +26,7 @@ stakeholder_type: [project-contributor]
 
 ### 2) Formatting and Linting
 
-- **Formatter and linter**: ruff (ADR-0094), `line-length = 79`, `target-version = "py314"`.
+- **Formatter and linter**: ruff (ADR-0221), `line-length = 79`, `target-version = "py314"`.
   Config lives in `pyproject.toml` `[tool.ruff]`, which also declares the scope, so every caller runs it with no path arguments (IMPLTS-07-021).
   `ruff format` excludes `**/*.md`.
   Comments and docstrings are held to 88 characters (`max-doc-length`); a growth guard in `test/architecture/test_line_length_ratchet.py` fails each overlong line a change adds, and `W505` stays ignored because older lines predate the limit (PD-10-002).
@@ -35,7 +35,7 @@ stakeholder_type: [project-contributor]
   `[tool.ruff.per-file-target-version]` keeps a script run by another interpreter at that interpreter's syntax (`.github/scripts/**` at `py312`), so the `py314` formatter does not write PEP 758 `except A, B:` there.
   `PLC0415` (import outside top level) is ignored only per file, for `test/**` and `docs/_scripts/render_trigger_api.py`; `G004` is enforced.
 - **Baselined findings**: residual findings are suppressed inline as `# noqa: <RULE>  # ruff-baseline #<issue>`, citing the issue that removes them; `per-file-ignores` is reserved for permanent, justified exemptions (`notes/lint-tooling.md`).
-- **Type checkers**: mypy (`.mypy.ini`, packages `vultron` and `test`, `python_version = 3.14`) and pyright (`pyrightconfig.json`, `basic` mode, `pythonVersion` `3.14`, includes `vultron` and `test`), each pinned to the `requires-python` floor (IMPLTS-01-009); both run in CI and both must pass, and pyright runs only there (PAD-18-027). Both skip the generated CSAF models in `vultron/wire/csaf/models/` (a `[mypy-vultron.wire.csaf.models.*]` section and a pyright `exclude`), because a few schema defaults there do not match their declared types and a hand edit would break the byte-for-byte freshness check (CSAF-05-003); ruff still covers them.
+- **Type checker**: pyright is the only one (IMPLTS-07-002): `pyrightconfig.json`, `basic` mode, `pythonVersion` `3.14` pinned to the `requires-python` floor (IMPLTS-01-009), includes `vultron` and `test`. The local linter step runs `pyright-changed` on the branch's changed files (PAD-18-026), and CI runs it over the whole project (PAD-18-027). It skips the generated CSAF models in `vultron/wire/csaf/models/` (a pyright `exclude`), because a few schema defaults there do not match their declared types and a hand edit would break the byte-for-byte freshness check (CSAF-05-003); ruff still covers them.
 - **Import ordering**: ruff's `I` rules (CS-02-001) with `combine-as-imports = true`, fixed by `ruff check --fix`
 - **Markdown**: markdownlint-cli2 via `mdlint.sh`, with `MD013` at 88 characters outside `docs/` and the archives (PD-10-001, PD-10-004); codespell on docs via pre-commit
 - **Most relevant enforced rules**: max cyclomatic complexity 10 (C901), unused imports allowed only in `__init__.py` (F401), unused `# noqa` directives are errors (RUF100), timezone-aware datetimes (DTZ, CS-13-001), no blind `except Exception` without a baseline marker (BLE, CS-23-001)
@@ -44,9 +44,8 @@ stakeholder_type: [project-contributor]
   ```bash
   uv run ruff format      # format
   uv run ruff check       # lint
-  uv run mypy             # type-check
-  # pyright is the second pass, and CI's `Lint (pyright)` job is where it
-  # runs: PAD-18-027 keeps it out of every local gate.
+  uv run pyright-changed  # type-check the branch's changed files
+  # The whole-project pyright run is CI's `Lint (pyright)` job (PAD-18-027).
   ./mdlint.sh             # markdown lint
   ```
 
@@ -107,7 +106,6 @@ stakeholder_type: [project-contributor]
 ### 6) Evidence
 
 - `pyproject.toml` `[tool.ruff]`, `[tool.pytest.ini_options]`
-- `.mypy.ini`
 - `pyrightconfig.json`
 - `notes/lint-tooling.md`
 - `AGENTS.md` "Coding Rules" section

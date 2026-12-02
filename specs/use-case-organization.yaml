@@ -211,7 +211,7 @@ groups:
     rationale: >-
       The enforcement for UCORG-05-003. No call site is typed against the
       `UseCase` Protocol (the dispatcher routing table holds bare `type` values),
-      so mypy alone does not report a non-conforming `execute()`; the ratchet
+      so pyright alone does not report a non-conforming `execute()`; the ratchet
       catches it at CI time.
     adr:
     - ADR-0040
@@ -336,7 +336,7 @@ groups:
       it, flattens each validated request into loose scalars that the next
       layer reassembles, and hides nothing (ADR-0110).
     verification: >-
-      mypy and pyright resolve the bound result type at every router call site
+      pyright resolves the bound result type at every router call site
       with no cast; an architecture test asserts the port `Protocol` declares
       exactly one public method and that no `TriggerService`-style per-verb
       facade exists under `vultron/core/`.
@@ -451,8 +451,8 @@ groups:
       without polluting core.
     verification: >-
       `WireActivityResult` exists in `vultron/demo/`, its `activity` field is
-      `as_TransitiveActivity` (non-optional), and mypy passes with no `# type: ignore`
-      in `ActorSession` method bodies.
+      `as_TransitiveActivity` (non-optional), and pyright passes with no
+      `# type: ignore` in `ActorSession` method bodies.
     adr:
     - ADR-0110
   - id: UCORG-05-020
@@ -467,8 +467,8 @@ groups:
       once. Every `ActorSession` method then reads a typed activity, and a malformed
       body fails where it arrives.
     verification: >-
-      mypy passes with no `# type: ignore` in `ActorSession` method bodies, which read
-      the `WireActivityResult` that `vultron/demo/actor_session/` validates from the
+      pyright passes with no `# type: ignore` in `ActorSession` method bodies, which
+      read the `WireActivityResult` that `vultron/demo/actor_session/` validates from the
       `post_to_trigger` response.
     relationships:
     - rel_type: extends

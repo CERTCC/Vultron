@@ -39,6 +39,7 @@ the selections, so read it off them.
 from __future__ import annotations
 
 import re
+import shlex
 import subprocess
 from dataclasses import dataclass
 from typing import Any
@@ -487,3 +488,151 @@ def test_a_red_part_does_not_cancel_its_siblings() -> None:
         "the `test` matrix needs `fail-fast: false`; otherwise the first red "
         "part cancels the others and one round reports one failure at a time"
     )
+
+
+#: The directories the local gate no longer selects whole (PAD-18-002,
+#: #6852): their whole-repo rules run on CI only, so CI must collect each in
+#: full.
+CI_ONLY_WHOLE_DIRS = ("test/architecture", "test/metadata")
+
+
+def whole_dir_owners(directory: str, parts: tuple[Part, ...]) -> list[str]:
+    """The parts that collect *directory* whole.
+
+    A part collects it whole when one of its claims is the directory or an
+    ancestor of it, and none of its ignores is the directory, an ancestor of
+    it, or a path inside it. That holds for a named part and for the
+    catch-all alike, so a matrix whose catch-all runs the directory is read
+    as owning it.
+    """
+
+    def covers(path: str) -> bool:
+        return directory == path or directory.startswith(f"{path}/")
+
+    def cuts(ignored: str) -> bool:
+        return covers(ignored) or ignored.startswith(f"{directory}/")
+
+    return [
+        p.name
+        for p in parts
+        if any(map(covers, p.claims)) and not any(map(cuts, p.ignores))
+    ]
+
+
+def unrecognized_selectors(parts: tuple[Part, ...]) -> list[str]:
+    """Each option in a part's selection other than ``--ignore=``.
+
+    `whole_dir_owners` reads paths and ``--ignore=`` only. An option such as
+    ``-k``, ``--deselect`` or ``--ignore-glob=`` would drop tests it cannot
+    see, so any one of them is reported rather than read past.
+    """
+    return [
+        f"{p.name}:{token}"
+        for p in parts
+        for token in p.claims
+        if token.startswith("-")
+    ]
+
+
+#: The tokens the part's pytest step may carry besides the part's selection.
+#: Each one selects nothing, so none can cut a directory.
+_RUN_LINE_KNOWN = ("uv", "run", "pytest", "-m", "", "-n", "auto", "--tb=short")
+
+
+def run_line_selectors(run: str) -> list[str]:
+    """Each token of the part's pytest step not in :data:`_RUN_LINE_KNOWN`.
+
+    `whole_dir_owners` reads ``matrix.select`` only. An option written on
+    the step's own line (``--deselect``, ``--ignore=``, ``-k``) applies to
+    every part and would cut a directory that check cannot see.
+    """
+    tokens = shlex.split(run.replace("${{ matrix.select }}", ""))
+    return [t for t in tokens if t not in _RUN_LINE_KNOWN]
+
+
+@pytest.mark.spec("PAD-18-002", "PAD-18-008")
+def test_the_part_step_adds_no_selection_of_its_own() -> None:
+    """Only ``matrix.select`` picks tests, so the owner check sees them all."""
+    extra = run_line_selectors(_step_run(TEST_JOB, "pytest"))
+    assert not extra, (
+        f"the part's pytest step carries {extra}, which may cut "
+        f"{CI_ONLY_WHOLE_DIRS} from every part unseen"
+    )
+
+
+def test_an_option_on_the_part_step_is_reported() -> None:
+    """The control: a ``--deselect`` on the step's own line is seen."""
+    run = (
+        'uv run pytest -m "" -n auto --tb=short '
+        "--deselect test/metadata/x.py ${{ matrix.select }}"
+    )
+    assert run_line_selectors(run) == ["--deselect", "test/metadata/x.py"]
+
+
+@pytest.mark.spec("PAD-18-002", "PAD-18-008")
+@pytest.mark.parametrize("directory", CI_ONLY_WHOLE_DIRS)
+def test_ci_collects_each_ci_only_directory_in_full(directory: str) -> None:
+    """The local gate leaves these directories to CI, so CI runs all of them.
+
+    `targeted-tests` selects only a change's own tests (#6852). The
+    whole-repo rules in `test/architecture/` and `test/metadata/` then run
+    nowhere but here: exactly one part must collect each directory whole,
+    and no part's selection may carry an option this check cannot read.
+    Markers are covered by
+    `test_each_part_runs_its_selection_with_every_marker_enabled`.
+    """
+    parts = _parts()
+    unread = unrecognized_selectors(parts)
+    assert not unread, (
+        f"these selection options may drop tests from {directory} unseen: "
+        f"{unread}"
+    )
+    owners = whole_dir_owners(directory, parts)
+    assert len(owners) == 1, (
+        f"{directory} is collected whole by parts {owners}; the local gate "
+        "no longer runs it, so exactly one CI part must"
+    )
+
+
+def test_an_ignore_inside_a_ci_only_directory_leaves_it_unowned() -> None:
+    """The control: a catch-all that drops a subdirectory owns nothing."""
+    parts = (
+        Part("core", ("test/core",), ()),
+        Part("rest", ("test",), ("test/core", "test/metadata/docs")),
+    )
+    assert whole_dir_owners("test/metadata", parts) == []
+
+
+def test_a_ci_only_directory_the_catch_all_ignores_unclaimed_is_unowned() -> (
+    None
+):
+    """And a matrix that ignores it in the catch-all and claims it nowhere."""
+    parts = (
+        Part("core", ("test/core",), ()),
+        Part("rest", ("test",), ("test/core", "test/metadata")),
+    )
+    assert whole_dir_owners("test/metadata", parts) == []
+
+
+def test_a_catch_all_that_runs_a_ci_only_directory_owns_it() -> None:
+    """A valid matrix with no named part for the directory is not a red."""
+    parts = (
+        Part("core", ("test/core",), ()),
+        Part("rest", ("test",), ("test/core",)),
+    )
+    assert whole_dir_owners("test/metadata", parts) == ["rest"]
+
+
+def test_two_parts_collecting_a_ci_only_directory_are_both_owners() -> None:
+    """Two owners run it twice, which the test reports as not exactly one."""
+    parts = (
+        Part("meta", ("test/metadata",), ()),
+        Part("rest", ("test",), ("test/core",)),
+    )
+    assert whole_dir_owners("test/metadata", parts) == ["meta", "rest"]
+
+
+def test_an_option_other_than_ignore_is_reported() -> None:
+    """``-k`` would deselect tests the path reading cannot see."""
+    parts = (Part("meta", ("test/metadata", "-k", "not slow"), ()),)
+    assert unrecognized_selectors(parts) == ["meta:-k"]

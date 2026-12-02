@@ -75,10 +75,11 @@ class TriggerProposalsPort(Protocol):
         """Create and persist a ``Reject(CaseProposal)`` activity.
 
         The case actor service sends this when it declines to open and manage a
-        case for the proposal (CP-05-004).  *proposal* is the wire-serialised
-        ``CaseProposal`` from the inbound ``Create``; it is embedded inline so
-        the vendor has full context without reading anything from the case actor
-        service's store (AKM-03-003).
+        case for the proposal (CP-05-004).  *proposal* is the ``CaseProposal``
+        JSON the inbound ``Create`` carried, as received; it is embedded
+        inline, exactly as given (SIG-01-004), so the vendor has full context
+        without reading anything from the case actor service's store
+        (AKM-03-003).
 
         *summary* carries the refusal reason when the service has one to give,
         which is what the proposer surfaces (CP-06-004).  It is optional: a
@@ -102,8 +103,9 @@ class TriggerProposalsPort(Protocol):
 
         The CASE_MANAGER sends this to acknowledge that it will open (or has
         already opened) a case for the proposal (CP-05-002).  *proposal* is the
-        wire-serialised ``CaseProposal`` the inbound ``Create`` carried,
-        embedded inline (AKM-03-003); *result* is the URI of the case the
+        ``CaseProposal`` JSON the inbound ``Create`` carried, as received,
+        embedded inline exactly as given (AKM-03-003, SIG-01-004); *result*
+        is the URI of the case the
         Accept ties to (CP-05-006).
 
         Returns ``(activity_id, activity_blob)``.

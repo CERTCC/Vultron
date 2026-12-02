@@ -10,7 +10,7 @@ stakeholder_type: [project-contributor]
 
 - **Primary test framework**: pytest >=9.1.1,<9.2, with pytest-timeout and pytest-xdist
 - **Assertion/mocking tools**: pytest built-in assertions; `unittest.mock` (standard library) and `monkeypatch`; no dedicated mocking library
-- **Type checking in tests**: mypy (`.mypy.ini` packages `vultron, test`) and pyright (`pyrightconfig.json` includes `test`) both cover `test/` in CI
+- **Type checking in tests**: pyright (`pyrightconfig.json` includes `test`) covers `test/`: changed test files locally through `pyright-changed`, all of `test/` in CI
 
 ```bash
 # The local gate, in every pipeline phase that has one: the test files
@@ -114,7 +114,6 @@ uv run pytest test/test_config.py --tb=short
 ### 6) Evidence
 
 - `pyproject.toml` `[tool.pytest.ini_options]`
-- `.mypy.ini`
 - `pyrightconfig.json`
 - `test/conftest.py`
 - `test/core/behaviors/conftest.py`
