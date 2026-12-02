@@ -233,10 +233,7 @@ class CVDmodel(CVDmodelNavigationMixin, CVDmodelScoringMixin):
         except PatternValidationError as e:
             raise CVDmodelError(e)  # noqa: B904  # ruff-baseline #3353
 
-        matches = []
-        for state in self.states:
-            if re.match(pat, state):
-                matches.append(state)
+        matches = [state for state in self.states if re.match(pat, state)]
         return matches
 
     @ensure_valid_state

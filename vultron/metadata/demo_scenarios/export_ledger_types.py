@@ -700,13 +700,13 @@ def _render_shapes(
         lines.append(f"  {name}: {{")
         lines.append(f"    closed: {closed},")
         lines.append("    fields: [")
-        for field in shapes[name]:
-            lines.append(
-                f"      {{ key: {_ts(field.key)}, "
-                f"required: {_ts(field.required)}, "
-                f"nullable: {_ts(field.nullable)}, "
-                f"shape: {_ts_shape(field.shape, enums)} }},"
-            )
+        lines.extend(
+            f"      {{ key: {_ts(field.key)}, "
+            f"required: {_ts(field.required)}, "
+            f"nullable: {_ts(field.nullable)}, "
+            f"shape: {_ts_shape(field.shape, enums)} }},"
+            for field in shapes[name]
+        )
         lines.append("    ],")
         lines.append("  },")
     lines.append(

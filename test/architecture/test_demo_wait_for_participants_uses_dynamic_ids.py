@@ -81,9 +81,11 @@ def _hardcoded_actor_id_violations(
             val = kw.value
             if not isinstance(val, ast.Set):
                 continue
-            for elt in val.elts:
-                if isinstance(elt, ast.Name) and elt.id.endswith("_ACTOR_ID"):
-                    violations.append((node.lineno, elt.id))
+            violations.extend(
+                (node.lineno, elt.id)
+                for elt in val.elts
+                if isinstance(elt, ast.Name) and elt.id.endswith("_ACTOR_ID")
+            )
     return violations
 
 

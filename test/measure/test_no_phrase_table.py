@@ -38,10 +38,12 @@ _PHRASES = frozenset(entry.phrase for entry in SEMANTIC_REGISTRY)
 
 def _measure_modules() -> list[ModuleType]:
     modules: list[ModuleType] = [vultron.measure]
-    for info in pkgutil.walk_packages(
-        vultron.measure.__path__, prefix="vultron.measure."
-    ):
-        modules.append(importlib.import_module(info.name))
+    modules.extend(
+        importlib.import_module(info.name)
+        for info in pkgutil.walk_packages(
+            vultron.measure.__path__, prefix="vultron.measure."
+        )
+    )
     return modules
 
 

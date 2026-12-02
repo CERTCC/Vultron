@@ -494,12 +494,11 @@ def _recordable_orders() -> list[tuple[CSEvent, ...]]:
             for case in itertools.permutations(public, size):
                 total = len(chain) + len(case)
                 for slots in itertools.combinations(range(total), len(chain)):
-                    order: list[CSEvent] = []
                     own, shared = iter(chain), iter(case)
-                    for i in range(total):
-                        order.append(
-                            CSEvent(next(own) if i in slots else next(shared))
-                        )
+                    order: list[CSEvent] = [
+                        CSEvent(next(own) if i in slots else next(shared))
+                        for i in range(total)
+                    ]
                     orders.add(tuple(order))
     return sorted(orders)
 

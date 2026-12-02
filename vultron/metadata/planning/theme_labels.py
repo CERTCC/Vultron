@@ -166,9 +166,9 @@ def format_drift(drift: LabelDrift) -> str:
     """A human-readable drift report."""
     if drift.in_sync:
         return "theme labels match the catalog."
-    out: list[str] = []
-    for theme in drift.missing:
-        out.append(f"missing   {theme.label} (create)")
+    out: list[str] = [
+        f"missing   {theme.label} (create)" for theme in drift.missing
+    ]
     for change in drift.changed:
         out.append(
             f"changed   {change.theme.label} "
@@ -176,11 +176,11 @@ def format_drift(drift: LabelDrift) -> str:
         )
         for name, was, now in change.differences():
             out.append(f"            {name}: {was!r} -> {now!r}")
-    for label in drift.unlisted:
-        out.append(
-            f"unlisted  {label.name} (not in the catalog; not deleted — "
-            f"add it to the catalog or retire it by hand)"
-        )
+    out.extend(
+        f"unlisted  {label.name} (not in the catalog; not deleted — "
+        f"add it to the catalog or retire it by hand)"
+        for label in drift.unlisted
+    )
     return "\n".join(out)
 
 

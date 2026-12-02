@@ -110,16 +110,16 @@ def _collect_anchor_citations() -> list[Citation]:
         except OSError:
             continue
         for lineno, line in enumerate(text.splitlines(), start=1):
-            for m in _ANCHOR_CITATION_RE.finditer(line):
-                citations.append(
-                    Citation(
-                        file=str(path.relative_to(_REPO_ROOT)),
-                        line=lineno,
-                        adr_number=m.group(1),
-                        anchor=m.group(2),
-                        text=line.strip(),
-                    )
+            citations.extend(
+                Citation(
+                    file=str(path.relative_to(_REPO_ROOT)),
+                    line=lineno,
+                    adr_number=m.group(1),
+                    anchor=m.group(2),
+                    text=line.strip(),
                 )
+                for m in _ANCHOR_CITATION_RE.finditer(line)
+            )
     return citations
 
 

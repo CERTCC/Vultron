@@ -59,8 +59,7 @@ def count_all(
         ).group_by(VultronObjectRecord.type_)
         rows = session.exec(stmt).all()
     counts: dict[str, int] = {"_default": 0}
-    for type_name, count in rows:
-        counts[type_name] = count
+    counts.update({type_name: count for type_name, count in rows})
     return counts
 
 

@@ -149,10 +149,11 @@ def _note_of(body: dict[str, Any]) -> str:
 
 def _committed_notes(net: LedgerNetwork) -> list[str]:
     """The ids of the notes the CASE_MANAGER's ledger records, in order."""
-    notes = []
-    for entry in ledger_entries(net.stores[MANAGER], net.case_id):
-        if entry.semantic_type == "add_note_to_case":
-            notes.append(_note_of(entry.payload_snapshot))
+    notes = [
+        _note_of(entry.payload_snapshot)
+        for entry in ledger_entries(net.stores[MANAGER], net.case_id)
+        if entry.semantic_type == "add_note_to_case"
+    ]
     return notes
 
 

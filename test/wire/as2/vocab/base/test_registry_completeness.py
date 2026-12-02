@@ -67,8 +67,10 @@ def _collect_modules(*package_names: str) -> list[str]:
     result: list[str] = []
     for pkg_name in package_names:
         pkg = importlib.import_module(pkg_name)
-        for mod_info in pkgutil.walk_packages(pkg.__path__, f"{pkg_name}."):
-            result.append(mod_info.name)
+        result.extend(
+            mod_info.name
+            for mod_info in pkgutil.walk_packages(pkg.__path__, f"{pkg_name}.")
+        )
     return result
 
 

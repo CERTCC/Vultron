@@ -75,9 +75,11 @@ def test_no_raw_ast_parse_or_rglob_in_siblings():
         if py_file.name == Path(__file__).name:
             continue
         source = py_file.read_text(encoding="utf-8")
-        for fragment in _FORBIDDEN:
-            if fragment in source:
-                violations.append(f"{py_file.name}: contains {fragment!r}")
+        violations.extend(
+            f"{py_file.name}: contains {fragment!r}"
+            for fragment in _FORBIDDEN
+            if fragment in source
+        )
 
     assert violations == [], (
         "The following files bypass the shared corpus (TB-13-003).\n"

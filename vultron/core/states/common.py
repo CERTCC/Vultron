@@ -36,8 +36,10 @@ def mermaid_machine(M: Machine):
         # Fetch transitions associated with this trigger
         transitions = M.get_transitions(trigger=trigger_name)
 
-        for trans in transitions:
-            # trans is now guaranteed to be a Transition object
-            lines.append(f"{trans.source} -->|{trigger_name}| {trans.dest}")
+        # trans is now guaranteed to be a Transition object
+        lines.extend(
+            f"{trans.source} -->|{trigger_name}| {trans.dest}"
+            for trans in transitions
+        )
     lines.append("```")
     return "\n".join(lines)

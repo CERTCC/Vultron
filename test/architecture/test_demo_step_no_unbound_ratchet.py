@@ -220,8 +220,9 @@ def _undefended_in_stmts(stmts: list) -> list:
 
         if undefended:
             post_used = _load_names(stmts[i + 1 :])
-            for var in sorted(undefended & post_used):
-                results.append((stmt.lineno, var))
+            results.extend(
+                (stmt.lineno, var) for var in sorted(undefended & post_used)
+            )
 
         # After the block the var *might* exist; track it to avoid
         # double-reporting on a subsequent block that re-uses the same name.

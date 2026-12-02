@@ -235,8 +235,7 @@ class BtNode:
         parts = [
             namestring,
         ]
-        for child in self.children:
-            parts.append(child.to_str(depth + 1))
+        parts.extend(child.to_str(depth + 1) for child in self.children)
         return "".join(parts)
 
     def to_graph(self) -> nx.DiGraph:

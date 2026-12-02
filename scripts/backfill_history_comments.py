@@ -112,9 +112,11 @@ def collect_targets() -> list[tuple[str, Path]]:
         d = _HISTORY_BASE / entry_type
         if not d.is_dir():
             continue
-        for p in sorted(d.glob("*.md")):
-            if _ISSUE_RE.match(p.name):
-                targets.append((entry_type, p))
+        targets.extend(
+            (entry_type, p)
+            for p in sorted(d.glob("*.md"))
+            if _ISSUE_RE.match(p.name)
+        )
     return targets
 
 

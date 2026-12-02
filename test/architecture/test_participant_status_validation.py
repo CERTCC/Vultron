@@ -246,9 +246,11 @@ def test_validating_nodes_do_not_call_individual_predicates() -> None:
             for node in ast.walk(tree)
             if isinstance(node, ast.Attribute)
         }
-        for predicate in _COMPOSED_PREDICATES:
-            if predicate in names:
-                offenders.append(f"{rel_path}: {predicate}")
+        offenders.extend(
+            f"{rel_path}: {predicate}"
+            for predicate in _COMPOSED_PREDICATES
+            if predicate in names
+        )
 
     assert not offenders, (
         "These ParticipantStatus-write validators call an individual rule"

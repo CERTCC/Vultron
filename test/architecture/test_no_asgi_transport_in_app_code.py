@@ -47,9 +47,11 @@ def _contains_asgi_transport(tree: ast.AST) -> list[int]:
         ) or (isinstance(node, ast.Name) and node.id == "ASGITransport"):
             violations.append(node.lineno)
         elif isinstance(node, ast.ImportFrom) and isinstance(node.names, list):
-            for alias in node.names:
-                if alias.name == "ASGITransport":
-                    violations.append(node.lineno)
+            violations.extend(
+                node.lineno
+                for alias in node.names
+                if alias.name == "ASGITransport"
+            )
     return violations
 
 
@@ -64,8 +66,7 @@ def test_no_asgi_transport_in_application_code():
         if module_key in _ALLOWED_MODULES:
             continue
         lines = _contains_asgi_transport(tree)
-        for lineno in lines:
-            found.append(f"  {rel}:{lineno}")
+        found.extend(f"  {rel}:{lineno}" for lineno in lines)
 
     assert not found, (
         "Application modules MUST NOT construct httpx.ASGITransport directly "

@@ -353,9 +353,7 @@ class TestRecommendActorToCaseReceivedTree:
 
     def _flatten_tree_types(self):
         """Collect all node types via depth-first walk."""
-        types = []
-        for node in self.tree.iterate():
-            types.append(type(node))
+        types = [type(node) for node in self.tree.iterate()]
         return types
 
     def test_has_evaluate_default_roles_node(self):

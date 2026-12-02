@@ -62,9 +62,11 @@ def _calls(
     calls: list[tuple[str, int, ast.Call]] = []
     for path, tree in _corpus.files_mentioning(fragment, under=_RECEIVED_ROOT):
         rel = str(path.relative_to(_corpus.REPO_ROOT))
-        for node in ast.walk(tree):
-            if isinstance(node, ast.Call) and matches(node.func):
-                calls.append((rel, node.lineno, node))
+        calls.extend(
+            (rel, node.lineno, node)
+            for node in ast.walk(tree)
+            if isinstance(node, ast.Call) and matches(node.func)
+        )
     return calls
 
 

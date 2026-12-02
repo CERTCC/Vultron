@@ -37,8 +37,10 @@ def _collect_mkdocstrings_modules():
     results = []
     for md_file in DOCS_DIR.rglob("*.md"):
         text = md_file.read_text()
-        for match in _MKDOCSTRINGS_RE.finditer(text):
-            results.append((md_file, match.group(1)))
+        results.extend(
+            (md_file, match.group(1))
+            for match in _MKDOCSTRINGS_RE.finditer(text)
+        )
     return results
 
 

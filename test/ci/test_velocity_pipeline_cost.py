@@ -170,8 +170,10 @@ def _make_pr(
     pr-execute posts its summary (``gh pr review --comment``).
     """
     commits = [_commit("Add feature")]
-    for _ in range(merge_commit_count):
-        commits.append(_commit(f"Merge branch 'main' into {branch}", 2))
+    commits.extend(
+        _commit(f"Merge branch 'main' into {branch}", 2)
+        for _ in range(merge_commit_count)
+    )
     reviews = []
     if suite_line is not None:
         reviews.append(

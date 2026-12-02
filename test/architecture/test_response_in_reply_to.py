@@ -74,16 +74,18 @@ def _response_classes() -> dict[str, type[Any]]:
         activities_pkg.__path__, f"{activities_pkg.__name__}."
     ):
         module = importlib.import_module(info.name)
-        for name, value in vars(module).items():
-            if (
-                inspect.isclass(value)
+        found.update(
+            {
+                name: value
+                for name, value in vars(module).items()
+                if inspect.isclass(value)
                 and value.__module__ == module.__name__
                 and (
                     issubclass(value, _RESPONSE_BASES)
                     or value in _RESPONSES_BY_MEANING
                 )
-            ):
-                found[name] = value
+            }
+        )
     return found
 
 

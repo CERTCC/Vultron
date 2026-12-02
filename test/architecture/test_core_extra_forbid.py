@@ -390,9 +390,11 @@ def test_retired_wire_normalisation_mechanisms_are_not_reintroduced() -> None:
     for path, source in _corpus.sources_mentioning(
         *banned, under=vultron_root
     ):
-        for token in banned:
-            if token in source:
-                offenders.append(f"{path.relative_to(repo_root())}: {token}")
+        offenders.extend(
+            f"{path.relative_to(repo_root())}: {token}"
+            for token in banned
+            if token in source
+        )
     ratchet = "test_normalize_wire_to_core" + "_ratchet.py"
     offenders.extend(
         str(path.relative_to(repo_root()))

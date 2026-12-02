@@ -102,12 +102,12 @@ def _suite_faults(suite: Suite) -> list[str]:
                 f"thread task {task.id} declares destinations; a thread "
                 "task's destination is its persona's start_page"
             )
-    for persona_id in persona_ids:
-        if not any(t.kind == "thread" for t in suite.tasks_for(persona_id)):
-            faults.append(
-                f"persona {persona_id} has no 'follow your thread' task "
-                "(ADR-0136 § Validation)"
-            )
+    faults.extend(
+        f"persona {persona_id} has no 'follow your thread' task "
+        "(ADR-0136 § Validation)"
+        for persona_id in persona_ids
+        if not any(t.kind == "thread" for t in suite.tasks_for(persona_id))
+    )
     return faults
 
 

@@ -586,13 +586,13 @@ def test_docs_declare_only_known_activities():
 
     for doc_file, text in _corpus.docs_mentioning(*_PAIRING_MARKERS):
         for verb, block in _MERMAID_SUBGRAPH.findall(text):
-            for name in _MERMAID_DECL.findall(block):
-                if name not in verbs:
-                    unknown.append(
-                        f"{doc_file.relative_to(_corpus.REPO_ROOT)}: {name} is "
-                        f"declared under {verb} but is neither an activity "
-                        "class nor a registered pattern"
-                    )
+            unknown.extend(
+                f"{doc_file.relative_to(_corpus.REPO_ROOT)}: {name} is "
+                f"declared under {verb} but is neither an activity "
+                "class nor a registered pattern"
+                for name in _MERMAID_DECL.findall(block)
+                if name not in verbs
+            )
 
     assert sorted(set(unknown)) == [], (
         "Documentation declares activities that do not exist. Use the name of "

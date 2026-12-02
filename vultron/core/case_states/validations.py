@@ -227,12 +227,11 @@ def ensure_valid_state_method_wrapper(func: F) -> F:
 
         # sometimes it's a kwarg called "state"
         # sometimes there are two states called "src" and "dst" or "start" and "end"
-        states = []
-        for k in ["state", "src", "dst", "start", "end"]:
-            # if k in bound_args:
-            #     states.append(bound_args[k])
-            if k in kwargs:
-                states.append(kwargs[k])
+        states = [
+            kwargs[k]
+            for k in ["state", "src", "dst", "start", "end"]
+            if k in kwargs
+        ]
 
         # sometimes the state is the first arg,
         if len(states) == 0 and len(args) > 0:

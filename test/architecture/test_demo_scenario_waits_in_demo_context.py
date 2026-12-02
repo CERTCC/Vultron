@@ -466,13 +466,13 @@ def _bare_wait_violations(
     parents = _parent_map(tree)
     violations: list[tuple[int, str, str]] = []
     for _, node in _scenario_level_functions(tree):
-        for call in ast.walk(node):
-            if (
-                isinstance(call, ast.Call)
-                and _callee_name(call) in raising
-                and not _call_in_demo_context(call, parents)
-            ):
-                violations.append((call.lineno, node.name, _callee_name(call)))
+        violations.extend(
+            (call.lineno, node.name, _callee_name(call))
+            for call in ast.walk(node)
+            if isinstance(call, ast.Call)
+            and _callee_name(call) in raising
+            and not _call_in_demo_context(call, parents)
+        )
     return violations
 
 

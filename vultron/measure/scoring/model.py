@@ -125,14 +125,13 @@ class SequenceScore(BaseModel):
         do not sum to 1, and a disagreement with the walk are each named
         (EH-07-001).
         """
-        problems: list[str] = []
         size = len(self.prefix)
         prefix = "".join(self.prefix)
-        for completion in self.completions:
-            if completion.history[:size] != self.prefix:
-                problems.append(
-                    f"{''.join(completion.history)} does not extend {prefix}"
-                )
+        problems: list[str] = [
+            f"{''.join(completion.history)} does not extend {prefix}"
+            for completion in self.completions
+            if completion.history[:size] != self.prefix
+        ]
         histories = [c.history for c in self.completions]
         if len(set(histories)) != len(histories):
             problems.append("a completion is listed more than once")

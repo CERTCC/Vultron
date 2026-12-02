@@ -329,11 +329,11 @@ def _format_table(candidates: list[Candidate]) -> str:
         f"{'SCORE':>5}  {'BLAST':>5}  {'KIND':<10}  {'ID':<14}  SIGNALS",
         "-" * 78,
     ]
-    for c in candidates:
-        lines.append(
-            f"{c.score:>5}  {c.blast_radius:>5}  {c.kind:<10}  {c.id:<14}  "
-            + "; ".join(c.signals)
-        )
+    lines.extend(
+        f"{c.score:>5}  {c.blast_radius:>5}  {c.kind:<10}  {c.id:<14}  "
+        + "; ".join(c.signals)
+        for c in candidates
+    )
     return "\n".join(lines)
 
 

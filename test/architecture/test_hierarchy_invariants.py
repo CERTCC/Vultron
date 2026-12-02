@@ -125,10 +125,11 @@ class TestCoreVocabularyHierarchy:
         """
         assert CORE_VOCABULARY, "CORE_VOCABULARY is empty"
 
-        non_core_objects: dict[str, type] = {}
-        for name, cls in CORE_VOCABULARY.items():
-            if not issubclass(cls, CoreObject):
-                non_core_objects[name] = cls
+        non_core_objects: dict[str, type] = {
+            name: cls
+            for name, cls in CORE_VOCABULARY.items()
+            if not issubclass(cls, CoreObject)
+        }
 
         assert not non_core_objects, (
             f"Non-CoreObject classes in CORE_VOCABULARY: {non_core_objects}"
@@ -217,10 +218,11 @@ class TestWireVocabularyHierarchy:
                 "VOCABULARY is empty; wire objects may not be imported yet"
             )
 
-        non_as_base: dict[str, type] = {}
-        for name, cls in VOCABULARY.items():
-            if not issubclass(cls, as_Base):
-                non_as_base[name] = cls
+        non_as_base: dict[str, type] = {
+            name: cls
+            for name, cls in VOCABULARY.items()
+            if not issubclass(cls, as_Base)
+        }
 
         assert not non_as_base, (
             f"Non-as_Base classes in VOCABULARY: {list(non_as_base.keys())}\n"

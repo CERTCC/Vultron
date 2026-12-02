@@ -102,9 +102,11 @@ def test_bare_ra_rd_aliases_appear_nowhere_in_docs():
         for lineno, line in enumerate(text.split("\n"), 1):
             # "Report/Case Accepted" contains "Case Accepted", never
             # "Report Accepted", so a plain substring test is unambiguous.
-            for alias in ("Report Accepted", "Report Deferred"):
-                if alias in line:
-                    offenders.append(f"  {rel}:{lineno}: {alias}")
+            offenders.extend(
+                f"  {rel}:{lineno}: {alias}"
+                for alias in ("Report Accepted", "Report Deferred")
+                if alias in line
+            )
 
     assert offenders == [], (
         "These pages use a deprecated RA/RD alias. The canonical names are "

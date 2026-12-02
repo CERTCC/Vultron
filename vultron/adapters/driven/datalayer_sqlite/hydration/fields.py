@@ -64,9 +64,11 @@ def _field_model_classes(cls: type, field_name: str) -> list[type] | None:
     models: list[type] = []
     for candidate in get_args(field.annotation) or (field.annotation,):
         # Unwrap one more level for containers such as ``Ref[as_Foo]``.
-        for part in get_args(candidate) or (candidate,):
-            if isinstance(part, type) and issubclass(part, BaseModel):
-                models.append(part)
+        models.extend(
+            part
+            for part in get_args(candidate) or (candidate,)
+            if isinstance(part, type) and issubclass(part, BaseModel)
+        )
     return models
 
 

@@ -166,7 +166,6 @@ def _declared_supertypes(cls: type) -> list[type[BaseModel]]:
     repeated here.  An ancestor counts, so a class refining ``Page`` is a
     ``Document`` too.
     """
-    supertypes: list[type[BaseModel]] = []
     # A supertype missing from WIRE_TYPE_MAP is skipped, not raised: a
     # KeyError here would read as an unknown type and refuse the message.
     # test_each_declared_supertype_is_needed holds every entry registered,
@@ -176,9 +175,11 @@ def _declared_supertypes(cls: type) -> list[type[BaseModel]]:
         for base in cls.__mro__
     ]
     terms.append(core_supertype_term(cls))
-    for supertype in terms:
-        if supertype is not None and supertype in WIRE_TYPE_MAP:
-            supertypes.append(WIRE_TYPE_MAP[supertype])
+    supertypes: list[type[BaseModel]] = [
+        WIRE_TYPE_MAP[supertype]
+        for supertype in terms
+        if supertype is not None and supertype in WIRE_TYPE_MAP
+    ]
     return supertypes
 
 

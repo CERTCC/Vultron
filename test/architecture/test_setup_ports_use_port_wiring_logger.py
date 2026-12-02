@@ -35,13 +35,13 @@ def _setup_ports_calls() -> list[tuple[str, ast.Call]]:
     for path, tree in _corpus.files_mentioning(
         "setup_ports", under=_PACKAGE_ROOT
     ):
-        for node in ast.walk(tree):
-            if (
-                isinstance(node, ast.Call)
-                and isinstance(node.func, ast.Attribute)
-                and node.func.attr == "setup_ports"
-            ):
-                calls.append((f"{path}:{node.lineno}", node))
+        calls.extend(
+            (f"{path}:{node.lineno}", node)
+            for node in ast.walk(tree)
+            if isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Attribute)
+            and node.func.attr == "setup_ports"
+        )
     return calls
 
 

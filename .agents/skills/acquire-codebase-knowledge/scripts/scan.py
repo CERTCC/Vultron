@@ -414,9 +414,11 @@ def find_manifest_files() -> list[str]:
     for pattern in MANIFESTS:
         if "*" in pattern:
             # Handle glob patterns
-            for path in Path.cwd().glob(pattern):
-                if path.is_file() and not should_exclude(path):
-                    found.append(path.name)
+            found.extend(
+                path.name
+                for path in Path.cwd().glob(pattern)
+                if path.is_file() and not should_exclude(path)
+            )
         else:
             path = Path.cwd() / pattern
             if path.is_file():
@@ -445,19 +447,15 @@ def read_file_preview(
 
 def find_entry_points() -> list[str]:
     """Find entry point candidates."""
-    found = []
-    for candidate in ENTRY_CANDIDATES:
-        if Path(candidate).exists():
-            found.append(candidate)
+    found = [
+        candidate for candidate in ENTRY_CANDIDATES if Path(candidate).exists()
+    ]
     return found
 
 
 def find_lint_config() -> list[str]:
     """Find linting and formatting config files."""
-    found = []
-    for filename in LINT_FILES:
-        if Path(filename).exists():
-            found.append(filename)
+    found = [filename for filename in LINT_FILES if Path(filename).exists()]
     return found
 
 
@@ -587,15 +585,18 @@ def is_git_repo() -> bool:
 
 def detect_monorepo() -> list[str]:
     """Detect monorepo signals."""
-    signals = []
 
-    for filename in MONOREPO_FILES:
-        if Path(filename).exists():
-            signals.append(f"Monorepo tool detected: {filename}")
+    signals = [
+        f"Monorepo tool detected: {filename}"
+        for filename in MONOREPO_FILES
+        if Path(filename).exists()
+    ]
 
-    for dirname in MONOREPO_DIRS:
-        if Path(dirname).is_dir():
-            signals.append(f"Sub-package directory found: {dirname}/")
+    signals.extend(
+        f"Sub-package directory found: {dirname}/"
+        for dirname in MONOREPO_DIRS
+        if Path(dirname).is_dir()
+    )
 
     # Check package.json workspaces
     if Path("package.json").exists():

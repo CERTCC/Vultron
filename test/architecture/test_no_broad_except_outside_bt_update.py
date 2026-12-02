@@ -178,20 +178,20 @@ def test_no_broad_except_outside_bt_update() -> None:
             " let it propagate, or — only at a genuine boundary — add an inline"
             " justification and a _DECLARED_EXCLUSIONS entry:"
         )
-        for p in sorted(new_or_grown):
-            lines.append(
-                f"  {p}: found {actual[p]}, declared {declared.get(p, 0)}"
-            )
+        lines.extend(
+            f"  {p}: found {actual[p]}, declared {declared.get(p, 0)}"
+            for p in sorted(new_or_grown)
+        )
     if resolved_or_shrunk:
         lines.append(
             "These declared exclusions no longer match the code (the set is"
             " exact — update _DECLARED_EXCLUSIONS to the new count or remove"
             " the entry):"
         )
-        for p in sorted(resolved_or_shrunk):
-            lines.append(
-                f"  {p}: found {actual.get(p, 0)}, declared {declared[p]}"
-            )
+        lines.extend(
+            f"  {p}: found {actual.get(p, 0)}, declared {declared[p]}"
+            for p in sorted(resolved_or_shrunk)
+        )
 
     assert actual == declared, "\n\n" + "\n".join(lines)
 

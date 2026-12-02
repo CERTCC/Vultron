@@ -487,12 +487,12 @@ def test_no_param_level_marks_on_factory_arguments(
                 continue
             if _called_name(call.func) != "param":
                 continue
-            for keyword in call.keywords:
-                if keyword.arg == "marks":
-                    offenders.append(
-                        f"{targets[0]} line {call.lineno}: "
-                        f"marks={ast.unparse(keyword.value)}"
-                    )
+            offenders.extend(
+                f"{targets[0]} line {call.lineno}: "
+                f"marks={ast.unparse(keyword.value)}"
+                for keyword in call.keywords
+                if keyword.arg == "marks"
+            )
 
     assert not offenders, (
         f"{test_file} attaches marks to a factory parametrization argument:\n"

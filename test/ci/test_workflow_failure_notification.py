@@ -76,11 +76,12 @@ def _notify_failure_steps(
     """Return all steps that reference the notify-failure composite action."""
     steps = []
     for job in wf_data.get("jobs", {}).values():
-        for step in job.get("steps", []):
-            if isinstance(step, dict) and step.get("uses", "").startswith(
-                NOTIFY_FAILURE_USES
-            ):
-                steps.append(step)
+        steps.extend(
+            step
+            for step in job.get("steps", [])
+            if isinstance(step, dict)
+            and step.get("uses", "").startswith(NOTIFY_FAILURE_USES)
+        )
     return steps
 
 
