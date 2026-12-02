@@ -19,7 +19,10 @@ SYNC-09-002, SYNC-03-001, SYNC-03-002, SYNC-17-001.
 #  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 
+import json
+from collections.abc import Callable
 from datetime import UTC, datetime
+from typing import Any
 
 from vultron.core.models.case_ledger import HashChainLedgerRecord
 from vultron.core.models.ledger_position import LedgerPosition
@@ -28,11 +31,19 @@ from vultron.wire.as2.factories.sync import (
     read_ledger_at_entry_activity,
     reject_log_entry_activity,
 )
+from vultron.wire.as2.vocab.base.objects.activities.base import as_Activity
 from vultron.wire.as2.vocab.examples._base import (
     _CASE_ACTOR,
     _VENDOR,
     EXAMPLE_TIMESTAMP,
+    _example_json,
+    _example_scope,
     case,
+)
+from vultron.wire.as2.vocab.examples.case import (
+    add_report_to_case,
+    create_case,
+    engage_case,
 )
 from vultron.wire.as2.vocab.objects.case_ledger_entry import as_CaseLedgerEntry
 
@@ -45,32 +56,55 @@ _GENESIS_HASH = case().genesis_hash
 _RECEIVED_AT = datetime(2024, 1, 1, 12, 0, 0, tzinfo=UTC)
 
 
+def _committed_act(builder: Callable[[], as_Activity]) -> dict[str, Any]:
+    """The act *builder*'s example shows, exactly as its author sent it.
+
+    A ledger entry's ``payloadSnapshot`` is the act it records as received,
+    its author's ``proof`` included (SIG-04-001), and an embedded act is
+    never cut down (SIG-01-004, ADR-0222).  The act is built in the scope
+    named for its own example, so the snapshot is the very body that
+    example's file shows, signed by its author.
+    """
+    with _example_scope(builder.__name__):
+        act: dict[str, Any] = json.loads(_example_json(builder()))
+    return act
+
+
 def _example_record(
-    log_index: int, semantic_type: str, prev_log_hash: str
+    log_index: int,
+    semantic_type: str,
+    snapshot: dict[str, Any],
+    prev_log_hash: str,
 ) -> HashChainLedgerRecord:
     # Built through the hashed record, so the example's ``entryHash`` is the
     # hash of its own content, as a receiver checks (SYNC-03-006).
-    act_id = (
-        "https://vultron.example/activities/"
-        f"00000000-0000-0000-0000-{log_index + 1:012d}"
-    )
     return HashChainLedgerRecord(
         case_id=_CASE_URI,
         log_index=log_index,
-        object_id=act_id,
-        semantic_type=semantic_type,
         # The committed act, which the entry's Add names in inReplyTo
-        # (ADR-0204); trimmed to its id for the example.
-        payload_snapshot={"id": act_id},
+        # (ADR-0204).
+        object_id=snapshot["id"],
+        semantic_type=semantic_type,
+        payload_snapshot=snapshot,
         prev_log_hash=prev_log_hash,
         received_at=_RECEIVED_AT,
     )
 
 
-# The example chain: the case's first three entries.
-_ENTRY_0 = _example_record(0, "create_case", _GENESIS_HASH)
-_ENTRY_1 = _example_record(1, "add_report_to_case", _ENTRY_0.entry_hash)
-_ENTRY_2 = _example_record(2, "engage_case", _ENTRY_1.entry_hash)
+# The example chain: the case's first three entries, each recording the act
+# its own example shows.  Built once, at import, outside any example's scope.
+_ENTRY_0 = _example_record(
+    0, "create_case", _committed_act(create_case), _GENESIS_HASH
+)
+_ENTRY_1 = _example_record(
+    1,
+    "add_report_to_case",
+    _committed_act(add_report_to_case),
+    _ENTRY_0.entry_hash,
+)
+_ENTRY_2 = _example_record(
+    2, "engage_case", _committed_act(engage_case), _ENTRY_1.entry_hash
+)
 
 
 def _example_ledger_entry() -> as_CaseLedgerEntry:

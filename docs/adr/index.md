@@ -300,6 +300,7 @@ General information about architectural decision records is available at <https:
 - [ADR-0218 Whether a Case Records Public Credit](0218-whether-a-case-records-public-credit.md) *(provisional)*
 - [ADR-0219 A CSAF Projection Is a Case Preview Cut by Its Call Site's Profile, Then Rendered to CSAF](0219-a-csaf-projection-is-a-case-preview-cut-by-its-call-sites-profile-then-rendered-to-csaf.md) *(provisional)*
 - [ADR-0221 Local Checks Run on What a Change Touches, and CI Runs Everything](0221-local-checks-run-on-what-a-change-touches-and-ci-runs-everything.md) *(provisional)* — supersedes 0094-ruff-replaces-flake8-isort-black.md, 0209-which-checks-run-locally-which-run-only-in-ci-and-when-to-merge-the-base-branch.md
+- [ADR-0222 An Embedded Act Travels Exactly as Its Author Sent It, or by Its Id](0222-an-embedded-act-travels-exactly-as-its-author-sent-it-or-by-its-id.md) *(revision 2)* *(provisional)*
 
 ## Proposed ADRs
 

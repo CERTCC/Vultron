@@ -167,15 +167,17 @@ The rules are SIG-01 to SIG-05; these notes say how to build them.
   semantic extraction or in core. The route hands the background task the
   verified body, and `FastAPIIngressAdapter.parse` takes only a body, never a
   parsed activity, which carries no proof.
-- **A replica's check is the same stage** (SIG-04-002). An `Add(CaseLedgerEntry)`
-  needs its `payloadSnapshot`'s proof too, verified by the key of the snapshot's own
-  `actor`: the CASE_MANAGER's for a native entry, the author's for a relayed act. Either
-  failure refuses the whole delivery, and a snapshot naming no actor is refused, since
-  every activity names its signer (SIG-05-005). Find the entry and snapshot under every
-  spelling the parser reads (`object_`, `payload_snapshot`, `type_`): a check that reads
-  only the alias is stepped around by the field name. It reads the body as received,
-  since no parsed copy keeps a proof. Whether the `Announce`'s actor is the CASE_MANAGER
-  stays core's check. A test entry's snapshot is a signed activity too, never a
+- **One delivery's proofs are capped** (SIG-03-006): more than 64 embedded acts
+  to check, or 16 distinct authors, is refused before any key is fetched.
+- **Every embedded act is checked in the same stage** (SIG-03-006, ADR-0222).
+  `embedded_acts` walks every key of the body, so no spelling the parser reads
+  (`object_`, `payload_snapshot`) steps around it, and verifies each nested act's
+  proof by its own `actor`'s key. One of another actor than the enclosing signer
+  needs a proof; one of the same actor is covered by the enclosing proof. A replica's
+  `Add(CaseLedgerEntry)` is a case of it (SIG-04-002): its `payloadSnapshot` needs a
+  proof whoever wrote it, and a snapshot naming no actor is refused (SIG-05-005).
+  Whether the `Announce`'s actor is the CASE_MANAGER stays core's check. A test that
+  embeds another actor's act signs it as that actor (`signed_body`), never a
   placeholder dict.
 - **The inbox answers a body it cannot read by RFC 9110's split.** Text that
   is not RFC 8259 JSON (`VultronJsonSyntaxError`: not JSON, not UTF-8, `NaN`,
@@ -185,10 +187,20 @@ The rules are SIG-01 to SIG-05; these notes say how to build them.
   (`inbox_body_http_exception`). Raise the subclass that says which; never
   tell them apart by message. So a body no outbox could sign is refused at
   ingress, not when the CASE_MANAGER seals its `Announce`.
-- **The parser drops `proof` from what it parses.** Only the ledger snapshot
-  keeps the received body, so an activity a receiver re-embeds from its parsed
-  copy carries no original proof. A relay that must carry an author's proof
-  takes it from the received evidence (SIG-04-001).
+- **The parser drops `proof` from what it parses**, so a re-dump of a parsed
+  copy carries no proof. Embed through `factories._held` (`as_answered`): it
+  makes the copy's AS2 form the received evidence, proof included, and
+  `read_held_as_received` gives an own act its sealed body the same way
+  (SIG-01-004). `test_embedded_acts_as_sent.py` holds every embedding factory to it.
+- **Another actor's object is embedded as the act that carried it had it**
+  (SIG-01-004): `object_as_received(held, carrier_body, slot)` reads it from
+  the field path the parser validated, never by id anywhere in the body, which
+  would embed a set-aside decoy, and refuses a slot whose object differs from
+  the one held; `object_as_carried` is the one way to make an object's AS2
+  form given JSON, and that copy refuses to dump once changed. Case
+  snapshots, other actors' embargo events and actor profiles are still
+  re-dumped; the ratchet lists them in
+  `_NOT_YET_AS_CARRIED`, which only shrinks (#6843).
 - **A failed proof raises `VultronProofVerificationError`** (EH-03-005), which
   `translate_domain_errors` answers 422 as `ProofVerificationError`, not 401:
   the proof is content, not an HTTP credential. `signing.verify` raises its
