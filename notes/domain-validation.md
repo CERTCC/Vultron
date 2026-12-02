@@ -214,9 +214,11 @@ refusal notice names every reason, so the sender corrects and resends
 (RSH-09-002). A refused receive returns `HandlerResult.refused`, written as a
 `rejected` `InboxOutcome` (ADR-0095).
 
-On the emit side, `ParticipantStatus(previous_rm_state=...)` refuses a backward
-RM step at construction; `force_rm_state=True` is the bootstrap-only override
-(RMB-14-005).
+On the emit side, the write node checks the RM step through
+`validate_participant_status_write`, given the previous state and the
+bootstrap-only `force_rm_state` override as arguments (RMB-14-005). The model
+carries neither: a validation argument stored as a field can be set by any
+input, a peer's included (#6566).
 
 ### Root vs. derived violations
 

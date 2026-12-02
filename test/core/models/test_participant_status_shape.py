@@ -487,96 +487,25 @@ class TestParticipantStatusCarriesNoFlatShim:
         assert own_before == ["_enforce_role_dimension_invariant"]
 
 
-class TestParticipantStatusBackwardRMValidator:
-    """AC-1 (ISSUE-3199): construction-time backward RM step is refused.
+@pytest.mark.spec("RMB-14-005", "BTND-10-002")
+@pytest.mark.parametrize("field", ["previous_rm_state", "force_rm_state"])
+def test_a_status_carries_no_rm_check_field(field: str):
+    """The RM step is checked by the code that writes a status, never stored.
 
-    The validator fires only when ``previous_rm_state`` is supplied.  When
-    it is absent, construction proceeds as before — no change for existing
-    callers.
+    ``CreateParticipantStatusNode`` checks it through
+    ``validate_participant_status_write`` with the previous state and the
+    bootstrap override as arguments (``test_add_participant_status.py``
+    pins both).  A field on the model could be set by any input, a peer's
+    included (#6566), so the model has none and refuses the keyword.
     """
-
-    def test_no_previous_rm_state_always_passes(self):
-        """Without previous_rm_state the validator is a no-op."""
-        status = make(
-            ParticipantStatus,
-            context=_CONTEXT,
-            rm=RmDimension(state=RM.START),
-        )
-        assert status.rm.state is RM.START
-
-    def test_valid_forward_step_passes(self):
-        """START → RECEIVED is a valid adjacent forward step."""
-        status = make(
+    assert field not in ParticipantStatus.model_fields
+    with pytest.raises(ValidationError, match=field):
+        make(
             ParticipantStatus,
             context=_CONTEXT,
             rm=RmDimension(state=RM.RECEIVED),
-            previous_rm_state=RM.START,
+            **{field: RM.START if field == "previous_rm_state" else True},
         )
-        assert status.rm.state is RM.RECEIVED
-
-    def test_backward_step_raises(self):
-        """RECEIVED → START is backward; construction must raise."""
-        with pytest.raises(ValueError, match="Invalid RM transition"):
-            make(
-                ParticipantStatus,
-                context=_CONTEXT,
-                rm=RmDimension(state=RM.START),
-                previous_rm_state=RM.RECEIVED,
-            )
-
-    def test_non_adjacent_backward_raises(self):
-        """CLOSED → RECEIVED is a backward regression; must be refused."""
-        with pytest.raises(ValueError, match="Invalid RM transition"):
-            make(
-                ParticipantStatus,
-                context=_CONTEXT,
-                rm=RmDimension(state=RM.RECEIVED),
-                previous_rm_state=RM.CLOSED,
-            )
-
-    def test_force_rm_state_bypasses_check(self):
-        """force_rm_state=True suppresses the validator (sanctioned override)."""
-        status = make(
-            ParticipantStatus,
-            context=_CONTEXT,
-            rm=RmDimension(state=RM.START),
-            previous_rm_state=RM.RECEIVED,
-            force_rm_state=True,
-        )
-        assert status.rm.state is RM.START
-
-    def test_excluded_from_serialization(self):
-        """previous_rm_state and force_rm_state must not appear in model_dump."""
-        status = make(
-            ParticipantStatus,
-            context=_CONTEXT,
-            rm=RmDimension(state=RM.RECEIVED),
-            previous_rm_state=RM.START,
-            force_rm_state=False,
-        )
-        dumped = status.model_dump()
-        assert "previous_rm_state" not in dumped
-        assert "force_rm_state" not in dumped
-
-    def test_same_state_passes(self):
-        """Asserting the same RM state is not a backward step."""
-        status = make(
-            ParticipantStatus,
-            context=_CONTEXT,
-            rm=RmDimension(state=RM.RECEIVED),
-            previous_rm_state=RM.RECEIVED,
-        )
-        assert status.rm.state is RM.RECEIVED
-
-    def test_non_adjacent_forward_raises(self):
-        """A non-adjacent forward jump (e.g. START → ACCEPTED) must be refused."""
-        with pytest.raises(ValueError, match="Invalid RM transition"):
-            make(
-                ParticipantStatus,
-                context=_CONTEXT,
-                rm=RmDimension(state=RM.ACCEPTED),
-                previous_rm_state=RM.START,
-            )
 
 
 @pytest.mark.xfail(
