@@ -184,6 +184,7 @@ class _LedgerRecordsMixin:
         actor: str,
         cause_id: str,
         *,
+        in_reply_to: str | None,
         at: datetime,
     ) -> tuple[str, str]:
         """Build and seal ``Update(VulnerabilityItem)``, the revised item in full."""
@@ -191,6 +192,7 @@ class _LedgerRecordsMixin:
             item,
             case_id,
             actor=actor,
+            in_reply_to=in_reply_to,
             id_=derived_activity_id(
                 "vulnerability-item-updated", actor, cause_id, item.id_
             ),

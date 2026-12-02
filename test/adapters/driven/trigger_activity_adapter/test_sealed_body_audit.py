@@ -554,6 +554,7 @@ RECIPES: dict[str, Recipe] = {
         case_id=w.case_id,
         actor=_CASE_ACTOR,
         cause_id=_CAUSE_ID,
+        in_reply_to=None,
         at=authored_at(),
     ),
     "record_case_reference_added": lambda w: w.adapter_as(

@@ -311,7 +311,12 @@ class ApplyAdmittedCaseContentNode(
                 held_item(dl, case, offer), cast(VulnerabilityItem, record)
             )
             built = port.record_vulnerability_item_updated(
-                revised, self.case_id, self.actor_id, self.offer_id, at=at
+                revised,
+                self.case_id,
+                self.actor_id,
+                self.offer_id,
+                in_reply_to=self._thread_parent_id(),
+                at=at,
             )
         elif isinstance(record, CaseReference):
             built = port.record_case_reference_added(

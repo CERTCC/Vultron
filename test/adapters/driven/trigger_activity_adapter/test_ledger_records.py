@@ -257,6 +257,7 @@ def recipes(case, report, participant) -> dict[str, Recipe]:
                 case_id=CASE_ID,
                 actor=CASE_ACTOR_ID,
                 cause_id=OFFER_ID,
+                in_reply_to=CAUSE_ID,
                 at=authored_at(),
             )
         ),
@@ -498,13 +499,13 @@ _COMMIT_CAUSED = sorted(
 @pytest.mark.spec("RF-08-005")
 @pytest.mark.parametrize("method", _COMMIT_CAUSED)
 def test_a_commit_caused_record_names_its_cause(adapter, recipes, method):
-    """The record names the received act that caused it in ``inReplyTo``."""
+    """The record names the act it follows in ``inReplyTo`` (RF-08-005)."""
     assert _snapshot(recipes[method], adapter)["inReplyTo"] == CAUSE_ID
 
 
 @pytest.mark.spec("CM-24-023")
-def test_a_record_with_no_received_act_names_none(adapter, case):
-    """On a run with no received act, the record carries no ``inReplyTo``."""
+def test_a_record_that_starts_a_thread_names_none(adapter, case):
+    """A record given no act to follow carries no ``inReplyTo``."""
     _, blob = adapter.record_case_status_added(
         status=case.case_statuses[0],
         case_id=CASE_ID,

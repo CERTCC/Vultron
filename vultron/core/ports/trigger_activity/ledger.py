@@ -125,6 +125,7 @@ class TriggerLedgerRecordsPort(Protocol):
         actor: str,
         cause_id: str,
         *,
+        in_reply_to: str | None,
         at: datetime,
     ) -> tuple[str, str]:
         """``Update(VulnerabilityItem)`` (``update_vulnerability_item``), the revised item.
