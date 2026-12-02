@@ -27,7 +27,11 @@ from vultron.core.behaviors.note.nodes.creation import (
     AttachNoteFromResultNode,
     CreateNoteNode,
 )
-from vultron.errors import VultronValidationError
+from vultron.errors import (
+    INTERNAL_FAULTS,
+    VultronError,
+    VultronValidationError,
+)
 from vultron.wire.as2.vocab.objects.vulnerability_case import (
     as_VulnerabilityCase,
 )
@@ -158,6 +162,37 @@ class TestCreateNoteNode:
         assert result.status == Status.FAILURE
         assert result.internal_error is True
         assert "store is gone" in result.feedback_message
+
+    @pytest.mark.spec("BTND-09-004")
+    @pytest.mark.parametrize(
+        "fault", INTERNAL_FAULTS, ids=lambda t: t.__name__
+    )
+    def test_our_own_fault_building_the_note_is_internal(
+        self, bridge, fault: type[VultronError]
+    ):
+        """An ``INTERNAL_FAULTS`` error is a ``VultronError`` that still escapes.
+
+        Without the re-raise, the ``VultronError`` arm would catch it and the
+        sender would read our wiring fault as a refusal.
+        """
+        result_out: dict[str, object] = {}
+        result = run_tree(
+            bridge,
+            tree=CreateNoteNode(
+                note_name="Test note",
+                note_content="content",
+                case_id=CASE_ID,
+                result_out=result_out,
+            ),
+            actor_id=ACTOR_ID,
+            trigger_activity_factory=_RaisingTriggerFactory(
+                fault("port is not wired")
+            ),
+        )
+        assert result.status == Status.FAILURE
+        assert result.internal_error is True
+        assert "port is not wired" in result.feedback_message
+        assert "note_id" not in result_out
 
 
 class TestAttachNoteFromResultNode:

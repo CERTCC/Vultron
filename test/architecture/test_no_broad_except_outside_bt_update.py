@@ -266,8 +266,15 @@ def test_node_catch_baseline_lists_only_update_sites() -> None:
     """A ratchet entry counts only catches inside a node's ``update()``.
 
     The ratchet holds node sites awaiting a fix; a broad catch anywhere else
-    is a boundary, declared with its reason, or a defect.
+    is a boundary, declared with its reason, or a defect.  The two maps are
+    disjoint, so a boundary catch inside a file's ``update()`` cannot stand in
+    for a ratchet site that moved out of one.
     """
+    shared = _NODE_CATCH_BASELINE.keys() & _DECLARED_EXCLUSIONS.keys()
+    assert not shared, (
+        "A file is in both _NODE_CATCH_BASELINE and _DECLARED_EXCLUSIONS;"
+        f" split its boundary out or narrow its node sites first: {shared}"
+    )
     found = _collect_broad_catches()
     over = {
         path: (count, found[path].in_update if path in found else 0)
