@@ -211,7 +211,8 @@ disposition is stated once there (MV-11, ARCH-25-007/008):
 1. Partition the arriving keys against the resolved class's declared spellings:
    field names, generated camelCase aliases, explicit validation aliases,
    `@context` (MV-11-001). An `exclude=True` field has none: it is process-local,
-   so a peer's `forceRmState` is an unknown key, never internal state (MV-11-013).
+   so a peer's `forceRmState` is an unknown key, never internal state. Nor is
+   `context_`, the Python name behind `@context`, on any class (MV-11-013).
 2. A **near miss** (same string after lowercasing and removing non-alphanumerics)
    **refuses** the whole activity, naming both spellings (MV-11-002). Nothing
    fuzzier: AS2 has too many short names one character apart.

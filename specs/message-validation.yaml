@@ -1084,9 +1084,9 @@ groups:
     statement: >-
       A field that a class never serialises (`exclude=True`) MUST NOT have a declared
       spelling at the parse edge (MV-11-001). An inbound key that spells such a field
-      is thus an unrecognised key, set aside and reported (MV-11-003). The key
-      `@context` is declared in its own right (MV-11-001), not as a spelling of
-      `CoreObject.context_`.
+      is thus decided as any unrecognised key: refused as a near miss (MV-11-002), or
+      set aside and reported (MV-11-003). The key `@context` is declared in its own
+      right (MV-11-001). The field name `context_` is no spelling of it.
     rationale: >-
       An excluded field is local to the process that builds the object: no peer is
       sent it, and it has no JSON-LD term (VM-10-007). A peer that could set one would
@@ -1103,12 +1103,17 @@ groups:
       no registered class has a declared spelling for an excluded field.
       `test_a_fetched_status_cannot_set_its_rm_check_fields` in
       `test/adapters/driven/test_http_object_fetch.py` asserts the same for a fetched
-      status.
+      status. The `NEAR_MISS_POSITIONS` rows for `context_` on a core object and on
+      an envelope, in `test/wire/as2/test_unknown_key_disposition.py`, assert that
+      each is refused.
     relationships:
     - rel_type: refines
       spec_id: MV-11-001
     - rel_type: extends
       spec_id: MV-11-003
+    see_also:
+    - spec_id: MV-11-002
+      reason: 'context for the reader'
     adr:
     - ADR-0032
     - ADR-0211

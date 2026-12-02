@@ -23,7 +23,7 @@ from pathlib import Path
 from typing import Any, cast
 
 import pytest
-from pydantic import AliasChoices, BaseModel
+from pydantic import BaseModel
 
 from test.support.act_clock import ACT_AT
 from test.support.case_owner import INBOUND_CASE_OWNERSHIP
@@ -135,8 +135,15 @@ FOREIGN_KEY_POSITIONS: list[tuple[str, dict[str, Any], str]] = [
 # ``attributedTo`` — see ``test_snake_case_field_name_is_declared`` below.
 NEAR_MISS_POSITIONS: list[tuple[str, dict[str, Any], str, str]] = [
     ("envelope case variant", _envelope(Actor="dup"), "Actor", "actor"),
-    # ``context_`` names the excluded ``@context`` field, so it is no declared
-    # spelling (MV-11-013) and reads as a separator variant of ``context``.
+    # ``context_`` is the Python name of the field behind ``@context``, so it
+    # is no declared spelling on a core object or an envelope (MV-11-013),
+    # and reads as a separator variant of ``context`` on both.
+    (
+        "envelope context field name",
+        _envelope(context_="https://www.w3.org/ns/activitystreams"),
+        "context_",
+        "context",
+    ),
     (
         "inline domain object excluded field name",
         _with_inline_object(
@@ -544,45 +551,58 @@ def test_a_peer_cannot_set_a_participant_status_rm_check_field(
 
 @pytest.mark.spec("MV-11-013")
 def test_no_class_declares_a_field_it_never_serialises() -> None:
-    """No registered class takes an ``exclude=True`` field from a peer.
+    """No registered class, nor its preview loose form, takes an
+    ``exclude=True`` field from a peer, nor the Python name of the field
+    behind ``@context``.
 
     Read through ``class_spellings``, the partition's own definition of
     "declared".  ``@context`` is declared in its own right (MV-11-001), not
-    as a spelling of ``CoreObject.context_``.
+    as a spelling of ``context_``.
     """
-    from vultron.wire.as2.inline_class import CONTEXT_KEY, class_spellings
+    from vultron.wire.as2.inline_class import (
+        CONTEXT_KEY,
+        _alias_keys,
+        class_spellings,
+    )
 
-    classes = _registered_classes()
-    excluded = {
+    registered = _registered_classes()
+    classes = [*registered, *_loose_forms(registered)]
+    undeclared = {
         (cls, name, info)
         for cls in classes
         for name, info in cls.model_fields.items()
-        if info.exclude
+        if info.exclude or CONTEXT_KEY in _alias_keys(info.validation_alias)
     }
     # The two the bug concerned, so an empty set cannot pass vacuously.
     assert {
         (ParticipantStatus, name)
         for name in ("force_rm_state", "previous_rm_state")
-    } <= {(cls, name) for cls, name, _ in excluded}
+    } <= {(cls, name) for cls, name, _ in undeclared}
     offenders = [
         f"{cls.__module__}.{cls.__qualname__}.{name}: {spelling!r}"
-        for cls, name, info in excluded
-        for spelling in {name, info.alias, *_validation_keys(info)}
-        if spelling
-        and spelling != CONTEXT_KEY
+        for cls, name, info in undeclared
+        for spelling in {
+            name,
+            *_alias_keys(info.alias),
+            *_alias_keys(info.validation_alias),
+        }
+        if spelling != CONTEXT_KEY
         and spelling in class_spellings(cls).annotations
     ]
     assert offenders == [], sorted(offenders)
 
 
-def _validation_keys(info: Any) -> list[str]:
-    """The top-level keys a field's ``validation_alias`` reads."""
-    alias = info.validation_alias
-    if isinstance(alias, str):
-        return [alias]
-    if isinstance(alias, AliasChoices):
-        return [c for c in alias.choices if isinstance(c, str)]
-    return []
+def _loose_forms(
+    classes: Collection[type[BaseModel]],
+) -> list[type[BaseModel]]:
+    """The preview loose form of each class in *classes* that has one."""
+    forms: list[type[BaseModel]] = []
+    for cls in classes:
+        try:
+            forms.append(loose_form(cls))
+        except TypeError:  # no loose form (ADR-0217)
+            continue
+    return forms
 
 
 @pytest.mark.spec("MV-11-003", "VM-10-012")
