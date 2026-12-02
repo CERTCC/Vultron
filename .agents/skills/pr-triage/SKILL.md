@@ -398,9 +398,11 @@ step 1 assigns.
 
 5. Record `$url` in the artifact (`triage_comment_url`), then re-write the
    artifact with the URL filled in. On exit `1` nothing was posted, or `gh`
-   printed no URL for this PR. Leave `triage_comment_url` `null` and say so.
-   Never look the URL up afterwards. A lookup can return an earlier comment,
-   such as the pre-push one, and nothing shows that it is the wrong one.
+   printed no URL for this PR. Leave `triage_comment_url` `null`, say so,
+   and do not post again: the comment may already be on the PR, and a
+   second post would duplicate it. Never look the URL up afterwards. A
+   lookup can return an earlier comment, such as the pre-push one, and
+   nothing shows that it is the wrong one.
 6. Print artifact path and finding count summary to stdout.
 
 ## Artifact Location

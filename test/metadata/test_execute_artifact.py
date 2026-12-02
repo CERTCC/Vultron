@@ -219,6 +219,39 @@ def test_pr_verify_flags_no_block_for_being_absent() -> None:
     assert "If it is absent" not in text
 
 
+_VERIFY_REFERENCE = _SKILLS / "pr-verify" / "REFERENCE.md"
+_FLAG = re.compile(r"\b[A-Z]+(?:-[A-Z]+)+\b")
+
+
+def _verdict_rows(path: Path) -> dict[str, tuple[str, set[str]]]:
+    """Each verdict row's verdict and the flags its condition names."""
+    (table,) = [
+        t
+        for t in iter_tables(path.read_text(encoding="utf-8"))
+        if set(t.columns) == {"#", "Condition", "Verdict"}
+    ]
+    return {
+        number: (_FLAG.findall(verdict)[0], set(_FLAG.findall(condition)))
+        for number, verdict, condition in zip(
+            table.column("#"),
+            table.column("Verdict"),
+            table.column("Condition"),
+            strict=True,
+        )
+    }
+
+
+def test_pr_verify_states_one_verdict_table() -> None:
+    """The skill's verdict table and its reference's name the same flags.
+
+    The skill's row 5 once omitted `CI-GATE-NOT-GREEN`, so read alone it let
+    a red required gate reach `READY-TO-MERGE`.
+    """
+    skill, reference = _verdict_rows(_VERIFY), _verdict_rows(_VERIFY_REFERENCE)
+    assert "MALFORMED-EXECUTE" in skill["5"][1], "the pattern went stale"
+    assert skill == reference
+
+
 # --- the model refuses the drifted shape --------------------------------------
 
 
@@ -366,6 +399,70 @@ def test_an_artifact_not_yet_posted_has_no_comment_url(example: dict) -> None:
     ExecuteArtifact.model_validate(example)
 
 
+@pytest.mark.parametrize(
+    ("set_field", "field"),
+    [
+        pytest.param(
+            lambda e: e["merge_state"].update(conflict_free="true"),
+            "conflict_free",
+            id="bool-as-string",
+        ),
+        pytest.param(
+            lambda e: e["merge_state"].update(undrafted=1),
+            "undrafted",
+            id="bool-as-int",
+        ),
+        pytest.param(
+            lambda e: e.update(pr_number="1234"),
+            "pr_number",
+            id="pr-as-string",
+        ),
+        pytest.param(
+            lambda e: e["suite_runs"].update(targeted="2"),
+            "targeted",
+            id="count-as-string",
+        ),
+        pytest.param(
+            lambda e: e["suite_runs"].update(full=False),
+            "full",
+            id="count-as-bool",
+        ),
+        pytest.param(
+            lambda e: e["results"][3].update(issue_number="1000"),
+            "issue_number",
+            id="issue-as-string",
+        ),
+    ],
+)
+def test_a_value_the_reader_would_not_take_literally_is_refused(
+    example: dict, set_field: typing.Callable[[dict], None], field: str
+) -> None:
+    """`pr-verify` reads `conflict_free` as `true`; `"true"` is not that."""
+    set_field(example)
+    with pytest.raises(ValidationError, match=field):
+        ExecuteArtifact.model_validate(example)
+
+
+def test_a_finding_with_two_results_is_refused(example: dict) -> None:
+    """A repeat hides a missing result from the length-only integrity check."""
+    example["results"].append(dict(example["results"][1]))
+    with pytest.raises(ValidationError, match="phase8-unused-import-0"):
+        ExecuteArtifact.model_validate(example)
+
+
+def test_a_bad_comment_url_is_reported_beside_other_defects(
+    example: dict,
+) -> None:
+    example["final_ci_status"] = "green"
+    example["execute_comment_url"] = (
+        "https://github.com/CERTCC/Vultron/pull/99#issuecomment-1"
+    )
+    with pytest.raises(ValidationError) as caught:
+        ExecuteArtifact.model_validate(example)
+    locations = {error["loc"][0] for error in caught.value.errors()}
+    assert {"final_ci_status", "execute_comment_url"} <= locations
+
+
 # --- the CLI ----------------------------------------------------------------
 
 
@@ -401,6 +498,15 @@ def test_check_refuses_text_that_is_not_json(
 
 def test_check_on_a_missing_file_is_a_setup_error(tmp_path: Path) -> None:
     assert main(["check", str(tmp_path / "absent.json")]) == 2
+
+
+def test_check_refuses_text_that_is_not_utf8(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    path = tmp_path / "pr-1-execute.json"
+    path.write_bytes(b"\xff\xfe{")
+    assert main(["check", str(path)]) == 1
+    assert "not UTF-8" in capsys.readouterr().err
 
 
 # --- posting a comment returns that comment's URL ----------------------------

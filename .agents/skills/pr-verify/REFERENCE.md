@@ -62,7 +62,7 @@ this PR. Please decide whether to fold them in before merge:
 |---|---|
 | ✅ CONFIRMED | Fix present at HEAD; commit ref valid |
 | ❌ UNRESOLVED | Commit ref found but HEAD does not show the fix |
-| ❌ MISSING-COMMIT | Commit ref not found on branch |
+| ❌ MISSING-COMMIT | Commit ref not found on branch, a partial fix's (`deferred-ask` with a `commit_ref`) included |
 | 📋 NOTED | skipped/deferred-ask/halted — no code check; its issue, when it names one, confirmed open |
 | ⚠️ MALFORMED-EXECUTE | `execute-artifact check` refused the execute artifact: it does not match `pr-execute/REFERENCE.md` § "Execute Artifact Schema". Nothing is read from it; re-run `/pr-execute` |
 | ⚠️ INCOMPLETE-EXECUTE | Finding count mismatch; execute likely interrupted |

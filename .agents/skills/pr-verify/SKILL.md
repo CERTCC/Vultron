@@ -62,11 +62,19 @@ comment.
 
    On exit `1`, flag `MALFORMED-EXECUTE` and quote the fields the check
    names. The artifact cannot be read, so do not read any value from it.
-   Run Phase 2 with `--check-markers` and Phase 3 with `--integration`,
-   because those are the strict choices. Skip Phase 3b's artifact steps (2
-   and 3) and Phases 4–5, and give the overall verdict `GAPS-FOUND`. The
-   remedy is a re-run of `/pr-execute`, which writes a new artifact. Do not
-   re-derive what the artifact should have said: execute owns that record.
+   Skip every step that reads it: steps 4 and 5 below, Phase 3b steps 2 and
+   3, Phases 4–5, and Phase 6 steps 1 and 4. Run Phase 2 with
+   `--check-markers`, the strict choice. Run Phase 3 without
+   `--integration`, and say in the comment that whether integration tests
+   were owed is unknown: with the flag, a green PR that ran no integration
+   workflow reads as failing. In the comment, the check's error list takes
+   the place of the per-finding table. The overall verdict is `GAPS-FOUND`.
+   The remedy is a re-run of `/pr-execute`, which writes a new artifact. Do
+   not re-derive what the artifact should have said: execute owns that
+   record.
+
+   Exit `2` means the file cannot be read: stop as for an absent artifact
+   (§ "Prerequisites").
 3. Read `.claude/pr-{number}-triage.json` if present.
 4. **Integrity check**: verify `len(execute.results) == len(triage.findings)`.
    If counts diverge, flag `INCOMPLETE-EXECUTE` and **continue to Phase 2**
@@ -300,7 +308,9 @@ For findings with `outcome: deferred-ask`, `halted`, or `skipped`: assign
 confirm the issue is real: `gh issue view <issue_number> --json number,state`
 must return an open issue. A `deferred-ask` always has one. A `deferred-ask`
 with a `commit_ref` is a partial fix: also confirm that commit is on the
-branch, as in Phase 4 step 1.
+branch, as in Phase 4 step 1. A commit that is not there makes the finding
+`MISSING-COMMIT`, not `NOTED`, and for a FAIL finding that blocks (Phase 6,
+row 2).
 
 ### Phase 6 — Render Verdict and Post Comment
 
@@ -314,7 +324,7 @@ branch, as in Phase 4 step 1.
    | 2 | Any FAIL `UNRESOLVED`/`MISSING-COMMIT`, or `MALFORMED-EXECUTE`, `INCOMPLETE-EXECUTE`, `UNVERIFIED-CI-FAILING`, `STALE-DOCS-LINE`, or `MISSING-SPEC-AMENDED` | `GAPS-FOUND` |
    | 3 | `MERGE-STATE-UNKNOWN` flagged | `PENDING-MERGE-CHECK` |
    | 4 | CI still pending | `PENDING-CI` |
-   | 5 | All FAIL findings `CONFIRMED`, CI green, `mergeable == MERGEABLE`, and no `MALFORMED-EXECUTE` / `STALE-DOCS-LINE` / `MISSING-SPEC-AMENDED` / `UNSYNCED-EXECUTE` / `BRANCH-BEHIND` / `PR-IS-DRAFT` flag | `READY-TO-MERGE` |
+   | 5 | All FAIL findings `CONFIRMED`, CI green, `mergeable == MERGEABLE`, and no `MALFORMED-EXECUTE` / `INCOMPLETE-EXECUTE` / `UNVERIFIED-CI-FAILING` / `STALE-DOCS-LINE` / `MISSING-SPEC-AMENDED` / `UNSYNCED-EXECUTE` / `BRANCH-BEHIND` / `CI-GATE-NOT-GREEN` / `PR-IS-DRAFT` flag | `READY-TO-MERGE` |
    | 6 | Otherwise | `GAPS-FOUND` (name the flag that blocked it) |
 
    `READY-TO-MERGE` requires a live `MERGEABLE`. There is no path to it via

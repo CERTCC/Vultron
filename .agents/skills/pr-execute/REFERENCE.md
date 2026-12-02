@@ -414,13 +414,15 @@ this section and the model disagree. Change both together.
 ```
 
 The example is strict JSON: it carries no comments, so the test can parse it.
-The field meanings are in the tables below.
+The field meanings are in the tables below. Booleans are JSON `true` and
+`false`, and numbers are JSON numbers: the check refuses `"true"` or `"1234"`,
+which `pr-verify` would not read as `true` or `1234`.
 
 | Field | Meaning |
 |---|---|
 | `schema_version` | The string `"1.0"`, never the integer `1` |
 | `final_ci_status` | `"passing"`, `"failing"` or `"timeout"` (Phase 5's exit) |
-| `merge_state`, `docs_refresh` | Required on every artifact: execute runs Phase 5 and Phase 3b on every PR |
+| `merge_state`, `docs_refresh` | Required on every artifact: execute runs Phase 5 and Phase 3b on every PR, a halted run's included (SKILL.md § "A halted run") |
 | `results` | One entry per triage finding, keyed by the triage `id` as `finding_id`. Never `findings`, which is the triage artifact's key |
 | `execute_comment_url` | `null` until Phase 6 posts the summary, then the URL `post-pr-comment.sh` printed for that comment. The check refuses a URL that is not a comment on this PR |
 
@@ -430,7 +432,7 @@ The field meanings are in the tables below.
 |---|---|
 | `fixed` | Applied inline; commit_ref recorded. `issue_number` is `null` for a plain `fix-now`, or set for a `fix-now-file` excursion the PR closes |
 | `deferred-ask` | Gate 1: the remainder has an issue (filed now, or an open one that already owns the work), and the user **explicitly approved** deferral. `issue_number` is required. Silence does not produce this outcome — silence produces `fixed` |
-| `halted` | PR held: a Gate 2 inversion the user did not resolve, or a Gate 1 item that could not be finished and has no approval to defer; PR set to draft/blocked; pipeline stopped |
+| `halted` | PR held: a Gate 2 inversion the user did not resolve, a decision a fix needs that went unanswered, or a Gate 1 item that could not be finished and has no approval to defer. PR set to draft/blocked and not marked ready; the run finishes its other work and writes this artifact (SKILL.md § "A halted run") |
 | `skipped` | Could not address (e.g., unresolved conflict, pre-existing failure filed with evidence); skip_reason explains why |
 
 `fix_kind` is `"code"` (the default when absent) or `"pr-body"`. A
@@ -456,8 +458,10 @@ A filed finding is either `fixed` (the PR closes it) or `deferred-ask`
 § "Filing Is Not Deferring".
 
 **Integrity check**: `len(results)` must equal `len(triage.findings)`. Every
-finding must have an outcome. `pr-verify` checks this count and warns if they
-diverge (indicating execute was interrupted before completion).
+finding must have an outcome, and only one: the check refuses a repeated
+`finding_id`, which would hide a missing result from that count. `pr-verify`
+checks this count and warns if they diverge (indicating execute was
+interrupted before completion).
 
 ### `merge_state` Fields
 

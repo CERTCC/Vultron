@@ -24,8 +24,8 @@ reader is never left to guess what a missing key meant (#6098)::
 
 The check reports every violation at once, each with its field path.
 
-Exit codes: 0 = valid; 1 = not a valid execute artifact (not JSON, or the
-wrong shape); 2 = the file cannot be read.
+Exit codes: 0 = valid; 1 = not a valid execute artifact (not UTF-8 text, not
+JSON, or the wrong shape); 2 = the file cannot be read.
 """
 
 from __future__ import annotations
@@ -37,19 +37,29 @@ import sys
 from collections.abc import Sequence
 from enum import StrEnum
 from pathlib import Path
-from typing import Literal, Self
+from typing import Annotated, Literal, Self
 
 from pydantic import (
     AwareDatetime,
     BaseModel,
     ConfigDict,
-    NonNegativeInt,
-    PositiveInt,
+    Field,
+    StrictBool,
+    StrictInt,
     ValidationError,
+    ValidationInfo,
+    field_validator,
     model_validator,
 )
 
 from vultron.primitives import NonEmptyString
+
+#: A count, refused when written as a string or a boolean: lax validation
+#: would read ``"2"`` as ``2``, and the reader would not (#6098).
+Count = Annotated[StrictInt, Field(ge=0)]
+
+#: A PR or issue number, under the same strictness as :data:`Count`.
+Number = Annotated[StrictInt, Field(gt=0)]
 
 SCHEMA_DOC = (
     '.agents/skills/pr-execute/REFERENCE.md § "Execute Artifact Schema"'
@@ -86,23 +96,23 @@ class FixKind(StrEnum):
 class SuiteRuns(_Record):
     """The local suite runs the PR has cost (PAD-18-006, PAD-18-016)."""
 
-    full: NonNegativeInt
-    targeted: NonNegativeInt
+    full: Count
+    targeted: Count
 
 
 class MergeState(_Record):
     """Execute's Phase 5 merge-state result, which ``UNSYNCED-EXECUTE`` reads."""
 
     base_ref: NonEmptyString
-    conflict_free: bool
-    merge_required: bool
+    conflict_free: StrictBool
+    merge_required: StrictBool
     merge_reason: Literal["conflicting", "behind", "deferred"] | None
     overlap_paths: list[NonEmptyString]
     sync_commit_ref: NonEmptyString | None
     conflicts_resolved: list[NonEmptyString]
     mergeable_after_sync: Literal["MERGEABLE", "CONFLICTING", "UNKNOWN"]
     merge_state_status_after_sync: NonEmptyString
-    undrafted: bool
+    undrafted: StrictBool
 
 
 class DocsRefresh(_Record):
@@ -126,7 +136,7 @@ class ExecuteResult(_Record):
     finding_id: NonEmptyString
     outcome: ExecuteOutcome
     commit_ref: NonEmptyString | None
-    issue_number: PositiveInt | None
+    issue_number: Number | None
     skip_reason: NonEmptyString | None
     comment_resolution: NonEmptyString | None
     fix_kind: FixKind = FixKind.CODE
@@ -171,12 +181,17 @@ class ExecuteArtifact(_Record):
     phases that fill them on every PR, and a reader that met an absent block
     could only guess what it meant. ``execute_comment_url`` is ``None`` until
     the summary is posted, and then the URL of that comment on this PR.
+
+    Booleans and numbers are strict: ``"true"`` is not ``true`` to the
+    reader, so it is not ``true`` here either. Each rule below is a field
+    validator, so a broken rule is reported beside every other broken field
+    rather than only once they all pass (EH-07-001).
     """
 
     schema_version: Literal["1.0"]
-    pr_number: PositiveInt
+    pr_number: Number
     timestamp: AwareDatetime
-    integration_tests_run: bool
+    integration_tests_run: StrictBool
     final_ci_status: Literal["passing", "failing", "timeout"]
     suite_runs: SuiteRuns
     merge_state: MergeState
@@ -184,19 +199,45 @@ class ExecuteArtifact(_Record):
     results: list[ExecuteResult]
     execute_comment_url: NonEmptyString | None
 
-    @model_validator(mode="after")
-    def _comment_url_is_this_prs_comment(self) -> Self:
-        url = self.execute_comment_url
+    @field_validator("results")
+    @classmethod
+    def _one_result_per_finding(
+        cls, results: list[ExecuteResult]
+    ) -> list[ExecuteResult]:
+        seen: set[str] = set()
+        repeated: list[str] = []
+        for result in results:
+            if result.finding_id in seen and result.finding_id not in repeated:
+                repeated.append(result.finding_id)
+            seen.add(result.finding_id)
+        if repeated:
+            raise ValueError(
+                "each triage finding has one result; repeated finding_id: "
+                + ", ".join(repeated)
+            )
+        return results
+
+    @field_validator("execute_comment_url")
+    @classmethod
+    def _comment_url_is_this_prs_comment(
+        cls, url: str | None, info: ValidationInfo
+    ) -> str | None:
         if url is None:
-            return self
+            return url
         match = _COMMENT_URL.fullmatch(url)
-        if match is None or int(match.group("pr")) != self.pr_number:
+        # An invalid pr_number is reported on its own field; the URL is then
+        # judged by its shape alone.
+        pr_number = info.data.get("pr_number")
+        if match is None or (
+            pr_number is not None and int(match.group("pr")) != pr_number
+        ):
             raise ValueError(
                 f"execute_comment_url {url!r} is not a comment on PR "
-                f"#{self.pr_number}: record the URL post-pr-comment.sh "
-                "printed for the comment just posted"
+                f"#{pr_number if pr_number is not None else '<pr_number>'}: "
+                "record the URL post-pr-comment.sh printed for the comment "
+                "just posted"
             )
-        return self
+        return url
 
 
 def _location(loc: tuple[int | str, ...]) -> str:
@@ -209,7 +250,10 @@ def check(path: Path) -> list[str]:
     Raises:
         OSError: If *path* cannot be read.
     """
-    text = path.read_text(encoding="utf-8")
+    try:
+        text = path.read_text(encoding="utf-8")
+    except UnicodeDecodeError as exc:
+        return [f"not UTF-8 text: {exc}"]
     try:
         data = json.loads(text)
     except json.JSONDecodeError as exc:
