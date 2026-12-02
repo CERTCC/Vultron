@@ -38,6 +38,7 @@ from vultron.core.models.embargo_termination import (
     ThreatSignal,
     ThreatSignalCause,
 )
+from vultron.core.models.use_case_result import ActivityResult
 from vultron.core.states.em import EM
 from vultron.core.states.participant_embargo_consent import (
     EmbargoConsentState,
@@ -354,7 +355,9 @@ def _run_cascade_ask(
     )
 
 
-def _terminate(dl: SqliteDataLayer, actor_id: str, case_id: str):
+def _terminate(
+    dl: SqliteDataLayer, actor_id: str, case_id: str
+) -> ActivityResult:
     return run_in_act(
         SvcTerminateEmbargoUseCase(
             dl,

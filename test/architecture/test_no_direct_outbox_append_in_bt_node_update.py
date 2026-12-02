@@ -109,7 +109,7 @@ KNOWN_VIOLATIONS: frozenset[str] = frozenset()
 
 
 @pytest.mark.spec("BT-19-006")
-def test_no_direct_outbox_append_in_bt_node_update():
+def test_no_direct_outbox_append_in_bt_node_update() -> None:
     """BT node update() methods must not call outbox_append() directly.
 
     All outbound activity enqueuing must go through the shared emit seam

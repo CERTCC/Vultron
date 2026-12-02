@@ -60,7 +60,7 @@ class DataLayerCondition(py_trees.behaviour.Behaviour):
     # against the stdlib logging.Logger API (not py_trees.logging.Logger).
     logger: logging.Logger  # type: ignore[assignment]
 
-    def __init__(self, name: str):
+    def __init__(self, name: str) -> None:
         """
         Initialize condition node.
 
@@ -164,7 +164,7 @@ class DataLayerAction(py_trees.behaviour.Behaviour):
     # against the stdlib logging.Logger API (not py_trees.logging.Logger).
     logger: logging.Logger  # type: ignore[assignment]
 
-    def __init__(self, name: str):
+    def __init__(self, name: str) -> None:
         """
         Initialize action node.
 

@@ -12,7 +12,8 @@
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 """Tests for note-related use-case classes."""
 
-from typing import cast
+from collections.abc import Callable
+from typing import Any, cast
 
 import pytest
 
@@ -42,9 +43,13 @@ from vultron.core.behaviors.note.remove_note_received_tree import (
 )
 from vultron.core.models._helpers import _as_id
 from vultron.core.models.actor import VultronService
+from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_ledger_entry import CaseLedgerEntry
 from vultron.core.models.events.note import AddNoteToCaseReceivedEvent
-from vultron.core.models.use_case_result import HandlerDisposition
+from vultron.core.models.use_case_result import (
+    HandlerDisposition,
+    HandlerResult,
+)
 from vultron.core.use_cases.received.note import (
     AddNoteToCaseReceivedUseCase,
     RemoveNoteFromCaseReceivedUseCase,
@@ -124,7 +129,9 @@ class TestNoteUseCases:
         dl.create(case)
         return case
 
-    def test_add_note_to_case_appends_note(self, monkeypatch, make_payload):
+    def test_add_note_to_case_appends_note(
+        self, monkeypatch: pytest.MonkeyPatch, make_payload: Callable[..., Any]
+    ) -> None:
         """CaseActor appends note ID to case.notes on Add(Note)[target=VulnerabilityCase]."""
         dl = SqliteDataLayer(
             "sqlite:///:memory:",
@@ -168,8 +175,8 @@ class TestNoteUseCases:
     @pytest.mark.spec("PCR-04-001")
     @pytest.mark.spec("PCR-07-004")
     def test_the_context_decides_which_replica_the_note_lands_on(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """PCR-07-004: the case ``context`` names is the one the note reaches.
 
         One actor holds one inbox and several replicas (PCR-04-003), so what
@@ -245,7 +252,9 @@ class TestNoteUseCases:
 
     @pytest.mark.spec("HP-08-006")
     @pytest.mark.spec("VAM-01-015")
-    def test_add_note_to_case_stores_the_inline_note(self, make_payload):
+    def test_add_note_to_case_stores_the_inline_note(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """An Add(Note) carrying a note the CASE_MANAGER has never seen
         stores that note, then attaches it (#4706): the case never names a
         note its own store cannot read."""
@@ -290,8 +299,8 @@ class TestNoteUseCases:
 
     @pytest.mark.spec("HP-08-006")
     def test_add_note_to_case_refuses_to_overwrite_a_different_note(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """An Add(Note) whose note id already names a different stored note
         is refused before the commit: the stored note keeps its content, the
         case does not gain the id, and no ledger entry is written (#4706)."""
@@ -339,7 +348,7 @@ class TestNoteUseCases:
         case_actor_id: str,
         note: as_Note,
         case: as_VulnerabilityCase,
-    ):
+    ) -> HandlerResult:
         """Send an Add(Note) through inbox parse and rehydrate, then run it."""
         activity = add_note_to_case_activity(
             note,
@@ -369,7 +378,7 @@ class TestNoteUseCases:
 
     @pytest.mark.spec("HP-08-006")
     @pytest.mark.spec("DL-06-006")
-    def test_add_note_through_ingress_with_a_taken_id_is_refused(self):
+    def test_add_note_through_ingress_with_a_taken_id_is_refused(self) -> None:
         """The conflicting Add of the test above, sent through the inbox
         ingress, is refused too: the routing rebuild hands the handler the
         stored note, but the id is taken either way (#4831)."""
@@ -399,7 +408,7 @@ class TestNoteUseCases:
     @pytest.mark.spec("HP-08-006")
     def test_add_note_through_ingress_naming_another_cases_note_is_refused(
         self,
-    ):
+    ) -> None:
         """An Add(Note) to case A whose note id names case B's note is
         refused on the inbox path: B's note is not attached to A and no
         entry carries it to A's participants (#4831, AC-1)."""
@@ -439,8 +448,8 @@ class TestNoteUseCases:
         ids=["another-case", "no-case"],
     )
     def test_add_note_whose_case_is_not_the_target_is_refused(
-        self, make_payload, note_context
-    ):
+        self, make_payload: Callable[..., Any], note_context: str | None
+    ) -> None:
         """A new note whose own case is not the Add's target, or names no
         case, is refused before the commit and is not stored (#4831)."""
         case_actor_id = "https://example.org/cases/case_n1g/actor"
@@ -483,7 +492,7 @@ class TestNoteUseCases:
 
     @pytest.mark.spec("HP-08-006")
     @pytest.mark.spec("VAM-01-015")
-    def test_add_reply_note_through_ingress_is_applied(self):
+    def test_add_reply_note_through_ingress_is_applied(self) -> None:
         """A reply note sent through the inbox ingress is stored and attached
         with its ``in_reply_to``: the event carries the note as received, so
         the guard sees the same note the routing rebuild staged (#4706)."""
@@ -534,7 +543,9 @@ class TestNoteUseCases:
 
     @pytest.mark.spec("HP-08-006")
     @pytest.mark.spec("CM-13-007")
-    def test_redelivered_add_note_is_skipped(self, make_payload):
+    def test_redelivered_add_note_is_skipped(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """A redelivery of an Add(Note) the case's ledger already records is
         SKIPPED: the note stays attached once and no second entry is
         committed (HP-01-003, #4831)."""
@@ -560,7 +571,7 @@ class TestNoteUseCases:
             at=dl,
         )
 
-        def run():
+        def run() -> HandlerResult:
             return run_in_act(
                 AddNoteToCaseReceivedUseCase(
                     dl,
@@ -582,7 +593,9 @@ class TestNoteUseCases:
 
     @pytest.mark.spec("HP-08-006")
     @pytest.mark.spec("CM-13-007")
-    def test_new_add_naming_an_attached_note_is_refused(self, make_payload):
+    def test_new_add_naming_an_attached_note_is_refused(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """A second, different Add(Note) naming a note the case already holds
         is refused, even with the same content: an Add introduces a note,
         and changing one is an Update(Note) (#4831)."""
@@ -597,7 +610,7 @@ class TestNoteUseCases:
             context=case_id,
         )
 
-        def run():
+        def run() -> HandlerResult:
             return run_in_act(
                 AddNoteToCaseReceivedUseCase(
                     dl,
@@ -629,8 +642,8 @@ class TestNoteUseCases:
 
     @pytest.mark.spec("HP-01-005")
     def test_add_note_refused_for_non_case_manager(
-        self, monkeypatch, make_payload
-    ):
+        self, monkeypatch: pytest.MonkeyPatch, make_payload: Callable[..., Any]
+    ) -> None:
         """A non-manager receiving Add(Note)[target=VulnerabilityCase] neither attaches
         nor commits.
 
@@ -693,7 +706,14 @@ class TestNoteUseCases:
         assert result.disposition == HandlerDisposition.REFUSED
         assert result.reason == f"not the CASE_MANAGER of case '{case.id_}'"
 
-    def _remove(self, dl, make_payload, sender, note, case):
+    def _remove(
+        self,
+        dl: SqliteDataLayer,
+        make_payload: Callable[..., Any],
+        sender: str,
+        note: as_Note,
+        case: VulnerabilityCase,
+    ) -> HandlerResult:
         event = make_payload(
             make(
                 as_Remove,
@@ -717,8 +737,8 @@ class TestNoteUseCases:
     @pytest.mark.spec("CM-30-001")
     @pytest.mark.parametrize("sender", ["author", "owner"])
     def test_every_receiver_refuses_remove_note(
-        self, make_payload, sender: str
-    ):
+        self, make_payload: Callable[..., Any], sender: str
+    ) -> None:
         """Removing ledgered content is not supported (CM-30-003, #6430).
 
         The CASE_MANAGER refuses a Remove(Note) even from the note's author
@@ -737,8 +757,8 @@ class TestNoteUseCases:
     @pytest.mark.spec("CM-30-003")
     @pytest.mark.spec("CM-30-004")
     def test_remove_note_from_an_unentitled_sender_is_refused(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """A sender CM-30-001 does not name is refused by the sender guard."""
         dl, note, case, _ = self._removal_world(at_manager=True)
 
@@ -758,8 +778,8 @@ class TestNoteUseCases:
     @pytest.mark.spec("HP-01-005")
     @pytest.mark.parametrize("sender", ["author", "manager"])
     def test_a_replica_refuses_remove_note_at_its_path_stage(
-        self, make_payload, sender: str
-    ):
+        self, make_payload: Callable[..., Any], sender: str
+    ) -> None:
         """A replica is not addressed, so its path stage refuses the Remove,
         the CASE_MANAGER's own included (HP-01-005, PCR-08-001)."""
         dl, note, case, author = self._removal_world(at_manager=False)
@@ -778,8 +798,8 @@ class TestNoteUseCases:
         ids=["no-note", "no-case"],
     )
     def test_a_remove_note_naming_no_note_or_case_is_refused_as_incomplete(
-        self, note_id, case_id
-    ):
+        self, note_id: str | None, case_id: str | None
+    ) -> None:
         """The tree, not execute(), refuses a Remove with no note or no case:
         it archives the activity and refuses it as incomplete (CLP-10-018)."""
         tree = create_remove_note_from_case_received_tree(
@@ -797,8 +817,8 @@ class TestNoteUseCases:
 
     @pytest.mark.spec("HP-01-039")
     def test_remove_note_naming_a_case_the_receiver_does_not_hold(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """No replica of the case is the no-case path, which the tree omits,
         so the path stage refuses it and says what the receiver is."""
         dl = SqliteDataLayer("sqlite:///:memory:", actor_id=_STORE_ACTOR)
@@ -818,7 +838,9 @@ class TestNoteUseCases:
         assert result.reason == f"holds no replica of case '{case.id_}'"
         assert dl.list_objects("CaseLedgerEntry") == []
 
-    def _removal_world(self, *, at_manager: bool):
+    def _removal_world(
+        self, *, at_manager: bool
+    ) -> tuple[SqliteDataLayer, as_Note, VulnerabilityCase, str]:
         """A case holding the author's note, at its CASE_MANAGER or a replica."""
         dl = SqliteDataLayer("sqlite:///:memory:", actor_id=_STORE_ACTOR)
         author = "https://example.org/actors/note-author"
@@ -845,13 +867,17 @@ class TestNoteUseCases:
         return dl, note, case, author
 
     @staticmethod
-    def _assert_note_kept(dl, note, case) -> None:
+    def _assert_note_kept(
+        dl: SqliteDataLayer, note: as_Note, case: VulnerabilityCase
+    ) -> None:
         stored = cast(as_VulnerabilityCase, dl.read(case.id_))
         assert note.id_ in stored.notes
         assert dl.list_objects("CaseLedgerEntry") == []
 
     @pytest.mark.spec("HP-01-003")
-    def test_add_note_to_unknown_case_is_refused(self, make_payload):
+    def test_add_note_to_unknown_case_is_refused(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         dl = SqliteDataLayer(
             "sqlite:///:memory:",
             actor_id="https://example.org/actors/non-manager",
@@ -898,8 +924,8 @@ class TestNoteUseCases:
     @pytest.mark.spec("VP-18-001")
     @pytest.mark.spec("VP-18-003")
     def test_add_note_commits_log_entry_when_sync_port_provided(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """AddNoteToCaseReceivedUseCase commits a CaseLedgerEntry (PCR-08-003).
 
         When a sync_port is injected and receiving_actor_id is set, the use
@@ -1028,8 +1054,8 @@ class TestNoteUseCases:
     @pytest.mark.spec("SYNC-02-003")
     @pytest.mark.spec("BT-14-001")
     def test_add_note_without_sync_port_raises_as_wiring_fault(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """A missing sync_port fails the commit instead of skipping fan-out.
 
         ``RequireSyncPortNode`` raises ``VultronWiringError`` before the entry

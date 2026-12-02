@@ -22,10 +22,14 @@ Verifies ADR-0028 / BT-20-002 and ADR-0030 / BT-20-004:
 - Collapse 4: single Publish leaf replaced by draft-review-submit pipeline subtree.
 """
 
+from collections.abc import Callable
+from typing import Any
+
 import py_trees
 import pytest
 from py_trees.common import Status
 
+from test.core.behaviors.case.test_received_path_branch import _Marker
 from test.support.call_out import acting_as
 from vultron.core.behaviors.call_out import unwrap_call_out
 from vultron.core.behaviors.call_out.answer import CallOutAnswer
@@ -61,8 +65,8 @@ _ARM_NAMES = [
 ]
 
 
-def _marker_factory(label):
-    def factory(name):
+def _marker_factory(label) -> Callable[[Any], _Marker]:
+    def factory(name) -> _Marker:
         class _Marker(CallOutBackend):
             def answer(self) -> CallOutAnswer:
                 return CallOutAnswer.yes()
@@ -77,7 +81,7 @@ def _marker_factory(label):
 # ---------------------------------------------------------------------------
 
 
-def test_intent_decision_defaults():
+def test_intent_decision_defaults() -> None:
     """Defaults encode the standard CVD outcome: publish fix + report only."""
     decision = PublicationIntentDecision()
     assert decision.publish_exploit is False
@@ -86,7 +90,7 @@ def test_intent_decision_defaults():
     assert decision.rationale == ""
 
 
-def test_intent_decision_fields():
+def test_intent_decision_fields() -> None:
     decision = PublicationIntentDecision(
         publish_exploit=True,
         publish_fix=False,
@@ -99,7 +103,7 @@ def test_intent_decision_fields():
     assert decision.rationale.startswith("Exploit already public")
 
 
-def test_evaluate_intents_output_key_is_structured_record():
+def test_evaluate_intents_output_key_is_structured_record() -> None:
     """AC-3: the Evaluator declares the structured intent-record output key."""
     node = PrioritizePublicationIntents("PrioritizePublicationIntents")
     assert INTENT_DECISION_KEY in node.contract.outputs
@@ -113,23 +117,23 @@ def test_evaluate_intents_output_key_is_structured_record():
 # ---------------------------------------------------------------------------
 
 
-def test_create_tree_returns_behaviour():
+def test_create_tree_returns_behaviour() -> None:
     tree = create_publication_tree(case_id=CASE_ID)
     assert isinstance(tree, py_trees.behaviour.Behaviour)
 
 
-def test_create_tree_root_name():
+def test_create_tree_root_name() -> None:
     tree = create_publication_tree(case_id=CASE_ID)
     assert tree.name == "PublicationBT"
 
 
-def test_root_is_sequence():
+def test_root_is_sequence() -> None:
     """Root is a Sequence: intents first, then the three arms in order."""
     tree = create_publication_tree(case_id=CASE_ID)
     assert isinstance(tree, py_trees.composites.Sequence)
 
 
-def test_root_has_evaluator_plus_three_arms():
+def test_root_has_evaluator_plus_three_arms() -> None:
     """AC-4: four children — intents evaluator + exactly three named arms."""
     tree = create_publication_tree(case_id=CASE_ID)
     assert len(tree.children) == 4
@@ -137,7 +141,7 @@ def test_root_has_evaluator_plus_three_arms():
     assert [c.name for c in tree.children[1:]] == _ARM_NAMES
 
 
-def test_stochastic_bundle_evaluator_is_fuzzer_node():
+def test_stochastic_bundle_evaluator_is_fuzzer_node() -> None:
     """STOCHASTIC bundle: first child is PrioritizePublicationIntents fuzzer node."""
     from vultron.demo.fuzzer.bundles.publication import PUBLICATION_STOCHASTIC
 
@@ -149,14 +153,14 @@ def test_stochastic_bundle_evaluator_is_fuzzer_node():
     )
 
 
-def test_evaluator_is_first_child():
+def test_evaluator_is_first_child() -> None:
     """The intent Evaluator must run before any arm reads the record."""
     tree = create_publication_tree(case_id=CASE_ID)
     assert tree.children[0].name == "PrioritizePublicationIntents"
 
 
 @pytest.mark.parametrize("arm_name", _ARM_NAMES)
-def test_each_arm_is_selector(arm_name):
+def test_each_arm_is_selector(arm_name: str) -> None:
     """AC-4: each arm is a Selector(Do…, Inverter(gate)) for graceful skip."""
     tree = create_publication_tree(case_id=CASE_ID)
     arm = next(c for c in tree.children if c.name == arm_name)
@@ -173,7 +177,7 @@ def test_each_arm_is_selector(arm_name):
     assert isinstance(arm.children[1], py_trees.decorators.Inverter)
 
 
-def test_default_prepare_nodes_are_deterministic():
+def test_default_prepare_nodes_are_deterministic() -> None:
     """DETERMINISTIC default: prepare nodes use AlwaysSucceed (BT-23-002)."""
     from vultron.core.behaviors.call_out.nodes import AlwaysSucceed
 
@@ -192,7 +196,7 @@ def test_default_prepare_nodes_are_deterministic():
     assert isinstance(unwrap_call_out(report_seq.children[1]), AlwaysSucceed)
 
 
-def test_stochastic_prepare_nodes_are_fuzzers():
+def test_stochastic_prepare_nodes_are_fuzzers() -> None:
     """STOCHASTIC bundle: prepare factories produce the fuzzer Composer nodes."""
     from vultron.demo.fuzzer.bundles.publication import PUBLICATION_STOCHASTIC
 
@@ -208,7 +212,7 @@ def test_stochastic_prepare_nodes_are_fuzzers():
     assert isinstance(unwrap_call_out(report_seq.children[1]), PrepareReport)
 
 
-def test_default_publish_pipeline_nodes_are_deterministic():
+def test_default_publish_pipeline_nodes_are_deterministic() -> None:
     """DETERMINISTIC default: the draft is the case's public projection, and
     the other pipeline factories produce AlwaysSucceed per arm."""
     from vultron.core.behaviors.call_out.bundles.publication import (
@@ -230,7 +234,7 @@ def test_default_publish_pipeline_nodes_are_deterministic():
         assert isinstance(unwrap_call_out(pipeline.children[3]), AlwaysSucceed)
 
 
-def test_stochastic_publish_pipeline_nodes_are_fuzzers():
+def test_stochastic_publish_pipeline_nodes_are_fuzzers() -> None:
     """STOCHASTIC bundle: Collapse 4 pipeline factories produce fuzzer nodes per arm."""
     from vultron.demo.fuzzer.bundles.publication import PUBLICATION_STOCHASTIC
 
@@ -266,7 +270,7 @@ def test_stochastic_publish_pipeline_nodes_are_fuzzers():
 # ---------------------------------------------------------------------------
 
 
-def test_full_tick_with_stochastic_evaluator_writes_intent_record():
+def test_full_tick_with_stochastic_evaluator_writes_intent_record() -> None:
     """AC-1: a full tick with the real PrioritizePublicationIntents Evaluator writes the intent record.
 
     Uses the STOCHASTIC bundle (which provides the real PrioritizePublicationIntents
@@ -308,7 +312,9 @@ def test_full_tick_with_stochastic_evaluator_writes_intent_record():
     assert isinstance(decision, PublicationIntentDecision)
 
 
-def test_full_tick_with_deterministic_bundle_writes_intent_record_and_runs_fix_report_arms():
+def test_full_tick_with_deterministic_bundle_writes_intent_record_and_runs_fix_report_arms() -> (
+    None
+):
     """DETERMINISTIC default writes the intent record and executes fix + report arms.
 
     Regression test for the DETERMINISTIC-bundle silent-skip bug: with the
@@ -376,7 +382,7 @@ def test_full_tick_with_deterministic_bundle_writes_intent_record_and_runs_fix_r
 # ---------------------------------------------------------------------------
 
 
-def _all_node_class_names(root):
+def _all_node_class_names(root) -> list[Any]:
     names = [root.__class__.__name__]
     for child in getattr(root, "children", []):
         names.extend(_all_node_class_names(child))
@@ -396,7 +402,7 @@ def _all_node_class_names(root):
         "ReprioritizeReport",
     ],
 )
-def test_eliminated_nodes_absent(eliminated_class_name):
+def test_eliminated_nodes_absent(eliminated_class_name: str) -> None:
     """AC-1/AC-2: bypass/flag/reprioritize nodes are not present as BT nodes."""
     tree = create_publication_tree(case_id=CASE_ID)
     assert eliminated_class_name not in _all_node_class_names(tree)
@@ -407,7 +413,7 @@ def test_eliminated_nodes_absent(eliminated_class_name):
 # ---------------------------------------------------------------------------
 
 
-def test_prioritize_intents_factory_used():
+def test_prioritize_intents_factory_used() -> None:
     """AC-5: custom prioritize_publication_intents_factory is wired in via bundle."""
     bundle = PublicationCallOutBundle(
         prioritize_publication_intents_factory=_marker_factory("CustomPPI"),  # type: ignore[arg-type]
@@ -417,7 +423,7 @@ def test_prioritize_intents_factory_used():
     assert not isinstance(tree.children[0], PrioritizePublicationIntents)
 
 
-def test_prepare_factories_used():
+def test_prepare_factories_used() -> None:
     """AC-5: custom prepare_* factories are wired into their arms via bundle."""
     bundle = PublicationCallOutBundle(
         prepare_exploit_factory=_marker_factory("CustomPrepExploit"),  # type: ignore[arg-type]
@@ -430,7 +436,7 @@ def test_prepare_factories_used():
     assert tree.children[3].children[0].children[1].name == "CustomPrepReport"
 
 
-def test_publish_pipeline_factories_used_in_every_arm():
+def test_publish_pipeline_factories_used_in_every_arm() -> None:
     """AC-5 / Collapse 4: the four pipeline factories are applied to all arms via bundle."""
     bundle = PublicationCallOutBundle(
         draft_advisory_artifact_factory=_marker_factory("CustomDraft"),  # type: ignore[arg-type]
@@ -473,7 +479,12 @@ def _write_intent(decision: PublicationIntentDecision) -> None:
         (ShouldPublishReport, "publish_report"),
     ],
 )
-def test_should_publish_gate_true(gate_cls, field):
+def test_should_publish_gate_true(
+    gate_cls: type[
+        ShouldPublishExploit | ShouldPublishFix | ShouldPublishReport
+    ],
+    field: str,
+) -> None:
     """A gate returns SUCCESS when its intent-record field is True."""
     _write_intent(
         PublicationIntentDecision(
@@ -489,7 +500,11 @@ def test_should_publish_gate_true(gate_cls, field):
     "gate_cls",
     [ShouldPublishExploit, ShouldPublishFix, ShouldPublishReport],
 )
-def test_should_publish_gate_false(gate_cls):
+def test_should_publish_gate_false(
+    gate_cls: type[
+        ShouldPublishExploit | ShouldPublishFix | ShouldPublishReport
+    ],
+) -> None:
     """A gate returns FAILURE when its intent-record field is False."""
     _write_intent(
         PublicationIntentDecision(
@@ -505,7 +520,11 @@ def test_should_publish_gate_false(gate_cls):
     "gate_cls",
     [ShouldPublishExploit, ShouldPublishFix, ShouldPublishReport],
 )
-def test_should_publish_gate_missing_record_is_failure(gate_cls):
+def test_should_publish_gate_missing_record_is_failure(
+    gate_cls: type[
+        ShouldPublishExploit | ShouldPublishFix | ShouldPublishReport
+    ],
+) -> None:
     """A gate returns FAILURE when no intent record has been written."""
     gate = gate_cls()
     gate.setup()
@@ -519,7 +538,12 @@ def test_should_publish_gate_missing_record_is_failure(gate_cls):
 @pytest.mark.parametrize(
     "bad_value", ["publish_exploit", {"publish_fix": True}, 42]
 )
-def test_should_publish_gate_wrong_type_record_is_failure(gate_cls, bad_value):
+def test_should_publish_gate_wrong_type_record_is_failure(
+    gate_cls: type[
+        ShouldPublishExploit | ShouldPublishFix | ShouldPublishReport
+    ],
+    bad_value: dict[str, bool] | int | str,
+) -> None:
     """A gate FAILS (not silently) when the record is not a decision object.
 
     A present-but-wrong-type value on the intent key is a call-out-point

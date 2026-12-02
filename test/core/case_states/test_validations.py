@@ -45,24 +45,24 @@ bad_states = ["".join(parts) for parts in product(bogus_pfx, "pP", "xX", "aA")]
 
 
 class MyTestCase(unittest.TestCase):
-    def setUp(self):
+    def setUp(self) -> None:
         self.sg = CVDmodel()
 
-    def tearDown(self):
+    def tearDown(self) -> None:
         pass
 
-    def test_ok_states(self):
+    def test_ok_states(self) -> None:
         assert len(ok_states) == 32
         for state in ok_states:
             assert state in self.sg.states
 
-    def test_bad_states(self):
+    def test_bad_states(self) -> None:
         for state in bad_states:
             assert state not in self.sg.states
 
         assert len(bad_states) == 32
 
-    def test_is_valid_pattern_bad_length(self):
+    def test_is_valid_pattern_bad_length(self) -> None:
         """
         Fuzz the is_valid_pattern function with strings of various lengths
         :return:
@@ -77,7 +77,7 @@ class MyTestCase(unittest.TestCase):
                 with pytest.raises(err.PatternValidationError):
                     v.is_valid_pattern(test_str)
 
-    def test_is_valid_pattern_bad_chars(self):
+    def test_is_valid_pattern_bad_chars(self) -> None:
         """
         Fuzz the is_valid_pattern function with strings of invalid chars
         :return:
@@ -90,7 +90,7 @@ class MyTestCase(unittest.TestCase):
             with pytest.raises(err.PatternValidationError):
                 v.is_valid_pattern(test_str)
 
-    def test_is_valid_pattern_bad_order(self):
+    def test_is_valid_pattern_bad_order(self) -> None:
         # exhaustive test
         # chars out of place
         for letters in permutations("vfdpxa"):
@@ -100,7 +100,7 @@ class MyTestCase(unittest.TestCase):
             with pytest.raises(err.PatternValidationError):
                 v.is_valid_pattern(test_str)
 
-    def test_is_valid_pattern_ok(self):
+    def test_is_valid_pattern_ok(self) -> None:
         # exhaustive test
         # ok patterns
         # dots or random case are ok
@@ -108,7 +108,7 @@ class MyTestCase(unittest.TestCase):
             test_str = "".join(parts)
             assert v.is_valid_pattern(test_str) is None
 
-    def test_is_valid_state_bad_length(self):
+    def test_is_valid_state_bad_length(self) -> None:
         """
         Fuzz the is_valid_state function with strings of various lengths
         :return:
@@ -123,7 +123,7 @@ class MyTestCase(unittest.TestCase):
                 with pytest.raises(err.StateValidationError):
                     v.is_valid_state(test_str)
 
-    def test_is_valid_state_bad_chars(self):
+    def test_is_valid_state_bad_chars(self) -> None:
         """
         Fuzz the is_valid_state function with strings of invalid chars
         :return:
@@ -136,18 +136,18 @@ class MyTestCase(unittest.TestCase):
             with pytest.raises(err.StateValidationError):
                 v.is_valid_state(test_str)
 
-    def test_is_valid_state_bad_pattern(self):
+    def test_is_valid_state_bad_pattern(self) -> None:
         for parts in product(bogus_pfx, "pP", "xX", "aA"):
             state = "".join(parts)
             with pytest.raises(err.StateValidationError):
                 v.is_valid_state(state)
 
-    def test_is_valid_state_ok(self):
+    def test_is_valid_state_ok(self) -> None:
         for parts in product(ok_pfx, "pP", "xX", "aA"):
             state = "".join(parts)
             assert v.is_valid_state(state) is None
 
-    def test_is_valid_transition_PV_causality(self):
+    def test_is_valid_transition_PV_causality(self) -> None:
         # validation semantics
         # none = ok
         # raises error = not ok
@@ -169,7 +169,7 @@ class MyTestCase(unittest.TestCase):
         with pytest.raises(err.TransitionValidationError):
             v.is_valid_transition("vfdPxa", "vfdPxA")
 
-    def test_is_valid_transition_XP_causality(self):
+    def test_is_valid_transition_XP_causality(self) -> None:
         # pX -> PX
         for pfx in ok_pfx:
             assert v.is_valid_transition(f"{pfx}pXa", f"{pfx}PXa") is None
@@ -177,7 +177,7 @@ class MyTestCase(unittest.TestCase):
             with pytest.raises(err.TransitionValidationError):
                 v.is_valid_transition(f"{pfx}pXa", f"{pfx}pXA")
 
-    def test_is_valid_transition_bad_states(self):
+    def test_is_valid_transition_bad_states(self) -> None:
         for a, b in product(ok_states, bad_states):
             with pytest.raises(err.TransitionValidationError):
                 v.is_valid_transition(a, b)
@@ -185,7 +185,7 @@ class MyTestCase(unittest.TestCase):
             with pytest.raises(err.TransitionValidationError):
                 v.is_valid_transition(b, a)
 
-    def test_is_valid_transition_ok_states(self):
+    def test_is_valid_transition_ok_states(self) -> None:
         # all single char changes from valid state to valid state are ok
         for a, b in product(ok_states, ok_states):
             diff = []
@@ -211,7 +211,7 @@ class MyTestCase(unittest.TestCase):
                 with pytest.raises(err.TransitionValidationError):
                     v.is_valid_transition(a, b)
 
-    def test_is_valid_history_bad(self):
+    def test_is_valid_history_bad(self) -> None:
         invalid = [
             "vfdpxa",
             "FVDPXA",
@@ -226,20 +226,20 @@ class MyTestCase(unittest.TestCase):
             with pytest.raises(err.HistoryValidationError):
                 v.is_valid_history(h)
 
-    def test_cs_event_letters_spell_vfdpxa(self):
+    def test_cs_event_letters_spell_vfdpxa(self) -> None:
         assert v.CS_EVENT_LETTERS == ("V", "F", "D", "P", "X", "A")
 
-    def test_valid_states_are_the_32_lattice_states(self):
+    def test_valid_states_are_the_32_lattice_states(self) -> None:
         states = v.valid_states()
         assert len(states) == 32
         assert sorted(ok_states) == sorted(states)
         for pfx, (p, x, a) in product(bogus_pfx, product("pP", "xX", "aA")):
             assert f"{pfx}{p}{x}{a}" not in states
 
-    def test_valid_states_match_the_hypercube_graph(self):
+    def test_valid_states_match_the_hypercube_graph(self) -> None:
         assert v.valid_states() == list(self.sg.states)
 
-    def test_is_valid_history_ok(self):
+    def test_is_valid_history_ok(self) -> None:
         valid = self.sg.histories
         assert len(valid) == 70
         for h in valid:

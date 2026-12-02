@@ -24,6 +24,7 @@ Spec coverage:
 """
 
 import json
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from typing import Any, cast
 
@@ -34,6 +35,7 @@ from test.support.future_dates import days_from_now
 from test.support.objects import authored_at, make
 from test.support.received import delivered_body
 from test.support.signing import resigned
+from vultron.core.models.embargo_event import EmbargoEvent
 from vultron.core.models.embargo_termination import (
     EndTimeReachedCause,
     FixDeployedCause,
@@ -80,7 +82,7 @@ def sample_embargo() -> as_EmbargoEvent:
 
 
 @pytest.fixture
-def sample_proposal(sample_embargo) -> as_Invite:
+def sample_proposal(sample_embargo: EmbargoEvent) -> as_Invite:
     """EmProposeEmbargoActivity — used for Accept/Reject tests."""
     return em_propose_embargo_activity(
         embargo=sample_embargo,
@@ -99,7 +101,9 @@ def sample_proposal(sample_embargo) -> as_Invite:
 @pytest.mark.spec("AF-01-002")
 @pytest.mark.spec("VAM-05-005")
 @pytest.mark.spec("MSM-02-001")
-def test_em_propose_embargo_returns_invite(sample_embargo):
+def test_em_propose_embargo_returns_invite(
+    sample_embargo: EmbargoEvent,
+) -> None:
     result = em_propose_embargo_activity(
         embargo=sample_embargo,
         actor=_ACTOR_URI,
@@ -109,7 +113,9 @@ def test_em_propose_embargo_returns_invite(sample_embargo):
     assert isinstance(result, as_Invite)
 
 
-def test_em_propose_embargo_object_is_embargo(sample_embargo):
+def test_em_propose_embargo_object_is_embargo(
+    sample_embargo: EmbargoEvent,
+) -> None:
     result = em_propose_embargo_activity(
         embargo=sample_embargo,
         actor=_ACTOR_URI,
@@ -119,7 +125,9 @@ def test_em_propose_embargo_object_is_embargo(sample_embargo):
     assert result.object_ == sample_embargo
 
 
-def test_em_propose_embargo_context_is_set(sample_embargo):
+def test_em_propose_embargo_context_is_set(
+    sample_embargo: EmbargoEvent,
+) -> None:
     result = em_propose_embargo_activity(
         embargo=sample_embargo,
         context=_CASE_URI,
@@ -135,7 +143,9 @@ _INVITEE_URI = "https://example.org/actors/bob"
 
 @pytest.mark.spec("EP-09-010")
 @pytest.mark.spec("VAM-05-005")
-def test_an_embargo_invite_names_its_invitee_in_target(sample_embargo):
+def test_an_embargo_invite_names_its_invitee_in_target(
+    sample_embargo: EmbargoEvent,
+) -> None:
     """The Invite's ``target`` is the one actor it is addressed to (ADR-0205)."""
     result = em_propose_embargo_activity(
         embargo=sample_embargo,
@@ -151,7 +161,9 @@ def test_an_embargo_invite_names_its_invitee_in_target(sample_embargo):
 
 
 @pytest.mark.spec("EP-09-010")
-def test_two_spellings_of_one_invitee_are_one_target(sample_embargo):
+def test_two_spellings_of_one_invitee_are_one_target(
+    sample_embargo: EmbargoEvent,
+) -> None:
     result = em_propose_embargo_activity(
         embargo=sample_embargo,
         actor=_ACTOR_URI,
@@ -161,7 +173,9 @@ def test_two_spellings_of_one_invitee_are_one_target(sample_embargo):
     assert result.target == _INVITEE_URI
 
 
-def test_an_unaddressed_embargo_invite_has_no_target(sample_embargo):
+def test_an_unaddressed_embargo_invite_has_no_target(
+    sample_embargo: EmbargoEvent,
+) -> None:
     result = em_propose_embargo_activity(
         embargo=sample_embargo, actor=_ACTOR_URI, at=authored_at()
     )
@@ -169,7 +183,9 @@ def test_an_unaddressed_embargo_invite_has_no_target(sample_embargo):
 
 
 @pytest.mark.spec("EP-09-010")
-def test_an_embargo_invite_to_several_actors_is_refused(sample_embargo):
+def test_an_embargo_invite_to_several_actors_is_refused(
+    sample_embargo: EmbargoEvent,
+) -> None:
     """An embargo Invite names one invitee, so it has one recipient."""
     with pytest.raises(VultronActivityConstructionError, match="names 2"):
         em_propose_embargo_activity(
@@ -180,7 +196,9 @@ def test_an_embargo_invite_to_several_actors_is_refused(sample_embargo):
         )
 
 
-def test_an_embargo_invite_target_is_not_the_callers_to_give(sample_embargo):
+def test_an_embargo_invite_target_is_not_the_callers_to_give(
+    sample_embargo: EmbargoEvent,
+) -> None:
     """``target`` is derived from ``to``, so the two cannot disagree."""
     with pytest.raises(VultronActivityConstructionError, match="target"):
         em_propose_embargo_activity(
@@ -193,8 +211,8 @@ def test_an_embargo_invite_target_is_not_the_callers_to_give(sample_embargo):
 
 
 def test_one_recipient_given_alone_or_as_an_object_is_the_target(
-    sample_embargo,
-):
+    sample_embargo: EmbargoEvent,
+) -> None:
     """``to`` may name its recipient bare or as an object (AS2 allows both)."""
     from vultron.wire.as2.vocab.base.objects.actors import as_Person
 
@@ -216,8 +234,8 @@ def test_one_recipient_given_alone_or_as_an_object_is_the_target(
 
 @pytest.mark.spec("EP-09-010")
 def test_an_invite_addressed_to_nobody_names_the_invitee_it_is_given(
-    sample_embargo,
-):
+    sample_embargo: EmbargoEvent,
+) -> None:
     """The CASE_MANAGER's own ledgered proposal names it in ``target``."""
     result = em_propose_embargo_activity(
         embargo=sample_embargo,
@@ -229,7 +247,9 @@ def test_an_invite_addressed_to_nobody_names_the_invitee_it_is_given(
     assert result.to is None
 
 
-def test_an_invitee_that_is_the_recipient_is_accepted(sample_embargo):
+def test_an_invitee_that_is_the_recipient_is_accepted(
+    sample_embargo: EmbargoEvent,
+) -> None:
     result = em_propose_embargo_activity(
         embargo=sample_embargo,
         actor=_ACTOR_URI,
@@ -240,7 +260,9 @@ def test_an_invitee_that_is_the_recipient_is_accepted(sample_embargo):
     assert result.target == _INVITEE_URI
 
 
-def test_an_invitee_other_than_the_recipient_is_refused(sample_embargo):
+def test_an_invitee_other_than_the_recipient_is_refused(
+    sample_embargo: EmbargoEvent,
+) -> None:
     with pytest.raises(VultronActivityConstructionError, match="invitee"):
         em_propose_embargo_activity(
             embargo=sample_embargo,
@@ -252,7 +274,9 @@ def test_an_invitee_other_than_the_recipient_is_refused(sample_embargo):
 
 
 @pytest.mark.spec("AF-04-001")
-def test_em_propose_embargo_invalid_raises(sample_embargo):
+def test_em_propose_embargo_invalid_raises(
+    sample_embargo: EmbargoEvent,
+) -> None:
     # No actor: the wire class's ValidationError is wrapped.
     with pytest.raises(VultronActivityConstructionError) as exc_info:
         em_propose_embargo_activity(embargo=sample_embargo, at=authored_at())
@@ -260,7 +284,7 @@ def test_em_propose_embargo_invalid_raises(sample_embargo):
 
 
 @pytest.mark.spec("VAM-01-016")
-def test_em_propose_embargo_refuses_terms_by_uri():
+def test_em_propose_embargo_refuses_terms_by_uri() -> None:
     """This codebase sends the terms inline, though a received Invite may
     name them by URI (ADR-0123)."""
     with pytest.raises(VultronActivityConstructionError) as exc_info:
@@ -280,7 +304,9 @@ def test_em_propose_embargo_refuses_terms_by_uri():
 
 @pytest.mark.spec("CM-28-001")
 @pytest.mark.spec("CM-28-017")
-def test_em_propose_embargo_rsvp_deadline_sets_end_time(sample_embargo):
+def test_em_propose_embargo_rsvp_deadline_sets_end_time(
+    sample_embargo: EmbargoEvent,
+) -> None:
     """AC-1: rsvp_deadline is placed on activity-level end_time."""
     deadline = datetime.now(tz=UTC) + timedelta(days=5)
     result = em_propose_embargo_activity(
@@ -295,7 +321,9 @@ def test_em_propose_embargo_rsvp_deadline_sets_end_time(sample_embargo):
 
 @pytest.mark.spec("CM-28-001")
 @pytest.mark.spec("CM-28-017")
-def test_em_propose_embargo_no_rsvp_deadline_end_time_is_none(sample_embargo):
+def test_em_propose_embargo_no_rsvp_deadline_end_time_is_none(
+    sample_embargo: EmbargoEvent,
+) -> None:
     """AC-7 (absent): no rsvp_deadline → end_time not set on activity."""
     result = em_propose_embargo_activity(
         embargo=sample_embargo,
@@ -307,7 +335,9 @@ def test_em_propose_embargo_no_rsvp_deadline_end_time_is_none(sample_embargo):
 
 
 @pytest.mark.spec("EP-07-002")
-def test_em_propose_embargo_rsvp_below_min_window_raises(sample_embargo):
+def test_em_propose_embargo_rsvp_below_min_window_raises(
+    sample_embargo: EmbargoEvent,
+) -> None:
     """AC-4: deadline below minimum window raises VultronActivityConstructionError."""
     deadline = datetime.now(tz=UTC) + timedelta(hours=1)
     with pytest.raises(VultronActivityConstructionError, match="minimum"):
@@ -321,7 +351,9 @@ def test_em_propose_embargo_rsvp_below_min_window_raises(sample_embargo):
 
 
 @pytest.mark.spec("EP-07-002")
-def test_em_propose_embargo_naive_deadline_raises(sample_embargo):
+def test_em_propose_embargo_naive_deadline_raises(
+    sample_embargo: EmbargoEvent,
+) -> None:
     """AC-3 (outbound): naive rsvp_deadline raises VultronActivityConstructionError."""
     naive_deadline = datetime.now() + timedelta(days=5)  # noqa: DTZ005 — deliberately naive
     with pytest.raises(
@@ -337,7 +369,9 @@ def test_em_propose_embargo_naive_deadline_raises(sample_embargo):
 
 
 @pytest.mark.spec("EP-07-002")
-def test_em_propose_embargo_custom_min_window_respected(sample_embargo):
+def test_em_propose_embargo_custom_min_window_respected(
+    sample_embargo: EmbargoEvent,
+) -> None:
     """AC-4: custom min_rsvp_window is enforced."""
     deadline = datetime.now(tz=UTC) + timedelta(hours=25)
     with pytest.raises(VultronActivityConstructionError, match="minimum"):
@@ -353,8 +387,8 @@ def test_em_propose_embargo_custom_min_window_respected(sample_embargo):
 
 @pytest.mark.spec("EP-07-002")
 def test_em_propose_embargo_rsvp_deadline_overrides_caller_end_time(
-    sample_embargo,
-):
+    sample_embargo: EmbargoEvent,
+) -> None:
     """rsvp_deadline is authoritative when both it and end_time are provided."""
     rsvp = datetime.now(tz=UTC) + timedelta(days=5)
     raw_end_time = datetime.now(tz=UTC) + timedelta(days=10)
@@ -370,7 +404,7 @@ def test_em_propose_embargo_rsvp_deadline_overrides_caller_end_time(
 
 
 @pytest.mark.spec("EP-07-006")
-def test_em_propose_embargo_deadline_after_embargo_end_raises():
+def test_em_propose_embargo_deadline_after_embargo_end_raises() -> None:
     """The sender refuses a deadline the receiver would clamp down."""
     embargo = make(
         as_EmbargoEvent,
@@ -389,7 +423,9 @@ def test_em_propose_embargo_deadline_after_embargo_end_raises():
 
 @pytest.mark.spec("EP-07-002")
 @pytest.mark.spec("EP-07-006")
-def test_em_propose_embargo_minimum_is_remaining_embargo_when_shorter():
+def test_em_propose_embargo_minimum_is_remaining_embargo_when_shorter() -> (
+    None
+):
     """Two days left: a deadline at the embargo's end is not below minimum."""
     embargo = make(
         as_EmbargoEvent,
@@ -407,7 +443,9 @@ def test_em_propose_embargo_minimum_is_remaining_embargo_when_shorter():
 
 
 @pytest.mark.spec("EP-07-002")
-def test_em_propose_embargo_minimum_measured_from_published(sample_embargo):
+def test_em_propose_embargo_minimum_measured_from_published(
+    sample_embargo: EmbargoEvent,
+) -> None:
     """The 72 h minimum runs from the invite's ``published`` time."""
     published = datetime.now(tz=UTC) + timedelta(days=1)
     with pytest.raises(VultronActivityConstructionError, match="minimum"):
@@ -422,7 +460,9 @@ def test_em_propose_embargo_minimum_measured_from_published(sample_embargo):
 
 @pytest.mark.spec("CS-13-002")
 @pytest.mark.spec("EP-07-002")
-def test_em_propose_embargo_published_is_the_act_instant(sample_embargo):
+def test_em_propose_embargo_published_is_the_act_instant(
+    sample_embargo: EmbargoEvent,
+) -> None:
     """The Invite's ``published`` is *at*, the instant its window runs from."""
     at = datetime.now(tz=UTC)
     invite = em_propose_embargo_activity(
@@ -438,8 +478,8 @@ def test_em_propose_embargo_published_is_the_act_instant(sample_embargo):
 @pytest.mark.spec("EP-07-002")
 @pytest.mark.spec("CS-13-001")
 def test_em_propose_embargo_naive_published_datetime_is_read_as_utc(
-    sample_embargo,
-):
+    sample_embargo: EmbargoEvent,
+) -> None:
     """A naive ``published`` datetime object is normalised at this edge.
 
     ``resolve_rsvp_deadline`` no longer guards its inputs (#3784), so the one
@@ -459,7 +499,7 @@ def test_em_propose_embargo_naive_published_datetime_is_read_as_utc(
 
 
 @pytest.mark.spec("EP-07-006")
-def test_em_propose_embargo_naive_embargo_end_is_read_as_utc():
+def test_em_propose_embargo_naive_embargo_end_is_read_as_utc() -> None:
     """A naive embargo end is compared as UTC, not raised as ``TypeError``."""
     aware_end = datetime.now(tz=UTC) + timedelta(days=10)
     embargo = make(
@@ -484,21 +524,23 @@ def test_em_propose_embargo_naive_embargo_end_is_read_as_utc():
 
 @pytest.mark.spec("AF-01-002")
 @pytest.mark.spec("VAM-05-006")
-def test_em_accept_embargo_returns_accept(sample_proposal):
+def test_em_accept_embargo_returns_accept(sample_proposal: as_Invite) -> None:
     result = em_accept_embargo_activity(
         proposal=sample_proposal, actor=_ACTOR_URI, at=authored_at()
     )
     assert isinstance(result, as_Accept)
 
 
-def test_em_accept_embargo_object_is_proposal(sample_proposal):
+def test_em_accept_embargo_object_is_proposal(
+    sample_proposal: as_Invite,
+) -> None:
     result = em_accept_embargo_activity(
         proposal=sample_proposal, actor=_ACTOR_URI, at=authored_at()
     )
     assert result.object_ == sample_proposal
 
 
-def test_em_accept_embargo_context_is_set(sample_proposal):
+def test_em_accept_embargo_context_is_set(sample_proposal: as_Invite) -> None:
     result = em_accept_embargo_activity(
         proposal=sample_proposal,
         context=_CASE_URI,
@@ -509,7 +551,9 @@ def test_em_accept_embargo_context_is_set(sample_proposal):
 
 
 @pytest.mark.spec("AF-04-001")
-def test_em_accept_embargo_plain_invite_raises(sample_embargo):
+def test_em_accept_embargo_plain_invite_raises(
+    sample_embargo: EmbargoEvent,
+) -> None:
     """A plain as_Invite (not from em_propose_embargo_activity) must fail."""
     plain_invite = make(as_Invite, actor=_ACTOR_URI, object_=sample_embargo)
     with pytest.raises(VultronActivityConstructionError) as exc_info:
@@ -524,21 +568,23 @@ def test_em_accept_embargo_plain_invite_raises(sample_embargo):
 
 @pytest.mark.spec("AF-01-002")
 @pytest.mark.spec("VAM-05-007")
-def test_em_reject_embargo_returns_reject(sample_proposal):
+def test_em_reject_embargo_returns_reject(sample_proposal: as_Invite) -> None:
     result = em_reject_embargo_activity(
         proposal=sample_proposal, actor=_ACTOR_URI, at=authored_at()
     )
     assert isinstance(result, as_Reject)
 
 
-def test_em_reject_embargo_object_is_proposal(sample_proposal):
+def test_em_reject_embargo_object_is_proposal(
+    sample_proposal: as_Invite,
+) -> None:
     result = em_reject_embargo_activity(
         proposal=sample_proposal, actor=_ACTOR_URI, at=authored_at()
     )
     assert result.object_ == sample_proposal
 
 
-def test_em_reject_embargo_context_is_set(sample_proposal):
+def test_em_reject_embargo_context_is_set(sample_proposal: as_Invite) -> None:
     result = em_reject_embargo_activity(
         proposal=sample_proposal,
         context=_CASE_URI,
@@ -549,7 +595,9 @@ def test_em_reject_embargo_context_is_set(sample_proposal):
 
 
 @pytest.mark.spec("AF-04-001")
-def test_em_reject_embargo_plain_invite_raises(sample_embargo):
+def test_em_reject_embargo_plain_invite_raises(
+    sample_embargo: EmbargoEvent,
+) -> None:
     plain_invite = make(as_Invite, actor=_ACTOR_URI, object_=sample_embargo)
     with pytest.raises(VultronActivityConstructionError) as exc_info:
         em_reject_embargo_activity(proposal=plain_invite, at=authored_at())
@@ -564,7 +612,9 @@ def test_em_reject_embargo_plain_invite_raises(sample_embargo):
 
 @pytest.mark.spec("AF-01-002")
 @pytest.mark.spec("VAM-05-013")
-def test_em_undo_embargo_invite_returns_undo_of_the_invite(sample_proposal):
+def test_em_undo_embargo_invite_returns_undo_of_the_invite(
+    sample_proposal: as_Invite,
+) -> None:
     result = em_undo_embargo_invite_activity(
         invite=sample_proposal,
         context=_CASE_URI,
@@ -577,7 +627,9 @@ def test_em_undo_embargo_invite_returns_undo_of_the_invite(sample_proposal):
 
 
 @pytest.mark.spec("AF-04-001")
-def test_em_undo_embargo_invite_plain_invite_raises(sample_embargo):
+def test_em_undo_embargo_invite_plain_invite_raises(
+    sample_embargo: EmbargoEvent,
+) -> None:
     plain_invite = make(as_Invite, actor=_ACTOR_URI, object_=sample_embargo)
     with pytest.raises(VultronActivityConstructionError) as exc_info:
         em_undo_embargo_invite_activity(invite=plain_invite, at=authored_at())
@@ -600,7 +652,11 @@ _PROPOSAL_URI = "https://example.org/cases/1/embargo_proposals/1"
 
 @pytest.mark.spec("AF-01-002")
 @pytest.mark.parametrize(("factory", "verb"), _OWNER_DECISIONS)
-def test_owner_decision_returns_plain_verb(factory, verb, sample_embargo):
+def test_owner_decision_returns_plain_verb(
+    factory: Callable[..., Any],
+    verb: type[as_Add | as_Reject],
+    sample_embargo: EmbargoEvent,
+) -> None:
     result = factory(
         embargo=sample_embargo,
         in_reply_to=_PROPOSAL_URI,
@@ -612,8 +668,10 @@ def test_owner_decision_returns_plain_verb(factory, verb, sample_embargo):
 
 @pytest.mark.parametrize(("factory", "verb"), _OWNER_DECISIONS)
 def test_owner_decision_object_is_the_embargo_itself(
-    factory, verb, sample_embargo
-):
+    factory: Callable[..., Any],
+    verb: type[as_Add | as_Reject],
+    sample_embargo: EmbargoEvent,
+) -> None:
     """The object is the EmbargoEvent, never the Invite that proposed it."""
     result = factory(
         embargo=sample_embargo,
@@ -626,7 +684,11 @@ def test_owner_decision_object_is_the_embargo_itself(
 
 
 @pytest.mark.parametrize(("factory", "verb"), _OWNER_DECISIONS)
-def test_owner_decision_target_is_the_case(factory, verb, sample_embargo):
+def test_owner_decision_target_is_the_case(
+    factory: Callable[..., Any],
+    verb: type[as_Add | as_Reject],
+    sample_embargo: EmbargoEvent,
+) -> None:
     result = factory(
         embargo=sample_embargo,
         in_reply_to=_PROPOSAL_URI,
@@ -640,7 +702,11 @@ def test_owner_decision_target_is_the_case(factory, verb, sample_embargo):
 @pytest.mark.spec("RF-08-001")
 @pytest.mark.spec("RF-08-003")
 @pytest.mark.parametrize(("factory", "verb"), _OWNER_DECISIONS)
-def test_owner_decision_names_the_proposal(factory, verb, sample_embargo):
+def test_owner_decision_names_the_proposal(
+    factory: Callable[..., Any],
+    verb: type[as_Add | as_Reject],
+    sample_embargo: EmbargoEvent,
+) -> None:
     """``inReplyTo`` names the proposal's Invite, and is required (ADR-0180)."""
     result = factory(
         embargo=sample_embargo,
@@ -660,7 +726,9 @@ def test_owner_decision_names_the_proposal(factory, verb, sample_embargo):
 
 @pytest.mark.spec("AF-04-001")
 @pytest.mark.parametrize(("factory", "verb"), _OWNER_DECISIONS)
-def test_owner_decision_invalid_raises(factory, verb):
+def test_owner_decision_invalid_raises(
+    factory: Callable[..., Any], verb: type[as_Add | as_Reject]
+) -> None:
     with pytest.raises(VultronActivityConstructionError) as exc_info:
         factory(
             embargo="not-an-embargo",
@@ -678,7 +746,9 @@ def test_owner_decision_invalid_raises(factory, verb):
 
 @pytest.mark.spec("AF-01-002")
 @pytest.mark.spec("MSM-07-010")
-def test_withdraw_from_embargo_is_a_leave_of_the_embargo(sample_embargo):
+def test_withdraw_from_embargo_is_a_leave_of_the_embargo(
+    sample_embargo: EmbargoEvent,
+) -> None:
     result = withdraw_from_embargo_activity(
         embargo=sample_embargo,
         context=_CASE_URI,
@@ -691,7 +761,7 @@ def test_withdraw_from_embargo_is_a_leave_of_the_embargo(sample_embargo):
 
 
 @pytest.mark.spec("AF-04-001")
-def test_withdraw_from_embargo_invalid_raises():
+def test_withdraw_from_embargo_invalid_raises() -> None:
     with pytest.raises(VultronActivityConstructionError) as exc_info:
         withdraw_from_embargo_activity(
             embargo="not-an-embargo",  # type: ignore[arg-type]
@@ -707,21 +777,25 @@ def test_withdraw_from_embargo_invalid_raises():
 
 @pytest.mark.spec("AF-01-002")
 @pytest.mark.spec("VAM-05-004")
-def test_announce_embargo_returns_announce(sample_embargo):
+def test_announce_embargo_returns_announce(
+    sample_embargo: EmbargoEvent,
+) -> None:
     result = announce_embargo_activity(
         embargo=sample_embargo, actor=_ACTOR_URI, at=authored_at()
     )
     assert isinstance(result, as_Announce)
 
 
-def test_announce_embargo_object_is_embargo(sample_embargo):
+def test_announce_embargo_object_is_embargo(
+    sample_embargo: EmbargoEvent,
+) -> None:
     result = announce_embargo_activity(
         embargo=sample_embargo, actor=_ACTOR_URI, at=authored_at()
     )
     assert result.object_ == sample_embargo
 
 
-def test_announce_embargo_context_is_set(sample_embargo):
+def test_announce_embargo_context_is_set(sample_embargo: EmbargoEvent) -> None:
     result = announce_embargo_activity(
         embargo=sample_embargo,
         context=_CASE_URI,
@@ -732,7 +806,7 @@ def test_announce_embargo_context_is_set(sample_embargo):
 
 
 @pytest.mark.spec("AF-04-001")
-def test_announce_embargo_invalid_raises():
+def test_announce_embargo_invalid_raises() -> None:
     with pytest.raises(VultronActivityConstructionError) as exc_info:
         announce_embargo_activity(
             embargo="not-an-embargo",  # type: ignore[arg-type]
@@ -749,7 +823,9 @@ def test_announce_embargo_invalid_raises():
 @pytest.mark.spec("AF-01-002")
 @pytest.mark.spec("VAM-05-003")
 @pytest.mark.spec("MSM-02-007")
-def test_remove_embargo_from_case_returns_remove(sample_embargo):
+def test_remove_embargo_from_case_returns_remove(
+    sample_embargo: EmbargoEvent,
+) -> None:
     result = remove_embargo_from_case_activity(
         embargo=sample_embargo,
         actor=_ACTOR_URI,
@@ -758,7 +834,9 @@ def test_remove_embargo_from_case_returns_remove(sample_embargo):
     assert isinstance(result, as_Remove)
 
 
-def test_remove_embargo_from_case_object_is_embargo(sample_embargo):
+def test_remove_embargo_from_case_object_is_embargo(
+    sample_embargo: EmbargoEvent,
+) -> None:
     result = remove_embargo_from_case_activity(
         embargo=sample_embargo,
         actor=_ACTOR_URI,
@@ -767,7 +845,9 @@ def test_remove_embargo_from_case_object_is_embargo(sample_embargo):
     assert result.object_ == sample_embargo
 
 
-def test_remove_embargo_from_case_origin_is_set(sample_embargo):
+def test_remove_embargo_from_case_origin_is_set(
+    sample_embargo: EmbargoEvent,
+) -> None:
     """Uses ``origin`` (not ``target``) for the case reference."""
     result = remove_embargo_from_case_activity(
         embargo=sample_embargo,
@@ -778,7 +858,9 @@ def test_remove_embargo_from_case_origin_is_set(sample_embargo):
     assert result.origin == _CASE_URI
 
 
-def test_remove_embargo_from_case_target_not_used(sample_embargo):
+def test_remove_embargo_from_case_target_not_used(
+    sample_embargo: EmbargoEvent,
+) -> None:
     """Confirm target is NOT set (origin is the correct field)."""
     result = remove_embargo_from_case_activity(
         embargo=sample_embargo,
@@ -820,8 +902,8 @@ def test_remove_embargo_from_case_target_not_used(sample_embargo):
     ],
 )
 def test_remove_embargo_summary_defaults_to_an_account_of_its_cause(
-    sample_embargo, cause, summary
-):
+    sample_embargo: EmbargoEvent, cause, summary: str
+) -> None:
     result = remove_embargo_from_case_activity(
         embargo=sample_embargo, actor=_ACTOR_URI, cause=cause, at=authored_at()
     )
@@ -831,7 +913,9 @@ def test_remove_embargo_summary_defaults_to_an_account_of_its_cause(
 
 
 @pytest.mark.spec("EMB-13-004")
-def test_remove_embargo_summary_given_overrides_the_default(sample_embargo):
+def test_remove_embargo_summary_given_overrides_the_default(
+    sample_embargo: EmbargoEvent,
+) -> None:
     result = remove_embargo_from_case_activity(
         embargo=sample_embargo,
         actor=_ACTOR_URI,
@@ -843,7 +927,7 @@ def test_remove_embargo_summary_given_overrides_the_default(sample_embargo):
 
 
 @pytest.mark.spec("AF-04-001")
-def test_remove_embargo_from_case_invalid_raises():
+def test_remove_embargo_from_case_invalid_raises() -> None:
     with pytest.raises(VultronActivityConstructionError) as exc_info:
         remove_embargo_from_case_activity(
             embargo="not-an-embargo",  # type: ignore[arg-type]
@@ -858,7 +942,7 @@ def test_remove_embargo_from_case_invalid_raises():
 
 
 @pytest.mark.spec("AF-02-003")
-def test_all_embargo_factories_importable_from_package():
+def test_all_embargo_factories_importable_from_package() -> None:
     from vultron.wire.as2.factories import (  # noqa: F401
         activate_embargo_activity,
         announce_embargo_activity,
@@ -885,8 +969,8 @@ def _received(activity: as_Invite, **extra: Any) -> as_Invite:
     "factory", [em_accept_embargo_activity, em_reject_embargo_activity]
 )
 def test_answer_embeds_the_invite_as_its_sender_sent_it(
-    sample_proposal, factory
-):
+    sample_proposal: as_Invite, factory: Callable[..., Any]
+) -> None:
     """A received Invite, parsed from its archived body, is embedded as that
     body, verbatim: its RSVP deadline, its ``cc`` and a key no vocabulary
     names all survive into the answer (ADR-0149)."""
@@ -920,7 +1004,9 @@ def test_answer_embeds_the_invite_as_its_sender_sent_it(
 
 
 @pytest.mark.spec("DL-06-004")
-def test_answer_refuses_core_s_view_of_the_invite(sample_proposal):
+def test_answer_refuses_core_s_view_of_the_invite(
+    sample_proposal: as_Invite,
+) -> None:
     """A reply embeds what arrived, never a re-dump of core's view of it."""
     from vultron.semantic_registry import extract_received_activity
 
@@ -942,8 +1028,8 @@ def test_answer_refuses_core_s_view_of_the_invite(sample_proposal):
     "factory", [em_accept_embargo_activity, em_reject_embargo_activity]
 )
 def test_answer_refuses_a_received_activity_that_is_not_an_embargo_invite(
-    factory,
-):
+    factory: Callable[..., Any],
+) -> None:
     """A received activity of another shape fails validation, wrapped."""
     from vultron.wire.as2.factories import rm_invite_to_case_activity
     from vultron.wire.as2.vocab.objects.vulnerability_case import (

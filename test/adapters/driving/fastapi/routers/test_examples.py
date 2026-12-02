@@ -25,7 +25,7 @@ from vultron.adapters.driving.fastapi.routers import (
 
 
 @pytest.fixture
-def client_examples():
+def client_examples() -> TestClient:
     app = FastAPI()
     app.include_router(examples_router.router)
     return TestClient(app)
@@ -46,7 +46,13 @@ class TestActorSubtypeExampleEndpoints:
             ("/examples/actors/group", "Group", "security-team"),
         ],
     )
-    def test_status_ok(self, client_examples, path, expected_type, slug):
+    def test_status_ok(
+        self,
+        client_examples: TestClient,
+        path: str,
+        expected_type: str,
+        slug: str,
+    ) -> None:
         resp = client_examples.get(path)
         assert resp.status_code == 200
 
@@ -61,8 +67,12 @@ class TestActorSubtypeExampleEndpoints:
         ],
     )
     def test_correct_actor_type(
-        self, client_examples, path, expected_type, slug
-    ):
+        self,
+        client_examples: TestClient,
+        path: str,
+        expected_type: str,
+        slug: str,
+    ) -> None:
         data = client_examples.get(path).json()
         assert data["type"] == expected_type, (
             f"Expected type={expected_type!r}, got {data.get('type')!r}"
@@ -79,8 +89,12 @@ class TestActorSubtypeExampleEndpoints:
         ],
     )
     def test_embargo_policy_present(
-        self, client_examples, path, expected_type, slug
-    ):
+        self,
+        client_examples: TestClient,
+        path: str,
+        expected_type: str,
+        slug: str,
+    ) -> None:
         data = client_examples.get(path).json()
         policy = data.get("embargoPolicy")
         assert policy is not None, "embargoPolicy should be present"
@@ -97,8 +111,12 @@ class TestActorSubtypeExampleEndpoints:
         ],
     )
     def test_embargo_policy_attributed_to_matches(
-        self, client_examples, path, expected_type, slug
-    ):
+        self,
+        client_examples: TestClient,
+        path: str,
+        expected_type: str,
+        slug: str,
+    ) -> None:
         data = client_examples.get(path).json()
         actor_id = data.get("id")
         policy = data.get("embargoPolicy", {})

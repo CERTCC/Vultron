@@ -19,9 +19,11 @@ so intake records nothing; the outcome stage leaves its receipt stub
 (CLP-10-018).
 """
 
+from collections.abc import Callable
 from typing import Any
 
 import pytest
+from py_trees.behaviour import Behaviour
 
 from test.conftest import TEST_ACTOR_ID
 from test.support.act_clock import ACT_AT
@@ -55,7 +57,7 @@ def dl() -> SqliteDataLayer:
 
 
 @pytest.fixture
-def event(make_payload) -> Any:
+def event(make_payload: Callable[..., Any]) -> Any:
     case = make(
         as_VulnerabilityCase,
         attributed_to=CASE_OWNER_ID,
@@ -112,8 +114,12 @@ def _anchor(dl: SqliteDataLayer) -> None:
     ids=["no-activity", "no-object", "not-a-case", "no-case-id"],
 )
 def test_incomplete_announce_is_refused_in_one_tree(
-    dl, event, tree_runs, activity_update, reason
-):
+    dl: SqliteDataLayer,
+    event,
+    tree_runs: list[Behaviour],
+    activity_update,
+    reason: str,
+) -> None:
     _anchor(dl)
     activity = (
         None
@@ -137,7 +143,9 @@ def test_incomplete_announce_is_refused_in_one_tree(
 
 @pytest.mark.spec("CLP-10-005")
 @pytest.mark.spec("PCR-03-004")
-def test_untrusted_sender_is_refused_by_the_tree_guard(dl, event, tree_runs):
+def test_untrusted_sender_is_refused_by_the_tree_guard(
+    dl: SqliteDataLayer, event, tree_runs: list[Behaviour]
+) -> None:
     result = run_in_act(AnnounceVulnerabilityCaseReceivedUseCase(dl, event))
 
     assert result.disposition == HandlerDisposition.REFUSED
@@ -152,7 +160,9 @@ def test_untrusted_sender_is_refused_by_the_tree_guard(dl, event, tree_runs):
 
 
 @pytest.mark.spec("CLP-10-005")
-def test_admitted_announce_runs_one_tree(dl, event, tree_runs):
+def test_admitted_announce_runs_one_tree(
+    dl: SqliteDataLayer, event, tree_runs: list[Behaviour]
+) -> None:
     _anchor(dl)
 
     result = run_in_act(AnnounceVulnerabilityCaseReceivedUseCase(dl, event))

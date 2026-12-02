@@ -40,6 +40,7 @@ from vultron.config import (
     load_actor_config,
 )
 from vultron.config.actor import ActorConfig
+from vultron.core.ports.dispatcher import ActivityDispatcher
 from vultron.enums.roles import CVDRole
 from vultron.errors import VultronWiringError
 
@@ -95,7 +96,9 @@ def test_two_apps_in_one_process_each_read_their_own_config(path: str) -> None:
     assert first_b == {"retries": 8, "roles": [str(CVDRole.REPORTER)]}
 
 
-def test_lifespan_reads_the_apps_own_config(monkeypatch) -> None:
+def test_lifespan_reads_the_apps_own_config(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """Startup, a task the lifespan starts, and shutdown read the app's config.
 
     The probes hook the per-app dispatcher factory (startup) and the per-app
@@ -110,7 +113,7 @@ def test_lifespan_reads_the_apps_own_config(monkeypatch) -> None:
     async def _task_read() -> None:
         reads["task"] = get_config()
 
-    def _startup_probe():
+    def _startup_probe() -> ActivityDispatcher:
         reads["startup"] = get_config()
         tasks.append(asyncio.get_running_loop().create_task(_task_read()))
         return make_dispatcher()

@@ -34,11 +34,13 @@ NOTE_ID = "https://example.org/notes/note-01"
 
 
 @pytest.fixture
-def dl():
+def dl() -> SqliteDataLayer:
     return SqliteDataLayer("sqlite:///:memory:", actor_id=ACTOR_ID)
 
 
-def _run(dl, carried):
+def _run(
+    dl: SqliteDataLayer, carried: VultronNote
+) -> tuple[CarriedObjectInTargetCaseNode, Status]:
     node = CarriedObjectInTargetCaseNode(
         object_id=NOTE_ID, carried=carried, case_id=CASE_ID
     )
@@ -47,7 +49,9 @@ def _run(dl, carried):
 
 
 @pytest.mark.spec("HP-08-007")
-def test_a_carried_object_of_the_target_case_passes(dl):
+def test_a_carried_object_of_the_target_case_passes(
+    dl: SqliteDataLayer,
+) -> None:
     _, status = _run(
         dl, make(VultronNote, id_=NOTE_ID, content="x", context=CASE_ID)
     )
@@ -56,7 +60,9 @@ def test_a_carried_object_of_the_target_case_passes(dl):
 
 @pytest.mark.spec("HP-08-007")
 @pytest.mark.parametrize("context", [OTHER_CASE_ID, None])
-def test_a_carried_object_of_another_case_or_none_is_refused(dl, context):
+def test_a_carried_object_of_another_case_or_none_is_refused(
+    dl: SqliteDataLayer, context: str | None
+) -> None:
     node, status = _run(
         dl, make(VultronNote, id_=NOTE_ID, content="x", context=context)
     )
@@ -65,7 +71,9 @@ def test_a_carried_object_of_another_case_or_none_is_refused(dl, context):
 
 
 @pytest.mark.spec("HP-08-007")
-def test_the_stored_record_is_checked_over_the_carried_copy(dl):
+def test_the_stored_record_is_checked_over_the_carried_copy(
+    dl: SqliteDataLayer,
+) -> None:
     """The check reads the object the tree attaches: a stored record wins
     over the carried copy, as the inbox rebuild's does (IO-03-004)."""
     dl.create(

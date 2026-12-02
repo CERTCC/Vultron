@@ -20,7 +20,9 @@ then raises ``DemoFailureError`` once every demo has run.
 """
 
 import logging
+from collections.abc import Iterator
 from contextlib import contextmanager
+from typing import Never
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -34,19 +36,21 @@ pytestmark = pytest.mark.usefixtures("fresh_demo_failures")
 
 
 @contextmanager
-def _fake_demo_environment(client):
+def _fake_demo_environment(
+    client,
+) -> Iterator[tuple[MagicMock, MagicMock, MagicMock]]:
     """Yield stub actors without requiring a live server."""
     yield MagicMock(), MagicMock(), MagicMock()
 
 
 class TestRunnerSoftFailuresOnException:
     def test_soft_failures_attached_as_notes_when_hard_exception_occurs(
-        self, caplog
+        self, caplog: pytest.LogCaptureFixture
     ) -> None:
         """Soft failures accumulated before a hard exception ride along as notes."""
         soft_msg = "a soft precondition"
 
-        def demo_fn(client, reporter, vendor, coordinator):
+        def demo_fn(client, reporter, vendor, coordinator) -> Never:
             with demo_check(soft_msg):
                 raise AssertionError("precondition not met")
             raise RuntimeError("hard failure")
@@ -74,10 +78,12 @@ class TestRunnerSoftFailuresOnException:
             f"Expected '{soft_msg}' in exception notes {notes!r}"
         )
 
-    def test_no_notes_when_no_soft_failures_occurred(self, caplog) -> None:
+    def test_no_notes_when_no_soft_failures_occurred(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
         """A hard exception without prior soft failures has no extra notes."""
 
-        def demo_fn(client, reporter, vendor, coordinator):
+        def demo_fn(client, reporter, vendor, coordinator) -> Never:
             raise RuntimeError("hard failure only")
 
         with patch(
@@ -106,12 +112,12 @@ class TestRunnerSoftFailuresOnException:
         """A failed demo does not prevent subsequent demos from running."""
         calls: list[str] = []
 
-        def demo_fails(client, reporter, vendor, coordinator):
+        def demo_fails(client, reporter, vendor, coordinator) -> Never:
             with demo_check("soft check in failing demo"):
                 raise AssertionError("soft")
             raise RuntimeError("hard failure")
 
-        def demo_succeeds(client, reporter, vendor, coordinator):
+        def demo_succeeds(client, reporter, vendor, coordinator) -> None:
             calls.append("ran")
 
         with patch(

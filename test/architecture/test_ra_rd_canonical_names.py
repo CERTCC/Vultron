@@ -79,7 +79,7 @@ def _docs_pages() -> list[tuple[str, str]]:
     ]
 
 
-def test_bare_ra_rd_aliases_appear_nowhere_in_docs():
+def test_bare_ra_rd_aliases_appear_nowhere_in_docs() -> None:
     """The deprecated alias must not reappear anywhere under ``docs/``.
 
     The four presence checks above only assert the canonical name is *present*

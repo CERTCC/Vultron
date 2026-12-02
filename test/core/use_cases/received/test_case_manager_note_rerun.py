@@ -109,7 +109,7 @@ def _assert_recorded_once(
 
 
 @pytest.mark.spec("ID-04-004", "RSH-06-004")
-def test_a_rerun_rm_gap_records_no_second_note():
+def test_a_rerun_rm_gap_records_no_second_note() -> None:
     net = LedgerNetwork(
         "https://example.org/cases/note-rerun-rm-gap", em_state=EM.NONE
     )
@@ -154,7 +154,7 @@ def _regression_event(net: LedgerNetwork) -> Any:
 
 
 @pytest.mark.spec("ID-04-004", "RSH-06-004", "CLP-10-044")
-def test_a_rerun_rm_regression_records_no_second_note():
+def test_a_rerun_rm_regression_records_no_second_note() -> None:
     net = LedgerNetwork(
         "https://example.org/cases/note-rerun-rm-regression", em_state=EM.NONE
     )
@@ -170,8 +170,8 @@ def test_a_rerun_rm_regression_records_no_second_note():
 
 @pytest.mark.spec("ID-04-004", "RSH-06-004", "CLP-10-048")
 def test_a_rerun_that_reaches_the_refusal_effects_records_no_second_note(
-    monkeypatch,
-):
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """The note, run again as a refusal effect, is still recorded once.
 
     The refusal stage skips its effects on a re-run, which would hide a
@@ -197,7 +197,9 @@ def test_a_rerun_that_reaches_the_refusal_effects_records_no_second_note(
 
 
 @pytest.mark.spec("ID-04-004", "CSB-18-002")
-def test_a_rerun_pxa_em_diagnostic_records_no_second_note(monkeypatch):
+def test_a_rerun_pxa_em_diagnostic_records_no_second_note(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     fail_pxa_teardown(monkeypatch)
     net = LedgerNetwork(
         "https://example.org/cases/note-rerun-csb-18", em_state=EM.ACTIVE
@@ -211,7 +213,7 @@ def test_a_rerun_pxa_em_diagnostic_records_no_second_note(monkeypatch):
 
 
 @pytest.mark.spec("ID-04-004", "CM-16-016")
-def test_a_rerun_reinforcing_suggestion_records_no_second_note():
+def test_a_rerun_reinforcing_suggestion_records_no_second_note() -> None:
     net = LedgerNetwork(
         "https://example.org/cases/note-rerun-reinforcing", em_state=EM.NONE
     )

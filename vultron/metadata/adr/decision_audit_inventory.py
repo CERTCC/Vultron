@@ -29,9 +29,10 @@ import sys
 from collections import defaultdict
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any
 
 from vultron.metadata.adr.loader import _find_repo_root, load_adr_registry
-from vultron.metadata.specs.registry import load_registry
+from vultron.metadata.specs.registry import SpecRegistry, load_registry
 from vultron.metadata.specs.schema import AdrStatus
 
 # Prose markers that mean an ADR's design is not yet validated (shared with the
@@ -157,7 +158,7 @@ def _ids_near_problem_words(text: str, window: int = 120) -> set[str]:
     return hits
 
 
-def _adr_blast_radius(root: Path, reg) -> dict[str, int]:
+def _adr_blast_radius(root: Path, reg: SpecRegistry) -> dict[str, int]:
     """Dependent count per ADR number: structured adr: edges + prose citations."""
     dep_count: dict[str, int] = defaultdict(int)
     for spec in reg.all_specs.values():
@@ -194,7 +195,7 @@ def _provisional_marker_hit(fm, body: str) -> str | None:
 
 
 def _adr_candidates(
-    root: Path, flagged_ids: set[str], adr_reg: dict, reg
+    root: Path, flagged_ids: set[str], adr_reg: dict, reg: SpecRegistry
 ) -> list[Candidate]:
     dep_count = _adr_blast_radius(root, reg)
     candidates: list[Candidate] = []
@@ -214,7 +215,13 @@ def _adr_candidates(
     return candidates
 
 
-def _group_signals(group_id, specs, adr_by_num, reg, flagged_ids) -> list[str]:
+def _group_signals(
+    group_id: str,
+    specs: list[Any],
+    adr_by_num: dict[Any, Any],
+    reg: SpecRegistry,
+    flagged_ids: set[str],
+) -> list[str]:
     """Confidence-deficit signals for one spec group."""
     signals: list[str] = []
 
@@ -266,7 +273,7 @@ def _group_signals(group_id, specs, adr_by_num, reg, flagged_ids) -> list[str]:
 
 
 def _spec_group_candidates(
-    flagged_ids: set[str], adr_by_num: dict, reg
+    flagged_ids: set[str], adr_by_num: dict, reg: SpecRegistry
 ) -> list[Candidate]:
     group_specs: dict[str, list] = defaultdict(list)
     for sid, spec in reg.all_specs.items():

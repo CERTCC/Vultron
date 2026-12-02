@@ -41,7 +41,7 @@ ACTOR_ID = "https://example.org/actors/alice"
 class TestCaseStatusContextField(unittest.TestCase):
     """Tests for as_CaseStatus.context empty-string validation (CS-08-001)."""
 
-    def test_context_is_required(self):
+    def test_context_is_required(self) -> None:
         """context is required: a status with no case is not a protocol object.
 
         This asserted the opposite — that ``context=None`` was valid — because the
@@ -54,18 +54,18 @@ class TestCaseStatusContextField(unittest.TestCase):
         with pytest.raises(ValidationError):
             make(as_CaseStatus, context=None)  # type: ignore[arg-type]
 
-    def test_context_non_empty_accepted(self):
+    def test_context_non_empty_accepted(self) -> None:
         """context with a non-empty string (case ID) is valid."""
         cs = make(as_CaseStatus, context=CASE_ID)
         assert cs.context == CASE_ID
 
-    def test_context_empty_string_rejected(self):
+    def test_context_empty_string_rejected(self) -> None:
         """context must not be an empty string (CS-08-001)."""
         with pytest.raises(ValidationError) as exc_info:
             make(as_CaseStatus, context="")
         assert "must be a non-empty string" in str(exc_info.value)
 
-    def test_context_whitespace_only_rejected(self):
+    def test_context_whitespace_only_rejected(self) -> None:
         """context must not be whitespace-only (CS-08-001)."""
         with pytest.raises(ValidationError) as exc_info:
             make(as_CaseStatus, context="   ")
@@ -83,19 +83,19 @@ class TestParticipantStatusTrackingIdsField(unittest.TestCase):
             tracking_ids=list(entries),
         )
 
-    def test_no_tracking_ids_is_an_empty_set(self):
+    def test_no_tracking_ids_is_an_empty_set(self) -> None:
         """A status built with none holds an empty list (CM-35-001)."""
         ps = make(
             as_ParticipantStatus, attributed_to=ACTOR_ID, context=CASE_ID
         )
         assert ps.tracking_ids == []
 
-    def test_an_entry_without_a_tracker_is_accepted(self):
+    def test_an_entry_without_a_tracker_is_accepted(self) -> None:
         """``tracker`` is optional (CM-35-001)."""
         (entry,) = self._status({"value": "TICKET-123"}).tracking_ids
         assert (entry.value, entry.tracker) == ("TICKET-123", None)
 
-    def test_a_blank_value_or_tracker_is_rejected(self):
+    def test_a_blank_value_or_tracker_is_rejected(self) -> None:
         """Neither field may be empty or whitespace-only (CS-08-001)."""
         for entry in (
             {"value": ""},
@@ -108,7 +108,7 @@ class TestParticipantStatusTrackingIdsField(unittest.TestCase):
                     self._status(entry)
                 assert "must be a non-empty string" in str(exc_info.value)
 
-    def test_the_retired_single_tracking_id_is_refused(self):
+    def test_the_retired_single_tracking_id_is_refused(self) -> None:
         """``tracking_id`` is gone, with no backward compatibility (CM-35)."""
         for key in ("tracking_id", "trackingId"):
             with self.subTest(key=key):
@@ -136,7 +136,7 @@ class TestAs2RoundTripPreservesPublished(unittest.TestCase):
 
     _FIXED_TIME = datetime(2020, 1, 1, 0, 0, 0, tzinfo=UTC)
 
-    def test_as2_round_trip_preserves_published(self):
+    def test_as2_round_trip_preserves_published(self) -> None:
         core = make(
             CoreCaseStatus, context=CASE_ID, published=self._FIXED_TIME
         )
@@ -156,7 +156,7 @@ class TestCoerceUnknownEnumNames(unittest.TestCase):
     500-class error instead of a clean 422 ValidationError.
     """
 
-    def test_vf_state_unknown_raises_validation_error(self):
+    def test_vf_state_unknown_raises_validation_error(self) -> None:
         """as_ParticipantStatus with bogus vf raises ValidationError."""
         with pytest.raises(ValidationError):
             make(
@@ -166,7 +166,7 @@ class TestCoerceUnknownEnumNames(unittest.TestCase):
                 vf="BOGUS_VF",  # type: ignore[arg-type]
             )
 
-    def test_d_state_unknown_raises_validation_error(self):
+    def test_d_state_unknown_raises_validation_error(self) -> None:
         """as_ParticipantStatus with bogus d raises ValidationError."""
         with pytest.raises(ValidationError):
             make(
@@ -176,17 +176,17 @@ class TestCoerceUnknownEnumNames(unittest.TestCase):
                 d="BOGUS_D",  # type: ignore[arg-type]
             )
 
-    def test_pxa_state_unknown_raises_validation_error(self):
+    def test_pxa_state_unknown_raises_validation_error(self) -> None:
         """as_CaseStatus with bogus pxa raises ValidationError."""
         with pytest.raises(ValidationError):
             make(as_CaseStatus, pxa="BOGUS_PXA")  # type: ignore[arg-type]
 
-    def test_em_state_unknown_raises_validation_error(self):
+    def test_em_state_unknown_raises_validation_error(self) -> None:
         """as_CaseStatus with bogus em raises ValidationError."""
         with pytest.raises(ValidationError):
             make(as_CaseStatus, em="BOGUS_EM")  # type: ignore[arg-type]
 
-    def test_rm_state_unknown_raises_validation_error(self):
+    def test_rm_state_unknown_raises_validation_error(self) -> None:
         """as_ParticipantStatus with bogus rm raises ValidationError."""
         with pytest.raises(ValidationError):
             make(
@@ -196,7 +196,7 @@ class TestCoerceUnknownEnumNames(unittest.TestCase):
                 rm="BOGUS_RM",  # type: ignore[arg-type]
             )
 
-    def test_retired_consent_key_raises_validation_error(self):
+    def test_retired_consent_key_raises_validation_error(self) -> None:
         """A retired scalar-consent key is refused, not silently dropped (ADR-0122)."""
         for key in ("emConsentState", "em_consent_state", "embargoAdherence"):
             with self.subTest(key=key), pytest.raises(ValidationError):
@@ -222,7 +222,7 @@ class TestAs2RoundTripPreservesFields(unittest.TestCase):
 
     _FIXED_TIME = datetime(2020, 1, 1, 0, 0, 0, tzinfo=UTC)
 
-    def test_as2_round_trip_preserves_published(self):
+    def test_as2_round_trip_preserves_published(self) -> None:
         core = make(
             CoreParticipantStatus,
             context=CASE_ID,
@@ -237,7 +237,7 @@ class TestAs2RoundTripPreservesFields(unittest.TestCase):
         )
         assert rebuilt.published == self._FIXED_TIME
 
-    def test_as2_round_trip_preserves_cvd_role(self):
+    def test_as2_round_trip_preserves_cvd_role(self) -> None:
         expected_roles = [CVDRole.REPORTER, CVDRole.VENDOR]
         core = make(
             CoreParticipantStatus,
@@ -264,7 +264,7 @@ class TestRetiredVfdKeyRejection(unittest.TestCase):
     ``ValidationError`` rather than an exception escaping ``model_validate()``.
     """
 
-    def test_vfd_state_snake_raises_validation_error(self):
+    def test_vfd_state_snake_raises_validation_error(self) -> None:
         """vfd_state in inbound data raises ValidationError, not a raw exception."""
         with pytest.raises(ValidationError):
             as_ParticipantStatus.model_validate(
@@ -278,7 +278,7 @@ class TestRetiredVfdKeyRejection(unittest.TestCase):
                 )
             )
 
-    def test_vfd_state_camel_raises_validation_error(self):
+    def test_vfd_state_camel_raises_validation_error(self) -> None:
         """vfdState in inbound data raises ValidationError, not a raw exception."""
         with pytest.raises(ValidationError):
             as_ParticipantStatus.model_validate(
@@ -292,7 +292,7 @@ class TestRetiredVfdKeyRejection(unittest.TestCase):
                 )
             )
 
-    def test_valid_data_without_vfd_state_constructs_normally(self):
+    def test_valid_data_without_vfd_state_constructs_normally(self) -> None:
         """Sanity check: valid data without vfd_state still constructs OK."""
         ps = make(
             as_ParticipantStatus,

@@ -133,7 +133,9 @@ def _public_verb_methods() -> set[str]:
 
 
 @pytest.mark.parametrize("method_name", sorted(METHOD_TO_MODEL))
-def test_method_keywords_are_a_subset_of_request_model_fields(method_name):
+def test_method_keywords_are_a_subset_of_request_model_fields(
+    method_name: str,
+) -> None:
     """Every verb keyword must be a declared field of its request model."""
     model = METHOD_TO_MODEL[method_name]
     method = getattr(ActorSession, method_name)
@@ -147,7 +149,7 @@ def test_method_keywords_are_a_subset_of_request_model_fields(method_name):
     )
 
 
-def test_every_public_verb_method_is_mapped():
+def test_every_public_verb_method_is_mapped() -> None:
     """A new trigger verb must declare its request model (guard the guard)."""
     unmapped = _public_verb_methods() - set(METHOD_TO_MODEL)
     assert not unmapped, (
@@ -165,7 +167,7 @@ def _var_keyword_params(method) -> set[str]:
 
 @pytest.mark.spec("DEMOMA-26-011")
 @pytest.mark.parametrize("method_name", sorted(METHOD_TO_MODEL))
-def test_method_takes_no_var_keyword(method_name):
+def test_method_takes_no_var_keyword(method_name: str) -> None:
     """A ``**kwargs`` parameter would bypass the subset check above."""
     method = getattr(ActorSession, method_name)
     catch_all = _var_keyword_params(method)
@@ -176,7 +178,7 @@ def test_method_takes_no_var_keyword(method_name):
     )
 
 
-def test_var_keyword_detector_sees_a_catch_all():
+def test_var_keyword_detector_sees_a_catch_all() -> None:
     """Non-vacuity: the detector finds a ``**kwargs`` parameter."""
 
     def with_catch_all(self, note: str, **extra: str) -> None: ...

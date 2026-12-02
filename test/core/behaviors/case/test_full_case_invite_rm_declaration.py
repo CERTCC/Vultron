@@ -199,7 +199,10 @@ class TestFullCaseInviteRepliesApplyTheSharedRule:
     @pytest.mark.spec("RSH-06-004")
     @pytest.mark.parametrize("case", cases_declaring(*_DECLARED))
     def test_flags_and_notes_the_same_anomalies(
-        self, case: RMDeclarationCase, store_for, caplog
+        self,
+        case: RMDeclarationCase,
+        store_for,
+        caplog: pytest.LogCaptureFixture,
     ) -> None:
         dl = store_for(CASE_MANAGER_ID)
         invite, tail = _seed_with_invite(dl, case.current)

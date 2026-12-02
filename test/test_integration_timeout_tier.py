@@ -39,6 +39,7 @@ import os
 import subprocess
 import sys
 from pathlib import Path
+from typing import Any
 
 import pytest
 import pytest_timeout
@@ -68,7 +69,7 @@ class FakeItem:
     ``get_closest_marker`` and ``add_marker``.
     """
 
-    def __init__(self, *marker_names, timeout=None):
+    def __init__(self, *marker_names: Any, timeout=None) -> None:
         self.names = set(marker_names)
         self.added = []
         self.explicit_timeout = timeout
@@ -85,7 +86,7 @@ class FakeItem:
             pytest.mark.__getattr__(name).mark if name in self.names else None
         )
 
-    def add_marker(self, marker):
+    def add_marker(self, marker) -> None:
         self.added.append(marker.mark)
 
     @property
@@ -97,34 +98,34 @@ class FakeItem:
 
 
 class TestApplyIntegrationTimeout:
-    def test_integration_item_gets_the_integration_tier_timeout(self):
+    def test_integration_item_gets_the_integration_tier_timeout(self) -> None:
         item = FakeItem("integration")
 
         assert apply_integration_timeout([item]) == 1
         assert item.applied_timeout == INTEGRATION_TIMEOUT_SECONDS
 
-    def test_unit_item_is_left_at_the_global_default(self):
+    def test_unit_item_is_left_at_the_global_default(self) -> None:
         item = FakeItem()
 
         assert apply_integration_timeout([item]) == 0
         assert item.applied_timeout is None
 
     @pytest.mark.spec("TB-14-007")
-    def test_explicit_timeout_marker_wins(self):
+    def test_explicit_timeout_marker_wins(self) -> None:
         """A deliberate per-test value must not be overwritten."""
         item = FakeItem("integration", timeout=180)
 
         assert apply_integration_timeout([item]) == 0
         assert item.applied_timeout is None
 
-    def test_explicit_shorter_timeout_also_wins(self):
+    def test_explicit_shorter_timeout_also_wins(self) -> None:
         """Tests that assert on a timeout firing must keep their short value."""
         item = FakeItem("integration", timeout=1)
 
         assert apply_integration_timeout([item]) == 0
         assert item.applied_timeout is None
 
-    def test_mixed_collection_only_touches_integration_items(self):
+    def test_mixed_collection_only_touches_integration_items(self) -> None:
         integration = FakeItem("integration")
         unit = FakeItem()
         explicit = FakeItem("integration", timeout=10)
@@ -134,7 +135,7 @@ class TestApplyIntegrationTimeout:
         assert unit.applied_timeout is None
         assert explicit.applied_timeout is None
 
-    def test_applying_twice_is_idempotent(self):
+    def test_applying_twice_is_idempotent(self) -> None:
         """Re-running the hook must not stack duplicate timeout markers."""
         item = FakeItem("integration")
 
@@ -142,7 +143,7 @@ class TestApplyIntegrationTimeout:
         assert apply_integration_timeout([item]) == 0
         assert [m.name for m in item.added].count("timeout") == 1
 
-    def test_empty_collection_is_a_no_op(self):
+    def test_empty_collection_is_a_no_op(self) -> None:
         assert apply_integration_timeout([]) == 0
 
 
@@ -208,7 +209,7 @@ class TestResolvedTimeoutsUnderRealPytest:
     """
 
     @pytest.fixture
-    def resolved(self, pytester):
+    def resolved(self, pytester: pytest.Pytester) -> Any:
         pytester.makeconftest(_PROBE_CONFTEST)
         pytester.makepyfile(test_probe=_PROBE_TESTS)
 
@@ -224,21 +225,23 @@ class TestResolvedTimeoutsUnderRealPytest:
 
         return json.loads((pytester.path / "resolved.json").read_text())
 
-    def test_integration_item_resolves_to_the_integration_tier(self, resolved):
+    def test_integration_item_resolves_to_the_integration_tier(
+        self, resolved
+    ) -> None:
         assert resolved["test_integration_tier"] == INTEGRATION_TIMEOUT_SECONDS
 
-    def test_unit_item_resolves_to_the_unit_tier(self, resolved):
+    def test_unit_item_resolves_to_the_unit_tier(self, resolved) -> None:
         assert resolved["test_unit_tier"] == _UNIT_TIER_FOR_PROBE
 
     @pytest.mark.spec("TB-14-007")
-    def test_explicit_marker_beats_the_tier_default(self, resolved):
+    def test_explicit_marker_beats_the_tier_default(self, resolved) -> None:
         """The demo suite's deliberate values (10, 180) depend on this."""
         assert resolved["test_explicit_marker_wins"] == 7
 
 
 class TestIntegrationTimeoutValue:
     @pytest.mark.spec("TB-14-003")
-    def test_clears_the_slowest_quiet_demo_under_measured_load(self):
+    def test_clears_the_slowest_quiet_demo_under_measured_load(self) -> None:
         """The tier covers the slowest demo at the load the suite meets.
 
         The exchange demos are CPU-bound, so load stretches them in
@@ -255,7 +258,7 @@ class TestIntegrationTimeoutValue:
             _SLOWEST_QUIET_INTEGRATION_SECONDS * _MEASURED_LOAD_INFLATION
         )
 
-    def test_is_still_a_bounded_hang_detector(self):
+    def test_is_still_a_bounded_hang_detector(self) -> None:
         assert INTEGRATION_TIMEOUT_SECONDS <= 300
 
 
@@ -267,10 +270,12 @@ class TestUnitTierTimeout:
     """
 
     @staticmethod
-    def _configured_timeout(pytestconfig):
+    def _configured_timeout(pytestconfig) -> int:
         return int(pytestconfig.getini("timeout"))
 
-    def test_unit_tier_clears_the_slowest_ast_ratchet(self, pytestconfig):
+    def test_unit_tier_clears_the_slowest_ast_ratchet(
+        self, pytestconfig: pytest.Config
+    ) -> None:
         """AST-walking architecture ratchets run ~3.4s in isolation.
 
         Under full-suite load they were tripping a 5s ceiling. Require enough
@@ -278,10 +283,14 @@ class TestUnitTierTimeout:
         """
         assert self._configured_timeout(pytestconfig) >= 15
 
-    def test_unit_tier_is_still_a_bounded_hang_detector(self, pytestconfig):
+    def test_unit_tier_is_still_a_bounded_hang_detector(
+        self, pytestconfig: pytest.Config
+    ) -> None:
         assert self._configured_timeout(pytestconfig) <= 60
 
-    def test_integration_tier_is_wider_than_the_unit_tier(self, pytestconfig):
+    def test_integration_tier_is_wider_than_the_unit_tier(
+        self, pytestconfig: pytest.Config
+    ) -> None:
         assert (
             self._configured_timeout(pytestconfig)
             < INTEGRATION_TIMEOUT_SECONDS
@@ -384,11 +393,11 @@ def test_lock_is_free_after_the_interrupted_wait():
 
 
 def _run_probe_session(
-    pytester,
+    pytester: pytest.Pytester,
     pytestconfig,
-    tests,
-    *extra_args,
-    session_ceiling=_PROBE_SESSION_CEILING_SECONDS,
+    tests: str,
+    *extra_args: Any,
+    session_ceiling: int = _PROBE_SESSION_CEILING_SECONDS,
 ):
     """Run *tests* under this repo's ``timeout_method`` in a subprocess.
 
@@ -432,8 +441,8 @@ class TestTimeoutTripFailsOneTest:
     """
 
     def test_session_continues_and_names_every_failure(
-        self, pytester, pytestconfig
-    ):
+        self, pytester: pytest.Pytester, pytestconfig: pytest.Config
+    ) -> None:
         result = _run_probe_session(
             pytester, pytestconfig, _TIMEOUT_TRIP_TESTS
         )
@@ -461,8 +470,8 @@ class TestTimeoutTripReleasesTheBtLock:
     """
 
     def test_lock_is_free_after_a_trip_inside_or_waiting_on_it(
-        self, pytester, pytestconfig
-    ):
+        self, pytester: pytest.Pytester, pytestconfig: pytest.Config
+    ) -> None:
         result = _run_probe_session(pytester, pytestconfig, _LOCK_TRIP_TESTS)
 
         result.assert_outcomes(passed=2, failed=2)
@@ -504,7 +513,7 @@ _COLLECTION_CEILING_SECONDS = 150
 
 
 @pytest.fixture(scope="module")
-def demo_items(tmp_path_factory):
+def demo_items(tmp_path_factory: pytest.TempPathFactory) -> Any:
     """Each collected ``test/demo/`` item's resolved markers, by node id."""
     probe_dir = tmp_path_factory.mktemp("tier_probe")
     (probe_dir / "tier_probe.py").write_text(_COLLECTION_PROBE)
@@ -552,10 +561,10 @@ class TestDemoItemsResolveToTheIntegrationTier:
     cannot see that order; this asks a real collection of the real directory.
     """
 
-    def test_collection_found_demo_items(self, demo_items):
+    def test_collection_found_demo_items(self, demo_items) -> None:
         assert demo_items, "the probe saw no test/demo/ items"
 
-    def test_every_item_is_marked_integration(self, demo_items):
+    def test_every_item_is_marked_integration(self, demo_items) -> None:
         unmarked = sorted(
             nodeid
             for nodeid, item in demo_items.items()
@@ -564,7 +573,9 @@ class TestDemoItemsResolveToTheIntegrationTier:
 
         assert unmarked == []
 
-    def test_every_item_without_its_own_marker_gets_the_tier(self, demo_items):
+    def test_every_item_without_its_own_marker_gets_the_tier(
+        self, demo_items
+    ) -> None:
         """An item's own ``@pytest.mark.timeout(N)`` wins, in either direction."""
         off_tier = sorted(
             nodeid
@@ -613,8 +624,8 @@ class TestTheUnitCeilingIsLive:
     """The configured unit ceiling is applied to real tests (#5597)."""
 
     def test_this_session_resolves_the_configured_ceiling(
-        self, request, pytestconfig
-    ):
+        self, request: pytest.FixtureRequest, pytestconfig: pytest.Config
+    ) -> None:
         """This very test runs under the ``timeout`` in ``pyproject.toml``.
 
         Read from ``pytest_timeout`` rather than from the ini, because the ini
@@ -662,7 +673,9 @@ class TestTheUnitCeilingIsLive:
     # tree, which is what the wider tier is for (TB-14-003: move the tier, do
     # not sprinkle markers).  Its serial twin above stays in the unit tier.
     @pytest.mark.integration
-    def test_a_trip_reaches_an_xdist_worker(self, pytester, pytestconfig):
+    def test_a_trip_reaches_an_xdist_worker(
+        self, pytester: pytest.Pytester, pytestconfig: pytest.Config
+    ) -> None:
         """A worker process kills its own over-ceiling test.
 
         Each worker is a separate process, so the ``signal`` method's

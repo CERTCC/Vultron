@@ -96,7 +96,7 @@ def _note_entry(net: LedgerNetwork, actor_id: str) -> CaseLedgerEntry:
 
 @pytest.mark.spec("CLP-07-011")
 @pytest.mark.spec("CLP-07-006")
-def test_the_entry_records_the_received_body_unchanged():
+def test_the_entry_records_the_received_body_unchanged() -> None:
     """No field dropped, re-dumped, inlined, patched or merged.
 
     The bare case URI stays bare even though the receiver holds the case,
@@ -115,7 +115,7 @@ def test_the_entry_records_the_received_body_unchanged():
 
 @pytest.mark.spec("CLP-07-006")
 @pytest.mark.spec("CLP-07-011")
-def test_a_change_to_the_received_body_changes_the_snapshot():
+def test_a_change_to_the_received_body_changes_the_snapshot() -> None:
     """A body differing only by a key this receiver does not read (MV-11-003)
     and by key order is recorded with that key, in that order."""
     net = LedgerNetwork(CASE_ID)
@@ -135,7 +135,7 @@ def test_a_change_to_the_received_body_changes_the_snapshot():
 
 @pytest.mark.spec("CLP-07-006")
 @pytest.mark.spec("CLP-07-011")
-def test_nothing_but_the_received_body_changes_the_snapshot():
+def test_nothing_but_the_received_body_changes_the_snapshot() -> None:
     """The receiver's store does not reach it.
 
     The CASE_MANAGER's stored case is renamed, so the routing copy is
@@ -159,7 +159,7 @@ def test_nothing_but_the_received_body_changes_the_snapshot():
 
 @pytest.mark.spec("CLP-07-011")
 @pytest.mark.spec("CLP-02-003")
-def test_the_recorded_snapshot_revalidates_through_its_wire_class():
+def test_the_recorded_snapshot_revalidates_through_its_wire_class() -> None:
     """The snapshot is an AS2 activity as it stands, with no key renamed."""
     net = LedgerNetwork(CASE_ID)
     body = _add_note_body("https://example.org/notes/verbatim-5")
@@ -184,7 +184,9 @@ def test_the_recorded_snapshot_revalidates_through_its_wire_class():
 @pytest.mark.spec("CLP-07-011")
 @pytest.mark.spec("VM-08-002")
 @pytest.mark.spec("VM-08-003")
-def test_a_replica_records_the_received_artifact_not_the_routing_copy():
+def test_a_replica_records_the_received_artifact_not_the_routing_copy() -> (
+    None
+):
     """A replica's copy of the entry is A, as the sender sent it (#2656 AC-5).
 
     The routing copy (B) the CASE_MANAGER ran on holds the receiver's stored
@@ -210,7 +212,7 @@ def test_a_replica_records_the_received_artifact_not_the_routing_copy():
 
 @pytest.mark.spec("VM-08-002")
 @pytest.mark.spec("IE-10-001")
-def test_a_resend_of_an_archived_activity_adds_no_entry():
+def test_a_resend_of_an_archived_activity_adds_no_entry() -> None:
     """The resend is routed as the archived copy; the first entry stands.
 
     The archived copy carries the first delivery's body as its evidence
@@ -246,7 +248,7 @@ def test_a_resend_of_an_archived_activity_adds_no_entry():
 
 @pytest.mark.spec("VM-08-002")
 @pytest.mark.spec("IE-10-001")
-def test_a_resend_whose_first_delivery_was_never_recorded_is_refused():
+def test_a_resend_whose_first_delivery_was_never_recorded_is_refused() -> None:
     """With no received body and no entry, there is nothing to record.
 
     An event routed with no received body (as the held copy of a resend is

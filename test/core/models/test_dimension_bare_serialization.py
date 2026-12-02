@@ -26,6 +26,8 @@ the acceptance test ADR-0099 names, and it is what moves ARCH-25-005 from argued
 demonstrated.
 """
 
+from typing import Any
+
 import pytest
 from pydantic import ValidationError
 
@@ -67,7 +69,7 @@ class TestBareSerialization:
             (DDimension(), "d"),
         ],
     )
-    def test_dumps_to_a_bare_string(self, dimension, expected):
+    def test_dumps_to_a_bare_string(self, dimension, expected: str) -> None:
         assert dimension.model_dump(mode="json") == expected
 
     @pytest.mark.parametrize(
@@ -79,7 +81,7 @@ class TestBareSerialization:
             (DDimension, "D"),
         ],
     )
-    def test_accepts_the_bare_form(self, cls, value):
+    def test_accepts_the_bare_form(self, cls, value: str) -> None:
         assert cls.model_validate(with_times(cls, value)).state.name == value
 
     @pytest.mark.parametrize(
@@ -89,21 +91,21 @@ class TestBareSerialization:
             (EmDimension, "EXITED"),
         ],
     )
-    def test_still_accepts_the_mapping_form(self, cls, value):
+    def test_still_accepts_the_mapping_form(self, cls, value: str) -> None:
         """Callers construct dimensions as ``{"state": ...}``; that keeps working."""
         assert (
             cls.model_validate(with_times(cls, {"state": value})).state.name
             == value
         )
 
-    def test_round_trips(self):
+    def test_round_trips(self) -> None:
         original = RmDimension(state=RM.ACCEPTED)
         assert (
             RmDimension.model_validate(original.model_dump(mode="json"))
             == original
         )
 
-    def test_behaviour_survives_the_serializer(self):
+    def test_behaviour_survives_the_serializer(self) -> None:
         """The serializer must not disturb transitions or guards."""
         dimension = RmDimension(state=RM.ACCEPTED)
         assert dimension.is_accepted()
@@ -192,8 +194,8 @@ _EQUIVALENT_STATES = [
     ids=[case[0] for case in _EQUIVALENT_STATES],
 )
 def test_core_participant_status_as2_output_matches_wire(
-    label, core_kwargs, wire_kwargs
-):
+    label: str, core_kwargs: dict, wire_kwargs: dict
+) -> None:
     """The acceptance test ADR-0099 names for ARCH-25-005.
 
     Core ``ParticipantStatus`` must serialize to the same AS2 payload the wire
@@ -230,7 +232,12 @@ def test_core_participant_status_as2_output_matches_wire(
             return [strip(item) for item in value]
         return value
 
-    def payload(obj):
+    def payload(
+        obj: ParticipantStatus,
+    ) -> (
+        dict[str, dict[str, Any] | list[dict[str, Any] | list[Any]]]
+        | list[dict[str, dict[str, Any] | list[Any]] | list[Any]]
+    ):
         return strip(
             obj.model_dump(
                 mode="json",
@@ -244,7 +251,7 @@ def test_core_participant_status_as2_output_matches_wire(
 
 
 @pytest.mark.spec("SM-08-001")
-def test_enclosing_field_alias_carries_the_bare_state_on_the_wire():
+def test_enclosing_field_alias_carries_the_bare_state_on_the_wire() -> None:
     """The AS2 wire form is pinned to literals, not to the wire class.
 
     ``as_ParticipantStatus`` is ``ParticipantStatus`` (ARCH-25-003), so the
@@ -267,7 +274,7 @@ def test_enclosing_field_alias_carries_the_bare_state_on_the_wire():
 
 
 @pytest.mark.spec("SM-08-001")
-def test_vendor_and_deployer_states_travel_as_bare_labels():
+def test_vendor_and_deployer_states_travel_as_bare_labels() -> None:
     """The VF and D dimensions reach the wire as bare labels, as RM does."""
     participant = make(
         ParticipantStatus,
@@ -293,7 +300,7 @@ class TestStatePersistsThroughTheNormalisationRoundTrip:
     """
 
     @staticmethod
-    def _normalised(obj):
+    def _normalised(obj: CaseStatus | ParticipantStatus) -> dict[Any, Any]:
         """Return *obj* after the round trip a persistence write performs."""
         from vultron.adapters.driven.datalayer_sqlite.crud import (
             _storable_to_record,
@@ -302,7 +309,7 @@ class TestStatePersistsThroughTheNormalisationRoundTrip:
 
         return _storable_to_record(object_to_record(obj)).data_
 
-    def test_em_state_survives_the_normalisation_round_trip(self):
+    def test_em_state_survives_the_normalisation_round_trip(self) -> None:
         # em is a frozen field (SDO-03-010): build the status with the
         # desired EM at construction, never by assigning to em.state.
         status = make(
@@ -320,7 +327,7 @@ class TestStatePersistsThroughTheNormalisationRoundTrip:
             is EM.EXITED
         )
 
-    def test_rm_state_survives_the_normalisation_round_trip(self):
+    def test_rm_state_survives_the_normalisation_round_trip(self) -> None:
         # Built through ``model_validate`` from the wire spelling: ``rmState``
         # is a validation-time alias, not a declared parameter name.
         status = ParticipantStatus.model_validate(
@@ -363,7 +370,9 @@ class TestExplicitNullIsRefused:
             (ParticipantStatus, {"context": "urn:case:1", "rmState": None}),
         ],
     )
-    def test_explicit_null_dimension_raises(self, cls, payload):
+    def test_explicit_null_dimension_raises(
+        self, cls, payload: dict[str, str | None]
+    ) -> None:
         with pytest.raises(ValidationError):
             cls.model_validate(with_times(cls, payload))
 
@@ -375,7 +384,7 @@ class TestExplicitNullIsRefused:
         ],
     )
     def test_absence_still_gets_the_default(
-        self, cls, expected_field, expected_state
-    ):
+        self, cls, expected_field: str, expected_state: EM | RM
+    ) -> None:
         obj = cls.model_validate(with_times(cls, {"context": "urn:case:1"}))
         assert getattr(obj, expected_field).state is expected_state

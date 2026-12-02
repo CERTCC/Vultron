@@ -30,8 +30,9 @@ Spec coverage:
 
 import asyncio
 import json
+from logging import LogRecord
 from types import SimpleNamespace
-from typing import cast
+from typing import Never, cast
 from unittest.mock import MagicMock
 
 import pytest
@@ -81,7 +82,9 @@ def _mock_dl_with_queue(
 
 
 @pytest.mark.spec("OX-03-001")
-def test_outbox_handler_processes_all_items(monkeypatch):
+def test_outbox_handler_processes_all_items(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """outbox_handler drains the actor's outbox entirely on success."""
     ids = [f"urn:test:item-{i}" for i in range(3)]
     queue = _make_queue(*ids)
@@ -89,7 +92,7 @@ def test_outbox_handler_processes_all_items(monkeypatch):
 
     processed = []
 
-    async def fake_handle(actor_id, activity_id, dl, emitter):
+    async def fake_handle(actor_id, activity_id, dl, emitter) -> None:
         processed.append(activity_id)
 
     monkeypatch.setattr(oh, "handle_outbox_item", fake_handle)
@@ -101,7 +104,9 @@ def test_outbox_handler_processes_all_items(monkeypatch):
 
 
 @pytest.mark.spec("OX-03-001")
-def test_outbox_handler_preserves_fifo_order(monkeypatch):
+def test_outbox_handler_preserves_fifo_order(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """outbox_handler processes items in FIFO order (OX-01-002)."""
     ids = [f"urn:test:item-{i}" for i in range(4)]
     queue = _make_queue(*ids)
@@ -109,7 +114,7 @@ def test_outbox_handler_preserves_fifo_order(monkeypatch):
 
     processed = []
 
-    async def fake_handle(actor_id, activity_id, dl, emitter):
+    async def fake_handle(actor_id, activity_id, dl, emitter) -> None:
         processed.append(activity_id)
 
     monkeypatch.setattr(oh, "handle_outbox_item", fake_handle)
@@ -120,14 +125,16 @@ def test_outbox_handler_preserves_fifo_order(monkeypatch):
 
 
 @pytest.mark.spec("OX-03-001")
-def test_outbox_handler_empty_outbox_does_nothing(monkeypatch):
+def test_outbox_handler_empty_outbox_does_nothing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """outbox_handler with empty outbox processes no items."""
     queue: list[str] = []
     mock_dl = _mock_dl_with_queue(queue)
 
     processed = []
 
-    async def fake_handle(actor_id, activity_id, dl, emitter):
+    async def fake_handle(actor_id, activity_id, dl, emitter) -> None:
         processed.append(activity_id)
 
     monkeypatch.setattr(oh, "handle_outbox_item", fake_handle)
@@ -142,12 +149,14 @@ def test_outbox_handler_empty_outbox_does_nothing(monkeypatch):
 # ---------------------------------------------------------------------------
 
 
-def test_outbox_handler_retries_and_aborts_after_too_many_errors(monkeypatch):
+def test_outbox_handler_retries_and_aborts_after_too_many_errors(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """outbox_handler puts item back on error and aborts after > 3 errors."""
     queue = _make_queue("urn:test:bad-item")
     mock_dl = _mock_dl_with_queue(queue)
 
-    async def always_raise(actor_id, activity_id, dl, emitter):
+    async def always_raise(actor_id, activity_id, dl, emitter) -> Never:
         raise RuntimeError("delivery failed")
 
     monkeypatch.setattr(oh, "handle_outbox_item", always_raise)
@@ -155,7 +164,7 @@ def test_outbox_handler_retries_and_aborts_after_too_many_errors(monkeypatch):
     # The retry path backs off with exponential asyncio.sleep (1s, 2s, 4s).
     # Patch it to a no-op so the test exercises the retry-and-abort logic
     # without real-time delay (would exceed the 5s pytest-timeout otherwise).
-    async def no_sleep(_seconds):
+    async def no_sleep(_seconds) -> None:
         return None
 
     monkeypatch.setattr(oh.asyncio, "sleep", no_sleep)
@@ -167,8 +176,8 @@ def test_outbox_handler_retries_and_aborts_after_too_many_errors(monkeypatch):
 
 
 def test_outbox_handler_returns_early_when_actor_not_found(
-    monkeypatch, caplog
-):
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
     """outbox_handler must return early (not raise) when actor is None."""
     queue: list[str] = []
     mock_dl = _mock_dl_with_queue(
@@ -183,7 +192,9 @@ def test_outbox_handler_returns_early_when_actor_not_found(
     assert "missing-actor" in caplog.text
 
 
-def test_outbox_handler_continues_after_one_error(monkeypatch):
+def test_outbox_handler_continues_after_one_error(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """outbox_handler continues processing subsequent items after a single error."""
     queue = _make_queue("urn:test:bad", "urn:test:good")
     mock_dl = _mock_dl_with_queue(queue)
@@ -191,7 +202,7 @@ def test_outbox_handler_continues_after_one_error(monkeypatch):
     call_count = [0]
     processed = []
 
-    async def sometimes_raise(actor_id, activity_id, dl, emitter):
+    async def sometimes_raise(actor_id, activity_id, dl, emitter) -> None:
         call_count[0] += 1
         if call_count[0] == 1:
             raise RuntimeError("first item fails once")
@@ -205,8 +216,8 @@ def test_outbox_handler_continues_after_one_error(monkeypatch):
 
 
 def test_failing_activity_does_not_block_healthy_activity_in_same_pass(
-    monkeypatch,
-):
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """Multiple distinct failing activities must not exhaust a shared error counter
     and block healthy activities that follow in the same drain pass (OX-13-006 AC-3).
 
@@ -226,14 +237,14 @@ def test_failing_activity_does_not_block_healthy_activity_in_same_pass(
 
     processed = []
 
-    async def sometimes_raise(actor_id, activity_id, dl, emitter):
+    async def sometimes_raise(actor_id, activity_id, dl, emitter) -> None:
         if "bad" in activity_id:
             raise RuntimeError("permanent failure")
         processed.append(activity_id)
 
     monkeypatch.setattr(oh, "handle_outbox_item", sometimes_raise)
 
-    async def no_sleep(_seconds):
+    async def no_sleep(_seconds) -> None:
         return None
 
     monkeypatch.setattr(oh.asyncio, "sleep", no_sleep)
@@ -243,7 +254,9 @@ def test_failing_activity_does_not_block_healthy_activity_in_same_pass(
     assert "urn:test:good" in processed
 
 
-def test_outbox_handler_resolves_actor_by_short_id(monkeypatch):
+def test_outbox_handler_resolves_actor_by_short_id(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """outbox_handler falls back to find_actor_by_short_id when full ID lookup fails."""
     queue: list[str] = []
     mock_dl = _mock_dl_with_queue(queue)
@@ -263,7 +276,9 @@ def test_outbox_handler_resolves_actor_by_short_id(monkeypatch):
 
 
 @pytest.mark.spec("OX-13-011")
-def test_capped_activity_is_not_attempted_again_in_same_pass(monkeypatch):
+def test_capped_activity_is_not_attempted_again_in_same_pass(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """A capped activity is not attempted after it hits the per-pass cap.
 
     AC-2 (#3770): after an activity exceeds MAX_PER_PASS_ATTEMPTS in a pass,
@@ -283,12 +298,12 @@ def test_capped_activity_is_not_attempted_again_in_same_pass(monkeypatch):
 
     delivery_calls: list[str] = []
 
-    async def track_and_raise(actor_id, activity_id, dl, emitter):
+    async def track_and_raise(actor_id, activity_id, dl, emitter) -> None:
         delivery_calls.append(activity_id)
         if activity_id == bad_id:
             raise RuntimeError("bad activity always fails")
 
-    async def no_sleep(_s):
+    async def no_sleep(_s) -> None:
         return None
 
     monkeypatch.setattr(oh, "handle_outbox_item", track_and_raise)
@@ -308,7 +323,9 @@ def test_capped_activity_is_not_attempted_again_in_same_pass(monkeypatch):
 
 
 @pytest.mark.spec("OX-13-011")
-def test_capped_activity_remains_in_queue_after_pass(monkeypatch):
+def test_capped_activity_remains_in_queue_after_pass(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """A capped activity is still in the queue after the drain pass ends.
 
     AC-4 (#3770): when all remaining items are stalled, the drain loop exits
@@ -319,10 +336,10 @@ def test_capped_activity_remains_in_queue_after_pass(monkeypatch):
     mock_dl = _mock_dl_with_queue(queue)
     mock_dl.get_outbox_attempt_count.return_value = 0
 
-    async def always_raise(actor_id, activity_id, dl, emitter):
+    async def always_raise(actor_id, activity_id, dl, emitter) -> Never:
         raise RuntimeError("permanent delivery failure")
 
-    async def no_sleep(_s):
+    async def no_sleep(_s) -> None:
         return None
 
     monkeypatch.setattr(oh, "handle_outbox_item", always_raise)
@@ -338,8 +355,8 @@ def test_capped_activity_remains_in_queue_after_pass(monkeypatch):
 
 @pytest.mark.spec("OX-13-006", "OX-13-011")
 def test_second_bad_activity_does_not_cause_extra_attempts_for_first(
-    monkeypatch,
-):
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """Out-of-step scenario: first bad activity gets exactly MAX+1 attempts.
 
     AC-3 (#3770): bad-1 starts failing; bad-2 is added to the queue partway
@@ -357,16 +374,16 @@ def test_second_bad_activity_does_not_cause_extra_attempts_for_first(
     # Track set_outbox_attempt_count calls to count stored attempts.
     stored_counts: dict[str, list[int]] = {bad1_id: [], bad2_id: []}
 
-    def track_set(activity_id, count):
+    def track_set(activity_id, count) -> None:
         if activity_id in stored_counts:
             stored_counts[activity_id].append(count)
 
     mock_dl.set_outbox_attempt_count.side_effect = track_set
 
-    async def always_raise(actor_id, activity_id, dl, emitter):
+    async def always_raise(actor_id, activity_id, dl, emitter) -> Never:
         raise RuntimeError("delivery failure")
 
-    async def no_sleep(_s):
+    async def no_sleep(_s) -> None:
         return None
 
     monkeypatch.setattr(oh, "handle_outbox_item", always_raise)
@@ -388,7 +405,9 @@ def test_second_bad_activity_does_not_cause_extra_attempts_for_first(
 # ---------------------------------------------------------------------------
 
 
-def test_exhausted_activity_is_dead_lettered_not_requeued(monkeypatch):
+def test_exhausted_activity_is_dead_lettered_not_requeued(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """Activity exhausting MAX_TOTAL_ATTEMPTS is dead-lettered, not re-queued.
 
     AC-2 (OX-13-002): on exhaustion the activity is removed from the outbox
@@ -401,12 +420,12 @@ def test_exhausted_activity_is_dead_lettered_not_requeued(monkeypatch):
         bookkeeping.MAX_TOTAL_ATTEMPTS - 1
     )
 
-    async def always_raise(actor_id, activity_id, dl, emitter):
+    async def always_raise(actor_id, activity_id, dl, emitter) -> Never:
         raise RuntimeError("permanent failure")
 
     monkeypatch.setattr(oh, "handle_outbox_item", always_raise)
 
-    async def no_sleep(_seconds):
+    async def no_sleep(_seconds) -> None:
         return None
 
     monkeypatch.setattr(oh.asyncio, "sleep", no_sleep)
@@ -418,8 +437,8 @@ def test_exhausted_activity_is_dead_lettered_not_requeued(monkeypatch):
 
 
 def test_exhausted_activity_error_log_includes_id_and_count(
-    monkeypatch, caplog
-):
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
     """ERROR log on exhaustion includes activity ID and total attempt count.
 
     AC-3 (OX-13-003).
@@ -433,12 +452,12 @@ def test_exhausted_activity_error_log_includes_id_and_count(
         bookkeeping.MAX_TOTAL_ATTEMPTS - 1
     )
 
-    async def always_raise(actor_id, activity_id, dl, emitter):
+    async def always_raise(actor_id, activity_id, dl, emitter) -> Never:
         raise RuntimeError("permanent failure")
 
     monkeypatch.setattr(oh, "handle_outbox_item", always_raise)
 
-    async def no_sleep(_seconds):
+    async def no_sleep(_seconds) -> None:
         return None
 
     monkeypatch.setattr(oh.asyncio, "sleep", no_sleep)
@@ -454,7 +473,9 @@ def test_exhausted_activity_error_log_includes_id_and_count(
     assert str(bookkeeping.MAX_TOTAL_ATTEMPTS) in combined
 
 
-def test_non_exhausted_error_increments_persistent_counter(monkeypatch):
+def test_non_exhausted_error_increments_persistent_counter(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """A delivery error below MAX_TOTAL_ATTEMPTS increments the persistent counter.
 
     AC-1 (OX-13-001): counter must be updated so it survives across drain passes.
@@ -466,14 +487,14 @@ def test_non_exhausted_error_increments_persistent_counter(monkeypatch):
 
     call_count = [0]
 
-    async def fail_once(actor_id, activity_id, dl, emitter):
+    async def fail_once(actor_id, activity_id, dl, emitter) -> None:
         call_count[0] += 1
         if call_count[0] == 1:
             raise RuntimeError("transient failure")
 
     monkeypatch.setattr(oh, "handle_outbox_item", fail_once)
 
-    async def no_sleep(_seconds):
+    async def no_sleep(_seconds) -> None:
         return None
 
     monkeypatch.setattr(oh.asyncio, "sleep", no_sleep)
@@ -484,7 +505,9 @@ def test_non_exhausted_error_increments_persistent_counter(monkeypatch):
     mock_dl.dead_letter_append.assert_not_called()
 
 
-def test_dead_letter_clears_attempt_counter(monkeypatch):
+def test_dead_letter_clears_attempt_counter(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """After dead-lettering, the attempt counter is cleared (not left stale)."""
     activity_id = "urn:test:clear-on-exhaust"
     queue = _make_queue(activity_id)
@@ -493,12 +516,12 @@ def test_dead_letter_clears_attempt_counter(monkeypatch):
         bookkeeping.MAX_TOTAL_ATTEMPTS - 1
     )
 
-    async def always_raise(actor_id, activity_id, dl, emitter):
+    async def always_raise(actor_id, activity_id, dl, emitter) -> Never:
         raise RuntimeError("permanent failure")
 
     monkeypatch.setattr(oh, "handle_outbox_item", always_raise)
 
-    async def no_sleep(_seconds):
+    async def no_sleep(_seconds) -> None:
         return None
 
     monkeypatch.setattr(oh.asyncio, "sleep", no_sleep)
@@ -513,7 +536,7 @@ def test_dead_letter_clears_attempt_counter(monkeypatch):
 # ---------------------------------------------------------------------------
 
 
-def _preamble_records(caplog):
+def _preamble_records(caplog: pytest.LogCaptureFixture) -> list[LogRecord]:
     return [
         r
         for r in caplog.records
@@ -521,7 +544,9 @@ def _preamble_records(caplog):
     ]
 
 
-def test_processing_outbox_preamble_is_debug(monkeypatch, caplog):
+def test_processing_outbox_preamble_is_debug(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
     """The "Processing outbox for actor" preamble is DEBUG (SL-04-007).
 
     It is a prefix with no outcome information; the per-item delivery result
@@ -532,7 +557,7 @@ def test_processing_outbox_preamble_is_debug(monkeypatch, caplog):
     queue = _make_queue("urn:test:item-log")
     mock_dl = _mock_dl_with_queue(queue)
 
-    async def fake_handle(actor_id, activity_id, dl, emitter):
+    async def fake_handle(actor_id, activity_id, dl, emitter) -> None:
         return None
 
     monkeypatch.setattr(oh, "handle_outbox_item", fake_handle)
@@ -545,14 +570,16 @@ def test_processing_outbox_preamble_is_debug(monkeypatch, caplog):
     assert all(r.levelno == logging.DEBUG for r in records)
 
 
-def test_processing_outbox_preamble_not_emitted_at_info(monkeypatch, caplog):
+def test_processing_outbox_preamble_not_emitted_at_info(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
     """No outbox preamble record reaches an INFO-only handler."""
     import logging
 
     queue = _make_queue("urn:test:item-log-2")
     mock_dl = _mock_dl_with_queue(queue)
 
-    async def fake_handle(actor_id, activity_id, dl, emitter):
+    async def fake_handle(actor_id, activity_id, dl, emitter) -> None:
         return None
 
     monkeypatch.setattr(oh, "handle_outbox_item", fake_handle)
@@ -595,7 +622,7 @@ def _mock_dl_for_ox14(
     actor_ns = SimpleNamespace()
     mock_dl = MagicMock()
 
-    def _read(obj_id):
+    def _read(obj_id) -> SimpleNamespace | SealedOutboundBody | None:
         if obj_id == actor_id:
             return actor_ns
         if obj_id == sealed_body_id(activity_id):
@@ -615,8 +642,8 @@ def _mock_dl_for_ox14(
 
 @pytest.mark.spec("OX-14-001")
 def test_dead_letter_includes_ledger_entry_id_for_announce_ledger_activity(
-    monkeypatch,
-):
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """Dead-letter record includes ledger_entry_id for Add(CaseLedgerEntry).
 
     AC-1 (OX-14-001): a dead-lettered activity carrying a committed ledger
@@ -630,7 +657,7 @@ def test_dead_letter_includes_ledger_entry_id_for_announce_ledger_activity(
     sealed = _make_announce_ledger_activity(ledger_entry_id, activity_id)
     mock_dl = _mock_dl_for_ox14(queue, actor_id, activity_id, sealed)
 
-    async def always_raise(a_id, act_id, dl, emitter):
+    async def always_raise(a_id, act_id, dl, emitter) -> Never:
         raise RuntimeError("network down")
 
     monkeypatch.setattr(oh, "handle_outbox_item", always_raise)
@@ -645,8 +672,8 @@ def test_dead_letter_includes_ledger_entry_id_for_announce_ledger_activity(
 
 @pytest.mark.spec("OX-14-001")
 def test_dead_letter_ledger_entry_id_absent_for_non_ledger_activity(
-    monkeypatch,
-):
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """Dead-letter record has ledger_entry_id=None for non-ledger activities.
 
     AC-4: activities with no associated ledger entry dead-letter as before,
@@ -668,7 +695,7 @@ def test_dead_letter_ledger_entry_id_absent_for_non_ledger_activity(
         queue, actor_id, activity_id, non_ledger_sealed
     )
 
-    async def always_raise(a_id, act_id, dl, emitter):
+    async def always_raise(a_id, act_id, dl, emitter) -> Never:
         raise RuntimeError("permanent failure")
 
     monkeypatch.setattr(oh, "handle_outbox_item", always_raise)
@@ -683,8 +710,8 @@ def test_dead_letter_ledger_entry_id_absent_for_non_ledger_activity(
 
 @pytest.mark.spec("OX-14-003")
 def test_dead_letter_includes_failed_recipients_and_ledger_entry_id(
-    monkeypatch,
-):
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """Exhaustion observable names unreached recipients AND canonical entry.
 
     AC-3 (OX-14-003): the dead-letter record includes both failed_recipients
@@ -701,7 +728,7 @@ def test_dead_letter_includes_failed_recipients_and_ledger_entry_id(
     sealed = _make_announce_ledger_activity(ledger_entry_id, activity_id)
     mock_dl = _mock_dl_for_ox14(queue, actor_id, activity_id, sealed)
 
-    async def raise_delivery_error(a_id, act_id, dl, emitter):
+    async def raise_delivery_error(a_id, act_id, dl, emitter) -> Never:
         raise DeliveryError(unreached, act_id)
 
     monkeypatch.setattr(oh, "handle_outbox_item", raise_delivery_error)
@@ -716,7 +743,9 @@ def test_dead_letter_includes_failed_recipients_and_ledger_entry_id(
 
 
 @pytest.mark.spec("OX-14-001", "OX-14-002", "OX-14-003")
-def test_resolve_ledger_entry_id_full_path(monkeypatch):
+def test_resolve_ledger_entry_id_full_path(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """_resolve_ledger_entry_id returns entry ID for Add(CaseLedgerEntry).
 
     AC-7: full-path check — commit produces an activity in the DataLayer,
@@ -737,7 +766,7 @@ def test_resolve_ledger_entry_id_full_path(monkeypatch):
     mock_dl.read.assert_called_once_with(sealed_body_id(activity_id))
 
 
-def test_resolve_ledger_entry_id_returns_none_for_missing_activity():
+def test_resolve_ledger_entry_id_returns_none_for_missing_activity() -> None:
     """_resolve_ledger_entry_id returns None when the activity is not in the DataLayer."""
     mock_dl = MagicMock()
     mock_dl.read.return_value = None
@@ -747,7 +776,7 @@ def test_resolve_ledger_entry_id_returns_none_for_missing_activity():
     )
 
 
-def test_resolve_ledger_entry_id_returns_none_on_read_error():
+def test_resolve_ledger_entry_id_returns_none_on_read_error() -> None:
     """_resolve_ledger_entry_id returns None (not raises) when dl.read raises."""
     mock_dl = MagicMock()
     mock_dl.read.side_effect = RuntimeError("db error")
@@ -762,7 +791,9 @@ def test_resolve_ledger_entry_id_returns_none_on_read_error():
 # ---------------------------------------------------------------------------
 
 
-def test_configure_default_emitter_installs_the_emitter(monkeypatch):
+def test_configure_default_emitter_installs_the_emitter(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """The configured emitter is what ``get_default_emitter()`` returns."""
     monkeypatch.setattr(oh._DEFAULT_EMITTER_SLOT, "value", None)
     emitter = MagicMock()
@@ -772,7 +803,9 @@ def test_configure_default_emitter_installs_the_emitter(monkeypatch):
     assert oh.get_default_emitter() is emitter
 
 
-def test_configure_default_emitter_returns_an_undo(monkeypatch):
+def test_configure_default_emitter_returns_an_undo(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """The returned undo puts back the emitter held before (#5874)."""
     previous = MagicMock()
     monkeypatch.setattr(oh._DEFAULT_EMITTER_SLOT, "value", previous)
@@ -783,7 +816,9 @@ def test_configure_default_emitter_returns_an_undo(monkeypatch):
     assert oh._DEFAULT_EMITTER_SLOT.value is previous
 
 
-def test_get_default_emitter_falls_back_to_http_delivery(monkeypatch):
+def test_get_default_emitter_falls_back_to_http_delivery(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """With nothing configured, a fresh ``HttpDeliveryAdapter`` is returned."""
     monkeypatch.setattr(oh._DEFAULT_EMITTER_SLOT, "value", None)
 
@@ -827,8 +862,9 @@ def _sealed(activity_id: str, body: dict[str, object]) -> SealedOutboundBody:
     ],
 )
 def test_undeliverable_body_is_dead_lettered_on_first_refusal(
-    monkeypatch, body
-):
+    monkeypatch: pytest.MonkeyPatch,
+    body: dict[str, dict[str, str] | str] | dict[str, list[str] | str],
+) -> None:
     """A refused sealed body is dead-lettered once, never retried or slept on."""
     actor_id = "actor-vendor"
     activity_id = "urn:uuid:undeliverable"
@@ -840,11 +876,11 @@ def test_undeliverable_body_is_dead_lettered_on_first_refusal(
     attempts = [0]
     real_handle = oh.handle_outbox_item
 
-    async def counting_handle(a_id, act_id, dl, emitter):
+    async def counting_handle(a_id, act_id, dl, emitter) -> None:
         attempts[0] += 1
         await real_handle(a_id, act_id, dl, emitter)
 
-    async def forbidden_sleep(seconds):
+    async def forbidden_sleep(seconds) -> Never:
         raise AssertionError(f"backed off {seconds}s on an undeliverable body")
 
     emitter = MagicMock()
@@ -866,8 +902,8 @@ def test_undeliverable_body_is_dead_lettered_on_first_refusal(
 
 @pytest.mark.spec("OX-13-013")
 def test_undeliverable_body_dead_letter_is_logged_with_the_refusal(
-    monkeypatch, caplog
-):
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
     """The ERROR names the activity and the refusal, not an attempt budget."""
     import logging
 

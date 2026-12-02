@@ -123,7 +123,7 @@ def _offer_of_stored_report(
 @pytest.mark.spec("SE-01-002")
 def test_by_id_rehydration_carries_the_evidence_as_received(
     dl: SqliteDataLayer,
-):
+) -> None:
     """The re-read copy carries the body with its bare ID, not the expansion."""
     body = _offer_of_stored_report(dl)
     received = copy.deepcopy(body)
@@ -151,7 +151,7 @@ def test_by_id_rehydration_carries_the_evidence_as_received(
 @pytest.mark.spec("VM-08-002")
 def test_the_dispatched_event_carries_the_evidence_as_received(
     dl: SqliteDataLayer,
-):
+) -> None:
     """Core sees only the event, so the parse edge carries the evidence onto it.
 
     It is the artifact's text, not a rendering of the routing copy: the bare
@@ -285,7 +285,7 @@ def _assert_refused_through_the_inbox(
 @pytest.mark.spec("IE-10-001")
 def test_resend_of_the_held_body_under_a_deferred_id_routes_the_held_copy(
     dl: SqliteDataLayer, caplog: pytest.LogCaptureFixture
-):
+) -> None:
     """The same body under a deferred id routes the held copy, unsealed.
 
     The held copy is the *first* delivery, so sealing the resend's text onto
@@ -322,7 +322,7 @@ def test_resend_of_the_held_body_under_a_deferred_id_routes_the_held_copy(
 @pytest.mark.spec("IE-10-003", "IE-10-004", "IE-10-005")
 def test_a_different_body_under_a_deferred_id_is_refused(
     dl: SqliteDataLayer, caplog: pytest.LogCaptureFixture
-):
+) -> None:
     """A second body under a deferred id is refused, not routed as the held
     copy, and the deferred record is left exactly as it was (#3762)."""
     first = _offer_of_stored_report(dl, summary="first")
@@ -344,7 +344,7 @@ def test_a_different_body_under_a_deferred_id_is_refused(
 @pytest.mark.spec("IE-10-002")
 def test_the_refusal_raises_a_reused_id_error_naming_the_sender(
     dl: SqliteDataLayer,
-):
+) -> None:
     """``rehydrate`` raises the domain error, carrying the id and sender."""
     _, first = _archive_sealed(dl, _offer_of_stored_report(dl))
     adapter = FastAPIIngressAdapter(dl=dl)
@@ -361,7 +361,7 @@ def test_the_refusal_raises_a_reused_id_error_naming_the_sender(
 @pytest.mark.spec("IE-10-002")
 def test_a_body_that_differs_only_in_key_order_is_refused(
     dl: SqliteDataLayer,
-):
+) -> None:
     """The match is exact, with no normalisation (IE-10-002 ``note:``)."""
     first = _offer_of_stored_report(dl)
     record = archive_received(dl, parse_activity(copy.deepcopy(first)))
@@ -381,7 +381,7 @@ def test_a_body_that_differs_only_in_key_order_is_refused(
 @pytest.mark.spec("IE-10-001")
 def test_resend_of_an_archived_body_routes_the_archived_copy(
     dl: SqliteDataLayer,
-):
+) -> None:
     """Detected from intake's archive, a resend of the same body is routed
     as the archived body's parse, carrying the archived body as its
     evidence, and nothing is written (ADR-0149)."""
@@ -407,7 +407,7 @@ def test_resend_of_an_archived_body_routes_the_archived_copy(
 @pytest.mark.spec("IE-10-003", "IE-10-004", "IE-10-005")
 def test_a_different_body_under_an_archived_id_is_refused(
     dl: SqliteDataLayer, caplog: pytest.LogCaptureFixture
-):
+) -> None:
     """A second body under an archived id is refused; the archive is left
     exactly as it was and neither body is routed (#3762)."""
     record, first = _archive_sealed(dl, _offer_of_stored_report(dl))
@@ -455,7 +455,7 @@ def _refuse_and_stub(
 @pytest.mark.spec("CLP-10-018")
 def test_a_different_body_under_a_refused_id_is_refused(
     dl: SqliteDataLayer, caplog: pytest.LogCaptureFixture
-):
+) -> None:
     """The stub keeps the digest of the body it gave up, so a reused id is
     still refused after a refusal; the stub is left exactly as it was."""
     stub, first = _refuse_and_stub(dl, _offer_of_stored_report(dl))
@@ -470,7 +470,7 @@ def test_a_different_body_under_a_refused_id_is_refused(
 @pytest.mark.spec("CLP-10-018")
 def test_the_same_body_under_a_refused_id_is_routed_on_its_own(
     dl: SqliteDataLayer,
-):
+) -> None:
     """A stub holds no copy to route, so the same body goes on, on its own.
 
     The seen-before door of the tree it reaches answers it from the stub
@@ -499,7 +499,7 @@ def test_the_same_body_under_a_refused_id_is_routed_on_its_own(
 @pytest.mark.spec("SYNC-12-003")
 def test_a_repeat_of_an_archived_ledger_add_is_hydrated_in_place(
     dl: SqliteDataLayer,
-):
+) -> None:
     """The same ``Add(CaseLedgerEntry)`` body still takes the in-place
     path, so the SYNC-12-003 already-stored gate answers it (SYNC-13-004)."""
     body = _add_entry_body()
@@ -519,7 +519,7 @@ def test_a_repeat_of_an_archived_ledger_add_is_hydrated_in_place(
 @pytest.mark.spec("IE-10-003", "IE-10-004", "IE-10-005")
 def test_a_different_body_under_an_archived_ledger_add_id_is_refused(
     dl: SqliteDataLayer, caplog: pytest.LogCaptureFixture
-):
+) -> None:
     """The in-place path gets the same comparison: a rewritten entry under
     a held ``Add`` id is refused, not hydrated (IE-10-002)."""
     _, body = _archive_sealed(dl, _add_entry_body())
@@ -536,7 +536,7 @@ def test_a_different_body_under_an_archived_ledger_add_id_is_refused(
 @pytest.mark.spec("IE-10-003", "IE-10-004", "IE-10-005")
 def test_a_different_body_under_a_held_ledger_add_id_is_refused(
     dl: SqliteDataLayer, caplog: pytest.LogCaptureFixture
-):
+) -> None:
     """A held ``Add(CaseLedgerEntry)`` is compared with the body held
     for its replay (SYNC-14-001, IO-03-004)."""
     body = _add_entry_body()
@@ -554,7 +554,7 @@ def test_a_different_body_under_a_held_ledger_add_id_is_refused(
 @pytest.mark.spec("ARCH-15-001")
 def test_an_unsealed_activity_under_a_held_id_is_a_wiring_fault(
     dl: SqliteDataLayer,
-):
+) -> None:
     """Every delivery the inbox parses is sealed, so an activity under a held
     id with no sealed body was handed in in process (AC-7)."""
     body = _offer_of_stored_report(dl)
@@ -569,7 +569,7 @@ def test_an_unsealed_activity_under_a_held_id_is_a_wiring_fault(
 @pytest.mark.spec("VM-08-008")
 def test_replay_of_a_deferred_activity_carries_its_own_evidence(
     dl: SqliteDataLayer,
-):
+) -> None:
     """The replay parses the body held for it, so it carries that body."""
     body = _offer_of_stored_report(dl)
     _defer(dl, body)
@@ -585,7 +585,7 @@ def test_replay_of_a_deferred_activity_carries_its_own_evidence(
 @pytest.mark.spec("CLP-10-017")
 def test_a_replayed_deferral_is_archived_as_its_first_delivery(
     dl: SqliteDataLayer,
-):
+) -> None:
     """Deferred, then replayed through the inbox and dispatched: intake
     archives the body the first delivery sealed, so a deferred replay records
     the same evidence as a first delivery would (ADR-0149)."""
@@ -614,7 +614,7 @@ def test_a_replayed_deferral_is_archived_as_its_first_delivery(
 @pytest.mark.spec("SE-01-002")
 def test_in_place_hydration_carries_the_evidence(
     dl: SqliteDataLayer, monkeypatch: pytest.MonkeyPatch
-):
+) -> None:
     """``Add(CaseLedgerEntry)`` skips the re-read and still keeps it.
 
     ``SqliteDataLayer.hydrate`` happens to return the object it is given, which
@@ -650,7 +650,7 @@ def test_in_place_hydration_carries_the_evidence(
 @pytest.mark.parametrize("kind", ["awaiting_replay", "archived"])
 def test_a_resend_whose_held_copy_does_not_rebuild_is_a_wiring_fault(
     dl: SqliteDataLayer, monkeypatch: pytest.MonkeyPatch, kind: str
-):
+) -> None:
     """The held copy is the resend's own text, so if it does not rebuild,
     neither would this body: ingress raises rather than route either."""
     first = _offer_of_stored_report(dl)
@@ -682,7 +682,7 @@ def test_a_resend_whose_held_copy_does_not_rebuild_is_a_wiring_fault(
 @pytest.mark.spec("CLP-10-074")
 def test_a_resend_deferred_again_is_held_with_the_body_left_in_holding(
     dl: SqliteDataLayer,
-):
+) -> None:
     """A resend of a message a run left in holding with no verdict, routed
     as that copy and then deferred, is held with the first body, so its
     replay carries the first delivery's evidence (CLP-10-074)."""
@@ -708,7 +708,9 @@ def test_a_resend_deferred_again_is_held_with_the_body_left_in_holding(
 
 
 @pytest.mark.spec("CLP-10-073")
-def test_an_archived_resend_deferred_again_is_not_held(dl: SqliteDataLayer):
+def test_an_archived_resend_deferred_again_is_not_held(
+    dl: SqliteDataLayer,
+) -> None:
     """An applied message is not held for a replay that would apply it
     again: the archive stands, and the resend's seen-before door skips it."""
     first = _offer_of_stored_report(dl)

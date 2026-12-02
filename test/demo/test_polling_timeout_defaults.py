@@ -18,6 +18,7 @@ cross-container participant-count convergence under CI contention.  The new
 default must be at least 15.0 s.
 """
 
+from collections.abc import Callable
 from unittest.mock import MagicMock, patch
 
 from test.support.signatures import signature_of
@@ -30,7 +31,7 @@ from vultron.demo.helpers.polling import (
 )
 
 
-def test_wait_for_case_participants_default_is_at_least_15s():
+def test_wait_for_case_participants_default_is_at_least_15s() -> None:
     """Default timeout must survive cross-container CI contention (#2305)."""
     sig = signature_of(wait_for_case_participants)
     default = sig.parameters["timeout_seconds"].default
@@ -46,19 +47,25 @@ def test_wait_for_case_participants_default_is_at_least_15s():
 # ---------------------------------------------------------------------------
 
 
-def _capture_participant_timeouts():
+def _capture_participant_timeouts() -> tuple[
+    dict[int, float], Callable[..., None]
+]:
     """Return (recorder_dict, fake_wait) capturing timeout per replica client."""
     timeouts_by_client_id: dict[int, float] = {}
 
     def _fake_wait(
-        vendor_client, case_id, expected_actor_ids, timeout_seconds, **_kw
-    ):
+        vendor_client,
+        case_id,
+        expected_actor_ids,
+        timeout_seconds,
+        **_kw: object,
+    ) -> None:
         timeouts_by_client_id[id(vendor_client)] = timeout_seconds
 
     return timeouts_by_client_id, _fake_wait
 
 
-def test_replica_loop_gives_late_joiner_extended_timeout():
+def test_replica_loop_gives_late_joiner_extended_timeout() -> None:
     """Late joiners must receive at least 30 s for participant propagation (#2852).
 
     rvv previously omitted the loop entirely, so its late joiner used the 15 s
@@ -82,12 +89,14 @@ def test_replica_loop_gives_late_joiner_extended_timeout():
     assert timeouts[id(reporter)] == REPLICA_PARTICIPANT_TIMEOUT
 
 
-def test_replica_loop_polls_every_replica_once():
+def test_replica_loop_polls_every_replica_once() -> None:
     """Each replica in the sequence is polled exactly once, in order."""
     clients = [MagicMock(name=f"c{i}") for i in range(3)]
     polled: list[int] = []
 
-    def _fake_wait(vendor_client, case_id, expected_actor_ids, **_kw):
+    def _fake_wait(
+        vendor_client, case_id, expected_actor_ids, **_kw: object
+    ) -> None:
         polled.append(id(vendor_client))
 
     with patch.object(polling_case, "wait_for_case_participants", _fake_wait):
@@ -100,7 +109,7 @@ def test_replica_loop_polls_every_replica_once():
     assert polled == [id(c) for c in clients]
 
 
-def test_replica_loop_uses_default_when_no_late_joiners():
+def test_replica_loop_uses_default_when_no_late_joiners() -> None:
     """With no late joiners, every replica uses the default timeout."""
     clients = [MagicMock() for _ in range(2)]
     timeouts, fake_wait = _capture_participant_timeouts()

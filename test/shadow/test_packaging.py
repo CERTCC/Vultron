@@ -59,7 +59,7 @@ def _ports() -> list[str]:
 
 
 @pytest.mark.spec("SHD-02-002")
-def test_the_service_publishes_its_port_on_loopback_only():
+def test_the_service_publishes_its_port_on_loopback_only() -> None:
     ports = _ports()
     assert ports
     for port in ports:
@@ -69,14 +69,14 @@ def test_the_service_publishes_its_port_on_loopback_only():
     assert "network_mode" not in _service()
 
 
-def test_the_service_publishes_the_port_the_page_listens_on():
+def test_the_service_publishes_the_port_the_page_listens_on() -> None:
     (port,) = _ports()
     assert port.endswith(f":{DEFAULT_PORT}")
     assert _service()["build"]["target"] == "shadow"
 
 
 @pytest.mark.spec("SHD-02-003")
-def test_the_service_names_the_credential_with_no_value():
+def test_the_service_names_the_credential_with_no_value() -> None:
     """The credential is passed through by name, never written here."""
     environment = _service()["environment"]
     assert VINCE_API_TOKEN_ENV_VAR in environment
@@ -90,14 +90,14 @@ def test_the_service_names_the_credential_with_no_value():
     )
 
 
-def test_the_service_names_the_demo_node_settings_with_no_value():
+def test_the_service_names_the_demo_node_settings_with_no_value() -> None:
     """The node to follow is the shell's to set, by name (#6531)."""
     environment = [str(item) for item in _service()["environment"]]
     for name in (SHADOW_NODE_URL_ENV_VAR, SHADOW_NODE_ACTOR_ID_ENV_VAR):
         assert name in environment
 
 
-def test_the_service_is_on_the_demo_nodes_network():
+def test_the_service_is_on_the_demo_nodes_network() -> None:
     """It reaches a demo node by service name, on the nodes' own network."""
     demo = yaml.safe_load(_DEMO_COMPOSE.read_text())
     assert demo["services"]["case-actor"]["networks"] == ["vultron-network"]
@@ -117,12 +117,12 @@ def _shadow_stage() -> list[str]:
 
 
 @pytest.mark.spec("SHD-02-001")
-def test_the_service_declares_no_volume():
+def test_the_service_declares_no_volume() -> None:
     assert "volumes" not in _service()
     assert "volumes_from" not in _service()
 
 
-def test_the_volume_check_reads_a_service_that_has_volumes():
+def test_the_volume_check_reads_a_service_that_has_volumes() -> None:
     """The check above reads a key Compose uses: another service has it."""
     services = yaml.safe_load(_COMPOSE.read_text())["services"]
     assert any("volumes" in service for service in services.values())
@@ -180,14 +180,14 @@ def _volumes(text: str, stage: str) -> list[str]:
 
 
 @pytest.mark.spec("SHD-02-001")
-def test_the_image_declares_no_volume():
+def test_the_image_declares_no_volume() -> None:
     text = _DOCKERFILE.read_text()
     chain = _stage_ancestry(text, "shadow")
     assert len(chain) > 1, "the shadow stage builds on the dependency stages"
     assert _volumes(text, "shadow") == []
 
 
-def test_the_volume_scan_finds_a_volume_in_a_parent_stage():
+def test_the_volume_scan_finds_a_volume_in_a_parent_stage() -> None:
     """The scan above would find one: in a parent, flagged, continued."""
     text = (
         "FROM --platform=linux/amd64 python:3.14-slim AS base\n"
@@ -201,7 +201,7 @@ def test_the_volume_scan_finds_a_volume_in_a_parent_stage():
     assert _volumes(text, "shadow") == ["VOLUME    /data"]
 
 
-def test_the_image_runs_the_page_on_every_interface_in_the_container():
+def test_the_image_runs_the_page_on_every_interface_in_the_container() -> None:
     (cmd,) = [line for line in _shadow_stage() if line.startswith("CMD ")]
     assert json.loads(cmd.removeprefix("CMD ")) == [
         "vultron-shadow",
@@ -213,14 +213,14 @@ def test_the_image_runs_the_page_on_every_interface_in_the_container():
 
 
 @pytest.mark.spec("SHD-02-003")
-def test_the_image_takes_no_credential_at_build():
+def test_the_image_takes_no_credential_at_build() -> None:
     for line in _shadow_stage():
         assert not line.startswith(("ARG ", "ENV ")), line
     assert VINCE_API_TOKEN_ENV_VAR not in _DOCKERFILE.read_text()
 
 
 @pytest.mark.spec("SHD-01-001")
-def test_the_launcher_turns_streamlit_usage_statistics_off():
+def test_the_launcher_turns_streamlit_usage_statistics_off() -> None:
     """Usage statistics are a request to a host the tool does not read."""
     args = streamlit_args("127.0.0.1", DEFAULT_PORT)
     assert args[:2] == ["run", str(_SHADOW / "dashboard" / "app.py")]
@@ -239,7 +239,9 @@ def test_the_launcher_turns_streamlit_usage_statistics_off():
 
 
 @pytest.mark.spec("SHD-01-001")
-def test_a_start_on_every_interface_looks_up_no_address(monkeypatch):
+def test_a_start_on_every_interface_looks_up_no_address(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """A headless start's welcome message looks up the host's external IP
     at checkip.amazonaws.com; the launcher's settings skip it."""
     args = streamlit_args(_IN_CONTAINER, DEFAULT_PORT)
@@ -288,7 +290,7 @@ def _imports_streamlit(path: Path) -> bool:
 
 
 @pytest.mark.spec("SHD-02-004")
-def test_no_module_outside_the_shadow_package_imports_streamlit():
+def test_no_module_outside_the_shadow_package_imports_streamlit() -> None:
     importers = sorted(
         str(path.relative_to(_REPO))
         for path in (_REPO / "vultron").rglob("*.py")
@@ -297,12 +299,12 @@ def test_no_module_outside_the_shadow_package_imports_streamlit():
     assert importers == []
 
 
-def test_the_scan_sees_the_shadow_packages_own_streamlit_import():
+def test_the_scan_sees_the_shadow_packages_own_streamlit_import() -> None:
     """The scan above would find an import: the page's own is found."""
     assert "streamlit" in _imports(_SHADOW / "dashboard" / "page" / "frame.py")
 
 
-def test_no_view_module_imports_streamlit():
+def test_no_view_module_imports_streamlit() -> None:
     """What the page shows is worked out with no Streamlit call, so it is
     tested without a browser; only the page lays it out."""
     view = _SHADOW / "dashboard" / "view"
@@ -334,7 +336,7 @@ print(json.dumps(sorted(m for m in sys.modules if m.startswith("vultron"))))
 
 
 @pytest.mark.spec("SHD-01-001")
-def test_nothing_the_tool_imports_can_deliver_an_activity():
+def test_nothing_the_tool_imports_can_deliver_an_activity() -> None:
     entry_points = [
         "vultron.shadow.dashboard.app",
         "vultron.shadow.dashboard.cli",
@@ -355,7 +357,7 @@ def test_nothing_the_tool_imports_can_deliver_an_activity():
     assert [name for name in loaded if _DELIVERY.match(name)] == []
 
 
-def test_the_delivery_pattern_names_the_delivery_modules():
+def test_the_delivery_pattern_names_the_delivery_modules() -> None:
     for name in (
         "vultron.adapters.driven.http_delivery",
         "vultron.adapters.driving.fastapi.outbox_handler.drain",
@@ -371,7 +373,9 @@ def test_the_delivery_pattern_names_the_delivery_modules():
         assert not _DELIVERY.match(name), name
 
 
-def test_the_launcher_hands_streamlit_its_command_line(monkeypatch):
+def test_the_launcher_hands_streamlit_its_command_line(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     seen: list[tuple[list[str], str]] = []
 
     def fake_main(*, args: list[str], prog_name: str) -> None:
@@ -383,6 +387,6 @@ def test_the_launcher_hands_streamlit_its_command_line(monkeypatch):
     assert seen == [(streamlit_args("127.0.0.1", 8600), "streamlit")]
 
 
-def test_the_launcher_refuses_a_port_out_of_range():
+def test_the_launcher_refuses_a_port_out_of_range() -> None:
     result = CliRunner().invoke(cli.main, ["--port", "0"])
     assert result.exit_code != 0

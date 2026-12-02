@@ -18,7 +18,7 @@ from vultron.wire.as2.vocab.base.objects.object_types import as_Note
 
 
 @pytest.mark.spec("DEMOMA-16-001")
-def test_the_vendor_answer_replies_to_the_reporter_question():
+def test_the_vendor_answer_replies_to_the_reporter_question() -> None:
     reporter, vendor = MagicMock(), MagicMock()
     watching, case = MagicMock(), MagicMock()
     question = MagicMock(id_="urn:note:question")
@@ -39,7 +39,7 @@ def test_the_vendor_answer_replies_to_the_reporter_question():
 
 
 @pytest.mark.spec("DEMOMA-16-001")
-def test_a_failed_question_leaves_the_reply_unthreaded():
+def test_a_failed_question_leaves_the_reply_unthreaded() -> None:
     with patch.object(
         notes, "participant_adds_note_to_case", return_value=None
     ) as add_note:
@@ -63,7 +63,7 @@ def _posts(*names: str) -> list[notes.NotePost]:
     ]
 
 
-def test_a_posted_thread_returns_one_entry_per_post_in_order():
+def test_a_posted_thread_returns_one_entry_per_post_in_order() -> None:
     """``post_note_thread`` names every note, not only the last (#5536).
 
     The vendor-first family keeps the Reporter's question and the Vendor's
@@ -92,7 +92,7 @@ def test_a_posted_thread_returns_one_entry_per_post_in_order():
     ], "each note threads onto the one before it, the first onto in_reply_to"
 
 
-def test_a_posted_thread_reports_the_post_that_failed_in_place():
+def test_a_posted_thread_reports_the_post_that_failed_in_place() -> None:
     """A failed post is ``None`` *at its own index*, not dropped.
 
     A caller pairs the list with the posts it asked for, so a dropped entry
@@ -113,7 +113,7 @@ def test_a_posted_thread_reports_the_post_that_failed_in_place():
     )
 
 
-def test_a_note_thread_replies_to_the_note_before():
+def test_a_note_thread_replies_to_the_note_before() -> None:
     first, second = MagicMock(id_="urn:note:1"), MagicMock(id_="urn:note:2")
     start = MagicMock(id_="urn:note:0")
 
@@ -131,7 +131,7 @@ def test_a_note_thread_replies_to_the_note_before():
     ]
 
 
-def test_a_failed_note_leaves_the_next_unthreaded_not_skipped():
+def test_a_failed_note_leaves_the_next_unthreaded_not_skipped() -> None:
     second = MagicMock(id_="urn:note:2")
 
     with patch.object(
@@ -146,7 +146,7 @@ def test_a_failed_note_leaves_the_next_unthreaded_not_skipped():
     assert add_note.call_args_list[1].kwargs["in_reply_to"] is None
 
 
-def test_an_empty_thread_returns_the_note_it_was_handed():
+def test_an_empty_thread_returns_the_note_it_was_handed() -> None:
     """``add_note_thread`` with no posts is the note already in hand.
 
     It is the one-note form of ``post_note_thread``, so "the last note of the
@@ -165,14 +165,14 @@ def test_an_empty_thread_returns_the_note_it_was_handed():
     add_note.assert_not_called()
 
 
-def test_an_empty_thread_with_nothing_in_hand_returns_none():
+def test_an_empty_thread_with_nothing_in_hand_returns_none() -> None:
     """No posts and no note to reply to is no note (``add_note_thread``)."""
     with patch.object(notes, "participant_adds_note_to_case"):
         assert notes.add_note_thread(MagicMock(), MagicMock(), []) is None
 
 
 @pytest.mark.spec("DEMOMA-22-001")
-def test_a_gated_thread_waits_on_the_named_replica_first():
+def test_a_gated_thread_waits_on_the_named_replica_first() -> None:
     replica, case = MagicMock(), MagicMock(id_="urn:case")
     order = MagicMock()
     order.participant_adds_note_to_case.return_value = MagicMock(id_="n")
@@ -208,7 +208,7 @@ def test_a_gated_thread_waits_on_the_named_replica_first():
 
 
 @pytest.mark.spec("DEMOMA-22-001")
-def test_a_failed_gate_posts_nothing_and_records_the_failure():
+def test_a_failed_gate_posts_nothing_and_records_the_failure() -> None:
     from vultron.demo import utils
     from vultron.demo.utils.failures import _demo_failures
 
@@ -240,7 +240,7 @@ def test_a_failed_gate_posts_nothing_and_records_the_failure():
 
 
 @pytest.mark.spec("DEMOMA-22-001")
-def test_a_failed_gate_returns_an_empty_list_from_the_posting_form():
+def test_a_failed_gate_returns_an_empty_list_from_the_posting_form() -> None:
     """``gated_note_posts`` posts nothing and names nothing (#5536).
 
     The list form must say "no notes" rather than one ``None`` per post: a
@@ -292,7 +292,7 @@ def test_a_failed_gate_returns_an_empty_list_from_the_posting_form():
 
 
 @pytest.mark.spec("DEMOMA-22-001")
-def test_reporter_asks_gates_on_the_reporter_replica_and_asks_first():
+def test_reporter_asks_gates_on_the_reporter_replica_and_asks_first() -> None:
     reporter = _session("reporter")
     watching, case = MagicMock(), MagicMock()
     replies = _posts("vendor")
@@ -315,7 +315,7 @@ def test_reporter_asks_gates_on_the_reporter_replica_and_asks_first():
 
 
 @pytest.mark.spec("DEMOMA-22-001")
-def test_reporter_asks_returns_the_question_and_each_reply_in_order():
+def test_reporter_asks_returns_the_question_and_each_reply_in_order() -> None:
     """Every note of the thread, question first (#5536).
 
     The vendor-first family keeps the Reporter's question and the Vendor's
@@ -356,7 +356,7 @@ def test_reporter_asks_returns_the_question_and_each_reply_in_order():
 
 
 @pytest.mark.spec("DEMOMA-22-001")
-def test_reporter_asks_returns_nothing_when_its_replica_gate_fails():
+def test_reporter_asks_returns_nothing_when_its_replica_gate_fails() -> None:
     """A Reporter with no replica cannot post, so the thread names no note.
 
     The Reporter posts the question from its own replica, so that replica
@@ -485,7 +485,9 @@ def test_the_timeline_fragment_keeps_nothing_when_its_thread_fails() -> None:
         state.kept(coordinated_story.TIMELINE_ANSWER)
 
 
-def test_the_timeline_thread_asks_then_the_vendor_and_coordinator_answer():
+def test_the_timeline_thread_asks_then_the_vendor_and_coordinator_answer() -> (
+    None
+):
     """The ask-vendor thread every sibling posts before C's decision (#4727)."""
     reporter, vendor, coordinator = (
         _session("reporter"),
@@ -503,7 +505,7 @@ def test_the_timeline_thread_asks_then_the_vendor_and_coordinator_answer():
     ]
 
 
-def test_the_workaround_answer_is_the_vendors_shared_reply():
+def test_the_workaround_answer_is_the_vendors_shared_reply() -> None:
     vendor = _session("vendor")
 
     assert notes.vendor_answers_workaround(vendor) == notes.NotePost(

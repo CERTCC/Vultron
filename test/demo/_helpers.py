@@ -287,7 +287,7 @@ def functions_referencing(module: ModuleType, name: str) -> list[str]:
     ]
 
 
-def make_testclient_call(client: TestClient, base: str):
+def make_testclient_call(client: TestClient, base: str) -> Callable[..., Any]:
     """Returns a DataLayerClient.call method that routes through TestClient.
 
     Translates full-URL paths used by demo scripts into relative paths accepted
@@ -299,7 +299,7 @@ def make_testclient_call(client: TestClient, base: str):
     :class:`httpx.HTTPStatusError` as the real client does.
     """
 
-    def testclient_call(self, method: str, path: Any, **kwargs) -> Any:
+    def testclient_call(self, method: str, path: Any, **kwargs: Any) -> Any:
         url = str(path)
         if url.startswith(base):
             url = url[len(base) :]

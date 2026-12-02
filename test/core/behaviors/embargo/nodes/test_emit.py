@@ -82,7 +82,7 @@ def _setup_with_factory(dl: SqliteDataLayer, factory: MagicMock) -> None:
 class TestSendEmbargoActivityBaseContract:
     """Contract tests for _SendEmbargoActivityBase dispatch skeleton."""
 
-    def test_success_path_calls_factory_and_queues(self):
+    def test_success_path_calls_factory_and_queues(self) -> None:
         """Happy-path: factory called and activity queued to outbox."""
         _, _, dl = make_case_with_manager("emit1", em_state=EM.ACTIVE)
         factory = MagicMock()
@@ -95,7 +95,7 @@ class TestSendEmbargoActivityBaseContract:
 
         assert node.status == Status.SUCCESS
 
-    def test_factory_unavailable_delegates_to_hook(self):
+    def test_factory_unavailable_delegates_to_hook(self) -> None:
         """When factory is None, _on_factory_unavailable determines the status."""
         dl = SqliteDataLayer(
             "sqlite:///:memory:",
@@ -114,7 +114,7 @@ class TestSendEmbargoActivityBaseContract:
 
             assert node.status == expected
 
-    def test_resolve_failure_propagated(self):
+    def test_resolve_failure_propagated(self) -> None:
         """When _resolve_embargo_and_manager returns FAILURE, update() returns FAILURE."""
         _, _, dl = make_case_with_manager("emit2", em_state=EM.ACTIVE)
         factory = MagicMock()
@@ -128,7 +128,7 @@ class TestSendEmbargoActivityBaseContract:
         assert node.status == Status.FAILURE
         factory.assert_not_called()
 
-    def test_resolve_success_skip_propagated(self):
+    def test_resolve_success_skip_propagated(self) -> None:
         """When _resolve_embargo_and_manager returns SUCCESS (graceful skip), no factory call."""
         _, _, dl = make_case_with_manager("emit3", em_state=EM.ACTIVE)
         factory = MagicMock()
@@ -142,7 +142,7 @@ class TestSendEmbargoActivityBaseContract:
         assert node.status == Status.SUCCESS
         factory.assert_not_called()
 
-    def test_factory_exception_returns_failure(self):
+    def test_factory_exception_returns_failure(self) -> None:
         """When _call_factory raises, update() returns FAILURE."""
         _, _, dl = make_case_with_manager("emit4", em_state=EM.ACTIVE)
         factory = MagicMock()
@@ -155,7 +155,7 @@ class TestSendEmbargoActivityBaseContract:
 
         assert node.status == Status.FAILURE
 
-    def test_outbox_write_failure_delegates_to_hook(self):
+    def test_outbox_write_failure_delegates_to_hook(self) -> None:
         """When outbox write fails, _on_outbox_write_failure determines the status."""
         _, _, dl = make_case_with_manager("emit5", em_state=EM.ACTIVE)
         factory = MagicMock()
@@ -177,7 +177,7 @@ class TestSendEmbargoActivityBaseContract:
 
             assert node.status == expected
 
-    def test_missing_datalayer_returns_failure(self):
+    def test_missing_datalayer_returns_failure(self) -> None:
         """FAILURE when blackboard has no datalayer."""
         py_trees.blackboard.Blackboard.enable_activity_stream()
         bb = py_trees.blackboard.Client(name="test-no-dl")

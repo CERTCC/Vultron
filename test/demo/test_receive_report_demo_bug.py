@@ -14,7 +14,10 @@ Per ActivityStreams spec, collection items can be:
 The demo code needs to handle all these cases.
 """
 
+from pydantic import BaseModel
+
 from test.support.objects import make, with_times
+from vultron.core.models.base import CoreObject
 from vultron.wire.as2.vocab.base.objects.activities.base import as_Activity
 from vultron.wire.as2.vocab.base.objects.actors import as_Actor
 from vultron.wire.as2.vocab.base.objects.collections import (
@@ -38,7 +41,7 @@ def _alice_inbox() -> as_OrderedCollection:
     return actor.inbox
 
 
-def test_inbox_items_can_be_strings():
+def test_inbox_items_can_be_strings() -> None:
     """Test that inbox items can be string URIs (per ActivityStreams spec)."""
     inbox = _alice_inbox()
 
@@ -59,7 +62,7 @@ def test_inbox_items_can_be_strings():
     assert item_id == activity_uri
 
 
-def test_inbox_items_can_be_objects():
+def test_inbox_items_can_be_objects() -> None:
     """Test that inbox items can be full objects."""
     inbox = _alice_inbox()
 
@@ -77,7 +80,7 @@ def test_inbox_items_can_be_objects():
     assert inbox.items[0].id_ == activity.id_
 
 
-def test_inbox_items_mixed_types():
+def test_inbox_items_mixed_types() -> None:
     """Test that inbox can contain both strings and objects."""
     inbox = _alice_inbox()
 
@@ -97,7 +100,7 @@ def test_inbox_items_mixed_types():
     assert len(inbox.items) == 3
 
     # Helper function to extract ID from any item type
-    def get_item_id(item):
+    def get_item_id(item: CoreObject | BaseModel | str | None):
         if isinstance(item, str):
             return item
         return item.id_

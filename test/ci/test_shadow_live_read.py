@@ -8,6 +8,9 @@ runs it (SHD-02-001, SHD-02-002, SHD-04-001).
 
 from __future__ import annotations
 
+from collections.abc import Generator
+from typing import Any, Never, NoReturn
+
 import pytest
 
 from test.ci._scripts import load_script
@@ -58,7 +61,9 @@ def _entries(*indices: int) -> str:
     return "".join(sse_event(ledger_entry_row(_CASE, i), i) for i in indices)
 
 
-def test_a_case_with_an_entry_passes(capsys):
+def test_a_case_with_an_entry_passes(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
     script = ScriptedStream(_entries(0, 1) + CLOSE)
     status, _ = _run(script)
     assert status == 0
@@ -66,7 +71,7 @@ def test_a_case_with_an_entry_passes(capsys):
 
 
 @pytest.mark.spec("SHD-04-001")
-def test_the_check_sends_only_gets_of_the_ledger_stream():
+def test_the_check_sends_only_gets_of_the_ledger_stream() -> None:
     script = ScriptedStream(CLOSE, _entries(0) + CLOSE)
     status, _ = _run(script)
     assert status == 0
@@ -74,7 +79,9 @@ def test_the_check_sends_only_gets_of_the_ledger_stream():
     assert all(r.url.path.endswith("/log/stream") for r in script.requests)
 
 
-def test_a_case_not_committed_yet_is_tried_again(capsys):
+def test_a_case_not_committed_yet_is_tried_again(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
     """A new case's first entry lands a moment after it is created."""
     script = ScriptedStream((404, "{}"), CLOSE, _entries(0) + CLOSE)
     status, clock = _run(script)
@@ -82,7 +89,9 @@ def test_a_case_not_committed_yet_is_tried_again(capsys):
     assert clock.pauses == 2
 
 
-def test_no_entry_by_the_deadline_fails_with_the_last_reason(capsys):
+def test_no_entry_by_the_deadline_fails_with_the_last_reason(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
     script = ScriptedStream(*[(404, "{}")] * 10)
     status, _ = _run(script, "--deadline", "3")
     assert status == 1
@@ -91,11 +100,15 @@ def test_no_entry_by_the_deadline_fails_with_the_last_reason(capsys):
     assert "HTTP 404" in out
 
 
-def test_a_quiet_case_stops_at_the_deadline(capsys):
+def test_a_quiet_case_stops_at_the_deadline(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
     """A stream that only keeps alive is stopped by its heartbeat."""
 
     class Quiet:
-        def follow_case(self, case_id, *, heartbeat):
+        def follow_case(
+            self, case_id, *, heartbeat
+        ) -> Generator[Never, Any, NoReturn]:
             while True:
                 clock.now += 1.0
                 heartbeat()
@@ -113,7 +126,9 @@ def test_a_quiet_case_stops_at_the_deadline(capsys):
     assert clock.now == 5.0
 
 
-def test_a_node_reader_that_cannot_follow_is_refused(monkeypatch):
+def test_a_node_reader_that_cannot_follow_is_refused(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     monkeypatch.setattr(
         _live, "configured_case_reader", lambda *_a, **_k: object()
     )
@@ -121,7 +136,9 @@ def test_a_node_reader_that_cannot_follow_is_refused(monkeypatch):
         _live.page_reader(_live.typed_node(NODE, ACTOR))
 
 
-def test_a_refused_node_sends_no_request(capsys):
+def test_a_refused_node_sends_no_request(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
     script = ScriptedStream()
     clock = _Clock()
     status = _live.main(
@@ -135,7 +152,7 @@ def test_a_refused_node_sends_no_request(capsys):
     assert "secret" not in capsys.readouterr().out
 
 
-def test_the_check_reads_through_the_pages_node_reader():
+def test_the_check_reads_through_the_pages_node_reader() -> None:
     reader = _live.page_reader(_live.typed_node(NODE, ACTOR))
     assert isinstance(reader, VultronNodeCaseReader)
     assert reader.node_url == NODE
@@ -159,7 +176,7 @@ def _index(steps: list[dict[str, object]], needle: str) -> int:
     )
 
 
-def test_the_job_reads_a_case_off_the_case_actor_node():
+def test_the_job_reads_a_case_off_the_case_actor_node() -> None:
     """AC-5: the node starts, a case is created, the image reads it."""
     steps = _steps()
     start = _index(steps, "docker-compose-multi-actor.yml \\\n  up")
@@ -175,7 +192,7 @@ def test_the_job_reads_a_case_off_the_case_actor_node():
     assert env["CASE_ID"] == "${{ steps.seed.outputs.case-id }}"
 
 
-def test_the_job_builds_the_node_image_with_the_shadow_image():
+def test_the_job_builds_the_node_image_with_the_shadow_image() -> None:
     steps = _steps()
     (build,) = [s for s in steps if s.get("name") == "Build the shadow image"]
     assert build["with"] == {
@@ -185,7 +202,7 @@ def test_the_job_builds_the_node_image_with_the_shadow_image():
 
 
 @pytest.mark.spec("SHD-02-001", "SHD-02-002")
-def test_the_shadow_service_is_still_checked_before_the_node_starts():
+def test_the_shadow_service_is_still_checked_before_the_node_starts() -> None:
     """The node's network and volumes are its own: the shadow service still
     mounts nothing and publishes on loopback only."""
     steps = _steps()

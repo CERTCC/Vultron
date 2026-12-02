@@ -44,13 +44,13 @@ def _node(node: ActionNode) -> Any:
 
 
 class MyTestCase(unittest.TestCase):
-    def setUp(self):
+    def setUp(self) -> None:
         pass
 
-    def tearDown(self):
+    def tearDown(self) -> None:
         pass
 
-    def test_pop_message_fails_if_current_message_set(self):
+    def test_pop_message_fails_if_current_message_set(self) -> None:
         pm = _node(PopMessage())
         assert isinstance(pm, ActionNode)
 
@@ -60,7 +60,7 @@ class MyTestCase(unittest.TestCase):
         assert pm.bb.current_message is not None
         assert pm._tick() == NodeStatus.FAILURE
 
-    def test_pop_message_fails_when_incoming_empty(self):
+    def test_pop_message_fails_when_incoming_empty(self) -> None:
         pm = _node(PopMessage())
         assert isinstance(pm, ActionNode)
 
@@ -72,7 +72,7 @@ class MyTestCase(unittest.TestCase):
         # ticking pm must therefore fail
         assert pm._tick() == NodeStatus.FAILURE
 
-    def test_pop_message_succeeds(self):
+    def test_pop_message_succeeds(self) -> None:
         pm = _node(PopMessage())
         assert isinstance(pm, ActionNode)
 
@@ -90,7 +90,7 @@ class MyTestCase(unittest.TestCase):
         # message is now current message
         assert msg == pm.bb.current_message
 
-    def test_pop_message_fifo(self):
+    def test_pop_message_fifo(self) -> None:
         pm = _node(PopMessage())
         pm.bb = MockState()
 
@@ -104,7 +104,7 @@ class MyTestCase(unittest.TestCase):
             assert r == NodeStatus.SUCCESS
             assert msg == pm.bb.current_message
 
-    def test_push_message_succeeds_if_no_current_message(self):
+    def test_push_message_succeeds_if_no_current_message(self) -> None:
         pm = _node(PushMessage())
         pm.bb = MockState()
 
@@ -112,7 +112,7 @@ class MyTestCase(unittest.TestCase):
         r = pm._tick()
         assert r == NodeStatus.SUCCESS
 
-    def test_push_message_succeeds_if_current_message(self):
+    def test_push_message_succeeds_if_current_message(self) -> None:
         pm = _node(PushMessage())
         pm.bb = MockState()
 
@@ -138,7 +138,7 @@ class MyTestCase(unittest.TestCase):
 
         assert len(pm.bb.incoming_messages) == 0, pm.bb.incoming_messages
 
-    def test_unset_current_msg(self):
+    def test_unset_current_msg(self) -> None:
         node = _node(UnsetCurrentMsg())
         node.bb = MockState()
         msg = MockMsg()
@@ -153,7 +153,7 @@ class MyTestCase(unittest.TestCase):
         assert node.status == NodeStatus.SUCCESS
         assert node.bb.current_message is None
 
-    def test_log_msg(self):
+    def test_log_msg(self) -> None:
         node = _node(LogMsg())
         node.bb = MockState()
         msg = MockMsg()

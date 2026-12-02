@@ -22,6 +22,7 @@ does not also see the warnings they provoke on purpose.
 """
 
 import logging
+from typing import Never
 
 import pytest
 
@@ -41,7 +42,7 @@ def _served_actor_id() -> str:
     return actor_hosts.canonical_actor_uri(_SLUG, base_url=_SERVING_BASE)
 
 
-def test_a_store_reopened_in_the_configured_namespace_fails_the_run():
+def test_a_store_reopened_in_the_configured_namespace_fails_the_run() -> None:
     """Reopening the served actor under the configured id is the #6085 shape."""
     configured_id = actor_hosts.canonical_actor_uri(_SLUG)
     assert configured_id != _served_actor_id(), (
@@ -58,7 +59,7 @@ def test_a_store_reopened_in_the_configured_namespace_fails_the_run():
     assert _served_actor_id() in str(failure.value)
 
 
-def test_a_store_reopened_under_its_own_id_passes():
+def test_a_store_reopened_under_its_own_id_passes() -> None:
     """A second open under the same id passes the claimant check.
 
     The cached DataLayer is dropped between the opens, so the second one
@@ -70,7 +71,7 @@ def test_a_store_reopened_under_its_own_id_passes():
         get_datalayer(_served_actor_id())
 
 
-def test_a_quieter_engine_logger_still_fails_the_run_and_is_restored():
+def test_a_quieter_engine_logger_still_fails_the_run_and_is_restored() -> None:
     """A level above WARNING set before the block does not hide the warning."""
     logger = sqlite_engine.logger
     previous_level = logger.level
@@ -86,7 +87,7 @@ def test_a_quieter_engine_logger_still_fails_the_run_and_is_restored():
         logger.setLevel(previous_level)
 
 
-def test_an_error_in_the_run_is_not_masked_by_the_guard():
+def test_an_error_in_the_run_is_not_masked_by_the_guard() -> Never:
     # PT012: the body runs in the context manager under test.
     with pytest.raises(RuntimeError, match="the run's own failure"):  # noqa: PT012
         with no_store_shared_across_authorities():

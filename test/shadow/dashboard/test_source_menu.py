@@ -86,7 +86,7 @@ def _choose(at: AppTest, source: CaseSource) -> AppTest:
     return at
 
 
-def test_the_page_opens_on_the_recorded_demo_cases(app):
+def test_the_page_opens_on_the_recorded_demo_cases(app: AppTest) -> None:
     """AC-1: no source setting; the recordings are offered and read."""
     at = app.run()
     assert not at.exception
@@ -98,7 +98,9 @@ def test_the_page_opens_on_the_recorded_demo_cases(app):
     assert "Participants" in texts(at.subheader)
 
 
-def test_the_menu_lists_the_recordings_vince_and_a_running_node(vince_app):
+def test_the_menu_lists_the_recordings_vince_and_a_running_node(
+    vince_app: AppTest,
+) -> None:
     """AC-2: the three sources, by name."""
     at = vince_app.run()
     assert _menu(at).options == [
@@ -108,7 +110,9 @@ def test_the_menu_lists_the_recordings_vince_and_a_running_node(vince_app):
     ]
 
 
-def test_choosing_a_node_reads_through_the_live_reader(app, monkeypatch):
+def test_choosing_a_node_reads_through_the_live_reader(
+    app: AppTest, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """AC-2: the source chosen is the reader the page uses, no restart."""
     built: list[tuple[str, str]] = []
 
@@ -129,7 +133,9 @@ def test_choosing_a_node_reads_through_the_live_reader(app, monkeypatch):
     assert "Participants" in texts(at.subheader)
 
 
-def test_switching_sources_drops_the_case_and_its_kept_reading(app):
+def test_switching_sources_drops_the_case_and_its_kept_reading(
+    app: AppTest,
+) -> None:
     """AC-2: a case read from one source is never shown under another, nor
     at a point picked in it (#6671)."""
     at = app.run()
@@ -147,7 +153,9 @@ def test_switching_sources_drops_the_case_and_its_kept_reading(app):
 
 
 @pytest.mark.spec("SHD-02-003")
-def test_vince_cannot_be_chosen_without_its_url_and_credential(app):
+def test_vince_cannot_be_chosen_without_its_url_and_credential(
+    app: AppTest,
+) -> None:
     """AC-3: chosen unset, VINCE reads nothing and says what to set."""
     at = app.run()
     assert _menu(at).options[1].endswith("(not set up)")
@@ -159,7 +167,9 @@ def test_vince_cannot_be_chosen_without_its_url_and_credential(app):
 
 
 @pytest.mark.spec("SHD-02-003")
-def test_vince_set_in_the_environment_can_be_chosen(vince_app):
+def test_vince_set_in_the_environment_can_be_chosen(
+    vince_app: AppTest,
+) -> None:
     at = _choose(vince_app.run(), CaseSource.OUTSIDE)
     assert _menu(at).options[1] == SOURCE_LABELS[CaseSource.OUTSIDE]
     assert not at.error
@@ -168,7 +178,7 @@ def test_vince_set_in_the_environment_can_be_chosen(vince_app):
 
 
 @pytest.mark.spec("SHD-02-003")
-def test_no_source_has_a_field_for_a_credential(vince_app):
+def test_no_source_has_a_field_for_a_credential(vince_app: AppTest) -> None:
     """AC-3: the only fields are the case and the node's address."""
     at = vince_app.run()
     for source in CaseSource:
@@ -181,7 +191,7 @@ def test_no_source_has_a_field_for_a_credential(vince_app):
             assert box.proto.type != box.proto.PASSWORD
 
 
-def test_the_node_fields_are_prefilled_from_the_settings():
+def test_the_node_fields_are_prefilled_from_the_settings() -> None:
     """AC-4: the shadow: settings fill the node's address."""
     for at in _app(
         VULTRON_SHADOW__NODE_URL="http://case-actor:7999/api/v2",
@@ -196,7 +206,7 @@ def test_the_node_fields_are_prefilled_from_the_settings():
         assert at.text_input(key=CASE_KEY)
 
 
-def test_settings_that_name_a_node_still_open_on_the_recordings():
+def test_settings_that_name_a_node_still_open_on_the_recordings() -> None:
     for at in _app(
         VULTRON_SHADOW__NODE_URL="http://case-actor:7999/api/v2",
         VULTRON_SHADOW__NODE_ACTOR_ID="case-actor",
@@ -220,8 +230,12 @@ def test_settings_that_name_a_node_still_open_on_the_recordings():
     ids=["userinfo", "no-scheme", "no-actor", "bad-actor"],
 )
 def test_a_typed_node_the_settings_refuse_is_refused_unread(
-    app, monkeypatch, url, actor_id, reason
-):
+    app: AppTest,
+    monkeypatch: pytest.MonkeyPatch,
+    url: str,
+    actor_id: str,
+    reason: str,
+) -> None:
     """AC-4: refused with a message, and no reader is built to send."""
 
     def no_reader(*_args: object) -> None:
@@ -240,8 +254,8 @@ def test_a_typed_node_the_settings_refuse_is_refused_unread(
 
 
 def test_switching_nodes_drops_the_reading_kept_for_the_first(
-    app, monkeypatch
-):
+    app: AppTest, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """AC-2: one node's reading is never shown as another node's."""
     monkeypatch.setattr(
         selection,
@@ -261,7 +275,7 @@ def test_switching_nodes_drops_the_reading_kept_for_the_first(
     assert "Participants" not in texts(at.subheader)
 
 
-def test_another_connector_is_offered_by_its_name():
+def test_another_connector_is_offered_by_its_name() -> None:
     config = AppConfig().model_copy(
         update={"shadow": ShadowConfig(connector="acme")}
     )

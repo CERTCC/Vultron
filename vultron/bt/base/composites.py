@@ -34,7 +34,7 @@ class SequenceNode(BtNode):
 
     # _node_shape = "rarrow"
 
-    def _tick(self, depth=0):
+    def _tick(self, depth=0) -> NodeStatus:
         for child in self.children:
             child_status = child.tick(depth + 1)
             if child_status == NodeStatus.RUNNING:
@@ -57,7 +57,7 @@ class FallbackNode(BtNode):
 
     # _node_shape = "diamond"
 
-    def _tick(self, depth=0):
+    def _tick(self, depth=0) -> NodeStatus:
         for child in self.children:
             child_status = child.tick(depth + 1)
 
@@ -102,13 +102,13 @@ class ParallelNode(BtNode):
     # _node_shape = "parallelogram"
 
     @property
-    def N(self):
+    def N(self) -> int:
         return len(self.children)
 
-    def set_min_successes(self, m):
+    def set_min_successes(self, m) -> None:
         self.m = m
 
-    def _tick(self, depth=0):
+    def _tick(self, depth=0) -> NodeStatus:
         successes = 0
         failures = 0
 

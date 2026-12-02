@@ -54,7 +54,7 @@ from vultron.wire.as2.vocab.objects.vulnerability_report import (
 )
 
 
-def test_vulnerability_report_round_trips_between_core_and_wire():
+def test_vulnerability_report_round_trips_between_core_and_wire() -> None:
     """ARCH-25-003 (ADR-0099): as_VulnerabilityReport is VulnerabilityReport (identity)."""
     assert as_VulnerabilityReport is VulnerabilityReport
 
@@ -79,7 +79,7 @@ def test_vulnerability_report_round_trips_between_core_and_wire():
     assert restored.id_ == core.id_
 
 
-def test_case_status_round_trips_between_core_and_wire():
+def test_case_status_round_trips_between_core_and_wire() -> None:
     core = make(
         CoreCaseStatus,
         id_="https://example.org/cases/1/status/1",
@@ -102,7 +102,9 @@ def test_case_status_round_trips_between_core_and_wire():
     assert round_tripped.pxa.state == core.pxa.state
 
 
-def test_participant_status_from_core_materializes_case_status_reference():
+def test_participant_status_from_core_materializes_case_status_reference() -> (
+    None
+):
     core_case_status = make(
         CoreCaseStatus,
         id_="https://example.org/cases/1/status/1",
@@ -138,7 +140,7 @@ def test_participant_status_from_core_materializes_case_status_reference():
     assert round_tripped.case_status.em.state == core_case_status.em.state
 
 
-def test_case_participant_round_trips_between_core_and_wire():
+def test_case_participant_round_trips_between_core_and_wire() -> None:
     core = make(
         CaseParticipant,
         id_="https://example.org/cases/1/participants/vendor",
@@ -191,7 +193,7 @@ def test_case_participant_round_trips_between_core_and_wire():
     assert round_tripped.participant_statuses[0].rm.state == RM.ACCEPTED
 
 
-def test_vulnerability_case_round_trips_between_core_and_wire():
+def test_vulnerability_case_round_trips_between_core_and_wire() -> None:
     """ARCH-25-003 (ADR-0099): as_VulnerabilityCase is VulnerabilityCase (identity)."""
     assert as_VulnerabilityCase is VulnerabilityCase
 
@@ -262,7 +264,7 @@ def test_vulnerability_case_round_trips_between_core_and_wire():
     assert restored.case_statuses[0].id_ == case_status.id_
 
 
-def test_case_ledger_entry_to_core_returns_domain_model():
+def test_case_ledger_entry_to_core_returns_domain_model() -> None:
     """ARCH-25-003 (ADR-0099): as_CaseLedgerEntry is CaseLedgerEntry (identity)."""
     assert as_CaseLedgerEntry is CaseLedgerEntry
 
@@ -287,7 +289,7 @@ def test_case_ledger_entry_to_core_returns_domain_model():
 # ============================================================================
 
 
-def test_vultron_as2_activity_from_core_with_string_fields():
+def test_vultron_as2_activity_from_core_with_string_fields() -> None:
     """as_VultronActivity.from_core() round-trips a simple activity."""
     from vultron.core.models.activity import VultronActivity
     from vultron.wire.as2.vocab.activities.base import as_VultronActivity
@@ -312,7 +314,7 @@ def test_vultron_as2_activity_from_core_with_string_fields():
     assert wire.object_ == core.object_
 
 
-def test_vultron_as2_activity_from_core_with_no_object():
+def test_vultron_as2_activity_from_core_with_no_object() -> None:
     """from_core() rejects objectless transitive activities."""
     from vultron.core.models.activity import VultronActivity
     from vultron.wire.as2.vocab.activities.base import as_VultronActivity
@@ -328,7 +330,7 @@ def test_vultron_as2_activity_from_core_with_no_object():
         as_VultronActivity.from_core(core)
 
 
-def test_vultron_as2_activity_subclass_field_map_renames():
+def test_vultron_as2_activity_subclass_field_map_renames() -> None:
     """A subclass _field_map renames domain fields before validation."""
     from typing import ClassVar
 
@@ -353,7 +355,7 @@ def test_vultron_as2_activity_subclass_field_map_renames():
     assert wire.target == "https://example.org/cases/old"
 
 
-def test_vultron_as2_activity_from_core_accept_subtype():
+def test_vultron_as2_activity_from_core_accept_subtype() -> None:
     """from_core() works for a VultronAccept domain sub-type."""
     from vultron.core.models.activity import VultronAccept
     from vultron.wire.as2.vocab.activities.base import as_VultronActivity

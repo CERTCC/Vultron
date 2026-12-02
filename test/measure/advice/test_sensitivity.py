@@ -45,11 +45,11 @@ def _changed(case: Case, threshold: Fraction) -> dict[str, tuple[Band, Band]]:
 @pytest.mark.parametrize("case", CASES, ids=str)
 def test_only_publication_and_an_own_terms_end_change_band(
     case: Case, threshold: Fraction
-):
+) -> None:
     assert set(_changed(case, threshold)) <= {"P", "ExOwn"}
 
 
-def test_publication_now_changes_band_under_a_small_threshold():
+def test_publication_now_changes_band_under_a_small_threshold() -> None:
     changed = {
         case.name: _changed(case, Fraction(1, 20)).get("P") for case in CASES
     }
@@ -74,7 +74,7 @@ def test_publication_now_changes_band_under_a_small_threshold():
     }
 
 
-def test_the_layers_are_three_to_five_deep():
+def test_the_layers_are_three_to_five_deep() -> None:
     depth = {
         case.name: max(layers(move_shifts(case.prefix, case.moves)).values())
         for case in ALL_CASES

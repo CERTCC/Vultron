@@ -80,7 +80,7 @@ class _FakeTriggerFactory:
 
 
 @pytest.fixture
-def dl():
+def dl() -> tuple[SqliteDataLayer, as_Service]:
     actor = make(as_Service, name="finder")
     reset_datalayer(actor.id_)
     store = SqliteDataLayer("sqlite:///:memory:", actor_id=actor.id_)
@@ -90,7 +90,7 @@ def dl():
 
 
 @pytest.fixture
-def bridge(dl):
+def bridge(dl: tuple[SqliteDataLayer, as_Service]) -> BTBridge:
     store, _ = dl
     return BTBridge(datalayer=store)
 
@@ -136,7 +136,7 @@ def _make_case_with_case_manager(
 
 
 class TestAddNoteToCaseTriggerBT:
-    def test_tree_name(self):
+    def test_tree_name(self) -> None:
         result_out: dict = {}
         tree = add_note_to_case_trigger_bt(
             case_id="https://example.org/cases/c1",
@@ -147,7 +147,7 @@ class TestAddNoteToCaseTriggerBT:
         )
         assert tree.name == "AddNoteToCaseTriggerBT"
 
-    def test_tree_has_three_children(self):
+    def test_tree_has_three_children(self) -> None:
         result_out: dict = {}
         tree = add_note_to_case_trigger_bt(
             case_id="https://example.org/cases/c1",
@@ -165,7 +165,9 @@ class TestAddNoteToCaseTriggerBT:
         assert children[2].name == "SenderSideBT"
 
     @pytest.mark.spec("CM-02-007")
-    def test_success_creates_note_and_attaches_to_case(self, dl, bridge):
+    def test_success_creates_note_and_attaches_to_case(
+        self, dl: tuple[SqliteDataLayer, as_Service], bridge: BTBridge
+    ) -> None:
         store, actor = dl
         case = _make_case_with_case_manager(store, actor.id_)
         result_out: dict = {}
@@ -190,7 +192,9 @@ class TestAddNoteToCaseTriggerBT:
         assert NOTE_ID in refreshed.notes
 
     @pytest.mark.spec("CM-06-005")
-    def test_success_queues_activity_to_outbox(self, dl, bridge):
+    def test_success_queues_activity_to_outbox(
+        self, dl: tuple[SqliteDataLayer, as_Service], bridge: BTBridge
+    ) -> None:
         store, actor = dl
         case = _make_case_with_case_manager(store, actor.id_)
         result_out: dict = {}
@@ -211,7 +215,9 @@ class TestAddNoteToCaseTriggerBT:
         outbox = store.clone_for_actor(actor.id_).outbox_list()
         assert ACTIVITY_ID in outbox
 
-    def test_failure_when_trigger_factory_absent(self, dl, bridge):
+    def test_failure_when_trigger_factory_absent(
+        self, dl: tuple[SqliteDataLayer, as_Service], bridge: BTBridge
+    ) -> None:
         store, actor = dl
         case = _make_case_with_case_manager(store, actor.id_)
         result_out: dict = {}
@@ -225,7 +231,9 @@ class TestAddNoteToCaseTriggerBT:
         result = run_tree(bridge, tree=tree, actor_id=actor.id_)
         assert result.status == Status.FAILURE
 
-    def test_failure_when_no_case_manager(self, dl, bridge):
+    def test_failure_when_no_case_manager(
+        self, dl: tuple[SqliteDataLayer, as_Service], bridge: BTBridge
+    ) -> None:
         store, actor = dl
         case = make(
             as_VulnerabilityCase,
@@ -264,7 +272,9 @@ class TestAddNoteToCaseTriggerBT:
         assert refreshed is not None
         assert NOTE_ID in refreshed.notes
 
-    def test_accepts_in_reply_to(self, dl, bridge):
+    def test_accepts_in_reply_to(
+        self, dl: tuple[SqliteDataLayer, as_Service], bridge: BTBridge
+    ) -> None:
         store, actor = dl
         case = _make_case_with_case_manager(store, actor.id_)
         parent_note_id = "https://example.org/notes/parent-01"

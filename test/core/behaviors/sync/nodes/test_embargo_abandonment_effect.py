@@ -38,6 +38,8 @@ from test.core.behaviors.sync.nodes.test_embargo_relay_effect import (
 )
 from test.support.embargo_register import propose
 from test.support.objects import make
+from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
+from vultron.core.behaviors.bridge import BTBridge, BTExecutionResult
 from vultron.core.behaviors.embargo.nodes import (
     ApplyEmbargoAbandonmentFromLedgerNode,
 )
@@ -60,7 +62,7 @@ SECOND_ID = f"{CASE_ID}/embargo_events/p2"
 
 
 @pytest.fixture
-def proposed_case(datalayer) -> VulnerabilityCase:
+def proposed_case(datalayer: SqliteDataLayer) -> VulnerabilityCase:
     """A replica case at EM ``PROPOSED`` with two open proposals."""
     for embargo_id in (FIRST_ID, SECOND_ID):
         datalayer.create(
@@ -100,7 +102,9 @@ def _abandonment(
     }
 
 
-def _replay(bridge, embargo: Any, *, verb: str = "Reject"):
+def _replay(
+    bridge: BTBridge, embargo: Any, *, verb: str = "Reject"
+) -> BTExecutionResult:
     return _run(
         bridge,
         ApplyEmbargoAbandonmentFromLedgerNode(name="Abandonment"),
@@ -111,7 +115,7 @@ def _replay(bridge, embargo: Any, *, verb: str = "Reject"):
     )
 
 
-def _case(datalayer) -> VulnerabilityCase:
+def _case(datalayer: SqliteDataLayer) -> VulnerabilityCase:
     return cast(VulnerabilityCase, datalayer.read(CASE_ID))
 
 
@@ -119,8 +123,10 @@ def _case(datalayer) -> VulnerabilityCase:
 @pytest.mark.spec("EP-09-007")
 @pytest.mark.spec("EMB-16-005")
 def test_each_entry_drops_its_proposal_and_the_last_reaches_none(
-    bridge, datalayer, proposed_case
-):
+    bridge: BTBridge,
+    datalayer: SqliteDataLayer,
+    proposed_case: VulnerabilityCase,
+) -> None:
     assert _replay(bridge, _embargo_snapshot(FIRST_ID)).status == (
         Status.SUCCESS
     )
@@ -138,8 +144,10 @@ def test_each_entry_drops_its_proposal_and_the_last_reaches_none(
 
 @pytest.mark.spec("SYNC-12-001")
 def test_an_entry_for_a_proposal_not_held_open_is_a_no_op(
-    bridge, datalayer, proposed_case
-):
+    bridge: BTBridge,
+    datalayer: SqliteDataLayer,
+    proposed_case: VulnerabilityCase,
+) -> None:
     """A repeated or late entry never blocks the persist."""
     assert _replay(bridge, FIRST_ID).status == Status.SUCCESS
     assert _replay(bridge, FIRST_ID).status == Status.SUCCESS
@@ -149,14 +157,20 @@ def test_an_entry_for_a_proposal_not_held_open_is_a_no_op(
     assert case.proposed_embargo_ids == [SECOND_ID]
 
 
-def test_a_partial_replica_without_the_case_skips(bridge, datalayer):
+def test_a_partial_replica_without_the_case_skips(
+    bridge: BTBridge, datalayer: SqliteDataLayer
+) -> None:
     assert _replay(bridge, _embargo_snapshot(FIRST_ID)).status == (
         Status.SUCCESS
     )
     assert datalayer.read(CASE_ID) is None
 
 
-def test_an_entry_naming_no_embargo_fails(bridge, datalayer, proposed_case):
+def test_an_entry_naming_no_embargo_fails(
+    bridge: BTBridge,
+    datalayer: SqliteDataLayer,
+    proposed_case: VulnerabilityCase,
+) -> None:
     snapshot = _abandonment(None)
     snapshot["object"] = "https://example.org/activities/bare-invite"
     result = _run(
@@ -172,8 +186,10 @@ def test_an_entry_naming_no_embargo_fails(bridge, datalayer, proposed_case):
 @pytest.mark.spec("EMB-16-001")
 @pytest.mark.spec("EMB-16-005")
 def test_an_undo_after_the_reject_changes_nothing_more(
-    bridge, datalayer, proposed_case
-):
+    bridge: BTBridge,
+    datalayer: SqliteDataLayer,
+    proposed_case: VulnerabilityCase,
+) -> None:
     """The Reject cancels; each Undo of a relayed Invite finds it in place,
     so the CANCEL is applied once (ADR-0152)."""
     assert _replay(bridge, _embargo_snapshot(FIRST_ID)).status == (
@@ -191,8 +207,10 @@ def test_an_undo_after_the_reject_changes_nothing_more(
 
 @pytest.mark.spec("EMB-16-001")
 def test_the_undo_of_the_managers_own_proposal_cancels_it(
-    bridge, datalayer, proposed_case
-):
+    bridge: BTBridge,
+    datalayer: SqliteDataLayer,
+    proposed_case: VulnerabilityCase,
+) -> None:
     """When the CASE_MANAGER made the proposal itself, its Undo of that
     proposal is the cancel (ADR-0152)."""
     result = _replay(bridge, _embargo_snapshot(FIRST_ID), verb="Undo")
@@ -201,7 +219,14 @@ def test_the_undo_of_the_managers_own_proposal_cancels_it(
     assert _case(datalayer).proposed_embargo_ids == [SECOND_ID]
 
 
-def _matches(bridge, node, semantic_type: str, actor: str) -> Status:
+def _matches(
+    bridge: BTBridge,
+    node: IsEmbargoAbandonmentEventNode
+    | IsRejectEmbargoInviteEventNode
+    | IsUndoEmbargoInviteEventNode,
+    semantic_type: str,
+    actor: str,
+) -> Status:
     snapshot = _abandonment(_embargo_snapshot(FIRST_ID), actor=actor)
     if semantic_type == _UNDO:
         snapshot["type"] = "Undo"
@@ -221,8 +246,13 @@ def _matches(bridge, node, semantic_type: str, actor: str) -> Status:
 )
 @pytest.mark.spec("MSM-07-016")
 def test_a_reject_is_the_abandonment_only_from_the_case_manager(
-    bridge, datalayer, proposed_case, actor, abandonment, participant_reject
-):
+    bridge: BTBridge,
+    datalayer: SqliteDataLayer,
+    proposed_case: VulnerabilityCase,
+    actor: str,
+    abandonment: Status,
+    participant_reject: Status,
+) -> None:
     """One semantic type, told apart after routing by the payload's
     ``actor`` (ADR-0152): the CASE_MANAGER's Reject goes to the abandonment
     slot, which cancels, and a participant's to the rejection slot, which
@@ -250,8 +280,10 @@ def test_a_reject_is_the_abandonment_only_from_the_case_manager(
 @pytest.mark.spec("MSM-07-016")
 @pytest.mark.spec("OID-01-006")
 def test_a_slash_spelled_managers_reject_is_its_abandonment(
-    bridge, datalayer, proposed_case
-):
+    bridge: BTBridge,
+    datalayer: SqliteDataLayer,
+    proposed_case: VulnerabilityCase,
+) -> None:
     """The manager's own Reject is its abandonment however its payload spells it.
 
     The roster is canonical: ``CaseParticipant.attributed_to`` refuses a
@@ -284,7 +316,11 @@ def test_a_slash_spelled_managers_reject_is_its_abandonment(
     )
 
 
-def test_the_undo_slot_matches_only_an_undo(bridge, datalayer, proposed_case):
+def test_the_undo_slot_matches_only_an_undo(
+    bridge: BTBridge,
+    datalayer: SqliteDataLayer,
+    proposed_case: VulnerabilityCase,
+) -> None:
     node = IsUndoEmbargoInviteEventNode
     assert _matches(bridge, node(name="a"), _UNDO, MANAGER_ACTOR_ID) is (
         Status.SUCCESS

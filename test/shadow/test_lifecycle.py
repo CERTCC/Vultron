@@ -38,7 +38,7 @@ from collections.abc import Callable, Generator, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
-from typing import NoReturn
+from typing import Never, NoReturn
 
 import pytest
 from click.testing import CliRunner
@@ -254,13 +254,17 @@ def _assert_nothing_left(host: _Host) -> None:
 
 
 @pytest.mark.spec("SHD-01-003")
-def test_a_case_read_leaves_no_copy_after_the_process_exits(host):
+def test_a_case_read_leaves_no_copy_after_the_process_exits(
+    host: _Host,
+) -> None:
     _run(host, "held", "held.jsonl")
     _assert_nothing_left(host)
 
 
 @pytest.mark.spec("SHD-01-003")
-def test_a_followed_case_leaves_no_copy_after_the_process_exits(host):
+def test_a_followed_case_leaves_no_copy_after_the_process_exits(
+    host: _Host,
+) -> None:
     """AC-6 of #6531: a case followed live is held in memory only."""
     case_id = json.loads(_RECORDING.read_text().splitlines()[0])["context"]
     _run(host, "follows", case_id)
@@ -268,7 +272,7 @@ def test_a_followed_case_leaves_no_copy_after_the_process_exits(host):
 
 
 @pytest.mark.spec("SHD-01-003")
-def test_a_read_that_fails_partway_leaves_no_copy(host):
+def test_a_read_that_fails_partway_leaves_no_copy(host: _Host) -> None:
     _run(host, "fails", "fails.jsonl")
     _assert_nothing_left(host)
 
@@ -290,7 +294,7 @@ def _wait_for(
 
 
 @pytest.mark.spec("SHD-01-003")
-def test_sigterm_while_a_case_is_held_leaves_no_copy(host):
+def test_sigterm_while_a_case_is_held_leaves_no_copy(host: _Host) -> None:
     deadline = time.monotonic() + _BUDGET
     ready = host.work / "ready"
     with _child(host, _driver(host, "sigterm", "held.jsonl")) as process:
@@ -301,7 +305,7 @@ def test_sigterm_while_a_case_is_held_leaves_no_copy(host):
     _assert_nothing_left(host)
 
 
-def test_the_scan_finds_a_copy_left_under_streamlits_home(host):
+def test_the_scan_finds_a_copy_left_under_streamlits_home(host: _Host) -> None:
     """The checks above would see a copy: one left in ~/.streamlit is found."""
     left = host.home / ".streamlit" / "cache" / "case.bin"
     left.parent.mkdir(parents=True)
@@ -325,7 +329,9 @@ def _healthy(url: str) -> bool:
 
 
 @pytest.mark.spec("SHD-01-003")
-def test_sigterm_stops_the_real_server_and_removes_its_tempdir(host):
+def test_sigterm_stops_the_real_server_and_removes_its_tempdir(
+    host: _Host,
+) -> None:
     """The launcher's directory goes when Streamlit's own handler stops it.
 
     No case is read here (a session needs a browser socket); the case
@@ -350,7 +356,9 @@ def outer_tmp(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     return tmp_path
 
 
-def test_the_private_tempdir_takes_the_runs_temporary_files(outer_tmp):
+def test_the_private_tempdir_takes_the_runs_temporary_files(
+    outer_tmp: Path,
+) -> None:
     with private_tempdir() as private:
         assert private.parent == outer_tmp
         assert private.name.startswith(TEMPDIR_PREFIX)
@@ -363,7 +371,7 @@ def test_the_private_tempdir_takes_the_runs_temporary_files(outer_tmp):
 
 
 @pytest.mark.usefixtures("outer_tmp")
-def test_the_private_tempdir_is_removed_when_the_run_raises():
+def test_the_private_tempdir_is_removed_when_the_run_raises() -> Never:
     # PT012: the body runs in the context manager under test.
     with pytest.raises(RuntimeError), private_tempdir() as private:  # noqa: PT012
         (private / "work.txt").write_text("transient")
@@ -372,7 +380,9 @@ def test_the_private_tempdir_is_removed_when_the_run_raises():
 
 
 @pytest.mark.usefixtures("outer_tmp")
-def test_with_no_tmpdir_set_none_is_left_set(monkeypatch):
+def test_with_no_tmpdir_set_none_is_left_set(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     monkeypatch.delenv("TMPDIR")
     with private_tempdir():
         assert "TMPDIR" in os.environ
@@ -380,7 +390,7 @@ def test_with_no_tmpdir_set_none_is_left_set(monkeypatch):
 
 
 @pytest.mark.usefixtures("outer_tmp")
-def test_sigterm_handling_is_restored_after_the_run():
+def test_sigterm_handling_is_restored_after_the_run() -> None:
     before = signal.getsignal(signal.SIGTERM)
     with private_tempdir():
         assert signal.getsignal(signal.SIGTERM) is not before
@@ -388,7 +398,7 @@ def test_sigterm_handling_is_restored_after_the_run():
 
 
 @pytest.mark.usefixtures("outer_tmp")
-def test_off_the_main_thread_the_directory_is_still_removed():
+def test_off_the_main_thread_the_directory_is_still_removed() -> None:
     """A signal handler cannot be set off the main thread, so none is."""
     before = signal.getsignal(signal.SIGTERM)
     seen: list[tuple[Path, object]] = []
@@ -411,8 +421,8 @@ def _sigterm_held() -> bool:
 
 @pytest.mark.usefixtures("outer_tmp")
 def test_sigterm_is_held_while_the_directory_is_made_and_removed(
-    monkeypatch,
-):
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """A SIGTERM cannot stop the run between making and removing it: it waits.
 
     It is let through while the block runs, so the run can still be stopped.
@@ -439,7 +449,7 @@ def test_sigterm_is_held_while_the_directory_is_made_and_removed(
 
 
 @pytest.mark.usefixtures("outer_tmp")
-def test_a_sigterm_already_held_by_the_caller_stays_held():
+def test_a_sigterm_already_held_by_the_caller_stays_held() -> None:
     previous = signal.pthread_sigmask(signal.SIG_BLOCK, {signal.SIGTERM})
     try:
         with private_tempdir():
@@ -450,7 +460,9 @@ def test_a_sigterm_already_held_by_the_caller_stays_held():
 
 
 @pytest.mark.usefixtures("outer_tmp")
-def test_a_part_that_cannot_be_removed_is_logged(monkeypatch, caplog):
+def test_a_part_that_cannot_be_removed_is_logged(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
     """A copy the removal leaves behind is reported, not passed over."""
 
     def refuse(path: str | os.PathLike[str], *_: object, **__: object) -> None:
@@ -471,8 +483,8 @@ def test_a_part_that_cannot_be_removed_is_logged(monkeypatch, caplog):
 
 @pytest.mark.spec("SHD-01-003")
 def test_the_launcher_runs_streamlit_in_a_private_tempdir(
-    outer_tmp, monkeypatch
-):
+    outer_tmp: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     seen: list[Path] = []
 
     def fake_main(*, args: list[str], prog_name: str) -> None:
@@ -502,12 +514,12 @@ def _persist_calls(root: Path) -> Iterator[str]:
 
 
 @pytest.mark.spec("SHD-01-003")
-def test_no_streamlit_cache_in_the_tool_persists_to_disk():
+def test_no_streamlit_cache_in_the_tool_persists_to_disk() -> None:
     """``st.cache_data(persist=...)`` writes to ``~/.streamlit/cache``."""
     assert list(_persist_calls(_SHADOW)) == []
 
 
-def test_the_persist_scan_sees_a_persisting_cache(tmp_path):
+def test_the_persist_scan_sees_a_persisting_cache(tmp_path: Path) -> None:
     """The scan above would find one: a persisting cache call is found."""
     source = tmp_path / "page.py"
     source.write_text(

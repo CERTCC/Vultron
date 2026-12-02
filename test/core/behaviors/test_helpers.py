@@ -17,6 +17,7 @@
 
 import json
 from collections.abc import Callable
+from typing import Any, Never
 
 import py_trees
 import pytest
@@ -38,6 +39,7 @@ from vultron.core.behaviors.helpers import (
 from vultron.core.behaviors.helpers.emit import _EmitSingleActivityBase
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_participant import CaseParticipant
+from vultron.core.models.report import VulnerabilityReport
 from vultron.wire.as2.vocab.objects.vulnerability_report import (
     as_VulnerabilityReport,
 )
@@ -73,7 +75,7 @@ class NoOpAction(DataLayerAction):
 
 
 @pytest.fixture
-def datalayer():
+def datalayer() -> SqliteDataLayer:
     """Create in-memory DataLayer for testing."""
     return SqliteDataLayer(
         "sqlite:///:memory:",
@@ -82,13 +84,13 @@ def datalayer():
 
 
 @pytest.fixture
-def bridge(datalayer):
+def bridge(datalayer: SqliteDataLayer) -> BTBridge:
     """Create BTBridge with test DataLayer."""
     return BTBridge(datalayer)
 
 
 @pytest.fixture
-def sample_report():
+def sample_report() -> VulnerabilityReport:
     """Sample as_VulnerabilityReport for testing CRUD operations."""
     return make(
         as_VulnerabilityReport,
@@ -99,7 +101,9 @@ def sample_report():
 
 # Keep the old name as an alias for backward compat within this module
 @pytest.fixture
-def sample_record(datalayer, sample_report):
+def sample_record(
+    datalayer: SqliteDataLayer, sample_report: VulnerabilityReport
+) -> VulnerabilityReport:
     """Fixture that saves sample_report and returns it (backward-compat)."""
     datalayer.save(sample_report)
     return sample_report
@@ -108,7 +112,9 @@ def sample_record(datalayer, sample_report):
 # Tests for DataLayerCondition base class
 
 
-def test_condition_base_class_setup(bridge, datalayer):
+def test_condition_base_class_setup(
+    bridge: BTBridge, datalayer: SqliteDataLayer
+) -> None:
     """Verify DataLayerCondition sets up blackboard access correctly."""
     tree = AlwaysTrueCondition(name="TestCondition")
     result = run_tree(
@@ -119,7 +125,9 @@ def test_condition_base_class_setup(bridge, datalayer):
     assert "Condition is true" in result.feedback_message
 
 
-def test_condition_accesses_datalayer_from_blackboard(bridge, datalayer):
+def test_condition_accesses_datalayer_from_blackboard(
+    bridge: BTBridge, datalayer: SqliteDataLayer
+) -> None:
     """Verify condition node can access DataLayer from blackboard."""
 
     class CheckDataLayerAccess(DataLayerCondition):
@@ -145,7 +153,9 @@ def test_condition_accesses_datalayer_from_blackboard(bridge, datalayer):
     )
 
 
-def test_condition_base_class_not_implemented(bridge, datalayer):
+def test_condition_base_class_not_implemented(
+    bridge: BTBridge, datalayer: SqliteDataLayer
+) -> None:
     """Verify base class raises NotImplementedError if update() not overridden."""
 
     class UnimplementedCondition(DataLayerCondition):
@@ -164,7 +174,9 @@ def test_condition_base_class_not_implemented(bridge, datalayer):
 # Tests for DataLayerAction base class
 
 
-def test_action_base_class_setup(bridge, datalayer):
+def test_action_base_class_setup(
+    bridge: BTBridge, datalayer: SqliteDataLayer
+) -> None:
     """Verify DataLayerAction sets up blackboard access correctly."""
     tree = NoOpAction(name="TestAction")
     result = run_tree(
@@ -175,7 +187,9 @@ def test_action_base_class_setup(bridge, datalayer):
     assert "Action completed" in result.feedback_message
 
 
-def test_action_accesses_datalayer_from_blackboard(bridge, datalayer):
+def test_action_accesses_datalayer_from_blackboard(
+    bridge: BTBridge, datalayer: SqliteDataLayer
+) -> None:
     """Verify action node can access DataLayer from blackboard."""
 
     class CheckDataLayerAccess(DataLayerAction):
@@ -201,7 +215,9 @@ def test_action_accesses_datalayer_from_blackboard(bridge, datalayer):
     )
 
 
-def test_action_base_class_not_implemented(bridge, datalayer):
+def test_action_base_class_not_implemented(
+    bridge: BTBridge, datalayer: SqliteDataLayer
+) -> None:
     """Verify base class raises NotImplementedError if update() not overridden."""
 
     class UnimplementedAction(DataLayerAction):
@@ -221,8 +237,8 @@ def test_action_base_class_not_implemented(bridge, datalayer):
 
 
 def test_find_participant_by_actor_id_success_writes_blackboard(
-    bridge, datalayer
-):
+    bridge: BTBridge, datalayer: SqliteDataLayer
+) -> None:
     """FindParticipantByActorIdNode stores the matched participant."""
     target_actor_id = "https://example.org/actors/vendor-1"
     participant = make(
@@ -243,7 +259,7 @@ def test_find_participant_by_actor_id_success_writes_blackboard(
     datalayer.save(case)
 
     class AssertParticipantOnBlackboard(DataLayerCondition):
-        def setup(self, **kwargs):
+        def setup(self, **kwargs: Any) -> None:
             super().setup(**kwargs)
             self.blackboard.register_key(
                 key="found_participant", access=py_trees.common.Access.READ
@@ -278,7 +294,9 @@ def test_find_participant_by_actor_id_success_writes_blackboard(
     assert result.status == Status.SUCCESS
 
 
-def test_find_participant_by_actor_id_fails_when_case_missing(bridge):
+def test_find_participant_by_actor_id_fails_when_case_missing(
+    bridge: BTBridge,
+) -> None:
     """FindParticipantByActorIdNode returns FAILURE when case is missing."""
     node = FindParticipantByActorIdNode(
         case_id="https://example.org/cases/missing",
@@ -294,8 +312,8 @@ def test_find_participant_by_actor_id_fails_when_case_missing(bridge):
 
 
 def test_find_participant_by_actor_id_fails_when_actor_not_participant(
-    bridge, datalayer
-):
+    bridge: BTBridge, datalayer: SqliteDataLayer
+) -> None:
     """FindParticipantByActorIdNode returns FAILURE on actor mismatch."""
     participant = make(
         CaseParticipant,
@@ -327,8 +345,8 @@ def test_find_participant_by_actor_id_fails_when_actor_not_participant(
 
 
 def test_find_participant_by_actor_id_fails_on_index_divergence(
-    bridge, datalayer
-):
+    bridge: BTBridge, datalayer: SqliteDataLayer
+) -> None:
     """FindParticipantByActorIdNode fails fast on participant/index mismatch."""
     target_actor_id = "https://example.org/actors/vendor-1"
     case = make(
@@ -355,8 +373,8 @@ def test_find_participant_by_actor_id_fails_on_index_divergence(
 
 
 def test_find_participant_by_actor_id_reads_live_record_for_inline_object(
-    bridge, datalayer
-):
+    bridge: BTBridge, datalayer: SqliteDataLayer
+) -> None:
     """FindParticipantByActorIdNode must read the live DL record, not a stale inline.
 
     Regression for #2233: when case_participants contains an inline
@@ -410,7 +428,7 @@ def test_find_participant_by_actor_id_reads_live_record_for_inline_object(
     captured: list[CaseParticipant] = []
 
     class CaptureBBParticipant(DataLayerCondition):
-        def setup(self, **kwargs):
+        def setup(self, **kwargs: Any) -> None:
             super().setup(**kwargs)
             self.blackboard.register_key(
                 key="found_live", access=py_trees.common.Access.READ
@@ -446,7 +464,11 @@ def test_find_participant_by_actor_id_reads_live_record_for_inline_object(
     )
 
 
-def test_read_object_success(bridge, datalayer, sample_record):
+def test_read_object_success(
+    bridge: BTBridge,
+    datalayer: SqliteDataLayer,
+    sample_record: VulnerabilityReport,
+) -> None:
     """Verify ReadObject retrieves object from DataLayer."""
     # Read object using BT node (sample_record fixture already saved it)
     tree = ReadObject(
@@ -461,12 +483,16 @@ def test_read_object_success(bridge, datalayer, sample_record):
     assert "Read VulnerabilityReport" in result.feedback_message
 
 
-def test_read_object_stores_in_blackboard(bridge, datalayer, sample_record):
+def test_read_object_stores_in_blackboard(
+    bridge: BTBridge,
+    datalayer: SqliteDataLayer,
+    sample_record: VulnerabilityReport,
+) -> None:
     """Verify ReadObject stores retrieved object in blackboard."""
 
     # Create sequence: Read object, then check blackboard
     class CheckBlackboard(DataLayerCondition):
-        def setup(self, **kwargs):
+        def setup(self, **kwargs: Any) -> None:
             super().setup(**kwargs)
             self.blackboard.register_key(
                 key="object_test-123",  # Simplified key from ReadObject
@@ -504,7 +530,9 @@ def test_read_object_stores_in_blackboard(bridge, datalayer, sample_record):
     assert result.status == Status.SUCCESS
 
 
-def test_read_object_not_found(bridge, datalayer):
+def test_read_object_not_found(
+    bridge: BTBridge, datalayer: SqliteDataLayer
+) -> None:
     """Verify ReadObject returns FAILURE when object not found."""
     tree = ReadObject(
         table="Object", object_id="https://example.org/objects/nonexistent"
@@ -517,7 +545,11 @@ def test_read_object_not_found(bridge, datalayer):
     assert "not found" in result.feedback_message.lower()
 
 
-def test_read_object_custom_name(bridge, datalayer, sample_record):
+def test_read_object_custom_name(
+    bridge: BTBridge,
+    datalayer: SqliteDataLayer,
+    sample_record: VulnerabilityReport,
+) -> None:
     """Verify ReadObject accepts custom node name."""
     tree = ReadObject(
         table="VulnerabilityReport",
@@ -536,7 +568,11 @@ def test_read_object_custom_name(bridge, datalayer, sample_record):
 # Tests for UpdateObject node
 
 
-def test_update_object_success(bridge, datalayer, sample_record):
+def test_update_object_success(
+    bridge: BTBridge,
+    datalayer: SqliteDataLayer,
+    sample_record: VulnerabilityReport,
+) -> None:
     """Verify UpdateObject modifies object in DataLayer."""
     # Read object, then update it (sample_record fixture already saved it)
     tree = py_trees.composites.Sequence(
@@ -565,7 +601,11 @@ def test_update_object_success(bridge, datalayer, sample_record):
     assert getattr(updated, "name", None) == "Updated Name"
 
 
-def test_update_object_custom_name(bridge, datalayer, sample_record):
+def test_update_object_custom_name(
+    bridge: BTBridge,
+    datalayer: SqliteDataLayer,
+    sample_record: VulnerabilityReport,
+) -> None:
     """Verify UpdateObject accepts custom node name."""
     tree = py_trees.composites.Sequence(
         name="ReadAndUpdate",
@@ -594,7 +634,9 @@ def test_update_object_custom_name(bridge, datalayer, sample_record):
 # Tests for CreateObject node
 
 
-def test_create_object_success(bridge, datalayer):
+def test_create_object_success(
+    bridge: BTBridge, datalayer: SqliteDataLayer
+) -> None:
     """Verify CreateObject persists new object to DataLayer."""
     new_object = {
         "id_": "https://example.org/objects/new-object",
@@ -616,7 +658,9 @@ def test_create_object_success(bridge, datalayer):
     assert created["data_"]["name"] == "New Object"
 
 
-def test_create_object_missing_id_fails(bridge, datalayer):
+def test_create_object_missing_id_fails(
+    bridge: BTBridge, datalayer: SqliteDataLayer
+) -> None:
     """Verify CreateObject fails if object_data missing 'id_' field."""
     invalid_object = {
         "type_": "Object",
@@ -633,7 +677,9 @@ def test_create_object_missing_id_fails(bridge, datalayer):
     assert "missing required 'id_' field" in result.feedback_message.lower()
 
 
-def test_create_object_custom_name(bridge, datalayer):
+def test_create_object_custom_name(
+    bridge: BTBridge, datalayer: SqliteDataLayer
+) -> None:
     """Verify CreateObject accepts custom node name."""
     new_object = {
         "id_": "https://example.org/objects/new-object",
@@ -655,7 +701,9 @@ def test_create_object_custom_name(bridge, datalayer):
 # Integration tests
 
 
-def test_full_crud_workflow(bridge, datalayer):
+def test_full_crud_workflow(
+    bridge: BTBridge, datalayer: SqliteDataLayer
+) -> None:
     """Verify complete CRUD workflow using helper nodes."""
     # The raw row is read back as a core VulnerabilityReport, which
     # requires its author's times (ADR-0176).
@@ -701,7 +749,11 @@ def test_full_crud_workflow(bridge, datalayer):
     assert getattr(final, "name", None) == "Updated Name"
 
 
-def test_actor_isolation(bridge, datalayer, sample_record):
+def test_actor_isolation(
+    bridge: BTBridge,
+    datalayer: SqliteDataLayer,
+    sample_record: VulnerabilityReport,
+) -> None:
     """One actor's BT cannot read another actor's record (CM-01-001).
 
     Previously this asserted that *both* actors read the record successfully and
@@ -732,7 +784,9 @@ def test_actor_isolation(bridge, datalayer, sample_record):
     )
 
 
-def test_error_propagation(bridge, datalayer):
+def test_error_propagation(
+    bridge: BTBridge, datalayer: SqliteDataLayer
+) -> None:
     """Verify errors in helper nodes propagate correctly."""
 
     class RaiseExceptionAction(DataLayerAction):
@@ -753,7 +807,7 @@ def test_error_propagation(bridge, datalayer):
 # Tests for BT logger fix (py_trees orphaned-logger root cause)
 
 
-def test_condition_logger_is_managed_not_orphaned():
+def test_condition_logger_is_managed_not_orphaned() -> None:
     """DataLayerCondition.logger must be a managed logging.Logger, not an
     orphaned py_trees.logging.Logger with parent=None."""
     import logging
@@ -768,7 +822,7 @@ def test_condition_logger_is_managed_not_orphaned():
     )
 
 
-def test_action_logger_is_managed_not_orphaned():
+def test_action_logger_is_managed_not_orphaned() -> None:
     """DataLayerAction.logger must be a managed logging.Logger, not an
     orphaned py_trees.logging.Logger with parent=None."""
     import logging
@@ -780,7 +834,9 @@ def test_action_logger_is_managed_not_orphaned():
     )
 
 
-def test_condition_logger_name_includes_class(bridge, datalayer):
+def test_condition_logger_name_includes_class(
+    bridge: BTBridge, datalayer: SqliteDataLayer
+) -> None:
     """Logger name should include the subclass name so log output is identifiable."""
     node = AlwaysTrueCondition(name="test-node")
     assert "AlwaysTrueCondition" in node.logger.name
@@ -789,7 +845,7 @@ def test_condition_logger_name_includes_class(bridge, datalayer):
 # Tests for _require_* guard helpers on DataLayerCondition
 
 
-def test_condition_require_datalayer_returns_failure_when_none():
+def test_condition_require_datalayer_returns_failure_when_none() -> None:
     """_require_datalayer() returns FAILURE when datalayer is not set."""
     node = AlwaysTrueCondition(name="GuardTest")
     # datalayer defaults to None (no bridge/setup)
@@ -798,7 +854,9 @@ def test_condition_require_datalayer_returns_failure_when_none():
     assert node.feedback_message == "DataLayer not available"
 
 
-def test_condition_require_datalayer_returns_none_when_set(datalayer):
+def test_condition_require_datalayer_returns_none_when_set(
+    datalayer: SqliteDataLayer,
+) -> None:
     """_require_datalayer() returns None (no failure) when datalayer is set."""
     node = AlwaysTrueCondition(name="GuardTest")
     node.datalayer = datalayer
@@ -806,7 +864,9 @@ def test_condition_require_datalayer_returns_none_when_set(datalayer):
     assert result is None
 
 
-def test_condition_require_datalayer_and_actor_returns_failure_when_both_none():
+def test_condition_require_datalayer_and_actor_returns_failure_when_both_none() -> (
+    None
+):
     """_require_datalayer_and_actor() returns FAILURE when both are None."""
     node = AlwaysTrueCondition(name="GuardTest")
     result = node._require_datalayer_and_actor()
@@ -814,8 +874,8 @@ def test_condition_require_datalayer_and_actor_returns_failure_when_both_none():
 
 
 def test_condition_require_datalayer_and_actor_returns_failure_when_actor_none(
-    datalayer,
-):
+    datalayer: SqliteDataLayer,
+) -> None:
     """_require_datalayer_and_actor() returns FAILURE when only actor_id is None."""
     node = AlwaysTrueCondition(name="GuardTest")
     node.datalayer = datalayer
@@ -824,7 +884,9 @@ def test_condition_require_datalayer_and_actor_returns_failure_when_actor_none(
     assert result == Status.FAILURE
 
 
-def test_condition_require_datalayer_and_actor_returns_failure_when_datalayer_none():
+def test_condition_require_datalayer_and_actor_returns_failure_when_datalayer_none() -> (
+    None
+):
     """_require_datalayer_and_actor() returns FAILURE when only datalayer is None."""
     node = AlwaysTrueCondition(name="GuardTest")
     node.actor_id = "https://example.org/actors/a1"
@@ -833,8 +895,8 @@ def test_condition_require_datalayer_and_actor_returns_failure_when_datalayer_no
 
 
 def test_condition_require_datalayer_and_actor_returns_none_when_both_set(
-    datalayer,
-):
+    datalayer: SqliteDataLayer,
+) -> None:
     """_require_datalayer_and_actor() returns None when both datalayer and actor_id are set."""
     node = AlwaysTrueCondition(name="GuardTest")
     node.datalayer = datalayer
@@ -846,7 +908,7 @@ def test_condition_require_datalayer_and_actor_returns_none_when_both_set(
 # Tests for _require_* guard helpers on DataLayerAction
 
 
-def test_action_require_datalayer_returns_failure_when_none():
+def test_action_require_datalayer_returns_failure_when_none() -> None:
     """DataLayerAction._require_datalayer() returns FAILURE when datalayer is not set."""
     node = NoOpAction(name="GuardTest")
     result = node._require_datalayer()
@@ -854,7 +916,9 @@ def test_action_require_datalayer_returns_failure_when_none():
     assert node.feedback_message == "DataLayer not available"
 
 
-def test_action_require_datalayer_returns_none_when_set(datalayer):
+def test_action_require_datalayer_returns_none_when_set(
+    datalayer: SqliteDataLayer,
+) -> None:
     """DataLayerAction._require_datalayer() returns None when datalayer is set."""
     node = NoOpAction(name="GuardTest")
     node.datalayer = datalayer
@@ -862,7 +926,9 @@ def test_action_require_datalayer_returns_none_when_set(datalayer):
     assert result is None
 
 
-def test_action_require_datalayer_and_actor_returns_failure_when_none():
+def test_action_require_datalayer_and_actor_returns_failure_when_none() -> (
+    None
+):
     """DataLayerAction._require_datalayer_and_actor() returns FAILURE when both None."""
     node = NoOpAction(name="GuardTest")
     result = node._require_datalayer_and_actor()
@@ -870,8 +936,8 @@ def test_action_require_datalayer_and_actor_returns_failure_when_none():
 
 
 def test_action_require_datalayer_and_actor_returns_none_when_both_set(
-    datalayer,
-):
+    datalayer: SqliteDataLayer,
+) -> None:
     """DataLayerAction._require_datalayer_and_actor() returns None when both set."""
     node = NoOpAction(name="GuardTest")
     node.datalayer = datalayer
@@ -880,7 +946,7 @@ def test_action_require_datalayer_and_actor_returns_none_when_both_set(
     assert result is None
 
 
-def test_action_require_factory_returns_failure_when_none():
+def test_action_require_factory_returns_failure_when_none() -> None:
     """DataLayerAction._require_factory() returns FAILURE when factory is not set."""
     node = NoOpAction(name="GuardTest")
     result = node._require_factory()
@@ -888,7 +954,7 @@ def test_action_require_factory_returns_failure_when_none():
     assert node.feedback_message == "trigger_activity_factory not available"
 
 
-def test_action_require_factory_returns_none_when_set():
+def test_action_require_factory_returns_none_when_set() -> None:
     """DataLayerAction._require_factory() returns None when factory is set."""
     from unittest.mock import MagicMock
 
@@ -900,7 +966,11 @@ def test_action_require_factory_returns_none_when_set():
     assert result is None
 
 
-def test_action_logger_emits_via_caplog(bridge, datalayer, caplog):
+def test_action_logger_emits_via_caplog(
+    bridge: BTBridge,
+    datalayer: SqliteDataLayer,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     """Log messages from BT action nodes propagate to caplog (not silently dropped)."""
     import logging
 
@@ -944,18 +1014,20 @@ class _StubEmitNode(_EmitSingleActivityBase):
 class TestEmitSingleActivityBase:
     """Unit tests for _EmitSingleActivityBase guard+emit+outbox contract."""
 
-    def test_call_factory_raises_not_implemented_on_base(self):
+    def test_call_factory_raises_not_implemented_on_base(self) -> None:
         """`_call_factory()` raises NotImplementedError when not overridden."""
         node = _EmitSingleActivityBase.__new__(_EmitSingleActivityBase)
         with pytest.raises(NotImplementedError):
             node._call_factory()
 
-    def test_on_success_default_is_noop(self):
+    def test_on_success_default_is_noop(self) -> None:
         """`_on_success()` does nothing when not overridden."""
         node = _EmitSingleActivityBase.__new__(_EmitSingleActivityBase)
         node._on_success("some-id", "{}")  # must not raise
 
-    def test_update_fails_when_datalayer_missing(self, datalayer):
+    def test_update_fails_when_datalayer_missing(
+        self, datalayer: SqliteDataLayer
+    ) -> None:
         """Returns FAILURE immediately when DataLayer is not available."""
         from vultron.core.behaviors.bridge import BTBridge
 
@@ -964,7 +1036,9 @@ class TestEmitSingleActivityBase:
         result = run_tree(bridge, node, actor_id=None)  # type: ignore[arg-type]
         assert result.status == Status.FAILURE
 
-    def test_update_fails_when_factory_missing(self, datalayer):
+    def test_update_fails_when_factory_missing(
+        self, datalayer: SqliteDataLayer
+    ) -> None:
         """Returns FAILURE when trigger_activity_factory is not wired."""
         from vultron.core.behaviors.bridge import BTBridge
 
@@ -973,7 +1047,9 @@ class TestEmitSingleActivityBase:
         result = run_tree(bridge, node, actor_id=_ACTOR_URI)
         assert result.status == Status.FAILURE
 
-    def test_update_succeeds_and_queues_outbox(self, datalayer):
+    def test_update_succeeds_and_queues_outbox(
+        self, datalayer: SqliteDataLayer
+    ) -> None:
         """SUCCESS path: calls factory, queues outbox, returns SUCCESS."""
         from unittest.mock import MagicMock
 
@@ -994,7 +1070,9 @@ class TestEmitSingleActivityBase:
 
         assert result.status == Status.SUCCESS
 
-    def test_update_stores_activity_in_captured(self, datalayer):
+    def test_update_stores_activity_in_captured(
+        self, datalayer: SqliteDataLayer
+    ) -> None:
         """When _captured is provided, sets captured['activity'] on success."""
         from unittest.mock import MagicMock
 
@@ -1016,7 +1094,9 @@ class TestEmitSingleActivityBase:
 
         assert captured.get("activity") == activity_dict
 
-    def test_update_calls_on_success_hook(self, datalayer):
+    def test_update_calls_on_success_hook(
+        self, datalayer: SqliteDataLayer
+    ) -> None:
         """_on_success() is called with activity_id and activity_dict on SUCCESS."""
         from unittest.mock import MagicMock
 
@@ -1040,7 +1120,9 @@ class TestEmitSingleActivityBase:
         assert result.status == Status.SUCCESS
         assert calls == [(activity_id, activity_blob)]
 
-    def test_update_returns_failure_on_factory_exception(self, datalayer):
+    def test_update_returns_failure_on_factory_exception(
+        self, datalayer: SqliteDataLayer
+    ) -> None:
         """Returns FAILURE and sets feedback_message when factory raises."""
         from unittest.mock import MagicMock
 
@@ -1049,7 +1131,7 @@ class TestEmitSingleActivityBase:
 
         factory = MagicMock(spec=TriggerActivityPort)
 
-        def _raising(self_node):
+        def _raising(self_node) -> Never:
             raise RuntimeError("factory exploded")
 
         node = _StubEmitNode()
@@ -1061,8 +1143,8 @@ class TestEmitSingleActivityBase:
         assert "failed" in node.feedback_message
 
     def test_on_success_raising_after_committed_write_propagates(
-        self, datalayer
-    ):
+        self, datalayer: SqliteDataLayer
+    ) -> None:
         """Exception in _on_success() propagates; outbox write already committed.
 
         _on_success() runs outside the try/except block (see helpers/emit.py), so
@@ -1082,10 +1164,10 @@ class TestEmitSingleActivityBase:
         activity_dict = {"id": activity_id}
         factory = MagicMock(spec=TriggerActivityPort)
 
-        def _factory_fn(self_node):
+        def _factory_fn(self_node) -> tuple[str, str]:
             return (activity_id, json.dumps(activity_dict))
 
-        def _raising_hook(self_node, aid, adict):
+        def _raising_hook(self_node, aid, adict) -> Never:
             raise RuntimeError("hook exploded after write committed")
 
         node = _StubEmitNode()

@@ -98,7 +98,7 @@ ActivityStreamRequiredRef: TypeAlias = T_co | as_Link | NonEmptyString
 ActivityStreamRef: TypeAlias = T_co | as_Link | NonEmptyString | None
 
 
-def main():
+def main() -> None:
     x = as_Link(href="https://example.org/")
     print(x.to_dict())
     print(x.to_json(indent=2))

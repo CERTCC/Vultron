@@ -54,6 +54,10 @@ where they now live.  Since #6101 the fragment itself lives in
 ``rv-csaf`` share, so the Reporter's own poll is patched there too.
 """
 
+from typing import Any
+
+import pytest
+
 import vultron.demo.helpers.sync.ledger as sync_ledger
 import vultron.demo.helpers.sync.phase as sync_phase
 from test.demo._helpers import gate_failures, mock_case, story_state
@@ -66,6 +70,7 @@ from vultron.demo.helpers.polling import (
     LATE_JOINER_COVERAGE_TIMEOUT,
     LEDGER_COVERAGE_TIMEOUT,
 )
+from vultron.demo.helpers.story import StoryState
 from vultron.demo.helpers.vendor_story import (
     VENDOR,
     continuations as vendor_continuations,
@@ -87,7 +92,7 @@ _RCVCV_CAST = (REPORTER, C1, V1, C2, V2)
 _RV_CAST = (REPORTER, VENDOR)
 
 
-def _rv_state():
+def _rv_state() -> StoryState:
     """A story state for ``rv``'s fix lifecycle, one client per container.
 
     Each client carries its own ``base_url`` so a recorded gate failure names
@@ -99,7 +104,7 @@ def _rv_state():
     return state
 
 
-def _rcvcv_state():
+def _rcvcv_state() -> StoryState:
     """A story state for ``rcvcv``'s sync phase, one client per container.
 
     Each client carries its own ``base_url`` so a recorded gate failure names
@@ -121,8 +126,8 @@ def _rcvcv_state():
 
 
 def test_rv_reporter_timeout_records_single_gate_failure_not_two_check_failures(
-    monkeypatch,
-):
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """A single reporter replication timeout must produce exactly one GATE FAILED.
 
     Before the fix two independent demo_check blocks each polled reporter_client
@@ -154,7 +159,9 @@ def test_rv_reporter_timeout_records_single_gate_failure_not_two_check_failures(
         lambda *a, **kw: None,
     )
 
-    def _vfd_poll(client, case_id, actor_id, expected_states, **kw):
+    def _vfd_poll(
+        client, case_id, actor_id, expected_states, **kw: object
+    ) -> None:
         if client is reporter_client:
             raise AssertionError(
                 f"Timed out waiting for vfd_state on {client.base_url}"
@@ -188,7 +195,9 @@ def test_rv_reporter_timeout_records_single_gate_failure_not_two_check_failures(
     )
 
 
-def test_rv_fix_lifecycle_gates_on_rm_accepted(monkeypatch):
+def test_rv_fix_lifecycle_gates_on_rm_accepted(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """The Vendor's RM is polled before notify-fix-ready (ADR-0058/CSB-18-001).
 
     RM ∈ {ACCEPTED, DEFERRED, CLOSED} is the precondition the trigger
@@ -203,7 +212,7 @@ def test_rv_fix_lifecycle_gates_on_rm_accepted(monkeypatch):
     call_order = []
     rm_calls = []
 
-    def _rm_wait(*a, **kw):
+    def _rm_wait(*a: object, **kw: Any) -> None:
         rm_calls.append(kw)
         call_order.append("rm_wait")
 
@@ -250,8 +259,8 @@ def test_rv_fix_lifecycle_gates_on_rm_accepted(monkeypatch):
 
 
 def test_rcvcv_sync_verification_uses_gate_not_check_for_ledger_coverage(
-    monkeypatch,
-):
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """Ledger coverage failures must say GATE FAILED, not CHECK FAILED.
 
     Before the fix demo_check was used for each replica's ledger coverage;
@@ -278,7 +287,7 @@ def test_rcvcv_sync_verification_uses_gate_not_check_for_ledger_coverage(
 
     def _ledger_coverage(
         client, case_id, expected_tail_index, timeout_seconds
-    ):
+    ) -> None:
         if client is reporter_client:
             raise AssertionError(
                 f"Timed out waiting for ledger coverage on {client.base_url}"
@@ -318,7 +327,9 @@ def test_rcvcv_sync_verification_uses_gate_not_check_for_ledger_coverage(
     )
 
 
-def test_rcvcv_sync_verification_non_v2_timeout_is_at_least_30s(monkeypatch):
+def test_rcvcv_sync_verification_non_v2_timeout_is_at_least_30s(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """Non-V2 ledger coverage timeout must be at least 30 s.
 
     Before the fix the timeout for Reporter/V1/C2 was 15 s — too tight for CI
@@ -351,7 +362,7 @@ def test_rcvcv_sync_verification_non_v2_timeout_is_at_least_30s(monkeypatch):
 
     def _ledger_coverage(
         client, case_id, expected_tail_index, timeout_seconds
-    ):
+    ) -> None:
         timeouts_by_client_id[id(client)] = timeout_seconds
 
     monkeypatch.setattr(

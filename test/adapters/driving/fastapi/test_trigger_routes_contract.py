@@ -52,12 +52,14 @@ reason.
 from __future__ import annotations
 
 import importlib
+from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
-from typing import Any
+from typing import Any, Never
 from unittest.mock import AsyncMock, patch
 
 import pytest
 from fastapi import FastAPI
+from fastapi.responses import Response
 from fastapi.routing import APIRoute
 from fastapi.testclient import TestClient
 
@@ -294,7 +296,7 @@ def route_paths(app: FastAPI) -> dict[tuple[Any, str], str]:
 
 
 @pytest.fixture
-def store():
+def store() -> Iterator[SqliteDataLayer]:
     """The addressed actor's store: the actor and the case every body names."""
     reset_datalayer(_ACTOR)
     dl = SqliteDataLayer("sqlite:///:memory:", actor_id=_ACTOR)
@@ -314,7 +316,7 @@ def dispatcher(store: SqliteDataLayer) -> _CannedDispatcher:
 @pytest.fixture
 def client(
     app: FastAPI, store: SqliteDataLayer, dispatcher: _CannedDispatcher
-):
+) -> Iterator[TestClient]:
     app.dependency_overrides[get_trigger_dl] = lambda: store
     app.dependency_overrides[get_trigger_dispatcher] = lambda: dispatcher
     yield TestClient(app)
@@ -322,17 +324,17 @@ def client(
 
 
 @pytest.fixture
-def flush():
+def flush() -> Iterator[AsyncMock]:
     with patch(_FLUSH, new_callable=AsyncMock) as mocked:
         yield mocked
 
 
 def _post(
     client: TestClient,
-    route_paths,
+    route_paths: dict[tuple[Any, str], str],
     row: TriggerEntry,
     case_id: str | None = None,
-):
+) -> Response:
     """POST the row's minimal body, naming *case_id* in place of ``_CASE``."""
     path = route_paths[(row.exposure, row.verb)].replace("{actor_id}", _ACTOR)
     body = _BODIES[row.verb]
@@ -386,7 +388,10 @@ def test_canned_instance_is_exactly_its_type(
 @pytest.mark.spec("TRIG-01-002")
 @pytest.mark.parametrize("row", _rows(), ids=_ids)
 def test_route_answers_202_with_exactly_the_rows_keys(
-    client, route_paths, flush, row: TriggerEntry
+    client: TestClient,
+    route_paths: dict[tuple[Any, str], str],
+    flush: AsyncMock,
+    row: TriggerEntry,
 ) -> None:
     """``set(response.json()) == expected_keys``, nulls included.
 
@@ -412,7 +417,10 @@ def test_route_answers_202_with_exactly_the_rows_keys(
     ids=_ids,
 )
 def test_null_valued_keys_are_still_emitted(
-    client, route_paths, flush, row: TriggerEntry
+    client: TestClient,
+    route_paths: dict[tuple[Any, str], str],
+    flush: AsyncMock,
+    row: TriggerEntry,
 ) -> None:
     """A key the use case left ``None`` reaches the client as ``null``.
 
@@ -436,7 +444,12 @@ def test_null_valued_keys_are_still_emitted(
 @pytest.mark.spec("TRIG-12-004")
 @pytest.mark.parametrize("row", _rows(), ids=_ids)
 def test_dispatcher_receives_the_rows_request_over_the_addressed_store(
-    client, route_paths, flush, dispatcher: _CannedDispatcher, store, row
+    client: TestClient,
+    route_paths: dict[tuple[Any, str], str],
+    flush: AsyncMock,
+    dispatcher: _CannedDispatcher,
+    store: SqliteDataLayer,
+    row: TriggerEntry,
 ) -> None:
     """The route builds the row's request from the body plus the path actor and
     hands it, with the ``get_trigger_dl`` store, to the dispatcher."""
@@ -453,7 +466,11 @@ def test_dispatcher_receives_the_rows_request_over_the_addressed_store(
 @pytest.mark.spec("TRIG-01-004")
 @pytest.mark.parametrize("row", _rows(), ids=_ids)
 def test_flush_is_queued_once_per_run_for_the_addressed_actor(
-    client, route_paths, flush: AsyncMock, store, row: TriggerEntry
+    client: TestClient,
+    route_paths: dict[tuple[Any, str], str],
+    flush: AsyncMock,
+    store: SqliteDataLayer,
+    row: TriggerEntry,
 ) -> None:
     """One background flush per trigger run, ``(actor_id, store)``, and no
     third positional (that slot is ``emitter`` — see
@@ -469,12 +486,16 @@ def test_flush_is_queued_once_per_run_for_the_addressed_actor(
 @pytest.mark.spec("TRIG-07-001")
 @pytest.mark.parametrize("row", _rows(), ids=_ids)
 def test_nothing_is_flushed_when_the_dispatcher_raises(
-    app, route_paths, store, flush: AsyncMock, row: TriggerEntry
+    app: FastAPI,
+    route_paths: dict[tuple[Any, str], str],
+    store: SqliteDataLayer,
+    flush: AsyncMock,
+    row: TriggerEntry,
 ) -> None:
     """A trigger that raised flushes nothing; the error is the structured 404."""
 
     class _Raising:
-        def trigger(self, request, dl):
+        def trigger(self, request, dl) -> Never:
             raise VultronNotFoundError("Actor", request.actor_id)
 
     app.dependency_overrides[get_trigger_dl] = lambda: store
@@ -491,7 +512,10 @@ def test_nothing_is_flushed_when_the_dispatcher_raises(
 @pytest.mark.spec("TRIG-07-001")
 @pytest.mark.spec("TRIG-01-004")
 def test_two_run_route_flushes_nothing_when_its_second_run_raises(
-    app, route_paths, store, flush: AsyncMock
+    app: FastAPI,
+    route_paths: dict[tuple[Any, str], str],
+    store: SqliteDataLayer,
+    flush: AsyncMock,
 ) -> None:
     """``notify-fix-ready`` dispatches twice; if the second hop raises, the
     first hop's queued flush never runs either.
@@ -507,7 +531,7 @@ def test_two_run_route_flushes_nothing_when_its_second_run_raises(
         def __init__(self) -> None:
             self.calls = 0
 
-        def trigger(self, request, dl):
+        def trigger(self, request, dl) -> TriggerResult:
             self.calls += 1
             if self.calls == 2:
                 raise VultronNotFoundError("Case", request.case_id)
@@ -545,7 +569,7 @@ _CASE_ROUTERS = (
 
 @pytest.mark.parametrize("module_name", _CASE_ROUTERS)
 def test_every_case_router_serves_a_case_scoped_row(
-    route_paths, module_name: str
+    route_paths: dict[tuple[Any, str], str], module_name: str
 ) -> None:
     """The case rows below reach every router that builds a case request.
 
@@ -568,7 +592,12 @@ def test_every_case_router_serves_a_case_scoped_row(
 @pytest.mark.spec("BT-25-007")
 @pytest.mark.parametrize("row", _case_rows(), ids=_ids)
 def test_a_short_case_id_reaches_the_dispatcher_as_the_full_id(
-    client, route_paths, flush, dispatcher: _CannedDispatcher, store, row
+    client: TestClient,
+    route_paths: dict[tuple[Any, str], str],
+    flush: AsyncMock,
+    dispatcher: _CannedDispatcher,
+    store: SqliteDataLayer,
+    row: TriggerEntry,
 ) -> None:
     """A client's short case id is the case's full id in the core request."""
     _store_case(store, _SHORT_NAMED_CASE)
@@ -582,7 +611,11 @@ def test_a_short_case_id_reaches_the_dispatcher_as_the_full_id(
 
 @pytest.mark.parametrize("row", _case_rows(), ids=_ids)
 def test_a_full_case_id_reaches_the_dispatcher_unchanged(
-    client, route_paths, flush, dispatcher: _CannedDispatcher, row
+    client: TestClient,
+    route_paths: dict[tuple[Any, str], str],
+    flush: AsyncMock,
+    dispatcher: _CannedDispatcher,
+    row: TriggerEntry,
 ) -> None:
     """The edge passes the very request on when it already names the full id."""
     resp = _post(client, route_paths, row)
@@ -595,12 +628,12 @@ def test_a_full_case_id_reaches_the_dispatcher_unchanged(
 
 @pytest.mark.parametrize("row", _case_rows(), ids=_ids)
 def test_an_unknown_case_is_refused_before_the_dispatcher(
-    client,
-    route_paths,
+    client: TestClient,
+    route_paths: dict[tuple[Any, str], str],
     flush: AsyncMock,
     dispatcher: _CannedDispatcher,
-    store,
-    row,
+    store: SqliteDataLayer,
+    row: TriggerEntry,
 ) -> None:
     """A reference to no stored case gets the trigger's not-found error.
 
@@ -629,7 +662,11 @@ def test_an_unknown_case_is_refused_before_the_dispatcher(
 
 @pytest.mark.parametrize("row", _case_rows(), ids=_ids)
 def test_an_unknown_actor_is_refused_before_its_case(
-    app, route_paths, flush: AsyncMock, dispatcher: _CannedDispatcher, row
+    app: FastAPI,
+    route_paths: dict[tuple[Any, str], str],
+    flush: AsyncMock,
+    dispatcher: _CannedDispatcher,
+    row: TriggerEntry,
 ) -> None:
     """An unknown actor's store holds no case, so the actor is what is missing.
 
@@ -659,7 +696,12 @@ def test_an_unknown_actor_is_refused_before_its_case(
 
 @pytest.mark.parametrize("row", _case_rows(), ids=_ids)
 def test_an_ambiguous_short_case_id_is_refused_as_unknown(
-    client, route_paths, flush, dispatcher: _CannedDispatcher, store, row
+    client: TestClient,
+    route_paths: dict[tuple[Any, str], str],
+    flush: AsyncMock,
+    dispatcher: _CannedDispatcher,
+    store: SqliteDataLayer,
+    row: TriggerEntry,
 ) -> None:
     """A short id two stored cases share names no case, so it is refused."""
     _store_case(store, _SHORT_NAMED_CASE)
@@ -672,7 +714,9 @@ def test_an_ambiguous_short_case_id_is_refused_as_unknown(
     assert dispatcher.calls == []
 
 
-def test_canned_dispatcher_conforms_to_the_port(store) -> None:
+def test_canned_dispatcher_conforms_to_the_port(
+    store: SqliteDataLayer,
+) -> None:
     """The stub is a ``TriggerDispatcher``: the annotated assignment is the
     static check (pyright), and a call through the port-typed name
     returns the request's bound result, so the contract tests above exercise

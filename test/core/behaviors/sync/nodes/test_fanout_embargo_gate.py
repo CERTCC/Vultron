@@ -35,6 +35,7 @@ from test.support.act_clock import ACT_AT
 from test.support.act_runner import run_tree
 from test.support.objects import authored_at, with_times
 from test.support.received import peer_position, received_event
+from vultron.adapters.driven.datalayer_sqlite.datalayer import SqliteDataLayer
 from vultron.core.behaviors.bridge import BTBridge
 from vultron.core.behaviors.embargo.nodes import (
     CollectEmbargoInviteRecipientsNode,
@@ -55,6 +56,7 @@ from vultron.core.behaviors.sync.reject_tree import (
     create_reject_log_entry_tree,
 )
 from vultron.core.models.case_ledger import HashChainLedgerRecord
+from vultron.core.models.case_ledger_entry import CaseLedgerEntry
 from vultron.core.models.case_participant import CaseParticipant
 from vultron.core.models.events.sync import RejectLogEntryReceivedEvent
 from vultron.core.ports.sync_activity import SyncActivityPort
@@ -86,7 +88,7 @@ from ._embargo_gate_support import (
 
 
 @pytest.fixture
-def datalayer():
+def datalayer() -> SqliteDataLayer:
     """The CASE_MANAGER's store, shadowing the package's participant store."""
     return manager_datalayer()
 
@@ -99,7 +101,7 @@ _COLLECTORS = pytest.mark.parametrize(
 @pytest.mark.spec("CM-10-005")
 @_COLLECTORS
 def test_fanout_includes_non_signatory_without_active_embargo(
-    bridge, datalayer, node_cls: type
+    bridge: BTBridge, datalayer: SqliteDataLayer, node_cls: type
 ) -> None:
     """Control: with no active embargo, the gate withholds nothing."""
     seed_case(datalayer, embargo_active=False)
@@ -113,7 +115,7 @@ def test_fanout_includes_non_signatory_without_active_embargo(
 @pytest.mark.spec("CM-10-005")
 @_COLLECTORS
 def test_fanout_withholds_entries_from_non_signatory(
-    bridge, datalayer, node_cls: type
+    bridge: BTBridge, datalayer: SqliteDataLayer, node_cls: type
 ) -> None:
     seed_case(datalayer, embargo_active=True)
 
@@ -125,7 +127,9 @@ def test_fanout_withholds_entries_from_non_signatory(
 
 
 @pytest.mark.spec("CM-10-005")
-def test_replay_sends_nothing_to_non_signatory(bridge, datalayer) -> None:
+def test_replay_sends_nothing_to_non_signatory(
+    bridge: BTBridge, datalayer: SqliteDataLayer
+) -> None:
     """A paused participant's Reject must not replay the withheld entries."""
     seed_case(datalayer, embargo_active=True)
     first = _make_entry(0)
@@ -157,7 +161,7 @@ def test_replay_sends_nothing_to_non_signatory(bridge, datalayer) -> None:
 @pytest.mark.spec("CM-10-005")
 @pytest.mark.spec("CM-10-006")
 def test_fanout_pauses_a_withheld_peer_at_the_first_entry_withheld(
-    bridge, datalayer
+    bridge: BTBridge, datalayer: SqliteDataLayer
 ) -> None:
     """A later withheld entry keeps the pause at the first one."""
     seed_case(datalayer, embargo_active=True)
@@ -178,7 +182,7 @@ def test_fanout_pauses_a_withheld_peer_at_the_first_entry_withheld(
 
 @pytest.mark.spec("CM-10-006")
 def test_fanout_backfills_an_admitted_peer_before_the_new_entry(
-    bridge, datalayer
+    bridge: BTBridge, datalayer: SqliteDataLayer
 ) -> None:
     """Once admitted, the peer gets every withheld entry in order, then the new one.
 
@@ -211,7 +215,7 @@ def test_fanout_backfills_an_admitted_peer_before_the_new_entry(
 @pytest.mark.spec("CM-10-005")
 @pytest.mark.spec("CM-10-006")
 def test_fanout_does_not_backfill_a_closed_withheld_peer(
-    bridge, datalayer
+    bridge: BTBridge, datalayer: SqliteDataLayer
 ) -> None:
     """The collector's RM.CLOSED filter must not read a withheld peer as admitted.
 
@@ -234,7 +238,7 @@ def test_fanout_does_not_backfill_a_closed_withheld_peer(
 
 @pytest.mark.spec("CM-10-005")
 def test_an_admitted_replay_covering_the_pause_clears_it(
-    bridge, datalayer
+    bridge: BTBridge, datalayer: SqliteDataLayer
 ) -> None:
     """Replay of the whole withheld suffix leaves nothing to backfill."""
     seed_case(datalayer, embargo_active=True)
@@ -268,7 +272,7 @@ def test_an_admitted_replay_covering_the_pause_clears_it(
 
 @pytest.mark.spec("CM-10-006")
 def test_an_admitted_replay_past_the_pause_clears_it(
-    bridge, datalayer
+    bridge: BTBridge, datalayer: SqliteDataLayer
 ) -> None:
     """A Reject reports a contiguous prefix, so entries below it are already held.
 
@@ -297,7 +301,7 @@ def test_an_admitted_replay_past_the_pause_clears_it(
 
 @pytest.mark.spec("CM-10-005")
 def test_replay_for_an_unknown_case_fails_without_sending(
-    bridge, datalayer
+    bridge: BTBridge, datalayer: SqliteDataLayer
 ) -> None:
     """Without the case the gate cannot be decided, so nothing is replayed."""
     entries = seed_ledger(datalayer, 2)
@@ -317,7 +321,9 @@ def test_replay_for_an_unknown_case_fails_without_sending(
 
 @pytest.mark.spec("CM-10-004")
 @pytest.mark.spec("CM-10-005")
-def test_genesis_reject_from_non_signatory_seeds_no_case(datalayer) -> None:
+def test_genesis_reject_from_non_signatory_seeds_no_case(
+    datalayer: SqliteDataLayer,
+) -> None:
     """The case object is case content: a withheld peer's genesis Reject gets nothing."""
     seed_case(datalayer, embargo_active=True)
     (entry,) = seed_ledger(datalayer, 1)
@@ -362,7 +368,7 @@ def test_genesis_reject_from_non_signatory_seeds_no_case(datalayer) -> None:
 @pytest.mark.spec("CM-10-005")
 @pytest.mark.spec("PCR-02-006")
 def test_genesis_pre_seed_itself_withholds_case_from_non_signatory(
-    datalayer,
+    datalayer: SqliteDataLayer,
 ) -> None:
     """The pre-seed gate holds on its own, behind the sender guard (defence in depth)."""
     seed_case(datalayer, embargo_active=True)
@@ -409,7 +415,9 @@ def test_genesis_pre_seed_itself_withholds_case_from_non_signatory(
 
 
 @pytest.mark.spec("CM-10-008")
-def test_embargo_invite_still_reaches_non_signatory(datalayer) -> None:
+def test_embargo_invite_still_reaches_non_signatory(
+    datalayer: SqliteDataLayer,
+) -> None:
     """Embargo meta-protocol is not case content: the relayed Invite goes out."""
     seed_case(datalayer, embargo_active=True)
 
@@ -431,7 +439,7 @@ def test_embargo_invite_still_reaches_non_signatory(datalayer) -> None:
     assert NON_SIGNATORY_ID in probe.value
 
 
-def _remove(datalayer, actor_id: str) -> None:
+def _remove(datalayer: SqliteDataLayer, actor_id: str) -> None:
     """Record the removal fact on *actor_id*'s participant (CM-31-001)."""
     participant = datalayer.read(f"{actor_id}/participant")
     assert isinstance(participant, CaseParticipant)
@@ -442,7 +450,7 @@ def _remove(datalayer, actor_id: str) -> None:
 @pytest.mark.spec("CM-31-017", "CM-10-005")
 @pytest.mark.parametrize("embargo_active", [False, True])
 def test_fanout_pauses_a_removed_signatory(
-    bridge, datalayer, embargo_active: bool
+    bridge: BTBridge, datalayer: SqliteDataLayer, embargo_active: bool
 ) -> None:
     """A removed signatory gets no entry, and its stream is paused.
 
@@ -462,7 +470,7 @@ def test_fanout_pauses_a_removed_signatory(
 
 @pytest.mark.spec("CM-31-017", "CM-10-005")
 def test_replay_sends_nothing_to_a_removed_signatory(
-    bridge, datalayer
+    bridge: BTBridge, datalayer: SqliteDataLayer
 ) -> None:
     """A removed peer's Reject replays nothing and pauses its stream there."""
     seed_case(datalayer, embargo_active=True)
@@ -489,7 +497,9 @@ def test_replay_sends_nothing_to_a_removed_signatory(
 # ---------------------------------------------------------------------------
 
 
-def _closure_status_entry(datalayer, actor_id: str, log_index: int, prev):
+def _closure_status_entry(
+    datalayer: SqliteDataLayer, actor_id: str, log_index: int, prev
+) -> CaseLedgerEntry:
     """A status entry recording *actor_id*'s own (already written) closure."""
     participant = datalayer.read(f"{actor_id}/participant")
     assert isinstance(participant, CaseParticipant)
@@ -513,7 +523,7 @@ def _closure_status_entry(datalayer, actor_id: str, log_index: int, prev):
 
 @pytest.mark.spec("CM-23-004")
 def test_fanout_sends_a_closed_signatory_only_its_own_closure(
-    bridge, datalayer
+    bridge: BTBridge, datalayer: SqliteDataLayer
 ) -> None:
     """The closing step reaches the leaver; the entry after it does not."""
     seed_case(datalayer, embargo_active=True)
@@ -533,7 +543,7 @@ def test_fanout_sends_a_closed_signatory_only_its_own_closure(
 
 @pytest.mark.spec("CM-23-004")
 def test_replay_to_a_closed_peer_stops_at_its_own_closure(
-    bridge, datalayer
+    bridge: BTBridge, datalayer: SqliteDataLayer
 ) -> None:
     """A closed peer's Reject is answered through its closure entry only."""
     seed_case(datalayer, embargo_active=True)
@@ -556,7 +566,7 @@ def test_replay_to_a_closed_peer_stops_at_its_own_closure(
 
 @pytest.mark.spec("CM-23-004")
 def test_replay_to_a_closed_peer_past_its_closure_sends_nothing(
-    bridge, datalayer
+    bridge: BTBridge, datalayer: SqliteDataLayer
 ) -> None:
     seed_case(datalayer, embargo_active=True)
     entries = seed_ledger(datalayer, 2)
@@ -578,7 +588,7 @@ def test_replay_to_a_closed_peer_past_its_closure_sends_nothing(
 @pytest.mark.spec("CM-23-018", "CM-23-004", "SYNC-03-005")
 @pytest.mark.spec("CM-23-048")
 def test_a_closed_peers_reject_is_answered_up_to_its_own_closure(
-    datalayer,
+    datalayer: SqliteDataLayer,
 ) -> None:
     """The whole reject tree, sender guard included, answers a closed peer.
 

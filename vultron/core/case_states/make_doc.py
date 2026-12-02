@@ -16,6 +16,8 @@
 
 import os
 import re
+from collections.abc import Callable
+from typing import Any
 
 from vultron.core.case_states.hypercube import CVDmodel
 from vultron.core.case_states.patterns.explanations import explain
@@ -45,20 +47,20 @@ def _vfd_labels(vf: CS_vf, d: CS_d) -> list[str]:
     return list(_CS_VF_LABELS[vf]) + list(_CS_D_LABELS[d])
 
 
-def _bullet(s):
+def _bullet(s) -> str:
     """Return a markdown bullet for use inside a table cell"""
     return f"&bull;&nbsp;{s}<br/>"
 
 
-def _h2(s):
+def _h2(s) -> str:
     return f"## {s}\n"
 
 
-def _comment(s):
+def _comment(s: str) -> str:
     return f"<!-- {s} -->\n"
 
 
-def _fname(s):
+def _fname(s) -> str:
     # replace uppercase characters with _lowercase
     s = re.sub(r"([A-Z])", r"_\1_", s).lower()
     return f"state_{s}.md"
@@ -68,7 +70,9 @@ def _enum2title(x):
     return x.name.replace("_", " ").title()
 
 
-def _write_node_links(fp, nodes, score_fn=None) -> None:
+def _write_node_links(
+    fp, nodes, score_fn: Callable[[str], float] | None = None
+) -> None:
     """Write predecessor or successor bullet links to *fp*.
 
     Args:
@@ -86,7 +90,9 @@ def _write_node_links(fp, nodes, score_fn=None) -> None:
         fp.write(_bullet(link))
 
 
-def _write_path_links(fp, paths, sg) -> None:
+def _write_path_links(
+    fp, paths: list[list[Any] | list[tuple[Any, Any]]], sg: CVDmodel
+) -> None:
     """Write path bullet links (sequences of transitions) to *fp*.
 
     Args:
@@ -106,7 +112,7 @@ def _write_path_links(fp, paths, sg) -> None:
         fp.write(_bullet(" &rarr; ".join(links)))
 
 
-def print_readme(model_dir="../../docs/case_states"):
+def print_readme(model_dir: str = "../../docs/case_states") -> None:
     sg = CVDmodel()
 
     fpath = os.path.join(model_dir, "index.md")
@@ -138,7 +144,7 @@ def print_readme(model_dir="../../docs/case_states"):
         fp.write("\n")
 
 
-def print_model(model_dir="../../docs/reference/case_states"):
+def print_model(model_dir: str = "../../docs/reference/case_states") -> None:
     # create a graph
     sg = CVDmodel()
 
@@ -198,7 +204,7 @@ def print_model(model_dir="../../docs/reference/case_states"):
             fp.write("|\n")
 
 
-def main():
+def main() -> None:
     outdir = "../../docs/reference/case_states"
 
     # check if parent dir exists

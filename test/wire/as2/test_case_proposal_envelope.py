@@ -80,7 +80,7 @@ def _profile(
 
 
 @pytest.mark.spec("CP-01-010")
-def test_an_inline_profile_with_its_own_policy_parses():
+def test_an_inline_profile_with_its_own_policy_parses() -> None:
     activity = parse_activity(_body(_profile(policy_of=_VENDOR)))
 
     assert isinstance(activity.actor, CoreActor)
@@ -91,7 +91,7 @@ def test_an_inline_profile_with_its_own_policy_parses():
 
 
 @pytest.mark.spec("CP-01-015")
-def test_an_actor_named_by_a_link_is_refused():
+def test_an_actor_named_by_a_link_is_refused() -> None:
     with pytest.raises(
         VultronParseValidationError, match=r"(?s)Link reference.*CP-01-015"
     ):
@@ -99,7 +99,7 @@ def test_an_actor_named_by_a_link_is_refused():
 
 
 @pytest.mark.spec("CP-01-009")
-def test_the_proposers_bare_id_parses_for_the_inbox_to_dereference():
+def test_the_proposers_bare_id_parses_for_the_inbox_to_dereference() -> None:
     """A bare id naming the proposer is the profile by reference."""
     activity = parse_activity(_body(_VENDOR))
 
@@ -108,7 +108,7 @@ def test_the_proposers_bare_id_parses_for_the_inbox_to_dereference():
 
 @pytest.mark.spec("CP-01-009")
 @pytest.mark.spec("CP-01-015")
-def test_a_bare_id_naming_someone_else_is_refused():
+def test_a_bare_id_naming_someone_else_is_refused() -> None:
     with pytest.raises(
         VultronParseValidationError, match=r"(?s)attributedTo.*CP-01-015"
     ):
@@ -116,7 +116,7 @@ def test_a_bare_id_naming_someone_else_is_refused():
 
 
 @pytest.mark.spec("CP-01-009")
-def test_the_extractor_hands_the_proposers_bare_id_to_core():
+def test_the_extractor_hands_the_proposers_bare_id_to_core() -> None:
     """Core gets the normalised id, for the inbox to dereference."""
     event = extract_event(parse_activity(_body(f"{_VENDOR}/")))
 
@@ -127,7 +127,7 @@ def test_the_extractor_hands_the_proposers_bare_id_to_core():
 @pytest.mark.parametrize("actor_type", ["Object", "Actor"])
 def test_an_inline_non_profile_object_is_refused_as_not_a_profile(
     actor_type: str,
-):
+) -> None:
     """An inline object that is not a Vultron actor is not a reference."""
     with pytest.raises(
         VultronParseValidationError, match="not an actor profile"
@@ -138,21 +138,21 @@ def test_an_inline_non_profile_object_is_refused_as_not_a_profile(
 
 
 @pytest.mark.spec("CP-01-010")
-def test_an_untyped_inline_actor_is_refused_as_not_a_profile():
+def test_an_untyped_inline_actor_is_refused_as_not_a_profile() -> None:
     """``{"id": ...}`` is not the proposer's full profile."""
     with pytest.raises(VultronParseValidationError, match="no actor type"):
         parse_activity(_body({"id": _VENDOR}))
 
 
 @pytest.mark.spec("CP-01-010")
-def test_a_profile_that_is_not_the_proposers_is_refused():
+def test_a_profile_that_is_not_the_proposers_is_refused() -> None:
     with pytest.raises(VultronParseValidationError, match="attributedTo"):
         parse_activity(_body(_profile(_OTHER, policy_of=_OTHER)))
 
 
 @pytest.mark.spec("CP-01-010")
 @pytest.mark.spec("EP-01-001")
-def test_a_profile_carrying_another_actors_policy_is_refused():
+def test_a_profile_carrying_another_actors_policy_is_refused() -> None:
     with pytest.raises(
         VultronParseValidationError, match=r"embargoPolicy\.attributedTo"
     ):
@@ -160,7 +160,7 @@ def test_a_profile_carrying_another_actors_policy_is_refused():
 
 
 @pytest.mark.spec("CP-01-010")
-def test_a_create_of_something_else_may_name_its_actor_by_uri():
+def test_a_create_of_something_else_may_name_its_actor_by_uri() -> None:
     """Only the CaseProposal envelope needs the inline profile."""
     body = _body(_VENDOR)
     body["object"] = {
@@ -174,7 +174,7 @@ def test_a_create_of_something_else_may_name_its_actor_by_uri():
 
 
 @pytest.mark.spec("CP-01-010")
-def test_the_extractor_hands_the_inline_profile_to_core():
+def test_the_extractor_hands_the_inline_profile_to_core() -> None:
     activity = parse_activity(_body(_profile(policy_of=_VENDOR)))
 
     event = extract_event(activity)
@@ -197,7 +197,7 @@ def _proposal(attributed_to: str = _VENDOR) -> as_CaseProposal:
 
 
 @pytest.mark.spec("CP-01-010")
-def test_the_factory_carries_the_senders_profile_inline():
+def test_the_factory_carries_the_senders_profile_inline() -> None:
     profile = make(
         VultronOrganization,
         id_=_VENDOR,
@@ -216,7 +216,7 @@ def test_the_factory_carries_the_senders_profile_inline():
 
 
 @pytest.mark.spec("CP-01-010")
-def test_the_factory_refuses_a_profile_that_is_not_the_proposers():
+def test_the_factory_refuses_a_profile_that_is_not_the_proposers() -> None:
     with pytest.raises(VultronActivityConstructionError, match="CP-01-010"):
         create_case_proposal_activity(
             actor=make(VultronOrganization, id_=_OTHER),
@@ -227,7 +227,7 @@ def test_the_factory_refuses_a_profile_that_is_not_the_proposers():
 
 
 @pytest.mark.spec("CP-01-010")
-def test_the_extractor_refuses_an_actor_that_is_neither_form():
+def test_the_extractor_refuses_an_actor_that_is_neither_form() -> None:
     """An activity that reached the extractor without the parse edge's check
     is refused there too, so core always gets a profile or an id."""
     activity = parse_activity(_body(_profile(policy_of=_VENDOR)))

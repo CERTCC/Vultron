@@ -24,13 +24,13 @@ from vultron.core.case_states.hypercube import graph
 
 
 class TestStategraph(unittest.TestCase):
-    def setUp(self):
+    def setUp(self) -> None:
         self.model = sg.CVDmodel()
 
-    def tearDown(self):
+    def tearDown(self) -> None:
         pass
 
-    def test__create_graph(self):
+    def test__create_graph(self) -> None:
         G = graph._create_graph()
 
         # G should have all the states as nodes
@@ -51,7 +51,7 @@ class TestStategraph(unittest.TestCase):
         n_paths = len(list(nx.all_simple_paths(G, "vfdpxa", "VFDPXA")))
         assert n_paths == 70
 
-    def test_valid_states(self):
+    def test_valid_states(self) -> None:
         states = val.valid_states()
         # enforce causality rules
         for x in states:
@@ -61,7 +61,7 @@ class TestStategraph(unittest.TestCase):
         # should be 32 states
         assert len(states) == 32
 
-    def test_H(self):
+    def test_H(self) -> None:
         m = self.model
 
         H = m.H
@@ -69,7 +69,7 @@ class TestStategraph(unittest.TestCase):
         for h in H:
             assert val.is_valid_history(h) is None, h
 
-    def test_paths_from(self):
+    def test_paths_from(self) -> None:
         m = self.model
 
         H = m.sequences_from("VFDpxa")
@@ -87,7 +87,7 @@ class TestStategraph(unittest.TestCase):
         H = m.sequences_from("vfdpxA")
         assert len(H) == 13, H
 
-    def test_paths_to(self):
+    def test_paths_to(self) -> None:
         m = self.model
 
         H = m.sequences_to("VFDPXa")
@@ -108,7 +108,7 @@ class TestStategraph(unittest.TestCase):
         H = m.sequences_to("vfdPXA")
         assert len(H) == 1, H
 
-    def test_walk_from(self):
+    def test_walk_from(self) -> None:
         m = self.model
         start = "vfdpxa"
 
@@ -129,7 +129,7 @@ class TestStategraph(unittest.TestCase):
         assert p > 0
         assert p <= 1
 
-    def test_compute_h_probabilities(self):
+    def test_compute_h_probabilities(self) -> None:
         m = self.model
         H_prob = m.H_prob
 
@@ -142,7 +142,7 @@ class TestStategraph(unittest.TestCase):
             assert v > 0
             assert v <= 1
 
-    def test_compute_tfidf(self):
+    def test_compute_tfidf(self) -> None:
         m = self.model
         df = m._compute_tfidf()
 
@@ -152,7 +152,7 @@ class TestStategraph(unittest.TestCase):
         assert tfidf.min() >= 0, tfidf.min()
         assert tfidf.max() <= 20, tfidf.max()
 
-    def test_compute_s_scores(self):
+    def test_compute_s_scores(self) -> None:
         m = self.model
 
         score = m._compute_s_scores()
@@ -161,7 +161,7 @@ class TestStategraph(unittest.TestCase):
             assert v >= -10
             assert v <= 10
 
-    def test_init_df(self):
+    def test_init_df(self) -> None:
         m = self.model
         df = m._init_H_df()
 
@@ -188,7 +188,7 @@ class TestStategraph(unittest.TestCase):
                 assert x >= 0
                 assert x <= 1
 
-    def test_compute_f_d(self):
+    def test_compute_f_d(self) -> None:
         m = self.model
         f_d = m._compute_f_d()
         assert isinstance(f_d, dict)
@@ -201,7 +201,7 @@ class TestStategraph(unittest.TestCase):
             assert v > 0
             assert v <= 1
 
-    def test_compute_f_d_orig(self):
+    def test_compute_f_d_orig(self) -> None:
         m = self.model
         f_d = m._compute_f_d_orig()
 
@@ -209,7 +209,7 @@ class TestStategraph(unittest.TestCase):
             assert v > 0
             assert v <= 1
 
-    def test_build_good(self):
+    def test_build_good(self) -> None:
         m = self.model
         good = m._build_good()
 
@@ -230,7 +230,7 @@ class TestStategraph(unittest.TestCase):
             assert v > 0
             assert v <= 1
 
-    def test_build_bad(self):
+    def test_build_bad(self) -> None:
         m = self.model
         bad = m._build_bad()
 
@@ -251,7 +251,7 @@ class TestStategraph(unittest.TestCase):
             assert v > 0
             assert v <= 1
 
-    def test_build_index(self):
+    def test_build_index(self) -> None:
         m = self.model
 
         idx = m._construct_index()
@@ -270,7 +270,7 @@ class TestStategraph(unittest.TestCase):
             # position of each letter is the same regardless of case
             assert idx[k] == idx[u]
 
-    def test_build_good_patterns(self):
+    def test_build_good_patterns(self) -> None:
         m = self.model
 
         g = m._construct_good_patterns()
@@ -296,7 +296,7 @@ class TestStategraph(unittest.TestCase):
             wildcards = [c for c in pattern if c == "."]
             assert len(wildcards) == 4
 
-    def test_build_bad_patterns(self):
+    def test_build_bad_patterns(self) -> None:
         m = self.model
 
         b = m._construct_bad_patterns()
@@ -322,7 +322,7 @@ class TestStategraph(unittest.TestCase):
             wildcards = [c for c in pattern if c == "."]
             assert len(wildcards) == 4
 
-    def test_state_adjacency(self):
+    def test_state_adjacency(self) -> None:
         m = self.model
         df = m.state_adjacency_matrix()
 
@@ -338,7 +338,7 @@ class TestStategraph(unittest.TestCase):
             assert row > 0
         assert total.iloc[-1] == 0
 
-    def test_state_transition(self):
+    def test_state_transition(self) -> None:
         m = self.model
         df = m.state_transition_matrix()
 
@@ -348,7 +348,7 @@ class TestStategraph(unittest.TestCase):
             assert row == 1
         assert total.iloc[-1] == 0
 
-    def test_init_sdf(self):
+    def test_init_sdf(self) -> None:
         m = self.model
         df = m._init_sdf()
 
@@ -361,7 +361,7 @@ class TestStategraph(unittest.TestCase):
         assert not any(df["rank"].isnull())
         assert not any(df["pagerank"].isnull())
 
-    def test_find_states(self):
+    def test_find_states(self) -> None:
         m = self.model
         pat = ".f.PxA"
         matches = m.find_states(pat)
@@ -372,7 +372,7 @@ class TestStategraph(unittest.TestCase):
         with pytest.raises(err.CVDmodelError):
             m.find_states("abcdefg")
 
-    def test_next_state(self):
+    def test_next_state(self) -> None:
         m = self.model
 
         from itertools import product
@@ -390,7 +390,7 @@ class TestStategraph(unittest.TestCase):
             assert isinstance(next_states, list)
             assert len(next_states) > 0
 
-    def test_compute_pagerank(self):
+    def test_compute_pagerank(self) -> None:
         m = self.model
 
         pr = m.compute_pagerank()

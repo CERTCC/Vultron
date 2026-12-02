@@ -24,13 +24,13 @@ from vultron.core.states.rm import (
 
 
 class MyTestCase(unittest.TestCase):
-    def setUp(self):
+    def setUp(self) -> None:
         pass
 
-    def tearDown(self):
+    def tearDown(self) -> None:
         pass
 
-    def test_report_management_states(self):
+    def test_report_management_states(self) -> None:
         assert RM.START is RM.S
         assert RM.RECEIVED is RM.R
         assert RM.INVALID is RM.I
@@ -39,7 +39,7 @@ class MyTestCase(unittest.TestCase):
         assert RM.ACCEPTED is RM.A
         assert RM.CLOSED is RM.C
 
-    def test_report_management_state_names(self):
+    def test_report_management_state_names(self) -> None:
         assert RM.S.name == "START"
         assert RM.R.name == "RECEIVED"
         assert RM.I.name == "INVALID"
@@ -48,7 +48,7 @@ class MyTestCase(unittest.TestCase):
         assert RM.A.name == "ACCEPTED"
         assert RM.C.name == "CLOSED"
 
-    def test_rm_closable(self):
+    def test_rm_closable(self) -> None:
         assert RM.S not in RM_CLOSABLE
         assert RM.R in RM_CLOSABLE
 
@@ -61,7 +61,7 @@ class MyTestCase(unittest.TestCase):
 
         assert RM.C not in RM_CLOSABLE
 
-    def test_rm_unclosed(self):
+    def test_rm_unclosed(self) -> None:
         assert RM.S in RM_UNCLOSED
         assert RM.R in RM_UNCLOSED
         assert RM.I in RM_UNCLOSED
@@ -71,7 +71,7 @@ class MyTestCase(unittest.TestCase):
 
         assert RM.C not in RM_UNCLOSED
 
-    def test_rm_active(self):
+    def test_rm_active(self) -> None:
         assert RM.S not in RM_ACTIVE
 
         assert RM.R in RM_ACTIVE

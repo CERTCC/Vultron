@@ -20,23 +20,30 @@ Tests for the case trigger endpoints
 Verifies TB-01 through TB-07 requirements from specs/triggerable-behaviors.yaml.
 """
 
+from collections.abc import Callable, Iterator
+from types import SimpleNamespace
+from typing import Any
 from unittest.mock import AsyncMock, patch
 
 import pytest
 from fastapi import FastAPI, status
 from fastapi.testclient import TestClient
+from py_trees.behaviour import Behaviour
 
 from test.support.case_owner import CASE_OWNER_ID
 from test.support.embargo_register import activate
 from test.support.future_dates import days_from_now
 from test.support.objects import make
+from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.adapters.driving.fastapi.deps import get_trigger_dl
 from vultron.adapters.driving.fastapi.routers import (
     trigger_case as trigger_case_router,
 )
+from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.dimensions import (
     RmDimension,
 )
+from vultron.core.models.report import VulnerabilityReport
 from vultron.core.participants.authority import resolve_case_manager_id
 from vultron.core.states.rm import RM
 from vultron.enums.roles import CVDRole
@@ -61,7 +68,9 @@ from vultron.wire.as2.vocab.objects.vulnerability_case import (
 _FLUSH = "vultron.adapters.driving.fastapi.trigger_runner.outbox_handler"
 
 
-def _add_case_manager(case: as_VulnerabilityCase, dl) -> as_Service:
+def _add_case_manager(
+    case: as_VulnerabilityCase, dl: SqliteDataLayer
+) -> as_Service:
     """Add a CASE_MANAGER participant to *case* and return the case actor."""
     case_actor = make(as_Service, name=f"Case Actor for {case.name}")
     dl.create(case_actor)
@@ -83,7 +92,7 @@ def _add_case_manager(case: as_VulnerabilityCase, dl) -> as_Service:
 
 
 @pytest.fixture(autouse=True)
-def _no_outbox_delivery():
+def _no_outbox_delivery() -> Iterator[None]:
     """Suppress real outbox delivery for every test in this module.
 
     ``outbox_handler`` uses HTTP with exponential-backoff retries. When
@@ -105,7 +114,7 @@ def _no_outbox_delivery():
 
 
 @pytest.fixture
-def client_triggers(dl):
+def client_triggers(dl: SqliteDataLayer) -> Iterator[TestClient]:
     """The case router over the ``dl`` store: one override reaches both the
     dispatcher and the flush (TRIG-06-002)."""
     app = FastAPI()
@@ -117,7 +126,9 @@ def client_triggers(dl):
 
 
 @pytest.fixture
-def case_with_participant(dl, actor):
+def case_with_participant(
+    dl: SqliteDataLayer, actor: as_Service
+) -> VulnerabilityCase:
     """Create a as_VulnerabilityCase with the actor as a as_CaseParticipant.
 
     The participant is pre-seeded to RM.VALID so that engage/defer triggers
@@ -148,7 +159,7 @@ def case_with_participant(dl, actor):
 
 
 @pytest.fixture
-def case_without_participant(dl):
+def case_without_participant(dl: SqliteDataLayer) -> VulnerabilityCase:
     """Create a as_VulnerabilityCase with a Case Manager but no participant for the actor."""
     case_obj = make(
         as_VulnerabilityCase,
@@ -166,8 +177,10 @@ def case_without_participant(dl):
 
 
 def test_trigger_engage_case_returns_202(
-    client_triggers, actor, case_with_participant
-):
+    client_triggers: TestClient,
+    actor: as_Service,
+    case_with_participant: VulnerabilityCase,
+) -> None:
     """TB-01-002: POST /actors/{id}/trigger/engage-case returns HTTP 202."""
     resp = client_triggers.post(
         f"/actors/{actor.id_}/trigger/engage-case",
@@ -177,8 +190,10 @@ def test_trigger_engage_case_returns_202(
 
 
 def test_trigger_engage_case_response_contains_activity_key(
-    client_triggers, actor, case_with_participant
-):
+    client_triggers: TestClient,
+    actor: as_Service,
+    case_with_participant: VulnerabilityCase,
+) -> None:
     """TB-04-001: Successful trigger response body contains 'activity' key."""
     resp = client_triggers.post(
         f"/actors/{actor.id_}/trigger/engage-case",
@@ -191,8 +206,8 @@ def test_trigger_engage_case_response_contains_activity_key(
 
 
 def test_trigger_engage_case_missing_case_id_returns_422(
-    client_triggers, actor
-):
+    client_triggers: TestClient, actor: as_Service
+) -> None:
     """TB-03-001: Request missing case_id returns HTTP 422."""
     resp = client_triggers.post(
         f"/actors/{actor.id_}/trigger/engage-case",
@@ -202,8 +217,10 @@ def test_trigger_engage_case_missing_case_id_returns_422(
 
 
 def test_trigger_engage_case_ignores_unknown_fields(
-    client_triggers, actor, case_with_participant
-):
+    client_triggers: TestClient,
+    actor: as_Service,
+    case_with_participant: VulnerabilityCase,
+) -> None:
     """TB-03-002: Unknown fields in request body are silently ignored."""
     resp = client_triggers.post(
         f"/actors/{actor.id_}/trigger/engage-case",
@@ -212,7 +229,9 @@ def test_trigger_engage_case_ignores_unknown_fields(
     assert resp.status_code == status.HTTP_202_ACCEPTED
 
 
-def test_trigger_engage_case_unknown_actor_returns_404(client_triggers):
+def test_trigger_engage_case_unknown_actor_returns_404(
+    client_triggers: TestClient,
+) -> None:
     """HTTP-03-005: Unknown actor_id returns HTTP 404 with structured body."""
     resp = client_triggers.post(
         "/actors/nonexistent-actor/trigger/engage-case",
@@ -224,7 +243,9 @@ def test_trigger_engage_case_unknown_actor_returns_404(client_triggers):
     assert data["detail"]["activity_id"] is None
 
 
-def test_trigger_engage_case_unknown_case_returns_404(client_triggers, actor):
+def test_trigger_engage_case_unknown_case_returns_404(
+    client_triggers: TestClient, actor: as_Service
+) -> None:
     """HTTP-03-005: Unknown case_id returns HTTP 404."""
     resp = client_triggers.post(
         f"/actors/{actor.id_}/trigger/engage-case",
@@ -236,8 +257,8 @@ def test_trigger_engage_case_unknown_case_returns_404(client_triggers, actor):
 
 
 def test_trigger_engage_case_invalid_case_id_returns_422(
-    client_triggers, actor
-):
+    client_triggers: TestClient, actor: as_Service
+) -> None:
     """engage-case with a non-URI case_id returns HTTP 422."""
     resp = client_triggers.post(
         f"/actors/{actor.id_}/trigger/engage-case",
@@ -247,8 +268,11 @@ def test_trigger_engage_case_invalid_case_id_returns_422(
 
 
 def test_trigger_engage_case_adds_activity_to_outbox(
-    client_triggers, dl, actor, case_with_participant
-):
+    client_triggers: TestClient,
+    dl: SqliteDataLayer,
+    actor: as_Service,
+    case_with_participant: VulnerabilityCase,
+) -> None:
     """TB-07-001: Successful trigger adds a new activity to actor's outbox."""
     outbox_before = set(dl.outbox_list())
 
@@ -262,7 +286,9 @@ def test_trigger_engage_case_adds_activity_to_outbox(
     assert len(outbox_after - outbox_before) >= 1
 
 
-def _actor_status_ids(dl, case_id: str, actor_id: str) -> list[str]:
+def _actor_status_ids(
+    dl: SqliteDataLayer, case_id: str, actor_id: str
+) -> list[str]:
     """The ids of *actor_id*'s participant statuses in *case_id*."""
     case = dl.read(case_id)
     participant = dl.read(case.actor_participant_index[actor_id])
@@ -270,8 +296,11 @@ def _actor_status_ids(dl, case_id: str, actor_id: str) -> list[str]:
 
 
 def test_trigger_engage_case_leaves_the_participant_to_the_case_manager(
-    client_triggers, dl, actor, case_with_participant
-):
+    client_triggers: TestClient,
+    dl: SqliteDataLayer,
+    actor: as_Service,
+    case_with_participant: VulnerabilityCase,
+) -> None:
     """engage-case sends the decision and writes no status of its own.
 
     The CASE_MANAGER records RM ACCEPTED when it accepts the decision and
@@ -292,8 +321,11 @@ def test_trigger_engage_case_leaves_the_participant_to_the_case_manager(
 
 
 def test_trigger_engage_case_no_participant_returns_422(
-    client_triggers, actor, case_without_participant, caplog
-):
+    client_triggers: TestClient,
+    actor: as_Service,
+    case_without_participant: VulnerabilityCase,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     """engage-case returns 422 when actor has no participant record in the case.
 
     Pre-#712: the RM update silently failed and 202 was returned anyway.
@@ -317,8 +349,10 @@ def test_trigger_engage_case_no_participant_returns_422(
 
 
 def test_trigger_defer_case_returns_202(
-    client_triggers, actor, case_with_participant
-):
+    client_triggers: TestClient,
+    actor: as_Service,
+    case_with_participant: VulnerabilityCase,
+) -> None:
     """TB-01-002: POST /actors/{id}/trigger/defer-case returns HTTP 202."""
     resp = client_triggers.post(
         f"/actors/{actor.id_}/trigger/defer-case",
@@ -328,8 +362,10 @@ def test_trigger_defer_case_returns_202(
 
 
 def test_trigger_defer_case_response_contains_activity_key(
-    client_triggers, actor, case_with_participant
-):
+    client_triggers: TestClient,
+    actor: as_Service,
+    case_with_participant: VulnerabilityCase,
+) -> None:
     """TB-04-001: Successful trigger response body contains 'activity' key."""
     resp = client_triggers.post(
         f"/actors/{actor.id_}/trigger/defer-case",
@@ -342,8 +378,8 @@ def test_trigger_defer_case_response_contains_activity_key(
 
 
 def test_trigger_defer_case_missing_case_id_returns_422(
-    client_triggers, actor
-):
+    client_triggers: TestClient, actor: as_Service
+) -> None:
     """TB-03-001: Request missing case_id returns HTTP 422."""
     resp = client_triggers.post(
         f"/actors/{actor.id_}/trigger/defer-case",
@@ -353,8 +389,10 @@ def test_trigger_defer_case_missing_case_id_returns_422(
 
 
 def test_trigger_defer_case_ignores_unknown_fields(
-    client_triggers, actor, case_with_participant
-):
+    client_triggers: TestClient,
+    actor: as_Service,
+    case_with_participant: VulnerabilityCase,
+) -> None:
     """TB-03-002: Unknown fields in request body are silently ignored."""
     resp = client_triggers.post(
         f"/actors/{actor.id_}/trigger/defer-case",
@@ -363,7 +401,9 @@ def test_trigger_defer_case_ignores_unknown_fields(
     assert resp.status_code == status.HTTP_202_ACCEPTED
 
 
-def test_trigger_defer_case_unknown_actor_returns_404(client_triggers):
+def test_trigger_defer_case_unknown_actor_returns_404(
+    client_triggers: TestClient,
+) -> None:
     """HTTP-03-005: Unknown actor_id returns HTTP 404 with structured body."""
     resp = client_triggers.post(
         "/actors/nonexistent/trigger/defer-case",
@@ -374,7 +414,9 @@ def test_trigger_defer_case_unknown_actor_returns_404(client_triggers):
     assert data["detail"]["error"] == "NotFound"
 
 
-def test_trigger_defer_case_unknown_case_returns_404(client_triggers, actor):
+def test_trigger_defer_case_unknown_case_returns_404(
+    client_triggers: TestClient, actor: as_Service
+) -> None:
     """HTTP-03-005: Unknown case_id returns HTTP 404."""
     resp = client_triggers.post(
         f"/actors/{actor.id_}/trigger/defer-case",
@@ -384,8 +426,8 @@ def test_trigger_defer_case_unknown_case_returns_404(client_triggers, actor):
 
 
 def test_trigger_defer_case_invalid_case_id_returns_422(
-    client_triggers, actor
-):
+    client_triggers: TestClient, actor: as_Service
+) -> None:
     """defer-case with a non-URI case_id returns HTTP 422."""
     resp = client_triggers.post(
         f"/actors/{actor.id_}/trigger/defer-case",
@@ -395,8 +437,11 @@ def test_trigger_defer_case_invalid_case_id_returns_422(
 
 
 def test_trigger_defer_case_adds_activity_to_outbox(
-    client_triggers, dl, actor, case_with_participant
-):
+    client_triggers: TestClient,
+    dl: SqliteDataLayer,
+    actor: as_Service,
+    case_with_participant: VulnerabilityCase,
+) -> None:
     """TB-07-001: Successful trigger adds a new activity to actor's outbox."""
     outbox_before = set(dl.outbox_list())
 
@@ -411,8 +456,11 @@ def test_trigger_defer_case_adds_activity_to_outbox(
 
 
 def test_trigger_defer_case_leaves_the_participant_to_the_case_manager(
-    client_triggers, dl, actor, case_with_participant
-):
+    client_triggers: TestClient,
+    dl: SqliteDataLayer,
+    actor: as_Service,
+    case_with_participant: VulnerabilityCase,
+) -> None:
     """defer-case sends the decision and writes no status of its own.
 
     The CASE_MANAGER records RM DEFERRED when it accepts the decision and
@@ -438,7 +486,9 @@ def test_trigger_defer_case_leaves_the_participant_to_the_case_manager(
 
 
 @pytest.fixture
-def owner_case_under_embargo(dl, actor):
+def owner_case_under_embargo(
+    dl: SqliteDataLayer, actor: as_Service
+) -> VulnerabilityCase:
     """A case whose CASE_OWNER is *actor*, with an embargo in force."""
     case_obj = make(
         as_VulnerabilityCase,
@@ -469,8 +519,11 @@ def owner_case_under_embargo(dl, actor):
 
 @pytest.mark.spec("TRIG-13-001")
 def test_trigger_leave_case_queues_one_leave_to_the_case_manager(
-    client_triggers, dl, actor, case_with_participant
-):
+    client_triggers: TestClient,
+    dl: SqliteDataLayer,
+    actor: as_Service,
+    case_with_participant: VulnerabilityCase,
+) -> None:
     """leave-case returns 202 with a Leave addressed to the CASE_MANAGER."""
     outbox_before = set(dl.outbox_list())
     resp = client_triggers.post(
@@ -487,8 +540,11 @@ def test_trigger_leave_case_queues_one_leave_to_the_case_manager(
 
 
 def test_trigger_leave_case_does_not_close_the_sender_at_send_time(
-    client_triggers, dl, actor, case_with_participant
-):
+    client_triggers: TestClient,
+    dl: SqliteDataLayer,
+    actor: as_Service,
+    case_with_participant: VulnerabilityCase,
+) -> None:
     """RM.CLOSED comes from the CASE_MANAGER's entries, not the send."""
     client_triggers.post(
         f"/actors/{actor.id_}/trigger/leave-case",
@@ -501,8 +557,8 @@ def test_trigger_leave_case_does_not_close_the_sender_at_send_time(
 
 
 def test_trigger_leave_case_missing_case_id_returns_422(
-    client_triggers, actor
-):
+    client_triggers: TestClient, actor: as_Service
+) -> None:
     """TB-03-001: Request missing case_id returns HTTP 422."""
     resp = client_triggers.post(
         f"/actors/{actor.id_}/trigger/leave-case", json={}
@@ -510,7 +566,9 @@ def test_trigger_leave_case_missing_case_id_returns_422(
     assert resp.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
 
 
-def test_trigger_leave_case_unknown_case_returns_404(client_triggers, actor):
+def test_trigger_leave_case_unknown_case_returns_404(
+    client_triggers: TestClient, actor: as_Service
+) -> None:
     """HTTP-03-005: Unknown case_id returns HTTP 404."""
     resp = client_triggers.post(
         f"/actors/{actor.id_}/trigger/leave-case",
@@ -521,8 +579,11 @@ def test_trigger_leave_case_unknown_case_returns_404(client_triggers, actor):
 
 @pytest.mark.spec("TRIG-13-002")
 def test_trigger_leave_case_failing_pre_close_action_returns_422(
-    client_triggers, dl, actor, case_with_participant
-):
+    client_triggers: TestClient,
+    dl: SqliteDataLayer,
+    actor: as_Service,
+    case_with_participant: VulnerabilityCase,
+) -> None:
     """A failing PreCloseAction backend answers 422 with nothing queued."""
     from test.support.call_out import declines_to_act
     from vultron.core.behaviors.call_out.bundles.close_report import (
@@ -535,7 +596,7 @@ def test_trigger_leave_case_failing_pre_close_action_returns_422(
         pre_close_action_factory=declines_to_act
     )
 
-    def _with_failing_call_out(**kwargs):
+    def _with_failing_call_out(**kwargs: Any) -> Behaviour:
         return build_tree(**{**kwargs, "call_out": failing})
 
     outbox_before = set(dl.outbox_list())
@@ -554,8 +615,11 @@ def test_trigger_leave_case_failing_pre_close_action_returns_422(
 
 @pytest.mark.spec("TRIG-13-003")
 def test_trigger_leave_case_owner_under_embargo_returns_409(
-    client_triggers, dl, actor, owner_case_under_embargo
-):
+    client_triggers: TestClient,
+    dl: SqliteDataLayer,
+    actor: as_Service,
+    owner_case_under_embargo: VulnerabilityCase,
+) -> None:
     """The Case Owner is told to terminate the embargo; nothing is queued."""
     outbox_before = set(dl.outbox_list())
     resp = client_triggers.post(
@@ -589,8 +653,11 @@ class TestTriggerCaseOutboxCanonicalId:
     """
 
     def test_engage_case_short_segment_drains_the_canonical_store(
-        self, dl, actor, case_with_participant
-    ):
+        self,
+        dl: SqliteDataLayer,
+        actor: as_Service,
+        case_with_participant: VulnerabilityCase,
+    ) -> None:
         """``outbox_handler`` receives the canonical-URI-keyed DataLayer.
 
         When the URL uses a short UUID (last path segment of ``actor.id_``),
@@ -608,7 +675,7 @@ class TestTriggerCaseOutboxCanonicalId:
 
         captured_dl_arg = []
 
-        async def capture_outbox(actor_id, actor_dl):
+        async def capture_outbox(actor_id, actor_dl) -> None:
             captured_dl_arg.append((actor_id, actor_dl))
 
         with pytest.MonkeyPatch.context() as mp:
@@ -636,7 +703,7 @@ class TestTriggerCaseOutboxCanonicalId:
 
 
 @pytest.fixture
-def report(dl):
+def report(dl: SqliteDataLayer) -> VulnerabilityReport:
     """Create a persisted as_VulnerabilityReport for use in tests."""
     from vultron.wire.as2.vocab.objects.vulnerability_report import (
         as_VulnerabilityReport,
@@ -652,7 +719,7 @@ def report(dl):
 
 
 @pytest.fixture
-def short_id_env(report):
+def short_id_env(report: VulnerabilityReport) -> Iterator[SimpleNamespace]:
     """An actor addressable by its short path segment, with its own store.
 
     A trigger route resolves its ``{actor_id}`` path segment by *computation* —
@@ -685,7 +752,9 @@ def short_id_env(report):
     actor_id = canonical_actor_uri(segment)
     reset_datalayer(actor_id)
 
-    def _in_memory_actor_dl(actor_id: str = FastAPIPath(...)):
+    def _in_memory_actor_dl(
+        actor_id: str = FastAPIPath(...),
+    ) -> SqliteDataLayer:
         """Route per actor, in memory.
 
         A single fixed store would defeat the routing under test: the point is
@@ -747,7 +816,9 @@ def short_id_env(report):
 # ===========================================================================
 
 
-def test_trigger_create_case_returns_202(client_triggers, actor):
+def test_trigger_create_case_returns_202(
+    client_triggers: TestClient, actor: as_Service
+) -> None:
     """TB-01-002: POST /actors/{id}/trigger/create-case returns HTTP 202."""
     resp = client_triggers.post(
         f"/actors/{actor.id_}/trigger/create-case",
@@ -757,8 +828,8 @@ def test_trigger_create_case_returns_202(client_triggers, actor):
 
 
 def test_trigger_create_case_response_contains_activity(
-    client_triggers, actor
-):
+    client_triggers: TestClient, actor: as_Service
+) -> None:
     """TB-04-001: Successful trigger response body contains 'activity' key."""
     resp = client_triggers.post(
         f"/actors/{actor.id_}/trigger/create-case",
@@ -770,7 +841,9 @@ def test_trigger_create_case_response_contains_activity(
     assert data["activity"] is not None
 
 
-def test_trigger_create_case_with_report_id(client_triggers, actor, report):
+def test_trigger_create_case_with_report_id(
+    client_triggers: TestClient, actor: as_Service, report: VulnerabilityReport
+) -> None:
     """Create-case with optional report_id returns 202."""
     resp = client_triggers.post(
         f"/actors/{actor.id_}/trigger/create-case",
@@ -783,7 +856,9 @@ def test_trigger_create_case_with_report_id(client_triggers, actor, report):
     assert resp.status_code == status.HTTP_202_ACCEPTED
 
 
-def test_trigger_create_case_missing_name_returns_422(client_triggers, actor):
+def test_trigger_create_case_missing_name_returns_422(
+    client_triggers: TestClient, actor: as_Service
+) -> None:
     """TB-03-001: Missing required field returns HTTP 422."""
     resp = client_triggers.post(
         f"/actors/{actor.id_}/trigger/create-case",
@@ -792,7 +867,9 @@ def test_trigger_create_case_missing_name_returns_422(client_triggers, actor):
     assert resp.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
 
 
-def test_trigger_create_case_ignores_unknown_fields(client_triggers, actor):
+def test_trigger_create_case_ignores_unknown_fields(
+    client_triggers: TestClient, actor: as_Service
+) -> None:
     """TB-03-002: Unknown fields in request body are silently ignored."""
     resp = client_triggers.post(
         f"/actors/{actor.id_}/trigger/create-case",
@@ -801,7 +878,9 @@ def test_trigger_create_case_ignores_unknown_fields(client_triggers, actor):
     assert resp.status_code == status.HTTP_202_ACCEPTED
 
 
-def test_trigger_create_case_unknown_actor_returns_404(client_triggers):
+def test_trigger_create_case_unknown_actor_returns_404(
+    client_triggers: TestClient,
+) -> None:
     """HTTP-03-005: Unknown actor_id returns HTTP 404."""
     resp = client_triggers.post(
         "/actors/nonexistent-actor/trigger/create-case",
@@ -813,8 +892,8 @@ def test_trigger_create_case_unknown_actor_returns_404(client_triggers):
 
 
 def test_trigger_create_case_short_actor_id_updates_outbox_without_warning(
-    short_id_env, caplog
-):
+    short_id_env: SimpleNamespace, caplog: pytest.LogCaptureFixture
+) -> None:
     """A short actor id in the path still queues to that actor's own outbox."""
     import logging
 
@@ -845,8 +924,11 @@ def test_trigger_create_case_short_actor_id_updates_outbox_without_warning(
 
 
 def test_trigger_add_report_to_case_returns_202(
-    client_triggers, actor, case_with_participant, report
-):
+    client_triggers: TestClient,
+    actor: as_Service,
+    case_with_participant: VulnerabilityCase,
+    report: VulnerabilityReport,
+) -> None:
     """TB-01-002: POST /actors/{id}/trigger/add-report-to-case returns 202."""
     resp = client_triggers.post(
         f"/actors/{actor.id_}/trigger/add-report-to-case",
@@ -859,8 +941,11 @@ def test_trigger_add_report_to_case_returns_202(
 
 
 def test_trigger_add_report_to_case_response_contains_activity(
-    client_triggers, actor, case_with_participant, report
-):
+    client_triggers: TestClient,
+    actor: as_Service,
+    case_with_participant: VulnerabilityCase,
+    report: VulnerabilityReport,
+) -> None:
     """TB-04-001: Successful trigger response contains 'activity' key."""
     resp = client_triggers.post(
         f"/actors/{actor.id_}/trigger/add-report-to-case",
@@ -875,8 +960,10 @@ def test_trigger_add_report_to_case_response_contains_activity(
 
 
 def test_trigger_add_report_to_case_missing_report_id_returns_422(
-    client_triggers, actor, case_with_participant
-):
+    client_triggers: TestClient,
+    actor: as_Service,
+    case_with_participant: VulnerabilityCase,
+) -> None:
     """TB-03-001: Missing report_id returns HTTP 422."""
     resp = client_triggers.post(
         f"/actors/{actor.id_}/trigger/add-report-to-case",
@@ -886,8 +973,8 @@ def test_trigger_add_report_to_case_missing_report_id_returns_422(
 
 
 def test_trigger_add_report_to_case_unknown_case_returns_404(
-    client_triggers, actor, report
-):
+    client_triggers: TestClient, actor: as_Service, report: VulnerabilityReport
+) -> None:
     """HTTP-03-005: Unknown case_id returns HTTP 404."""
     resp = client_triggers.post(
         f"/actors/{actor.id_}/trigger/add-report-to-case",
@@ -900,8 +987,10 @@ def test_trigger_add_report_to_case_unknown_case_returns_404(
 
 
 def test_trigger_add_report_to_case_unknown_report_returns_404(
-    client_triggers, actor, case_with_participant
-):
+    client_triggers: TestClient,
+    actor: as_Service,
+    case_with_participant: VulnerabilityCase,
+) -> None:
     """HTTP-03-005: Unknown report_id returns HTTP 404."""
     resp = client_triggers.post(
         f"/actors/{actor.id_}/trigger/add-report-to-case",
@@ -914,8 +1003,8 @@ def test_trigger_add_report_to_case_unknown_report_returns_404(
 
 
 def test_trigger_add_report_short_actor_id_updates_outbox_without_warning(
-    short_id_env, caplog
-):
+    short_id_env: SimpleNamespace, caplog: pytest.LogCaptureFixture
+) -> None:
     """A short actor id in the path does not break add-report outbox updates."""
     import logging
 
@@ -944,8 +1033,11 @@ def test_trigger_add_report_short_actor_id_updates_outbox_without_warning(
 
 
 def test_trigger_add_object_to_case_returns_202(
-    client_triggers, actor, case_with_participant, report
-):
+    client_triggers: TestClient,
+    actor: as_Service,
+    case_with_participant: VulnerabilityCase,
+    report: VulnerabilityReport,
+) -> None:
     """TB-01-002: POST /actors/{id}/trigger/add-object-to-case returns 202."""
     resp = client_triggers.post(
         f"/actors/{actor.id_}/trigger/add-object-to-case",
@@ -958,8 +1050,11 @@ def test_trigger_add_object_to_case_returns_202(
 
 
 def test_trigger_add_object_to_case_response_contains_activity(
-    client_triggers, actor, case_with_participant, report
-):
+    client_triggers: TestClient,
+    actor: as_Service,
+    case_with_participant: VulnerabilityCase,
+    report: VulnerabilityReport,
+) -> None:
     """TB-04-001: Response body contains 'activity' key (TRIG-10-001)."""
     resp = client_triggers.post(
         f"/actors/{actor.id_}/trigger/add-object-to-case",
@@ -975,8 +1070,10 @@ def test_trigger_add_object_to_case_response_contains_activity(
 
 
 def test_trigger_add_object_to_case_missing_object_id_returns_422(
-    client_triggers, actor, case_with_participant
-):
+    client_triggers: TestClient,
+    actor: as_Service,
+    case_with_participant: VulnerabilityCase,
+) -> None:
     """Missing object_id returns HTTP 422."""
     resp = client_triggers.post(
         f"/actors/{actor.id_}/trigger/add-object-to-case",
@@ -986,8 +1083,10 @@ def test_trigger_add_object_to_case_missing_object_id_returns_422(
 
 
 def test_trigger_add_object_to_case_unknown_object_returns_404(
-    client_triggers, actor, case_with_participant
-):
+    client_triggers: TestClient,
+    actor: as_Service,
+    case_with_participant: VulnerabilityCase,
+) -> None:
     """HTTP-03-005: Unknown object_id returns HTTP 404 (TRIG-10-001)."""
     resp = client_triggers.post(
         f"/actors/{actor.id_}/trigger/add-object-to-case",
@@ -1000,8 +1099,8 @@ def test_trigger_add_object_to_case_unknown_object_returns_404(
 
 
 def test_trigger_add_object_to_case_unknown_case_returns_404(
-    client_triggers, actor, report
-):
+    client_triggers: TestClient, actor: as_Service, report: VulnerabilityReport
+) -> None:
     """HTTP-03-005: Unknown case_id returns HTTP 404 (TRIG-10-001)."""
     resp = client_triggers.post(
         f"/actors/{actor.id_}/trigger/add-object-to-case",
@@ -1045,8 +1144,12 @@ def test_trigger_add_object_to_case_unknown_case_returns_404(
     ],
 )
 def test_trigger_add_object_to_case_refused_type_returns_422(
-    client_triggers, actor, case_with_participant, dl, make_object
-):
+    client_triggers: TestClient,
+    actor: as_Service,
+    case_with_participant: VulnerabilityCase,
+    dl: SqliteDataLayer,
+    make_object: Callable[..., Any],
+) -> None:
     """An object the general trigger must not add is refused, not queued."""
     obj = make_object(case_with_participant.id_)
     dl.create(obj)
@@ -1066,8 +1169,11 @@ def test_trigger_add_object_to_case_refused_type_returns_422(
 
 @pytest.mark.spec("TRIG-10-001")
 def test_trigger_add_object_to_case_no_wire_form_returns_422(
-    client_triggers, actor, case_with_participant, dl
-):
+    client_triggers: TestClient,
+    actor: as_Service,
+    case_with_participant: VulnerabilityCase,
+    dl: SqliteDataLayer,
+) -> None:
     """A stored object with no AS2 form is the caller's bad request: 422
     with nothing queued, never a 500."""
     from vultron.core.models.offer_record import VultronOfferRecord
@@ -1095,8 +1201,12 @@ def test_trigger_add_object_to_case_no_wire_form_returns_422(
 
 @pytest.mark.spec("TRIG-10-001")
 def test_trigger_add_object_to_case_addresses_add_to_case_manager(
-    client_triggers, actor, case_with_participant, report, dl
-):
+    client_triggers: TestClient,
+    actor: as_Service,
+    case_with_participant: VulnerabilityCase,
+    report: VulnerabilityReport,
+    dl: SqliteDataLayer,
+) -> None:
     """The queued Add goes to the CASE_MANAGER and no one else (PCR-08-005)."""
     case_manager_id = resolve_case_manager_id(case_with_participant, dl)
     assert case_manager_id is not None
@@ -1118,8 +1228,11 @@ def test_trigger_add_object_to_case_addresses_add_to_case_manager(
 
 
 def test_trigger_add_object_to_case_extra_fields_ignored(
-    client_triggers, actor, case_with_participant, report
-):
+    client_triggers: TestClient,
+    actor: as_Service,
+    case_with_participant: VulnerabilityCase,
+    report: VulnerabilityReport,
+) -> None:
     """Extra request body fields are silently ignored (TB-03-002)."""
     resp = client_triggers.post(
         f"/actors/{actor.id_}/trigger/add-object-to-case",

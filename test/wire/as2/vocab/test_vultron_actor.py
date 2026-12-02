@@ -63,15 +63,15 @@ def _make_policy(actor_id: str = ACTOR_ID) -> as_EmbargoPolicy:
 class TestVultronPersonBasics(unittest.TestCase):
     """as_VultronPerson retains Person type and supports embargo_policy."""
 
-    def test_as_type_is_person(self):
+    def test_as_type_is_person(self) -> None:
         p = make(as_VultronPerson, id_="https://example.org/users/alice")
         assert p.type_ == as_ActorType.PERSON
 
-    def test_embargo_policy_defaults_to_none(self):
+    def test_embargo_policy_defaults_to_none(self) -> None:
         p = make(as_VultronPerson, id_="https://example.org/users/alice")
         assert p.embargo_policy is None
 
-    def test_embargo_policy_inline_object(self):
+    def test_embargo_policy_inline_object(self) -> None:
         policy = _make_policy()
         p = make(
             as_VultronPerson,
@@ -82,7 +82,7 @@ class TestVultronPersonBasics(unittest.TestCase):
         assert policy.id_ == p.embargo_policy.id_
         assert timedelta(days=90) == p.embargo_policy.preferred_duration
 
-    def test_embargo_policy_reference_string_is_refused(self):
+    def test_embargo_policy_reference_string_is_refused(self) -> None:
         """The policy is carried inline as part of the profile, never as a
         reference to fetch (EP-01-001, CP-01-010)."""
         with pytest.raises(ValidationError) as ctx:
@@ -99,7 +99,7 @@ class TestVultronPersonBasics(unittest.TestCase):
         assert "must be carried inline" in str(ctx.value)
         assert "must be reset" in str(ctx.value)
 
-    def test_another_actors_policy_is_refused(self):
+    def test_another_actors_policy_is_refused(self) -> None:
         """A profile carries only its own policy (EP-01-001, CP-01-010)."""
         with pytest.raises(ValidationError):
             make(
@@ -108,11 +108,11 @@ class TestVultronPersonBasics(unittest.TestCase):
                 embargo_policy=_make_policy(),
             )
 
-    def test_is_instance_of_core_actor(self):
+    def test_is_instance_of_core_actor(self) -> None:
         p = make(as_VultronPerson)
         assert isinstance(p, CoreActor)
 
-    def test_json_round_trip_no_policy(self):
+    def test_json_round_trip_no_policy(self) -> None:
         p = make(
             as_VultronPerson,
             name="Alice",
@@ -122,7 +122,7 @@ class TestVultronPersonBasics(unittest.TestCase):
         assert "Person" in j
         assert "embargoPolicy" not in j
 
-    def test_json_round_trip_with_inline_policy(self):
+    def test_json_round_trip_with_inline_policy(self) -> None:
         policy = _make_policy()
         p = make(
             as_VultronPerson,
@@ -140,19 +140,19 @@ class TestVultronOrganizationBasics(unittest.TestCase):
     """as_VultronOrganization retains Organization type and supports
     embargo_policy."""
 
-    def test_as_type_is_organization(self):
+    def test_as_type_is_organization(self) -> None:
         org = make(
             as_VultronOrganization, id_="https://example.org/orgs/vendor"
         )
         assert org.type_ == as_ActorType.ORGANIZATION
 
-    def test_embargo_policy_defaults_to_none(self):
+    def test_embargo_policy_defaults_to_none(self) -> None:
         org = make(
             as_VultronOrganization, id_="https://example.org/orgs/vendor"
         )
         assert org.embargo_policy is None
 
-    def test_embargo_policy_inline_object(self):
+    def test_embargo_policy_inline_object(self) -> None:
         policy = _make_policy()
         org = make(
             as_VultronOrganization,
@@ -162,7 +162,7 @@ class TestVultronOrganizationBasics(unittest.TestCase):
         assert isinstance(org.embargo_policy, as_EmbargoPolicy)
         assert timedelta(days=90) == org.embargo_policy.preferred_duration
 
-    def test_is_instance_of_core_actor(self):
+    def test_is_instance_of_core_actor(self) -> None:
         org = make(as_VultronOrganization)
         assert isinstance(org, CoreActor)
 
@@ -170,15 +170,15 @@ class TestVultronOrganizationBasics(unittest.TestCase):
 class TestVultronServiceBasics(unittest.TestCase):
     """as_VultronService retains Service type and supports embargo_policy."""
 
-    def test_as_type_is_service(self):
+    def test_as_type_is_service(self) -> None:
         svc = make(as_VultronService, id_="https://example.org/services/bot")
         assert svc.type_ == as_ActorType.SERVICE
 
-    def test_embargo_policy_defaults_to_none(self):
+    def test_embargo_policy_defaults_to_none(self) -> None:
         svc = make(as_VultronService, id_="https://example.org/services/bot")
         assert svc.embargo_policy is None
 
-    def test_is_instance_of_core_actor(self):
+    def test_is_instance_of_core_actor(self) -> None:
         svc = make(as_VultronService)
         assert isinstance(svc, CoreActor)
 
@@ -186,19 +186,19 @@ class TestVultronServiceBasics(unittest.TestCase):
 class TestVultronActorTypePreservation(unittest.TestCase):
     """Subclass types remain distinct and don't override each other."""
 
-    def test_person_and_org_have_different_types(self):
+    def test_person_and_org_have_different_types(self) -> None:
         p = make(as_VultronPerson)
         org = make(as_VultronOrganization)
         assert p.type_ != org.type_
 
-    def test_person_type_is_not_service(self):
+    def test_person_type_is_not_service(self) -> None:
         p = make(as_VultronPerson)
         svc = make(as_VultronService)
         assert p.type_ != svc.type_
 
 
 class TestWireActorVocabularyAndRoundTrip(unittest.TestCase):
-    def test_vocabulary_points_to_wire_actor_types(self):
+    def test_vocabulary_points_to_wire_actor_types(self) -> None:
         # ARCH-12-014: WIRE_TYPE_MAP["Actor"] must be the wire as_Actor, not CoreActor.
         # CoreActor was removed from VOCABULARY in issue #1992.
         # ARCH-23-002: actor type_ value keys live in WIRE_TYPE_MAP, not VOCABULARY.
@@ -209,7 +209,9 @@ class TestWireActorVocabularyAndRoundTrip(unittest.TestCase):
         assert WIRE_TYPE_MAP["Application"] is as_VultronApplication
         assert WIRE_TYPE_MAP["Group"] is as_VultronGroup
 
-    def test_service_type_resolves_to_vultron_service_in_both_maps(self):
+    def test_service_type_resolves_to_vultron_service_in_both_maps(
+        self,
+    ) -> None:
         """Core and wire agree on what a ``Service`` row is (#4612).
 
         The deleted ``CaseActor`` declared ``type: "Service"`` too, and by
@@ -219,7 +221,7 @@ class TestWireActorVocabularyAndRoundTrip(unittest.TestCase):
         assert CORE_TYPE_MAP["Service"] is CoreVultronService
         assert WIRE_TYPE_MAP["Service"] is CoreVultronService
 
-    def test_actor_class_names_are_not_wire_type_map_keys(self):
+    def test_actor_class_names_are_not_wire_type_map_keys(self) -> None:
         """VM-01-012: the wire ``type`` value is the only key (issue #2982).
 
         ``as_VultronPerson`` used to register under ``VultronPerson`` too — a
@@ -235,7 +237,9 @@ class TestWireActorVocabularyAndRoundTrip(unittest.TestCase):
         ):
             assert class_stem not in WIRE_TYPE_MAP
 
-    def test_core_person_to_wire_person_model_validate_round_trip(self):
+    def test_core_person_to_wire_person_model_validate_round_trip(
+        self,
+    ) -> None:
         core_actor = make(
             CoreVultronPerson,
             id_="https://example.org/actors/alice",
@@ -264,22 +268,22 @@ class TestWireActorVocabularyAndRoundTrip(unittest.TestCase):
 class TestVultronActorAliasesAreCore(unittest.TestCase):
     """After ARCH-25-003 (ADR-0099), as_* names are direct aliases for core classes."""
 
-    def test_person_alias_is_core(self):
+    def test_person_alias_is_core(self) -> None:
         assert as_VultronPerson is CoreVultronPerson
 
-    def test_organization_alias_is_core(self):
+    def test_organization_alias_is_core(self) -> None:
         assert as_VultronOrganization is CoreVultronOrganization
 
-    def test_service_alias_is_core(self):
+    def test_service_alias_is_core(self) -> None:
         assert as_VultronService is CoreVultronService
 
-    def test_application_alias_is_core(self):
+    def test_application_alias_is_core(self) -> None:
         assert as_VultronApplication is CoreVultronApplication
 
-    def test_group_alias_is_core(self):
+    def test_group_alias_is_core(self) -> None:
         assert as_VultronGroup is CoreVultronGroup
 
-    def test_instances_are_core_actors(self):
+    def test_instances_are_core_actors(self) -> None:
         for wire_cls in (
             as_VultronPerson,
             as_VultronOrganization,
@@ -290,7 +294,7 @@ class TestVultronActorAliasesAreCore(unittest.TestCase):
             with self.subTest(wire_cls=wire_cls.__name__):
                 assert isinstance(make(wire_cls), CoreActor)
 
-    def test_inbox_is_string(self):
+    def test_inbox_is_string(self) -> None:
         p = make(
             as_VultronPerson,
             id_="https://example.org/actors/alice",
@@ -298,7 +302,7 @@ class TestVultronActorAliasesAreCore(unittest.TestCase):
         )
         assert isinstance(p.inbox, str)
 
-    def test_embargo_policy_preserved(self):
+    def test_embargo_policy_preserved(self) -> None:
         policy = _make_policy()
         p = make(
             as_VultronPerson,

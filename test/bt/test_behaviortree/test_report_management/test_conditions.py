@@ -25,7 +25,7 @@ class MockState:
 
 
 class MyTestCase(unittest.TestCase):
-    def setUp(self):
+    def setUp(self) -> None:
         self.rmstates = (
             rmc.RM.R,
             rmc.RM.I,
@@ -49,10 +49,10 @@ class MyTestCase(unittest.TestCase):
             rmc.RM.C: rmc.RMnotInStateClosed,
         }
 
-    def tearDown(self):
+    def tearDown(self) -> None:
         pass
 
-    def test_q_rm_in_whatever(self):
+    def test_q_rm_in_whatever(self) -> None:
         for expect_success, check in self.checks.items():
             c = check()
             c.bb = MockState()
@@ -63,7 +63,7 @@ class MyTestCase(unittest.TestCase):
                 c.bb.q_rm = state
                 assert c.tick() == NodeStatus.FAILURE
 
-    def test_q_rm_not_in_whatever(self):
+    def test_q_rm_not_in_whatever(self) -> None:
         for expect_fail, check in self.not_checks.items():
             c = check()
             c.bb = MockState()

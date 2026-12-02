@@ -25,7 +25,7 @@ def _seed() -> tuple[tuple, MagicMock, dict]:
         for name in ("reporter", "coordinator", "vendor", "vendor2")
     }
 
-    def fake_seed_actor(client, name, actor_type, actor_id):
+    def fake_seed_actor(client, name, actor_type, actor_id) -> MagicMock:
         actor = MagicMock()
         actor.id_ = f"http://{name.lower()}:7999/api/v2/actors/{name.lower()}"
         actor.name = name
@@ -48,7 +48,7 @@ def _seed() -> tuple[tuple, MagicMock, dict]:
 
 
 class TestSeedContainersRcvv:
-    def test_returns_the_four_actors_in_role_order(self):
+    def test_returns_the_four_actors_in_role_order(self) -> None:
         (reporter, coordinator, vendor, vendor2), _, _ = _seed()
         assert [a.name for a in (reporter, coordinator, vendor, vendor2)] == [
             "Reporter",
@@ -57,7 +57,7 @@ class TestSeedContainersRcvv:
             "Vendor2",
         ]
 
-    def test_every_actor_is_a_peer_on_every_other_container(self):
+    def test_every_actor_is_a_peer_on_every_other_container(self) -> None:
         result, peer, clients = _seed()
         registrations = {
             (

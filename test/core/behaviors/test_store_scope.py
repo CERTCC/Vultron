@@ -76,25 +76,25 @@ def _scope(store: Any, actor_id: str, **kwargs: Any) -> Any:
 
 
 class TestSameAuthority:
-    def test_two_actors_on_one_node_match(self):
+    def test_two_actors_on_one_node_match(self) -> None:
         """The final segment is the very thing that differs between actors."""
         assert same_authority(_OWN, _SIBLING) is True
 
-    def test_a_differing_path_prefix_does_not_change_the_node(self):
+    def test_a_differing_path_prefix_does_not_change_the_node(self) -> None:
         """``/api/v2`` versus ``/`` is the same process answering."""
         assert same_authority(_OWN, "http://vendor:7999/actors/other") is True
 
-    def test_a_different_host_is_a_different_node(self):
+    def test_a_different_host_is_a_different_node(self) -> None:
         assert same_authority(_OWN, _FOREIGN) is False
 
-    def test_the_port_is_part_of_the_authority(self):
+    def test_the_port_is_part_of_the_authority(self) -> None:
         """Two containers on one host are two nodes."""
         assert (
             same_authority(_OWN, "http://vendor:8000/api/v2/actors/vendor")
             is False
         )
 
-    def test_the_scheme_is_part_of_the_authority(self):
+    def test_the_scheme_is_part_of_the_authority(self) -> None:
         assert (
             same_authority(_OWN, "https://vendor:7999/api/v2/actors/vendor")
             is False
@@ -103,11 +103,13 @@ class TestSameAuthority:
     @pytest.mark.parametrize(
         ("a", "b"), [("", _OWN), (_OWN, ""), ("", ""), (None, _OWN)]
     )
-    def test_an_absent_id_is_never_the_same_authority(self, a, b):
+    def test_an_absent_id_is_never_the_same_authority(
+        self, a: str | None, b: str
+    ) -> None:
         """Refusing is the safe answer: an unknown authority is not "mine"."""
         assert same_authority(a, b) is False
 
-    def test_two_bare_names_are_co_hosted(self):
+    def test_two_bare_names_are_co_hosted(self) -> None:
         """Both share the empty authority, and that is the right answer.
 
         A bare segment is what ``canonical_actor_uri`` expands against *this*
@@ -117,7 +119,7 @@ class TestSameAuthority:
         """
         assert same_authority("vendor", "finder") is True
 
-    def test_a_bare_name_and_an_absolute_uri_are_not_co_hosted(self):
+    def test_a_bare_name_and_an_absolute_uri_are_not_co_hosted(self) -> None:
         """The asymmetry that makes the case above safe: an id that *does* carry
         an authority is compared against it, so a bare name never matches a
         remote node."""
@@ -127,20 +129,22 @@ class TestSameAuthority:
 class TestStoreForActorFallThroughs:
     """The cases where the store is returned unchanged, and why."""
 
-    def test_an_empty_actor_id_leaves_the_store_alone(self):
+    def test_an_empty_actor_id_leaves_the_store_alone(self) -> None:
         """Nothing to reconcile against; cloning for ``""`` would mint a store
         keyed by the empty string."""
         store = _Store()
         assert _scope(store, "") is store
         assert store.cloned_for == []
 
-    def test_a_store_that_names_no_actor_is_left_alone(self):
+    def test_a_store_that_names_no_actor_is_left_alone(self) -> None:
         """BT-05-005's one exception: test doubles were correct before ADR-0073."""
         store = _UnscopedStore()
         assert _scope(store, _SIBLING) is store
 
     @pytest.mark.parametrize("own", [None, "", 0, 42, object()])
-    def test_a_non_string_or_empty_own_actor_id_is_left_alone(self, own):
+    def test_a_non_string_or_empty_own_actor_id_is_left_alone(
+        self, own
+    ) -> None:
         """A store reporting a non-string ``actor_id`` cannot be compared.
 
         Coercing it would compare ``"42"`` against a URI and clone every time.
@@ -149,7 +153,9 @@ class TestStoreForActorFallThroughs:
         assert _scope(store, _SIBLING) is store
         assert store.cloned_for == []
 
-    def test_a_store_already_belonging_to_the_actor_is_returned_as_is(self):
+    def test_a_store_already_belonging_to_the_actor_is_returned_as_is(
+        self,
+    ) -> None:
         """An identity clone would be a wasted engine lookup, not a bug — but
         returning the same object keeps ``is`` comparisons at call sites honest.
         """
@@ -157,7 +163,7 @@ class TestStoreForActorFallThroughs:
         assert _scope(store, _OWN) is store
         assert store.cloned_for == []
 
-    def test_a_store_without_clone_for_actor_is_left_alone(self):
+    def test_a_store_without_clone_for_actor_is_left_alone(self) -> None:
         """The last fall-through: a partial double that names an actor but
         cannot re-scope."""
 
@@ -167,7 +173,7 @@ class TestStoreForActorFallThroughs:
         store = _NoClone()
         assert _scope(store, _SIBLING) is store
 
-    def test_a_non_callable_clone_attribute_is_not_invoked(self):
+    def test_a_non_callable_clone_attribute_is_not_invoked(self) -> None:
         """``getattr`` finding a non-callable must not raise ``TypeError``."""
 
         class _WeirdClone:
@@ -179,7 +185,7 @@ class TestStoreForActorFallThroughs:
 
 
 class TestStoreForActorScoping:
-    def test_a_co_hosted_sibling_is_reached_by_cloning(self):
+    def test_a_co_hosted_sibling_is_reached_by_cloning(self) -> None:
         """The delegated-emit case: a trigger emitting as the CaseActor.
 
         Without this the activity is created in one store and queued in the
@@ -192,7 +198,9 @@ class TestStoreForActorScoping:
         assert scoped.actor_id == _SIBLING
         assert store.cloned_for == [_SIBLING]
 
-    def test_a_foreign_authority_is_cloned_when_not_asked_to_refuse(self):
+    def test_a_foreign_authority_is_cloned_when_not_asked_to_refuse(
+        self,
+    ) -> None:
         """``BTBridge`` relies on this: the executing actor is one it runs as, so
         it does not set the flag and must never get ``None`` back."""
         store = _Store(_OWN)
@@ -201,7 +209,7 @@ class TestStoreForActorScoping:
 
 @pytest.mark.spec("BT-05-005")
 class TestRequireSameAuthority:
-    def test_a_foreign_actor_raises_instead_of_yielding_a_store(self):
+    def test_a_foreign_actor_raises_instead_of_yielding_a_store(self) -> None:
         """#2484: the failure this flag exists to prevent.
 
         ``clone_for_actor`` succeeds for any well-formed id, so a remote actor's
@@ -215,24 +223,26 @@ class TestRequireSameAuthority:
             _scope(store, _FOREIGN, require_same_authority=True)
         assert store.cloned_for == []
 
-    def test_a_co_hosted_actor_is_still_reached(self):
+    def test_a_co_hosted_actor_is_still_reached(self) -> None:
         """The flag refuses foreign actors, not re-scoping as such."""
         store = _Store(_OWN)
         scoped = _scope(store, _SIBLING, require_same_authority=True)
         assert scoped is not None
         assert scoped.actor_id == _SIBLING
 
-    def test_the_flag_does_not_override_the_earlier_fall_throughs(self):
+    def test_the_flag_does_not_override_the_earlier_fall_throughs(
+        self,
+    ) -> None:
         """A store that names no actor has no authority to compare, so it is
         returned rather than refused — the test-double exception (BT-05-005)."""
         store = _UnscopedStore()
         assert _scope(store, _FOREIGN, require_same_authority=True) is store
 
-    def test_defaults_to_permissive(self):
+    def test_defaults_to_permissive(self) -> None:
         """Without the flag the store is cloned, as the demo seeders rely on."""
         assert _scope(_Store(_OWN), _FOREIGN).actor_id == _FOREIGN
 
-    def test_the_refusal_names_both_actors(self):
+    def test_the_refusal_names_both_actors(self) -> None:
         """A refusal is diagnosable: it says which actor, and whose store."""
         with pytest.raises(VultronUnhostedActorError) as excinfo:
             _scope(_Store(_OWN), _FOREIGN, require_same_authority=True)
@@ -247,13 +257,13 @@ class TestHostsActor:
         ("actor_id", "expected"),
         [(_OWN, True), (_SIBLING, True), (_FOREIGN, False), ("", True)],
     )
-    def test_answers_by_authority(self, actor_id, expected):
+    def test_answers_by_authority(self, actor_id: str, expected: bool) -> None:
         assert hosts_actor(_Store(_OWN), actor_id) is expected
 
-    def test_an_unscoped_store_hosts_every_actor(self):
+    def test_an_unscoped_store_hosts_every_actor(self) -> None:
         assert hosts_actor(_UnscopedStore(), _FOREIGN) is True
 
-    def test_agrees_with_store_for_actor(self):
+    def test_agrees_with_store_for_actor(self) -> None:
         """Where it says yes the scoped call succeeds; where no, it raises."""
         for actor_id in (_OWN, _SIBLING, _FOREIGN):
             store = _Store(_OWN)
@@ -291,7 +301,7 @@ class TestPortForStore:
     the invitee is never told it was invited (ISSUE-2548).
     """
 
-    def test_a_port_holding_a_store_is_rebound_to_the_new_one(self):
+    def test_a_port_holding_a_store_is_rebound_to_the_new_one(self) -> None:
         requesting = _Store(_OWN)
         executing = _Store(_SIBLING)
         port = _Port(requesting)
@@ -303,23 +313,23 @@ class TestPortForStore:
 
     def test_rebinding_to_the_store_it_already_holds_returns_the_same_port(
         self,
-    ):
+    ) -> None:
         """The non-delegated path is every other trigger; it must allocate
         nothing."""
         store = _Store(_OWN)
         port = _Port(store)
         assert port_for_store(port, cast(CasePersistence, store)) is port
 
-    def test_a_port_that_does_not_opt_in_is_returned_untouched(self):
+    def test_a_port_that_does_not_opt_in_is_returned_untouched(self) -> None:
         """A stateless port must not be swapped out behind its caller's back."""
         port = _StatelessPort()
         assert port_for_store(port, cast(CasePersistence, _Store())) is port
 
-    def test_none_is_passed_through(self):
+    def test_none_is_passed_through(self) -> None:
         """``BTBridge`` holds optional ports; absent is the common case."""
         assert port_for_store(None, cast(CasePersistence, _Store())) is None
 
-    def test_a_bare_mock_is_not_rebound(self):
+    def test_a_bare_mock_is_not_rebound(self) -> None:
         """The reason the lookup is on ``type(port)`` and not the instance.
 
         ``Mock()`` answers *any* attribute with another callable ``Mock``, so an
@@ -335,7 +345,7 @@ class TestPortForStore:
                 is double
             )
 
-    def test_a_spec_mock_of_a_real_port_is_not_rebound(self):
+    def test_a_spec_mock_of_a_real_port_is_not_rebound(self) -> None:
         """Spec'd mocks are the common form in this suite; same guarantee."""
         from unittest.mock import Mock
 

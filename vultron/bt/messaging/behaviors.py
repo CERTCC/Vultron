@@ -20,7 +20,7 @@ import logging
 logger = logging.getLogger(__name__)
 
 
-def incoming_message(state, msg):
+def incoming_message(state, msg) -> None:
     logger.debug("")
     logger.debug("INCOMING MESSAGE: %s", msg)
     state.incoming_messages.append(msg)

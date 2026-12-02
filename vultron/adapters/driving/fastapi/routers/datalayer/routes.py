@@ -102,12 +102,15 @@ def get_actor_offer(
         " serves nothing."
     ),
     operation_id="datalayer_get_by_type_and_id",
+    # response_model=None: the return annotation is for pyright only; FastAPI
+    # would otherwise validate and document the response with it.
+    response_model=None,
 )
 def get_object(
     object_type: str,
     object_id: str,
     datalayer: DataLayer = Depends(get_actor_dl),
-):
+) -> AS2JSONResponse | dict[str, Any]:
     # The segment asserts the type of the row under ``object_id`` (#5551):
     # ``Banana/<report-id>`` once served the report.  A key that holds one
     # ``/`` also fits this pattern, and the ``{key:path}`` route below never
@@ -268,7 +271,7 @@ def get_reports(
 )
 def get_actors(
     datalayer: DataLayer = Depends(get_actor_dl),
-):
+) -> AS2JSONResponse:
     results = datalayer.by_type("Actor")
 
     return AS2JSONResponse(
@@ -330,10 +333,11 @@ def get_actor_outbox(
     "/{object_type}s/",
     description="Returns all objects of a given type.",
     operation_id="datalayer_list_by_type",
+    response_model=None,
 )
 def get_objects(
     object_type: str, datalayer: DataLayer = Depends(get_actor_dl)
-):
+) -> dict[str, dict[str, Any]]:
     results = datalayer.by_type(object_type)
 
     return results
@@ -344,8 +348,11 @@ def get_objects(
     description="Returns a specific object by key. Accepts any key including "
     "HTTP URL keys with percent-encoded slashes.",
     operation_id="datalayer_get_by_key",
+    response_model=None,
 )
-def get_object_by_key(key: str, datalayer: DataLayer = Depends(get_actor_dl)):
+def get_object_by_key(
+    key: str, datalayer: DataLayer = Depends(get_actor_dl)
+) -> AS2JSONResponse | dict[str, Any]:
     # A bare-UUID key names its ``urn:uuid:`` id (OID-02-004).
     obj = datalayer.read(full_object_id(key))
 

@@ -60,7 +60,7 @@ EMBARGO_ID = "https://example.org/cases/c1/embargoes/e1"
 
 
 @pytest.fixture
-def dl():
+def dl() -> SqliteDataLayer:
     """In-memory DataLayer with a minimal valid case setup."""
     layer = SqliteDataLayer(
         "sqlite:///:memory:",
@@ -109,7 +109,7 @@ def dl():
 
 
 @pytest.fixture
-def request_(dl):
+def request_(dl: SqliteDataLayer) -> ActionRulesRequest:
     return ActionRulesRequest(
         case_id=CASE_ID,
         actor_id=ACTOR_ID,
@@ -119,7 +119,9 @@ def request_(dl):
 class TestGetActionRulesUseCase:
     """Tests for the GetActionRulesUseCase."""
 
-    def test_happy_path_returns_expected_keys(self, dl, request_):
+    def test_happy_path_returns_expected_keys(
+        self, dl: SqliteDataLayer, request_: ActionRulesRequest
+    ) -> None:
         """Happy path: result contains all required state and action keys."""
         result = run_in_act(GetActionRulesUseCase(dl=dl, request=request_))
 
@@ -139,7 +141,9 @@ class TestGetActionRulesUseCase:
         assert isinstance(result, ActionRulesResult)
         assert set(result.model_dump()) == expected_keys
 
-    def test_happy_path_state_values(self, dl, request_):
+    def test_happy_path_state_values(
+        self, dl: SqliteDataLayer, request_: ActionRulesRequest
+    ) -> None:
         """States in the response match what was stored."""
         result = run_in_act(GetActionRulesUseCase(dl=dl, request=request_))
 
@@ -151,32 +155,42 @@ class TestGetActionRulesUseCase:
             result.cs_state == CS_vf.VF.value + CS_d.d.value + CS_pxa.Pxa.name
         )
 
-    def test_happy_path_role(self, dl, request_):
+    def test_happy_path_role(
+        self, dl: SqliteDataLayer, request_: ActionRulesRequest
+    ) -> None:
         """Participant role is reflected in the response."""
         result = run_in_act(GetActionRulesUseCase(dl=dl, request=request_))
         assert CVDRole.VENDOR.value in result.role
 
-    def test_happy_path_ids(self, dl, request_):
+    def test_happy_path_ids(
+        self, dl: SqliteDataLayer, request_: ActionRulesRequest
+    ) -> None:
         """IDs in the response match the stored object IDs."""
         result = run_in_act(GetActionRulesUseCase(dl=dl, request=request_))
         assert result.participant_id == PARTICIPANT_ID
         assert result.participant_actor_id == ACTOR_ID
         assert result.case_id == CASE_ID
 
-    def test_short_case_key_resolves_to_case(self, dl):
+    def test_short_case_key_resolves_to_case(
+        self, dl: SqliteDataLayer
+    ) -> None:
         """Short surrogate key resolves successfully for action lookup."""
         req = ActionRulesRequest(case_id="c1", actor_id=ACTOR_ID)
         result = run_in_act(GetActionRulesUseCase(dl=dl, request=req))
         assert result.participant_id == PARTICIPANT_ID
 
-    def test_short_case_key_resolution_ignores_non_case_id_collision(self, dl):
+    def test_short_case_key_resolution_ignores_non_case_id_collision(
+        self, dl: SqliteDataLayer
+    ) -> None:
         """Case lookup prefers case surrogate resolution over non-case collisions."""
         dl.create(make(as_Note, id_="c1", content="collision"))
         req = ActionRulesRequest(case_id="c1", actor_id=ACTOR_ID)
         result = run_in_act(GetActionRulesUseCase(dl=dl, request=req))
         assert result.participant_id == PARTICIPANT_ID
 
-    def test_happy_path_actions_is_list(self, dl, request_):
+    def test_happy_path_actions_is_list(
+        self, dl: SqliteDataLayer, request_: ActionRulesRequest
+    ) -> None:
         """actions is a non-empty list of named, described ActionRules."""
         result = run_in_act(GetActionRulesUseCase(dl=dl, request=request_))
         assert len(result.actions) > 0
@@ -185,7 +199,7 @@ class TestGetActionRulesUseCase:
             assert action.name
             assert action.description
 
-    def test_case_not_found_raises(self, dl):
+    def test_case_not_found_raises(self, dl: SqliteDataLayer) -> None:
         """Missing case raises VultronNotFoundError."""
         req = ActionRulesRequest(
             case_id="https://example.org/cases/does-not-exist",
@@ -194,7 +208,9 @@ class TestGetActionRulesUseCase:
         with pytest.raises(VultronNotFoundError):
             run_in_act(GetActionRulesUseCase(dl=dl, request=req))
 
-    def test_actor_not_in_case_raises_not_found(self, dl):
+    def test_actor_not_in_case_raises_not_found(
+        self, dl: SqliteDataLayer
+    ) -> None:
         """Unknown actor in the selected case raises VultronNotFoundError."""
         req = ActionRulesRequest(
             case_id=CASE_ID,
@@ -203,7 +219,7 @@ class TestGetActionRulesUseCase:
         with pytest.raises(VultronNotFoundError):
             run_in_act(GetActionRulesUseCase(dl=dl, request=req))
 
-    def test_no_case_statuses_defaults(self, dl):
+    def test_no_case_statuses_defaults(self, dl: SqliteDataLayer) -> None:
         """When case has no as_CaseStatus entries, EM/PXA default to None/pxa."""
         layer = SqliteDataLayer(
             "sqlite:///:memory:",
@@ -247,7 +263,9 @@ class TestGetActionRulesUseCase:
         assert result.em_state == EM.EMBARGO_MANAGEMENT_NONE
         assert result.pxa_state == CS_pxa.pxa.name
 
-    def test_no_participant_statuses_defaults(self, dl):
+    def test_no_participant_statuses_defaults(
+        self, dl: SqliteDataLayer
+    ) -> None:
         """When participant has no as_ParticipantStatus entries, RM/VFD default."""
         layer = SqliteDataLayer(
             "sqlite:///:memory:",
@@ -285,7 +303,7 @@ class TestGetActionRulesUseCase:
         assert result.rm_state == RM.START
         assert result.vf_state == CS_vf.vf.value
 
-    def test_em_state_variations(self, dl):
+    def test_em_state_variations(self, dl: SqliteDataLayer) -> None:
         """Different EM states are correctly reflected."""
         revision_id = f"{EMBARGO_ID}-revision"
         registers = {
@@ -340,7 +358,7 @@ class TestGetActionRulesUseCase:
                 f"Expected {em!r}, got {result.em_state!r}"
             )
 
-    def test_participant_lookup_raises_on_index_mismatch(self):
+    def test_participant_lookup_raises_on_index_mismatch(self) -> None:
         layer = SqliteDataLayer(
             "sqlite:///:memory:",
             # Its own actor, therefore its own store: sharing ACTOR_ID with the
@@ -370,7 +388,7 @@ class TestGetActionRulesUseCase:
         with pytest.raises(VultronValidationError, match="divergence"):
             run_in_act(GetActionRulesUseCase(dl=layer, request=req))
 
-    def test_participant_lookup_succeeds_without_index_entry(self):
+    def test_participant_lookup_succeeds_without_index_entry(self) -> None:
         layer = SqliteDataLayer(
             "sqlite:///:memory:",
             # Its own actor, therefore its own store: sharing ACTOR_ID with the
@@ -417,7 +435,9 @@ _VALID_VFD = {"vfd", "Vfd", "VFd", "VFD"}
         "truncated action list instead of refusing it. Tracked by #3355."
     ),
 )
-def test_a_deployer_only_participant_gets_no_actions_for_an_invalid_cs_state():
+def test_a_deployer_only_participant_gets_no_actions_for_an_invalid_cs_state() -> (
+    None
+):
     """A DEPLOYER-only participant at D is not answered from an invalid state.
 
     Such a participant holds no VF state of its own (CSB-15-004), so the query

@@ -55,7 +55,7 @@ def _contains_asgi_transport(tree: ast.AST) -> list[int]:
     return violations
 
 
-def test_no_asgi_transport_in_application_code():
+def test_no_asgi_transport_in_application_code() -> None:
     """vultron/ must not reference httpx.ASGITransport (OX-12-003)."""
     found: list[str] = []
     for py_file, tree in _corpus.files_mentioning(
@@ -78,7 +78,7 @@ def test_no_asgi_transport_in_application_code():
     )
 
 
-def test_no_asgi_emitter_references_in_application_code():
+def test_no_asgi_emitter_references_in_application_code() -> None:
     """vultron/ must not import or reference ASGIEmitter (OX-12-002)."""
     found: list[str] = []
     for py_file, source in _corpus.sources_mentioning(

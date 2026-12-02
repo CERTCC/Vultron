@@ -255,7 +255,7 @@ class TestRevisionInvitePermutations:
 @pytest.mark.spec("SYNC-19-001")
 @pytest.mark.spec("EP-09-005")
 def test_owner_answer_to_first_proposal_does_not_depend_on_its_entry(
-    make_payload,
+    make_payload: Callable[..., Any],
 ) -> None:
     """The owner's answer is the same whether the PROPOSE entry came first.
 
@@ -299,7 +299,7 @@ def _apply_decision(dl: Any, case_id: str, embargo_id: str) -> None:
 @pytest.mark.spec("SYNC-19-001")
 @pytest.mark.spec("EP-08-003")
 def test_late_relayed_invite_leaves_the_same_proposal_index(
-    make_payload,
+    make_payload: Callable[..., Any],
 ) -> None:
     """The proposal index ends the same whether the Invite came first."""
     indexes = {}
@@ -350,7 +350,7 @@ def _deliver(
 @pytest.mark.spec("SYNC-19-001")
 @pytest.mark.parametrize("invite_first", [True, False])
 def test_a_redelivered_relayed_invite_is_answered_once(
-    make_payload, invite_first: bool
+    make_payload: Callable[..., Any], invite_first: bool
 ) -> None:
     """One Invite, delivered twice around its decision, gets one Accept.
 
@@ -396,7 +396,7 @@ def test_a_redelivered_relayed_invite_is_answered_once(
 @pytest.mark.spec("ID-04-004")
 @pytest.mark.spec("CM-18-003")
 def test_an_invite_redelivered_after_a_changed_answer_sends_no_accept(
-    make_payload,
+    make_payload: Callable[..., Any],
 ) -> None:
     """Accept, then the invitee's own Reject, then the Invite again: no Accept.
 
@@ -439,7 +439,7 @@ def test_an_invite_redelivered_after_a_changed_answer_sends_no_accept(
 @pytest.mark.spec("ID-04-004")
 @pytest.mark.spec("EMB-01-002")
 def test_an_invite_redelivered_after_its_pxa_refusal_is_refused_once(
-    make_payload,
+    make_payload: Callable[..., Any],
 ) -> None:
     """P/X/A set: the Invite's automatic Reject is one activity, sent once.
 

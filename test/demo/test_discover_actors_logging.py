@@ -52,7 +52,7 @@ _ACTORS: list[dict] = [
 class _StubClient:
     """Minimal DataLayerClient stand-in returning a fixed actor list."""
 
-    def get(self, path: str, **kwargs) -> list[dict]:
+    def get(self, path: str, **kwargs: object) -> list[dict]:
         assert path == "/actors/"
         return _ACTORS
 
@@ -62,11 +62,15 @@ def client() -> DataLayerClient:
     return cast(DataLayerClient, _StubClient())
 
 
-def _found_records(caplog) -> list[logging.LogRecord]:
+def _found_records(
+    caplog: pytest.LogCaptureFixture,
+) -> list[logging.LogRecord]:
     return [r for r in caplog.records if "actor:" in r.getMessage()]
 
 
-def test_info_records_contain_only_the_actor_id(client, caplog):
+def test_info_records_contain_only_the_actor_id(
+    client: DataLayerClient, caplog: pytest.LogCaptureFixture
+) -> None:
     """At INFO each discovered actor is reported by ID, not full object."""
     with caplog.at_level(logging.INFO, logger=_UTILS_LOGGER):
         reporter, vendor, coordinator = discover_actors(client)
@@ -89,7 +93,9 @@ def test_info_records_contain_only_the_actor_id(client, caplog):
     assert not any("Finn the Reporter" in m for m in messages)
 
 
-def test_full_object_dump_is_available_at_debug(client, caplog):
+def test_full_object_dump_is_available_at_debug(
+    client: DataLayerClient, caplog: pytest.LogCaptureFixture
+) -> None:
     """The full ``logfmt()`` dump is still emitted, at DEBUG."""
     with caplog.at_level(logging.DEBUG, logger=_UTILS_LOGGER):
         discover_actors(client)

@@ -43,13 +43,13 @@ class MockEnum(enum.IntEnum):
 
 
 class MyTestCase(unittest.TestCase):
-    def setUp(self):
+    def setUp(self) -> None:
         pass
 
-    def tearDown(self):
+    def tearDown(self) -> None:
         pass
 
-    def test_to_end_state_factory(self):
+    def test_to_end_state_factory(self) -> None:
         bb = MockState()
 
         for key, state in product("abcdefghij", MockEnum):
@@ -71,7 +71,7 @@ class MyTestCase(unittest.TestCase):
             assert state == getattr(x.bb, key)
             assert state in getattr(x.bb, histkey)
 
-    def test_make_check_state(self):
+    def test_make_check_state(self) -> None:
         bb = MockState()
 
         for key, state in product("abcdefghij", MockEnum):
@@ -93,7 +93,7 @@ class MyTestCase(unittest.TestCase):
             assert x.func()
             assert x.tick() == NodeStatus.SUCCESS
 
-    def test_make_state_change(self):
+    def test_make_state_change(self) -> None:
         bb = MockState()
         start_states = list(MockEnum)
 

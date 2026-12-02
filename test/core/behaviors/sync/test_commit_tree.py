@@ -6,6 +6,7 @@ from unittest.mock import MagicMock
 
 import py_trees
 import pytest
+from py_trees.behaviour import Behaviour
 from py_trees.common import Status
 
 from test.support.act_clock import ACT_AT
@@ -30,6 +31,7 @@ from vultron.core.behaviors.sync.nodes.chain import _to_persistable_entry
 from vultron.core.models._helpers import now_utc
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_ledger import HashChainLedgerRecord
+from vultron.core.models.case_ledger_entry import CaseLedgerEntry
 from vultron.core.models.case_participant import CaseParticipant
 from vultron.core.ports.sync_activity import SyncActivityPort
 from vultron.errors import VultronError, VultronUnhostedActorError
@@ -57,7 +59,7 @@ def _canonical_note_snapshot(actor_id: str, note_id: str) -> dict[str, object]:
 
 
 @pytest.fixture
-def datalayer():
+def datalayer() -> SqliteDataLayer:
     return SqliteDataLayer(
         "sqlite:///:memory:",
         actor_id=OWNER_ACTOR_ID,
@@ -65,12 +67,12 @@ def datalayer():
 
 
 @pytest.fixture
-def bridge(datalayer):
+def bridge(datalayer: SqliteDataLayer) -> BTBridge:
     return BTBridge(datalayer=datalayer)
 
 
 @pytest.fixture
-def case_obj(datalayer):
+def case_obj(datalayer: SqliteDataLayer) -> VulnerabilityCase:
     case = make(
         VulnerabilityCase,
         id_=CASE_ID,
@@ -94,7 +96,7 @@ def case_obj(datalayer):
     return case
 
 
-def _make_entry(log_index: int, prev_hash: str):
+def _make_entry(log_index: int, prev_hash: str) -> CaseLedgerEntry:
     return _to_persistable_entry(
         HashChainLedgerRecord(
             case_id=CASE_ID,
@@ -110,7 +112,7 @@ def _make_entry(log_index: int, prev_hash: str):
 
 @pytest.mark.spec("CLP-02-001")
 @pytest.mark.spec("BT-05-006")
-def test_create_commit_log_entry_tree_guards_the_mint():
+def test_create_commit_log_entry_tree_guards_the_mint() -> None:
     """The commit nodes sit behind the ledger-authority guard (ADR-0073).
 
     The port guard runs first in the mint, before anything is written
@@ -133,7 +135,7 @@ def test_create_commit_log_entry_tree_guards_the_mint():
 
 @pytest.mark.spec("SBT-04-004")
 @pytest.mark.spec("SBT-04-002")
-def test_commit_tree_fans_out_only_after_it_persists():
+def test_commit_tree_fans_out_only_after_it_persists() -> None:
     """The fan-out is a node of its own, after the persist step (SBT-04-004).
 
     A failed write stops the Sequence before the fan-out runs, so no entry
@@ -160,7 +162,9 @@ def test_commit_tree_fans_out_only_after_it_persists():
 @pytest.mark.spec("SYNC-02-001")
 @pytest.mark.spec("SYNC-02-003")
 @pytest.mark.spec("CLP-08-004")
-def test_commit_tree_persists_entry_and_fans_out(bridge, datalayer, case_obj):
+def test_commit_tree_persists_entry_and_fans_out(
+    bridge: BTBridge, datalayer: SqliteDataLayer, case_obj: VulnerabilityCase
+) -> None:
     sync_port = MagicMock(spec=SyncActivityPort)
     tree = create_commit_log_entry_tree(
         case_id=CASE_ID,
@@ -192,8 +196,8 @@ def test_commit_tree_persists_entry_and_fans_out(bridge, datalayer, case_obj):
 @pytest.mark.spec("SYNC-02-003")
 @pytest.mark.spec("BT-14-001")
 def test_commit_tree_without_sync_port_is_a_wiring_fault(
-    bridge, datalayer, case_obj
-):
+    bridge: BTBridge, datalayer: SqliteDataLayer, case_obj: VulnerabilityCase
+) -> None:
     """A commit with no sync port fails loudly, before minting (#4113).
 
     An entry persisted but never announced reaches the replicas only through
@@ -220,7 +224,9 @@ def test_commit_tree_without_sync_port_is_a_wiring_fault(
 
 @pytest.mark.spec("SYNC-01-007")
 @pytest.mark.spec("SYNC-01-002")
-def test_commit_tree_uses_existing_tail_hash(bridge, datalayer, case_obj):
+def test_commit_tree_uses_existing_tail_hash(
+    bridge: BTBridge, datalayer: SqliteDataLayer, case_obj: VulnerabilityCase
+) -> None:
     first_entry = _make_entry(0, case_obj.genesis_hash)
     datalayer.save(first_entry)
     sync_port = MagicMock(spec=SyncActivityPort)
@@ -251,7 +257,9 @@ def test_commit_tree_uses_existing_tail_hash(bridge, datalayer, case_obj):
 
 @pytest.mark.spec("SYNC-03-003")
 @pytest.mark.spec("CLP-07-002")
-def test_commit_tree_reuses_equivalent_entry(bridge, datalayer, case_obj):
+def test_commit_tree_reuses_equivalent_entry(
+    bridge: BTBridge, datalayer: SqliteDataLayer, case_obj: VulnerabilityCase
+) -> None:
     sync_port = MagicMock(spec=SyncActivityPort)
     tree = create_commit_log_entry_tree(
         case_id=CASE_ID,
@@ -293,7 +301,9 @@ def test_commit_tree_reuses_equivalent_entry(bridge, datalayer, case_obj):
 
 
 @pytest.mark.spec("SYNC-09-002", "OX-06-002")
-def test_a_reused_entry_is_not_announced_again(bridge, datalayer, case_obj):
+def test_a_reused_entry_is_not_announced_again(
+    bridge: BTBridge, datalayer: SqliteDataLayer, case_obj: VulnerabilityCase
+) -> None:
     """A commit that finds its entry recorded announces nothing (#5047).
 
     The entry was announced when it was committed.  A second announcement
@@ -327,8 +337,8 @@ def test_a_reused_entry_is_not_announced_again(bridge, datalayer, case_obj):
 
 @pytest.mark.spec("SYNC-09-002", "OX-06-002")
 def test_an_entry_whose_fan_out_raises_is_not_recorded(
-    bridge, datalayer, case_obj
-):
+    bridge: BTBridge, datalayer: SqliteDataLayer, case_obj: VulnerabilityCase
+) -> None:
     """The entry is stored only with its announcements queued (#5047).
 
     A commit that finds its entry recorded announces nothing, which is safe
@@ -358,8 +368,11 @@ def test_an_entry_whose_fan_out_raises_is_not_recorded(
 
 @pytest.mark.spec("SYNC-09-002", "OX-06-002")
 def test_an_entry_whose_fan_out_fails_is_not_recorded(
-    bridge, datalayer, case_obj, monkeypatch
-):
+    bridge: BTBridge,
+    datalayer: SqliteDataLayer,
+    case_obj: VulnerabilityCase,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """A fan-out that returns FAILURE also takes the entry back (#5047).
 
     A failed step is the other way the mint's transaction rolls back: an
@@ -397,7 +410,9 @@ def test_an_entry_whose_fan_out_fails_is_not_recorded(
 
 
 @pytest.mark.spec("CLP-07-011")
-def test_create_commit_log_entry_tree_default_payload_snapshot_is_empty_dict():
+def test_create_commit_log_entry_tree_default_payload_snapshot_is_empty_dict() -> (
+    None
+):
     """Omitting payload_snapshot passes an empty dict through to CreateLogEntryNode."""
     tree = create_commit_log_entry_tree(
         case_id=CASE_ID,
@@ -414,7 +429,12 @@ def test_create_commit_log_entry_tree_default_payload_snapshot_is_empty_dict():
 _FOREIGN_CASE_ACTOR = "https://other.example.net/actors/case-actor"
 
 
-def _tick_with_blackboard(tree, datalayer, actor_id, sync_port):
+def _tick_with_blackboard(
+    tree: Behaviour | DeclineForeignLedgerCommitNode,
+    datalayer: SqliteDataLayer,
+    actor_id: str,
+    sync_port: MagicMock,
+) -> None:
     """Tick *tree* with the blackboard written directly, bypassing BTBridge.
 
     ``BTBridge`` already refuses a foreign executing actor before any tree
@@ -442,7 +462,9 @@ def _tick_with_blackboard(tree, datalayer, actor_id, sync_port):
 @pytest.mark.spec("CLP-08-005")
 @pytest.mark.spec("CLP-10-014")
 @pytest.mark.spec("CLP-10-035")
-def test_commit_tree_raises_for_a_foreign_ledger(datalayer, case_obj):
+def test_commit_tree_raises_for_a_foreign_ledger(
+    datalayer: SqliteDataLayer, case_obj: VulnerabilityCase
+) -> None:
     """A commit as an actor this store does not host raises, writing nothing.
 
     This was the post-handoff shape from #2626: the case owner emitted as a
@@ -470,8 +492,8 @@ def test_commit_tree_raises_for_a_foreign_ledger(datalayer, case_obj):
 
 @pytest.mark.spec("CLP-10-014")
 def test_commit_tree_as_a_foreign_actor_is_an_internal_error(
-    bridge, datalayer, case_obj
-):
+    bridge: BTBridge, datalayer: SqliteDataLayer, case_obj: VulnerabilityCase
+) -> None:
     """Through the bridge the refusal is an internal error, still writing nothing."""
     sync_port = MagicMock(spec=SyncActivityPort)
     tree = create_commit_log_entry_tree(
@@ -502,7 +524,9 @@ def test_commit_tree_as_a_foreign_actor_is_an_internal_error(
         "https://example.org/actors/case-actor",
     ],
 )
-def test_ledger_store_guard_stands_aside_for_a_hosted_actor(bridge, actor_id):
+def test_ledger_store_guard_stands_aside_for_a_hosted_actor(
+    bridge: BTBridge, actor_id: str
+) -> None:
     """SUCCESS means "this store holds the log — go commit"."""
     result = run_tree(
         bridge,
@@ -514,7 +538,9 @@ def test_ledger_store_guard_stands_aside_for_a_hosted_actor(bridge, actor_id):
 
 
 @pytest.mark.spec("CLP-10-014")
-def test_ledger_store_guard_raises_for_a_foreign_actor(datalayer):
+def test_ledger_store_guard_raises_for_a_foreign_actor(
+    datalayer: SqliteDataLayer,
+) -> None:
     """The guard itself is the fail-fast invariant, not a decline."""
     with pytest.raises(VultronUnhostedActorError):
         _tick_with_blackboard(
@@ -527,7 +553,9 @@ def test_ledger_store_guard_raises_for_a_foreign_actor(datalayer):
 
 @pytest.mark.spec("SYNC-10-001")
 @pytest.mark.spec("SYNC-10-002")
-def test_commit_tree_blocked_when_ledger_has_gap(bridge, datalayer, case_obj):
+def test_commit_tree_blocked_when_ledger_has_gap(
+    bridge: BTBridge, datalayer: SqliteDataLayer, case_obj: VulnerabilityCase
+) -> None:
     """CommitLogEntryBT MUST NOT mint a new entry when the committed prefix has a gap.
 
     Simulates a post-restart scenario where the DataLayer contains entries

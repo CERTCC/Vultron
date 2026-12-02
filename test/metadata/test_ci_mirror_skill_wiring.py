@@ -24,7 +24,7 @@ def _section(text: str, start: str, end: str) -> str:
 
 
 @pytest.mark.spec("PAD-18-021")
-def test_create_pr_runs_the_mirror_before_its_push():
+def test_create_pr_runs_the_mirror_before_its_push() -> None:
     text = _text("create-pr")
     mirror = _section(text, "### 3c — CI mirror", "## Phase 4")
 
@@ -37,7 +37,7 @@ def test_create_pr_runs_the_mirror_before_its_push():
 
 
 @pytest.mark.spec("PAD-18-021")
-def test_pr_execute_runs_the_mirror_before_each_push():
+def test_pr_execute_runs_the_mirror_before_each_push() -> None:
     text = _text("pr-execute")
     gate = _section(
         text, "#### Step 3 — Run the local gate", "#### Step 4 — Push"
@@ -51,7 +51,9 @@ def test_pr_execute_runs_the_mirror_before_each_push():
 @pytest.mark.parametrize(
     ("skill", "base"), [("create-pr", "main"), ("pr-execute", "<base_ref>")]
 )
-def test_the_type_checker_shares_the_mirrors_memo(skill: str, base: str):
+def test_the_type_checker_shares_the_mirrors_memo(
+    skill: str, base: str
+) -> None:
     # The mirror runs pyright-changed through run-if-changed.sh under the key
     # `pyright-changed-{base}`; a bare run just before it would leave no
     # record and type-check the files twice, and a key without the base would

@@ -29,10 +29,13 @@ The tests read the ports and compare the prose to them, never the reverse.
 from __future__ import annotations
 
 import re
+from collections.abc import Mapping
+from typing import Any
 
 import py_trees
 import pytest
 from py_trees.common import Status
+from py_trees.ports import PortInformation
 
 from test.support.call_out import tick_call_out
 from test.support.fuzzer_nodes import fuzzer_capability_classes
@@ -124,7 +127,7 @@ def test_docstring_contract_names_the_declared_ports(
     assert _SECTION in doc, f"{_id(declaration)} documents no contract"
     named = _contract_section(doc)
 
-    def declared(ports):  # type: ignore[no-untyped-def]
+    def declared(ports: Mapping[str, PortInformation]) -> dict[str, Any]:  # type: ignore[no-untyped-def]
         return {k: p.data_type.__name__ for k, p in ports.items()}
 
     assert named["inputs"] == declared(declaration.INPUT_PORTS)

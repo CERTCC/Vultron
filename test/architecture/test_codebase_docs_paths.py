@@ -68,7 +68,7 @@ def _extract_paths(text: str) -> list[str]:
     return results
 
 
-def test_codebase_docs_cited_paths_exist():
+def test_codebase_docs_cited_paths_exist() -> None:
     """Every file path cited in docs/reference/codebase/*.md must resolve to an existing path.
 
     Source: ISSUE-2552.

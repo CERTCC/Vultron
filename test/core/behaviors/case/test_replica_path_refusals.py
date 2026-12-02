@@ -60,7 +60,9 @@ NOT_MANAGER = f"not the CASE_MANAGER of case '{CASE_ID}'"
 NO_MANAGER = f"case '{CASE_ID}' has no CASE_MANAGER"
 
 
-def _participant(suffix: str, actor_id: str, *roles: CVDRole):
+def _participant(
+    suffix: str, actor_id: str, *roles: CVDRole
+) -> CaseParticipant:
     return make(
         CaseParticipant,
         id_=f"{CASE_ID}/participants/{suffix}",

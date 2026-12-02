@@ -49,18 +49,23 @@ class TestWireKey:
             (VultronOfferRecord, "offer_id", "offerId"),
         ],
     )
-    def test_derives_the_declared_spelling(self, model, field_name, expected):
+    def test_derives_the_declared_spelling(
+        self,
+        model: type[CaseStatus | ParticipantStatus | VultronOfferRecord],
+        field_name: str,
+        expected: str,
+    ) -> None:
         assert wire_key(field_name, model) == expected
 
-    def test_without_a_model_it_camel_cases(self):
+    def test_without_a_model_it_camel_cases(self) -> None:
         """The model-less form is legitimate — `_helpers.py` uses it."""
         assert wire_key("payload_snapshot") == "payloadSnapshot"
         assert wire_key("case_participants") == "caseParticipants"
 
-    def test_a_single_word_is_unchanged(self):
+    def test_a_single_word_is_unchanged(self) -> None:
         assert wire_key("context") == "context"
 
-    def test_unknown_field_raises_rather_than_inventing_a_key(self):
+    def test_unknown_field_raises_rather_than_inventing_a_key(self) -> None:
         """The regression this module's value depends on.
 
         Returning ``"noSuchField"`` here would be worse than failing: a caller
@@ -70,14 +75,14 @@ class TestWireKey:
         with pytest.raises(KeyError, match="no field 'no_such_field'"):
             wire_key("no_such_field", ParticipantStatus)
 
-    def test_wire_keys_maps_in_order(self):
+    def test_wire_keys_maps_in_order(self) -> None:
         assert wire_keys(("rm", "vf", "d"), ParticipantStatus) == (
             "rmState",
             "vfState",
             "dState",
         )
 
-    def test_wire_keys_propagates_the_unknown_field_error(self):
+    def test_wire_keys_propagates_the_unknown_field_error(self) -> None:
         with pytest.raises(KeyError):
             wire_keys(("rm", "no_such_field"), ParticipantStatus)
 
@@ -98,11 +103,14 @@ class TestInputKeys:
         ],
     )
     def test_lists_the_alias_choices_then_the_field_name(
-        self, model, field_name, expected
-    ):
+        self,
+        model: type[CaseStatus | ParticipantStatus],
+        field_name: str,
+        expected: tuple[str, str],
+    ) -> None:
         assert input_keys(model, field_name) == expected
 
-    def test_the_as2_spelling_comes_first(self):
+    def test_the_as2_spelling_comes_first(self) -> None:
         """Callers take the *first* key present, so the order is a contract.
 
         Wire-shaped input is where these keys are read from, so the AS2 spelling
@@ -112,16 +120,16 @@ class TestInputKeys:
         assert keys[0] == "emState"
         assert keys[-1] == "em"
 
-    def test_field_name_is_included_even_without_aliases(self):
+    def test_field_name_is_included_even_without_aliases(self) -> None:
         keys = input_keys(CaseStatus, "context")
         assert "context" in keys
 
-    def test_never_duplicates_the_field_name(self):
+    def test_never_duplicates_the_field_name(self) -> None:
         for field_name in ("em", "pxa", "context"):
             keys = input_keys(CaseStatus, field_name)
             assert len(keys) == len(set(keys))
 
-    def test_unknown_field_raises(self):
+    def test_unknown_field_raises(self) -> None:
         with pytest.raises(KeyError, match="no field 'no_such_field'"):
             input_keys(ParticipantStatus, "no_such_field")
 
@@ -143,7 +151,12 @@ class TestEveryReportedSpellingActuallyValidates:
             (ParticipantStatus, "rm", "ACCEPTED"),
         ],
     )
-    def test_each_input_key_is_accepted(self, model, field_name, sample):
+    def test_each_input_key_is_accepted(
+        self,
+        model: type[CaseStatus | ParticipantStatus],
+        field_name: str,
+        sample: str,
+    ) -> None:
         for key in input_keys(model, field_name):
             obj = model.model_validate(
                 with_times(model, {"context": "urn:case:1", key: sample})
@@ -161,7 +174,9 @@ class TestEveryReportedSpellingActuallyValidates:
             (ParticipantStatus, "rm"),
         ],
     )
-    def test_the_wire_key_is_what_the_model_emits(self, model, field_name):
+    def test_the_wire_key_is_what_the_model_emits(
+        self, model: type[CaseStatus | ParticipantStatus], field_name: str
+    ) -> None:
         obj = model.model_validate(
             with_times(model, {"context": "urn:case:1"})
         )

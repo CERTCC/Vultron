@@ -18,6 +18,7 @@ position, and fails closed until its ledger copy reaches the Invite's floor
 """
 
 from collections.abc import Iterator
+from typing import Never
 
 import pytest
 
@@ -38,6 +39,7 @@ from vultron.adapters.driven.wire_render.as2 import As2WireRenderAdapter
 from vultron.adapters.received_archive import read_received_as_received
 from vultron.core.models.ledger_position import LedgerPosition
 from vultron.core.models.received_activity_view import ReceivedActivityView
+from vultron.core.models.use_case_result import ActivityResult
 from vultron.core.use_cases.triggers.full_case_invite import (
     SvcAcceptFullCaseInviteUseCase,
     SvcRejectFullCaseInviteUseCase,
@@ -107,7 +109,9 @@ def participant() -> Iterator[tuple[as_Service, SqliteDataLayer, str, str]]:
     reset_datalayer(actor.id_)
 
 
-def _hold_invite(dl, actor, case_id: str, floor: LedgerPosition) -> str:
+def _hold_invite(
+    dl: SqliteDataLayer, actor: as_Service, case_id: str, floor: LedgerPosition
+) -> str:
     invite = rm_invite_to_full_case_activity(
         actor,
         case_stub(case_id),
@@ -121,7 +125,17 @@ def _hold_invite(dl, actor, case_id: str, floor: LedgerPosition) -> str:
     return invite.id_
 
 
-def _run(use_case, request, dl):
+def _run(
+    use_case: type[
+        SvcAcceptFullCaseInviteUseCase
+        | SvcRejectFullCaseInviteUseCase
+        | SvcTentativeRejectFullCaseInviteUseCase
+    ],
+    request: AcceptFullCaseInviteTriggerRequest
+    | RejectFullCaseInviteTriggerRequest
+    | TentativeRejectFullCaseInviteTriggerRequest,
+    dl: SqliteDataLayer,
+) -> ActivityResult:
     return run_in_act(
         use_case(
             dl,
@@ -137,7 +151,18 @@ def _run(use_case, request, dl):
 @pytest.mark.spec("CM-11-034")
 @pytest.mark.parametrize(("use_case", "request_class", "kind"), _CASES)
 def test_reply_carries_the_participants_own_position(
-    participant, use_case, request_class, kind
+    participant: tuple[as_Service, SqliteDataLayer, str, str],
+    use_case: type[
+        SvcAcceptFullCaseInviteUseCase
+        | SvcRejectFullCaseInviteUseCase
+        | SvcTentativeRejectFullCaseInviteUseCase
+    ],
+    request_class: type[
+        AcceptFullCaseInviteTriggerRequest
+        | RejectFullCaseInviteTriggerRequest
+        | TentativeRejectFullCaseInviteTriggerRequest
+    ],
+    kind: str,
 ) -> None:
     """An empty ledger is at its floor, so the reply is sent at (-1, genesis)."""
     actor, dl, case_id, genesis = participant
@@ -166,7 +191,18 @@ def test_reply_carries_the_participants_own_position(
 @pytest.mark.spec("SYNC-10-004")
 @pytest.mark.parametrize(("use_case", "request_class", "kind"), _CASES)
 def test_reply_fails_closed_until_the_ledger_reaches_the_floor(
-    participant, use_case, request_class, kind
+    participant: tuple[as_Service, SqliteDataLayer, str, str],
+    use_case: type[
+        SvcAcceptFullCaseInviteUseCase
+        | SvcRejectFullCaseInviteUseCase
+        | SvcTentativeRejectFullCaseInviteUseCase
+    ],
+    request_class: type[
+        AcceptFullCaseInviteTriggerRequest
+        | RejectFullCaseInviteTriggerRequest
+        | TentativeRejectFullCaseInviteTriggerRequest
+    ],
+    kind: str,
 ) -> None:
     actor, dl, case_id, _genesis = participant
     invite_id = _hold_invite(
@@ -184,7 +220,7 @@ def test_reply_fails_closed_until_the_ledger_reaches_the_floor(
 
 @pytest.mark.spec("CM-11-011")
 def test_reply_to_something_that_is_not_a_full_case_invite_is_refused(
-    participant,
+    participant: tuple[as_Service, SqliteDataLayer, str, str],
 ) -> None:
     actor, dl, case_id, _genesis = participant
     # A stub Invite names the case through its stub, so it is no full-case
@@ -211,7 +247,8 @@ def test_reply_to_something_that_is_not_a_full_case_invite_is_refused(
 
 @pytest.mark.spec("SYNC-10-004")
 def test_reply_fails_closed_with_409_when_the_tail_cannot_be_read(
-    participant, monkeypatch
+    participant: tuple[as_Service, SqliteDataLayer, str, str],
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """An unreadable ledger tail is a retryable refusal, never a 422."""
     from vultron.core.use_cases.triggers import full_case_invite as module
@@ -221,7 +258,7 @@ def test_reply_fails_closed_with_409_when_the_tail_cannot_be_read(
         dl, actor, case_id, LedgerPosition(log_index=-1, entry_hash=genesis)
     )
 
-    def _unreadable(*_args, **_kwargs):
+    def _unreadable(*_args: object, **_kwargs: object) -> Never:
         raise VultronValidationError("genesis hash unavailable")
 
     monkeypatch.setattr(module, "ledger_tail_position", _unreadable)
@@ -239,7 +276,8 @@ def test_reply_fails_closed_with_409_when_the_tail_cannot_be_read(
 
 @pytest.mark.spec("CM-11-011")
 def test_reply_names_the_case_by_uri_when_the_held_invite_carries_it_inline(
-    participant, monkeypatch
+    participant: tuple[as_Service, SqliteDataLayer, str, str],
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """An Invite held with its case as a mapping still names the case by URI.
 
@@ -253,7 +291,7 @@ def test_reply_names_the_case_by_uri_when_the_held_invite_carries_it_inline(
     floor = LedgerPosition(log_index=-1, entry_hash=genesis)
     invite_id = _hold_invite(dl, actor, case_id, floor)
 
-    def _inline(dl_, activity_id, label):
+    def _inline(dl_, activity_id, label) -> ReceivedActivityView:
         # The archived Invite's view, with its case carried inline.
         held = extract_received_activity(
             read_received_as_received(dl, activity_id)

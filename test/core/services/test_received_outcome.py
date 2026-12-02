@@ -79,7 +79,9 @@ def _archive(dl: SqliteDataLayer, body: str | None = None) -> None:
 
 
 @pytest.mark.spec("CLP-10-018")
-def test_the_stub_keeps_the_receipt_and_gives_up_the_message(dl):
+def test_the_stub_keeps_the_receipt_and_gives_up_the_message(
+    dl: SqliteDataLayer,
+) -> None:
     _archive(dl)
     archived = held_received_record(dl, ACTIVITY_ID)
     assert archived is not None
@@ -99,7 +101,9 @@ def test_the_stub_keeps_the_receipt_and_gives_up_the_message(dl):
 
 
 @pytest.mark.spec("DL-06-006")
-def test_the_stub_replaces_the_archive_under_the_same_key(dl):
+def test_the_stub_replaces_the_archive_under_the_same_key(
+    dl: SqliteDataLayer,
+) -> None:
     _archive(dl)
     key = ReceivedActivityRecord.build_id(ACTIVITY_ID)
 
@@ -126,7 +130,9 @@ def test_the_stub_replaces_the_archive_under_the_same_key(dl):
 
 
 @pytest.mark.spec("CLP-10-018")
-def test_a_second_refusal_leaves_the_first_reason_standing(dl):
+def test_a_second_refusal_leaves_the_first_reason_standing(
+    dl: SqliteDataLayer,
+) -> None:
     _archive(dl)
     write_receipt_stub(
         dl, ACTIVITY_ID, sender_id=SENDER, reason=REASON, received_at=now_utc()
@@ -144,7 +150,9 @@ def test_a_second_refusal_leaves_the_first_reason_standing(dl):
 
 
 @pytest.mark.spec("CLP-10-018")
-def test_a_refusal_before_intake_stubs_the_delivered_body(dl):
+def test_a_refusal_before_intake_stubs_the_delivered_body(
+    dl: SqliteDataLayer,
+) -> None:
     """A door refused it before intake wrote anything (ADR-0154)."""
     stub = write_receipt_stub(
         dl,
@@ -163,7 +171,9 @@ def test_a_refusal_before_intake_stubs_the_delivered_body(dl):
 
 
 @pytest.mark.spec("ARCH-15-001")
-def test_refusing_an_unheld_activity_with_no_body_raises(dl):
+def test_refusing_an_unheld_activity_with_no_body_raises(
+    dl: SqliteDataLayer,
+) -> None:
     """Nothing held and no sealed body: there is no digest to record."""
     with pytest.raises(VultronWiringError, match="no digest to record"):
         write_receipt_stub(
@@ -176,7 +186,7 @@ def test_refusing_an_unheld_activity_with_no_body_raises(dl):
 
 
 @pytest.mark.spec("CLP-10-073")
-def test_a_refusal_never_reduces_an_archive(dl):
+def test_a_refusal_never_reduces_an_archive(dl: SqliteDataLayer) -> None:
     """An applied message's archive outlives a later refusal of a resend."""
     dl.create(
         ReceivedActivityRecord(
@@ -194,7 +204,9 @@ def test_a_refusal_never_reduces_an_archive(dl):
 
 
 @pytest.mark.spec("CLP-10-073")
-def test_an_applied_message_is_archived_with_its_body(dl):
+def test_an_applied_message_is_archived_with_its_body(
+    dl: SqliteDataLayer,
+) -> None:
     _archive(dl)
     before = held_received_record(dl, ACTIVITY_ID)
     assert before is not None
@@ -209,7 +221,9 @@ def test_an_applied_message_is_archived_with_its_body(dl):
 
 
 @pytest.mark.spec("CLP-10-076")
-def test_an_applied_message_still_owed_a_replay_stays_held(dl):
+def test_an_applied_message_still_owed_a_replay_stays_held(
+    dl: SqliteDataLayer,
+) -> None:
     """A buffered Announce is not archived early (SYNC-14-001, ADR-0154)."""
     _archive(dl)
     hold_for_replay(dl, ACTIVITY_ID, _body(), received_at=now_utc())
@@ -223,14 +237,18 @@ def test_an_applied_message_still_owed_a_replay_stays_held(dl):
 
 
 @pytest.mark.spec("CLP-10-073")
-def test_archiving_with_nothing_held_writes_nothing(dl):
+def test_archiving_with_nothing_held_writes_nothing(
+    dl: SqliteDataLayer,
+) -> None:
     archive_applied(dl, ACTIVITY_ID)
     assert held_received_record(dl, ACTIVITY_ID) is None
 
 
 @pytest.mark.spec("IO-03-009")
 @pytest.mark.spec("CLP-10-076")
-def test_a_body_still_owed_to_a_replay_is_not_given_up(dl):
+def test_a_body_still_owed_to_a_replay_is_not_given_up(
+    dl: SqliteDataLayer,
+) -> None:
     """The replay would route a body the stub had dropped (CLP-10-018).
 
     Not a fault: the held message reaches its own outcome when the replay
@@ -259,7 +277,9 @@ def test_a_body_still_owed_to_a_replay_is_not_given_up(dl):
 
 
 @pytest.mark.spec("SL-03-004", "CLP-10-018")
-def test_the_stub_line_keeps_the_reason_without_the_group(dl, caplog):
+def test_the_stub_line_keeps_the_reason_without_the_group(
+    dl: SqliteDataLayer, caplog: pytest.LogCaptureFixture
+) -> None:
     """The received runner logged the refusal; the stub's INFO line repeats
     its reason's facts but not its ``REFUSED (IDs)`` group (#6477)."""
     _archive(dl)

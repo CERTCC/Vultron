@@ -147,7 +147,9 @@ def _reseeded(trigger: MagicMock) -> list[list[str]]:
 
 @pytest.mark.spec("SYNC-18-004")
 @pytest.mark.spec("SYNC-18-007")
-def test_a_lag_is_logged_recorded_and_the_suffix_replayed(dl, caplog) -> None:
+def test_a_lag_is_logged_recorded_and_the_suffix_replayed(
+    dl: SqliteDataLayer, caplog: pytest.LogCaptureFixture
+) -> None:
     entries = seed_ledger(dl, 3)
     sync_port, trigger = _ports()
 
@@ -172,7 +174,9 @@ def test_a_lag_is_logged_recorded_and_the_suffix_replayed(dl, caplog) -> None:
 
 
 @pytest.mark.spec("SYNC-18-007")
-def test_a_stamp_at_the_tail_is_recorded_and_sends_nothing(dl, caplog) -> None:
+def test_a_stamp_at_the_tail_is_recorded_and_sends_nothing(
+    dl: SqliteDataLayer, caplog: pytest.LogCaptureFixture
+) -> None:
     entries = seed_ledger(dl, 3)
     sync_port, trigger = _ports()
 
@@ -192,7 +196,9 @@ def test_a_stamp_at_the_tail_is_recorded_and_sends_nothing(dl, caplog) -> None:
 
 @pytest.mark.spec("SYNC-18-014")
 @pytest.mark.spec("CM-10-004")
-def test_an_inert_senders_lag_is_neither_recorded_nor_answered(dl) -> None:
+def test_an_inert_senders_lag_is_neither_recorded_nor_answered(
+    dl: SqliteDataLayer,
+) -> None:
     entries = seed_ledger(dl, 3)
     sync_port, trigger = _ports()
 
@@ -213,7 +219,7 @@ def test_an_inert_senders_lag_is_neither_recorded_nor_answered(dl) -> None:
 @pytest.mark.spec("SYNC-18-007")
 @pytest.mark.spec("BT-14-001")
 def test_a_replay_held_back_is_logged_and_never_fails_the_stage(
-    dl, caplog
+    dl: SqliteDataLayer, caplog: pytest.LogCaptureFixture
 ) -> None:
     """A replay that stops at an entry that does not verify fails (BT-14-001),
     and the stage reports that failure at WARNING without deciding the act."""
@@ -250,7 +256,7 @@ def test_a_replay_held_back_is_logged_and_never_fails_the_stage(
 @pytest.mark.spec("SYNC-16-003")
 @pytest.mark.parametrize("past_tail", [False, True], ids=["hash", "index"])
 def test_a_split_is_logged_at_error_and_the_sender_reseeded(
-    dl, caplog, past_tail
+    dl: SqliteDataLayer, caplog: pytest.LogCaptureFixture, past_tail: bool
 ) -> None:
     entries = seed_ledger(dl, 3)
     split = LedgerPosition(
@@ -280,7 +286,9 @@ def test_a_split_is_logged_at_error_and_the_sender_reseeded(
 @pytest.mark.spec("SYNC-18-012")
 @pytest.mark.spec("SYNC-18-005")
 @pytest.mark.spec("SYNC-16-004")
-def test_a_second_split_inside_the_cooldown_reseeds_nothing(dl) -> None:
+def test_a_second_split_inside_the_cooldown_reseeds_nothing(
+    dl: SqliteDataLayer,
+) -> None:
     seed_ledger(dl, 2)
     split = LedgerPosition(log_index=1, entry_hash="0" * 64)
     sync_port, trigger = _ports()
@@ -296,7 +304,7 @@ def test_a_second_split_inside_the_cooldown_reseeds_nothing(dl) -> None:
 @pytest.mark.spec("SYNC-18-005")
 @pytest.mark.spec("CM-10-004")
 def test_an_inert_senders_split_is_logged_and_reseeds_nothing(
-    dl, caplog
+    dl: SqliteDataLayer, caplog: pytest.LogCaptureFixture
 ) -> None:
     seed_ledger(dl, 2)
     split = LedgerPosition(log_index=1, entry_hash="0" * 64)
@@ -332,7 +340,9 @@ def _untouched(
 
 
 @pytest.mark.spec("SYNC-18-001")
-def test_an_activity_outside_the_scope_states_nothing_to_answer(dl) -> None:
+def test_an_activity_outside_the_scope_states_nothing_to_answer(
+    dl: SqliteDataLayer,
+) -> None:
     """A ``Reject(CaseLedgerEntry)`` is no ``LedgerPositionedEvent``: its
     own tree answers the position it reports (SYNC-03-002)."""
     entries = seed_ledger(dl, 2)
@@ -351,7 +361,9 @@ def test_an_activity_outside_the_scope_states_nothing_to_answer(dl) -> None:
 
 
 @pytest.mark.spec("SYNC-18-005")
-def test_an_activity_from_another_sender_is_not_answered(dl) -> None:
+def test_an_activity_from_another_sender_is_not_answered(
+    dl: SqliteDataLayer,
+) -> None:
     """The stage answers the sender its tree names, and no one else."""
     seed_ledger(dl, 2)
     sync_port, trigger = _ports()
@@ -370,7 +382,9 @@ def test_an_activity_from_another_sender_is_not_answered(dl) -> None:
 
 
 @pytest.mark.spec("SYNC-18-005")
-def test_the_case_managers_own_activity_is_not_answered(dl) -> None:
+def test_the_case_managers_own_activity_is_not_answered(
+    dl: SqliteDataLayer,
+) -> None:
     seed_ledger(dl, 2)
     sync_port, trigger = _ports()
     split = LedgerPosition(log_index=1, entry_hash="0" * 64)
@@ -385,7 +399,9 @@ def test_the_case_managers_own_activity_is_not_answered(dl) -> None:
 
 @pytest.mark.spec("SYNC-18-005")
 @pytest.mark.spec("BT-17-001")
-def test_a_store_that_is_not_the_case_manager_answers_nothing(caplog) -> None:
+def test_a_store_that_is_not_the_case_manager_answers_nothing(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     """A replica holds no authority to replay or re-seed (BT-17-001).
 
     The sender is an active participant, so only the gate keeps the replica
@@ -415,7 +431,7 @@ def test_a_store_that_is_not_the_case_manager_answers_nothing(caplog) -> None:
 
 
 @pytest.mark.spec("SYNC-18-007")
-def test_a_stamp_at_the_tail_needs_no_sync_port(dl) -> None:
+def test_a_stamp_at_the_tail_needs_no_sync_port(dl: SqliteDataLayer) -> None:
     """Nothing is replayed at the tail, so no send port is asked for."""
     entries = seed_ledger(dl, 2)
 
@@ -436,7 +452,7 @@ def test_a_stamp_at_the_tail_needs_no_sync_port(dl) -> None:
 @pytest.mark.spec("SYNC-18-007")
 @pytest.mark.spec("SYNC-18-001")
 def test_an_empty_replicas_stamp_is_recorded_and_replayed_from_genesis(
-    dl,
+    dl: SqliteDataLayer,
 ) -> None:
     """A sender holding no entry stamps index -1 and the case's genesis hash:
     a lag the ledger holds, so nothing is acknowledged and every entry is
@@ -459,7 +475,7 @@ def test_an_empty_replicas_stamp_is_recorded_and_replayed_from_genesis(
 
 @pytest.mark.spec("SYNC-18-004")
 @pytest.mark.spec("CLP-10-005")
-def test_a_replay_leaves_the_acts_case_key_alone(dl) -> None:
+def test_a_replay_leaves_the_acts_case_key_alone(dl: SqliteDataLayer) -> None:
     """The answer runs ahead of the act's own nodes, several of which read
     ``/case_id``; its replay context stays in its own scope.  (``/case_actor_id``
     is the CASE_MANAGER gate's own output, written by every gate.)"""
@@ -505,7 +521,7 @@ def _numbered_note(number: int, position: LedgerPosition) -> Any:
     ids=["judged-before", "not-judged"],
 )
 def test_a_replay_of_an_activity_judged_in_order_is_not_answered_again(
-    dl, last_judged: bool, answered: bool
+    dl: SqliteDataLayer, last_judged: bool, answered: bool
 ) -> None:
     """The judging run answered the position; a replay sends nothing more.
 

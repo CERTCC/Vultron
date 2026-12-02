@@ -19,7 +19,7 @@ after it, under the same rate bound and de-duplication (ADR-0155).
 """
 
 import logging
-from typing import cast
+from typing import Any, cast
 from unittest.mock import MagicMock
 
 import pytest
@@ -41,6 +41,7 @@ from test.support.objects import authored_at, make
 from test.support.received import received_event
 from vultron.adapters.driven.clock import SystemClock
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
+from vultron.core.behaviors.bridge import BTExecutionResult
 from vultron.core.models._helpers import _as_id
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_ledger_entry import (
@@ -289,7 +290,9 @@ def _add_removed_participant(dl: SqliteDataLayer) -> None:
 @pytest.mark.spec("SYNC-17-002")
 @pytest.mark.spec("CM-10-004")
 @pytest.mark.spec("CM-31-017")
-def test_removed_participant_with_lagging_position_is_refused(dl) -> None:
+def test_removed_participant_with_lagging_position_is_refused(
+    dl: SqliteDataLayer,
+) -> None:
     """A removed participant's lagging statement gets nothing (CM-31-001)."""
     entries = seed_ledger(dl, 3)
     _add_removed_participant(dl)
@@ -319,7 +322,9 @@ def test_unconsented_participant_with_lagging_position_is_refused() -> None:
 @pytest.mark.spec("SYNC-17-002")
 @pytest.mark.spec("CM-23-018")
 @pytest.mark.spec("SYNC-20-008")
-def test_closed_participant_with_lagging_position_is_refused(dl) -> None:
+def test_closed_participant_with_lagging_position_is_refused(
+    dl: SqliteDataLayer,
+) -> None:
     """A participant that has left the case may act on nothing further."""
     entries = seed_ledger(dl, 3)
     close(dl, SIGNATORY_ID)
@@ -369,7 +374,9 @@ def test_replica_that_is_not_the_case_manager_refuses_a_read() -> None:
 @pytest.mark.spec("SYNC-17-003")
 @pytest.mark.spec("SYNC-17-004")
 @pytest.mark.spec("SYNC-17-006")
-def test_lagging_position_is_recorded_and_the_suffix_replayed(dl) -> None:
+def test_lagging_position_is_recorded_and_the_suffix_replayed(
+    dl: SqliteDataLayer,
+) -> None:
     """A position behind the tail: the hash is recorded, the rest is sent."""
     entries = seed_ledger(dl, 3)
     before = _ledger_ids(dl)
@@ -393,7 +400,9 @@ def test_lagging_position_is_recorded_and_the_suffix_replayed(dl) -> None:
 @pytest.mark.spec("SYNC-17-010")
 @pytest.mark.spec("SYNC-17-003")
 @pytest.mark.spec("SYNC-17-006")
-def test_position_at_the_tail_is_recorded_and_sends_nothing(dl) -> None:
+def test_position_at_the_tail_is_recorded_and_sends_nothing(
+    dl: SqliteDataLayer,
+) -> None:
     entries = seed_ledger(dl, 3)
     before = _ledger_ids(dl)
     port = _sync_port()
@@ -411,7 +420,9 @@ def test_position_at_the_tail_is_recorded_and_sends_nothing(dl) -> None:
 @pytest.mark.spec("SYNC-16-027")
 @pytest.mark.spec("SYNC-16-029")
 @pytest.mark.spec("SYNC-17-006")
-def test_a_position_at_minus_one_replays_the_whole_ledger(dl) -> None:
+def test_a_position_at_minus_one_replays_the_whole_ledger(
+    dl: SqliteDataLayer,
+) -> None:
     """Index -1 with the case's genesis hash says the sender holds no entry,
     so every entry is replayed, in log order (ADR-0204)."""
     seed_ledger(dl, 3)
@@ -435,7 +446,7 @@ def test_a_position_at_minus_one_replays_the_whole_ledger(dl) -> None:
 @pytest.mark.spec("SYNC-17-005")
 @pytest.mark.spec("SYNC-16-027")
 def test_a_position_at_minus_one_with_another_hash_is_refused(
-    dl, caplog
+    dl: SqliteDataLayer, caplog: pytest.LogCaptureFixture
 ) -> None:
     """Index -1 names the case's genesis hash; any other is not this case's
     empty ledger, so nothing is recorded or sent."""
@@ -455,7 +466,9 @@ def test_a_position_at_minus_one_with_another_hash_is_refused(
 
 @pytest.mark.spec("SYNC-17-002")
 @pytest.mark.spec("SYNC-16-027")
-def test_a_removed_participant_at_minus_one_is_refused(dl) -> None:
+def test_a_removed_participant_at_minus_one_is_refused(
+    dl: SqliteDataLayer,
+) -> None:
     """The empty-ledger statement keeps the active-sender check."""
     seed_ledger(dl, 2)
     _add_removed_participant(dl)
@@ -472,7 +485,7 @@ def test_a_removed_participant_at_minus_one_is_refused(dl) -> None:
 @pytest.mark.spec("SYNC-15-003")
 @pytest.mark.spec("SYNC-15-013")
 def test_second_lagging_position_inside_the_cooldown_replays_nothing(
-    dl,
+    dl: SqliteDataLayer,
 ) -> None:
     """The replay rate bound covers a ``Read`` as it covers a ``Reject``."""
     entries = seed_ledger(dl, 3)
@@ -488,7 +501,9 @@ def test_second_lagging_position_inside_the_cooldown_replays_nothing(
 
 @pytest.mark.spec("SYNC-17-004")
 @pytest.mark.spec("SYNC-15-012")
-def test_replay_counts_only_rows_the_outbox_queued(dl) -> None:
+def test_replay_counts_only_rows_the_outbox_queued(
+    dl: SqliteDataLayer,
+) -> None:
     """An entry already pending to the peer is not queued again (SYNC-15-012).
 
     The port reports it declined, so the replay records no position and a
@@ -551,7 +566,7 @@ def _assert_unknown_position(
 @pytest.mark.spec("SYNC-17-005")
 @pytest.mark.spec("SYNC-17-006")
 def test_position_naming_an_entry_not_held_is_logged_and_answered_with_nothing(
-    dl, caplog
+    dl: SqliteDataLayer, caplog: pytest.LogCaptureFixture
 ) -> None:
     entries = seed_ledger(dl, 2)
     beyond = _make_entry(5, entries[-1].entry_hash)
@@ -561,7 +576,7 @@ def test_position_naming_an_entry_not_held_is_logged_and_answered_with_nothing(
 
 @pytest.mark.spec("SYNC-17-005")
 def test_position_whose_index_holds_another_hash_is_answered_with_nothing(
-    dl, caplog
+    dl: SqliteDataLayer, caplog: pytest.LogCaptureFixture
 ) -> None:
     seed_ledger(dl, 3)
     other = _make_entry(1, "f" * 64)  # same index, another chain
@@ -583,7 +598,7 @@ def _participant_store() -> SqliteDataLayer:
 
 
 @pytest.mark.spec("CS-13-002")
-def test_stating_positions_is_one_act(monkeypatch) -> None:
+def test_stating_positions_is_one_act(monkeypatch: pytest.MonkeyPatch) -> None:
     """Lock, one read, and the tree run carries that instant (ADR-0176)."""
     from test.support.act_clock import ACT_AT, CountingClock, tree_lock_held
     from vultron.core.behaviors.bridge import BTBridge
@@ -591,7 +606,7 @@ def test_stating_positions_is_one_act(monkeypatch) -> None:
     original = BTBridge.execute_with_setup
     seen: list[tuple[object, bool]] = []
 
-    def _spy(bridge, *args, **kwargs):
+    def _spy(bridge, *args: Any, **kwargs: Any) -> BTExecutionResult:
         seen.append((kwargs.get("at"), tree_lock_held()))
         return original(bridge, *args, **kwargs)
 

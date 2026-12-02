@@ -93,7 +93,7 @@ def _uses_build_site(wf_data: dict[str, Any]) -> bool:
 
 
 @pytest.mark.spec("DOCBW-06-004")
-def test_build_site_action_inputs_pick_only_the_commit():
+def test_build_site_action_inputs_pick_only_the_commit() -> None:
     """An input that changed how the site builds would let one caller build a
     different site from another; the one input picks which commit, for a
     rollback (DOCBW-06-020), and reaches nothing but the checkout's ``ref``.
@@ -117,7 +117,7 @@ def test_build_site_action_inputs_pick_only_the_commit():
 
 
 @pytest.mark.spec("DOCBW-06-004")
-def test_build_site_action_checks_out_full_history_and_tags():
+def test_build_site_action_checks_out_full_history_and_tags() -> None:
     """setuptools_scm reads the version from tags when ``uv sync`` installs."""
     action_steps = local_action_steps(BUILD_SITE_ACTION)
     assert action_steps, f"{BUILD_SITE_ACTION} has no steps."
@@ -132,7 +132,7 @@ def test_build_site_action_checks_out_full_history_and_tags():
 
 
 @pytest.mark.spec("DOCBW-06-004")
-def test_build_site_action_installs_what_ships():
+def test_build_site_action_installs_what_ships() -> None:
     setups = [
         step
         for step in local_action_steps(BUILD_SITE_ACTION)
@@ -149,7 +149,7 @@ def test_build_site_action_installs_what_ships():
 
 
 @pytest.mark.spec("DOCBW-06-004")
-def test_build_site_action_runs_exactly_one_build():
+def test_build_site_action_runs_exactly_one_build() -> None:
     builds = _own_builds(local_action_steps(BUILD_SITE_ACTION))
     assert len(builds) == 1, (
         f"{BUILD_SITE_ACTION} runs {len(builds)} mkdocs builds; it must run "
@@ -160,7 +160,7 @@ def test_build_site_action_runs_exactly_one_build():
 # --- DOCBW-06-004: no workflow builds the site any other way -----------------
 
 
-def test_site_building_workflows_found():
+def test_site_building_workflows_found() -> None:
     """Guard the discovery step: an empty target set must fail (DF-09-009)."""
     workflows = site_building_workflows()
     assert PUBLICATION_WORKFLOW in workflows, (
@@ -174,7 +174,7 @@ def test_site_building_workflows_found():
 
 @pytest.mark.spec("DOCBW-06-006")
 @pytest.mark.parametrize("workflow", workflow_files(), ids=lambda p: p.name)
-def test_no_workflow_runs_its_own_mkdocs_build(workflow: Path):
+def test_no_workflow_runs_its_own_mkdocs_build(workflow: Path) -> None:
     builds = _own_builds(steps(load_workflow(workflow)))
     assert not builds, (
         f"{workflow.name} runs 'mkdocs build' itself in {builds}. Build "
@@ -188,7 +188,7 @@ def test_no_workflow_runs_its_own_mkdocs_build(workflow: Path):
 @pytest.mark.parametrize(
     "action", _other_local_actions(), ids=lambda p: p.name
 )
-def test_no_other_local_action_runs_mkdocs_build(action: Path):
+def test_no_other_local_action_runs_mkdocs_build(action: Path) -> None:
     """A second action with its own build would be a second, divergent build."""
     uses = f"./{action.relative_to(REPO_ROOT)}"
     builds = _own_builds(local_action_steps(uses))
@@ -202,7 +202,7 @@ def test_no_other_local_action_runs_mkdocs_build(action: Path):
 @pytest.mark.parametrize(
     "workflow", site_building_workflows(), ids=lambda p: p.name
 )
-def test_site_building_workflow_uses_the_shared_build(workflow: Path):
+def test_site_building_workflow_uses_the_shared_build(workflow: Path) -> None:
     assert _uses_build_site(load_workflow(workflow)), (
         f"{workflow.name} builds the site without '{BUILD_SITE_ACTION}' "
         "(DOCBW-06-004)."
@@ -214,7 +214,7 @@ def test_site_building_workflow_uses_the_shared_build(workflow: Path):
 @pytest.mark.parametrize(
     "workflow", site_building_workflows(), ids=lambda p: p.name
 )
-def test_workflow_steps_follow_the_shared_build(workflow: Path):
+def test_workflow_steps_follow_the_shared_build(workflow: Path) -> None:
     """Before the build, a workflow only checks out, to load the action.
 
     A step placed before it (an extra install, an environment change) could
@@ -245,7 +245,7 @@ def test_workflow_steps_follow_the_shared_build(workflow: Path):
 
 
 @pytest.mark.spec("EH-07-001")
-def test_adr_index_check_runs_even_if_the_build_failed():
+def test_adr_index_check_runs_even_if_the_build_failed() -> None:
     """A failed build must not hide ADR-index drift in the same review run."""
     review = load_workflow(WORKFLOWS_DIR / "docs-build-check.yml")
     adr_checks = [
@@ -261,7 +261,7 @@ def test_adr_index_check_runs_even_if_the_build_failed():
         )
 
 
-def test_own_builds_finds_a_direct_build_but_not_the_shared_action():
+def test_own_builds_finds_a_direct_build_but_not_the_shared_action() -> None:
     """The detector the ratchet above rests on catches what it must."""
     step_list = [
         {"uses": BUILD_SITE_ACTION},
@@ -281,14 +281,14 @@ def test_own_builds_finds_a_direct_build_but_not_the_shared_action():
         "mkdocs --config-file mkdocs.yml build --strict",
     ],
 )
-def test_own_builds_finds_every_form_of_a_site_build(command: str):
+def test_own_builds_finds_every_form_of_a_site_build(command: str) -> None:
     assert _own_builds([{"run": command}]) == [command]
 
 
 @pytest.mark.parametrize(
     "command", ["uv run mkdocs serve", "echo mkdocs-build-strict.sh"]
 )
-def test_own_builds_ignores_commands_that_build_nothing(command: str):
+def test_own_builds_ignores_commands_that_build_nothing(command: str) -> None:
     assert _own_builds([{"run": command}]) == []
 
 
@@ -296,7 +296,7 @@ def test_own_builds_ignores_commands_that_build_nothing(command: str):
 
 
 @pytest.mark.spec("DOCBW-06-001")
-def test_publication_workflow_uploads_to_pages():
+def test_publication_workflow_uploads_to_pages() -> None:
     """Control: the check below is vacuous if nothing uploads at all."""
     uploads = _pages_uploads(load_workflow(PUBLICATION_WORKFLOW))
     assert any(u.startswith(PAGES_UPLOAD_ACTIONS[0]) for u in uploads), (
@@ -311,7 +311,7 @@ def test_publication_workflow_uploads_to_pages():
     [path for path in workflow_files() if path != PUBLICATION_WORKFLOW],
     ids=lambda p: p.name,
 )
-def test_no_other_workflow_uploads_to_pages(workflow: Path):
+def test_no_other_workflow_uploads_to_pages(workflow: Path) -> None:
     uploads = _pages_uploads(load_workflow(workflow))
     assert not uploads, (
         f"{workflow.name} uses {uploads}: a second path to Pages that no "
@@ -319,7 +319,7 @@ def test_no_other_workflow_uploads_to_pages(workflow: Path):
     )
 
 
-def test_expansion_reaches_through_nested_local_actions():
+def test_expansion_reaches_through_nested_local_actions() -> None:
     """An upload two local actions deep would still be found.
 
     ``build-site`` calls ``setup-python-uv``, which calls

@@ -445,7 +445,9 @@ class LedgerNetwork:
         settle_as_the_inbox(self.stores[receiver], event, result)
         return result
 
-    def queued(self, sender: str, *, to: str, type_: ActivityTypes = None):
+    def queued(
+        self, sender: str, *, to: str, type_: ActivityTypes = None
+    ) -> list[Any]:
         """*sender*'s outbox items addressed to *to*, oldest first.
 
         *type_* is one activity type or several, such as :data:`BROADCAST`.
@@ -476,7 +478,9 @@ class LedgerNetwork:
         for activity_id in kept:
             dl.outbox_append(activity_id)
 
-    def deliver(self, sender: str, *, to: str, type_: ActivityTypes = None):
+    def deliver(
+        self, sender: str, *, to: str, type_: ActivityTypes = None
+    ) -> list[Any]:
         """Deliver every not-yet-delivered item *sender* queued for *to*."""
         verdicts = []
         for activity in self.queued(sender, to=to, type_=type_):

@@ -71,11 +71,15 @@ _ZERO = _shift((0, 0), (0, 0))
         "no change",
     ],
 )
-def test_a_band_comes_from_the_end_parts_first(shift, expected):
+def test_a_band_comes_from_the_end_parts_first(
+    shift: tuple[ScopeParts, ScopeParts], expected: Band
+) -> None:
     assert band(shift) is expected
 
 
-def test_the_deciding_parts_are_the_embargo_parts_only_when_every_end_is_zero():
+def test_the_deciding_parts_are_the_embargo_parts_only_when_every_end_is_zero() -> (
+    None
+):
     assert deciding_parts(_shift((0, 1), (0, -1))) == (
         Part.EMBARGO,
         (Fraction(1), Fraction(-1)),
@@ -83,7 +87,7 @@ def test_the_deciding_parts_are_the_embargo_parts_only_when_every_end_is_zero():
     assert deciding_parts(_shift((0, 1), (2, 0)))[0] is Part.END
 
 
-def test_a_threshold_counts_small_parts_as_zero():
+def test_a_threshold_counts_small_parts_as_zero() -> None:
     shift = _shift((0.01, 0), (-2, 0))
     assert band(shift) is Band.TRADE_OFF
     assert band(shift, Fraction(1, 20)) is Band.UNHELPFUL
@@ -91,12 +95,12 @@ def test_a_threshold_counts_small_parts_as_zero():
     assert band(_shift((0.01, 1), (0, 0)), Fraction(1, 20)) is Band.HARM_FREE
 
 
-def test_a_negative_threshold_is_refused():
+def test_a_negative_threshold_is_refused() -> None:
     with pytest.raises(ValueError, match="negative"):
         band(_ZERO, Fraction(-1))
 
 
-def test_dominance_takes_the_ends_first_then_the_embargo():
+def test_dominance_takes_the_ends_first_then_the_embargo() -> None:
     end_gain = _shift((1, -9), (0, -9))
     embargo_gain = _shift((0, 9), (0, 9))
     assert dominates(end_gain, embargo_gain)
@@ -105,18 +109,18 @@ def test_dominance_takes_the_ends_first_then_the_embargo():
     assert not dominates(_shift((0, 1), (0, 1)), _shift((0, 1), (0, 1)))
 
 
-def test_two_moves_that_trade_off_do_not_dominate_each_other():
+def test_two_moves_that_trade_off_do_not_dominate_each_other() -> None:
     x, y = _shift((1, 0), (-1, 0)), _shift((-1, 0), (1, 0))
     assert not dominates(x, y)
     assert not dominates(y, x)
 
 
-def test_shifts_of_different_cases_do_not_compare():
+def test_shifts_of_different_cases_do_not_compare() -> None:
     with pytest.raises(ValueError, match="do not compare"):
         dominates(_shift((1, 0)), _ZERO)
 
 
-def test_a_layer_is_the_depth_in_the_dominance_order():
+def test_a_layer_is_the_depth_in_the_dominance_order() -> None:
     shifts = {
         "a": _shift((2, 0), (2, 0)),
         "b": _shift((1, 0), (1, 0)),
@@ -131,20 +135,22 @@ def test_a_layer_is_the_depth_in_the_dominance_order():
     [([1, 3, None, 2], 3), ([None, None], 1), ([], 1)],
     ids=["the deepest layer", "only unhelpful moves", "no move"],
 )
-def test_the_deepest_layer_skips_moves_with_none(depths, deepest):
+def test_the_deepest_layer_skips_moves_with_none(
+    depths: list[int | None] | list[None], deepest: int
+) -> None:
     """Every shaded legend runs to the deepest layer of any open move; an
     unhelpful move has no layer, and a case with none runs to layer 1."""
     assert deepest_layer(depths) == deepest
 
 
-def test_every_negative_part_is_a_harm_with_its_vendor_and_size():
+def test_every_negative_part_is_a_harm_with_its_vendor_and_size() -> None:
     assert harms(_shift((1, -1), (-2, 0))) == (
         Harm(1, Part.EMBARGO, Fraction(-1)),
         Harm(2, Part.END, Fraction(-2)),
     )
 
 
-def test_marks_go_only_to_harm_free_and_trade_off_moves():
+def test_marks_go_only_to_harm_free_and_trade_off_moves() -> None:
     shifts = {
         "fix": _shift((1, 0), (0, 0)),
         "publish": _shift((2, 0), (-1, 0)),
@@ -164,7 +170,7 @@ def test_marks_go_only_to_harm_free_and_trade_off_moves():
     assert advice["publish"].harms == (Harm(2, Part.END, Fraction(-1)),)
 
 
-def test_leading_among_yours_ignores_moves_that_are_not_yours():
+def test_leading_among_yours_ignores_moves_that_are_not_yours() -> None:
     shifts = {
         "theirs": _shift((2, 0), (2, 0)),
         "yours": _shift((1, 0), (1, 0)),
@@ -174,7 +180,7 @@ def test_leading_among_yours_ignores_moves_that_are_not_yours():
     assert advice["yours"].leading_among_yours
 
 
-def test_the_harm_free_band_can_be_empty():
+def test_the_harm_free_band_can_be_empty() -> None:
     shifts = {"a": _shift((1, 0), (-1, 0)), "b": _ZERO}
     advice = advise(shifts, yours=lambda m: True)
     assert {a.band for a in advice.values()} == {
@@ -191,7 +197,7 @@ _SMALL_SHIFTS = [
 """Every two-vendor shift with parts in -1, 0, 1."""
 
 
-def test_a_move_that_dominates_a_harm_free_move_is_harm_free():
+def test_a_move_that_dominates_a_harm_free_move_is_harm_free() -> None:
     """P4, over every small shift rather than the cases alone."""
     for x in _SMALL_SHIFTS:
         for y in _SMALL_SHIFTS:
@@ -199,7 +205,7 @@ def test_a_move_that_dominates_a_harm_free_move_is_harm_free():
                 assert band(x) is Band.HARM_FREE, (x, y)
 
 
-def test_dominance_is_a_strict_partial_order_over_small_shifts():
+def test_dominance_is_a_strict_partial_order_over_small_shifts() -> None:
     for x in _SMALL_SHIFTS:
         assert not dominates(x, x)
         for y in _SMALL_SHIFTS:
@@ -207,14 +213,14 @@ def test_dominance_is_a_strict_partial_order_over_small_shifts():
                 assert not dominates(y, x)
 
 
-def test_equal_ends_with_traded_embargo_parts_do_not_dominate():
+def test_equal_ends_with_traded_embargo_parts_do_not_dominate() -> None:
     x, y = _shift((1, 1), (0, -1)), _shift((1, -1), (0, 1))
     assert not dominates(x, y)
     assert not dominates(y, x)
     assert layers({"x": x, "y": y}) == {"x": 1, "y": 1}
 
 
-def test_the_advice_gives_no_combined_score():
+def test_the_advice_gives_no_combined_score() -> None:
     """SHD-03-002: a move's advice holds its shift by vendor and no case score."""
     assert set(MoveAdvice._fields) == {
         "move",
@@ -227,7 +233,7 @@ def test_the_advice_gives_no_combined_score():
     }
 
 
-def test_a_higher_vendor_sum_does_not_put_a_move_first():
+def test_a_higher_vendor_sum_does_not_put_a_move_first() -> None:
     """SHD-03-002: the harm-free move comes first though its sum is lower."""
     shifts = {
         "big sum": _shift((3, 0), (-1, 0)),

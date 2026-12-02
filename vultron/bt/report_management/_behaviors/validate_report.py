@@ -104,7 +104,7 @@ RMValidateBt = fallback_node(
 )
 
 
-def main():
+def main() -> None:
     show_graph(RMValidateBt)
 
 

@@ -35,7 +35,7 @@ from vultron.adapters.driven.datalayer_sqlite.schema import (
 class TestDimensionState:
     """``_dimension_state`` reads all three persisted shapes."""
 
-    def test_reads_the_bare_state_value(self):
+    def test_reads_the_bare_state_value(self) -> None:
         """Canonical shape since ARCH-25-005 (ADR-0099) / SDO-01-004: ``{"rm": "..."}``.
 
         A dimension serializes to its bare state value, so this is what a stored
@@ -46,7 +46,7 @@ class TestDimensionState:
         """
         assert _dimension_state({"rm": "RECEIVED"}, "rm") == "RECEIVED"
 
-    def test_reads_the_canonical_nested_shape(self):
+    def test_reads_the_canonical_nested_shape(self) -> None:
         """Prior core shape (ADR-0036): ``{"rm": {"state": ...}}``.
 
         Still accepted on input and still present in rows written before
@@ -55,23 +55,23 @@ class TestDimensionState:
         status = {"rm": {"state": "RECEIVED"}}
         assert _dimension_state(status, "rm") == "RECEIVED"
 
-    def test_reads_the_flat_wire_shape(self):
+    def test_reads_the_flat_wire_shape(self) -> None:
         """Legacy/wire rows must remain readable while they still exist."""
         assert _dimension_state({"rm_state": "VALID"}, "rm") == "VALID"
 
-    def test_reads_the_camel_cased_wire_shape(self):
+    def test_reads_the_camel_cased_wire_shape(self) -> None:
         assert _dimension_state({"vfdState": "Vfd"}, "vfd") == "Vfd"
 
-    def test_prefers_the_nested_shape_when_both_are_present(self):
+    def test_prefers_the_nested_shape_when_both_are_present(self) -> None:
         """A mixed row is exactly the bug; report the canonical side."""
         status = {"rm": {"state": "ACCEPTED"}, "rm_state": "START"}
         assert _dimension_state(status, "rm") == "ACCEPTED"
 
-    def test_falls_back_when_the_nested_dimension_has_no_state(self):
+    def test_falls_back_when_the_nested_dimension_has_no_state(self) -> None:
         status = {"rm": {}, "rm_state": "START"}
         assert _dimension_state(status, "rm") == "START"
 
-    def test_returns_none_when_the_dimension_is_absent(self):
+    def test_returns_none_when_the_dimension_is_absent(self) -> None:
         assert _dimension_state({}, "rm") is None
 
     @pytest.mark.parametrize(
@@ -79,7 +79,7 @@ class TestDimensionState:
     )
     def test_genuinely_malformed_value_degrades_instead_of_raising(
         self, malformed
-    ):
+    ) -> None:
         """A malformed row must degrade to the flat lookup, not explode.
 
         This helper runs inside a logging call; raising here would turn a
@@ -92,7 +92,7 @@ class TestDimensionState:
 
     def test_a_malformed_nested_value_still_falls_back_to_the_flat_spelling(
         self,
-    ):
+    ) -> None:
         assert (
             _dimension_state({"rm": [], "rm_state": "START"}, "rm") == "START"
         )
@@ -101,7 +101,7 @@ class TestDimensionState:
 class TestParticipantStatusSummary:
     """The summary line must report real states for core-shaped rows."""
 
-    def test_reports_states_for_a_core_shaped_row(self):
+    def test_reports_states_for_a_core_shaped_row(self) -> None:
         data = {
             "participant_statuses": [
                 {
@@ -117,7 +117,7 @@ class TestParticipantStatusSummary:
         assert "rm='RECEIVED'" in summary
         assert "vfd='vfd'" in summary
 
-    def test_reports_states_for_a_flat_wire_row(self):
+    def test_reports_states_for_a_flat_wire_row(self) -> None:
         data = {
             "participant_statuses": [{"rm_state": "VALID", "vfd_state": "Vfd"}]
         }
@@ -125,7 +125,7 @@ class TestParticipantStatusSummary:
         assert "rm='VALID'" in summary
         assert "vfd='Vfd'" in summary
 
-    def test_reports_every_entry_in_the_ladder(self):
+    def test_reports_every_entry_in_the_ladder(self) -> None:
         data = {
             "participant_statuses": [
                 {"rm": {"state": "START"}},
@@ -139,26 +139,26 @@ class TestParticipantStatusSummary:
         assert "rm='START'" in summary
         assert "rm='RECEIVED'" in summary
 
-    def test_empty_ladder_is_reported_as_zero(self):
+    def test_empty_ladder_is_reported_as_zero(self) -> None:
         assert participant_status_summary({"participant_statuses": []}) == (
             "n_statuses=0"
         )
 
-    def test_camel_cased_status_list_key_is_accepted(self):
+    def test_camel_cased_status_list_key_is_accepted(self) -> None:
         data = {"participantStatuses": [{"rm": {"state": "START"}}]}
         assert "rm='START'" in participant_status_summary(data)
 
-    def test_non_participant_row_returns_empty_string(self):
+    def test_non_participant_row_returns_empty_string(self) -> None:
         """Callers branch on ``""`` to skip the log line cheaply."""
         assert participant_status_summary({"id_": "urn:uuid:x"}) == ""
         assert participant_status_summary(None) == ""
         assert participant_status_summary("not-a-row") == ""
 
-    def test_non_dict_status_entry_is_reported_by_type(self):
+    def test_non_dict_status_entry_is_reported_by_type(self) -> None:
         summary = participant_status_summary({"participant_statuses": ["x"]})
         assert "[0]<str>" in summary
 
-    def test_a_really_stored_core_row_reports_real_states(self):
+    def test_a_really_stored_core_row_reports_real_states(self) -> None:
         """End-to-end guard on the shape that actually reaches this helper.
 
         The unit cases above assert the three shapes in the abstract. This one

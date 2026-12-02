@@ -26,11 +26,11 @@ from vultron.core.models.status_history import (
 _PARTICIPANT = "https://example.org/cases/1/participants/vendor"
 
 
-def test_a_history_is_its_owners_id_and_statuses():
+def test_a_history_is_its_owners_id_and_statuses() -> None:
     assert status_history_id(_PARTICIPANT) == f"{_PARTICIPANT}/statuses"
 
 
-def test_the_owner_is_read_back_from_its_history():
+def test_the_owner_is_read_back_from_its_history() -> None:
     assert status_history_owner(status_history_id(_PARTICIPANT)) == (
         _PARTICIPANT
     )
@@ -40,11 +40,11 @@ def test_the_owner_is_read_back_from_its_history():
     "ref",
     [_PARTICIPANT, "/statuses", "", None, 3],
 )
-def test_anything_else_is_no_history(ref):
+def test_anything_else_is_no_history(ref: int | str | None) -> None:
     assert not is_status_history_id(ref)
 
 
-def test_a_history_has_no_history_of_its_own():
+def test_a_history_has_no_history_of_its_own() -> None:
     with pytest.raises(
         ValueError,
         match=re.escape(
@@ -54,14 +54,14 @@ def test_a_history_has_no_history_of_its_own():
         status_history_id(f"{_PARTICIPANT}/statuses")
 
 
-def test_a_history_needs_an_owner():
+def test_a_history_needs_an_owner() -> None:
     with pytest.raises(
         ValueError, match="a status history needs a non-empty owner id"
     ):
         status_history_id("")
 
 
-def test_an_id_that_is_no_history_has_no_owner():
+def test_an_id_that_is_no_history_has_no_owner() -> None:
     with pytest.raises(
         ValueError,
         match=re.escape(
@@ -71,7 +71,7 @@ def test_an_id_that_is_no_history_has_no_owner():
         status_history_owner(_PARTICIPANT)
 
 
-def test_a_target_naming_no_history_has_no_owner():
+def test_a_target_naming_no_history_has_no_owner() -> None:
     from vultron.core.models.status_history import (
         status_history_owner_or_none,
     )

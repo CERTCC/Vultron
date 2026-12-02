@@ -13,7 +13,8 @@
 """Tests for status-related use-case classes."""
 
 import json
-from typing import cast
+from collections.abc import Callable
+from typing import Any, cast
 
 import pytest
 from py_trees.common import Status
@@ -59,7 +60,9 @@ from vultron.core.behaviors.status.add_participant_status_tree import (
     add_participant_status_tree,
 )
 from vultron.core.models.actor import VultronService
+from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_ledger_entry import CaseLedgerEntry
+from vultron.core.models.case_participant import CaseParticipant
 from vultron.core.models.dimensions import (
     EmDimension,
     RmDimension,
@@ -68,7 +71,10 @@ from vultron.core.models.events.status import (
     AddCaseStatusToCaseReceivedEvent,
     AddParticipantStatusToParticipantReceivedEvent,
 )
-from vultron.core.models.use_case_result import HandlerDisposition
+from vultron.core.models.use_case_result import (
+    HandlerDisposition,
+    HandlerResult,
+)
 from vultron.core.states.em import EM
 from vultron.core.states.rm import RM
 from vultron.core.use_cases.received.status import (
@@ -84,6 +90,7 @@ from vultron.wire.as2.factories import (
     add_status_to_participant_activity,
 )
 from vultron.wire.as2.parser import parse_activity
+from vultron.wire.as2.vocab.base.objects.activities.transitive import as_Add
 from vultron.wire.as2.vocab.objects.case_participant import as_CaseParticipant
 from vultron.wire.as2.vocab.objects.case_status import (
     as_CaseStatus,
@@ -109,8 +116,8 @@ class TestStatusUseCases:
     """Tests for case status and participant status handlers."""
 
     def test_add_case_status_from_the_case_manager_writes_nothing(
-        self, monkeypatch, make_payload
-    ):
+        self, monkeypatch: pytest.MonkeyPatch, make_payload: Callable[..., Any]
+    ) -> None:
         """A replica admits the CASE_MANAGER's Add(CaseStatus) and writes
         nothing on receipt: it takes the status from the ledger fan-out
         (RSH-04-005, RSH-08-003)."""
@@ -177,8 +184,8 @@ class TestStatusUseCases:
     @pytest.mark.spec("HP-01-014")
     @pytest.mark.spec("CLP-10-042")
     def test_a_redelivered_case_status_is_skipped_with_no_notice(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """The same status under a new activity id: the guard's repeat.
 
         The seen-before door cannot answer it (a new id), so the case-status
@@ -235,8 +242,8 @@ class TestStatusUseCases:
         ids=["carried-names-other-case", "stored-for-other-case"],
     )
     def test_add_case_status_of_another_case_is_refused(
-        self, make_payload, stored_for_other_case
-    ):
+        self, make_payload: Callable[..., Any], stored_for_other_case: bool
+    ) -> None:
         """An Add(CaseStatus) whose status belongs to another case is
         refused before the commit: the target case gains no status and no
         entry is written.  The stored-for-other-case arm is what the inbox
@@ -297,8 +304,8 @@ class TestStatusUseCases:
         assert len(dl.list_objects("CaseLedgerEntry")) == entries_before
 
     def test_add_case_status_blocks_invalid_em_transition(
-        self, monkeypatch, make_payload
-    ):
+        self, monkeypatch: pytest.MonkeyPatch, make_payload: Callable[..., Any]
+    ) -> None:
         """Invalid EM transition is blocked; status is not appended."""
         dl = SqliteDataLayer(
             "sqlite:///:memory:",
@@ -359,7 +366,9 @@ class TestStatusUseCases:
         assert result.reason
 
     @pytest.mark.spec("CLP-05-001")
-    def test_refused_case_status_emits_no_processing_fault(self, make_payload):
+    def test_refused_case_status_emits_no_processing_fault(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """A refused CaseStatus is answered by no ProcessingFault.
 
         A guard's refusal is "received and understood but declined", so its
@@ -427,8 +436,8 @@ class TestStatusUseCases:
         mock_trigger.emit_processing_fault.assert_not_called()
 
     def test_refused_case_status_without_trigger_activity_queues_nothing(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """With no trigger port the refusal still stands and nothing is queued."""
         receiver_id = "https://test.example/api/v2/actors/test-actor"
         dl = SqliteDataLayer(
@@ -484,8 +493,8 @@ class TestStatusUseCases:
 
     @pytest.mark.spec("CLP-05-001")
     def test_refused_participant_status_emits_no_processing_fault(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """A refused ParticipantStatus is answered by no ProcessingFault.
 
         A guard's refusal is "received and understood but declined", so its
@@ -563,8 +572,8 @@ class TestStatusUseCases:
     @pytest.mark.spec("HP-01-003")
     @pytest.mark.spec("RSH-09-008")
     def test_wholly_refused_participant_status_returns_refused(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """A refused status returns REFUSED (AC-2, ISSUE-3199, #2255).
 
         When CheckParticipantStatusAcceptableNode refuses the status, execute()
@@ -645,8 +654,8 @@ class TestStatusUseCases:
         )
 
     def test_add_case_status_refuses_an_em_move_the_register_has_not_made(
-        self, monkeypatch, make_payload
-    ):
+        self, monkeypatch: pytest.MonkeyPatch, make_payload: Callable[..., Any]
+    ) -> None:
         """A status asserting EM other than the case's derived EM is refused.
 
         EM is derived from the embargo register and is never moved by a
@@ -710,8 +719,8 @@ class TestStatusUseCases:
         assert updated_case.current_status.em.state == EM.NONE
 
     def test_add_participant_status_to_participant_appends_status(
-        self, monkeypatch, make_payload
-    ):
+        self, monkeypatch: pytest.MonkeyPatch, make_payload: Callable[..., Any]
+    ) -> None:
         """add_participant_status_to_participant appends status to participant."""
         dl = SqliteDataLayer(
             "sqlite:///:memory:",
@@ -785,7 +794,17 @@ class TestStatusUseCases:
         ]
         assert pstatus.id_ in status_ids
 
-    def _across_cases(self, status_case: str):
+    def _across_cases(
+        self, status_case: str
+    ) -> tuple[
+        SqliteDataLayer,
+        as_Add,
+        CaseParticipant,
+        str,
+        VulnerabilityCase,
+        VulnerabilityCase,
+        int,
+    ]:
         """An Add from a participant of cases A and B, its target A's
         participant and its activity ``context`` case B; the status names
         case *status_case* (``"a"`` or ``"b"``).
@@ -835,7 +854,17 @@ class TestStatusUseCases:
         )
         return dl, activity, target, status_id, case_a, case_b, entries_before
 
-    def _deliver_across_cases(self, status_case: str):
+    def _deliver_across_cases(
+        self, status_case: str
+    ) -> tuple[
+        HandlerResult,
+        SqliteDataLayer,
+        CaseParticipant,
+        str,
+        VulnerabilityCase,
+        VulnerabilityCase,
+        int,
+    ]:
         """:meth:`_across_cases`'s Add, run through the inbox ingress."""
         dl, activity, target, status_id, case_a, case_b, entries_before = (
             self._across_cases(status_case)
@@ -862,7 +891,13 @@ class TestStatusUseCases:
 
         return result, dl, target, status_id, case_a, case_b, entries_before
 
-    def _assert_nothing_kept(self, dl, target, status_id, entries_before):
+    def _assert_nothing_kept(
+        self,
+        dl: SqliteDataLayer,
+        target: CaseParticipant,
+        status_id: str,
+        entries_before: int,
+    ) -> None:
         assert len(dl.list_objects("CaseLedgerEntry")) == entries_before
         stored = cast(as_CaseParticipant, dl.read(target.id_))
         assert status_id not in [
@@ -874,7 +909,7 @@ class TestStatusUseCases:
     @pytest.mark.spec("HP-08-013")
     def test_add_participant_status_through_ingress_naming_another_case_is_refused(
         self,
-    ):
+    ) -> None:
         """A status naming case B whose target participant is case A's is
         refused at the target door on the inbox path: the tree is built on
         the case the status names, and the target is not recorded in it
@@ -895,7 +930,7 @@ class TestStatusUseCases:
     @pytest.mark.spec("HP-08-015")
     def test_add_participant_status_whose_activity_names_another_case_is_refused(
         self,
-    ):
+    ) -> None:
         """A status and target of case A, in an activity whose ``context``
         names case B, does not parse, with both cases in the reason: the
         sender said two things about which case the act is for, so the inbox
@@ -916,8 +951,8 @@ class TestStatusUseCases:
 
     @pytest.mark.spec("HP-08-008")
     def test_add_participant_status_to_an_unheld_participant_is_refused(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """A target participant the receiver does not hold leaves no case to
         act on, whatever case the status and the activity name, so the Add
         is refused with no entry (#4961)."""
@@ -983,8 +1018,8 @@ class TestStatusUseCases:
     @pytest.mark.spec("HP-08-013")
     @pytest.mark.spec("HP-08-007")
     def test_add_participant_status_carried_by_reference_is_refused_before_the_commit(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """The tree is built on the Add's ``context`` (ADR-0204), but a status
         carried by reference that the receiver does not hold names no case,
         so the carried-object guard refuses it before anything is committed:
@@ -1056,8 +1091,8 @@ class TestStatusUseCases:
     @pytest.mark.spec("HP-01-003")
     @pytest.mark.spec("CLP-10-018")
     def test_add_participant_status_missing_its_status_id_is_refused_in_the_tree(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """An Add whose status has no id gets the incomplete-activity tree:
         its guard refuses it after the doors and intake, and nothing is
         committed (CLP-10-018)."""
@@ -1124,8 +1159,8 @@ class TestStatusUseCases:
 
     @pytest.mark.spec("VAM-08-004")
     def test_add_participant_status_to_the_record_itself_is_refused(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """ADR-0204: the pre-history form, a status added to the participant
         record rather than to its status history, names no participant
         history, so the incomplete-activity tree refuses it even when it
@@ -1185,8 +1220,8 @@ class TestStatusUseCases:
 
     @pytest.mark.spec("HP-08-008")
     def test_add_participant_status_to_a_record_naming_no_case_is_refused(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """A held participant record whose ``context`` names no case leaves
         no case to act on, whatever case the status and the activity name,
         so the Add is refused with no entry and no appended status
@@ -1255,8 +1290,8 @@ class TestStatusUseCases:
         ]
 
     def test_add_participant_status_uses_store_owner_when_no_receiving_actor(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """When receiving_actor_id is absent the store owner processes the status.
 
         Absent-stamp path (CLP-10-005): resolve_receiving_actor_id falls back to
@@ -1327,7 +1362,7 @@ class TestStatusUseCases:
         )
 
     @pytest.mark.spec("CLP-10-018")
-    def test_add_case_status_to_case_rejects_empty_status_id(self):
+    def test_add_case_status_to_case_rejects_empty_status_id(self) -> None:
         """An empty status id gets the incomplete-activity tree: the refusal
         is the tree's guard, after the doors and intake, not a pre-check in
         ``execute()`` (CLP-10-005, CLP-10-018)."""
@@ -1349,7 +1384,7 @@ class TestStatusUseCases:
     @pytest.mark.spec("CLP-10-018")
     def test_add_participant_status_to_participant_rejects_empty_status_id(
         self,
-    ):
+    ) -> None:
         """As above, for ``Add(ParticipantStatus)`` with no participant."""
         event = AddParticipantStatusToParticipantReceivedEvent(
             ledger_position=TEST_SENDER_POSITION,
@@ -1457,7 +1492,9 @@ class TestParticipantStatusLogEntryCascade:
 
         return dl, case_actor_id, participant, pstatus
 
-    def test_cascade_commits_log_entry_on_success(self, make_payload):
+    def test_cascade_commits_log_entry_on_success(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """Cascade commits a CaseLedgerEntry when BT succeeds (AC-2)."""
         from vultron.wire.as2.vocab.objects.vulnerability_case import (
             as_VulnerabilityCase,
@@ -1504,8 +1541,8 @@ class TestParticipantStatusLogEntryCascade:
     @pytest.mark.spec("SYNC-02-003")
     @pytest.mark.spec("BT-14-001")
     def test_status_without_sync_port_raises_as_wiring_fault(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """A missing sync_port fails the commit instead of skipping fan-out.
 
         ``RequireSyncPortNode`` raises ``VultronWiringError`` before the entry
@@ -1566,7 +1603,7 @@ class TestParticipantStatusLogEntryCascade:
 
     @pytest.mark.spec("CM-04-011")
     def test_terminal_closed_update_does_not_commit_log_entry(
-        self, make_payload
+        self, make_payload: Callable[..., Any]
     ) -> None:
         """CLOSED->CLOSED rewrites are a terminal no-op: no status record,
         ledger entry or broadcast (CM-04-011)."""
@@ -1636,7 +1673,7 @@ class TestParticipantStatusLogEntryCascade:
 
     @pytest.mark.spec("CM-23-018")
     def test_status_update_from_a_closed_sender_is_refused(
-        self, make_payload
+        self, make_payload: Callable[..., Any]
     ) -> None:
         """A sender at RM CLOSED has left: its update is refused at the guard.
 
@@ -1697,7 +1734,7 @@ class TestParticipantStatusLogEntryCascade:
         ]
 
     def test_duplicate_assertion_reuses_existing_log_entry(
-        self, make_payload
+        self, make_payload: Callable[..., Any]
     ) -> None:
         """Two equivalent assertions append only one canonical log entry."""
         from vultron.wire.as2.vocab.objects.vulnerability_case import (
@@ -1742,7 +1779,7 @@ class TestParticipantStatusLogEntryCascade:
 
     @pytest.mark.spec("HP-01-005")
     def test_non_case_actor_receiver_refuses_and_commits_nothing(
-        self, make_payload
+        self, make_payload: Callable[..., Any]
     ) -> None:
         """A participant that is not the CASE_MANAGER refuses the status.
 
@@ -1808,7 +1845,7 @@ class TestParticipantStatusLogEntryCascade:
         assert entries == []
 
     def test_commit_path_preserves_snapshot_actor_and_fanout_payload_identity(
-        self, make_payload
+        self, make_payload: Callable[..., Any]
     ) -> None:
         """Stored snapshot keeps asserter actor and announce payload is identical."""
         from unittest.mock import MagicMock
@@ -1908,7 +1945,9 @@ class TestParticipantStatusLogEntryCascade:
         assert all(actor == case_actor_id for actor in announce_actors)
         assert len(set(announce_payloads)) == 1
 
-    def test_absent_stamp_falls_back_to_store_owner(self, make_payload):
+    def test_absent_stamp_falls_back_to_store_owner(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """Absent receiving_actor_id falls back to dl.actor_id (case_actor_id) and commits.
 
         Per resolve_receiving_actor_id (CLP-10-005): when receiving_actor_id is
@@ -1963,7 +2002,9 @@ class TestParticipantStatusLogEntryCascade:
 
 
 @pytest.mark.spec("RSH-04-005")
-def test_add_case_status_admits_only_the_case_manager_at_a_participant():
+def test_add_case_status_admits_only_the_case_manager_at_a_participant() -> (
+    None
+):
     rule = AddCaseStatusToCaseReceivedUseCase.sender_entitlement
 
     assert isinstance(rule, SenderRule)
@@ -2048,7 +2089,7 @@ class TestParticipantStatusSubjectIsTheSender:
         sender: str,
         target_id: str,
         status: as_ParticipantStatus,
-    ):
+    ) -> HandlerResult:
         target = cast(as_CaseParticipant, dl.read(target_id))
         activity = add_status_to_participant_activity(
             status,
@@ -2084,7 +2125,7 @@ class TestParticipantStatusSubjectIsTheSender:
 
     @staticmethod
     def _status(
-        target_actor: str, roles: list[CVDRole], rm: RM, **dims
+        target_actor: str, roles: list[CVDRole], rm: RM, **dims: Any
     ) -> as_ParticipantStatus:
         return make(
             as_ParticipantStatus,
@@ -2100,7 +2141,7 @@ class TestParticipantStatusSubjectIsTheSender:
     @staticmethod
     def _assert_refused_untouched(
         dl: SqliteDataLayer,
-        result,
+        result: HandlerResult,
         target_id: str,
         status_id: str,
         entries_before: int,
@@ -2125,7 +2166,7 @@ class TestParticipantStatusSubjectIsTheSender:
     @staticmethod
     def _assert_admitted(
         dl: SqliteDataLayer,
-        result,
+        result: HandlerResult,
         target_id: str,
         status_id: str,
         entries_before: int,
@@ -2141,7 +2182,9 @@ class TestParticipantStatusSubjectIsTheSender:
         ]
 
     @pytest.mark.spec("RSH-08-007")
-    def test_a_participant_writing_onto_another_record_is_refused(self):
+    def test_a_participant_writing_onto_another_record_is_refused(
+        self,
+    ) -> None:
         """A reporter asserting a status on the vendor's record is refused
         before the commit: no entry, no append (#4987)."""
         from vultron.core.models.dimensions import VfDimension
@@ -2169,7 +2212,7 @@ class TestParticipantStatusSubjectIsTheSender:
     @pytest.mark.spec("RSH-08-007")
     def test_a_participant_writing_an_rm_status_onto_another_record_is_refused(
         self,
-    ):
+    ) -> None:
         """The #4987 reproduction: a participant writes an RM status onto
         another participant's record."""
         dl, ids = self._case_manager_store()
@@ -2185,7 +2228,7 @@ class TestParticipantStatusSubjectIsTheSender:
         assert self._notices_sent(dl) == []
 
     @pytest.mark.spec("RSH-08-007")
-    def test_a_participant_asserting_its_own_status_is_admitted(self):
+    def test_a_participant_asserting_its_own_status_is_admitted(self) -> None:
         from vultron.core.models.dimensions import VfDimension
         from vultron.core.states.cs import CS_vf
 
@@ -2209,7 +2252,7 @@ class TestParticipantStatusSubjectIsTheSender:
     @pytest.mark.parametrize(
         "sender", [_SUBJ_OWNER, "case-manager"], ids=["owner", "manager"]
     )
-    def test_on_behalf_v_to_V_is_admitted(self, sender):
+    def test_on_behalf_v_to_V_is_admitted(self, sender: str) -> None:
         from vultron.core.models.dimensions import VfDimension
         from vultron.core.states.cs import CS_vf
 
@@ -2231,7 +2274,7 @@ class TestParticipantStatusSubjectIsTheSender:
 
     @pytest.mark.spec("RSH-08-014")
     @pytest.mark.spec("PRM-06-004")
-    def test_on_behalf_d_to_D_is_admitted(self):
+    def test_on_behalf_d_to_D_is_admitted(self) -> None:
         from vultron.core.models.dimensions import DDimension
         from vultron.core.states.cs import CS_d
 
@@ -2251,7 +2294,7 @@ class TestParticipantStatusSubjectIsTheSender:
         )
 
     @pytest.mark.spec("RSH-08-007")
-    def test_on_behalf_to_a_target_without_the_role_is_refused(self):
+    def test_on_behalf_to_a_target_without_the_role_is_refused(self) -> None:
         """v→V on behalf of a participant that holds no VENDOR role."""
         from vultron.core.models.dimensions import VfDimension
         from vultron.core.states.cs import CS_vf
@@ -2275,7 +2318,7 @@ class TestParticipantStatusSubjectIsTheSender:
         assert len(self._notices_sent(dl)) == 1
 
     @pytest.mark.spec("RSH-08-007")
-    def test_on_behalf_that_also_moves_rm_is_refused(self):
+    def test_on_behalf_that_also_moves_rm_is_refused(self) -> None:
         from vultron.core.models.dimensions import VfDimension
         from vultron.core.states.cs import CS_vf
 
@@ -2297,7 +2340,7 @@ class TestParticipantStatusSubjectIsTheSender:
         assert len(self._notices_sent(dl)) == 1
 
     @pytest.mark.spec("RSH-08-007")
-    def test_on_behalf_that_carries_a_case_status_is_refused(self):
+    def test_on_behalf_that_carries_a_case_status_is_refused(self) -> None:
         """An on-behalf assertion carries no P, X or A of its own."""
         from vultron.core.models.case_status import CaseStatus
         from vultron.core.models.dimensions import PxaDimension, VfDimension
@@ -2327,7 +2370,7 @@ class TestParticipantStatusSubjectIsTheSender:
         )
 
     @pytest.mark.spec("RSH-08-007")
-    def test_on_behalf_f_to_F_is_refused(self):
+    def test_on_behalf_f_to_F_is_refused(self) -> None:
         """Fix readiness is never asserted on behalf (PRM-06-005): a vendor
         already at Vf is not moved to VF by the Case Owner."""
         from vultron.core.models.dimensions import VfDimension
@@ -2364,7 +2407,7 @@ class TestParticipantStatusSubjectIsTheSender:
         assert "PRM-06-005" in (result.reason or ""), result.reason
 
     @pytest.mark.spec("RSH-08-007")
-    def test_on_behalf_status_by_reference_is_refused(self):
+    def test_on_behalf_status_by_reference_is_refused(self) -> None:
         """A status onto another's record that is not carried inline cannot
         have its target's roles checked, so it is refused, not admitted."""
         from vultron.core.behaviors.status.nodes.status_subject import (
@@ -2401,7 +2444,7 @@ class TestParticipantStatusSubjectIsTheSender:
         assert "not carried inline" in BTBridge.get_failure_reason(assertion)
 
     @pytest.mark.spec("RSH-08-014")
-    def test_on_behalf_guard_passes_the_senders_own_record(self):
+    def test_on_behalf_guard_passes_the_senders_own_record(self) -> None:
         """The guard reads whose record the target is when it runs; on the
         sender's own record there is no on-behalf assertion to judge, so it
         succeeds whatever the status asserts (RSH-08-014)."""
@@ -2424,7 +2467,7 @@ class TestParticipantStatusSubjectIsTheSender:
         assert result.status == Status.SUCCESS
 
     @pytest.mark.spec("RSH-08-014")
-    def test_on_behalf_guard_passes_a_record_naming_no_actor(self):
+    def test_on_behalf_guard_passes_a_record_naming_no_actor(self) -> None:
         """A target record that names no actor is no other actor's record,
         so there is no on-behalf assertion to judge, and the guard passes
         rather than faulting the tree; the sender guard has already judged
@@ -2454,7 +2497,7 @@ class TestParticipantStatusSubjectIsTheSender:
     @pytest.mark.spec("ARCH-15-001")
     def test_on_behalf_guard_without_a_target_record_is_an_internal_error(
         self,
-    ):
+    ) -> None:
         """The HP-08-014 door admits only a held target, so a guard that
         finds none is a fault of the tree, never a refusal of the sender."""
         from vultron.core.behaviors.status.nodes.status_subject import (

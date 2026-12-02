@@ -35,7 +35,7 @@ from vultron.wire.as2.vocab.base.objects.object_types import as_Note
 pytestmark = pytest.mark.spec("DL-01-001", "DL-02-008")
 
 
-def test_a_read_returns_the_stored_object(dl: SqliteDataLayer):
+def test_a_read_returns_the_stored_object(dl: SqliteDataLayer) -> None:
     note = example_note("stored")
     dl.save(note)
 
@@ -46,7 +46,7 @@ def test_a_read_returns_the_stored_object(dl: SqliteDataLayer):
     assert got.content == "stored"
 
 
-def test_a_missing_id_reads_none_or_raises(dl: SqliteDataLayer):
+def test_a_missing_id_reads_none_or_raises(dl: SqliteDataLayer) -> None:
     missing = "https://example.org/notes/missing"
 
     assert dl.read(missing) is None
@@ -56,7 +56,7 @@ def test_a_missing_id_reads_none_or_raises(dl: SqliteDataLayer):
 
 def test_a_read_inside_the_block_sees_a_write_made_earlier_in_it(
     dl: SqliteDataLayer,
-):
+) -> None:
     note = example_note("in-block")
     with dl.transaction():
         dl.save(note)
@@ -71,7 +71,7 @@ def test_a_read_inside_the_block_sees_a_write_made_earlier_in_it(
 
 def test_a_read_inside_the_block_sees_an_overwrite_made_earlier_in_it(
     dl: SqliteDataLayer,
-):
+) -> None:
     dl.save(example_note("rewritten"))
     with dl.transaction():
         dl.save(
@@ -88,7 +88,7 @@ def test_a_read_inside_the_block_sees_an_overwrite_made_earlier_in_it(
 
 def test_a_read_opens_no_session(
     dl: SqliteDataLayer, monkeypatch: pytest.MonkeyPatch
-):
+) -> None:
     note = example_note("no-session")
     dl.save(note)
 

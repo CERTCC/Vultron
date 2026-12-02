@@ -20,6 +20,7 @@ which the joiner answers in turn with its own ledger position (CM-11-011).
 The two Invites are also delivered to the joiner's own store.
 """
 
+from collections.abc import Callable
 from typing import Any, cast
 
 from test.support.ledger_rebuild import run_use_case
@@ -117,7 +118,7 @@ def _joined(name: str) -> tuple[LedgerNetwork, as_Invite]:
     return net, invites[0]
 
 
-def _recorded(activity_id: str):
+def _recorded(activity_id: str) -> Callable[[Any], str | None]:
     """JOINER's intake recorded *activity_id*.
 
     The joiner's trees commit nothing (only the CASE_MANAGER does,

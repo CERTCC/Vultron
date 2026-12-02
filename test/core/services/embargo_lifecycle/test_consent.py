@@ -182,7 +182,9 @@ def test_record_participant_consent_illegal_trigger_raises(
 # ---------------------------------------------------------------------------
 
 
-def _active_with_revision(dl: SqliteDataLayer, owner: as_Service):
+def _active_with_revision(
+    dl: SqliteDataLayer, owner: as_Service
+) -> tuple[VulnerabilityCase, as_Service, str, str, str, str]:
     """Owner (AGREED A) and a finder (AGREED A and B); A active, B proposed."""
     finder = _make_actor(dl, "Finder Org")
     case, (owner_p, finder_p) = _make_case(
@@ -520,7 +522,7 @@ def _invited_to_two(
     *,
     active_deadline_in_days: int,
     revision_deadline_in_days: int,
-):
+) -> tuple[VulnerabilityCase, as_Service, str, str, str]:
     """A participant INVITED to A (active) and B (proposed), each with a deadline."""
     invitee = _make_actor(dl, "Invitee")
     case, participants = _make_case(dl, owner.id_, [invitee.id_])

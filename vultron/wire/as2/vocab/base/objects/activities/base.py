@@ -253,7 +253,7 @@ class as_Activity(as_Object):
         raise NotImplementedError
 
 
-def main():
+def main() -> None:
     x = as_Activity(
         actor="https://example.org/actor", published=None, updated=None
     )

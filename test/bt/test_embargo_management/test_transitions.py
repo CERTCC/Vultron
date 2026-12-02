@@ -14,8 +14,10 @@
 #  See LICENSE for details
 
 import unittest
+from collections.abc import Sequence
 
 import vultron.bt.embargo_management.transitions as emt
+from vultron.bt.base.composites import FallbackNode
 from vultron.bt.base.node_status import NodeStatus
 from vultron.core.states.em import EM
 
@@ -26,13 +28,18 @@ class MockState:
 
 
 class TestEMTransitions(unittest.TestCase):
-    def setUp(self):
+    def setUp(self) -> None:
         pass
 
-    def tearDown(self):
+    def tearDown(self) -> None:
         pass
 
-    def _test_em_transition_factory(self, expect_success, end_state, factory):
+    def _test_em_transition_factory(
+        self,
+        expect_success: Sequence[EM],
+        end_state: EM,
+        factory: type[FallbackNode],
+    ) -> None:
         # Make sure the end state is in the list of expected success states
         if end_state not in expect_success:
             expect_success.append(end_state)
@@ -63,31 +70,31 @@ class TestEMTransitions(unittest.TestCase):
             assert node.bb.q_em is not None
             assert node.tick() == NodeStatus.FAILURE, state
 
-    def test_q_em_to_P(self):
+    def test_q_em_to_P(self) -> None:
         expect_success = emt._to_P.start_states
         end_state = emt._to_P.end_state
         factory = emt.q_em_to_P
         self._test_em_transition_factory(expect_success, end_state, factory)
 
-    def test_q_em_to_A(self):
+    def test_q_em_to_A(self) -> None:
         expect_success = emt._to_A.start_states
         end_state = emt._to_A.end_state
         factory = emt.q_em_to_A
         self._test_em_transition_factory(expect_success, end_state, factory)
 
-    def test_q_em_to_R(self):
+    def test_q_em_to_R(self) -> None:
         expect_success = emt._to_R.start_states
         end_state = emt._to_R.end_state
         factory = emt.q_em_to_R
         self._test_em_transition_factory(expect_success, end_state, factory)
 
-    def test_q_em_R_to_A(self):
+    def test_q_em_R_to_A(self) -> None:
         expect_success = emt._R_to_A.start_states
         end_state = emt._R_to_A.end_state
         factory = emt.q_em_R_to_A
         self._test_em_transition_factory(expect_success, end_state, factory)
 
-    def test_q_em_to_X(self):
+    def test_q_em_to_X(self) -> None:
         expect_success = emt._to_X.start_states
         end_state = emt._to_X.end_state
         factory = emt.q_em_to_X

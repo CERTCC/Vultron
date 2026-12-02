@@ -64,13 +64,13 @@ def _sizes(items: list[FollowedReading]) -> list[int | str]:
     ]
 
 
-def test_the_live_reader_can_follow_and_the_file_reader_cannot():
+def test_the_live_reader_can_follow_and_the_file_reader_cannot() -> None:
     assert isinstance(VultronNodeCaseReader(NODE, ACTOR), CaseFollower)
     assert not isinstance(VultronCaseReader(), CaseFollower)
 
 
 @pytest.mark.spec("SHD-04-003")
-def test_three_streamed_entries_yield_three_whole_readings_in_order():
+def test_three_streamed_entries_yield_three_whole_readings_in_order() -> None:
     """AC-1: one, two and three entries, each whole, in log-index order."""
     items = _follow(ScriptedStream(_entries(0, 1, 2) + CLOSE))
     assert _sizes(items) == [1, 2, 3]
@@ -85,7 +85,7 @@ def test_three_streamed_entries_yield_three_whole_readings_in_order():
 
 
 @pytest.mark.spec("SHD-04-004")
-def test_an_invalid_entry_is_refused_by_name_never_left_out():
+def test_an_invalid_entry_is_refused_by_name_never_left_out() -> None:
     """AC-2: the reading after a bad entry is a refusal naming it."""
     body = (
         _entries(0)
@@ -106,7 +106,7 @@ def test_an_invalid_entry_is_refused_by_name_never_left_out():
 
 
 @pytest.mark.spec("SHD-04-004")
-def test_an_entry_that_is_not_json_is_refused_by_name():
+def test_an_entry_that_is_not_json_is_refused_by_name() -> None:
     items = _follow(
         ScriptedStream(_entries(0) + sse_event("not json", 1) + CLOSE)
     )
@@ -116,13 +116,13 @@ def test_an_entry_that_is_not_json_is_refused_by_name():
     assert violation.message.startswith(f"{_STREAM_PATH} line 2: Parse error")
 
 
-def test_entries_out_of_log_index_order_are_refused():
+def test_entries_out_of_log_index_order_are_refused() -> None:
     items = _follow(ScriptedStream(_entries(1, 0) + CLOSE))
     assert isinstance(items[-1], VultronNodeCaseReadError)
     assert "log-index order" in str(items[-1].violations)
 
 
-def test_a_stream_of_another_case_is_refused():
+def test_a_stream_of_another_case_is_refused() -> None:
     body = sse_event(ledger_entry_row("urn:uuid:case-2", 0), 0) + CLOSE
     (refusal,) = _follow(ScriptedStream(body))
     assert isinstance(refusal, VultronNodeCaseReadError)
@@ -133,7 +133,7 @@ def test_a_stream_of_another_case_is_refused():
 
 @pytest.mark.spec("SHD-04-001")
 @pytest.mark.spec("SHD-01-002")
-def test_following_sends_only_gets_of_the_stream_endpoint():
+def test_following_sends_only_gets_of_the_stream_endpoint() -> None:
     script = ScriptedStream(Dropping(_entries(0)), _entries(1) + CLOSE)
     _follow(script)
     assert len(script.requests) == 2
@@ -147,7 +147,7 @@ def test_following_sends_only_gets_of_the_stream_endpoint():
 
 
 @pytest.mark.spec("SHD-04-001")
-def test_a_dropped_stream_resumes_after_the_last_event_received():
+def test_a_dropped_stream_resumes_after_the_last_event_received() -> None:
     """AC-3: the reconnect sends Last-Event-ID, so nothing is replayed."""
     script = ScriptedStream(Dropping(_entries(0, 1)), _entries(2) + CLOSE)
     items = _follow(script)
@@ -157,20 +157,20 @@ def test_a_dropped_stream_resumes_after_the_last_event_received():
     assert second.headers["last-event-id"] == "1"
 
 
-def test_a_stream_that_ends_unclosed_is_reconnected():
+def test_a_stream_that_ends_unclosed_is_reconnected() -> None:
     script = ScriptedStream(_entries(0), _entries(1) + CLOSE)
     assert _sizes(_follow(script)) == [1, 2]
     assert script.requests[1].headers["last-event-id"] == "0"
 
 
-def test_a_lost_stream_before_any_entry_reconnects_from_the_start():
+def test_a_lost_stream_before_any_entry_reconnects_from_the_start() -> None:
     script = ScriptedStream(Dropping(""), _entries(0) + CLOSE)
     assert _sizes(_follow(script)) == [1]
     assert "last-event-id" not in script.requests[1].headers
 
 
 @pytest.mark.spec("SHD-04-002")
-def test_a_node_lost_for_good_ends_the_follow_with_why():
+def test_a_node_lost_for_good_ends_the_follow_with_why() -> None:
     beats: list[None] = []
     script = ScriptedStream(Dropping(_entries(0)))  # then every connect fails
     items = _follow(script, reconnects=2, heartbeat=lambda: beats.append(None))
@@ -185,7 +185,9 @@ def test_a_node_lost_for_good_ends_the_follow_with_why():
     assert len(beats) == 2
 
 
-def test_a_node_that_drops_every_connection_unanswered_ends_the_follow():
+def test_a_node_that_drops_every_connection_unanswered_ends_the_follow() -> (
+    None
+):
     script = ScriptedStream("", "", "")
     items = _follow(script, reconnects=2)
     (refusal,) = items
@@ -194,7 +196,7 @@ def test_a_node_that_drops_every_connection_unanswered_ends_the_follow():
     assert len(script.requests) == 3
 
 
-def test_an_entry_resets_the_count_of_lost_connections():
+def test_an_entry_resets_the_count_of_lost_connections() -> None:
     script = ScriptedStream(
         Dropping(""),
         Dropping(_entries(0)),
@@ -204,7 +206,7 @@ def test_an_entry_resets_the_count_of_lost_connections():
     assert _sizes(_follow(script, reconnects=1)) == [1, 2]
 
 
-def test_a_quiet_stream_is_reconnected_without_ending_the_follow():
+def test_a_quiet_stream_is_reconnected_without_ending_the_follow() -> None:
     beats: list[None] = []
     script = ScriptedStream(
         Quiet(_entries(0)),
@@ -219,7 +221,7 @@ def test_a_quiet_stream_is_reconnected_without_ending_the_follow():
 
 
 @pytest.mark.spec("SHD-04-002")
-def test_a_node_that_does_not_answer_in_time_is_a_lost_connection():
+def test_a_node_that_does_not_answer_in_time_is_a_lost_connection() -> None:
     script = ScriptedStream(httpx.ReadTimeout("slow"))
     (refusal,) = _follow(script, reconnects=0)
     assert isinstance(refusal, VultronNodeCaseReadError)
@@ -235,7 +237,9 @@ def test_a_node_that_does_not_answer_in_time_is_a_lost_connection():
         ((500, ""), "HTTP 500"),
     ],
 )
-def test_an_answer_that_is_no_stream_ends_the_follow_untried(answer, problem):
+def test_an_answer_that_is_no_stream_ends_the_follow_untried(
+    answer: tuple[int, str], problem: str
+) -> None:
     script = ScriptedStream(answer)
     (refusal,) = _follow(script)
     assert isinstance(refusal, VultronNodeCaseReadError)
@@ -243,7 +247,7 @@ def test_an_answer_that_is_no_stream_ends_the_follow_untried(answer, problem):
     assert len(script.requests) == 1
 
 
-def test_a_case_id_that_names_no_case_is_refused_unsent():
+def test_a_case_id_that_names_no_case_is_refused_unsent() -> None:
     script = ScriptedStream()
     reader = script.reader()
     (refusal,) = list(reader.follow_case(".."))
@@ -252,12 +256,12 @@ def test_a_case_id_that_names_no_case_is_refused_unsent():
     assert script.requests == []
 
 
-def test_comments_and_other_events_are_not_entries():
+def test_comments_and_other_events_are_not_entries() -> None:
     body = ": keep-alive\n\nevent: ping\ndata: x\n\n" + _entries(0) + CLOSE
     assert _sizes(_follow(ScriptedStream(body))) == [1]
 
 
-def test_closing_the_follow_closes_the_stream():
+def test_closing_the_follow_closes_the_stream() -> None:
     closed: list[bool] = []
 
     class _Open(httpx.SyncByteStream):
@@ -273,7 +277,7 @@ def test_closing_the_follow_closes_the_stream():
     assert closed == [True]
 
 
-def test_negative_reconnects_or_delay_are_refused():
+def test_negative_reconnects_or_delay_are_refused() -> None:
     with pytest.raises(ValueError, match="must not be negative"):
         VultronNodeCaseReader(NODE, ACTOR, reconnects=-1)
     with pytest.raises(ValueError, match="must not be negative"):
@@ -313,10 +317,10 @@ def _forwarding_transport(client: TestClient) -> httpx.MockTransport:
 @pytest.mark.spec("SHD-04-003")
 @pytest.mark.parametrize("short", [False, True], ids=["full-id", "short-id"])
 def test_a_demo_case_followed_on_a_node_grows_to_its_whole_ledger(
-    node_dl,
-    demo_case,
-    short,
-):
+    node_dl: SqliteDataLayer,
+    demo_case: str,
+    short: bool,
+) -> None:
     transport = _forwarding_transport(_closing_node_app(node_dl))
     reader = VultronNodeCaseReader(NODE, ACTOR, transport=transport)
     case_id = demo_case.removeprefix("urn:uuid:") if short else demo_case
@@ -332,7 +336,7 @@ def test_a_demo_case_followed_on_a_node_grows_to_its_whole_ledger(
     assert last == reader.read_case(case_id)
 
 
-def test_a_keepalive_comment_beats_the_heartbeat_and_is_no_entry():
+def test_a_keepalive_comment_beats_the_heartbeat_and_is_no_entry() -> None:
     beats: list[None] = []
     body = _entries(0) + ": keepalive\n\n: keepalive\n\n" + _entries(1) + CLOSE
     items = _follow(ScriptedStream(body), heartbeat=lambda: beats.append(None))
@@ -340,7 +344,9 @@ def test_a_keepalive_comment_beats_the_heartbeat_and_is_no_entry():
     assert len(beats) == 2
 
 
-def test_only_a_try_that_is_made_is_logged_as_one(caplog):
+def test_only_a_try_that_is_made_is_logged_as_one(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     with caplog.at_level("WARNING"):
         _follow(ScriptedStream(Dropping("")), reconnects=1)
     messages = [r.getMessage() for r in caplog.records]
@@ -351,8 +357,8 @@ def test_only_a_try_that_is_made_is_logged_as_one(caplog):
 
 @pytest.mark.spec("SHD-04-001")
 def test_a_real_node_resumes_a_dropped_stream_after_the_last_entry(
-    node_dl, demo_case
-):
+    node_dl: SqliteDataLayer, demo_case: str
+) -> None:
     """The node itself answers Last-Event-ID with only the later entries."""
     client = _closing_node_app(node_dl)
     requests: list[httpx.Request] = []
@@ -381,7 +387,7 @@ def test_a_real_node_resumes_a_dropped_stream_after_the_last_entry(
     assert replayed[:2] == [total, total - 2]
 
 
-def test_a_keepalive_resets_the_count_of_connections_lost_in_a_row():
+def test_a_keepalive_resets_the_count_of_connections_lost_in_a_row() -> None:
     """Drops apart in time, each after a keepalive, do not add up."""
     script = ScriptedStream(
         Dropping(": keepalive\n\n"),
@@ -391,7 +397,7 @@ def test_a_keepalive_resets_the_count_of_connections_lost_in_a_row():
     assert _sizes(_follow(script, reconnects=1)) == [1]
 
 
-def test_an_event_without_an_id_keeps_the_resume_point():
+def test_an_event_without_an_id_keeps_the_resume_point() -> None:
     """A reconnected stream's id-less event does not clear Last-Event-ID."""
     script = ScriptedStream(
         Dropping(_entries(0)),
@@ -406,7 +412,9 @@ def test_an_event_without_an_id_keeps_the_resume_point():
     ]
 
 
-def test_a_quiet_reconnect_is_logged_at_debug(caplog):
+def test_a_quiet_reconnect_is_logged_at_debug(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     script = ScriptedStream(Quiet(_entries(0)), _entries(1) + CLOSE)
     with caplog.at_level("DEBUG", logger="vultron.shadow.readers"):
         assert _sizes(_follow(script)) == [1, 2]

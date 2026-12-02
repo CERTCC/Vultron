@@ -193,7 +193,7 @@ class TestAckReportSender:
 
     @pytest.mark.spec("RMB-08-004")
     @pytest.mark.spec("HP-01-006")
-    def test_offer_addressee_is_admitted(self):
+    def test_offer_addressee_is_admitted(self) -> None:
         dl = _make_store(FINDER_ID)
         before = dl.count_all()
 
@@ -207,7 +207,7 @@ class TestAckReportSender:
     @pytest.mark.spec("RMB-08-004")
     @pytest.mark.spec("HP-01-006")
     @pytest.mark.spec("RMB-08-008")
-    def test_sender_that_is_not_an_addressee_is_refused(self):
+    def test_sender_that_is_not_an_addressee_is_refused(self) -> None:
         dl = _make_store(FINDER_ID)
         before = dl.count_all()
 
@@ -220,7 +220,7 @@ class TestAckReportSender:
 
     @pytest.mark.spec("RMB-08-004")
     @pytest.mark.spec("RMB-08-008")
-    def test_store_without_a_record_of_the_offer_refuses(self):
+    def test_store_without_a_record_of_the_offer_refuses(self) -> None:
         dl = _make_store(FINDER_ID, offer_record=False, case=False)
         before = dl.count_all()
 
@@ -236,7 +236,7 @@ class TestAckReportIsNotSentToTheCaseManager:
     """No RK is forwarded (RMB-08-006) or ledgered (RMB-08-007)."""
 
     @pytest.mark.spec("RMB-08-006")
-    def test_own_ack_is_not_forwarded_to_the_case_manager(self):
+    def test_own_ack_is_not_forwarded_to_the_case_manager(self) -> None:
         """The Vendor's own ``Read`` in its own inbox emits nothing (#2667)."""
         dl = _make_store(VENDOR_ID)
 
@@ -247,7 +247,7 @@ class TestAckReportIsNotSentToTheCaseManager:
         assert _ledger_semantic_types(dl) == []
 
     @pytest.mark.spec("RMB-08-007")
-    def test_case_manager_commits_no_ledger_entry(self):
+    def test_case_manager_commits_no_ledger_entry(self) -> None:
         """The CASE_MANAGER holds no record of the Offer, so it refuses RK."""
         dl = _make_store(CASE_ACTOR_ID, offer_record=False)
 
@@ -258,7 +258,7 @@ class TestAckReportIsNotSentToTheCaseManager:
         assert dl.outbox_list() == []
 
     @pytest.mark.spec("RMB-08-007")
-    def test_reporter_commits_no_ledger_entry_even_with_a_case(self):
+    def test_reporter_commits_no_ledger_entry_even_with_a_case(self) -> None:
         dl = _make_store(FINDER_ID)
 
         _run(dl, _make_ack_event(VENDOR_ID, FINDER_ID))

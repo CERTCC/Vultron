@@ -44,9 +44,11 @@ from vultron.core.behaviors.status.nodes.threat_termination import (
 )
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_participant import CaseParticipant
+from vultron.core.models.case_status import CaseStatus
 from vultron.core.models.dimensions import (
     PxaDimension,
 )
+from vultron.core.models.participant_status import ParticipantStatus
 from vultron.core.states.cs import CS_pxa
 from vultron.core.states.em import EM
 from vultron.enums.roles import CVDRole
@@ -70,7 +72,7 @@ EMBARGO_ID = "https://example.org/cases/case-01/embargo_events/e1"
 
 
 @pytest.fixture
-def dl():
+def dl() -> SqliteDataLayer:
     # ACTOR_ID's own store: the trees in this module execute as ACTOR_ID, and a
     # BT's store follows its executing actor (ADR-0073). CASE_MANAGER_ID appears
     # here as a *role holder named in the case*, not as the store's owner.
@@ -78,7 +80,7 @@ def dl():
 
 
 @pytest.fixture
-def participant():
+def participant() -> CaseParticipant:
     return make(
         CaseParticipant,
         id_=PARTICIPANT_ID,
@@ -89,12 +91,12 @@ def participant():
 
 
 @pytest.fixture
-def status_obj():
+def status_obj() -> ParticipantStatus:
     return make(as_ParticipantStatus, id_=STATUS_ID, context=CASE_ID)
 
 
 @pytest.fixture
-def public_aware_status():
+def public_aware_status() -> CaseStatus:
     """A CaseStatus with CS.P set (CS_pxa.Pxa = public-aware).
 
     The branch reads a case's status, never a participant's claim
@@ -106,7 +108,11 @@ def public_aware_status():
 
 
 @pytest.fixture
-def populated_dl(dl, participant, status_obj):
+def populated_dl(
+    dl: SqliteDataLayer,
+    participant: CaseParticipant,
+    status_obj: ParticipantStatus,
+) -> SqliteDataLayer:
     case_manager_participant = make(
         CaseParticipant,
         id_=CM_PARTICIPANT_ID,
@@ -130,7 +136,7 @@ def populated_dl(dl, participant, status_obj):
 
 
 @pytest.fixture
-def populated_bridge(populated_dl):
+def populated_bridge(populated_dl: SqliteDataLayer) -> BTBridge:
     return BTBridge(
         datalayer=populated_dl,
         wire_render_port=As2WireRenderAdapter(),
@@ -219,7 +225,9 @@ class TestThreatTerminationBranchNodeProposedEmPath:
 
     @pytest.mark.spec("EMB-16-001")
     @pytest.mark.spec("EP-09-008")
-    def test_as_the_case_manager_em_returns_to_none(self, public_aware_status):
+    def test_as_the_case_manager_em_returns_to_none(
+        self, public_aware_status: CaseStatus
+    ) -> None:
         dl, bridge, node = self._setup(
             public_aware_status, store_actor=CASE_MANAGER_ID
         )
@@ -233,7 +241,9 @@ class TestThreatTerminationBranchNodeProposedEmPath:
 
     @pytest.mark.spec("EMB-16-002")
     @pytest.mark.spec("EP-09-008")
-    def test_the_owner_writes_and_sends_nothing(self, public_aware_status):
+    def test_the_owner_writes_and_sends_nothing(
+        self, public_aware_status: CaseStatus
+    ) -> None:
         dl, bridge, node = self._setup(public_aware_status)
         result = run_tree(bridge, tree=node, actor_id=ACTOR_ID)
         assert result.status == Status.SUCCESS
@@ -251,7 +261,9 @@ class TestThreatTerminationBranchNodeProposedEmPath:
 
 
 class TestEmitCloseCaseNode:
-    def test_succeeds_when_no_factory(self, populated_bridge):
+    def test_succeeds_when_no_factory(
+        self, populated_bridge: BTBridge
+    ) -> None:
         """No trigger_activity_factory → best-effort SUCCESS (receive-side)."""
         # Seed blackboard with the CASE_MANAGER id on /case_actor_id
         py_trees.blackboard.Blackboard.storage["/case_actor_id"] = (
@@ -261,13 +273,17 @@ class TestEmitCloseCaseNode:
         result = run_tree(populated_bridge, tree=node, actor_id=ACTOR_ID)
         assert result.status == Status.SUCCESS
 
-    def test_succeeds_with_none_case_id(self, populated_bridge):
+    def test_succeeds_with_none_case_id(
+        self, populated_bridge: BTBridge
+    ) -> None:
         """None case_id → early SUCCESS (nothing to emit)."""
         node = EmitCloseCaseNode(case_id=None)
         result = run_tree(populated_bridge, tree=node, actor_id=ACTOR_ID)
         assert result.status == Status.SUCCESS
 
-    def test_succeeds_when_case_manager_id_missing(self, populated_bridge):
+    def test_succeeds_when_case_manager_id_missing(
+        self, populated_bridge: BTBridge
+    ) -> None:
         """Missing case_manager_id on blackboard → WARNING + SUCCESS."""
         node = EmitCloseCaseNode(case_id=CASE_ID)
         result = run_tree(populated_bridge, tree=node, actor_id=ACTOR_ID)
@@ -282,7 +298,9 @@ class TestEmitCloseCaseNode:
         ),
     )
     @pytest.mark.spec("CM-24-014", "CM-24-008")
-    def test_fails_when_case_manager_id_missing(self, populated_dl):
+    def test_fails_when_case_manager_id_missing(
+        self, populated_dl: SqliteDataLayer
+    ) -> None:
         """No CASE_MANAGER resolved is a fault: FAILURE, sending nothing."""
         factory = MagicMock()
         bridge = BTBridge(
@@ -299,7 +317,9 @@ class TestEmitCloseCaseNode:
         assert populated_dl.outbox_list() == []
 
     @pytest.mark.spec("CM-23-001")
-    def test_happy_path_emits_leave_and_records_outbox(self, populated_dl):
+    def test_happy_path_emits_leave_and_records_outbox(
+        self, populated_dl: SqliteDataLayer
+    ) -> None:
         """With factory + case_manager_id on blackboard → queues Leave, SUCCESS."""
         activity_id = "https://example.org/activities/leave-01"
         factory = MagicMock()
@@ -327,7 +347,9 @@ class TestEmitCloseCaseNode:
         outbox = populated_dl.outbox_list()
         assert activity_id in outbox
 
-    def test_fails_on_factory_exception(self, populated_dl):
+    def test_fails_on_factory_exception(
+        self, populated_dl: SqliteDataLayer
+    ) -> None:
         """factory.close_case raises → FAILURE (unexpected error path)."""
         factory = MagicMock()
         factory.close_case.side_effect = RuntimeError("boom")

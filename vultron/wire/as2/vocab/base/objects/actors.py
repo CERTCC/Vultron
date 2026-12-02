@@ -221,7 +221,7 @@ as_PersonRef: TypeAlias = ActivityStreamRef[as_Person]
 WIRE_TYPE_MAP["Actor"] = as_Actor
 
 
-def main():
+def main() -> None:
     print_object_examples()
 
 

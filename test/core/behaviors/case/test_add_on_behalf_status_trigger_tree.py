@@ -115,7 +115,9 @@ _ALLOWED_NON_CONDITION_NODES = (
     ],
     ids=["v-to-V", "d-to-D", "both"],
 )
-def test_every_guard_precedes_the_only_write(dimension) -> None:
+def test_every_guard_precedes_the_only_write(
+    dimension: dict[str, CS_d | CS_vf] | dict[str, CS_d] | dict[str, CS_vf],
+) -> None:
     """The tree never creates a participant; its guards all run before the
     single status write, so a refusal leaves nothing behind (PRM-06-006)."""
     tree = _make_tree(**dimension)
@@ -161,7 +163,8 @@ def test_every_guard_precedes_the_only_write(dimension) -> None:
     ids=["v-to-V", "d-to-D", "both"],
 )
 def test_target_guard_requires_the_role_of_each_asserted_dimension(
-    dimension, roles
+    dimension: dict[str, CS_d | CS_vf] | dict[str, CS_d] | dict[str, CS_vf],
+    roles: list[CVDRole],
 ) -> None:
     """The guard's roles come from the dimensions, so they cannot disagree."""
     assert (

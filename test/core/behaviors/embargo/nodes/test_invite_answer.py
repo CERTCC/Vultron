@@ -35,7 +35,7 @@ from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.adapters.driven.trigger_activity_adapter import (
     TriggerActivityAdapter,
 )
-from vultron.core.behaviors.bridge import BTBridge
+from vultron.core.behaviors.bridge import BTBridge, BTExecutionResult
 from vultron.core.behaviors.embargo.nodes import (
     CanAnswerEmbargoInviteNode,
     SendEmbargoInviteAnswerNode,
@@ -60,7 +60,7 @@ def _store(
     with_case: bool = True,
     with_manager: bool = True,
     with_embargo: bool = True,
-):
+) -> SqliteDataLayer:
     """The invitee's store, holding the Invite the CASE_MANAGER relayed."""
     dl = SqliteDataLayer("sqlite:///:memory:", actor_id=INVITEE)
     embargo = make(
@@ -104,7 +104,13 @@ def _store(
     return dl
 
 
-def _run(dl, tree, *, actor_id: str = INVITEE, factory=None):
+def _run(
+    dl: SqliteDataLayer,
+    tree,
+    *,
+    actor_id: str = INVITEE,
+    factory: MagicMock | None = None,
+) -> BTExecutionResult:
     return run_tree(
         BTBridge(datalayer=dl),
         tree=tree,
@@ -115,7 +121,7 @@ def _run(dl, tree, *, actor_id: str = INVITEE, factory=None):
     )
 
 
-def _queued(dl) -> list[VultronActivity]:
+def _queued(dl: SqliteDataLayer) -> list[VultronActivity]:
     return [cast(VultronActivity, dl.read(i)) for i in dl.outbox_list()]
 
 
@@ -132,12 +138,14 @@ class TestCanAnswerEmbargoInviteNode:
         )
 
     @pytest.mark.spec("EP-09-003")
-    def test_the_invitee_holding_the_case_answers(self):
+    def test_the_invitee_holding_the_case_answers(self) -> None:
         result = _run(_store(), self._node())
         assert result.status == Status.SUCCESS
 
     @pytest.mark.spec("EP-09-010")
-    def test_a_store_that_is_not_the_invitee_does_not_answer(self, caplog):
+    def test_a_store_that_is_not_the_invitee_does_not_answer(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
         result = _run(
             _store(), self._node(), actor_id="https://example.org/actors/x"
         )
@@ -146,14 +154,18 @@ class TestCanAnswerEmbargoInviteNode:
         assert "is not the invitee" in caplog.text
 
     @pytest.mark.spec("EP-09-003")
-    def test_an_invitee_without_the_case_does_not_answer(self, caplog):
+    def test_an_invitee_without_the_case_does_not_answer(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
         result = _run(_store(with_case=False), self._node())
         assert result.status == Status.FAILURE
         assert not result.internal_error
         assert "holds no copy of case" in caplog.text
 
     @pytest.mark.spec("EP-09-003")
-    def test_an_invitee_without_the_embargo_does_not_answer(self, caplog):
+    def test_an_invitee_without_the_embargo_does_not_answer(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
         """The answer carries the Invite whole, which needs its embargo."""
         result = _run(_store(with_embargo=False), self._node())
         assert result.status == Status.FAILURE
@@ -168,7 +180,9 @@ class TestSendEmbargoInviteAnswerNode:
     @pytest.mark.parametrize(
         ("accept", "type_"), [(True, "Accept"), (False, "Reject")]
     )
-    def test_queues_the_answer_to_the_case_manager(self, accept, type_):
+    def test_queues_the_answer_to_the_case_manager(
+        self, accept: bool, type_: str
+    ) -> None:
         dl = _store()
 
         result = _run(dl, _send(accept))
@@ -180,7 +194,7 @@ class TestSendEmbargoInviteAnswerNode:
         assert answer.to == [MANAGER]
 
     @pytest.mark.spec("BT-14-001")
-    def test_a_missing_factory_is_a_wiring_fault(self):
+    def test_a_missing_factory_is_a_wiring_fault(self) -> None:
         dl = _store()
         result = run_tree(
             BTBridge(datalayer=dl), tree=_send(True), actor_id=INVITEE
@@ -190,7 +204,7 @@ class TestSendEmbargoInviteAnswerNode:
         assert dl.outbox_list() == []
 
     @pytest.mark.spec("CM-24-014")
-    def test_a_case_with_no_manager_is_a_fault(self):
+    def test_a_case_with_no_manager_is_a_fault(self) -> None:
         dl = _store(with_manager=False)
         result = _run(dl, _send(True))
         assert result.status == Status.FAILURE
@@ -198,13 +212,13 @@ class TestSendEmbargoInviteAnswerNode:
         assert "CM-02-014" in (result.feedback_message or "")
 
     @pytest.mark.spec("EP-09-003")
-    def test_a_missing_case_is_a_fault(self):
+    def test_a_missing_case_is_a_fault(self) -> None:
         result = _run(_store(with_case=False), _send(True))
         assert result.status == Status.FAILURE
         assert result.internal_error
 
     @pytest.mark.spec("EMB-15-001")
-    def test_a_failed_accept_never_falls_through_to_reject(self):
+    def test_a_failed_accept_never_falls_through_to_reject(self) -> None:
         """The accept arm raises, so the Selector never tries the reject arm."""
         dl = _store()
         factory = MagicMock()
@@ -222,7 +236,7 @@ class TestSendEmbargoInviteAnswerNode:
 
 
 @pytest.mark.spec("EP-09-003")
-def test_answering_without_a_store_is_a_wiring_fault():
+def test_answering_without_a_store_is_a_wiring_fault() -> None:
     """FAILURE would read as "not answerable" and drop the answer (#3915)."""
     node = CanAnswerEmbargoInviteNode(
         case_id=CASE_ID, invitee_id=INVITEE, embargo_id=EMBARGO_ID

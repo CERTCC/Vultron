@@ -22,6 +22,7 @@ from typing import Any
 
 import pytest
 from fastapi import status
+from fastapi.responses import Response
 from fastapi.testclient import TestClient
 
 from test.support.case_projection import (
@@ -56,7 +57,9 @@ def host() -> Iterator[SqliteDataLayer]:
     reset_datalayer(host_id)
 
 
-def _get(client: TestClient, case_key: str = strip_id_prefix(CASE_ID)):
+def _get(
+    client: TestClient, case_key: str = strip_id_prefix(CASE_ID)
+) -> Response:
     return client.get(f"/actors/{_SLUG}/cases/{case_key}/csaf")
 
 

@@ -37,6 +37,7 @@ The set of overriders is empty and terminal, so this guard keeps no baseline.
 
 import importlib
 import pkgutil
+from collections.abc import Iterator
 
 import py_trees
 import pytest
@@ -77,7 +78,7 @@ class _ExecuteAs(SvcActivityTriggerBase):
 
     def __init__(
         self, dl, executing_actor_id: str, ticked: list[str], *, clock
-    ):
+    ) -> None:
         super().__init__(dl=dl, request=None, clock=clock)
         self._executing_actor_id = executing_actor_id
         self._ticked = ticked
@@ -93,7 +94,7 @@ class _ExecuteAs(SvcActivityTriggerBase):
 
 
 @pytest.fixture
-def dl():
+def dl() -> Iterator[SqliteDataLayer]:
     store = SqliteDataLayer("sqlite:///:memory:", actor_id=_HOSTED)
     yield store
     store.close()
@@ -102,7 +103,9 @@ def dl():
 @pytest.mark.spec("BT-05-005")
 @pytest.mark.spec("ARCH-18-001")
 @pytest.mark.spec("CM-24-011")
-def test_a_trigger_cannot_execute_as_a_foreign_authority(dl):
+def test_a_trigger_cannot_execute_as_a_foreign_authority(
+    dl: SqliteDataLayer,
+) -> None:
     """The tree never ticks, nothing is queued, and the trigger raises."""
     ticked: list[str] = []
 
@@ -115,7 +118,9 @@ def test_a_trigger_cannot_execute_as_a_foreign_authority(dl):
 
 @pytest.mark.spec("BT-05-005")
 @pytest.mark.parametrize("actor_id", [_HOSTED, _CO_HOSTED])
-def test_a_trigger_executes_as_a_hosted_actor(dl, actor_id):
+def test_a_trigger_executes_as_a_hosted_actor(
+    dl: SqliteDataLayer, actor_id: str
+) -> None:
     """The guard is about authority, not identity: co-hosted actors run."""
     ticked: list[str] = []
 
@@ -139,7 +144,7 @@ def _all_subclasses(cls: type) -> set[type]:
 
 
 @pytest.mark.spec("ARCH-18-001")
-def test_no_bt_trigger_bypasses_the_template_method():
+def test_no_bt_trigger_bypasses_the_template_method() -> None:
     """Every BT-backed trigger runs its tree through ``SvcBTTriggerBase.execute``.
 
     That method is where the runtime assertion is reached, so an override would

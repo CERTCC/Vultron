@@ -65,7 +65,7 @@ class _FakeTriggerFactory:
 
 
 @pytest.fixture
-def dl():
+def dl() -> SqliteDataLayer:
     return SqliteDataLayer(
         "sqlite:///:memory:",
         actor_id=ACTOR_ID,
@@ -73,12 +73,12 @@ def dl():
 
 
 @pytest.fixture
-def bridge(dl):
+def bridge(dl: SqliteDataLayer) -> BTBridge:
     return BTBridge(datalayer=dl)
 
 
 class TestCreateNoteNode:
-    def test_writes_note_result_payload(self, bridge):
+    def test_writes_note_result_payload(self, bridge: BTBridge) -> None:
         result_out: dict[str, object] = {}
         node = CreateNoteNode(
             note_name="Test note",
@@ -96,7 +96,7 @@ class TestCreateNoteNode:
         assert result_out["note_id"] == NOTE_ID
         assert isinstance(result_out["note_dict"], dict)
 
-    def test_fails_without_trigger_factory(self, bridge):
+    def test_fails_without_trigger_factory(self, bridge: BTBridge) -> None:
         result_out: dict[str, object] = {}
         node = CreateNoteNode(
             note_name="Test note",
@@ -110,7 +110,9 @@ class TestCreateNoteNode:
 
 class TestAttachNoteFromResultNode:
     @pytest.mark.spec("CM-02-007")
-    def test_attaches_note_id_from_result_out(self, bridge, dl):
+    def test_attaches_note_id_from_result_out(
+        self, bridge: BTBridge, dl: SqliteDataLayer
+    ) -> None:
         dl.create(
             make(
                 as_VulnerabilityCase,
@@ -127,7 +129,7 @@ class TestAttachNoteFromResultNode:
         assert refreshed is not None
         assert NOTE_ID in refreshed.notes
 
-    def test_fails_without_note_id(self, bridge):
+    def test_fails_without_note_id(self, bridge: BTBridge) -> None:
         node = AttachNoteFromResultNode(case_id=CASE_ID, result_out={})
         result = run_tree(bridge, tree=node, actor_id=ACTOR_ID)
         assert result.status == Status.FAILURE

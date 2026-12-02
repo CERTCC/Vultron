@@ -13,6 +13,7 @@
 
 
 import unittest
+from typing import Any
 
 import vultron.bt.base.fuzzer as btz
 from vultron.bt.base.bt_node import BtNode
@@ -35,13 +36,13 @@ running = btz.AlwaysRunning
 
 
 class MyTestCase(unittest.TestCase):
-    def setUp(self):
+    def setUp(self) -> None:
         pass
 
-    def tearDown(self):
+    def tearDown(self) -> None:
         pass
 
-    def test_invert(self):
+    def test_invert(self) -> None:
         expect = {
             succeed: NodeStatus.FAILURE,
             fail: NodeStatus.SUCCESS,
@@ -50,7 +51,7 @@ class MyTestCase(unittest.TestCase):
 
         self._check_expected_results(expect, Invert)
 
-    def test_running_is_failure(self):
+    def test_running_is_failure(self) -> None:
         expect = {
             succeed: NodeStatus.SUCCESS,
             fail: NodeStatus.FAILURE,
@@ -59,7 +60,7 @@ class MyTestCase(unittest.TestCase):
 
         self._check_expected_results(expect, RunningIsFailure)
 
-    def test_running_is_success(self):
+    def test_running_is_success(self) -> None:
         expect = {
             succeed: NodeStatus.SUCCESS,
             fail: NodeStatus.FAILURE,
@@ -68,7 +69,9 @@ class MyTestCase(unittest.TestCase):
 
         self._check_expected_results(expect, RunningIsSuccess)
 
-    def _check_expected_results(self, expect, klass):
+    def _check_expected_results(
+        self, expect: dict[Any, NodeStatus], klass
+    ) -> None:
         for child, result in expect.items():
 
             class Cls(klass):
@@ -77,7 +80,7 @@ class MyTestCase(unittest.TestCase):
             instance = Cls()
             assert result == instance.tick()
 
-    def test_force_success(self):
+    def test_force_success(self) -> None:
         expect = {
             succeed: NodeStatus.SUCCESS,
             fail: NodeStatus.SUCCESS,
@@ -85,7 +88,7 @@ class MyTestCase(unittest.TestCase):
         }
         self._check_expected_results(expect, ForceSuccess)
 
-    def test_force_failure(self):
+    def test_force_failure(self) -> None:
         expect = {
             succeed: NodeStatus.FAILURE,
             fail: NodeStatus.FAILURE,
@@ -93,7 +96,7 @@ class MyTestCase(unittest.TestCase):
         }
         self._check_expected_results(expect, ForceFailure)
 
-    def test_force_running(self):
+    def test_force_running(self) -> None:
         expect = {
             succeed: NodeStatus.RUNNING,
             fail: NodeStatus.RUNNING,
@@ -101,7 +104,7 @@ class MyTestCase(unittest.TestCase):
         }
         self._check_expected_results(expect, ForceRunning)
 
-    def test_retry_n(self):
+    def test_retry_n(self) -> None:
         class Retry100(RetryN):
             n = 100
             _children = (fail,)
@@ -120,7 +123,7 @@ class MyTestCase(unittest.TestCase):
         parent.tick()
         assert parent.n == parent.count
 
-    def test_repeat_n(self):
+    def test_repeat_n(self) -> None:
         for _n in range(1, 100):
 
             class Repeat_n(RepeatN):
@@ -141,7 +144,7 @@ class MyTestCase(unittest.TestCase):
             parent.tick()
             assert parent.n == parent.count
 
-    def test_repeat_until_fail(self):
+    def test_repeat_until_fail(self) -> None:
         for n in range(1, 100):
 
             class WinBeforeLose(BtNode):
@@ -149,7 +152,7 @@ class MyTestCase(unittest.TestCase):
                 i = 0
                 limit = n
 
-                def _tick(self, depth=0):
+                def _tick(self, depth=0) -> NodeStatus:
                     self.i += 1
                     if self.i < self.limit:
                         return NodeStatus.SUCCESS

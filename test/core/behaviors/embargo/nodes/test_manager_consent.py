@@ -31,6 +31,7 @@ from test.support.embargo_register import propose
 from test.support.future_dates import days_from_now
 from test.support.ledger import committed_semantic_types, fail_commits
 from test.support.objects import make
+from vultron.core.behaviors.bridge import BTExecutionResult
 from vultron.core.behaviors.call_out.bundles.embargo import (
     EmbargoCallOutBundle,
 )
@@ -117,7 +118,7 @@ def _run(
     scenario: BTTestScenario,
     proposer_id: str = PROPOSER,
     call_out: EmbargoCallOutBundle | None = None,
-):
+) -> BTExecutionResult:
     kwargs = {"call_out": call_out} if call_out is not None else {}
     return scenario.run(
         record_manager_embargo_consent_tree(

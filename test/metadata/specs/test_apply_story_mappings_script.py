@@ -13,6 +13,7 @@ from __future__ import annotations
 import importlib.util
 import sys
 from pathlib import Path
+from types import ModuleType
 
 import pytest
 import yaml
@@ -20,7 +21,7 @@ import yaml
 _SCRIPTS = Path(__file__).parents[3] / "scripts"
 
 
-def _load(name: str):
+def _load(name: str) -> ModuleType:
     spec = importlib.util.spec_from_file_location(
         name, _SCRIPTS / f"{name}.py"
     )

@@ -5,7 +5,8 @@ import pathlib
 import re
 import tokenize
 from datetime import UTC
-from typing import Literal
+from pathlib import Path
+from typing import Literal, Never
 
 import pytest
 from pydantic import BaseModel, ValidationError
@@ -36,12 +37,12 @@ from vultron.core.models.vulnerability_item import VulnerabilityItem
 # --- Inheritance shape ------------------------------------------------------
 
 
-def test_core_object_extends_the_core_record_root():
+def test_core_object_extends_the_core_record_root() -> None:
     assert issubclass(CoreObject, CoreRecord)
     assert issubclass(CoreObject, BaseModel)
 
 
-def test_core_object_has_required_as2_fields():
+def test_core_object_has_required_as2_fields() -> None:
     """AC-2: CoreObject must carry the AS2 fields the domain needs."""
     fields = set(CoreObject.model_fields.keys())
     for required in (
@@ -58,7 +59,7 @@ def test_core_object_has_required_as2_fields():
         )
 
 
-def test_core_object_default_instance():
+def test_core_object_default_instance() -> None:
     obj = make(CoreObject)
     assert obj.id_.startswith("urn:uuid:")
     # The bare root is the extractor's minimal reference: its type is the
@@ -71,7 +72,7 @@ def test_core_object_default_instance():
     assert obj.updated is not None
 
 
-def test_core_object_context_is_emitted_on_the_as2_path_only():
+def test_core_object_context_is_emitted_on_the_as2_path_only() -> None:
     """@context appears on the AS2 dump and not on the persistence dump.
 
     ARCH-25-001 (ADR-0099) gives one class two serializations, chosen by destination:
@@ -110,7 +111,7 @@ _SIGNED_CONTEXT = [
 
 
 @pytest.mark.spec("VM-10-001")
-def test_core_object_keeps_a_list_context_through_a_round_trip():
+def test_core_object_keeps_a_list_context_through_a_round_trip() -> None:
     """A signed body's ``@context`` is a list (FEP-8b32), so a core object
     parsed from one, such as a fetched actor profile, accepts it and dumps
     it back unchanged on the AS2 path, and never stores it."""
@@ -141,7 +142,9 @@ def test_core_object_keeps_a_list_context_through_a_round_trip():
     [[], [""], [VULTRON_CONTEXT_URI, "  "], ""],
     ids=["empty-list", "blank-entry", "one-blank-entry", "blank-string"],
 )
-def test_core_object_refuses_an_empty_or_blank_context(context: object):
+def test_core_object_refuses_an_empty_or_blank_context(
+    context: object,
+) -> None:
     _assert_core_context_refused(context)
 
 
@@ -150,7 +153,7 @@ def test_core_object_refuses_an_empty_or_blank_context(context: object):
     [{"@vocab": "x"}, [VULTRON_CONTEXT_URI, {"@vocab": "x"}]],
     ids=["term-map", "term-map-entry"],
 )
-def test_core_object_refuses_an_inline_context_object(context: object):
+def test_core_object_refuses_an_inline_context_object(context: object) -> None:
     """``@context`` is IRIs only; nothing Vultron reads defines terms inline."""
     _assert_core_context_refused(context)
 
@@ -165,7 +168,7 @@ def _assert_core_context_refused(context: object) -> None:
 
 
 @pytest.mark.spec("VM-10-002")
-def test_core_object_context_defaults_to_the_list_on_the_wire():
+def test_core_object_context_defaults_to_the_list_on_the_wire() -> None:
     """An object carrying no context still declares AS2 then Vultron.
 
     VM-10-001 requires the list on every outbound top-level document.
@@ -175,7 +178,7 @@ def test_core_object_context_defaults_to_the_list_on_the_wire():
 
 
 @pytest.mark.spec("VM-10-002")
-def test_core_object_reads_the_default_list_back_as_no_override():
+def test_core_object_reads_the_default_list_back_as_no_override() -> None:
     """The default list reads back as ``None``, so a dump round-trips equal.
 
     A single Vultron URI, the pre-#6006 default, is not the default any more,
@@ -193,7 +196,7 @@ def test_core_object_reads_the_default_list_back_as_no_override():
     assert single.context_ == VULTRON_CONTEXT_URI
 
 
-def test_core_object_context_empty_string_rejected():
+def test_core_object_context_empty_string_rejected() -> None:
     """NonEmptyString rule applies to context_ too."""
     from pydantic import ValidationError
 
@@ -213,7 +216,7 @@ def test_core_object_context_empty_string_rejected():
 
 @pytest.mark.spec("TB-06-003")
 @pytest.mark.spec("TB-06-004")
-def test_restore_core_registries_restores_both_maps():
+def test_restore_core_registries_restores_both_maps() -> None:
     """Both registries return to their prior contents, including the
     ``CORE_TYPE_MAP``-only entry a subclass without its own ``type_`` makes
     (the #3789 gap; see :func:`restore_core_registries`).
@@ -244,7 +247,7 @@ def test_restore_core_registries_restores_both_maps():
 
 
 @pytest.mark.spec("TB-06-003")
-def test_restore_core_registries_restores_on_exception():
+def test_restore_core_registries_restores_on_exception() -> Never:
     """A failing test body must not leave its local class registered."""
     # PT012: the body runs in the context manager under test.
     with pytest.raises(RuntimeError):  # noqa: PT012
@@ -259,7 +262,7 @@ def test_restore_core_registries_restores_on_exception():
     assert "RestoreProbeRaises" not in CORE_TYPE_MAP
 
 
-def test_concrete_subclass_registers(isolated_core_registries):
+def test_concrete_subclass_registers(isolated_core_registries: None) -> None:
     class CoreVocabFixtureConcrete(CoreObject):
         type_: Literal["CoreVocabFixtureConcrete"] = "CoreVocabFixtureConcrete"
 
@@ -273,8 +276,8 @@ def test_concrete_subclass_registers(isolated_core_registries):
 
 
 def test_subclass_without_type_override_does_not_register(
-    isolated_core_registries,
-):
+    isolated_core_registries: None,
+) -> None:
     class CoreVocabFixtureAbstract(CoreObject):
         pass
 
@@ -282,8 +285,8 @@ def test_subclass_without_type_override_does_not_register(
 
 
 def test_subclass_with_union_type_override_does_not_register(
-    isolated_core_registries,
-):
+    isolated_core_registries: None,
+) -> None:
     class CoreVocabFixtureUnion(CoreObject):
         # Optional[str] — an abstract intermediate base, must not register.
         type_: str | None = None
@@ -291,7 +294,7 @@ def test_subclass_with_union_type_override_does_not_register(
     assert "CoreVocabFixtureUnion" not in CORE_VOCABULARY
 
 
-def test_concrete_type_annotation_is_none_for_an_unresolvable_hint():
+def test_concrete_type_annotation_is_none_for_an_unresolvable_hint() -> None:
     """An annotation ``get_type_hints`` cannot resolve marks no concrete type.
 
     A forward reference to an undefined name raises ``NameError`` inside
@@ -305,7 +308,7 @@ def test_concrete_type_annotation_is_none_for_an_unresolvable_hint():
     assert concrete_type_annotation(UnresolvableHintProbe) is None
 
 
-def test_concrete_type_annotation_returns_a_literal_type_():
+def test_concrete_type_annotation_returns_a_literal_type_() -> None:
     class ConcreteHintProbe:
         type_: Literal["ConcreteHintProbe"]
 
@@ -315,7 +318,9 @@ def test_concrete_type_annotation_returns_a_literal_type_():
     )
 
 
-def test_registry_key_is_class_name_verbatim(isolated_core_registries):
+def test_registry_key_is_class_name_verbatim(
+    isolated_core_registries: None,
+) -> None:
     """Core uses wire-style names with no prefix; key must equal __name__."""
 
     class VulnerabilityCaseRegistryProbe(CoreObject):
@@ -328,14 +333,14 @@ def test_registry_key_is_class_name_verbatim(isolated_core_registries):
     assert "CaseRegistryProbe" not in CORE_VOCABULARY
 
 
-def test_find_in_core_vocabulary_raises_on_unknown():
+def test_find_in_core_vocabulary_raises_on_unknown() -> None:
     with pytest.raises(KeyError):
         find_in_core_vocabulary("ThisTypeDoesNotExist")
 
 
 def test_registry_robust_under_future_annotations(
-    tmp_path, isolated_core_registries
-):
+    tmp_path: Path, isolated_core_registries: None
+) -> None:
     """Regression: PEP 563 string annotations must not bypass the union skip.
 
     Under ``from __future__ import annotations``, raw entries in
@@ -387,7 +392,7 @@ def test_registry_robust_under_future_annotations(
 # --- ARCH-25-004 (ADR-0099): AS2-shaped stubs sit on the one AS2 root -----------
 
 
-def test_as2_shaped_vultron_stubs_are_core_objects():
+def test_as2_shaped_vultron_stubs_are_core_objects() -> None:
     """``VultronNote`` and the ``VultronActivity`` family carry AS2 object
     fields, so they extend ``CoreObject`` — the one AS2 object root — rather
     than the retired middle level (ARCH-25-004, ADR-0099)."""
@@ -398,21 +403,21 @@ def test_as2_shaped_vultron_stubs_are_core_objects():
 # --- AC-1/#727: migrated types inherit CoreObject ---------------------------
 
 
-def test_vulnerability_report_inherits_core_object():
+def test_vulnerability_report_inherits_core_object() -> None:
     """VulnerabilityReport (migrated in #727) must be a CoreObject subclass."""
     assert issubclass(VulnerabilityReport, CoreObject)
     assert "VulnerabilityReport" in CORE_VOCABULARY
     assert CORE_VOCABULARY["VulnerabilityReport"] is VulnerabilityReport
 
 
-def test_vulnerability_item_inherits_core_object():
+def test_vulnerability_item_inherits_core_object() -> None:
     """VulnerabilityItem (new in #727) must be a CoreObject subclass."""
     assert issubclass(VulnerabilityItem, CoreObject)
     assert "VulnerabilityItem" in CORE_VOCABULARY
     assert CORE_VOCABULARY["VulnerabilityItem"] is VulnerabilityItem
 
 
-def test_core_case_ledger_entry_inherits_core_object():
+def test_core_case_ledger_entry_inherits_core_object() -> None:
     """CaseLedgerEntry from case_ledger_entry (migrated in #727) must be a CoreObject
     subclass.
     """
@@ -421,7 +426,7 @@ def test_core_case_ledger_entry_inherits_core_object():
     assert CORE_VOCABULARY["CaseLedgerEntry"] is CoreCaseLedgerEntry
 
 
-def test_vulnerability_case_inherits_core_object():
+def test_vulnerability_case_inherits_core_object() -> None:
     """VulnerabilityCase (migrated in #729) must be a CoreObject subclass."""
     assert issubclass(VulnerabilityCase, CoreObject)
     assert "VulnerabilityCase" in CORE_VOCABULARY
@@ -468,7 +473,9 @@ _RETIRED_CORE_ALIASES = frozenset(
         ),
     ],
 )
-def test_retired_core_alias_is_gone_from_its_old_home(module_name, alias):
+def test_retired_core_alias_is_gone_from_its_old_home(
+    module_name: str, alias: str
+) -> None:
     """Retired ``Vultron``-prefixed aliases are not re-exported (#3431, #3678).
 
     Each was an assignment alias of its canonical class, never a distinct type,
@@ -492,7 +499,7 @@ def test_retired_core_alias_is_gone_from_its_old_home(module_name, alias):
         "vultron.wire.as2.vocab.objects.case_actor",
     ],
 )
-def test_retired_core_model_shim_modules_are_gone(module_name):
+def test_retired_core_model_shim_modules_are_gone(module_name: str) -> None:
     """Retired modules are deleted, not emptied (#3678, #4612, CS-15-001)."""
     assert importlib.util.find_spec(module_name) is None
 
@@ -502,7 +509,7 @@ _RETIRED_CORE_ALIAS_WORD = re.compile(
 )
 
 
-def test_no_source_module_names_a_retired_core_alias():
+def test_no_source_module_names_a_retired_core_alias() -> None:
     """No identifier, string or comment under ``vultron/`` names a retired alias.
 
     The per-module checks above catch a re-added definition in its old home;
@@ -531,7 +538,7 @@ def test_no_source_module_names_a_retired_core_alias():
     assert offenders == []
 
 
-def test_retired_core_alias_word_match_spares_longer_names():
+def test_retired_core_alias_word_match_spares_longer_names() -> None:
     """The string/comment scan matches whole words only (guards the scan above)."""
     assert _RETIRED_CORE_ALIAS_WORD.search('cast("VultronReport | None", x)')
     assert _RETIRED_CORE_ALIAS_WORD.search("# see VultronParticipant")
@@ -544,7 +551,9 @@ def test_retired_core_alias_word_match_spares_longer_names():
 # ---------------------------------------------------------------------------
 
 
-def test_core_object_strips_computed_field_input(isolated_core_registries):
+def test_core_object_strips_computed_field_input(
+    isolated_core_registries: None,
+) -> None:
     """Cleanup #1: a ``@computed_field`` value in the payload is dropped.
 
     A computed field appears in the ``by_alias`` dump but is not settable.
@@ -586,8 +595,8 @@ def test_core_object_strips_computed_field_input(isolated_core_registries):
 
 
 def test_computed_field_with_a_field_serializer_is_refused(
-    isolated_core_registries,
-):
+    isolated_core_registries: None,
+) -> None:
     """A computed field may not declare a field serializer (ARCH-23-005).
 
     The round-trip check derives a computed field's JSON form from its
@@ -619,7 +628,7 @@ def test_computed_field_with_a_field_serializer_is_refused(
 # ---------------------------------------------------------------------------
 
 
-def test_core_object_drops_alias_shadowed_field_name_twin():
+def test_core_object_drops_alias_shadowed_field_name_twin() -> None:
     """Cleanup #3: an alias key beside its field-name twin does not trip forbid.
 
     ``CaseLedgerEntry._set_id_from_case`` injects the ``id`` alias into a
@@ -647,7 +656,7 @@ def test_core_object_drops_alias_shadowed_field_name_twin():
     assert CoreCaseLedgerEntry.model_validate(both) == entry
 
 
-def test_case_ledger_entry_derives_id_from_wire_spelled_coordinates():
+def test_case_ledger_entry_derives_id_from_wire_spelled_coordinates() -> None:
     """An entry parsed off the wire carries ``context``/``logIndex``.
 
     The derivation must read the AS2 spelling too, or a wire-parsed entry
@@ -678,7 +687,9 @@ _ENVELOPE_SPELLING = {
 }
 
 
-def test_every_core_vocabulary_entry_spells_the_as2_envelope_in_camel_case():
+def test_every_core_vocabulary_entry_spells_the_as2_envelope_in_camel_case() -> (
+    None
+):
     """Each ``CORE_VOCABULARY`` entry dumps the shared AS2 envelope fields in
     AS2 camelCase, not snake_case (#3578 AC-5).
 

@@ -51,7 +51,7 @@ ACTIVITY_ID = "https://example.org/activities/act-01"
 
 
 @pytest.fixture
-def dl():
+def dl() -> tuple[SqliteDataLayer, as_Service]:
     actor = make(as_Service, name="finder")
     reset_datalayer(actor.id_)
     store = SqliteDataLayer("sqlite:///:memory:", actor_id=actor.id_)
@@ -61,7 +61,7 @@ def dl():
 
 
 @pytest.fixture
-def bridge(dl):
+def bridge(dl: tuple[SqliteDataLayer, as_Service]) -> BTBridge:
     store, _ = dl
     return BTBridge(datalayer=store)
 
@@ -109,14 +109,18 @@ def _make_case_with_case_manager(
 
 @pytest.mark.spec("CM-24-001")
 class TestResolveCaseManagerNode:
-    def test_success_when_case_manager_found(self, dl, bridge):
+    def test_success_when_case_manager_found(
+        self, dl: tuple[SqliteDataLayer, as_Service], bridge: BTBridge
+    ) -> None:
         store, actor = dl
         case, _ = _make_case_with_case_manager(store, actor.id_, CASE_ACTOR_ID)
         node = with_act_keys(ResolveCaseManagerNode(), {CASE_KEY: case.id_})
         result = run_tree(bridge, tree=node, actor_id=actor.id_)
         assert result.status == Status.SUCCESS
 
-    def test_writes_case_manager_id_to_blackboard(self, dl, bridge):
+    def test_writes_case_manager_id_to_blackboard(
+        self, dl: tuple[SqliteDataLayer, as_Service], bridge: BTBridge
+    ) -> None:
         """``/case_actor_id`` is published for later nodes of the same
         execution and does not outlive it (#5803).
         """
@@ -131,7 +135,9 @@ class TestResolveCaseManagerNode:
         assert probe.value == CASE_ACTOR_ID
         assert "/case_actor_id" not in py_trees.blackboard.Blackboard.storage
 
-    def test_failure_when_case_not_found(self, dl, bridge):
+    def test_failure_when_case_not_found(
+        self, dl: tuple[SqliteDataLayer, as_Service], bridge: BTBridge
+    ) -> None:
         _, actor = dl
         node = with_act_keys(
             ResolveCaseManagerNode(),
@@ -140,7 +146,9 @@ class TestResolveCaseManagerNode:
         result = run_tree(bridge, tree=node, actor_id=actor.id_)
         assert result.status == Status.FAILURE
 
-    def test_failure_when_no_case_manager(self, dl, bridge):
+    def test_failure_when_no_case_manager(
+        self, dl: tuple[SqliteDataLayer, as_Service], bridge: BTBridge
+    ) -> None:
         store, actor = dl
         case = make(
             as_VulnerabilityCase,
@@ -165,7 +173,9 @@ class TestResolveCaseManagerNode:
 
 
 class TestConstructActivitiesNode:
-    def test_success_calls_builder_with_case_manager_id(self, dl, bridge):
+    def test_success_calls_builder_with_case_manager_id(
+        self, dl: tuple[SqliteDataLayer, as_Service], bridge: BTBridge
+    ) -> None:
         store, actor = dl
         case, _ = _make_case_with_case_manager(store, actor.id_, CASE_ACTOR_ID)
         received_ids: list[str] = []
@@ -186,7 +196,9 @@ class TestConstructActivitiesNode:
         assert result.status == Status.SUCCESS
         assert received_ids == [CASE_ACTOR_ID]
 
-    def test_failure_when_builder_raises(self, dl, bridge):
+    def test_failure_when_builder_raises(
+        self, dl: tuple[SqliteDataLayer, as_Service], bridge: BTBridge
+    ) -> None:
         store, actor = dl
         case, _ = _make_case_with_case_manager(store, actor.id_, CASE_ACTOR_ID)
 
@@ -204,7 +216,9 @@ class TestConstructActivitiesNode:
         result = run_tree(bridge, tree=seq, actor_id=actor.id_)
         assert result.status == Status.FAILURE
 
-    def test_failure_without_resolve_first(self, dl, bridge):
+    def test_failure_without_resolve_first(
+        self, dl: tuple[SqliteDataLayer, as_Service], bridge: BTBridge
+    ) -> None:
         _, actor = dl
         node = ConstructActivitiesNode(activity_builder=lambda _: [])
         result = run_tree(bridge, tree=node, actor_id=actor.id_)
@@ -213,7 +227,9 @@ class TestConstructActivitiesNode:
 
 @pytest.mark.spec("CM-06-001")
 class TestQueueToOutboxNode:
-    def test_queues_activities_to_outbox(self, dl, bridge):
+    def test_queues_activities_to_outbox(
+        self, dl: tuple[SqliteDataLayer, as_Service], bridge: BTBridge
+    ) -> None:
         store, actor = dl
         case, _ = _make_case_with_case_manager(store, actor.id_, CASE_ACTOR_ID)
 

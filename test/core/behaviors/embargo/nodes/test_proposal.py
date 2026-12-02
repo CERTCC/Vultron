@@ -92,7 +92,7 @@ def _case_with_rejecter(
 class TestRecordParticipantRejectionNode:
     def test_records_a_rejection_of_the_embargo_in_force_and_succeeds(
         self, dl: SqliteDataLayer
-    ):
+    ) -> None:
         """An INVITED row refuses the terms in force: that row declines."""
         case, embargo_id, participant_id = _case_with_rejecter(
             dl, consent=EmbargoConsentState.INVITED
@@ -113,7 +113,7 @@ class TestRecordParticipantRejectionNode:
     @pytest.mark.spec("MSM-07-014")
     def test_a_signatorys_reject_of_the_embargo_in_force_fails(
         self, dl: SqliteDataLayer
-    ):
+    ) -> None:
         """A Reject never withdraws: withdrawal is ``Leave(EmbargoEvent)``."""
         case, embargo_id, participant_id = _case_with_rejecter(
             dl, consent=EmbargoConsentState.AGREED
@@ -130,7 +130,9 @@ class TestRecordParticipantRejectionNode:
         participant = cast(CaseParticipant, dl.read(participant_id))
         assert participant.is_signatory(embargo_id)
 
-    def test_a_rejecter_without_a_record_is_refused(self, dl: SqliteDataLayer):
+    def test_a_rejecter_without_a_record_is_refused(
+        self, dl: SqliteDataLayer
+    ) -> None:
         """No record for the rejecter: the row its Reject states cannot be
         written, so the answer is refused, not recorded (ADR-0122)."""
         case, embargo = make_case_and_embargo("rpr2", em_state=EM.ACTIVE)
@@ -149,7 +151,7 @@ class TestRecordParticipantRejectionNode:
     @pytest.mark.spec("HP-01-003")
     def test_repeat_from_declined_fails_naming_the_repeat(
         self, dl: SqliteDataLayer
-    ):
+    ) -> None:
         """The handler reads this FAILURE's prefix as SKIPPED, not REFUSED."""
         case, embargo_id, _participant_id = _case_with_rejecter(
             dl, consent=EmbargoConsentState.DECLINED
@@ -164,7 +166,7 @@ class TestRecordParticipantRejectionNode:
         assert _tick(node) == py_trees.common.Status.FAILURE
         assert node.feedback_message.startswith(ALREADY_DECLINED_PREFIX)
 
-    def test_unknown_embargo_fails(self, dl: SqliteDataLayer):
+    def test_unknown_embargo_fails(self, dl: SqliteDataLayer) -> None:
         case, embargo_id, participant_id = _case_with_rejecter(
             dl, consent=EmbargoConsentState.INVITED
         )
@@ -182,7 +184,7 @@ class TestRecordParticipantRejectionNode:
             participant.consent_for(embargo_id) is EmbargoConsentState.INVITED
         )
 
-    def test_missing_case_fails(self, dl: SqliteDataLayer):
+    def test_missing_case_fails(self, dl: SqliteDataLayer) -> None:
         setup_blackboard(dl, dl.actor_id, commits=True, activity=_ANSWER)
         node = RecordParticipantRejectionNode(
             case_id="https://example.org/cases/missing",
@@ -239,7 +241,7 @@ class TestRecordParticipantAcceptanceNode:
     @pytest.mark.spec("MSM-07-011")
     def test_owners_accept_of_a_revision_is_consent_and_reads_no_embargo(
         self, dl: SqliteDataLayer, caplog: pytest.LogCaptureFixture
-    ):
+    ) -> None:
         """The owner's Accept(Invite) of B marks row(B) and activates nothing.
 
         Activation is the owner's separate ``Add(EmbargoEvent)``, so the
@@ -270,7 +272,7 @@ class TestRecordParticipantAcceptanceNode:
     @pytest.mark.spec("MSM-07-003")
     def test_accept_of_an_embargo_the_register_does_not_hold_writes_no_row(
         self, dl: SqliteDataLayer
-    ):
+    ) -> None:
         """An embargo with no register entry gets no row (ADR-0122).
 
         The Accept states a row the case cannot take, so it is refused; the
@@ -294,7 +296,7 @@ class TestRecordParticipantAcceptanceNode:
             revision_id: EmbargoConsentState.UNINVITED,
         }
 
-    def test_missing_case_fails(self, dl: SqliteDataLayer):
+    def test_missing_case_fails(self, dl: SqliteDataLayer) -> None:
         setup_blackboard(dl, dl.actor_id, commits=True, activity=_ANSWER)
         node = RecordParticipantAcceptanceNode(
             case_id="https://example.org/cases/missing",

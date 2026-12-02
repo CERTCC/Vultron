@@ -12,7 +12,9 @@
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 """The content-offer factories (CM-34-001, CM-34-003, CM-34-004)."""
 
+from collections.abc import Callable
 from datetime import UTC, datetime
+from typing import Any
 
 import pytest
 
@@ -32,6 +34,7 @@ from vultron.wire.as2.factories import (
 )
 from vultron.wire.as2.vocab.base.objects.activities.transitive import (
     as_Add,
+    as_Offer,
     as_Update,
 )
 from vultron.wire.as2.vocab.objects.vulnerability_item import (
@@ -44,7 +47,7 @@ _MANAGER = "https://example.org/actors/case-actor"
 _AT = datetime(2026, 6, 1, tzinfo=UTC)
 
 
-def test_the_offer_carries_the_add_and_the_add_carries_the_item():
+def test_the_offer_carries_the_add_and_the_add_carries_the_item() -> None:
     item = make(
         VulnerabilityItem,
         name="Overflow",
@@ -74,7 +77,9 @@ def test_the_offer_carries_the_add_and_the_add_carries_the_item():
     "answer",
     [accept_case_content_offer_activity, reject_case_content_offer_activity],
 )
-def test_an_answer_names_the_offer_it_answers(answer):
+def test_an_answer_names_the_offer_it_answers(
+    answer: Callable[..., Any],
+) -> None:
     offer = offer_vulnerability_item_to_case_activity(
         make(VulnerabilityItem, name="Overflow"),
         target=_CASE,
@@ -93,7 +98,9 @@ def test_an_answer_names_the_offer_it_answers(answer):
     "answer",
     [accept_case_content_offer_activity, reject_case_content_offer_activity],
 )
-def test_an_answer_to_an_offer_of_no_content_is_refused(answer):
+def test_an_answer_to_an_offer_of_no_content_is_refused(
+    answer: Callable[..., Any],
+) -> None:
     """An Offer whose object is no Add of an item or reference has no answer."""
     not_content = recommend_actor_activity(
         _MANAGER, target=_CASE, actor=_ACTOR, to=[_MANAGER], at=_AT
@@ -103,7 +110,7 @@ def test_an_answer_to_an_offer_of_no_content_is_refused(answer):
         answer(not_content, actor=_MANAGER, to=[_ACTOR], at=_AT)
 
 
-def _update_offer():
+def _update_offer() -> tuple[VulnerabilityItem, as_Offer]:
     item = make(
         VulnerabilityItem,
         id_=f"{_CASE}/items/1",
@@ -120,7 +127,7 @@ def _update_offer():
 
 
 @pytest.mark.spec("CM-34-002")
-def test_the_update_offer_targets_the_case_and_carries_the_update():
+def test_the_update_offer_targets_the_case_and_carries_the_update() -> None:
     """The case is the Offer's target, since an Update has none."""
     item, offer = _update_offer()
 
@@ -143,8 +150,8 @@ def test_the_update_offer_targets_the_case_and_carries_the_update():
     ],
 )
 def test_an_answer_to_an_update_offer_takes_the_update_kind(
-    answer, answer_type
-):
+    answer: Callable[..., Any], answer_type: str
+) -> None:
     _, offer = _update_offer()
 
     built = answer(offer, actor=_MANAGER, to=[_ACTOR], at=_AT)
@@ -154,7 +161,9 @@ def test_an_answer_to_an_update_offer_takes_the_update_kind(
     assert isinstance(built.object_.object_, as_Update)
 
 
-def test_the_case_managers_update_carries_the_item_with_the_case_as_context():
+def test_the_case_managers_update_carries_the_item_with_the_case_as_context() -> (
+    None
+):
     item = make(VulnerabilityItem, id_=f"{_CASE}/items/1", name="Overflow")
 
     update = update_vulnerability_item_activity(

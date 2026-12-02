@@ -19,6 +19,10 @@ from datetime import UTC, datetime
 import pytest
 
 from test.support.objects import authored_at, make
+from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
+from vultron.adapters.driven.trigger_activity_adapter import (
+    TriggerActivityAdapter,
+)
 from vultron.core.models.activity_ids import derived_activity_id
 from vultron.core.models.note import VultronNote
 from vultron.errors import VultronAlreadyExistsError, VultronNotFoundError
@@ -32,7 +36,9 @@ _CASE_ID = "https://example.org/cases/case-001"
 
 class TestCreateNote:
     @pytest.mark.spec("CS-13-002")
-    def test_the_note_is_authored_at_the_acts_instant(self, adapter, dl):
+    def test_the_note_is_authored_at_the_acts_instant(
+        self, adapter: TriggerActivityAdapter, dl: SqliteDataLayer
+    ) -> None:
         at = datetime(2026, 3, 1, 12, 0, tzinfo=UTC)
         _, note_dict = adapter.create_note(
             name="Bug report",
@@ -45,7 +51,9 @@ class TestCreateNote:
         assert datetime.fromisoformat(body["published"]) == at
         assert datetime.fromisoformat(body["updated"]) == at
 
-    def test_returns_id_and_dict(self, adapter, dl):
+    def test_returns_id_and_dict(
+        self, adapter: TriggerActivityAdapter, dl: SqliteDataLayer
+    ) -> None:
         note_id, note_dict = adapter.create_note(
             name="Bug report",
             content="Detailed findings",
@@ -60,7 +68,9 @@ class TestCreateNote:
         assert "id" in json.loads(note_dict)
         assert json.loads(note_dict)["id"] == note_id
 
-    def test_persists_note_in_datalayer(self, adapter, dl):
+    def test_persists_note_in_datalayer(
+        self, adapter: TriggerActivityAdapter, dl: SqliteDataLayer
+    ) -> None:
         note_id, _ = adapter.create_note(
             name="Bug report",
             content="Details",
@@ -71,7 +81,9 @@ class TestCreateNote:
 
         assert dl.read(note_id) is not None
 
-    def test_in_reply_to_included_in_dict(self, adapter):
+    def test_in_reply_to_included_in_dict(
+        self, adapter: TriggerActivityAdapter
+    ) -> None:
         parent_id = "https://example.org/notes/parent"
         _, note_dict = adapter.create_note(
             name="Reply",
@@ -84,7 +96,9 @@ class TestCreateNote:
 
         assert json.loads(note_dict).get("inReplyTo") == parent_id
 
-    def test_idempotent_second_create_returns_same_id(self, adapter, dl):
+    def test_idempotent_second_create_returns_same_id(
+        self, adapter: TriggerActivityAdapter, dl: SqliteDataLayer
+    ) -> None:
         """Re-creating the same note object raises ValueError; adapter logs and continues."""
         note = make(
             as_Note,
@@ -103,7 +117,9 @@ class TestCreateNote:
 
 
 class TestAddNoteToCase:
-    def test_returns_id_and_dict(self, adapter, dl):
+    def test_returns_id_and_dict(
+        self, adapter: TriggerActivityAdapter, dl: SqliteDataLayer
+    ) -> None:
         note_id, _ = adapter.create_note(
             name="Note",
             content="content",
@@ -123,7 +139,9 @@ class TestAddNoteToCase:
         assert isinstance(activity_dict, str)
         assert "id" in json.loads(activity_dict)
 
-    def test_persists_add_activity(self, adapter, dl):
+    def test_persists_add_activity(
+        self, adapter: TriggerActivityAdapter, dl: SqliteDataLayer
+    ) -> None:
         note_id, _ = adapter.create_note(
             name="Note",
             content="content",
@@ -145,8 +163,8 @@ class TestAddNoteToCase:
     @pytest.mark.spec("VAM-01-015")
     @pytest.mark.spec("VAM-07-002")
     def test_carries_the_note_inline_with_the_case_as_target(
-        self, adapter, dl
-    ):
+        self, adapter: TriggerActivityAdapter, dl: SqliteDataLayer
+    ) -> None:
         """The Add names the case as its target and carries the full stored
         note as its object, never a bare URI (#4706)."""
         note_id, _ = adapter.create_note(
@@ -169,7 +187,9 @@ class TestAddNoteToCase:
         assert activity["object"]["content"] == "content"
 
     @pytest.mark.spec("ID-04-004")
-    def test_rerun_names_the_same_activity(self, adapter, dl):
+    def test_rerun_names_the_same_activity(
+        self, adapter: TriggerActivityAdapter, dl: SqliteDataLayer
+    ) -> None:
         """One note is attached once: a re-run hands back the first body
         under the same derived id (ID-04-004, OX-06-002)."""
         note_id, _ = adapter.create_note(
@@ -207,7 +227,9 @@ class TestStoredNoteCarriedAsWireNote:
     """
 
     @pytest.mark.spec("DL-05-004", "ARCH-20-001")
-    def test_add_carries_stored_core_note_as_wire_note(self, adapter, dl):
+    def test_add_carries_stored_core_note_as_wire_note(
+        self, adapter: TriggerActivityAdapter, dl: SqliteDataLayer
+    ) -> None:
         note_id, _ = adapter.create_note(
             name="Note",
             content="the content",
@@ -226,7 +248,9 @@ class TestStoredNoteCarriedAsWireNote:
         assert carried["type"] == "Note"
         assert carried["content"] == "the content"
 
-    def test_missing_note_raises_not_found(self, adapter):
+    def test_missing_note_raises_not_found(
+        self, adapter: TriggerActivityAdapter
+    ) -> None:
         missing = "https://example.org/notes/missing"
         with pytest.raises(VultronNotFoundError):
             adapter.add_note_to_case(

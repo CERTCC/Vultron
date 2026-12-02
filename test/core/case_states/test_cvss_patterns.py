@@ -20,13 +20,13 @@ from vultron.core.case_states.hypercube import CVDmodel
 
 
 class MyTestCase(unittest.TestCase):
-    def setUp(self):
+    def setUp(self) -> None:
         self.model = CVDmodel()
 
-    def tearDown(self):
+    def tearDown(self) -> None:
         pass
 
-    def test_find_matches(self):
+    def test_find_matches(self) -> None:
         for patterndict in [cvss.CVSS_31_E_, cvss.CVSS_31_RL_]:
             for state in self.model.states:
                 result = cvss.find_matches(state, patterndict)
@@ -35,7 +35,7 @@ class MyTestCase(unittest.TestCase):
                 for item in result:
                     assert isinstance(item, Enum)
 
-    def test_cvss_31(self):
+    def test_cvss_31(self) -> None:
         for state in self.model.states:
             result = cvss.cvss_31(state)
             # result should always be a list of non-zero length of strings of non-zero length
@@ -43,7 +43,7 @@ class MyTestCase(unittest.TestCase):
             for item in result:
                 assert isinstance(item, Enum)
 
-    def test_cvss_exploitation_state(self):
+    def test_cvss_exploitation_state(self) -> None:
         for state in self.model.states:
             result = cvss.find_matches(state, cvss.CVSS_31_E_)
             # if A in state, then Exploitation: Active should be in result

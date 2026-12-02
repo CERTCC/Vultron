@@ -21,8 +21,10 @@ Tests cover:
 """
 
 import json
+from pathlib import Path
 from unittest.mock import MagicMock, patch
 
+import pytest
 from click.testing import CliRunner
 
 from test.support.objects import with_times
@@ -54,7 +56,9 @@ def _mock_seed_actor(
 ) -> MagicMock:
     """Return a mock that simulates ``seed_actor`` returning an actor."""
 
-    def _fn(client, name, actor_type="Organization", actor_id=None):
+    def _fn(
+        client, name, actor_type="Organization", actor_id=None
+    ) -> as_Organization:
         resolved_id = actor_id or f"http://mock/actors/{name}"
         return as_Organization.model_validate(
             with_times(as_Organization, {"id": resolved_id, "name": name})
@@ -69,7 +73,7 @@ def _mock_seed_actor(
 
 
 class TestSeedActorHelper:
-    def test_calls_post_actors_endpoint(self):
+    def test_calls_post_actors_endpoint(self) -> None:
         mock_client = MagicMock(spec=DataLayerClient)
         mock_client.post.return_value = _make_actor_response(
             "TestOrg",
@@ -92,7 +96,7 @@ class TestSeedActorHelper:
         )
         assert actor.name == "TestOrg"
 
-    def test_omits_id_when_not_provided(self):
+    def test_omits_id_when_not_provided(self) -> None:
         mock_client = MagicMock(spec=DataLayerClient)
         mock_client.post.return_value = _make_actor_response(
             "AutoId",
@@ -104,7 +108,7 @@ class TestSeedActorHelper:
         payload = mock_client.post.call_args.kwargs["json"]
         assert "id" not in payload
 
-    def test_returns_actor_with_correct_id(self):
+    def test_returns_actor_with_correct_id(self) -> None:
         mock_client = MagicMock(spec=DataLayerClient)
         actor_id = "http://example.org/actors/alice"
         mock_client.post.return_value = _make_actor_response(
@@ -118,7 +122,7 @@ class TestSeedActorHelper:
         )
         assert actor.id_ == actor_id
 
-    def test_passes_actor_type_in_payload(self):
+    def test_passes_actor_type_in_payload(self) -> None:
         mock_client = MagicMock(spec=DataLayerClient)
         mock_client.post.return_value = _make_actor_response(
             "Svc", "http://example.org/actors/svc", "Service"
@@ -139,7 +143,9 @@ class TestSeedActorHelper:
 
 
 class TestSeedCommand:
-    def test_seed_creates_local_actor(self, monkeypatch):
+    def test_seed_creates_local_actor(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         monkeypatch.delenv("VULTRON_SEED_CONFIG", raising=False)
         monkeypatch.delenv("VULTRON_ACTOR_ID", raising=False)
         mock_fn = _mock_seed_actor("Reporter", "http://reporter/actors/f")
@@ -163,7 +169,9 @@ class TestSeedCommand:
         assert kwargs["name"] == "Reporter"
         assert kwargs["actor_type"] == "Person"
 
-    def test_seed_success_output_contains_emoji(self, monkeypatch):
+    def test_seed_success_output_contains_emoji(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         monkeypatch.delenv("VULTRON_SEED_CONFIG", raising=False)
         monkeypatch.delenv("VULTRON_ACTOR_ID", raising=False)
         mock_fn = _mock_seed_actor("TestActor")
@@ -183,8 +191,8 @@ class TestSeedCommand:
         assert "✅" in result.output
 
     def test_seed_with_config_file_creates_local_and_peer(
-        self, tmp_path, monkeypatch
-    ):
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         monkeypatch.delenv("VULTRON_SEED_CONFIG", raising=False)
         data = {
             "local_actor": {
@@ -207,7 +215,7 @@ class TestSeedCommand:
 
         def _capturing_seed(
             client, name, actor_type="Organization", actor_id=None
-        ):
+        ) -> as_Organization:
             calls.append(
                 {"name": name, "actor_type": actor_type, "actor_id": actor_id}
             )
@@ -248,12 +256,14 @@ class TestSeedCommand:
         names = {c["name"] for c in calls}
         assert "FileActor" in names
 
-    def test_seed_command_registered_in_main_group(self):
+    def test_seed_command_registered_in_main_group(self) -> None:
         runner = CliRunner()
         result = runner.invoke(main, ["--help"])
         assert "seed" in result.output
 
-    def test_seed_reads_actor_name_from_env(self, monkeypatch):
+    def test_seed_reads_actor_name_from_env(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         monkeypatch.setenv("VULTRON_ACTOR_NAME", "EnvNamedActor")
         monkeypatch.delenv("VULTRON_ACTOR_TYPE", raising=False)
         monkeypatch.delenv("VULTRON_ACTOR_ID", raising=False)
@@ -263,7 +273,7 @@ class TestSeedCommand:
 
         def _capturing_seed(
             client, name, actor_type="Organization", actor_id=None
-        ):
+        ) -> as_Organization:
             captured.append(name)
             return as_Organization.model_validate(
                 with_times(
@@ -284,7 +294,9 @@ class TestSeedCommand:
         assert mock_fn.called
         assert captured[0] == "EnvNamedActor"
 
-    def test_seed_multiple_peers_all_seeded(self, tmp_path, monkeypatch):
+    def test_seed_multiple_peers_all_seeded(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         monkeypatch.delenv("VULTRON_SEED_CONFIG", raising=False)
         data = {
             "local_actor": {"name": "Local", "id": "http://local/actors/l"},

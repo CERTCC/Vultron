@@ -21,6 +21,7 @@ Those are FSM internals, so SL-04-007 requires they stay off the INFO channel.
 """
 
 import logging
+from collections.abc import Iterator
 
 import pytest
 
@@ -34,7 +35,7 @@ from vultron.logging_setup import (
 
 
 @pytest.fixture(autouse=True)
-def _restore_logger_levels():
+def _restore_logger_levels() -> Iterator[None]:
     """Restore the noisy loggers' levels so tests do not leak configuration."""
     saved = {
         name: logging.getLogger(name).level
@@ -45,12 +46,12 @@ def _restore_logger_levels():
         logging.getLogger(name).setLevel(level)
 
 
-def test_transitions_is_in_the_noisy_logger_list():
+def test_transitions_is_in_the_noisy_logger_list() -> None:
     """The `transitions` FSM library is the SL-04-007 target."""
     assert "transitions" in NOISY_INFO_LOGGERS
 
 
-def test_info_app_level_pins_noisy_loggers_to_warning():
+def test_info_app_level_pins_noisy_loggers_to_warning() -> None:
     """At app INFO, the FSM callback chatter is suppressed."""
     suppress_third_party_info_noise(logging.INFO)
 
@@ -59,7 +60,7 @@ def test_info_app_level_pins_noisy_loggers_to_warning():
     assert not transitions_logger.isEnabledFor(logging.INFO)
 
 
-def test_debug_app_level_keeps_noisy_loggers_available():
+def test_debug_app_level_keeps_noisy_loggers_available() -> None:
     """At app DEBUG the library output is still available for debugging."""
     suppress_third_party_info_noise(logging.DEBUG)
 
@@ -68,14 +69,16 @@ def test_debug_app_level_keeps_noisy_loggers_available():
     assert transitions_logger.isEnabledFor(logging.INFO)
 
 
-def test_warning_app_level_also_suppresses():
+def test_warning_app_level_also_suppresses() -> None:
     """Levels above INFO also suppress the library chatter."""
     suppress_third_party_info_noise(logging.WARNING)
 
     assert logging.getLogger("transitions").level == logging.WARNING
 
 
-def test_rm_machine_callbacks_produce_no_info_records(caplog):
+def test_rm_machine_callbacks_produce_no_info_records(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     """An RM state transition emits no `transitions` INFO record.
 
     EM is no longer a `transitions` machine (it is derived from the embargo
@@ -106,7 +109,7 @@ def test_rm_machine_callbacks_produce_no_info_records(caplog):
     )
 
 
-def test_restore_returns_loggers_to_their_prior_level():
+def test_restore_returns_loggers_to_their_prior_level() -> None:
     """Suppression is undoable so it does not leak out of an entry point.
 
     The FastAPI lifespan calls this on shutdown; without it, one TestClient
@@ -122,7 +125,7 @@ def test_restore_returns_loggers_to_their_prior_level():
     assert transitions_logger.level == logging.NOTSET
 
 
-def test_restore_is_idempotent_and_safe_without_suppression():
+def test_restore_is_idempotent_and_safe_without_suppression() -> None:
     """Calling restore with nothing suppressed is a no-op, not an error."""
     transitions_logger = logging.getLogger("transitions")
     transitions_logger.setLevel(logging.ERROR)
@@ -133,7 +136,9 @@ def test_restore_is_idempotent_and_safe_without_suppression():
     assert transitions_logger.level == logging.ERROR
 
 
-def test_restore_preserves_the_original_level_across_repeat_suppression():
+def test_restore_preserves_the_original_level_across_repeat_suppression() -> (
+    None
+):
     """Repeat suppression must not overwrite the saved original level."""
     transitions_logger = logging.getLogger("transitions")
     transitions_logger.setLevel(logging.NOTSET)
@@ -145,7 +150,9 @@ def test_restore_preserves_the_original_level_across_repeat_suppression():
     assert transitions_logger.level == logging.NOTSET
 
 
-def test_server_lifespan_does_not_leak_suppression(monkeypatch):
+def test_server_lifespan_does_not_leak_suppression(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """A TestClient lifetime restores third-party levels on shutdown."""
     from fastapi.testclient import TestClient
 
@@ -163,7 +170,9 @@ def test_server_lifespan_does_not_leak_suppression(monkeypatch):
     )
 
 
-def test_configure_logging_wires_up_suppression(monkeypatch):
+def test_configure_logging_wires_up_suppression(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """AC-6 wire-up: configure_logging() calls the suppression helper.
 
     The call is a one-liner a refactor could silently drop while every
@@ -181,7 +190,9 @@ def test_configure_logging_wires_up_suppression(monkeypatch):
     assert calls, "configure_logging() must suppress third-party INFO noise"
 
 
-def test_demo_cli_wires_up_suppression(monkeypatch):
+def test_demo_cli_wires_up_suppression(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """AC-6 wire-up: the demo CLI calls the suppression helper."""
     import click
 
@@ -202,7 +213,7 @@ def test_demo_cli_wires_up_suppression(monkeypatch):
     assert calls == [logging.INFO]
 
 
-def test_port_wiring_is_a_static_wiring_logger():
+def test_port_wiring_is_a_static_wiring_logger() -> None:
     assert PORT_WIRING_LOGGER_NAME in STATIC_WIRING_LOGGERS
 
 
@@ -214,7 +225,9 @@ def test_port_wiring_is_a_static_wiring_logger():
         (logging.WARNING, logging.WARNING),
     ],
 )
-def test_static_wiring_loggers_stay_quiet_at_debug(app_level, expected):
+def test_static_wiring_loggers_stay_quiet_at_debug(
+    app_level: int, expected: int
+) -> None:
     """Wiring that restates code stays out of a DEBUG log (#4600).
 
     It is pinned to INFO, never below, and never above the app level, so an
@@ -228,7 +241,7 @@ def test_static_wiring_loggers_stay_quiet_at_debug(app_level, expected):
         assert not wiring_logger.isEnabledFor(logging.DEBUG)
 
 
-def test_restore_returns_static_wiring_loggers_to_their_prior_level():
+def test_restore_returns_static_wiring_loggers_to_their_prior_level() -> None:
     wiring_logger = logging.getLogger(STATIC_WIRING_LOGGERS[0])
     wiring_logger.setLevel(logging.NOTSET)
 

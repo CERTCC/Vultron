@@ -41,6 +41,7 @@ from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.events.actor import (
     AnnounceVulnerabilityCaseReceivedEvent,
 )
+from vultron.core.ports.case_persistence import CasePersistence
 from vultron.core.services.carried_embargo import store_carried_embargo
 from vultron.core.services.case_replica_seeding import (
     link_report_case_links,
@@ -81,7 +82,9 @@ def announced_case_id(
     return case_id
 
 
-def _store_embedded_reports(case_obj, datalayer) -> None:
+def _store_embedded_reports(
+    case_obj: VulnerabilityCase, datalayer: CasePersistence
+) -> None:
     """Persist full VulnerabilityReport objects embedded in *case_obj*.
 
     Per AKM-02-004: receiving handlers store domain objects by iterating

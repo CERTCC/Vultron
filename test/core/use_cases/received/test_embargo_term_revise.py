@@ -12,7 +12,10 @@
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 """Tests for embargo add/remove (term/revise) use cases."""
 
-from typing import cast
+from collections.abc import Callable
+from typing import Any, cast
+
+import pytest
 
 from test.core.use_cases.received.conftest import (
     seed_case_manager_participant,
@@ -24,12 +27,14 @@ from test.support.embargo_register import activate, propose
 from test.support.future_dates import days_from_now
 from test.support.objects import authored_at, make
 from test.support.owner_decision import SEEDED_PROPOSAL_ID
+from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.adapters.driven.sync_activity_adapter import SyncActivityAdapter
 from vultron.adapters.driven.trigger_activity_adapter import (
     TriggerActivityAdapter,
 )
 from vultron.adapters.driven.wire_render.as2 import As2WireRenderAdapter
 from vultron.core.models.case import VulnerabilityCase
+from vultron.core.models.embargo_event import EmbargoEvent
 from vultron.core.models.use_case_result import HandlerDisposition
 from vultron.core.states.em import EM
 from vultron.core.use_cases.received.embargo import (
@@ -56,7 +61,9 @@ _OWNER = "https://example.org/users/vendor"
 class TestEmbargoTermRevise:
     """Tests for embargo add/remove and unusual-state transition use cases."""
 
-    def _owner_activation_case(self, *, proposed: bool):
+    def _owner_activation_case(
+        self, *, proposed: bool
+    ) -> tuple[SqliteDataLayer, VulnerabilityCase, EmbargoEvent]:
         """A CASE_MANAGER store (``coord``) for a case the vendor owns."""
         from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
         from vultron.wire.as2.vocab.objects.embargo_event import (
@@ -86,8 +93,8 @@ class TestEmbargoTermRevise:
         return dl, case, embargo
 
     def test_owner_accept_of_embargo_activates_it_at_the_case_manager(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """The owner's Add(EmbargoEvent) activates the proposal (ADR-0122)."""
         dl, case, embargo = self._owner_activation_case(proposed=True)
 
@@ -120,8 +127,8 @@ class TestEmbargoTermRevise:
         assert stored.current_status.em.state == EM.ACTIVE
 
     def test_owner_accept_of_an_embargo_never_proposed_is_refused(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """The received path adjudicates: no open proposal, nothing to activate.
 
         The guard refuses ahead of the commit, so the register is unchanged
@@ -158,8 +165,8 @@ class TestEmbargoTermRevise:
         assert dl.list_objects("CaseLedgerEntry") == []
 
     def test_remove_naming_a_proposed_embargo_changes_nothing(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """A Remove naming a merely-proposed embargo changes no register entry.
 
         Remove ends the embargo in force; an open proposal leaves the register
@@ -220,8 +227,8 @@ class TestEmbargoTermRevise:
         assert updated.em_state == EM.PROPOSED
 
     def test_remove_active_embargo_transitions_em_to_exited(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """remove_embargo_event transitions EM from ACTIVE to EXITED via BT."""
         import py_trees
 
@@ -282,8 +289,10 @@ class TestEmbargoTermRevise:
         assert updated.current_status.em.state == EM.EXITED
 
     def test_remove_active_embargo_during_revise_cancels_open_revision(
-        self, caplog, make_payload
-    ):
+        self,
+        caplog: pytest.LogCaptureFixture,
+        make_payload: Callable[..., Any],
+    ) -> None:
         """Removing the active embargo while a revision is open ends both.
 
         At EM REVISE the Remove terminates the active entry and cancels the

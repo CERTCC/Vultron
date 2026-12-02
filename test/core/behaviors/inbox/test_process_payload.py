@@ -22,6 +22,7 @@ import contextlib
 import logging
 from datetime import UTC, datetime, timedelta
 from enum import StrEnum
+from logging import LogRecord
 from typing import Any, cast
 
 import py_trees
@@ -51,6 +52,7 @@ from test.support.stub_invite_arrival import (
     stub_invite_body,
 )
 from vultron.adapters.driven.clock import SystemClock
+from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.config.actor import ActorConfig
 from vultron.core.behaviors.case.nodes.received_path import ReceivedPath
 from vultron.core.behaviors.inbox import (
@@ -75,6 +77,11 @@ from vultron.wire.as2.factories import (
     announce_vulnerability_case_activity,
     rm_create_report_activity,
     rm_invite_to_full_case_activity,
+)
+from vultron.wire.as2.vocab.base.objects.activities.base import as_Activity
+from vultron.wire.as2.vocab.base.objects.activities.transitive import (
+    as_Announce,
+    as_Create,
 )
 from vultron.wire.as2.vocab.base.objects.actors import as_Organization
 from vultron.wire.as2.vocab.base.objects.object_types import as_Note
@@ -199,7 +206,7 @@ class _StubQueuePort:
 
 
 @pytest.fixture
-def report_activity():
+def report_activity() -> as_Create:
     report = make(
         as_VulnerabilityReport,
         id_="https://example.org/reports/r-io-1",
@@ -211,7 +218,7 @@ def report_activity():
 
 
 @pytest.fixture
-def case_activity():
+def case_activity() -> as_Announce:
     case = make(
         as_VulnerabilityCase,
         attributed_to=CASE_OWNER_ID,
@@ -224,7 +231,7 @@ def case_activity():
 
 
 @pytest.fixture
-def note_activity_unknown_case():
+def note_activity_unknown_case() -> as_Activity:
     note = make(
         as_Note, id_="https://example.org/notes/n-io-1", content="note"
     )
@@ -246,13 +253,13 @@ def note_activity_unknown_case():
 
 
 class TestInboxOutcomeModel:
-    def test_processed_status(self):
+    def test_processed_status(self) -> None:
         o = InboxOutcome(status=InboxOutcomeStatus.PROCESSED)
         assert o.status == "processed"
         assert o.context_id is None
         assert o.failure_reason is None
 
-    def test_deferred_status_with_fields(self):
+    def test_deferred_status_with_fields(self) -> None:
         o = InboxOutcome(
             status=InboxOutcomeStatus.DEFERRED,
             context_id=CASE_ID,
@@ -263,7 +270,7 @@ class TestInboxOutcomeModel:
         assert o.failure_reason == "case not yet known"
 
     @pytest.mark.spec("IO-01-005")
-    def test_unhandled_defaults_false_and_marks_only_a_rejection(self):
+    def test_unhandled_defaults_false_and_marks_only_a_rejection(self) -> None:
         assert (
             InboxOutcome(status=InboxOutcomeStatus.REJECTED).unhandled is False
         )
@@ -278,37 +285,39 @@ class TestInboxOutcomeModel:
     @pytest.mark.parametrize(
         "status", [InboxOutcomeStatus.PROCESSED, InboxOutcomeStatus.DEFERRED]
     )
-    def test_only_a_rejected_outcome_is_unhandled(self, status):
+    def test_only_a_rejected_outcome_is_unhandled(
+        self, status: InboxOutcomeStatus
+    ) -> None:
         with pytest.raises(ValidationError, match="unhandled"):
             InboxOutcome(status=status, unhandled=True)
 
-    def test_rejected_status_with_reason(self):
+    def test_rejected_status_with_reason(self) -> None:
         o = InboxOutcome(
             status=InboxOutcomeStatus.REJECTED, failure_reason="parse failed"
         )
         assert o.status == "rejected"
         assert o.failure_reason == "parse failed"
 
-    def test_status_is_a_str_enum_member(self):
+    def test_status_is_a_str_enum_member(self) -> None:
         """IO-01-002: the status vocabulary is a StrEnum, not a Literal."""
         assert issubclass(InboxOutcomeStatus, StrEnum)
         o = InboxOutcome.model_validate({"status": "processed"})
         assert o.status is InboxOutcomeStatus.PROCESSED
 
-    def test_status_members_are_exactly_the_three(self):
+    def test_status_members_are_exactly_the_three(self) -> None:
         assert {m.value for m in InboxOutcomeStatus} == {
             "processed",
             "deferred",
             "rejected",
         }
 
-    def test_unknown_status_is_rejected(self):
+    def test_unknown_status_is_rejected(self) -> None:
         with pytest.raises(ValidationError):
             InboxOutcome.model_validate({"status": "applied"})
 
     @pytest.mark.spec("CS-08-002")
     @pytest.mark.parametrize("blank", ["", "   "])
-    def test_blank_activity_id_is_rejected(self, blank):
+    def test_blank_activity_id_is_rejected(self, blank: str) -> None:
         """If present, ``activity_id`` is non-empty (CS-08-002)."""
         with pytest.raises(ValidationError):
             InboxOutcome(
@@ -323,7 +332,9 @@ class TestInboxOutcomeModel:
 
 class TestProcessPayloadRejectsInvalidInput:
     @pytest.mark.spec("MV-01-001")
-    def test_none_parse_result_returns_rejected(self, report_activity):
+    def test_none_parse_result_returns_rejected(
+        self, report_activity: as_Create
+    ) -> None:
         """When IngressAdapter.parse returns None, outcome is rejected."""
         ingress = _StubIngressAdapter(activity=None, fail_parse=True)
         dispatch = _StubDispatchAdapter()
@@ -338,7 +349,9 @@ class TestProcessPayloadRejectsInvalidInput:
         assert outcome.activity_id is None  # no event was extracted
 
     @pytest.mark.spec("MV-01-007")
-    def test_dispatch_failure_returns_rejected(self, report_activity):
+    def test_dispatch_failure_returns_rejected(
+        self, report_activity: as_Create
+    ) -> None:
         """When dispatch raises, outcome is rejected; no exception propagates."""
         ingress = _StubIngressAdapter(activity=report_activity)
         dispatch = _StubDispatchAdapter(should_fail=True)
@@ -358,7 +371,9 @@ class TestProcessPayloadRejectsInvalidInput:
 
 
 class TestProcessPayloadHappyPath:
-    def test_processed_for_report_activity(self, report_activity):
+    def test_processed_for_report_activity(
+        self, report_activity: as_Create
+    ) -> None:
         """Non-case-scoped activity is dispatched and returns processed."""
         ingress = _StubIngressAdapter(activity=report_activity)
         dispatch = _StubDispatchAdapter()
@@ -378,8 +393,11 @@ class TestProcessPayloadHappyPath:
         ids=["processed", "rejected", "dispatch-raises"],
     )
     def test_leaves_no_blackboard_client_registered(
-        self, report_activity, fail_parse, dispatch_raises
-    ):
+        self,
+        report_activity: as_Create,
+        fail_parse: bool,
+        dispatch_raises: bool,
+    ) -> None:
         """The pipeline releases every client its run registered (#6727).
 
         Its input and outcome clients and each node's client stay in
@@ -405,8 +423,11 @@ class TestProcessPayloadHappyPath:
     @pytest.mark.spec("BT-25-004")
     @pytest.mark.parametrize("raises_in", ["update", "setup"])
     def test_a_run_that_raises_leaves_no_blackboard_client_registered(
-        self, monkeypatch, report_activity, raises_in
-    ):
+        self,
+        monkeypatch: pytest.MonkeyPatch,
+        report_activity: as_Create,
+        raises_in: str,
+    ) -> None:
         """A tree that raises out of a tick or a setup still releases (#6727).
 
         ``DispatchNode`` turns a raising dispatch into a rejection, so the
@@ -460,7 +481,9 @@ class TestProcessPayloadHappyPath:
         assert not gained, gained.describe()
 
     @pytest.mark.spec("SL-02-001")
-    def test_outcome_names_the_dispatched_activity(self, report_activity):
+    def test_outcome_names_the_dispatched_activity(
+        self, report_activity: as_Create
+    ) -> None:
         """The outcome carries the activity id so a rejection log can cite it."""
         outcome = process_payload(
             {},
@@ -471,7 +494,9 @@ class TestProcessPayloadHappyPath:
 
         assert outcome.activity_id == report_activity.id_
 
-    def test_context_id_none_for_non_case_scoped(self, report_activity):
+    def test_context_id_none_for_non_case_scoped(
+        self, report_activity: as_Create
+    ) -> None:
         ingress = _StubIngressAdapter(activity=report_activity)
         dispatch = _StubDispatchAdapter()
 
@@ -490,7 +515,9 @@ class TestProcessPayloadHappyPath:
 
 
 class TestProcessPayloadDeferral:
-    def test_deferred_for_unknown_case(self, note_activity_unknown_case):
+    def test_deferred_for_unknown_case(
+        self, note_activity_unknown_case: as_Activity
+    ) -> None:
         """Activity for unknown case returns deferred outcome."""
         ingress = _StubIngressAdapter(activity=note_activity_unknown_case)
         dispatch = _StubDispatchAdapter()
@@ -507,8 +534,8 @@ class TestProcessPayloadDeferral:
 
     @pytest.mark.spec("CBT-03-007", "CS-13-010")
     def test_expiry_and_queue_take_the_arrival_stamp(
-        self, note_activity_unknown_case
-    ):
+        self, note_activity_unknown_case: as_Activity
+    ) -> None:
         """The expiry check and the hold both get the delivery's stamp."""
         queue = _StubQueuePort(case_known=False)
 
@@ -522,7 +549,9 @@ class TestProcessPayloadDeferral:
 
         assert queue.instants == [_FIRST, _FIRST]
 
-    def test_deferred_carries_context_id(self, note_activity_unknown_case):
+    def test_deferred_carries_context_id(
+        self, note_activity_unknown_case: as_Activity
+    ) -> None:
         ingress = _StubIngressAdapter(activity=note_activity_unknown_case)
         dispatch = _StubDispatchAdapter()
         queue = _StubQueuePort(case_known=False)
@@ -534,7 +563,9 @@ class TestProcessPayloadDeferral:
         assert outcome.status == "deferred"
         assert outcome.context_id == UNKNOWN_CASE_ID
 
-    def test_rejected_when_queue_expired(self, note_activity_unknown_case):
+    def test_rejected_when_queue_expired(
+        self, note_activity_unknown_case: as_Activity
+    ) -> None:
         """Expired pending queue returns rejected, not deferred."""
         ingress = _StubIngressAdapter(activity=note_activity_unknown_case)
         dispatch = _StubDispatchAdapter()
@@ -555,7 +586,9 @@ class TestProcessPayloadDeferral:
 
 
 class TestProcessPayloadBootstrap:
-    def test_bootstrap_triggers_replay(self, case_activity):
+    def test_bootstrap_triggers_replay(
+        self, case_activity: as_Announce
+    ) -> None:
         """ANNOUNCE_VULNERABILITY_CASE dispatch triggers queue.replay."""
         ingress = _StubIngressAdapter(activity=case_activity)
         dispatch = _StubDispatchAdapter()
@@ -570,8 +603,8 @@ class TestProcessPayloadBootstrap:
 
     @pytest.mark.spec("CBT-03-007")
     def test_bootstrap_replay_is_judged_at_its_arrival_stamp(
-        self, case_activity
-    ):
+        self, case_activity: as_Announce
+    ) -> None:
         """The release judges the queue at the bootstrap's own stamp."""
         queue = _StubQueuePort(case_known=True)
 
@@ -585,7 +618,9 @@ class TestProcessPayloadBootstrap:
 
         assert queue.instants == [_FIRST]
 
-    def test_bootstrap_skips_defer_check(self, case_activity):
+    def test_bootstrap_skips_defer_check(
+        self, case_activity: as_Announce
+    ) -> None:
         """Bootstrap activity is never deferred even when case unknown."""
         ingress = _StubIngressAdapter(activity=case_activity)
         dispatch = _StubDispatchAdapter()
@@ -606,7 +641,9 @@ class TestProcessPayloadBootstrap:
 
 
 class TestProcessPayloadNoQueuePort:
-    def test_no_queue_port_skips_defer(self, note_activity_unknown_case):
+    def test_no_queue_port_skips_defer(
+        self, note_activity_unknown_case: as_Activity
+    ) -> None:
         """Without a queue port, activities proceed to dispatch."""
         ingress = _StubIngressAdapter(activity=note_activity_unknown_case)
         dispatch = _StubDispatchAdapter()
@@ -629,7 +666,9 @@ class TestProcessPayloadNoQueuePort:
 
 
 class TestProcessPayloadThreadSafety:
-    def test_concurrent_calls_independent_outcomes(self, report_activity):
+    def test_concurrent_calls_independent_outcomes(
+        self, report_activity: as_Create
+    ) -> None:
         """Multiple calls from different threads get independent outcomes."""
         import threading
 
@@ -672,14 +711,18 @@ class TestProcessPayloadLogLevels:
 
     _LOGGER = "vultron.core.behaviors.inbox._process_payload"
 
-    def _outcome_records(self, caplog):
+    def _outcome_records(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> list[LogRecord]:
         return [
             r
             for r in caplog.records
             if "process_payload: outcome" in r.getMessage()
         ]
 
-    def test_outcome_echo_is_debug(self, report_activity, caplog):
+    def test_outcome_echo_is_debug(
+        self, report_activity: as_Create, caplog: pytest.LogCaptureFixture
+    ) -> None:
         import logging
 
         ingress = _StubIngressAdapter(activity=report_activity)
@@ -694,7 +737,9 @@ class TestProcessPayloadLogLevels:
         assert records, "Expected the process_payload outcome log entry"
         assert all(r.levelno == logging.DEBUG for r in records)
 
-    def test_outcome_echo_not_emitted_at_info(self, report_activity, caplog):
+    def test_outcome_echo_not_emitted_at_info(
+        self, report_activity: as_Create, caplog: pytest.LogCaptureFixture
+    ) -> None:
         import logging
 
         ingress = _StubIngressAdapter(activity=report_activity)
@@ -740,7 +785,12 @@ class TestProcessPayloadHandlerDisposition:
             (HandlerResult.refused("not a peer"), InboxOutcomeStatus.REJECTED),
         ],
     )
-    def test_status_follows_disposition(self, report_activity, result, status):
+    def test_status_follows_disposition(
+        self,
+        report_activity: as_Create,
+        result: HandlerResult,
+        status: InboxOutcomeStatus,
+    ) -> None:
         ingress = _StubIngressAdapter(activity=report_activity)
         dispatch = _StubDispatchAdapter(result=result)
 
@@ -751,7 +801,9 @@ class TestProcessPayloadHandlerDisposition:
         assert outcome.status is status
 
     @pytest.mark.spec("IO-01-007")
-    def test_refusal_reason_becomes_failure_reason(self, report_activity):
+    def test_refusal_reason_becomes_failure_reason(
+        self, report_activity: as_Create
+    ) -> None:
         ingress = _StubIngressAdapter(activity=report_activity)
         dispatch = _StubDispatchAdapter(
             result=HandlerResult.refused("sender is not a participant")
@@ -764,7 +816,9 @@ class TestProcessPayloadHandlerDisposition:
         assert outcome.failure_reason == "sender is not a participant"
 
     @pytest.mark.spec("IO-01-004")
-    def test_handler_deferral_keeps_its_reason(self, report_activity):
+    def test_handler_deferral_keeps_its_reason(
+        self, report_activity: as_Create
+    ) -> None:
         ingress = _StubIngressAdapter(activity=report_activity)
         dispatch = _StubDispatchAdapter(
             result=HandlerResult.deferred("awaiting entry 3")
@@ -777,8 +831,8 @@ class TestProcessPayloadHandlerDisposition:
         assert outcome.failure_reason == "awaiting entry 3"
 
     def test_handler_deferral_without_reason_still_explains(
-        self, report_activity
-    ):
+        self, report_activity: as_Create
+    ) -> None:
         ingress = _StubIngressAdapter(activity=report_activity)
         dispatch = _StubDispatchAdapter(result=HandlerResult.deferred())
 
@@ -790,7 +844,9 @@ class TestProcessPayloadHandlerDisposition:
         assert outcome.failure_reason
 
     @pytest.mark.spec("UCORG-05-012")
-    def test_dispatch_without_a_verdict_is_rejected(self, report_activity):
+    def test_dispatch_without_a_verdict_is_rejected(
+        self, report_activity: as_Create
+    ) -> None:
         """No verdict is not success: the old "did not raise" inference."""
         ingress = _StubIngressAdapter(activity=report_activity)
 
@@ -813,8 +869,8 @@ class TestProcessPayloadHandlerDisposition:
         ],
     )
     def test_bootstrap_replays_only_when_processed(
-        self, case_activity, result, replays
-    ):
+        self, case_activity: as_Announce, result: HandlerResult, replays: bool
+    ) -> None:
         ingress = _StubIngressAdapter(activity=case_activity)
         queue = _StubQueuePort(case_known=True)
 
@@ -839,8 +895,8 @@ class _FailingReplayQueuePort(_StubQueuePort):
 class TestDispatchNodeFaults:
     @pytest.mark.spec("MV-01-007")
     def test_replay_failure_does_not_reject_an_applied_bootstrap(
-        self, case_activity, caplog
-    ):
+        self, case_activity: as_Announce, caplog: pytest.LogCaptureFixture
+    ) -> None:
         ingress = _StubIngressAdapter(activity=case_activity)
 
         with caplog.at_level(logging.ERROR):
@@ -861,8 +917,8 @@ class TestDispatchNodeFaults:
 
     @pytest.mark.spec("HP-06-003")
     def test_dispatch_raise_is_logged_with_its_traceback(
-        self, report_activity, caplog
-    ):
+        self, report_activity: as_Create, caplog: pytest.LogCaptureFixture
+    ) -> None:
         """A raise is a programming error, not a REFUSED: keep the trace."""
         ingress = _StubIngressAdapter(activity=report_activity)
 
@@ -893,7 +949,9 @@ class TestARaisedDispatchIsAnsweredWithAFault:
     @pytest.mark.spec("ASK-07-010")
     @pytest.mark.spec("ASK-07-011")
     @pytest.mark.spec("ASK-07-001")
-    def test_the_sender_gets_one_internal_error_fault(self, report_activity):
+    def test_the_sender_gets_one_internal_error_fault(
+        self, report_activity: as_Create
+    ) -> None:
         dispatch = _StubDispatchAdapter(should_fail=True)
 
         outcome = process_payload(
@@ -927,8 +985,8 @@ class TestARaisedDispatchIsAnsweredWithAFault:
         ids=["applied", "skipped", "deferred", "refused"],
     )
     def test_a_verdict_is_not_answered_with_a_fault(
-        self, report_activity, result
-    ):
+        self, report_activity: as_Create, result: HandlerResult
+    ) -> None:
         """Only a raise is an internal error; a verdict is no fault."""
         dispatch = _StubDispatchAdapter(result=result)
 
@@ -945,7 +1003,7 @@ class TestARaisedDispatchIsAnsweredWithAFault:
     @pytest.mark.spec("ASK-07-011")
     @pytest.mark.spec("ASK-07-019")
     @pytest.mark.spec("RMB-07-002")
-    def test_a_raised_fault_is_not_answered_with_a_fault(self):
+    def test_a_raised_fault_is_not_answered_with_a_fault(self) -> None:
         """Two peers failing alike must not answer each other's faults.
 
         A fault is never answered with a fault (ASK-07-019), including by a
@@ -983,7 +1041,7 @@ class TestARaisedDispatchIsAnsweredWithAFault:
         assert dispatch.faults == []
 
     @pytest.mark.spec("ASK-07-002")
-    def test_a_parse_failure_is_not_answered(self):
+    def test_a_parse_failure_is_not_answered(self) -> None:
         dispatch = _StubDispatchAdapter(should_fail=True)
 
         outcome = process_payload(
@@ -997,7 +1055,9 @@ class TestARaisedDispatchIsAnsweredWithAFault:
         assert dispatch.faults == []
 
     @pytest.mark.spec("ASK-07-002")
-    def test_an_activity_with_no_sender_is_not_answered(self, report_activity):
+    def test_an_activity_with_no_sender_is_not_answered(
+        self, report_activity: as_Create
+    ) -> None:
         """No sender means no event, so nothing reaches dispatch."""
         # As a sender with no identity would deliver it; the factory itself
         # refuses to build an activity with no actor.
@@ -1019,8 +1079,8 @@ class TestARaisedDispatchIsAnsweredWithAFault:
     @pytest.mark.spec("ASK-07-010")
     @pytest.mark.spec("MV-01-007")
     def test_a_fault_that_cannot_be_queued_leaves_the_rejection(
-        self, report_activity, caplog
-    ):
+        self, report_activity: as_Create, caplog: pytest.LogCaptureFixture
+    ) -> None:
         dispatch = _StubDispatchAdapter(should_fail=True, fault_fails=True)
 
         with caplog.at_level(logging.ERROR):
@@ -1150,7 +1210,9 @@ _REPLAY = _FIRST + timedelta(minutes=5)
 
 class TestOneDeliveryIsOneAct:
     @pytest.mark.spec("CS-13-010")
-    def test_runs_at_its_arrival_stamp_under_the_lock(self, report_activity):
+    def test_runs_at_its_arrival_stamp_under_the_lock(
+        self, report_activity: as_Create
+    ) -> None:
         """The delivery's instant is the stamp it arrived with; the act takes
         the tree lock and reads no clock of its own."""
         dispatch = _InstantRecordingDispatch()
@@ -1168,8 +1230,8 @@ class TestOneDeliveryIsOneAct:
     @pytest.mark.spec("CS-13-010")
     @pytest.mark.spec("CBT-03-003")
     def test_a_replay_inside_a_delivery_is_judged_at_its_own_stamp(
-        self, report_activity
-    ):
+        self, report_activity: as_Create
+    ) -> None:
         """A held activity replayed inside the act that released it runs at
         its own arrival stamp, and the outer act's comes back after it."""
         inner = _InstantRecordingDispatch()
@@ -1252,10 +1314,10 @@ class TestFullCaseInviteBeforeTheAnnounce:
     @pytest.mark.spec("HP-01-041")
     def test_an_anchored_invitee_judges_it_after_the_announce_replay(
         self,
-        case_actor_dl,
-        invitee_dl,
-        caplog,
-    ):
+        case_actor_dl: SqliteDataLayer,
+        invitee_dl: SqliteDataLayer,
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
         """Deferred before the Announce; admitted on its replay."""
         dl = invitee_dl
         stub = deliver(dl, stub_invite_body(case_actor_dl)[1])
@@ -1296,10 +1358,10 @@ class TestFullCaseInviteBeforeTheAnnounce:
     @pytest.mark.spec("CBT-03-003")
     def test_with_no_trust_anchor_it_is_dropped_unjudged_when_the_hold_expires(
         self,
-        case_actor_dl,
-        invitee_dl,
-        caplog,
-    ):
+        case_actor_dl: SqliteDataLayer,
+        invitee_dl: SqliteDataLayer,
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
         """No anchor admits the Announce, so the held Invite expires unjudged."""
         dl = invitee_dl
         with caplog.at_level(logging.DEBUG):

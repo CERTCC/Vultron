@@ -33,6 +33,8 @@ from test.core.behaviors.sync.nodes.conftest import (
 from test.support.act_clock import ACT_AT
 from test.support.act_runner import run_tree
 from test.support.objects import make
+from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
+from vultron.core.behaviors.bridge import BTBridge, BTExecutionResult
 from vultron.core.behaviors.sync.nodes import (
     ApplyCaseReferenceFromLedgerNode,
     ApplyVulnerabilityItemFromLedgerNode,
@@ -106,13 +108,21 @@ def _entry(semantic_type: str, record: Any) -> CaseLedgerEntry:
 
 
 @pytest.fixture
-def replica(datalayer) -> VulnerabilityCase:
+def replica(datalayer: SqliteDataLayer) -> VulnerabilityCase:
     case = make(VulnerabilityCase, id_=CASE_ID, attributed_to=OWNER_ACTOR_ID)
     datalayer.save(case)
     return case
 
 
-def _run(bridge, node_class, entry: CaseLedgerEntry):
+def _run(
+    bridge: BTBridge,
+    node_class: type[
+        ApplyCaseReferenceFromLedgerNode
+        | ApplyVulnerabilityItemFromLedgerNode
+        | ApplyVulnerabilityItemUpdateFromLedgerNode
+    ],
+    entry: CaseLedgerEntry,
+) -> BTExecutionResult:
     return run_tree(
         bridge,
         tree=node_class(name="CaseContent"),
@@ -121,7 +131,7 @@ def _run(bridge, node_class, entry: CaseLedgerEntry):
     )
 
 
-def _listed(datalayer, field: str) -> list[Any]:
+def _listed(datalayer: SqliteDataLayer, field: str) -> list[Any]:
     case = cast(VulnerabilityCase, datalayer.read(CASE_ID))
     return list(getattr(case, field))
 
@@ -129,8 +139,17 @@ def _listed(datalayer, field: str) -> list[Any]:
 @pytest.mark.spec("CLP-07-021", "CM-23-016")
 @pytest.mark.parametrize(("node", "kind", "record", "cls", "field"), _SLOTS)
 def test_the_record_is_stored_and_listed_on_the_case(
-    datalayer, bridge, replica, node, kind, record, cls, field
-):
+    datalayer: SqliteDataLayer,
+    bridge: BTBridge,
+    replica: VulnerabilityCase,
+    node: type[
+        ApplyCaseReferenceFromLedgerNode | ApplyVulnerabilityItemFromLedgerNode
+    ],
+    kind: str,
+    record: dict[str, dict[str, str] | str] | dict[str, list[dict] | str],
+    cls,
+    field: str,
+) -> None:
     result = _run(bridge, node, _entry(kind, record))
 
     assert result.status == Status.SUCCESS, result.feedback_message
@@ -141,8 +160,17 @@ def test_the_record_is_stored_and_listed_on_the_case(
 @pytest.mark.spec("CLP-07-021")
 @pytest.mark.parametrize(("node", "kind", "record", "cls", "field"), _SLOTS)
 def test_a_replayed_entry_lists_the_record_once(
-    datalayer, bridge, replica, node, kind, record, cls, field
-):
+    datalayer: SqliteDataLayer,
+    bridge: BTBridge,
+    replica: VulnerabilityCase,
+    node: type[
+        ApplyCaseReferenceFromLedgerNode | ApplyVulnerabilityItemFromLedgerNode
+    ],
+    kind: str,
+    record: dict[str, dict[str, str] | str] | dict[str, list[dict] | str],
+    cls,
+    field: str,
+) -> None:
     _run(bridge, node, _entry(kind, record))
 
     result = _run(bridge, node, _entry(kind, record))
@@ -154,8 +182,17 @@ def test_a_replayed_entry_lists_the_record_once(
 @pytest.mark.spec("CLP-07-021")
 @pytest.mark.parametrize(("node", "kind", "record", "cls", "field"), _SLOTS)
 def test_a_record_already_listed_inline_is_not_listed_again(
-    datalayer, bridge, replica, node, kind, record, cls, field
-):
+    datalayer: SqliteDataLayer,
+    bridge: BTBridge,
+    replica: VulnerabilityCase,
+    node: type[
+        ApplyCaseReferenceFromLedgerNode | ApplyVulnerabilityItemFromLedgerNode
+    ],
+    kind: str,
+    record: dict[str, dict[str, str] | str] | dict[str, list[dict] | str],
+    cls,
+    field: str,
+) -> None:
     """The owner's case seeded from the Create already holds it inline."""
     held = cls.model_validate({k: v for k, v in record.items() if k != "type"})
     setattr(replica, field, [held])
@@ -172,8 +209,17 @@ def test_a_record_already_listed_inline_is_not_listed_again(
 @pytest.mark.spec("SYNC-12-004")
 @pytest.mark.parametrize(("node", "kind", "record", "cls", "field"), _SLOTS)
 def test_an_entry_naming_its_record_by_id_only_fails(
-    datalayer, bridge, replica, node, kind, record, cls, field
-):
+    datalayer: SqliteDataLayer,
+    bridge: BTBridge,
+    replica: VulnerabilityCase,
+    node: type[
+        ApplyCaseReferenceFromLedgerNode | ApplyVulnerabilityItemFromLedgerNode
+    ],
+    kind: str,
+    record: dict[str, dict[str, str] | str] | dict[str, list[dict] | str],
+    cls,
+    field: str,
+) -> None:
     result = _run(bridge, node, _entry(kind, record["id"]))
 
     assert result.status == Status.FAILURE
@@ -181,7 +227,9 @@ def test_an_entry_naming_its_record_by_id_only_fails(
 
 
 @pytest.mark.spec("SYNC-12-004")
-def test_an_invalid_record_fails(datalayer, bridge, replica):
+def test_an_invalid_record_fails(
+    datalayer: SqliteDataLayer, bridge: BTBridge, replica: VulnerabilityCase
+) -> None:
     bad = {
         **_ITEM,
         "ids": [{"systemName": "CVE", "identifier": "not a CVE ID"}],
@@ -198,7 +246,9 @@ def test_an_invalid_record_fails(datalayer, bridge, replica):
 
 
 @pytest.mark.spec("CLP-07-021")
-def test_a_replica_without_the_case_skips(datalayer, bridge):
+def test_a_replica_without_the_case_skips(
+    datalayer: SqliteDataLayer, bridge: BTBridge
+) -> None:
     result = _run(
         bridge,
         ApplyVulnerabilityItemFromLedgerNode,
@@ -245,7 +295,9 @@ _REVISED = {
 
 
 @pytest.fixture
-def listed_item(datalayer, replica) -> VulnerabilityItem:
+def listed_item(
+    datalayer: SqliteDataLayer, replica: VulnerabilityCase
+) -> VulnerabilityItem:
     """The replica's case lists the item, as its Add entry left it."""
     item = VulnerabilityItem.model_validate(
         {k: v for k, v in _ITEM.items() if k != "type"}
@@ -258,8 +310,10 @@ def listed_item(datalayer, replica) -> VulnerabilityItem:
 
 @pytest.mark.spec("CM-34-005", "CM-23-016")
 def test_an_update_entry_replaces_the_replicas_item(
-    datalayer, bridge, listed_item
-):
+    datalayer: SqliteDataLayer,
+    bridge: BTBridge,
+    listed_item: VulnerabilityItem,
+) -> None:
     """The replica stores the revised item as the entry carries it; it
     merges nothing itself (CM-34-011 binds only the admission)."""
     result = _run(
@@ -280,8 +334,10 @@ def test_an_update_entry_replaces_the_replicas_item(
 
 @pytest.mark.spec("CM-34-005")
 def test_a_replayed_update_entry_changes_nothing(
-    datalayer, bridge, listed_item
-):
+    datalayer: SqliteDataLayer,
+    bridge: BTBridge,
+    listed_item: VulnerabilityItem,
+) -> None:
     _run(
         bridge,
         ApplyVulnerabilityItemUpdateFromLedgerNode,
@@ -300,8 +356,8 @@ def test_a_replayed_update_entry_changes_nothing(
 
 
 def test_an_update_of_an_item_the_replica_does_not_list_is_skipped(
-    datalayer, bridge, replica
-):
+    datalayer: SqliteDataLayer, bridge: BTBridge, replica: VulnerabilityCase
+) -> None:
     """It learns the item from the item's own Add entry; nothing is stored."""
     result = _run(
         bridge,
@@ -320,8 +376,11 @@ def test_an_update_of_an_item_the_replica_does_not_list_is_skipped(
     ids=["by-id-only", "invalid"],
 )
 def test_an_update_entry_without_a_valid_item_fails(
-    datalayer, bridge, listed_item, record
-):
+    datalayer: SqliteDataLayer,
+    bridge: BTBridge,
+    listed_item: VulnerabilityItem,
+    record: dict[str, list[dict] | str] | str,
+) -> None:
     result = _run(
         bridge,
         ApplyVulnerabilityItemUpdateFromLedgerNode,
@@ -334,8 +393,8 @@ def test_an_update_entry_without_a_valid_item_fails(
 
 
 def test_an_update_entry_for_a_replica_without_the_case_skips(
-    datalayer, bridge
-):
+    datalayer: SqliteDataLayer, bridge: BTBridge
+) -> None:
     result = _run(
         bridge,
         ApplyVulnerabilityItemUpdateFromLedgerNode,
@@ -348,8 +407,8 @@ def test_an_update_entry_for_a_replica_without_the_case_skips(
 
 @pytest.mark.spec("CM-23-016")
 def test_an_update_entry_revises_an_item_the_replica_holds_inline(
-    datalayer, bridge, replica
-):
+    datalayer: SqliteDataLayer, bridge: BTBridge, replica: VulnerabilityCase
+) -> None:
     """An Announce seeded the case with its item inline: the inline copy is
     the one replaced, so the case and its item agree."""
     replica.vulnerability_items = [

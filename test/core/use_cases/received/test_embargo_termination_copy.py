@@ -203,8 +203,8 @@ class TestCaseManagerCommitsFirst:
     @pytest.mark.spec("MSM-07-006")
     @pytest.mark.parametrize("path", ["trigger", "cascade"])
     def test_the_remove_is_committed_before_the_case_changes(
-        self, monkeypatch, path
-    ):
+        self, monkeypatch: pytest.MonkeyPatch, path: str
+    ) -> None:
         """At the commit the embargo is still in force; afterwards it is
         ended, every open proposal cancelled, by that one entry."""
         net = _net(f"tc-order-{path}")
@@ -241,8 +241,8 @@ class TestCaseManagerCommitsFirst:
     @pytest.mark.spec("SYNC-09-002")
     @pytest.mark.parametrize("path", ["trigger", "cascade"])
     def test_a_failed_commit_leaves_the_case_file_and_outbox_unchanged(
-        self, monkeypatch, path
-    ):
+        self, monkeypatch: pytest.MonkeyPatch, path: str
+    ) -> None:
         """The #4653 defect: a teardown whose commit fails used to end the
         embargo locally with no entry.  Now nothing changes, and a retry can
         still end it."""
@@ -273,7 +273,7 @@ class TestCaseManagerCommitsFirst:
         assert net.case(MANAGER).em_state is EM.EXITED
 
     @pytest.mark.spec("CLP-07-013")
-    def test_a_refused_decision_commits_nothing(self):
+    def test_a_refused_decision_commits_nothing(self) -> None:
         """A threat termination with no threat signal set is refused before
         any entry is committed."""
         net = _net("tc-refused")
@@ -291,7 +291,9 @@ class TestCaseManagerCommitsFirst:
 
     @pytest.mark.spec("CLP-07-013")
     @pytest.mark.spec("EMB-18-006")
-    def test_a_step_the_trial_refuses_commits_nothing(self, monkeypatch):
+    def test_a_step_the_trial_refuses_commits_nothing(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         """The trial apply runs before the commit: a step the apply function
         refuses stops the act with nothing committed or written."""
         from vultron.core.behaviors.embargo.nodes import termination_commit
@@ -328,7 +330,7 @@ class TestReplicaCopiesTheTermination:
 
     @pytest.mark.spec("CM-23-016")
     @pytest.mark.spec("CLP-07-013")
-    def test_an_early_termination(self):
+    def test_an_early_termination(self) -> None:
         net = _net("tc-early")
         assert _trigger(net) == py_trees.common.Status.SUCCESS
 
@@ -339,7 +341,7 @@ class TestReplicaCopiesTheTermination:
 
     @pytest.mark.spec("CM-23-016")
     @pytest.mark.spec("EMB-13-003")
-    def test_an_end_time_termination(self):
+    def test_an_end_time_termination(self) -> None:
         net = _net("tc-end-time")
         _end_time_passed(net)
         _lazy_end_time_check(net)
@@ -352,7 +354,7 @@ class TestReplicaCopiesTheTermination:
     @pytest.mark.spec("CM-23-016")
     @pytest.mark.spec("EMB-13-004")
     @pytest.mark.spec("EMB-13-005")
-    def test_a_threat_termination(self):
+    def test_a_threat_termination(self) -> None:
         """The what and the why are both copied (EMB-13-005).
 
         The ``Remove`` carries the cause (``THREAT_SIGNAL`` with ``X``) as

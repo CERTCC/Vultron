@@ -22,9 +22,13 @@ Spec: specs/case-proposal.yaml CP-05 through CP-07.
 """
 
 import logging
+from collections.abc import Callable
+from pathlib import Path
 from types import SimpleNamespace
+from typing import Any
 
 import pytest
+from py_trees.behaviour import Behaviour
 
 from test.support.act_runner import run_in_act
 from test.support.call_out import error as call_out_error, no as call_out_no
@@ -42,13 +46,17 @@ from vultron.core.behaviors.call_out.bundles.case_proposal import (
 from vultron.core.models.actor import VultronOrganization
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_ledger_entry import CaseLedgerEntry
+from vultron.core.models.case_proposal import CaseProposal
 from vultron.core.models.received_activity_record import (
     HOLDING_STAGES,
     ReceivedActivityRecord,
 )
 from vultron.core.models.report import VulnerabilityReport
 from vultron.core.models.report_case_link import VultronReportCaseLink
-from vultron.core.models.use_case_result import HandlerDisposition
+from vultron.core.models.use_case_result import (
+    HandlerDisposition,
+    HandlerResult,
+)
 from vultron.core.use_cases.received.case_proposal import (
     AcceptCaseProposalReceivedUseCase,
     CreateCaseProposalReceivedUseCase,
@@ -82,8 +90,12 @@ def _make_proposal() -> as_CaseProposal:
 
 
 def _run_create_proposal(
-    dl, proposal, make_payload, proposer_uri=_VENDOR_URI, **use_case_kwargs
-):
+    dl: SqliteDataLayer,
+    proposal: CaseProposal,
+    make_payload: Callable[..., Any],
+    proposer_uri: str = _VENDOR_URI,
+    **use_case_kwargs: Any,
+) -> HandlerResult:
     """Helper: build and execute CreateCaseProposalReceivedUseCase.
 
     The event names ``_CASE_ACTOR_URI`` as the receiving actor, so *dl* must be
@@ -120,7 +132,9 @@ class TestCreateCaseProposalReceivedUseCase:
     """Tests for CreateCaseProposalReceivedUseCase (CP-05-001 through CP-05-004)."""
 
     @pytest.mark.spec("CP-05-009")
-    def test_execute_creates_case_and_queues_activities(self, make_payload):
+    def test_execute_creates_case_and_queues_activities(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """Happy path: case created + Accept + Create(VulnerabilityCase) queued."""
         dl = SqliteDataLayer(
             "sqlite:///:memory:",
@@ -206,7 +220,9 @@ class TestCreateCaseProposalReceivedUseCase:
             "ledger entries were not fanned out"
         )
 
-    def test_execute_report_linked_to_case(self, make_payload):
+    def test_execute_report_linked_to_case(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """The report from the proposal is linked to the created case."""
         dl = SqliteDataLayer(
             "sqlite:///:memory:",
@@ -247,8 +263,8 @@ class TestCreateCaseProposalReceivedUseCase:
         )
 
     def test_execute_uses_store_owner_when_no_receiving_actor_id(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """When receiving_actor_id is absent, the store owner processes the proposal."""
 
         dl = SqliteDataLayer(
@@ -281,7 +297,9 @@ class TestCreateCaseProposalReceivedUseCase:
             "Store-owner fallback should have created a case"
         )
 
-    def test_create_activity_fields_adhere_to_adr_0045(self, make_payload):
+    def test_create_activity_fields_adhere_to_adr_0045(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """Create(VulnerabilityCase) must use context=case_uri, in_reply_to=accept_uri (ADR-0045 / CP-05-003).
 
         The old assignment (context=accept_uri) caused the inbox deferral router to
@@ -342,8 +360,8 @@ class TestCreateCaseProposalIdempotency:
     """Tests for CP-05-006 duplicate-proposal idempotency."""
 
     def test_duplicate_proposal_does_not_create_second_case(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """AC-1: Second proposal for same report creates no duplicate case."""
         dl = SqliteDataLayer(
             "sqlite:///:memory:",
@@ -373,8 +391,8 @@ class TestCreateCaseProposalIdempotency:
     @pytest.mark.spec("CP-05-012")
     @pytest.mark.spec("ID-04-004")
     def test_duplicate_proposal_resends_the_original_accept(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """AC-2: a duplicate proposal is answered with the stored Accept.
 
         CP-05-006 says the stored ``Accept`` is re-sent unchanged under its
@@ -427,8 +445,8 @@ class TestCreateCaseProposalIdempotencyIntegration:
 
     @pytest.mark.integration
     def test_duplicate_proposal_no_second_case_file_backend(
-        self, make_payload, tmp_path
-    ):
+        self, make_payload: Callable[..., Any], tmp_path: Path
+    ) -> None:
         """AC-4: No second VulnerabilityCase is created on retry (file-backed DL).
 
         Uses a real SQLite file to ensure the idempotency guard works with
@@ -477,7 +495,9 @@ class TestCreateCaseProposalIdempotencyIntegration:
 class TestAcceptCaseProposalReceivedUseCase:
     """Tests for AcceptCaseProposalReceivedUseCase (CP-06-001, CP-06-003)."""
 
-    def test_execute_records_case_actor_uri(self, make_payload):
+    def test_execute_records_case_actor_uri(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """accept_case_proposal_received updates VultronReportCaseLink.case_manager_id."""
         dl = SqliteDataLayer(
             "sqlite:///:memory:",
@@ -519,7 +539,9 @@ class TestAcceptCaseProposalReceivedUseCase:
             "case_manager_id should be set to the case-actor URI"
         )
 
-    def test_execute_no_link_is_non_fatal(self, make_payload):
+    def test_execute_no_link_is_non_fatal(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """Missing VultronReportCaseLink causes a warning but not an error (CP-06-003)."""
         dl = SqliteDataLayer(
             "sqlite:///:memory:",
@@ -546,8 +568,8 @@ class TestAcceptCaseProposalReceivedUseCase:
         )
 
     def test_execute_uses_store_owner_when_no_receiving_actor_id(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """When receiving_actor_id is absent, the store owner processes the Accept.
 
         Regression: the old fallback used request.actor_id (the CaseActor sender),
@@ -597,7 +619,9 @@ class TestAcceptCaseProposalReceivedUseCase:
 class TestRejectCaseProposalReceivedUseCase:
     """Tests for RejectCaseProposalReceivedUseCase (CP-06-002, CP-06-004)."""
 
-    def test_execute_marks_link_as_rejected(self, make_payload):
+    def test_execute_marks_link_as_rejected(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """Rejection sets proposal_rejected=True on VultronReportCaseLink (CP-06-004)."""
         dl = SqliteDataLayer(
             "sqlite:///:memory:",
@@ -640,7 +664,9 @@ class TestRejectCaseProposalReceivedUseCase:
             "rejection_reason should be None when not provided"
         )
 
-    def test_execute_records_rejection_reason(self, make_payload):
+    def test_execute_records_rejection_reason(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """When Reject activity carries a summary, it is stored as rejection_reason (CP-06-004)."""
         dl = SqliteDataLayer(
             "sqlite:///:memory:",
@@ -682,7 +708,9 @@ class TestRejectCaseProposalReceivedUseCase:
             "rejection_reason should match the Reject activity summary"
         )
 
-    def test_execute_no_link_is_non_fatal(self, make_payload):
+    def test_execute_no_link_is_non_fatal(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """Missing VultronReportCaseLink causes a warning but not an error (CP-06-004)."""
         dl = SqliteDataLayer(
             "sqlite:///:memory:",
@@ -708,7 +736,11 @@ class TestRejectCaseProposalReceivedUseCase:
             )
         )
 
-    def test_execute_logs_rejection(self, make_payload, caplog):
+    def test_execute_logs_rejection(
+        self,
+        make_payload: Callable[..., Any],
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
         """Rejection is surfaced via a warning-level log message (CP-06-004)."""
         dl = SqliteDataLayer(
             "sqlite:///:memory:",
@@ -738,8 +770,8 @@ class TestRejectCaseProposalReceivedUseCase:
         ), "Expected a rejection log message"
 
     def test_execute_uses_store_owner_when_no_receiving_actor_id(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """When receiving_actor_id is absent, the store owner processes the Reject.
 
         Regression: the old fallback used request.actor_id (the CaseActor sender),
@@ -800,7 +832,11 @@ def _unreachable_policy_bundle() -> CaseProposalCallOutBundle:
     )
 
 
-def _vendor_event(make_payload, activity_cls, object_):
+def _vendor_event(
+    make_payload: Callable[..., Any],
+    activity_cls: type[as_Accept | as_Reject],
+    object_: CaseProposal,
+):
     activity = make(
         activity_cls, actor=_CASE_ACTOR_URI, object_=object_, to=[_VENDOR_URI]
     )
@@ -809,7 +845,7 @@ def _vendor_event(make_payload, activity_cls, object_):
     )
 
 
-def _seed_vendor_link(dl, proposal: as_CaseProposal) -> None:
+def _seed_vendor_link(dl: SqliteDataLayer, proposal: as_CaseProposal) -> None:
     report = proposal.object_
     assert isinstance(report, as_VulnerabilityReport)
     dl.create(
@@ -823,11 +859,13 @@ def _seed_vendor_link(dl, proposal: as_CaseProposal) -> None:
 class TestCaseProposalDisposition:
     """Each exit reports what it did (HP-01-003, #2255)."""
 
-    def _case_actor_dl(self):
+    def _case_actor_dl(self) -> SqliteDataLayer:
         return SqliteDataLayer("sqlite:///:memory:", actor_id=_CASE_ACTOR_URI)
 
     @pytest.mark.spec("HP-01-003")
-    def test_admitted_proposal_is_applied(self, make_payload):
+    def test_admitted_proposal_is_applied(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         result = _run_create_proposal(
             self._case_actor_dl(), _make_proposal(), make_payload
         )
@@ -835,7 +873,9 @@ class TestCaseProposalDisposition:
 
     @pytest.mark.spec("HP-01-003")
     @pytest.mark.spec("CP-05-004")
-    def test_policy_decline_is_refused(self, make_payload):
+    def test_policy_decline_is_refused(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         dl = self._case_actor_dl()
         result = _run_create_proposal(
             dl,
@@ -853,7 +893,9 @@ class TestCaseProposalDisposition:
 
     @pytest.mark.spec("HP-01-003")
     @pytest.mark.spec("CP-05-006")
-    def test_redelivered_declined_proposal_is_skipped(self, make_payload):
+    def test_redelivered_declined_proposal_is_skipped(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         dl = self._case_actor_dl()
         proposal = _make_proposal()
         kwargs = {
@@ -870,7 +912,9 @@ class TestCaseProposalDisposition:
     @pytest.mark.spec("CP-05-006")
     @pytest.mark.spec("CM-23-013")
     @pytest.mark.spec("CM-23-045")
-    def test_proposal_for_a_fully_closed_case_is_refused(self, make_payload):
+    def test_proposal_for_a_fully_closed_case_is_refused(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """A redelivery after close is declined; the next one is a duplicate."""
         dl = self._case_actor_dl()
         proposal = _make_proposal()
@@ -891,8 +935,8 @@ class TestCaseProposalDisposition:
     @pytest.mark.spec("CP-05-010")
     @pytest.mark.spec("CP-05-022")
     def test_another_senders_reuse_of_a_proposal_id_is_refused(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """The proposal id is the sender's choice, so a delivery of an
         admitted proposal id from another actor is refused before any write
         (#4719)."""
@@ -915,8 +959,8 @@ class TestCaseProposalDisposition:
 
     @pytest.mark.spec("BT-18-034")
     def test_error_answer_leaves_the_proposal_unjudged_and_held(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """An *error* answer is not a decision (ADR-0183, AC-3 of #6076).
 
         The run raises instead of returning a verdict, so the inbox keeps the
@@ -951,7 +995,9 @@ class TestCaseProposalDisposition:
         assert len(list(dl.list_objects("VulnerabilityCase"))) == 1
 
     @pytest.mark.spec("HP-01-003")
-    def test_decline_without_emit_port_is_refused(self, make_payload):
+    def test_decline_without_emit_port_is_refused(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """A decline whose Reject cannot be sent still fails closed (#2255).
 
         The tree refuses to fall through to the accept arm, and the verdict is
@@ -966,8 +1012,8 @@ class TestCaseProposalDisposition:
 
     @pytest.mark.spec("HP-01-003")
     def test_create_without_proposal_id_is_refused(
-        self, make_payload, tree_runs
-    ):
+        self, make_payload: Callable[..., Any], tree_runs: list[Behaviour]
+    ) -> None:
         activity = make(
             as_Create,
             actor=make(VultronOrganization, id_=_VENDOR_URI),
@@ -995,8 +1041,8 @@ class TestCaseProposalDisposition:
     @pytest.mark.spec("ARCH-20-001")
     @pytest.mark.spec("HP-01-003")
     def test_proposal_without_render_port_is_a_wiring_fault(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """Core cannot render the proposal itself, so no port means raise.
 
         The accept path carries the proposal inline in its Accept and needs the
@@ -1028,7 +1074,7 @@ class TestCaseProposalDisposition:
         assert list(dl.list_objects("VulnerabilityCase")) == []
 
     @pytest.mark.spec("HP-01-003")
-    def test_accept_is_applied(self, make_payload):
+    def test_accept_is_applied(self, make_payload: Callable[..., Any]) -> None:
         dl = SqliteDataLayer("sqlite:///:memory:", actor_id=_VENDOR_URI)
         proposal = _make_proposal()
         _seed_vendor_link(dl, proposal)
@@ -1043,7 +1089,9 @@ class TestCaseProposalDisposition:
         assert result.disposition == HandlerDisposition.APPLIED
 
     @pytest.mark.spec("HP-01-003")
-    def test_accept_without_report_link_is_skipped(self, make_payload):
+    def test_accept_without_report_link_is_skipped(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """No link to record the answer on (a relay): nothing changed."""
         dl = SqliteDataLayer("sqlite:///:memory:", actor_id=_VENDOR_URI)
         event = _vendor_event(make_payload, as_Accept, _make_proposal())
@@ -1059,7 +1107,7 @@ class TestCaseProposalDisposition:
         assert "VultronReportCaseLink" in result.reason
 
     @pytest.mark.spec("HP-01-003")
-    def test_reject_is_applied(self, make_payload):
+    def test_reject_is_applied(self, make_payload: Callable[..., Any]) -> None:
         dl = SqliteDataLayer("sqlite:///:memory:", actor_id=_VENDOR_URI)
         proposal = _make_proposal()
         _seed_vendor_link(dl, proposal)
@@ -1074,7 +1122,9 @@ class TestCaseProposalDisposition:
         assert result.disposition == HandlerDisposition.APPLIED
 
     @pytest.mark.spec("HP-01-003")
-    def test_reject_without_report_link_is_skipped(self, make_payload):
+    def test_reject_without_report_link_is_skipped(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """No link to record the answer on (a relay): nothing changed."""
         dl = SqliteDataLayer("sqlite:///:memory:", actor_id=_VENDOR_URI)
         event = _vendor_event(make_payload, as_Reject, _make_proposal())
@@ -1103,7 +1153,7 @@ class TestCoreInlineReport:
 
     _LOGGER = "vultron.core.use_cases.received.case_proposal"
 
-    def test_inline_report_is_returned_as_the_core_object(self):
+    def test_inline_report_is_returned_as_the_core_object(self) -> None:
         proposal = _make_proposal()
         activity = make(
             as_Create,
@@ -1119,7 +1169,9 @@ class TestCoreInlineReport:
         assert isinstance(report, VulnerabilityReport)
         assert report is proposal.object_
 
-    def test_bare_iri_in_report_slot_yields_none_and_is_logged(self, caplog):
+    def test_bare_iri_in_report_slot_yields_none_and_is_logged(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
         """A reference the parser could not dereference is not a report."""
         activity = SimpleNamespace(
             object_=SimpleNamespace(object_="https://example.org/reports/r1")
@@ -1142,7 +1194,9 @@ class TestCoreInlineReport:
             r for r in caplog.records if r.levelno >= logging.WARNING
         ], caplog.text
 
-    def test_missing_report_yields_none_silently(self, caplog):
+    def test_missing_report_yields_none_silently(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
         activity = SimpleNamespace(object_=SimpleNamespace(object_=None))
 
         with caplog.at_level(logging.DEBUG, logger=self._LOGGER):

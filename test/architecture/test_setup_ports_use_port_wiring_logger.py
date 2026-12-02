@@ -58,12 +58,12 @@ def _passes_port_wiring_logger(call: ast.Call) -> bool:
     return False
 
 
-def test_the_scan_finds_setup_ports_calls():
+def test_the_scan_finds_setup_ports_calls() -> None:
     """A scan that finds nothing would pass vacuously."""
     assert _setup_ports_calls()
 
 
-def test_every_setup_ports_call_passes_the_port_wiring_logger():
+def test_every_setup_ports_call_passes_the_port_wiring_logger() -> None:
     offenders = [
         where
         for where, call in _setup_ports_calls()
@@ -75,7 +75,7 @@ def test_every_setup_ports_call_passes_the_port_wiring_logger():
     )
 
 
-def test_a_call_without_the_logger_is_caught():
+def test_a_call_without_the_logger_is_caught() -> None:
     call = _corpus.parse_inline("self.setup_ports(port_remappings={})")
     node = next(n for n in ast.walk(call) if isinstance(n, ast.Call))
     assert not _passes_port_wiring_logger(node)

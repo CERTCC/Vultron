@@ -27,7 +27,7 @@ from vultron.core.use_cases.received.unknown import UnknownUseCase
 
 
 @pytest.fixture
-def mock_dl():
+def mock_dl() -> MagicMock:
     return MagicMock()
 
 
@@ -40,25 +40,34 @@ def unknown_event():
 
 
 class TestUseCaseProtocol:
-    def test_protocol_is_non_generic(self):
+    def test_protocol_is_non_generic(self) -> None:
         from typing import get_args
 
         # The new UseCase is non-generic: no type parameters
         assert get_args(UseCase) == ()
 
-    def test_unknown_use_case_satisfies_protocol(self, mock_dl, unknown_event):
+    def test_unknown_use_case_satisfies_protocol(
+        self, mock_dl: MagicMock, unknown_event
+    ) -> None:
         use_case = UnknownUseCase(mock_dl, unknown_event)
         assert hasattr(use_case, "execute")
         assert callable(use_case.execute)
 
-    def test_protocol_structural_check(self, mock_dl, unknown_event):
+    def test_protocol_structural_check(
+        self, mock_dl: MagicMock, unknown_event
+    ) -> None:
         use_case: UseCase = UnknownUseCase(mock_dl, unknown_event)
         assert use_case is not None
 
 
 class TestUnknownUseCase:
     @pytest.mark.spec("SE-04-001")
-    def test_execute_logs_warning(self, mock_dl, unknown_event, caplog):
+    def test_execute_logs_warning(
+        self,
+        mock_dl: MagicMock,
+        unknown_event,
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
         import logging
 
         use_case = UnknownUseCase(mock_dl, unknown_event)
@@ -72,8 +81,8 @@ class TestUnknownUseCase:
     @pytest.mark.spec("HP-01-003")
     @pytest.mark.spec("SE-04-006")
     def test_execute_refuses_unrecognized_activity(
-        self, mock_dl, unknown_event
-    ):
+        self, mock_dl: MagicMock, unknown_event
+    ) -> None:
         """An activity with no recognized semantics was not processed (#2255)."""
         use_case = UnknownUseCase(mock_dl, unknown_event)
         result = run_in_act(use_case)
@@ -81,10 +90,14 @@ class TestUnknownUseCase:
         assert result.reason is not None
         assert "unrecognized" in result.reason
 
-    def test_dl_injected_via_constructor(self, mock_dl, unknown_event):
+    def test_dl_injected_via_constructor(
+        self, mock_dl: MagicMock, unknown_event
+    ) -> None:
         use_case = UnknownUseCase(mock_dl, unknown_event)
         assert use_case._dl is mock_dl
 
-    def test_request_injected_via_constructor(self, mock_dl, unknown_event):
+    def test_request_injected_via_constructor(
+        self, mock_dl: MagicMock, unknown_event
+    ) -> None:
         use_case = UnknownUseCase(mock_dl, unknown_event)
         assert use_case._request is unknown_event

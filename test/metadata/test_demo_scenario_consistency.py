@@ -85,6 +85,7 @@ from vultron.metadata.markdown_tables import (
     split_row,
 )
 from vultron.metadata.specs.registry import SpecRegistry, load_registry
+from vultron.metadata.specs.schema import SpecFile
 
 _REPO_ROOT = Path(__file__).parents[2]
 
@@ -985,7 +986,7 @@ def test_consistency_problems_loads_the_spec_corpus_once(
     loads: list[Path] = []
     load_spec_files = registry_module.load_spec_files
 
-    def _counting(spec_dir: Path):
+    def _counting(spec_dir: Path) -> list[tuple[Path, SpecFile]]:
         loads.append(spec_dir)
         return load_spec_files(spec_dir)
 

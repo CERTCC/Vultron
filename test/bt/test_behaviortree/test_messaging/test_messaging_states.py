@@ -25,13 +25,13 @@ from vultron.bt.messaging.states import (
 
 
 class MyTestCase(unittest.TestCase):
-    def setUp(self):
+    def setUp(self) -> None:
         pass
 
-    def tearDown(self):
+    def tearDown(self) -> None:
         pass
 
-    def test_messaging_states(self):
+    def test_messaging_states(self) -> None:
         """Test that the MessageTypes enum is set up correctly including the aliases
 
         Returns:
@@ -70,7 +70,9 @@ class MyTestCase(unittest.TestCase):
         assert MessageTypes.GK is MessageTypes.GeneralInformationAck
         assert MessageTypes.GE is MessageTypes.GeneralInformationError
 
-    def _check_expected_in_list(self, expected, actual) -> None:
+    def _check_expected_in_list(
+        self, expected: list[MessageTypes], actual: list[MessageTypes]
+    ) -> None:
         """Check that all expected items are in the actual list
 
         Args:
@@ -83,7 +85,7 @@ class MyTestCase(unittest.TestCase):
         for e in expected:
             assert e in actual
 
-    def test_report_management_message_types(self):
+    def test_report_management_message_types(self) -> None:
         """Check that all expected report management message types are in the list of report management message types
 
         Returns:
@@ -102,7 +104,7 @@ class MyTestCase(unittest.TestCase):
 
         self._check_expected_in_list(rm_types, RM_MESSAGE_TYPES)
 
-    def test_embargo_management_message_types(self):
+    def test_embargo_management_message_types(self) -> None:
         """Check that all expected embargo management message types are in the list of embargo management message types
 
         Returns:
@@ -122,7 +124,7 @@ class MyTestCase(unittest.TestCase):
 
         self._check_expected_in_list(em_types, EM_MESSAGE_TYPES)
 
-    def test_case_state_message_types(self):
+    def test_case_state_message_types(self) -> None:
         """Check that all expected case state message types are in the list of case state message types
 
         Returns:
@@ -141,7 +143,7 @@ class MyTestCase(unittest.TestCase):
 
         self._check_expected_in_list(cs_types, CS_MESSAGE_TYPES)
 
-    def test_general_information_message_types(self):
+    def test_general_information_message_types(self) -> None:
         """Check that all expected general information message types are in the list of general information message types
 
         Returns:

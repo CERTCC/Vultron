@@ -21,6 +21,7 @@ import json
 import re
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -74,7 +75,9 @@ NOTE = "urn:uuid:9a3e2c9d-8e71-4c1d-9a3e-0f6b2c9d8e71"
 AT = datetime(2026, 1, 1, tzinfo=UTC)
 
 
-def _event(kind=EventKind.JOINED, participant=VENDOR, **fields) -> CaseEvent:
+def _event(
+    kind=EventKind.JOINED, participant=VENDOR, **fields: Any
+) -> CaseEvent:
     return CaseEvent(
         kind=kind,
         participant=participant,
@@ -101,7 +104,7 @@ def _accept(actor: object, invitee: object) -> dict:
 
 @pytest.mark.spec("CEH-01-006")
 @pytest.mark.spec("DRPT-03-009")
-def test_a_row_names_its_actor_and_object_by_display_name():
+def test_a_row_names_its_actor_and_object_by_display_name() -> None:
     entry = _accept(
         {"id": VENDOR, "type": "Organization", "name": "Acme Vendor"},
         {"id": INVITEE, "type": "Organization", "name": "Invitee Inc"},
@@ -117,7 +120,9 @@ def test_a_row_names_its_actor_and_object_by_display_name():
 
 @pytest.mark.spec("CEH-01-006")
 @pytest.mark.spec("DRPT-03-009")
-def test_an_object_with_no_display_name_shows_the_fallback_not_its_uri():
+def test_an_object_with_no_display_name_shows_the_fallback_not_its_uri() -> (
+    None
+):
     entry = _accept(INVITEE, {"id": INVITEE, "type": "Organization"})
     entry["payloadSnapshot"]["object"]["object"] = NOTE
     row = event_row(_event(), entry, label_names({"f": [entry]}), CASE)
@@ -135,7 +140,9 @@ def test_an_object_with_no_display_name_shows_the_fallback_not_its_uri():
     ],
     ids=["bare-history", "typed-history"],
 )
-def test_a_participant_id_is_labelled_by_the_actor_it_stands_for(target):
+def test_a_participant_id_is_labelled_by_the_actor_it_stands_for(
+    target: dict[str, str] | str,
+) -> None:
     """A status history is labelled by its owner, the participant, whose
     label is the actor it stands for (ADR-0204)."""
     seat = {
@@ -159,7 +166,7 @@ def test_a_participant_id_is_labelled_by_the_actor_it_stands_for(target):
 
 
 @pytest.mark.spec("DRPT-03-004")
-def test_each_phrase_slot_reads_what_the_activity_names_in_it():
+def test_each_phrase_slot_reads_what_the_activity_names_in_it() -> None:
     """``{target}`` is the invitee, not the case it is invited to."""
     invite = {
         "payloadSnapshot": {
@@ -181,7 +188,9 @@ def test_each_phrase_slot_reads_what_the_activity_names_in_it():
     assert row.activity == "Case Manager invited Acme to the case"
 
 
-def test_a_case_event_belongs_to_the_case_and_an_unknown_entry_reads_a_dash():
+def test_a_case_event_belongs_to_the_case_and_an_unknown_entry_reads_a_dash() -> (
+    None
+):
     event = CaseEvent(
         kind=EventKind.EMBARGO_START,
         semantic_type=MessageSemantics.CREATE_CASE,
@@ -228,7 +237,7 @@ def _table_rows(text: str) -> list[list[str]]:
 
 @pytest.mark.spec("CEH-01-003")
 @pytest.mark.spec("CEH-01-005")
-def test_the_table_renders_one_markdown_table_per_case(tmp_path):
+def test_the_table_renders_one_markdown_table_per_case(tmp_path: Path) -> None:
     path = _write(_small_ledger(), tmp_path / "ledger.jsonl")
     text = case_history_report([path], fmt=HistoryFormat.TABLE)
     assert text.count(f"## Case `{CASE}`") == 1
@@ -248,7 +257,7 @@ def test_the_table_renders_one_markdown_table_per_case(tmp_path):
 
 @pytest.mark.spec("CEH-01-003")
 @pytest.mark.spec("CEH-01-005")
-def test_the_json_form_is_the_history_model(tmp_path):
+def test_the_json_form_is_the_history_model(tmp_path: Path) -> None:
     path = _write(_small_ledger(), tmp_path / "ledger.jsonl")
     text = case_history_report([path], fmt=HistoryFormat.JSON, case_id=CASE)
     expected = CaseEventHistories(
@@ -259,7 +268,9 @@ def test_the_json_form_is_the_history_model(tmp_path):
 
 
 @pytest.mark.spec("CEH-01-008")
-def test_input_with_no_entry_or_without_the_named_case_is_refused(tmp_path):
+def test_input_with_no_entry_or_without_the_named_case_is_refused(
+    tmp_path: Path,
+) -> None:
     empty = tmp_path / "empty.jsonl"
     empty.write_text("{not json\n", encoding="utf-8")
     with pytest.raises(CaseHistoryInputError, match="no case ledger entry"):
@@ -271,7 +282,7 @@ def test_input_with_no_entry_or_without_the_named_case_is_refused(tmp_path):
         )
 
 
-def test_each_section_states_what_bounds_its_trust():
+def test_each_section_states_what_bounds_its_trust() -> None:
     history = CaseEventHistory(
         case_id=CASE,
         source=LedgerSource.MERGED_REPLICAS,
@@ -312,7 +323,9 @@ def test_each_section_states_what_bounds_its_trust():
         assert line in text.splitlines(), line
 
 
-def test_without_a_named_case_every_case_gets_its_own_section(tmp_path):
+def test_without_a_named_case_every_case_gets_its_own_section(
+    tmp_path: Path,
+) -> None:
     first = _small_ledger()
     second = _small_ledger()
     for entry in second.entries:
@@ -330,7 +343,7 @@ def test_without_a_named_case_every_case_gets_its_own_section(tmp_path):
     ]
 
 
-def test_a_pipe_or_line_break_in_a_name_cannot_break_the_table():
+def test_a_pipe_or_line_break_in_a_name_cannot_break_the_table() -> None:
     entry = _accept(
         {"id": VENDOR, "type": "Organization", "name": "Acme | Co\r\nLtd"},
         {"id": INVITEE, "type": "Organization", "name": "Invitee\rInc"},
@@ -356,7 +369,9 @@ def test_a_pipe_or_line_break_in_a_name_cannot_break_the_table():
     assert all(len(r) == len(TABLE_HEADERS) for r in rows)
 
 
-def test_a_row_in_no_case_is_listed_in_the_table_as_in_the_json(tmp_path):
+def test_a_row_in_no_case_is_listed_in_the_table_as_in_the_json(
+    tmp_path: Path,
+) -> None:
     path = _write(_small_ledger(), tmp_path / "ledger.jsonl")
     with path.open("a", encoding="utf-8") as fh:
         fh.write("{not json\n")
@@ -368,7 +383,9 @@ def test_a_row_in_no_case_is_listed_in_the_table_as_in_the_json(tmp_path):
     assert lines[at + 2].startswith(f"- Unusable row: {path}")
 
 
-def test_the_table_and_the_json_list_cases_in_one_order(tmp_path):
+def test_the_table_and_the_json_list_cases_in_one_order(
+    tmp_path: Path,
+) -> None:
     """Pins the two forms of one dump to one case order; the reader sets it."""
     first = _small_ledger()
     second = _small_ledger()
@@ -389,7 +406,9 @@ def test_the_table_and_the_json_list_cases_in_one_order(tmp_path):
     assert headings == list(data["histories"])
 
 
-def test_a_row_that_names_its_case_is_listed_only_in_that_case(tmp_path):
+def test_a_row_that_names_its_case_is_listed_only_in_that_case(
+    tmp_path: Path,
+) -> None:
     path = _write(_small_ledger(), tmp_path / "ledger.jsonl")
     with path.open("a", encoding="utf-8") as fh:
         fh.write(json.dumps({"context": CASE, "foo": 1}) + "\n")
@@ -412,7 +431,9 @@ def test_a_row_that_names_its_case_is_listed_only_in_that_case(tmp_path):
     ]
 
 
-def test_a_named_cases_own_rows_are_not_listed_as_in_no_case(tmp_path):
+def test_a_named_cases_own_rows_are_not_listed_as_in_no_case(
+    tmp_path: Path,
+) -> None:
     path = _write(_small_ledger(), tmp_path / "ledger.jsonl")
     with path.open("a", encoding="utf-8") as fh:
         fh.write(json.dumps({"context": CASE, "foo": 1}) + "\n")
@@ -433,7 +454,9 @@ def test_a_named_cases_own_rows_are_not_listed_as_in_no_case(tmp_path):
         ("`x", "## Case `` `x ``"),
     ],
 )
-def test_a_case_id_heading_stays_one_code_span_on_one_line(case_id, heading):
+def test_a_case_id_heading_stays_one_code_span_on_one_line(
+    case_id: str, heading: str
+) -> None:
     history = CaseEventHistory(
         case_id=case_id,
         source=LedgerSource.COMPLETE_COPY,

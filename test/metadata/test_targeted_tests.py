@@ -9,9 +9,12 @@ import json
 import shlex
 import subprocess
 import sys
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 import pytest
+from _pytest.monkeypatch import MonkeyPatch
 
 from test.support.git_repo import git, init_git_repo
 from vultron.metadata.planning import targeted_tests
@@ -35,6 +38,7 @@ from vultron.metadata.specs.backstop import (
     index_test_file,
     module_name,
 )
+from vultron.metadata.specs.backstop._model import TestFile
 
 #: What every printed gate command starts with: the lock, then the ceiling.
 _GATE_PREFIX = under_heavy_lock(GATE_CEILING)
@@ -49,7 +53,7 @@ def other_fn():
 """
 
 
-def _index(files: dict[str, str]):
+def _index(files: dict[str, str]) -> dict[Any, Any]:
     index = {}
     for path, source in files.items():
         indexed = index_test_file(path, source)
@@ -79,7 +83,7 @@ TESTS = _index(
 )
 
 
-def _helpers(files: dict[str, str]):
+def _helpers(files: dict[str, str]) -> dict[str, Any]:
     """Index test-side modules by dotted name, as :func:`build_index` does."""
     return {module_name(p): t for p, t in _index(files).items()}
 
@@ -94,8 +98,12 @@ def _change(
 
 
 def _select(
-    paths, changes, tests=TESTS, exists=lambda p: True, old_source=None
-):
+    paths: list[str],
+    changes: list[FileChange] | list[Any],
+    tests: dict[Any, Any] | dict[str, TestFile] = TESTS,
+    exists: Callable[[Any], bool] = lambda p: True,
+    old_source: dict[str, str] | None = None,
+) -> Selection:
     history = old_source or {}
     return select_tests(paths, changes, tests, exists, history.get)
 
@@ -106,7 +114,7 @@ def _select(
 
 
 @pytest.mark.spec("PAD-18-002")
-def test_selects_importers_and_mirror():
+def test_selects_importers_and_mirror() -> None:
     selection = _select(["vultron/a/mod.py"], [_change()])
     assert selection.tests == [
         "test/a/test_mod.py",
@@ -122,21 +130,21 @@ def test_selects_importers_and_mirror():
 
 
 @pytest.mark.spec("PAD-18-002")
-def test_importer_of_an_unchanged_symbol_is_not_selected():
+def test_importer_of_an_unchanged_symbol_is_not_selected() -> None:
     selection = _select(["vultron/a/mod.py"], [_change()])
     assert "test/x/test_uses_other.py" not in selection.tests
     assert "test/x/test_unrelated.py" not in selection.tests
 
 
 @pytest.mark.spec("PAD-18-002")
-def test_mirror_test_selected_even_when_it_imports_nothing_changed():
+def test_mirror_test_selected_even_when_it_imports_nothing_changed() -> None:
     tests = _index({"test/a/test_mod.py": "import ast\n"})
     selection = _select(["vultron/a/mod.py"], [_change()], tests)
     assert selection.tests == ["test/a/test_mod.py"]
 
 
 @pytest.mark.spec("PAD-18-002")
-def test_set_has_no_duplicates():
+def test_set_has_no_duplicates() -> None:
     """The mirror test also imports the changed symbol; listed once."""
     test_change = _change(
         path="test/a/test_mod.py", source="", lines=frozenset({1})
@@ -167,7 +175,9 @@ WHOLE_REPO_RULE_DIRS = ("test/architecture/", "test/metadata/")
     ],
     ids=["source-change", "docs-only", "shared-config"],
 )
-def test_no_directory_is_selected_whole(paths, changes):
+def test_no_directory_is_selected_whole(
+    paths: list[str], changes: list[FileChange]
+) -> None:
     """The local set is the change's own tests; CI runs every directory.
 
     `test/architecture/` and `test/metadata/` hold whole-repo rules that read
@@ -185,8 +195,8 @@ def test_no_directory_is_selected_whole(paths, changes):
 @pytest.mark.spec("PAD-18-002")
 @pytest.mark.parametrize("directory", WHOLE_REPO_RULE_DIRS)
 def test_a_changed_test_file_under_a_whole_repo_rule_dir_is_selected(
-    directory,
-):
+    directory: str,
+) -> None:
     """A changed test file there is selected like any changed test file."""
     change = _change(
         path=f"{directory}test_rule.py", source="", lines=frozenset({1})
@@ -197,7 +207,7 @@ def test_a_changed_test_file_under_a_whole_repo_rule_dir_is_selected(
 
 
 @pytest.mark.spec("PAD-18-002")
-def test_changed_test_file_alone_is_selected():
+def test_changed_test_file_alone_is_selected() -> None:
     change = _change(
         path="test/x/test_unrelated.py", source="", lines=frozenset({1})
     )
@@ -207,7 +217,7 @@ def test_changed_test_file_alone_is_selected():
 
 
 @pytest.mark.spec("PAD-18-002")
-def test_deleted_test_file_is_not_selected():
+def test_deleted_test_file_is_not_selected() -> None:
     change = _change(path="test/x/test_gone.py", source="", lines=None)
     selection = _select([change.path], [change], exists=lambda p: False)
     assert selection.tests == []
@@ -215,7 +225,7 @@ def test_deleted_test_file_is_not_selected():
 
 
 @pytest.mark.spec("PAD-18-002")
-def test_non_python_only_diff_selects_no_test():
+def test_non_python_only_diff_selects_no_test() -> None:
     selection = _select(
         ["docs/index.md", "specs/x.yaml", "test/AGENTS.md"], []
     )
@@ -224,7 +234,7 @@ def test_non_python_only_diff_selects_no_test():
 
 
 @pytest.mark.spec("PAD-18-002")
-def test_deleted_module_selects_its_importers_and_mirror():
+def test_deleted_module_selects_its_importers_and_mirror() -> None:
     """A deleted module carries its old source and changes every symbol."""
     gone = _change(lines=None)
     selection = _select([gone.path], [gone])
@@ -234,7 +244,7 @@ def test_deleted_module_selects_its_importers_and_mirror():
 
 
 @pytest.mark.spec("PAD-18-002")
-def test_unparseable_module_selects_every_importer():
+def test_unparseable_module_selects_every_importer() -> None:
     broken = _change(source="def broken(:\n", lines=frozenset({1}))
     selection = _select([broken.path], [broken])
     assert "test/x/test_uses_other.py" in selection.tests
@@ -242,7 +252,7 @@ def test_unparseable_module_selects_every_importer():
 
 
 @pytest.mark.spec("PAD-18-002")
-def test_unparseable_module_reaches_reexport_importers():
+def test_unparseable_module_reaches_reexport_importers() -> None:
     broken = _change(source="def broken(:\n", lines=frozenset({1}))
     assert "test/x/test_reexport.py" in _select([broken.path], [broken]).tests
 
@@ -263,7 +273,7 @@ def other_fn():
 
 
 @pytest.mark.spec("PAD-18-002")
-def test_import_line_change_selects_every_importer():
+def test_import_line_change_selects_every_importer() -> None:
     """A broken import fails every importer, not just one name's."""
     change = _change(source=MODULE_WITH_IMPORTS, lines=frozenset({3}))
     selection = _select([change.path], [change])
@@ -273,7 +283,7 @@ def test_import_line_change_selects_every_importer():
 
 
 @pytest.mark.spec("PAD-18-002")
-def test_docstring_change_is_not_a_module_level_change():
+def test_docstring_change_is_not_a_module_level_change() -> None:
     change = _change(source=MODULE_WITH_IMPORTS, lines=frozenset({1}))
     assert (
         "test/x/test_uses_other.py"
@@ -282,7 +292,7 @@ def test_docstring_change_is_not_a_module_level_change():
 
 
 @pytest.mark.spec("PAD-18-002")
-def test_reexport_change_in_package_init_selects_its_importers():
+def test_reexport_change_in_package_init_selects_its_importers() -> None:
     tests = _index({"test/x/test_bar.py": "from vultron.a import bar\n"})
     change = _change(
         path="vultron/a/__init__.py",
@@ -294,7 +304,7 @@ def test_reexport_change_in_package_init_selects_its_importers():
 
 
 @pytest.mark.spec("PAD-18-002")
-def test_plain_import_beside_a_from_import_still_selects():
+def test_plain_import_beside_a_from_import_still_selects() -> None:
     """``import vultron.a.mod`` reaches every symbol by attribute access."""
     selection = _select(["vultron/a/mod.py"], [_change()])
     assert "test/x/test_plain_and_from.py" in selection.tests
@@ -307,7 +317,7 @@ def other_fn():
 
 
 @pytest.mark.spec("PAD-18-002")
-def test_deleted_function_selects_its_importers():
+def test_deleted_function_selects_its_importers() -> None:
     """A pure-deletion hunk marks only the line it followed (here line 1)."""
     change = _change(source=DELETED_FN, lines=frozenset({1}))
     selection = _select(
@@ -317,7 +327,7 @@ def test_deleted_function_selects_its_importers():
 
 
 @pytest.mark.spec("PAD-18-002")
-def test_renamed_function_selects_importers_of_the_old_name():
+def test_renamed_function_selects_importers_of_the_old_name() -> None:
     renamed = SOURCE.replace("def changed_fn", "def fresh_fn")
     change = _change(source=renamed, lines=frozenset({1}))
     selection = _select(
@@ -327,7 +337,7 @@ def test_renamed_function_selects_importers_of_the_old_name():
 
 
 @pytest.mark.spec("PAD-18-002")
-def test_removed_reexport_selects_its_importers():
+def test_removed_reexport_selects_its_importers() -> None:
     tests = _index({"test/x/test_bar.py": "from vultron.a import bar\n"})
     old = '"""Package."""\nfrom vultron.a.mod import changed_fn as bar\n'
     change = _change(
@@ -342,7 +352,7 @@ def test_removed_reexport_selects_its_importers():
 
 
 @pytest.mark.spec("PAD-18-002")
-def test_unchanged_history_adds_nothing():
+def test_unchanged_history_adds_nothing() -> None:
     """The old-side comparison widens only by what actually differs."""
     selection = _select(
         ["vultron/a/mod.py"],
@@ -353,7 +363,7 @@ def test_unchanged_history_adds_nothing():
 
 
 @pytest.mark.spec("PAD-18-002")
-def test_package_init_change_selects_submodule_importers():
+def test_package_init_change_selects_submodule_importers() -> None:
     """Importing ``vultron.a.mod.sub`` runs ``vultron/a/mod/__init__.py``."""
     tests = _index(
         {
@@ -375,7 +385,7 @@ def test_package_init_change_selects_submodule_importers():
 
 
 @pytest.mark.spec("PAD-18-002")
-def test_changed_test_module_selects_the_tests_importing_it():
+def test_changed_test_module_selects_the_tests_importing_it() -> None:
     tests = _index(
         {
             "test/x/test_base.py": "import ast\n",
@@ -391,7 +401,7 @@ def test_changed_test_module_selects_the_tests_importing_it():
 
 
 @pytest.mark.spec("PAD-18-002")
-def test_architecture_helper_selects_importers_outside_the_directory():
+def test_architecture_helper_selects_importers_outside_the_directory() -> None:
     tests = _index(
         {"test/y/test_corpus_user.py": "import test.architecture._corpus\n"}
     )
@@ -405,7 +415,7 @@ def test_architecture_helper_selects_importers_outside_the_directory():
 
 
 @pytest.mark.spec("PAD-18-002")
-def test_widened_index_follows_helpers_transitively():
+def test_widened_index_follows_helpers_transitively() -> None:
     """A test reaching ``vultron`` only through helpers is still selected."""
     tests = _index(
         {"test/x/test_via.py": "from test.support.outer import f\n"}
@@ -423,7 +433,7 @@ def test_widened_index_follows_helpers_transitively():
 
 
 @pytest.mark.spec("PAD-18-002")
-def test_widen_index_survives_an_import_cycle():
+def test_widen_index_survives_an_import_cycle() -> None:
     tests = _index({"test/x/test_c.py": "import test.support.a\n"})
     helpers = _helpers(
         {
@@ -438,7 +448,7 @@ def test_widen_index_survives_an_import_cycle():
 
 
 @pytest.mark.spec("PAD-18-002")
-def test_build_index_reads_helpers_from_disk(tmp_path):
+def test_build_index_reads_helpers_from_disk(tmp_path: Path) -> None:
     (tmp_path / "test" / "support").mkdir(parents=True)
     (tmp_path / "test" / "support" / "ledger.py").write_text(
         "from vultron.a.mod import changed_fn\n"
@@ -453,7 +463,7 @@ def test_build_index_reads_helpers_from_disk(tmp_path):
 
 
 @pytest.mark.spec("PAD-18-002")
-def test_hub_threshold_does_not_demote_importers():
+def test_hub_threshold_does_not_demote_importers() -> None:
     """Selection needs every importer; spec-backstop's hub cut is precision."""
     count = HUB_THRESHOLD + 5
     tests = _index(
@@ -467,7 +477,7 @@ def test_hub_threshold_does_not_demote_importers():
 
 
 @pytest.mark.spec("PAD-18-002")
-def test_module_nothing_tests_is_unmapped():
+def test_module_nothing_tests_is_unmapped() -> None:
     change = _change(path="vultron/z.py", lines=None)
     selection = _select([change.path], [change], tests={})
     assert selection.tests == []
@@ -575,7 +585,9 @@ def test_the_selection_shape_list_is_not_empty() -> None:
     [s for _, s in _SELECTION_SHAPES],
     ids=[name for name, _ in _SELECTION_SHAPES],
 )
-def test_pytest_argv_enables_the_integration_marker(selection):
+def test_pytest_argv_enables_the_integration_marker(
+    selection: Selection,
+) -> None:
     argv = pytest_argv(selection)
     prefix = len(_GATE_PREFIX)
     assert argv[prefix : prefix + 3] == ["uv", "run", "pytest"]
@@ -585,7 +597,7 @@ def test_pytest_argv_enables_the_integration_marker(selection):
 
 
 @pytest.mark.spec("PAD-18-003")
-def test_an_empty_selection_has_no_gate_command():
+def test_an_empty_selection_has_no_gate_command() -> None:
     """A path-free command runs the whole suite, so there is no command.
 
     :func:`gate_argv` meets the empty selection a diff that maps to no test
@@ -616,7 +628,7 @@ def test_a_rendering_that_prints_no_command_does_not_derive_one(
 
 
 @pytest.mark.spec("PAD-18-002", "PAD-18-003")
-def test_an_empty_selection_gates_with_a_command_that_runs_no_test():
+def test_an_empty_selection_gates_with_a_command_that_runs_no_test() -> None:
     """No test maps to the diff: the gate runs nothing, never the suite."""
     argv = gate_argv(Selection())
     assert argv == list(NO_TEST_GATE)
@@ -624,14 +636,14 @@ def test_an_empty_selection_gates_with_a_command_that_runs_no_test():
 
 
 @pytest.mark.spec("PAD-18-002")
-def test_a_non_empty_selection_gates_with_its_pytest_command():
+def test_a_non_empty_selection_gates_with_its_pytest_command() -> None:
     """The control: a selection naming a test gets the pytest command."""
     selection = Selection(tests=["test/a/test_mod.py"])
     assert gate_argv(selection) == pytest_argv(selection)
 
 
 @pytest.mark.spec("PAD-18-002", "PAD-18-003")
-def test_the_renderings_that_print_a_command_print_the_no_test_one():
+def test_the_renderings_that_print_a_command_print_the_no_test_one() -> None:
     """`--pytest` and `--json` print :data:`NO_TEST_GATE` for an empty set."""
     pytest_args = argparse.Namespace(json=False, pytest=True)
     json_args = argparse.Namespace(json=True, pytest=False)
@@ -644,7 +656,9 @@ def test_the_renderings_that_print_a_command_print_the_no_test_one():
 
 @pytest.mark.spec("PAD-18-012")
 @pytest.mark.parametrize(("path", "reason"), SHARED_INFRASTRUCTURE_PATHS)
-def test_shared_infrastructure_is_reported_with_its_reason(path, reason):
+def test_shared_infrastructure_is_reported_with_its_reason(
+    path: str, reason: str
+) -> None:
     """Each arm of the classifier answers with its own reason."""
     found = shared_infrastructure(path)
     assert found is not None, path
@@ -653,7 +667,9 @@ def test_shared_infrastructure_is_reported_with_its_reason(path, reason):
 
 @pytest.mark.spec("PAD-18-003", "PAD-18-012")
 @pytest.mark.parametrize("path", [p for p, _ in SHARED_INFRASTRUCTURE_PATHS])
-def test_shared_infrastructure_still_gets_the_selectable_set(path):
+def test_shared_infrastructure_still_gets_the_selectable_set(
+    path: str,
+) -> None:
     """It reports the path and runs what it can select, never the suite."""
     selection = _select(["vultron/a/mod.py", path], [_change()])
     assert [u.path for u in selection.unbounded] == [path]
@@ -664,7 +680,7 @@ def test_shared_infrastructure_still_gets_the_selectable_set(path):
 
 @pytest.mark.spec("PAD-18-003")
 @pytest.mark.parametrize("path", [p for p, _ in SHARED_INFRASTRUCTURE_PATHS])
-def test_no_path_makes_the_gate_command_run_the_whole_suite(path):
+def test_no_path_makes_the_gate_command_run_the_whole_suite(path: str) -> None:
     """The command always carries paths, so it never means `-m "" ` alone."""
     selection = _select(["vultron/a/mod.py", path], [_change()])
     argv = pytest_argv(selection)
@@ -674,14 +690,14 @@ def test_no_path_makes_the_gate_command_run_the_whole_suite(path):
 
 @pytest.mark.spec("PAD-18-012")
 @pytest.mark.parametrize("path", INTEGRATION_BEARING_PATHS)
-def test_integration_bearing_path_is_gated_by_its_importers(path):
+def test_integration_bearing_path_is_gated_by_its_importers(path: str) -> None:
     """ADR-0143: the layer's importers gate it; CI runs the rest."""
     selection = _select(["vultron/a/mod.py", path], [_change()])
     assert "test/x/test_uses_changed.py" in selection.tests
 
 
 @pytest.mark.spec("PAD-18-012")
-def test_integration_bearing_change_selects_its_importers():
+def test_integration_bearing_change_selects_its_importers() -> None:
     path = "vultron/core/behaviors/a/mod.py"
     tests = _index(
         {
@@ -706,7 +722,9 @@ def test_integration_bearing_change_selects_its_importers():
         "test/metadata/conftest.py",
     ],
 )
-def test_support_file_under_a_whole_repo_rule_dir_is_reported(path):
+def test_support_file_under_a_whole_repo_rule_dir_is_reported(
+    path: str,
+) -> None:
     """No directory is selected whole, so none bounds its own support files.
 
     Before #6852 these were exempt, because their directory always ran. Now
@@ -734,13 +752,15 @@ def test_support_file_under_a_whole_repo_rule_dir_is_reported(path):
         "specs/parallel-development.yaml",
     ],
 )
-def test_ordinary_paths_are_not_shared_infrastructure(path):
+def test_ordinary_paths_are_not_shared_infrastructure(path: str) -> None:
     assert shared_infrastructure(path) is None
 
 
 @pytest.mark.spec("TB-14-005")
 @pytest.mark.parametrize("changed", [["vultron/a/mod.py"], ["uv.lock"]])
-def test_pytest_argv_runs_under_the_wall_clock_ceiling(changed):
+def test_pytest_argv_runs_under_the_wall_clock_ceiling(
+    changed: list[str],
+) -> None:
     """A hung gate run ends with ``timeout``'s 124, not never (#4809).
 
     The heavy-check slot wrapper comes first, so a run waiting behind another
@@ -757,7 +777,9 @@ def test_pytest_argv_runs_under_the_wall_clock_ceiling(changed):
 
 @pytest.mark.spec("PAD-18-015")
 @pytest.mark.parametrize("path", [p for p, _ in SHARED_INFRASTRUCTURE_PATHS])
-def test_conflict_gate_runs_no_suite_for_shared_infrastructure(path):
+def test_conflict_gate_runs_no_suite_for_shared_infrastructure(
+    path: str,
+) -> None:
     """A conflicted shared file is reported; the gate stays a file list."""
     selection = select_tests([path], [], TESTS, lambda p: True)
     assert [u.path for u in selection.unbounded] == [path]
@@ -766,7 +788,7 @@ def test_conflict_gate_runs_no_suite_for_shared_infrastructure(path):
 
 
 @pytest.mark.spec("PAD-18-015")
-def test_conflict_gate_selects_importers_of_an_integration_path():
+def test_conflict_gate_selects_importers_of_an_integration_path() -> None:
     path = "vultron/adapters/a/mod.py"
     tests = _index(
         {
@@ -789,7 +811,7 @@ def test_conflict_gate_selects_importers_of_an_integration_path():
 
 
 @pytest.mark.spec("PAD-18-009", "PAD-18-019")
-def test_overlap_is_the_intersection():
+def test_overlap_is_the_intersection() -> None:
     assert overlap(["a", "b", "c"], ["c", "d", "a"]) == ["a", "c"]
     assert overlap(["a"], ["b"]) == []
 
@@ -800,7 +822,7 @@ def test_overlap_is_the_intersection():
 
 
 @pytest.fixture
-def git_repo(tmp_path, monkeypatch):
+def git_repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     (tmp_path / "pyproject.toml").write_text("[project]\nname='x'\n")
     (tmp_path / "vultron" / "a").mkdir(parents=True)
     (tmp_path / "vultron" / "a" / "mod.py").write_text(SOURCE)
@@ -820,7 +842,7 @@ def git_repo(tmp_path, monkeypatch):
     return tmp_path
 
 
-def _main(monkeypatch, *argv: str) -> int:
+def _main(monkeypatch: MonkeyPatch, *argv: str) -> int:
     monkeypatch.setattr(sys, "argv", ["targeted-tests", *argv])
     return targeted_tests.main()
 
@@ -830,7 +852,11 @@ def _edit(path: Path, old: str, new: str) -> None:
 
 
 @pytest.mark.spec("PAD-18-002")
-def test_cli_lists_targeted_set(git_repo, monkeypatch, capsys):
+def test_cli_lists_targeted_set(
+    git_repo: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
     _edit(git_repo / "vultron" / "a" / "mod.py", "return 1", "return 3")
     assert _main(monkeypatch, "--base", "main") == 0
     out = capsys.readouterr().out.splitlines()
@@ -839,8 +865,10 @@ def test_cli_lists_targeted_set(git_repo, monkeypatch, capsys):
 
 @pytest.mark.spec("PAD-18-002", "PAD-18-003")
 def test_cli_an_empty_selection_prints_a_command_that_runs_no_test(
-    git_repo, monkeypatch, capsys
-):
+    git_repo: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
     """The printed command is what the gate one-liner evals: it exits 0."""
     (git_repo / "docs" / "index.md").write_text("# y\n")
     assert _main(monkeypatch, "--base", "main", "--pytest") == 0
@@ -855,8 +883,10 @@ def test_cli_an_empty_selection_prints_a_command_that_runs_no_test(
 
 @pytest.mark.spec("PAD-18-013")
 def test_cli_add_turns_an_empty_selection_into_a_pytest_gate(
-    git_repo, monkeypatch, capsys
-):
+    git_repo: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
     """A CI failure's file joins the set before the command is printed.
 
     Appended to the printed command instead, it would follow the `echo` of
@@ -876,7 +906,11 @@ def test_cli_add_turns_an_empty_selection_into_a_pytest_gate(
 
 
 @pytest.mark.spec("PAD-18-013")
-def test_cli_add_reaches_both_json_keys(git_repo, monkeypatch, capsys):
+def test_cli_add_reaches_both_json_keys(
+    git_repo: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
     (git_repo / "docs" / "index.md").write_text("# y\n")
     added = "test/a/test_other.py"
     assert _main(monkeypatch, "--base", "main", "--json", "--add", added) == 0
@@ -887,7 +921,11 @@ def test_cli_add_reaches_both_json_keys(git_repo, monkeypatch, capsys):
 
 
 @pytest.mark.spec("PAD-18-013", "PAD-18-015")
-def test_cli_add_joins_a_paths_gate(git_repo, monkeypatch, capsys):
+def test_cli_add_joins_a_paths_gate(
+    git_repo: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
     added = "test/a/test_other.py"
     assert _main(monkeypatch, "--paths", "docs/index.md", "--add", added) == 0
     assert capsys.readouterr().out.splitlines() == [added]
@@ -895,8 +933,10 @@ def test_cli_add_joins_a_paths_gate(git_repo, monkeypatch, capsys):
 
 @pytest.mark.spec("PAD-18-013")
 def test_cli_add_given_one_file_twice_lists_it_once(
-    git_repo, monkeypatch, capsys
-):
+    git_repo: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
     (git_repo / "docs" / "index.md").write_text("# y\n")
     added = "test/a/test_other.py"
     assert _main(monkeypatch, "--base", "main", "--add", added, added) == 0
@@ -905,8 +945,10 @@ def test_cli_add_given_one_file_twice_lists_it_once(
 
 @pytest.mark.spec("PAD-18-013")
 def test_cli_add_does_not_repeat_a_selected_file(
-    git_repo, monkeypatch, capsys
-):
+    git_repo: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
     _edit(git_repo / "vultron" / "a" / "mod.py", "return 1", "return 3")
     assert (
         _main(monkeypatch, "--base", "main", "--add", "test/a/test_mod.py")
@@ -916,14 +958,20 @@ def test_cli_add_does_not_repeat_a_selected_file(
 
 
 @pytest.mark.spec("PAD-18-013")
-def test_cli_add_with_overlap_is_a_usage_error(git_repo, monkeypatch):
+def test_cli_add_with_overlap_is_a_usage_error(
+    git_repo: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     with pytest.raises(SystemExit) as exc:
         _main(monkeypatch, "--overlap", "--add", "test/a/test_mod.py")
     assert exc.value.code == 2
 
 
 @pytest.mark.spec("PAD-18-002")
-def test_cli_non_python_diff_names_unmapped(git_repo, monkeypatch, capsys):
+def test_cli_non_python_diff_names_unmapped(
+    git_repo: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
     (git_repo / "docs" / "index.md").write_text("# y\n")
     assert _main(monkeypatch, "--base", "main") == 0
     captured = capsys.readouterr()
@@ -932,7 +980,11 @@ def test_cli_non_python_diff_names_unmapped(git_repo, monkeypatch, capsys):
 
 
 @pytest.mark.spec("PAD-18-002")
-def test_cli_deleted_module(git_repo, monkeypatch, capsys):
+def test_cli_deleted_module(
+    git_repo: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
     git(git_repo, "rm", "-q", "vultron/a/mod.py")
     git(git_repo, "commit", "-q", "-m", "delete")
     assert _main(monkeypatch, "--base", "main") == 0
@@ -944,7 +996,11 @@ def test_cli_deleted_module(git_repo, monkeypatch, capsys):
 
 
 @pytest.mark.spec("PAD-18-002")
-def test_cli_changed_test_file_only(git_repo, monkeypatch, capsys):
+def test_cli_changed_test_file_only(
+    git_repo: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
     _edit(git_repo / "test" / "a" / "test_other.py", "other_fn", "other_fn\n")
     assert _main(monkeypatch, "--base", "main") == 0
     out = capsys.readouterr().out.splitlines()
@@ -953,8 +1009,10 @@ def test_cli_changed_test_file_only(git_repo, monkeypatch, capsys):
 
 @pytest.mark.spec("PAD-18-002")
 def test_cli_deleted_function_selects_its_importers(
-    git_repo, monkeypatch, capsys
-):
+    git_repo: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
     """Read from the merge base: the diff alone names no changed symbol."""
     _edit(
         git_repo / "vultron" / "a" / "mod.py",
@@ -972,7 +1030,11 @@ def test_cli_deleted_function_selects_its_importers(
 
 
 @pytest.mark.spec("PAD-18-002")
-def test_cli_untracked_module_and_test_count(git_repo, monkeypatch, capsys):
+def test_cli_untracked_module_and_test_count(
+    git_repo: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
     (git_repo / "vultron" / "a" / "fresh.py").write_text("def f(): pass\n")
     (git_repo / "test" / "a" / "test_fresh.py").write_text(
         "from vultron.a.fresh import f\n"
@@ -984,8 +1046,10 @@ def test_cli_untracked_module_and_test_count(git_repo, monkeypatch, capsys):
 
 @pytest.mark.spec("PAD-18-002")
 def test_cli_renamed_module_selects_importers_of_the_old_path(
-    git_repo, monkeypatch, capsys
-):
+    git_repo: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
     git(git_repo, "mv", "vultron/a/mod.py", "vultron/a/renamed.py")
     git(git_repo, "commit", "-q", "-m", "rename")
     assert _main(monkeypatch, "--base", "main", "--json") == 0
@@ -998,7 +1062,11 @@ def test_cli_renamed_module_selects_importers_of_the_old_path(
 
 
 @pytest.mark.spec("PAD-18-002")
-def test_cli_pytest_line_is_runnable(git_repo, monkeypatch, capsys):
+def test_cli_pytest_line_is_runnable(
+    git_repo: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
     _edit(git_repo / "vultron" / "a" / "mod.py", "return 1", "return 3")
     assert _main(monkeypatch, "--base", "main", "--pytest") == 0
     argv = shlex.split(capsys.readouterr().out)
@@ -1008,8 +1076,10 @@ def test_cli_pytest_line_is_runnable(git_repo, monkeypatch, capsys):
 
 @pytest.mark.spec("PAD-18-003", "PAD-18-012")
 def test_cli_prints_the_selectable_set_for_shared_infrastructure(
-    git_repo, monkeypatch, capsys
-):
+    git_repo: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
     """A `conftest.py` change prints a file list, never the word `full`."""
     (git_repo / "test" / "conftest.py").write_text("import pytest\n")
     assert _main(monkeypatch, "--base", "main") == 0
@@ -1019,7 +1089,11 @@ def test_cli_prints_the_selectable_set_for_shared_infrastructure(
 
 
 @pytest.mark.spec("PAD-18-003", "PAD-18-012")
-def test_cli_gate_is_keyed_on_the_branch_diff(git_repo, monkeypatch, capsys):
+def test_cli_gate_is_keyed_on_the_branch_diff(
+    git_repo: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
     """A fix commit on top of a conftest.py change is gated by both."""
     (git_repo / "test" / "conftest.py").write_text("import pytest\n")
     git(git_repo, "add", ".")
@@ -1035,8 +1109,10 @@ def test_cli_gate_is_keyed_on_the_branch_diff(git_repo, monkeypatch, capsys):
 
 @pytest.mark.spec("PAD-18-003", "PAD-18-012")
 def test_cli_pytest_for_shared_config_alone_runs_no_test(
-    git_repo, monkeypatch, capsys
-):
+    git_repo: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
     """`pyproject.toml` alone selects no test, and never the whole suite."""
     _edit(git_repo / "pyproject.toml", "name='x'", "name='y'")
     assert _main(monkeypatch, "--base", "main", "--pytest") == 0
@@ -1046,7 +1122,11 @@ def test_cli_pytest_for_shared_config_alone_runs_no_test(
 
 
 @pytest.mark.spec("PAD-18-009", "PAD-18-019")
-def test_cli_overlap_exits_1_on_shared_file(git_repo, monkeypatch, capsys):
+def test_cli_overlap_exits_1_on_shared_file(
+    git_repo: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
     _edit(git_repo / "vultron" / "a" / "mod.py", "return 1", "return 3")
     git(git_repo, "commit", "-q", "-am", "branch edit")
     git(git_repo, "checkout", "-q", "main")
@@ -1061,7 +1141,11 @@ def test_cli_overlap_exits_1_on_shared_file(git_repo, monkeypatch, capsys):
 
 
 @pytest.mark.spec("PAD-18-009", "PAD-18-019")
-def test_cli_overlap_exits_0_when_disjoint(git_repo, monkeypatch, capsys):
+def test_cli_overlap_exits_0_when_disjoint(
+    git_repo: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
     _edit(git_repo / "vultron" / "a" / "mod.py", "return 1", "return 3")
     git(git_repo, "commit", "-q", "-am", "branch edit")
     git(git_repo, "checkout", "-q", "main")
@@ -1075,13 +1159,19 @@ def test_cli_overlap_exits_0_when_disjoint(git_repo, monkeypatch, capsys):
 
 
 @pytest.mark.spec("PAD-18-002")
-def test_cli_bad_base_exits_2(git_repo, monkeypatch, capsys):
+def test_cli_bad_base_exits_2(
+    git_repo: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
     assert _main(monkeypatch, "--base", "no-such-ref") == 2
     assert "no-such-ref" in capsys.readouterr().err
 
 
 @pytest.mark.spec("PAD-18-009", "PAD-18-019")
-def test_cli_pytest_with_overlap_is_a_usage_error(git_repo, monkeypatch):
+def test_cli_pytest_with_overlap_is_a_usage_error(
+    git_repo: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     with pytest.raises(SystemExit) as exc:
         _main(monkeypatch, "--overlap", "--pytest")
     assert exc.value.code == 2
@@ -1089,8 +1179,10 @@ def test_cli_pytest_with_overlap_is_a_usage_error(git_repo, monkeypatch):
 
 @pytest.mark.spec("PAD-18-015")
 def test_cli_paths_selects_every_importer_of_a_conflicted_file(
-    git_repo, monkeypatch, capsys
-):
+    git_repo: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
     """A conflicted file counts as wholly changed: both sides edited it."""
     assert _main(monkeypatch, "--paths", "vultron/a/mod.py") == 0
     out = capsys.readouterr().out.splitlines()
@@ -1101,7 +1193,11 @@ def test_cli_paths_selects_every_importer_of_a_conflicted_file(
 
 
 @pytest.mark.spec("PAD-18-015")
-def test_cli_paths_ignores_the_branch_diff(git_repo, monkeypatch, capsys):
+def test_cli_paths_ignores_the_branch_diff(
+    git_repo: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
     """Only the named files count, not the rest of the branch."""
     (git_repo / "test" / "conftest.py").write_text("import pytest\n")
     assert _main(monkeypatch, "--paths", "docs/index.md") == 0
@@ -1112,8 +1208,10 @@ def test_cli_paths_ignores_the_branch_diff(git_repo, monkeypatch, capsys):
 
 @pytest.mark.spec("PAD-18-015")
 def test_cli_paths_runs_no_suite_for_shared_configuration(
-    git_repo, monkeypatch, capsys
-):
+    git_repo: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
     """A conflicted `pyproject.toml` alone selects no test, never the suite."""
     assert _main(monkeypatch, "--paths", "pyproject.toml", "--pytest") == 0
     captured = capsys.readouterr()
@@ -1123,8 +1221,10 @@ def test_cli_paths_runs_no_suite_for_shared_configuration(
 
 @pytest.mark.spec("PAD-18-015")
 def test_cli_paths_gates_an_integration_path_by_its_importers(
-    git_repo, monkeypatch, capsys
-):
+    git_repo: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
     adapter = git_repo / "vultron" / "adapters"
     adapter.mkdir()
     (adapter / "port.py").write_text("def f():\n    return 1\n")
@@ -1143,8 +1243,11 @@ def test_cli_paths_gates_an_integration_path_by_its_importers(
 
 @pytest.mark.spec("PAD-18-015")
 def test_cli_paths_outside_the_repository_exits_2(
-    git_repo, tmp_path_factory, monkeypatch, capsys
-):
+    git_repo: Path,
+    tmp_path_factory: pytest.TempPathFactory,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
     outside = tmp_path_factory.mktemp("elsewhere") / "x.py"
     outside.write_text("x = 1\n")
     assert _main(monkeypatch, "--paths", str(outside)) == 2
@@ -1152,7 +1255,9 @@ def test_cli_paths_outside_the_repository_exits_2(
 
 
 @pytest.mark.spec("PAD-18-015")
-def test_cli_paths_with_overlap_is_a_usage_error(git_repo, monkeypatch):
+def test_cli_paths_with_overlap_is_a_usage_error(
+    git_repo: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     with pytest.raises(SystemExit) as exc:
         _main(monkeypatch, "--overlap", "--paths", "vultron/a/mod.py")
     assert exc.value.code == 2

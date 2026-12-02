@@ -16,6 +16,7 @@
 """Tests for the Case Owner's removal and reinstatement BT leaf nodes."""
 
 from types import SimpleNamespace
+from typing import Any
 
 import pytest
 from py_trees.common import Status
@@ -23,7 +24,7 @@ from py_trees.common import Status
 from test.support.act_runner import run_tree
 from test.support.objects import make
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
-from vultron.core.behaviors.bridge import BTBridge
+from vultron.core.behaviors.bridge import BTBridge, BTExecutionResult
 from vultron.core.behaviors.case.nodes.case_participant_received import (
     NamedParticipantIsNotProtectedNode,
     RecordParticipantRemovalNode,
@@ -47,7 +48,7 @@ PARTICIPANT_ID = f"{CASE_ID}/participants/coord"
 
 
 @pytest.fixture
-def dl():
+def dl() -> SqliteDataLayer:
     return SqliteDataLayer(
         "sqlite:///:memory:",
         actor_id=ACTOR_ID,
@@ -55,12 +56,12 @@ def dl():
 
 
 @pytest.fixture
-def bridge(dl):
+def bridge(dl: SqliteDataLayer) -> BTBridge:
     return BTBridge(datalayer=dl)
 
 
 @pytest.fixture
-def case():
+def case() -> VulnerabilityCase:
     return make(
         VulnerabilityCase,
         id_=CASE_ID,
@@ -70,7 +71,7 @@ def case():
 
 
 @pytest.fixture
-def participant(case):
+def participant(case: VulnerabilityCase) -> CaseParticipant:
     return make(
         as_CaseParticipant,
         id_=PARTICIPANT_ID,
@@ -82,7 +83,9 @@ def participant(case):
 REMOVE_ID = "https://example.org/activities/remove-coord"
 
 
-def _run_move(bridge, node, case_id: str = CASE_ID, **keys):
+def _run_move(
+    bridge, node, case_id: str = CASE_ID, **keys: Any
+) -> BTExecutionResult:
     """Run *node* with the case and the named actor seeded (BTND-01-008)."""
     return run_tree(
         bridge,
@@ -97,7 +100,7 @@ def _run_move(bridge, node, case_id: str = CASE_ID, **keys):
 class TestRecordParticipantRemovalNode:
     """Removal sets the fact and keeps the record (CM-31-001, CM-31-015, ADR-0116)."""
 
-    def _run(self, bridge, case_id: str = CASE_ID):
+    def _run(self, bridge, case_id: str = CASE_ID) -> BTExecutionResult:
         # The removal fact is the received act's id, read from ``/activity``.
         return _run_move(
             bridge,
@@ -108,7 +111,11 @@ class TestRecordParticipantRemovalNode:
 
     @pytest.mark.spec("CM-31-015")
     def test_keeps_the_participant_on_the_roster(
-        self, bridge, dl, case, participant
+        self,
+        bridge: BTBridge,
+        dl: SqliteDataLayer,
+        case: VulnerabilityCase,
+        participant: CaseParticipant,
     ) -> None:
         """Inverted from the deletion pin: the record stays in the case."""
         case.add_participant(participant)
@@ -129,7 +136,11 @@ class TestRecordParticipantRemovalNode:
 
     @pytest.mark.spec("CM-19-002")
     def test_keeps_the_actor_participant_index_entry(
-        self, bridge, dl, case, participant
+        self,
+        bridge: BTBridge,
+        dl: SqliteDataLayer,
+        case: VulnerabilityCase,
+        participant: CaseParticipant,
     ) -> None:
         """Inverted from the index-clearing pin: the index entry stays."""
         case.add_participant(participant)
@@ -146,7 +157,11 @@ class TestRecordParticipantRemovalNode:
 
     @pytest.mark.spec("CM-31-001")
     def test_a_second_removal_keeps_the_first_fact(
-        self, bridge, dl, case, participant
+        self,
+        bridge: BTBridge,
+        dl: SqliteDataLayer,
+        case: VulnerabilityCase,
+        participant: CaseParticipant,
     ) -> None:
         participant.removal_activity = "https://example.org/activities/first"
         case.add_participant(participant)
@@ -162,7 +177,11 @@ class TestRecordParticipantRemovalNode:
         )
 
     def test_fails_when_participant_not_on_the_case(
-        self, bridge, dl, case, participant
+        self,
+        bridge: BTBridge,
+        dl: SqliteDataLayer,
+        case: VulnerabilityCase,
+        participant: CaseParticipant,
     ) -> None:
         """Regime 1: the guards found it, so its absence is a fault."""
         dl.create(case)
@@ -170,7 +189,9 @@ class TestRecordParticipantRemovalNode:
 
         assert self._run(bridge).status == Status.FAILURE
 
-    def test_fails_when_case_not_found(self, bridge, dl) -> None:
+    def test_fails_when_case_not_found(
+        self, bridge: BTBridge, dl: SqliteDataLayer
+    ) -> None:
         """FAILURE when case is missing from DataLayer."""
         result = self._run(bridge, case_id="https://example.org/cases/missing")
         assert result.status == Status.FAILURE
@@ -179,13 +200,17 @@ class TestRecordParticipantRemovalNode:
 class TestClearParticipantRemovalNode:
     """Reinstatement clears the removal fact and nothing else (CM-31-034)."""
 
-    def _run(self, bridge, case_id: str = CASE_ID):
+    def _run(self, bridge, case_id: str = CASE_ID) -> BTExecutionResult:
         return _run_move(bridge, ClearParticipantRemovalNode(), case_id)
 
     @pytest.mark.spec("CM-31-011")
     @pytest.mark.spec("CM-31-034")
     def test_clears_the_removal_fact(
-        self, bridge, dl, case, participant
+        self,
+        bridge: BTBridge,
+        dl: SqliteDataLayer,
+        case: VulnerabilityCase,
+        participant: CaseParticipant,
     ) -> None:
         participant.removal_activity = REMOVE_ID
         case.add_participant(participant)
@@ -204,7 +229,11 @@ class TestClearParticipantRemovalNode:
 
     @pytest.mark.spec("CM-31-011")
     def test_a_participant_that_is_not_removed_is_unchanged(
-        self, bridge, dl, case, participant
+        self,
+        bridge: BTBridge,
+        dl: SqliteDataLayer,
+        case: VulnerabilityCase,
+        participant: CaseParticipant,
     ) -> None:
         case.add_participant(participant)
         dl.create(case)
@@ -217,7 +246,11 @@ class TestClearParticipantRemovalNode:
         assert record.removal_activity is None
 
     def test_fails_when_participant_not_on_the_case(
-        self, bridge, dl, case, participant
+        self,
+        bridge: BTBridge,
+        dl: SqliteDataLayer,
+        case: VulnerabilityCase,
+        participant: CaseParticipant,
     ) -> None:
         """Regime 1: the guards found it, so its absence is a fault."""
         dl.create(case)
@@ -231,12 +264,16 @@ class TestReinstatementGuards:
     (CM-31-036)."""
 
     @staticmethod
-    def _run(bridge, node):
+    def _run(bridge, node) -> BTExecutionResult:
         return _run_move(bridge, node)
 
     @pytest.mark.spec("CM-31-036")
     def test_is_removed_guard_refuses_a_participant_that_is_not_removed(
-        self, bridge, dl, case, participant
+        self,
+        bridge: BTBridge,
+        dl: SqliteDataLayer,
+        case: VulnerabilityCase,
+        participant: CaseParticipant,
     ) -> None:
         case.add_participant(participant)
         dl.create(case)
@@ -248,7 +285,11 @@ class TestReinstatementGuards:
 
     @pytest.mark.spec("CM-31-011")
     def test_is_removed_guard_admits_a_removed_participant(
-        self, bridge, dl, case, participant
+        self,
+        bridge: BTBridge,
+        dl: SqliteDataLayer,
+        case: VulnerabilityCase,
+        participant: CaseParticipant,
     ) -> None:
         participant.removal_activity = REMOVE_ID
         case.add_participant(participant)
@@ -260,7 +301,7 @@ class TestReinstatementGuards:
 
     @pytest.mark.spec("CM-31-036")
     def test_has_joined_guard_refuses_an_invitee_that_never_joined(
-        self, bridge, dl, case
+        self, bridge: BTBridge, dl: SqliteDataLayer, case: VulnerabilityCase
     ) -> None:
         invitee = make(
             as_CaseParticipant,
@@ -279,7 +320,11 @@ class TestReinstatementGuards:
 
     @pytest.mark.spec("CM-31-036")
     def test_guard_refuses_an_actor_off_the_roster(
-        self, bridge, dl, case, participant
+        self,
+        bridge: BTBridge,
+        dl: SqliteDataLayer,
+        case: VulnerabilityCase,
+        participant: CaseParticipant,
     ) -> None:
         dl.create(case)
         dl.create(participant)
@@ -294,7 +339,12 @@ class TestReinstatementGuards:
     @pytest.mark.parametrize("move", ["removal", "reinstatement"])
     @pytest.mark.parametrize("role", ["CASE_MANAGER", "CASE_OWNER"])
     def test_protected_guard_refuses_the_manager_and_the_owner(
-        self, bridge, dl, case, move, role
+        self,
+        bridge: BTBridge,
+        dl: SqliteDataLayer,
+        case: VulnerabilityCase,
+        move: str,
+        role: str,
     ) -> None:
         from vultron.enums.roles import CVDRole
 
@@ -319,14 +369,22 @@ class TestEffectAndAnnounceFailures:
     """The effect and the shared Announce emit fail whole, sending nothing."""
 
     @staticmethod
-    def _seed(dl, case, participant):
+    def _seed(
+        dl: SqliteDataLayer,
+        case: VulnerabilityCase,
+        participant: CaseParticipant,
+    ) -> None:
         case.add_participant(participant)
         dl.create(case)
         dl.create(participant)
 
     @pytest.mark.spec("CM-31-001")
     def test_removal_with_no_received_act_fails_before_writing(
-        self, bridge, dl, case, participant
+        self,
+        bridge: BTBridge,
+        dl: SqliteDataLayer,
+        case: VulnerabilityCase,
+        participant: CaseParticipant,
     ) -> None:
         self._seed(dl, case, participant)
 
@@ -339,7 +397,10 @@ class TestEffectAndAnnounceFailures:
 
     @pytest.mark.spec("CM-31-006")
     def test_announce_with_no_received_act_sends_nothing(
-        self, dl, case, participant
+        self,
+        dl: SqliteDataLayer,
+        case: VulnerabilityCase,
+        participant: CaseParticipant,
     ) -> None:
         from vultron.adapters.driven.trigger_activity_adapter import (
             TriggerActivityAdapter,
@@ -360,7 +421,10 @@ class TestEffectAndAnnounceFailures:
 
     @pytest.mark.spec("CM-31-006")
     def test_announce_naming_no_recipient_sends_nothing(
-        self, dl, case, participant
+        self,
+        dl: SqliteDataLayer,
+        case: VulnerabilityCase,
+        participant: CaseParticipant,
     ) -> None:
         from vultron.adapters.driven.trigger_activity_adapter import (
             TriggerActivityAdapter,

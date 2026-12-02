@@ -88,17 +88,17 @@ def _registry(file_id: str, title: str, *specs: dict) -> SpecRegistry:
 
 @pytest.mark.spec("TRACE-03-001", "DF-09-009")
 class TestStoryPageCatalog:
-    def test_only_story_stems_are_stories(self, tmp_path):
+    def test_only_story_stems_are_stories(self, tmp_path: Path) -> None:
         _write_stories(tmp_path, "story_2022_001", "story_2026_010")
         (tmp_path / STORY_ROOT / "index.md").write_text("# Stories\n")
         (tmp_path / STORY_ROOT / "table.md").write_text("| a |\n")
         assert story_ids(tmp_path) == ("story_2022_001", "story_2026_010")
 
-    def test_a_missing_directory_fails(self, tmp_path):
+    def test_a_missing_directory_fails(self, tmp_path: Path) -> None:
         with pytest.raises(MetadataLoadError, match="catalog directory"):
             story_ids(tmp_path)
 
-    def test_an_empty_catalog_fails(self, tmp_path):
+    def test_an_empty_catalog_fails(self, tmp_path: Path) -> None:
         (tmp_path / STORY_ROOT).mkdir(parents=True)
         with pytest.raises(MetadataLoadError, match="DF-09-009"):
             story_ids(tmp_path)
@@ -106,7 +106,9 @@ class TestStoryPageCatalog:
 
 @pytest.mark.spec("TRACE-01-001", "TRACE-03-003")
 class TestCoverage:
-    def test_the_matrix_has_one_entry_per_story_page(self, tmp_path):
+    def test_the_matrix_has_one_entry_per_story_page(
+        self, tmp_path: Path
+    ) -> None:
         _write_stories(
             tmp_path, "story_2022_001", "story_2022_002", "story_2026_010"
         )
@@ -124,7 +126,7 @@ class TestCoverage:
         ]
 
     @pytest.mark.spec("DF-11-003", "DF-11-006")
-    def test_each_entry_links_its_story_page(self, tmp_path):
+    def test_each_entry_links_its_story_page(self, tmp_path: Path) -> None:
         """The matrix is what routes the story pages, so each entry links one."""
         _write_stories(tmp_path, "story_2022_001", "story_2022_002")
         registry = _registry(
@@ -134,7 +136,9 @@ class TestCoverage:
         assert "(story_2022_001.md)" in matrix
         assert "(story_2022_002.md)" in matrix
 
-    def test_an_entry_groups_its_citations_by_spec_file(self, tmp_path):
+    def test_an_entry_groups_its_citations_by_spec_file(
+        self, tmp_path: Path
+    ) -> None:
         _write_stories(tmp_path, "story_2022_001")
         registry = SpecRegistry(
             files=[
@@ -163,7 +167,7 @@ class TestCoverage:
         assert "| CM — Case Management | [CM-01-001]" in matrix
         assert "| EP — Embargo Policy | [EP-01-001]" in matrix
 
-    def test_a_citation_links_the_page_that_defines_its_anchor(self):
+    def test_a_citation_links_the_page_that_defines_its_anchor(self) -> None:
         """Over the live corpus: each link is the requirement's own row.
 
         A ``protocol`` requirement's row is on its Requirements Catalog page,
@@ -179,7 +183,7 @@ class TestCoverage:
         )
         assert "[TB-03-001](../specs/project.md#tb-03-001)" in matrix
 
-    def test_every_citation_is_linked(self):
+    def test_every_citation_is_linked(self) -> None:
         """No live citation renders as a bare ID with no anchor home."""
         root = repo_root()
         coverage = measure_story_coverage(root, load_registry(root / "specs"))
@@ -191,7 +195,9 @@ class TestCoverage:
         ]
         assert unlinked == []
 
-    def test_the_table_counts_citing_requirements(self, tmp_path):
+    def test_the_table_counts_citing_requirements(
+        self, tmp_path: Path
+    ) -> None:
         _write_stories(tmp_path, "story_2022_001")
         registry = _registry(
             "CM",
@@ -203,8 +209,8 @@ class TestCoverage:
         assert "| [2](traceability.md#story_2022_001) |" in table
 
     def test_a_requirement_with_no_anchor_home_renders_as_a_bare_id(
-        self, tmp_path
-    ):
+        self, tmp_path: Path
+    ) -> None:
         """A protocol requirement no catalog page places has no row to link.
 
         That is a placement fault `placement_faults` reports (DF-12-015); the
@@ -223,7 +229,7 @@ class TestCoverage:
             in render_matrix(coverage)
         )
 
-    def test_a_story_named_twice_is_counted_once(self, tmp_path):
+    def test_a_story_named_twice_is_counted_once(self, tmp_path: Path) -> None:
         """`stories:` constrains each entry's shape, not the list's uniqueness."""
         _write_stories(tmp_path, "story_2022_001")
         registry = _registry(
@@ -235,7 +241,7 @@ class TestCoverage:
         assert len(coverage.by_story["story_2022_001"]) == 1
         assert render_matrix(coverage).count("[CM-01-001](") == 1
 
-    def test_a_cited_story_with_no_page_raises(self, tmp_path):
+    def test_a_cited_story_with_no_page_raises(self, tmp_path: Path) -> None:
         _write_stories(tmp_path, "story_2022_001")
         registry = _registry(
             "CM", "Case Management", _spec("CM-01-001", "story_2022_999")
@@ -243,7 +249,7 @@ class TestCoverage:
         with pytest.raises(MetadataLoadError, match="story_2022_999"):
             measure_story_coverage(tmp_path, registry)
 
-    def test_every_dangling_citation_is_named(self, tmp_path):
+    def test_every_dangling_citation_is_named(self, tmp_path: Path) -> None:
         _write_stories(tmp_path, "story_2022_001")
         registry = _registry(
             "CM",
@@ -259,7 +265,9 @@ class TestCoverage:
 
 @pytest.mark.spec("TRACE-01-002")
 class TestUncitedStories:
-    def test_an_uncited_story_is_marked_in_the_matrix(self, tmp_path):
+    def test_an_uncited_story_is_marked_in_the_matrix(
+        self, tmp_path: Path
+    ) -> None:
         _write_stories(tmp_path, "story_2022_001", "story_2022_002")
         registry = _registry(
             "CM", "Case Management", _spec("CM-01-001", "story_2022_001")
@@ -272,7 +280,9 @@ class TestUncitedStories:
         assert UNCITED_NOTE in entry
         assert "TRACE-01-002" in entry
 
-    def test_an_uncited_story_is_marked_in_the_table(self, tmp_path):
+    def test_an_uncited_story_is_marked_in_the_table(
+        self, tmp_path: Path
+    ) -> None:
         _write_stories(tmp_path, "story_2022_001", "story_2022_002")
         registry = _registry(
             "CM", "Case Management", _spec("CM-01-001", "story_2022_001")
@@ -285,7 +295,7 @@ class TestUncitedStories:
         )
         assert f"*{UNCITED_NOTE}*" in row
 
-    def test_the_legend_names_both_cells(self, tmp_path):
+    def test_the_legend_names_both_cells(self, tmp_path: Path) -> None:
         _write_stories(tmp_path, "story_2022_001")
         registry = _registry("CM", "Case Management", _spec("CM-01-001"))
         table = render_table(measure_story_coverage(tmp_path, registry))

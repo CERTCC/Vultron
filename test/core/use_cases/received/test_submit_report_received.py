@@ -16,7 +16,11 @@ ADR-0041: SubmitReportReceivedUseCase no longer creates a VulnerabilityCase.
 Instead it writes a pending VultronReportCaseLink and sends Create(CaseProposal).
 """
 
+from collections.abc import Callable
+from typing import Any
+
 import pytest
+from py_trees.behaviour import Behaviour
 
 from test.support.act_runner import run_in_act
 from test.support.objects import authored_at, make, with_times
@@ -39,7 +43,10 @@ from vultron.core.models.events.report import SubmitReportReceivedEvent
 from vultron.core.models.participant_status import ParticipantStatus
 from vultron.core.models.report import VulnerabilityReport
 from vultron.core.models.report_case_link import VultronReportCaseLink
-from vultron.core.models.use_case_result import HandlerDisposition
+from vultron.core.models.use_case_result import (
+    HandlerDisposition,
+    HandlerResult,
+)
 from vultron.core.states.rm import RM
 from vultron.core.use_cases.received.report import SubmitReportReceivedUseCase
 
@@ -49,7 +56,9 @@ pytestmark = pytest.mark.usefixtures("case_actor_service_url")
 class TestSubmitReportLogMessages:
     """Tests that SubmitReportReceivedUseCase emits clear log messages."""
 
-    def test_submit_report_log_identifies_vendor_and_report(self, caplog):
+    def test_submit_report_log_identifies_vendor_and_report(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
         """SubmitReportReceivedUseCase logs vendor actor and report IDs.
 
         Per HP-09-001, SubmitReportReceivedUseCase uses receiving_actor_id
@@ -124,7 +133,7 @@ class TestSubmitReportCreatesCase:
         offer_id: str = OFFER_ID,
         vendor_id: str = VENDOR_ID,
         finder_id: str = FINDER_ID,
-    ):
+    ) -> tuple[SubmitReportReceivedEvent, SqliteDataLayer]:
         from vultron.core.models.actor import VultronService
 
         report = make(VulnerabilityReport, id_=report_id)
@@ -154,7 +163,7 @@ class TestSubmitReportCreatesCase:
         dl.save(vendor_actor)
         return event, dl
 
-    def test_submit_report_creates_case_at_received(self):
+    def test_submit_report_creates_case_at_received(self) -> None:
         """SubmitReportReceivedUseCase writes a pending VultronReportCaseLink (ADR-0041).
 
         Per ADR-0041, the vendor no longer creates a VulnerabilityCase.
@@ -176,7 +185,7 @@ class TestSubmitReportCreatesCase:
         assert link.case_id is None
 
     @pytest.mark.spec("CLP-02-013")
-    def test_report_receipt_writes_no_case_ledger_entry(self):
+    def test_report_receipt_writes_no_case_ledger_entry(self) -> None:
         """CLP-02-013: report receipt comes before the case, so no ledger entry.
 
         No ledger exists until the CASE_MANAGER creates the case (ADR-0041).
@@ -190,7 +199,9 @@ class TestSubmitReportCreatesCase:
 
         assert dl.list_objects("CaseLedgerEntry") == []
 
-    def test_submit_report_creates_vendor_participant_at_received(self):
+    def test_submit_report_creates_vendor_participant_at_received(
+        self,
+    ) -> None:
         """ADR-0041: no VulnerabilityCase → no CaseParticipant created by vendor."""
         event, dl = self._make_event_and_dl()
         run_in_act(
@@ -211,7 +222,7 @@ class TestSubmitReportCreatesCase:
             " before the CaseActor confirms the case"
         )
 
-    def test_submit_report_creates_finder_participant_accepted(self):
+    def test_submit_report_creates_finder_participant_accepted(self) -> None:
         """ADR-0041: no CaseParticipant with RM.ACCEPTED created by vendor tree."""
         event, dl = self._make_event_and_dl()
         run_in_act(
@@ -236,7 +247,7 @@ class TestSubmitReportCreatesCase:
             " before the CaseActor confirms the case"
         )
 
-    def test_submit_report_case_creation_is_idempotent(self):
+    def test_submit_report_case_creation_is_idempotent(self) -> None:
         """Calling SubmitReportReceivedUseCase twice creates only one pending link (ADR-0041)."""
         event, dl = self._make_event_and_dl()
         run_in_act(
@@ -260,7 +271,9 @@ class TestSubmitReportCreatesCase:
             "Expected exactly one VultronReportCaseLink after idempotent calls"
         )
 
-    def test_submit_report_uses_store_owner_when_no_receiving_actor(self):
+    def test_submit_report_uses_store_owner_when_no_receiving_actor(
+        self,
+    ) -> None:
         """When receiving_actor_id is absent the store owner processes the submission.
 
         Absent-stamp path (CLP-10-005): resolve_receiving_actor_id falls back to
@@ -313,7 +326,7 @@ class TestSubmitReportCreatesCase:
             " activity.to and receiving_actor_id is absent (CLP-10-005)"
         )
 
-    def test_submit_report_refuses_when_not_in_to(self):
+    def test_submit_report_refuses_when_not_in_to(self) -> None:
         """An Offer whose ``to`` does not name the receiver creates no case.
 
         The addressee door refuses it before anything is stored, with a
@@ -363,7 +376,9 @@ class TestSubmitReportAutoCreateCasePolicy:
     REPORT_ID = "https://example.org/reports/r-policy-1"
     OFFER_ID = "https://example.org/activities/offer-policy-1"
 
-    def _make_event_and_dl(self):
+    def _make_event_and_dl(
+        self,
+    ) -> tuple[SubmitReportReceivedEvent, SqliteDataLayer]:
         from vultron.core.models.actor import VultronService
 
         report = make(VulnerabilityReport, id_=self.REPORT_ID)
@@ -393,7 +408,9 @@ class TestSubmitReportAutoCreateCasePolicy:
 
     @pytest.mark.spec("DL-06-006")
     @pytest.mark.spec("CLP-10-017")
-    def test_auto_create_disabled_stores_report_and_offer_no_case(self):
+    def test_auto_create_disabled_stores_report_and_offer_no_case(
+        self,
+    ) -> None:
         """AC-2: auto_create_case=False keeps report + Offer but no case.
 
         The store holds no ingress row: the Offer is kept only as intake
@@ -418,7 +435,7 @@ class TestSubmitReportAutoCreateCasePolicy:
         # No VulnerabilityCase is created.
         assert dl.get_all("VulnerabilityCase") == []
 
-    def test_auto_create_disabled_leaves_outbox_empty(self):
+    def test_auto_create_disabled_leaves_outbox_empty(self) -> None:
         """AC-2: auto_create_case=False leaves the receiver's outbox empty."""
         from vultron.config.actor import ActorConfig
 
@@ -434,7 +451,7 @@ class TestSubmitReportAutoCreateCasePolicy:
 
         assert dl.outbox_list() == []
 
-    def test_auto_create_enabled_creates_case(self):
+    def test_auto_create_enabled_creates_case(self) -> None:
         """AC-1: auto_create_case=True (explicit) writes a pending link (ADR-0041)."""
         from vultron.config.actor import ActorConfig
 
@@ -452,7 +469,7 @@ class TestSubmitReportAutoCreateCasePolicy:
         link_id = VultronReportCaseLink.build_id(self.REPORT_ID)
         assert isinstance(dl.read(link_id), VultronReportCaseLink)
 
-    def test_no_actor_config_creates_case(self):
+    def test_no_actor_config_creates_case(self) -> None:
         """AC-1: absent ActorConfig preserves always-send-proposal behavior (ADR-0041)."""
         event, dl = self._make_event_and_dl()
         dl.save(make(VulnerabilityReport, id_=self.REPORT_ID))
@@ -514,7 +531,7 @@ class TestOfferAddressingSemantics:
         dl.save(make(VultronService, id_=self.VENDOR_ID))
         return dl
 
-    def test_receiving_actor_in_to_creates_case(self):
+    def test_receiving_actor_in_to_creates_case(self) -> None:
         """HP-09-001: Receiving actor in Offer.to → pending link written (ADR-0041)."""
         event = self._make_event(
             to=[self.VENDOR_ID], receiving_actor_id=self.VENDOR_ID
@@ -533,7 +550,7 @@ class TestOfferAddressingSemantics:
         )
 
     @pytest.mark.spec("CLP-10-021")
-    def test_submit_report_trailing_slash_recipient_creates_case(self):
+    def test_submit_report_trailing_slash_recipient_creates_case(self) -> None:
         """A trailing slash on the ``to:`` entry still addresses the receiver.
 
         ``receiving_actor_id`` is canonicalised by the inbox adapter while the
@@ -554,7 +571,9 @@ class TestOfferAddressingSemantics:
         link_id = VultronReportCaseLink.build_id(self.REPORT_ID)
         assert isinstance(dl.read(link_id), VultronReportCaseLink)
 
-    def test_submit_report_short_id_recipient_is_not_the_receiver(self):
+    def test_submit_report_short_id_recipient_is_not_the_receiver(
+        self,
+    ) -> None:
         """A bare slug in ``to:`` is not treated as this actor's URI.
 
         ``vendor`` names an actor under *some* authority, not necessarily
@@ -609,7 +628,9 @@ class TestOfferAddressingSemantics:
 
     @pytest.mark.spec("HP-10-001")
     @pytest.mark.spec("HP-10-002")
-    def test_receiving_actor_in_cc_logs_warning_no_case(self, caplog):
+    def test_receiving_actor_in_cc_logs_warning_no_case(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
         """HP-10-001, HP-10-002: receiver only in cc → no case, WARNING logged.
 
         The vendor is only in the wire Offer's ``cc``.  The extractor does not
@@ -644,7 +665,9 @@ class TestOfferAddressingSemantics:
         )
 
     @pytest.mark.spec("HP-09-001")
-    def test_receiving_actor_in_neither_logs_warning_no_case(self, caplog):
+    def test_receiving_actor_in_neither_logs_warning_no_case(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
         """HP-09-001: Receiving actor in neither to nor cc → WARNING, no case."""
         import logging
 
@@ -674,7 +697,7 @@ class TestOfferAddressingSemantics:
 
     @pytest.mark.spec("HP-09-001")
     @pytest.mark.spec("HP-09-002")
-    def test_offer_target_not_consulted_to_wins(self):
+    def test_offer_target_not_consulted_to_wins(self) -> None:
         """HP-09-002: Offer.target is not consulted; to field determines proposal (ADR-0041).
 
         With target=OTHER_ID but to=[VENDOR_ID] and receiving_actor_id=VENDOR_ID,
@@ -700,7 +723,7 @@ class TestOfferAddressingSemantics:
         )
 
     @pytest.mark.spec("HP-09-002")
-    def test_offer_target_set_but_not_in_to_no_case(self):
+    def test_offer_target_set_but_not_in_to_no_case(self) -> None:
         """HP-09-002 inverse: target=VENDOR_ID but to=[OTHER_ID] → no case.
 
         Even though target matches the receiving actor, the use case must
@@ -738,7 +761,9 @@ class TestSubmitReportStoresOfferRecord:
     REPORT_ID = "https://example.org/reports/r-offer-rec-1"
     OFFER_ID = "https://example.org/activities/offer-rec-1"
 
-    def _make_event_and_dl(self):
+    def _make_event_and_dl(
+        self,
+    ) -> tuple[SubmitReportReceivedEvent, SqliteDataLayer]:
         from vultron.core.models.actor import VultronService
 
         report = make(VulnerabilityReport, id_=self.REPORT_ID)
@@ -766,7 +791,7 @@ class TestSubmitReportStoresOfferRecord:
         dl.save(make(VultronService, id_=self.VENDOR_ID))
         return event, dl
 
-    def test_stores_offer_record_on_received(self):
+    def test_stores_offer_record_on_received(self) -> None:
         """SubmitReportReceivedUseCase creates VultronOfferRecord in DataLayer."""
         from vultron.core.models.offer_record import VultronOfferRecord
 
@@ -787,7 +812,7 @@ class TestSubmitReportStoresOfferRecord:
         assert record.offer_actor_id == self.FINDER_ID
         assert self.VENDOR_ID in record.offer_to
 
-    def test_offer_record_is_idempotent(self):
+    def test_offer_record_is_idempotent(self) -> None:
         """Calling SubmitReportReceivedUseCase twice creates only one VultronOfferRecord."""
         from vultron.core.models.offer_record import VultronOfferRecord
 
@@ -825,8 +850,8 @@ class TestSubmitReportUnresolvableReceiver:
     OFFER_ID = "https://example.org/activities/offer-anon-1"
 
     def test_submit_report_unresolvable_receiver_writes_nothing(
-        self, anonymous_store
-    ):
+        self, anonymous_store: Callable[[SqliteDataLayer], SqliteDataLayer]
+    ) -> None:
         from vultron.core.models.offer_record import VultronOfferRecord
         from vultron.errors import VultronValidationError
 
@@ -868,7 +893,9 @@ class TestSubmitReportDisposition:
     REPORT_ID = "https://example.org/reports/r-disp-1"
     OFFER_ID = "https://example.org/activities/offer-disp-1"
 
-    def _run(self, to=None, report=True, actor_config=None, dl=None):
+    def _run(
+        self, to=None, report=True, actor_config=None, dl=None
+    ) -> tuple[HandlerResult, SqliteDataLayer | Any]:
         from vultron.core.models.actor import VultronService
 
         report_obj = (
@@ -905,19 +932,19 @@ class TestSubmitReportDisposition:
         return result, dl
 
     @pytest.mark.spec("HP-01-003")
-    def test_primary_recipient_is_applied(self):
+    def test_primary_recipient_is_applied(self) -> None:
         result, _ = self._run(to=[self.VENDOR_ID])
         assert result.disposition == HandlerDisposition.APPLIED
 
     @pytest.mark.spec("HP-01-003")
-    def test_redelivery_after_proposal_is_skipped(self):
+    def test_redelivery_after_proposal_is_skipped(self) -> None:
         _, dl = self._run(to=[self.VENDOR_ID])
         result, _ = self._run(to=[self.VENDOR_ID], dl=dl)
         assert result.disposition == HandlerDisposition.SKIPPED
 
     @pytest.mark.spec("HP-01-005")
     @pytest.mark.spec("HP-10-001")
-    def test_cc_only_is_refused(self):
+    def test_cc_only_is_refused(self) -> None:
         """A cc-only receiver arrives with an empty ``to`` (ADR-0109)."""
         result, _ = self._run(to=None)
         assert result.disposition == HandlerDisposition.REFUSED
@@ -926,7 +953,7 @@ class TestSubmitReportDisposition:
 
     @pytest.mark.spec("HP-01-010")
     @pytest.mark.spec("HP-01-030")
-    def test_sender_outside_the_receivers_case_is_applied(self):
+    def test_sender_outside_the_receivers_case_is_applied(self) -> None:
         """Any actor may submit a report; no case standing is checked."""
         from vultron.core.models.actor import VultronService
         from vultron.wire.as2.vocab.objects.vulnerability_case import (
@@ -949,21 +976,21 @@ class TestSubmitReportDisposition:
         assert dl.read(self.REPORT_ID) is not None
 
     @pytest.mark.spec("HP-01-011")
-    def test_declares_any_actor(self):
+    def test_declares_any_actor(self) -> None:
         assert (
             SubmitReportReceivedUseCase.sender_entitlement
             == SenderRule.before_case(SenderEntitlementKind.ANY_ACTOR)
         )
 
     @pytest.mark.spec("HP-01-005")
-    def test_not_a_recipient_is_refused(self):
+    def test_not_a_recipient_is_refused(self) -> None:
         result, _ = self._run(to=[self.OTHER_ID])
         assert result.disposition == HandlerDisposition.REFUSED
         assert result.reason
         assert "neither the sender nor a recipient" in result.reason
 
     @pytest.mark.spec("HP-01-003")
-    def test_auto_create_disabled_is_skipped(self):
+    def test_auto_create_disabled_is_skipped(self) -> None:
         from vultron.config.actor import ActorConfig
 
         result, _ = self._run(
@@ -975,19 +1002,21 @@ class TestSubmitReportDisposition:
         assert "auto_create_case" in result.reason
 
     @pytest.mark.spec("HP-01-003")
-    def test_no_report_id_is_skipped(self):
+    def test_no_report_id_is_skipped(self) -> None:
         result, _ = self._run(to=[self.VENDOR_ID], report=False)
         assert result.disposition == HandlerDisposition.SKIPPED
 
     @pytest.mark.spec("CLP-10-005")
     @pytest.mark.parametrize("report", [True, False], ids=["report", "none"])
-    def test_offer_runs_one_tree(self, tree_runs, report):
+    def test_offer_runs_one_tree(
+        self, tree_runs: list[Behaviour], report: bool
+    ) -> None:
         """Proposing and keeping a report-less Offer are one tree (#4643)."""
         self._run(to=[self.VENDOR_ID], report=report)
         assert len(tree_runs) == 1
 
     @pytest.mark.spec("CM-23-013")
-    def test_post_close_refusal_is_refused_before_either_arm(self):
+    def test_post_close_refusal_is_refused_before_either_arm(self) -> None:
         """The post-close guard's refusal is ``REFUSED``, never raised.
 
         The one verdict reads it before it looks at the report id, so the
@@ -1032,7 +1061,9 @@ class TestSubmitReportDisposition:
         assert verdict.reason == "case is fully closed (CM-23-013)"
 
     @pytest.mark.spec("HP-01-003")
-    def test_proposal_flow_failure_raises(self, monkeypatch):
+    def test_proposal_flow_failure_raises(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         """A failed proposal flow is this actor's fault, not the sender's."""
         import py_trees
 
@@ -1065,7 +1096,9 @@ class TestSubmitReportKeepsWhatArrived:
     REPORT_ID = "https://example.org/reports/r-keep-1"
     OFFER_ID = "https://example.org/activities/offer-keep-1"
 
-    def _run(self, to, report=True, actor_config=None, sender=None):
+    def _run(
+        self, to, report=True, actor_config=None, sender=None
+    ) -> tuple[HandlerResult, SqliteDataLayer]:
         from vultron.core.models.actor import VultronService
 
         sender = sender or self.FINDER_ID
@@ -1100,7 +1133,7 @@ class TestSubmitReportKeepsWhatArrived:
         )
         return result, dl
 
-    def _assert_kept(self, dl, *, record=True):
+    def _assert_kept(self, dl: SqliteDataLayer, *, record=True) -> None:
         from vultron.core.models.offer_record import VultronOfferRecord
 
         assert dl.read(self.REPORT_ID) is not None
@@ -1110,7 +1143,7 @@ class TestSubmitReportKeepsWhatArrived:
         ) is record
 
     @pytest.mark.spec("CM-15-001")
-    def test_auto_create_disabled_keeps_everything(self):
+    def test_auto_create_disabled_keeps_everything(self) -> None:
         from vultron.config.actor import ActorConfig
 
         result, dl = self._run(
@@ -1119,7 +1152,7 @@ class TestSubmitReportKeepsWhatArrived:
         assert result.disposition == HandlerDisposition.SKIPPED
         self._assert_kept(dl)
 
-    def _assert_kept_nothing(self, dl):
+    def _assert_kept_nothing(self, dl: SqliteDataLayer) -> None:
         """The addressee door refused before anything was stored (ADR-0154).
 
         No report, no offer record, no case, nothing sent, and no received
@@ -1138,7 +1171,7 @@ class TestSubmitReportKeepsWhatArrived:
     @pytest.mark.spec("HP-01-005")
     @pytest.mark.spec("HP-01-012")
     @pytest.mark.spec("CLP-10-010")
-    def test_not_a_recipient_is_refused_before_anything_is_kept(self):
+    def test_not_a_recipient_is_refused_before_anything_is_kept(self) -> None:
         """The addressee door runs first, so a copy for someone else keeps
         no report and no Offer (ADR-0154, #5046)."""
         result, dl = self._run([self.OTHER_ID])
@@ -1148,7 +1181,7 @@ class TestSubmitReportKeepsWhatArrived:
 
     @pytest.mark.spec("HP-01-005")
     @pytest.mark.spec("HP-10-001")
-    def test_cc_only_copy_is_refused_before_anything_is_kept(self):
+    def test_cc_only_copy_is_refused_before_anything_is_kept(self) -> None:
         """A ``cc``-only receiver arrives with a ``to`` naming someone else
         (ADR-0109): refused at the door, keeping nothing (HP-10-001)."""
         result, dl = self._run([self.OTHER_ID])
@@ -1160,7 +1193,7 @@ class TestSubmitReportKeepsWhatArrived:
     @pytest.mark.spec("CLP-10-018")
     def test_unaddressed_offer_without_report_is_refused_and_keeps_nothing(
         self,
-    ):
+    ) -> None:
         """The report-less arm runs the same door (#4832, #5046)."""
         result, dl = self._run([self.OTHER_ID], report=False)
         assert result.disposition == HandlerDisposition.REFUSED
@@ -1169,7 +1202,7 @@ class TestSubmitReportKeepsWhatArrived:
 
     @pytest.mark.spec("HP-09-001")
     @pytest.mark.spec("HP-01-012")
-    def test_own_offer_addressed_elsewhere_proposes_no_case(self):
+    def test_own_offer_addressed_elsewhere_proposes_no_case(self) -> None:
         """The door admits a sender's own copy, but case-creation eligibility
         comes from ``to`` alone (HP-09-001): the receiver's own Offer to
         another actor keeps what it carried and proposes no case."""
@@ -1181,13 +1214,13 @@ class TestSubmitReportKeepsWhatArrived:
         assert dl.outbox_list() == []
 
     @pytest.mark.spec("CLP-10-018")
-    def test_offer_without_report_keeps_the_offer_only(self):
+    def test_offer_without_report_keeps_the_offer_only(self) -> None:
         result, dl = self._run([self.VENDOR_ID], report=False)
         assert result.disposition == HandlerDisposition.SKIPPED
         assert_held_only_as_received(dl, self.OFFER_ID)
         assert dl.read(self.REPORT_ID) is None
 
-    def test_execute_writes_nothing_itself(self):
+    def test_execute_writes_nothing_itself(self) -> None:
         """The ratchet charges nothing to the handler (CLP-10-005)."""
         import importlib
         import inspect

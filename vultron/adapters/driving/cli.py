@@ -31,7 +31,7 @@ logger = logging.getLogger(__name__)
 
 
 @click.group()
-def cli():
+def cli() -> None:
     """Vultron CLI driving adapter — deliver activities directly to use cases."""
 
 

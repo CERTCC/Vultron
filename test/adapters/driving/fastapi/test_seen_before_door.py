@@ -32,6 +32,7 @@ id that ingress refuses before any door (IE-10-002); those are
 ``test_ingress_received_evidence.py``'s.
 """
 
+from collections.abc import Iterator
 from typing import Any
 
 import pytest
@@ -65,6 +66,7 @@ from vultron.core.services.received_activity import held_received_record
 from vultron.core.services.received_outcome import write_receipt_stub
 from vultron.wire.as2.factories import rm_create_report_activity
 from vultron.wire.as2.parser import parse_activity
+from vultron.wire.as2.vocab.base.objects.activities.transitive import as_Create
 from vultron.wire.as2.vocab.objects.vulnerability_report import (
     as_VulnerabilityReport,
 )
@@ -76,14 +78,14 @@ _STUB_REASON = "CreateReportBT: the first delivery was refused (HP-01-006)"
 
 
 @pytest.fixture
-def dl():
+def dl() -> Iterator[SqliteDataLayer]:
     store = SqliteDataLayer("sqlite:///:memory:", actor_id=_RECEIVER_ID)
     yield store
     store.close()
 
 
 @pytest.fixture
-def activity():
+def activity() -> as_Create:
     return rm_create_report_activity(
         report=make(
             as_VulnerabilityReport, id_=_REPORT_ID, content="seen before"
@@ -95,7 +97,7 @@ def activity():
 
 
 @pytest.fixture
-def body(activity) -> dict[str, Any]:
+def body(activity: as_Create) -> dict[str, Any]:
     """The body the sender delivers, signed, as intake's record holds it."""
     return delivered_body(activity)
 
@@ -112,7 +114,9 @@ def _deliver(dl: SqliteDataLayer, body: dict[str, Any]) -> InboxOutcome:
     )
 
 
-def _record(dl, activity) -> ReceivedActivityRecord | None:
+def _record(
+    dl: SqliteDataLayer, activity: as_Create
+) -> ReceivedActivityRecord | None:
     return held_received_record(dl, activity.id_)
 
 
@@ -125,8 +129,8 @@ def _nothing_ran(dl: SqliteDataLayer) -> None:
 @pytest.mark.spec("CLP-10-018")
 @pytest.mark.spec("CLP-10-077")
 def test_a_resend_of_a_refused_message_is_refused_with_its_first_reason(
-    dl, activity, body
-):
+    dl: SqliteDataLayer, activity: as_Create, body: dict[str, Any]
+) -> None:
     parsed = parse_activity(body)
     write_receipt_stub(
         dl,
@@ -148,7 +152,9 @@ def test_a_resend_of_a_refused_message_is_refused_with_its_first_reason(
 
 @pytest.mark.spec("HP-01-003")
 @pytest.mark.spec("IE-10-001")
-def test_a_resend_of_an_applied_message_is_skipped(dl, activity, body):
+def test_a_resend_of_an_applied_message_is_skipped(
+    dl: SqliteDataLayer, activity: as_Create, body: dict[str, Any]
+) -> None:
     archived = archive_received(dl, activity)
 
     outcome = _deliver(dl, body)
@@ -161,8 +167,8 @@ def test_a_resend_of_an_applied_message_is_skipped(dl, activity, body):
 @pytest.mark.spec("HP-01-003")
 @pytest.mark.spec("IO-03-009")
 def test_a_resend_of_a_waiting_message_is_skipped_and_the_hold_stands(
-    dl, activity, body
-):
+    dl: SqliteDataLayer, activity: as_Create, body: dict[str, Any]
+) -> None:
     held = hold_deferred(dl, activity)
 
     outcome = _deliver(dl, body)
@@ -174,8 +180,8 @@ def test_a_resend_of_a_waiting_message_is_skipped_and_the_hold_stands(
 
 @pytest.mark.spec("CLP-10-074")
 def test_a_resend_of_a_message_left_in_holding_runs_it_again(
-    dl, activity, body
-):
+    dl: SqliteDataLayer, activity: as_Create, body: dict[str, Any]
+) -> None:
     """The first run raised and left the record ``HELD`` owing nothing.
 
     A resend cannot meet a run in progress, because inbox runs are
@@ -197,8 +203,8 @@ def test_a_resend_of_a_message_left_in_holding_runs_it_again(
 
 @pytest.mark.spec("CLP-10-073")
 def test_a_first_delivery_is_archived_and_its_resend_skipped(
-    dl, activity, body
-):
+    dl: SqliteDataLayer, activity: as_Create, body: dict[str, Any]
+) -> None:
     """End to end: applied once, archived, and the resend runs nothing."""
     first = _deliver(dl, body)
     assert first.status is InboxOutcomeStatus.PROCESSED, first.failure_reason

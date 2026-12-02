@@ -4,6 +4,8 @@ story-page check it wires in (TRACE-03-001).
 """
 
 import sys
+from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -25,7 +27,9 @@ from vultron.metadata.specs.schema import SpecKind
 # ---------------------------------------------------------------------------
 
 
-def test_lint_clean_dir(tmp_path, capsys):
+def test_lint_clean_dir(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     write_yaml(tmp_path, _minimal_spec())
     result = lint(tmp_path)
     captured = capsys.readouterr()
@@ -33,7 +37,7 @@ def test_lint_clean_dir(tmp_path, capsys):
     assert "[ERROR]" not in captured.err
 
 
-def test_lint_empty_dir(tmp_path):
+def test_lint_empty_dir(tmp_path: Path) -> None:
     result = lint(tmp_path)
     assert result == 0
 
@@ -43,7 +47,12 @@ def test_lint_empty_dir(tmp_path):
 # ---------------------------------------------------------------------------
 
 
-def _verification_corpus(items):
+def _verification_corpus(
+    items: list[Any]
+    | list[tuple[str, str, str, dict[Any, Any]]]
+    | list[tuple[str, str, str, dict[str, str]]]
+    | list[tuple[str, str, str, dict[str, Any]]],
+) -> dict[str, Any]:
     """Rows with tags and a story, so only verification: is under test."""
     rows = [
         (
@@ -74,15 +83,15 @@ _MIXED_OWNERS = {
 }
 
 
-def _summary_lines(out):
+def _summary_lines(out: str) -> list[str]:
     return [ln for ln in out.splitlines() if "verification_debt kind=" in ln]
 
 
 @pytest.mark.spec("MS-10-005")
 @pytest.mark.spec("MS-10-019")
 def test_lint_one_summary_line_per_kind_computed_from_markers(
-    tmp_path, capsys
-):
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     """MUST and MUST_NOT both count; one line per kind, tallied by owner."""
     write_yaml(tmp_path, _verification_corpus(_MIXED_ITEMS))
     result = lint(tmp_path, debt_owners=_MIXED_OWNERS)
@@ -100,8 +109,8 @@ def test_lint_one_summary_line_per_kind_computed_from_markers(
 
 @pytest.mark.spec("MS-10-020")
 def test_lint_default_output_has_no_per_item_unverified_lines(
-    tmp_path, capsys
-):
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     """No per-ID lines unless asked for."""
     write_yaml(tmp_path, _verification_corpus(_MIXED_ITEMS))
     lint(tmp_path, debt_owners=_MIXED_OWNERS)
@@ -112,7 +121,9 @@ def test_lint_default_output_has_no_per_item_unverified_lines(
 
 
 @pytest.mark.spec("MS-10-020")
-def test_lint_list_unverified_prints_ids_under_their_kind(tmp_path, capsys):
+def test_lint_list_unverified_prints_ids_under_their_kind(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     """The opt-in flag lists marked IDs; verified and SHOULD-tier ones stay out."""
     write_yaml(tmp_path, _verification_corpus(_MIXED_ITEMS))
     lint(tmp_path, debt_owners=_MIXED_OWNERS, list_unverified=True)
@@ -133,8 +144,8 @@ def test_lint_list_unverified_prints_ids_under_their_kind(tmp_path, capsys):
 
 @pytest.mark.spec("MS-10-005")
 def test_lint_kind_with_owner_entry_prints_its_line_even_at_zero_markers(
-    tmp_path, capsys
-):
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     """A kind with an owner entry but no markers still gets its line, so a
     finished backlog is visible; a kind with neither prints nothing."""
     write_yaml(tmp_path, _verification_corpus(_MIXED_ITEMS))
@@ -150,8 +161,8 @@ def test_lint_kind_with_owner_entry_prints_its_line_even_at_zero_markers(
 
 @pytest.mark.parametrize("priority", ["SHOULD", "SHOULD_NOT", "MAY"])
 def test_lint_should_tier_without_verification_is_clean(
-    tmp_path, capsys, priority
-):
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], priority: str
+) -> None:
     """Only the MUST tier owes a verification: field (MS-10-003)."""
     write_yaml(
         tmp_path,
@@ -168,8 +179,8 @@ def test_lint_should_tier_without_verification_is_clean(
 @pytest.mark.spec("MS-10-022")
 @pytest.mark.parametrize("priority", ["MUST", "MUST_NOT"])
 def test_lint_unmarked_unverified_must_tier_is_hard_error(
-    tmp_path, capsys, priority
-):
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], priority: str
+) -> None:
     """With an owner for the kind available, an item still fails until it
     carries either verification: or its own marker."""
     write_yaml(
@@ -186,8 +197,8 @@ def test_lint_unmarked_unverified_must_tier_is_hard_error(
 @pytest.mark.spec("MS-10-026")
 @pytest.mark.parametrize("priority", ["MUST", "MUST_NOT"])
 def test_lint_marker_on_a_kind_with_no_owner_entry_is_hard_error(
-    tmp_path, capsys, priority
-):
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], priority: str
+) -> None:
     """A kind whose backlog is finished has no owner entry; a marker on it is
     then a hard error, so the kind cannot regrow debt."""
     write_yaml(
@@ -204,7 +215,9 @@ def test_lint_marker_on_a_kind_with_no_owner_entry_is_hard_error(
 
 
 @pytest.mark.spec("MS-10-026")
-def test_lint_verified_must_tier_passes_without_owner_entry(tmp_path, capsys):
+def test_lint_verified_must_tier_passes_without_owner_entry(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     """Once a kind is finished, verified MUST-tier items are simply clean."""
     write_yaml(
         tmp_path,
@@ -233,8 +246,8 @@ def test_lint_verified_must_tier_passes_without_owner_entry(tmp_path, capsys):
 
 
 def test_lint_retired_must_without_verification_suppression_fails_to_load(
-    tmp_path, capsys
-):
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     """The suppression code is retired (#4199): using it is a schema error."""
     write_yaml(
         tmp_path,
@@ -260,8 +273,10 @@ def test_lint_retired_must_without_verification_suppression_fails_to_load(
 
 @pytest.mark.spec("MS-10-024")
 def test_lint_check_debt_owners_fails_on_a_closed_owner(
-    tmp_path, capsys, monkeypatch
-):
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """The opt-in owner check reaches lint() and fails on a closed issue."""
     write_yaml(tmp_path, _verification_corpus(_MIXED_ITEMS))
     states = {"#1": "OPEN", "#2": "CLOSED"}
@@ -280,8 +295,10 @@ def test_lint_check_debt_owners_fails_on_a_closed_owner(
 @pytest.mark.spec("MS-10-024")
 @pytest.mark.spec("ARCH-18-004")
 def test_lint_check_debt_owners_ignores_unrelated_lint_errors(
-    tmp_path, capsys, monkeypatch
-):
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """The owner check reports closed owners only: an unrelated lint error,
     here an ADR with an invalid status, is spec-check's failure (#4336)."""
     write_yaml(tmp_path, _verification_corpus(_MIXED_ITEMS))
@@ -303,7 +320,11 @@ def test_lint_check_debt_owners_ignores_unrelated_lint_errors(
 
 
 @pytest.mark.spec("MS-10-020")
-def test_main_list_unverified_flag(tmp_path, capsys, monkeypatch):
+def test_main_list_unverified_flag(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """`spec-lint <dir> --list-unverified` reaches lint() as the opt-in."""
     write_yaml(tmp_path, _verification_corpus(_MIXED_ITEMS))
     monkeypatch.setattr(lint_module, "VERIFICATION_DEBT_OWNERS", _MIXED_OWNERS)
@@ -319,7 +340,11 @@ def test_main_list_unverified_flag(tmp_path, capsys, monkeypatch):
 
 
 @pytest.mark.spec("MS-10-020")
-def test_main_default_does_not_list_ids(tmp_path, capsys, monkeypatch):
+def test_main_default_does_not_list_ids(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """Without the flag, `spec-lint <dir>` prints the summary only (SR-06-002
     runs it this way from the pre-commit hook)."""
     write_yaml(tmp_path, _verification_corpus(_MIXED_ITEMS))
@@ -335,8 +360,10 @@ def test_main_default_does_not_list_ids(tmp_path, capsys, monkeypatch):
 
 @pytest.mark.spec("MS-10-023")
 def test_lint_check_closing_pr_fails_a_pr_closing_an_owner_in_use(
-    tmp_path, capsys, monkeypatch
-):
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     write_yaml(tmp_path, _verification_corpus(_MIXED_ITEMS))
     monkeypatch.setattr(
         verification_module, "gh_pr_closing_issues", lambda pr: {"#2"}
@@ -346,10 +373,12 @@ def test_lint_check_closing_pr_fails_a_pr_closing_an_owner_in_use(
     assert "this PR closes #2" in capsys.readouterr().err
 
 
-def test_main_check_closing_pr_flag_reaches_lint(monkeypatch, tmp_path):
+def test_main_check_closing_pr_flag_reaches_lint(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     seen: dict[str, object] = {}
 
-    def fake_lint(spec_dir, **kwargs):
+    def fake_lint(spec_dir, **kwargs: Any) -> int:
         seen.update(kwargs)
         return 0
 
@@ -362,11 +391,13 @@ def test_main_check_closing_pr_flag_reaches_lint(monkeypatch, tmp_path):
     assert seen["closing_pr"] == 7
 
 
-def test_main_check_debt_owners_flag_reaches_lint(monkeypatch, tmp_path):
+def test_main_check_debt_owners_flag_reaches_lint(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     """`--check-debt-owners` is what CI passes; without it lint stays offline."""
     seen: dict[str, object] = {}
 
-    def fake_lint(spec_dir, **kwargs):
+    def fake_lint(spec_dir, **kwargs: Any) -> int:
         seen.update(kwargs)
         return 0
 
@@ -382,7 +413,9 @@ def test_main_check_debt_owners_flag_reaches_lint(monkeypatch, tmp_path):
 
 
 @pytest.mark.spec("MS-12-007")
-def test_lint_prints_the_suppression_totals(tmp_path, capsys):
+def test_lint_prints_the_suppression_totals(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     """spec-lint prints each MS-12 suppression total, computed (#4315)."""
     data = _minimal_spec_no_stories(priority="SHOULD")
     data["groups"][0]["specs"][0]["lint_suppress"] = [
@@ -406,7 +439,7 @@ def test_lint_prints_the_suppression_totals(tmp_path, capsys):
 # ---------------------------------------------------------------------------
 
 
-def _repo_with_story_catalog(tmp_path, *stories: str):
+def _repo_with_story_catalog(tmp_path: Path, *stories: str) -> Path:
     """A checkout whose ``specs/`` is the lint target and whose story catalog
     holds *stories*. ``lint(spec_dir)`` reads the catalog through
     ``spec_dir.parent``, so the two must sit in one tree."""
@@ -423,14 +456,16 @@ def _repo_with_story_catalog(tmp_path, *stories: str):
     return spec_dir
 
 
-def _spec_citing(*stories: str):
+def _spec_citing(*stories: str) -> dict[str, Any]:
     data = _minimal_spec_no_stories(priority="MUST")
     data["groups"][0]["specs"][0]["stories"] = list(stories)
     return data
 
 
 @pytest.mark.spec("TRACE-03-001")
-def test_a_cited_story_with_no_page_is_a_hard_error(tmp_path, capsys):
+def test_a_cited_story_with_no_page_is_a_hard_error(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     """A `stories:` entry naming an absent page fails the linter."""
     spec_dir = _repo_with_story_catalog(tmp_path, "story_2022_001")
     write_yaml(spec_dir, _spec_citing("story_2022_999"))
@@ -442,7 +477,9 @@ def test_a_cited_story_with_no_page_is_a_hard_error(tmp_path, capsys):
 
 
 @pytest.mark.spec("TRACE-03-001")
-def test_an_absent_story_cited_twice_is_named_once(tmp_path, capsys):
+def test_an_absent_story_cited_twice_is_named_once(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     """`stories:` constrains each entry's shape, not the list's uniqueness.
 
     Naming the ID twice in one sentence reads as two distinct missing pages.
@@ -456,7 +493,9 @@ def test_an_absent_story_cited_twice_is_named_once(tmp_path, capsys):
 
 
 @pytest.mark.spec("TRACE-03-001")
-def test_a_cited_story_with_a_page_passes(tmp_path, capsys):
+def test_a_cited_story_with_a_page_passes(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     """A `stories:` entry naming a page in the catalog is clean."""
     spec_dir = _repo_with_story_catalog(tmp_path, "story_2022_001")
     write_yaml(spec_dir, _spec_citing("story_2022_001"))
@@ -465,7 +504,9 @@ def test_a_cited_story_with_a_page_passes(tmp_path, capsys):
 
 
 @pytest.mark.spec("TRACE-03-001")
-def test_the_cited_story_page_check_is_not_suppressible(tmp_path, capsys):
+def test_the_cited_story_page_check_is_not_suppressible(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     """No `lint_suppress` code silences the absent-page error."""
     spec_dir = _repo_with_story_catalog(tmp_path, "story_2022_001")
     data = _spec_citing("story_2022_999")
@@ -479,7 +520,9 @@ def test_the_cited_story_page_check_is_not_suppressible(tmp_path, capsys):
 
 
 @pytest.mark.spec("TRACE-03-001")
-def test_every_absent_story_on_one_requirement_is_named(tmp_path, capsys):
+def test_every_absent_story_on_one_requirement_is_named(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     """One error per requirement, naming every absent ID (EH-07-001)."""
     spec_dir = _repo_with_story_catalog(tmp_path, "story_2022_001")
     write_yaml(spec_dir, _spec_citing("story_2022_998", "story_2022_999"))
@@ -492,8 +535,8 @@ def test_every_absent_story_on_one_requirement_is_named(tmp_path, capsys):
 
 @pytest.mark.spec("TRACE-03-001")
 def test_the_cited_story_page_check_degrades_without_a_docs_tree(
-    tmp_path, capsys
-):
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     """No story catalog means no verdict, not a verdict against every citer.
 
     `uv run docs-site --check` is what fails on a missing catalog; the linter

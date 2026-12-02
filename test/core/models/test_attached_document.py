@@ -185,7 +185,7 @@ def test_a_file_its_own_class_refuses_is_not_kept_untyped() -> None:
     ],
 )
 def test_a_report_keeps_a_file_attached_beside_its_documents(
-    type_, cls
+    type_: str, cls
 ) -> None:
     report = _parsed_report(
         [

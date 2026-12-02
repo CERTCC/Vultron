@@ -39,7 +39,10 @@ from vultron.core.models.ledger_position import LedgerPosition
 from vultron.core.models.protocol_pair import (
     INVITE_ACTOR_TO_FULL_CASE_REPLY_TYPES,
 )
-from vultron.core.models.use_case_result import HandlerDisposition
+from vultron.core.models.use_case_result import (
+    HandlerDisposition,
+    HandlerResult,
+)
 from vultron.core.states.rm import RM
 from vultron.core.sync_helpers import (
     ledger_position_refusal,
@@ -54,6 +57,7 @@ from vultron.wire.as2.factories import (
     rm_invite_to_full_case_activity,
 )
 from vultron.wire.as2.parser import parse_activity
+from vultron.wire.as2.vocab.base.objects.activities.transitive import as_Invite
 from vultron.wire.as2.vocab.base.objects.actors import as_Organization
 from vultron.wire.as2.vocab.objects.vulnerability_case import (
     as_VulnerabilityCase,
@@ -167,7 +171,7 @@ def test_reply_position_check_against_the_floor(joining_case) -> None:  # noqa: 
         log_index=entries[1].log_index, entry_hash=entries[1].entry_hash
     )
 
-    def refusal(position: LedgerPosition):
+    def refusal(position: LedgerPosition) -> str | None:
         return ledger_position_refusal(
             case_id, dl, position=position, floor=floor
         )
@@ -505,7 +509,7 @@ _INVITEE_STORE_ID = "https://example.org/actors/vendor-join"
 _IMPOSTOR_ID = "https://example.org/actors/impostor"
 
 
-def _full_case_invite_from(joining, sender: str, suffix: str):
+def _full_case_invite_from(joining, sender: str, suffix: str) -> as_Invite:
     """A full-case Invite to the invitee, claiming to come from *sender*."""
     return rm_invite_to_full_case_activity(
         make(as_Organization, id_=joining.invitee_id),
@@ -518,12 +522,14 @@ def _full_case_invite_from(joining, sender: str, suffix: str):
     )
 
 
-def _receive_as_invitee(dl, joining, invite):
+def _receive_as_invitee(
+    dl: SqliteDataLayer, joining, invite: as_Invite
+) -> HandlerResult:
     return route_received(dl, invite, receiving_actor_id=joining.invitee_id)
 
 
 @pytest.fixture
-def invitee_with_replica(joining_case):  # noqa: F811
+def invitee_with_replica(joining_case) -> SqliteDataLayer:  # noqa: F811
     """The invitee's own store, holding the case replica the Announce seeded."""
     dl = SqliteDataLayer(
         "sqlite:///:memory:", actor_id=joining_case.invitee_id
@@ -539,7 +545,7 @@ def invitee_with_replica(joining_case):  # noqa: F811
 @pytest.mark.spec("HP-01-006")
 def test_a_full_case_invite_from_the_case_manager_is_accepted(
     joining_case,  # noqa: F811
-    invitee_with_replica,
+    invitee_with_replica: SqliteDataLayer,
 ) -> None:
     """The case's CASE_MANAGER is the one sender the invitee accepts."""
     invite = _full_case_invite_from(
@@ -555,7 +561,7 @@ def test_a_full_case_invite_from_the_case_manager_is_accepted(
 @pytest.mark.spec("HP-01-006")
 def test_a_full_case_invite_from_another_actor_is_refused_and_writes_nothing(
     joining_case,  # noqa: F811
-    invitee_with_replica,
+    invitee_with_replica: SqliteDataLayer,
 ) -> None:
     """Any sender other than the CASE_MANAGER is refused past intake."""
     invite = _full_case_invite_from(joining_case, _IMPOSTOR_ID, "forged")

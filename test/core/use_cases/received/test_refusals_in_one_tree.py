@@ -20,9 +20,11 @@ receipt stub; a door's (the path stage) leaves nothing, and the outcome stage
 writes the stub from the delivery's own body (CLP-10-018).
 """
 
+from collections.abc import Callable
 from typing import Any
 
 import pytest
+from py_trees.behaviour import Behaviour
 
 from test.support.act_runner import run_in_act
 from test.support.objects import authored_at
@@ -71,7 +73,7 @@ def dl() -> SqliteDataLayer:
     return SqliteDataLayer("sqlite:///:memory:", actor_id=_STORE_ACTOR)
 
 
-def _move_event(make_payload, verb: str):
+def _move_event(make_payload: Callable[..., Any], verb: str):
     """The move, addressed to the store's actor so it passes the addressee
     door (HP-01-005) and reaches the refusal under test."""
     build = _MOVES[verb][2]
@@ -115,8 +117,12 @@ def _only_the_archive(
 @pytest.mark.parametrize("verb", sorted(_MOVES))
 @pytest.mark.parametrize("missing", ["case", "object_"])
 def test_move_missing_an_id_is_refused_in_one_tree(
-    dl, make_payload, tree_runs, verb, missing
-):
+    dl: SqliteDataLayer,
+    make_payload: Callable[..., Any],
+    tree_runs: list[Behaviour],
+    verb: str,
+    missing: str,
+) -> None:
     slot = _MOVES[verb][3] if missing == "case" else missing
     event = _move_event(make_payload, verb).model_copy(update={slot: None})
 
@@ -134,8 +140,11 @@ def test_move_missing_an_id_is_refused_in_one_tree(
 @pytest.mark.spec("HP-01-005")
 @pytest.mark.parametrize("verb", sorted(_MOVES))
 def test_move_for_an_unknown_case_is_refused_in_one_tree(
-    dl, make_payload, tree_runs, verb
-):
+    dl: SqliteDataLayer,
+    make_payload: Callable[..., Any],
+    tree_runs: list[Behaviour],
+    verb: str,
+) -> None:
     """The path stage finds no replica of the case (HP-01-005, HP-01-039)."""
     event = _move_event(make_payload, verb)
 

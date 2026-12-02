@@ -83,7 +83,9 @@ def _referencing_accept(
 
 @pytest.mark.spec("MV-10-011")
 @pytest.mark.spec("AKM-05-018")
-def test_a_reference_to_a_held_participant_is_handled_with_the_held_record():
+def test_a_reference_to_a_held_participant_is_handled_with_the_held_record() -> (
+    None
+):
     """``Remove({id, type: CaseParticipant})`` routes as a Remove of that
     participant, and the handler reads the participant the receiver holds,
     not a hollow one with an invented status (#5265)."""
@@ -122,7 +124,9 @@ def test_a_reference_to_a_held_participant_is_handled_with_the_held_record():
 @pytest.mark.spec("MV-10-011")
 @pytest.mark.spec("AKM-05-007")
 @pytest.mark.spec("AKM-05-010")
-def test_a_reference_to_an_object_the_receiver_lacks_is_fetched_first():
+def test_a_reference_to_an_object_the_receiver_lacks_is_fetched_first() -> (
+    None
+):
     """The activity waits on the fetch of the object the reference names, and
     its replay is handled with the fetched object."""
     dl, case = _replica()
@@ -159,7 +163,9 @@ def test_a_reference_to_an_object_the_receiver_lacks_is_fetched_first():
 @pytest.mark.parametrize(
     "type_", ["EmbargoEvent", "Note", "CaseParticipant", "VulnerabilityReport"]
 )
-def test_a_reference_whose_fetch_fails_goes_on_as_its_bare_id(type_: str):
+def test_a_reference_whose_fetch_fails_goes_on_as_its_bare_id(
+    type_: str,
+) -> None:
     """After a failed fetch the activity is handled as one naming the object
     by URI: the path that needs the object refuses it, and no handler is
     given the reference, or a hollow object staged from it, in its place."""
@@ -182,7 +188,7 @@ def test_a_reference_whose_fetch_fails_goes_on_as_its_bare_id(type_: str):
 
 @pytest.mark.spec("MV-10-011")
 @pytest.mark.spec("SYNC-02-005")
-def test_a_ledger_entry_added_by_reference_carries_no_entry():
+def test_a_ledger_entry_added_by_reference_carries_no_entry() -> None:
     """An ``Add`` of a ledger entry by reference is not read as the
     inline entry replication carries: it goes on as a bare id, and nothing is
     fetched for it (AKM-05-007)."""

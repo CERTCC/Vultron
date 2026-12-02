@@ -21,6 +21,7 @@ RM_STATES_CONSISTENT_WITH_FIX from the RM transition graph (#3015).
 
 import pytest
 
+from vultron.core.states.composite_state_invariants import EntailmentViolation
 from vultron.core.states.cs import CS_d, CS_vf
 from vultron.core.states.rm import RM
 
@@ -52,7 +53,9 @@ class TestRmStatesConsistentWithFix:
         return seen
 
     @pytest.mark.spec("CSB-18-001")
-    def test_consistent_with_fix_is_the_post_acceptance_reachable_set(self):
+    def test_consistent_with_fix_is_the_post_acceptance_reachable_set(
+        self,
+    ) -> None:
         """The set is exactly the states reachable from RM.ACCEPTED.
 
         That is what makes it *sound* for the history property: every state in
@@ -73,7 +76,7 @@ class TestRmStatesConsistentWithFix:
         )
 
     @pytest.mark.spec("CSB-18-001")
-    def test_the_approximation_is_sound_but_not_complete(self):
+    def test_the_approximation_is_sound_but_not_complete(self) -> None:
         """DEFERRED and CLOSED are in the set yet do not *prove* acceptance.
 
         Both are also reachable without ever visiting ACCEPTED
@@ -104,7 +107,7 @@ class TestRmStatesConsistentWithFix:
         )
 
     @pytest.mark.spec("CSB-18-001")
-    def test_states_off_the_acceptance_path_are_excluded(self):
+    def test_states_off_the_acceptance_path_are_excluded(self) -> None:
         """No pre-acceptance state licenses the F bit."""
         from vultron.core.states.composite_state_invariants import (
             RM_STATES_CONSISTENT_WITH_FIX,
@@ -120,7 +123,7 @@ class TestRmStatesConsistentWithFix:
 class TestViolationVfDEntailment:
     """Unit tests for violation_vf_d_entailment() (#2893)."""
 
-    def _check(self, vf, d):
+    def _check(self, vf: CS_vf | None, d: CS_d | None) -> str | None:
         from vultron.core.states.composite_state_invariants import (
             violation_vf_d_entailment,
         )
@@ -129,13 +132,15 @@ class TestViolationVfDEntailment:
 
     # --- invalid combinations (D bit set, F bit not set) ---
 
-    def test_vf_unaware_and_d_deployed_is_violation(self):
+    def test_vf_unaware_and_d_deployed_is_violation(self) -> None:
         """vf=vf (vendor unaware) + d=D (deployed) is structurally impossible."""
         result = self._check(CS_vf.vf, CS_d.D)
         assert result is not None
         assert "D" in result
 
-    def test_vf_vendor_aware_not_ready_and_d_deployed_is_violation(self):
+    def test_vf_vendor_aware_not_ready_and_d_deployed_is_violation(
+        self,
+    ) -> None:
         """vf=Vf (aware, fix not ready) + d=D is structurally impossible."""
         result = self._check(CS_vf.Vf, CS_d.D)
         assert result is not None
@@ -143,33 +148,33 @@ class TestViolationVfDEntailment:
 
     # --- valid combinations ---
 
-    def test_vf_fix_ready_and_d_deployed_is_valid(self):
+    def test_vf_fix_ready_and_d_deployed_is_valid(self) -> None:
         """vf=VF (fix ready) + d=D (deployed) is the valid deployment state."""
         assert self._check(CS_vf.VF, CS_d.D) is None
 
-    def test_vf_fix_ready_and_d_not_deployed_is_valid(self):
+    def test_vf_fix_ready_and_d_not_deployed_is_valid(self) -> None:
         """vf=VF (fix ready) + d=d (not yet deployed) is valid."""
         assert self._check(CS_vf.VF, CS_d.d) is None
 
-    def test_vf_aware_not_ready_and_d_not_deployed_is_valid(self):
+    def test_vf_aware_not_ready_and_d_not_deployed_is_valid(self) -> None:
         """vf=Vf (aware, not ready) + d=d (not deployed) is valid."""
         assert self._check(CS_vf.Vf, CS_d.d) is None
 
-    def test_vf_unaware_and_d_not_deployed_is_valid(self):
+    def test_vf_unaware_and_d_not_deployed_is_valid(self) -> None:
         """vf=vf (unaware) + d=d (not deployed) is valid."""
         assert self._check(CS_vf.vf, CS_d.d) is None
 
     # --- None handling ---
 
-    def test_none_vf_and_d_deployed_is_not_reported(self):
+    def test_none_vf_and_d_deployed_is_not_reported(self) -> None:
         """When vf=None, the VF↔D check cannot be applied (no VF information)."""
         assert self._check(None, CS_d.D) is None
 
-    def test_vf_and_none_d_is_valid(self):
+    def test_vf_and_none_d_is_valid(self) -> None:
         """When d=None, no D-dimension constraint applies."""
         assert self._check(CS_vf.vf, None) is None
 
-    def test_both_none_is_valid(self):
+    def test_both_none_is_valid(self) -> None:
         """Both None — no constraint to check."""
         assert self._check(None, None) is None
 
@@ -187,7 +192,9 @@ class TestAdr0089EntailmentEnumeration:
     """
 
     @staticmethod
-    def _violations(rm, vf, d):
+    def _violations(
+        rm: RM, vf: CS_vf | None, d: CS_d | None
+    ) -> list[EntailmentViolation]:
         from vultron.core.states.composite_state_invariants import (
             composite_state_violations,
         )
@@ -210,7 +217,7 @@ class TestAdr0089EntailmentEnumeration:
         ],
     )
     def test_safe_rm_states_produce_no_rm_coupled_violations(
-        self, rm, vf, d
+        self, rm: RM, vf: CS_vf | None, d: CS_d | None
     ) -> None:
         """RM ∈ {ACCEPTED, DEFERRED, CLOSED}: RM-coupled entailments are silent.
 
@@ -246,7 +253,9 @@ class TestAdr0089EntailmentEnumeration:
     # Entailment check for (safe_rm, Vf/VF, None) must be zero.
     @pytest.mark.parametrize("rm", [RM.ACCEPTED, RM.DEFERRED, RM.CLOSED])
     @pytest.mark.parametrize("vf", [CS_vf.Vf, CS_vf.VF])
-    def test_fix_development_sites_have_zero_violations(self, rm, vf) -> None:
+    def test_fix_development_sites_have_zero_violations(
+        self, rm: RM, vf: CS_vf
+    ) -> None:
         """develop_fix.py writes vf=Vf or vf=VF with d=None and safe RM."""
         assert self._violations(rm, vf, None) == [], (
             f"Expected zero violations for develop_fix site ({rm!r}, {vf!r}, None)"
@@ -256,7 +265,7 @@ class TestAdr0089EntailmentEnumeration:
     # At deployment time the fix is ready, so vf=VF.
     # Entailment check for (safe_rm, VF, D) must be zero.
     @pytest.mark.parametrize("rm", [RM.ACCEPTED, RM.DEFERRED, RM.CLOSED])
-    def test_fix_deployment_site_has_zero_violations(self, rm) -> None:
+    def test_fix_deployment_site_has_zero_violations(self, rm: RM) -> None:
         """deploy_fix.py writes d=D with vf=VF (fix ready) and safe RM."""
         assert self._violations(rm, CS_vf.VF, CS_d.D) == [], (
             f"Expected zero violations for deploy_fix site ({rm!r}, VF, D)"
@@ -268,7 +277,7 @@ class TestAdr0089EntailmentEnumeration:
         "rm", [RM.START, RM.RECEIVED, RM.VALID, RM.INVALID]
     )
     def test_rm_vf_entailment_fires_for_early_rm_with_fix_ready(
-        self, rm
+        self, rm: RM
     ) -> None:
         """RM ∉ safe set + vf=VF: RM↔VF entailment fires (CSB-18-001).
 
@@ -286,7 +295,7 @@ class TestAdr0089EntailmentEnumeration:
         "rm", [RM.START, RM.RECEIVED, RM.VALID, RM.INVALID]
     )
     def test_rm_d_entailment_fires_for_early_rm_with_deployed(
-        self, rm
+        self, rm: RM
     ) -> None:
         """RM ∉ safe set + d=D: RM↔D entailment fires (CSB-18-001).
 
@@ -300,7 +309,7 @@ class TestAdr0089EntailmentEnumeration:
 
     @pytest.mark.parametrize("vf", [CS_vf.vf, CS_vf.Vf])
     def test_vf_d_entailment_fires_for_deployed_without_fix_ready(
-        self, vf
+        self, vf: CS_vf
     ) -> None:
         """(vf ∉ {VF}, d=D) is a VF↔D violation regardless of RM (CSB-17-001).
 

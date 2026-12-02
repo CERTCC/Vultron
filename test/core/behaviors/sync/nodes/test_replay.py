@@ -20,8 +20,10 @@ from test.support.act_runner import run_tree
 from test.support.objects import authored_at, make, with_times
 from test.support.received import extract_stamped, peer_position
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
+from vultron.adapters.driven.sync_activity_adapter import SyncActivityAdapter
 from vultron.core.behaviors import act_keys
 from vultron.core.behaviors.act_key_scope import with_act_keys
+from vultron.core.behaviors.bridge import BTBridge, BTExecutionResult
 from vultron.core.behaviors.sync.nodes import (
     CollectAndSortCaseLedgerEntriesNode,
     CollectLogEntryRecipientsNode,
@@ -40,6 +42,7 @@ from vultron.core.behaviors.sync.nodes.replay_guard import (
 from vultron.core.models.actor import VultronService
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_ledger import compute_genesis_hash
+from vultron.core.models.case_ledger_entry import CaseLedgerEntry
 from vultron.core.models.case_participant import CaseParticipant
 from vultron.core.models.events.sync import RejectLogEntryReceivedEvent
 from vultron.core.ports.sync_activity import SyncActivityPort
@@ -75,7 +78,7 @@ def _make_reject_event(
 
 
 @pytest.fixture
-def datalayer():
+def datalayer() -> SqliteDataLayer:
     """The owner's own store: replay runs as the owner (OWNER_ACTOR_ID).
 
     Shadows the package fixture, which is the participant's store.
@@ -84,7 +87,7 @@ def datalayer():
 
 
 @pytest.fixture
-def case_actor(datalayer):
+def case_actor(datalayer: SqliteDataLayer) -> VultronService:
     """The CASE_MANAGER the replay sends as: the store's own actor.
 
     Shadows the package fixture, whose actor has a minted id.  A replay's
@@ -99,7 +102,7 @@ def case_actor(datalayer):
 
 
 @pytest.fixture
-def case_obj(datalayer):
+def case_obj(datalayer: SqliteDataLayer) -> VulnerabilityCase:
     """A case that seats the replaying peer as a joined participant.
 
     Shadows the package fixture: replay is case content, so a peer outside
@@ -119,7 +122,9 @@ def case_obj(datalayer):
 
 
 @pytest.mark.spec("SYNC-03-002")
-def test_replay_missing_entries_node_is_sequence_with_named_leaf_nodes():
+def test_replay_missing_entries_node_is_sequence_with_named_leaf_nodes() -> (
+    None
+):
     tree = ReplayMissingEntriesNode(name="ReplayMissingEntries")
     assert isinstance(tree, py_trees.composites.Sequence)
     assert len(tree.children) == 3
@@ -130,8 +135,8 @@ def test_replay_missing_entries_node_is_sequence_with_named_leaf_nodes():
 
 @pytest.mark.spec("SYNC-03-002")
 def test_send_missing_entries_node_replays_entries_after_divergence(
-    bridge, case_actor, case_obj
-):
+    bridge: BTBridge, case_actor: VultronService, case_obj: VulnerabilityCase
+) -> None:
     first_entry = _make_entry(0)
     second_entry = _make_entry(1, first_entry.entry_hash)
     sync_port = MagicMock(spec=SyncActivityPort)
@@ -159,8 +164,11 @@ def test_send_missing_entries_node_replays_entries_after_divergence(
 @pytest.mark.spec("SYNC-15-003")
 @pytest.mark.spec("CS-13-002")
 def test_send_missing_entries_node_stamps_the_replay_with_the_acts_instant(
-    bridge, datalayer, case_actor, case_obj
-):
+    bridge: BTBridge,
+    datalayer: SqliteDataLayer,
+    case_actor: VultronService,
+    case_obj: VulnerabilityCase,
+) -> None:
     """The replay record carries the act's instant, not a clock read."""
     first_entry = _make_entry(0)
     second_entry = _make_entry(1, first_entry.entry_hash)
@@ -196,7 +204,9 @@ def test_send_missing_entries_node_stamps_the_replay_with_the_acts_instant(
 MANAGER_ACTOR_ID = "https://example.org/actors/the-case-manager"
 
 
-def _seed_case_with_manager(datalayer, manager_actor_id: str) -> None:
+def _seed_case_with_manager(
+    datalayer: SqliteDataLayer, manager_actor_id: str
+) -> None:
     """Seed a case whose CASE_MANAGER is *manager_actor_id*."""
     participant = make(
         CaseParticipant,
@@ -223,8 +233,8 @@ class TestFindCaseActorNode:
     @pytest.mark.spec("ARCH-24-001")
     @pytest.mark.spec("CM-02-011")
     def test_resolves_the_case_manager_and_publishes_both_outputs(
-        self, bridge, datalayer
-    ):
+        self, bridge: BTBridge, datalayer: SqliteDataLayer
+    ) -> None:
         _seed_case_with_manager(datalayer, MANAGER_ACTOR_ID)
         event = _make_reject_event(tail_hash="")
 
@@ -265,8 +275,8 @@ class TestFindCaseActorNode:
 
     @pytest.mark.spec("CM-02-012")
     def test_resolves_without_any_service_object_carrying_context(
-        self, bridge, datalayer
-    ):
+        self, bridge: BTBridge, datalayer: SqliteDataLayer
+    ) -> None:
         """The bootstrap window the retired ``Service`` scan could not answer in.
 
         ADR-0041 writes the CaseActor ``Service`` with no ``context``, so a
@@ -298,8 +308,8 @@ class TestFindCaseActorNode:
 
     @pytest.mark.spec("ARCH-24-004")
     def test_an_unrelated_service_object_is_not_borrowed_as_the_address(
-        self, bridge, datalayer
-    ):
+        self, bridge: BTBridge, datalayer: SqliteDataLayer
+    ) -> None:
         """The retired helper returned *the first arbitrary Service* on a miss.
 
         That fallback made a failed lookup indistinguishable from a successful
@@ -336,8 +346,8 @@ class TestFindCaseActorNode:
         assert "not found in DataLayer" not in result.feedback_message
 
     def test_fails_when_the_case_is_absent_from_this_store(
-        self, bridge, datalayer
-    ):
+        self, bridge: BTBridge, datalayer: SqliteDataLayer
+    ) -> None:
         """Regime 1 (ADR-0087): a peer asking us to replay a log we do not hold.
 
         Distinguished from the no-CASE_MANAGER failure by the canonical
@@ -357,7 +367,9 @@ class TestFindCaseActorNode:
 
 
 @pytest.mark.spec("SYNC-03-002")
-def test_collect_and_find_replay_context_writes_blackboard(bridge, datalayer):
+def test_collect_and_find_replay_context_writes_blackboard(
+    bridge: BTBridge, datalayer: SqliteDataLayer
+) -> None:
     first_entry = _make_entry(0)
     second_entry = _make_entry(1, first_entry.entry_hash)
     datalayer.save(second_entry)
@@ -399,7 +411,9 @@ def test_collect_and_find_replay_context_writes_blackboard(bridge, datalayer):
 
 @pytest.mark.spec("SYNC-02-001")
 @pytest.mark.spec("SYNC-02-003")
-def test_fanout_log_entry_node_announces_only_an_entry_newly_recorded():
+def test_fanout_log_entry_node_announces_only_an_entry_newly_recorded() -> (
+    None
+):
     """The fan-out is skipped for an entry its commit found recorded (#5047).
 
     Otherwise it collects the recipients, then sends to each.
@@ -416,8 +430,11 @@ def test_fanout_log_entry_node_announces_only_an_entry_newly_recorded():
 
 @pytest.mark.spec("SYNC-03-002")
 def test_replay_missing_entries_node_replays_from_divergence(
-    bridge, datalayer, case_actor, case_obj
-):
+    bridge: BTBridge,
+    datalayer: SqliteDataLayer,
+    case_actor: VultronService,
+    case_obj: VulnerabilityCase,
+) -> None:
     first_entry = _make_entry(0)
     second_entry = _make_entry(1, first_entry.entry_hash)
     datalayer.save(first_entry)
@@ -442,7 +459,7 @@ def test_replay_missing_entries_node_replays_from_divergence(
     assert kwargs["to"] == [PARTICIPANT_ACTOR_ID]
 
 
-def _seed_owner_and_participant_case(datalayer) -> None:
+def _seed_owner_and_participant_case(datalayer: SqliteDataLayer) -> None:
     """Seed a case whose only peer of the owner is the participant."""
     case_obj = make(
         VulnerabilityCase,
@@ -467,7 +484,9 @@ def _seed_owner_and_participant_case(datalayer) -> None:
 
 @pytest.mark.spec("SYNC-02-001")
 @pytest.mark.spec("SYNC-02-003")
-def test_fanout_log_entry_node_sends_to_active_participants(bridge, datalayer):
+def test_fanout_log_entry_node_sends_to_active_participants(
+    bridge: BTBridge, datalayer: SqliteDataLayer
+) -> None:
     _seed_owner_and_participant_case(datalayer)
     entry = _make_entry(0)
     sync_port = MagicMock(spec=SyncActivityPort)
@@ -494,8 +513,8 @@ def test_fanout_log_entry_node_sends_to_active_participants(bridge, datalayer):
 @pytest.mark.spec("SYNC-02-003")
 @pytest.mark.spec("BT-14-001")
 def test_fanout_log_entry_node_without_sync_port_is_a_wiring_fault(
-    bridge, datalayer
-):
+    bridge: BTBridge, datalayer: SqliteDataLayer
+) -> None:
     """No port is a wiring fault, never a silent SUCCESS (#4113).
 
     The close-case tree runs this node outside the commit tree, so its own
@@ -524,7 +543,7 @@ def test_fanout_log_entry_node_without_sync_port_is_a_wiring_fault(
 # ---------------------------------------------------------------------------
 
 
-def _adapter(datalayer):
+def _adapter(datalayer: SqliteDataLayer) -> SyncActivityAdapter:
     from vultron.adapters.driven.sync_activity_adapter import (
         SyncActivityAdapter,
     )
@@ -532,7 +551,9 @@ def _adapter(datalayer):
     return SyncActivityAdapter(datalayer)
 
 
-def _queued_announces(datalayer) -> list[tuple[str, list[str]]]:
+def _queued_announces(
+    datalayer: SqliteDataLayer,
+) -> list[tuple[str, list[str]]]:
     """``(entry id, recipients)`` for every ledger Add row in the outbox, in order."""
     rows = []
     for activity_id in datalayer.outbox_list():
@@ -541,7 +562,14 @@ def _queued_announces(datalayer) -> list[tuple[str, list[str]]]:
     return rows
 
 
-def _replay(bridge, case_actor, sync_port, entries, *, from_index: int):
+def _replay(
+    bridge: BTBridge,
+    case_actor: VultronService,
+    sync_port: SyncActivityAdapter,
+    entries: list[CaseLedgerEntry],
+    *,
+    from_index: int,
+) -> BTExecutionResult:
     return run_tree(
         bridge,
         tree=SendMissingEntriesNode(name="SendMissingEntries"),
@@ -557,8 +585,11 @@ def _replay(bridge, case_actor, sync_port, entries, *, from_index: int):
 
 @pytest.mark.spec("SYNC-15-012")
 def test_replay_skips_entries_whose_announce_to_this_peer_is_still_queued(
-    bridge, datalayer, case_actor, case_obj
-):
+    bridge: BTBridge,
+    datalayer: SqliteDataLayer,
+    case_actor: VultronService,
+    case_obj: VulnerabilityCase,
+) -> None:
     """Only the entries not already pending for the peer are queued again.
 
     ``second`` is still in the outbox for the participant from an earlier
@@ -597,8 +628,11 @@ def test_replay_skips_entries_whose_announce_to_this_peer_is_still_queued(
 @pytest.mark.spec("SYNC-15-012")
 @pytest.mark.spec("SYNC-15-011")
 def test_replay_that_is_wholly_pending_queues_nothing_and_records_no_position(
-    bridge, datalayer, case_actor, case_obj
-):
+    bridge: BTBridge,
+    datalayer: SqliteDataLayer,
+    case_actor: VultronService,
+    case_obj: VulnerabilityCase,
+) -> None:
     """When every entry is already queued, nothing is queued and no cooldown starts."""
     from vultron.core.behaviors.sync.nodes.replay_guard import (
         read_replication_state,
@@ -636,8 +670,8 @@ def test_replay_that_is_wholly_pending_queues_nothing_and_records_no_position(
 )
 @pytest.mark.spec("CLP-08-008")
 def test_a_position_that_names_no_entry_replays_from_the_start(
-    bridge, from_hash
-):
+    bridge: BTBridge, from_hash: str
+) -> None:
     """The case's genesis hash and an unknown hash both replay the whole ledger.
 
     The genesis hash anchors the chain as the first entry's ``prevLogHash``

@@ -13,6 +13,7 @@
 """The one minter draws from the installed id source (OID-01-011, ADR-0185)."""
 
 import uuid
+from typing import Never
 
 import pytest
 
@@ -57,13 +58,15 @@ def counting() -> _CountingSource:
 
 
 @pytest.mark.spec("OID-01-011")
-def test_the_counting_source_is_an_id_source(counting):
+def test_the_counting_source_is_an_id_source(
+    counting: _CountingSource,
+) -> None:
     source: IdSource = counting
     assert isinstance(source(), uuid.UUID)
 
 
 @pytest.mark.spec("OID-01-011")
-def test_the_system_source_draws_distinct_version_4_uuids():
+def test_the_system_source_draws_distinct_version_4_uuids() -> None:
     first, second = system_id_source(), system_id_source()
     assert first.version == 4
     assert second.version == 4
@@ -71,7 +74,9 @@ def test_the_system_source_draws_distinct_version_4_uuids():
 
 
 @pytest.mark.spec("OID-01-011")
-def test_the_minter_draws_from_the_installed_source(counting):
+def test_the_minter_draws_from_the_installed_source(
+    counting: _CountingSource,
+) -> None:
     with install_id_source(counting):
         assert new_object_id() == counting.id_of(1)
         assert new_object_id("https://example.org/x") == (
@@ -81,7 +86,9 @@ def test_the_minter_draws_from_the_installed_source(counting):
 
 
 @pytest.mark.spec("OID-01-011")
-def test_both_id_default_factories_draw_from_the_installed_source(counting):
+def test_both_id_default_factories_draw_from_the_installed_source(
+    counting: _CountingSource,
+) -> None:
     with install_id_source(counting):
         record = _Record()
         wire = make(as_Object)
@@ -91,13 +98,15 @@ def test_both_id_default_factories_draw_from_the_installed_source(counting):
 
 
 @pytest.mark.spec("OID-01-011")
-def test_the_install_yields_its_source(counting):
+def test_the_install_yields_its_source(counting: _CountingSource) -> None:
     with install_id_source(counting) as installed:
         assert installed is counting
 
 
 @pytest.mark.spec("OID-01-011")
-def test_the_install_restores_the_previous_source_on_exit(counting):
+def test_the_install_restores_the_previous_source_on_exit(
+    counting: _CountingSource,
+) -> None:
     with install_id_source(counting):
         new_object_id()
     new_object_id()
@@ -109,8 +118,8 @@ def test_the_install_restores_the_previous_source_on_exit(counting):
 
 @pytest.mark.spec("OID-01-011")
 def test_the_install_restores_the_previous_source_when_the_block_raises(
-    counting,
-):
+    counting: _CountingSource,
+) -> Never:
     with pytest.raises(_Boom), install_id_source(counting):
         raise _Boom
     new_object_id()
@@ -121,8 +130,8 @@ def test_the_install_restores_the_previous_source_when_the_block_raises(
 
 @pytest.mark.spec("OID-01-011")
 def test_a_nested_install_fails_and_leaves_the_outer_install_in_place(
-    counting,
-):
+    counting: _CountingSource,
+) -> None:
     inner = _CountingSource()
     with install_id_source(counting):
         with pytest.raises(VultronIdSourceInstalledError):
@@ -134,5 +143,5 @@ def test_a_nested_install_fails_and_leaves_the_outer_install_in_place(
     assert counting.drawn == 1
 
 
-def test_a_nested_install_is_a_composition_fault():
+def test_a_nested_install_is_a_composition_fault() -> None:
     assert issubclass(VultronIdSourceInstalledError, VultronWiringError)

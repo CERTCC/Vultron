@@ -48,25 +48,27 @@ def _dump(explicit: Any = None, *, by_alias: bool = True) -> Any:
     )
 
 
-def test_a_top_level_document_gets_the_default_list_first():
+def test_a_top_level_document_gets_the_default_list_first() -> None:
     dumped = _dump()
 
     assert list(dumped) == ["@context", "type"]
     assert dumped["@context"] == list(DEFAULT_JSONLD_CONTEXT)
 
 
-def test_the_persistence_dump_is_passed_through_untouched():
+def test_the_persistence_dump_is_passed_through_untouched() -> None:
     assert _dump(by_alias=False) == {"type": "Note", "@context": "urn:x:stale"}
 
 
-def test_a_non_mapping_dump_is_passed_through():
+def test_a_non_mapping_dump_is_passed_through() -> None:
     result = serialize_with_top_level_context(lambda: "bare", _info(), None)
 
     assert result == "bare"
 
 
 @pytest.mark.spec("VM-10-005")
-def test_a_nested_object_drops_the_default_and_keeps_an_explicit_context():
+def test_a_nested_object_drops_the_default_and_keeps_an_explicit_context() -> (
+    None
+):
     def outer() -> dict[str, Any]:
         return {
             "type": "Create",
@@ -81,7 +83,7 @@ def test_a_nested_object_drops_the_default_and_keeps_an_explicit_context():
     assert dumped["@context"] == list(DEFAULT_JSONLD_CONTEXT)
 
 
-def test_a_failed_dump_leaves_the_next_one_top_level():
+def test_a_failed_dump_leaves_the_next_one_top_level() -> None:
     def boom() -> dict[str, Any]:
         raise RuntimeError("dump failed")
 
@@ -91,7 +93,7 @@ def test_a_failed_dump_leaves_the_next_one_top_level():
     assert _dump()["@context"] == list(DEFAULT_JSONLD_CONTEXT)
 
 
-def test_the_default_list_is_fresh_and_recognised_only_in_order():
+def test_the_default_list_is_fresh_and_recognised_only_in_order() -> None:
     first = default_jsonld_context()
     first.append("urn:x:extra")
 

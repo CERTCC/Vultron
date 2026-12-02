@@ -33,16 +33,19 @@ from fastapi.testclient import TestClient
 from test.support.case_owner import CASE_OWNER_ID
 from test.support.objects import make
 from test.support.trigger_results import recipient_ids
+from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.adapters.driving.fastapi.deps import get_trigger_dl
 from vultron.adapters.driving.fastapi.routers import (
     trigger_case as trigger_case_router,
 )
+from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_participant import CaseParticipant
 from vultron.core.models.dimensions import RmDimension, VfDimension
 from vultron.core.models.participant_status import ParticipantStatus
 from vultron.core.states.cs import CS_d, CS_vf
 from vultron.core.states.rm import RM
 from vultron.enums.roles import CVDRole
+from vultron.wire.as2.vocab.base.objects.actors import as_Service
 from vultron.wire.as2.vocab.objects.case_participant import (
     as_CaseParticipant,
     as_ParticipantStatus,
@@ -61,13 +64,13 @@ _FLUSH = "vultron.adapters.driving.fastapi.trigger_runner.outbox_handler"
 
 
 @pytest.fixture(autouse=True)
-def no_outbox_delivery():
+def no_outbox_delivery() -> Iterator[AsyncMock]:
     with patch(_FLUSH, new_callable=AsyncMock) as flush:
         yield flush
 
 
 @pytest.fixture
-def client(dl) -> Iterator[TestClient]:
+def client(dl: SqliteDataLayer) -> Iterator[TestClient]:
     """The case router alone; the dispatcher dependency chains through
     ``get_trigger_dl``, so overriding that seam is enough (TRIG-06-002)."""
     app = FastAPI()
@@ -78,7 +81,9 @@ def client(dl) -> Iterator[TestClient]:
 
 
 @pytest.fixture
-def managed_case(dl, actor) -> as_VulnerabilityCase:
+def managed_case(
+    dl: SqliteDataLayer, actor: as_Service
+) -> as_VulnerabilityCase:
     """A case the ``actor`` fixture manages; no vendor or deployer yet."""
     case = make(
         as_VulnerabilityCase,
@@ -98,7 +103,7 @@ def managed_case(dl, actor) -> as_VulnerabilityCase:
     return case
 
 
-def _add_inert_vendor(dl, case: as_VulnerabilityCase) -> None:
+def _add_inert_vendor(dl: SqliteDataLayer, case: as_VulnerabilityCase) -> None:
     """A VENDOR invitee at RM RECEIVED, VF ``vf``: not yet replied."""
     vendor = make(
         as_CaseParticipant,
@@ -121,7 +126,7 @@ def _add_inert_vendor(dl, case: as_VulnerabilityCase) -> None:
     dl.save(case)
 
 
-def _add_vendor_at_vf(dl, case: as_VulnerabilityCase) -> None:
+def _add_vendor_at_vf(dl: SqliteDataLayer, case: as_VulnerabilityCase) -> None:
     """A joined VENDOR at fix-ready, the causal precondition for d→D."""
     vendor = make(
         as_CaseParticipant,
@@ -144,7 +149,7 @@ def _add_vendor_at_vf(dl, case: as_VulnerabilityCase) -> None:
 
 
 def _add_joined_deployer(
-    dl, case: as_VulnerabilityCase, rm: RM = RM.ACCEPTED
+    dl: SqliteDataLayer, case: as_VulnerabilityCase, rm: RM = RM.ACCEPTED
 ) -> None:
     """A DEPLOYER participant at ``rm`` that has not reported deployment.
 
@@ -173,13 +178,15 @@ def _add_joined_deployer(
     dl.save(case)
 
 
-def _roster(dl, case_id: str) -> tuple[dict[str, str], list]:
+def _roster(dl: SqliteDataLayer, case_id: str) -> tuple[dict[str, str], list]:
     case = dl.read_case(case_id)
     assert case is not None
     return dict(case.actor_participant_index), list(case.case_participants)
 
 
-def _participant_for(dl, case_id: str, target_id: str) -> CaseParticipant:
+def _participant_for(
+    dl: SqliteDataLayer, case_id: str, target_id: str
+) -> CaseParticipant:
     case = dl.read_case(case_id)
     assert case is not None
     participant = dl.read(case.actor_participant_index[target_id])
@@ -187,7 +194,7 @@ def _participant_for(dl, case_id: str, target_id: str) -> CaseParticipant:
     return participant
 
 
-def _stored_status(dl, status_id: str) -> ParticipantStatus:
+def _stored_status(dl: SqliteDataLayer, status_id: str) -> ParticipantStatus:
     """The status the trigger stored for its queued Add(ParticipantStatus).
 
     The target's record is left alone: it changes only when the
@@ -206,7 +213,12 @@ def _stored_status(dl, status_id: str) -> ParticipantStatus:
 
 @pytest.mark.spec("PRM-06-003")
 @pytest.mark.spec("TRIG-01-002")
-def test_v_to_V_on_behalf_of_a_vendor(client, dl, actor, managed_case):
+def test_v_to_V_on_behalf_of_a_vendor(
+    client: TestClient,
+    dl: SqliteDataLayer,
+    actor: as_Service,
+    managed_case: VulnerabilityCase,
+) -> None:
     _add_inert_vendor(dl, managed_case)
     roster_before = _roster(dl, managed_case.id_)
 
@@ -245,8 +257,14 @@ def test_v_to_V_on_behalf_of_a_vendor(client, dl, actor, managed_case):
     ids=["v-to-V", "d-to-D"],
 )
 def test_on_behalf_for_a_non_participant_is_refused(
-    client, dl, actor, managed_case, no_outbox_delivery, target, dimension
-):
+    client: TestClient,
+    dl: SqliteDataLayer,
+    actor: as_Service,
+    managed_case: VulnerabilityCase,
+    no_outbox_delivery: AsyncMock,
+    target: str,
+    dimension: dict[str, str],
+) -> None:
     """A status update is never a way into a case: refused, nothing created."""
     if target == _DEPLOYER_ID:
         # Satisfy the CSB-15-004 gate so only the participant guard can refuse.
@@ -276,8 +294,12 @@ def test_on_behalf_for_a_non_participant_is_refused(
 @pytest.mark.spec("TRIG-07-001")
 @pytest.mark.spec("PCR-08-001")
 def test_v_to_V_queues_the_activity_to_the_case_manager_and_flushes(
-    client, dl, actor, managed_case, no_outbox_delivery
-):
+    client: TestClient,
+    dl: SqliteDataLayer,
+    actor: as_Service,
+    managed_case: VulnerabilityCase,
+    no_outbox_delivery: AsyncMock,
+) -> None:
     _add_inert_vendor(dl, managed_case)
     before = set(dl.outbox_list())
     resp = client.post(
@@ -303,7 +325,12 @@ def test_v_to_V_queues_the_activity_to_the_case_manager_and_flushes(
 
 
 @pytest.mark.spec("PRM-06-004")
-def test_d_to_D_on_behalf_of_a_deployer(client, dl, actor, managed_case):
+def test_d_to_D_on_behalf_of_a_deployer(
+    client: TestClient,
+    dl: SqliteDataLayer,
+    actor: as_Service,
+    managed_case: VulnerabilityCase,
+) -> None:
     _add_vendor_at_vf(dl, managed_case)
     _add_joined_deployer(dl, managed_case)
 
@@ -333,8 +360,11 @@ def test_d_to_D_on_behalf_of_a_deployer(client, dl, actor, managed_case):
 @pytest.mark.spec("PRM-06-004")
 @pytest.mark.spec("PRM-06-008")
 def test_d_to_D_for_a_deployer_at_received_is_refused_by_entailment(
-    client, dl, actor, managed_case
-):
+    client: TestClient,
+    dl: SqliteDataLayer,
+    actor: as_Service,
+    managed_case: VulnerabilityCase,
+) -> None:
     """A deployer still at RM RECEIVED cannot have deployed a fix: the CS
     entailment refuses the write with the violation spelled out (EH-07-001)."""
     _add_vendor_at_vf(dl, managed_case)
@@ -362,8 +392,11 @@ def test_d_to_D_for_a_deployer_at_received_is_refused_by_entailment(
 
 @pytest.mark.spec("CSB-15-004")
 def test_d_to_D_is_refused_when_no_vendor_has_a_fix(
-    client, dl, actor, managed_case
-):
+    client: TestClient,
+    dl: SqliteDataLayer,
+    actor: as_Service,
+    managed_case: VulnerabilityCase,
+) -> None:
     _add_joined_deployer(dl, managed_case)
 
     resp = client.post(
@@ -388,8 +421,12 @@ def test_d_to_D_is_refused_when_no_vendor_has_a_fix(
 @pytest.mark.spec("PRM-06-005")
 @pytest.mark.spec("TRIG-01-003")
 def test_f_to_F_is_refused_with_a_structured_error(
-    client, dl, actor, managed_case, no_outbox_delivery
-):
+    client: TestClient,
+    dl: SqliteDataLayer,
+    actor: as_Service,
+    managed_case: VulnerabilityCase,
+    no_outbox_delivery: AsyncMock,
+) -> None:
     resp = client.post(
         _PATH.format(actor=actor.id_),
         json={
@@ -419,8 +456,13 @@ def test_f_to_F_is_refused_with_a_structured_error(
     [("vf_state", "vf", "PRM-06-003"), ("d_state", "d", "PRM-06-004")],
 )
 def test_lower_rungs_are_refused_at_the_body(
-    client, actor, managed_case, field: str, value: str, rule: str
-):
+    client: TestClient,
+    actor: as_Service,
+    managed_case: VulnerabilityCase,
+    field: str,
+    value: str,
+    rule: str,
+) -> None:
     """Only v→V and d→D are assertable on behalf; the lower rungs are 422."""
     resp = client.post(
         _PATH.format(actor=actor.id_),
@@ -435,7 +477,9 @@ def test_lower_rungs_are_refused_at_the_body(
     assert rule in violation["msg"]
 
 
-def test_neither_dimension_is_refused(client, actor, managed_case):
+def test_neither_dimension_is_refused(
+    client: TestClient, actor: as_Service, managed_case: VulnerabilityCase
+) -> None:
     resp = client.post(
         _PATH.format(actor=actor.id_),
         json={"case_id": managed_case.id_, "target_actor_id": _VENDOR_ID},
@@ -453,8 +497,11 @@ def test_neither_dimension_is_refused(client, actor, managed_case):
 
 @pytest.mark.spec("PRM-06-003")
 def test_non_manager_asserting_actor_is_refused(
-    client, dl, actor, managed_case
-):
+    client: TestClient,
+    dl: SqliteDataLayer,
+    actor: as_Service,
+    managed_case: VulnerabilityCase,
+) -> None:
     """The ``actor`` fixture is demoted to COORDINATOR: no on-behalf authority."""
     cm = dl.read(managed_case.actor_participant_index[actor.id_])
     assert isinstance(cm, CaseParticipant)
@@ -475,7 +522,9 @@ def test_non_manager_asserting_actor_is_refused(
 
 
 @pytest.mark.spec("TRIG-01-003")
-def test_unknown_case_is_404(client, actor, no_outbox_delivery):
+def test_unknown_case_is_404(
+    client: TestClient, actor: as_Service, no_outbox_delivery: AsyncMock
+) -> None:
     resp = client.post(
         _PATH.format(actor=actor.id_),
         json={
@@ -490,7 +539,9 @@ def test_unknown_case_is_404(client, actor, no_outbox_delivery):
 
 
 @pytest.mark.spec("TRIG-01-003")
-def test_unknown_actor_is_404(client, managed_case):
+def test_unknown_actor_is_404(
+    client: TestClient, managed_case: VulnerabilityCase
+) -> None:
     resp = client.post(
         _PATH.format(actor="nonexistent-actor"),
         json={
@@ -504,7 +555,12 @@ def test_unknown_actor_is_404(client, managed_case):
 
 
 @pytest.mark.spec("TRIG-03-002")
-def test_unknown_body_fields_are_ignored(client, dl, actor, managed_case):
+def test_unknown_body_fields_are_ignored(
+    client: TestClient,
+    dl: SqliteDataLayer,
+    actor: as_Service,
+    managed_case: VulnerabilityCase,
+) -> None:
     _add_inert_vendor(dl, managed_case)
     resp = client.post(
         _PATH.format(actor=actor.id_),

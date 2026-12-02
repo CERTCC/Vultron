@@ -9,6 +9,7 @@ for state machines.
 """
 
 from enum import Enum
+from typing import LiteralString
 
 from pydantic import BaseModel
 from transitions import Machine
@@ -28,7 +29,7 @@ class TransitionBase(BaseModel):
     dest: NonEmptyString | Enum
 
 
-def mermaid_machine(M: Machine):
+def mermaid_machine(M: Machine) -> LiteralString:
     lines = []
     lines.append("```mermaid")
     lines.append("flowchart LR")

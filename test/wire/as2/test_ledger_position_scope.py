@@ -40,6 +40,7 @@ from vultron.wire.as2.factories import (
     add_note_to_case_activity,
     rm_create_report_activity,
 )
+from vultron.wire.as2.vocab.base.objects.activities.transitive import as_Add
 from vultron.wire.as2.vocab.base.objects.object_types import as_Note
 from vultron.wire.as2.vocab.objects.vulnerability_report import (
     as_VulnerabilityReport,
@@ -124,7 +125,7 @@ def test_a_reject_of_an_entry_may_state_no_position() -> None:
     assert not field.is_required()
 
 
-def _note_on_case():
+def _note_on_case() -> as_Add:
     case_id = "https://example.org/cases/scope"
     return add_note_to_case_activity(
         make(

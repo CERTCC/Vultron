@@ -29,7 +29,7 @@ from vultron.wire.as2.vocab.base.objects.activities.transitive import (
 
 
 class TestVocabEmbargoExamples(unittest.TestCase):
-    def test_embargo_event(self):
+    def test_embargo_event(self) -> None:
         obj = examples.embargo_event()
         assert isinstance(obj, EmbargoEvent)
 
@@ -47,7 +47,7 @@ class TestVocabEmbargoExamples(unittest.TestCase):
             assert obj.start_time.tzinfo is not None
             assert obj.start_time <= obj.end_time
 
-    def test_propose_embargo(self):
+    def test_propose_embargo(self) -> None:
         activity = examples.propose_embargo()
         assert isinstance(activity, as_Activity)
         vendor = examples.vendor()
@@ -61,7 +61,7 @@ class TestVocabEmbargoExamples(unittest.TestCase):
         assert activity.object_ == embargo
         assert activity.context == case.id_
 
-    def test_accept_embargo(self):
+    def test_accept_embargo(self) -> None:
         activity = examples.accept_embargo()
         assert isinstance(activity, as_Activity)
         vendor = examples.vendor()
@@ -76,7 +76,7 @@ class TestVocabEmbargoExamples(unittest.TestCase):
         accepted_proposal = cast(as_Offer, activity.object_)
         assert accepted_proposal.id_ == proposal.id_
 
-    def test_reject_embargo(self):
+    def test_reject_embargo(self) -> None:
         activity = examples.reject_embargo()
         assert isinstance(activity, as_Activity)
         vendor = examples.vendor()
@@ -91,7 +91,7 @@ class TestVocabEmbargoExamples(unittest.TestCase):
         rejected_proposal = cast(as_Offer, activity.object_)
         assert rejected_proposal.id_ == proposal.id_
 
-    def test_activate_embargo(self):
+    def test_activate_embargo(self) -> None:
         """The owner adds the EmbargoEvent itself to the case (ADR-0180)."""
         activity = examples.activate_embargo()
         vendor = examples.vendor()
@@ -106,7 +106,7 @@ class TestVocabEmbargoExamples(unittest.TestCase):
         assert activity.target == case.id_
         assert activity.object_ == embargo
 
-    def test_reject_embargo_proposal(self):
+    def test_reject_embargo_proposal(self) -> None:
         """The owner's Reject of the EmbargoEvent itself (ADR-0122, ADR-0180)."""
         activity = examples.reject_embargo_proposal()
         vendor = examples.vendor()
@@ -121,7 +121,7 @@ class TestVocabEmbargoExamples(unittest.TestCase):
         assert activity.target == case.id_
         assert activity.object_ == embargo
 
-    def test_revision_decisions_name_the_revision_invite(self):
+    def test_revision_decisions_name_the_revision_invite(self) -> None:
         """An owner decision on a revision names the revision's Invite (ADR-0180)."""
         revision = examples.propose_embargo_revision()
         for activity in (
@@ -132,7 +132,7 @@ class TestVocabEmbargoExamples(unittest.TestCase):
                 assert activity.in_reply_to == revision.id_
                 assert activity.in_reply_to != examples.propose_embargo().id_
 
-    def test_announce_embargo(self):
+    def test_announce_embargo(self) -> None:
         activity = examples.announce_embargo()
         assert isinstance(activity, as_Activity)
         vendor = examples.vendor()
@@ -147,7 +147,7 @@ class TestVocabEmbargoExamples(unittest.TestCase):
         assert activity.object_ == embargo
         assert activity.to is not None
 
-    def test_announce_embargo_termination(self):
+    def test_announce_embargo_termination(self) -> None:
         """The CASE_MANAGER's announcement after it applies a termination."""
         activity = examples.announce_embargo_termination()
         assert isinstance(activity, as_Announce)
@@ -161,7 +161,7 @@ class TestVocabEmbargoExamples(unittest.TestCase):
         assert activity.context == examples.case().id_
         assert activity.object_ == examples.embargo_event(90)
 
-    def test_remove_embargo(self):
+    def test_remove_embargo(self) -> None:
         activity = examples.remove_embargo()
         assert isinstance(activity, as_Activity)
         vendor = examples.vendor()
@@ -182,7 +182,7 @@ class TestVocabEmbargoExamples(unittest.TestCase):
         embargo = cast(EmbargoEvent, embargo_raw)
         assert embargo.context == case.id_
 
-    def test_relay_embargo_proposal(self):
+    def test_relay_embargo_proposal(self) -> None:
         """The CASE_MANAGER's relay of a proposal to one participant."""
         activity = examples.relay_embargo_proposal()
         assert isinstance(activity, as_Invite)
@@ -201,7 +201,7 @@ class TestVocabEmbargoExamples(unittest.TestCase):
         assert activity.end_time > activity.published
         assert activity.end_time <= embargo.end_time
 
-    def test_notify_embargo_termination(self):
+    def test_notify_embargo_termination(self) -> None:
         """The CASE_MANAGER's termination notice to one participant."""
         activity = examples.notify_embargo_termination()
         assert isinstance(activity, as_Remove)

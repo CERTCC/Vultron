@@ -3,6 +3,8 @@
 Spec: SHD-06-002, SHD-06-003, SHD-06-006.
 """
 
+from typing import Any
+
 import pytest
 
 from test.measure.action_rules.builders import make_rule
@@ -18,6 +20,7 @@ from vultron.core.states.participant_embargo_consent import EmbargoConsentState
 from vultron.core.states.rm import RM
 from vultron.enums.roles import CVDRole
 from vultron.measure.action_rules import (
+    AuthoredRule,
     PointComparison,
     Position,
     ResultKind,
@@ -27,6 +30,7 @@ from vultron.measure.action_rules import (
 )
 from vultron.measure.standing import StandingRecord, case_standing
 from vultron.shadow.dashboard import view
+from vultron.shadow.dashboard.view.action_rules import RuleRows
 
 _NAMES = {BUILT_VENDOR: "Vendor One", BUILT_VENDOR_2: "Vendor Two"}
 
@@ -36,17 +40,19 @@ def standing() -> StandingRecord:
     return case_standing(two_vendors_ledger().case_ledger())
 
 
-def _publish():
+def _publish() -> AuthoredRule:
     """A rule that the publication serves the end desiderata: the
     two-vendor case's trade-off move."""
     return make_rule(action="cs.public_becomes_aware", desiderata=("P≺X",))
 
 
-def _of_rule(rows, number=1):
+def _of_rule(
+    rows: tuple[dict[str, str | int], ...], number=1
+) -> list[dict[str, str | int]]:
     return [r for r in rows if r["Rule"] == f"Rule {number}"]
 
 
-def _rows(standing, *rules):
+def _rows(standing: StandingRecord, *rules: Any) -> RuleRows:
     table = list(rules)
     return view.action_rule_rows(
         view.rule_comparisons(standing, table), _NAMES, table
@@ -55,8 +61,8 @@ def _rows(standing, *rules):
 
 @pytest.mark.spec("SHD-06-002")
 def test_a_trade_off_move_agrees_for_one_vendor_and_disagrees_for_another(
-    standing,
-):
+    standing: StandingRecord,
+) -> None:
     rows = _rows(standing, _publish())
     by_vendor = {r["Vendor"]: r["Result"] for r in _of_rule(rows.checked)}
     assert by_vendor == {
@@ -65,7 +71,9 @@ def test_a_trade_off_move_agrees_for_one_vendor_and_disagrees_for_another(
     }
 
 
-def test_a_checked_rule_shows_its_deciding_part_and_named_changes(standing):
+def test_a_checked_rule_shows_its_deciding_part_and_named_changes(
+    standing: StandingRecord,
+) -> None:
     (first, _) = _of_rule(_rows(standing, _publish()).checked)
     assert first["Rule"] == "Rule 1"
     assert first["Move"] == "cs.public_becomes_aware"
@@ -75,7 +83,9 @@ def test_a_checked_rule_shows_its_deciding_part_and_named_changes(standing):
 
 
 @pytest.mark.spec("SHD-06-003")
-def test_a_rule_disagreement_and_a_misplaced_rule_are_flagged(standing):
+def test_a_rule_disagreement_and_a_misplaced_rule_are_flagged(
+    standing: StandingRecord,
+) -> None:
     # Neither vendor can make its fix ready here: one has, and the other
     # has not accepted the report.
     not_allowed = make_rule(
@@ -96,14 +106,16 @@ def test_a_rule_disagreement_and_a_misplaced_rule_are_flagged(standing):
     )
 
 
-def test_one_flagged_result_reads_in_the_singular(standing):
+def test_one_flagged_result_reads_in_the_singular(
+    standing: StandingRecord,
+) -> None:
     rows = _rows(standing, _publish())
     note = view.flagged_note(rows)
     assert note is not None
     assert note.startswith("1 flagged result:")
 
 
-def test_no_flagged_result_gives_no_warning(standing):
+def test_no_flagged_result_gives_no_warning(standing: StandingRecord) -> None:
     agrees = make_rule(
         action="cs.public_becomes_aware",
         desiderata=("P≺X",),
@@ -115,7 +127,9 @@ def test_no_flagged_result_gives_no_warning(standing):
 
 
 @pytest.mark.spec("SHD-06-006")
-def test_an_unscored_rule_has_no_number_and_says_why(standing):
+def test_an_unscored_rule_has_no_number_and_says_why(
+    standing: StandingRecord,
+) -> None:
     monitor = make_rule(action=Actions.MONITOR_FOR_ATTACKS)
     rows = _rows(standing, monitor)
     assert _of_rule(rows.checked) == []
@@ -129,8 +143,8 @@ def test_an_unscored_rule_has_no_number_and_says_why(standing):
 
 @pytest.mark.spec("SHD-06-006")
 def test_a_rule_with_a_pec_part_is_undecided_on_a_reading_without_consent(
-    standing,
-):
+    standing: StandingRecord,
+) -> None:
     agree = make_rule(
         action="pec.agree",
         roles=frozenset({CVDRole.VENDOR}),
@@ -149,7 +163,7 @@ def test_a_rule_with_a_pec_part_is_undecided_on_a_reading_without_consent(
     }
 
 
-def test_an_unclaimed_move_names_no_rule(standing):
+def test_an_unclaimed_move_names_no_rule(standing: StandingRecord) -> None:
     rows = _rows(standing)
     assert rows.checked
     for row in rows.checked:
@@ -158,7 +172,9 @@ def test_an_unclaimed_move_names_no_rule(standing):
         assert row["Action"] == ""
 
 
-def test_the_rows_number_the_authored_table_by_default(standing):
+def test_the_rows_number_the_authored_table_by_default(
+    standing: StandingRecord,
+) -> None:
     rows = view.action_rule_rows(view.rule_comparisons(standing), _NAMES)
     numbered = [
         r for r in (*rows.checked, *rows.unnumbered) if r["Rule"] != "—"
@@ -173,7 +189,9 @@ def test_the_rows_number_the_authored_table_by_default(standing):
         )
 
 
-def test_a_rule_outside_the_numbering_table_is_refused(standing):
+def test_a_rule_outside_the_numbering_table_is_refused(
+    standing: StandingRecord,
+) -> None:
     comparisons = view.rule_comparisons(standing, [_publish()])
     with pytest.raises(
         ValueError, match="the rule is not one of the numbered table's rules"
@@ -181,7 +199,7 @@ def test_a_rule_outside_the_numbering_table_is_refused(standing):
         view.action_rule_rows(comparisons, _NAMES, [])
 
 
-def test_a_result_for_one_open_proposal_names_it():
+def test_a_result_for_one_open_proposal_names_it() -> None:
     """A rule with a proposal part matches once for each open proposal, so
     its row names the proposal (SHD-05-020)."""
     rule = make_rule(

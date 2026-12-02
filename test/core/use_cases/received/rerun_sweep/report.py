@@ -39,7 +39,11 @@ from vultron.wire.as2.factories import (
     rm_submit_report_activity,
     rm_validate_report_activity,
 )
-from vultron.wire.as2.vocab.base.objects.activities.transitive import as_Offer
+from vultron.wire.as2.vocab.base.objects.activities.transitive import (
+    as_Accept,
+    as_Offer,
+    as_TentativeReject,
+)
 from vultron.wire.as2.vocab.objects.vulnerability_report import (
     as_VulnerabilityReport,
 )
@@ -198,7 +202,10 @@ def _with_embargo(dl: SqliteDataLayer) -> None:
     write_consent_rows(dl, case)
 
 
-def _verdict(build, rm: RM = RM.RECEIVED) -> Scenario:
+def _verdict(
+    build: Callable[..., as_Accept] | Callable[..., as_TentativeReject],
+    rm: RM = RM.RECEIVED,
+) -> Scenario:
     dl = _store(MANAGER_ID, rm)
     _with_embargo(dl)
     event = received_event(

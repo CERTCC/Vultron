@@ -53,17 +53,22 @@ class TestCsEventLabel:
             (CS_pxa.Pxa, CS_pxa.PxA, "attacks observed"),
         ],
     )
-    def test_single_dimension_label(self, before, after, expected):
+    def test_single_dimension_label(
+        self,
+        before: CS_d | CS_pxa | CS_vf,
+        after: CS_d | CS_pxa | CS_vf,
+        expected: str,
+    ) -> None:
         assert cs_event_label(before, after) == expected
 
-    def test_multi_dimension_label_joins_all_events(self):
+    def test_multi_dimension_label_joins_all_events(self) -> None:
         """A multi-step transition names every sub-dimension that advanced."""
         assert (
             cs_event_label(CS_pxa.pxa, CS_pxa.PXa)
             == "publicly known, exploit public"
         )
 
-    def test_no_change_label(self):
+    def test_no_change_label(self) -> None:
         assert cs_event_label(CS_vf.Vf, CS_vf.Vf) == NO_CHANGE_LABEL
 
     @pytest.mark.parametrize(
@@ -74,7 +79,9 @@ class TestCsEventLabel:
             (CS_pxa.Pxa, CS_pxa.pxa),
         ],
     )
-    def test_backward_move_is_labelled_a_regression(self, before, after):
+    def test_backward_move_is_labelled_a_regression(
+        self, before: CS_d | CS_pxa | CS_vf, after: CS_d | CS_pxa | CS_vf
+    ) -> None:
         """CS events are monotonic, so a backward move is an anomaly.
 
         Without this branch the label fell through to "no change", producing a
@@ -82,7 +89,7 @@ class TestCsEventLabel:
         """
         assert cs_event_label(before, after) == REGRESSION_LABEL
 
-    def test_mixed_dimensions_raise_type_error(self):
+    def test_mixed_dimensions_raise_type_error(self) -> None:
         """A VF/PXA mix has non-comparable fields — fail loudly, not silently.
 
         Previously this raised an opaque ``AttributeError`` from inside the
@@ -95,7 +102,9 @@ class TestCsEventLabel:
 class TestLogCsTransition:
     """log_cs_transition() emits the SL-04-006 CS template at INFO."""
 
-    def test_vf_transition_logged_at_info(self, caplog):
+    def test_vf_transition_logged_at_info(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
         with caplog.at_level(logging.INFO, logger=logger.name):
             log_cs_transition(logger, ACTOR, CASE, CS_vf.Vf, CS_vf.VF)
 
@@ -105,7 +114,9 @@ class TestLogCsTransition:
         )
         assert caplog.records[0].levelno == logging.INFO
 
-    def test_pxa_transition_logged_at_info(self, caplog):
+    def test_pxa_transition_logged_at_info(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
         with caplog.at_level(logging.INFO, logger=logger.name):
             log_cs_transition(logger, ACTOR, CASE, CS_pxa.pxa, CS_pxa.Pxa)
 
@@ -114,14 +125,18 @@ class TestLogCsTransition:
             f" for case '{CASE}'" in caplog.text
         )
 
-    def test_no_op_transition_emits_nothing(self, caplog):
+    def test_no_op_transition_emits_nothing(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
         """An unchanged CS dimension is not a protocol event (SL-04-007)."""
         with caplog.at_level(logging.INFO, logger=logger.name):
             log_cs_transition(logger, ACTOR, CASE, CS_vf.Vf, CS_vf.Vf)
 
         assert caplog.records == []
 
-    def test_backward_move_logged_at_warning_not_info(self, caplog):
+    def test_backward_move_logged_at_warning_not_info(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
         """A regression is an anomaly to investigate, not a case milestone."""
         with caplog.at_level(logging.DEBUG, logger=logger.name):
             log_cs_transition(logger, ACTOR, CASE, CS_vf.VF, CS_vf.vf)
@@ -134,7 +149,9 @@ class TestLogCsTransition:
 class TestLogRmTransition:
     """log_rm_transition() emits the SL-04-006 RM template at INFO."""
 
-    def test_transition_logged_at_info(self, caplog):
+    def test_transition_logged_at_info(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
         with caplog.at_level(logging.INFO, logger=logger.name):
             log_rm_transition(logger, ACTOR, CASE, RM.VALID, RM.ACCEPTED)
 
@@ -144,7 +161,9 @@ class TestLogRmTransition:
         )
         assert caplog.records[0].levelno == logging.INFO
 
-    def test_no_op_transition_emits_nothing(self, caplog):
+    def test_no_op_transition_emits_nothing(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
         """Re-asserting the current RM state is bookkeeping (SL-04-007)."""
         with caplog.at_level(logging.INFO, logger=logger.name):
             log_rm_transition(logger, ACTOR, CASE, RM.ACCEPTED, RM.ACCEPTED)
@@ -155,7 +174,9 @@ class TestLogRmTransition:
 class TestLogEmTransition:
     """log_em_transition() emits the SL-04-006 embargo template at INFO."""
 
-    def test_proposed_to_active_logged_at_info(self, caplog):
+    def test_proposed_to_active_logged_at_info(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
         with caplog.at_level(logging.INFO, logger=logger.name):
             log_em_transition(logger, ACTOR, CASE, EM.PROPOSED, EM.ACTIVE)
 
@@ -165,7 +186,9 @@ class TestLogEmTransition:
         )
         assert caplog.records[0].levelno == logging.INFO
 
-    def test_active_to_exited_logged_at_info(self, caplog):
+    def test_active_to_exited_logged_at_info(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
         with caplog.at_level(logging.INFO, logger=logger.name):
             log_em_transition(logger, ACTOR, CASE, EM.ACTIVE, EM.EXITED)
 
@@ -174,7 +197,9 @@ class TestLogEmTransition:
             in caplog.text
         )
 
-    def test_no_op_transition_emits_nothing(self, caplog):
+    def test_no_op_transition_emits_nothing(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
         with caplog.at_level(logging.INFO, logger=logger.name):
             log_em_transition(logger, ACTOR, CASE, EM.ACTIVE, EM.ACTIVE)
 
@@ -184,7 +209,9 @@ class TestLogEmTransition:
 class TestOtherNarrativeHelpers:
     """Engagement and invite-receipt templates (SL-04-006)."""
 
-    def test_case_engagement_logged_at_info(self, caplog):
+    def test_case_engagement_logged_at_info(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
         with caplog.at_level(logging.INFO, logger=logger.name):
             log_case_engagement(logger, ACTOR, CASE, RM.VALID, RM.ACCEPTED)
 
@@ -194,7 +221,9 @@ class TestOtherNarrativeHelpers:
         )
         assert caplog.records[0].levelno == logging.INFO
 
-    def test_invite_received_logged_at_info(self, caplog):
+    def test_invite_received_logged_at_info(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
         sender = "https://example.org/actors/coordinator"
         with caplog.at_level(logging.INFO, logger=logger.name):
             log_invite_received(logger, ACTOR, CASE, sender)
@@ -205,7 +234,9 @@ class TestOtherNarrativeHelpers:
         )
         assert caplog.records[0].levelno == logging.INFO
 
-    def test_engagement_no_op_emits_nothing(self, caplog):
+    def test_engagement_no_op_emits_nothing(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
         """Re-engaging an already-engaged case did not engage it.
 
         ``update_participant_rm_state`` returns ``True`` on the idempotent

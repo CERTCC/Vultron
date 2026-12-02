@@ -54,7 +54,7 @@ def _adapter_holding(
 
 def test_an_id_held_as_another_activity_is_no_offer_to_answer(
     monkeypatch: pytest.MonkeyPatch,
-):
+) -> None:
     held = make(
         as_Add,
         actor=_OFFERER,
@@ -69,7 +69,7 @@ def test_an_id_held_as_another_activity_is_no_offer_to_answer(
 
 def test_an_offer_of_no_item_or_reference_has_no_offered_content(
     monkeypatch: pytest.MonkeyPatch,
-):
+) -> None:
     held = recommend_actor_activity(
         _MANAGER, target=_CASE, actor=_OFFERER, to=[_MANAGER], at=authored_at()
     )

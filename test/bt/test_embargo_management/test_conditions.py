@@ -16,6 +16,8 @@
 import unittest
 
 import vultron.bt.embargo_management.conditions as emc
+from vultron.bt.base.bt_node import ConditionCheck
+from vultron.bt.base.composites import FallbackNode
 from vultron.bt.base.node_status import NodeStatus
 from vultron.core.states.em import EM
 
@@ -25,7 +27,7 @@ class MockState:
 
 
 class TestEmbargoManagementConditions(unittest.TestCase):
-    def setUp(self):
+    def setUp(self) -> None:
         self.emstates = tuple(EM)
         self.checks = {
             EM.NONE: emc.EMinStateNone,
@@ -35,10 +37,10 @@ class TestEmbargoManagementConditions(unittest.TestCase):
             EM.EXITED: emc.EMinStateExited,
         }
 
-    def tearDown(self):
+    def tearDown(self) -> None:
         pass
 
-    def test_q_em_in_whatever(self):
+    def test_q_em_in_whatever(self) -> None:
         for expect_success, check in self.checks.items():
             c = check()
             c.bb = MockState()
@@ -54,7 +56,7 @@ class TestEmbargoManagementConditions(unittest.TestCase):
                     f"State {state} should have failed"
                 )
 
-    def test_em_in_state_active(self):
+    def test_em_in_state_active(self) -> None:
         """Test that the EMinStateActive node is instantiated with the correct state
 
         Returns:
@@ -65,7 +67,7 @@ class TestEmbargoManagementConditions(unittest.TestCase):
 
         self._test_in_state(cls, should_succeed)
 
-    def test_em_in_state_none(self):
+    def test_em_in_state_none(self) -> None:
         """Test that the EMinStateNone node is instantiated with the correct state
 
         Returns:
@@ -76,7 +78,11 @@ class TestEmbargoManagementConditions(unittest.TestCase):
 
         self._test_in_state(cls, should_succeed)
 
-    def _test_in_state(self, cls, expected_states):
+    def _test_in_state(
+        self,
+        cls: type[ConditionCheck | FallbackNode],
+        expected_states: tuple[EM] | tuple[EM, EM] | tuple[EM, EM, EM],
+    ) -> None:
         for state in EM:
             node = cls()
             node.bb = MockState()
@@ -89,7 +95,7 @@ class TestEmbargoManagementConditions(unittest.TestCase):
             else:
                 assert node.status == NodeStatus.FAILURE
 
-    def test_em_in_state_proposed(self):
+    def test_em_in_state_proposed(self) -> None:
         """Test that the EMinStateProposed node is instantiated with the correct state
 
         Returns:
@@ -100,7 +106,7 @@ class TestEmbargoManagementConditions(unittest.TestCase):
 
         self._test_in_state(cls, should_succeed)
 
-    def test_em_in_state_revise(self):
+    def test_em_in_state_revise(self) -> None:
         """Test that the EMinStateRevise node is instantiated with the correct state
 
         Returns:
@@ -111,7 +117,7 @@ class TestEmbargoManagementConditions(unittest.TestCase):
 
         self._test_in_state(cls, should_succeed)
 
-    def test_em_in_state_exited(self):
+    def test_em_in_state_exited(self) -> None:
         """Test that the EMinStateExited node is instantiated with the correct state
 
         Returns:
@@ -122,7 +128,7 @@ class TestEmbargoManagementConditions(unittest.TestCase):
 
         self._test_in_state(cls, should_succeed)
 
-    def test_em_in_state_active_or_revise(self):
+    def test_em_in_state_active_or_revise(self) -> None:
         """Test that the FallbackNode is instantiated with the correct children
 
         Returns:
@@ -133,7 +139,7 @@ class TestEmbargoManagementConditions(unittest.TestCase):
 
         self._test_in_state(node, expected_states)
 
-    def test_em_in_state_none_or_exited(self):
+    def test_em_in_state_none_or_exited(self) -> None:
         """Test that the FallbackNode is instantiated with the correct children
 
         Returns:
@@ -144,7 +150,7 @@ class TestEmbargoManagementConditions(unittest.TestCase):
 
         self._test_in_state(node, expected_states)
 
-    def test_em_in_state_propose_or_revise(self):
+    def test_em_in_state_propose_or_revise(self) -> None:
         """Test that the FallbackNode is instantiated with the correct children
 
         Returns:
@@ -155,7 +161,7 @@ class TestEmbargoManagementConditions(unittest.TestCase):
 
         self._test_in_state(node, expected_states)
 
-    def test_em_in_state_none_or_proposed_or_revise(self):
+    def test_em_in_state_none_or_proposed_or_revise(self) -> None:
         """Test that the FallbackNode is instantiated with the correct children
 
         Returns:

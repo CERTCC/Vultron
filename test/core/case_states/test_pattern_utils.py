@@ -34,30 +34,30 @@ class Bar(IntEnum):
 
 
 class MyTestCase(unittest.TestCase):
-    def setUp(self):
+    def setUp(self) -> None:
         pass
 
-    def tearDown(self):
+    def tearDown(self) -> None:
         pass
 
-    def test_enum_list_to_string_list(self):
+    def test_enum_list_to_string_list(self) -> None:
         list_of_items = [Foo.No, Bar.Yes]
         results = enum_list_to_string_list(list_of_items)
         assert results == ["Foo.No", "Bar.Yes"]
 
-    def test_enum_item_in_list(self):
+    def test_enum_item_in_list(self) -> None:
         list_of_items = [Foo.No, Bar.Yes]
         for test_item in [Foo.No, Bar.Yes]:
             assert enum_item_in_list(test_item, list_of_items)
         for test_item in [Foo.Yes, Bar.No]:
             assert not enum_item_in_list(test_item, list_of_items)
 
-    def test_uniq_enum_iter(self):
+    def test_uniq_enum_iter(self) -> None:
         list_of_items = [Foo.No, Bar.Yes, Foo.No, Bar.Yes]
         results = list(uniq_enum_iter(list_of_items))
         assert results == [Foo.No, Bar.Yes]
 
-    def test_unique_enum_list(self):
+    def test_unique_enum_list(self) -> None:
         list_of_items = [Foo.No, Bar.Yes, Foo.No, Bar.Yes]
         results = unique_enum_list(list_of_items)
         assert results == [Foo.No, Bar.Yes]

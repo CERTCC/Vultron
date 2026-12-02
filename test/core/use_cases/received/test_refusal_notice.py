@@ -203,7 +203,7 @@ def _notices(net: LedgerNetwork, sender: str, to: str) -> list[Any]:
 @pytest.mark.spec("CLP-10-022")
 @pytest.mark.spec("CLP-05-004")
 @pytest.mark.spec("CLP-05-005")
-def test_a_precondition_refusal_queues_one_refusal_notice():
+def test_a_precondition_refusal_queues_one_refusal_notice() -> None:
     net, _, invite_id = _network("queued")
     event = _accept_event(net, invite_id)
     tree = _tree(net.case_id, BYSTANDER)
@@ -231,7 +231,7 @@ def test_a_precondition_refusal_queues_one_refusal_notice():
 
 @pytest.mark.spec("CLP-05-001")
 @pytest.mark.spec("DL-06-004")
-def test_the_refusal_notice_embeds_the_refused_activity_as_received():
+def test_the_refusal_notice_embeds_the_refused_activity_as_received() -> None:
     """The notice embeds the body intake archived, verbatim: a ``cc``, an
     ``endTime`` and a key no vocabulary names all survive (ADR-0149)."""
     net, _, invite_id = _network("verbatim")
@@ -268,7 +268,7 @@ def test_the_refusal_notice_embeds_the_refused_activity_as_received():
 
 @pytest.mark.spec("CLP-05-001")
 @pytest.mark.spec("CLP-04-007")
-def test_a_refusal_notice_commits_nothing():
+def test_a_refusal_notice_commits_nothing() -> None:
     net, _, invite_id = _network("uncommitted")
     before = len(net.stores[MANAGER].list_objects("CaseLedgerEntry"))
 
@@ -285,7 +285,7 @@ def test_a_refusal_notice_commits_nothing():
 @pytest.mark.spec("CLP-02-005")
 @pytest.mark.spec("CLP-05-006")
 @pytest.mark.spec("CLP-10-042")
-def test_a_sender_guard_refusal_queues_no_notice():
+def test_a_sender_guard_refusal_queues_no_notice() -> None:
     net, _, invite_id = _network("sender-guard")
     event = _accept_event(net, invite_id, sender=STRANGER)
     tree = _tree(net.case_id, STRANGER)
@@ -301,7 +301,7 @@ def test_a_sender_guard_refusal_queues_no_notice():
 
 @pytest.mark.spec("CLP-05-006")
 @pytest.mark.spec("CLP-10-042")
-def test_a_skipped_repeat_answer_under_a_new_id_queues_no_notice():
+def test_a_skipped_repeat_answer_under_a_new_id_queues_no_notice() -> None:
     """A repeat answer is ``SKIPPED``, not refused, so no notice (AC-4)."""
     net, embargo_id, invite_id = _network("repeat")
     first = net.receive_event(MANAGER, _accept_event(net, invite_id, tag="1"))
@@ -322,7 +322,9 @@ def test_a_skipped_repeat_answer_under_a_new_id_queues_no_notice():
 
 @pytest.mark.spec("CLP-10-044")
 @pytest.mark.spec("OX-06-002")
-def test_a_rerun_whose_stub_was_never_written_queues_no_second_notice():
+def test_a_rerun_whose_stub_was_never_written_queues_no_second_notice() -> (
+    None
+):
     """The receipt stub's write is best-effort: when it is lost, the record
     stays in holding and a resend runs the tree again.  The seen-before door
     tells the re-run, so the refusal effects are skipped and the first
@@ -345,7 +347,7 @@ def test_a_rerun_whose_stub_was_never_written_queues_no_second_notice():
 
 @pytest.mark.spec("CLP-10-044")
 @pytest.mark.spec("RSH-06-004")
-def test_a_rerun_of_a_refused_rm_regression_records_no_second_note():
+def test_a_rerun_of_a_refused_rm_regression_records_no_second_note() -> None:
     """A lost receipt stub commits and announces no second RSH-06-004 note.
 
     The re-run reads the record intake marked ``HANDLED`` and skips the
@@ -415,7 +417,7 @@ def test_a_rerun_of_a_refused_rm_regression_records_no_second_note():
 
 @pytest.mark.spec("CLP-05-006")
 @pytest.mark.spec("CLP-10-044")
-def test_a_redelivery_queues_no_second_notice():
+def test_a_redelivery_queues_no_second_notice() -> None:
     """The first refusal leaves a receipt stub, and the seen-before door
     refuses the redelivery from it before any refusal effect (ADR-0154)."""
     net, _, invite_id = _network("redelivery")
@@ -443,7 +445,7 @@ def test_a_redelivery_queues_no_second_notice():
 
 
 @pytest.mark.spec("CLP-10-043")
-def test_a_replica_queues_no_notice():
+def test_a_replica_queues_no_notice() -> None:
     net, _, invite_id = _network("replica")
     event = _accept_event(net, invite_id, sender=OWNER, receiver=BYSTANDER)
     tree = _tree(net.case_id, OWNER)
@@ -474,8 +476,8 @@ class _RanAfterNotice(EmitCapable, py_trees.behaviour.Behaviour):
 
 @pytest.mark.spec("CLP-10-045")
 def test_a_notice_that_cannot_be_built_does_not_stop_the_next_effect(
-    monkeypatch,
-):
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """Each refusal effect is best-effort on its own (the RSH-06-004 note)."""
 
     def _broken(self: EmitRefusalNoticeNode) -> tuple[str, str]:
@@ -508,7 +510,7 @@ def test_a_notice_that_cannot_be_built_does_not_stop_the_next_effect(
     assert _notices(net, MANAGER, BYSTANDER) == []
 
 
-def test_a_notice_outside_a_refusal_stage_fails_and_queues_nothing():
+def test_a_notice_outside_a_refusal_stage_fails_and_queues_nothing() -> None:
     net, _, invite_id = _network("loose")
     node = refusal_notice(net.case_id)
 
@@ -520,7 +522,7 @@ def test_a_notice_outside_a_refusal_stage_fails_and_queues_nothing():
 
 
 @pytest.mark.spec("CLP-05-001")
-def test_a_notice_takes_the_reason_its_diversion_names():
+def test_a_notice_takes_the_reason_its_diversion_names() -> None:
     """A diversion's notice carries its condition's reason, outside a stage."""
     net, _, invite_id = _network("reason-from")
     source = py_trees.behaviours.Success(name="Condition")
@@ -542,7 +544,9 @@ def test_a_notice_takes_the_reason_its_diversion_names():
     assert _as_id(notice.context) == net.case_id
 
 
-def test_a_notice_whose_reason_source_gave_none_fails_and_queues_nothing():
+def test_a_notice_whose_reason_source_gave_none_fails_and_queues_nothing() -> (
+    None
+):
     net, _, invite_id = _network("reason-from-empty")
     source = py_trees.behaviours.Success(name="Condition")
     node = with_case_id(EmitRefusalNoticeNode(reason_from=source), net.case_id)
@@ -554,7 +558,7 @@ def test_a_notice_whose_reason_source_gave_none_fails_and_queues_nothing():
     assert _notices(net, MANAGER, BYSTANDER) == []
 
 
-def test_a_notice_with_no_received_activity_is_a_wiring_fault():
+def test_a_notice_with_no_received_activity_is_a_wiring_fault() -> None:
     net, _, _ = _network("no-received-activity")
     tree = refusal_notice(net.case_id)
     assert isinstance(unscoped(tree), EmitRefusalNoticeNode)
@@ -594,7 +598,9 @@ def _refused_and_delivered(tag: str, *, pending: bool) -> tuple[Any, Any]:
 
 @pytest.mark.spec("CLP-06-006")
 @pytest.mark.spec("CLP-05-007")
-def test_the_participant_closes_its_pending_assertion(caplog):
+def test_the_participant_closes_its_pending_assertion(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     with caplog.at_level("WARNING"):
         (net, event), verdict = _refused_and_delivered("closed", pending=True)
 
@@ -615,7 +621,7 @@ def test_the_participant_closes_its_pending_assertion(caplog):
 
 
 @pytest.mark.spec("CLP-05-008")
-def test_the_participant_writes_no_case_state_and_sends_nothing():
+def test_the_participant_writes_no_case_state_and_sends_nothing() -> None:
     net, _, invite_id = _network("no-writes")
     event = _accept_event(net, invite_id)
     _run(net, MANAGER, _tree(net.case_id, BYSTANDER), event)
@@ -633,7 +639,7 @@ def test_the_participant_writes_no_case_state_and_sends_nothing():
 
 
 @pytest.mark.spec("HP-01-006")
-def test_a_notice_from_anyone_but_the_case_manager_is_refused():
+def test_a_notice_from_anyone_but_the_case_manager_is_refused() -> None:
     net, _, invite_id = _network("forged")
     event = _accept_event(net, invite_id)
     _run(net, MANAGER, _tree(net.case_id, BYSTANDER), event)
@@ -657,7 +663,7 @@ def test_a_notice_from_anyone_but_the_case_manager_is_refused():
     )
 
 
-def test_the_notice_routes_to_the_refusal_notice_semantics():
+def test_the_notice_routes_to_the_refusal_notice_semantics() -> None:
     net, _, invite_id = _network("routing")
     event = _accept_event(net, invite_id)
     _run(net, MANAGER, _tree(net.case_id, BYSTANDER), event)
@@ -674,7 +680,7 @@ def test_the_notice_routes_to_the_refusal_notice_semantics():
 
 
 @pytest.mark.spec("HP-01-039")
-def test_a_notice_naming_no_case_is_refused():
+def test_a_notice_naming_no_case_is_refused() -> None:
     """The receiver holds no replica of the case the notice names.
 
     A path-stage refusal, not a sender-guard one: the type declares the
@@ -709,7 +715,7 @@ def test_a_notice_naming_no_case_is_refused():
 
 
 @pytest.mark.spec("HP-01-039")
-def test_a_notice_reaching_the_case_manager_is_refused():
+def test_a_notice_reaching_the_case_manager_is_refused() -> None:
     """Only a participant reads a notice, so the manager path is refused.
 
     A path-stage refusal, not a sender-guard one: the rule states no
@@ -741,7 +747,7 @@ def test_a_notice_reaching_the_case_manager_is_refused():
 @pytest.mark.spec("CLP-05-001")
 @pytest.mark.spec("CLP-06-006")
 @pytest.mark.spec("CLP-05-007")
-def test_a_refused_leave_closes_the_owners_pending_leave():
+def test_a_refused_leave_closes_the_owners_pending_leave() -> None:
     """CM-23-011's answer to the owner's Leave closes its pending Leave.
 
     The Case Owner's ``Leave(VulnerabilityCase)`` reaches the CASE_MANAGER
@@ -793,7 +799,9 @@ def test_a_refused_leave_closes_the_owners_pending_leave():
 
 
 @pytest.mark.spec("CLP-05-001")
-def test_an_event_naming_no_refused_activity_is_refused_at_construction():
+def test_an_event_naming_no_refused_activity_is_refused_at_construction() -> (
+    None
+):
     net, _, invite_id = _network("unnamed")
     event = _accept_event(net, invite_id)
     _run(net, MANAGER, _tree(net.case_id, BYSTANDER), event)
@@ -827,7 +835,7 @@ def _notice_for(net: LedgerNetwork, refused_id: str) -> dict[str, Any]:
 @pytest.mark.spec("CLP-05-001")
 @pytest.mark.spec("RSH-06-004")
 @pytest.mark.spec("RSH-09-002")
-def test_a_refused_rm_regression_gets_the_notice_and_the_note():
+def test_a_refused_rm_regression_gets_the_notice_and_the_note() -> None:
     """The RSH-06-004 note is sent alongside the notice, not instead of it."""
     from vultron.core.states.em import EM
     from vultron.core.states.rm import RM
@@ -863,7 +871,7 @@ def test_a_refused_rm_regression_gets_the_notice_and_the_note():
 
 @pytest.mark.spec("CLP-02-005")
 @pytest.mark.spec("CLP-05-001")
-def test_a_refused_add_note_gets_the_notice_with_the_guards_reason():
+def test_a_refused_add_note_gets_the_notice_with_the_guards_reason() -> None:
     """A tree with no refusal effects of its own still answers (CS-22-001)."""
     from vultron.core.states.em import EM
     from vultron.wire.as2.factories import add_note_to_case_activity
@@ -905,7 +913,7 @@ def test_a_refused_add_note_gets_the_notice_with_the_guards_reason():
 @pytest.mark.spec("CLP-02-005")
 @pytest.mark.spec("CLP-05-001")
 @pytest.mark.spec("RSH-04-005")
-def test_a_participants_case_status_gets_no_notice_and_no_fault():
+def test_a_participants_case_status_gets_no_notice_and_no_fault() -> None:
     """A participant's Add(CaseStatus) is refused by the sender guard, since
     only the CASE_MANAGER sends one (RSH-04-005), so it has no answer: no
     notice and no fault."""

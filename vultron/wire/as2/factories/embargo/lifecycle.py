@@ -20,6 +20,7 @@ Spec: ``specs/activity-factories.yaml`` AF-01-001 through AF-04-003.
 """
 
 from datetime import datetime
+from typing import Any
 
 from vultron.core.models.embargo_termination import (
     TerminationCause,
@@ -57,7 +58,7 @@ def activate_embargo_activity(
     target: as_VulnerabilityCaseRef | None = None,
     *,
     at: datetime,
-    **kwargs,
+    **kwargs: Any,
 ) -> as_Add:
     """Build an Add(EmbargoEvent)[target=VulnerabilityCase].
 
@@ -101,7 +102,7 @@ def reject_embargo_proposal_activity(
     target: as_VulnerabilityCaseRef | None = None,
     *,
     at: datetime,
-    **kwargs,
+    **kwargs: Any,
 ) -> as_Reject:
     """Build a Reject(EmbargoEvent)[target=VulnerabilityCase].
 
@@ -143,7 +144,7 @@ def withdraw_from_embargo_activity(
     context: as_VulnerabilityCaseRef | None = None,
     *,
     at: datetime,
-    **kwargs,
+    **kwargs: Any,
 ) -> as_Leave:
     """Build a Leave(EmbargoEvent)[context=VulnerabilityCase].
 
@@ -180,7 +181,7 @@ def announce_embargo_activity(
     context: as_VulnerabilityCaseRef | None = None,
     *,
     at: datetime,
-    **kwargs,
+    **kwargs: Any,
 ) -> as_Announce:
     """Build an Announce(EmbargoEvent) — announces an active embargo.
 
@@ -229,7 +230,7 @@ def remove_embargo_from_case_activity(
     *,
     cause: TerminationCause | None = None,
     at: datetime,
-    **kwargs,
+    **kwargs: Any,
 ) -> as_Remove:
     """Build a Remove(EmbargoEvent), the case in ``origin``.
 

@@ -21,8 +21,10 @@ with its own DataLayer and dispatcher — no shared module-level state.
 
 import itertools
 import uuid
+from collections.abc import Iterator
 
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from test.support.objects import make
@@ -36,16 +38,16 @@ from vultron.core.models._helpers import (
 
 
 @pytest.fixture
-def app1():
+def app1() -> FastAPI:
     return create_app(docs_url=None, openapi_url=None)
 
 
 @pytest.fixture
-def app2():
+def app2() -> FastAPI:
     return create_app(docs_url=None, openapi_url=None)
 
 
-def test_create_app_auto_injects_datalayer(app1):
+def test_create_app_auto_injects_datalayer(app1: FastAPI) -> None:
     """create_app() lifespan should auto-inject a DataLayer override."""
     from vultron.adapters.driving.fastapi.deps import get_actor_dl
 
@@ -53,7 +55,9 @@ def test_create_app_auto_injects_datalayer(app1):
         assert get_actor_dl in app1.dependency_overrides
 
 
-def test_create_app_datalayers_are_distinct(app1, app2):
+def test_create_app_datalayers_are_distinct(
+    app1: FastAPI, app2: FastAPI
+) -> None:
     """Two create_app() instances must not share the same DataLayer."""
     from vultron.adapters.driving.fastapi.deps import get_actor_dl
 
@@ -63,7 +67,9 @@ def test_create_app_datalayers_are_distinct(app1, app2):
         assert dl1 is not dl2
 
 
-def test_create_app_datalayers_are_isolated(app1, app2):
+def test_create_app_datalayers_are_isolated(
+    app1: FastAPI, app2: FastAPI
+) -> None:
     """An actor created via app1 must not be visible to app2."""
     from vultron.wire.as2.vocab.base.objects.actors import as_Service
 
@@ -82,7 +88,7 @@ def test_create_app_datalayers_are_isolated(app1, app2):
         assert dl2.read(actor_id) is None
 
 
-def test_create_app_datalayer_override_not_clobbered(app1):
+def test_create_app_datalayer_override_not_clobbered(app1: FastAPI) -> None:
     """A pre-registered dependency_overrides entry is not overwritten."""
     from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
     from vultron.adapters.driving.fastapi.deps import get_actor_dl
@@ -98,7 +104,7 @@ def test_create_app_datalayer_override_not_clobbered(app1):
         assert resolved is custom_dl
 
 
-def test_create_app_per_app_dispatcher_on_state(app1):
+def test_create_app_per_app_dispatcher_on_state(app1: FastAPI) -> None:
     """create_app() lifespan stores a dispatcher on app.state.dispatcher."""
     with TestClient(app1):
         d = getattr(app1.state, "dispatcher", None)
@@ -107,7 +113,7 @@ def test_create_app_per_app_dispatcher_on_state(app1):
         assert callable(d.dispatch)
 
 
-def test_create_app_does_not_mutate_global_dispatcher(app1):
+def test_create_app_does_not_mutate_global_dispatcher(app1: FastAPI) -> None:
     """create_app() lifespan must not overwrite the module-level _DISPATCHER_SLOT."""
     original = ih._DISPATCHER_SLOT.value
 
@@ -115,7 +121,9 @@ def test_create_app_does_not_mutate_global_dispatcher(app1):
         assert ih._DISPATCHER_SLOT.value is original
 
 
-def test_create_app_dispatchers_are_distinct(app1, app2):
+def test_create_app_dispatchers_are_distinct(
+    app1: FastAPI, app2: FastAPI
+) -> None:
     """Two create_app() instances must each have their own dispatcher."""
     with TestClient(app1), TestClient(app2):
         d1 = app1.state.dispatcher
@@ -125,7 +133,7 @@ def test_create_app_dispatchers_are_distinct(app1, app2):
         assert d1 is not d2
 
 
-def test_create_app_lifespan_cleanup(app1):
+def test_create_app_lifespan_cleanup(app1: FastAPI) -> None:
     """After TestClient exits the lifespan, per-app state is cleared."""
     from vultron.adapters.driving.fastapi.deps import get_actor_dl
 
@@ -155,7 +163,7 @@ def _create_actor(client: TestClient, slug: str) -> str:
     return str(resp.json()["id"])
 
 
-def _store_count(app, actor_id: str) -> int:
+def _store_count(app: FastAPI, actor_id: str) -> int:
     """How many rows *actor_id*'s store holds in *app*'s own deployment."""
     from vultron.adapters.driven.datalayer_sqlite import get_datalayer
 
@@ -164,7 +172,9 @@ def _store_count(app, actor_id: str) -> int:
 
 
 @pytest.fixture
-def two_nodes():
+def two_nodes() -> Iterator[
+    tuple[FastAPI, TestClient, list[str], FastAPI, TestClient, list[str]]
+]:
     """Two ``create_app`` nodes in one process, each with its own base URL.
 
     Both host a ``case-actor``: the slug alone does not separate the nodes,
@@ -183,7 +193,12 @@ def two_nodes():
         yield app_a, client_a, ids_a, app_b, client_b, ids_b
 
 
-def test_each_node_lists_only_its_own_actors(two_nodes, caplog):
+def test_each_node_lists_only_its_own_actors(
+    two_nodes: tuple[
+        FastAPI, TestClient, list[str], FastAPI, TestClient, list[str]
+    ],
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     """``GET /actors/`` reads the serving node's deployment (DL-07-007).
 
     The listing alone would not show the defect: a foreign actor's store
@@ -214,7 +229,11 @@ def test_each_node_lists_only_its_own_actors(two_nodes, caplog):
     assert "shared by two distinct actor ids" not in caplog.text
 
 
-def test_each_nodes_info_reports_itself(two_nodes):
+def test_each_nodes_info_reports_itself(
+    two_nodes: tuple[
+        FastAPI, TestClient, list[str], FastAPI, TestClient, list[str]
+    ],
+) -> None:
     """``/info`` names the node's own base URL and actors (DL-07-012)."""
     _app_a, client_a, ids_a, _app_b, client_b, ids_b = two_nodes
 
@@ -225,7 +244,11 @@ def test_each_nodes_info_reports_itself(two_nodes):
     assert info_b == {"base_url": _NODE_B, "actors": ids_b}
 
 
-def test_reset_clears_only_the_serving_nodes_stores(two_nodes):
+def test_reset_clears_only_the_serving_nodes_stores(
+    two_nodes: tuple[
+        FastAPI, TestClient, list[str], FastAPI, TestClient, list[str]
+    ],
+) -> None:
     """The reset opens each store under the deployment it listed (DL-07-014).
 
     One of node A's actors is addressed through a path-scoped route first, so
@@ -259,7 +282,7 @@ def _is_marked(id_: str) -> bool:
 
 
 @pytest.mark.spec("OID-01-011")
-def test_create_app_installs_no_id_source():
+def test_create_app_installs_no_id_source() -> None:
     """Neither create_app() nor its lifespan replaces the id source (ARCH-16-001).
 
     Inside an install, ids still come from the installed source after the app

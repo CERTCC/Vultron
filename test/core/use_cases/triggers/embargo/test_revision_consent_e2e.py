@@ -32,6 +32,7 @@ the owner's adjudication moves the case to REVISE and indexes the proposal
 (EP-09-001).  The owner then answers by trigger as the CASE_MANAGER.
 """
 
+from collections.abc import Iterator
 from datetime import timedelta
 from typing import cast
 
@@ -309,7 +310,7 @@ class _Revision:
 
 
 @pytest.fixture
-def revision():
+def revision() -> Iterator[_Revision]:
     scenario = _Revision()
     try:
         yield scenario
@@ -334,7 +335,9 @@ _UNINVITED = EmbargoConsentState.UNINVITED
 
 @pytest.mark.spec("EP-05-002")
 @pytest.mark.spec("MSM-07-005")
-def test_proposing_a_revision_changes_nobodys_consent(revision: _Revision):
+def test_proposing_a_revision_changes_nobodys_consent(
+    revision: _Revision,
+) -> None:
     """ACTIVE -> REVISE: everyone stays a signatory to A; the proposer gains an AGREED row for B and
     the asked signatory an INVITED one (its row for A is kept, EP-09-004)."""
     a = revision.active.id_
@@ -357,7 +360,7 @@ def test_proposing_a_revision_changes_nobodys_consent(revision: _Revision):
 @pytest.mark.spec("CM-10-001")
 def test_accepted_shorter_revision_carries_every_signatory_over(
     revision: _Revision,
-):
+) -> None:
     """ACTIVE -> REVISE -> ACTIVE under shorter B: nobody lapses, everyone holds B."""
     a = revision.active.id_
     b = revision.propose_revision(days=30)
@@ -382,7 +385,7 @@ def test_accepted_shorter_revision_carries_every_signatory_over(
 @pytest.mark.spec("CM-18-001")
 def test_accepted_longer_revision_lapses_only_the_silent_signatory(
     revision: _Revision,
-):
+) -> None:
     """ACTIVE -> REVISE -> ACTIVE under longer B: the third party, who never
     answered, lapses (derived: an AGREED row for A, none for B); the proposer
     (consented by proposing) and the owner (consented by accepting) stay
@@ -409,7 +412,7 @@ def test_accepted_longer_revision_lapses_only_the_silent_signatory(
 
 @pytest.mark.spec("MSM-07-004")
 @pytest.mark.spec("EP-05-002")
-def test_rejected_revision_strands_nobody(revision: _Revision):
+def test_rejected_revision_strands_nobody(revision: _Revision) -> None:
     """ACTIVE -> REVISE -> ACTIVE by EJ: A stays in force; no signatory is lost."""
     a = revision.active.id_
     b = revision.propose_revision(days=90)

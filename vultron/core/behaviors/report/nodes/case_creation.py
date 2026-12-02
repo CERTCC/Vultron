@@ -90,7 +90,7 @@ class CreateCaseNode(DataLayerActionWithPorts, StateWriteCapable):
     as_CreateCase activity class.
     """
 
-    def __init__(self, report_id: str, name: str | None = None):
+    def __init__(self, report_id: str, name: str | None = None) -> None:
         """
         Initialize CreateCaseNode.
 
@@ -172,7 +172,9 @@ class CreateCaseActivity(DataLayerActionWithPorts):
     This node implements activity generation from the validate_report handler.
     """
 
-    def __init__(self, report_id: str, offer_id: str, name: str | None = None):
+    def __init__(
+        self, report_id: str, offer_id: str, name: str | None = None
+    ) -> None:
         """
         Initialize CreateCaseActivity node.
 

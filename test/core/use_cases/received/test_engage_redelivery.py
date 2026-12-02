@@ -142,7 +142,7 @@ def _case_announces(net: LedgerNetwork) -> list[dict[str, Any]]:
 @pytest.mark.spec("ID-02-003")
 @pytest.mark.spec("ID-05-003")
 @pytest.mark.spec("HP-01-003")
-def test_a_redelivered_engage_queues_no_second_case_announce():
+def test_a_redelivered_engage_queues_no_second_case_announce() -> None:
     """The second ``Join`` adds no outbox item and no object (#5006 AC-1).
 
     The first delivery records the sender's ``ACCEPTED`` and announces the
@@ -187,7 +187,7 @@ def test_a_redelivered_engage_queues_no_second_case_announce():
 
 @pytest.mark.spec("ID-05-003")
 @pytest.mark.spec("HP-01-003")
-def test_a_restated_engage_under_a_fresh_id_announces_nothing_again():
+def test_a_restated_engage_under_a_fresh_id_announces_nothing_again() -> None:
     """A restated ``Join`` is judged on its effect, not on its id (ID-05-003).
 
     Duplicate detection and the outbox both recognize a repeat by its
@@ -222,7 +222,9 @@ def test_a_restated_engage_under_a_fresh_id_announces_nothing_again():
 
 @pytest.mark.spec("RSH-08-002")
 @pytest.mark.spec("ID-05-003")
-def test_an_engage_confirming_an_already_declared_move_announces_nothing():
+def test_an_engage_confirming_an_already_declared_move_announces_nothing() -> (
+    None
+):
     """One move declared twice announces once (RSH-08-002).
 
     An act and a status declaration for the same move both arrive, in either

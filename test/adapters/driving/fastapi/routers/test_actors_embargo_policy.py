@@ -20,10 +20,14 @@ the actor sends (CP-01-010) — so the tests assert what that record holds in
 the actor's own store, not only what the response body says.
 """
 
+from collections.abc import Callable
 from datetime import timedelta
+from typing import Any
 
 import pytest
+from _pytest.monkeypatch import MonkeyPatch
 from fastapi import status
+from fastapi.testclient import TestClient
 
 from test.support.objects import make
 from vultron.adapters.driven.actor_hosts import canonical_actor_uri
@@ -40,7 +44,7 @@ _PATH = f"/actors/{_SLUG}/embargo-policy"
 
 
 @pytest.fixture
-def hosted_actor(client_actors) -> str:
+def hosted_actor(client_actors: TestClient) -> str:
     """Create the actor the policy routes are exercised against; return its id."""
     resp = client_actors.post(
         "/actors/",
@@ -54,7 +58,7 @@ def hosted_actor(client_actors) -> str:
     return str(resp.json()["id"])
 
 
-def _store_for(actor_id: str):
+def _store_for(actor_id: str) -> SqliteDataLayer:
     """The store the route wrote to — the same in-memory one the override opens."""
     return get_datalayer(actor_id, db_url="sqlite:///:memory:")
 
@@ -79,8 +83,8 @@ class TestPutEmbargoPolicy:
     @pytest.mark.spec("EP-01-004")
     @pytest.mark.spec("HTTP-03-002")
     def test_first_publish_creates_the_policy_in_the_actors_own_store(
-        self, client_actors, hosted_actor
-    ):
+        self, client_actors: TestClient, hosted_actor: str
+    ) -> None:
         resp = client_actors.put(_PATH, json={"preferred_duration": "P30D"})
 
         assert resp.status_code == status.HTTP_201_CREATED
@@ -100,8 +104,8 @@ class TestPutEmbargoPolicy:
     @pytest.mark.spec("EP-04-003")
     @pytest.mark.spec("CP-01-010")
     def test_the_published_policy_is_the_actor_default_shortest_wins_reads(
-        self, client_actors, hosted_actor
-    ):
+        self, client_actors: TestClient, hosted_actor: str
+    ) -> None:
         client_actors.put(_PATH, json={"preferred_duration": "P21D"})
 
         assert actor_default_duration(
@@ -111,8 +115,8 @@ class TestPutEmbargoPolicy:
     @pytest.mark.spec("EP-02-005")
     @pytest.mark.spec("HTTP-03-001")
     def test_replace_returns_200_and_leaves_exactly_one_policy(
-        self, client_actors, hosted_actor
-    ):
+        self, client_actors: TestClient, hosted_actor: str
+    ) -> None:
         first = client_actors.put(_PATH, json={"preferred_duration": "P30D"})
         second = client_actors.put(
             _PATH, json={"preferred_duration": "P45D", "content": "revised"}
@@ -132,8 +136,8 @@ class TestPutEmbargoPolicy:
     @pytest.mark.spec("EP-02-001")
     @pytest.mark.spec("EP-02-005")
     def test_the_published_policy_is_the_record_at_the_endpoint_url(
-        self, client_actors, hosted_actor
-    ):
+        self, client_actors: TestClient, hosted_actor: str
+    ) -> None:
         """The policy's id is the endpoint URL, in the profile as well."""
         resp = client_actors.put(_PATH, json={"preferred_duration": "P30D"})
 
@@ -144,8 +148,8 @@ class TestPutEmbargoPolicy:
 
     @pytest.mark.spec("EP-02-005")
     def test_a_publish_leaves_a_seeded_policy_record_unread(
-        self, client_actors, hosted_actor
-    ):
+        self, client_actors: TestClient, hosted_actor: str
+    ) -> None:
         """A free-standing record is not the actor's policy: only the profile
         field is, so a publish neither reads nor counts it (#4027)."""
         _store_for(hosted_actor).create(
@@ -165,7 +169,9 @@ class TestPutEmbargoPolicy:
         assert client_actors.get(_PATH).json()["preferredDuration"] == "P30D"
 
     @pytest.mark.spec("EP-01-003")
-    def test_optional_bounds_are_carried(self, client_actors, hosted_actor):
+    def test_optional_bounds_are_carried(
+        self, client_actors: TestClient, hosted_actor: str
+    ) -> None:
         resp = client_actors.put(
             _PATH,
             json={
@@ -182,8 +188,8 @@ class TestPutEmbargoPolicy:
     @pytest.mark.spec("EP-02-002")
     @pytest.mark.spec("EP-01-001")
     def test_the_actor_profile_carries_the_policy_inline_after_publish(
-        self, client_actors, hosted_actor
-    ):
+        self, client_actors: TestClient, hosted_actor: str
+    ) -> None:
         before = client_actors.get(f"/actors/{_SLUG}/profile").json()
         assert "embargoPolicy" not in before
 
@@ -203,7 +209,9 @@ class TestPutEmbargoPolicy:
         assert client_actors.get(_PATH).json() == published
 
     @pytest.mark.spec("HTTP-03-005")
-    def test_an_actor_this_node_does_not_host_is_404(self, client_actors):
+    def test_an_actor_this_node_does_not_host_is_404(
+        self, client_actors: TestClient
+    ) -> None:
         resp = client_actors.put(
             "/actors/nobody-here/embargo-policy",
             json={"preferred_duration": "P30D"},
@@ -230,8 +238,11 @@ class TestPutEmbargoPolicy:
         ids=["weeks", "month", "prose", "int", "min-year", "empty", "blank"],
     )
     def test_a_malformed_body_is_422_not_500(
-        self, client_actors, hosted_actor, bad
-    ):
+        self,
+        client_actors: TestClient,
+        hosted_actor: str,
+        bad: dict[str, int] | dict[str, str],
+    ) -> None:
         resp = client_actors.put(_PATH, json=bad)
 
         assert resp.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
@@ -244,8 +255,8 @@ class TestPutEmbargoPolicy:
         "key", ["attributed_to", "attributedTo", "actor_id", "inbox"]
     )
     def test_a_body_cannot_publish_in_another_actors_name(
-        self, client_actors, hosted_actor, key
-    ):
+        self, client_actors: TestClient, hosted_actor: str, key: str
+    ) -> None:
         """``attributedTo`` comes from the path actor, never the body: no
         spelling of the actor or its inbox is accepted in the body."""
         resp = client_actors.put(
@@ -264,8 +275,8 @@ class TestGetEmbargoPolicy:
     @pytest.mark.spec("HTTP-09-002")
     @pytest.mark.spec("HTTP-04-001")
     def test_returns_the_published_policy_as_as2_json(
-        self, client_actors, hosted_actor
-    ):
+        self, client_actors: TestClient, hosted_actor: str
+    ) -> None:
         client_actors.put(_PATH, json={"preferred_duration": "P30D"})
 
         resp = client_actors.get(_PATH)
@@ -280,22 +291,22 @@ class TestGetEmbargoPolicy:
 
     @pytest.mark.spec("HTTP-03-005")
     def test_nothing_published_is_404_naming_the_actor(
-        self, client_actors, hosted_actor
-    ):
+        self, client_actors: TestClient, hosted_actor: str
+    ) -> None:
         resp = client_actors.get(_PATH)
 
         assert resp.status_code == status.HTTP_404_NOT_FOUND
         assert hosted_actor in resp.json()["detail"]
         assert "embargo policy" in resp.json()["detail"]
 
-    def test_unknown_actor_is_404(self, client_actors):
+    def test_unknown_actor_is_404(self, client_actors: TestClient) -> None:
         resp = client_actors.get("/actors/nobody-here/embargo-policy")
 
         assert resp.status_code == status.HTTP_404_NOT_FOUND
 
     def test_policy_records_beside_the_profile_are_not_shown(
-        self, client_actors, hosted_actor
-    ):
+        self, client_actors: TestClient, hosted_actor: str
+    ) -> None:
         """Records in the store that the profile does not carry are not the
         actor's policy: the store-wide scan is retired (#4027)."""
         store = _store_for(hosted_actor)
@@ -313,8 +324,8 @@ class TestGetEmbargoPolicy:
         assert resp.status_code == status.HTTP_404_NOT_FOUND
 
     def test_another_actors_policy_in_the_store_is_not_this_actors(
-        self, client_actors, hosted_actor
-    ):
+        self, client_actors: TestClient, hosted_actor: str
+    ) -> None:
         """A record naming a different actor never answers for this one (#3753)."""
         _store_for(hosted_actor).create(
             make(
@@ -329,7 +340,12 @@ class TestGetEmbargoPolicy:
         assert resp.status_code == status.HTTP_404_NOT_FOUND
 
 
-def _interleave_rival_writes(monkeypatch, rival, *, times: int) -> list[int]:
+def _interleave_rival_writes(
+    monkeypatch: MonkeyPatch,
+    rival: Callable[[Any, CoreActor, int], None],
+    *,
+    times: int,
+) -> list[int]:
     """Land ``rival(store, expected, n)`` before each of the next *times* PUT writes.
 
     The rival writes the actor's profile between the PUT's read and its
@@ -339,7 +355,7 @@ def _interleave_rival_writes(monkeypatch, rival, *, times: int) -> list[int]:
     real = SqliteDataLayer.save_if_unchanged
     interleaved: list[int] = []
 
-    def rival_then_write(self, obj, expected):
+    def rival_then_write(self, obj, expected) -> bool:
         if len(interleaved) < times:
             interleaved.append(len(interleaved) + 1)
             rival(self, expected, interleaved[-1])
@@ -376,8 +392,11 @@ class TestConcurrentProfileWrite:
 
     @pytest.mark.spec("EP-02-004")
     def test_a_profile_write_inside_the_window_is_kept_beside_the_policy(
-        self, client_actors, hosted_actor, monkeypatch
-    ):
+        self,
+        client_actors: TestClient,
+        hosted_actor: str,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
         interleaved = _interleave_rival_writes(monkeypatch, _rename, times=1)
 
         resp = client_actors.put(_PATH, json={"preferred_duration": "P30D"})
@@ -391,8 +410,11 @@ class TestConcurrentProfileWrite:
 
     @pytest.mark.spec("EP-02-004")
     def test_a_rival_publish_inside_the_window_makes_this_one_a_replace(
-        self, client_actors, hosted_actor, monkeypatch
-    ):
+        self,
+        client_actors: TestClient,
+        hosted_actor: str,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
         """Whether a publish replaced one is read from the fresh profile."""
         interleaved = _interleave_rival_writes(
             monkeypatch, _rival_publish, times=1
@@ -408,8 +430,11 @@ class TestConcurrentProfileWrite:
 
     @pytest.mark.spec("EP-02-004")
     def test_a_profile_changed_under_every_attempt_is_409_and_writes_nothing(
-        self, client_actors, hosted_actor, monkeypatch
-    ):
+        self,
+        client_actors: TestClient,
+        hosted_actor: str,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
         interleaved = _interleave_rival_writes(monkeypatch, _rename, times=100)
 
         resp = client_actors.put(_PATH, json={"preferred_duration": "P30D"})

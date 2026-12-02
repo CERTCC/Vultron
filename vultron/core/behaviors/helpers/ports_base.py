@@ -184,7 +184,7 @@ class DataLayerConditionWithPorts(
 
     logger: logging.Logger  # type: ignore[assignment]
 
-    def __init__(self, name: str):
+    def __init__(self, name: str) -> None:
         super().__init__(name=name)
         self.logger = node_logger(self)
         self.datalayer: CasePersistence | None = None
@@ -265,7 +265,7 @@ class DataLayerActionWithPorts(
 
     logger: logging.Logger  # type: ignore[assignment]
 
-    def __init__(self, name: str):
+    def __init__(self, name: str) -> None:
         super().__init__(name=name)
         self.logger = node_logger(self)
         self.datalayer: CasePersistence | None = None

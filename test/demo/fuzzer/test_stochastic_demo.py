@@ -18,16 +18,23 @@ outcome log lines in the expected format.
 """
 
 import logging
+from typing import Any
+
+import pytest
+
+from vultron.core.behaviors.bridge import BTExecutionResult
 
 
-def test_stochastic_demo_runs_without_error():
+def test_stochastic_demo_runs_without_error() -> None:
     """run_stochastic_demo() completes without raising an exception (AC-4)."""
     from vultron.demo.fuzzer.stochastic_demo import run_stochastic_demo
 
     run_stochastic_demo(n_ticks=2)
 
 
-def test_stochastic_demo_produces_outcome_log_lines(caplog):
+def test_stochastic_demo_produces_outcome_log_lines(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     """run_stochastic_demo() emits call-out point outcome lines (AC-2, AC-4).
 
     Each outcome line must contain:
@@ -60,7 +67,9 @@ def test_stochastic_demo_produces_outcome_log_lines(caplog):
         }, f"Unexpected result value in: {line}"
 
 
-def test_stochastic_demo_covers_all_three_domains(caplog):
+def test_stochastic_demo_covers_all_three_domains(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     """Outcome lines span validation, prioritization, and embargo domains (AC-1)."""
     from vultron.demo.fuzzer.stochastic_demo import run_stochastic_demo
 
@@ -83,7 +92,7 @@ def test_stochastic_demo_covers_all_three_domains(caplog):
     assert "WantToProposeEmbargo" in messages
 
 
-def test_stochastic_demo_module_importable():
+def test_stochastic_demo_module_importable() -> None:
     """Module is importable as vultron.demo.fuzzer.stochastic_demo (AC-3)."""
     import importlib
 
@@ -92,7 +101,9 @@ def test_stochastic_demo_module_importable():
     assert callable(mod.run_stochastic_demo)
 
 
-def test_each_embargo_tree_tick_is_one_act(monkeypatch):
+def test_each_embargo_tree_tick_is_one_act(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """Each full-tree tick reads the act clock once, inside the tree lock,
     and hands that instant to its bridge run as ``at`` (ADR-0176)."""
     from datetime import UTC, datetime
@@ -109,7 +120,7 @@ def test_each_embargo_tree_tick_is_one_act(monkeypatch):
     seen: list[object] = []
     original = BTBridge.execute_with_setup
 
-    def recording(self, *args, **kwargs):
+    def recording(self, *args: Any, **kwargs: Any) -> BTExecutionResult:
         seen.append(kwargs.get("at"))
         return original(self, *args, **kwargs)
 

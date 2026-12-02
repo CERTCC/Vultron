@@ -41,7 +41,11 @@ from vultron.core.behaviors.sync.nodes.offer_report_effect import (
 from vultron.core.models._helpers import _as_id
 from vultron.core.models.case_ledger_entry import CaseLedgerEntry
 from vultron.core.models.events.case import AddReportToCaseReceivedEvent
-from vultron.core.models.use_case_result import HandlerDisposition
+from vultron.core.models.report import VulnerabilityReport
+from vultron.core.models.use_case_result import (
+    HandlerDisposition,
+    HandlerResult,
+)
 from vultron.core.ports.sync_activity import SyncActivityPort
 from vultron.core.use_cases.received.case.lifecycle import (
     AddReportToCaseReceivedUseCase,
@@ -59,11 +63,11 @@ _OTHER_ID = "https://example.org/actors/other"
 
 
 @pytest.fixture
-def dl():
+def dl() -> SqliteDataLayer:
     return SqliteDataLayer("sqlite:///:memory:", actor_id=_MANAGER_ID)
 
 
-def _managed_case(dl) -> as_VulnerabilityCase:
+def _managed_case(dl: SqliteDataLayer) -> as_VulnerabilityCase:
     """A case the store's actor manages, owned by ``_OWNER_ID``."""
     case = make(
         as_VulnerabilityCase,
@@ -76,7 +80,12 @@ def _managed_case(dl) -> as_VulnerabilityCase:
     return case
 
 
-def _add(dl, report, *, sender=_OWNER_ID):
+def _add(
+    dl: SqliteDataLayer,
+    report: VulnerabilityReport,
+    *,
+    sender: str = _OWNER_ID,
+) -> HandlerResult:
     event = received_event(
         add_report_to_case_activity(
             report,
@@ -101,11 +110,11 @@ def _report_ids(case: as_VulnerabilityCase) -> list[str]:
     return [cast(str, _as_id(r)) for r in case.vulnerability_reports]
 
 
-def _reports(dl) -> list[str]:
+def _reports(dl: SqliteDataLayer) -> list[str]:
     return _report_ids(cast(as_VulnerabilityCase, dl.read(_CASE_ID)))
 
 
-def _entries(dl) -> list[CaseLedgerEntry]:
+def _entries(dl: SqliteDataLayer) -> list[CaseLedgerEntry]:
     return [
         cast(CaseLedgerEntry, o)
         for o in dl.list_objects("CaseLedgerEntry")
@@ -115,7 +124,9 @@ def _entries(dl) -> list[CaseLedgerEntry]:
 
 @pytest.mark.spec("HP-01-003")
 @pytest.mark.spec("CLP-10-005")
-def test_adding_new_report_is_applied_and_committed(dl):
+def test_adding_new_report_is_applied_and_committed(
+    dl: SqliteDataLayer,
+) -> None:
     report = gen_report()
     dl.create(_managed_case(dl))
 
@@ -127,7 +138,9 @@ def test_adding_new_report_is_applied_and_committed(dl):
 
 
 @pytest.mark.spec("HP-01-003")
-def test_report_already_in_case_is_skipped_and_commits_nothing(dl):
+def test_report_already_in_case_is_skipped_and_commits_nothing(
+    dl: SqliteDataLayer,
+) -> None:
     report = gen_report()
     case = _managed_case(dl)
     case.vulnerability_reports.append(report.id_)
@@ -140,7 +153,7 @@ def test_report_already_in_case_is_skipped_and_commits_nothing(dl):
 
 
 @pytest.mark.spec("HP-01-005")
-def test_report_at_non_manager_is_refused(dl):
+def test_report_at_non_manager_is_refused(dl: SqliteDataLayer) -> None:
     """A receiver that is not the CASE_MANAGER neither attaches nor commits."""
     case = make(
         as_VulnerabilityCase,
@@ -160,7 +173,9 @@ def test_report_at_non_manager_is_refused(dl):
 
 @pytest.mark.spec("CM-30-002")
 @pytest.mark.spec("CM-30-006")
-def test_report_from_non_owner_is_refused_and_commits_nothing(dl):
+def test_report_from_non_owner_is_refused_and_commits_nothing(
+    dl: SqliteDataLayer,
+) -> None:
     dl.create(_managed_case(dl))
 
     result = _add(dl, gen_report(), sender=_OTHER_ID)
@@ -171,7 +186,7 @@ def test_report_from_non_owner_is_refused_and_commits_nothing(dl):
 
 
 @pytest.mark.spec("HP-01-003")
-def test_unknown_case_is_refused(dl):
+def test_unknown_case_is_refused(dl: SqliteDataLayer) -> None:
     result = _add(dl, gen_report())
 
     assert result.disposition == HandlerDisposition.REFUSED
@@ -181,7 +196,9 @@ def test_unknown_case_is_refused(dl):
 
 @pytest.mark.spec("CM-17-004")
 @pytest.mark.spec("RSH-08-004")
-def test_late_joiner_receives_the_added_report_through_backfill(dl):
+def test_late_joiner_receives_the_added_report_through_backfill(
+    dl: SqliteDataLayer,
+) -> None:
     """A participant invited after the report was added converges on it.
 
     The join-time backfill replays the committed ``add_report_to_case`` entry
@@ -239,7 +256,9 @@ def test_late_joiner_receives_the_added_report_through_backfill(dl):
 
 
 @pytest.mark.spec("CM-30-005")
-def test_report_at_replica_from_non_manager_is_refused(dl):
+def test_report_at_replica_from_non_manager_is_refused(
+    dl: SqliteDataLayer,
+) -> None:
     """At a replica only the CASE_MANAGER is an entitled sender."""
     case = make(
         as_VulnerabilityCase,
@@ -258,7 +277,9 @@ def test_report_at_replica_from_non_manager_is_refused(dl):
 
 
 @pytest.mark.spec("SYNC-12-003")
-def test_apply_report_entry_is_idempotent_and_tolerates_a_missing_case(dl):
+def test_apply_report_entry_is_idempotent_and_tolerates_a_missing_case(
+    dl: SqliteDataLayer,
+) -> None:
     """The replica apply node lists a report once and skips an unseeded case."""
     report_id = "https://example.org/reports/replay"
     entry = make(

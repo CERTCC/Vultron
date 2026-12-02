@@ -25,7 +25,7 @@ from py_trees.common import Status
 from test.support.act_runner import run_tree
 from test.support.objects import make
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
-from vultron.core.behaviors.bridge import BTBridge
+from vultron.core.behaviors.bridge import BTBridge, BTExecutionResult
 from vultron.core.behaviors.case.nodes.submit_report import (
     CheckOfferNamesReceiverInToNode,
     LogReportClaimsNode,
@@ -48,13 +48,15 @@ REPORT = "https://example.org/reports/r-n1"
 FINDER = "https://example.org/users/finder"
 
 
-def _run(node):
+def _run(
+    node: StoreSubmitReportOfferRecordNode,
+) -> tuple[SqliteDataLayer, BTExecutionResult]:
     dl = SqliteDataLayer("sqlite:///:memory:", actor_id=VENDOR)
     result = run_tree(BTBridge(datalayer=dl), node, actor_id=VENDOR)
     return dl, result
 
 
-def _record_node():
+def _record_node() -> StoreSubmitReportOfferRecordNode:
     return StoreSubmitReportOfferRecordNode(
         offer_id=OFFER,
         report_id=REPORT,
@@ -64,7 +66,7 @@ def _record_node():
 
 
 @pytest.mark.spec("CM-15-001")
-def test_offer_record_node_writes_the_record():
+def test_offer_record_node_writes_the_record() -> None:
     dl, result = _run(_record_node())
     assert result.status == Status.SUCCESS
     record = dl.read(VultronOfferRecord.build_id(OFFER))
@@ -73,7 +75,7 @@ def test_offer_record_node_writes_the_record():
     assert record.offer_to == [VENDOR]
 
 
-def test_offer_record_node_is_idempotent():
+def test_offer_record_node_is_idempotent() -> None:
     dl = SqliteDataLayer("sqlite:///:memory:", actor_id=VENDOR)
     bridge = BTBridge(datalayer=dl)
     for _ in range(2):
@@ -103,7 +105,9 @@ def _received() -> SimpleNamespace:
 
 
 @pytest.mark.spec("CSAF-04-003", "CSAF-04-007", "CSAF-04-011", "CSAF-04-014")
-def test_claims_node_logs_each_reading_and_writes_nothing(caplog):
+def test_claims_node_logs_each_reading_and_writes_nothing(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     actor = f"{VENDOR}/{uuid.uuid4()}"  # a store no other test has written
     dl = SqliteDataLayer("sqlite:///:memory:", actor_id=actor)
     before = dl.count_all()
@@ -136,7 +140,9 @@ def test_claims_node_logs_each_reading_and_writes_nothing(caplog):
         assert FINDER in line.getMessage()
 
 
-def test_claims_node_with_no_reading_logs_nothing(caplog):
+def test_claims_node_with_no_reading_logs_nothing(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     dl = SqliteDataLayer("sqlite:///:memory:", actor_id=VENDOR)
     with caplog.at_level("INFO"):
         result = run_tree(
@@ -154,7 +160,7 @@ def test_claims_node_with_no_reading_logs_nothing(caplog):
     ]
 
 
-def test_claims_node_fails_without_a_datalayer():
+def test_claims_node_fails_without_a_datalayer() -> None:
     assert _claims_node().update() is Status.FAILURE
 
 
@@ -179,7 +185,9 @@ def _offer_event(to: list[str], sender: str = FINDER) -> SimpleNamespace:
     ],
     ids=["named-in-to", "own-copy-to-someone-else", "empty-to"],
 )
-def test_case_creation_eligibility_reads_to_alone(to, status):
+def test_case_creation_eligibility_reads_to_alone(
+    to: list[str], status: Status
+) -> None:
     """Eligibility comes from ``to`` only (HP-09-001), off the blackboard."""
     node = CheckOfferNamesReceiverInToNode()
     dl = SqliteDataLayer("sqlite:///:memory:", actor_id=VENDOR)
@@ -196,7 +204,9 @@ def test_case_creation_eligibility_reads_to_alone(to, status):
         assert "HP-09-001" in node.feedback_message
 
 
-def test_eligibility_without_a_received_event_is_not_a_decline(caplog):
+def test_eligibility_without_a_received_event_is_not_a_decline(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     """No event on the blackboard is a wiring fault, never a decline."""
     node = CheckOfferNamesReceiverInToNode()
     dl = SqliteDataLayer("sqlite:///:memory:", actor_id=VENDOR)
@@ -211,7 +221,7 @@ def test_eligibility_without_a_received_event_is_not_a_decline(caplog):
     )
 
 
-def test_eligibility_wiring_fault_is_not_a_decline():
+def test_eligibility_wiring_fault_is_not_a_decline() -> None:
     """A missing DataLayer fails the node without reading as a decline,
     even when an earlier tick of the same node declined."""
     node = CheckOfferNamesReceiverInToNode()

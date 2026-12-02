@@ -265,7 +265,7 @@ def _pull_request_workflows() -> tuple[tuple[str, Any, dict[str, Any]], ...]:
     return tuple(found)
 
 
-def test_the_hook_set_is_not_empty():
+def test_the_hook_set_is_not_empty() -> None:
     """Guard the derivation: an empty target set must fail (DF-09-009)."""
     ids = {hook.id for hook in _docs_hooks()}
     assert {
@@ -280,7 +280,7 @@ def test_the_hook_set_is_not_empty():
 
 @pytest.mark.spec("DOCBW-03-013")
 @pytest.mark.parametrize("hook", _docs_hooks(), ids=lambda h: h.id)
-def test_a_docs_only_pull_request_runs_the_hook(hook: Hook):
+def test_a_docs_only_pull_request_runs_the_hook(hook: Hook) -> None:
     """Every ``docs/`` file the hook judges triggers a workflow that runs it."""
     uncovered = [
         rel_path
@@ -306,7 +306,9 @@ THIS_TEST = "test/ci/" + __file__.rsplit("/", 1)[-1]
 
 
 @pytest.mark.spec("DOCBW-03-015")
-def test_this_check_runs_on_a_pull_request_that_changes_what_it_reads():
+def test_this_check_runs_on_a_pull_request_that_changes_what_it_reads() -> (
+    None
+):
     """Dropping a gate's step, or adding an uncovered hook, fails that PR."""
     on = triggers(load_workflow(TEST_WORKFLOW))
     assert "pull_request" in on, f"{TEST_WORKFLOW.name} has no pull_request"
@@ -372,7 +374,9 @@ def _review_problems(
 
 
 @pytest.mark.spec("DOCBW-03-014")
-def test_review_workflow_gates_follow_the_build_and_do_not_stop_each_other():
+def test_review_workflow_gates_follow_the_build_and_do_not_stop_each_other() -> (
+    None
+):
     """In the job that builds the site, the gates run last and each runs."""
     jobs = load_workflow(REVIEW_WORKFLOW).get("jobs", {})
     building = [
@@ -456,7 +460,7 @@ _KEPT_GATE = {"name": "A", "run": "docs-gate", "if": "${{ !cancelled() }}"}
 )
 def test_review_problems_reports_each_violation(
     job_steps: list[dict[str, Any]], expected: list[str]
-):
+) -> None:
     """Each failure branch of the ordering check fires, and only when it should."""
     assert _review_problems(job_steps, [_GATE]) == expected
 
@@ -480,12 +484,12 @@ def test_review_problems_reports_each_violation(
 )
 def test_a_neutered_step_does_not_count(
     job: dict[str, Any], step: dict[str, Any], expected: bool
-):
+) -> None:
     """A step that a condition skips, or whose failure is swallowed, gates nothing."""
     assert _can_fail_the_run(job, step) is expected
 
 
-def test_a_commented_out_command_does_not_count():
+def test_a_commented_out_command_does_not_count() -> None:
     hook = Hook("gate", re.compile(""), None, ("docs-gate",))
     commented = {
         "jobs": {"j": {"steps": [{"run": "# uv run docs-gate\ntrue"}]}}
@@ -509,12 +513,12 @@ def test_a_commented_out_command_does_not_count():
         ("uv run docs-gate --anchor a#b", "uv run docs-gate --anchor a#b"),
     ],
 )
-def test_live_text_drops_only_real_comments(run: str, expected: str):
+def test_live_text_drops_only_real_comments(run: str, expected: str) -> None:
     """A ``#`` in a quoted string or mid-word is not a comment."""
     assert live_text({"run": run}) == expected + "\n"
 
 
-def test_a_quoted_hash_does_not_hide_a_swallowed_failure():
+def test_a_quoted_hash_does_not_hide_a_swallowed_failure() -> None:
     step = {"run": 'uv run docs-gate --title "Gate #1" || true'}
     assert not _can_fail_the_run({}, step)
 
@@ -537,7 +541,7 @@ def test_a_quoted_hash_does_not_hide_a_swallowed_failure():
         ("docs/a.md", "docsXa.md", False),
     ],
 )
-def test_glob_translation(pattern: str, path: str, expected: bool):
+def test_glob_translation(pattern: str, path: str, expected: bool) -> None:
     """The trigger check is only as right as its reading of a path glob."""
     assert bool(_glob_regex(pattern).fullmatch(path)) is expected
 
@@ -564,12 +568,12 @@ def test_glob_translation(pattern: str, path: str, expected: bool):
         ({"paths-ignore": ["docs/**", "!docs/a.md"]}, "docs/a.md", True),
     ],
 )
-def test_trigger_reading(event: Any, path: str, expected: bool):
+def test_trigger_reading(event: Any, path: str, expected: bool) -> None:
     """Each form of ``pull_request`` filter is read as GitHub reads it."""
     assert _fires_on(event, path) is expected
 
 
-def test_hook_commands_include_args_and_the_console_script():
+def test_hook_commands_include_args_and_the_console_script() -> None:
     assert _commands(
         {"id": "x", "entry": "uv run docs-site", "args": ["--check"]}
     ) == ("docs-site --check",)

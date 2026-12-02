@@ -83,7 +83,7 @@ def _path_prefixed_reraises(tree: ast.AST) -> list[int]:
 
 @pytest.mark.spec("SR-03-010")
 @pytest.mark.spec("MS-17-003")
-def test_no_private_attribution_wrapper_outside_the_helper():
+def test_no_private_attribution_wrapper_outside_the_helper() -> None:
     """Every loader obtains file attribution from ``file_loading.py``."""
     violations = [
         f"{path.relative_to(_corpus.REPO_ROOT)}:{line}"
@@ -113,13 +113,13 @@ def test_no_private_attribution_wrapper_outside_the_helper():
     ],
     ids=["parse-wrapper", "validate-wrapper"],
 )
-def test_the_ratchet_detects_the_removed_copies(source):
+def test_the_ratchet_detects_the_removed_copies(source: str) -> None:
     """Guard against a vacuous pass: the shapes it replaced still match."""
     assert _path_prefixed_reraises(_corpus.parse_inline(source)) == [4]
 
 
 @pytest.mark.spec("MS-17-003")
-def test_the_ratchet_ignores_context_added_by_a_caller():
+def test_the_ratchet_ignores_context_added_by_a_caller() -> None:
     """A message opening with literal text is not an attribution wrapper."""
     source = (
         "try:\n    f()\nexcept Exception as exc:\n"
@@ -130,7 +130,7 @@ def test_the_ratchet_ignores_context_added_by_a_caller():
 
 
 @pytest.mark.spec("MS-17-006")
-def test_metadata_does_not_import_the_protocol_error_hierarchy():
+def test_metadata_does_not_import_the_protocol_error_hierarchy() -> None:
     """``vultron/errors.py`` belongs to the protocol domain, not tooling."""
     violations: list[str] = []
     for path, tree in _metadata_trees():

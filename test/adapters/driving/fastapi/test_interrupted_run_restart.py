@@ -47,6 +47,7 @@ from test.support.objects import authored_at, make
 from test.support.received import delivered_body
 from test.support.rerun_from_holding import effects
 from vultron.adapters.driven import actor_hosts
+from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.adapters.driving.fastapi import inbox_startup_replay
 from vultron.adapters.driving.fastapi.inbox_handler import make_dispatcher
 from vultron.adapters.driving.fastapi.inbox_orchestration import (
@@ -132,7 +133,7 @@ def _interrupt_after_the_commit(monkeypatch: pytest.MonkeyPatch) -> list[str]:
 @pytest.mark.spec("CLP-10-083")
 def test_an_interrupted_run_is_finished_on_restart_with_nothing_twice(
     monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
-):
+) -> None:
     # The delivery arrives at ACT_AT and the restart re-runs it at that
     # stamp (ADR-0176); the clock is held there too, so what the network
     # and the acts stamp agrees with the instant CLP-14-007/008 judge.
@@ -223,7 +224,7 @@ def test_an_interrupted_run_is_finished_on_restart_with_nothing_twice(
 @pytest.mark.spec("SIG-03-004")
 def test_an_interrupted_run_keeps_its_verified_proofs_through_the_rerun(
     monkeypatch: pytest.MonkeyPatch,
-):
+) -> None:
     """Intake records the proofs in its first save, so a crash loses none."""
     # Held at ACT_AT as the run above is, so the re-run judges it there
     # (ADR-0176).
@@ -273,7 +274,9 @@ def test_an_interrupted_run_keeps_its_verified_proofs_through_the_rerun(
 @pytest.mark.spec("IE-06-014")
 @pytest.mark.spec("CLP-10-074")
 @pytest.mark.spec("IE-06-006")
-def test_the_startup_runs_the_held_records_then_the_queue(monkeypatch):
+def test_the_startup_runs_the_held_records_then_the_queue(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """The production startup finishes what a run left, then replays the queue."""
     calls: list[str] = []
 
@@ -307,8 +310,8 @@ def test_the_startup_runs_the_held_records_then_the_queue(monkeypatch):
 @pytest.mark.spec("IE-06-014")
 @pytest.mark.spec("CLP-10-074")
 def test_one_failing_rerun_does_not_keep_the_others_back(
-    monkeypatch, caplog: pytest.LogCaptureFixture
-):
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
     """A re-run that raises is logged; the next record still runs.
 
     That the queue replay still follows is the startup order test's.
@@ -328,7 +331,7 @@ def test_one_failing_rerun_does_not_keep_the_others_back(
     dl.create(second.model_copy(update={"received_at": first.received_at}))
     ran: list[str] = []
 
-    async def _pipeline(payload, *args, **kwargs) -> None:
+    async def _pipeline(payload, *args: object, **kwargs: object) -> None:
         ran.append(payload["id"])
         if payload["id"] == "first":
             raise RuntimeError("store fault")
@@ -351,13 +354,13 @@ def test_one_failing_rerun_does_not_keep_the_others_back(
     )
 
 
-def _settle(dl, name: str) -> None:
+def _settle(dl: SqliteDataLayer, name: str) -> None:
     """Archive the record of *name*, as a re-run that applied it does."""
     record = _stored(dl, name)
     dl.save(record.model_copy(update={"stage": ReceivedStage.ARCHIVED}))
 
 
-def _stored(dl, name: str) -> ReceivedActivityRecord:
+def _stored(dl: SqliteDataLayer, name: str) -> ReceivedActivityRecord:
     record = dl.read(
         ReceivedActivityRecord.build_id(f"{CASE_ID}/activities/{name}")
     )
@@ -365,7 +368,9 @@ def _stored(dl, name: str) -> ReceivedActivityRecord:
     return record
 
 
-def _left(dl, name: str, **fields: Any) -> ReceivedActivityRecord:
+def _left(
+    dl: SqliteDataLayer, name: str, **fields: Any
+) -> ReceivedActivityRecord:
     """Store a record in holding under *name*, with *fields* set on it."""
     record = ReceivedActivityRecord(
         activity_id=f"{CASE_ID}/activities/{name}",
@@ -378,7 +383,9 @@ def _left(dl, name: str, **fields: Any) -> ReceivedActivityRecord:
 
 @pytest.mark.spec("IE-06-014")
 @pytest.mark.spec("CLP-10-074")
-def test_the_startup_reruns_only_records_owing_no_replay(monkeypatch):
+def test_the_startup_reruns_only_records_owing_no_replay(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """A record waiting for its case, or for any replay, is not run again."""
     net = LedgerNetwork(f"{CASE_ID}-scope")
     dl = net.stores[MANAGER]
@@ -395,7 +402,7 @@ def test_the_startup_reruns_only_records_owing_no_replay(monkeypatch):
     _left(dl, "archived", stage=ReceivedStage.ARCHIVED)
     ran: list[str] = []
 
-    async def _pipeline(payload, *args, **kwargs) -> None:
+    async def _pipeline(payload, *args: object, **kwargs: object) -> None:
         ran.append(payload["id"])
 
     monkeypatch.setattr(
@@ -412,15 +419,15 @@ def test_the_startup_reruns_only_records_owing_no_replay(monkeypatch):
 @pytest.mark.spec("IE-06-015")
 @pytest.mark.spec("IE-06-004")
 def test_a_message_that_stops_the_process_is_dead_lettered_not_rerun_forever(
-    monkeypatch, caplog: pytest.LogCaptureFixture
-):
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
     """A re-run that stops the process each start uses up its budget."""
     net = LedgerNetwork(f"{CASE_ID}-poison")
     dl = net.stores[MANAGER]
     poison = _left(dl, "poison", stage=ReceivedStage.HANDLED)
     ran: list[str] = []
 
-    async def _pipeline(payload, *args, **kwargs) -> None:
+    async def _pipeline(payload, *args: object, **kwargs: object) -> None:
         ran.append(payload["id"])
         raise _ProcessStop
 
@@ -468,8 +475,8 @@ def test_a_message_that_stops_the_process_is_dead_lettered_not_rerun_forever(
 @pytest.mark.spec("IE-06-015")
 @pytest.mark.spec("CLP-10-074")
 def test_a_rerun_that_ends_still_in_holding_keeps_its_count(
-    monkeypatch, caplog: pytest.LogCaptureFixture
-):
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
     """A handler failure the pipeline settles without raising is no finish.
 
     The record is still left in holding, so the count stands and the next
@@ -479,7 +486,7 @@ def test_a_rerun_that_ends_still_in_holding_keeps_its_count(
     dl = net.stores[MANAGER]
     stuck = _left(dl, "stuck", stage=ReceivedStage.HANDLED)
 
-    async def _pipeline(payload, *args, **kwargs) -> None:
+    async def _pipeline(payload, *args: object, **kwargs: object) -> None:
         return None
 
     monkeypatch.setattr(
@@ -500,7 +507,9 @@ def test_a_rerun_that_ends_still_in_holding_keeps_its_count(
 
 
 @pytest.mark.spec("IE-06-014")
-def test_every_held_record_runs_before_any_queued_item(monkeypatch):
+def test_every_held_record_runs_before_any_queued_item(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """A startup re-run replays no queue, so the queue waits for them all."""
     calls: list[str] = []
 

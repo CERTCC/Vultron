@@ -27,6 +27,7 @@ Module under test: ``vultron/adapters/driving/fastapi/outbox_handler/drain.py`` 
 
 import asyncio
 import json
+from collections.abc import Iterator
 from unittest.mock import AsyncMock
 
 import pytest
@@ -69,14 +70,16 @@ _ZERO_HASH = "0" * 64
 
 
 @pytest.fixture
-def dl():
+def dl() -> Iterator[SqliteDataLayer]:
     _dl = SqliteDataLayer("sqlite:///:memory:", actor_id=_ACTOR)
     yield _dl
     _dl.clear_all()
     _dl.close()
 
 
-def _deliver(dl, activity_id: str) -> tuple[str, str, list[str]]:
+def _deliver(
+    dl: SqliteDataLayer, activity_id: str
+) -> tuple[str, str, list[str]]:
     """Run the handler once and return what the emitter was handed."""
     emitter = AsyncMock()
     asyncio.run(oh.handle_outbox_item(_ACTOR, activity_id, dl, emitter))
@@ -86,7 +89,9 @@ def _deliver(dl, activity_id: str) -> tuple[str, str, list[str]]:
 
 
 @pytest.mark.spec("VM-08-003")
-def test_the_emitter_receives_the_blob_the_adapter_returned_to_core(dl):
+def test_the_emitter_receives_the_blob_the_adapter_returned_to_core(
+    dl: SqliteDataLayer,
+) -> None:
     """Port blob == sealed body == delivered body, byte for byte."""
     case = make(
         as_VulnerabilityCase,
@@ -117,7 +122,9 @@ def test_the_emitter_receives_the_blob_the_adapter_returned_to_core(dl):
 
 @pytest.mark.spec("CM-17-002")
 @pytest.mark.spec("VM-08-003")
-def test_the_invite_case_preview_survives_to_the_emitter(dl):
+def test_the_invite_case_preview_survives_to_the_emitter(
+    dl: SqliteDataLayer,
+) -> None:
     """The Invite's ``object`` reaches the wire as the previewed case
     reference the factory built.
 
@@ -159,7 +166,9 @@ def test_the_invite_case_preview_survives_to_the_emitter(dl):
 
 
 @pytest.mark.spec("SYNC-02-004")
-def test_the_sync_adapter_seals_the_announce_it_queues(dl):
+def test_the_sync_adapter_seals_the_announce_it_queues(
+    dl: SqliteDataLayer,
+) -> None:
     """Add(CaseLedgerEntry) is sealed at emission and relayed whole."""
     entry = _to_persistable_entry(
         HashChainLedgerRecord(
@@ -191,7 +200,9 @@ def test_the_sync_adapter_seals_the_announce_it_queues(dl):
 
 @pytest.mark.spec("OX-07-004")
 @pytest.mark.spec("OX-07-005")
-def test_a_queued_id_with_no_sealed_body_is_dropped_not_delivered(dl, caplog):
+def test_a_queued_id_with_no_sealed_body_is_dropped_not_delivered(
+    dl: SqliteDataLayer, caplog: pytest.LogCaptureFixture
+) -> None:
     """The activity record alone is not enough: no seal, no delivery."""
     case = make(
         as_VulnerabilityCase, name="CVE-2026-0004", attributed_to=_ACTOR
@@ -206,7 +217,9 @@ def test_a_queued_id_with_no_sealed_body_is_dropped_not_delivered(dl, caplog):
 
 @pytest.mark.spec("VM-08-003")
 @pytest.mark.spec("CM-17-002")
-def test_ledger_snapshot_equals_delivered_body_end_to_end(dl):
+def test_ledger_snapshot_equals_delivered_body_end_to_end(
+    dl: SqliteDataLayer,
+) -> None:
     """#2654 AC-4 in one store: emit node → sealed → ledger → handler → emitter.
 
     The CASE_MANAGER emits an Invite for a case under an active embargo (so the

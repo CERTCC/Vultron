@@ -15,7 +15,14 @@ import unittest
 from typing import ClassVar
 
 import vultron.bt.messaging.conditions as vmc
+from vultron.bt.base.bt_node import ConditionCheck
 from vultron.bt.base.node_status import NodeStatus
+from vultron.bt.messaging.conditions import (
+    IsCSMessage,
+    IsEMMessage,
+    IsGMMessage,
+    IsRMMessage,
+)
 from vultron.bt.messaging.states import MessageTypes
 
 
@@ -64,7 +71,9 @@ _TO_TEST = {
 
 
 class MyTestCase(unittest.TestCase):
-    def _test_is_msg_type_generic(self, cls, msg_type):
+    def _test_is_msg_type_generic(
+        self, cls: type[ConditionCheck], msg_type: MessageTypes
+    ) -> None:
         node = cls()
         node.bb = MockState()
         node.msg_type = msg_type
@@ -78,7 +87,7 @@ class MyTestCase(unittest.TestCase):
                 with self.subTest(msg_type=mtype):
                     assert node.tick() == NodeStatus.FAILURE
 
-    def test_is_msg_type(self):
+    def test_is_msg_type(self) -> None:
         assert len(_TO_TEST) == len(MessageTypes), (
             "Not all message types are tested"
         )
@@ -86,7 +95,11 @@ class MyTestCase(unittest.TestCase):
         for msg_type, cls in _TO_TEST.items():
             self._test_is_msg_type_generic(cls, msg_type)
 
-    def _test_msg_type_compound(self, cls, pfx):
+    def _test_msg_type_compound(
+        self,
+        cls: type[IsRMMessage | IsEMMessage | IsCSMessage | IsGMMessage],
+        pfx: str,
+    ) -> None:
         # loop through all message types
         for msg_type in MessageTypes:
             node = cls()
@@ -100,16 +113,16 @@ class MyTestCase(unittest.TestCase):
                 # if the message type does not start with the prefix, it should fail
                 assert node.tick() == NodeStatus.FAILURE
 
-    def test_is_rm_msg(self):
+    def test_is_rm_msg(self) -> None:
         self._test_msg_type_compound(vmc.IsRMMessage, "R")
 
-    def test_is_em_msg(self):
+    def test_is_em_msg(self) -> None:
         self._test_msg_type_compound(vmc.IsEMMessage, "E")
 
-    def test_is_cs_msg(self):
+    def test_is_cs_msg(self) -> None:
         self._test_msg_type_compound(vmc.IsCSMessage, "C")
 
-    def test_is_gm_msg(self):
+    def test_is_gm_msg(self) -> None:
         self._test_msg_type_compound(vmc.IsGMMessage, "G")
 
 

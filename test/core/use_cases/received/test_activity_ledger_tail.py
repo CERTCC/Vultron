@@ -177,7 +177,7 @@ def _case_copies(net: LedgerNetwork, to: str) -> list[Any]:
 
 
 @pytest.mark.spec("SYNC-18-001")
-def test_a_participant_case_activity_carries_its_ledger_position():
+def test_a_participant_case_activity_carries_its_ledger_position() -> None:
     net = LedgerNetwork(CASE_ID)
     _advance(net, "https://example.org/notes/tail-1a")
 
@@ -196,7 +196,7 @@ def test_a_participant_case_activity_carries_its_ledger_position():
 
 
 @pytest.mark.spec("SYNC-18-001")
-def test_a_case_manager_case_activity_carries_its_ledger_position():
+def test_a_case_manager_case_activity_carries_its_ledger_position() -> None:
     net = LedgerNetwork(CASE_ID)
 
     body = _add_note_body(
@@ -207,7 +207,7 @@ def test_a_case_manager_case_activity_carries_its_ledger_position():
 
 
 @pytest.mark.spec("SYNC-18-017")
-def test_a_sender_that_holds_no_ledger_for_the_case_states_none():
+def test_a_sender_that_holds_no_ledger_for_the_case_states_none() -> None:
     LedgerNetwork(CASE_ID)
     stranger = "https://example.org/users/stranger"
     store = SqliteDataLayer("sqlite:///:memory:", actor_id=stranger)
@@ -220,7 +220,7 @@ def test_a_sender_that_holds_no_ledger_for_the_case_states_none():
 
 
 @pytest.mark.spec("SYNC-18-002")
-def test_the_stamp_is_the_senders_tail_when_it_built_the_activity():
+def test_the_stamp_is_the_senders_tail_when_it_built_the_activity() -> None:
     net = LedgerNetwork(CASE_ID)
     _advance(net, "https://example.org/notes/tail-2a")
     net.deliver(MANAGER, to=OWNER, type_=BROADCAST)
@@ -233,7 +233,9 @@ def test_the_stamp_is_the_senders_tail_when_it_built_the_activity():
 
 
 @pytest.mark.spec("SYNC-18-009")
-def test_a_rebuilt_activity_keeps_the_position_it_was_first_sent_with():
+def test_a_rebuilt_activity_keeps_the_position_it_was_first_sent_with() -> (
+    None
+):
     net = LedgerNetwork(CASE_ID)
     note_id = "https://example.org/notes/tail-2c"
     first = _add_note_body(note_id, net=net)
@@ -251,7 +253,7 @@ def test_a_rebuilt_activity_keeps_the_position_it_was_first_sent_with():
 
 
 @pytest.mark.spec("SYNC-18-015")
-def test_an_unstamped_case_activity_is_refused_and_writes_nothing():
+def test_an_unstamped_case_activity_is_refused_and_writes_nothing() -> None:
     net = LedgerNetwork(CASE_ID)
     body = _add_note_body("https://example.org/notes/tail-3", net=net)
     body.pop("ledgerPosition")
@@ -265,7 +267,7 @@ def test_an_unstamped_case_activity_is_refused_and_writes_nothing():
 
 
 @pytest.mark.spec("SYNC-18-015")
-def test_a_malformed_ledger_position_is_refused_and_writes_nothing():
+def test_a_malformed_ledger_position_is_refused_and_writes_nothing() -> None:
     net = LedgerNetwork(CASE_ID)
     body = _add_note_body(
         "https://example.org/notes/tail-3b",
@@ -283,7 +285,9 @@ def test_a_malformed_ledger_position_is_refused_and_writes_nothing():
 
 @pytest.mark.spec("SYNC-18-010")
 @pytest.mark.spec("SYNC-18-004")
-def test_a_lagging_stamp_is_applied_and_the_lag_logged(caplog):
+def test_a_lagging_stamp_is_applied_and_the_lag_logged(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     net = LedgerNetwork(CASE_ID)
     before = _advance(net, "https://example.org/notes/tail-4a")
     behind = _add_note_body(
@@ -311,8 +315,8 @@ def test_a_lagging_stamp_is_applied_and_the_lag_logged(caplog):
 @pytest.mark.spec("SYNC-18-005")
 @pytest.mark.parametrize("past_tail", [False, True], ids=["hash", "index"])
 def test_a_split_stamp_is_applied_logged_and_the_sender_reseeded(
-    caplog, past_tail
-):
+    caplog: pytest.LogCaptureFixture, past_tail: bool
+) -> None:
     net = LedgerNetwork(CASE_ID)
     tail = _manager_tail(net)
     split = (
@@ -347,7 +351,7 @@ def test_a_split_stamp_is_applied_logged_and_the_sender_reseeded(
 
 
 @pytest.mark.spec("SYNC-18-006")
-def test_the_entry_records_the_received_ledger_position():
+def test_the_entry_records_the_received_ledger_position() -> None:
     net = LedgerNetwork(CASE_ID)
     stamp = _wire(_manager_tail(net))
     body = _add_note_body(
@@ -363,7 +367,7 @@ def test_the_entry_records_the_received_ledger_position():
 
 @pytest.mark.spec("SYNC-18-014")
 @pytest.mark.spec("SYNC-18-007")
-def test_a_lagging_stamp_is_answered_as_a_stated_position():
+def test_a_lagging_stamp_is_answered_as_a_stated_position() -> None:
     net = LedgerNetwork(CASE_ID)
     _advance(net, "https://example.org/notes/tail-7")
     # A position at an entry, so its hash is the one recorded (SYNC-17-003).
@@ -404,7 +408,7 @@ def test_a_lagging_stamp_is_answered_as_a_stated_position():
 
 @pytest.mark.spec("SYNC-18-007")
 @pytest.mark.spec("SYNC-18-002")
-def test_a_redelivered_stamp_is_not_answered_again():
+def test_a_redelivered_stamp_is_not_answered_again() -> None:
     """A resend keeps its first stamp; answering it again would move the
     acknowledged position back and replay what was sent since."""
     net = LedgerNetwork(CASE_ID)

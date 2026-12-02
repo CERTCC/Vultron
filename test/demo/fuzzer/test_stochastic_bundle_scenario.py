@@ -27,6 +27,7 @@ Each test exercises a different domain to show the pattern is universal.
 import logging
 
 import py_trees
+from py_trees.behaviour import Behaviour
 
 from vultron.core.behaviors.call_out import unwrap_call_out
 from vultron.core.behaviors.call_out.answer import CallOutAnswer
@@ -40,7 +41,7 @@ logger = logging.getLogger(__name__)
 # ---------------------------------------------------------------------------
 
 
-def test_validation_stochastic_bundle_end_to_end():
+def test_validation_stochastic_bundle_end_to_end() -> None:
     """STOCHASTIC bundle produces EvaluateReportCredibility/Validity fuzzer nodes."""
     from vultron.core.behaviors.report.validate_tree import (
         create_validate_report_tree,
@@ -79,7 +80,7 @@ def test_validation_stochastic_bundle_end_to_end():
 # ---------------------------------------------------------------------------
 
 
-def test_embargo_stochastic_bundle_end_to_end():
+def test_embargo_stochastic_bundle_end_to_end() -> None:
     """STOCHASTIC bundle produces correct fuzzer nodes for all 10 embargo children."""
     from vultron.core.behaviors.embargo.manage_embargo_tree import (
         create_manage_embargo_tree,
@@ -117,7 +118,7 @@ def test_embargo_stochastic_bundle_end_to_end():
 # ---------------------------------------------------------------------------
 
 
-def test_assign_vul_id_stochastic_bundle_end_to_end():
+def test_assign_vul_id_stochastic_bundle_end_to_end() -> None:
     """STOCHASTIC bundle produces InScope + IdAssignable fuzzer nodes."""
     from vultron.core.behaviors.report.assign_vul_id_tree import (
         create_assign_vul_id_tree,
@@ -147,7 +148,7 @@ def test_assign_vul_id_stochastic_bundle_end_to_end():
 # ---------------------------------------------------------------------------
 
 
-def test_assign_cve_id_stochastic_bundle_end_to_end():
+def test_assign_cve_id_stochastic_bundle_end_to_end() -> None:
     """STOCHASTIC bundle wires the call-out points to fuzzer nodes."""
     from vultron.core.behaviors.report.assign_cve_id_tree import (
         create_assign_cve_id_tree,
@@ -179,7 +180,7 @@ def test_assign_cve_id_stochastic_bundle_end_to_end():
 # ---------------------------------------------------------------------------
 
 
-def test_three_mode_comparison():
+def test_three_mode_comparison() -> None:
     """Demonstrate all three modes for the deploy-fix domain side-by-side."""
     from vultron.core.behaviors.call_out.nodes import AlwaysFail
     from vultron.core.behaviors.report.deploy_fix_tree import (
@@ -197,7 +198,7 @@ def test_three_mode_comparison():
 
     # DeployFix is the 5th child (index 4) of the _DeployFixIfReady Sequence,
     # which is the 3rd top-level arm (index 2) of the DeployFixBT Fallback.
-    def _deploy_fix_node(tree):
+    def _deploy_fix_node(tree: Behaviour) -> Behaviour:
         return tree.children[2].children[4]
 
     # DETERMINISTIC mode (ceiling/floor defaults)

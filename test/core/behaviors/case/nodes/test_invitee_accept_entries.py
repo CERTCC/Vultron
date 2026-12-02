@@ -147,7 +147,9 @@ def _accept(s: BTTestScenario, embargo: bool = True) -> Status:
 @pytest.mark.spec("CM-11-024")
 @pytest.mark.spec("CM-11-023")
 @pytest.mark.parametrize("roles", ROLES)
-def test_creating_the_record_emits_its_own_entry_carrying_it(roles):
+def test_creating_the_record_emits_its_own_entry_carrying_it(
+    roles: list[CVDRole],
+) -> None:
     s = _scenario(roles, embargo=True)
 
     created = [
@@ -172,7 +174,9 @@ def test_creating_the_record_emits_its_own_entry_carrying_it(roles):
 @pytest.mark.spec("CM-11-009")
 @pytest.mark.parametrize("roles", ROLES)
 @pytest.mark.parametrize("embargo", [True, False])
-def test_the_accept_commits_only_a_vendors_status_entry(roles, embargo):
+def test_the_accept_commits_only_a_vendors_status_entry(
+    roles: list[CVDRole], embargo: bool
+) -> None:
     """Consent and ``joined`` are the Accept's entry; only VF is a new entry."""
     s = _scenario(roles, embargo)
     before = len(_entries(s))
@@ -196,7 +200,7 @@ def test_the_accept_commits_only_a_vendors_status_entry(roles, embargo):
 
 
 @pytest.mark.spec("CM-31-012")
-def test_a_repeated_accept_that_changes_nothing_emits_nothing():
+def test_a_repeated_accept_that_changes_nothing_emits_nothing() -> None:
     s = _scenario([CVDRole.VENDOR], embargo=True)
     assert _accept(s) == Status.SUCCESS
     before = len(_entries(s))

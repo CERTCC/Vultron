@@ -162,7 +162,7 @@ def _as_client(stub: object) -> DataLayerClient:
 
 
 class TestVerifyCaseActivePollsForReporterReplica:
-    def test_succeeds_when_replica_arrives_late(self):
+    def test_succeeds_when_replica_arrives_late(self) -> None:
         """A replica that lands after the first poll must not fail M1."""
         reporter = _LateReporterClient(delay=2)
 
@@ -176,7 +176,7 @@ class TestVerifyCaseActivePollsForReporterReplica:
 
         assert reporter.calls > 2, "helper must have polled more than once"
 
-    def test_still_fails_when_replica_never_arrives(self):
+    def test_still_fails_when_replica_never_arrives(self) -> None:
         """The poll must not mask a genuinely missing replica."""
         reporter = _LateReporterClient(delay=10**6)
 
@@ -232,13 +232,13 @@ def _record(activity: dict) -> dict:
 class TestIsOwnershipTransferOfferFor:
     """Unit tests for the _is_ownership_transfer_offer_for discriminator (Bug #2178)."""
 
-    def test_matches_forwarded_offer_with_dict_object(self):
+    def test_matches_forwarded_offer_with_dict_object(self) -> None:
         obj = _forwarded_offer_payload()
         assert _is_ownership_transfer_offer_for(
             _record(obj), _OT_CASE_ID, _OT_TRANSFEREE_ID
         )
 
-    def test_matches_offer_with_bare_string_object(self):
+    def test_matches_offer_with_bare_string_object(self) -> None:
         obj = {
             "type": "Offer",
             "published": "2026-01-01T00:00:00+00:00",
@@ -249,7 +249,7 @@ class TestIsOwnershipTransferOfferFor:
             _record(obj), _OT_CASE_ID, _OT_TRANSFEREE_ID
         )
 
-    def test_matches_offer_with_dict_target(self):
+    def test_matches_offer_with_dict_target(self) -> None:
         obj = {
             "type": "Offer",
             "published": "2026-01-01T00:00:00+00:00",
@@ -265,7 +265,7 @@ class TestIsOwnershipTransferOfferFor:
             _record(obj), _OT_CASE_ID, _OT_TRANSFEREE_ID
         )
 
-    def test_rejects_wrong_activity_type(self):
+    def test_rejects_wrong_activity_type(self) -> None:
         obj = {
             "type": "Accept",
             "published": "2026-01-01T00:00:00+00:00",
@@ -276,7 +276,7 @@ class TestIsOwnershipTransferOfferFor:
             _record(obj), _OT_CASE_ID, _OT_TRANSFEREE_ID
         )
 
-    def test_rejects_wrong_transferee(self):
+    def test_rejects_wrong_transferee(self) -> None:
         obj = {
             "type": "Offer",
             "published": "2026-01-01T00:00:00+00:00",
@@ -287,7 +287,7 @@ class TestIsOwnershipTransferOfferFor:
             _record(obj), _OT_CASE_ID, _OT_TRANSFEREE_ID
         )
 
-    def test_rejects_wrong_case_id(self):
+    def test_rejects_wrong_case_id(self) -> None:
         obj = {
             "type": "Offer",
             "published": "2026-01-01T00:00:00+00:00",
@@ -298,7 +298,7 @@ class TestIsOwnershipTransferOfferFor:
             _record(obj), _OT_CASE_ID, _OT_TRANSFEREE_ID
         )
 
-    def test_original_offer_to_case_actor_not_matched(self):
+    def test_original_offer_to_case_actor_not_matched(self) -> None:
         """The ORIGINAL Offer addressed to the CaseActor must not match (wrong target)."""
         original = {
             "type": "Offer",
@@ -356,7 +356,7 @@ class _LateOTOfferClient:
 class TestFindOwnershipTransferOfferForActor:
     """find_ownership_transfer_offer_for_actor polls Coordinator for the forwarded Offer (Bug #2178)."""
 
-    def test_returns_forwarded_offer_id_immediately(self):
+    def test_returns_forwarded_offer_id_immediately(self) -> None:
         client = _LateOTOfferClient(delay=0)
         result = find_ownership_transfer_offer_for_actor(
             client=cast(DataLayerClient, client),
@@ -367,7 +367,7 @@ class TestFindOwnershipTransferOfferForActor:
         )
         assert result == _OT_FORWARDED_OFFER_ID
 
-    def test_returns_forwarded_offer_id_when_arrives_late(self):
+    def test_returns_forwarded_offer_id_when_arrives_late(self) -> None:
         client = _LateOTOfferClient(delay=2)
         result = find_ownership_transfer_offer_for_actor(
             client=cast(DataLayerClient, client),
@@ -381,7 +381,7 @@ class TestFindOwnershipTransferOfferForActor:
             "helper must have polled more than once before finding offer"
         )
 
-    def test_raises_assertion_error_on_timeout(self):
+    def test_raises_assertion_error_on_timeout(self) -> None:
         client = _LateOTOfferClient(delay=10**6)
         with pytest.raises(AssertionError, match="Timed out"):
             find_ownership_transfer_offer_for_actor(
@@ -392,7 +392,7 @@ class TestFindOwnershipTransferOfferForActor:
                 poll_interval=0.5,
             )
 
-    def test_does_not_match_original_offer_sent_to_case_actor(self):
+    def test_does_not_match_original_offer_sent_to_case_actor(self) -> None:
         """Original Offer (target=CaseActor) must never satisfy the poll — Bug #2178 root cause."""
         client = MagicMock()
         client.base_url = "http://coordinator:7999/api/v2"
@@ -489,7 +489,7 @@ def _public_aware_participant(actor_id: str) -> MagicMock:
 class TestWaitForParticipantPxaState:
     """wait_for_participant_pxa_state polls until pxa_state is public-aware."""
 
-    def test_returns_immediately_when_already_public_aware(self):
+    def test_returns_immediately_when_already_public_aware(self) -> None:
         participant = _public_aware_participant(_PXA_RECEIVER_ID)
         with patch(
             "vultron.demo.helpers.polling.participant._fetch_participant",
@@ -503,7 +503,7 @@ class TestWaitForParticipantPxaState:
                 poll_interval=0.05,
             )
 
-    def test_polls_until_pxa_becomes_public_aware(self):
+    def test_polls_until_pxa_becomes_public_aware(self) -> None:
         """pxa_state arrives on the 3rd call; helper must retry."""
         call_count = 0
         none_participant = MagicMock()
@@ -517,7 +517,7 @@ class TestWaitForParticipantPxaState:
 
         public_participant = _public_aware_participant(_PXA_RECEIVER_ID)
 
-        def _fetch(client, case_id, actor_id):
+        def _fetch(client, case_id, actor_id) -> MagicMock:
             nonlocal call_count
             call_count += 1
             if call_count < 3:
@@ -538,7 +538,7 @@ class TestWaitForParticipantPxaState:
 
         assert call_count >= 3
 
-    def test_raises_assertion_error_on_timeout(self):
+    def test_raises_assertion_error_on_timeout(self) -> None:
         none_participant = MagicMock()
         none_status = MagicMock()
         none_cs = MagicMock()
@@ -584,7 +584,7 @@ class TestVerifyPubliclyDisclosedPollsEveryReplica:
     replica independently, so an instant read of either can see ``None``.
     """
 
-    def test_polls_pxa_state_on_both_replicas(self):
+    def test_polls_pxa_state_on_both_replicas(self) -> None:
         receiver_client = MagicMock(name="receiver_client")
         reporter_client = MagicMock(name="reporter_client")
         receiver_client.get.return_value = _pxa_case_payload()
@@ -615,7 +615,7 @@ class TestVerifyPubliclyDisclosedPollsEveryReplica:
             assert c.kwargs["case_id"] == _PXA_CASE_ID
             assert c.kwargs["actor_id"] == _PXA_RECEIVER_ID
 
-    def test_polls_em_exited_on_both_replicas(self):
+    def test_polls_em_exited_on_both_replicas(self) -> None:
         """EM.EXITED races the same fan-out, so it is polled per replica too."""
         receiver_client = MagicMock(name="receiver_client")
         reporter_client = MagicMock(name="reporter_client")
@@ -647,7 +647,7 @@ class TestVerifyPubliclyDisclosedPollsEveryReplica:
         for c in mock_em_poll.call_args_list:
             assert c.kwargs["case_id"] == _PXA_CASE_ID
 
-    def test_succeeds_when_receiver_replica_exits_em_late(self):
+    def test_succeeds_when_receiver_replica_exits_em_late(self) -> None:
         """The receiver replica still reads EM.ACTIVE for two polls."""
         receiver_reads = 0
 
@@ -684,7 +684,7 @@ class TestVerifyPubliclyDisclosedPollsEveryReplica:
 
         assert receiver_reads > 2, "receiver replica must have been polled"
 
-    def test_succeeds_when_receiver_replica_applies_status_late(self):
+    def test_succeeds_when_receiver_replica_applies_status_late(self) -> None:
         """The receiver replica reads ``None`` for two polls, then catches up."""
         receiver_client = MagicMock(name="receiver_client", base_url="r")
         reporter_client = MagicMock(name="reporter_client", base_url="f")
@@ -695,7 +695,7 @@ class TestVerifyPubliclyDisclosedPollsEveryReplica:
         unaware = _unaware_participant()
         receiver_reads = 0
 
-        def _fetch(client, case_id, actor_id):
+        def _fetch(client, case_id, actor_id) -> MagicMock:
             nonlocal receiver_reads
             if client is receiver_client:
                 receiver_reads += 1
@@ -802,21 +802,21 @@ class TestWaitForInitializedCase:
                 poll_interval=0.05,
             )
 
-    def test_returns_case_immediately_when_present(self):
+    def test_returns_case_immediately_when_present(self) -> None:
         """First poll finds an initialized case — returns it without retrying."""
         client = _LateInitializedCaseClient(delay=0)
         result = self._run(client)
         assert result.id_ == _IC_CASE_ID
         assert client.calls == 1
 
-    def test_returns_case_when_arrives_late(self):
+    def test_returns_case_when_arrives_late(self) -> None:
         """Polls until the case with participants appears."""
         client = _LateInitializedCaseClient(delay=3)
         result = self._run(client)
         assert result.id_ == _IC_CASE_ID
         assert client.calls > 3, "must have polled more than once"
 
-    def test_skips_cases_without_participants(self):
+    def test_skips_cases_without_participants(self) -> None:
         """A case dict present but with empty case_participants is not returned."""
         client = _LateInitializedCaseClient(delay=2, empty_before_init=True)
         result = self._run(client)
@@ -825,7 +825,7 @@ class TestWaitForInitializedCase:
             "must have polled past the empty-participants case"
         )
 
-    def test_returns_the_case_for_each_report_in_a_shared_store(self):
+    def test_returns_the_case_for_each_report_in_a_shared_store(self) -> None:
         """Two initialized cases on one CaseActor: each report gets its own (#3666)."""
         other_report = "urn:uuid:test-report-ic-0002"
         other_case = {
@@ -856,7 +856,7 @@ class TestWaitForInitializedCase:
                 )
             assert result.id_ == expected
 
-    def test_times_out_rather_than_return_another_reports_case(self):
+    def test_times_out_rather_than_return_another_reports_case(self) -> None:
         """Only a different report's case is initialized: time out, don't return it (#3666)."""
         client = _LateInitializedCaseClient(delay=0)
         with (
@@ -873,7 +873,7 @@ class TestWaitForInitializedCase:
                 poll_interval=0.05,
             )
 
-    def test_raises_on_timeout_when_no_initialized_case(self):
+    def test_raises_on_timeout_when_no_initialized_case(self) -> None:
         """Raises AssertionError when no initialized case appears within timeout."""
         client = _LateInitializedCaseClient(delay=10**6)
         with pytest.raises(AssertionError, match="Timed out"):
@@ -888,7 +888,7 @@ class TestWaitForInitializedCase:
                     poll_interval=0.5,
                 )
 
-    def test_timeout_message_reveals_construction_error(self):
+    def test_timeout_message_reveals_construction_error(self) -> None:
         """Bug #2769: timeout message names the actual exception, not just a generic timeout.
 
         When reading the served case raises on every tick, the

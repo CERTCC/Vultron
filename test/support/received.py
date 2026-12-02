@@ -50,6 +50,7 @@ it: in the order the test builds them, one up per sender and case
 """
 
 import json
+from collections.abc import Callable
 from typing import Any, TypeVar, cast
 
 from test.support.act_clock import ACT_AT
@@ -444,6 +445,13 @@ def extract_stamped(
     receiver's store (:func:`stamped`).
     """
     return extract_event(stamped(activity, at=at), **kwargs)
+
+
+# What a ``make_payload`` fixture hands a test: :func:`received_event`. The
+# result is ``Any`` on purpose. Each test reads the fields of the one event
+# type its activity yields, and ``AnyReceivedEvent`` is the union of every
+# event type, so it would make every such read a type error.
+MakePayload = Callable[..., Any]
 
 
 def received_event(

@@ -37,23 +37,25 @@ pytestmark = pytest.mark.spec("VM-03-006")
         ("", ()),
     ],
 )
-def test_type_terms_reads_a_string_or_the_strings_of_a_list(value, terms):
+def test_type_terms_reads_a_string_or_the_strings_of_a_list(
+    value, terms: tuple[()] | tuple[str, str] | tuple[str]
+) -> None:
     assert type_terms(value) == terms
 
 
-def test_body_type_terms_reads_either_key():
+def test_body_type_terms_reads_either_key() -> None:
     assert body_type_terms({"type": ["Foo", "Join"]}) == ("Foo", "Join")
     assert body_type_terms({"type_": "Join"}) == ("Join",)
 
 
-def test_membership_and_first_named():
+def test_membership_and_first_named() -> None:
     assert names_type(["Foo", "Join"], {"Join"})
     assert not names_type(["Foo"], {"Join"})
     assert first_named(["Foo", "Note", "Join"], {"Join", "Note"}) == "Note"
     assert first_named("Foo", {"Join"}) is None
 
 
-def test_a_case_named_by_a_type_list_is_not_descended_into():
+def test_a_case_named_by_a_type_list_is_not_descended_into() -> None:
     """An act that only names its case is read through a type list too; the
     list is unhashable, so a set-membership test on it once raised."""
     case = {"type": ["Foo", "VulnerabilityCase"], "id": "https://e.org/c/1"}

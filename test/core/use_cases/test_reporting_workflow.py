@@ -16,15 +16,20 @@ Test the reporting workflow
 #  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 
+from collections.abc import Iterator
+
 import pytest
 
 from test.support.act_runner import run_in_act
 from test.support.case_owner import CASE_OWNER_ID
 from test.support.objects import make
+from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
+from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.events import MessageSemantics
 from vultron.core.models.received_activity_record import (
     ReceivedActivityRecord,
 )
+from vultron.core.models.report import VulnerabilityReport
 from vultron.core.models.use_case_result import HandlerDisposition
 from vultron.core.use_cases.received.case import CreateCaseReceivedUseCase
 from vultron.core.use_cases.received.report import (
@@ -55,12 +60,12 @@ from vultron.wire.as2.vocab.objects.vulnerability_report import (
 
 # Fixtures
 @pytest.fixture
-def reporter():
+def reporter() -> as_Actor:
     return make(as_Actor, name="Test Reporter")
 
 
 @pytest.fixture
-def report(reporter):
+def report(reporter: as_Actor) -> VulnerabilityReport:
     return make(
         as_VulnerabilityReport,
         name="Test Vulnerability Report",
@@ -70,12 +75,12 @@ def report(reporter):
 
 
 @pytest.fixture
-def coordinator():
+def coordinator() -> as_Actor:
     return make(as_Actor, name="Test Coordinator")
 
 
 @pytest.fixture
-def case(report):
+def case(report: VulnerabilityReport) -> VulnerabilityCase:
     return make(
         as_VulnerabilityCase,
         attributed_to=CASE_OWNER_ID,
@@ -85,7 +90,7 @@ def case(report):
 
 
 @pytest.fixture
-def dl():
+def dl() -> Iterator[SqliteDataLayer]:
     from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 
     dl = SqliteDataLayer(
@@ -99,9 +104,9 @@ def dl():
 def _call_use_case(
     activity: as_Activity,
     use_case_class,
-    dl=None,
+    dl: SqliteDataLayer | None = None,
     expected: HandlerDisposition = HandlerDisposition.APPLIED,
-):
+) -> None:
     from test.support.received import received_event
 
     event = received_event(activity, at=dl)
@@ -121,7 +126,9 @@ def _call_use_case(
 
 
 # Tests
-def test_create_report_handler_returns_applied(reporter, report, dl):
+def test_create_report_handler_returns_applied(
+    reporter: as_Actor, report: VulnerabilityReport, dl: SqliteDataLayer
+) -> None:
     activity = make(
         as_Create, actor=reporter, object_=report, to=[dl.actor_id]
     )
@@ -129,8 +136,8 @@ def test_create_report_handler_returns_applied(reporter, report, dl):
 
 
 def test_unaddressed_submit_report_is_refused_and_stores_nothing(
-    reporter, report, dl
-):
+    reporter: as_Actor, report: VulnerabilityReport, dl: SqliteDataLayer
+) -> None:
     activity = make(as_Offer, actor=reporter, object_=report)
     # Addressed to no one, so the addressee door refuses it before anything
     # is stored (HP-01-005, ADR-0154): no report, and no received record,
@@ -147,7 +154,9 @@ def test_unaddressed_submit_report_is_refused_and_stores_nothing(
     assert dl.read(report.id_) is None
 
 
-def test_read_activity_from_a_non_addressee_is_refused(reporter, report, dl):
+def test_read_activity_from_a_non_addressee_is_refused(
+    reporter: as_Actor, report: VulnerabilityReport, dl: SqliteDataLayer
+) -> None:
     activity = make(
         as_Read,
         actor=reporter,
@@ -163,7 +172,9 @@ def test_read_activity_from_a_non_addressee_is_refused(reporter, report, dl):
     )
 
 
-def test_accept_offer(reporter, report, dl):
+def test_accept_offer(
+    reporter: as_Actor, report: VulnerabilityReport, dl: SqliteDataLayer
+) -> None:
     offer = make(as_Offer, actor=reporter, object_=report)
     activity = make(as_Accept, actor=reporter, object_=offer)
     # No local case for the report, so there is no RM state to move (#2255).
@@ -175,7 +186,9 @@ def test_accept_offer(reporter, report, dl):
     )
 
 
-def test_tentative_reject_triggers_invalidation(reporter, report, dl):
+def test_tentative_reject_triggers_invalidation(
+    reporter: as_Actor, report: VulnerabilityReport, dl: SqliteDataLayer
+) -> None:
     offer = make(as_Offer, actor=reporter, object_=report)
     activity = make(as_TentativeReject, actor=reporter, object_=offer)
     # No local case for the report, so there is no RM state to move (#2255).
@@ -191,7 +204,9 @@ def test_tentative_reject_triggers_invalidation(reporter, report, dl):
     assert dl.read(ReceivedActivityRecord.build_id(activity.id_)) is None
 
 
-def test_create_case_from_untrusted_sender_is_refused(coordinator, case, dl):
+def test_create_case_from_untrusted_sender_is_refused(
+    coordinator: as_Actor, case: VulnerabilityCase, dl: SqliteDataLayer
+) -> None:
     # No anchor this actor wrote names the sender, so nothing makes it a
     # trusted creator of this replica (#2255, CBT-01-011).
     activity = make(as_Create, actor=coordinator, object_=case)
@@ -203,7 +218,9 @@ def test_create_case_from_untrusted_sender_is_refused(coordinator, case, dl):
     )
 
 
-def test_reject_offer_triggers_close_report(reporter, report, dl):
+def test_reject_offer_triggers_close_report(
+    reporter: as_Actor, report: VulnerabilityReport, dl: SqliteDataLayer
+) -> None:
     offer = make(as_Offer, actor=reporter, object_=report)
     activity = make(as_Reject, actor=reporter, object_=offer)
     # No local case for the report, so there is no RM state to move (#2255).

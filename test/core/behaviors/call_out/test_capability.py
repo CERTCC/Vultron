@@ -30,6 +30,8 @@ Covers:
 
 from __future__ import annotations
 
+from collections.abc import Iterator
+
 import py_trees
 import pytest
 from py_trees.common import Status
@@ -85,7 +87,7 @@ class _AnswersWrongType(_AnswersYes):
 
 
 @pytest.fixture(autouse=True)
-def _clean_blackboard():
+def _clean_blackboard() -> Iterator[None]:
     py_trees.blackboard.Blackboard.storage.clear()
     yield
     py_trees.blackboard.Blackboard.storage.clear()

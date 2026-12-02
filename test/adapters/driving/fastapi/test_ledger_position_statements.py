@@ -52,7 +52,9 @@ def participant_dl() -> SqliteDataLayer:
 
 
 @pytest.fixture
-def hosted(monkeypatch: pytest.MonkeyPatch, participant_dl) -> list[str]:
+def hosted(
+    monkeypatch: pytest.MonkeyPatch, participant_dl: SqliteDataLayer
+) -> list[str]:
     """Host SIGNATORY_ID only, and record each outbox drain requested."""
     from vultron.adapters.driving.fastapi.inbox_orchestration import (
         pipeline as io,
@@ -82,7 +84,7 @@ def _queued_reads(store: SqliteDataLayer) -> list[as_Read]:
 
 @pytest.mark.spec("SYNC-17-007")
 def test_restart_queues_one_read_stating_the_tail(
-    participant_dl, hosted
+    participant_dl: SqliteDataLayer, hosted: list[str]
 ) -> None:
     """After a restart the participant queues one Read stating its tail."""
     total = asyncio.run(lps.state_hosted_ledger_positions())
@@ -105,7 +107,9 @@ def test_restart_queues_one_read_stating_the_tail(
 
 @pytest.mark.spec("SYNC-17-007")
 def test_one_actor_failing_does_not_stop_the_round(
-    monkeypatch: pytest.MonkeyPatch, participant_dl, hosted
+    monkeypatch: pytest.MonkeyPatch,
+    participant_dl: SqliteDataLayer,
+    hosted: list[str],
 ) -> None:
     broken = "https://example.org/actors/broken"
     stores = {broken: None, SIGNATORY_ID: participant_dl}
@@ -122,7 +126,9 @@ def test_one_actor_failing_does_not_stop_the_round(
 
 
 @pytest.mark.spec("SYNC-17-007")
-def test_each_statement_is_a_new_activity(participant_dl) -> None:
+def test_each_statement_is_a_new_activity(
+    participant_dl: SqliteDataLayer,
+) -> None:
     """A second statement of the same tail is not a redelivery of the first.
 
     The CASE_MANAGER's ledger may have grown since, so it must answer the

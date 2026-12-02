@@ -59,7 +59,12 @@ from vultron.demo.helpers.coordinated_story import (
     REPORTER_ASKS_THE_VENDOR,
     cast as coordinated_cast,
 )
-from vultron.demo.helpers.story import Choose, UnseatedContainer, choose
+from vultron.demo.helpers.story import (
+    Choose,
+    StoryState,
+    UnseatedContainer,
+    choose,
+)
 from vultron.demo.scenario import rcv_demo
 from vultron.demo.scenario.rcvcv_demo import (
     fragments,
@@ -94,11 +99,13 @@ class TestRcvcvStoryShape:
         ("coordinator-after-answer", "invite-coordinator"),
     )
 
-    def test_the_story_walks_the_path_the_scenario_used_to_declare(self):
+    def test_the_story_walks_the_path_the_scenario_used_to_declare(
+        self,
+    ) -> None:
         """The path is read off the choices, not typed beside them."""
         assert demo.STORY.path == self.DECLARED_PATH
 
-    def test_the_opening_is_the_shared_prefix_itself(self):
+    def test_the_opening_is_the_shared_prefix_itself(self) -> None:
         """``rcvcv`` and ``rcv`` start with the *same* prefix items.
 
         Identity of the shared stretch, not merely a matching sequence: the
@@ -124,7 +131,7 @@ class TestRcvcvStoryShape:
         ):
             assert mine is theirs
 
-    def test_the_siblings_part_at_the_coordinators_decision(self):
+    def test_the_siblings_part_at_the_coordinators_decision(self) -> None:
         """The first item after the prefix is the choice, and it differs."""
         branch = demo.STORY.items[_PREFIX_LEN]
         assert branch == Choose(
@@ -137,14 +144,14 @@ class TestRcvcvStoryShape:
             " coordinator-after-answer, or they are the same scenario"
         )
 
-    def test_the_prefix_ends_with_the_answered_note_thread(self):
+    def test_the_prefix_ends_with_the_answered_note_thread(self) -> None:
         """#4759: C1 decides only after the Reporter asks and V1 answers."""
         assert (
             REPORTER_ASKS_THE_VENDOR.items[-1]
             is coordinated_story.reporter_asks_about_the_timeline
         )
 
-    def test_the_continuation_runs_in_the_declared_order(self):
+    def test_the_continuation_runs_in_the_declared_order(self) -> None:
         """One assertion for the whole continuation, so a reordering shows.
 
         The order is load-bearing twice over: the character actors are seeded
@@ -184,7 +191,9 @@ class TestCharacterActorsSeededAfterTheBranchPoint:
     (DEMOCI-11-018, #5532).
     """
 
-    def test_the_opening_seeds_only_the_three_fixed_role_containers(self):
+    def test_the_opening_seeds_only_the_three_fixed_role_containers(
+        self,
+    ) -> None:
         """``open_cast`` resets five containers and seeds three of them."""
         clients = {name: mock_client() for name in CAST}
         case_actor_client = mock_client()
@@ -259,7 +268,9 @@ class TestCharacterActorsSeededAfterTheBranchPoint:
         assert state.container(demo.V2).client is clients[demo.V2]
         assert state.container(demo.V2).actor_id == "urn:test:v2"
 
-    def test_the_character_fragment_is_the_only_caller_of_the_seeding(self):
+    def test_the_character_fragment_is_the_only_caller_of_the_seeding(
+        self,
+    ) -> None:
         """Nothing else in the scenario may seed the five containers.
 
         A second call site — in particular one reachable from the shared
@@ -274,7 +285,9 @@ class TestCharacterActorsSeededAfterTheBranchPoint:
             "seed_the_second_coordinator_and_vendor"
         ]
 
-    def test_the_seeding_fragment_follows_the_coordinators_choice(self):
+    def test_the_seeding_fragment_follows_the_coordinators_choice(
+        self,
+    ) -> None:
         """It is placed after the ``coordinator-after-answer`` choice."""
         items = demo.STORY.items
         branch = items.index(
@@ -292,7 +305,7 @@ class TestCharacterActorsSeededAfterTheBranchPoint:
             "the shared opening must not reach the five-party seeding"
         )
 
-    def test_the_fragment_seeds_all_five_then_seats_c2_and_v2(self):
+    def test_the_fragment_seeds_all_five_then_seats_c2_and_v2(self) -> None:
         """The three already seeded are re-seeded idempotently.
 
         ``seed_containers_rcvcv`` registers every actor as a peer of the other
@@ -339,7 +352,7 @@ class TestCharacterActorsSeededAfterTheBranchPoint:
         assert state.actor_id(demo.C2) == "urn:test:c2"
         assert state.actor_id(demo.V2) == "urn:test:v2"
 
-    def test_a_container_that_was_never_declared_stops_the_story(self):
+    def test_a_container_that_was_never_declared_stops_the_story(self) -> None:
         """Seating reads the container the scenario declared, or raises."""
         state = story_state(*CAST[:3], unseated=(demo.C2,))
         with (
@@ -366,7 +379,7 @@ class TestCharacterActorsSeededAfterTheBranchPoint:
 class TestRcvcvLedgerDump:
     """Each replica is dumped under this scenario's own name for it."""
 
-    def _dump(self, state):
+    def _dump(self, state: StoryState):
         for name in state.cast:
             state.client(name).actor_id = f"https://example.org/actors/{name}"
         state.case_actor_client.actor_id = (
@@ -376,7 +389,9 @@ class TestRcvcvLedgerDump:
             scenario_story._dump_ledgers(state)
         return dump.call_args.kwargs["targets"]
 
-    def test_every_seated_replica_is_dumped_plus_the_canonical_ledger(self):
+    def test_every_seated_replica_is_dumped_plus_the_canonical_ledger(
+        self,
+    ) -> None:
         """Five replicas in cast order, then the canonical ledger."""
         targets = self._dump(five_party_state())
 
@@ -392,7 +407,7 @@ class TestRcvcvLedgerDump:
         # a participant's replica (DEMOMA-06-005).
         assert targets[-1].route_key == "case-actor"
 
-    def test_a_character_actor_the_run_never_seated_is_left_out(self):
+    def test_a_character_actor_the_run_never_seated_is_left_out(self) -> None:
         """A failure before the seeding must not 404 the dump.
 
         The dump runs on the way out whether or not an earlier step failed
@@ -417,7 +432,9 @@ class TestRcvcvLedgerDump:
 class TestRcvcvUnseatedContainers:
     """C2 and V2 are declared as containers, not as cast members."""
 
-    def test_run_rcvcv_demo_declares_both_character_actors_unseated(self):
+    def test_run_rcvcv_demo_declares_both_character_actors_unseated(
+        self,
+    ) -> None:
         """The cast opening is told which containers to wait on.
 
         Patched on ``coordinated_story.cast``, where the shared

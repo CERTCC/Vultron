@@ -24,8 +24,9 @@ may not, or emit uncovered.
 """
 
 import logging
-from collections.abc import Collection
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass
+from typing import Any
 
 import py_trees
 import pytest
@@ -183,7 +184,7 @@ def _stage(
     refuses: bool = False,
     refuses_unanswered: bool = False,
     reason: str = "",
-):
+) -> tuple[Sequence, DiversionStage, _Counted, _Counted]:
     effects = _Counted("Effects", effects_status)
     root, stage, after = _stage_with(
         condition_status,
@@ -437,9 +438,9 @@ _BOTH_PATHS = frozenset(
 
 
 def _tree(
-    *guards,
+    *guards: Any,
     paths: Collection[ReceivedPath] | None = _BOTH_PATHS,
-    **kwargs,
+    **kwargs: Any,
 ) -> py_trees.composites.Sequence:
     return create_receive_activity_tree(
         name="Probe",

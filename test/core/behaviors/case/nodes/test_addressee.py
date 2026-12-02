@@ -126,8 +126,8 @@ class TestParticipantsCollectionCaseId:
         ],
     )
     def test_names_the_case_of_a_participants_collection(
-        self, address, case_id
-    ):
+        self, address: str, case_id: str | None
+    ) -> None:
         assert participants_collection_case_id(address) == case_id
 
 
@@ -147,7 +147,9 @@ class TestAddressedToReceiver:
         ],
         ids=["sender", "sender-trailing-slash", "to", "to-slash", "to-many"],
     )
-    def test_the_sender_and_each_recipient_are_addressed(self, receiver, to):
+    def test_the_sender_and_each_recipient_are_addressed(
+        self, receiver: str, to: list[str]
+    ) -> None:
         assert addressed_to_receiver(
             _store(receiver), receiver, sender_id=_SENDER, to=to
         )
@@ -156,13 +158,15 @@ class TestAddressedToReceiver:
     @pytest.mark.parametrize(
         "to", [[_COLLECTION], [f"{_COLLECTION}/"]], ids=["plain", "slash"]
     )
-    def test_a_member_of_the_participants_collection_is_addressed(self, to):
+    def test_a_member_of_the_participants_collection_is_addressed(
+        self, to: list[str]
+    ) -> None:
         dl = _store(_BYSTANDER, members=(_SENDER, _BYSTANDER))
 
         assert addressed_to_receiver(dl, _BYSTANDER, sender_id=_SENDER, to=to)
 
     @pytest.mark.spec("HP-01-005")
-    def test_a_non_member_of_the_collection_is_not_addressed(self):
+    def test_a_non_member_of_the_collection_is_not_addressed(self) -> None:
         dl = _store(_BYSTANDER, members=(_SENDER, _MANAGER))
 
         assert not addressed_to_receiver(
@@ -171,7 +175,9 @@ class TestAddressedToReceiver:
 
     @pytest.mark.spec("HP-01-005")
     @pytest.mark.spec("CM-10-004")
-    def test_a_removed_participant_is_not_a_member_of_the_collection(self):
+    def test_a_removed_participant_is_not_a_member_of_the_collection(
+        self,
+    ) -> None:
         """The roster is not membership: a removed participant's copy of a
         collection-addressed activity is unaddressed (CM-31-002)."""
         dl = _store(_BYSTANDER, members=(_SENDER,), removed=(_BYSTANDER,))
@@ -181,7 +187,9 @@ class TestAddressedToReceiver:
         )
 
     @pytest.mark.spec("HP-01-005")
-    def test_a_collection_of_a_case_the_store_lacks_addresses_nobody(self):
+    def test_a_collection_of_a_case_the_store_lacks_addresses_nobody(
+        self,
+    ) -> None:
         dl = _store(_BYSTANDER, members=(_BYSTANDER,))
 
         assert not addressed_to_receiver(
@@ -192,7 +200,7 @@ class TestAddressedToReceiver:
         )
 
     @pytest.mark.spec("HP-09-001")
-    def test_the_to_half_does_not_admit_the_sender(self):
+    def test_the_to_half_does_not_admit_the_sender(self) -> None:
         """An ``Offer(VulnerabilityReport)`` reads only the ``to`` half (HP-09-001)."""
         dl = _store(_SENDER)
 
@@ -203,13 +211,13 @@ class TestAddressedToReceiver:
         assert named_in_to(dl, _SENDER, [_SENDER])
 
     @pytest.mark.spec("HP-01-005")
-    def test_an_unaddressed_copy_is_not_addressed(self):
+    def test_an_unaddressed_copy_is_not_addressed(self) -> None:
         assert not addressed_to_receiver(
             _store(_BYSTANDER), _BYSTANDER, sender_id=_SENDER, to=[_MANAGER]
         )
 
     @pytest.mark.spec("HP-01-005")
-    def test_an_empty_to_addresses_nobody_but_the_sender(self):
+    def test_an_empty_to_addresses_nobody_but_the_sender(self) -> None:
         dl = _store(_BYSTANDER)
 
         assert not addressed_to_receiver(
@@ -234,7 +242,7 @@ class TestOfferReportReadsTheToHalf:
 
     @pytest.mark.spec("HP-09-001")
     @pytest.mark.spec("HP-01-012")
-    def test_an_active_member_of_the_collection_is_addressed(self):
+    def test_an_active_member_of_the_collection_is_addressed(self) -> None:
         dl = _store(_BYSTANDER, members=(_SENDER, _BYSTANDER))
 
         assert self._run(dl, _BYSTANDER) is Status.SUCCESS
@@ -246,7 +254,11 @@ class TestOfferReportReadsTheToHalf:
         [((_SENDER, _MANAGER), ()), ((_SENDER,), (_BYSTANDER,))],
         ids=["non-member", "removed-participant"],
     )
-    def test_anyone_else_is_not_addressed(self, members, removed):
+    def test_anyone_else_is_not_addressed(
+        self,
+        members: tuple[str, str] | tuple[str],
+        removed: tuple[()] | tuple[str],
+    ) -> None:
         dl = _store(_BYSTANDER, members=members, removed=removed)
 
         assert self._run(dl, _BYSTANDER) is Status.FAILURE
@@ -263,7 +275,9 @@ class TestUnaddressedCopyReason:
         ],
         ids=["sender", "to", "trailing-slash"],
     )
-    def test_admits_the_sender_and_each_recipient(self, receiver, to):
+    def test_admits_the_sender_and_each_recipient(
+        self, receiver: str, to: list[str]
+    ) -> None:
         assert (
             unaddressed_copy_reason(
                 _store(receiver), receiver, _event(to), label="Test"
@@ -273,7 +287,7 @@ class TestUnaddressedCopyReason:
 
     @pytest.mark.spec("HP-01-005")
     @pytest.mark.spec("OX-08-001")
-    def test_a_cc_value_does_not_make_a_recipient(self):
+    def test_a_cc_value_does_not_make_a_recipient(self) -> None:
         """Only ``to`` addresses a Vultron recipient (ADR-0109)."""
         reason = unaddressed_copy_reason(
             _store(_MANAGER),
@@ -285,7 +299,9 @@ class TestUnaddressedCopyReason:
         assert "cc=" not in reason
 
     @pytest.mark.spec("HP-01-005")
-    def test_a_cc_of_the_collection_does_not_make_a_member_a_recipient(self):
+    def test_a_cc_of_the_collection_does_not_make_a_member_a_recipient(
+        self,
+    ) -> None:
         dl = _store(_BYSTANDER, members=(_BYSTANDER,))
 
         reason = unaddressed_copy_reason(
@@ -295,7 +311,7 @@ class TestUnaddressedCopyReason:
         assert reason is not None
 
     @pytest.mark.spec("HP-01-005")
-    def test_refuses_an_event_with_no_activity(self):
+    def test_refuses_an_event_with_no_activity(self) -> None:
         event = _event([])
         event.activity = None
         reason = unaddressed_copy_reason(
@@ -305,7 +321,9 @@ class TestUnaddressedCopyReason:
         assert "(to=[])" in reason
 
     @pytest.mark.spec("HP-01-005")
-    def test_the_reason_names_the_receiver_the_activity_and_its_to(self):
+    def test_the_reason_names_the_receiver_the_activity_and_its_to(
+        self,
+    ) -> None:
         reason = unaddressed_copy_reason(
             _store(_BYSTANDER),
             _BYSTANDER,
@@ -322,7 +340,9 @@ class TestUnaddressedCopyReason:
 
     @pytest.mark.spec("HP-10-001")
     @pytest.mark.spec("HP-10-002")
-    def test_a_cc_only_receiver_is_told_cc_is_not_supported(self, caplog):
+    def test_a_cc_only_receiver_is_told_cc_is_not_supported(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
         """A ``cc``-only copy arrives with a ``to`` that names someone else
         (ADR-0109); the door's reason names ``cc`` (HP-10-002), and its own
         line is a DEBUG fact: the received runner logs the refusal
@@ -356,11 +376,11 @@ def _run(
 
 class TestActivityAddressedToReceiverNode:
     @pytest.mark.spec("HP-01-005")
-    def test_an_addressed_copy_passes(self):
+    def test_an_addressed_copy_passes(self) -> None:
         assert _run(_event([_MANAGER]), _MANAGER).status is Status.SUCCESS
 
     @pytest.mark.spec("HP-01-005")
-    def test_a_copy_to_a_collection_holding_the_receiver_passes(self):
+    def test_a_copy_to_a_collection_holding_the_receiver_passes(self) -> None:
         dl = _store(_BYSTANDER, members=(_BYSTANDER,))
 
         node = _run(_event([_COLLECTION]), _BYSTANDER, dl)
@@ -369,7 +389,9 @@ class TestActivityAddressedToReceiverNode:
 
     @pytest.mark.spec("HP-01-005")
     @pytest.mark.spec("SL-03-003")
-    def test_an_unaddressed_copy_fails_and_logs_its_fact(self, caplog):
+    def test_an_unaddressed_copy_fails_and_logs_its_fact(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
         with caplog.at_level("DEBUG"):
             node = _run(_event([_MANAGER]), _BYSTANDER)
 
@@ -383,7 +405,7 @@ class TestActivityAddressedToReceiverNode:
 
 @pytest.mark.spec("CLP-10-010")
 @pytest.mark.spec("HP-01-005")
-def test_the_factory_places_it_first_ahead_of_the_seen_before_door():
+def test_the_factory_places_it_first_ahead_of_the_seen_before_door() -> None:
     """Addressed to me? is ADR-0154's first question (CLP-10-010)."""
     tree = create_receive_activity_tree(
         name="Probe",
@@ -404,7 +426,7 @@ def test_the_factory_places_it_first_ahead_of_the_seen_before_door():
 
 
 @pytest.mark.spec("HP-01-005")
-def test_the_factory_places_it_by_default_in_a_tree_with_no_case():
+def test_the_factory_places_it_by_default_in_a_tree_with_no_case() -> None:
     tree = create_receive_activity_tree(
         name="Probe", case_id=None, precondition_guards=[]
     )
@@ -418,7 +440,7 @@ def test_the_factory_places_it_by_default_in_a_tree_with_no_case():
 
 
 @pytest.mark.spec("HP-01-005")
-def test_a_registered_exemption_leaves_the_guard_out():
+def test_a_registered_exemption_leaves_the_guard_out() -> None:
     tree = create_receive_activity_tree(
         name="Probe",
         case_id=None,
@@ -434,7 +456,7 @@ def test_a_registered_exemption_leaves_the_guard_out():
 
 
 @pytest.mark.spec("HP-01-005")
-def test_an_unregistered_exemption_is_refused_at_construction():
+def test_an_unregistered_exemption_is_refused_at_construction() -> None:
     rogue = AddresseeExemption(name="rogue", reason="no reason on record")
 
     with pytest.raises(VultronWiringError, match="not registered"):
@@ -446,7 +468,7 @@ def test_an_unregistered_exemption_is_refused_at_construction():
         )
 
 
-def test_a_lookalike_of_a_registered_exemption_is_refused():
+def test_a_lookalike_of_a_registered_exemption_is_refused() -> None:
     """The registry holds the decision itself, not just its name."""
     lookalike = AddresseeExemption(
         name=ENCLOSING_TREE_ADDRESSEE_CHECK.name, reason="a different reason"

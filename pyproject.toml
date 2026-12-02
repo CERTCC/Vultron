@@ -307,6 +307,14 @@ max-doc-length = 88
 [tool.ruff.lint.mccabe]
 max-complexity = 10              # IMPLTS-07-008
 
+[tool.ruff.lint.flake8-annotations]
+# `*args: Any` / `**kwargs: Any` pass through ANN401. A star parameter that a
+# function forwards to another callable takes whatever that callable takes;
+# `object` there makes the forwarding call a type error, and the precise forms
+# (ParamSpec, Unpack[TypedDict]) need the callee's signature at every site. A
+# star parameter the body never reads is annotated `object`, not `Any`.
+allow-star-arg-any = true
+
 [tool.ruff.lint.flake8-bugbear]
 # FastAPI dependency injection is declared as a `Depends()` default; B008 stays
 # selected for every other call in an argument default.

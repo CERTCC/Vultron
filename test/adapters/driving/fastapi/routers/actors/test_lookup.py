@@ -22,6 +22,7 @@ import pytest
 from fastapi import HTTPException
 
 from test.support.objects import make
+from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.adapters.driven.db_record import object_to_record
 from vultron.adapters.driving.fastapi.routers.actors._lookup import (
     _ACTOR_RECORD_TYPES,
@@ -52,7 +53,7 @@ _ACTOR_URI = "https://example.org/actors/alice"
 # ---------------------------------------------------------------------------
 
 
-def test_actor_record_types_contains_expected_entries():
+def test_actor_record_types_contains_expected_entries() -> None:
     assert "Actor" in _ACTOR_RECORD_TYPES
     assert "Person" in _ACTOR_RECORD_TYPES
     assert "Organization" in _ACTOR_RECORD_TYPES
@@ -66,7 +67,7 @@ def test_actor_record_types_contains_expected_entries():
 # ---------------------------------------------------------------------------
 
 
-def test_actor_type_map_covers_all_concrete_types():
+def test_actor_type_map_covers_all_concrete_types() -> None:
     assert _ACTOR_TYPE_MAP["Person"] is VultronPerson
     assert _ACTOR_TYPE_MAP["Organization"] is VultronOrganization
     assert _ACTOR_TYPE_MAP["Service"] is VultronService
@@ -79,22 +80,24 @@ def test_actor_type_map_covers_all_concrete_types():
 # ---------------------------------------------------------------------------
 
 
-def test_actor_class_for_record_returns_mapped_class_from_payload_type():
+def test_actor_class_for_record_returns_mapped_class_from_payload_type() -> (
+    None
+):
     rec = {"data_": {"type_": "Person"}}
     assert _actor_class_for_record(rec) is VultronPerson
 
 
-def test_actor_class_for_record_falls_back_to_record_type():
+def test_actor_class_for_record_falls_back_to_record_type() -> None:
     rec = {"type_": "Organization", "data_": {}}
     assert _actor_class_for_record(rec) is VultronOrganization
 
 
-def test_actor_class_for_record_returns_core_actor_for_unknown_type():
+def test_actor_class_for_record_returns_core_actor_for_unknown_type() -> None:
     rec = {"type_": "Unknown", "data_": {}}
     assert _actor_class_for_record(rec) is CoreActor
 
 
-def test_actor_class_for_record_prefers_payload_type_json_key():
+def test_actor_class_for_record_prefers_payload_type_json_key() -> None:
     """``data_.type`` (JSON alias) should also be recognised."""
     rec = {"data_": {"type": "Service"}}
     assert _actor_class_for_record(rec) is VultronService
@@ -105,7 +108,9 @@ def test_actor_class_for_record_prefers_payload_type_json_key():
 # ---------------------------------------------------------------------------
 
 
-def test_find_actor_record_by_id_returns_record_when_found(datalayer):
+def test_find_actor_record_by_id_returns_record_when_found(
+    datalayer: SqliteDataLayer,
+) -> None:
     actor = make(as_Organization, id_=_ACTOR_URI, name="Alice Org")
     datalayer.create(object_to_record(actor))
     result = _find_actor_record_by_id(datalayer, _ACTOR_URI)
@@ -113,7 +118,9 @@ def test_find_actor_record_by_id_returns_record_when_found(datalayer):
     assert result.get("id_") == _ACTOR_URI
 
 
-def test_find_actor_record_by_id_returns_none_for_missing_actor(datalayer):
+def test_find_actor_record_by_id_returns_none_for_missing_actor(
+    datalayer: SqliteDataLayer,
+) -> None:
     result = _find_actor_record_by_id(datalayer, "https://example.org/nobody")
     assert result is None
 
@@ -123,7 +130,9 @@ def test_find_actor_record_by_id_returns_none_for_missing_actor(datalayer):
 # ---------------------------------------------------------------------------
 
 
-def test_find_actor_record_returns_by_full_id(datalayer):
+def test_find_actor_record_returns_by_full_id(
+    datalayer: SqliteDataLayer,
+) -> None:
     actor = make(as_Person, id_=_ACTOR_URI, name="Alice")
     datalayer.create(object_to_record(actor))
     result = _find_actor_record(datalayer, _ACTOR_URI)
@@ -131,7 +140,9 @@ def test_find_actor_record_returns_by_full_id(datalayer):
     assert result.get("id_") == _ACTOR_URI
 
 
-def test_find_actor_record_resolves_a_path_segment_by_computation(datalayer):
+def test_find_actor_record_resolves_a_path_segment_by_computation(
+    datalayer: SqliteDataLayer,
+) -> None:
     """A URL path segment resolves to this node's canonical URI for it."""
     from vultron.adapters.driven.actor_hosts import canonical_actor_uri
 
@@ -144,7 +155,9 @@ def test_find_actor_record_resolves_a_path_segment_by_computation(datalayer):
     assert result.get("id_") == canonical
 
 
-def test_find_actor_record_does_not_match_a_foreign_actor_by_suffix(datalayer):
+def test_find_actor_record_does_not_match_a_foreign_actor_by_suffix(
+    datalayer: SqliteDataLayer,
+) -> None:
     """A same-segment actor under another authority is not returned.
 
     This replaces ``test_find_actor_record_returns_by_path_suffix``, which
@@ -164,7 +177,9 @@ def test_find_actor_record_does_not_match_a_foreign_actor_by_suffix(datalayer):
     assert _find_actor_record(datalayer, "alice") is None
 
 
-def test_find_actor_record_returns_none_when_absent(datalayer):
+def test_find_actor_record_returns_none_when_absent(
+    datalayer: SqliteDataLayer,
+) -> None:
     result = _find_actor_record(datalayer, "nonexistent-id")
     assert result is None
 
@@ -174,7 +189,9 @@ def test_find_actor_record_returns_none_when_absent(datalayer):
 # ---------------------------------------------------------------------------
 
 
-def test_resolve_actor_or_404_returns_actor_when_found(datalayer):
+def test_resolve_actor_or_404_returns_actor_when_found(
+    datalayer: SqliteDataLayer,
+) -> None:
     actor = make(as_Organization, id_=_ACTOR_URI, name="Alice Org")
     datalayer.create(actor)
     resolved = _resolve_actor_or_404(_ACTOR_URI, datalayer)
@@ -182,7 +199,9 @@ def test_resolve_actor_or_404_returns_actor_when_found(datalayer):
     assert resolved.id_ == _ACTOR_URI
 
 
-def test_resolve_actor_or_404_raises_http_404_when_missing(datalayer):
+def test_resolve_actor_or_404_raises_http_404_when_missing(
+    datalayer: SqliteDataLayer,
+) -> None:
     with pytest.raises(HTTPException) as exc_info:
         _resolve_actor_or_404("https://example.org/nobody", datalayer)
     assert exc_info.value.status_code == 404
@@ -201,8 +220,8 @@ _URN_ACTOR_ID = f"urn:uuid:{_URN_ACTOR_UUID}"
 
 @pytest.mark.spec("OID-02-004")
 def test_find_actor_record_maps_a_bare_uuid_segment_to_the_urn_actor(
-    datalayer,
-):
+    datalayer: SqliteDataLayer,
+) -> None:
     datalayer.create(object_to_record(make(as_Person, id_=_URN_ACTOR_ID)))
     result = _find_actor_record(datalayer, _URN_ACTOR_UUID)
     assert result is not None
@@ -211,8 +230,8 @@ def test_find_actor_record_maps_a_bare_uuid_segment_to_the_urn_actor(
 
 @pytest.mark.spec("OID-02-004")
 def test_resolve_actor_or_404_maps_a_bare_uuid_segment_to_the_urn_actor(
-    datalayer,
-):
+    datalayer: SqliteDataLayer,
+) -> None:
     datalayer.create(make(as_Person, id_=_URN_ACTOR_ID))
     resolved = _resolve_actor_or_404(_URN_ACTOR_UUID, datalayer)
     assert resolved.id_ == _URN_ACTOR_ID

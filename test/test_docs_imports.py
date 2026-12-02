@@ -15,6 +15,7 @@
 import importlib
 import re
 from pathlib import Path
+from typing import Any
 
 DOCS_DIR = Path(__file__).parent.parent / "docs"
 OLD_IMPORT = "vultron.scripts.vocab_examples"
@@ -22,7 +23,7 @@ OLD_IMPORT = "vultron.scripts.vocab_examples"
 _MKDOCSTRINGS_RE = re.compile(r"^:::\s+([\w.]+)", re.MULTILINE)
 
 
-def _find_docs_with_old_import():
+def _find_docs_with_old_import() -> list[Any]:
     """Return list of (file, line_number, line) tuples for stale imports."""
     results = []
     for md_file in DOCS_DIR.rglob("*.md"):
@@ -32,7 +33,7 @@ def _find_docs_with_old_import():
     return results
 
 
-def _collect_mkdocstrings_modules():
+def _collect_mkdocstrings_modules() -> list[Any]:
     """Return list of (file, module_name) for all ::: directives in docs."""
     results = []
     for md_file in DOCS_DIR.rglob("*.md"):
@@ -44,7 +45,7 @@ def _collect_mkdocstrings_modules():
     return results
 
 
-def test_mkdocstrings_module_references_are_importable():
+def test_mkdocstrings_module_references_are_importable() -> None:
     """All ::: module references in docs must be importable.
 
     mkdocstrings directives (lines starting with :::) reference Python
@@ -69,7 +70,7 @@ def test_mkdocstrings_module_references_are_importable():
         )
 
 
-def test_no_stale_vocab_examples_imports_in_docs():
+def test_no_stale_vocab_examples_imports_in_docs() -> None:
     """Docs markdown files must not import from the removed vultron.scripts.vocab_examples module.
 
     The module was refactored into vultron.wire.as2.vocab.examples.vocab_examples.

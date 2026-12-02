@@ -44,7 +44,7 @@ from vultron.metadata.specs.docs_render.rows import (
     _REL_LABEL,
     _render_relationships_cell,
 )
-from vultron.metadata.specs.registry import load_registry
+from vultron.metadata.specs.registry import SpecRegistry, load_registry
 from vultron.metadata.specs.schema import RelationType, SpecKind, SpecTag
 
 # ---------------------------------------------------------------------------
@@ -195,20 +195,20 @@ def _as_kind(data: dict, kind: str = _KIND) -> dict:
 
 
 @pytest.fixture
-def general_registry(tmp_path):
+def general_registry(tmp_path: Path) -> SpecRegistry:
     (tmp_path / "gen.yaml").write_text(yaml.dump(_as_kind(GENERAL_YAML)))
     return load_registry(tmp_path)
 
 
 @pytest.fixture
-def cross_kind_registry(tmp_path):
+def cross_kind_registry(tmp_path: Path) -> SpecRegistry:
     (tmp_path / "gen.yaml").write_text(yaml.dump(_as_kind(GENERAL_YAML)))
     (tmp_path / "dom.yaml").write_text(yaml.dump(DOMAIN_YAML))
     return load_registry(tmp_path)
 
 
 @pytest.fixture
-def behavioral_registry(tmp_path):
+def behavioral_registry(tmp_path: Path) -> SpecRegistry:
     (tmp_path / "dom.yaml").write_text(yaml.dump(DOMAIN_YAML))
     (tmp_path / "bhv.yaml").write_text(yaml.dump(_as_kind(BEHAVIORAL_YAML)))
     return load_registry(tmp_path)
@@ -219,12 +219,16 @@ def behavioral_registry(tmp_path):
 # ---------------------------------------------------------------------------
 
 
-def test_render_for_kind_unknown_raises(general_registry):
+def test_render_for_kind_unknown_raises(
+    general_registry: SpecRegistry,
+) -> None:
     with pytest.raises(ValueError, match="Unknown SpecKind"):
         render_for_kind("nonexistent-kind", general_registry)
 
 
-def test_render_for_kind_with_no_specs_renders_a_notice(general_registry):
+def test_render_for_kind_with_no_specs_renders_a_notice(
+    general_registry: SpecRegistry,
+) -> None:
     """A valid kind no spec carries renders a notice, not an error.
 
     Every kind outside the Requirements Catalog has a page
@@ -240,7 +244,9 @@ def test_render_for_kind_with_no_specs_renders_a_notice(general_registry):
 
 @pytest.mark.spec("SR-09-004", "DF-12-002")
 @pytest.mark.parametrize("kind", ["protocol", "foundation"])
-def test_render_for_kind_refuses_the_catalog_tiers(general_registry, kind):
+def test_render_for_kind_refuses_the_catalog_tiers(
+    general_registry: SpecRegistry, kind: str
+) -> None:
     """The two tiers render only in the Requirements Catalog, whose rows are
     their only anchors; a per-kind page of them would define a second."""
     with pytest.raises(ValueError, match="Requirements Catalog"):
@@ -252,27 +258,31 @@ def test_render_for_kind_refuses_the_catalog_tiers(general_registry, kind):
 # ---------------------------------------------------------------------------
 
 
-def test_render_for_kind_must_badge(general_registry):
+def test_render_for_kind_must_badge(general_registry: SpecRegistry) -> None:
     md = render_for_kind(_KIND, general_registry)
     assert "**MUST**" in md
 
 
-def test_render_for_kind_should_badge(general_registry):
+def test_render_for_kind_should_badge(general_registry: SpecRegistry) -> None:
     md = render_for_kind(_KIND, general_registry)
     assert "**SHOULD**" in md
 
 
-def test_render_for_kind_may_badge(general_registry):
+def test_render_for_kind_may_badge(general_registry: SpecRegistry) -> None:
     md = render_for_kind(_KIND, general_registry)
     assert "**MAY**" in md
 
 
-def test_render_for_kind_must_not_badge(general_registry):
+def test_render_for_kind_must_not_badge(
+    general_registry: SpecRegistry,
+) -> None:
     md = render_for_kind(_KIND, general_registry)
     assert "**MUST NOT**" in md
 
 
-def test_render_for_kind_should_not_badge(general_registry):
+def test_render_for_kind_should_not_badge(
+    general_registry: SpecRegistry,
+) -> None:
     md = render_for_kind(_KIND, general_registry)
     assert "**SHOULD NOT**" in md
 
@@ -282,39 +292,51 @@ def test_render_for_kind_should_not_badge(general_registry):
 # ---------------------------------------------------------------------------
 
 
-def test_render_for_kind_file_title_h2(general_registry):
+def test_render_for_kind_file_title_h2(general_registry: SpecRegistry) -> None:
     md = render_for_kind(_KIND, general_registry)
     assert "## General Test Specs" in md
 
 
 @pytest.mark.spec("SR-01-003")
-def test_render_for_kind_prints_file_id_without_version(general_registry):
+def test_render_for_kind_prints_file_id_without_version(
+    general_registry: SpecRegistry,
+) -> None:
     md = render_for_kind(_KIND, general_registry)
     assert "*File ID*: `GEN`" in md
     assert "Version" not in md
 
 
-def test_render_for_kind_group_title_h3(general_registry):
+def test_render_for_kind_group_title_h3(
+    general_registry: SpecRegistry,
+) -> None:
     md = render_for_kind(_KIND, general_registry)
     assert "### General Group" in md
 
 
-def test_render_for_kind_spec_id_in_output(general_registry):
+def test_render_for_kind_spec_id_in_output(
+    general_registry: SpecRegistry,
+) -> None:
     md = render_for_kind(_KIND, general_registry)
     assert "GEN-01-001" in md
 
 
-def test_render_for_kind_statement_in_output(general_registry):
+def test_render_for_kind_statement_in_output(
+    general_registry: SpecRegistry,
+) -> None:
     md = render_for_kind(_KIND, general_registry)
     assert "MUST render correctly" in md
 
 
-def test_render_for_kind_rationale_in_output(general_registry):
+def test_render_for_kind_rationale_in_output(
+    general_registry: SpecRegistry,
+) -> None:
     md = render_for_kind(_KIND, general_registry)
     assert "Required for docs coverage" in md
 
 
-def test_render_for_kind_anchors_present(general_registry):
+def test_render_for_kind_anchors_present(
+    general_registry: SpecRegistry,
+) -> None:
     md = render_for_kind(_KIND, general_registry)
     assert 'id="gen-01-001"' in md
 
@@ -337,7 +359,7 @@ _RELATED_LINK_RE = re.compile(
 )
 
 
-def _requirement_pages(registry) -> dict[str, str]:
+def _requirement_pages(registry: SpecRegistry) -> dict[str, str]:
     """Each requirements page's ``docs/`` path, mapped to its rendered text."""
     pages = {
         kind_page(kind): render_for_kind(kind.value, registry)
@@ -357,7 +379,7 @@ def _requirement_pages(registry) -> dict[str, str]:
 
 
 @pytest.mark.spec("DF-12-010")
-def test_render_for_kind_cross_links_resolve():
+def test_render_for_kind_cross_links_resolve() -> None:
     """Every ``#fragment`` the Related column prints exists on its target page.
 
     The ``anchor_ids`` hook makes exec-emitted ids *linkable*, but MkDocs
@@ -396,7 +418,9 @@ def test_render_for_kind_cross_links_resolve():
     assert not dangling, "\n".join(dangling)
 
 
-def test_cross_link_pattern_matches_both_forms(cross_kind_registry):
+def test_cross_link_pattern_matches_both_forms(
+    cross_kind_registry: SpecRegistry,
+) -> None:
     """Guard the regex above against drift in the Related-cell link output."""
     same = render_for_kind(_KIND, cross_kind_registry)
     other = render_for_kind("architecture", cross_kind_registry)
@@ -412,29 +436,37 @@ def test_cross_link_pattern_matches_both_forms(cross_kind_registry):
     } in other_hits
 
 
-def test_render_for_kind_same_kind_link(cross_kind_registry):
+def test_render_for_kind_same_kind_link(
+    cross_kind_registry: SpecRegistry,
+) -> None:
     """Relationship to a spec on the same kind page uses a bare anchor."""
     md = render_for_kind(_KIND, cross_kind_registry)
     assert "#gen-01-001" in md
 
 
-def test_render_for_kind_cross_kind_link(cross_kind_registry):
+def test_render_for_kind_cross_kind_link(
+    cross_kind_registry: SpecRegistry,
+) -> None:
     """Relationship to a spec on a different kind page uses a relative URL."""
     md = render_for_kind("architecture", cross_kind_registry)
     assert f"../{_KIND}/#gen-01-001" in md
 
 
-def test_render_for_kind_relationship_label(cross_kind_registry):
+def test_render_for_kind_relationship_label(
+    cross_kind_registry: SpecRegistry,
+) -> None:
     md = render_for_kind("architecture", cross_kind_registry)
     assert "Satisfies" in md
 
 
-def test_every_relation_type_has_a_label():
+def test_every_relation_type_has_a_label() -> None:
     """A new RelationType member must not render as its raw value."""
     assert set(_REL_LABEL) == set(RelationType)
 
 
-def test_render_for_kind_relationship_note(cross_kind_registry):
+def test_render_for_kind_relationship_note(
+    cross_kind_registry: SpecRegistry,
+) -> None:
     md = render_for_kind("architecture", cross_kind_registry)
     assert "fulfills the general rule" in md
 
@@ -444,47 +476,63 @@ def test_render_for_kind_relationship_note(cross_kind_registry):
 # ---------------------------------------------------------------------------
 
 
-def test_render_for_kind_behavioral_section_header(behavioral_registry):
+def test_render_for_kind_behavioral_section_header(
+    behavioral_registry: SpecRegistry,
+) -> None:
     md = render_for_kind(_KIND, behavioral_registry)
     assert "## Behavioral Specifications" in md
 
 
-def test_render_for_kind_eca_details_block(behavioral_registry):
+def test_render_for_kind_eca_details_block(
+    behavioral_registry: SpecRegistry,
+) -> None:
     md = render_for_kind(_KIND, behavioral_registry)
     assert "<details><summary>ECA Details</summary>" in md
 
 
-def test_render_for_kind_precondition_text(behavioral_registry):
+def test_render_for_kind_precondition_text(
+    behavioral_registry: SpecRegistry,
+) -> None:
     md = render_for_kind(_KIND, behavioral_registry)
     assert "Actor is in RM Accepted" in md
 
 
-def test_render_for_kind_precondition_rm_state(behavioral_registry):
+def test_render_for_kind_precondition_rm_state(
+    behavioral_registry: SpecRegistry,
+) -> None:
     md = render_for_kind(_KIND, behavioral_registry)
     assert "RM state: `ACCEPTED`" in md
 
 
-def test_render_for_kind_precondition_cs_pattern(behavioral_registry):
+def test_render_for_kind_precondition_cs_pattern(
+    behavioral_registry: SpecRegistry,
+) -> None:
     md = render_for_kind(_KIND, behavioral_registry)
     assert "CS pattern: `vfd...`" in md
 
 
-def test_render_for_kind_step_text(behavioral_registry):
+def test_render_for_kind_step_text(behavioral_registry: SpecRegistry) -> None:
     md = render_for_kind(_KIND, behavioral_registry)
     assert "Propose embargo" in md
 
 
-def test_render_for_kind_step_expected(behavioral_registry):
+def test_render_for_kind_step_expected(
+    behavioral_registry: SpecRegistry,
+) -> None:
     md = render_for_kind(_KIND, behavioral_registry)
     assert "EM transitions to PROPOSED" in md
 
 
-def test_render_for_kind_postcondition_text(behavioral_registry):
+def test_render_for_kind_postcondition_text(
+    behavioral_registry: SpecRegistry,
+) -> None:
     md = render_for_kind(_KIND, behavioral_registry)
     assert "EM state is PROPOSED" in md
 
 
-def test_render_for_kind_trigger_line(behavioral_registry):
+def test_render_for_kind_trigger_line(
+    behavioral_registry: SpecRegistry,
+) -> None:
     md = render_for_kind(_KIND, behavioral_registry)
     assert "Message Received" in md
     assert "`EP`" in md
@@ -495,11 +543,11 @@ def test_render_for_kind_trigger_line(behavioral_registry):
 # ---------------------------------------------------------------------------
 
 
-def test_spec_tag_behavioral_value():
+def test_spec_tag_behavioral_value() -> None:
     assert SpecTag.BEHAVIORAL == "behavioral"
 
 
-def test_spec_tag_behavioral_in_enum():
+def test_spec_tag_behavioral_in_enum() -> None:
     assert SpecTag.BEHAVIORAL in list(SpecTag)
 
 
@@ -508,13 +556,17 @@ def test_spec_tag_behavioral_in_enum():
 # ---------------------------------------------------------------------------
 
 
-def test_spec_file_tags_field_accepted(behavioral_registry):
+def test_spec_file_tags_field_accepted(
+    behavioral_registry: SpecRegistry,
+) -> None:
     bhv_file = next(f for f in behavioral_registry.files if f.id == "BHV")
     assert bhv_file.tags is not None
     assert SpecTag.BEHAVIORAL in bhv_file.tags
 
 
-def test_spec_file_tags_none_by_default(general_registry):
+def test_spec_file_tags_none_by_default(
+    general_registry: SpecRegistry,
+) -> None:
     gen_file = general_registry.files[0]
     assert gen_file.tags is None
 
@@ -524,7 +576,7 @@ def test_spec_file_tags_none_by_default(general_registry):
 # ---------------------------------------------------------------------------
 
 
-def test_behavioral_spec_empty_scope_raises():
+def test_behavioral_spec_empty_scope_raises() -> None:
     """BehavioralSpec must still reject scope=[] (parent validator not shadowed)."""
     from vultron.metadata.specs.schema import BehavioralSpec, RFC2119Priority
 
@@ -539,7 +591,7 @@ def test_behavioral_spec_empty_scope_raises():
         )
 
 
-def test_behavioral_spec_empty_preconditions_raises():
+def test_behavioral_spec_empty_preconditions_raises() -> None:
     """BehavioralSpec rejects preconditions=[] via its own validator."""
     from vultron.metadata.specs.schema import (
         BehavioralSpec,
@@ -564,12 +616,16 @@ def test_behavioral_spec_empty_preconditions_raises():
 # ---------------------------------------------------------------------------
 
 
-def test_render_for_kind_table_header_present(general_registry):
+def test_render_for_kind_table_header_present(
+    general_registry: SpecRegistry,
+) -> None:
     md = render_for_kind(_KIND, general_registry)
     assert "| ID | Priority | Requirement | Related |" in md
 
 
-def test_render_for_kind_table_separator_present(general_registry):
+def test_render_for_kind_table_separator_present(
+    general_registry: SpecRegistry,
+) -> None:
     md = render_for_kind(_KIND, general_registry)
     assert "|---|---|---|---|" in md
 
@@ -602,12 +658,14 @@ PIPE_YAML = {
 
 
 @pytest.fixture
-def pipe_registry(tmp_path):
+def pipe_registry(tmp_path: Path) -> SpecRegistry:
     (tmp_path / "pip.yaml").write_text(yaml.dump(_as_kind(PIPE_YAML)))
     return load_registry(tmp_path)
 
 
-def test_render_for_kind_pipe_char_escaped(pipe_registry):
+def test_render_for_kind_pipe_char_escaped(
+    pipe_registry: SpecRegistry,
+) -> None:
     md = render_for_kind(_KIND, pipe_registry)
     assert "&#124;" in md
     assert "Do A | B" not in md
@@ -652,12 +710,14 @@ MULTI_REL_YAML = {
 
 
 @pytest.fixture
-def multi_rel_registry(tmp_path):
+def multi_rel_registry(tmp_path: Path) -> SpecRegistry:
     (tmp_path / "mrl.yaml").write_text(yaml.dump(_as_kind(MULTI_REL_YAML)))
     return load_registry(tmp_path)
 
 
-def test_render_for_kind_multi_relationship_br_separator(multi_rel_registry):
+def test_render_for_kind_multi_relationship_br_separator(
+    multi_rel_registry: SpecRegistry,
+) -> None:
     md = render_for_kind(_KIND, multi_rel_registry)
     # Two relationships in one cell must be joined with <br>
     assert "<br>" in md
@@ -668,27 +728,37 @@ def test_render_for_kind_multi_relationship_br_separator(multi_rel_registry):
 # ---------------------------------------------------------------------------
 
 
-def test_render_for_kind_must_material_icon(general_registry):
+def test_render_for_kind_must_material_icon(
+    general_registry: SpecRegistry,
+) -> None:
     md = render_for_kind(_KIND, general_registry)
     assert ":material-check-all:" in md
 
 
-def test_render_for_kind_must_not_material_icon(general_registry):
+def test_render_for_kind_must_not_material_icon(
+    general_registry: SpecRegistry,
+) -> None:
     md = render_for_kind(_KIND, general_registry)
     assert ":material-cancel:" in md
 
 
-def test_render_for_kind_should_material_icon(general_registry):
+def test_render_for_kind_should_material_icon(
+    general_registry: SpecRegistry,
+) -> None:
     md = render_for_kind(_KIND, general_registry)
     assert ":material-check:" in md
 
 
-def test_render_for_kind_should_not_material_icon(general_registry):
+def test_render_for_kind_should_not_material_icon(
+    general_registry: SpecRegistry,
+) -> None:
     md = render_for_kind(_KIND, general_registry)
     assert ":material-alert-outline:" in md
 
 
-def test_render_for_kind_may_material_icon(general_registry):
+def test_render_for_kind_may_material_icon(
+    general_registry: SpecRegistry,
+) -> None:
     md = render_for_kind(_KIND, general_registry)
     assert ":material-information-outline:" in md
 
@@ -698,7 +768,7 @@ def test_render_for_kind_may_material_icon(general_registry):
 # ---------------------------------------------------------------------------
 
 
-def _carried_kinds(registry) -> set[SpecKind]:
+def _carried_kinds(registry: SpecRegistry) -> set[SpecKind]:
     return {spec.kind for spec in registry.all_specs.values()}
 
 
@@ -708,8 +778,8 @@ _KIND_PAGE_KINDS = [k for k in SpecKind if k not in CATALOG_KINDS]
 @pytest.mark.spec_corpus
 @pytest.mark.parametrize("kind", _KIND_PAGE_KINDS)
 def test_render_for_kind_real_registry_produces_output(
-    kind: SpecKind, real_registry
-):
+    kind: SpecKind, real_registry: SpecRegistry
+) -> None:
     """Every SpecKind some spec carries renders its spec IDs."""
     if kind not in _carried_kinds(real_registry):
         pytest.skip(f"no spec carries kind {kind.value!r} yet")
@@ -818,22 +888,22 @@ IMPL_ANCHOR_YAML = {
 
 
 @pytest.fixture
-def mixed_kind_file_registry(tmp_path):
+def mixed_kind_file_registry(tmp_path: Path) -> SpecRegistry:
     (tmp_path / "mix.yaml").write_text(yaml.dump(MIXED_KIND_FILE_YAML))
     (tmp_path / "imp.yaml").write_text(yaml.dump(IMPL_ANCHOR_YAML))
     return load_registry(tmp_path)
 
 
 @pytest.fixture
-def mixed_kind_group_registry(tmp_path):
+def mixed_kind_group_registry(tmp_path: Path) -> SpecRegistry:
     (tmp_path / "mgr.yaml").write_text(yaml.dump(MIXED_KIND_GROUP_YAML))
     (tmp_path / "imp.yaml").write_text(yaml.dump(IMPL_ANCHOR_YAML))
     return load_registry(tmp_path)
 
 
 def test_group_kind_override_appears_on_overridden_kind_page(
-    mixed_kind_file_registry,
-):
+    mixed_kind_file_registry: SpecRegistry,
+) -> None:
     """SR-09-001: a group with kind=project must appear on the
     project page even though its file has kind=general."""
     md = render_for_kind("project", mixed_kind_file_registry)
@@ -844,8 +914,8 @@ def test_group_kind_override_appears_on_overridden_kind_page(
 
 @pytest.mark.spec("SR-09-005")
 def test_group_kind_override_absent_from_wrong_kind_page(
-    mixed_kind_file_registry,
-):
+    mixed_kind_file_registry: SpecRegistry,
+) -> None:
     """SR-09-005: a group with kind=project must NOT appear on the
     general page."""
     md = render_for_kind(_KIND, mixed_kind_file_registry)
@@ -855,8 +925,8 @@ def test_group_kind_override_absent_from_wrong_kind_page(
 
 
 def test_inherited_kind_group_appears_on_file_kind_page(
-    mixed_kind_file_registry,
-):
+    mixed_kind_file_registry: SpecRegistry,
+) -> None:
     """SR-09-001: a group that inherits file kind=general appears on the
     general page."""
     md = render_for_kind(_KIND, mixed_kind_file_registry)
@@ -866,8 +936,8 @@ def test_inherited_kind_group_appears_on_file_kind_page(
 
 
 def test_item_kind_override_appears_on_overridden_page(
-    mixed_kind_group_registry,
-):
+    mixed_kind_group_registry: SpecRegistry,
+) -> None:
     """SR-09-001: an item with kind=project appears on the
     project page even though its group and file have kind=general."""
     md = render_for_kind("project", mixed_kind_group_registry)
@@ -878,8 +948,8 @@ def test_item_kind_override_appears_on_overridden_page(
 
 @pytest.mark.spec("SR-09-005")
 def test_item_kind_override_suppressed_on_wrong_page(
-    mixed_kind_group_registry,
-):
+    mixed_kind_group_registry: SpecRegistry,
+) -> None:
     """SR-09-005: an item with kind=project is suppressed on the
     general page while the rest of the group still renders."""
     md = render_for_kind(_KIND, mixed_kind_group_registry)
@@ -891,7 +961,9 @@ def test_item_kind_override_suppressed_on_wrong_page(
     )
 
 
-def test_mixed_group_appears_on_both_kind_pages(mixed_kind_group_registry):
+def test_mixed_group_appears_on_both_kind_pages(
+    mixed_kind_group_registry: SpecRegistry,
+) -> None:
     """SR-09-002: a group with mixed-kind items appears on both the general
     and project pages (with different items visible on each)."""
     gen_md = render_for_kind(_KIND, mixed_kind_group_registry)
@@ -913,7 +985,7 @@ _CALLOUT_PAGE = "reference/vultron-spec/considerations.md"
 
 
 @pytest.fixture
-def catalog_registry(tmp_path):
+def catalog_registry(tmp_path: Path) -> SpecRegistry:
     for name, data in (
         ("gen", GENERAL_YAML),
         ("dom", DOMAIN_YAML),
@@ -923,7 +995,7 @@ def catalog_registry(tmp_path):
     return load_registry(tmp_path)
 
 
-def test_row_defining_anchor(cross_kind_registry):
+def test_row_defining_anchor(cross_kind_registry: SpecRegistry) -> None:
     spec = cross_kind_registry.get("GEN-01-002")
     row = render_requirement_row(
         spec, lambda i: f"#{i.lower()}", define_anchor=True
@@ -933,7 +1005,9 @@ def test_row_defining_anchor(cross_kind_registry):
 
 
 @pytest.mark.spec("DF-12-002")
-def test_row_linking_anchor_defines_none(cross_kind_registry):
+def test_row_linking_anchor_defines_none(
+    cross_kind_registry: SpecRegistry,
+) -> None:
     spec = cross_kind_registry.get("GEN-01-002")
     row = render_requirement_row(
         spec, lambda i: f"x/#{i.lower()}", define_anchor=False
@@ -943,7 +1017,9 @@ def test_row_linking_anchor_defines_none(cross_kind_registry):
 
 
 @pytest.mark.spec("DF-12-003")
-def test_row_stays_one_line_when_text_holds_newlines(cross_kind_registry):
+def test_row_stays_one_line_when_text_holds_newlines(
+    cross_kind_registry: SpecRegistry,
+) -> None:
     """A YAML ``>`` block keeps a trailing newline, and a ``|`` block keeps
     every line break; either inside a cell would end the table row."""
     spec = cross_kind_registry.get("GEN-01-002").model_copy(
@@ -957,7 +1033,9 @@ def test_row_stays_one_line_when_text_holds_newlines(cross_kind_registry):
     assert "First line second line.<br><br>*A reason.*" in row
 
 
-def test_row_without_link_target_shows_plain_id(cross_kind_registry):
+def test_row_without_link_target_shows_plain_id(
+    cross_kind_registry: SpecRegistry,
+) -> None:
     spec = cross_kind_registry.get("GEN-01-002")
     row = render_requirement_row(spec, lambda i: None, define_anchor=False)
     assert row.startswith("| `GEN-01-002` |")
@@ -965,8 +1043,8 @@ def test_row_without_link_target_shows_plain_id(cross_kind_registry):
 
 
 def test_per_kind_and_catalog_rows_are_one_format(
-    catalog_registry, general_registry
-):
+    catalog_registry: SpecRegistry, general_registry: SpecRegistry
+) -> None:
     """The per-kind page and the catalog print the same row (AC-1)."""
     kind_md = render_for_kind(_KIND, general_registry)
     catalog_md = render_catalog_page(
@@ -988,7 +1066,9 @@ def test_per_kind_and_catalog_rows_are_one_format(
 
 
 @pytest.mark.spec("DF-12-008")
-def test_catalog_page_has_one_subsection_per_file(catalog_registry):
+def test_catalog_page_has_one_subsection_per_file(
+    catalog_registry: SpecRegistry,
+) -> None:
     md = render_catalog_page(
         "general",
         catalog_registry,
@@ -1008,7 +1088,7 @@ def test_catalog_page_has_one_subsection_per_file(catalog_registry):
     assert "DOM-01-001" not in md
 
 
-def test_catalog_page_shows_only_its_tier(tmp_path):
+def test_catalog_page_shows_only_its_tier(tmp_path: Path) -> None:
     mixed = {
         **GENERAL_YAML,
         "groups": [
@@ -1045,14 +1125,18 @@ def test_catalog_page_shows_only_its_tier(tmp_path):
     assert "{#foundation-gen-01}" in foundation_md
 
 
-def test_catalog_page_unknown_key_raises(catalog_registry):
+def test_catalog_page_unknown_key_raises(
+    catalog_registry: SpecRegistry,
+) -> None:
     with pytest.raises(KeyError, match="no catalog page 'nope'"):
         render_catalog_page(
             "nope", catalog_registry, page="x.md", pages=_CATALOG_PAGES
         )
 
 
-def test_catalog_page_with_missing_file_raises(catalog_registry):
+def test_catalog_page_with_missing_file_raises(
+    catalog_registry: SpecRegistry,
+) -> None:
     pages = (CatalogPage("general", "G", SpecKind.PROTOCOL, ("ZZZ",)),)
     with pytest.raises(ValueError, match="places ZZZ"):
         render_catalog_page(
@@ -1061,7 +1145,9 @@ def test_catalog_page_with_missing_file_raises(catalog_registry):
 
 
 @pytest.mark.spec("DF-12-011")
-def test_catalog_page_on_full_page_links_in_page(catalog_registry):
+def test_catalog_page_on_full_page_links_in_page(
+    catalog_registry: SpecRegistry,
+) -> None:
     md = render_catalog_page(
         "general",
         catalog_registry,
@@ -1072,8 +1158,8 @@ def test_catalog_page_on_full_page_links_in_page(catalog_registry):
 
 
 def test_catalog_page_nests_one_level_deeper_on_the_full_page(
-    catalog_registry,
-):
+    catalog_registry: SpecRegistry,
+) -> None:
     """On a catalog page a file heading is ``###`` under the page's
     ``## 14.N``; on ``full.md`` the subsection is ``### 14.N`` under
     ``## 14.``, so the file heading is ``####`` and a group ``#####``."""
@@ -1093,15 +1179,17 @@ def test_catalog_page_nests_one_level_deeper_on_the_full_page(
 
 
 def test_catalog_page_defaults_to_the_page_being_built(
-    catalog_registry, monkeypatch
-):
+    catalog_registry: SpecRegistry, monkeypatch: pytest.MonkeyPatch
+) -> None:
     monkeypatch.setenv(EXEC_PAGE_ENV, FULL_PAGE)
     md = render_catalog_page("general", catalog_registry, pages=_CATALOG_PAGES)
     assert "[GEN-01-001](#gen-01-001)" in md
 
 
 @pytest.mark.spec("DF-12-003", "DF-12-010")
-def test_callout_is_an_info_admonition_linking_rows(catalog_registry):
+def test_callout_is_an_info_admonition_linking_rows(
+    catalog_registry: SpecRegistry,
+) -> None:
     md = requirement_callout(
         "GEN-01-002",
         "GEN-01-001",
@@ -1122,7 +1210,7 @@ def test_callout_is_an_info_admonition_linking_rows(catalog_registry):
     assert "<a id=" not in md
 
 
-def test_callout_title(catalog_registry):
+def test_callout_title(catalog_registry: SpecRegistry) -> None:
     md = requirement_callout(
         "GEN-01-001",
         title="Context",
@@ -1134,7 +1222,9 @@ def test_callout_title(catalog_registry):
 
 
 @pytest.mark.spec("DF-12-011")
-def test_callout_on_full_page_links_in_page(catalog_registry, monkeypatch):
+def test_callout_on_full_page_links_in_page(
+    catalog_registry: SpecRegistry, monkeypatch: pytest.MonkeyPatch
+) -> None:
     monkeypatch.setenv(EXEC_PAGE_ENV, FULL_PAGE)
     md = requirement_callout(
         "GEN-01-002",
@@ -1146,7 +1236,7 @@ def test_callout_on_full_page_links_in_page(catalog_registry, monkeypatch):
 
 
 @pytest.mark.spec("DF-12-012")
-def test_callout_refuses_another_kind(catalog_registry):
+def test_callout_refuses_another_kind(catalog_registry: SpecRegistry) -> None:
     with pytest.raises(NotInCatalogError, match="architecture requirement"):
         requirement_callout(
             "DOM-01-001",
@@ -1156,7 +1246,7 @@ def test_callout_refuses_another_kind(catalog_registry):
         )
 
 
-def test_callout_refuses_unknown_id(catalog_registry):
+def test_callout_refuses_unknown_id(catalog_registry: SpecRegistry) -> None:
     with pytest.raises(NotInCatalogError, match="names no requirement"):
         requirement_callout(
             "GEN-09-001",
@@ -1166,12 +1256,12 @@ def test_callout_refuses_unknown_id(catalog_registry):
         )
 
 
-def test_callout_refuses_no_id(catalog_registry):
+def test_callout_refuses_no_id(catalog_registry: SpecRegistry) -> None:
     with pytest.raises(ValueError, match="at least one ID"):
         requirement_callout(registry=catalog_registry, page=_CALLOUT_PAGE)
 
 
-def test_callout_refuses_a_repeated_id(catalog_registry):
+def test_callout_refuses_a_repeated_id(catalog_registry: SpecRegistry) -> None:
     with pytest.raises(ValueError, match="repeats GEN-01-001"):
         requirement_callout(
             "GEN-01-001",
@@ -1251,7 +1341,7 @@ def _dangling_links(
 # the outlier is why it does not apply). An explicit marker wins over the
 # tier (`pyproject.toml`).
 @pytest.mark.timeout(90)
-def test_docs_callouts_link_existing_rows():
+def test_docs_callouts_link_existing_rows() -> None:
     """Every requirement callout in ``docs/`` renders, and every link it
     prints lands on an id its target page defines, on every page that
     renders the callout.
@@ -1311,7 +1401,7 @@ def test_docs_callouts_link_existing_rows():
     assert not dangling, "\n".join(dangling)
 
 
-def test_callout_hosts_follow_includes():
+def test_callout_hosts_follow_includes() -> None:
     """The include walk finds a fragment's pages, nested includes too."""
     hosts = _hosts()
     assert hosts["reference/vultron-spec/_iana.md"] == {
@@ -1323,7 +1413,7 @@ def test_callout_hosts_follow_includes():
     assert "topics/future_work/open_questions.md" in oq
 
 
-def test_callout_ids_reads_positional_literals_only():
+def test_callout_ids_reads_positional_literals_only() -> None:
     line = (
         "from vultron.metadata.specs.docs_render import requirement_callout; "
         'print(requirement_callout("VM-10-001", "ID-01-001", title="Context"))'
@@ -1331,7 +1421,7 @@ def test_callout_ids_reads_positional_literals_only():
     assert _callout_ids(line) == [["VM-10-001", "ID-01-001"]]
 
 
-def test_exec_blocks_find_callouts_only_where_they_print():
+def test_exec_blocks_find_callouts_only_where_they_print() -> None:
     """A callout spread over lines, or nested in an admonition, is read;
     prose and a plain code fence that name the helper are not callouts."""
     text = "\n".join(
@@ -1363,7 +1453,9 @@ def test_exec_blocks_find_callouts_only_where_they_print():
     assert found == [["VM-10-001"], ["ID-01-001", "SYNC-03-003"]]
 
 
-def test_renderers_default_to_the_repository_registry(monkeypatch):
+def test_renderers_default_to_the_repository_registry(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """With no registry given, a callout and a catalog page load the
     repository's ``specs/``, once per state of the directory."""
     from vultron.metadata.specs.docs_render import pages as docs_render
@@ -1381,7 +1473,9 @@ def test_renderers_default_to_the_repository_registry(monkeypatch):
     assert '<a id="id-01-001"></a>' in page
 
 
-def test_repository_registry_reloads_when_specs_change(tmp_path, monkeypatch):
+def test_repository_registry_reloads_when_specs_change(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """An edited requirement file reaches the next ``mkdocs serve`` rebuild."""
     import os
 
@@ -1402,7 +1496,7 @@ def test_repository_registry_reloads_when_specs_change(tmp_path, monkeypatch):
     assert len(docs_render._registry_cache) == 1
 
 
-def test_dangling_links_flags_a_missing_id():
+def test_dangling_links_flags_a_missing_id() -> None:
     """Guard the link test above against passing vacuously."""
     ids = {
         "reference/specs/project.md": frozenset({"vm-10-001"}),
@@ -1469,7 +1563,9 @@ SEE_ALSO_YAML = {
 
 
 @pytest.mark.spec("SR-13-022")
-def test_render_for_kind_related_cell_lists_see_also_after_links(tmp_path):
+def test_render_for_kind_related_cell_lists_see_also_after_links(
+    tmp_path: Path,
+) -> None:
     (tmp_path / "sal.yaml").write_text(yaml.dump(_as_kind(SEE_ALSO_YAML)))
     md = render_for_kind(_KIND, load_registry(tmp_path))
 
@@ -1482,7 +1578,9 @@ def test_render_for_kind_related_cell_lists_see_also_after_links(tmp_path):
 
 
 @pytest.mark.spec("SR-13-022")
-def test_render_for_kind_related_cell_lists_see_also_with_no_links(tmp_path):
+def test_render_for_kind_related_cell_lists_see_also_with_no_links(
+    tmp_path: Path,
+) -> None:
     (tmp_path / "sal.yaml").write_text(yaml.dump(_as_kind(SEE_ALSO_YAML)))
     md = render_for_kind(_KIND, load_registry(tmp_path))
 
@@ -1492,7 +1590,9 @@ def test_render_for_kind_related_cell_lists_see_also_with_no_links(tmp_path):
 
 
 @pytest.mark.spec("SR-13-022")
-def test_related_cell_names_an_unlinkable_see_also_id_bare(tmp_path):
+def test_related_cell_names_an_unlinkable_see_also_id_bare(
+    tmp_path: Path,
+) -> None:
     (tmp_path / "sal.yaml").write_text(yaml.dump(_as_kind(SEE_ALSO_YAML)))
     spec = load_registry(tmp_path).all_specs["SAL-01-002"]
 

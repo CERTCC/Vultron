@@ -45,6 +45,7 @@ from vultron.adapters.driving.fastapi.deps import get_actor_dl
 from vultron.adapters.driving.fastapi.routers import (
     datalayer as datalayer_router,
 )
+from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_status import CaseStatus
 from vultron.core.models.ledger_position import LedgerPosition
 from vultron.core.models.received_activity_record import (
@@ -110,23 +111,23 @@ _AT = authored_at().isoformat()
 # ---------------------------------------------------------------------------
 
 
-def test_cross_container_timeout_value():
+def test_cross_container_timeout_value() -> None:
     assert CROSS_CONTAINER_TIMEOUT >= 15.0
 
 
-def test_participant_join_timeout_value():
+def test_participant_join_timeout_value() -> None:
     assert PARTICIPANT_JOIN_TIMEOUT >= 20.0
 
 
-def test_late_joiner_timeout_value():
+def test_late_joiner_timeout_value() -> None:
     assert LATE_JOINER_TIMEOUT >= 90.0
 
 
-def test_late_joiner_replica_timeout_value():
+def test_late_joiner_replica_timeout_value() -> None:
     assert LATE_JOINER_REPLICA_TIMEOUT >= 30.0
 
 
-def test_em_transition_timeout_value_and_signature_defaults():
+def test_em_transition_timeout_value_and_signature_defaults() -> None:
     """Both EM waits resolve to the justified shared budget (#1978).
 
     The budget is justified once, on ``EM_TRANSITION_TIMEOUT`` (EDF-06-008),
@@ -149,7 +150,7 @@ def test_em_transition_timeout_value_and_signature_defaults():
 # ---------------------------------------------------------------------------
 
 
-def test_wait_for_case_participants_default_timeout_at_least_15s():
+def test_wait_for_case_participants_default_timeout_at_least_15s() -> None:
     """Default timeout must survive cross-container CI contention (#2305)."""
     sig = signature_of(wait_for_case_participants)
     default = sig.parameters["timeout_seconds"].default
@@ -159,14 +160,14 @@ def test_wait_for_case_participants_default_timeout_at_least_15s():
     )
 
 
-def test_wait_for_case_participants_accepts_set_parameter():
+def test_wait_for_case_participants_accepts_set_parameter() -> None:
     """Function must accept expected_actor_ids as a set (AC-2)."""
     sig = signature_of(wait_for_case_participants)
     assert "expected_actor_ids" in sig.parameters
     assert "expected_count" not in sig.parameters
 
 
-def test_wait_for_case_participants_succeeds_when_actors_present():
+def test_wait_for_case_participants_succeeds_when_actors_present() -> None:
     client = MagicMock()
     client.base_url = "http://vendor:7999"
     client.get.return_value = {
@@ -189,7 +190,7 @@ def test_wait_for_case_participants_succeeds_when_actors_present():
     client.get.assert_called()
 
 
-def test_wait_for_case_participants_subset_check():
+def test_wait_for_case_participants_subset_check() -> None:
     """Subset check: additional actors in index do not prevent success."""
     actor_c = "http://example.com/actors/case-actor"
     client = MagicMock()
@@ -214,7 +215,7 @@ def test_wait_for_case_participants_subset_check():
     )
 
 
-def test_wait_for_case_participants_raises_on_timeout():
+def test_wait_for_case_participants_raises_on_timeout() -> None:
     """Missing actor → AssertionError after timeout."""
     client = MagicMock()
     client.base_url = "http://vendor:7999"
@@ -258,7 +259,7 @@ def _make_ledger_client(entries: list) -> MagicMock:
     return client
 
 
-def test_wait_for_ledger_event_match_any():
+def test_wait_for_ledger_event_match_any() -> None:
     client = _make_ledger_client([_LEDGER_ENTRY])
     wait_for_ledger_event(
         client=client,
@@ -268,7 +269,7 @@ def test_wait_for_ledger_event_match_any():
     )
 
 
-def test_wait_for_ledger_event_keyed_by_object_id():
+def test_wait_for_ledger_event_keyed_by_object_id() -> None:
     client = _make_ledger_client([_LEDGER_ENTRY])
     wait_for_ledger_event(
         client=client,
@@ -279,7 +280,7 @@ def test_wait_for_ledger_event_keyed_by_object_id():
     )
 
 
-def test_wait_for_ledger_event_keyed_by_min_log_index():
+def test_wait_for_ledger_event_keyed_by_min_log_index() -> None:
     client = _make_ledger_client([_LEDGER_ENTRY])
     wait_for_ledger_event(
         client=client,
@@ -290,7 +291,7 @@ def test_wait_for_ledger_event_keyed_by_min_log_index():
     )
 
 
-def test_wait_for_ledger_event_object_id_mismatch_then_timeout():
+def test_wait_for_ledger_event_object_id_mismatch_then_timeout() -> None:
     """Wrong log_object_id → never satisfied → AssertionError."""
     client = _make_ledger_client([_LEDGER_ENTRY])
     with pytest.raises(
@@ -306,7 +307,7 @@ def test_wait_for_ledger_event_object_id_mismatch_then_timeout():
         )
 
 
-def test_wait_for_ledger_event_min_log_index_too_high_then_timeout():
+def test_wait_for_ledger_event_min_log_index_too_high_then_timeout() -> None:
     """Entry with log_index=5 does not satisfy min_log_index=6."""
     client = _make_ledger_client([_LEDGER_ENTRY])
     with pytest.raises(
@@ -322,7 +323,7 @@ def test_wait_for_ledger_event_min_log_index_too_high_then_timeout():
         )
 
 
-def test_wait_for_ledger_event_wrong_semantic_type_then_timeout():
+def test_wait_for_ledger_event_wrong_semantic_type_then_timeout() -> None:
     client = _make_ledger_client([_LEDGER_ENTRY])
     with pytest.raises(
         AssertionError, match="Timed out waiting for ledger event"
@@ -336,7 +337,7 @@ def test_wait_for_ledger_event_wrong_semantic_type_then_timeout():
         )
 
 
-def test_wait_for_ledger_event_empty_ledger_then_timeout():
+def test_wait_for_ledger_event_empty_ledger_then_timeout() -> None:
     client = _make_ledger_client([])
     with pytest.raises(AssertionError):
         wait_for_ledger_event(
@@ -353,7 +354,7 @@ def test_wait_for_ledger_event_empty_ledger_then_timeout():
 # ---------------------------------------------------------------------------
 
 
-def test_wait_for_case_attributed_to_succeeds_string_value():
+def test_wait_for_case_attributed_to_succeeds_string_value() -> None:
     client = MagicMock()
     client.base_url = "http://vendor:7999"
     client.get.return_value = {
@@ -368,7 +369,7 @@ def test_wait_for_case_attributed_to_succeeds_string_value():
     )
 
 
-def test_wait_for_case_attributed_to_succeeds_dict_value():
+def test_wait_for_case_attributed_to_succeeds_dict_value() -> None:
     """Also handles attributed_to as a dict with an 'id' key."""
     client = MagicMock()
     client.base_url = "http://vendor:7999"
@@ -384,7 +385,7 @@ def test_wait_for_case_attributed_to_succeeds_dict_value():
     )
 
 
-def test_wait_for_case_attributed_to_wrong_actor_then_timeout():
+def test_wait_for_case_attributed_to_wrong_actor_then_timeout() -> None:
     client = MagicMock()
     client.base_url = "http://vendor:7999"
     client.get.return_value = {
@@ -401,7 +402,7 @@ def test_wait_for_case_attributed_to_wrong_actor_then_timeout():
         )
 
 
-def test_wait_for_case_attributed_to_missing_field_then_timeout():
+def test_wait_for_case_attributed_to_missing_field_then_timeout() -> None:
     client = MagicMock()
     client.base_url = "http://vendor:7999"
     client.get.return_value = {"id": CASE_ID}
@@ -415,7 +416,7 @@ def test_wait_for_case_attributed_to_missing_field_then_timeout():
         )
 
 
-def test_wait_for_case_attributed_to_default_timeout():
+def test_wait_for_case_attributed_to_default_timeout() -> None:
     sig = signature_of(wait_for_case_attributed_to)
     default = sig.parameters["timeout_seconds"].default
     assert default >= 20.0
@@ -444,7 +445,7 @@ def _waiting_row(case_id: str) -> dict[str, object]:
     }
 
 
-def test_wait_for_pending_inbox_quiescent_no_records():
+def test_wait_for_pending_inbox_quiescent_no_records() -> None:
     """Returns immediately when the store holds no received records."""
     client = MagicMock()
     client.base_url = "http://vendor:7999"
@@ -456,7 +457,7 @@ def test_wait_for_pending_inbox_quiescent_no_records():
     )
 
 
-def test_wait_for_pending_inbox_quiescent_nothing_awaits_this_case():
+def test_wait_for_pending_inbox_quiescent_nothing_awaits_this_case() -> None:
     """A record waiting on *another* case is no reason to keep waiting."""
     client = MagicMock()
     client.base_url = "http://vendor:7999"
@@ -472,7 +473,9 @@ def test_wait_for_pending_inbox_quiescent_nothing_awaits_this_case():
     )
 
 
-def test_wait_for_pending_inbox_quiescent_archived_record_is_not_waiting():
+def test_wait_for_pending_inbox_quiescent_archived_record_is_not_waiting() -> (
+    None
+):
     """An archived record owes no replay, so it gates nothing."""
     client = MagicMock()
     client.base_url = "http://vendor:7999"
@@ -574,7 +577,7 @@ def test_wait_for_pending_inbox_quiescent_non_empty_times_out_through_router(
     pending_inbox_store: SqliteDataLayer,
     router_client: DataLayerClient,
     case_id: str,
-):
+) -> None:
     """A record awaiting the case times out through the router.
 
     AC-1 of #5722: the gate must read the stored rows and raise, not pass on
@@ -608,7 +611,7 @@ def test_wait_for_pending_inbox_quiescent_empty_returns_through_router(
     pending_inbox_store: SqliteDataLayer,
     router_client: DataLayerClient,
     case_id: str,
-):
+) -> None:
     """A stored record that awaits no case returns (AC-2, #5722).
 
     An archived record owes no replay, so it gates nothing even though it
@@ -630,7 +633,7 @@ def test_wait_for_pending_inbox_quiescent_empty_returns_through_router(
 @pytest.mark.parametrize("case_id", _PENDING_INBOX_CASE_IDS)
 def test_wait_for_pending_inbox_quiescent_absent_returns_through_router(
     router_client: DataLayerClient, case_id: str
-):
+) -> None:
     """No received record at all: the gate reads drained (AC-2, #5722)."""
     wait_for_pending_inbox_quiescent(
         client=router_client, case_id=case_id, timeout_seconds=1.0
@@ -652,7 +655,7 @@ def _answering(status_code: int) -> Callable[..., httpx.Response]:
 @pytest.mark.parametrize("status_code", [400, 403, 500, 503])
 def test_wait_for_pending_inbox_quiescent_non_404_status_propagates(
     monkeypatch: pytest.MonkeyPatch, status_code: int
-):
+) -> None:
     """A non-404 status from the read is raised, not read as drained (AC-3)."""
     monkeypatch.setattr(
         demo_client_module.httpx, "request", _answering(status_code)
@@ -670,7 +673,7 @@ def test_wait_for_pending_inbox_quiescent_non_404_status_propagates(
 @pytest.mark.spec("EDF-06-001")
 def test_wait_for_pending_inbox_quiescent_connection_error_propagates(
     monkeypatch: pytest.MonkeyPatch,
-):
+) -> None:
     """A failed connection is raised, not read as drained (AC-3, #5722)."""
 
     def _refuse(method: str, url: str, **_kwargs: Any) -> httpx.Response:
@@ -686,7 +689,9 @@ def test_wait_for_pending_inbox_quiescent_connection_error_propagates(
         )
 
 
-def test_wait_for_pending_inbox_quiescent_raises_while_one_awaits_the_case():
+def test_wait_for_pending_inbox_quiescent_raises_while_one_awaits_the_case() -> (
+    None
+):
     """A record naming this case → AssertionError after timeout."""
     client = MagicMock()
     client.base_url = "http://vendor:7999"
@@ -707,7 +712,7 @@ def test_wait_for_pending_inbox_quiescent_raises_while_one_awaits_the_case():
 # ---------------------------------------------------------------------------
 
 
-def _case_with_index(index: dict[str, str]):
+def _case_with_index(index: dict[str, str]) -> VulnerabilityCase:
     """Build an as_VulnerabilityCase carrying *index* as its participant index."""
     from vultron.wire.as2.vocab.objects.vulnerability_case import (
         as_VulnerabilityCase,
@@ -730,7 +735,7 @@ class TestCaseManagerStore:
     participant's container is scoped to a CaseActor it co-hosts.
     """
 
-    def test_a_dedicated_case_manager_client_is_read_unscoped(self):
+    def test_a_dedicated_case_manager_client_is_read_unscoped(self) -> None:
         participant, manager = MagicMock(), MagicMock()
         with patch(
             "vultron.demo.helpers.polling.case_actor.resolve_case_actor_store_id"
@@ -742,7 +747,7 @@ class TestCaseManagerStore:
         assert dl_actor_id is None
         resolve.assert_not_called()
 
-    def test_without_one_the_participant_client_is_scoped(self):
+    def test_without_one_the_participant_client_is_scoped(self) -> None:
         participant = MagicMock()
         with patch(
             "vultron.demo.helpers.polling.case_actor.resolve_case_actor_store_id",
@@ -766,7 +771,7 @@ class TestCaseActorParticipantIdIn:
     is worth pinning explicitly.
     """
 
-    def test_returns_the_case_actor_uri(self):
+    def test_returns_the_case_actor_uri(self) -> None:
         from vultron.demo.helpers.polling import case_actor_participant_id_in
 
         case = _case_with_index(
@@ -781,7 +786,7 @@ class TestCaseActorParticipantIdIn:
             == "http://ca.test/api/v2/actors/case-actor"
         )
 
-    def test_returns_none_when_no_case_actor_participant(self):
+    def test_returns_none_when_no_case_actor_participant(self) -> None:
         from vultron.demo.helpers.polling import case_actor_participant_id_in
 
         case = _case_with_index(
@@ -792,12 +797,12 @@ class TestCaseActorParticipantIdIn:
         )
         assert case_actor_participant_id_in(case) is None
 
-    def test_returns_none_for_an_empty_index(self):
+    def test_returns_none_for_an_empty_index(self) -> None:
         from vultron.demo.helpers.polling import case_actor_participant_id_in
 
         assert case_actor_participant_id_in(_case_with_index({})) is None
 
-    def test_matches_on_the_shared_slug_constant(self):
+    def test_matches_on_the_shared_slug_constant(self) -> None:
         """The predicate must follow CASE_ACTOR_SLUG, not a private literal.
 
         The slug is the container-wide CaseActor identity (CP-08-002/003). If it
@@ -811,7 +816,9 @@ class TestCaseActorParticipantIdIn:
         case = _case_with_index({actor_id: "urn:uuid:p1"})
         assert case_actor_participant_id_in(case) == actor_id
 
-    def test_find_case_actor_participant_id_delegates_to_the_predicate(self):
+    def test_find_case_actor_participant_id_delegates_to_the_predicate(
+        self,
+    ) -> None:
         """The polling wrapper must reuse the predicate, not re-implement it."""
         from vultron.demo.helpers.polling import find_case_actor_participant_id
 
@@ -840,8 +847,8 @@ class TestCaseActorParticipantIdIn:
 
 @pytest.mark.spec("EDF-06-002")
 def test_wait_for_case_actor_ledger_event_reads_the_case_actor_store(
-    monkeypatch,
-):
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """The gate scopes the ledger read to the CaseActor's own store."""
     from vultron.demo.helpers.polling import ledger as polling
 
@@ -873,8 +880,8 @@ def test_wait_for_case_actor_ledger_event_reads_the_case_actor_store(
 
 @pytest.mark.spec("EDF-06-008")
 def test_shared_budget_hands_out_what_is_left_and_never_goes_negative(
-    monkeypatch,
-):
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     from vultron.demo.helpers.polling import _poll as polling
 
     now = [1000.0]
@@ -932,7 +939,7 @@ def _dl_client(entries: dict[str, dict]) -> MagicMock:
 
 
 class TestFindCaseInviteForActor:
-    def test_returns_the_senders_id_for_the_archived_invite(self):
+    def test_returns_the_senders_id_for_the_archived_invite(self) -> None:
         record_id, record = _archived_invite_entry()
         client = _dl_client({record_id: record})
 
@@ -946,7 +953,7 @@ class TestFindCaseInviteForActor:
     @pytest.mark.spec("CM-11-013")
     def test_matches_the_case_the_reference_names_and_the_invitee_in_target(
         self,
-    ):
+    ) -> None:
         """The Invite's ``object`` names the case by its own ``id`` and
         carries the preview; the invitee is the ``target`` (ADR-0205)."""
         record_id, record = _archived_invite_entry()
@@ -965,7 +972,9 @@ class TestFindCaseInviteForActor:
         assert found == _INVITE_ID
 
     @pytest.mark.spec("DL-06-006")
-    def test_an_invite_held_only_under_the_senders_id_is_not_found(self):
+    def test_an_invite_held_only_under_the_senders_id_is_not_found(
+        self,
+    ) -> None:
         """A bare row is not a received activity, even a stub Invite (#4871)."""
         _, record = _archived_invite_entry()
         client = _dl_client({_INVITE_ID: json.loads(record["received_body"])})
@@ -987,8 +996,8 @@ class TestFindCaseInviteForActor:
         ],
     )
     def test_an_invite_for_another_case_or_invitee_does_not_match(
-        self, case_id, invitee_id
-    ):
+        self, case_id: str, invitee_id: str
+    ) -> None:
         record_id, record = _archived_invite_entry(case_id, invitee_id)
         client = _dl_client({record_id: record})
 
@@ -1023,7 +1032,7 @@ class TestFindFullCaseInviteForActor:
     """The stub Invite and the full-case Invite are told apart by their target."""
 
     @pytest.mark.spec("CM-11-010")
-    def test_finds_the_full_case_invite_and_not_the_stub_invite(self):
+    def test_finds_the_full_case_invite_and_not_the_stub_invite(self) -> None:
         stub_id, stub = _archived_invite_entry()
         full_id, full = _archived_full_case_invite_entry()
         client = _dl_client({stub_id: stub, full_id: full})
@@ -1034,7 +1043,7 @@ class TestFindFullCaseInviteForActor:
 
         assert found == "http://example.com/activities/full-invite-1"
 
-    def test_times_out_when_only_the_stub_invite_is_held(self):
+    def test_times_out_when_only_the_stub_invite_is_held(self) -> None:
         stub_id, stub = _archived_invite_entry()
         client = _dl_client({stub_id: stub})
 
@@ -1049,7 +1058,7 @@ class TestFindFullCaseInviteForActor:
 
 
 class TestAssertReceivedFrom:
-    def test_passes_when_the_named_actor_sent_it(self):
+    def test_passes_when_the_named_actor_sent_it(self) -> None:
         record_id, record = _archived_invite_entry()
 
         assert_received_from(
@@ -1060,14 +1069,16 @@ class TestAssertReceivedFrom:
         )
 
     @pytest.mark.spec("DL-06-006")
-    def test_a_row_under_the_senders_id_is_not_a_received_activity(self):
+    def test_a_row_under_the_senders_id_is_not_a_received_activity(
+        self,
+    ) -> None:
         _, record = _archived_invite_entry()
         client = _dl_client({_INVITE_ID: json.loads(record["received_body"])})
 
         with pytest.raises(AssertionError, match="holds no received activity"):
             assert_received_from(client, _INVITE_ID, _MANAGER, "consequence")
 
-    def test_names_the_actual_sender_when_another_actor_sent_it(self):
+    def test_names_the_actual_sender_when_another_actor_sent_it(self) -> None:
         record_id, record = _archived_invite_entry()
 
         with pytest.raises(AssertionError, match=f"emitted as '{_MANAGER}'"):
@@ -1078,7 +1089,7 @@ class TestAssertReceivedFrom:
                 "consequence",
             )
 
-    def test_fails_when_the_activity_is_not_held(self):
+    def test_fails_when_the_activity_is_not_held(self) -> None:
         with pytest.raises(AssertionError, match="holds no received activity"):
             assert_received_from(
                 _dl_client({}), _INVITE_ID, _MANAGER, "consequence"
@@ -1088,7 +1099,7 @@ class TestAssertReceivedFrom:
 class TestFindCpOfferForCase:
     """The participant is inline only in intake's archive record (IO-03-004)."""
 
-    def test_returns_the_senders_id_for_the_archived_offer(self):
+    def test_returns_the_senders_id_for_the_archived_offer(self) -> None:
         offer = offer_case_participant_activity(
             recommended=make(as_Service, id_=ACTOR_B),
             target=CASE_ID,
@@ -1111,7 +1122,9 @@ class TestFindCpOfferForCase:
 
         assert found == offer.id_
 
-    def test_a_bare_offer_naming_its_participant_by_id_does_not_match(self):
+    def test_a_bare_offer_naming_its_participant_by_id_does_not_match(
+        self,
+    ) -> None:
         bare = {
             "type": "Offer",
             "target": CASE_ID,
@@ -1130,13 +1143,13 @@ class TestFindCpOfferForCase:
 class TestMalformedReceivedRecord:
     """A record the server returns malformed fails loudly, never matches."""
 
-    def test_a_record_wrapping_no_activity_fails(self):
+    def test_a_record_wrapping_no_activity_fails(self) -> None:
         with pytest.raises(AssertionError, match="holds no received body"):
             received_activity_in(
                 {"type": "ReceivedActivityRecord", "id": "urn:uuid:r"}
             )
 
-    def test_a_record_whose_activity_has_no_id_fails(self):
+    def test_a_record_whose_activity_has_no_id_fails(self) -> None:
         with pytest.raises(AssertionError, match="activity with no id"):
             _received_activity_id(
                 "urn:uuid:r",
@@ -1147,7 +1160,7 @@ class TestMalformedReceivedRecord:
             )
 
     @pytest.mark.spec("DL-06-006")
-    def test_a_bare_activity_is_not_a_received_one(self):
+    def test_a_bare_activity_is_not_a_received_one(self) -> None:
         with pytest.raises(AssertionError, match="holds no received body"):
             _received_activity_id("urn:uuid:a", {"type": "Invite"})
 
@@ -1187,7 +1200,7 @@ def _relayed_embargo_invite(
 
 class TestFindEmbargoInviteForActor:
     @pytest.mark.spec("EP-09-002")
-    def test_finds_the_invite_addressed_to_the_invitee(self):
+    def test_finds_the_invite_addressed_to_the_invitee(self) -> None:
         record_id, record = _relayed_embargo_invite()
         client = _dl_client({record_id: record})
 
@@ -1210,8 +1223,8 @@ class TestFindEmbargoInviteForActor:
         ],
     )
     def test_an_invite_of_another_embargo_or_invitee_does_not_match(
-        self, embargo_id, invitee_id
-    ):
+        self, embargo_id: str, invitee_id: str
+    ) -> None:
         record_id, record = _relayed_embargo_invite(invitee_id, embargo_id)
         client = _dl_client({record_id: record})
 
@@ -1224,7 +1237,7 @@ class TestFindEmbargoInviteForActor:
                 poll_interval=0.01,
             )
 
-    def test_a_case_invite_is_not_an_embargo_invite(self):
+    def test_a_case_invite_is_not_an_embargo_invite(self) -> None:
         record_id, record = _archived_invite_entry()
         client = _dl_client({record_id: record})
 
@@ -1273,7 +1286,7 @@ def _indexed_client(index: dict[str, str]) -> MagicMock:
 
 
 class TestWaitForEmbargoProposalIndexed:
-    def test_returns_when_the_index_names_the_invite(self):
+    def test_returns_when_the_index_names_the_invite(self) -> None:
         wait_for_embargo_proposal_indexed(
             _indexed_client({"urn:embargo": "urn:invite"}),
             CASE_ID,
@@ -1289,8 +1302,8 @@ class TestWaitForEmbargoProposalIndexed:
         ids=["not-yet-indexed", "indexed-to-another-proposal"],
     )
     def test_times_out_when_the_invite_is_not_the_indexed_proposal(
-        self, index
-    ):
+        self, index: dict[str, str]
+    ) -> None:
         with pytest.raises(AssertionError, match="index Invite"):
             wait_for_embargo_proposal_indexed(
                 _indexed_client(index),
@@ -1303,7 +1316,7 @@ class TestWaitForEmbargoProposalIndexed:
 
 
 class TestWaitForCaseEmState:
-    def test_returns_when_em_matches(self):
+    def test_returns_when_em_matches(self) -> None:
         wait_for_case_em_state(
             _case_client(EM.ACTIVE, None),
             CASE_ID,
@@ -1312,7 +1325,7 @@ class TestWaitForCaseEmState:
             poll_interval=0.01,
         )
 
-    def test_times_out_on_another_state(self):
+    def test_times_out_on_another_state(self) -> None:
         with pytest.raises(AssertionError, match="reach REVISE"):
             wait_for_case_em_state(
                 _case_client(EM.ACTIVE, None),
@@ -1322,7 +1335,7 @@ class TestWaitForCaseEmState:
                 poll_interval=0.01,
             )
 
-    def test_reads_the_named_actors_store(self):
+    def test_reads_the_named_actors_store(self) -> None:
         client = _case_client(EM.ACTIVE, None)
         wait_for_case_em_state(
             client,
@@ -1333,7 +1346,7 @@ class TestWaitForCaseEmState:
         )
         client.dl_path.assert_called_with(CASE_ID, actor_id=_MANAGER)
 
-    def test_a_stale_active_embargo_does_not_satisfy_the_wait(self):
+    def test_a_stale_active_embargo_does_not_satisfy_the_wait(self) -> None:
         """ACTIVE before and after a revision: only the embargo id tells."""
         with pytest.raises(AssertionError, match="active embargo"):
             wait_for_case_em_state(
@@ -1345,7 +1358,7 @@ class TestWaitForCaseEmState:
                 active_embargo_id="urn:revised",
             )
 
-    def test_the_revised_embargo_satisfies_the_wait(self):
+    def test_the_revised_embargo_satisfies_the_wait(self) -> None:
         wait_for_case_em_state(
             _case_client(EM.ACTIVE, "urn:revised"),
             CASE_ID,
@@ -1362,7 +1375,7 @@ class TestWaitForParticipantEmbargoConsent:
         consent: EmbargoConsentState,
         expected: EmbargoConsentState,
         embargo_id: str = "urn:test-embargo",
-    ):
+    ) -> None:
         participant = MagicMock()
         participant.consent_for.return_value = consent
         with patch(
@@ -1379,14 +1392,14 @@ class TestWaitForParticipantEmbargoConsent:
                 poll_interval=0.01,
             )
 
-    def test_returns_when_consent_matches(self):
+    def test_returns_when_consent_matches(self) -> None:
         self._wait(EmbargoConsentState.AGREED, EmbargoConsentState.AGREED)
 
-    def test_times_out_naming_the_current_consent(self):
+    def test_times_out_naming_the_current_consent(self) -> None:
         with pytest.raises(AssertionError, match=r"current=.*INVITED"):
             self._wait(EmbargoConsentState.INVITED, EmbargoConsentState.AGREED)
 
-    def test_times_out_without_a_participant_record(self):
+    def test_times_out_without_a_participant_record(self) -> None:
         with patch(
             "vultron.demo.helpers.polling.embargo._fetch_participant",
             return_value=None,
@@ -1402,7 +1415,7 @@ class TestWaitForParticipantEmbargoConsent:
                     poll_interval=0.01,
                 )
 
-    def test_timeout_names_the_read_error_when_no_poll_completed(self):
+    def test_timeout_names_the_read_error_when_no_poll_completed(self) -> None:
         with patch(
             "vultron.demo.helpers.polling.embargo._fetch_participant",
             side_effect=ConnectionError("refused"),
@@ -1423,7 +1436,7 @@ class TestWaitForParticipantEmbargoConsent:
 
 class TestWaitForParticipantEmbargoAccepted:
     @staticmethod
-    def _wait(accepted: bool, embargo_id: str = "urn:revised"):
+    def _wait(accepted: bool, embargo_id: str = "urn:revised") -> None:
         participant = MagicMock()
         participant.consent_for.return_value = (
             EmbargoConsentState.AGREED
@@ -1443,10 +1456,10 @@ class TestWaitForParticipantEmbargoAccepted:
                 poll_interval=0.01,
             )
 
-    def test_returns_when_the_embargo_is_accepted(self):
+    def test_returns_when_the_embargo_is_accepted(self) -> None:
         self._wait(True)
 
-    def test_times_out_naming_the_accepted_embargoes(self):
+    def test_times_out_naming_the_accepted_embargoes(self) -> None:
         with pytest.raises(AssertionError, match=r"current=.*INVITED"):
             self._wait(False)
 
@@ -1507,7 +1520,9 @@ class TestStoreScanFindersReadOnlyTheirTypes:
         return client
 
     @pytest.mark.parametrize(("finder", "types"), _STORE_SCAN_FINDERS)
-    def test_never_reads_the_whole_store(self, finder, types):
+    def test_never_reads_the_whole_store(
+        self, finder: Callable[..., Any], types: list[str]
+    ) -> None:
         client = self._recording_client()
 
         with pytest.raises(AssertionError):
@@ -1534,7 +1549,7 @@ _INTRO_REPORT = "urn:uuid:44444444-4444-4444-4444-444444444444"
 _INTRO_CASE = "urn:uuid:55555555-5555-5555-5555-555555555555"
 
 
-def _served_link(report_id: str = _INTRO_REPORT, **fields) -> dict:
+def _served_link(report_id: str = _INTRO_REPORT, **fields: Any) -> dict:
     """A ReportCaseLink as the datalayer list route serializes it."""
     from vultron.core.models.report_case_link import VultronReportCaseLink
 
@@ -1546,13 +1561,15 @@ def _served_link(report_id: str = _INTRO_REPORT, **fields) -> dict:
     }
 
 
-def _wait_for_introduction(served: dict, **kwargs):
+def _wait_for_introduction(
+    served: dict, **kwargs: Any
+) -> tuple[str, dict[Any, Any]]:
     from vultron.demo.helpers.polling import wait_for_reporter_introduction
     from vultron.demo.utils import DataLayerClient
 
     seen: dict = {}
 
-    def _get(self, path, **get_kwargs):
+    def _get(self, path, **get_kwargs: Any) -> dict[Any, Any]:
         seen["path"] = path
         seen["params"] = get_kwargs.get("params")
         return served
@@ -1569,7 +1586,7 @@ def _wait_for_introduction(served: dict, **kwargs):
 
 
 @pytest.mark.spec("CBT-01-005")
-def test_wait_for_reporter_introduction_returns_the_bound_case():
+def test_wait_for_reporter_introduction_returns_the_bound_case() -> None:
     """A link the receiver's introduction bound answers with its case."""
     case_id, seen = _wait_for_introduction(
         _served_link(case_id=_INTRO_CASE, case_creator_id=_INTRO_RECEIVER)
@@ -1591,8 +1608,8 @@ def test_wait_for_reporter_introduction_returns_the_bound_case():
     ids=["pending", "other_introducer"],
 )
 def test_wait_for_reporter_introduction_times_out_without_a_trusted_one(
-    fields,
-):
+    fields: dict[str, str],
+) -> None:
     """No bound link naming the receiver: the wait raises."""
     with pytest.raises(AssertionError, match="CBT-01-011"):
         _wait_for_introduction(
@@ -1600,7 +1617,7 @@ def test_wait_for_reporter_introduction_times_out_without_a_trusted_one(
         )
 
 
-def test_wait_for_reporter_introduction_ignores_another_reports_link():
+def test_wait_for_reporter_introduction_ignores_another_reports_link() -> None:
     """A bound link for a different report does not answer the wait."""
     with pytest.raises(AssertionError, match="CBT-01-011"):
         _wait_for_introduction(
@@ -1614,7 +1631,7 @@ def test_wait_for_reporter_introduction_ignores_another_reports_link():
         )
 
 
-def test_wait_for_reporter_introduction_matches_the_expected_case():
+def test_wait_for_reporter_introduction_matches_the_expected_case() -> None:
     """With *case_id* given, the link must be bound to that case."""
     served = _served_link(case_id=_INTRO_CASE, case_creator_id=_INTRO_RECEIVER)
 
@@ -1631,7 +1648,9 @@ def test_wait_for_reporter_introduction_matches_the_expected_case():
 
 
 @pytest.mark.parametrize("dimension", ["vf_state", "rm_state", "rmState", "x"])
-def test_participant_status_poll_refuses_unknown_dimension(dimension):
+def test_participant_status_poll_refuses_unknown_dimension(
+    dimension: str,
+) -> None:
     """A misspelled dimension raises at once rather than polling to timeout."""
     client = MagicMock()
     with patch(
@@ -1668,7 +1687,7 @@ class TestWaitForObjectStored:
     OBJ_ID = "urn:uuid:offer-abc"
 
     @staticmethod
-    def _client(**kwargs) -> MagicMock:
+    def _client(**kwargs: Any) -> MagicMock:
         """A client whose ``dl_path`` builds an actor-scoped path, as the real one does."""
         client = MagicMock(**kwargs)
         client.dl_path.side_effect = lambda key="", actor_id=None: (
@@ -1676,7 +1695,7 @@ class TestWaitForObjectStored:
         )
         return client
 
-    def test_it_returns_once_the_object_is_present(self):
+    def test_it_returns_once_the_object_is_present(self) -> None:
         """The read is actor-scoped and delegated to the client (ADR-0073).
 
         A ``MagicMock`` would accept any hand-written path, so the delegation
@@ -1692,7 +1711,7 @@ class TestWaitForObjectStored:
         client.dl_path.assert_called_with(self.OBJ_ID, actor_id=None)
         client.get.assert_called_with(client.dl_path(self.OBJ_ID))
 
-    def test_an_actor_id_selects_that_actors_store(self):
+    def test_an_actor_id_selects_that_actors_store(self) -> None:
         """``actor_id`` names whose store the read addresses, not the client's."""
         client = self._client()
         client.get.return_value = {"id": self.OBJ_ID, "type": "Read"}
@@ -1710,7 +1729,9 @@ class TestWaitForObjectStored:
         )
 
     @pytest.mark.parametrize("absent", [None, {}], ids=["missing", "empty"])
-    def test_an_object_that_never_lands_times_out(self, absent):
+    def test_an_object_that_never_lands_times_out(
+        self, absent: dict | None
+    ) -> None:
         """An empty record reads as absence, not as a stored object."""
         client = self._client()
         client.get.return_value = absent
@@ -1723,7 +1744,7 @@ class TestWaitForObjectStored:
                 poll_interval=0.05,
             )
 
-    def test_a_transient_read_error_is_retried(self):
+    def test_a_transient_read_error_is_retried(self) -> None:
         """A poll outlives one failed read; only the budget ends it."""
         client = self._client()
         client.get.side_effect = [

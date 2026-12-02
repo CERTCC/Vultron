@@ -14,7 +14,10 @@
 """Unit tests for the unified Vultron demo CLI (DC-05-001 through DC-05-004)."""
 
 import logging
+from collections.abc import Callable, Iterator
 from contextlib import ExitStack, contextmanager
+from types import ModuleType
+from typing import Never
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -27,7 +30,7 @@ from vultron.demo.utils import demo_gate, demo_step
 class TestCliLogging:
     """Tests that the CLI configures logging so demo output is visible."""
 
-    def test_default_log_level_is_info(self):
+    def test_default_log_level_is_info(self) -> None:
         """Invoking the CLI without flags must configure root logger at INFO."""
         runner = CliRunner()
         with patch.dict(
@@ -39,7 +42,7 @@ class TestCliLogging:
             result = runner.invoke(main, ["--help"])
         assert result.exit_code == 0
 
-    def test_cli_configures_info_logging_on_invocation(self):
+    def test_cli_configures_info_logging_on_invocation(self) -> None:
         """The root logger must have at least one handler after CLI invocation."""
         runner = CliRunner()
 
@@ -56,7 +59,7 @@ class TestCliLogging:
             "CLI did not configure any logging handlers"
         )
 
-    def test_root_logger_level_is_info_by_default(self):
+    def test_root_logger_level_is_info_by_default(self) -> None:
         """Root logger effective level must be INFO (or lower) after CLI invocation."""
         runner = CliRunner()
 
@@ -73,7 +76,7 @@ class TestCliLogging:
             f"got {root_logger.level}"
         )
 
-    def test_debug_flag_sets_debug_level(self):
+    def test_debug_flag_sets_debug_level(self) -> None:
         """--debug flag must configure root logger at DEBUG level."""
         runner = CliRunner()
 
@@ -90,13 +93,13 @@ class TestCliLogging:
             f"got {root_logger.level}"
         )
 
-    def test_debug_flag_is_available(self):
+    def test_debug_flag_is_available(self) -> None:
         """The main group must expose a --debug option."""
         runner = CliRunner()
         result = runner.invoke(main, ["--help"])
         assert "--debug" in result.output
 
-    def teardown_method(self):
+    def teardown_method(self) -> None:
         """Reset root logger handlers after each test to avoid cross-test pollution."""
         root = logging.getLogger()
         for h in root.handlers[:]:
@@ -108,7 +111,9 @@ class TestCliSubCommands:
     """Tests that each sub-command invokes the correct demo function (DC-05-004)."""
 
     @pytest.mark.parametrize(("name", "module"), DEMOS)
-    def test_subcommand_invokes_demo_main(self, name, module):
+    def test_subcommand_invokes_demo_main(
+        self, name: str, module: ModuleType
+    ) -> None:
         """Each sub-command must call module.main() exactly once."""
         runner = CliRunner()
         mock_fn = MagicMock()
@@ -121,7 +126,7 @@ class TestCliSubCommands:
 class TestCliAll:
     """Tests for the `all` sub-command (DC-05-002, DC-05-003)."""
 
-    def test_all_invokes_every_demo_once(self):
+    def test_all_invokes_every_demo_once(self) -> None:
         """The `all` sub-command must invoke every registered demo exactly once."""
         runner = CliRunner()
         mocks = {name: MagicMock() for name, _ in DEMOS}
@@ -140,13 +145,13 @@ class TestCliAll:
         for name, _ in DEMOS:
             mocks[name].assert_called_once()
 
-    def test_all_invokes_demos_in_registered_order(self):
+    def test_all_invokes_demos_in_registered_order(self) -> None:
         """The `all` sub-command must invoke demos in DEMOS list order (DC-05-002)."""
         runner = CliRunner()
         call_order: list[str] = []
 
-        def make_recorder(name):
-            def recorder(**_kwargs):
+        def make_recorder(name) -> Callable[..., None]:
+            def recorder(**_kwargs: object) -> None:
                 call_order.append(name)
 
             return recorder
@@ -169,7 +174,7 @@ class TestCliAll:
             f"Expected order {expected_order}, got {call_order}"
         )
 
-    def test_all_stops_after_first_failure(self):
+    def test_all_stops_after_first_failure(self) -> None:
         """The `all` sub-command must not invoke subsequent demos after a failure."""
         runner = CliRunner()
         fail_index = 2
@@ -177,8 +182,8 @@ class TestCliAll:
 
         call_order: list[str] = []
 
-        def make_recorder(name, fail=False):
-            def recorder(**_kwargs):
+        def make_recorder(name, fail=False) -> Callable[..., None]:
+            def recorder(**_kwargs: object) -> None:
                 call_order.append(name)
                 if fail:
                     raise RuntimeError("injected failure")
@@ -207,7 +212,7 @@ class TestCliAll:
         for name in subsequent_names:
             assert name not in call_order, f"Demo '{name}' ran after failure"
 
-    def test_all_exits_nonzero_on_first_failure(self):
+    def test_all_exits_nonzero_on_first_failure(self) -> None:
         """The `all` sub-command must exit non-zero when a demo raises."""
         runner = CliRunner()
 
@@ -237,7 +242,9 @@ class TestCliSubCommandFailure:
     """Tests that individual sub-commands exit non-zero on exception (DC-05-003)."""
 
     @pytest.mark.parametrize(("name", "module"), DEMOS[:3])
-    def test_subcommand_exits_nonzero_on_exception(self, name, module):
+    def test_subcommand_exits_nonzero_on_exception(
+        self, name: str, module: ModuleType
+    ) -> None:
         """A sub-command must exit with non-zero status when its demo raises."""
         runner = CliRunner()
         mock_fn = MagicMock(side_effect=RuntimeError("demo failure"))
@@ -249,17 +256,19 @@ class TestCliSubCommandFailure:
 
 
 @contextmanager
-def _stub_demo_environment(client):
+def _stub_demo_environment(
+    client,
+) -> Iterator[tuple[MagicMock, MagicMock, MagicMock]]:
     """Yield stub actors so the real runner needs no live server."""
     yield MagicMock(), MagicMock(), MagicMock()
 
 
-def _step_fails(client, reporter, vendor, coordinator):
+def _step_fails(client, reporter, vendor, coordinator) -> Never:
     with demo_step("injected step"):
         raise ValueError("Could not find case related to this report.")
 
 
-def _gate_times_out(client, reporter, vendor, coordinator):
+def _gate_times_out(client, reporter, vendor, coordinator) -> Never:
     with demo_gate("injected precondition"):
         raise TimeoutError("timed out waiting for the transfer")
 
@@ -275,7 +284,7 @@ class TestCliReportsFailWhenAStepFails:
 
     def test_subcommand_exits_nonzero_and_reports_fail_when_a_step_fails(
         self,
-    ):
+    ) -> None:
         name = "receive-report"
         module = dict(DEMOS)[name]
         with (
@@ -293,7 +302,7 @@ class TestCliReportsFailWhenAStepFails:
 
     def test_all_exits_nonzero_and_reports_fail_when_a_sub_demo_times_out(
         self,
-    ):
+    ) -> None:
         failing = dict(DEMOS)["transfer-ownership"]
         with ExitStack() as stack:
             for name, module in DEMOS:

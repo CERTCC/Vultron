@@ -35,11 +35,13 @@ from vultron.core.behaviors.case.nodes.suggest_actor import (
         ("urn:uuid:abc", "suggested_roles_urn:uuid:abc"),
     ],
 )
-def test_key_is_namespaced_by_the_last_path_segment(recommendation_id, key):
+def test_key_is_namespaced_by_the_last_path_segment(
+    recommendation_id: str, key: str
+) -> None:
     assert suggested_roles_key(recommendation_id) == key
 
 
-def test_the_writer_and_the_offer_reader_agree_on_the_key():
+def test_the_writer_and_the_offer_reader_agree_on_the_key() -> None:
     offer_id = "https://example.org/activities/offer-2"
     writer = EvaluateDefaultRolesNode(
         suggested_actor_id="https://example.org/actors/v",

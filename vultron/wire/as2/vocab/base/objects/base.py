@@ -204,7 +204,7 @@ as_CollectionValue: TypeAlias = as_Object | CoreObject | NonEmptyString | None
 as_Object.model_rebuild()
 
 
-def main():
+def main() -> None:
     o = as_Object(published=None, updated=None)
     print(o.to_json(indent=2))
     print(o.model_dump(exclude_none=True))

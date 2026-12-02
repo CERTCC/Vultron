@@ -128,13 +128,13 @@ def _fields_a_call_writes(call: ast.Call) -> set[str]:
 
 
 @pytest.mark.spec("ARCH-18-003")
-def test_the_exemption_list_is_named_as_the_parser_expects():
+def test_the_exemption_list_is_named_as_the_parser_expects() -> None:
     """Else the owner check passes blind over it (ARCH-18-003, #5535)."""
     assert is_ratchet_name("HOLDING_FIELD_WRITER_EXEMPTIONS")
 
 
 @pytest.mark.spec("IO-03-009")
-def test_only_the_sanctioned_writers_set_a_holding_field():
+def test_only_the_sanctioned_writers_set_a_holding_field() -> None:
     offenders: dict[str, set[str]] = {}
     seen_any = False
     for path, tree in _corpus.files_mentioning(
@@ -163,7 +163,7 @@ def test_only_the_sanctioned_writers_set_a_holding_field():
 
 
 @pytest.mark.spec("IO-03-009")
-def test_every_sanctioned_writer_still_sets_one():
+def test_every_sanctioned_writer_still_sets_one() -> None:
     """A stale exemption is a claim nothing backs; drop it when it is empty."""
     for relative in HOLDING_FIELD_WRITER_EXEMPTIONS:
         path = _corpus.REPO_ROOT / relative

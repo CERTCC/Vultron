@@ -66,7 +66,7 @@ def _page(
 
 @pytest.mark.spec("DF-11-001")
 class TestPageSchema:
-    def test_valid_page(self):
+    def test_valid_page(self) -> None:
         page = validate(
             PageFrontmatter,
             {
@@ -80,7 +80,7 @@ class TestPageSchema:
         assert page.level == 200
 
     @pytest.mark.spec("DF-11-027")
-    def test_bare_all(self):
+    def test_bare_all(self) -> None:
         page = validate(
             PageFrontmatter,
             {
@@ -92,7 +92,7 @@ class TestPageSchema:
         )
         assert page.stakeholder_type == ALL_STAKEHOLDERS
 
-    def test_two_member_list(self):
+    def test_two_member_list(self) -> None:
         page = validate(
             PageFrontmatter,
             {
@@ -108,7 +108,7 @@ class TestPageSchema:
         assert len(page.stakeholder_type) == 2
 
     @pytest.mark.parametrize("level", [150, 0, 600, "100", 100.0, True])
-    def test_level_off_the_ladder(self, level):
+    def test_level_off_the_ladder(self, level) -> None:
         with pytest.raises(
             MetadataLoadError, match=r"level: .*must be one of"
         ):
@@ -117,7 +117,7 @@ class TestPageSchema:
                 {"stakeholder_type": ["cvd-practitioner"], "level": level},
             )
 
-    def test_unknown_member(self):
+    def test_unknown_member(self) -> None:
         with pytest.raises(
             MetadataLoadError, match="unknown stakeholder type vendor"
         ):
@@ -126,7 +126,7 @@ class TestPageSchema:
             )
 
     @pytest.mark.spec("DF-11-027")
-    def test_list_naming_every_type_is_rejected(self):
+    def test_list_naming_every_type_is_rejected(self) -> None:
         """``ALL`` is the only spelling of every type (AC-1a)."""
         with pytest.raises(MetadataLoadError, match="bare scalar ALL instead"):
             validate(
@@ -135,7 +135,7 @@ class TestPageSchema:
             )
 
     @pytest.mark.spec("DF-11-027")
-    def test_bracketed_all_is_rejected(self):
+    def test_bracketed_all_is_rejected(self) -> None:
         with pytest.raises(MetadataLoadError, match="not a list containing"):
             validate(
                 PageFrontmatter, {"stakeholder_type": ["ALL"], "level": 100}
@@ -146,7 +146,9 @@ class TestPageSchema:
         ["cvd-practitioner", [], ["cvd-practitioner", "cvd-practitioner"], 3],
         ids=["scalar-member", "empty", "duplicate", "number"],
     )
-    def test_other_malformed_stakeholder_types(self, value):
+    def test_other_malformed_stakeholder_types(
+        self, value: int | list[str] | str
+    ) -> None:
         with pytest.raises(MetadataLoadError, match="stakeholder_type: "):
             validate(
                 PageFrontmatter, {"stakeholder_type": value, "level": 100}
@@ -155,7 +157,7 @@ class TestPageSchema:
     @pytest.mark.parametrize(
         "missing", ["stakeholder_type", "level", "page_type", "subject"]
     )
-    def test_missing_key(self, missing):
+    def test_missing_key(self, missing: str) -> None:
         data = {
             "stakeholder_type": ["cvd-practitioner"],
             "level": 100,
@@ -166,7 +168,7 @@ class TestPageSchema:
         with pytest.raises(MetadataLoadError, match=f"{missing}: Field"):
             validate(PageFrontmatter, data)
 
-    def test_members_are_importable_for_the_fragment_generator(self):
+    def test_members_are_importable_for_the_fragment_generator(self) -> None:
         """AC-1b: #3527 reads the vocabulary from here, not a second copy."""
         assert set(_EVERY_TYPE) == {
             "cvd-practitioner",
@@ -185,7 +187,7 @@ class TestPageTypeSchema:
         "subject": "neutral",
     }
 
-    def test_the_five_page_types(self):
+    def test_the_five_page_types(self) -> None:
         assert [member.value for member in PageType] == [
             "tutorial",
             "how-to",
@@ -195,7 +197,7 @@ class TestPageTypeSchema:
         ]
 
     @pytest.mark.parametrize("value", [member.value for member in PageType])
-    def test_every_page_type_is_accepted(self, value):
+    def test_every_page_type_is_accepted(self, value: str) -> None:
         page = validate(
             PageFrontmatter, {**self._AUDIENCE, "page_type": value}
         )
@@ -206,7 +208,7 @@ class TestPageTypeSchema:
         ["howto", "Reference", "", ["reference"], None, 1],
         ids=["near-miss", "case", "empty", "list", "null", "number"],
     )
-    def test_anything_else_is_rejected(self, value):
+    def test_anything_else_is_rejected(self, value) -> None:
         with pytest.raises(
             MetadataLoadError, match=r"page_type: .*must be one of tutorial"
         ):
@@ -221,7 +223,7 @@ class TestSubjectSchema:
         "page_type": "reference",
     }
 
-    def test_the_three_subjects(self):
+    def test_the_three_subjects(self) -> None:
         assert [member.value for member in Subject] == [
             "protocol",
             "implementation",
@@ -229,7 +231,7 @@ class TestSubjectSchema:
         ]
 
     @pytest.mark.parametrize("value", [member.value for member in Subject])
-    def test_every_subject_is_accepted(self, value):
+    def test_every_subject_is_accepted(self, value: str) -> None:
         page = validate(PageFrontmatter, {**self._DECLARED, "subject": value})
         assert page.subject == Subject(value)
 
@@ -238,7 +240,7 @@ class TestSubjectSchema:
         ["Protocol", "impl", "", ["protocol"], None, 1],
         ids=["case", "near-miss", "empty", "list", "null", "number"],
     )
-    def test_anything_else_is_rejected(self, value):
+    def test_anything_else_is_rejected(self, value) -> None:
         with pytest.raises(
             MetadataLoadError, match=r"subject: .*must be one of protocol"
         ):
@@ -247,7 +249,7 @@ class TestSubjectSchema:
 
 @pytest.mark.spec("DF-11-012")
 class TestWorkingRecordSchema:
-    def test_project_contributor_with_no_level(self):
+    def test_project_contributor_with_no_level(self) -> None:
         record = validate(
             WorkingRecordFrontmatter,
             {"stakeholder_type": ["project-contributor"]},
@@ -256,7 +258,7 @@ class TestWorkingRecordSchema:
 
     @pytest.mark.spec("DF-11-033")
     @pytest.mark.parametrize("level", [100, None], ids=["value", "null"])
-    def test_any_declared_level_is_rejected(self, level):
+    def test_any_declared_level_is_rejected(self, level: int | None) -> None:
         with pytest.raises(
             MetadataLoadError, match="must not declare a level"
         ):
@@ -268,7 +270,9 @@ class TestWorkingRecordSchema:
     @pytest.mark.parametrize(
         "value", [["cvd-practitioner"], "ALL"], ids=["other", "all"]
     )
-    def test_other_audiences_are_rejected(self, value):
+    def test_other_audiences_are_rejected(
+        self, value: list[str] | str
+    ) -> None:
         with pytest.raises(MetadataLoadError, match="must declare"):
             validate(WorkingRecordFrontmatter, {"stakeholder_type": value})
 
@@ -276,7 +280,9 @@ class TestWorkingRecordSchema:
     @pytest.mark.parametrize(
         "page_type", ["reference", None], ids=["value", "null"]
     )
-    def test_any_declared_page_type_is_rejected(self, page_type):
+    def test_any_declared_page_type_is_rejected(
+        self, page_type: str | None
+    ) -> None:
         with pytest.raises(
             MetadataLoadError, match="must not declare a page_type"
         ):
@@ -292,7 +298,9 @@ class TestWorkingRecordSchema:
     @pytest.mark.parametrize(
         "subject", ["implementation", None], ids=["value", "null"]
     )
-    def test_any_declared_subject_is_rejected(self, subject):
+    def test_any_declared_subject_is_rejected(
+        self, subject: str | None
+    ) -> None:
         with pytest.raises(
             MetadataLoadError, match="must not declare a subject"
         ):
@@ -304,7 +312,7 @@ class TestWorkingRecordSchema:
                 },
             )
 
-    def test_missing_stakeholder_type_is_still_a_finding(self):
+    def test_missing_stakeholder_type_is_still_a_finding(self) -> None:
         with pytest.raises(MetadataLoadError, match="stakeholder_type: Field"):
             validate(WorkingRecordFrontmatter, {})
 
@@ -335,7 +343,7 @@ class TestWorkingRecordSchema:
         ("reference/user_stories/index.md", False),
     ],
 )
-def test_working_record_patterns(path, expected):
+def test_working_record_patterns(path: str, expected: bool) -> None:
     assert is_working_record(path) is expected
 
 
@@ -347,11 +355,11 @@ def test_working_record_patterns(path, expected):
 def _repo(
     tmp_path: Path,
     files: dict[str, str],
-    nav=None,
-    auto_append=None,
-    not_in_nav="adr/**\n",
-    exclude_docs=None,
-):
+    nav: list[str] | None = None,
+    auto_append: list[str] | None = None,
+    not_in_nav: str = "adr/**\n",
+    exclude_docs: str | None = None,
+) -> Path:
     """Build a minimal checkout: ``mkdocs.yml`` plus ``docs/`` files.
 
     ``not_in_nav`` defaults to covering ``adr/``, where these tests put their
@@ -379,7 +387,7 @@ _RECORD = _page("[project-contributor]")
 
 @pytest.mark.spec("DF-11-001")
 class TestCheck:
-    def test_valid_tree_passes(self, tmp_path):
+    def test_valid_tree_passes(self, tmp_path: Path) -> None:
         root = _repo(
             tmp_path,
             {"index.md": _READER, "adr/0001-x.md": _RECORD},
@@ -391,7 +399,9 @@ class TestCheck:
         assert (result.reader_pages, result.working_record_pages) == (1, 1)
 
     @pytest.mark.spec("DF-11-003")
-    def test_working_record_page_in_the_nav_fails(self, tmp_path):
+    def test_working_record_page_in_the_nav_fails(
+        self, tmp_path: Path
+    ) -> None:
         root = _repo(
             tmp_path,
             {"index.md": _READER, "adr/0001-x.md": _RECORD},
@@ -407,7 +417,9 @@ class TestCheck:
         assert "DF-11-003" in str(failure)
 
     @pytest.mark.spec("DF-11-003")
-    def test_working_record_page_matched_by_no_pattern_fails(self, tmp_path):
+    def test_working_record_page_matched_by_no_pattern_fails(
+        self, tmp_path: Path
+    ) -> None:
         """Absent from the nav alone makes ``--strict`` warn on the omission."""
         root = _repo(
             tmp_path,
@@ -420,7 +432,9 @@ class TestCheck:
             check_docs_frontmatter(root)
 
     @pytest.mark.spec("DF-11-003")
-    def test_not_in_nav_is_matched_as_mkdocs_matches_it(self, tmp_path):
+    def test_not_in_nav_is_matched_as_mkdocs_matches_it(
+        self, tmp_path: Path
+    ) -> None:
         """A pattern with no slash matches at any depth, as in gitignore."""
         root = _repo(
             tmp_path,
@@ -432,13 +446,15 @@ class TestCheck:
         check_docs_frontmatter(root)
 
     @pytest.mark.spec("DF-11-003")
-    def test_reader_facing_page_needs_no_pattern(self, tmp_path):
+    def test_reader_facing_page_needs_no_pattern(self, tmp_path: Path) -> None:
         root = _repo(tmp_path, {"index.md": _READER}, not_in_nav="")
 
         assert check_docs_frontmatter(root).reader_pages == 1
 
     @pytest.mark.spec("DF-11-012")
-    def test_nav_and_declaration_faults_are_both_reported(self, tmp_path):
+    def test_nav_and_declaration_faults_are_both_reported(
+        self, tmp_path: Path
+    ) -> None:
         root = _repo(
             tmp_path,
             {"adr/0001-x.md": _page("[project-contributor]", "100")},
@@ -454,7 +470,9 @@ class TestCheck:
         assert "must not declare a level" in messages[1]
 
     @pytest.mark.spec("MS-17-001")
-    def test_yaml_fault_names_path_line_and_column(self, tmp_path):
+    def test_yaml_fault_names_path_line_and_column(
+        self, tmp_path: Path
+    ) -> None:
         root = _repo(
             tmp_path, {"index.md": "---\ntitle: a: b\n---\n"}, nav=["index.md"]
         )
@@ -466,7 +484,7 @@ class TestCheck:
         assert failure.location == "docs/index.md:2:9"
 
     @pytest.mark.spec("MS-17-001")
-    def test_schema_fault_names_the_key_line(self, tmp_path):
+    def test_schema_fault_names_the_key_line(self, tmp_path: Path) -> None:
         root = _repo(
             tmp_path,
             {
@@ -484,7 +502,7 @@ class TestCheck:
             "docs/index.md:4 — level"
         )
 
-    def test_every_failure_is_reported(self, tmp_path):
+    def test_every_failure_is_reported(self, tmp_path: Path) -> None:
         root = _repo(
             tmp_path,
             {
@@ -502,7 +520,9 @@ class TestCheck:
         ]
 
     @pytest.mark.spec("DF-11-033")
-    def test_working_record_page_with_a_level_fails(self, tmp_path):
+    def test_working_record_page_with_a_level_fails(
+        self, tmp_path: Path
+    ) -> None:
         root = _repo(
             tmp_path, {"adr/0001-x.md": _page("[project-contributor]", "100")}
         )
@@ -513,7 +533,9 @@ class TestCheck:
             check_docs_frontmatter(root)
 
     @pytest.mark.spec("DF-11-018")
-    def test_reader_facing_page_without_a_page_type_fails(self, tmp_path):
+    def test_reader_facing_page_without_a_page_type_fails(
+        self, tmp_path: Path
+    ) -> None:
         root = _repo(
             tmp_path,
             {
@@ -531,7 +553,9 @@ class TestCheck:
         assert str(failure) == "docs/index.md — page_type: Field required"
 
     @pytest.mark.spec("DF-11-025")
-    def test_reader_facing_page_without_a_subject_fails(self, tmp_path):
+    def test_reader_facing_page_without_a_subject_fails(
+        self, tmp_path: Path
+    ) -> None:
         root = _repo(
             tmp_path,
             {"index.md": _page("[cvd-practitioner]", "100", "reference")},
@@ -545,7 +569,9 @@ class TestCheck:
         assert str(failure) == "docs/index.md — subject: Field required"
 
     @pytest.mark.spec("DF-11-026")
-    def test_working_record_page_with_a_subject_fails(self, tmp_path):
+    def test_working_record_page_with_a_subject_fails(
+        self, tmp_path: Path
+    ) -> None:
         root = _repo(
             tmp_path,
             {
@@ -563,7 +589,9 @@ class TestCheck:
         assert "must not declare a subject" in failure.detail
 
     @pytest.mark.spec("DF-11-036")
-    def test_working_record_page_with_a_page_type_fails(self, tmp_path):
+    def test_working_record_page_with_a_page_type_fails(
+        self, tmp_path: Path
+    ) -> None:
         root = _repo(
             tmp_path,
             {
@@ -582,7 +610,7 @@ class TestCheck:
 
     @pytest.mark.spec("DF-09-009")
     @pytest.mark.parametrize("docs", [True, False], ids=["empty", "absent"])
-    def test_empty_target_set_fails(self, tmp_path, docs):
+    def test_empty_target_set_fails(self, tmp_path: Path, docs: bool) -> None:
         _repo(tmp_path, {})
         if docs:
             (tmp_path / "docs").mkdir()
@@ -595,7 +623,7 @@ class TestUndeclared:
     """An undeclared page always fails; no baseline tolerates one (#3528)."""
 
     @pytest.mark.spec("DF-11-001")
-    def test_undeclared_reader_facing_page_fails(self, tmp_path):
+    def test_undeclared_reader_facing_page_fails(self, tmp_path: Path) -> None:
         root = _repo(tmp_path, {"index.md": "# no frontmatter\n"})
 
         with pytest.raises(
@@ -607,8 +635,8 @@ class TestUndeclared:
 
     @pytest.mark.spec("DF-11-012")
     def test_undeclared_working_record_page_names_its_declaration(
-        self, tmp_path
-    ):
+        self, tmp_path: Path
+    ) -> None:
         root = _repo(tmp_path, {"adr/0001-x.md": "# no frontmatter\n"})
 
         with pytest.raises(
@@ -620,7 +648,9 @@ class TestUndeclared:
 
 @pytest.mark.spec("DF-11-010")
 class TestFragments:
-    def test_whole_included_unnavved_file_is_a_fragment(self, tmp_path):
+    def test_whole_included_unnavved_file_is_a_fragment(
+        self, tmp_path: Path
+    ) -> None:
         root = _repo(
             tmp_path,
             {
@@ -639,7 +669,9 @@ class TestFragments:
         assert "includes/note.md" not in tree.pages
         check_docs_frontmatter(root)
 
-    def test_excluded_file_no_page_includes_is_neither(self, tmp_path):
+    def test_excluded_file_no_page_includes_is_neither(
+        self, tmp_path: Path
+    ) -> None:
         """An ``exclude_docs`` file is never built, so it has no reader."""
         root = _repo(
             tmp_path,
@@ -654,7 +686,9 @@ class TestFragments:
         assert "_gen/table.md" not in tree.fragments
         check_docs_frontmatter(root)
 
-    def test_excluded_file_a_page_includes_is_a_fragment(self, tmp_path):
+    def test_excluded_file_a_page_includes_is_a_fragment(
+        self, tmp_path: Path
+    ) -> None:
         root = _repo(
             tmp_path,
             {
@@ -669,7 +703,9 @@ class TestFragments:
             "_gen/table.md": ("a.md",)
         }
 
-    def test_unprefixed_target_resolves_against_docs(self, tmp_path):
+    def test_unprefixed_target_resolves_against_docs(
+        self, tmp_path: Path
+    ) -> None:
         """From a nested host, a target without ``./`` is still docs-relative."""
         root = _repo(
             tmp_path,
@@ -685,7 +721,7 @@ class TestFragments:
 
         assert tree.fragments == {"includes/note.md": ("a/b/page.md",)}
 
-    def test_glob_target_expands(self, tmp_path):
+    def test_glob_target_expands(self, tmp_path: Path) -> None:
         root = _repo(
             tmp_path,
             {
@@ -701,7 +737,9 @@ class TestFragments:
 
         assert set(tree.fragments) == {"includes/one.md", "includes/two.md"}
 
-    def test_fragment_declaring_a_key_is_reported(self, tmp_path):
+    def test_fragment_declaring_a_key_is_reported(
+        self, tmp_path: Path
+    ) -> None:
         root = _repo(
             tmp_path,
             {
@@ -720,7 +758,9 @@ class TestFragments:
         assert "index.md" in failure.detail
 
     @pytest.mark.spec("DF-11-036")
-    def test_fragment_declaring_a_page_type_is_reported(self, tmp_path):
+    def test_fragment_declaring_a_page_type_is_reported(
+        self, tmp_path: Path
+    ) -> None:
         root = _repo(
             tmp_path,
             {
@@ -738,7 +778,9 @@ class TestFragments:
         assert "must not declare page_type" in failure.detail
 
     @pytest.mark.spec("DF-11-026")
-    def test_fragment_declaring_a_subject_is_reported(self, tmp_path):
+    def test_fragment_declaring_a_subject_is_reported(
+        self, tmp_path: Path
+    ) -> None:
         root = _repo(
             tmp_path,
             {
@@ -755,7 +797,7 @@ class TestFragments:
         assert failure.location == "docs/_f.md:3"
         assert "must not declare subject" in failure.detail
 
-    def test_auto_appended_file_is_a_fragment(self, tmp_path):
+    def test_auto_appended_file_is_a_fragment(self, tmp_path: Path) -> None:
         root = _repo(
             tmp_path,
             {"index.md": _READER, "_acronyms/index.md": "*[CVD]: x\n"},
@@ -764,7 +806,9 @@ class TestFragments:
 
         assert "_acronyms/index.md" in classify_docs_tree(root).fragments
 
-    def test_marker_included_file_is_still_a_page(self, tmp_path):
+    def test_marker_included_file_is_still_a_page(
+        self, tmp_path: Path
+    ) -> None:
         """A user story quoted on its traceability page keeps its own URL."""
         root = _repo(
             tmp_path,
@@ -778,7 +822,7 @@ class TestFragments:
 
         assert "story.md" in classify_docs_tree(root).pages
 
-    def test_end_only_include_is_still_whole(self, tmp_path):
+    def test_end_only_include_is_still_whole(self, tmp_path: Path) -> None:
         """Without ``start=`` the include copies from line 1, frontmatter too."""
         root = _repo(
             tmp_path,
@@ -791,7 +835,9 @@ class TestFragments:
 
         assert "_f.md" in classify_docs_tree(root).fragments
 
-    def test_declaring_page_included_whole_is_reported(self, tmp_path):
+    def test_declaring_page_included_whole_is_reported(
+        self, tmp_path: Path
+    ) -> None:
         """Its frontmatter would render into the host (DF-11-004)."""
         root = _repo(
             tmp_path,
@@ -812,8 +858,10 @@ class TestFragments:
 
 
 def test_cli_reports_failures_without_a_traceback(
-    tmp_path, monkeypatch, capsys
-):
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
     root = _repo(tmp_path, {"index.md": "---\ntitle: a: b\n---\n"})
     monkeypatch.setattr(
         page_frontmatter_check, "_find_repo_root", lambda: root
@@ -828,7 +876,11 @@ def test_cli_reports_failures_without_a_traceback(
     assert "docs/index.md:2:9" in err
 
 
-def test_cli_summarizes_a_passing_tree(tmp_path, monkeypatch, capsys):
+def test_cli_summarizes_a_passing_tree(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
     root = _repo(
         tmp_path,
         {"index.md": _READER, "adr/0001-x.md": _RECORD},
@@ -846,7 +898,7 @@ def test_cli_summarizes_a_passing_tree(tmp_path, monkeypatch, capsys):
     )
 
 
-def test_committed_tree_passes():
+def test_committed_tree_passes() -> None:
     """Every committed page declares; nothing is tolerated undeclared."""
     check_docs_frontmatter()
 
@@ -861,7 +913,7 @@ def test_committed_tree_passes():
         "vultron/metadata/file_loading.py",
     ],
 )
-def test_pre_commit_hook_runs_on_every_input(changed):
+def test_pre_commit_hook_runs_on_every_input(changed: str) -> None:
     config = yaml.safe_load(
         (repo_root() / ".pre-commit-config.yaml").read_text(encoding="utf-8")
     )
@@ -878,7 +930,7 @@ def test_pre_commit_hook_runs_on_every_input(changed):
 
 
 @pytest.mark.spec("DF-11-001")
-def test_the_committed_docs_tree_passes():
+def test_the_committed_docs_tree_passes() -> None:
     """The gate CI enforces, independent of whether the hook ran locally."""
     result = check_docs_frontmatter()
 
@@ -896,13 +948,15 @@ _THREAD = "  - title: Go\n    kind: set\n    members:\n      - page: a.md\n     
 
 @pytest.mark.spec("DF-11-013")
 class TestThreadKey:
-    def test_a_start_page_thread_passes(self, tmp_path):
+    def test_a_start_page_thread_passes(self, tmp_path: Path) -> None:
         root = _repo(
             tmp_path, {"start/s.md": _start(_THREAD), "a.md": _READER}
         )
         assert check_docs_frontmatter(root).reader_pages == 2
 
-    def test_a_malformed_thread_is_a_finding_at_its_line(self, tmp_path):
+    def test_a_malformed_thread_is_a_finding_at_its_line(
+        self, tmp_path: Path
+    ) -> None:
         bad = _THREAD.replace("        blurb: b.\n", "")
         root = _repo(tmp_path, {"start/s.md": _start(bad), "a.md": _READER})
         with pytest.raises(MetadataLoadErrors) as exc:
@@ -912,7 +966,9 @@ class TestThreadKey:
         assert str(failure).startswith("docs/start/s.md:7 ")
 
     @pytest.mark.parametrize("rel", ["start/index.md", "topics/x.md"])
-    def test_a_thread_off_a_start_page_is_a_finding(self, tmp_path, rel):
+    def test_a_thread_off_a_start_page_is_a_finding(
+        self, tmp_path: Path, rel: str
+    ) -> None:
         root = _repo(tmp_path, {rel: _start(_THREAD), "a.md": _READER})
         with pytest.raises(MetadataLoadErrors, match="not a start page"):
             check_docs_frontmatter(root)

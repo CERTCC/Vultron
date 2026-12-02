@@ -91,7 +91,10 @@ from vultron.core.models.protocol_pair import (
     INVITE_ACTOR_TO_CASE_REPLY_TYPES,
     AskExpiry,
 )
-from vultron.core.models.use_case_result import HandlerDisposition
+from vultron.core.models.use_case_result import (
+    HandlerDisposition,
+    HandlerResult,
+)
 from vultron.core.states.em import EM
 from vultron.core.states.participant_embargo_consent import (
     EmbargoConsentState,
@@ -129,7 +132,7 @@ def _answer(
     manager_id: str,
     invitee_id: str,
     invite_id: str,
-):
+) -> HandlerResult:
     invite = dl.read(invite_id)
     assert isinstance(invite, as_Invite)
     return route_received(

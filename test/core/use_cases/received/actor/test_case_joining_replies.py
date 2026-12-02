@@ -278,7 +278,9 @@ def joining_case() -> Any:
 
 
 @pytest.mark.spec("CM-11-007")
-def test_stub_invite_reject_closes_and_keeps_the_record(joining_case) -> None:
+def test_stub_invite_reject_closes_and_keeps_the_record(
+    joining_case,
+) -> None:
     """A hard no to joining is ``R → C`` on the record the Invite created.
 
     The record stays (it is the history that the actor was told and
@@ -343,7 +345,9 @@ def test_a_repeated_stub_reject_from_the_closed_invitee_is_skipped(
 
 
 @pytest.mark.spec("CM-23-018", "CM-11-015")
-def test_an_accept_from_the_closed_invitee_is_refused(joining_case) -> None:
+def test_an_accept_from_the_closed_invitee_is_refused(
+    joining_case,
+) -> None:
     """The Reject closed the invitee; its later Accept does not join it.
 
     RM ``CLOSED`` is terminal and a closed sender may act on nothing
@@ -389,7 +393,9 @@ def test_an_accept_from_the_closed_invitee_is_refused(joining_case) -> None:
 
 @pytest.mark.spec("CM-11-009")
 @pytest.mark.parametrize("reply", ["accept", "reject"])
-def test_stub_invite_reply_marks_vendor_aware(joining_case, reply) -> None:
+def test_stub_invite_reply_marks_vendor_aware(
+    joining_case, reply: str
+) -> None:
     """Replying to the stub Invite is evidence the vendor knows of the case."""
     build = {
         "accept": rm_accept_invite_to_case_activity,
@@ -688,7 +694,11 @@ def test_full_case_invite_reply_moves_rm_from_received(
     ids=["behind-the-floor", "unknown-entry", "beyond-the-floor"],
 )
 def test_full_case_invite_reply_position_is_checked_against_the_floor(
-    joining_case, floor: int, reply_at: int, forge_hash: bool, refused: bool
+    joining_case,
+    floor: int,
+    reply_at: int,
+    forge_hash: bool,
+    refused: bool,
 ) -> None:
     """The Invite's position is a floor, not a pin (ADR-0121).
 
@@ -902,7 +912,9 @@ def test_valid_participant_engages_or_defers_with_join_or_ignore(
 
 @pytest.mark.spec("RMB-14-005")
 @pytest.mark.spec("RMB-14-009")
-def test_leave_from_valid_is_recorded_through_deferred(joining_case) -> None:
+def test_leave_from_valid_is_recorded_through_deferred(
+    joining_case,
+) -> None:
     """``V → C`` is not in the RM table, so Leave from VALID passes through D."""
     from vultron.wire.as2.factories import rm_close_case_activity
 

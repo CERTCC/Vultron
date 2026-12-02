@@ -59,7 +59,9 @@ def _builds_a_preview(tree: ast.AST) -> bool:
 
 
 @pytest.mark.spec("AF-01-007")
-def test_no_production_module_outside_the_wire_layer_builds_a_case_preview():
+def test_no_production_module_outside_the_wire_layer_builds_a_case_preview() -> (
+    None
+):
     """A caller hands the factory the case, never a preview it assembled."""
     offenders = sorted(
         path.relative_to(_corpus.REPO_ROOT).as_posix()
@@ -99,7 +101,7 @@ def _hand_spelled_members(tree: ast.AST) -> list[tuple[int, str]]:
 
 
 @pytest.mark.spec("AF-01-008")
-def test_no_factory_spells_an_as2_member_name_by_hand():
+def test_no_factory_spells_an_as2_member_name_by_hand() -> None:
     """Factories take each wire spelling from the inherited field alias."""
     offenders = [
         f"{path.relative_to(_corpus.REPO_ROOT).as_posix()}:{line}: {text!r}"
@@ -113,7 +115,7 @@ def test_no_factory_spells_an_as2_member_name_by_hand():
     )
 
 
-def test_the_camel_case_check_catches_a_hand_spelled_member():
+def test_the_camel_case_check_catches_a_hand_spelled_member() -> None:
     """The AF-01-008 scan is not vacuous: it flags a dict key like ``activeEmbargo``."""
     tree = _corpus.parse_inline(
         'def f():\n    """inReplyTo"""\n    return {"activeEmbargo": 1}\n'

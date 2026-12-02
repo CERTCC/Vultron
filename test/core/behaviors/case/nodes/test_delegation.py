@@ -15,6 +15,7 @@
 
 """Tests for the role-delegation nodes (ADR-0039, CM-33)."""
 
+from typing import Any
 from unittest.mock import MagicMock
 
 import pytest
@@ -54,7 +55,7 @@ CASE_ID = "https://example.org/cases/test-case-delegation"
 
 
 @pytest.fixture
-def dl():
+def dl() -> SqliteDataLayer:
     # These trees execute as ACTOR_ID, so the store under test is ACTOR_ID's
     # own (BT-05-005).  There is no unscoped DataLayer to open (ADR-0073).
     dl = SqliteDataLayer("sqlite:///:memory:", actor_id=ACTOR_ID)
@@ -71,17 +72,17 @@ def dl():
 
 
 @pytest.fixture
-def factory(dl):
+def factory(dl: SqliteDataLayer) -> TriggerActivityAdapter:
     return TriggerActivityAdapter(dl)
 
 
 @pytest.fixture
-def bridge(dl, factory):
+def bridge(dl: SqliteDataLayer, factory: TriggerActivityAdapter) -> BTBridge:
     return BTBridge(datalayer=dl, trigger_activity=factory)
 
 
 @pytest.fixture
-def bridge_with_sync(dl, factory):
+def bridge_with_sync(dl, factory) -> BTBridge:
     """Bridge with a sync_port so ledger commits can fan out (ADR-0119)."""
     return BTBridge(
         datalayer=dl,
@@ -90,7 +91,9 @@ def bridge_with_sync(dl, factory):
     )
 
 
-def _seed_participant(dl, actor_id: str, roles: list[CVDRole]) -> str:
+def _seed_participant(
+    dl: SqliteDataLayer, actor_id: str, roles: list[CVDRole]
+) -> str:
     """Add *actor_id* to the case with *roles*; return the participant id."""
     case = dl.read(CASE_ID)
     participant = make(
@@ -106,7 +109,12 @@ def _seed_participant(dl, actor_id: str, roles: list[CVDRole]) -> str:
     return participant.id_
 
 
-def _answer_node(node_cls, **overrides):
+def _answer_node(
+    node_cls: type[
+        AutoAcceptCaseParticipantRoleNode | EmitRejectCaseParticipantRoleNode
+    ],
+    **overrides: Any,
+) -> AutoAcceptCaseParticipantRoleNode | EmitRejectCaseParticipantRoleNode:
     kwargs = {
         "offer_id": OFFER_ID,
         "case_id": CASE_ID,
@@ -116,7 +124,7 @@ def _answer_node(node_cls, **overrides):
     return node_cls(**kwargs)
 
 
-def _receive_role_offer(dl) -> None:
+def _receive_role_offer(dl: SqliteDataLayer) -> None:
     """Hold the role Offer in *dl* as the target's intake recorded it."""
     archive_received(
         dl,
@@ -148,7 +156,15 @@ ANSWERS = pytest.mark.parametrize(
 class TestAnswerNodeInputs:
     """A missing input or a factory error returns FAILURE, writing nothing."""
 
-    def test_failure_when_no_factory(self, dl, node_cls, semantic_type):
+    def test_failure_when_no_factory(
+        self,
+        dl: SqliteDataLayer,
+        node_cls: type[
+            AutoAcceptCaseParticipantRoleNode
+            | EmitRejectCaseParticipantRoleNode
+        ],
+        semantic_type: str,
+    ) -> None:
         bridge_no_factory = BTBridge(datalayer=dl)
         result = run_tree(
             bridge_no_factory, tree=_answer_node(node_cls), actor_id=ACTOR_ID
@@ -159,8 +175,16 @@ class TestAnswerNodeInputs:
 
     @pytest.mark.parametrize("field", ["case_id", "target_actor_id"])
     def test_failure_when_an_id_is_empty(
-        self, bridge, dl, node_cls, semantic_type, field
-    ):
+        self,
+        bridge: BTBridge,
+        dl: SqliteDataLayer,
+        node_cls: type[
+            AutoAcceptCaseParticipantRoleNode
+            | EmitRejectCaseParticipantRoleNode
+        ],
+        semantic_type: str,
+        field: str,
+    ) -> None:
         result = run_tree(
             bridge,
             tree=_answer_node(node_cls, **{field: ""}),
@@ -170,7 +194,15 @@ class TestAnswerNodeInputs:
         assert result.status == Status.FAILURE
         assert dl.outbox_list() == []
 
-    def test_failure_when_factory_raises(self, dl, node_cls, semantic_type):
+    def test_failure_when_factory_raises(
+        self,
+        dl: SqliteDataLayer,
+        node_cls: type[
+            AutoAcceptCaseParticipantRoleNode
+            | EmitRejectCaseParticipantRoleNode
+        ],
+        semantic_type: str,
+    ) -> None:
         _receive_role_offer(dl)
         mock_factory = MagicMock()
         getattr(mock_factory, semantic_type).side_effect = RuntimeError(
@@ -187,8 +219,15 @@ class TestAnswerNodeInputs:
         assert dl.outbox_list() == []
 
     def test_failure_when_the_case_is_not_held(
-        self, bridge, dl, node_cls, semantic_type
-    ):
+        self,
+        bridge: BTBridge,
+        dl: SqliteDataLayer,
+        node_cls: type[
+            AutoAcceptCaseParticipantRoleNode
+            | EmitRejectCaseParticipantRoleNode
+        ],
+        semantic_type: str,
+    ) -> None:
         """An Accept that fails here lets the Selector answer with the Reject."""
         result = run_tree(
             bridge,
@@ -204,8 +243,13 @@ class TestAnswerNodeInputs:
     @pytest.mark.spec("DL-06-004")
     @pytest.mark.spec("ARCH-15-001")
     def test_an_offer_not_held_is_an_internal_error_not_a_rebuild(
-        self, node_cls, semantic_type
-    ):
+        self,
+        node_cls: type[
+            AutoAcceptCaseParticipantRoleNode
+            | EmitRejectCaseParticipantRoleNode
+        ],
+        semantic_type: str,
+    ) -> None:
         """Nothing to embed: the node escapes, so no arm answers instead."""
         dl = _participant_store(receive_offer=False)
         bridge = BTBridge(
@@ -218,7 +262,14 @@ class TestAnswerNodeInputs:
 
         assert result.internal_error
         assert dl.outbox_list() == []
-        assert list(dl.list_objects(semantic_type.split("_")[0].title())) == []
+        assert (
+            list(
+                dl.list_objects(
+                    semantic_type.split("_", maxsplit=1)[0].title()
+                )
+            )
+            == []
+        )
 
 
 def _participant_store(*, receive_offer: bool = True) -> SqliteDataLayer:
@@ -246,8 +297,13 @@ class TestAnswerGoesToTheCaseManager:
     @pytest.mark.spec("CM-33-015")
     @pytest.mark.spec("PCR-08-001")
     def test_the_answer_is_addressed_to_the_case_manager_only(
-        self, node_cls, semantic_type
-    ):
+        self,
+        node_cls: type[
+            AutoAcceptCaseParticipantRoleNode
+            | EmitRejectCaseParticipantRoleNode
+        ],
+        semantic_type: str,
+    ) -> None:
         dl = _participant_store()
         bridge = BTBridge(
             datalayer=dl, trigger_activity=TriggerActivityAdapter(dl)
@@ -263,8 +319,15 @@ class TestAnswerGoesToTheCaseManager:
 
     @pytest.mark.spec("PCR-08-011")
     def test_failure_when_the_case_names_no_case_manager(
-        self, bridge, dl, node_cls, semantic_type
-    ):
+        self,
+        bridge: BTBridge,
+        dl: SqliteDataLayer,
+        node_cls: type[
+            AutoAcceptCaseParticipantRoleNode
+            | EmitRejectCaseParticipantRoleNode
+        ],
+        semantic_type: str,
+    ) -> None:
         """No CASE_MANAGER resolves: nothing is sent, so the Selector fails."""
         _seed_participant(dl, ACTOR_ID, [CVDRole.REPORTER])
         _receive_role_offer(dl)
@@ -277,7 +340,14 @@ class TestAnswerGoesToTheCaseManager:
         assert dl.outbox_list() == []
 
     @pytest.mark.spec("OX-06-002")
-    def test_a_retry_sends_the_same_answer_once(self, node_cls, semantic_type):
+    def test_a_retry_sends_the_same_answer_once(
+        self,
+        node_cls: type[
+            AutoAcceptCaseParticipantRoleNode
+            | EmitRejectCaseParticipantRoleNode
+        ],
+        semantic_type: str,
+    ) -> None:
         """The answer's id derives from the Offer, so a retry rebuilds it."""
         dl = _participant_store()
         bridge = BTBridge(
@@ -295,8 +365,11 @@ class TestAnswerGoesToTheCaseManager:
 @ANSWERS
 @pytest.mark.spec("CLP-09-001")
 def test_an_ordinary_participant_answers_with_no_ledger_entry(
-    node_cls, semantic_type
-):
+    node_cls: type[
+        AutoAcceptCaseParticipantRoleNode | EmitRejectCaseParticipantRoleNode
+    ],
+    semantic_type: str,
+) -> None:
     """The offered actor is usually not the CASE_MANAGER (#4588 probe).
 
     The case is managed by MANAGER_ID; ACTOR_ID, an ordinary participant,
@@ -321,7 +394,7 @@ class TestIsRoleOfferTargetNode:
     """Only the target answers a role Offer (CM-33-004, BT-17-008)."""
 
     @pytest.mark.spec("CM-33-004")
-    def test_succeeds_for_the_target(self, bridge):
+    def test_succeeds_for_the_target(self, bridge: BTBridge) -> None:
         result = run_tree(
             bridge,
             tree=IsRoleOfferTargetNode(target_actor_id=ACTOR_ID),
@@ -331,7 +404,7 @@ class TestIsRoleOfferTargetNode:
         assert result.status == Status.SUCCESS
 
     @pytest.mark.spec("CM-33-004")
-    def test_fails_for_any_other_actor(self, bridge):
+    def test_fails_for_any_other_actor(self, bridge: BTBridge) -> None:
         node = IsRoleOfferTargetNode(target_actor_id=VENDOR_ID)
 
         result = run_tree(bridge, tree=node, actor_id=ACTOR_ID)
@@ -356,7 +429,9 @@ class TestForwardRoleOfferToTargetNode:
     @pytest.mark.spec("CM-33-008")
     @pytest.mark.spec("CM-24-005")
     @pytest.mark.spec("CM-24-020")
-    def test_forward_names_the_recorded_offer_and_its_owner(self, bridge, dl):
+    def test_forward_names_the_recorded_offer_and_its_owner(
+        self, bridge: BTBridge, dl: SqliteDataLayer
+    ) -> None:
         result = run_tree(bridge, tree=_forward_node(), actor_id=ACTOR_ID)
 
         assert result.status == Status.SUCCESS, result
@@ -370,7 +445,9 @@ class TestForwardRoleOfferToTargetNode:
 
     @pytest.mark.spec("CM-24-021")
     @pytest.mark.spec("CM-33-017")
-    def test_an_owner_holding_the_role_is_credited_to_no_one(self, bridge, dl):
+    def test_an_owner_holding_the_role_is_credited_to_no_one(
+        self, bridge: BTBridge, dl: SqliteDataLayer
+    ) -> None:
         """The Owner is the CASE_MANAGER: its forward credits no one, but
         still names the recorded Offer, which answers resolve through."""
         result = run_tree(
@@ -385,7 +462,9 @@ class TestForwardRoleOfferToTargetNode:
         assert forward.in_reply_to == OFFER_ID
 
     @pytest.mark.spec("OX-06-002")
-    def test_a_retry_queues_the_same_forward_once(self, bridge, dl):
+    def test_a_retry_queues_the_same_forward_once(
+        self, bridge: BTBridge, dl: SqliteDataLayer
+    ) -> None:
         run_tree(bridge, tree=_forward_node(), actor_id=ACTOR_ID)
         first = dl.outbox_list()
         run_tree(bridge, tree=_forward_node(), actor_id=ACTOR_ID)
@@ -393,7 +472,7 @@ class TestForwardRoleOfferToTargetNode:
         assert len(first) == 1
         assert dl.outbox_list() == first
 
-    def test_failure_when_no_factory(self, dl):
+    def test_failure_when_no_factory(self, dl: SqliteDataLayer) -> None:
         result = run_tree(
             BTBridge(datalayer=dl), tree=_forward_node(), actor_id=ACTOR_ID
         )
@@ -402,7 +481,9 @@ class TestForwardRoleOfferToTargetNode:
         assert dl.outbox_list() == []
 
     @pytest.mark.spec("ARCH-15-001")
-    def test_a_factory_fault_is_an_internal_error(self, dl):
+    def test_a_factory_fault_is_an_internal_error(
+        self, dl: SqliteDataLayer
+    ) -> None:
         """It runs after the commit: a fault is ours, never a refusal."""
         mock_factory = MagicMock()
         mock_factory.offer_case_participant_role.side_effect = RuntimeError(
@@ -424,7 +505,9 @@ class TestGrantCaseParticipantRoleNode:
     """The CASE_MANAGER grants the role on its own copy at commit (CM-02-016)."""
 
     @pytest.mark.spec("CM-02-016")
-    def test_grants_role_on_own_copy(self, bridge, dl):
+    def test_grants_role_on_own_copy(
+        self, bridge: BTBridge, dl: SqliteDataLayer
+    ) -> None:
         participant_id = _seed_participant(dl, ACTOR_ID, [CVDRole.VENDOR])
         node = GrantCaseParticipantRoleNode(
             case_id=CASE_ID,
@@ -439,7 +522,9 @@ class TestGrantCaseParticipantRoleNode:
         assert granted.has_role(CVDRole.VENDOR)  # pre-existing role kept
 
     @pytest.mark.spec("CM-02-016")
-    def test_missing_participant_is_non_fatal(self, bridge, dl):
+    def test_missing_participant_is_non_fatal(
+        self, bridge: BTBridge, dl: SqliteDataLayer
+    ) -> None:
         """No participant for the target: SUCCESS, nothing written."""
         node = GrantCaseParticipantRoleNode(
             case_id=CASE_ID,

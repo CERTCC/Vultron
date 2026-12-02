@@ -7,8 +7,9 @@ a refusal is reported with the chosen route's own reason, and intake archives
 the Create whatever the verdict (CLP-10-018).
 """
 
+from collections.abc import Callable, Sequence
 from datetime import UTC, datetime
-from typing import cast
+from typing import Any, cast
 
 import pytest
 from py_trees.common import Status
@@ -26,7 +27,7 @@ from test.support.inbox_replay import (
     ledger_announce_event,
 )
 from test.support.objects import authored_at, make
-from test.support.received import received_event
+from test.support.received import MakePayload, received_event
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.core.behaviors.bridge import BTBridge, BTExecutionResult
 from vultron.core.behaviors.case.create_case_received_tree import (
@@ -36,6 +37,7 @@ from vultron.core.behaviors.case.nodes import (
     replica_bootstrap as _replica_bootstrap,
 )
 from vultron.core.behaviors.case.nodes.replica_bootstrap import (
+    BootstrapRoute,
     ClassifyBootstrapRouteNode,
 )
 from vultron.core.behaviors.case.received_run import find_node, node_failed
@@ -80,7 +82,7 @@ _REPORT_ID = "https://example.org/reports/tree-test"
 
 
 @pytest.fixture
-def make_payload():
+def make_payload() -> MakePayload:
     """Extract the received event from an AS2 activity."""
     return received_event
 
@@ -108,7 +110,12 @@ def _case(manager: str = _CREATOR) -> as_VulnerabilityCase:
     )
 
 
-def _run(dl, make_payload, sender: str, case: as_VulnerabilityCase):
+def _run(
+    dl: SqliteDataLayer,
+    make_payload: Callable[..., Any],
+    sender: str,
+    case: as_VulnerabilityCase,
+) -> tuple[Sequence, BTExecutionResult, BootstrapRoute, as_Create]:
     activity = create_case_activity(
         case, actor=sender, to=[_RECEIVER], at=authored_at()
     )
@@ -134,7 +141,9 @@ def _link(creator: str | None = _CREATOR) -> VultronReportCaseLink:
 
 
 @pytest.mark.spec("PCR-02-005")
-def test_pending_link_selects_the_trusted_route(dl, make_payload):
+def test_pending_link_selects_the_trusted_route(
+    dl: SqliteDataLayer, make_payload: Callable[..., Any]
+) -> None:
     """The trusted route seeds the replica from the ``Create``'s copy."""
     link = _link()
     dl.save(link)
@@ -152,8 +161,8 @@ def test_pending_link_selects_the_trusted_route(dl, make_payload):
 
 @pytest.mark.spec("SYNC-15-023")
 def test_seeding_from_a_create_clears_the_genesis_reject_record(
-    dl, make_payload
-):
+    dl: SqliteDataLayer, make_payload: Callable[..., Any]
+) -> None:
     """The Create seed ends the wait, so its genesis Reject record goes."""
     dl.save(_link())
     record_genesis_reject(dl, _CASE_ID, datetime(2026, 1, 1, tzinfo=UTC))
@@ -167,8 +176,10 @@ def test_seeding_from_a_create_clears_the_genesis_reject_record(
 
 @pytest.mark.spec("SYNC-15-023")
 def test_a_failed_record_delete_leaves_the_case_unseeded(
-    dl, make_payload, monkeypatch
-):
+    dl: SqliteDataLayer,
+    make_payload: Callable[..., Any],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """The seed and the delete commit together (ADR-0146): a failed delete
     leaves no replica, so a redelivered Create seeds it and deletes then."""
     dl.save(_link())
@@ -189,8 +200,8 @@ def test_a_failed_record_delete_leaves_the_case_unseeded(
 
 @pytest.mark.spec("CBT-01-005")
 def test_a_sender_id_differing_by_a_trailing_slash_is_the_anchored_creator(
-    dl, make_payload
-):
+    dl: SqliteDataLayer, make_payload: Callable[..., Any]
+) -> None:
     """The guard and the route compare actor ids the same way, so the one
     actor written two ways takes the trusted route (#4522)."""
     dl.save(_link())
@@ -203,8 +214,8 @@ def test_a_sender_id_differing_by_a_trailing_slash_is_the_anchored_creator(
 
 
 def test_route_is_chosen_before_the_trusted_write_changes_the_answer(
-    dl, make_payload
-):
+    dl: SqliteDataLayer, make_payload: Callable[..., Any]
+) -> None:
     """Binding the link makes a re-derived route read ``redelivery``."""
     dl.save(_link())
 
@@ -213,7 +224,9 @@ def test_route_is_chosen_before_the_trusted_write_changes_the_answer(
     assert route.name == "trusted"
 
 
-def test_bound_link_selects_redelivery_and_writes_nothing(dl, make_payload):
+def test_bound_link_selects_redelivery_and_writes_nothing(
+    dl: SqliteDataLayer, make_payload: Callable[..., Any]
+) -> None:
     dl.save(
         VultronReportCaseLink(
             report_id=_REPORT_ID, case_id=_CASE_ID, case_creator_id=_CREATOR
@@ -232,8 +245,8 @@ def test_bound_link_selects_redelivery_and_writes_nothing(dl, make_payload):
 @pytest.mark.spec("CBT-01-017")
 @pytest.mark.spec("HP-01-008")
 def test_no_anchor_is_refused_though_the_snapshot_names_the_sender_manager(
-    dl, make_payload
-):
+    dl: SqliteDataLayer, make_payload: Callable[..., Any]
+) -> None:
     """#4472: the sender's own roster is not an anchor, so nothing is stored.
 
     The composed sender guard refuses it before any route is chosen.
@@ -249,8 +262,8 @@ def test_no_anchor_is_refused_though_the_snapshot_names_the_sender_manager(
 
 @pytest.mark.spec("CBT-01-011")
 def test_a_link_bound_to_another_case_does_not_vouch_for_this_one(
-    dl, make_payload
-):
+    dl: SqliteDataLayer, make_payload: Callable[..., Any]
+) -> None:
     """A creator anchored for one case is not trusted to bootstrap another."""
     dl.save(
         VultronReportCaseLink(
@@ -268,7 +281,9 @@ def test_a_link_bound_to_another_case_does_not_vouch_for_this_one(
     assert dl.read(_CASE_ID) is None
 
 
-def test_refusal_carries_the_chosen_routes_reason(dl, make_payload):
+def test_refusal_carries_the_chosen_routes_reason(
+    dl: SqliteDataLayer, make_payload: Callable[..., Any]
+) -> None:
     """A trusted-route refusal is that route's, not a later arm's gate."""
     dl.save(_link())
     unheld = f"{_CASE_ID}/embargo_events/unheld"
@@ -289,7 +304,9 @@ def test_refusal_carries_the_chosen_routes_reason(dl, make_payload):
 
 
 @pytest.mark.spec("CBT-01-011")
-def test_unanchored_refusal_names_the_untrusted_sender(dl, make_payload):
+def test_unanchored_refusal_names_the_untrusted_sender(
+    dl: SqliteDataLayer, make_payload: Callable[..., Any]
+) -> None:
     tree, result, route, _ = _run(dl, make_payload, _IMPOSTER, _case())
 
     assert result.status == Status.FAILURE
@@ -300,7 +317,9 @@ def test_unanchored_refusal_names_the_untrusted_sender(dl, make_payload):
     assert dl.read(_CASE_ID) is None
 
 
-def test_a_create_refused_at_a_door_records_nothing(dl, make_payload):
+def test_a_create_refused_at_a_door_records_nothing(
+    dl: SqliteDataLayer, make_payload: Callable[..., Any]
+) -> None:
     """A door refuses before intake, so no copy of the Create is held; the
     outcome stage leaves its receipt stub after the tree (CLP-10-018)."""
     _, result, _, activity = _run(dl, make_payload, _IMPOSTER, _case())
@@ -309,7 +328,9 @@ def test_a_create_refused_at_a_door_records_nothing(dl, make_payload):
     assert dl.read(ReceivedActivityRecord.build_id(activity.id_)) is None
 
 
-def test_bare_participant_refusal_leaves_the_link_unbound(dl, make_payload):
+def test_bare_participant_refusal_leaves_the_link_unbound(
+    dl: SqliteDataLayer, make_payload: Callable[..., Any]
+) -> None:
     """CBT-01-007: a bare-URI participant is refused before anything is written."""
     link = _link()
     dl.save(link)
@@ -484,7 +505,7 @@ def _introductions(owner_dl: SqliteDataLayer) -> list[as_Create]:
 @pytest.mark.spec("CBT-01-007")
 @pytest.mark.spec("AKM-02-004")
 @pytest.mark.spec("CBT-01-019")
-def test_report_receiver_introduces_the_case_manager_to_the_reporter():
+def test_report_receiver_introduces_the_case_manager_to_the_reporter() -> None:
     """The owner sends the reporter the whole case, naming the CASE_MANAGER."""
     owner_dl, status = _run_at_owner(
         _owned_case(extra=(_participant(_REPORTER, CVDRole.REPORTER),))
@@ -515,7 +536,7 @@ def test_report_receiver_introduces_the_case_manager_to_the_reporter():
 
 @pytest.mark.spec("CBT-01-001")
 @pytest.mark.spec("CLP-10-021")
-def test_an_owner_configured_with_a_trailing_slash_still_introduces():
+def test_an_owner_configured_with_a_trailing_slash_still_introduces() -> None:
     """The owner test compares the case's canonical owner with the executing
     actor's configured id, whose type does not exclude a trailing slash, so
     it compares them as one actor (#5901)."""
@@ -536,7 +557,7 @@ def test_an_owner_configured_with_a_trailing_slash_still_introduces():
 
 @pytest.mark.spec("CM-10-004")
 @pytest.mark.spec("CBT-01-001")
-def test_bootstrap_addressees_withhold_an_inert_finder():
+def test_bootstrap_addressees_withhold_an_inert_finder() -> None:
     """Under an active embargo only a signatory reporter is introduced.
 
     The introduction is case content, so its REPORTER/FINDER addressees come
@@ -586,7 +607,7 @@ def test_bootstrap_addressees_withhold_an_inert_finder():
 
 
 @pytest.mark.spec("CBT-02-001")
-def test_receiver_that_is_the_case_manager_sends_no_second_create():
+def test_receiver_that_is_the_case_manager_sends_no_second_create() -> None:
     """A receiver holding CASE_MANAGER is not introducing anyone (AC-4)."""
     owner_dl, status = _run_at_owner(
         _owned_case(
@@ -601,7 +622,9 @@ def test_receiver_that_is_the_case_manager_sends_no_second_create():
     assert owner_dl.outbox_list() == []
 
 
-def test_reporter_receiving_the_introduction_relays_nothing(dl, make_payload):
+def test_reporter_receiving_the_introduction_relays_nothing(
+    dl: SqliteDataLayer, make_payload: Callable[..., Any]
+) -> None:
     """The reporter is not the case owner, so it introduces no one."""
     from vultron.adapters.driven.trigger_activity_adapter import (
         TriggerActivityAdapter,
@@ -636,7 +659,7 @@ def test_reporter_receiving_the_introduction_relays_nothing(dl, make_payload):
     assert bound.case_manager_id == _CREATOR
 
 
-def test_owner_without_an_active_reporter_sends_nothing():
+def test_owner_without_an_active_reporter_sends_nothing() -> None:
     """No reporter on the roster: nothing to introduce, nothing queued."""
     owner_dl, status = _run_at_owner(_owned_case())
 
@@ -644,7 +667,7 @@ def test_owner_without_an_active_reporter_sends_nothing():
     assert _introductions(owner_dl) == []
 
 
-def test_owner_introduces_the_reporter_once():
+def test_owner_introduces_the_reporter_once() -> None:
     """A second trusted bootstrap of the same case sends no second Create."""
     case = _owned_case(extra=(_participant(_REPORTER, CVDRole.REPORTER),))
     owner_dl, status = _run_at_owner(case)
@@ -660,7 +683,9 @@ def test_owner_introduces_the_reporter_once():
 
 
 @pytest.mark.spec("CBT-01-001")
-def test_redelivery_retries_an_introduction_that_failed_to_queue(monkeypatch):
+def test_redelivery_retries_an_introduction_that_failed_to_queue(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """A first delivery that stored but could not queue the introduction.
 
     The CASE_MANAGER's redelivery of its Create takes the redelivery route,
@@ -691,8 +716,8 @@ def test_redelivery_retries_an_introduction_that_failed_to_queue(monkeypatch):
 @pytest.mark.spec("CBT-01-005")
 @pytest.mark.spec("CBT-05-002")
 def test_bootstrap_not_naming_the_submitted_report_is_refused(
-    dl, make_payload
-):
+    dl: SqliteDataLayer, make_payload: Callable[..., Any]
+) -> None:
     """The right sender is not enough: the case must name the report."""
     link = _link()
     dl.save(link)
@@ -713,7 +738,9 @@ def test_bootstrap_not_naming_the_submitted_report_is_refused(
 
 @pytest.mark.spec("CBT-01-005")
 @pytest.mark.spec("CBT-01-006")
-def test_the_link_for_the_named_report_is_bound(dl, make_payload):
+def test_the_link_for_the_named_report_is_bound(
+    dl: SqliteDataLayer, make_payload: Callable[..., Any]
+) -> None:
     """Two reports sent to one actor: the case binds its own report's link."""
     other = VultronReportCaseLink(
         report_id="https://example.org/reports/first",
@@ -736,8 +763,8 @@ def test_the_link_for_the_named_report_is_bound(dl, make_payload):
 @pytest.mark.spec("CBT-02-001")
 @pytest.mark.spec("CM-02-010")
 def test_reporter_trusts_a_receiver_that_is_its_own_case_manager(
-    dl, make_payload
-):
+    dl: SqliteDataLayer, make_payload: Callable[..., Any]
+) -> None:
     """Owner and CASE_MANAGER are one actor: its Create is the only one.
 
     The reporter accepts it on the trusted route, records the receiver as
@@ -811,7 +838,7 @@ def _hold_pre_genesis_entries(
 @pytest.mark.spec("SYNC-15-005")
 @pytest.mark.spec("SYNC-14-009")
 @pytest.mark.spec("CBT-01-001")
-def test_report_receiver_drains_the_held_entries_and_introduces():
+def test_report_receiver_drains_the_held_entries_and_introduces() -> None:
     """The trusted seed at the report receiver drains, then introduces.
 
     The CASE_MANAGER's fan-out may reach the owner before its Create.  The
@@ -834,7 +861,7 @@ def test_report_receiver_drains_the_held_entries_and_introduces():
 
 
 @pytest.mark.spec("SYNC-14-009")
-def test_held_entries_without_a_replay_port_are_a_wiring_fault():
+def test_held_entries_without_a_replay_port_are_a_wiring_fault() -> None:
     """A missing port fails the tree, never applies inline; the seed stays."""
     case = _owned_case(extra=(_participant(_REPORTER, CVDRole.REPORTER),))
     owner_dl = _owner_store()
@@ -851,7 +878,7 @@ def test_held_entries_without_a_replay_port_are_a_wiring_fault():
 
 @pytest.mark.spec("SYNC-15-005")
 @pytest.mark.spec("CBT-01-006")
-def test_redelivery_drains_entries_the_first_delivery_left_held():
+def test_redelivery_drains_entries_the_first_delivery_left_held() -> None:
     """A redelivered Create drains what a failed first drain left held.
 
     The first delivery seeds the case and binds the link, then fails its
@@ -878,7 +905,9 @@ def test_redelivery_drains_entries_the_first_delivery_left_held():
 
 
 @pytest.mark.spec("SYNC-15-005")
-def test_a_failed_introduction_still_drains_the_held_entries(monkeypatch):
+def test_a_failed_introduction_still_drains_the_held_entries(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """The drain does not wait on the introduction to the reporter.
 
     With the outbox down the introduction cannot be queued and the tree

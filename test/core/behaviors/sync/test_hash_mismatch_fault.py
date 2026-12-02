@@ -165,7 +165,7 @@ def _tampered_announce(dl: SqliteDataLayer) -> AddLogEntryReceivedEvent:
 @pytest.mark.spec("SYNC-03-007")
 @pytest.mark.spec("ASK-07-004")
 def test_a_hash_refusal_queues_a_fault_to_the_case_manager_only(
-    caplog,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
     """The replica refuses the entry and tells the CASE_MANAGER, and no one else.
 
@@ -417,7 +417,7 @@ def _drop_own_copy(dl: SqliteDataLayer, entry: CaseLedgerEntry) -> None:
     ids=["intact", "not-intact", "no-stored-copy"],
 )
 def test_hash_mismatch_fault_from_an_active_participant_is_logged_at_error(
-    caplog,
+    caplog: pytest.LogCaptureFixture,
     damage: Callable[[SqliteDataLayer, CaseLedgerEntry], None] | None,
     expected: OwnCopyCheck,
     says: str,
@@ -441,7 +441,9 @@ def test_hash_mismatch_fault_from_an_active_participant_is_logged_at_error(
 
 
 @pytest.mark.spec("SYNC-03-010")
-def test_a_strangers_hash_mismatch_fault_runs_no_self_check(caplog) -> None:
+def test_a_strangers_hash_mismatch_fault_runs_no_self_check(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     """The sender rule stops the fault before the CASE_MANAGER reports it."""
     dl, _, announce_id = _manager()
 
@@ -453,7 +455,9 @@ def test_a_strangers_hash_mismatch_fault_runs_no_self_check(caplog) -> None:
 
 @pytest.mark.spec("SYNC-03-008")
 @pytest.mark.spec("HP-01-005")
-def test_a_hash_mismatch_fault_at_a_participant_is_refused(caplog) -> None:
+def test_a_hash_mismatch_fault_at_a_participant_is_refused(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     """Only the case's CASE_MANAGER reports the fault; a participant that
     receives one, even from the CASE_MANAGER, changes nothing and refuses
     it at the CASE_MANAGER gate."""
@@ -471,7 +475,9 @@ def test_a_hash_mismatch_fault_at_a_participant_is_refused(caplog) -> None:
 
 
 @pytest.mark.spec("SYNC-03-008")
-def test_a_hash_mismatch_fault_naming_no_announce_is_refused(caplog) -> None:
+def test_a_hash_mismatch_fault_naming_no_announce_is_refused(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     """A fault with no ``inReplyTo`` names no case: the tree's miss guard
     refuses it (BT-25-010), with no report and no self-check."""
     dl, _, _ = _manager()

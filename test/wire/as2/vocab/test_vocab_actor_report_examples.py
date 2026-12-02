@@ -33,15 +33,15 @@ from vultron.wire.as2.vocab.objects.vulnerability_report import (
 
 
 class TestVocabActorExamples(unittest.TestCase):
-    def test_finder(self):
+    def test_finder(self) -> None:
         finder = examples.finder()
         assert isinstance(finder, as_Actor)
 
-    def test_vendor(self):
+    def test_vendor(self) -> None:
         vendor = examples.vendor()
         assert isinstance(vendor, as_Actor)
 
-    def test_coordinator(self):
+    def test_coordinator(self) -> None:
         coordinator = examples.coordinator()
         assert isinstance(coordinator, as_Actor)
 
@@ -52,14 +52,14 @@ class TestVocabActorExamples(unittest.TestCase):
 
 
 class TestVocabReportExamples(unittest.TestCase):
-    def test_report(self):
+    def test_report(self) -> None:
         report = examples.gen_report()
         assert isinstance(report, as_VulnerabilityReport)
 
         json = report.model_dump_json(exclude_none=True, by_alias=True)
         assert isinstance(json, str)
 
-    def test_create_report(self):
+    def test_create_report(self) -> None:
         create_report = examples.create_report()
         assert isinstance(create_report, as_Activity)
         finder = examples.finder()
@@ -70,7 +70,7 @@ class TestVocabReportExamples(unittest.TestCase):
         assert create_report.actor == finder.id_
         assert create_report.object_ == report
 
-    def test_submit_report(self):
+    def test_submit_report(self) -> None:
         submit_report = examples.submit_report()
         assert isinstance(submit_report, as_Activity)
         finder = examples.finder()
@@ -81,7 +81,7 @@ class TestVocabReportExamples(unittest.TestCase):
         assert submit_report.actor == finder.id_
         assert submit_report.object_ == report
 
-    def test_read_report(self):
+    def test_read_report(self) -> None:
         read_report = examples.read_report()
         assert isinstance(read_report, as_Activity)
         vendor = examples.vendor()
@@ -94,7 +94,7 @@ class TestVocabReportExamples(unittest.TestCase):
         offer_obj = cast(as_Offer, read_report.object_)
         assert offer_obj.object_ == report
 
-    def test_validate_report(self):
+    def test_validate_report(self) -> None:
         activity = examples.validate_report(verbose=True)
         assert isinstance(activity, as_Activity)
         vendor = examples.vendor()
@@ -112,7 +112,7 @@ class TestVocabReportExamples(unittest.TestCase):
         report_ = cast(as_VulnerabilityReport, offer.object_)
         assert report == report_
 
-    def test_invalidate_report(self):
+    def test_invalidate_report(self) -> None:
         activity = examples.invalidate_report(verbose=True)
         assert isinstance(activity, as_Activity)
         vendor = examples.vendor()
@@ -130,7 +130,7 @@ class TestVocabReportExamples(unittest.TestCase):
         report_ = cast(as_VulnerabilityReport, offer.object_)
         assert report == report_
 
-    def test_close_report(self):
+    def test_close_report(self) -> None:
         activity = examples.close_report(verbose=True)
         assert isinstance(activity, as_Activity)
         vendor = examples.vendor()

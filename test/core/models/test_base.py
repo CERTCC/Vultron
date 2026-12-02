@@ -1,5 +1,7 @@
 """Tests for CoreObject base class and domain model inheritance."""
 
+from typing import Any
+
 import pytest
 from pydantic import ValidationError
 
@@ -62,7 +64,7 @@ REQUIRED_KWARGS: dict[type, dict] = {
 }
 
 
-def make_instance(cls, **extra):
+def make_instance(cls, **extra: Any):
     """Create a domain object instance with minimum required fields plus any extras."""
     kwargs = dict(REQUIRED_KWARGS.get(cls, {}))
     kwargs.update(extra)
@@ -70,18 +72,18 @@ def make_instance(cls, **extra):
 
 
 @pytest.mark.parametrize("cls", DOMAIN_OBJECT_CLASSES)
-def test_inherits_from_core_object(cls):
+def test_inherits_from_core_object(cls) -> None:
     assert issubclass(cls, CoreObject)
 
 
 @pytest.mark.parametrize("cls", DOMAIN_OBJECT_CLASSES)
-def test_has_as_id(cls):
+def test_has_as_id(cls) -> None:
     obj = make_instance(cls)
     assert obj.id_.startswith("urn:uuid:")
 
 
 @pytest.mark.parametrize("cls", DOMAIN_OBJECT_CLASSES)
-def test_has_as_type(cls):
+def test_has_as_type(cls) -> None:
     obj = make_instance(cls)
     assert obj.type_
 
@@ -95,7 +97,7 @@ DERIVES_ITS_OWN_NAME = frozenset({CaseStatus, EmbargoEvent})
 
 
 @pytest.mark.parametrize("cls", DOMAIN_OBJECT_CLASSES)
-def test_has_name_field(cls):
+def test_has_name_field(cls) -> None:
     obj = make_instance(cls)
     if cls in DERIVES_ITS_OWN_NAME:
         assert obj.name, f"{cls.__name__} should derive a display name"
@@ -105,7 +107,7 @@ def test_has_name_field(cls):
     assert named.name == "test", "an explicit name must always win"
 
 
-def test_vultron_participant_status_context_required():
+def test_vultron_participant_status_context_required() -> None:
     with pytest.raises(ValidationError):
         make(ParticipantStatus)
     ps = make(ParticipantStatus, context="urn:uuid:case-123")
@@ -115,7 +117,7 @@ def test_vultron_participant_status_context_required():
     assert ps.context == "urn:uuid:case-123"
 
 
-def test_vultron_activity_as_type_required():
+def test_vultron_activity_as_type_required() -> None:
     with pytest.raises(ValidationError):
         make(
             VultronActivity,  # pyright: ignore[reportCallIssue]
@@ -127,13 +129,13 @@ def test_vultron_activity_as_type_required():
     assert act.type_ == "Offer"
 
 
-def test_domain_object_as_id_unique():
+def test_domain_object_as_id_unique() -> None:
     a = make(VulnerabilityReport)
     b = make(VulnerabilityReport)
     assert a.id_ != b.id_
 
 
-def test_domain_object_expected_as_types():
+def test_domain_object_expected_as_types() -> None:
     assert make(VulnerabilityReport).type_ == "VulnerabilityReport"
     assert (
         make(VulnerabilityCase, attributed_to=CASE_OWNER_ID).type_
@@ -163,14 +165,14 @@ def test_domain_object_expected_as_types():
     assert make(VultronCreateCaseActivity, actor=_test_actor).type_ == "Create"
 
 
-def test_vultron_note_content_required():
+def test_vultron_note_content_required() -> None:
     with pytest.raises(ValidationError):  # ruff-baseline #3353
         make(VultronNote)
     note = make(VultronNote, content="test content")
     assert note.content == "test content"
 
 
-def test_vultron_participant_required_fields():
+def test_vultron_participant_required_fields() -> None:
     """CaseParticipant has no required fields (migrated to CoreObject).
 
     Both context and attributed_to are optional; when attributed_to is
@@ -189,7 +191,7 @@ def test_vultron_participant_required_fields():
     assert p.name == "urn:uuid:actor-456"
 
 
-def test_vultron_case_status_required_fields():
+def test_vultron_case_status_required_fields() -> None:
     with pytest.raises(ValidationError):  # ruff-baseline #3353
         make(CaseStatus)
     # attributed_to is optional; context alone is sufficient
@@ -205,7 +207,7 @@ def test_vultron_case_status_required_fields():
     assert cs.attributed_to == "urn:uuid:actor-456"
 
 
-def test_vultron_embargo_event_required_fields():
+def test_vultron_embargo_event_required_fields() -> None:
     # context is required; omitting it must raise
     with pytest.raises(ValidationError):  # ruff-baseline #3353
         make(EmbargoEvent, end_time=_FUTURE_DT)
@@ -219,7 +221,7 @@ def test_vultron_embargo_event_required_fields():
     assert em.end_time == _FUTURE_DT
 
 
-def test_vultron_case_init_case_statuses():
+def test_vultron_case_init_case_statuses() -> None:
     case_with_actor = make(
         VulnerabilityCase, attributed_to="urn:uuid:actor-123"
     )
@@ -250,7 +252,7 @@ def test_vultron_case_init_case_statuses():
     )
 
 
-def test_vultron_case_rewrites_status_context_to_case_id():
+def test_vultron_case_rewrites_status_context_to_case_id() -> None:
     """An inline status belongs to the case holding it (``set_cs_context``)."""
     case = make(
         VulnerabilityCase,

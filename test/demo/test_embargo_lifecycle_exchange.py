@@ -18,10 +18,11 @@ pin the call shapes and the causal order instead of a running stack: who
 proposes, who polls for which Invite, who answers last, and what is read where.
 """
 
+from collections.abc import Callable, Iterator
 from contextlib import ExitStack
 from datetime import UTC, datetime, timedelta
 from typing import cast
-from unittest.mock import MagicMock, create_autospec, patch
+from unittest.mock import AsyncMock, MagicMock, create_autospec, patch
 
 import pytest
 
@@ -53,8 +54,8 @@ def _session(name: str, log: list[str]) -> MagicMock:
     proposal = MagicMock()
     proposal.activity.object_ = EMBARGO_ID
 
-    def propose(verb: str):
-        def _propose(**_):
+    def propose(verb: str) -> Callable[..., MagicMock]:
+        def _propose(**_: object) -> MagicMock:
             log.append(f"{name}:{verb}")
             return proposal
 
@@ -79,7 +80,7 @@ def case() -> MagicMock:
 
 
 @pytest.fixture
-def polls():
+def polls() -> Iterator[tuple[dict[str, MagicMock | AsyncMock], list[str]]]:
     """Patch every poll the helpers make and log it in call order."""
     log: list[str] = []
     with ExitStack() as stack:
@@ -135,7 +136,7 @@ def polls():
 
 @pytest.mark.spec("DEMOMA-20-002")
 class TestProposeAndActivate:
-    def _run(self, case, log):
+    def _run(self, case, log) -> tuple[MagicMock, MagicMock, MagicMock]:
         reporter, coordinator, vendor = (
             _session(n, log) for n in ("reporter", "coordinator", "vendor")
         )
@@ -145,7 +146,11 @@ class TestProposeAndActivate:
         return reporter, coordinator, vendor
 
     @pytest.mark.spec("DEMOMA-20-014")
-    def test_relayed_sequence_runs_in_causal_order(self, case, polls):
+    def test_relayed_sequence_runs_in_causal_order(
+        self,
+        case: MagicMock,
+        polls: tuple[dict[str, MagicMock | AsyncMock], list[str]],
+    ) -> None:
         """The reporter proposes; the vendor answers, then the owner decides."""
         _, log = polls
         self._run(case, log)
@@ -160,7 +165,11 @@ class TestProposeAndActivate:
         ]
 
     @pytest.mark.spec("DEMOMA-20-014")
-    def test_no_participant_polls_for_anothers_message(self, case, polls):
+    def test_no_participant_polls_for_anothers_message(
+        self,
+        case: MagicMock,
+        polls: tuple[dict[str, MagicMock | AsyncMock], list[str]],
+    ) -> None:
         """Each answerer polls its own replica for an Invite to itself."""
         mocks, log = polls
         _, coordinator, vendor = self._run(case, log)
@@ -179,8 +188,10 @@ class TestProposeAndActivate:
 
     @pytest.mark.spec("DEMOMA-20-014")
     def test_every_replica_and_the_manager_are_checked_for_active(
-        self, case, polls
-    ):
+        self,
+        case: MagicMock,
+        polls: tuple[dict[str, MagicMock | AsyncMock], list[str]],
+    ) -> None:
         mocks, log = polls
         reporter, coordinator, vendor = self._run(case, log)
         em_calls = mocks["em"].call_args_list
@@ -200,8 +211,10 @@ class TestProposeAndActivate:
 
     @pytest.mark.spec("DEMOMA-20-009")
     def test_all_three_participants_are_signatories_on_the_coordinator(
-        self, case, polls
-    ):
+        self,
+        case: MagicMock,
+        polls: tuple[dict[str, MagicMock | AsyncMock], list[str]],
+    ) -> None:
         mocks, log = polls
         reporter, coordinator, vendor = self._run(case, log)
         checked = [
@@ -220,7 +233,11 @@ class TestProposeAndActivate:
         ]
 
     @pytest.mark.spec("EP-09-006")
-    def test_owner_waits_for_the_vendors_consent_to_commit(self, case, polls):
+    def test_owner_waits_for_the_vendors_consent_to_commit(
+        self,
+        case: MagicMock,
+        polls: tuple[dict[str, MagicMock | AsyncMock], list[str]],
+    ) -> None:
         """The accept's 202 is no evidence of the commit (EDF-06-001)."""
         mocks, log = polls
         mocks["consent"].side_effect = lambda *a, **kw: log.append("consent")
@@ -233,8 +250,10 @@ class TestProposeAndActivate:
 
     @pytest.mark.spec("EP-09-006")
     def test_owner_does_not_decide_when_the_vendors_consent_never_commits(
-        self, case, polls
-    ):
+        self,
+        case: MagicMock,
+        polls: tuple[dict[str, MagicMock | AsyncMock], list[str]],
+    ) -> None:
         mocks, log = polls
         mocks["consent"].side_effect = AssertionError("timed out")
         _, coordinator, _ = self._run(case, log)
@@ -243,8 +262,10 @@ class TestProposeAndActivate:
 
     @pytest.mark.spec("DEMOMA-20-014")
     def test_a_missing_invite_skips_the_answer_and_is_recorded(
-        self, case, polls
-    ):
+        self,
+        case: MagicMock,
+        polls: tuple[dict[str, MagicMock | AsyncMock], list[str]],
+    ) -> None:
         """No Invite reached the vendor: it is not answered, the failure stays."""
         mocks, log = polls
         mocks["invite"].side_effect = AssertionError("timed out")
@@ -254,8 +275,10 @@ class TestProposeAndActivate:
 
     @pytest.mark.spec("EP-09-006")
     def test_no_commit_wait_for_a_vendor_that_never_answered(
-        self, case, polls
-    ):
+        self,
+        case: MagicMock,
+        polls: tuple[dict[str, MagicMock | AsyncMock], list[str]],
+    ) -> None:
         mocks, log = polls
         mocks["invite"].side_effect = AssertionError("timed out")
         self._run(case, log)
@@ -267,7 +290,11 @@ class TestProposeAndActivate:
         ]
 
     @pytest.mark.spec("DEMOMA-20-014")
-    def test_a_failed_proposal_skips_everything_after_it(self, case, polls):
+    def test_a_failed_proposal_skips_everything_after_it(
+        self,
+        case: MagicMock,
+        polls: tuple[dict[str, MagicMock | AsyncMock], list[str]],
+    ) -> None:
         mocks, log = polls
         reporter = _session("reporter", log)
         reporter.propose_embargo.side_effect = RuntimeError("409")
@@ -280,8 +307,10 @@ class TestProposeAndActivate:
         assert any("Reporter's proposal reaches" in f for f in _demo_failures)
 
     def test_the_proposed_end_time_is_tz_aware_and_in_the_future(
-        self, case, polls
-    ):
+        self,
+        case: MagicMock,
+        polls: tuple[dict[str, MagicMock | AsyncMock], list[str]],
+    ) -> None:
         _, log = polls
         reporter, *_ = self._run(case, log)
         end_time = reporter.propose_embargo.call_args.kwargs["end_time"]
@@ -290,7 +319,9 @@ class TestProposeAndActivate:
 
 
 class TestProposeRevision:
-    def _run(self, case, log, owner_is_proposer=False):
+    def _run(
+        self, case, log, owner_is_proposer=False
+    ) -> tuple[MagicMock, MagicMock, MagicMock]:
         proposing = _session("proposer", log)
         accepting = _session("acceptor", log)
         owner = proposing if owner_is_proposer else _session("owner", log)
@@ -301,8 +332,10 @@ class TestProposeRevision:
 
     @pytest.mark.spec("DEMOMA-21-018")
     def test_revision_is_confirmed_before_anyone_waits_for_active(
-        self, case, polls
-    ):
+        self,
+        case: MagicMock,
+        polls: tuple[dict[str, MagicMock | AsyncMock], list[str]],
+    ) -> None:
         """The replicas read ACTIVE both before and after; REVISE goes first."""
         _, log = polls
         self._run(case, log)
@@ -320,7 +353,11 @@ class TestProposeRevision:
         assert log[9:] == ["em:ACTIVE"] * 4
 
     @pytest.mark.spec("EP-09-003")
-    def test_an_answer_waits_for_its_invite_to_be_indexed(self, case, polls):
+    def test_an_answer_waits_for_its_invite_to_be_indexed(
+        self,
+        case: MagicMock,
+        polls: tuple[dict[str, MagicMock | AsyncMock], list[str]],
+    ) -> None:
         """The accept trigger needs the proposal index, not just the Invite."""
         mocks, log = polls
         mocks["invite"].side_effect = lambda **kw: "urn:test:invite"
@@ -331,7 +368,11 @@ class TestProposeRevision:
         assert call.kwargs["invite_id"] == "urn:test:invite"
 
     @pytest.mark.spec("EP-05-001")
-    def test_owner_waits_for_the_acceptors_answer_to_commit(self, case, polls):
+    def test_owner_waits_for_the_acceptors_answer_to_commit(
+        self,
+        case: MagicMock,
+        polls: tuple[dict[str, MagicMock | AsyncMock], list[str]],
+    ) -> None:
         """An owner that activates first would lapse the acceptor (EP-05-001)."""
         mocks, log = polls
         _, accepting, _ = self._run(case, log)
@@ -342,8 +383,10 @@ class TestProposeRevision:
 
     @pytest.mark.spec("EP-05-001")
     def test_owner_does_not_decide_when_the_acceptors_answer_never_commits(
-        self, case, polls
-    ):
+        self,
+        case: MagicMock,
+        polls: tuple[dict[str, MagicMock | AsyncMock], list[str]],
+    ) -> None:
         mocks, log = polls
         mocks["accepted"].side_effect = AssertionError("timed out")
         _, _, owner = self._run(case, log)
@@ -352,8 +395,10 @@ class TestProposeRevision:
 
     @pytest.mark.spec("EP-09-006")
     def test_no_commit_wait_for_an_acceptor_that_never_answered(
-        self, case, polls
-    ):
+        self,
+        case: MagicMock,
+        polls: tuple[dict[str, MagicMock | AsyncMock], list[str]],
+    ) -> None:
         """The Invite never arrived: nothing was answered, so nothing to await."""
         mocks, log = polls
         mocks["invite"].side_effect = AssertionError("timed out")
@@ -363,8 +408,10 @@ class TestProposeRevision:
 
     @pytest.mark.spec("DEMOMA-21-010")
     def test_manager_and_each_distinct_replica_checked_for_the_revision(
-        self, case, polls
-    ):
+        self,
+        case: MagicMock,
+        polls: tuple[dict[str, MagicMock | AsyncMock], list[str]],
+    ) -> None:
         mocks, log = polls
         proposing, accepting, owner = self._run(case, log)
         active = [
@@ -380,7 +427,11 @@ class TestProposeRevision:
         assert all(c.kwargs["active_embargo_id"] == EMBARGO_ID for c in active)
 
     @pytest.mark.spec("DEMOMA-21-017", "DEMOMA-21-018")
-    def test_owner_who_proposed_answers_without_an_invite(self, case, polls):
+    def test_owner_who_proposed_answers_without_an_invite(
+        self,
+        case: MagicMock,
+        polls: tuple[dict[str, MagicMock | AsyncMock], list[str]],
+    ) -> None:
         """The CASE_MANAGER never invites the proposer (EP-09-002)."""
         mocks, log = polls
         proposing, accepting, owner = self._run(
@@ -404,8 +455,10 @@ class TestProposeRevision:
 
     @pytest.mark.spec("DEMOMA-21-018")
     def test_a_revision_that_never_reaches_revise_stops_the_sequence(
-        self, case, polls
-    ):
+        self,
+        case: MagicMock,
+        polls: tuple[dict[str, MagicMock | AsyncMock], list[str]],
+    ) -> None:
         mocks, log = polls
         mocks["em"].side_effect = AssertionError("timed out")
         _, accepting, owner = self._run(case, log)
@@ -416,7 +469,11 @@ class TestProposeRevision:
 
 class TestTerminate:
     @pytest.mark.spec("DEMOMA-20-011")
-    def test_terminates_then_reads_exited_from_the_manager(self, case, polls):
+    def test_terminates_then_reads_exited_from_the_manager(
+        self,
+        case: MagicMock,
+        polls: tuple[dict[str, MagicMock | AsyncMock], list[str]],
+    ) -> None:
         mocks, log = polls
         terminating = _session("coordinator", log)
         lifecycle.demo_terminate_embargo(terminating, case)
@@ -426,14 +483,22 @@ class TestTerminate:
         assert em_call.kwargs["dl_actor_id"] == MANAGER
 
     @pytest.mark.spec("DEMOMA-20-012")
-    def test_asserts_no_participant_consent(self, case, polls):
+    def test_asserts_no_participant_consent(
+        self,
+        case: MagicMock,
+        polls: tuple[dict[str, MagicMock | AsyncMock], list[str]],
+    ) -> None:
         mocks, log = polls
         lifecycle.demo_terminate_embargo(_session("coordinator", log), case)
         mocks["consent"].assert_not_called()
         mocks["invite"].assert_not_called()
 
     @pytest.mark.spec("DEMOMA-20-011")
-    def test_an_embargo_that_never_exits_is_recorded(self, case, polls):
+    def test_an_embargo_that_never_exits_is_recorded(
+        self,
+        case: MagicMock,
+        polls: tuple[dict[str, MagicMock | AsyncMock], list[str]],
+    ) -> None:
         mocks, log = polls
         mocks["em"].side_effect = AssertionError("timed out")
         lifecycle.demo_terminate_embargo(_session("coordinator", log), case)
@@ -450,8 +515,10 @@ class TestDedicatedCaseManagerContainer:
 
     @pytest.mark.spec("DEMOMA-20-011")
     def test_terminate_reads_exited_through_the_case_manager(
-        self, case, polls
-    ):
+        self,
+        case: MagicMock,
+        polls: tuple[dict[str, MagicMock | AsyncMock], list[str]],
+    ) -> None:
         mocks, log = polls
         manager = MagicMock()
         lifecycle.demo_terminate_embargo(
@@ -464,8 +531,10 @@ class TestDedicatedCaseManagerContainer:
 
     @pytest.mark.spec("DEMOMA-20-014")
     def test_propose_and_activate_reads_canonical_state_there(
-        self, case, polls
-    ):
+        self,
+        case: MagicMock,
+        polls: tuple[dict[str, MagicMock | AsyncMock], list[str]],
+    ) -> None:
         mocks, log = polls
         manager = MagicMock()
         reporter, coordinator, vendor = (
@@ -482,7 +551,11 @@ class TestDedicatedCaseManagerContainer:
         mocks["store"].assert_not_called()
 
     @pytest.mark.spec("DEMOMA-21-018")
-    def test_revision_reads_canonical_state_there(self, case, polls):
+    def test_revision_reads_canonical_state_there(
+        self,
+        case: MagicMock,
+        polls: tuple[dict[str, MagicMock | AsyncMock], list[str]],
+    ) -> None:
         mocks, log = polls
         manager = MagicMock()
         proposing, accepting, owner = (

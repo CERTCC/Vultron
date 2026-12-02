@@ -21,6 +21,7 @@ SYNC-12-001).  A ``Reject(Invite(EmbargoEvent))`` of the active embargo from
 an ``AGREED`` row is refused the same way (MSM-07-014).
 """
 
+from collections.abc import Callable
 from typing import Any, cast
 
 import pytest
@@ -68,6 +69,7 @@ from vultron.wire.as2.factories import (
     em_reject_embargo_activity,
     withdraw_from_embargo_activity,
 )
+from vultron.wire.as2.vocab.base.objects.activities.transitive import as_Leave
 from vultron.wire.as2.vocab.objects.embargo_event import as_EmbargoEvent
 
 _CASE_ID = "https://example.org/cases/withdrawal"
@@ -158,7 +160,7 @@ def _leave(
     sender: str = _FINDER,
     embargo_id: str = _ACTIVE,
     to: str = _MANAGER,
-):
+) -> as_Leave:
     return withdraw_from_embargo_activity(
         cast(as_EmbargoEvent, dl.read(embargo_id)),
         context=_CASE_ID,
@@ -188,7 +190,7 @@ def _withdraw(
     embargo_id: str = _ACTIVE,
     receiver: str = _MANAGER,
     activity: Any = None,
-):
+) -> HandlerResult:
     if activity is None:
         activity = _leave(
             dl, sender=sender, embargo_id=embargo_id, to=receiver
@@ -237,7 +239,9 @@ def _ledger(dl: SqliteDataLayer) -> list[str]:
 @pytest.mark.spec("MSM-07-010")
 @pytest.mark.spec("VP-13-017")
 @pytest.mark.spec("VP-13-008")
-def test_the_case_manager_applies_and_commits_a_withdrawal(make_payload):
+def test_the_case_manager_applies_and_commits_a_withdrawal(
+    make_payload: Callable[..., Any],
+) -> None:
     dl = _store()
     register_before = _register(dl)
 
@@ -265,8 +269,8 @@ def test_the_case_manager_applies_and_commits_a_withdrawal(make_payload):
 @pytest.mark.spec("CLP-10-009")
 @pytest.mark.spec("MSM-07-036")
 def test_a_leave_of_an_embargo_not_in_force_is_refused_uncommitted(
-    make_payload,
-):
+    make_payload: Callable[..., Any],
+) -> None:
     dl = _store()
     leave = _leave(dl, embargo_id=_AGREED_REVISION)
 
@@ -289,8 +293,8 @@ def test_a_leave_of_an_embargo_not_in_force_is_refused_uncommitted(
 @pytest.mark.spec("MSM-07-010")
 @pytest.mark.spec("CLP-10-009")
 def test_a_leave_with_no_embargo_in_force_is_refused_uncommitted(
-    make_payload,
-):
+    make_payload: Callable[..., Any],
+) -> None:
     dl = _store(in_force=False)
     leave = _leave(dl, embargo_id=_AGREED_REVISION)
 
@@ -315,8 +319,8 @@ def test_a_leave_with_no_embargo_in_force_is_refused_uncommitted(
 @pytest.mark.parametrize("row", [ECS.INVITED, ECS.TIMED_OUT, ECS.DECLINED])
 @pytest.mark.spec("MSM-07-036")
 def test_a_leave_from_a_row_that_is_not_agreed_is_refused_uncommitted(
-    make_payload, row
-):
+    make_payload: Callable[..., Any], row: ECS
+) -> None:
     """A participant that is not a signatory has nothing to withdraw from."""
     dl = _store()
     finder = dl.read(_case(dl).actor_participant_index[_FINDER])
@@ -345,7 +349,9 @@ def test_a_leave_from_a_row_that_is_not_agreed_is_refused_uncommitted(
 @pytest.mark.spec("CM-02-005")
 @pytest.mark.spec("CLP-10-009")
 @pytest.mark.spec("MSM-07-036")
-def test_a_leave_from_the_case_owner_is_refused_uncommitted(make_payload):
+def test_a_leave_from_the_case_owner_is_refused_uncommitted(
+    make_payload: Callable[..., Any],
+) -> None:
     """The case owner ends an embargo by terminating it (CM-02-005)."""
     dl = _store()
     leave = _leave(dl, sender=_OWNER)
@@ -369,7 +375,9 @@ def test_a_leave_from_the_case_owner_is_refused_uncommitted(make_payload):
 @pytest.mark.spec("MSM-07-010")
 @pytest.mark.spec("BT-17-001")
 @pytest.mark.spec("HP-01-005")
-def test_a_replica_does_not_apply_a_withdrawal(make_payload):
+def test_a_replica_does_not_apply_a_withdrawal(
+    make_payload: Callable[..., Any],
+) -> None:
     """Only the CASE_MANAGER records it; a replica learns it from the ledger."""
     dl = _store(receiver=_OWNER)
 
@@ -418,8 +426,8 @@ def _reject(
 @pytest.mark.spec("MSM-07-014")
 @pytest.mark.spec("CLP-10-009")
 def test_a_reject_of_the_embargo_in_force_from_an_agreed_row_is_refused(
-    make_payload,
-):
+    make_payload: Callable[..., Any],
+) -> None:
     """A Reject never withdraws: withdrawal is ``Leave(EmbargoEvent)``."""
     dl = _store()
 
@@ -446,7 +454,9 @@ def test_a_reject_of_the_embargo_in_force_from_an_agreed_row_is_refused(
 
 @pytest.mark.spec("MSM-07-004")
 @pytest.mark.spec("MSM-07-015")
-def test_a_signatorys_reject_of_a_revision_leaves_it_bound(make_payload):
+def test_a_signatorys_reject_of_a_revision_leaves_it_bound(
+    make_payload: Callable[..., Any],
+) -> None:
     """Refusing a revision declines that row only; the active row stays."""
     dl = _store()
 
@@ -464,7 +474,9 @@ def test_a_signatorys_reject_of_a_revision_leaves_it_bound(make_payload):
 
 @pytest.mark.spec("HP-01-003")
 @pytest.mark.spec("MSM-07-010")
-def test_a_redelivered_leave_is_skipped_and_changes_nothing(make_payload):
+def test_a_redelivered_leave_is_skipped_and_changes_nothing(
+    make_payload: Callable[..., Any],
+) -> None:
     """The same Leave again is a duplicate, not a refusal (HP-01-003)."""
     dl = _store()
     leave = _leave(dl)
@@ -483,7 +495,9 @@ def test_a_redelivered_leave_is_skipped_and_changes_nothing(make_payload):
 
 
 @pytest.mark.spec("MSM-07-010")
-def test_a_new_leave_after_a_withdrawal_is_still_refused(make_payload):
+def test_a_new_leave_after_a_withdrawal_is_still_refused(
+    make_payload: Callable[..., Any],
+) -> None:
     """Only the same activity is a redelivery; a new Leave meets the guard."""
     dl = _store()
     assert _withdraw(dl, make_payload).disposition is (
@@ -510,8 +524,8 @@ def test_a_new_leave_after_a_withdrawal_is_still_refused(make_payload):
 @pytest.mark.spec("CM-10-004")
 @pytest.mark.spec("HP-01-006")
 def test_a_leave_from_an_actor_not_in_the_case_is_refused_uncommitted(
-    make_payload,
-):
+    make_payload: Callable[..., Any],
+) -> None:
     dl = _store()
 
     result = _withdraw(
@@ -525,7 +539,9 @@ def test_a_leave_from_an_actor_not_in_the_case_is_refused_uncommitted(
 
 
 @pytest.mark.spec("HP-01-005")
-def test_an_unaddressed_copy_of_a_leave_is_refused_uncommitted(make_payload):
+def test_an_unaddressed_copy_of_a_leave_is_refused_uncommitted(
+    make_payload: Callable[..., Any],
+) -> None:
     """A store the Leave neither came from nor was sent to runs no tree."""
     dl = _store()
     leave = _leave(dl, to=_OWNER)
@@ -541,8 +557,8 @@ def test_an_unaddressed_copy_of_a_leave_is_refused_uncommitted(make_payload):
 
 @pytest.mark.spec("MSM-07-010")
 def test_a_leave_from_a_record_with_no_row_is_refused_uncommitted(
-    make_payload,
-):
+    make_payload: Callable[..., Any],
+) -> None:
     """A missing row is a defect in the store; the guard refuses with it."""
     dl = _store()
     finder = dl.read(_case(dl).actor_participant_index[_FINDER])

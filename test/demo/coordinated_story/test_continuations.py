@@ -20,6 +20,7 @@ store (#1876).
 """
 
 import contextlib
+from typing import Any
 from unittest.mock import patch
 
 import pytest
@@ -73,7 +74,7 @@ _FIX_READY_READS = {
 class TestCoordinatedMilestones:
     """Each fragment calls the milestone helper its phase did."""
 
-    def test_vendor_reports_the_fix_ready_calls_verify_fix_ready(self):
+    def test_vendor_reports_the_fix_ready_calls_verify_fix_ready(self) -> None:
         """M5 runs when the Vendor reports fix ready."""
         state = story_state(*CAST, case=mock_case())
 
@@ -98,7 +99,7 @@ class TestCoordinatedMilestones:
 
         mock_m5.assert_called()
 
-    def test_vendor_reports_the_fix_ready_gates_on_rm_accepted(self):
+    def test_vendor_reports_the_fix_ready_gates_on_rm_accepted(self) -> None:
         """The RM wait precedes notify-fix-ready (ADR-0058/CSB-18-001)."""
         from vultron.core.states.rm import RM
 
@@ -106,7 +107,7 @@ class TestCoordinatedMilestones:
         call_order: list[str] = []
         rm_calls: list[dict] = []
 
-        def _rm_wait(*_args, **kwargs):
+        def _rm_wait(*_args: object, **kwargs: Any) -> None:
             rm_calls.append(kwargs)
             call_order.append("rm_wait")
 
@@ -147,7 +148,7 @@ class TestCoordinatedMilestones:
         )
 
     @pytest.mark.spec("CSB-15-002")
-    def test_m4_and_m5_do_not_assert_the_same_thing(self):
+    def test_m4_and_m5_do_not_assert_the_same_thing(self) -> None:
         """The ratchet for #5602, on the coordinator-first copy of the pair.
 
         M4 and M5 used to run one body twice, so M5 proved nothing M4 had not
@@ -218,7 +219,7 @@ class TestCoordinatedMilestones:
             f" not; both read {sorted(reached)} (#5602)"
         )
 
-    def test_everyone_publishes_calls_verify_publicly_disclosed(self):
+    def test_everyone_publishes_calls_verify_publicly_disclosed(self) -> None:
         """M6 runs when every participant has reported publication."""
         state = story_state(*CAST, case=mock_case())
 
@@ -258,7 +259,7 @@ class TestCloseTheCase:
     ``test_later_vendors.py``.
     """
 
-    def test_everyone_closes_runs_the_closure_milestone(self):
+    def test_everyone_closes_runs_the_closure_milestone(self) -> None:
         """``rcv``'s three-party closure is M7 (CM-23-004)."""
         state = story_state(*CAST, case=mock_case())
 
@@ -275,7 +276,9 @@ class TestCloseTheCase:
         ]
         assert kwargs["owner"].client is state.client(COORDINATOR)
 
-    def test_reporter_then_coordinator_close_runs_its_own_milestone(self):
+    def test_reporter_then_coordinator_close_runs_its_own_milestone(
+        self,
+    ) -> None:
         """The two-party closure is the Case Owner leaving last (CM-23-015)."""
         state = story_state(*CAST, case=mock_case())
 
@@ -293,7 +296,9 @@ class TestCloseTheCase:
         assert kwargs["owner"].client is state.client(COORDINATOR)
 
     @pytest.mark.spec("CM-23-015")
-    def test_the_leavers_keep_their_order_and_the_owner_stands_apart(self):
+    def test_the_leavers_keep_their_order_and_the_owner_stands_apart(
+        self,
+    ) -> None:
         """The order given is the order handed over, the owner excluded.
 
         A scenario with a character actor among its leavers (``rcvcv``,
@@ -325,7 +330,9 @@ class TestCloseTheCase:
         assert kwargs["owner"].client is state.client(COORDINATOR)
 
     @pytest.mark.spec("CM-23-004")
-    def test_a_scenario_that_numbers_no_milestone_passes_none_through(self):
+    def test_a_scenario_that_numbers_no_milestone_passes_none_through(
+        self,
+    ) -> None:
         """``rvcv-handoff`` numbers no closure milestone (#5536).
 
         Its check descriptions are then unprefixed, which is
@@ -351,7 +358,7 @@ class TestCloseTheCase:
         ]
         assert kwargs["owner"].client is state.client(COORDINATOR)
 
-    def test_the_milestone_defaults_to_none(self):
+    def test_the_milestone_defaults_to_none(self) -> None:
         """The default is "numbers none", so a caller opts in to a prefix."""
         state = story_state(*CAST, case=mock_case())
 
@@ -376,7 +383,9 @@ class TestVendorRejectsInvite:
     ``case_actor_client``.
     """
 
-    def test_post_rejection_reads_go_through_the_case_actor_client(self):
+    def test_post_rejection_reads_go_through_the_case_actor_client(
+        self,
+    ) -> None:
         state = story_state(*CAST, case=mock_case())
         state.invited(VENDOR, "urn:test:invite")
 

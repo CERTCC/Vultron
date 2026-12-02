@@ -22,6 +22,8 @@ Spec coverage:
   VultronActivityConstructionError, which vultron/errors.py defines.
 """
 
+from typing import Never
+
 import pytest
 
 import vultron.errors
@@ -30,13 +32,13 @@ from vultron.wire.as2 import factories
 from vultron.wire.as2.factories import VultronActivityConstructionError
 
 
-def test_construction_error_is_vultron_error():
+def test_construction_error_is_vultron_error() -> None:
     """VultronActivityConstructionError must inherit from VultronError (EH-01-002)."""
     assert issubclass(VultronActivityConstructionError, VultronError)
 
 
 @pytest.mark.spec("AF-04-002")
-def test_construction_error_reexported_from_package():
+def test_construction_error_reexported_from_package() -> None:
     """The factories package re-exports the class vultron.errors defines (AF-04-002)."""
     assert (
         VultronActivityConstructionError
@@ -45,7 +47,7 @@ def test_construction_error_reexported_from_package():
     assert "VultronActivityConstructionError" in factories.__all__
 
 
-def test_construction_error_can_be_raised_with_cause():
+def test_construction_error_can_be_raised_with_cause() -> Never:
     """VultronActivityConstructionError supports chained __cause__ (AF-04-001)."""
     original = ValueError("bad field")
     with pytest.raises(VultronActivityConstructionError) as exc_info:
@@ -54,7 +56,7 @@ def test_construction_error_can_be_raised_with_cause():
     assert exc_info.value.__cause__ is original
 
 
-def test_construction_error_is_catchable_as_vultron_error():
+def test_construction_error_is_catchable_as_vultron_error() -> Never:
     """VultronActivityConstructionError is catchable as VultronError."""
     with pytest.raises(VultronError):
         raise VultronActivityConstructionError("test")

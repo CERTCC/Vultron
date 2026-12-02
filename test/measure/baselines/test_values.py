@@ -101,14 +101,14 @@ _MID_CASE = [
 ]
 
 
-def test_every_value_at_the_start_is_the_baseline():
+def test_every_value_at_the_start_is_the_baseline() -> None:
     values = desiderata_values(WalkPrefix(TWO_VENDOR_MODEL.initial))
     assert set(values) == set(vendor_desiderata(2))
     for key, value in values.items():
         assert value == baseline(key.desideratum), key
 
 
-def test_a_two_vendor_mid_case_value_by_hand():
+def test_a_two_vendor_mid_case_value_by_hand() -> None:
     prefix = _walk(TWO_VENDOR_MODEL, _MID_CASE)
     values = desiderata_values(prefix)
     # Vendor 2 (Closed, Vf, d; pxa; embargo exited) can take F, P, X or A
@@ -124,7 +124,9 @@ def test_a_two_vendor_mid_case_value_by_hand():
     assert values[VendorDesideratum(_V_BEFORE_F_J, 2, 1)] == 1
 
 
-def test_a_moves_expected_change_is_after_minus_before_for_each_vendor():
+def test_a_moves_expected_change_is_after_minus_before_for_each_vendor() -> (
+    None
+):
     prefix = _walk(TWO_VENDOR_MODEL, _MID_CASE)
     fix = expected_change(prefix, Event(_K.F, 2))
     assert fix[VendorDesideratum(_F_BEFORE_P, 2)] == 1 - Fraction(1, 3)
@@ -135,7 +137,7 @@ def test_a_moves_expected_change_is_after_minus_before_for_each_vendor():
     assert public[VendorDesideratum(_F_BEFORE_P, 1)] == 0
 
 
-def test_a_shared_event_moves_every_vendors_values():
+def test_a_shared_event_moves_every_vendors_values() -> None:
     start = WalkPrefix(TWO_VENDOR_MODEL.initial)
     proposal = expected_change(start, Event(_K.EMBARGO_PROPOSED))
     shifts = {
@@ -147,7 +149,7 @@ def test_a_shared_event_moves_every_vendors_values():
     assert shift > 0
 
 
-def test_notifying_a_vendor_raises_its_own_awareness_value():
+def test_notifying_a_vendor_raises_its_own_awareness_value() -> None:
     start = WalkPrefix(TWO_VENDOR_MODEL.initial)
     notify = expected_change(start, Event(_K.V, 2))
     assert notify[VendorDesideratum(_V_BEFORE_P, 2)] == 1 - Fraction(1, 3)
@@ -168,7 +170,7 @@ _UNVALIDATED_TO_THE_END = [
 ]
 
 
-def test_an_ended_case_has_its_own_outcomes():
+def test_an_ended_case_has_its_own_outcomes() -> None:
     prefix = _walk(ONE_VENDOR_MODEL, _UNVALIDATED_TO_THE_END)
     assert not ONE_VENDOR_MODEL.steps(prefix.state)
     values = desiderata_values(prefix)
@@ -180,21 +182,23 @@ def test_an_ended_case_has_its_own_outcomes():
     assert set(values.values()) <= {0, 1, None}
 
 
-def test_a_change_is_none_where_the_scope_can_no_longer_be_met():
+def test_a_change_is_none_where_the_scope_can_no_longer_be_met() -> None:
     prefix = _walk(ONE_VENDOR_MODEL, _UNVALIDATED_TO_THE_END[:-1])
     change = expected_change(prefix, Event(_K.D, 1))
     accepted_first = desideratum_by_notation(r"$\evAc_i \prec \evP$")
     assert change[VendorDesideratum(accepted_first, 1)] is None
 
 
-def test_a_step_the_case_does_not_allow_is_refused():
+def test_a_step_the_case_does_not_allow_is_refused() -> None:
     with pytest.raises(
         VultronInvalidStateTransitionError, match="not allowed"
     ):
         expected_change(WalkPrefix(TWO_VENDOR_MODEL.initial), Event(_K.F, 1))
 
 
-def test_each_vendor_has_every_desideratum_and_one_pair_per_other_vendor():
+def test_each_vendor_has_every_desideratum_and_one_pair_per_other_vendor() -> (
+    None
+):
     keys = vendor_desiderata(3)
     for vendor in (1, 2, 3):
         mine = [k for k in keys if k.vendor == vendor]
@@ -203,17 +207,17 @@ def test_each_vendor_has_every_desideratum_and_one_pair_per_other_vendor():
         assert len(mine) == len(ORIGINAL) + len(EXTENDED) - 1 + 2
 
 
-def test_a_one_vendor_case_has_no_two_vendor_desideratum():
+def test_a_one_vendor_case_has_no_two_vendor_desideratum() -> None:
     assert all(k.other is None for k in vendor_desiderata(1))
     assert len(vendor_desiderata(1)) == len(ORIGINAL) + len(EXTENDED) - 1
 
 
-def test_a_case_needs_a_vendor():
+def test_a_case_needs_a_vendor() -> None:
     with pytest.raises(ValueError, match="at least one vendor"):
         vendor_desiderata(0)
 
 
-def test_a_three_vendor_case_takes_each_value_from_its_own_model():
+def test_a_three_vendor_case_takes_each_value_from_its_own_model() -> None:
     model = JointModel(3)
     prefix = WalkPrefix(model.initial)
     values = desiderata_values(prefix)
@@ -236,12 +240,12 @@ def test_a_three_vendor_case_takes_each_value_from_its_own_model():
         assert notify[untouched] == 0, untouched
 
 
-def test_the_six_event_model_has_no_joint_table():
+def test_the_six_event_model_has_no_joint_table() -> None:
     with pytest.raises(ValueError, match="not a joint model"):
         joint_values(ModelName.CASE_STATE, _V_BEFORE_P.query)
 
 
-def test_a_baseline_no_walk_can_scope_is_refused():
+def test_a_baseline_no_walk_can_scope_is_refused() -> None:
     never = _V_BEFORE_P._replace(
         model=ModelName.ONE_VENDOR,
         query=_V_BEFORE_P.query._replace(given=frozenset({Event(_K.V, 2)})),
@@ -250,12 +254,12 @@ def test_a_baseline_no_walk_can_scope_is_refused():
         baseline(never)
 
 
-def test_the_event_map_cannot_be_changed():
+def test_the_event_map_cannot_be_changed() -> None:
     with pytest.raises(TypeError):
         JOINT_TO_CS[Event(_K.V, 1)] = JOINT_TO_CS[Event(_K.P)]  # type: ignore[index]
 
 
-def test_a_pair_value_seats_the_vendor_first_and_the_other_second():
+def test_a_pair_value_seats_the_vendor_first_and_the_other_second() -> None:
     # V_1 alone has occurred.  For vendor 2 against vendor 1 the ordering
     # V_2 ≺ F_1 is still open; it is the same question as V_1 ≺ F_2 after
     # V_2 alone, with the vendors' seats swapped.
@@ -270,7 +274,7 @@ def test_a_pair_value_seats_the_vendor_first_and_the_other_second():
     assert three[VendorDesideratum(_V_BEFORE_F_J, 2, 3)] == Fraction(393, 400)
 
 
-def test_values_and_changes_need_a_vendor():
+def test_values_and_changes_need_a_vendor() -> None:
     empty = WalkPrefix(TWO_VENDOR_MODEL.initial._replace(vendors=()))
     with pytest.raises(ValueError, match="at least one vendor"):
         desiderata_values(empty)
@@ -278,7 +282,7 @@ def test_values_and_changes_need_a_vendor():
         expected_change(empty, Event(_K.P))
 
 
-def test_accepting_an_embargo_is_valued_by_the_step_it_takes():
+def test_accepting_an_embargo_is_valued_by_the_step_it_takes() -> None:
     proposed = replay(ONE_VENDOR_MODEL, [Event(_K.EMBARGO_PROPOSED)])
     with pytest.raises(VultronInvalidStateTransitionError, match="ambiguous"):
         expected_change(proposed, Event(_K.EMBARGO_START))

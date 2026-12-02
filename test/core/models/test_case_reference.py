@@ -45,20 +45,20 @@ def _errors(exc: ValidationError) -> list[tuple[tuple[int | str, ...], str]]:
 class TestCaseReferenceIsAnObject:
     """A reference keeps its own id and lifecycle (#6249, CM-34)."""
 
-    def test_inherits_core_object(self):
+    def test_inherits_core_object(self) -> None:
         assert issubclass(CaseReference, CoreObject)
 
-    def test_type_literal(self):
+    def test_type_literal(self) -> None:
         assert _ref().type_ == "CaseReference"
 
     @pytest.mark.spec("CM-05-004")
-    def test_id_auto_generated_as_urn(self):
+    def test_id_auto_generated_as_urn(self) -> None:
         assert _ref().id_.startswith("urn:uuid:")
 
-    def test_registered_in_core_vocabulary(self):
+    def test_registered_in_core_vocabulary(self) -> None:
         assert CORE_VOCABULARY["CaseReference"] is CaseReference
 
-    def test_name_optional(self):
+    def test_name_optional(self) -> None:
         assert _ref().name is None
         named = make(CaseReference, url={"href": _HREF}, name="Advisory")
         assert named.name == "Advisory"
@@ -68,29 +68,29 @@ class TestUrlIsALink:
     """``url`` holds an ``as:Link`` with href, name, mediaType and rel."""
 
     @pytest.mark.spec("CM-05-005")
-    def test_url_required(self):
+    def test_url_required(self) -> None:
         with pytest.raises(ValidationError) as exc_info:
             make(CaseReference)  # pyright: ignore[reportCallIssue]
         assert _errors(exc_info.value) == [(("url",), "missing")]
 
     @pytest.mark.spec("CM-05-005")
-    def test_href_required(self):
+    def test_href_required(self) -> None:
         with pytest.raises(ValidationError) as exc_info:
             make(CaseReference, url={"name": "No target"})
         assert _errors(exc_info.value) == [(("url", "href"), "missing")]
 
-    def test_href_must_be_non_empty(self):
+    def test_href_must_be_non_empty(self) -> None:
         with pytest.raises(ValidationError) as exc_info:
             make(CaseReference, url={"href": ""})
         assert _errors(exc_info.value) == [(("url", "href"), "value_error")]
 
-    def test_bare_string_url_refused(self):
+    def test_bare_string_url_refused(self) -> None:
         with pytest.raises(ValidationError) as exc_info:
             make(CaseReference, url=_HREF)
         assert _errors(exc_info.value) == [(("url",), "model_type")]
 
     @pytest.mark.spec("CM-05-004")
-    def test_link_holds_its_fields(self):
+    def test_link_holds_its_fields(self) -> None:
         ref = _ref(
             name="Vendor bulletin", media_type="text/html", rel=[_PATCH]
         )
@@ -102,14 +102,14 @@ class TestUrlIsALink:
         assert ref.url.rel == [_PATCH]
 
     @pytest.mark.spec("CM-05-004")
-    def test_link_has_no_id(self):
+    def test_link_has_no_id(self) -> None:
         with pytest.raises(ValidationError) as exc_info:
             CaseReferenceLink.model_validate(
                 {"href": _HREF, "id": "urn:test:link:1"}
             )
         assert _errors(exc_info.value) == [(("id",), "extra_forbidden")]
 
-    def test_link_serializes_in_wire_spelling(self):
+    def test_link_serializes_in_wire_spelling(self) -> None:
         dumped = _ref(media_type="text/html", rel=[_PATCH]).model_dump(
             by_alias=True, mode="json"
         )
@@ -121,14 +121,14 @@ class TestUrlIsALink:
             "rel": [_PATCH],
         }
 
-    def test_link_refuses_other_keys(self):
+    def test_link_refuses_other_keys(self) -> None:
         with pytest.raises(ValidationError) as exc_info:
             make(CaseReference, url={"href": _HREF, "width": 3})
         assert _errors(exc_info.value) == [
             (("url", "width"), "extra_forbidden")
         ]
 
-    def test_round_trip_through_json(self):
+    def test_round_trip_through_json(self) -> None:
         ref = _ref(name="Advisory", rel=[_PATCH, "related"])
         again = CaseReference.model_validate_json(
             ref.model_dump_json(by_alias=True)
@@ -150,13 +150,13 @@ class _ParsedModel(BaseModel):
 class TestReadingAParsedModel:
     """A Link the parser already built is read through its given fields."""
 
-    def test_given_fields_are_read(self):
+    def test_given_fields_are_read(self) -> None:
         parsed = _ParsedModel(type_="Link", href=_HREF, mediaType="text/html")
         link = CaseReferenceLink.model_validate(parsed)
         assert link.href == _HREF
         assert link.media_type == "text/html"
 
-    def test_a_refusal_names_the_wire_field(self):
+    def test_a_refusal_names_the_wire_field(self) -> None:
         parsed = _ParsedModel(type_="Note", href=_HREF)
         with pytest.raises(ValidationError) as exc_info:
             CaseReferenceLink.model_validate(parsed)
@@ -164,12 +164,12 @@ class TestReadingAParsedModel:
             ("type",)
         ]
 
-    def test_a_field_the_link_does_not_hold_is_refused(self):
+    def test_a_field_the_link_does_not_hold_is_refused(self) -> None:
         parsed = _ParsedModel(type_="Link", href=_HREF, width=3)
         with pytest.raises(ValidationError, match=r"given \['width'\]"):
             CaseReferenceLink.model_validate(parsed)
 
-    def test_an_extra_key_on_a_parsed_model_is_refused(self):
+    def test_an_extra_key_on_a_parsed_model_is_refused(self) -> None:
         class _OpenModel(_ParsedModel):
             model_config = ConfigDict(populate_by_name=True, extra="allow")
 
@@ -182,11 +182,11 @@ class TestRelVocabulary:
     """CVE reference tags are ``rel`` values written per RFC 8288."""
 
     @pytest.mark.spec("CM-05-012")
-    def test_rel_empty_by_default(self):
+    def test_rel_empty_by_default(self) -> None:
         assert _ref().url.rel == []
 
     @pytest.mark.spec("CM-05-012")
-    def test_every_cve_tag_has_a_rel(self):
+    def test_every_cve_tag_has_a_rel(self) -> None:
         assert set(CVE_REFERENCE_TAG_RELS) == CVE_REFERENCE_TAGS
         assert (
             set(CVE_REFERENCE_TAG_RELS.values())
@@ -194,39 +194,39 @@ class TestRelVocabulary:
         )
 
     @pytest.mark.spec("CM-05-012")
-    def test_unregistered_tags_are_uris_in_the_vultron_namespace(self):
+    def test_unregistered_tags_are_uris_in_the_vultron_namespace(self) -> None:
         for tag, rel in CVE_REFERENCE_TAG_RELS.items():
             if tag == "related":
                 continue
             assert rel == f"{CASE_REFERENCE_REL_NAMESPACE}{tag}"
 
     @pytest.mark.spec("CM-05-012")
-    def test_iana_registered_related_stays_a_bare_name(self):
+    def test_iana_registered_related_stays_a_bare_name(self) -> None:
         assert CVE_REFERENCE_TAG_RELS["related"] == "related"
 
     @pytest.mark.spec("CM-05-012")
-    def test_every_vocabulary_rel_is_accepted(self):
+    def test_every_vocabulary_rel_is_accepted(self) -> None:
         for rel in CASE_REFERENCE_REL_VOCABULARY:
             assert _ref(rel=[rel]).url.rel == [rel]
 
     @pytest.mark.spec("CM-05-012")
-    def test_several_rels_keep_their_order(self):
+    def test_several_rels_keep_their_order(self) -> None:
         assert _ref(rel=[_VENDOR_ADVISORY, _PATCH]).url.rel == [
             _VENDOR_ADVISORY,
             _PATCH,
         ]
 
     @pytest.mark.spec("CM-05-012")
-    def test_a_single_rel_string_reads_as_a_list(self):
+    def test_a_single_rel_string_reads_as_a_list(self) -> None:
         assert _ref(rel=_PATCH).url.rel == [_PATCH]
 
     @pytest.mark.spec("CM-05-012")
-    def test_a_bare_cve_tag_is_refused(self):
+    def test_a_bare_cve_tag_is_refused(self) -> None:
         with pytest.raises(ValidationError, match="Invalid rel"):
             _ref(rel=["patch"])
 
     @pytest.mark.spec("CM-05-012")
-    def test_every_invalid_rel_is_named(self):
+    def test_every_invalid_rel_is_named(self) -> None:
         with pytest.raises(ValidationError) as exc_info:
             _ref(rel=[_PATCH, "bogus-1", "bogus-2"])
         message = str(exc_info.value)
@@ -234,13 +234,13 @@ class TestRelVocabulary:
         assert "bogus-2" in message
 
     @pytest.mark.spec("CM-05-012")
-    def test_empty_rel_string_refused(self):
+    def test_empty_rel_string_refused(self) -> None:
         with pytest.raises(ValidationError) as exc_info:
             _ref(rel=[""])
         assert _errors(exc_info.value) == [(("url", "rel", 0), "value_error")]
 
     @pytest.mark.spec("CM-05-012")
-    def test_rel_checked_on_assignment(self):
+    def test_rel_checked_on_assignment(self) -> None:
         ref = _ref()
         with pytest.raises(ValidationError, match="Invalid rel"):
             ref.url.rel = ["bogus"]
@@ -249,7 +249,7 @@ class TestRelVocabulary:
 class TestTagsFieldIsGone:
     """The Vultron ``tags`` field is removed with no alias (ADR-0175)."""
 
-    def test_tags_key_refused(self):
+    def test_tags_key_refused(self) -> None:
         with pytest.raises(ValidationError) as exc_info:
             CaseReference.model_validate(
                 with_times(
@@ -262,7 +262,7 @@ class TestTagsFieldIsGone:
 class TestWireAlias:
     """as_CaseReference IS CaseReference (ARCH-25-003, ADR-0099)."""
 
-    def test_wire_alias_is_core_class(self):
+    def test_wire_alias_is_core_class(self) -> None:
         from vultron.wire.as2.vocab.objects.case_reference import (
             as_CaseReference,
         )

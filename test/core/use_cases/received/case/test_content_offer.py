@@ -66,7 +66,9 @@ from vultron.wire.as2.factories import (
 
 
 @each_kind
-def test_a_fresh_offer_is_recorded_and_held_unanswered(kind: OfferKind):
+def test_a_fresh_offer_is_recorded_and_held_unanswered(
+    kind: OfferKind,
+) -> None:
     """The offer is ledgered and waits for the decision (CM-34-010 default)."""
     dl = store(CASE_MANAGER_ID)
 
@@ -88,7 +90,7 @@ def test_a_fresh_offer_is_recorded_and_held_unanswered(kind: OfferKind):
 @each_kind
 def test_an_offer_from_a_sender_not_an_active_participant_is_refused(
     kind: OfferKind, sender: str
-):
+) -> None:
     """The sender guard refuses it: no entry, no answer, the case unchanged."""
     dl = store(CASE_MANAGER_ID)
     offer = offer_of(kind, sender=sender)
@@ -106,7 +108,9 @@ def test_an_offer_from_a_sender_not_an_active_participant_is_refused(
 
 
 @each_kind
-def test_an_offer_of_a_record_the_case_lists_is_skipped(kind: OfferKind):
+def test_an_offer_of_a_record_the_case_lists_is_skipped(
+    kind: OfferKind,
+) -> None:
     """The offerer's second offer of its admitted record: it was answered
     the first time, so this one changes and records nothing."""
     dl = store(CASE_MANAGER_ID)
@@ -127,7 +131,7 @@ def test_an_offer_of_a_record_the_case_lists_is_skipped(kind: OfferKind):
 @each_kind
 def test_another_senders_offer_of_a_listed_record_is_recorded_and_declined(
     kind: OfferKind,
-):
+) -> None:
     """Only the first offerer was answered, so this sender gets a Reject."""
     dl = store(CASE_MANAGER_ID)
     first = offer_of(kind)
@@ -176,7 +180,7 @@ def test_another_senders_offer_of_a_listed_record_is_recorded_and_declined(
 @pytest.mark.parametrize("sender", [CASE_MANAGER_ID, OWNER_ID])
 def test_the_offerer_archives_the_case_managers_answer_only(
     kind: OfferKind, build: Callable[..., Any], use_case: type, sender: str
-):
+) -> None:
     """Only the CASE_MANAGER answers; the answer changes nothing itself."""
     dl = store(OFFERER_ID)
     extra = (

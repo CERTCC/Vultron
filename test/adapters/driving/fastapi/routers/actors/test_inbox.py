@@ -42,7 +42,7 @@ _ACTOR_URI = "https://example.org/actors/alice"
 # ---------------------------------------------------------------------------
 
 
-def test_parse_activity_returns_typed_activity_for_valid_body():
+def test_parse_activity_returns_typed_activity_for_valid_body() -> None:
     note = make(as_Note, content="hello")
     create = make(
         as_Create,
@@ -58,7 +58,7 @@ def test_parse_activity_returns_typed_activity_for_valid_body():
 
 @pytest.mark.spec("IE-07-001")
 @pytest.mark.spec("HTTP-03-004")
-def test_parse_activity_raises_400_when_type_missing():
+def test_parse_activity_raises_400_when_type_missing() -> None:
     with pytest.raises(HTTPException) as exc_info:
         parse_activity({"actor": _ACTOR_URI, "object": {}})
     assert exc_info.value.status_code == 400
@@ -66,7 +66,7 @@ def test_parse_activity_raises_400_when_type_missing():
 
 @pytest.mark.spec("IE-07-001")
 @pytest.mark.parametrize("blank", ["", "   ", "\t"])
-def test_parse_activity_raises_400_when_type_blank(blank: str):
+def test_parse_activity_raises_400_when_type_blank(blank: str) -> None:
     """A blank ``type`` is an omitted ``type``, so it gets the same 400.
 
     Routing it through the vocabulary lookup answered ``UnknownTypeError`` and
@@ -78,7 +78,7 @@ def test_parse_activity_raises_400_when_type_blank(blank: str):
     assert exc_info.value.status_code == 400
 
 
-def test_parse_activity_raises_422_for_unknown_type():
+def test_parse_activity_raises_422_for_unknown_type() -> None:
     with pytest.raises(HTTPException) as exc_info:
         parse_activity(
             {"type": "NonExistentActivityType", "actor": _ACTOR_URI}
@@ -93,14 +93,14 @@ def test_parse_activity_raises_422_for_unknown_type():
 _OTHER_ACTOR_URI = "https://example.org/actors/bob"
 
 
-def test_collect_addresses_returns_empty_when_all_fields_absent():
+def test_collect_addresses_returns_empty_when_all_fields_absent() -> None:
     activity = make(
         as_Create, actor=_ACTOR_URI, object_=make(as_Note, content="hi")
     )
     assert _collect_addresses(activity) == []
 
 
-def test_collect_addresses_returns_uri_from_to_string():
+def test_collect_addresses_returns_uri_from_to_string() -> None:
     activity = make(
         as_Create, actor=_ACTOR_URI, object_=make(as_Note, content="hi")
     )
@@ -108,7 +108,7 @@ def test_collect_addresses_returns_uri_from_to_string():
     assert _ACTOR_URI in _collect_addresses(activity)
 
 
-def test_collect_addresses_returns_uris_from_list():
+def test_collect_addresses_returns_uris_from_list() -> None:
     activity = make(
         as_Create, actor=_ACTOR_URI, object_=make(as_Note, content="hi")
     )
@@ -118,7 +118,7 @@ def test_collect_addresses_returns_uris_from_list():
     assert _OTHER_ACTOR_URI in addrs
 
 
-def test_collect_addresses_extracts_id_from_object():
+def test_collect_addresses_extracts_id_from_object() -> None:
     from vultron.wire.as2.vocab.base.objects.actors import as_Organization
 
     actor_obj = make(as_Organization, id_=_ACTOR_URI, name="Alice")
@@ -129,7 +129,7 @@ def test_collect_addresses_extracts_id_from_object():
     assert _ACTOR_URI in _collect_addresses(activity)
 
 
-def test_collect_addresses_covers_all_four_fields():
+def test_collect_addresses_covers_all_four_fields() -> None:
     activity = make(
         as_Create, actor=_OTHER_ACTOR_URI, object_=make(as_Note, content="x")
     )
@@ -146,7 +146,7 @@ def test_collect_addresses_covers_all_four_fields():
 # ---------------------------------------------------------------------------
 
 
-def test_activity_addressed_to_returns_true_when_absent_addressing():
+def test_activity_addressed_to_returns_true_when_absent_addressing() -> None:
     """AC-3: absent addressing → Liberal Accept."""
     activity = make(
         as_Create, actor=_OTHER_ACTOR_URI, object_=make(as_Note, content="x")
@@ -155,7 +155,7 @@ def test_activity_addressed_to_returns_true_when_absent_addressing():
 
 
 @pytest.mark.spec("IE-11-003")
-def test_activity_addressed_to_returns_true_when_in_to():
+def test_activity_addressed_to_returns_true_when_in_to() -> None:
     """AC-2: actor named in to → accepted."""
     activity = make(
         as_Create, actor=_OTHER_ACTOR_URI, object_=make(as_Note, content="x")
@@ -165,7 +165,7 @@ def test_activity_addressed_to_returns_true_when_in_to():
 
 
 @pytest.mark.spec("IE-11-003")
-def test_activity_addressed_to_returns_true_when_in_cc():
+def test_activity_addressed_to_returns_true_when_in_cc() -> None:
     """AC-2: actor named in cc → accepted."""
     activity = make(
         as_Create, actor=_OTHER_ACTOR_URI, object_=make(as_Note, content="x")
@@ -175,7 +175,7 @@ def test_activity_addressed_to_returns_true_when_in_cc():
 
 
 @pytest.mark.spec("IE-11-003")
-def test_activity_addressed_to_returns_true_when_in_bto():
+def test_activity_addressed_to_returns_true_when_in_bto() -> None:
     """AC-2: actor named in bto → accepted."""
     activity = make(
         as_Create, actor=_OTHER_ACTOR_URI, object_=make(as_Note, content="x")
@@ -185,7 +185,7 @@ def test_activity_addressed_to_returns_true_when_in_bto():
 
 
 @pytest.mark.spec("IE-11-003")
-def test_activity_addressed_to_returns_true_when_in_bcc():
+def test_activity_addressed_to_returns_true_when_in_bcc() -> None:
     """AC-2: actor named in bcc → accepted."""
     activity = make(
         as_Create, actor=_OTHER_ACTOR_URI, object_=make(as_Note, content="x")
@@ -194,7 +194,9 @@ def test_activity_addressed_to_returns_true_when_in_bcc():
     assert _activity_addressed_to(activity, _ACTOR_URI) is True
 
 
-def test_activity_addressed_to_returns_false_when_addressed_exclusively_to_other():
+def test_activity_addressed_to_returns_false_when_addressed_exclusively_to_other() -> (
+    None
+):
     """AC-1: Activity addressed only to another actor → refused."""
     activity = make(
         as_Create, actor=_OTHER_ACTOR_URI, object_=make(as_Note, content="x")
@@ -203,7 +205,9 @@ def test_activity_addressed_to_returns_false_when_addressed_exclusively_to_other
     assert _activity_addressed_to(activity, _ACTOR_URI) is False
 
 
-def test_activity_addressed_to_returns_false_when_list_has_only_other_actors():
+def test_activity_addressed_to_returns_false_when_list_has_only_other_actors() -> (
+    None
+):
     """AC-1: list-form addressing that excludes actor → refused."""
     activity = make(
         as_Create, actor=_OTHER_ACTOR_URI, object_=make(as_Note, content="x")
@@ -216,7 +220,9 @@ def test_activity_addressed_to_returns_false_when_list_has_only_other_actors():
     assert _activity_addressed_to(activity, _ACTOR_URI) is False
 
 
-def test_activity_addressed_to_returns_true_with_canonical_uri_in_list():
+def test_activity_addressed_to_returns_true_with_canonical_uri_in_list() -> (
+    None
+):
     """AC-2: canonical actor URI in a list is accepted."""
     activity = make(
         as_Create, actor=_OTHER_ACTOR_URI, object_=make(as_Note, content="x")
@@ -225,7 +231,7 @@ def test_activity_addressed_to_returns_true_with_canonical_uri_in_list():
     assert _activity_addressed_to(activity, _ACTOR_URI) is True
 
 
-def test_activity_addressed_to_returns_true_when_short_id_matches():
+def test_activity_addressed_to_returns_true_when_short_id_matches() -> None:
     """AC-4: short-ID form of actor URI is treated as a match."""
     # _ACTOR_URI = "https://example.org/actors/alice"
     # strip_id_prefix("alice") == strip_id_prefix(_ACTOR_URI) == "alice"
@@ -236,7 +242,9 @@ def test_activity_addressed_to_returns_true_when_short_id_matches():
     assert _activity_addressed_to(activity, _ACTOR_URI) is True
 
 
-def test_activity_addressed_to_short_id_of_other_actor_does_not_match():
+def test_activity_addressed_to_short_id_of_other_actor_does_not_match() -> (
+    None
+):
     """AC-4 negative: short ID of a different actor does not satisfy the check."""
     activity = make(
         as_Create, actor=_OTHER_ACTOR_URI, object_=make(as_Note, content="x")
@@ -247,7 +255,7 @@ def test_activity_addressed_to_short_id_of_other_actor_does_not_match():
     assert _activity_addressed_to(activity, _ACTOR_URI) is False
 
 
-def test_activity_addressed_to_returns_true_for_collection_uri():
+def test_activity_addressed_to_returns_true_for_collection_uri() -> None:
     """IE-11-002: collection URI (unresolvable) → Liberal Accept.
 
     No DataLayer is involved.  This used to seed the receiving actor and pass a
@@ -264,7 +272,9 @@ def test_activity_addressed_to_returns_true_for_collection_uri():
     assert _activity_addressed_to(activity, _ACTOR_URI) is True
 
 
-def test_activity_addressed_to_refuses_when_every_address_names_another_actor():
+def test_activity_addressed_to_refuses_when_every_address_names_another_actor() -> (
+    None
+):
     """IE-11-001: every address names some other individual actor → refuse.
 
     "Known" is no longer part of the question — the predicate reads the address's
@@ -279,7 +289,9 @@ def test_activity_addressed_to_refuses_when_every_address_names_another_actor():
     assert _activity_addressed_to(activity, _ACTOR_URI) is False
 
 
-def test_activity_addressed_to_refuses_peer_absent_from_the_receivers_store():
+def test_activity_addressed_to_refuses_peer_absent_from_the_receivers_store() -> (
+    None
+):
     """IE-11-001: a peer the receiver's store has never heard of is still a peer.
 
     Regression for the ADR-0073 interaction: resolvability used to be probed
@@ -328,10 +340,10 @@ class TestNamesAnIndividualActor:
             "bob",
         ],
     )
-    def test_recognises_an_individual_actor(self, addr):
+    def test_recognises_an_individual_actor(self, addr: str) -> None:
         assert _names_an_individual_actor(addr) is True
 
-    def test_a_sub_collection_of_an_actor_is_not_the_actor(self):
+    def test_a_sub_collection_of_an_actor_is_not_the_actor(self) -> None:
         """``{actor_id}/followers`` addresses a set, not the actor.
 
         The second-to-last segment is the actor slug, not ``actors``, so this is
@@ -350,7 +362,9 @@ class TestNamesAnIndividualActor:
     @pytest.mark.parametrize(
         "sub", ["followers", "following", "inbox", "liked"]
     )
-    def test_no_actor_sub_collection_is_treated_as_individual(self, sub):
+    def test_no_actor_sub_collection_is_treated_as_individual(
+        self, sub: str
+    ) -> None:
         assert (
             _names_an_individual_actor(
                 f"https://example.org/actors/alice/{sub}"
@@ -358,7 +372,7 @@ class TestNamesAnIndividualActor:
             is False
         )
 
-    def test_the_public_addressing_constant_is_not_an_individual(self):
+    def test_the_public_addressing_constant_is_not_an_individual(self) -> None:
         """``as:Public`` is the broadest possible address.
 
         Its path is ``/ns/activitystreams``, so the shape test rejects it — which
@@ -382,15 +396,17 @@ class TestNamesAnIndividualActor:
             "https://remote.example/u/alice",
         ],
     )
-    def test_a_collection_or_unfamiliar_layout_is_unresolvable(self, addr):
+    def test_a_collection_or_unfamiliar_layout_is_unresolvable(
+        self, addr: str
+    ) -> None:
         """A remote node's layout is not this node's to interpret."""
         assert _names_an_individual_actor(addr) is False
 
     @pytest.mark.parametrize("empty", ["", None])
-    def test_an_absent_address_names_nobody(self, empty):
+    def test_an_absent_address_names_nobody(self, empty: str | None) -> None:
         assert _names_an_individual_actor(empty) is False
 
-    def test_an_activity_addressed_only_to_public_is_accepted(self):
+    def test_an_activity_addressed_only_to_public_is_accepted(self) -> None:
         """The branch that matters at the route level, not just the predicate."""
         activity = make(
             as_Create,
@@ -404,7 +420,7 @@ class TestNamesAnIndividualActor:
 
     def test_an_activity_addressed_to_another_actors_followers_is_accepted(
         self,
-    ):
+    ) -> None:
         """Unresolvable, so Liberal Accept — not a refusal."""
         activity = make(
             as_Create,
@@ -416,7 +432,7 @@ class TestNamesAnIndividualActor:
 
     def test_public_in_the_cc_makes_an_otherwise_refused_activity_acceptable(
         self,
-    ):
+    ) -> None:
         """Refusal requires *provable* exclusion of every address.
 
         ``to: bob`` alone is refused, but adding ``cc: as:Public`` makes the same
@@ -447,7 +463,7 @@ class TestNamesAnIndividualActor:
         )
         assert _activity_addressed_to(also_public, _ACTOR_URI) is True
 
-    def test_two_named_peers_are_still_refused(self):
+    def test_two_named_peers_are_still_refused(self) -> None:
         """Every address resolvable and none of them me → refuse (IE-11-001).
 
         The guard against reading the rule above as "any extra address accepts".
@@ -463,7 +479,9 @@ class TestNamesAnIndividualActor:
 
 
 @pytest.mark.parametrize("bad_type", [0, 123, [], {}, ["Create"]])
-def test_parse_activity_raises_422_when_type_is_not_a_string(bad_type: object):
+def test_parse_activity_raises_422_when_type_is_not_a_string(
+    bad_type: object,
+) -> None:
     """A non-string ``type`` gets a 422, not an unhandled 500.
 
     An unhashable ``type`` such as ``[]`` raised ``TypeError`` out of

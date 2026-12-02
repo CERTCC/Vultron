@@ -51,7 +51,9 @@ def _embargo(dl: SqliteDataLayer, days: int) -> str:
 @pytest.mark.spec("CM-28-012")
 @pytest.mark.spec("CM-18-023")
 @pytest.mark.spec("EP-07-010")
-def test_the_default_window_is_seven_days_from_published(dl) -> None:
+def test_the_default_window_is_seven_days_from_published(
+    dl: SqliteDataLayer,
+) -> None:
     stamp = stamp_invite_rsvp_deadline(dl, _embargo(dl, 45), AT)
 
     assert stamp.rsvp_deadline - AT == timedelta(days=7)
@@ -59,7 +61,9 @@ def test_the_default_window_is_seven_days_from_published(dl) -> None:
 
 
 @pytest.mark.spec("CS-13-002")
-def test_the_window_is_measured_from_the_passed_instant(dl) -> None:
+def test_the_window_is_measured_from_the_passed_instant(
+    dl: SqliteDataLayer,
+) -> None:
     """The deadline counts from the act's instant passed in; no clock is read."""
     # Ten days ago, so a clock read in its place would show.
     at = AT - timedelta(days=10)
@@ -73,7 +77,7 @@ def test_the_window_is_measured_from_the_passed_instant(dl) -> None:
 @pytest.mark.spec("EP-07-007")
 @pytest.mark.spec("EP-07-008")
 @pytest.mark.spec("EP-07-012")
-def test_the_configured_window_and_floor_are_used(dl) -> None:
+def test_the_configured_window_and_floor_are_used(dl: SqliteDataLayer) -> None:
     config = ActorConfig(
         default_rsvp_window=timedelta(days=10),
         min_rsvp_window=timedelta(days=4),
@@ -87,7 +91,9 @@ def test_the_configured_window_and_floor_are_used(dl) -> None:
 
 @pytest.mark.spec("CM-28-012")
 @pytest.mark.spec("EP-07-006")
-def test_the_deadline_never_passes_the_embargo_end(dl) -> None:
+def test_the_deadline_never_passes_the_embargo_end(
+    dl: SqliteDataLayer,
+) -> None:
     embargo_id = _embargo(dl, 5)
     embargo = dl.read(embargo_id)
 
@@ -96,14 +102,16 @@ def test_the_deadline_never_passes_the_embargo_end(dl) -> None:
     assert stamp.rsvp_deadline == embargo.end_time
 
 
-def test_a_missing_embargo_raises(dl) -> None:
+def test_a_missing_embargo_raises(dl: SqliteDataLayer) -> None:
     with pytest.raises(VultronNotFoundError):
         stamp_invite_rsvp_deadline(dl, f"{CASE_ID}/embargo_events/none", AT)
 
 
 @pytest.mark.spec("CM-28-012")
 @pytest.mark.spec("EP-07-002")
-def test_a_default_window_below_the_floor_is_raised_to_it(dl) -> None:
+def test_a_default_window_below_the_floor_is_raised_to_it(
+    dl: SqliteDataLayer,
+) -> None:
     config = ActorConfig(
         default_rsvp_window=timedelta(days=1),
         min_rsvp_window=timedelta(hours=72),

@@ -20,13 +20,13 @@ from vultron.core.case_states.patterns import vep
 
 
 class MyTestCase(unittest.TestCase):
-    def setUp(self):
+    def setUp(self) -> None:
         self.model = CVDmodel()
 
-    def tearDown(self):
+    def tearDown(self) -> None:
         pass
 
-    def test_vep(self):
+    def test_vep(self) -> None:
         for state in self.model.states:
             result = vep.vep(state)
             # result should always be a list of non-zero length of strings of non-zero length

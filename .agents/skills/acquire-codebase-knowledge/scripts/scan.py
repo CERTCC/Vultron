@@ -390,7 +390,7 @@ def get_directory_tree(max_depth: int = TREE_MAX_DEPTH) -> list[str]:
     """Get directory tree up to max_depth."""
     files = []
 
-    def walk(path: Path, depth: int):
+    def walk(path: Path, depth: int) -> None:
         if depth > max_depth or should_exclude(path):
             return
         try:
@@ -985,7 +985,7 @@ def _write_all_sections(output_file=None) -> None:
         print(final_msg, end="")
 
 
-def main():
+def main() -> int:
     """Main entry point."""
     args = parse_args()
 

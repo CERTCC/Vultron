@@ -35,6 +35,8 @@ Fixtures defined in conftest.py and shared with sibling tree test files.
 """
 
 import threading
+from collections.abc import Generator, Iterator
+from typing import Any
 
 import py_trees
 import pytest
@@ -43,6 +45,7 @@ from py_trees.common import Status
 from test.support.act_runner import run_tree
 from test.support.objects import authored_at, make
 from test.support.received import with_evidence
+from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.core.behaviors.bridge import BTBridge
 from vultron.core.behaviors.case.nodes import (
     CheckAutoCaseCreationEnabledNode,
@@ -55,12 +58,16 @@ from vultron.core.behaviors.case.nodes import (
 from vultron.core.behaviors.case.receive_report_case_tree import (
     create_receive_report_case_tree,
 )
+from vultron.core.models.actor import VultronService
+from vultron.core.models.events.report import SubmitReportReceivedEvent
+from vultron.core.models.report import VulnerabilityReport
 from vultron.core.models.report_case_link import VultronReportCaseLink
+from vultron.wire.as2.vocab.base.objects.activities.transitive import as_Offer
 
 _CASE_ACTOR_SERVICE_URL = "http://case-actor:7999/api/v2"
 
 
-def _event(offer):
+def _event(offer: as_Offer | object) -> SubmitReportReceivedEvent:
     """The received event for *offer*, as the inbox hands it to a tree."""
     from vultron.core.models._helpers import _as_id
     from vultron.core.models.activity import VultronActivity
@@ -91,7 +98,9 @@ def _event(offer):
 
 
 @pytest.fixture(autouse=True)
-def configure_case_actor_url(monkeypatch):
+def configure_case_actor_url(
+    monkeypatch: pytest.MonkeyPatch,
+) -> Iterator[None]:
     """Configure VULTRON_ACTOR__CASE_ACTOR_SERVICE_URL for all tests."""
     monkeypatch.setenv(
         "VULTRON_ACTOR__CASE_ACTOR_SERVICE_URL", _CASE_ACTOR_SERVICE_URL
@@ -116,7 +125,12 @@ def configure_case_actor_url(monkeypatch):
 class TestTreeStructure:
     """Root shape, child count, and node identity assertions (ADR-0041)."""
 
-    def test_factory_returns_sequence(self, report, offer, reporter_actor_id):
+    def test_factory_returns_sequence(
+        self,
+        report: VulnerabilityReport,
+        offer: as_Offer,
+        reporter_actor_id: str,
+    ) -> None:
         """Tree factory returns a Sequence root named ReceiveReportCaseBT."""
         tree = create_receive_report_case_tree(
             report_id=report.id_,
@@ -133,8 +147,11 @@ class TestTreeStructure:
     @pytest.mark.spec("HP-01-012")
     @pytest.mark.spec("HP-09-001")
     def test_the_doors_come_first_and_eligibility_precedes_the_gate(
-        self, report, offer, reporter_actor_id
-    ):
+        self,
+        report: VulnerabilityReport,
+        offer: as_Offer,
+        reporter_actor_id: str,
+    ) -> None:
         """The ordinary door order, then case-creation eligibility (#5046).
 
         The addressee door is the first child, as in every received tree, and
@@ -176,8 +193,11 @@ class TestTreeStructure:
         )
 
     def test_policy_gate_precedes_the_selector(
-        self, report, offer, reporter_actor_id
-    ):
+        self,
+        report: VulnerabilityReport,
+        offer: as_Offer,
+        reporter_actor_id: str,
+    ) -> None:
         """After the doors and intake comes CheckAutoCaseCreationEnabledNode."""
         tree = create_receive_report_case_tree(
             report_id=report.id_,
@@ -186,7 +206,12 @@ class TestTreeStructure:
         )
         assert isinstance(tree.children[-2], CheckAutoCaseCreationEnabledNode)
 
-    def test_last_child_is_selector(self, report, offer, reporter_actor_id):
+    def test_last_child_is_selector(
+        self,
+        report: VulnerabilityReport,
+        offer: as_Offer,
+        reporter_actor_id: str,
+    ) -> None:
         """After the gate comes ReceiveReportCaseSelector (Selector)."""
         tree = create_receive_report_case_tree(
             report_id=report.id_,
@@ -198,8 +223,11 @@ class TestTreeStructure:
         assert sel.name == "ReceiveReportCaseSelector"
 
     def test_selector_first_child_is_idempotency_check(
-        self, report, offer, reporter_actor_id
-    ):
+        self,
+        report: VulnerabilityReport,
+        offer: as_Offer,
+        reporter_actor_id: str,
+    ) -> None:
         """Selector's first child is CheckProposalAlreadySentForReport."""
         tree = create_receive_report_case_tree(
             report_id=report.id_,
@@ -210,8 +238,11 @@ class TestTreeStructure:
         assert isinstance(sel.children[0], CheckProposalAlreadySentForReport)
 
     def test_selector_second_child_is_flow_sequence(
-        self, report, offer, reporter_actor_id
-    ):
+        self,
+        report: VulnerabilityReport,
+        offer: as_Offer,
+        reporter_actor_id: str,
+    ) -> None:
         """Selector's second child is the ReceiveReportProposalFlow Sequence."""
         tree = create_receive_report_case_tree(
             report_id=report.id_,
@@ -222,7 +253,12 @@ class TestTreeStructure:
         assert isinstance(flow, py_trees.composites.Sequence)
         assert flow.name == "ReceiveReportProposalFlow"
 
-    def test_flow_has_four_children(self, report, offer, reporter_actor_id):
+    def test_flow_has_four_children(
+        self,
+        report: VulnerabilityReport,
+        offer: as_Offer,
+        reporter_actor_id: str,
+    ) -> None:
         """ReceiveReportProposalFlow has exactly 4 children."""
         tree = create_receive_report_case_tree(
             report_id=report.id_,
@@ -233,8 +269,11 @@ class TestTreeStructure:
         assert len(flow.children) == 4
 
     def test_flow_first_child_ensures_case_actor_hosted(
-        self, report, offer, reporter_actor_id
-    ):
+        self,
+        report: VulnerabilityReport,
+        offer: as_Offer,
+        reporter_actor_id: str,
+    ) -> None:
         """Provisioning runs before the link write, as its own leaf.
 
         ``EnsureCaseActorHostedNode`` was extracted from
@@ -251,8 +290,11 @@ class TestTreeStructure:
         assert isinstance(flow.children[0], EnsureCaseActorHostedNode)
 
     def test_flow_third_child_is_write_link(
-        self, report, offer, reporter_actor_id
-    ):
+        self,
+        report: VulnerabilityReport,
+        offer: as_Offer,
+        reporter_actor_id: str,
+    ) -> None:
         """The pending link is written after the conversion (AC-2): a report
         that cannot be converted leaves no link to read as already sent."""
         tree = create_receive_report_case_tree(
@@ -265,8 +307,11 @@ class TestTreeStructure:
 
     @pytest.mark.spec("CP-01-026")
     def test_flow_converts_sends_then_marks(
-        self, report, offer, reporter_actor_id
-    ):
+        self,
+        report: VulnerabilityReport,
+        offer: as_Offer,
+        reporter_actor_id: str,
+    ) -> None:
         """The conversion runs ahead of the pending link and the send, as its
         own leaf, so the receiver may change the proposal before it is sent;
         the send is the flow's last step."""
@@ -285,7 +330,12 @@ class TestTreeStructure:
         assert isinstance(leaf(1), ConvertReportToCaseProposalNode)
         assert isinstance(flow.children[-1], ProposeReportCaseToActorNode)
 
-    def test_no_create_case_node(self, report, offer, reporter_actor_id):
+    def test_no_create_case_node(
+        self,
+        report: VulnerabilityReport,
+        offer: as_Offer,
+        reporter_actor_id: str,
+    ) -> None:
         """Tree does NOT contain CreateCaseNode (AC-1)."""
         from vultron.core.behaviors.report.nodes import CreateCaseNode
 
@@ -295,7 +345,7 @@ class TestTreeStructure:
             reporter_actor_id=reporter_actor_id,
         )
 
-        def _collect(node):
+        def _collect(node) -> Generator[Any, Any]:
             yield node
             for child in getattr(node, "children", []):
                 yield from _collect(child)
@@ -305,7 +355,12 @@ class TestTreeStructure:
             "CreateCaseNode must not appear in the slimmed vendor tree (AC-1)"
         )
 
-    def test_no_embargo_node(self, report, offer, reporter_actor_id):
+    def test_no_embargo_node(
+        self,
+        report: VulnerabilityReport,
+        offer: as_Offer,
+        reporter_actor_id: str,
+    ) -> None:
         """Tree does NOT contain InitializeDefaultEmbargoNode (AC-1)."""
         from vultron.core.behaviors.case.embargo_tree import (
             InitializeDefaultEmbargoNode,
@@ -317,7 +372,7 @@ class TestTreeStructure:
             reporter_actor_id=reporter_actor_id,
         )
 
-        def _collect(node):
+        def _collect(node) -> Generator[Any, Any]:
             yield node
             for child in getattr(node, "children", []):
                 yield from _collect(child)
@@ -341,8 +396,11 @@ class TestPolicyGate:
     """auto_create_case=False prevents any DataLayer writes."""
 
     def test_gate_wired_with_actor_config(
-        self, report, offer, reporter_actor_id
-    ):
+        self,
+        report: VulnerabilityReport,
+        offer: as_Offer,
+        reporter_actor_id: str,
+    ) -> None:
         """CheckAutoCaseCreationEnabledNode receives the supplied ActorConfig."""
         from vultron.config.actor import ActorConfig
 
@@ -359,13 +417,13 @@ class TestPolicyGate:
 
     def test_disabled_gate_returns_failure_and_writes_nothing(
         self,
-        datalayer,
-        actor,
-        offer,
-        reporter_actor_id,
-        report,
-        bridge,
-    ):
+        datalayer: SqliteDataLayer,
+        actor: VultronService,
+        offer: as_Offer,
+        reporter_actor_id: str,
+        report: VulnerabilityReport,
+        bridge: BTBridge,
+    ) -> None:
         """auto_create_case=False → tree returns FAILURE, no link written."""
         from vultron.config.actor import ActorConfig
 
@@ -387,13 +445,13 @@ class TestPolicyGate:
 
     def test_enabled_gate_succeeds(
         self,
-        datalayer,
-        actor,
-        offer,
-        reporter_actor_id,
-        report,
-        bridge,
-    ):
+        datalayer: SqliteDataLayer,
+        actor: VultronService,
+        offer: as_Offer,
+        reporter_actor_id: str,
+        report: VulnerabilityReport,
+        bridge: BTBridge,
+    ) -> None:
         """auto_create_case=True (default) allows the flow to run."""
         from vultron.config.actor import ActorConfig
 
@@ -419,13 +477,13 @@ class TestHappyPath:
 
     def test_tree_succeeds(
         self,
-        datalayer,
-        actor,
-        offer,
-        reporter_actor_id,
-        report,
-        bridge,
-    ):
+        datalayer: SqliteDataLayer,
+        actor: VultronService,
+        offer: as_Offer,
+        reporter_actor_id: str,
+        report: VulnerabilityReport,
+        bridge: BTBridge,
+    ) -> None:
         """Tree returns Status.SUCCESS on first run."""
         tree = create_receive_report_case_tree(
             report_id=report.id_,
@@ -439,13 +497,13 @@ class TestHappyPath:
 
     def test_pending_link_written(
         self,
-        datalayer,
-        actor,
-        offer,
-        reporter_actor_id,
-        report,
-        bridge,
-    ):
+        datalayer: SqliteDataLayer,
+        actor: VultronService,
+        offer: as_Offer,
+        reporter_actor_id: str,
+        report: VulnerabilityReport,
+        bridge: BTBridge,
+    ) -> None:
         """WritePendingReportCaseLinkNode creates a pending VultronReportCaseLink (AC-2)."""
         tree = create_receive_report_case_tree(
             report_id=report.id_,
@@ -466,12 +524,12 @@ class TestHappyPath:
     @pytest.mark.spec("CP-04-001")
     def test_a_report_it_cannot_convert_leaves_no_pending_link(
         self,
-        datalayer,
-        actor,
-        offer,
-        reporter_actor_id,
-        bridge,
-    ):
+        datalayer: SqliteDataLayer,
+        actor: VultronService,
+        offer: as_Offer,
+        reporter_actor_id: str,
+        bridge: BTBridge,
+    ) -> None:
         """A failed conversion writes no link, so the report is not taken
         for one already proposed (CheckProposalAlreadySentForReport)."""
         not_held = "https://example.org/reports/not-held"
@@ -493,13 +551,13 @@ class TestHappyPath:
     @pytest.mark.spec("CP-06-006")
     def test_case_creator_id_is_the_case_actor_container(
         self,
-        datalayer,
-        actor,
-        offer,
-        reporter_actor_id,
-        report,
-        bridge,
-    ):
+        datalayer: SqliteDataLayer,
+        actor: VultronService,
+        offer: as_Offer,
+        reporter_actor_id: str,
+        report: VulnerabilityReport,
+        bridge: BTBridge,
+    ) -> None:
         """Link.case_creator_id is the CaseActor *container* identity.
 
         #1872 AC-5. It used to be ``.../actors/case-actor-{slug}``, derived from
@@ -529,13 +587,13 @@ class TestHappyPath:
 
     def test_proposal_queued_to_outbox(
         self,
-        datalayer,
-        actor,
-        offer,
-        reporter_actor_id,
-        report,
-        bridge,
-    ):
+        datalayer: SqliteDataLayer,
+        actor: VultronService,
+        offer: as_Offer,
+        reporter_actor_id: str,
+        report: VulnerabilityReport,
+        bridge: BTBridge,
+    ) -> None:
         """ProposeReportCaseToActorNode enqueues Create(CaseProposal) to outbox."""
         tree = create_receive_report_case_tree(
             report_id=report.id_,
@@ -551,13 +609,13 @@ class TestHappyPath:
 
     def test_no_vulnerability_case_created(
         self,
-        datalayer,
-        actor,
-        offer,
-        reporter_actor_id,
-        report,
-        bridge,
-    ):
+        datalayer: SqliteDataLayer,
+        actor: VultronService,
+        offer: as_Offer,
+        reporter_actor_id: str,
+        report: VulnerabilityReport,
+        bridge: BTBridge,
+    ) -> None:
         """Tree must NOT create a VulnerabilityCase (AC-1, ADR-0041)."""
         tree = create_receive_report_case_tree(
             report_id=report.id_,
@@ -582,13 +640,13 @@ class TestIdempotency:
 
     def test_second_run_returns_success(
         self,
-        datalayer,
-        actor,
-        offer,
-        reporter_actor_id,
-        report,
-        bridge,
-    ):
+        datalayer: SqliteDataLayer,
+        actor: VultronService,
+        offer: as_Offer,
+        reporter_actor_id: str,
+        report: VulnerabilityReport,
+        bridge: BTBridge,
+    ) -> None:
         """Both runs return SUCCESS."""
         for _ in range(2):
             tree = create_receive_report_case_tree(
@@ -603,13 +661,13 @@ class TestIdempotency:
 
     def test_second_run_does_not_duplicate_link(
         self,
-        datalayer,
-        actor,
-        offer,
-        reporter_actor_id,
-        report,
-        bridge,
-    ):
+        datalayer: SqliteDataLayer,
+        actor: VultronService,
+        offer: as_Offer,
+        reporter_actor_id: str,
+        report: VulnerabilityReport,
+        bridge: BTBridge,
+    ) -> None:
         """Only one VultronReportCaseLink is created even when run twice."""
         for _ in range(2):
             tree = create_receive_report_case_tree(
@@ -631,13 +689,13 @@ class TestIdempotency:
 
     def test_second_run_does_not_add_outbox_items(
         self,
-        datalayer,
-        actor,
-        offer,
-        reporter_actor_id,
-        report,
-        bridge,
-    ):
+        datalayer: SqliteDataLayer,
+        actor: VultronService,
+        offer: as_Offer,
+        reporter_actor_id: str,
+        report: VulnerabilityReport,
+        bridge: BTBridge,
+    ) -> None:
         """CheckProposalAlreadySentForReport short-circuits; no extra activities queued."""
         tree1 = create_receive_report_case_tree(
             report_id=report.id_,
@@ -670,13 +728,13 @@ class TestIdempotency:
 
     def test_second_run_after_case_linked_does_not_repropose(
         self,
-        datalayer,
-        actor,
-        offer,
-        reporter_actor_id,
-        report,
-        bridge,
-    ):
+        datalayer: SqliteDataLayer,
+        actor: VultronService,
+        offer: as_Offer,
+        reporter_actor_id: str,
+        report: VulnerabilityReport,
+        bridge: BTBridge,
+    ) -> None:
         """An Offer delivered again after the case is linked proposes nothing.
 
         Once the CaseActor's Accept has linked the case, the ReportCaseLink is
@@ -719,13 +777,13 @@ class TestIdempotency:
 
     def test_retry_after_proposal_rejected_sends_new_proposal(
         self,
-        datalayer,
-        actor,
-        offer,
-        reporter_actor_id,
-        report,
-        bridge,
-    ):
+        datalayer: SqliteDataLayer,
+        actor: VultronService,
+        offer: as_Offer,
+        reporter_actor_id: str,
+        report: VulnerabilityReport,
+        bridge: BTBridge,
+    ) -> None:
         """When proposal_rejected=True, a second tree run enqueues a new proposal.
 
         The Selector falls through (CheckProposalAlreadySentForReport returns
@@ -791,8 +849,13 @@ class TestConcurrentExecution:
 
     @staticmethod
     def _make_report_offer(
-        datalayer, reporter_actor_id, actor_id, report_id, name, content
-    ):
+        datalayer: SqliteDataLayer,
+        reporter_actor_id: str,
+        actor_id: str,
+        report_id: str,
+        name: str,
+        content: str,
+    ) -> tuple[VulnerabilityReport, as_Offer]:
         from vultron.wire.as2.factories import rm_submit_report_activity
         from vultron.wire.as2.vocab.objects.vulnerability_report import (
             as_VulnerabilityReport,
@@ -812,7 +875,12 @@ class TestConcurrentExecution:
         return report, offer
 
     @staticmethod
-    def _spawn_and_join(datalayer, actor_id, reporter_actor_id, pairs):
+    def _spawn_and_join(
+        datalayer: SqliteDataLayer,
+        actor_id: str,
+        reporter_actor_id: str,
+        pairs: list[tuple[VulnerabilityReport, as_Offer, str]],
+    ) -> dict[str, Status]:
         """Spawn one thread per (report, offer, key) pair; join all; return results dict.
 
         ``pairs`` is a list of ``(report_obj, offer_obj, key_str)`` tuples.
@@ -872,10 +940,10 @@ class TestConcurrentExecution:
 
     def test_two_threads_both_succeed(
         self,
-        datalayer,
-        actor,
-        reporter_actor_id,
-    ):
+        datalayer: SqliteDataLayer,
+        actor: VultronService,
+        reporter_actor_id: str,
+    ) -> None:
         """Both threads complete with Status.SUCCESS (BTND-03-004)."""
         report_a, offer_a = self._make_report_offer(
             datalayer,
@@ -908,10 +976,10 @@ class TestConcurrentExecution:
 
     def test_two_threads_produce_distinct_links(
         self,
-        datalayer,
-        actor,
-        reporter_actor_id,
-    ):
+        datalayer: SqliteDataLayer,
+        actor: VultronService,
+        reporter_actor_id: str,
+    ) -> None:
         """Each thread writes its own VultronReportCaseLink; two distinct records exist."""
         report_a, offer_a = self._make_report_offer(
             datalayer,

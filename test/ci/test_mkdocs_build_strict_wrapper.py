@@ -75,7 +75,7 @@ def _run(
 )
 def test_wrapper_exit_code_agrees_with_its_message(
     tmp_path: Path, log: str, rc: int, passes: bool
-):
+) -> None:
     result = _run(tmp_path, log, rc)
     assert (result.returncode == 0) is passes, result.stdout
     if passes:

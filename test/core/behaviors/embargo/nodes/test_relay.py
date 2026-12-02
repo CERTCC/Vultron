@@ -490,7 +490,9 @@ class TestRelayEmbargoInviteToEachNode:
             embargo_proposer_id=PROPOSER,
         )
 
-    def _deadline(self, scenario: BTTestScenario, actor_id: str):
+    def _deadline(
+        self, scenario: BTTestScenario, actor_id: str
+    ) -> datetime | None:
         case = cast(VulnerabilityCase, scenario.dl.read(CASE_ID))
         record = scenario.dl.read(case.actor_participant_index[actor_id])
         assert isinstance(record, CaseParticipant)

@@ -71,7 +71,7 @@ router = APIRouter(prefix="/actors", tags=["Actors"])
     description="Returns a list of Actor examples.",
     operation_id="actors_list",
 )
-def get_actors(http_request: Request):
+def get_actors(http_request: Request) -> AS2JSONResponse:
     """Returns the actors this node hosts.
 
     Under ADR-0073 this enumerates hosted actors and reads each one's record
@@ -169,7 +169,7 @@ def create_actor(
     request: ActorCreateRequest,
     http_request: Request,
     clock: ClockPort = Depends(get_act_clock),
-):
+) -> AS2JSONResponse:
     """Create (or return existing) hosted actor record in that actor's own store.
 
     An actor is a process with API endpoints, and its id **is** the URL that
@@ -297,7 +297,7 @@ def register_peer(
     actor_id: str,
     request: PeerRegisterRequest,
     datalayer: DataLayer = Depends(get_actor_dl),
-):
+) -> AS2JSONResponse:
     """Record *request.id_* as a known peer in *actor_id*'s own store.
 
     The host actor must exist on this node (404 otherwise).  The peer id must

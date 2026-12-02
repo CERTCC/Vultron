@@ -24,23 +24,23 @@ from vultron.core.states.cs import CS_pxa
 class _PxaState:
     """Minimal PXA state object with a .state attribute."""
 
-    def __init__(self, state: CS_pxa):
+    def __init__(self, state: CS_pxa) -> None:
         self.state = state
 
 
 class _CaseStatusWithPxa:
-    def __init__(self, pxa_val):
+    def __init__(self, pxa_val) -> None:
         self.pxa = pxa_val
 
 
 class TestResolvePxaThreatState:
     """Unit tests for resolve_pxa_threat_state()."""
 
-    def test_returns_none_when_case_status_is_none(self):
+    def test_returns_none_when_case_status_is_none(self) -> None:
         """Returns None when case_status is None."""
         assert resolve_pxa_threat_state(None) is None
 
-    def test_returns_none_when_no_pxa_attribute(self):
+    def test_returns_none_when_no_pxa_attribute(self) -> None:
         """Returns None when case_status has no pxa attribute."""
 
         class _NoPxa:
@@ -48,18 +48,18 @@ class TestResolvePxaThreatState:
 
         assert resolve_pxa_threat_state(_NoPxa()) is None
 
-    def test_returns_none_when_pxa_state_is_pxa_lowercase(self):
+    def test_returns_none_when_pxa_state_is_pxa_lowercase(self) -> None:
         """Returns None when pxa state is CS_pxa.pxa (no P, X, or A set)."""
         cs = _CaseStatusWithPxa(_PxaState(CS_pxa.pxa))
         assert resolve_pxa_threat_state(cs) is None
 
-    def test_returns_state_when_pxa_state_is_threat(self):
+    def test_returns_state_when_pxa_state_is_threat(self) -> None:
         """Returns the CS_pxa state when at least one of P, X, A is set."""
         cs = _CaseStatusWithPxa(_PxaState(CS_pxa.Pxa))
         result = resolve_pxa_threat_state(cs)
         assert result == CS_pxa.Pxa
 
-    def test_returns_none_when_pxa_attr_is_none(self):
+    def test_returns_none_when_pxa_attr_is_none(self) -> None:
         """Returns None (no AttributeError) when case_status.pxa is None (issue #2877).
 
         A CaseStatus whose pxa attribute is set to None represents a participant

@@ -21,7 +21,7 @@ import vultron.core.states.cs as s
 
 
 class MyTestCase(unittest.TestCase):
-    def setUp(self):
+    def setUp(self) -> None:
         vfd = ["vfd", "Vfd", "VFd", "VFD"]
         pxa = ["pxa", "Pxa", "pXa", "pxA", "PXa", "pXA", "PxA", "PXA"]
 
@@ -30,7 +30,7 @@ class MyTestCase(unittest.TestCase):
         assert len(self.states) == 32
 
     @pytest.mark.spec("CSB-17-001")
-    def test_state_string_to_enums(self):
+    def test_state_string_to_enums(self) -> None:
         for state_string in self.states:
             vf, d, pxa = s.state_string_to_enums(state_string)
             assert state_string[:2] == vf.name
@@ -38,7 +38,7 @@ class MyTestCase(unittest.TestCase):
             assert state_string[3:] == pxa.name
 
     @pytest.mark.spec("CSB-17-001")
-    def test_state_string_to_enum2(self):
+    def test_state_string_to_enum2(self) -> None:
         for state_string in self.states:
             result = s.state_string_to_enum2(state_string)
             # for each character in state string, check that the string value matches
@@ -46,7 +46,7 @@ class MyTestCase(unittest.TestCase):
                 assert c == str(result[i])
 
     @pytest.mark.spec("CSB-17-001")
-    def test_CS_vfdpxa(self):
+    def test_CS_vfdpxa(self) -> None:
         for state_string in self.states:
             vf_str = state_string[:2]
             d_str = state_string[2:3]

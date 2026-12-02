@@ -2,8 +2,9 @@
 """Integration tests for AddLogEntryReceivedBT."""
 
 import json
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
-from typing import cast
+from typing import Any, cast
 from unittest.mock import MagicMock
 
 import py_trees
@@ -29,7 +30,7 @@ from vultron.adapters.outbox_sealed_body import (
     dump_outbound_body,
     read_sealed_body_dict,
 )
-from vultron.core.behaviors.bridge import BTBridge
+from vultron.core.behaviors.bridge import BTBridge, BTExecutionResult
 from vultron.core.behaviors.case.nodes.addressee import (
     ActivityAddressedToReceiverNode,
 )
@@ -121,7 +122,7 @@ _ZERO_HASH: str = "0" * 64  # arbitrary prev_log_hash for test chains
 
 
 @pytest.fixture
-def datalayer():
+def datalayer() -> SqliteDataLayer:
     """The participant's own replica store (ADR-0073).
 
     Almost every tree here executes as PARTICIPANT_ACTOR_ID, applying an
@@ -132,12 +133,12 @@ def datalayer():
 
 
 @pytest.fixture
-def bridge(datalayer):
+def bridge(datalayer: SqliteDataLayer) -> BTBridge:
     return BTBridge(datalayer=datalayer)
 
 
 @pytest.fixture
-def case_actor(datalayer):
+def case_actor(datalayer: SqliteDataLayer) -> VultronService:
     actor = make(
         VultronService,
         name="Case Actor",
@@ -149,7 +150,7 @@ def case_actor(datalayer):
 
 
 @pytest.fixture
-def case_obj(datalayer):
+def case_obj(datalayer: SqliteDataLayer) -> VulnerabilityCase:
     case = make(VulnerabilityCase, id_=CASE_ID, attributed_to=OWNER_ACTOR_ID)
     datalayer.save(case)
     return case
@@ -204,7 +205,9 @@ def _make_event(
     return event
 
 
-def test_create_add_log_entry_tree_is_doors_intake_then_path_branches():
+def test_create_add_log_entry_tree_is_doors_intake_then_path_branches() -> (
+    None
+):
     tree = create_add_log_entry_tree(
         sender_rule=AddLedgerEntryReceivedUseCase.sender_entitlement
     )
@@ -242,15 +245,20 @@ def test_create_add_log_entry_tree_is_doors_intake_then_path_branches():
     )
 
 
-def _archived(datalayer, event) -> bool:
+def _archived(
+    datalayer: SqliteDataLayer, event: AddLogEntryReceivedEvent
+) -> bool:
     record = datalayer.read(ReceivedActivityRecord.build_id(event.activity_id))
     return isinstance(record, ReceivedActivityRecord)
 
 
 @pytest.mark.spec("CLP-10-017")
 def test_announce_archives_the_received_activity(
-    bridge, datalayer, case_actor, case_obj
-):
+    bridge: BTBridge,
+    datalayer: SqliteDataLayer,
+    case_actor: VultronService,
+    case_obj: VulnerabilityCase,
+) -> None:
     entry = _make_entry(0, case_obj.genesis_hash)
     event = _make_event(entry, actor_id=case_actor.id_)
 
@@ -269,7 +277,7 @@ def test_announce_archives_the_received_activity(
 
 
 @pytest.fixture
-def owner_bridge():
+def owner_bridge() -> BTBridge:
     """A BTBridge backed by a DataLayer scoped to OWNER_ACTOR_ID.
 
     Used by the bootstrap window test so that execute_with_setup(actor_id=
@@ -293,8 +301,8 @@ def owner_bridge():
 @pytest.mark.spec("CM-02-011")
 @pytest.mark.spec("CM-02-012")
 def test_case_manager_role_takes_authority_arm_without_service_object(
-    owner_bridge,
-):
+    owner_bridge: BTBridge,
+) -> None:
     """CM-02-012 bootstrap window: the authority recognizes its own ledger entry.
 
     The actor enacting ``CVDRole.CASE_MANAGER`` must take the *authority* arm of
@@ -328,8 +336,11 @@ def test_case_manager_role_takes_authority_arm_without_service_object(
 @pytest.mark.spec("SYNC-02-001")
 @pytest.mark.spec("SYNC-12-002")
 def test_participant_persists_valid_entry(
-    bridge, datalayer, case_actor, case_obj
-):
+    bridge: BTBridge,
+    datalayer: SqliteDataLayer,
+    case_actor: VultronService,
+    case_obj: VulnerabilityCase,
+) -> None:
     entry = _make_entry(0, case_obj.genesis_hash)
     event = _make_event(entry, actor_id=case_actor.id_)
 
@@ -350,8 +361,8 @@ def test_participant_persists_valid_entry(
 @pytest.mark.spec("SYNC-13-005")
 @pytest.mark.spec("SYNC-12-003")
 def test_case_actor_round_trip_logs_delivery_without_repersisting(
-    bridge, datalayer, case_actor
-):
+    bridge: BTBridge, datalayer: SqliteDataLayer, case_actor: VultronService
+) -> None:
     entry = _make_entry(0)
     datalayer.save(entry)
     event = _make_event(entry, actor_id=case_actor.id_)
@@ -378,7 +389,9 @@ def test_case_actor_round_trip_logs_delivery_without_repersisting(
 CASE_ACTOR_ACTOR_ID = "https://example.org/actors/case-actor"
 
 
-def _seed_case_manager(datalayer, case_obj) -> None:
+def _seed_case_manager(
+    datalayer: SqliteDataLayer, case_obj: VulnerabilityCase
+) -> None:
     """Register the case's CaseActor as a CVDRole.CASE_MANAGER participant.
 
     Authority is the role (ADR-0088), resolved by resolve_case_manager_id, not a
@@ -401,7 +414,9 @@ def _seed_case_manager(datalayer, case_obj) -> None:
 
 @pytest.mark.spec("CLP-01-003")
 @pytest.mark.spec("SYNC-13-006")
-def test_case_actor_spoofed_sender_fails(bridge, datalayer, case_obj):
+def test_case_actor_spoofed_sender_fails(
+    bridge: BTBridge, datalayer: SqliteDataLayer, case_obj: VulnerabilityCase
+) -> None:
     # Discriminating spoof test: the case IS seeded with its CASE_MANAGER
     # (so the CaseActor resolves) and the entry is chain-consistent
     # (prev_log_hash == genesis), so both the missing-case path and the
@@ -430,7 +445,9 @@ def test_case_actor_spoofed_sender_fails(bridge, datalayer, case_obj):
 
 
 @pytest.mark.spec("CLP-01-003")
-def test_case_actor_legit_sender_accepted(bridge, datalayer, case_obj):
+def test_case_actor_legit_sender_accepted(
+    bridge: BTBridge, datalayer: SqliteDataLayer, case_obj: VulnerabilityCase
+) -> None:
     """The CASE_MANAGER's own announce passes the participant sender gate."""
     _seed_case_manager(datalayer, case_obj)
     entry = _make_entry(0, case_obj.genesis_hash)
@@ -454,8 +471,8 @@ def test_case_actor_legit_sender_accepted(bridge, datalayer, case_obj):
 @pytest.mark.spec("SYNC-03-001")
 @pytest.mark.spec("SYNC-08-005")
 def test_hash_mismatch_sends_reject_and_does_not_store(
-    bridge, datalayer, case_actor
-):
+    bridge: BTBridge, datalayer: SqliteDataLayer, case_actor: VultronService
+) -> None:
     first_entry = _make_entry(0)
     datalayer.save(first_entry)
     bad_entry = _make_entry(1, "badbadbadbadbad0" * 4)
@@ -484,8 +501,8 @@ def test_hash_mismatch_sends_reject_and_does_not_store(
 @pytest.mark.spec("MSM-05-008")
 @pytest.mark.spec("RF-08-004")
 def test_the_gap_nak_rejects_the_entry_and_names_the_add(
-    bridge, datalayer, case_actor
-):
+    bridge: BTBridge, datalayer: SqliteDataLayer, case_actor: VultronService
+) -> None:
     """The gap NAK is ``Reject(CaseLedgerEntry)``: its object is the entry
     it could not apply, and its ``inReplyTo`` the ``Add`` that carried it
     (ADR-0204)."""
@@ -526,8 +543,12 @@ def _tampered(entry: CaseLedgerEntry) -> CaseLedgerEntry:
 @pytest.mark.spec("SYNC-12-001")
 @pytest.mark.spec("CLP-04-008")
 def test_replica_refuses_entry_whose_hash_does_not_match_content(
-    bridge, datalayer, case_actor, case_obj, caplog
-):
+    bridge: BTBridge,
+    datalayer: SqliteDataLayer,
+    case_actor: VultronService,
+    case_obj: VulnerabilityCase,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     """An entry that extends the tail but fails its own hash is refused (#3744).
 
     No effect, no store, and no ``Reject(CaseLedgerEntry)``: a replay would
@@ -560,8 +581,11 @@ def test_replica_refuses_entry_whose_hash_does_not_match_content(
 @pytest.mark.spec("SYNC-03-012")
 @pytest.mark.spec("SYNC-03-006")
 def test_replica_does_not_buffer_forward_gap_entry_with_bad_hash(
-    bridge, datalayer, case_actor, case_obj
-):
+    bridge: BTBridge,
+    datalayer: SqliteDataLayer,
+    case_actor: VultronService,
+    case_obj: VulnerabilityCase,
+) -> None:
     """A tampered entry ahead of the tail is refused, not held for later."""
     entry = _tampered(_make_entry(2))
     event = _make_event(entry, actor_id=case_actor.id_)
@@ -624,8 +648,11 @@ class TestAddLogEntryAppliesEmbargoTeardown:
     @pytest.mark.spec("SYNC-12-001")
     @pytest.mark.spec("SYNC-12-002")
     def test_participant_reaches_em_exited_on_remove_embargo_entry(
-        self, bridge, datalayer, case_actor
-    ):
+        self,
+        bridge: BTBridge,
+        datalayer: SqliteDataLayer,
+        case_actor: VultronService,
+    ) -> None:
         """BT applies EM.EXITED when entry has remove_embargo_event_from_case."""
         case = _make_case_with_em_active(datalayer)
         entry = _make_remove_embargo_entry(0, case.genesis_hash)
@@ -648,8 +675,11 @@ class TestAddLogEntryAppliesEmbargoTeardown:
 
     @pytest.mark.spec("SYNC-12-003")
     def test_already_stored_entry_early_exits_successfully(
-        self, bridge, datalayer, case_actor
-    ):
+        self,
+        bridge: BTBridge,
+        datalayer: SqliteDataLayer,
+        case_actor: VultronService,
+    ) -> None:
         """Already-stored entry exits early without re-applying effects (SYNC-12-003)."""
         case = make(
             VulnerabilityCase,
@@ -696,7 +726,12 @@ class TestAddLogEntryAppliesEmbargoTeardown:
         )
 
     @pytest.mark.spec("SYNC-12-003")
-    def test_em_exited_is_idempotent(self, bridge, datalayer, case_actor):
+    def test_em_exited_is_idempotent(
+        self,
+        bridge: BTBridge,
+        datalayer: SqliteDataLayer,
+        case_actor: VultronService,
+    ) -> None:
         """Running BT when case is already EM.EXITED must succeed silently."""
         case = make(
             VulnerabilityCase,
@@ -797,7 +832,9 @@ def _make_consent_row_entry(
 
 
 def _seed_invited_participant(
-    datalayer, case_obj, consent: EmbargoConsentState | None
+    datalayer: SqliteDataLayer,
+    case_obj: VulnerabilityCase,
+    consent: EmbargoConsentState | None,
 ) -> str:
     """Give the replica a participant record for this store's actor.
 
@@ -831,8 +868,11 @@ class TestAddLogEntryAppliesEmbargoInviteRelay:
     @pytest.mark.spec("CM-28-023")
     @pytest.mark.spec("EP-09-007")
     def test_replica_records_invitee_deadline_from_relayed_invite_entry(
-        self, bridge, datalayer, case_obj
-    ):
+        self,
+        bridge: BTBridge,
+        datalayer: SqliteDataLayer,
+        case_obj: VulnerabilityCase,
+    ) -> None:
         """The invitee's deadline appears in the replica after replay.
 
         The relayed Invite is followed by the CASE_MANAGER's
@@ -875,8 +915,12 @@ class TestAddLogEntryAppliesEmbargoInviteRelay:
 
     @pytest.mark.spec("CM-28-014", "CM-28-030")
     def test_replica_reads_expired_from_expiry_entry(
-        self, bridge, datalayer, case_actor, case_obj
-    ):
+        self,
+        bridge: BTBridge,
+        datalayer: SqliteDataLayer,
+        case_actor: VultronService,
+        case_obj: VulnerabilityCase,
+    ) -> None:
         """A replica learns an expiry from the entry and never computes one.
 
         The expiry is the CASE_MANAGER's ``Update(EmbargoConsent)`` carrying
@@ -967,8 +1011,12 @@ class TestAddLogEntryAppliesNoteAttachment:
     @pytest.mark.spec("SYNC-12-001")
     @pytest.mark.spec("SYNC-02-001")
     def test_participant_attaches_note_on_add_note_entry(
-        self, bridge, datalayer, case_actor, case_obj
-    ):
+        self,
+        bridge: BTBridge,
+        datalayer: SqliteDataLayer,
+        case_actor: VultronService,
+        case_obj: VulnerabilityCase,
+    ) -> None:
         """BT attaches note ID to case replica when entry is add_note_to_case.
 
         A non-CaseActor participant must learn about note additions exclusively
@@ -994,8 +1042,12 @@ class TestAddLogEntryAppliesNoteAttachment:
 
     @pytest.mark.spec("SYNC-12-003")
     def test_note_attachment_is_idempotent(
-        self, bridge, datalayer, case_actor, case_obj
-    ):
+        self,
+        bridge: BTBridge,
+        datalayer: SqliteDataLayer,
+        case_actor: VultronService,
+        case_obj: VulnerabilityCase,
+    ) -> None:
         """Running BT twice with same note entry attaches note exactly once."""
         case_obj.notes.append(NOTE_ID)
         datalayer.save(case_obj)
@@ -1021,8 +1073,12 @@ class TestAddLogEntryAppliesNoteAttachment:
         assert updated.notes.count(NOTE_ID) == 1
 
     def test_note_not_attached_for_non_note_entry(
-        self, bridge, datalayer, case_actor, case_obj
-    ):
+        self,
+        bridge: BTBridge,
+        datalayer: SqliteDataLayer,
+        case_actor: VultronService,
+        case_obj: VulnerabilityCase,
+    ) -> None:
         """NoteEffects Selector short-circuits for unrelated semantic types."""
         entry = _make_entry(
             0, case_obj.genesis_hash
@@ -1051,8 +1107,12 @@ class TestAddLogEntryAppliesNoteRemoval:
     @pytest.mark.spec("SYNC-12-001")
     @pytest.mark.spec("RSH-08-004")
     def test_participant_detaches_note_on_remove_note_entry(
-        self, bridge, datalayer, case_actor, case_obj
-    ):
+        self,
+        bridge: BTBridge,
+        datalayer: SqliteDataLayer,
+        case_actor: VultronService,
+        case_obj: VulnerabilityCase,
+    ) -> None:
         case_obj.notes.append(NOTE_ID)
         datalayer.save(case_obj)
         entry = _to_persistable_entry(
@@ -1093,8 +1153,12 @@ class TestAddLogEntryAppliesReportAddition:
     @pytest.mark.spec("SYNC-12-001")
     @pytest.mark.spec("RSH-08-004")
     def test_participant_lists_report_on_add_report_entry(
-        self, bridge, datalayer, case_actor, case_obj
-    ):
+        self,
+        bridge: BTBridge,
+        datalayer: SqliteDataLayer,
+        case_actor: VultronService,
+        case_obj: VulnerabilityCase,
+    ) -> None:
         """An entry with no offer still converges the report list."""
         report_id = "https://example.org/reports/added-later"
         entry = _to_persistable_entry(
@@ -1168,8 +1232,12 @@ class TestAddLogEntryAppliesParticipantStatus:
     @pytest.mark.spec("SYNC-12-001")
     @pytest.mark.spec("SYNC-12-002")
     def test_participant_status_applied_on_matching_entry(
-        self, bridge, datalayer, case_actor, case_obj
-    ):
+        self,
+        bridge: BTBridge,
+        datalayer: SqliteDataLayer,
+        case_actor: VultronService,
+        case_obj: VulnerabilityCase,
+    ) -> None:
         """BT applies participant status when entry has add_participant_status_to_participant."""
         from vultron.core.models.case_participant import CaseParticipant
 
@@ -1203,8 +1271,12 @@ class TestAddLogEntryAppliesParticipantStatus:
         assert PARTICIPANT_STATUS_ID in status_ids
 
     def test_participant_status_not_applied_for_other_semantic_types(
-        self, bridge, datalayer, case_actor, case_obj
-    ):
+        self,
+        bridge: BTBridge,
+        datalayer: SqliteDataLayer,
+        case_actor: VultronService,
+        case_obj: VulnerabilityCase,
+    ) -> None:
         """ParticipantStatusEffects Selector short-circuits for unrelated semantic types."""
         entry = _make_entry(
             0, case_obj.genesis_hash
@@ -1370,7 +1442,12 @@ class TestAddLogEntryAppliesStubPath:
     entry stores the record, and the invitee's own Accept and Reject messages
     are the entries for their effects (ADR-0114)."""
 
-    def _announce(self, bridge, case_actor, entry):
+    def _announce(
+        self: CaseLedgerEntry,
+        bridge: BTBridge,
+        case_actor: VultronService,
+        entry,
+    ) -> BTExecutionResult:
         return run_tree(
             bridge,
             tree=create_add_log_entry_tree(
@@ -1387,12 +1464,18 @@ class TestAddLogEntryAppliesStubPath:
         assert isinstance(record, CaseParticipant)
         return record
 
-    def _embargoed_case(self, datalayer, case_obj):
+    def _embargoed_case(
+        self, datalayer: SqliteDataLayer, case_obj: VulnerabilityCase
+    ) -> None:
         activate(case_obj, ACTIVE_EMBARGO_ID)
         datalayer.save(case_obj)
 
     def _seat(
-        self, bridge, datalayer, case_actor, case_obj
+        self,
+        bridge: BTBridge,
+        datalayer: SqliteDataLayer,
+        case_actor: VultronService,
+        case_obj: VulnerabilityCase,
     ) -> CaseLedgerEntry:
         create = _add_participant_entry(
             _invitee_record(), 0, case_obj.genesis_hash
@@ -1405,8 +1488,12 @@ class TestAddLogEntryAppliesStubPath:
     @pytest.mark.spec("CM-11-025")
     @pytest.mark.spec("SYNC-12-001")
     def test_add_entry_stores_the_record_exactly_as_carried(
-        self, bridge, datalayer, case_actor, case_obj
-    ):
+        self,
+        bridge: BTBridge,
+        datalayer: SqliteDataLayer,
+        case_actor: VultronService,
+        case_obj: VulnerabilityCase,
+    ) -> None:
         sent = _invitee_record()
         entry = _add_participant_entry(sent, 0, case_obj.genesis_hash)
 
@@ -1419,8 +1506,12 @@ class TestAddLogEntryAppliesStubPath:
 
     @pytest.mark.spec("CM-11-025", "CM-23-044", "VAM-06-004")
     def test_add_entry_seats_the_record_in_the_case_its_target_names(
-        self, bridge, datalayer, case_actor, case_obj
-    ):
+        self,
+        bridge: BTBridge,
+        datalayer: SqliteDataLayer,
+        case_actor: VultronService,
+        case_obj: VulnerabilityCase,
+    ) -> None:
         """The record joins the participant list of the ``target`` case."""
         sent = _invitee_record()
         entry = _add_participant_entry(sent, 0, case_obj.genesis_hash)
@@ -1451,8 +1542,15 @@ class TestAddLogEntryAppliesStubPath:
         ids=["no-target", "another-case"],
     )
     def test_add_entry_naming_no_case_or_another_case_seats_nothing(
-        self, bridge, datalayer, case_actor, case_obj, caplog, target, reason
-    ):
+        self,
+        bridge: BTBridge,
+        datalayer: SqliteDataLayer,
+        case_actor: VultronService,
+        case_obj: VulnerabilityCase,
+        caplog: pytest.LogCaptureFixture,
+        target: str | None,
+        reason: str,
+    ) -> None:
         """The replica does not infer the list from the verb or ``context``."""
         sent = _invitee_record()
         entry = _add_participant_entry(
@@ -1476,8 +1574,12 @@ class TestAddLogEntryAppliesStubPath:
     @pytest.mark.spec("OID-01-006")
     @pytest.mark.spec("SYNC-12-001")
     def test_a_slash_spelled_carried_record_is_stored_canonical(
-        self, bridge, datalayer, case_actor, case_obj
-    ):
+        self,
+        bridge: BTBridge,
+        datalayer: SqliteDataLayer,
+        case_actor: VultronService,
+        case_obj: VulnerabilityCase,
+    ) -> None:
         """The entry keeps its writer's spelling of the record's actor
         (OID-01-008); the replica stores the canonical one, which
         ``attributed_to``'s type requires, instead of refusing the entry
@@ -1501,8 +1603,12 @@ class TestAddLogEntryAppliesStubPath:
 
     @pytest.mark.spec("CM-31-037")
     def test_the_accept_entry_signs_consent_and_marks_joined(
-        self, bridge, datalayer, case_actor, case_obj
-    ):
+        self,
+        bridge: BTBridge,
+        datalayer: SqliteDataLayer,
+        case_actor: VultronService,
+        case_obj: VulnerabilityCase,
+    ) -> None:
         self._embargoed_case(datalayer, case_obj)
         create = self._seat(bridge, datalayer, case_actor, case_obj)
         accept = _accept_entry(1, create.entry_hash)
@@ -1527,8 +1633,12 @@ class TestAddLogEntryAppliesStubPath:
     @pytest.mark.spec("OID-01-006")
     @pytest.mark.spec("CM-31-012")
     def test_a_slash_spelled_accept_reaches_the_canonical_record(
-        self, bridge, datalayer, case_actor, case_obj
-    ):
+        self,
+        bridge: BTBridge,
+        datalayer: SqliteDataLayer,
+        case_actor: VultronService,
+        case_obj: VulnerabilityCase,
+    ) -> None:
         """The Accept's snapshot keeps the invitee's trailing slash; the
         replica's index names it canonically, and the reply still lands."""
         self._embargoed_case(datalayer, case_obj)
@@ -1553,8 +1663,12 @@ class TestAddLogEntryAppliesStubPath:
 
     @pytest.mark.spec("CM-11-027")
     def test_the_reject_entry_declines_the_embargo_in_force(
-        self, bridge, datalayer, case_actor, case_obj
-    ):
+        self,
+        bridge: BTBridge,
+        datalayer: SqliteDataLayer,
+        case_actor: VultronService,
+        case_obj: VulnerabilityCase,
+    ) -> None:
         self._embargoed_case(datalayer, case_obj)
         create = self._seat(bridge, datalayer, case_actor, case_obj)
         reject = _reject_entry(1, create.entry_hash)
@@ -1575,8 +1689,13 @@ class TestAddLogEntryAppliesStubPath:
         "build_entry", [_accept_entry, _reject_entry], ids=["accept", "reject"]
     )
     def test_a_reply_entry_with_no_record_fails_and_stores_nothing(
-        self, bridge, datalayer, case_actor, case_obj, build_entry
-    ):
+        self,
+        bridge: BTBridge,
+        datalayer: SqliteDataLayer,
+        case_actor: VultronService,
+        case_obj: VulnerabilityCase,
+        build_entry: Callable[..., Any],
+    ) -> None:
         """No record held: a broken invariant, so the entry is refused."""
         entry = build_entry(0, case_obj.genesis_hash)
 
@@ -1590,8 +1709,12 @@ class TestAddLogEntryAppliesStubPath:
 
     @pytest.mark.spec("CLP-15-008")
     def test_an_accept_entry_without_published_fails_and_changes_nothing(
-        self, bridge, datalayer, case_actor, case_obj
-    ):
+        self,
+        bridge: BTBridge,
+        datalayer: SqliteDataLayer,
+        case_actor: VultronService,
+        case_obj: VulnerabilityCase,
+    ) -> None:
         """A time the entry does not carry is never replaced by the clock."""
         self._embargoed_case(datalayer, case_obj)
         create = self._seat(bridge, datalayer, case_actor, case_obj)
@@ -1611,8 +1734,12 @@ class TestAddLogEntryAppliesStubPath:
 
     @pytest.mark.spec("SYNC-12-003")
     def test_the_same_entries_applied_again_leave_one_identical_record(
-        self, bridge, datalayer, case_actor, case_obj
-    ):
+        self,
+        bridge: BTBridge,
+        datalayer: SqliteDataLayer,
+        case_actor: VultronService,
+        case_obj: VulnerabilityCase,
+    ) -> None:
         self._embargoed_case(datalayer, case_obj)
         create = self._seat(bridge, datalayer, case_actor, case_obj)
         accept = _accept_entry(1, create.entry_hash)
@@ -1634,8 +1761,12 @@ class TestAddLogEntryAppliesStubPath:
 
     @pytest.mark.spec("SYNC-12-003")
     def test_create_entry_for_a_record_already_held_changes_nothing(
-        self, bridge, datalayer, case_actor, case_obj
-    ):
+        self,
+        bridge: BTBridge,
+        datalayer: SqliteDataLayer,
+        case_actor: VultronService,
+        case_obj: VulnerabilityCase,
+    ) -> None:
         held = _invitee_record()
         held.joined = True
         datalayer.create(held)
@@ -1655,8 +1786,12 @@ class TestAddLogEntryAppliesStubPath:
     @pytest.mark.spec("SYNC-15-002")
     @pytest.mark.spec("CM-31-038")
     def test_a_stale_accept_replayed_over_a_seed_that_is_ahead_changes_nothing(
-        self, bridge, datalayer, case_actor, case_obj
-    ):
+        self,
+        bridge: BTBridge,
+        datalayer: SqliteDataLayer,
+        case_actor: VultronService,
+        case_obj: VulnerabilityCase,
+    ) -> None:
         """A late joiner is seeded, then replays the ledger from genesis.
 
         The seed already holds the record joined and the consent AGREED and a
@@ -1692,8 +1827,12 @@ class TestAddLogEntryAppliesStubPath:
         assert self._held(datalayer).model_dump(mode="json") == before
 
     def test_the_stub_path_slots_do_not_apply_to_other_semantic_types(
-        self, bridge, datalayer, case_actor, case_obj
-    ):
+        self,
+        bridge: BTBridge,
+        datalayer: SqliteDataLayer,
+        case_actor: VultronService,
+        case_obj: VulnerabilityCase,
+    ) -> None:
         entry = _make_entry(
             0, case_obj.genesis_hash
         )  # semantic_type="test_event"
@@ -1726,8 +1865,11 @@ class TestEffectsFailureBlocksPersist:
     @pytest.mark.spec("SYNC-12-001")
     @pytest.mark.spec("SYNC-12-002")
     def test_apply_embargo_failure_blocks_persist(
-        self, bridge, datalayer, case_actor
-    ):
+        self,
+        bridge: BTBridge,
+        datalayer: SqliteDataLayer,
+        case_actor: VultronService,
+    ) -> None:
         """PersistReceivedLogEntry must NOT run when ApplyEmbargoTeardown returns FAILURE."""
         case = _make_case_with_em_active(datalayer)
         entry = _make_remove_embargo_entry(0, case.genesis_hash)
@@ -1754,8 +1896,12 @@ class TestEffectsFailureBlocksPersist:
     @pytest.mark.spec("SYNC-12-001")
     @pytest.mark.spec("SYNC-12-002")
     def test_apply_participant_status_failure_blocks_persist(
-        self, bridge, datalayer, case_actor, case_obj
-    ):
+        self,
+        bridge: BTBridge,
+        datalayer: SqliteDataLayer,
+        case_actor: VultronService,
+        case_obj: VulnerabilityCase,
+    ) -> None:
         """PersistReceivedLogEntry must NOT run when ApplyParticipantStatusFromLedger returns FAILURE."""
         entry = _make_participant_status_entry(0, case_obj.genesis_hash)
         event = _make_event(entry, actor_id=case_actor.id_)
@@ -1783,8 +1929,12 @@ class TestEffectsFailureBlocksPersist:
     @pytest.mark.spec("SYNC-12-001")
     @pytest.mark.spec("SYNC-12-002")
     def test_apply_note_failure_blocks_persist(
-        self, bridge, datalayer, case_actor, case_obj
-    ):
+        self,
+        bridge: BTBridge,
+        datalayer: SqliteDataLayer,
+        case_actor: VultronService,
+        case_obj: VulnerabilityCase,
+    ) -> None:
         """PersistReceivedLogEntry must NOT run when ApplyNoteFromLedger returns FAILURE."""
         entry = _make_add_note_entry(0, case_obj.genesis_hash)
         event = _make_event(entry, actor_id=case_actor.id_)
@@ -1810,8 +1960,12 @@ class TestEffectsFailureBlocksPersist:
     @pytest.mark.spec("SYNC-12-001")
     @pytest.mark.spec("SYNC-12-002")
     def test_apply_invite_accept_failure_blocks_persist(
-        self, bridge, datalayer, case_actor, case_obj
-    ):
+        self,
+        bridge: BTBridge,
+        datalayer: SqliteDataLayer,
+        case_actor: VultronService,
+        case_obj: VulnerabilityCase,
+    ) -> None:
         """PersistReceivedLogEntry must NOT run when the Accept apply FAILS."""
         entry = _accept_entry(0, case_obj.genesis_hash)
         event = _make_event(entry, actor_id=case_actor.id_)
@@ -1886,8 +2040,11 @@ class TestAddLogEntryCloseCaseChangesNoRmState:
     @pytest.mark.spec("CM-23-016")
     @pytest.mark.spec("CM-23-024")
     def test_close_case_entry_alone_changes_no_rm_state(
-        self, bridge, datalayer, case_actor
-    ):
+        self,
+        bridge: BTBridge,
+        datalayer: SqliteDataLayer,
+        case_actor: VultronService,
+    ) -> None:
         """Applying close_case persists the entry and writes no status.
 
         The CASE_MANAGER commits one status entry per RM step after the
@@ -1922,7 +2079,9 @@ class TestAddLogEntryCloseCaseChangesNoRmState:
         )
 
     @pytest.mark.spec("SYNC-12-003")
-    def test_close_case_apply_is_idempotent(self, datalayer):
+    def test_close_case_apply_is_idempotent(
+        self, datalayer: SqliteDataLayer
+    ) -> None:
         """The CASE_MANAGER's Leave advance, run twice, writes RM.CLOSED once.
 
         Calls the advance node directly, so this checks the node's own
@@ -2003,8 +2162,12 @@ class TestAddLogEntryAppliesOwnershipTransfer:
     @pytest.mark.spec("SYNC-12-001")
     @pytest.mark.spec("SYNC-12-002")
     def test_participant_updates_attributed_to_on_ownership_transfer(
-        self, bridge, datalayer, case_actor, case_obj
-    ):
+        self,
+        bridge: BTBridge,
+        datalayer: SqliteDataLayer,
+        case_actor: VultronService,
+        case_obj: VulnerabilityCase,
+    ) -> None:
         """BT copies attributed_to onto the replica from an update_case_owner entry."""
         entry = _make_ownership_transfer_entry(
             0, NEW_OWNER_ID, case_obj.genesis_hash
@@ -2028,8 +2191,12 @@ class TestAddLogEntryAppliesOwnershipTransfer:
 
     @pytest.mark.spec("OID-01-006")
     def test_a_slash_spelled_new_owner_is_copied_canonical(
-        self, bridge, datalayer, case_actor, case_obj
-    ):
+        self,
+        bridge: BTBridge,
+        datalayer: SqliteDataLayer,
+        case_actor: VultronService,
+        case_obj: VulnerabilityCase,
+    ) -> None:
         """The entry keeps its writer's spelling; the replica stores the
         canonical one, which ``attributed_to``'s type requires (#5919)."""
         entry = _make_ownership_transfer_entry(
@@ -2054,8 +2221,11 @@ class TestAddLogEntryAppliesOwnershipTransfer:
 
     @pytest.mark.spec("SYNC-12-003")
     def test_ownership_transfer_is_idempotent(
-        self, bridge, datalayer, case_actor
-    ):
+        self,
+        bridge: BTBridge,
+        datalayer: SqliteDataLayer,
+        case_actor: VultronService,
+    ) -> None:
         """Running BT when case already has correct owner must succeed silently."""
         case = make(VulnerabilityCase, id_=CASE_ID, attributed_to=NEW_OWNER_ID)
         datalayer.save(case)
@@ -2080,8 +2250,12 @@ class TestAddLogEntryAppliesOwnershipTransfer:
         assert updated.attributed_to == NEW_OWNER_ID
 
     def test_ownership_transfer_not_applied_for_unrelated_event(
-        self, bridge, datalayer, case_actor, case_obj
-    ):
+        self,
+        bridge: BTBridge,
+        datalayer: SqliteDataLayer,
+        case_actor: VultronService,
+        case_obj: VulnerabilityCase,
+    ) -> None:
         """OwnershipTransferEffects Selector short-circuits for unrelated semantic types."""
         entry = _make_entry(
             0, case_obj.genesis_hash
@@ -2106,8 +2280,12 @@ class TestAddLogEntryAppliesOwnershipTransfer:
     @pytest.mark.spec("SYNC-12-001")
     @pytest.mark.spec("CM-23-016")
     def test_an_entry_carrying_no_owner_fails_and_is_not_persisted(
-        self, bridge, datalayer, case_actor, case_obj
-    ):
+        self,
+        bridge: BTBridge,
+        datalayer: SqliteDataLayer,
+        case_actor: VultronService,
+        case_obj: VulnerabilityCase,
+    ) -> None:
         """No owner to copy: the replica computes none, and stores no entry."""
         entry = _make_ownership_transfer_entry(0, None, case_obj.genesis_hash)
         event = _make_event(entry, actor_id=case_actor.id_)
@@ -2129,7 +2307,9 @@ class TestAddLogEntryAppliesOwnershipTransfer:
         assert updated.attributed_to == OWNER_ACTOR_ID
 
 
-def _run_announce(bridge, case_actor, entry: CaseLedgerEntry):
+def _run_announce(
+    bridge: BTBridge, case_actor: VultronService, entry: CaseLedgerEntry
+) -> BTExecutionResult:
     return run_tree(
         bridge,
         tree=create_add_log_entry_tree(
@@ -2163,7 +2343,9 @@ class TestAddLogEntryAppliesParticipantUpdate:
         datalayer.save(case_obj)
         return participant
 
-    def _entry(self, case_obj, record: CaseParticipant) -> CaseLedgerEntry:
+    def _entry(
+        self, case_obj: VulnerabilityCase, record: CaseParticipant
+    ) -> CaseLedgerEntry:
         return _to_persistable_entry(
             HashChainLedgerRecord(
                 case_id=CASE_ID,
@@ -2185,8 +2367,12 @@ class TestAddLogEntryAppliesParticipantUpdate:
     @pytest.mark.spec("CM-23-016")
     @pytest.mark.spec("CM-21-002")
     def test_the_carried_record_replaces_the_held_one(
-        self, bridge, datalayer, case_actor, case_obj
-    ):
+        self,
+        bridge: BTBridge,
+        datalayer: SqliteDataLayer,
+        case_actor: VultronService,
+        case_obj: VulnerabilityCase,
+    ) -> None:
         held = self._held(datalayer, case_obj)
         carried = held.model_copy(deep=True)
         carried.add_role(CVDRole.CASE_OWNER)
@@ -2202,8 +2388,12 @@ class TestAddLogEntryAppliesParticipantUpdate:
 
     @pytest.mark.spec("CM-23-016")
     def test_a_record_the_replica_does_not_hold_is_not_created(
-        self, bridge, datalayer, case_actor, case_obj
-    ):
+        self,
+        bridge: BTBridge,
+        datalayer: SqliteDataLayer,
+        case_actor: VultronService,
+        case_obj: VulnerabilityCase,
+    ) -> None:
         """An update seats no one: the roster entry that seats it does."""
         stranger = make(
             CaseParticipant,
@@ -2222,8 +2412,12 @@ class TestAddLogEntryAppliesParticipantUpdate:
 
     @pytest.mark.spec("CM-23-016")
     def test_a_record_under_another_id_is_left_alone(
-        self, bridge, datalayer, case_actor, case_obj
-    ):
+        self,
+        bridge: BTBridge,
+        datalayer: SqliteDataLayer,
+        case_actor: VultronService,
+        case_obj: VulnerabilityCase,
+    ) -> None:
         """The replica indexes the actor under another record: nothing stored."""
         held = self._held(datalayer, case_obj)
         carried = held.model_copy(
@@ -2245,8 +2439,12 @@ class TestAddLogEntryAppliesParticipantUpdate:
     @pytest.mark.spec("CM-23-016")
     @pytest.mark.spec("CM-21-007")
     def test_the_accept_entry_alone_moves_no_owner(
-        self, bridge, datalayer, case_actor, case_obj
-    ):
+        self,
+        bridge: BTBridge,
+        datalayer: SqliteDataLayer,
+        case_actor: VultronService,
+        case_obj: VulnerabilityCase,
+    ) -> None:
         """The Accept's consequences are entries of their own (#4439)."""
         entry = _to_persistable_entry(
             HashChainLedgerRecord(
@@ -2285,8 +2483,11 @@ class TestAddLogEntryOfOwnershipTransferReject:
     @pytest.mark.spec("RSH-08-004")
     @pytest.mark.spec("CM-21-033")
     def test_reject_entry_is_persisted_and_ownership_unchanged(
-        self, bridge, datalayer, case_actor
-    ):
+        self,
+        bridge: BTBridge,
+        datalayer: SqliteDataLayer,
+        case_actor: VultronService,
+    ) -> None:
         case = make(
             VulnerabilityCase, id_=CASE_ID, attributed_to=OWNER_ACTOR_ID
         )
@@ -2403,8 +2604,11 @@ class TestAnnounceTreeEmitImpossibleStateFault:
     @pytest.mark.spec("SYNC-12-001")
     @pytest.mark.spec("RSH-09-013")
     def test_impossible_composite_state_emits_fault_and_blocks_persist(
-        self, datalayer, case_actor, case_obj
-    ):
+        self,
+        datalayer: SqliteDataLayer,
+        case_actor: VultronService,
+        case_obj: VulnerabilityCase,
+    ) -> None:
         """Full tree: rm=VALID+vf=VF violates RM↔VF entailment.
 
         EmitImpossibleStateFaultNode must fire (emit_processing_fault called
@@ -2477,8 +2681,11 @@ class TestAnnounceTreeEmitImpossibleStateFault:
     @pytest.mark.spec("RSH-09-013")
     @pytest.mark.spec("SYNC-16-002")
     def test_the_use_case_queues_the_impossible_state_fault(
-        self, datalayer, case_actor, case_obj
-    ):
+        self,
+        datalayer: SqliteDataLayer,
+        case_actor: VultronService,
+        case_obj: VulnerabilityCase,
+    ) -> None:
         """The received use case builds the fault through its own port.
 
         The inbox composes the use case with a trigger-activity port, and the
@@ -2597,8 +2804,8 @@ def _early_entries(count: int) -> list[CaseLedgerEntry]:
 @pytest.mark.spec("SYNC-15-020")
 @pytest.mark.spec("SYNC-15-021")
 def test_early_entries_within_the_interval_send_one_genesis_reject(
-    datalayer, monkeypatch
-):
+    datalayer: SqliteDataLayer, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """Early entries just under the ceiling apart draw one genesis Reject."""
     just_under = timedelta(seconds=MAX_REPLAY_COOLDOWN_SECONDS - 1)
     times = [
@@ -2616,8 +2823,8 @@ def test_early_entries_within_the_interval_send_one_genesis_reject(
 
 @pytest.mark.spec("RF-08-004")
 def test_a_genesis_reject_names_the_announce_that_prompted_it(
-    datalayer, monkeypatch
-):
+    datalayer: SqliteDataLayer, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """The genesis Reject answers the early entry's ``Add``."""
     (entry,) = _early_entries(1)
     _set_clock(monkeypatch, _GENESIS_WAIT_START)
@@ -2633,8 +2840,8 @@ def test_a_genesis_reject_names_the_announce_that_prompted_it(
 @pytest.mark.spec("SYNC-15-017")
 @pytest.mark.spec("SYNC-15-018")
 def test_early_entry_after_the_interval_sends_a_new_genesis_reject(
-    datalayer, monkeypatch
-):
+    datalayer: SqliteDataLayer, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """A redelivered early entry past the ceiling draws a second Reject."""
     (entry,) = _early_entries(1)
     _set_clock(monkeypatch, _GENESIS_WAIT_START)
@@ -2653,8 +2860,8 @@ def test_early_entry_after_the_interval_sends_a_new_genesis_reject(
 
 @pytest.mark.spec("SYNC-15-023")
 def test_seeding_the_case_clears_the_genesis_reject_record(
-    datalayer, monkeypatch
-):
+    datalayer: SqliteDataLayer, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """A genesis wait after the case was seeded and lost asks again at once."""
     first, second, third = _early_entries(3)
     _set_clock(monkeypatch, _GENESIS_WAIT_START)
@@ -2706,8 +2913,8 @@ def test_seeding_the_case_clears_the_genesis_reject_record(
 
 @pytest.mark.spec("SYNC-15-016")
 def test_an_unheld_early_entry_inside_the_interval_names_the_withheld_reject(
-    datalayer, monkeypatch
-):
+    datalayer: SqliteDataLayer, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """An entry the holding area dropped, inside the interval, says why.
 
     The Reject already sent asks for the whole ledger, so the dropped entry
@@ -2743,8 +2950,8 @@ def test_an_unheld_early_entry_inside_the_interval_names_the_withheld_reject(
 
 @pytest.mark.spec("SYNC-15-001")
 def test_an_unheld_early_entry_names_the_genesis_reject_it_sent(
-    datalayer, monkeypatch
-):
+    datalayer: SqliteDataLayer, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """An entry the holding area dropped, with no recent Reject, asks for
     the case and is refused for it."""
     (first,) = _early_entries(1)
@@ -2775,8 +2982,8 @@ class _RecordWriteFailed(RuntimeError):
 
 @pytest.mark.spec("SYNC-15-021")
 def test_a_failed_genesis_reject_record_leaves_no_queued_reject(
-    datalayer, monkeypatch
-):
+    datalayer: SqliteDataLayer, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """The Reject and its record commit together, so a failed write leaves
     neither, and the next early entry asks again (ADR-0146)."""
     first, second = _early_entries(2)

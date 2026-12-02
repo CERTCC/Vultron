@@ -33,23 +33,23 @@ class MockState(dict):
     pass
 
 
-def func_true():
+def func_true() -> bool:
     return True
 
 
-def func_false():
+def func_false() -> bool:
     return False
 
 
 class MyTestCase(unittest.TestCase):
-    def setUp(self):
+    def setUp(self) -> None:
         # reset the object counter
         BtNode._objcount = 0
 
-    def tearDown(self):
+    def tearDown(self) -> None:
         pass
 
-    def test_ConditionCheck2(self):
+    def test_ConditionCheck2(self) -> None:
         cc = ConditionCheck()
         cc.bb = MockState()
 
@@ -61,7 +61,7 @@ class MyTestCase(unittest.TestCase):
         result = cc._tick()
         assert result == NodeStatus.FAILURE
 
-    def test_add_child(self):
+    def test_add_child(self) -> None:
         parent = BtNode()
         child = BtNode()
 
@@ -72,7 +72,7 @@ class MyTestCase(unittest.TestCase):
         assert child in parent.children
         assert child.indent_level == parent.indent_level + 1
 
-    def test_state_follows_parent(self):
+    def test_state_follows_parent(self) -> None:
         parent = BtNode()
         child = BtNode()
         parent.bb = MockState()
@@ -84,7 +84,7 @@ class MyTestCase(unittest.TestCase):
         assert isinstance(child.bb, MockState)
         assert parent.bb == child.bb
 
-    def test_setup(self):
+    def test_setup(self) -> None:
         class MyTree(bt.BehaviorTree):
             bbclass = MockState
 
@@ -124,7 +124,7 @@ class MyTestCase(unittest.TestCase):
             assert hasattr(node.bb, "foo")
             assert node.bb.foo
 
-    def test_add_children(self):
+    def test_add_children(self) -> None:
         parent = BtNode()
         n = 10
         children = [BtNode for i in range(n)]
@@ -140,7 +140,7 @@ class MyTestCase(unittest.TestCase):
             assert isinstance(child_inst, child_cls)
             assert child_inst.indent_level == parent.indent_level + 1
 
-    def test_count_ticks(self):
+    def test_count_ticks(self) -> None:
         c = CountTicks()
         for i in range(1000):
             assert i == c.counter
@@ -152,22 +152,22 @@ class MyTestCase(unittest.TestCase):
             assert i == c.counter
             c.tick()
 
-    def test_always_succeed(self):
+    def test_always_succeed(self) -> None:
         s = btz.AlwaysSucceed()
         for _i in range(1000):
             assert s.tick() == NodeStatus.SUCCESS
 
-    def test_always_fail(self):
+    def test_always_fail(self) -> None:
         s = btz.AlwaysFail()
         for _i in range(1000):
             assert s.tick() == NodeStatus.FAILURE
 
-    def test_always_running(self):
+    def test_always_running(self) -> None:
         s = btz.AlwaysRunning()
         for _i in range(1000):
             assert s.tick() == NodeStatus.RUNNING
 
-    def test_btnode_objcount(self):
+    def test_btnode_objcount(self) -> None:
         # We expect that there is exactly one _objcount shared across all
         # subclasses of BtNode. This test creates a bunch of BtNodes and checks
         # that the _objcount is incremented correctly.
@@ -179,7 +179,7 @@ class MyTestCase(unittest.TestCase):
             BtNode()
             assert i + 1 == BtNode._objcount
 
-    def test_btnode_objcount_subclasses(self):
+    def test_btnode_objcount_subclasses(self) -> None:
         # We expect that there is exactly one _objcount shared across all
         # subclasses of BtNode. This test creates a nested set of subclasses of
         # BtNode and checks that the _objcount is incremented correctly.
@@ -203,7 +203,7 @@ class MyTestCase(unittest.TestCase):
 
         assert depth == BtNode._objcount
 
-    def test_bt_node_to_graph(self):
+    def test_bt_node_to_graph(self) -> None:
         class G(BtNode):
             pass
 
@@ -254,26 +254,26 @@ class MyTestCase(unittest.TestCase):
 
 
 class TestMermaidPrefixMap(unittest.TestCase):
-    def setUp(self):
+    def setUp(self) -> None:
         BtNode._objcount = 0
 
-    def test_prefix_map_exists_on_btnode(self):
+    def test_prefix_map_exists_on_btnode(self) -> None:
         assert hasattr(BtNode, "_mermaid_prefix_map")
         assert isinstance(BtNode._mermaid_prefix_map, dict)
 
-    def test_prefix_map_covers_known_prefixes(self):
+    def test_prefix_map_covers_known_prefixes(self) -> None:
         pfx_map = BtNode._mermaid_prefix_map
         # Each known prefix used by base node types must be in the map
         for prefix in (">", "^", "z", "a", "c", "?"):
             assert prefix in pfx_map
 
-    def test_to_mermaid_sequence_with_action_and_condition(self):
+    def test_to_mermaid_sequence_with_action_and_condition(self) -> None:
         class MyCondition(ConditionCheck):
-            def func(self):
+            def func(self) -> bool:
                 return True
 
         class MyAction(ActionNode):
-            def func(self):
+            def func(self) -> bool:
                 return True
 
         class MySeq(SequenceNode):
@@ -301,9 +301,9 @@ class TestMermaidPrefixMap(unittest.TestCase):
                 assert "a_" not in label
                 assert "c_" not in label
 
-    def test_to_mermaid_fallback_and_invert(self):
+    def test_to_mermaid_fallback_and_invert(self) -> None:
         class MyCondition(ConditionCheck):
-            def func(self):
+            def func(self) -> bool:
                 return True
 
         class MyInvert(Invert):
@@ -319,9 +319,9 @@ class TestMermaidPrefixMap(unittest.TestCase):
         assert "#8645; MyInvert" in output  # Invert "^"
         assert "#11052; MyCondition" in output  # ConditionCheck "c"
 
-    def test_to_mermaid_weighted_success(self):
+    def test_to_mermaid_weighted_success(self) -> None:
         class MyAction(ActionNode):
-            def func(self):
+            def func(self) -> bool:
                 return True
 
         class MyWeighted(WeightedSuccess):
@@ -335,13 +335,13 @@ class TestMermaidPrefixMap(unittest.TestCase):
 
         assert "#127922; MyWeighted" in output  # WeightedSuccess "z"
 
-    def test_to_mermaid_snapshot(self):
+    def test_to_mermaid_snapshot(self) -> None:
         class MyCondition(ConditionCheck):
-            def func(self):
+            def func(self) -> bool:
                 return True
 
         class MyAction(ActionNode):
-            def func(self):
+            def func(self) -> bool:
                 return True
 
         class MySeq(SequenceNode):
@@ -360,9 +360,9 @@ class TestMermaidPrefixMap(unittest.TestCase):
         )
         assert expected == root.to_mermaid()
 
-    def test_to_mermaid_leftright_flag(self):
+    def test_to_mermaid_leftright_flag(self) -> None:
         class MyCondition(ConditionCheck):
-            def func(self):
+            def func(self) -> bool:
                 return True
 
         class MySeq(SequenceNode):
@@ -373,12 +373,12 @@ class TestMermaidPrefixMap(unittest.TestCase):
         assert "flowchart LR" in output
         assert "flowchart TD" not in output
 
-    def test_subclass_can_override_prefix_map(self):
+    def test_subclass_can_override_prefix_map(self) -> None:
         # fixname() uses the *containing node's* _mermaid_prefix_map,
         # so overriding the map on a non-leaf node changes how it renders
         # its own children's names.
         class MyCondition(ConditionCheck):
-            def func(self):
+            def func(self) -> bool:
                 return True
 
         class CustomSeq(SequenceNode):

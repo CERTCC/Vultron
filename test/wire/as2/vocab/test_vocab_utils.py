@@ -15,6 +15,8 @@ import json
 import os
 import tempfile
 import unittest
+from collections.abc import Callable
+from typing import Any
 
 import pytest
 
@@ -108,12 +110,12 @@ class TestRenderedTimestamps(unittest.TestCase):
     real domain object that carries both timestamps.
     """
 
-    def test_frozen_wire_object_carries_both_timestamps(self):
+    def test_frozen_wire_object_carries_both_timestamps(self) -> None:
         report = _frozen_report()
         assert report.published is not None
         assert report.updated is not None
 
-    def test_json2md_keeps_timestamps_of_frozen_model(self):
+    def test_json2md_keeps_timestamps_of_frozen_model(self) -> None:
         report = _frozen_report()
 
         rendered = examples.json2md(report)
@@ -127,7 +129,7 @@ class TestRenderedTimestamps(unittest.TestCase):
         assert payload["updated"] == format_timestamp(report.updated)
         assert payload["name"] == "FDR-0000001"
 
-    def test_json2md_does_not_mutate_the_object_it_renders(self):
+    def test_json2md_does_not_mutate_the_object_it_renders(self) -> None:
         """The examples are shared singletons served live by the example API.
 
         Changing one in place would change it for every other consumer too
@@ -142,7 +144,7 @@ class TestRenderedTimestamps(unittest.TestCase):
         assert report.published == published
         assert report.updated == updated
 
-    def test_obj_to_file_keeps_timestamps_of_frozen_model(self):
+    def test_obj_to_file_keeps_timestamps_of_frozen_model(self) -> None:
         report = _frozen_report()
         with tempfile.TemporaryDirectory() as tmpdirname:
             filename = os.path.join(tmpdirname, "report.json")
@@ -159,7 +161,7 @@ class TestRenderedTimestamps(unittest.TestCase):
 
 
 @pytest.mark.parametrize("func", _example_funcs(), ids=lambda f: f.__name__)
-def test_every_example_renders_as_json(func):
+def test_every_example_renders_as_json(func: Callable[..., Any]) -> None:
     """Every documented example must render to parseable JSON.
 
     The ``markdown_exec`` blocks in ``docs/`` render through
@@ -179,7 +181,7 @@ def test_every_example_renders_as_json(func):
         assert payload["proof"]["created"] == payload["published"]
 
 
-def test_example_func_discovery_is_not_vacuous():
+def test_example_func_discovery_is_not_vacuous() -> None:
     """Guard the ratchet above against silently collecting nothing."""
     names = {f.__name__ for f in _example_funcs()}
 
@@ -188,7 +190,7 @@ def test_example_func_discovery_is_not_vacuous():
         assert expected in names
 
 
-def test_no_example_func_is_excluded_from_the_ratchet():
+def test_no_example_func_is_excluded_from_the_ratchet() -> None:
     """An example that grows a required argument must fail here, not vanish.
 
     The ratchet parametrizes over zero-argument functions only, so without this
@@ -208,7 +210,7 @@ def test_no_example_func_is_excluded_from_the_ratchet():
 
 
 class TestVocabUtils(unittest.TestCase):
-    def test_json2md(self):
+    def test_json2md(self) -> None:
         foo = Foo(bar="baz")
 
         txt = examples.json2md(foo)
@@ -217,7 +219,7 @@ class TestVocabUtils(unittest.TestCase):
         assert "bar" in txt
         assert "baz" in txt
 
-    def test_obj_to_file(self):
+    def test_obj_to_file(self) -> None:
         foo = Foo(bar="baz")
         with tempfile.TemporaryDirectory() as tmpdirname:
             filename = tmpdirname + "/test.md"
@@ -230,7 +232,7 @@ class TestVocabUtils(unittest.TestCase):
             assert obj["bar"] == "baz"
 
 
-def test_rendered_example_keeps_an_inline_subclass_fields():
+def test_rendered_example_keeps_an_inline_subclass_fields() -> None:
     """A nested subclass renders with its own fields, as a sender delivers it.
 
     ``Create.object`` is typed as a parent class, so a plain dump cut the inline

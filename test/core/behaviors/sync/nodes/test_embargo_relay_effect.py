@@ -28,6 +28,8 @@ from test.support.embargo_register import (
     write_consent_rows,
 )
 from test.support.objects import make
+from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
+from vultron.core.behaviors.bridge import BTBridge, BTExecutionResult
 from vultron.core.behaviors.embargo.nodes import (
     ApplyEmbargoAcceptanceFromLedgerNode,
     ApplyEmbargoInviteFromLedgerNode,
@@ -150,7 +152,7 @@ def _entry(semantic_type: str, snapshot: dict[str, Any]) -> CaseLedgerEntry:
 
 
 def _participant(
-    datalayer,
+    datalayer: SqliteDataLayer,
     case: VulnerabilityCase,
     actor_id: str,
     consents: dict[str, EmbargoConsentState] | None = None,
@@ -177,7 +179,7 @@ def _participant(
 
 
 @pytest.fixture
-def revising_case(datalayer) -> VulnerabilityCase:
+def revising_case(datalayer: SqliteDataLayer) -> VulnerabilityCase:
     """A replica case with an active embargo and a CASE_MANAGER.
 
     The owner, the participant and the proposer are all signatories of the
@@ -210,7 +212,7 @@ def revising_case(datalayer) -> VulnerabilityCase:
     return case
 
 
-def _run(bridge, node, entry: CaseLedgerEntry):
+def _run(bridge: BTBridge, node, entry: CaseLedgerEntry) -> BTExecutionResult:
     return run_tree(
         bridge,
         tree=node,
@@ -219,11 +221,11 @@ def _run(bridge, node, entry: CaseLedgerEntry):
     )
 
 
-def _case(datalayer) -> VulnerabilityCase:
+def _case(datalayer: SqliteDataLayer) -> VulnerabilityCase:
     return cast(VulnerabilityCase, datalayer.read(CASE_ID))
 
 
-def _record(datalayer, actor_id: str) -> CaseParticipant:
+def _record(datalayer: SqliteDataLayer, actor_id: str) -> CaseParticipant:
     case = _case(datalayer)
     return cast(
         CaseParticipant,
@@ -231,7 +233,7 @@ def _record(datalayer, actor_id: str) -> CaseParticipant:
     )
 
 
-def _replay_proposal(bridge) -> None:
+def _replay_proposal(bridge: BTBridge) -> None:
     result = _run(
         bridge,
         ApplyEmbargoProposalFromLedgerNode(name="Proposal"),
@@ -248,29 +250,33 @@ def _replay_proposal(bridge) -> None:
 class TestIsRelayedEmbargoInvite:
     @pytest.mark.spec("EP-09-007")
     def test_manager_emission_attributed_to_proposer_is_a_relay(
-        self, datalayer, revising_case
-    ):
+        self, datalayer: SqliteDataLayer, revising_case: VulnerabilityCase
+    ) -> None:
         assert is_relayed_embargo_invite(
             _invite_snapshot(), revising_case, datalayer
         )
 
     @pytest.mark.spec("PCR-08-010")
     def test_third_party_attribution_by_a_non_manager_is_the_proposal(
-        self, datalayer, revising_case
-    ):
+        self, datalayer: SqliteDataLayer, revising_case: VulnerabilityCase
+    ) -> None:
         spoofed = _invite_snapshot(
             actor=PROPOSER_ACTOR_ID, attributed_to=OWNER_ACTOR_ID
         )
         assert not is_relayed_embargo_invite(spoofed, revising_case, datalayer)
 
     @pytest.mark.spec("EP-09-007")
-    def test_no_attribution_is_the_proposal(self, datalayer, revising_case):
+    def test_no_attribution_is_the_proposal(
+        self, datalayer: SqliteDataLayer, revising_case: VulnerabilityCase
+    ) -> None:
         assert not is_relayed_embargo_invite(
             _invite_snapshot(attributed_to=None), revising_case, datalayer
         )
 
     @pytest.mark.spec("EP-09-007")
-    def test_self_attribution_is_the_proposal(self, datalayer, revising_case):
+    def test_self_attribution_is_the_proposal(
+        self, datalayer: SqliteDataLayer, revising_case: VulnerabilityCase
+    ) -> None:
         assert not is_relayed_embargo_invite(
             _invite_snapshot(attributed_to=MANAGER_ACTOR_ID),
             revising_case,
@@ -278,13 +284,15 @@ class TestIsRelayedEmbargoInvite:
         )
 
     @pytest.mark.spec("EP-09-007")
-    def test_without_a_case_authorship_alone_decides(self, datalayer):
+    def test_without_a_case_authorship_alone_decides(
+        self, datalayer: SqliteDataLayer
+    ) -> None:
         assert is_relayed_embargo_invite(_invite_snapshot(), None, datalayer)
 
     @pytest.mark.spec("OID-01-006")
     def test_slash_spelled_manager_emission_is_still_a_relay(
-        self, datalayer, revising_case
-    ):
+        self, datalayer: SqliteDataLayer, revising_case: VulnerabilityCase
+    ) -> None:
         """The snapshot keeps the manager's trailing slash; the stored role
         holder has none, and the two still name one actor."""
         assert is_relayed_embargo_invite(
@@ -295,8 +303,8 @@ class TestIsRelayedEmbargoInvite:
 
     @pytest.mark.spec("OID-01-006")
     def test_slash_spelled_self_attribution_is_the_proposal(
-        self, datalayer, revising_case
-    ):
+        self, datalayer: SqliteDataLayer, revising_case: VulnerabilityCase
+    ) -> None:
         """``attributedTo`` naming the sender in the other spelling is the
         sender itself, not a third party."""
         assert not is_relayed_embargo_invite(
@@ -318,8 +326,11 @@ class TestApplyEmbargoProposal:
     @pytest.mark.spec("EP-09-007")
     @pytest.mark.spec("EMB-18-003")
     def test_revision_moves_replica_to_revise_and_stores_the_embargo(
-        self, bridge, datalayer, revising_case
-    ):
+        self,
+        bridge: BTBridge,
+        datalayer: SqliteDataLayer,
+        revising_case: VulnerabilityCase,
+    ) -> None:
         _replay_proposal(bridge)
 
         case = _case(datalayer)
@@ -331,8 +342,11 @@ class TestApplyEmbargoProposal:
 
     @pytest.mark.spec("EMB-18-003")
     def test_an_inline_embargo_of_another_case_is_refused(
-        self, bridge, datalayer, revising_case
-    ):
+        self,
+        bridge: BTBridge,
+        datalayer: SqliteDataLayer,
+        revising_case: VulnerabilityCase,
+    ) -> None:
         """A carried copy is stored only when it belongs to this case."""
         foreign = {**_embargo_snapshot(), "context": "https://example.org/x"}
         result = _run(
@@ -348,8 +362,11 @@ class TestApplyEmbargoProposal:
     @pytest.mark.spec("CM-23-016")
     @pytest.mark.spec("CLP-07-013")
     def test_copies_the_step_and_writes_no_consent_row(
-        self, bridge, datalayer, revising_case
-    ):
+        self,
+        bridge: BTBridge,
+        datalayer: SqliteDataLayer,
+        revising_case: VulnerabilityCase,
+    ) -> None:
         """The proposal entry is its register step alone (ADR-0122).
 
         The proposer's ``AGREED`` and every other participant's ``UNINVITED``
@@ -372,8 +389,11 @@ class TestApplyEmbargoProposal:
 
     @pytest.mark.spec("CM-23-016")
     def test_a_repeated_proposal_entry_is_in_place(
-        self, bridge, datalayer, revising_case
-    ):
+        self,
+        bridge: BTBridge,
+        datalayer: SqliteDataLayer,
+        revising_case: VulnerabilityCase,
+    ) -> None:
         """A replayed entry whose step is already applied is a no-op."""
         _replay_proposal(bridge)
         _replay_proposal(bridge)
@@ -382,8 +402,11 @@ class TestApplyEmbargoProposal:
 
     @pytest.mark.spec("EP-09-007")
     def test_keeps_an_existing_pending_index_entry(
-        self, bridge, datalayer, revising_case
-    ):
+        self,
+        bridge: BTBridge,
+        datalayer: SqliteDataLayer,
+        revising_case: VulnerabilityCase,
+    ) -> None:
         revising_case.pending_embargo_proposal_index[REVISION_ID] = INVITE_ID
         datalayer.save(revising_case)
 
@@ -395,8 +418,11 @@ class TestApplyEmbargoProposal:
     @pytest.mark.spec("EP-09-002")
     @pytest.mark.spec("EP-09-007")
     def test_managers_self_relayed_invite_writes_no_row(
-        self, bridge, datalayer, revising_case
-    ):
+        self,
+        bridge: BTBridge,
+        datalayer: SqliteDataLayer,
+        revising_case: VulnerabilityCase,
+    ) -> None:
         """The manager's own terms relayed to one participant (#4085).
 
         Self-attributed, so it lands in this proposal slot.  Its ``PROPOSE``
@@ -425,15 +451,20 @@ class TestApplyEmbargoProposal:
         assert record.held_row(REVISION_ID) is None
 
     @pytest.mark.spec("SYNC-12-001")
-    def test_partial_replica_without_the_case_skips(self, bridge, datalayer):
+    def test_partial_replica_without_the_case_skips(
+        self, bridge: BTBridge, datalayer: SqliteDataLayer
+    ) -> None:
         _replay_proposal(bridge)
         assert datalayer.read(REVISION_ID) is None
 
     @pytest.mark.spec("SYNC-12-001")
     @pytest.mark.spec("EMB-18-003")
     def test_unreconstructable_embargo_fails(
-        self, bridge, datalayer, revising_case
-    ):
+        self,
+        bridge: BTBridge,
+        datalayer: SqliteDataLayer,
+        revising_case: VulnerabilityCase,
+    ) -> None:
         result = _run(
             bridge,
             ApplyEmbargoProposalFromLedgerNode(name="Proposal"),
@@ -447,8 +478,11 @@ class TestApplyEmbargoProposal:
 
     @pytest.mark.spec("SYNC-12-001")
     def test_malformed_inline_embargo_fails(
-        self, bridge, datalayer, revising_case
-    ):
+        self,
+        bridge: BTBridge,
+        datalayer: SqliteDataLayer,
+        revising_case: VulnerabilityCase,
+    ) -> None:
         malformed = {"type": "EmbargoEvent", "id": REVISION_ID}
         result = _run(
             bridge,
@@ -476,7 +510,7 @@ def _proposers_invite() -> dict[str, Any]:
 
 @pytest.fixture
 def revision_registered(
-    datalayer, revising_case: VulnerabilityCase
+    datalayer: SqliteDataLayer, revising_case: VulnerabilityCase
 ) -> VulnerabilityCase:
     """*revising_case* with the revision an open proposal, as a replica holds
     it once the proposal's entry is replayed (the relay follows it)."""
@@ -488,8 +522,10 @@ def revision_registered(
 
 @pytest.mark.spec("SYNC-12-001")
 def test_a_relayed_invite_for_an_unregistered_embargo_fails(
-    bridge, datalayer, revising_case
-):
+    bridge: BTBridge,
+    datalayer: SqliteDataLayer,
+    revising_case: VulnerabilityCase,
+) -> None:
     """A relay replayed before its proposal is a gap, not a partial replica.
 
     The invitee's record is here, so skipping with SUCCESS would mark the
@@ -508,8 +544,10 @@ def test_a_relayed_invite_for_an_unregistered_embargo_fails(
 
 @pytest.mark.spec("SYNC-12-001")
 def test_a_relayed_invite_to_an_invitee_whose_record_is_missing_skips(
-    bridge, datalayer, revision_registered
-):
+    bridge: BTBridge,
+    datalayer: SqliteDataLayer,
+    revision_registered: VulnerabilityCase,
+) -> None:
     """The roster names the invitee but its record has not arrived: skip.
 
     A partial replica (Regime 2, ADR-0087) is not a replay gap, so the node
@@ -535,8 +573,11 @@ class TestApplyEmbargoInvite:
     @pytest.mark.spec("CM-23-016")
     @pytest.mark.spec("EP-09-004")
     def test_the_relayed_invite_writes_no_row(
-        self, bridge, datalayer, revising_case
-    ):
+        self,
+        bridge: BTBridge,
+        datalayer: SqliteDataLayer,
+        revising_case: VulnerabilityCase,
+    ) -> None:
         """The invitee's ``INVITED`` row and RSVP deadline are the manager's
         next entry, an ``Update(EmbargoConsent)`` the consent slot copies
         (ADR-0124, CM-28-023); the Invite's own slot changes no row."""
@@ -557,8 +598,11 @@ class TestApplyEmbargoInvite:
 
     @pytest.mark.spec("EP-09-010")
     def test_more_than_one_recipient_fails(
-        self, bridge, datalayer, revising_case
-    ):
+        self,
+        bridge: BTBridge,
+        datalayer: SqliteDataLayer,
+        revising_case: VulnerabilityCase,
+    ) -> None:
         result = _run(
             bridge,
             ApplyEmbargoInviteFromLedgerNode(name="Invite"),
@@ -571,8 +615,11 @@ class TestApplyEmbargoInvite:
 
     @pytest.mark.spec("EP-09-007")
     def test_invitee_without_a_record_here_is_skipped(
-        self, bridge, datalayer, revising_case
-    ):
+        self,
+        bridge: BTBridge,
+        datalayer: SqliteDataLayer,
+        revising_case: VulnerabilityCase,
+    ) -> None:
         result = _run(
             bridge,
             ApplyEmbargoInviteFromLedgerNode(name="Invite"),
@@ -586,8 +633,11 @@ class TestApplyEmbargoInvite:
     @pytest.mark.spec("EP-08-002")
     @pytest.mark.spec("EP-04-011")
     def test_the_proposers_replica_indexes_the_invite(
-        self, bridge, datalayer, revising_case
-    ):
+        self,
+        bridge: BTBridge,
+        datalayer: SqliteDataLayer,
+        revising_case: VulnerabilityCase,
+    ) -> None:
         """A creation-time revision has no proposal activity, so the relayed
         Invite is how the proposer's replica learns what to select."""
         result = _run(
@@ -604,8 +654,11 @@ class TestApplyEmbargoInvite:
     @pytest.mark.spec("OID-01-006")
     @pytest.mark.spec("EP-08-002")
     def test_a_slash_spelled_proposer_attribution_still_indexes_the_invite(
-        self, bridge, datalayer, revising_case
-    ):
+        self,
+        bridge: BTBridge,
+        datalayer: SqliteDataLayer,
+        revising_case: VulnerabilityCase,
+    ) -> None:
         """The relay's ``attributedTo`` keeps the proposer's trailing slash;
         it still names this replica's actor, so the Invite is indexed."""
         result = _run(
@@ -627,8 +680,11 @@ class TestApplyEmbargoInvite:
 
     @pytest.mark.spec("EP-08-002")
     def test_the_proposers_replica_keeps_its_own_proposal_id(
-        self, bridge, datalayer, revising_case
-    ):
+        self,
+        bridge: BTBridge,
+        datalayer: SqliteDataLayer,
+        revising_case: VulnerabilityCase,
+    ) -> None:
         """The propose trigger indexed the proposer's own activity first."""
         revising_case.pending_embargo_proposal_index = {
             REVISION_ID: PROPOSAL_ID
@@ -650,8 +706,11 @@ class TestApplyEmbargoInvite:
     @pytest.mark.spec("EMB-17-003")
     @pytest.mark.spec("EMB-17-014")
     def test_a_reinvite_to_the_embargo_in_force_indexes_nothing(
-        self, bridge, datalayer, revising_case
-    ):
+        self,
+        bridge: BTBridge,
+        datalayer: SqliteDataLayer,
+        revising_case: VulnerabilityCase,
+    ) -> None:
         """A re-invite names the in-force embargo's proposer (ADR-0152), but
         that embargo is decided, so the proposer's replica indexes no open
         proposal for it, as the CASE_MANAGER's store holds none."""
@@ -673,8 +732,11 @@ class TestApplyEmbargoInvite:
 
     @pytest.mark.spec("EP-04-011")
     def test_the_invitees_replica_writes_no_index(
-        self, bridge, datalayer, revising_case
-    ):
+        self,
+        bridge: BTBridge,
+        datalayer: SqliteDataLayer,
+        revising_case: VulnerabilityCase,
+    ) -> None:
         """An index entry here would make the invitee's idempotency guard
         read its Invite as already answered; it indexes when it answers."""
         result = _run(
@@ -703,7 +765,9 @@ def _answer_node(verb: str) -> Any:
     return ApplyEmbargoRejectionFromLedgerNode(name="Rejection")
 
 
-def _replay_answer(bridge, verb: str, actor: str):
+def _replay_answer(
+    bridge: BTBridge, verb: str, actor: str
+) -> BTExecutionResult:
     return _run(
         bridge,
         _answer_node(verb),
@@ -711,7 +775,9 @@ def _replay_answer(bridge, verb: str, actor: str):
     )
 
 
-def _replay_proposal_with_rows(bridge, datalayer) -> None:
+def _replay_proposal_with_rows(
+    bridge: BTBridge, datalayer: SqliteDataLayer
+) -> None:
     """The proposal, then the rows its ``Create(EmbargoConsent)`` entries carry."""
     _replay_proposal(bridge)
     write_consent_rows(datalayer, _case(datalayer))
@@ -726,8 +792,13 @@ class TestApplyEmbargoAnswers:
     @pytest.mark.spec("MSM-07-011")
     @pytest.mark.spec("MSM-07-013")
     def test_an_answer_copies_the_row_it_states_and_decides_nothing(
-        self, bridge, datalayer, revising_case, verb, actor
-    ):
+        self,
+        bridge: BTBridge,
+        datalayer: SqliteDataLayer,
+        revising_case: VulnerabilityCase,
+        verb: str,
+        actor: str,
+    ) -> None:
         """An answer's entry is its sender's row's entry (ADR-0122).
 
         The slot copies the ``AGREED`` or ``DECLINED`` row the answer states,
@@ -755,8 +826,12 @@ class TestApplyEmbargoAnswers:
     @pytest.mark.spec("CM-23-016")
     @pytest.mark.parametrize("verb", ["Accept", "Reject"])
     def test_a_slash_spelled_answer_copies_the_canonical_row(
-        self, bridge, datalayer, revising_case, verb
-    ):
+        self,
+        bridge: BTBridge,
+        datalayer: SqliteDataLayer,
+        revising_case: VulnerabilityCase,
+        verb: str,
+    ) -> None:
         """The answer's snapshot keeps the sender's trailing slash; the row
         it states is copied onto the sender's canonically keyed record."""
         _replay_proposal_with_rows(bridge, datalayer)
@@ -775,8 +850,12 @@ class TestApplyEmbargoAnswers:
     @pytest.mark.spec("SYNC-12-003")
     @pytest.mark.parametrize("verb", ["Accept", "Reject"])
     def test_a_repeated_answer_replays_as_a_no_op(
-        self, bridge, datalayer, revising_case, verb
-    ):
+        self,
+        bridge: BTBridge,
+        datalayer: SqliteDataLayer,
+        revising_case: VulnerabilityCase,
+        verb: str,
+    ) -> None:
         """An answer already in place is no fault on a second delivery."""
         _replay_proposal_with_rows(bridge, datalayer)
         entry = _entry(
@@ -791,8 +870,12 @@ class TestApplyEmbargoAnswers:
     @pytest.mark.spec("CM-23-016")
     @pytest.mark.parametrize("verb", ["Accept", "Reject"])
     def test_an_answer_whose_row_is_missing_is_refused_not_patched(
-        self, bridge, datalayer, revising_case, verb
-    ):
+        self,
+        bridge: BTBridge,
+        datalayer: SqliteDataLayer,
+        revising_case: VulnerabilityCase,
+        verb: str,
+    ) -> None:
         """No row to start from: the entry is refused, nothing is written."""
         _replay_proposal(bridge)
         before = list(
@@ -808,7 +891,9 @@ class TestApplyEmbargoAnswers:
 
     @pytest.mark.spec("SYNC-12-001")
     @pytest.mark.parametrize("verb", ["Accept", "Reject"])
-    def test_answers_skip_on_a_partial_replica(self, bridge, verb):
+    def test_answers_skip_on_a_partial_replica(
+        self, bridge: BTBridge, verb: str
+    ) -> None:
         result = _replay_answer(bridge, verb, PARTICIPANT_ACTOR_ID)
         assert result.status == Status.SUCCESS
 
@@ -820,7 +905,7 @@ class TestApplyEmbargoAnswers:
 
 @pytest.mark.spec("EP-09-007")
 @pytest.mark.spec("RSH-08-004")
-def test_add_log_entry_tree_carries_a_slot_per_relay_semantic_type():
+def test_add_log_entry_tree_carries_a_slot_per_relay_semantic_type() -> None:
     names = {
         node.name
         for node in create_add_log_entry_tree(
@@ -844,8 +929,8 @@ def test_add_log_entry_tree_carries_a_slot_per_relay_semantic_type():
     "node_cls", [IsEmbargoProposalEventNode, IsEmbargoInviteRelayEventNode]
 )
 def test_classifying_an_invite_entry_without_a_store_is_a_wiring_fault(
-    node_cls,
-):
+    node_cls: type[IsEmbargoInviteRelayEventNode | IsEmbargoProposalEventNode],
+) -> None:
     """FAILURE would read as "not this slot" in both Inverters (#3915)."""
     node = node_cls(name=node_cls.__name__)
     node.activity = _make_event(

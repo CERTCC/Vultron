@@ -31,13 +31,17 @@ from test.support.act_runner import run_in_act
 from test.support.ledger import fail_commits, ledger_entries
 from test.support.objects import authored_at, with_times
 from test.support.received import received_event
+from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.core.behaviors.case.nodes.participant import status_entries
 from vultron.core.models._helpers import project_wire_snapshot_to_core
 from vultron.core.models.case_participant import CaseParticipant
 from vultron.core.models.events import MessageSemantics
 from vultron.core.models.events.report import InvalidateReportReceivedEvent
 from vultron.core.models.participant_status import ParticipantStatus
-from vultron.core.models.use_case_result import HandlerDisposition
+from vultron.core.models.use_case_result import (
+    HandlerDisposition,
+    HandlerResult,
+)
 from vultron.core.states.rm import RM
 from vultron.core.use_cases.received.report import (
     InvalidateReportReceivedUseCase,
@@ -56,7 +60,7 @@ from .test_receive_tree_ledger_commit import (
 _STATUS_ENTRY = MessageSemantics.ADD_PARTICIPANT_STATUS_TO_PARTICIPANT.value
 
 
-def _invalidate(dl):
+def _invalidate(dl: SqliteDataLayer) -> HandlerResult:
     event = cast(
         InvalidateReportReceivedEvent,
         received_event(
@@ -69,7 +73,7 @@ def _invalidate(dl):
     return run_in_act(InvalidateReportReceivedUseCase(dl, event, **_ports(dl)))
 
 
-def _finder(dl) -> CaseParticipant:
+def _finder(dl: SqliteDataLayer) -> CaseParticipant:
     case = dl.read(CASE_ID)
     record = dl.read(case.actor_participant_index[FINDER_ID])
     assert isinstance(record, CaseParticipant)
@@ -78,7 +82,7 @@ def _finder(dl) -> CaseParticipant:
 
 @pytest.mark.spec("CLP-07-013")
 @pytest.mark.spec("CM-23-016")
-def test_the_verdict_is_followed_by_the_stored_status_in_full():
+def test_the_verdict_is_followed_by_the_stored_status_in_full() -> None:
     dl = _store(MANAGER_ID)
 
     result = _invalidate(dl)
@@ -104,7 +108,9 @@ def test_the_verdict_is_followed_by_the_stored_status_in_full():
 
 
 @pytest.mark.spec("CLP-07-013")
-def test_a_status_whose_entry_fails_is_taken_back(monkeypatch):
+def test_a_status_whose_entry_fails_is_taken_back(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     dl = _store(MANAGER_ID)
     before = [s.id_ for s in _finder(dl).participant_statuses]
     fail_commits(
@@ -123,7 +129,7 @@ def test_a_status_whose_entry_fails_is_taken_back(monkeypatch):
 
 
 @pytest.mark.spec("RSH-08-002")
-def test_a_repeated_verdict_writes_and_commits_no_second_status():
+def test_a_repeated_verdict_writes_and_commits_no_second_status() -> None:
     dl = _store(MANAGER_ID)
     _invalidate(dl)
     statuses = [s.id_ for s in _finder(dl).participant_statuses]
@@ -138,7 +144,9 @@ def test_a_repeated_verdict_writes_and_commits_no_second_status():
 
 
 @pytest.mark.spec("CLP-07-013")
-def test_a_redelivered_verdict_records_the_withdrawn_status(monkeypatch):
+def test_a_redelivered_verdict_records_the_withdrawn_status(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """The act's entry stays; a redelivery writes and commits the status."""
     dl = _store(MANAGER_ID)
     event = cast(

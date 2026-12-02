@@ -24,6 +24,7 @@ so a read that would count such a row fails here instead of in a Docker demo.
 """
 
 import json
+from collections.abc import Callable
 from typing import Any
 from unittest.mock import MagicMock, patch
 
@@ -68,6 +69,10 @@ from vultron.wire.as2.factories import (
 )
 from vultron.wire.as2.factories.case import (
     offer_case_ownership_transfer_activity,
+)
+from vultron.wire.as2.vocab.base.objects.activities.transitive import (
+    as_Invite,
+    as_Offer,
 )
 from vultron.wire.as2.vocab.base.objects.actors import as_Service
 from vultron.wire.as2.vocab.objects.vulnerability_case import (
@@ -134,7 +139,7 @@ def _ingress_only(activity: Any) -> SqliteDataLayer:
     return dl
 
 
-def _full_case_invite():
+def _full_case_invite() -> as_Invite:
     return rm_invite_to_full_case_activity(
         INVITEE,
         make(as_VulnerabilityCase, id_=CASE_ID, attributed_to=MANAGER),
@@ -145,7 +150,7 @@ def _full_case_invite():
     )
 
 
-def _ownership_offer():
+def _ownership_offer() -> as_Offer:
     return offer_case_ownership_transfer_activity(
         make(as_VulnerabilityCase, id_=CASE_ID, attributed_to=MANAGER),
         target=INVITEE,
@@ -155,7 +160,7 @@ def _ownership_offer():
     )
 
 
-def _stub_invite():
+def _stub_invite() -> as_Invite:
     return rm_invite_to_case_activity(
         make(as_Service, id_=INVITEE),
         case=make(
@@ -170,7 +175,7 @@ def _stub_invite():
     )
 
 
-def _report_offer():
+def _report_offer() -> as_Offer:
     return rm_submit_report_activity(
         make(as_VulnerabilityReport, id_=REPORT_ID, name="r", content="c"),
         to=INVITEE,
@@ -189,7 +194,9 @@ _QUICK = {"timeout_seconds": 0.05, "poll_interval": 0.01}
 
 
 @WITH_AND_WITHOUT_INGRESS_ROW
-def test_finds_a_full_case_invite_from_its_archive_record(ingress_row):
+def test_finds_a_full_case_invite_from_its_archive_record(
+    ingress_row: bool,
+) -> None:
     invite = _full_case_invite()
     client = _route_client(_receive(invite, ingress_row=ingress_row))
 
@@ -200,8 +207,8 @@ def test_finds_a_full_case_invite_from_its_archive_record(ingress_row):
 
 @WITH_AND_WITHOUT_INGRESS_ROW
 def test_finds_an_ownership_transfer_offer_from_its_archive_record(
-    ingress_row,
-):
+    ingress_row: bool,
+) -> None:
     offer = _ownership_offer()
     client = _route_client(_receive(offer, ingress_row=ingress_row))
 
@@ -232,7 +239,9 @@ def test_finds_an_ownership_transfer_offer_from_its_archive_record(
         ),
     ],
 )
-def test_a_row_under_the_senders_id_alone_is_not_found(make, find):
+def test_a_row_under_the_senders_id_alone_is_not_found(
+    make: Callable[..., Any], find: Callable[..., Any]
+) -> None:
     client = _route_client(_ingress_only(make()))
 
     with pytest.raises(AssertionError, match="Timed out"):
@@ -240,7 +249,7 @@ def test_a_row_under_the_senders_id_alone_is_not_found(make, find):
 
 
 @pytest.mark.spec("DL-06-006")
-def test_a_stub_invite_under_the_senders_id_alone_is_not_found():
+def test_a_stub_invite_under_the_senders_id_alone_is_not_found() -> None:
     """Intake archives a stub Invite on arrival (PCR-06-005), so a row under
     the sender's id is never read as the Invite received (#4870 AC-1)."""
     invite = _stub_invite()
@@ -253,7 +262,9 @@ def test_a_stub_invite_under_the_senders_id_alone_is_not_found():
 
 
 @WITH_AND_WITHOUT_INGRESS_ROW
-def test_a_stub_invite_is_found_from_its_archive_record(ingress_row):
+def test_a_stub_invite_is_found_from_its_archive_record(
+    ingress_row: bool,
+) -> None:
     invite = _stub_invite()
     client = _route_client(_receive(invite, ingress_row=ingress_row))
 
@@ -268,7 +279,9 @@ def test_a_stub_invite_is_found_from_its_archive_record(ingress_row):
 
 
 @WITH_AND_WITHOUT_INGRESS_ROW
-def test_read_received_activity_reads_the_archive_record(ingress_row):
+def test_read_received_activity_reads_the_archive_record(
+    ingress_row: bool,
+) -> None:
     offer = _report_offer()
     client = _route_client(_receive(offer, ingress_row=ingress_row))
 
@@ -280,7 +293,7 @@ def test_read_received_activity_reads_the_archive_record(ingress_row):
 
 
 @pytest.mark.spec("DL-06-006")
-def test_read_received_activity_ignores_a_row_under_the_senders_id():
+def test_read_received_activity_ignores_a_row_under_the_senders_id() -> None:
     offer = _report_offer()
     client = _route_client(_ingress_only(offer))
 
@@ -299,7 +312,9 @@ def test_read_received_activity_ignores_a_row_under_the_senders_id():
 
 
 @WITH_AND_WITHOUT_INGRESS_ROW
-def test_get_offer_from_datalayer_reads_the_received_offer(ingress_row):
+def test_get_offer_from_datalayer_reads_the_received_offer(
+    ingress_row: bool,
+) -> None:
     offer = _report_offer()
     client = _route_client(_receive(offer, ingress_row=ingress_row))
 
@@ -310,7 +325,7 @@ def test_get_offer_from_datalayer_reads_the_received_offer(ingress_row):
 
 
 @WITH_AND_WITHOUT_INGRESS_ROW
-def test_receipt_checks_read_the_archive_record(ingress_row):
+def test_receipt_checks_read_the_archive_record(ingress_row: bool) -> None:
     offer = _report_offer()
     client = _route_client(_receive(offer, ingress_row=ingress_row))
 
@@ -326,8 +341,8 @@ def test_receipt_checks_read_the_archive_record(ingress_row):
 
 @WITH_AND_WITHOUT_INGRESS_ROW
 def test_find_case_for_offer_reads_the_report_from_the_received_offer(
-    ingress_row,
-):
+    ingress_row: bool,
+) -> None:
     offer = _report_offer()
     client = _route_client(_receive(offer, ingress_row=ingress_row))
     case = make(as_VulnerabilityCase, attributed_to=CASE_OWNER_ID, id_=CASE_ID)
@@ -340,7 +355,9 @@ def test_find_case_for_offer_reads_the_report_from_the_received_offer(
     by_report.assert_called_once_with(client, REPORT_ID)
 
 
-def test_find_case_for_offer_finds_nothing_from_a_row_under_the_senders_id():
+def test_find_case_for_offer_finds_nothing_from_a_row_under_the_senders_id() -> (
+    None
+):
     offer = _report_offer()
     client = _route_client(_ingress_only(offer))
 
@@ -351,7 +368,9 @@ def test_find_case_for_offer_finds_nothing_from_a_row_under_the_senders_id():
 
 
 @WITH_AND_WITHOUT_INGRESS_ROW
-def test_read_received_activities_lists_one_type_from_the_records(ingress_row):
+def test_read_received_activities_lists_one_type_from_the_records(
+    ingress_row: bool,
+) -> None:
     offer, invite = _report_offer(), _stub_invite()
     dl = _receive(offer, ingress_row=ingress_row)
     if ingress_row:
@@ -382,7 +401,7 @@ def _archive_with_type_list(dl: SqliteDataLayer, activity: Any) -> None:
 
 
 @pytest.mark.spec("VM-03-006")
-def test_a_received_type_list_is_read_as_the_type_it_resolves_to():
+def test_a_received_type_list_is_read_as_the_type_it_resolves_to() -> None:
     """The archive keeps a peer's ``type`` list as received (VM-08-002); the
     demo's filter and the route's received Offers read it through the shared
     resolver, so ``["Foo", "Offer"]`` is an Offer (ADR-0196)."""
@@ -396,7 +415,7 @@ def test_a_received_type_list_is_read_as_the_type_it_resolves_to():
     assert list(_received_offers(dl)) == [offer.id_]
 
 
-def test_read_received_activities_ignores_rows_under_the_senders_id():
+def test_read_received_activities_ignores_rows_under_the_senders_id() -> None:
     client = _route_client(_ingress_only(_report_offer()))
 
     assert read_received_activities(client, "Offer") == []

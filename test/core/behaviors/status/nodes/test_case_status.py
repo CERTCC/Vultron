@@ -49,7 +49,10 @@ from vultron.core.behaviors.case_status_snapshot import (
 from vultron.core.behaviors.status.nodes.case_status import (
     CheckCaseStatusIdempotencyNode,
 )
-from vultron.core.models.case import VulnerabilityCase as CoreCase
+from vultron.core.models.case import (
+    VulnerabilityCase,
+    VulnerabilityCase as CoreCase,
+)
 from vultron.core.models.case_ledger_entry import CaseLedgerEntry
 from vultron.core.models.case_status import CaseStatus
 from vultron.core.models.dimensions import PxaDimension
@@ -68,7 +71,7 @@ STATUS2_ID = "https://example.org/cases/case-01/statuses/s2"
 
 
 @pytest.fixture
-def dl():
+def dl() -> SqliteDataLayer:
     return SqliteDataLayer(
         "sqlite:///:memory:",
         actor_id=ACTOR_ID,
@@ -76,7 +79,7 @@ def dl():
 
 
 @pytest.fixture
-def bridge(dl):
+def bridge(dl: SqliteDataLayer) -> BTBridge:
     return BTBridge(
         datalayer=dl,
         wire_render_port=As2WireRenderAdapter(),
@@ -86,7 +89,7 @@ def bridge(dl):
 
 
 @pytest.fixture
-def case():
+def case() -> VulnerabilityCase:
     # attributed_to triggers genesis_hash computation so ledger chain can bootstrap
     return make(
         as_VulnerabilityCase,
@@ -97,19 +100,21 @@ def case():
 
 
 @pytest.fixture
-def status_obj():
+def status_obj() -> CaseStatus:
     return make(as_CaseStatus, id_=STATUS_ID, context=CASE_ID)
 
 
 @pytest.fixture
-def populated_dl(dl, case, status_obj):
+def populated_dl(
+    dl: SqliteDataLayer, case: VulnerabilityCase, status_obj: CaseStatus
+) -> SqliteDataLayer:
     dl.create(case)
     dl.create(status_obj)
     return dl
 
 
 @pytest.fixture
-def populated_bridge(populated_dl):
+def populated_bridge(populated_dl: SqliteDataLayer) -> BTBridge:
     return BTBridge(
         datalayer=populated_dl,
         wire_render_port=As2WireRenderAdapter(),
@@ -124,14 +129,16 @@ def populated_bridge(populated_dl):
 
 
 class TestCheckCaseStatusIdempotencyNode:
-    def test_new_status_succeeds(self, populated_bridge):
+    def test_new_status_succeeds(self, populated_bridge: BTBridge) -> None:
         node = CheckCaseStatusIdempotencyNode(
             case_id=CASE_ID, status_id=STATUS_ID
         )
         result = run_tree(populated_bridge, tree=node, actor_id=ACTOR_ID)
         assert result.status == Status.SUCCESS
 
-    def test_duplicate_status_fails_with_sentinel(self, populated_dl):
+    def test_duplicate_status_fails_with_sentinel(
+        self, populated_dl: SqliteDataLayer
+    ) -> None:
         case = populated_dl.read(CASE_ID)
         status = populated_dl.read(STATUS_ID)
         case.case_statuses.append(status)
@@ -150,7 +157,7 @@ class TestCheckCaseStatusIdempotencyNode:
         assert result.status == Status.FAILURE
         assert node.failed_as_repeat
 
-    def test_missing_case_fails(self, bridge):
+    def test_missing_case_fails(self, bridge: BTBridge) -> None:
         node = CheckCaseStatusIdempotencyNode(
             case_id="https://example.org/cases/missing", status_id=STATUS_ID
         )
@@ -159,8 +166,8 @@ class TestCheckCaseStatusIdempotencyNode:
 
     @pytest.mark.spec("ARCH-15-001")
     def test_empty_string_case_id_returns_failure_with_diagnostic(
-        self, bridge
-    ):
+        self, bridge: BTBridge
+    ) -> None:
         """Empty string case_id → FAILURE with a diagnostic mentioning absence."""
         node = CheckCaseStatusIdempotencyNode(case_id="", status_id=STATUS_ID)
         result = run_tree(bridge, tree=node, actor_id=ACTOR_ID)
@@ -171,7 +178,9 @@ class TestCheckCaseStatusIdempotencyNode:
         )
 
     @pytest.mark.spec("ARCH-15-001")
-    def test_none_case_id_returns_failure_with_diagnostic(self, bridge):
+    def test_none_case_id_returns_failure_with_diagnostic(
+        self, bridge: BTBridge
+    ) -> None:
         """None case_id → FAILURE with a diagnostic mentioning absence."""
         node = CheckCaseStatusIdempotencyNode(
             case_id=None, status_id=STATUS_ID
@@ -191,7 +200,7 @@ class TestCheckCaseStatusIdempotencyNode:
 # ---------------------------------------------------------------------------
 
 
-def _case_status_entries(dl) -> list[CaseLedgerEntry]:
+def _case_status_entries(dl: SqliteDataLayer) -> list[CaseLedgerEntry]:
     """The case's committed ``add_case_status_to_case`` entries, in order."""
     return sorted(
         (
@@ -209,7 +218,9 @@ class TestEmitCaseStatusUpdateNode:
     @pytest.mark.spec("RSH-04-004")
     @pytest.mark.spec("RSH-04-006")
     @pytest.mark.spec("RSH-04-002")
-    def test_happy_path_appends_new_case_status(self, populated_dl):
+    def test_happy_path_appends_new_case_status(
+        self, populated_dl: SqliteDataLayer
+    ) -> None:
         """SUCCESS: appends a new CaseStatus to case.case_statuses."""
         bridge = BTBridge(
             datalayer=populated_dl,
@@ -246,8 +257,13 @@ class TestEmitCaseStatusUpdateNode:
         ids=["forward", "multi-forward", "omitted", "mixed", "promoted"],
     )
     def test_reported_status_latches_are_added(
-        self, dl, case, case_pxa, reported, expected
-    ):
+        self,
+        dl: SqliteDataLayer,
+        case: VulnerabilityCase,
+        case_pxa: CS_pxa,
+        reported: CS_pxa,
+        expected: CS_pxa,
+    ) -> None:
         """The committed CaseStatus adds the reported latches, clearing none."""
         case.case_statuses.append(  # type: ignore[arg-type]
             make(
@@ -297,8 +313,8 @@ class TestEmitCaseStatusUpdateNode:
     @pytest.mark.spec("RSH-04-003")
     @pytest.mark.spec("RSH-04-009")
     def test_an_unchanged_status_is_not_committed_again(
-        self, populated_dl, populated_bridge
-    ):
+        self, populated_dl: SqliteDataLayer, populated_bridge: BTBridge
+    ) -> None:
         """A snapshot equal in EM and PXA to the last committed one is no
         change, so it is neither committed nor appended (#5123)."""
         node = with_act_keys(EmitCaseStatusUpdateNode(), {CASE_KEY: CASE_ID})
@@ -332,8 +348,12 @@ class TestEmitCaseStatusUpdateNode:
         ids=["no-latch", "held-latch", "new-latch"],
     )
     def test_an_adopted_status_commits_only_a_pxa_change(
-        self, populated_dl, populated_bridge, reported, commits
-    ):
+        self,
+        populated_dl: SqliteDataLayer,
+        populated_bridge: BTBridge,
+        reported: CS_pxa,
+        commits: bool,
+    ) -> None:
         """A participant status that reports nothing new about P/X/A adds no
         CaseStatus entry (#5123)."""
         case = populated_dl.read(CASE_ID)
@@ -372,8 +392,8 @@ class TestEmitCaseStatusUpdateNode:
     @pytest.mark.spec("CLP-07-013")
     @pytest.mark.spec("RSH-04-002")
     def test_an_em_change_after_a_commit_is_committed(
-        self, populated_dl, populated_bridge
-    ):
+        self, populated_dl: SqliteDataLayer, populated_bridge: BTBridge
+    ) -> None:
         """The case's current status already carries the register's EM (the
         stamp, ADR-0122), so the change is measured against the last
         committed status, not the current one."""
@@ -418,8 +438,8 @@ class TestEmitCaseStatusUpdateNode:
 
     @pytest.mark.spec("CM-29-005")
     def test_snapshot_published_is_strictly_after_the_previous_status(
-        self, populated_dl, populated_bridge
-    ):
+        self, populated_dl: SqliteDataLayer, populated_bridge: BTBridge
+    ) -> None:
         """Two acts at one instant give their snapshots strictly rising times.
 
         Both acts run at an instant before the seeded status's time, so the
@@ -479,8 +499,8 @@ class TestEmitCaseStatusUpdateNode:
 
     @pytest.mark.spec("CM-29-005")
     def test_snapshot_published_is_the_act_instant_when_it_is_later(
-        self, populated_dl, populated_bridge
-    ):
+        self, populated_dl: SqliteDataLayer, populated_bridge: BTBridge
+    ) -> None:
         """A snapshot after the seeded status takes the act's instant as is.
 
         The instant is a day past the seeded status's time, far from any
@@ -507,8 +527,11 @@ class TestEmitCaseStatusUpdateNode:
 
     @pytest.mark.spec("CS-13-002")
     def test_a_missing_act_instant_appends_no_status(
-        self, populated_dl, populated_bridge, monkeypatch
-    ):
+        self,
+        populated_dl: SqliteDataLayer,
+        populated_bridge: BTBridge,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
         """The node stamps from the act's instant, through the one guard,
         never from the clock: when the guard finds none, the run fails and
         appends no status (ADR-0176, ARCH-10-001)."""
@@ -543,8 +566,11 @@ class TestEmitCaseStatusUpdateNode:
         ids=["not-inline", "malformed"],
     )
     def test_an_unreadable_committed_status_fails_and_writes_nothing(
-        self, populated_dl, populated_bridge, carried
-    ):
+        self,
+        populated_dl: SqliteDataLayer,
+        populated_bridge: BTBridge,
+        carried: dict[str, str] | str,
+    ) -> None:
         """A last committed status that cannot be read is a broken store, not
         a first status: the node fails and writes nothing (ARCH-15-001)."""
         first = run_tree(
@@ -590,8 +616,8 @@ class TestEmitCaseStatusUpdateNode:
     @pytest.mark.spec("ARCH-15-001")
     @pytest.mark.spec("VM-08-003")
     def test_missing_trigger_activity_port_commits_and_persists_nothing(
-        self, populated_dl
-    ):
+        self, populated_dl: SqliteDataLayer
+    ) -> None:
         """No port: no ``Add(CaseStatus)`` can be built, so nothing is written.
 
         The entry is the factory-built activity's sealed blob (VM-08-003); the
@@ -626,7 +652,9 @@ class TestEmitCaseStatusUpdateNode:
 
     @pytest.mark.spec("RSH-04-004")
     @pytest.mark.spec("RSH-04-006")
-    def test_happy_path_commits_ledger_entry(self, populated_dl):
+    def test_happy_path_commits_ledger_entry(
+        self, populated_dl: SqliteDataLayer
+    ) -> None:
         """SUCCESS: a CaseLedgerEntry with semantic_type='add_case_status_to_case' is committed."""
         bridge = BTBridge(
             datalayer=populated_dl,
@@ -665,8 +693,11 @@ class TestEmitCaseStatusUpdateNode:
         ],
     )
     def test_unreadable_reported_status_commits_and_persists_nothing(
-        self, populated_dl, populated_bridge, reported_status_id
-    ):
+        self,
+        populated_dl: SqliteDataLayer,
+        populated_bridge: BTBridge,
+        reported_status_id: str,
+    ) -> None:
         """No ``ParticipantStatus`` at ``reported_status_id`` → FAILURE.
 
         The append step stores the report before this node runs, so a missing
@@ -695,7 +726,7 @@ class TestEmitCaseStatusUpdateNode:
         ]
 
     @pytest.mark.spec("RSH-04-004")
-    def test_missing_case_fails(self, bridge):
+    def test_missing_case_fails(self, bridge: BTBridge) -> None:
         """FAILURE when the case is not found in the DataLayer."""
         node = with_act_keys(
             EmitCaseStatusUpdateNode(),
@@ -705,7 +736,9 @@ class TestEmitCaseStatusUpdateNode:
         assert result.status == Status.FAILURE
 
     @pytest.mark.spec("RSH-04-004")
-    def test_attributed_to_set_on_new_status(self, populated_dl):
+    def test_attributed_to_set_on_new_status(
+        self, populated_dl: SqliteDataLayer
+    ) -> None:
         """The new CaseStatus has attributed_to set to the executing actor."""
         from vultron.core.models.case_status import CaseStatus
 
@@ -729,8 +762,8 @@ class TestEmitCaseStatusUpdateNode:
 
     @pytest.mark.spec("ARCH-15-001")
     def test_empty_string_case_id_returns_failure_with_diagnostic(
-        self, bridge
-    ):
+        self, bridge: BTBridge
+    ) -> None:
         """Empty string case_id → FAILURE with a diagnostic mentioning absence."""
         node = with_act_keys(EmitCaseStatusUpdateNode(), {CASE_KEY: ""})
         result = run_tree(bridge, tree=node, actor_id=ACTOR_ID)
@@ -741,7 +774,9 @@ class TestEmitCaseStatusUpdateNode:
         )
 
     @pytest.mark.spec("ARCH-15-001")
-    def test_none_case_id_returns_failure_with_diagnostic(self, bridge):
+    def test_none_case_id_returns_failure_with_diagnostic(
+        self, bridge: BTBridge
+    ) -> None:
         """None case_id → FAILURE with a diagnostic mentioning absence."""
         node = with_act_keys(EmitCaseStatusUpdateNode(), {CASE_KEY: None})
         result = run_tree(bridge, tree=node, actor_id=ACTOR_ID)
@@ -753,8 +788,8 @@ class TestEmitCaseStatusUpdateNode:
 
     @pytest.mark.spec("CLP-08-005")
     def test_inner_btbridge_inherits_is_leader_false_from_blackboard(
-        self, populated_dl
-    ):
+        self, populated_dl: SqliteDataLayer
+    ) -> None:
         """Inner BTBridge must inherit is_leader=False from the blackboard.
 
         When an outer BTBridge.setup_tree() wrote is_leader=False (future

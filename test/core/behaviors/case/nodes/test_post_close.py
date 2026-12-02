@@ -30,7 +30,7 @@ from test.support.ledger import commit_case_manager_closure
 from test.support.objects import authored_at, make
 from test.support.received import extract_stamped
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
-from vultron.core.behaviors.bridge import BTBridge
+from vultron.core.behaviors.bridge import BTBridge, BTExecutionResult
 from vultron.core.behaviors.case.nodes.post_close import (
     CaseOpenToExternalWritesNode,
     case_is_fully_closed,
@@ -75,7 +75,9 @@ def _late_note_event():
     return extract_stamped(activity)
 
 
-def _run(dl: SqliteDataLayer, actor_id: str, case_id: str | None = None):
+def _run(
+    dl: SqliteDataLayer, actor_id: str, case_id: str | None = None
+) -> tuple[CaseOpenToExternalWritesNode, BTExecutionResult]:
     node = CaseOpenToExternalWritesNode()
     tree = py_trees.composites.Sequence(
         name="Probe", memory=False, children=[with_case_id(node, case_id)]

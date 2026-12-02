@@ -9,8 +9,9 @@ state reads in words beside its map (AC-1, AC-3).
 from __future__ import annotations
 
 import re
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from enum import Enum
+from typing import Any
 
 import pytest
 from pydantic import ValidationError
@@ -72,9 +73,9 @@ def _letter(trigger) -> str:
 
 
 def _rows(
-    table: Iterable[TransitionBase], trigger_text
+    table: Iterable[TransitionBase], trigger_text: Callable[[Any], str]
 ) -> set[tuple[str, str, str]]:
-    def name(state) -> str:
+    def name(state: str | Enum) -> str:
         assert isinstance(state, Enum)
         return state.name
 
@@ -87,14 +88,14 @@ def _current(dot: str) -> list[str]:
     return re.findall(r'^"([^"]+)" \[[^\n]*peripheries=2', dot, re.M)
 
 
-def test_the_rm_map_draws_every_state_and_transition_of_its_table():
+def test_the_rm_map_draws_every_state_and_transition_of_its_table() -> None:
     """AC-2: the RM table's states and transitions, both ways."""
     dot = minimap.RM_MAP.dot(RM.START.name)
     assert _nodes(dot) == {s.name for s in RM}
     assert _arrows(dot) == _rows(rm_transition_rows(), _words)
 
 
-def test_the_em_map_draws_every_state_and_transition_of_its_table():
+def test_the_em_map_draws_every_state_and_transition_of_its_table() -> None:
     """AC-2: the EM table's states and transitions, both ways, its several
     triggers between one pair of states on one arrow."""
     dot = minimap.EM_MAP.dot(EM.NONE.name)
@@ -107,7 +108,7 @@ def test_the_em_map_draws_every_state_and_transition_of_its_table():
     assert '"REVISE" -> "REVISE" [tooltip="propose, reject, accept"];' in dot
 
 
-def test_the_pxa_map_draws_every_state_and_transition_of_its_table():
+def test_the_pxa_map_draws_every_state_and_transition_of_its_table() -> None:
     """AC-2: the PXA table's states and transitions, both ways, each arrow
     reading its event letter."""
     dot = minimap.PXA_MAP.dot(CS_pxa.pxa.name)
@@ -116,7 +117,9 @@ def test_the_pxa_map_draws_every_state_and_transition_of_its_table():
     assert {m["label"] for m in _ARROW.finditer(dot)} == {"P", "X", "A"}
 
 
-def test_the_vfd_map_draws_the_vf_and_d_tables_over_the_four_vfd_states():
+def test_the_vfd_map_draws_the_vf_and_d_tables_over_the_four_vfd_states() -> (
+    None
+):
     """AC-2: every VF and D state and transition is on the VFD map, and
     every arrow is a VF or D transition with the other machine held."""
     dot = minimap.VFD_MAP.dot("vfd")
@@ -134,7 +137,7 @@ def test_the_vfd_map_draws_the_vf_and_d_tables_over_the_four_vfd_states():
     assert len(arrows) == len(vf_rows) + len(d_rows)
 
 
-def test_the_vfd_states_are_those_the_compound_states_allow():
+def test_the_vfd_states_are_those_the_compound_states_allow() -> None:
     """A fix is deployed only once ready: four of the six pairs."""
     assert (
         (CS_vf.vf, CS_d.d),
@@ -150,13 +153,15 @@ def test_the_vfd_states_are_those_the_compound_states_allow():
     [minimap.RM_MAP, minimap.EM_MAP, minimap.PXA_MAP, minimap.VFD_MAP],
     ids=lambda m: m.name,
 )
-def test_a_map_marks_only_the_state_it_is_given(machine):
+def test_a_map_marks_only_the_state_it_is_given(
+    machine: machine_map.MachineMap,
+) -> None:
     """AC-1: each state, given, is the one marked."""
     for state in machine.states:
         assert _current(machine.dot(state.id)) == [state.id]
 
 
-def test_a_map_refuses_a_state_it_does_not_have_or_none():
+def test_a_map_refuses_a_state_it_does_not_have_or_none() -> None:
     with pytest.raises(ValueError, match=r"\['VFD'\] is not a RM state"):
         minimap.RM_MAP.dot("VFD")
     with pytest.raises(ValueError, match="no state is not a RM state"):
@@ -168,7 +173,7 @@ def _possible(dot: str) -> list[str]:
 
 
 @pytest.mark.spec("CRD-02-005")
-def test_an_unobservable_fix_path_event_marks_every_state_it_allows():
+def test_an_unobservable_fix_path_event_marks_every_state_it_allows() -> None:
     """A source that cannot observe F and D (VINCE) leaves a vendor aware
     of the case anywhere from aware to deployed, never fix not ready."""
     unknown = {CSEvent.F, CSEvent.D}
@@ -183,7 +188,7 @@ def test_an_unobservable_fix_path_event_marks_every_state_it_allows():
 
 
 @pytest.mark.spec("CRD-02-005")
-def test_an_unobservable_public_event_reads_as_unknown_on_its_map():
+def test_an_unobservable_public_event_reads_as_unknown_on_its_map() -> None:
     pxa = minimap.pxa_minimap(CS_pxa.Pxa, {CSEvent.A})
     assert _current(pxa.dot) == []
     assert _possible(pxa.dot) == ["Pxa", "PxA"]
@@ -195,7 +200,7 @@ def test_an_unobservable_public_event_reads_as_unknown_on_its_map():
     assert from_case == pxa
 
 
-def test_a_map_refuses_an_arrow_to_no_state_and_a_state_listed_twice():
+def test_a_map_refuses_an_arrow_to_no_state_and_a_state_listed_twice() -> None:
     state = machine_map.MapState(id="a", label="A", tooltip="a")
     with pytest.raises(ValidationError) as caught:
         machine_map.MachineMap(
@@ -211,7 +216,7 @@ def test_a_map_refuses_an_arrow_to_no_state_and_a_state_listed_twice():
     assert "arrow end 'b' is not a state" in message
 
 
-def test_a_label_with_a_quote_is_escaped():
+def test_a_label_with_a_quote_is_escaped() -> None:
     machine = machine_map.MachineMap(
         name='say "hi"',
         title="M",
@@ -223,7 +228,7 @@ def test_a_label_with_a_quote_is_escaped():
     assert '"a" [label="\\"A\\"\\\\", tooltip="a"' in dot
 
 
-def test_each_minimap_reads_its_state_in_words():
+def test_each_minimap_reads_its_state_in_words() -> None:
     """AC-1, AC-3: the state is marked on its map and named in words,
     never by its enum name."""
     rm = minimap.rm_minimap(RM.ACCEPTED)
@@ -251,7 +256,7 @@ def test_each_minimap_reads_its_state_in_words():
         )
 
 
-def test_the_case_minimaps_are_its_em_and_public_state():
+def test_the_case_minimaps_are_its_em_and_public_state() -> None:
     case = CaseStanding(em=EM.ACTIVE, pxa=CS_pxa.Pxa)
     em, pxa = minimap.case_minimaps(case)
     assert _current(em.dot) == ["ACTIVE"]
@@ -274,14 +279,16 @@ def _unscored(participant: str) -> ParticipantStanding:
     )
 
 
-def test_a_participant_with_no_case_state_history_has_no_fix_path_map():
+def test_a_participant_with_no_case_state_history_has_no_fix_path_map() -> (
+    None
+):
     (maps,) = minimap.participant_minimaps([_unscored(VENDOR)], {})
     assert maps.label == "Vendor"
     assert _current(maps.rm.dot) == ["RECEIVED"]
     assert maps.vfd is None
 
 
-def test_two_participants_with_one_name_are_told_apart_by_actor():
+def test_two_participants_with_one_name_are_told_apart_by_actor() -> None:
     first, second = minimap.participant_minimaps(
         [_unscored(VENDOR), _unscored(OTHER_VENDOR)], {}
     )
@@ -290,7 +297,7 @@ def test_two_participants_with_one_name_are_told_apart_by_actor():
 
 
 @pytest.mark.spec("DRPT-03-009")
-def test_a_participant_with_an_opaque_id_has_a_tab_named_as_unnamed():
+def test_a_participant_with_an_opaque_id_has_a_tab_named_as_unnamed() -> None:
     """A tab reads as the page's tables do: a ``urn:uuid:`` participant no
     payload names is an unnamed actor, never its mangled id (#6685)."""
     opaque = "urn:uuid:1e7a421f-b727-4c1d-9a3e-0f6b2c9d8e71"
@@ -298,7 +305,7 @@ def test_a_participant_with_an_opaque_id_has_a_tab_named_as_unnamed():
     assert maps.label == view.actor_label(opaque, {}) == UNNAMED_ACTOR
 
 
-def test_a_recorded_vendor_has_its_fix_path_on_its_map():
+def test_a_recorded_vendor_has_its_fix_path_on_its_map() -> None:
     """AC-1: a recorded case's vendor's RM and VFD, each marked."""
     analysis = recording_analysis()
     assert analysis.standing is not None
@@ -312,7 +319,9 @@ def test_a_recorded_vendor_has_its_fix_path_on_its_map():
     assert any(m.vfd is None for m in maps)
 
 
-def test_an_unobservable_event_the_reading_says_happened_stays_happened():
+def test_an_unobservable_event_the_reading_says_happened_stays_happened() -> (
+    None
+):
     """Only an event not yet seen may have happened unseen: a state the
     reading spells upper-case is never read back as possibly false."""
     vfd = minimap.vfd_minimap(CS.VFdPxa, {CSEvent.F})
@@ -324,7 +333,7 @@ def test_an_unobservable_event_the_reading_says_happened_stays_happened():
 
 
 @pytest.mark.spec("CRD-02-005")
-def test_a_participants_maps_read_its_cases_unobservable_events():
+def test_a_participants_maps_read_its_cases_unobservable_events() -> None:
     """The reading's unobservable events reach each participant's map."""
     analysis = analyse(reading_with_d_unobservable())
     assert analysis.standing is not None
@@ -337,7 +346,7 @@ def test_a_participants_maps_read_its_cases_unobservable_events():
     assert vendor.vfd.caption == "❔ Fix ready or fix deployed"
 
 
-def test_a_tab_shows_a_participants_name_as_literal_text():
+def test_a_tab_shows_a_participants_name_as_literal_text() -> None:
     """A name from the case's source is never rendered as Markdown: an
     image in it would have the browser fetch an outside URL."""
     name = "![x](https://host.example/p.png) :red[Vendor]"

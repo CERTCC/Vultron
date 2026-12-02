@@ -30,6 +30,7 @@ from test.support.embargo_register import activate
 from test.support.future_dates import days_from_now
 from test.support.objects import make
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
+from vultron.core.behaviors.bridge import BTExecutionResult
 from vultron.core.behaviors.case_id_scope import with_case_id
 from vultron.core.behaviors.sync.nodes import SendMissingEntriesNode
 from vultron.core.behaviors.sync.nodes.embargo_pause import (
@@ -164,7 +165,9 @@ def close(datalayer, actor_id: str) -> None:
     datalayer.save(participant)
 
 
-def replay(bridge, entries, *, peer_id: str, from_index: int, sync_port):
+def replay(
+    bridge, entries, *, peer_id: str, from_index: int, sync_port
+) -> BTExecutionResult:
     return run_tree(
         bridge,
         tree=SendMissingEntriesNode(name="SendMissingEntries"),

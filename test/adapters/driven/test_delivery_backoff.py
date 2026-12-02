@@ -18,6 +18,7 @@ Spec: SYNC-05-001, SYNC-05-002.
 
 import asyncio
 import json
+from typing import Never
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import httpx2 as httpx
@@ -51,26 +52,26 @@ BODY = json.dumps(
 class TestDefaultConstants:
     """Default constants are documented per SYNC-05-002."""
 
-    def test_default_max_retries(self):
+    def test_default_max_retries(self) -> None:
         assert DEFAULT_MAX_RETRIES == 3
 
-    def test_default_initial_delay(self):
+    def test_default_initial_delay(self) -> None:
         assert DEFAULT_INITIAL_DELAY == 0.5
 
-    def test_default_backoff_multiplier(self):
+    def test_default_backoff_multiplier(self) -> None:
         assert DEFAULT_BACKOFF_MULTIPLIER == 2.0
 
-    def test_default_max_delay(self):
+    def test_default_max_delay(self) -> None:
         assert DEFAULT_MAX_DELAY == 30.0
 
-    def test_default_delivery_timeout(self):
+    def test_default_delivery_timeout(self) -> None:
         assert DEFAULT_DELIVERY_TIMEOUT == 30.0
 
 
 class TestHttpDeliveryAdapterInit:
     """HttpDeliveryAdapter accepts configurable retry parameters (SYNC-05-002)."""
 
-    def test_default_params(self):
+    def test_default_params(self) -> None:
         adapter = HttpDeliveryAdapter()
         assert adapter._max_retries == DEFAULT_MAX_RETRIES
         assert adapter._initial_delay == DEFAULT_INITIAL_DELAY
@@ -78,7 +79,7 @@ class TestHttpDeliveryAdapterInit:
         assert adapter._max_delay == DEFAULT_MAX_DELAY
         assert adapter._timeout == DEFAULT_DELIVERY_TIMEOUT
 
-    def test_custom_params(self):
+    def test_custom_params(self) -> None:
         adapter = HttpDeliveryAdapter(
             max_retries=5,
             initial_delay=1.0,
@@ -92,7 +93,7 @@ class TestHttpDeliveryAdapterInit:
         assert adapter._max_delay == 60.0
         assert adapter._timeout == 10.0
 
-    def test_zero_retries_disables_retry(self):
+    def test_zero_retries_disables_retry(self) -> None:
         adapter = HttpDeliveryAdapter(max_retries=0)
         assert adapter._max_retries == 0
 
@@ -100,7 +101,7 @@ class TestHttpDeliveryAdapterInit:
 class TestDeliverySuccess:
     """Successful delivery requires no retries."""
 
-    def test_delivers_on_first_attempt(self):
+    def test_delivers_on_first_attempt(self) -> None:
         adapter = HttpDeliveryAdapter(max_retries=2, initial_delay=0.0)
 
         mock_response = MagicMock()
@@ -115,7 +116,7 @@ class TestDeliverySuccess:
 
         mock_post.assert_called_once()
 
-    def test_delivers_to_all_recipients(self):
+    def test_delivers_to_all_recipients(self) -> None:
         adapter = HttpDeliveryAdapter(max_retries=0, initial_delay=0.0)
         recipients = [
             "https://example.org/actors/alice",
@@ -135,7 +136,7 @@ class TestDeliverySuccess:
         assert mock_post.call_count == 2
 
     @pytest.mark.spec("OX-12-009")
-    def test_posts_to_the_held_inbox_and_derives_only_the_rest(self):
+    def test_posts_to_the_held_inbox_and_derives_only_the_rest(self) -> None:
         """The held inbox wins; a recipient with none gets the derived one."""
         adapter = HttpDeliveryAdapter(max_retries=0, initial_delay=0.0)
         held = "https://example.org/actors/alice"
@@ -164,7 +165,7 @@ class TestDeliverySuccess:
         ]
 
     @pytest.mark.spec("AKM-01-003")
-    def test_a_co_located_recipient_is_posted_to_its_inbox(self):
+    def test_a_co_located_recipient_is_posted_to_its_inbox(self) -> None:
         """An actor this node hosts gets an inbox POST, like any remote one."""
         from vultron.adapters.driven.actor_hosts import canonical_actor_uri
 
@@ -189,7 +190,7 @@ class TestDeliverySuccess:
 class TestDeliveryRetry:
     """Failed delivery is retried with exponential backoff (SYNC-05-001)."""
 
-    def test_retries_on_failure_then_succeeds(self):
+    def test_retries_on_failure_then_succeeds(self) -> None:
         adapter = HttpDeliveryAdapter(
             max_retries=2, initial_delay=0.0, backoff_multiplier=2.0
         )
@@ -200,7 +201,7 @@ class TestDeliveryRetry:
 
         call_count = 0
 
-        async def side_effect(*args, **kwargs):
+        async def side_effect(*args: object, **kwargs: object) -> MagicMock:
             nonlocal call_count
             call_count += 1
             if call_count < 3:
@@ -215,7 +216,7 @@ class TestDeliveryRetry:
         assert mock_sleep.call_count == 2
 
     @pytest.mark.spec("SYNC-05-001")
-    def test_exponential_backoff_delay_sequence(self):
+    def test_exponential_backoff_delay_sequence(self) -> None:
         adapter = HttpDeliveryAdapter(
             max_retries=3,
             initial_delay=1.0,
@@ -224,7 +225,7 @@ class TestDeliveryRetry:
         )
         sleep_calls: list[float] = []
 
-        async def fail(*args, **kwargs):
+        async def fail(*args: object, **kwargs: object) -> Never:
             raise httpx.ConnectError("always fails")
 
         async def fake_sleep(delay: float) -> None:
@@ -241,7 +242,7 @@ class TestDeliveryRetry:
         # 3 retries → 3 sleep calls with delays 1.0, 2.0, 4.0 (jitter zeroed)
         assert sleep_calls == [1.0, 2.0, 4.0]
 
-    def test_delay_capped_at_max_delay(self):
+    def test_delay_capped_at_max_delay(self) -> None:
         adapter = HttpDeliveryAdapter(
             max_retries=5,
             initial_delay=10.0,
@@ -250,7 +251,7 @@ class TestDeliveryRetry:
         )
         sleep_calls: list[float] = []
 
-        async def fail(*args, **kwargs):
+        async def fail(*args: object, **kwargs: object) -> Never:
             raise httpx.ConnectError("always fails")
 
         async def fake_sleep(delay: float) -> None:
@@ -268,12 +269,14 @@ class TestDeliveryRetry:
         for delay in sleep_calls[1:]:
             assert delay <= 30.0
 
-    def test_exhaust_retries_logs_error(self, caplog):
+    def test_exhaust_retries_logs_error(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
         adapter = HttpDeliveryAdapter(
             max_retries=1, initial_delay=0.0, backoff_multiplier=1.0
         )
 
-        async def fail(*args, **kwargs):
+        async def fail(*args: object, **kwargs: object) -> Never:
             raise httpx.ConnectError("always fails")
 
         with patch("httpx2.AsyncClient.post", side_effect=fail):
@@ -286,13 +289,13 @@ class TestDeliveryRetry:
 
         assert any("Failed to deliver" in r.message for r in caplog.records)
 
-    def test_one_failed_recipient_does_not_block_others(self):
+    def test_one_failed_recipient_does_not_block_others(self) -> None:
         """Delivery failure for one recipient does not abort others; raises after all attempted."""
         adapter = HttpDeliveryAdapter(max_retries=0, initial_delay=0.0)
 
         delivered: list[str] = []
 
-        async def side_effect(url, **kwargs):
+        async def side_effect(url, **kwargs: object) -> MagicMock:
             if "alice" in url:
                 raise httpx.ConnectError("alice unreachable")
             resp = MagicMock()
@@ -314,13 +317,13 @@ class TestDeliveryRetry:
         assert len(delivered) == 1
         assert "bob" in delivered[0]
 
-    def test_exhaust_retries_raises(self):
+    def test_exhaust_retries_raises(self) -> None:
         """emit() raises after all retries are exhausted so outbox_handler can requeue (OX-05-002)."""
         adapter = HttpDeliveryAdapter(
             max_retries=1, initial_delay=0.0, backoff_multiplier=1.0
         )
 
-        async def fail(*args, **kwargs):
+        async def fail(*args: object, **kwargs: object) -> Never:
             raise httpx.ConnectError("always fails")
 
         with patch("httpx2.AsyncClient.post", side_effect=fail):
@@ -330,12 +333,12 @@ class TestDeliveryRetry:
                         adapter.emit(ACTIVITY_ID, BODY, [RECIPIENT_URI])
                     )
 
-    def test_4xx_raises_delivery_error_immediately_without_retry(self):
+    def test_4xx_raises_delivery_error_immediately_without_retry(self) -> None:
         """HTTP 4xx is terminal: DeliveryError raised on first attempt, no retries, no sleep (OX-13-005 AC-2/AC-4)."""
         adapter = HttpDeliveryAdapter(max_retries=3, initial_delay=0.0)
         call_count = 0
 
-        async def four_xx(*args, **kwargs):
+        async def four_xx(*args: object, **kwargs: object) -> MagicMock:
             nonlocal call_count
             call_count += 1
             mock_resp = MagicMock()
@@ -357,14 +360,14 @@ class TestDeliveryRetry:
         assert call_count == 1, "4xx must not consume retry slots"
         mock_sleep.assert_not_called()
 
-    def test_5xx_retries_up_to_max_retries(self):
+    def test_5xx_retries_up_to_max_retries(self) -> None:
         """HTTP 5xx is retryable: exhausts all retry slots (OX-13-005 AC-4)."""
         adapter = HttpDeliveryAdapter(
             max_retries=2, initial_delay=0.0, backoff_multiplier=1.0
         )
         call_count = 0
 
-        async def five_xx(*args, **kwargs):
+        async def five_xx(*args: object, **kwargs: object) -> MagicMock:
             nonlocal call_count
             call_count += 1
             mock_resp = MagicMock()
@@ -385,12 +388,12 @@ class TestDeliveryRetry:
 
         assert call_count == 3, "5xx must exhaust max_retries + 1 = 3 attempts"
 
-    def test_zero_retries_attempts_once_only(self):
+    def test_zero_retries_attempts_once_only(self) -> None:
         adapter = HttpDeliveryAdapter(max_retries=0, initial_delay=0.0)
 
         call_count = 0
 
-        async def fail(*args, **kwargs):
+        async def fail(*args: object, **kwargs: object) -> Never:
             nonlocal call_count
             call_count += 1
             raise httpx.ConnectError("always fails")
@@ -409,15 +412,15 @@ class TestDeliveryRetry:
 class TestTimeoutParameter:
     """AC-1/AC-4: timeout parameter is configurable and flows through to client.post (SYNC-05-004)."""
 
-    def test_timeout_stored_at_default(self):
+    def test_timeout_stored_at_default(self) -> None:
         adapter = HttpDeliveryAdapter()
         assert adapter._timeout == DEFAULT_DELIVERY_TIMEOUT
 
-    def test_custom_timeout_stored(self):
+    def test_custom_timeout_stored(self) -> None:
         adapter = HttpDeliveryAdapter(timeout=10.0)
         assert adapter._timeout == 10.0
 
-    def test_timeout_flows_to_post_call(self):
+    def test_timeout_flows_to_post_call(self) -> None:
         """emit() passes self._timeout to client.post (AC-1, AC-4)."""
         adapter = HttpDeliveryAdapter(timeout=15.0)
 
@@ -438,7 +441,7 @@ class TestTimeoutParameter:
 class TestJitter:
     """AC-2/AC-4: random jitter is added to retry sleep (SYNC-05-004)."""
 
-    def test_jitter_applied_before_retry_sleep(self):
+    def test_jitter_applied_before_retry_sleep(self) -> None:
         """asyncio.sleep is called with delay + jitter on a retry (AC-2, AC-4)."""
         adapter = HttpDeliveryAdapter(
             max_retries=1, initial_delay=1.0, backoff_multiplier=1.0
@@ -451,7 +454,9 @@ class TestJitter:
 
         call_count = 0
 
-        async def fail_then_succeed(*args, **kwargs):
+        async def fail_then_succeed(
+            *args: object, **kwargs: object
+        ) -> MagicMock:
             nonlocal call_count
             call_count += 1
             if call_count == 1:
@@ -474,7 +479,7 @@ class TestJitter:
         assert len(sleep_calls) == 1
         assert sleep_calls[0] == 1.0 + 0.25
 
-    def test_no_sleep_on_success_first_attempt(self):
+    def test_no_sleep_on_success_first_attempt(self) -> None:
         """No sleep is called when delivery succeeds on the first attempt."""
         adapter = HttpDeliveryAdapter(max_retries=2, initial_delay=1.0)
 
@@ -495,7 +500,7 @@ class TestJitter:
 class TestConnectionPoolLimits:
     """AC-3: emit() constructs httpx.AsyncClient with explicit pool limits (SYNC-05-004)."""
 
-    def test_connection_pool_limits_applied(self):
+    def test_connection_pool_limits_applied(self) -> None:
         """httpx.AsyncClient is constructed with max_connections=20, max_keepalive=5."""
         adapter = HttpDeliveryAdapter()
 

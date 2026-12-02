@@ -300,7 +300,7 @@ Robot = fallback_node(
 )
 
 
-def main(args):
+def main(args) -> None:
     logger = logging.getLogger()
     logger.setLevel(logging.DEBUG)
     hdlr = logging.StreamHandler()

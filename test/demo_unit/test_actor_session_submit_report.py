@@ -21,6 +21,8 @@ the report summary and the report name (#6198), and the wire form of the
 instant.
 """
 
+from typing import Any
+
 import pytest
 
 from test.support.future_dates import FAR_FUTURE
@@ -36,11 +38,13 @@ _REPORTER = make(
 
 
 @pytest.fixture
-def posted(monkeypatch):
+def posted(monkeypatch: pytest.MonkeyPatch) -> dict[Any, Any]:
     """Capture the body ``ActorSession`` hands to the trigger transport."""
     captured: dict = {}
 
-    def fake_post_to_trigger(*, client, actor_id, behavior, body, path_prefix):
+    def fake_post_to_trigger(
+        *, client, actor_id, behavior, body, path_prefix
+    ) -> dict[str, dict[str, str]]:
         captured.update(behavior=behavior, body=body)
         return {"offer": {"type": "Offer"}}
 
@@ -56,7 +60,7 @@ def _session() -> ActorSession:
     ).quiet()
 
 
-def test_no_terms_sends_no_proposed_end_key(posted):
+def test_no_terms_sends_no_proposed_end_key(posted: dict[Any, Any]) -> None:
     _session().submit_report(
         report_name="n", report_content="c", recipient_id=f"{_NODE}/actors/v"
     )
@@ -67,7 +71,7 @@ def test_no_terms_sends_no_proposed_end_key(posted):
     assert "report_summary" not in posted["body"]
 
 
-def test_terms_are_sent_as_an_iso_instant(posted):
+def test_terms_are_sent_as_an_iso_instant(posted: dict[Any, Any]) -> None:
     end = FAR_FUTURE  # far-future; tests ISO-format round-trip, not a specific value
 
     _session().submit_report(
@@ -82,7 +86,9 @@ def test_terms_are_sent_as_an_iso_instant(posted):
 
 
 @pytest.mark.spec("DEMOMA-26-011")
-def test_csaf_document_and_summary_are_passed_through(posted):
+def test_csaf_document_and_summary_are_passed_through(
+    posted: dict[Any, Any],
+) -> None:
     """AC-2: csaf_document and report_summary, when supplied, reach the body."""
     csaf_doc = {"document": {"title": "Test"}}
 
@@ -99,7 +105,7 @@ def test_csaf_document_and_summary_are_passed_through(posted):
 
 
 @pytest.mark.spec("DEMOMA-26-011")
-def test_csaf_document_without_report_name(posted):
+def test_csaf_document_without_report_name(posted: dict[Any, Any]) -> None:
     """AC-4: A report with csaf_document and no report_name omits that key."""
     csaf_doc = {"document": {"title": "CSAF Report"}}
 

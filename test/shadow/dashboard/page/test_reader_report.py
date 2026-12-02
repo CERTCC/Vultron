@@ -16,7 +16,7 @@ from vultron.shadow.dashboard.page import END_UNCONFIRMED_NOTE
 
 
 @pytest.mark.spec("SHD-01-004")
-def test_the_untranslated_facts_are_shown_beside_the_analysis():
+def test_the_untranslated_facts_are_shown_beside_the_analysis() -> None:
     """AC-2: a fake reader's untranslated facts are on the page."""
     at = AppTest.from_string(FAKE_PAGE, default_timeout=TIMEOUT).run()
     at.text_input[0].input("urn:uuid:case-1").run()

@@ -19,14 +19,14 @@ from vultron.core.case_states.patterns import potential_actions as pa
 
 
 class MyTestCase(unittest.TestCase):
-    def setUp(self):
+    def setUp(self) -> None:
         self.model = CVDmodel()
         pass
 
-    def tearDown(self):
+    def tearDown(self) -> None:
         pass
 
-    def test_pa_action(self):
+    def test_pa_action(self) -> None:
         for state in self.model.states:
             result = pa.action(state)
             # actions should be a list

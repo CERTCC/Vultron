@@ -28,13 +28,13 @@ from vultron.core.scoring.utils import enum_item_in_list
 
 
 class MyTestCase(unittest.TestCase):
-    def setUp(self):
+    def setUp(self) -> None:
         self.model = CVDmodel()
 
-    def tearDown(self):
+    def tearDown(self) -> None:
         pass
 
-    def test_ssvc(self):
+    def test_ssvc(self) -> None:
         for state in self.model.states:
             result = ssvc(state)
             # result should always be a list of non-zero length of ssvc enums
@@ -43,7 +43,7 @@ class MyTestCase(unittest.TestCase):
             for item in result:
                 assert isinstance(item, SSVC_2_Enum)
 
-    def test_ssvc_exploitation_state(self):
+    def test_ssvc_exploitation_state(self) -> None:
         for state in self.model.states:
             result = ssvc(state)
             # if A in state, then Exploitation: Active should be in result
@@ -58,7 +58,7 @@ class MyTestCase(unittest.TestCase):
                     SSVC_2_Exploitation.ACTIVE, result
                 )
 
-    def test_ssvc_report_public_state(self):
+    def test_ssvc_report_public_state(self) -> None:
         for state in self.model.states:
             # if P in state, then Report: Public should be in result
             result = ssvc(state)
@@ -70,7 +70,7 @@ class MyTestCase(unittest.TestCase):
                 assert enum_item_in_list(SSVC_2_Report_Public.NO, result)
                 assert not enum_item_in_list(SSVC_2_Report_Public.YES, result)
 
-    def test_ssvc_vendor_aware_state(self):
+    def test_ssvc_vendor_aware_state(self) -> None:
         for state in self.model.states:
             # if V in state, then Supplier Contacted: Yes should be in result
             result = ssvc(state)

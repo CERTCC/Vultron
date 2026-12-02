@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from collections.abc import Callable, Iterator
 from datetime import UTC, datetime
 from typing import Any, cast
 from unittest.mock import AsyncMock
@@ -57,6 +58,7 @@ from vultron.core.models.use_case_result import HandlerResult
 from vultron.core.ports.dispatcher import ActivityDispatcher
 from vultron.wire.as2.factories import rm_create_report_activity
 from vultron.wire.as2.vocab.base.objects.activities.base import as_Activity
+from vultron.wire.as2.vocab.base.objects.activities.transitive import as_Create
 from vultron.wire.as2.vocab.objects.vulnerability_report import (
     as_VulnerabilityReport,
 )
@@ -69,7 +71,7 @@ _OUTBOX_LOGGER = "vultron.adapters.driving.fastapi.outbox_handler.drain"
 
 
 @pytest.fixture(autouse=True)
-def clear_actor_locks():
+def clear_actor_locks() -> Iterator[None]:
     from vultron.adapters.driving.fastapi.inbox_orchestration import pipeline
 
     pipeline._actor_inbox_locks.clear()
@@ -78,7 +80,7 @@ def clear_actor_locks():
 
 
 @pytest.fixture
-def dl():
+def dl() -> Iterator[SqliteDataLayer]:
     """The receiving actor's own store (ADR-0073)."""
     db = SqliteDataLayer("sqlite:///:memory:", actor_id=_RECEIVER_ID)
     yield db
@@ -136,7 +138,9 @@ def _process(
 
 
 @pytest.mark.spec("IO-01-007", "IO-01-006")
-def test_refused_handler_yields_rejected_with_its_reason(dl, body):
+def test_refused_handler_yields_rejected_with_its_reason(
+    dl: SqliteDataLayer, body: dict[str, Any]
+) -> None:
     outcome = _process(
         dl, body, _dispatcher_for(HandlerResult.refused("not a participant"))
     )
@@ -150,7 +154,9 @@ def test_refused_handler_yields_rejected_with_its_reason(dl, body):
     "verdict", [HandlerResult.applied(), HandlerResult.skipped("duplicate")]
 )
 @pytest.mark.spec("IO-01-006")
-def test_applied_or_skipped_handler_yields_processed(dl, body, verdict):
+def test_applied_or_skipped_handler_yields_processed(
+    dl: SqliteDataLayer, body: dict[str, Any], verdict: HandlerResult
+) -> None:
     outcome = _process(dl, body, _dispatcher_for(verdict))
 
     assert outcome.status is InboxOutcomeStatus.PROCESSED
@@ -158,7 +164,9 @@ def test_applied_or_skipped_handler_yields_processed(dl, body, verdict):
 
 
 @pytest.mark.spec("IO-01-006")
-def test_deferred_handler_yields_deferred(dl, body):
+def test_deferred_handler_yields_deferred(
+    dl: SqliteDataLayer, body: dict[str, Any]
+) -> None:
     outcome = _process(
         dl, body, _dispatcher_for(HandlerResult.deferred("awaiting entry 3"))
     )
@@ -168,7 +176,9 @@ def test_deferred_handler_yields_deferred(dl, body):
 
 
 @pytest.mark.spec("HP-05-002")
-def test_remove_embargo_naming_no_case_is_refused_at_extraction(dl):
+def test_remove_embargo_naming_no_case_is_refused_at_extraction(
+    dl: SqliteDataLayer,
+) -> None:
     """A ``Remove(EmbargoEvent)`` with no ``origin`` names no case to act on.
 
     Its pattern requires no case field, so it still matches the Remove
@@ -212,7 +222,9 @@ def test_remove_embargo_naming_no_case_is_refused_at_extraction(dl):
 @pytest.mark.spec("UCORG-05-012")
 @pytest.mark.spec("SE-05-002")
 @pytest.mark.spec("SE-05-005")
-def test_unhandled_semantics_is_not_processed(dl, body):
+def test_unhandled_semantics_is_not_processed(
+    dl: SqliteDataLayer, body: dict[str, Any]
+) -> None:
     outcome = _process(dl, body, DirectActivityDispatcher(use_case_map={}))
 
     assert outcome.status is InboxOutcomeStatus.REJECTED
@@ -232,7 +244,9 @@ class _RaisingUseCase:
         raise RuntimeError("handler blew up")
 
 
-def test_a_raised_dispatch_leaves_a_fault_in_the_outbox(dl, body):
+def test_a_raised_dispatch_leaves_a_fault_in_the_outbox(
+    dl: SqliteDataLayer, body: dict[str, Any]
+) -> None:
     """Control: the outbox does record the fault a raise sends.
 
     So the empty outbox the no-use-case test asserts is evidence, not a
@@ -252,7 +266,9 @@ def test_a_raised_dispatch_leaves_a_fault_in_the_outbox(dl, body):
 @pytest.mark.spec("SE-05-002")
 @pytest.mark.spec("IO-01-005")
 @pytest.mark.spec("SE-05-006")
-def test_unhandled_semantics_is_reported_not_raised(dl, body, caplog):
+def test_unhandled_semantics_is_reported_not_raised(
+    dl: SqliteDataLayer, body: dict[str, Any], caplog: pytest.LogCaptureFixture
+) -> None:
     """A recognized type no use case handles is a normal outcome (AC-2).
 
     It is reported at INFO naming the activity and its sender, with no
@@ -280,7 +296,9 @@ def test_unhandled_semantics_is_reported_not_raised(dl, body, caplog):
 
 
 @pytest.mark.spec("IO-01-005")
-def test_a_handler_refusal_is_not_unhandled(dl, body):
+def test_a_handler_refusal_is_not_unhandled(
+    dl: SqliteDataLayer, body: dict[str, Any]
+) -> None:
     outcome = _process(
         dl, body, _dispatcher_for(HandlerResult.refused("not a participant"))
     )
@@ -314,7 +332,9 @@ def _orchestration_warnings(caplog: pytest.LogCaptureFixture) -> list[str]:
 
 
 @pytest.mark.spec("UCORG-05-013")
-def test_pipeline_logs_a_rejection_above_debug(dl, body, caplog):
+def test_pipeline_logs_a_rejection_above_debug(
+    dl: SqliteDataLayer, body: dict[str, Any], caplog: pytest.LogCaptureFixture
+) -> None:
     with caplog.at_level(logging.WARNING, logger=_ORCHESTRATION_LOGGER):
         _run_pipeline(dl, body, HandlerResult.refused("not a participant"))
 
@@ -326,7 +346,9 @@ def test_pipeline_logs_a_rejection_above_debug(dl, body, caplog):
 
 
 @pytest.mark.spec("UCORG-05-013")
-def test_pipeline_logs_a_rejected_replay_above_debug(dl, body, caplog):
+def test_pipeline_logs_a_rejected_replay_above_debug(
+    dl: SqliteDataLayer, body: dict[str, Any], caplog: pytest.LogCaptureFixture
+) -> None:
     """A replayed item that is rejected is surfaced like a fresh one."""
     dl.inbox_append("https://example.org/activities/never-stored")
 
@@ -344,8 +366,11 @@ def test_pipeline_logs_a_rejected_replay_above_debug(dl, body, caplog):
     [HandlerResult.applied(), HandlerResult.deferred("awaiting entry 3")],
 )
 def test_pipeline_does_not_warn_for_routine_outcomes(
-    dl, body, caplog, verdict
-):
+    dl: SqliteDataLayer,
+    body: dict[str, Any],
+    caplog: pytest.LogCaptureFixture,
+    verdict: HandlerResult,
+) -> None:
     with caplog.at_level(logging.WARNING, logger=_ORCHESTRATION_LOGGER):
         _run_pipeline(dl, body, verdict)
 
@@ -356,7 +381,9 @@ def test_pipeline_does_not_warn_for_routine_outcomes(
 @pytest.mark.spec("SE-05-002")
 @pytest.mark.spec("IO-01-008")
 @pytest.mark.spec("SE-05-005")
-def test_pipeline_reports_no_use_case_found_at_info_only(dl, body, caplog):
+def test_pipeline_reports_no_use_case_found_at_info_only(
+    dl: SqliteDataLayer, body: dict[str, Any], caplog: pytest.LogCaptureFixture
+) -> None:
     """Through the driving adapter, no logger reports it at WARNING or above.
 
     The adapter logs a rejected outcome at WARNING, except an unhandled one,
@@ -396,7 +423,9 @@ def test_pipeline_reports_no_use_case_found_at_info_only(dl, body, caplog):
 
 @pytest.mark.spec("HP-01-003")
 @pytest.mark.spec("IO-01-006")
-def test_real_handler_refusal_reaches_inbox_outcome(dl):
+def test_real_handler_refusal_reaches_inbox_outcome(
+    dl: SqliteDataLayer,
+) -> None:
     """#2255: a real received handler's refusal is not reported as processed.
 
     Every link above is exercised with a stub use case; this drives the real
@@ -494,8 +523,8 @@ def _case_manager_acts() -> list[Any]:
 )
 @pytest.mark.parametrize(("build", "semantics"), _case_manager_acts())
 def test_a_received_case_manager_act_is_recognized_and_unhandled(
-    dl, build, semantics
-):
+    dl: SqliteDataLayer, build: Callable[..., Any], semantics: MessageSemantics
+) -> None:
     """A CASE_MANAGER-only shape is recognized but not processed (#4724 AC-1).
 
     The registry labels it (ADR-0140), so the dispatcher reports "no use
@@ -661,8 +690,8 @@ def _retired_create_activities() -> list[Any]:
 )
 @pytest.mark.parametrize("activity", _retired_create_activities())
 def test_received_create_of_a_case_record_is_refused_case_unchanged(
-    dl, activity
-):
+    dl: SqliteDataLayer, activity: as_Create
+) -> None:
     """A received ``Create`` of a case record is not a protocol message (VAM-01-017, VAM-01-019).
 
     The protocol names one form for each act: ``Add(CaseStatus)``,
@@ -771,7 +800,9 @@ def _wire_body(activity: BaseModel) -> dict[str, Any]:
 
 
 @pytest.mark.spec("PCR-03-004", "CBT-01-011", "CLP-10-017")
-def test_untrusted_announce_case_is_refused_and_unstored(dl):
+def test_untrusted_announce_case_is_refused_and_unstored(
+    dl: SqliteDataLayer,
+) -> None:
     """A refused untrusted ``Announce`` leaves no inline case behind (#3763).
 
     Ingress stored the inline case before the handler ran, so the trust check
@@ -799,7 +830,9 @@ def test_untrusted_announce_case_is_refused_and_unstored(dl):
 
 
 @pytest.mark.spec("CLP-10-017", "CLP-10-019")
-def test_add_note_at_case_manager_stores_the_note_from_the_event(dl):
+def test_add_note_at_case_manager_stores_the_note_from_the_event(
+    dl: SqliteDataLayer,
+) -> None:
     """The CASE_MANAGER's own effect node writes the Note, not ingress."""
     from test.core.use_cases.received.conftest import (
         seed_case_participant,
@@ -856,7 +889,9 @@ def test_add_note_at_case_manager_stores_the_note_from_the_event(dl):
 
 
 @pytest.mark.spec("PCR-03-004", "CBT-01-011", "HP-01-006", "IO-03-004")
-def test_untrusted_create_then_announce_both_refused_unstored(dl):
+def test_untrusted_create_then_announce_both_refused_unstored(
+    dl: SqliteDataLayer,
+) -> None:
     """A refused imposter ``Create`` leaves no case to anchor its ``Announce``.
 
     Ingress stores nothing from either inline case (IO-03-004), so the
@@ -967,7 +1002,9 @@ def _announce_from_case_manager() -> dict[str, Any]:
 
 
 @pytest.mark.spec("PCR-03-004", "CBT-01-006", "HP-01-006", "IO-03-004")
-def test_reporter_after_bootstrap_accepts_case_manager_announce(dl):
+def test_reporter_after_bootstrap_accepts_case_manager_announce(
+    dl: SqliteDataLayer,
+) -> None:
     """A reporter's bootstrap admits only its CASE_MANAGER's ``Announce`` (#4674).
 
     The reporter wrote a ``ReportCaseLink`` expecting the case from the
@@ -1052,7 +1089,9 @@ def test_reporter_after_bootstrap_accepts_case_manager_announce(dl):
 
 
 @pytest.mark.spec("PCR-03-004", "IO-03-004")
-def test_late_joiner_after_accepted_invite_accepts_case_manager_announce(dl):
+def test_late_joiner_after_accepted_invite_accepts_case_manager_announce(
+    dl: SqliteDataLayer,
+) -> None:
     """A late joiner's Invite anchors the CASE_MANAGER's ``Announce`` (#4674).
 
     The CASE_MANAGER's stub Invite records it as the case's trust anchor on

@@ -47,28 +47,28 @@ from vultron.wire.as2.vocab.objects.vulnerability_report import (
 
 
 class TestVocabCaseObjectExamples(unittest.TestCase):
-    def test_case(self):
+    def test_case(self) -> None:
         case = examples.case()
         assert isinstance(case, as_VulnerabilityCase)
 
         json = case.model_dump_json(exclude_none=True, by_alias=True)
         assert isinstance(json, str)
 
-    def test_case_has_genesis_hash(self):
+    def test_case_has_genesis_hash(self) -> None:
         case = examples.case()
         assert isinstance(case, as_VulnerabilityCase)
         assert case.genesis_hash, (
             "examples.case() genesis_hash must be non-empty (CLP-08-003)"
         )
 
-    def test_case_fresh_id_has_genesis_hash(self):
+    def test_case_fresh_id_has_genesis_hash(self) -> None:
         case = examples.case(fresh_id=True)
         assert isinstance(case, as_VulnerabilityCase)
         assert case.genesis_hash, (
             "examples.case(fresh_id=True) genesis_hash must be non-empty (CLP-08-003)"
         )
 
-    def test_create_case(self):
+    def test_create_case(self) -> None:
         create_case = examples.create_case()
         assert isinstance(create_case, as_Activity)
         vendor = examples.vendor()
@@ -98,7 +98,7 @@ class TestVocabCaseObjectExamples(unittest.TestCase):
             case_from_activity.case_participants[0], CaseParticipant
         )
 
-    def test_create_case_multiple_calls_do_not_raise(self):
+    def test_create_case_multiple_calls_do_not_raise(self) -> None:
         # Regression: create_case() must not raise VultronValidationError when
         # called more than once in the same process (issue #1328 — shared
         # _CASE singleton was mutated, causing add_participant to fail on the
@@ -107,7 +107,7 @@ class TestVocabCaseObjectExamples(unittest.TestCase):
         examples.create_case()
         examples.create_case()
 
-    def test_add_report_to_case(self):
+    def test_add_report_to_case(self) -> None:
         add_report_to_case = examples.add_report_to_case()
         assert isinstance(add_report_to_case, as_Activity)
         vendor = examples.vendor()
@@ -122,7 +122,7 @@ class TestVocabCaseObjectExamples(unittest.TestCase):
 
 
 class TestVocabCaseLifecycleExamples(unittest.TestCase):
-    def test_engage_case(self):
+    def test_engage_case(self) -> None:
         activity = examples.engage_case()
         assert isinstance(activity, as_Activity)
         vendor = examples.vendor()
@@ -135,7 +135,7 @@ class TestVocabCaseLifecycleExamples(unittest.TestCase):
         # The act names the case by typed reference (ADR-0165).
         assert activity.object_ == case_reference(case.id_)
 
-    def test_close_case(self):
+    def test_close_case(self) -> None:
         activity = examples.close_case()
         assert isinstance(activity, as_Activity)
         vendor = examples.vendor()
@@ -148,7 +148,7 @@ class TestVocabCaseLifecycleExamples(unittest.TestCase):
         # The act names the case by typed reference (ADR-0165).
         assert activity.object_ == case_reference(case.id_)
 
-    def test_defer_case(self):
+    def test_defer_case(self) -> None:
         activity = examples.defer_case()
         assert isinstance(activity, as_Activity)
         vendor = examples.vendor()
@@ -161,7 +161,7 @@ class TestVocabCaseLifecycleExamples(unittest.TestCase):
         # The act names the case by typed reference (ADR-0165).
         assert activity.object_ == case_reference(case.id_)
 
-    def test_reengage_case(self):
+    def test_reengage_case(self) -> None:
         activity = examples.reengage_case()
         assert isinstance(activity, as_Activity)
         vendor = examples.vendor()
@@ -174,7 +174,7 @@ class TestVocabCaseLifecycleExamples(unittest.TestCase):
         # The act names the case by typed reference (ADR-0165).
         assert activity.object_ == case_reference(case.id_)
 
-    def test_update_case(self):
+    def test_update_case(self) -> None:
         activity = examples.update_case()
         assert isinstance(activity, as_Activity)
         case_actor = examples.case_actor()
@@ -189,7 +189,7 @@ class TestVocabCaseLifecycleExamples(unittest.TestCase):
 
 
 class TestVocabCaseNoteExamples(unittest.TestCase):
-    def test_note(self):
+    def test_note(self) -> None:
         note = examples.note()
         assert isinstance(note, as_Note)
 
@@ -197,7 +197,7 @@ class TestVocabCaseNoteExamples(unittest.TestCase):
         assert note.content is not None
         assert "This is a note" in note.content
 
-    def test_add_note_to_case(self):
+    def test_add_note_to_case(self) -> None:
         activity = examples.add_note_to_case()
         assert isinstance(activity, as_Activity)
         finder = examples.finder()
@@ -216,7 +216,7 @@ class TestVocabCaseNoteExamples(unittest.TestCase):
 
 
 class TestVocabCaseOwnershipExamples(unittest.TestCase):
-    def test_propose_case_ownership_transfer(self):
+    def test_propose_case_ownership_transfer(self) -> None:
         """The owner's own Offer of the case, sent to the CASE_MANAGER alone
         (ADR-0199)."""
         activity = examples.propose_case_ownership_transfer()
@@ -235,7 +235,7 @@ class TestVocabCaseOwnershipExamples(unittest.TestCase):
         assert activity.attributed_to is None
         assert activity.in_reply_to is None
 
-    def test_offer_case_ownership_transfer(self):
+    def test_offer_case_ownership_transfer(self) -> None:
         activity = examples.offer_case_ownership_transfer()
         assert isinstance(activity, as_Activity)
         vendor = examples.vendor()
@@ -256,7 +256,7 @@ class TestVocabCaseOwnershipExamples(unittest.TestCase):
         # The Offer names the case by typed reference (ADR-0165).
         assert activity.object_ == case_reference(case.id_)
 
-    def test_accept_case_ownership_transfer(self):
+    def test_accept_case_ownership_transfer(self) -> None:
         activity = examples.accept_case_ownership_transfer()
         assert isinstance(activity, as_Activity)
         coordinator = examples.coordinator()
@@ -267,7 +267,7 @@ class TestVocabCaseOwnershipExamples(unittest.TestCase):
         assert activity.actor == coordinator.id_
         assert isinstance(activity.object_, as_Offer)
 
-    def test_reject_case_ownership_transfer(self):
+    def test_reject_case_ownership_transfer(self) -> None:
         activity = examples.reject_case_ownership_transfer()
         assert isinstance(activity, as_Activity)
         coordinator = examples.coordinator()
@@ -278,7 +278,7 @@ class TestVocabCaseOwnershipExamples(unittest.TestCase):
         assert activity.actor == coordinator.id_
         assert isinstance(activity.object_, as_Offer)
 
-    def test_undo_case_ownership_transfer(self):
+    def test_undo_case_ownership_transfer(self) -> None:
         activity = examples.undo_case_ownership_transfer()
         assert isinstance(activity, as_Activity)
         vendor = examples.vendor()
@@ -291,7 +291,7 @@ class TestVocabCaseOwnershipExamples(unittest.TestCase):
         assert owner_offer.actor == vendor.id_
         assert owner_offer.object_ == case_reference(examples.case().id_)
 
-    def test_announce_case(self):
+    def test_announce_case(self) -> None:
         activity = examples.announce_case()
         assert isinstance(activity, as_Activity)
         vendor = examples.vendor()
@@ -303,13 +303,13 @@ class TestVocabCaseOwnershipExamples(unittest.TestCase):
 
 
 class TestVocabCaseStatusExamples(unittest.TestCase):
-    def test_case_status(self):
+    def test_case_status(self) -> None:
         obj = examples.case_status()
         assert isinstance(obj, as_CaseStatus)
         assert obj.em.state in EM
         assert obj.pxa.state in CS_pxa
 
-    def test_case_status_published_rises_with_its_number(self):
+    def test_case_status_published_rises_with_its_number(self) -> None:
         # The examples show a history the CASE_MANAGER appended (CM-29-005),
         # and an authored status carries no ``updated`` (CM-29-006).
         statuses = [examples.case_status(number=n) for n in range(1, 8)]
@@ -318,7 +318,7 @@ class TestVocabCaseStatusExamples(unittest.TestCase):
         for status in statuses:
             assert status.updated is None
 
-    def test_add_case_status_to_case(self):
+    def test_add_case_status_to_case(self) -> None:
         activity = examples.add_status_to_case()
         assert isinstance(activity, as_Activity)
         # Only the CASE_MANAGER sends it, to a participant (RSH-04-005).
@@ -339,7 +339,7 @@ class TestVocabCaseStatusExamples(unittest.TestCase):
 
 
 class TestCaseKwargsOverlapGuard(unittest.TestCase):
-    def test_case_kwargs_overlap_name_raises_value_error(self):
+    def test_case_kwargs_overlap_name_raises_value_error(self) -> None:
         with pytest.raises(
             ValueError,
             match=re.escape(
@@ -348,7 +348,7 @@ class TestCaseKwargsOverlapGuard(unittest.TestCase):
         ):
             examples.case(name="My Vuln")
 
-    def test_case_kwargs_overlap_id_raises_value_error(self):
+    def test_case_kwargs_overlap_id_raises_value_error(self) -> None:
         with pytest.raises(
             ValueError,
             match=re.escape(
@@ -357,7 +357,9 @@ class TestCaseKwargsOverlapGuard(unittest.TestCase):
         ):
             examples.case(id_="custom-id")
 
-    def test_case_kwargs_overlap_attributed_to_raises_value_error(self):
+    def test_case_kwargs_overlap_attributed_to_raises_value_error(
+        self,
+    ) -> None:
         with pytest.raises(
             ValueError,
             match=re.escape(
@@ -368,7 +370,9 @@ class TestCaseKwargsOverlapGuard(unittest.TestCase):
                 attributed_to="urn:uuid:00000000-0000-0000-0000-000000000000"
             )
 
-    def test_case_fresh_id_kwargs_overlap_name_raises_value_error(self):
+    def test_case_fresh_id_kwargs_overlap_name_raises_value_error(
+        self,
+    ) -> None:
         with pytest.raises(
             ValueError,
             match=re.escape(
@@ -377,7 +381,7 @@ class TestCaseKwargsOverlapGuard(unittest.TestCase):
         ):
             examples.case(fresh_id=True, name="My Vuln")
 
-    def test_case_fresh_id_kwargs_overlap_id_raises_value_error(self):
+    def test_case_fresh_id_kwargs_overlap_id_raises_value_error(self) -> None:
         with pytest.raises(
             ValueError,
             match=re.escape(
@@ -388,7 +392,7 @@ class TestCaseKwargsOverlapGuard(unittest.TestCase):
 
     def test_case_fresh_id_kwargs_overlap_attributed_to_raises_value_error(
         self,
-    ):
+    ) -> None:
         with pytest.raises(
             ValueError,
             match=re.escape(

@@ -19,6 +19,10 @@ Also verifies the two Phase 2 reserved factory parameters (enough_info_factory,
 gather_info_factory) are accepted via bundle without error.
 """
 
+from collections.abc import Callable
+from typing import Any
+
+from test.core.behaviors.case.test_received_path_branch import _Marker
 from vultron.core.behaviors.call_out import unwrap_call_out
 from vultron.core.behaviors.call_out.answer import CallOutAnswer
 from vultron.core.behaviors.call_out.backend import CallOutBackend
@@ -33,8 +37,8 @@ CASE_ID = "https://example.org/cases/test-001"
 ACTOR_ID = "https://example.org/actors/vendor"
 
 
-def _marker_factory(label):
-    def factory(name):
+def _marker_factory(label) -> Callable[[Any], _Marker]:
+    def factory(name) -> _Marker:
         class _Marker(CallOutBackend):
             def answer(self) -> CallOutAnswer:
                 return CallOutAnswer.yes()
@@ -44,7 +48,7 @@ def _marker_factory(label):
     return factory
 
 
-def test_evaluate_priority_factory_replaces_default_node():
+def test_evaluate_priority_factory_replaces_default_node() -> None:
     """Custom evaluate_priority_factory replaces the default node in the engage path (AC-4)."""
     CUSTOM_LABEL = "CustomEvaluator-sentinel"
     bundle = PrioritizationCallOutBundle(
@@ -60,7 +64,7 @@ def test_evaluate_priority_factory_replaces_default_node():
     assert engage_path.children[0].name == CUSTOM_LABEL
 
 
-def test_evaluate_priority_factory_default_is_always_succeed():
+def test_evaluate_priority_factory_default_is_always_succeed() -> None:
     """Default evaluate_priority_factory produces an AlwaysSucceed node named EvaluateCasePriority."""
     from vultron.core.behaviors.call_out.nodes import AlwaysSucceed
 
@@ -74,7 +78,7 @@ def test_evaluate_priority_factory_default_is_always_succeed():
     assert isinstance(unwrap_call_out(node), AlwaysSucceed)
 
 
-def test_enough_info_factory_accepted():
+def test_enough_info_factory_accepted() -> None:
     """enough_info_factory is accepted via bundle (Phase 2 reserved)."""
     bundle = PrioritizationCallOutBundle(
         enough_info_factory=_marker_factory("EnoughInfo"),  # type: ignore[arg-type]
@@ -87,7 +91,7 @@ def test_enough_info_factory_accepted():
     assert tree is not None
 
 
-def test_gather_info_factory_accepted():
+def test_gather_info_factory_accepted() -> None:
     """gather_info_factory is accepted via bundle (Phase 2 reserved)."""
     bundle = PrioritizationCallOutBundle(
         gather_info_factory=_marker_factory("GatherInfo"),  # type: ignore[arg-type]
@@ -100,7 +104,7 @@ def test_gather_info_factory_accepted():
     assert tree is not None
 
 
-def test_both_phase2_factories_accepted_together():
+def test_both_phase2_factories_accepted_together() -> None:
     """Both Phase 2 reserved factories are accepted together via bundle."""
     bundle = PrioritizationCallOutBundle(
         enough_info_factory=_marker_factory("EnoughInfo"),  # type: ignore[arg-type]

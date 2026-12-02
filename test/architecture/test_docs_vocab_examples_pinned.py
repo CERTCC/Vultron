@@ -208,7 +208,9 @@ def docs_blocks() -> list[_Block]:
 
 
 @pytest.mark.spec("DF-09-009")
-def test_no_exec_block_calls_a_vocab_example_builder(docs_blocks):
+def test_no_exec_block_calls_a_vocab_example_builder(
+    docs_blocks: list[_Block],
+) -> None:
     """An exec block reaches a vocab example only through ``render_example``."""
     assert docs_blocks, (
         "no exec block found under docs/, so nothing was checked"
@@ -251,7 +253,7 @@ def test_no_exec_block_calls_a_vocab_example_builder(docs_blocks):
         "renamed-renderer",
     ],
 )
-def test_the_check_flags_a_direct_builder_call(code):
+def test_the_check_flags_a_direct_builder_call(code: str) -> None:
     assert direct_builder_uses(code)
 
 
@@ -268,12 +270,16 @@ def test_the_check_flags_a_direct_builder_call(code):
     ],
     ids=["renderer", "tutorial", "unrelated", "other-vultron", "sibling"],
 )
-def test_the_check_passes_a_block_that_renders_through_the_renderer(code):
+def test_the_check_passes_a_block_that_renders_through_the_renderer(
+    code: str,
+) -> None:
     assert direct_builder_uses(code) == []
 
 
 @pytest.mark.spec("DF-09-009")
-def test_every_rendered_example_is_the_committed_artifact(docs_blocks):
+def test_every_rendered_example_is_the_committed_artifact(
+    docs_blocks: list[_Block],
+) -> None:
     """A page's rendered example is the committed file, byte for byte."""
     uses = [
         (block.where, name)
@@ -302,11 +308,13 @@ def test_every_rendered_example_is_the_committed_artifact(docs_blocks):
     ],
     ids=["literal", "variable", "no-argument", "other-calls"],
 )
-def test_rendered_names_reads_each_call(code, names):
+def test_rendered_names_reads_each_call(
+    code: str, names: list[None] | list[str]
+) -> None:
     assert rendered_names(code) == names
 
 
-def test_the_gate_reports_each_kind_of_problem(tmp_path):
+def test_the_gate_reports_each_kind_of_problem(tmp_path: Path) -> None:
     """Not-literal, unknown and drifted each fail, so a pass means something."""
     (tmp_path / "case_status.json").write_text("{}", encoding="utf-8")
     problems = rendering_problems(
@@ -321,11 +329,11 @@ def test_the_gate_reports_each_kind_of_problem(tmp_path):
     assert problems[2].startswith("case_status:")
 
 
-def test_the_gate_passes_a_committed_example():
+def test_the_gate_passes_a_committed_example() -> None:
     assert rendering_problems([("a.md:1", "case_status")]) == []
 
 
-def test_every_example_renders_the_same_twice_and_as_committed():
+def test_every_example_renders_the_same_twice_and_as_committed() -> None:
     """Two renderings in one process agree, and agree with the artifact."""
     names = example_names()
     assert names, "the generator names no example, so nothing was compared"
@@ -352,7 +360,7 @@ _RENDER_ALL = (
 )
 
 
-def test_a_fresh_process_renders_every_example_the_same():
+def test_a_fresh_process_renders_every_example_the_same() -> None:
     """Rendering does not depend on what this process has already built."""
     result = subprocess.run(
         [sys.executable, "-c", _RENDER_ALL],
@@ -377,6 +385,6 @@ def test_a_fresh_process_renders_every_example_the_same():
     )
 
 
-def test_render_example_refuses_a_name_the_generator_does_not_write():
+def test_render_example_refuses_a_name_the_generator_does_not_write() -> None:
     with pytest.raises(ValueError, match="no committed example"):
         render_example("no_such_example")

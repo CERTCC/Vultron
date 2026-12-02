@@ -39,6 +39,8 @@ from test.support.objects import make
 # The legacy VULTRON_DB_URL is also cleared to avoid confusion.
 os.environ.setdefault("VULTRON_DATABASE__DB_URL", "sqlite:///:memory:")
 
+from typing import Any
+
 import py_trees
 import pytest
 
@@ -50,6 +52,7 @@ from test.support.xdist_workers import agents_per_container, worker_count
 from vultron.adapters.driven.datalayer_sqlite import (
     reset_datalayer,
 )
+from vultron.core.models.case_participant import CaseParticipant
 from vultron.metadata.specs import (
     load_registry,
     warn_spec_registry_unavailable,
@@ -92,7 +95,7 @@ TEST_ACTOR_ID = "https://test.example/api/v2/actors/test-actor"
 INTEGRATION_TIMEOUT_SECONDS = 120
 
 
-def pytest_configure(config):
+def pytest_configure(config) -> None:
     """Register the ``spec`` marker (SR-05-001) and check the agent count.
 
     The agent-count check makes a malformed ``VULTRON_AGENTS_PER_CONTAINER``
@@ -130,7 +133,7 @@ def pytest_xdist_auto_num_workers(config: pytest.Config) -> int | None:
     return worker_count(agents=_require_agent_count())
 
 
-def apply_integration_timeout(items):
+def apply_integration_timeout(items) -> int:
     """Give ``integration``-marked tests the integration-tier timeout.
 
     Applied to every item marked ``integration`` that does not already carry
@@ -167,7 +170,7 @@ _REGISTRY_LOAD_ERRORS = (ValueError, OSError)
 # directory hooks such as ``test/demo/conftest.py`` add, so it must run after
 # them whatever order the conftests register in (#3604).
 @pytest.hookimpl(trylast=True)
-def pytest_collection_modifyitems(session, config, items):
+def pytest_collection_modifyitems(session, config, items) -> None:
     """Apply the integration timeout, then warn for unknown spec IDs.
 
     Spec-ID warnings (SR-05-002) emit
@@ -212,7 +215,7 @@ def pytest_collection_modifyitems(session, config, items):
 
 
 @pytest.fixture(scope="session", autouse=True)
-def cleanup_test_datalayer():
+def cleanup_test_datalayer() -> Iterator[None]:
     """Reset all cached DataLayer instances before and after the session.
 
     Ensures no stale in-memory database state leaks between test modules.
@@ -239,7 +242,7 @@ def _reset_test_sender_numbers_between_tests() -> Iterator[None]:
 
 
 @pytest.fixture(autouse=True)
-def _dispose_actor_stores_between_tests():
+def _dispose_actor_stores_between_tests() -> Iterator[None]:
     """Drop every per-actor store after each test (ADR-0073).
 
     In-memory stores are **named** — ``actor_db_url`` maps an actor to
@@ -319,7 +322,7 @@ def _no_app_config_hold_outlives_its_test() -> Iterator[None]:
 
 
 @pytest.fixture(autouse=True)
-def _reset_pending_assertion_stores_between_tests():
+def _reset_pending_assertion_stores_between_tests() -> Iterator[None]:
     """Drop every per-actor pending-assertion store after each test.
 
     The stores are process-global and in-memory (SYNC-11-002).  An embargo
@@ -336,7 +339,7 @@ def _reset_pending_assertion_stores_between_tests():
 
 
 @pytest.fixture(autouse=True)
-def _restore_third_party_log_levels_between_tests():
+def _restore_third_party_log_levels_between_tests() -> Iterator[None]:
     """Undo third-party log-level suppression after each test (TB-06-003).
 
     ``suppress_third_party_info_noise()`` records each noisy logger's original
@@ -379,7 +382,7 @@ def clear_py_trees_blackboard() -> Iterator[None]:
 
 
 @pytest.fixture
-def isolated_core_registries():
+def isolated_core_registries() -> Iterator[None]:
     """Restore ``CORE_VOCABULARY`` and ``CORE_TYPE_MAP`` after the test.
 
     Request this fixture from any test that defines a local ``CoreObject`` or
@@ -396,7 +399,7 @@ def isolated_core_registries():
         yield
 
 
-def seed_case_actor_replica(dl, case_actor_id, case, *extra):
+def seed_case_actor_replica(dl, case_actor_id, case, *extra: Any):
     """Give the CaseActor its own replica of *case*, and return its store.
 
     A delegated emit (CM-24-001) is authored as the CaseActor and committed to the
@@ -417,7 +420,7 @@ def seed_case_actor_replica(dl, case_actor_id, case, *extra):
     return case_actor_dl
 
 
-def seed_case_owner_participant(dl, case):
+def seed_case_owner_participant(dl, case) -> CaseParticipant:
     """Seed the CASE_OWNER participant of *case* — the actor ``attributed_to``
     names (CM-02-008) — and index it on *case*; return the participant.
 

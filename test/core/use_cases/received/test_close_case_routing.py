@@ -165,7 +165,7 @@ def _ledger_semantic_types(dl: SqliteDataLayer) -> list[str]:
 class TestCloseCaseLedgerRouting:
     """CaseActor-guarded commit tests for CloseCaseReceivedUseCase."""
 
-    def test_caseactor_commits_close_case_ledger_entry(self):
+    def test_caseactor_commits_close_case_ledger_entry(self) -> None:
         """Guarded commit fires when receiving_actor_id == case_actor_id.
 
         Per CLP-09-001: the CaseActor MUST commit a canonical ledger entry
@@ -191,7 +191,7 @@ class TestCloseCaseLedgerRouting:
             f" found: {semantic_types}"
         )
 
-    def test_non_caseactor_does_not_commit_ledger_entry(self):
+    def test_non_caseactor_does_not_commit_ledger_entry(self) -> None:
         """Guarded commit does NOT fire when receiving_actor_id != case_actor_id.
 
         Per CLP-10-003: non-CaseActor receiving actors must skip the commit.
@@ -212,7 +212,9 @@ class TestCloseCaseLedgerRouting:
             f" ledger entry; found: {semantic_types}"
         )
 
-    def test_caseactor_self_leave_commits_close_case_ledger_entry(self):
+    def test_caseactor_self_leave_commits_close_case_ledger_entry(
+        self,
+    ) -> None:
         """Case-actor-authored Leave (AutoCloseBranchNode path) is committed.
 
         AutoCloseBranchNode emits Leave(VulnerabilityCase) with
@@ -252,7 +254,7 @@ class TestCloseCaseLedgerRouting:
             f" found: {semantic_types}"
         )
 
-    def test_absent_stamp_uses_store_owner_for_commit(self):
+    def test_absent_stamp_uses_store_owner_for_commit(self) -> None:
         """When receiving_actor_id is absent the store owner processes the Leave.
 
         Absent-stamp path (CLP-10-005): resolve_receiving_actor_id falls back to

@@ -135,7 +135,7 @@ def demo_acknowledge_only(
     reporter: as_Actor,
     vendor: as_Actor,
     coordinator: as_Actor | None = None,
-):
+) -> None:
     """
     Demonstrates a bare acknowledgement: the vendor reads the report without
     committing to validate or invalidate it.
@@ -173,7 +173,7 @@ def demo_acknowledge_then_validate(
     reporter: as_Actor,
     vendor: as_Actor,
     coordinator: as_Actor | None = None,
-):
+) -> None:
     """
     Demonstrates acknowledge followed by validation.
 
@@ -236,7 +236,7 @@ def demo_acknowledge_then_invalidate(
     reporter: as_Actor,
     vendor: as_Actor,
     coordinator: as_Actor | None = None,
-):
+) -> None:
     """
     Demonstrates acknowledge followed by invalidation.
 
@@ -306,7 +306,7 @@ _ALL_DEMOS: Sequence[tuple[str, Callable[..., None]]] = [
 def main(
     skip_health_check: bool = False,
     demos: Sequence | None = None,
-):
+) -> None:
     """Main entry point for the acknowledge demo script."""
     run_exchange_demos(
         _ALL_DEMOS, skip_health_check=skip_health_check, demos=demos

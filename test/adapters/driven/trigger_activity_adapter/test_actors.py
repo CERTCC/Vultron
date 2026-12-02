@@ -18,6 +18,8 @@ CASE_MANAGER delegation.
 """
 
 import json
+from datetime import datetime
+from typing import Any
 
 import pytest
 
@@ -31,6 +33,12 @@ from test.support.received import (
     delivered_body,
 )
 from test.support.signing import resigned, signed_body
+from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
+from vultron.adapters.driven.trigger_activity_adapter import (
+    TriggerActivityAdapter,
+)
+from vultron.core.models.case import VulnerabilityCase
+from vultron.core.models.embargo_event import EmbargoEvent
 from vultron.core.services.received_activity import sealed_body_of
 from vultron.errors import (
     VultronActivityConstructionError,
@@ -71,7 +79,7 @@ _CASE = make(
 )
 
 
-def _make_case(dl) -> as_VulnerabilityCase:
+def _make_case(dl: SqliteDataLayer) -> as_VulnerabilityCase:
     case = make(
         as_VulnerabilityCase, attributed_to=CASE_OWNER_ID, name="CVE-2025-001"
     )
@@ -101,7 +109,9 @@ class TestInviteActorToCaseWithInlineEmbargo:
     """
 
     @pytest.mark.spec("CM-17-002")
-    def test_invite_stub_carries_the_inline_embargo(self, adapter, dl):
+    def test_invite_stub_carries_the_inline_embargo(
+        self, adapter: TriggerActivityAdapter, dl: SqliteDataLayer
+    ) -> None:
         from test.support.future_dates import days_from_now
         from vultron.core.models.case import VulnerabilityCase
         from vultron.core.models.case_status import CaseStatus
@@ -160,7 +170,9 @@ class TestInviteActorToCaseWithRegisteredEmbargo:
     stub embeds it as registered (CM-17-011)."""
 
     @staticmethod
-    def _seed_case(dl, case_id: str, *, store_embargo: bool):
+    def _seed_case(
+        dl: SqliteDataLayer, case_id: str, *, store_embargo: bool
+    ) -> EmbargoEvent:
         from test.support.future_dates import days_from_now
         from vultron.core.models.case import VulnerabilityCase
         from vultron.core.models.case_status import CaseStatus
@@ -198,7 +210,9 @@ class TestInviteActorToCaseWithRegisteredEmbargo:
         return embargo
 
     @pytest.mark.spec("CM-17-011")
-    def test_invite_stub_embeds_the_stored_embargo(self, adapter, dl):
+    def test_invite_stub_embeds_the_stored_embargo(
+        self, adapter: TriggerActivityAdapter, dl: SqliteDataLayer
+    ) -> None:
         case_id = "https://example.org/cases/case-embargo-by-id"
         embargo = self._seed_case(dl, case_id, store_embargo=True)
 
@@ -221,8 +235,8 @@ class TestInviteActorToCaseWithRegisteredEmbargo:
 
     @pytest.mark.spec("CM-17-024")
     def test_invite_embeds_the_registered_embargo_the_store_lacks(
-        self, adapter, dl
-    ):
+        self, adapter: TriggerActivityAdapter, dl: SqliteDataLayer
+    ) -> None:
         """The register holds the embargo whole, so the stub embeds it with
         no store read (ADR-0202)."""
         case_id = "https://example.org/cases/case-embargo-missing"
@@ -242,11 +256,13 @@ class TestInviteActorToCaseWithRegisteredEmbargo:
 
 class TestInviteActorToCase:
     @pytest.fixture(autouse=True)
-    def _held_case(self, dl):
+    def _held_case(self, dl: SqliteDataLayer) -> None:
         """The CASE_MANAGER holds the case the preview is built from."""
         dl.create(_CASE)
 
-    def test_returns_id_and_dict(self, adapter, dl):
+    def test_returns_id_and_dict(
+        self, adapter: TriggerActivityAdapter, dl: SqliteDataLayer
+    ) -> None:
         activity_id, activity_dict = adapter.invite_actor_to_case(
             invitee_id=_INVITEE,
             case_id=_CASE_ID,
@@ -258,7 +274,9 @@ class TestInviteActorToCase:
         assert isinstance(activity_dict, str)
         assert "id" in json.loads(activity_dict)
 
-    def test_persists_invite_activity(self, adapter, dl):
+    def test_persists_invite_activity(
+        self, adapter: TriggerActivityAdapter, dl: SqliteDataLayer
+    ) -> None:
         activity_id, _ = adapter.invite_actor_to_case(
             invitee_id=_INVITEE,
             case_id=_CASE_ID,
@@ -269,7 +287,9 @@ class TestInviteActorToCase:
 
         assert dl.read(activity_id) is not None
 
-    def test_attributed_to_included_when_provided(self, adapter):
+    def test_attributed_to_included_when_provided(
+        self, adapter: TriggerActivityAdapter
+    ) -> None:
         owner = "https://example.org/actors/owner"
 
         _, activity_dict = adapter.invite_actor_to_case(
@@ -283,8 +303,8 @@ class TestInviteActorToCase:
         assert json.loads(activity_dict).get("attributedTo") == owner
 
     def test_the_invite_names_the_case_in_object_and_the_invitee_in_target(
-        self, adapter
-    ):
+        self, adapter: TriggerActivityAdapter
+    ) -> None:
         """``Invite(<case>)[target=<invitee>]`` (ADR-0205)."""
         _, activity_dict = adapter.invite_actor_to_case(
             invitee_id=_INVITEE,
@@ -300,7 +320,9 @@ class TestInviteActorToCase:
 
 
 @pytest.mark.spec("CM-17-010")
-def test_invite_stub_shows_the_ids_of_each_stored_vul_item(adapter, dl):
+def test_invite_stub_shows_the_ids_of_each_stored_vul_item(
+    adapter: TriggerActivityAdapter, dl: SqliteDataLayer
+) -> None:
     """A case names its vul items by id in the store, so the adapter reads
     each one for the preview, which shows it cut to its ``ids``
     (ADR-0217).  An item the store does not hold has no ``ids`` to show and
@@ -345,7 +367,9 @@ def test_invite_stub_shows_the_ids_of_each_stored_vul_item(adapter, dl):
 
 
 @pytest.mark.spec("CM-17-010")
-def test_invite_actor_to_case_refuses_a_case_it_does_not_hold(adapter):
+def test_invite_actor_to_case_refuses_a_case_it_does_not_hold(
+    adapter: TriggerActivityAdapter,
+) -> None:
     """No case, no preview: the adapter builds no stub Invite naming the
     case by URI alone (AC-3a of #6497, ADR-0205)."""
     with pytest.raises(VultronValidationError, match="preview"):
@@ -359,8 +383,8 @@ def test_invite_actor_to_case_refuses_a_case_it_does_not_hold(adapter):
 
 @pytest.mark.spec("CM-11-001")
 def test_invite_actor_to_full_case_refuses_a_case_it_does_not_hold(
-    adapter, dl
-):
+    adapter: TriggerActivityAdapter, dl: SqliteDataLayer
+) -> None:
     """The full-case Invite carries the case whole, so a case the store
     does not hold gets no Invite, and nothing is written (ADR-0205)."""
     dl.create(make(as_Service, id_=_INVITEE, name="Vendor"))
@@ -384,7 +408,7 @@ def test_invite_actor_to_full_case_refuses_a_case_it_does_not_hold(
 
 @pytest.mark.parametrize("store_owner", [_INVITEE])
 class TestAcceptCaseInvite:
-    def _make_invite(self, dl) -> str:
+    def _make_invite(self, dl: SqliteDataLayer) -> str:
         invitee = make(as_Service, id_=_INVITEE, name="Vendor")
         # Store invitee so _rehydrate_fields can expand the dehydrated
         # object_ URI back to a full actor when reading the invite.
@@ -401,7 +425,9 @@ class TestAcceptCaseInvite:
         archive_received(dl, invite)
         return invite.id_
 
-    def test_returns_id_and_dict(self, adapter, dl):
+    def test_returns_id_and_dict(
+        self, adapter: TriggerActivityAdapter, dl: SqliteDataLayer
+    ) -> None:
         invite_id = self._make_invite(dl)
 
         activity_id, activity_dict = adapter.accept_case_invite(
@@ -413,7 +439,9 @@ class TestAcceptCaseInvite:
         assert activity_id
         assert isinstance(activity_dict, str)
 
-    def test_persists_accept_activity(self, adapter, dl):
+    def test_persists_accept_activity(
+        self, adapter: TriggerActivityAdapter, dl: SqliteDataLayer
+    ) -> None:
         invite_id = self._make_invite(dl)
 
         activity_id, _ = adapter.accept_case_invite(
@@ -425,8 +453,11 @@ class TestAcceptCaseInvite:
         assert dl.read(activity_id) is not None
 
     def test_raises_on_invite_without_routable_actor(
-        self, adapter, dl, monkeypatch
-    ):
+        self,
+        adapter: TriggerActivityAdapter,
+        dl: SqliteDataLayer,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
         """An invite whose actor cannot be resolved raises VultronValidationError."""
         invite_id = self._make_invite(dl)
 
@@ -439,7 +470,9 @@ class TestAcceptCaseInvite:
                 invite_id=invite_id, actor=_INVITEE, at=authored_at()
             )
 
-    def test_verbatim_reconstitution_preserves_invite_id(self, adapter, dl):
+    def test_verbatim_reconstitution_preserves_invite_id(
+        self, adapter: TriggerActivityAdapter, dl: SqliteDataLayer
+    ) -> None:
         """Accept(Invite) must embed the original invite id in in_reply_to.
 
         DL-06-004: envelope reconstitution reads the stored invite and embeds
@@ -460,8 +493,8 @@ class TestAcceptCaseInvite:
         assert getattr(accept, "in_reply_to", None) == invite_id
 
     def test_verbatim_reconstitution_preserves_inline_object(
-        self, adapter, dl
-    ):
+        self, adapter: TriggerActivityAdapter, dl: SqliteDataLayer
+    ) -> None:
         """Accept(Invite) object_ must be a full inline object, not a bare URI.
 
         DL-06-004: the original invite activity is reconstituted verbatim as
@@ -483,7 +516,9 @@ class TestAcceptCaseInvite:
         assert obj.get("id") == invite_id
 
     @pytest.mark.spec("CM-11-013")
-    def test_embedded_invite_keeps_the_case_preview(self, adapter, dl):
+    def test_embedded_invite_keeps_the_case_preview(
+        self, adapter: TriggerActivityAdapter, dl: SqliteDataLayer
+    ) -> None:
         """The reply embeds the Invite as received, preview and all.
 
         The previewed case reference is what tells the reply apart from a
@@ -502,8 +537,8 @@ class TestAcceptCaseInvite:
 
     @pytest.mark.spec("DL-06-006")
     def test_an_invite_held_only_under_the_senders_id_is_not_answered(
-        self, adapter, dl
-    ):
+        self, adapter: TriggerActivityAdapter, dl: SqliteDataLayer
+    ) -> None:
         """A row under the sender's id is not a received Invite.
 
         Intake archives a stub Invite on arrival (PCR-06-005) and nothing
@@ -525,8 +560,8 @@ class TestAcceptCaseInvite:
             )
 
     def test_an_invite_this_store_never_received_is_not_found(
-        self, adapter, dl
-    ):
+        self, adapter: TriggerActivityAdapter, dl: SqliteDataLayer
+    ) -> None:
         with pytest.raises(VultronNotFoundError):
             adapter.accept_case_invite(
                 invite_id="urn:uuid:never-received",
@@ -546,8 +581,11 @@ class TestAcceptCaseInvite:
         ids=["full-case-object", "uri-object"],
     )
     def test_a_held_invite_that_does_not_carry_a_preview_is_refused(
-        self, adapter, monkeypatch, held_object
-    ):
+        self,
+        adapter: TriggerActivityAdapter,
+        monkeypatch: pytest.MonkeyPatch,
+        held_object: dict[str, datetime | str] | str,
+    ) -> None:
         """Only a stub Invite is answered here, and it is recognised by its
         object's form: the case's reference carrying its preview (ADR-0205).
         A preview that fails its own validation never gets this far: the
@@ -576,8 +614,8 @@ class TestAcceptCaseInvite:
             )
 
     def test_an_archived_activity_that_is_not_an_invite_is_refused(
-        self, adapter, dl
-    ):
+        self, adapter: TriggerActivityAdapter, dl: SqliteDataLayer
+    ) -> None:
         offer = recommend_actor_activity(
             _INVITEE,
             target=make(
@@ -599,7 +637,9 @@ class TestAcceptCaseInvite:
 
 
 class TestSuggestActorToCase:
-    def test_returns_id_and_dict(self, adapter):
+    def test_returns_id_and_dict(
+        self, adapter: TriggerActivityAdapter
+    ) -> None:
         activity_id, activity_dict = adapter.suggest_actor_to_case(
             recommended_id=_INVITEE,
             case_id=_CASE_ID,
@@ -610,7 +650,9 @@ class TestSuggestActorToCase:
         assert activity_id
         assert isinstance(activity_dict, str)
 
-    def test_persists_offer_activity(self, adapter, dl):
+    def test_persists_offer_activity(
+        self, adapter: TriggerActivityAdapter, dl: SqliteDataLayer
+    ) -> None:
         activity_id, _ = adapter.suggest_actor_to_case(
             recommended_id=_INVITEE,
             case_id=_CASE_ID,
@@ -637,8 +679,13 @@ class TestOwnersParticipantMoves:
         ],
     )
     def test_names_the_actor_as_a_typed_reference(
-        self, adapter, dl, method, verb, slot
-    ):
+        self,
+        adapter: TriggerActivityAdapter,
+        dl: SqliteDataLayer,
+        method: str,
+        verb: str,
+        slot: str,
+    ) -> None:
         case = _make_case(dl)
         kwarg = "removed_id" if verb == "Remove" else "reinstated_id"
 
@@ -670,7 +717,9 @@ _ADMITTED = "https://example.org/activities/owner-remove"
 class TestAnnounceAdmittedAct:
     """The CASE_MANAGER's ``Announce(<the admitted act>)`` (ADR-0199)."""
 
-    def test_carries_the_act_and_names_it_in_reply_to(self, adapter, dl):
+    def test_carries_the_act_and_names_it_in_reply_to(
+        self, adapter: TriggerActivityAdapter, dl: SqliteDataLayer
+    ) -> None:
         case = _make_case(dl)
         _, removal = adapter.remove_participant(
             removed_id=_INVITEE,
@@ -700,7 +749,9 @@ class TestAnnounceAdmittedAct:
         assert body["context"] == case.id_
         assert body["to"] == [_INVITEE]
 
-    def test_an_act_this_actor_does_not_hold_raises(self, adapter, dl):
+    def test_an_act_this_actor_does_not_hold_raises(
+        self, adapter: TriggerActivityAdapter, dl: SqliteDataLayer
+    ) -> None:
         case = _make_case(dl)
 
         with pytest.raises(VultronNotFoundError):
@@ -726,7 +777,7 @@ class TestAnswerCaseParticipantOffer:
     CM-16-007).
     """
 
-    def _make_cp_offer(self, dl) -> str:
+    def _make_cp_offer(self, dl: SqliteDataLayer) -> str:
         vendor = make(as_Service, id_=_INVITEE, name="Vendor")
         dl.create(vendor)
         offer = offer_case_participant_activity(
@@ -741,7 +792,9 @@ class TestAnswerCaseParticipantOffer:
         archive_received(dl, offer)
         return offer.id_
 
-    def test_returns_id_and_dict(self, adapter, dl, method):
+    def test_returns_id_and_dict(
+        self, adapter: TriggerActivityAdapter, dl: SqliteDataLayer, method: str
+    ) -> None:
         cp_offer_id = self._make_cp_offer(dl)
 
         activity_id, activity_dict = getattr(adapter, method)(
@@ -754,8 +807,8 @@ class TestAnswerCaseParticipantOffer:
         assert isinstance(activity_dict, str)
 
     def test_verbatim_reconstitution_preserves_inline_object(
-        self, adapter, dl, method
-    ):
+        self, adapter: TriggerActivityAdapter, dl: SqliteDataLayer, method: str
+    ) -> None:
         """The answer's object_ must embed the original offer inline.
 
         DL-06-004: the adapter reads the stored offer activity and passes it
@@ -777,8 +830,8 @@ class TestAnswerCaseParticipantOffer:
         assert obj.get("id") == cp_offer_id
 
     def test_answer_embeds_the_participant_the_owner_received(
-        self, adapter, dl, method
-    ):
+        self, adapter: TriggerActivityAdapter, dl: SqliteDataLayer, method: str
+    ) -> None:
         """#3763: the Offer the owner received keeps its inline participant.
 
         Ingress stores neither the received Offer nor a participant record
@@ -819,8 +872,8 @@ class TestAnswerCaseParticipantOffer:
 
     @pytest.mark.spec("DL-06-004")
     def test_answer_embeds_the_offer_body_as_received(
-        self, adapter, dl, method
-    ):
+        self, adapter: TriggerActivityAdapter, dl: SqliteDataLayer, method: str
+    ) -> None:
         """The answer embeds the archived Offer body, every key included.
 
         A key the owner's vocabulary does not name survives into the
@@ -861,7 +914,7 @@ _ROLE_ANSWERS = pytest.mark.parametrize(
 )
 
 
-def _make_role_case(dl):
+def _make_role_case(dl: SqliteDataLayer) -> VulnerabilityCase:
     case = make(
         as_VulnerabilityCase,
         attributed_to=CASE_OWNER_ID,
@@ -872,7 +925,7 @@ def _make_role_case(dl):
     return case
 
 
-def _received_role_offer(dl) -> dict:
+def _received_role_offer(dl: SqliteDataLayer) -> dict:
     """Archive the CASE_MANAGER's role Offer as the target's intake keeps it.
 
     Nothing is held under the Offer's own id (DL-06-006).  Returns the body
@@ -894,7 +947,9 @@ def _received_role_offer(dl) -> dict:
     return body
 
 
-def _answer(adapter, method, offer_id, **extra):
+def _answer(
+    adapter: TriggerActivityAdapter, method: str, offer_id, **extra: Any
+):
     return getattr(adapter, method)(
         offer_id=offer_id,
         actor=_CASE_ACTOR,
@@ -909,7 +964,13 @@ def _answer(adapter, method, offer_id, **extra):
 class TestAnswerCaseParticipantRole:
     """The answer to a role Offer embeds it as received (ADR-0039)."""
 
-    def test_returns_and_persists_the_answer(self, adapter, dl, method, verb):
+    def test_returns_and_persists_the_answer(
+        self,
+        adapter: TriggerActivityAdapter,
+        dl: SqliteDataLayer,
+        method: str,
+        verb: str,
+    ) -> None:
         _make_role_case(dl)
         offer = _received_role_offer(dl)
 
@@ -921,8 +982,12 @@ class TestAnswerCaseParticipantRole:
     @pytest.mark.spec("DL-06-004")
     @pytest.mark.spec("AKM-02-006")
     def test_the_answer_embeds_the_offer_as_received(
-        self, adapter, dl, method, verb
-    ):
+        self,
+        adapter: TriggerActivityAdapter,
+        dl: SqliteDataLayer,
+        method: str,
+        verb: str,
+    ) -> None:
         """Byte for byte the archived body, ``published`` included.
 
         A key the answerer's vocabulary does not name survives too, so the
@@ -953,8 +1018,12 @@ class TestAnswerCaseParticipantRole:
 
     @pytest.mark.spec("AKM-02-006")
     def test_an_offer_not_received_is_refused_not_rebuilt(
-        self, adapter, dl, method, verb
-    ):
+        self,
+        adapter: TriggerActivityAdapter,
+        dl: SqliteDataLayer,
+        method: str,
+        verb: str,
+    ) -> None:
         _make_role_case(dl)
 
         with pytest.raises(VultronNotFoundError):
@@ -965,8 +1034,12 @@ class TestAnswerCaseParticipantRole:
         assert list(dl.list_objects(verb)) == []
 
     def test_an_archived_activity_that_is_not_an_offer_is_refused(
-        self, adapter, dl, method, verb
-    ):
+        self,
+        adapter: TriggerActivityAdapter,
+        dl: SqliteDataLayer,
+        method: str,
+        verb: str,
+    ) -> None:
         """A non-Offer received under the id is not embedded as one."""
         create = create_case_activity(
             _CASE, actor=_CASE_ACTOR, to=[_VENDOR], at=authored_at()
@@ -979,7 +1052,13 @@ class TestAnswerCaseParticipantRole:
         assert list(dl.list_objects(verb)) == []
 
     @pytest.mark.spec("OX-06-002")
-    def test_a_caller_supplied_id_is_kept(self, adapter, dl, method, verb):
+    def test_a_caller_supplied_id_is_kept(
+        self,
+        adapter: TriggerActivityAdapter,
+        dl: SqliteDataLayer,
+        method: str,
+        verb: str,
+    ) -> None:
         """A deterministic id survives the adapter, so a retry rebuilds it."""
         _make_role_case(dl)
         offer = _received_role_offer(dl)
@@ -997,7 +1076,7 @@ class TestAnswerCaseParticipantRole:
 _OWNER = "https://example.org/actors/owner"
 
 
-def _received_ownership_forward(dl) -> tuple[str, str]:
+def _received_ownership_forward(dl: SqliteDataLayer) -> tuple[str, str]:
     """Archive the CASE_MANAGER's forward as the transferee's intake keeps it.
 
     Nothing is held under the forward's own id (DL-06-006).  Returns
@@ -1031,8 +1110,12 @@ class TestAnswerReceivedOwnershipOffer:
     @pytest.mark.parametrize(("method", "verb"), _OWNERSHIP_ANSWERS)
     @pytest.mark.parametrize("store_owner", [_INVITEE])
     def test_a_forward_held_only_as_received_is_answered(
-        self, adapter, dl, method, verb
-    ):
+        self,
+        adapter: TriggerActivityAdapter,
+        dl: SqliteDataLayer,
+        method: str,
+        verb: str,
+    ) -> None:
         offer_id, case_id = _received_ownership_forward(dl)
 
         _, blob = getattr(adapter, method)(
@@ -1049,8 +1132,12 @@ class TestAnswerReceivedOwnershipOffer:
 
     @pytest.mark.parametrize(("method", "verb"), _OWNERSHIP_ANSWERS)
     def test_an_offer_this_store_does_not_hold_is_not_found(
-        self, adapter, dl, method, verb
-    ):
+        self,
+        adapter: TriggerActivityAdapter,
+        dl: SqliteDataLayer,
+        method: str,
+        verb: str,
+    ) -> None:
         with pytest.raises(VultronNotFoundError):
             getattr(adapter, method)(
                 offer_id="urn:uuid:never-received",
@@ -1061,8 +1148,12 @@ class TestAnswerReceivedOwnershipOffer:
     @pytest.mark.spec("DL-06-006")
     @pytest.mark.parametrize(("method", "verb"), _OWNERSHIP_ANSWERS)
     def test_an_offer_held_only_under_its_own_id_is_not_found(
-        self, adapter, dl, method, verb
-    ):
+        self,
+        adapter: TriggerActivityAdapter,
+        dl: SqliteDataLayer,
+        method: str,
+        verb: str,
+    ) -> None:
         """Only the archived Offer is answered, never one under its id (ADR-0148)."""
         case = _make_case(dl)
         offer = offer_case_ownership_transfer_activity(
@@ -1087,7 +1178,9 @@ class TestAnswerReceivedOwnershipOffer:
     @pytest.mark.spec("CM-21-015")
     @pytest.mark.spec("CM-21-036")
     @pytest.mark.parametrize("store_owner", [_OWNER])
-    def test_the_owner_withdraws_the_offer_it_sent(self, adapter, dl):
+    def test_the_owner_withdraws_the_offer_it_sent(
+        self, adapter: TriggerActivityAdapter, dl: SqliteDataLayer
+    ) -> None:
         """The owner's own Offer is held under its own id, and read there;
         the Undo names it (ADR-0199)."""
         case = _make_case(dl)
@@ -1114,8 +1207,8 @@ class TestAnswerReceivedOwnershipOffer:
     @pytest.mark.spec("CM-21-025")
     @pytest.mark.parametrize("store_owner", [_OWNER])
     def test_the_owners_offer_names_the_case_and_the_transferee(
-        self, adapter, dl
-    ):
+        self, adapter: TriggerActivityAdapter, dl: SqliteDataLayer
+    ) -> None:
         case = _make_case(dl)
         deadline = FAR_FUTURE  # far-future; tests date round-trip, not a specific value
 
@@ -1140,8 +1233,8 @@ class TestAnswerReceivedOwnershipOffer:
 
     @pytest.mark.spec("CM-21-005")
     def test_the_offer_built_under_a_derived_id_is_built_once(
-        self, adapter, dl
-    ):
+        self, adapter: TriggerActivityAdapter, dl: SqliteDataLayer
+    ) -> None:
         """A retry under the same id hands back the sealed first build."""
         case = _make_case(dl)
         given_id = "urn:uuid:derived-ownership-offer"
@@ -1170,7 +1263,9 @@ class TestAnswerReceivedOwnershipOffer:
         assert body["attributedTo"] == _OWNER
 
 
-def test_announce_of_a_held_object_that_is_no_activity_raises(adapter, dl):
+def test_announce_of_a_held_object_that_is_no_activity_raises(
+    adapter: TriggerActivityAdapter, dl: SqliteDataLayer
+) -> None:
     """The adapter announces only an activity it holds (ADR-0199)."""
     case = _make_case(dl)
 

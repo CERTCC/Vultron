@@ -41,7 +41,7 @@ from vultron.wire.as2.vocab.objects.case_status import (
 
 
 class TestVocabParticipantExamples(unittest.TestCase):
-    def test_case_participant(self):
+    def test_case_participant(self) -> None:
         obj = examples.case_participant()
         assert isinstance(obj, as_CaseParticipant)
 
@@ -55,7 +55,7 @@ class TestVocabParticipantExamples(unittest.TestCase):
         for status in obj.participant_statuses:
             assert isinstance(status, as_ParticipantStatus)
 
-    def test_add_participant_to_case(self):
+    def test_add_participant_to_case(self) -> None:
         activity = examples.add_participant_to_case()
         assert isinstance(activity, as_Activity)
         case_actor = examples.case_actor()
@@ -74,7 +74,7 @@ class TestVocabParticipantExamples(unittest.TestCase):
         assert participant.context == case.id_
         assert participant.name == coordinator.name
 
-    def test_participant_status(self):
+    def test_participant_status(self) -> None:
         obj = examples.participant_status()
         assert isinstance(obj, as_ParticipantStatus)
 
@@ -90,7 +90,7 @@ class TestVocabParticipantExamples(unittest.TestCase):
             assert obj.case_status.em.state in EM
             assert obj.case_status.pxa.state in CS_pxa
 
-    def test_add_status_to_participant(self):
+    def test_add_status_to_participant(self) -> None:
         activity = examples.add_status_to_participant()
         assert isinstance(activity, as_Activity)
         vendor = examples.vendor()
@@ -111,7 +111,7 @@ class TestVocabParticipantExamples(unittest.TestCase):
         assert status.context == examples.case().id_
         assert activity.object_ == status
 
-    def test_add_status_to_participant2(self):
+    def test_add_status_to_participant2(self) -> None:
         activity = examples.add_status_to_participant()
         assert isinstance(activity, as_Activity)
         vendor = examples.vendor()
@@ -124,7 +124,7 @@ class TestVocabParticipantExamples(unittest.TestCase):
         assert activity.target is not None
         assert activity.object_ == status
 
-    def test_rm_invite_to_case(self):
+    def test_rm_invite_to_case(self) -> None:
         activity = examples.rm_invite_to_case()
         assert isinstance(activity, as_Activity)
         vendor = examples.vendor()
@@ -143,7 +143,7 @@ class TestVocabParticipantExamples(unittest.TestCase):
         assert activity.context == case.id_
         assert activity.to == coordinator.id_
 
-    def test_accept_invite_to_case(self):
+    def test_accept_invite_to_case(self) -> None:
         activity = examples.accept_invite_to_case()
         assert isinstance(activity, as_Activity)
         vendor = examples.vendor()
@@ -158,7 +158,7 @@ class TestVocabParticipantExamples(unittest.TestCase):
         assert accepted_invite.id_ == invite.id_
         assert activity.to == vendor.id_
 
-    def test_reject_invite_to_case(self):
+    def test_reject_invite_to_case(self) -> None:
         activity = examples.reject_invite_to_case()
         assert isinstance(activity, as_Activity)
         vendor = examples.vendor()
@@ -173,7 +173,7 @@ class TestVocabParticipantExamples(unittest.TestCase):
         assert rejected_invite.id_ == invite.id_
         assert activity.to == vendor.id_
 
-    def test_invite_to_case(self):
+    def test_invite_to_case(self) -> None:
         activity = examples.invite_to_case()
         assert isinstance(activity, as_Activity)
         vendor = examples.vendor()
@@ -192,7 +192,7 @@ class TestVocabParticipantExamples(unittest.TestCase):
         assert activity.context == case.id_
         assert activity.to == coordinator.id_
 
-    def test_recommend_actor(self):
+    def test_recommend_actor(self) -> None:
         activity = examples.recommend_actor()
         assert isinstance(activity, as_Activity)
         case = examples.case()
@@ -207,7 +207,7 @@ class TestVocabParticipantExamples(unittest.TestCase):
         assert activity.target == case.id_
         assert activity.to == examples.case_actor().id_
 
-    def test_accept_actor_recommendation(self):
+    def test_accept_actor_recommendation(self) -> None:
         activity = examples.accept_actor_recommendation()
         assert isinstance(activity, as_Activity)
         case_actor = examples.case_actor()
@@ -224,7 +224,7 @@ class TestVocabParticipantExamples(unittest.TestCase):
         assert activity.target == case.id_
         assert activity.to == finder.id_
 
-    def test_reject_actor_recommendation(self):
+    def test_reject_actor_recommendation(self) -> None:
         activity = examples.reject_actor_recommendation()
         assert isinstance(activity, as_Activity)
         case_actor = examples.case_actor()
@@ -241,13 +241,13 @@ class TestVocabParticipantExamples(unittest.TestCase):
         assert activity.target == case.id_
         assert activity.to == finder.id_
 
-    def test_case_actor(self):
+    def test_case_actor(self) -> None:
         ca = examples.case_actor()
         assert isinstance(ca, as_Service)
         assert ca.id_ is not None
         assert ca.name is not None
 
-    def test_offer_case_participant(self):
+    def test_offer_case_participant(self) -> None:
         activity = examples.offer_case_participant()
         assert isinstance(activity, as_Activity)
         ca = examples.case_actor()
@@ -274,7 +274,7 @@ class TestVocabParticipantExamples(unittest.TestCase):
         assert activity.in_reply_to is not None
         assert activity.origin is None
 
-    def test_accept_case_participant_offer(self):
+    def test_accept_case_participant_offer(self) -> None:
         activity = examples.accept_case_participant_offer()
         assert isinstance(activity, as_Activity)
         ca = examples.case_actor()
@@ -293,7 +293,7 @@ class TestVocabParticipantExamples(unittest.TestCase):
         offer = cast(as_Offer, activity.object_)
         assert isinstance(offer, as_Offer)
 
-    def test_reject_case_participant_offer(self):
+    def test_reject_case_participant_offer(self) -> None:
         activity = examples.reject_case_participant_offer()
         assert isinstance(activity, as_Activity)
         ca = examples.case_actor()
@@ -312,7 +312,7 @@ class TestVocabParticipantExamples(unittest.TestCase):
         offer = cast(as_Offer, activity.object_)
         assert isinstance(offer, as_Offer)
 
-    def test_remove_participant_from_case(self):
+    def test_remove_participant_from_case(self) -> None:
         """The Owner's own act names the actor and the case it leaves."""
         activity = examples.remove_participant_from_case()
         vendor = examples.vendor()
@@ -326,7 +326,7 @@ class TestVocabParticipantExamples(unittest.TestCase):
         assert activity.origin == case.id_
         assert activity.target is None
 
-    def test_reinstate_participant_in_case(self):
+    def test_reinstate_participant_in_case(self) -> None:
         activity = examples.reinstate_participant_in_case()
         coord_p = examples.coordinator_participant()
 
@@ -335,7 +335,7 @@ class TestVocabParticipantExamples(unittest.TestCase):
         assert _as_id(activity.object_) == coord_p.attributed_to
         assert activity.target == examples.case().id_
 
-    def test_announce_participant_removal(self):
+    def test_announce_participant_removal(self) -> None:
         """The CASE_MANAGER's Announce carries the Owner's act as received."""
         activity = examples.announce_participant_removal()
         removal = examples.remove_participant_from_case()

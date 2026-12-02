@@ -145,7 +145,9 @@ class TestImpossibleStateReasons:
     @pytest.mark.spec("CSB-18-001")
     @pytest.mark.spec("CSB-17-001")
     @pytest.mark.parametrize(("rm", "vf", "d", "fragment"), IMPOSSIBLE_PAIRS)
-    def test_an_impossible_pair_is_reported(self, rm, vf, d, fragment):
+    def test_an_impossible_pair_is_reported(
+        self, rm: RM, vf: CS_vf | None, d: CS_d | None, fragment: str
+    ) -> None:
         reasons = impossible_state_reasons(_status(rm, vf, d, _BAD_STATUS_ID))
 
         assert any(fragment in reason for reason in reasons), (
@@ -155,13 +157,15 @@ class TestImpossibleStateReasons:
 
     @pytest.mark.spec("CSB-18-001")
     @pytest.mark.parametrize(("rm", "vf", "d"), POSSIBLE_PAIRS)
-    def test_a_permitted_pair_is_not_reported(self, rm, vf, d):
+    def test_a_permitted_pair_is_not_reported(
+        self, rm: RM, vf: CS_vf | None, d: CS_d | None
+    ) -> None:
         assert (
             impossible_state_reasons(_status(rm, vf, d, _GOOD_STATUS_ID)) == []
         )
 
     @pytest.mark.spec("CSB-18-001")
-    def test_the_assertion_names_the_fixture_and_the_rule(self):
+    def test_the_assertion_names_the_fixture_and_the_rule(self) -> None:
         """The message points at the fixture, not at the guard (#3046)."""
         with pytest.raises(AssertionError) as caught:
             assert_possible_participant_status(
@@ -185,7 +189,9 @@ class TestTheGuardIsLiveInThisPackage:
     """
 
     @pytest.mark.spec("CSB-18-001")
-    def test_a_participant_written_directly_is_refused(self, store_for):
+    def test_a_participant_written_directly_is_refused(
+        self, store_for
+    ) -> None:
         dl = store_for(CASE_MANAGER_ID)
 
         with pytest.raises(AssertionError, match="#3046"):
@@ -194,7 +200,9 @@ class TestTheGuardIsLiveInThisPackage:
         expect_recorded_violation("DataLayer.create")
 
     @pytest.mark.spec("CSB-18-001")
-    def test_a_participant_in_a_save_many_batch_is_refused(self, store_for):
+    def test_a_participant_in_a_save_many_batch_is_refused(
+        self, store_for
+    ) -> None:
         """``save_many`` takes a *list*, so the walk must recurse into it.
 
         Ownership transfer and embargo staging both persist participants that
@@ -213,7 +221,9 @@ class TestTheGuardIsLiveInThisPackage:
         expect_recorded_violation("DataLayer.save_many")
 
     @pytest.mark.spec("CSB-18-001")
-    def test_a_participant_inline_on_a_case_is_refused(self, store_for):
+    def test_a_participant_inline_on_a_case_is_refused(
+        self, store_for
+    ) -> None:
         """A case can carry a participant inline, and ``_dehydrate_data`` keeps it.
 
         ``add_participant`` appends the id, but ``case_participants`` is
@@ -235,7 +245,7 @@ class TestTheGuardIsLiveInThisPackage:
         expect_recorded_violation(CASE_ID)
 
     @pytest.mark.spec("CSB-18-001")
-    def test_a_possible_participant_is_written(self, store_for):
+    def test_a_possible_participant_is_written(self, store_for) -> None:
         """The guard admits as well as refuses, so it is not a blanket veto."""
         dl = store_for(CASE_MANAGER_ID)
 
@@ -248,7 +258,9 @@ class TestTheGuardIsLiveInThisPackage:
         assert dl.read(PARTICIPANT_ID) is not None
 
     @pytest.mark.spec("CSB-18-001")
-    def test_a_participant_with_no_recorded_status_is_written(self, store_for):
+    def test_a_participant_with_no_recorded_status_is_written(
+        self, store_for
+    ) -> None:
         """An empty history asserts nothing, so there is nothing to refuse.
 
         This pins the skip the guard takes before it reads any dimension: a
@@ -265,7 +277,7 @@ class TestTheGuardIsLiveInThisPackage:
         assert participant.participant_statuses == []
 
     @pytest.mark.spec("CSB-18-001")
-    def test_a_record_shaped_update_is_refused(self, store_for):
+    def test_a_record_shaped_update_is_refused(self, store_for) -> None:
         """``UpdateObject`` writes a ``StorableRecord``, not a domain object.
 
         Its ``data_`` holds ``model_dump(mode="json")`` output, so the statuses
@@ -287,7 +299,7 @@ class TestTheGuardIsLiveInThisPackage:
     @pytest.mark.spec("CSB-18-001")
     def test_a_record_shaped_case_with_an_inline_roster_is_refused(
         self, store_for
-    ):
+    ) -> None:
         """``UpdateObject`` builds a record for whatever type it updates.
 
         A *case* record carries its roster as plain dicts inside ``data_``, so
@@ -318,7 +330,7 @@ class TestTheGuardIsLiveInThisPackage:
     @pytest.mark.spec("CSB-18-001")
     def test_an_unreadable_entry_is_skipped_and_its_sibling_still_refused(
         self, store_for
-    ):
+    ) -> None:
         """The skip is bounded: only the entry nothing can read is passed over.
 
         Without this the skip could widen into a no-op and look identical to a
@@ -341,14 +353,14 @@ class TestTheSharedFixtureBuilderRefusesAnImpossiblePair:
     """``current_status`` stands for already-recorded state, so it must be possible."""
 
     @pytest.mark.spec("CSB-18-001")
-    def test_a_pre_acceptance_rm_with_the_f_bit_is_refused(self):
+    def test_a_pre_acceptance_rm_with_the_f_bit_is_refused(self) -> None:
         with pytest.raises(AssertionError, match="current_status"):
             current_status(RM.VALID, CS_vf.VF, CS_pxa.pxa)
 
         expect_recorded_violation("current_status()")
 
     @pytest.mark.spec("CSB-18-001")
-    def test_an_accepted_rm_with_the_f_bit_is_built(self):
+    def test_an_accepted_rm_with_the_f_bit_is_built(self) -> None:
         status = current_status(RM.ACCEPTED, CS_vf.VF, CS_pxa.pxa)
 
         assert status.vf is not None

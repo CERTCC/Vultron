@@ -123,7 +123,7 @@ def _rows(table: OccasionTable) -> dict[str, Any]:
 
 
 @pytest.mark.spec("MSM-06-001")
-def test_committed_occasion_artifacts_are_in_sync():
+def test_committed_occasion_artifacts_are_in_sync() -> None:
     """The CI check for the ``msm-occasions-sync`` hook on a ``vultron/`` change.
 
     On a ``docs/`` change, ``docs-build-check.yml`` runs the hook (DOCBW-03-013).
@@ -134,22 +134,26 @@ def test_committed_occasion_artifacts_are_in_sync():
     )
 
 
-def test_yaml_path_is_the_loader_default():
+def test_yaml_path_is_the_loader_default() -> None:
     assert (_ROOT / gen.YAML_PATH).resolve() == OCCASION_TABLE_PATH.resolve()
 
 
 @pytest.mark.spec("MSM-06-001")
-def test_committed_yaml_loads_and_equals_a_fresh_derivation(table):
+def test_committed_yaml_loads_and_equals_a_fresh_derivation(
+    table: OccasionTable,
+) -> None:
     assert load_occasion_table() == table
 
 
-def test_committed_yaml_carries_its_format_version():
+def test_committed_yaml_carries_its_format_version() -> None:
     data = yaml.safe_load(OCCASION_TABLE_PATH.read_text(encoding="utf-8"))
     assert data["format_version"] == 3
 
 
 @pytest.mark.spec("MSM-08-001")
-def test_every_occasion_has_one_row_and_one_section(table):
+def test_every_occasion_has_one_row_and_one_section(
+    table: OccasionTable,
+) -> None:
     declared = [
         o.anchor
         for e in SEMANTIC_REGISTRY
@@ -163,7 +167,7 @@ def test_every_occasion_has_one_row_and_one_section(table):
     assert embeds == set(declared)
 
 
-def test_fragments_are_excluded_from_the_build():
+def test_fragments_are_excluded_from_the_build() -> None:
     """Built alone, a table's links would be checked against the wrong page."""
     spec = excluded_docs_spec(mkdocs_config(_ROOT))
     fragments = sorted(_FRAGMENTS.rglob("*.md"))
@@ -172,7 +176,7 @@ def test_fragments_are_excluded_from_the_build():
         assert spec.match_file(path.relative_to(_DOCS).as_posix())
 
 
-def test_every_fragment_opens_with_the_generated_marker():
+def test_every_fragment_opens_with_the_generated_marker() -> None:
     for path in _FRAGMENTS.rglob("*.md"):
         first = path.read_text(encoding="utf-8").splitlines()[0]
         assert first == gen.FRAGMENT_MARKER, path
@@ -191,7 +195,11 @@ def _scratch_root(tmp_path: Path) -> Path:
     return tmp_path
 
 
-def test_write_then_check_round_trips(tmp_path, monkeypatch, capsys):
+def test_write_then_check_round_trips(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
     root = _scratch_root(tmp_path)
     monkeypatch.setattr(gen_cli, "repo_root", lambda *_a: root)
 
@@ -203,8 +211,10 @@ def test_write_then_check_round_trips(tmp_path, monkeypatch, capsys):
 
 
 def test_check_does_not_reload_a_table_equal_to_the_fresh_one(
-    tmp_path, monkeypatch, capsys
-):
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
     """A table equal to the generated text was validated as it was generated;
     loading it again is two more YAML parses for the same verdict."""
     root = _scratch_root(tmp_path)
@@ -221,7 +231,11 @@ def test_check_does_not_reload_a_table_equal_to_the_fresh_one(
     assert "in sync" in capsys.readouterr().out
 
 
-def test_check_fails_on_a_hand_edited_fragment(tmp_path, monkeypatch, capsys):
+def test_check_fails_on_a_hand_edited_fragment(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
     root = _scratch_root(tmp_path)
     monkeypatch.setattr(gen_cli, "repo_root", lambda *_a: root)
     gen.write_artifacts(root)
@@ -239,7 +253,9 @@ def test_check_fails_on_a_hand_edited_fragment(tmp_path, monkeypatch, capsys):
     assert gen.WRITE_COMMAND in err
 
 
-def test_check_fails_on_an_orphaned_fragment_and_write_deletes_it(tmp_path):
+def test_check_fails_on_an_orphaned_fragment_and_write_deletes_it(
+    tmp_path: Path,
+) -> None:
     root = _scratch_root(tmp_path)
     gen.write_artifacts(root)
     orphan = root / gen.FRAGMENT_DIR / "sections" / "retired-occasion.md"
@@ -252,7 +268,7 @@ def test_check_fails_on_an_orphaned_fragment_and_write_deletes_it(tmp_path):
     assert gen.drift(root) == gen.Drift(stale=(), unexpected=())
 
 
-def test_a_non_markdown_file_is_not_an_orphan(tmp_path):
+def test_a_non_markdown_file_is_not_an_orphan(tmp_path: Path) -> None:
     """``--write`` deletes orphaned fragments; it must not delete editor or
     OS droppings such as ``.DS_Store`` that are no fragment at all."""
     root = _scratch_root(tmp_path)
@@ -266,8 +282,10 @@ def test_a_non_markdown_file_is_not_an_orphan(tmp_path):
 
 
 def test_check_reports_a_malformed_yaml_with_its_position(
-    tmp_path, monkeypatch, capsys
-):
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
     root = _scratch_root(tmp_path)
     monkeypatch.setattr(gen_cli, "repo_root", lambda *_a: root)
     gen.write_artifacts(root)
@@ -292,7 +310,9 @@ def test_check_reports_a_malformed_yaml_with_its_position(
 @pytest.mark.spec("MS-17-001")
 @pytest.mark.spec("MS-17-002")
 @pytest.mark.spec("MS-17-005")
-def test_loader_names_path_line_and_column_of_a_parse_error(tmp_path):
+def test_loader_names_path_line_and_column_of_a_parse_error(
+    tmp_path: Path,
+) -> None:
     path = tmp_path / "occasions.yaml"
     path.write_text("format_version: 1\ngroups: [\n  - a: b: c\n")
 
@@ -309,8 +329,8 @@ def test_loader_names_path_line_and_column_of_a_parse_error(tmp_path):
 
 @pytest.mark.spec("MS-17-001")
 def test_loader_names_line_and_column_of_a_fault_deep_in_the_table(
-    tmp_path, table
-):
+    tmp_path: Path, table: OccasionTable
+) -> None:
     data = _table_data(table)
     data["groups"][2]["occasions"][3]["status"] = "sideways"
     path = tmp_path / "occasions.yaml"
@@ -331,7 +351,7 @@ def test_loader_names_line_and_column_of_a_fault_deep_in_the_table(
 
 
 @pytest.mark.spec("MS-17-001")
-def test_loader_names_the_key_line_of_a_schema_error(tmp_path):
+def test_loader_names_the_key_line_of_a_schema_error(tmp_path: Path) -> None:
     path = tmp_path / "occasions.yaml"
     path.write_text("# header\nformat_version: 4\ngroups: []\n")
 
@@ -347,7 +367,9 @@ def _table_data(table: OccasionTable) -> dict[str, Any]:
 
 
 @pytest.mark.spec("MSM-08-004")
-def test_loader_refuses_a_duplicate_anchor(tmp_path, table):
+def test_loader_refuses_a_duplicate_anchor(
+    tmp_path: Path, table: OccasionTable
+) -> None:
     data = _table_data(table)
     rows = data["groups"][0]["occasions"]
     rows[1]["anchor"] = rows[0]["anchor"]
@@ -358,7 +380,9 @@ def test_loader_refuses_a_duplicate_anchor(tmp_path, table):
         load_occasion_table(path, root=tmp_path)
 
 
-def test_loader_refuses_a_lifecycle_group_after_the_mechanics(tmp_path, table):
+def test_loader_refuses_a_lifecycle_group_after_the_mechanics(
+    tmp_path: Path, table: OccasionTable
+) -> None:
     data = _table_data(table)
     data["groups"].append(data["groups"].pop(0))
     path = tmp_path / "occasions.yaml"
@@ -368,7 +392,9 @@ def test_loader_refuses_a_lifecycle_group_after_the_mechanics(tmp_path, table):
         load_occasion_table(path, root=tmp_path)
 
 
-def test_loader_refuses_an_unknown_key(tmp_path, table):
+def test_loader_refuses_an_unknown_key(
+    tmp_path: Path, table: OccasionTable
+) -> None:
     data = _table_data(table)
     data["groups"][0]["occasions"][0]["send_cc"] = "the case manager"
     path = tmp_path / "occasions.yaml"
@@ -383,12 +409,14 @@ def test_loader_refuses_an_unknown_key(tmp_path, table):
 # ---------------------------------------------------------------------------
 
 
-def test_table_groups_name_every_page_once():
+def test_table_groups_name_every_page_once() -> None:
     pages = [group.page for group in gen.TABLE_GROUPS]
     assert sorted(pages) == sorted(MessagePage)
 
 
-def test_groups_follow_the_lifecycle_then_the_mechanics(table):
+def test_groups_follow_the_lifecycle_then_the_mechanics(
+    table: OccasionTable,
+) -> None:
     assert [g.page for g in table.groups] == [
         MessagePage.RM,
         MessagePage.CASE_PROPOSAL,
@@ -402,7 +430,9 @@ def test_groups_follow_the_lifecycle_then_the_mechanics(table):
     assert [g.mechanics for g in table.groups] == [False] * 6 + [True] * 2
 
 
-def test_rows_follow_registry_order_within_a_group(table):
+def test_rows_follow_registry_order_within_a_group(
+    table: OccasionTable,
+) -> None:
     for group in table.groups:
         expected = [
             o.anchor
@@ -413,7 +443,9 @@ def test_rows_follow_registry_order_within_a_group(table):
         assert [row.anchor for row in group.occasions] == expected
 
 
-def test_derive_refuses_a_page_in_no_group(monkeypatch):
+def test_derive_refuses_a_page_in_no_group(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     monkeypatch.setattr(gen_table, "TABLE_GROUPS", gen.TABLE_GROUPS[1:])
     with pytest.raises(ValueError, match="rm"):
         gen.derive_table(SEMANTIC_REGISTRY, _ROOT)
@@ -425,7 +457,9 @@ def test_derive_refuses_a_page_in_no_group(monkeypatch):
 
 
 @pytest.mark.spec("MSM-08-008")
-def test_own_shorthand_is_headed_by_formal_name_and_shorthand(table):
+def test_own_shorthand_is_headed_by_formal_name_and_shorthand(
+    table: OccasionTable,
+) -> None:
     _, row = _rows(table)["fix-readiness"]
     assert row.heading == "Fix Readiness (CF)"
 
@@ -445,7 +479,9 @@ def test_own_shorthand_is_headed_by_formal_name_and_shorthand(table):
         "suggest-actor-to-case",
     ],
 )
-def test_expansion_is_headed_without_its_shorthand(table, anchor):
+def test_expansion_is_headed_without_its_shorthand(
+    table: OccasionTable, anchor: str
+) -> None:
     """RV, RI, RC and GI expand, so a heading stands in (maintainer, #4430)."""
     _, row = _rows(table)[anchor]
     assert row.shorthand is not None
@@ -455,14 +491,16 @@ def test_expansion_is_headed_without_its_shorthand(table, anchor):
 
 
 @pytest.mark.spec("MSM-08-008")
-def test_no_shorthand_is_headed_by_its_declared_heading(table):
+def test_no_shorthand_is_headed_by_its_declared_heading(
+    table: OccasionTable,
+) -> None:
     _, row = _rows(table)["create-case"]
     assert row.shorthand is None
     assert row.heading == "Create case"
 
 
 @pytest.mark.spec("MSM-08-008")
-def test_shared_shorthand_without_a_heading_fails():
+def test_shared_shorthand_without_a_heading_fails() -> None:
     first = _occasion(heading=None, shorthand=ProtocolShorthand.GI)
     second = _occasion(anchor="other", shorthand=ProtocolShorthand.GI)
     registry = [
@@ -474,7 +512,7 @@ def test_shared_shorthand_without_a_heading_fails():
 
 
 @pytest.mark.spec("MSM-08-008")
-def test_own_shorthand_with_a_heading_fails():
+def test_own_shorthand_with_a_heading_fails() -> None:
     occasion = _occasion(shorthand=ProtocolShorthand.CF)
     with pytest.raises(ValueError, match="would render nowhere"):
         section_heading(occasion, [_entry(occasion)])
@@ -485,7 +523,7 @@ def _rendered(occasion: Occasion) -> str | None:
     return distinguished_by(_entry(occasion), occasion)
 
 
-def test_distinguished_by_renders_a_field_value():
+def test_distinguished_by_renders_a_field_value() -> None:
     occasion = _occasion(
         distinguisher=FieldValue(
             object_type=ParticipantStatus, field="vf", value=CS_vf.VF
@@ -494,7 +532,9 @@ def test_distinguished_by_renders_a_field_value():
     assert _rendered(occasion) == "`vfState` = `VF`"
 
 
-def test_distinguished_by_names_a_dimension_field_by_its_wire_spelling():
+def test_distinguished_by_names_a_dimension_field_by_its_wire_spelling() -> (
+    None
+):
     """``CaseStatus.pxa`` renders as ``pxaState``, its AS2 key (#4376)."""
     occasion = _occasion(
         distinguisher=FieldValue(
@@ -504,7 +544,7 @@ def test_distinguished_by_names_a_dimension_field_by_its_wire_spelling():
     assert _rendered(occasion) == "`pxaState` = `Pxa`"
 
 
-def test_distinguished_by_names_an_embedded_field_by_its_dotted_path():
+def test_distinguished_by_names_an_embedded_field_by_its_dotted_path() -> None:
     """A field read within an embedded model renders as its wire path."""
     occasion = _occasion(
         distinguisher=FieldValue(
@@ -517,7 +557,7 @@ def test_distinguished_by_names_an_embedded_field_by_its_dotted_path():
     assert _rendered(occasion) == "`caseStatus.pxaState` = `Pxa`"
 
 
-def test_distinguished_by_renders_a_state_context():
+def test_distinguished_by_renders_a_state_context() -> None:
     occasion = _occasion(
         distinguisher=StateContext(machine=EM, states=(EM.NONE, EM.PROPOSED))
     )
@@ -525,7 +565,9 @@ def test_distinguished_by_renders_a_state_context():
 
 
 @pytest.mark.spec("MSM-08-002")
-def test_distinguished_by_renders_a_register_status_as_the_named_embargos():
+def test_distinguished_by_renders_a_register_status_as_the_named_embargos() -> (
+    None
+):
     """A register status belongs to the embargo the activity names, not to
     the case, so it is not rendered as a bare machine state (MSM-08-003)."""
     occasion = _occasion(
@@ -550,7 +592,7 @@ def test_distinguished_by_renders_a_register_status_as_the_named_embargos():
 )
 def test_distinguished_by_renders_a_sender_standing_from_its_kind(
     holds: bool, expected: str
-):
+) -> None:
     occasion = _occasion(
         distinguisher=SenderStanding(
             kind=SenderEntitlementKind.CASE_OWNER, holds=holds
@@ -561,7 +603,9 @@ def test_distinguished_by_renders_a_sender_standing_from_its_kind(
 
 
 @pytest.mark.spec("MSM-08-010")
-def test_distinguished_by_fills_a_sender_standing_placeholder_from_the_entry():
+def test_distinguished_by_fills_a_sender_standing_placeholder_from_the_entry() -> (
+    None
+):
     """A kind held over an object names it from the entry's pattern."""
     entry = lookup_entry(MessageSemantics.ADD_NOTE_TO_CASE)
     occasion = _occasion(
@@ -575,7 +619,7 @@ def test_distinguished_by_fills_a_sender_standing_placeholder_from_the_entry():
     assert "{object}" not in rendered
 
 
-def test_distinguished_by_is_none_without_a_distinguisher():
+def test_distinguished_by_is_none_without_a_distinguisher() -> None:
     assert _rendered(_occasion()) is None
 
 
@@ -584,7 +628,7 @@ def test_distinguished_by_is_none_without_a_distinguisher():
 # ---------------------------------------------------------------------------
 
 
-def test_slice_has_the_lookup_columns(table):
+def test_slice_has_the_lookup_columns(table: OccasionTable) -> None:
     lines = gen.render_slice(table.groups[0]).splitlines()
     assert lines[0] == (
         "| When… | Send | Send to | Sent by | Distinguished by | Details |"
@@ -593,7 +637,9 @@ def test_slice_has_the_lookup_columns(table):
 
 
 @pytest.mark.spec("MSM-08-009")
-def test_every_row_renders_its_occasions_addressee_as_send_to(table):
+def test_every_row_renders_its_occasions_addressee_as_send_to(
+    table: OccasionTable,
+) -> None:
     """Each lookup row's "Send to" cell names the occasion's addressee."""
     addressees = {
         o.anchor: o.addressee for e in SEMANTIC_REGISTRY for o in e.occasions
@@ -607,7 +653,7 @@ def test_every_row_renders_its_occasions_addressee_as_send_to(table):
 
 @pytest.mark.spec("MSM-08-005")
 @pytest.mark.spec("MSM-08-008")
-def test_fix_readiness_row_reads_as_specified(table):
+def test_fix_readiness_row_reads_as_specified(table: OccasionTable) -> None:
     group = next(g for g in table.groups if g.page is MessagePage.CS)
     row = next(
         line
@@ -629,7 +675,7 @@ def test_fix_readiness_row_reads_as_specified(table):
 @pytest.mark.spec("MSM-06-001")
 @pytest.mark.spec("MSM-08-005")
 @pytest.mark.spec("SE-05-002")
-def test_an_unhandled_entry_renders_internal_to_the_case_manager():
+def test_an_unhandled_entry_renders_internal_to_the_case_manager() -> None:
     """The generator renders an entry no received use case handles.
 
     The fix-readiness entry stands in for a recognized type with no use
@@ -660,19 +706,21 @@ def test_an_unhandled_entry_renders_internal_to_the_case_manager():
     )
 
 
-def test_whole_table_is_every_slice_under_its_group_title(table):
+def test_whole_table_is_every_slice_under_its_group_title(
+    table: OccasionTable,
+) -> None:
     whole = gen.render_whole(table)
     for group in table.groups:
         assert f"## {group.title}\n\n{gen.render_slice(group)}" in whole
 
 
-def test_a_pipe_in_the_send_cell_neither_splits_the_cell_nor_shows():
+def test_a_pipe_in_the_send_cell_neither_splits_the_cell_nor_shows() -> None:
     cell = gen_render._code_cell("Create(Event)[context=A|B]")
     assert cell == "<code>Create(Event)&#91;context=A&#124;B&#93;</code>"
     assert gen_render._code_cell("Offer(X)") == "`Offer(X)`"
 
 
-def test_section_is_anchored_by_the_occasion_id(table):
+def test_section_is_anchored_by_the_occasion_id(table: OccasionTable) -> None:
     _, row = _rows(table)["fix-readiness"]
     section = gen.render_section(row)
     assert section.startswith("## Fix Readiness (CF) { #fix-readiness }\n")
@@ -681,7 +729,9 @@ def test_section_is_anchored_by_the_occasion_id(table):
     )
 
 
-def test_section_puts_facts_and_example_in_tabs_below_its_heading(table):
+def test_section_puts_facts_and_example_in_tabs_below_its_heading(
+    table: OccasionTable,
+) -> None:
     _, row = _rows(table)["fix-readiness"]
     head, details, example = gen.render_section(row).split("\n\n=== ")
     # The heading and description sit outside the tab set, so the anchor
@@ -701,7 +751,7 @@ def test_section_puts_facts_and_example_in_tabs_below_its_heading(table):
         )
 
 
-def test_section_notes_sit_in_the_details_tab(table):
+def test_section_notes_sit_in_the_details_tab(table: OccasionTable) -> None:
     row = next(r for _, r in _rows(table).values() if r.notes is not None)
     section = gen.render_section(row)
     details, example = section.split("\n\n=== ")[1:]
@@ -718,7 +768,7 @@ def _resolve(fragment: Path, target: str) -> tuple[Path, str]:
 
 
 @pytest.mark.spec("DF-09-007")
-def test_every_fragment_link_is_a_relative_md_link_that_resolves():
+def test_every_fragment_link_is_a_relative_md_link_that_resolves() -> None:
     """Relative ``.md`` links, which include-markdown and MkDocs rewrite."""
     checked = 0
     for fragment in _FRAGMENTS.rglob("*.md"):
@@ -747,7 +797,7 @@ def _slugs(page: Path) -> set[str]:
     return slugs
 
 
-def test_formal_definition_links_name_an_existing_section():
+def test_formal_definition_links_name_an_existing_section() -> None:
     messages = _DOCS / "reference/formal_protocol/messages.md"
     anchors = _slugs(messages)
     for shorthand in ProtocolShorthand:
@@ -755,7 +805,9 @@ def test_formal_definition_links_name_an_existing_section():
         assert link.split("#", 1)[1].rstrip(")") in anchors
 
 
-def test_table_links_target_the_group_page_and_a_generated_section(table):
+def test_table_links_target_the_group_page_and_a_generated_section(
+    table: OccasionTable,
+) -> None:
     """Each Details link in a committed slice names its group's page and the
     anchor of one of that group's rows, whose section fragment exists.
 
@@ -784,7 +836,7 @@ _EXEC_FENCE = re.compile(r"^\s*(`{3,}|~{3,})[^\n]*\bexec=", re.M)
 
 
 @pytest.mark.spec("MSM-06-001")
-def test_no_message_page_renders_its_table_at_build_time():
+def test_no_message_page_renders_its_table_at_build_time() -> None:
     """No page under ``docs/reference/messages/`` prints a mapping table
     from an exec block (MSM-06-001).  Its examples render inside the
     included sections, so a page carries no exec block of its own."""
@@ -815,7 +867,7 @@ def _includes(page: Path) -> list[str]:
     return [posixpath.normpath(path) for path in _raw_includes(page)]
 
 
-def test_every_include_path_on_a_message_page_is_page_relative():
+def test_every_include_path_on_a_message_page_is_page_relative() -> None:
     """``include-markdown`` resolves a path with no ``./`` or ``../`` prefix
     against ``docs/``, not against the page, so every include names one."""
     paths = [
@@ -836,7 +888,7 @@ def _slice(page: str) -> str:
 
 
 @pytest.mark.spec("MSM-06-001")
-def test_the_message_types_page_opens_with_the_whole_table():
+def test_the_message_types_page_opens_with_the_whole_table() -> None:
     """AC-1 of #4431: the whole table comes before the page's first ``##``."""
     text = (_MESSAGES / "index.md").read_text(encoding="utf-8")
     directive = text.index(f'"./{_FROM_PAGES}/lookup.md"')
@@ -862,7 +914,7 @@ def _glance_section() -> str:
 
 
 @pytest.mark.spec("MSM-06-004")
-def test_quick_reference_includes_the_generated_message_tables():
+def test_quick_reference_includes_the_generated_message_tables() -> None:
     """The section embeds both generated tables and writes no table row of
     its own, whatever its columns are called (#5066)."""
     fragments = Path(gen.FRAGMENT_DIR).relative_to("docs/reference").as_posix()
@@ -878,7 +930,9 @@ def test_quick_reference_includes_the_generated_message_tables():
 
 
 @pytest.mark.spec("MSM-06-004")
-def test_shorthand_table_lists_every_shorthand_with_its_carriers(table):
+def test_shorthand_table_lists_every_shorthand_with_its_carriers(
+    table: OccasionTable,
+) -> None:
     """Each row links the first occasion of each wire activity that carries
     its shorthand, in table order, or "none" on its family page."""
     rows = gen.render_shorthands(table).splitlines()[2:]
@@ -909,7 +963,9 @@ def test_shorthand_table_lists_every_shorthand_with_its_carriers(table):
 
 
 @pytest.mark.spec("MSM-06-004")
-def test_shorthand_table_links_each_wire_activity_once(table):
+def test_shorthand_table_links_each_wire_activity_once(
+    table: OccasionTable,
+) -> None:
     """Two occasions of one shorthand on one wire activity link the first."""
     group, row = _rows(table)["fix-readiness"]
     twin = row.model_copy(update={"anchor": "fix-readiness-twin"})
@@ -927,13 +983,15 @@ def test_shorthand_table_links_each_wire_activity_once(table):
 
 
 @pytest.mark.spec("MSM-06-004")
-def test_every_formal_model_page_has_the_no_wire_activity_section():
+def test_every_formal_model_page_has_the_no_wire_activity_section() -> None:
     for page, _ in gen.SHORTHAND_FAMILIES.values():
         assert gen.NO_WIRE_ANCHOR in _slugs(_MESSAGES / f"{page.value}.md")
 
 
 @pytest.mark.spec("MSM-08-004")
-def test_each_message_page_includes_its_slice_and_each_section_once(table):
+def test_each_message_page_includes_its_slice_and_each_section_once(
+    table: OccasionTable,
+) -> None:
     """Each occasion anchor resolves to exactly one section on its page: the
     page includes the section once, no other message page includes it, and
     no hand-written heading on the page takes the same anchor."""
@@ -952,7 +1010,9 @@ def test_each_message_page_includes_its_slice_and_each_section_once(table):
 
 
 @pytest.mark.spec("MSM-08-004")
-def test_every_included_section_is_referenced_by_a_row_of_its_page(table):
+def test_every_included_section_is_referenced_by_a_row_of_its_page(
+    table: OccasionTable,
+) -> None:
     """Every occasion section a page includes is the target of a Details
     link in the slice that page includes, and the page includes nothing
     else from the fragment directory."""
@@ -978,7 +1038,9 @@ def test_every_included_section_is_referenced_by_a_row_of_its_page(table):
 
 
 @pytest.mark.spec("MSM-06-003")
-def test_every_section_links_its_mapping_status_to_its_definition(table):
+def test_every_section_links_its_mapping_status_to_its_definition(
+    table: OccasionTable,
+) -> None:
     """A section states its entry's status, linked to the definitions on the
     Message Types page, which carry every status value."""
     index = _MESSAGES / gen.STATUS_PAGE
@@ -994,13 +1056,13 @@ def test_every_section_links_its_mapping_status_to_its_definition(table):
         ) in section, row.anchor
 
 
-def test_no_fragment_is_exempt_from_lint_docs():
+def test_no_fragment_is_exempt_from_lint_docs() -> None:
     """``lint-docs`` skips ``*table*.md`` as generated; these carry prose."""
     for path in _FRAGMENTS.rglob("*.md"):
         assert "table" not in path.name, path
 
 
-def test_tables_carry_no_exec_block():
+def test_tables_carry_no_exec_block() -> None:
     """A table is mostly links, which an exec block would hide from MkDocs."""
     tables = [*_FRAGMENTS.glob("lookup*.md"), _FRAGMENTS / "shorthands.md"]
     for path in tables:
@@ -1047,7 +1109,9 @@ _OWNERS = {
 }
 
 
-def test_embedding_pages_reads_include_directives_under_docs(tmp_path):
+def test_embedding_pages_reads_include_directives_under_docs(
+    tmp_path: Path,
+) -> None:
     """A page anywhere under ``docs/`` counts, once however often it
     includes the embed, whether or not the embed file exists yet."""
     _docs_page(
@@ -1073,8 +1137,8 @@ def test_embedding_pages_reads_include_directives_under_docs(tmp_path):
 
 
 def test_embedding_pages_ignores_sections_and_the_fragment_directory(
-    tmp_path,
-):
+    tmp_path: Path,
+) -> None:
     """A message page includes the section, which is not an embed, and a
     file in the fragment directory is generated, so never read."""
     _docs_page(
@@ -1091,7 +1155,7 @@ def test_embedding_pages_ignores_sections_and_the_fragment_directory(
     assert gen.embedding_pages(_OWNERS, tmp_path) == {}
 
 
-def test_embedding_pages_refuses_an_undeclared_anchor(tmp_path):
+def test_embedding_pages_refuses_an_undeclared_anchor(tmp_path: Path) -> None:
     _docs_page(
         tmp_path,
         "howto/guide.md",
@@ -1102,7 +1166,9 @@ def test_embedding_pages_refuses_an_undeclared_anchor(tmp_path):
         gen.embedding_pages(_OWNERS, tmp_path)
 
 
-def test_embedding_pages_refuses_an_embed_on_the_occasions_own_page(tmp_path):
+def test_embedding_pages_refuses_an_embed_on_the_occasions_own_page(
+    tmp_path: Path,
+) -> None:
     """The reference page carries the section, so "Seen in" never names it."""
     _docs_page(
         tmp_path,
@@ -1114,7 +1180,9 @@ def test_embedding_pages_refuses_an_embed_on_the_occasions_own_page(tmp_path):
         gen.embedding_pages(_OWNERS, tmp_path)
 
 
-def test_embedding_pages_refuses_an_embed_on_another_message_page(tmp_path):
+def test_embedding_pages_refuses_an_embed_on_another_message_page(
+    tmp_path: Path,
+) -> None:
     """No message page lists in "Seen in", not only the occasion's own."""
     _docs_page(
         tmp_path,
@@ -1129,8 +1197,8 @@ def test_embedding_pages_refuses_an_embed_on_another_message_page(tmp_path):
 
 
 def test_embedding_pages_refuses_an_embed_in_a_whole_included_fragment(
-    tmp_path,
-):
+    tmp_path: Path,
+) -> None:
     """The reader sees the hosting page, so a fragment would be the wrong
     "Seen in" link; the embed belongs on the page."""
     _docs_page(
@@ -1150,7 +1218,9 @@ def test_embedding_pages_refuses_an_embed_in_a_whole_included_fragment(
         gen.embedding_pages(_OWNERS, tmp_path)
 
 
-def test_embedding_pages_counts_a_page_another_quotes_from_a_marker(tmp_path):
+def test_embedding_pages_counts_a_page_another_quotes_from_a_marker(
+    tmp_path: Path,
+) -> None:
     """A page included only from a ``start=`` marker is still a page."""
     _docs_page(
         tmp_path,
@@ -1171,8 +1241,8 @@ def test_embedding_pages_counts_a_page_another_quotes_from_a_marker(tmp_path):
 
 
 def test_embedding_pages_skips_a_page_the_production_build_withholds(
-    tmp_path,
-):
+    tmp_path: Path,
+) -> None:
     """A ``draft_docs`` page is served locally but not published, so a
     "Seen in" link to it would break the production build."""
     _docs_page(
@@ -1192,8 +1262,8 @@ def test_embedding_pages_skips_a_page_the_production_build_withholds(
 
 
 def test_derive_refuses_a_declared_guide_that_does_not_embed_its_occasion(
-    tmp_path,
-):
+    tmp_path: Path,
+) -> None:
     guide = HowToGuide.STATUS_UPDATES
     _docs_page(tmp_path, guide.value, "# How to Post\n\nNo embed here.\n")
     entry = _entry(_occasion(howto=guide))
@@ -1202,7 +1272,7 @@ def test_derive_refuses_a_declared_guide_that_does_not_embed_its_occasion(
         gen.derive_table([entry], tmp_path)
 
 
-def test_derive_lists_each_embedding_page_by_its_title(tmp_path):
+def test_derive_lists_each_embedding_page_by_its_title(tmp_path: Path) -> None:
     guide = HowToGuide.STATUS_UPDATES
     _docs_page(
         tmp_path,
@@ -1221,7 +1291,9 @@ def test_derive_lists_each_embedding_page_by_its_title(tmp_path):
     assert row.seen_in == (PageLink(path=guide.value, title="How to Post"),)
 
 
-def test_section_lists_seen_in_pages_and_omits_the_line_without_any(table):
+def test_section_lists_seen_in_pages_and_omits_the_line_without_any(
+    table: OccasionTable,
+) -> None:
     _, row = _rows(table)["fix-readiness"]
     section = gen.render_section(row)
     assert row.seen_in
@@ -1235,7 +1307,9 @@ def test_section_lists_seen_in_pages_and_omits_the_line_without_any(table):
     assert "Seen in" not in gen.render_section(bare)
 
 
-def test_embed_links_its_canonical_section_and_collapses_the_example(table):
+def test_embed_links_its_canonical_section_and_collapses_the_example(
+    table: OccasionTable,
+) -> None:
     """AC-1: separated from the host's prose, linked to its canonical
     section, the example JSON collapsed (DF-01-006, DF-01-007)."""
     group, row = _rows(table)["fix-readiness"]
@@ -1257,7 +1331,7 @@ def test_embed_links_its_canonical_section_and_collapses_the_example(table):
     )
 
 
-def test_no_embed_carries_a_heading_or_reference_only_facts():
+def test_no_embed_carries_a_heading_or_reference_only_facts() -> None:
     """No heading, so a host gains no anchor that could collide with its
     own, and no fact the canonical section alone carries."""
     embeds = sorted((_FRAGMENTS / "embeds").glob("*.md"))
@@ -1269,7 +1343,7 @@ def test_no_embed_carries_a_heading_or_reference_only_facts():
             assert fact not in text, (path, fact)
 
 
-def test_seen_in_never_names_a_reference_page(table):
+def test_seen_in_never_names_a_reference_page(table: OccasionTable) -> None:
     pages = [
         page.path for _, row in _rows(table).values() for page in row.seen_in
     ]
@@ -1278,8 +1352,8 @@ def test_seen_in_never_names_a_reference_page(table):
 
 
 def test_every_declared_guide_embeds_its_occasions_in_the_committed_table(
-    table,
-):
+    table: OccasionTable,
+) -> None:
     """AC-4: each guide shows the occasions its steps send."""
     rows = _rows(table)
     for entry in SEMANTIC_REGISTRY:
@@ -1290,7 +1364,7 @@ def test_every_declared_guide_embeds_its_occasions_in_the_committed_table(
             assert occasion.howto.value in {p.path for p in row.seen_in}
 
 
-def test_every_embed_include_on_a_howto_page_is_page_relative():
+def test_every_embed_include_on_a_howto_page_is_page_relative() -> None:
     """``include-markdown`` resolves an unprefixed path against ``docs/``."""
     directives = [
         (page.name, path)
@@ -1303,7 +1377,9 @@ def test_every_embed_include_on_a_howto_page_is_page_relative():
         assert path.startswith(f"{_EMBEDS_FROM_HOWTO}/"), (name, path)
 
 
-def test_the_sync_hook_watches_every_docs_page_and_the_include_reader():
+def test_the_sync_hook_watches_every_docs_page_and_the_include_reader() -> (
+    None
+):
     """AC-2: a new include anywhere under ``docs/`` re-runs ``--check``."""
     config = yaml.safe_load(
         (_ROOT / ".pre-commit-config.yaml").read_text(encoding="utf-8")

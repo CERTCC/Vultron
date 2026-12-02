@@ -88,14 +88,14 @@ def _assert_signed_by_sender(text: str) -> None:
 )
 def test_an_archived_or_intake_record_holds_a_signed_body(
     dl: SqliteDataLayer, build: Any, seed: Any
-):
+) -> None:
     record = seed(dl, build())
 
     _assert_signed_by_sender(sealed_body_of(record))
 
 
 @pytest.mark.spec("SIG-01-001")
-def test_a_held_record_holds_a_signed_body(dl: SqliteDataLayer):
+def test_a_held_record_holds_a_signed_body(dl: SqliteDataLayer) -> None:
     record = hold_deferred(dl, _wire_activity())
 
     _assert_signed_by_sender(sealed_body_of(record))

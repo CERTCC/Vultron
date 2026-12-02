@@ -19,6 +19,7 @@ the new owner invite.
 """
 
 import contextlib
+from typing import Any
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -51,6 +52,7 @@ from vultron.demo.helpers.owner_decision_story import (
     handover as owner_decision_handover,
     parts as owner_decision_parts,
 )
+from vultron.demo.helpers.story import StoryState
 from vultron.demo.utils.failures import _demo_failures
 from vultron.enums.roles import CVDRole
 from vultron.errors import DemoStoryError
@@ -68,7 +70,14 @@ pytestmark = pytest.mark.usefixtures("fresh_demo_failures")
 class TestTheOwnerHandsTheCaseOver:
     """The owner offers, the new owner accepts, the CASE_MANAGER commits."""
 
-    def _hand_over(self, state, *, order=None, restated=None, **overrides):
+    def _hand_over(
+        self,
+        state: StoryState,
+        *,
+        order=None,
+        restated: MagicMock | None = None,
+        **overrides: Any,
+    ) -> dict[str, Any]:
         """Run the continuation with every collaborator stubbed out."""
         order = [] if order is None else order
         patches = {
@@ -126,7 +135,9 @@ class TestTheOwnerHandsTheCaseOver:
         mocks["order"] = order
         return mocks
 
-    def test_the_transfer_offers_accepts_then_waits_for_the_commit(self):
+    def test_the_transfer_offers_accepts_then_waits_for_the_commit(
+        self,
+    ) -> None:
         """TRIG-11-001, TRIG-11-002, then the CASE_MANAGER's own entry."""
         state = neutral_state()
         with no_banners():
@@ -162,7 +173,7 @@ class TestTheOwnerHandsTheCaseOver:
         }
 
     @pytest.mark.spec("CM-21-007")
-    def test_the_commit_is_read_on_the_case_actors_own_store(self):
+    def test_the_commit_is_read_on_the_case_actors_own_store(self) -> None:
         """#3602: a slow fan-out must not read as a transfer that never was."""
         state = neutral_state()
         with no_banners():
@@ -173,7 +184,7 @@ class TestTheOwnerHandsTheCaseOver:
         assert kwargs["semantic_type"] == "update_case_owner"
 
     @pytest.mark.spec("DEMOMA-14-011")
-    def test_both_owners_replicas_and_the_witness_are_checked(self):
+    def test_both_owners_replicas_and_the_witness_are_checked(self) -> None:
         """Old owner, new owner, and a participant that is neither."""
         state = neutral_state()
         with no_banners():
@@ -193,7 +204,7 @@ class TestTheOwnerHandsTheCaseOver:
         assert witness["client"] is state.client(REPORTER)
         assert witness["semantic_type"] == "accept_case_ownership_transfer"
 
-    def test_the_witness_may_be_named_rather_than_defaulted(self):
+    def test_the_witness_may_be_named_rather_than_defaulted(self) -> None:
         """A pair whose Reporter is not the odd one out can say so."""
         state = neutral_state()
 
@@ -232,7 +243,7 @@ class TestTheOwnerHandsTheCaseOver:
             NEWCOMER.name
         )
 
-    def test_the_restate_and_the_prop_sit_inside_the_commit_gate(self):
+    def test_the_restate_and_the_prop_sit_inside_the_commit_gate(self) -> None:
         """A transfer the CASE_MANAGER never committed keeps nothing.
 
         The real ``demo_gate`` runs: the commit wait fails, so the restate and
@@ -255,7 +266,9 @@ class TestTheOwnerHandsTheCaseOver:
             state.kept(HANDED_OVER_CASE)
         assert len(gate_failures()) == 1, _demo_failures
 
-    def test_a_completed_transfer_restates_the_case_and_keeps_the_prop(self):
+    def test_a_completed_transfer_restates_the_case_and_keeps_the_prop(
+        self,
+    ) -> None:
         """The case is re-read as the old owner now stores it (CM-21-002)."""
         state = neutral_state()
         restated = mock_case(state.case.id_)
@@ -266,7 +279,7 @@ class TestTheOwnerHandsTheCaseOver:
         assert state.kept(HANDED_OVER_CASE) == str(restated.id_)
 
     @pytest.mark.spec("CM-21-002")
-    def test_a_re_read_naming_a_different_case_is_refused(self):
+    def test_a_re_read_naming_a_different_case_is_refused(self) -> None:
         """A mis-assembled restate would follow the wrong ledger (#5535).
 
         An ownership transfer moves ``attributed_to`` and leaves the id alone,
@@ -286,7 +299,7 @@ class TestTheOwnerHandsTheCaseOver:
 
     def test_the_accept_is_skipped_when_the_case_actors_offer_never_arrives(
         self,
-    ):
+    ) -> None:
         """#3038: the accept nests inside the delivery gate."""
         state = neutral_state()
         ran = self._hand_over(
@@ -300,7 +313,9 @@ class TestTheOwnerHandsTheCaseOver:
 
         ran["accept"].assert_not_called()
 
-    def test_a_failed_offer_trigger_skips_the_lookup_and_the_accept(self):
+    def test_a_failed_offer_trigger_skips_the_lookup_and_the_accept(
+        self,
+    ) -> None:
         """The delivery gate nests inside the offer step (DEMOCI-01-003)."""
         state = neutral_state()
         order: list[str] = []
@@ -351,7 +366,9 @@ class TestTheOwnerHandsTheCaseOver:
 class TestTheNewOwnerInvites:
     """Only the Case Owner may invite, and the CaseActor emits the Invite."""
 
-    def _invite(self, state, *, order=None, **overrides):
+    def _invite(
+        self, state: StoryState, *, order=None, **overrides: Any
+    ) -> dict[str, Any]:
         """Run the continuation with every collaborator stubbed out."""
         order = [] if order is None else order
         patches = {
@@ -395,7 +412,7 @@ class TestTheNewOwnerInvites:
         return mocks
 
     @pytest.mark.spec("DEMOCI-01-011")
-    def test_an_uncommitted_handover_stops_the_story(self):
+    def test_an_uncommitted_handover_stops_the_story(self) -> None:
         """Inviting into a case the would-be owner does not own is refused.
 
         A flat story cannot nest the invite inside the commit's gate, so the
@@ -424,7 +441,9 @@ class TestTheNewOwnerInvites:
         chain.assert_not_called()
 
     @pytest.mark.spec("DEMOMA-22-002")
-    def test_the_invite_is_triggered_on_the_new_owners_own_container(self):
+    def test_the_invite_is_triggered_on_the_new_owners_own_container(
+        self,
+    ) -> None:
         """#2178: a trigger posted to the old owner's client 404s.
 
         A trigger URL is built from the named actor's bare id against the
@@ -446,7 +465,7 @@ class TestTheNewOwnerInvites:
     @pytest.mark.spec("PCR-08-008")
     def test_the_delivered_invite_must_have_been_emitted_as_the_case_actor(
         self,
-    ):
+    ) -> None:
         """An Invite sent by a participant routes the Accept to the wrong one.
 
         The CaseActor's id comes off the case (CM-17-007), so the check names
@@ -471,7 +490,7 @@ class TestTheNewOwnerInvites:
             state.case.id_,
         )
 
-    def test_the_newcomers_triage_reads_the_new_owners_roster(self):
+    def test_the_newcomers_triage_reads_the_new_owners_roster(self) -> None:
         """The roster is the Case Owner's, which the handover moved."""
         state = neutral_state()
         state.keep(HANDED_OVER_CASE, str(state.case.id_))
@@ -485,7 +504,9 @@ class TestTheNewOwnerInvites:
         assert kwargs["seated"] == SEATED
 
     @pytest.mark.spec("CLP-08-005")
-    def test_the_reporter_holds_the_case_before_the_newcomer_triages(self):
+    def test_the_reporter_holds_the_case_before_the_newcomer_triages(
+        self,
+    ) -> None:
         """The join broadcasts to every participant (Bug #2135)."""
         state = neutral_state()
         state.keep(HANDED_OVER_CASE, str(state.case.id_))
@@ -496,7 +517,7 @@ class TestTheNewOwnerInvites:
             c.kwargs["client"] for c in ran["replica_wait"].call_args_list
         ] == [state.client(REPORTER)]
 
-    def test_a_missing_case_actor_participant_skips_the_chain(self):
+    def test_a_missing_case_actor_participant_skips_the_chain(self) -> None:
         """PCR-08-008 cannot be checked, so the invite does not go out."""
         state = neutral_state()
         state.keep(HANDED_OVER_CASE, str(state.case.id_))
@@ -524,7 +545,9 @@ class TestTheWitnessIsNotAPartyToTheTransfer:
     @pytest.mark.parametrize(
         "witness", [OWNER, JOINER], ids=["old-owner", "new-owner"]
     )
-    def test_a_party_named_as_the_witness_is_refused(self, witness: Part):
+    def test_a_party_named_as_the_witness_is_refused(
+        self, witness: Part
+    ) -> None:
         state = neutral_state()
 
         with (

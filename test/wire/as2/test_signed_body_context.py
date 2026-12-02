@@ -72,7 +72,7 @@ def _signed_add_note() -> dict[str, Any]:
 
 @pytest.mark.spec("VM-10-001")
 @pytest.mark.spec("SIG-01-002")
-def test_a_signed_body_parses_with_its_list_context():
+def test_a_signed_body_parses_with_its_list_context() -> None:
     body = _signed_add_note()
     assert body["@context"] == SIGNED_CONTEXT
 
@@ -94,7 +94,7 @@ def test_a_signed_body_parses_with_its_list_context():
 @pytest.mark.spec("SIG-04-001")
 def test_the_proof_is_set_aside_and_kept_in_the_evidence(
     caplog: pytest.LogCaptureFixture,
-):
+) -> None:
     body = _signed_add_note()
 
     with caplog.at_level(logging.INFO):
@@ -112,7 +112,7 @@ def test_the_proof_is_set_aside_and_kept_in_the_evidence(
 
 
 @pytest.mark.spec("VM-10-001")
-def test_a_single_context_still_parses_as_one_string():
+def test_a_single_context_still_parses_as_one_string() -> None:
     body = _signed_add_note()
     body["@context"] = ACTIVITY_STREAMS_NS
     del body["proof"]
@@ -132,7 +132,7 @@ def test_a_single_context_still_parses_as_one_string():
         "blank-string",
     ],
 )
-def test_a_wire_object_refuses_an_empty_or_blank_context(context: Any):
+def test_a_wire_object_refuses_an_empty_or_blank_context(context: Any) -> None:
     _assert_context_refused(context)
 
 
@@ -141,7 +141,7 @@ def test_a_wire_object_refuses_an_empty_or_blank_context(context: Any):
     [{"@vocab": "x"}, [VULTRON_CONTEXT_URI, {"@vocab": "x"}]],
     ids=["term-map", "term-map-entry"],
 )
-def test_a_wire_object_refuses_an_inline_context_object(context: Any):
+def test_a_wire_object_refuses_an_inline_context_object(context: Any) -> None:
     """``@context`` is IRIs only; nothing Vultron reads defines terms inline."""
     _assert_context_refused(context)
 

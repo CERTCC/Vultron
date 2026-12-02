@@ -27,6 +27,7 @@ from vultron.core.states.rm import RM
 from vultron.measure.action_rules import (
     PositionKey,
     ResultKind,
+    RulePattern,
     authored_rules,
     compare_point,
     rule_number,
@@ -42,6 +43,7 @@ from vultron.measure.action_rules.report import (
     RuleReport,
     comparison_report,
 )
+from vultron.measure.action_rules.verdicts import VendorPoint
 
 pytestmark = ACTION_RULES_GROUP
 
@@ -53,12 +55,12 @@ def _report() -> ComparisonReport:
     return comparison_report()
 
 
-def _key(point) -> PositionKey:
+def _key(point: VendorPoint) -> PositionKey:
     p = point.position
     return PositionKey(p.rm, p.cs, p.em)
 
 
-def _covers(pattern, key: PositionKey) -> bool:
+def _covers(pattern: RulePattern, key: PositionKey) -> bool:
     return (
         pattern.matches_cs(key.cs)
         and (pattern.rm is None or key.rm in pattern.rm)
@@ -106,7 +108,9 @@ def _results() -> dict[int, dict[PositionKey, set[Outcome]]]:
 
 
 @pytest.mark.spec("SHD-06-004")
-def test_the_report_states_every_rules_result_at_every_valid_position():
+def test_the_report_states_every_rules_result_at_every_valid_position() -> (
+    None
+):
     """At each position, one span states a rule's one outcome there, or
     one conditional states its several; a rule that does not match there
     has no stated outcome."""
@@ -135,7 +139,7 @@ def test_the_report_states_every_rules_result_at_every_valid_position():
                 assert here == []
 
 
-def test_the_extension_rule_disagrees_and_cites_its_blind_spot():
+def test_the_extension_rule_disagrees_and_cites_its_blind_spot() -> None:
     (report,) = [r for r in _report().rules if r.rule.blind_spot == 6492]
     assert report.flagged
     stated = _stated(report, _EXTENSION)
@@ -144,7 +148,7 @@ def test_the_extension_rule_disagrees_and_cites_its_blind_spot():
 
 
 @pytest.mark.spec("SHD-05-029")
-def test_a_history_dependent_result_is_stated_as_conditions():
+def test_a_history_dependent_result_is_stated_as_conditions() -> None:
     """D6: where a rule agrees on one history and disagrees on another, the
     report states both, each with the desiderata that give it."""
     conditionals = [
@@ -163,7 +167,7 @@ def test_a_history_dependent_result_is_stated_as_conditions():
 
 
 @pytest.mark.spec("SHD-06-007")
-def test_a_rule_with_a_pec_part_is_undecided_everywhere():
+def test_a_rule_with_a_pec_part_is_undecided_everywhere() -> None:
     pec = [r for r in _report().rules if r.rule.pattern.reads_consent]
     assert pec
     for report in pec:
@@ -193,7 +197,9 @@ def _unclaimed_where() -> dict[str, dict[PositionKey, set[bool]]]:
 
 
 @pytest.mark.spec("SHD-06-007")
-def test_the_unclaimed_moves_are_stated_exactly_where_they_are_unclaimed():
+def test_the_unclaimed_moves_are_stated_exactly_where_they_are_unclaimed() -> (
+    None
+):
     """Each move unclaimed somewhere is reported, and no other; its
     patterns cover the positions where it is unclaimed on every history and
     no other, and its conditionals are the positions where it is unclaimed
@@ -216,7 +222,7 @@ def test_the_unclaimed_moves_are_stated_exactly_where_they_are_unclaimed():
             assert conditional is (found == {True, False}), (move, key)
 
 
-def test_a_move_unclaimed_on_some_histories_only_says_when():
+def test_a_move_unclaimed_on_some_histories_only_says_when() -> None:
     conditionals = [c for u in _report().unclaimed for c in u.conditionals]
     assert conditionals
     for conditional in conditionals:
@@ -224,7 +230,7 @@ def test_a_move_unclaimed_on_some_histories_only_says_when():
         assert kinds == [ResultKind.UNCLAIMED_MOVE, NO_RESULT]
 
 
-def test_an_outcome_label_names_its_blind_spot_and_reason():
+def test_an_outcome_label_names_its_blind_spot_and_reason() -> None:
     outcome = Outcome(
         kind=ResultKind.RULE_DISAGREEMENT, blind_spot=6492, reason="why"
     )
@@ -233,13 +239,13 @@ def test_an_outcome_label_names_its_blind_spot_and_reason():
     assert not Outcome(kind=UNDECIDED).flagged
 
 
-def test_a_conditional_outcome_needs_two_branches():
+def test_a_conditional_outcome_needs_two_branches() -> None:
     branch = OutcomeBranch(outcome=Outcome(kind=UNDECIDED), open=("D≺P",))
     with pytest.raises(ValidationError):
         ConditionalOutcome(position=_EXTENSION, branches=(branch,))
 
 
-def test_the_report_over_given_points_and_rules_reads_only_them():
+def test_the_report_over_given_points_and_rules_reads_only_them() -> None:
     """Given the extension position's points and the #6492 rule alone, the
     report states that rule's disagreement there and nothing else."""
     (rule,) = [r for r in authored_rules() if r.blind_spot == 6492]

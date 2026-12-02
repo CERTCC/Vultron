@@ -17,7 +17,7 @@ from __future__ import annotations
 
 import functools
 from collections.abc import Iterator
-from typing import cast
+from typing import Any, cast
 
 import anyio
 import pytest
@@ -183,7 +183,9 @@ def two_app_setup() -> Iterator[tuple]:
 
 @pytest.mark.spec("SYNC-07-002")
 @pytest.mark.spec("SYNC-02-003")
-def test_sync_single_peer_happy_path_replication(two_app_setup) -> None:
+def test_sync_single_peer_happy_path_replication(
+    two_app_setup: tuple[Any, ...],
+) -> None:
     """The CaseActor commit should replicate one as_CaseLedgerEntry to a peer replica."""
     case_actor_iso, peer_iso, case_actor_tc, peer_tc = two_app_setup
 
@@ -278,7 +280,9 @@ def test_sync_single_peer_happy_path_replication(two_app_setup) -> None:
 @pytest.mark.spec("SYNC-03-002")
 @pytest.mark.spec("SYNC-04-001")
 @pytest.mark.spec("SYNC-04-002")
-def test_sync_predecessor_mismatch_reject_and_replay(two_app_setup) -> None:
+def test_sync_predecessor_mismatch_reject_and_replay(
+    two_app_setup: tuple[Any, ...],
+) -> None:
     """Reject mismatch entry, then replay from last accepted hash."""
     case_actor_iso, peer_iso, case_actor_tc, peer_tc = two_app_setup
 
@@ -450,7 +454,7 @@ def test_sync_predecessor_mismatch_reject_and_replay(two_app_setup) -> None:
 @pytest.mark.spec("SYNC-03-003")
 @pytest.mark.spec("SYNC-07-003")
 def test_sync_duplicate_delivery_idempotency(
-    two_app_setup, monkeypatch
+    two_app_setup: tuple[Any, ...], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Duplicate delivery of Add(CaseLedgerEntry) must produce one replica.
 
@@ -511,7 +515,7 @@ def test_sync_duplicate_delivery_idempotency(
     saved_case_ledger_entry_ids: list[str] = []
     original_save = peer_dl.save
 
-    def save_spy(obj, *args, **kwargs):
+    def save_spy(obj, *args: Any, **kwargs: Any):
         if getattr(obj, "type_", None) == "CaseLedgerEntry":
             saved_case_ledger_entry_ids.append(getattr(obj, "id_", ""))
         return original_save(obj, *args, **kwargs)
@@ -562,7 +566,7 @@ def test_sync_duplicate_delivery_idempotency(
 @pytest.mark.spec("SYNC-17-003")
 @pytest.mark.spec("SYNC-00-008")
 def test_lost_last_entry_is_recovered_by_a_position_statement(
-    two_app_setup,
+    two_app_setup: tuple[Any, ...],
 ) -> None:
     """A dropped last Add is recovered by the participant's own Read.
 
@@ -699,7 +703,7 @@ def _drain_outbox(iso, actor_id: str, dl) -> None:
 @pytest.mark.spec("SYNC-16-007", "SYNC-16-023")
 @pytest.mark.parametrize("divergence", ["register_entry", "consent_row"])
 def test_a_diverged_replica_converges_after_the_case_managers_reseed(
-    two_app_setup, divergence: str
+    two_app_setup: tuple[Any, ...], divergence: str
 ) -> None:
     """A replica whose embargo state diverged is repaired by a re-seed.
 

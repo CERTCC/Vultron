@@ -44,13 +44,13 @@ not_zero_day_histories = [
 
 
 class MyTestCase(unittest.TestCase):
-    def setUp(self):
+    def setUp(self) -> None:
         self.sg = CVDmodel()
 
-    def tearDown(self):
+    def tearDown(self) -> None:
         pass
 
-    def test_zeroday_type(self):
+    def test_zeroday_type(self) -> None:
         for state in self.sg.states:
             result = zd.zeroday_type(state)
             # should be a list
@@ -68,7 +68,7 @@ class MyTestCase(unittest.TestCase):
                 # should be unique
                 assert len(result) == len(set(result))
 
-    def test_type_from_history(self):
+    def test_type_from_history(self) -> None:
         for history in self.sg.histories:
             result = zd.type_from_history(history)
             if history in not_zero_day_histories:

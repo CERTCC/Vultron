@@ -17,6 +17,8 @@ Covers ``SeedConfig``, ``LocalActorConfig``, and ``PeerActorConfig`` loaded
 from environment variables and from a YAML file.
 """
 
+from pathlib import Path
+
 import pytest
 import yaml
 from pydantic import ValidationError
@@ -29,23 +31,23 @@ from vultron.demo.seed_config import (
 
 
 class TestLocalActorConfig:
-    def test_minimal_config(self):
+    def test_minimal_config(self) -> None:
         cfg = LocalActorConfig(name="Alice")
         assert cfg.name == "Alice"
         assert cfg.actor_type == "Organization"
         assert cfg.id_ is None
 
-    def test_custom_actor_type(self):
+    def test_custom_actor_type(self) -> None:
         cfg = LocalActorConfig(name="Alice", actor_type="Person")
         assert cfg.actor_type == "Person"
 
-    def test_custom_id_via_field(self):
+    def test_custom_id_via_field(self) -> None:
         cfg = LocalActorConfig(
             name="Alice", id="http://example.org/actors/alice"
         )
         assert cfg.id_ == "http://example.org/actors/alice"
 
-    def test_custom_id_via_alias(self):
+    def test_custom_id_via_alias(self) -> None:
         cfg = LocalActorConfig.model_validate(
             {"name": "Alice", "id": "http://example.org/actors/alice"}
         )
@@ -53,11 +55,11 @@ class TestLocalActorConfig:
 
 
 class TestPeerActorConfig:
-    def test_requires_id(self):
+    def test_requires_id(self) -> None:
         with pytest.raises(ValidationError):
             PeerActorConfig.model_validate({"name": "Bob"})  # id required
 
-    def test_valid_peer(self):
+    def test_valid_peer(self) -> None:
         peer = PeerActorConfig(
             name="Vendor",
             actor_type="Organization",
@@ -66,7 +68,7 @@ class TestPeerActorConfig:
         assert peer.name == "Vendor"
         assert peer.id_ == "http://vendor:7999/api/v2/actors/vendor-uuid"
 
-    def test_peer_id_via_alias(self):
+    def test_peer_id_via_alias(self) -> None:
         peer = PeerActorConfig.model_validate(
             {"name": "Vendor", "id": "http://vendor:7999/api/v2/actors/v"}
         )
@@ -74,7 +76,7 @@ class TestPeerActorConfig:
 
 
 class TestSeedConfigFromEnv:
-    def test_from_env_defaults(self, monkeypatch):
+    def test_from_env_defaults(self, monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.delenv("VULTRON_ACTOR_NAME", raising=False)
         monkeypatch.delenv("VULTRON_ACTOR_TYPE", raising=False)
         monkeypatch.delenv("VULTRON_ACTOR_ID", raising=False)
@@ -84,21 +86,27 @@ class TestSeedConfigFromEnv:
         assert cfg.local_actor.id_ is None
         assert cfg.peers == []
 
-    def test_from_env_reads_name(self, monkeypatch):
+    def test_from_env_reads_name(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         monkeypatch.setenv("VULTRON_ACTOR_NAME", "Reporter")
         monkeypatch.delenv("VULTRON_ACTOR_TYPE", raising=False)
         monkeypatch.delenv("VULTRON_ACTOR_ID", raising=False)
         cfg = SeedConfig.from_env()
         assert cfg.local_actor.name == "Reporter"
 
-    def test_from_env_reads_type(self, monkeypatch):
+    def test_from_env_reads_type(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         monkeypatch.delenv("VULTRON_ACTOR_NAME", raising=False)
         monkeypatch.setenv("VULTRON_ACTOR_TYPE", "Person")
         monkeypatch.delenv("VULTRON_ACTOR_ID", raising=False)
         cfg = SeedConfig.from_env()
         assert cfg.local_actor.actor_type == "Person"
 
-    def test_from_env_actor_id_env_var_not_read(self, monkeypatch):
+    def test_from_env_actor_id_env_var_not_read(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         # VULTRON_ACTOR_ID env var is intentionally not read by from_env().
         # Pass actor_id explicitly, or use VULTRON_SEED_CONFIG (YAML) instead.
         monkeypatch.setenv("VULTRON_ACTOR_NAME", "Reporter")
@@ -109,7 +117,9 @@ class TestSeedConfigFromEnv:
         cfg = SeedConfig.from_env()
         assert cfg.local_actor.id_ is None
 
-    def test_from_env_explicit_id_arg_is_used(self, monkeypatch):
+    def test_from_env_explicit_id_arg_is_used(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         monkeypatch.setenv("VULTRON_ACTOR_NAME", "Reporter")
         monkeypatch.delenv("VULTRON_ACTOR_TYPE", raising=False)
         cfg = SeedConfig.from_env(
@@ -120,7 +130,9 @@ class TestSeedConfigFromEnv:
             == "http://reporter:7999/api/v2/actors/reporter"
         )
 
-    def test_from_env_explicit_args_override_env(self, monkeypatch):
+    def test_from_env_explicit_args_override_env(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         monkeypatch.setenv("VULTRON_ACTOR_NAME", "EnvName")
         monkeypatch.setenv("VULTRON_ACTOR_TYPE", "Organization")
         cfg = SeedConfig.from_env(actor_name="CliName", actor_type="Person")
@@ -129,7 +141,7 @@ class TestSeedConfigFromEnv:
 
 
 class TestSeedConfigFromFile:
-    def test_from_file_local_actor_only(self, tmp_path):
+    def test_from_file_local_actor_only(self, tmp_path: Path) -> None:
         data = {
             "local_actor": {
                 "name": "Reporter",
@@ -148,7 +160,7 @@ class TestSeedConfigFromFile:
         )
         assert cfg.peers == []
 
-    def test_from_file_with_peers(self, tmp_path):
+    def test_from_file_with_peers(self, tmp_path: Path) -> None:
         data = {
             "local_actor": {
                 "name": "Reporter",
@@ -175,11 +187,11 @@ class TestSeedConfigFromFile:
         assert cfg.peers[0].name == "Vendor"
         assert cfg.peers[1].name == "Coordinator"
 
-    def test_from_file_not_found_raises(self):
+    def test_from_file_not_found_raises(self) -> None:
         with pytest.raises(FileNotFoundError):
             SeedConfig.from_file("/nonexistent/path/seed.yaml")
 
-    def test_from_file_invalid_schema_raises(self, tmp_path):
+    def test_from_file_invalid_schema_raises(self, tmp_path: Path) -> None:
         config_file = tmp_path / "bad.yaml"
         config_file.write_text("bad_key: bad_value\n")
         with pytest.raises(ValidationError):
@@ -188,8 +200,8 @@ class TestSeedConfigFromFile:
 
 class TestSeedConfigLoad:
     def test_load_uses_file_when_config_path_provided(
-        self, tmp_path, monkeypatch
-    ):
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         data = {
             "local_actor": {
                 "name": "FromFile",
@@ -203,7 +215,9 @@ class TestSeedConfigLoad:
         cfg = SeedConfig.load(config_path=str(config_file))
         assert cfg.local_actor.name == "FromFile"
 
-    def test_load_uses_env_var_config_path(self, tmp_path, monkeypatch):
+    def test_load_uses_env_var_config_path(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         data = {
             "local_actor": {
                 "name": "EnvFile",
@@ -217,7 +231,9 @@ class TestSeedConfigLoad:
         cfg = SeedConfig.load()
         assert cfg.local_actor.name == "EnvFile"
 
-    def test_load_falls_back_to_env_when_no_file(self, monkeypatch):
+    def test_load_falls_back_to_env_when_no_file(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         monkeypatch.delenv("VULTRON_SEED_CONFIG", raising=False)
         monkeypatch.setenv("VULTRON_ACTOR_NAME", "FallbackName")
         monkeypatch.delenv("VULTRON_ACTOR_TYPE", raising=False)
@@ -226,8 +242,8 @@ class TestSeedConfigLoad:
         assert cfg.local_actor.name == "FallbackName"
 
     def test_load_explicit_config_path_overrides_env_var(
-        self, tmp_path, monkeypatch
-    ):
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         """Explicit config_path must take precedence over VULTRON_SEED_CONFIG."""
         env_data = {
             "local_actor": {"name": "EnvFileActor", "id": "http://env/a"}

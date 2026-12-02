@@ -75,7 +75,7 @@ class SkipIfIdempotentNode(BehaviourWithPortHooks):
         status_id: str,
         participant_id: str,
         name: str | None = None,
-    ):
+    ) -> None:
         super().__init__(name=name or self.__class__.__name__)
         self.status_id = status_id
         self.participant_id = participant_id
@@ -126,7 +126,7 @@ class CheckStatusNotAlreadyAppendedNode(DataLayerConditionWithPorts):
 
     def __init__(
         self, status_id: str, participant_id: str, name: str | None = None
-    ):
+    ) -> None:
         super().__init__(name=name or self.__class__.__name__)
         self.status_id = status_id
         self.participant_id = participant_id

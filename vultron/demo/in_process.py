@@ -475,7 +475,9 @@ def create_isolated_actor_app(
     # the container boundary Docker gets from separate volumes (see node_db_url).
     db_url = node_db_url(base_url)
 
-    def _in_memory_actor_dl(actor_id: str = FastAPIPath(...)):
+    def _in_memory_actor_dl(
+        actor_id: str = FastAPIPath(...),
+    ) -> SqliteDataLayer:
         """Route per actor, in memory.
 
         Overriding with a single fixed DataLayer pinned every actor id to one

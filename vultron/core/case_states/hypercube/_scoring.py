@@ -64,7 +64,7 @@ class CVDmodelScoringMixin:
             self, start: str | None = None, end: str = "VFDPXA"
         ) -> tuple: ...
 
-    def _compute_h_frequencies(self):
+    def _compute_h_frequencies(self) -> dict[Any, Any]:
         h_coverage = {}
         # initialize coverage
         for h in self.H:
@@ -247,7 +247,7 @@ class CVDmodelScoringMixin:
                 score += 1 - self.f_d[k]
         return score
 
-    def d_to_col(self, d):
+    def d_to_col(self, d) -> str:
         # d is a tuple (a,b)
         return "<".join(d)
 
@@ -298,7 +298,9 @@ class CVDmodelScoringMixin:
         return df
 
     @ensure_valid_state
-    def _assess_state(self, state):
+    def _assess_state(
+        self, state: str
+    ) -> tuple[dict[Any, Any], dict[Any, Any]]:
         """
         Assess a state against the desiderata
         Args:
@@ -318,7 +320,7 @@ class CVDmodelScoringMixin:
         return dict(plus), dict(minus)
 
     @ensure_valid_state
-    def _part_score_state(self, state):
+    def _part_score_state(self, state: str) -> dict[str, int]:
         good, bad = self._assess_state(state)
         plus = sum([1 - g for g in good.values()])
         minus = sum([1 - g for g in bad.values()])

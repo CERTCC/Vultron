@@ -20,9 +20,11 @@ leaf has been replaced by the draft-review-submit pipeline (ADR-0030 / BT-20-004
 """
 
 import py_trees
+from py_trees.behaviour import Behaviour
 from py_trees.common import Status
 
 from test.support.call_out import (
+    FixedAnswerFactory,
     no as call_out_no,
     yes as call_out_yes,
     yes_with,
@@ -48,7 +50,7 @@ CASE_ID = "https://example.org/cases/test-001"
 class _RecordingPrepare(CallOutBackend):
     """Composer stand-in that records that it ran and always succeeds."""
 
-    def __init__(self, name, ran):
+    def __init__(self, name, ran) -> None:
         super().__init__(name=name)
         self._ran = ran
 
@@ -60,7 +62,7 @@ class _RecordingPrepare(CallOutBackend):
 class _RecordingSubmit(ActuatorBackend):
     """Actuator stand-in that records that it ran and always succeeds."""
 
-    def __init__(self, name, ran):
+    def __init__(self, name, ran) -> None:
         super().__init__(name=name)
         self._ran = ran
 
@@ -69,12 +71,12 @@ class _RecordingSubmit(ActuatorBackend):
         return CallOutAnswer.yes()
 
 
-def _intent_factory(decision):
+def _intent_factory(decision: PublicationIntentDecision) -> FixedAnswerFactory:
     """Return an Evaluator factory that answers *yes* with a fixed intent record."""
     return yes_with({INTENT_DECISION_KEY: decision})
 
 
-def _tick_to_completion(tree):
+def _tick_to_completion(tree: Behaviour) -> Status:
     bt = py_trees.trees.BehaviourTree(root=tree)
     bt.setup()
     for _ in range(10):
@@ -87,7 +89,7 @@ def _tick_to_completion(tree):
 _always_succeed_factory = call_out_yes
 
 
-def _build(decision, ran):
+def _build(decision: PublicationIntentDecision, ran: set[str]) -> Behaviour:
     bundle = PublicationCallOutBundle(
         prioritize_publication_intents_factory=_intent_factory(decision),  # type: ignore[arg-type]
         prepare_exploit_factory=lambda n: _RecordingPrepare(n, ran),  # type: ignore[arg-type]
@@ -103,7 +105,7 @@ def _build(decision, ran):
     return create_publication_tree(case_id=CASE_ID, call_out=bundle)
 
 
-def test_default_intents_publish_fix_and_report_only():
+def test_default_intents_publish_fix_and_report_only() -> None:
     """Default intent record runs the fix + report arms, skips exploit."""
     ran: set[str] = set()
     tree = _build(PublicationIntentDecision(), ran)
@@ -125,7 +127,7 @@ def test_default_intents_publish_fix_and_report_only():
     )
 
 
-def test_all_intended_runs_every_arm():
+def test_all_intended_runs_every_arm() -> None:
     """When all three artifacts are intended, all three arms run."""
     ran: set[str] = set()
     tree = _build(
@@ -152,7 +154,7 @@ def test_all_intended_runs_every_arm():
     )
 
 
-def test_none_intended_is_graceful_success_noop():
+def test_none_intended_is_graceful_success_noop() -> None:
     """When nothing is intended, the tree succeeds and no arm does work."""
     ran: set[str] = set()
     tree = _build(
@@ -165,7 +167,7 @@ def test_none_intended_is_graceful_success_noop():
     assert ran == set()
 
 
-def test_prepare_failure_fails_intended_arm():
+def test_prepare_failure_fails_intended_arm() -> None:
     """A genuine Prepare failure in an intended arm fails the whole tree."""
     ran: set[str] = set()
 

@@ -31,6 +31,7 @@ from types import SimpleNamespace
 
 import py_trees
 import pytest
+from py_trees.behaviour import Behaviour
 from py_trees.common import Status
 
 from test.support.act_clock import ACT_AT
@@ -139,8 +140,12 @@ def _with_store[N: py_trees.behaviour.Behaviour](node: N) -> N:
 _REFUSALS: list[tuple[str, Callable[[], py_trees.behaviour.Behaviour]]] = []
 
 
-def _case(label: str):
-    def register(make: Callable[[], py_trees.behaviour.Behaviour]):
+def _case(
+    label: str,
+) -> Callable[[Callable[[], Behaviour]], Callable[[], Behaviour]]:
+    def register(
+        make: Callable[[], py_trees.behaviour.Behaviour],
+    ) -> Callable[[], Behaviour]:
         _REFUSALS.append((label, make))
         return make
 
@@ -401,8 +406,12 @@ def _warning_lines(
 _FAULTS: list[tuple[str, Callable[[], py_trees.behaviour.Behaviour]]] = []
 
 
-def _fault(label: str):
-    def register(make: Callable[[], py_trees.behaviour.Behaviour]):
+def _fault(
+    label: str,
+) -> Callable[[Callable[[], Behaviour]], Callable[[], Behaviour]]:
+    def register(
+        make: Callable[[], py_trees.behaviour.Behaviour],
+    ) -> Callable[[], Behaviour]:
         _FAULTS.append((label, make))
         return make
 

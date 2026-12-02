@@ -103,6 +103,7 @@ import ast
 import functools
 import pathlib
 from collections.abc import Iterator, Sequence
+from pathlib import Path
 from typing import NamedTuple, TypeGuard
 
 import pytest
@@ -236,12 +237,12 @@ def _violations_in_tree(tree: ast.AST, path: pathlib.Path) -> list:
     found = []
 
     class _V(ast.NodeVisitor):
-        def visit_FunctionDef(self, node: ast.FunctionDef):
+        def visit_FunctionDef(self, node: ast.FunctionDef) -> None:
             for lineno, var in _undefended_in_stmts(node.body):
                 found.append((path, lineno, var))
             self.generic_visit(node)
 
-        def visit_AsyncFunctionDef(self, node: ast.AsyncFunctionDef):
+        def visit_AsyncFunctionDef(self, node: ast.AsyncFunctionDef) -> None:
             for lineno, var in _undefended_in_stmts(node.body):
                 found.append((path, lineno, var))
             self.generic_visit(node)
@@ -1109,7 +1110,7 @@ def _parse_function_body(src: str) -> list:
 # ---------------------------------------------------------------------------
 
 
-def test_load_names_does_not_cross_nested_functiondef():
+def test_load_names_does_not_cross_nested_functiondef() -> None:
     """_load_names must not collect names from nested FunctionDef bodies.
 
     A variable assigned only in a nested function is a distinct binding;
@@ -1132,7 +1133,7 @@ def outer():
     assert "other" in names
 
 
-def test_load_names_does_not_cross_nested_asyncfunctiondef():
+def test_load_names_does_not_cross_nested_asyncfunctiondef() -> None:
     """_load_names must not collect names from nested AsyncFunctionDef bodies (#2386)."""
     stmts = _parse_function_body("""
 def outer():
@@ -1147,7 +1148,7 @@ def outer():
     assert "x" in names
 
 
-def test_load_names_does_not_cross_nested_classdef():
+def test_load_names_does_not_cross_nested_classdef() -> None:
     """_load_names must not collect names from nested ClassDef bodies (#2386)."""
     stmts = _parse_function_body("""
 def outer():
@@ -1161,7 +1162,9 @@ def outer():
     assert "y" in names
 
 
-def test_undefended_no_false_positive_nested_def_same_name(tmp_path):
+def test_undefended_no_false_positive_nested_def_same_name(
+    tmp_path: Path,
+) -> None:
     """Nested function with same-named local must not produce false positive (#2386).
 
     'report' is assigned in the demo_step block and also in a nested function's
@@ -1183,7 +1186,9 @@ def outer():
     assert found == [], f"False positive for nested-def same-name: {found}"
 
 
-def test_undefended_no_false_positive_optional_vars_also_in_body(tmp_path):
+def test_undefended_no_false_positive_optional_vars_also_in_body(
+    tmp_path: Path,
+) -> None:
     """as-binding plus body re-assignment must not produce false positive (#2387).
 
     'ctx' is bound by demo_step.__enter__ AND reassigned in the block body.
@@ -1204,7 +1209,9 @@ def example():
     )
 
 
-def test_undefended_still_catches_real_undefended_after_fixes(tmp_path):
+def test_undefended_still_catches_real_undefended_after_fixes(
+    tmp_path: Path,
+) -> None:
     """After both fixes, genuine undefended variables must still be flagged."""
     src = """\
 def bad():
@@ -1221,7 +1228,7 @@ def bad():
     )
 
 
-def test_no_undefended_demo_step_vars():
+def test_no_undefended_demo_step_vars() -> None:
     """No demo_step/demo_check/demo_gate block may leave a variable unbound (#2308).
 
     Every variable whose first assignment lives inside a ``demo_step``,
@@ -1247,7 +1254,7 @@ def test_no_undefended_demo_step_vars():
 # ---------------------------------------------------------------------------
 
 
-def test_sentinel_passed_to_a_later_call_is_a_leak():
+def test_sentinel_passed_to_a_later_call_is_a_leak() -> None:
     """The #3038 shape: a sentinel posted by a later step (#3038)."""
     src = """\
 def example():
@@ -1261,7 +1268,7 @@ def example():
     assert _sentinel_leaks(src) == [("offer", 7)]
 
 
-def test_sentinel_attribute_read_after_the_block_is_a_leak():
+def test_sentinel_attribute_read_after_the_block_is_a_leak() -> None:
     """An attribute read of the sentinel raises on ``None``."""
     src = """\
 def example():
@@ -1274,7 +1281,7 @@ def example():
     assert _sentinel_leaks(src) == [("case", 6)]
 
 
-def test_sentinel_written_in_a_nested_block_is_a_leak():
+def test_sentinel_written_in_a_nested_block_is_a_leak() -> None:
     """A sentinel assigned inside a nested ``demo_check`` is still unwritten.
 
     The enclosing block can raise before the nested one runs, so the shallow
@@ -1293,7 +1300,7 @@ def example():
     assert _sentinel_leaks(src) == [("report", 8)]
 
 
-def test_chained_none_preinit_reports_each_name():
+def test_chained_none_preinit_reports_each_name() -> None:
     """``a = b = None`` pre-initialises both names."""
     src = """\
 def example():
@@ -1307,7 +1314,7 @@ def example():
     assert _sentinel_leaks(src) == [("offer", 6), ("report", 7)]
 
 
-def test_annotated_none_preinit_is_a_sentinel():
+def test_annotated_none_preinit_is_a_sentinel() -> None:
     """``x: T | None = None`` is the same sentinel as ``x = None``."""
     src = """\
 def example():
@@ -1320,7 +1327,7 @@ def example():
     assert _sentinel_leaks(src) == [("invite_id", 6)]
 
 
-def test_is_none_guard_before_the_read_defends_it():
+def test_is_none_guard_before_the_read_defends_it() -> None:
     """The ``Optional[T]`` contract: an ``is None`` guard makes the read safe."""
     src = """\
 def example():
@@ -1336,7 +1343,7 @@ def example():
     assert _sentinel_leaks(src) == []
 
 
-def test_is_not_none_test_around_the_read_defends_it():
+def test_is_not_none_test_around_the_read_defends_it() -> None:
     src = """\
 def example():
     offer = None
@@ -1349,7 +1356,7 @@ def example():
     assert _sentinel_leaks(src) == []
 
 
-def test_truthiness_test_around_the_read_defends_it():
+def test_truthiness_test_around_the_read_defends_it() -> None:
     src = """\
 def example():
     offer = None
@@ -1362,7 +1369,7 @@ def example():
     assert _sentinel_leaks(src) == []
 
 
-def test_assert_before_the_read_defends_it():
+def test_assert_before_the_read_defends_it() -> None:
     src = """\
 def example():
     offer = None
@@ -1376,7 +1383,7 @@ def example():
     assert _sentinel_leaks(src) == []
 
 
-def test_nested_reader_is_the_preferred_fix_and_is_not_a_leak():
+def test_nested_reader_is_the_preferred_fix_and_is_not_a_leak() -> None:
     """The nested-block model (ADR-0058) leaves nothing to read after."""
     src = """\
 def example():
@@ -1390,7 +1397,7 @@ def example():
     assert _sentinel_sites(src) == []
 
 
-def test_rebinding_after_the_block_ends_the_sentinel():
+def test_rebinding_after_the_block_ends_the_sentinel() -> None:
     """A name reassigned outside the block no longer holds the sentinel."""
     src = """\
 def example():
@@ -1404,7 +1411,7 @@ def example():
     assert _sentinel_leaks(src) == []
 
 
-def test_read_in_a_nested_function_is_a_separate_scope():
+def test_read_in_a_nested_function_is_a_separate_scope() -> None:
     """A nested ``def`` binds its own name, so it is not this scope's read."""
     src = """\
 def outer():
@@ -1418,7 +1425,7 @@ def outer():
     assert _sentinel_leaks(src) == []
 
 
-def test_empty_string_preinit_is_a_sentinel():
+def test_empty_string_preinit_is_a_sentinel() -> None:
     """``invite_id = ""`` is the same defect as ``invite_id = None`` (#3038).
 
     An id or activity reference is never legitimately the empty string, so the
@@ -1436,7 +1443,7 @@ def example():
     assert _sentinel_leaks(src) == [("invite_id", 7)]
 
 
-def test_empty_string_comparison_guard_defends_the_read():
+def test_empty_string_comparison_guard_defends_the_read() -> None:
     src = """\
 def example():
     invite_id = ""
@@ -1450,7 +1457,7 @@ def example():
     assert _sentinel_leaks(src) == []
 
 
-def test_preinit_to_zero_or_an_empty_collection_is_not_a_sentinel():
+def test_preinit_to_zero_or_an_empty_collection_is_not_a_sentinel() -> None:
     """Only ``None`` and ``""`` are placeholders.
 
     A count of zero and an empty accumulator are values a later step may
@@ -1468,7 +1475,7 @@ def example():
         assert _sentinel_sites(src) == [], preinit
 
 
-def test_loop_variable_rebound_by_a_later_for_is_not_a_leak():
+def test_loop_variable_rebound_by_a_later_for_is_not_a_leak() -> None:
     """A loop body runs after the loop variable is rebound.
 
     ``label = client = None`` before a block that loops over the same names is
@@ -1496,7 +1503,7 @@ def example():
         pytest.param("sorted(targets)", id="inside-a-call"),
     ],
 )
-def test_read_in_the_iterable_of_a_later_for_is_a_leak(iterable: str):
+def test_read_in_the_iterable_of_a_later_for_is_a_leak(iterable: str) -> None:
     """The iterable *is* evaluated before the loop variable is rebound.
 
     Both forms must count.  A bare name is reached only by the ``For.iter``
@@ -1515,7 +1522,7 @@ def example():
     assert _sentinel_leaks(src) == [("targets", 6)]
 
 
-def test_sentinel_inside_a_nested_statement_block_is_found():
+def test_sentinel_inside_a_nested_statement_block_is_found() -> None:
     """A site inside an ``if`` or ``for`` body is scanned too."""
     src = """\
 def example(flag):
@@ -1529,7 +1536,7 @@ def example(flag):
     assert _sentinel_leaks(src) == [("offer", 7)]
 
 
-def test_unguarded_block_is_not_the_sentinel_check_business():
+def test_unguarded_block_is_not_the_sentinel_check_business() -> None:
     """A ``with`` that is not a demo context manager gates nothing."""
     src = """\
 def example():
@@ -1542,7 +1549,7 @@ def example():
     assert _sentinel_sites(src) == []
 
 
-def test_guarded_site_is_still_a_subject():
+def test_guarded_site_is_still_a_subject() -> None:
     """A defended sentinel is recorded, so the subject arm can count it."""
     src = """\
 def example():
@@ -1556,7 +1563,7 @@ def example():
     assert _sentinel_sites(src) == [SentinelSite(2, "offer", 3, None)]
 
 
-def test_sentinel_in_a_trigger_body_dict_is_a_leak():
+def test_sentinel_in_a_trigger_body_dict_is_a_leak() -> None:
     """#3038's own shape: the placeholder inside the posted body.
 
     ``post_to_trigger(..., body={"invite_id": invite_id})`` is the line the
@@ -1573,7 +1580,7 @@ def example():
     assert _sentinel_leaks(src) == [("invite_id", 6)]
 
 
-def test_sentinel_in_an_fstring_argument_is_a_leak():
+def test_sentinel_in_an_fstring_argument_is_a_leak() -> None:
     src = """\
 def example():
     case_id = None
@@ -1585,7 +1592,7 @@ def example():
     assert _sentinel_leaks(src) == [("case_id", 6)]
 
 
-def test_sentinel_in_a_list_argument_is_a_leak():
+def test_sentinel_in_a_list_argument_is_a_leak() -> None:
     src = """\
 def example():
     offer = None
@@ -1597,7 +1604,7 @@ def example():
     assert _sentinel_leaks(src) == [("offer", 6)]
 
 
-def test_sentinel_subscripted_after_the_block_is_a_leak():
+def test_sentinel_subscripted_after_the_block_is_a_leak() -> None:
     """``offer["id"]`` raises ``TypeError`` on ``None`` just as an attribute
     read does."""
     src = """\
@@ -1611,7 +1618,7 @@ def example():
     assert _sentinel_leaks(src) == [("offer", 6)]
 
 
-def test_bare_return_of_the_sentinel_is_not_a_leak():
+def test_bare_return_of_the_sentinel_is_not_a_leak() -> None:
     """Returning the sentinel is the ``Optional[T]`` contract, not a read.
 
     The caller carries the guard, as ``invite_and_await_delivery`` in
@@ -1628,7 +1635,7 @@ def example():
     assert _sentinel_leaks(src) == []
 
 
-def test_name_inside_a_nested_call_counts_for_that_call():
+def test_name_inside_a_nested_call_counts_for_that_call() -> None:
     """A name in an inner call is that call's argument, and still a read.
 
     The outer call is split across lines so the two ``ast.Call`` nodes have
@@ -1650,7 +1657,7 @@ def example():
     assert _sentinel_leaks(src) == [("offer", 8)]
 
 
-def test_producer_nested_in_an_if_with_an_outer_read_is_a_leak():
+def test_producer_nested_in_an_if_with_an_outer_read_is_a_leak() -> None:
     """A producing block one level in still feeds the read after it.
 
     The pre-initialisation is tracked into the nested block and the
@@ -1691,7 +1698,7 @@ def _try_with_producer_in(arm: str) -> str:
 
 
 @pytest.mark.parametrize("arm", ["try", "except", "else", "finally"])
-def test_producer_nested_in_try_except_else_finally_is_found(arm: str):
+def test_producer_nested_in_try_except_else_finally_is_found(arm: str) -> None:
     """Each of the four arms is its own statement list in ``_nested_blocks``.
 
     Parametrised because a producer in ``try`` alone leaves the other three
@@ -1711,7 +1718,7 @@ def test_producer_nested_in_try_except_else_finally_is_found(arm: str):
     assert [name for name, _ in leaks] == ["offer"], (arm, src)
 
 
-def test_producer_nested_in_a_match_case_is_found():
+def test_producer_nested_in_a_match_case_is_found() -> None:
     src = """\
 def example(kind):
     offer = None
@@ -1725,7 +1732,7 @@ def example(kind):
     assert _sentinel_leaks(src) == [("offer", 8)]
 
 
-def test_producer_nested_in_a_while_orelse_arm_is_found():
+def test_producer_nested_in_a_while_orelse_arm_is_found() -> None:
     src = """\
 def example(pending):
     offer = None
@@ -1740,7 +1747,7 @@ def example(pending):
     assert _sentinel_leaks(src) == [("offer", 9)]
 
 
-def test_sentinel_declared_inside_a_guarded_block_is_its_own_subject():
+def test_sentinel_declared_inside_a_guarded_block_is_its_own_subject() -> None:
     src = """\
 def example():
     with demo_step("Step 1: open"):
@@ -1753,7 +1760,7 @@ def example():
     assert _sentinel_leaks(src) == [("offer", 7)]
 
 
-def test_while_guard_defends_the_read():
+def test_while_guard_defends_the_read() -> None:
     src = """\
 def example():
     offer = None
@@ -1766,7 +1773,7 @@ def example():
     assert _sentinel_leaks(src) == []
 
 
-def test_conditional_expression_guard_defends_the_read():
+def test_conditional_expression_guard_defends_the_read() -> None:
     src = """\
 def example():
     offer = None
@@ -1778,7 +1785,7 @@ def example():
     assert _sentinel_leaks(src) == []
 
 
-def test_comprehension_guard_defends_the_read():
+def test_comprehension_guard_defends_the_read() -> None:
     src = """\
 def example(cases):
     offer = None
@@ -1790,7 +1797,7 @@ def example(cases):
     assert _sentinel_leaks(src) == []
 
 
-def test_boolean_operator_truthiness_guard_defends_the_read():
+def test_boolean_operator_truthiness_guard_defends_the_read() -> None:
     src = """\
 def example(flag):
     offer = None
@@ -1803,7 +1810,7 @@ def example(flag):
     assert _sentinel_leaks(src) == []
 
 
-def test_augmented_assignment_ends_the_sentinel():
+def test_augmented_assignment_ends_the_sentinel() -> None:
     src = """\
 def example(extra):
     note = ""
@@ -1816,7 +1823,7 @@ def example(extra):
     assert _sentinel_leaks(src) == []
 
 
-def test_with_as_binding_after_the_block_ends_the_sentinel():
+def test_with_as_binding_after_the_block_ends_the_sentinel() -> None:
     src = """\
 def example():
     handle = None
@@ -1829,7 +1836,7 @@ def example():
     assert _sentinel_leaks(src) == []
 
 
-def test_a_guard_defends_reads_it_does_not_enclose():
+def test_a_guard_defends_reads_it_does_not_enclose() -> None:
     """The first guard in source order defends every read after it.
 
     Deliberate leniency: the ``if x is None: raise`` early-exit shape puts the
@@ -1861,7 +1868,7 @@ def example():
         pytest.param("offer or flag", True, id="or-chain-reversed"),
     ],
 )
-def test_comparison_and_boolean_guard_forms(test: str, leaks: bool):
+def test_comparison_and_boolean_guard_forms(test: str, leaks: bool) -> None:
     """Only a test that is false for the placeholder defends the read.
 
     ``offer == "ok"`` proves the name is neither ``None`` nor ``""``, so it is
@@ -1893,7 +1900,7 @@ def example(flag):
         pytest.param("total = sum(i for i in offer)", id="genexp-iterable"),
     ],
 )
-def test_iterating_or_calling_the_sentinel_is_a_read(read: str):
+def test_iterating_or_calling_the_sentinel_is_a_read(read: str) -> None:
     """Iterating or calling a placeholder raises just as posting it does.
 
     The outermost iterable of a comprehension runs in the enclosing scope and
@@ -1911,7 +1918,7 @@ def example():
     assert [name for name, _ in _sentinel_leaks(src)] == ["offer"]
 
 
-def test_comprehension_rebinding_the_name_is_its_own_scope():
+def test_comprehension_rebinding_the_name_is_its_own_scope() -> None:
     """A comprehension target is comprehension-local, not the sentinel.
 
     ``[use(offer) for offer in items]`` reads the comprehension's own
@@ -1928,7 +1935,7 @@ def example(items):
     assert _sentinel_leaks(src) == []
 
 
-def test_walrus_rebinding_ends_the_sentinel():
+def test_walrus_rebinding_ends_the_sentinel() -> None:
     """``:=`` binds the name to a real value, so later reads are not leaks."""
     src = """\
 def example():
@@ -1942,7 +1949,7 @@ def example():
     assert _sentinel_leaks(src) == []
 
 
-def test_lambda_parameter_shadowing_the_name_is_its_own_scope():
+def test_lambda_parameter_shadowing_the_name_is_its_own_scope() -> None:
     """A ``lambda`` parameter is lambda-local, not the sentinel."""
     src = """\
 def example():
@@ -1956,7 +1963,7 @@ def example():
     assert _sentinel_leaks(src) == []
 
 
-def test_two_blocks_writing_one_sentinel_are_told_apart():
+def test_two_blocks_writing_one_sentinel_are_told_apart() -> None:
     """Each guarded block gets its own record, keyed on its own line.
 
     ``vultron/demo/helpers/seeding/reset.py`` pre-initialises two loop
@@ -1983,7 +1990,7 @@ def example():
 # ---------------------------------------------------------------------------
 
 
-def test_read_inside_the_producer_after_a_nested_block_is_a_leak():
+def test_read_inside_the_producer_after_a_nested_block_is_a_leak() -> None:
     """The nested-block fix's own shape must stay covered (#5904 gap 1).
 
     The inner ``demo_check`` swallows its failure, so the rest of the outer
@@ -2000,7 +2007,7 @@ def example():
     assert _sentinel_leaks(src) == [("offer", 6)]
 
 
-def test_read_inside_and_after_the_producer_reports_the_first_one():
+def test_read_inside_and_after_the_producer_reports_the_first_one() -> None:
     """With a read both inside the outer block and after it, the earlier
     line is the one reported, once (#5904 gap 1)."""
     src = """\
@@ -2016,7 +2023,7 @@ def example():
     assert _sentinel_leaks(src) == [("offer", 6)]
 
 
-def test_inner_block_owns_the_record_for_a_name_only_it_writes():
+def test_inner_block_owns_the_record_for_a_name_only_it_writes() -> None:
     """One record per producing block: the outer block writes nothing itself
     for that name, so it adds none (#5904 gap 1)."""
     src = """\
@@ -2029,7 +2036,7 @@ def example():
     assert _sentinel_sites(src) == [SentinelSite(2, "offer", 4, None)]
 
 
-def test_outer_block_writing_the_name_itself_keeps_its_record():
+def test_outer_block_writing_the_name_itself_keeps_its_record() -> None:
     """A rebinding in the outer body can raise too, so the outer block is a
     producer of its own beside the inner one."""
     src = """\
@@ -2079,7 +2086,9 @@ def example():
         ),
     ],
 )
-def test_a_guard_or_rebinding_in_a_branch_does_not_end_the_scan(branch: str):
+def test_a_guard_or_rebinding_in_a_branch_does_not_end_the_scan(
+    branch: str,
+) -> None:
     """A branch that may not run cannot decide for the reads after it
     (#5904 gap 2)."""
     src = f"""\
@@ -2096,7 +2105,7 @@ def example(flag, pending):
     assert first == [SentinelSite(2, "offer", 3, read)], src
 
 
-def test_a_read_inside_a_branch_is_still_a_leak():
+def test_a_read_inside_a_branch_is_still_a_leak() -> None:
     """The branch may run, so its read counts even though its guard does not
     reach past it."""
     src = """\
@@ -2111,7 +2120,7 @@ def example(flag):
     assert _sentinel_leaks(src) == [("offer", 7)]
 
 
-def test_a_rebinding_in_finally_ends_the_sentinel():
+def test_a_rebinding_in_finally_ends_the_sentinel() -> None:
     """``finally`` always runs, so its rebinding decides like a statement's."""
     src = """\
 def example():
@@ -2129,7 +2138,7 @@ def example():
 
 
 @pytest.mark.parametrize("arm", ["try", "except", "else"])
-def test_read_in_a_sibling_finally_is_a_leak(arm: str):
+def test_read_in_a_sibling_finally_is_a_leak(arm: str) -> None:
     """``finally`` runs after every other arm (#5904 gap 3)."""
     src = (
         "def example():\n    offer = None\n"
@@ -2140,7 +2149,7 @@ def test_read_in_a_sibling_finally_is_a_leak(arm: str):
     assert _sentinel_leaks(src) == [("offer", line)], src
 
 
-def test_read_in_try_else_after_a_producer_in_try_is_a_leak():
+def test_read_in_try_else_after_a_producer_in_try_is_a_leak() -> None:
     """The block swallows its failure, so the ``try`` completes and ``else``
     runs with the placeholder."""
     src = """\
@@ -2158,7 +2167,9 @@ def example():
 
 
 @pytest.mark.parametrize("loop", ["for item in items:", "while items:"])
-def test_read_earlier_in_a_loop_body_than_the_producer_is_a_leak(loop: str):
+def test_read_earlier_in_a_loop_body_than_the_producer_is_a_leak(
+    loop: str,
+) -> None:
     """The next iteration reads what this one's block left (#5904 gap 4)."""
     src = f"""\
 def example(items):
@@ -2171,7 +2182,7 @@ def example(items):
     assert _sentinel_leaks(src) == [("offer", 4)]
 
 
-def test_loop_target_is_not_a_sentinel_inside_the_loop_body():
+def test_loop_target_is_not_a_sentinel_inside_the_loop_body() -> None:
     """The ``for`` rebinds its target before every iteration, so a block in
     the body writing it holds no placeholder."""
     src = """\
@@ -2197,7 +2208,7 @@ def example(items):
         ),
     ],
 )
-def test_async_for_and_async_with_are_producers(producer: str):
+def test_async_for_and_async_with_are_producers(producer: str) -> None:
     """``async for`` and ``async with`` bind like their sync forms
     (#5904 gap 5)."""
     src = f"""\
@@ -2223,7 +2234,9 @@ async def example():
         ),
     ],
 )
-def test_unbound_check_sees_async_producers(tmp_path, producer: str):
+def test_unbound_check_sees_async_producers(
+    tmp_path: Path, producer: str
+) -> None:
     """The unbound check shares :func:`_assigned_shallow`, so the async forms
     are producers there too (#5904 gap 5)."""
     src = f"""\
@@ -2237,7 +2250,7 @@ async def example():
     assert [v for _, _, v in _violations_in_file(path)] == ["result"]
 
 
-def test_as_binding_of_a_guarded_block_ends_the_sentinel():
+def test_as_binding_of_a_guarded_block_ends_the_sentinel() -> None:
     """``__enter__`` binds the name before the body runs (#5904 gap 6)."""
     src = """\
 def example():
@@ -2253,7 +2266,7 @@ def example():
     assert _sentinel_sites(src) == []
 
 
-def test_preinit_in_a_nested_statement_list_is_tracked_outside_it():
+def test_preinit_in_a_nested_statement_list_is_tracked_outside_it() -> None:
     """A placeholder written inside an ``if`` still holds after it
     (#5904 gap 7)."""
     src = """\
@@ -2268,7 +2281,7 @@ def example(flag):
     assert _sentinel_leaks(src) == [("offer", 7)]
 
 
-def test_rebinding_later_in_the_branch_drops_its_preinit():
+def test_rebinding_later_in_the_branch_drops_its_preinit() -> None:
     """The branch's own last binding is what leaves it."""
     src = """\
 def example(flag):
@@ -2335,7 +2348,7 @@ def example(flag):
         ),
     ],
 )
-def test_every_arm_deciding_the_name_ends_the_sentinel(arms: str):
+def test_every_arm_deciding_the_name_ends_the_sentinel(arms: str) -> None:
     """A statement whose every path rebinds or guards the name decides it,
     as one statement-level rebinding would; an arm that raises or returns
     reaches nothing after the statement, so it need not decide it."""
@@ -2379,7 +2392,9 @@ def example(flag, other):
         ),
     ],
 )
-def test_arms_that_can_all_be_skipped_do_not_end_the_sentinel(arms: str):
+def test_arms_that_can_all_be_skipped_do_not_end_the_sentinel(
+    arms: str,
+) -> None:
     src = f"""\
 def example(flag, other):
     offer = None
@@ -2455,7 +2470,7 @@ def example(flag, other):
 )
 def test_the_arm_a_guard_proves_placeholder_is_undefended(
     statement: str, leaks: bool
-):
+) -> None:
     """``if x:`` leaves *x* falsy — maybe the placeholder — in its ``else``,
     and ``if x is None:`` leaves it so in its body."""
     src = f"""\
@@ -2469,7 +2484,7 @@ def example(flag):
     assert bool(_sentinel_leaks(src)) is leaks, src
 
 
-def test_a_match_case_guard_defends_its_own_body():
+def test_a_match_case_guard_defends_its_own_body() -> None:
     src = """\
 def example(kind):
     offer = None
@@ -2525,7 +2540,7 @@ def example(kind):
 )
 def test_a_loop_decides_the_name_only_if_every_exit_does(
     loop: str, leaks: bool
-):
+) -> None:
     """A loop is left through a ``break`` or by running out into its
     ``else`` arm; ``while True:`` never runs out.  Only when every one of
     those exits rebinds or guards the name does the loop decide it."""
@@ -2560,7 +2575,7 @@ def example(flag, items):
 )
 def test_read_the_producers_failure_reaches_later_in_the_statement(
     shape: str,
-):
+) -> None:
     """A ``while`` test runs again after its body, and a failure later in a
     ``try`` body hands the placeholder to a handler."""
     src = f"""\
@@ -2571,7 +2586,7 @@ def example():
     assert [name for name, _ in _sentinel_leaks(src)] == ["offer"], src
 
 
-def test_else_and_a_handler_are_alternatives_after_a_try_body():
+def test_else_and_a_handler_are_alternatives_after_a_try_body() -> None:
     """After a producer in a ``try`` body, ``else`` and each handler are
     alternative paths: a handler's rebinding does not defend ``else``."""
     src = """\
@@ -2612,7 +2627,7 @@ def example():
         ),
     ],
 )
-def test_except_and_capture_bindings_are_rebindings(binding: str):
+def test_except_and_capture_bindings_are_rebindings(binding: str) -> None:
     """``except E as x`` and a capture pattern bind *x* before the arm runs."""
     src = f"""\
 def example(kind):
@@ -2626,7 +2641,7 @@ def example(kind):
 
 
 @pytest.mark.spec("EDF-06-005")
-def test_no_placeholder_sentinel_read_after_demo_block():
+def test_no_placeholder_sentinel_read_after_demo_block() -> None:
     """No demo block may hand a placeholder sentinel to a later read (#3038).
 
     Nest the dependent steps inside the block that produces the value
@@ -2649,7 +2664,7 @@ def test_no_placeholder_sentinel_read_after_demo_block():
     )
 
 
-def test_both_checks_have_subjects_to_examine():
+def test_both_checks_have_subjects_to_examine() -> None:
     """A scan that examined nothing would pass however broken it was (#5535).
 
     Both checks share one corpus query, so one guard covers both: an empty

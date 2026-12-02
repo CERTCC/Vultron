@@ -22,11 +22,13 @@ that Offer.
 import json
 import logging
 import time
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
-from typing import Any, cast
+from typing import Any, Never, cast
 from unittest.mock import ANY, MagicMock
 
 import pytest
+from py_trees.behaviour import Behaviour
 
 from test.core.use_cases.received._archived_redelivery import (
     archived_redelivery_as,
@@ -52,6 +54,7 @@ from test.support.transferee import (
     TransfereeStanding,
     make_inactive,
 )
+from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.adapters.driven.sync_activity_adapter import SyncActivityAdapter
 from vultron.adapters.driven.trigger_activity_adapter import (
     TriggerActivityAdapter,
@@ -63,7 +66,11 @@ from vultron.core.models.case_ledger_entry import CaseLedgerEntry
 from vultron.core.models.events.actor import (
     OfferCaseOwnershipTransferReceivedEvent,
 )
-from vultron.core.models.use_case_result import HandlerDisposition
+from vultron.core.models.protocols import PersistableModel
+from vultron.core.models.use_case_result import (
+    HandlerDisposition,
+    HandlerResult,
+)
 from vultron.core.participants.ownership_offer import ownership_offer_id
 from vultron.core.services.received_activity import sealed_body_of
 from vultron.core.use_cases.received.actor.ownership import (
@@ -79,6 +86,12 @@ from vultron.wire.as2.factories import (
     reject_case_ownership_transfer_activity,
     undo_case_ownership_transfer_activity,
 )
+from vultron.wire.as2.vocab.base.objects.activities.transitive import (
+    as_Accept,
+    as_Offer,
+    as_Reject,
+    as_Undo,
+)
 from vultron.wire.as2.vocab.base.objects.actors import as_Service
 from vultron.wire.as2.vocab.objects.vulnerability_case import (
     as_VulnerabilityCase,
@@ -90,7 +103,9 @@ class TestOwnershipTransferUseCases:
 
     @pytest.mark.spec("DL-06-006")
     @pytest.mark.spec("CLP-10-017")
-    def test_offer_case_ownership_transfer_persists_offer(self, make_payload):
+    def test_offer_case_ownership_transfer_persists_offer(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """The transferee keeps the CASE_MANAGER's Offer as received.
 
         The store holds no ingress row: the Offer is held only as intake
@@ -133,8 +148,10 @@ class TestOwnershipTransferUseCases:
         assert again.disposition == HandlerDisposition.SKIPPED
 
     def test_offer_ownership_unresolvable_receiver_writes_nothing(
-        self, make_payload, anonymous_store
-    ):
+        self,
+        make_payload: Callable[..., Any],
+        anonymous_store: Callable[[SqliteDataLayer], SqliteDataLayer],
+    ) -> None:
         """No receiver → the Offer is not persisted (#2667).
 
         The Offer used to be stored before ``resolve_receiving_actor_id`` ran,
@@ -177,8 +194,8 @@ class TestOwnershipTransferUseCases:
     @pytest.mark.spec("CM-21-011")
     @pytest.mark.spec("CM-21-024")
     def test_accept_case_ownership_transfer_updates_attributed_to(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """The transferee of a recorded Offer accepts it; the CASE_MANAGER
         moves ownership to the transferee (CM-21-002) and ledgers the Accept
         (CM-21-007, ADR-0053)."""
@@ -200,8 +217,8 @@ class TestOwnershipTransferUseCases:
 
     @pytest.mark.spec("HP-01-003")
     def test_accept_ownership_transfer_for_unknown_case_writes_nothing(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """An Accept(ownership) for a case this actor does not hold changes
         no ownership: the receiver has no case to check the sender's standing
         against, so it refuses and writes no case state (HP-01-006,
@@ -250,8 +267,8 @@ class TestOwnershipTransferUseCases:
     @pytest.mark.spec("HP-01-003")
     @pytest.mark.spec("CLP-10-018")
     def test_accept_ownership_transfer_without_case_is_refused(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """Intake archives it; nothing else runs (CLP-10-018)."""
         dl, _, _ = _ownership_offer_harness(
             make_payload, "https://example.org/cases/case_ot_accept_nocase"
@@ -285,8 +302,8 @@ class TestOwnershipTransferUseCases:
     @pytest.mark.spec("CM-21-028")
     @pytest.mark.spec("CM-24-020")
     def test_proposal_makes_one_offer_minted_by_the_case_manager(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """One Offer leaves the CASE_MANAGER, under an id it derived, with
         ``actor`` itself, ``attributedTo`` the owner and ``inReplyTo`` the
         proposal (ADR-0148, ADR-0199)."""
@@ -332,7 +349,9 @@ class TestOwnershipTransferUseCases:
     @pytest.mark.spec("CM-21-005")
     @pytest.mark.spec("SYNC-09-002")
     @pytest.mark.spec("CM-21-029")
-    def test_the_offer_entry_snapshot_is_the_emitted_offer(self, make_payload):
+    def test_the_offer_entry_snapshot_is_the_emitted_offer(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """The ledgered Offer is the one sent, recorded once it was queued."""
         case_id = "https://example.org/cases/case_ot_snapshot"
         dl, deliver, _ = _ownership_offer_harness(make_payload, case_id)
@@ -370,8 +389,8 @@ class TestOwnershipTransferUseCases:
     @pytest.mark.spec("CM-21-005")
     @pytest.mark.spec("CM-21-027")
     def test_the_owners_offer_id_actor_and_to_are_not_copied(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """The CASE_MANAGER validates the Owner's Offer and copies none of the
         sender's own fields: the Offer it makes has its own derived id, its
         own ``actor`` and the transferee as ``to`` (CM-21-027, ADR-0199)."""
@@ -421,8 +440,8 @@ class TestOwnershipTransferUseCases:
     )
     @pytest.mark.spec("CM-21-026")
     def test_an_owners_offer_naming_a_transferee_it_cannot_take_is_refused(
-        self, make_payload, label, reason
-    ):
+        self, make_payload: Callable[..., Any], label: str, reason: str
+    ) -> None:
         """The Owner's Offer must name an actor the CASE_MANAGER can address;
         otherwise it is refused, nothing is ledgered and no Offer is made.
         The refusal notice is pinned by
@@ -456,8 +475,8 @@ class TestOwnershipTransferUseCases:
         trigger_activity.offer_case_ownership_transfer.assert_not_called()
 
     def test_the_offer_is_made_in_the_bt_not_in_execute(
-        self, make_payload, monkeypatch
-    ):
+        self, make_payload: Callable[..., Any], monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         """``execute()`` builds exactly one tree, and the Offer is made by
         ``MakeOwnershipTransferOfferNode`` inside it (CLP-10-005)."""
         from vultron.core.use_cases.received.actor import ownership
@@ -473,7 +492,7 @@ class TestOwnershipTransferUseCases:
         calls: list[dict] = []
         real_factory = ownership.create_propose_ownership_transfer_tree
 
-        def _spy(**kwargs):
+        def _spy(**kwargs: Any) -> Behaviour:
             calls.append(kwargs)
             return real_factory(**kwargs)
 
@@ -511,8 +530,8 @@ class TestOwnershipTransferUseCases:
     @pytest.mark.spec("HP-01-006")
     @pytest.mark.spec("CM-21-044")
     def test_an_offer_of_the_case_from_the_case_manager_itself_is_refused(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """At the CASE_MANAGER the Owner's Offer is the proposal, and its
         sender guard admits the Case Owner alone: the CASE_MANAGER's own
         ``Offer(VulnerabilityCase)`` reaching it is refused, nothing is
@@ -552,8 +571,8 @@ class TestOwnershipTransferUseCases:
 
     @pytest.mark.spec("CM-24-002")
     def test_attributed_to_on_the_proposal_is_not_the_offerer(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """The owner that sends the proposal is the one the Offer speaks for;
         an ``attributedTo`` it writes on the proposal is a claim nothing
         checks (CLP-07-003), so the Offer is attributed to the sender."""
@@ -575,7 +594,9 @@ class TestOwnershipTransferUseCases:
         assert kwargs["attributed_to"] == _VENDOR_ID
         assert offer.attributed_to == _VENDOR_ID
 
-    def test_a_missing_trigger_port_is_an_internal_error(self, make_payload):
+    def test_a_missing_trigger_port_is_an_internal_error(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """The CASE_MANAGER cannot make the Offer without its factory: that is
         a wiring fault, never a refusal of the owner, and no Offer is sent."""
         case_id = "https://example.org/cases/case_ot_no_port"
@@ -597,8 +618,8 @@ class TestOwnershipTransferUseCases:
 
     @pytest.mark.spec("CLP-07-015")
     def test_an_offer_whose_commit_fails_is_not_sent(
-        self, make_payload, monkeypatch
-    ):
+        self, make_payload: Callable[..., Any], monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         """The Offer is built, queued and committed in one transaction, so a
         failed commit leaves no Offer in the outbox for a ledger that does
         not record it (ADR-0146)."""
@@ -610,7 +631,7 @@ class TestOwnershipTransferUseCases:
         )
         proposal_id = "https://example.org/activities/proposal_commit_fails"
 
-        def _refuse(**_kwargs):
+        def _refuse(**_kwargs: object) -> Never:
             raise RuntimeError("ledger refused the commit")
 
         monkeypatch.setattr(
@@ -635,8 +656,8 @@ class TestOwnershipTransferUseCases:
         assert "offer_case_ownership_transfer" not in _semantic_types(dl)
 
     def test_proposal_uses_store_owner_when_no_receiving_actor(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """When receiving_actor_id is absent the store owner processes the
         proposal (CLP-10-005): it is archived, never stored under its id."""
         case_id = "https://example.org/cases/case_ot_nostamp"
@@ -661,8 +682,10 @@ class TestOwnershipTransferUseCases:
         assert_held_only_as_received(dl, proposal.id_)
 
     def test_proposal_unresolvable_receiver_writes_nothing(
-        self, make_payload, anonymous_store
-    ):
+        self,
+        make_payload: Callable[..., Any],
+        anonymous_store: Callable[[SqliteDataLayer], SqliteDataLayer],
+    ) -> None:
         """No receiver → the proposal is not persisted (#2667)."""
         from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
         from vultron.errors import VultronValidationError
@@ -695,8 +718,8 @@ class TestOwnershipTransferUseCases:
         assert inner.get(proposal.type_.value, proposal.id_) is None
 
     def test_accept_case_ownership_transfer_uses_store_owner_when_no_receiving_actor(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """When receiving_actor_id is absent the store owner runs the accept BT.
 
         Absent-stamp path (CLP-10-005): resolve_receiving_actor_id falls back
@@ -737,7 +760,9 @@ class TestOwnershipOfferAtNonRecipient:
     """
 
     @pytest.mark.spec("HP-01-005")
-    def test_bystander_refuses_and_stores_nothing(self, make_payload):
+    def test_bystander_refuses_and_stores_nothing(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 
         bystander_id = "https://example.org/actors/bystander-ot"
@@ -786,7 +811,9 @@ class TestOwnershipProposalOwnCopy:
     @pytest.mark.spec("HP-01-005")
     @pytest.mark.spec("CM-21-019")
     @pytest.mark.spec("CM-21-045")
-    def test_own_copy_is_refused_by_the_sender_guard(self, make_payload):
+    def test_own_copy_is_refused_by_the_sender_guard(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         case_id = "https://example.org/cases/case_ot_own_copy"
         dl, _ = _vendor_replica(case_id)
         proposal = _proposal(
@@ -815,7 +842,9 @@ class TestOwnershipProposalOwnCopy:
 class TestOwnershipOfferNamingNoCase:
     """An Offer that names no case is refused but still kept (CLP-10-018)."""
 
-    def test_refused_and_the_offer_is_archived(self, make_payload):
+    def test_refused_and_the_offer_is_archived(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
         from vultron.core.models.received_activity_record import (
             ReceivedActivityRecord,
@@ -866,8 +895,8 @@ class TestOwnershipOfferNamingNoCase:
 
     @pytest.mark.spec("CLP-10-018")
     def test_a_proposal_naming_no_case_is_refused_and_archived(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         dl, _, trigger_activity = _ownership_offer_harness(
             make_payload, "https://example.org/cases/case_ot_proposal_nocase"
         )
@@ -917,13 +946,13 @@ _PROPOSAL_OF: dict[str, Any] = {}
 
 
 def _proposal(
-    case,
+    case: VulnerabilityCase,
     transferee: Any,
     proposal_id: str,
     end_time: datetime | None = None,
     proposer: str = _VENDOR_ID,
     **extra: Any,
-):
+) -> as_Offer:
     """The *proposer*'s own Offer(VulnerabilityCase) to the CASE_MANAGER.
 
     ADR-0199.
@@ -943,12 +972,12 @@ def _proposal(
 
 
 def _propose(
-    dl,
-    make_payload,
+    dl: SqliteDataLayer,
+    make_payload: Callable[..., Any],
     proposal,
-    trigger_activity,
+    trigger_activity: MagicMock | None,
     receiving_actor_id: str | None = _CASE_ACTOR_ID,
-):
+) -> HandlerResult:
     """Deliver *proposal* to *dl* and return the handler's result."""
     return run_in_act(
         OfferCaseOwnershipTransferReceivedUseCase(
@@ -963,7 +992,9 @@ def _propose(
     )
 
 
-def _made_offer(dl, case_id: str, proposal):
+def _made_offer(
+    dl: SqliteDataLayer, case_id: str, proposal
+) -> PersistableModel | None:
     """The Offer the CASE_MANAGER made from *proposal*, or ``None``."""
     made = dl.read(
         ownership_offer_id(
@@ -975,7 +1006,11 @@ def _made_offer(dl, case_id: str, proposal):
     return made
 
 
-def _ownership_offer_harness(make_payload, case_id: str):
+def _ownership_offer_harness(
+    make_payload: Callable[..., Any], case_id: str
+) -> tuple[
+    SqliteDataLayer, Callable[..., tuple[HandlerDisposition, Any]], MagicMock
+]:
     """A CASE_MANAGER store holding one case, and a function delivering a proposal.
 
     The roster holds the CASE_MANAGER, the vendor as Case Owner and the
@@ -1034,8 +1069,13 @@ def _wait_past(deadline: datetime) -> None:
 
 
 def _accept(
-    dl, make_payload, offer, sender=_COORDINATOR_ID, accept=None, to=None
-):
+    dl: SqliteDataLayer,
+    make_payload: Callable[..., Any],
+    offer,
+    sender: str = _COORDINATOR_ID,
+    accept: as_Accept | None = None,
+    to: list[str] | None = None,
+) -> HandlerResult:
     """Deliver the transferee's (or *sender*'s) Accept of *offer* to *dl*."""
     if accept is None:
         accept = accept_case_ownership_transfer_activity(
@@ -1052,19 +1092,19 @@ def _accept(
     )
 
 
-def _read_case(dl, case_id: str) -> VulnerabilityCase:
+def _read_case(dl: SqliteDataLayer, case_id: str) -> VulnerabilityCase:
     case = dl.read(case_id)
     assert isinstance(case, VulnerabilityCase)
     return case
 
 
-def _owner(dl, case_id: str) -> str | None:
+def _owner(dl: SqliteDataLayer, case_id: str) -> str | None:
     case = dl.read(case_id)
     assert isinstance(case, VulnerabilityCase)
     return cast(str | None, case.attributed_to)
 
 
-def _semantic_types(dl) -> list[str]:
+def _semantic_types(dl: SqliteDataLayer) -> list[str]:
     return [
         entry.semantic_type
         for entry in dl.list_objects("CaseLedgerEntry")
@@ -1072,7 +1112,7 @@ def _semantic_types(dl) -> list[str]:
     ]
 
 
-def _archived(dl, activity_id: str) -> bool:
+def _archived(dl: SqliteDataLayer, activity_id: str) -> bool:
     """True when intake archived *activity_id* under the receiver's key."""
     from vultron.core.models.received_activity_record import (
         ReceivedActivityRecord,
@@ -1084,7 +1124,7 @@ def _archived(dl, activity_id: str) -> bool:
     )
 
 
-def _entries(dl) -> list[CaseLedgerEntry]:
+def _entries(dl: SqliteDataLayer) -> list[CaseLedgerEntry]:
     return sorted(
         (
             entry
@@ -1095,7 +1135,12 @@ def _entries(dl) -> list[CaseLedgerEntry]:
     )
 
 
-def _reply_naming_no_case(dl, make_payload, build, sender: str) -> Any:
+def _reply_naming_no_case(
+    dl: SqliteDataLayer,
+    make_payload: Callable[..., Any],
+    build: Callable[..., as_Accept] | Callable[..., as_Reject],
+    sender: str,
+) -> Any:
     """A reply to an ownership-transfer Offer whose Offer names no case.
 
     The factories cannot build one, so the case is dropped from the
@@ -1120,7 +1165,9 @@ def _reply_naming_no_case(dl, make_payload, build, sender: str) -> Any:
 
 
 @pytest.mark.spec("CM-21-014")
-def test_second_offer_while_first_is_unanswered_is_refused(make_payload):
+def test_second_offer_while_first_is_unanswered_is_refused(
+    make_payload: Callable[..., Any],
+) -> None:
     """Two pending Offers would let two transferees accept the same case."""
     dl, deliver, trigger_activity = _ownership_offer_harness(
         make_payload, "https://example.org/cases/case_ot_one_open"
@@ -1145,7 +1192,9 @@ def test_second_offer_while_first_is_unanswered_is_refused(make_payload):
 
 @pytest.mark.spec("CM-21-014")
 @pytest.mark.spec("CM-21-035")
-def test_new_offer_after_the_first_is_answered_is_admitted(make_payload):
+def test_new_offer_after_the_first_is_answered_is_admitted(
+    make_payload: Callable[..., Any],
+) -> None:
     """Once an Offer is answered, the case may be offered again to anyone."""
     dl, deliver, trigger_activity = _ownership_offer_harness(
         make_payload, "https://example.org/cases/case_ot_reoffer"
@@ -1169,7 +1218,12 @@ def test_new_offer_after_the_first_is_answered_is_admitted(make_payload):
     assert trigger_activity.offer_case_ownership_transfer.call_count == 2
 
 
-def _redeliver_proposal(dl, make_payload, offer, trigger_activity):
+def _redeliver_proposal(
+    dl: SqliteDataLayer,
+    make_payload: Callable[..., Any],
+    offer,
+    trigger_activity: MagicMock,
+) -> HandlerResult:
     """Deliver the proposal behind *offer* (or *offer* itself, a proposal)
     to the CASE_MANAGER again."""
     return _propose(
@@ -1181,8 +1235,8 @@ def _redeliver_proposal(dl, make_payload, offer, trigger_activity):
 @pytest.mark.spec("CM-21-014")
 @pytest.mark.spec("CM-21-035")
 def test_redelivered_proposal_is_skipped_and_its_offer_not_made_again(
-    make_payload,
-):
+    make_payload: Callable[..., Any],
+) -> None:
     """The proposal behind the open Offer, delivered again, is no new one."""
     dl, deliver, trigger_activity = _ownership_offer_harness(
         make_payload, "https://example.org/cases/case_ot_offer_again"
@@ -1207,8 +1261,8 @@ def test_redelivered_proposal_is_skipped_and_its_offer_not_made_again(
 @pytest.mark.spec("CM-21-014")
 @pytest.mark.spec("CM-21-019")
 def test_redelivered_proposal_of_an_answered_offer_is_skipped_while_a_newer_one_is_open(
-    make_payload,
-):
+    make_payload: Callable[..., Any],
+) -> None:
     """A late copy of a proposal whose Offer was answered is a duplicate."""
     dl, deliver, trigger_activity = _ownership_offer_harness(
         make_payload, "https://example.org/cases/case_ot_offer_late_copy"
@@ -1238,8 +1292,8 @@ def test_redelivered_proposal_of_an_answered_offer_is_skipped_while_a_newer_one_
 @pytest.mark.spec("CM-21-019")
 @pytest.mark.spec("HP-01-003")
 def test_a_new_owner_reusing_an_old_proposal_id_makes_a_new_offer(
-    make_payload,
-):
+    make_payload: Callable[..., Any],
+) -> None:
     """A proposal id is the proposer's: the next owner reusing it proposes
     anew, so it is judged and its own Offer made, never skipped as the old
     owner's redelivery."""
@@ -1264,8 +1318,8 @@ def test_a_new_owner_reusing_an_old_proposal_id_makes_a_new_offer(
 @pytest.mark.spec("CM-21-005")
 @pytest.mark.spec("HP-01-003")
 def test_an_offer_that_fails_after_the_proposal_entry_is_made_on_redelivery(
-    make_payload,
-):
+    make_payload: Callable[..., Any],
+) -> None:
     """The fault is the CASE_MANAGER's, not a refusal.  The proposal's entry
     and the Offer are one act, so the fault keeps neither, and a redelivery
     of the proposal commits it and makes the Offer, under the same derived
@@ -1318,7 +1372,9 @@ def test_an_offer_that_fails_after_the_proposal_entry_is_made_on_redelivery(
 
 
 @pytest.mark.spec("CM-21-016")
-def test_accept_after_the_offer_deadline_is_refused(make_payload):
+def test_accept_after_the_offer_deadline_is_refused(
+    make_payload: Callable[..., Any],
+) -> None:
     """A transfer deadline is binding: a late answer changes nothing."""
     dl, deliver, _ = _ownership_offer_harness(
         make_payload, "https://example.org/cases/case_ot_deadline"
@@ -1343,7 +1399,9 @@ def test_accept_after_the_offer_deadline_is_refused(make_payload):
 @pytest.mark.spec("CM-21-017")
 @pytest.mark.spec("CM-21-014")
 @pytest.mark.spec("CM-21-043")
-def test_new_offer_after_an_expired_one_ledgers_no_expiry(make_payload):
+def test_new_offer_after_an_expired_one_ledgers_no_expiry(
+    make_payload: Callable[..., Any],
+) -> None:
     """An Offer past its end_time is closed, so a new one is admitted, and
     nothing records the expiry (ADR-0152)."""
     dl, deliver, _ = _ownership_offer_harness(
@@ -1383,7 +1441,7 @@ def test_new_offer_after_an_expired_one_ledgers_no_expiry(make_payload):
 # ---------------------------------------------------------------------------
 
 
-def _owner_roles(dl, case_id: str) -> dict[str, bool]:
+def _owner_roles(dl: SqliteDataLayer, case_id: str) -> dict[str, bool]:
     """Each participant's actor id, and whether it holds ``CASE_OWNER``."""
     from vultron.core.models.case_participant import CaseParticipant
     from vultron.enums.roles import CVDRole
@@ -1398,19 +1456,24 @@ def _owner_roles(dl, case_id: str) -> dict[str, bool]:
     return held
 
 
-def _assert_nothing_changed(dl, case_id: str, roles_before, entries_before):
+def _assert_nothing_changed(
+    dl: SqliteDataLayer,
+    case_id: str,
+    roles_before: dict[str, bool],
+    entries_before: list[Any] | list[str],
+) -> None:
     assert _owner(dl, case_id) == _VENDOR_ID
     assert _owner_roles(dl, case_id) == roles_before
     assert _semantic_types(dl) == entries_before
 
 
 def _plant_offer(
-    dl,
+    dl: SqliteDataLayer,
     case_id: str,
     target: str,
     offer_id: str,
     in_reply_to: str | None = None,
-):
+) -> as_Offer:
     """Store an Offer that claims the CASE_MANAGER made it.
 
     Inbound inline objects are stored by id, so a sender can plant one, even
@@ -1436,7 +1499,9 @@ class TestAcceptIsActedOnOnlyFromTheTransferee:
 
     @pytest.mark.spec("CM-21-011")
     @pytest.mark.spec("HP-01-006")
-    def test_accept_from_a_non_transferee_changes_nothing(self, make_payload):
+    def test_accept_from_a_non_transferee_changes_nothing(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """The Offer names the coordinator; the vendor itself accepts it."""
         case_id = "https://example.org/cases/case_ot_impostor"
         dl, deliver, _ = _ownership_offer_harness(make_payload, case_id)
@@ -1458,7 +1523,9 @@ class TestAcceptIsActedOnOnlyFromTheTransferee:
     @pytest.mark.spec("CM-21-002")
     @pytest.mark.spec("CM-21-005")
     @pytest.mark.spec("CM-21-011")
-    def test_accept_of_the_case_managers_offer_is_applied(self, make_payload):
+    def test_accept_of_the_case_managers_offer_is_applied(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """The transferee answers the one Offer of the transfer, which the
         CASE_MANAGER made under its own id (ADR-0148).  The Offer names the
         proposal it carries out (CM-24-020), but the answer names the Offer
@@ -1481,7 +1548,9 @@ class TestAcceptIsActedOnOnlyFromTheTransferee:
         assert _owner_roles(dl, case_id)[_VENDOR_ID] is False
 
     @pytest.mark.spec("CM-21-011")
-    def test_accept_naming_the_proposal_is_refused(self, make_payload):
+    def test_accept_naming_the_proposal_is_refused(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """The owner's proposal is not the Offer the transferee answers."""
         case_id = "https://example.org/cases/case_ot_accept_proposal"
         dl, deliver, _ = _ownership_offer_harness(make_payload, case_id)
@@ -1506,7 +1575,9 @@ class TestAcceptIsActedOnOnlyFromTheTransferee:
         _assert_nothing_changed(dl, case_id, roles_before, entries_before)
 
     @pytest.mark.spec("CM-21-011")
-    def test_accept_of_an_offer_never_recorded_is_refused(self, make_payload):
+    def test_accept_of_an_offer_never_recorded_is_refused(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """An Offer held but never ledgered is not one the CASE_MANAGER recorded."""
         case_id = "https://example.org/cases/case_ot_unrecorded"
         dl, _, _ = _ownership_offer_harness(make_payload, case_id)
@@ -1534,7 +1605,9 @@ class TestAcceptIsActedOnOnlyFromTheTransferee:
 
     @pytest.mark.spec("CM-21-011")
     @pytest.mark.spec("CM-21-014")
-    def test_second_accept_of_an_answered_offer_is_refused(self, make_payload):
+    def test_second_accept_of_an_answered_offer_is_refused(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """Once an Accept closed the Offer, another Accept of it is not re-applied."""
         case_id = "https://example.org/cases/case_ot_twice"
         dl, deliver, _ = _ownership_offer_harness(make_payload, case_id)
@@ -1555,7 +1628,9 @@ class TestAcceptIsActedOnOnlyFromTheTransferee:
         assert _semantic_types(dl) == entries_after_first
 
     @pytest.mark.spec("HP-01-003")
-    def test_redelivered_accept_is_skipped(self, make_payload):
+    def test_redelivered_accept_is_skipped(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """The Accept that closed the Offer, delivered again, is the same answer."""
         case_id = "https://example.org/cases/case_ot_redelivered"
         dl, deliver, _ = _ownership_offer_harness(make_payload, case_id)
@@ -1578,8 +1653,8 @@ class TestAcceptIsActedOnOnlyFromTheTransferee:
     @pytest.mark.spec("CM-21-011")
     @pytest.mark.spec("HP-01-003")
     def test_replayed_accept_does_not_undo_a_later_transfer(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """An old Accept, replayed after ownership moved on, changes nothing.
 
         The vendor offers the case to the coordinator, who accepts; the
@@ -1628,8 +1703,12 @@ class TestAcceptIsActedOnOnlyFromTheTransferee:
         ],
     )
     def test_a_planted_offer_linked_to_the_recorded_one_is_refused(
-        self, make_payload, label, target, reason
-    ):
+        self,
+        make_payload: Callable[..., Any],
+        label: str,
+        target: str,
+        reason: str,
+    ) -> None:
         """An Offer claiming the CASE_MANAGER, linked by ``inReplyTo`` to the
         recorded Offer, stands for nothing: no back-link is followed."""
         case_id = f"https://example.org/cases/case_ot_planted_{label}"
@@ -1659,8 +1738,8 @@ class TestAcceptIsActedOnOnlyFromTheTransferee:
     @pytest.mark.spec("CM-21-011")
     @pytest.mark.spec("CM-21-019")
     def test_proposal_from_a_non_owner_cannot_win_ownership(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """An actor off the roster proposes the case to itself: no Offer is
         made, so there is nothing for it to accept."""
         case_id = "https://example.org/cases/case_ot_self_offer"
@@ -1680,8 +1759,8 @@ class TestAcceptIsActedOnOnlyFromTheTransferee:
 
     @pytest.mark.spec("CM-21-014")
     def test_accept_of_a_later_offer_is_applied_after_an_earlier_answer(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """An answer to an earlier Offer does not close the next one."""
         case_id = "https://example.org/cases/case_ot_sequential"
         dl, deliver, _ = _ownership_offer_harness(make_payload, case_id)
@@ -1713,8 +1792,13 @@ class TestProposalIsAdmittedOnlyFromTheCaseOwner:
     """
 
     def _assert_refused_and_nothing_written(
-        self, dl, trigger_activity, case_id, proposal, before
-    ):
+        self,
+        dl: SqliteDataLayer,
+        trigger_activity: MagicMock,
+        case_id: str,
+        proposal,
+        before: tuple[dict[str, bool], list[str], list[str]],
+    ) -> None:
         roles_before, entries_before, outbox_before = before
         _assert_nothing_changed(dl, case_id, roles_before, entries_before)
         assert dl.outbox_list() == outbox_before
@@ -1725,7 +1809,9 @@ class TestProposalIsAdmittedOnlyFromTheCaseOwner:
         assert _made_offer(dl, case_id, proposal) is None
 
     @staticmethod
-    def _before(dl, case_id):
+    def _before(
+        dl: SqliteDataLayer, case_id: str
+    ) -> tuple[dict[str, bool], list[str], list[str]]:
         return (
             _owner_roles(dl, case_id),
             _semantic_types(dl),
@@ -1734,7 +1820,9 @@ class TestProposalIsAdmittedOnlyFromTheCaseOwner:
 
     @pytest.mark.spec("CM-21-019")
     @pytest.mark.spec("HP-01-006")
-    def test_offer_from_an_actor_off_the_roster_is_refused(self, make_payload):
+    def test_offer_from_an_actor_off_the_roster_is_refused(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         case_id = "https://example.org/cases/case_ot_offer_stranger"
         dl, deliver, trigger_activity = _ownership_offer_harness(
             make_payload, case_id
@@ -1755,8 +1843,8 @@ class TestProposalIsAdmittedOnlyFromTheCaseOwner:
     @pytest.mark.spec("CM-21-019")
     @pytest.mark.spec("HP-01-006")
     def test_offer_from_a_participant_that_is_not_case_owner_is_refused(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """A participant on the roster without ``CASE_OWNER`` cannot offer."""
         case_id = "https://example.org/cases/case_ot_offer_participant"
         dl, deliver, trigger_activity = _ownership_offer_harness(
@@ -1779,8 +1867,10 @@ class TestProposalIsAdmittedOnlyFromTheCaseOwner:
     @pytest.mark.spec("CLP-05-006")
     @pytest.mark.spec("SL-03-002")
     def test_a_non_owners_offer_gets_no_notice_and_one_warning(
-        self, make_payload, caplog
-    ):
+        self,
+        make_payload: Callable[..., Any],
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
         """The sender guard refuses a non-Owner's Offer: nothing is ledgered,
         no refusal notice is sent (CLP-05-006), and the received runner logs
         one WARNING line naming the Offer and its sender (SL-03-002)."""
@@ -1811,7 +1901,9 @@ class TestProposalIsAdmittedOnlyFromTheCaseOwner:
         assert_one_refusal_warning(caplog, proposal.id_, _COORDINATOR_ID)
 
     @pytest.mark.spec("CM-21-019")
-    def test_refusal_names_the_case_owner_standing(self, make_payload):
+    def test_refusal_names_the_case_owner_standing(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         case_id = "https://example.org/cases/case_ot_offer_reason"
         dl, _, trigger_activity = _ownership_offer_harness(
             make_payload, case_id
@@ -1833,8 +1925,8 @@ class TestProposalIsAdmittedOnlyFromTheCaseOwner:
     @pytest.mark.spec("CM-21-017")
     @pytest.mark.spec("HP-01-006")
     def test_a_refused_offer_after_an_overdue_one_writes_nothing(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """An Offer that has expired makes no room for a sender with no
         standing: it is refused before the CASE_MANAGER writes."""
         case_id = "https://example.org/cases/case_ot_offer_stranger_expiry"
@@ -1861,8 +1953,8 @@ class TestProposalIsAdmittedOnlyFromTheCaseOwner:
     @pytest.mark.spec("CM-21-019")
     @pytest.mark.spec("HP-01-003")
     def test_a_recorded_offer_id_resent_by_another_sender_is_refused(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """Only the owner the CASE_MANAGER made the Offer for redelivers the
         proposal behind it."""
         case_id = "https://example.org/cases/case_ot_offer_reused_id"
@@ -1881,7 +1973,9 @@ class TestProposalIsAdmittedOnlyFromTheCaseOwner:
         trigger_activity.offer_case_ownership_transfer.assert_called_once()
 
 
-def _transferee_replica(case_id: str, *, holds_case: bool = True):
+def _transferee_replica(
+    case_id: str, *, holds_case: bool = True
+) -> tuple[SqliteDataLayer, VulnerabilityCase]:
     """The transferee's (coordinator's) store, holding a replica of the case."""
     from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 
@@ -1900,7 +1994,13 @@ def _transferee_replica(case_id: str, *, holds_case: bool = True):
     return dl, case
 
 
-def _offer_at_transferee(dl, make_payload, case, sender, offer_id):
+def _offer_at_transferee(
+    dl: SqliteDataLayer,
+    make_payload: Callable[..., Any],
+    case: VulnerabilityCase,
+    sender: str,
+    offer_id: str,
+) -> tuple[HandlerResult, as_Offer]:
     """Deliver an Offer of *case* to the coordinator, sent by *sender*."""
     offer = offer_case_ownership_transfer_activity(
         case,
@@ -1921,7 +2021,9 @@ def _offer_at_transferee(dl, make_payload, case, sender, offer_id):
     return result, offer
 
 
-def _refusal_notices(dl, outbox_before: list[str]) -> list[Any]:
+def _refusal_notices(
+    dl: SqliteDataLayer, outbox_before: list[str]
+) -> list[Any]:
     """The refusal notices queued since *outbox_before*."""
     return [
         item
@@ -1939,7 +2041,9 @@ class TestRefusedOwnersOfferIsAnsweredWithANotice:
 
     @pytest.mark.spec("CM-21-014")
     @pytest.mark.spec("CLP-05-001")
-    def test_an_offer_while_one_is_open_gets_a_notice(self, make_payload):
+    def test_an_offer_while_one_is_open_gets_a_notice(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         case_id = "https://example.org/cases/case_ot_notice_open"
         dl, deliver, _ = _ownership_offer_harness(make_payload, case_id)
         first, _ = deliver(
@@ -1967,8 +2071,8 @@ class TestRefusedOwnersOfferIsAnsweredWithANotice:
         ["case_manager", "owner", "inactive"],
     )
     def test_an_offer_to_a_transferee_it_cannot_take_gets_a_notice(
-        self, make_payload, transferee
-    ):
+        self, make_payload: Callable[..., Any], transferee: str
+    ) -> None:
         case_id = f"https://example.org/cases/case_ot_notice_{transferee}"
         dl, deliver, _ = _ownership_offer_harness(make_payload, case_id)
         if transferee == "inactive":
@@ -2004,7 +2108,9 @@ class TestOfferAtTheTransferee:
     @pytest.mark.spec("CM-21-019")
     @pytest.mark.spec("PCR-03-001")
     @pytest.mark.spec("CM-21-046")
-    def test_transferee_takes_the_case_managers_offer(self, make_payload):
+    def test_transferee_takes_the_case_managers_offer(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         case_id = "https://example.org/cases/case_ot_transferee_cm"
         dl, case = _transferee_replica(case_id)
 
@@ -2024,8 +2130,8 @@ class TestOfferAtTheTransferee:
     @pytest.mark.parametrize("sender", [_VENDOR_ID, _MALLORY_ID])
     @pytest.mark.spec("CM-21-046")
     def test_transferee_refuses_an_offer_not_from_the_case_manager(
-        self, make_payload, sender
-    ):
+        self, make_payload: Callable[..., Any], sender: str
+    ) -> None:
         """Even an Offer from the Case Owner itself is refused: the owner
         proposes to the CASE_MANAGER, which makes the Offer."""
         case_id = "https://example.org/cases/case_ot_transferee_direct"
@@ -2048,7 +2154,9 @@ class TestOfferAtTheTransferee:
     @pytest.mark.spec("CM-21-019")
     @pytest.mark.spec("PCR-03-001")
     @pytest.mark.spec("CM-21-046")
-    def test_transferee_holding_no_case_refuses_the_offer(self, make_payload):
+    def test_transferee_holding_no_case_refuses_the_offer(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """With no replica there is no CASE_MANAGER to recognise."""
         case_id = "https://example.org/cases/case_ot_transferee_no_case"
         dl, case = _transferee_replica(case_id, holds_case=False)
@@ -2070,7 +2178,7 @@ class TestOfferAtTheTransferee:
 _REPLICA_TO = [_CASE_ACTOR_ID, _VENDOR_ID]
 
 
-def _vendor_replica(case_id: str):
+def _vendor_replica(case_id: str) -> tuple[SqliteDataLayer, as_Offer]:
     """The vendor's replica of a case managed by another actor, and an Offer."""
     from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 
@@ -2107,8 +2215,8 @@ class TestAcceptAtAReplica:
     @pytest.mark.spec("PCR-03-001")
     @pytest.mark.spec("CM-21-031")
     def test_accept_from_the_transferee_is_refused_at_a_replica(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         case_id = "https://example.org/cases/case_ot_replica_refused"
         dl, offer = _vendor_replica(case_id)
         roles_before = _owner_roles(dl, case_id)
@@ -2123,8 +2231,8 @@ class TestAcceptAtAReplica:
     @pytest.mark.spec("PCR-03-001")
     @pytest.mark.spec("HP-01-005")
     def test_accept_from_the_case_manager_is_refused_at_a_replica(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """Even from the CASE_MANAGER, the path stage refuses the copy before
         the sender guard runs: a replica applies the change only from the
         ledger fan-out (RSH-08-003, HP-01-005)."""
@@ -2149,8 +2257,13 @@ class TestAcceptAtAReplica:
 
 
 def _reject(
-    dl, make_payload, offer, sender=_COORDINATOR_ID, reject=None, to=None
-):
+    dl: SqliteDataLayer,
+    make_payload: Callable[..., Any],
+    offer,
+    sender: str = _COORDINATOR_ID,
+    reject: as_Reject | None = None,
+    to: list[str] | None = None,
+) -> HandlerResult:
     """Deliver the transferee's (or *sender*'s) Reject of *offer* to *dl*."""
     if reject is None:
         reject = reject_case_ownership_transfer_activity(
@@ -2167,7 +2280,7 @@ def _reject(
     )
 
 
-def _ledger_adds(dl, outbox_before: list[str]) -> list[Any]:
+def _ledger_adds(dl: SqliteDataLayer, outbox_before: list[str]) -> list[Any]:
     """The ledger ``Add`` activities queued since *outbox_before*."""
     return [
         item
@@ -2184,7 +2297,9 @@ class TestRejectOfOwnershipTransfer:
     @pytest.mark.spec("CM-21-012")
     @pytest.mark.spec("CM-21-032")
     @pytest.mark.spec("CLP-02-016")
-    def test_transferee_reject_is_ledgered_and_broadcast(self, make_payload):
+    def test_transferee_reject_is_ledgered_and_broadcast(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """The decline commits an entry and announces it; ownership stays."""
         case_id = "https://example.org/cases/case_ot_reject"
         dl, deliver, _ = _ownership_offer_harness(make_payload, case_id)
@@ -2206,7 +2321,9 @@ class TestRejectOfOwnershipTransfer:
 
     @pytest.mark.spec("CM-21-013")
     @pytest.mark.spec("HP-01-006")
-    def test_reject_from_a_non_transferee_changes_nothing(self, make_payload):
+    def test_reject_from_a_non_transferee_changes_nothing(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """The Offer names the coordinator; the vendor itself declines it."""
         case_id = "https://example.org/cases/case_ot_reject_impostor"
         dl, deliver, _ = _ownership_offer_harness(make_payload, case_id)
@@ -2231,7 +2348,9 @@ class TestRejectOfOwnershipTransfer:
         )
 
     @pytest.mark.spec("HP-01-003")
-    def test_redelivered_reject_is_skipped(self, make_payload):
+    def test_redelivered_reject_is_skipped(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """The Reject that closed the Offer, delivered again, is the same answer."""
         case_id = "https://example.org/cases/case_ot_reject_again"
         dl, deliver, _ = _ownership_offer_harness(make_payload, case_id)
@@ -2254,7 +2373,9 @@ class TestRejectOfOwnershipTransfer:
 
     @pytest.mark.spec("CM-21-011")
     @pytest.mark.spec("CM-21-014")
-    def test_accept_after_a_reject_is_refused(self, make_payload):
+    def test_accept_after_a_reject_is_refused(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """A declined Offer is closed: its transferee can no longer accept it."""
         case_id = "https://example.org/cases/case_ot_reject_then_accept"
         dl, deliver, _ = _ownership_offer_harness(make_payload, case_id)
@@ -2277,7 +2398,9 @@ class TestRejectOfOwnershipTransfer:
 
     @pytest.mark.spec("CM-21-013")
     @pytest.mark.spec("CM-21-014")
-    def test_reject_after_an_accept_is_refused(self, make_payload):
+    def test_reject_after_an_accept_is_refused(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """An accepted Offer is closed: a later Reject of it is refused."""
         case_id = "https://example.org/cases/case_ot_accept_then_reject"
         dl, deliver, _ = _ownership_offer_harness(make_payload, case_id)
@@ -2301,8 +2424,8 @@ class TestRejectOfOwnershipTransfer:
     @pytest.mark.spec("CM-21-014")
     @pytest.mark.spec("CM-21-035")
     def test_new_offer_after_a_reject_is_admitted_even_to_the_decliner(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """No memory of who declined: the case may be offered to it again."""
         case_id = "https://example.org/cases/case_ot_reoffer_decliner"
         dl, deliver, trigger_activity = _ownership_offer_harness(
@@ -2330,7 +2453,9 @@ class TestRejectOfOwnershipTransfer:
         assert _owner(dl, case_id) == _COORDINATOR_ID
 
     @pytest.mark.spec("CLP-10-018")
-    def test_reject_naming_no_case_is_refused(self, make_payload):
+    def test_reject_naming_no_case_is_refused(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         dl, _, _ = _ownership_offer_harness(
             make_payload, "https://example.org/cases/case_ot_reject_nocase"
         )
@@ -2364,8 +2489,8 @@ class TestRejectAtAReplica:
     @pytest.mark.spec("CM-21-013")
     @pytest.mark.spec("PCR-03-001")
     def test_reject_from_the_transferee_is_refused_at_a_replica(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         case_id = "https://example.org/cases/case_ot_rj_replica_refused"
         dl, offer = _vendor_replica(case_id)
         roles_before = _owner_roles(dl, case_id)
@@ -2381,8 +2506,8 @@ class TestRejectAtAReplica:
     @pytest.mark.spec("PCR-03-001")
     @pytest.mark.spec("HP-01-005")
     def test_reject_from_the_case_manager_is_refused_at_a_replica(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """Even from the CASE_MANAGER, the path stage refuses the copy before
         the sender guard runs, commits nothing and keeps the owner
         (HP-01-005)."""
@@ -2402,7 +2527,9 @@ class TestRejectAtAReplica:
 
 @pytest.mark.spec("CM-21-005")
 @pytest.mark.spec("CM-21-014")
-def test_transferee_takes_the_offer_its_replica_holds_open(make_payload):
+def test_transferee_takes_the_offer_its_replica_holds_open(
+    make_payload: Callable[..., Any],
+) -> None:
     """The one-open-Offer rule is the CASE_MANAGER's alone.
 
     The transferee's replica holds the ledgered Offer, still open; judged
@@ -2453,7 +2580,14 @@ def test_transferee_takes_the_offer_its_replica_holds_open(make_payload):
 # ---------------------------------------------------------------------------
 
 
-def _undo(dl, make_payload, offer, sender=_VENDOR_ID, undo=None, to=None):
+def _undo(
+    dl: SqliteDataLayer,
+    make_payload: Callable[..., Any],
+    offer,
+    sender: str = _VENDOR_ID,
+    undo: as_Undo | None = None,
+    to: list[str] | None = None,
+) -> HandlerResult:
     """Deliver the owner's (or *sender*'s) Undo of the proposal behind
     *offer* to *dl*; *offer* may be the proposal itself."""
     if undo is None:
@@ -2479,7 +2613,9 @@ class TestWithdrawalOfOwnershipTransfer:
 
     @pytest.mark.spec("CM-21-015")
     @pytest.mark.spec("CM-21-038")
-    def test_offerer_withdrawal_is_ledgered_and_broadcast(self, make_payload):
+    def test_offerer_withdrawal_is_ledgered_and_broadcast(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """The withdrawal commits an entry and announces it; ownership stays."""
         case_id = "https://example.org/cases/case_ot_undo"
         dl, deliver, _ = _ownership_offer_harness(make_payload, case_id)
@@ -2502,8 +2638,8 @@ class TestWithdrawalOfOwnershipTransfer:
     @pytest.mark.spec("CM-21-015")
     @pytest.mark.spec("CM-24-002")
     def test_attributed_to_on_the_proposal_does_not_move_the_offerer(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """The Offer speaks for the owner that sent the proposal.
 
         An ``attributedTo`` on the proposal is a claim nothing checks, so the
@@ -2541,7 +2677,9 @@ class TestWithdrawalOfOwnershipTransfer:
     @pytest.mark.spec("CM-21-015")
     @pytest.mark.spec("HP-01-006")
     @pytest.mark.spec("CM-21-039")
-    def test_withdrawal_from_a_non_offerer_changes_nothing(self, make_payload):
+    def test_withdrawal_from_a_non_offerer_changes_nothing(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """The transferee cannot withdraw the Offer made to it."""
         case_id = "https://example.org/cases/case_ot_undo_impostor"
         dl, deliver, _ = _ownership_offer_harness(make_payload, case_id)
@@ -2567,8 +2705,8 @@ class TestWithdrawalOfOwnershipTransfer:
 
     @pytest.mark.spec("CM-21-015")
     def test_withdrawal_from_an_offerer_that_is_not_case_owner_is_refused(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """Only a Case Owner withdraws: the offerer, once it no longer holds
         ``CASE_OWNER``, cannot withdraw the Offer it made."""
         from vultron.core.models.case_participant import CaseParticipant
@@ -2598,8 +2736,8 @@ class TestWithdrawalOfOwnershipTransfer:
 
     @pytest.mark.spec("CM-21-015")
     def test_withdrawal_of_a_proposal_never_made_into_an_offer_is_refused(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         case_id = "https://example.org/cases/case_ot_undo_unrecorded"
         dl, _, _ = _ownership_offer_harness(make_payload, case_id)
         proposal = _proposal(
@@ -2618,8 +2756,8 @@ class TestWithdrawalOfOwnershipTransfer:
     @pytest.mark.spec("CM-21-015")
     @pytest.mark.spec("CM-21-037")
     def test_withdrawal_closes_the_offer_made_from_the_proposal(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """The Undo names the proposal; the entry closes the CASE_MANAGER's
         Offer, so the transferee can no longer accept it (ADR-0148)."""
         from vultron.core.participants.ownership_offer import (
@@ -2651,7 +2789,9 @@ class TestWithdrawalOfOwnershipTransfer:
 
     @pytest.mark.spec("HP-01-003")
     @pytest.mark.spec("CM-21-015")
-    def test_redelivered_withdrawal_is_skipped(self, make_payload):
+    def test_redelivered_withdrawal_is_skipped(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """The Undo that closed the Offer, delivered again, changes nothing."""
         case_id = "https://example.org/cases/case_ot_undo_again"
         dl, deliver, _ = _ownership_offer_harness(make_payload, case_id)
@@ -2678,8 +2818,8 @@ class TestWithdrawalOfOwnershipTransfer:
     @pytest.mark.spec("HP-01-003")
     @pytest.mark.spec("CM-21-015")
     def test_redelivered_withdrawal_is_skipped_after_ownership_moved_on(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """A redelivered Undo is a duplicate, not a new withdrawal: it is
         ``SKIPPED`` even once a later Offer has moved ownership away from the
         offerer, so the offerer's lost CASE_OWNER role does not refuse it."""
@@ -2716,8 +2856,8 @@ class TestWithdrawalOfOwnershipTransfer:
     @pytest.mark.parametrize("answer", ["accept", "reject"])
     @pytest.mark.spec("CM-21-039")
     def test_withdrawal_of_an_answered_offer_is_refused(
-        self, make_payload, answer
-    ):
+        self, make_payload: Callable[..., Any], answer: str
+    ) -> None:
         """An Offer already closed by its transferee cannot be withdrawn."""
         case_id = f"https://example.org/cases/case_ot_{answer}_then_undo"
         dl, deliver, _ = _ownership_offer_harness(make_payload, case_id)
@@ -2765,8 +2905,8 @@ class TestWithdrawalOfOwnershipTransfer:
     @pytest.mark.spec("CM-21-015")
     @pytest.mark.spec("CM-21-039")
     def test_second_withdrawal_of_a_withdrawn_offer_is_refused(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """A different Undo of an Offer already withdrawn is not a redelivery."""
         case_id = "https://example.org/cases/case_ot_undo_twice"
         dl, deliver, _ = _ownership_offer_harness(make_payload, case_id)
@@ -2789,7 +2929,9 @@ class TestWithdrawalOfOwnershipTransfer:
     @pytest.mark.spec("CM-21-014")
     @pytest.mark.spec("CM-21-015")
     @pytest.mark.parametrize("answer", ["accept", "reject"])
-    def test_answer_after_a_withdrawal_is_refused(self, make_payload, answer):
+    def test_answer_after_a_withdrawal_is_refused(
+        self, make_payload: Callable[..., Any], answer: str
+    ) -> None:
         """A withdrawn Offer is closed: its transferee can no longer answer."""
         case_id = f"https://example.org/cases/case_ot_undo_then_{answer}"
         dl, deliver, _ = _ownership_offer_harness(make_payload, case_id)
@@ -2815,7 +2957,9 @@ class TestWithdrawalOfOwnershipTransfer:
     @pytest.mark.spec("CM-21-014")
     @pytest.mark.spec("CM-21-015")
     @pytest.mark.spec("CM-21-035")
-    def test_new_offer_after_a_withdrawal_is_admitted(self, make_payload):
+    def test_new_offer_after_a_withdrawal_is_admitted(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """A withdrawal closes the Offer, so the case may be offered again."""
         case_id = "https://example.org/cases/case_ot_undo_reoffer"
         dl, deliver, trigger_activity = _ownership_offer_harness(
@@ -2847,7 +2991,9 @@ class TestWithdrawalOfOwnershipTransfer:
         )
 
     @pytest.mark.spec("CLP-10-018")
-    def test_withdrawal_naming_no_case_is_refused(self, make_payload):
+    def test_withdrawal_naming_no_case_is_refused(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         dl, _, _ = _ownership_offer_harness(
             make_payload, "https://example.org/cases/case_ot_undo_nocase"
         )
@@ -2890,8 +3036,8 @@ class TestWithdrawalAtAReplica:
     @pytest.mark.spec("CM-21-015")
     @pytest.mark.spec("PCR-03-001")
     def test_withdrawal_from_the_offerer_is_refused_at_a_replica(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         case_id = "https://example.org/cases/case_ot_undo_replica_refused"
         dl, offer = _vendor_replica(case_id)
         roles_before = _owner_roles(dl, case_id)
@@ -2907,8 +3053,8 @@ class TestWithdrawalAtAReplica:
     @pytest.mark.spec("PCR-03-001")
     @pytest.mark.spec("HP-01-005")
     def test_withdrawal_from_the_case_manager_is_refused_at_a_replica(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """Even from the CASE_MANAGER, the path stage refuses the copy before
         the sender guard runs, commits nothing and keeps the owner
         (HP-01-005)."""
@@ -2929,7 +3075,9 @@ class TestWithdrawalAtAReplica:
 _STRANGER_ID = "https://example.org/users/stranger"
 
 
-def _closed_offer(make_payload, case_id: str):
+def _closed_offer(
+    make_payload: Callable[..., Any], case_id: str
+) -> tuple[SqliteDataLayer, Any]:
     """A CASE_MANAGER store whose one Offer the transferee's Reject closed.
 
     A Reject leaves the offerer the Case Owner, so each party still has
@@ -2943,7 +3091,9 @@ def _closed_offer(make_payload, case_id: str):
     return dl, offer
 
 
-def _expired_offer(make_payload, case_id: str):
+def _expired_offer(
+    make_payload: Callable[..., Any], case_id: str
+) -> tuple[SqliteDataLayer, Any]:
     """A CASE_MANAGER store whose one Offer's deadline has passed."""
     dl, deliver, _ = _ownership_offer_harness(make_payload, case_id)
     deadline = _deadline_shortly()
@@ -2970,8 +3120,8 @@ class TestStandingIsCheckedBeforeTheOfferState:
     @pytest.mark.spec("HP-01-006")
     @pytest.mark.parametrize("reply", sorted(_REPLIES))
     def test_a_stranger_replying_to_a_closed_offer_is_refused_for_standing(
-        self, make_payload, reply
-    ):
+        self, make_payload: Callable[..., Any], reply: str
+    ) -> None:
         send, _party, no_standing = _REPLIES[reply]
         case_id = f"https://example.org/cases/case_ot_stranger_closed_{reply}"
         dl, offer = _closed_offer(make_payload, case_id)
@@ -2989,8 +3139,8 @@ class TestStandingIsCheckedBeforeTheOfferState:
     @pytest.mark.spec("HP-01-006")
     @pytest.mark.parametrize("reply", sorted(_REPLIES))
     def test_a_stranger_replying_to_an_expired_offer_is_refused_for_standing(
-        self, make_payload, reply
-    ):
+        self, make_payload: Callable[..., Any], reply: str
+    ) -> None:
         send, _party, no_standing = _REPLIES[reply]
         case_id = f"https://example.org/cases/case_ot_stranger_late_{reply}"
         dl, offer = _expired_offer(make_payload, case_id)
@@ -3010,8 +3160,8 @@ class TestStandingIsCheckedBeforeTheOfferState:
     @pytest.mark.spec("CM-21-014")
     @pytest.mark.parametrize("reply", sorted(_REPLIES))
     def test_the_rightful_party_is_refused_for_a_closed_offer(
-        self, make_payload, reply
-    ):
+        self, make_payload: Callable[..., Any], reply: str
+    ) -> None:
         send, party, _no_standing = _REPLIES[reply]
         case_id = f"https://example.org/cases/case_ot_party_closed_{reply}"
         dl, offer = _closed_offer(make_payload, case_id)
@@ -3025,8 +3175,8 @@ class TestStandingIsCheckedBeforeTheOfferState:
     @pytest.mark.spec("CM-21-016")
     @pytest.mark.parametrize("reply", sorted(_REPLIES))
     def test_the_rightful_party_is_refused_for_an_expired_offer(
-        self, make_payload, reply
-    ):
+        self, make_payload: Callable[..., Any], reply: str
+    ) -> None:
         send, party, _no_standing = _REPLIES[reply]
         case_id = f"https://example.org/cases/case_ot_party_late_{reply}"
         dl, offer = _expired_offer(make_payload, case_id)
@@ -3040,7 +3190,7 @@ class TestStandingIsCheckedBeforeTheOfferState:
         assert _owner(dl, case_id) == _VENDOR_ID
 
 
-def _close_coordinator(dl, case_id: str) -> None:
+def _close_coordinator(dl: SqliteDataLayer, case_id: str) -> None:
     """Record the coordinator's closure: it left the case (RM ``CLOSED``)."""
     make_inactive(
         _read_case(dl, case_id), dl, _COORDINATOR_ID, TransfereeStanding.CLOSED
@@ -3051,7 +3201,9 @@ def _close_coordinator(dl, case_id: str) -> None:
 @pytest.mark.spec("CM-21-011")
 @pytest.mark.spec("CM-21-022")
 @pytest.mark.parametrize("answer", ["accept", "reject"])
-def test_a_closed_transferees_answer_is_refused(make_payload, answer):
+def test_a_closed_transferees_answer_is_refused(
+    make_payload: Callable[..., Any], answer: str
+) -> None:
     """A transferee that left the case after the Offer answers nothing.
 
     Its answer is REFUSED: ownership does not move, no answer is ledgered
@@ -3080,8 +3232,8 @@ def test_a_closed_transferees_answer_is_refused(make_payload, answer):
 @pytest.mark.spec("CM-21-005")
 @pytest.mark.parametrize("standing", INACTIVE_STANDINGS, ids=lambda s: s.name)
 def test_a_proposal_naming_a_transferee_that_is_not_active_is_refused(
-    make_payload, standing: TransfereeStanding
-):
+    make_payload: Callable[..., Any], standing: TransfereeStanding
+) -> None:
     """The CASE_MANAGER offers the case only to an active participant.
 
     A proposal naming any other transferee is REFUSED before the commit: no
@@ -3106,8 +3258,8 @@ def test_a_proposal_naming_a_transferee_that_is_not_active_is_refused(
 @pytest.mark.spec("CM-21-011")
 @pytest.mark.parametrize("standing", INACTIVE_STANDINGS, ids=lambda s: s.name)
 def test_an_accept_from_a_transferee_no_longer_active_is_refused(
-    make_payload, standing: TransfereeStanding
-):
+    make_payload: Callable[..., Any], standing: TransfereeStanding
+) -> None:
     """A transferee that lapses between the Offer and its Accept takes nothing.
 
     It was active when the case was offered to it, so the Offer was made;
@@ -3142,8 +3294,8 @@ def test_an_accept_from_a_transferee_no_longer_active_is_refused(
 @pytest.mark.spec("CM-21-022")
 @pytest.mark.spec("CM-21-013")
 def test_a_reject_from_a_lapsed_transferee_still_closes_the_offer(
-    make_payload,
-):
+    make_payload: Callable[..., Any],
+) -> None:
     """CM-21-022 governs the Accept, which moves ownership; a Reject moves
     nothing, so a transferee removed since the Offer may still decline it.
 
@@ -3170,8 +3322,8 @@ def test_a_reject_from_a_lapsed_transferee_still_closes_the_offer(
 @pytest.mark.spec("CM-21-022")
 @pytest.mark.spec("HP-01-003")
 def test_a_redelivered_accept_is_skipped_after_the_new_owner_lapses(
-    make_payload,
-):
+    make_payload: Callable[..., Any],
+) -> None:
     """The Accept that moved ownership, delivered again, is still a duplicate.
 
     The open-Offer guard recognises it before the active-transferee guard
@@ -3204,7 +3356,9 @@ def test_a_redelivered_accept_is_skipped_after_the_new_owner_lapses(
 
 
 @pytest.mark.spec("OID-01-006")
-def test_a_slash_spelled_transferee_is_offered_to_canonically(make_payload):
+def test_a_slash_spelled_transferee_is_offered_to_canonically(
+    make_payload: Callable[..., Any],
+) -> None:
     """The Owner's Offer's ``target`` is extracted as the transferee without
     its trailing slash: the Offer names the actor the roster stores."""
     case_id = "https://example.org/cases/case_ot_slash_transferee"
@@ -3224,8 +3378,8 @@ def test_a_slash_spelled_transferee_is_offered_to_canonically(make_payload):
 @pytest.mark.spec("OID-01-008")
 @pytest.mark.spec("CM-24-002")
 def test_a_slash_spelled_attribution_is_taken_and_filed_as_received(
-    make_payload,
-):
+    make_payload: Callable[..., Any],
+) -> None:
     """The transferee takes the CASE_MANAGER's Offer whose ``attributed_to``
     carries a trailing slash, and files it as received: the stored Offer
     keeps the sender's spelling (OID-01-008)."""
@@ -3265,8 +3419,8 @@ def test_a_slash_spelled_attribution_is_taken_and_filed_as_received(
 @pytest.mark.spec("CM-21-005")
 @pytest.mark.spec("CM-21-011")
 def test_accept_of_the_offer_to_a_slash_spelled_transferee_is_applied(
-    make_payload,
-):
+    make_payload: Callable[..., Any],
+) -> None:
     """The owner names the transferee with a trailing slash; the Offer the
     CASE_MANAGER makes names it canonically, and the transferee's Accept
     makes it the owner, stored without the slash."""

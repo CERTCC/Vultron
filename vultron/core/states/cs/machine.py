@@ -46,7 +46,7 @@ def create_pxa_machine() -> Machine:
     )
 
 
-def main():
+def main() -> None:
     print("Case State Enumerations")
     print()
     print("Public Case States")

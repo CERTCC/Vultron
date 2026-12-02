@@ -46,7 +46,7 @@ class StoreReportNode(DataLayerActionWithPorts):
         report_id: str,
         report_obj: Any,
         name: str | None = None,
-    ):
+    ) -> None:
         """Initialize StoreReportNode.
 
         Args:

@@ -50,6 +50,7 @@ from vultron.adapters.driving.fastapi.outbox_handler import (
     bookkeeping,
     drain as oh,
 )
+from vultron.adapters.driving.fastapi.outbox_lanes import RowOutcome
 from vultron.adapters.outbox_sealed_body import (
     SealedOutboundBody,
     sealed_body_id,
@@ -154,8 +155,8 @@ async def _no_sleep(_seconds: float) -> None:
 @pytest.mark.spec("SYNC-19-007")
 @pytest.mark.spec("OX-01-005")
 def test_concurrent_drains_deliver_each_recipient_in_enqueue_order(
-    monkeypatch,
-):
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """Two drains of one outbox must not let a later row overtake an earlier one.
 
     Reproduces the CI mechanism: drain 1 pops row ``a1`` (slow POST), drain 2
@@ -187,7 +188,9 @@ def test_concurrent_drains_deliver_each_recipient_in_enqueue_order(
 
 @pytest.mark.spec("OX-01-006")
 @pytest.mark.spec("OX-01-008")
-def test_slow_recipient_does_not_delay_another_recipient(monkeypatch):
+def test_slow_recipient_does_not_delay_another_recipient(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """A slow POST to recipient A must not hold back the row queued behind it for B.
 
     Sequenced with events rather than wall-clock: A's delivery does not
@@ -203,7 +206,7 @@ def test_slow_recipient_does_not_delay_another_recipient(monkeypatch):
     b1_done = asyncio.Event()
     order: list[str] = []
 
-    async def gated(actor_id, activity_id, dl_, emitter):
+    async def gated(actor_id, activity_id, dl_, emitter) -> None:
         if activity_id == "urn:test:a1":
             await asyncio.wait_for(b1_done.wait(), timeout=2.0)
         order.append(activity_id)
@@ -220,7 +223,9 @@ def test_slow_recipient_does_not_delay_another_recipient(monkeypatch):
 
 @pytest.mark.spec("OX-01-005")
 @pytest.mark.spec("OX-01-006")
-def test_multi_recipient_row_joins_every_lane_it_addresses(monkeypatch):
+def test_multi_recipient_row_joins_every_lane_it_addresses(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """A row addressed to A and B waits for A's earlier row and holds B's later row."""
     activities = {
         "urn:test:a1": _row(PEER_A),
@@ -243,8 +248,8 @@ def test_multi_recipient_row_joins_every_lane_it_addresses(monkeypatch):
 @pytest.mark.spec("OX-13-012")
 @pytest.mark.spec("OX-13-014")
 def test_failed_row_is_requeued_ahead_of_later_rows_to_same_recipient(
-    monkeypatch,
-):
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """#3878: a failing row keeps its place in its recipient's order.
 
     ``a1`` (to A) fails past the per-pass cap; ``a2`` (to A) is queued behind
@@ -274,8 +279,8 @@ def test_failed_row_is_requeued_ahead_of_later_rows_to_same_recipient(
 @pytest.mark.spec("OX-13-012")
 @pytest.mark.spec("OX-13-014")
 def test_row_arriving_during_a_stalled_pass_queues_behind_the_stalled_rows(
-    monkeypatch,
-):
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """A row enqueued while its recipient's lane is stalled lands behind the stall.
 
     The re-queue of a stalled lane must not let a row that arrived *during*
@@ -311,7 +316,9 @@ def test_row_arriving_during_a_stalled_pass_queues_behind_the_stalled_rows(
 
 
 @pytest.mark.spec("OX-13-009")
-def test_dead_lettered_row_releases_its_lane(monkeypatch):
+def test_dead_lettered_row_releases_its_lane(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """Exhausting the total budget removes the row, so later rows to A proceed."""
     activities = {
         "urn:test:a1": _row(PEER_A),
@@ -335,8 +342,8 @@ def test_dead_lettered_row_releases_its_lane(monkeypatch):
 
 @pytest.mark.spec("OX-01-007")
 def test_second_drain_does_not_pop_while_the_first_holds_the_outbox(
-    monkeypatch,
-):
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """While one drain holds the actor's outbox, another drain does not pop from it."""
     activities = {
         "urn:test:a1": _row(PEER_A),
@@ -364,7 +371,9 @@ def test_second_drain_does_not_pop_while_the_first_holds_the_outbox(
 
 
 @pytest.mark.spec("OX-01-007")
-def test_nested_drain_request_returns_and_the_holder_looks_again(monkeypatch):
+def test_nested_drain_request_returns_and_the_holder_looks_again(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """A drain re-entered for the same actor must neither deadlock nor lose rows.
 
     Under Starlette's ``TestClient`` a recipient's BackgroundTask runs inside
@@ -384,7 +393,7 @@ def test_nested_drain_request_returns_and_the_holder_looks_again(monkeypatch):
     rec = _Recorder(activities)
     delivered_a1 = asyncio.Event()
 
-    async def reentrant(actor_id, activity_id, dl_, emitter):
+    async def reentrant(actor_id, activity_id, dl_, emitter) -> None:
         await rec(actor_id, activity_id, dl_, emitter)
         if activity_id == "urn:test:a1":
             delivered_a1.set()
@@ -403,7 +412,9 @@ def test_nested_drain_request_returns_and_the_holder_looks_again(monkeypatch):
 
 
 @pytest.mark.spec("OX-01-004")
-def test_short_and_canonical_actor_ids_share_one_drain_slot(monkeypatch):
+def test_short_and_canonical_actor_ids_share_one_drain_slot(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """The slot is the store's, not the spelling's.
 
     A trigger route forwards the URL segment (a short id) while the inbox
@@ -431,7 +442,9 @@ def test_short_and_canonical_actor_ids_share_one_drain_slot(monkeypatch):
 
 
 @pytest.mark.spec("OX-01-003")
-def test_escaping_delivery_error_requeues_every_undelivered_row(monkeypatch):
+def test_escaping_delivery_error_requeues_every_undelivered_row(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """An error the retry ladder cannot bookkeep interrupts the batch, loses nothing.
 
     ``_deliver_row`` never raises on a delivery failure, so the interruption
@@ -449,7 +462,9 @@ def test_escaping_delivery_error_requeues_every_undelivered_row(monkeypatch):
     dl = _mock_dl(queue, activities)
     started_a1 = asyncio.Event()
 
-    async def exploding_row(actor_id, activity_id, dl_, emitter, retry, errs):
+    async def exploding_row(
+        actor_id, activity_id, dl_, emitter, retry, errs
+    ) -> RowOutcome:
         if activity_id == "urn:test:a1":
             started_a1.set()
             await asyncio.sleep(10)  # in flight until cancelled
@@ -468,7 +483,9 @@ def test_escaping_delivery_error_requeues_every_undelivered_row(monkeypatch):
 
 
 @pytest.mark.spec("OX-01-003")
-def test_cancelling_the_drain_requeues_in_flight_and_waiting_rows(monkeypatch):
+def test_cancelling_the_drain_requeues_in_flight_and_waiting_rows(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """``OutboxMonitor.stop()`` cancels a drain mid-batch; the rows go back."""
     activities = {
         "urn:test:a1": _row(PEER_A),
@@ -478,7 +495,7 @@ def test_cancelling_the_drain_requeues_in_flight_and_waiting_rows(monkeypatch):
     dl = _mock_dl(queue, activities)
     started = asyncio.Event()
 
-    async def slow(actor_id, activity_id, dl_, emitter):
+    async def slow(actor_id, activity_id, dl_, emitter) -> None:
         started.set()
         await asyncio.sleep(10)
 

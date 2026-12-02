@@ -40,6 +40,8 @@ from test.support.act_clock import ACT_AT
 from test.support.act_runner import run_tree
 from test.support.embargo_register import activate, propose
 from test.support.objects import make
+from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
+from vultron.core.behaviors.bridge import BTBridge, BTExecutionResult
 from vultron.core.behaviors.embargo.nodes import (
     ApplyEmbargoActivationFromLedgerNode,
     ApplyEmbargoProposalRejectionFromLedgerNode,
@@ -82,7 +84,7 @@ def _embargo_snapshot() -> dict[str, Any]:
 
 
 def _seed(
-    datalayer, em: EM, *, owner_participant: bool = False
+    datalayer: SqliteDataLayer, em: EM, *, owner_participant: bool = False
 ) -> VulnerabilityCase:
     """A replica whose register has the entry's embargo open as a proposal.
 
@@ -117,7 +119,9 @@ def _seed(
     return case
 
 
-def _apply(bridge, embargo: Any, *, accept: bool = True):
+def _apply(
+    bridge: BTBridge, embargo: Any, *, accept: bool = True
+) -> BTExecutionResult:
     """Replay the owner's Add (or Reject) of *embargo* on the replica."""
     entry = _to_persistable_entry(
         HashChainLedgerRecord(
@@ -154,7 +158,7 @@ def _apply(bridge, embargo: Any, *, accept: bool = True):
     )
 
 
-def _case(datalayer) -> VulnerabilityCase:
+def _case(datalayer: SqliteDataLayer) -> VulnerabilityCase:
     case = datalayer.read(CASE_ID)
     assert isinstance(case, VulnerabilityCase)
     return case
@@ -165,8 +169,8 @@ def _case(datalayer) -> VulnerabilityCase:
 @pytest.mark.spec("EMB-02-001")
 @pytest.mark.parametrize("em_before", [EM.PROPOSED, EM.REVISE])
 def test_the_entry_activates_the_embargo_on_the_replica(
-    bridge, datalayer, em_before
-):
+    bridge: BTBridge, datalayer: SqliteDataLayer, em_before: EM
+) -> None:
     _seed(datalayer, em_before)
 
     assert _apply(bridge, _embargo_snapshot()).status == Status.SUCCESS
@@ -179,7 +183,9 @@ def test_the_entry_activates_the_embargo_on_the_replica(
 
 
 @pytest.mark.spec("SYNC-12-003")
-def test_an_embargo_already_in_force_is_a_no_op(bridge, datalayer):
+def test_an_embargo_already_in_force_is_a_no_op(
+    bridge: BTBridge, datalayer: SqliteDataLayer
+) -> None:
     _seed(datalayer, EM.PROPOSED)
     assert _apply(bridge, _embargo_snapshot()).status == Status.SUCCESS
     before = _case(datalayer).model_dump()
@@ -189,14 +195,18 @@ def test_an_embargo_already_in_force_is_a_no_op(bridge, datalayer):
 
 
 @pytest.mark.spec("SYNC-12-001")
-def test_a_replica_without_the_case_skips(bridge, datalayer):
+def test_a_replica_without_the_case_skips(
+    bridge: BTBridge, datalayer: SqliteDataLayer
+) -> None:
     assert _apply(bridge, _embargo_snapshot()).status == Status.SUCCESS
     assert datalayer.read(EMBARGO_ID) is None
 
 
 @pytest.mark.spec("SYNC-12-001")
 @pytest.mark.spec("EMB-18-003")
-def test_an_embargo_the_replica_cannot_reconstruct_fails(bridge, datalayer):
+def test_an_embargo_the_replica_cannot_reconstruct_fails(
+    bridge: BTBridge, datalayer: SqliteDataLayer
+) -> None:
     """A bare id the replica does not hold blocks persisting the entry."""
     _seed(datalayer, EM.PROPOSED)
 
@@ -207,8 +217,8 @@ def test_an_embargo_the_replica_cannot_reconstruct_fails(bridge, datalayer):
 @pytest.mark.spec("RSH-08-004")
 @pytest.mark.spec("MSM-07-005")
 def test_the_activation_records_the_owners_agreement_on_the_replica(
-    bridge, datalayer
-):
+    bridge: BTBridge, datalayer: SqliteDataLayer
+) -> None:
     """Activating is the owner's agreement (ADR-0122), replayed too."""
     _seed(datalayer, EM.PROPOSED, owner_participant=True)
 
@@ -221,7 +231,9 @@ def test_the_activation_records_the_owners_agreement_on_the_replica(
 
 @pytest.mark.spec("MSM-07-008")
 @pytest.mark.spec("CM-23-016")
-def test_a_declined_owner_agrees_on_the_replica(bridge, datalayer):
+def test_a_declined_owner_agrees_on_the_replica(
+    bridge: BTBridge, datalayer: SqliteDataLayer
+) -> None:
     """The Add states the owner's agreement, a DECLINED row included."""
     _seed(datalayer, EM.PROPOSED, owner_participant=True)
     owner = datalayer.read(f"{CASE_ID}/participants/owner")
@@ -250,8 +262,8 @@ def test_a_declined_owner_agrees_on_the_replica(bridge, datalayer):
 @pytest.mark.spec("CM-23-016")
 @pytest.mark.spec("EP-05-001")
 def test_the_replica_carries_nobody_over_from_the_accept_alone(
-    bridge, datalayer
-):
+    bridge: BTBridge, datalayer: SqliteDataLayer
+) -> None:
     """Each CARRY_OVER row is its own CASE_MANAGER entry (ADR-0124).
 
     A signatory of the replaced embargo keeps its row for the revision as
@@ -289,8 +301,8 @@ def test_the_replica_carries_nobody_over_from_the_accept_alone(
 @pytest.mark.spec("CM-23-016")
 @pytest.mark.spec("SYNC-12-001")
 def test_an_activation_of_an_embargo_not_open_here_is_refused(
-    bridge, datalayer
-):
+    bridge: BTBridge, datalayer: SqliteDataLayer
+) -> None:
     """The register here never saw the proposal: the step does not apply,
     so the entry is refused, never patched over (ADR-0124)."""
     datalayer.save(
@@ -307,7 +319,9 @@ def test_an_activation_of_an_embargo_not_open_here_is_refused(
 
 
 @pytest.mark.spec("EMB-18-003")
-def test_a_carried_embargo_of_another_case_is_refused(bridge, datalayer):
+def test_a_carried_embargo_of_another_case_is_refused(
+    bridge: BTBridge, datalayer: SqliteDataLayer
+) -> None:
     """An inline copy is stored only when it belongs to this case."""
     _seed(datalayer, EM.PROPOSED)
 
@@ -324,8 +338,8 @@ def test_a_carried_embargo_of_another_case_is_refused(bridge, datalayer):
     ("em_before", "em_after"), [(EM.PROPOSED, EM.NONE), (EM.REVISE, EM.ACTIVE)]
 )
 def test_the_rejection_entry_rejects_the_proposal_on_the_replica(
-    bridge, datalayer, em_before, em_after
-):
+    bridge: BTBridge, datalayer: SqliteDataLayer, em_before: EM, em_after: EM
+) -> None:
     _seed(datalayer, em_before, owner_participant=True)
 
     result = _apply(bridge, _embargo_snapshot(), accept=False)
@@ -341,7 +355,9 @@ def test_the_rejection_entry_rejects_the_proposal_on_the_replica(
 
 
 @pytest.mark.spec("SYNC-12-003")
-def test_a_redelivered_rejection_is_a_no_op(bridge, datalayer):
+def test_a_redelivered_rejection_is_a_no_op(
+    bridge: BTBridge, datalayer: SqliteDataLayer
+) -> None:
     _seed(datalayer, EM.PROPOSED)
     assert _apply(bridge, _embargo_snapshot(), accept=False).status == (
         Status.SUCCESS
@@ -355,7 +371,9 @@ def test_a_redelivered_rejection_is_a_no_op(bridge, datalayer):
 
 
 @pytest.mark.spec("SYNC-12-001")
-def test_a_replica_without_the_case_skips_the_rejection(bridge, datalayer):
+def test_a_replica_without_the_case_skips_the_rejection(
+    bridge: BTBridge, datalayer: SqliteDataLayer
+) -> None:
     assert _apply(bridge, _embargo_snapshot(), accept=False).status == (
         Status.SUCCESS
     )
@@ -363,7 +381,9 @@ def test_a_replica_without_the_case_skips_the_rejection(bridge, datalayer):
 
 
 @pytest.mark.spec("CM-23-016")
-def test_a_rejection_naming_a_bare_id_copies_the_step(bridge, datalayer):
+def test_a_rejection_naming_a_bare_id_copies_the_step(
+    bridge: BTBridge, datalayer: SqliteDataLayer
+) -> None:
     """The step needs only the register entry, never the embargo's record."""
     _seed(datalayer, EM.PROPOSED)
 
@@ -377,7 +397,9 @@ def test_a_rejection_naming_a_bare_id_copies_the_step(bridge, datalayer):
 
 @pytest.mark.spec("CM-23-016")
 @pytest.mark.spec("SYNC-12-001")
-def test_a_rejection_of_an_embargo_not_open_here_is_refused(bridge, datalayer):
+def test_a_rejection_of_an_embargo_not_open_here_is_refused(
+    bridge: BTBridge, datalayer: SqliteDataLayer
+) -> None:
     """The register here never saw the proposal: refused, never patched."""
     datalayer.save(
         make(VulnerabilityCase, id_=CASE_ID, attributed_to=OWNER_ACTOR_ID)
@@ -390,7 +412,9 @@ def test_a_rejection_of_an_embargo_not_open_here_is_refused(bridge, datalayer):
 
 
 @pytest.mark.spec("SYNC-12-001")
-def test_a_rejection_naming_no_embargo_fails(bridge, datalayer):
+def test_a_rejection_naming_no_embargo_fails(
+    bridge: BTBridge, datalayer: SqliteDataLayer
+) -> None:
     _seed(datalayer, EM.PROPOSED)
 
     assert _apply(bridge, None, accept=False).status == Status.FAILURE
@@ -401,8 +425,8 @@ def test_a_rejection_naming_no_embargo_fails(bridge, datalayer):
 @pytest.mark.spec("MSM-07-009")
 @pytest.mark.spec("CM-23-016")
 def test_the_rejection_of_the_last_revision_after_disclosure_is_copied(
-    bridge, datalayer
-):
+    bridge: BTBridge, datalayer: SqliteDataLayer
+) -> None:
     """The ``Reject`` entry is the REJECT step, after disclosure as before.
 
     The replica decides nothing: the revision ends ``REJECTED`` and the prior
@@ -424,8 +448,8 @@ def test_the_rejection_of_the_last_revision_after_disclosure_is_copied(
 @pytest.mark.spec("EMB-04-002")
 @pytest.mark.spec("CM-23-016")
 def test_a_rejection_after_another_open_proposal_with_pxa_set_applies(
-    bridge, datalayer
-):
+    bridge: BTBridge, datalayer: SqliteDataLayer
+) -> None:
     """Only the *last* revision is answered with ET (EP-08-001)."""
     case = _seed(datalayer, EM.REVISE)
     other = f"{CASE_ID}/embargo_events/e2"
@@ -442,7 +466,9 @@ def test_a_rejection_after_another_open_proposal_with_pxa_set_applies(
     assert held.em_state == EM.REVISE
 
 
-def _ended_embargo(datalayer, *, reject_first: bool) -> VulnerabilityCase:
+def _ended_embargo(
+    datalayer: SqliteDataLayer, *, reject_first: bool
+) -> VulnerabilityCase:
     """A replica whose embargo in force ended after P was set.
 
     With *reject_first* the revision was rejected before the termination,
@@ -469,8 +495,8 @@ def _ended_embargo(datalayer, *, reject_first: bool) -> VulnerabilityCase:
 @pytest.mark.spec("MSM-07-009")
 @pytest.mark.spec("EMB-04-002")
 def test_a_seed_past_the_termination_replays_the_rejection_forward_only(
-    bridge, datalayer
-):
+    bridge: BTBridge, datalayer: SqliteDataLayer
+) -> None:
     """A seed taken after the ET-answered rejection holds the revision
     ``REJECTED``: the entry is in place, so it is a no-op, not a refusal
     whose Announce is held (ADR-0114)."""
@@ -484,8 +510,8 @@ def test_a_seed_past_the_termination_replays_the_rejection_forward_only(
 @pytest.mark.spec("CM-23-016")
 @pytest.mark.spec("SYNC-12-001")
 def test_a_revision_cancelled_by_a_termination_refuses_the_rejection(
-    bridge, datalayer
-):
+    bridge: BTBridge, datalayer: SqliteDataLayer
+) -> None:
     """The CASE_MANAGER never commits a Reject of a revision a termination
     cancelled, with P/X/A set or not, so this replica has diverged and the
     entry is refused (ADR-0124).  No slot decides the case away (CM-23-016).
@@ -499,7 +525,9 @@ def test_a_revision_cancelled_by_a_termination_refuses_the_rejection(
 
 @pytest.mark.spec("CM-23-016")
 @pytest.mark.spec("EMB-16-001")
-def test_an_abandoned_proposal_refuses_the_rejection(bridge, datalayer):
+def test_an_abandoned_proposal_refuses_the_rejection(
+    bridge: BTBridge, datalayer: SqliteDataLayer
+) -> None:
     """A proposal a threat signal abandoned (no embargo in force) is not one
     the CASE_MANAGER could still reject: the entry is refused."""
     case = _seed(datalayer, EM.PROPOSED)

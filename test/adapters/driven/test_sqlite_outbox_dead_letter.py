@@ -52,7 +52,7 @@ _ACT_ID = "urn:test:activity-001"
 
 
 @pytest.fixture
-def alice_dl(dl):
+def alice_dl(dl: SqliteDataLayer) -> SqliteDataLayer:
     """Alice's own store, reached from *dl* via the named cross-actor route."""
     return dl.clone_for_actor(_ALICE)
 
@@ -62,38 +62,44 @@ def alice_dl(dl):
 # ---------------------------------------------------------------------------
 
 
-def test_get_outbox_attempt_count_default_zero(alice_dl):
+def test_get_outbox_attempt_count_default_zero(
+    alice_dl: SqliteDataLayer,
+) -> None:
     """Attempt count starts at 0 for an unseen activity."""
     assert alice_dl.get_outbox_attempt_count(_ACT_ID) == 0
 
 
-def test_set_and_get_outbox_attempt_count(alice_dl):
+def test_set_and_get_outbox_attempt_count(alice_dl: SqliteDataLayer) -> None:
     """set_outbox_attempt_count persists the value returned by get."""
     alice_dl.set_outbox_attempt_count(_ACT_ID, 5)
     assert alice_dl.get_outbox_attempt_count(_ACT_ID) == 5
 
 
-def test_set_outbox_attempt_count_upsert(alice_dl):
+def test_set_outbox_attempt_count_upsert(alice_dl: SqliteDataLayer) -> None:
     """Setting the count twice keeps only the latest value."""
     alice_dl.set_outbox_attempt_count(_ACT_ID, 3)
     alice_dl.set_outbox_attempt_count(_ACT_ID, 7)
     assert alice_dl.get_outbox_attempt_count(_ACT_ID) == 7
 
 
-def test_clear_outbox_attempt_count_resets_to_zero(alice_dl):
+def test_clear_outbox_attempt_count_resets_to_zero(
+    alice_dl: SqliteDataLayer,
+) -> None:
     """clear_outbox_attempt_count makes the count return 0 again."""
     alice_dl.set_outbox_attempt_count(_ACT_ID, 5)
     alice_dl.clear_outbox_attempt_count(_ACT_ID)
     assert alice_dl.get_outbox_attempt_count(_ACT_ID) == 0
 
 
-def test_clear_outbox_attempt_count_noop_if_absent(alice_dl):
+def test_clear_outbox_attempt_count_noop_if_absent(
+    alice_dl: SqliteDataLayer,
+) -> None:
     """clear_outbox_attempt_count is safe to call when no count is recorded."""
     alice_dl.clear_outbox_attempt_count(_ACT_ID)  # should not raise
     assert alice_dl.get_outbox_attempt_count(_ACT_ID) == 0
 
 
-def test_attempt_counts_are_actor_scoped(dl):
+def test_attempt_counts_are_actor_scoped(dl: SqliteDataLayer) -> None:
     """Attempt counts for different actors are independent."""
     actor_a = dl.clone_for_actor(_ALICE)
     actor_b = dl.clone_for_actor(_BOB)
@@ -102,7 +108,9 @@ def test_attempt_counts_are_actor_scoped(dl):
     assert actor_b.get_outbox_attempt_count(_ACT_ID) == 0
 
 
-def test_attempt_count_distinct_per_activity(alice_dl):
+def test_attempt_count_distinct_per_activity(
+    alice_dl: SqliteDataLayer,
+) -> None:
     """Different activity IDs maintain independent counters."""
     act2 = "urn:test:activity-002"
     alice_dl.set_outbox_attempt_count(_ACT_ID, 3)
@@ -116,12 +124,12 @@ def test_attempt_count_distinct_per_activity(alice_dl):
 # ---------------------------------------------------------------------------
 
 
-def test_dead_letter_list_initially_empty(dl):
+def test_dead_letter_list_initially_empty(dl: SqliteDataLayer) -> None:
     """dead_letter_list returns [] before any entries are appended."""
     assert dl.dead_letter_list() == []
 
 
-def test_dead_letter_append_and_list(alice_dl):
+def test_dead_letter_append_and_list(alice_dl: SqliteDataLayer) -> None:
     """dead_letter_append writes a record readable via dead_letter_list."""
     alice_dl.dead_letter_append(
         _ACT_ID,
@@ -138,7 +146,7 @@ def test_dead_letter_append_and_list(alice_dl):
     assert _BOB in entry.failed_recipients
 
 
-def test_dead_letter_entry_carries_actor_id(alice_dl):
+def test_dead_letter_entry_carries_actor_id(alice_dl: SqliteDataLayer) -> None:
     """dead_letter_append records the actor that owned the failing outbox.
 
     The store already fixes whose outbox this was, so ``actor_id`` is not an
@@ -156,7 +164,7 @@ def test_dead_letter_entry_carries_actor_id(alice_dl):
     assert entries[0].actor_id == _ALICE
 
 
-def test_dead_letter_list_is_actor_scoped(dl):
+def test_dead_letter_list_is_actor_scoped(dl: SqliteDataLayer) -> None:
     """Each actor's dead-letter list holds only that actor's entries.
 
     This replaces a test that asserted ``dead_letter_list`` "returns all
@@ -192,7 +200,7 @@ def test_dead_letter_list_is_actor_scoped(dl):
     assert {e.actor_id for e in pooled} == set(actor_ids)
 
 
-def test_dead_letter_entry_has_timestamp(alice_dl):
+def test_dead_letter_entry_has_timestamp(alice_dl: SqliteDataLayer) -> None:
     """Each dead-letter entry carries a recorded_at timestamp."""
     alice_dl.dead_letter_append(
         _ACT_ID,
@@ -205,8 +213,11 @@ def test_dead_letter_entry_has_timestamp(alice_dl):
 
 
 def test_dead_letter_list_skips_corrupted_entries(
-    alice_dl, dl, caplog, monkeypatch
-):
+    alice_dl: SqliteDataLayer,
+    dl: SqliteDataLayer,
+    caplog: pytest.LogCaptureFixture,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """dead_letter_list silently skips undeserializable entries and returns valid ones."""
     from datetime import UTC, datetime
 
@@ -240,7 +251,9 @@ def test_dead_letter_list_skips_corrupted_entries(
     assert "could not reconstruct" in caplog.text
 
 
-def test_dead_letter_ledger_entry_id_roundtrip(alice_dl):
+def test_dead_letter_ledger_entry_id_roundtrip(
+    alice_dl: SqliteDataLayer,
+) -> None:
     """ledger_entry_id is persisted and readable from the dead-letter store.
 
     OX-14-001: the entry correlates an exhausted activity to its canonical
@@ -259,7 +272,9 @@ def test_dead_letter_ledger_entry_id_roundtrip(alice_dl):
     assert entries[0].ledger_entry_id == ledger_id
 
 
-def test_dead_letter_ledger_entry_id_defaults_to_none(alice_dl):
+def test_dead_letter_ledger_entry_id_defaults_to_none(
+    alice_dl: SqliteDataLayer,
+) -> None:
     """ledger_entry_id is None when not provided (non-ledger activities).
 
     OX-14-001 (AC-4): non-ledger activities dead-letter with the correlation
@@ -277,7 +292,9 @@ def test_dead_letter_ledger_entry_id_defaults_to_none(alice_dl):
 
 
 @pytest.mark.spec("OX-14-001", "OX-14-002")
-def test_resolve_ledger_entry_id_reads_inline_object_from_sqlite(alice_dl):
+def test_resolve_ledger_entry_id_reads_inline_object_from_sqlite(
+    alice_dl: SqliteDataLayer,
+) -> None:
     """_resolve_ledger_entry_id extracts the entry ID from a stored Add(CaseLedgerEntry).
 
     AC-7 (seam): verifies that a real Add(CaseLedgerEntry) activity sealed
@@ -326,39 +343,47 @@ def test_resolve_ledger_entry_id_reads_inline_object_from_sqlite(alice_dl):
 # ---------------------------------------------------------------------------
 
 
-def test_get_inbox_attempt_count_default_zero(alice_dl):
+def test_get_inbox_attempt_count_default_zero(
+    alice_dl: SqliteDataLayer,
+) -> None:
     """Inbox attempt count starts at 0 for an unseen activity."""
     assert alice_dl.get_inbox_attempt_count(_ACT_ID) == 0
 
 
-def test_set_and_get_inbox_attempt_count(alice_dl):
+def test_set_and_get_inbox_attempt_count(alice_dl: SqliteDataLayer) -> None:
     """set_inbox_attempt_count persists the value returned by get."""
     alice_dl.set_inbox_attempt_count(_ACT_ID, 4)
     assert alice_dl.get_inbox_attempt_count(_ACT_ID) == 4
 
 
-def test_set_inbox_attempt_count_upsert(alice_dl):
+def test_set_inbox_attempt_count_upsert(alice_dl: SqliteDataLayer) -> None:
     """Setting the inbox count twice keeps only the latest value."""
     alice_dl.set_inbox_attempt_count(_ACT_ID, 2)
     alice_dl.set_inbox_attempt_count(_ACT_ID, 9)
     assert alice_dl.get_inbox_attempt_count(_ACT_ID) == 9
 
 
-def test_clear_inbox_attempt_count_resets_to_zero(alice_dl):
+def test_clear_inbox_attempt_count_resets_to_zero(
+    alice_dl: SqliteDataLayer,
+) -> None:
     """clear_inbox_attempt_count makes the count return 0 again."""
     alice_dl.set_inbox_attempt_count(_ACT_ID, 4)
     alice_dl.clear_inbox_attempt_count(_ACT_ID)
     assert alice_dl.get_inbox_attempt_count(_ACT_ID) == 0
 
 
-def test_clear_inbox_attempt_count_noop_if_absent(alice_dl):
+def test_clear_inbox_attempt_count_noop_if_absent(
+    alice_dl: SqliteDataLayer,
+) -> None:
     """clear_inbox_attempt_count is safe to call when no count is recorded."""
     alice_dl.clear_inbox_attempt_count(_ACT_ID)  # should not raise
     assert alice_dl.get_inbox_attempt_count(_ACT_ID) == 0
 
 
 @pytest.mark.spec("IE-06-011")
-def test_inbox_and_outbox_attempt_counts_are_independent(alice_dl):
+def test_inbox_and_outbox_attempt_counts_are_independent(
+    alice_dl: SqliteDataLayer,
+) -> None:
     """Inbox and outbox counters for the same activity ID are independent."""
     alice_dl.set_inbox_attempt_count(_ACT_ID, 3)
     alice_dl.set_outbox_attempt_count(_ACT_ID, 7)
@@ -368,7 +393,7 @@ def test_inbox_and_outbox_attempt_counts_are_independent(alice_dl):
 
 @pytest.mark.spec("IE-06-004")
 @pytest.mark.spec("IE-06-011")
-def test_inbox_attempt_count_survives_store_restart(tmp_db_url):
+def test_inbox_attempt_count_survives_store_restart(tmp_db_url: str) -> None:
     """Inbox attempt count persists after closing and re-opening the store.
 
     AC-3 of #4168 and the IE-06-004 verification clause: "the attempt count
@@ -398,12 +423,14 @@ def test_inbox_attempt_count_survives_store_restart(tmp_db_url):
 # ---------------------------------------------------------------------------
 
 
-def test_inbox_dead_letter_list_initially_empty(alice_dl):
+def test_inbox_dead_letter_list_initially_empty(
+    alice_dl: SqliteDataLayer,
+) -> None:
     """inbox_dead_letter_list returns [] before any entries are appended."""
     assert alice_dl.inbox_dead_letter_list() == []
 
 
-def test_inbox_dead_letter_append_and_list(alice_dl):
+def test_inbox_dead_letter_append_and_list(alice_dl: SqliteDataLayer) -> None:
     """inbox_dead_letter_append writes a record readable via inbox_dead_letter_list."""
     alice_dl.inbox_dead_letter_append(
         _ACT_ID,
@@ -420,7 +447,9 @@ def test_inbox_dead_letter_append_and_list(alice_dl):
     assert entry.last_error == "RuntimeError: handler bug"
 
 
-def test_inbox_dead_letter_entry_carries_actor_id(alice_dl):
+def test_inbox_dead_letter_entry_carries_actor_id(
+    alice_dl: SqliteDataLayer,
+) -> None:
     """inbox_dead_letter_append records the actor that owned the failing inbox."""
     alice_dl.inbox_dead_letter_append(
         _ACT_ID,
@@ -434,7 +463,7 @@ def test_inbox_dead_letter_entry_carries_actor_id(alice_dl):
 
 @pytest.mark.spec("IE-06-004")
 @pytest.mark.spec("IE-06-011")
-def test_inbox_dead_letter_survives_store_restart(tmp_db_url):
+def test_inbox_dead_letter_survives_store_restart(tmp_db_url: str) -> None:
     """Inbox dead-letter entries persist after closing and re-opening the store.
 
     Companion to test_inbox_attempt_count_survives_store_restart: verifies
@@ -481,7 +510,7 @@ class _FixedBookkeepingClock:
 _BOOKKEPT = datetime(2026, 3, 1, 12, 0, tzinfo=UTC)
 
 
-def test_dead_letters_stamp_from_the_bookkeeping_clock():
+def test_dead_letters_stamp_from_the_bookkeeping_clock() -> None:
     clock = _FixedBookkeepingClock(_BOOKKEPT)
     store = SqliteDataLayer(
         "sqlite:///:memory:", actor_id=_ALICE, bookkeeping_clock=clock
@@ -498,7 +527,7 @@ def test_dead_letters_stamp_from_the_bookkeeping_clock():
     assert clock.reads == 2
 
 
-def test_a_cloned_store_keeps_the_bookkeeping_clock():
+def test_a_cloned_store_keeps_the_bookkeeping_clock() -> None:
     clock = _FixedBookkeepingClock(_BOOKKEPT)
     store = SqliteDataLayer(
         "sqlite:///:memory:", actor_id=_ALICE, bookkeeping_clock=clock
@@ -514,7 +543,9 @@ def test_a_cloned_store_keeps_the_bookkeeping_clock():
 @pytest.mark.parametrize(
     "entry_type", [OutboxDeadLetterEntry, InboxDeadLetterEntry]
 )
-def test_a_dead_letter_entry_needs_its_recorded_at(entry_type):
+def test_a_dead_letter_entry_needs_its_recorded_at(
+    entry_type: type[InboxDeadLetterEntry | OutboxDeadLetterEntry],
+) -> None:
     with pytest.raises(ValidationError, match="recorded_at"):
         entry_type(
             activity_id=_ACT_ID,

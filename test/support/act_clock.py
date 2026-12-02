@@ -89,7 +89,7 @@ def recorded_clock_reads() -> Iterator[list[datetime]]:
 
     class _Counting(real):  # type: ignore[valid-type, misc]
         @classmethod
-        def now(cls, tz=None):  # type: ignore[override]
+        def now(cls, tz: tzinfo | None = None) -> datetime:  # type: ignore[override]
             value = real.now(tz)
             reads.append(value)
             return value

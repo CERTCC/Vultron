@@ -63,7 +63,7 @@ def _offer_report() -> dict[str, Any]:
 @pytest.mark.spec("VM-08-002")
 def test_evidence_is_taken_before_the_parser_expands_the_body(
     monkeypatch: pytest.MonkeyPatch,
-):
+) -> None:
     """Expansion that rewrites the body in place cannot reach the evidence.
 
     ``_expand_inline_object`` is the parser's first step after the evidence is
@@ -89,7 +89,7 @@ def test_evidence_is_taken_before_the_parser_expands_the_body(
 
 
 @pytest.mark.spec("VM-08-005")
-def test_mutating_the_parsed_nested_object_leaves_the_evidence():
+def test_mutating_the_parsed_nested_object_leaves_the_evidence() -> None:
     """The nested core object is mutable by design; the evidence is not."""
     body = _offer_report()
     activity = parse_activity(body)
@@ -103,7 +103,7 @@ def test_mutating_the_parsed_nested_object_leaves_the_evidence():
 
 
 @pytest.mark.spec("VM-08-005")
-def test_mutating_the_callers_body_after_parse_leaves_the_evidence():
+def test_mutating_the_callers_body_after_parse_leaves_the_evidence() -> None:
     """The evidence is a copy, not a view of the ``dict`` the caller passed."""
     body = _offer_report()
     received = copy.deepcopy(body)
@@ -116,7 +116,7 @@ def test_mutating_the_callers_body_after_parse_leaves_the_evidence():
 
 
 @pytest.mark.spec("VM-08-002")
-def test_each_read_of_the_evidence_is_a_fresh_copy():
+def test_each_read_of_the_evidence_is_a_fresh_copy() -> None:
     """What one reader does to its copy is invisible to the next reader."""
     activity = parse_activity(_offer_report())
 
@@ -128,7 +128,7 @@ def test_each_read_of_the_evidence_is_a_fresh_copy():
 
 
 @pytest.mark.spec("VM-08-002")
-def test_evidence_is_sealed_once():
+def test_evidence_is_sealed_once() -> None:
     """Resealing the same text is a no-op; different text is refused."""
     activity = parse_activity(_offer_report())
     sealed = activity.received_evidence_json
@@ -143,7 +143,7 @@ def test_evidence_is_sealed_once():
 
 @pytest.mark.spec("VM-08-002")
 @pytest.mark.parametrize("value", [math.nan, math.inf, object()])
-def test_body_that_is_not_json_is_refused(value: object):
+def test_body_that_is_not_json_is_refused(value: object) -> None:
     """A body holding a non-JSON value did not arrive as JSON; refuse it."""
     body = _offer_report()
     body["summary"] = value
@@ -162,7 +162,7 @@ def test_body_that_is_not_json_is_refused(value: object):
         ),
     ],
 )
-def test_body_that_json_would_rewrite_is_refused(mutate: Any):
+def test_body_that_json_would_rewrite_is_refused(mutate: Any) -> None:
     """A value ``json.dumps`` rewrites would seal a body that never arrived."""
     body = _offer_report()
     mutate(body)
@@ -172,7 +172,7 @@ def test_body_that_json_would_rewrite_is_refused(mutate: Any):
 
 
 @pytest.mark.spec("VM-08-002")
-def test_sealed_evidence_takes_part_in_equality():
+def test_sealed_evidence_takes_part_in_equality() -> None:
     """Pydantic compares private attributes, so evidence is part of ``==``.
 
     A parsed activity therefore differs from an otherwise identical copy that
@@ -188,7 +188,7 @@ def test_sealed_evidence_takes_part_in_equality():
 
 
 @pytest.mark.spec("VM-08-002")
-def test_an_activity_built_in_process_carries_no_evidence():
+def test_an_activity_built_in_process_carries_no_evidence() -> None:
     """Only a received activity has received evidence."""
     from vultron.wire.as2.vocab.base.objects.activities.transitive import (
         as_Offer,
@@ -201,7 +201,7 @@ def test_an_activity_built_in_process_carries_no_evidence():
 
 
 @pytest.mark.spec("VM-08-002")
-def test_the_extracted_event_carries_the_evidence_text_unchanged():
+def test_the_extracted_event_carries_the_evidence_text_unchanged() -> None:
     """The event core dispatches on carries the sealed text, not a rendering."""
     from vultron.semantic_registry import extract_event
 
@@ -214,7 +214,7 @@ def test_the_extracted_event_carries_the_evidence_text_unchanged():
 
 
 @pytest.mark.spec("VM-08-002")
-def test_an_event_from_an_activity_without_evidence_carries_none():
+def test_an_event_from_an_activity_without_evidence_carries_none() -> None:
     """No evidence is invented for an activity that was not received."""
     from vultron.semantic_registry import extract_event
     from vultron.wire.as2.factories import rm_submit_report_activity
@@ -238,7 +238,9 @@ def test_an_event_from_an_activity_without_evidence_carries_none():
 
 @pytest.mark.spec("VM-08-002")
 @pytest.mark.parametrize("evidence", ["not json", "[1, 2]", '"text"'])
-def test_an_event_refuses_evidence_that_is_not_a_json_object(evidence: str):
+def test_an_event_refuses_evidence_that_is_not_a_json_object(
+    evidence: str,
+) -> None:
     """Received evidence is the text of a body, which is always an object."""
     from pydantic import ValidationError
 
@@ -254,7 +256,7 @@ def test_an_event_refuses_evidence_that_is_not_a_json_object(evidence: str):
 
 
 @pytest.mark.spec("DL-06-004")
-def test_an_inlined_copy_dumps_as_the_received_body_on_the_as2_path():
+def test_an_inlined_copy_dumps_as_the_received_body_on_the_as2_path() -> None:
     """``inlined_as_received`` makes the copy's AS2 form the sealed body,
     keys the vocabulary does not name included; its storage dump, and the
     original's AS2 dump, are unchanged (ADR-0149)."""
@@ -268,7 +270,7 @@ def test_an_inlined_copy_dumps_as_the_received_body_on_the_as2_path():
     assert inlined.model_dump(mode="json") == parsed.model_dump(mode="json")
 
 
-def test_an_activity_with_no_evidence_cannot_be_inlined_as_received():
+def test_an_activity_with_no_evidence_cannot_be_inlined_as_received() -> None:
     """An activity this process built has no received body to embed."""
     built = parse_activity(_offer_report()).model_copy()
     unsealed = type(built).model_validate(built.model_dump(by_alias=True))

@@ -101,7 +101,7 @@ def _iter_trees():
         yield from _corpus.files_mentioning("outbox_handler", under=root)
 
 
-def test_outbox_handler_never_takes_a_positional_emitter():
+def test_outbox_handler_never_takes_a_positional_emitter() -> None:
     """No call site passes outbox_handler a third positional argument."""
     violations: list[str] = []
 
@@ -125,7 +125,7 @@ def test_outbox_handler_never_takes_a_positional_emitter():
     )
 
 
-def test_ratchet_detects_a_positional_emitter():
+def test_ratchet_detects_a_positional_emitter() -> None:
     """The ratchet fires on the shape it exists to forbid.
 
     Without this, a change that broke ``_positional_args_to_outbox_handler``
@@ -142,7 +142,7 @@ def test_ratchet_detects_a_positional_emitter():
     assert all(len(args) == 3 for args in found)
 
 
-def test_ratchet_accepts_the_corrected_shapes():
+def test_ratchet_accepts_the_corrected_shapes() -> None:
     """Two-positional calls and keyword emitters do not trip the ratchet."""
     ok = _corpus.parse_inline(
         "background_tasks.add_task(outbox_handler, actor_id, actor_dl)\n"

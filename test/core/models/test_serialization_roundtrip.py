@@ -32,7 +32,7 @@ from vultron.core.models.base import CoreObject, CoreRecord
 class TestCoreRecordIdAlias:
     """CoreRecord.id_ must serialise as ``"id"`` and deserialise from ``"id"``."""
 
-    def test_model_dump_by_alias_uses_id_key(self):
+    def test_model_dump_by_alias_uses_id_key(self) -> None:
         """model_dump(by_alias=True) must emit ``"id"``, not ``"id_"``."""
         obj = CoreRecord(id_="urn:uuid:keep-me")
         dumped = obj.model_dump(by_alias=True)
@@ -44,17 +44,17 @@ class TestCoreRecordIdAlias:
         )
         assert dumped["id"] == "urn:uuid:keep-me"
 
-    def test_model_validate_from_id_key(self):
+    def test_model_validate_from_id_key(self) -> None:
         """model_validate({'id': ...}) must populate id_ from the ``"id"`` key."""
         obj = CoreRecord.model_validate({"id": "urn:uuid:from-json"})
         assert obj.id_ == "urn:uuid:from-json"
 
-    def test_model_validate_from_id_underscore_key(self):
+    def test_model_validate_from_id_underscore_key(self) -> None:
         """model_validate({'id_': ...}) must still work (populate_by_name)."""
         obj = CoreRecord.model_validate({"id_": "urn:uuid:from-field-name"})
         assert obj.id_ == "urn:uuid:from-field-name"
 
-    def test_id_survives_dump_validate_roundtrip(self):
+    def test_id_survives_dump_validate_roundtrip(self) -> None:
         """id_ must survive a dump → validate round-trip unchanged."""
         original = CoreRecord(id_="urn:uuid:roundtrip")
         dumped = original.model_dump(by_alias=True)
@@ -65,7 +65,7 @@ class TestCoreRecordIdAlias:
 class TestVultronObjectIdAlias:
     """CoreObject inherits from CoreRecord; id_ aliases must propagate."""
 
-    def test_model_dump_by_alias_uses_id_key(self):
+    def test_model_dump_by_alias_uses_id_key(self) -> None:
         obj = make(CoreObject, id_="urn:uuid:obj-test")
         dumped = obj.model_dump(by_alias=True)
         assert "id" in dumped
@@ -80,7 +80,7 @@ class TestVultronObjectIdAlias:
 class TestVultronActivityIdRoundTrip:
     """VultronActivity must preserve id_ through dump → validate cycles."""
 
-    def test_id_preserved_in_roundtrip(self):
+    def test_id_preserved_in_roundtrip(self) -> None:
         act = make(
             VultronActivity,
             id_="urn:uuid:act-original",
@@ -112,7 +112,9 @@ SUBCLASS_TEST_CASES = [
 class TestSubclassTypeAlias:
     """Subclasses that override type_ must retain serialization aliases."""
 
-    def test_dump_by_alias_uses_type_key(self, cls, expected_type):
+    def test_dump_by_alias_uses_type_key(
+        self, cls, expected_type: str
+    ) -> None:
         """model_dump(by_alias=True) must emit ``"type"``, not ``"type_"``."""
         obj = make(cls, actor="https://example.org/actors/test")
         dumped = obj.model_dump(by_alias=True)
@@ -124,7 +126,7 @@ class TestSubclassTypeAlias:
         )
         assert dumped["type"] == expected_type
 
-    def test_validate_from_type_key(self, cls, expected_type):
+    def test_validate_from_type_key(self, cls, expected_type: str) -> None:
         """model_validate({'type': ...}) must populate type_ correctly."""
         data = {
             "type": expected_type,
@@ -142,7 +144,7 @@ class TestSubclassTypeAlias:
 class TestCrossModelRoundTrip:
     """Simulate the outbox_handler conversion: as_Activity.model_dump → VultronActivity.model_validate."""
 
-    def test_as_create_to_vultron_activity_preserves_id(self):
+    def test_as_create_to_vultron_activity_preserves_id(self) -> None:
         """When outbox_handler converts as_Create → VultronActivity, the id must survive."""
         # Simulate what as_Create.model_dump(by_alias=True) produces
         as_create_dump = {
@@ -158,7 +160,7 @@ class TestCrossModelRoundTrip:
         assert vultron_act.id_ == "urn:uuid:original-activity-id"
         assert vultron_act.type_ == "Create"
 
-    def test_vultron_activity_dump_for_http_delivery(self):
+    def test_vultron_activity_dump_for_http_delivery(self) -> None:
         """VultronActivity.model_dump(by_alias=True) must produce valid HTTP payload."""
         act = make(
             VultronActivity,

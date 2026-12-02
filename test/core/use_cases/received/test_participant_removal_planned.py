@@ -306,7 +306,9 @@ def removal_case() -> _RemovalCase:
 
 
 @pytest.mark.spec("CM-31-015")
-def test_removal_keeps_the_record_on_the_roster(removal_case) -> None:
+def test_removal_keeps_the_record_on_the_roster(
+    removal_case: _RemovalCase,
+) -> None:
     """Removal withdraws entitlement; the record, and its index entry, stay."""
     result = removal_case.remove(VENDOR)
 
@@ -349,7 +351,7 @@ def test_removal_keeps_the_status_history_and_the_ledger() -> None:
 @pytest.mark.spec("CM-31-003")
 @pytest.mark.spec("CM-31-020")
 def test_case_publishes_active_participants_and_round_trips(
-    removal_case,
+    removal_case: _RemovalCase,
 ) -> None:
     """``activeParticipants`` is computed, published, and read back cleanly.
 
@@ -387,7 +389,7 @@ def test_case_publishes_active_participants_and_round_trips(
     ],
 )
 def test_removal_is_refused_unless_the_owner_removes_a_removable_participant(
-    removal_case, sender: str, removed: str
+    removal_case: _RemovalCase, sender: str, removed: str
 ) -> None:
     """Only the Case Owner may remove, and never the manager or the owner."""
     result = removal_case.route(
@@ -405,7 +407,7 @@ def test_removal_is_refused_unless_the_owner_removes_a_removable_participant(
 
 @pytest.mark.spec("CM-31-004")
 def test_removal_naming_no_participant_of_the_case_is_refused(
-    removal_case,
+    removal_case: _RemovalCase,
 ) -> None:
     """A ``Remove`` naming an actor with no record on the case is refused."""
     removal_case.dl.create(_record(STRANGER, [CVDRole.VENDOR]))
@@ -426,7 +428,7 @@ def test_removal_naming_no_participant_of_the_case_is_refused(
 
 
 @pytest.mark.spec("CM-31-022")
-def test_a_second_removal_is_skipped(removal_case) -> None:
+def test_a_second_removal_is_skipped(removal_case: _RemovalCase) -> None:
     """Removing an already-removed participant is a no-op, reported as such."""
     assert removal_case.remove(VENDOR).disposition is (
         HandlerDisposition.APPLIED
@@ -464,7 +466,7 @@ def test_only_the_owners_removal_records_a_removal_fact() -> None:
 @pytest.mark.spec("CM-31-025")
 @pytest.mark.spec("CM-31-024")
 def test_removal_is_one_canonical_ledger_entry_by_the_owner(
-    removal_case,
+    removal_case: _RemovalCase,
 ) -> None:
     """The owner's received ``Remove`` is the single entry for the move."""
     from vultron.core.behaviors.sync.nodes.canonical_entry import (
@@ -483,7 +485,7 @@ def test_removal_is_one_canonical_ledger_entry_by_the_owner(
 
 @pytest.mark.spec("CM-31-006")
 def test_removed_participant_is_announced_the_owners_remove(
-    removal_case,
+    removal_case: _RemovalCase,
 ) -> None:
     """The manager tells the removed party with ``Announce(<the Owner's
     Remove>)``, its own act (ADR-0199)."""
@@ -498,7 +500,7 @@ def test_removed_participant_is_announced_the_owners_remove(
 
 @pytest.mark.spec("CM-31-027")
 def test_removal_entry_fans_out_to_the_removed_participant(
-    removal_case,
+    removal_case: _RemovalCase,
 ) -> None:
     """The removed party is sent the removal entry, its last one."""
     before = len(removal_case.ledger())
@@ -535,7 +537,9 @@ def test_add_log_entry_tree_has_a_removal_replay_node() -> None:
 
 
 @pytest.mark.spec("CM-31-008")
-def test_removal_leaves_embargo_consent_untouched(removal_case) -> None:
+def test_removal_leaves_embargo_consent_untouched(
+    removal_case: _RemovalCase,
+) -> None:
     """A removed signatory stays bound by the embargo it accepted."""
     removal_case.remove(VENDOR)
 
@@ -547,7 +551,9 @@ def test_removal_leaves_embargo_consent_untouched(removal_case) -> None:
 
 
 @pytest.mark.spec("CM-31-009")
-def test_removed_signatory_is_sent_the_termination(removal_case) -> None:
+def test_removed_signatory_is_sent_the_termination(
+    removal_case: _RemovalCase,
+) -> None:
     """Terminating the embargo sends the removed signatory a direct ET."""
     removal_case.remove(VENDOR)
     assert VENDOR in removal_case.read_case().actor_participant_index
@@ -626,7 +632,9 @@ def test_paused_replica_ignores_an_ending_notice_from_a_non_manager() -> None:
 
 
 @pytest.mark.spec("CM-31-011")
-def test_owner_add_reinstates_a_removed_participant(removal_case) -> None:
+def test_owner_add_reinstates_a_removed_participant(
+    removal_case: _RemovalCase,
+) -> None:
     """The owner's ``Add(<Actor>)`` reverses a removal."""
     removal_case.remove(VENDOR)
 
@@ -646,7 +654,7 @@ def test_owner_add_reinstates_a_removed_participant(removal_case) -> None:
 
 @pytest.mark.spec("CM-31-036")
 def test_add_naming_a_participant_that_is_not_removed_is_refused(
-    removal_case,
+    removal_case: _RemovalCase,
 ) -> None:
     """``Add`` only reinstates; it is not a way to seat a member."""
     result = removal_case.route(

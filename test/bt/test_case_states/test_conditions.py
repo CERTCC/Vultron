@@ -93,99 +93,99 @@ class MyTestCase(unittest.TestCase):
                     f"{node.name} expected FAILURE on state:{state.name}"
                 )
 
-    def test_cs_in_state_vendor_aware(self):
+    def test_cs_in_state_vendor_aware(self) -> None:
         self._ab(node_cls=csc.CSinStateVendorAware, expect_true_when="V")
 
-    def test_cs_in_state_vendor_unaware(self):
+    def test_cs_in_state_vendor_unaware(self) -> None:
         self._ab(node_cls=csc.CSinStateVendorUnaware, expect_true_when="v")
 
-    def test_cs_in_state_fix_ready(self):
+    def test_cs_in_state_fix_ready(self) -> None:
         self._ab(node_cls=csc.CSinStateFixReady, expect_true_when="F")
 
-    def test_cs_in_state_fix_not_ready(self):
+    def test_cs_in_state_fix_not_ready(self) -> None:
         self._ab(node_cls=csc.CSinStateFixNotReady, expect_true_when="f")
 
-    def test_cs_in_state_fix_deployed(self):
+    def test_cs_in_state_fix_deployed(self) -> None:
         self._ab(node_cls=csc.CSinStateFixDeployed, expect_true_when="D")
 
-    def test_cs_in_state_fix_not_deployed(self):
+    def test_cs_in_state_fix_not_deployed(self) -> None:
         self._ab(node_cls=csc.CSinStateFixNotDeployed, expect_true_when="d")
 
-    def test_cs_in_state_public_aware(self):
+    def test_cs_in_state_public_aware(self) -> None:
         self._ab(node_cls=csc.CSinStatePublicAware, expect_true_when="P")
 
-    def test_cs_in_state_public_unaware(self):
+    def test_cs_in_state_public_unaware(self) -> None:
         self._ab(node_cls=csc.CSinStatePublicUnaware, expect_true_when="p")
 
-    def test_cs_in_state_exploit_public(self):
+    def test_cs_in_state_exploit_public(self) -> None:
         self._ab(node_cls=csc.CSinStateExploitPublic, expect_true_when="X")
 
-    def test_cs_in_state_no_exploit_public(self):
+    def test_cs_in_state_no_exploit_public(self) -> None:
         self._ab(node_cls=csc.CSinStateNoExploitPublic, expect_true_when="x")
 
-    def test_cs_in_state_attacks_observed(self):
+    def test_cs_in_state_attacks_observed(self) -> None:
         self._ab(node_cls=csc.CSinStateAttacksObserved, expect_true_when="A")
 
-    def test_cs_in_state_no_attacks_observed(self):
+    def test_cs_in_state_no_attacks_observed(self) -> None:
         self._ab(node_cls=csc.CSinStateNoAttacksObserved, expect_true_when="a")
 
-    def test_PX_combo(self):
+    def test_PX_combo(self) -> None:
         self._ab(
             node_cls=csc.CSinStatePublicAwareAndExploitPublic,
             expect_true_when="PX",
         )
 
-    def test_VF_combo(self):
+    def test_VF_combo(self) -> None:
         self._ab(
             node_cls=csc.CSinStateVendorAwareAndFixReady, expect_true_when="VF"
         )
 
-    def test_VFD_combo(self):
+    def test_VFD_combo(self) -> None:
         self._ab(
             node_cls=csc.CSinStateVendorAwareAndFixReadyAndFixDeployed,
             expect_true_when="VFD",
         )
 
-    def test_pxa_combo(self):
+    def test_pxa_combo(self) -> None:
         self._ab(
             node_cls=csc.CSinStateNotPublicNoExploitNoAttacks,
             expect_true_when="pxa",
         )
 
-    def test_P_or_X_or_A_combo_P(self):
+    def test_P_or_X_or_A_combo_P(self) -> None:
         self._ab(
             node_cls=csc.CSinStatePublicAwareOrExploitPublicOrAttacksObserved,
             expect_true_when="P",
             extra=["X", "A"],
         )
 
-    def test_P_or_X_or_A_combo_X(self):
+    def test_P_or_X_or_A_combo_X(self) -> None:
         self._ab(
             node_cls=csc.CSinStatePublicAwareOrExploitPublicOrAttacksObserved,
             expect_true_when="X",
             extra=["P", "A"],
         )
 
-    def test_P_or_X_or_A_combo_A(self):
+    def test_P_or_X_or_A_combo_A(self) -> None:
         self._ab(
             node_cls=csc.CSinStatePublicAwareOrExploitPublicOrAttacksObserved,
             expect_true_when="A",
             extra=["P", "X"],
         )
 
-    def test_dpxa_combo(self):
+    def test_dpxa_combo(self) -> None:
         self._ab(
             node_cls=csc.CSinStateNotDeployedNotPublicNoExploitNoAttacks,
             expect_true_when="dpxa",
         )
 
-    def test_dP_combo(self):
+    def test_dP_combo(self) -> None:
         self._ab(
             node_cls=csc.CSinStateNotDeployedButPublicAware,
             expect_true_when="dP",
         )
 
-    def test_VFd_combo(self):
+    def test_VFd_combo(self) -> None:
         self._ab(
             node_cls=csc.CSinStateVendorAwareFixReadyFixNotDeployed,
             expect_true_when="VFd",

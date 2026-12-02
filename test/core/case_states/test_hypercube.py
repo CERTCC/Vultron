@@ -24,14 +24,14 @@ from vultron.errors import TransitionValidationError
 
 
 class MyTestCase(unittest.TestCase):
-    def test_create_graph(self):
+    def test_create_graph(self) -> None:
         G = graph._create_graph()
         states = valid_states()
         assert len(G.nodes) == len(states)
         for state in states:
             assert state in G.nodes
 
-    def test_diffstate(self):
+    def test_diffstate(self) -> None:
         states = valid_states()
         for s1, s2 in product(states, states):
             try:
@@ -49,27 +49,27 @@ class MyTestCase(unittest.TestCase):
             assert diff[0][1].isupper()
             assert diff[0][0].upper() == diff[0][1]
 
-    def test_model_states(self):
+    def test_model_states(self) -> None:
         states = valid_states()
         m = hc.CVDmodel()
         assert len(m.states) == len(states)
         for state in states:
             assert state in m.states
 
-    def test_model_graph(self):
+    def test_model_graph(self) -> None:
         m = hc.CVDmodel()
         assert len(m.G.nodes) == len(m.states)
         for state in m.states:
             assert state in m.G.nodes
 
-    def test_model_previous_state(self):
+    def test_model_previous_state(self) -> None:
         m = hc.CVDmodel()
         for state in m.states:
             previous = m.previous_state(state)
             for pred in m.G.predecessors(state):
                 assert pred in previous
 
-    def test_model_next_state(self):
+    def test_model_next_state(self) -> None:
         m = hc.CVDmodel()
         for state in m.states:
             next = m.next_state(state)
@@ -77,17 +77,17 @@ class MyTestCase(unittest.TestCase):
             for succ in m.G.successors(state):
                 assert succ in next
 
-    def test_paths_between(self):
+    def test_paths_between(self) -> None:
         m = hc.CVDmodel()
         paths = list(m.paths_between("vfdpxa", "VFDPXA"))
         assert len(paths) == 70
 
-    def test_paths_from(self):
+    def test_paths_from(self) -> None:
         m = hc.CVDmodel()
         paths = list(m.paths_from("vfdpxa"))
         assert len(paths) == 70
 
-    def test_paths_to(self):
+    def test_paths_to(self) -> None:
         m = hc.CVDmodel()
         paths = list(m.paths_to("VFDPXA"))
         assert len(paths) == 70

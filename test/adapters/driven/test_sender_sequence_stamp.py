@@ -201,7 +201,9 @@ def test_an_activity_to_the_participants_collection_is_numbered() -> None:
 
 
 @pytest.mark.spec("SYNC-21-003")
-def test_a_trigger_whose_seal_fails_gives_its_number_back(monkeypatch) -> None:
+def test_a_trigger_whose_seal_fails_gives_its_number_back(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     net = _network("seal-fails")
 
     def _fail(*_args: object, **_kwargs: object) -> str:

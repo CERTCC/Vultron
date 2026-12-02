@@ -63,7 +63,12 @@ def _at(second: int) -> datetime:
     return datetime.fromisoformat(stamp(second))
 
 
-def _change(machine, before, after, participant=None) -> StateChange:
+def _change(
+    machine: StateMachine,
+    before: str,
+    after: str,
+    participant: str | None = None,
+) -> StateChange:
     return StateChange(
         machine=machine, participant=participant, before=before, after=after
     )
@@ -88,7 +93,7 @@ def _vendor_case() -> Ledger:
     return ledger
 
 
-def test_each_entry_has_one_line_in_log_index_order():
+def test_each_entry_has_one_line_in_log_index_order() -> None:
     """AC-1: one line per ledger entry, in log-index order."""
     ledger = _vendor_case()
     lines = case_narrative(ledger.case_ledger())
@@ -99,7 +104,7 @@ def test_each_entry_has_one_line_in_log_index_order():
 
 @pytest.mark.spec("CEH-03-007")
 @pytest.mark.spec("CEH-03-008")
-def test_a_line_keeps_the_claimed_time_and_the_commit_stamp_apart():
+def test_a_line_keeps_the_claimed_time_and_the_commit_stamp_apart() -> None:
     ledger = Ledger()
     ledger.standard_genesis()
     ledger.add("add_note_to_case", "Add", REPORTER, claimed=stamp(3))
@@ -117,7 +122,9 @@ def test_a_line_keeps_the_claimed_time_and_the_commit_stamp_apart():
 @pytest.mark.spec("CEH-01-006")
 @pytest.mark.spec("CEH-01-007")
 @pytest.mark.spec("DRPT-03-004")
-def test_a_line_names_the_actor_and_object_and_reads_the_registry_phrase():
+def test_a_line_names_the_actor_and_object_and_reads_the_registry_phrase() -> (
+    None
+):
     """AC-2: who did what, by display name and registry phrase."""
     ledger = _vendor_case()
     ledger.entries[0]["payloadSnapshot"]["actor"] = {
@@ -140,7 +147,7 @@ def test_a_line_names_the_actor_and_object_and_reads_the_registry_phrase():
     assert proposal.phrase == "Reporter proposed an embargo"
 
 
-def test_a_line_lists_every_state_change_its_entry_caused():
+def test_a_line_lists_every_state_change_its_entry_caused() -> None:
     """AC-2: RM, EM, VFD and PXA changes, each on the entry that made it."""
     lines = case_narrative(_vendor_case().case_ledger())
     rm, em, vfd, pxa = (
@@ -167,7 +174,7 @@ def test_a_line_lists_every_state_change_its_entry_caused():
 
 @pytest.mark.spec("CEH-04-013")
 @pytest.mark.spec("CEH-04-015")
-def test_an_entry_that_moves_no_state_forward_lists_no_change():
+def test_an_entry_that_moves_no_state_forward_lists_no_change() -> None:
     ledger = Ledger()
     ledger.standard_genesis()
     seat_vendor(ledger, VENDOR, "VF")
@@ -178,7 +185,7 @@ def test_an_entry_that_moves_no_state_forward_lists_no_change():
     assert [line.changes for line in lines[2:]] == [(), (), ()]
 
 
-def test_an_entry_the_walk_cannot_read_keeps_its_line_and_says_why():
+def test_an_entry_the_walk_cannot_read_keeps_its_line_and_says_why() -> None:
     ledger = Ledger()
     ledger.standard_genesis()
     ledger.add("future_thing", "Note", REPORTER)
@@ -193,7 +200,7 @@ def test_an_entry_the_walk_cannot_read_keeps_its_line_and_says_why():
     assert unstamped.notes == ("no commit stamp",)
 
 
-def test_an_entry_with_no_semantic_type_reads_as_an_action():
+def test_an_entry_with_no_semantic_type_reads_as_an_action() -> None:
     ledger = Ledger()
     ledger.standard_genesis()
     ledger.add("add_note_to_case", "Add", REPORTER)
@@ -205,7 +212,7 @@ def test_an_entry_with_no_semantic_type_reads_as_an_action():
     assert untyped.notes
 
 
-def test_a_register_with_no_em_state_says_so_once_and_changes_no_em():
+def test_a_register_with_no_em_state_says_so_once_and_changes_no_em() -> None:
     ledger = Ledger()
     ledger.standard_genesis()
     broken = {
@@ -227,7 +234,7 @@ def test_a_register_with_no_em_state_says_so_once_and_changes_no_em():
     assert second.notes == ()
 
 
-def test_a_register_broken_another_way_says_so_again():
+def test_a_register_broken_another_way_says_so_again() -> None:
     ledger = Ledger()
     ledger.genesis([], with_embargo=False)
     for register in (
@@ -255,7 +262,7 @@ def test_a_register_broken_another_way_says_so_again():
     assert first.changes == second.changes == ()
 
 
-def test_a_line_after_a_hole_names_the_entries_missing_before_it():
+def test_a_line_after_a_hole_names_the_entries_missing_before_it() -> None:
     ledger = _vendor_case()
     del ledger.entries[2:4]
     case_ledger = ledger.case_ledger()
@@ -270,7 +277,7 @@ def test_a_line_after_a_hole_names_the_entries_missing_before_it():
     ]
 
 
-def test_a_line_where_the_copies_disagree_says_so():
+def test_a_line_where_the_copies_disagree_says_so() -> None:
     ledger = _vendor_case()
     other = Ledger(entries=[dict(entry) for entry in ledger.entries])
     other.entries[1] = {**other.entries[1], "entryHash": "hash-other"}
@@ -296,14 +303,16 @@ def test_a_line_where_the_copies_disagree_says_so():
     )
 
 
-def test_a_line_where_only_one_index_is_missing_names_it():
+def test_a_line_where_only_one_index_is_missing_names_it() -> None:
     ledger = _vendor_case()
     del ledger.entries[3]
     lines = case_narrative(ledger.case_ledger())
     assert lines[3].notes == ("No entry at log index 3 before this one",)
 
 
-def test_each_hole_is_named_on_the_line_after_it_the_first_one_included():
+def test_each_hole_is_named_on_the_line_after_it_the_first_one_included() -> (
+    None
+):
     """A missing log index 0 is named on the first line, and two holes in one
     ledger are each named once, on the line that follows them."""
     ledger = _vendor_case()
@@ -324,7 +333,7 @@ def test_each_hole_is_named_on_the_line_after_it_the_first_one_included():
     ]
 
 
-def test_a_narrative_read_from_a_walk_already_taken_is_the_same():
+def test_a_narrative_read_from_a_walk_already_taken_is_the_same() -> None:
     case_ledger = _vendor_case().case_ledger()
     derived = derive_case_steps(case_ledger)
     assert case_narrative(case_ledger, derived=derived) == case_narrative(
@@ -332,7 +341,9 @@ def test_a_narrative_read_from_a_walk_already_taken_is_the_same():
     )
 
 
-def test_an_em_change_after_a_broken_register_reads_from_the_last_em_state():
+def test_an_em_change_after_a_broken_register_reads_from_the_last_em_state() -> (
+    None
+):
     ledger = Ledger()
     ledger.genesis([], with_embargo=False)
     ledger.add(
@@ -355,7 +366,7 @@ def test_an_em_change_after_a_broken_register_reads_from_the_last_em_state():
     assert active.changes == (_change(StateMachine.EM, "NONE", "ACTIVE"),)
 
 
-def test_every_line_up_to_an_entry_is_the_one_its_prefix_reads():
+def test_every_line_up_to_an_entry_is_the_one_its_prefix_reads() -> None:
     """AC-3: a ledger read up to an entry reads the same lines, so a
     followed case adds lines and loses none."""
     (ledger,) = read_case_ledgers([_RECORDING]).cases.values()
@@ -369,7 +380,7 @@ def test_every_line_up_to_an_entry_is_the_one_its_prefix_reads():
         assert case_narrative(prefix) == full[:end]
 
 
-def test_a_recorded_case_reads_its_embargo_revisions():
+def test_a_recorded_case_reads_its_embargo_revisions() -> None:
     (ledger,) = read_case_ledgers([_RECORDING]).cases.values()
     em = [
         (change.before, change.after)
@@ -397,12 +408,12 @@ def test_a_recorded_case_reads_its_embargo_revisions():
     ],
 )
 def test_a_change_names_a_participant_exactly_when_its_machine_has_one(
-    machine, participant, message
-):
+    machine: StateMachine, participant: str | None, message: str
+) -> None:
     with pytest.raises(ValidationError, match=message):
         _change(machine, "a", "b", participant)
 
 
-def test_a_state_to_itself_is_no_change():
+def test_a_state_to_itself_is_no_change() -> None:
     with pytest.raises(ValidationError, match="no change"):
         _change(StateMachine.EM, "ACTIVE", "ACTIVE")

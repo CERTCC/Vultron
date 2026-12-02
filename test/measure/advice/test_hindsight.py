@@ -70,7 +70,7 @@ from vultron.measure.standing import (
 )
 
 
-def test_a_layer_1_move_of_the_first_band_with_moves_is_best():
+def test_a_layer_1_move_of_the_first_band_with_moves_is_best() -> None:
     advised = _advised(_ACCEPT, [(1, 0), (1, 0)], layer=1, top=True)
     mark = _mark(_ACCEPTED, _advice(advised, _TOP_HARM_FREE))
     assert mark.mark is HindsightMark.BEST
@@ -83,7 +83,7 @@ def test_a_layer_1_move_of_the_first_band_with_moves_is_best():
     assert mark.note is None
 
 
-def test_a_harm_free_move_that_is_not_best_is_good():
+def test_a_harm_free_move_that_is_not_best_is_good() -> None:
     advised = _advised(_ACCEPT, [(1, 0), (0, 0)], layer=2)
     best = _advised(_FIX, [(2, 0), (1, 0)], layer=1, top=True)
     mark = _mark(_ACCEPTED, _advice(advised, best))
@@ -91,7 +91,7 @@ def test_a_harm_free_move_that_is_not_best_is_good():
     assert (mark.layer, mark.deepest_layer) == (2, 2)
 
 
-def test_a_trade_off_move_with_no_harm_free_move_open_is_best():
+def test_a_trade_off_move_with_no_harm_free_move_open_is_best() -> None:
     """The first edge-case rule: the trade-off band is then the first band
     holding any move, so its layer-1 moves are best."""
     advised = _advised(_ACCEPT, [(1, 0), (-1, 0)], layer=1, top=True)
@@ -103,7 +103,9 @@ def test_a_trade_off_move_with_no_harm_free_move_open_is_best():
     assert mark.band is Band.TRADE_OFF
 
 
-def test_a_layer_1_trade_off_move_beside_a_harm_free_one_is_sub_optimal():
+def test_a_layer_1_trade_off_move_beside_a_harm_free_one_is_sub_optimal() -> (
+    None
+):
     """No move dominates it, but the harm-free band holds moves: it is top,
     not best."""
     advised = _advised(_ACCEPT, [(2, 0), (-1, 0)], layer=1, top=True)
@@ -112,7 +114,9 @@ def test_a_layer_1_trade_off_move_beside_a_harm_free_one_is_sub_optimal():
     assert mark.note is None
 
 
-def test_a_sub_optimal_move_a_harm_free_move_dominated_says_one_did_as_well():
+def test_a_sub_optimal_move_a_harm_free_move_dominated_says_one_did_as_well() -> (
+    None
+):
     """The second edge-case rule."""
     harm_free = _advised(_FIX, [(1, 0), (0, 0)], layer=1, top=True)
     advised = _advised(_ACCEPT, [(1, 0), (-1, 0)], layer=2, dominated=True)
@@ -121,7 +125,7 @@ def test_a_sub_optimal_move_a_harm_free_move_dominated_says_one_did_as_well():
     assert mark.note == DID_AS_WELL
 
 
-def test_an_unhelpful_move_with_every_part_zero_is_neutral():
+def test_an_unhelpful_move_with_every_part_zero_is_neutral() -> None:
     advised = _advised(_ACCEPT, [(0, 0), (0, 0)], layer=None)
     mark = _mark(_ACCEPTED, _advice(advised, _TOP_HARM_FREE))
     assert mark.mark is HindsightMark.NEUTRAL
@@ -133,14 +137,16 @@ def test_an_unhelpful_move_with_every_part_zero_is_neutral():
     [[(-1, 0), (0, 0)], [(0, 0), (0, -1)]],
     ids=["an end part", "an embargo part"],
 )
-def test_an_unhelpful_move_with_a_vendors_part_negative_is_bad(parts):
+def test_an_unhelpful_move_with_a_vendors_part_negative_is_bad(
+    parts: list[tuple[int, int]],
+) -> None:
     advised = _advised(_ACCEPT, parts, layer=None)
     mark = _mark(_ACCEPTED, _advice(advised, _TOP_HARM_FREE))
     assert mark.mark is HindsightMark.BAD
     assert mark.band is Band.UNHELPFUL
 
 
-def test_a_move_that_keeps_every_state_is_neutral():
+def test_a_move_that_keeps_every_state_is_neutral() -> None:
     """An advice-only move: a second proposal while one is open changes the
     register, not the EM state."""
     advice = _advice(
@@ -159,7 +165,9 @@ def test_a_move_that_keeps_every_state_is_neutral():
     assert mark.band is None
 
 
-def test_a_step_that_changes_no_state_is_not_a_move_and_reads_no_advice():
+def test_a_step_that_changes_no_state_is_not_a_move_and_reads_no_advice() -> (
+    None
+):
     no_advice_wanted = _no_advice_wanted(
         "an entry that changes nothing reads no advice"
     )
@@ -169,11 +177,11 @@ def test_a_step_that_changes_no_state_is_not_a_move_and_reads_no_advice():
     assert mark.move is None
 
 
-def test_the_first_entry_has_no_advice_to_be_graded_by():
+def test_the_first_entry_has_no_advice_to_be_graded_by() -> None:
     assert _mark(_ACCEPTED, None).note == NO_ADVICE
 
 
-def test_an_entry_after_a_hole_has_no_advice_to_be_graded_by():
+def test_an_entry_after_a_hole_has_no_advice_to_be_graded_by() -> None:
     gapped = CaseAdvice(
         case_id="urn:uuid:case-1",
         end_confirmed=False,
@@ -183,7 +191,7 @@ def test_an_entry_after_a_hole_has_no_advice_to_be_graded_by():
     assert (mark.mark, mark.note) == (HindsightMark.NOT_A_MOVE, ADVICE_GAP)
 
 
-def test_a_change_no_advised_move_makes_is_not_a_move():
+def test_a_change_no_advised_move_makes_is_not_a_move() -> None:
     """Report management passing two states in one entry is no one move."""
     mark = _mark(_state(rm=RM.CLOSED), _advice(_TOP_HARM_FREE))
     assert (mark.mark, mark.note) == (
@@ -192,7 +200,7 @@ def test_a_change_no_advised_move_makes_is_not_a_move():
     )
 
 
-def test_a_move_with_no_band_is_not_a_move_and_says_why():
+def test_a_move_with_no_band_is_not_a_move_and_says_why() -> None:
     reason = "the case has no vendor to score a move for"
     advice = _advice(unbanded=[UnbandedMove(move=_ACCEPT, reason=reason)])
     mark = _mark(_ACCEPTED, advice)
@@ -208,7 +216,9 @@ _TERMINATE = EMMove(
 )
 
 
-def test_an_entry_that_changes_several_machines_is_graded_by_its_first():
+def test_an_entry_that_changes_several_machines_is_graded_by_its_first() -> (
+    None
+):
     """A publication that also ends the embargo is graded as the
     publication: a case-state event drives the embargo, not the reverse."""
     publish = _advised(_PUBLISH, [(1, 0), (0, 0)], layer=2)
@@ -228,7 +238,7 @@ def test_an_entry_that_changes_several_machines_is_graded_by_its_first():
     assert mark.mark is HindsightMark.GOOD
 
 
-def test_a_first_change_no_move_makes_is_never_passed_over():
+def test_a_first_change_no_move_makes_is_never_passed_over() -> None:
     """The case made public with no publication move listed, beside a
     report-management move that is listed: the public state decides, so
     the line is not graded as the later machine's move."""
@@ -242,7 +252,7 @@ def test_a_first_change_no_move_makes_is_never_passed_over():
     assert mark.move is None
 
 
-def test_an_entry_that_breaks_the_embargo_register_says_so():
+def test_an_entry_that_breaks_the_embargo_register_says_so() -> None:
     """Two embargoes in force give no EM state, so no EM move is the step."""
     after = _state(
         register={
@@ -258,7 +268,9 @@ def test_an_entry_that_breaks_the_embargo_register_says_so():
     )
 
 
-def test_an_embargo_change_is_graded_as_the_move_its_register_step_names():
+def test_an_embargo_change_is_graded_as_the_move_its_register_step_names() -> (
+    None
+):
     advised = _advised(_START, [(1, 0), (1, 0)], layer=1, top=True)
     after = _state(register={_EMBARGO: EmbargoRegisterStatus.ACTIVE})
     mark = _mark(after, _advice(advised), actor=_OWNER)
@@ -285,14 +297,16 @@ def test_an_embargo_change_is_graded_as_the_move_its_register_step_names():
         ({_EMBARGO: "ACTIVE"}, {_EMBARGO: "ACTIVE"}, None),
     ],
 )
-def test_a_register_step_names_its_em_trigger(before, after, trigger):
-    def statuses(register):
+def test_a_register_step_names_its_em_trigger(
+    before: dict[str, str], after: dict[str, str], trigger: EM_Trigger | None
+) -> None:
+    def statuses(register: dict[str, str]) -> dict[str, EmbargoRegisterStatus]:
         return {k: EmbargoRegisterStatus(v) for k, v in register.items()}
 
     assert register_trigger(statuses(before), statuses(after)) is trigger
 
 
-def test_only_rm_and_fix_path_moves_move_the_participant_they_name():
+def test_only_rm_and_fix_path_moves_move_the_participant_they_name() -> None:
     assert owns_state(_ACCEPT)
     assert owns_state(_FIX)
     assert not owns_state(_PUBLISH)
@@ -349,12 +363,12 @@ def test_only_rm_and_fix_path_moves_move_the_participant_they_name():
         "a best mark with no band",
     ],
 )
-def test_a_mark_that_does_not_fit_its_kind_is_refused(fields):
+def test_a_mark_that_does_not_fit_its_kind_is_refused(fields: dict) -> None:
     with pytest.raises(ValidationError):
         NarrativeMark(log_index=0, **fields)
 
 
-def test_of_two_moves_that_make_one_change_the_actors_own_is_graded():
+def test_of_two_moves_that_make_one_change_the_actors_own_is_graded() -> None:
     """An embargo step is the same joint step whoever may make it, so
     either move would do; the acting participant's own is the one named."""
     owners = _advised(_START, [(1, 0), (1, 0)], layer=1, top=True)

@@ -11,6 +11,7 @@
 #  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 
+from collections.abc import Callable
 from datetime import UTC, datetime
 from typing import Any, cast
 
@@ -34,7 +35,18 @@ from vultron.adapters.driven.db_record.ref_fields import (
     _KEEP_INLINE_NESTED_TYPES,
     _inline_required_refs,
 )
-from vultron.core.models.vulnerability_item import VulnerabilityItemId
+from vultron.core.models.case import VulnerabilityCase
+from vultron.core.models.case_ledger_entry import CaseLedgerEntry
+from vultron.core.models.case_proposal import CaseProposal
+from vultron.core.models.case_reference import CaseReference
+from vultron.core.models.case_status import CaseStatus
+from vultron.core.models.embargo_event import EmbargoEvent
+from vultron.core.models.embargo_policy import EmbargoPolicy
+from vultron.core.models.report import VulnerabilityReport
+from vultron.core.models.vulnerability_item import (
+    VulnerabilityItem,
+    VulnerabilityItemId,
+)
 from vultron.errors import (
     VultronAlreadyExistsError,
     VultronValidationError,
@@ -44,38 +56,44 @@ from vultron.wire.as2.enums import (
     as_TransitiveActivityType,
 )
 from vultron.wire.as2.factories import rm_submit_report_activity
+from vultron.wire.as2.vocab.base.base import as_Base
+from vultron.wire.as2.vocab.base.objects.activities.transitive import (
+    as_Invite,
+    as_Offer,
+)
+from vultron.wire.as2.vocab.base.objects.object_types import as_Note
 
 
 # Fixtures for reused test objects
 @pytest.fixture
-def sample_record():
+def sample_record() -> Record:
     return Record(id_="123", type_="TestType", data_={"key": "value"})
 
 
 @pytest.fixture
-def base_object():
+def base_object() -> as_Base:
     from vultron.wire.as2.vocab.base.base import as_Base
 
     return as_Base(id_="test-id", type_="BaseObject", name="Test Object")
 
 
 @pytest.fixture
-def note_object():
+def note_object() -> as_Note:
     from vultron.wire.as2.vocab.base.objects.object_types import as_Note
 
     return make(as_Note, content="Test Content")
 
 
 # Tests (atomic and with descriptive names)
-def test_record_has_id_type_and_data_attributes(sample_record):
+def test_record_has_id_type_and_data_attributes(sample_record: Record) -> None:
     assert sample_record.id_ == "123"
     assert sample_record.type_ == "TestType"
     assert sample_record.data_ == {"key": "value"}
 
 
 def test_object_to_record_preserves_id_type_and_data_for_base_object(
-    base_object,
-):
+    base_object: as_Base,
+) -> None:
     record = object_to_record(base_object)
     assert record.id_ == base_object.id_
     assert record.type_ == base_object.type_
@@ -86,14 +104,16 @@ def test_object_to_record_preserves_id_type_and_data_for_base_object(
     assert "type_" not in record.data_
 
 
-def test_object_to_record_returns_Record_for_note_object(note_object):
+def test_object_to_record_returns_Record_for_note_object(
+    note_object: as_Note,
+) -> None:
     record = object_to_record(note_object)
     assert isinstance(record, Record)
 
 
 def test_record_to_object_reconstructs_note_and_preserves_id_type_and_data(
-    note_object,
-):
+    note_object: as_Note,
+) -> None:
     record = object_to_record(note_object)
     reconstructed = cast(Any, record_to_object(record))
     # ensure type and class are preserved
@@ -106,7 +126,7 @@ def test_record_to_object_reconstructs_note_and_preserves_id_type_and_data(
 # --- _dehydrate_data unit tests ---
 
 
-def test_dehydrate_data_replaces_object_ref_field_with_id_string():
+def test_dehydrate_data_replaces_object_ref_field_with_id_string() -> None:
     """A qualifying field (``object_``) with a non-empty id_ is collapsed."""
     nested_id = "urn:uuid:abc123"
     data = {
@@ -117,7 +137,7 @@ def test_dehydrate_data_replaces_object_ref_field_with_id_string():
     assert result["object_"] == nested_id
 
 
-def test_dehydrate_data_leaves_top_level_id_unchanged():
+def test_dehydrate_data_leaves_top_level_id_unchanged() -> None:
     """The top-level id_ of the record is never collapsed."""
     parent_id = "urn:uuid:parent"
     data = {"id_": parent_id, "type_": "Note"}
@@ -125,21 +145,21 @@ def test_dehydrate_data_leaves_top_level_id_unchanged():
     assert result["id_"] == parent_id
 
 
-def test_dehydrate_data_leaves_string_values_unchanged():
+def test_dehydrate_data_leaves_string_values_unchanged() -> None:
     """Non-dict values (including actor strings) are passed through as-is."""
     data = {"id_": "urn:uuid:x", "actor": "https://example.org/alice"}
     result = _dehydrate_data(data)
     assert result["actor"] == "https://example.org/alice"
 
 
-def test_dehydrate_data_leaves_none_values_unchanged():
+def test_dehydrate_data_leaves_none_values_unchanged() -> None:
     """None values on qualifying fields are passed through unchanged."""
     data = {"id_": "urn:uuid:x", "target": None}
     result = _dehydrate_data(data)
     assert result["target"] is None
 
 
-def test_dehydrate_data_does_not_collapse_list_items():
+def test_dehydrate_data_does_not_collapse_list_items() -> None:
     """Lists (e.g. embedded sub-objects) are always passed through unchanged."""
     id1 = "urn:uuid:item1"
     id2 = "urn:uuid:item2"
@@ -160,7 +180,7 @@ def test_dehydrate_data_does_not_collapse_list_items():
     ]
 
 
-def test_dehydrate_data_leaves_non_ref_field_dict_intact():
+def test_dehydrate_data_leaves_non_ref_field_dict_intact() -> None:
     """A nested dict on a non-reference field (e.g. ``inbox``) is not touched."""
     inbox_id = "urn:uuid:inbox1"
     data = {
@@ -173,7 +193,7 @@ def test_dehydrate_data_leaves_non_ref_field_dict_intact():
     assert result["inbox"]["id_"] == inbox_id
 
 
-def test_dehydrate_data_leaves_dict_without_id_intact():
+def test_dehydrate_data_leaves_dict_without_id_intact() -> None:
     """A nested dict without an id_ key is left as-is (not collapsed)."""
     data = {
         "id_": "urn:uuid:parent",
@@ -183,7 +203,7 @@ def test_dehydrate_data_leaves_dict_without_id_intact():
     assert isinstance(result["object_"], dict)
 
 
-def test_dehydrate_data_ignores_empty_string_id():
+def test_dehydrate_data_ignores_empty_string_id() -> None:
     """A qualifying field whose id_ is an empty string is not collapsed."""
     data = {
         "id_": "urn:uuid:parent",
@@ -193,7 +213,7 @@ def test_dehydrate_data_ignores_empty_string_id():
     assert isinstance(result["object_"], dict)
 
 
-def test_dehydrate_data_dehydrates_all_object_ref_fields():
+def test_dehydrate_data_dehydrates_all_object_ref_fields() -> None:
     """Every generic Activity object-reference field is a dehydration candidate."""
     from vultron.adapters.driven.db_record.ref_fields import (
         _activity_object_ref_properties,
@@ -214,7 +234,7 @@ def test_dehydrate_data_dehydrates_all_object_ref_fields():
 # --- object_to_record dehydration integration tests ---
 
 
-def test_object_to_record_stores_nested_object_as_id_reference():
+def test_object_to_record_stores_nested_object_as_id_reference() -> None:
     """An activity with a nested object stores only the nested object's ID."""
     from vultron.wire.as2.vocab.objects.vulnerability_report import (
         as_VulnerabilityReport,
@@ -241,7 +261,7 @@ def test_object_to_record_stores_nested_object_as_id_reference():
     assert stored_object_field == report.id_
 
 
-def test_object_to_record_nested_report_not_duplicated_in_offer_data():
+def test_object_to_record_nested_report_not_duplicated_in_offer_data() -> None:
     """The stored offer data must not contain a full copy of the nested report."""
     from vultron.wire.as2.vocab.objects.vulnerability_report import (
         as_VulnerabilityReport,
@@ -276,7 +296,7 @@ def test_object_to_record_nested_report_not_duplicated_in_offer_data():
 # ---------------------------------------------------------------------------
 
 
-def test_already_exists_and_validation_error_are_disjoint_types():
+def test_already_exists_and_validation_error_are_disjoint_types() -> None:
     """Neither duplicate-row nor projection-failure may catch the other.
 
     Guards the invariant the swallowing call sites depend on.  Both are
@@ -290,7 +310,7 @@ def test_already_exists_and_validation_error_are_disjoint_types():
     assert not issubclass(VultronAlreadyExistsError, VultronValidationError)
 
 
-def test_object_to_record_still_accepts_wire_activities():
+def test_object_to_record_still_accepts_wire_activities() -> None:
     """Activities have no core counterpart, so they must remain persistable."""
     from vultron.wire.as2.vocab.objects.vulnerability_report import (
         as_VulnerabilityReport,
@@ -318,7 +338,9 @@ def test_object_to_record_still_accepts_wire_activities():
 # ---------------------------------------------------------------------------
 
 
-def test_keep_inline_nested_types_contains_all_transitive_activity_values():
+def test_keep_inline_nested_types_contains_all_transitive_activity_values() -> (
+    None
+):
     """_KEEP_INLINE_NESTED_TYPES must cover every as_TransitiveActivityType value."""
     for member in as_TransitiveActivityType:
         assert member.value in _KEEP_INLINE_NESTED_TYPES, (
@@ -327,7 +349,9 @@ def test_keep_inline_nested_types_contains_all_transitive_activity_values():
         )
 
 
-def test_keep_inline_nested_types_contains_all_intransitive_activity_values():
+def test_keep_inline_nested_types_contains_all_intransitive_activity_values() -> (
+    None
+):
     """_KEEP_INLINE_NESTED_TYPES must cover every as_IntransitiveActivityType value."""
     for member in as_IntransitiveActivityType:
         assert member.value in _KEEP_INLINE_NESTED_TYPES, (
@@ -336,12 +360,12 @@ def test_keep_inline_nested_types_contains_all_intransitive_activity_values():
         )
 
 
-def test_keep_inline_nested_types_contains_case_ledger_entry():
+def test_keep_inline_nested_types_contains_case_ledger_entry() -> None:
     """_KEEP_INLINE_NESTED_TYPES must include the Vultron-specific CaseLedgerEntry."""
     assert "CaseLedgerEntry" in _KEEP_INLINE_NESTED_TYPES
 
 
-def test_keep_inline_nested_types_matches_enum_union_exactly():
+def test_keep_inline_nested_types_matches_enum_union_exactly() -> None:
     """_KEEP_INLINE_NESTED_TYPES is both activity enums plus ``CaseLedgerEntry``.
 
     ``CaseLedgerEntry`` has no record of its own to be read back from.  The
@@ -365,7 +389,7 @@ _LOG_OBJ_ID_2401 = "urn:uuid:logobj-2401-0000-000000000000"
 _ACTOR_ID_2401 = "https://example.org/actors/finder-2401"
 
 
-def _make_wire_vulnerability_report():
+def _make_wire_vulnerability_report() -> VulnerabilityReport:
     from vultron.wire.as2.vocab.objects.vulnerability_report import (
         as_VulnerabilityReport,
     )
@@ -378,7 +402,7 @@ def _make_wire_vulnerability_report():
     )
 
 
-def _make_wire_vulnerability_case():
+def _make_wire_vulnerability_case() -> VulnerabilityCase:
     from vultron.wire.as2.vocab.objects.vulnerability_case import (
         as_VulnerabilityCase,
     )
@@ -388,7 +412,7 @@ def _make_wire_vulnerability_case():
     )
 
 
-def _make_wire_embargo_event():
+def _make_wire_embargo_event() -> EmbargoEvent:
     from vultron.wire.as2.vocab.objects.embargo_event import as_EmbargoEvent
 
     return make(
@@ -396,13 +420,13 @@ def _make_wire_embargo_event():
     )
 
 
-def _make_wire_case_status():
+def _make_wire_case_status() -> CaseStatus:
     from vultron.wire.as2.vocab.objects.case_status import as_CaseStatus
 
     return make(as_CaseStatus, context=_CASE_ID_2401)
 
 
-def _make_wire_case_ledger_entry():
+def _make_wire_case_ledger_entry() -> CaseLedgerEntry:
     from vultron.wire.as2.vocab.objects.case_ledger_entry import (
         as_CaseLedgerEntry,
     )
@@ -417,7 +441,7 @@ def _make_wire_case_ledger_entry():
     )
 
 
-def _make_wire_case_reference():
+def _make_wire_case_reference() -> CaseReference:
     from vultron.wire.as2.vocab.objects.case_reference import as_CaseReference
 
     return make(
@@ -426,7 +450,7 @@ def _make_wire_case_reference():
     )
 
 
-def _make_wire_embargo_policy():
+def _make_wire_embargo_policy() -> EmbargoPolicy:
     from datetime import timedelta
 
     from vultron.wire.as2.vocab.objects.embargo_policy import as_EmbargoPolicy
@@ -438,7 +462,7 @@ def _make_wire_embargo_policy():
     )
 
 
-def _make_wire_vulnerability_item():
+def _make_wire_vulnerability_item() -> VulnerabilityItem:
     from vultron.wire.as2.vocab.objects.vulnerability_item import (
         as_VulnerabilityItem,
     )
@@ -472,8 +496,8 @@ def _make_wire_vulnerability_item():
     ],
 )
 def test_object_to_record_normalizes_migrated_wire_type(
-    make_wire_obj, expected_type
-):
+    make_wire_obj: Callable[..., Any], expected_type: str
+) -> None:
     """Wire instances of each type migrated in #2401 are stored in core shape.
 
     Regression for DL-05-005: these types were previously stored as-is in
@@ -486,7 +510,7 @@ def test_object_to_record_normalizes_migrated_wire_type(
     assert record.type_ == expected_type
 
 
-def test_embargo_event_with_context_is_valid():
+def test_embargo_event_with_context_is_valid() -> None:
     """EmbargoEvent with context can be persisted.
 
     After ARCH-25-003 (ADR-0099), as_EmbargoEvent is an alias for the core
@@ -510,7 +534,7 @@ def test_embargo_event_with_context_is_valid():
 # ---------------------------------------------------------------------------
 
 
-def _inline_proposal():
+def _inline_proposal() -> CaseProposal:
     """An ``as_CaseProposal`` carrying its report inline, as CP-01-004 requires."""
     from vultron.wire.as2.vocab.objects.case_proposal import as_CaseProposal
     from vultron.wire.as2.vocab.objects.vulnerability_report import (
@@ -533,7 +557,7 @@ def _inline_proposal():
     )
 
 
-def test_case_proposal_object_survives_storage_as_an_inline_report():
+def test_case_proposal_object_survives_storage_as_an_inline_report() -> None:
     """CP-01-004: storing a CaseProposal MUST NOT collapse its report to an id.
 
     Regression for #2482.  ``object_`` is a generic object-reference field, so it
@@ -566,7 +590,7 @@ def test_case_proposal_object_survives_storage_as_an_inline_report():
     )
 
 
-def test_case_proposal_round_trips_with_a_typed_report():
+def test_case_proposal_round_trips_with_a_typed_report() -> None:
     """The report comes back typed, not as a dict or an id (#2482)."""
     from vultron.wire.as2.vocab.objects.vulnerability_report import (
         as_VulnerabilityReport,
@@ -589,7 +613,7 @@ def test_case_proposal_round_trips_with_a_typed_report():
     )
 
 
-def test_case_proposal_declares_object_as_an_inline_required_ref():
+def test_case_proposal_declares_object_as_an_inline_required_ref() -> None:
     """The invariant lives on the model, not in a storage-layer lookup table.
 
     ``_dehydrate_data`` consults this declaration, so a model that requires a
@@ -601,7 +625,7 @@ def test_case_proposal_declares_object_as_an_inline_required_ref():
     assert "object_" in as_CaseProposal.inline_required_refs
 
 
-def _case_carrying_its_embargo():
+def _case_carrying_its_embargo() -> VulnerabilityCase:
     """An ``as_VulnerabilityCase`` with its ``active_embargo`` carried inline."""
     from vultron.wire.as2.vocab.objects.embargo_event import as_EmbargoEvent
     from vultron.wire.as2.vocab.objects.vulnerability_case import (
@@ -628,7 +652,7 @@ def _case_carrying_its_embargo():
     )
 
 
-def test_case_declares_active_embargo_as_an_inline_required_ref():
+def test_case_declares_active_embargo_as_an_inline_required_ref() -> None:
     """DL-08-002: the invariant is declared, not left to the annotation.
 
     ``as_EmbargoEventRef`` expands to include ``str``, so a flattened case
@@ -646,7 +670,7 @@ def test_case_declares_active_embargo_as_an_inline_required_ref():
 
 
 @pytest.mark.spec("AKM-02-004")
-def test_case_active_embargo_survives_storage_as_an_inline_object():
+def test_case_active_embargo_survives_storage_as_an_inline_object() -> None:
     """AKM-02-004: storing a case MUST NOT collapse its embargo to an id.
 
     A recipient cannot dereference a URI it does not hold and no dereferencing
@@ -667,7 +691,7 @@ def test_case_active_embargo_survives_storage_as_an_inline_object():
     assert stored["id"] == "urn:uuid:emb-dl08000-0000-0000-000000000001"
 
 
-def test_case_carries_the_embargo_as_an_inline_object():
+def test_case_carries_the_embargo_as_an_inline_object() -> None:
     """A case constructed with an inline EmbargoEvent keeps it as an object.
 
     After ARCH-25-003 (ADR-0099), as_VulnerabilityCase is an alias for the core
@@ -688,7 +712,7 @@ def test_case_carries_the_embargo_as_an_inline_object():
     )
 
 
-def test_case_refuses_a_bare_embargo_id():
+def test_case_refuses_a_bare_embargo_id() -> None:
     """The register holds each embargo whole, with its own status
     (ADR-0202), so a case naming one by bare id is refused."""
     from vultron.wire.as2.vocab.objects.vulnerability_case import (
@@ -713,7 +737,7 @@ _PEER_ACTOR_ID = "http://vendor:7999/api/v2/actors/vendor-dl08003"
 _CASE_ACTOR_ID = "http://coordinator:7999/api/v2/actors/case-actor"
 
 
-def _invite_naming_a_peer():
+def _invite_naming_a_peer() -> as_Invite:
     """An ``Invite(VulnerabilityCase preview)[target=Actor]`` as the Case Actor builds it
     for a peer.
 
@@ -740,7 +764,7 @@ def _invite_naming_a_peer():
     )
 
 
-def _recommendation_naming_a_peer():
+def _recommendation_naming_a_peer() -> as_Offer:
     """An ``Offer(Actor)[target=VulnerabilityCase]`` — the other activity that names a peer."""
     from vultron.wire.as2.factories import recommend_actor_activity
 
@@ -753,7 +777,7 @@ def _recommendation_naming_a_peer():
     )
 
 
-def test_invite_keeps_the_invited_peer_inline():
+def test_invite_keeps_the_invited_peer_inline() -> None:
     """The invitee must survive storage as an object, not an id (DL-08-003).
 
     Nothing in the sender's store can give this id a record: the invitee is a
@@ -778,7 +802,7 @@ def test_invite_keeps_the_invited_peer_inline():
     assert stored.get("id") == _PEER_ACTOR_ID
 
 
-def test_invited_peer_round_trips_as_an_object():
+def test_invited_peer_round_trips_as_an_object() -> None:
     """Read-back is what ``outbox_delivery`` re-serialises, so it is the gate."""
     back = record_to_object(
         object_to_record(cast(Any, _invite_naming_a_peer()))
@@ -791,7 +815,7 @@ def test_invited_peer_round_trips_as_an_object():
     assert getattr(restored, "id_", None) == _PEER_ACTOR_ID
 
 
-def _role_offer_naming_a_peer():
+def _role_offer_naming_a_peer() -> as_Offer:
     """An ``Offer(CaseParticipantRole)[context=VulnerabilityCase]`` (ADR-0039).
 
     Names a peer in ``target`` rather than ``object_`` — same rule, other field.
@@ -832,7 +856,7 @@ def _ownership_transfer_case() -> Any:
     )
 
 
-def _ownership_offer_naming_a_peer():
+def _ownership_offer_naming_a_peer() -> as_Offer:
     """An ``Offer(VulnerabilityCase)`` — the ownership transfer.
 
     Names the transferee in ``target`` by a bare id, as the trigger adapter
@@ -863,7 +887,9 @@ def _ownership_offer_naming_a_peer():
     ],
     ids=["invite", "recommendation", "role-offer", "ownership-offer"],
 )
-def test_peer_actor_ref_is_declared_inline_required(builder, fields):
+def test_peer_actor_ref_is_declared_inline_required(
+    builder: Callable[..., Any], fields: set[str]
+) -> None:
     """Every activity naming a *peer actor* in a ref field declares that field.
 
     These are the only four; the invite, the role offer and the ownership
@@ -892,8 +918,8 @@ def test_peer_actor_ref_is_declared_inline_required(builder, fields):
     ids=["invite", "recommendation", "role-offer"],
 )
 def test_stored_activity_still_matches_its_semantic_class(
-    builder, semantic_cls_name
-):
+    builder: Callable[..., Any], semantic_cls_name: str
+) -> None:
     """Storage must not cost an activity its semantics.
 
     ``coerce_to_semantic_class`` is what turns the base class read back out of
@@ -925,7 +951,7 @@ def _as_received(activity: Any) -> Any:
 @pytest.mark.parametrize(
     "received", [False, True], ids=["as-built", "as-received"]
 )
-def test_ownership_transferee_round_trips_as_an_object(received):
+def test_ownership_transferee_round_trips_as_an_object(received: bool) -> None:
     """The transferee survives storage as an object, sent or received (#4843).
 
     The CASE_MANAGER holds no record of the transferee, so a stored Offer
@@ -967,7 +993,7 @@ def test_ownership_transferee_round_trips_as_an_object(received):
     )
 
 
-def test_recommended_peer_round_trips_as_an_object():
+def test_recommended_peer_round_trips_as_an_object() -> None:
     """The Offer path has the same gap as the Invite path (DL-08-003).
 
     ``suggest-actor-to-case`` is emitted by the recommender and addressed to the
@@ -990,7 +1016,7 @@ def test_recommended_peer_round_trips_as_an_object():
 # ---------------------------------------------------------------------------
 
 
-def test_from_obj_emits_wire_identity_keys_no_trailing_underscores():
+def test_from_obj_emits_wire_identity_keys_no_trailing_underscores() -> None:
     """ARCH-23-005: no trailing-underscore identity key in the stored data_.
 
     ``Record.from_obj()`` MUST emit ``id``/``type`` rather than ``id_``/
@@ -1020,7 +1046,7 @@ def test_from_obj_emits_wire_identity_keys_no_trailing_underscores():
     assert record.data_["type"] == "VulnerabilityCase"
 
 
-def test_from_obj_wire_identity_keys_apply_to_inline_objects():
+def test_from_obj_wire_identity_keys_apply_to_inline_objects() -> None:
     """ARCH-23-005 applies at every nesting level of the stored dict.
 
     Inline objects (kept because they are in inline_required_refs) must also
@@ -1040,7 +1066,7 @@ def test_from_obj_wire_identity_keys_apply_to_inline_objects():
     )
 
 
-def test_rekey_wire_identity_renames_only_identity_keys():
+def test_rekey_wire_identity_renames_only_identity_keys() -> None:
     """_rekey_wire_identity renames id_/type_/context_ and nothing else."""
     data = {
         "id_": "urn:uuid:x",
@@ -1081,14 +1107,14 @@ def test_rekey_wire_identity_renames_only_identity_keys():
     assert result["items"][1] == "a-bare-string"
 
 
-def test_rekey_wire_identity_is_no_op_on_already_wire_keyed_dict():
+def test_rekey_wire_identity_is_no_op_on_already_wire_keyed_dict() -> None:
     """_rekey_wire_identity is idempotent on dicts already using wire keys."""
     data = {"id": "urn:uuid:x", "type": "Foo", "name": "bar"}
     result = _rekey_wire_identity(data)
     assert result == data
 
 
-def test_from_obj_wire_identity_keys_apply_to_list_items():
+def test_from_obj_wire_identity_keys_apply_to_list_items() -> None:
     """ARCH-23-005 applies to list-of-dict fields such as case_statuses."""
     from vultron.wire.as2.vocab.objects.vulnerability_case import (
         as_VulnerabilityCase,
@@ -1116,7 +1142,9 @@ def test_from_obj_wire_identity_keys_apply_to_list_items():
         assert "type" in item
 
 
-def test_activity_object_ref_properties_is_the_full_activity_slot_set():
+def test_activity_object_ref_properties_is_the_full_activity_slot_set() -> (
+    None
+):
     """The derived set is exactly the five generic Activity slots.
 
     ``_is_generic_object_ref`` matches the expanded alias by set equality, so
@@ -1134,7 +1162,9 @@ def test_activity_object_ref_properties_is_the_full_activity_slot_set():
     )
 
 
-def test_is_generic_object_ref_sees_through_the_non_empty_string_branch():
+def test_is_generic_object_ref_sees_through_the_non_empty_string_branch() -> (
+    None
+):
     from vultron.adapters.driven.db_record.ref_fields import (
         _is_generic_object_ref,
     )
@@ -1178,7 +1208,9 @@ def test_computed_active_participants_is_not_in_the_stored_row() -> None:
 
 
 @pytest.mark.spec("SE-01-006")
-def test_a_bare_object_activity_takes_no_inline_contract_from_a_guessed_class():
+def test_a_bare_object_activity_takes_no_inline_contract_from_a_guessed_class() -> (
+    None
+):
     """An activity whose object is a bare id keeps only its own contract.
 
     A bare ``object`` satisfies no pattern's object type (SE-01-006), so it
@@ -1200,7 +1232,7 @@ def test_a_bare_object_activity_takes_no_inline_contract_from_a_guessed_class():
 
 
 @pytest.mark.spec("AKM-03-004")
-def test_a_typed_reference_to_another_type_is_stored_as_its_id():
+def test_a_typed_reference_to_another_type_is_stored_as_its_id() -> None:
     """Only a case reference stays inline; any other is stored as its id.
 
     The case reference is the generic typed reference now, and the exemption
@@ -1229,7 +1261,9 @@ def test_a_typed_reference_to_another_type_is_stored_as_its_id():
 
 
 @pytest.mark.spec("MV-12-002")
-def test_a_stored_marker_of_only_id_and_type_is_not_read_as_a_reference():
+def test_a_stored_marker_of_only_id_and_type_is_not_read_as_a_reference() -> (
+    None
+):
     """A ``Redacted`` marker is a value, never a reference, on the read path too.
 
     ``reads_as_typed_reference`` excludes ``Redacted``, so a stored inline
@@ -1249,7 +1283,7 @@ def test_a_stored_marker_of_only_id_and_type_is_not_read_as_a_reference():
     assert _retype_inline_ref(activity, "object_", marker) is None
 
 
-def test_a_case_reference_round_trips_as_a_reference():
+def test_a_case_reference_round_trips_as_a_reference() -> None:
     """A Join's case reference is stored inline and read back as one.
 
     A reference has no record of its own: collapsed to its id it would read

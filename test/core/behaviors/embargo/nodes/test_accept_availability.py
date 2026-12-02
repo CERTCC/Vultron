@@ -247,7 +247,9 @@ def _is(
 @pytest.mark.spec("EMB-17-002")
 @pytest.mark.spec("EMB-17-012")
 @pytest.mark.parametrize("em_state", [EM.PROPOSED, EM.ACTIVE, EM.REVISE])
-def test_the_active_embargo_and_open_proposals_are_available(em_state):
+def test_the_active_embargo_and_open_proposals_are_available(
+    em_state: EM,
+) -> None:
     case, dl = _case(f"avail-{em_state.name.lower()}", em_state)
     answerable = [
         *([case.active_embargo_id] if case.active_embargo_id else []),
@@ -304,7 +306,7 @@ def test_an_embargo_the_register_never_held_is_never_held() -> None:
     ids=["before-end-time", "at-end-time", "after-end-time"],
 )
 def test_an_active_embargo_past_its_end_time_is_unavailable(
-    offset, expected
+    offset: timedelta, expected: EmbargoAvailability
 ) -> None:
     """The clock has not terminated it, but its end time decides (AC-3)."""
     case, dl = _case(f"avail-ended-{offset.total_seconds():.0f}")
@@ -376,7 +378,9 @@ def test_an_active_embargo_past_its_end_time_is_no_terms() -> None:
 @pytest.mark.spec("EMB-17-004")
 @pytest.mark.spec("EMB-17-007")
 @pytest.mark.parametrize("em_state", [EM.EXITED, EM.NONE])
-def test_a_case_with_no_active_or_proposed_embargo_holds_no_terms(em_state):
+def test_a_case_with_no_active_or_proposed_embargo_holds_no_terms(
+    em_state: EM,
+) -> None:
     case, dl = _case(f"terms-none-{em_state.name.lower()}", em_state)
 
     assert available_terms(dl, case, _NOW) is None
@@ -395,7 +399,7 @@ def test_a_case_with_no_active_or_proposed_embargo_holds_no_terms(em_state):
 @pytest.mark.spec("MSM-07-039")
 @pytest.mark.parametrize("availability", list(EmbargoAvailability))
 def test_the_condition_holds_only_for_the_embargos_availability(
-    availability,
+    availability: EmbargoAvailability,
 ) -> None:
     case, dl = _case(f"avail-node-{availability.value}", EM.NONE)
     ids = _with_proposals(
@@ -423,7 +427,7 @@ def test_the_condition_holds_only_for_the_embargos_availability(
     [(False, "the register holds it REJECTED"), (True, "end time")],
 )
 def test_the_refusal_reason_names_why_the_embargo_is_unavailable(
-    ended, detail
+    ended: bool, detail: str
 ) -> None:
     """The reason is what the refusal notice carries (CLP-05-001)."""
     case, dl = _case(f"avail-reason-{ended}", EM.NONE)
@@ -499,7 +503,9 @@ class TestReinviteRefusedAccepterNode:
 
     @pytest.mark.spec("EMB-17-003")
     @pytest.mark.spec("EMB-17-007")
-    def test_no_terms_to_invite_to_is_a_failure(self, caplog) -> None:
+    def test_no_terms_to_invite_to_is_a_failure(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
         """EM ``EXITED``: the tree never sends a refused Accept here (ARCH-15).
 
         Reaching the re-invite with no terms is a routing bug, so the node
@@ -521,7 +527,7 @@ class TestReinviteRefusedAccepterNode:
         "state", [EmbargoConsentState.INVITED, EmbargoConsentState.AGREED]
     )
     def test_an_accepter_already_asked_or_answered_is_not_asked_again(
-        self, state, caplog
+        self, state: EmbargoConsentState, caplog: pytest.LogCaptureFixture
     ) -> None:
         """A row that takes no ``INVITE`` is not re-invited (EP-09-011 shape)."""
         case, dl = _case(
@@ -549,7 +555,9 @@ class TestReinviteRefusedAccepterNode:
             EmbargoConsentState.TIMED_OUT,
         ],
     )
-    def test_an_accepter_inviting_can_move_is_invited(self, state) -> None:
+    def test_an_accepter_inviting_can_move_is_invited(
+        self, state: EmbargoConsentState
+    ) -> None:
         """``INVITE`` moves the row, so the accepter is asked (EMB-17-003)."""
         case, dl = _case(
             f"reinvite-ask-{state.value.lower()}",
@@ -566,7 +574,9 @@ class TestReinviteRefusedAccepterNode:
         assert record.consent_for(proposal_id) == EmbargoConsentState.INVITED
 
     @pytest.mark.spec("EMB-17-003")
-    def test_an_accepter_with_no_record_is_a_failure(self, caplog) -> None:
+    def test_an_accepter_with_no_record_is_a_failure(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
         """The manager holds its own roster (Regime 1, ADR-0087): no guess."""
         case, dl = _case("reinvite-norecord", EM.PROPOSED)
         node = ReinviteRefusedAccepterNode(
@@ -583,7 +593,9 @@ class TestReinviteRefusedAccepterNode:
         assert dl.outbox_list() == []
 
     @pytest.mark.spec("EMB-17-003")
-    def test_no_port_sends_nothing(self, caplog) -> None:
+    def test_no_port_sends_nothing(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
         case, dl = _case("reinvite-noport")
 
         with caplog.at_level("WARNING"):

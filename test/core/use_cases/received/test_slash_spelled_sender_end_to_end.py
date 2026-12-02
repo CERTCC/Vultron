@@ -135,7 +135,7 @@ def _ledger(dl: SqliteDataLayer) -> list[CaseLedgerEntry]:
 @pytest.mark.spec("OID-01-007")
 @pytest.mark.spec("OID-01-008")
 @pytest.mark.spec("CLP-07-003")
-def test_a_slash_spelled_owner_reaches_its_case_owner_records():
+def test_a_slash_spelled_owner_reaches_its_case_owner_records() -> None:
     dl = SqliteDataLayer("sqlite:///:memory:", actor_id=_CASE_ACTOR)
 
     case = _propose_case(dl)

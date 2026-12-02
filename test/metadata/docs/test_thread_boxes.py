@@ -144,7 +144,7 @@ def _box(root: Path, thread: str, target: str) -> str:
 
 @pytest.mark.spec("DF-11-015", "DF-11-034")
 class TestBoxTiles:
-    def test_one_box_per_thread_and_target(self, two_threads):
+    def test_one_box_per_thread_and_target(self, two_threads: Path) -> None:
         fragments = set(_boxes(two_threads))
         assert fragments == {
             f"{BOX_DIR}/practice/start__practice.md",
@@ -157,7 +157,9 @@ class TestBoxTiles:
             f"{BOX_DIR}/study/g--later.md",
         }
 
-    def test_a_member_box_holds_a_start_link_then_two_tiles(self, two_threads):
+    def test_a_member_box_holds_a_start_link_then_two_tiles(
+        self, two_threads: Path
+    ) -> None:
         box = _box(two_threads, "start/practice.md", "topics/shared.md")
         html = _html(box)
         assert (
@@ -169,18 +171,24 @@ class TestBoxTiles:
             f'<a href="../../practice.md">{START_LINK_TEXT}</a>'
         )
 
-    def test_the_box_does_not_repeat_the_page_itself(self, two_threads):
+    def test_the_box_does_not_repeat_the_page_itself(
+        self, two_threads: Path
+    ) -> None:
         box = _box(two_threads, "start/study.md", "topics/shared.md")
         assert "Shared" not in box
 
-    def test_a_chain_member_sees_its_neighbours(self, two_threads):
+    def test_a_chain_member_sees_its_neighbours(
+        self, two_threads: Path
+    ) -> None:
         box = _box(two_threads, "start/practice.md", "topics/shared.md")
         tiles = _tiles(box)
         assert '<a href="../../../a.md">A</a>' in tiles["Previous"]
         assert '<a href="../../../b.md">B</a>' in tiles["Next"]
         assert "This page is part of <em>Learn</em>." in _html(box)
 
-    def test_a_set_member_sees_the_neighbouring_stages(self, two_threads):
+    def test_a_set_member_sees_the_neighbouring_stages(
+        self, two_threads: Path
+    ) -> None:
         tiles = _tiles(_box(two_threads, "start/study.md", "topics/shared.md"))
         assert _links(tiles["Previous"]) == ["../../../d.md"]
         assert _links(tiles["Next"]) == [
@@ -188,7 +196,7 @@ class TestBoxTiles:
             "../../../g.md#later",
         ]
 
-    def test_a_tile_says_previous_or_next(self, two_threads):
+    def test_a_tile_says_previous_or_next(self, two_threads: Path) -> None:
         tiles = _tiles(
             _box(two_threads, "start/practice.md", "topics/shared.md")
         )
@@ -198,12 +206,14 @@ class TestBoxTiles:
         )
         assert '<p class="reading-path-direction">Next</p>' in tiles["Next"]
 
-    def test_a_tile_of_several_pages_says_to_pick_one(self, two_threads):
+    def test_a_tile_of_several_pages_says_to_pick_one(
+        self, two_threads: Path
+    ) -> None:
         tiles = _tiles(_box(two_threads, "start/study.md", "topics/shared.md"))
         assert f"Next{CHOOSE_SUFFIX}</p>" in tiles["Next"]
         assert CHOOSE_SUFFIX not in tiles["Previous"]
 
-    def test_an_empty_set_is_an_empty_tile(self, two_threads):
+    def test_an_empty_set_is_an_empty_tile(self, two_threads: Path) -> None:
         first = _tiles(_box(two_threads, "start/practice.md", "a.md"))
         last = _tiles(_box(two_threads, "start/study.md", "g.md#later"))
         assert first["Previous"].strip() == ""
@@ -213,7 +223,7 @@ class TestBoxTiles:
             two_threads, "start/practice.md", "a.md"
         )
 
-    def test_the_first_member_has_no_previous(self, tmp_path):
+    def test_the_first_member_has_no_previous(self, tmp_path: Path) -> None:
         root = tree(
             tmp_path,
             {
@@ -232,8 +242,8 @@ class TestBoxTiles:
 
     @pytest.mark.spec("DF-11-035")
     def test_titled_by_situation_and_the_same_for_every_reader(
-        self, two_threads
-    ):
+        self, two_threads: Path
+    ) -> None:
         for path, box in _boxes(two_threads).items():
             if "/start__" in path:
                 continue  # a start page's box has no title (DF-11-053)
@@ -253,7 +263,7 @@ class TestBoxTiles:
             assert not re.search(r'href="[^"]*\?', html)
             assert html.count('class="admonition abstract reading-path"') == 1
 
-    def test_a_quote_in_the_title_is_escaped(self, two_threads):
+    def test_a_quote_in_the_title_is_escaped(self, two_threads: Path) -> None:
         thread = dataclasses.replace(
             _thread(two_threads, "start/practice.md"),
             title='You say "hi" & <go>',
@@ -263,7 +273,9 @@ class TestBoxTiles:
             box
         )
 
-    def test_a_target_off_the_thread_is_refused(self, two_threads):
+    def test_a_target_off_the_thread_is_refused(
+        self, two_threads: Path
+    ) -> None:
         thread = _thread(two_threads, "start/practice.md")
         with pytest.raises(ValueError, match=r"c\.md is not on the thread"):
             render_box(thread, "c.md", {})
@@ -282,13 +294,15 @@ def _begin_tile(box: str) -> str:
 
 @pytest.mark.spec("DF-11-053", "DF-11-035")
 class TestBeginTile:
-    def test_a_chain_begins_at_its_first_member(self, two_threads):
+    def test_a_chain_begins_at_its_first_member(
+        self, two_threads: Path
+    ) -> None:
         box = _box(two_threads, "start/study.md", "start/study.md")
         tile = _begin_tile(box)
         assert '<p class="reading-path-direction">Begin</p>' in tile
         assert _links(tile) == ["../../../c.md"]
 
-    def test_a_set_begins_at_every_member(self, tmp_path):
+    def test_a_set_begins_at_every_member(self, tmp_path: Path) -> None:
         root = tree(
             tmp_path,
             {
@@ -303,7 +317,9 @@ class TestBeginTile:
         assert _links(tile) == ["../../../a.md", "../../../b.md"]
         assert f"Begin{CHOOSE_SUFFIX}</p>" in tile
 
-    def test_it_has_no_title_stage_line_or_other_tile(self, two_threads):
+    def test_it_has_no_title_stage_line_or_other_tile(
+        self, two_threads: Path
+    ) -> None:
         box = _box(two_threads, "start/study.md", "start/study.md")
         html = _html(box)
         assert "admonition" not in html
@@ -317,7 +333,7 @@ class TestBeginTile:
 
 
 @pytest.mark.spec("DF-11-053")
-def test_no_start_page_has_buttons():
+def test_no_start_page_has_buttons() -> None:
     """The Begin tile replaces a start page's hand-written buttons (DF-11-053)."""
     docs = repo_root() / "docs"
     pages = sorted(docs / t.path for t in load_threads(repo_root()))
@@ -327,12 +343,16 @@ def test_no_start_page_has_buttons():
 
 @pytest.mark.spec("DF-11-022")
 class TestSectionWording:
-    def test_a_section_member_names_the_section(self, two_threads):
+    def test_a_section_member_names_the_section(
+        self, two_threads: Path
+    ) -> None:
         box = _box(two_threads, "start/study.md", "g.md#later")
         assert "This section is part of *Finish*." in box
         assert 'data-member="g.md#later"' in box
 
-    def test_a_whole_page_member_keeps_the_page_wording(self, two_threads):
+    def test_a_whole_page_member_keeps_the_page_wording(
+        self, two_threads: Path
+    ) -> None:
         box = _box(two_threads, "start/study.md", "f.md")
         assert "This page is part of *Finish*." in box
         assert "section" not in box
@@ -340,7 +360,7 @@ class TestSectionWording:
 
 @pytest.mark.spec("DF-11-023")
 class TestFragments:
-    def test_fragment_names_flatten_the_path_and_keep_the_anchor(self):
+    def test_fragment_names_flatten_the_path_and_keep_the_anchor(self) -> None:
         thread = StartThread(path="start/s.md", title="S", stages=())
         assert box_fragment_path(thread, "a/b/c.md") == (
             f"{BOX_DIR}/s/a__b__c.md"
@@ -349,7 +369,9 @@ class TestFragments:
             thread, "a/b.md#two"
         )
 
-    def test_two_targets_sharing_a_name_are_refused(self, tmp_path):
+    def test_two_targets_sharing_a_name_are_refused(
+        self, tmp_path: Path
+    ) -> None:
         root = tree(
             tmp_path,
             {
@@ -372,17 +394,21 @@ class TestFragments:
             ("index.md", '{% include-markdown "./start/_paths/s/x.md" %}'),
         ],
     )
-    def test_include_line_is_relative_to_the_host(self, host, expected):
+    def test_include_line_is_relative_to_the_host(
+        self, host: str, expected: str
+    ) -> None:
         assert include_line(host, f"{BOX_DIR}/s/x.md") == expected
 
-    def test_write_creates_every_fragment_and_check_passes(self, two_threads):
+    def test_write_creates_every_fragment_and_check_passes(
+        self, two_threads: Path
+    ) -> None:
         written = site_sync.write_artifacts(two_threads)
         assert f"docs/{BOX_DIR}/study/g--later.md" in written
         assert not [
             p for p in site_sync.stale_artifacts(two_threads) if BOX_DIR in p
         ]
 
-    def test_a_hand_edit_is_stale(self, two_threads):
+    def test_a_hand_edit_is_stale(self, two_threads: Path) -> None:
         site_sync.write_artifacts(two_threads)
         path = f"docs/{BOX_DIR}/practice/a.md"
         target = two_threads / path
@@ -390,8 +416,8 @@ class TestFragments:
         assert path in site_sync.stale_artifacts(two_threads)
 
     def test_a_fragment_for_a_page_off_its_thread_is_stale_and_deleted(
-        self, two_threads
-    ):
+        self, two_threads: Path
+    ) -> None:
         site_sync.write_artifacts(two_threads)
         orphan = f"docs/{BOX_DIR}/practice/gone.md"
         (two_threads / orphan).write_text("old box\n")
@@ -400,19 +426,23 @@ class TestFragments:
         assert not (two_threads / orphan).exists()
         assert orphan not in site_sync.stale_artifacts(two_threads)
 
-    def test_the_fragment_directory_is_excluded_from_the_build(self):
+    def test_the_fragment_directory_is_excluded_from_the_build(self) -> None:
         excluded = excluded_docs_spec(mkdocs_config(repo_root()))
         assert excluded.match_file(f"{BOX_DIR}/coordinate-cases/a.md")
 
     @pytest.mark.spec("DF-11-044")
-    def test_the_build_adds_no_box(self):
+    def test_the_build_adds_no_box(self) -> None:
         hooks = mkdocs_config(repo_root()).get("hooks") or []
         assert isinstance(hooks, list)
         assert not [hook for hook in hooks if "thread" in str(hook)]
 
 
 @pytest.mark.spec("DF-11-023")
-def test_write_reports_a_deleted_fragment(two_threads, monkeypatch, capsys):
+def test_write_reports_a_deleted_fragment(
+    two_threads: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
     site_sync.write_artifacts(two_threads)
     orphan = f"docs/{BOX_DIR}/practice/gone.md"
     (two_threads / orphan).write_text("old box\n")

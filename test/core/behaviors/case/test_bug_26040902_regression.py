@@ -37,18 +37,23 @@ This test verifies the fix by:
 #  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 
+from collections.abc import Iterator
+
 import pytest
 from py_trees.common import Status
 
 from test.support.act_runner import run_tree
 from test.support.objects import make
 from test.support.received import with_evidence
+from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 
 _CASE_ACTOR_SERVICE_URL = "http://case-actor:7999/api/v2"
 
 
 @pytest.fixture(autouse=True)
-def configure_case_actor_url(monkeypatch):
+def configure_case_actor_url(
+    monkeypatch: pytest.MonkeyPatch,
+) -> Iterator[None]:
     """Set VULTRON_ACTOR__CASE_ACTOR_SERVICE_URL for the regression test."""
     monkeypatch.setenv(
         "VULTRON_ACTOR__CASE_ACTOR_SERVICE_URL", _CASE_ACTOR_SERVICE_URL
@@ -65,7 +70,7 @@ def configure_case_actor_url(monkeypatch):
 
 
 @pytest.fixture
-def bug_fresh_datalayer(bug_actor_id):
+def bug_fresh_datalayer(bug_actor_id: str) -> SqliteDataLayer:
     """The vendor's own store, with NO pre-seeded vocabulary imports.
 
     Scoped to ``bug_actor_id`` because the tree executes as that actor and a BT's
@@ -77,33 +82,33 @@ def bug_fresh_datalayer(bug_actor_id):
 
 
 @pytest.fixture
-def bug_actor_id():
+def bug_actor_id() -> str:
     return "https://example.org/actors/vendor"
 
 
 @pytest.fixture
-def bug_reporter_actor_id():
+def bug_reporter_actor_id() -> str:
     return "https://example.org/actors/reporter"
 
 
 @pytest.fixture
-def bug_report_id():
+def bug_report_id() -> str:
     return "https://example.org/reports/BUG-26040902-regression"
 
 
 @pytest.fixture
-def bug_offer_id():
+def bug_offer_id() -> str:
     return "https://example.org/activities/offer-BUG-26040902"
 
 
 @pytest.mark.spec("CM-12-001")
 def test_receive_report_case_bt_succeeds_without_conftest_imports(
-    bug_fresh_datalayer,
-    bug_actor_id,
-    bug_reporter_actor_id,
-    bug_report_id,
-    bug_offer_id,
-):
+    bug_fresh_datalayer: SqliteDataLayer,
+    bug_actor_id: str,
+    bug_reporter_actor_id: str,
+    bug_report_id: str,
+    bug_offer_id: str,
+) -> None:
     """BUG-26040902 regression: BT works without explicit vocab side-effect imports.
 
     This test deliberately does NOT import VulnerabilityCase or

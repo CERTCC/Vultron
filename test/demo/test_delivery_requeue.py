@@ -42,7 +42,7 @@ _REPORTER_BASE = "http://reporter-requeue.test"
 
 
 @pytest.mark.spec("OX-05-002")
-def test_delivery_failure_triggers_requeue():
+def test_delivery_failure_triggers_requeue() -> None:
     """Failed outbox delivery requeues the activity for retry (OX-05-002).
 
     Steps:

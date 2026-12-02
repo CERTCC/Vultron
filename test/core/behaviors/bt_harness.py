@@ -467,7 +467,7 @@ class BTTestScenario:
 
 
 @pytest.fixture
-def bt_scenario(request) -> BTTestScenario:
+def bt_scenario(request: pytest.FixtureRequest) -> BTTestScenario:
     """Return a BTTestScenario whose store belongs to the acting actor.
 
     A test that runs its tree as somebody other than the default declares it with

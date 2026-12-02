@@ -233,7 +233,7 @@ def _publish_on_a_current_read(
 )
 def get_embargo_policy(
     actor_id: str, datalayer: DataLayer = Depends(get_actor_dl)
-):
+) -> AS2JSONResponse:
     """Return the hosted actor's profile ``embargo_policy`` (EP-02-001/002)."""
     actor = _resolve_actor_or_404(actor_id, datalayer)
     policy = actor.embargo_policy
@@ -264,7 +264,7 @@ def put_embargo_policy(
     body: EmbargoPolicyPublishRequest,
     datalayer: DataLayer = Depends(get_actor_dl),
     clock: ClockPort = Depends(get_act_clock),
-):
+) -> AS2JSONResponse:
     """Publish *body* as the hosted actor's ``EmbargoPolicy`` (EP-01-004).
 
     The handler resolves the actor (404 when this node does not host it) and

@@ -11,6 +11,8 @@
 #  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 
+from typing import Never
+
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
@@ -19,7 +21,7 @@ from vultron.adapters.driving.fastapi.routers import health as health_router
 
 
 @pytest.fixture
-def client_health():
+def client_health() -> TestClient:
     """A client for the health router.
 
     No DataLayer is injected: readiness probes the configured storage *location*
@@ -34,7 +36,7 @@ def client_health():
 
 
 @pytest.fixture
-def client_health_unready(monkeypatch):
+def client_health_unready(monkeypatch: pytest.MonkeyPatch) -> TestClient:
     """A client whose storage probe reports not-ready.
 
     This used to inject a ``FailingDataLayer`` by overriding ``get_actor_dl``.
@@ -52,10 +54,10 @@ def client_health_unready(monkeypatch):
 
 
 @pytest.fixture
-def client_health_probe_raises(monkeypatch):
+def client_health_probe_raises(monkeypatch: pytest.MonkeyPatch) -> TestClient:
     """A client whose storage probe raises rather than returning False."""
 
-    def _boom():
+    def _boom() -> Never:
         raise OSError("storage unavailable")
 
     monkeypatch.setattr(
@@ -67,26 +69,26 @@ def client_health_probe_raises(monkeypatch):
     return client
 
 
-def test_liveness_returns_200(client_health):
+def test_liveness_returns_200(client_health: TestClient) -> None:
     """OB-05-001: /health/live MUST return 200 when process is running."""
     resp = client_health.get("/health/live")
     assert resp.status_code == 200
 
 
-def test_liveness_response_body(client_health):
+def test_liveness_response_body(client_health: TestClient) -> None:
     """OB-05-001: /health/live response body indicates status."""
     resp = client_health.get("/health/live")
     data = resp.json()
     assert data["status"] == "ok"
 
 
-def test_readiness_returns_200(client_health):
+def test_readiness_returns_200(client_health: TestClient) -> None:
     """OB-05-002: /health/ready MUST return 200 when ready to accept requests."""
     resp = client_health.get("/health/ready")
     assert resp.status_code == 200
 
 
-def test_readiness_response_body(client_health):
+def test_readiness_response_body(client_health: TestClient) -> None:
     """OB-05-002: /health/ready response body indicates status."""
     resp = client_health.get("/health/ready")
     data = resp.json()
@@ -94,15 +96,17 @@ def test_readiness_response_body(client_health):
 
 
 @pytest.mark.spec("HTTP-03-011")
-def test_readiness_returns_503_when_storage_not_ready(client_health_unready):
+def test_readiness_returns_503_when_storage_not_ready(
+    client_health_unready: TestClient,
+) -> None:
     """OB-05-002: /health/ready MUST return 503 when dependencies unavailable."""
     resp = client_health_unready.get("/health/ready")
     assert resp.status_code == 503
 
 
 def test_readiness_returns_503_when_storage_probe_raises(
-    client_health_probe_raises,
-):
+    client_health_probe_raises: TestClient,
+) -> None:
     """Readiness must never propagate an exception (OB-05-002).
 
     The route catches everything from the probe and reports not-ready, so a

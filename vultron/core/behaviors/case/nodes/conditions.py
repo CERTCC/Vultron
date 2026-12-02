@@ -113,7 +113,7 @@ class CheckCaseExistsForReport(DataLayerConditionWithPorts):
     Per specs/idempotency.yaml ID-04-004.
     """
 
-    def __init__(self, report_id: str, name: str | None = None):
+    def __init__(self, report_id: str, name: str | None = None) -> None:
         super().__init__(name=name or self.__class__.__name__)
         self.report_id = report_id
 

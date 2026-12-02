@@ -41,22 +41,22 @@ _CONTEXT = "urn:uuid:case-123"
 class TestCoreEmbargoEventBasics:
     """EmbargoEvent is a CoreObject with Literal type_ — core migration."""
 
-    def test_inherits_core_object(self):
+    def test_inherits_core_object(self) -> None:
         assert issubclass(EmbargoEvent, CoreObject)
 
-    def test_type_literal(self):
+    def test_type_literal(self) -> None:
         e = make(EmbargoEvent, context=_CONTEXT, end_time=_FUTURE_DT)
         assert e.type_ == "EmbargoEvent"
 
-    def test_context_required(self):
+    def test_context_required(self) -> None:
         with pytest.raises(ValidationError):
             make(EmbargoEvent, end_time=_FUTURE_DT)
 
-    def test_start_time_has_default(self):
+    def test_start_time_has_default(self) -> None:
         e = make(EmbargoEvent, context=_CONTEXT, end_time=_FUTURE_DT)
         assert e.start_time is not None
 
-    def test_explicit_end_time_accepted(self):
+    def test_explicit_end_time_accepted(self) -> None:
         e = make(EmbargoEvent, context=_CONTEXT, end_time=_FUTURE_DT)
         assert e.end_time == _FUTURE_DT
 
@@ -70,7 +70,7 @@ class TestCoreEmbargoEventNoDefaultDuration:
     """
 
     @pytest.mark.spec("EP-04-023")
-    def test_end_time_is_required(self):
+    def test_end_time_is_required(self) -> None:
         with pytest.raises(ValidationError) as exc_info:
             make(EmbargoEvent, context=_CONTEXT)
         assert any(
@@ -79,7 +79,7 @@ class TestCoreEmbargoEventNoDefaultDuration:
         )
 
     @pytest.mark.spec("EP-04-023")
-    def test_end_time_field_has_no_default(self):
+    def test_end_time_field_has_no_default(self) -> None:
         """Inspection clause of EP-04-023: no default, no default_factory."""
         field = EmbargoEvent.model_fields["end_time"]
         assert field.is_required()
@@ -87,7 +87,7 @@ class TestCoreEmbargoEventNoDefaultDuration:
 
     @pytest.mark.spec("EP-04-005")
     @pytest.mark.spec("EP-04-007")
-    def test_any_stated_duration_is_honoured(self):
+    def test_any_stated_duration_is_honoured(self) -> None:
         """The model bounds no duration: a 12-hour or 400-day end is the
         sender's claim (EP-04-007).  The bounded value is the protocol default
         alone, enforced on ``ActorConfig`` (EP-04-018, test_actor_config)."""
@@ -111,13 +111,13 @@ class TestCoreEmbargoEventTimesAreUtc:
     """
 
     @pytest.mark.spec("CS-13-001")
-    def test_naive_end_time_is_read_as_utc(self):
+    def test_naive_end_time_is_read_as_utc(self) -> None:
         e = make(EmbargoEvent, context=_CONTEXT, end_time=_NAIVE_DT)
         assert e.end_time.tzinfo == UTC
         assert e.end_time == _NAIVE_DT.replace(tzinfo=UTC)
 
     @pytest.mark.spec("CS-13-001")
-    def test_aware_end_time_is_kept(self):
+    def test_aware_end_time_is_kept(self) -> None:
         plus_five = timezone(timedelta(hours=5))
         aware = _NAIVE_DT.replace(tzinfo=plus_five)
         e = make(EmbargoEvent, context=_CONTEXT, end_time=aware)
@@ -125,7 +125,7 @@ class TestCoreEmbargoEventTimesAreUtc:
         assert e.end_time.utcoffset() is not None
 
     @pytest.mark.spec("CS-13-001")
-    def test_naive_start_time_is_read_as_utc(self):
+    def test_naive_start_time_is_read_as_utc(self) -> None:
         e = make(
             EmbargoEvent,
             context=_CONTEXT,
@@ -136,7 +136,7 @@ class TestCoreEmbargoEventTimesAreUtc:
         assert e.start_time.tzinfo == UTC
 
     @pytest.mark.spec("CLP-15-007")
-    def test_absent_start_time_stays_none(self):
+    def test_absent_start_time_stays_none(self) -> None:
         """Normalisation never fabricates a time."""
         e = make(
             EmbargoEvent,
@@ -148,7 +148,9 @@ class TestCoreEmbargoEventTimesAreUtc:
 
     @pytest.mark.spec("CM-28-006")
     @pytest.mark.spec("CS-13-001")
-    def test_inbound_invite_with_offset_less_end_time_parses_to_utc(self):
+    def test_inbound_invite_with_offset_less_end_time_parses_to_utc(
+        self,
+    ) -> None:
         """A nested ``endTime`` with no offset reaches core UTC-aware.
 
         The wire validator on ``as_Object`` never runs for the nested object
@@ -176,7 +178,7 @@ class TestCoreEmbargoEventTimesAreUtc:
 class TestCoreEmbargoEventRegistration:
     """EmbargoEvent auto-registers in CORE_VOCABULARY — ADR-0017."""
 
-    def test_registered_in_core_vocabulary(self):
+    def test_registered_in_core_vocabulary(self) -> None:
         assert "EmbargoEvent" in CORE_VOCABULARY
         assert CORE_VOCABULARY["EmbargoEvent"] is EmbargoEvent
 

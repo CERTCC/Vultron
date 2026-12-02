@@ -26,7 +26,10 @@
   the body that arrived (CM-15-002, CLP-10-073).
 """
 
+from collections.abc import Iterator
+
 import pytest
+from _pytest.monkeypatch import MonkeyPatch
 
 import vultron.adapters.driving.fastapi.inbox_port_factories as port_factories
 from test.support.objects import authored_at, make
@@ -65,7 +68,9 @@ _REPORT_ID = "https://example.org/reports/offer-report-outcome"
 _OFFER_ID = "https://example.org/activities/offer-report-outcome"
 
 
-def _vendor_store(monkeypatch, *, auto_create_case: bool):
+def _vendor_store(
+    monkeypatch: MonkeyPatch, *, auto_create_case: bool
+) -> SqliteDataLayer:
     monkeypatch.setattr(
         port_factories,
         "_resolve_actor_config",
@@ -77,7 +82,7 @@ def _vendor_store(monkeypatch, *, auto_create_case: bool):
 
 
 @pytest.fixture
-def vendor_dl(monkeypatch):
+def vendor_dl(monkeypatch: pytest.MonkeyPatch) -> Iterator[SqliteDataLayer]:
     """The vendor's store, with ``auto_create_case`` off (CM-15-001)."""
     dl = _vendor_store(monkeypatch, auto_create_case=False)
     yield dl
@@ -85,7 +90,9 @@ def vendor_dl(monkeypatch):
 
 
 @pytest.fixture
-def proposing_vendor_dl(monkeypatch):
+def proposing_vendor_dl(
+    monkeypatch: pytest.MonkeyPatch,
+) -> Iterator[SqliteDataLayer]:
     """The vendor's store, with ``auto_create_case`` on (the default)."""
     monkeypatch.setenv(
         "VULTRON_ACTOR__CASE_ACTOR_SERVICE_URL",
@@ -130,7 +137,9 @@ def _record(dl: SqliteDataLayer) -> ReceivedActivityRecord:
 @pytest.mark.spec("HP-01-005")
 @pytest.mark.spec("HP-10-001")
 @pytest.mark.spec("CLP-10-018")
-def test_a_cc_only_copy_leaves_only_a_receipt_stub(vendor_dl) -> None:
+def test_a_cc_only_copy_leaves_only_a_receipt_stub(
+    vendor_dl: SqliteDataLayer,
+) -> None:
     outcome = _deliver(vendor_dl, to=_OTHER, cc=[_VENDOR])
 
     assert outcome.status is InboxOutcomeStatus.REJECTED
@@ -148,7 +157,7 @@ def test_a_cc_only_copy_leaves_only_a_receipt_stub(vendor_dl) -> None:
 @pytest.mark.spec("CM-15-005")
 @pytest.mark.spec("CLP-10-073")
 def test_declining_a_case_keeps_the_report_and_archives_the_offer(
-    vendor_dl,
+    vendor_dl: SqliteDataLayer,
 ) -> None:
     outcome = _deliver(vendor_dl, to=_VENDOR, cc=[])
 
@@ -169,7 +178,7 @@ def test_declining_a_case_keeps_the_report_and_archives_the_offer(
 @pytest.mark.spec("CM-12-001")
 @pytest.mark.spec("HP-09-001")
 def test_an_addressed_offer_proposes_a_case_when_auto_create_is_on(
-    proposing_vendor_dl,
+    proposing_vendor_dl: SqliteDataLayer,
 ) -> None:
     """The control for the decline above: with the policy on, the addressed
     Offer passes the ``to``-only eligibility check and proposes its case, so

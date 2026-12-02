@@ -33,7 +33,9 @@ from vultron.core.states.rm import RM, RMRule, classify_rm_declaration
 @pytest.mark.spec("RSH-06-001")
 @pytest.mark.spec("RSH-06-002")
 @pytest.mark.parametrize("case", all_cases())
-def test_classification_matches_the_shared_table(case: RMDeclarationCase):
+def test_classification_matches_the_shared_table(
+    case: RMDeclarationCase,
+) -> None:
     assert classify_rm_declaration(case.current, case.declared) is case.verdict
 
 
@@ -42,7 +44,7 @@ def test_classification_matches_the_shared_table(case: RMDeclarationCase):
 @pytest.mark.parametrize("case", all_cases())
 def test_declaration_rule_refuses_exactly_the_regressions(
     case: RMDeclarationCase,
-):
+) -> None:
     violations = participant_transition_violations(
         current_rm=case.current,
         current_vf=None,
@@ -56,7 +58,7 @@ def test_declaration_rule_refuses_exactly_the_regressions(
 
 
 @pytest.mark.spec("CSB-16-001")
-def test_transition_rule_still_refuses_a_gap():
+def test_transition_rule_still_refuses_a_gap() -> None:
     """The default rule is unchanged: a local write must be adjacent."""
     violations = participant_transition_violations(
         current_rm=RM.VALID,

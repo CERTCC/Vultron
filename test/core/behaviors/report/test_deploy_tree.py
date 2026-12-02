@@ -65,42 +65,42 @@ DEPLOYER_ACTOR_ID = ACTOR_ID
 # ---------------------------------------------------------------------------
 
 
-def test_create_deploy_tree_returns_behaviour():
+def test_create_deploy_tree_returns_behaviour() -> None:
     tree = create_deploy_tree(case_id=CASE_ID, actor_id=ACTOR_ID)
     assert isinstance(tree, py_trees.behaviour.Behaviour)
 
 
-def test_create_deploy_tree_root_name():
+def test_create_deploy_tree_root_name() -> None:
     """Root Fallback is named 'DeployOrMitigateBT' (AC-1)."""
     tree = create_deploy_tree(case_id=CASE_ID, actor_id=ACTOR_ID)
     assert tree.name == "DeployOrMitigateBT"
 
 
-def test_root_selector_has_no_memory():
+def test_root_selector_has_no_memory() -> None:
     tree = create_deploy_tree(case_id=CASE_ID, actor_id=ACTOR_ID)
     assert isinstance(tree, py_trees.composites.Selector)
     assert tree.memory is False
 
 
-def test_tree_root_is_fallback():
+def test_tree_root_is_fallback() -> None:
     """Root node is a py_trees Selector (Fallback) (AC-1)."""
     tree = create_deploy_tree(case_id=CASE_ID, actor_id=ACTOR_ID)
     assert isinstance(tree, py_trees.composites.Selector)
 
 
-def test_tree_has_exactly_two_arms():
+def test_tree_has_exactly_two_arms() -> None:
     """DeployOrMitigateBT has exactly two children: fix arm then mitigation arm (AC-1)."""
     tree = create_deploy_tree(case_id=CASE_ID, actor_id=ACTOR_ID)
     assert len(tree.children) == 2
 
 
-def test_fix_arm_is_first():
+def test_fix_arm_is_first() -> None:
     """Fix arm (DeployFixBT) is child[0] — preferred over mitigation (AC-1)."""
     tree = create_deploy_tree(case_id=CASE_ID, actor_id=ACTOR_ID)
     assert tree.children[0].name == "DeployFixBT"
 
 
-def test_mitigation_arm_is_second():
+def test_mitigation_arm_is_second() -> None:
     """Mitigation arm (DeployMitigationBT) is child[1] — fallback (AC-1)."""
     tree = create_deploy_tree(case_id=CASE_ID, actor_id=ACTOR_ID)
     assert tree.children[1].name == "DeployMitigationBT"
@@ -112,7 +112,7 @@ def test_mitigation_arm_is_second():
 # ---------------------------------------------------------------------------
 
 
-def test_fix_arm_matches_standalone_deploy_fix_tree():
+def test_fix_arm_matches_standalone_deploy_fix_tree() -> None:
     """Fix arm has the same structure as a standalone create_deploy_fix_tree (AC-2)."""
     tree = create_deploy_tree(case_id=CASE_ID, actor_id=ACTOR_ID)
     standalone = create_deploy_fix_tree(case_id=CASE_ID, actor_id=ACTOR_ID)
@@ -120,7 +120,7 @@ def test_fix_arm_matches_standalone_deploy_fix_tree():
     assert len(tree.children[0].children) == len(standalone.children)
 
 
-def test_mitigation_arm_matches_standalone_deploy_mitigation_tree():
+def test_mitigation_arm_matches_standalone_deploy_mitigation_tree() -> None:
     """Mitigation arm has the same structure as a standalone create_deploy_mitigation_tree (AC-2)."""
     tree = create_deploy_tree(case_id=CASE_ID, actor_id=ACTOR_ID)
     standalone = create_deploy_mitigation_tree(
@@ -135,7 +135,7 @@ def test_mitigation_arm_matches_standalone_deploy_mitigation_tree():
 # ---------------------------------------------------------------------------
 
 
-def test_fix_call_out_bundle_forwarded_to_fix_arm():
+def test_fix_call_out_bundle_forwarded_to_fix_arm() -> None:
     """fix_call_out bundle is forwarded to the fix arm (AC-2)."""
     sentinel = {"called": False}
 
@@ -150,7 +150,7 @@ def test_fix_call_out_bundle_forwarded_to_fix_arm():
     assert sentinel["called"]
 
 
-def test_mitigation_call_out_bundle_forwarded_to_mitigation_arm():
+def test_mitigation_call_out_bundle_forwarded_to_mitigation_arm() -> None:
     """mitigation_call_out bundle is forwarded to the mitigation arm (AC-2)."""
     sentinel = {"called": False}
 
@@ -167,7 +167,7 @@ def test_mitigation_call_out_bundle_forwarded_to_mitigation_arm():
     assert sentinel["called"]
 
 
-def test_default_bundles_are_deterministic_singletons():
+def test_default_bundles_are_deterministic_singletons() -> None:
     """Default call_out=None uses DETERMINISTIC singletons for both arms (AC-3).
 
     Checks only what the combinator owns: that the fix arm contains a
@@ -194,7 +194,7 @@ def test_default_bundles_are_deterministic_singletons():
     assert isinstance(unwrap_call_out(mit_arm.children[0]), AlwaysFail)
 
 
-def test_explicit_deterministic_bundles_accepted():
+def test_explicit_deterministic_bundles_accepted() -> None:
     """Passing DETERMINISTIC singletons explicitly produces the same tree (AC-3)."""
     tree = create_deploy_tree(
         case_id=CASE_ID,
@@ -211,7 +211,7 @@ def test_explicit_deterministic_bundles_accepted():
 # ---------------------------------------------------------------------------
 
 
-def test_both_bundles_are_invoked_during_construction():
+def test_both_bundles_are_invoked_during_construction() -> None:
     """Both fix and mitigation bundles are called when the tree is built (AC-2/3).
 
     Verifies that `fix_call_out` and `mitigation_call_out` are each forwarded
@@ -250,7 +250,7 @@ def test_both_bundles_are_invoked_during_construction():
     assert mit_invoked["called"]
 
 
-def test_tree_ascii_contains_both_arm_names():
+def test_tree_ascii_contains_both_arm_names() -> None:
     """ASCII tree representation includes both subtree root names (AC-3)."""
     tree = create_deploy_tree(case_id=CASE_ID, actor_id=ACTOR_ID)
     tree_str = py_trees.display.ascii_tree(tree)

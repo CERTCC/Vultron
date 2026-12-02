@@ -14,13 +14,14 @@ import importlib.util
 import json
 import sys
 from pathlib import Path
+from types import ModuleType
 
 import pytest
 
 _SCRIPTS = Path(__file__).parents[3] / "scripts"
 
 
-def _load(name: str):
+def _load(name: str) -> ModuleType:
     spec = importlib.util.spec_from_file_location(
         name, _SCRIPTS / f"{name}.py"
     )
@@ -142,26 +143,30 @@ _MAPPING = {
 }
 
 
-def test_relabel_rewrites_only_the_targeted_lines(tmp_path):
+def test_relabel_rewrites_only_the_targeted_lines(tmp_path: Path) -> None:
     rc, text = _run(tmp_path, _MAPPING)
     assert rc == 0
     assert text == _EXPECTED
 
 
-def test_dry_run_changes_nothing(tmp_path):
+def test_dry_run_changes_nothing(tmp_path: Path) -> None:
     rc, text = _run(tmp_path, _MAPPING, "--dry-run")
     assert rc == 0
     assert text == _FIXTURE
 
 
-def test_unknown_spec_id_fails_the_run(tmp_path, capsys):
+def test_unknown_spec_id_fails_the_run(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     rc, text = _run(tmp_path, {**_MAPPING, "TST-09-999": "project"})
     assert rc == 1
     assert "TST-09-999" in capsys.readouterr().err
     assert text == _EXPECTED  # the known entries were still applied
 
 
-def test_relabel_reports_tallies(tmp_path, capsys):
+def test_relabel_reports_tallies(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     _run(tmp_path, _MAPPING)
     out = capsys.readouterr().out
     assert (
@@ -188,8 +193,8 @@ groups:
 
 
 def test_kind_with_trailing_comment_is_relabeled_and_keeps_the_comment(
-    tmp_path,
-):
+    tmp_path: Path,
+) -> None:
     text = _HEADER + (
         "  - id: TST-01-001\n"
         "    priority: MUST\n"
@@ -201,7 +206,7 @@ def test_kind_with_trailing_comment_is_relabeled_and_keeps_the_comment(
     assert "    kind: project  # decided in #1234\n" in out
 
 
-def test_quoted_and_commented_list_entries_are_parsed(tmp_path):
+def test_quoted_and_commented_list_entries_are_parsed(tmp_path: Path) -> None:
     text = _HEADER + (
         "  - id: TST-01-001\n"
         "    priority: MUST\n"
@@ -233,8 +238,8 @@ def test_quoted_and_commented_list_entries_are_parsed(tmp_path):
     ],
 )
 def test_quoted_and_commented_flow_entries_are_stripped(
-    tmp_path, flow, expected
-):
+    tmp_path: Path, flow: str, expected: str | None
+) -> None:
     text = _HEADER + (
         "  - id: TST-01-001\n"
         "    priority: MUST\n"
@@ -251,7 +256,7 @@ def test_quoted_and_commented_flow_entries_are_stripped(
         assert out.endswith(expected)
 
 
-def test_null_lint_suppress_header_is_left_alone(tmp_path):
+def test_null_lint_suppress_header_is_left_alone(tmp_path: Path) -> None:
     text = _HEADER + (
         "  - id: TST-01-001\n"
         "    priority: MUST\n"
@@ -265,8 +270,8 @@ def test_null_lint_suppress_header_is_left_alone(tmp_path):
 
 
 def test_unparseable_list_entry_fails_the_run_instead_of_orphaning_it(
-    tmp_path, capsys
-):
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     text = _HEADER + (
         "  - id: TST-01-001\n"
         "    priority: MUST\n"
@@ -281,7 +286,9 @@ def test_unparseable_list_entry_fails_the_run_instead_of_orphaning_it(
     assert out == text
 
 
-def test_missing_kind_line_is_reported_and_fails_the_run(tmp_path, capsys):
+def test_missing_kind_line_is_reported_and_fails_the_run(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     text = _HEADER + (
         "  - id: TST-01-001\n"
         "    priority: MUST\n"
@@ -294,7 +301,9 @@ def test_missing_kind_line_is_reported_and_fails_the_run(tmp_path, capsys):
     assert "lint_suppress" not in out  # the suppression was still stripped
 
 
-def test_specs_dir_without_a_value_is_a_usage_error(tmp_path, capsys):
+def test_specs_dir_without_a_value_is_a_usage_error(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     mapping_path = tmp_path / "mapping.json"
     mapping_path.write_text("{}", encoding="utf-8")
     rc = relabel.main([str(mapping_path), "--specs-dir"])
@@ -326,7 +335,9 @@ _PROJECT_ITEMS = _HEADER + (
 )
 
 
-def test_revert_to_protocol_adds_suppression_or_stories(tmp_path, capsys):
+def test_revert_to_protocol_adds_suppression_or_stories(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     """Each item gets exactly the one field its instruction names."""
     rc, out = _run(
         tmp_path,
@@ -368,7 +379,7 @@ def test_revert_to_protocol_adds_suppression_or_stories(tmp_path, capsys):
     )
 
 
-def test_stories_strip_an_existing_suppression(tmp_path):
+def test_stories_strip_an_existing_suppression(tmp_path: Path) -> None:
     """A story is what SR-11-003 asks for, so the suppression leaves with it."""
     text = _HEADER + (
         "  - id: TST-01-001\n"
@@ -387,7 +398,9 @@ def test_stories_strip_an_existing_suppression(tmp_path):
     assert out.endswith("    stories:\n    - story_2022_045\n")
 
 
-def test_suppressing_an_already_suppressed_item_is_reported(tmp_path, capsys):
+def test_suppressing_an_already_suppressed_item_is_reported(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     text = _HEADER + (
         "  - id: TST-01-001\n"
         "    priority: MUST\n"
@@ -417,7 +430,9 @@ _STORIED = _HEADER + (
 )
 
 
-def test_stories_on_an_item_that_has_them_fails_the_run(tmp_path, capsys):
+def test_stories_on_an_item_that_has_them_fails_the_run(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     rc, out = _run(
         tmp_path,
         {"TST-01-001": {"kind": "protocol", "stories": ["story_2022_045"]}},
@@ -428,7 +443,9 @@ def test_stories_on_an_item_that_has_them_fails_the_run(tmp_path, capsys):
     assert out == _STORIED
 
 
-def test_a_failing_item_leaves_every_file_unwritten(tmp_path, capsys):
+def test_a_failing_item_leaves_every_file_unwritten(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     """Files are all computed before any is written, so no run half-applies.
 
     ``a.yaml`` sorts first and would be rewritten; ``b.yaml``'s item already
@@ -462,8 +479,10 @@ def test_a_failing_item_leaves_every_file_unwritten(tmp_path, capsys):
 
 @pytest.mark.parametrize("raw", [["TST-01-001"], "TST-01-001", 3])
 def test_a_mapping_that_is_not_an_object_is_a_usage_error(
-    tmp_path, capsys, raw
-):
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    raw: int | list[str] | str,
+) -> None:
     specs_dir = tmp_path / "specs"
     specs_dir.mkdir()
     (specs_dir / "tst.yaml").write_text(_FIXTURE, encoding="utf-8")
@@ -489,8 +508,8 @@ def test_a_mapping_that_is_not_an_object_is_a_usage_error(
     ],
 )
 def test_malformed_instruction_is_a_usage_error_and_changes_nothing(
-    tmp_path, capsys, value
-):
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], value
+) -> None:
     rc, out = _run(tmp_path, {"TST-01-001": value}, text=_PROJECT_ITEMS)
     assert rc == 2
     assert "invalid mapping: TST-01-001" in capsys.readouterr().err

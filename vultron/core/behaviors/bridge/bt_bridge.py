@@ -98,7 +98,7 @@ class BTBridge(_BridgeSetup, _BridgeExecution):
         sync_port: SyncActivityPort | None = None,
         wire_render_port: WireRenderPort | None = None,
         case_projection_port: CaseProjectionPort | None = None,
-    ):
+    ) -> None:
         """
         Initialize BT bridge with DataLayer access and optional leadership guard.
 

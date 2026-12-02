@@ -51,12 +51,12 @@ STATUS_ID = "https://example.org/cases/inv-guards-01/statuses/asserted"
 
 
 @pytest.fixture
-def dl():
+def dl() -> SqliteDataLayer:
     return SqliteDataLayer("sqlite:///:memory:", actor_id=ACTOR_ID)
 
 
 @pytest.fixture
-def bridge(dl):
+def bridge(dl: SqliteDataLayer) -> BTBridge:
     return BTBridge(datalayer=dl)
 
 
@@ -87,7 +87,9 @@ class TestCheckCsEphemeralStateNode:
     """AC-1: ephemeral pX state requires P next (CSB-17-012)."""
 
     @pytest.mark.spec("CSB-17-012")
-    def test_a_event_rejected_from_pX_state(self, dl, bridge):
+    def test_a_event_rejected_from_pX_state(
+        self, dl: SqliteDataLayer, bridge: BTBridge
+    ) -> None:
         """AC-3a: A-event from pXa → FAILURE (pX is ephemeral, P required)."""
         case = _make_case_with_pxa(CS_pxa.pXa)
         dl.create(case)
@@ -103,7 +105,9 @@ class TestCheckCsEphemeralStateNode:
         assert _run(bridge, node) == Status.FAILURE
 
     @pytest.mark.spec("CSB-17-012")
-    def test_p_event_accepted_from_pX_state(self, dl, bridge):
+    def test_p_event_accepted_from_pX_state(
+        self, dl: SqliteDataLayer, bridge: BTBridge
+    ) -> None:
         """AC-3b: P-event from pXa → SUCCESS (satisfies ephemeral requirement)."""
         case = _make_case_with_pxa(CS_pxa.pXa)
         dl.create(case)
@@ -118,7 +122,9 @@ class TestCheckCsEphemeralStateNode:
         node = CheckCsEphemeralStateNode(case_id=CASE_ID, status_id=STATUS_ID)
         assert _run(bridge, node) == Status.SUCCESS
 
-    def test_p_and_a_together_from_pX_state(self, dl, bridge):
+    def test_p_and_a_together_from_pX_state(
+        self, dl: SqliteDataLayer, bridge: BTBridge
+    ) -> None:
         """P+A together from pXa → SUCCESS (P advances regardless of A)."""
         case = _make_case_with_pxa(CS_pxa.pXa)
         dl.create(case)
@@ -133,7 +139,9 @@ class TestCheckCsEphemeralStateNode:
         node = CheckCsEphemeralStateNode(case_id=CASE_ID, status_id=STATUS_ID)
         assert _run(bridge, node) == Status.SUCCESS
 
-    def test_non_ephemeral_state_passes(self, dl, bridge):
+    def test_non_ephemeral_state_passes(
+        self, dl: SqliteDataLayer, bridge: BTBridge
+    ) -> None:
         """Non-pX current state → SUCCESS (no ephemeral constraint)."""
         case = _make_case_with_pxa(CS_pxa.Pxa)
         dl.create(case)
@@ -148,7 +156,9 @@ class TestCheckCsEphemeralStateNode:
         node = CheckCsEphemeralStateNode(case_id=CASE_ID, status_id=STATUS_ID)
         assert _run(bridge, node) == Status.SUCCESS
 
-    def test_first_ever_status_succeeds(self, dl, bridge):
+    def test_first_ever_status_succeeds(
+        self, dl: SqliteDataLayer, bridge: BTBridge
+    ) -> None:
         """No current status (first ever) → SUCCESS; no constraint applies.
 
         A case with no materialized status (its seeded one dropped) makes
@@ -173,7 +183,7 @@ class TestCheckCsEphemeralStateNode:
         node = CheckCsEphemeralStateNode(case_id=CASE_ID, status_id=STATUS_ID)
         assert _run(bridge, node) == Status.SUCCESS
 
-    def test_case_not_found_fails(self, bridge):
+    def test_case_not_found_fails(self, bridge: BTBridge) -> None:
         """Case referenced but not in DataLayer → FAILURE (Regime 1, ADR-0087).
 
         A present-but-unresolvable case_id is an anomaly; each Regime-1 node
@@ -187,7 +197,9 @@ class TestCheckCsEphemeralStateNode:
         )
         assert _run(bridge, node) == Status.FAILURE
 
-    def test_unresolvable_asserted_defers(self, dl, bridge):
+    def test_unresolvable_asserted_defers(
+        self, dl: SqliteDataLayer, bridge: BTBridge
+    ) -> None:
         """Status not in DL and no fallback → SUCCESS (deferred to CheckCaseStatusAcceptableNode)."""
         case = _make_case_with_pxa(CS_pxa.pXa)
         dl.create(case)
@@ -197,18 +209,22 @@ class TestCheckCsEphemeralStateNode:
         assert _run(bridge, node) == Status.SUCCESS
 
     @pytest.mark.spec("ARCH-15-001")
-    def test_none_case_id_returns_success(self, bridge):
+    def test_none_case_id_returns_success(self, bridge: BTBridge) -> None:
         """None case_id → SUCCESS (absent case; nothing to guard)."""
         node = CheckCsEphemeralStateNode(case_id=None, status_id=STATUS_ID)
         assert _run(bridge, node) == Status.SUCCESS
 
     @pytest.mark.spec("ARCH-15-001")
-    def test_empty_string_case_id_returns_success(self, bridge):
+    def test_empty_string_case_id_returns_success(
+        self, bridge: BTBridge
+    ) -> None:
         """Empty-string case_id → SUCCESS (absent case; nothing to guard)."""
         node = CheckCsEphemeralStateNode(case_id="", status_id=STATUS_ID)
         assert _run(bridge, node) == Status.SUCCESS
 
-    def test_fallback_used_when_not_in_dl(self, dl, bridge):
+    def test_fallback_used_when_not_in_dl(
+        self, dl: SqliteDataLayer, bridge: BTBridge
+    ) -> None:
         """Core CaseStatus fallback used when status not in DL; ephemeral check runs."""
         from vultron.core.models.case_status import CaseStatus
         from vultron.core.models.dimensions import PxaDimension
@@ -242,7 +258,9 @@ class TestCheckCsHistoryPrefixNode:
     """AC-2: proposed CS transition must yield a valid history prefix (CSB-17-005)."""
 
     @pytest.mark.spec("CSB-17-005")
-    def test_invalid_prefix_rejected(self, dl, bridge):
+    def test_invalid_prefix_rejected(
+        self, dl: SqliteDataLayer, bridge: BTBridge
+    ) -> None:
         """AC-3c: A-event from pXa → FAILURE (pX→A violates CSB-17-005)."""
         case = _make_case_with_pxa(CS_pxa.pXa)
         dl.create(case)
@@ -258,7 +276,9 @@ class TestCheckCsHistoryPrefixNode:
         assert _run(bridge, node) == Status.FAILURE
 
     @pytest.mark.spec("CSB-17-005")
-    def test_valid_partial_history_accepted(self, dl, bridge):
+    def test_valid_partial_history_accepted(
+        self, dl: SqliteDataLayer, bridge: BTBridge
+    ) -> None:
         """AC-3d: P-event from pXa → SUCCESS (pX→P is a valid prefix step)."""
         case = _make_case_with_pxa(CS_pxa.pXa)
         dl.create(case)
@@ -273,7 +293,9 @@ class TestCheckCsHistoryPrefixNode:
         node = CheckCsHistoryPrefixNode(case_id=CASE_ID, status_id=STATUS_ID)
         assert _run(bridge, node) == Status.SUCCESS
 
-    def test_x_event_from_pxa_accepted(self, dl, bridge):
+    def test_x_event_from_pxa_accepted(
+        self, dl: SqliteDataLayer, bridge: BTBridge
+    ) -> None:
         """X-event from baseline pxa → SUCCESS (pX state is valid prefix)."""
         case = _make_case_with_pxa(CS_pxa.pxa)
         dl.create(case)
@@ -288,7 +310,9 @@ class TestCheckCsHistoryPrefixNode:
         node = CheckCsHistoryPrefixNode(case_id=CASE_ID, status_id=STATUS_ID)
         assert _run(bridge, node) == Status.SUCCESS
 
-    def test_no_pxa_change_passes(self, dl, bridge):
+    def test_no_pxa_change_passes(
+        self, dl: SqliteDataLayer, bridge: BTBridge
+    ) -> None:
         """Identical PXA state → SUCCESS (no event to validate)."""
         case = _make_case_with_pxa(CS_pxa.pXa)
         dl.create(case)
@@ -303,7 +327,9 @@ class TestCheckCsHistoryPrefixNode:
         node = CheckCsHistoryPrefixNode(case_id=CASE_ID, status_id=STATUS_ID)
         assert _run(bridge, node) == Status.SUCCESS
 
-    def test_multi_event_skip_deferred(self, dl, bridge):
+    def test_multi_event_skip_deferred(
+        self, dl: SqliteDataLayer, bridge: BTBridge
+    ) -> None:
         """Multi-event advance (pxa→PXA) → SUCCESS (deferred to monotone filter)."""
         case = _make_case_with_pxa(CS_pxa.pxa)
         dl.create(case)
@@ -318,7 +344,7 @@ class TestCheckCsHistoryPrefixNode:
         node = CheckCsHistoryPrefixNode(case_id=CASE_ID, status_id=STATUS_ID)
         assert _run(bridge, node) == Status.SUCCESS
 
-    def test_case_not_found_fails(self, bridge):
+    def test_case_not_found_fails(self, bridge: BTBridge) -> None:
         """Case referenced but not in DataLayer → FAILURE (Regime 1, ADR-0087)."""
         node = CheckCsHistoryPrefixNode(
             case_id="https://example.org/cases/nonexistent",
@@ -326,7 +352,9 @@ class TestCheckCsHistoryPrefixNode:
         )
         assert _run(bridge, node) == Status.FAILURE
 
-    def test_first_ever_status_succeeds(self, dl, bridge):
+    def test_first_ever_status_succeeds(
+        self, dl: SqliteDataLayer, bridge: BTBridge
+    ) -> None:
         """No current status (first ever) → SUCCESS.
 
         A case with no materialized status (its seeded one dropped) makes
@@ -351,7 +379,9 @@ class TestCheckCsHistoryPrefixNode:
         node = CheckCsHistoryPrefixNode(case_id=CASE_ID, status_id=STATUS_ID)
         assert _run(bridge, node) == Status.SUCCESS
 
-    def test_unresolvable_asserted_defers(self, dl, bridge):
+    def test_unresolvable_asserted_defers(
+        self, dl: SqliteDataLayer, bridge: BTBridge
+    ) -> None:
         """Status not in DL and no fallback → SUCCESS (deferred to CheckCaseStatusAcceptableNode)."""
         case = _make_case_with_pxa(CS_pxa.pXa)
         dl.create(case)
@@ -360,13 +390,15 @@ class TestCheckCsHistoryPrefixNode:
         assert _run(bridge, node) == Status.SUCCESS
 
     @pytest.mark.spec("ARCH-15-001")
-    def test_none_case_id_returns_success(self, bridge):
+    def test_none_case_id_returns_success(self, bridge: BTBridge) -> None:
         """None case_id → SUCCESS (absent case; nothing to guard)."""
         node = CheckCsHistoryPrefixNode(case_id=None, status_id=STATUS_ID)
         assert _run(bridge, node) == Status.SUCCESS
 
     @pytest.mark.spec("ARCH-15-001")
-    def test_empty_string_case_id_returns_success(self, bridge):
+    def test_empty_string_case_id_returns_success(
+        self, bridge: BTBridge
+    ) -> None:
         """Empty-string case_id → SUCCESS (absent case; nothing to guard)."""
         node = CheckCsHistoryPrefixNode(case_id="", status_id=STATUS_ID)
         assert _run(bridge, node) == Status.SUCCESS
@@ -387,7 +419,9 @@ class TestCsGuardDryRefactorRegression:
     behaviour is preserved after that refactor.
     """
 
-    def test_ephemeral_guard_still_blocks_a_from_pXa(self, dl, bridge):
+    def test_ephemeral_guard_still_blocks_a_from_pXa(
+        self, dl: SqliteDataLayer, bridge: BTBridge
+    ) -> None:
         """CheckCsEphemeralStateNode: A-event from pXa → FAILURE via _resolve_case()."""
         case = _make_case_with_pxa(CS_pxa.pXa)
         dl.create(case)
@@ -402,7 +436,9 @@ class TestCsGuardDryRefactorRegression:
         node = CheckCsEphemeralStateNode(case_id=CASE_ID, status_id=STATUS_ID)
         assert _run(bridge, node) == Status.FAILURE
 
-    def test_history_prefix_guard_still_blocks_a_from_pXa(self, dl, bridge):
+    def test_history_prefix_guard_still_blocks_a_from_pXa(
+        self, dl: SqliteDataLayer, bridge: BTBridge
+    ) -> None:
         """CheckCsHistoryPrefixNode: A-event from pXa → FAILURE via _resolve_case()."""
         case = _make_case_with_pxa(CS_pxa.pXa)
         dl.create(case)

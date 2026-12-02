@@ -41,7 +41,7 @@ class Invert(BtDecorator):
 
     name_pfx = "^"
 
-    def _tick(self, depth=0):
+    def _tick(self, depth=0) -> NodeStatus:
         only_child = self.children[0]
         child_status = only_child.tick(depth + 1)
 
@@ -57,7 +57,7 @@ class RunningIsFailure(BtDecorator):
     Otherwise, it returns the result of the child node.
     """
 
-    def _tick(self, depth=0):
+    def _tick(self, depth=0) -> NodeStatus:
         only_child = self.children[0]
         child_status = only_child.tick(depth + 1)
 
@@ -71,7 +71,7 @@ class RunningIsSuccess(BtDecorator):
     Otherwise, it returns the result of the child node.
     """
 
-    def _tick(self, depth=0):
+    def _tick(self, depth=0) -> NodeStatus:
         only_child = self.children[0]
         child_status = only_child.tick(depth + 1)
 
@@ -85,7 +85,7 @@ class ForceSuccess(BtDecorator):
 
     name_pfx = "S"
 
-    def _tick(self, depth=0):
+    def _tick(self, depth=0) -> NodeStatus:
         only_child = self.children[0]
         child_status = only_child.tick(depth + 1)
         logger.debug("Child %s returns %s", only_child.name, child_status)
@@ -97,7 +97,7 @@ class ForceFailure(BtDecorator):
 
     name_pfx = "F"
 
-    def _tick(self, depth=0):
+    def _tick(self, depth=0) -> NodeStatus:
         only_child = self.children[0]
         child_status = only_child.tick(depth + 1)
         logger.debug("Child %s returns %s", only_child.name, child_status)
@@ -109,7 +109,7 @@ class ForceRunning(BtDecorator):
 
     name_pfx = "R"
 
-    def _tick(self, depth=0):
+    def _tick(self, depth=0) -> NodeStatus:
         only_child = self.children[0]
         child_status = only_child.tick(depth + 1)
         logger.debug("Child %s returns %s", only_child.name, child_status)
@@ -122,11 +122,11 @@ class LoopDecorator(BtDecorator):
     name_pfx = "l"
     reset = False
 
-    def __init__(self):
+    def __init__(self) -> None:
         super().__init__()
         self.count = 0
 
-    def _pre_tick(self, depth=0):
+    def _pre_tick(self, depth=0) -> None:
         if self.reset:
             self.count = 0
 
@@ -139,7 +139,7 @@ class RetryN(LoopDecorator):
 
     n = 1
 
-    def _tick(self, depth=0):
+    def _tick(self, depth=0) -> NodeStatus:
         only_child = self.children[0]
         for _i in range(self.n):
             child_status = only_child.tick(depth + 1)
@@ -161,7 +161,7 @@ class RepeatN(LoopDecorator):
 
     n = 1
 
-    def _tick(self, depth=0):
+    def _tick(self, depth=0) -> NodeStatus:
         only_child = self.children[0]
         for _i in range(self.n):
             child_status = only_child.tick(depth + 1)
@@ -181,7 +181,7 @@ class RepeatUntilFail(LoopDecorator):
     Repeat until the child returns FAILURE, then return SUCCESS.
     """
 
-    def _tick(self, depth=0):
+    def _tick(self, depth=0) -> NodeStatus:
         only_child = self.children[0]
         while True:
             child_status = only_child.tick(depth + 1)

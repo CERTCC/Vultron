@@ -30,22 +30,22 @@ from vultron.enums.roles import CVDRole
 
 
 class TestHasVendorRole:
-    def test_vendor_only(self):
+    def test_vendor_only(self) -> None:
         assert has_vendor_role([CVDRole.VENDOR]) is True
 
-    def test_vendor_plus_other(self):
+    def test_vendor_plus_other(self) -> None:
         assert has_vendor_role([CVDRole.VENDOR, CVDRole.DEPLOYER]) is True
 
-    def test_deployer_only(self):
+    def test_deployer_only(self) -> None:
         assert has_vendor_role([CVDRole.DEPLOYER]) is False
 
-    def test_empty_list(self):
+    def test_empty_list(self) -> None:
         assert has_vendor_role([]) is False
 
-    def test_observer_only(self):
+    def test_observer_only(self) -> None:
         assert has_vendor_role([CVDRole.OBSERVER]) is False
 
-    def test_all_non_vendor(self):
+    def test_all_non_vendor(self) -> None:
         assert (
             has_vendor_role(
                 [CVDRole.DEPLOYER, CVDRole.CASE_MANAGER, CVDRole.OBSERVER]
@@ -55,106 +55,106 @@ class TestHasVendorRole:
 
 
 class TestHasDeployerRole:
-    def test_deployer_only(self):
+    def test_deployer_only(self) -> None:
         assert has_deployer_role([CVDRole.DEPLOYER]) is True
 
-    def test_deployer_plus_vendor(self):
+    def test_deployer_plus_vendor(self) -> None:
         assert has_deployer_role([CVDRole.VENDOR, CVDRole.DEPLOYER]) is True
 
-    def test_vendor_only(self):
+    def test_vendor_only(self) -> None:
         assert has_deployer_role([CVDRole.VENDOR]) is False
 
-    def test_empty_list(self):
+    def test_empty_list(self) -> None:
         assert has_deployer_role([]) is False
 
-    def test_observer_only(self):
+    def test_observer_only(self) -> None:
         assert has_deployer_role([CVDRole.OBSERVER]) is False
 
 
 class TestHasCaseOwnerRole:
-    def test_case_owner_only(self):
+    def test_case_owner_only(self) -> None:
         assert has_case_owner_role([CVDRole.CASE_OWNER]) is True
 
-    def test_case_owner_plus_vendor(self):
+    def test_case_owner_plus_vendor(self) -> None:
         assert (
             has_case_owner_role([CVDRole.CASE_OWNER, CVDRole.VENDOR]) is True
         )
 
-    def test_vendor_only(self):
+    def test_vendor_only(self) -> None:
         assert has_case_owner_role([CVDRole.VENDOR]) is False
 
-    def test_empty_list(self):
+    def test_empty_list(self) -> None:
         assert has_case_owner_role([]) is False
 
 
 class TestHasCnaRole:
-    def test_cna_only(self):
+    def test_cna_only(self) -> None:
         assert has_cna_role([CVDRole.CVE_NUMBERING_AUTHORITY]) is True
 
-    def test_cna_plus_vendor(self):
+    def test_cna_plus_vendor(self) -> None:
         assert (
             has_cna_role([CVDRole.CVE_NUMBERING_AUTHORITY, CVDRole.VENDOR])
             is True
         )
 
-    def test_vendor_only(self):
+    def test_vendor_only(self) -> None:
         assert has_cna_role([CVDRole.VENDOR]) is False
 
-    def test_empty_list(self):
+    def test_empty_list(self) -> None:
         assert has_cna_role([]) is False
 
 
 class TestIsSoleObserver:
-    def test_observer_only_is_sole(self):
+    def test_observer_only_is_sole(self) -> None:
         assert is_sole_observer([CVDRole.OBSERVER]) is True
 
-    def test_observer_plus_vendor_is_not_sole(self):
+    def test_observer_plus_vendor_is_not_sole(self) -> None:
         assert is_sole_observer([CVDRole.OBSERVER, CVDRole.VENDOR]) is False
 
-    def test_vendor_only_is_not_sole(self):
+    def test_vendor_only_is_not_sole(self) -> None:
         assert is_sole_observer([CVDRole.VENDOR]) is False
 
-    def test_empty_list_is_not_sole(self):
+    def test_empty_list_is_not_sole(self) -> None:
         assert is_sole_observer([]) is False
 
-    def test_observer_plus_deployer_is_not_sole(self):
+    def test_observer_plus_deployer_is_not_sole(self) -> None:
         assert is_sole_observer([CVDRole.OBSERVER, CVDRole.DEPLOYER]) is False
 
-    def test_multiple_non_observer_roles(self):
+    def test_multiple_non_observer_roles(self) -> None:
         assert is_sole_observer([CVDRole.VENDOR, CVDRole.DEPLOYER]) is False
 
 
 class TestVendorVfStateIsValid:
-    def test_vendor_vf_aware_is_valid(self):
+    def test_vendor_vf_aware_is_valid(self) -> None:
         """Vendor with CS_vf.Vf (aware, fix not ready) is valid."""
         assert vendor_vf_state_is_valid([CVDRole.VENDOR], CS_vf.Vf) is True
 
-    def test_vendor_vf_fix_ready_is_valid(self):
+    def test_vendor_vf_fix_ready_is_valid(self) -> None:
         """Vendor with CS_vf.VF (aware, fix ready) is valid."""
         assert vendor_vf_state_is_valid([CVDRole.VENDOR], CS_vf.VF) is True
 
-    def test_vendor_vf_unaware_is_invalid(self):
+    def test_vendor_vf_unaware_is_invalid(self) -> None:
         """Vendor with CS_vf.vf (vendor-unaware) violates ADR-0121."""
         assert vendor_vf_state_is_valid([CVDRole.VENDOR], CS_vf.vf) is False
 
-    def test_non_vendor_vf_unaware_is_valid(self):
+    def test_non_vendor_vf_unaware_is_valid(self) -> None:
         """Non-vendor actor with CS_vf.vf is fine — rule is Vendor-only."""
         assert vendor_vf_state_is_valid([CVDRole.DEPLOYER], CS_vf.vf) is True
 
-    def test_empty_roles_any_vf_valid(self):
+    def test_empty_roles_any_vf_valid(self) -> None:
         """Empty role list: no VENDOR constraint."""
         assert vendor_vf_state_is_valid([], CS_vf.vf) is True
         assert vendor_vf_state_is_valid([], CS_vf.Vf) is True
 
-    def test_vendor_none_vf_is_valid(self):
+    def test_vendor_none_vf_is_valid(self) -> None:
         """None vf means dimension absent — no constraint applies."""
         assert vendor_vf_state_is_valid([CVDRole.VENDOR], None) is True
 
-    def test_non_vendor_none_vf_is_valid(self):
+    def test_non_vendor_none_vf_is_valid(self) -> None:
         assert vendor_vf_state_is_valid([CVDRole.DEPLOYER], None) is True
 
     @pytest.mark.parametrize("vf", list(CS_vf))
-    def test_non_vendor_any_vf_state_valid(self, vf: CS_vf):
+    def test_non_vendor_any_vf_state_valid(self, vf: CS_vf) -> None:
         """Non-vendor actors are never constrained by VF state."""
         assert vendor_vf_state_is_valid([CVDRole.DEPLOYER], vf) is True
 
@@ -166,6 +166,6 @@ class TestVendorVfStateIsValid:
             (CS_vf.VF, True),
         ],
     )
-    def test_vendor_vf_state_validity(self, vf: CS_vf, expected: bool):
+    def test_vendor_vf_state_validity(self, vf: CS_vf, expected: bool) -> None:
         """Parameterized check over every Vendor-legal and illegal VF state."""
         assert vendor_vf_state_is_valid([CVDRole.VENDOR], vf) is expected

@@ -22,7 +22,7 @@ a retried attempt would be false if a later attempt succeeded (ASK-07-007).
 
 import asyncio
 import logging
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from datetime import datetime
 from types import SimpleNamespace
 from typing import Any
@@ -70,7 +70,7 @@ _CASE = "https://example.org/cases/case-replay-retry"
 
 
 @pytest.fixture(autouse=True)
-def clear_actor_locks():
+def clear_actor_locks() -> Iterator[None]:
     """Drop cached per-actor locks: an asyncio.Lock binds to its first loop,
     and these tests run several loops."""
     io._actor_inbox_locks.clear()
@@ -194,7 +194,9 @@ def _logged(caplog: pytest.LogCaptureFixture, *parts: str) -> bool:
 @pytest.mark.usefixtures("outbox_drains")
 @pytest.mark.spec("IE-06-008", "IE-06-009")
 def test_a_failing_replay_is_answered_only_when_dead_lettered(
-    dl: SqliteDataLayer, monkeypatch: pytest.MonkeyPatch, caplog
+    dl: SqliteDataLayer,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
     """Every attempt but the last is re-queued unanswered; the last is
     dead-lettered and answered with one internal-error fault.  Each one is
@@ -331,7 +333,9 @@ def test_a_refused_replay_is_final(
 @pytest.mark.usefixtures("outbox_drains")
 @pytest.mark.spec("IE-06-009", "IE-06-010")
 def test_a_protocol_violation_is_dropped_and_answered_at_once(
-    dl: SqliteDataLayer, monkeypatch: pytest.MonkeyPatch, caplog
+    dl: SqliteDataLayer,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
     """A permanent failure is not retried, so its sender is answered now."""
     _max_attempts(monkeypatch, 3)
@@ -488,7 +492,9 @@ def test_a_dead_lettered_fault_is_not_answered_with_a_fault(
 @pytest.mark.spec("ASK-07-010")
 @pytest.mark.usefixtures("outbox_drains")
 def test_a_dead_letter_fault_that_cannot_be_queued_is_logged(
-    dl: SqliteDataLayer, monkeypatch: pytest.MonkeyPatch, caplog
+    dl: SqliteDataLayer,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
     """The item is already dead-lettered; the fault's failure only logs."""
     _max_attempts(monkeypatch, 1)
@@ -585,7 +591,9 @@ def _writes_then(dl: SqliteDataLayer, error: BaseException) -> Callable:
     return _act
 
 
-def _assert_untouched(dl: SqliteDataLayer, item: as_Activity, count: int):
+def _assert_untouched(
+    dl: SqliteDataLayer, item: as_Activity, count: int
+) -> None:
     """The four IE-06-005 facts after an interrupted attempt."""
     assert dl.inbox_list() == [item.id_], "the id is still queued"
     assert InlineObjectStaging(dl).held(item.id_) is not None, "still held"
@@ -741,7 +749,9 @@ def test_a_failing_startup_replay_is_requeued_with_its_count(
 
 @pytest.mark.spec("IE-06-006", "IE-06-005")
 def test_a_startup_replay_that_raises_does_not_stop_the_next_actor(
-    dl: SqliteDataLayer, monkeypatch: pytest.MonkeyPatch, caplog
+    dl: SqliteDataLayer,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
     """One actor's raise is logged, an actor with an empty queue is
     skipped, and the next actor is still replayed.  (That the raised
@@ -819,7 +829,9 @@ def test_a_dead_letter_fault_is_authored_at_its_processing_acts_instant(
 @pytest.mark.spec("IE-06-005", "ASK-07-010")
 @pytest.mark.usefixtures("outbox_drains")
 def test_a_held_fault_that_fails_part_way_keeps_none_of_its_writes(
-    dl: SqliteDataLayer, monkeypatch: pytest.MonkeyPatch, caplog
+    dl: SqliteDataLayer,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
     """The fault's record is written, then its queue append fails: the
     fault's own block rolls the record back, and the dead letter still
@@ -905,7 +917,9 @@ def test_the_server_starts_before_the_startup_replay_ends(
 
 
 @pytest.mark.spec("SL-03-004")
-def test_the_rejected_line_keeps_the_reason_without_the_group(caplog):
+def test_the_rejected_line_keeps_the_reason_without_the_group(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     """The received runner logged the refusal with its group; the drain's
     WARNING keeps the reason's facts without it (#6477)."""
     outcome = InboxOutcome(

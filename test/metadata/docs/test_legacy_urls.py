@@ -80,11 +80,11 @@ def _artifact(prefix: str) -> WithheldArtifact:
         ("howto/activities/_accept.md", "howto/activities/_accept"),
     ],
 )
-def test_page_url_follows_directory_urls(source: str, url: str):
+def test_page_url_follows_directory_urls(source: str, url: str) -> None:
     assert page_url(source) == url
 
 
-def test_redirect_target_reads_the_meta_refresh():
+def test_redirect_target_reads_the_meta_refresh() -> None:
     assert redirect_target(_stub("../new/")) == "../new/"
     assert redirect_target("<html><body>a page</body></html>") is None
 
@@ -92,17 +92,17 @@ def test_redirect_target_reads_the_meta_refresh():
 # --- unmapped_pages -------------------------------------------------------
 
 
-def test_a_page_the_build_still_produces_is_mapped(tmp_path):
+def test_a_page_the_build_still_produces_is_mapped(tmp_path: Path) -> None:
     _site(tmp_path, {"a/b/index.html": "<p>page</p>"})
     assert unmapped_pages(tmp_path, ["a/b.md"], NO_ARTIFACTS) == []
 
 
-def test_the_site_root_is_checked_as_index_html(tmp_path):
+def test_the_site_root_is_checked_as_index_html(tmp_path: Path) -> None:
     _site(tmp_path, {"index.html": "<p>home</p>"})
     assert unmapped_pages(tmp_path, ["index.md"], NO_ARTIFACTS) == []
 
 
-def test_a_dropped_page_is_unmapped(tmp_path):
+def test_a_dropped_page_is_unmapped(tmp_path: Path) -> None:
     _site(tmp_path, {"index.html": "<p>home</p>"})
     [page] = unmapped_pages(tmp_path, ["old/page.md"], NO_ARTIFACTS)
     assert page.source == "old/page.md"
@@ -110,7 +110,7 @@ def test_a_dropped_page_is_unmapped(tmp_path):
     assert "neither a page nor a redirect" in page.problem
 
 
-def test_a_redirect_to_a_built_page_is_mapped(tmp_path):
+def test_a_redirect_to_a_built_page_is_mapped(tmp_path: Path) -> None:
     _site(
         tmp_path,
         {
@@ -121,7 +121,7 @@ def test_a_redirect_to_a_built_page_is_mapped(tmp_path):
     assert unmapped_pages(tmp_path, ["old/page.md"], NO_ARTIFACTS) == []
 
 
-def test_a_redirect_to_the_site_root_is_mapped(tmp_path):
+def test_a_redirect_to_the_site_root_is_mapped(tmp_path: Path) -> None:
     _site(
         tmp_path,
         {"old/index.html": _stub("../"), "index.html": "<p>home</p>"},
@@ -129,7 +129,7 @@ def test_a_redirect_to_the_site_root_is_mapped(tmp_path):
     assert unmapped_pages(tmp_path, ["old/index.md"], NO_ARTIFACTS) == []
 
 
-def test_a_redirect_anchor_is_ignored_when_resolving(tmp_path):
+def test_a_redirect_anchor_is_ignored_when_resolving(tmp_path: Path) -> None:
     _site(
         tmp_path,
         {
@@ -140,14 +140,14 @@ def test_a_redirect_anchor_is_ignored_when_resolving(tmp_path):
     assert unmapped_pages(tmp_path, ["old/index.md"], NO_ARTIFACTS) == []
 
 
-def test_a_redirect_to_an_unbuilt_page_is_unmapped(tmp_path):
+def test_a_redirect_to_an_unbuilt_page_is_unmapped(tmp_path: Path) -> None:
     """A stub alone is not continuity: its target must exist too."""
     _site(tmp_path, {"old/index.html": _stub("../gone/")})
     [page] = unmapped_pages(tmp_path, ["old/index.md"], NO_ARTIFACTS)
     assert "'gone/', which was not built" in page.problem
 
 
-def test_a_redirect_chain_is_followed_to_its_end(tmp_path):
+def test_a_redirect_chain_is_followed_to_its_end(tmp_path: Path) -> None:
     _site(
         tmp_path,
         {
@@ -159,7 +159,7 @@ def test_a_redirect_chain_is_followed_to_its_end(tmp_path):
     assert unmapped_pages(tmp_path, ["a/index.md"], NO_ARTIFACTS) == []
 
 
-def test_a_redirect_loop_is_unmapped(tmp_path):
+def test_a_redirect_loop_is_unmapped(tmp_path: Path) -> None:
     _site(
         tmp_path,
         {"a/index.html": _stub("../b/"), "b/index.html": _stub("../a/")},
@@ -177,8 +177,8 @@ def test_a_redirect_loop_is_unmapped(tmp_path):
     ],
 )
 def test_a_redirect_to_an_html_file_resolves_to_that_file(
-    tmp_path, target, built
-):
+    tmp_path: Path, target: str, built: str
+) -> None:
     """A file target names the file itself, not a directory beneath it."""
     _site(tmp_path, {"old/index.html": _stub(target), built: "<p>page</p>"})
     assert unmapped_pages(tmp_path, ["old/index.md"], NO_ARTIFACTS) == []
@@ -187,13 +187,15 @@ def test_a_redirect_to_an_html_file_resolves_to_that_file(
 @pytest.mark.parametrize(
     "target", ["https://example.org/", "/abs/", "../../../outside/"]
 )
-def test_a_redirect_the_build_cannot_evidence_is_unmapped(tmp_path, target):
+def test_a_redirect_the_build_cannot_evidence_is_unmapped(
+    tmp_path: Path, target: str
+) -> None:
     _site(tmp_path, {"old/index.html": _stub(target)})
     [page] = unmapped_pages(tmp_path, ["old/index.md"], NO_ARTIFACTS)
     assert "outside the built site" in page.problem
 
 
-def test_a_withheld_url_is_accounted_for(tmp_path):
+def test_a_withheld_url_is_accounted_for(tmp_path: Path) -> None:
     """A withdrawn page is absent on purpose; docs-withheld checks it stays so."""
     _site(tmp_path, {"index.html": "<p>home</p>"})
     pages = ["ontology/dfa.md", "ontology/dfa2.md"]
@@ -203,20 +205,20 @@ def test_a_withheld_url_is_accounted_for(tmp_path):
 
 
 @pytest.mark.spec("DOCBW-03-025")
-def test_an_absent_site_raises(tmp_path):
+def test_an_absent_site_raises(tmp_path: Path) -> None:
     with pytest.raises(FileNotFoundError, match="absent or empty"):
         unmapped_pages(tmp_path, ["a.md"], NO_ARTIFACTS)
 
 
 @pytest.mark.spec("DOCBW-03-025")
-def test_an_empty_site_raises(tmp_path):
+def test_an_empty_site_raises(tmp_path: Path) -> None:
     (tmp_path / "site").mkdir()
     with pytest.raises(FileNotFoundError, match="absent or empty"):
         unmapped_pages(tmp_path, ["a.md"], NO_ARTIFACTS)
 
 
 @pytest.mark.spec("DOCBW-03-025")
-def test_an_empty_baseline_raises(tmp_path):
+def test_an_empty_baseline_raises(tmp_path: Path) -> None:
     _site(tmp_path, {"index.html": "<p>home</p>"})
     with pytest.raises(ValueError, match="baseline is empty"):
         unmapped_pages(tmp_path, [], NO_ARTIFACTS)
@@ -226,7 +228,7 @@ def test_an_empty_baseline_raises(tmp_path):
 
 
 @pytest.mark.spec("DOCBW-03-022")
-def test_the_committed_baseline_is_seeded():
+def test_the_committed_baseline_is_seeded() -> None:
     """The deployed evidence is gone once the next deploy replaces it; keep it here."""
     pages = load_baseline()
     assert len(pages) > 300
@@ -236,7 +238,7 @@ def test_the_committed_baseline_is_seeded():
 
 
 @pytest.mark.spec("DOCBW-03-012")
-def test_every_page_this_checkout_builds_is_recorded():
+def test_every_page_this_checkout_builds_is_recorded() -> None:
     """A page goes live at the next deploy, so it is recorded when it merges.
 
     The workflow step does the same, but only on pull requests its path filter
@@ -281,7 +283,7 @@ def _git_repo(
 
 
 @pytest.mark.spec("DOCBW-03-023")
-def test_snapshot_extends_the_baseline_and_never_drops(tmp_path):
+def test_snapshot_extends_the_baseline_and_never_drops(tmp_path: Path) -> None:
     repo = tmp_path / "repo"
     _git_repo(repo, ["docs/new.md", "docs/sub/index.md", "docs/img.png"])
     baseline = tmp_path / "baseline.txt"
@@ -293,7 +295,7 @@ def test_snapshot_extends_the_baseline_and_never_drops(tmp_path):
     assert load_baseline(baseline) == ["new.md", "old/gone.md", "sub/index.md"]
 
 
-def test_snapshot_skips_pages_the_ref_does_not_build(tmp_path):
+def test_snapshot_skips_pages_the_ref_does_not_build(tmp_path: Path) -> None:
     """A draft or excluded source was never served, so it is not a legacy URL.
 
     Recording ``developer/`` pages from a ref whose ``mkdocs.yml`` drafts them
@@ -322,7 +324,9 @@ def test_snapshot_skips_pages_the_ref_does_not_build(tmp_path):
 # --- CLI ------------------------------------------------------------------
 
 
-def test_cli_fails_on_an_unbuilt_site(tmp_path, capsys):
+def test_cli_fails_on_an_unbuilt_site(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     with pytest.raises(SystemExit) as exc:
         main(["--root", str(tmp_path)])
     assert exc.value.code == 1
@@ -335,7 +339,9 @@ def _baseline(tmp_path: Path, pages: list[str]) -> Path:
     return path
 
 
-def test_cli_names_each_unmapped_url(tmp_path, capsys):
+def test_cli_names_each_unmapped_url(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     _site(tmp_path, {"index.html": "<p>home</p>"})
     baseline = _baseline(tmp_path, ["index.md", "old/page.md"])
     with pytest.raises(SystemExit) as exc:
@@ -346,14 +352,18 @@ def test_cli_names_each_unmapped_url(tmp_path, capsys):
     assert "1 of 2 published URL(s) would 404" in err
 
 
-def test_cli_passes_when_every_url_resolves(tmp_path, capsys):
+def test_cli_passes_when_every_url_resolves(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     _site(tmp_path, {"index.html": "<p>home</p>"})
     baseline = _baseline(tmp_path, ["index.md"])
     main(["--root", str(tmp_path), "--baseline", str(baseline)])
     assert "All 1 published URLs resolve in site/" in capsys.readouterr().out
 
 
-def test_cli_fails_on_an_empty_baseline(tmp_path, capsys):
+def test_cli_fails_on_an_empty_baseline(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     _site(tmp_path, {"index.html": "<p>home</p>"})
     baseline = _baseline(tmp_path, [])
     with pytest.raises(SystemExit) as exc:
@@ -362,7 +372,9 @@ def test_cli_fails_on_an_empty_baseline(tmp_path, capsys):
     assert "baseline is empty" in capsys.readouterr().err
 
 
-def test_cli_snapshot_extends_the_named_baseline(tmp_path, capsys):
+def test_cli_snapshot_extends_the_named_baseline(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     repo = tmp_path / "repo"
     _git_repo(repo, ["docs/new.md"])
     baseline = _baseline(tmp_path, ["old/gone.md"])
@@ -382,7 +394,9 @@ def test_cli_snapshot_extends_the_named_baseline(tmp_path, capsys):
     assert load_baseline(baseline) == ["new.md", "old/gone.md"]
 
 
-def test_cli_snapshot_reports_an_unreadable_ref(tmp_path, capsys):
+def test_cli_snapshot_reports_an_unreadable_ref(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     repo = tmp_path / "repo"
     _git_repo(repo, ["docs/new.md"])
     baseline = _baseline(tmp_path, ["old/gone.md"])
@@ -408,14 +422,14 @@ SNAPSHOT_FIX = "--snapshot HEAD"
 
 
 @pytest.mark.spec("DOCBW-03-012")
-def test_a_recorded_build_has_no_unrecorded_pages(tmp_path):
+def test_a_recorded_build_has_no_unrecorded_pages(tmp_path: Path) -> None:
     repo = tmp_path / "repo"
     _git_repo(repo, ["docs/index.md", "docs/sub/page.md"])
     assert unrecorded_pages(["index.md", "sub/page.md"], "HEAD", repo) == []
 
 
 @pytest.mark.spec("DOCBW-03-012")
-def test_an_unrecorded_built_page_is_reported(tmp_path):
+def test_an_unrecorded_built_page_is_reported(tmp_path: Path) -> None:
     repo = tmp_path / "repo"
     _git_repo(repo, ["docs/index.md", "docs/z.md", "docs/new.md"])
     assert unrecorded_pages(["index.md", "old/gone.md"], "HEAD", repo) == [
@@ -425,7 +439,7 @@ def test_an_unrecorded_built_page_is_reported(tmp_path):
 
 
 @pytest.mark.spec("DOCBW-03-012")
-def test_an_unbuilt_source_need_not_be_recorded(tmp_path):
+def test_an_unbuilt_source_need_not_be_recorded(tmp_path: Path) -> None:
     """ "Built" is the rule ``--snapshot`` records with, so the two agree."""
     repo = tmp_path / "repo"
     _git_repo(
@@ -437,7 +451,7 @@ def test_an_unbuilt_source_need_not_be_recorded(tmp_path):
 
 
 @pytest.mark.spec("DOCBW-03-012")
-def test_a_snapshot_clears_the_check(tmp_path):
+def test_a_snapshot_clears_the_check(tmp_path: Path) -> None:
     repo = tmp_path / "repo"
     _git_repo(repo, ["docs/index.md", "docs/new.md"])
     baseline = _baseline(tmp_path, ["index.md"])
@@ -447,7 +461,7 @@ def test_a_snapshot_clears_the_check(tmp_path):
 
 @pytest.mark.spec("DOCBW-03-027")
 @pytest.mark.spec("DF-09-009")
-def test_a_commit_that_builds_no_pages_raises(tmp_path):
+def test_a_commit_that_builds_no_pages_raises(tmp_path: Path) -> None:
     repo = tmp_path / "repo"
     _git_repo(repo, ["docs/img.png"])
     with pytest.raises(NoBuiltPagesError, match="builds no docs/ pages"):
@@ -456,7 +470,7 @@ def test_a_commit_that_builds_no_pages_raises(tmp_path):
 
 @pytest.mark.spec("DOCBW-03-012")
 @pytest.mark.spec("DF-09-009")
-def test_an_empty_baseline_raises_for_require_recorded(tmp_path):
+def test_an_empty_baseline_raises_for_require_recorded(tmp_path: Path) -> None:
     repo = tmp_path / "repo"
     _git_repo(repo, ["docs/index.md"])
     with pytest.raises(EmptyBaselineError, match="baseline is empty"):
@@ -476,7 +490,9 @@ def _require_recorded(repo: Path, baseline: Path) -> None:
 
 
 @pytest.mark.spec("DOCBW-03-012")
-def test_cli_require_recorded_names_each_unrecorded_page(tmp_path, capsys):
+def test_cli_require_recorded_names_each_unrecorded_page(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     repo = tmp_path / "repo"
     _git_repo(repo, ["docs/index.md", "docs/new.md", "docs/other.md"])
     baseline = _baseline(tmp_path, ["index.md"])
@@ -492,8 +508,8 @@ def test_cli_require_recorded_names_each_unrecorded_page(tmp_path, capsys):
 
 @pytest.mark.spec("DOCBW-03-012")
 def test_cli_require_recorded_passes_when_every_page_is_recorded(
-    tmp_path, capsys
-):
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     repo = tmp_path / "repo"
     _git_repo(repo, ["docs/index.md"])
     baseline = _baseline(tmp_path, ["index.md", "old/gone.md"])
@@ -513,8 +529,12 @@ def test_cli_require_recorded_passes_when_every_page_is_recorded(
     ids=["empty-build", "empty-baseline"],
 )
 def test_cli_require_recorded_fails_when_it_would_check_nothing(
-    tmp_path, capsys, files: list[str], pages: list[str], message: str
-):
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    files: list[str],
+    pages: list[str],
+    message: str,
+) -> None:
     repo = tmp_path / "repo"
     _git_repo(repo, files)
     with pytest.raises(SystemExit) as exc:
@@ -525,14 +545,16 @@ def test_cli_require_recorded_fails_when_it_would_check_nothing(
     assert SNAPSHOT_FIX in err
 
 
-def test_cli_require_recorded_reports_a_missing_repository(tmp_path, capsys):
+def test_cli_require_recorded_reports_a_missing_repository(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     with pytest.raises(SystemExit) as exc:
         _require_recorded(tmp_path, _baseline(tmp_path, ["index.md"]))
     assert exc.value.code == 1
     assert "[ERROR] git cannot read HEAD" in capsys.readouterr().err
 
 
-def test_cli_require_recorded_and_snapshot_are_exclusive():
+def test_cli_require_recorded_and_snapshot_are_exclusive() -> None:
     with pytest.raises(SystemExit) as exc:
         main(["--snapshot", "HEAD", "--require-recorded"])
     assert exc.value.code == 2
@@ -542,7 +564,9 @@ def test_cli_require_recorded_and_snapshot_are_exclusive():
 
 
 @pytest.mark.spec("DOCBW-08-036")
-def test_frozen_draft_pages_are_neither_judged_nor_recorded(tmp_path):
+def test_frozen_draft_pages_are_neither_judged_nor_recorded(
+    tmp_path: Path,
+) -> None:
     """A frozen page below ``site/spec/`` that no record lists, beside a
     redirect stub to a page that does not exist, leaves both the continuity
     check and the require-recorded check passing, and a snapshot records no

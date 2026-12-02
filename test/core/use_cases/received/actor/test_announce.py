@@ -12,6 +12,7 @@
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 """Tests for AnnounceVulnerabilityCaseReceivedUseCase (DR-10 / MV-10-003,004)."""
 
+from collections.abc import Callable
 from datetime import UTC, datetime
 from typing import Any, cast
 from unittest.mock import MagicMock
@@ -42,8 +43,10 @@ from vultron.core.behaviors.case.nodes.case_copy import (
 )
 from vultron.core.models._helpers import _as_id, now_utc
 from vultron.core.models.actor import VultronService
+from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_ledger import HashChainLedgerRecord
 from vultron.core.models.case_ledger_entry import CaseLedgerEntry
+from vultron.core.models.case_participant import CaseParticipant
 from vultron.core.models.ledger_position import (
     EMPTY_LEDGER_LOG_INDEX,
     LedgerPosition,
@@ -53,7 +56,10 @@ from vultron.core.models.received_activity_record import (
     ReceivedActivityRecord,
 )
 from vultron.core.models.report_case_link import VultronReportCaseLink
-from vultron.core.models.use_case_result import HandlerDisposition
+from vultron.core.models.use_case_result import (
+    HandlerDisposition,
+    HandlerResult,
+)
 from vultron.core.ports.sync_activity import SyncActivityPort
 from vultron.core.services.received_holding import hold_for_replay
 from vultron.core.use_cases.received.actor.announce import (
@@ -68,7 +74,10 @@ from vultron.core.use_cases.triggers.sync import (
 from vultron.enums.roles import CVDRole
 from vultron.errors import VultronBTInternalError
 from vultron.wire.as2.factories import announce_vulnerability_case_activity
-from vultron.wire.as2.vocab.base.objects.activities.transitive import as_Read
+from vultron.wire.as2.vocab.base.objects.activities.transitive import (
+    as_Announce,
+    as_Read,
+)
 from vultron.wire.as2.vocab.objects.case_participant import as_CaseParticipant
 from vultron.wire.as2.vocab.objects.vulnerability_case import (
     as_VulnerabilityCase,
@@ -92,7 +101,7 @@ _VENDOR_PARTICIPANT_ID = f"{_CASE_ID}/participants/vendor"
 
 
 @pytest.fixture
-def dl():
+def dl() -> SqliteDataLayer:
     return SqliteDataLayer(
         "sqlite:///:memory:",
         actor_id=_RECEIVER_ID,
@@ -100,7 +109,7 @@ def dl():
 
 
 @pytest.fixture
-def case():
+def case() -> VulnerabilityCase:
     return make(
         as_VulnerabilityCase,
         attributed_to=CASE_OWNER_ID,
@@ -120,7 +129,7 @@ def _owned(case: as_VulnerabilityCase) -> as_VulnerabilityCase:
 
 
 @pytest.fixture
-def case_actor():
+def case_actor() -> VultronService:
     return make(
         VultronService,
         id_=_CASE_ACTOR_ID,
@@ -154,7 +163,9 @@ def _anchor_expected_authority(
 
 
 @pytest.fixture
-def announce_activity(case, case_actor):
+def announce_activity(
+    case: VulnerabilityCase, case_actor: VultronService
+) -> as_Announce:
     return announce_vulnerability_case_activity(
         case,
         actor=case_actor.id_,
@@ -165,7 +176,7 @@ def announce_activity(case, case_actor):
 
 
 @pytest.fixture
-def event(make_payload, announce_activity):
+def event(make_payload: Callable[..., Any], announce_activity: as_Announce):
     return make_payload(announce_activity)
 
 
@@ -174,7 +185,9 @@ class TestAnnounceVulnerabilityCaseReceivedUseCase:
 
     @pytest.mark.spec("PCR-02-003")
     @pytest.mark.spec("PCR-07-001")
-    def test_creates_case_when_absent(self, dl, event, case):
+    def test_creates_case_when_absent(
+        self, dl: SqliteDataLayer, event, case: VulnerabilityCase
+    ) -> None:
         """MV-10-003: Announce seeding creates the case in the invitee's DL."""
         _anchor_expected_authority(dl)
         assert dl.read(_CASE_ID) is None
@@ -184,7 +197,13 @@ class TestAnnounceVulnerabilityCaseReceivedUseCase:
         result = dl.read(_CASE_ID)
         assert result is not None
 
-    def test_case_fields_preserved(self, dl, event, case, case_actor):
+    def test_case_fields_preserved(
+        self,
+        dl: SqliteDataLayer,
+        event,
+        case: VulnerabilityCase,
+        case_actor: VultronService,
+    ) -> None:
         """The seeded case retains the name from the Announce payload."""
         _anchor_expected_authority(dl)
         run_in_act(AnnounceVulnerabilityCaseReceivedUseCase(dl, event))
@@ -193,8 +212,8 @@ class TestAnnounceVulnerabilityCaseReceivedUseCase:
         assert result.name == "DR-10 Announce Case"
 
     def test_rejects_announce_when_no_trust_anchor_exists(
-        self, dl, event, caplog
-    ):
+        self, dl: SqliteDataLayer, event, caplog: pytest.LogCaptureFixture
+    ) -> None:
         """PCR-03-004 / PCR-07-010: first-contact Announce with no prior trust record
         is rejected with a WARNING and the case is NOT seeded.
 
@@ -218,8 +237,13 @@ class TestAnnounceVulnerabilityCaseReceivedUseCase:
 
     @pytest.mark.spec("PCR-05-002")
     def test_updates_report_case_link_when_case_contains_report(
-        self, dl, event, case, case_actor, make_payload
-    ):
+        self,
+        dl: SqliteDataLayer,
+        event,
+        case: VulnerabilityCase,
+        case_actor: VultronService,
+        make_payload: Callable[..., Any],
+    ) -> None:
         """A valid Announce links known reports to the seeded case replica."""
         _anchor_expected_authority(dl)
         case.vulnerability_reports.append(_REPORT_ID)
@@ -245,8 +269,11 @@ class TestAnnounceVulnerabilityCaseReceivedUseCase:
     @pytest.mark.spec("MV-10-004")
     @pytest.mark.spec("SYNC-16-006")
     def test_redelivery_of_the_same_announce_is_stable(
-        self, dl, make_payload, case
-    ):
+        self,
+        dl: SqliteDataLayer,
+        make_payload: Callable[..., Any],
+        case: VulnerabilityCase,
+    ) -> None:
         """MV-10-004: receiving the same Announce twice leaves the same state.
 
         Asserts *stability*, which is what idempotency means here — not merely
@@ -298,8 +325,11 @@ class TestAnnounceVulnerabilityCaseReceivedUseCase:
     @pytest.mark.spec("PCR-02-004")
     @pytest.mark.spec("PCR-07-002")
     def test_an_updated_copy_overwrites_the_fields_the_replica_held(
-        self, dl, make_payload, case
-    ):
+        self,
+        dl: SqliteDataLayer,
+        make_payload: Callable[..., Any],
+        case: VulnerabilityCase,
+    ) -> None:
         """PCR-07-002: the announced values replace the ones held, field by field.
 
         The stability test above delivers the *same* copy twice, which is the
@@ -354,7 +384,9 @@ class TestAnnounceVulnerabilityCaseReceivedUseCase:
             _REPORT_ID
         ]
 
-    def test_missing_activity_skips_gracefully(self, dl, event):
+    def test_missing_activity_skips_gracefully(
+        self, dl: SqliteDataLayer, event
+    ) -> None:
         """No-op (with a warning log) when event.activity is None."""
         event = event.model_copy(update={"activity": None})
 
@@ -363,7 +395,9 @@ class TestAnnounceVulnerabilityCaseReceivedUseCase:
 
         assert dl.read(_CASE_ID) is None
 
-    def test_non_case_object_skips_gracefully(self, dl, make_payload):
+    def test_non_case_object_skips_gracefully(
+        self, dl: SqliteDataLayer, make_payload: Callable[..., Any]
+    ) -> None:
         """No-op when the activity object_ is not a as_VulnerabilityCase."""
         from vultron.wire.as2.factories import (
             announce_vulnerability_case_activity,
@@ -405,8 +439,12 @@ class TestAnnounceVulnerabilityCaseReceivedUseCase:
     @pytest.mark.spec("PCR-03-001")
     @pytest.mark.spec("PCR-07-003")
     def test_rejects_announce_from_non_case_actor(
-        self, dl, case, make_payload, caplog
-    ):
+        self,
+        dl: SqliteDataLayer,
+        case: VulnerabilityCase,
+        make_payload: Callable[..., Any],
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
         """PCR-07-003: a sender that is not the expected authority cannot
         seed, and the refusal is logged at WARNING."""
         import logging
@@ -441,8 +479,8 @@ class TestAnnounceFirstContactTrustGap:
     rejected unless a prior trust anchor exists."""
 
     def test_rejects_first_contact_announce_without_any_anchor(
-        self, dl, event, caplog
-    ):
+        self, dl: SqliteDataLayer, event, caplog: pytest.LogCaptureFixture
+    ) -> None:
         """AC-5a / PCR-07-010: no-prior-record Announce rejected with WARNING,
         case NOT seeded."""
         import logging
@@ -460,7 +498,9 @@ class TestAnnounceFirstContactTrustGap:
         ), "Expected WARNING log citing the PCR spec reference"
 
     @pytest.mark.spec("HP-01-003")
-    def test_announce_from_untrusted_sender_is_refused(self, dl, event):
+    def test_announce_from_untrusted_sender_is_refused(
+        self, dl: SqliteDataLayer, event
+    ) -> None:
         """#2255: a rejected Announce is REFUSED, not reported as applied.
 
         APPLIED reads as "processed" in the InboxOutcome and gates the
@@ -482,7 +522,9 @@ class TestAnnounceFirstContactTrustGap:
         assert dl.read(_CASE_ID) is None
 
     @pytest.mark.spec("HP-01-003")
-    def test_admitted_announce_is_applied(self, dl, event):
+    def test_admitted_announce_is_applied(
+        self, dl: SqliteDataLayer, event
+    ) -> None:
         _anchor_expected_authority(dl)
 
         result = run_in_act(
@@ -492,7 +534,9 @@ class TestAnnounceFirstContactTrustGap:
         assert result.disposition == HandlerDisposition.APPLIED
 
     @pytest.mark.spec("HP-01-003")
-    def test_announce_without_activity_is_refused(self, dl, event):
+    def test_announce_without_activity_is_refused(
+        self, dl: SqliteDataLayer, event
+    ) -> None:
         event = event.model_copy(update={"activity": None})
 
         result = run_in_act(
@@ -501,7 +545,9 @@ class TestAnnounceFirstContactTrustGap:
 
         assert result.disposition == HandlerDisposition.REFUSED
 
-    def test_admits_announce_after_invite_trust_anchor(self, dl, event, case):
+    def test_admits_announce_after_invite_trust_anchor(
+        self, dl: SqliteDataLayer, event, case: VulnerabilityCase
+    ) -> None:
         """AC-5b / PCR-03-004: Announce from the invite sender is admitted once
         a VultronPendingCaseInbox trust anchor is stored by the invite path."""
         dl.save(
@@ -521,7 +567,9 @@ class TestAnnounceFirstContactTrustGap:
         )
 
     @pytest.mark.spec("PCR-03-004")
-    def test_announce_from_queue_recorded_sender_is_refused(self, dl, event):
+    def test_announce_from_queue_recorded_sender_is_refused(
+        self, dl: SqliteDataLayer, event
+    ) -> None:
         """#4931: the sender the pre-bootstrap queue recorded is no anchor.
 
         The queue records the sender of the first deferred activity; only a
@@ -553,8 +601,8 @@ class TestAnnounceFirstContactTrustGap:
         assert dl.read(_CASE_ID) is None
 
     def test_rejects_announce_when_pending_record_has_no_case_actor_id(
-        self, dl, event
-    ):
+        self, dl: SqliteDataLayer, event
+    ) -> None:
         """A VultronPendingCaseInbox with case_actor_id=None must NOT admit any sender.
 
         Protects against None == None evaluation that would let an Announce with
@@ -576,8 +624,11 @@ class TestAnnounceFirstContactTrustGap:
         )
 
     def test_rejects_announce_from_wrong_actor_with_trust_anchor(
-        self, dl, make_payload, case
-    ):
+        self,
+        dl: SqliteDataLayer,
+        make_payload: Callable[..., Any],
+        case: VulnerabilityCase,
+    ) -> None:
         """AC-1: a trust anchor for actor A does not admit an Announce from actor B."""
         dl.save(
             VultronPendingCaseInbox(
@@ -639,7 +690,7 @@ class TestAnnounceDrainsPreGenesisBuffer:
     """
 
     @pytest.fixture
-    def case_with_actor(self):
+    def case_with_actor(self) -> VulnerabilityCase:
         """A case whose attributed_to yields a deterministic genesis hash.
 
         It embeds its CASE_MANAGER participant, as every seeded replica does
@@ -664,7 +715,9 @@ class TestAnnounceDrainsPreGenesisBuffer:
             },
         )
 
-    def _seed(self, dl, make_payload, case_with_actor, **ports: Any):
+    def _seed(
+        self, dl, make_payload, case_with_actor, **ports: Any
+    ) -> tuple[Any, HandlerResult]:
         # Establish the locally-derived trust anchor so the authority check
         # (PCR-03-004) admits the Announce from _CASE_ACTOR_ID before the case
         # replica exists.  Not a hosting `Service` — ADR-0088 retired that.
@@ -686,8 +739,11 @@ class TestAnnounceDrainsPreGenesisBuffer:
     @pytest.mark.spec("SYNC-14-009")
     @pytest.mark.spec("SYNC-15-005")
     def test_pre_genesis_announce_is_replayed_when_case_is_announced(
-        self, dl, make_payload, case_with_actor
-    ):
+        self,
+        dl: SqliteDataLayer,
+        make_payload: Callable[..., Any],
+        case_with_actor: VulnerabilityCase,
+    ) -> None:
         genesis_hash = case_with_actor.genesis_hash
         assert genesis_hash, "case must expose a deterministic genesis hash"
         entry = _genesis_entry_for(_CASE_ID, genesis_hash)
@@ -728,8 +784,11 @@ class TestAnnounceDrainsPreGenesisBuffer:
 
     @pytest.mark.spec("SYNC-14-009")
     def test_missing_replay_port_is_a_wiring_error(
-        self, dl, make_payload, case_with_actor
-    ):
+        self,
+        dl: SqliteDataLayer,
+        make_payload: Callable[..., Any],
+        case_with_actor: VulnerabilityCase,
+    ) -> None:
         """No port means a composition fault, never an inline apply."""
         entry = _genesis_entry_for(_CASE_ID, case_with_actor.genesis_hash)
         hold_received(
@@ -762,7 +821,7 @@ class TestAnnounceStoresEmbeddedParticipants:
     """
 
     @pytest.fixture
-    def dl(self):
+    def dl(self) -> SqliteDataLayer:
         """DataLayer with an invite trust anchor naming _CASE_ACTOR_ID.
 
         Required by PCR-03-004: the authority check rejects an Announce when no
@@ -779,7 +838,9 @@ class TestAnnounceStoresEmbeddedParticipants:
         return _dl
 
     @pytest.fixture
-    def case_with_participants(self):
+    def case_with_participants(
+        self,
+    ) -> tuple[VulnerabilityCase, CaseParticipant, CaseParticipant]:
         """as_VulnerabilityCase with two embedded participants (inline objects)."""
         case_actor_p = make(
             as_CaseParticipant,
@@ -811,7 +872,11 @@ class TestAnnounceStoresEmbeddedParticipants:
 
     @pytest.fixture
     def announce_with_participants_event(
-        self, make_payload, case_with_participants
+        self,
+        make_payload: Callable[..., Any],
+        case_with_participants: tuple[
+            VulnerabilityCase, CaseParticipant, CaseParticipant
+        ],
     ):
         case, _, _ = case_with_participants
         activity = announce_vulnerability_case_activity(
@@ -824,8 +889,8 @@ class TestAnnounceStoresEmbeddedParticipants:
         return make_payload(activity)
 
     def test_embedded_case_actor_participant_stored_after_announce(
-        self, dl, announce_with_participants_event
-    ):
+        self, dl: SqliteDataLayer, announce_with_participants_event
+    ) -> None:
         """CaseActorParticipant embedded in Announce payload is stored
         independently (#566 — Announce path mirrors Create bootstrap path)."""
         run_in_act(
@@ -841,8 +906,8 @@ class TestAnnounceStoresEmbeddedParticipants:
         )
 
     def test_embedded_vendor_participant_stored_after_announce(
-        self, dl, announce_with_participants_event
-    ):
+        self, dl: SqliteDataLayer, announce_with_participants_event
+    ) -> None:
         """Vendor as_CaseParticipant embedded in Announce payload is stored
         independently — BT nodes can then look it up by UUID (#566)."""
         run_in_act(
@@ -858,8 +923,8 @@ class TestAnnounceStoresEmbeddedParticipants:
         )
 
     def test_string_participant_refs_not_stored_as_objects(
-        self, dl, make_payload
-    ):
+        self, dl: SqliteDataLayer, make_payload: Callable[..., Any]
+    ) -> None:
         """String ID refs in case_participants are skipped (no object to store).
 
         Only inline participant objects are stored; bare ID strings are left
@@ -891,10 +956,12 @@ class TestAnnounceStoresEmbeddedParticipants:
 
     def test_embedded_participants_stored_when_case_already_exists(
         self,
-        dl,
-        make_payload,
-        case_with_participants,
-    ):
+        dl: SqliteDataLayer,
+        make_payload: Callable[..., Any],
+        case_with_participants: tuple[
+            VulnerabilityCase, CaseParticipant, CaseParticipant
+        ],
+    ) -> None:
         """Participants are stored even when the case already exists locally.
 
         Regression (#566): a replica that already holds the case, from an
@@ -993,7 +1060,7 @@ class TestFirstSeedStatesLedgerPosition:
         make_payload,
         case: as_VulnerabilityCase,
         **ports: Any,
-    ):
+    ) -> AnnounceVulnerabilityCaseReceivedUseCase:
         activity = announce_vulnerability_case_activity(
             case,
             actor=_CASE_ACTOR_ID,
@@ -1004,7 +1071,7 @@ class TestFirstSeedStatesLedgerPosition:
         event = make_payload(activity, at=dl)
         return AnnounceVulnerabilityCaseReceivedUseCase(dl, event, **ports)
 
-    def _seed(self, dl, make_payload, case):
+    def _seed(self, dl, make_payload, case) -> HandlerResult:
         return run_in_act(
             self._announce(
                 dl, make_payload, case, sync_port=SyncActivityAdapter(dl)
@@ -1013,8 +1080,8 @@ class TestFirstSeedStatesLedgerPosition:
 
     @pytest.mark.spec("SYNC-17-008", "SYNC-17-001", "PCR-02-003")
     def test_first_seed_queues_one_read_naming_the_copys_position(
-        self, dl, make_payload
-    ):
+        self, dl: SqliteDataLayer, make_payload: Callable[..., Any]
+    ) -> None:
         _anchor_expected_authority(dl)
 
         result = self._seed(dl, make_payload, _joined_case())
@@ -1031,8 +1098,8 @@ class TestFirstSeedStatesLedgerPosition:
 
     @pytest.mark.spec("SYNC-17-008", "PCR-02-004")
     def test_a_copy_that_updates_a_held_replica_queues_no_read(
-        self, dl, make_payload
-    ):
+        self, dl: SqliteDataLayer, make_payload: Callable[..., Any]
+    ) -> None:
         _anchor_expected_authority(dl)
         self._seed(dl, make_payload, _joined_case())
         seeded_reads = _queued_reads(dl)
@@ -1057,8 +1124,8 @@ class TestFirstSeedStatesLedgerPosition:
 
     @pytest.mark.spec("SYNC-17-008")
     def test_a_redelivered_announce_queues_no_second_read(
-        self, dl, make_payload
-    ):
+        self, dl: SqliteDataLayer, make_payload: Callable[..., Any]
+    ) -> None:
         _anchor_expected_authority(dl)
         case = _joined_case()
         self._seed(dl, make_payload, case)
@@ -1083,8 +1150,8 @@ class TestFirstSeedStatesLedgerPosition:
     @pytest.mark.spec("SYNC-17-001")
     @pytest.mark.spec("SYNC-16-027")
     def test_a_copy_at_the_empty_ledger_states_minus_one(
-        self, dl, make_payload
-    ):
+        self, dl: SqliteDataLayer, make_payload: Callable[..., Any]
+    ) -> None:
         """The empty ledger's position is stated as index -1 (ADR-0204)."""
         _anchor_expected_authority(dl)
         empty = make(
@@ -1102,8 +1169,8 @@ class TestFirstSeedStatesLedgerPosition:
 
     @pytest.mark.spec("SYNC-17-008")
     def test_a_copy_whose_roster_omits_the_receiver_states_nothing(
-        self, dl, make_payload
-    ):
+        self, dl: SqliteDataLayer, make_payload: Callable[..., Any]
+    ) -> None:
         """Not a replica the receiver participates in (SYNC-17-002)."""
         _anchor_expected_authority(dl)
         case = _joined_case()
@@ -1126,7 +1193,9 @@ class TestFirstSeedStatesLedgerPosition:
         assert _queued_reads(dl) == []
 
     @pytest.mark.spec("SYNC-17-008")
-    def test_missing_sync_port_is_a_wiring_error(self, dl, make_payload):
+    def test_missing_sync_port_is_a_wiring_error(
+        self, dl: SqliteDataLayer, make_payload: Callable[..., Any]
+    ) -> None:
         """A statement is due, so a missing port is a composition fault."""
         _anchor_expected_authority(dl)
 
@@ -1135,8 +1204,8 @@ class TestFirstSeedStatesLedgerPosition:
 
     @pytest.mark.spec("SYNC-17-008", "SYNC-17-007")
     def test_a_statement_lost_to_a_failed_send_is_made_at_restart(
-        self, dl, make_payload
-    ):
+        self, dl: SqliteDataLayer, make_payload: Callable[..., Any]
+    ) -> None:
         """A failed post-seed send leaves the case seeded and states nothing.
 
         A redelivery then replaces the case and states nothing either, so
@@ -1166,8 +1235,8 @@ class TestFirstSeedStatesLedgerPosition:
 
     @pytest.mark.spec("SYNC-17-008", "SYNC-14-009")
     def test_a_failed_statement_still_replays_the_held_entry(
-        self, dl, make_payload
-    ):
+        self, dl: SqliteDataLayer, make_payload: Callable[..., Any]
+    ) -> None:
         """The statement is the tree's last effect, so its failure undoes
         no other: the held pre-genesis entry is still replayed."""
         _anchor_expected_authority(dl)
@@ -1197,7 +1266,7 @@ class TestFirstSeedStatesLedgerPosition:
         assert held_depth(dl, _CASE_ID) == 0
 
     @pytest.mark.spec("SYNC-17-008")
-    def test_the_node_raises_when_the_seeded_case_is_not_stored(self):
+    def test_the_node_raises_when_the_seeded_case_is_not_stored(self) -> None:
         """It runs after the seed, so a missing case is a fault, not a skip."""
         scenario = BTTestScenario(actor_id=_RECEIVER_ID)
         port = MagicMock(spec=SyncActivityPort)

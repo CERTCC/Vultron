@@ -7,6 +7,8 @@ from __future__ import annotations
 
 import re
 
+from streamlit.testing.v1 import AppTest
+
 from test.shadow.dashboard._support import RCVV, texts
 from test.shadow.dashboard.page._support import (
     BACKGROUND,
@@ -20,8 +22,8 @@ from vultron.shadow.dashboard.page import HINDSIGHT_NOTE, NARRATIVE_NOTE
 
 
 def test_a_recorded_case_shows_its_narrative_one_line_per_entry(
-    recordings_app,
-):
+    recordings_app: AppTest,
+) -> None:
     """#6670 AC-1, AC-2: one line per ledger entry, in log-index order,
     naming who did what and which states it changed."""
     at = recordings_app.run()
@@ -40,8 +42,8 @@ def test_a_recorded_case_shows_its_narrative_one_line_per_entry(
 
 
 def test_each_narrative_line_carries_its_hindsight_mark_in_its_shade(
-    recordings_app,
-):
+    recordings_app: AppTest,
+) -> None:
     """#6672 AC-1: one mark per line, each an icon from the mark table,
     with the note saying what it graded; a best, good or sub-optimal mark's
     cell alone takes a shade from its band's legend."""

@@ -60,7 +60,7 @@ class AllParticipantsRMClosedConditionNode(DataLayerConditionWithPorts):
         self,
         case_id: str | None,
         name: str | None = None,
-    ):
+    ) -> None:
         super().__init__(name=name or self.__class__.__name__)
         self.case_id = case_id
 
@@ -138,7 +138,7 @@ class CloseNotYetEmittedConditionNode(DataLayerConditionWithPorts):
         self,
         case_id: str | None,
         name: str | None = None,
-    ):
+    ) -> None:
         super().__init__(name=name or self.__class__.__name__)
         self.case_id = case_id
 

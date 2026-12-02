@@ -26,7 +26,7 @@ from vultron.core.states.rm import (
 
 class MyTestCase(unittest.TestCase):
     @pytest.mark.spec("RMB-01-001")
-    def test_rm_enum(self):
+    def test_rm_enum(self) -> None:
         assert len(RM) > 0
 
         for medname in [
@@ -55,7 +55,13 @@ class MyTestCase(unittest.TestCase):
                 f"RM.{longname} does not have value {medname}"
             )
 
-    def _test_convenience_aliases(self, alias, values: Sequence[RM]):
+    def _test_convenience_aliases(
+        self,
+        alias: tuple[RM, RM, RM, RM]
+        | tuple[RM, RM, RM, RM, RM, RM]
+        | tuple[RM, RM, RM],
+        values: Sequence[RM],
+    ) -> None:
         for s in RM:
             if s in values:
                 assert s in alias
@@ -64,15 +70,15 @@ class MyTestCase(unittest.TestCase):
 
     @pytest.mark.spec("RMB-14-001")
     @pytest.mark.spec("RMB-14-004")
-    def test_closable(self):
+    def test_closable(self) -> None:
         self._test_convenience_aliases(RM_CLOSABLE, (RM.R, RM.I, RM.D, RM.A))
 
-    def test_unclosed(self):
+    def test_unclosed(self) -> None:
         self._test_convenience_aliases(
             RM_UNCLOSED, (RM.S, RM.R, RM.I, RM.V, RM.D, RM.A)
         )
 
-    def test_active(self):
+    def test_active(self) -> None:
         self._test_convenience_aliases(RM_ACTIVE, (RM.R, RM.V, RM.A))
 
 

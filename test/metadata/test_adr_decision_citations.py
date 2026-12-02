@@ -22,6 +22,7 @@ Coverage: ``vultron/``, ``test/``, ``docs/``, and ``specs/``.
 from __future__ import annotations
 
 import re
+from collections.abc import Iterator
 from pathlib import Path
 from typing import NamedTuple
 
@@ -88,7 +89,7 @@ def _anchors_in_adr(adr_number: str) -> set[str]:
     return set(_ANCHOR_DECL_RE.findall(content))
 
 
-def _iter_source_files():
+def _iter_source_files() -> Iterator[Path]:
     for source_dir in _SOURCE_DIRS:
         if not source_dir.exists():
             continue
@@ -150,7 +151,7 @@ def _collect_positional_citations() -> list[tuple[str, int, str]]:
 # ---------------------------------------------------------------------------
 
 
-def test_no_positional_decision_citations():
+def test_no_positional_decision_citations() -> None:
     """No source file may cite an ADR with a positional decision number.
 
     Positional citations (``ADR-NNNN decision N``) are unresolvable because
@@ -172,7 +173,7 @@ def test_no_positional_decision_citations():
         )
 
 
-def test_anchor_citations_resolve():
+def test_anchor_citations_resolve() -> None:
     """Every ADR-NNNN#anchor citation must reference an anchor that exists.
 
     The anchor must be a ``<a id="...">`` tag declared in the body of
@@ -218,7 +219,7 @@ def test_anchor_citations_resolve():
 class TestBadCitationDetected:
     """Verify the detection helpers catch violations using synthetic fixtures."""
 
-    def test_positional_citation_detected(self, tmp_path):
+    def test_positional_citation_detected(self, tmp_path: Path) -> None:
         """A positional 'decision N' citation is caught.
 
         This test stands as evidence that the lint rule is live (AC-4): a
@@ -234,7 +235,7 @@ class TestBadCitationDetected:
         assert hits, "detector must find the positional citation"
         assert any("decision 5" in m.group(0) for m in hits)
 
-    def test_split_line_positional_citation_detected(self):
+    def test_split_line_positional_citation_detected(self) -> None:
         """A positional citation split across a line break is caught.
 
         ``_collect_positional_citations`` scans full-file text so that patterns
@@ -252,7 +253,7 @@ class TestBadCitationDetected:
             "decision" in m.group(0) and "5" in m.group(0) for m in hits
         )
 
-    def test_missing_anchor_detected(self, tmp_path):
+    def test_missing_anchor_detected(self, tmp_path: Path) -> None:
         """A citation pointing at a nonexistent anchor is caught.
 
         Writes a minimal ADR stub with one known anchor, then checks that a
@@ -284,7 +285,7 @@ class TestBadCitationDetected:
         found = _ANCHOR_CITATION_RE.findall(source_text)
         assert ("0073", "ghost-anchor") in found
 
-    def test_real_anchor_passes(self, tmp_path):
+    def test_real_anchor_passes(self, tmp_path: Path) -> None:
         """A citation pointing at a declared anchor passes validation."""
         adr_dir = tmp_path / "docs" / "adr"
         adr_dir.mkdir(parents=True)

@@ -1,5 +1,7 @@
 """Shared fixtures-as-functions for the spec linter tests."""
 
+from typing import Any
+
 from vultron.metadata.specs.schema import RFC2119Priority
 
 # ---------------------------------------------------------------------------
@@ -12,7 +14,9 @@ from vultron.metadata.specs.schema import RFC2119Priority
 _VERIFIED = "A unit test checks it."
 
 
-def _minimal_spec(spec_id="TST-01-001", priority="MUST", extra=None):
+def _minimal_spec(
+    spec_id="TST-01-001", priority="MUST", extra=None
+) -> dict[str, Any]:
     spec = {
         "id": spec_id,
         "priority": priority,
@@ -65,7 +69,7 @@ def _make_adr_dir(tmp_path, adr_numbers=None):
 # ---------------------------------------------------------------------------
 
 
-def _repo_with_specs(tmp_path):
+def _repo_with_specs(tmp_path) -> tuple[Any, Any]:
     """Return (repo_root, spec_dir) — lint() treats spec_dir.parent as the root.
 
     Creates the top-level directories the phantom-path tests reference, so a
@@ -84,7 +88,9 @@ def _repo_with_specs(tmp_path):
 # ---------------------------------------------------------------------------
 
 
-def _minimal_spec_no_stories(priority="MUST", kind="protocol"):
+def _minimal_spec_no_stories(
+    priority="MUST", kind="protocol"
+) -> dict[str, Any]:
     """Return a minimal spec file with NO stories: field."""
     spec = {
         "id": "TST-01-001",
@@ -105,7 +111,7 @@ def _minimal_spec_no_stories(priority="MUST", kind="protocol"):
     }
 
 
-def _write_dated_adr(adr_dir, num, status, updated, override=""):
+def _write_dated_adr(adr_dir, num, status, updated, override="") -> None:
     (adr_dir / f"{num}-stub.md").write_text(
         f"---\nstatus: {status}\ncreated: {updated}\nupdated: {updated}\n"
         f"revision: 1\n{override}---\n# ADR-{num}\n"

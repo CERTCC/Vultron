@@ -34,35 +34,35 @@ class FuzzerNode(BtNode):
 class AlwaysSucceed(FuzzerNode):
     """Always returns NodeStatus.SUCCESS"""
 
-    def _tick(self, depth=0):
+    def _tick(self, depth=0) -> NodeStatus:
         return NodeStatus.SUCCESS
 
 
 class AlwaysFail(FuzzerNode):
     """Always returns NodeStatus.FAILURE"""
 
-    def _tick(self, depth=0):
+    def _tick(self, depth=0) -> NodeStatus:
         return NodeStatus.FAILURE
 
 
 class AlwaysRunning(FuzzerNode):
     """Always returns NodeStatus.RUNNING"""
 
-    def _tick(self, depth=0):
+    def _tick(self, depth=0) -> NodeStatus:
         return NodeStatus.RUNNING
 
 
 class RandomActionNodeWithRunning(FuzzerNode):
     """Returns a random NodeStatus, including NodeStatus.RUNNING, with equal probability."""
 
-    def _tick(self, depth=0):
+    def _tick(self, depth=0) -> NodeStatus:
         return random.choice(list(NodeStatus))
 
 
 class SuccessOrRunning(FuzzerNode):
     """Returns NodeStatus.SUCCESS or NodeStatus.RUNNING with equal probability."""
 
-    def _tick(self, depth=0):
+    def _tick(self, depth=0) -> NodeStatus:
         return random.choice((NodeStatus.SUCCESS, NodeStatus.RUNNING))
 
 
@@ -79,12 +79,12 @@ class WeightedSuccess(FuzzerNode):
 
     # _node_shape = "invtrapezium"
 
-    def _tick(self, depth=0):
+    def _tick(self, depth=0) -> NodeStatus:
         if random.random() < self.success_rate:
             return NodeStatus.SUCCESS
         return NodeStatus.FAILURE
 
-    def _namestr(self, depth=0):
+    def _namestr(self, depth: int = 0) -> str:
         base = super()._namestr(depth)
         return f"{base} p=({self.success_rate})"
 

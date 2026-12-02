@@ -8,6 +8,7 @@ stale. The pure-function tests below pin what counts as a back-edge.
 from __future__ import annotations
 
 import inspect
+from pathlib import Path
 
 import pytest
 
@@ -21,6 +22,7 @@ from vultron.metadata.adr.back_edges import (
     live_records,
 )
 from vultron.metadata.adr.schema import AdrFrontmatter
+from vultron.metadata.specs.registry import SpecRegistry
 from vultron.metadata.specs.schema import AdrStatus
 
 _A = LiveRecord(adr_id="ADR-0100", file_name="0100-alpha.md")
@@ -52,53 +54,55 @@ def _fm(status: AdrStatus) -> AdrFrontmatter:
 
 
 class TestAuditBackEdges:
-    def test_record_with_nothing_pointing_back_is_homeless(self):
+    def test_record_with_nothing_pointing_back_is_homeless(self) -> None:
         report = audit_back_edges([_A], [], [], exemptions=())
         assert report.homeless == ("ADR-0100",)
         assert not report.clean
 
-    def test_structured_adr_edge_is_a_back_edge(self):
+    def test_structured_adr_edge_is_a_back_edge(self) -> None:
         report = audit_back_edges([_A], ["ADR-0100"], [], exemptions=())
         assert report.clean
 
-    def test_id_citation_in_prose_is_a_back_edge(self):
+    def test_id_citation_in_prose_is_a_back_edge(self) -> None:
         report = audit_back_edges(
             [_A], [], ["Provenance: ADR-0100."], exemptions=()
         )
         assert report.clean
 
-    def test_file_name_citation_is_a_back_edge(self):
+    def test_file_name_citation_is_a_back_edge(self) -> None:
         report = audit_back_edges(
             [_A], [], ["see docs/adr/0100-alpha.md"], exemptions=()
         )
         assert report.clean
 
-    def test_id_must_be_a_whole_token(self):
+    def test_id_must_be_a_whole_token(self) -> None:
         report = audit_back_edges([_A], [], ["ADR-01000 and XADR-0100"], ())
         assert report.homeless == ("ADR-0100",)
 
-    def test_exempt_record_is_not_homeless(self):
+    def test_exempt_record_is_not_homeless(self) -> None:
         report = audit_back_edges([_A], [], [], exemptions=["ADR-0100"])
         assert report.clean
 
-    def test_exemption_with_a_back_edge_is_stale(self):
+    def test_exemption_with_a_back_edge_is_stale(self) -> None:
         report = audit_back_edges(
             [_A], ["ADR-0100"], [], exemptions=["ADR-0100"]
         )
         assert report.stale_exemptions == ("ADR-0100",)
         assert not report.clean
 
-    def test_exemption_naming_no_live_record_is_stale(self):
+    def test_exemption_naming_no_live_record_is_stale(self) -> None:
         report = audit_back_edges([_A], ["ADR-0100"], [], ["ADR-0999"])
         assert report.stale_exemptions == ("ADR-0999",)
 
-    def test_results_are_sorted(self):
+    def test_results_are_sorted(self) -> None:
         report = audit_back_edges([_B, _A], [], [], exemptions=())
         assert report.homeless == ("ADR-0100", "ADR-0101")
 
 
 class TestCorpusTexts:
-    def test_reads_only_specs_and_notes_text_files(self, tmp_path):
+    def test_reads_only_specs_and_notes_text_files(
+        self, tmp_path: Path
+    ) -> None:
         """Only ``specs/`` and ``notes/`` Markdown and YAML can carry a back-edge."""
         files = {
             "specs/a.yaml": "spec-yaml",
@@ -127,7 +131,7 @@ class TestLiveRecords:
             AdrStatus.ACCEPTED_PROVISIONAL,
         ],
     )
-    def test_open_statuses_are_live(self, status):
+    def test_open_statuses_are_live(self, status: AdrStatus) -> None:
         records = live_records({"docs/adr/0100-alpha.md": _fm(status)})
         assert records == [_A]
 
@@ -135,20 +139,20 @@ class TestLiveRecords:
         "status",
         [AdrStatus.SUPERSEDED, AdrStatus.DEPRECATED, AdrStatus.REJECTED],
     )
-    def test_retired_statuses_are_not_live(self, status):
+    def test_retired_statuses_are_not_live(self, status: AdrStatus) -> None:
         assert live_records({"docs/adr/0100-alpha.md": _fm(status)}) == []
 
-    def test_a_record_name_without_a_number_raises(self):
+    def test_a_record_name_without_a_number_raises(self) -> None:
         with pytest.raises(ValueError, match="no number"):
             live_records({"docs/adr/alpha.md": _fm(AdrStatus.ACCEPTED)})
 
-    def test_archived_records_are_not_live(self):
+    def test_archived_records_are_not_live(self) -> None:
         registry = {"docs/adr/archived/0100-alpha.md": _fm(AdrStatus.ACCEPTED)}
         assert live_records(registry) == []
 
 
 class TestExemptionSet:
-    def test_is_marked_as_a_pinned_exemption_set(self):
+    def test_is_marked_as_a_pinned_exemption_set(self) -> None:
         """ARCH-18-003 / ARCH-18-005: permanent marker, described as pinned.
 
         The marker and the description must sit in the comment block directly
@@ -170,12 +174,14 @@ class TestExemptionSet:
         assert "pinned exemption set" in comment
         assert "pinned exemption set" in (back_edges.__doc__ or "")
 
-    def test_holds_only_the_meta_process_records(self):
+    def test_holds_only_the_meta_process_records(self) -> None:
         assert {"ADR-0000", "ADR-0001"} == RECORD_ONLY_EXEMPTIONS
 
 
 @pytest.mark.spec_corpus
-def test_every_live_record_has_a_back_edge_or_an_exemption(real_registry):
+def test_every_live_record_has_a_back_edge_or_an_exemption(
+    real_registry: SpecRegistry,
+) -> None:
     """The live gate: computed from the corpus, never from a count (MS-16-002)."""
     report = audit_corpus(registry=real_registry)
     assert report.stale_exemptions == (), (

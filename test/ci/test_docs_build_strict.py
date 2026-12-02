@@ -68,7 +68,7 @@ def _validation() -> dict[str, Any]:
 @pytest.mark.parametrize(
     "workflow", site_building_workflows(), ids=lambda p: p.name
 )
-def test_every_site_build_is_strict(workflow: Path):
+def test_every_site_build_is_strict(workflow: Path) -> None:
     """A non-strict build step lets every validation warning pass."""
     commands = _build_commands(workflow)
     assert commands, f"{workflow.name} names 'mkdocs build' in no step."
@@ -84,7 +84,7 @@ def test_every_site_build_is_strict(workflow: Path):
 @pytest.mark.parametrize(
     "workflow", site_building_workflows(), ids=lambda p: p.name
 )
-def test_no_strict_build_is_quiet(workflow: Path):
+def test_no_strict_build_is_quiet(workflow: Path) -> None:
     """``--quiet`` hides the warnings ``--strict`` counts."""
     for command in _build_commands(workflow):
         quiet = set(QUIET_FLAGS) & set(shlex.split(command))
@@ -100,7 +100,7 @@ def test_no_strict_build_is_quiet(workflow: Path):
     ("section", "key"),
     [("links", "anchors"), ("nav", "omitted_files")],
 )
-def test_validation_setting_stays_at_warn(section: str, key: str):
+def test_validation_setting_stays_at_warn(section: str, key: str) -> None:
     """``info`` is below what ``--strict`` counts, so a downgrade is silent."""
     value = _validation().get(section, {}).get(key)
     assert value == "warn", (
@@ -138,7 +138,7 @@ def _strict_build(root: Path) -> subprocess.CompletedProcess[str]:
 @pytest.mark.spec("DOCBW-03-011")
 def test_strict_build_with_project_validation_passes_a_clean_site(
     tmp_path: Path,
-):
+) -> None:
     """Control: the fixture itself is clean, so the failures below are real."""
     result = _strict_build(_mini_site(tmp_path, "[Top](#home)", False))
     assert result.returncode == 0, result.stderr
@@ -155,7 +155,7 @@ def test_strict_build_with_project_validation_passes_a_clean_site(
 )
 def test_strict_build_with_project_validation_fails(
     tmp_path: Path, index_body: str, extra_page: bool, expected: str
-):
+) -> None:
     """#3051 AC-1 and AC-2: each defect fails a strict build."""
     result = _strict_build(_mini_site(tmp_path, index_body, extra_page))
     assert result.returncode != 0, (

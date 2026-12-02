@@ -22,7 +22,7 @@ from vultron.wire.as2.vocab.objects.case_ledger_entry import as_CaseLedgerEntry
 
 
 class TestVocabSyncExamples(unittest.TestCase):
-    def test_add_case_ledger_entry(self):
+    def test_add_case_ledger_entry(self) -> None:
         activity = examples.add_case_ledger_entry()
         assert isinstance(activity, as_Activity)
         assert isinstance(activity, as_Add)
@@ -30,7 +30,7 @@ class TestVocabSyncExamples(unittest.TestCase):
         assert isinstance(activity.object_, as_CaseLedgerEntry)
         assert activity.actor
 
-    def test_reject_case_ledger_entry(self):
+    def test_reject_case_ledger_entry(self) -> None:
         activity = examples.reject_case_ledger_entry()
         assert isinstance(activity, as_Activity)
         assert isinstance(activity, as_Reject)

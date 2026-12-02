@@ -18,6 +18,8 @@ Provides utilities for the ActivityStreams Vocabulary.
 
 from typing import Any
 
+from pydantic import BaseModel
+
 from vultron.core.models._helpers import new_object_id
 from vultron.primitives import is_blank_string
 from vultron.wire.as2.vocab import VOCABULARY
@@ -103,7 +105,7 @@ is the ``as_Base.id_`` default factory (VM-04-001); it is the same function as
 """
 
 
-def _print_examples(d) -> None:
+def _print_examples(d: dict[str, type[BaseModel]]) -> None:
     """Print out empty examples of the classes in the given dictionary"""
 
     for k, v in d.items():
@@ -118,11 +120,11 @@ def print_object_examples() -> None:
     _print_examples(VOCABULARY)
 
 
-def print_activity_examples():
+def print_activity_examples() -> None:
     """Print out empty examples of the classes in the given module"""
     _print_examples(VOCABULARY)
 
 
-def print_link_examples():
+def print_link_examples() -> None:
     """Print out empty examples of the classes in the given module"""
     _print_examples(VOCABULARY)

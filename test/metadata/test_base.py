@@ -19,6 +19,8 @@ from __future__ import annotations
 import json
 import subprocess
 from pathlib import Path
+from subprocess import CompletedProcess
+from typing import Any
 
 import pytest
 import yaml
@@ -40,7 +42,9 @@ from vultron.metadata.base import (
 from vultron.metadata.file_loading import MetadataLoadError
 
 
-def test_yields_sorted_relative_texts_under_each_directory(tmp_path):
+def test_yields_sorted_relative_texts_under_each_directory(
+    tmp_path: Path,
+) -> None:
     (tmp_path / "a" / "sub").mkdir(parents=True)
     (tmp_path / "a" / "sub" / "z.py").write_text("z")
     (tmp_path / "a" / "y.py").write_text("y")
@@ -54,7 +58,9 @@ def test_yields_sorted_relative_texts_under_each_directory(tmp_path):
     ]
 
 
-def test_skips_pycache_unreadable_files_and_missing_directories(tmp_path):
+def test_skips_pycache_unreadable_files_and_missing_directories(
+    tmp_path: Path,
+) -> None:
     (tmp_path / "a" / "__pycache__").mkdir(parents=True)
     (tmp_path / "a" / "__pycache__" / "c.py").write_text("cached")
     (tmp_path / "a" / "bad.py").write_bytes(b"\xff\xfe")
@@ -63,7 +69,9 @@ def test_skips_pycache_unreadable_files_and_missing_directories(tmp_path):
     assert found == [("a/ok.py", "ok")]
 
 
-def test_markdown_files_are_sorted_and_skip_pruned_directories(tmp_path):
+def test_markdown_files_are_sorted_and_skip_pruned_directories(
+    tmp_path: Path,
+) -> None:
     for rel in ("b.md", "a/z.md", "a/y.txt", "skip/x.md", "a/skip/w.md"):
         (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
         (tmp_path / rel).write_text(rel)
@@ -80,7 +88,9 @@ def test_markdown_files_are_sorted_and_skip_pruned_directories(tmp_path):
     assert sorted(asked) == ["a", "a/skip", "skip"]
 
 
-def test_markdown_files_of_a_missing_directory_is_empty(tmp_path):
+def test_markdown_files_of_a_missing_directory_is_empty(
+    tmp_path: Path,
+) -> None:
     assert markdown_files(tmp_path / "missing", lambda _d: False) == []
 
 
@@ -95,21 +105,25 @@ def test_markdown_files_of_a_missing_directory_is_empty(tmp_path):
         ("specs/../a/b.py", "specs/.."),
     ],
 )
-def test_relative_posix_agrees_with_relative_to(path, root):
+def test_relative_posix_agrees_with_relative_to(path: str, root: str) -> None:
     expected = Path(path).relative_to(Path(root)).as_posix()
 
     assert relative_posix(Path(path), Path(root)) == expected
 
 
 @pytest.mark.parametrize(("path", "root"), [("/s/a.py", "/r"), ("ab/c", "a")])
-def test_relative_posix_refuses_a_path_outside_root(path, root):
+def test_relative_posix_refuses_a_path_outside_root(
+    path: str, root: str
+) -> None:
     with pytest.raises(ValueError, match="is not in the subpath of"):
         relative_posix(Path(path), Path(root))
 
 
 @pytest.mark.spec("MS-17-001")
 class TestMkDocsConfigFaults:
-    def test_unparsable_config_names_path_line_and_column(self, tmp_path):
+    def test_unparsable_config_names_path_line_and_column(
+        self, tmp_path: Path
+    ) -> None:
         (tmp_path / "mkdocs.yml").write_text("nav:\n  - a: [b\n")
 
         with pytest.raises(MetadataLoadError) as info:
@@ -118,20 +132,20 @@ class TestMkDocsConfigFaults:
         assert str(info.value).startswith("mkdocs.yml:3:1 — YAML parse error")
         assert "<unicode string>" not in str(info.value)
 
-    def test_missing_config_names_the_file(self, tmp_path):
+    def test_missing_config_names_the_file(self, tmp_path: Path) -> None:
         with pytest.raises(MetadataLoadError) as info:
             mkdocs_config(tmp_path)
 
         assert info.value.location == "mkdocs.yml"
         assert "does not exist" in str(info.value)
 
-    def test_text_from_another_ref_is_attributed_to_its_name(self):
+    def test_text_from_another_ref_is_attributed_to_its_name(self) -> None:
         with pytest.raises(MetadataLoadError) as info:
             parse_mkdocs_config("nav: [a\n", shown="abc123:mkdocs.yml")
 
         assert str(info.value).startswith("abc123:mkdocs.yml:2:1")
 
-    def test_custom_tags_still_parse(self, tmp_path):
+    def test_custom_tags_still_parse(self, tmp_path: Path) -> None:
         (tmp_path / "mkdocs.yml").write_text(
             "x: !ENV FOO\ny: !!python/name:mod.attr\nnav: [a.md]\n"
         )
@@ -142,7 +156,9 @@ class TestMkDocsConfigFaults:
 class TestMkDocsConfigCache:
     """A docs run reads ``mkdocs.yml`` from a dozen checks (#6158)."""
 
-    def test_an_unchanged_config_is_parsed_once(self, tmp_path, monkeypatch):
+    def test_an_unchanged_config_is_parsed_once(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         (tmp_path / "mkdocs.yml").write_text(f"nav: [{tmp_path.name}.md]\n")
         parsed: list[object] = []
         real_load = yaml.load
@@ -156,14 +172,16 @@ class TestMkDocsConfigCache:
             mkdocs_config(tmp_path)
         assert len(parsed) == 1
 
-    def test_an_edit_is_read(self, tmp_path):
+    def test_an_edit_is_read(self, tmp_path: Path) -> None:
         config = tmp_path / "mkdocs.yml"
         config.write_text("nav: [a.md]\n")
         assert mkdocs_config(tmp_path)["nav"] == ["a.md"]
         config.write_text("nav: [b.md]\n")
         assert mkdocs_config(tmp_path)["nav"] == ["b.md"]
 
-    def test_a_caller_that_changes_the_result_changes_no_other(self, tmp_path):
+    def test_a_caller_that_changes_the_result_changes_no_other(
+        self, tmp_path: Path
+    ) -> None:
         (tmp_path / "mkdocs.yml").write_text("nav: [a.md]\n")
         mkdocs_config(tmp_path)["nav"].append("x.md")  # type: ignore[attr-defined]
         assert mkdocs_config(tmp_path)["nav"] == ["a.md"]
@@ -177,10 +195,12 @@ def test_issue_number_strips_the_hash() -> None:
     assert issue_number("#4206") == 4206
 
 
-def test_gh_issue_state_asks_gh_for_the_issue_number(monkeypatch) -> None:
+def test_gh_issue_state_asks_gh_for_the_issue_number(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     calls: list[list[str]] = []
 
-    def fake_run(argv, **kwargs):
+    def fake_run(argv, **kwargs: Any) -> CompletedProcess[str]:
         calls.append(argv)
         assert kwargs["check"] is True
         return subprocess.CompletedProcess(
@@ -192,14 +212,16 @@ def test_gh_issue_state_asks_gh_for_the_issue_number(monkeypatch) -> None:
     assert calls == [["gh", "issue", "view", "12", "--json", "state"]]
 
 
-def test_gh_issue_view_names_the_repository_and_fields(monkeypatch) -> None:
+def test_gh_issue_view_names_the_repository_and_fields(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     calls: list[list[str]] = []
     answer = {
         "url": "https://github.com/CERTCC/Vultron/issues/12",
         "state": "OPEN",
     }
 
-    def fake_run(argv, **kwargs):
+    def fake_run(argv, **kwargs: object) -> CompletedProcess[str]:
         calls.append(argv)
         return subprocess.CompletedProcess(
             argv, 0, stdout=json.dumps(answer), stderr=""
@@ -225,9 +247,9 @@ def test_gh_issue_view_names_the_repository_and_fields(monkeypatch) -> None:
 
 @pytest.mark.parametrize("stdout", ["[]", "not json", "{}"])
 def test_gh_issue_state_raises_a_lookup_error_on_unexpected_output(
-    monkeypatch, stdout: str
+    monkeypatch: pytest.MonkeyPatch, stdout: str
 ) -> None:
-    def fake_run(argv, **kwargs):
+    def fake_run(argv, **kwargs: object) -> CompletedProcess[str]:
         return subprocess.CompletedProcess(argv, 0, stdout=stdout, stderr="")
 
     monkeypatch.setattr(base_module.subprocess, "run", fake_run)

@@ -22,6 +22,9 @@ Verifies:
 - The chosen reason is the cause the TERMINATED entry records (EMB-14-001).
 """
 
+from collections.abc import Callable
+from typing import Any
+
 import py_trees
 import pytest
 from py_trees.common import Status
@@ -43,7 +46,7 @@ from vultron.adapters.driven.trigger_activity_adapter import (
 )
 from vultron.adapters.driven.wire_render.as2 import As2WireRenderAdapter
 from vultron.core.behaviors.act_key_scope import unscoped
-from vultron.core.behaviors.bridge import BTBridge
+from vultron.core.behaviors.bridge import BTBridge, BTExecutionResult
 from vultron.core.behaviors.call_out import unwrap_call_out
 from vultron.core.behaviors.call_out.answer import CallOutAnswer
 from vultron.core.behaviors.call_out.backend import CallOutBackend
@@ -111,28 +114,28 @@ def _make_result_out() -> dict:
 # ---------------------------------------------------------------------------
 
 
-def test_returns_behaviour():
+def test_returns_behaviour() -> None:
     tree = create_terminate_active_embargo_tree(
         case_id=CASE_ID, result_out=_make_result_out()
     )
     assert isinstance(tree, py_trees.behaviour.Behaviour)
 
 
-def test_root_name():
+def test_root_name() -> None:
     tree = create_terminate_active_embargo_tree(
         case_id=CASE_ID, result_out=_make_result_out()
     )
     assert tree.name == "TerminateActiveEmbargoBT"
 
 
-def test_root_is_sequence():
+def test_root_is_sequence() -> None:
     tree = create_terminate_active_embargo_tree(
         case_id=CASE_ID, result_out=_make_result_out()
     )
     assert isinstance(tree, py_trees.composites.Sequence)
 
 
-def test_root_has_five_children():
+def test_root_has_five_children() -> None:
     """Root Sequence: HasActiveEmbargo, ReasonSelector, AuthorizeSelector, OnEmbargoExit, terminate_embargo_bt."""
     tree = create_terminate_active_embargo_tree(
         case_id=CASE_ID, result_out=_make_result_out()
@@ -140,7 +143,7 @@ def test_root_has_five_children():
     assert len(tree.children) == 5
 
 
-def test_root_sequence_memory_false():
+def test_root_sequence_memory_false() -> None:
     """memory=False on root ensures stateless restart every tick."""
     tree = create_terminate_active_embargo_tree(
         case_id=CASE_ID, result_out=_make_result_out()
@@ -149,7 +152,7 @@ def test_root_sequence_memory_false():
     assert tree.memory is False
 
 
-def test_reason_selector_memory_false():
+def test_reason_selector_memory_false() -> None:
     tree = create_terminate_active_embargo_tree(
         case_id=CASE_ID, result_out=_make_result_out()
     )
@@ -158,7 +161,7 @@ def test_reason_selector_memory_false():
     assert reason.memory is False
 
 
-def test_authorize_selector_memory_false():
+def test_authorize_selector_memory_false() -> None:
     tree = create_terminate_active_embargo_tree(
         case_id=CASE_ID, result_out=_make_result_out()
     )
@@ -173,7 +176,7 @@ def test_authorize_selector_memory_false():
 
 
 @pytest.mark.spec("EMB-14-001")
-def test_child_0_is_has_active_embargo():
+def test_child_0_is_has_active_embargo() -> None:
     tree = create_terminate_active_embargo_tree(
         case_id=CASE_ID, result_out=_make_result_out()
     )
@@ -188,7 +191,7 @@ def test_child_0_is_has_active_embargo():
 @pytest.mark.spec("EMB-14-001")
 @pytest.mark.spec("EMB-14-004")
 @pytest.mark.spec("EMB-14-007")
-def test_child_1_is_reason_selector():
+def test_child_1_is_reason_selector() -> None:
     tree = create_terminate_active_embargo_tree(
         case_id=CASE_ID, result_out=_make_result_out()
     )
@@ -199,7 +202,7 @@ def test_child_1_is_reason_selector():
 
 @pytest.mark.spec("EMB-14-001")
 @pytest.mark.spec("EMB-14-004")
-def test_reason_selector_has_three_children():
+def test_reason_selector_has_three_children() -> None:
     tree = create_terminate_active_embargo_tree(
         case_id=CASE_ID, result_out=_make_result_out()
     )
@@ -215,7 +218,7 @@ def test_reason_selector_has_three_children():
         (2, AlwaysFail),  # ExitEmbargoForOtherReason (p=0.005)
     ],
 )
-def test_reason_selector_deterministic_defaults(index, cls):
+def test_reason_selector_deterministic_defaults(index: int, cls) -> None:
     """DETERMINISTIC: all reason nodes are AlwaysFail (p < 0.5 for all three)."""
     tree = create_terminate_active_embargo_tree(
         case_id=CASE_ID, result_out=_make_result_out()
@@ -233,7 +236,7 @@ def test_reason_selector_deterministic_defaults(index, cls):
         (2, ExitEmbargoForOtherReason),
     ],
 )
-def test_reason_selector_stochastic_classes(index, cls):
+def test_reason_selector_stochastic_classes(index: int, cls) -> None:
     tree = create_terminate_active_embargo_tree(
         case_id=CASE_ID,
         result_out=_make_result_out(),
@@ -253,7 +256,9 @@ def test_reason_selector_stochastic_classes(index, cls):
     ],
 )
 @pytest.mark.spec("EMB-14-006")
-def test_each_reason_call_out_is_followed_by_its_cause(index, kind):
+def test_each_reason_call_out_is_followed_by_its_cause(
+    index: int, kind: TerminationCauseKind
+) -> None:
     tree = create_terminate_active_embargo_tree(
         case_id=CASE_ID, result_out=_make_result_out()
     )
@@ -271,7 +276,7 @@ def test_each_reason_call_out_is_followed_by_its_cause(index, kind):
 
 @pytest.mark.spec("EMB-14-002")
 @pytest.mark.spec("EMB-14-004")
-def test_child_2_is_authorize_selector():
+def test_child_2_is_authorize_selector() -> None:
     tree = create_terminate_active_embargo_tree(
         case_id=CASE_ID, result_out=_make_result_out()
     )
@@ -282,7 +287,7 @@ def test_child_2_is_authorize_selector():
 
 @pytest.mark.spec("EMB-14-002")
 @pytest.mark.spec("EMB-14-003")
-def test_authorize_selector_has_two_children():
+def test_authorize_selector_has_two_children() -> None:
     tree = create_terminate_active_embargo_tree(
         case_id=CASE_ID, result_out=_make_result_out()
     )
@@ -290,7 +295,7 @@ def test_authorize_selector_has_two_children():
 
 
 @pytest.mark.spec("EMB-14-002")
-def test_authorize_first_child_deterministic_is_always_succeed():
+def test_authorize_first_child_deterministic_is_always_succeed() -> None:
     """EmbargoExitPolicyGuard (p=1.0) → AlwaysSucceed."""
     tree = create_terminate_active_embargo_tree(
         case_id=CASE_ID, result_out=_make_result_out()
@@ -301,7 +306,7 @@ def test_authorize_first_child_deterministic_is_always_succeed():
 
 
 @pytest.mark.spec("EMB-14-003")
-def test_authorize_second_child_deterministic_is_always_fail():
+def test_authorize_second_child_deterministic_is_always_fail() -> None:
     """EmbargoExitOverride (p=0.0) → AlwaysFail."""
     tree = create_terminate_active_embargo_tree(
         case_id=CASE_ID, result_out=_make_result_out()
@@ -313,7 +318,7 @@ def test_authorize_second_child_deterministic_is_always_fail():
 
 @pytest.mark.spec("EMB-14-002")
 @pytest.mark.spec("EMB-14-004")
-def test_authorize_first_child_stochastic_is_policy_guard():
+def test_authorize_first_child_stochastic_is_policy_guard() -> None:
     tree = create_terminate_active_embargo_tree(
         case_id=CASE_ID,
         result_out=_make_result_out(),
@@ -326,7 +331,7 @@ def test_authorize_first_child_stochastic_is_policy_guard():
 
 @pytest.mark.spec("EMB-14-003")
 @pytest.mark.spec("EMB-14-004")
-def test_authorize_second_child_stochastic_is_override():
+def test_authorize_second_child_stochastic_is_override() -> None:
     tree = create_terminate_active_embargo_tree(
         case_id=CASE_ID,
         result_out=_make_result_out(),
@@ -344,7 +349,7 @@ def test_authorize_second_child_stochastic_is_override():
 
 @pytest.mark.spec("EMB-14-004")
 @pytest.mark.spec("EMB-14-007")
-def test_child_3_on_embargo_exit_deterministic_is_always_succeed():
+def test_child_3_on_embargo_exit_deterministic_is_always_succeed() -> None:
     """OnEmbargoExit (p=1.0) → AlwaysSucceed in DETERMINISTIC bundle."""
     tree = create_terminate_active_embargo_tree(
         case_id=CASE_ID, result_out=_make_result_out()
@@ -352,7 +357,7 @@ def test_child_3_on_embargo_exit_deterministic_is_always_succeed():
     assert isinstance(unwrap_call_out(tree.children[3]), AlwaysSucceed)
 
 
-def test_child_3_on_embargo_exit_stochastic_class():
+def test_child_3_on_embargo_exit_stochastic_class() -> None:
     tree = create_terminate_active_embargo_tree(
         case_id=CASE_ID,
         result_out=_make_result_out(),
@@ -366,7 +371,7 @@ def test_child_3_on_embargo_exit_stochastic_class():
 # ---------------------------------------------------------------------------
 
 
-def test_child_4_is_terminate_embargo_bt_sequence():
+def test_child_4_is_terminate_embargo_bt_sequence() -> None:
     """The final child must be the TerminateEmbargoBT Sequence (BT-19-001)."""
     tree = create_terminate_active_embargo_tree(
         case_id=CASE_ID, result_out=_make_result_out()
@@ -394,7 +399,9 @@ _TERMINATE_FACTORY_FIELDS = [
 @pytest.mark.parametrize(
     ("field", "parent_idx", "child_idx"), _TERMINATE_FACTORY_FIELDS
 )
-def test_factory_field_is_wired(field, parent_idx, child_idx):
+def test_factory_field_is_wired(
+    field: str, parent_idx: int | None, child_idx: int | None
+) -> None:
     sentinel = {"called": False}
 
     def custom_factory(name: str) -> py_trees.behaviour.Behaviour:
@@ -436,7 +443,7 @@ def test_factory_field_is_wired(field, parent_idx, child_idx):
 # ---------------------------------------------------------------------------
 
 
-def test_result_out_passed_through():
+def test_result_out_passed_through() -> None:
     """result_out dict is the same object passed to HasActiveEmbargoNode."""
     result = _make_result_out()
     tree = create_terminate_active_embargo_tree(
@@ -453,7 +460,7 @@ def test_result_out_passed_through():
 # ---------------------------------------------------------------------------
 
 
-def test_deterministic_singleton_accepted():
+def test_deterministic_singleton_accepted() -> None:
     tree = create_terminate_active_embargo_tree(
         case_id=CASE_ID,
         result_out=_make_result_out(),
@@ -551,7 +558,7 @@ class _World:
             ],
         )
 
-    def run(self, bundle: EmbargoCallOutBundle):
+    def run(self, bundle: EmbargoCallOutBundle) -> BTExecutionResult:
         tree = create_terminate_active_embargo_tree(
             case_id=self.case_id, result_out={}, call_out=bundle
         )
@@ -608,7 +615,9 @@ def _succeeding(field: str) -> EmbargoCallOutBundle:
     ],
 )
 @pytest.mark.spec("EMB-14-006")
-def test_the_chosen_reason_is_recorded_as_the_cause(field, expected):
+def test_the_chosen_reason_is_recorded_as_the_cause(
+    field: str, expected: Callable[..., Any]
+) -> None:
     world = _World()
 
     result = world.run(_succeeding(field))
@@ -625,7 +634,7 @@ def test_the_chosen_reason_is_recorded_as_the_cause(field, expected):
 
 
 @pytest.mark.spec("EMB-14-001")
-def test_fix_ready_with_no_fix_ready_vendor_tries_the_next_reason():
+def test_fix_ready_with_no_fix_ready_vendor_tries_the_next_reason() -> None:
     world = _World(manager_fix_ready=False)
     bundle = EmbargoCallOutBundle(
         exit_embargo_when_fix_ready_factory=AlwaysSucceed,
@@ -641,7 +650,7 @@ def test_fix_ready_with_no_fix_ready_vendor_tries_the_next_reason():
 @pytest.mark.spec("EMB-14-001")
 @pytest.mark.spec("EMB-14-004")
 @pytest.mark.spec("EMB-14-005")
-def test_no_reason_ends_nothing():
+def test_no_reason_ends_nothing() -> None:
     world = _World()
 
     result = world.run(EMBARGO_DETERMINISTIC)
@@ -652,12 +661,14 @@ def test_no_reason_ends_nothing():
     assert case.active_embargo_id == world.embargo.id_
 
 
-def test_a_termination_read_before_a_cause_is_chosen_is_a_wiring_fault():
+def test_a_termination_read_before_a_cause_is_chosen_is_a_wiring_fault() -> (
+    None
+):
     with pytest.raises(VultronWiringError):
         _ = ChosenTermination().termination
 
 
-def test_a_voluntary_termination_cannot_choose_a_threat_signal():
+def test_a_voluntary_termination_cannot_choose_a_threat_signal() -> None:
     with pytest.raises(VultronWiringError):
         ChooseTerminationCauseNode(
             kind=TerminationCauseKind.THREAT_SIGNAL,
@@ -666,7 +677,7 @@ def test_a_voluntary_termination_cannot_choose_a_threat_signal():
 
 
 @pytest.mark.spec("VP-09-007")
-def test_fix_ready_vendors_are_the_active_fix_ready_vendors_sorted():
+def test_fix_ready_vendors_are_the_active_fix_ready_vendors_sorted() -> None:
     world = _World(vendor_fix_ready=True)
 
     vendors = fix_ready_vendors(world.dl, world.case())
@@ -675,13 +686,13 @@ def test_fix_ready_vendors_are_the_active_fix_ready_vendors_sorted():
 
 
 @pytest.mark.spec("VP-09-007")
-def test_an_inert_fix_ready_vendor_is_not_in_the_quorum():
+def test_an_inert_fix_ready_vendor_is_not_in_the_quorum() -> None:
     world = _World(vendor_fix_ready=True, vendor_agrees=False)
 
     assert fix_ready_vendors(world.dl, world.case()) == [world.manager.id_]
 
 
-def test_an_unchosen_cause_at_the_commit_is_a_wiring_fault():
+def test_an_unchosen_cause_at_the_commit_is_a_wiring_fault() -> None:
     """The commit reads the cause outside its refusal handler, so a missing
     choice is reported as an internal error, not a refusal."""
     world = _World()
@@ -714,6 +725,6 @@ def test_an_unchosen_cause_at_the_commit_is_a_wiring_fault():
         (TerminationCauseKind.OTHER, "ChooseOtherCause"),
     ],
 )
-def test_choose_node_names(kind, name):
+def test_choose_node_names(kind: TerminationCauseKind, name: str) -> None:
     node = ChooseTerminationCauseNode(kind=kind, chosen=ChosenTermination())
     assert node.name == name

@@ -83,7 +83,9 @@ def test_a_termination_declares_no_separate_reason() -> None:
     ],
     ids=["no-cause", "fix-deployed", "threat"],
 )
-def test_every_other_termination_ends_the_embargo_early(termination) -> None:
+def test_every_other_termination_ends_the_embargo_early(
+    termination: EmbargoTermination,
+) -> None:
     assert not termination.is_end_time_reached
 
 
@@ -102,7 +104,7 @@ def test_a_threat_cause_names_its_signals_in_order() -> None:
     [[], [ThreatSignal.A, ThreatSignal.P], [ThreatSignal.P, ThreatSignal.P]],
 )
 def test_a_threat_cause_refuses_empty_repeated_or_unordered_signals(
-    signals,
+    signals: list[ThreatSignal],
 ) -> None:
     with pytest.raises(ValidationError):
         ThreatSignalCause(signals=signals)
@@ -143,7 +145,10 @@ def test_a_threat_cause_refuses_empty_repeated_or_unordered_signals(
     ids=["threat", "end-time", "other-with-act-and-reason"],
 )
 def test_the_termination_round_trips_through_its_wire_spelling(
-    termination, dumped
+    termination: EmbargoTermination,
+    dumped: dict[str, dict[str, list | str] | None]
+    | dict[str, dict[str, str] | None]
+    | dict[str, dict[str, str] | str],
 ) -> None:
     assert termination.model_dump(mode="json", by_alias=True) == dumped
     assert EmbargoTermination.model_validate(dumped) == termination
@@ -193,7 +198,9 @@ def test_an_end_time_cause_carries_no_detail() -> None:
         (CS_pxa.PXA, [ThreatSignal.P, ThreatSignal.X, ThreatSignal.A]),
     ],
 )
-def test_threat_signals_are_read_off_the_pxa_state(pxa, signals) -> None:
+def test_threat_signals_are_read_off_the_pxa_state(
+    pxa: CS_pxa, signals: list[ThreatSignal]
+) -> None:
     assert threat_signals_of(pxa) == signals
 
 
@@ -227,7 +234,9 @@ def test_a_threat_request_with_no_signal_anywhere_is_refused() -> None:
         EmbargoTermination.threat([ThreatSignal.P]),
     ],
 )
-def test_the_terminated_entry_records_the_termination(termination) -> None:
+def test_the_terminated_entry_records_the_termination(
+    termination: EmbargoTermination,
+) -> None:
     case = make(
         VulnerabilityCase, name="c", attributed_to="https://example.org/o"
     )
@@ -331,7 +340,9 @@ def test_an_early_termination_has_no_time_rule() -> None:
 @pytest.mark.parametrize(
     "signals", [[], [ThreatSignal.X, ThreatSignal.P], [ThreatSignal.A] * 2]
 )
-def test_given_threat_signals_are_checked_when_built(signals) -> None:
+def test_given_threat_signals_are_checked_when_built(
+    signals: list[ThreatSignal],
+) -> None:
     with pytest.raises(ValidationError):
         ThreatSignalTermination(signals=signals)
 

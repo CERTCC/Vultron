@@ -178,7 +178,7 @@ def _run(
 
 
 @pytest.mark.spec("CS-13-010")
-def test_the_wait_holds_the_activity_at_its_arrival_stamp():
+def test_the_wait_holds_the_activity_at_its_arrival_stamp() -> None:
     """The held record the replay runs at takes the delivery's stamp."""
     port = _Port([_PROFILE_REF])
     arrived_at = datetime(2026, 3, 1, 11, 59, tzinfo=UTC)
@@ -189,7 +189,7 @@ def test_the_wait_holds_the_activity_at_its_arrival_stamp():
 
 
 @pytest.mark.spec("AKM-05-007")
-def test_with_no_port_the_activity_goes_straight_to_dispatch():
+def test_with_no_port_the_activity_goes_straight_to_dispatch() -> None:
     outcome, dispatch = _run(None)
 
     assert outcome.status is InboxOutcomeStatus.PROCESSED
@@ -197,7 +197,7 @@ def test_with_no_port_the_activity_goes_straight_to_dispatch():
 
 
 @pytest.mark.spec("AKM-05-007")
-def test_an_activity_needing_nothing_goes_to_dispatch():
+def test_an_activity_needing_nothing_goes_to_dispatch() -> None:
     port = _Port([])
 
     outcome, dispatch = _run(port)
@@ -212,7 +212,7 @@ def test_an_activity_needing_nothing_goes_to_dispatch():
 @pytest.mark.parametrize("pending", [None, ObjectFetchState.PENDING])
 def test_an_activity_waits_while_its_fetch_is_open(
     pending: ObjectFetchState | None,
-):
+) -> None:
     port = _Port([_PROFILE_REF], _record(pending) if pending else None)
 
     outcome, dispatch = _run(port)
@@ -227,7 +227,7 @@ def test_an_activity_waits_while_its_fetch_is_open(
 
 
 @pytest.mark.spec("CP-01-009")
-def test_a_fetched_profile_is_handed_to_the_event_and_released():
+def test_a_fetched_profile_is_handed_to_the_event_and_released() -> None:
     profile = make(VultronOrganization, id_=_PROPOSER, name="Vendor")
     port = _Port([_PROFILE_REF], _record(ObjectFetchState.FETCHED), profile)
 
@@ -243,7 +243,7 @@ def test_a_fetched_profile_is_handed_to_the_event_and_released():
 
 @pytest.mark.spec("AKM-05-015")
 @pytest.mark.spec("AKM-05-008")
-def test_a_failed_fetch_lets_the_activity_go_on_with_its_reference():
+def test_a_failed_fetch_lets_the_activity_go_on_with_its_reference() -> None:
     port = _Port([_PROFILE_REF], _record(ObjectFetchState.FAILED))
 
     outcome, dispatch = _run(port)
@@ -258,7 +258,7 @@ def test_a_failed_fetch_lets_the_activity_go_on_with_its_reference():
 @pytest.mark.spec("AKM-05-008")
 def test_an_unfit_fetched_object_is_a_warning_and_a_failed_fetch(
     caplog: pytest.LogCaptureFixture,
-):
+) -> None:
     port = _Port([_PROFILE_REF], _record(ObjectFetchState.FETCHED), None)
 
     with caplog.at_level(logging.WARNING):
@@ -273,7 +273,7 @@ def test_an_unfit_fetched_object_is_a_warning_and_a_failed_fetch(
     )
 
 
-def test_an_unwired_port_input_raises_no_data_available():
+def test_an_unwired_port_input_raises_no_data_available() -> None:
     py_trees.blackboard.Blackboard.clients.clear()
     node = DereferenceCheckNode(name="DereferenceCheckNode")
     node.setup_ports()

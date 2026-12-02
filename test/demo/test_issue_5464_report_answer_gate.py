@@ -29,6 +29,7 @@ replica that never arrives records one gate failure and posts no trigger.
 """
 
 from collections.abc import Callable
+from typing import Any
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -52,7 +53,7 @@ _ANSWERS: list[tuple[str, Callable[..., dict]]] = [
 
 
 @pytest.fixture
-def receiver():
+def receiver() -> MagicMock:
     actor = MagicMock()
     actor.id_ = "http://localhost:7999/api/v2/actors/vendorco"
     return actor
@@ -63,7 +64,7 @@ def _recording_session(call_order: list[str], trigger: str) -> MagicMock:
     session = MagicMock(name="ActorSession")
     quiet = session.return_value.quiet.return_value
 
-    def _post(**_kwargs):
+    def _post(**_kwargs: object) -> MagicMock:
         call_order.append(trigger)
         result = MagicMock()
         result.model_dump.return_value = {}
@@ -77,14 +78,14 @@ def _recording_session(call_order: list[str], trigger: str) -> MagicMock:
     ("trigger", "answer"), _ANSWERS, ids=[t for t, _ in _ANSWERS]
 )
 def test_answer_posts_trigger_only_after_case_replica_arrives(
-    trigger, answer, receiver
-):
+    trigger: str, answer: Callable[..., Any], receiver: MagicMock
+) -> None:
     """The trigger fires only once the receiver's store holds the case."""
     client = MagicMock(name="receiver_client")
     call_order: list[str] = []
     polls = iter([None, None, MagicMock(id_="urn:uuid:case-5464")])
 
-    def _find_case(polled_client, offer_id):
+    def _find_case(polled_client, offer_id) -> MagicMock | None:
         assert polled_client is client
         assert offer_id == _OFFER_ID
         found = next(polls)
@@ -112,8 +113,8 @@ def test_answer_posts_trigger_only_after_case_replica_arrives(
     ("trigger", "answer"), _ANSWERS, ids=[t for t, _ in _ANSWERS]
 )
 def test_answer_without_case_replica_records_gate_and_posts_nothing(
-    trigger, answer, receiver
-):
+    trigger: str, answer: Callable[..., Any], receiver: MagicMock
+) -> None:
     """A replica that never arrives is one gate failure, and no trigger."""
     call_order: list[str] = []
 
@@ -147,7 +148,9 @@ def test_answer_without_case_replica_records_gate_and_posts_nothing(
     ],
     ids=["validate_and_engage", "invalidate_and_close"],
 )
-def test_trigger_demo_without_case_replica_records_one_gate(demo_name, posted):
+def test_trigger_demo_without_case_replica_records_one_gate(
+    demo_name: str, posted: list[str]
+) -> None:
     """trigger_demo skips every case-dependent step when the copy never lands.
 
     Each trigger demo answers the report and then acts on the case, so one

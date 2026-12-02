@@ -319,11 +319,11 @@ class as_Base(BaseModel):
             None if supertype is None else wire_type_value(supertype),
         )
 
-    def to_json(self, **kwargs):
+    def to_json(self, **kwargs: Any) -> str:
         """Serialize the model to a JSON string, excluding None values and using aliases."""
         return self.model_dump_json(exclude_none=True, by_alias=True, **kwargs)
 
-    def to_dict(self, **kwargs):
+    def to_dict(self, **kwargs: Any):
         """Serialize the model to a dictionary, excluding None values and using aliases."""
         return self.model_dump(exclude_none=True, by_alias=True, **kwargs)
 

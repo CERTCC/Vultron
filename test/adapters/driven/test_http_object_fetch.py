@@ -104,7 +104,7 @@ def _fetch(
 class TestFetchUrl:
     def test_a_case_object_is_read_from_the_case_hosts_objects_route(
         self,
-    ):
+    ) -> None:
         """The case goes in the path by its surrogate key and the object as a
         query parameter, since either id may carry slashes."""
         url = urlsplit(fetch_url(_CASE_REF))
@@ -115,7 +115,7 @@ class TestFetchUrl:
         )
         assert parse_qs(url.query) == {"object_id": [_OBJECT]}
 
-    def test_a_profile_is_read_from_the_actors_profile_route(self):
+    def test_a_profile_is_read_from_the_actors_profile_route(self) -> None:
         reference = ObjectReference(
             object_id=_REQUESTER,
             source=ObjectFetchSource.ACTOR_PROFILE,
@@ -129,7 +129,9 @@ class TestFetchUrl:
 class TestHttpObjectFetcher:
     @pytest.mark.spec("AKM-05-003")
     @pytest.mark.spec("AKM-05-004")
-    def test_a_fetch_answers_with_the_object_and_names_its_requester(self):
+    def test_a_fetch_answers_with_the_object_and_names_its_requester(
+        self,
+    ) -> None:
         body = {"type": "EmbargoEvent", "id": _OBJECT}
 
         result, get = _fetch(HttpObjectFetcher(), [_response(200, body)])
@@ -141,7 +143,7 @@ class TestHttpObjectFetcher:
 
     @pytest.mark.spec("AKM-05-013")
     @pytest.mark.spec("AKM-05-008")
-    def test_a_4xx_ends_the_fetch_at_once(self):
+    def test_a_4xx_ends_the_fetch_at_once(self) -> None:
         result, get = _fetch(
             HttpObjectFetcher(max_attempts=3), [_response(403)]
         )
@@ -153,7 +155,7 @@ class TestHttpObjectFetcher:
         get.assert_called_once()
 
     @pytest.mark.spec("AKM-05-008")
-    def test_a_5xx_is_retried_up_to_the_cap(self):
+    def test_a_5xx_is_retried_up_to_the_cap(self) -> None:
         result, get = _fetch(
             HttpObjectFetcher(max_attempts=3), [_response(503)] * 3
         )
@@ -165,7 +167,7 @@ class TestHttpObjectFetcher:
         assert get.call_count == 3
 
     @pytest.mark.spec("AKM-05-008")
-    def test_a_network_error_is_retried_and_may_then_succeed(self):
+    def test_a_network_error_is_retried_and_may_then_succeed(self) -> None:
         body = {"type": "EmbargoEvent", "id": _OBJECT}
         refused = httpx.ConnectError("connection refused")
 
@@ -178,7 +180,7 @@ class TestHttpObjectFetcher:
         assert get.call_count == 2
 
     @pytest.mark.spec("AKM-05-008")
-    def test_a_body_that_is_not_a_json_object_fails_the_fetch(self):
+    def test_a_body_that_is_not_a_json_object_fails_the_fetch(self) -> None:
         result, get = _fetch(HttpObjectFetcher(), [_response(200, ["x"])])
 
         assert result.body is None
@@ -187,7 +189,7 @@ class TestHttpObjectFetcher:
         get.assert_called_once()
 
     @pytest.mark.spec("AKM-05-008")
-    def test_a_body_that_is_not_json_fails_the_fetch_at_once(self):
+    def test_a_body_that_is_not_json_fails_the_fetch_at_once(self) -> None:
         response = _response(200, content=b"not json")
 
         result, get = _fetch(HttpObjectFetcher(max_attempts=3), [response])
@@ -212,8 +214,8 @@ class TestHttpObjectFetcher:
         ],
     )
     def test_a_body_the_strict_reader_refuses_fails_the_fetch_at_once(
-        self, content, reason
-    ):
+        self, content: bytes, reason: str
+    ) -> None:
         response = _response(200, content=content)
 
         result, get = _fetch(HttpObjectFetcher(max_attempts=3), [response])
@@ -225,7 +227,7 @@ class TestHttpObjectFetcher:
         get.assert_called_once()
 
     @pytest.mark.spec("AKM-05-008")
-    def test_a_body_nested_too_deeply_fails_the_fetch_at_once(self):
+    def test_a_body_nested_too_deeply_fails_the_fetch_at_once(self) -> None:
         depth = signing.MAX_JSON_DEPTH + 1
         response = _response(200, content=b"[" * depth + b"]" * depth)
 
@@ -236,7 +238,7 @@ class TestHttpObjectFetcher:
         assert "nested too deeply" in result.failure
         get.assert_called_once()
 
-    def test_a_body_over_the_byte_limit_ends_the_fetch_at_once(self):
+    def test_a_body_over_the_byte_limit_ends_the_fetch_at_once(self) -> None:
         body = {"type": "EmbargoEvent", "id": _OBJECT, "name": "x" * 100}
 
         result, get = _fetch(
@@ -249,7 +251,7 @@ class TestHttpObjectFetcher:
         assert "over 64 bytes" in result.failure
         get.assert_called_once()
 
-    def test_a_body_within_the_byte_limit_is_read(self):
+    def test_a_body_within_the_byte_limit_is_read(self) -> None:
         body = {"type": "EmbargoEvent", "id": _OBJECT}
 
         result, _ = _fetch(
@@ -258,7 +260,7 @@ class TestHttpObjectFetcher:
 
         assert result.body == body
 
-    def test_the_timeout_bounds_the_whole_attempt(self):
+    def test_the_timeout_bounds_the_whole_attempt(self) -> None:
         """A peer that sends its body slowly still ends the attempt."""
         response = _response(200, {"type": "EmbargoEvent"})
 
@@ -277,14 +279,16 @@ class TestHttpObjectFetcher:
         assert result.failure is not None
         assert "TimeoutError" in result.failure
 
-    def test_at_least_one_attempt_is_required(self):
+    def test_at_least_one_attempt_is_required(self) -> None:
         with pytest.raises(ValueError, match="at least 1"):
             HttpObjectFetcher(max_attempts=0)
 
 
 class TestAnyFailureIsAResult:
     @pytest.mark.spec("AKM-05-008")
-    def test_a_url_the_client_refuses_is_retried_then_a_failed_result(self):
+    def test_a_url_the_client_refuses_is_retried_then_a_failed_result(
+        self,
+    ) -> None:
         """Not only HTTP errors: whatever an attempt raises ends in a result."""
         refused = httpx.InvalidURL("Invalid port: '99999'")
 
@@ -300,7 +304,7 @@ class TestAnyFailureIsAResult:
 class TestTheDefaultFetcher:
     def test_it_takes_its_limits_from_the_config(
         self, monkeypatch: pytest.MonkeyPatch
-    ):
+    ) -> None:
         monkeypatch.setattr(
             http_object_fetch,
             "get_config",
@@ -373,7 +377,7 @@ class TestAFetchedObjectsUnknownKeys:
         body: dict[str, Any],
         branch: type,
         caplog: pytest.LogCaptureFixture,
-    ):
+    ) -> None:
         caplog.set_level(logging.INFO)
         document = {**body, _FOREIGN_KEY: "x"}
         received = copy.deepcopy(document)
@@ -398,7 +402,7 @@ class TestAFetchedObjectsUnknownKeys:
     )
     def test_a_fetched_whole_object_without_published_is_refused(
         self, body: dict[str, Any]
-    ):
+    ) -> None:
         """A fetched body is received data: a whole object in it carries its
         author's time, on a core class and on a wire class (CLP-15-011).  A
         fetched object stands in its own slot, so one carrying only its
@@ -412,7 +416,9 @@ class TestAFetchedObjectsUnknownKeys:
         assert str(body["type"]) in str(refused.value)
 
     @pytest.mark.spec("CLP-15-011")
-    def test_a_fetched_nested_object_without_published_is_refused(self):
+    def test_a_fetched_nested_object_without_published_is_refused(
+        self,
+    ) -> None:
         """The rule reaches a nested whole object, naming where it sat."""
         document = {
             "type": "Create",
@@ -432,7 +438,9 @@ class TestAFetchedObjectsUnknownKeys:
             parse_fetched_object(document, _FETCHED_ID, _HOST)
 
     @pytest.mark.spec("CLP-15-011")
-    def test_a_profile_in_a_slot_admitting_any_object_needs_no_time(self):
+    def test_a_profile_in_a_slot_admitting_any_object_needs_no_time(
+        self,
+    ) -> None:
         """A slot that admits any object reads a nested actor profile through
         a generic class; it is still a profile, so it is not refused."""
         document = {
@@ -452,7 +460,7 @@ class TestAFetchedObjectsUnknownKeys:
 
     @pytest.mark.spec("CLP-15-007")
     @pytest.mark.spec("CLP-15-011")
-    def test_a_fetched_body_that_omits_updated_claims_none(self):
+    def test_a_fetched_body_that_omits_updated_claims_none(self) -> None:
         """An omitted ``updated`` reads as ``None``, never as this node's
         clock, and a fetched profile needs no ``published`` (ADR-0103,
         ADR-0176)."""
@@ -473,7 +481,7 @@ class TestAFetchedObjectsUnknownKeys:
         assert parsed_profile.published is None
 
     @pytest.mark.spec("CM-29-004")
-    def test_a_fetched_case_with_no_status_history_is_refused(self):
+    def test_a_fetched_case_with_no_status_history_is_refused(self) -> None:
         """The inbound refusals hold at the fetch edge too: a received case
         must carry its status history (CM-29-004)."""
         document = {
@@ -491,7 +499,7 @@ class TestAFetchedObjectsUnknownKeys:
     @pytest.mark.parametrize(("body", "branch"), _BRANCHES)
     def test_a_near_miss_is_refused_naming_both_spellings(
         self, body: dict[str, Any], branch: type
-    ):
+    ) -> None:
         document = {**body, "Name": "misspelled"}
 
         with pytest.raises(VultronValidationError) as refused:
@@ -509,7 +517,7 @@ class TestAFetchedObjectsUnknownKeys:
         body: dict[str, Any],
         branch: type,
         caplog: pytest.LogCaptureFixture,
-    ):
+    ) -> None:
         """``contentMap``, ``nameMap`` and ``summaryMap`` are declared (#4471)."""
         caplog.set_level(logging.INFO)
         maps = {
@@ -530,7 +538,7 @@ class TestAFetchedObjectsUnknownKeys:
     @pytest.mark.spec("MV-11-002", "MV-11-003")
     def test_a_nested_object_is_partitioned_too(
         self, caplog: pytest.LogCaptureFixture
-    ):
+    ) -> None:
         """The partition walks every depth of a fetched body, not its root."""
         caplog.set_level(logging.INFO)
         author = {"type": "Person", "id": _REQUESTER, _FOREIGN_KEY: "x"}
@@ -551,7 +559,7 @@ class TestAFetchedObjectsUnknownKeys:
         with pytest.raises(VultronValidationError, match="'Name'"):
             parse_fetched_object(misspelt, _FETCHED_ID, _HOST)
 
-    def test_a_body_nested_too_deeply_is_refused_as_invalid(self):
+    def test_a_body_nested_too_deeply_is_refused_as_invalid(self) -> None:
         """The partition's refusal reaches callers as a validation fault.
 
         The profile fetch catches only ``VultronValidationError``, so the
@@ -577,11 +585,13 @@ class TestParseFetchedObject:
     )
     def test_a_body_the_vocabulary_cannot_type_is_refused(
         self, body: dict[str, Any], match: str
-    ):
+    ) -> None:
         with pytest.raises(VultronValidationError, match=match):
             parse_fetched_object(body, "urn:uuid:x", _HOST)
 
-    def test_it_types_an_actor_profile_with_nothing_else_imported(self):
+    def test_it_types_an_actor_profile_with_nothing_else_imported(
+        self,
+    ) -> None:
         """The module loads the vocabulary it types by, whoever imports it.
 
         Run in a fresh interpreter: in this process other imports have

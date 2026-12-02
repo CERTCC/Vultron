@@ -478,7 +478,7 @@ class as_Read(as_TransitiveActivity):
     )
 
 
-def main():
+def main() -> None:
     print_activity_examples()
 
 

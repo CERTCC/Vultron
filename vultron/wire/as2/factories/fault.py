@@ -79,7 +79,7 @@ def refusal_notice_activity(
     reason: str,
     *,
     at: datetime,
-    **kwargs,
+    **kwargs: Any,
 ) -> as_Refuse:
     """Build the CASE_MANAGER's refusal notice: a ``Refuse`` of *refused*.
 

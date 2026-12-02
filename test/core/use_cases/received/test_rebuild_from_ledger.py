@@ -24,6 +24,7 @@ register whole, each termination's cause included (EMB-13-005), and it
 compares each ``EmbargoEvent`` the register names whole (#5122).
 """
 
+from collections.abc import Callable
 from datetime import UTC, datetime
 from typing import Any, cast
 
@@ -93,7 +94,7 @@ def _seed(net: LedgerNetwork) -> list[Any]:
 @pytest.mark.spec("CLP-07-013")
 @pytest.mark.spec("CM-23-016")
 @pytest.mark.spec("CLP-07-022")
-def test_a_negotiated_revision_rebuilds_from_the_ledger_alone():
+def test_a_negotiated_revision_rebuilds_from_the_ledger_alone() -> None:
     """Proposal, relayed Invites, rows, an answer, the activation and its
     carry-overs all reach an empty store from the ledger."""
     net, revision_id = _negotiated("cycle")
@@ -110,7 +111,7 @@ def test_a_negotiated_revision_rebuilds_from_the_ledger_alone():
 
 
 @pytest.mark.spec("CLP-07-013")
-def test_a_change_no_entry_records_is_caught():
+def test_a_change_no_entry_records_is_caught() -> None:
     """The check is not vacuous: a row written outside the ledger differs."""
     net = _tampered("unrecorded")
     net.bypass_ledger()
@@ -125,7 +126,9 @@ def test_a_change_no_entry_records_is_caught():
 
 
 @pytest.mark.spec("CM-23-016")
-def test_a_missing_entry_fails_the_rebuild(monkeypatch):
+def test_a_missing_entry_fails_the_rebuild(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """An entry the replica cannot apply is named, never passed over."""
     net, _ = _negotiated("gap")
     entries = ledger_entries(net.stores[MANAGER], net.case_id)
@@ -163,7 +166,9 @@ def _proposed_case(make_payload: Any) -> tuple[SqliteDataLayer, str]:
 
 @pytest.mark.spec("CLP-07-013")
 @pytest.mark.spec("VAM-05-016")
-def test_the_default_embargo_rebuilds_from_the_ledger_alone(make_payload):
+def test_the_default_embargo_rebuilds_from_the_ledger_alone(
+    make_payload: Callable[..., Any],
+) -> None:
     """#5122: the embargo a case's creation writes reaches a replica built
     from the ledger alone, start and end times included.
 
@@ -188,7 +193,9 @@ def test_the_default_embargo_rebuilds_from_the_ledger_alone(make_payload):
 @pytest.mark.spec("CLP-07-013")
 @pytest.mark.spec("VAM-05-016")
 @pytest.mark.spec("CLP-07-021")
-def test_the_default_embargo_follows_the_genesis_entry_in_full(make_payload):
+def test_the_default_embargo_follows_the_genesis_entry_in_full(
+    make_payload: Callable[..., Any],
+) -> None:
     """The CASE_MANAGER's own entry carries the embargo whole, right after
     the genesis entry, which names it by id (#5122)."""
     dl, case_id = _proposed_case(make_payload)
@@ -212,7 +219,9 @@ def test_the_default_embargo_follows_the_genesis_entry_in_full(make_payload):
 
 
 @pytest.mark.spec("CLP-07-013")
-def test_an_embargo_no_entry_carries_is_caught(make_payload):
+def test_an_embargo_no_entry_carries_is_caught(
+    make_payload: Callable[..., Any],
+) -> None:
     """The check is not vacuous: an embargo changed outside the ledger
     differs from the rebuild."""
     dl, case_id = _proposed_case(make_payload)
@@ -259,7 +268,9 @@ def _terminated(cause: dict[str, Any]) -> VulnerabilityCase:
     ],
     ids=["other", "end-time"],
 )
-def test_a_termination_difference_is_caught(replica):
+def test_a_termination_difference_is_caught(
+    replica: VulnerabilityCase,
+) -> None:
     """A replica must copy the cause the ``Remove`` carries (EMB-13-005),
     so a different cause is a difference."""
     manager = _terminated(
@@ -310,7 +321,7 @@ def _status(state: RM, **fields: Any) -> ParticipantStatus:
     ids=["id", "times", "rm-state"],
 )
 @pytest.mark.spec("CM-23-016")
-def test_a_status_is_compared_whole(replica):
+def test_a_status_is_compared_whole(replica: ParticipantStatus) -> None:
     """#4295: a replica copies each status, so its id and times compare too."""
     manager = _status(RM.VALID, id_=f"{_STATUS_CASE}/statuses/held")
 
@@ -320,7 +331,7 @@ def test_a_status_is_compared_whole(replica):
 
 
 @pytest.mark.spec("CLP-07-013")
-def test_a_case_status_no_entry_records_is_caught():
+def test_a_case_status_no_entry_records_is_caught() -> None:
     """A case status written outside the ledger differs from the rebuild."""
     net, _ = _negotiated("case-status")
     net.bypass_ledger()
@@ -338,7 +349,7 @@ def test_a_case_status_no_entry_records_is_caught():
         )
 
 
-def test_creation_records_stop_at_the_first_act():
+def test_creation_records_stop_at_the_first_act() -> None:
     """Only the leading creation entries seed the store; acts are replayed."""
     case = make(
         VulnerabilityCase,
@@ -385,7 +396,7 @@ def _tampered(case_suffix: str) -> LedgerNetwork:
     return net
 
 
-def test_the_scenario_check_fails_a_network_that_differs():
+def test_the_scenario_check_fails_a_network_that_differs() -> None:
     net = _tampered("check-fails")
 
     with pytest.raises(AssertionError, match="embargo_consents"):
@@ -393,21 +404,21 @@ def test_the_scenario_check_fails_a_network_that_differs():
     net.bypass_ledger()  # the test's own write; skip the autouse check
 
 
-def test_the_scenario_check_skips_a_bypassed_network():
+def test_the_scenario_check_skips_a_bypassed_network() -> None:
     net = _tampered("check-bypassed")
     net.bypass_ledger()
 
     rebuild_every_network([net])
 
 
-def test_the_scenario_check_skips_a_network_with_no_entries():
+def test_the_scenario_check_skips_a_network_with_no_entries() -> None:
     net = LedgerNetwork("https://example.org/cases/rebuild-no-entries")
 
     assert net.rebuild_seed is None
     rebuild_every_network([net])
 
 
-def test_the_scenario_check_refuses_entries_with_no_seed():
+def test_the_scenario_check_refuses_entries_with_no_seed() -> None:
     """A network that committed entries but captured no seed is not skipped."""
     net, _ = _negotiated("check-no-seed")
     net._seed = None
@@ -438,5 +449,7 @@ class _Report:
     [(_Report(True), True), (_Report(False), False), (None, False)],
     ids=["passed", "failed", "never-called"],
 )
-def test_the_scenario_check_runs_only_after_a_passing_call(report, checked):
+def test_the_scenario_check_runs_only_after_a_passing_call(
+    report: _Report | None, checked: bool
+) -> None:
     assert call_passed(cast(Any, _Item(report))) is checked

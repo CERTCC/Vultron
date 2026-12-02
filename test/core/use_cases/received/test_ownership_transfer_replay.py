@@ -123,7 +123,7 @@ def _owners(net: LedgerNetwork, store_of: str) -> dict[str, bool]:
 
 @pytest.mark.spec("CLP-07-013")
 @pytest.mark.spec("CM-21-007")
-def test_each_changed_object_follows_the_accept_as_its_own_entry():
+def test_each_changed_object_follows_the_accept_as_its_own_entry() -> None:
     """Old owner's record, new owner's record, then the case (AC-1)."""
     net = _transferred("https://example.org/cases/ot-replay-entries")
 
@@ -154,7 +154,9 @@ def test_each_changed_object_follows_the_accept_as_its_own_entry():
 @pytest.mark.spec("CM-23-016")
 @pytest.mark.spec("CM-21-001")
 @pytest.mark.parametrize("replica", [OWNER, BYSTANDER])
-def test_a_replica_holds_the_managers_owner_after_a_transfer(replica: str):
+def test_a_replica_holds_the_managers_owner_after_a_transfer(
+    replica: str,
+) -> None:
     """Roles and ``attributed_to`` equal the CASE_MANAGER's (AC-2)."""
     net = _transferred(f"https://example.org/cases/ot-replay-{replica[-1]}")
     assert _owners(net, replica) != _owners(net, MANAGER), (
@@ -172,7 +174,9 @@ def test_a_replica_holds_the_managers_owner_after_a_transfer(replica: str):
 
 @pytest.mark.spec("CM-23-016")
 @pytest.mark.parametrize("replica", [OWNER, BYSTANDER])
-def test_a_replica_copies_each_participant_record_it_is_sent(replica: str):
+def test_a_replica_copies_each_participant_record_it_is_sent(
+    replica: str,
+) -> None:
     """Every id and time in the copy is the CASE_MANAGER's (AC-3).
 
     A replica that minted an id, read a clock, or rebuilt the record by role

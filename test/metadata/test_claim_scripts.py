@@ -214,7 +214,7 @@ class TestClaimIssue:
     @pytest.mark.spec("PAD-04-005", "PAD-04-006")
     def test_github_creates_the_branch_and_the_issue_is_announced(
         self, box: Sandbox
-    ):
+    ) -> None:
         box.issue(TASK)
         result = box.run("claim-issue.sh", str(TASK), "task", "slug")
         assert result.returncode == 0, result.stderr
@@ -232,7 +232,7 @@ class TestClaimIssue:
 
     def test_a_branch_already_on_github_means_already_claimed(
         self, box: Sandbox
-    ):
+    ) -> None:
         box.issue(TASK)
         _git(
             "push",
@@ -249,7 +249,7 @@ class TestClaimIssue:
 
     def test_bundle_members_are_claimed_onto_the_first_members_branch(
         self, box: Sandbox
-    ):
+    ) -> None:
         box.issue(TASK)
         box.issue(OTHER)
         result = box.run("claim-issue.sh", str(TASK), "task", "s", str(OTHER))
@@ -262,7 +262,7 @@ class TestClaimIssue:
 
     def test_a_mid_bundle_failure_drops_the_branch_and_names_the_claimed(
         self, box: Sandbox
-    ):
+    ) -> None:
         box.issue(TASK)
         box.issue(OTHER)
         box.fail("issue edit", str(OTHER))
@@ -274,7 +274,7 @@ class TestClaimIssue:
 
     def test_a_failed_status_write_names_the_member_left_announced(
         self, box: Sandbox
-    ):
+    ) -> None:
         """Assign and comment ran before Status failed; the retry must know."""
         box.issue(TASK)
         box.fail("updateProjectV2ItemFieldValue")
@@ -286,21 +286,21 @@ class TestClaimIssue:
         assert "delete their claim comments" in result.stderr
         assert box.remote_branches() == []
 
-    def test_a_task_under_a_claimed_epic_is_held(self, box: Sandbox):
+    def test_a_task_under_a_claimed_epic_is_held(self, box: Sandbox) -> None:
         box.issue(TASK, epic_assignees=["me"])
         result = box.run("claim-issue.sh", str(TASK), "task", "slug")
         assert result.returncode == 3
         assert f"Epic #{EPIC}" in result.stderr
         assert box.remote_branches() == []
 
-    def test_the_epic_run_may_claim_its_own_task(self, box: Sandbox):
+    def test_the_epic_run_may_claim_its_own_task(self, box: Sandbox) -> None:
         box.issue(TASK, epic_assignees=["me"])
         result = box.run(
             "claim-issue.sh", "--epic-run", str(EPIC), str(TASK), "task", "s"
         )
         assert result.returncode == 0, result.stderr
 
-    def test_a_run_for_another_epic_is_still_held(self, box: Sandbox):
+    def test_a_run_for_another_epic_is_still_held(self, box: Sandbox) -> None:
         box.issue(TASK, epic_assignees=["me"])
         result = box.run(
             "claim-issue.sh", "--epic-run", "999", str(TASK), "task", "s"
@@ -308,7 +308,7 @@ class TestClaimIssue:
         assert result.returncode == 3
 
     @pytest.mark.spec("PAD-04-006", "PAD-04-007")
-    def test_planning_an_epic_does_not_assign_it(self, box: Sandbox):
+    def test_planning_an_epic_does_not_assign_it(self, box: Sandbox) -> None:
         """An Epic's assignee means an epic run (PAD-19-001), so a planning
         claim locks with the branch and comments, but never assigns."""
         box.issue(EPIC, "Epic")
@@ -320,7 +320,7 @@ class TestClaimIssue:
         assert not any("--add-assignee" in c for c in calls)
         assert not _status_set(calls)
 
-    def test_an_unreadable_hold_check_fails_closed(self, box: Sandbox):
+    def test_an_unreadable_hold_check_fails_closed(self, box: Sandbox) -> None:
         """epic-hold.sh must not read a broken reply as "free"."""
         box.issue(TASK)
         box.rules.insert(
@@ -333,7 +333,9 @@ class TestClaimIssue:
         assert box.remote_branches() == []
 
     @pytest.mark.spec("PAD-19-006", "PAD-19-009")
-    def test_a_bug_under_a_claimed_epic_is_not_held(self, box: Sandbox):
+    def test_a_bug_under_a_claimed_epic_is_not_held(
+        self, box: Sandbox
+    ) -> None:
         box.issue(BUG, "Bug", epic_assignees=["me"])
         result = box.run("claim-issue.sh", str(BUG), "bug", "slug")
         assert result.returncode == 0, result.stderr
@@ -341,7 +343,9 @@ class TestClaimIssue:
 
 @pytest.mark.spec("PAD-19-001", "PAD-19-004")
 class TestEpicClaim:
-    def _epic(self, box: Sandbox, assignees: list[str], state="OPEN") -> None:
+    def _epic(
+        self, box: Sandbox, assignees: list[str], state: str = "OPEN"
+    ) -> None:
         box.issue(EPIC, "Epic")
         box.rules.insert(
             0,
@@ -357,7 +361,9 @@ class TestEpicClaim:
         )
 
     @pytest.mark.spec("PAD-19-007")
-    def test_claim_assigns_and_comments_without_a_status(self, box: Sandbox):
+    def test_claim_assigns_and_comments_without_a_status(
+        self, box: Sandbox
+    ) -> None:
         self._epic(box, [])
         result = box.run("claim-epic.sh", str(EPIC))
         assert result.returncode == 0, result.stderr
@@ -368,14 +374,14 @@ class TestEpicClaim:
         assert box.remote_branches() == []
 
     @pytest.mark.spec("PAD-19-008")
-    def test_an_assigned_epic_is_refused(self, box: Sandbox):
+    def test_an_assigned_epic_is_refused(self, box: Sandbox) -> None:
         self._epic(box, ["someone"])
         result = box.run("claim-epic.sh", str(EPIC))
         assert result.returncode == 1
         assert "already claimed" in result.stderr
         assert not any("issue edit" in c for c in box.calls())
 
-    def test_a_non_epic_is_refused(self, box: Sandbox):
+    def test_a_non_epic_is_refused(self, box: Sandbox) -> None:
         box.issue(TASK)
         box.rules.insert(
             0,
@@ -388,14 +394,14 @@ class TestEpicClaim:
         assert result.returncode == 1
         assert "not an Epic" in result.stderr
 
-    def test_a_closed_epic_is_refused(self, box: Sandbox):
+    def test_a_closed_epic_is_refused(self, box: Sandbox) -> None:
         self._epic(box, [], state="CLOSED")
         assert box.run("claim-epic.sh", str(EPIC)).returncode == 1
 
     @pytest.mark.parametrize("assignees", [["me"], []])
     def test_release_unassigns_and_posts_the_summary(
         self, box: Sandbox, assignees: list[str]
-    ):
+    ) -> None:
         box.rules.append(
             {
                 "match": ["issue view", str(EPIC), "--json assignees"],
@@ -432,25 +438,27 @@ class TestWorkEpicTasksSkill:
     """The epic run calls the claim scripts at the step its spec names."""
 
     @pytest.mark.spec("PAD-19-001")
-    def test_the_epic_is_claimed_at_approval_before_execute(self):
+    def test_the_epic_is_claimed_at_approval_before_execute(self) -> None:
         steps = _skill_steps()
         assert "claim-epic.sh" in steps["3"]
         assert "before any build starts" in steps["3"]
         assert "claim-epic.sh" not in steps["4"]
 
     @pytest.mark.spec("PAD-19-010")
-    def test_every_build_names_the_epic_run(self):
+    def test_every_build_names_the_epic_run(self) -> None:
         assert "build <N> --epic-run <EPIC>" in _skill_steps()["4"]
 
     @pytest.mark.spec("PAD-19-004")
-    def test_the_epic_is_released_first_on_every_stop(self):
+    def test_the_epic_is_released_first_on_every_stop(self) -> None:
         report = _skill_steps()["6"]
         assert "release-epic.sh" in report
         assert "**every** stop" in report
         assert report.index("release-epic.sh") < report.index("List completed")
 
     @pytest.mark.spec("PAD-19-011")
-    def test_a_planned_bug_taken_elsewhere_is_dropped_and_reported(self):
+    def test_a_planned_bug_taken_elsewhere_is_dropped_and_reported(
+        self,
+    ) -> None:
         steps = _skill_steps()
         assert "taken elsewhere" in steps["4"]
         assert "taken elsewhere" in steps["6"]

@@ -149,7 +149,7 @@ def _assert_note_reaches(
 
 @pytest.mark.spec("RSH-06-004", "RSH-06-005", "SYNC-02-003", "CLP-10-001")
 @pytest.mark.spec("RSH-06-007")
-def test_rm_gap_note_reaches_the_declaring_participants_replica():
+def test_rm_gap_note_reaches_the_declaring_participants_replica() -> None:
     """Join(VulnerabilityCase) from RECEIVED, an accepted non-adjacent RM jump: the
     clarification note replicates."""
     net = LedgerNetwork(
@@ -173,7 +173,9 @@ def test_rm_gap_note_reaches_the_declaring_participants_replica():
 
 @pytest.mark.spec("RSH-06-004", "CLP-10-022", "SYNC-02-003")
 @pytest.mark.spec("RSH-06-007")
-def test_rm_regression_note_reaches_the_declaring_participants_replica():
+def test_rm_regression_note_reaches_the_declaring_participants_replica() -> (
+    None
+):
     """A wholly refused RM regression: the note still replicates, the
     declaration does not (CLP-10-022)."""
     net = LedgerNetwork(
@@ -199,8 +201,8 @@ def test_rm_regression_note_reaches_the_declaring_participants_replica():
 
 @pytest.mark.spec("CSB-18-002", "SYNC-02-003", "CLP-10-001")
 def test_cs_diagnostic_note_reaches_the_declaring_participants_replica(
-    monkeypatch,
-):
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """P declared under an active embargo a failed teardown keeps: the
     CSB-18 note replicates to the participant that declared it.
 
@@ -224,7 +226,7 @@ def test_cs_diagnostic_note_reaches_the_declaring_participants_replica(
 
 
 @pytest.mark.spec("CM-16-016", "CM-16-017", "SYNC-02-003", "CLP-10-001")
-def test_reinforcing_suggestion_note_reaches_the_case_owners_replica():
+def test_reinforcing_suggestion_note_reaches_the_case_owners_replica() -> None:
     """A second recommendation of an actor already offered to the owner:
     the reinforcing-suggestion note replicates to the Case Owner."""
     net = LedgerNetwork(

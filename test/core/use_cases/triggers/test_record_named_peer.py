@@ -88,7 +88,9 @@ def _record(dl: SqliteDataLayer, factory: object) -> None:
 
 
 @pytest.mark.spec("AKM-05-002")
-def test_real_backend_has_its_ports_when_record_named_peer_ticks_it(dl):
+def test_real_backend_has_its_ports_when_record_named_peer_ticks_it(
+    dl: SqliteDataLayer,
+) -> None:
     seen: list[tuple[object, str | None]] = []
 
     _record(dl, _directory_backend(seen))
@@ -111,7 +113,7 @@ def _counting_backend(calls: list[str]) -> type[CallOutBackend]:
 
 
 @pytest.mark.spec("BT-18-039")
-def test_known_peer_is_not_resolved_again(dl):
+def test_known_peer_is_not_resolved_again(dl: SqliteDataLayer) -> None:
     held = make(
         CoreActor, id_=PEER, name="Held Peer", published=None, updated=None
     )
@@ -127,7 +129,9 @@ def test_known_peer_is_not_resolved_again(dl):
 
 
 @pytest.mark.spec("BT-18-039")
-def test_unknown_peer_is_resolved_before_it_is_recorded(dl):
+def test_unknown_peer_is_resolved_before_it_is_recorded(
+    dl: SqliteDataLayer,
+) -> None:
     assert dl.read(PEER) is None
     calls: list[str] = []
 
@@ -137,7 +141,9 @@ def test_unknown_peer_is_resolved_before_it_is_recorded(dl):
     assert isinstance(dl.read(PEER), CoreActor)
 
 
-def test_raising_backend_degrades_to_minimal_peer(dl, caplog):
+def test_raising_backend_degrades_to_minimal_peer(
+    dl: SqliteDataLayer, caplog: pytest.LogCaptureFixture
+) -> None:
     class _Broken(CallOutBackend):
         def answer(self) -> CallOutAnswer:
             raise AttributeError("directory client not configured")
@@ -157,7 +163,9 @@ def test_raising_backend_degrades_to_minimal_peer(dl, caplog):
 
 
 @pytest.mark.spec("BT-18-011")
-def test_running_backend_logs_internal_error_then_warning(dl, caplog):
+def test_running_backend_logs_internal_error_then_warning(
+    dl: SqliteDataLayer, caplog: pytest.LogCaptureFixture
+) -> None:
     class _Running(CallOutBackend):
         def update(self) -> Status:
             return Status.RUNNING
@@ -224,7 +232,7 @@ def _is_minimal(stored: object) -> bool:
 
 
 @pytest.mark.spec("AKM-05-002")
-def test_a_resolved_record_of_the_peer_is_stored(dl):
+def test_a_resolved_record_of_the_peer_is_stored(dl: SqliteDataLayer) -> None:
     profile = _peer_profile()
     port = _Port(profile)
 
@@ -238,7 +246,7 @@ def test_a_resolved_record_of_the_peer_is_stored(dl):
 
 
 @pytest.mark.spec("AKM-05-002")
-def test_a_static_adapter_profile_is_stored(dl):
+def test_a_static_adapter_profile_is_stored(dl: SqliteDataLayer) -> None:
     _record_through(dl, StaticActorResolutionAdapter([_peer_profile()]))
 
     stored = dl.read(PEER)
@@ -247,7 +255,9 @@ def test_a_static_adapter_profile_is_stored(dl):
 
 
 @pytest.mark.spec("AKM-05-001")
-def test_a_static_adapter_with_no_profile_records_the_minimal_peer(dl, caplog):
+def test_a_static_adapter_with_no_profile_records_the_minimal_peer(
+    dl: SqliteDataLayer, caplog: pytest.LogCaptureFixture
+) -> None:
     other = _peer_profile(f"{PEER}-other")
 
     with caplog.at_level(logging.WARNING):
@@ -258,7 +268,9 @@ def test_a_static_adapter_with_no_profile_records_the_minimal_peer(dl, caplog):
 
 
 @pytest.mark.spec("AKM-02-006")
-def test_a_record_of_another_actor_is_never_stored_as_the_peer(dl, caplog):
+def test_a_record_of_another_actor_is_never_stored_as_the_peer(
+    dl: SqliteDataLayer, caplog: pytest.LogCaptureFixture
+) -> None:
     impostor = _peer_profile(f"{PEER}-impostor")
 
     with caplog.at_level(logging.INFO):
@@ -270,7 +282,9 @@ def test_a_record_of_another_actor_is_never_stored_as_the_peer(dl, caplog):
 
 
 @pytest.mark.spec("AKM-05-001")
-def test_a_source_that_cannot_be_asked_records_the_minimal_peer(dl, caplog):
+def test_a_source_that_cannot_be_asked_records_the_minimal_peer(
+    dl: SqliteDataLayer, caplog: pytest.LogCaptureFixture
+) -> None:
     port = _Port(error=VultronActorProfileFetchError("peer unreachable"))
 
     with caplog.at_level(logging.WARNING):
@@ -288,8 +302,8 @@ def test_a_source_that_cannot_be_asked_records_the_minimal_peer(dl, caplog):
 @pytest.mark.spec("AKM-05-001")
 @pytest.mark.spec("AKM-02-006")
 def test_the_deterministic_default_records_the_minimal_peer_quietly(
-    dl, caplog
-):
+    dl: SqliteDataLayer, caplog: pytest.LogCaptureFixture
+) -> None:
     with caplog.at_level(logging.WARNING):
         _record_named_peer(dl, PEER, "peer_id", ACTING)
 
@@ -298,7 +312,9 @@ def test_the_deterministic_default_records_the_minimal_peer_quietly(
 
 
 @pytest.mark.spec("BTND-03-021")
-def test_a_record_left_by_an_earlier_run_is_never_kept(dl):
+def test_a_record_left_by_an_earlier_run_is_never_kept(
+    dl: SqliteDataLayer,
+) -> None:
     """A *yes* with no record keeps the minimal peer, not a stale one."""
     stale = py_trees.blackboard.Client(name="stale-writer")
     stale.register_key(RESOLVED_ACTOR_KEY, py_trees.common.Access.WRITE)
@@ -322,7 +338,7 @@ def _live(fetcher: object, budget: float = 5.0) -> HttpActorResolutionAdapter:
 
 
 @pytest.mark.spec("AKM-05-002")
-def test_a_live_adapter_profile_is_stored(dl):
+def test_a_live_adapter_profile_is_stored(dl: SqliteDataLayer) -> None:
     fetch = HttpActorProfileFetchAdapter(BodyFetcher.serving(_peer_profile()))
 
     _record_through(dl, _live(fetch))
@@ -334,14 +350,18 @@ def test_a_live_adapter_profile_is_stored(dl):
 
 @pytest.mark.spec("AKM-05-001")
 @pytest.mark.spec("BT-18-015")
-def test_a_slow_live_peer_is_an_error_answer_not_an_overrun(dl, caplog):
+def test_a_slow_live_peer_is_an_error_answer_not_an_overrun(
+    dl: SqliteDataLayer, caplog: pytest.LogCaptureFixture
+) -> None:
     """The adapter gives up inside the seam's budget, so the seam sees the
     adapter's *error*, naming the fetch, not a budget overrun (BT-18-027);
     the peer is recorded by its URI."""
     release = threading.Event()
 
     class _Blocking:
-        async def fetch_profile(self, actor_id, requester_id):
+        async def fetch_profile(
+            self, actor_id, requester_id
+        ) -> VultronOrganization:
             while not release.is_set():
                 await asyncio.sleep(0.01)
             return _peer_profile(actor_id)
@@ -362,7 +382,9 @@ def test_a_slow_live_peer_is_an_error_answer_not_an_overrun(dl, caplog):
     )
 
 
-def test_a_port_that_raises_otherwise_records_the_minimal_peer(dl, caplog):
+def test_a_port_that_raises_otherwise_records_the_minimal_peer(
+    dl: SqliteDataLayer, caplog: pytest.LogCaptureFixture
+) -> None:
     """A raise that is not a fetch error is an adapter fault: the bridge
     logs it at ERROR, and the peer is still recorded by its URI."""
     port = _Port(error=RuntimeError("adapter bug"))
@@ -377,7 +399,9 @@ def test_a_port_that_raises_otherwise_records_the_minimal_peer(dl, caplog):
 
 
 @pytest.mark.spec("BTND-03-021")
-def test_a_wrong_typed_resolved_actor_fails_the_whole_run(dl):
+def test_a_wrong_typed_resolved_actor_fails_the_whole_run(
+    dl: SqliteDataLayer,
+) -> None:
     kept: dict[str, CoreActor] = {}
     bundle = ActorResolutionCallOutBundle(
         resolve_actor_factory=_counting_backend([])  # type: ignore[arg-type]

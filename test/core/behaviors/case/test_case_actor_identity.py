@@ -15,6 +15,8 @@
 
 """The CaseActor identity is the container's, and carries no case in its URI (#1872)."""
 
+from collections.abc import Iterator
+
 import pytest
 from _pytest.monkeypatch import MonkeyPatch
 
@@ -27,7 +29,7 @@ _BASE = "http://case-actor.test/api/v2"
 
 
 @pytest.fixture
-def configured_base():
+def configured_base() -> Iterator[str]:
     """Configure ``case_actor_service_url`` for the duration of a test."""
     from vultron.config.app import reload_config
 
@@ -46,11 +48,15 @@ def configured_base():
 @pytest.mark.spec("BT-10-002")
 @pytest.mark.spec("BT-10-008")
 class TestCaseActorIdentity:
-    def test_identity_is_the_container_not_the_case(self, configured_base):
+    def test_identity_is_the_container_not_the_case(
+        self, configured_base: str
+    ) -> None:
         """One identity per container — no per-case slug (#1872 AC-1)."""
         assert case_actor_identity() == f"{_BASE}/actors/{CASE_ACTOR_SEGMENT}"
 
-    def test_identity_does_not_vary_with_the_case(self, configured_base):
+    def test_identity_does_not_vary_with_the_case(
+        self, configured_base: str
+    ) -> None:
         """Two different reports resolve to the same CaseActor.
 
         This is the whole point: an actor participates in many cases, and which
@@ -60,21 +66,21 @@ class TestCaseActorIdentity:
         """
         assert case_actor_identity() == case_actor_identity()
 
-    def test_explicit_base_overrides_config(self):
+    def test_explicit_base_overrides_config(self) -> None:
         other = "https://other.example/api/v2"
         assert case_actor_identity(other) == f"{other}/actors/case-actor"
 
-    def test_an_identity_passed_in_is_returned_unchanged(self):
+    def test_an_identity_passed_in_is_returned_unchanged(self) -> None:
         """Idempotent, so a caller holding the identity need not special-case."""
         identity = f"{_BASE}/actors/{CASE_ACTOR_SEGMENT}"
         assert case_actor_identity(identity) == identity
 
-    def test_trailing_slashes_do_not_produce_a_double_slash(self):
+    def test_trailing_slashes_do_not_produce_a_double_slash(self) -> None:
         assert case_actor_identity(_BASE + "///") == (
             f"{_BASE}/actors/{CASE_ACTOR_SEGMENT}"
         )
 
-    def test_unconfigured_returns_none_rather_than_guessing(self):
+    def test_unconfigured_returns_none_rather_than_guessing(self) -> None:
         """``None`` is the honest answer; a default would be unresolvable.
 
         Substituting a placeholder base would reintroduce exactly the failure
@@ -94,7 +100,7 @@ class TestCaseActorIdentity:
 
 
 @pytest.mark.spec("CM-02-013")
-def test_this_module_exposes_no_shape_predicate():
+def test_this_module_exposes_no_shape_predicate() -> None:
     """ADR-0088: the identity's *shape* is not a protocol signal.
 
     ``is_case_actor_identity`` used to live here and answer "is this id really a

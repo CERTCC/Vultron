@@ -18,15 +18,17 @@ The inbox answers an accepted delivery with a 202 that carries no body
 """
 
 import logging
+from collections.abc import Callable
 
 import httpx2 as httpx
 import pytest
+from fastapi.responses import Response
 
 from vultron.demo.utils import DataLayerClient, client as utils
 
 
-def _answer(status_code: int, content: bytes):
-    def _request(method, url, **_kwargs):
+def _answer(status_code: int, content: bytes) -> Callable[..., Response]:
+    def _request(method, url, **_kwargs: object) -> Response:
         return httpx.Response(
             status_code, content=content, request=httpx.Request(method, url)
         )
@@ -35,7 +37,9 @@ def _answer(status_code: int, content: bytes):
 
 
 @pytest.mark.spec("IE-08-001")
-def test_an_empty_202_returns_no_data_and_logs_no_error(monkeypatch, caplog):
+def test_an_empty_202_returns_no_data_and_logs_no_error(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
     monkeypatch.setattr(utils.httpx, "request", _answer(202, b""))
     client = DataLayerClient(base_url="http://node.example")
     with caplog.at_level(logging.DEBUG, logger=utils.logger.name):
@@ -44,7 +48,9 @@ def test_an_empty_202_returns_no_data_and_logs_no_error(monkeypatch, caplog):
     assert [r for r in caplog.records if r.levelno >= logging.ERROR] == []
 
 
-def test_a_body_that_is_not_json_is_still_reported(monkeypatch, caplog):
+def test_a_body_that_is_not_json_is_still_reported(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
     monkeypatch.setattr(utils.httpx, "request", _answer(200, b"<html>"))
     client = DataLayerClient(base_url="http://node.example")
     with caplog.at_level(logging.ERROR, logger=utils.logger.name):

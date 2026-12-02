@@ -14,7 +14,8 @@ from __future__ import annotations
 
 import json
 import subprocess
-from typing import NoReturn
+from subprocess import CompletedProcess
+from typing import Any, NoReturn
 
 import pytest
 import yaml
@@ -52,7 +53,9 @@ _ISSUE_REF: TypeAdapter[str] = TypeAdapter(IssueRefStr)
 
 @pytest.mark.spec_corpus
 @pytest.mark.spec("MS-10-006")
-def test_live_corpus_has_no_per_item_verification_failure(real_registry):
+def test_live_corpus_has_no_per_item_verification_failure(
+    real_registry: SpecRegistry,
+) -> None:
     problems = verification_problems(real_registry, VERIFICATION_DEBT_OWNERS)
     assert problems == [], (
         "Each MUST-tier requirement needs a verification: field or a "
@@ -61,7 +64,7 @@ def test_live_corpus_has_no_per_item_verification_failure(real_registry):
     )
 
 
-def test_owner_table_entries_are_non_empty_issue_references():
+def test_owner_table_entries_are_non_empty_issue_references() -> None:
     """Validated with the same type the schema uses for a marker."""
     for kind, owners in VERIFICATION_DEBT_OWNERS.items():
         assert owners, f"kind={kind.value}: delete an empty entry (MS-10-007)"
@@ -74,7 +77,12 @@ def test_owner_table_entries_are_non_empty_issue_references():
 # ---------------------------------------------------------------------------
 
 
-def _registry(items) -> SpecRegistry:
+def _registry(
+    items: list[Any]
+    | list[tuple[str, str, str, dict[Any, Any]]]
+    | list[tuple[str, str, str, dict[str, str]]]
+    | list[tuple[str, str, str, Any]],
+) -> SpecRegistry:
     """A registry of ``(id, priority, kind, extra)`` items in one group."""
     return SpecRegistry(files=[SpecFile.model_validate(spec_file_data(items))])
 
@@ -95,7 +103,7 @@ _CLEAN_ITEMS = [
 
 
 @pytest.mark.spec("MS-10-006")
-def test_clean_fixture_has_no_problems():
+def test_clean_fixture_has_no_problems() -> None:
     assert verification_problems(_registry(_CLEAN_ITEMS), _OWNERS) == []
 
 
@@ -103,7 +111,7 @@ def test_clean_fixture_has_no_problems():
 @pytest.mark.spec("MS-10-006")
 @pytest.mark.spec("MS-10-022")
 @pytest.mark.parametrize("priority", ["MUST", "MUST_NOT"])
-def test_must_tier_with_neither_field_fails(priority):
+def test_must_tier_with_neither_field_fails(priority: str) -> None:
     problems = verification_problems(
         _registry([("TST-01-001", priority, "protocol", {})]), _OWNERS
     )
@@ -113,7 +121,7 @@ def test_must_tier_with_neither_field_fails(priority):
 
 
 @pytest.mark.spec("MS-10-022")
-def test_must_tier_with_both_fields_fails_as_stale():
+def test_must_tier_with_both_fields_fails_as_stale() -> None:
     """A sibling PR verified it; the marker is now a lie."""
     items = [
         (
@@ -131,7 +139,7 @@ def test_must_tier_with_both_fields_fails_as_stale():
 
 @pytest.mark.spec("MS-10-022")
 @pytest.mark.parametrize("priority", ["SHOULD", "SHOULD_NOT", "MAY"])
-def test_marker_below_the_must_tier_fails(priority):
+def test_marker_below_the_must_tier_fails(priority: str) -> None:
     items = [("TST-01-001", priority, "protocol", {"verification_debt": "#1"})]
     problems = verification_problems(_registry(items), _OWNERS)
     assert len(problems) == 1
@@ -139,7 +147,7 @@ def test_marker_below_the_must_tier_fails(priority):
 
 
 @pytest.mark.spec("MS-10-008")
-def test_relabel_that_keeps_the_old_kinds_marker_fails():
+def test_relabel_that_keeps_the_old_kinds_marker_fails() -> None:
     """TST-01-001 moved from protocol to process but still names #1."""
     items = [("TST-01-001", "MUST", "process", {"verification_debt": "#1"})]
     problems = verification_problems(_registry(items), _OWNERS)
@@ -151,7 +159,7 @@ def test_relabel_that_keeps_the_old_kinds_marker_fails():
 
 @pytest.mark.spec("MS-10-026")
 @pytest.mark.parametrize("priority", ["MUST", "MUST_NOT"])
-def test_marker_on_a_kind_with_no_owner_entry_fails(priority):
+def test_marker_on_a_kind_with_no_owner_entry_fails(priority: str) -> None:
     items = [
         ("TST-01-001", priority, "architecture", {"verification_debt": "#1"})
     ]
@@ -162,7 +170,7 @@ def test_marker_on_a_kind_with_no_owner_entry_fails(priority):
 
 
 @pytest.mark.spec("MS-10-026")
-def test_verified_items_of_a_finished_kind_pass():
+def test_verified_items_of_a_finished_kind_pass() -> None:
     items = [
         ("TST-01-001", "MUST", "architecture", {"verification": "A test."}),
         (
@@ -175,7 +183,7 @@ def test_verified_items_of_a_finished_kind_pass():
     assert verification_problems(_registry(items), _OWNERS) == []
 
 
-def test_every_problem_on_one_item_is_reported():
+def test_every_problem_on_one_item_is_reported() -> None:
     """A stale marker that also names the wrong owner reports both (EH-07-001)."""
     items = [
         (
@@ -194,7 +202,7 @@ def test_every_problem_on_one_item_is_reported():
 # ---------------------------------------------------------------------------
 
 
-def _statement(**extra) -> StatementSpec:
+def _statement(**extra: Any) -> StatementSpec:
     return StatementSpec.model_validate(
         {
             "id": "TST-01-001",
@@ -208,12 +216,12 @@ def _statement(**extra) -> StatementSpec:
 
 
 @pytest.mark.parametrize("bad", ["12", "#", "#0", "#01", "#12, #13", "GH-12"])
-def test_marker_must_be_one_issue_reference(bad):
+def test_marker_must_be_one_issue_reference(bad: str) -> None:
     with pytest.raises(ValidationError):
         _statement(verification_debt=bad)
 
 
-def test_unquoted_marker_is_a_yaml_comment_and_fails_the_item():
+def test_unquoted_marker_is_a_yaml_comment_and_fails_the_item() -> None:
     """``verification_debt: #12`` loads as null, so the item reads as having
     neither field — loud, not silently accepted."""
     loaded = yaml.safe_load("verification_debt: #12\n")
@@ -224,7 +232,7 @@ def test_unquoted_marker_is_a_yaml_comment_and_fails_the_item():
     assert "MS-10-003" in verification_problems(registry, _OWNERS)[0]
 
 
-def test_marker_is_separate_from_tracking_issue():
+def test_marker_is_separate_from_tracking_issue() -> None:
     spec = _statement(verification_debt="#12", tracking_issue="#99")
     assert (spec.verification_debt, spec.tracking_issue) == ("#12", "#99")
 
@@ -235,7 +243,7 @@ def test_marker_is_separate_from_tracking_issue():
 
 
 @pytest.mark.spec("MS-10-005")
-def test_debt_by_kind_groups_markers_and_tallies_owners():
+def test_debt_by_kind_groups_markers_and_tallies_owners() -> None:
     items = [
         *_CLEAN_ITEMS,
         ("TST-01-007", "MUST", "process", {"verification_debt": "#2"}),
@@ -252,7 +260,7 @@ def test_debt_by_kind_groups_markers_and_tallies_owners():
 
 
 @pytest.mark.spec("MS-10-005")
-def test_summary_names_every_owner_including_those_at_zero():
+def test_summary_names_every_owner_including_those_at_zero() -> None:
     _, lines = check_verification_coverage(_registry(_CLEAN_ITEMS), _OWNERS)
     process = next(ln for ln in lines if "kind=process" in ln)
     assert "1 MUST-tier requirement(s)" in process
@@ -261,7 +269,7 @@ def test_summary_names_every_owner_including_those_at_zero():
 
 
 @pytest.mark.spec("MS-10-020")
-def test_listing_is_opt_in_and_names_each_marker():
+def test_listing_is_opt_in_and_names_each_marker() -> None:
     registry = _registry(_CLEAN_ITEMS)
     _, default = check_verification_coverage(registry, _OWNERS)
     _, listed = check_verification_coverage(
@@ -273,7 +281,7 @@ def test_listing_is_opt_in_and_names_each_marker():
 
 
 @pytest.mark.spec("MS-10-019")
-def test_summary_does_not_depend_on_any_committed_count():
+def test_summary_does_not_depend_on_any_committed_count() -> None:
     """Verifying one item lowers the printed number with no other edit."""
     registry = _registry(_CLEAN_ITEMS)
     _, before = check_verification_coverage(registry, _OWNERS)
@@ -286,7 +294,7 @@ def test_summary_does_not_depend_on_any_committed_count():
 
 
 @pytest.mark.spec("MS-10-025")
-def test_owner_no_marker_names_is_reported_not_failed():
+def test_owner_no_marker_names_is_reported_not_failed() -> None:
     """#2 owns process but no marker names it: a warning, never an error, so
     two PRs finishing one owner's backlog cannot turn main red merged."""
     errors, lines = check_verification_coverage(
@@ -299,7 +307,7 @@ def test_owner_no_marker_names_is_reported_not_failed():
     assert "MS-10-007" in warnings[0]
 
 
-def test_idle_owners_lists_every_unnamed_owner_in_issue_order():
+def test_idle_owners_lists_every_unnamed_owner_in_issue_order() -> None:
     reports = debt_by_kind(_registry(_CLEAN_ITEMS))
     owners = {SpecKind.PROJECT: frozenset({"#10", "#9"})}
     lines = idle_owners(reports, owners)
@@ -308,7 +316,7 @@ def test_idle_owners_lists_every_unnamed_owner_in_issue_order():
     assert "owner #10;" in lines[1]
 
 
-def test_issue_number_reads_the_reference():
+def test_issue_number_reads_the_reference() -> None:
     assert issue_number("#3612") == 3612
 
 
@@ -317,7 +325,7 @@ def test_issue_number_reads_the_reference():
 # ---------------------------------------------------------------------------
 
 
-def test_debt_owner_refs_covers_markers_and_table_entries():
+def test_debt_owner_refs_covers_markers_and_table_entries() -> None:
     items = [("TST-01-001", "MUST", "process", {"verification_debt": "#7"})]
     assert debt_owner_refs(_registry(items), _OWNERS) == {
         "#1",
@@ -328,7 +336,7 @@ def test_debt_owner_refs_covers_markers_and_table_entries():
 
 
 @pytest.mark.spec("MS-10-024")
-def test_closed_owner_fails_and_open_owner_passes():
+def test_closed_owner_fails_and_open_owner_passes() -> None:
     states = {"#1": "OPEN", "#2": "CLOSED", "#10": "OPEN"}
     errors = closed_debt_owners(states, states.__getitem__)
     assert errors == [
@@ -349,7 +357,7 @@ def test_closed_owner_fails_and_open_owner_passes():
         TypeError("list indices must be integers"),
     ],
 )
-def test_lookup_failure_is_an_error_not_a_pass(exc):
+def test_lookup_failure_is_an_error_not_a_pass(exc: Exception) -> None:
     def broken(ref: str) -> str:
         raise exc
 
@@ -358,7 +366,9 @@ def test_lookup_failure_is_an_error_not_a_pass(exc):
     assert errors[0].startswith("verification_debt owner #4: could not read")
 
 
-def test_closed_debt_owners_defaults_to_the_gh_lookup(monkeypatch):
+def test_closed_debt_owners_defaults_to_the_gh_lookup(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     monkeypatch.setattr(
         verification_module, "gh_issue_state", lambda ref: "CLOSED"
     )
@@ -371,14 +381,14 @@ def test_closed_debt_owners_defaults_to_the_gh_lookup(monkeypatch):
 
 
 @pytest.mark.spec("MS-10-023")
-def test_pr_closing_an_owner_that_markers_still_name_fails():
+def test_pr_closing_an_owner_that_markers_still_name_fails() -> None:
     errors = closing_pr_problems(_registry(_CLEAN_ITEMS), _OWNERS, {"#1"})
     assert len(errors) == 1
     assert errors[0].startswith("this PR closes #1, but 2 requirement(s)")
 
 
 @pytest.mark.spec("MS-10-007")
-def test_pr_closing_an_idle_owner_must_also_remove_it_from_the_table():
+def test_pr_closing_an_idle_owner_must_also_remove_it_from_the_table() -> None:
     """#2 owns process but no marker names it: closing it is fine only once
     the table entry goes in the same PR."""
     errors = closing_pr_problems(_registry(_CLEAN_ITEMS), _OWNERS, {"#2"})
@@ -390,7 +400,7 @@ def test_pr_closing_an_idle_owner_must_also_remove_it_from_the_table():
     assert closing_pr_problems(_registry(_CLEAN_ITEMS), finished, {"#2"}) == []
 
 
-def test_pr_closing_unrelated_issues_passes():
+def test_pr_closing_unrelated_issues_passes() -> None:
     registry = _registry(_CLEAN_ITEMS)
     assert closing_pr_problems(registry, _OWNERS, {"#99", "#100"}) == []
     assert closing_pr_problems(registry, _OWNERS, set()) == []
@@ -401,7 +411,9 @@ def test_pr_closing_unrelated_issues_passes():
     "exc",
     [FileNotFoundError("gh"), subprocess.CalledProcessError(1, ["gh"])],
 )
-def test_closing_pr_lookup_failure_is_an_error(exc):
+def test_closing_pr_lookup_failure_is_an_error(
+    exc: FileNotFoundError | subprocess.CalledProcessError,
+) -> None:
     def broken(pr: int) -> set[str]:
         raise exc
 
@@ -410,7 +422,9 @@ def test_closing_pr_lookup_failure_is_an_error(exc):
     assert errors[0].startswith("could not read the issues PR #42 closes")
 
 
-def test_check_closing_pr_defaults_to_the_gh_lookup(monkeypatch):
+def test_check_closing_pr_defaults_to_the_gh_lookup(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     monkeypatch.setattr(
         verification_module, "gh_pr_closing_issues", lambda pr: {"#1"}
     )
@@ -418,10 +432,12 @@ def test_check_closing_pr_defaults_to_the_gh_lookup(monkeypatch):
     assert "this PR closes #1" in errors[0]
 
 
-def test_gh_pr_closing_issues_reads_closing_references(monkeypatch):
+def test_gh_pr_closing_issues_reads_closing_references(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     calls: list[list[str]] = []
 
-    def fake_run(argv, **kwargs):
+    def fake_run(argv, **kwargs: object) -> CompletedProcess[str]:
         calls.append(argv)
         payload = {
             "url": "https://github.com/O/R/pull/42",
@@ -441,7 +457,9 @@ def test_gh_pr_closing_issues_reads_closing_references(monkeypatch):
     ]
 
 
-def test_gh_pr_closing_issues_ignores_other_repositories(monkeypatch):
+def test_gh_pr_closing_issues_ignores_other_repositories(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """`Fixes Other/Repo#2575` must not read as closing local owner #2575."""
     payload = {
         "url": "https://github.com/O/R/pull/42",
@@ -451,7 +469,7 @@ def test_gh_pr_closing_issues_ignores_other_repositories(monkeypatch):
         ],
     }
 
-    def fake_run(argv, **kwargs):
+    def fake_run(argv, **kwargs: object) -> CompletedProcess[str]:
         return subprocess.CompletedProcess(
             argv, 0, stdout=json.dumps(payload), stderr=""
         )
@@ -460,7 +478,7 @@ def test_gh_pr_closing_issues_ignores_other_repositories(monkeypatch):
     assert gh_pr_closing_issues(42) == {"#9"}
 
 
-def test_lookup_failure_names_gh_stderr():
+def test_lookup_failure_names_gh_stderr() -> None:
     exc = subprocess.CalledProcessError(
         1, ["gh"], stderr="HTTP 403: Resource not accessible by integration\n"
     )

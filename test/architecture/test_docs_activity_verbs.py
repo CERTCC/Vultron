@@ -328,7 +328,7 @@ def _asserted_pairings(text: str) -> list[tuple[str, str]]:
     return pairings
 
 
-def test_class_and_pattern_verbs_agree():
+def test_class_and_pattern_verbs_agree() -> None:
     """Where a name is both a class and a pattern, both must name the same verb.
 
     A disagreement means one of the two declarations is wrong, and this ratchet
@@ -349,7 +349,7 @@ def test_class_and_pattern_verbs_agree():
     )
 
 
-def test_class_verb_map_covers_every_activity_class():
+def test_class_verb_map_covers_every_activity_class() -> None:
     """Every activity class declaration must land in the map.
 
     ``_CLASS_DECL`` matches an ``(as_X)`` base, last, on one physical line,
@@ -379,7 +379,7 @@ def test_class_verb_map_covers_every_activity_class():
     )
 
 
-def test_docs_assert_pairings_that_exist_to_check():
+def test_docs_assert_pairings_that_exist_to_check() -> None:
     """The docs scan must find pairings, or a passing run proves nothing."""
     verbs = _authoritative_verbs()
     checked = sum(
@@ -405,7 +405,7 @@ def _labelled_nodes() -> list[tuple[str, str, str]]:
     return found
 
 
-def test_mermaid_labels_are_the_canonical_as2_form():
+def test_mermaid_labels_are_the_canonical_as2_form() -> None:
     """A labelled activity node must render that activity's real AS2 wire form.
 
     Since ISSUE-3456 the activity guides name activities by wire form rather than
@@ -473,7 +473,7 @@ def test_mermaid_labels_are_the_canonical_as2_form():
     )
 
 
-def test_labelled_node_scan_finds_targets():
+def test_labelled_node_scan_finds_targets() -> None:
     """The label scan must keep finding every node, or a passing run proves less.
 
     If a future edit changes the node spelling, ``_MERMAID_LABELLED`` stops
@@ -498,7 +498,7 @@ def test_labelled_node_scan_finds_targets():
     )
 
 
-def test_inline_wire_forms_in_guides_are_registered():
+def test_inline_wire_forms_in_guides_are_registered() -> None:
     """A wire form stated in guide prose must be one a pattern actually produces.
 
     The mermaid label check above only sees pages that draw a diagram. Seven of
@@ -548,7 +548,7 @@ def test_inline_wire_forms_in_guides_are_registered():
     )
 
 
-def test_mermaid_as_subgraphs_are_not_nested():
+def test_mermaid_as_subgraphs_are_not_nested() -> None:
     """No ``as:Verb`` subgraph may contain a nested subgraph.
 
     ``_MERMAID_SUBGRAPH`` closes on the first ``end``, which for a nested block
@@ -572,7 +572,7 @@ def test_mermaid_as_subgraphs_are_not_nested():
     )
 
 
-def test_docs_declare_only_known_activities():
+def test_docs_declare_only_known_activities() -> None:
     """A name declared inside an ``as:Verb`` subgraph must be a real activity.
 
     Declaring ``CreateStatus`` under ``subgraph as:Create`` asserts that an
@@ -601,7 +601,7 @@ def test_docs_declare_only_known_activities():
     )
 
 
-def test_docs_activity_verbs_match_wire_classes():
+def test_docs_activity_verbs_match_wire_classes() -> None:
     """Every AS2 verb docs attribute to an activity must match its wire class.
 
     Source: ISSUE-3402, prompted by ISSUE-3395.

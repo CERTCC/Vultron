@@ -64,7 +64,7 @@ class ValidateRMTransitionNode(DataLayerConditionWithPorts):
         participant_id: str,
         status_id: str = "",
         name: str | None = None,
-    ):
+    ) -> None:
         super().__init__(name=name or self.__class__.__name__)
         self.participant_id = participant_id
         self.status_id = status_id

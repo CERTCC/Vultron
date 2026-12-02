@@ -21,6 +21,7 @@ After the CASE_MANAGER's own RM.CLOSED entry none of that may happen: it is
 ``REFUSED``, nothing is recorded and nothing is sent (CM-23-013, CM-23-046).
 """
 
+from collections.abc import Callable
 from typing import Any
 
 import pytest
@@ -104,8 +105,13 @@ def _ledger(dl: SqliteDataLayer) -> list[object]:
 )
 @pytest.mark.spec("CM-23-046")
 def test_a_late_embargo_activity_is_refused_before_any_write(
-    use_case, malformed, make_payload
-):
+    use_case: type[
+        AcceptInviteToEmbargoOnCaseReceivedUseCase
+        | InviteToEmbargoOnCaseReceivedUseCase
+    ],
+    malformed: bool,
+    make_payload: Callable[..., Any],
+) -> None:
     dl, _actor, _case, embargo = make_embargo_case_with_actor(
         _CASE, _SENDER, case_manager_actor_id=_MANAGER
     )

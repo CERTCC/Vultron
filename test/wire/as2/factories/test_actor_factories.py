@@ -49,7 +49,7 @@ def sample_actor() -> as_Person:
 
 
 @pytest.fixture
-def sample_recommendation(sample_actor) -> as_Offer:
+def sample_recommendation(sample_actor: as_Person) -> as_Offer:
     """RecommendActorActivity — used for Accept/Reject tests."""
     return recommend_actor_activity(
         recommended=sample_actor,
@@ -66,21 +66,21 @@ def sample_recommendation(sample_actor) -> as_Offer:
 
 @pytest.mark.spec("AF-01-002")
 @pytest.mark.spec("VAM-04-001")
-def test_recommend_actor_returns_offer(sample_actor):
+def test_recommend_actor_returns_offer(sample_actor: as_Person) -> None:
     result = recommend_actor_activity(
         recommended=sample_actor, actor=_ACTOR_URI, at=authored_at()
     )
     assert isinstance(result, as_Offer)
 
 
-def test_recommend_actor_object_is_actor(sample_actor):
+def test_recommend_actor_object_is_actor(sample_actor: as_Person) -> None:
     result = recommend_actor_activity(
         recommended=sample_actor, actor=_ACTOR_URI, at=authored_at()
     )
     assert result.object_ == sample_actor
 
 
-def test_recommend_actor_target_is_set(sample_actor):
+def test_recommend_actor_target_is_set(sample_actor: as_Person) -> None:
     result = recommend_actor_activity(
         recommended=sample_actor,
         target=_CASE_URI,
@@ -91,7 +91,7 @@ def test_recommend_actor_target_is_set(sample_actor):
 
 
 @pytest.mark.spec("AF-04-001")
-def test_recommend_actor_invalid_raises():
+def test_recommend_actor_invalid_raises() -> None:
     with pytest.raises(VultronActivityConstructionError) as exc_info:
         recommend_actor_activity(
             recommended="not-an-actor",
@@ -107,7 +107,9 @@ def test_recommend_actor_invalid_raises():
 
 @pytest.mark.spec("AF-01-002")
 @pytest.mark.spec("VAM-04-002")
-def test_accept_actor_recommendation_returns_accept(sample_recommendation):
+def test_accept_actor_recommendation_returns_accept(
+    sample_recommendation: as_Offer,
+) -> None:
     result = accept_actor_recommendation_activity(
         offer=sample_recommendation, actor=_ACTOR_URI, at=authored_at()
     )
@@ -115,15 +117,17 @@ def test_accept_actor_recommendation_returns_accept(sample_recommendation):
 
 
 def test_accept_actor_recommendation_object_is_recommendation(
-    sample_recommendation,
-):
+    sample_recommendation: as_Offer,
+) -> None:
     result = accept_actor_recommendation_activity(
         offer=sample_recommendation, actor=_ACTOR_URI, at=authored_at()
     )
     assert result.object_ == sample_recommendation
 
 
-def test_accept_actor_recommendation_target_is_set(sample_recommendation):
+def test_accept_actor_recommendation_target_is_set(
+    sample_recommendation: as_Offer,
+) -> None:
     result = accept_actor_recommendation_activity(
         offer=sample_recommendation,
         target=_CASE_URI,
@@ -134,7 +138,9 @@ def test_accept_actor_recommendation_target_is_set(sample_recommendation):
 
 
 @pytest.mark.spec("AF-04-001")
-def test_accept_actor_recommendation_plain_offer_raises(sample_actor):
+def test_accept_actor_recommendation_plain_offer_raises(
+    sample_actor: as_Person,
+) -> None:
     """A plain as_Offer (not from recommend_actor_activity) must fail."""
     plain_offer = make(as_Offer, actor=_ACTOR_URI, object_=sample_actor)
     with pytest.raises(VultronActivityConstructionError) as exc_info:
@@ -151,7 +157,9 @@ def test_accept_actor_recommendation_plain_offer_raises(sample_actor):
 
 @pytest.mark.spec("AF-01-002")
 @pytest.mark.spec("VAM-04-003")
-def test_reject_actor_recommendation_returns_reject(sample_recommendation):
+def test_reject_actor_recommendation_returns_reject(
+    sample_recommendation: as_Offer,
+) -> None:
     result = reject_actor_recommendation_activity(
         offer=sample_recommendation, actor=_ACTOR_URI, at=authored_at()
     )
@@ -159,15 +167,17 @@ def test_reject_actor_recommendation_returns_reject(sample_recommendation):
 
 
 def test_reject_actor_recommendation_object_is_recommendation(
-    sample_recommendation,
-):
+    sample_recommendation: as_Offer,
+) -> None:
     result = reject_actor_recommendation_activity(
         offer=sample_recommendation, actor=_ACTOR_URI, at=authored_at()
     )
     assert result.object_ == sample_recommendation
 
 
-def test_reject_actor_recommendation_target_is_set(sample_recommendation):
+def test_reject_actor_recommendation_target_is_set(
+    sample_recommendation: as_Offer,
+) -> None:
     result = reject_actor_recommendation_activity(
         offer=sample_recommendation,
         target=_CASE_URI,
@@ -178,7 +188,9 @@ def test_reject_actor_recommendation_target_is_set(sample_recommendation):
 
 
 @pytest.mark.spec("AF-04-001")
-def test_reject_actor_recommendation_plain_offer_raises(sample_actor):
+def test_reject_actor_recommendation_plain_offer_raises(
+    sample_actor: as_Person,
+) -> None:
     plain_offer = make(as_Offer, actor=_ACTOR_URI, object_=sample_actor)
     with pytest.raises(VultronActivityConstructionError) as exc_info:
         reject_actor_recommendation_activity(
@@ -193,7 +205,7 @@ def test_reject_actor_recommendation_plain_offer_raises(sample_actor):
 
 
 @pytest.mark.spec("AF-04-002")
-def test_all_actor_factories_importable_from_package():
+def test_all_actor_factories_importable_from_package() -> None:
     from vultron.wire.as2.factories import (  # noqa: F401
         accept_actor_recommendation_activity,
         recommend_actor_activity,

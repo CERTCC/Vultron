@@ -23,6 +23,7 @@ import ast
 import itertools
 from datetime import UTC, datetime
 from pathlib import Path
+from types import ModuleType
 
 import pytest
 from pydantic import ValidationError
@@ -136,7 +137,7 @@ def _unprojectable(
 
 
 @pytest.mark.spec("CEH-05-001")
-def test_one_sequence_per_vendor_in_log_order():
+def test_one_sequence_per_vendor_in_log_order() -> None:
     history, projected = _projected(_two_vendor_ledger())
     assert [s.participant for s in projected.sequences] == [VENDOR, VENDOR_2]
     for sequence in projected.sequences:
@@ -149,7 +150,7 @@ def test_one_sequence_per_vendor_in_log_order():
 
 
 @pytest.mark.spec("CEH-05-001")
-def test_sequences_are_ordered_by_vendor_awareness_not_first_event():
+def test_sequences_are_ordered_by_vendor_awareness_not_first_event() -> None:
     """The vendor seated first becomes aware second."""
     ledger = Ledger()
     ledger.standard_genesis()
@@ -167,7 +168,9 @@ def test_sequences_are_ordered_by_vendor_awareness_not_first_event():
 @pytest.mark.spec("CEH-05-001")
 @pytest.mark.spec("CEH-05-007")
 @pytest.mark.spec("CEH-06-006")
-def test_a_deployer_without_the_vendor_role_is_unprojectable_with_a_reason():
+def test_a_deployer_without_the_vendor_role_is_unprojectable_with_a_reason() -> (
+    None
+):
     history, projected = _projected(_vendorless_deployer_ledger())
     assert projected.for_participant(DEPLOYER) is None
     unprojectable = _unprojectable(projected, DEPLOYER)
@@ -181,7 +184,7 @@ def test_a_deployer_without_the_vendor_role_is_unprojectable_with_a_reason():
 
 
 @pytest.mark.spec("CEH-05-007")
-def test_every_participant_with_no_sequence_is_reported_once():
+def test_every_participant_with_no_sequence_is_reported_once() -> None:
     _, projected = _projected(_vendorless_deployer_ledger())
     reported = [u.participant for u in projected.unprojectable]
     assert reported == [CM, OWNER, REPORTER, DEPLOYER]
@@ -193,7 +196,7 @@ def test_every_participant_with_no_sequence_is_reported_once():
 
 
 @pytest.mark.spec("CEH-05-002")
-def test_a_sequence_holds_only_case_state_events():
+def test_a_sequence_holds_only_case_state_events() -> None:
     history, projected = _projected(_vendorless_deployer_ledger())
     assert any(not isinstance(e.kind, CSEvent) for e in history.events)
     for sequence in projected.sequences:
@@ -204,7 +207,7 @@ def test_a_sequence_holds_only_case_state_events():
 
 
 @pytest.mark.spec("CEH-05-003")
-def test_a_sequence_combines_the_vendors_own_events_with_the_cases():
+def test_a_sequence_combines_the_vendors_own_events_with_the_cases() -> None:
     _, projected = _projected(_two_vendor_ledger())
     deploying = projected.for_participant(VENDOR)
     assert deploying is not None
@@ -261,7 +264,9 @@ _R, _MOVED, _IMPLIED = (
 
 @pytest.mark.spec("CEH-05-009")
 @pytest.mark.spec("CEH-05-004")
-def test_awareness_recorded_after_publication_is_placed_at_public_awareness():
+def test_awareness_recorded_after_publication_is_placed_at_public_awareness() -> (
+    None
+):
     history, projected = _projected(_late_vendor_ledger())
     recorded = [e for e in history.events if isinstance(e.kind, CSEvent)]
     assert [e.kind for e in recorded] == [CSEvent.P, CSEvent.X, CSEvent.V]
@@ -282,7 +287,7 @@ def test_awareness_recorded_after_publication_is_placed_at_public_awareness():
 
 
 @pytest.mark.spec("CEH-05-009")
-def test_awareness_right_after_publication_is_not_marked_placed():
+def test_awareness_right_after_publication_is_not_marked_placed() -> None:
     ledger = Ledger()
     ledger.standard_genesis()
     publish(ledger, "Pxa")
@@ -314,7 +319,9 @@ def _exploit_first_ledger() -> Ledger:
 
 
 @pytest.mark.spec("CEH-05-009")
-def test_public_awareness_recorded_after_publication_is_placed_at_the_exploit():
+def test_public_awareness_recorded_after_publication_is_placed_at_the_exploit() -> (
+    None
+):
     history, projected = _projected(_exploit_first_ledger())
     recorded = [e for e in history.events if isinstance(e.kind, CSEvent)]
     assert [e.kind for e in recorded] == [CSEvent.X, CSEvent.V, CSEvent.P]
@@ -342,7 +349,9 @@ def test_public_awareness_recorded_after_publication_is_placed_at_the_exploit():
     ],
     ids=["XAPV", "XAVP"],
 )
-def test_both_placements_compose(steps, expected, placements):
+def test_both_placements_compose(
+    steps: list[str], expected: str, placements: list[Placement]
+) -> None:
     ledger = Ledger()
     ledger.standard_genesis()
     seat_vendor(ledger, VENDOR, "vf")
@@ -387,7 +396,7 @@ def _deployed_before_ready_ledger() -> Ledger:
 
 @pytest.mark.spec("CEH-05-004")
 @pytest.mark.spec("CEH-05-007")
-def test_a_compound_that_does_not_replay_is_refused_with_its_reason():
+def test_a_compound_that_does_not_replay_is_refused_with_its_reason() -> None:
     violations = participant_transition_violations(
         current_rm=RM.START,
         current_vf=None,
@@ -412,11 +421,13 @@ def test_a_compound_that_does_not_replay_is_refused_with_its_reason():
     )
 
 
-def test_a_projection_bug_raises_rather_than_reads_as_a_refusal(monkeypatch):
+def test_a_projection_bug_raises_rather_than_reads_as_a_refusal(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """Only the sequence model's refusal is reported unprojectable: a
     ``ValidationError`` from building the members is a bug, so it raises."""
 
-    def broken(events, participant):
+    def broken(events, participant) -> None:
         CaseEvent.model_validate({})
 
     monkeypatch.setattr(sequences_project, "_take_forced_ways_out", broken)
@@ -440,7 +451,7 @@ def _attacks_before_public_awareness_ledger() -> Ledger:
 
 
 @pytest.mark.spec("CEH-05-009")
-def test_an_exploit_with_no_public_awareness_recorded_implies_it():
+def test_an_exploit_with_no_public_awareness_recorded_implies_it() -> None:
     history, projected = _projected(_attacks_before_public_awareness_ledger())
     recorded = [e for e in history.events if isinstance(e.kind, CSEvent)]
     assert [e.kind for e in recorded] == [CSEvent.V, CSEvent.X, CSEvent.A]
@@ -464,7 +475,7 @@ def test_an_exploit_with_no_public_awareness_recorded_implies_it():
 
 
 @pytest.mark.spec("CEH-05-009")
-def test_an_exploit_recorded_last_implies_nothing():
+def test_an_exploit_recorded_last_implies_nothing() -> None:
     """Nothing has come after ``X`` yet, so the prefix is incomplete, not
     wrong (CEH-05-005)."""
     ledger = Ledger()
@@ -525,7 +536,7 @@ def _history_of(order: tuple[CSEvent, ...]) -> CaseEventHistory:
 
 @pytest.mark.spec("CEH-05-009")
 @pytest.mark.spec("CEH-05-004")
-def test_every_recorded_order_projects_a_valid_prefix():
+def test_every_recorded_order_projects_a_valid_prefix() -> None:
     """Over every order one vendor's and the case's events can be recorded
     in, taking each transient state's forced event leaves nothing
     unprojectable."""
@@ -553,7 +564,7 @@ def test_every_recorded_order_projects_a_valid_prefix():
 
 
 @pytest.mark.spec("CEH-05-005")
-def test_a_sequence_missing_trailing_events_is_an_incomplete_prefix():
+def test_a_sequence_missing_trailing_events_is_an_incomplete_prefix() -> None:
     _, projected = _projected(_two_vendor_ledger())
     for sequence in projected.sequences:
         assert CSEvent.X not in sequence.kinds
@@ -567,7 +578,7 @@ def test_a_sequence_missing_trailing_events_is_an_incomplete_prefix():
 
 
 @pytest.mark.spec("CEH-05-006")
-def test_two_vendors_expose_two_sequences_and_no_case_wide_one():
+def test_two_vendors_expose_two_sequences_and_no_case_wide_one() -> None:
     _, projected = _projected(_two_vendor_ledger())
     assert len(projected.sequences) == 2
     assert set(CaseStateSequences.model_fields) == {
@@ -580,7 +591,7 @@ def test_two_vendors_expose_two_sequences_and_no_case_wide_one():
         assert own == {sequence.participant}
 
 
-def _imported_modules(module) -> set[str]:
+def _imported_modules(module: ModuleType) -> set[str]:
     tree = ast.parse(Path(module.__file__).read_text(encoding="utf-8"))
     found: set[str] = set()
     for node in ast.walk(tree):
@@ -598,7 +609,7 @@ def _imported_modules(module) -> set[str]:
     [sequences_package, sequences_model, sequences_project],
     ids=lambda m: m.__name__,
 )
-def test_the_layer_imports_no_scoring_entry_point(module):
+def test_the_layer_imports_no_scoring_entry_point(module: ModuleType) -> None:
     imported = _imported_modules(module)
     for scoring in (
         "vultron.core.case_states",
@@ -624,7 +635,7 @@ _SCORING_PACKAGES = (
 
 
 @pytest.mark.spec("CEH-05-008")
-def test_importing_the_layer_loads_no_scoring_entry_point():
+def test_importing_the_layer_loads_no_scoring_entry_point() -> None:
     """Indirect imports count too, so ask a fresh interpreter."""
     assert loaded_under(["vultron.measure.sequences"], _SCORING_PACKAGES) == []
 
@@ -634,7 +645,11 @@ def test_importing_the_layer_loads_no_scoring_entry_point():
     "model",
     [CaseStateSequence, CaseStateSequences, UnprojectableParticipant],
 )
-def test_no_projected_model_exposes_a_score(model):
+def test_no_projected_model_exposes_a_score(
+    model: type[
+        CaseStateSequence | CaseStateSequences | UnprojectableParticipant
+    ],
+) -> None:
     public = {name for name in dir(model) if not name.startswith("_")}
     assert not any("score" in name.lower() for name in public)
     assert not any("score" in name.lower() for name in model.model_fields)
@@ -648,7 +663,7 @@ def test_no_projected_model_exposes_a_score(model):
 @pytest.mark.spec("CEH-06-002")
 @pytest.mark.spec("CEH-05-004")
 @pytest.mark.parametrize("path", _RECORDINGS, ids=lambda p: p.parent.name)
-def test_every_sequence_from_a_recording_is_a_valid_prefix(path):
+def test_every_sequence_from_a_recording_is_a_valid_prefix(path: Path) -> None:
     (history,) = read_case_event_histories([path]).histories.values()
     projected = case_state_sequences(history)
     aware = {e.participant for e in history.of_kind(CSEvent.V)}
@@ -662,5 +677,5 @@ def test_every_sequence_from_a_recording_is_a_valid_prefix(path):
     )
 
 
-def test_the_corpus_is_not_empty():
+def test_the_corpus_is_not_empty() -> None:
     assert len(_RECORDINGS) >= 2

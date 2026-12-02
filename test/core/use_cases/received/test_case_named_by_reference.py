@@ -181,7 +181,7 @@ def _entry_snapshot(
 @pytest.mark.spec("AKM-03-004")
 @pytest.mark.spec("CLP-07-011")
 @pytest.mark.parametrize("act", sorted(_ACTS))
-def test_the_ledgered_act_carries_only_the_case_reference(act):
+def test_the_ledgered_act_carries_only_the_case_reference(act: str) -> None:
     """The CASE_MANAGER commits the act, and its entry names the case.
 
     A replica applying the entry gains no record from it: the entry carries
@@ -207,8 +207,8 @@ def test_the_ledgered_act_carries_only_the_case_reference(act):
 @pytest.mark.parametrize("case_id", [CASE_ID, UNHELD_CASE_ID])
 @pytest.mark.parametrize("act", sorted(_ACTS))
 def test_the_ingress_edge_keeps_the_reference_as_a_reference(
-    act, case_id, caplog
-):
+    act: str, case_id: str, caplog: pytest.LogCaptureFixture
+) -> None:
     """Staging and rehydration leave the reference as it arrived.
 
     Staging does not stage it as a case row, and rehydration does not cast
@@ -234,7 +234,7 @@ def test_the_ingress_edge_keeps_the_reference_as_a_reference(
 
 @pytest.mark.spec("AKM-03-005")
 @pytest.mark.parametrize("act", sorted(_ACTS))
-def test_a_carried_full_case_is_read_for_its_id_alone(act):
+def test_a_carried_full_case_is_read_for_its_id_alone(act: str) -> None:
     """A full case another sender still carries is not refused.
 
     The CASE_MANAGER reads only its id: the case keeps its own name, the
@@ -258,7 +258,7 @@ def test_a_carried_full_case_is_read_for_its_id_alone(act):
 
 @pytest.mark.spec("AKM-03-006")
 @pytest.mark.parametrize("act", sorted(_ACTS))
-def test_an_act_naming_a_case_the_manager_lacks_is_refused(act):
+def test_an_act_naming_a_case_the_manager_lacks_is_refused(act: str) -> None:
     """The act carries no case to act on, so an unheld case is refused,
     and the reason names the activity and the case (AKM-03-006)."""
     build, _, _ = _ACTS[act]

@@ -39,13 +39,13 @@ _WAIT_SECONDS = 5.0
 
 
 @pytest.fixture
-def no_hosted_actors(monkeypatch):
+def no_hosted_actors(monkeypatch: pytest.MonkeyPatch) -> None:
     """A timer round, if one ran, would read no store."""
     monkeypatch.setattr(actor_hosts, "hosted_actor_ids", lambda *_node: [])
 
 
 @pytest.fixture
-def disposals(monkeypatch) -> list[str]:
+def disposals(monkeypatch: pytest.MonkeyPatch) -> list[str]:
     """Record the store disposals instead of performing them."""
     calls: list[str] = []
     monkeypatch.setattr(
@@ -60,7 +60,7 @@ def disposals(monkeypatch) -> list[str]:
 
 
 @pytest.fixture
-def root_disposal(request) -> object:
+def root_disposal(request: pytest.FixtureRequest) -> object:
     """The root conftest's registered ``_dispose_actor_stores_between_tests``.
 
     Driven through the fixture pytest actually runs, so a test fails if the
@@ -71,7 +71,7 @@ def root_disposal(request) -> object:
     return fixture_def.func
 
 
-def _run_teardown(fixture_func) -> None:
+def _run_teardown(fixture_func: object) -> None:
     """Run a yield fixture's teardown, as pytest does after a test."""
     steps = fixture_func()
     next(steps)
@@ -105,7 +105,9 @@ def _timer_on_a_loop_thread() -> Iterator[holds.SenderSequenceHoldTimer]:
         loop.close()
 
 
-def test_a_started_timer_runs_until_it_is_finished(no_hosted_actors):
+def test_a_started_timer_runs_until_it_is_finished(
+    no_hosted_actors: None,
+) -> None:
     async def _body() -> tuple[bool, bool]:
         timer = holds.start_sender_sequence_hold_timer(None)
         while_running = timer in holds.running_sender_sequence_hold_timers()
@@ -120,8 +122,8 @@ def test_a_started_timer_runs_until_it_is_finished(no_hosted_actors):
 
 
 def test_disposal_stops_a_leaked_timer_then_disposes_then_fails_by_name(
-    no_hosted_actors, disposals, root_disposal
-):
+    no_hosted_actors: None, disposals: list[str], root_disposal: object
+) -> None:
     with _timer_on_a_loop_thread() as timer:
         with pytest.raises(HoldTimerLeakedError, match="hold timer"):
             _run_teardown(root_disposal)
@@ -133,16 +135,16 @@ def test_disposal_stops_a_leaked_timer_then_disposes_then_fails_by_name(
 
 
 def test_disposal_with_no_timer_running_disposes_and_passes(
-    disposals, root_disposal
-):
+    disposals: list[str], root_disposal: object
+) -> None:
     _run_teardown(root_disposal)
 
     assert disposals == ["stores", "claimants"]
 
 
 def test_a_timer_whose_loop_stopped_leaves_the_stores_open(
-    no_hosted_actors, disposals, root_disposal
-):
+    no_hosted_actors: None, disposals: list[str], root_disposal: object
+) -> None:
     loop = asyncio.new_event_loop()
 
     async def _start() -> holds.SenderSequenceHoldTimer:
@@ -158,7 +160,9 @@ def test_a_timer_whose_loop_stopped_leaves_the_stores_open(
         loop.close()
 
 
-def test_stopping_a_timer_from_its_own_loop_is_refused(no_hosted_actors):
+def test_stopping_a_timer_from_its_own_loop_is_refused(
+    no_hosted_actors: None,
+) -> None:
     async def _body() -> None:
         timer = holds.start_sender_sequence_hold_timer(None)
         try:
@@ -170,7 +174,7 @@ def test_stopping_a_timer_from_its_own_loop_is_refused(no_hosted_actors):
     asyncio.run(_body())
 
 
-def test_a_round_that_outlives_the_stop_timeout_fails_by_name():
+def test_a_round_that_outlives_the_stop_timeout_fails_by_name() -> None:
     """A round still reading after the timeout is reported, not waited out."""
     loop = asyncio.new_event_loop()
     thread = threading.Thread(target=loop.run_forever, daemon=True)
@@ -203,8 +207,8 @@ def test_a_round_that_outlives_the_stop_timeout_fails_by_name():
 
 @pytest.mark.spec("SYNC-21-011")
 def test_the_production_lifespan_stops_its_hold_timer_at_shutdown(
-    no_hosted_actors,
-):
+    no_hosted_actors: None,
+) -> None:
     from vultron.adapters.driving.fastapi.app import app_v2
 
     with TestClient(app_v2):

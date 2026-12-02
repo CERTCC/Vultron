@@ -151,8 +151,8 @@ def _snapshot(dl: SqliteDataLayer) -> tuple[dict[str, Any], list[str]]:
     "use_case", list(_ACTIVITIES), ids=[uc.__name__ for uc in _ACTIVITIES]
 )
 def test_an_unaddressed_copy_is_refused_before_any_write(
-    use_case, make_payload
-):
+    use_case, make_payload: Callable[..., Any]
+) -> None:
     dl, _actor, _case, embargo = make_embargo_case_with_actor(
         _CASE,
         _SENDER,

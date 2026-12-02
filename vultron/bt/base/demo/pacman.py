@@ -33,6 +33,7 @@ from vultron.bt.base.factory import (
     invert,
     sequence_node,
 )
+from vultron.bt.base.node_status import NodeStatus
 from vultron.bt.common import show_graph
 
 logger = logging.getLogger(__name__)
@@ -195,7 +196,7 @@ MaybeEatPills = sequence_node(
 )
 
 
-def do_tick(bot, ticks):
+def do_tick(bot: BehaviorTree, ticks: int) -> NodeStatus | None:
     bb = bot.bb
 
     logger.info("=== Tick %s ===", ticks)
@@ -223,7 +224,7 @@ def do_tick(bot, ticks):
     return bot.status
 
 
-def main(args):
+def main(args) -> None:
     logger = logging.getLogger()
     logger.setLevel(logging.DEBUG)
     handler = logging.StreamHandler()

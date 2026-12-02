@@ -27,13 +27,16 @@ lifespan now shares ``_make_lifespan`` with ``app_v2``, so the two cannot
 drift apart again.
 """
 
+import pytest
 from fastapi.testclient import TestClient
 
 from vultron.adapters.driving.fastapi.main import app
 from vultron.adapters.driving.fastapi.outbox_monitor import OutboxMonitor
 
 
-def test_root_lifespan_starts_the_outbox_monitor_and_stops_it_on_shutdown():
+def test_root_lifespan_starts_the_outbox_monitor_and_stops_it_on_shutdown() -> (
+    None
+):
     with TestClient(app):
         monitor = getattr(app.state, "outbox_monitor", None)
         assert isinstance(monitor, OutboxMonitor), (
@@ -47,8 +50,8 @@ def test_root_lifespan_starts_the_outbox_monitor_and_stops_it_on_shutdown():
 
 
 def test_production_lifespan_restores_dispatcher_and_emitter_slots(
-    monkeypatch,
-):
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """Shutdown puts back the dispatcher and emitter that startup replaced.
 
     Startup installs a process-wide inbox dispatcher and default emitter. Left

@@ -20,6 +20,7 @@ Tests for D5-7-TRIGNOTIFY-1: verify that trigger use cases populate the
 Spec: specs/outbox.yaml OX-03-001; specs/case-management.yaml CM-06.
 """
 
+from collections.abc import Iterator
 from datetime import UTC, datetime
 from typing import Any
 
@@ -50,6 +51,7 @@ from vultron.core.models.dimensions import (
     RmDimension,
 )
 from vultron.core.models.offer_record import VultronOfferRecord
+from vultron.core.models.protocols import PersistableModel
 from vultron.core.models.report_case_link import VultronReportCaseLink
 from vultron.core.models.use_case_result import (
     ActivityResult,
@@ -113,7 +115,7 @@ FUTURE_END_DATETIME = datetime(2099, 12, 1, 0, 0, 0, tzinfo=UTC)
 # ---------------------------------------------------------------------------
 
 
-def _make_actor_dl(actor_name: str):
+def _make_actor_dl(actor_name: str) -> tuple[as_Service, SqliteDataLayer]:
     """Create an as_Service actor and a matching per-actor SqliteDataLayer."""
     actor = make(as_Service, name=actor_name)
     actor_id = actor.id_
@@ -229,7 +231,9 @@ def _make_two_actor_case(
     return case
 
 
-def _new_outbox_activity(vendor, vendor_dl, result: TriggerResult):
+def _new_outbox_activity(
+    vendor: as_Service, vendor_dl: SqliteDataLayer, result: TriggerResult
+) -> tuple[None, None] | tuple[Any, PersistableModel | None]:
     """Return the first new activity added to vendor's outbox during execute()."""
     activity_id = None
     if isinstance(result, ActivityResult) and result.activity:
@@ -242,7 +246,7 @@ def _new_outbox_activity(vendor, vendor_dl, result: TriggerResult):
     return activity_id, obj
 
 
-def _to_field(activity_obj) -> list[str] | None:
+def _to_field(activity_obj: PersistableModel | None) -> list[str] | None:
     """Return the ``to`` field of an activity as a list of strings."""
     if activity_obj is None:
         return None
@@ -273,7 +277,7 @@ class TestCaseTriggerToField:
     """SvcEngageCaseUseCase and SvcDeferCaseUseCase populate ``to``."""
 
     @pytest.fixture(autouse=True)
-    def setup(self):
+    def setup(self) -> Iterator[None]:
         self.vendor, self.dl = _make_actor_dl("Vendor Co")
         self.finder = make(as_Service, name="Finder Co")
         self.case_actor = make(as_Service, name="Case Actor")
@@ -290,7 +294,7 @@ class TestCaseTriggerToField:
         self.dl.close()
         reset_datalayer(self.vendor.id_)
 
-    def test_engage_case_to_field_addresses_case_actor_only(self):
+    def test_engage_case_to_field_addresses_case_actor_only(self) -> None:
         """SvcEngageCaseUseCase queues activity addressed only to Case Actor
         (PCR-08-001)."""
         request = EngageCaseTriggerRequest(
@@ -319,7 +323,7 @@ class TestCaseTriggerToField:
         assert self.finder.id_ not in recipients
         assert self.vendor.id_ not in recipients
 
-    def test_defer_case_to_field_addresses_case_actor_only(self):
+    def test_defer_case_to_field_addresses_case_actor_only(self) -> None:
         """SvcDeferCaseUseCase queues activity addressed only to Case Actor
         (PCR-08-001)."""
         request = DeferCaseTriggerRequest(
@@ -348,7 +352,9 @@ class TestCaseTriggerToField:
         assert self.finder.id_ not in recipients
         assert self.vendor.id_ not in recipients
 
-    def test_add_participant_status_to_field_addresses_case_actor_only(self):
+    def test_add_participant_status_to_field_addresses_case_actor_only(
+        self,
+    ) -> None:
         """SvcAddParticipantStatusUseCase queues activity to only Case Actor."""
         request = AddParticipantStatusTriggerRequest(
             actor_id=self.vendor.id_,
@@ -377,7 +383,7 @@ class TestCaseTriggerToField:
         assert self.finder.id_ not in recipients
         assert self.vendor.id_ not in recipients
 
-    def test_engage_case_raises_when_no_case_manager(self):
+    def test_engage_case_raises_when_no_case_manager(self) -> None:
         """SvcEngageCaseUseCase raises VultronValidationError when no CASE_MANAGER."""
         case_solo = make(
             VulnerabilityCase, attributed_to=CASE_OWNER_ID, name="Solo Case"
@@ -414,7 +420,7 @@ class TestEmbargoTriggerToField:
     """All embargo trigger use cases address only the Case Actor (PCR-08-001)."""
 
     @pytest.fixture(autouse=True)
-    def setup(self):
+    def setup(self) -> Iterator[None]:
         self.vendor, self.dl = _make_actor_dl("Vendor Co")
         self.finder = make(as_Service, name="Finder Co")
         self.case_actor = make(as_Service, name="Case Actor")
@@ -431,7 +437,7 @@ class TestEmbargoTriggerToField:
         self.dl.close()
         reset_datalayer(self.vendor.id_)
 
-    def test_propose_embargo_to_field_addresses_case_actor_only(self):
+    def test_propose_embargo_to_field_addresses_case_actor_only(self) -> None:
         """SvcProposeEmbargoUseCase queues activity addressed only to Case Actor."""
         request = ProposeEmbargoTriggerRequest(
             actor_id=self.vendor.id_,
@@ -460,7 +466,7 @@ class TestEmbargoTriggerToField:
         assert self.finder.id_ not in recipients
         assert self.vendor.id_ not in recipients
 
-    def test_evaluate_embargo_to_field_addresses_case_actor_only(self):
+    def test_evaluate_embargo_to_field_addresses_case_actor_only(self) -> None:
         """SvcAcceptEmbargoUseCase queues activity addressed only to Case Actor."""
         embargo = make(
             as_EmbargoEvent, context=self.case.id_, end_time=days_from_now(45)
@@ -508,7 +514,9 @@ class TestEmbargoTriggerToField:
         assert self.finder.id_ not in recipients
         assert self.vendor.id_ not in recipients
 
-    def test_terminate_embargo_to_field_addresses_case_actor_only(self):
+    def test_terminate_embargo_to_field_addresses_case_actor_only(
+        self,
+    ) -> None:
         """SvcTerminateEmbargoUseCase queues activity addressed only to Case Actor."""
         embargo = make(
             as_EmbargoEvent, context=self.case.id_, end_time=days_from_now(45)
@@ -543,7 +551,7 @@ class TestEmbargoTriggerToField:
         assert self.finder.id_ not in recipients
         assert self.vendor.id_ not in recipients
 
-    def test_reject_embargo_to_field_addresses_case_actor_only(self):
+    def test_reject_embargo_to_field_addresses_case_actor_only(self) -> None:
         """SvcRejectEmbargoUseCase queues activity addressed only to Case Actor."""
         embargo = make(
             as_EmbargoEvent, context=self.case.id_, end_time=days_from_now(45)
@@ -587,7 +595,9 @@ class TestEmbargoTriggerToField:
         assert self.finder.id_ not in recipients
         assert self.vendor.id_ not in recipients
 
-    def test_propose_embargo_revision_to_field_addresses_case_actor_only(self):
+    def test_propose_embargo_revision_to_field_addresses_case_actor_only(
+        self,
+    ) -> None:
         """SvcProposeEmbargoRevisionUseCase queues activity to only Case Actor."""
         embargo = make(
             as_EmbargoEvent, context=self.case.id_, end_time=days_from_now(45)
@@ -675,7 +685,7 @@ class TestReportTriggerToField:
     submitter."""
 
     @pytest.fixture(autouse=True)
-    def setup(self):
+    def setup(self) -> Iterator[None]:
         self.vendor, self.dl = _make_actor_dl("Vendor Co")
         self.finder = make(as_Service, name="Finder Co")
         self.case_actor = make(as_Service, name="Case Actor")
@@ -709,7 +719,9 @@ class TestReportTriggerToField:
         self.dl.close()
         reset_datalayer(self.vendor.id_)
 
-    def test_invalidate_report_to_field_falls_back_to_offer_actor(self):
+    def test_invalidate_report_to_field_falls_back_to_offer_actor(
+        self,
+    ) -> None:
         """SvcInvalidateReportUseCase uses offer actor as to when no case exists."""
         self.dl.create(
             VultronReportCaseLink(
@@ -738,7 +750,7 @@ class TestReportTriggerToField:
         assert self.finder.id_ in recipients
         assert self.vendor.id_ not in recipients
 
-    def test_reject_report_to_field_falls_back_to_offer_actor(self):
+    def test_reject_report_to_field_falls_back_to_offer_actor(self) -> None:
         """SvcRejectReportUseCase uses offer actor as to when no case exists."""
         # Pre-seed RM.INVALID so INVALID→CLOSED is a valid transition (BTND-10-001).
         self.dl.create(
@@ -768,7 +780,9 @@ class TestReportTriggerToField:
         assert self.finder.id_ in recipients
         assert self.vendor.id_ not in recipients
 
-    def test_invalidate_report_to_field_uses_case_actor_when_case_exists(self):
+    def test_invalidate_report_to_field_uses_case_actor_when_case_exists(
+        self,
+    ) -> None:
         """SvcInvalidateReportUseCase routes case-scoped invalidation to Case Actor."""
         case = _make_case_with_case_manager(
             self.dl,
@@ -810,7 +824,9 @@ class TestReportTriggerToField:
     @pytest.mark.parametrize("owner", [False, True], ids=["vendor", "owner"])
     @pytest.mark.spec("CM-23-052")
     @pytest.mark.spec("CM-23-053")
-    def test_close_report_is_sent_to_no_one_when_a_case_exists(self, owner):
+    def test_close_report_is_sent_to_no_one_when_a_case_exists(
+        self, owner: bool
+    ) -> None:
         """Once a case holds the report, reject-report queues no report closure.
 
         It queues no ``Reject(Offer(VulnerabilityReport))``.

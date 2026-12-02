@@ -23,6 +23,7 @@ AC-2: reconstruction uses CORE_VOCABULARY, not the wire VOCABULARY.
 AC-3: AS2 Activity types (no core counterpart) still reconstruct via wire path.
 """
 
+from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
 from typing import Any, Literal
 
@@ -76,7 +77,11 @@ _CASE_CONTEXT = "urn:uuid:case-context-fixture"
 _NOW = datetime(2026, 1, 1, tzinfo=UTC)
 
 
-def _make_instance(core_cls):
+def _make_instance(
+    core_cls: type[
+        CoreObject | CaseParticipant | VulnerabilityCase | VulnerabilityReport
+    ],
+):
     """Build a minimal valid instance for any supported core domain type."""
     if core_cls in (CaseStatus, ParticipantStatus):
         return make(core_cls, context=_CASE_CONTEXT)
@@ -96,7 +101,7 @@ def _make_instance(core_cls):
 
 
 @pytest.fixture
-def dl():
+def dl() -> Iterator[SqliteDataLayer]:
     instance = SqliteDataLayer(
         "sqlite:///:memory:",
         actor_id="https://test.example/api/v2/actors/test-actor",
@@ -128,7 +133,9 @@ def dl():
         VulnerabilityItem,
     ],
 )
-def test_read_returns_core_type(dl, core_cls):
+def test_read_returns_core_type(
+    dl: SqliteDataLayer, core_cls: type[CoreObject]
+) -> None:
     """dl.read() returns the core domain type for any registered CORE_VOCABULARY type."""
     obj = _make_instance(core_cls)
     dl.save(obj)
@@ -147,7 +154,10 @@ def test_read_returns_core_type(dl, core_cls):
         CaseParticipant,
     ],
 )
-def test_list_objects_returns_core_type(dl, core_cls):
+def test_list_objects_returns_core_type(
+    dl: SqliteDataLayer,
+    core_cls: type[CaseParticipant | VulnerabilityCase | VulnerabilityReport],
+) -> None:
     """dl.list_objects() returns core domain objects for CORE_VOCABULARY types."""
     obj1 = _make_instance(core_cls)
     obj2 = _make_instance(core_cls)
@@ -161,7 +171,7 @@ def test_list_objects_returns_core_type(dl, core_cls):
         )
 
 
-def test_read_preserves_core_object_id(dl):
+def test_read_preserves_core_object_id(dl: SqliteDataLayer) -> None:
     """Round-tripped core object retains its original id_."""
     case = make(VulnerabilityCase, attributed_to=CASE_OWNER_ID)
     original_id = case.id_
@@ -171,7 +181,7 @@ def test_read_preserves_core_object_id(dl):
     assert result.id_ == original_id
 
 
-def test_read_returns_core_type_for_core_entity(dl):
+def test_read_returns_core_type_for_core_entity(dl: SqliteDataLayer) -> None:
     """dl.read() MUST return the core VulnerabilityCase for a saved VulnerabilityCase.
 
     After ARCH-25-003 (ADR-0099), as_VulnerabilityCase is an alias for VulnerabilityCase,
@@ -189,7 +199,9 @@ def test_read_returns_core_type_for_core_entity(dl):
     )
 
 
-def test_list_objects_returns_core_type_for_core_entity(dl):
+def test_list_objects_returns_core_type_for_core_entity(
+    dl: SqliteDataLayer,
+) -> None:
     """dl.list_objects() MUST return the core VulnerabilityReport for saved core entities.
 
     After ARCH-25-003 (ADR-0099), as_VulnerabilityReport is an alias for VulnerabilityReport.
@@ -211,7 +223,7 @@ def test_list_objects_returns_core_type_for_core_entity(dl):
 # ---------------------------------------------------------------------------
 
 
-def test_read_wire_only_type_still_works(dl):
+def test_read_wire_only_type_still_works(dl: SqliteDataLayer) -> None:
     """A type with no core counterpart (``as_Article``) reconstructs via the wire path."""
     article = make(as_Article, content="Hello from wire")
     dl.save(article)
@@ -221,7 +233,7 @@ def test_read_wire_only_type_still_works(dl):
 
 
 @pytest.mark.spec("DL-05-001", "DL-05-006")
-def test_saved_core_note_reads_back_as_core_note(dl):
+def test_saved_core_note_reads_back_as_core_note(dl: SqliteDataLayer) -> None:
     """A saved ``VultronNote`` reads back as itself, not as the wire ``as_Note``.
 
     It stores as ``type: "Note"``, which the class-name-keyed
@@ -235,7 +247,7 @@ def test_saved_core_note_reads_back_as_core_note(dl):
 
 
 @pytest.mark.spec("DL-05-001", "DL-05-006")
-def test_stored_wire_note_reads_back_as_core_note(dl):
+def test_stored_wire_note_reads_back_as_core_note(dl: SqliteDataLayer) -> None:
     """An inbound wire ``as_Note`` persisted verbatim also reads back as core.
 
     The row cannot say which branch wrote it, so a ``"Note"`` row with a
@@ -249,7 +261,9 @@ def test_stored_wire_note_reads_back_as_core_note(dl):
 
 
 @pytest.mark.spec("DL-05-006")
-def test_shared_type_value_resolves_to_no_core_class(isolated_core_registries):
+def test_shared_type_value_resolves_to_no_core_class(
+    isolated_core_registries: None,
+) -> None:
     """A ``type`` value two core classes present is not guessed.
 
     Letting registration order pick one would read a row back as the wrong
@@ -269,13 +283,13 @@ def test_shared_type_value_resolves_to_no_core_class(isolated_core_registries):
 
 
 @pytest.mark.spec("DL-05-006")
-def test_service_type_value_resolves_to_vultron_service():
+def test_service_type_value_resolves_to_vultron_service() -> None:
     """``"Service"`` names one core class, so a stored service is not refused."""
     assert core_class_for_row_type("Service") is VultronService
 
 
 @pytest.mark.spec("DL-05-006")
-def test_saved_core_service_reads_back_as_itself(dl):
+def test_saved_core_service_reads_back_as_itself(dl: SqliteDataLayer) -> None:
     """The ``"Service"`` exclusion does not stop a ``VultronService`` round-trip."""
     service = make(VultronService, name="svc")
     dl.save(service)
@@ -286,8 +300,8 @@ def test_saved_core_service_reads_back_as_itself(dl):
 
 @pytest.mark.spec("DL-05-006")
 def test_service_row_that_fails_validation_reads_absent_and_says_why(
-    dl, caplog
-):
+    dl: SqliteDataLayer, caplog: pytest.LogCaptureFixture
+) -> None:
     """A ``"Service"`` row has no unique core class, so it reads through the
     wire path; when it fails validation it reads absent *and* the reason is
     logged, as on the core path (#4108, #2232).
@@ -320,7 +334,9 @@ def test_service_row_that_fails_validation_reads_absent_and_says_why(
 
 
 @pytest.mark.spec("ARCH-12-003")
-def test_record_row_with_an_unknown_key_reads_absent_and_says_why(dl, caplog):
+def test_record_row_with_an_unknown_key_reads_absent_and_says_why(
+    dl: SqliteDataLayer, caplog: pytest.LogCaptureFixture
+) -> None:
     """A stored record carrying a key the model no longer declares is refused.
 
     ``CoreRecord`` once dropped it and read the row back with the field
@@ -387,8 +403,11 @@ _DELETED_TYPES: list[tuple[str, dict[str, Any]]] = [
     ids=[name for name, _ in _DELETED_TYPES],
 )
 def test_row_of_a_deleted_type_reads_absent_naming_the_type(
-    dl, caplog, type_name, fields
-):
+    dl: SqliteDataLayer,
+    caplog: pytest.LogCaptureFixture,
+    type_name: str,
+    fields: dict[str, str],
+) -> None:
     """A stored row whose type was deleted reads absent; the WARNING names it.
 
     A deleted type needs no retirement marker: the vocabulary miss is the
@@ -417,7 +436,9 @@ def test_row_of_a_deleted_type_reads_absent_naming_the_type(
 
 
 @pytest.mark.spec("DL-05-006")
-def test_type_value_index_follows_a_replaced_class(isolated_core_registries):
+def test_type_value_index_follows_a_replaced_class(
+    isolated_core_registries: None,
+) -> None:
     """Replacing a registered class keeps the registry size but updates the index."""
     assert core_class_for_row_type("Note") is VultronNote  # warm the cache
 
@@ -431,7 +452,7 @@ def test_type_value_index_follows_a_replaced_class(isolated_core_registries):
     assert core_class_for_row_type("Note") is _StandInNote
 
 
-def test_type_value_index_is_reused_while_the_registry_is_unchanged():
+def test_type_value_index_is_reused_while_the_registry_is_unchanged() -> None:
     """An unchanged registry returns the cached index rather than rebuilding it."""
     from vultron.core.models import type_lookup
 
@@ -440,7 +461,9 @@ def test_type_value_index_is_reused_while_the_registry_is_unchanged():
     assert type_lookup._TYPE_VALUE_INDEX.index is first
 
 
-def test_core_entity_type_string_matches_class_name(dl):
+def test_core_entity_type_string_matches_class_name(
+    dl: SqliteDataLayer,
+) -> None:
     """Stored type_ string matches the core class name (required for CORE_VOCABULARY lookup)."""
     case = make(VulnerabilityCase, attributed_to=CASE_OWNER_ID)
     dl.save(case)
@@ -454,7 +477,7 @@ def test_core_entity_type_string_matches_class_name(dl):
 # ---------------------------------------------------------------------------
 
 
-def _insert_raw_row(dl, id_, type_, data):
+def _insert_raw_row(dl: SqliteDataLayer, id_: str, type_: str, data) -> None:
     """Insert *data* verbatim, bypassing object_to_record normalisation.
 
     Mirrors the ``crud.create`` + ``StorableRecord`` write path, which stores
@@ -468,7 +491,7 @@ def _insert_raw_row(dl, id_, type_, data):
         session.commit()
 
 
-def _mixed_spelling_case_row(case_id):
+def _mixed_spelling_case_row(case_id: str):
     """A stored case row whose nested participant uses wire (camelCase) keys.
 
     Snake_case at the case level — so ``case_participants`` is populated — but
@@ -511,7 +534,7 @@ def _mixed_spelling_case_row(case_id):
     return data
 
 
-def test_mixed_spelling_row_now_validates_directly():
+def test_mixed_spelling_row_now_validates_directly() -> None:
     """The fixture row validates as core, with its participant data intact.
 
     This asserted the opposite premise — that the row *fails* core validation —
@@ -545,7 +568,9 @@ def test_mixed_spelling_row_now_validates_directly():
     ], "the RM ladder was rewound (#2264)"
 
 
-def test_read_returns_the_core_type_for_a_mixed_spelling_row(dl):
+def test_read_returns_the_core_type_for_a_mixed_spelling_row(
+    dl: SqliteDataLayer,
+) -> None:
     """A mixed-spelling stored row reads back as the core type.
 
     What this covers has narrowed, and saying so matters. It once proved the
@@ -578,7 +603,9 @@ def test_read_returns_the_core_type_for_a_mixed_spelling_row(dl):
     )
 
 
-def test_read_projection_preserves_participant_rm_state(dl):
+def test_read_projection_preserves_participant_rm_state(
+    dl: SqliteDataLayer,
+) -> None:
     """The projected core object keeps the participant's RM ladder position.
 
     A projection that reset ``rm`` to ``RM.START`` would satisfy the type
@@ -609,8 +636,8 @@ def test_read_projection_preserves_participant_rm_state(dl):
 
 @pytest.mark.spec("EP-01-001")
 def test_a_legacy_url_string_policy_row_reads_absent_naming_the_reset(
-    dl, caplog
-):
+    dl: SqliteDataLayer, caplog: pytest.LogCaptureFixture
+) -> None:
     """An actor stored with ``embargo_policy`` as a URL is not converted.
 
     The old embargo-policy PUT kept the policy as a free-standing record and
@@ -641,7 +668,9 @@ def test_a_legacy_url_string_policy_row_reads_absent_naming_the_reset(
 
 
 @pytest.mark.spec("ARCH-12-006")
-def test_a_legacy_case_actor_row_reads_back_as_vultron_service(dl):
+def test_a_legacy_case_actor_row_reads_back_as_vultron_service(
+    dl: SqliteDataLayer,
+) -> None:
     """The old ``CaseActor`` shape reads back as a ``VultronService``.
 
     ``CaseActor`` stored no ``inbox`` and kept ``outbox`` as an id-less

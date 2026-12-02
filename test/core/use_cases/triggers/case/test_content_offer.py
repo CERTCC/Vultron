@@ -81,7 +81,9 @@ from vultron.errors import (
 @pytest.mark.spec("CM-34-001")
 @pytest.mark.spec("CM-34-003")
 @each_kind
-def test_the_offer_trigger_sends_the_add_to_the_case_manager(kind: OfferKind):
+def test_the_offer_trigger_sends_the_add_to_the_case_manager(
+    kind: OfferKind,
+) -> None:
     """One queued Offer of the Add, to the CASE_MANAGER, targeting the case."""
     dl = store(OFFERER_ID)
 
@@ -113,7 +115,9 @@ def test_the_offer_trigger_sends_the_add_to_the_case_manager(kind: OfferKind):
 
 @pytest.mark.spec("CM-34-009")
 @each_kind
-def test_an_actor_that_may_not_act_on_the_case_cannot_offer(kind: OfferKind):
+def test_an_actor_that_may_not_act_on_the_case_cannot_offer(
+    kind: OfferKind,
+) -> None:
     """The trigger refuses an invitee that has not joined; nothing is queued."""
     dl = store(INVITEE_ID)
     dl.create(make(VultronOrganization, id_=INVITEE_ID, name="Coordinator"))
@@ -124,7 +128,7 @@ def test_an_actor_that_may_not_act_on_the_case_cannot_offer(kind: OfferKind):
     assert dl.outbox_list() == []
 
 
-def test_an_item_offer_must_name_or_identify_its_vulnerability():
+def test_an_item_offer_must_name_or_identify_its_vulnerability() -> None:
     with pytest.raises(ValueError, match="name or at least one"):
         OfferVulnerabilityItemToCaseTriggerRequest(
             actor_id=OFFERER_ID, case_id=CASE_ID
@@ -139,7 +143,9 @@ def test_an_item_offer_must_name_or_identify_its_vulnerability():
 @pytest.mark.spec("CM-34-004")
 @pytest.mark.spec("CM-34-005")
 @each_kind
-def test_an_admitted_offer_is_accepted_applied_and_ledgered(kind: OfferKind):
+def test_an_admitted_offer_is_accepted_applied_and_ledgered(
+    kind: OfferKind,
+) -> None:
     """Accept to the sender; the change is its own entry after the offer's."""
     dl = store(CASE_MANAGER_ID)
     offer = offer_of(kind)
@@ -171,7 +177,9 @@ def test_an_admitted_offer_is_accepted_applied_and_ledgered(kind: OfferKind):
 @pytest.mark.spec("CM-34-004")
 @pytest.mark.spec("CM-34-006")
 @each_kind
-def test_a_declined_offer_is_rejected_and_changes_nothing(kind: OfferKind):
+def test_a_declined_offer_is_rejected_and_changes_nothing(
+    kind: OfferKind,
+) -> None:
     """Reject to the sender with the reason; no change entry follows."""
     dl = store(CASE_MANAGER_ID)
     offer = offer_of(kind)
@@ -192,7 +200,7 @@ def test_a_declined_offer_is_rejected_and_changes_nothing(kind: OfferKind):
 @each_kind
 def test_an_offer_of_a_record_the_case_now_lists_is_not_admitted(
     kind: OfferKind,
-):
+) -> None:
     """Two held offers of one record: once one is admitted, the other is not."""
     dl = store(CASE_MANAGER_ID)
     first = offer_of(kind)
@@ -216,7 +224,7 @@ def test_an_offer_of_a_record_the_case_now_lists_is_not_admitted(
 @each_kind
 def test_an_answered_offer_is_not_decided_again(
     kind: OfferKind, first_admit: bool, then_admit: bool
-):
+) -> None:
     dl = store(CASE_MANAGER_ID)
     offer = offer_of(kind)
     deliver(dl, kind, offer)
@@ -232,7 +240,9 @@ def test_an_answered_offer_is_not_decided_again(
 
 
 @pytest.mark.parametrize("admit", [True, False])
-def test_an_offer_the_ledger_does_not_hold_cannot_be_decided(admit: bool):
+def test_an_offer_the_ledger_does_not_hold_cannot_be_decided(
+    admit: bool,
+) -> None:
     dl = store(CASE_MANAGER_ID)
 
     with pytest.raises(VultronNotFoundError):
@@ -241,7 +251,9 @@ def test_an_offer_the_ledger_does_not_hold_cannot_be_decided(admit: bool):
 
 @pytest.mark.parametrize("admit", [True, False])
 @each_kind
-def test_only_the_case_manager_decides_an_offer(kind: OfferKind, admit: bool):
+def test_only_the_case_manager_decides_an_offer(
+    kind: OfferKind, admit: bool
+) -> None:
     dl = store(OFFERER_ID)
     use_case_class = (
         SvcAcceptCaseContentOfferUseCase
@@ -270,7 +282,9 @@ def test_only_the_case_manager_decides_an_offer(kind: OfferKind, admit: bool):
 
 
 @each_kind
-def test_a_decline_with_no_reason_gives_the_default_one(kind: OfferKind):
+def test_a_decline_with_no_reason_gives_the_default_one(
+    kind: OfferKind,
+) -> None:
     dl = store(CASE_MANAGER_ID)
     offer = offer_of(kind)
     deliver(dl, kind, offer)
@@ -282,7 +296,9 @@ def test_a_decline_with_no_reason_gives_the_default_one(kind: OfferKind):
 
 
 @each_kind
-def test_an_offered_record_with_a_key_set_aside_is_admitted(kind: OfferKind):
+def test_an_offered_record_with_a_key_set_aside_is_admitted(
+    kind: OfferKind,
+) -> None:
     """The record is read as the parse edge took it, its unknown key aside."""
     dl = store(CASE_MANAGER_ID)
     offer = offer_of(kind)
@@ -302,7 +318,7 @@ def test_an_offered_record_with_a_key_set_aside_is_admitted(kind: OfferKind):
 @each_kind
 def test_an_offered_record_id_that_names_a_held_object_is_not_admitted(
     kind: OfferKind,
-):
+) -> None:
     """An id the sender chose that names an object this store holds."""
     dl = store(CASE_MANAGER_ID)
     dl.create(make(VultronOrganization, id_=kind.record().id_, name="Other"))
@@ -350,7 +366,7 @@ def test_a_failed_change_step_takes_the_accept_back_and_a_retry_sends_one(
     kind: OfferKind,
     fail_step: Callable[[OfferKind, pytest.MonkeyPatch], None],
     monkeypatch: pytest.MonkeyPatch,
-):
+) -> None:
     """Admission is one act: the Accept is queued only with the change."""
     dl = store(CASE_MANAGER_ID)
     offer = offer_of(kind)
@@ -405,7 +421,7 @@ def test_the_admit_step_itself_refuses_a_record_that_is_not_new(
     not_new: Callable[[Any, OfferKind, Any], str],
     monkeypatch: pytest.MonkeyPatch,
     caplog: pytest.LogCaptureFixture,
-):
+) -> None:
     """The admit subtree asks, so an admission the trigger does not make
     (the automatic one of CM-34-010) is refused the same way.
 
@@ -453,7 +469,7 @@ def test_a_held_record_unlike_its_ledger_entry_is_not_admitted(
     trigger_checks: bool,
     monkeypatch: pytest.MonkeyPatch,
     caplog: pytest.LogCaptureFixture,
-):
+) -> None:
     """The kind and the id are the ledger entry's; the record must match.
 
     The trigger refuses first; with its check bypassed, the admit step

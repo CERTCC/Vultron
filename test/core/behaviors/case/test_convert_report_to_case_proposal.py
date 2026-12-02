@@ -17,22 +17,28 @@ CaseActor service is not configured or the report is not held
 (CP-01-026).
 """
 
+from collections.abc import Iterator
+
 import pytest
 from py_trees.common import Status
 
 from test.support.act_runner import run_tree
+from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.config.app import reload_config
 from vultron.core.behaviors.act_key_scope import with_act_keys
 from vultron.core.behaviors.act_keys import REPORT_ID
+from vultron.core.behaviors.bridge import BTBridge, BTExecutionResult
 from vultron.core.behaviors.case.nodes import (
     ConvertReportToCaseProposalNode,
 )
+from vultron.core.models.actor import VultronService
+from vultron.core.models.report import VulnerabilityReport
 
 _URL_ENV = "VULTRON_ACTOR__CASE_ACTOR_SERVICE_URL"
 
 
 @pytest.fixture
-def case_actor_url(monkeypatch):
+def case_actor_url(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     monkeypatch.setenv(_URL_ENV, "http://case-actor:7999/api/v2")
     reload_config()
     yield
@@ -40,7 +46,9 @@ def case_actor_url(monkeypatch):
     reload_config()
 
 
-def _convert(bridge, actor_id, report_id, readings=()):
+def _convert(
+    bridge: BTBridge, actor_id: str, report_id: str, readings=()
+) -> tuple[BTExecutionResult, ConvertReportToCaseProposalNode]:
     node = ConvertReportToCaseProposalNode(readings=readings)
     result = run_tree(
         bridge,
@@ -52,8 +60,12 @@ def _convert(bridge, actor_id, report_id, readings=()):
 
 @pytest.mark.spec("CP-04-005")
 def test_no_case_actor_service_is_a_fault(
-    monkeypatch, bridge, datalayer, actor, report
-):
+    monkeypatch: pytest.MonkeyPatch,
+    bridge: BTBridge,
+    datalayer: SqliteDataLayer,
+    actor: VultronService,
+    report: VulnerabilityReport,
+) -> None:
     monkeypatch.delenv(_URL_ENV, raising=False)
     reload_config()
     try:
@@ -67,7 +79,9 @@ def test_no_case_actor_service_is_a_fault(
 
 
 @pytest.mark.spec("CP-01-004")
-def test_a_report_not_held_is_a_fault(case_actor_url, bridge, actor):
+def test_a_report_not_held_is_a_fault(
+    case_actor_url: None, bridge: BTBridge, actor: VultronService
+) -> None:
     result, node = _convert(
         bridge, actor.id_, "https://example.org/reports/not-held"
     )

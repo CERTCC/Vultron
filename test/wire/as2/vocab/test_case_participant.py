@@ -47,7 +47,7 @@ from vultron.wire.as2.vocab.objects.case_participant import (
 class TestCaseParticipantEmbargoConsents(unittest.TestCase):
     """Tests for as_CaseParticipant.embargo_consents (CM-10-001, ADR-0122)."""
 
-    def setUp(self):
+    def setUp(self) -> None:
         self.actor_id = "https://example.org/actors/alice"
         self.case_id = "https://example.org/cases/case-001"
         self.embargo_id_1 = "https://example.org/embargoes/emb-001"
@@ -72,7 +72,7 @@ class TestCaseParticipantEmbargoConsents(unittest.TestCase):
             ),
         ]
 
-    def test_embargo_consents_default_empty(self):
+    def test_embargo_consents_default_empty(self) -> None:
         """A new as_CaseParticipant holds no rows; reading a missing one raises.
 
         Every register entry has a row on every participant (ADR-0122), so a
@@ -82,7 +82,7 @@ class TestCaseParticipantEmbargoConsents(unittest.TestCase):
         with pytest.raises(VultronNotFoundError):
             self.participant.consent_for(self.embargo_id_1)
 
-    def test_embargo_consents_can_be_set_at_creation(self):
+    def test_embargo_consents_can_be_set_at_creation(self) -> None:
         participant = make(
             as_CaseParticipant,
             attributed_to=self.actor_id,
@@ -98,7 +98,7 @@ class TestCaseParticipantEmbargoConsents(unittest.TestCase):
             == EmbargoConsentState.INVITED
         )
 
-    def test_embargo_consents_serialize_as_camel_case_rows(self):
+    def test_embargo_consents_serialize_as_camel_case_rows(self) -> None:
         participant = make(
             as_CaseParticipant,
             attributed_to=self.actor_id,
@@ -146,7 +146,7 @@ class TestCaseParticipantEmbargoConsents(unittest.TestCase):
         ):
             assert retired not in dumped
 
-    def test_embargo_consents_round_trip_json(self):
+    def test_embargo_consents_round_trip_json(self) -> None:
         participant = make(
             as_CaseParticipant,
             attributed_to=self.actor_id,
@@ -158,7 +158,7 @@ class TestCaseParticipantEmbargoConsents(unittest.TestCase):
         )
         assert participant.embargo_consents == restored.embargo_consents
 
-    def test_embargo_consents_round_trip_object_to_record(self):
+    def test_embargo_consents_round_trip_object_to_record(self) -> None:
         participant = make(
             as_CaseParticipant,
             attributed_to=self.actor_id,
@@ -169,12 +169,12 @@ class TestCaseParticipantEmbargoConsents(unittest.TestCase):
         restored = cast(as_CaseParticipant, record_to_object(record))
         assert participant.embargo_consents == restored.embargo_consents
 
-    def test_empty_embargo_consents_round_trip_object_to_record(self):
+    def test_empty_embargo_consents_round_trip_object_to_record(self) -> None:
         record = object_to_record(self.participant)
         restored = cast(as_CaseParticipant, record_to_object(record))
         assert restored.embargo_consents == []
 
-    def test_retired_scalar_fields_are_refused(self):
+    def test_retired_scalar_fields_are_refused(self) -> None:
         for key, value in (
             ("accepted_embargo_ids", [self.embargo_id_1]),
             ("embargo_consent_state", "SIGNATORY"),
@@ -187,7 +187,7 @@ class TestCaseParticipantEmbargoConsents(unittest.TestCase):
                     **{key: value},  # type: ignore[arg-type]
                 )
 
-    def test_embargo_consents_present_in_subclasses(self):
+    def test_embargo_consents_present_in_subclasses(self) -> None:
         """embargo_consents is inherited by as_CaseParticipant subclasses."""
         for cls in [
             ReporterParticipant,
@@ -205,7 +205,7 @@ class TestCaseParticipantEmbargoConsents(unittest.TestCase):
                 == EmbargoConsentState.AGREED
             ), f"{cls.__name__} should inherit embargo_consents"
 
-    def test_embargo_consents_subclass_round_trip(self):
+    def test_embargo_consents_subclass_round_trip(self) -> None:
         """embargo_consents survive the record round-trip for a subclass."""
         vendor = make(
             VendorParticipant,
@@ -221,16 +221,16 @@ class TestCaseParticipantEmbargoConsents(unittest.TestCase):
 class TestCaseParticipantNameField(unittest.TestCase):
     """Tests for as_CaseParticipant.name field empty-string validation (CS-08-001)."""
 
-    def setUp(self):
+    def setUp(self) -> None:
         self.actor_id = "https://example.org/actors/alice"
         self.case_id = "https://example.org/cases/case-001"
 
-    def test_name_none_accepted(self):
+    def test_name_none_accepted(self) -> None:
         """name=None is valid when attributed_to is also not set."""
         participant = make(as_CaseParticipant, context=self.case_id, name=None)
         assert participant.name is None
 
-    def test_name_non_empty_accepted(self):
+    def test_name_non_empty_accepted(self) -> None:
         """name with a non-empty string is valid."""
         participant = make(
             as_CaseParticipant,
@@ -240,7 +240,7 @@ class TestCaseParticipantNameField(unittest.TestCase):
         )
         assert participant.name == "Alice"
 
-    def test_name_empty_string_rejected(self):
+    def test_name_empty_string_rejected(self) -> None:
         """name must not be an empty string (CS-08-001)."""
         with pytest.raises(ValidationError) as exc_info:
             make(
@@ -251,7 +251,7 @@ class TestCaseParticipantNameField(unittest.TestCase):
             )
         assert "must be a non-empty string" in str(exc_info.value)
 
-    def test_name_whitespace_only_rejected(self):
+    def test_name_whitespace_only_rejected(self) -> None:
         """name must not be whitespace-only (CS-08-001)."""
         with pytest.raises(ValidationError) as exc_info:
             make(
@@ -274,7 +274,7 @@ class TestParticipantStatusProperty(unittest.TestCase):
     ``init_participant_status_if_empty``).
     """
 
-    def setUp(self):
+    def setUp(self) -> None:
         from datetime import datetime, timezone
 
         from vultron.core.states.cs import CS_vf
@@ -293,7 +293,7 @@ class TestParticipantStatusProperty(unittest.TestCase):
 
     def test_returns_last_appended_even_when_earlier_status_has_newer_timestamp(
         self,
-    ):
+    ) -> None:
         """Bug #659: tiebreaker must prefer append-order over timestamp.
 
         Initial vf status is created locally with ``published=now()``.
@@ -328,7 +328,7 @@ class TestParticipantStatusProperty(unittest.TestCase):
         assert self.CS_vf.Vf == latest.vf.state
         assert latest.rm.state == self.RM.ACCEPTED
 
-    def test_returns_none_when_empty(self):
+    def test_returns_none_when_empty(self) -> None:
         """participant_status returns None when the list is empty."""
         participant = make(
             as_CaseParticipant,
@@ -340,7 +340,7 @@ class TestParticipantStatusProperty(unittest.TestCase):
         object.__setattr__(participant, "participant_statuses", [])
         assert participant.participant_status is None
 
-    def test_returns_single_status_when_only_one_present(self):
+    def test_returns_single_status_when_only_one_present(self) -> None:
         only = make(
             self.as_ParticipantStatus,
             context=self.case_id,

@@ -24,7 +24,7 @@ from vultron.wire.as2.vocab.objects.vulnerability_case import (  # noqa: F401
 
 
 @pytest.fixture
-def datalayer():
+def datalayer() -> Iterator[SqliteDataLayer]:
     from vultron.adapters.driven.datalayer import (
         get_datalayer,
         reset_datalayer,

@@ -5,6 +5,8 @@ Each finding names the offending key's ``path:line`` (MS-17-001).
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 
 from test.metadata.docs._level_tree import (
@@ -31,8 +33,8 @@ class TestIntroduces:
         ],
     )
     def test_malformed_value_names_the_key_line(
-        self, tmp_path, value, message
-    ):
+        self, tmp_path: Path, value: str, message: str
+    ) -> None:
         root = make_repo(
             tmp_path, {"topics/ledger.md": leveled_page(400, introduces=value)}
         )
@@ -42,7 +44,7 @@ class TestIntroduces:
         assert failure.location == "docs/topics/ledger.md:4"
         assert message in failure.detail
 
-    def test_every_fault_in_a_value_is_reported(self, tmp_path):
+    def test_every_fault_in_a_value_is_reported(self, tmp_path: Path) -> None:
         value = "[Case Ledger Entry, Case Ledger Entry, Ledger Thing, V/v]"
         root = make_repo(
             tmp_path, {"topics/ledger.md": leveled_page(400, introduces=value)}
@@ -55,7 +57,7 @@ class TestIntroduces:
         assert any("Ledger Thing is not a term" in d for d in details)
         assert any("V/v has no spelling" in d for d in details)
 
-    def test_a_term_has_one_introducer(self, tmp_path):
+    def test_a_term_has_one_introducer(self, tmp_path: Path) -> None:
         root = make_repo(
             tmp_path,
             {
@@ -69,7 +71,9 @@ class TestIntroduces:
 
         assert "already introduced by docs/" in failure.detail
 
-    def test_working_record_page_cannot_introduce(self, tmp_path):
+    def test_working_record_page_cannot_introduce(
+        self, tmp_path: Path
+    ) -> None:
         page = leveled_page(
             None, audience="[project-contributor]", introduces="[CASE_MANAGER]"
         )
@@ -79,7 +83,7 @@ class TestIntroduces:
 
         assert "DF-11-033" in failure.detail
 
-    def test_fragment_cannot_introduce(self, tmp_path):
+    def test_fragment_cannot_introduce(self, tmp_path: Path) -> None:
         root = make_repo(
             tmp_path,
             {

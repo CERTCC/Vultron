@@ -8,6 +8,8 @@ Spec: CRD-02-005.
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 from streamlit.testing.v1 import AppTest
 
@@ -52,8 +54,8 @@ render(Empty())
 
 
 def test_a_recorded_case_shows_its_states_desiderata_and_moves(
-    recordings_app,
-):
+    recordings_app: AppTest,
+) -> None:
     """AC-1: entering a case shows its states, desiderata and open moves."""
     at = recordings_app.run()
     at.selectbox[0].select("rcvv-embargo/case-actor.jsonl").run()
@@ -89,8 +91,8 @@ def test_a_recorded_case_shows_its_states_desiderata_and_moves(
 
 
 def test_a_case_with_no_scored_vendor_names_no_left_out_desideratum(
-    recordings_app,
-):
+    recordings_app: AppTest,
+) -> None:
     """rcv-reject's only vendor refuses its invitation: the table is empty,
     so there is nothing to say about what it leaves out."""
     at = recordings_app.run()
@@ -101,7 +103,9 @@ def test_a_case_with_no_scored_vendor_names_no_left_out_desideratum(
     assert DESIDERATA_NOTE not in captions
 
 
-def test_each_state_is_shown_on_its_machines_map(recordings_app):
+def test_each_state_is_shown_on_its_machines_map(
+    recordings_app: AppTest,
+) -> None:
     """#6674 AC-1: the case's EM and public state, then each participant's
     RM and fix path in its own tab, each on its map with its state marked."""
     case = "rcvv-embargo/case-actor.jsonl"
@@ -165,7 +169,7 @@ _show_participant_minimaps(
 """
 
 
-def test_a_participants_tab_shows_its_name_as_literal_text():
+def test_a_participants_tab_shows_its_name_as_literal_text() -> None:
     """A name from the case's source reaches its tab escaped, so the page
     never renders it as Markdown (an image would fetch an outside URL)."""
     at = AppTest.from_string(
@@ -177,7 +181,7 @@ def test_a_participants_tab_shows_its_name_as_literal_text():
     ]
 
 
-def test_a_standing_with_no_participant_draws_no_participant_tabs():
+def test_a_standing_with_no_participant_draws_no_participant_tabs() -> None:
     at = AppTest.from_string(
         _NO_PARTICIPANTS_PAGE, default_timeout=TIMEOUT
     ).run()
@@ -210,7 +214,7 @@ render(Unseen({FAKE_CASE: fake_case_records()}))
 
 
 @pytest.mark.spec("CRD-02-005")
-def test_an_unobservable_event_reads_as_unknown_on_the_page():
+def test_an_unobservable_event_reads_as_unknown_on_the_page() -> None:
     """The top row's badge and the public-state map both read an event the
     source cannot observe as unknown."""
     at = AppTest.from_string(_UNSEEN_PAGE, default_timeout=TIMEOUT).run()
@@ -224,7 +228,7 @@ def test_an_unobservable_event_reads_as_unknown_on_the_page():
     )
 
 
-def test_a_reading_with_no_entry_shows_its_report_and_no_standing():
+def test_a_reading_with_no_entry_shows_its_report_and_no_standing() -> None:
     at = AppTest.from_string(_EMPTY_PAGE, default_timeout=TIMEOUT).run()
     at.text_input[0].input("any").run()
     assert not at.exception
@@ -236,7 +240,9 @@ def test_a_reading_with_no_entry_shows_its_report_and_no_standing():
     ]
 
 
-def test_a_ledger_with_a_hole_shows_the_hole_not_a_standing(tmp_path):
+def test_a_ledger_with_a_hole_shows_the_hole_not_a_standing(
+    tmp_path: Path,
+) -> None:
     rows = RV.read_text().splitlines()
     (tmp_path / "holed.jsonl").write_text(
         "\n".join(rows[:2] + rows[3:]) + "\n"

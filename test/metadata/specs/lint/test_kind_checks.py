@@ -3,6 +3,9 @@ protocol_kind_with_code_reference (MS-12-006) and foundation standard tags
 (MS-12-018, MS-12-019).
 """
 
+from pathlib import Path
+from typing import Any
+
 import pytest
 
 from test.metadata.specs._helpers import write_yaml
@@ -19,13 +22,13 @@ from vultron.metadata.specs.lint import lint
 
 
 def _protocol_spec_naming_code(
-    tmp_path,
+    tmp_path: Path,
     *,
-    field="statement",
-    text=None,
-    priority="MUST",
-    kind="protocol",
-):
+    field: str = "statement",
+    text: str | None = None,
+    priority: str = "MUST",
+    kind: str = "protocol",
+) -> tuple[Path, dict[str, Any]]:
     """Return (spec_dir, data): a story-less spec whose *field* names a real
     ``test/`` file inside the fake repo, so only MS-12-006 can fire on it.
 
@@ -43,7 +46,9 @@ def _ms12_lines(captured_err: str) -> list[str]:
     return [line for line in captured_err.splitlines() if "MS-12-006" in line]
 
 
-def test_protocol_no_stories_code_reference_is_hard_error(tmp_path, capsys):
+def test_protocol_no_stories_code_reference_is_hard_error(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     """kind=protocol, no stories:, statement names test/…py → exit 1 (MS-12-006)."""
     spec_dir, data = _protocol_spec_naming_code(tmp_path)
     data["groups"][0]["specs"][0]["lint_suppress"] = [
@@ -63,8 +68,8 @@ def test_protocol_no_stories_code_reference_is_hard_error(tmp_path, capsys):
 
 @pytest.mark.spec("MS-12-015")
 def test_protocol_code_reference_message_advises_reword_or_split(
-    tmp_path, capsys
-):
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     """The message says reword or split, never relabel, and names no kind (MS-12-006).
 
     Who must obey a rule decides its kind, and naming code never does
@@ -90,7 +95,9 @@ def test_protocol_code_reference_message_advises_reword_or_split(
         assert f"kind={kind}" not in line
 
 
-def test_protocol_code_reference_only_in_verification_passes(tmp_path, capsys):
+def test_protocol_code_reference_only_in_verification_passes(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     """A story-less protocol spec naming code only in verification: is clean (MS-12-006).
 
     MS-10-003 and MS-15-001 oblige a MUST's verification clause to name the
@@ -112,7 +119,9 @@ def test_protocol_code_reference_only_in_verification_passes(tmp_path, capsys):
     assert "MS-12-006" not in captured.err
 
 
-def test_protocol_with_stories_and_code_reference_passes(tmp_path, capsys):
+def test_protocol_with_stories_and_code_reference_passes(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     """A story-bearing protocol spec is exempt by construction (MS-12-006)."""
     spec_dir, data = _protocol_spec_naming_code(tmp_path)
     data["groups"][0]["specs"][0]["stories"] = ["story_2022_001"]
@@ -124,7 +133,9 @@ def test_protocol_with_stories_and_code_reference_passes(tmp_path, capsys):
 
 
 @pytest.mark.spec("MS-12-014")
-def test_protocol_code_reference_suppressed(tmp_path, capsys):
+def test_protocol_code_reference_suppressed(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     """lint_suppress: [protocol_kind_with_code_reference] silences MS-12-006."""
     spec_dir, data = _protocol_spec_naming_code(tmp_path)
     data["groups"][0]["specs"][0]["lint_suppress"] = [
@@ -139,7 +150,9 @@ def test_protocol_code_reference_suppressed(tmp_path, capsys):
 
 
 @pytest.mark.spec("MS-12-006")
-def test_foundation_no_stories_code_reference_is_hard_error(tmp_path, capsys):
+def test_foundation_no_stories_code_reference_is_hard_error(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     """A foundation spec naming this codebase's code is a mixed spec (MS-12-006)."""
     spec_dir, data = _protocol_spec_naming_code(tmp_path, kind="foundation")
     data["groups"][0]["specs"][0]["tags"] = ["http"]
@@ -153,8 +166,8 @@ def test_foundation_no_stories_code_reference_is_hard_error(tmp_path, capsys):
 
 
 def test_non_implementer_kind_with_code_reference_not_flagged(
-    tmp_path, capsys
-):
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     """MS-12-006 scans protocol and foundation specs only; a project spec may
     name code."""
     spec_dir, data = _protocol_spec_naming_code(tmp_path, kind="project")
@@ -169,8 +182,8 @@ def test_non_implementer_kind_with_code_reference_not_flagged(
     "priority", ["MUST_NOT", "SHOULD", "SHOULD_NOT", "MAY"]
 )
 def test_protocol_code_reference_is_not_priority_scoped(
-    tmp_path, capsys, priority
-):
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], priority: str
+) -> None:
     """MS-12-006 fires on every tier, not only where SR-11-003's story gate does."""
     spec_dir, data = _protocol_spec_naming_code(tmp_path, priority=priority)
     write_yaml(spec_dir, data)
@@ -180,7 +193,9 @@ def test_protocol_code_reference_is_not_priority_scoped(
     assert len(_ms12_lines(captured.err)) == 1
 
 
-def test_protocol_code_reference_in_statement_is_hard_error(tmp_path, capsys):
+def test_protocol_code_reference_in_statement_is_hard_error(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     """A token in the statement is caught too; the field is named in the message."""
     spec_dir, data = _protocol_spec_naming_code(
         tmp_path,
@@ -208,7 +223,9 @@ def _foundation_lines(captured_err: str) -> list[str]:
 
 
 @pytest.mark.spec("MS-12-019")
-def test_foundation_without_standard_tag_is_hard_error(tmp_path, capsys):
+def test_foundation_without_standard_tag_is_hard_error(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     """kind=foundation whose tags name no standard → exit 1, naming the tags."""
     write_yaml(tmp_path, _minimal_spec_no_stories(kind="foundation"))
     result = lint(tmp_path)
@@ -220,7 +237,9 @@ def test_foundation_without_standard_tag_is_hard_error(tmp_path, capsys):
 
 @pytest.mark.spec("MS-12-018")
 @pytest.mark.parametrize("tag", ["as2", "activitypub", "http"])
-def test_foundation_with_standard_tag_passes(tmp_path, capsys, tag):
+def test_foundation_with_standard_tag_passes(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], tag: str
+) -> None:
     """Any one source-standard tag satisfies MS-12-018; no story is needed."""
     data = _minimal_spec_no_stories(kind="foundation")
     data["groups"][0]["specs"][0]["tags"] = ["messaging", tag]
@@ -232,7 +251,9 @@ def test_foundation_with_standard_tag_passes(tmp_path, capsys, tag):
 
 
 @pytest.mark.spec("MS-12-018")
-def test_foundation_standard_tag_inherited_from_file_passes(tmp_path, capsys):
+def test_foundation_standard_tag_inherited_from_file_passes(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     """A file-level standard tag counts: the check reads effective tags."""
     data = _minimal_spec_no_stories(kind="foundation")
     del data["groups"][0]["specs"][0]["tags"]
@@ -243,7 +264,9 @@ def test_foundation_standard_tag_inherited_from_file_passes(tmp_path, capsys):
 
 
 @pytest.mark.spec("MS-12-018")
-def test_foundation_spec_tags_replace_file_standard_tag(tmp_path, capsys):
+def test_foundation_spec_tags_replace_file_standard_tag(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     """Spec-level tags replace file-level ones, so a file's standard tag does
     not rescue a foundation spec whose own tags name no standard."""
     data = _minimal_spec_no_stories(kind="foundation")
@@ -256,7 +279,9 @@ def test_foundation_spec_tags_replace_file_standard_tag(tmp_path, capsys):
     assert "TST-01-001" in line
 
 
-def test_standard_tag_on_a_protocol_spec_is_allowed(tmp_path, capsys):
+def test_standard_tag_on_a_protocol_spec_is_allowed(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     """A protocol rule that narrows a standard may carry its tag (MS-12-009)."""
     data = _minimal_spec_no_stories(kind="protocol")
     data["groups"][0]["specs"][0]["tags"] = ["as2"]

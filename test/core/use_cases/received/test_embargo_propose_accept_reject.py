@@ -13,6 +13,7 @@
 """Tests for embargo proposal, invitation, accept, and reject use cases."""
 
 import logging
+from collections.abc import Callable
 from typing import Any, cast
 from unittest.mock import MagicMock
 
@@ -32,6 +33,7 @@ from test.support.objects import authored_at, make
 from test.support.owner_decision import SEEDED_PROPOSAL_ID
 from test.support.received import assert_held_only_as_received
 from vultron.adapters.driven.clock import SystemClock
+from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.adapters.driven.sync_activity_adapter import SyncActivityAdapter
 from vultron.adapters.driven.trigger_activity_adapter import (
     TriggerActivityAdapter,
@@ -40,6 +42,7 @@ from vultron.adapters.driven.wire_render.as2 import As2WireRenderAdapter
 from vultron.adapters.outbox_sealed_body import read_sealed_body_dict
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_participant import CaseParticipant
+from vultron.core.models.embargo_event import EmbargoEvent
 from vultron.core.models.use_case_result import HandlerDisposition
 from vultron.core.ports.datalayer import StorableRecord
 from vultron.core.states.em import EM
@@ -68,6 +71,7 @@ from vultron.wire.as2.factories import (
     em_propose_embargo_activity,
     em_reject_embargo_activity,
 )
+from vultron.wire.as2.vocab.base.objects.activities.transitive import as_Invite
 
 
 class TestEmbargoProposalLifecycle:
@@ -76,8 +80,8 @@ class TestEmbargoProposalLifecycle:
     @pytest.mark.spec("DL-06-006")
     @pytest.mark.spec("CLP-10-017")
     def test_invite_to_embargo_on_case_archives_proposal_not_under_its_id(
-        self, monkeypatch, make_payload
-    ):
+        self, monkeypatch: pytest.MonkeyPatch, make_payload: Callable[..., Any]
+    ) -> None:
         """The received Invite is held only as intake archived it (DL-06-006).
 
         The store holds no ingress row: nothing is held under the Invite's id
@@ -137,8 +141,8 @@ class TestEmbargoProposalLifecycle:
         assert dl.read(embargo.id_) is not None
 
     def test_owners_accept_of_an_invite_records_only_its_consent(
-        self, monkeypatch, make_payload
-    ):
+        self, monkeypatch: pytest.MonkeyPatch, make_payload: Callable[..., Any]
+    ) -> None:
         """accept_invite_to_embargo_on_case activates the embargo on the case (PROPOSED → ACTIVE)."""
         from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
         from vultron.wire.as2.vocab.objects.embargo_event import (
@@ -212,8 +216,11 @@ class TestEmbargoProposalLifecycle:
         assert record.consent_for(embargo.id_) == EmbargoConsentState.AGREED
 
     def test_accept_of_an_unrecorded_proposal_changes_nothing(
-        self, monkeypatch, make_payload, caplog
-    ):
+        self,
+        monkeypatch: pytest.MonkeyPatch,
+        make_payload: Callable[..., Any],
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
         """An Accept of terms the register never recorded writes nothing.
 
         Accept(Invite) moves no register entry (ADR-0122), and a consent row
@@ -294,8 +301,8 @@ class TestEmbargoProposalLifecycle:
         assert record.embargo_consents == []
 
     def test_accept_invite_to_embargo_records_embargo_on_participant(
-        self, monkeypatch, make_payload
-    ):
+        self, monkeypatch: pytest.MonkeyPatch, make_payload: Callable[..., Any]
+    ) -> None:
         """accept_invite_to_embargo_on_case records an AGREED consent row.
 
         The row is for the embargo (CM-10-001, CM-10-002).
@@ -374,7 +381,9 @@ class TestEmbargoProposalLifecycle:
 
     @pytest.mark.spec("EP-09-005")
     @pytest.mark.spec("MSM-07-005")
-    def test_owners_accept_of_the_embargo_activates_it(self, make_payload):
+    def test_owners_accept_of_the_embargo_activates_it(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """The owner's Add(EmbargoEvent)[target=VulnerabilityCase] activates the proposal.
 
         The activation is also the owner's agreement, so its row for the
@@ -437,8 +446,8 @@ class TestEmbargoProposalLifecycle:
         assert owner.is_signatory(embargo.id_)
 
     def test_reject_invite_to_embargo_on_case_ledgers_rejection(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """reject_invite_to_embargo_on_case ledgers without raising."""
         from vultron.wire.as2.vocab.objects.embargo_event import (
             as_EmbargoEvent,
@@ -481,7 +490,7 @@ class TestEmbargoProposalLifecycle:
 
     def test_evaluate_embargo_raises_invalid_state_transition_when_em_state_invalid(
         self,
-    ):
+    ) -> None:
         """SvcAcceptEmbargoUseCase raises VultronInvalidStateTransitionError when EM state does not allow ACCEPT."""
         import pytest
 
@@ -586,14 +595,14 @@ _PXA_INELIGIBLE_STATES = [
 
 
 def _make_pxa_case(
-    dl,
+    dl: SqliteDataLayer,
     case_id: str,
     coordinator_id: str,
     embargo_id: str,
     pxa_state_name: str,
-    em_state=EM.PROPOSED,
+    em_state: EM = EM.PROPOSED,
     to: list[str] | None = None,
-):
+) -> tuple[VulnerabilityCase, EmbargoEvent, as_Invite]:
     """Return (case, embargo, proposal) with pxa_state set.
 
     *to* addresses the proposal; omitted, it goes to *coordinator_id*,
@@ -655,7 +664,7 @@ def _make_pxa_case(
     return case, embargo, proposal
 
 
-def _sole_queued_reject(dl) -> Any:
+def _sole_queued_reject(dl: SqliteDataLayer) -> Any:
     """Return the one activity queued in *dl*'s outbox, asserting it is a Reject."""
     outbox = dl.outbox_list()
     assert len(outbox) == 1, (
@@ -677,7 +686,9 @@ class TestInviteToEmbargoReceivedPxaGuard:
     @pytest.mark.spec("CSB-12-002")
     @pytest.mark.spec("CSB-13-003")
     @pytest.mark.parametrize("pxa_state_name", _PXA_INELIGIBLE_STATES)
-    def test_pxa_set_blocks_ep_processing(self, make_payload, pxa_state_name):
+    def test_pxa_set_blocks_ep_processing(
+        self, make_payload: Callable[..., Any], pxa_state_name: str
+    ) -> None:
         """invite_to_embargo_on_case does not run BT when P/X/A is set (EMB-01-002)."""
         from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 
@@ -708,8 +719,8 @@ class TestInviteToEmbargoReceivedPxaGuard:
 
     @pytest.mark.parametrize("pxa_state_name", _PXA_INELIGIBLE_STATES)
     def test_pxa_set_emits_er_when_trigger_activity_provided(
-        self, make_payload, pxa_state_name
-    ):
+        self, make_payload: Callable[..., Any], pxa_state_name: str
+    ) -> None:
         """invite_to_embargo_on_case emits a Reject with P/X/A set (EMB-01-002).
 
         Only when trigger_activity is available.
@@ -752,8 +763,8 @@ class TestInviteToEmbargoReceivedPxaGuard:
         ids=["no-recipient", "two-recipients"],
     )
     def test_misrouted_ep_on_pxa_case_gets_a_fault_not_an_er(
-        self, make_payload, to, count
-    ):
+        self, make_payload: Callable[..., Any], to: list[str], count: int
+    ) -> None:
         """A misrouted EP is refused before the P/X/A check answers it.
 
         EMB-01-002's Reject answers a proposal this receiver was sent; an Invite
@@ -800,7 +811,9 @@ class TestInviteToEmbargoReceivedPxaGuard:
         )
         assert sealed["object"]["inReplyTo"] == proposal.id_
 
-    def test_pxa_clear_allows_ep_processing(self, make_payload):
+    def test_pxa_clear_allows_ep_processing(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """invite_to_embargo_on_case runs normally when pxa_state is clear."""
         from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
         from vultron.wire.as2.vocab.objects.embargo_event import (
@@ -887,7 +900,9 @@ class TestAcceptInviteToEmbargoReceivedPxaGuard:
     CASE_ID = "https://example.org/cases/c-ea-pxa"
 
     @pytest.mark.parametrize("pxa_state_name", _PXA_INELIGIBLE_STATES)
-    def test_pxa_set_blocks_ea_processing(self, make_payload, pxa_state_name):
+    def test_pxa_set_blocks_ea_processing(
+        self, make_payload: Callable[..., Any], pxa_state_name: str
+    ) -> None:
         """accept_invite_to_embargo_on_case activates no embargo with P/X/A set.
 
         EMB-02-004.
@@ -926,8 +941,8 @@ class TestAcceptInviteToEmbargoReceivedPxaGuard:
 
     @pytest.mark.parametrize("pxa_state_name", _PXA_INELIGIBLE_STATES)
     def test_pxa_set_emits_er_when_trigger_activity_provided(
-        self, make_payload, pxa_state_name
-    ):
+        self, make_payload: Callable[..., Any], pxa_state_name: str
+    ) -> None:
         """accept_invite_to_embargo_on_case emits a Reject of the Invite (EMB-02-004).
 
         Only when P/X/A is set.
@@ -965,7 +980,9 @@ class TestAcceptInviteToEmbargoReceivedPxaGuard:
         # The Reject of the Invite must be in the outbox
         _sole_queued_reject(dl)
 
-    def test_pxa_clear_allows_ea_processing(self, make_payload):
+    def test_pxa_clear_allows_ea_processing(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """accept_invite_to_embargo_on_case records consent when pxa_state is clear."""
         from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
         from vultron.wire.as2.vocab.objects.embargo_event import (
@@ -1051,7 +1068,7 @@ class TestPxaRejectionAttribution:
     INVITEE_ID = "https://example.org/actors/invitee-pxa-attr"
     CASE_ID = "https://example.org/cases/c-pxa-attr"
 
-    def _dl(self):
+    def _dl(self) -> SqliteDataLayer:
         from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 
         return SqliteDataLayer("sqlite:///:memory:", actor_id=self.RECEIVER_ID)
@@ -1059,8 +1076,8 @@ class TestPxaRejectionAttribution:
     @pytest.mark.spec("EMB-01-002")
     @pytest.mark.spec("PCR-08-001")
     def test_ep_rejection_is_sent_as_receiver_to_case_manager(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """An EP to this receiver is rejected as it, to the CASE_MANAGER."""
         dl = self._dl()
         case_id = f"{self.CASE_ID}/ep"
@@ -1089,7 +1106,9 @@ class TestPxaRejectionAttribution:
 
     @pytest.mark.spec("EMB-01-002")
     @pytest.mark.spec("HP-01-005")
-    def test_ep_naming_another_invitee_gets_no_er(self, make_payload):
+    def test_ep_naming_another_invitee_gets_no_er(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """An EP addressed to another actor is refused at the door, unanswered.
 
         The receiver is neither the sender nor named in ``to``/``cc``, so
@@ -1127,8 +1146,8 @@ class TestPxaRejectionAttribution:
     @pytest.mark.spec("EMB-02-004")
     @pytest.mark.spec("HP-01-038")
     def test_accept_refusal_is_sent_as_receiver_not_accepter(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """The invitee's Accept is refused as the receiving actor, to the invitee.
 
         The receiving actor is the case's CASE_MANAGER here, because
@@ -1287,7 +1306,9 @@ class _AnsweredInvite:
 
 @pytest.mark.spec("CM-13-005")
 @pytest.mark.parametrize("answer", list(_ANSWERS))
-def test_a_redelivered_embargo_answer_has_no_effect(make_payload, answer):
+def test_a_redelivered_embargo_answer_has_no_effect(
+    make_payload: Callable[..., Any], answer: str
+) -> None:
     """Redelivering an answered Accept or Reject changes nothing and sends
     nothing: the case, the sender's record, the ledger and the outbox stay
     as the first delivery left them."""
@@ -1310,8 +1331,8 @@ def test_a_redelivered_embargo_answer_has_no_effect(make_payload, answer):
 @pytest.mark.spec("CM-13-009")
 @pytest.mark.parametrize("answer", list(_ANSWERS))
 def test_a_fresh_repeat_of_an_embargo_answer_changes_no_consent(
-    make_payload, answer
-):
+    make_payload: Callable[..., Any], answer: str
+) -> None:
     """A new Accept or Reject from a participant whose consent already
     records that answer leaves the case and the consent row unchanged."""
     store = _AnsweredInvite(answer, make_payload)
@@ -1410,8 +1431,13 @@ def _closed_invitee_store(closed: bool) -> tuple[Any, Any, Any, str]:
     ids=["accept", "reject"],
 )
 def test_a_closed_invitees_embargo_answer_is_refused(
-    build, use_case, make_payload
-):
+    build: Callable[..., Any],
+    use_case: type[
+        AcceptInviteToEmbargoOnCaseReceivedUseCase
+        | RejectInviteToEmbargoOnCaseReceivedUseCase
+    ],
+    make_payload: Callable[..., Any],
+) -> None:
     """A participant that left the case answers no embargo Invite.
 
     Its answer is REFUSED before any write: no consent recorded, no ledger
@@ -1466,8 +1492,13 @@ def test_a_closed_invitees_embargo_answer_is_refused(
     ids=["accept", "reject"],
 )
 def test_an_open_invitees_embargo_answer_is_not_refused(
-    build, use_case, make_payload
-):
+    build: Callable[..., Any],
+    use_case: type[
+        AcceptInviteToEmbargoOnCaseReceivedUseCase
+        | RejectInviteToEmbargoOnCaseReceivedUseCase
+    ],
+    make_payload: Callable[..., Any],
+) -> None:
     """Control: the same answer from the vendor before it leaves is acted on."""
     dl, invite, _vendor_id, _embargo_id = _closed_invitee_store(closed=False)
     event = make_payload(

@@ -26,12 +26,16 @@ import py_trees
 import pytest
 from py_trees.common import Status
 
+from test.core.behaviors.case.test_received_path_branch import _Marker
 from test.support.act_runner import run_tree
 from test.support.call_out import yes as call_out_yes
 from test.support.embargo_register import register
 from test.support.objects import make
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
-from vultron.core.behaviors.bridge import BTBridge
+from vultron.adapters.driven.trigger_activity_adapter import (
+    TriggerActivityAdapter,
+)
+from vultron.core.behaviors.bridge import BTBridge, BTExecutionResult
 from vultron.core.behaviors.call_out.answer import CallOutAnswer
 from vultron.core.behaviors.call_out.backend import CallOutBackend
 from vultron.core.behaviors.report.validate_tree import (
@@ -39,6 +43,8 @@ from vultron.core.behaviors.report.validate_tree import (
 )
 from vultron.core.models.activity import VultronOffer
 from vultron.core.models.actor import VultronService
+from vultron.core.models.case import VulnerabilityCase
+from vultron.core.models.case_participant import CaseParticipant
 from vultron.core.models.report import VulnerabilityReport
 from vultron.core.models.report_case_link import VultronReportCaseLink
 from vultron.core.states.rm import RM
@@ -61,7 +67,7 @@ _ALWAYS_SUCCEED_BUNDLE = ValidationCallOutBundle(
 
 
 @pytest.fixture
-def datalayer():
+def datalayer() -> SqliteDataLayer:
     """The vendor's own store: the trees below run as the vendor (BT-05-005)."""
     return SqliteDataLayer(
         "sqlite:///:memory:",
@@ -70,19 +76,19 @@ def datalayer():
 
 
 @pytest.fixture
-def actor_id():
+def actor_id() -> str:
     """Test vendor actor ID."""
     return "https://example.org/actors/vendor"
 
 
 @pytest.fixture
-def reporter_actor_id():
+def reporter_actor_id() -> str:
     """Test reporter actor ID — distinct from the vendor."""
     return "https://example.org/actors/reporter"
 
 
 @pytest.fixture
-def report(datalayer, actor_id):
+def report(datalayer: SqliteDataLayer, actor_id: str) -> VulnerabilityReport:
     """Create test VulnerabilityReport."""
     report_obj = make(
         VulnerabilityReport,
@@ -95,7 +101,12 @@ def report(datalayer, actor_id):
 
 
 @pytest.fixture
-def offer(datalayer, report, actor_id, reporter_actor_id):
+def offer(
+    datalayer: SqliteDataLayer,
+    report: VulnerabilityReport,
+    actor_id: str,
+    reporter_actor_id: str,
+) -> VultronOffer:
     """Create test Offer activity. The reporter submits the offer to the
     vendor inbox, so ``actor`` is the reporter's ID.
     """
@@ -111,7 +122,7 @@ def offer(datalayer, report, actor_id, reporter_actor_id):
 
 
 @pytest.fixture
-def actor(datalayer, actor_id):
+def actor(datalayer: SqliteDataLayer, actor_id: str) -> VultronService:
     """Create test vendor actor in the DataLayer."""
     actor_obj = make(
         VultronService,
@@ -123,7 +134,9 @@ def actor(datalayer, actor_id):
 
 
 @pytest.fixture
-def reporter_actor(datalayer, reporter_actor_id):
+def reporter_actor(
+    datalayer: SqliteDataLayer, reporter_actor_id: str
+) -> VultronService:
     """Create test reporter actor in the DataLayer."""
     actor_obj = make(
         VultronService,
@@ -135,7 +148,7 @@ def reporter_actor(datalayer, reporter_actor_id):
 
 
 @pytest.fixture
-def trigger_activity(datalayer):
+def trigger_activity(datalayer: SqliteDataLayer) -> TriggerActivityAdapter:
     """Standalone TriggerActivityPort for passing to tree factories."""
     from typing import cast
 
@@ -148,7 +161,9 @@ def trigger_activity(datalayer):
 
 
 @pytest.fixture
-def bridge(datalayer, trigger_activity):
+def bridge(
+    datalayer: SqliteDataLayer, trigger_activity: TriggerActivityAdapter
+) -> BTBridge:
     """Create BT bridge for execution."""
     return BTBridge(
         datalayer=datalayer,
@@ -157,7 +172,7 @@ def bridge(datalayer, trigger_activity):
 
 
 @pytest.fixture
-def bridge_no_emit(datalayer):
+def bridge_no_emit(datalayer: SqliteDataLayer) -> BTBridge:
     """BTBridge without TriggerActivityPort — the emit node returns FAILURE.
 
     The emit is not masked (RSH-08-006), so a tree run through this bridge
@@ -168,12 +183,12 @@ def bridge_no_emit(datalayer):
 
 
 def _seed_case_participant(
-    datalayer,
-    case_obj,
-    participant_actor_id,
-    slug,
+    datalayer: SqliteDataLayer,
+    case_obj: VulnerabilityCase,
+    participant_actor_id: str,
+    slug: str,
     roles: list[CVDRole] | None = None,
-):
+) -> CaseParticipant:
     """Add a ``CaseParticipant`` at RM.RECEIVED for *participant_actor_id*.
 
     ``RM.VALID`` is case-scoped, so a case replica is only actionable once the
@@ -203,7 +218,9 @@ def _seed_case_participant(
     return participant
 
 
-def _seed_case_manager(datalayer, case_obj):
+def _seed_case_manager(
+    datalayer: SqliteDataLayer, case_obj: VulnerabilityCase
+) -> CaseParticipant:
     """Seat a CASE_MANAGER participant so the validation has a recipient.
 
     The trigger sends the validation to the CASE_MANAGER and writes nothing
@@ -218,7 +235,9 @@ def _seed_case_manager(datalayer, case_obj):
     )
 
 
-def _make_case(datalayer, actor_id, report_id):
+def _make_case(
+    datalayer: SqliteDataLayer, actor_id: str, report_id: str
+) -> VulnerabilityCase:
     """A case naming *report_id*, with an active embargo and the vendor seated.
 
     ADR-0041: the vendor tree no longer creates a VulnerabilityCase, so the
@@ -243,7 +262,9 @@ def _make_case(datalayer, actor_id, report_id):
 
 
 @pytest.fixture
-def case(datalayer, actor_id, report):
+def case(
+    datalayer: SqliteDataLayer, actor_id: str, report: VulnerabilityReport
+) -> VulnerabilityCase:
     """The validate-tree case, with a CASE_MANAGER to send the validation to."""
     case_obj = _make_case(datalayer, actor_id, report.id_)
     _seed_case_manager(datalayer, case_obj)
@@ -251,12 +272,16 @@ def case(datalayer, actor_id, report):
 
 
 @pytest.fixture
-def case_without_manager(datalayer, actor_id, report):
+def case_without_manager(
+    datalayer: SqliteDataLayer, actor_id: str, report: VulnerabilityReport
+) -> VulnerabilityCase:
     """The validate-tree case with no CASE_MANAGER: nothing to send to."""
     return _make_case(datalayer, actor_id, report.id_)
 
 
-def _vendor_statuses(datalayer, case_obj, actor_id) -> list:
+def _vendor_statuses(
+    datalayer: SqliteDataLayer, case_obj: VulnerabilityCase, actor_id: str
+) -> list:
     """The vendor participant's status history, as stored."""
     from vultron.core.models.case_participant import CaseParticipant
 
@@ -265,23 +290,27 @@ def _vendor_statuses(datalayer, case_obj, actor_id) -> list:
     return list(participant.participant_statuses)
 
 
-def _link_state(datalayer, report_id) -> RM:
+def _link_state(datalayer: SqliteDataLayer, report_id: str) -> RM:
     """The report link's stored RM state."""
     link = datalayer.read(VultronReportCaseLink.build_id(report_id))
     assert isinstance(link, VultronReportCaseLink)
     return link.rm_state
 
 
-def _sent_ids(datalayer, actor_id, before: set[str]) -> set[str]:
+def _sent_ids(
+    datalayer: SqliteDataLayer, actor_id: str, before: set[str]
+) -> set[str]:
     """Outbox ids *actor_id* queued since *before* was taken."""
     return set(datalayer.clone_for_actor(actor_id).outbox_list()) - before
 
 
-def _outbox(datalayer, actor_id) -> set[str]:
+def _outbox(datalayer: SqliteDataLayer, actor_id: str) -> set[str]:
     return set(datalayer.clone_for_actor(actor_id).outbox_list())
 
 
-def _assert_sent_to_case_manager(datalayer, sent: set[str]) -> None:
+def _assert_sent_to_case_manager(
+    datalayer: SqliteDataLayer, sent: set[str]
+) -> None:
     """Exactly one activity was queued, addressed to the CASE_MANAGER."""
     assert len(sent) == 1
     activity = datalayer.read(next(iter(sent)))
@@ -290,7 +319,9 @@ def _assert_sent_to_case_manager(datalayer, sent: set[str]) -> None:
 
 
 @pytest.fixture
-def report_case_link(datalayer, report):
+def report_case_link(
+    datalayer: SqliteDataLayer, report: VulnerabilityReport
+) -> VultronReportCaseLink:
     """Pre-create the VultronReportCaseLink with RM.RECEIVED state."""
     obj = VultronReportCaseLink(report_id=report.id_, rm_state=RM.RECEIVED)
     datalayer.create(obj)
@@ -303,7 +334,9 @@ def report_case_link(datalayer, report):
 
 
 @pytest.mark.spec("BT-06-002")
-def test_create_validate_report_tree_returns_selector(report, offer):
+def test_create_validate_report_tree_returns_selector(
+    report: VulnerabilityReport, offer: VultronOffer
+) -> None:
     """Tree factory returns Selector root node."""
     tree = create_validate_report_tree(
         report_id=report.id_,
@@ -318,7 +351,9 @@ def test_create_validate_report_tree_returns_selector(report, offer):
 
 
 @pytest.mark.spec("BT-06-002")
-def test_tree_structure_matches_spec(report, offer):
+def test_tree_structure_matches_spec(
+    report: VulnerabilityReport, offer: VultronOffer
+) -> None:
     """Tree structure matches expected hierarchy from spec.
 
     Root is a Selector with exactly two children: the ``CheckRMStateValid``
@@ -371,7 +406,13 @@ def test_tree_structure_matches_spec(report, offer):
 # ============================================================================
 
 
-def _run_validate(bridge, datalayer, actor_id, report_id, offer_id):
+def _run_validate(
+    bridge: BTBridge,
+    datalayer: SqliteDataLayer,
+    actor_id: str,
+    report_id: str,
+    offer_id: str,
+) -> BTExecutionResult:
     """Run the trigger-side validate-report tree as *actor_id*."""
     tree = create_validate_report_tree(
         report_id=report_id,
@@ -391,16 +432,16 @@ def _run_validate(bridge, datalayer, actor_id, report_id, offer_id):
 @pytest.mark.spec("BT-03-004")
 @pytest.mark.spec("RSH-08-006")
 def test_tree_execution_sends_validation_to_case_manager(
-    bridge,
-    datalayer,
-    actor_id,
-    report,
-    offer,
-    actor,
-    reporter_actor,
-    case,
-    report_case_link,
-):
+    bridge: BTBridge,
+    datalayer: SqliteDataLayer,
+    actor_id: str,
+    report: VulnerabilityReport,
+    offer: VultronOffer,
+    actor: VultronService,
+    reporter_actor: VultronService,
+    case: VulnerabilityCase,
+    report_case_link: VultronReportCaseLink,
+) -> None:
     """The tree checks the move, sends it to the CASE_MANAGER, writes nothing.
 
     The CASE_MANAGER latches its own link and records VALID when it accepts
@@ -419,16 +460,16 @@ def test_tree_execution_sends_validation_to_case_manager(
 
 
 def test_tree_execution_does_not_create_case(
-    bridge,
-    datalayer,
-    actor_id,
-    report,
-    offer,
-    actor,
-    reporter_actor,
-    case,
-    report_case_link,
-):
+    bridge: BTBridge,
+    datalayer: SqliteDataLayer,
+    actor_id: str,
+    report: VulnerabilityReport,
+    offer: VultronOffer,
+    actor: VultronService,
+    reporter_actor: VultronService,
+    case: VulnerabilityCase,
+    report_case_link: VultronReportCaseLink,
+) -> None:
     """validate-report BT does NOT create a case (case was created at receipt).
 
     Per ADR-0015, case creation belongs in receive_report_case_tree triggered
@@ -452,16 +493,16 @@ def test_tree_execution_does_not_create_case(
 @pytest.mark.spec("BT-03-004")
 @pytest.mark.spec("RSH-08-006")
 def test_tree_execution_leaves_vendor_status_to_case_manager(
-    bridge,
-    datalayer,
-    actor_id,
-    report,
-    offer,
-    actor,
-    reporter_actor,
-    case,
-    report_case_link,
-):
+    bridge: BTBridge,
+    datalayer: SqliteDataLayer,
+    actor_id: str,
+    report: VulnerabilityReport,
+    offer: VultronOffer,
+    actor: VultronService,
+    reporter_actor: VultronService,
+    case: VulnerabilityCase,
+    report_case_link: VultronReportCaseLink,
+) -> None:
     """validate-report appends no status to the vendor's participant.
 
     The vendor's status is case-file state: the CASE_MANAGER records VALID
@@ -480,8 +521,15 @@ def test_tree_execution_leaves_vendor_status_to_case_manager(
 
 @pytest.mark.spec("BT-03-001")
 def test_tree_execution_early_exit_already_valid(
-    bridge, datalayer, actor_id, report, offer, actor, reporter_actor, case
-):
+    bridge: BTBridge,
+    datalayer: SqliteDataLayer,
+    actor_id: str,
+    report: VulnerabilityReport,
+    offer: VultronOffer,
+    actor: VultronService,
+    reporter_actor: VultronService,
+    case: VulnerabilityCase,
+) -> None:
     """Tree short-circuits if report already in VALID state, sending nothing."""
     # Arrange: Set report to VALID state in DataLayer
     datalayer.create(
@@ -512,8 +560,15 @@ def test_tree_execution_early_exit_already_valid(
 @pytest.mark.spec("RMB-09-001")
 @pytest.mark.spec("RSH-08-006")
 def test_tree_execution_invalid_state_sends_validation(
-    bridge, datalayer, actor_id, report, offer, actor, reporter_actor, case
-):
+    bridge: BTBridge,
+    datalayer: SqliteDataLayer,
+    actor_id: str,
+    report: VulnerabilityReport,
+    offer: VultronOffer,
+    actor: VultronService,
+    reporter_actor: VultronService,
+    case: VulnerabilityCase,
+) -> None:
     """A report at INVALID may be validated: the move is sent, not latched."""
     # Arrange: Set report to INVALID state in DataLayer (no VALID record present)
     datalayer.create(
@@ -534,8 +589,15 @@ def test_tree_execution_invalid_state_sends_validation(
 @pytest.mark.spec("RSH-08-006")
 @pytest.mark.spec("RSH-08-012")
 def test_tree_execution_refused_source_state_sends_nothing(
-    bridge, datalayer, actor_id, report, offer, actor, reporter_actor, case
-):
+    bridge: BTBridge,
+    datalayer: SqliteDataLayer,
+    actor_id: str,
+    report: VulnerabilityReport,
+    offer: VultronOffer,
+    actor: VultronService,
+    reporter_actor: VultronService,
+    case: VulnerabilityCase,
+) -> None:
     """A report link whose RM state forbids → VALID is refused before the send.
 
     A CLOSED report cannot be validated: the check fails the tree, nothing
@@ -557,16 +619,16 @@ def test_tree_execution_refused_source_state_sends_nothing(
 
 @pytest.mark.spec("RSH-08-006")
 def test_tree_execution_fails_without_case_manager_recipient(
-    bridge,
-    datalayer,
-    actor_id,
-    report,
-    offer,
-    actor,
-    reporter_actor,
-    case_without_manager,
-    report_case_link,
-):
+    bridge: BTBridge,
+    datalayer: SqliteDataLayer,
+    actor_id: str,
+    report: VulnerabilityReport,
+    offer: VultronOffer,
+    actor: VultronService,
+    reporter_actor: VultronService,
+    case_without_manager: VulnerabilityCase,
+    report_case_link: VultronReportCaseLink,
+) -> None:
     """No routable CASE_MANAGER: the tree FAILS and queues nothing.
 
     The trigger writes nothing of its own, so the send is its whole effect.
@@ -592,16 +654,16 @@ def test_tree_execution_fails_without_case_manager_recipient(
 @pytest.mark.spec("RMB-09-001")
 @pytest.mark.spec("BT-03-004")
 def test_tree_execution_no_prior_status_succeeds(
-    bridge,
-    datalayer,
-    actor_id,
-    report,
-    offer,
-    actor,
-    reporter_actor,
-    case,
-    report_case_link,
-):
+    bridge: BTBridge,
+    datalayer: SqliteDataLayer,
+    actor_id: str,
+    report: VulnerabilityReport,
+    offer: VultronOffer,
+    actor: VultronService,
+    reporter_actor: VultronService,
+    case: VulnerabilityCase,
+    report_case_link: VultronReportCaseLink,
+) -> None:
     """Tree succeeds from initial RM.RECEIVED state (new report).
 
     In the new architecture the initial state is RM.RECEIVED on the
@@ -623,16 +685,16 @@ def test_tree_execution_no_prior_status_succeeds(
 
 @pytest.mark.spec("RMB-09-001")
 def test_tree_execution_policy_stubs_always_accept(
-    bridge,
-    datalayer,
-    actor_id,
-    report,
-    offer,
-    actor,
-    reporter_actor,
-    case,
-    report_case_link,
-):
+    bridge: BTBridge,
+    datalayer: SqliteDataLayer,
+    actor_id: str,
+    report: VulnerabilityReport,
+    offer: VultronOffer,
+    actor: VultronService,
+    reporter_actor: VultronService,
+    case: VulnerabilityCase,
+    report_case_link: VultronReportCaseLink,
+) -> None:
     """Policy nodes (stubs) always return SUCCESS in Phase 1."""
     result = _run_validate(bridge, datalayer, actor_id, report.id_, offer.id_)
 
@@ -647,8 +709,11 @@ def test_tree_execution_policy_stubs_always_accept(
 
 @pytest.mark.spec("BT-03-001")
 def test_tree_execution_missing_datalayer_fails(
-    bridge, actor_id, report, offer
-):
+    bridge: BTBridge,
+    actor_id: str,
+    report: VulnerabilityReport,
+    offer: VultronOffer,
+) -> None:
     """Tree fails gracefully if DataLayer not in blackboard."""
     tree = create_validate_report_tree(
         report_id=report.id_,
@@ -668,8 +733,11 @@ def test_tree_execution_missing_datalayer_fails(
 
 
 def test_tree_execution_missing_actor_id_fails(
-    bridge, datalayer, report, offer
-):
+    bridge: BTBridge,
+    datalayer: SqliteDataLayer,
+    report: VulnerabilityReport,
+    offer: VultronOffer,
+) -> None:
     """Tree fails gracefully if actor_id not in blackboard."""
     tree = create_validate_report_tree(
         report_id=report.id_,
@@ -692,8 +760,13 @@ def test_tree_execution_missing_actor_id_fails(
 
 
 def test_tree_execution_missing_report_fails(
-    bridge_no_emit, datalayer, actor_id, offer, actor, reporter_actor
-):
+    bridge_no_emit: BTBridge,
+    datalayer: SqliteDataLayer,
+    actor_id: str,
+    offer: VultronOffer,
+    actor: VultronService,
+    reporter_actor: VultronService,
+) -> None:
     """Tree fails when the report ID does not exist in the DataLayer.
 
     CheckRMStateReceivedOrInvalid returns SUCCESS (no link yet), then the
@@ -728,16 +801,16 @@ def test_tree_execution_missing_report_fails(
 @pytest.mark.spec("BT-09-001")
 @pytest.mark.spec("RSH-08-006")
 def test_tree_execution_repeat_leaves_state_unchanged(
-    bridge,
-    datalayer,
-    actor_id,
-    report,
-    offer,
-    actor,
-    reporter_actor,
-    case,
-    report_case_link,
-):
+    bridge: BTBridge,
+    datalayer: SqliteDataLayer,
+    actor_id: str,
+    report: VulnerabilityReport,
+    offer: VultronOffer,
+    actor: VultronService,
+    reporter_actor: VultronService,
+    case: VulnerabilityCase,
+    report_case_link: VultronReportCaseLink,
+) -> None:
     """Repeated executions produce the same result and write nothing.
 
     The trigger latches nothing (RSH-08-006), so a repeat is never
@@ -763,7 +836,7 @@ def test_tree_execution_repeat_leaves_state_unchanged(
 
 
 @pytest.mark.spec("BT-09-001")
-def test_tree_execution_actor_isolation():
+def test_tree_execution_actor_isolation() -> None:
     """Each actor validates in its own store; the report link is never shared.
 
     ADR-0073 gives every actor its own DataLayer and forbids two actors sharing
@@ -882,8 +955,14 @@ def test_tree_execution_actor_isolation():
 
 
 def test_ensure_embargo_exists_fails_without_case(
-    bridge_no_emit, datalayer, actor_id, report, offer, actor, reporter_actor
-):
+    bridge_no_emit: BTBridge,
+    datalayer: SqliteDataLayer,
+    actor_id: str,
+    report: VulnerabilityReport,
+    offer: VultronOffer,
+    actor: VultronService,
+    reporter_actor: VultronService,
+) -> None:
     """validate-report BT returns FAILURE when no case is linked to the report.
 
     The case preconditions fail because ``find_case_by_report_id`` returns
@@ -910,11 +989,13 @@ def test_ensure_embargo_exists_fails_without_case(
 # ============================================================================
 
 
-def test_validate_tree_custom_credibility_factory_used(report, offer):
+def test_validate_tree_custom_credibility_factory_used(
+    report: VulnerabilityReport, offer: VultronOffer
+) -> None:
     """credibility_factory node appears in the tree when a custom factory is passed."""
     sentinel = {"called": False}
 
-    def custom_factory(name):
+    def custom_factory(name) -> _Marker:
 
         sentinel["called"] = True
         sentinel["name"] = name
@@ -937,11 +1018,13 @@ def test_validate_tree_custom_credibility_factory_used(report, offer):
     assert "CustomCredibility" in tree_str
 
 
-def test_validate_tree_custom_validity_factory_used(report, offer):
+def test_validate_tree_custom_validity_factory_used(
+    report: VulnerabilityReport, offer: VultronOffer
+) -> None:
     """validity_factory node appears in the tree when a custom bundle is passed."""
     import py_trees
 
-    def custom_factory(name):
+    def custom_factory(name) -> _Marker:
         class _Marker(CallOutBackend):
             def answer(self) -> CallOutAnswer:
                 return CallOutAnswer.yes()
@@ -959,14 +1042,16 @@ def test_validate_tree_custom_validity_factory_used(report, offer):
     assert "CustomValidity" in tree_str
 
 
-def test_validate_tree_gather_info_factory_signature_accepted(report, offer):
+def test_validate_tree_gather_info_factory_signature_accepted(
+    report: VulnerabilityReport, offer: VultronOffer
+) -> None:
     """gather_info_factory is accepted via bundle without error (Phase 2 hook).
 
     The factory is NOT called in Phase 1 (not wired into the tree body yet).
     This test verifies only that the parameter is accepted without raising.
     """
 
-    def gather_factory(name):
+    def gather_factory(name) -> _Marker:
 
         class _Marker(CallOutBackend):
             def answer(self) -> CallOutAnswer:
@@ -984,8 +1069,15 @@ def test_validate_tree_gather_info_factory_signature_accepted(report, offer):
 
 
 def test_validate_report_tree_case_has_active_embargo(
-    bridge, datalayer, actor_id, report, offer, actor, reporter_actor, case
-):
+    bridge: BTBridge,
+    datalayer: SqliteDataLayer,
+    actor_id: str,
+    report: VulnerabilityReport,
+    offer: VultronOffer,
+    actor: VultronService,
+    reporter_actor: VultronService,
+    case: VulnerabilityCase,
+) -> None:
     """After validate-report BT, case MUST have active_embargo set (D5-6-EMBARGORCP).
 
     The case fixture pre-creates the case with an embargo (from

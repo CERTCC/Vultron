@@ -35,7 +35,7 @@ from vultron.wire.as2.vocab.examples import submit_report_tutorial as t
 
 
 @pytest.mark.spec("SIG-03-002")
-def test_tutorial_flow_creates_submits_and_stores_report():
+def test_tutorial_flow_creates_submits_and_stores_report() -> None:
     """The tutorial's report reaches the vendor signed and verified.
 
     The finder's outbox signs the report, and the vendor's inbox fetches the

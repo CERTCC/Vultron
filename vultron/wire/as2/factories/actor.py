@@ -23,6 +23,7 @@ Spec: ``specs/activity-factories.yaml`` AF-01-001 through AF-04-003.
 """
 
 from datetime import datetime
+from typing import Any
 
 from vultron.core.models._helpers import authored_times
 from vultron.core.models.actor import CoreActor
@@ -64,7 +65,7 @@ def recommend_actor_activity(
     roles: list[str] | None = None,
     *,
     at: datetime,
-    **kwargs,
+    **kwargs: Any,
 ) -> as_Offer:
     """Build an Offer(Actor)[target=VulnerabilityCase] — actor recommendation.
 
@@ -108,7 +109,7 @@ def accept_actor_recommendation_activity(
     target: as_VulnerabilityCaseRef | None = None,
     *,
     at: datetime,
-    **kwargs,
+    **kwargs: Any,
 ) -> as_Accept:
     """Build an Accept(_RecommendActorActivity).
 
@@ -151,7 +152,7 @@ def reject_actor_recommendation_activity(
     target: as_VulnerabilityCaseRef | None = None,
     *,
     at: datetime,
-    **kwargs,
+    **kwargs: Any,
 ) -> as_Reject:
     """Build a Reject(_RecommendActorActivity).
 
@@ -190,7 +191,7 @@ def offer_case_participant_activity(
     roles: list[CVDRole] | None = None,
     *,
     at: datetime,
-    **kwargs,
+    **kwargs: Any,
 ) -> as_Offer:
     """Build an Offer(CaseParticipant)[target=VulnerabilityCase] for the Case Owner.
 
@@ -239,7 +240,7 @@ def accept_case_participant_offer_activity(
     target: as_VulnerabilityCaseRef | None = None,
     *,
     at: datetime,
-    **kwargs,
+    **kwargs: Any,
 ) -> as_Accept:
     """Build an Accept(_OfferCaseParticipantActivity) from the Case Owner.
 
@@ -278,7 +279,7 @@ def reject_case_participant_offer_activity(
     target: as_VulnerabilityCaseRef | None = None,
     *,
     at: datetime,
-    **kwargs,
+    **kwargs: Any,
 ) -> as_Reject:
     """Build a Reject(_OfferCaseParticipantActivity) from the Case Owner.
 

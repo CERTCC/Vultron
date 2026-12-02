@@ -42,7 +42,7 @@ def _accept_actor_scoped(dl: DataLayer) -> DataLayer:
     return dl
 
 
-def test_sqlite_datalayer_satisfies_datalayer_protocol():
+def test_sqlite_datalayer_satisfies_datalayer_protocol() -> None:
     """SqliteDataLayer must satisfy the base DataLayer Protocol."""
     dl = SqliteDataLayer(
         "sqlite:///:memory:",
@@ -52,7 +52,7 @@ def test_sqlite_datalayer_satisfies_datalayer_protocol():
     assert result is dl
 
 
-def test_clone_for_actor_satisfies_actor_scoped_protocol():
+def test_clone_for_actor_satisfies_actor_scoped_protocol() -> None:
     """clone_for_actor() must return an DataLayer.
 
     This test also validates AC-2 and AC-3 from issue #655: SqliteDataLayer
@@ -68,7 +68,7 @@ def test_clone_for_actor_satisfies_actor_scoped_protocol():
     assert result is clone
 
 
-def test_actor_scoped_datalayer_exposes_queue_methods():
+def test_actor_scoped_datalayer_exposes_queue_methods() -> None:
     """Actor-scoped DataLayer must expose all inbox/outbox queue methods."""
     dl = SqliteDataLayer(
         "sqlite:///:memory:",
@@ -88,7 +88,7 @@ def test_actor_scoped_datalayer_exposes_queue_methods():
         )
 
 
-def test_base_datalayer_clone_for_actor_return_annotation():
+def test_base_datalayer_clone_for_actor_return_annotation() -> None:
     """DataLayer.clone_for_actor return annotation must be DataLayer."""
     # The return type is set on the Protocol method; signature_of reads it
     # without failing on a TYPE_CHECKING name, and DataLayer resolves.

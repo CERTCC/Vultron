@@ -24,7 +24,9 @@ Spec coverage:
 - CFG-07-007: LocalActorConfig must not extend ActorConfig.
 """
 
+from collections.abc import Iterator
 from datetime import timedelta
+from pathlib import Path
 
 import pytest
 import yaml
@@ -36,7 +38,7 @@ from vultron.enums.roles import CVDRole
 
 
 @pytest.fixture(autouse=True)
-def _reset_config_cache():
+def _reset_config_cache() -> Iterator[None]:
     yield
     reload_config()
 
@@ -46,19 +48,19 @@ def _reset_config_cache():
 # ============================================================================
 
 
-def test_actor_config_default_roles_empty():
+def test_actor_config_default_roles_empty() -> None:
     """ActorConfig.default_case_roles defaults to an empty list (CFG-07-002)."""
     config = ActorConfig()
     assert config.default_case_roles == []
 
 
-def test_actor_config_case_actor_service_url_defaults_none():
+def test_actor_config_case_actor_service_url_defaults_none() -> None:
     """ActorConfig.case_actor_service_url defaults to None (CP-08-001)."""
     config = ActorConfig()
     assert config.case_actor_service_url is None
 
 
-def test_actor_config_case_actor_service_url_accepts_http_url():
+def test_actor_config_case_actor_service_url_accepts_http_url() -> None:
     """ActorConfig.case_actor_service_url accepts a valid URL string (CP-08-001)."""
     config = ActorConfig.model_validate(
         {"case_actor_service_url": "http://case-actor:7999/api/v2"}
@@ -67,38 +69,40 @@ def test_actor_config_case_actor_service_url_accepts_http_url():
     assert "case-actor" in str(config.case_actor_service_url)
 
 
-def test_actor_config_construction_succeeds_without_case_actor_service_url():
+def test_actor_config_construction_succeeds_without_case_actor_service_url() -> (
+    None
+):
     """ActorConfig construction succeeds when case_actor_service_url is absent (CP-08-001)."""
     config = ActorConfig(auto_create_case=True)
     assert config.case_actor_service_url is None
 
 
-def test_actor_config_auto_create_case_defaults_true():
+def test_actor_config_auto_create_case_defaults_true() -> None:
     """ActorConfig.auto_create_case defaults to True (CM-15-001, ADR-0015)."""
     config = ActorConfig()
     assert config.auto_create_case is True
 
 
-def test_actor_config_auto_create_case_can_be_disabled():
+def test_actor_config_auto_create_case_can_be_disabled() -> None:
     """ActorConfig.auto_create_case can be set to False (CM-15-001)."""
     config = ActorConfig(auto_create_case=False)
     assert config.auto_create_case is False
 
 
-def test_actor_config_auto_create_case_roundtrip():
+def test_actor_config_auto_create_case_roundtrip() -> None:
     """auto_create_case round-trips through model_dump / model_validate."""
     config = ActorConfig(auto_create_case=False)
     restored = ActorConfig.model_validate(config.model_dump())
     assert restored.auto_create_case is False
 
 
-def test_actor_config_accepts_cvd_roles():
+def test_actor_config_accepts_cvd_roles() -> None:
     """ActorConfig.default_case_roles accepts CVDRoles enum values."""
     config = ActorConfig(default_case_roles=[CVDRole.VENDOR])
     assert CVDRole.VENDOR in config.default_case_roles
 
 
-def test_actor_config_accepts_multiple_roles():
+def test_actor_config_accepts_multiple_roles() -> None:
     """ActorConfig.default_case_roles accepts multiple roles."""
     config = ActorConfig(
         default_case_roles=[CVDRole.COORDINATOR, CVDRole.VENDOR]
@@ -107,7 +111,7 @@ def test_actor_config_accepts_multiple_roles():
     assert CVDRole.VENDOR in config.default_case_roles
 
 
-def test_actor_config_accepts_role_names_as_strings():
+def test_actor_config_accepts_role_names_as_strings() -> None:
     """ActorConfig.default_case_roles parses role names from strings (YAML compat)."""
     config = ActorConfig.model_validate(
         {"default_case_roles": ["VENDOR", "COORDINATOR"]}
@@ -116,26 +120,26 @@ def test_actor_config_accepts_role_names_as_strings():
     assert CVDRole.COORDINATOR in config.default_case_roles
 
 
-def test_actor_config_rejects_invalid_role_name():
+def test_actor_config_rejects_invalid_role_name() -> None:
     """ActorConfig raises ValueError for unknown role names."""
     with pytest.raises((ValueError, KeyError)):
         ActorConfig.model_validate({"default_case_roles": ["NOT_A_ROLE"]})
 
 
-def test_actor_config_rejects_scalar_default_case_roles():
+def test_actor_config_rejects_scalar_default_case_roles() -> None:
     """ActorConfig raises ValueError when default_case_roles is a scalar string."""
     with pytest.raises((ValueError, KeyError)):
         ActorConfig.model_validate({"default_case_roles": "coordinator"})
 
 
-def test_actor_config_serializes_roles_as_names():
+def test_actor_config_serializes_roles_as_names() -> None:
     """ActorConfig serializes default_case_roles as role value strings."""
     config = ActorConfig(default_case_roles=[CVDRole.VENDOR])
     data = config.model_dump()
     assert data["default_case_roles"] == ["vendor"]
 
 
-def test_actor_config_roundtrip():
+def test_actor_config_roundtrip() -> None:
     """ActorConfig round-trips through model_dump / model_validate."""
     config = ActorConfig(
         default_case_roles=[CVDRole.COORDINATOR, CVDRole.VENDOR]
@@ -145,7 +149,7 @@ def test_actor_config_roundtrip():
     assert restored.default_case_roles == config.default_case_roles
 
 
-def test_actor_config_does_not_mutate_between_uses():
+def test_actor_config_does_not_mutate_between_uses() -> None:
     """Shared ActorConfig instances do not leak mutations between uses."""
     config = ActorConfig(default_case_roles=[CVDRole.VENDOR])
     roles_before = list(config.default_case_roles)
@@ -159,7 +163,7 @@ def test_actor_config_does_not_mutate_between_uses():
 # ============================================================================
 
 
-def test_local_actor_config_is_plain_base_model():
+def test_local_actor_config_is_plain_base_model() -> None:
     """LocalActorConfig MUST be a plain BaseModel, not a subclass of ActorConfig
     (CFG-07-007).
     """
@@ -171,7 +175,7 @@ def test_local_actor_config_is_plain_base_model():
     assert not issubclass(LocalActorConfig, ActorConfig)
 
 
-def test_local_actor_config_has_no_policy_fields():
+def test_local_actor_config_has_no_policy_fields() -> None:
     """LocalActorConfig must NOT have auto_create_case or default_case_roles
     (CFG-07-007).
     """
@@ -182,7 +186,7 @@ def test_local_actor_config_has_no_policy_fields():
     assert not hasattr(cfg, "default_case_roles")
 
 
-def test_local_actor_config_identity_fields_only():
+def test_local_actor_config_identity_fields_only() -> None:
     """LocalActorConfig carries only name, actor_type, and id_ (CFG-07-007)."""
     from vultron.demo.seed_config import LocalActorConfig
 
@@ -202,7 +206,7 @@ def test_local_actor_config_identity_fields_only():
 
 
 @pytest.mark.spec("EP-04-005")
-def test_protocol_default_embargo_duration_defaults_to_72_hours():
+def test_protocol_default_embargo_duration_defaults_to_72_hours() -> None:
     assert ActorConfig().protocol_default_embargo_duration == timedelta(
         hours=72
     )
@@ -214,7 +218,9 @@ def test_protocol_default_embargo_duration_defaults_to_72_hours():
     "value", [timedelta(hours=72), timedelta(days=4), timedelta(days=5)]
 )
 @pytest.mark.spec("EP-04-018")
-def test_protocol_default_embargo_duration_accepts_range(value):
+def test_protocol_default_embargo_duration_accepts_range(
+    value: timedelta,
+) -> None:
     cfg = ActorConfig(protocol_default_embargo_duration=value)
     assert cfg.protocol_default_embargo_duration == value
 
@@ -232,13 +238,17 @@ def test_protocol_default_embargo_duration_accepts_range(value):
 )
 @pytest.mark.spec("EP-04-018")
 @pytest.mark.spec("EP-04-032")
-def test_protocol_default_embargo_duration_refuses_out_of_range(value):
+def test_protocol_default_embargo_duration_refuses_out_of_range(
+    value: timedelta,
+) -> None:
     with pytest.raises(ValidationError, match="EP-04-018"):
         ActorConfig(protocol_default_embargo_duration=value)
 
 
 @pytest.mark.spec("EP-04-015")
-def test_load_actor_config_reads_protocol_default_from_env(monkeypatch):
+def test_load_actor_config_reads_protocol_default_from_env(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     monkeypatch.setenv(
         "VULTRON_ACTOR__PROTOCOL_DEFAULT_EMBARGO_DURATION", "P4D"
     )
@@ -252,13 +262,13 @@ def test_load_actor_config_reads_protocol_default_from_env(monkeypatch):
 # ============================================================================
 
 
-def test_load_actor_config_returns_actor_config():
+def test_load_actor_config_returns_actor_config() -> None:
     """load_actor_config() MUST return an ActorConfig instance (CFG-07-005)."""
     cfg = load_actor_config()
     assert isinstance(cfg, ActorConfig)
 
 
-def test_load_actor_config_defaults(monkeypatch):
+def test_load_actor_config_defaults(monkeypatch: pytest.MonkeyPatch) -> None:
     """load_actor_config() returns defaults when no env vars or file set."""
     monkeypatch.delenv("VULTRON_CONFIG", raising=False)
     monkeypatch.delenv("VULTRON_ACTOR__AUTO_CREATE_CASE", raising=False)
@@ -271,7 +281,9 @@ def test_load_actor_config_defaults(monkeypatch):
     assert cfg.case_actor_service_url is None
 
 
-def test_load_actor_config_reads_case_actor_service_url_from_env(monkeypatch):
+def test_load_actor_config_reads_case_actor_service_url_from_env(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """load_actor_config() reads VULTRON_ACTOR__CASE_ACTOR_SERVICE_URL env var (CP-08-001)."""
     monkeypatch.delenv("VULTRON_CONFIG", raising=False)
     monkeypatch.setenv(
@@ -284,7 +296,9 @@ def test_load_actor_config_reads_case_actor_service_url_from_env(monkeypatch):
     assert "case-actor" in str(cfg.case_actor_service_url)
 
 
-def test_load_actor_config_reads_auto_create_case_from_env(monkeypatch):
+def test_load_actor_config_reads_auto_create_case_from_env(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """load_actor_config() reads VULTRON_ACTOR__AUTO_CREATE_CASE env var."""
     monkeypatch.delenv("VULTRON_CONFIG", raising=False)
     monkeypatch.setenv("VULTRON_ACTOR__AUTO_CREATE_CASE", "false")
@@ -294,7 +308,9 @@ def test_load_actor_config_reads_auto_create_case_from_env(monkeypatch):
     assert cfg.auto_create_case is False
 
 
-def test_load_actor_config_reads_default_case_roles_from_env(monkeypatch):
+def test_load_actor_config_reads_default_case_roles_from_env(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """load_actor_config() reads VULTRON_ACTOR__DEFAULT_CASE_ROLES env var."""
     monkeypatch.delenv("VULTRON_CONFIG", raising=False)
     monkeypatch.delenv("VULTRON_ACTOR__AUTO_CREATE_CASE", raising=False)
@@ -305,8 +321,8 @@ def test_load_actor_config_reads_default_case_roles_from_env(monkeypatch):
 
 
 def test_load_actor_config_reads_policy_from_vultron_config_yaml(
-    tmp_path, monkeypatch
-):
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """load_actor_config() reads actor policy from the VULTRON_CONFIG YAML."""
     config_file = tmp_path / "config.yaml"
     data = {
@@ -325,7 +341,7 @@ def test_load_actor_config_reads_policy_from_vultron_config_yaml(
     assert CVDRole.COORDINATOR in cfg.default_case_roles
 
 
-def test_load_actor_config_exported_from_config_package():
+def test_load_actor_config_exported_from_config_package() -> None:
     """load_actor_config MUST be importable from vultron.config (CFG-07-005)."""
     from vultron.config import load_actor_config as lac
 

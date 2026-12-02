@@ -208,7 +208,7 @@ class EmitOfferCaseParticipantToOwnerNode(_EmitSingleActivityBase):
         "suggested_roles": PortInformation(data_type=list, required=False),
     }
 
-    def setup(self, **kwargs) -> None:
+    def setup(self, **kwargs: object) -> None:
         self.setup_ports(
             port_remappings={
                 "datalayer": "/datalayer",

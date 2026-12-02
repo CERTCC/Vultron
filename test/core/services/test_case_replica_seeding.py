@@ -32,6 +32,7 @@ from vultron.core.models.dimensions import (
     RmDimension,
 )
 from vultron.core.models.participant_status import ParticipantStatus
+from vultron.core.models.report_case_link import VultronReportCaseLink
 from vultron.core.states.rm import RM
 from vultron.wire.as2.vocab.objects.case_participant import as_CaseParticipant
 from vultron.wire.as2.vocab.objects.vulnerability_case import (
@@ -55,7 +56,7 @@ class TestParticipantRmStateShapeGuard:
 
     _CONTEXT = "https://example.org/cases/case-2232"
 
-    def test_returns_latest_state_for_core_shaped_participant(self):
+    def test_returns_latest_state_for_core_shaped_participant(self) -> None:
         from test.support.participant_status import advance_participant_rm
         from vultron.core.models.case_participant import CaseParticipant
         from vultron.core.services.case_replica_seeding import (
@@ -71,7 +72,7 @@ class TestParticipantRmStateShapeGuard:
         )
         assert _participant_rm_state(participant) is RM.RECEIVED
 
-    def test_returns_none_for_empty_status_list(self):
+    def test_returns_none_for_empty_status_list(self) -> None:
         """Lenient where absence is legitimate (notes/domain-validation.md)."""
         from vultron.core.services.case_replica_seeding import (
             _participant_rm_state,
@@ -82,7 +83,7 @@ class TestParticipantRmStateShapeGuard:
 
         assert _participant_rm_state(_NoStatuses()) is None
 
-    def test_reads_the_rm_state_of_an_as_prefixed_participant(self):
+    def test_reads_the_rm_state_of_an_as_prefixed_participant(self) -> None:
         """An ``as_CaseParticipant`` now carries a readable RM dimension.
 
         This asserted the opposite: that the wire class's nested status had no
@@ -137,7 +138,7 @@ class TestStoreEmbeddedParticipantsProjectsWireIngress:
     _PARTICIPANT_ID = f"{_CASE_ID}/participants/vendor-2232"
 
     @pytest.fixture
-    def dl(self):
+    def dl(self) -> SqliteDataLayer:
         return SqliteDataLayer(
             "sqlite:///:memory:",
             # The *receiving* actor's own store (ADR-0041 AC-5): a received
@@ -177,7 +178,9 @@ class TestStoreEmbeddedParticipantsProjectsWireIngress:
             case_participants=[wire_participant],
         )
 
-    def _seed_core_participant(self, dl, rm_state: RM) -> None:
+    def _seed_core_participant(
+        self, dl: SqliteDataLayer, rm_state: RM
+    ) -> None:
         """Store a core-shaped participant at *rm_state* before ingress."""
         status = make(
             ParticipantStatus,
@@ -195,7 +198,9 @@ class TestStoreEmbeddedParticipantsProjectsWireIngress:
             )
         )
 
-    def test_wire_shaped_participant_is_stored_in_the_core_shape(self, dl):
+    def test_wire_shaped_participant_is_stored_in_the_core_shape(
+        self, dl: SqliteDataLayer
+    ) -> None:
         """No raise escapes, and the persisted row is core-shaped."""
         from vultron.core.models.case_participant import CaseParticipant
         from vultron.core.services.case_replica_seeding import (
@@ -221,8 +226,8 @@ class TestStoreEmbeddedParticipantsProjectsWireIngress:
         assert not hasattr(latest, "rm_state")
 
     def test_regression_guard_still_protects_a_local_core_participant(
-        self, dl
-    ):
+        self, dl: SqliteDataLayer
+    ) -> None:
         """A behind-the-times wire snapshot must not roll local RM back.
 
         This is the case that exposed the ingress gap: the guard has to compare
@@ -249,7 +254,9 @@ class TestStoreEmbeddedParticipantsProjectsWireIngress:
             f" got {latest_rm!r} (issue #2232)"
         )
 
-    def test_forward_wire_snapshot_still_upgrades_local_participant(self, dl):
+    def test_forward_wire_snapshot_still_upgrades_local_participant(
+        self, dl: SqliteDataLayer
+    ) -> None:
         """A forward snapshot is applied — the guard is not blanket-inert."""
         from vultron.core.services.case_replica_seeding import (
             store_embedded_participants,
@@ -267,7 +274,9 @@ class TestStoreEmbeddedParticipantsProjectsWireIngress:
         assert stored is not None
         assert stored.participant_statuses[-1].rm.state == RM.VALID
 
-    def test_unprojectable_participant_is_skipped_not_fatal(self, caplog):
+    def test_unprojectable_participant_is_skipped_not_fatal(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
         """One malformed participant must not cost the receiver the whole case.
 
         The HTTP inbox re-queues on exception, so letting a projection failure
@@ -317,7 +326,7 @@ class TestLinkReportCaseLinksBindsOnlyPendingLinks:
     _RECEIVER_ID = "https://vendor.example.org/actors/vendor-4970"
 
     @pytest.fixture
-    def dl(self):
+    def dl(self) -> SqliteDataLayer:
         return SqliteDataLayer(
             "sqlite:///:memory:", actor_id=self._REPORTER_ID
         )
@@ -330,14 +339,16 @@ class TestLinkReportCaseLinksBindsOnlyPendingLinks:
             vulnerability_reports=[self._REPORT_ID],
         )
 
-    def _stored_link(self, dl):
+    def _stored_link(self, dl: SqliteDataLayer) -> VultronReportCaseLink:
         from vultron.core.models.report_case_link import VultronReportCaseLink
 
         link = dl.read(VultronReportCaseLink.build_id(self._REPORT_ID))
         assert isinstance(link, VultronReportCaseLink)
         return link
 
-    def test_link_bound_to_another_case_is_left_unchanged(self, dl):
+    def test_link_bound_to_another_case_is_left_unchanged(
+        self, dl: SqliteDataLayer
+    ) -> None:
         from vultron.core.models.report_case_link import VultronReportCaseLink
         from vultron.core.services.case_replica_seeding import (
             link_report_case_links,
@@ -360,7 +371,9 @@ class TestLinkReportCaseLinksBindsOnlyPendingLinks:
         assert link.case_id == self._FIRST_CASE_ID
         assert link.case_manager_id == self._FIRST_MANAGER_ID
 
-    def test_pending_link_is_bound_to_the_seeded_case(self, dl):
+    def test_pending_link_is_bound_to_the_seeded_case(
+        self, dl: SqliteDataLayer
+    ) -> None:
         from vultron.core.models.report_case_link import VultronReportCaseLink
         from vultron.core.services.case_replica_seeding import (
             link_report_case_links,

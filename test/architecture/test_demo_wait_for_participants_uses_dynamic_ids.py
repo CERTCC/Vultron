@@ -92,7 +92,9 @@ def _hardcoded_actor_id_violations(
 @pytest.mark.parametrize(
     "scenario", sorted(_SCENARIO_TREES), ids=lambda p: p.name
 )
-def test_wait_for_case_participants_uses_dynamic_actor_ids(scenario: Path):
+def test_wait_for_case_participants_uses_dynamic_actor_ids(
+    scenario: Path,
+) -> None:
     """``expected_actor_ids`` must use live actor object ``.id_`` attributes.
 
     Hardcoded ``*_ACTOR_ID`` string constants diverge from server-derived IDs
@@ -108,7 +110,7 @@ def test_wait_for_case_participants_uses_dynamic_actor_ids(scenario: Path):
     )
 
 
-def test_the_check_can_actually_fail():
+def test_the_check_can_actually_fail() -> None:
     """Guard: the detector must flag a genuine hardcoded-constant violation."""
     sample = _corpus.parse_inline(
         "FINDER_ACTOR_ID = 'http://finder:7999/api/v2/actors/finder'\n"

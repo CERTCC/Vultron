@@ -43,7 +43,7 @@ def _job_running(command: str) -> tuple[dict[str, Any], dict[str, Any]]:
 
 
 @pytest.mark.spec("MS-10-023")
-def test_closing_pr_check_fails_the_pr_on_every_pull_request():
+def test_closing_pr_check_fails_the_pr_on_every_pull_request() -> None:
     job, step = _job_running(_CLOSING)
     assert job["if"] == "github.event_name == 'pull_request'"
     assert "if" not in step
@@ -52,7 +52,7 @@ def test_closing_pr_check_fails_the_pr_on_every_pull_request():
     assert "github.event.pull_request.number" in step["env"]["PR_NUMBER"]
 
 
-def test_only_the_reporting_job_can_write_issues():
+def test_only_the_reporting_job_can_write_issues() -> None:
     """The closing-PR job runs PR-checkout code, so it gets no write scope."""
     workflow = load_workflow(_WORKFLOW)
     assert "issues" not in workflow["permissions"]
@@ -62,7 +62,7 @@ def test_only_the_reporting_job_can_write_issues():
     assert owners_job["permissions"]["issues"] == "write"
 
 
-def test_closing_pr_check_reruns_when_the_body_is_edited():
+def test_closing_pr_check_reruns_when_the_body_is_edited() -> None:
     """`Closes #N` lives in the PR body, which can change with no push."""
     pull_request = triggers(load_workflow(_WORKFLOW))["pull_request"]
     assert "edited" in pull_request["types"]
@@ -70,7 +70,7 @@ def test_closing_pr_check_reruns_when_the_body_is_edited():
 
 
 @pytest.mark.spec("MS-10-024")
-def test_open_owner_check_reports_and_never_fails_the_build():
+def test_open_owner_check_reports_and_never_fails_the_build() -> None:
     job, step = _job_running(_OWNERS)
     assert job["if"] == "github.event_name != 'pull_request'"
     assert step["continue-on-error"] is True
@@ -87,6 +87,6 @@ def test_open_owner_check_reports_and_never_fails_the_build():
 
 
 @pytest.mark.spec("MS-10-029")
-def test_open_owner_check_runs_at_least_weekly():
+def test_open_owner_check_runs_at_least_weekly() -> None:
     """A hand-closed owner issue is reported within a week."""
     assert runs_at_least_weekly(load_workflow(_WORKFLOW))

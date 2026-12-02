@@ -106,7 +106,7 @@ def _admit(dl: Any, update: Any, offer_id: str) -> Any:
 # ---------------------------------------------------------------------------
 
 
-def test_an_update_of_a_held_item_is_recorded_and_held_unanswered():
+def test_an_update_of_a_held_item_is_recorded_and_held_unanswered() -> None:
     """The offer is ledgered and waits for the decision (CM-34-010 default)."""
     dl = _held_store()
 
@@ -132,7 +132,7 @@ def test_an_update_of_a_held_item_is_recorded_and_held_unanswered():
 )
 def test_an_update_of_an_item_the_case_does_not_hold_is_declined(
     item_id: str,
-):
+) -> None:
     """Recorded and declined with a Reject; the case and store unchanged."""
     dl = store(CASE_MANAGER_ID)
     if item_id == HELD_ITEM_ID:
@@ -167,7 +167,7 @@ def test_an_update_of_an_item_the_case_does_not_hold_is_declined(
     ],
     ids=["held-id", "held-note", "same-name"],
 )
-def test_an_update_that_changes_nothing_is_declined(fields: dict):
+def test_an_update_that_changes_nothing_is_declined(fields: dict) -> None:
     """An admission would commit an entry that changes nothing (CM-34-007)."""
     dl = _held_store()
     offer = update_offer_of(item_update(**fields))
@@ -188,7 +188,7 @@ def test_an_update_that_changes_nothing_is_declined(fields: dict):
 )
 def test_an_update_from_a_sender_not_an_active_participant_is_refused(
     sender: str,
-):
+) -> None:
     """The sender guard refuses it: no entry, no answer, the item unchanged."""
     dl = _held_store()
     offer = update_offer_of(sender=sender)
@@ -203,7 +203,7 @@ def test_an_update_from_a_sender_not_an_active_participant_is_refused(
         decide(dl, offer.id_, admit=True)
 
 
-def test_a_resent_update_offer_is_answered_by_the_seen_before_door():
+def test_a_resent_update_offer_is_answered_by_the_seen_before_door() -> None:
     """The same offer delivered again changes and records nothing."""
     dl = _held_store()
     offer = update_offer_of()
@@ -219,7 +219,7 @@ def test_a_resent_update_offer_is_answered_by_the_seen_before_door():
     assert answers(dl) == queued
 
 
-def test_a_new_offer_of_an_update_already_admitted_is_declined():
+def test_a_new_offer_of_an_update_already_admitted_is_declined() -> None:
     """A second offer, under its own id, of a change the item now holds."""
     dl = _held_store()
     _admit(dl, item_update(ids=[CVE_ID]), "first")
@@ -243,7 +243,7 @@ def test_a_new_offer_of_an_update_already_admitted_is_declined():
 @pytest.mark.spec("CM-34-004")
 @pytest.mark.spec("CM-34-005")
 @pytest.mark.spec("CM-34-007")
-def test_an_admitted_update_changes_only_the_fields_it_supplies():
+def test_an_admitted_update_changes_only_the_fields_it_supplies() -> None:
     """A new name and a CVE id: the name replaced, the note and the other id
     kept, the CVE id appended; the revised item is its own entry."""
     dl = _held_store()
@@ -282,7 +282,7 @@ def test_an_admitted_update_changes_only_the_fields_it_supplies():
     assert listed(dl, _K) == [HELD_ITEM_ID]
 
 
-def test_an_admitted_update_keeps_the_items_identity_and_times():
+def test_an_admitted_update_keeps_the_items_identity_and_times() -> None:
     """The update states only content; the item's id, author and times
     stay, since the CASE_MANAGER authored none of them (AKM-02-006)."""
     dl = _held_store()
@@ -300,7 +300,7 @@ def test_an_admitted_update_keeps_the_items_identity_and_times():
 
 @pytest.mark.spec("CM-34-004")
 @pytest.mark.spec("CM-34-006")
-def test_a_declined_update_is_rejected_and_changes_nothing():
+def test_a_declined_update_is_rejected_and_changes_nothing() -> None:
     dl = _held_store()
     offer = update_offer_of()
     deliver(dl, _K, offer)
@@ -321,7 +321,7 @@ def test_a_declined_update_is_rejected_and_changes_nothing():
 )
 def test_two_updates_adding_different_ids_both_survive_in_either_order(
     cve_first: bool,
-):
+) -> None:
     """Held ids first, in order, then each new one in admission order."""
     dl = _held_store()
     first, second = (
@@ -340,7 +340,7 @@ def test_two_updates_adding_different_ids_both_survive_in_either_order(
 
 
 @pytest.mark.spec("CM-34-011")
-def test_an_update_repeating_a_held_id_adds_only_the_new_one():
+def test_an_update_repeating_a_held_id_adds_only_the_new_one() -> None:
     dl = _held_store()
 
     _admit(dl, item_update(ids=[HELD_ID, CVE_ID, CVE_ID]), "repeat")
@@ -349,7 +349,7 @@ def test_an_update_repeating_a_held_id_adds_only_the_new_one():
 
 
 @pytest.mark.spec("CM-34-011")
-def test_an_update_that_omits_a_held_note_keeps_it():
+def test_an_update_that_omits_a_held_note_keeps_it() -> None:
     """An update whose notes hold only a new one: held note kept, new added."""
     dl = _held_store()
     new_note = VulnerabilityItemNote(
@@ -365,7 +365,7 @@ def test_an_update_that_omits_a_held_note_keeps_it():
 @pytest.mark.spec("CM-34-008")
 def test_an_update_of_an_item_the_case_no_longer_holds_is_not_admitted(
     monkeypatch: pytest.MonkeyPatch,
-):
+) -> None:
     """Held while the case listed the item; the admission refuses it once
     the case does not, and nothing changes."""
     dl = _held_store()
@@ -406,7 +406,7 @@ def test_an_update_of_an_item_the_case_no_longer_holds_is_not_admitted(
 @pytest.mark.parametrize("sender", [CASE_MANAGER_ID, OWNER_ID])
 def test_the_offerer_archives_the_case_managers_answer_to_its_update(
     build: Any, use_case: type, sender: str
-):
+) -> None:
     """Only the CASE_MANAGER answers; the answer changes nothing itself."""
     dl = store(OFFERER_ID)
     seed_held_item(dl)
@@ -490,7 +490,7 @@ def test_a_failed_update_step_takes_the_accept_back_and_a_retry_sends_one(
     inline: bool,
     message: str,
     monkeypatch: pytest.MonkeyPatch,
-):
+) -> None:
     """Admission is one act: before the change commits, or as the revised
     item is saved after it (its own record, or the case that lists it
     inline), a failure keeps no Accept and no change."""
@@ -527,7 +527,7 @@ def test_a_failed_update_step_takes_the_accept_back_and_a_retry_sends_one(
 
 def test_an_update_the_case_no_longer_lists_at_the_save_rolls_back(
     monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
-):
+) -> None:
     """A replace that finds no listed item would leave a committed Update
     that changed nothing: the act fails and keeps neither."""
     dl = _held_store()
@@ -554,7 +554,9 @@ def test_an_update_the_case_no_longer_lists_at_the_save_rolls_back(
 
 
 @pytest.mark.spec("CM-34-008")
-def test_an_item_the_case_lists_inline_is_held_and_its_update_admitted():
+def test_an_item_the_case_lists_inline_is_held_and_its_update_admitted() -> (
+    None
+):
     """Held inline, with no record of its own: the update is admitted and
     the case's inline copy is the one revised."""
     dl = store(CASE_MANAGER_ID)
@@ -584,7 +586,7 @@ def test_an_item_the_case_lists_inline_is_held_and_its_update_admitted():
 
 def test_a_decline_whose_reject_fails_does_not_hold_the_offer(
     monkeypatch: pytest.MonkeyPatch,
-):
+) -> None:
     """The decline arm is a refusal arm: its failure fails the tree, so the
     offer is neither held unanswered nor admitted."""
     dl = store(CASE_MANAGER_ID)

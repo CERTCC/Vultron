@@ -77,7 +77,9 @@ def _dl_with(sealed: SealedOutboundBody | None) -> MagicMock:
     return mock_dl
 
 
-def _deliver(actor_id: str, activity_id: str, dl, emitter) -> None:
+def _deliver(
+    actor_id: str, activity_id: str, dl: MagicMock, emitter: AsyncMock
+) -> None:
     asyncio.run(oh.handle_outbox_item(actor_id, activity_id, dl, emitter))
 
 
@@ -86,7 +88,9 @@ def _deliver(actor_id: str, activity_id: str, dl, emitter) -> None:
 # ---------------------------------------------------------------------------
 
 
-def test_handle_outbox_item_logs_actor_id(caplog):
+def test_handle_outbox_item_logs_actor_id(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     """handle_outbox_item should log the actor_id at INFO level."""
     mock_emitter = AsyncMock()
     with caplog.at_level("INFO"):
@@ -94,7 +98,9 @@ def test_handle_outbox_item_logs_actor_id(caplog):
     assert "actor-abc" in caplog.text
 
 
-def test_handle_outbox_item_logs_item(caplog):
+def test_handle_outbox_item_logs_item(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     """handle_outbox_item should log the activity_id at INFO level."""
     mock_emitter = AsyncMock()
     with caplog.at_level("INFO"):
@@ -102,7 +108,9 @@ def test_handle_outbox_item_logs_item(caplog):
     assert "urn:test:act-001" in caplog.text
 
 
-def test_handle_outbox_item_logs_activity_type_in_delivery(caplog):
+def test_handle_outbox_item_logs_activity_type_in_delivery(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     """handle_outbox_item logs the activity type in the delivery message."""
     sealed = _sealed(
         "urn:test:act-type-log",
@@ -115,7 +123,9 @@ def test_handle_outbox_item_logs_activity_type_in_delivery(caplog):
     assert "Announce" in caplog.text
 
 
-def test_handle_outbox_item_logs_recipient_in_delivery(caplog):
+def test_handle_outbox_item_logs_recipient_in_delivery(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     """handle_outbox_item logs the recipient URL in the delivery message."""
     sealed = _sealed(
         "urn:test:act-recip-log",
@@ -128,7 +138,9 @@ def test_handle_outbox_item_logs_recipient_in_delivery(caplog):
     assert RECIPIENT in caplog.text
 
 
-def test_handle_outbox_item_delivery_log_summarises_the_object(caplog):
+def test_handle_outbox_item_delivery_log_summarises_the_object(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     """Delivery log names the object by type and id, not by a raw dump."""
     obj_id = "urn:uuid:case-001"
     sealed = _sealed(
@@ -160,7 +172,7 @@ def test_handle_outbox_item_delivery_log_summarises_the_object(caplog):
 
 @pytest.mark.spec("OX-03-001")
 @pytest.mark.spec("VM-08-003")
-def test_handle_outbox_item_delivers_the_sealed_body_verbatim():
+def test_handle_outbox_item_delivers_the_sealed_body_verbatim() -> None:
     """The emitter receives the sealed text itself, byte for byte."""
     sealed = _sealed(
         "urn:test:act-deliver",
@@ -176,7 +188,7 @@ def test_handle_outbox_item_delivers_the_sealed_body_verbatim():
 
 
 @pytest.mark.spec("OX-12-009")
-def test_handle_outbox_item_hands_over_the_held_inbox():
+def test_handle_outbox_item_hands_over_the_held_inbox() -> None:
     """The inbox the sender's held profile of the recipient names goes along."""
     sealed = _sealed(
         "urn:test:act-held-inbox",
@@ -203,7 +215,7 @@ def test_handle_outbox_item_hands_over_the_held_inbox():
 
 
 @pytest.mark.spec("OX-02-002")
-def test_handle_outbox_item_delivers_an_activitystreams_activity():
+def test_handle_outbox_item_delivers_an_activitystreams_activity() -> None:
     """The signed body that reaches the emitter parses as an AS2 activity.
 
     The body is sealed as the outbox seals it, proof included; the parser
@@ -235,7 +247,9 @@ def test_handle_outbox_item_delivers_an_activitystreams_activity():
     assert parsed.id_ == offer.id_
 
 
-def test_handle_outbox_item_drops_a_row_with_no_sealed_body(caplog):
+def test_handle_outbox_item_drops_a_row_with_no_sealed_body(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     """A queued id nobody sealed has nothing to deliver: ERROR, no emit."""
     mock_emitter = AsyncMock()
     with caplog.at_level("ERROR"):
@@ -250,7 +264,7 @@ def test_handle_outbox_item_drops_a_row_with_no_sealed_body(caplog):
 
 
 @pytest.mark.spec("OX-08-001")
-def test_handle_outbox_item_refuses_a_to_that_names_nobody():
+def test_handle_outbox_item_refuses_a_to_that_names_nobody() -> None:
     """``to`` present but unusable (``[""]``) is refused like an absent one.
 
     Refusing here keeps the row from being silently consumed: before, it passed
@@ -277,7 +291,7 @@ def test_handle_outbox_item_refuses_a_to_that_names_nobody():
 
 @pytest.mark.spec("VM-08-003")
 @pytest.mark.spec("CM-17-002")
-def test_handle_outbox_item_keeps_the_case_stub_target_inline():
+def test_handle_outbox_item_keeps_the_case_stub_target_inline() -> None:
     """An Invite's stub ``target`` reaches the emitter as the factory built it.
 
     The old path read the activity record back, rehydrated ``target`` into
@@ -310,7 +324,9 @@ def test_handle_outbox_item_keeps_the_case_stub_target_inline():
 @pytest.mark.spec("SYNC-02-004")
 @pytest.mark.spec("SYNC-02-005")
 @pytest.mark.spec("SYNC-13-004")
-def test_handle_outbox_item_preserves_inline_case_ledger_entry_fields():
+def test_handle_outbox_item_preserves_inline_case_ledger_entry_fields() -> (
+    None
+):
     """Add(CaseLedgerEntry) delivery keeps the full inline entry."""
     from vultron.core.behaviors.sync.nodes.chain import _to_persistable_entry
     from vultron.core.models.case_ledger import HashChainLedgerRecord

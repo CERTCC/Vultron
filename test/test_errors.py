@@ -20,6 +20,8 @@ Spec coverage:
   instead of returning None; update() is the single try/except handler.
 """
 
+from typing import Never
+
 import pytest
 
 from vultron.errors import (
@@ -30,17 +32,17 @@ from vultron.errors import (
 )
 
 
-def test_bt_node_precondition_error_is_vultron_error():
+def test_bt_node_precondition_error_is_vultron_error() -> None:
     """BtNodePreconditionError must inherit from VultronError (ADR-0032)."""
     assert issubclass(BtNodePreconditionError, VultronError)
 
 
-def test_bt_node_precondition_error_is_exception():
+def test_bt_node_precondition_error_is_exception() -> None:
     """BtNodePreconditionError must be a standard Exception subclass."""
     assert issubclass(BtNodePreconditionError, Exception)
 
 
-def test_bt_node_precondition_error_can_be_raised_with_message():
+def test_bt_node_precondition_error_can_be_raised_with_message() -> Never:
     """BtNodePreconditionError carries the message string (BT-HELPER-01)."""
     import re
 
@@ -49,7 +51,7 @@ def test_bt_node_precondition_error_can_be_raised_with_message():
         raise BtNodePreconditionError(msg)
 
 
-def test_bt_node_precondition_error_message_preserved():
+def test_bt_node_precondition_error_message_preserved() -> Never:
     """str(exc) returns the original message."""
     msg = "blackboard entry 'x' is not a VulnerabilityCase"
     with pytest.raises(BtNodePreconditionError) as exc_info:
@@ -57,13 +59,13 @@ def test_bt_node_precondition_error_message_preserved():
     assert str(exc_info.value) == msg
 
 
-def test_bt_node_precondition_error_is_catchable_as_vultron_error():
+def test_bt_node_precondition_error_is_catchable_as_vultron_error() -> Never:
     """BtNodePreconditionError is catchable as VultronError (ADR-0032)."""
     with pytest.raises(VultronError):
         raise BtNodePreconditionError("precondition failed")
 
 
-def test_bt_node_precondition_error_supports_chained_cause():
+def test_bt_node_precondition_error_supports_chained_cause() -> Never:
     """BtNodePreconditionError supports exception chaining via __cause__."""
     original = KeyError("missing_key")
     with pytest.raises(BtNodePreconditionError) as exc_info:
@@ -71,7 +73,7 @@ def test_bt_node_precondition_error_supports_chained_cause():
     assert exc_info.value.__cause__ is original
 
 
-def test_update_catches_bt_node_precondition_error():
+def test_update_catches_bt_node_precondition_error() -> None:
     """update() pattern: helper raises, update() sets feedback_message and returns FAILURE.
 
     This is the canonical BT-HELPER-01 usage pattern from ADR-0032.
@@ -114,7 +116,7 @@ class TestVultronValidationErrorViolations:
     """
 
     @staticmethod
-    def _error():
+    def _error() -> VultronValidationError:
         return VultronValidationError(
             "Refused write",
             violations=[
@@ -128,7 +130,9 @@ class TestVultronValidationErrorViolations:
         )
 
     @pytest.mark.spec("EH-07-003")
-    def test_violations_are_available_without_parsing_the_message(self):
+    def test_violations_are_available_without_parsing_the_message(
+        self,
+    ) -> None:
         error = self._error()
 
         assert [v.message for v in error.violations] == [
@@ -141,7 +145,7 @@ class TestVultronValidationErrorViolations:
         ]
 
     @pytest.mark.spec("EH-07-004")
-    def test_str_renders_every_violation(self):
+    def test_str_renders_every_violation(self) -> None:
         """EH-07-004: ``str()`` must show the whole set, not just the first.
 
         The HTTP layer uses ``str(exc)`` for the 422 ``message`` field, so a
@@ -154,22 +158,24 @@ class TestVultronValidationErrorViolations:
         assert "2 violation(s)" in rendered
         assert "Refused write" in rendered
 
-    def test_str_labels_each_violation_root_or_derived(self):
+    def test_str_labels_each_violation_root_or_derived(self) -> None:
         rendered = str(self._error())
 
         assert "[root] rm is wrong" in rendered
         assert "[derived] the pair is impossible" in rendered
 
-    def test_classification_defaults_to_root(self):
+    def test_classification_defaults_to_root(self) -> None:
         assert Violation("m").classification == "root"
         assert Violation("m", derived=True).classification == "derived"
 
-    def test_error_without_violations_renders_its_message_unchanged(self):
+    def test_error_without_violations_renders_its_message_unchanged(
+        self,
+    ) -> None:
         """The single-error case is untouched — no summary line, no list."""
         assert str(VultronValidationError("plain message")) == "plain message"
         assert VultronValidationError("plain message").violations == ()
 
-    def test_activity_id_still_works_positionally(self):
+    def test_activity_id_still_works_positionally(self) -> None:
         """``violations`` is a third parameter; existing call sites are intact."""
         error = VultronValidationError("m", "urn:uuid:activity-1")
         assert error.activity_id == "urn:uuid:activity-1"

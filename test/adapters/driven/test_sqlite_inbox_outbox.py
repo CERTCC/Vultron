@@ -28,23 +28,23 @@ from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 # ---------------------------------------------------------------------------
 
 
-def test_inbox_starts_empty(dl):
+def test_inbox_starts_empty(dl: SqliteDataLayer) -> None:
     assert dl.inbox_list() == []
 
 
-def test_inbox_append_and_list(dl):
+def test_inbox_append_and_list(dl: SqliteDataLayer) -> None:
     dl.inbox_append("https://example.org/activities/001")
     assert "https://example.org/activities/001" in dl.inbox_list()
 
 
-def test_inbox_pop_fifo_order(dl):
+def test_inbox_pop_fifo_order(dl: SqliteDataLayer) -> None:
     dl.inbox_append("https://example.org/activities/001")
     dl.inbox_append("https://example.org/activities/002")
     assert dl.inbox_pop() == "https://example.org/activities/001"
     assert len(dl.inbox_list()) == 1
 
 
-def test_inbox_pop_empty_returns_none(dl):
+def test_inbox_pop_empty_returns_none(dl: SqliteDataLayer) -> None:
     assert dl.inbox_pop() is None
 
 
@@ -53,23 +53,23 @@ def test_inbox_pop_empty_returns_none(dl):
 # ---------------------------------------------------------------------------
 
 
-def test_outbox_starts_empty(dl):
+def test_outbox_starts_empty(dl: SqliteDataLayer) -> None:
     assert dl.outbox_list() == []
 
 
-def test_outbox_append_and_list(dl):
+def test_outbox_append_and_list(dl: SqliteDataLayer) -> None:
     dl.outbox_append("https://example.org/activities/sent-001")
     assert "https://example.org/activities/sent-001" in dl.outbox_list()
 
 
-def test_outbox_pop_fifo_order(dl):
+def test_outbox_pop_fifo_order(dl: SqliteDataLayer) -> None:
     dl.outbox_append("https://example.org/activities/sent-001")
     dl.outbox_append("https://example.org/activities/sent-002")
     assert dl.outbox_pop() == "https://example.org/activities/sent-001"
     assert len(dl.outbox_list()) == 1
 
 
-def test_outbox_pop_empty_returns_none(dl):
+def test_outbox_pop_empty_returns_none(dl: SqliteDataLayer) -> None:
     assert dl.outbox_pop() is None
 
 
@@ -79,14 +79,16 @@ def test_outbox_pop_empty_returns_none(dl):
 
 
 @pytest.mark.spec("OX-06-003")
-def test_outbox_append_reports_that_it_queued(dl):
+def test_outbox_append_reports_that_it_queued(dl: SqliteDataLayer) -> None:
     assert dl.outbox_append("urn:test:once") is True
     assert dl.outbox_list() == ["urn:test:once"]
 
 
 @pytest.mark.spec("OX-06-002")
 @pytest.mark.spec("OX-06-003")
-def test_an_id_already_pending_is_not_queued_again(dl):
+def test_an_id_already_pending_is_not_queued_again(
+    dl: SqliteDataLayer,
+) -> None:
     dl.outbox_append("urn:test:first")
     dl.outbox_append("urn:test:retried")
     dl.outbox_append("urn:test:last")
@@ -102,7 +104,7 @@ def test_an_id_already_pending_is_not_queued_again(dl):
 
 
 @pytest.mark.spec("OX-06-004")
-def test_an_id_no_longer_pending_is_queued_again(dl):
+def test_an_id_no_longer_pending_is_queued_again(dl: SqliteDataLayer) -> None:
     """Delivery pops the row; the same id is queued again, not lost."""
     dl.outbox_append("urn:test:delivered")
     assert dl.outbox_pop() == "urn:test:delivered"
@@ -113,7 +115,9 @@ def test_an_id_no_longer_pending_is_queued_again(dl):
 
 @pytest.mark.integration
 @pytest.mark.spec("OX-06-002")
-def test_concurrent_appends_to_a_file_backed_store_queue_one_row(file_dl):
+def test_concurrent_appends_to_a_file_backed_store_queue_one_row(
+    file_dl: SqliteDataLayer,
+) -> None:
     """File-backed sessions are not serialized; the one statement still is."""
     import threading
 
@@ -139,7 +143,7 @@ def test_concurrent_appends_to_a_file_backed_store_queue_one_row(file_dl):
 
 
 @pytest.mark.spec("OX-06-002")
-def test_the_inbox_does_not_take_the_outbox_check(dl):
+def test_the_inbox_does_not_take_the_outbox_check(dl: SqliteDataLayer) -> None:
     """The check is the outbox's: an id in the inbox does not block it."""
     dl.inbox_append("urn:test:shared")
     assert dl.outbox_append("urn:test:shared") is True
@@ -151,7 +155,9 @@ def test_the_inbox_does_not_take_the_outbox_check(dl):
 # ---------------------------------------------------------------------------
 
 
-def _insert_raw_queue_row(dl, queue: str, activity_id: str) -> None:
+def _insert_raw_queue_row(
+    dl: SqliteDataLayer, queue: str, activity_id: str
+) -> None:
     """Insert a queue row with plain SQL, bypassing every code-level check."""
     from sqlalchemy import text
 
@@ -166,7 +172,9 @@ def _insert_raw_queue_row(dl, queue: str, activity_id: str) -> None:
 
 
 @pytest.mark.spec("OX-06-002")
-def test_the_store_refuses_a_second_pending_outbox_row(dl):
+def test_the_store_refuses_a_second_pending_outbox_row(
+    dl: SqliteDataLayer,
+) -> None:
     """The index, not the append code, rejects a raw duplicate outbox row."""
     from sqlalchemy.exc import IntegrityError
 
@@ -176,7 +184,9 @@ def test_the_store_refuses_a_second_pending_outbox_row(dl):
     assert dl.outbox_list() == ["urn:test:dup"]
 
 
-def test_the_outbox_index_does_not_cover_the_inbox(dl):
+def test_the_outbox_index_does_not_cover_the_inbox(
+    dl: SqliteDataLayer,
+) -> None:
     """The inbox has no no-duplicate rule; a repeated inbox id is kept."""
     dl.inbox_append("urn:test:again")
     dl.inbox_append("urn:test:again")
@@ -185,7 +195,9 @@ def test_the_outbox_index_does_not_cover_the_inbox(dl):
 
 @pytest.mark.integration
 @pytest.mark.spec("OX-06-002")
-def test_a_store_without_the_outbox_index_is_refused_at_open(file_dl):
+def test_a_store_without_the_outbox_index_is_refused_at_open(
+    file_dl: SqliteDataLayer,
+) -> None:
     """A store written before the index fails loudly, naming the reset."""
     from sqlalchemy import text
 
@@ -207,7 +219,7 @@ def test_a_store_without_the_outbox_index_is_refused_at_open(file_dl):
 
 
 @pytest.mark.integration
-def test_file_backed_store_and_retrieve(file_dl):
+def test_file_backed_store_and_retrieve(file_dl: SqliteDataLayer) -> None:
     """Data written to a file-backed DataLayer is readable from the same URL."""
     from vultron.wire.as2.vocab.base.objects.object_types import as_Note
 
@@ -230,7 +242,9 @@ def test_file_backed_store_and_retrieve(file_dl):
 # ---------------------------------------------------------------------------
 
 
-def test_outbox_append_calls_callback_with_actor_id(scoped_dl):
+def test_outbox_append_calls_callback_with_actor_id(
+    scoped_dl: SqliteDataLayer,
+) -> None:
     """outbox_append fires the enqueue_callback with the actor_id."""
     calls: list[str] = []
     scoped_dl.set_enqueue_callback(calls.append)
@@ -240,8 +254,8 @@ def test_outbox_append_calls_callback_with_actor_id(scoped_dl):
 
 @pytest.mark.spec("OX-06-002")
 def test_outbox_append_does_not_call_back_for_an_id_already_pending(
-    scoped_dl,
-):
+    scoped_dl: SqliteDataLayer,
+) -> None:
     """Nothing was queued, so there is nothing new for the drain to wake on."""
     calls: list[str] = []
     scoped_dl.set_enqueue_callback(calls.append)
@@ -250,7 +264,7 @@ def test_outbox_append_does_not_call_back_for_an_id_already_pending(
     assert calls == ["https://example.org/alice"]
 
 
-def test_outbox_append_no_callback_by_default():
+def test_outbox_append_no_callback_by_default() -> None:
     """outbox_append does not raise when no callback is set (default)."""
     dl = SqliteDataLayer(
         "sqlite:///:memory:", actor_id="https://example.org/bob"
@@ -260,7 +274,9 @@ def test_outbox_append_no_callback_by_default():
     dl.close()
 
 
-def test_outbox_append_callback_cleared_by_set_none(scoped_dl):
+def test_outbox_append_callback_cleared_by_set_none(
+    scoped_dl: SqliteDataLayer,
+) -> None:
     """set_enqueue_callback(None) disables future notifications."""
     calls: list[str] = []
     scoped_dl.set_enqueue_callback(calls.append)
@@ -269,7 +285,7 @@ def test_outbox_append_callback_cleared_by_set_none(scoped_dl):
     assert calls == []
 
 
-def test_clone_for_actor_inherits_callback():
+def test_clone_for_actor_inherits_callback() -> None:
     """clone_for_actor() inherits the parent's enqueue_callback."""
     calls: list[str] = []
     parent = SqliteDataLayer(
@@ -284,7 +300,9 @@ def test_clone_for_actor_inherits_callback():
     parent.close()
 
 
-def test_enqueue_callback_exception_does_not_propagate(scoped_dl):
+def test_enqueue_callback_exception_does_not_propagate(
+    scoped_dl: SqliteDataLayer,
+) -> None:
     """A callback that raises must not abort the outbox_append operation."""
 
     def bad_callback(actor_id: str) -> None:
@@ -295,7 +313,9 @@ def test_enqueue_callback_exception_does_not_propagate(scoped_dl):
     assert "urn:test:act-001" in scoped_dl.outbox_list()
 
 
-def test_set_enqueue_callback_replaces_previous(scoped_dl):
+def test_set_enqueue_callback_replaces_previous(
+    scoped_dl: SqliteDataLayer,
+) -> None:
     """set_enqueue_callback replaces any previously registered callback."""
     calls_a: list[str] = []
     calls_b: list[str] = []

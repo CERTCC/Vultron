@@ -35,8 +35,9 @@ when it declines. These tests pin five properties:
   (CP-05-005, CP-05-006) or declined.
 """
 
+from collections.abc import Iterator
 from types import SimpleNamespace
-from typing import cast
+from typing import Any, Never, cast
 
 import py_trees
 import pytest
@@ -91,6 +92,7 @@ from vultron.core.models.case_proposal_admission import (
 from vultron.core.models.case_proposal_decline import (
     CaseProposalDeclineRecord,
 )
+from vultron.core.models.protocols import PersistableModel
 from vultron.core.models.report import VulnerabilityReport
 from vultron.core.ports.case_persistence import CasePersistence
 from vultron.core.use_cases.received.case_proposal import (
@@ -123,7 +125,7 @@ _SENDER_RULE: SenderRule = CreateCaseProposalReceivedUseCase.sender_entitlement
 
 
 @pytest.fixture
-def dl():
+def dl() -> Iterator[SqliteDataLayer]:
     """Isolated store.
 
     ``clear_all()`` on both sides is required, not tidiness: the in-memory
@@ -195,13 +197,22 @@ def _proposal(
     )
 
 
-def _run_tree(dl, **kwargs) -> Status:
+def _run_tree(
+    dl: SqliteDataLayer
+    | _AcceptWriteFaults
+    | _AnsweredGuardFaults
+    | _OutboxAppendFaults,
+    **kwargs: Any,
+) -> Status:
     """Run the tree as :func:`_run_tree_result` does; return only its status."""
     return _run_tree_result(dl, **kwargs).status
 
 
 def _run_tree_result(
-    dl,
+    dl: SqliteDataLayer
+    | _AcceptWriteFaults
+    | _AnsweredGuardFaults
+    | _OutboxAppendFaults,
     *,
     call_out: CaseProposalCallOutBundle | None = None,
     report_id: str | None = _REPORT_URI,
@@ -264,16 +275,31 @@ def _run_tree_result(
     return result
 
 
-def _outbox_activities(dl) -> list:
+def _outbox_activities(
+    dl: SqliteDataLayer
+    | _AnsweredGuardFaults
+    | _OutboxAppendFaults
+    | _AcceptWriteFaults,
+) -> list:
     """Return the stored activity objects currently queued in the outbox."""
     return [obj for obj in (dl.read(i) for i in dl.outbox_list()) if obj]
 
 
-def _types_in_outbox(dl) -> list[str]:
+def _types_in_outbox(
+    dl: SqliteDataLayer
+    | _AnsweredGuardFaults
+    | _OutboxAppendFaults
+    | _AcceptWriteFaults,
+) -> list[str]:
     return [str(getattr(a, "type_", "")) for a in _outbox_activities(dl)]
 
 
-def _cases(dl) -> list:
+def _cases(
+    dl: SqliteDataLayer
+    | _AcceptWriteFaults
+    | _AnsweredGuardFaults
+    | _OutboxAppendFaults,
+) -> list:
     return [
         c
         for c in dl.list_objects("VulnerabilityCase")
@@ -289,7 +315,9 @@ def _cases(dl) -> list:
 @pytest.mark.spec("CP-05-002")
 @pytest.mark.spec("BT-23-001")
 class TestDeterministicDefaultAdmits:
-    def test_default_bundle_creates_the_case_and_accepts(self, dl):
+    def test_default_bundle_creates_the_case_and_accepts(
+        self, dl: SqliteDataLayer
+    ) -> None:
         """An unconfigured deployment admits every well-formed proposal."""
         status = _run_tree(dl)
 
@@ -298,7 +326,9 @@ class TestDeterministicDefaultAdmits:
         assert "Accept" in _types_in_outbox(dl)
         assert "Reject" not in _types_in_outbox(dl)
 
-    def test_explicit_deterministic_singleton_matches_the_default(self, dl):
+    def test_explicit_deterministic_singleton_matches_the_default(
+        self, dl: SqliteDataLayer
+    ) -> None:
         """Passing CASE_PROPOSAL_DETERMINISTIC is the same as passing nothing."""
         status = _run_tree(dl, call_out=CASE_PROPOSAL_DETERMINISTIC)
 
@@ -306,7 +336,9 @@ class TestDeterministicDefaultAdmits:
         assert len(_cases(dl)) == 1
         assert "Reject" not in _types_in_outbox(dl)
 
-    def test_admitting_backend_is_ticked_exactly_once(self, dl):
+    def test_admitting_backend_is_ticked_exactly_once(
+        self, dl: SqliteDataLayer
+    ) -> None:
         """The admission decision is made once, not once per Selector branch."""
         ticks: list[str] = []
 
@@ -322,7 +354,7 @@ class TestDeterministicDefaultAdmits:
 
 @pytest.mark.spec("CP-05-004")
 class TestDeclineEmitsReject:
-    def test_reject_is_queued_to_the_outbox(self, dl):
+    def test_reject_is_queued_to_the_outbox(self, dl: SqliteDataLayer) -> None:
         """CP-05-004: declining sends Reject(CaseProposal)."""
         status = _run_tree(dl, call_out=_declining_bundle([]))
 
@@ -332,7 +364,9 @@ class TestDeclineEmitsReject:
         )
         assert _types_in_outbox(dl) == ["Reject"]
 
-    def test_reject_is_addressed_to_the_vendor(self, dl):
+    def test_reject_is_addressed_to_the_vendor(
+        self, dl: SqliteDataLayer
+    ) -> None:
         """The vendor that proposed is the one told it was declined."""
         _run_tree(dl, call_out=_declining_bundle([]))
 
@@ -341,7 +375,9 @@ class TestDeclineEmitsReject:
         assert reject.actor == _CASE_ACTOR_URI
 
     @pytest.mark.spec("CP-05-009")
-    def test_reject_carries_the_proposal_inline(self, dl):
+    def test_reject_carries_the_proposal_inline(
+        self, dl: SqliteDataLayer
+    ) -> None:
         """AKM-03-003: the vendor cannot dereference a URI in our store.
 
         ``dl.read()`` rehydrates the stored activity, so the assertion reads the
@@ -363,7 +399,9 @@ class TestDeclineEmitsReject:
             == _REPORT_URI
         )
 
-    def test_decline_still_emits_reject_without_a_report_uri(self, dl):
+    def test_decline_still_emits_reject_without_a_report_uri(
+        self, dl: SqliteDataLayer
+    ) -> None:
         """The decision does not depend on the report URI being extractable."""
         status = _run_tree(dl, call_out=_declining_bundle([]), report_id=None)
 
@@ -375,18 +413,18 @@ class TestDeclineEmitsReject:
 class TestDeclineWritesNoCaseState:
     """A refusal precedes every effect, so no case state is left behind."""
 
-    def test_no_case_is_created(self, dl):
+    def test_no_case_is_created(self, dl: SqliteDataLayer) -> None:
         _run_tree(dl, call_out=_declining_bundle([]))
 
         assert _cases(dl) == []
 
-    def test_no_accept_is_sent(self, dl):
+    def test_no_accept_is_sent(self, dl: SqliteDataLayer) -> None:
         """The vendor must not receive both an Accept and a Reject."""
         _run_tree(dl, call_out=_declining_bundle([]))
 
         assert "Accept" not in _types_in_outbox(dl)
 
-    def test_no_create_is_queued(self, dl):
+    def test_no_create_is_queued(self, dl: SqliteDataLayer) -> None:
         """No case was created, so no Create(VulnerabilityCase) is sent."""
         _run_tree(dl, call_out=_declining_bundle([]))
 
@@ -412,7 +450,9 @@ class TestAFailedRejectDoesNotBecomeAnAccept:
     back and fails the tree.
     """
 
-    def test_no_wire_proposal_fails_instead_of_accepting(self, dl):
+    def test_no_wire_proposal_fails_instead_of_accepting(
+        self, dl: SqliteDataLayer
+    ) -> None:
         """A replay path with no wire proposal cannot build an inline Reject.
 
         The failed decline is an internal error, never a refusal or an admit
@@ -427,7 +467,9 @@ class TestAFailedRejectDoesNotBecomeAnAccept:
         assert _cases(dl) == [], "a declined proposal must create no case"
         assert _types_in_outbox(dl) == [], "nothing may be sent to the vendor"
 
-    def test_missing_trigger_port_fails_instead_of_accepting(self, dl):
+    def test_missing_trigger_port_fails_instead_of_accepting(
+        self, dl: SqliteDataLayer
+    ) -> None:
         """A caller that injected no TriggerActivityPort cannot emit."""
         status = _run_tree(
             dl, call_out=_declining_bundle([]), with_trigger_port=False
@@ -438,7 +480,9 @@ class TestAFailedRejectDoesNotBecomeAnAccept:
         assert _types_in_outbox(dl) == []
 
     @pytest.mark.spec("CLP-07-015")
-    def test_a_failed_emit_keeps_no_decline_record(self, dl):
+    def test_a_failed_emit_keeps_no_decline_record(
+        self, dl: SqliteDataLayer
+    ) -> None:
         """The record and its Reject are one act: "declined with nothing
         queued" is not a state the store can hold."""
         _run_tree(dl, call_out=_declining_bundle([]), with_proposal_dict=False)
@@ -448,7 +492,9 @@ class TestAFailedRejectDoesNotBecomeAnAccept:
         assert _types_in_outbox(dl) == []
 
     @pytest.mark.spec("CLP-07-015")
-    def test_a_redelivery_after_a_failed_decline_decides_afresh(self, dl):
+    def test_a_redelivery_after_a_failed_decline_decides_afresh(
+        self, dl: SqliteDataLayer
+    ) -> None:
         """Nothing of the failed decline was kept, so the next delivery is
         adjudicated from the beginning and its Reject is queued."""
         _run_tree(dl, call_out=_declining_bundle([]), with_proposal_dict=False)
@@ -462,7 +508,9 @@ class TestAFailedRejectDoesNotBecomeAnAccept:
         assert _cases(dl) == []
 
     @pytest.mark.spec("CLP-07-015")
-    def test_a_reject_with_no_decline_record_raises(self, dl):
+    def test_a_reject_with_no_decline_record_raises(
+        self, dl: SqliteDataLayer
+    ) -> None:
         """A queued Reject whose record is missing means the act's order
         broke, so the node raises and the act rolls back the Reject."""
         node = EmitRejectCaseProposalNode(
@@ -481,7 +529,9 @@ class TestAFailedRejectDoesNotBecomeAnAccept:
 
 @pytest.mark.spec("CP-05-004")
 class TestDeclineIsIdempotent:
-    def test_redelivery_does_not_queue_a_second_reject(self, dl):
+    def test_redelivery_does_not_queue_a_second_reject(
+        self, dl: SqliteDataLayer
+    ) -> None:
         """A retrying proposer gets one Reject, not one per delivery."""
         _run_tree(dl, call_out=_declining_bundle([]))
         assert _types_in_outbox(dl) == ["Reject"]
@@ -493,7 +543,9 @@ class TestDeclineIsIdempotent:
         assert _types_in_outbox(dl) == ["Reject"]
         assert ticks == [], "the decision stands; do not consult the backend"
 
-    def test_redelivery_after_the_reject_was_delivered_emits_nothing(self, dl):
+    def test_redelivery_after_the_reject_was_delivered_emits_nothing(
+        self, dl: SqliteDataLayer
+    ) -> None:
         """The bound holds *after* delivery, which is when the outbox empties.
 
         Delivery is what makes this hard. ``outbox_pop`` removes the ``Reject``
@@ -549,7 +601,9 @@ class TestDeclineIsIdempotent:
 @pytest.mark.spec("CP-05-005")
 @pytest.mark.spec("CP-05-006")
 class TestAnsweredProposalsAreNotReAdjudicated:
-    def test_duplicate_does_not_consult_the_call_out_point(self, dl):
+    def test_duplicate_does_not_consult_the_call_out_point(
+        self, dl: SqliteDataLayer
+    ) -> None:
         """An Accept already sent is irrevocable, so no later decline may run."""
         _run_tree(dl)  # first delivery admits
         assert len(_cases(dl)) == 1
@@ -564,7 +618,9 @@ class TestAnsweredProposalsAreNotReAdjudicated:
         )
         assert "Reject" not in _types_in_outbox(dl)
 
-    def test_guard_survives_a_missing_report_uri(self, dl):
+    def test_guard_survives_a_missing_report_uri(
+        self, dl: SqliteDataLayer
+    ) -> None:
         """The admission record answers the guard even with no report URI.
 
         The guard is keyed on the proposal, so a redelivery that names no
@@ -593,7 +649,7 @@ class TestAnsweredProposalsAreNotReAdjudicated:
 
 
 @pytest.mark.spec("BT-23-008")
-def test_deterministic_singleton_lives_in_core():
+def test_deterministic_singleton_lives_in_core() -> None:
     """BT-23-008: the dataclass and DETERMINISTIC default are core concerns."""
     assert (
         CASE_PROPOSAL_DETERMINISTIC.__class__.__module__
@@ -602,7 +658,7 @@ def test_deterministic_singleton_lives_in_core():
 
 
 @pytest.mark.spec("BT-23-009")
-def test_stochastic_singleton_lives_in_the_simulation_layer():
+def test_stochastic_singleton_lives_in_the_simulation_layer() -> None:
     """BT-23-009: the probabilistic backend stays out of core."""
     from vultron.demo.fuzzer.bundles.case_proposal import (
         CASE_PROPOSAL_STOCHASTIC,
@@ -618,7 +674,7 @@ def test_stochastic_singleton_lives_in_the_simulation_layer():
 
 
 @pytest.mark.spec("BT-18-001")
-def test_stochastic_backend_declares_its_blackboard_output():
+def test_stochastic_backend_declares_its_blackboard_output() -> None:
     """BT-18-001: an Evaluator declares the keys given on yes."""
     from vultron.demo.fuzzer.case_management import EvaluateCaseProposal
 
@@ -638,7 +694,9 @@ class TestDeclineReasonReachesTheProposer:
     below).
     """
 
-    def test_reject_carries_no_summary_when_no_reason_was_recorded(self, dl):
+    def test_reject_carries_no_summary_when_no_reason_was_recorded(
+        self, dl: SqliteDataLayer
+    ) -> None:
         """A decline is never blocked on having an explanation to give."""
         _run_tree(dl, call_out=_declining_bundle([]))
 
@@ -654,12 +712,12 @@ class TestDeclineReasonReachesTheProposer:
 class _AnsweredGuardFaults(SqliteDataLayer):
     """Store whose "was this already answered?" reads both fault."""
 
-    def list_objects(self, type_key):  # type: ignore[override]
+    def list_objects(self, type_key: str) -> list[PersistableModel]:  # type: ignore[override]
         if type_key == "Accept":
             raise RuntimeError("database is locked")
         return super().list_objects(type_key)
 
-    def find_case_by_report_id(self, report_id):  # type: ignore[override]
+    def find_case_by_report_id(self, report_id) -> Never:  # type: ignore[override]
         raise RuntimeError("database is locked")
 
 
@@ -668,7 +726,7 @@ class _OutboxAppendFaults(SqliteDataLayer):
 
     fail = True
 
-    def outbox_append(self, activity_id):  # type: ignore[override]
+    def outbox_append(self, activity_id: str) -> bool:  # type: ignore[override]
         if self.fail:
             raise RuntimeError("queue write fault")
         return super().outbox_append(activity_id)
@@ -679,13 +737,15 @@ class _AcceptWriteFaults(SqliteDataLayer):
 
     fail = True
 
-    def create(self, obj):  # type: ignore[override]
+    def create(self, obj) -> None:  # type: ignore[override]
         if self.fail and str(getattr(obj, "type_", "")) == "Accept":
             raise ValueError("simulated Accept write fault")
         return super().create(obj)
 
 
-def _fault_store(cls):
+def _fault_store(
+    cls: type[_AnsweredGuardFaults | _OutboxAppendFaults | _AcceptWriteFaults],
+) -> _AcceptWriteFaults | _AnsweredGuardFaults | _OutboxAppendFaults:
     _dl = cls("sqlite:///:memory:", actor_id=_CASE_ACTOR_URI)
     _dl.clear_all()
     return _dl
@@ -700,7 +760,7 @@ class TestAnUnanswerableStoreFailsRatherThanAdmits:
     runs it too. Letting the exception reach ``BTBridge`` is the only safe answer.
     """
 
-    def test_unreadable_answered_guard_does_not_admit(self):
+    def test_unreadable_answered_guard_does_not_admit(self) -> None:
         dl = _fault_store(_AnsweredGuardFaults)
         try:
             ticks: list[str] = []
@@ -713,14 +773,16 @@ class TestAnUnanswerableStoreFailsRatherThanAdmits:
             dl.clear_all()
             dl.close()
 
-    def test_unrecordable_decline_does_not_admit(self, dl, monkeypatch):
+    def test_unrecordable_decline_does_not_admit(
+        self, dl: SqliteDataLayer, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         """If the refusal cannot be made terminal, the tree fails.
 
         The write that cannot happen is ``RecordProposalDeclineNode``'s, in
         ``vultron.core.behaviors.case.nodes.proposal_admission_actions``.
         """
 
-        def _boom(self, obj):
+        def _boom(self, obj) -> None:
             if str(getattr(obj, "type_", "")) == "CaseProposalDeclineRecord":
                 raise ValueError("simulated decline-record write fault")
             return SqliteDataLayer.create(self, obj)
@@ -744,7 +806,7 @@ class TestAQueueFaultRollsTheDeclineBack:
     delivery declines afresh.
     """
 
-    def test_a_reject_that_was_never_enqueued_is_not_kept(self):
+    def test_a_reject_that_was_never_enqueued_is_not_kept(self) -> None:
         dl = _fault_store(_OutboxAppendFaults)
         try:
             first = _run_tree(dl, call_out=_declining_bundle([]))
@@ -782,7 +844,9 @@ class TestAFailedAcceptLeavesTheProposalUnanswered:
     """
 
     @pytest.mark.spec("CLP-07-013")
-    def test_a_fault_before_the_accept_leaves_the_proposal_unanswered(self):
+    def test_a_fault_before_the_accept_leaves_the_proposal_unanswered(
+        self,
+    ) -> None:
         dl = _fault_store(_AcceptWriteFaults)
         try:
             assert _run_tree(dl, call_out=_admitting_bundle([])) == (
@@ -822,7 +886,9 @@ class TestTheGateIsKeyedOnTheProposalNotTheReport:
     never consulted. A gate a sender can arrange to skip is not a gate.
     """
 
-    def test_a_second_proposal_on_the_same_report_is_still_adjudicated(self):
+    def test_a_second_proposal_on_the_same_report_is_still_adjudicated(
+        self,
+    ) -> None:
         second_proposal_uri = "https://evil.example.org/proposals/p-002"
         second_proposer_uri = "https://evil.example.org/actors/attacker"
 
@@ -932,7 +998,9 @@ class TestTheGateIsKeyedOnTheProposalNotTheReport:
 
 @pytest.mark.spec("CP-05-008")
 @pytest.mark.spec("CP-05-020")
-def test_second_proposer_for_an_accepted_report_gets_its_own_case(dl):
+def test_second_proposer_for_an_accepted_report_gets_its_own_case(
+    dl: SqliteDataLayer,
+) -> None:
     """Reuse is keyed on (report, proposer), never on the report alone.
 
     The first proposer's case stays its own: the second proposer is admitted
@@ -970,7 +1038,9 @@ def test_second_proposer_for_an_accepted_report_gets_its_own_case(dl):
 @pytest.mark.spec("CP-05-008")
 @pytest.mark.spec("CP-05-016")
 @pytest.mark.spec("CP-05-017")
-def test_new_proposal_id_from_the_owner_reuses_its_case(dl):
+def test_new_proposal_id_from_the_owner_reuses_its_case(
+    dl: SqliteDataLayer,
+) -> None:
     """The owner's second proposal for its own report is answered, not re-created.
 
     It gets its own ``Accept`` (a new proposal is a new request) whose result
@@ -1014,7 +1084,9 @@ def test_new_proposal_id_from_the_owner_reuses_its_case(dl):
 @pytest.mark.spec("CP-05-008")
 @pytest.mark.spec("CBT-06-002")
 @pytest.mark.spec("CP-05-017")
-def test_second_proposer_re_proposing_reuses_its_own_case(dl):
+def test_second_proposer_re_proposing_reuses_its_own_case(
+    dl: SqliteDataLayer,
+) -> None:
     """The report-only fast path returns the first proposer's case; the second
     proposer's own case is still found, not duplicated.
     """
@@ -1055,13 +1127,13 @@ _OTHER_PROPOSER_URI = "https://other.example.org/actors/other-vendor"
 _OTHER_PROPOSAL_URI = "https://other.example.org/proposals/p-001"
 
 
-def _drain_outbox(dl) -> None:
+def _drain_outbox(dl: SqliteDataLayer) -> None:
     """Deliver everything queued, so the next assertion sees only new sends."""
     while dl.outbox_pop() is not None:
         pass
 
 
-def _accepted_then_closed(dl) -> VulnerabilityCase:
+def _accepted_then_closed(dl: SqliteDataLayer) -> VulnerabilityCase:
     """Accept the first proposal, deliver its answers, then close its case."""
     assert _run_tree(dl) == Status.SUCCESS
     (case,) = _cases(dl)
@@ -1071,7 +1143,7 @@ def _accepted_then_closed(dl) -> VulnerabilityCase:
     return case
 
 
-def _case_state(dl) -> list[str]:
+def _case_state(dl: SqliteDataLayer) -> list[str]:
     """Every case and participant row, serialised, to detect any write."""
     rows = list(dl.list_objects("VulnerabilityCase")) + list(
         dl.list_objects("CaseParticipant")
@@ -1079,7 +1151,7 @@ def _case_state(dl) -> list[str]:
     return sorted(row.model_dump_json() for row in rows)
 
 
-def _ledger_count(dl) -> int:
+def _ledger_count(dl: SqliteDataLayer) -> int:
     return len(list(dl.list_objects("CaseLedgerEntry")))
 
 
@@ -1087,7 +1159,9 @@ def _proposal_id_of(activity) -> str:
     return str(getattr(activity.object_, "id_", activity.object_))
 
 
-def _decline_record(dl, proposal_uri: str) -> CaseProposalDeclineRecord:
+def _decline_record(
+    dl: SqliteDataLayer, proposal_uri: str
+) -> CaseProposalDeclineRecord:
     record = dl.read(CaseProposalDeclineRecord.build_id(proposal_uri))
     assert isinstance(record, CaseProposalDeclineRecord)
     return record
@@ -1105,7 +1179,9 @@ class TestTheOwnersNewProposalForAClosedCaseIsDeclined:
     for it.
     """
 
-    def test_it_is_answered_with_a_reject_and_nothing_else(self, dl):
+    def test_it_is_answered_with_a_reject_and_nothing_else(
+        self, dl: SqliteDataLayer
+    ) -> None:
         _accepted_then_closed(dl)
 
         status = _run_tree(dl, proposal_uri=_SECOND_PROPOSAL_URI)
@@ -1122,7 +1198,9 @@ class TestTheOwnersNewProposalForAClosedCaseIsDeclined:
             if activity_names_proposal(a, _SECOND_PROPOSAL_URI)
         ], "no Accept is even stored for the new proposal"
 
-    def test_the_reject_carries_the_proposal_inline_and_a_reason(self, dl):
+    def test_the_reject_carries_the_proposal_inline_and_a_reason(
+        self, dl: SqliteDataLayer
+    ) -> None:
         _accepted_then_closed(dl)
 
         _run_tree(dl, proposal_uri=_SECOND_PROPOSAL_URI)
@@ -1131,7 +1209,9 @@ class TestTheOwnersNewProposalForAClosedCaseIsDeclined:
         assert isinstance(reject.object_, as_CaseProposal)
         assert reject.summary == CLOSED_CASE_DECLINE_REASON
 
-    def test_nothing_is_written_for_the_case(self, dl):
+    def test_nothing_is_written_for_the_case(
+        self, dl: SqliteDataLayer
+    ) -> None:
         _accepted_then_closed(dl)
         ledger_before = _ledger_count(dl)
         state_before = _case_state(dl)
@@ -1146,7 +1226,9 @@ class TestTheOwnersNewProposalForAClosedCaseIsDeclined:
         )
         assert "Create" not in _types_in_outbox(dl)
 
-    def test_the_decline_is_recorded_on_the_proposal(self, dl):
+    def test_the_decline_is_recorded_on_the_proposal(
+        self, dl: SqliteDataLayer
+    ) -> None:
         _accepted_then_closed(dl)
 
         _run_tree(dl, proposal_uri=_SECOND_PROPOSAL_URI)
@@ -1159,7 +1241,9 @@ class TestTheOwnersNewProposalForAClosedCaseIsDeclined:
             is None
         ), "the accept path never began"
 
-    def test_the_admission_policy_is_not_consulted(self, dl):
+    def test_the_admission_policy_is_not_consulted(
+        self, dl: SqliteDataLayer
+    ) -> None:
         """The case's closure decides; the admission backend is not ticked."""
         _accepted_then_closed(dl)
         ticks: list[str] = []
@@ -1185,7 +1269,9 @@ class TestARedeliveryAfterCloseIsDeclined:
     (CP-05-005) and is not re-sent.
     """
 
-    def test_it_is_answered_with_a_reject_not_the_stored_accept(self, dl):
+    def test_it_is_answered_with_a_reject_not_the_stored_accept(
+        self, dl: SqliteDataLayer
+    ) -> None:
         _accepted_then_closed(dl)
         (stored_accept,) = list(dl.list_objects("Accept"))
 
@@ -1199,7 +1285,9 @@ class TestARedeliveryAfterCloseIsDeclined:
             stored_accept.id_
         ], "the stored Accept is kept, not revoked or re-minted"
 
-    def test_nothing_is_written_for_the_case(self, dl):
+    def test_nothing_is_written_for_the_case(
+        self, dl: SqliteDataLayer
+    ) -> None:
         _accepted_then_closed(dl)
         ledger_before = _ledger_count(dl)
         state_before = _case_state(dl)
@@ -1209,7 +1297,9 @@ class TestARedeliveryAfterCloseIsDeclined:
         assert _ledger_count(dl) == ledger_before
         assert _case_state(dl) == state_before
 
-    def test_a_second_redelivery_is_answered_from_the_record(self, dl):
+    def test_a_second_redelivery_is_answered_from_the_record(
+        self, dl: SqliteDataLayer
+    ) -> None:
         """The decision is not re-made and the Reject is not sent twice."""
         _accepted_then_closed(dl)
         _run_tree(dl)
@@ -1226,7 +1316,9 @@ class TestARedeliveryAfterCloseIsDeclined:
         assert _decline_record(dl, _PROPOSAL_URI) == first
         assert _ledger_count(dl) == ledger_before
 
-    def test_a_former_owner_is_declined_after_an_ownership_transfer(self, dl):
+    def test_a_former_owner_is_declined_after_an_ownership_transfer(
+        self, dl: SqliteDataLayer
+    ) -> None:
         """The proposal's own Accept names the case, not the current owner.
 
         After a transfer the owner lookup finds nothing for the former owner,
@@ -1252,12 +1344,14 @@ class TestTheClosedCaseCheckFailsTowardRefusal:
     'Admit'".
     """
 
-    def test_an_unreadable_ledger_fails_the_tree(self, dl, monkeypatch):
+    def test_an_unreadable_ledger_fails_the_tree(
+        self, dl: SqliteDataLayer, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         case = _accepted_then_closed(dl)
         ledger_before = _ledger_count(dl)
         real_list = SqliteDataLayer.list_objects
 
-        def _locked(self, type_key):
+        def _locked(self, type_key) -> list[PersistableModel]:
             if type_key == "CaseLedgerEntry":
                 raise RuntimeError("database is locked")
             return real_list(self, type_key)
@@ -1279,8 +1373,8 @@ class TestTheClosedCaseCheckFailsTowardRefusal:
     @pytest.mark.spec("CP-05-006")
     @pytest.mark.spec("CM-23-013")
     def test_a_case_the_store_does_not_hold_is_not_closed(
-        self, dl, monkeypatch
-    ):
+        self, dl: SqliteDataLayer, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         """A proposal resolving to a case this store does not hold names no
         closed case here (Regime 2, ADR-0087), so the decline arm is not
         taken."""
@@ -1303,7 +1397,7 @@ class TestTheClosedCaseCheckFailsTowardRefusal:
         assert node.update() == Status.FAILURE
         assert node.closed_case_id is None
 
-    def test_a_missing_datalayer_raises_rather_than_answering(self):
+    def test_a_missing_datalayer_raises_rather_than_answering(self) -> None:
         """With no store the node cannot tell, so neither status is safe."""
         node = CheckProposalCaseFullyClosedNode(
             proposal_id=_PROPOSAL_URI,
@@ -1320,8 +1414,8 @@ class TestTheClosedCaseCheckFailsTowardRefusal:
         ids=["no-wire-proposal", "no-trigger-port"],
     )
     def test_a_failed_reject_does_not_reuse_the_closed_case(
-        self, dl, broken_emit
-    ):
+        self, dl: SqliteDataLayer, broken_emit: dict[str, bool]
+    ) -> None:
         _accepted_then_closed(dl)
         ledger_before = _ledger_count(dl)
         state_before = _case_state(dl)
@@ -1339,7 +1433,9 @@ class TestTheClosedCaseCheckFailsTowardRefusal:
             is None
         ), "the decline is rolled back with its Reject (CLP-07-015)"
 
-    def test_the_next_delivery_declines_afresh(self, dl):
+    def test_the_next_delivery_declines_afresh(
+        self, dl: SqliteDataLayer
+    ) -> None:
         _accepted_then_closed(dl)
         _run_tree(
             dl, proposal_uri=_SECOND_PROPOSAL_URI, with_trigger_port=False
@@ -1353,7 +1449,9 @@ class TestTheClosedCaseCheckFailsTowardRefusal:
 
 @pytest.mark.spec("CP-05-008")
 @pytest.mark.spec("CP-05-020")
-def test_another_proposer_for_a_closed_cases_report_gets_its_own_case(dl):
+def test_another_proposer_for_a_closed_cases_report_gets_its_own_case(
+    dl: SqliteDataLayer,
+) -> None:
     """Another party's closed case does not decline this proposer (CP-05-008)."""
     closed = _accepted_then_closed(dl)
     closed_ledger = committed_semantic_types(dl, str(closed.id_))
@@ -1377,8 +1475,8 @@ def test_another_proposer_for_a_closed_cases_report_gets_its_own_case(dl):
 @pytest.mark.spec("CP-05-008")
 @pytest.mark.spec("CP-05-018")
 def test_the_accept_scan_is_skipped_when_the_owners_case_is_closed(
-    dl, monkeypatch
-):
+    dl: SqliteDataLayer, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """The owner's closed case decides; the ``Accept`` rows are not scanned."""
     _accepted_then_closed(dl)
 
@@ -1430,13 +1528,15 @@ _CASE_ID = "https://case-actor.example.org/cases/c-001"
         "object-without-id",
     ],
 )
-def test_accepted_case_id_reads_every_result_shape(result, expected):
+def test_accepted_case_id_reads_every_result_shape(
+    result, expected: str | None
+) -> None:
     store = cast(CasePersistence, _AcceptStore(result))
 
     assert accepted_case_id(store, _PROPOSAL_URI) == expected
 
 
-def test_accepted_case_id_is_none_without_a_stored_accept():
+def test_accepted_case_id_is_none_without_a_stored_accept() -> None:
     store = cast(CasePersistence, _AcceptStore(_CASE_ID))
 
     assert accepted_case_id(store, _SECOND_PROPOSAL_URI) is None
@@ -1457,7 +1557,7 @@ def _lookup_store(*cases: VulnerabilityCase) -> CasePersistence:
 @pytest.mark.parametrize("fast_path", [True, False], ids=["fast", "scan"])
 def test_find_proposer_case_matches_the_owner_however_it_is_spelled(
     fast_path: bool,
-):
+) -> None:
     """The owner comparison is ``same_actor_id``, the sender guard's (#4772)."""
     own = make(
         VulnerabilityCase,
@@ -1490,7 +1590,7 @@ def test_find_proposer_case_matches_the_owner_however_it_is_spelled(
 )
 def test_the_admission_record_check_uses_same_actor_id(
     monkeypatch: pytest.MonkeyPatch, recorded: str, expected: list[str]
-):
+) -> None:
     """The accepted case is reused only for the recorded proposer, compared as
     ``SenderIsProposalAuthorNode`` compares it (#4772)."""
     record = CaseProposalAdmissionRecord(
@@ -1524,7 +1624,9 @@ def test_the_admission_record_check_uses_same_actor_id(
 # ---------------------------------------------------------------------------
 
 
-def _participants_of(dl, case_id: str, actor_uri: str) -> list:
+def _participants_of(
+    dl: SqliteDataLayer, case_id: str, actor_uri: str
+) -> list:
     return [
         p
         for p in dl.list_objects("CaseParticipant")
@@ -1533,7 +1635,7 @@ def _participants_of(dl, case_id: str, actor_uri: str) -> list:
     ]
 
 
-def _accepted_then_transferred(dl) -> VulnerabilityCase:
+def _accepted_then_transferred(dl: SqliteDataLayer) -> VulnerabilityCase:
     """Accept the first proposal, deliver its answers, then move ownership.
 
     The transfer is applied as CM-21-002/003 leave it: the case is attributed
@@ -1576,7 +1678,7 @@ class TestAFormerOwnersRedeliveryReusesTheAcceptedCase:
     redelivery created a second case and then failed.
     """
 
-    def test_no_second_case_is_created(self, dl):
+    def test_no_second_case_is_created(self, dl: SqliteDataLayer) -> None:
         case = _accepted_then_transferred(dl)
 
         status = _run_tree(dl)
@@ -1588,7 +1690,9 @@ class TestAFormerOwnersRedeliveryReusesTheAcceptedCase:
         (stored,) = _cases(dl)
         assert str(stored.attributed_to) == _OTHER_PROPOSER_URI
 
-    def test_it_is_answered_with_the_stored_accept_unchanged(self, dl):
+    def test_it_is_answered_with_the_stored_accept_unchanged(
+        self, dl: SqliteDataLayer
+    ) -> None:
         case = _accepted_then_transferred(dl)
         (stored_accept,) = list(dl.list_objects("Accept"))
         sealed_before = read_sealed_body_dict(dl, str(stored_accept.id_))
@@ -1609,7 +1713,9 @@ class TestAFormerOwnersRedeliveryReusesTheAcceptedCase:
         )
         assert accepted_case_id(dl, _PROPOSAL_URI) == str(case.id_)
 
-    def test_nothing_is_written_for_the_case(self, dl):
+    def test_nothing_is_written_for_the_case(
+        self, dl: SqliteDataLayer
+    ) -> None:
         _accepted_then_transferred(dl)
         ledger_before = _ledger_count(dl)
         state_before = _case_state(dl)
@@ -1621,7 +1727,9 @@ class TestAFormerOwnersRedeliveryReusesTheAcceptedCase:
             "the former owner is not made CASE_OWNER again (CM-21-001)"
         )
 
-    def test_a_former_owner_off_the_roster_is_not_made_case_owner(self, dl):
+    def test_a_former_owner_off_the_roster_is_not_made_case_owner(
+        self, dl: SqliteDataLayer
+    ) -> None:
         """Native initialization adds a CASE_OWNER only for the case's owner.
 
         CM-21-009 keeps the former owner on the roster, so this state is not
@@ -1661,7 +1769,7 @@ class TestARedeliveryNamingAnotherReportReusesTheAcceptedCase:
     the *earlier* delivery wrote, not only on the report (#4650).
     """
 
-    def test_no_second_case_is_created(self, dl):
+    def test_no_second_case_is_created(self, dl: SqliteDataLayer) -> None:
         assert _run_tree(dl) == Status.SUCCESS
         (case,) = _cases(dl)
         _drain_outbox(dl)
@@ -1672,7 +1780,9 @@ class TestARedeliveryNamingAnotherReportReusesTheAcceptedCase:
             "the redelivery must not create a second case (CP-05-006)"
         )
 
-    def test_it_is_answered_with_the_stored_accept(self, dl):
+    def test_it_is_answered_with_the_stored_accept(
+        self, dl: SqliteDataLayer
+    ) -> None:
         assert _run_tree(dl) == Status.SUCCESS
         (stored_accept,) = list(dl.list_objects("Accept"))
         _drain_outbox(dl)
@@ -1698,7 +1808,9 @@ class TestAnotherSendersReuseOfAnAcceptedProposalId:
     native initialization does not write to it (#4650).
     """
 
-    def test_the_accepted_case_is_not_written(self, dl):
+    def test_the_accepted_case_is_not_written(
+        self, dl: SqliteDataLayer
+    ) -> None:
         assert _run_tree(dl) == Status.SUCCESS
         (case,) = _cases(dl)
         _drain_outbox(dl)
@@ -1715,7 +1827,7 @@ class TestAnotherSendersReuseOfAnAcceptedProposalId:
         )
 
     @pytest.mark.spec("HP-01-006")
-    def test_no_second_case_is_created(self, dl):
+    def test_no_second_case_is_created(self, dl: SqliteDataLayer) -> None:
         assert _run_tree(dl) == Status.SUCCESS
         (case,) = _cases(dl)
         _drain_outbox(dl)
@@ -1724,7 +1836,9 @@ class TestAnotherSendersReuseOfAnAcceptedProposalId:
 
         assert [c.id_ for c in _cases(dl)] == [case.id_]
 
-    def test_the_original_proposer_is_still_answered(self, dl):
+    def test_the_original_proposer_is_still_answered(
+        self, dl: SqliteDataLayer
+    ) -> None:
         assert _run_tree(dl) == Status.SUCCESS
         _drain_outbox(dl)
         _run_tree(dl, proposer_uri=_OTHER_PROPOSER_URI)
@@ -1736,7 +1850,9 @@ class TestAnotherSendersReuseOfAnAcceptedProposalId:
         assert _types_in_outbox(dl) == ["Accept"]
 
     @pytest.mark.spec("HP-01-006")
-    def test_the_other_sender_is_refused_and_sent_nothing(self, dl):
+    def test_the_other_sender_is_refused_and_sent_nothing(
+        self, dl: SqliteDataLayer
+    ) -> None:
         assert _run_tree(dl) == Status.SUCCESS
         _drain_outbox(dl)
 
@@ -1769,7 +1885,7 @@ class TestAnotherSendersReuseOfAClosedCasesProposalId:
     (#4719, AC-3).
     """
 
-    def test_no_decline_record_is_written(self, dl):
+    def test_no_decline_record_is_written(self, dl: SqliteDataLayer) -> None:
         _accepted_then_closed(dl)
 
         status = _run_tree(dl, proposer_uri=_OTHER_PROPOSER_URI)
@@ -1780,7 +1896,9 @@ class TestAnotherSendersReuseOfAClosedCasesProposalId:
         )
         assert _types_in_outbox(dl) == []
 
-    def test_the_original_proposer_is_still_declined(self, dl):
+    def test_the_original_proposer_is_still_declined(
+        self, dl: SqliteDataLayer
+    ) -> None:
         _accepted_then_closed(dl)
         _run_tree(dl, proposer_uri=_OTHER_PROPOSER_URI)
 
@@ -1797,7 +1915,9 @@ class TestAnotherSendersReuseOfADeclinedProposalId:
     """A declined proposal id reused by another sender is refused, not
     answered from the decline record."""
 
-    def test_the_other_sender_is_refused_and_sent_nothing(self, dl):
+    def test_the_other_sender_is_refused_and_sent_nothing(
+        self, dl: SqliteDataLayer
+    ) -> None:
         assert _run_tree(dl, call_out=_declining_bundle([])) == Status.SUCCESS
         record_before = _decline_record(dl, _PROPOSAL_URI).model_dump_json()
         _drain_outbox(dl)
@@ -1826,8 +1946,8 @@ class TestAnotherSendersReuseOfADeclinedProposalId:
     ],
 )
 def test_a_redelivery_naming_the_proposer_with_a_trailing_slash_is_answered(
-    dl, first_uri: str, redelivery_uri: str
-):
+    dl: SqliteDataLayer, first_uri: str, redelivery_uri: str
+) -> None:
     """A redelivery from the proposer is answered the same way however its
     actor id is written.
 
@@ -1851,7 +1971,9 @@ def test_a_redelivery_naming_the_proposer_with_a_trailing_slash_is_answered(
 
 
 @pytest.mark.spec("CP-05-006")
-def test_a_proposer_id_with_a_trailing_slash_is_recorded_canonically(dl):
+def test_a_proposer_id_with_a_trailing_slash_is_recorded_canonically(
+    dl: SqliteDataLayer,
+) -> None:
     """The proposer's id is stored without its trailing slash.
 
     Every proposer-keyed record and the CASE_OWNER participant name the
@@ -1871,7 +1993,9 @@ def test_a_proposer_id_with_a_trailing_slash_is_recorded_canonically(dl):
 
 
 @pytest.mark.spec("CP-05-006")
-def test_a_proposer_who_reported_with_a_trailing_slash_is_one_participant(dl):
+def test_a_proposer_who_reported_with_a_trailing_slash_is_one_participant(
+    dl: SqliteDataLayer,
+) -> None:
     """A report attributed to the proposer, in another spelling, adds no
     second participant for the same actor.
 
@@ -1896,8 +2020,11 @@ def test_a_proposer_who_reported_with_a_trailing_slash_is_one_participant(dl):
     ],
 )
 def test_a_proposal_cannot_store_the_slash_spelling_unnormalised(
-    dl, monkeypatch: pytest.MonkeyPatch, proposer_uri: str, reporter_uri: str
-):
+    dl: SqliteDataLayer,
+    monkeypatch: pytest.MonkeyPatch,
+    proposer_uri: str,
+    reporter_uri: str,
+) -> None:
     """A writer that skipped normalisation is refused, not stored (#5919).
 
     The case and participant records type their actor ids
@@ -1920,7 +2047,7 @@ def test_a_proposal_cannot_store_the_slash_spelling_unnormalised(
     assert _cases(dl) == []
 
 
-def _case_rows(dl, case_id: str) -> list[str]:
+def _case_rows(dl: SqliteDataLayer, case_id: str) -> list[str]:
     """The case and its participant rows, serialised, to detect any write."""
     rows = [dl.read(case_id)] + [
         p

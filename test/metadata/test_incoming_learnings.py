@@ -180,7 +180,10 @@ class TestLearningsIndexCli:
 
     @pytest.mark.spec("BW-02-006", "BW-02-007")
     def test_malformed_file_does_not_cost_the_valid_entries(
-        self, tmp_path: Path, monkeypatch, capsys
+        self,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str],
     ) -> None:
         """An unquoted colon in one title used to abort the whole index."""
         root = _repo(
@@ -200,7 +203,10 @@ class TestLearningsIndexCli:
 
     @pytest.mark.spec("BW-02-006", "BW-02-007")
     def test_clean_queue_writes_nothing_to_stderr(
-        self, tmp_path: Path, monkeypatch, capsys
+        self,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str],
     ) -> None:
         root = _repo(tmp_path, **{"20260901-good.md": _GOOD})
         monkeypatch.setattr(incoming, "_find_repo_root", lambda: root)

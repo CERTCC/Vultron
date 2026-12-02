@@ -192,7 +192,7 @@ class UpdateActorOutbox(DataLayerActionWithPorts, EmitCapable):
     ``vultron/core/behaviors/case/nodes.py``.
     """
 
-    def __init__(self, name: str | None = None):
+    def __init__(self, name: str | None = None) -> None:
         """
         Initialize UpdateActorOutbox node.
 

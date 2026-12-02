@@ -25,6 +25,8 @@ Covers ``actor_slug``, ``actor_db_url``, ``_is_memory_url``,
 cross-authority collision guard) and ``dispose_actor_engines``.
 """
 
+from collections.abc import Iterator
+
 import pytest
 
 from vultron.adapters.driven.datalayer_sqlite.engine import (
@@ -41,7 +43,7 @@ from vultron.adapters.driven.datalayer_sqlite.engine import (
 
 
 @pytest.fixture(autouse=True)
-def _clean_engine_caches():
+def _clean_engine_caches() -> Iterator[None]:
     """Leave both module caches exactly as they were found.
 
     ``_ENGINES`` and ``_STORE_CLAIMANTS`` are process-level, so a test that
@@ -63,17 +65,17 @@ def _clean_engine_caches():
 class TestActorSlug:
     """``actor_slug`` maps an actor URI to a filename component."""
 
-    def test_uses_the_final_path_segment(self):
+    def test_uses_the_final_path_segment(self) -> None:
         assert (
             actor_slug("https://example.org/api/v2/actors/vendor") == "vendor"
         )
 
-    def test_ignores_a_trailing_slash(self):
+    def test_ignores_a_trailing_slash(self) -> None:
         assert (
             actor_slug("https://example.org/api/v2/actors/vendor/") == "vendor"
         )
 
-    def test_uses_the_path_of_an_opaque_uri_not_the_whole_string(self):
+    def test_uses_the_path_of_an_opaque_uri_not_the_whole_string(self) -> None:
         """A ``urn:`` id *does* parse, so the scheme is dropped like any other.
 
         The raw-string fallback is reached only when ``urlsplit`` yields an empty
@@ -85,7 +87,7 @@ class TestActorSlug:
             == "uuid_2f0c1e6a-0000-0000-0000-000000000001"
         )
 
-    def test_accepts_a_bare_name(self):
+    def test_accepts_a_bare_name(self) -> None:
         assert actor_slug("finder") == "finder"
 
     @pytest.mark.parametrize(
@@ -97,13 +99,13 @@ class TestActorSlug:
         ],
     )
     def test_collapses_characters_that_are_unsafe_in_a_filename(
-        self, unsafe, expected
-    ):
+        self, unsafe: str, expected: str
+    ) -> None:
         """A slug becomes a path component, so it must not escape or quote."""
         assert actor_slug(unsafe) == expected
 
     @pytest.mark.parametrize("bad", ["", "/", "..", "/..", "./"])
-    def test_rejects_an_id_that_yields_no_usable_slug(self, bad):
+    def test_rejects_an_id_that_yields_no_usable_slug(self, bad: str) -> None:
         """Failing loudly beats silently sharing another actor's store."""
         with pytest.raises(
             ValueError,
@@ -111,7 +113,7 @@ class TestActorSlug:
         ):
             actor_slug(bad)
 
-    def test_two_authorities_with_one_segment_collide(self):
+    def test_two_authorities_with_one_segment_collide(self) -> None:
         """``actor_slug`` still collapses authority — the collision is now unreachable.
 
         The scheme and netloc are dropped, so two ids that differ only in
@@ -131,7 +133,7 @@ class TestActorSlug:
 class TestActorDbUrl:
     """``actor_db_url`` treats the configured URL as a template."""
 
-    def test_inserts_the_slug_into_a_file_url(self):
+    def test_inserts_the_slug_into_a_file_url(self) -> None:
         assert (
             actor_db_url(
                 "sqlite:////app/data/mydb.sqlite",
@@ -140,13 +142,17 @@ class TestActorDbUrl:
             == "sqlite:////app/data/mydb-vendor.sqlite"
         )
 
-    def test_supplies_a_default_suffix_when_the_template_has_none(self):
+    def test_supplies_a_default_suffix_when_the_template_has_none(
+        self,
+    ) -> None:
         assert (
             actor_db_url("sqlite:////app/data/mydb", "…/actors/vendor")
             == "sqlite:////app/data/mydb-vendor.sqlite"
         )
 
-    def test_a_directory_only_template_names_a_sibling_of_the_directory(self):
+    def test_a_directory_only_template_names_a_sibling_of_the_directory(
+        self,
+    ) -> None:
         """Footgun, pinned so a change to it is visible.
 
         ``Path("/app/data/").stem`` is ``"data"``, so a template that looks like
@@ -158,13 +164,13 @@ class TestActorDbUrl:
             == "sqlite:////app/data-vendor.sqlite"
         )
 
-    def test_names_an_anonymous_in_memory_database(self):
+    def test_names_an_anonymous_in_memory_database(self) -> None:
         """The resolved URL, not an Engine object, must carry store identity."""
         assert actor_db_url("sqlite:///:memory:", "…/actors/vendor") == (
             "sqlite:///file:vultron-vendor?mode=memory&cache=shared&uri=true"
         )
 
-    def test_preserves_a_named_in_memory_base(self):
+    def test_preserves_a_named_in_memory_base(self) -> None:
         """``create_app()`` isolates each app by naming its template (#534)."""
         resolved = actor_db_url(
             "sqlite:///file:app7?mode=memory&cache=shared&uri=true",
@@ -174,25 +180,27 @@ class TestActorDbUrl:
             "sqlite:///file:app7-vendor?mode=memory&cache=shared&uri=true"
         )
 
-    def test_two_named_deployments_hosting_one_actor_do_not_share(self):
+    def test_two_named_deployments_hosting_one_actor_do_not_share(
+        self,
+    ) -> None:
         template_a = "sqlite:///file:app7?mode=memory&cache=shared&uri=true"
         template_b = "sqlite:///file:app8?mode=memory&cache=shared&uri=true"
         assert actor_db_url(template_a, "…/actors/vendor") != actor_db_url(
             template_b, "…/actors/vendor"
         )
 
-    def test_two_actors_never_share_a_store(self):
+    def test_two_actors_never_share_a_store(self) -> None:
         template = "sqlite:////app/data/mydb.sqlite"
         assert actor_db_url(template, "…/actors/vendor") != actor_db_url(
             template, "…/actors/finder"
         )
 
-    def test_refuses_a_url_shape_it_cannot_rewrite(self):
+    def test_refuses_a_url_shape_it_cannot_rewrite(self) -> None:
         """Returning it unchanged would silently put two actors in one store."""
         with pytest.raises(ValueError, match="cannot derive"):
             actor_db_url("postgresql://localhost/vultron", "…/actors/vendor")
 
-    def test_is_not_idempotent_and_that_is_documented(self):
+    def test_is_not_idempotent_and_that_is_documented(self) -> None:
         """Callers must pass the *template*; re-applying appends a second slug.
 
         ``_memory_base_name`` cannot unambiguously strip one, because base
@@ -214,16 +222,16 @@ class TestMemoryUrlHelpers:
             "sqlite:///file:app7?mode=memory&cache=shared&uri=true",
         ],
     )
-    def test_recognises_both_in_memory_spellings(self, url):
+    def test_recognises_both_in_memory_spellings(self, url: str) -> None:
         assert _is_memory_url(url) is True
 
-    def test_a_file_url_is_not_in_memory(self):
+    def test_a_file_url_is_not_in_memory(self) -> None:
         assert _is_memory_url("sqlite:////app/data/mydb.sqlite") is False
 
-    def test_anonymous_memory_base_name_defaults(self):
+    def test_anonymous_memory_base_name_defaults(self) -> None:
         assert _memory_base_name("sqlite:///:memory:") == "vultron"
 
-    def test_named_memory_base_name_is_read_from_the_url(self):
+    def test_named_memory_base_name_is_read_from_the_url(self) -> None:
         assert (
             _memory_base_name(
                 "sqlite:///file:app7?mode=memory&cache=shared&uri=true"
@@ -233,18 +241,18 @@ class TestMemoryUrlHelpers:
 
 
 class TestGetActorEngine:
-    def test_two_instances_for_one_actor_share_one_engine(self):
+    def test_two_instances_for_one_actor_share_one_engine(self) -> None:
         """An actor's store must not split in two."""
         first = get_actor_engine("sqlite:///:memory:", "…/actors/eng-share")
         second = get_actor_engine("sqlite:///:memory:", "…/actors/eng-share")
         assert first is second
 
-    def test_two_actors_get_different_engines(self):
+    def test_two_actors_get_different_engines(self) -> None:
         a = get_actor_engine("sqlite:///:memory:", "…/actors/eng-a")
         b = get_actor_engine("sqlite:///:memory:", "…/actors/eng-b")
         assert a is not b
 
-    def test_caches_under_the_resolved_url(self):
+    def test_caches_under_the_resolved_url(self) -> None:
         get_actor_engine("sqlite:///:memory:", "…/actors/eng-key")
         assert (
             "sqlite:///file:vultron-eng-key?mode=memory&cache=shared&uri=true"
@@ -266,7 +274,9 @@ class TestGetActorEngineCollisionGuard:
     _FOREIGN = "http://case-actor:7999/api/v2/actors/eng-collide"
     _LOCAL = "http://vendor:7999/api/v2/actors/eng-collide"
 
-    def test_warns_when_a_second_authority_claims_the_same_store(self, caplog):
+    def test_warns_when_a_second_authority_claims_the_same_store(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
         import logging
 
         get_actor_engine("sqlite:///:memory:", self._LOCAL)
@@ -277,7 +287,9 @@ class TestGetActorEngineCollisionGuard:
             for r in caplog.records
         )
 
-    def test_does_not_warn_for_a_repeat_claim_by_the_same_id(self, caplog):
+    def test_does_not_warn_for_a_repeat_claim_by_the_same_id(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
         import logging
 
         get_actor_engine("sqlite:///:memory:", self._LOCAL)
@@ -288,12 +300,14 @@ class TestGetActorEngineCollisionGuard:
             for r in caplog.records
         )
 
-    def test_warns_rather_than_raises(self):
+    def test_warns_rather_than_raises(self) -> None:
         """The guard must not crash callers; it only alerts."""
         get_actor_engine("sqlite:///:memory:", self._LOCAL)
         get_actor_engine("sqlite:///:memory:", self._FOREIGN)
 
-    def test_the_claim_survives_disposal(self, caplog):
+    def test_the_claim_survives_disposal(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
         """Disposal is a legitimate reset; it must not erase who claimed what.
 
         That is why ``_STORE_CLAIMANTS`` is a separate dict from ``_ENGINES``:
@@ -311,7 +325,9 @@ class TestGetActorEngineCollisionGuard:
             for r in caplog.records
         )
 
-    def test_reset_store_claimants_re_arms_the_guard(self, caplog):
+    def test_reset_store_claimants_re_arms_the_guard(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
         """The explicit seam a test process needs (#3545).
 
         ``test_the_claim_survives_disposal`` above is the reason this has to be
@@ -332,7 +348,7 @@ class TestGetActorEngineCollisionGuard:
             for r in caplog.records
         )
 
-    def test_reset_store_claimants_leaves_the_engine_cache_alone(self):
+    def test_reset_store_claimants_leaves_the_engine_cache_alone(self) -> None:
         """Clearing the record must not double as a store reset."""
         engine = get_actor_engine("sqlite:///:memory:", self._LOCAL)
         key = actor_db_url("sqlite:///:memory:", self._LOCAL)
@@ -343,7 +359,7 @@ class TestGetActorEngineCollisionGuard:
 
 
 class TestDisposeActorEngines:
-    def test_disposes_one_actor_when_both_arguments_are_given(self):
+    def test_disposes_one_actor_when_both_arguments_are_given(self) -> None:
         keep = get_actor_engine("sqlite:///:memory:", "…/actors/disp-keep")
         get_actor_engine("sqlite:///:memory:", "…/actors/disp-drop")
 
@@ -358,7 +374,7 @@ class TestDisposeActorEngines:
             is keep
         )
 
-    def test_disposes_every_actor_of_one_named_memory_deployment(self):
+    def test_disposes_every_actor_of_one_named_memory_deployment(self) -> None:
         template = "sqlite:///file:disp-app?mode=memory&cache=shared&uri=true"
         other = "sqlite:///file:disp-other?mode=memory&cache=shared&uri=true"
         get_actor_engine(template, "…/actors/disp-x")
@@ -370,12 +386,12 @@ class TestDisposeActorEngines:
         assert not [k for k in _ENGINES if "disp-app-" in k]
         assert get_actor_engine(other, "…/actors/disp-x") is untouched
 
-    def test_disposes_everything_when_called_with_no_arguments(self):
+    def test_disposes_everything_when_called_with_no_arguments(self) -> None:
         get_actor_engine("sqlite:///:memory:", "…/actors/disp-all")
         dispose_actor_engines()
         assert _ENGINES == {}
 
-    def test_disposing_an_unknown_actor_is_a_no_op(self):
+    def test_disposing_an_unknown_actor_is_a_no_op(self) -> None:
         before = dict(_ENGINES)
         dispose_actor_engines("sqlite:///:memory:", "…/actors/disp-absent")
         assert before == _ENGINES

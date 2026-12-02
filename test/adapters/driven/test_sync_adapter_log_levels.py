@@ -20,6 +20,7 @@ INFO it scales with participant count and buries the protocol story.
 """
 
 import logging
+from collections.abc import Iterator
 
 import pytest
 
@@ -38,7 +39,7 @@ _ADAPTER_LOGGER = "vultron.adapters.driven.sync_activity_adapter"
 
 
 @pytest.fixture
-def dl():
+def dl() -> Iterator[SqliteDataLayer]:
     datalayer = SqliteDataLayer("sqlite:///:memory:", actor_id=_CASE_ACTOR)
     yield datalayer
     datalayer.close()
@@ -61,7 +62,9 @@ def entry() -> CaseLedgerEntry:
     return chain.to_ledger_entry()
 
 
-def _queued_records(caplog) -> list[logging.LogRecord]:
+def _queued_records(
+    caplog: pytest.LogCaptureFixture,
+) -> list[logging.LogRecord]:
     return [
         r
         for r in caplog.records
@@ -69,7 +72,11 @@ def _queued_records(caplog) -> list[logging.LogRecord]:
     ]
 
 
-def test_queued_add_line_is_debug(dl, entry, caplog):
+def test_queued_add_line_is_debug(
+    dl: SqliteDataLayer,
+    entry: CaseLedgerEntry,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     """The per-recipient Announce queue line is emitted at DEBUG."""
     adapter = SyncActivityAdapter(dl)
 
@@ -86,7 +93,11 @@ def test_queued_add_line_is_debug(dl, entry, caplog):
     assert all(r.levelno == logging.DEBUG for r in records)
 
 
-def test_queued_announce_line_not_emitted_at_info(dl, entry, caplog):
+def test_queued_announce_line_not_emitted_at_info(
+    dl: SqliteDataLayer,
+    entry: CaseLedgerEntry,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     """No queued-Announce record reaches an INFO-only handler."""
     adapter = SyncActivityAdapter(dl)
 
@@ -101,7 +112,9 @@ def test_queued_announce_line_not_emitted_at_info(dl, entry, caplog):
     assert not _queued_records(caplog)
 
 
-def test_announce_is_still_queued_to_the_outbox(dl, entry):
+def test_announce_is_still_queued_to_the_outbox(
+    dl: SqliteDataLayer, entry: CaseLedgerEntry
+) -> None:
     """Demoting the log level does not change delivery behaviour."""
     adapter = SyncActivityAdapter(dl)
 

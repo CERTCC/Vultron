@@ -50,7 +50,7 @@ class TestWritePrerunSentinel:
 
     DEMO_NAME = "rv"
 
-    def test_creates_manifest_file(self, tmp_path):
+    def test_creates_manifest_file(self, tmp_path: Path) -> None:
         manifest_path = write_prerun_sentinel(
             self.DEMO_NAME, output_root=tmp_path
         )
@@ -61,7 +61,9 @@ class TestWritePrerunSentinel:
             manifest_path == tmp_path / self.DEMO_NAME / DUMP_MANIFEST_FILENAME
         )
 
-    def test_manifest_conforms_to_democi_10_002_schema(self, tmp_path):
+    def test_manifest_conforms_to_democi_10_002_schema(
+        self, tmp_path: Path
+    ) -> None:
         """Manifest has all required DEMOCI-10-015 fields with correct values."""
         manifest_path = write_prerun_sentinel(
             self.DEMO_NAME, output_root=tmp_path
@@ -75,7 +77,7 @@ class TestWritePrerunSentinel:
         assert data["reason"]
         assert data["actors"] == []
 
-    def test_sentinel_reason_string_matches_spec(self, tmp_path):
+    def test_sentinel_reason_string_matches_spec(self, tmp_path: Path) -> None:
         """Reason string indicates the demo-runner had not yet started."""
         manifest_path = write_prerun_sentinel(
             self.DEMO_NAME, output_root=tmp_path
@@ -85,7 +87,7 @@ class TestWritePrerunSentinel:
         assert "sentinel" in data["reason"].lower()
         assert "not yet started" in data["reason"].lower()
 
-    def test_overwrites_existing_manifest(self, tmp_path):
+    def test_overwrites_existing_manifest(self, tmp_path: Path) -> None:
         """Sentinel overwrites any manifest already present at the path."""
         demo_dir = tmp_path / self.DEMO_NAME
         demo_dir.mkdir(parents=True, exist_ok=True)
@@ -101,8 +103,8 @@ class TestWritePrerunSentinel:
         assert "old" not in data
 
     def test_load_devlogs_fails_not_skips_on_sentinel(
-        self, tmp_path, monkeypatch
-    ):
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         """load_devlogs() reports failure — not skip — when sentinel is present.
 
         Verifies the DEMOCI-10-003 fail-vs-skip rule for the pre-harness path
@@ -126,7 +128,7 @@ class TestWritePrerunSentinel:
 class TestUnreplicatedActors:
     """An actor with no replica is still named in the manifest (#4248)."""
 
-    def test_manifest_lists_unreplicated_actors(self, tmp_path):
+    def test_manifest_lists_unreplicated_actors(self, tmp_path: Path) -> None:
         from vultron.demo.helpers.ledger_dump import (
             LedgerDumpReport,
             write_dump_manifest,
@@ -142,7 +144,7 @@ class TestUnreplicatedActors:
         ]
         assert data["actors"] == []
 
-    def test_unreplicated_defaults_to_empty(self, tmp_path):
+    def test_unreplicated_defaults_to_empty(self, tmp_path: Path) -> None:
         from vultron.demo.helpers.ledger_dump import LedgerDumpReport
 
         assert (
@@ -154,7 +156,7 @@ class TestUnreplicatedActors:
 class TestCaseActorDumpTarget:
     """The CaseActor's ledger is dumped from the dedicated container (#1876)."""
 
-    def test_targets_the_dedicated_case_actor_container(self):
+    def test_targets_the_dedicated_case_actor_container(self) -> None:
         from vultron.demo.helpers.ledger_dump import case_actor_dump_target
         from vultron.demo.utils import DataLayerClient, case_actor_id_on
 
@@ -169,7 +171,7 @@ class TestCaseActorDumpTarget:
         assert target.client is client
         assert target.route_key == "case-actor"
 
-    def test_route_key_follows_the_bound_actor(self):
+    def test_route_key_follows_the_bound_actor(self) -> None:
         """The key comes from the client's own actor id (ADR-0073)."""
         from vultron.demo.helpers.ledger_dump import case_actor_dump_target
         from vultron.demo.utils import DataLayerClient

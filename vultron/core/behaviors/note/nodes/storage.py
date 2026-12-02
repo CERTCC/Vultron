@@ -36,7 +36,7 @@ from vultron.core.sync_helpers import is_ledgered_activity
 class SaveNoteNode(DataLayerActionWithPorts):
     """Persist a Note to the DataLayer using upsert semantics."""
 
-    def __init__(self, note_obj: VultronNote, name: str | None = None):
+    def __init__(self, note_obj: VultronNote, name: str | None = None) -> None:
         super().__init__(name=name or self.__class__.__name__)
         self.note_obj = note_obj
 
@@ -106,7 +106,7 @@ class NoteIdNotTakenNode(FlaggedRepeatGuardMixin, DataLayerConditionWithPorts):
         case_id: str,
         activity_id: str,
         name: str | None = None,
-    ):
+    ) -> None:
         super().__init__(name=name or self.__class__.__name__)
         self.note_id = note_id
         self.case_id = case_id
@@ -152,6 +152,6 @@ class AttachNoteToCaseNode(CaseReferenceEditNode):
         note_id: str,
         case_id: str | None,
         name: str | None = None,
-    ):
+    ) -> None:
         super().__init__(ref_id=note_id, case_id=case_id, name=name)
         self.note_id = note_id

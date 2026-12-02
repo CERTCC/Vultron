@@ -122,7 +122,7 @@ def _recorded_gates() -> Iterator[list[str]]:
 class TestInviteeJoinsTheCase:
     """One invite chain, and whether an RM triage follows it (CM-11-002)."""
 
-    def test_an_accepting_invitee_triages_after_the_chain(self):
+    def test_an_accepting_invitee_triages_after_the_chain(self) -> None:
         """A vendor judges the report it was invited over (CM-11-002).
 
         The triage reads the canonical ledger through the case-actor
@@ -159,7 +159,7 @@ class TestInviteeJoinsTheCase:
         assert roster["vendor_client"] is state.client(COORDINATOR)
 
     @pytest.mark.spec("DEMOMA-17-002")
-    def test_triages_false_hands_the_roster_check_to_the_chain(self):
+    def test_triages_false_hands_the_roster_check_to_the_chain(self) -> None:
         """A coordinator joining to help coordinate runs no RM triage.
 
         Giving it one would put an ``engage_case`` act in the ledger the
@@ -198,7 +198,7 @@ class TestInviteeJoinsTheCase:
         )
 
     @pytest.mark.spec("DEMOCI-01-011")
-    def test_a_joined_prop_makes_the_roster_a_gate_that_keeps_it(self):
+    def test_a_joined_prop_makes_the_roster_a_gate_that_keeps_it(self) -> None:
         """A non-triaging joiner whose join the next act presupposes (#5535).
 
         The two-coordinator pair decides the case's ownership once its second
@@ -225,7 +225,7 @@ class TestInviteeJoinsTheCase:
         assert state.kept(JOINED) == str(state.case.id_)
 
     @pytest.mark.spec("DEMOCI-01-011")
-    def test_a_roster_that_never_fills_keeps_no_prop(self):
+    def test_a_roster_that_never_fills_keeps_no_prop(self) -> None:
         """The gate records the timeout and leaves the prop unkept.
 
         That is how the dependent fragment stops the story instead of
@@ -259,7 +259,9 @@ class TestInviteeJoinsTheCase:
             state.kept(JOINED)
 
     @pytest.mark.spec("DEMOCI-01-003", "DEMOCI-01-007")
-    def test_a_failed_triage_gate_is_recorded_and_the_join_returns(self):
+    def test_a_failed_triage_gate_is_recorded_and_the_join_returns(
+        self,
+    ) -> None:
         """What the ``nullcontext`` stub hid (#6155).
 
         A ``demo_gate`` records its failure, skips the steps inside it, and
@@ -307,7 +309,9 @@ class TestInviteeJoinsTheCase:
         # The triage depends on the roster, so the gate skipped it.
         stubs.triage.assert_not_called()
 
-    def test_the_join_stubs_fail_on_a_failure_a_real_block_suppressed(self):
+    def test_the_join_stubs_fail_on_a_failure_a_real_block_suppressed(
+        self,
+    ) -> None:
         """The guard that keeps the real context managers from failing open.
 
         A stub that raised inside a real block is recorded and suppressed, so
@@ -330,7 +334,7 @@ class TestInviteeJoinsTheCase:
             )
 
     @pytest.mark.spec("DEMOCI-01-011")
-    def test_a_prop_asked_for_on_the_triaging_path_is_refused(self):
+    def test_a_prop_asked_for_on_the_triaging_path_is_refused(self) -> None:
         """Only the non-triaging path keeps one, so the pairing raises.
 
         A triaging invitee's roster is already the gate inside
@@ -357,7 +361,7 @@ class TestInviteeJoinsTheCase:
         stubs.chain.assert_not_called()
 
     @pytest.mark.spec("CM-17-007")
-    def test_the_inviter_defaults_to_the_familys_coordinator(self):
+    def test_the_inviter_defaults_to_the_familys_coordinator(self) -> None:
         """Every coordinator-first caller is unchanged by the keyword (#5536).
 
         Only the Case Owner may invite (CM-17-007), and in this family that is
@@ -389,7 +393,7 @@ class TestInviteeJoinsTheCase:
         ], f"the gate must name the default inviter; got {labels!r}"
 
     @pytest.mark.spec("CM-17-007")
-    def test_a_named_inviter_invites_from_its_own_container(self):
+    def test_a_named_inviter_invites_from_its_own_container(self) -> None:
         """The vendor-first family has its first Vendor invite (#5536).
 
         Only the Case Owner may invite (CM-17-007), and which cast member that
@@ -432,7 +436,9 @@ class TestInviteeJoinsTheCase:
         )
 
     @pytest.mark.spec("CM-17-007")
-    def test_a_named_inviter_also_owns_the_non_triaging_roster_gate(self):
+    def test_a_named_inviter_also_owns_the_non_triaging_roster_gate(
+        self,
+    ) -> None:
         """The other arm of the join reads the same replica (#5536).
 
         A non-triaging joiner confirms the roster inside the chain's own
@@ -467,7 +473,7 @@ class TestInviteeJoinsTheCase:
         stubs.triage.assert_not_called()
 
     @pytest.mark.spec("DEMOMA-14-005")
-    def test_the_triage_roster_is_read_from_the_named_owner(self):
+    def test_the_triage_roster_is_read_from_the_named_owner(self) -> None:
         """A story whose owner changed mid-run names the owner of this step.
 
         ``invitee_triages_after_joining`` reads the roster from the Case
@@ -492,7 +498,9 @@ class TestInviteeJoinsTheCase:
         stubs.triage.assert_called_once()
 
     @pytest.mark.spec("DEMOMA-17-002")
-    def test_the_join_logs_the_milestone_the_scenario_numbers_it(self, caplog):
+    def test_the_join_logs_the_milestone_the_scenario_numbers_it(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
         """The default is the coordinator-first families' ``M2``.
 
         Every scenario that reached this step before the vendor-first half
@@ -512,7 +520,9 @@ class TestInviteeJoinsTheCase:
         assert "✓ M2: Joiner joined case" in caplog.text
 
     @pytest.mark.spec("DEMOMA-17-002")
-    def test_a_scenario_that_numbers_no_join_milestone_logs_none(self, caplog):
+    def test_a_scenario_that_numbers_no_join_milestone_logs_none(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
         """``milestone=None`` drops the number, not the line.
 
         ``rvv`` spends M2 on its replica synchronization, so the shared
@@ -550,12 +560,12 @@ class TestReporterCaseReplicaWaitBeforeVendorTriage:
     (genesis hash unavailable), the chain bootstrap fails with CLP-08-005.
     """
 
-    def test_reporter_wait_before_vendor_triage(self):
+    def test_reporter_wait_before_vendor_triage(self) -> None:
         state = story_state(*CAST, case=mock_case())
         state.invited(VENDOR, "urn:test:invite")
         call_order: list[str] = []
 
-        def _wait_for_case(client, case_id, **_kwargs):
+        def _wait_for_case(client, case_id, **_kwargs: object) -> None:
             if client is state.client(REPORTER):
                 call_order.append("reporter_wait")
 
@@ -614,7 +624,9 @@ class TestVendorAcceptsAndJoins:
     on the full suite; it is pinned here.
     """
 
-    def test_the_full_case_reply_waits_on_the_case_actor_container(self):
+    def test_the_full_case_reply_waits_on_the_case_actor_container(
+        self,
+    ) -> None:
         state = story_state(*CAST, case=mock_case())
         state.invited(VENDOR, "urn:test:invite")
 

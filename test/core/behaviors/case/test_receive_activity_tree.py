@@ -20,18 +20,23 @@ the commit and ``replica_effects``, and refuses at construction an
 emit-capable node in ``replica_effects`` that no registered exemption covers.
 """
 
+from typing import Any
+
 import py_trees
 import pytest
+from py_trees.behaviour import Behaviour
 from py_trees.common import Status
 from pydantic import ValidationError
 
 from test.support.act_runner import run_tree
+from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.core.behaviors import act_keys
 from vultron.core.behaviors.act_key_scope import seeded_value
 from vultron.core.behaviors.act_transaction import (
     ActTransaction,
     OneActExemption,
 )
+from vultron.core.behaviors.bridge import BTExecutionResult
 from vultron.core.behaviors.case.nodes.intake import (
     IntakeReceivedActivityNode,
 )
@@ -1322,7 +1327,11 @@ class TestClockDecisionOutcomes:
     """What each clock-decision outcome does to the tree (CLP-10-025)."""
 
     @staticmethod
-    def _run(datalayer, actor_id, decisions):
+    def _run(
+        datalayer: SqliteDataLayer,
+        actor_id: str,
+        decisions: list[Behaviour] | list[Any] | list[_Crashing],
+    ) -> tuple[BTExecutionResult, _Counting]:
         from vultron.core.behaviors.bridge import BTBridge
         from vultron.core.behaviors.case.nodes.clock_decision_stage import (
             ClockDecisionStage,
@@ -1345,7 +1354,7 @@ class TestClockDecisionOutcomes:
     @pytest.mark.spec("CLP-10-025")
     @pytest.mark.spec("CLP-10-057")
     def test_a_decision_that_records_nothing_succeeds(
-        self, datalayer, actor_id
+        self, datalayer: SqliteDataLayer, actor_id: str
     ) -> None:
         result, after = self._run(datalayer, actor_id, [_effect("NotDue")])
 
@@ -1356,7 +1365,10 @@ class TestClockDecisionOutcomes:
     @pytest.mark.spec("CLP-10-058")
     @pytest.mark.spec("CLP-10-059")
     def test_a_refused_commit_warns_and_the_tree_continues(
-        self, datalayer, actor_id, caplog
+        self,
+        datalayer: SqliteDataLayer,
+        actor_id: str,
+        caplog: pytest.LogCaptureFixture,
     ) -> None:
         second = _Counting("SecondDecision")
 
@@ -1379,7 +1391,7 @@ class TestClockDecisionOutcomes:
     @pytest.mark.spec("CLP-10-025")
     @pytest.mark.spec("CLP-10-060")
     def test_an_internal_error_ends_the_tree_as_an_internal_error(
-        self, datalayer, actor_id
+        self, datalayer: SqliteDataLayer, actor_id: str
     ) -> None:
         result, after = self._run(
             datalayer, actor_id, [_Crashing(name="Expiry")]

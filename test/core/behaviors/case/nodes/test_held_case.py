@@ -19,7 +19,9 @@ case.  The refusal is the path stage's on the no-case path, composed in one
 place (HP-01-039), so the door order is unchanged (HP-01-035).
 """
 
+from collections.abc import Callable
 from types import SimpleNamespace
+from typing import Any
 
 import py_trees
 import pytest
@@ -261,6 +263,8 @@ def _stage_act(
     ],
     ids=["Join", "Ignore", "Leave", "Offer(VulnerabilityCase)"],
 )
-def test_every_act_naming_its_case_declares_it(build, act) -> None:
+def test_every_act_naming_its_case_declares_it(
+    build: Callable[..., Any], act: CaseNamedByReference
+) -> None:
     """Each AKM-03-004 act's path stage carries the act."""
     assert _stage_act(build()) is act

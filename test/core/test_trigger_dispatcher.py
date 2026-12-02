@@ -29,7 +29,8 @@ The stub rows here use test-local request models bound to real result types;
 the end-to-end case runs the real registry against a real in-memory store.
 """
 
-from typing import assert_type
+from collections.abc import Iterator
+from typing import Any, assert_type
 
 import py_trees.behaviour
 import pytest
@@ -238,7 +239,7 @@ def _stub_rows() -> list[TriggerEntry]:
 
 
 @pytest.fixture
-def actor_and_dl():
+def actor_and_dl() -> Iterator[tuple[as_Service, SqliteDataLayer]]:
     actor = make(as_Service, name="Case Manager Co")
     reset_datalayer(actor.id_)
     dl = SqliteDataLayer("sqlite:///:memory:", actor_id=actor.id_)
@@ -250,7 +251,7 @@ def actor_and_dl():
 
 
 @pytest.fixture
-def ports(actor_and_dl):
+def ports(actor_and_dl: tuple[as_Service, SqliteDataLayer]) -> dict[str, Any]:
     _, dl = actor_and_dl
     return {
         "trigger_activity": TriggerActivityAdapter(dl),
@@ -260,7 +261,7 @@ def ports(actor_and_dl):
 
 
 @pytest.fixture(autouse=True)
-def _reset_stub_records():
+def _reset_stub_records() -> Iterator[None]:
     _SvcBtStubUseCase.built.clear()
     _SvcPlainStubUseCase.built.clear()
     yield
@@ -270,7 +271,7 @@ def _reset_stub_records():
 
 @pytest.mark.spec("TRIG-12-004")
 def test_bt_backed_row_is_built_with_the_whole_port_bundle(
-    actor_and_dl, ports
+    actor_and_dl: tuple[as_Service, SqliteDataLayer], ports: dict[str, Any]
 ) -> None:
     actor, dl = actor_and_dl
     clock = SystemClock()
@@ -291,7 +292,9 @@ def test_bt_backed_row_is_built_with_the_whole_port_bundle(
 @pytest.mark.spec("TRIG-12-004", "CM-11-014")
 @pytest.mark.parametrize("configured", [True, False])
 def test_a_takes_actor_config_row_is_built_with_the_local_actor_config(
-    actor_and_dl, ports, configured: bool
+    actor_and_dl: tuple[as_Service, SqliteDataLayer],
+    ports: dict[str, Any],
+    configured: bool,
 ) -> None:
     """The dispatcher hands its ``ActorConfig`` to a flagged row only.
 
@@ -321,7 +324,7 @@ def test_a_takes_actor_config_row_is_built_with_the_local_actor_config(
 
 @pytest.mark.spec("TRIG-12-004")
 def test_non_bt_backed_row_is_built_with_trigger_activity_and_the_clock(
-    actor_and_dl, ports
+    actor_and_dl: tuple[as_Service, SqliteDataLayer], ports: dict[str, Any]
 ) -> None:
     actor, dl = actor_and_dl
     clock = SystemClock()
@@ -341,7 +344,7 @@ def test_non_bt_backed_row_is_built_with_trigger_activity_and_the_clock(
 
 @pytest.mark.spec("TRIG-12-004")
 def test_request_type_with_no_row_is_a_lookup_failure(
-    actor_and_dl, ports
+    actor_and_dl: tuple[as_Service, SqliteDataLayer], ports: dict[str, Any]
 ) -> None:
     actor, dl = actor_and_dl
     dispatcher = RegistryTriggerDispatcher(
@@ -356,7 +359,7 @@ def test_request_type_with_no_row_is_a_lookup_failure(
 
 @pytest.mark.spec("UCORG-05-007")
 def test_result_of_the_wrong_type_is_a_contract_breach(
-    actor_and_dl, ports
+    actor_and_dl: tuple[as_Service, SqliteDataLayer], ports: dict[str, Any]
 ) -> None:
     actor, dl = actor_and_dl
     dispatcher = RegistryTriggerDispatcher(
@@ -370,7 +373,9 @@ def test_result_of_the_wrong_type_is_a_contract_breach(
 
 
 @pytest.mark.spec("UCORG-05-006")
-def test_conforms_to_the_trigger_dispatcher_port(actor_and_dl, ports) -> None:
+def test_conforms_to_the_trigger_dispatcher_port(
+    actor_and_dl: tuple[as_Service, SqliteDataLayer], ports: dict[str, Any]
+) -> None:
     """Assignment to the Protocol type is the static conformance check; the
     call through the Protocol-typed name still resolves the bound subtype."""
     actor, dl = actor_and_dl
@@ -392,7 +397,7 @@ def test_conforms_to_the_trigger_dispatcher_port(actor_and_dl, ports) -> None:
 @pytest.mark.spec("UCORG-05-006")
 @pytest.mark.spec("PRM-06-003")
 def test_real_registry_runs_add_on_behalf_status_to_a_status_result(
-    actor_and_dl, ports
+    actor_and_dl: tuple[as_Service, SqliteDataLayer], ports: dict[str, Any]
 ) -> None:
     """The real rows, a real store, a real BT: ``StatusResult`` comes back
     typed and the vendor's participant carries the asserted ``Vf``.

@@ -164,8 +164,8 @@ def _received(dl: SqliteDataLayer, activity_id: str) -> bool:
     "EP-09-011",
 )
 def test_an_inert_joiners_post_seed_read_brings_its_dropped_invites_back(
-    joiner_dl,
-):
+    joiner_dl: SqliteDataLayer,
+) -> None:
     # 1. The CASE_MANAGER admits the joiner while a first proposal is open.
     cm_dl, proposal_id = _first_proposal(_CASE_ID, received_event)
     accept_stub = _invited_joiner(cm_dl, _CASE_ID, received_event)

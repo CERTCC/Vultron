@@ -19,8 +19,11 @@ stopped running would otherwise still pass (#2241).
 """
 
 import logging
+from collections.abc import Callable, Iterator
+from typing import Any
 
 import pytest
+from fastapi.testclient import TestClient
 
 from test.demo._helpers import (
     expect_no_inbox_refusals,
@@ -32,7 +35,7 @@ from vultron.demo.exchange import report_with_embargo_demo as demo
 
 
 @pytest.fixture(scope="module")
-def demo_env(client):
+def demo_env(client: TestClient) -> Iterator[None]:
     """Route the demo's client at the in-process TestClient (DEMOMA-26-008)."""
     with route_exchange_demo_at_testclient(client, demo):
         yield
@@ -71,7 +74,12 @@ def demo_env(client):
     ],
     ids=["reporter-shorter", "reporter-longer", "no-actor-default"],
 )
-def test_demo(demo_env, demo_fn, verified, caplog):
+def test_demo(
+    demo_env: None,
+    demo_fn: Callable[..., Any],
+    verified: list[str],
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     """Each run completes with no accumulated failure and reaches its outcome.
 
     The demo's own ``demo_check`` blocks assert the EM state, which event is
@@ -95,7 +103,7 @@ def test_demo(demo_env, demo_fn, verified, caplog):
         assert line in caplog.text, f"verification never logged {line!r}"
 
 
-def test_every_run_is_registered():
+def test_every_run_is_registered() -> None:
     """All three outcomes run under ``vultron-demo report-with-embargo``."""
     registered = [fn for _, fn in demo._ALL_DEMOS]
     assert registered == [

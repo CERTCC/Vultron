@@ -21,9 +21,11 @@ once.  The case act counterpart of ``test_failed_act_redelivery.py``.
 """
 
 import logging
+from collections.abc import Iterator
 from typing import Any
 
 import pytest
+from fastapi.testclient import TestClient
 
 from test.adapters.driving.fastapi._redelivery import (
     assert_routed_as_archived_redelivery,
@@ -42,6 +44,7 @@ from test.core.use_cases.received.actor.test_role_offer_routing import (
 )
 from test.support.emitter import RecordingEmitter
 from test.support.received import delivered_body
+from vultron.adapters.driven.datalayer_sqlite.datalayer import SqliteDataLayer
 from vultron.adapters.driven.trigger_activity_adapter import (
     TriggerActivityAdapter,
 )
@@ -56,7 +59,9 @@ _ROLE_OFFER_ENTRY = "offer_case_participant_role"
 
 
 @pytest.fixture
-def served_manager():
+def served_manager() -> Iterator[
+    tuple[TestClient, SqliteDataLayer, RecordingEmitter]
+]:
     """The role-Offer CASE_MANAGER's store served by a real app."""
     dl = _store(_CASE_MANAGER_ID)
     with served_store(dl, _CASE_MANAGER_ID, "Case Actor") as (
@@ -80,8 +85,9 @@ def _forwards(emitter: RecordingEmitter) -> list[dict[str, Any]]:
 @pytest.mark.spec("ASK-07-010")
 @pytest.mark.spec("CM-24-018")
 def test_a_failed_role_offer_forward_commits_when_posted_again(
-    served_manager, caplog: pytest.LogCaptureFixture
-):
+    served_manager: tuple[TestClient, SqliteDataLayer, RecordingEmitter],
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     """The first post fails and keeps nothing but the archive; the second,
     routed as the archived copy, records the Offer and forwards it once."""
     client, dl, emitter = served_manager

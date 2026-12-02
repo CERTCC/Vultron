@@ -8,8 +8,8 @@ in isolation, causing TinyDB's record_to_object() to fall back to returning a
 raw Document instead of a deserialized domain object.
 """
 
-from collections.abc import Callable
-from typing import cast
+from collections.abc import Callable, Generator, Iterator
+from typing import Any, cast
 
 import py_trees
 import pytest
@@ -21,7 +21,7 @@ from test.support.refusal_notice import REFUSAL_NOTICE_WIRE_TYPE
 # imported for vocabulary registration side-effect
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.adapters.outbox_sealed_body import read_sealed_body_dict
-from vultron.core.behaviors.bridge import BTBridge
+from vultron.core.behaviors.bridge import BTBridge, BTExecutionResult
 from vultron.core.models.actor import VultronService
 from vultron.core.models.case_participant import CaseParticipant
 from vultron.enums.roles import CVDRole
@@ -32,12 +32,14 @@ from vultron.wire.as2.vocab.objects.vulnerability_case import (
 
 
 @pytest.fixture(autouse=True)
-def _close_sqlite_datalayers(monkeypatch):
+def _close_sqlite_datalayers(
+    monkeypatch: pytest.MonkeyPatch,
+) -> Iterator[None]:
     """Close all SqliteDataLayer instances created during each test."""
     created: list[SqliteDataLayer] = []
     original_init = SqliteDataLayer.__init__
 
-    def _tracking_init(self, *args, **kwargs):
+    def _tracking_init(self, *args: Any, **kwargs: Any) -> None:
         original_init(self, *args, **kwargs)
         created.append(self)
 
@@ -52,7 +54,7 @@ CASE_ACTOR_SERVICE_URL = "http://case-actor:7999/api/v2"
 
 
 @pytest.fixture
-def case_actor_service_url(monkeypatch):
+def case_actor_service_url(monkeypatch: pytest.MonkeyPatch) -> Iterator[str]:
     """Configure the CaseActor service a report receiver proposes its case to.
 
     A receiver of an ``Offer(VulnerabilityReport)`` refuses to propose a case
@@ -77,7 +79,7 @@ _CALL_REPORT = pytest.StashKey[pytest.TestReport]()
 
 
 @pytest.hookimpl(wrapper=True)
-def pytest_runtest_makereport(item, call):
+def pytest_runtest_makereport(item, call) -> Generator[None, Any, Any]:
     """Keep each test's call-phase report, for the rebuild check below."""
     report = yield
     if report.when == "call":
@@ -86,7 +88,9 @@ def pytest_runtest_makereport(item, call):
 
 
 @pytest.fixture(autouse=True)
-def _every_network_rebuilds_from_its_ledger(request, _close_sqlite_datalayers):
+def _every_network_rebuilds_from_its_ledger(
+    request: pytest.FixtureRequest, _close_sqlite_datalayers: None
+) -> Iterator[None]:
     """Every per-actor-store scenario rebuilds from its ledger (#4294 AC-5).
 
     Each ``LedgerNetwork`` a passing test built is checked when the test ends:
@@ -118,7 +122,9 @@ def call_passed(item: pytest.Item) -> bool:
 
 
 @pytest.fixture
-def tree_runs(monkeypatch) -> list[py_trees.behaviour.Behaviour]:
+def tree_runs(
+    monkeypatch: pytest.MonkeyPatch,
+) -> list[py_trees.behaviour.Behaviour]:
     """Every tree ``BTBridge.execute_with_setup`` runs during the test.
 
     A received delivery runs exactly one tree (CLP-10-005, ADR-0135): a
@@ -128,7 +134,7 @@ def tree_runs(monkeypatch) -> list[py_trees.behaviour.Behaviour]:
     runs: list[py_trees.behaviour.Behaviour] = []
     original = BTBridge.execute_with_setup
 
-    def _recording(self, tree, *args, **kwargs):
+    def _recording(self, tree, *args: Any, **kwargs: Any) -> BTExecutionResult:
         runs.append(tree)
         return original(self, tree, *args, **kwargs)
 

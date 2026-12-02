@@ -196,7 +196,7 @@ def _collect_violations() -> frozenset[str]:
 KNOWN_VIOLATIONS: frozenset[str] = frozenset()
 
 
-def test_attributed_to_mutations_use_save_many():
+def test_attributed_to_mutations_use_save_many() -> None:
     """BT update() methods assigning attributed_to MUST call save_many(), not save().
 
     Specs: CM-21-004, BTND-06-008.

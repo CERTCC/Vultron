@@ -27,6 +27,10 @@ import pytest
 from test.support.act_clock import ACT_AT
 from test.support.objects import authored_at, make
 from test.support.received import delivered_body
+from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
+from vultron.adapters.driven.trigger_activity_adapter import (
+    TriggerActivityAdapter,
+)
 from vultron.core.models.received_activity_record import (
     ReceivedActivityRecord,
 )
@@ -75,7 +79,9 @@ def _object_of(built: tuple[str, str]) -> dict[str, Any]:
 
 
 @pytest.mark.spec("SIG-01-004")
-def test_a_reporters_report_is_added_as_its_offer_carried_it(adapter, dl):
+def test_a_reporters_report_is_added_as_its_offer_carried_it(
+    adapter: TriggerActivityAdapter, dl: SqliteDataLayer
+) -> None:
     report = make(as_VulnerabilityReport, name="Report", attributed_to=_PEER)
     offer = rm_submit_report_activity(
         report, to=STORE_OWNER, actor=_PEER, at=authored_at()
@@ -91,7 +97,9 @@ def test_a_reporters_report_is_added_as_its_offer_carried_it(adapter, dl):
 
 
 @pytest.mark.spec("SIG-01-004")
-def test_without_its_offer_a_report_is_added_as_held(adapter, dl):
+def test_without_its_offer_a_report_is_added_as_held(
+    adapter: TriggerActivityAdapter, dl: SqliteDataLayer
+) -> None:
     """No carrying act is named, so the held copy is all there is."""
     report = make(
         as_VulnerabilityReport, name="Own", attributed_to=STORE_OWNER
@@ -106,7 +114,9 @@ def test_without_its_offer_a_report_is_added_as_held(adapter, dl):
 
 
 @pytest.mark.spec("SIG-01-004")
-def test_an_offered_item_is_added_as_its_offer_carried_it(adapter, dl):
+def test_an_offered_item_is_added_as_its_offer_carried_it(
+    adapter: TriggerActivityAdapter, dl: SqliteDataLayer
+) -> None:
     offer = offer_vulnerability_item_to_case_activity(
         make(
             VulnerabilityItem,
@@ -138,7 +148,9 @@ def test_an_offered_item_is_added_as_its_offer_carried_it(adapter, dl):
 
 
 @pytest.mark.spec("SIG-01-004")
-def test_a_decoy_in_the_offer_is_never_added(adapter, dl):
+def test_a_decoy_in_the_offer_is_never_added(
+    adapter: TriggerActivityAdapter, dl: SqliteDataLayer
+) -> None:
     """An extension key holding an object with the report's id, which the
     parser set aside, is never what the CASE_MANAGER signs and sends."""
     report = make(as_VulnerabilityReport, name="Report", attributed_to=_PEER)
@@ -170,8 +182,8 @@ def test_a_decoy_in_the_offer_is_never_added(adapter, dl):
     "answer", ["accept_case_proposal", "reject_case_proposal"]
 )
 def test_a_proposal_with_an_extension_key_is_answered_as_carried(
-    adapter, answer: str
-):
+    adapter: TriggerActivityAdapter, answer: str
+) -> None:
     """The parser admitted the proposal's extension key, so the answer does
     too: it is set aside for validation and kept in the JSON embedded."""
     proposal = make(

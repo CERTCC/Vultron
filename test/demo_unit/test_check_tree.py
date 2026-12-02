@@ -14,6 +14,8 @@
 """The check tree a scenario run leaves (DEMOCI-11-056, DEMOCI-11-057)."""
 
 import json
+from collections.abc import Iterator
+from typing import Never
 
 import pytest
 
@@ -42,7 +44,7 @@ from vultron.errors import DemoRecordingError
 
 
 @pytest.fixture(autouse=True)
-def _clean_accumulator():
+def _clean_accumulator() -> Iterator[None]:
     """The failure accumulator is module-level, so clear it either side."""
     reset_demo_failures()
     yield
@@ -53,15 +55,15 @@ class TestCaptureIsOffByDefault:
     """A scenario run outside the recorder behaves exactly as before."""
 
     @pytest.mark.spec("DEMOCI-11-056")
-    def test_no_recorder_is_installed_by_default(self):
+    def test_no_recorder_is_installed_by_default(self) -> None:
         assert active_recorder() is None
 
-    def test_the_three_context_managers_still_accumulate(self):
+    def test_the_three_context_managers_still_accumulate(self) -> Never:
         with demo_step("1. act"), demo_check("the act landed"):
             raise RuntimeError("no")
         assert [f.split(":")[0] for f in demo_failures()] == ["CHECK FAILED"]
 
-    def test_the_hooks_do_nothing(self):
+    def test_the_hooks_do_nothing(self) -> None:
         # Called with no capture installed, as every non-recorded demo run
         # does; an unpaired leave would raise if the slot were filled.
         enter_check(CheckKind.STEP, "nowhere")
@@ -72,7 +74,7 @@ class TestCaptureIsOffByDefault:
 
 class TestRecordedTree:
     @pytest.mark.spec("DEMOCI-11-056")
-    def test_every_entered_node_is_listed_in_order_and_nested(self):
+    def test_every_entered_node_is_listed_in_order_and_nested(self) -> None:
         with recording_checks() as recorder:
             with demo_step("1. the Reporter submits"):
                 pass
@@ -101,7 +103,7 @@ class TestRecordedTree:
         ]
 
     @pytest.mark.spec("DEMOCI-11-057")
-    def test_a_node_carries_its_outcome(self):
+    def test_a_node_carries_its_outcome(self) -> Never:
         with recording_checks() as recorder:
             with demo_check("this holds"):
                 pass
@@ -113,7 +115,7 @@ class TestRecordedTree:
             CheckOutcome.FAILED,
         ]
 
-    def test_a_failed_gate_skips_the_steps_inside_it(self):
+    def test_a_failed_gate_skips_the_steps_inside_it(self) -> Never:
         """The gate's own contract (DEMOCI-01-009) read off the tree."""
         with recording_checks() as recorder:
             with demo_gate("the precondition"):
@@ -125,7 +127,7 @@ class TestRecordedTree:
         assert gate.outcome is CheckOutcome.FAILED
         assert gate.children == ()
 
-    def test_a_base_exception_closes_the_node_as_failed(self):
+    def test_a_base_exception_closes_the_node_as_failed(self) -> Never:
         """A timeout or an interrupt is not a pass."""
         with pytest.raises(KeyboardInterrupt), recording_checks() as recorder:
             with demo_step("1. interrupted"):
@@ -137,7 +139,7 @@ class TestRecordedTree:
 
 class TestReadAttribution:
     @pytest.mark.spec("DEMOCI-11-057")
-    def test_a_read_lands_on_the_innermost_open_node(self):
+    def test_a_read_lands_on_the_innermost_open_node(self) -> None:
         with recording_checks() as recorder:
             with demo_gate("the Vendor reached RM.VALID"):
                 note_container_read("actor1")
@@ -148,7 +150,7 @@ class TestReadAttribution:
         assert gate.reads == ("actor1",)
         assert gate.children[0].reads == ("actor2",)
 
-    def test_reads_are_reported_in_name_order_without_repeats(self):
+    def test_reads_are_reported_in_name_order_without_repeats(self) -> None:
         """Delivery runs on worker threads, so call order is not stable."""
         with recording_checks() as recorder:
             with demo_check("the roster"):
@@ -159,7 +161,7 @@ class TestReadAttribution:
         [node] = recorder.tree()
         assert node.reads == ("actor1", "case-actor")
 
-    def test_a_read_outside_every_node_is_dropped(self):
+    def test_a_read_outside_every_node_is_dropped(self) -> None:
         with recording_checks() as recorder:
             note_container_read("actor0")
             with demo_step("1. act"):
@@ -175,7 +177,7 @@ class TestReadAttribution:
 
 
 class TestRecorderRefusals:
-    def test_a_second_capture_is_refused(self):
+    def test_a_second_capture_is_refused(self) -> None:
         with (
             recording_checks(),
             pytest.raises(
@@ -185,19 +187,19 @@ class TestRecorderRefusals:
             with recording_checks():
                 pass  # pragma: no cover - the inner block never runs
 
-    def test_the_capture_is_removed_when_the_run_raises(self):
+    def test_the_capture_is_removed_when_the_run_raises(self) -> Never:
         with pytest.raises(RuntimeError), recording_checks():
             raise RuntimeError("the scenario failed")
         assert active_recorder() is None
 
-    def test_an_unpaired_leave_is_refused(self):
+    def test_an_unpaired_leave_is_refused(self) -> None:
         with recording_checks() as recorder:
             with pytest.raises(
                 DemoRecordingError, match="while none was open"
             ):
                 recorder.leave(CheckOutcome.PASSED)
 
-    def test_reading_the_tree_with_a_node_open_is_refused(self):
+    def test_reading_the_tree_with_a_node_open_is_refused(self) -> None:
         with recording_checks() as recorder:
             recorder.enter(CheckKind.GATE, "still open")
             with pytest.raises(DemoRecordingError, match="still open"):
@@ -222,26 +224,28 @@ class TestRendering:
         ),
     )
 
-    def test_each_node_renders_on_its_own_indented_line(self):
+    def test_each_node_renders_on_its_own_indented_line(self) -> None:
         assert tree_lines(self.TREE) == [
             "gate the Vendor reached RM.VALID -> passed reads=actor1",
             "  check the Vendor holds the case -> failed reads=-",
         ]
 
-    def test_a_tree_round_trips_through_json(self):
+    def test_a_tree_round_trips_through_json(self) -> None:
         assert (
             tree_from_json(json.loads(json.dumps(tree_to_json(self.TREE))))
             == self.TREE
         )
 
-    def test_walk_yields_each_parent_before_its_children(self):
+    def test_walk_yields_each_parent_before_its_children(self) -> None:
         assert [node.label for node in walk(self.TREE)] == [
             "the Vendor reached RM.VALID",
             "the Vendor holds the case",
         ]
 
     @pytest.mark.parametrize("field_name", ["reads", "children"])
-    def test_a_string_where_a_list_belongs_is_refused(self, field_name):
+    def test_a_string_where_a_list_belongs_is_refused(
+        self, field_name: str
+    ) -> None:
         """A JSON string is iterable: ``reads: "actor1"`` would otherwise read
         back as six single-character cast members and compare as a real
         difference."""
@@ -308,6 +312,6 @@ class TestRendering:
             ],
         ],
     )
-    def test_a_malformed_tree_is_refused(self, raw):
+    def test_a_malformed_tree_is_refused(self, raw) -> None:
         with pytest.raises(DemoRecordingError):
             tree_from_json(raw)

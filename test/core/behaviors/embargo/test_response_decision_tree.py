@@ -91,30 +91,30 @@ def _make_tree(
 
 
 class TestRootStructure:
-    def test_returns_behaviour(self):
+    def test_returns_behaviour(self) -> None:
         tree = _make_tree()
         assert isinstance(tree, py_trees.behaviour.Behaviour)
 
-    def test_root_name(self):
+    def test_root_name(self) -> None:
         tree = _make_tree()
         assert tree.name == "ResponseDecisionSelector"
 
-    def test_root_is_selector(self):
+    def test_root_is_selector(self) -> None:
         tree = _make_tree()
         assert isinstance(tree, py_trees.composites.Selector)
 
-    def test_root_memory_false(self):
+    def test_root_memory_false(self) -> None:
         tree = _make_tree()
         assert tree.memory is False  # type: ignore[attr-defined]
 
     @pytest.mark.spec("EMB-15-003")
-    def test_two_arms_without_counter(self):
+    def test_two_arms_without_counter(self) -> None:
         """Flow B (no counter): accept + reject = 2 arms."""
         tree = _make_tree(counter=False)
         assert len(tree.children) == 2
 
     @pytest.mark.spec("EMB-15-003")
-    def test_three_arms_with_counter(self):
+    def test_three_arms_with_counter(self) -> None:
         """Flow A (with counter): accept + counter + reject = 3 arms."""
         tree = _make_tree(counter=True)
         assert len(tree.children) == 3
@@ -126,21 +126,21 @@ class TestRootStructure:
 
 
 class TestAcceptArm:
-    def test_accept_arm_is_sequence(self):
+    def test_accept_arm_is_sequence(self) -> None:
         tree = _make_tree()
         accept_arm = tree.children[0]
         assert isinstance(accept_arm, py_trees.composites.Sequence)
 
-    def test_accept_arm_memory_false(self):
+    def test_accept_arm_memory_false(self) -> None:
         tree = _make_tree()
         assert tree.children[0].memory is False  # type: ignore[attr-defined]
 
-    def test_accept_arm_name(self):
+    def test_accept_arm_name(self) -> None:
         tree = _make_tree()
         assert tree.children[0].name == "AcceptArm"
 
     @pytest.mark.spec("EMB-15-013")
-    def test_accept_arm_has_two_children(self):
+    def test_accept_arm_has_two_children(self) -> None:
         """AcceptArm: EvaluateEmbargoProposal + delegate, no approval gate."""
         tree = _make_tree()
         accept_arm = tree.children[0]
@@ -149,19 +149,19 @@ class TestAcceptArm:
     @pytest.mark.spec("EMB-15-005")
     def test_accept_arm_first_child_is_evaluate_embargo_proposal_deterministic(
         self,
-    ):
+    ) -> None:
         """EMB-15-001: EvaluateEmbargoProposal defaults to AlwaysSucceed."""
         tree = _make_tree()
         evaluate_node = tree.children[0].children[0]
         assert isinstance(unwrap_call_out(evaluate_node), AlwaysSucceed)
 
     @pytest.mark.spec("EMB-15-013")
-    def test_accept_arm_first_child_name(self):
+    def test_accept_arm_first_child_name(self) -> None:
         tree = _make_tree()
         evaluate_node = tree.children[0].children[0]
         assert evaluate_node.name == "EvaluateEmbargoProposal"
 
-    def test_accept_arm_second_child_is_delegate(self):
+    def test_accept_arm_second_child_is_delegate(self) -> None:
         tree = _make_tree()
         delegate = tree.children[0].children[1]
         assert delegate.name == "AcceptDelegate"
@@ -183,13 +183,13 @@ class TestNoApprovalGate:
 
     @pytest.mark.spec("EMB-15-013")
     @pytest.mark.parametrize("counter", [False, True])
-    def test_tree_has_no_approval_gate(self, counter: bool):
+    def test_tree_has_no_approval_gate(self, counter: bool) -> None:
         tree = _make_tree(counter=counter)
         names = {node.name for node in tree.iterate()}
         assert names.isdisjoint(_REMOVED_GATE_NAMES)
 
     @pytest.mark.spec("EMB-15-013")
-    def test_bundle_has_no_owner_approval_factory(self):
+    def test_bundle_has_no_owner_approval_factory(self) -> None:
         field_names = {
             f.name for f in dataclasses.fields(EmbargoCallOutBundle)
         }
@@ -205,7 +205,7 @@ class TestNoApprovalGate:
 
 class TestEvaluateEmbargoProposalCallOut:
     @pytest.mark.spec("EMB-15-005")
-    def test_stochastic_evaluate_is_correct_fuzzer_class(self):
+    def test_stochastic_evaluate_is_correct_fuzzer_class(self) -> None:
         """STOCHASTIC bundle: EvaluateEmbargoProposal → fuzzer class."""
         tree = _make_tree(call_out=EMBARGO_STOCHASTIC)
         evaluate_node = tree.children[0].children[0]
@@ -214,7 +214,7 @@ class TestEvaluateEmbargoProposalCallOut:
         )
 
     @pytest.mark.spec("EMB-15-005")
-    def test_custom_evaluate_factory_wired(self):
+    def test_custom_evaluate_factory_wired(self) -> None:
         """Custom evaluate_embargo_proposal_factory is injected."""
         called = {"flag": False}
 
@@ -242,52 +242,54 @@ class TestEvaluateEmbargoProposalCallOut:
 
 class TestCounterArm:
     @pytest.mark.spec("EMB-15-003")
-    def test_counter_arm_absent_when_no_counter_bt(self):
+    def test_counter_arm_absent_when_no_counter_bt(self) -> None:
         """Flow B: no counter_bt → only 2 arms (no CounterArm)."""
         tree = _make_tree(counter=False)
         names = [c.name for c in tree.children]
         assert "CounterArm" not in names
 
     @pytest.mark.spec("EMB-15-003")
-    def test_counter_arm_present_when_counter_bt_supplied(self):
+    def test_counter_arm_present_when_counter_bt_supplied(self) -> None:
         """Flow A: counter_bt supplied → CounterArm is child[1]."""
         tree = _make_tree(counter=True)
         assert tree.children[1].name == "CounterArm"
 
-    def test_counter_arm_is_sequence(self):
+    def test_counter_arm_is_sequence(self) -> None:
         tree = _make_tree(counter=True)
         assert isinstance(tree.children[1], py_trees.composites.Sequence)
 
-    def test_counter_arm_memory_false(self):
+    def test_counter_arm_memory_false(self) -> None:
         tree = _make_tree(counter=True)
         assert tree.children[1].memory is False  # type: ignore[attr-defined]
 
-    def test_counter_arm_has_two_children(self):
+    def test_counter_arm_has_two_children(self) -> None:
         tree = _make_tree(counter=True)
         counter_arm = tree.children[1]
         assert len(counter_arm.children) == 2
 
     @pytest.mark.spec("EMB-15-003")
     @pytest.mark.spec("EMB-15-012")
-    def test_counter_arm_first_child_is_willing_to_counter_deterministic(self):
+    def test_counter_arm_first_child_is_willing_to_counter_deterministic(
+        self,
+    ) -> None:
         """EMB-15-003: WillingToCounterEmbargoProposal defaults to AlwaysFail."""
         tree = _make_tree(counter=True)
         willing = tree.children[1].children[0]
         assert isinstance(unwrap_call_out(willing), AlwaysFail)
 
-    def test_counter_arm_first_child_name(self):
+    def test_counter_arm_first_child_name(self) -> None:
         tree = _make_tree(counter=True)
         willing = tree.children[1].children[0]
         assert willing.name == "WillingToCounterEmbargoProposal"
 
     @pytest.mark.spec("EMB-15-011")
-    def test_counter_arm_second_child_is_delegate(self):
+    def test_counter_arm_second_child_is_delegate(self) -> None:
         tree = _make_tree(counter=True)
         delegate = tree.children[1].children[1]
         assert delegate.name == "CounterDelegate"
 
     @pytest.mark.spec("EMB-15-003")
-    def test_counter_arm_first_child_stochastic(self):
+    def test_counter_arm_first_child_stochastic(self) -> None:
         """STOCHASTIC bundle: WillingToCounterEmbargoProposal → fuzzer class."""
         tree = _make_tree(counter=True, call_out=EMBARGO_STOCHASTIC)
         willing = tree.children[1].children[0]
@@ -295,7 +297,7 @@ class TestCounterArm:
             unwrap_call_out(willing), WillingToCounterEmbargoProposal
         )
 
-    def test_custom_willing_to_counter_factory_wired(self):
+    def test_custom_willing_to_counter_factory_wired(self) -> None:
         """Custom willing_to_counter_factory is injected into the counter arm."""
         called = {"flag": False}
 
@@ -324,13 +326,13 @@ class TestCounterArm:
 class TestRejectArm:
     @pytest.mark.spec("EMB-15-004")
     @pytest.mark.spec("EMB-15-008")
-    def test_reject_arm_is_last_child_without_counter(self):
+    def test_reject_arm_is_last_child_without_counter(self) -> None:
         """Flow B: reject arm is child[1] (last, index 1)."""
         tree = _make_tree(counter=False)
         assert tree.children[1].name == "RejectDelegate"
 
     @pytest.mark.spec("EMB-15-004")
-    def test_reject_arm_is_last_child_with_counter(self):
+    def test_reject_arm_is_last_child_with_counter(self) -> None:
         """Flow A: reject arm is child[2] (last, index 2)."""
         tree = _make_tree(counter=True)
         assert tree.children[2].name == "RejectDelegate"
@@ -410,7 +412,9 @@ class TestBTBridgeIntegration:
     @pytest.mark.spec("EMB-15-006")
     @pytest.mark.spec("EMB-15-013")
     @pytest.mark.parametrize("accepts", [True, False])
-    def test_case_owner_answer_follows_evaluate_alone(self, accepts: bool):
+    def test_case_owner_answer_follows_evaluate_alone(
+        self, accepts: bool
+    ) -> None:
         """CASE_OWNER: EvaluateEmbargoProposal's answer is the owner's answer."""
         self._assert_answer_follows_evaluate(
             _OWNER_ACTOR, CVDRole.CASE_OWNER, accepts=accepts
@@ -418,7 +422,9 @@ class TestBTBridgeIntegration:
 
     @pytest.mark.spec("EMB-15-013")
     @pytest.mark.parametrize("accepts", [True, False])
-    def test_non_owner_answer_follows_evaluate_alone(self, accepts: bool):
+    def test_non_owner_answer_follows_evaluate_alone(
+        self, accepts: bool
+    ) -> None:
         """Non-owner invitee: EvaluateEmbargoProposal alone decides its answer.
 
         No approval is sought from the Case Owner: a yes ticks the accept
@@ -470,7 +476,9 @@ class TestBTBridgeIntegration:
     @pytest.mark.spec("EMB-15-004")
     @pytest.mark.spec("EMB-15-013")
     @pytest.mark.parametrize("accepts", [True, False])
-    def test_unknown_actor_answer_follows_evaluate_alone(self, accepts: bool):
+    def test_unknown_actor_answer_follows_evaluate_alone(
+        self, accepts: bool
+    ) -> None:
         """Actor not in the case: no role read gates the accept arm.
 
         EvaluateEmbargoProposal's yes ticks the accept delegate even for an
@@ -505,7 +513,7 @@ class TestBTBridgeIntegration:
     # ------------------------------------------------------------------
 
     @pytest.mark.spec("EMB-15-001")
-    def test_flow_a_accept_delegation(self):
+    def test_flow_a_accept_delegation(self) -> None:
         """Flow A: deterministic default → accept_bt is ticked, result is SUCCESS."""
         scenario = BTTestScenario(actor_id=_OWNER_ACTOR)
         owner_p = _make_participant(_OWNER_ACTOR, CVDRole.CASE_OWNER)
@@ -536,7 +544,7 @@ class TestBTBridgeIntegration:
 
     @pytest.mark.spec("EMB-15-003")
     @pytest.mark.spec("EMB-15-011")
-    def test_flow_a_counter_delegation_when_willing(self):
+    def test_flow_a_counter_delegation_when_willing(self) -> None:
         """Flow A: WillingToCounter → SUCCESS → counter_bt is ticked."""
         # Accept arm fails because EvaluateEmbargoProposal returns FAILURE,
         # so the AcceptArm Sequence short-circuits at child[0] (never
@@ -579,7 +587,7 @@ class TestBTBridgeIntegration:
 
     @pytest.mark.spec("EMB-15-004")
     @pytest.mark.spec("EMB-15-008")
-    def test_flow_a_reject_delegation_when_all_arms_fail(self):
+    def test_flow_a_reject_delegation_when_all_arms_fail(self) -> None:
         """Flow A: accept + counter arms fail → reject_bt is ticked (EMB-15-004).
 
         Accept arm fails because EvaluateEmbargoProposal → FAILURE.
@@ -621,7 +629,7 @@ class TestBTBridgeIntegration:
     # ------------------------------------------------------------------
 
     @pytest.mark.spec("EMB-15-001")
-    def test_flow_b_accept_delegation(self):
+    def test_flow_b_accept_delegation(self) -> None:
         """Flow B: CASE_OWNER + default-accept → accept_bt ticked, no counter arm."""
         scenario = BTTestScenario(actor_id=_OWNER_ACTOR)
         owner_p = _make_participant(_OWNER_ACTOR, CVDRole.CASE_OWNER)
@@ -647,7 +655,7 @@ class TestBTBridgeIntegration:
         )
 
     @pytest.mark.spec("EMB-15-004")
-    def test_flow_b_reject_delegation(self):
+    def test_flow_b_reject_delegation(self) -> None:
         """Flow B: accept arm fails → reject_bt is ticked (EMB-15-004).
 
         The accept arm fails because EvaluateEmbargoProposal → FAILURE.

@@ -86,7 +86,12 @@ def dl() -> Iterator[SqliteDataLayer]:
         yield store
 
 
-def _project(dl: SqliteDataLayer, port: Any, **overrides: Any):
+def _project(
+    dl: SqliteDataLayer, port: Any, **overrides: Any
+) -> dict[
+    str,
+    list[JsonValue] | dict[str, JsonValue] | str | bool | int | float | None,
+]:
     args: dict[str, Any] = {
         "case_id": CASE_ID,
         "actor_id": COORDINATOR,

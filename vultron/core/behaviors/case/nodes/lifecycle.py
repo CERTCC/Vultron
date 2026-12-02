@@ -125,7 +125,7 @@ class CommitCaseLedgerEntryNode(DataLayerActionWithPorts):
     Per specs/sync-ledger-replication.yaml SYNC-02-001, SYNC-02-003.
     """
 
-    def __init__(self, name: str | None = None):
+    def __init__(self, name: str | None = None) -> None:
         super().__init__(name=name or self.__class__.__name__)
         self._sync_port: Any = None
 

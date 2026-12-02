@@ -44,7 +44,7 @@ from vultron.adapters.driven.trigger_activity_adapter import (
 )
 from vultron.adapters.driven.wire_render.as2 import As2WireRenderAdapter
 from vultron.adapters.outbox_sealed_body import dump_outbound_body
-from vultron.core.behaviors.bridge import BTBridge
+from vultron.core.behaviors.bridge import BTBridge, BTExecutionResult
 from vultron.core.behaviors.embargo.expiry_tree import (
     create_commit_and_record_expiry_tree,
 )
@@ -209,7 +209,9 @@ def _count(net: LedgerNetwork) -> int:
     return len(committed_semantic_types(net.stores[MANAGER], net.case_id))
 
 
-def _assert_replicas_match(net: LedgerNetwork, replicas: tuple[str, ...]):
+def _assert_replicas_match(
+    net: LedgerNetwork, replicas: tuple[str, ...]
+) -> None:
     for replica in replicas:
         _sync(net, replica)
         assert net.register(replica) == net.register(MANAGER), replica
@@ -245,7 +247,7 @@ class TestReceivedActivation:
     @pytest.mark.spec("EP-05-001")
     @pytest.mark.spec("MSM-07-005")
     @pytest.mark.spec("MSM-07-023")
-    def test_the_accept_then_one_update_per_carried_over_row(self):
+    def test_the_accept_then_one_update_per_carried_over_row(self) -> None:
         """A shorter revision: the Accept is the step and the owner's
         agreement; every other signatory's row is its own entry."""
         net = LedgerNetwork("https://example.org/cases/ac-received")
@@ -273,7 +275,7 @@ class TestReceivedActivation:
 
     @pytest.mark.spec("CM-23-016")
     @pytest.mark.spec("EP-09-007")
-    def test_replicas_hold_the_managers_register_and_rows(self):
+    def test_replicas_hold_the_managers_register_and_rows(self) -> None:
         net = LedgerNetwork("https://example.org/cases/ac-received-copy")
         revision_id = _propose(net, "short", 30)
         _owner_activates(net, revision_id)
@@ -288,7 +290,7 @@ class TestReceivedActivation:
     @pytest.mark.integration
     @pytest.mark.spec("CM-23-016")
     @pytest.mark.spec("EMB-18-005")
-    def test_with_another_proposal_open(self):
+    def test_with_another_proposal_open(self) -> None:
         """The other proposal stays open (EM REVISE) everywhere."""
         net = LedgerNetwork("https://example.org/cases/ac-received-open")
         revision_id = _propose(net, "short", 30)
@@ -302,7 +304,7 @@ class TestReceivedActivation:
         _assert_replicas_match(net, (OWNER, BYSTANDER))
 
     @pytest.mark.spec("EP-05-001")
-    def test_a_longer_revision_carries_nobody_over(self):
+    def test_a_longer_revision_carries_nobody_over(self) -> None:
         """Only the Accept is committed: no consent row follows it."""
         net = LedgerNetwork("https://example.org/cases/ac-received-long")
         revision_id = _propose(net, "long", 120)
@@ -319,8 +321,8 @@ class TestReceivedActivation:
     @pytest.mark.spec("CLP-07-013")
     @pytest.mark.spec("CLP-07-015")
     def test_a_failed_carry_over_commit_writes_no_carry_over(
-        self, monkeypatch
-    ):
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         """The second carry-over commit fails.  The Accept's own entry, its
         step, the owner's row it carries and the carry-overs are one
         transaction (ADR-0146, ADR-0151), so none of them is kept."""
@@ -362,7 +364,7 @@ class TestReceivedRejection:
 
     @pytest.mark.spec("CLP-07-013")
     @pytest.mark.spec("MSM-07-009")
-    def test_the_reject_is_the_only_entry(self):
+    def test_the_reject_is_the_only_entry(self) -> None:
         net = LedgerNetwork("https://example.org/cases/rj-received")
         revision_id = _propose(net, "short", 30)
         rows = _rows(net, MANAGER)
@@ -384,7 +386,7 @@ class TestReceivedRejection:
 
     @pytest.mark.spec("CM-23-016")
     @pytest.mark.spec("EP-08-001")
-    def test_with_one_proposal_open(self):
+    def test_with_one_proposal_open(self) -> None:
         """The last open revision: EM returns to the prior terms (EJ)."""
         net = LedgerNetwork("https://example.org/cases/rj-received-one")
         revision_id = _propose(net, "short", 30)
@@ -402,7 +404,7 @@ class TestReceivedRejection:
     @pytest.mark.integration
     @pytest.mark.spec("CM-23-016")
     @pytest.mark.spec("EP-08-001")
-    def test_with_several_proposals_open(self):
+    def test_with_several_proposals_open(self) -> None:
         """Another revision stays open (EM REVISE) everywhere, and the next
         rejection then returns every node to the prior terms."""
         net = LedgerNetwork("https://example.org/cases/rj-received-several")
@@ -481,8 +483,8 @@ class TestTriggerActivation:
     @pytest.mark.spec("CLP-07-013")
     @pytest.mark.spec("EP-09-008")
     def test_the_accept_is_committed_before_the_case_changes(
-        self, monkeypatch
-    ):
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         net = _managing_owner("https://example.org/cases/ac-trigger-order")
         revision_id = _manager_revises(net, 30)
         since = _count(net)
@@ -510,7 +512,9 @@ class TestTriggerActivation:
         _assert_replicas_match(net, (BYSTANDER,))
 
     @pytest.mark.spec("CLP-07-013")
-    def test_a_failed_accept_commit_leaves_no_write_behind(self, monkeypatch):
+    def test_a_failed_accept_commit_leaves_no_write_behind(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         net = _managing_owner("https://example.org/cases/ac-trigger-fail")
         revision_id = _manager_revises(net, 30)
         register, rows = net.register(MANAGER), _rows(net, MANAGER)
@@ -551,7 +555,7 @@ def _invited_bystander(name: str) -> tuple[LedgerNetwork, str]:
     return net, revision_id
 
 
-def _expire(net: LedgerNetwork, embargo_id: str):
+def _expire(net: LedgerNetwork, embargo_id: str) -> BTExecutionResult:
     dl = net.stores[MANAGER]
     return run_tree(
         BTBridge(
@@ -575,7 +579,7 @@ class TestInviteTimeOut:
     @pytest.mark.spec("CM-28-022")
     @pytest.mark.spec("CM-28-014")
     @pytest.mark.spec("CLP-07-013")
-    def test_the_expiry_is_the_timed_out_row(self):
+    def test_the_expiry_is_the_timed_out_row(self) -> None:
         """One CASE_MANAGER act: its Update carrying the TIMED_OUT row."""
         net, revision_id = _invited_bystander("ac-timeout")
         since = _count(net)
@@ -589,7 +593,7 @@ class TestInviteTimeOut:
 
     @pytest.mark.spec("CM-23-016")
     @pytest.mark.spec("CM-28-014")
-    def test_replicas_copy_the_timed_out_row(self):
+    def test_replicas_copy_the_timed_out_row(self) -> None:
         net, revision_id = _invited_bystander("ac-timeout-copy")
         _expire(net, revision_id)
 
@@ -597,7 +601,9 @@ class TestInviteTimeOut:
         assert _state(net, BYSTANDER, BYSTANDER, revision_id) is (_S.TIMED_OUT)
 
     @pytest.mark.spec("CLP-07-013")
-    def test_a_failed_commit_leaves_the_row_invited(self, monkeypatch):
+    def test_a_failed_commit_leaves_the_row_invited(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         net, revision_id = _invited_bystander("ac-timeout-fail")
         failed = fail_commits(
             monkeypatch,
@@ -613,7 +619,7 @@ class TestInviteTimeOut:
         assert _state(net, MANAGER, BYSTANDER, revision_id) is _S.INVITED
 
     @pytest.mark.spec("CM-28-009")
-    def test_a_row_no_longer_invited_commits_nothing(self):
+    def test_a_row_no_longer_invited_commits_nothing(self) -> None:
         net, revision_id = _invited_bystander("ac-timeout-twice")
         _expire(net, revision_id)
         since = _count(net)

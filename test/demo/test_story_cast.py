@@ -151,7 +151,7 @@ class TestOpenStoryCast:
 
     def test_the_reset_covers_every_container_then_reseeds_the_case_actor(
         self,
-    ):
+    ) -> None:
         """Every container the run touches, the unseated one included.
 
         A run must start from a clean baseline on every container it will
@@ -198,7 +198,9 @@ class TestOpenStoryCast:
             case_actor_client
         )
 
-    def test_only_the_seats_are_seeded_inside_the_step_it_is_told(self):
+    def test_only_the_seats_are_seeded_inside_the_step_it_is_told(
+        self,
+    ) -> None:
         """The seeder is a closure, run inside the label the family named.
 
         The opening cannot know what a family's ``seed_containers_*`` is
@@ -254,7 +256,7 @@ class TestOpenStoryCast:
             f" it seated {sorted(state.cast)}"
         )
 
-    def test_each_actor_is_read_back_from_its_own_container(self):
+    def test_each_actor_is_read_back_from_its_own_container(self) -> None:
         """A session is bound to the actor its *own* container stores.
 
         The read-back is the form a trigger session binds to, and it is
@@ -297,7 +299,9 @@ class TestOpenStoryCast:
                 f" not as the seeder returned it; it carries {session.actor!r}"
             )
 
-    def test_a_failed_seeding_leaves_no_cast_to_tell_the_story_with(self):
+    def test_a_failed_seeding_leaves_no_cast_to_tell_the_story_with(
+        self,
+    ) -> None:
         """``demo_step`` records the failure; the opening then stops.
 
         The seeder returns ``None`` because its ``demo_step`` swallowed and
@@ -338,7 +342,9 @@ class TestOpenStoryCast:
         )
 
     @pytest.mark.parametrize("extra", [-1, 1])
-    def test_a_seeder_that_miscounts_binds_no_session(self, extra: int):
+    def test_a_seeder_that_miscounts_binds_no_session(
+        self, extra: int
+    ) -> None:
         """A count mismatch is refused before any session is bound.
 
         The seats and the seeded actors are paired by position, so a seeder
@@ -377,7 +383,9 @@ class TestOpenStoryCast:
         )
         recorder.get_actor_by_id.assert_not_called()
 
-    def test_an_unseated_container_is_left_waiting_with_its_own_details(self):
+    def test_an_unseated_container_is_left_waiting_with_its_own_details(
+        self,
+    ) -> None:
         """Reset with the rest, seeded by the fragment that needs it (#5532).
 
         A character actor's container cannot be seeded here: every actor and
@@ -418,7 +426,7 @@ class TestOpenStoryCast:
             " yet"
         )
 
-    def test_the_declared_containers_are_copied_not_shared(self):
+    def test_the_declared_containers_are_copied_not_shared(self) -> None:
         """The state's ``unseated`` is the opening's own dict.
 
         ``StoryState.seat`` deletes the name it seats, so a state sharing the
@@ -477,7 +485,7 @@ def _members(
 class TestStoryClients:
     """One client set and one health check for the whole cast."""
 
-    def test_each_address_falls_back_to_its_cast_slot(self):
+    def test_each_address_falls_back_to_its_cast_slot(self) -> None:
         with patch.object(story_cast, "check_all_containers") as checked:
             clients = story_clients(
                 _roles(), _members(), skip_health_check=False
@@ -502,7 +510,7 @@ class TestStoryClients:
             "CaseActor",
         ]
 
-    def test_an_override_wins_and_the_check_can_be_skipped(self):
+    def test_an_override_wins_and_the_check_can_be_skipped(self) -> None:
         """A ``--<role>-url`` beats the slot, for both kinds of container."""
         case_actor_url = "http://other-case-actor:7999/api/v2"
         with patch.object(story_cast, "check_all_containers") as checked:
@@ -523,7 +531,7 @@ class TestStoryClients:
         )
         checked.assert_not_called()
 
-    def test_a_member_the_roles_do_not_seat_fails_loudly(self):
+    def test_a_member_the_roles_do_not_seat_fails_loudly(self) -> None:
         """A scenario whose ``ROLES`` and ``main()`` have drifted apart.
 
         The member's address comes from its cast slot, so a name the role map
@@ -546,7 +554,9 @@ class TestStoryClients:
 class TestDumpStoryLedgers:
     """Whose ledger is dumped, under what name, and from whose client."""
 
-    def test_a_pair_names_the_devlogs_directory_and_the_cast_member(self):
+    def test_a_pair_names_the_devlogs_directory_and_the_cast_member(
+        self,
+    ) -> None:
         """``(devlogs name, cast name)`` dumps one member under another name.
 
         ``rcvcv`` calls its Coordinator ``c1`` in its devlogs, which is where
@@ -586,7 +596,7 @@ class TestDumpStoryLedgers:
             "nobody acted in this case without a replica to dump"
         )
 
-    def test_an_unreplicated_member_is_named_but_not_dumped(self):
+    def test_an_unreplicated_member_is_named_but_not_dumped(self) -> None:
         """A Vendor that rejected its invite was never a participant (#4248).
 
         It has no replica to export, so it gets no dump target; it is still

@@ -43,13 +43,13 @@ ACTOR_CLASSES = [
 
 
 class MyTestCase(unittest.TestCase):
-    def test_recommend_actor(self):
+    def test_recommend_actor(self) -> None:
         cls = actor._RecommendActorActivity
         expect_class = as_Offer
         expect_type = "Offer"
         self._test_base_actor_activity(cls, expect_class, expect_type)
 
-    def test_accept_actor_recommendation(self):
+    def test_accept_actor_recommendation(self) -> None:
         cls = actor._AcceptActorRecommendationActivity
         expect_class = as_Accept
         expect_type = "Accept"
@@ -57,7 +57,7 @@ class MyTestCase(unittest.TestCase):
             cls, expect_class, expect_type
         )
 
-    def test_reject_actor_recommendation(self):
+    def test_reject_actor_recommendation(self) -> None:
         cls = actor._RejectActorRecommendationActivity
         expect_class = as_Reject
         expect_type = "Reject"
@@ -70,7 +70,7 @@ class MyTestCase(unittest.TestCase):
         cls: type[as_TransitiveActivity],
         expect_class: type[as_TransitiveActivity],
         expect_type: str,
-    ):
+    ) -> None:
         for actor_class in ACTOR_CLASSES:
             _actor = make(actor_class, name=actor_class.__name__)
             _case = make(
@@ -110,7 +110,7 @@ class MyTestCase(unittest.TestCase):
         cls: type[as_TransitiveActivity],
         expect_class: type[as_TransitiveActivity],
         expect_type: str,
-    ):
+    ) -> None:
         for actor_class in ACTOR_CLASSES:
             _actor = make(actor_class, name=actor_class.__name__)
             _case = make(

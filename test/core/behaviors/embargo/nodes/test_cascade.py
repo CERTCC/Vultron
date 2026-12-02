@@ -53,7 +53,7 @@ def _setup_blackboard_null_dl() -> None:
 class TestPersistEmbargoEventNode:
     """Tests for PersistEmbargoEventNode."""
 
-    def test_persists_embargo_event_on_success(self):
+    def test_persists_embargo_event_on_success(self) -> None:
         """Node persists a new EmbargoEvent and returns SUCCESS."""
         dl = SqliteDataLayer(
             "sqlite:///:memory:",
@@ -74,7 +74,9 @@ class TestPersistEmbargoEventNode:
         assert stored is not None
         assert getattr(stored, "id_", None) == embargo.id_
 
-    def test_idempotent_when_already_exists(self, caplog):
+    def test_idempotent_when_already_exists(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
         """Node returns SUCCESS and logs WARNING when event already persisted."""
         dl = SqliteDataLayer(
             "sqlite:///:memory:",
@@ -96,7 +98,7 @@ class TestPersistEmbargoEventNode:
         assert node.status == py_trees.common.Status.SUCCESS
         assert any("already exists" in r.message for r in caplog.records)
 
-    def test_returns_failure_when_datalayer_unavailable(self):
+    def test_returns_failure_when_datalayer_unavailable(self) -> None:
         """NoDataAvailable raised when datalayer port has no data (BTND-03-011)."""
         _setup_blackboard_null_dl()
 

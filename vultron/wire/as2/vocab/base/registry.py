@@ -340,7 +340,7 @@ def resolve_received_type(
     return cls, data
 
 
-def main():
+def main() -> None:
     pass
 
 

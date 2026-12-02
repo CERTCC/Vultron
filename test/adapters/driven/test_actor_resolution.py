@@ -63,7 +63,7 @@ def _live(
     )
 
 
-def test_both_adapters_implement_the_port():
+def test_both_adapters_implement_the_port() -> None:
     assert isinstance(StaticActorResolutionAdapter([]), ActorResolutionPort)
     assert isinstance(
         HttpActorResolutionAdapter(budget=timedelta(seconds=1)),
@@ -74,7 +74,7 @@ def test_both_adapters_implement_the_port():
 # --- static ---------------------------------------------------------------
 
 
-def test_static_adapter_returns_the_declared_profile():
+def test_static_adapter_returns_the_declared_profile() -> None:
     declared = peer_profile(PEER)
     adapter = StaticActorResolutionAdapter([declared])
 
@@ -84,7 +84,7 @@ def test_static_adapter_returns_the_declared_profile():
     assert isinstance(resolved, VultronOrganization)
 
 
-def test_static_adapter_hands_out_a_copy():
+def test_static_adapter_hands_out_a_copy() -> None:
     adapter = StaticActorResolutionAdapter([peer_profile(PEER)])
 
     first = adapter.resolve_actor(PEER, REQUESTER)
@@ -96,13 +96,15 @@ def test_static_adapter_hands_out_a_copy():
     assert again.name == "Peer Org"
 
 
-def test_static_adapter_answers_none_for_an_id_it_holds_no_profile_for():
+def test_static_adapter_answers_none_for_an_id_it_holds_no_profile_for() -> (
+    None
+):
     adapter = StaticActorResolutionAdapter([peer_profile(PEER)])
 
     assert adapter.resolve_actor(f"{PEER}-other", REQUESTER) is None
 
 
-def test_static_adapter_refuses_two_profiles_for_one_id():
+def test_static_adapter_refuses_two_profiles_for_one_id() -> None:
     with pytest.raises(ValueError, match="two static profiles"):
         StaticActorResolutionAdapter([peer_profile(PEER), peer_profile(PEER)])
 
@@ -110,7 +112,7 @@ def test_static_adapter_refuses_two_profiles_for_one_id():
 # --- live -----------------------------------------------------------------
 
 
-def test_live_adapter_fetches_and_validates_the_peers_profile():
+def test_live_adapter_fetches_and_validates_the_peers_profile() -> None:
     fetcher = BodyFetcher.serving(peer_profile(PEER))
 
     resolved = _live(fetcher).resolve_actor(PEER, REQUESTER)
@@ -122,21 +124,21 @@ def test_live_adapter_fetches_and_validates_the_peers_profile():
     ]
 
 
-def test_live_adapter_raises_when_the_fetch_fails():
+def test_live_adapter_raises_when_the_fetch_fails() -> None:
     fetcher = BodyFetcher(None, failure="HTTP 404")
 
     with pytest.raises(VultronActorProfileFetchError, match="HTTP 404"):
         _live(fetcher).resolve_actor(PEER, REQUESTER)
 
 
-def test_live_adapter_refuses_a_profile_of_another_actor():
+def test_live_adapter_refuses_a_profile_of_another_actor() -> None:
     fetcher = BodyFetcher.serving(peer_profile(f"{PEER}-impostor"))
 
     with pytest.raises(VultronActorProfileFetchError):
         _live(fetcher).resolve_actor(PEER, REQUESTER)
 
 
-def test_live_adapter_refuses_a_url_it_may_not_fetch():
+def test_live_adapter_refuses_a_url_it_may_not_fetch() -> None:
     fetcher = BodyFetcher.serving(peer_profile(PEER))
 
     with pytest.raises(VultronActorProfileFetchError):
@@ -145,7 +147,9 @@ def test_live_adapter_refuses_a_url_it_may_not_fetch():
 
 
 @pytest.mark.parametrize("endpoint", ["inbox", "outbox"])
-def test_live_adapter_refuses_a_profile_naming_a_private_endpoint(endpoint):
+def test_live_adapter_refuses_a_profile_naming_a_private_endpoint(
+    endpoint: str,
+) -> None:
     """A stored inbox is where delivery posts, so it meets the URL rule."""
     profile = peer_profile(PEER, **{endpoint: "http://10.0.0.5/inbox/"})
 
@@ -153,7 +157,7 @@ def test_live_adapter_refuses_a_profile_naming_a_private_endpoint(endpoint):
         _live(BodyFetcher.serving(profile)).resolve_actor(PEER, REQUESTER)
 
 
-def test_live_adapter_keeps_a_profile_with_public_endpoints():
+def test_live_adapter_keeps_a_profile_with_public_endpoints() -> None:
     profile = peer_profile(
         PEER, inbox=f"{PEER}/inbox/", outbox=f"{PEER}/outbox/"
     )
@@ -166,7 +170,7 @@ def test_live_adapter_keeps_a_profile_with_public_endpoints():
 
 
 @pytest.mark.spec("BT-18-015")
-def test_live_adapter_gives_up_at_its_budget_on_a_daemon_worker():
+def test_live_adapter_gives_up_at_its_budget_on_a_daemon_worker() -> None:
     release = threading.Event()
     adapter = HttpActorResolutionAdapter(
         _BlockingProfileFetch(release), budget=timedelta(seconds=0.05)
@@ -185,7 +189,7 @@ def test_live_adapter_gives_up_at_its_budget_on_a_daemon_worker():
 
 
 @pytest.mark.spec("BT-18-011")
-def test_live_adapter_answers_synchronously_inside_a_running_loop():
+def test_live_adapter_answers_synchronously_inside_a_running_loop() -> None:
     """A caller on a thread that already runs a loop still gets a record."""
     adapter = _live(BodyFetcher.serving(peer_profile(PEER)))
 
@@ -196,7 +200,7 @@ def test_live_adapter_answers_synchronously_inside_a_running_loop():
     assert asyncio.run(_caller()).id_ == PEER
 
 
-def test_live_adapter_runs_the_fetch_off_the_calling_thread():
+def test_live_adapter_runs_the_fetch_off_the_calling_thread() -> None:
     seen: list[int] = []
 
     class _Recording:
@@ -214,14 +218,14 @@ def test_live_adapter_runs_the_fetch_off_the_calling_thread():
     assert seen[0] != threading.get_ident()
 
 
-def test_live_adapter_refuses_a_budget_that_is_not_positive():
+def test_live_adapter_refuses_a_budget_that_is_not_positive() -> None:
     with pytest.raises(ValueError, match="must be positive"):
         HttpActorResolutionAdapter(budget=timedelta(0))
 
 
 @pytest.mark.spec("BT-18-026")
 @pytest.mark.spec("BT-18-027")
-def test_live_adapter_waits_less_than_the_call_out_budget_by_default():
+def test_live_adapter_waits_less_than_the_call_out_budget_by_default() -> None:
     """The rest of the budget is the seam's, so a late peer is an error."""
     budget = load_actor_config().call_out_time_budget
 
@@ -233,7 +237,9 @@ def test_live_adapter_waits_less_than_the_call_out_budget_by_default():
 
 @pytest.mark.spec("BT-18-026")
 @pytest.mark.spec("BT-18-027")
-def test_live_adapter_reads_the_budget_at_each_resolution(monkeypatch):
+def test_live_adapter_reads_the_budget_at_each_resolution(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """A budget changed after the adapter is built still bounds the wait."""
     adapter = HttpActorResolutionAdapter()
     monkeypatch.setattr(
@@ -245,8 +251,8 @@ def test_live_adapter_reads_the_budget_at_each_resolution(monkeypatch):
 
 
 def test_live_adapter_refuses_a_configured_budget_that_is_not_positive(
-    monkeypatch,
-):
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     adapter = HttpActorResolutionAdapter()
     monkeypatch.setattr(
         "vultron.adapters.driven.actor_resolution.load_actor_config",
@@ -258,7 +264,7 @@ def test_live_adapter_refuses_a_configured_budget_that_is_not_positive(
 
 
 @pytest.mark.spec("BT-18-011")
-def test_a_fetch_ended_by_a_base_exception_is_an_error_answer():
+def test_a_fetch_ended_by_a_base_exception_is_an_error_answer() -> None:
     """A worker cancelled before it answers gives *error*, not a KeyError."""
 
     class _Cancelled:
@@ -276,7 +282,7 @@ def test_a_fetch_ended_by_a_base_exception_is_an_error_answer():
 
 
 @pytest.mark.spec("AKM-02-006")
-def test_live_adapter_invents_no_time_a_profile_body_omits():
+def test_live_adapter_invents_no_time_a_profile_body_omits() -> None:
     """A peer that states no ``published``/``updated`` gets none stored."""
     body = {
         "@context": "https://www.w3.org/ns/activitystreams",
@@ -293,7 +299,7 @@ def test_live_adapter_invents_no_time_a_profile_body_omits():
     assert resolved.name == "Peer Org"
 
 
-def test_live_adapter_keeps_the_times_a_profile_body_states():
+def test_live_adapter_keeps_the_times_a_profile_body_states() -> None:
     stated = "2026-01-02T03:04:05+00:00"
     body = {
         "@context": "https://www.w3.org/ns/activitystreams",
@@ -311,7 +317,7 @@ def test_live_adapter_keeps_the_times_a_profile_body_states():
     assert resolved.updated == resolved.published
 
 
-def test_the_default_live_fetch_makes_one_attempt_within_the_wait():
+def test_the_default_live_fetch_makes_one_attempt_within_the_wait() -> None:
     fetcher = resolution_profile_fetcher(timedelta(seconds=3))
 
     inner = fetcher._fetcher
@@ -324,9 +330,11 @@ def test_the_default_live_fetch_makes_one_attempt_within_the_wait():
     )
 
 
-def test_live_adapter_refuses_a_fetch_port_answer_that_is_no_actor():
+def test_live_adapter_refuses_a_fetch_port_answer_that_is_no_actor() -> None:
     class _Wrong:
-        async def fetch_profile(self, actor_id: str, requester_id: str):
+        async def fetch_profile(
+            self, actor_id: str, requester_id: str
+        ) -> dict[str, str]:
             return {"id": actor_id}
 
     with pytest.raises(VultronActorProfileFetchError, match="no actor"):

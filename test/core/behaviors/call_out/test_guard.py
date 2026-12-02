@@ -36,6 +36,7 @@ import dataclasses
 import importlib
 import pkgutil
 import re
+from collections.abc import Iterator
 from typing import Any
 
 import py_trees
@@ -90,7 +91,9 @@ class _SilentBackend(CallOutBackend):
         return Status.SUCCESS
 
 
-def _seam(fixed: CallOutAnswer, contract: CallOutContract = _CONTRACT):
+def _seam(
+    fixed: CallOutAnswer, contract: CallOutContract = _CONTRACT
+) -> SynchronousCallOut:
     return SynchronousCallOut(
         FixedAnswerBackend("Probe", fixed=fixed, contract=contract)
     )
@@ -104,7 +107,7 @@ def _read(*keys: str) -> dict[str, object]:
 
 
 @pytest.fixture(autouse=True)
-def _clean_blackboard():
+def _clean_blackboard() -> Iterator[None]:
     py_trees.blackboard.Blackboard.clear()
     yield
     py_trees.blackboard.Blackboard.clear()
@@ -134,7 +137,9 @@ def test_verdict_vocabulary_is_exactly_yes_no_error() -> None:
     ],
 )
 @pytest.mark.spec("BT-18-031")
-def test_answer_carries_only_its_own_verdicts_data(kwargs) -> None:
+def test_answer_carries_only_its_own_verdicts_data(
+    kwargs: dict[str, dict[str, str] | str] | dict[str, str],
+) -> None:
     """An answer has exactly one verdict and only that verdict's data."""
     with pytest.raises(ValidationError):
         CallOutAnswer(**kwargs)
@@ -292,7 +297,9 @@ def test_no_answer_is_a_protocol_failure_not_internal(
 )
 @pytest.mark.spec("BT-18-002")
 @pytest.mark.spec("BT-18-036")
-def test_seam_rejects_data_its_declaration_does_not_name(fixed) -> None:
+def test_seam_rejects_data_its_declaration_does_not_name(
+    fixed: CallOutAnswer,
+) -> None:
     seam = _seam(fixed)
     with pytest.raises(CallOutContractError) as excinfo:
         seam.tick_once()
@@ -326,7 +333,7 @@ def test_simulated_refusal_carries_zero_valued_refusal_fields() -> None:
 @pytest.mark.spec("BT-18-036")
 def test_seam_rejects_a_value_that_is_not_an_answer() -> None:
     class _NotAnAnswer(CallOutBackend):
-        def answer(self):  # type: ignore[override]
+        def answer(self) -> Status:  # type: ignore[override]
             return Status.SUCCESS
 
     with pytest.raises(CallOutContractError):

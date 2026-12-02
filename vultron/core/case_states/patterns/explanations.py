@@ -14,6 +14,8 @@
 #  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 
+from typing import Any
+
 from vultron.core.case_states.patterns.base import compile_patterns
 from vultron.core.case_states.validations import ensure_valid_pattern
 from vultron.core.scoring.explanations import Explanation
@@ -38,7 +40,7 @@ EXPLANATIONS = compile_patterns(_EXPLANATION_PATTERNS)
 
 
 @ensure_valid_pattern
-def explain(state):
+def explain(state) -> list[Any]:
     """Given the shorthand for a state, return a list of its explanations"""
     information = []
     for pat, info in EXPLANATIONS.items():
@@ -47,7 +49,7 @@ def explain(state):
     return unique_enum_list(information)
 
 
-def main():
+def main() -> None:
     for pat, explanation in EXPLANATIONS.items():
         e_str = ", ".join(
             [e.name.replace("_", " ").title() for e in explanation]

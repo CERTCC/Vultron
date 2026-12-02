@@ -75,13 +75,15 @@ class TestRewriteSectionLinks:
             "./requirements/index.md",
         ],
     )
-    def test_same_section_link_with_fragment_is_rewritten(self, page: str):
+    def test_same_section_link_with_fragment_is_rewritten(
+        self, page: str
+    ) -> None:
         md = f"See [§6 Report Management (RM) State Machine]({page}#6-rm)."
         assert rewrite_section_links(md) == (
             "See [§6 Report Management (RM) State Machine](#6-rm)."
         )
 
-    def test_link_title_is_kept(self):
+    def test_link_title_is_kept(self) -> None:
         md = '[x](layers.md#45-report-management-messages "RM messages")'
         assert rewrite_section_links(md) == (
             '[x](#45-report-management-messages "RM messages")'
@@ -121,10 +123,12 @@ class TestRewriteSectionLinks:
             ),
         ],
     )
-    def test_other_link_forms_are_rewritten(self, md: str, expected: str):
+    def test_other_link_forms_are_rewritten(
+        self, md: str, expected: str
+    ) -> None:
         assert rewrite_section_links(md) == expected
 
-    def test_every_link_on_a_line_is_rewritten(self):
+    def test_every_link_on_a_line_is_rewritten(self) -> None:
         md = "[a](layers.md#a) and [b](conformance.md#b)"
         assert rewrite_section_links(md) == "[a](#a) and [b](#b)"
 
@@ -159,16 +163,16 @@ class TestRewriteSectionLinks:
             ),
         ],
     )
-    def test_other_links_are_untouched(self, md: str):
+    def test_other_links_are_untouched(self, md: str) -> None:
         assert rewrite_section_links(md) == md
 
-    def test_an_unclosed_backtick_run_does_not_backtrack(self):
+    def test_an_unclosed_backtick_run_does_not_backtrack(self) -> None:
         """A long run of backticks with no closing run is tried once, not
         once per tick (the match would otherwise take minutes)."""
         md = "`" * 20_000 + " [y](layers.md#b)"
         assert rewrite_section_links(md) == "`" * 20_000 + " [y](#b)"
 
-    def test_a_link_after_a_code_block_is_still_rewritten(self):
+    def test_a_link_after_a_code_block_is_still_rewritten(self) -> None:
         md = "```\n[x](layers.md#a)\n```\n\n[y](layers.md#b) `code`"
         assert rewrite_section_links(md) == (
             "```\n[x](layers.md#a)\n```\n\n[y](#b) `code`"
@@ -181,7 +185,7 @@ class TestOnPageMarkdown:
         " and [Layers](layers.md)"
     )
 
-    def test_full_page_is_rewritten(self):
+    def test_full_page_is_rewritten(self) -> None:
         assert _run(self._MD, FULL_PAGE_SRC_URI) == (
             "[§6 Report Management (RM) State Machine](#6-rm)"
             " and [Layers](layers.md)"
@@ -196,11 +200,11 @@ class TestOnPageMarkdown:
             "reference/other/full.md",
         ],
     )
-    def test_every_other_page_is_untouched(self, src_uri: str):
+    def test_every_other_page_is_untouched(self, src_uri: str) -> None:
         assert _run(self._MD, src_uri) == self._MD
 
 
-def test_hook_is_registered_in_mkdocs_yml():
+def test_hook_is_registered_in_mkdocs_yml() -> None:
     """The hook only runs if ``mkdocs.yml`` names it under ``hooks:``."""
     hooks = cast(list[str], mkdocs_config().get("hooks") or [])
     assert _HOOK_PATH in hooks, (
@@ -322,14 +326,18 @@ def _hrefs(html: str) -> list[str]:
 # § "Per-Test Timeout Guardrail".
 @pytest.mark.timeout(120)
 class TestAssembledFullPage:
-    def test_the_hook_rewrites_cross_references(self, full_page: _FullPage):
+    def test_the_hook_rewrites_cross_references(
+        self, full_page: _FullPage
+    ) -> None:
         """Non-vacuity (DF-09-009): the page has cross-references to rewrite,
         so the checks below are not passing on a page with none."""
         before = set(_IN_PAGE_LINK.findall(full_page.assembled))
         after = set(_IN_PAGE_LINK.findall(full_page.rewritten))
         assert after - before, "the hook rewrote no link on full.md"
 
-    def test_no_href_leaves_for_a_part_page(self, full_page: _FullPage):
+    def test_no_href_leaves_for_a_part_page(
+        self, full_page: _FullPage
+    ) -> None:
         """Judged on the rendered ``href``s, not on the hook's own grammar:
         any link into a page beside ``full.md`` other than ``index.md``, with
         a fragment, is a cross-reference that still leaves the page."""
@@ -340,14 +348,14 @@ class TestAssembledFullPage:
         )
         assert not leaving, f"full.md still links off-page: {leaving}"
 
-    def test_exec_blocks_render(self, full_page: _FullPage):
+    def test_exec_blocks_render(self, full_page: _FullPage) -> None:
         """The requirement callouts ran, so the ids checked below are the
         page's as built, not a page whose exec fences failed to parse."""
         assert 'class="admonition info"' in full_page.html
         assert "vm-10-001" in full_page.html
 
     @pytest.mark.spec("DF-12-001", "DF-12-002")
-    def test_catalog_is_in_document_order(self, full_page: _FullPage):
+    def test_catalog_is_in_document_order(self, full_page: _FullPage) -> None:
         """§14 Requirements Catalog sits between §13 Conformance and §15,
         each catalog page's subsection in placement-table order, and its rows
         are on the page, so in-page requirement links have a target."""
@@ -376,7 +384,7 @@ class TestAssembledFullPage:
 
     def test_every_in_page_target_is_a_unique_heading_id(
         self, full_page: _FullPage
-    ):
+    ) -> None:
         """A rewritten link must land on its heading: the id must exist, and
         no duplicate heading may share it (a duplicate gains a ``_1`` suffix,
         so the bare link would land on the first copy)."""
@@ -389,13 +397,13 @@ class TestAssembledFullPage:
         assert not duplicated, f"ambiguous in-page anchors: {duplicated}"
 
 
-def test_catalog_subdir_matches_the_placement_table():
+def test_catalog_subdir_matches_the_placement_table() -> None:
     """The hook restates the catalog's directory; the two must agree."""
     assert (
         f"reference/vultron-spec/{CATALOG_SUBDIR}".rstrip("/") == CATALOG_DIR
     )
 
 
-def test_full_page_source_exists():
+def test_full_page_source_exists() -> None:
     """The hook keys on this path; a move would silently disable it."""
     assert (_DOCS_DIR / FULL_PAGE_SRC_URI).is_file()

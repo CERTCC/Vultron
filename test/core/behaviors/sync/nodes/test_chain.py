@@ -76,7 +76,9 @@ def _canonical_case_announce_snapshot() -> dict[str, object]:
 
 @pytest.mark.spec("CLP-02-001")
 @pytest.mark.spec("SYNC-01-002")
-def test_create_log_entry_node_writes_log_entry_to_blackboard(bridge):
+def test_create_log_entry_node_writes_log_entry_to_blackboard(
+    bridge: BTBridge,
+) -> None:
     result = run_tree(
         bridge,
         tree=with_act_keys(
@@ -107,7 +109,9 @@ def test_create_log_entry_node_writes_log_entry_to_blackboard(bridge):
 
 
 @pytest.mark.spec("CLP-07-011")
-def test_create_log_entry_node_default_payload_snapshot_is_empty_dict():
+def test_create_log_entry_node_default_payload_snapshot_is_empty_dict() -> (
+    None
+):
     """Omitting payload_snapshot gives an empty dict on the node instance."""
     node = CreateLogEntryNode(semantic_type="note_added")
     assert node.payload_snapshot == {}
@@ -177,8 +181,10 @@ def test_create_log_entry_node_default_payload_snapshot_is_empty_dict():
 @pytest.mark.spec("CLP-07-005")
 @pytest.mark.spec("CLP-07-011")
 def test_create_log_entry_node_rejects_non_canonical_snapshots(
-    bridge, snapshot, message
-):
+    bridge: BTBridge,
+    snapshot: dict[str, dict[str, str] | str] | dict[str, str],
+    message: str,
+) -> None:
     result = run_tree(
         bridge,
         tree=with_act_keys(
@@ -202,7 +208,9 @@ def test_create_log_entry_node_rejects_non_canonical_snapshots(
 
 
 @pytest.mark.spec("CLP-07-003")
-def test_create_log_entry_node_allows_case_authored_announce(bridge):
+def test_create_log_entry_node_allows_case_authored_announce(
+    bridge: BTBridge,
+) -> None:
     result = run_tree(
         bridge,
         tree=with_act_keys(
@@ -241,8 +249,8 @@ class TestReconstructChainTailPreGenesisLogging:
     @pytest.mark.spec("SYNC-15-001")
     @pytest.mark.spec("CLP-08-005")
     def test_pre_genesis_logs_warning_not_error(
-        self, bridge, caplog: pytest.LogCaptureFixture
-    ):
+        self, bridge: BTBridge, caplog: pytest.LogCaptureFixture
+    ) -> None:
         node_logger = "vultron.core.behaviors.sync.nodes.chain"
         with caplog.at_level(logging.DEBUG, logger=node_logger):
             result = run_tree(
@@ -267,7 +275,9 @@ class TestReconstructChainTailPreGenesisLogging:
     @pytest.mark.spec("SYNC-15-001")
     @pytest.mark.spec("CLP-08-005")
     @pytest.mark.spec("CLP-08-008")
-    def test_pre_genesis_writes_replay_sentinel(self, bridge):
+    def test_pre_genesis_writes_replay_sentinel(
+        self, bridge: BTBridge
+    ) -> None:
         result = run_tree(
             bridge,
             tree=with_act_keys(
@@ -293,7 +303,7 @@ class TestPersistLogEntryNodeLogging:
     """Verify INFO and DEBUG log emission from PersistLogEntryNode."""
 
     @pytest.fixture
-    def entry(self, owner_store):
+    def entry(self, owner_store: SqliteDataLayer) -> CaseLedgerEntry:
         # A ledger entry belongs to a stored case, whose position its commit
         # moves (SYNC-16-005); the commit runs in the owner's store.
         owner_store.save(
@@ -302,8 +312,11 @@ class TestPersistLogEntryNodeLogging:
         return _make_entry(log_index=0, prev_hash=_ZERO_HASH)
 
     def test_info_log_emitted_on_persist(
-        self, owner_bridge, entry, caplog: pytest.LogCaptureFixture
-    ):
+        self,
+        owner_bridge: BTBridge,
+        entry: CaseLedgerEntry,
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
         node_logger = "vultron.core.behaviors.sync.nodes.chain"
         with caplog.at_level(logging.INFO, logger=node_logger):
             result = run_tree(
@@ -316,8 +329,11 @@ class TestPersistLogEntryNodeLogging:
         assert any(r.levelno == logging.INFO for r in caplog.records)
 
     def test_info_log_contains_semantic_type(
-        self, owner_bridge, entry, caplog: pytest.LogCaptureFixture
-    ):
+        self,
+        owner_bridge: BTBridge,
+        entry: CaseLedgerEntry,
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
         node_logger = "vultron.core.behaviors.sync.nodes.chain"
         with caplog.at_level(logging.INFO, logger=node_logger):
             run_tree(
@@ -332,8 +348,11 @@ class TestPersistLogEntryNodeLogging:
         )
 
     def test_info_log_contains_log_index(
-        self, owner_bridge, entry, caplog: pytest.LogCaptureFixture
-    ):
+        self,
+        owner_bridge: BTBridge,
+        entry: CaseLedgerEntry,
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
         node_logger = "vultron.core.behaviors.sync.nodes.chain"
         with caplog.at_level(logging.INFO, logger=node_logger):
             run_tree(
@@ -348,8 +367,11 @@ class TestPersistLogEntryNodeLogging:
         )
 
     def test_info_log_contains_actor_id(
-        self, owner_bridge, entry, caplog: pytest.LogCaptureFixture
-    ):
+        self,
+        owner_bridge: BTBridge,
+        entry: CaseLedgerEntry,
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
         node_logger = "vultron.core.behaviors.sync.nodes.chain"
         with caplog.at_level(logging.INFO, logger=node_logger):
             run_tree(
@@ -364,8 +386,11 @@ class TestPersistLogEntryNodeLogging:
         )
 
     def test_debug_log_contains_entry_hash_prefix(
-        self, owner_bridge, entry, caplog: pytest.LogCaptureFixture
-    ):
+        self,
+        owner_bridge: BTBridge,
+        entry: CaseLedgerEntry,
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
         node_logger = "vultron.core.behaviors.sync.nodes.chain"
         with caplog.at_level(logging.DEBUG, logger=node_logger):
             run_tree(
@@ -439,8 +464,8 @@ def owner_bridge(owner_store: SqliteDataLayer) -> BTBridge:
 
 @pytest.mark.spec("SYNC-04-001")
 def test_update_replication_state_node_creates_state_for_peer(
-    owner_bridge, owner_store
-):
+    owner_bridge: BTBridge, owner_store: SqliteDataLayer
+) -> None:
     entry = _make_entry(0)
     event = _reject_event(entry, PARTICIPANT_ACTOR_ID, entry.entry_hash)
 
@@ -460,8 +485,8 @@ def test_update_replication_state_node_creates_state_for_peer(
 @pytest.mark.spec("SYNC-04-002")
 @pytest.mark.spec("CS-13-002")
 def test_update_replication_state_node_stamps_the_acts_instant(
-    owner_bridge, owner_store
-):
+    owner_bridge: BTBridge, owner_store: SqliteDataLayer
+) -> None:
     """The record is stamped with the act's instant, not a clock read."""
     entry = _make_entry(0)
     at = datetime(2026, 11, 10, 12, 0, tzinfo=UTC)
@@ -483,8 +508,8 @@ def test_update_replication_state_node_stamps_the_acts_instant(
 @pytest.mark.spec("SYNC-04-001")
 @pytest.mark.spec("SYNC-04-002")
 def test_update_replication_state_node_upserts_existing_state(
-    owner_bridge, owner_store
-):
+    owner_bridge: BTBridge, owner_store: SqliteDataLayer
+) -> None:
     """A second rejection updates the one persisted record, never a second."""
     entry0 = _make_entry(0)
     entry1 = _make_entry(1, prev_hash=entry0.entry_hash)
@@ -522,8 +547,8 @@ def _acknowledge_via_node(
 
 @pytest.mark.spec("SYNC-16-008")
 def test_update_replication_state_node_keeps_the_first_claimed_published(
-    owner_bridge, owner_store
-):
+    owner_bridge: BTBridge, owner_store: SqliteDataLayer
+) -> None:
     """The peer's claimed time for its position is retained (#5253).
 
     A restatement of the same position keeps the earliest claim, so the
@@ -559,8 +584,8 @@ def test_update_replication_state_node_keeps_the_first_claimed_published(
 
 @pytest.mark.spec("SYNC-16-008")
 def test_update_replication_state_node_reads_a_naive_held_claim_as_utc(
-    owner_bridge, owner_store
-):
+    owner_bridge: BTBridge, owner_store: SqliteDataLayer
+) -> None:
     """A held claim stored without an offset compares as UTC, not a TypeError."""
     entry0 = _make_entry(0)
     first = datetime(2026, 10, 1, 12, 0, tzinfo=UTC)
@@ -579,7 +604,9 @@ def test_update_replication_state_node_reads_a_naive_held_claim_as_utc(
 
 @pytest.mark.spec("SYNC-01-003")
 @pytest.mark.spec("CLP-14-002")
-def test_create_log_entry_node_entry_carries_hashed_received_at(bridge):
+def test_create_log_entry_node_entry_carries_hashed_received_at(
+    bridge: BTBridge,
+) -> None:
     """The stored entry keeps the time its hash was computed over (#3744).
 
     The act runs at an instant the clock has already passed, so an entry
@@ -625,8 +652,8 @@ def test_create_log_entry_node_entry_carries_hashed_received_at(bridge):
 @pytest.mark.spec("CLP-14-002")
 @pytest.mark.spec("CLP-14-011")
 def test_create_log_entry_node_stamps_the_envelope_and_keeps_the_claimed_time(
-    bridge,
-):
+    bridge: BTBridge,
+) -> None:
     """The envelope carries the commit stamp; the snapshot keeps the claim.
 
     The act's instant, the commit stamp, is a second the sender never

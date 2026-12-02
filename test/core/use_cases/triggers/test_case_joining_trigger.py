@@ -223,7 +223,9 @@ def _case_with_invitee_record(
 
 
 @pytest.mark.spec("CM-11-006")
-def test_stub_invite_creates_inert_invitee_participant(actor_store) -> None:
+def test_stub_invite_creates_inert_invitee_participant(
+    actor_store,
+) -> None:
     """The CASE_MANAGER records the invitee the moment it invites it.
 
     A VENDOR invitee to a case with an active embargo is a participant at RM
@@ -535,7 +537,9 @@ def _invites_to(dl: SqliteDataLayer, invitee_id: str) -> list[as_Invite]:
 
 
 @pytest.mark.spec("CM-11-016")
-def test_embargo_change_reissues_outstanding_stub_invite(actor_store) -> None:
+def test_embargo_change_reissues_outstanding_stub_invite(
+    actor_store,
+) -> None:
     """Terminating the embargo re-issues the stub Invite with current terms.
 
     The replacement goes to the same invitee and names the Invite it
@@ -721,7 +725,9 @@ def test_closure_check_skips_only_participants_that_never_joined(
 
 
 @pytest.mark.spec("CM-11-046")
-def test_reject_of_superseded_stub_invite_is_honoured(actor_store) -> None:
+def test_reject_of_superseded_stub_invite_is_honoured(
+    actor_store,
+) -> None:
     """A hard no does not depend on which version of the ask it answers.
 
     After an embargo change re-issues the stub Invite, the invitee rejects
@@ -778,7 +784,9 @@ def test_reject_of_superseded_stub_invite_is_honoured(actor_store) -> None:
 
 
 @pytest.mark.spec("CM-10-009")
-def test_stub_invite_is_addressed_to_the_inert_invitee(actor_store) -> None:
+def test_stub_invite_is_addressed_to_the_inert_invitee(
+    actor_store,
+) -> None:
     """An Invite asking an actor to join is not case content.
 
     The active-participant filter (CM-10-004) must not swallow it: the stub

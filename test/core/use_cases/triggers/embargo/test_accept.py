@@ -16,6 +16,7 @@ from vultron.adapters.driven.trigger_activity_adapter import (
 from vultron.adapters.driven.wire_render.as2 import As2WireRenderAdapter
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.events.base import MessageSemantics
+from vultron.core.models.use_case_result import ActivityResult
 from vultron.core.states.em import EM
 from vultron.core.states.participant_embargo_consent import (
     EmbargoConsentState,
@@ -107,7 +108,9 @@ def test_non_manager_accept_embargo_asks_the_case_manager(
 # ---------------------------------------------------------------------------
 
 
-def _owner_accept(dl: SqliteDataLayer, request: AcceptEmbargoTriggerRequest):
+def _owner_accept(
+    dl: SqliteDataLayer, request: AcceptEmbargoTriggerRequest
+) -> ActivityResult:
     return run_in_act(
         SvcAcceptEmbargoUseCase(
             dl,

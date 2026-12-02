@@ -62,7 +62,7 @@ def _imports_from_use_cases(path: str) -> list[str]:
     return violations
 
 
-def test_common_py_no_use_cases_import():
+def test_common_py_no_use_cases_import() -> None:
     """common.py must not import _as_id from use_cases._helpers (BT-IDM-02 violation)."""
     path = "vultron/core/behaviors/case/nodes/participant/common.py"
     violations = _imports_from_use_cases(path)
@@ -74,19 +74,19 @@ def test_common_py_no_use_cases_import():
 # --- Behavioural correctness -------------------------------------------
 
 
-def test_as_id_none():
+def test_as_id_none() -> None:
     from vultron.core.models._helpers import _as_id
 
     assert _as_id(None) is None
 
 
-def test_as_id_str():
+def test_as_id_str() -> None:
     from vultron.core.models._helpers import _as_id
 
     assert _as_id("urn:uuid:abc") == "urn:uuid:abc"
 
 
-def test_as_id_object_with_id_():
+def test_as_id_object_with_id_() -> None:
     from vultron.core.models._helpers import _as_id
 
     class Obj:
@@ -95,11 +95,11 @@ def test_as_id_object_with_id_():
     assert _as_id(Obj()) == "urn:uuid:xyz"
 
 
-def test_as_id_object_without_id_():
+def test_as_id_object_without_id_() -> None:
     from vultron.core.models._helpers import _as_id
 
     class Obj:
-        def __str__(self):
+        def __str__(self) -> str:
             return "fallback"
 
     assert _as_id(Obj()) == "fallback"
@@ -108,13 +108,13 @@ def test_as_id_object_without_id_():
 # --- as_utc ---------------------------------------------------------------
 
 
-def test_as_utc_with_none_returns_none():
+def test_as_utc_with_none_returns_none() -> None:
     from vultron.core.models._helpers import as_utc
 
     assert as_utc(None) is None
 
 
-def test_as_utc_with_naive_datetime_returns_utc_aware():
+def test_as_utc_with_naive_datetime_returns_utc_aware() -> None:
     from datetime import datetime
 
     from vultron.core.models._helpers import as_utc
@@ -125,7 +125,7 @@ def test_as_utc_with_naive_datetime_returns_utc_aware():
     assert result.tzinfo is UTC
 
 
-def test_as_utc_with_aware_datetime_returns_same():
+def test_as_utc_with_aware_datetime_returns_same() -> None:
     from datetime import datetime
 
     from vultron.core.models._helpers import as_utc
@@ -136,7 +136,7 @@ def test_as_utc_with_aware_datetime_returns_same():
     assert result == aware
 
 
-def test_as_utc_with_datetime_never_returns_none():
+def test_as_utc_with_datetime_never_returns_none() -> None:
     """as_utc(datetime) MUST NOT return None — parse_published relies on this invariant."""
     from datetime import datetime
 
@@ -151,19 +151,19 @@ def test_as_utc_with_datetime_never_returns_none():
 # --- parse_published -------------------------------------------------------
 
 
-def test_parse_published_with_none_returns_none():
+def test_parse_published_with_none_returns_none() -> None:
     from vultron.core.models._helpers import parse_published
 
     assert parse_published(None) is None
 
 
-def test_parse_published_with_invalid_string_returns_none():
+def test_parse_published_with_invalid_string_returns_none() -> None:
     from vultron.core.models._helpers import parse_published
 
     assert parse_published("not-a-date") is None
 
 
-def test_parse_published_with_non_string_non_datetime_returns_none():
+def test_parse_published_with_non_string_non_datetime_returns_none() -> None:
     from vultron.core.models._helpers import parse_published
 
     assert parse_published(12345) is None
@@ -171,7 +171,7 @@ def test_parse_published_with_non_string_non_datetime_returns_none():
     assert parse_published([]) is None
 
 
-def test_parse_published_with_datetime_never_returns_none():
+def test_parse_published_with_datetime_never_returns_none() -> None:
     """Regression for #3221: datetime input must not return None.
 
     The dead ``None if aware is None else`` guard misled the type checker into inferring
@@ -188,7 +188,7 @@ def test_parse_published_with_datetime_never_returns_none():
     assert parse_published(aware_utc) is not None
 
 
-def test_parse_published_with_naive_datetime_returns_utc():
+def test_parse_published_with_naive_datetime_returns_utc() -> None:
     from datetime import datetime
 
     from vultron.core.models._helpers import parse_published
@@ -202,7 +202,7 @@ def test_parse_published_with_naive_datetime_returns_utc():
     assert result.day == 15
 
 
-def test_parse_published_with_aware_non_utc_converts_to_utc():
+def test_parse_published_with_aware_non_utc_converts_to_utc() -> None:
     from datetime import datetime, timedelta, timezone
 
     from vultron.core.models._helpers import parse_published
@@ -215,7 +215,7 @@ def test_parse_published_with_aware_non_utc_converts_to_utc():
     assert result.hour == 12  # 17:00+05:00 → 12:00 UTC
 
 
-def test_parse_published_with_valid_iso_string_returns_datetime():
+def test_parse_published_with_valid_iso_string_returns_datetime() -> None:
     from datetime import datetime
 
     from vultron.core.models._helpers import parse_published
@@ -226,7 +226,7 @@ def test_parse_published_with_valid_iso_string_returns_datetime():
     assert result.tzinfo is UTC
 
 
-def test_parse_published_with_naive_iso_string_returns_utc():
+def test_parse_published_with_naive_iso_string_returns_utc() -> None:
     from datetime import datetime
 
     from vultron.core.models._helpers import parse_published
@@ -240,7 +240,7 @@ def test_parse_published_with_naive_iso_string_returns_utc():
 # --- has_case_statuses ----------------------------------------------------
 
 
-def test_has_case_statuses_true_when_non_empty():
+def test_has_case_statuses_true_when_non_empty() -> None:
     from vultron.core.models.case import VulnerabilityCase, has_case_statuses
     from vultron.core.models.case_status import CaseStatus
 
@@ -255,7 +255,7 @@ def test_has_case_statuses_true_when_non_empty():
     assert has_case_statuses(case) is True
 
 
-def test_has_case_statuses_false_when_empty():
+def test_has_case_statuses_false_when_empty() -> None:
     from vultron.core.models.case import VulnerabilityCase, has_case_statuses
 
     case = make(
@@ -267,7 +267,7 @@ def test_has_case_statuses_false_when_empty():
     assert has_case_statuses(case) is False
 
 
-def test_has_case_statuses_true_when_default():
+def test_has_case_statuses_true_when_default() -> None:
     """A new case is seeded with one status, since it always has an owner."""
     from vultron.core.models.case import VulnerabilityCase, has_case_statuses
 
@@ -282,7 +282,9 @@ def test_has_case_statuses_true_when_default():
 # --- parse_published -------------------------------------------------------
 
 
-def test_parse_published_returns_utc_datetime_for_valid_datetime_input():
+def test_parse_published_returns_utc_datetime_for_valid_datetime_input() -> (
+    None
+):
     """parse_published(datetime) must return a UTC datetime, never None.
 
     The dead ``None if aware is None else`` branch at line 78 caused type
@@ -301,7 +303,7 @@ def test_parse_published_returns_utc_datetime_for_valid_datetime_input():
     assert result == dt
 
 
-def test_parse_published_returns_utc_datetime_for_valid_iso_string():
+def test_parse_published_returns_utc_datetime_for_valid_iso_string() -> None:
     """parse_published(str) must return a UTC datetime for a valid ISO string."""
     from datetime import datetime
 
@@ -313,13 +315,13 @@ def test_parse_published_returns_utc_datetime_for_valid_iso_string():
     assert result == datetime(2026, 1, 15, 6, 30, 0, tzinfo=UTC)
 
 
-def test_parse_published_returns_none_for_invalid_string():
+def test_parse_published_returns_none_for_invalid_string() -> None:
     from vultron.core.models._helpers import parse_published
 
     assert parse_published("not-a-date") is None
 
 
-def test_parse_published_returns_none_for_non_datetime_type():
+def test_parse_published_returns_none_for_non_datetime_type() -> None:
     from vultron.core.models._helpers import parse_published
 
     assert parse_published(42) is None
@@ -329,7 +331,7 @@ def test_parse_published_returns_none_for_non_datetime_type():
 # --- strip_annotated ------------------------------------------------------
 
 
-def test_strip_annotated_unwraps_non_empty_string_to_str():
+def test_strip_annotated_unwraps_non_empty_string_to_str() -> None:
     """``NonEmptyString`` is ``Annotated[str, ...]``; introspection sees ``str``.
 
     The IRI branch of every reference union is ``NonEmptyString`` (CS-08-001),
@@ -348,7 +350,7 @@ def test_strip_annotated_unwraps_non_empty_string_to_str():
     assert strip_annotated(Annotated[int, AfterValidator(abs)]) is int
 
 
-def test_strip_annotated_leaves_a_bare_type_alone():
+def test_strip_annotated_leaves_a_bare_type_alone() -> None:
     from vultron.core.models._helpers import strip_annotated
 
     assert strip_annotated(str) is str

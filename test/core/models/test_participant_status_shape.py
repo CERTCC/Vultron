@@ -53,6 +53,9 @@ failure mode 2 still hold for an object that genuinely cannot supply a
 dimension.  Related: #2264 (RM.START substitution sites).
 """
 
+from collections.abc import Callable
+from typing import Any
+
 import pytest
 from pydantic import ValidationError
 
@@ -100,7 +103,9 @@ def _core_participant_with_ladder() -> CaseParticipant:
 class TestCaseParticipantReadsWireSpelledKeys:
     """Core ``CaseParticipant`` must read camelCase keys, not drop them."""
 
-    def test_camel_case_participant_statuses_preserves_the_ladder(self):
+    def test_camel_case_participant_statuses_preserves_the_ladder(
+        self,
+    ) -> None:
         """``participantStatuses`` must arrive intact, not reset the ladder.
 
         Three behaviours in sequence. Originally this validated cleanly and
@@ -124,7 +129,7 @@ class TestCaseParticipantReadsWireSpelledKeys:
             "RECEIVED",
         ], "the RM ladder was truncated (#2232)"
 
-    def test_camel_case_case_roles_is_read(self):
+    def test_camel_case_case_roles_is_read(self) -> None:
         """The same applies to every other camelCase-spelled core field."""
         participant = _core_participant_with_ladder()
         participant.case_roles = [CVDRole.VENDOR]
@@ -136,7 +141,7 @@ class TestCaseParticipantReadsWireSpelledKeys:
         )
         assert rebuilt.case_roles == [CVDRole.VENDOR]
 
-    def test_snake_case_round_trip_is_unaffected(self):
+    def test_snake_case_round_trip_is_unaffected(self) -> None:
         """The canonical core shape must still round-trip losslessly."""
         original = _core_participant_with_ladder()
         restored = CaseParticipant.model_validate(
@@ -147,7 +152,7 @@ class TestCaseParticipantReadsWireSpelledKeys:
             "RECEIVED",
         ]
 
-    def test_sanctioned_camel_case_aliases_still_accepted(self):
+    def test_sanctioned_camel_case_aliases_still_accepted(self) -> None:
         """Fields with an explicit camelCase ``validation_alias`` stay valid.
 
         ``in_reply_to``/``inReplyTo`` and ``id``/``type`` are declared aliases,
@@ -176,7 +181,7 @@ class TestCaseParticipantReadsWireSpelledKeys:
 class TestParticipantStatusRmStateHelper:
     """``participant_status_rm_state`` is the canonical RM-dimension reader."""
 
-    def test_returns_state_for_core_shaped_status(self):
+    def test_returns_state_for_core_shaped_status(self) -> None:
         status = make(
             ParticipantStatus,
             context=_CONTEXT,
@@ -184,7 +189,7 @@ class TestParticipantStatusRmStateHelper:
         )
         assert participant_status_rm_state(status) is RM.RECEIVED
 
-    def test_wire_class_status_reads_through_the_dimension(self):
+    def test_wire_class_status_reads_through_the_dimension(self) -> None:
         """The wire-layer name reads its RM state through ``rm``.
 
         This asserted the opposite: that ``as_ParticipantStatus(rm_state=...)``
@@ -213,7 +218,7 @@ class TestParticipantStatusRmStateHelper:
         assert status.rm.state is RM.RECEIVED
         assert participant_status_rm_state(status) is RM.RECEIVED
 
-    def test_raises_on_object_without_rm(self):
+    def test_raises_on_object_without_rm(self) -> None:
         """An object with no ``rm`` at all must raise, not return None."""
 
         class _NoRm:
@@ -222,7 +227,7 @@ class TestParticipantStatusRmStateHelper:
         with pytest.raises(VultronValidationError, match="rm"):
             participant_status_rm_state(_NoRm())
 
-    def test_raises_when_rm_carries_no_rm_state(self):
+    def test_raises_when_rm_carries_no_rm_state(self) -> None:
         """A present-but-unusable ``rm`` must raise rather than return None.
 
         ``match=`` pins the *second* guard: without it this test also passes if
@@ -239,18 +244,18 @@ class TestParticipantStatusRmStateHelper:
 class TestParticipantStatusVfStateHelper:
     """``participant_status_vf_state`` is the canonical VF-dimension reader."""
 
-    def test_returns_state_for_core_shaped_vendor_status(self):
+    def test_returns_state_for_core_shaped_vendor_status(self) -> None:
         status = make(
             ParticipantStatus, context=_CONTEXT, vf=VfDimension(state=CS_vf.Vf)
         )
         assert participant_status_vf_state(status) is CS_vf.Vf
 
-    def test_returns_none_when_no_vf_dimension(self):
+    def test_returns_none_when_no_vf_dimension(self) -> None:
         """A non-vendor status has no vf dimension — returns None, not an error."""
         status = make(ParticipantStatus, context=_CONTEXT)
         assert participant_status_vf_state(status) is None
 
-    def test_raises_when_vf_carries_no_valid_state(self):
+    def test_raises_when_vf_carries_no_valid_state(self) -> None:
         """A present-but-unusable ``vf`` must raise rather than substitute."""
 
         class _Bogus:
@@ -263,18 +268,18 @@ class TestParticipantStatusVfStateHelper:
 class TestParticipantStatusDStateHelper:
     """``participant_status_d_state`` is the canonical D-dimension reader."""
 
-    def test_returns_state_for_core_shaped_deployer_status(self):
+    def test_returns_state_for_core_shaped_deployer_status(self) -> None:
         status = make(
             ParticipantStatus, context=_CONTEXT, d=DDimension(state=CS_d.D)
         )
         assert participant_status_d_state(status) is CS_d.D
 
-    def test_returns_none_when_no_d_dimension(self):
+    def test_returns_none_when_no_d_dimension(self) -> None:
         """A non-deployer status has no d dimension — returns None, not an error."""
         status = make(ParticipantStatus, context=_CONTEXT)
         assert participant_status_d_state(status) is None
 
-    def test_raises_when_d_carries_no_valid_state(self):
+    def test_raises_when_d_carries_no_valid_state(self) -> None:
         """A present-but-unusable ``d`` must raise rather than substitute."""
 
         class _Bogus:
@@ -313,7 +318,7 @@ class TestRoleDimensionInvariant:
       ``test_participant_status_acceptance.py``).
     """
 
-    def test_vendor_role_auto_seeds_vf_dimension(self):
+    def test_vendor_role_auto_seeds_vf_dimension(self) -> None:
         """VENDOR role seeds a non-None vf dimension at its initial state."""
         status = make(
             ParticipantStatus, context=_CONTEXT, cvd_role=[CVDRole.VENDOR]
@@ -321,7 +326,7 @@ class TestRoleDimensionInvariant:
         assert status.vf is not None
         assert status.d is None
 
-    def test_deployer_role_auto_seeds_d_dimension(self):
+    def test_deployer_role_auto_seeds_d_dimension(self) -> None:
         """DEPLOYER role seeds a non-None d dimension at its initial state."""
         status = make(
             ParticipantStatus, context=_CONTEXT, cvd_role=[CVDRole.DEPLOYER]
@@ -329,7 +334,7 @@ class TestRoleDimensionInvariant:
         assert status.d is not None
         assert status.vf is None
 
-    def test_vendor_and_deployer_roles_seed_both_dimensions(self):
+    def test_vendor_and_deployer_roles_seed_both_dimensions(self) -> None:
         status = make(
             ParticipantStatus,
             context=_CONTEXT,
@@ -338,7 +343,7 @@ class TestRoleDimensionInvariant:
         assert status.vf is not None
         assert status.d is not None
 
-    def test_observer_default_seeds_neither_dimension(self):
+    def test_observer_default_seeds_neither_dimension(self) -> None:
         """The default OBSERVER role seeds no vf/d dimension."""
         status = make(ParticipantStatus, context=_CONTEXT)
         assert status.cvd_role == [CVDRole.OBSERVER]
@@ -347,7 +352,7 @@ class TestRoleDimensionInvariant:
 
     @pytest.mark.spec("CSB-15-005")
     @pytest.mark.spec("CSB-15-008")
-    def test_stray_vf_on_non_vendor_is_not_rejected_by_the_model(self):
+    def test_stray_vf_on_non_vendor_is_not_rejected_by_the_model(self) -> None:
         """A non-VENDOR status carrying vf constructs — the model does not raise.
 
         Enforcement is delegated to the trigger and receive guards (see class
@@ -365,7 +370,9 @@ class TestRoleDimensionInvariant:
 
     @pytest.mark.spec("CSB-15-006")
     @pytest.mark.spec("CSB-15-010")
-    def test_stray_d_on_non_deployer_is_not_rejected_by_the_model(self):
+    def test_stray_d_on_non_deployer_is_not_rejected_by_the_model(
+        self,
+    ) -> None:
         status = make(
             ParticipantStatus,
             context=_CONTEXT,
@@ -384,12 +391,12 @@ class TestRoleDimensionInvariant:
 class TestStatusCarriesNoConsent:
     """Consent is per embargo on the participant, never on a status."""
 
-    def test_no_consent_or_adherence_attribute(self):
+    def test_no_consent_or_adherence_attribute(self) -> None:
         status = make(ParticipantStatus, context=_CONTEXT)
         assert not hasattr(status, "consent")
         assert not hasattr(status, "embargo_adherence")
 
-    def test_dump_has_no_consent_keys(self):
+    def test_dump_has_no_consent_keys(self) -> None:
         dumped = make(ParticipantStatus, context=_CONTEXT).model_dump(
             by_alias=True
         )
@@ -404,7 +411,7 @@ class TestStatusCarriesNoConsent:
         "key",
         ["consent", "embargo_adherence", "em_consent_state", "emConsentState"],
     )
-    def test_retired_keys_are_refused(self, key):
+    def test_retired_keys_are_refused(self, key: str) -> None:
         with pytest.raises(ValidationError):
             ParticipantStatus.model_validate(
                 with_times(ParticipantStatus, {"context": _CONTEXT, key: "X"})
@@ -427,7 +434,9 @@ class TestParticipantStatusCarriesNoFlatShim:
 
     @pytest.mark.spec("SDO-03-003")
     @pytest.mark.parametrize("flat", [flat for flat, _ in _FLAT_SHIMS])
-    def test_participant_status_defines_no_flat_property(self, flat):
+    def test_participant_status_defines_no_flat_property(
+        self, flat: str
+    ) -> None:
         """No getter, setter or field survives under the flat name (SDO-03-003)."""
         assert not hasattr(ParticipantStatus, flat)
         assert flat not in ParticipantStatus.model_fields
@@ -437,7 +446,9 @@ class TestParticipantStatusCarriesNoFlatShim:
     @pytest.mark.spec("SDO-03-005")
     @pytest.mark.spec("SDO-03-008")
     @pytest.mark.parametrize(("flat", "value"), _FLAT_SHIMS)
-    def test_flat_input_key_is_refused_by_extra_forbid(self, flat, value):
+    def test_flat_input_key_is_refused_by_extra_forbid(
+        self, flat: str, value: str
+    ) -> None:
         """A flat key raises through ``extra="forbid"`` (SDO-03-008)."""
         with pytest.raises(ValidationError) as excinfo:
             ParticipantStatus.model_validate(
@@ -461,7 +472,9 @@ class TestParticipantStatusCarriesNoFlatShim:
             ("d", "D", lambda s: s.d.state),
         ],
     )
-    def test_wire_and_field_spellings_are_accepted(self, key, value, read):
+    def test_wire_and_field_spellings_are_accepted(
+        self, key: str, value: str, read: Callable[..., Any]
+    ) -> None:
         """The wire key and the field name stay accepted for each dimension."""
         status = ParticipantStatus.model_validate(
             with_times(ParticipantStatus, {"context": _CONTEXT, key: value})
@@ -469,7 +482,7 @@ class TestParticipantStatusCarriesNoFlatShim:
         assert read(status).name == value
 
     @pytest.mark.spec("SDO-03-009")
-    def test_no_reject_guard_validator(self):
+    def test_no_reject_guard_validator(self) -> None:
         """The refusal is ``extra="forbid"``, not a before-validator (SDO-03-009).
 
         The one own before-validator is the role/dimension invariant (ADR-0075),
@@ -495,7 +508,7 @@ class TestParticipantStatusBackwardRMValidator:
     callers.
     """
 
-    def test_no_previous_rm_state_always_passes(self):
+    def test_no_previous_rm_state_always_passes(self) -> None:
         """Without previous_rm_state the validator is a no-op."""
         status = make(
             ParticipantStatus,
@@ -504,7 +517,7 @@ class TestParticipantStatusBackwardRMValidator:
         )
         assert status.rm.state is RM.START
 
-    def test_valid_forward_step_passes(self):
+    def test_valid_forward_step_passes(self) -> None:
         """START → RECEIVED is a valid adjacent forward step."""
         status = make(
             ParticipantStatus,
@@ -514,7 +527,7 @@ class TestParticipantStatusBackwardRMValidator:
         )
         assert status.rm.state is RM.RECEIVED
 
-    def test_backward_step_raises(self):
+    def test_backward_step_raises(self) -> None:
         """RECEIVED → START is backward; construction must raise."""
         with pytest.raises(ValueError, match="Invalid RM transition"):
             make(
@@ -524,7 +537,7 @@ class TestParticipantStatusBackwardRMValidator:
                 previous_rm_state=RM.RECEIVED,
             )
 
-    def test_non_adjacent_backward_raises(self):
+    def test_non_adjacent_backward_raises(self) -> None:
         """CLOSED → RECEIVED is a backward regression; must be refused."""
         with pytest.raises(ValueError, match="Invalid RM transition"):
             make(
@@ -534,7 +547,7 @@ class TestParticipantStatusBackwardRMValidator:
                 previous_rm_state=RM.CLOSED,
             )
 
-    def test_force_rm_state_bypasses_check(self):
+    def test_force_rm_state_bypasses_check(self) -> None:
         """force_rm_state=True suppresses the validator (sanctioned override)."""
         status = make(
             ParticipantStatus,
@@ -545,7 +558,7 @@ class TestParticipantStatusBackwardRMValidator:
         )
         assert status.rm.state is RM.START
 
-    def test_excluded_from_serialization(self):
+    def test_excluded_from_serialization(self) -> None:
         """previous_rm_state and force_rm_state must not appear in model_dump."""
         status = make(
             ParticipantStatus,
@@ -558,7 +571,7 @@ class TestParticipantStatusBackwardRMValidator:
         assert "previous_rm_state" not in dumped
         assert "force_rm_state" not in dumped
 
-    def test_same_state_passes(self):
+    def test_same_state_passes(self) -> None:
         """Asserting the same RM state is not a backward step."""
         status = make(
             ParticipantStatus,
@@ -568,7 +581,7 @@ class TestParticipantStatusBackwardRMValidator:
         )
         assert status.rm.state is RM.RECEIVED
 
-    def test_non_adjacent_forward_raises(self):
+    def test_non_adjacent_forward_raises(self) -> None:
         """A non-adjacent forward jump (e.g. START → ACCEPTED) must be refused."""
         with pytest.raises(ValueError, match="Invalid RM transition"):
             make(

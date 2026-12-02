@@ -14,6 +14,7 @@ from test.support.act_clock import ACT_AT
 from test.support.act_runner import run_tree
 from test.support.objects import make
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
+from vultron.core.behaviors.bridge import BTBridge
 from vultron.core.behaviors.case_id_scope import with_case_id
 from vultron.core.behaviors.sync.nodes import (
     CheckLedgerFreshnessNode,
@@ -31,6 +32,8 @@ from vultron.core.behaviors.sync.nodes.event_conditions import (
     _REMOVE_EMBARGO_EVENT,
     _REMOVE_NOTE_FROM_CASE_EVENT,
 )
+from vultron.core.models.actor import VultronService
+from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_ledger_entry import CaseLedgerEntry
 from vultron.core.models.participant_semantic_types import (
     ADD_CASE_PARTICIPANT_TO_CASE_SEMANTIC_TYPE,
@@ -57,8 +60,12 @@ class TestPositiveLedgerEntryConditionNodes:
 
     @pytest.mark.spec("SYNC-12-001")
     def test_succeeds_on_matching_semantic_type(
-        self, bridge, case_actor, node_cls, matching_semantic_type
-    ):
+        self,
+        bridge: BTBridge,
+        case_actor: VultronService,
+        node_cls,
+        matching_semantic_type: str,
+    ) -> None:
         entry = _make_entry(0)
         entry = entry.model_copy(
             update={"semantic_type": matching_semantic_type}
@@ -76,8 +83,12 @@ class TestPositiveLedgerEntryConditionNodes:
 
     @pytest.mark.spec("SYNC-12-001")
     def test_fails_on_non_matching_semantic_type(
-        self, bridge, case_actor, node_cls, matching_semantic_type
-    ):
+        self,
+        bridge: BTBridge,
+        case_actor: VultronService,
+        node_cls,
+        matching_semantic_type: str,
+    ) -> None:
         entry = _make_entry(0)
         # use any semantic_type that is NOT the matching one
         other_event = "some_other_semantic_type"
@@ -96,7 +107,9 @@ class TestPositiveLedgerEntryConditionNodes:
 
 
 @pytest.mark.spec("RSH-08-004", "VAM-01-011")
-def test_a_create_note_entry_attaches_no_note(bridge, case_actor):
+def test_a_create_note_entry_attaches_no_note(
+    bridge: BTBridge, case_actor: VultronService
+) -> None:
     """Only an ``add_note_to_case`` entry attaches a note (#4707).
 
     The retired ``create_note`` semantic type no longer reaches the note slot.
@@ -115,7 +128,7 @@ def test_a_create_note_entry_attaches_no_note(bridge, case_actor):
 
 
 @pytest.fixture
-def datalayer():
+def datalayer() -> SqliteDataLayer:
     """The owner's own store: every tree in this file executes as the owner.
 
     Shadows the package fixture, which is the participant's store.
@@ -127,7 +140,7 @@ class TestCheckLedgerFreshnessNodeWithSeededCaseId:
     """Tests where the tree seeds the case_id port with with_case_id."""
 
     @pytest.mark.spec("SYNC-10-005")
-    def test_empty_ledger_is_fresh(self, bridge):
+    def test_empty_ledger_is_fresh(self, bridge: BTBridge) -> None:
         """SYNC-10-005: empty prefix is trivially fresh."""
         result = run_tree(
             bridge,
@@ -139,7 +152,12 @@ class TestCheckLedgerFreshnessNodeWithSeededCaseId:
         assert result.status == Status.SUCCESS
 
     @pytest.mark.spec("SYNC-10-004")
-    def test_contiguous_chain_is_fresh(self, bridge, datalayer, case_obj):
+    def test_contiguous_chain_is_fresh(
+        self,
+        bridge: BTBridge,
+        datalayer: SqliteDataLayer,
+        case_obj: VulnerabilityCase,
+    ) -> None:
         e0 = _make_entry(0, case_obj.genesis_hash)
         datalayer.save(e0)
         e1 = _make_entry(1, e0.entry_hash)
@@ -155,7 +173,9 @@ class TestCheckLedgerFreshnessNodeWithSeededCaseId:
         assert result.status == Status.SUCCESS
 
     @pytest.mark.spec("SYNC-10-004")
-    def test_gap_in_ledger_is_stale(self, bridge, datalayer):
+    def test_gap_in_ledger_is_stale(
+        self, bridge: BTBridge, datalayer: SqliteDataLayer
+    ) -> None:
         """SYNC-10-004: any gap blocks the gate."""
         e0 = _make_entry(0)
         datalayer.save(e0)
@@ -184,7 +204,9 @@ class TestCheckLedgerFreshnessNodeWithSeededCaseId:
         assert result.status == Status.FAILURE
 
     @pytest.mark.spec("SYNC-10-004")
-    def test_hash_mismatch_is_stale(self, bridge, datalayer):
+    def test_hash_mismatch_is_stale(
+        self, bridge: BTBridge, datalayer: SqliteDataLayer
+    ) -> None:
         """SYNC-10-004: hash mismatch at any link is stale."""
         e0 = _make_entry(0)
         datalayer.save(e0)
@@ -212,7 +234,12 @@ class TestCheckLedgerFreshnessNodeWithSeededCaseId:
         assert result.status == Status.FAILURE
 
     @pytest.mark.spec("SYNC-10-002")
-    def test_stale_result_emits_warning(self, bridge, datalayer, caplog):
+    def test_stale_result_emits_warning(
+        self,
+        bridge: BTBridge,
+        datalayer: SqliteDataLayer,
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
         """SYNC-10-002: stale gate MUST surface an explicit stale condition."""
         import logging
 
@@ -252,7 +279,9 @@ class TestCheckLedgerFreshnessNodeWithSeededCaseId:
         )
 
     @pytest.mark.spec("SYNC-10-001")
-    def test_fresh_result_no_warning(self, bridge, caplog):
+    def test_fresh_result_no_warning(
+        self, bridge: BTBridge, caplog: pytest.LogCaptureFixture
+    ) -> None:
         """Happy path emits no WARNING."""
         import logging
 
@@ -278,7 +307,7 @@ class TestCheckLedgerFreshnessNodeWithBlackboard:
     """Tests where case_id is read from the blackboard."""
 
     @pytest.mark.spec("SYNC-10-001")
-    def test_blackboard_case_id_fresh(self, bridge):
+    def test_blackboard_case_id_fresh(self, bridge: BTBridge) -> None:
         result = run_tree(
             bridge,
             tree=CheckLedgerFreshnessNode(name="CheckFreshness"),
@@ -288,7 +317,7 @@ class TestCheckLedgerFreshnessNodeWithBlackboard:
         assert result.status == Status.SUCCESS
 
     @pytest.mark.spec("SYNC-10-002")
-    def test_missing_blackboard_case_id_fails(self, bridge):
+    def test_missing_blackboard_case_id_fails(self, bridge: BTBridge) -> None:
         """No case_id on the /case_id port → FAILURE."""
         result = run_tree(
             bridge,

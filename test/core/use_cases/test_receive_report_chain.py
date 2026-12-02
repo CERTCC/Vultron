@@ -14,6 +14,7 @@ AC-3 of ISSUE-1976.
 
 from __future__ import annotations
 
+from collections.abc import Iterator
 from typing import cast
 
 import pytest
@@ -39,6 +40,7 @@ from vultron.core.models.dimensions import (
 from vultron.core.models.embargo_event import EmbargoEvent
 from vultron.core.models.offer_record import VultronOfferRecord
 from vultron.core.models.participant_status import ParticipantStatus
+from vultron.core.models.report import VulnerabilityReport
 from vultron.core.models.report_case_link import VultronReportCaseLink
 from vultron.core.states.rm import RM
 from vultron.core.use_cases.triggers.case import (
@@ -54,6 +56,7 @@ from vultron.core.use_cases.triggers.requests import (
 from vultron.enums.roles import CVDRole
 from vultron.errors import VultronValidationError
 from vultron.wire.as2.factories import rm_submit_report_activity
+from vultron.wire.as2.vocab.base.objects.activities.transitive import as_Offer
 from vultron.wire.as2.vocab.base.objects.actors import as_Service
 from vultron.wire.as2.vocab.objects.case_participant import (
     ReporterParticipant,
@@ -83,7 +86,7 @@ def _make_offer(
     report: as_VulnerabilityReport,
     recipient_id: str,
     actor_id: str,
-):
+) -> as_Offer:
     """Create and persist an Offer + VultronOfferRecord in the DataLayer."""
     offer = rm_submit_report_activity(
         report, recipient_id, actor=actor_id, at=authored_at()
@@ -178,7 +181,17 @@ def _build_case(
 
 
 @pytest.fixture
-def chain_context():
+def chain_context() -> Iterator[
+    tuple[
+        as_Service,
+        as_Service,
+        as_Service,
+        SqliteDataLayer,
+        VulnerabilityReport,
+        as_Offer,
+        VulnerabilityCase,
+    ]
+]:
     """Vendor DataLayer pre-seeded with report, offer, and case.
 
     Mirrors how the vendor's DataLayer looks after receiving a SubmitReport
@@ -232,7 +245,9 @@ class TestValidateEngageChain:
     """
 
     @staticmethod
-    def _validate(dl, vendor, offer) -> None:
+    def _validate(
+        dl: SqliteDataLayer, vendor: as_Service, offer: as_Offer
+    ) -> None:
         run_in_act(
             SvcValidateReportUseCase(
                 dl,
@@ -245,7 +260,9 @@ class TestValidateEngageChain:
         )
 
     @staticmethod
-    def _engage(dl, vendor, case) -> None:
+    def _engage(
+        dl: SqliteDataLayer, vendor: as_Service, case: VulnerabilityCase
+    ) -> None:
         run_in_act(
             SvcEngageCaseUseCase(
                 dl,
@@ -258,7 +275,9 @@ class TestValidateEngageChain:
         )
 
     @staticmethod
-    def _rm_history(dl, vendor, case) -> list[RM]:
+    def _rm_history(
+        dl: SqliteDataLayer, vendor: as_Service, case: VulnerabilityCase
+    ) -> list[RM]:
         participant = cast(
             CaseParticipant,
             dl.read(case.actor_participant_index[vendor.id_]),
@@ -266,7 +285,18 @@ class TestValidateEngageChain:
         return [s.rm.state for s in participant.participant_statuses]
 
     @pytest.mark.spec("RSH-08-006")
-    def test_validate_report_sends_and_writes_nothing(self, chain_context):
+    def test_validate_report_sends_and_writes_nothing(
+        self,
+        chain_context: tuple[
+            as_Service,
+            as_Service,
+            as_Service,
+            SqliteDataLayer,
+            VulnerabilityReport,
+            as_Offer,
+            VulnerabilityCase,
+        ],
+    ) -> None:
         """The validation goes to the CASE_MANAGER; the vendor writes nothing.
 
         Neither the participant status nor the report link moves: the
@@ -292,8 +322,17 @@ class TestValidateEngageChain:
     @pytest.mark.spec("RSH-08-006")
     @pytest.mark.spec("BTND-10-002")
     def test_validate_checks_the_participant_before_it_sends(
-        self, chain_context
-    ):
+        self,
+        chain_context: tuple[
+            as_Service,
+            as_Service,
+            as_Service,
+            SqliteDataLayer,
+            VulnerabilityReport,
+            as_Offer,
+            VulnerabilityCase,
+        ],
+    ) -> None:
         """A sender whose record forbids the move sends nothing.
 
         The trigger writes no status, but still checks the move the
@@ -322,8 +361,17 @@ class TestValidateEngageChain:
 
     @pytest.mark.spec("RSH-08-006")
     def test_validate_by_a_sender_the_case_does_not_seat_sends_nothing(
-        self, chain_context
-    ):
+        self,
+        chain_context: tuple[
+            as_Service,
+            as_Service,
+            as_Service,
+            SqliteDataLayer,
+            VulnerabilityReport,
+            as_Offer,
+            VulnerabilityCase,
+        ],
+    ) -> None:
         """A sender with no participant record in the case sends nothing.
 
         The move cannot be checked against a record that does not exist,
@@ -343,8 +391,17 @@ class TestValidateEngageChain:
         assert set(dl.outbox_list()) == before
 
     def test_engage_before_the_recorded_validation_is_refused(
-        self, chain_context
-    ):
+        self,
+        chain_context: tuple[
+            as_Service,
+            as_Service,
+            as_Service,
+            SqliteDataLayer,
+            VulnerabilityReport,
+            as_Offer,
+            VulnerabilityCase,
+        ],
+    ) -> None:
         """RECEIVED → ACCEPTED is not a move the vendor may declare."""
         vendor, _, _, dl, _, offer, case = chain_context
         self._validate(dl, vendor, offer)
@@ -352,7 +409,18 @@ class TestValidateEngageChain:
         with pytest.raises(VultronValidationError):
             self._engage(dl, vendor, case)
 
-    def test_engage_after_the_recorded_validation_is_sent(self, chain_context):
+    def test_engage_after_the_recorded_validation_is_sent(
+        self,
+        chain_context: tuple[
+            as_Service,
+            as_Service,
+            as_Service,
+            SqliteDataLayer,
+            VulnerabilityReport,
+            as_Offer,
+            VulnerabilityCase,
+        ],
+    ) -> None:
         """With the CASE_MANAGER's VALID copied, the engagement is sent."""
         vendor, _, _, dl, _, offer, case = chain_context
         self._validate(dl, vendor, offer)
@@ -379,8 +447,17 @@ class TestValidateEngageChain:
         assert self._rm_history(dl, vendor, case)[-1] == RM.VALID
 
     def test_validate_report_queues_activity_addressed_to_case_actor(
-        self, chain_context
-    ):
+        self,
+        chain_context: tuple[
+            as_Service,
+            as_Service,
+            as_Service,
+            SqliteDataLayer,
+            VulnerabilityReport,
+            as_Offer,
+            VulnerabilityCase,
+        ],
+    ) -> None:
         """ValidateReport queues an activity addressed to the Case Actor (PCR-08-001)."""
         vendor, _, case_actor, dl, _, offer, _ = chain_context
 

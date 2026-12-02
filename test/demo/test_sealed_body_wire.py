@@ -45,6 +45,7 @@ from typing import Any
 from urllib.parse import urlparse
 
 import pytest
+from _pytest.monkeypatch import MonkeyPatch
 
 from test.demo._helpers import make_testclient_call
 from test.demo.conftest import node_config
@@ -115,7 +116,9 @@ class _RecordingRouter(InProcessRouter):
 
 
 @pytest.fixture
-def recorded_topology(request):
+def recorded_topology(
+    request: pytest.FixtureRequest,
+) -> Iterator[tuple[_Topology, _RecordingRouter]]:
     from vultron.adapters.driving.fastapi.outbox_handler import (
         configure_default_emitter,
         get_default_emitter,
@@ -159,8 +162,8 @@ def recorded_topology(request):
 @pytest.mark.spec("CM-17-002")
 class TestTheWireCarriesTheSealedBody:
     def test_delivered_body_is_the_sealed_body_byte_for_byte(
-        self, recorded_topology
-    ):
+        self, recorded_topology: tuple[_Topology, _RecordingRouter]
+    ) -> None:
         topo, router = recorded_topology
         case_id = "urn:uuid:sealed-body-wire"
         _, ca_dl, _ = _bootstrap(topo, case_id)
@@ -189,8 +192,8 @@ class TestTheWireCarriesTheSealedBody:
 
     @pytest.mark.spec("SIG-01-001")
     def test_every_delivered_body_carries_its_senders_proof(
-        self, recorded_topology
-    ):
+        self, recorded_topology: tuple[_Topology, _RecordingRouter]
+    ) -> None:
         """The router relays the sealed body, so the proof crosses with it.
 
         The owner's Invite and the CaseActor's stub Invite both arrive signed, each
@@ -209,8 +212,8 @@ class TestTheWireCarriesTheSealedBody:
             signing.verify(body, _served_key(topo, body))
 
     def test_the_wire_carries_the_enriched_case_preview(
-        self, recorded_topology
-    ):
+        self, recorded_topology: tuple[_Topology, _RecordingRouter]
+    ) -> None:
         """CM-17-002 reaches the wire: the collapsed-stub defect (#2624) is gone."""
         topo, router = recorded_topology
         case_id = "urn:uuid:sealed-body-stub-arrives"
@@ -258,7 +261,7 @@ def _inline_actors(value: Any) -> Iterator[dict[str, Any]]:
             yield from _inline_actors(nested)
 
 
-def _seed_like_the_demos(topo, monkeypatch) -> None:
+def _seed_like_the_demos(topo: _Topology, monkeypatch: MonkeyPatch) -> None:
     """Register every actor as a peer on every other node, as the demos do.
 
     The demo seeders register each actor on each other actor's node
@@ -298,8 +301,9 @@ def _seed_like_the_demos(topo, monkeypatch) -> None:
 @pytest.mark.integration
 @pytest.mark.spec("AKM-05-005")
 def test_every_actor_a_seeded_demo_names_travels_as_its_profile(
-    recorded_topology, monkeypatch
-):
+    recorded_topology: tuple[_Topology, _RecordingRouter],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """No actor in a seeded demo's traffic travels as a bare reference.
 
     The demos seed every peer they name, the CaseActor's address book among

@@ -22,6 +22,7 @@ mechanics differ.
 """
 
 import threading
+from typing import Never
 
 import pytest
 from sqlalchemy.exc import IntegrityError
@@ -43,7 +44,9 @@ def _row(id_: str) -> DBRecord:
     return DBRecord(id_=id_, type_="Note", data={"id": id_, "type": "Note"})
 
 
-def test_every_write_in_the_block_commits_together(dl: SqliteDataLayer):
+def test_every_write_in_the_block_commits_together(
+    dl: SqliteDataLayer,
+) -> None:
     first, second = example_note("first"), example_note("second")
 
     with dl.transaction():
@@ -56,7 +59,7 @@ def test_every_write_in_the_block_commits_together(dl: SqliteDataLayer):
     assert dl.outbox_list() == [first.id_]
 
 
-def test_a_block_that_raises_writes_nothing(dl: SqliteDataLayer):
+def test_a_block_that_raises_writes_nothing(dl: SqliteDataLayer) -> Never:
     kept = example_note("kept")
     dl.save(kept)
     first, second = example_note("first"), example_note("second")
@@ -76,7 +79,9 @@ def test_a_block_that_raises_writes_nothing(dl: SqliteDataLayer):
     assert dl.outbox_list() == []
 
 
-def test_reads_inside_the_block_see_its_own_writes(dl: SqliteDataLayer):
+def test_reads_inside_the_block_see_its_own_writes(
+    dl: SqliteDataLayer,
+) -> None:
     note = example_note("seen")
 
     with dl.transaction():
@@ -87,7 +92,7 @@ def test_reads_inside_the_block_see_its_own_writes(dl: SqliteDataLayer):
 
 def test_another_instance_on_the_same_store_joins_the_block(
     dl: SqliteDataLayer,
-):
+) -> Never:
     """Every call on the store from this thread is in the block, not only
     the instance that opened it (a nested tree may clone the store)."""
     note = example_note("clone")
@@ -103,7 +108,7 @@ def test_another_instance_on_the_same_store_joins_the_block(
     assert dl.read(note.id_) is None
 
 
-def test_a_block_inside_another_joins_it(dl: SqliteDataLayer):
+def test_a_block_inside_another_joins_it(dl: SqliteDataLayer) -> Never:
     inner, outer = example_note("inner"), example_note("outer")
 
     # PT012: the body runs in the context manager under test.
@@ -120,7 +125,7 @@ def test_a_block_inside_another_joins_it(dl: SqliteDataLayer):
 
 def test_a_session_rollback_undoes_only_that_sessions_writes(
     dl: SqliteDataLayer,
-):
+) -> None:
     """A CRUD helper's ``rollback()`` inside the block undoes only what its
     own session wrote; the block's other writes stand (SAVEPOINT join)."""
     before, after = example_note("before"), example_note("after")
@@ -140,7 +145,7 @@ def test_a_session_rollback_undoes_only_that_sessions_writes(
 
 def test_a_failed_flush_inside_the_block_does_not_poison_it(
     dl: SqliteDataLayer,
-):
+) -> None:
     """A helper whose flush fails (here a duplicate key) and whose error the
     caller handles leaves the block usable, and the block's writes commit."""
     kept = example_note("kept")
@@ -160,7 +165,7 @@ def test_a_failed_flush_inside_the_block_does_not_poison_it(
 
 def test_an_inner_block_that_raises_rolls_back_only_its_own_writes(
     dl: SqliteDataLayer,
-):
+) -> Never:
     calls: list[str] = []
     dl.set_enqueue_callback(calls.append)
     outer, inner = example_note("outer-kept"), example_note("inner-undone")
@@ -182,7 +187,7 @@ def test_an_inner_block_that_raises_rolls_back_only_its_own_writes(
 
 def test_a_failing_after_commit_callback_does_not_fail_the_block(
     dl: SqliteDataLayer, caplog: pytest.LogCaptureFixture
-):
+) -> None:
     """The block has committed when its callbacks run, so a callback that
     raises is logged and the caller sees the commit succeed."""
     from vultron.adapters.driven.datalayer_sqlite.transaction import (
@@ -204,7 +209,7 @@ def test_a_failing_after_commit_callback_does_not_fail_the_block(
 
 def test_a_store_opened_on_another_thread_does_not_end_the_block(
     dl: SqliteDataLayer,
-):
+) -> Never:
     """Opening the same store on another thread runs its schema check; on
     an in-memory store that waits for the block, so it cannot roll the
     block back by closing the shared connection (#3602)."""
@@ -235,7 +240,7 @@ def test_a_store_opened_on_another_thread_does_not_end_the_block(
 
 def test_the_enqueue_callback_fires_only_after_the_commit(
     dl: SqliteDataLayer,
-):
+) -> None:
     calls: list[str] = []
     dl.set_enqueue_callback(calls.append)
     note = example_note("queued")
@@ -247,7 +252,9 @@ def test_the_enqueue_callback_fires_only_after_the_commit(
     assert calls == [POOL_KIND_ACTOR]
 
 
-def test_a_rolled_back_block_fires_no_enqueue_callback(dl: SqliteDataLayer):
+def test_a_rolled_back_block_fires_no_enqueue_callback(
+    dl: SqliteDataLayer,
+) -> Never:
     calls: list[str] = []
     dl.set_enqueue_callback(calls.append)
 
@@ -263,7 +270,7 @@ def test_a_rolled_back_block_fires_no_enqueue_callback(dl: SqliteDataLayer):
 
 def test_another_thread_does_not_see_or_join_an_open_block(
     dl: SqliteDataLayer,
-):
+) -> None:
     """A second thread's read neither runs inside the block nor sees its
     uncommitted writes; it sees them once the block commits."""
     note = example_note("threaded")

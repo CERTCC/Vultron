@@ -34,6 +34,7 @@ Covers:
 import hashlib
 import json
 import logging
+from collections.abc import Callable
 from datetime import UTC, datetime
 from unittest.mock import MagicMock
 
@@ -116,26 +117,26 @@ def log_with_three_entries(empty_log: CaseLedger) -> CaseLedger:
 
 
 class TestCanonicalHelpers:
-    def test_canonical_bytes_sorted_keys(self):
+    def test_canonical_bytes_sorted_keys(self) -> None:
         data = {"z": 1, "a": 2, "m": 3}
         result = _canonical_bytes(data)
         parsed = json.loads(result.decode("utf-8"))
         assert list(parsed.keys()) == ["a", "m", "z"]
 
-    def test_canonical_bytes_compact_no_whitespace(self):
+    def test_canonical_bytes_compact_no_whitespace(self) -> None:
         result = _canonical_bytes({"key": "value"})
         assert b" " not in result
 
-    def test_sha256_hex_returns_64_char_hex(self):
+    def test_sha256_hex_returns_64_char_hex(self) -> None:
         digest = _sha256_hex({"foo": "bar"})
         assert len(digest) == 64
         assert all(c in "0123456789abcdef" for c in digest)
 
-    def test_sha256_hex_deterministic(self):
+    def test_sha256_hex_deterministic(self) -> None:
         data = {"a": 1, "b": 2}
         assert _sha256_hex(data) == _sha256_hex(data)
 
-    def test_sha256_hex_matches_manual(self):
+    def test_sha256_hex_matches_manual(self) -> None:
         data = {"key": "value"}
         canonical = json.dumps(
             data, sort_keys=True, separators=(",", ":"), default=str
@@ -151,7 +152,9 @@ class TestCanonicalHelpers:
 
 class TestComputeGenesisHash:
     @pytest.mark.spec("CLP-08-002")
-    def test_digest_is_sha256_of_the_pipe_joined_owner_anchored_inputs(self):
+    def test_digest_is_sha256_of_the_pipe_joined_owner_anchored_inputs(
+        self,
+    ) -> None:
         owner = "https://example.org/actors/vendor"
         # The time takes the fixed six-digit form (CS-13-007), even at a
         # whole second.
@@ -168,33 +171,33 @@ class TestComputeGenesisHash:
             == expected
         )
 
-    def test_returns_64_char_hex(self):
+    def test_returns_64_char_hex(self) -> None:
         result = compute_genesis_hash(
             CASE_ID, _FIXED_CREATED_AT, CASE_ACTOR_ID
         )
         assert len(result) == 64
         assert all(c in "0123456789abcdef" for c in result)
 
-    def test_deterministic_same_inputs(self):
+    def test_deterministic_same_inputs(self) -> None:
         h1 = compute_genesis_hash(CASE_ID, _FIXED_CREATED_AT, CASE_ACTOR_ID)
         h2 = compute_genesis_hash(CASE_ID, _FIXED_CREATED_AT, CASE_ACTOR_ID)
         assert h1 == h2
 
-    def test_different_case_ids_give_different_hashes(self):
+    def test_different_case_ids_give_different_hashes(self) -> None:
         h1 = compute_genesis_hash(CASE_ID, _FIXED_CREATED_AT, CASE_ACTOR_ID)
         h2 = compute_genesis_hash(
             "urn:uuid:other-case", _FIXED_CREATED_AT, CASE_ACTOR_ID
         )
         assert h1 != h2
 
-    def test_different_actor_ids_give_different_hashes(self):
+    def test_different_actor_ids_give_different_hashes(self) -> None:
         h1 = compute_genesis_hash(CASE_ID, _FIXED_CREATED_AT, CASE_ACTOR_ID)
         h2 = compute_genesis_hash(
             CASE_ID, _FIXED_CREATED_AT, "https://example.org/actors/other"
         )
         assert h1 != h2
 
-    def test_different_timestamps_give_different_hashes(self):
+    def test_different_timestamps_give_different_hashes(self) -> None:
         h1 = compute_genesis_hash(CASE_ID, _FIXED_CREATED_AT, CASE_ACTOR_ID)
         h2 = compute_genesis_hash(
             CASE_ID,
@@ -210,7 +213,7 @@ class TestComputeGenesisHash:
 
 
 class TestCaseLedgerEntry:
-    def test_construction_sets_required_fields(self):
+    def test_construction_sets_required_fields(self) -> None:
         entry = HashChainLedgerRecord(
             case_id=CASE_ID,
             log_index=0,
@@ -226,7 +229,7 @@ class TestCaseLedgerEntry:
         assert entry.prev_log_hash == _ZERO_HASH
 
     @pytest.mark.spec("SYNC-01-003")
-    def test_entry_hash_auto_computed(self):
+    def test_entry_hash_auto_computed(self) -> None:
         entry = HashChainLedgerRecord(
             case_id=CASE_ID,
             log_index=0,
@@ -238,7 +241,7 @@ class TestCaseLedgerEntry:
         assert entry.entry_hash != ""
         assert len(entry.entry_hash) == 64
 
-    def test_entry_hash_verify_hash_passes(self):
+    def test_entry_hash_verify_hash_passes(self) -> None:
         entry = HashChainLedgerRecord(
             case_id=CASE_ID,
             log_index=0,
@@ -250,7 +253,7 @@ class TestCaseLedgerEntry:
         assert entry.verify_hash()
 
     @pytest.mark.spec("SYNC-01-003")
-    def test_entry_hash_tamper_detection(self):
+    def test_entry_hash_tamper_detection(self) -> None:
         entry = HashChainLedgerRecord(
             case_id=CASE_ID,
             log_index=0,
@@ -273,7 +276,7 @@ class TestCaseLedgerEntry:
             "9.0 where RFC 8785 JCS writes 9. Tracked by #3659."
         ),
     )
-    def test_entry_hash_is_over_the_jcs_serialization(self):
+    def test_entry_hash_is_over_the_jcs_serialization(self) -> None:
         """The hash is SHA-256 of the RFC 8785 JCS bytes of the hashed content.
 
         The snapshot holds the two values where JCS and Python's ``json.dumps``
@@ -306,7 +309,7 @@ class TestCaseLedgerEntry:
 
         assert entry.entry_hash == hashlib.sha256(jcs).hexdigest()
 
-    def test_verify_hash_survives_pydantic_roundtrip(self):
+    def test_verify_hash_survives_pydantic_roundtrip(self) -> None:
         """``verify_hash()`` MUST return True after a model_dump / model_validate cycle.
 
         Replicas receive a ``HashChainLedgerRecord`` as wire data via
@@ -357,7 +360,7 @@ class TestCaseLedgerEntry:
     )
     def test_one_receipt_instant_hashes_alike_in_any_spelling(
         self, received_at: object
-    ):
+    ) -> None:
         """The hash input writes ``received_at`` in the fixed form, so a
         replica's spelling of the instant does not change the hash."""
         entry = HashChainLedgerRecord.model_validate(
@@ -376,7 +379,9 @@ class TestCaseLedgerEntry:
         assert entry.verify_hash()
 
     @pytest.mark.parametrize("received_at", ["not a time", 12.5j])
-    def test_an_unreadable_receipt_time_is_refused(self, received_at: object):
+    def test_an_unreadable_receipt_time_is_refused(
+        self, received_at: object
+    ) -> None:
         """The hash input itself refuses a ``received_at`` it cannot read.
 
         Both values would also be refused by ordinary field validation, so a
@@ -398,7 +403,9 @@ class TestCaseLedgerEntry:
             )
         assert [e["loc"] for e in exc_info.value.errors()] == [()]
 
-    def test_a_raw_datetime_in_a_snapshot_hashes_in_the_fixed_form(self):
+    def test_a_raw_datetime_in_a_snapshot_hashes_in_the_fixed_form(
+        self,
+    ) -> None:
         """``_canonical_bytes`` writes a stray ``datetime`` in the fixed form."""
         stamp = datetime(2024, 1, 1, tzinfo=UTC)
         assert _canonical_bytes({"at": stamp}) == (
@@ -407,7 +414,7 @@ class TestCaseLedgerEntry:
         with pytest.raises(TypeError, match="no canonical JSON form"):
             _canonical_bytes({"x": object()})
 
-    def test_term_defaults_to_none(self):
+    def test_term_defaults_to_none(self) -> None:
         entry = HashChainLedgerRecord(
             case_id=CASE_ID,
             log_index=0,
@@ -419,7 +426,7 @@ class TestCaseLedgerEntry:
         assert entry.term is None
 
     @pytest.mark.spec("SYNC-08-006")
-    def test_different_entries_have_different_hashes(self):
+    def test_different_entries_have_different_hashes(self) -> None:
         e1 = HashChainLedgerRecord(
             case_id=CASE_ID,
             log_index=0,
@@ -438,7 +445,7 @@ class TestCaseLedgerEntry:
         )
         assert e1.entry_hash != e2.entry_hash
 
-    def test_entry_hash_not_in_hashable_dict(self):
+    def test_entry_hash_not_in_hashable_dict(self) -> None:
         """entry_hash MUST be excluded from the content that is hashed."""
         entry = HashChainLedgerRecord(
             case_id=CASE_ID,
@@ -451,7 +458,7 @@ class TestCaseLedgerEntry:
         hashable = entry._hashable_dict()
         assert "entry_hash" not in hashable
 
-    def test_payload_snapshot_stored_as_dict(self):
+    def test_payload_snapshot_stored_as_dict(self) -> None:
         snap = {"id": OBJECT_ID, "type": "Offer"}
         entry = HashChainLedgerRecord(
             case_id=CASE_ID,
@@ -472,26 +479,28 @@ class TestCaseLedgerEntry:
 
 class TestCaseLedgerAppend:
     @pytest.mark.spec("CLP-08-004")
-    def test_empty_log_tail_hash_is_genesis(self, empty_log: CaseLedger):
+    def test_empty_log_tail_hash_is_genesis(
+        self, empty_log: CaseLedger
+    ) -> None:
         assert empty_log.tail_hash == CASE_GENESIS_HASH
 
-    def test_empty_log_next_index_is_zero(self, empty_log: CaseLedger):
+    def test_empty_log_next_index_is_zero(self, empty_log: CaseLedger) -> None:
         assert empty_log.next_index == 0
 
     def test_first_entry_log_index_is_zero(
         self, log_with_one_entry: CaseLedger
-    ):
+    ) -> None:
         assert log_with_one_entry.entries[0].log_index == 0
 
     @pytest.mark.spec("CLP-08-001")
     def test_first_entry_prev_hash_is_genesis(
         self, log_with_one_entry: CaseLedger
-    ):
+    ) -> None:
         assert log_with_one_entry.entries[0].prev_log_hash == CASE_GENESIS_HASH
 
     def test_tail_hash_updates_after_append(
         self, log_with_one_entry: CaseLedger
-    ):
+    ) -> None:
         assert (
             log_with_one_entry.tail_hash
             == log_with_one_entry.entries[0].entry_hash
@@ -500,7 +509,7 @@ class TestCaseLedgerAppend:
     @pytest.mark.spec("SYNC-01-007")
     def test_second_entry_prev_hash_equals_first_entry_hash(
         self, empty_log: CaseLedger
-    ):
+    ) -> None:
         e1 = empty_log.append(
             object_id="urn:uuid:a", semantic_type="first", at=ACT_AT
         )
@@ -511,11 +520,11 @@ class TestCaseLedgerAppend:
 
     def test_log_indices_monotonically_increase(
         self, log_with_three_entries: CaseLedger
-    ):
+    ) -> None:
         for i, entry in enumerate(log_with_three_entries.entries):
             assert entry.log_index == i
 
-    def test_next_index_increments(self, empty_log: CaseLedger):
+    def test_next_index_increments(self, empty_log: CaseLedger) -> None:
         assert empty_log.next_index == 0
         empty_log.append(
             object_id="urn:uuid:a", semantic_type="first", at=ACT_AT
@@ -526,7 +535,9 @@ class TestCaseLedgerAppend:
         )
         assert empty_log.next_index == 2
 
-    def test_returned_entry_matches_stored(self, empty_log: CaseLedger):
+    def test_returned_entry_matches_stored(
+        self, empty_log: CaseLedger
+    ) -> None:
         returned = empty_log.append(
             object_id=OBJECT_ID, semantic_type="test", at=ACT_AT
         )
@@ -535,7 +546,7 @@ class TestCaseLedgerAppend:
 
     def test_omitting_payload_snapshot_gives_empty_dict(
         self, empty_log: CaseLedger
-    ):
+    ) -> None:
         """Omitting payload_snapshot produces an empty dict on the entry."""
         entry = empty_log.append(
             object_id=OBJECT_ID, semantic_type="test", at=ACT_AT
@@ -551,17 +562,21 @@ class TestCaseLedgerAppend:
 
 @pytest.mark.spec("SYNC-01-001")
 class TestCaseLedgerAppendOnly:
-    def test_entries_returns_tuple(self, log_with_one_entry: CaseLedger):
+    def test_entries_returns_tuple(
+        self, log_with_one_entry: CaseLedger
+    ) -> None:
         assert isinstance(log_with_one_entry.entries, tuple)
 
-    def test_entries_tuple_is_immutable(self, log_with_one_entry: CaseLedger):
+    def test_entries_tuple_is_immutable(
+        self, log_with_one_entry: CaseLedger
+    ) -> None:
         entries = log_with_one_entry.entries
         with pytest.raises((TypeError, AttributeError)):
             entries[0] = None  # type: ignore[index]
 
     def test_adding_to_entries_tuple_does_not_affect_log(
         self, empty_log: CaseLedger
-    ):
+    ) -> None:
         """Mutating the returned tuple does not affect the underlying log."""
         empty_log.append(
             object_id="urn:uuid:a", semantic_type="first", at=ACT_AT
@@ -575,7 +590,7 @@ class TestCaseLedgerAppendOnly:
         assert len(snapshot) == 1
         assert len(empty_log.entries) == 2
 
-    def test_case_id_is_read_only(self, empty_log: CaseLedger):
+    def test_case_id_is_read_only(self, empty_log: CaseLedger) -> None:
         with pytest.raises(AttributeError):
             empty_log.case_id = "urn:uuid:modified"  # type: ignore[misc]
 
@@ -586,11 +601,13 @@ class TestCaseLedgerAppendOnly:
 
 
 class TestCaseLedgerRecordedProjection:
-    def test_all_entries_canonical(self, log_with_three_entries: CaseLedger):
+    def test_all_entries_canonical(
+        self, log_with_three_entries: CaseLedger
+    ) -> None:
         """All entries are canonical records — no rejected entries (CLP-04-007)."""
         assert len(log_with_three_entries.entries) == 3
 
-    def test_entries_is_tuple(self, log_with_one_entry: CaseLedger):
+    def test_entries_is_tuple(self, log_with_one_entry: CaseLedger) -> None:
         assert isinstance(log_with_one_entry.entries, tuple)
 
 
@@ -600,18 +617,22 @@ class TestCaseLedgerRecordedProjection:
 
 
 class TestCaseLedgerVerifyChain:
-    def test_empty_log_chain_valid(self, empty_log: CaseLedger):
+    def test_empty_log_chain_valid(self, empty_log: CaseLedger) -> None:
         assert empty_log.verify_chain()
 
-    def test_single_entry_chain_valid(self, log_with_one_entry: CaseLedger):
+    def test_single_entry_chain_valid(
+        self, log_with_one_entry: CaseLedger
+    ) -> None:
         assert log_with_one_entry.verify_chain()
 
-    def test_three_entry_chain_valid(self, log_with_three_entries: CaseLedger):
+    def test_three_entry_chain_valid(
+        self, log_with_three_entries: CaseLedger
+    ) -> None:
         assert log_with_three_entries.verify_chain()
 
     def test_tampered_entry_hash_fails_verify_chain(
         self, log_with_one_entry: CaseLedger
-    ):
+    ) -> None:
         tampered = log_with_one_entry._entries[0]
         # Tamper with the stored hash to simulate corruption
         object.__setattr__(tampered, "entry_hash", "deadbeef" * 8)
@@ -619,7 +640,7 @@ class TestCaseLedgerVerifyChain:
 
     def test_tampered_prev_hash_fails_verify_chain(
         self, empty_log: CaseLedger
-    ):
+    ) -> None:
         empty_log.append(
             object_id="urn:uuid:a", semantic_type="first", at=ACT_AT
         )
@@ -632,7 +653,9 @@ class TestCaseLedgerVerifyChain:
         assert not empty_log.verify_chain()
 
     @pytest.mark.spec("SYNC-08-006")
-    def test_all_entry_hashes_unique(self, log_with_three_entries: CaseLedger):
+    def test_all_entry_hashes_unique(
+        self, log_with_three_entries: CaseLedger
+    ) -> None:
         hashes = [e.entry_hash for e in log_with_three_entries.entries]
         assert len(set(hashes)) == len(hashes)
 
@@ -647,7 +670,7 @@ class TestCaseLedgerAppendLogging:
 
     def test_info_log_emitted_on_recorded_append(
         self, empty_log: CaseLedger, caplog: pytest.LogCaptureFixture
-    ):
+    ) -> None:
         with caplog.at_level(
             logging.INFO, logger="vultron.core.models.case_ledger"
         ):
@@ -661,7 +684,7 @@ class TestCaseLedgerAppendLogging:
 
     def test_info_log_contains_semantic_type(
         self, empty_log: CaseLedger, caplog: pytest.LogCaptureFixture
-    ):
+    ) -> None:
         with caplog.at_level(
             logging.INFO, logger="vultron.core.models.case_ledger"
         ):
@@ -674,7 +697,7 @@ class TestCaseLedgerAppendLogging:
 
     def test_info_log_contains_log_index(
         self, empty_log: CaseLedger, caplog: pytest.LogCaptureFixture
-    ):
+    ) -> None:
         with caplog.at_level(
             logging.INFO, logger="vultron.core.models.case_ledger"
         ):
@@ -685,7 +708,7 @@ class TestCaseLedgerAppendLogging:
 
     def test_debug_log_contains_entry_hash(
         self, empty_log: CaseLedger, caplog: pytest.LogCaptureFixture
-    ):
+    ) -> None:
         with caplog.at_level(
             logging.DEBUG, logger="vultron.core.models.case_ledger"
         ):
@@ -701,7 +724,7 @@ class TestCaseLedgerAppendLogging:
 
     def test_debug_log_emitted_with_payload(
         self, empty_log: CaseLedger, caplog: pytest.LogCaptureFixture
-    ):
+    ) -> None:
         snap = {"id": OBJECT_ID, "type": "Create"}
         with caplog.at_level(
             logging.DEBUG, logger="vultron.core.models.case_ledger"
@@ -726,14 +749,14 @@ CASE_URI = "urn:uuid:case-abcd"
 
 
 class TestReplicationState:
-    def test_construction_with_peer_id(self):
+    def test_construction_with_peer_id(self) -> None:
         peer = "https://example.org/vendor"
         state = VultronReplicationState(
             case_id=CASE_URI, peer_id=peer, updated_at=ACT_AT
         )
         assert state.peer_id == peer
 
-    def test_default_last_acknowledged_hash_is_genesis(self):
+    def test_default_last_acknowledged_hash_is_genesis(self) -> None:
         state = VultronReplicationState(
             case_id=CASE_URI,
             peer_id="https://example.org/finder",
@@ -741,7 +764,7 @@ class TestReplicationState:
         )
         assert state.last_acknowledged_hash == ""
 
-    def test_custom_last_acknowledged_hash(self):
+    def test_custom_last_acknowledged_hash(self) -> None:
         digest = "a" * 64
         state = VultronReplicationState(
             case_id=CASE_URI,
@@ -751,7 +774,7 @@ class TestReplicationState:
         )
         assert state.last_acknowledged_hash == digest
 
-    def test_updated_at_is_set(self):
+    def test_updated_at_is_set(self) -> None:
         state = VultronReplicationState(
             case_id=CASE_URI,
             peer_id="https://example.org/finder",
@@ -759,7 +782,7 @@ class TestReplicationState:
         )
         assert state.updated_at is not None
 
-    def test_pydantic_serialisation_round_trip(self):
+    def test_pydantic_serialisation_round_trip(self) -> None:
         state = VultronReplicationState(
             case_id=CASE_URI,
             peer_id="https://example.org/finder",
@@ -779,17 +802,19 @@ class TestReplicationState:
 class TestBTBridgeLeadershipGuard:
     """Tests for the is_leader port added by SYNC-09-003."""
 
-    def _make_bridge(self, is_leader_fn=None) -> BTBridge:
+    def _make_bridge(
+        self, is_leader_fn: Callable[[], bool] | None = None
+    ) -> BTBridge:
         dl = MagicMock()
         if is_leader_fn is not None:
             return BTBridge(datalayer=dl, is_leader=is_leader_fn)
         return BTBridge(datalayer=dl)
 
-    def test_default_is_leader_returns_true(self):
+    def test_default_is_leader_returns_true(self) -> None:
         bridge = self._make_bridge()
         assert bridge.is_leader() is True
 
-    def test_custom_is_leader_false_skips_execution(self):
+    def test_custom_is_leader_false_skips_execution(self) -> None:
         bridge = self._make_bridge(is_leader_fn=lambda: False)
         dummy_tree = py_trees.behaviours.Success(name="noop")
         result = run_tree(
@@ -802,7 +827,7 @@ class TestBTBridgeLeadershipGuard:
         assert result.status == Status.FAILURE
         assert "not the replication leader" in result.feedback_message
 
-    def test_custom_is_leader_true_executes_normally(self):
+    def test_custom_is_leader_true_executes_normally(self) -> None:
         """When is_leader() returns True, the tree executes normally."""
         bridge = self._make_bridge(is_leader_fn=lambda: True)
         dummy_tree = py_trees.behaviours.Success(name="noop")
@@ -815,7 +840,7 @@ class TestBTBridgeLeadershipGuard:
 
         assert result.status == Status.SUCCESS
 
-    def test_bridge_without_explicit_is_leader_executes_normally(self):
+    def test_bridge_without_explicit_is_leader_executes_normally(self) -> None:
         """Omitting is_leader defaults to always-True (single-node behaviour)."""
         bridge = self._make_bridge()
         dummy_tree = py_trees.behaviours.Success(name="noop")
@@ -828,7 +853,9 @@ class TestBTBridgeLeadershipGuard:
 
         assert result.status == Status.SUCCESS
 
-    def test_inner_bridge_inherits_is_leader_false_from_blackboard(self):
+    def test_inner_bridge_inherits_is_leader_false_from_blackboard(
+        self,
+    ) -> None:
         """Inner BTBridge inherits is_leader=False from outer blackboard (CLP-08-005).
 
         An outer execution with is_leader=False writes that guard to the
@@ -863,7 +890,9 @@ class TestBTBridgeLeadershipGuard:
             py_trees.blackboard.Blackboard.storage.pop("/is_leader", None)
             py_trees.blackboard.Blackboard.storage.pop("is_leader", None)
 
-    def test_inner_bridge_inherits_is_leader_true_from_blackboard(self):
+    def test_inner_bridge_inherits_is_leader_true_from_blackboard(
+        self,
+    ) -> None:
         """Inner BTBridge inherits is_leader=True from outer blackboard (CLP-08-005).
 
         When the outer execution's is_leader is True, the inner bridge
@@ -892,7 +921,7 @@ class TestBTBridgeLeadershipGuard:
             py_trees.blackboard.Blackboard.storage.pop("/is_leader", None)
             py_trees.blackboard.Blackboard.storage.pop("is_leader", None)
 
-    def test_explicit_is_leader_overrides_blackboard(self):
+    def test_explicit_is_leader_overrides_blackboard(self) -> None:
         """Explicit is_leader on inner bridge overrides any blackboard value.
 
         A bridge constructed with an explicit guard must use that guard,

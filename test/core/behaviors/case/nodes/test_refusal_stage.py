@@ -106,7 +106,9 @@ def test_a_refusal_runs_the_refusal_effects_and_still_fails() -> None:
 
 
 @pytest.mark.spec("CLP-10-046")
-def test_a_failed_refusal_effect_keeps_the_guards_reason(caplog) -> None:
+def test_a_failed_refusal_effect_keeps_the_guards_reason(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     stage, _, effect = _stage(Status.FAILURE, effect_status=Status.FAILURE)
 
     with caplog.at_level(logging.WARNING):
@@ -194,7 +196,9 @@ class _RepeatGuard(SilentIdempotencyGuardMixin, py_trees.behaviour.Behaviour):
         return Status.FAILURE
 
 
-def _stage_with(guard: py_trees.behaviour.Behaviour, effect: _Counting):
+def _stage_with(
+    guard: py_trees.behaviour.Behaviour, effect: _Counting
+) -> PreconditionGuardStage:
     return PreconditionGuardStage(
         name="Stage",
         guards=py_trees.composites.Sequence(

@@ -21,6 +21,10 @@ import pytest
 from test.support.future_dates import days_from_now
 from test.support.objects import authored_at, make
 from test.support.received import archive_received
+from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
+from vultron.adapters.driven.trigger_activity_adapter import (
+    TriggerActivityAdapter,
+)
 from vultron.errors import (
     VultronActivityConstructionError,
     VultronNotFoundError,
@@ -36,7 +40,7 @@ _PROPOSER = "https://example.org/actors/proposer"
 _CASE_ID = "https://example.org/cases/case-001"
 
 
-def _make_embargo(dl) -> as_EmbargoEvent:
+def _make_embargo(dl: SqliteDataLayer) -> as_EmbargoEvent:
     embargo = make(
         as_EmbargoEvent, context=_CASE_ID, end_time=days_from_now(45)
     )
@@ -44,7 +48,9 @@ def _make_embargo(dl) -> as_EmbargoEvent:
     return embargo
 
 
-def _make_proposal(adapter, dl) -> tuple[str, str]:
+def _make_proposal(
+    adapter: TriggerActivityAdapter, dl: SqliteDataLayer
+) -> tuple[str, str]:
     """Return (proposal_id, embargo_id)."""
     embargo = _make_embargo(dl)
     proposal_id, _ = adapter.propose_embargo(
@@ -58,7 +64,9 @@ def _make_proposal(adapter, dl) -> tuple[str, str]:
 
 
 class TestProposeEmbargo:
-    def test_returns_id_and_dict(self, adapter, dl):
+    def test_returns_id_and_dict(
+        self, adapter: TriggerActivityAdapter, dl: SqliteDataLayer
+    ) -> None:
         embargo = _make_embargo(dl)
 
         activity_id, activity_dict = adapter.propose_embargo(
@@ -72,7 +80,9 @@ class TestProposeEmbargo:
         assert isinstance(activity_dict, str)
         assert "id" in json.loads(activity_dict)
 
-    def test_persists_invite_activity(self, adapter, dl):
+    def test_persists_invite_activity(
+        self, adapter: TriggerActivityAdapter, dl: SqliteDataLayer
+    ) -> None:
         embargo = _make_embargo(dl)
 
         activity_id, _ = adapter.propose_embargo(
@@ -86,8 +96,8 @@ class TestProposeEmbargo:
         assert dl.read(activity_id) is not None
 
     def test_relayed_proposal_carries_the_proposer_in_attributed_to(
-        self, adapter, dl
-    ):
+        self, adapter: TriggerActivityAdapter, dl: SqliteDataLayer
+    ) -> None:
         """CM-24-002: a relayed Invite names the proposer, not the sender."""
         embargo = _make_embargo(dl)
 
@@ -104,7 +114,9 @@ class TestProposeEmbargo:
         assert body["actor"] == _ACTOR
         assert body["attributedTo"] == _PROPOSER
 
-    def test_a_participants_own_proposal_has_no_attribution(self, adapter, dl):
+    def test_a_participants_own_proposal_has_no_attribution(
+        self, adapter: TriggerActivityAdapter, dl: SqliteDataLayer
+    ) -> None:
         embargo = _make_embargo(dl)
 
         _, blob = adapter.propose_embargo(
@@ -116,7 +128,9 @@ class TestProposeEmbargo:
 
         assert "attributedTo" not in json.loads(blob)
 
-    def test_a_given_activity_id_is_the_invites_id(self, adapter, dl):
+    def test_a_given_activity_id_is_the_invites_id(
+        self, adapter: TriggerActivityAdapter, dl: SqliteDataLayer
+    ) -> None:
         """EP-04-011: the creation-time relay emits under the id it indexed."""
         embargo = _make_embargo(dl)
         given = "urn:uuid:pre-indexed-invite"
@@ -134,7 +148,9 @@ class TestProposeEmbargo:
         assert dl.read(given) is not None
 
     @pytest.mark.spec("CM-28-012")
-    def test_a_given_rsvp_deadline_is_the_invites_end_time(self, adapter, dl):
+    def test_a_given_rsvp_deadline_is_the_invites_end_time(
+        self, adapter: TriggerActivityAdapter, dl: SqliteDataLayer
+    ) -> None:
         """The relaying manager's stamp reaches the wire as ``endTime``."""
         embargo = _make_embargo(dl)
         published = datetime(2026, 10, 1, 12, 0, tzinfo=UTC)
@@ -153,7 +169,9 @@ class TestProposeEmbargo:
         assert datetime.fromisoformat(body["endTime"]) == deadline
         assert datetime.fromisoformat(body["published"]) == published
 
-    def test_a_deadline_inside_the_given_floor_is_refused(self, adapter, dl):
+    def test_a_deadline_inside_the_given_floor_is_refused(
+        self, adapter: TriggerActivityAdapter, dl: SqliteDataLayer
+    ) -> None:
         """The forwarded floor is the one the factory validates (EP-07-002)."""
         embargo = _make_embargo(dl)
         published = datetime(2026, 10, 1, 12, 0, tzinfo=UTC)
@@ -171,7 +189,9 @@ class TestProposeEmbargo:
                 min_rsvp_window=timedelta(days=3),
             )
 
-    def test_no_deadline_given_means_no_end_time(self, adapter, dl):
+    def test_no_deadline_given_means_no_end_time(
+        self, adapter: TriggerActivityAdapter, dl: SqliteDataLayer
+    ) -> None:
         """A participant's own proposal carries no manager stamp."""
         embargo = _make_embargo(dl)
 
@@ -187,7 +207,9 @@ class TestProposeEmbargo:
 
 @pytest.mark.parametrize("store_owner", [_PEER])
 class TestAcceptEmbargo:
-    def test_returns_id_and_dict(self, adapter, dl):
+    def test_returns_id_and_dict(
+        self, adapter: TriggerActivityAdapter, dl: SqliteDataLayer
+    ) -> None:
         proposal_id, _ = _received_proposal(dl)
 
         activity_id, activity_dict = adapter.accept_embargo(
@@ -200,7 +222,9 @@ class TestAcceptEmbargo:
         assert activity_id
         assert isinstance(activity_dict, str)
 
-    def test_persists_accept_activity(self, adapter, dl):
+    def test_persists_accept_activity(
+        self, adapter: TriggerActivityAdapter, dl: SqliteDataLayer
+    ) -> None:
         proposal_id, _ = _received_proposal(dl)
 
         activity_id, _ = adapter.accept_embargo(
@@ -214,8 +238,8 @@ class TestAcceptEmbargo:
         assert dl.read(activity_id) is not None
 
     def test_verbatim_reconstitution_preserves_proposal_as_inline_object(
-        self, adapter, dl
-    ):
+        self, adapter: TriggerActivityAdapter, dl: SqliteDataLayer
+    ) -> None:
         """Accept(Invite) object_ must embed the original proposal inline.
 
         DL-06-004: the adapter reads the stored proposal activity and passes
@@ -238,7 +262,7 @@ class TestAcceptEmbargo:
         assert obj.get("id") == proposal_id
 
 
-def _received_proposal(dl) -> tuple[str, str]:
+def _received_proposal(dl: SqliteDataLayer) -> tuple[str, str]:
     """Archive an Invite another actor sent, as intake keeps it.
 
     Nothing is held under the Invite's own id (DL-06-006).  Returns
@@ -271,8 +295,12 @@ class TestAnswerReceivedEmbargoInvite:
     @pytest.mark.spec("DL-06-004")
     @pytest.mark.parametrize(("method", "verb"), _ANSWER_METHODS)
     def test_an_invite_held_only_as_received_is_answered(
-        self, adapter, dl, method, verb
-    ):
+        self,
+        adapter: TriggerActivityAdapter,
+        dl: SqliteDataLayer,
+        method: str,
+        verb: str,
+    ) -> None:
         proposal_id, embargo_id = _received_proposal(dl)
 
         _, blob = getattr(adapter, method)(
@@ -291,8 +319,12 @@ class TestAnswerReceivedEmbargoInvite:
 
     @pytest.mark.parametrize(("method", "verb"), _ANSWER_METHODS)
     def test_an_invite_this_store_does_not_hold_is_not_found(
-        self, adapter, dl, method, verb
-    ):
+        self,
+        adapter: TriggerActivityAdapter,
+        dl: SqliteDataLayer,
+        method: str,
+        verb: str,
+    ) -> None:
         with pytest.raises(VultronNotFoundError):
             getattr(adapter, method)(
                 proposal_id="urn:uuid:never-received",
@@ -307,7 +339,9 @@ class TestAutomaticAnswerId:
     """The automatic answer to one Invite is one activity (ID-04-004)."""
 
     @pytest.mark.spec("ID-04-004")
-    def test_a_derived_accept_built_twice_is_one_activity(self, adapter, dl):
+    def test_a_derived_accept_built_twice_is_one_activity(
+        self, adapter: TriggerActivityAdapter, dl: SqliteDataLayer
+    ) -> None:
         """A second build returns the first one's id and sealed body."""
         proposal_id, _ = _received_proposal(dl)
         assert not adapter.answered_embargo_invite(_PEER, proposal_id)
@@ -332,7 +366,9 @@ class TestAutomaticAnswerId:
         assert not adapter.answered_embargo_invite(_ACTOR, proposal_id)
 
     @pytest.mark.spec("CM-18-003")
-    def test_a_deliberate_accept_is_a_new_activity(self, adapter, dl):
+    def test_a_deliberate_accept_is_a_new_activity(
+        self, adapter: TriggerActivityAdapter, dl: SqliteDataLayer
+    ) -> None:
         """Without ``derived_id`` each Accept is its own activity.
 
         So an Accept after the actor's own Reject reaches the CASE_MANAGER
@@ -361,7 +397,9 @@ class TestAutomaticAnswerId:
         assert derived not in ids
 
     @pytest.mark.spec("ID-04-004")
-    def test_a_derived_reject_counts_as_an_answer(self, adapter, dl):
+    def test_a_derived_reject_counts_as_an_answer(
+        self, adapter: TriggerActivityAdapter, dl: SqliteDataLayer
+    ) -> None:
         """A derived-id Reject is recognised by ``answered_embargo_invite``.
 
         The automatic Reject (``derived_id=True``) uses the known id, so the
@@ -380,7 +418,9 @@ class TestAutomaticAnswerId:
         assert adapter.answered_embargo_invite(_PEER, proposal_id)
 
     @pytest.mark.spec("ID-04-004")
-    def test_a_derived_reject_built_twice_is_one_activity(self, adapter, dl):
+    def test_a_derived_reject_built_twice_is_one_activity(
+        self, adapter: TriggerActivityAdapter, dl: SqliteDataLayer
+    ) -> None:
         """A second derived-id Reject returns the first one's id and body."""
         proposal_id, _ = _received_proposal(dl)
 
@@ -403,7 +443,9 @@ class TestAutomaticAnswerId:
 
     @pytest.mark.spec("CM-18-003")
     @pytest.mark.spec("IE-10-001")
-    def test_a_deliberate_reject_is_a_new_activity(self, adapter, dl):
+    def test_a_deliberate_reject_is_a_new_activity(
+        self, adapter: TriggerActivityAdapter, dl: SqliteDataLayer
+    ) -> None:
         """Without ``derived_id`` each Reject mints its own id.
 
         A second Reject of the same Invite is a changed answer, not a
@@ -436,7 +478,9 @@ class TestAutomaticAnswerId:
 
 @pytest.mark.parametrize("store_owner", [_PEER])
 class TestRejectEmbargo:
-    def test_returns_id_and_dict(self, adapter, dl):
+    def test_returns_id_and_dict(
+        self, adapter: TriggerActivityAdapter, dl: SqliteDataLayer
+    ) -> None:
         proposal_id, _ = _received_proposal(dl)
 
         activity_id, activity_dict = adapter.reject_embargo(
@@ -449,7 +493,9 @@ class TestRejectEmbargo:
         assert activity_id
         assert isinstance(activity_dict, str)
 
-    def test_persists_reject_activity(self, adapter, dl):
+    def test_persists_reject_activity(
+        self, adapter: TriggerActivityAdapter, dl: SqliteDataLayer
+    ) -> None:
         proposal_id, _ = _received_proposal(dl)
 
         activity_id, _ = adapter.reject_embargo(
@@ -463,8 +509,8 @@ class TestRejectEmbargo:
         assert dl.read(activity_id) is not None
 
     def test_verbatim_reconstitution_preserves_proposal_as_inline_object(
-        self, adapter, dl
-    ):
+        self, adapter: TriggerActivityAdapter, dl: SqliteDataLayer
+    ) -> None:
         """Reject(Invite) object_ must embed the original proposal inline.
 
         DL-06-004: the adapter reads the stored proposal activity and passes
@@ -492,7 +538,9 @@ class TestUndoEmbargoInvite:
 
     @pytest.mark.spec("VAM-05-013")
     @pytest.mark.spec("DL-06-004")
-    def test_embeds_the_sent_invite_and_persists_the_undo(self, adapter, dl):
+    def test_embeds_the_sent_invite_and_persists_the_undo(
+        self, adapter: TriggerActivityAdapter, dl: SqliteDataLayer
+    ) -> None:
         invite_id, embargo_id = _make_proposal(adapter, dl)
 
         activity_id, blob = adapter.undo_embargo_invite(
@@ -510,7 +558,9 @@ class TestUndoEmbargoInvite:
         assert dl.read(activity_id) is not None
 
     @pytest.mark.spec("ID-04-004")
-    def test_one_invite_is_withdrawn_under_one_id(self, adapter, dl):
+    def test_one_invite_is_withdrawn_under_one_id(
+        self, adapter: TriggerActivityAdapter, dl: SqliteDataLayer
+    ) -> None:
         invite_id, _ = _make_proposal(adapter, dl)
 
         first, _ = adapter.undo_embargo_invite(
@@ -530,7 +580,9 @@ class TestUndoEmbargoInvite:
 
 
 class TestAnnounceEmbargo:
-    def test_returns_id_and_dict(self, adapter, dl):
+    def test_returns_id_and_dict(
+        self, adapter: TriggerActivityAdapter, dl: SqliteDataLayer
+    ) -> None:
         embargo = _make_embargo(dl)
 
         activity_id, activity_dict = adapter.announce_embargo(
@@ -543,7 +595,9 @@ class TestAnnounceEmbargo:
         assert activity_id
         assert isinstance(activity_dict, str)
 
-    def test_persists_announce_activity(self, adapter, dl):
+    def test_persists_announce_activity(
+        self, adapter: TriggerActivityAdapter, dl: SqliteDataLayer
+    ) -> None:
         embargo = _make_embargo(dl)
 
         activity_id, _ = adapter.announce_embargo(
@@ -558,7 +612,9 @@ class TestAnnounceEmbargo:
 
 
 class TestTerminateEmbargo:
-    def test_returns_id_and_dict(self, adapter, dl):
+    def test_returns_id_and_dict(
+        self, adapter: TriggerActivityAdapter, dl: SqliteDataLayer
+    ) -> None:
         embargo = _make_embargo(dl)
 
         activity_id, activity_dict = adapter.terminate_embargo(
@@ -571,7 +627,9 @@ class TestTerminateEmbargo:
         assert activity_id
         assert isinstance(activity_dict, str)
 
-    def test_persists_remove_activity(self, adapter, dl):
+    def test_persists_remove_activity(
+        self, adapter: TriggerActivityAdapter, dl: SqliteDataLayer
+    ) -> None:
         embargo = _make_embargo(dl)
 
         activity_id, _ = adapter.terminate_embargo(
@@ -594,7 +652,9 @@ class TestOwnerEmbargoDecision:
 
     _PROPOSAL_ID = f"{_CASE_ID}/embargo_proposals/1"
 
-    def _build(self, adapter, dl, method: str) -> tuple[str, dict, str]:
+    def _build(
+        self, adapter: TriggerActivityAdapter, dl: SqliteDataLayer, method: str
+    ) -> tuple[str, dict, str]:
         embargo = _make_embargo(dl)
         activity_id, blob = getattr(adapter, method)(
             embargo_id=embargo.id_,
@@ -607,15 +667,25 @@ class TestOwnerEmbargoDecision:
         return activity_id, json.loads(blob), embargo.id_
 
     def test_object_is_the_inline_embargo_not_an_invite(
-        self, adapter, dl, method, verb
-    ):
+        self,
+        adapter: TriggerActivityAdapter,
+        dl: SqliteDataLayer,
+        method: str,
+        verb: str,
+    ) -> None:
         _, body, embargo_id = self._build(adapter, dl, method)
         assert body["type"] == verb
         # An embargo is sent with its AS2 supertype (ADR-0201).
         assert body["object"]["type"] == ["EmbargoEvent", "Event"]
         assert body["object"]["id"] == embargo_id
 
-    def test_case_is_target_and_context(self, adapter, dl, method, verb):
+    def test_case_is_target_and_context(
+        self,
+        adapter: TriggerActivityAdapter,
+        dl: SqliteDataLayer,
+        method: str,
+        verb: str,
+    ) -> None:
         """``context`` lets the CASE_MANAGER commit it as an entry (VM-08-003)."""
         _, body, _ = self._build(adapter, dl, method)
         assert body["target"] == _CASE_ID
@@ -624,12 +694,22 @@ class TestOwnerEmbargoDecision:
 
     @pytest.mark.spec("RF-08-001")
     def test_names_the_proposal_in_in_reply_to(
-        self, adapter, dl, method, verb
-    ):
+        self,
+        adapter: TriggerActivityAdapter,
+        dl: SqliteDataLayer,
+        method: str,
+        verb: str,
+    ) -> None:
         """Both owner decisions name the proposal's Invite (ADR-0180)."""
         _, body, _ = self._build(adapter, dl, method)
         assert body["inReplyTo"] == self._PROPOSAL_ID
 
-    def test_persists_activity(self, adapter, dl, method, verb):
+    def test_persists_activity(
+        self,
+        adapter: TriggerActivityAdapter,
+        dl: SqliteDataLayer,
+        method: str,
+        verb: str,
+    ) -> None:
         activity_id, _, _ = self._build(adapter, dl, method)
         assert dl.read(activity_id) is not None

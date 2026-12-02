@@ -44,7 +44,7 @@ state rather than ledger entry presence.
 
 from __future__ import annotations
 
-from typing import cast
+from typing import Any, cast
 
 import pytest
 
@@ -57,7 +57,7 @@ from vultron.adapters.driven.trigger_activity_adapter import (
     TriggerActivityAdapter,
 )
 from vultron.adapters.driven.wire_render.as2 import As2WireRenderAdapter
-from vultron.core.behaviors.bridge import BTBridge
+from vultron.core.behaviors.bridge import BTBridge, BTExecutionResult
 from vultron.core.models.case_participant import CaseParticipant
 from vultron.core.models.dimensions import RmDimension
 from vultron.core.models.events.report import (
@@ -65,7 +65,10 @@ from vultron.core.models.events.report import (
     InvalidateReportReceivedEvent,
 )
 from vultron.core.models.participant_status import ParticipantStatus
-from vultron.core.models.use_case_result import HandlerDisposition
+from vultron.core.models.use_case_result import (
+    HandlerDisposition,
+    HandlerResult,
+)
 from vultron.core.states.rm import RM
 from vultron.core.use_cases.received.report import (
     CloseReportReceivedUseCase,
@@ -106,7 +109,9 @@ def _spy_executing_actor(monkeypatch: pytest.MonkeyPatch) -> list[str]:
     executed_as: list[str] = []
     original = BTBridge.execute_with_setup
 
-    def _spy(self, tree, actor_id, *args, **kwargs):
+    def _spy(
+        self, tree, actor_id, *args: Any, **kwargs: Any
+    ) -> BTExecutionResult:
         executed_as.append(actor_id)
         return original(self, tree, actor_id, *args, **kwargs)
 
@@ -262,7 +267,9 @@ def _make_close_report_event(
     )
 
 
-def _run_invalidate(dl, request):
+def _run_invalidate(
+    dl: SqliteDataLayer, request: InvalidateReportReceivedEvent
+) -> HandlerResult:
     """Execute InvalidateReportReceivedUseCase with the ports the inbox gives it.
 
     RSH-08-003/#3814: the sender's RM write and the canonical ledger commit
@@ -281,7 +288,9 @@ def _run_invalidate(dl, request):
     )
 
 
-def _run_close(dl, request):
+def _run_close(
+    dl: SqliteDataLayer, request: CloseReportReceivedEvent
+) -> HandlerResult:
     """Execute CloseReportReceivedUseCase with the ports the inbox gives it."""
     return run_in_act(
         CloseReportReceivedUseCase(
@@ -307,7 +316,7 @@ class TestInvalidateReportReceivedSubject:
     """
 
     @pytest.mark.spec("RSH-08-001")
-    def test_sender_participant_transitions_to_invalid(self):
+    def test_sender_participant_transitions_to_invalid(self) -> None:
         """RM.INVALID is recorded for the sender, the activity's subject."""
         dl = _make_dl(receiving_rm=RM.RECEIVED, sender_rm=RM.RECEIVED)
 
@@ -323,7 +332,7 @@ class TestInvalidateReportReceivedSubject:
     @pytest.mark.spec("RSH-08-001")
     @pytest.mark.spec("BT-17-006")
     @pytest.mark.spec("RSH-08-008")
-    def test_receiving_actor_participant_unchanged(self):
+    def test_receiving_actor_participant_unchanged(self) -> None:
         """The receiving actor's own RM does not move on receipt."""
         dl = _make_dl(receiving_rm=RM.RECEIVED, sender_rm=RM.RECEIVED)
 
@@ -341,8 +350,8 @@ class TestInvalidateReportReceivedSubject:
         "store_owner_id", [RECEIVING_ACTOR_ID, SENDER_ACTOR_ID]
     )
     def test_fallback_runs_in_the_store_owners_replica(
-        self, store_owner_id, monkeypatch
-    ):
+        self, store_owner_id: str, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         """With no receiving_actor_id, the tree runs in the store it was handed.
 
         Parametrized over both actors so the assertion cannot pass by
@@ -387,7 +396,7 @@ class TestCloseInvalidateDisposition:
     """Close/Invalidate report the outcome, not a blanket APPLIED (#2255)."""
 
     @pytest.mark.spec("HP-01-003")
-    def test_invalidate_is_applied(self):
+    def test_invalidate_is_applied(self) -> None:
         result = _run_invalidate(_make_dl(), _make_invalidate_event())
         assert result.disposition == HandlerDisposition.APPLIED
 
@@ -395,7 +404,7 @@ class TestCloseInvalidateDisposition:
     @pytest.mark.parametrize(
         "sender_rm", [RM.RECEIVED, RM.INVALID, RM.VALID], ids=lambda r: r.name
     )
-    def test_close_on_a_case_is_refused(self, sender_rm):
+    def test_close_on_a_case_is_refused(self, sender_rm: RM) -> None:
         """No report closure for a report a case holds is applied.
 
         The closure is a ``Reject(Offer(VulnerabilityReport))``.
@@ -411,7 +420,7 @@ class TestCloseInvalidateDisposition:
 
     @pytest.mark.spec("HP-01-003")
     @pytest.mark.spec("RSH-06-002")
-    def test_invalidate_from_accepted_is_refused(self):
+    def test_invalidate_from_accepted_is_refused(self) -> None:
         """ACCEPTED → INVALID is a regression: refused, recorded state kept."""
         dl = _make_dl(sender_rm=RM.ACCEPTED)
         result = _run_invalidate(dl, _make_invalidate_event())
@@ -421,7 +430,7 @@ class TestCloseInvalidateDisposition:
         assert _rm_state(dl, SENDER_ACTOR_ID) == RM.ACCEPTED
 
     @pytest.mark.spec("HP-01-006")
-    def test_invalidate_from_a_non_participant_is_refused(self):
+    def test_invalidate_from_a_non_participant_is_refused(self) -> None:
         """A sender with no participant record in the case is turned away."""
         dl = _make_dl()
         stranger = "https://example.org/actors/stranger-report-guard"
@@ -434,7 +443,7 @@ class TestCloseInvalidateDisposition:
         assert _rm_state(dl, RECEIVING_ACTOR_ID) == RM.RECEIVED
 
     @pytest.mark.spec("HP-01-003")
-    def test_invalidate_without_local_case_is_refused(self):
+    def test_invalidate_without_local_case_is_refused(self) -> None:
         dl = SqliteDataLayer("sqlite:///:memory:", actor_id=RECEIVING_ACTOR_ID)
         result = _run_invalidate(dl, _make_invalidate_event())
         assert result.disposition == HandlerDisposition.REFUSED
@@ -443,7 +452,7 @@ class TestCloseInvalidateDisposition:
         assert "(BT-25-010)" in result.reason
 
     @pytest.mark.spec("HP-01-003")
-    def test_close_without_local_case_is_refused(self):
+    def test_close_without_local_case_is_refused(self) -> None:
         dl = SqliteDataLayer("sqlite:///:memory:", actor_id=RECEIVING_ACTOR_ID)
         result = _run_close(dl, _make_close_report_event())
         assert result.disposition == HandlerDisposition.REFUSED

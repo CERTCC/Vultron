@@ -34,7 +34,7 @@ from vultron.bt.base.fuzzer import FuzzerNode, WeightedSuccess
 
 
 class MyTestCase(unittest.TestCase):
-    def setUp(self):
+    def setUp(self) -> None:
         children = []
         for i in range(3):
             name = f"node{i}"
@@ -44,7 +44,7 @@ class MyTestCase(unittest.TestCase):
             children.append(child)
         self.children = children
 
-    def test_node_factory(self):
+    def test_node_factory(self) -> None:
         for node_cls in [
             BtNode,
             ActionNode,
@@ -71,7 +71,7 @@ class MyTestCase(unittest.TestCase):
             # can't test for instantiation here because some classes have requirements
             # we haven't met yet. We'll do those in the individual tests below.
 
-    def test_sequence(self):
+    def test_sequence(self) -> None:
         for x in range(2):
             # throw an error if less than two children
             with pytest.raises(
@@ -89,7 +89,7 @@ class MyTestCase(unittest.TestCase):
 
         assert isinstance(node_cls(), node_cls)
 
-    def test_fallback(self):
+    def test_fallback(self) -> None:
         for x in range(1):
             # throw an error if less than one child
             with pytest.raises(
@@ -109,7 +109,7 @@ class MyTestCase(unittest.TestCase):
 
         assert isinstance(node_cls(), node_cls)
 
-    def test_invert(self):
+    def test_invert(self) -> None:
         # invert should only take one child
         assert len(self.children) > 1
         with pytest.raises(
@@ -130,7 +130,7 @@ class MyTestCase(unittest.TestCase):
 
         assert isinstance(node_cls(), node_cls)
 
-    def test_fuzzer(self):
+    def test_fuzzer(self) -> None:
         node_cls = fuzzer(WeightedSuccess, "foo", "bar")
 
         assert issubclass(node_cls, FuzzerNode)
@@ -139,7 +139,7 @@ class MyTestCase(unittest.TestCase):
 
         assert isinstance(node_cls(), node_cls)
 
-    def test_condition_check(self):
+    def test_condition_check(self) -> None:
         def func(_: BtNode) -> bool:
             """bar"""
             return True
@@ -153,7 +153,7 @@ class MyTestCase(unittest.TestCase):
 
         assert isinstance(node_cls(), node_cls)
 
-    def test_action_node(self):
+    def test_action_node(self) -> None:
         def func(_: BtNode) -> bool:
             """bar"""
             return True
@@ -166,7 +166,7 @@ class MyTestCase(unittest.TestCase):
 
         assert isinstance(node_cls(), node_cls)
 
-    def test_repeat_until_fail(self):
+    def test_repeat_until_fail(self) -> None:
         assert len(self.children) > 1
         with pytest.raises(
             ValueError, match="RepeatUntilFail can only take one child"
@@ -186,7 +186,7 @@ class MyTestCase(unittest.TestCase):
 
         assert isinstance(node_cls(), node_cls)
 
-    def test_parallel_node(self):
+    def test_parallel_node(self) -> None:
         assert len(self.children) > 1
         for x in range(2):
             # throw an error if less than two children

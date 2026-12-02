@@ -121,12 +121,12 @@ def _run_simulation() -> bool:
     return closed
 
 
-def _shorten_names(y):
+def _shorten_names(y) -> tuple[Any, ...]:
     """Convert a sequence of enum members to a tuple of their ``.value`` strings."""
     return tuple([x.value for x in y])
 
 
-def _print_sim_result():
+def _print_sim_result() -> None:
     """Print a de-duplicated tabular summary of the simulation state log."""
     # object dtype keeps the enum members: with pyarrow installed, pandas 3
     # infers a string column for StrEnum values and drops the members.
@@ -147,7 +147,7 @@ def _print_sim_result():
     print(df)
 
 
-def _setup_logger(args):
+def _setup_logger(args) -> None:
     """Configure the root logger using the log level from parsed arguments.
 
     The module ``logger`` keeps its own name and level ``NOTSET``, so it takes

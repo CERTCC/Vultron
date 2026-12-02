@@ -59,7 +59,7 @@ def _is_phrase_table(value: object) -> bool:
     )
 
 
-def test_the_detector_finds_a_phrase_table():
+def test_the_detector_finds_a_phrase_table() -> None:
     assert _is_phrase_table({MessageSemantics.CREATE_CASE: "created a case"})
     assert _is_phrase_table({"create_case": "created a case"})
     assert not _is_phrase_table({"Note": "note"})
@@ -68,7 +68,7 @@ def test_the_detector_finds_a_phrase_table():
 
 @pytest.mark.spec("CEH-01-007")
 @pytest.mark.spec("DRPT-03-005")
-def test_no_measure_module_defines_a_semantic_type_to_phrase_mapping():
+def test_no_measure_module_defines_a_semantic_type_to_phrase_mapping() -> None:
     modules = _measure_modules()
     assert len(modules) > 1
     tables = sorted(
@@ -81,7 +81,7 @@ def test_no_measure_module_defines_a_semantic_type_to_phrase_mapping():
 
 
 @pytest.mark.spec("CEH-01-007")
-def test_no_measure_module_spells_out_a_registry_phrase():
+def test_no_measure_module_spells_out_a_registry_phrase() -> None:
     root = Path(vultron.measure.__file__).parent
     sources = sorted(root.rglob("*.py"))
     assert sources

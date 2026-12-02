@@ -1372,7 +1372,11 @@ def test_participant_accept_after_the_embargo_exited_records_nothing(
 # ---------------------------------------------------------------------------
 
 
-def _shorter_revision_case(dl: SqliteDataLayer, owner: as_Service):
+def _shorter_revision_case(
+    dl: SqliteDataLayer, owner: as_Service
+) -> tuple[
+    VulnerabilityCase, as_Service, CaseParticipant, CaseParticipant, str, str
+]:
     """A (45d) active with B (30d) proposed; the owner and a finder agreed to A."""
     finder = _make_actor(dl, "Finder Org")
     case, (owner_p, finder_p) = _make_case(

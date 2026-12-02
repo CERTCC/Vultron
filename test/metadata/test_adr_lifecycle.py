@@ -742,7 +742,9 @@ def _dep_repo(
     return adr_dir
 
 
-def _set_spec(tmp_path: Path, *specs: tuple[str, str | None, str | None]):
+def _set_spec(
+    tmp_path: Path, *specs: tuple[str, str | None, str | None]
+) -> None:
     (tmp_path / "specs" / "t.yaml").write_text(
         _spec_yaml(*specs), encoding="utf-8"
     )

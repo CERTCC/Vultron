@@ -17,6 +17,8 @@ The registry-wide route behavior is pinned in
 ``test_trigger_routes_contract.py``; this file pins the helpers' own answers.
 """
 
+from collections.abc import Iterator
+
 import pytest
 
 from test.support.objects import make
@@ -44,7 +46,7 @@ _SHORT = "VU:42"
 
 
 @pytest.fixture
-def dl():
+def dl() -> Iterator[SqliteDataLayer]:
     reset_datalayer(_ACTOR)
     store = SqliteDataLayer("sqlite:///:memory:", actor_id=_ACTOR)
     store.clear_all()
@@ -57,19 +59,21 @@ def dl():
     reset_datalayer(_ACTOR)
 
 
-def test_find_case_by_full_id(dl) -> None:
+def test_find_case_by_full_id(dl: SqliteDataLayer) -> None:
     case = find_case(_CASE, dl)
     assert case is not None
     assert case.id_ == _CASE
 
 
-def test_find_case_by_short_id(dl) -> None:
+def test_find_case_by_short_id(dl: SqliteDataLayer) -> None:
     case = find_case(_SHORT, dl)
     assert case is not None
     assert case.id_ == _CASE
 
 
-def test_find_case_skips_a_non_case_object_of_that_id(dl) -> None:
+def test_find_case_skips_a_non_case_object_of_that_id(
+    dl: SqliteDataLayer,
+) -> None:
     """An object that is not a case does not answer for the reference."""
     dl.create(make(as_Note, id_=_SHORT, content="not a case"))
     case = find_case(_SHORT, dl)
@@ -77,11 +81,15 @@ def test_find_case_skips_a_non_case_object_of_that_id(dl) -> None:
     assert case.id_ == _CASE
 
 
-def test_find_case_answers_nothing_for_an_unknown_reference(dl) -> None:
+def test_find_case_answers_nothing_for_an_unknown_reference(
+    dl: SqliteDataLayer,
+) -> None:
     assert find_case("https://example.org/cases/unknown", dl) is None
 
 
-def test_find_case_answers_nothing_for_an_ambiguous_short_id(dl) -> None:
+def test_find_case_answers_nothing_for_an_ambiguous_short_id(
+    dl: SqliteDataLayer,
+) -> None:
     dl.create(
         make(
             VulnerabilityCase,
@@ -93,17 +101,21 @@ def test_find_case_answers_nothing_for_an_ambiguous_short_id(dl) -> None:
     assert find_case(_SHORT, dl) is None
 
 
-def test_require_case_id_answers_the_full_id(dl) -> None:
+def test_require_case_id_answers_the_full_id(dl: SqliteDataLayer) -> None:
     assert require_case_id(_SHORT, dl, _ACTOR) == _CASE
 
 
-def test_require_case_id_names_the_reference_as_sent(dl) -> None:
+def test_require_case_id_names_the_reference_as_sent(
+    dl: SqliteDataLayer,
+) -> None:
     with pytest.raises(VultronNotFoundError) as raised:
         require_case_id("VU:99", dl, _ACTOR)
     assert str(raised.value) == "VulnerabilityCase 'VU:99' not found."
 
 
-def test_require_case_id_names_an_unknown_actor_first(dl) -> None:
+def test_require_case_id_names_an_unknown_actor_first(
+    dl: SqliteDataLayer,
+) -> None:
     """The trigger resolves its actor before its case, so the edge does."""
     stranger = "https://example.org/actors/stranger"
     with pytest.raises(VultronNotFoundError) as raised:
@@ -111,12 +123,14 @@ def test_require_case_id_names_an_unknown_actor_first(dl) -> None:
     assert str(raised.value) == f"Actor '{stranger}' not found."
 
 
-def test_require_case_id_does_not_check_the_actor_of_a_held_case(dl) -> None:
+def test_require_case_id_does_not_check_the_actor_of_a_held_case(
+    dl: SqliteDataLayer,
+) -> None:
     """A held case is resolved whoever asks; the use case judges the actor."""
     assert require_case_id(_CASE, dl, "https://example.org/actors/x") == _CASE
 
 
-def test_with_full_case_id_promotes_a_short_id(dl) -> None:
+def test_with_full_case_id_promotes_a_short_id(dl: SqliteDataLayer) -> None:
     request = EngageCaseTriggerRequest(actor_id=_ACTOR, case_id=_SHORT)
     resolved = with_full_case_id(request, dl)
     assert type(resolved) is EngageCaseTriggerRequest
@@ -125,12 +139,16 @@ def test_with_full_case_id_promotes_a_short_id(dl) -> None:
     assert request.case_id == _SHORT
 
 
-def test_with_full_case_id_keeps_a_full_id_request(dl) -> None:
+def test_with_full_case_id_keeps_a_full_id_request(
+    dl: SqliteDataLayer,
+) -> None:
     request = EngageCaseTriggerRequest(actor_id=_ACTOR, case_id=_CASE)
     assert with_full_case_id(request, dl) is request
 
 
-def test_with_full_case_id_refuses_an_unknown_case(dl) -> None:
+def test_with_full_case_id_refuses_an_unknown_case(
+    dl: SqliteDataLayer,
+) -> None:
     request = EngageCaseTriggerRequest(
         actor_id=_ACTOR, case_id="https://example.org/cases/unknown"
     )
@@ -138,7 +156,9 @@ def test_with_full_case_id_refuses_an_unknown_case(dl) -> None:
         with_full_case_id(request, dl)
 
 
-def test_with_full_case_id_leaves_a_request_naming_no_case(dl) -> None:
+def test_with_full_case_id_leaves_a_request_naming_no_case(
+    dl: SqliteDataLayer,
+) -> None:
     """A request that is not case-scoped reads nothing and passes as is."""
     request = AcceptCaseInviteTriggerRequest(
         actor_id=_ACTOR, invite_id="urn:uuid:invite"
