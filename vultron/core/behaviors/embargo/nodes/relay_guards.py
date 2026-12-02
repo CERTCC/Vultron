@@ -204,9 +204,11 @@ class ProposedEmbargoIsTheCasesNode(DataLayerConditionWithPorts):
     copy and the record held under its id must both be about the case or one
     of its reports (:func:`~vultron.core.services.carried_embargo.embargo_for_case`),
     so a proposal cannot carry, or reuse the id of, another case's embargo.
-    Writes nothing.
+    An inline copy whose id the store already holds must also hold the held
+    record's terms, its register state aside (:meth:`EmbargoEvent.with_register_state`,
+    EMB-18-015).  Writes nothing.
 
-    ``FAILURE`` on another case's embargo.  A bare id the store does not hold
+    ``FAILURE`` on another case's embargo, or on other terms under a held id.  A bare id the store does not hold
     is left to the node that reads the terms, which refuses it (EMB-18-003).
     A case this store does not hold is the path stage's to refuse, so it is
     ``SUCCESS`` here.  The case, the embargo id and the inline copy are read
@@ -240,7 +242,7 @@ class ProposedEmbargoIsTheCasesNode(DataLayerConditionWithPorts):
             else act_value(self, EMBARGO_ID, str)
         )
         try:
-            embargo_for_case(self.datalayer, case, named)
+            held = embargo_for_case(self.datalayer, case, named)
         except VultronNotFoundError:
             return Status.SUCCESS
         except VultronValidationError as exc:
@@ -248,6 +250,19 @@ class ProposedEmbargoIsTheCasesNode(DataLayerConditionWithPorts):
                 self,
                 f"the proposed embargo is not case '{case_id}'s: {exc}"
                 " (EMB-18-004)",
+            )
+        if (
+            embargo is not None
+            and held is not embargo
+            and held.with_register_state() != embargo.with_register_state()
+        ):
+            # One id names one embargo (ID-01-001): a revision gets its own id
+            # (EP-09-004), so other terms under a held id are not this one.
+            return fail_with_reason(
+                self,
+                f"the proposed embargo reuses the id '{embargo.id_}' of an"
+                f" embargo case '{case_id}' holds with other terms"
+                " (EMB-18-015)",
             )
         return Status.SUCCESS
 

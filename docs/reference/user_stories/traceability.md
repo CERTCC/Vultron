@@ -1998,7 +1998,7 @@ Each requirement links the row that defines its anchor: the Requirements Catalog
 
 | Spec file | Citing requirements |
 |---|---|
-| EMB — Embargo Management Behavioral Requirements | [EMB-18-004](../vultron-spec/requirements/state-behavior.md#emb-18-004), [EMB-18-012](../vultron-spec/requirements/state-behavior.md#emb-18-012) |
+| EMB — Embargo Management Behavioral Requirements | [EMB-18-004](../vultron-spec/requirements/state-behavior.md#emb-18-004), [EMB-18-012](../vultron-spec/requirements/state-behavior.md#emb-18-012), [EMB-18-015](../vultron-spec/requirements/state-behavior.md#emb-18-015) |
 | EP — Embargo Policy | [EP-04-009](../vultron-spec/requirements/state-behavior.md#ep-04-009), [EP-04-017](../vultron-spec/requirements/state-behavior.md#ep-04-017), [EP-04-021](../vultron-spec/requirements/state-behavior.md#ep-04-021) |
 
 ## [story_2026_083](story_2026_083.md)

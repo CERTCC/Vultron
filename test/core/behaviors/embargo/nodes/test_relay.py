@@ -67,6 +67,7 @@ from vultron.core.models.case_ledger_entry import CaseLedgerEntry
 from vultron.core.models.case_participant import CaseParticipant
 from vultron.core.models.embargo_consent import EmbargoConsent
 from vultron.core.states.em import EM
+from vultron.core.states.embargo_register import EmbargoRegisterStatus
 from vultron.core.states.participant_embargo_consent import (
     EmbargoConsentState,
 )
@@ -353,6 +354,36 @@ class TestProposedEmbargoIsTheCasesNode:
         result = bt_scenario.run(_embargo_guard(carried))
         assert result.status == Status.FAILURE
         assert _OTHER_CASE_ID in result.feedback_message
+
+    @pytest.mark.executes_as(MANAGER)
+    @pytest.mark.spec("EMB-18-015")
+    def test_an_inline_embargo_reusing_a_held_id_with_other_terms_is_refused(
+        self, bt_scenario: BTTestScenario
+    ) -> None:
+        """One id names one embargo (ID-01-001): other terms under the id of
+        an embargo the case holds are refused, read from the held record."""
+        _seed_case(bt_scenario)
+        held = cast(as_EmbargoEvent, bt_scenario.dl.read(EMBARGO_ID))
+        carried = held.model_copy(
+            update={"end_time": held.end_time + timedelta(days=10)}
+        )
+        result = bt_scenario.run(_embargo_guard(carried))
+        assert result.status == Status.FAILURE
+        assert "EMB-18-015" in result.feedback_message
+
+    @pytest.mark.executes_as(MANAGER)
+    @pytest.mark.spec("EMB-18-015")
+    def test_an_inline_embargo_repeating_a_held_one_passes(
+        self, bt_scenario: BTTestScenario
+    ) -> None:
+        """Only the terms are compared: the held record's register state is
+        not the sender's to state."""
+        _seed_case(bt_scenario)
+        held = cast(as_EmbargoEvent, bt_scenario.dl.read(EMBARGO_ID))
+        held_active = held.with_register_state(EmbargoRegisterStatus.ACTIVE)
+        bt_scenario.dl.save(held_active)
+        result = bt_scenario.run(_embargo_guard(held))
+        assert result.status == Status.SUCCESS
 
     @pytest.mark.executes_as(MANAGER)
     def test_a_bare_id_the_store_does_not_hold_is_left_to_the_terms_read(

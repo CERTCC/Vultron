@@ -4004,6 +4004,31 @@ groups:
     relationships:
     - rel_type: extends
       spec_id: EMB-18-013
+  - id: EMB-18-015
+    priority: MUST
+    kind: protocol
+    statement: >-
+      A receiver MUST refuse an `Invite(EmbargoEvent)` whose inline embargo takes
+      the id of an embargo it holds for the same case with other terms, its
+      register state aside.
+    rationale: >-
+      One id names one embargo (ID-01-001), and a revision gets its own id
+      (EP-09-004). Other terms under a held id are a second embargo, so a proposal
+      of them would leave the register and the held record disagreeing. The
+      Invite routes as sent (ADR-0224), so the guard reads the held record by id
+      (HP-08-006). Only the terms are compared: the status, the replaced embargo
+      and the termination change by register steps, not by the sender.
+    verification: >-
+      `test_an_inline_embargo_reusing_a_held_id_with_other_terms_is_refused` in
+      `test/core/behaviors/embargo/nodes/test_relay.py` asserts that the guard
+      refuses it, and `test_an_inline_embargo_repeating_a_held_one_passes` that
+      the same terms under the held id, in another register state, pass.
+    stories:
+    - story_2026_082
+    testable: true
+    relationships:
+    - rel_type: refines
+      spec_id: EMB-18-004
 
 - id: EMB-19
   title: Embargo Teardown Announcement
