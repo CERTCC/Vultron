@@ -29,6 +29,7 @@ from vultron.core.ports.case_outbox import CaseOutboxPersistence
 from vultron.errors import VultronValidationError
 from vultron.wire.as2.factories import (
     accept_case_content_offer_activity,
+    object_as_received,
     offer_case_reference_to_case_activity,
     offer_vulnerability_item_to_case_activity,
     offer_vulnerability_item_update_activity,
@@ -120,18 +121,23 @@ class _ContentOffersMixin:
     def held_offered_content(
         self, offer_id: str
     ) -> VulnerabilityItem | CaseReference:
-        """The record the held content offer *offer_id* proposes, in full."""
-        record = getattr(
-            getattr(self._held_content_offer(offer_id), "object_", None),
-            "object_",
-            None,
-        )
+        """The record the held content offer *offer_id* proposes, in full.
+
+        The record is the offerer's object, so the CASE_MANAGER's ``Add`` of
+        it carries it exactly as it sat in the signed ``Offer``, never a
+        re-dump of the parsed copy (SIG-01-004, ADR-0222).
+        """
+        offer = self._held_content_offer(offer_id)
+        record = getattr(getattr(offer, "object_", None), "object_", None)
         if not isinstance(record, (VulnerabilityItem, CaseReference)):
             raise VultronValidationError(
                 f"content offer '{offer_id}' carries no vulnerability item or"
                 f" case reference (got {type(record).__name__})"
             )
-        return record
+        # The Offer's object is the proposed act, whose object is the record.
+        return object_as_received(
+            record, offer.received_evidence, ("object", "object")
+        )
 
     def emit_accept_case_content_offer(
         self,

@@ -3415,7 +3415,7 @@ def test_store_proposal_report_keeps_the_reporter(caplog):
         report_id=_REPORT_URI_2482,
         # by_alias=True is what the real use case passes.
         proposal_dict=proposal.model_dump(
-            by_alias=True, serialize_as_any=True
+            mode="json", by_alias=True, serialize_as_any=True
         ),
         inline_report=cast(Any, proposal.object_),
     )
@@ -3459,7 +3459,7 @@ def test_store_proposal_report_falls_back_to_the_wire_dict(caplog):
     node = StoreProposalReportNode(
         report_id=_REPORT_URI_2482,
         # Core spelling, as a non-wire caller would already have.
-        proposal_dict=proposal.model_dump(serialize_as_any=True),
+        proposal_dict=proposal.model_dump(mode="json", serialize_as_any=True),
     )
     py_trees.blackboard.Blackboard.storage.clear()
     result = run_tree(

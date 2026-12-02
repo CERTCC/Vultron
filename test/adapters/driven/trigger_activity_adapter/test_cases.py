@@ -1052,7 +1052,9 @@ class TestRejectCaseProposal:
             object_=make(as_VulnerabilityReport, attributed_to=_PEER),
             target=_ACTOR,
         )
-        return proposal.model_dump(by_alias=True, serialize_as_any=True)
+        return proposal.model_dump(
+            mode="json", by_alias=True, serialize_as_any=True
+        )
 
     def test_returns_id_and_json(self, adapter):
         activity_id, activity_json = adapter.reject_case_proposal(

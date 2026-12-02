@@ -38,8 +38,10 @@ from vultron.errors import (
     VultronAlreadyExistsError,
     VultronNotFoundError,
 )
+from vultron.wire.as2.errors import VultronParseError
 from vultron.wire.as2.factories import (
     embedded_as_received,
+    object_as_carried,
     parse_submit_report_offer,
 )
 from vultron.wire.as2.factories.case import (
@@ -47,6 +49,7 @@ from vultron.wire.as2.factories.case import (
     create_case_proposal_activity,
     reject_case_proposal_activity,
 )
+from vultron.wire.as2.parser import parse_activity, parse_inline_object
 from vultron.wire.as2.vocab.base.objects.activities.transitive import as_Offer
 from vultron.wire.as2.vocab.base.objects.actors import as_Actor
 from vultron.wire.as2.vocab.objects.case_proposal import as_CaseProposal
@@ -58,6 +61,46 @@ from ._base import (
 )
 
 logger = logging.getLogger(__name__)
+
+
+def _proposal_as_received(proposal: dict, label: str) -> as_CaseProposal:
+    """*proposal* as the reply embeds it: exactly the JSON given.
+
+    The proposal is another actor's object, so the reply carries it exactly
+    as it sat in the signed ``Create`` that carried it, the Reporter's
+    ``Offer`` in its ``inReplyTo`` included with that author's proof, never
+    a re-dump of a parsed copy (SIG-01-004, ADR-0222).  Core hands that JSON
+    on (``CreateCaseProposalReceivedUseCase``); it is validated as an
+    ``as_CaseProposal`` for the reply's construction, and the copy's AS2
+    form is the JSON itself (:func:`object_as_carried`).
+
+    Raises:
+        VultronActivityConstructionError: *proposal*, or the Offer it
+            carries, is not valid.  The proposal is peer-supplied, so a
+            malformed one is a protocol outcome, never an internal error.
+    """
+    try:
+        # Validated as the parser validated it on arrival: a key no
+        # vocabulary names, such as an extension or the Offer's proof, is
+        # set aside and stays in the JSON the reply embeds (MV-11-003).
+        wire_proposal = parse_inline_object(proposal, as_CaseProposal)
+        offer_body = proposal.get("inReplyTo")
+        if isinstance(offer_body, dict):
+            # The Offer is the Reporter's act: it must parse as one.
+            parse_submit_report_offer(
+                cast(
+                    as_Offer, parse_activity(cast(dict[str, Any], offer_body))
+                )
+            )
+    except (
+        ValidationError,
+        VultronParseError,
+        VultronActivityConstructionError,
+    ) as exc:
+        raise VultronActivityConstructionError(
+            f"{label}: the proposal to embed is not a valid as_CaseProposal"
+        ) from exc
+    return object_as_carried(wire_proposal, proposal)
 
 
 class _ProposalsMixin:
@@ -220,13 +263,7 @@ class _ProposalsMixin:
         # boundary as a non-VultronError, which BTBridge classifies as
         # internal_error=True — reporting someone else's bad message as a fault
         # in this service.
-        try:
-            wire_proposal = as_CaseProposal.model_validate(proposal)
-        except ValidationError as exc:
-            raise VultronActivityConstructionError(
-                "reject_case_proposal: the proposal to embed is not a valid"
-                " as_CaseProposal"
-            ) from exc
+        wire_proposal = _proposal_as_received(proposal, "reject_case_proposal")
         try:
             self._dl.create(wire_proposal)
         except VultronAlreadyExistsError:
@@ -272,13 +309,7 @@ class _ProposalsMixin:
         is answered with the stored Accept under its original id and sealed
         body, never a second Accept (CP-05-006, ID-04-004).
         """
-        try:
-            wire_proposal = as_CaseProposal.model_validate(proposal)
-        except ValidationError as exc:
-            raise VultronActivityConstructionError(
-                "accept_case_proposal: the proposal to embed is not a valid"
-                " as_CaseProposal"
-            ) from exc
+        wire_proposal = _proposal_as_received(proposal, "accept_case_proposal")
         # Persisted alongside the activity for the reason ``reject_case_proposal``
         # gives: storage dehydrates an inline sub-object to its URI, and a
         # read-back of the Accept should still show the proposal it answers.

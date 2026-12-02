@@ -106,6 +106,7 @@ from vultron.demo.in_process import (
 )
 from vultron.demo.utils import case_actor_id_for_report
 from vultron.errors import DemoFailureError
+from vultron.wire.as2 import signing
 from vultron.wire.as2.factories import (
     announce_vulnerability_case_activity,
 )
@@ -405,6 +406,20 @@ class TestCaseProposalRoundTrip:
             "CreateCaseProposalReceivedUseCase may not have sent "
             "Accept(CaseProposal) back to the vendor (CP-05-003)."
         )
+        # The proposal carries the Reporter's Offer as the Reporter sent it,
+        # so the Accept that embeds the proposal does too, proof included,
+        # and the vendor's inbox admits it (SIG-01-004, SIG-03-006).
+        offers = [
+            evidence["object"]["inReplyTo"]
+            for accept in accept_activities
+            if (evidence := accept.received_evidence) is not None
+            and isinstance(evidence["object"].get("inReplyTo"), dict)
+        ]
+        assert offers, "the Accept carries no inline Offer to check"
+        for offer in offers:
+            assert offer["proof"]["verificationMethod"] == (
+                signing.key_id_for(offer["actor"])
+            )
 
         # Verify at least one VulnerabilityCase was created by the case-actor.
         vulnerability_cases = vendor_iso.dl.by_type("VulnerabilityCase")

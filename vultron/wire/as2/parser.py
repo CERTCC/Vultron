@@ -8,7 +8,8 @@ to transport-level error responses (e.g., HTTP status codes).
 
 import json
 import logging
-from typing import Any, cast
+from collections.abc import Mapping
+from typing import Any, TypeVar, cast
 
 from pydantic import BaseModel, ValidationError
 
@@ -60,6 +61,8 @@ logger = logging.getLogger(__name__)
 #: *authoring* an object states the act's instant (ADR-0176), and passing this
 #: context for one would hide its omission.
 _INBOUND_CONTEXT = {as_Base.INBOUND_CONTEXT_KEY: True}
+
+_Model = TypeVar("_Model", bound=BaseModel)
 
 #: The wire name of an activity's sender sequence (SYNC-21-001).
 _SENDER_SEQUENCE_KEY = "senderSequence"
@@ -431,6 +434,34 @@ def parse_activity(body: dict[str, Any]) -> as_Activity:
 
     activity.seal_received_evidence(evidence_json)
     return activity
+
+
+def parse_inline_object(body: Mapping[str, Any], cls: type[_Model]) -> _Model:
+    """Validate the inline object *body* as *cls*, as the parse edge does.
+
+    For an object another actor wrote that an activity embeds as it was
+    received (SIG-01-004): it is validated by the same rule as the activity
+    that carried it, so a key no vocabulary names, such as an extension or
+    an author's ``proof``, is set aside rather than refused (MV-11-003), and
+    a near miss is refused (MV-11-002).  Nothing set aside is reported: the
+    activity that carried the object reported it on arrival.
+
+    Raises:
+        VultronParseError: When *body* holds a near miss, or does not
+            validate as *cls*.
+    """
+    declared, _ = partition_unknown_keys(dict(body), cls)
+    try:
+        return cast(
+            _Model,
+            cls.model_validate(
+                _expand_inline_object(declared), context=_INBOUND_CONTEXT
+            ),
+        )
+    except VultronParseError:
+        raise
+    except Exception as exc:
+        raise VultronParseValidationError(f"{_named(declared)}{exc}") from exc
 
 
 def parse_received_body(received_body: str) -> as_Activity:
