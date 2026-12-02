@@ -136,6 +136,7 @@ def test_an_item_offer_must_name_or_identify_its_vulnerability():
 
 @pytest.mark.spec("CM-34-004")
 @pytest.mark.spec("CM-34-005")
+@pytest.mark.spec("RF-08-005")
 @each_kind
 def test_an_admitted_offer_is_accepted_applied_and_ledgered(kind: OfferKind):
     """Accept to the sender; the change is its own entry after the offer's."""
@@ -160,6 +161,8 @@ def test_an_admitted_offer_is_accepted_applied_and_ledgered(kind: OfferKind):
     assert change["actor"] == CASE_MANAGER_ID
     assert change["target"] == CASE_ID
     assert change["object"]["id"] == kind.record().id_
+    # The change follows the Accept that started the run (RF-08-005).
+    assert change["inReplyTo"] == accept["id"]
     assert listed(dl, kind) == [kind.record().id_]
     stored = dl.read(kind.record().id_)
     assert stored is not None and stored.type_ == kind.record().type_

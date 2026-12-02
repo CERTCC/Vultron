@@ -29,7 +29,7 @@ from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.core.ports.datalayer import DataLayer
 
 # ---------------------------------------------------------------------------
-# Typed helper — if mypy/pyright can call these with SqliteDataLayer, the
+# Typed helper — if pyright can call these with SqliteDataLayer, the
 # structural conformance is enforced at static-analysis time.
 # ---------------------------------------------------------------------------
 
@@ -57,7 +57,7 @@ def test_clone_for_actor_satisfies_actor_scoped_protocol():
 
     This test also validates AC-2 and AC-3 from issue #655: SqliteDataLayer
     satisfies DataLayer and clone_for_actor() return type is
-    updated (verified by mypy/pyright via the _accept_actor_scoped helper).
+    updated (verified by pyright via the _accept_actor_scoped helper).
     """
     dl = SqliteDataLayer(
         "sqlite:///:memory:",

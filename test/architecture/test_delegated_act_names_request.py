@@ -12,7 +12,7 @@
 #  ("Third Party Software"). See LICENSE.md for more details.
 #  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
-"""Architecture test: no delegated outbound activity omits the request it answers.
+"""Architecture test: no delegated or commit-caused activity omits what it answers.
 
 ADR-0199 and CM-24-020: when the CASE_MANAGER carries out an act another
 actor asked for, the activity names the asker in ``attributedTo`` and the
@@ -32,13 +32,24 @@ or neither, and raises on a distinct asker with no request), tested in
 ``test/core/behaviors/test_delegated_authorship.py``; this test checks that no
 call site drops the second.
 
-This is the one ``inReplyTo`` architecture test (#6464 AC-3); #6726 extends
-it to every act a ledger commit causes.  It lists no exemption: every
-delegated emit on ``main`` has a received request to name.  A new exemption
-names the issue that removes it, as a ``path::function`` key in
-:data:`_EXEMPT`, and the test asserts the sites found equal the exemptions,
-so an entry whose site no longer offends fails too (ARCH-18-001,
-ARCH-18-006).
+This is the one ``inReplyTo`` architecture test (#6464 AC-3).  It lists no
+exemption for a delegated emit: every one on ``main`` has a received request
+to name.  A new exemption names the issue that removes it, as a
+``path::function`` key in :data:`_EXEMPT`, and the test asserts the sites
+found equal the exemptions, so an entry whose site no longer offends fails
+too (ARCH-18-001, ARCH-18-006).
+
+It also checks every act a ledger commit causes (#6726, ADR-0204,
+CM-24-023): the CASE_MANAGER's own case-file changes, built by the ledger
+records port, its case copies, embargo announcements, cascade terminations
+and full-case Invites.  Each names its immediate cause in ``inReplyTo``
+(RF-08-005): the act that caused it, received or the CASE_MANAGER's own.
+So every call of one of those port methods passes an ``in_reply_to``.  A
+helper that takes an ``in_reply_to`` and hands it to one of them is read as
+one of them, so its callers are checked in turn.  A
+site that passes literal ``None`` builds an act no other act caused, and is
+listed in :data:`_NO_CAUSE_EXEMPTIONS` with the reason; the RF-08
+responses keep their own ratchet, ``test_response_in_reply_to.py``.
 
 Known gaps: a positional ``attributed_to`` or ``in_reply_to`` is not read;
 every port method takes them by keyword in core.  The check reads that an
@@ -279,3 +290,348 @@ def test_no_example_activity_credits_another_actor_without_a_request() -> None:
         "example activities credit another actor in attributedTo with no"
         f" inReplyTo (CM-24-020): {offenders}"
     )
+
+
+# -- Acts a ledger commit causes (#6726, ADR-0204, CM-24-023) ----------------
+
+_LEDGER_PORT = _PORTS / "ledger.py"
+
+#: Ledger-port methods that build no commit-caused act, with the reason: each
+#: is the committed act itself, not one its commit causes.
+# permanent: ADR-0204 (an act that is itself the committed act has no cause)
+_NOT_COMMIT_CAUSED_EXEMPTIONS: dict[str, str] = {
+    "record_case_created": (
+        "hands back the genesis Create the creation built; it is the act"
+    ),
+    "record_case_announced": (
+        "the demo verb's own Announce, which the trigger commits as its act"
+    ),
+}
+
+#: Port methods outside the ledger port that build a commit-caused act.
+_OTHER_COMMIT_CAUSED = frozenset(
+    {
+        "announce_embargo",
+        "announce_vulnerability_case",
+        "invite_actor_to_full_case",
+        "terminate_embargo",
+    }
+)
+
+#: ``<path>::<Class.function>`` of an emit that passes literal ``None``: an
+#: act an actor makes of its own volition, which no other act caused, with
+#: the reason.
+# permanent: RF-08-006 (an act with no cause names none)
+_NO_CAUSE_EXEMPTIONS: dict[str, str] = {
+    "vultron/core/behaviors/embargo/nodes/terminate.py"
+    "::SendTerminateEmbargoActivityNode._call_factory": (
+        "a participant's own ask to end the embargo, made by its trigger"
+    ),
+    "vultron/core/use_cases/triggers/embargo/terminate.py"
+    "::SvcTerminateEmbargoUseCase._build_tree._build_activity": (
+        "the actor's own termination, made by its trigger"
+    ),
+}
+
+
+def _commit_caused_port_methods() -> frozenset[str]:
+    """The port methods that build an act a ledger commit causes."""
+    ledger = {
+        node.name
+        for node in ast.walk(_corpus.tree_of(_LEDGER_PORT))
+        if isinstance(node, ast.FunctionDef)
+        and node.name.startswith("record_")
+    }
+    return (
+        frozenset(ledger - set(_NOT_COMMIT_CAUSED_EXEMPTIONS))
+        | _OTHER_COMMIT_CAUSED
+    )
+
+
+def _called_name(call: ast.Call) -> str | None:
+    if isinstance(call.func, ast.Attribute):
+        return call.func.attr
+    if isinstance(call.func, ast.Name):
+        return call.func.id
+    return None
+
+
+def _in_reply_to(call: ast.Call) -> ast.expr | None:
+    return next(
+        (kw.value for kw in call.keywords if kw.arg == "in_reply_to"), None
+    )
+
+
+def _core_files_mentioning(*fragments: str) -> list[tuple[Path, ast.AST]]:
+    return [
+        (path, tree)
+        for path, tree in _corpus.files_mentioning(*fragments, under=_CORE)
+        if _PORTS not in path.parents
+    ]
+
+
+def _commit_caused_names() -> frozenset[str]:
+    """The commit-caused port methods and the helpers that forward to them.
+
+    A forwarder passes ``in_reply_to=in_reply_to``, so only files that
+    mention the keyword can hold one.
+    """
+    return _with_forwarders(
+        _commit_caused_port_methods(), _core_files_mentioning("in_reply_to")
+    )
+
+
+def _commit_caused_sites(
+    names: frozenset[str],
+) -> list[tuple[Path, ast.AST]]:
+    """Every core file that calls one of *names*, named or not."""
+    return _core_files_mentioning(*names)
+
+
+def _with_forwarders(
+    methods: frozenset[str], files: list[tuple[Path, ast.AST]]
+) -> frozenset[str]:
+    """*methods* plus every helper that hands its ``in_reply_to`` to one.
+
+    A function with an ``in_reply_to`` parameter that passes it on, as
+    ``in_reply_to=in_reply_to``, to a call of one of *methods* builds a
+    commit-caused act for its caller, so its callers are checked too.
+    """
+    names = set(methods)
+    while True:
+        found = {
+            fn.name
+            for _, tree in files
+            for fn in ast.walk(tree)
+            if isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef))
+            and fn.name not in names
+            and any(p.arg == "in_reply_to" for p in _corpus.parameters_of(fn))
+            and any(
+                isinstance(call, ast.Call)
+                and _called_name(call) in names
+                and isinstance(value := _in_reply_to(call), ast.Name)
+                and value.id == "in_reply_to"
+                for call in ast.walk(fn)
+            )
+        }
+        if not found:
+            return frozenset(names)
+        names |= found
+
+
+def _qualified_names(tree: ast.AST) -> dict[int, str]:
+    """``id(function) -> "Class.function"`` (or ``"function"``) for *tree*."""
+    names: dict[int, str] = {}
+
+    def visit(node: ast.AST, prefix: str) -> None:
+        for child in ast.iter_child_nodes(node):
+            if isinstance(child, ast.ClassDef):
+                visit(child, f"{prefix}{child.name}.")
+            elif isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                names[id(child)] = f"{prefix}{child.name}"
+                visit(child, f"{prefix}{child.name}.")
+            else:
+                visit(child, prefix)
+
+    visit(tree, "")
+    return names
+
+
+def _commit_caused_calls(
+    path: Path, tree: ast.AST, names: frozenset[str]
+) -> Iterator[tuple[str, ast.Call]]:
+    """``(<path>::<Class.function>, call)`` for each call of one of *names*.
+
+    Keyed on the class as well, so a listed ``update`` names one node's.
+    """
+    rel = (
+        path.relative_to(_corpus.REPO_ROOT).as_posix()
+        if path.is_absolute()
+        else str(path)
+    )
+    qualified = _qualified_names(tree)
+    for fn, call in _enclosing_functions(tree):
+        if _called_name(call) in names:
+            yield f"{rel}::{qualified.get(id(fn), fn.name)}", call
+
+
+def _unnamed_causes(
+    path: Path, tree: ast.AST, names: frozenset[str]
+) -> tuple[set[str], set[str]]:
+    """Sites that pass no ``in_reply_to``, and sites that pass literal ``None``."""
+    missing: set[str] = set()
+    literal_none: set[str] = set()
+    for site, call in _commit_caused_calls(path, tree, names):
+        value = _in_reply_to(call)
+        if value is None:
+            missing.add(site)
+        elif _is_literal_none(value):
+            literal_none.add(site)
+    return missing, literal_none
+
+
+@pytest.mark.spec("CM-24-023")
+@pytest.mark.spec("RF-08-005")
+@pytest.mark.spec("RF-08-006")
+@pytest.mark.spec("ARCH-18-001")
+def test_every_commit_caused_emit_names_its_cause() -> None:
+    names = _commit_caused_names()
+    files = _commit_caused_sites(names)
+    missing: set[str] = set()
+    literal_none: set[str] = set()
+    for path, tree in files:
+        m, n = _unnamed_causes(path, tree, names)
+        missing |= m
+        literal_none |= n
+    assert not missing, (
+        "an act a ledger commit causes is built with no in_reply_to"
+        f" (ADR-0204, CM-24-023): {sorted(missing)}"
+    )
+    assert literal_none == set(_NO_CAUSE_EXEMPTIONS), (
+        "an act passes no in_reply_to but is not listed as an act with"
+        " no cause, or a listed site no longer passes None"
+        " (RF-08-005, ARCH-18-006):\n"
+        f"  not listed: {sorted(literal_none - set(_NO_CAUSE_EXEMPTIONS))}\n"
+        f"  stale: {sorted(set(_NO_CAUSE_EXEMPTIONS) - literal_none)}"
+    )
+
+
+def test_every_commit_caused_port_method_takes_in_reply_to() -> None:
+    """The scan's premise: each method it reads has the keyword to pass."""
+    taking = {
+        node.name
+        for path in sorted(_PORTS.glob("*.py"))
+        for node in ast.walk(_corpus.tree_of(path))
+        if isinstance(node, ast.FunctionDef)
+        and any(p.arg == "in_reply_to" for p in _corpus.parameters_of(node))
+    }
+    assert _commit_caused_port_methods() <= taking
+    assert not set(_NOT_COMMIT_CAUSED_EXEMPTIONS) & taking
+
+
+def test_the_scan_finds_the_known_commit_caused_emits() -> None:
+    """Positive control: the scan reaches the emits it exists to police.
+
+    The seating ``Add(CaseParticipant)``, a status ``Add``, a case-status
+    snapshot, a consent row, a joiner's ``Announce(VulnerabilityCase)`` and
+    the helpers that forward a cause are each read, so an empty scan
+    cannot pass.
+    """
+    names = _commit_caused_names()
+    files = _commit_caused_sites(names)
+    assert {
+        "record_case_participant_added",
+        "record_participant_status_added",
+        "record_case_status_added",
+        "record_embargo_consent_created",
+        "record_embargo_consent_updated",
+        "announce_vulnerability_case",
+        "commit_case_participant_added",
+        "commit_participant_status_added",
+        "consent_row_entry",
+        "commit_and_apply_decision",
+        "decide_commit_and_apply",
+        "announce_case_to_peer",
+        "broadcast_case_update",
+    } <= names, names
+    sites = {
+        site
+        for path, tree in files
+        for site, _ in _commit_caused_calls(path, tree, names)
+    }
+    core = "vultron/core/behaviors"
+    assert {
+        f"{core}/case/nodes/invite_inert_participant.py"
+        "::_SeatInertInviteeBase.update",
+        f"{core}/case_status_snapshot.py::EmitCaseStatusUpdateNode.update",
+        f"{core}/case/nodes/invite_ledger_backfill.py"
+        "::EmitAnnounceCaseToInviteeNode.update",
+        f"{core}/embargo/nodes/relay.py"
+        "::RelayEmbargoInviteToEachNode._invite_where_legal",
+        f"{core}/case/nodes/proposal_ledger.py"
+        "::CommitNativeLedgerEntriesNode._commit_participant_records",
+    } <= sites, sorted(sites)
+
+
+_CAUSED = frozenset({"record_case_status_added", "forward"})
+
+
+@pytest.mark.parametrize(
+    "call",
+    [
+        "p.record_case_status_added(status=s)",
+        "p.record_case_status_added(status=s, **extra)",
+    ],
+)
+def test_detects_a_commit_caused_emit_with_no_cause(call: str) -> None:
+    tree = _corpus.parse_inline(f"def f(self):\n    {call}\n")
+    missing, _ = _unnamed_causes(Path("x.py"), tree, _CAUSED)
+    assert missing == {"x.py::f"}
+
+
+def test_reads_a_literal_none_cause_apart() -> None:
+    tree = _corpus.parse_inline(
+        "def f(self):\n    p.record_case_status_added(in_reply_to=None)\n"
+    )
+    assert _unnamed_causes(Path("x.py"), tree, _CAUSED) == (set(), {"x.py::f"})
+
+
+def test_accepts_a_commit_caused_emit_that_names_a_cause() -> None:
+    tree = _corpus.parse_inline(
+        "def f(self):\n"
+        "    p.record_case_status_added(in_reply_to=self._received_request_id())\n"
+        "    forward(in_reply_to=r)\n"
+    )
+    assert _unnamed_causes(Path("x.py"), tree, _CAUSED) == (set(), set())
+
+
+def test_a_helper_that_forwards_its_cause_is_read_as_an_emit() -> None:
+    path = Path("x.py")
+    tree = _corpus.parse_inline(
+        "def helper(*, in_reply_to):\n"
+        "    p.record_case_status_added(in_reply_to=in_reply_to)\n"
+        "def caller(self):\n"
+        "    helper()\n"
+    )
+    names = _with_forwarders(
+        frozenset({"record_case_status_added"}), [(path, tree)]
+    )
+    assert "helper" in names
+    missing, _ = _unnamed_causes(path, tree, names)
+    assert missing == {"x.py::caller"}
+
+
+def test_every_received_request_reader_maps_the_run_key() -> None:
+    """Each node mixing in ``ReceivedRequestInputMixin`` reads ``/activity``.
+
+    A subclass that rewrites its port remappings without the mixin's would
+    read nothing and name no cause on a received run, and the AST scan above
+    would still see an ``in_reply_to`` (CM-24-023).
+    """
+    import importlib
+    import pkgutil
+
+    from vultron.core import behaviors
+    from vultron.core.behaviors.received_request import (
+        ReceivedRequestInputMixin,
+    )
+
+    for module in pkgutil.walk_packages(
+        behaviors.__path__, f"{behaviors.__name__}."
+    ):
+        importlib.import_module(module.name)
+
+    def subclasses(cls: type) -> Iterator[type]:
+        sub: type
+        for sub in cls.__subclasses__():
+            yield sub
+            yield from subclasses(sub)
+
+    readers = set(subclasses(ReceivedRequestInputMixin))
+    assert readers, "no node mixes in the received-request reader"
+    unmapped = sorted(
+        cls.__qualname__
+        for cls in readers
+        if cls._domain_port_remappings().get("activity") != "/activity"  # type: ignore[attr-defined]
+    )
+    assert not unmapped, unmapped

@@ -390,6 +390,36 @@ class TestAFetchedObjectsUnknownKeys:
         assert _HOST in message
         assert "the fetched object" in message
 
+    @pytest.mark.spec("MV-11-003", "RMB-14-005")
+    def test_a_fetched_status_takes_no_rm_check_key(
+        self, caplog: pytest.LogCaptureFixture
+    ):
+        """A fetched ``ParticipantStatus`` takes no ``forceRmState`` or
+        ``previousRmState`` from the serving peer (#6566): a status carries
+        no RM-check field, so each key is set aside and the status parses as
+        it would without them."""
+        from vultron.core.models.participant_status import ParticipantStatus
+
+        caplog.set_level(logging.INFO)
+        document = {
+            "type": "ParticipantStatus",
+            "id": _FETCHED_ID,
+            "published": _PUBLISHED,
+            "context": _CASE,
+        }
+
+        parsed = parse_fetched_object(
+            {**document, "forceRmState": True, "previousRmState": "CLOSED"},
+            _FETCHED_ID,
+            _HOST,
+        )
+        plain = parse_fetched_object(document, _FETCHED_ID, _HOST)
+
+        assert isinstance(parsed, ParticipantStatus)
+        assert parsed.model_dump() == plain.model_dump()
+        for key in ("forceRmState", "previousRmState"):
+            assert len(_set_aside_records(caplog, key)) == 1, key
+
     @pytest.mark.spec("CLP-15-011")
     @pytest.mark.parametrize(
         "body",

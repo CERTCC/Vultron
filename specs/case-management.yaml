@@ -847,9 +847,9 @@ groups:
       It is an ordinary `VultronService` that holds the CASE_MANAGER role, not a
       different type (ADR-0088).
     verification: >-
-      Static analysis (mypy) confirms that `VulnerabilityReport`, `VulnerabilityCase`,
-      `VulnerabilityItem`, `CaseReference`, `CaseParticipant`, and `ParticipantStatus` are
-      declared as distinct types.
+      Static analysis (pyright) confirms that `VulnerabilityReport`,
+      `VulnerabilityCase`, `VulnerabilityItem`, `CaseReference`, `CaseParticipant`, and
+      `ParticipantStatus` are declared as distinct types.
     relationships:
     - rel_type: implements
       spec_id: CM-05-001
@@ -863,7 +863,7 @@ groups:
       How this codebase meets CM-05-015. Separate types let the type checker find an
       object that the code passes in place of a different object.
     verification: >-
-      Static analysis (mypy) confirms that no typed signature accepts one of the six
+      Static analysis (pyright) confirms that no typed signature accepts one of the six
       types
       in place of another, and `test/core/models/test_distinct_domain_types.py` confirms
       that each type's serialized form is refused when parsed as any of the others.
@@ -8596,6 +8596,41 @@ groups:
     see_also:
     - spec_id: CM-24-005
       reason: 'names the shared helper the rule applies to'
+  - id: CM-24-023
+    priority: MUST
+    kind: project
+    statement: >-
+      Every node in this codebase that builds an act another act caused (RF-08-005)
+      MUST pass as its `in_reply_to` that act's immediate cause: an id the node
+      holds for it, or, through `ReceivedRequestInputMixin._followed_act_id`, the
+      act an earlier node of the run committed and declared as the cause of the
+      nodes after it (`run_cause.declare_cause`), else the received activity read
+      from the `/activity` run key; it passes `None` only for an act no other act
+      caused (RF-08-006). No act becomes a cause by being committed first. A clock
+      decision runs with `/activity` hidden and a cause record of its own.
+    rationale: >-
+      A node that commits an act knows that act, so it either names it in the
+      follow-ons it builds or declares it for the nodes after it; the received
+      activity is on every received run (BT-05-003). The cause thus comes from
+      the node that made it, with no per-act parameter (BTND-01-009). A clock
+      decision follows the deadline, so its stage hides the key. This is not the
+      delegation's `in_reply_to`, which CM-24-021 withholds from a self-asked act
+      (ADR-0204).
+    verification: >-
+      `test_every_commit_caused_emit_names_its_cause` in
+      `test/architecture/test_delegated_act_names_request.py` asserts no core call
+      of a commit-caused port method, or of a helper that forwards its cause to one,
+      omits `in_reply_to`, and that each literal `None` is a listed act with no
+      cause; `test_the_scan_finds_the_known_commit_caused_emits` is its
+      positive control, and `test_every_received_request_reader_maps_the_run_key`
+      asserts every reader maps `/activity`.
+    relationships:
+    - rel_type: refines
+      spec_id: RF-08-005
+    - rel_type: refines
+      spec_id: RF-08-006
+    adr:
+    - ADR-0204
 
 - id: CM-25
   title: Observer Participant Semantics

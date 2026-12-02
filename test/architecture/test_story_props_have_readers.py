@@ -1319,7 +1319,7 @@ def test_a_step_handed_a_prop_keeps_or_reads_it() -> None:
     The relaxation DEMOMA-22-016 forbids, made the other way round: rather
     than making the parameter optional, delete the ``state.kept(joined)`` from
     the body and leave the required keyword in the signature.  Every call site
-    still passes the prop, mypy and pyright still pass, and the gate is gone —
+    still passes the prop, pyright still passes, and the gate is gone —
     and DEMOMA-22-014's arms stay green whenever another step reads the same
     prop (#5598).
     """

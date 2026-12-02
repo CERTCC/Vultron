@@ -168,6 +168,8 @@ class TestRemoveEmbargoFromCaseTreeAnnounce:
             case_id=case.id_,
             actor=CASE_MANAGER_ACTOR,
             to=[ACTOR_ID],
+            # It announces the received Remove (RF-08-005, ADR-0204).
+            in_reply_to="https://example.org/activities/remove1",
             at=ANY,
         )
         outbox = dl.outbox_list()
@@ -371,6 +373,7 @@ class TestRemoveEmbargoAnnouncedOnlyByTheCaseManager:
             case_id=manager_case.id_,
             actor=CASE_MANAGER_ACTOR,
             to=[OTHER_PARTICIPANT_ACTOR],
+            in_reply_to=ANY,
             at=ANY,
         )
         assert "https://example.org/activities/ann1" in (

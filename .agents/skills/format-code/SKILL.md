@@ -54,12 +54,12 @@ pre-commit failures.
   docs, notes and `plan/history/` is never rewritten.
 - Use `markdownlint-cli2` for Markdown.
 - Formatting can rewrap a line and strand an inline pragma. `run-linters` runs
-  `ruff check` and mypy after formatting; use it before committing. A stranded
-  `# pyright: ignore[...]` is reported by CI's pyright job, which is the only
-  place pyright runs (PAD-18-027).
+  `ruff check` and `pyright-changed` after formatting; use it before
+  committing. A stranded `# pyright: ignore[...]` in a changed file is reported
+  there, and in any other file by CI's whole-project pyright job (PAD-18-027).
 
 ## Rationale
 
 One formatter, whose import sorting and lint fixes share one configuration,
 keeps the pre-commit hook, the CI `lint-ruff` job and local runs in agreement
-(ADR-0094).
+(ADR-0221).

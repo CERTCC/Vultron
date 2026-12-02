@@ -1074,6 +1074,8 @@ class TestSendAnnounceEmbargoEventNode:
             case_id=case.id_,
             actor=ACTOR_ID,
             to=[CASE_MANAGER_ACTOR],
+            # Run with no received act: nothing to name (RF-08-005).
+            in_reply_to=None,
             at=ANY,
         )
         outbox = dl.outbox_list()

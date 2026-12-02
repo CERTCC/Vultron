@@ -6823,11 +6823,11 @@ groups:
       `narrate: bool = True`.
     rationale: >-
       The frozen constraint prevents callers from drifting the `(client, actor)`
-      pairing after construction. Typed fields let mypy catch a wrong argument at the
+      pairing after construction. Typed fields let pyright catch a wrong argument at the
       call site.
     verification: >-
       `test_is_frozen` in `test/test_actor_session.py` asserts that a field of a
-      constructed session cannot be assigned. Mypy reports the four fields at their
+      constructed session cannot be assigned. pyright reports the four fields at their
       declared types with no `Any` escapes.
     tags:
     - demo

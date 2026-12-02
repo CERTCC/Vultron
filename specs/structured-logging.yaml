@@ -60,7 +60,7 @@ groups:
     priority: MUST
     kind: project
     adr:
-    - ADR-0094
+    - ADR-0221
     statement: >-
       The message argument of a log call MUST be a literal template whose values are
       passed as lazy positional arguments (`logger.info("Actor %s engaged case %s",
@@ -78,7 +78,7 @@ groups:
       while a guard that only avoided f-string formatting is removed. A
       pre-formatted string discards all three properties. Structured record fields
       (SL-02) are a separate mechanism and are not an alternative way to interpolate
-      values into the message. Enforced by ruff rules `G001`-`G004` (ADR-0094).
+      values into the message. Enforced by ruff rules `G001`-`G004` (ADR-0221).
     verification: >-
       `ruff check` with the `G` rule family selected and no `G004` entry in
       `[tool.ruff.lint] ignore` reports zero findings (IMPLTS-07-026). The `G`

@@ -36,6 +36,7 @@ from vultron.core.models.case_preview import (
 )
 from vultron.core.models.case_status import CaseStatus
 from vultron.core.models.embargo_event import EmbargoEvent
+from vultron.core.models.participant_status import ParticipantStatus
 from vultron.core.models.preview_object import (
     is_loose_form_of,
     loose_form,
@@ -484,6 +485,43 @@ def test_a_former_field_name_is_set_aside_and_reported(
     at INFO, and the activity proceeds on its declared fields (MV-11-003).
     """
     _assert_set_aside_and_reported(body, key, "object", caplog)
+
+
+@pytest.mark.spec("MV-11-003", "RMB-14-005")
+@pytest.mark.parametrize(
+    "key,value",
+    [
+        ("forceRmState", True),
+        ("force_rm_state", True),
+        ("previousRmState", "CLOSED"),
+        ("previous_rm_state", "CLOSED"),
+    ],
+)
+def test_a_peers_rm_check_key_is_an_unknown_key(
+    key: str, value: object, caplog: pytest.LogCaptureFixture
+) -> None:
+    """A status carries no RM-check field, so a peer cannot set one (#6566).
+
+    The RM step is checked by the code that writes a status, from its own
+    arguments (RMB-14-005).  A peer's ``forceRmState`` or
+    ``previousRmState`` names no field, so the parse edge sets it aside and
+    logs it once (MV-11-003), and the status parses exactly as it would
+    without the key.
+    """
+    body = _with_inline_object(_inline_participant_status(**{key: value}))
+
+    _assert_set_aside_and_reported(body, key, "object", caplog)
+
+    with_key = parse_activity(body)
+    without_key = parse_activity(
+        _with_inline_object(_inline_participant_status())
+    )
+    assert isinstance(with_key, as_TransitiveActivity)
+    assert isinstance(without_key, as_TransitiveActivity)
+    status, plain = with_key.object_, without_key.object_
+    assert isinstance(status, ParticipantStatus)
+    assert isinstance(plain, ParticipantStatus)
+    assert status.model_dump() == plain.model_dump()
 
 
 @pytest.mark.spec("MV-11-003", "VM-10-012")

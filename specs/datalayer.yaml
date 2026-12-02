@@ -521,7 +521,7 @@ groups:
     rationale: >-
       The duck-typing Protocols exist solely to let core touch wire objects at runtime without a compile-time wire import,
       evading rather than honouring ARCH-01-001. When the read path returns core objects, the Protocols are dead weight
-      and mask the boundary from mypy/pyright.
+      and mask the boundary from pyright.
     relationships:
     - rel_type: refines
       spec_id: ARCH-01-002
@@ -538,7 +538,7 @@ groups:
       Core code MUST depend on concrete core domain classes for DataLayer results
       and narrow them with `isinstance`.
     rationale: >-
-      A concrete class lets mypy and pyright check each use of a stored object.
+      A concrete class lets pyright check each use of a stored object.
       `isinstance` narrowing then states in the code which type core expects.
     relationships:
     - rel_type: extends

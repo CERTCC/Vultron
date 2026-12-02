@@ -25,6 +25,7 @@ record's time).  Creating the record is the CASE_MANAGER's own act, with its own
 entry carries one for any other role (CM-11-006, CM-11-009, CM-31-041).
 """
 
+import json
 from datetime import UTC, datetime
 from types import SimpleNamespace
 
@@ -35,6 +36,7 @@ from py_trees.common import Status
 from test.core.behaviors.bt_harness import BTTestScenario
 from test.support.embargo_register import activate
 from test.support.objects import make
+from vultron.adapters.outbox_sealed_body import read_sealed_body
 from vultron.core.behaviors.act_key_scope import with_act_keys
 from vultron.core.behaviors.act_keys import INVITEE_ID as INVITEE_ID_KEY
 from vultron.core.behaviors.case.nodes.invite_embargo_consent import (
@@ -42,6 +44,9 @@ from vultron.core.behaviors.case.nodes.invite_embargo_consent import (
 )
 from vultron.core.behaviors.case.nodes.invite_inert_participant import (
     AdvanceInviteeVFToVendorAwareNode,
+)
+from vultron.core.behaviors.case.nodes.invite_ledger_backfill import (
+    EmitAnnounceCaseToInviteeNode,
 )
 from vultron.core.behaviors.case.nodes.invite_participant_persist import (
     ActivateInviteeParticipantNode,
@@ -74,7 +79,16 @@ ROLES = [
 ]
 
 
-def _scenario(roles: list[CVDRole], embargo: bool) -> BTTestScenario:
+#: The Case Owner's received Invite the CASE_MANAGER's seating follows.
+OWNER_INVITE = SimpleNamespace(
+    activity_id="https://example.org/activities/owner-invite-1",
+    actor_id="https://example.org/actors/owner",
+)
+
+
+def _scenario(
+    roles: list[CVDRole], embargo: bool, received: object = OWNER_INVITE
+) -> BTTestScenario:
     case = make(
         VulnerabilityCase, id_=CASE_ID, name="Case", attributed_to=MANAGER_ID
     )
@@ -92,6 +106,7 @@ def _scenario(roles: list[CVDRole], embargo: bool) -> BTTestScenario:
                 {INVITEE_ID_KEY: INVITEE_ID},
             ),
             case_id=CASE_ID,
+            activity=received,
         )
     )
     return s
@@ -204,3 +219,66 @@ def test_a_repeated_accept_that_changes_nothing_emits_nothing():
     assert _accept(s) == Status.SUCCESS
 
     assert len(_entries(s)) == before
+
+
+def _of_type(s: BTTestScenario, semantic_type: str) -> list[CaseLedgerEntry]:
+    return [e for e in _entries(s) if e.semantic_type == semantic_type]
+
+
+@pytest.mark.spec("RF-08-005")
+@pytest.mark.spec("CM-24-023")
+def test_the_seating_entry_names_the_owners_invite():
+    """The seated record's ``Add`` names the received act that caused it."""
+    s = _scenario([CVDRole.VENDOR], embargo=True)
+
+    (seated,) = _of_type(s, "add_case_participant_to_case")
+    assert seated.payload_snapshot["inReplyTo"] == OWNER_INVITE.activity_id
+
+
+@pytest.mark.spec("RF-08-005")
+@pytest.mark.spec("RF-08-006")
+def test_a_seating_that_follows_no_act_names_none():
+    """Nothing was received and nothing committed before it in the run, so
+    the seating starts the thread."""
+    s = _scenario([CVDRole.VENDOR], embargo=True, received=None)
+
+    (seated,) = _of_type(s, "add_case_participant_to_case")
+    assert "inReplyTo" not in seated.payload_snapshot
+
+
+@pytest.mark.spec("RF-08-005")
+@pytest.mark.spec("CM-24-023")
+def test_the_accepts_status_entry_names_the_accept():
+    s = _scenario([CVDRole.VENDOR], embargo=True)
+    before = len(_of_type(s, "add_participant_status_to_participant"))
+
+    assert _accept(s) == Status.SUCCESS
+
+    added = _of_type(s, "add_participant_status_to_participant")[before:]
+    assert [e.payload_snapshot["inReplyTo"] for e in added] == [
+        ACCEPT.activity_id
+    ]
+
+
+@pytest.mark.spec("RF-08-005")
+@pytest.mark.spec("CM-24-023")
+def test_the_joiners_case_copy_names_the_accept():
+    """The ``Announce(VulnerabilityCase)`` to the joiner answers its Accept."""
+    s = _scenario([CVDRole.VENDOR], embargo=False)
+    s.assert_success(
+        s.run(
+            EmitAnnounceCaseToInviteeNode(
+                case_id=CASE_ID, invitee_id=INVITEE_ID
+            ),
+            case_id=CASE_ID,
+            activity=ACCEPT,
+        )
+    )
+
+    announces = [
+        json.loads(body.body)
+        for item in s.dl.outbox_list()
+        if (body := read_sealed_body(s.dl, item)) is not None
+        and json.loads(body.body).get("type") == "Announce"
+    ]
+    assert [a["inReplyTo"] for a in announces] == [ACCEPT.activity_id]

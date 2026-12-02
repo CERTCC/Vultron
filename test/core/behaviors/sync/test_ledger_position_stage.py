@@ -277,6 +277,25 @@ def test_a_split_is_logged_at_error_and_the_sender_reseeded(
     assert state.last_acknowledged_hash == ""
 
 
+@pytest.mark.spec("RF-08-005")
+@pytest.mark.spec("CM-24-023")
+def test_the_reseed_copy_names_the_activity_it_answers(dl) -> None:
+    """The case copy names the received activity whose position it answers."""
+    seed_ledger(dl, 3)
+    note = _note(
+        SIGNATORY_ID, LedgerPosition(log_index=1, entry_hash="0" * 64)
+    )
+    sync_port, trigger = _ports()
+
+    result = _answer(dl, note, sync_port, trigger)
+
+    assert result.status == Status.SUCCESS
+    assert [
+        call.kwargs["in_reply_to"]
+        for call in trigger.announce_vulnerability_case.call_args_list
+    ] == [note.activity_id]
+
+
 @pytest.mark.spec("SYNC-18-012")
 @pytest.mark.spec("SYNC-18-005")
 @pytest.mark.spec("SYNC-16-004")

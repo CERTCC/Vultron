@@ -54,6 +54,7 @@ from vultron.core.behaviors.case.stub_invite_lifetime import (
 )
 from vultron.core.behaviors.helpers import DataLayerConditionWithPorts
 from vultron.core.behaviors.received_request import ReceivedRequestInputMixin
+from vultron.core.behaviors.run_cause import declare_cause
 from vultron.enums.roles import CVDRole
 from vultron.primitives import normalise_actor_id
 
@@ -166,6 +167,15 @@ class EmitOwnerDecidedStubInviteNode(
 
     def _answered_request(self) -> str | None:
         return self._received_request_id() if self._credits_sender else None
+
+    def _record_sent(self, activity_id: str, activity_blob: str) -> None:
+        super()._record_sent(activity_id, activity_blob)
+        if not self._credits_sender and self.actor_id is not None:
+            # The Owner is the CASE_MANAGER and the stub is its own act: the
+            # seating after it follows it, so names it (RF-08-005).  A stub
+            # that carries out a received Invite leaves the seating to name
+            # that Invite, which caused both.
+            declare_cause(self.actor_id, activity_id)
 
 
 class SeatOwnerInvitedInviteeNode(_InviteKeysMixin, _SeatInertInviteeBase):

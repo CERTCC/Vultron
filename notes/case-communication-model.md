@@ -24,6 +24,7 @@ related_specs:
   - specs/em-behavior.yaml
   - specs/message-semantics-mapping.yaml
   - specs/rm-behavior.yaml
+  - specs/response-format.yaml
 related_notes:
   - notes/sync-ledger-replication.md
   - notes/case-ledger-authority.md
@@ -73,6 +74,12 @@ ledger, `<case>/ledger`, the only way participants learn of case-state changes.
 That `Add` names the committed act in `inReplyTo`, so it is also the act's
 positive acknowledgement to its sender (ADR-0204). No participant messages another
 directly.
+
+**Every act names its immediate cause; an act no act caused names nothing.** A
+node names an act it holds, or reads `ReceivedRequestInputMixin._followed_act_id`:
+the act an earlier node declared (`run_cause.declare_cause`), else the received
+act. Never "the run's first commit": a chain C→B→A would name A. Reason: a reader
+walks causation one step at a time (RF-08-005, RF-08-006, CM-24-023).
 
 | Phase | Rule |
 |---|---|

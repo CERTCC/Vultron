@@ -227,6 +227,7 @@ adr/0217-a-case-preview-is-cut-from-the-case-field-by-field-inside-an-envelope-t
 adr/0218-whether-a-case-records-public-credit.md
 adr/0219-a-csaf-projection-is-a-case-preview-cut-by-its-call-sites-profile-then-rendered-to-csaf.md
 adr/0220-affected-products-live-on-the-vendors-participant-record-as-authored-status-claims-and-fix-readiness-stays-binary.md
+adr/0221-local-checks-run-on-what-a-change-touches-and-ci-runs-everything.md
 adr/0222-an-embedded-act-travels-exactly-as-its-author-sent-it-or-by-its-id.md
 adr/_adr-template.md
 adr/archived/0015-create-case-at-report-receipt.md
@@ -238,6 +239,7 @@ adr/archived/0062-normalise-wire-to-core-at-both-ingress-and-persistence.md
 adr/archived/0070-invited-actor-rm-triage-via-ledger-backfill.md
 adr/archived/0082-wire-core-boundary-pairing-registry.md
 adr/archived/0084-participant-assertion-authority.md
+adr/archived/0094-ruff-replaces-flake8-isort-black.md
 adr/archived/0099-one-object-model-as2-is-a-serialization.md
 adr/archived/0111-intake-is-the-first-received-side-stage.md
 adr/archived/0126-ci-is-the-full-suite-authority-after-the-first-push.md
@@ -249,6 +251,7 @@ adr/archived/0154-a-received-message-is-one-staged-record-archived-only-when-app
 adr/archived/0166-adopting-p-x-or-a-and-ending-the-embargo-are-one-authorized-step.md
 adr/archived/0173-a-push-is-gated-by-cis-non-suite-checks-and-a-scratch-merge-of-the-overlap.md
 adr/archived/0179-a-local-check-runs-only-when-it-answers-before-a-required-ci-gate.md
+adr/archived/0209-which-checks-run-locally-which-run-only-in-ci-and-when-to-merge-the-base-branch.md
 adr/archived/README.md
 adr/index.md
 agents/domain.md

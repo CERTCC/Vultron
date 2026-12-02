@@ -110,7 +110,7 @@ class TestEmbargoPolicyValidation(unittest.TestCase):
         content: str | None = None,
     ) -> ep_module.as_EmbargoPolicy:
         # cast(Any, ...) allows passing str inputs that Pydantic's field_validator
-        # converts to timedelta at runtime (mypy sees the declared timedelta type).
+        # converts to timedelta at runtime (pyright sees the declared timedelta type).
         return cast(
             ep_module.as_EmbargoPolicy,
             make(

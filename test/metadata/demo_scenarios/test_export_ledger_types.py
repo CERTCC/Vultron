@@ -284,12 +284,16 @@ def test_a_received_status_requires_only_what_the_model_refuses_without(
 
 def test_the_json_ld_context_is_projected_and_unwritten_fields_are_not(
     fields: dict[str, dict[str, export_ledger_types.FieldDef]],
+    isolated_core_registries: None,
 ) -> None:
+    class _KeepsOneFieldLocal(CoreObject):
+        kept_here: bool = Field(default=False, exclude=True)
+
     assert "@context" in fields["CaseLedgerEntry"]
-    assert not set(fields["ParticipantStatus"]) & {
-        "previousRmState",
-        "forceRmState",
-    }
+    shapes, _ = project((LedgerType(_KeepsOneFieldLocal, "received"),))
+    keys = {field.key for field in shapes["_KeepsOneFieldLocal"]}
+    assert "@context" in keys
+    assert not keys & {"keptHere", "kept_here"}
 
 
 def test_the_rendered_file_types_shapes_against_its_own_vocabulary() -> None:

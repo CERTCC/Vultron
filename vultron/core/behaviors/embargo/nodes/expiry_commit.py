@@ -83,7 +83,9 @@ class _CommitConsentRowDecisionNode(
     Invite answered, or the case when it cannot be named) from
     ``/cause_id`` (BTND-01-008); with :attr:`_CAUSE` the last seeds the
     ``Update``'s derived id, so a re-run after a failure commits the same
-    entry (ID-04-004).
+    entry (ID-04-004).  When the cause is the expired Invite, the ``Update``
+    names it in ``inReplyTo``: the row continues that invitation's thread
+    (RF-08-005).
     """
 
     INPUT_PORTS: dict[str, PortInformation] = {
@@ -112,6 +114,13 @@ class _CommitConsentRowDecisionNode(
         self._invitee_id: str = act_value(self, INVITEE_ID, str)
         self._embargo_id: str = act_value(self, EMBARGO_ID, str)
         self._cause_object_id: str = act_value(self, CAUSE_ID, str)
+        # The cause is the expired Invite, or the case when the ledger names
+        # none; only an Invite is an act the row can follow.
+        self._expired_invite_id: str | None = (
+            None
+            if self._cause_object_id == self._case_id
+            else self._cause_object_id
+        )
 
     def _fail(self, message: str) -> Status:
         self.feedback_message = message
@@ -154,6 +163,9 @@ class _CommitConsentRowDecisionNode(
             case_id=self._case_id,
             change=change,
             cause_id=f"{self._CAUSE}:{self._cause_object_id}",
+            # The row continues the expired invitation's thread, so it names
+            # that Invite; none when the caller cannot name it (RF-08-005).
+            in_reply_to=self._expired_invite_id,
             at=self._require_act_instant(),
         )
         try:

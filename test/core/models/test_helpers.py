@@ -177,7 +177,7 @@ def test_parse_published_with_non_string_non_datetime_returns_none():
 def test_parse_published_with_datetime_never_returns_none():
     """Regression for #3221: datetime input must not return None.
 
-    The dead ``None if aware is None else`` guard misled mypy into inferring
+    The dead ``None if aware is None else`` guard misled the type checker into inferring
     that ``parse_published`` could return ``None`` from a ``datetime`` input,
     causing callers to over-guard.
     """

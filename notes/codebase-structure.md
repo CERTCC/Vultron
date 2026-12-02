@@ -166,10 +166,10 @@ not `requests`). See `docker/docker-compose.yml`.
 
 When `ruff format` wraps a long line, an end-of-line `# type: ignore` or `# pyright:
 ignore` stays on the statement's last line, away from the expression it suppressed; the
-error returns and the pragma reports as unused. Re-run mypy after every format pass
-(the `run-linters` order does), and move the pragma onto the line carrying the flagged
-argument. A stranded `# pyright: ignore[...]` is reported by CI's `lint-pyright` job,
-the only place pyright runs (PAD-18-027), so a local pass cannot catch that half.
+error returns. Re-run pyright after every format pass (the `run-linters` order runs
+`pyright-changed` last), and move the pragma onto the line carrying the flagged
+argument. In a file the branch did not change, only CI's whole-project `lint-pyright`
+job sees the error (PAD-18-027).
 A file-level `# pyright: reportGeneralTypeIssues=false` is
 acceptable only for a Pydantic subclass that intentionally narrows an optional base
 field to required (see `vultron/wire/as2/vocab/objects/processing_fault.py`).
@@ -332,8 +332,6 @@ descriptions, so keep those accurate and put new endpoints on the right router.
 
 ## Small Coding Habits
 
-- **mypy infers a variable's type from its first assignment.** Use distinct names per
-  `except` or `if`/`else` branch rather than reusing one name with different types.
 - **Pre-build dedup sets before fallback loops** — `seen = set(d.values())` turns an
   O(n×m) membership scan into O(n+m).
 - **Use the walrus operator for single-assignment guards**:

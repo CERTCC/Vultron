@@ -151,7 +151,12 @@ The acknowledgment above runs from a replica to the CASE_MANAGER.
 The sender of an act learns the other way that its act committed: from the `Add(CaseLedgerEntry)` that commits it, which names the act in `inReplyTo` ([MSM-05-009](../vultron-spec/requirements/messages.md#msm-05-009), [ADR-0204](../../adr/0204-the-case-ledger-and-status-histories-are-named-ordered-collections.md)).
 The sender is an active participant, so it receives that `Add` like every other participant, and no separate acknowledgment message is sent.
 A refused act gets the [refusal notice](#refusal-notice) instead.
-The `Add` lists nothing in `result`: an act that a commit causes names its cause in its own `inReplyTo`.
+The `Add` lists nothing in `result`: every act names the act that caused it, its immediate cause, in `inReplyTo` (RF-08-005).
+If B and C are each caused by A, each names A; if C is caused by B, which A caused, C names B and B names A.
+An act an actor makes of its own volition has no cause and carries no `inReplyTo` (RF-08-006).
+Examples are the seating `Add(CaseParticipant)`, a status `Add`, a case-status snapshot, a consent row, the `Announce(VulnerabilityCase)` that seeds a joiner and the full-case Invite that follows the joiner's `Accept`.
+The opening records of a case name its `Create(VulnerabilityCase)`, a consent row that a relayed Invite causes names that Invite, the CASE_MANAGER's own consent names the proposal it answers, and an expired invitation's consent row names the expired Invite.
+A report's `Add` names the report's Offer instead (CP-01-007).
 
 #### Liveness
 

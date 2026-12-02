@@ -84,7 +84,7 @@ def test_a_reporters_report_is_added_as_its_offer_carried_it(adapter, dl):
     dl.create(report)
 
     built = adapter.record_report_added_to_case(
-        report.id_, _CASE, STORE_OWNER, offer_id=offer.id_, at=authored_at()
+        report.id_, _CASE, STORE_OWNER, in_reply_to=offer.id_, at=authored_at()
     )
 
     assert _object_of(built) == carried
@@ -99,7 +99,7 @@ def test_without_its_offer_a_report_is_added_as_held(adapter, dl):
     dl.create(report)
 
     built = adapter.record_report_added_to_case(
-        report.id_, _CASE, STORE_OWNER, at=authored_at()
+        report.id_, _CASE, STORE_OWNER, in_reply_to=None, at=authored_at()
     )
 
     assert _FOREIGN_KEY not in _object_of(built)
@@ -131,7 +131,7 @@ def test_an_offered_item_is_added_as_its_offer_carried_it(adapter, dl):
 
     record = adapter.held_offered_content(offer.id_)
     built = adapter.record_vulnerability_item_added(
-        record, _CASE, STORE_OWNER, at=authored_at()
+        record, _CASE, STORE_OWNER, in_reply_to=None, at=authored_at()
     )
 
     assert _object_of(built) == item
@@ -158,7 +158,7 @@ def test_a_decoy_in_the_offer_is_never_added(adapter, dl):
     dl.create(report)
 
     built = adapter.record_report_added_to_case(
-        report.id_, _CASE, STORE_OWNER, offer_id=offer.id_, at=authored_at()
+        report.id_, _CASE, STORE_OWNER, in_reply_to=offer.id_, at=authored_at()
     )
 
     assert _object_of(built) == body["object"]

@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import ast
+import re
 from collections.abc import Callable, Iterable
-from dataclasses import replace
+from dataclasses import dataclass, field, replace
 from pathlib import Path, PurePosixPath
+from typing import TypeGuard
 
 from vultron.metadata.specs.backstop import (
     SOURCE_PREFIX,
@@ -236,8 +238,302 @@ def widen_index(
     return {p: _widen(t, helpers, set()) for p, t in tests.items()}
 
 
+#: The repository's marker for an import kept only to re-export its name.
+_REEXPORT_MARKER = re.compile(r"[#]\s*noqa:[^#]*\bF401\b")
+
+
+@dataclass(frozen=True)
+class ModuleExports:
+    """What one ``vultron`` module binds at its top level, by origin (#6222).
+
+    Only top-level statements count: an import inside a function, an
+    ``if`` or a ``try`` block, or one made by ``importlib``, binds no name a
+    reader of the module text can see.
+    """
+
+    #: Names the module defines itself (a ``def``, ``class`` or assignment).
+    defined: frozenset[str] = frozenset()
+    #: Each name a ``from vultron... import`` (or ``import vultron.x as y``)
+    #: binds, mapped to the ``(module, name)`` it comes from.
+    named: dict[str, tuple[str, str]] = field(default_factory=dict)
+    #: The ``vultron`` modules the module star-imports.
+    stars: tuple[str, ...] = ()
+    #: The names in :attr:`named` the module declares re-exports: listed in
+    #: ``__all__``, imported as themselves (``import f as f``), or with an
+    #: import line that suppresses ruff's unused-import check (F401).
+    declared: frozenset[str] = frozenset()
+    #: The module's ``__all__``, which limits what a star import of it binds,
+    #: or ``None`` when it has none.
+    all_names: frozenset[str] | None = None
+
+    def star_binds(self, name: str) -> bool:
+        """Whether ``from <this module> import *`` can bind *name*."""
+        if self.all_names is not None:
+            return name in self.all_names
+        return not name.startswith("_")
+
+
+def _absolute(module: str, package: bool, node: ast.ImportFrom) -> str | None:
+    """The absolute module an ``ImportFrom`` in *module* names."""
+    if node.level == 0:
+        return node.module
+    parts = module.split(".")
+    keep = len(parts) - node.level + (1 if package else 0)
+    if keep <= 0:
+        return None
+    base = ".".join(parts[:keep])
+    return f"{base}.{node.module}" if node.module else base
+
+
+def _all_names(tree: ast.Module) -> frozenset[str] | None:
+    """The string constants assigned to a top-level ``__all__``, if any."""
+    found: set[str] | None = None
+    for node in tree.body:
+        if isinstance(node, ast.Assign):
+            targets = node.targets
+        elif isinstance(node, (ast.AnnAssign, ast.AugAssign)):
+            targets = [node.target]
+        else:
+            continue
+        if not any(
+            isinstance(t, ast.Name) and t.id == "__all__" for t in targets
+        ):
+            continue
+        value = node.value
+        if isinstance(value, (ast.List, ast.Tuple)):
+            found = found or set()
+            found.update(
+                e.value
+                for e in value.elts
+                if isinstance(e, ast.Constant) and isinstance(e.value, str)
+            )
+    return None if found is None else frozenset(found)
+
+
+def module_exports(
+    module: str, source: str, package: bool = False
+) -> ModuleExports | None:
+    """Read what *module* re-exports from its *source*; ``None`` if unparseable.
+
+    *package* says *source* is an ``__init__.py``, which changes how a
+    relative import resolves.
+    """
+    try:
+        tree = ast.parse(source)
+    except SyntaxError:
+        return None
+    lines = source.splitlines()
+    all_names = _all_names(tree)
+    defined: set[str] = set()
+    named: dict[str, tuple[str, str]] = {}
+    stars: list[str] = []
+    declared: set[str] = set()
+    for node in tree.body:
+        defined.update(symbol_names(node))
+        if isinstance(node, ast.Import):
+            for alias, bound, origin in _module_aliases(node):
+                named[bound] = origin
+                if _declares(alias, _marked(lines, node, alias), all_names):
+                    declared.add(bound)
+            continue
+        source_module = (
+            _absolute(module, package, node)
+            if isinstance(node, ast.ImportFrom)
+            else None
+        )
+        if not isinstance(node, ast.ImportFrom) or not _is_vultron_module(
+            source_module
+        ):
+            continue
+        for alias in node.names:
+            if alias.name == "*":
+                stars.append(source_module)
+                continue
+            bound = alias.asname or alias.name
+            named[bound] = (source_module, alias.name)
+            if _declares(alias, _marked(lines, node, alias), all_names):
+                declared.add(bound)
+    return ModuleExports(
+        frozenset(defined),
+        named,
+        tuple(stars),
+        frozenset(declared),
+        all_names,
+    )
+
+
+def _module_aliases(
+    node: ast.Import,
+) -> list[tuple[ast.alias, str, tuple[str, str]]]:
+    """``import vultron.a.b as c`` binds ``c`` to ``("vultron.a", "b")``."""
+    aliases: list[tuple[ast.alias, str, tuple[str, str]]] = []
+    for alias in node.names:
+        parent, _, leaf = alias.name.rpartition(".")
+        if alias.asname and _is_vultron_module(parent):
+            aliases.append((alias, alias.asname, (parent, leaf)))
+    return aliases
+
+
+def _marked(lines: list[str], node: ast.stmt, alias: ast.alias) -> bool:
+    """Whether a ``# noqa: F401`` covers *alias* of the import *node*.
+
+    Ruff reads the marker on the statement's first line, where it covers
+    every name, and on the alias's own line in a parenthesized import.
+    """
+    return any(
+        _REEXPORT_MARKER.search(lines[n - 1])
+        for n in {node.lineno, alias.lineno}
+    )
+
+
+def _declares(
+    alias: ast.alias, marked: bool, all_names: frozenset[str] | None
+) -> bool:
+    """Whether an import of *alias* declares a re-export."""
+    bound = alias.asname or alias.name
+    return (
+        marked
+        or alias.asname == alias.name
+        or (all_names is not None and bound in all_names)
+    )
+
+
+def _is_vultron_module(module: str | None) -> TypeGuard[str]:
+    """Whether *module* is ``vultron`` or a module below it."""
+    return module is not None and (
+        module == "vultron" or module.startswith("vultron.")
+    )
+
+
+def module_reader(root: Path) -> Callable[[str], ModuleExports | None]:
+    """A cached reader of the ``vultron`` modules under *root*.
+
+    It answers ``None`` for a name that is no module there (a function
+    imported by name, a missing file, a module that does not parse).
+    """
+    cache: dict[str, ModuleExports | None] = {}
+
+    def read(module: str) -> ModuleExports | None:
+        if module not in cache:
+            cache[module] = _read(root, module)
+        return cache[module]
+
+    return read
+
+
+def _read(root: Path, module: str) -> ModuleExports | None:
+    if not _is_vultron_module(module):
+        return None
+    base = root.joinpath(*module.split("."))
+    for file, package in (
+        (base.with_suffix(".py"), False),
+        (base / "__init__.py", True),
+    ):
+        if file.is_file():
+            return module_exports(
+                module, file.read_text(encoding="utf-8"), package
+            )
+    return None
+
+
+def _star_sources(
+    module: str,
+    name: str,
+    exports: Callable[[str], ModuleExports | None],
+    seen: set[str],
+) -> list[str]:
+    """The star-imported modules of *module* that can bind *name*."""
+    found = exports(module)
+    if found is None or module in seen:
+        return []
+    seen.add(module)
+    sources: list[str] = []
+    for star in found.stars:
+        source = exports(star)
+        if source is None or not source.star_binds(name):
+            continue
+        if (
+            name in source.defined
+            or name in source.named
+            or _star_sources(star, name, exports, seen)
+        ):
+            sources.append(star)
+    return sources
+
+
+def _reached(
+    item: tuple[str, str], exports: Callable[[str], ModuleExports | None]
+) -> list[tuple[str, str]]:
+    """What one import *item* re-exports, one step on.
+
+    ``(module, "*")`` is the whole module: every star import of it and every
+    re-export it declares. ``(module, name)`` is that name: its own import,
+    or the star imports that can bind it, unless the module defines it.
+    A name that is itself a module is the whole of that module.
+    """
+    module, name = item
+    if name != "*" and exports(f"{module}.{name}") is not None:
+        return [(f"{module}.{name}", "*")]
+    found = exports(module)
+    if found is None:
+        return []
+    if name == "*":
+        return [(star, "*") for star in found.stars] + [
+            found.named[n] for n in sorted(found.declared)
+        ]
+    if name in found.named:
+        return [found.named[name]]
+    if name in found.defined:
+        return []
+    return [(s, name) for s in _star_sources(module, name, exports, set())]
+
+
+def _with_reexports(
+    test: TestFile, exports: Callable[[str], ModuleExports | None]
+) -> TestFile:
+    pending = [*test.names, *((m, "*") for m in test.plain_imports)]
+    seen = set(pending)
+    added: set[tuple[str, str]] = set()
+    while pending:
+        for reached in _reached(pending.pop(), exports):
+            if reached not in seen:
+                seen.add(reached)
+                added.add(reached)
+                pending.append(reached)
+    if not added:
+        return test
+    modules = {m for m, _ in added} | {
+        f"{m}.{n}" for m, n in added if n != "*"
+    }
+    return replace(
+        test,
+        modules=test.modules | modules,
+        names=test.names | added,
+    )
+
+
+def follow_reexports(
+    tests: dict[str, TestFile],
+    exports: Callable[[str], ModuleExports | None],
+) -> dict[str, TestFile]:
+    """Fold into each test what the modules it imports re-export (#6222).
+
+    A test importing a module whole (``import m``, ``from pkg import m``,
+    ``from m import *``) also imports, whole, every module ``m`` star-imports,
+    and each name ``m`` declares a re-export (:class:`ModuleExports`). A
+    test importing a name from ``m`` also imports that name from where ``m``
+    got it. Both are followed transitively. *exports* reads one module
+    (:func:`module_reader`).
+
+    A module's other imports are not followed: a test of ``m`` is not
+    selected for a change to a function ``m`` calls (ADR-0126).
+    """
+    return {p: _with_reexports(t, exports) for p, t in tests.items()}
+
+
 def build_index(root: Path) -> dict[str, TestFile]:
-    """The test index with test-side imports followed (:func:`widen_index`)."""
+    """The test index with test-side imports (:func:`widen_index`) and
+    re-exports (:func:`follow_reexports`) followed."""
     tests = build_test_index(root)
     helpers = {module_name(p): t for p, t in tests.items()}
     for file in sorted((root / TEST_PREFIX).rglob("*.py")):
@@ -247,4 +543,4 @@ def build_index(root: Path) -> dict[str, TestFile]:
         indexed = index_test_file(rel, file.read_text(encoding="utf-8"))
         if indexed is not None:
             helpers[module_name(rel)] = indexed
-    return widen_index(tests, helpers)
+    return follow_reexports(widen_index(tests, helpers), module_reader(root))
