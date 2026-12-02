@@ -163,7 +163,7 @@ def _config(numprocesses: object) -> pytest.Config:
 
 def test_hook_returns_the_cgroup_sized_count(monkeypatch):
     monkeypatch.delenv("PYTEST_XDIST_AUTO_NUM_WORKERS", raising=False)
-    monkeypatch.setattr(root_conftest, "worker_count", lambda: 3)
+    monkeypatch.setattr(root_conftest, "worker_count", lambda **_: 3)
     assert root_conftest.pytest_xdist_auto_num_workers(_config("auto")) == 3
 
 
@@ -299,3 +299,19 @@ def test_hook_reports_a_malformed_agent_count_as_a_usage_error(monkeypatch):
 def test_child_budget_is_capped_by_the_agents_share(tmp_path):
     root = _six_cpu_twelve_gib(tmp_path)
     assert child_process_budget(root, cpus=16, agents=3) == 2
+
+
+@pytest.mark.parametrize("agents", [0, -1])
+def test_an_explicit_agent_count_below_one_is_refused(tmp_path, agents):
+    with pytest.raises(ValueError, match=AGENTS_PER_CONTAINER_ENV):
+        worker_count(tmp_path, cpus=4, agents=agents)
+
+
+def test_configure_reports_a_malformed_agent_count_as_a_usage_error(
+    monkeypatch,
+):
+    """``-n 0`` never reaches the ``-n auto`` hook, so configure checks it."""
+    monkeypatch.setenv(AGENTS_PER_CONTAINER_ENV, "two")
+    config = SimpleNamespace(addinivalue_line=lambda *_: None)
+    with pytest.raises(pytest.UsageError, match=AGENTS_PER_CONTAINER_ENV):
+        root_conftest.pytest_configure(config)

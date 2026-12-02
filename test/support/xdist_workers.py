@@ -50,7 +50,14 @@ CHILD_MEMORY_BYTES = 384 * 1024 * 1024
 
 #: Memory kept back from each agent's share for the agent's own processes
 #: (its CLI, language tools, git, the pytest controller), which run beside
-#: the workers and count against the same container limit.
+#: the workers and count against the same container limit.  Measured on a
+#: 6-CPU, 12 GiB container with three agents (#6797): a gate's pytest
+#: controller held about 690 MB, and the processes the agents share (one
+#: agent CLI, about 510 MB, and one pyright language server, about 320 MB)
+#: add about 280 MB per agent: about 970 MB for each agent beside its
+#: workers.  Workers held about 1.1 GB each, about 400 MB under
+#: :data:`WORKER_MEMORY_BYTES`; that slack covers one agent alone, which
+#: carries all of the shared processes (about 1.5 GB beside its workers).
 AGENT_RESERVE_BYTES = 1024 * 1024 * 1024
 
 #: How many agents share this container (default 1).  An orchestrator that
@@ -137,9 +144,14 @@ def agents_per_container() -> int:
         agents = int(raw)
     except ValueError:
         agents = 0
+    return _require_agents(agents, shown=raw)
+
+
+def _require_agents(agents: int, shown: object) -> int:
+    """Return ``agents``, or raise ``ValueError`` when it is below 1."""
     if agents < 1:
         raise ValueError(
-            f"{AGENTS_PER_CONTAINER_ENV}={raw!r}: expected a whole number of"
+            f"{AGENTS_PER_CONTAINER_ENV}={shown!r}: expected a whole number of"
             " agents sharing this container, at least 1"
         )
     return agents
@@ -155,11 +167,18 @@ def worker_count(
     The share is the CPU quota (or the available CPUs, when there is no
     quota) and the memory limit, each divided by ``agents``; the memory
     share then loses :data:`AGENT_RESERVE_BYTES` and buys workers at
-    :data:`WORKER_MEMORY_BYTES` each.  The result is capped by the CPUs this
-    process may use and is never below 1.  ``agents`` defaults to
-    :func:`agents_per_container`.
+    :data:`WORKER_MEMORY_BYTES` each.  The result is never above the CPUs
+    this process may use, because the CPU share is taken from them, and is
+    never below 1.  ``agents`` defaults to :func:`agents_per_container`.
+
+    Raises:
+        ValueError: ``agents``, or the setting it defaults to, is below 1.
     """
-    share_of = agents_per_container() if agents is None else agents
+    share_of = (
+        agents_per_container()
+        if agents is None
+        else _require_agents(agents, shown=agents)
+    )
     available = available_cpus() if cpus is None else cpus
     cpu_limit = cgroup_cpu_limit(root)
     total_cpus = available if cpu_limit is None else min(available, cpu_limit)
@@ -168,7 +187,7 @@ def worker_count(
     if memory_limit is not None:
         memory_share = memory_limit // share_of - AGENT_RESERVE_BYTES
         count = min(count, memory_share // WORKER_MEMORY_BYTES)
-    return max(1, min(available, count))
+    return max(1, count)
 
 
 def child_process_budget(
