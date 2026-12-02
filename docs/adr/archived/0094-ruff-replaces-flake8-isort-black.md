@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: superseded
 date: 2026-09-17
 created: 2026-09-17
 updated: 2026-09-17
@@ -13,7 +13,12 @@ informed: Vultron contributors
 # and the rows record how. Suppress the MS-14-002 match on that vocabulary.
 lint_suppress: [status_prose_contradiction]
 stakeholder_type: [project-contributor]
+superseded_by: 0221-local-checks-run-on-what-a-change-touches-and-ci-runs-everything.md
 ---
+
+> **Superseded by [ADR-0221](../0221-local-checks-run-on-what-a-change-touches-and-ci-runs-everything.md).**
+> ADR-0221 states which checks run locally on what a change touches and which run in CI on everything, consolidating ADR-0094 and ADR-0209.
+> This record is kept as it stood when it was superseded.
 
 # Replace flake8, isort and black with ruff, and declare lint exclusions instead of discovering them
 

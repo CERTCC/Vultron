@@ -10,7 +10,7 @@ Detailed criteria consumed during execution. Referenced from SKILL.md.
 informational for execute. The local gate's scope comes from `targeted-tests`
 (SKILL.md Phase 5 Step 3), which gates these integration-bearing paths by
 their importers, integration-marked ones included, and never escalates on
-them (PAD-18-012, ADR-0209):
+them (PAD-18-012, ADR-0221):
 
 - `vultron/demo/` — any demo script or orchestration file
 - `integration_tests/` — any integration test file
@@ -21,10 +21,9 @@ them (PAD-18-012, ADR-0209):
 
 No gate reports `full`, and none runs the full suite, whatever paths the
 diff touches (PAD-18-003). Shared test infrastructure — `conftest.py`, test
-fixtures, factories, helpers or data files outside `test/architecture/` and
-`test/metadata/`, `pyproject.toml`, `uv.lock`, and `vultron/__init__.py` —
-is named on stderr as a path no targeted set bounds, and the gate is still
-the set it could select plus the always-selected directories (PAD-18-012).
+fixtures, factories, helpers or data files, `pyproject.toml`, `uv.lock`, and
+`vultron/__init__.py` — is named on stderr as a path no targeted set bounds,
+and the gate is still the set it could select (PAD-18-012).
 CI's required full run covers the reach beyond it.
 
 The docker-driven scripts under `integration_tests/` are not pytest tests; CI
@@ -197,9 +196,9 @@ reports `BEHIND` is updated on GitHub with `gh pr update-branch`, a clean
 merge no agent has to test. Otherwise the branch is left behind its base, even
 when the base changed files the PR also changes: CI already tests the PR
 merged into its base on every push, no repository rule requires up-to-date
-branches (ADR-0209), and the merger refreshes an overlapping PR on GitHub
+branches (ADR-0221), and the merger refreshes an overlapping PR on GitHub
 right before merging it, so CI tests it against the base it lands on
-(PAD-18-009, ADR-0209).
+(PAD-18-009, ADR-0221).
 
 The check runs after all fixes, before the local gate. Three reasons:
 
@@ -212,7 +211,7 @@ The check runs after all fixes, before the local gate. Three reasons:
    it, and its importers and mirror tests run. The rest of the merge changed no
    line the PR wrote; CI on the push runs both suites against the merged
    tree. A semantic conflict between files neither side shares is not caught
-   here either; CI on `main` catches it after merge (ADR-0209).
+   here either; CI on `main` catches it after merge (ADR-0221).
 
 ### Merge, do not rewrite
 
@@ -453,7 +452,7 @@ selected integration test runs (PAD-18-011); no gate selects the whole suite.
 | Field | Meaning |
 |---|---|
 | `full` | Full-suite local runs this PR has cost. Always `0`: no gate can make one (PAD-18-003, PAD-18-008, PAD-18-015). The field stays because merged comments and velocity reporting parse it (PAD-18-016) |
-| `targeted` | Targeted-set gate runs this PR has cost, including `create-pr`'s first-push run **only when it ran** (PAD-18-016) |
+| `targeted` | Targeted-set gate runs this PR has cost, including `create-pr`'s first-push run **only when it ran**; a no-test `echo` gate is not a run (PAD-18-016) |
 
 Derivation, so the count is cumulative across every execute run on the PR:
 

@@ -253,7 +253,7 @@ in `vultron/core/behaviors/node_logger.py` sets `feedback_message` — what
 facts at DEBUG. Sender checks reach it through
 `SenderEntitlementConditionNode._fail_with_reason`; a check that composes its own
 citation does it in a `_refuse_citing` that delegates, never a `_refuse`, which
-would shadow a base method of that name with neither mypy nor pyright reporting
+would shadow a base method of that name with pyright not reporting
 it (#5786). Context before the reason (the receiver, the path) goes in its
 `prefix`, so the line keeps it and the helper still writes it.
 

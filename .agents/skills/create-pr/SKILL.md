@@ -109,7 +109,7 @@ Docs: pending check-docs-sync
 ## Verification
 
 - Targeted gate: N tests pass over M files (K new), `exit: 0`
-- ruff and mypy clean (the type-check second pass is CI's, PAD-18-027)
+- ruff and `pyright-changed` clean (the whole-project type check is CI's, PAD-18-027)
 ```
 
 Under `## Specs`, paste the `manifest` file's contents verbatim: Phase 3b
@@ -238,11 +238,12 @@ Run the appropriate suite based on PR type:
 
 ```bash
 # Linters only — no Python changed. Each tool reads its scope from config.
-# ruff and mypy, never pyright: that is CI's (PAD-18-026, PAD-18-027).
-# mypy goes through run-if-changed.sh, so Phase 3c reuses the pass.
+# ruff over the repository, pyright on the changed files: the whole-project
+# pyright run is CI's (PAD-18-026, PAD-18-027). pyright-changed goes through
+# run-if-changed.sh, so Phase 3c reuses the pass.
 G=.agents/skills/shared/run-if-changed.sh
 uv run ruff check && uv run ruff format --check
-"$G" mypy vultron/ test/ .mypy.ini uv.lock -- uv run mypy
+"$G" pyright-changed-main vultron/ test/ pyrightconfig.json uv.lock -- uv run pyright-changed
 ```
 
 If any linter fails, fix the failure, stage, and amend the relevant commit
@@ -259,13 +260,15 @@ PR as a draft (PAD-18-028).
 ```bash
 G=.agents/skills/shared/run-if-changed.sh
 uv run ruff check --fix && uv run ruff format
-uv run ruff check && "$G" mypy vultron/ test/ .mypy.ini uv.lock -- uv run mypy; rc=$?; echo "lint exit: $rc"; (exit $rc)
+uv run ruff check && "$G" pyright-changed-main vultron/ test/ pyrightconfig.json uv.lock -- uv run pyright-changed; rc=$?; echo "lint exit: $rc"; (exit $rc)
 ```
 
-ruff and mypy, never pyright: CI's `lint-pyright` job owns it and the
-required `CI gate` refuses a merge until it is green (PAD-18-026,
-PAD-18-027). A pyright finding in new code is therefore invisible here and
-arrives in CI's first round; that is expected, not a gate failure.
+ruff over the whole repository, and pyright on the branch's changed Python
+files (PAD-18-026). The whole-project pyright run is CI's `lint-pyright` job,
+and the required `CI gate` refuses a merge until it is green (PAD-18-027). A
+pyright finding in an unchanged file, such as a caller of a changed signature,
+is therefore invisible here and arrives in CI's first round; that is expected,
+not a gate failure.
 
 Stop on a non-zero `lint exit:` — a lint failure must not be masked by the
 test step's status. Then the targeted set, over the freshened branch's diff
@@ -288,13 +291,17 @@ host's heavy-check slots, and it carries `-m ""`, so integration-marked tests
 among the selected files still run (PAD-18-011). No diff escalates it: a path
 whose reach the index cannot bound — `conftest.py`, `pyproject.toml`,
 `uv.lock`, `vultron/__init__.py`, a test fixture, factory, helper or data
-file — is named on stderr, and the gate is the set it could select plus
-`test/architecture/` and `test/metadata/` (PAD-18-003, PAD-18-012). Paths
-printed as `no test maps to` are left to CI; that is expected, not an error.
+file — is named on stderr, and the gate is the set it could select
+(PAD-18-003, PAD-18-012). The set holds only the change's own tests; CI runs
+`test/architecture/`, `test/metadata/` and every other directory in full
+(PAD-18-002). Paths printed as `no test maps to` are left to CI; that is
+expected, not an error. A diff that maps to no test prints an `echo` that
+exits 0 instead of a `pytest` command.
 
 Read the `exit:` line, not just the tail. **This run counts as one targeted
 run** in the PR's `Suite runs:` line, and the full count stays zero
-(PAD-18-016).
+(PAD-18-016). The no-test `echo` ran no test, so it is not counted: its
+targeted count stays zero.
 
 If any step fails, fix, re-validate, and continue. Do not open a PR with
 failing tests or lint errors. See `run-tests` § "The Targeted Gate" for the
@@ -343,9 +350,10 @@ in `## Spec amended`) pass at this stage; the caller's final-stage run after
 Run CI's cheap pull-request checks on the whole branch diff, last, right before
 the push (PAD-18-021). The gate above does not cover them. The mirror runs CI's
 generated-file sync, front matter, ADR index, spec-lint, Markdown and workflow
-checks — the ones that answer in a few minutes — on whatever PR type this is.
-It runs none of CI's expensive checks: pyright, the spec-corpus suite, the
-guard tests and the site build are CI's, and the required `CI gate` judges the
+checks — the ones that answer in a few minutes — on whatever PR type this is,
+and pyright on the branch's changed files. It runs none of CI's expensive
+checks: whole-project pyright, the spec-corpus suite, the guard tests and the
+site build are CI's, and the required `CI gate` judges the
 jobs that run them (PAD-18-023, PAD-18-031). The tree must be clean: commit
 every fix from Phases 3 and 3b first.
 

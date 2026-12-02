@@ -170,7 +170,7 @@ def test_an_unknown_case_is_refused_before_dispatch(
 def test_return_type_is_the_requests_bound_result_without_a_cast(
     dl: SqliteDataLayer,
 ) -> None:
-    """mypy and pyright resolve ``StatusResult`` from the request alone."""
+    """pyright resolves ``StatusResult`` from the request alone."""
     tasks = BackgroundTasks()
     dispatcher: TriggerDispatcher = _RecordingDispatcher(tasks)
     result = run_trigger(

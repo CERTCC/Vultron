@@ -62,6 +62,7 @@ from vultron.wire.as2.factories import (
     add_vulnerability_item_to_case_activity,
     create_embargo_consent_activity,
     create_embargo_event_activity,
+    object_as_received,
     update_case_activity,
     update_embargo_consent_activity,
     update_participant_activity,
@@ -74,7 +75,7 @@ from vultron.wire.as2.vocab.objects.vulnerability_report import (
     as_VulnerabilityReport,
 )
 
-from ._base import _case_for_wire, _seal_record, _to_wire
+from ._base import _case_for_wire, _held_body, _seal_record, _to_wire
 
 logger = logging.getLogger(__name__)
 
@@ -140,8 +141,15 @@ class _LedgerRecordsMixin:
         """Build and seal ``Add(VulnerabilityReport)[target=VulnerabilityCase]``.
 
         ``in_reply_to`` names the report's Offer (CP-01-007).
+        The report is its reporter's object, so when that Offer carried it
+        inline the ``Add`` carries it exactly as it sat there, never the
+        stored copy re-dumped (SIG-01-004, ADR-0222).
         """
-        report = _to_wire(self._dl.read(report_id), as_VulnerabilityReport)
+        report = object_as_received(
+            _to_wire(self._dl.read(report_id), as_VulnerabilityReport),
+            _held_body(self._dl, in_reply_to),
+            ("object",),
+        )
         activity = add_report_to_case_activity(
             report=report,
             target=case_id,

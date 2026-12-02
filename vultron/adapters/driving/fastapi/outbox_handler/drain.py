@@ -275,7 +275,7 @@ async def _drain_outbox(
     widened to the batch (ADR-0112).
     """
     # dl satisfies OutboxRetryStore structurally (SqliteDataLayer implements
-    # both); cast lets mypy/pyright see the delivery-infrastructure methods
+    # both); cast lets pyright see the delivery-infrastructure methods
     # without polluting the core DataLayer port with adapter concerns.  The
     # retry bookkeeping lands in this actor's own store (ADR-0073), so it needs
     # no actor argument.

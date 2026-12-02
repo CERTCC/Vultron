@@ -74,11 +74,9 @@ def act_key_ports(cls: type) -> dict[str, ActKey]:
 def _act_key_port_classes() -> list[type]:
     """Every vultron ``PortsMixin`` class with an act-key input port."""
     _import_all_behavior_modules()
-    # PortsMixin is abstract, which mypy refuses as a ``type[T]`` argument.
-    root: type[object] = PortsMixin
     found = [
         cls
-        for cls in all_subclasses(root)
+        for cls in all_subclasses(PortsMixin)
         if cls.__module__.startswith("vultron.") and act_key_ports(cls)
     ]
     return sorted(found, key=lambda c: f"{c.__module__}.{c.__qualname__}")

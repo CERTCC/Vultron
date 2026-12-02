@@ -847,9 +847,9 @@ groups:
       It is an ordinary `VultronService` that holds the CASE_MANAGER role, not a
       different type (ADR-0088).
     verification: >-
-      Static analysis (mypy) confirms that `VulnerabilityReport`, `VulnerabilityCase`,
-      `VulnerabilityItem`, `CaseReference`, `CaseParticipant`, and `ParticipantStatus` are
-      declared as distinct types.
+      Static analysis (pyright) confirms that `VulnerabilityReport`,
+      `VulnerabilityCase`, `VulnerabilityItem`, `CaseReference`, `CaseParticipant`, and
+      `ParticipantStatus` are declared as distinct types.
     relationships:
     - rel_type: implements
       spec_id: CM-05-001
@@ -863,7 +863,7 @@ groups:
       How this codebase meets CM-05-015. Separate types let the type checker find an
       object that the code passes in place of a different object.
     verification: >-
-      Static analysis (mypy) confirms that no typed signature accepts one of the six
+      Static analysis (pyright) confirms that no typed signature accepts one of the six
       types
       in place of another, and `test/core/models/test_distinct_domain_types.py` confirms
       that each type's serialized form is refused when parsed as any of the others.

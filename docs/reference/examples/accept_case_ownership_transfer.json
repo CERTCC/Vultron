@@ -33,6 +33,20 @@
     "object": {
       "type": "VulnerabilityCase",
       "id": "urn:uuid:e54656f1-e9c8-4ec5-9a69-6cbf725e510a"
+    },
+    "@context": [
+      "https://w3id.org/security/data-integrity/v2"
+    ],
+    "proof": {
+      "@context": [
+        "https://w3id.org/security/data-integrity/v2"
+      ],
+      "type": "DataIntegrityProof",
+      "cryptosuite": "eddsa-jcs-2022",
+      "verificationMethod": "https://vultron.example/case-actors/vendorco-case-actor#main-key",
+      "proofPurpose": "assertionMethod",
+      "created": "2026-06-01T19:12:00.000000+00:00",
+      "proofValue": "zQ3Axj1SVrW5ZdCQRWXsStC8ppe9FfWNVJGprh8RtfxUpZirqgiZUDdGCo96LHqxJLGp7PzTu5E4MKokMXpwBy6y"
     }
   },
   "proof": {
@@ -46,6 +60,6 @@
     "verificationMethod": "https://vultron.example/organizations/coordinator#main-key",
     "proofPurpose": "assertionMethod",
     "created": "2026-06-01T19:12:00.000000+00:00",
-    "proofValue": "z4uhtMkXihTCTZsXquB8vM6fFhmdsYqfNDDMyqPeqJC5FdEk22tEW7Qj2FT4BVhGx9yDbiMewR3sQuoP92hcaGTWB"
+    "proofValue": "zGJ3PzT75ZxWc8AV3kE4nSNXUCf3yhmf1T9tDGq5qTaHczcaz8yvQpWx9EjnYNZhoB535QkFQi3CR94dwg5tyRLn"
   }
 }

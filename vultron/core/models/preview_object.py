@@ -157,8 +157,8 @@ class _LooseForm(ValidatedAssignmentMixin, BaseModel):
 
 
 # The mixin's wrap serializer replaces CoreObject's plain one by name, on
-# purpose, so mypy's signature check of the two bases does not apply.
-class PreviewObject(_LooseForm, CoreObject):  # type: ignore[misc]
+# purpose.
+class PreviewObject(_LooseForm, CoreObject):
     """An object as a preview shows it: every field optional and redactable.
 
     The base of the hand-written case preview and of every loose form

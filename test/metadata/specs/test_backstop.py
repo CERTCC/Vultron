@@ -12,6 +12,7 @@ import textwrap
 import pytest
 import yaml
 
+from test.metadata._git_repo import commit_all, commit_base
 from test.support.git_repo import git, init_git_repo
 from vultron.metadata.specs import backstop
 from vultron.metadata.specs.backstop import (
@@ -713,3 +714,26 @@ def test_entries_after_a_reason_are_still_read():
     )
     assert manifest.loaded == {"SR-07", "SR-12"}
     assert manifest.dismissed == {"BW-01", "BW-03", "MS-13"}
+
+
+def test_the_diff_listings_name_a_non_ascii_path_by_its_real_name(tmp_path):
+    """git C-quotes such a path by default, which names no file (#6869).
+
+    Covers each listing: the branch diff, an untracked file, and the base's
+    own changes since the merge base.
+    """
+    (tmp_path / "seed.py").write_text("", encoding="utf-8")
+    commit_base(tmp_path)
+    run = backstop.run_git(tmp_path)
+    run(["checkout", "-q", "-b", "work"])
+    (tmp_path / "café.py").write_text("", encoding="utf-8")
+    commit_all(tmp_path)
+    run(["checkout", "-q", "base"])
+    (tmp_path / "señor.py").write_text("", encoding="utf-8")
+    commit_all(tmp_path, "base side")
+    run(["checkout", "-q", "work"])
+    (tmp_path / "naïve.py").write_text("", encoding="utf-8")
+    start = backstop.merge_base(run, "base")
+
+    assert backstop.changed_paths(run, start) == ["café.py", "naïve.py"]
+    assert backstop.base_changed_paths(run, start, "base") == ["señor.py"]

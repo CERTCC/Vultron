@@ -275,7 +275,7 @@ def _ruff(args: Sequence[str], name: str, text: str) -> str:
 def _ruff_clean(name: str, text: str) -> str:
     """Apply the repository's ruff fixes and formatting to one generated module.
 
-    The models are linted like every other tracked file (ADR-0094), so the
+    The models are linted like every other tracked file (ADR-0221), so the
     committed text is the generator's output after ``ruff check --fix`` and
     ``ruff format``, under the repository's own ruff configuration.
     """

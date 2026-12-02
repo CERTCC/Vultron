@@ -77,7 +77,7 @@ from test.demo.conftest import node_config
 from test.support.act_runner import run_in_act
 from test.support.case_owner import CASE_OWNER_ID
 from test.support.objects import authored_at, make, with_times
-from test.support.received import received_of_type
+from test.support.received import delivered, received_of_type
 from vultron.config import app_config_scope
 from vultron.demo.actor_session import ActorSession
 from vultron.demo.cli import main as cli_main
@@ -1557,6 +1557,9 @@ def _otc_ownership_transferred(
                 cdl.create(reporter_p)
                 # Coordinator's DL needs to know about the other actors
                 # for outbox delivery routing.
+                from vultron.wire.as2.vocab.base.objects.activities.transitive import (
+                    as_Offer,
+                )
                 from vultron.wire.as2.vocab.base.objects.actors import (
                     as_Service,
                 )
@@ -1597,8 +1600,10 @@ def _otc_ownership_transferred(
                 # Coordinator IS the CaseActor so it processes the Accept,
                 # updates attributed_to, commits the ledger entry, and fans
                 # out Add(CaseLedgerEntry) to all case participants.
+                # The Reporter answers the Offer as it received it, the
+                # Coordinator's proof included (SIG-01-004, SIG-03-006).
                 accept = accept_case_ownership_transfer_activity(
-                    offer=offer,
+                    offer=cast(as_Offer, delivered(offer, as_sent=True)),
                     actor=reporter_id,
                     to=[coordinator_id],
                     at=authored_at(),

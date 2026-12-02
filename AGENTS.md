@@ -27,8 +27,8 @@ documentation structure guidance.
 - ASGI entrypoint: `vultron.adapters.driving.fastapi.main:app`.
 <!-- markdownlint-disable-next-line MD013 -->
 - Tests: one gate, always targeted — `logs="/tmp/vultron-$(basename "$(git rev-parse --show-toplevel)")"; git fetch -q origin main || { echo "fetch failed — stop and report"; exit 1; }; gate=$(PYTHONPATH= uv run targeted-tests --base origin/main --pytest); rc=$?; [ "$rc" -eq 0 ] && { eval "$gate" > "$logs-gate.log" 2>&1; rc=$?; tail -20 "$logs-gate.log"; }; echo "exit: $rc"; (exit $rc)`
-  — run once; read `exit:` first; never end a gate command with a pipe. No local
-  gate runs the whole suite; CI does, and GitHub requires it (PAD-18-003/008).
+  — run once; read `exit:` first; never end a gate command with a pipe. It runs
+  the change's own tests; CI runs every directory, as GitHub requires (PAD-18-002/008).
 
 Quick gotchas: specific patterns before general; always `rehydrate()` before
 pattern matching; persist with `dl.save(obj)`; return 202 immediately
@@ -55,7 +55,7 @@ Small tweaks need no ADR; architectural/protocol changes SHOULD have one before 
 
 Runtime: Python **3.14+** (CI: 3.14), **FastAPI** (BackgroundTasks for long
 ops), **Pydantic v2**, **pytest**, **mkdocs** (Material). Dev tools: **uv**,
-**ruff** (lint/format), **mypy**, **markdownlint-cli2** (`mdlint.sh`), **pyright** (CI).
+**ruff** (lint/format), **pyright** (types), **markdownlint-cli2** (`mdlint.sh`).
 No other frameworks/package managers without approval (`ui/` Node/React: ADR-0104;
 Streamlit, shadow tool only: ADR-0192).
 
@@ -194,13 +194,13 @@ entry vs. both.
 
 **Before committing**, run skills in order:
 
-1. `run-linters` — ruff (lint + format) and mypy pass; pyright is CI's
-   (PAD-18-026/027). Supersedes `format-code`: run it alone.
+1. `run-linters` — ruff (lint + format) and `pyright-changed` (changed files) pass;
+   whole-project pyright is CI's (PAD-18-026/027). Supersedes `format-code`.
 2. `run-tests` — every local gate is linters plus `targeted-tests`, never the
    whole suite: the first push (PAD-18-001/008), a fix commit (PAD-18-002/003),
    a conflict merge (PAD-18-012/015). Read `exit:`. An overlap runs no local test
    (PAD-18-024). Every push runs `prepush-ci-mirror` last (PAD-18-021/023,
-   ADR-0209). An implementation PR opens as a draft; `pr-ship` marks it ready
+   ADR-0221). An implementation PR opens as a draft; `pr-ship` marks it ready
    once CI's run on its head passes (PAD-18-028/029).
 3. `build-docs` if `docs/` modified; `check-docs-sync` runs regardless (PD-03-008)
 4. `commit` skill — include Co-authored-by trailer
@@ -211,11 +211,11 @@ entry vs. both.
 **`append-history`**: stage the new entry file (`git add plan/history/`).
 The monthly `README.md` under `plan/history/YYMM/` is gitignored — do not stage it.
 
-Pre-commit hooks are fail-only. If a hook fails, run `run-linters` (ruff, mypy)
+Pre-commit hooks are fail-only. If a hook fails, run `run-linters` (ruff, pyright)
 or `format-code` (ruff fixes + format), re-stage, then commit.
 
-**Lint memoization**: mypy runs through `run-if-changed.sh`, which skips it when
-its inputs are unchanged since the last success (a `... skipping` line is
+**Lint memoization**: `pyright-changed` runs through `run-if-changed.sh`, which skips
+it when its inputs are unchanged since the last success (a `... skipping` line is
 expected, not an error); ruff is fast enough to run bare. See `run-linters`.
 
 **After a PR merges** in a named worktree slot:
@@ -293,7 +293,7 @@ linked file before touching that area. New pitfalls MUST be routed per
 | Persistence / stores | [datalayer-design](notes/datalayer-design.md) | `dl.read()` returns core objects (ADR-0034), no wire re-read for semantics (ADR-0035); actor id is a store name (DL-07-004); `_dehydrate_data` keeps inline snapshots; no model defaults a time — the author states the act's instant, a stored record without one is unsupported (#3732, #5758); a renamed stored field is dropped, never aliased — `forbid` refuses its old key, no list of old names (ADR-0175); writes that must land together share one `transaction()`, never a repair pass (ADR-0146) |
 | Embargo / consent | [embargo-lifecycle](notes/embargo-lifecycle.md), [participant-embargo-consent](notes/participant-embargo-consent.md) | go through `EmbargoLifecycle`; EM is derived from the append-only `embargo_register`, its `CaseStatus.em` only a stamped copy (ADR-0122); consent is one row per (participant, register entry), starting `UNINVITED` (a missing row raises), created by `write_uninvited_rows`, answered only via `apply_pec_transition(embargo_id, …)`, copied from an entry only via `apply_embargo_change` (CM-18-005, CM-18-025, #4713), answers to a replaced, rejected, cancelled or ended embargo version can't change; a repeat of the same answer changes nothing, while a changed answer is recorded, an Accept after a Reject moving the row straight to `AGREED` (CM-13-005, CM-18-003); signatory and lapsed are reads of the rows, never writes (CM-18-016, ADR-0122); a revision Invite lands on the revision's own row (EP-09-004); termination cancels every proposal in the same register step and writes no consent (EP-08-004); default embargo once per case, keyed on EM ≠ `NONE` (EP-04-012; [embargo-default-semantics](notes/embargo-default-semantics.md), #3393, #4019) |
 | Participant records | [participant-role-management](notes/participant-role-management.md) | RM mutation uses `actor_participant_index` (CM-19-003); RM terminal guard before same-state shortcut |
-| Devcontainer / tooling | [devcontainer-tooling](notes/devcontainer-tooling.md) | always `uv run`; image exports no `PYTHONPATH`, rebuild if it's `/app` (#5571); `UV_NO_SYNC=1` on sync failure; ruff runs bare (IMPLTS-07-021); `pyright` is CI's, never a local gate's (PAD-18-027), and every other heavy local check takes a per-host slot via `run-heavy.py` (#5947); `SKIP=actionlint` (hangs), and `uvx --from actionlint-py actionlint` is the local lint a workflow change still needs (#5949); `git push -u origin HEAD`, HTTP/1.1 retry (#3893, #3905); edit `.agents/skills`, not the `.claude` symlink |
+| Devcontainer / tooling | [devcontainer-tooling](notes/devcontainer-tooling.md) | always `uv run`; image exports no `PYTHONPATH`, rebuild if it's `/app` (#5571); `UV_NO_SYNC=1` on sync failure; ruff runs bare (IMPLTS-07-021); whole-project `pyright` is CI's, the local step runs `pyright-changed` (PAD-18-026/027), and every heavy local check takes a per-host slot via `run-heavy.py` (#5947); `SKIP=actionlint` (hangs), and `uvx --from actionlint-py actionlint` is the local lint a workflow change still needs (#5949); `git push -u origin HEAD`, HTTP/1.1 retry (#3893, #3905); edit `.agents/skills`, not the `.claude` symlink |
 | Spec/notes/ADR/history tooling | [`vultron/metadata/AGENTS.md`](vultron/metadata/AGENTS.md), [agentic-workflow](notes/agentic-workflow.md) | learning filename slug ≠ `source` (BW-01-008, #1857); loaders name failing files `path:line:col` via `file_loading.py` (MS-17) — YAML errors aren't `ValueError`; pre-code spec needs `lint_suppress: [phantom_path_ref]` |
 | git / branches / PRs | [git-workflow-pitfalls](notes/git-workflow-pitfalls.md) | false-positive rebase "local changes"; conflict-free ≠ working merge; integration branches for related fixes; re-check ADR numbers; verify ACs — and their premises — on `origin/main`, always `Closes #N`, prose ACs skip the pre-claim gate (#1907) |
 | Issue themes / epic scope | [epic-themes](notes/epic-themes.md) | one `theme:` per leaf, judged from its own outcome, never copied from the parent; an Epic's children share its theme; `Theme: <label> — <outcome>` body line; labels come only from the catalog block via `theme-labels`, which never deletes; `theme-fit` reports every breach, read-only (PAD-02-014–021) |

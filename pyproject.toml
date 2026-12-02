@@ -118,6 +118,7 @@ ratchet-close-guard="vultron.metadata.ratchet_close_guard:main"
 pr-body-lint="vultron.metadata.planning.pr_body_lint:cli"
 targeted-tests="vultron.metadata.planning.targeted_tests:main"
 prepush-ci-mirror="vultron.metadata.planning.ci_mirror:main"
+pyright-changed="vultron.metadata.planning.pyright_changed:main"
 build-context="vultron.metadata.planning.build_context:cli"
 glossary-index="vultron.metadata.docs.glossary_index:main"
 learnings-index="vultron.metadata.history.incoming:main"
@@ -172,7 +173,7 @@ git_describe_command = "git describe --dirty --tags --long --match v[0-9]*"
 # Scope is declared here, never in a command line (IMPLTS-07-021): every caller
 # runs a bare `ruff check` / `ruff format`. Lint covers the whole tracked Python
 # surface; gitignored paths are skipped by ruff's `respect-gitignore` default.
-# See ADR-0094 and notes/lint-tooling.md.
+# See ADR-0221 and notes/lint-tooling.md.
 line-length = 79                 # the retired [tool.black] value
 target-version = "py314"         # IMPLTS-01-009
 # Pre-commit passes staged filenames; without this ruff would lint a file named
@@ -264,7 +265,7 @@ ignore = [
     # mutable-class-default: false positives on the two dominant shapes. A
     # py_trees node's INPUT_PORTS/OUTPUT_PORTS must stay unannotated-ClassVar
     # (py_trees' PortsMixin declares them as instance attributes, so a ClassVar
-    # override is a mypy error), and ruff cannot see a pydantic model through
+    # override is a type error), and ruff cannot see a pydantic model through
     # an indirect base (as_Object), where ClassVar would delete a field. Our
     # own class-level tables carry ClassVar explicitly.
     "RUF012",
@@ -433,7 +434,6 @@ dev = [
     # byte (CSAF-05-003), so a generator upgrade is a deliberate regeneration.
     "datamodel-code-generator==0.90.0",
     "graphifyy>=0.9.43",
-    "mypy>=2.3.0",
     "pandas-stubs>=3.0.5.260730",
     "pre-commit>=4.6.2",
     "pyright>=1.1.411",

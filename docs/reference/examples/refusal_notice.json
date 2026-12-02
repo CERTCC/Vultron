@@ -22,7 +22,8 @@
   "object": {
     "@context": [
       "https://www.w3.org/ns/activitystreams",
-      "https://certcc.github.io/Vultron/ns/context.jsonld"
+      "https://certcc.github.io/Vultron/ns/context.jsonld",
+      "https://w3id.org/security/data-integrity/v2"
     ],
     "type": "Add",
     "id": "urn:uuid:2987701c-3c95-4077-8e97-5ce4c02fa016",
@@ -55,6 +56,19 @@
         "emState": "NONE",
         "pxaState": "pxa"
       }
+    },
+    "proof": {
+      "@context": [
+        "https://www.w3.org/ns/activitystreams",
+        "https://certcc.github.io/Vultron/ns/context.jsonld",
+        "https://w3id.org/security/data-integrity/v2"
+      ],
+      "type": "DataIntegrityProof",
+      "cryptosuite": "eddsa-jcs-2022",
+      "verificationMethod": "https://vultron.example/organizations/vendor#main-key",
+      "proofPurpose": "assertionMethod",
+      "created": "2026-06-01T19:12:00.000000+00:00",
+      "proofValue": "z28dX6FnXN3ysN1KHYpeEydqBUuFL973DXzt3GsnV7ND8PnKpiiFp1M471q8iw9wA4Nn5U2sJnjETnUaSw8CJBZwL"
     }
   },
   "proof": {
@@ -68,6 +82,6 @@
     "verificationMethod": "https://vultron.example/case-actors/vendorco-case-actor#main-key",
     "proofPurpose": "assertionMethod",
     "created": "2026-06-01T19:12:00.000000+00:00",
-    "proofValue": "zFvF6RnF2aBzcwDsuiyv122MuZW6boHzJUUvb7jHry8adN3SWXcL9dJQtyWgJZT9tjKVizFwoY5cK7W7KGDPSw4u"
+    "proofValue": "z3qUqXbgRiDSoVLujD75rBJByK27MBbzcpuj45S94QFKSYsUUcVWGYo1E2qBvqToFEnbsE21RSRqgzJggudswPt93"
   }
 }

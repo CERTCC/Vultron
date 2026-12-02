@@ -51,19 +51,16 @@ ruff:  ## Lint code with ruff
 	# edit [tool.ruff] in $(PROJECT_HOME)/pyproject.toml to configure ruff
 	uv run ruff check
 
-# mypy type checking
-.PHONY: mypy
-mypy:  ## Run mypy for type checking
-	# edit $(PROJECT_HOME)/.mypy.ini to configure mypy options
-	uv run mypy
-
-# No `pyright` target: CI's `Lint (pyright)` job owns pyright and no local gate
-# runs it (PAD-18-027). `lint` below never depended on it. A by-hand run is
-# still available; docs/developer/how-to/run-linters-and-formatters.md says how.
+# pyright type checking, on the branch's changed files only (PAD-18-026).
+# CI's `Lint (pyright)` job checks the whole project (PAD-18-027).
+.PHONY: pyright-changed
+pyright-changed:  ## Type-check the branch's changed Python files with pyright
+	# edit $(PROJECT_HOME)/pyrightconfig.json to configure pyright's scope
+	uv run pyright-changed
 
 # run all linters
 .PHONY: lint
-lint: format ruff mdlint mypy ## Run all linters (ruff, markdownlint, mypy)
+lint: format ruff mdlint pyright-changed ## Run all linters (ruff, markdownlint, pyright on changed files)
 
 # serve docs locally
 .PHONY: docs
