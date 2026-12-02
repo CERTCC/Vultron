@@ -40,7 +40,8 @@ description: >
   guard, when to delete a migration check, why a child Python process
   must get its environment from `child_env()`, why a test that spawns children
   sizes its fan-out from the cgroup rather than the host's cores, why each
-  run takes only its agent's share of a shared container, and why a
+  run takes only its agent's share of a shared container, why each test
+  process caps its glibc malloc arenas, and why a
   harness that fails for the environment — a filesystem that refuses the
   fixture, a bash the construct needs — hides real failures.
   Also: why the local gate runs only a change's own tests and leaves the
@@ -330,6 +331,20 @@ sets the count to its concurrency cap in every sub-agent's commands
 OOM-killed about every second gate (#6797). The count is fixed, not live, because
 a live count races as agents start and stop. A value that is not a whole number
 of at least 1 is a usage error, not a fallback to 1.
+
+### A Thread's Malloc Arena Keeps the Pages Its Test Freed
+
+Every test process MUST run with its glibc malloc arenas capped, which the root
+conftest's `pytest_configure` does (`test/support/malloc_arenas.py`). glibc gives each
+new thread an arena of its own on its first allocation, up to eight per core, and keeps
+a freed page in that arena instead of returning it. An in-process demo runs each
+delivery on short-lived threads, so its worker grew by tens of MiB per test while its
+live Python objects stayed flat: `test_pcr_late_joiner.py` alone rose 127 MiB over four
+tests, and 4 MiB once capped. The largest worker is the one a loaded gate's memory
+killer takes (#6727). Before blaming a leak on live objects, compare the resident set
+with `malloc_trim(0)` called after each test: a drop means freed pages held by the
+allocator, not a reference. `MALLOC_ARENA_MAX`, or `glibc.malloc.arena_max` in
+`GLIBC_TUNABLES`, overrides the cap.
 
 ### Order-Dependent Tests Need an `xdist_group`
 

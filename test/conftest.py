@@ -42,6 +42,11 @@ os.environ.setdefault("VULTRON_DATABASE__DB_URL", "sqlite:///:memory:")
 import py_trees
 import pytest
 
+from test.support.malloc_arenas import (
+    ARENAS_AT_CAP,
+    cap_malloc_arenas,
+    malloc_arena_count,
+)
 from test.support.orphan_store_connections import (
     install_orphan_connection_watch,
 )
@@ -93,17 +98,25 @@ INTEGRATION_TIMEOUT_SECONDS = 120
 
 
 def pytest_configure(config):
-    """Register the ``spec`` marker (SR-05-001) and check the agent count.
+    """Register the ``spec`` marker (SR-05-001), check the agent count, cap arenas.
 
     The agent-count check makes a malformed ``VULTRON_AGENTS_PER_CONTAINER``
     one usage error under ``-n 0`` or ``-n N`` too, not a ``ValueError``
     inside the first test that asks for a child-process budget (#6797).
+
+    The arena cap runs in every test process, each xdist worker included,
+    before any test starts a thread: without it each thread's glibc arena
+    kept the pages a test freed, and an in-process demo worker grew by tens of
+    MiB per test until a loaded gate's memory killer took it (#6727).  The
+    arenas held at that moment are stashed, since the cap cannot shrink them.
     """
     config.addinivalue_line(
         "markers",
         "spec(spec_id): mark test as verifying a specific spec requirement ID",
     )
     _require_agent_count()
+    if cap_malloc_arenas():
+        config.stash[ARENAS_AT_CAP] = malloc_arena_count()
 
 
 def _require_agent_count() -> int:
