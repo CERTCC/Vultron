@@ -385,6 +385,7 @@ def test_the_case_manager_logs_what_it_read_when_no_inputs_are_stated(
         if m.startswith("LogCaseInputClaimOutcomesNode: applied 'name'")
     ]
     assert f'= "{_TITLE}"' in name
+    assert "'None'" not in name, "the activity and sender come from the run"
     assert receipt.event.activity_id not in name, (
         "the CASE_MANAGER's act is the proposal, not the report's Offer"
     )
