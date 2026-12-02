@@ -20,7 +20,7 @@ related_specs:
   - specs/participant-role-management.yaml (PRM-03-003)
   - specs/error-handling.yaml (EH-05-002 through EH-05-005, EH-07-001 through EH-07-004)
   - specs/code-style.yaml (CS-23-001)
-  - specs/behavior-tree-node-design.yaml (BTND-10-001 through BTND-10-003)
+  - specs/behavior-tree-node-design.yaml (BTND-09-004, BTND-10-001 through BTND-10-003)
   - specs/received-status-handling.yaml (RSH-09-001 through RSH-09-004)
   - specs/message-validation.yaml (MV-11-001 through MV-11-005)
 related_notes:
@@ -345,13 +345,15 @@ For every broad catch outside the sanctioned boundary, do **one** of:
 3. **Justify** it, only at a genuine framework boundary: narrowest covering type
    plus an inline comment stating what it guards and why.
 
-**The one sanctioned broad-catch boundary is a BT node's `update()`**, which
-converts an unexpected error into `Status.FAILURE` (BT-HELPER-01,
-[bt-pitfalls.md](bt-pitfalls.md)). Even that can defeat the bridge's
-`internal_error` detection ([bt-integration.md](bt-integration.md)). Other
-boundaries (`BTBridge` execution, py_trees `setup()`/`initialise()`) are listed
+**A BT node's `update()` is not a broad-catch boundary.** It catches only the
+errors that say its condition is unmet and lets every other error leave the tree,
+because a received verdict reads a plain `FAILURE` as a refusal of the sender's
+message (BTND-09-004, HP-01-003, ADR-0223; BT-HELPER-01 in
+[bt-pitfalls.md](bt-pitfalls.md)). The genuine boundaries (`BTBridge` setup and
+ticks, the inbox orchestrator's tick loop, dispatch and outcome stage) are listed
 in the enforcing test's `_DECLARED_EXCLUSIONS`, one reason each, as a pinned
-exemption set (ARCH-18-005). Ratchet:
+exemption set (ARCH-18-005); the node sites not yet narrowed are its
+`_NODE_CATCH_BASELINE` ratchet (#3768). Test:
 `test/architecture/test_no_broad_except_outside_bt_update.py`.
 
 ### When you cannot tell whether a fallback is load-bearing

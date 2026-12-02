@@ -244,7 +244,7 @@ class _BridgeExecution:
             # this handler used to build.
             return self._exception_result(e, prefix="BT execution failed")
 
-        except Exception as e:  # noqa: BLE001  # ruff-baseline #3768
+        except Exception as e:  # noqa: BLE001  # BTBridge tick boundary
             # Anything else is a programming error — a wrong-typed port, a
             # missing attribute, a bad key.  Still caught, because a half-ticked
             # tree must not escape into a FastAPI background task, but flagged

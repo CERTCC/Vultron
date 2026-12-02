@@ -98,6 +98,18 @@ BT node helper methods MUST complete or raise a domain exception (e.g.
 returns `FAILURE`. A helper returning `None` fails silently with no
 `feedback_message` (ADR-0032).
 
+`update()` catches only the errors that say its condition is unmet: a
+`VultronError` after `except INTERNAL_FAULTS: raise`, or a narrower type, plus the
+parser's validation error at a node that validates received data. Every other
+error leaves the tree, and `BTBridge` marks it as internal (BTND-09-004,
+ADR-0223). The reason: a received verdict reads a plain `FAILURE` as a refusal, so
+a node that catches a store fault blames the sender for it (HP-01-003), and a
+`Selector` then tries its next branch on a false premise. Model:
+`note/nodes/creation.py` (`CreateNoteNode`); a node with nothing to catch, such as
+`SaveNoteNode`, has no `try` at all. The node sites that still catch broadly are
+listed in `_NODE_CATCH_BASELINE`
+(`test/architecture/test_no_broad_except_outside_bt_update.py`, #3768).
+
 Call `_on_success()` (or any success-path side effect) **after** the `try` block,
 not inside it: inside, an unexpected error from the side effect is caught by the
 precondition handler and reported as a misleading precondition failure.
@@ -333,11 +345,13 @@ failed subtree.
 never "no bug occurred". The idiom above converts a nested failure into the outer
 node's own `FAILURE`, and most nodes running a subtree discard the inner
 `internal_error`, so a crash inside a subtree is invisible in the outer result.
-`CommitCaseLedgerEntryNode` is the exception: it raises `VultronBTInternalError`
-when its nested commit reports `internal_error`, which the bridge classifies as
-internal (ADR-0095). Reuse that idiom at any other nested site; until the flag is
-propagated everywhere (CONCERN-3019), do not branch on `internal_error is False`
-as proof a failure was deliberate. Test-side mirror:
+A node that runs a subtree calls `result.raise_if_internal(what)` on the nested
+result, which raises `VultronBTInternalError` that the bridge classifies as
+internal (ADR-0095); `CommitCaseLedgerEntryNode` and `TransitionCStoFixReady` do.
+Call it at any other nested site, and never wrap the nested run in a catch: the
+bridge already returns every error as a result. Until the flag is propagated
+everywhere (CONCERN-3019), do not branch on `internal_error is False` as proof a
+failure was deliberate. Test-side mirror:
 [testing-pitfalls.md](testing-pitfalls.md) § "A FAILURE Test Must Prove the
 Harness Can Produce Its Named Reason".
 

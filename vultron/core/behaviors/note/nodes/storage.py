@@ -45,15 +45,11 @@ class SaveNoteNode(DataLayerActionWithPorts):
             return f
         assert self.datalayer is not None
 
-        try:
-            self.datalayer.save(self.note_obj)
-            self.logger.info("%s: Saved note %s", self.name, self.note_obj.id_)
-            return Status.SUCCESS
-        except Exception as e:  # noqa: BLE001  # ruff-baseline #3768
-            self.logger.error(  # noqa: TRY400  # ruff-baseline #3353
-                "%s: Error saving note %s: %s", self.name, self.note_obj.id_, e
-            )
-            return Status.FAILURE
+        # Not caught: a store fault is ours, never a verdict on the sender, so
+        # it escapes to BTBridge as an internal error (BTND-09-004, ADR-0223).
+        self.datalayer.save(self.note_obj)
+        self.logger.info("%s: Saved note %s", self.name, self.note_obj.id_)
+        return Status.SUCCESS
 
 
 class StoreNoteIfAbsentNode(SaveNoteNode):

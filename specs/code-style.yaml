@@ -966,30 +966,32 @@ groups:
     kind: project
     statement: >-
       Code in `vultron/` MUST NOT wrap domain logic in a blanket `except Exception` or
-      a bare `except:`. The one sanctioned broad-catch boundary is a behavior-tree
-      node's `update()` method, where converting an unexpected error into
-      `Status.FAILURE` is the documented node contract (BT-HELPER-01). Any other broad
-      catch is permitted only at a genuine framework or execution boundary, such as the
-      `BTBridge` execution boundary or py_trees `setup()`/`initialise()`.
+      a bare `except:`. A broad catch is permitted only at a genuine framework or
+      execution boundary, such as the `BTBridge` execution boundary or py_trees
+      `setup()`/`initialise()`. A behavior-tree node's `update()` is not such a
+      boundary: it lets an error it does not expect leave the tree (BTND-09-004).
     rationale: >-
       A broad catch handles every error the same way, including defects nobody
       expected. In this codebase an undocumented broad catch more often hides a defect
       than handles a real case. The error then shows up later as a wrong result, far
-      from its cause, or not at all.
+      from its cause, or not at all. In a behavior-tree node the wrong result is a
+      refusal: the received verdict reads a plain `FAILURE` as a rejection of the
+      sender's message, so our own fault is reported as the sender's (HP-01-003,
+      ADR-0223).
+    adr:
+    - ADR-0223
     verification: >-
       Enforced for `vultron/core/behaviors/` by
       `test/architecture/test_no_broad_except_outside_bt_update.py`: an AST scan
-      that fails on any `except Exception` outside a node's `update()` method.
-      Genuine framework boundaries are recorded in that test's
-      `_DECLARED_EXCLUSIONS` allow-list, one reason per entry, held as an exact
-      pinned exemption set (ARCH-18-005).
+      that fails on any broad `except`, inside a node's `update()` or not, that is
+      neither a genuine boundary in the `_DECLARED_EXCLUSIONS` pinned exemption set
+      (one reason per entry, ARCH-18-005) nor a node site still listed in the
+      `_NODE_CATCH_BASELINE` ratchet that #3768 empties.
     exceptions:
-    - A behavior-tree node's `update()` method MAY use `except Exception` to
-      convert an unexpected error into `Status.FAILURE` (BT-HELPER-01).
     - A genuine framework/execution boundary MAY catch broadly when narrowed to
       the narrowest covering type and accompanied by an inline comment stating
       what it guards and why; such sites are enumerated in the enforcing test's
-      `_DECLARED_EXCLUSIONS` allow-list.
+      `_DECLARED_EXCLUSIONS` pinned exemption set.
   - id: CS-23-002
     priority: MUST
     kind: project
@@ -1004,7 +1006,8 @@ groups:
       `ruff check` selects `BLE`, which reports each blind `except Exception` that
       carries no baseline marker, and
       `test/architecture/test_no_broad_except_outside_bt_update.py` fails on a broad
-      catch outside a node's `update()` in `vultron/core/behaviors/`. When it is
+      catch in `vultron/core/behaviors/` that is neither a declared boundary nor in
+      its node-site ratchet. When it is
       genuinely unclear whether a broad catch is load-bearing, apply the
       instrument-and-count method from #3217 (log the class, keys, and error reaching
       the handler; run the full suite; group by cause) before deciding to narrow,
