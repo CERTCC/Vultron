@@ -629,8 +629,11 @@ def test_detector_tells_a_pyright_call_from_a_mention() -> None:
         "uv run pyright-changed",
         fenced % "uv run pyright-changed --base main",
         fenced
-        % '"$G" pyright-changed vultron/ test/ pyrightconfig.json uv.lock '
+        % '"$G" pyright-changed-main vultron/ test/ pyrightconfig.json uv.lock '
         "-- uv run pyright-changed",
+        fenced
+        % '"$G" pyright-changed-<base_ref> vultron/ test/ pyrightconfig.json '
+        "uv.lock -- uv run pyright-changed --base <base_ref>",
     ):
         assert not _pyright_calls(prose), f"flagged prose: {prose}"
     # `_PYRIGHT_TOOL`'s own boundaries, exercised *in the code set* so that

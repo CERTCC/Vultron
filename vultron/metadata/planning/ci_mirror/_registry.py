@@ -133,17 +133,11 @@ def markdownlint_command(context: CheckContext) -> list[str] | None:
 RUN_IF_CHANGED = ".agents/skills/shared/run-if-changed.sh"
 
 
-def _memoized(tool: str, *inputs: str) -> tuple[str, ...]:
-    return (
-        "bash",
-        RUN_IF_CHANGED,
-        tool,
-        *inputs,
-        "--",
-        "uv",
-        "run",
-        tool,
-    )
+def _memoized(
+    key: str, inputs: tuple[str, ...], *command: str
+) -> tuple[str, ...]:
+    """``uv run <command>`` behind the memo *key*, fingerprinted by *inputs*."""
+    return ("bash", RUN_IF_CHANGED, key, *inputs, "--", "uv", "run", *command)
 
 
 _MEMOIZED_NOTE = (
@@ -161,16 +155,12 @@ MIRROR_CHECKS: tuple[MirrorCheck, ...] = (
         f"{_PY}::lint-pyright::Type-check with pyright",
         # The memo key carries the base, as `run-linters` names it, so a pass
         # against one base never skips the run against another.
-        command=(
-            "bash",
-            RUN_IF_CHANGED,
+        command=_memoized(
             "pyright-changed-{base}",
-            "vultron/",
-            "test/",
-            "pyrightconfig.json",
-            "uv.lock",
-            "--",
-            *("uv", "run", "pyright-changed", "--base", "{base}"),
+            ("vultron/", "test/", "pyrightconfig.json", "uv.lock"),
+            "pyright-changed",
+            "--base",
+            "{base}",
         ),
         note=(
             "pyright on the branch's changed files in pyright's scope, not "

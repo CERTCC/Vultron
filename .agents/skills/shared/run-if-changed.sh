@@ -56,7 +56,9 @@ if [ -z "$git_dir" ]; then
 fi
 
 cache_dir="$git_dir/lint-cache"
-cache_file="$cache_dir/$key"
+# A key names one file: a `/` in it (a base such as `task/x`) is escaped, so
+# the cache write cannot fail on a directory that does not exist.
+cache_file="$cache_dir/${key//\//%2F}"
 
 current="$(fingerprint)"
 if [ -n "$current" ] && [ -f "$cache_file" ] && [ "$(cat "$cache_file")" = "$current" ]; then

@@ -223,7 +223,7 @@ This record supersedes, whole:
 Related:
 
 - [ADR-0139](0139-a-fresh-agent-reviews-the-branch-before-its-first-push.md) decides the fresh-agent review before the first push.
-- #6853 removes mypy and adds `pyright-changed`; #6852 drops the always-selected directories from the local test set; #6797 sizes each test run to its share of the container; #6855 sets the test budgets and the CI-only marker; #6105 makes the gate one canonical command; #6854 turns on ruff's annotation, pytest-style and performance rules.
+- Each detail that cites an issue is carried out by that issue, some still open when this record was written: #6853 removes mypy and adds `pyright-changed`; #6852 drops the always-selected directories from the local test set; #6797 sizes each test run to its share of the container; #6855 sets the test budgets and the CI-only marker; #6105 makes the gate one canonical command; #6854 turns on ruff's annotation, pytest-style and performance rules.
 - #5945 is the ruleset that requires the CI gate before a merge into `main`, the precondition of detail 1.
 
 Generated spec requirements: `specs/parallel-development.yaml` PAD-18, with PAD-18-026 and PAD-18-027 amended; `specs/tech-stack.yaml` IMPLTS-07-017 through IMPLTS-07-021, with IMPLTS-07-002, IMPLTS-07-005 and IMPLTS-07-021 amended and IMPLTS-07-003, IMPLTS-07-011 and IMPLTS-07-012 retired.

@@ -129,10 +129,9 @@ accurate and makes implicit subtype assumptions explicit and runtime-verified.
 
 ### Untyped Closures Hide Type Errors — Extract to Named Functions
 
-A type checker cannot check an unannotated parameter against the values passed
-to it, so hidden type errors surface only once logic is promoted to a named,
-typed function. Always
-extract closures (e.g. inside `extractor.py`) rather than leaving logic in
+A type checker cannot check an unannotated parameter against the values passed to it,
+so hidden type errors surface only once logic is promoted to a named, typed function.
+Always extract closures (e.g. inside `extractor.py`) rather than leaving logic in
 lambdas or nested functions. Specifically: AS2 fields carrying an object or ID
 reference (`context`, `origin`, `in_reply_to`) MUST be converted with `_get_id(field)`
 before assignment to a `NonEmptyString | None` snapshot field — passing the raw AS2

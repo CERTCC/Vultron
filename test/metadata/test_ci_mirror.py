@@ -393,7 +393,7 @@ def test_the_forbidden_command_patterns_catch_each_form(command: str) -> None:
         "uv run pytest test/metadata/docs/test_story_pages.py -q -n 0",
         "uv run pytest test/architecture/test_codebase_docs_paths.py",
         "PYTHONPATH='' uv run docs-site --check",
-        "bash .agents/skills/shared/run-if-changed.sh pyright-changed vultron/",
+        "bash .agents/skills/shared/run-if-changed.sh pyright-changed-main vultron/",
         "uv run pyright-changed --base main",
     ],
 )
