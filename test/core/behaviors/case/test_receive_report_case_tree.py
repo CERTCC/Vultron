@@ -21,8 +21,7 @@ The tree no longer creates a VulnerabilityCase.  Instead it:
    (ConvertReportToCaseProposalNode).
 2. Writes a pending VultronReportCaseLink (WritePendingReportCaseLinkNode).
 3. Sends Create(CaseProposal) to the CaseActor service
-   (ProposeReportCaseToActorNode).
-4. Marks the receiver's claims record (MarkProposedClaimsNode).
+   (ProposeReportCaseToActorNode), as the flow's last step.
 
 Tests are grouped by concern:
 - TestTreeStructure       — root shape, child count, node types
@@ -50,7 +49,6 @@ from vultron.core.behaviors.case.nodes import (
     CheckProposalAlreadySentForReport,
     ConvertReportToCaseProposalNode,
     EnsureCaseActorHostedNode,
-    MarkProposedClaimsNode,
     ProposeReportCaseToActorNode,
     WritePendingReportCaseLinkNode,
 )
@@ -224,15 +222,15 @@ class TestTreeStructure:
         assert isinstance(flow, py_trees.composites.Sequence)
         assert flow.name == "ReceiveReportProposalFlow"
 
-    def test_flow_has_five_children(self, report, offer, reporter_actor_id):
-        """ReceiveReportProposalFlow has exactly 5 children."""
+    def test_flow_has_four_children(self, report, offer, reporter_actor_id):
+        """ReceiveReportProposalFlow has exactly 4 children."""
         tree = create_receive_report_case_tree(
             report_id=report.id_,
             offer_id=offer.id_,
             reporter_actor_id=reporter_actor_id,
         )
         flow = tree.children[-1].children[1]
-        assert len(flow.children) == 5
+        assert len(flow.children) == 4
 
     def test_flow_first_child_ensures_case_actor_hosted(
         self, report, offer, reporter_actor_id
@@ -271,7 +269,7 @@ class TestTreeStructure:
     ):
         """The conversion runs ahead of the pending link and the send, as its
         own leaf, so the receiver may change the proposal before it is sent;
-        the claims record is marked only once the proposal is sent."""
+        the send is the flow's last step."""
         tree = create_receive_report_case_tree(
             report_id=report.id_,
             offer_id=offer.id_,
@@ -285,8 +283,7 @@ class TestTreeStructure:
             )
 
         assert isinstance(leaf(1), ConvertReportToCaseProposalNode)
-        assert isinstance(flow.children[3], ProposeReportCaseToActorNode)
-        assert isinstance(leaf(4), MarkProposedClaimsNode)
+        assert isinstance(flow.children[-1], ProposeReportCaseToActorNode)
 
     def test_no_create_case_node(self, report, offer, reporter_actor_id):
         """Tree does NOT contain CreateCaseNode (AC-1)."""

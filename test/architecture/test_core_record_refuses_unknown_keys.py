@@ -98,18 +98,6 @@ _SAMPLES: dict[str, dict[str, Any]] = {
         "received_body": "{}",
         "received_at": "2026-10-29T00:00:00Z",
     },
-    "ReportClaimsRecord": {
-        "report_id": _URI,
-        "activity_id": _URI,
-        "received_at": "2026-10-29T00:00:00Z",
-        "reading": {
-            "document_id": _URI,
-            "document_digest": "0" * 64,
-            "document_format": "CSAF 2.1",
-            "schema_verdict": "schema-valid",
-            "claims": {"name": "Example advisory"},
-        },
-    },
     "SealedOutboundBody": {"activity_id": _URI, "body": "{}"},
     "VultronOfferRecord": {
         "offer_id": f"{_URI}/offer",

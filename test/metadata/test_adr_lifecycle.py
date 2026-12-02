@@ -553,7 +553,7 @@ def test_bumping_updated_on_a_tested_adr_needs_override() -> None:
     assert "MS-14-024" in faults[0]
 
 
-# --- MS-14-012: status only moves forward ----------------------------------
+# --- MS-14-012, MS-14-029: a status moves back or ahead only with an override
 
 
 @pytest.mark.spec("MS-14-012")
@@ -569,7 +569,7 @@ def test_promotion_ahead_of_the_epoch_needs_an_override() -> None:
     old = _adr("proposed", "2026-10-15")
     new = _adr("accepted-provisional", "2026-10-15")
     (fault,) = edit_faults("x", old, new, TODAY)
-    assert "MS-14-012" in fault
+    assert "MS-14-029" in fault
     assert "ahead of epoch 1" in fault
 
 
@@ -625,16 +625,45 @@ def test_promotion_onto_the_epoch_needs_no_override() -> None:
 
 
 @pytest.mark.spec("MS-14-012")
-def test_moving_a_status_back_is_refused_even_with_an_override() -> None:
+def test_moving_a_status_back_without_an_override_is_refused() -> None:
     old = _adr("accepted-provisional", "2026-10-01")
     new = _adr("proposed", "2026-10-01")
     (fault,) = edit_faults("x", old, new, TODAY)
     assert "moved back" in fault
-    reopened = _adr(
-        "proposed", "2026-10-01", extra_fm="status_override: reopened\n"
-    )
-    (fault,) = edit_faults("x", old, reopened, TODAY)
+    assert "status_override" in fault
+
+
+@pytest.mark.spec("MS-14-012")
+def test_override_already_on_the_base_does_not_cover_a_move_back() -> None:
+    held = "status_override: held for an earlier reason\n"
+    old = _adr("accepted-provisional", "2026-10-01", extra_fm=held)
+    new = _adr("proposed", "2026-10-01", extra_fm=held)
+    (fault,) = edit_faults("x", old, new, TODAY)
     assert "moved back" in fault
+
+
+@pytest.mark.spec("MS-14-012")
+@pytest.mark.parametrize(
+    "old_status, new_status",
+    [
+        ("accepted-provisional", "proposed"),
+        ("accepted", "accepted-provisional"),
+        ("accepted", "proposed"),
+    ],
+)
+@pytest.mark.parametrize(
+    "old_override", ["", "status_override: an earlier reason\n"]
+)
+def test_move_back_with_an_added_or_changed_override_passes(
+    old_status: str, new_status: str, old_override: str
+) -> None:
+    old = _adr(old_status, "2026-09-01", extra_fm=old_override)
+    reopened = _adr(
+        new_status,
+        "2026-09-01",
+        extra_fm="status_override: the maintainer reopened it\n",
+    )
+    assert edit_faults("x", old, reopened, TODAY) == []
 
 
 @pytest.mark.spec("MS-14-029")
@@ -1046,7 +1075,7 @@ def test_an_accepted_adr_is_frozen_however_recently_updated() -> None:
     assert "Decision Outcome" in fault
 
 
-@pytest.mark.spec("MS-14-012")
+@pytest.mark.spec("MS-14-029")
 @pytest.mark.spec("MS-14-030")
 def test_a_material_promotion_ahead_reports_both_faults() -> None:
     """Every violation is reported, not only the first (EH-07-001)."""
@@ -1054,4 +1083,4 @@ def test_a_material_promotion_ahead_reports_both_faults() -> None:
     new = _adr("accepted", "2026-10-20")
     faults = edit_faults("x", old, new, TODAY)
     assert any("MS-14-007" in f for f in faults)
-    assert any("MS-14-012" in f for f in faults)
+    assert any("MS-14-029" in f for f in faults)

@@ -433,7 +433,7 @@ def test_the_date_free_half_of_another_category_is_the_stated_values() -> None:
     assert proposed == ProposedCaseInputs(name="Stated")
 
 
-@pytest.mark.spec("CSAF-04-004", "CP-01-023")
+@pytest.mark.spec("CSAF-04-012", "CP-01-023")
 def test_the_date_free_half_marks_what_it_used() -> None:
     """The receiver's outcomes: the earliest date is applied, as carried,
     though it has passed; a later one, and a stated name's rival, are not."""
