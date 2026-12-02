@@ -122,4 +122,4 @@ Chosen option: "Route the parsed activity, with references resolved in place", b
 - [ADR-0222](0222-an-embedded-act-travels-exactly-as-its-author-sent-it-or-by-its-id.md) decides that an embedded act of another actor carries its author's proof, which the inbox verifies.
 - [ADR-0198](0198-an-object-slot-holds-a-whole-object-a-typed-reference-or-a-uri.md) decides what an object slot holds.
 
-Generated spec requirements: IO-03-004 (rationale), IO-03-008, IO-03-009.
+Generated spec requirements: IO-03-004 (rationale), IO-03-008, IO-03-009, IO-03-010.

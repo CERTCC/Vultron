@@ -392,11 +392,9 @@ groups:
     kind: project
     statement: >-
       The ingress payload adapter MUST route the parsed received activity with each
-      inline act and object as its sender sent it, an embedded act of another actor
-      included, resolving against the receiving actor's DataLayer only a bare id and an
-      `object` typed reference whose held object is of the type it names (MV-10-011).
-      It MUST NOT replace an inline act or object with a record the receiver holds,
-      nor compare the two to choose which one routes.
+      inline act and object as sent, an embedded act of another actor included. It
+      resolves against the receiver's DataLayer only a bare id and an `object` typed
+      reference whose held object is of the type it names (MV-10-011).
     rationale: >-
       The received message is what the handler judges. A held copy in place of the
       carried one hides what the sender said, such as a new embargo status (#6625).
@@ -414,9 +412,7 @@ groups:
       never routes as a held object of another type, that an inline `target` of a
       type the wire does not name routes no actor-target pattern, and that an
       embedded act of another actor routes as carried, over a held copy and where the
-      receiver holds none. `test/adapters/driving/fastapi/test_signed_delivery_refusal.py`
-      asserts that a forged `Accept(Invite{id: X, object: B, context: C2})` is
-      refused at the inbox and stores nothing.
+      receiver holds none.
     relationships:
     - rel_type: implements
       spec_id: IO-03-004
@@ -468,6 +464,30 @@ groups:
     - tooling
     adr:
     - ADR-0214
+  - id: IO-03-010
+    priority: MUST_NOT
+    kind: project
+    statement: >-
+      The ingress payload adapter MUST NOT replace a received inline act or object
+      with a held record, nor compare the two to choose which routes.
+    rationale: >-
+      Either one is a reconstruction: the routed activity would be built from the
+      receiver's store, not from what the sender said. The inline copy needs no
+      check against a held one, because an embedded act of another actor carries
+      its author's proof, which the inbox verified before parsing (SIG-03-006,
+      ADR-0221).
+    verification: >-
+      `test/adapters/driving/fastapi/test_received_routed_as_sent.py` asserts that the
+      handler gets an inline note as sent over a held copy with other content, and
+      that an embedded act of another actor routes as carried over a held copy with
+      other fields. `test/adapters/driving/fastapi/test_signed_delivery_refusal.py`
+      asserts that a forged `Accept(Invite{id: X, object: B, context: C2})` is
+      refused at the inbox and stores nothing.
+    relationships:
+    - rel_type: refines
+      spec_id: IO-03-008
+    tags:
+    - tooling
 - id: IO-04
   title: Caller Interface
   specs:
