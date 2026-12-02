@@ -343,11 +343,11 @@ groups:
     priority: MUST
     kind: protocol
     statement: >-
-      When a received activity embeds another act, at any depth, a receiver MUST refuse
-      the whole activity when the `proof` at any level fails to verify by the key of
-      that level's own `actor`, or when an act by another author than the level around
-      it carries no proof. For example, in an `Accept` of an `Invite`, the `Accept`
-      verifies by the invitee's key and the `Invite` by the inviter's.
+      When a received activity embeds another act, at any depth, a receiver MUST accept
+      it only if every level carries a `proof` that verifies by the key of that level's
+      own `actor`; a level by the same author as the level around it may rely on that
+      level's proof. For example, an `Accept` of an `Invite` verifies by the invitee's
+      key and its `Invite` by the inviter's; otherwise the whole activity is refused.
     rationale: >-
       An embedded act travels exactly as its author sent it (SIG-01-004), so its own
       proof shows its author wrote it, whoever relays it. Without this check a forged
