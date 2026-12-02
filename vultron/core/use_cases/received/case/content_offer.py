@@ -29,8 +29,9 @@ Each records the offer's receipt.  An offer the case cannot take is
 declined at once; any other is admitted at once when the deployment's
 ``call_out`` bundle says so, and otherwise waits for the CASE_MANAGER's
 decision (CM-34-010).  An offer from a sender that is not an
-active participant is refused by the sender guard, recorded nowhere and
-answered with nothing (CM-34-009).
+active participant is refused by the sender guard and recorded nowhere;
+a participant of the case is sent the refusal notice, anyone else nothing
+(CM-34-009, CLP-05-010).
 
 At the offering participant, the CASE_MANAGER's answers (CM-34-004):
 :class:`AcceptVulnerabilityItemOfferReceivedUseCase`,

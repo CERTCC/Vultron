@@ -75,8 +75,9 @@ from vultron.wire.as2.vocab.activities.case.content_offer import (
 _HELD = (
     "The CASE_MANAGER records the offer and decides it: it answers with an"
     " `Accept` when it admits the offer and a `Reject` when it declines it."
-    " An offer from a sender that is not an active participant is refused,"
-    " with no answer."
+    " An offer from a sender that is not an active participant is refused:"
+    " an inert or removed participant is told why, and anyone else gets no"
+    " answer."
 )
 
 ENTRIES: list[SemanticEntry] = [
