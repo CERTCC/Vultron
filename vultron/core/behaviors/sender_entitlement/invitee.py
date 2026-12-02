@@ -172,8 +172,17 @@ class SenderIsInviteeNode(SenderEntitlementConditionNode):
             if issuer is None or not same_actor_id(
                 issuer, self.actor_id or ""
             ):
+                # The reason may reach the invitee as a refusal notice, so
+                # it names no other actor; the issuer is logged here
+                # (CLP-05-010, ADR-0141).
+                self.logger.debug(
+                    "%s: Invite '%s' was issued by '%s'",
+                    self.name,
+                    self._invite_id,
+                    issuer,
+                )
                 return self._refuse_case_join(
-                    f"was issued by '{issuer}', not by this CASE_MANAGER"
+                    "was not issued by this CASE_MANAGER"
                 )
             named_case = self._named_case(invite)
             if named_case != self._case_id:

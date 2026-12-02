@@ -591,11 +591,51 @@ def test_accept_of_an_invite_the_case_manager_did_not_issue_is_refused(
     )
 
     assert result.disposition is HandlerDisposition.REFUSED
-    assert "not by this CASE_MANAGER" in (result.reason or "")
+    assert "was not issued by this CASE_MANAGER" in (result.reason or "")
     case = _reload_case(cm_store, owned_case.id_)
     assert _IMPOSTOR_ID not in case.actor_participant_index
     assert cm_store.outbox_list() == []
     assert len(cm_store.list_objects("CaseLedgerEntry")) == entries_before
+
+
+@pytest.mark.spec("CM-11-017")
+@pytest.mark.spec("CLP-05-010")
+def test_the_refusal_of_another_actors_invite_does_not_name_its_issuer(
+    cm_store, owned_case, make_payload
+):
+    """The reason may reach the invitee as a notice, so it names no issuer."""
+    issuer_id = "https://example.org/actors/former-case-manager"
+    cm_store.create(owned_case)
+    invite = rm_invite_to_case_activity(
+        make(as_Actor, id_=_IMPOSTOR_ID),
+        case=case_stub(owned_case.id_),
+        roles=[CVDRole.VENDOR],
+        to=[_IMPOSTOR_ID],
+        actor=issuer_id,
+        id_=f"{owned_case.id_}/invitations/other-issuer",
+        at=authored_at(),
+    )
+    cm_store.create(invite)
+    event = make_payload(
+        rm_accept_invite_to_case_activity(
+            invite, actor=_IMPOSTOR_ID, to=[_CASE_MANAGER_ID], at=authored_at()
+        ),
+        at=cm_store,
+    )
+
+    result = run_in_act(
+        AcceptInviteActorToCaseReceivedUseCase(
+            cm_store,
+            event,
+            sync_port=MagicMock(),
+            wire_render_port=As2WireRenderAdapter(),
+            trigger_activity=TriggerActivityAdapter(cm_store),
+        )
+    )
+
+    assert result.disposition is HandlerDisposition.REFUSED
+    assert "was not issued by this CASE_MANAGER" in (result.reason or "")
+    assert issuer_id not in (result.reason or "")
 
 
 @pytest.mark.spec("CM-11-017")

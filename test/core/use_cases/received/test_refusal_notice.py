@@ -360,6 +360,8 @@ def test_a_declared_tree_answers_only_on_the_manager_path(
 
     assert result.status == Status.FAILURE
     assert not result.internal_error, result.feedback_message
+    # The sender guard refused on both paths, so the gate is what differs.
+    assert "not the Case Owner" in BTBridge.get_failure_reason(tree)
     assert len(_all_refusals(net, receiver)) == notices
 
 

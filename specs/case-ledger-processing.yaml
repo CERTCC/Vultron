@@ -3024,7 +3024,8 @@ groups:
       idempotent repeat; `test_a_sender_guard_refusal_queues_no_notice` and
       `test_a_skipped_repeat_answer_under_a_new_id_queues_no_notice` in
       `test/core/use_cases/received/test_refusal_notice.py` assert no notice for a
-      sender-guard refusal or a repeat embargo answer under a new activity id.
+      sender-guard refusal of a sender outside the case or a repeat embargo answer
+      under a new activity id.
     relationships:
     - rel_type: extends
       spec_id: CLP-10-022
@@ -4071,7 +4072,12 @@ groups:
       with a sender guard holds one sender refusal notice;
       `test_the_declared_tree_asks_the_role_question_once` in
       `test/core/behaviors/case/test_received_path_stage.py` asserts the door guards
-      ask the role question once.
+      ask the role question once;
+      `test_the_sender_refusal_gate_runs_only_on_the_manager_path` and
+      `test_the_sender_refusal_gate_skips_on_a_stage_that_never_ran` there, and
+      `test_a_declared_tree_answers_only_on_the_manager_path` in
+      `test/core/use_cases/received/test_refusal_notice.py`, assert the gate reads
+      the path stage's answer and answers only on the manager path.
     relationships:
     - rel_type: implements
       spec_id: CLP-05-010
