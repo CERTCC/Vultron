@@ -274,7 +274,6 @@ class CreateCaseProposalReceivedUseCase:
             stated_report_fields=_stated_report_fields(
                 request, inline_report, sender_terms
             ),
-            activity_id=request.activity_id,
         )
         verdict = run_received_tree(
             tree,

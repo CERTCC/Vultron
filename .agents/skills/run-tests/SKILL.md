@@ -73,9 +73,17 @@ so the table above holds, plus one row:
 `auto` to the container's cgroup CPU and memory limits
 (`test/support/xdist_workers.py`): a worktree slot is capped by `SLOT_CPUS`
 and `SLOT_MEMORY` (`start-dev.sh`), while `nproc` reports every host core, and
-twelve workers in a 2-CPU, 6 GiB slot were OOM-killed mid-run. Set
-`PYTEST_XDIST_AUTO_NUM_WORKERS` to override. Drop `-n auto` (or pass `-n 0`)
-for a single-file run while writing it, where starting workers costs more
+twelve workers in a 2-CPU, 6 GiB slot were OOM-killed mid-run.
+
+A run takes one agent's share, not the whole container. The setting
+`VULTRON_AGENTS_PER_CONTAINER` (default 1) divides the limits, and a reserve for
+the agent's own processes comes off each share. When you were told how many
+agents share the container, start the gate command with
+`export VULTRON_AGENTS_PER_CONTAINER=<N>;`, so the `eval`'d pytest inherits it. A
+bare `VAR=N logs=...` sets a shell variable that pytest never sees (#6797).
+
+Set `PYTEST_XDIST_AUTO_NUM_WORKERS` to override both. Drop `-n auto` (or pass
+`-n 0`) for a single-file run while writing it, where starting workers costs more
 than it saves.
 
 ## The Targeted Gate

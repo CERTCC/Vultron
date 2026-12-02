@@ -25,9 +25,11 @@ proposal between the conversion and the send (CP-01-026):
   its ``caseInputs`` filled from the first ``csaf_vulnerability_report``
   reading;
 - :class:`ProposeReportCaseToActorNode` hands that proposal to the adapter,
-  which renders and sends it as ``Create(CaseProposal)`` (ADR-0041);
-- :class:`MarkProposedClaimsNode` then marks on the receiver's own claims
-  record each value the conversion used (CSAF-04-004).
+  which renders and sends it as ``Create(CaseProposal)`` (ADR-0041).
+
+The receiver stores no record of what the conversion took from the document
+(CSAF-04-014): :class:`ConvertReportToCaseProposalNode` logs each value it
+applied or overrode (CSAF-04-012).
 
 Both run from a ``report_id`` without a ``VulnerabilityCase`` in the
 DataLayer.  The CaseActor's identity comes from
@@ -50,6 +52,9 @@ from vultron.core.behaviors.act_keys import REPORT_ID
 from vultron.core.behaviors.case.case_actor_identity import (
     case_actor_identity,
 )
+from vultron.core.behaviors.case.nodes.proposal_case_inputs import (
+    log_claim_outcomes,
+)
 from vultron.core.behaviors.case.offer_provenance import find_offer_for_report
 from vultron.core.behaviors.helpers import (
     DataLayerActionWithPorts,
@@ -57,12 +62,10 @@ from vultron.core.behaviors.helpers import (
 )
 from vultron.core.behaviors.helpers.emit import _EmitSingleActivityBase
 from vultron.core.behaviors.node_logger import fail_with_fault
+from vultron.core.behaviors.received_request import ReceivedRequestInputMixin
 from vultron.core.models.case_proposal import CaseProposal
 from vultron.core.models.report import VulnerabilityReport
-from vultron.core.models.report_claims import (
-    ClaimsReading,
-    ReportClaimsRecord,
-)
+from vultron.core.models.report_claims import ClaimsReading
 from vultron.core.services.report_case_proposal import (
     case_proposal_from_report,
     used_claims,
@@ -109,7 +112,9 @@ class _ReceivedReportNode(DataLayerActionWithPorts):
         return report
 
 
-class ConvertReportToCaseProposalNode(_ReceivedReportNode):
+class ConvertReportToCaseProposalNode(
+    ReceivedRequestInputMixin, _ReceivedReportNode
+):
     """Convert the received report into the receiver's ``CaseProposal``.
 
     Reads the report the act names (``report_id``) from this store, and the
@@ -120,7 +125,10 @@ class ConvertReportToCaseProposalNode(_ReceivedReportNode):
     which the CASE_MANAGER seats it with alongside ``CASE_OWNER`` (CP-01-011,
     CP-01-013, CP-09-007, ADR-0133).  When the first
     ``csaf_vulnerability_report`` of *readings* fills case inputs, the
-    proposal carries them as ``caseInputs`` (CP-01-026).
+    proposal carries them as ``caseInputs`` (CP-01-026), and each value the
+    conversion applied or overrode is logged at INFO (CSAF-04-012).  A node
+    that changes the proposal before the send makes the owner's own change,
+    which the log does not follow.
 
     Writes the proposal to ``case_proposal`` and nothing to the store.
     Returns ``FAILURE`` when the DataLayer or ``actor_id`` is unavailable,
@@ -157,8 +165,9 @@ class ConvertReportToCaseProposalNode(_ReceivedReportNode):
                 " (set VULTRON_ACTOR__CASE_ACTOR_SERVICE_URL)",
             )
         try:
+            report = self._held_report(report_id)
             converted = case_proposal_from_report(
-                self._held_report(report_id),
+                report,
                 proposer_id=self.actor_id,
                 case_actor_id=case_actor_id,
                 readings=self._readings,
@@ -177,6 +186,15 @@ class ConvertReportToCaseProposalNode(_ReceivedReportNode):
                 f" carries it whole (CP-01-004): {exc}",
             )
         self._set_output(CASE_PROPOSAL_KEY, converted.proposal)
+        reading, outcomes = used_claims(report, self._readings)
+        if reading is not None:
+            log_claim_outcomes(
+                self.logger,
+                self.name,
+                reading,
+                outcomes,
+                where=self._outcome_context(report_id, converted.proposal.id_),
+            )
         self.logger.info(
             "%s: converted report '%s' into proposal '%s' for case-actor"
             " '%s', %s",
@@ -193,63 +211,17 @@ class ConvertReportToCaseProposalNode(_ReceivedReportNode):
         )
         return Status.SUCCESS
 
-
-class MarkProposedClaimsNode(_ReceivedReportNode):
-    """Mark on the receiver's record the values its conversion used.
-
-    Runs after ``ProposeReportCaseToActorNode``, so no record says a value
-    was used by a proposal that was never sent.  The marks are the
-    conversion's account, not a reading of the sent proposal: a change a
-    node makes between the conversion and the send is the owner's own
-    (CP-01-026).  The claims record of the reading that filled
-    ``caseInputs`` gets the outcomes of
-    :func:`~vultron.core.services.report_case_proposal.used_claims`:
-    ``applied`` or ``overridden`` for each value the conversion used
-    (CSAF-04-004).  The record stays this actor's own (CSAF-04-005).
-
-    Returns ``FAILURE`` when the report or the claims record of the filling
-    reading is not held: the effects that keep the report write the record
-    first, so its absence is a fault.  Does nothing when no reading filled
-    the proposal.
-    """
-
-    def update(self) -> Status:
-        if (f := self._require_datalayer_and_actor()) is not None:
-            return f
-        assert self.datalayer is not None
-        report_id = act_value(self, REPORT_ID, str)
-        try:
-            reading, outcomes = used_claims(
-                self._held_report(report_id), self._readings
+    def _outcome_context(self, report_id: str, proposal_id: str) -> str:
+        """The report, proposal and, in a received run, the Offer and its
+        sender that an outcome line names (SL-01)."""
+        context = f"on report '{report_id}', taken by proposal '{proposal_id}'"
+        activity_id = self._received_request_id()
+        if activity_id is not None:
+            context += (
+                f" for activity '{activity_id}', actor"
+                f" '{self._received_sender_id()}'"
             )
-            if reading is None:
-                return Status.SUCCESS
-            record_id = ReportClaimsRecord.build_id(
-                report_id, reading.document_digest
-            )
-            record = self.datalayer.read(record_id)
-            if not isinstance(record, ReportClaimsRecord):
-                return fail_with_fault(
-                    self,
-                    f"the claims record '{record_id}' of document"
-                    f" '{reading.document_id}' on report '{report_id}' is"
-                    " not held, so the values the proposal took cannot be"
-                    " marked (CSAF-04-004)",
-                )
-            self.datalayer.save(record.with_outcomes(outcomes))
-        except (VultronError, ValueError, KeyError) as exc:
-            return fail_with_fault(
-                self, f"cannot mark the claims of '{report_id}': {exc}"
-            )
-        self.logger.info(
-            "%s: marked %d value(s) of document '%s' on report '%s' as"
-            " taken by the sent proposal (CSAF-04-004)",
-            self.name,
-            len(outcomes),
-            reading.document_id,
-            report_id,
-        )
-        return Status.SUCCESS
+        return context
 
 
 class ProposeReportCaseToActorNode(_EmitSingleActivityBase):

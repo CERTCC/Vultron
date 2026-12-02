@@ -28,7 +28,7 @@ from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.core.behaviors.bridge import BTBridge
 from vultron.core.behaviors.case.nodes.submit_report import (
     CheckOfferNamesReceiverInToNode,
-    StoreReportClaimsRecordsNode,
+    LogReportClaimsNode,
     StoreSubmitReportOfferRecordNode,
 )
 from vultron.core.models.activity import VultronActivity
@@ -36,7 +36,6 @@ from vultron.core.models.offer_record import VultronOfferRecord
 from vultron.core.models.report_claims import (
     ClaimsReading,
     ReportClaims,
-    ReportClaimsRecord,
     SchemaError,
     SchemaVerdict,
     SkippedClaim,
@@ -82,63 +81,80 @@ def test_offer_record_node_is_idempotent():
         assert result.status == Status.SUCCESS
 
 
-def _claims_node() -> StoreReportClaimsRecordsNode:
+def _claims_node() -> LogReportClaimsNode:
     reading = ClaimsReading(
         document_id=f"{REPORT}/csaf",
         document_digest="b" * 64,
         document_format="CSAF 2.1",
         schema_verdict=SchemaVerdict.SCHEMA_INVALID,
         schema_errors=[SchemaError(path="$.document.title", message="bad")],
-        claims=ReportClaims(document_category="csaf_vulnerability_report"),
+        claims=ReportClaims(
+            document_category="csaf_vulnerability_report",
+            known_affected_vendors=["Other Vendor"],
+        ),
         skipped=[SkippedClaim(path="$.document.title", reason="not a string")],
     )
-    return StoreReportClaimsRecordsNode(
-        report_id=REPORT,
-        activity_id=OFFER,
-        sender_id=FINDER,
-        readings=[reading],
-    )
+    return LogReportClaimsNode(readings=[reading])
 
 
-@pytest.mark.spec("CSAF-04-004")
-def test_claims_node_stores_one_record_per_reading_and_logs_each_skip(caplog):
+def _received() -> SimpleNamespace:
+    """The received Offer as the ``activity`` run key holds it."""
+    return SimpleNamespace(activity_id=OFFER, actor_id=FINDER)
+
+
+@pytest.mark.spec("CSAF-04-003", "CSAF-04-007", "CSAF-04-011", "CSAF-04-014")
+def test_claims_node_logs_each_reading_and_writes_nothing(caplog):
     actor = f"{VENDOR}/{uuid.uuid4()}"  # a store no other test has written
     dl = SqliteDataLayer("sqlite:///:memory:", actor_id=actor)
+    before = dl.count_all()
     with caplog.at_level("INFO"):
         result = run_tree(
-            BTBridge(datalayer=dl), _claims_node(), actor_id=actor, at=_AT
+            BTBridge(datalayer=dl),
+            _claims_node(),
+            actor_id=actor,
+            at=_AT,
+            activity=_received(),
         )
 
     assert result.status == Status.SUCCESS
-    record = dl.read(ReportClaimsRecord.build_id(REPORT, "b" * 64))
-    assert isinstance(record, ReportClaimsRecord)
-    assert record.activity_id == OFFER
-    assert record.received_at == _AT, "the act's instant, never a clock read"
-    assert record.reading.schema_verdict is SchemaVerdict.SCHEMA_INVALID
-    [skip] = [r for r in caplog.records if "(CSAF-04-003)" in r.getMessage()]
-    assert skip.levelname == "INFO"
-    assert OFFER in skip.getMessage() and FINDER in skip.getMessage()
+    assert dl.count_all() == before
+    lines = [
+        r
+        for r in caplog.records
+        if r.getMessage().startswith("LogReportClaims")
+    ]
+    assert all(r.levelname == "INFO" for r in lines)
+    for marker in (
+        "schema-invalid with 1 schema error(s)",
+        "schema error at '$.document.title'",
+        "read 'document_category' = \"csaf_vulnerability_report\"",
+        "skipped CSAF 2.1 field '$.document.title'",
+        "candidate-parties signal for vendors ['Other Vendor']",
+    ):
+        [line] = [r for r in lines if marker in r.getMessage()]
+        assert OFFER in line.getMessage() and FINDER in line.getMessage()
 
 
-def test_claims_node_keeps_a_record_it_already_holds(caplog):
-    # A store of its own: in-memory stores are shared per actor id, and a
-    # record another test left behind would make the first run a no-op.
-    actor = f"{VENDOR}/{uuid.uuid4()}"
-    dl = SqliteDataLayer("sqlite:///:memory:", actor_id=actor)
-    bridge = BTBridge(datalayer=dl)
-    run_tree(bridge, _claims_node(), actor_id=actor, at=_AT)
-    first = dl.list_objects("ReportClaimsRecord")
-    assert len(first) == 1
-    # caplog keeps every record since the test began, and whether the first
-    # run's INFO lines reach it depends on the level other tests left set.
-    caplog.clear()
-
+def test_claims_node_with_no_reading_logs_nothing(caplog):
+    dl = SqliteDataLayer("sqlite:///:memory:", actor_id=VENDOR)
     with caplog.at_level("INFO"):
-        result = run_tree(bridge, _claims_node(), actor_id=actor, at=_AT)
+        result = run_tree(
+            BTBridge(datalayer=dl),
+            LogReportClaimsNode(readings=[]),
+            actor_id=VENDOR,
+            activity=_received(),
+        )
 
     assert result.status == Status.SUCCESS
-    assert dl.list_objects("ReportClaimsRecord") == first
-    assert not [r for r in caplog.records if "(CSAF-04-003)" in r.getMessage()]
+    assert not [
+        r
+        for r in caplog.records
+        if r.getMessage().startswith("LogReportClaims")
+    ]
+
+
+def test_claims_node_fails_without_a_datalayer():
+    assert _claims_node().update() is Status.FAILURE
 
 
 def _offer_event(to: list[str], sender: str = FINDER) -> SimpleNamespace:

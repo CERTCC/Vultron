@@ -2709,22 +2709,30 @@ groups:
     priority: MUST
     kind: process
     statement: >-
-      An ADR's status MUST only move forward through the epochs. A status ahead of
-      the computed epoch that the ADR already carried on the base stands. It is not
-      a fault for the scheduled check, nor for a pull request that does not
+      An ADR's status MUST NOT move back through the epochs unless the pull request
+      that moves it adds or changes a `status_override:` whose value is a human's
+      reason. An override already on the base does not satisfy this. A status ahead
+      of the computed epoch that the ADR already carried on the base stands. It is
+      not a fault for the scheduled check, nor for a pull request that does not
       materially edit the ADR. A material edit that restarts the timers keeps it
       under the `status_override:` that MS-14-019 and MS-14-024 already require of
       that edit.
     rationale: >-
       ADR-0120 exists so that a citation keeps meaning what it meant. A change to the
       timers can make an ADR that is already `accepted` compute as
-      `accepted-provisional`; demoting it would loosen the edit tiers on a decision
-      agents had already built on. Treating the computed epoch as a floor covers any
-      such change.
+      `accepted-provisional`; demoting it silently would loosen the edit tiers on a
+      decision agents had already built on. Treating the computed epoch as a floor
+      covers any such change. A human may still reopen a decision that was written
+      before it was ready to settle; the new override makes that move a visible human
+      act, as MS-14-029 does for a promotion.
     verification: >-
       `test/metadata/test_adr_lifecycle.py` checks that a status ahead of its epoch
-      carried on the base passes both the edit check and the drift report, and that
-      a status moved back fails with or without an override.
+      carried on the base passes both the edit check and the drift report, that a
+      status moved back fails without an override or with only the base's
+      (`test_moving_a_status_back_without_an_override_is_refused`,
+      `test_override_already_on_the_base_does_not_cover_a_move_back`), and that it
+      passes with an added or changed one
+      (`test_move_back_with_an_added_or_changed_override_passes`).
     relationships:
     - rel_type: uses_definition
       spec_id: MS-14-007
