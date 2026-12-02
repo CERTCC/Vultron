@@ -66,7 +66,7 @@ The named test is the one the worker was running, which is not always the cause.
 A test that starts child processes of its own adds to the same memory pressure.
 Such a test sizes how many it runs at once from the container's limits too, never from the host's core count.
 On Linux, each test process limits glibc to two memory arenas, so a worker that runs many threaded demo tests reuses the memory they freed instead of growing.
-Set `MALLOC_ARENA_MAX` to choose a different limit.
+Set `MALLOC_ARENA_MAX`, or `glibc.malloc.arena_max` in `GLIBC_TUNABLES`, to choose a different limit.
 A test that runs past its per-test timeout fails on its own with `Failed: Timeout`, and the rest of the run goes on.
 
 ## Run a focused file while iterating
