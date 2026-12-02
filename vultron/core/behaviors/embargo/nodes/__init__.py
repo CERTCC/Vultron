@@ -128,6 +128,7 @@ from vultron.core.behaviors.embargo.nodes.relay import (
     EmbargoInviteNotYetAnsweredNode,
     EmbargoProposalNotYetRecordedNode,
     EmStateAdmitsProposalNode,
+    ProposedEmbargoIsTheCasesNode,
     RelayEmbargoInviteToEachNode,
     case_manager_admits_proposal_guard,
     invitee_not_yet_answered_guard,
@@ -218,6 +219,7 @@ __all__ = [
     "EmStateAdmitsProposalNode",
     "EmbargoInviteNotYetAnsweredNode",
     "EmbargoProposalNotYetRecordedNode",
+    "ProposedEmbargoIsTheCasesNode",
     "ReinviteStaleAccepterNode",
     "RelayEmbargoInviteToEachNode",
     # CASE_MANAGER decision commit (EP-09-008, #4085)

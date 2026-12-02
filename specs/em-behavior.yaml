@@ -3877,6 +3877,10 @@ groups:
       proposal about the case's own report is accepted on the case and entry paths, and
       one about another case's report is refused
       (`test_a_held_proposal_about_the_cases_own_report_is_accepted` and its neighbours).
+      An `Invite(EmbargoEvent)` whose inline embargo is another case's, or reuses the
+      id of an embargo the receiver holds for another case, is refused by the Invite
+      tree's precondition guard (`TestProposedEmbargoIsTheCasesNode` in
+      `test/core/behaviors/embargo/nodes/test_relay.py`).
     stories:
     - story_2026_082
     testable: true

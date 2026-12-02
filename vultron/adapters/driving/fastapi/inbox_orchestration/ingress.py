@@ -39,7 +39,7 @@ from vultron.errors import (
     VultronWiringError,
 )
 from vultron.primitives import normalise_actor_id
-from vultron.wire.as2.embedded_acts import embedded_acts
+from vultron.wire.as2.embedded_acts import author_of, embedded_acts
 from vultron.wire.as2.errors import (
     VultronParseError,
     VultronProofInvalidError,
@@ -126,13 +126,19 @@ def _refuse_a_different_body(
 def _held_act_actor(dl: DataLayer, act_id: str) -> str | None:
     """The actor of the act the receiver holds under *act_id*, if any.
 
-    A received act is held under a key derived from its id, with its sender
-    recorded (DL-06-006); an act the receiver made is held under its own id.
+    A received act is held under a key derived from its id (DL-06-006): its
+    actor is the ``actor`` of the sealed body the record holds, or, on a
+    receipt stub, which gave the body up, the sender the stub recorded
+    (CLP-10-018).  An act the receiver made is held under its own id.
     ``None`` when the receiver holds no act under *act_id*.
     """
     record = held_received_record(cast(CasePersistence, dl), act_id)
     if record is not None:
-        return record.sender_id
+        if record.received_body is None:
+            return record.sender_id
+        # Every held body named its actor when it was first parsed
+        # (SIG-05-005), so this read does not fail on a held record.
+        return author_of(json.loads(record.received_body), "held act")
     held = dl.read(act_id)
     if not isinstance(held, as_Activity):
         return None

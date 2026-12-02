@@ -32,7 +32,7 @@ import pytest
 
 from test.support.future_dates import days_from_now
 from test.support.objects import authored_at, make
-from test.support.received import delivered_body
+from test.support.received import archive_received, delivered_body
 from test.support.signing import resigned
 from vultron.adapters.driven.clock import SystemClock
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
@@ -390,3 +390,158 @@ def test_an_embedded_act_naming_its_held_actor_routes(dl):
     assert [r.semantic_type for r in recorded.requests] == [
         MessageSemantics.ACCEPT_INVITE_TO_EMBARGO_ON_CASE
     ]
+
+
+def _third_actors_invite() -> Any:
+    """An Invite a third actor sent the receiver, which the receiver holds
+    only as a received record (DL-06-006), never under its id."""
+    embargo = make(
+        as_EmbargoEvent,
+        id_=f"{_CASE_ID}/embargo_events/e-third",
+        context=_CASE_ID,
+        end_time=days_from_now(45),
+    )
+    return em_propose_embargo_activity(
+        embargo,
+        context=_CASE_ID,
+        id_="https://example.org/activities/invite-from-third",
+        actor=_THIRD_ID,
+        to=[_RECEIVER_ID],
+        at=authored_at(),
+    )
+
+
+@pytest.mark.spec("IE-10-006")
+def test_an_embedded_act_misnaming_a_received_acts_actor_is_refused(dl):
+    """The receiver holds X as a third actor's received act, by its record's
+    sender: an Accept embedding X as the sender's own is not X, so it is
+    refused before any handler runs, and nothing is stored."""
+    invite = _third_actors_invite()
+    archive_received(dl, invite)
+    assert dl.read(invite.id_) is None  # held only as a received record
+    before = dl.count_all()
+
+    recorded, outcome = _process_with_outcome(
+        dl, _forged_accept(invite, _SENDER_ID)
+    )
+
+    assert recorded.requests == []
+    assert outcome.status is InboxOutcomeStatus.REJECTED
+    assert "IE-10-006" in (outcome.failure_reason or "")
+    assert dl.count_all() == before
+
+
+@pytest.mark.spec("IE-10-006")
+def test_an_embedded_act_naming_a_received_acts_sender_routes(dl):
+    """The control: embedding X as the third actor that sent it routes."""
+    invite = _third_actors_invite()
+    archive_received(dl, invite)
+
+    recorded = _process(dl, _accept_body(invite))
+
+    assert len(recorded.requests) == 1
+
+
+def _sealed(document: dict[str, Any], actor: str | None = _SENDER_ID) -> Any:
+    """A stand-in routed activity carrying *document* as its sealed body."""
+    import json
+    from types import SimpleNamespace
+
+    return SimpleNamespace(
+        id_=document.get("id", "urn:act"),
+        actor=actor,
+        received_evidence_json=json.dumps(document),
+    )
+
+
+@pytest.mark.spec("IE-10-006")
+@pytest.mark.parametrize(
+    "activity",
+    [
+        pytest.param(
+            _sealed({"id": "urn:a", "actor": _SENDER_ID}, actor=None),
+            id="no-actor-to-walk-from",
+        ),
+        pytest.param(
+            _sealed(
+                {
+                    "id": "urn:a",
+                    "actor": _SENDER_ID,
+                    "object": {"type": "Invite", "actor": _THIRD_ID},
+                }
+            ),
+            id="embedded-act-with-no-id",
+        ),
+        pytest.param(
+            _sealed(
+                {
+                    "id": "urn:a",
+                    "actor": _SENDER_ID,
+                    "object": {"id": _INVITE_ID, "actor": ""},
+                }
+            ),
+            id="embedded-act-whose-author-cannot-be-read",
+        ),
+    ],
+)
+def test_the_id_rule_leaves_what_it_cannot_read_to_verification(dl, activity):
+    """With no signer, no embedded act id, or an embedded act whose author
+    cannot be read, the id rule compares nothing; the verification stage
+    refuses an unreadable author (SIG-05-005)."""
+    from vultron.adapters.driving.fastapi.inbox_orchestration.ingress import (
+        _refuse_a_misattributed_embedded_act,
+    )
+
+    invite = _receivers_invite()
+    dl.create(invite.object_)
+    dl.create(invite)
+
+    _refuse_a_misattributed_embedded_act(activity, dl)
+
+
+@pytest.mark.spec("IE-10-006")
+def test_the_id_rule_reads_nothing_from_an_unsealed_activity(dl):
+    from vultron.adapters.driving.fastapi.inbox_orchestration.ingress import (
+        _refuse_a_misattributed_embedded_act,
+    )
+
+    parsed = FastAPIIngressAdapter(dl=dl).parse(
+        _forged_accept(_receivers_invite(), _THIRD_ID)
+    )
+    assert parsed is not None
+    invite = _receivers_invite()
+    dl.create(invite.object_)
+    dl.create(invite)
+
+    _refuse_a_misattributed_embedded_act(parsed.unsealed_copy(), dl)
+
+
+@pytest.mark.spec("IE-10-006")
+def test_an_embedded_act_misnaming_a_refused_acts_sender_is_refused(dl):
+    """A receipt stub keeps no body, so the act's actor is the sender the
+    stub recorded (CLP-10-018): an Accept embedding X as the sender's own,
+    where X was a third actor's refused act, is refused."""
+    from vultron.core.models.received_activity_record import (
+        ReceivedActivityRecord,
+        ReceivedStage,
+    )
+
+    invite = _third_actors_invite()
+    dl.create(
+        ReceivedActivityRecord(
+            activity_id=invite.id_,
+            stage=ReceivedStage.REFUSED,
+            sender_id=_THIRD_ID,
+            refusal_reason="refused for the test",
+            body_hash="0" * 64,
+            received_at=authored_at(),
+        )
+    )
+
+    recorded, outcome = _process_with_outcome(
+        dl, _forged_accept(invite, _SENDER_ID)
+    )
+
+    assert recorded.requests == []
+    assert outcome.status is InboxOutcomeStatus.REJECTED
+    assert "IE-10-006" in (outcome.failure_reason or "")

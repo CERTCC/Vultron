@@ -850,7 +850,10 @@ groups:
       the inbox and asserts that it is refused before any handler runs and that
       nothing is stored, and the same for one embedding it as the sender's own
       act, and that the same `Accept` embedding the `Invite` as its actor made it
-      routes.
+      routes. The same file asserts the rule where the receiver holds the act
+      only as a received record: the actor is read from the record's sealed body,
+      or from a receipt stub's recorded sender, and an embedded act naming
+      another actor is refused while one naming that actor routes.
     relationships:
     - rel_type: refines
       spec_id: IE-10-002
