@@ -50,10 +50,7 @@ from vultron.core.behaviors.case.nodes.content_offer import (
     HoldCaseContentOfferNode,
 )
 from vultron.core.behaviors.case.nodes.content_offer_guards import (
-    OfferedItemIsNotHeldNode,
-    OfferedRecordIsListedNode,
-    OfferedUpdateChangesNothingNode,
-    OfferFailsProductCheckNode,
+    OfferFailsCheckNode,
     OfferIsAdmissibleNode,
     OfferIsNotAnsweredNode,
     OfferIsNotARepeatNode,
@@ -65,7 +62,7 @@ from vultron.core.behaviors.case.receive_activity_tree import (
 from vultron.core.behaviors.sender_entitlement import SenderRule
 from vultron.core.behaviors.sender_guard import SenderCheckContext
 from vultron.core.models.case_content_offer import CaseContentOfferKind
-from vultron.core.services.case_content_offer import PRODUCT_OFFER_CHECKS
+from vultron.core.services.content_offer_admission import OFFER_CHECKS
 
 
 def admit_case_content_offer_bt(
@@ -128,48 +125,22 @@ def _declines(
 ) -> list[py_trees.behaviour.Behaviour]:
     """The branches that decline *kind*'s offer at once, each with its reason.
 
-    Each pairs a condition read from the committed offer with
+    One per check of the kind (:data:`OFFER_CHECKS`), each pairing the
+    check, read from the committed offer, with
     :func:`decline_case_content_offer_bt`, so the offer is answered rather
-    than held for a decision that could only refuse it (CM-34-004).  A
-    product offer is declined by its own checks (CM-36-006).
+    than held for a decision that could only refuse it (CM-34-004,
+    CM-36-006).
     """
-    if kind.on_participant:
-        reasons: list[tuple[str, py_trees.behaviour.Behaviour, str]] = [
-            (check.name, OfferFailsProductCheckNode(check), check.reason)
-            for check in PRODUCT_OFFER_CHECKS[kind.action]
-        ]
-    elif kind.updates:
-        reasons = [
-            (
-                "NotHeld",
-                OfferedItemIsNotHeldNode(),
-                "the case does not hold this vulnerability item (CM-34-008)",
-            ),
-            (
-                "ChangesNothing",
-                OfferedUpdateChangesNothingNode(),
-                "the vulnerability item already holds every value this"
-                " update supplies (CM-34-007)",
-            ),
-        ]
-    else:
-        reasons = [
-            (
-                "AlreadyListed",
-                OfferedRecordIsListedNode(),
-                f"the case already lists this {kind.label} (CM-34-004)",
-            )
-        ]
     return [
         py_trees.composites.Sequence(
-            name=f"{label}{suffix}",
+            name=f"{label}{check.name}",
             memory=False,
             children=[
-                condition,
-                decline_case_content_offer_bt(reason, in_selector=True),
+                OfferFailsCheckNode(check),
+                decline_case_content_offer_bt(check.reason, in_selector=True),
             ],
         )
-        for suffix, condition, reason in reasons
+        for check in OFFER_CHECKS[kind.offer.value]
     ]
 
 

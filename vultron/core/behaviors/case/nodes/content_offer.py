@@ -68,13 +68,15 @@ from vultron.core.services.case_content import (
 from vultron.core.services.case_content_offer import (
     RecordedContentOffer,
     recorded_content_offer,
-    require_admissible,
-    require_held_record,
-    revised_record,
 )
 from vultron.core.services.case_products import (
     attach_product,
     replace_held_product,
+)
+from vultron.core.services.content_offer_admission import (
+    require_admissible,
+    require_held_record,
+    revised_record,
 )
 from vultron.errors import (
     VultronInvalidStateTransitionError,
@@ -286,16 +288,12 @@ class ApplyAdmittedCaseContentNode(
     committed after the offer's entry.  The record is the one the offer
     carries, read from the offer as received (``held_offered_content``).
 
-    - An ``Add`` is recorded as the CASE_MANAGER's own ``Add`` of the
-      record, with the case as its target; the record is then stored and
-      listed on the case, as a replica applies the same entry (CM-23-044).
-    - An ``Add`` of a product is recorded as the CASE_MANAGER's own ``Add``
-      of the product, with the vendor's participant record as its target;
-      the product is then listed on that record (CM-36-001).
-    - An ``Update`` is recorded as the CASE_MANAGER's own ``Update`` of the
-      revised item or product: the held one with the fields the update
-      supplies merged in (CM-34-007, CM-34-011, CM-36-007).  The revised
-      record then replaces the held one, as a replica copies it.
+    An ``Add`` is recorded as the CASE_MANAGER's own ``Add``, targeting the
+    case, or for a product the vendor's record (CM-36-001), then listed
+    there as a replica applies it (CM-23-044).  An ``Update`` is recorded as
+    its own ``Update`` of the revised record, the held one with the supplied
+    fields merged in (CM-34-007, CM-34-011, CM-36-007), which then replaces
+    the held one.
 
     A failed commit raises, so the enclosing act rolls back and the case is
     left as it was.
@@ -340,8 +338,6 @@ class ApplyAdmittedCaseContentNode(
             return failure  # Regime 1 (ADR-0087)
         if revised is not None:
             self._replace_record(dl, case, revised)
-        elif isinstance(record, Product):
-            self._attach_product(dl, case, offer, record)
         else:
             self._list_record(dl, case, offer, record)
         self.logger.info(
@@ -419,13 +415,9 @@ class ApplyAdmittedCaseContentNode(
     ) -> None:
         """Replace the held record with *revised*, once its ``Update`` commits.
 
-        Inline or by id, as the case lists an item (CM-34-007); on its
-        vendor's record, for a product (CM-36-007).  A case that no longer
-        holds the record would keep a committed Update that changed
-        nothing, so the act rolls back instead.
-
-        Raises:
-            VultronInvalidStateTransitionError: The case no longer holds it.
+        A case that no longer holds it would keep a committed Update that
+        changed nothing, so this raises ``VultronInvalidStateTransitionError``
+        and the act rolls back (CM-34-007, CM-36-007).
         """
         replaced = (
             replace_held_product(dl, case, revised)
@@ -444,47 +436,33 @@ class ApplyAdmittedCaseContentNode(
                 " CM-36-006)"
             )
 
-    def _attach_product(
-        self,
-        dl: CaseOutboxPersistence,
-        case: VulnerabilityCase,
-        offer: RecordedContentOffer,
-        product: Product,
-    ) -> None:
-        """List *product* on its vendor's record, once its ``Add`` commits.
-
-        Raises:
-            VultronInvalidStateTransitionError: The record already holds it.
-        """
-        assert offer.target_id is not None
-        if not attach_product(dl, case, offer.target_id, product):
-            # The admissibility check makes this unreachable; raised, not
-            # logged, so a committed Add that changed nothing rolls back.
-            raise VultronInvalidStateTransitionError(
-                f"participant record '{offer.target_id}' of case"
-                f" '{self.case_id}' already holds product '{product.id_}'"
-                f" that offer '{self.offer_id}' proposes"
-            )
-
     def _list_record(
         self,
         dl: CaseOutboxPersistence,
         case: VulnerabilityCase,
         offer: RecordedContentOffer,
-        record: VulnerabilityItem | CaseReference,
+        record: OfferedContent,
     ) -> None:
-        """Store *record* and list it on *case*, once its ``Add`` commits.
+        """List *record* on the case, or a product on its vendor's record.
 
         Raises:
-            VultronInvalidStateTransitionError: The case already lists it.
+            VultronInvalidStateTransitionError: The record is already there.
+                The admissibility check makes this unreachable; raised, not
+                logged, so a committed Add that changed nothing rolls back
+                with the act.
         """
-        if not attach_case_content(dl, case, offer.kind.list_field, record):
-            # The admissibility check makes this unreachable; raised, not
-            # logged, so a committed Add that changed nothing rolls back
-            # with the act.
+        if isinstance(record, Product):
+            assert offer.target_id is not None  # require_admissible checked
+            listed = attach_product(dl, case, offer.target_id, record)
+        else:
+            listed = attach_case_content(
+                dl, case, offer.kind.list_field, record
+            )
+        if not listed:
             raise VultronInvalidStateTransitionError(
-                f"case '{self.case_id}' already lists {offer.kind.label}"
-                f" '{record.id_}' that offer '{self.offer_id}' proposes"
+                f"{offer.kind.label} '{record.id_}' that offer"
+                f" '{self.offer_id}' proposes is already held in case"
+                f" '{self.case_id}'"
             )
 
 

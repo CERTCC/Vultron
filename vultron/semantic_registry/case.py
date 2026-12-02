@@ -60,6 +60,9 @@ from vultron.semantic_registry._occasion import (
 from vultron.semantic_registry.case_content_offer import (
     ENTRIES as _CONTENT_OFFER_ENTRIES,
 )
+from vultron.semantic_registry.product_offer import (
+    ENTRIES as _PRODUCT_OFFER_ENTRIES,
+)
 from vultron.wire.as2.extractor import (
     AcceptCaseProposalPattern,
     AddCaseReferenceToCasePattern,
@@ -487,3 +490,4 @@ ENTRIES: list[SemanticEntry] = [
 # A participant's offers of case content and the CASE_MANAGER's answers
 # (CM-34) follow the CASE_MANAGER's own records of the content they add.
 ENTRIES += _CONTENT_OFFER_ENTRIES
+ENTRIES += _PRODUCT_OFFER_ENTRIES

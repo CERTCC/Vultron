@@ -42,8 +42,6 @@ from .add_report import SvcAddReportToCaseUseCase
 from .content_offer import (
     SvcAcceptCaseContentOfferUseCase,
     SvcOfferCaseReferenceToCaseUseCase,
-    SvcOfferProductToParticipantUseCase,
-    SvcOfferProductUpdateUseCase,
     SvcOfferVulnerabilityItemToCaseUseCase,
     SvcOfferVulnerabilityItemUpdateUseCase,
     SvcRejectCaseContentOfferUseCase,
@@ -55,6 +53,10 @@ from .leave import SvcLeaveCaseUseCase
 from .participant_move import (
     SvcReinstateParticipantUseCase,
     SvcRemoveParticipantUseCase,
+)
+from .product_offer import (
+    SvcOfferProductToParticipantUseCase,
+    SvcOfferProductUpdateUseCase,
 )
 from .set_stub_summary import SvcSetStubSummaryUseCase
 

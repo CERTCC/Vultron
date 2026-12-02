@@ -65,21 +65,6 @@ def restore_core_registries() -> Iterator[None]:
         CORE_TYPE_MAP.update(type_map_snapshot)
 
 
-#: The CSAF 2.1 models generated from the pinned schema (CSAF-05-002,
-#: ADR-0225).  They are the schema's own structure and are never edited by hand
-#: (CSAF-05-003), so the conventions written core models follow (a docstring,
-#: ``validate_assignment``, blank-string refusal) do not reach them; the
-#: freshness check holds them to the schema instead.
-GENERATED_CSAF_PACKAGE = "vultron.core.models.csaf"
-
-
-def is_generated_csaf_module(module_name: str) -> bool:
-    """Whether *module_name* is the generated CSAF models package or below it."""
-    return module_name == GENERATED_CSAF_PACKAGE or module_name.startswith(
-        f"{GENERATED_CSAF_PACKAGE}."
-    )
-
-
 #: The instant synthesised for a required datetime field.
 PINNED_INSTANT = datetime(2026, 1, 2, 3, 4, 5, tzinfo=UTC)
 

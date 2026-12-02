@@ -66,7 +66,9 @@ from pydantic import BaseModel
 
 import vultron.core.models
 from test.architecture import _corpus
-from test.support.core_vocab import is_generated_csaf_module
+from vultron.core.models._helpers.generated_csaf import (
+    is_generated_csaf_module,
+)
 
 _CORE_ROOT = _corpus.REPO_ROOT / "vultron" / "core"
 _MODELS_PACKAGE = "vultron.core.models"

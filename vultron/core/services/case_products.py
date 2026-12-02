@@ -123,12 +123,13 @@ def attach_product(
     """List *product* on the record *participant_id*; ``True`` if it was new.
 
     A product the record already holds is not listed twice, so applying the
-    same entry again changes nothing.  A record the case does not hold is
-    left alone (``False``).  The record validates the new list on
-    assignment, so a record that is not a VENDOR's refuses it (CM-36-002).
+    same entry again changes nothing.  A record the case does not hold, or
+    that is not a VENDOR's (CM-36-002), is left alone (``False``): the
+    CASE_MANAGER checks both before it commits, so only a replica whose copy
+    of the record is behind meets them.
     """
-    record = participant_record(dl, case, participant_id)
-    if record is None or record.held_product(product.id_) is not None:
+    record = vendor_record(dl, case, participant_id)
+    if record is None or any(p.id_ == product.id_ for p in record.products):
         return False
     record.products = [*record.products, product]
     dl.save(record)

@@ -1,17 +1,11 @@
 from vultron.core.use_cases.received.case.content_offer import (
     AcceptCaseReferenceOfferReceivedUseCase,
-    AcceptProductOfferReceivedUseCase,
-    AcceptProductUpdateOfferReceivedUseCase,
     AcceptVulnerabilityItemOfferReceivedUseCase,
     AcceptVulnerabilityItemUpdateOfferReceivedUseCase,
     OfferCaseReferenceToCaseReceivedUseCase,
-    OfferProductToParticipantReceivedUseCase,
-    OfferProductUpdateReceivedUseCase,
     OfferVulnerabilityItemToCaseReceivedUseCase,
     OfferVulnerabilityItemUpdateReceivedUseCase,
     RejectCaseReferenceOfferReceivedUseCase,
-    RejectProductOfferReceivedUseCase,
-    RejectProductUpdateOfferReceivedUseCase,
     RejectVulnerabilityItemOfferReceivedUseCase,
     RejectVulnerabilityItemUpdateOfferReceivedUseCase,
 )
@@ -25,6 +19,14 @@ from vultron.core.use_cases.received.case.engage_defer import (
 from vultron.core.use_cases.received.case.lifecycle import (
     AddReportToCaseReceivedUseCase,
     CloseCaseReceivedUseCase,
+)
+from vultron.core.use_cases.received.case.product_offer import (
+    AcceptProductOfferReceivedUseCase,
+    AcceptProductUpdateOfferReceivedUseCase,
+    OfferProductToParticipantReceivedUseCase,
+    OfferProductUpdateReceivedUseCase,
+    RejectProductOfferReceivedUseCase,
+    RejectProductUpdateOfferReceivedUseCase,
 )
 
 __all__ = [

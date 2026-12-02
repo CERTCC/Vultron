@@ -45,8 +45,8 @@ from test.support.blank_strings import (
     rejects_blank,
     string_leaves,
 )
-from test.support.core_vocab import (
-    import_all_core_models,
+from test.support.core_vocab import import_all_core_models
+from vultron.core.models._helpers.generated_csaf import (
     is_generated_csaf_module,
 )
 

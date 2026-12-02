@@ -338,3 +338,97 @@ def test_a_held_product_reads_back_through_the_case():
     held = held_product(dl, case, PRODUCT_ID)
 
     assert held is not None and held.name == "Widget 2.1"
+
+
+# ---------------------------------------------------------------------------
+# An update of a combined product
+# ---------------------------------------------------------------------------
+
+_COMBINED_ID = "https://vendor.example/products/widget-on-os"
+_THIRD_ID = "https://other.example/products/os-12"
+
+
+def _hold_combined(dl: SqliteDataLayer) -> None:
+    _hold_both_parts(dl)
+    hold_product(
+        dl,
+        OS_VENDOR_RECORD,
+        product(_THIRD_ID, name="OS 12", branches=[]),
+    )
+    hold_product(dl, VENDOR_RECORD, combined_product())
+
+
+def _combined_update(**fields: Any) -> Product:
+    return make(
+        Product, id_=_COMBINED_ID, name="Widget 2.1 on OS 11", **fields
+    )
+
+
+@pytest.mark.spec("CM-36-004", "CM-36-007")
+def test_an_admitted_update_replaces_a_combined_products_steps():
+    dl = product_store()
+    _hold_combined(dl)
+    offer = _update_offer(
+        _combined_update(
+            beginning_product_reference=PRODUCT_ID,
+            subpaths=[
+                {
+                    "category": "installed_with",
+                    "next_product_reference": _THIRD_ID,
+                }
+            ],
+        )
+    )
+    _deliver(dl, offer)
+
+    decide(dl, offer.id_, admit=True)
+
+    combined = _record(dl, VENDOR_RECORD).products[-1]
+    assert combined.part_ids() == [PRODUCT_ID, _THIRD_ID]
+
+
+@pytest.mark.spec("CM-36-006", "CM-36-003")
+def test_an_update_giving_a_combined_product_a_branch_path_is_declined():
+    """The revision would be invalid, so the sender is answered with a
+    Reject rather than the run failing (CM-34-004)."""
+    dl = product_store()
+    _hold_combined(dl)
+
+    result = _deliver(
+        dl,
+        _update_offer(
+            _combined_update(
+                branches=[{"category": "product_name", "name": "Widget"}]
+            )
+        ),
+    )
+
+    assert result.disposition is HandlerDisposition.APPLIED
+    assert semantic_types(dl) == [_UPDATE, "reject_product_update_offer"]
+    assert "valid CSAF" in answers(dl)[0]["summary"]
+
+
+@pytest.mark.spec("CM-36-004")
+def test_an_update_moving_a_combinations_beginning_vendor_is_declined():
+    """A combination stays on its beginning product's vendor's record, so a
+    new beginning product of another vendor is declined."""
+    dl = product_store()
+    _hold_combined(dl)
+
+    _deliver(
+        dl,
+        _update_offer(
+            _combined_update(
+                beginning_product_reference=OTHER_PRODUCT_ID,
+                subpaths=[
+                    {
+                        "category": "installed_on",
+                        "next_product_reference": PRODUCT_ID,
+                    }
+                ],
+            )
+        ),
+    )
+
+    assert semantic_types(dl) == [_UPDATE, "reject_product_update_offer"]
+    assert "beginning product" in answers(dl)[0]["summary"]

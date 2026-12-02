@@ -22,6 +22,7 @@ from test.support.products import (
     OTHER_PRODUCT_ID,
     PRODUCT_ID,
     combined_product,
+    helpers,
     product,
     vendor_record,
 )
@@ -30,6 +31,7 @@ from vultron.core.models.case_participant import (
     CoordinatorParticipant,
 )
 from vultron.core.models.csaf import BranchesTItem, FullProductNameT
+from vultron.core.models.preview_object import loose_form
 from vultron.core.models.product import Product
 
 _VENDOR = "https://vendor.example/actor"
@@ -151,3 +153,32 @@ def test_a_combined_product_has_no_branch_path():
                 "branches": [{"category": "product_name", "name": "W"}],
             }
         )
+
+
+@pytest.mark.spec("MV-12-001", "MV-12-006")
+def test_a_preview_reads_a_marker_inside_a_products_csaf_content():
+    """A marker in a branch or a helper list is read as withheld, and the
+    CSAF fields keep CSAF's spelling in the preview (ADR-0225)."""
+    record = vendor_record(
+        _VENDOR,
+        [product(product_identification_helper=helpers(model_numbers=["M1"]))],
+    )
+    shown = record.model_dump(mode="json", by_alias=True, exclude_none=True)
+    first = shown["products"][0]
+    first["branches"][0]["name"] = {"type": "Redacted"}
+    first["productIdentificationHelper"]["model_numbers"] = [
+        {"type": "Redacted"}
+    ]
+    del first["published"]
+
+    preview = loose_form(CaseParticipant).model_validate(shown)
+    out = preview.model_dump(mode="json", by_alias=True, exclude_none=True)
+
+    product_out = out["products"][0]
+    assert product_out["branches"][0] == {
+        "category": "product_name",
+        "name": {"type": "Redacted"},
+    }
+    assert product_out["productIdentificationHelper"] == {
+        "model_numbers": [{"type": "Redacted"}]
+    }

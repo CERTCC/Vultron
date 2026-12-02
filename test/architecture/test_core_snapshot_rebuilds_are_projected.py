@@ -49,7 +49,7 @@ _NOT_A_SNAPSHOT_EXEMPTIONS: dict[tuple[str, str], str] = {
     ): "validates a profile from the attributes of a model already in hand;"
     " no snapshot is read",
     (
-        "vultron/core/use_cases/triggers/case/content_offer.py",
+        "vultron/core/use_cases/triggers/case/product_offer.py",
         "_product",
     ): "builds a product from a trigger request's validated fields;"
     " no snapshot is read",

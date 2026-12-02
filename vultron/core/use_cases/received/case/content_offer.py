@@ -24,11 +24,6 @@ At the CASE_MANAGER:
 - :class:`OfferVulnerabilityItemUpdateReceivedUseCase` —
   ``Offer(Update(VulnerabilityItem))[target=VulnerabilityCase]``
   (CM-34-002).
-- :class:`OfferProductToParticipantReceivedUseCase` —
-  ``Offer(Add(Product)[target=CaseParticipant])[target=VulnerabilityCase]``
-  (CM-36-005).
-- :class:`OfferProductUpdateReceivedUseCase` —
-  ``Offer(Update(Product))[target=VulnerabilityCase]`` (CM-36-005).
 
 Each records the offer's receipt.  An offer the case cannot take is
 declined at once; any other is admitted at once when the deployment's
@@ -44,11 +39,9 @@ At the offering participant, the CASE_MANAGER's answers (CM-34-004):
 :class:`AcceptCaseReferenceOfferReceivedUseCase`,
 :class:`RejectCaseReferenceOfferReceivedUseCase`,
 :class:`AcceptVulnerabilityItemUpdateOfferReceivedUseCase`,
-:class:`RejectVulnerabilityItemUpdateOfferReceivedUseCase`,
-:class:`AcceptProductOfferReceivedUseCase`,
-:class:`RejectProductOfferReceivedUseCase`,
-:class:`AcceptProductUpdateOfferReceivedUseCase` and
-:class:`RejectProductUpdateOfferReceivedUseCase`.  Each archives the answer
+:class:`RejectVulnerabilityItemUpdateOfferReceivedUseCase`.  The product
+offers' use cases are in
+:mod:`vultron.core.use_cases.received.case.product_offer`.  Each archives the answer
 and changes nothing else: the CASE_MANAGER ledgered it when it sent it, and
 an admitted change reaches the participant as its own ledger entry.
 """
@@ -74,8 +67,6 @@ from vultron.core.behaviors.sender_entitlement import (
 )
 from vultron.core.models.case_content_offer import (
     CASE_REFERENCE_OFFER,
-    PRODUCT_OFFER,
-    PRODUCT_UPDATE_OFFER,
     VULNERABILITY_ITEM_OFFER,
     VULNERABILITY_ITEM_UPDATE_OFFER,
     CaseContentOfferKind,
@@ -263,64 +254,6 @@ class OfferVulnerabilityItemUpdateReceivedUseCase(
         self,
         dl: CasePersistence,
         request: OfferVulnerabilityItemUpdateReceivedEvent,
-        trigger_activity: TriggerActivityPort | None = None,
-        sync_port: SyncActivityPort | None = None,
-        wire_render_port: WireRenderPort | None = None,
-        call_out: CaseContentOfferCallOutBundle = (
-            CASE_CONTENT_OFFER_DETERMINISTIC
-        ),
-    ) -> None:
-        # Restated so ``request`` names the event this handler's row routes
-        # (HP-02-002); the base class does the work.
-        super().__init__(
-            dl,
-            request,
-            trigger_activity,
-            sync_port,
-            wire_render_port,
-            call_out,
-        )
-
-
-class OfferProductToParticipantReceivedUseCase(
-    _CaseContentOfferReceivedUseCase
-):
-    """``Offer(Add(Product)[target=CaseParticipant])[target=VulnerabilityCase]`` (CM-36-005)."""
-
-    _KIND = PRODUCT_OFFER
-
-    def __init__(
-        self,
-        dl: CasePersistence,
-        request: OfferProductToParticipantReceivedEvent,
-        trigger_activity: TriggerActivityPort | None = None,
-        sync_port: SyncActivityPort | None = None,
-        wire_render_port: WireRenderPort | None = None,
-        call_out: CaseContentOfferCallOutBundle = (
-            CASE_CONTENT_OFFER_DETERMINISTIC
-        ),
-    ) -> None:
-        # Restated so ``request`` names the event this handler's row routes
-        # (HP-02-002); the base class does the work.
-        super().__init__(
-            dl,
-            request,
-            trigger_activity,
-            sync_port,
-            wire_render_port,
-            call_out,
-        )
-
-
-class OfferProductUpdateReceivedUseCase(_CaseContentOfferReceivedUseCase):
-    """``Offer(Update(Product))[target=VulnerabilityCase]`` (CM-36-005)."""
-
-    _KIND = PRODUCT_UPDATE_OFFER
-
-    def __init__(
-        self,
-        dl: CasePersistence,
-        request: OfferProductUpdateReceivedEvent,
         trigger_activity: TriggerActivityPort | None = None,
         sync_port: SyncActivityPort | None = None,
         wire_render_port: WireRenderPort | None = None,
@@ -535,101 +468,7 @@ class RejectVulnerabilityItemUpdateOfferReceivedUseCase(
         )
 
 
-class AcceptProductOfferReceivedUseCase(
-    _CaseContentOfferAnswerReceivedUseCase
-):
-    """The offerer received the CASE_MANAGER's ``Accept`` of its product offer."""
-
-    _ANSWER = "admitted"
-
-    def __init__(
-        self,
-        dl: CasePersistence,
-        request: AcceptProductOfferReceivedEvent,
-        sync_port: SyncActivityPort | None = None,
-        wire_render_port: WireRenderPort | None = None,
-        trigger_activity: TriggerActivityPort | None = None,
-    ) -> None:
-        # Restated so ``request`` names the event this handler's row routes
-        # (HP-02-002); the base class does the work.
-        super().__init__(
-            dl, request, sync_port, wire_render_port, trigger_activity
-        )
-
-
-class RejectProductOfferReceivedUseCase(
-    _CaseContentOfferAnswerReceivedUseCase
-):
-    """The offerer received the CASE_MANAGER's ``Reject`` of its product offer."""
-
-    _ANSWER = "declined"
-
-    def __init__(
-        self,
-        dl: CasePersistence,
-        request: RejectProductOfferReceivedEvent,
-        sync_port: SyncActivityPort | None = None,
-        wire_render_port: WireRenderPort | None = None,
-        trigger_activity: TriggerActivityPort | None = None,
-    ) -> None:
-        # Restated so ``request`` names the event this handler's row routes
-        # (HP-02-002); the base class does the work.
-        super().__init__(
-            dl, request, sync_port, wire_render_port, trigger_activity
-        )
-
-
-class AcceptProductUpdateOfferReceivedUseCase(
-    _CaseContentOfferAnswerReceivedUseCase
-):
-    """The offerer received the CASE_MANAGER's ``Accept`` of its product update."""
-
-    _ANSWER = "admitted"
-
-    def __init__(
-        self,
-        dl: CasePersistence,
-        request: AcceptProductUpdateOfferReceivedEvent,
-        sync_port: SyncActivityPort | None = None,
-        wire_render_port: WireRenderPort | None = None,
-        trigger_activity: TriggerActivityPort | None = None,
-    ) -> None:
-        # Restated so ``request`` names the event this handler's row routes
-        # (HP-02-002); the base class does the work.
-        super().__init__(
-            dl, request, sync_port, wire_render_port, trigger_activity
-        )
-
-
-class RejectProductUpdateOfferReceivedUseCase(
-    _CaseContentOfferAnswerReceivedUseCase
-):
-    """The offerer received the CASE_MANAGER's ``Reject`` of its product update."""
-
-    _ANSWER = "declined"
-
-    def __init__(
-        self,
-        dl: CasePersistence,
-        request: RejectProductUpdateOfferReceivedEvent,
-        sync_port: SyncActivityPort | None = None,
-        wire_render_port: WireRenderPort | None = None,
-        trigger_activity: TriggerActivityPort | None = None,
-    ) -> None:
-        # Restated so ``request`` names the event this handler's row routes
-        # (HP-02-002); the base class does the work.
-        super().__init__(
-            dl, request, sync_port, wire_render_port, trigger_activity
-        )
-
-
 __all__ = [
-    "AcceptProductOfferReceivedUseCase",
-    "AcceptProductUpdateOfferReceivedUseCase",
-    "OfferProductToParticipantReceivedUseCase",
-    "OfferProductUpdateReceivedUseCase",
-    "RejectProductOfferReceivedUseCase",
-    "RejectProductUpdateOfferReceivedUseCase",
     "AcceptCaseReferenceOfferReceivedUseCase",
     "AcceptVulnerabilityItemOfferReceivedUseCase",
     "AcceptVulnerabilityItemUpdateOfferReceivedUseCase",

@@ -35,7 +35,9 @@ import pytest
 from pydantic import BaseModel
 
 import vultron.core
-from test.support.core_vocab import is_generated_csaf_module
+from vultron.core.models._helpers.generated_csaf import (
+    is_generated_csaf_module,
+)
 from vultron.core.models.base import CoreRecord
 
 

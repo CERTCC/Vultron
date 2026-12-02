@@ -34,6 +34,7 @@ from vultron.core.behaviors.idempotency import FlaggedRepeatGuardMixin
 from vultron.core.behaviors.state_write_capable import StateWriteCapable
 from vultron.core.models._helpers import _as_id
 from vultron.core.models.case import VulnerabilityCase
+from vultron.errors import VultronWiringError
 
 ReferenceField = Literal[
     "notes",
@@ -125,7 +126,7 @@ class CaseReferenceEditPendingNode(
         self,
         ref_id: str,
         case_id: str,
-        field: ReferenceField,
+        field: ReferenceField | None,
         attach: bool,
         name: str | None = None,
     ):
@@ -139,7 +140,15 @@ class CaseReferenceEditPendingNode(
         self.is_duplicate = False
 
     def _present(self, case: VulnerabilityCase) -> bool:
-        """Whether *case* already lists ``ref_id`` in its ``field``."""
+        """Whether *case* already lists ``ref_id`` in its ``field``.
+
+        A subclass constructed with no ``field`` reads presence itself and
+        overrides this.
+        """
+        if self.field is None:
+            raise VultronWiringError(
+                f"{self.name}: no case list to read and no _present of its own"
+            )
         return self.ref_id in [_as_id(r) for r in getattr(case, self.field)]
 
     def update(self) -> Status:

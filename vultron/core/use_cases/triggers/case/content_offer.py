@@ -26,11 +26,10 @@ case's CASE_MANAGER alone (CM-34-001 to CM-34-003, PCR-08-001):
 - ``offer-case-reference-to-case``
   (:class:`SvcOfferCaseReferenceToCaseUseCase`);
 - ``offer-vulnerability-item-update``
-  (:class:`SvcOfferVulnerabilityItemUpdateUseCase`);
-- ``offer-product-to-participant``
-  (:class:`SvcOfferProductToParticipantUseCase`), a new product on a
-  vendor's participant record (CM-36-005);
-- ``offer-product-update`` (:class:`SvcOfferProductUpdateUseCase`).
+  (:class:`SvcOfferVulnerabilityItemUpdateUseCase`).
+
+A product offer's triggers are in
+:mod:`vultron.core.use_cases.triggers.case.product_offer`.
 
 The sender changes nothing on its own replica: an admitted offer's change
 reaches it as the CASE_MANAGER's own ledger entry (CM-34-005).
@@ -62,12 +61,10 @@ from vultron.core.behaviors.case.content_offer_tree import (
 from vultron.core.behaviors.sender.send_tree import sender_side_bt
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_content_offer import (
-    PRODUCT_UPDATE_OFFER,
     VULNERABILITY_ITEM_UPDATE_OFFER,
     OfferedContent,
 )
 from vultron.core.models.case_reference import CaseReference
-from vultron.core.models.product import Product
 from vultron.core.models.vulnerability_item import VulnerabilityItem
 from vultron.core.participants.recipients import may_act_on_case
 from vultron.core.participants.role_predicate import has_role
@@ -75,12 +72,8 @@ from vultron.core.services.case_content import listed_item
 from vultron.core.services.case_content_offer import (
     RecordedContentOffer,
     recorded_content_offer,
-    require_admissible,
 )
-from vultron.core.services.case_products import (
-    held_product,
-    vendor_record,
-)
+from vultron.core.services.content_offer_admission import require_admissible
 from vultron.core.use_cases.triggers._base import SvcActivityTriggerBase
 from vultron.core.use_cases.triggers._helpers import (
     resolve_actor,
@@ -284,121 +277,6 @@ class SvcOfferVulnerabilityItemUpdateUseCase(_SvcOfferCaseContentBase):
         )
 
 
-def _product(**fields: object) -> Product:
-    """A :class:`Product` from *fields*, its path rules a request's to meet.
-
-    Raises:
-        VultronValidationError: The fields break a rule of the product's
-            CSAF structure, such as a ``vendor`` branch (CM-36-003,
-            CM-36-004).
-    """
-    try:
-        return Product.model_validate(fields)
-    except ValueError as exc:
-        raise VultronValidationError(
-            f"the offered product is not a valid CSAF full product name: {exc}"
-        ) from exc
-
-
-def _product_content(
-    request: OfferProductToParticipantTriggerRequest
-    | OfferProductUpdateTriggerRequest,
-) -> dict[str, object]:
-    """The CSAF fields *request* supplies, none it leaves out."""
-    return {
-        name: getattr(request, name)
-        for name in (
-            "branches",
-            "product_identification_helper",
-            "beginning_product_reference",
-            "subpaths",
-        )
-        if name in request.model_fields_set
-    }
-
-
-class SvcOfferProductToParticipantUseCase(_SvcOfferCaseContentBase):
-    """Offer the CASE_MANAGER a new product for a vendor (CM-36-005).
-
-    Sends ``Offer(Add(Product)[target=CaseParticipant])``, the product in
-    full with the vendor's participant record as the ``Add``'s target, to
-    the case's CASE_MANAGER only; the Offer targets the case.  A record
-    the replica's case does not hold, or that is not a VENDOR's, is refused
-    before anything is built: the CASE_MANAGER would decline the offer
-    (CM-36-002, RSH-09).
-    """
-
-    _LABEL = "product"
-
-    def _build_record(self, case: VulnerabilityCase) -> Product:
-        request = cast(OfferProductToParticipantTriggerRequest, self._request)
-        if vendor_record(self._dl, case, request.participant_id) is None:
-            raise VultronValidationError(
-                f"case '{self._case_id}' holds no VENDOR participant record"
-                f" '{request.participant_id}' to hold the product (CM-36-002)"
-            )
-        return _product(
-            name=request.name,
-            context=self._case_id,
-            attributed_to=self._actor_id,
-            published=self._at,
-            updated=self._at,
-            **_product_content(request),
-        )
-
-    def _build_offer(self, case_manager_id: str) -> tuple[str, str]:
-        request = cast(OfferProductToParticipantTriggerRequest, self._request)
-        return self._factory.offer_product_to_participant(
-            product=cast(Product, self._record),
-            participant_id=request.participant_id,
-            case_id=self._case_id,
-            actor=self._actor_id,
-            to=[case_manager_id],
-            at=self._at,
-        )
-
-
-class SvcOfferProductUpdateUseCase(_SvcOfferCaseContentBase):
-    """Offer the CASE_MANAGER a change to a product the case holds (CM-36-005).
-
-    Sends ``Offer(Update(Product))[target=VulnerabilityCase]`` to the case's
-    CASE_MANAGER only.  The ``Update`` carries the product's id, its name
-    (CSAF requires one, so the held name stands when the request gives
-    none, and an equal name changes nothing) and only the other fields the
-    request supplies, so an admitted update changes those alone
-    (CM-36-007).  Its ``published`` and ``updated`` come from this actor's
-    replica (AKM-02-006).  A product the replica's case does not hold is
-    refused before anything is built (CM-36-006, RSH-09).
-    """
-
-    _LABEL = PRODUCT_UPDATE_OFFER.label
-
-    def _build_record(self, case: VulnerabilityCase) -> Product:
-        request = cast(OfferProductUpdateTriggerRequest, self._request)
-        held = held_product(self._dl, case, request.product_id)
-        if held is None:
-            raise VultronValidationError(
-                f"case '{self._case_id}' holds no product"
-                f" '{request.product_id}' to update (CM-36-006)"
-            )
-        return _product(
-            id_=held.id_,
-            published=held.published,
-            updated=held.updated,
-            name=request.name or held.name,
-            **_product_content(request),
-        )
-
-    def _build_offer(self, case_manager_id: str) -> tuple[str, str]:
-        return self._factory.offer_product_update(
-            product=cast(Product, self._record),
-            case_id=self._case_id,
-            actor=self._actor_id,
-            to=[case_manager_id],
-            at=self._at,
-        )
-
-
 class _SvcCaseContentOfferDecisionBase(SvcActivityTriggerBase):
     """Shared frame: the CASE_MANAGER decides a content offer it holds.
 
@@ -523,8 +401,6 @@ __all__ = [
     "DEFAULT_DECLINE_REASON",
     "SvcAcceptCaseContentOfferUseCase",
     "SvcOfferCaseReferenceToCaseUseCase",
-    "SvcOfferProductToParticipantUseCase",
-    "SvcOfferProductUpdateUseCase",
     "SvcOfferVulnerabilityItemToCaseUseCase",
     "SvcOfferVulnerabilityItemUpdateUseCase",
     "SvcRejectCaseContentOfferUseCase",

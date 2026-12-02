@@ -34,8 +34,11 @@ from test.support.content_offer import (
 from test.support.products import (
     NEW_PURL,
     OFFERER_RECORD,
+    OS_VENDOR_RECORD,
+    OTHER_PRODUCT_ID,
     PRODUCT_ID,
     VENDOR_RECORD,
+    combined_product,
     helpers,
     hold_product,
     product,
@@ -43,7 +46,7 @@ from test.support.products import (
 )
 from vultron.adapters.driven.clock import SystemClock
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
-from vultron.core.models.csaf import BranchesTItem
+from vultron.core.models.csaf import BranchesTItem, SubpathT
 from vultron.core.use_cases.triggers.case import (
     SvcOfferProductToParticipantUseCase,
     SvcOfferProductUpdateUseCase,
@@ -166,3 +169,78 @@ def test_the_product_offer_trigger_refuses_a_vendor_branch():
                 branches=[_branch("vendor", "Widget Inc.")],
             ),
         )
+
+
+def test_the_update_trigger_restates_a_combinations_beginning():
+    """Only the steps change, so the held beginning product is restated."""
+    dl = product_store(OFFERER_ID)
+    hold_product(dl, VENDOR_RECORD, product())
+    hold_product(
+        dl,
+        OS_VENDOR_RECORD,
+        product(OTHER_PRODUCT_ID, name="OS 11", branches=[]),
+    )
+    hold_product(dl, VENDOR_RECORD, combined_product())
+
+    _trigger(
+        dl,
+        SvcOfferProductUpdateUseCase,
+        OfferProductUpdateTriggerRequest(
+            actor_id=OFFERER_ID,
+            case_id=CASE_ID,
+            product_id=combined_product().id_,
+            subpaths=[
+                SubpathT.model_validate(
+                    {
+                        "category": "installed_with",
+                        "next_product_reference": OTHER_PRODUCT_ID,
+                    }
+                )
+            ],
+        ),
+    )
+
+    (offer,) = answers(dl)
+    update = offer["object"]["object"]
+    assert update["beginningProductReference"] == PRODUCT_ID
+    assert update["subpaths"][0]["category"] == "installed_with"
+
+
+@pytest.mark.parametrize(
+    ("record_id", "match"),
+    [(VENDOR_RECORD, "does not hold"), (OS_VENDOR_RECORD, "beginning")],
+    ids=["unheld-part", "other-vendor"],
+)
+def test_the_offer_trigger_refuses_a_combination_it_would_see_declined(
+    record_id: str, match: str
+):
+    dl = product_store(OFFERER_ID)
+    hold_product(dl, VENDOR_RECORD, product())
+    if match == "beginning":
+        hold_product(
+            dl,
+            OS_VENDOR_RECORD,
+            product(OTHER_PRODUCT_ID, name="OS 11", branches=[]),
+        )
+
+    with pytest.raises(VultronValidationError, match=match):
+        _trigger(
+            dl,
+            SvcOfferProductToParticipantUseCase,
+            OfferProductToParticipantTriggerRequest(
+                actor_id=OFFERER_ID,
+                case_id=CASE_ID,
+                participant_id=record_id,
+                name="Widget 2.1 on OS 11",
+                beginning_product_reference=PRODUCT_ID,
+                subpaths=[
+                    SubpathT.model_validate(
+                        {
+                            "category": "installed_on",
+                            "next_product_reference": OTHER_PRODUCT_ID,
+                        }
+                    )
+                ],
+            ),
+        )
+    assert answers(dl) == []

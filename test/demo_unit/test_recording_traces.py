@@ -36,8 +36,10 @@ from pydantic import BaseModel
 import vultron.core.models
 import vultron.wire.as2.vocab
 from test.support.act_clock import ACT_AT
-from test.support.core_vocab import is_generated_csaf_module
 from test.support.objects import make
+from vultron.core.models._helpers.generated_csaf import (
+    is_generated_csaf_module,
+)
 from vultron.core.models.activity import VultronActivity
 from vultron.core.models.case.vulnerability_case import VulnerabilityCase
 from vultron.core.models.case_ledger_entry import CaseLedgerEntry
@@ -460,10 +462,12 @@ def _ledgerable_models() -> set[type[BaseModel]]:
     ]
     while pending:
         model = pending.pop()
-        # The generated CSAF models are the schema's own structure: the keys
-        # a product carries in them are listed in VERDICT_FIELDS by hand,
-        # and the rest of the CSAF document model is never on a ledger.
-        if model in seen or is_generated_csaf_module(model.__module__):
+        # The generated CSAF models, and a preview's loose forms of them, are
+        # the schema's own structure: the keys a product carries in them are
+        # listed in VERDICT_FIELDS by hand, and the rest of the CSAF document
+        # model is never on a ledger.
+        full = getattr(model, "full_form", None) or model
+        if model in seen or is_generated_csaf_module(full.__module__):
             continue
         seen.add(model)
         for field in model.model_fields.values():

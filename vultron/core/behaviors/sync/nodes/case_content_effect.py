@@ -269,9 +269,10 @@ class ApplyProductFromLedgerNode(_ApplyCaseContentFromLedgerNode):
         if not participant_id or not attach_product(
             self.datalayer, case, participant_id, cast(Product, record)
         ):
-            self.logger.debug(
+            self.logger.warning(
                 "%s: product '%s' not listed on '%s' in case '%s' — held"
-                " already, or no such record (idempotent no-op)",
+                " already, or this replica holds no VENDOR record of that"
+                " id (non-fatal)",
                 self.name,
                 record.id_,
                 participant_id,

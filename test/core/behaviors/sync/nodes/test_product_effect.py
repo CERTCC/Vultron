@@ -187,3 +187,23 @@ def test_an_update_of_an_unheld_product_writes_nothing(
 
     assert result.status == Status.SUCCESS, result.feedback_message
     assert _products(datalayer, vendor) == []
+
+
+def test_an_add_on_a_record_without_the_vendor_role_writes_nothing(
+    datalayer, bridge
+):
+    """A replica whose copy of the record is behind keeps it as it is."""
+    case = make(VulnerabilityCase, id_=CASE_ID, attributed_to=OWNER_ACTOR_ID)
+    record = make(
+        CaseParticipant,
+        attributed_to=VENDOR_ACTOR_ID,
+        context=CASE_ID,
+    )
+    case.add_participant(record)
+    datalayer.save(record)
+    datalayer.save(case)
+
+    result = _run(bridge, ApplyProductFromLedgerNode, _add(record))
+
+    assert result.status == Status.SUCCESS, result.feedback_message
+    assert _products(datalayer, record) == []

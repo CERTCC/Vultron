@@ -156,10 +156,8 @@ class CaseParticipant(CoreObject, EmbargoConsentRowsMixin):
             PropertyValueKind.LIST,
         ),
     )
-    # A vendor's products, each a CSAF full product name (CM-36-001,
-    # ADR-0220).  Held here, on the record of the product's vendor, so a
-    # product names its vendor by where it sits and statements about it meet
-    # on one object.  Only a VENDOR's record holds any (CM-36-002).
+    # A vendor's products (CM-36-001, ADR-0220): on its vendor's record, so a
+    # product names its vendor by where it sits.  VENDOR only (CM-36-002).
     products: list[Product] = Field(
         default_factory=list,
         json_schema_extra=vultron_property(
@@ -276,10 +274,6 @@ class CaseParticipant(CoreObject, EmbargoConsentRowsMixin):
                 f" {ids}"
             )
         return self
-
-    def held_product(self, product_id: str) -> Product | None:
-        """The product this record holds under *product_id*, if any."""
-        return next((p for p in self.products if p.id_ == product_id), None)
 
     @model_validator(mode="before")
     @classmethod

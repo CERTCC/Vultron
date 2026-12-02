@@ -68,10 +68,10 @@ What the later work needs from them:
   the token names a product inside one document. The projection (#6785) maps each
   Vultron id to its token, a combined product's `beginning_product_reference` and
   `subpaths` included, which name Vultron ids (CM-36-003, CM-36-004).
-- **Reuse the offer flow by adding a row, not a tree.** A new kind of offered
-  content is a row in `CASE_CONTENT_OFFER_KINDS`, and its own declines are checks
-  like `PRODUCT_OFFER_CHECKS` in `vultron/core/services/case_content_offer.py`;
-  a merge is an `UpdatePolicy` (`vultron/core/services/record_update.py`), so the
+- **Reuse the offer flow by adding rows, not a tree.** A new kind of offered
+  content is a row in `CASE_CONTENT_OFFER_KINDS`, its declines are rows of
+  `OFFER_CHECKS` (`vultron/core/services/content_offer_admission.py`), and its
+  merge is an `UpdatePolicy` (`vultron/core/services/record_update.py`), so the
   offer tree and the list merge stay one copy (CS-22-001).
 - **An `Update(Product)` restates the name.** CSAF requires a full product name's
   `name`, so the product class does too; an update carries the held name when it

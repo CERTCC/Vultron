@@ -19,22 +19,16 @@
   offer yet; a run that meets an answered one is ``SKIPPED``.
 - :class:`OfferIsNotARepeatNode` — the offer is not its sender's repeat of
   a record the case lists; a repeat is ``SKIPPED``.
-- :class:`OfferedRecordIsListedNode` — the case lists the offered record,
-  so another sender's offer of it is declined, not held.
-- :class:`OfferedItemIsNotHeldNode` — the case does not hold the item an
-  update offer changes, so the offer is declined (CM-34-008).
-- :class:`OfferedUpdateChangesNothingNode` — the item already holds every
-  value an update offer supplies, so the offer is declined (CM-34-007).
-- :class:`OfferFailsProductCheckNode` — one of a product offer's checks
-  refuses it, so the offer is declined with that check's reason (CM-36-006).
+- :class:`OfferFailsCheckNode` — one of the offer's checks refuses it, such
+  as a record the case already lists, an update of one it does not hold or
+  a product for a record that is not a vendor's, so the offer is declined
+  with that check's reason (CM-34-004, CM-36-006).
 - :class:`OfferIsAdmissibleNode` — the offer may be admitted, so an
   automatic admission goes ahead rather than failing the run (CM-34-010).
 
 Each reads the case from ``/case_id`` (BTND-01-008); the decision nodes
 they gate are in :mod:`vultron.core.behaviors.case.nodes.content_offer`.
 """
-
-from typing import cast
 
 from py_trees.common import Status
 
@@ -47,7 +41,6 @@ from vultron.core.behaviors.act_keys import CASE_ID
 from vultron.core.behaviors.case.nodes.content_offer import _OfferKeysMixin
 from vultron.core.behaviors.case.nodes.reference_list import (
     CaseReferenceEditPendingNode,
-    ReferenceField,
 )
 from vultron.core.behaviors.helpers import (
     DataLayerActionWithPorts,
@@ -57,19 +50,17 @@ from vultron.core.behaviors.idempotency import SilentIdempotencyGuardMixin
 from vultron.core.behaviors.received_request import ReceivedRequestInputMixin
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_content_offer import CaseContentOfferKind
-from vultron.core.models.product import Product
 from vultron.core.services.case_content import case_lists
 from vultron.core.services.case_content_offer import (
-    ProductOfferCheck,
     has_offered_record,
-    holds_updated_record,
     offer_is_answered,
-    require_admissible,
-    require_held_record,
     require_offered_record,
-    update_changes,
 )
 from vultron.core.services.case_products import held_product
+from vultron.core.services.content_offer_admission import (
+    OfferCheck,
+    require_admissible,
+)
 from vultron.errors import (
     VultronInvalidStateTransitionError,
     VultronWiringError,
@@ -121,7 +112,7 @@ class OfferIsNotARepeatNode(
     already answered: it fails with ``is_duplicate`` set and the handler
     reports ``SKIPPED``, with nothing committed.  Another sender's offer of
     a listed record passes, to be recorded and declined
-    (:class:`OfferedRecordIsListedNode`), so that sender is answered
+    (:class:`OfferFailsCheckNode`), so that sender is answered
     (CM-34-004).  The case is read from ``/case_id``, and the record and the
     sender from the received offer.
     """
@@ -143,23 +134,19 @@ class OfferIsNotARepeatNode(
     ) -> None:
         # The case and the record are the act's, read in ``initialise()``
         # (BTND-01-008).
-        # A product sits on a participant record, not on a list of the
-        # case's own, so ``_present`` reads it there (CM-36-001); its field
-        # is never read.
+        # The case and the record are read in ``initialise()``; presence is
+        # read by ``_present``, on the case's list or, for a product, on its
+        # vendor's participant record (CM-36-001).
         super().__init__(
-            ref_id="",
-            case_id="",
-            field=cast(ReferenceField, kind.list_field),
-            attach=True,
-            name=name,
+            ref_id="", case_id="", field=None, attach=True, name=name
         )
         self.kind = kind
 
     def _present(self, case: VulnerabilityCase) -> bool:
-        if not self.kind.on_participant:
-            return super()._present(case)
         assert self.datalayer is not None  # the base checked it
-        return held_product(self.datalayer, case, self.ref_id) is not None
+        if self.kind.on_participant:
+            return held_product(self.datalayer, case, self.ref_id) is not None
+        return case_lists(case, self.kind.list_field, self.ref_id)
 
     def initialise(self) -> None:
         super().initialise()
@@ -200,91 +187,23 @@ class OfferIsNotARepeatNode(
         return Status.SUCCESS
 
 
-class OfferedRecordIsListedNode(
-    _OfferKeysMixin, ReceivedRequestInputMixin, DataLayerConditionWithPorts
-):
-    """Condition: the case already lists the record the offer proposes.
-
-    Read after the offer is committed, from its ledger entry, so the branch
-    it opens declines the offer rather than holding it for a decision that
-    could only refuse it.  A plain condition, never a repeat flag: one tree
-    asks the repeat question once (:class:`OfferIsNotARepeatNode`).
-    """
-
-    def __init__(self, name: str | None = None) -> None:
-        super().__init__(name=name or self.__class__.__name__)
-
-    def update(self) -> Status:
-        if (f := self._require_datalayer()) is not None:
-            return f
-        offer = self._recorded_offer()
-        case, failure = self._require_case(self.case_id)
-        if failure is not None:
-            return failure  # Regime 1 (ADR-0087)
-        if not case_lists(case, offer.kind.list_field, offer.record_id):
-            return Status.FAILURE
-        self.logger.debug(
-            "%s: case '%s' already lists %s '%s' that offer '%s' proposes",
-            self.name,
-            self.case_id,
-            offer.kind.label,
-            offer.record_id,
-            self.offer_id,
-        )
-        return Status.SUCCESS
-
-
-class OfferedItemIsNotHeldNode(
-    _OfferKeysMixin, ReceivedRequestInputMixin, DataLayerConditionWithPorts
-):
-    """Condition: the case does not hold the item an update offer changes.
-
-    Read after the offer is committed, from its ledger entry, so the branch
-    it opens declines the offer (CM-34-008): admitting it would create the
-    item by a path meant only for changes.
-    """
-
-    def __init__(self, name: str | None = None) -> None:
-        super().__init__(name=name or self.__class__.__name__)
-
-    def update(self) -> Status:
-        if (f := self._require_datalayer()) is not None:
-            return f
-        assert self.datalayer is not None
-        offer = self._recorded_offer()
-        case, failure = self._require_case(self.case_id)
-        if failure is not None:
-            return failure  # Regime 1 (ADR-0087)
-        if holds_updated_record(self.datalayer, case, offer):
-            return Status.FAILURE
-        self.logger.debug(
-            "%s: case '%s' holds no vulnerability item '%s' for update"
-            " offer '%s' to change",
-            self.name,
-            self.case_id,
-            offer.record_id,
-            self.offer_id,
-        )
-        return Status.SUCCESS
-
-
-class OfferedUpdateChangesNothingNode(
+class OfferFailsCheckNode(
     _OfferKeysMixin, ReceivedRequestInputMixin, DataLayerActionWithPorts
 ):
-    """Condition: the item already holds every value an update supplies.
+    """Condition: *check* refuses the offer (CM-34-004, CM-36-006).
 
-    An admitted update changes only the fields it supplies, replacing a
-    single-valued field and merging a list (CM-34-007, CM-34-011).  When
-    that would change nothing, admitting the offer would commit an entry
-    that changes nothing, so the branch it opens declines the offer.  It
-    reads the offered item from the offer as received, through the trigger
-    port, so it takes the action base that carries that port.  Asked only
-    once :class:`OfferedItemIsNotHeldNode` has failed, so the case holds the
-    item.
+    Read after the offer is committed, from its ledger entry and the record
+    as received, so the branch it opens declines the offer, with the
+    check's reason, rather than holding it for a decision that could only
+    refuse it (CM-34-004).  A plain condition, never a repeat flag: one
+    tree asks the repeat question once (:class:`OfferIsNotARepeatNode`).
+    It reads the offered record through the trigger port, so it takes the
+    action base that carries that port.
     """
 
-    def __init__(self, name: str | None = None) -> None:
-        super().__init__(name=name or self.__class__.__name__)
+    def __init__(self, check: OfferCheck, name: str | None = None) -> None:
+        super().__init__(name=name or f"OfferFails{check.name}Check")
+        self.check = check
 
     def update(self) -> Status:
         if (f := self._require_datalayer()) is not None:
@@ -300,55 +219,7 @@ class OfferedUpdateChangesNothingNode(
                 self.offer_id
             ),
         )
-        held = require_held_record(self.datalayer, case, offer)
-        if update_changes(held, record):
-            return Status.FAILURE
-        self.logger.debug(
-            "%s: vulnerability item '%s' already holds every value update"
-            " offer '%s' supplies",
-            self.name,
-            offer.record_id,
-            self.offer_id,
-        )
-        return Status.SUCCESS
-
-
-class OfferFailsProductCheckNode(
-    _OfferKeysMixin, ReceivedRequestInputMixin, DataLayerActionWithPorts
-):
-    """Condition: *check* refuses the product offer (CM-36-006).
-
-    Read after the offer is committed, from its ledger entry and the
-    product as received, so the branch it opens declines the offer, with
-    the check's reason, rather than holding it for a decision that could
-    only refuse it (CM-34-004).  It reads the offered product through the
-    trigger port, so it takes the action base that carries that port.
-    """
-
-    def __init__(
-        self, check: ProductOfferCheck, name: str | None = None
-    ) -> None:
-        super().__init__(name=name or f"OfferFails{check.name}Check")
-        self.check = check
-
-    def update(self) -> Status:
-        if (f := self._require_datalayer()) is not None:
-            return f
-        assert self.datalayer is not None
-        offer = self._recorded_offer()
-        case, failure = self._require_case(self.case_id)
-        if failure is not None:
-            return failure  # Regime 1 (ADR-0087)
-        product = cast(
-            Product,
-            require_offered_record(
-                offer,
-                self._require_trigger_activity_port().held_offered_content(
-                    self.offer_id
-                ),
-            ),
-        )
-        if not self.check.refuses(self.datalayer, case, offer, product):
+        if not self.check.refuses(self.datalayer, case, offer, record):
             return Status.FAILURE
         self.logger.debug(
             "%s: offer '%s' in case '%s' is declined: %s",
@@ -403,11 +274,8 @@ class OfferIsAdmissibleNode(
 
 
 __all__ = [
-    "OfferFailsProductCheckNode",
+    "OfferFailsCheckNode",
     "OfferIsAdmissibleNode",
     "OfferIsNotAnsweredNode",
     "OfferIsNotARepeatNode",
-    "OfferedItemIsNotHeldNode",
-    "OfferedRecordIsListedNode",
-    "OfferedUpdateChangesNothingNode",
 ]
