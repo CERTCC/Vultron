@@ -56,8 +56,9 @@ def _read_offer(datalayer: DataLayer, offer_id: str) -> as_Offer | None:
     reads any activity this actor holds: a received one parsed from the body
     its archive record keeps, under a key the receiver derives from the
     sender's id (CLP-10-036, ADR-0149), since a receiver holds no received
-    activity under the sender's id (DL-06-006); otherwise the row under
-    *offer_id*, where an Offer the actor authored is stored.  *offer_id* may
+    activity under the sender's id (DL-06-006); an Offer the actor authored
+    is parsed from the body its outbox sealed, or else read from the row
+    under *offer_id*.  *offer_id* may
     be a bare UUID, which names its ``urn:uuid:`` id: the store keys only on
     full ids (OID-02-004), so this helper maps it.
 

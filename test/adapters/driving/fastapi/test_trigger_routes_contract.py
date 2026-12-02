@@ -140,6 +140,24 @@ _BODIES: dict[str, dict[str, Any]] = {
     "add-object-to-case": {"case_id": _CASE, "object_id": "urn:uuid:obj"},
     "create-case": {"name": "Case", "content": "Content"},
     "add-report-to-case": {"case_id": _CASE, "report_id": "urn:uuid:report"},
+    "offer-vulnerability-item-to-case": {"case_id": _CASE, "name": "Item"},
+    "offer-case-reference-to-case": {
+        "case_id": _CASE,
+        "url": {"href": "https://example.org/advisories/a1"},
+    },
+    "offer-vulnerability-item-update": {
+        "case_id": _CASE,
+        "item_id": "urn:uuid:item",
+        "name": "Item",
+    },
+    "accept-case-content-offer": {
+        "case_id": _CASE,
+        "offer_id": "urn:uuid:offer",
+    },
+    "reject-case-content-offer": {
+        "case_id": _CASE,
+        "offer_id": "urn:uuid:offer",
+    },
     "propose-embargo": {"case_id": _CASE, "end_time": _FUTURE},
     "accept-embargo": {"case_id": _CASE},
     "reject-embargo": {"case_id": _CASE},

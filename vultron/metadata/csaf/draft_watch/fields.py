@@ -42,9 +42,9 @@ READ_FIELDS: tuple[ReadField, ...] = (
     ReadField("document.notes[].category", ("CSAF-03-007", "CSAF-04-010")),
     ReadField("document.notes[].text", ("CSAF-03-007", "CSAF-04-010")),
     ReadField("document.references[]", ("CSAF-03-009",)),
-    ReadField("document.distribution.tlp.label", ("CSAF-04-004",)),
-    ReadField("document.acknowledgments[]", ("CSAF-04-004",)),
-    ReadField("document.involvement.entities[].name", ("CSAF-04-004",)),
+    ReadField("document.distribution.tlp.label", ("CSAF-04-011",)),
+    ReadField("document.acknowledgments[]", ("CSAF-04-011",)),
+    ReadField("document.involvement.entities[].name", ("CSAF-04-011",)),
     ReadField(
         "vulnerabilities[].disclosure_date",
         (

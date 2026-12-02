@@ -634,17 +634,18 @@ groups:
     statement: Wire-branch types MUST register in `VOCABULARY`.
     rationale: >-
       The `VOCABULARY` registry is the wire layer's type-dispatch table; omitting a wire type
-      prevents correct AS2 vocabulary lookup and object reconstruction.
+      prevents correct AS2 vocabulary lookup and object parsing.
   - id: ARCH-12-009
     priority: MUST
     kind: project
     verification_debt: '#2575'
     statement: >-
       `CoreObject` subclasses MUST register in `CORE_VOCABULARY` as the DataLayer primary
-      reconstruction path.
+      rehydration path.
     rationale: >-
       `CORE_VOCABULARY` is used by `_from_row()` in `SqliteDataLayer`; every entry must be a
-      `CoreObject` subclass to guarantee correct domain-object reconstruction from stored rows.
+      `CoreObject` subclass to guarantee correct domain-object rehydration from stored
+      rows.
   - id: ARCH-12-010
     priority: MUST
     kind: project
@@ -681,9 +682,9 @@ groups:
       Wire-branch types MUST NOT register in either core registry (`CORE_VOCABULARY` or
       `CORE_TYPE_MAP`).
     rationale: >-
-      Contaminating either core registry with wire types would allow wire-shaped objects to be
-      reconstructed via `find_in_vocabulary()`, bypassing the `CORE_VOCABULARY` primary path and
-      contradicting ARCH-12-014.
+      Contaminating either core registry with wire types would allow wire-shaped objects
+      to be rehydrated via `find_in_vocabulary()`, bypassing the `CORE_VOCABULARY`
+      primary path and contradicting ARCH-12-014.
   - id: ARCH-12-006
     priority: MUST
     kind: project

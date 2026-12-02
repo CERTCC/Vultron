@@ -54,7 +54,6 @@ A type with a "Subtype of" entry refines that ActivityStreams type: it is transm
 | `activeParticipants` | set of iri | The ids of the participants a case finds active |
 | `actorParticipantIndex` | index of iri | A map from the id of each actor in a case to the id of its CaseParticipant |
 | `attacksObserved` | plain | Whether a case proposer states that attacks are observed |
-| `caseEngagement` | plain | Whether a participant reports itself engaged in a case |
 | `caseInputs` | plain | The starting content a case proposer states for the case it proposes; present, it speaks for every input |
 | `caseParticipants` | set of iri | The participants of a case, each a CaseParticipant or its id |
 | `caseReferences` | set of iri | The external references of a case, each a CaseReference or its id |
@@ -120,7 +119,9 @@ A type with a "Subtype of" entry refines that ActivityStreams type: it is transm
 | `term` | plain | The cluster term in which the CASE_MANAGER committed a case ledger entry; absent on a single-node deployment |
 | `termination` | plain | How a terminated embargo ended: its cause, END_TIME_REACHED included, the act that caused it when known, and a reason |
 | `terminationCause` | plain | Why an embargo ended, on the Remove that terminates it: an object whose kind is END_TIME_REACHED, THREAT_SIGNAL, FIX_READY, FIX_DEPLOYED or OTHER |
-| `trackingId` | plain | A participant's own tracking identifier for a case, such as its internal ticket number |
+| `tracker` | plain | The name of the participant's own system that a tracking ID comes from, as free text |
+| `trackingIds` | set | A participant's own tracking IDs for a case, such as its internal ticket numbers, each an object with a value and an optional tracker |
+| `value` | plain | The ID a participant's own system gives a case, such as a ticket number, as opaque text |
 | `vendors` | set of iri | The ids of the vendors whose readiness to fix made the quorum that ended an embargo |
 | `vfState` | plain | A vendor participant's vendor-awareness and fix-readiness (V, F) dimensions of the Case State (CS), as one state name |
 | `vulNotes` | list | The text notes about a vulnerability, each an object in the note shape of CSAF 2.1, in the order the author gave them |

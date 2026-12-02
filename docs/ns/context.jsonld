@@ -31,7 +31,6 @@
         "@container": "@index"
       },
       "attacksObserved": "vultron:attacksObserved",
-      "caseEngagement": "vultron:caseEngagement",
       "caseInputs": "vultron:caseInputs",
       "caseParticipants": {
         "@id": "vultron:caseParticipants",
@@ -197,7 +196,12 @@
       "term": "vultron:term",
       "termination": "vultron:termination",
       "terminationCause": "vultron:terminationCause",
-      "trackingId": "vultron:trackingId",
+      "tracker": "vultron:tracker",
+      "trackingIds": {
+        "@id": "vultron:trackingIds",
+        "@container": "@set"
+      },
+      "value": "vultron:value",
       "vendors": {
         "@id": "vultron:vendors",
         "@type": "@id",

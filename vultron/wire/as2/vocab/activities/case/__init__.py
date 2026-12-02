@@ -23,6 +23,7 @@ class registers its vocabulary entry.
 
 from vultron.wire.as2.vocab.activities.case import (
     content,
+    content_offer,
     invite,
     ownership,
     rm,

@@ -38,11 +38,11 @@ from vultron.core.behaviors.embargo.nodes import (
     IsRejectEmbargoProposalEventNode,
 )
 from vultron.core.behaviors.sync.nodes import (
+    ApplyAddCaseParticipantToCaseFromLedgerNode,
     ApplyCaseParticipantRoleGrantFromLedgerNode,
     ApplyCaseParticipantUpdateFromLedgerNode,
     ApplyCaseReferenceFromLedgerNode,
     ApplyCaseStatusFromLedgerNode,
-    ApplyCreateCaseParticipantFromLedgerNode,
     ApplyInviteAcceptFromLedgerNode,
     ApplyInviteRejectFromLedgerNode,
     ApplyNoteFromLedgerNode,
@@ -53,13 +53,14 @@ from vultron.core.behaviors.sync.nodes import (
     ApplyRemoveCaseParticipantFromLedgerNode,
     ApplyRemoveNoteFromLedgerNode,
     ApplyVulnerabilityItemFromLedgerNode,
+    ApplyVulnerabilityItemUpdateFromLedgerNode,
     IsAcceptCaseParticipantRoleEventNode,
     IsAcceptEmbargoInviteEventNode,
+    IsAddCaseParticipantToCaseEventNode,
     IsAddCaseReferenceEventNode,
     IsAddCaseStatusEventNode,
     IsAddNoteEventNode,
     IsAddVulnerabilityItemEventNode,
-    IsCreateCaseParticipantEventNode,
     IsCreateEmbargoEventNode,
     IsEmbargoAbandonmentEventNode,
     IsEmbargoInviteRelayEventNode,
@@ -76,6 +77,7 @@ from vultron.core.behaviors.sync.nodes import (
     IsSubmitReportEventNode,
     IsUndoEmbargoInviteEventNode,
     IsUpdateCaseParticipantEventNode,
+    IsUpdateVulnerabilityItemEventNode,
     IsWithdrawFromEmbargoEventNode,
 )
 from vultron.core.behaviors.sync.nodes.embargo_copy_effect import (
@@ -276,6 +278,12 @@ def create_log_entry_event_effects() -> py_trees.composites.Sequence:
                 IsAddCaseReferenceEventNode,
                 ApplyCaseReferenceFromLedgerNode,
             ),
+            # An admitted item update, the revised item in full (CM-34-005).
+            _event_effect_slot(
+                "UpdateVulnerabilityItem",
+                IsUpdateVulnerabilityItemEventNode,
+                ApplyVulnerabilityItemUpdateFromLedgerNode,
+            ),
             # Unreachable from this implementation's CASE_MANAGER, which
             # commits no remove_note_from_case entry: removing ledgered
             # content has no defined meaning yet (CM-30-003, #6430).  Kept so
@@ -285,13 +293,13 @@ def create_log_entry_event_effects() -> py_trees.composites.Sequence:
                 IsRemoveNoteEventNode,
                 ApplyRemoveNoteFromLedgerNode,
             ),
-            # The ledger holds the wire messages exchanged (ADR-0114): creating
+            # The ledger holds the wire messages exchanged (ADR-0114): adding
             # the record is the CASE_MANAGER's own act and has its own entry; the
             # invitee's Accept and Reject are the entries for their own effects.
             _event_effect_slot(
-                "CreateCaseParticipant",
-                IsCreateCaseParticipantEventNode,
-                ApplyCreateCaseParticipantFromLedgerNode,
+                "AddCaseParticipantToCase",
+                IsAddCaseParticipantToCaseEventNode,
+                ApplyAddCaseParticipantToCaseFromLedgerNode,
             ),
             _event_effect_slot(
                 "InviteAccept",

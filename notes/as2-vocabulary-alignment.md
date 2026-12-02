@@ -317,9 +317,8 @@ the manager path alone and read the actor from `/participant_actor_id`. The one
 `announce_admitted_act_activity` and the received `ANNOUNCE_ADMITTED_ACT`
 (VAM-06-008), which a replica records and applies nothing from; the ADR-0203 end of
 an embargo (#6483) reuses it by overriding its recipients and, for an act it did
-not receive, `_admitted_act_id`. `Add(CaseParticipant)` is unrecognized until the
-CASE_MANAGER's seating entry takes it (§ "The CASE_MANAGER Adds a New Participant
-Record to the Case").
+not receive, `_admitted_act_id`. `Add(CaseParticipant)` is the CASE_MANAGER's
+seating entry (§ "The CASE_MANAGER Adds a New Participant Record to the Case").
 
 ---
 
@@ -483,16 +482,16 @@ Issues: #6626, #6466, #6464, #6697. Record: ADR-0199 revision 3.
 The three flows that need an answer:
 
 - **Ownership transfer.** The Owner sends its own `Offer(VulnerabilityCase)`,
-  `target` = the transferee, to the CASE_MANAGER. It replaces the nested
-  `Offer(Offer(VulnerabilityCase))`. The CASE_MANAGER refuses it under ADR-0148's
-  rules (Owner only, one open Offer per case, the transferee an active participant
-  other than the CASE_MANAGER and the Owner; CM-21-014, CM-21-019, CM-21-021), or
-  ledgers it and makes its own Offer to the transferee under an id derived from the
-  Owner's, as it does today (CM-21-028, CM-21-029). The CASE_MANAGER's Offer is the
-  one that is answered, closed and expired. The Owner withdraws with `Undo` of its
-  own Offer, which the CASE_MANAGER resolves to the Offer it made (CM-21-037).
-  CM-21-044 (refuse every received `Offer(VulnerabilityCase)`) inverts: the Owner's
-  flat Offer is now the proposal.
+  `target` = the transferee, to the CASE_MANAGER. The CASE_MANAGER refuses it under
+  ADR-0148's rules (Owner only, one open Offer per case, the transferee an active
+  participant other than the CASE_MANAGER and the Owner; CM-21-014, CM-21-019,
+  CM-21-021), or ledgers it and makes its own Offer to the transferee under an id
+  derived from the Owner's (CM-21-028, CM-21-029). The two Offers share one shape,
+  so the receiver's path tells them apart, and at the CASE_MANAGER every received
+  `Offer(VulnerabilityCase)` is an Owner's proposal (CM-21-044). The CASE_MANAGER's
+  Offer is the one that is answered, closed and expired. The Owner withdraws with
+  `Undo` of its own Offer, which the CASE_MANAGER resolves to the Offer it made
+  (CM-21-037).
 - **Case invitation, direct.** The Owner sends its own `Invite(<case preview>)`,
   `target` = the invitee, carrying the roles, to the CASE_MANAGER. It replaces the
   recommend-actor `Offer(Actor)[target=VulnerabilityCase]` the direct trigger sends
@@ -522,8 +521,9 @@ relaying the Owner's Offer because the delivered `actor` would not be its sender
 the CASE_MANAGER would keep its record under the Owner's id; the CASE_MANAGER's own
 Offer answers both.
 
-**Today.** `Offer(Offer(VulnerabilityCase))` and `notes/ownership-transfer.md`; the
-direct invite is built (#6697): the trigger in
+**Today.** The ownership transfer is `ownership_transfer_tree/proposal.py`, one
+received tree for both Offers (`notes/ownership-transfer.md`); the direct invite is
+built (#6697): the trigger in
 `vultron/core/use_cases/triggers/actor/recommendation.py` sends the Owner's Invite,
 the CASE_MANAGER's tree is `invite_actor_to_case_received_tree.py` with its nodes in
 `vultron/core/behaviors/case/nodes/owner_invite.py` (CM-17-018, CM-17-026), and the
@@ -759,18 +759,24 @@ Issue: #6250.
 
 A `VulnerabilityItem` is case content, not one participant's own object, so a
 participant changes it by offering the `Update` to the CASE_MANAGER
-(`Offer(Update(VulnerabilityItem))[target=case]`, CM-34-002 and ADR-0187 as
-proposed in PR #6262), the pattern of § "Approvals Are Offers of the Act".
+(`Offer(Update(VulnerabilityItem))[target=case]`, CM-34-002, ADR-0187), the pattern
+of § "Approvals Are Offers of the Act".
 
-**`Update` is partial.** ADR-0187, proposed in PR #6262, makes an `Update` replace
-the fields it carries and leave the rest. Every `Update` in this note follows that
-meaning, including the merge freeze and the embargo end. AS2 itself leaves
-`Update`'s scope open (ActivityPub makes client-to-server `Update` partial and
-server-to-server a full replacement), so the meaning is Vultron's rule, not AS2's.
+**`Update` is partial.** ADR-0187 makes an `Update` replace the fields it carries
+and leave the rest, merging a list rather than replacing it (CM-34-007, CM-34-011).
+Every `Update` in this note follows that meaning, including the merge freeze and the
+embargo end. AS2 itself leaves `Update`'s scope open (ActivityPub makes
+client-to-server `Update` partial and server-to-server a full replacement), so the
+meaning is Vultron's rule, not AS2's.
 
-**Today.** `Update` is sent only by the CASE_MANAGER (case owner, participant records,
-consent rows) and nothing receives it. `REMOVE_NOTE_FROM_CASE` has a received use case
-but no factory or trigger, and every receiver refuses it (CM-30-003, #6430).
+**Today.** A bare `Update` is sent only by the CASE_MANAGER, as a ledger entry
+(case owner, participant records, consent rows, revised vulnerability items), and no
+received use case handles it: replicas apply it from the ledger. A participant's
+`Update` travels only inside its `Offer(Update(VulnerabilityItem))`, which the
+CASE_MANAGER receives (CM-34-002). An author's own `Update` (#6250) attaches its use
+case to the semantic the CASE_MANAGER's entry already has, so one `Update` of an
+object has one received path. `REMOVE_NOTE_FROM_CASE` has a received use case but no
+factory or trigger, and every receiver refuses it (CM-30-003, #6430).
 
 **Open for planning.** A revised report is an authored statement others may have
 relied on; decide whether a report revision is an `Update` or a new report. Signing:
@@ -859,25 +865,13 @@ received one is refused as unrecognized (VAM-01-017).
 **AS2 basis.** CORE App. B: the AS1 "post" verb maps to `Create` without a target and
 to `Add` with one.
 
-**Today.** `create_participant_activity` builds `Create(CaseParticipant)` with
-`target=case_target_ref(target)` (`vultron/wire/as2/factories/case_participant.py`);
-`ApplyCreateCaseParticipantFromLedgerNode` seats the record from the entry's `context`.
-
-**Touches.** The factory and wire class, `record_case_participant_created`, the
-`create_participant` example, the semantic registry and canonical signatures, the
-replica's apply node, `docs/reference/messages/case_management.md` and its
-`_occasions` fragments, the docs pages
-that name the `create_case_participant` entry
-(`docs/topics/case_lifecycle/case_initialization.md`,
-`docs/reference/messages/ledger_replication.md`,
-`docs/reference/rv-demo-protocol.md`, the `rv`, `rcv`, `rcv-reject` and `rvv`
-scenario pages and `docs/topics/scenarios/_engagement_status_entry.md`),
-`notes/demo-ci-scenario-coverage.md`, the demo ledger recordings, and the
-strict-xfail probes that hold the amended specs
-(`test/architecture/test_participant_seating_add_planned.py` and
-`test_the_stub_invite_adds_the_participant_record_to_the_case` in
-`test/core/use_cases/received/test_stub_invite_replay.py`). The Case Owner's
-`Add(CaseParticipant)` request is retired (#6465), so the name is free.
+**Today.** Built (#6295). `add_participant_to_case_activity`
+(`vultron/wire/as2/factories/case_participant.py`) is the one factory; it refuses a
+`context` naming another case than `target`. `record_case_participant_added` seals it
+for both seating paths (stub Invite, case creation). The replica's
+`ApplyAddCaseParticipantToCaseFromLedgerNode` reads the case from the entry's `target`
+and fails an entry whose `target` names no case or another case. The entry names no
+`inReplyTo` yet: like every other commit-caused act, it gets one in #6726 (ADR-0204).
 
 ---
 

@@ -5,15 +5,16 @@ kind: guidance
 description: >
   Rules for changing how this codebase reads a CSAF 2.1 document attached to a
   VulnerabilityReport: the two-stage parse and what stage 2 may read, scoping the
-  sender keys a proposal seeds, regenerating the models from the pinned schemas,
-  and keeping the draft watch's read fields current. The protocol rules are
-  CSAF-01 to CSAF-05 and ADR-0184.
+  sender keys a proposal seeds, keeping no stored claims record, regenerating the
+  models from the pinned schemas, and keeping the draft watch's read fields
+  current. The protocol rules are CSAF-01 to CSAF-05 and ADR-0184.
 related_specs:
   - specs/csaf-report-content.yaml
   - specs/embargo-policy.yaml
   - specs/message-validation.yaml
   - specs/case-management.yaml
   - specs/case-proposal.yaml
+  - specs/vocabulary-model.yaml
 related_notes:
   - notes/csaf-case-inputs-on-proposal.md
   - notes/bt-pitfalls.md
@@ -41,6 +42,25 @@ to the one execution (`managed_keys`). An output port outlives its run, so an
 unscoped key carries into the next proposal: one that stated no terms took the
 previous report's embargo (BT-09).
 
+## Keep No Claims Record; Read the Report Again
+
+- **Store nothing about a document apart from the report.** The report stays as
+  received (VM-08-002), so a reader that needs its claims, their outcomes or a
+  signal reads the attachment again with the wire reader, `claims_signals` and
+  `used_claims` (CSAF-04-014, CSAF-04-015). A stored copy had no reader and two
+  writers that had to agree (#6821).
+- **Log, don't record.** Receipt logs the verdict, each value read and each
+  signal at INFO (CSAF-04-011). Whichever side turns the document into case
+  inputs logs each applied and overridden value at INFO: the receiver's
+  conversion for `caseInputs`, else case creation, since a CASE_MANAGER given
+  `caseInputs` reads no document (CSAF-04-012, CP-01-028).
+- **Measure a later signal at the reader's act instant.** Pass the reading act's
+  instant as `reference_time`, never a stored receipt time: a disclosure date can
+  pass between receipt and the decision (CSAF-04-013, ADR-0176).
+- **Build no reader before its caller.** The first validator view or case-split
+  decision composes the functions above; a recompute helper with no caller
+  drifts (#6821).
+
 ## Two-stage parse
 
 1. **Stage 1, the full model.** Validate the attachment's JSON against the
@@ -48,7 +68,7 @@ previous report's embargo (BT-09).
    each error path (CSAF-04-001, CSAF-04-002).
 2. **Stage 2, the claims model.** A hand-written model of only the fields
    CSAF-03 reads, plus the display-only TLP label, acknowledgments and involved
-   parties (CSAF-04-004). One field reader serves both cases: it reads the
+   parties (CSAF-04-011). One field reader serves both cases: it reads the
    stage-1 object's `exclude_unset` dump when stage 1 passes, and the raw JSON
    when it fails, skipping what cannot be read (CSAF-04-003).
 

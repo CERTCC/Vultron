@@ -21,10 +21,9 @@ them (PAD-18-012, ADR-0209):
 
 No gate reports `full`, and none runs the full suite, whatever paths the
 diff touches (PAD-18-003). Shared test infrastructure — `conftest.py`, test
-fixtures, factories, helpers or data files outside `test/architecture/` and
-`test/metadata/`, `pyproject.toml`, `uv.lock`, and `vultron/__init__.py` —
-is named on stderr as a path no targeted set bounds, and the gate is still
-the set it could select plus the always-selected directories (PAD-18-012).
+fixtures, factories, helpers or data files, `pyproject.toml`, `uv.lock`, and
+`vultron/__init__.py` — is named on stderr as a path no targeted set bounds,
+and the gate is still the set it could select (PAD-18-012).
 CI's required full run covers the reach beyond it.
 
 The docker-driven scripts under `integration_tests/` are not pytest tests; CI
@@ -453,7 +452,7 @@ selected integration test runs (PAD-18-011); no gate selects the whole suite.
 | Field | Meaning |
 |---|---|
 | `full` | Full-suite local runs this PR has cost. Always `0`: no gate can make one (PAD-18-003, PAD-18-008, PAD-18-015). The field stays because merged comments and velocity reporting parse it (PAD-18-016) |
-| `targeted` | Targeted-set gate runs this PR has cost, including `create-pr`'s first-push run **only when it ran** (PAD-18-016) |
+| `targeted` | Targeted-set gate runs this PR has cost, including `create-pr`'s first-push run **only when it ran**; a no-test `echo` gate is not a run (PAD-18-016) |
 
 Derivation, so the count is cumulative across every execute run on the PR:
 

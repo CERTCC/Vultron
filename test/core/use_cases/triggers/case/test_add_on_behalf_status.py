@@ -121,8 +121,12 @@ def _add_participant(
     roles: list[CVDRole],
     rm: RM,
     vf: CS_vf | None = None,
+    **status_fields: object,
 ) -> as_CaseParticipant:
-    """Attach an existing participant at ``rm`` (and ``vf``, for a vendor)."""
+    """Attach an existing participant at ``rm`` (and ``vf``, for a vendor).
+
+    *status_fields* are passed to its status as given.
+    """
     participant = make(
         as_CaseParticipant,
         attributed_to=actor_id,
@@ -135,6 +139,7 @@ def _add_participant(
                 context=case.id_,
                 rm=RmDimension(state=rm),
                 vf=VfDimension(state=vf) if vf is not None else None,
+                **status_fields,
             )
         ],
     )
@@ -271,6 +276,28 @@ class TestAddOnBehalfStatusVtoV:
             before.roster,
             before.participants,
         )
+
+    @pytest.mark.spec("CM-35-004")
+    def test_keeps_the_vendor_s_tracking_ids(self):
+        """An on-behalf status supplies no tracking IDs, so it keeps the
+        set the vendor's own status holds."""
+        tracking_ids = [{"value": "SEC-1234", "tracker": "PSIRT"}]
+        _add_participant(
+            self.dl,
+            self.case,
+            self.vendor_actor.id_,
+            [CVDRole.VENDOR],
+            RM.RECEIVED,
+            CS_vf.vf,
+            tracking_ids=tracking_ids,
+        )
+
+        result = _run(self.dl, self._request())
+
+        status = _queued_status(self.dl, result.status_id)
+        assert [
+            e.model_dump(exclude_none=True) for e in status.tracking_ids
+        ] == tracking_ids
 
     def test_queues_outbox_activity_addressed_to_case_manager(self):
         _add_participant(

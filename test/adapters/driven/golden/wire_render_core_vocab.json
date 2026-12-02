@@ -68,7 +68,6 @@
     "joined": true,
     "participantStatuses": [
       {
-        "caseEngagement": true,
         "context": "urn:test:caseparticipant:golden",
         "cvdRole": [
           "OBSERVER"
@@ -77,6 +76,7 @@
         "name": "START",
         "published": "2026-01-02T03:04:05.000000+00:00",
         "rmState": "START",
+        "trackingIds": [],
         "type": "ParticipantStatus",
         "updated": "2026-01-02T03:04:05.000000+00:00"
       }
@@ -207,7 +207,6 @@
       "https://www.w3.org/ns/activitystreams",
       "https://certcc.github.io/Vultron/ns/context.jsonld"
     ],
-    "caseEngagement": true,
     "context": "urn:test:context:1",
     "cvdRole": [
       "OBSERVER"
@@ -216,6 +215,7 @@
     "name": "START",
     "published": "2026-01-02T03:04:05.000000+00:00",
     "rmState": "START",
+    "trackingIds": [],
     "type": "ParticipantStatus",
     "updated": "2026-01-02T03:04:05.000000+00:00"
   },

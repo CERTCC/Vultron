@@ -25,9 +25,11 @@ from typing import Any
 
 from vultron.wire.as2.errors import VultronParseError
 from vultron.wire.as2.factories._construct import build_activity
+from vultron.wire.as2.factories._held import as_answered
 from vultron.wire.as2.factories._inline import require_inline
 from vultron.wire.as2.parser import parse_activity
 from vultron.wire.as2.vocab.activities.fault import _RefusalNoticeActivity
+from vultron.wire.as2.vocab.base.objects.activities.base import as_Activity
 from vultron.wire.as2.vocab.base.objects.activities.transitive import (
     as_Create,
 )
@@ -90,8 +92,8 @@ def refusal_notice_activity(
 
     Args:
         refused: The refused activity's received body, as the receiver
-            archived it.  It is parsed, and embedded verbatim
-            (``as_Activity.inlined_as_received``).
+            archived it.  It is parsed, and embedded verbatim, its
+            author's proof included (:func:`as_answered`, SIG-01-004).
         reason: Why the precondition guard refused it.
         **kwargs: Optional AS2 fields forwarded to the constructor
             (e.g. ``actor``, ``to``, ``id_``, ``context``), and
@@ -111,7 +113,7 @@ def refusal_notice_activity(
         activity = parse_activity(refused)
         return {
             # Embedded as the asserter sent it, every key included (DL-06-004).
-            "object_": activity.inlined_as_received(),
+            "object_": as_answered(as_Activity, activity),
             "in_reply_to": activity.id_,
             "summary": reason,
             **kwargs,

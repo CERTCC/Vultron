@@ -99,6 +99,28 @@ REFUSAL_UNREACHABLE: dict[MessageSemantics, str] = {
         " which is SKIPPED with no effects, or on an unknown case, which a"
         " door refuses first"
     ),
+    MessageSemantics.OFFER_VULNERABILITY_ITEM_TO_CASE: (
+        "its two guards (OfferIsNotAnsweredNode, OfferIsNotARepeatNode) fail"
+        " only on a repeat, which is SKIPPED with no effects, or on an"
+        " unknown case, which a door refuses first; a sender that may not"
+        " offer is refused by the sender guard, which sends no notice"
+        " (CM-34-009)"
+    ),
+    MessageSemantics.OFFER_CASE_REFERENCE_TO_CASE: (
+        "its two guards (OfferIsNotAnsweredNode, OfferIsNotARepeatNode) fail"
+        " only on a repeat, which is SKIPPED with no effects, or on an"
+        " unknown case, which a door refuses first; a sender that may not"
+        " offer is refused by the sender guard, which sends no notice"
+        " (CM-34-009)"
+    ),
+    MessageSemantics.OFFER_VULNERABILITY_ITEM_UPDATE: (
+        "its one guard (OfferIsNotAnsweredNode) fails only on an answered"
+        " offer, which is SKIPPED with no effects, or on an unknown case,"
+        " which a door refuses first; a sender that may not offer is refused"
+        " by the sender guard, which sends no notice (CM-34-009), and an"
+        " update the case cannot take is declined with a Reject, an applied"
+        " effect, not refused (CM-34-008)"
+    ),
     MessageSemantics.CLOSE_REPORT: (
         "the tree declares the no-case path alone, so the CASE_MANAGER, the"
         " only receiver that runs refusal effects, is refused at the path"
@@ -169,6 +191,7 @@ _MODULES = (
     "report",
     "case",
     "actor",
+    "content_offer",
     "ownership",
     "invite",
     "embargo",

@@ -95,6 +95,19 @@ from vultron.wire.as2.vocab.examples.case_proposal import (
     create_case_proposal,
     reject_case_proposal,
 )
+from vultron.wire.as2.vocab.examples.content_offer import *  # noqa: F403  # CS-03-001
+from vultron.wire.as2.vocab.examples.content_offer import (
+    accept_case_reference_offer,
+    accept_vulnerability_item_offer,
+    accept_vulnerability_item_update_offer,
+    offer_case_reference_to_case,
+    offer_vulnerability_item_to_case,
+    offer_vulnerability_item_update,
+    reject_case_reference_offer,
+    reject_vulnerability_item_offer,
+    reject_vulnerability_item_update_offer,
+    update_vulnerability_item,
+)
 from vultron.wire.as2.vocab.examples.embargo import *  # noqa: F403  # CS-03-001
 from vultron.wire.as2.vocab.examples.embargo import (
     abandon_embargo_proposal,
@@ -134,11 +147,11 @@ from vultron.wire.as2.vocab.examples.participant import *  # noqa: F403  # CS-03
 from vultron.wire.as2.vocab.examples.participant import (  # noqa: F401
     accept_full_case_invite,
     accept_invite_to_case,
+    add_participant_to_case,
     announce_participant_reinstatement,
     announce_participant_removal,
     case_participant,
     coordinator_participant,
-    create_participant,
     finder_participant,
     invite_to_case,
     invite_to_full_case,
@@ -218,6 +231,17 @@ EXAMPLES: tuple[tuple[Callable[[], BaseModel], str | None], ...] = (
     (update_case, None),
     (add_vulnerability_item_to_case, None),
     (add_case_reference_to_case, None),
+    # participants' offers of case content (CM-34)
+    (offer_vulnerability_item_to_case, None),
+    (accept_vulnerability_item_offer, None),
+    (reject_vulnerability_item_offer, None),
+    (offer_case_reference_to_case, None),
+    (accept_case_reference_offer, None),
+    (reject_case_reference_offer, None),
+    (offer_vulnerability_item_update, None),
+    (accept_vulnerability_item_update_offer, None),
+    (reject_vulnerability_item_update_offer, None),
+    (update_vulnerability_item, None),
     (add_note_to_case, None),
     (remove_note_from_case, None),
     # case ownership transfer
@@ -235,7 +259,7 @@ EXAMPLES: tuple[tuple[Callable[[], BaseModel], str | None], ...] = (
     (accept_case_participant_offer, None),
     (reject_case_participant_offer, None),
     # participants and invitations
-    (create_participant, None),
+    (add_participant_to_case, None),
     (update_participant, None),
     (case_participant, None),
     (invite_to_case, None),

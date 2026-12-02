@@ -26,6 +26,7 @@ from vultron.adapters.driving.fastapi.routers import (
     info,
     trigger_actor,
     trigger_case,
+    trigger_content_offer,
     trigger_embargo,
     trigger_report,
 )
@@ -72,5 +73,7 @@ router.include_router(trigger_report.router)
 router.include_router(trigger_actor.router)
 
 router.include_router(trigger_case.router)
+
+router.include_router(trigger_content_offer.router)
 
 router.include_router(trigger_embargo.router)

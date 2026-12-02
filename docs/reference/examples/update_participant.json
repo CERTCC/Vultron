@@ -33,10 +33,10 @@
         "updated": "2026-06-01T19:12:00.000000+00:00",
         "attributedTo": "https://vultron.example/organizations/coordinator",
         "rmState": "START",
-        "caseEngagement": true,
         "cvdRole": [
           "COORDINATOR"
-        ]
+        ],
+        "trackingIds": []
       }
     ],
     "embargoConsents": [],
@@ -53,6 +53,6 @@
     "verificationMethod": "https://vultron.example/case-actors/vendorco-case-actor#main-key",
     "proofPurpose": "assertionMethod",
     "created": "2026-06-01T19:12:00.000000+00:00",
-    "proofValue": "z34HciGz3HDA6k76Smqf3ofJvK8gisC2XSmqgiYL3kxNNmbVmBrPf6SfMMVCmaqKeSeLA9GkdfXuPizKZcfUfTRZP"
+    "proofValue": "z3D1bTCetMr42p1uDVAAo1QzeQbyfiKpqCyCsiwm8nbNuAXpjzg3opdi47aTx9oRYHEheaAopYvzcTrMxoN1DGX35"
   }
 }

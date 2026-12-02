@@ -13,27 +13,21 @@
 #  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 
-"""A participant status carries its tracking IDs as a set (CM-35, #6748).
-
-Every test here is held by a strict ``xfail`` until #6762 builds the
-``ParticipantTrackingId`` type and the ``tracking_ids`` field.  Each asserts
-the behavior CM-35 asks for, so it starts passing, and so fails the strict
-mark, once the feature lands; #6762 removes the marks.
-"""
+"""A participant status carries its tracking IDs as a set (CM-35, #6748)."""
 
 import pytest
 from pydantic import ValidationError
 
 from test.support.objects import make
-from vultron.core.models.participant_status import ParticipantStatus
+from vultron.core.models.participant_status import (
+    ParticipantStatus,
+    ParticipantTrackingId,
+    carried_tracking_ids,
+)
 from vultron.core.models.vulnerability_item import VulnerabilityItemId
 
 CASE_ID = "https://example.org/cases/tracking-ids"
 ACTOR_ID = "https://example.org/actors/vendor"
-
-TRACKING_IDS_PENDING = (
-    "CM-35: participant tracking IDs are not built yet. Tracked by #6762."
-)
 
 
 def _status(**fields: object) -> ParticipantStatus:
@@ -42,7 +36,6 @@ def _status(**fields: object) -> ParticipantStatus:
     )
 
 
-@pytest.mark.xfail(strict=True, reason=TRACKING_IDS_PENDING)
 @pytest.mark.spec("CM-35-001")
 def test_a_status_carries_a_list_of_value_and_optional_tracker_entries():
     status = _status(
@@ -58,21 +51,19 @@ def test_a_status_carries_a_list_of_value_and_optional_tracker_entries():
         {"value": "SEC-1234", "tracker": "PSIRT Jira"},
         {"value": "48812"},
     ]
-    assert _status().tracking_ids == []  # type: ignore[attr-defined]
+    assert _status().tracking_ids == []
 
 
-@pytest.mark.xfail(strict=True, reason=TRACKING_IDS_PENDING)
 @pytest.mark.spec("CM-35-002")
 def test_a_tracking_id_value_and_tracker_are_kept_as_sent():
     status = _status(
         tracking_ids=[{"value": "  odd/#value::7  ", "tracker": "Any Name 9"}]
     )
 
-    (entry,) = status.tracking_ids  # type: ignore[attr-defined]
+    (entry,) = status.tracking_ids
     assert (entry.value, entry.tracker) == ("  odd/#value::7  ", "Any Name 9")
 
 
-@pytest.mark.xfail(strict=True, reason=TRACKING_IDS_PENDING)
 @pytest.mark.spec("CM-35-003")
 def test_a_status_with_two_entries_sharing_a_value_is_refused():
     # Two distinct values are a valid set, so the refusal below is about the
@@ -92,7 +83,6 @@ def test_a_status_with_two_entries_sharing_a_value_is_refused():
         )
 
 
-@pytest.mark.xfail(strict=True, reason=TRACKING_IDS_PENDING)
 @pytest.mark.spec("CM-35-006")
 def test_a_status_keeps_its_tracking_ids_through_the_wire_form():
     status = _status(tracking_ids=[{"value": "SEC-1234", "tracker": "PSIRT"}])
@@ -101,14 +91,11 @@ def test_a_status_keeps_its_tracking_ids_through_the_wire_form():
         status.model_dump(by_alias=True, mode="json")
     )
 
-    assert received.tracking_ids == status.tracking_ids  # type: ignore[attr-defined]
+    assert received.tracking_ids == status.tracking_ids
 
 
-@pytest.mark.xfail(strict=True, reason=TRACKING_IDS_PENDING)
 @pytest.mark.spec("CM-35-007")
 def test_a_tracking_id_and_a_vulnerability_id_never_parse_as_each_other():
-    from vultron.core.models.participant_status import ParticipantTrackingId  # type: ignore[attr-defined]
-
     tracking = ParticipantTrackingId(value="SEC-1234", tracker="PSIRT")
     vul_id = VulnerabilityItemId(system_name="VINCE", identifier="VU#123456")
 
@@ -127,3 +114,15 @@ def test_a_tracking_id_and_a_vulnerability_id_never_parse_as_each_other():
         ParticipantTrackingId.model_validate(
             {"value": "SEC-1234", "systemName": "VINCE"}
         )
+
+
+@pytest.mark.spec("CM-35-004")
+@pytest.mark.spec("CM-35-005")
+def test_the_one_rule_keeps_or_replaces_the_previous_set():
+    previous = _status(tracking_ids=[{"value": "SEC-1234"}])
+    new = [ParticipantTrackingId(value="48812")]
+
+    assert carried_tracking_ids(previous) == previous.tracking_ids
+    assert carried_tracking_ids(previous, new) == new
+    assert carried_tracking_ids(previous, []) == []
+    assert carried_tracking_ids(None) == []

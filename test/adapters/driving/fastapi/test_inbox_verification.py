@@ -183,7 +183,8 @@ def test_the_managers_native_snapshot_is_checked_by_its_key():
 
     _verify(_ledger_add(signed_body(_note(actor=MANAGER))), fetcher=fetcher)
 
-    assert fetcher.asked == [MANAGER, MANAGER]
+    # One fetch serves both proofs: the delivery's keys are fetched once.
+    assert fetcher.asked == [MANAGER]
 
 
 @pytest.mark.spec("SIG-04-002")

@@ -65,7 +65,7 @@ For each case field the profile names the operations the protocol permits and th
 `CasePreview.for_projection` cuts a preview for a projection by one of the two profiles in `vultron/core/models/case_projection_profile.py`.
 `ProjectionCut.of` in `vultron/core/models/case_projection.py` pairs that preview with the profile, whose name and Traffic Light Protocol (TLP) label the document takes:
 
-| Field | Public profile (`public-v1`, `CLEAR`) | Joined profile (`joined-v1`, `AMBER+STRICT`) |
+| Field | Public profile (`public-v1`, `CLEAR`) | Joined profile (`joined-v2`, `AMBER+STRICT`) |
 |---|---|---|
 | `id_` | The case's identifier | The case's identifier |
 | `name`, `summary`, `published`, `updated`, `vulnerability_items`, `case_references`, `ledger_position` | The case's values | The case's values |
@@ -114,8 +114,7 @@ Stored in `CaseParticipant.participant_statuses`.
 | `vf` | `VfDimension` — Vendor-awareness / Fix-readiness state (vf → Vf → VF); present only for VENDOR participants |
 | `d` | `DDimension` — Fix-deployment state (d → D); present only for DEPLOYER participants |
 | `cvd_role` | The CVD roles this participant held at the time of the snapshot |
-| `case_engagement` | Whether this participant is actively engaged |
-| `tracking_id` | Optional identifier this participant uses for the case in its own tracker |
+| `tracking_ids` | The participant's whole set of its own tracking IDs for the case, such as ticket numbers. Each entry is a `ParticipantTrackingId` with a required `value` and an optional free-text `tracker`, and no two entries share a `value` (CM-35-001, CM-35-003). A status an actor writes itself that names no set keeps the previous one, a list replaces it, and `[]` clears it (CM-35-004, CM-35-005). A received status is recorded exactly as sent, so one that names no set holds none (RSH-09-010). |
 | `case_status` | Optional `CaseStatus` the participant believes the case to be in |
 
 ## Dimension objects

@@ -49,11 +49,6 @@ _NOT_A_SNAPSHOT_EXEMPTIONS: dict[tuple[str, str], str] = {
     ): "validates a profile from the attributes of a model already in hand;"
     " no snapshot is read",
     (
-        "vultron/core/models/report_claims.py",
-        "_derive_id_and_outcomes",
-    ): "validates the record's own claims reading to derive its id; no"
-    " snapshot is read",
-    (
         "vultron/core/models/embargo_event.py",
         "with_subject",
     ): "revalidates this object's own dump with a new subject",

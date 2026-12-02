@@ -845,7 +845,7 @@ groups:
     statement: >-
       A caller that may legitimately receive either branch MUST state that in its call,
       rather than inherit it from the lookup's default. Such a caller is a persistence
-      read path that reconstructs whatever was stored.
+      read path that rehydrates whatever was stored.
     rationale: >-
       A stated need is visible at the call site, so a reviewer can see which callers
       reach the core map and why.

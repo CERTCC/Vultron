@@ -38,10 +38,6 @@ from vultron.core.states.cs import CS_d, CS_pxa, CS_vf
 from vultron.core.states.rm import RM
 from vultron.errors import VultronValidationError
 
-TRACKING_IDS_PENDING = (
-    "CM-35: participant tracking IDs are not built yet. Tracked by #6762."
-)
-
 # ---------------------------------------------------------------------------
 # Test stubs
 # ---------------------------------------------------------------------------
@@ -462,6 +458,95 @@ class TestSvcAddParticipantStatusExecuteUpdatesSenderRecord:
         assert len(to_ids) == 1, (
             f"PCR-08-001: exactly one recipient expected, got {to_ids!r}"
         )
+
+    def _sent_tracking_values(
+        self,
+        tracking_ids: list[dict[str, str]] | None,
+        follows: str | None = None,
+    ) -> list[str]:
+        """The tracking-ID values of the status a trigger run sends."""
+        return [entry.value for entry in self._send(tracking_ids, follows)[1]]
+
+    def _send(
+        self,
+        tracking_ids: list[dict[str, str]] | None,
+        follows: str | None = None,
+    ) -> tuple[str, list]:
+        """Run the trigger; return the sent status's id and tracking IDs."""
+        from vultron.core.models.participant_status import ParticipantStatus
+        from vultron.core.use_cases.triggers.case import (
+            SvcAddParticipantStatusUseCase,
+        )
+        from vultron.core.use_cases.triggers.requests import (
+            AddParticipantStatusTriggerRequest,
+        )
+
+        request = AddParticipantStatusTriggerRequest.model_validate(
+            {
+                "actor_id": self.actor.id_,
+                "case_id": self.case.id_,
+                "rm_state": RM.RECEIVED,
+                "tracking_ids": tracking_ids,
+                "follows_status_id": follows,
+            }
+        )
+        result = run_in_act(
+            SvcAddParticipantStatusUseCase(
+                self.dl,
+                request,
+                trigger_activity=self.trigger_activity,
+                clock=SystemClock(),
+            )
+        )
+        assert result.status_id is not None
+        sent = self.dl.read(result.status_id)
+        assert isinstance(sent, ParticipantStatus)
+        return sent.id_, list(sent.tracking_ids)
+
+    @pytest.mark.spec("CM-35-005")
+    def test_each_requested_tracking_id_list_is_the_whole_set_sent(self):
+        """The request's list is the set the sent status holds, each in turn,
+        and an empty list clears it."""
+        for supplied in (
+            ["ID1"],
+            ["ID1", "ID2", "ID3", "ID4"],
+            ["ID1", "ID3"],
+            [],
+        ):
+            # Each sent status is copied onto the record, as the
+            # CASE_MANAGER's entry would be, so the next run follows it.
+            sent = self._sent_tracking_values(
+                [{"value": value} for value in supplied]
+            )
+            assert sent == supplied
+            _seed_copied_status(
+                self.dl,
+                self.actor_participant.id_,
+                rm=RM.RECEIVED,
+                tracking_ids=[{"value": value} for value in supplied],
+            )
+
+    @pytest.mark.spec("CM-35-004")
+    def test_a_request_without_tracking_ids_sends_the_previous_set(self):
+        """No list in the request keeps the set the record holds."""
+        _seed_copied_status(
+            self.dl,
+            self.actor_participant.id_,
+            rm=RM.RECEIVED,
+            tracking_ids=[{"value": "SEC-1234", "tracker": "PSIRT"}],
+        )
+
+        assert self._sent_tracking_values(None) == ["SEC-1234"]
+
+    @pytest.mark.spec("CM-35-004")
+    def test_a_later_step_keeps_the_set_of_the_step_it_follows(self):
+        """A step sent after another, with no list, keeps the earlier step's
+        set: that step is not on the record yet (RSH-08-003)."""
+        first_id, _ = self._send([{"value": "SEC-1234"}])
+
+        assert self._sent_tracking_values(None, follows=first_id) == [
+            "SEC-1234"
+        ]
 
     @pytest.mark.spec("MSM-08-003")
     @pytest.mark.spec("CSB-15-003")
@@ -1025,9 +1110,8 @@ class TestCreateParticipantStatusNode:
 
         stored = self.dl.read(result_out["status_id"])
         assert isinstance(stored, ParticipantStatus)
-        return [entry.value for entry in stored.tracking_ids]  # type: ignore[attr-defined]
+        return [entry.value for entry in stored.tracking_ids]
 
-    @pytest.mark.xfail(strict=True, reason=TRACKING_IDS_PENDING)
     @pytest.mark.spec("CM-35-004")
     def test_a_status_written_without_tracking_ids_keeps_the_previous_set(
         self,
@@ -1045,7 +1129,6 @@ class TestCreateParticipantStatusNode:
 
         assert self._latest_tracking_values(result_out) == ["SEC-1234"]
 
-    @pytest.mark.xfail(strict=True, reason=TRACKING_IDS_PENDING)
     @pytest.mark.spec("CM-35-005")
     def test_a_supplied_tracking_id_list_replaces_the_set(self):
         """Each supplied list is the whole set, and an empty list clears it."""

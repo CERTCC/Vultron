@@ -72,8 +72,10 @@ a module here that imported ``case.nodes`` would close an import cycle
 from vultron.core.behaviors.sync.nodes.case_content_effect import (
     ApplyCaseReferenceFromLedgerNode,
     ApplyVulnerabilityItemFromLedgerNode,
+    ApplyVulnerabilityItemUpdateFromLedgerNode,
     IsAddCaseReferenceEventNode,
     IsAddVulnerabilityItemEventNode,
+    IsUpdateVulnerabilityItemEventNode,
 )
 from vultron.core.behaviors.sync.nodes.case_status_effect import (
     ApplyCaseStatusFromLedgerNode,
@@ -96,8 +98,8 @@ from vultron.core.behaviors.sync.nodes.embargo_backfill import (
 )
 from vultron.core.behaviors.sync.nodes.event_conditions import (
     IsAcceptEmbargoInviteEventNode,
+    IsAddCaseParticipantToCaseEventNode,
     IsAddNoteEventNode,
-    IsCreateCaseParticipantEventNode,
     IsCreateEmbargoEventNode,
     IsEmbargoAbandonmentEventNode,
     IsEmbargoInviteRelayEventNode,
@@ -149,8 +151,8 @@ from vultron.core.behaviors.sync.nodes.ownership_effects import (
     ApplyOwnershipTransferFromLedgerNode,
 )
 from vultron.core.behaviors.sync.nodes.participant_record_effect import (
+    ApplyAddCaseParticipantToCaseFromLedgerNode,
     ApplyCaseParticipantUpdateFromLedgerNode,
-    ApplyCreateCaseParticipantFromLedgerNode,
     IsUpdateCaseParticipantEventNode,
 )
 from vultron.core.behaviors.sync.nodes.participant_removal_effect import (
@@ -214,9 +216,10 @@ __all__ = [
     "IsParticipantStatusEventNode",
     "IsAddNoteEventNode",
     "IsAddVulnerabilityItemEventNode",
+    "IsUpdateVulnerabilityItemEventNode",
     "IsAddCaseReferenceEventNode",
     "IsRemoveNoteEventNode",
-    "IsCreateCaseParticipantEventNode",
+    "IsAddCaseParticipantToCaseEventNode",
     "IsCreateEmbargoEventNode",
     "IsUpdateCaseParticipantEventNode",
     "IsInviteAcceptEventNode",
@@ -233,10 +236,11 @@ __all__ = [
     # effects
     "ApplyNoteFromLedgerNode",
     "ApplyVulnerabilityItemFromLedgerNode",
+    "ApplyVulnerabilityItemUpdateFromLedgerNode",
     "ApplyCaseReferenceFromLedgerNode",
     "ApplyCaseParticipantRoleGrantFromLedgerNode",
     "ApplyRemoveNoteFromLedgerNode",
-    "ApplyCreateCaseParticipantFromLedgerNode",
+    "ApplyAddCaseParticipantToCaseFromLedgerNode",
     "ApplyCaseParticipantUpdateFromLedgerNode",
     "ApplyInviteAcceptFromLedgerNode",
     "ApplyInviteRejectFromLedgerNode",

@@ -69,10 +69,18 @@ from .case import (
     NotifyFixReadyRequest,
     NotifyPublishedRequest,
     ParticipantMoveRequest,
+    ParticipantStatusBody,
     ReinstateParticipantRequest,
     RemoveParticipantRequest,
     SetStubSummaryRequest,
     SyncLogEntryRequest,
+)
+from .content_offer import (
+    AcceptCaseContentOfferRequest,
+    OfferCaseReferenceToCaseRequest,
+    OfferVulnerabilityItemToCaseRequest,
+    OfferVulnerabilityItemUpdateRequest,
+    RejectCaseContentOfferRequest,
 )
 from .embargo import (
     AcceptEmbargoRequest,
@@ -94,6 +102,11 @@ from .report import (
 )
 
 __all__ = [
+    "AcceptCaseContentOfferRequest",
+    "OfferCaseReferenceToCaseRequest",
+    "OfferVulnerabilityItemToCaseRequest",
+    "OfferVulnerabilityItemUpdateRequest",
+    "RejectCaseContentOfferRequest",
     "AcceptActorRecommendationRequest",
     "AcceptCaseInviteRequest",
     "AcceptCaseOwnershipTransferRequest",
@@ -115,6 +128,7 @@ __all__ = [
     "OfferCaseOwnershipTransferRequest",
     "OfferCaseParticipantRoleRequest",
     "ParticipantMoveRequest",
+    "ParticipantStatusBody",
     "ProposeEmbargoRequest",
     "ProposeEmbargoRevisionRequest",
     "RejectActorRecommendationRequest",

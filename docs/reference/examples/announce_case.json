@@ -39,10 +39,10 @@
             "updated": "2026-06-01T19:12:00.000000+00:00",
             "attributedTo": "https://vultron.example/users/finndervul",
             "rmState": "START",
-            "caseEngagement": true,
             "cvdRole": [
               "REPORTER"
-            ]
+            ],
+            "trackingIds": []
           }
         ],
         "embargoConsents": [],
@@ -70,10 +70,10 @@
             "attributedTo": "https://vultron.example/organizations/vendorco",
             "rmState": "RECEIVED",
             "vfState": "Vf",
-            "caseEngagement": true,
             "cvdRole": [
               "OBSERVER"
-            ]
+            ],
+            "trackingIds": []
           }
         ],
         "embargoConsents": [],
@@ -136,6 +136,6 @@
     "verificationMethod": "https://vultron.example/organizations/vendorco#main-key",
     "proofPurpose": "assertionMethod",
     "created": "2026-06-01T19:12:00.000000+00:00",
-    "proofValue": "z5tupCQtu7cEMfoT3tevYaoPTq1tiSjHxqdYuNPDu7YpteK9UEvey5QyYkr2ja8rKuCwizmLU6Z8QzYsAG13LMq6V"
+    "proofValue": "zKo2H5d91BK78dSUk1AuVy2trLXZQxbwA1T2UoT81jP7Lv1zoqHccw7BYz5AkWQdSFEtVaS1udwQ95145BPkBaJ8"
   }
 }

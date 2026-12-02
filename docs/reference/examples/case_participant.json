@@ -24,10 +24,10 @@
       "attributedTo": "https://vultron.example/organizations/vendor",
       "rmState": "RECEIVED",
       "vfState": "Vf",
-      "caseEngagement": true,
       "cvdRole": [
         "OBSERVER"
       ],
+      "trackingIds": [],
       "caseStatus": {
         "id": "https://vultron.example/cases/1/status/1",
         "type": "CaseStatus",

@@ -60,6 +60,7 @@ from vultron.wire.as2.factories import (
     add_case_reference_to_case_activity,
     add_log_entry_activity,
     add_note_to_case_activity,
+    add_participant_to_case_activity,
     add_report_to_case_activity,
     add_status_to_case_activity,
     add_status_to_participant_activity,
@@ -68,11 +69,13 @@ from vultron.wire.as2.factories import (
     create_case_activity,
     create_embargo_consent_activity,
     create_embargo_event_activity,
-    create_participant_activity,
     create_processing_fault_activity,
     em_propose_embargo_activity,
     offer_case_participant_activity,
     offer_case_participant_role_activity,
+    offer_case_reference_to_case_activity,
+    offer_vulnerability_item_to_case_activity,
+    offer_vulnerability_item_update_activity,
     rm_create_report_activity,
     rm_invite_to_case_activity,
     rm_submit_report_activity,
@@ -113,11 +116,11 @@ INTRODUCES: dict[
         lambda o: create_case_activity(o, actor=_ACTOR, at=authored_at()),
         _example_object("create_case"),
     ),
-    "create_participant_activity": (
-        lambda o: create_participant_activity(
+    "add_participant_to_case_activity": (
+        lambda o: add_participant_to_case_activity(
             o, target=_CASE, actor=_ACTOR, at=authored_at()
         ),
-        _example_object("create_participant"),
+        _example_object("add_participant_to_case"),
     ),
     "create_embargo_consent_activity": (
         lambda o: create_embargo_consent_activity(
@@ -213,6 +216,40 @@ INTRODUCES: dict[
 #: Factories that build the object they introduce from their arguments, so
 #: there is no object to pass as an id: ``(build, the slot it travels in)``.
 BUILDS_WHAT_IT_INTRODUCES: dict[str, tuple[Callable[[], as_Activity], str]] = {
+    # A content offer introduces the Add it builds, which carries the
+    # offered record inline in turn (CM-34-001, CM-34-003).
+    "offer_vulnerability_item_to_case_activity": (
+        lambda: offer_vulnerability_item_to_case_activity(
+            _example_object("add_vulnerability_item_to_case")(),
+            target=_CASE,
+            actor=_ACTOR,
+            to=[_PEER],
+            at=authored_at(),
+        ),
+        "object",
+    ),
+    "offer_case_reference_to_case_activity": (
+        lambda: offer_case_reference_to_case_activity(
+            _example_object("add_case_reference_to_case")(),
+            target=_CASE,
+            actor=_ACTOR,
+            to=[_PEER],
+            at=authored_at(),
+        ),
+        "object",
+    ),
+    # An update offer introduces the Update it builds, which carries the
+    # item's id and the fields it changes (CM-34-002).
+    "offer_vulnerability_item_update_activity": (
+        lambda: offer_vulnerability_item_update_activity(
+            _example_object("update_vulnerability_item")(),
+            target=_CASE,
+            actor=_ACTOR,
+            to=[_PEER],
+            at=authored_at(),
+        ),
+        "object",
+    ),
     "offer_case_participant_activity": (
         lambda: offer_case_participant_activity(
             _PEER, target=_CASE, actor=_ACTOR, to=[_ACTOR], at=authored_at()
@@ -291,6 +328,8 @@ _ACTOR_REF = NoIntroduction(
 #: Factories that introduce no object, and why.
 INTRODUCES_NOTHING: dict[str, NoIntroduction] = {
     "accept_actor_recommendation_activity": _answers("offer"),
+    "accept_case_content_offer_activity": _answers("offer"),
+    "reject_case_content_offer_activity": _answers("offer"),
     "reject_actor_recommendation_activity": _answers("offer"),
     "accept_case_participant_offer_activity": _answers("offer"),
     "reject_case_participant_offer_activity": _answers("offer"),
@@ -298,7 +337,7 @@ INTRODUCES_NOTHING: dict[str, NoIntroduction] = {
     "reject_case_participant_role_activity": _answers("offer"),
     "accept_case_ownership_transfer_activity": _answers("offer"),
     "reject_case_ownership_transfer_activity": _answers("offer"),
-    "undo_case_ownership_transfer_activity": _answers("proposal"),
+    "undo_case_ownership_transfer_activity": _answers("offer"),
     "accept_case_proposal_activity": _answers("proposal"),
     "reject_case_proposal_activity": _answers("proposal"),
     "rm_accept_invite_to_case_activity": _answers("invite"),
@@ -327,13 +366,13 @@ INTRODUCES_NOTHING: dict[str, NoIntroduction] = {
     "refusal_notice_activity": _answers("refused"),
     "update_case_activity": _held("case"),
     "update_participant_activity": _held("participant"),
+    # The item it revises is one the case already lists (CM-34-005).
+    "update_vulnerability_item_activity": _held("item"),
     "update_embargo_consent_activity": _held("row"),
     "rm_engage_case_activity": _NAMES_CASE,
     "rm_defer_case_activity": _NAMES_CASE,
     "rm_close_case_activity": _NAMES_CASE,
     "offer_case_ownership_transfer_activity": _NAMES_CASE,
-    # The inner Offer it nests names the held case (ADR-0148, ADR-0165).
-    "propose_case_ownership_transfer_activity": _NAMES_CASE,
     "remove_participant_activity": _ACTOR_REF,
     "reinstate_participant_activity": _ACTOR_REF,
     # The admitted act it carries is one the receiver's CASE_MANAGER admitted
@@ -552,7 +591,6 @@ _CASE_NAMING_SLOTS: dict[str, tuple[str, ...]] = {
     "rm_defer_case_activity": ("object",),
     "rm_close_case_activity": ("object",),
     "offer_case_ownership_transfer_activity": ("object",),
-    "propose_case_ownership_transfer_activity": ("object", "object"),
 }
 
 

@@ -35,6 +35,7 @@ from vultron.wire.as2.vocab.activities.case.content import (
     _AnnounceVulnerabilityCaseActivity,
     _CreateCaseActivity,
     _UpdateCaseActivity,
+    _UpdateVulnerabilityItemActivity,
 )
 from vultron.wire.as2.vocab.base.objects.activities.transitive import (
     as_Add,
@@ -267,6 +268,41 @@ def add_case_reference_to_case_activity(
             "target": case_target_ref(target),
             **with_case_context(kwargs, target),
         },
+    )
+
+
+def update_vulnerability_item_activity(
+    item: as_VulnerabilityItem,
+    case: as_VulnerabilityCaseRef,
+    *,
+    at: datetime,
+    **kwargs,
+) -> as_Update:
+    """Build an Update(VulnerabilityItem) with the case as its ``context``.
+
+    The participant's proposed change, offered to the CASE_MANAGER, carries
+    the item's id and only the fields it changes (CM-34-002).  The
+    CASE_MANAGER's ``update_vulnerability_item`` ledger entry carries the
+    revised item in full (CM-34-005, CLP-07-021); no received use case
+    handles it (ADR-0140).
+
+    Args:
+        item: The ``as_VulnerabilityItem`` the update states, inline.
+        case: The ``as_VulnerabilityCase`` (or its URI) that holds the item.
+        **kwargs: Optional AS2 fields forwarded to the constructor
+            (e.g. ``actor``, ``id_``).
+
+    Returns:
+        An ``as_Update`` whose ``object_`` is the item.
+
+    Raises:
+        VultronActivityConstructionError: If Pydantic validation fails.
+    """
+    return build_activity(
+        "update_vulnerability_item_activity",
+        _UpdateVulnerabilityItemActivity,
+        at,
+        lambda: {"object_": item, **with_case_context(kwargs, case)},
     )
 
 

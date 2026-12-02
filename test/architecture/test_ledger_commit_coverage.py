@@ -79,6 +79,18 @@ EXEMPT: dict[str, NotACaseEvent | str] = {
     # CASE_MANAGER ledgered when it sent it (CM-16-006, CM-16-007, CM-16-010).
     "accept_actor_recommendation": NotACaseEvent.SENT_BY_CASE_MANAGER,
     "reject_actor_recommendation": NotACaseEvent.SENT_BY_CASE_MANAGER,
+    # The offerer's receipt of the CASE_MANAGER's answer to its content
+    # offer, which the CASE_MANAGER ledgered when it sent it (CM-34-004).
+    "accept_vulnerability_item_offer": NotACaseEvent.SENT_BY_CASE_MANAGER,
+    "reject_vulnerability_item_offer": NotACaseEvent.SENT_BY_CASE_MANAGER,
+    "accept_case_reference_offer": NotACaseEvent.SENT_BY_CASE_MANAGER,
+    "reject_case_reference_offer": NotACaseEvent.SENT_BY_CASE_MANAGER,
+    "accept_vulnerability_item_update_offer": (
+        NotACaseEvent.SENT_BY_CASE_MANAGER
+    ),
+    "reject_vulnerability_item_update_offer": (
+        NotACaseEvent.SENT_BY_CASE_MANAGER
+    ),
     "create_processing_fault": NotACaseEvent.PROCESSING_FAULT,
     "refusal_notice": NotACaseEvent.LEDGER_MECHANICS,
 }

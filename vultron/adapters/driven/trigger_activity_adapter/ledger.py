@@ -51,16 +51,18 @@ from vultron.core.ports.case_outbox import CaseOutboxPersistence
 from vultron.errors import VultronNotFoundError
 from vultron.wire.as2.factories import (
     add_case_reference_to_case_activity,
+    add_participant_to_case_activity,
     add_report_to_case_activity,
     add_status_to_case_activity,
     add_status_to_participant_activity,
     add_vulnerability_item_to_case_activity,
     create_embargo_consent_activity,
     create_embargo_event_activity,
-    create_participant_activity,
+    object_as_received,
     update_case_activity,
     update_embargo_consent_activity,
     update_participant_activity,
+    update_vulnerability_item_activity,
 )
 from vultron.wire.as2.factories.case import (
     announce_vulnerability_case_activity,
@@ -69,7 +71,7 @@ from vultron.wire.as2.vocab.objects.vulnerability_report import (
     as_VulnerabilityReport,
 )
 
-from ._base import _case_for_wire, _seal_record, _to_wire
+from ._base import _case_for_wire, _held_body, _seal_record, _to_wire
 
 logger = logging.getLogger(__name__)
 
@@ -91,7 +93,7 @@ class _LedgerRecordsMixin:
         of them is also carried in full by an entry of its own
         (``create_embargo_event``, ``add_report_to_case``,
         ``add_vulnerability_item_to_case``, ``add_case_reference_to_case``,
-        ``create_case_participant``), so a replica that builds its case from
+        ``add_case_participant_to_case``), so a replica that builds its case from
         the ledger copies each record from its own entry (ADR-0124).
         """
         sealed = read_sealed_body(self._dl, create_activity_id)
@@ -133,8 +135,15 @@ class _LedgerRecordsMixin:
         """Build and seal ``Add(VulnerabilityReport)[target=VulnerabilityCase]``.
 
         ``offer_id`` names the report's Offer in ``inReplyTo`` (CP-01-007).
+        The report is its reporter's object, so when that Offer carried it
+        inline the ``Add`` carries it exactly as it sat there, never the
+        stored copy re-dumped (SIG-01-004, ADR-0222).
         """
-        report = _to_wire(self._dl.read(report_id), as_VulnerabilityReport)
+        report = object_as_received(
+            _to_wire(self._dl.read(report_id), as_VulnerabilityReport),
+            _held_body(self._dl, offer_id),
+            ("object",),
+        )
         activity = add_report_to_case_activity(
             report=report,
             target=case_id,
@@ -163,6 +172,27 @@ class _LedgerRecordsMixin:
             actor=actor,
             id_=derived_activity_id(
                 "vulnerability-item-added-to-case", actor, case_id, item.id_
+            ),
+            at=at,
+        )
+        return _seal_record(self._dl, activity)
+
+    def record_vulnerability_item_updated(
+        self,
+        item: VulnerabilityItem,
+        case_id: str,
+        actor: str,
+        cause_id: str,
+        *,
+        at: datetime,
+    ) -> tuple[str, str]:
+        """Build and seal ``Update(VulnerabilityItem)``, the revised item in full."""
+        activity = update_vulnerability_item_activity(
+            item,
+            case_id,
+            actor=actor,
+            id_=derived_activity_id(
+                "vulnerability-item-updated", actor, cause_id, item.id_
             ),
             at=at,
         )
@@ -229,7 +259,7 @@ class _LedgerRecordsMixin:
         )
         return _seal_record(self._dl, activity)
 
-    def record_case_participant_created(
+    def record_case_participant_added(
         self,
         participant: CaseParticipant,
         case_id: str,
@@ -237,14 +267,14 @@ class _LedgerRecordsMixin:
         *,
         at: datetime,
     ) -> tuple[str, str]:
-        """Build and seal ``Create(CaseParticipant)``."""
-        activity = create_participant_activity(
+        """Build and seal ``Add(CaseParticipant, target=<case>)``."""
+        activity = add_participant_to_case_activity(
             participant=participant,
             target=case_id,
             actor=actor,
             context=case_id,
             id_=derived_activity_id(
-                "case-participant-created", actor, participant.id_
+                "case-participant-added", actor, participant.id_
             ),
             at=at,
         )

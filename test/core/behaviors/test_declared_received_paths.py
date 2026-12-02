@@ -207,11 +207,22 @@ DECLARED_PATHS: dict[Site, frozenset[ReceivedPath]] = {
         "create_reject_actor_recommendation_received_tree",
         0,
     ): frozenset({CM}),
+    # An answer only the CASE_MANAGER sends, to the participant that asked:
+    # the recommender (CM-16-006/007) or a content offerer (CM-34-004).  The
+    # CASE_MANAGER ledgered it when it sent it and never receives it.
     (
-        f"{_C}/suggest_actor_tree/answer.py",
-        "create_recommendation_answer_received_tree",
+        f"{_C}/case_manager_answer_tree.py",
+        "create_case_manager_answer_received_tree",
         0,
     ): frozenset({PR}),
+    # Offer(Add(<item or reference>)): the offerer addresses the CASE_MANAGER
+    # alone (PCR-08-001), which records and decides it; a replica learns of
+    # it and of any change from the ledger (CM-34-001, CM-34-003).
+    (
+        f"{_C}/content_offer_tree.py",
+        "create_case_content_offer_received_tree",
+        0,
+    ): frozenset({CM}),
     # Offer(Actor)[target=VulnerabilityCase]: the recommending participant
     # addresses it to the case's CASE_MANAGER alone (PCR-08-001), which
     # admits, commits and forwards an Offer(CaseParticipant) to the Case
@@ -227,12 +238,7 @@ DECLARED_PATHS: dict[Site, frozenset[ReceivedPath]] = {
         f"{_C}/ownership_transfer_tree/proposal.py",
         "create_propose_ownership_transfer_tree",
         0,
-    ): frozenset({CM}),
-    (
-        f"{_C}/ownership_transfer_tree/proposal.py",
-        "create_offer_ownership_transfer_tree",
-        0,
-    ): frozenset({PR}),
+    ): frozenset({CM, PR}),
     # Each reply goes to the CASE_MANAGER alone (TRIG-11-002/005, CM-21-015);
     # a replica takes the change from the ledger (#6394).
     (

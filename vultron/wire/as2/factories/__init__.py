@@ -24,7 +24,11 @@ AF-02-003 and AF-04-002.
 """
 
 from vultron.wire.as2.factories._actor import carried_actor
-from vultron.wire.as2.factories._held import embedded_as_received
+from vultron.wire.as2.factories._held import (
+    embedded_as_received,
+    object_as_carried,
+    object_as_received,
+)
 from vultron.wire.as2.factories._ledger_position import (
     ledger_position_case_ids,
     named_case_ids,
@@ -45,6 +49,7 @@ from vultron.wire.as2.factories.actor import (
     reject_case_participant_offer_activity,
 )
 from vultron.wire.as2.factories.case import (
+    accept_case_content_offer_activity,
     accept_case_ownership_transfer_activity,
     accept_case_participant_role_activity,
     accept_case_proposal_activity,
@@ -57,7 +62,10 @@ from vultron.wire.as2.factories.case import (
     create_case_activity,
     offer_case_ownership_transfer_activity,
     offer_case_participant_role_activity,
-    propose_case_ownership_transfer_activity,
+    offer_case_reference_to_case_activity,
+    offer_vulnerability_item_to_case_activity,
+    offer_vulnerability_item_update_activity,
+    reject_case_content_offer_activity,
     reject_case_ownership_transfer_activity,
     reject_case_participant_role_activity,
     reject_case_proposal_activity,
@@ -73,11 +81,12 @@ from vultron.wire.as2.factories.case import (
     rm_tentative_reject_full_case_invite_activity,
     undo_case_ownership_transfer_activity,
     update_case_activity,
+    update_vulnerability_item_activity,
 )
 from vultron.wire.as2.factories.case_participant import (
+    add_participant_to_case_activity,
     add_status_to_participant_activity,
     announce_admitted_act_activity,
-    create_participant_activity,
     reinstate_participant_activity,
     remove_participant_activity,
     update_participant_activity,
@@ -153,7 +162,6 @@ __all__ = [
     "create_case_activity",
     "offer_case_participant_role_activity",
     "offer_case_ownership_transfer_activity",
-    "propose_case_ownership_transfer_activity",
     "reject_case_participant_role_activity",
     "reject_case_ownership_transfer_activity",
     "undo_case_ownership_transfer_activity",
@@ -169,10 +177,11 @@ __all__ = [
     "rm_reject_invite_to_case_activity",
     "rm_tentative_reject_full_case_invite_activity",
     "update_case_activity",
+    "update_vulnerability_item_activity",
     # case_participant
     "add_status_to_participant_activity",
     "announce_admitted_act_activity",
-    "create_participant_activity",
+    "add_participant_to_case_activity",
     "reinstate_participant_activity",
     "remove_participant_activity",
     "update_participant_activity",
@@ -192,6 +201,8 @@ __all__ = [
     # report
     "parse_submit_report_offer",
     "embedded_as_received",
+    "object_as_carried",
+    "object_as_received",
     "rm_close_report_activity",
     "rm_create_report_activity",
     "rm_invalidate_report_activity",
@@ -203,4 +214,9 @@ __all__ = [
     "read_ledger_at_entry_activity",
     "read_ledger_position_activity",
     "reject_log_entry_activity",
+    "accept_case_content_offer_activity",
+    "offer_vulnerability_item_update_activity",
+    "offer_case_reference_to_case_activity",
+    "offer_vulnerability_item_to_case_activity",
+    "reject_case_content_offer_activity",
 ]
