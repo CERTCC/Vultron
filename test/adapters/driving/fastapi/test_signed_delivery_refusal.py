@@ -396,7 +396,7 @@ def test_a_forged_embedded_invite_never_reaches_a_handler(
     ``Accept``, but the ``Invite`` it embeds names an embargo and a case the
     CASE_MANAGER's ``Invite`` X never named, and carries no proof of the
     CASE_MANAGER's.  The inbox refuses it before parsing, so no handler runs
-    and the routed copy is never asked to stand for X (ADR-0221)."""
+    and the routed copy is never asked to stand for X (ADR-0224)."""
     client, net = served_manager
     other_case = f"{CASE_ID}-c2"
     accept_id = "https://example.org/activities/forged-accept"

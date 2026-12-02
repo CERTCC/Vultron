@@ -1306,7 +1306,7 @@ def test_post_inbox_does_not_persist_core_class_for_core_only_type(
     ISSUE-3565 regression, driven through the inbox route: ``CoreActor`` is
     registered only in ``CORE_TYPE_MAP``, and the inbox re-parse used to
     reconstruct it as that core class before persisting it.  Ingress now
-    routes the parsed activity as received (ADR-0221), so the routed copy is
+    routes the parsed activity as received (ADR-0224), so the routed copy is
     what is watched: its object stays the generic object the parse produced,
     never the core class, and nothing is written under its id (VM-06-013).
     """

@@ -149,7 +149,7 @@ def _refuse_a_misattributed_embedded_act(
     the act the receiver holds under that id; when they differ the embedded
     act is not the held one, so the delivery is refused (IE-10-006).  Only
     the two actors are compared: a held act's content never stands in for,
-    or is checked against, the carried one (ADR-0221).
+    or is checked against, the carried one (ADR-0224).
 
     Raises:
         VultronEmbeddedActMisattributedError: When an embedded act's actor
@@ -204,7 +204,7 @@ class FastAPIIngressAdapter:
     doors admit it.
 
     ``rehydrate`` routes the parsed activity as received: its references
-    resolved, its inline objects as sent (ADR-0221, :mod:`.inbox_holding`).
+    resolved, its inline objects as sent (ADR-0224, :mod:`.inbox_holding`).
     A redelivery is
     detected there, from what the receiver holds under a key it derives from
     the activity id (IE-10-001): one ``ReceivedActivityRecord``, whose stage
@@ -266,7 +266,7 @@ class FastAPIIngressAdapter:
         The routed copy is the parsed activity with each inline object as its
         sender sent it: a bare id or a typed reference is resolved from the
         receiver's store, and nothing the receiver holds replaces an inline
-        object (ADR-0221, MV-10-011).  A guard that needs the receiver's
+        object (ADR-0224, MV-10-011).  A guard that needs the receiver's
         record reads it by id.  Nothing is written to the receiver's store
         (DL-06-006, IO-03-004).
 

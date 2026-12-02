@@ -74,7 +74,7 @@ and the held fault) (IE-06-005).
 - **Why.** The held record's sealed body is the only copy the replay can parse
   the activity from (DL-06-006), and it holds nothing else: the replay routes
   that parse as a first delivery is routed, never merged with stored records
-  (IO-03-009, ADR-0221). Committed one by one, a stop after the pop or the delete leaves
+  (IO-03-009, ADR-0224). Committed one by one, a stop after the pop or the delete leaves
   nothing queued or nothing held, and no sender is answered (ASK-07-010).
 - **Nesting is the point.** The act's `ActTransaction` becomes a savepoint inside the
   attempt's block, so a failed act still keeps nothing (ADR-0214) while the

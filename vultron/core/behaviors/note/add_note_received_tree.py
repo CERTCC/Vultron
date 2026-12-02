@@ -101,7 +101,7 @@ def create_add_note_to_case_received_tree(
     change is an ``Update(Note)``), unless it is a redelivery of the
     ``Add`` the ledger already records, which is ``SKIPPED``; and they
     refuse a note whose own ``context`` is not this case (HP-08-006).  The
-    tree receives the note as its sender carried it (ADR-0221), so each guard
+    tree receives the note as its sender carried it (ADR-0224), so each guard
     that needs the stored note reads it by id, and neither compares the two
     copies.
 

@@ -841,7 +841,7 @@ groups:
       An activity id names one act (ID-01-001), so an embedded act naming another
       actor than the held act under its id is not that act. Only the two actors are
       compared, never the content, so no held record stands in for the carried one
-      (ADR-0221). This closes the forgery SIG-03-006 cannot see: an answer that
+      (ADR-0224). This closes the forgery SIG-03-006 cannot see: an answer that
       embeds the other side's act under its id but as the sender's own, which the
       sender's proof covers.
     verification: >-

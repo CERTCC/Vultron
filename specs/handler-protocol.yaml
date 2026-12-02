@@ -1503,7 +1503,7 @@ groups:
     rationale: >-
       The handler stores each note and links it to its case, as the case management data
       model requires. The refusal uses only the id. The inbox gives the handler the
-      carried note as sent (ADR-0221), so the guard reads the stored note by id and
+      carried note as sent (ADR-0224), so the guard reads the stored note by id and
       keys on that alone, whatever the carried copy says. Without the refusal, an
       `Add` that names a note of a different case would attach it. Its content would
       then go to the participants of the target case.
@@ -1530,7 +1530,7 @@ groups:
       different case, it would commit that object to the case ledger of the target case.
       It would also send the object to the participants of the target case. The check
       reads the stored record by id, because the inbox routes the carried copy as sent
-      (ADR-0221).
+      (ADR-0224).
     relationships:
     - rel_type: extends
       spec_id: HP-08-006
@@ -1594,7 +1594,7 @@ groups:
       covers.
     rationale: >-
       An `Add(Note)` introduces a new note. The inbox gives the handler the carried
-      note as sent (ADR-0221), so the guard reads the stored note by id, and the id
+      note as sent (ADR-0224), so the guard reads the stored note by id, and the id
       alone shows the clash. Without the refusal, an `Add` that names a note of a different
       case would attach it, and its content would go to the wrong participants.
     verification: >-

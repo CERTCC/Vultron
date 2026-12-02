@@ -375,7 +375,7 @@ groups:
       is the receiver's replica, so if the receiver stores a case at receipt, a sender's
       snapshot can name the sender as CASE_MANAGER and pass the trust check that must
       refuse it (PCR-03-004, CBT-01-011). A handler sees the carried copy as sent
-      (IO-03-008, ADR-0221), so a guard that needs the receiver's record reads it by
+      (IO-03-008, ADR-0224), so a guard that needs the receiver's record reads it by
       id (HP-08-006).
     verification: >-
       `test/adapters/driving/fastapi/test_inbox_holding.py` asserts that the routed
@@ -402,7 +402,7 @@ groups:
       verified its author's proof before parsing (SIG-03-006), so it routes with no
       record of it held. A guard that compares a claim with the receiver's record
       reads that record by id, so the trust decision is explicit (HP-08-006,
-      ADR-0221).
+      ADR-0224).
     verification: >-
       `test/adapters/driving/fastapi/test_inbox_holding.py` asserts that the routed
       activity carries its inline object as sent when the receiver holds another copy
@@ -475,7 +475,7 @@ groups:
       receiver's store, not from what the sender said. The inline copy needs no
       check against a held one, because an embedded act of another actor carries
       its author's proof, which the inbox verified before parsing (SIG-03-006,
-      ADR-0221).
+      ADR-0224).
     verification: >-
       `test/adapters/driving/fastapi/test_received_routed_as_sent.py` asserts that the
       handler gets an inline note as sent over a held copy with other content, and

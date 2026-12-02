@@ -23,7 +23,7 @@ skipped) or still held while the inbox waits on its case, keyed by the receiver
 
 - :func:`load_received_view` is core's.  It runs the body through what the
   inbox ran at delivery: the parse, the step that resolves its references
-  and keeps its inline objects as sent (ADR-0221), and the semantic
+  and keeps its inline objects as sent (ADR-0224), and the semantic
   extraction.  Core gets the extracted activity
   as a read-only view (``ReceivedActivityView``), through
   the ``ReceivedActivityLoader`` port.
@@ -80,7 +80,7 @@ def load_received_view(
 
     The held body is parsed, its references resolved through *dl* with its
     inline objects kept as sent, and extracted, as the inbox did at delivery
-    (ADR-0149, ADR-0221).  The view is built fresh on every call, so
+    (ADR-0149, ADR-0224).  The view is built fresh on every call, so
     nothing a reader does to one reaches the next.
     """
     record = held_received_record(dl, activity_id)

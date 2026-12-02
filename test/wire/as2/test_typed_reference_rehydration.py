@@ -266,7 +266,7 @@ def test_a_reference_by_base_type_to_a_held_subtype_is_replaced_by_it(
 
 # ---------------------------------------------------------------------------
 # resolve_received_references: references resolved, inline objects as sent
-# (ADR-0221)
+# (ADR-0224)
 # ---------------------------------------------------------------------------
 
 

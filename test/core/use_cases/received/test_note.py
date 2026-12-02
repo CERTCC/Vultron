@@ -372,7 +372,7 @@ class TestNoteUseCases:
     def test_add_note_through_ingress_with_a_taken_id_is_refused(self):
         """The conflicting Add of the test above, sent through the inbox
         ingress, is refused too: the handler gets the carried note as sent
-        (ADR-0221), and the guard reads the stored one by id (#4831)."""
+        (ADR-0224), and the guard reads the stored one by id (#4831)."""
         case_actor_id = "https://example.org/cases/case_n1d/actor"
         dl = SqliteDataLayer("sqlite:///:memory:", actor_id=case_actor_id)
         case_id = "https://example.org/cases/case_n1d"
@@ -486,7 +486,7 @@ class TestNoteUseCases:
     def test_add_reply_note_through_ingress_is_applied(self):
         """A reply note sent through the inbox ingress is stored and attached
         with its ``in_reply_to``: the event carries the note as received, so
-        the guard sees the note the sender carried (#4706, ADR-0221)."""
+        the guard sees the note the sender carried (#4706, ADR-0224)."""
         case_actor_id = "https://example.org/cases/case_n1f/actor"
         dl = SqliteDataLayer("sqlite:///:memory:", actor_id=case_actor_id)
         case_id = "https://example.org/cases/case_n1f"

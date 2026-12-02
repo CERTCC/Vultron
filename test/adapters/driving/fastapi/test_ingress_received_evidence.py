@@ -15,7 +15,7 @@
 """Ingress rehydration carries the received evidence, untouched (VM-08-007).
 
 ``FastAPIIngressAdapter.rehydrate`` returns a *different* object from the one
-the parser sealed: the copy its references are resolved on (ADR-0221).  It is
+the parser sealed: the copy its references are resolved on (ADR-0224).  It is
 not the received artifact, so the evidence must be carried onto it, and it
 must still be the body as it arrived —
 bare references included — rather than the hydrated form (ISSUE-3584).

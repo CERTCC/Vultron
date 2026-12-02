@@ -6,7 +6,7 @@ description: >
   Rules for the core BT-backed inbox orchestration module: orchestration
   belongs in core/, the narrow route-level guard exception, the two-adapter
   seam and verdict mapping, the path from receipt to permanent storage (ingress
-  writes nothing; routing acts on the message as sent, ADR-0221; one held
+  writes nothing; routing acts on the message as sent, ADR-0224; one held
   record per message holds a deferred activity),
   redelivery detection and the reused-id refusal, which evidence a routed copy
   carries, the door order and the seen-before door's answer to a resend, what
@@ -123,7 +123,7 @@ the last one writes what it carries:
    it" scan (`case_is_announced`, `recorded_stub_invites`, #4866). Not its inline
    objects: a stored inline object *is* the receiver's record, so a stored case is a
    replica whose trust check trusts the sender's own snapshot (PCR-03-004, #4674).
-2. **Routing acts on the message as sent** (ADR-0221). The routed activity is the
+2. **Routing acts on the message as sent** (ADR-0224). The routed activity is the
    parsed one, with each inline object as its sender sent it; only references are
    resolved against the receiver's store (`resolve_received_references`, called by
    `InboxHolding` in `vultron/adapters/inbox_holding/holding.py`): a bare id, and a

@@ -15,7 +15,7 @@
 """Resolve the references of a received activity, keeping what it carries.
 
 The parsed received activity is the one routing and every handler act on,
-with each inline object exactly as its sender sent it (ADR-0221).  Only a
+with each inline object exactly as its sender sent it (ADR-0224).  Only a
 reference is resolved against the receiver's store: a bare id, and a typed
 reference whose held object is of the type it names (MV-10-011).  No inline
 object is ever replaced by one the receiver holds under its id; a guard that

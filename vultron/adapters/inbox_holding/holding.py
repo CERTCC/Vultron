@@ -1,7 +1,7 @@
 """One actor's inbox holding: route as received, hold for replay, release.
 
 :class:`InboxHolding` routes a delivery as its parse yields it, with its
-references resolved and its inline objects as sent (ADR-0221), and holds a
+references resolved and its inline objects as sent (ADR-0224), and holds a
 deferred activity for replay on the activity's one
 ``ReceivedActivityRecord`` as its sealed body alone (IO-03-009, ADR-0154).
 """
@@ -103,7 +103,7 @@ class InboxHolding:
         """The parsed *activity* with its references resolved, for routing.
 
         Each inline object stays as its sender sent it; only a bare id or a
-        typed reference is resolved (ADR-0221, MV-10-011).  The copy carries
+        typed reference is resolved (ADR-0224, MV-10-011).  The copy carries
         no received evidence; the caller decides whether this delivery's
         evidence is the one to carry (VM-08-007).
         """
@@ -209,7 +209,7 @@ class InboxHolding:
         The held received body is parsed again, so the replay carries the
         evidence the first delivery did (VM-08-008), and is routed as a first
         delivery is: nothing but the body is held, so nothing is merged with
-        stored records (ADR-0221).  The record goes once read, because a
+        stored records (ADR-0224).  The record goes once read, because a
         message owed a replay was never archived, so a replay the queue
         defers again holds it afresh (:meth:`hold_for_replay`), and the
         replay's seen-before door finds no record and lets it through
@@ -256,7 +256,7 @@ class InboxHolding:
         Marks the activity's one
         :class:`~vultron.core.models.received_activity_record.ReceivedActivityRecord`
         as owing a replay, from the sealed received body this run routed it
-        from, and nothing derived from it (ADR-0149, ADR-0221).  A record
+        from, and nothing derived from it (ADR-0149, ADR-0224).  A record
         already owing a replay is kept as it is, so a redelivery of a held
         activity is not held again (IE-10-001).  *awaiting_case_id* names the
         case the activity waits on, when that is what it waits for

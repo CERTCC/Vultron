@@ -2,7 +2,7 @@
 """Inbox holding: route a delivery as received, and hold it for replay.
 
 The parsed received activity is the one routing and every handler act on,
-with its inline objects as its sender sent them (ADR-0221).  Only references
+with its inline objects as its sender sent them (ADR-0224).  Only references
 are resolved against the receiver's store
 (:func:`~vultron.wire.as2.rehydration.resolve_received_references`), and
 nothing from the delivery is written to that store (IO-03-004, DL-06-006): a

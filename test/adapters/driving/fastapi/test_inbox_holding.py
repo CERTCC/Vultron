@@ -2,7 +2,7 @@
 """Ingress routes a delivery as received and stores none of it (#3763, #6819).
 
 The routed activity is the parsed one, its references resolved and its
-inline objects as the sender sent them (ADR-0221).  Nothing from it reaches
+inline objects as the sender sent them (ADR-0224).  Nothing from it reaches
 the receiver's store (DL-06-006, IO-03-004), and a deferred activity is held
 as its sealed body alone, only until its replay re-parses it (IO-03-009).
 """
@@ -223,7 +223,7 @@ def test_a_replay_routes_the_inline_object_as_sent_over_a_copy_held_since(dl):
     assert holding.hold_for_replay(routed.id_, received_at=now_utc())
     dl.create(make(as_Note, id_=_NOTE_ID, content="held", context=_CASE_ID))
 
-    replayed = InboxHolding(dl).rehydrate_deferred(routed.id_)
+    replayed: Any = InboxHolding(dl).rehydrate_deferred(routed.id_)
 
     assert replayed is not None
     assert getattr(replayed.object_, "content", None) == "sender's"
@@ -290,7 +290,7 @@ def test_the_held_record_is_released_when_the_replay_routing_raises(
 
 
 # ---------------------------------------------------------------------------
-# The routed copy holds what the parser produced (MV-11-005, ADR-0221)
+# The routed copy holds what the parser produced (MV-11-005, ADR-0224)
 # ---------------------------------------------------------------------------
 #
 # Each drives a raw body through ``parse_activity`` — the only door inbound
@@ -394,7 +394,7 @@ def test_a_case_reference_is_routed_as_it_arrived(datalayer):
     )
     assert is_case_reference(getattr(activity, "object_", None))
 
-    routed = InboxHolding(datalayer).rehydrate_parsed(activity)
+    routed: Any = InboxHolding(datalayer).rehydrate_parsed(activity)
 
     assert is_case_reference(routed.object_)
     assert sum(datalayer.count_all().values()) == 0
@@ -462,7 +462,7 @@ def test_an_inline_object_of_a_core_only_name_is_routed_as_no_core_class(
     routed object stays the generic object the parse produced, and nothing
     is written.
     """
-    activity = _parsed_announce(
+    activity: Any = _parsed_announce(
         {"id": "urn:uuid:core-only-store", "type": "CoreActor"}
     )
 
@@ -477,9 +477,9 @@ def test_routing_leaves_the_parsed_activity_and_its_evidence_as_they_were(
     datalayer,
 ):
     """The routed copy is a copy: the parse keeps its evidence, the copy none."""
-    activity = parse_activity(_add_note_body())
+    activity: Any = parse_activity(_add_note_body())
 
-    routed = InboxHolding(datalayer).rehydrate_parsed(activity)
+    routed: Any = InboxHolding(datalayer).rehydrate_parsed(activity)
 
     assert routed is not activity
     assert routed.object_ is not activity.object_

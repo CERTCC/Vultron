@@ -210,7 +210,7 @@ class as_Activity(as_Object):
     def unsealed_copy(self) -> Self:
         """A deep copy of this activity carrying no received evidence or proofs.
 
-        The copy that routing resolves references on (ADR-0221): its object
+        The copy that routing resolves references on (ADR-0224): its object
         graph is this activity's, but which evidence it carries is the
         caller's decision, since a redelivery is routed as the held copy with
         none (VM-08-010).

@@ -2,7 +2,7 @@
 """Through the real inbox, a handler acts on the activity as its sender sent it.
 
 Ingress routes the parsed activity with its inline objects as sent, and
-resolves references only (ADR-0221).  So an object the receiver already
+resolves references only (ADR-0224).  So an object the receiver already
 holds under an inline object's id never stands in for it, a typed reference
 is never read as a held object of another type (MV-10-011), and an inline
 object of a type the wire does not name keeps that type (VM-06-013).  These
@@ -224,7 +224,7 @@ def test_an_inline_target_of_a_type_the_wire_names_not_routes_no_actor_pattern(
 
 
 # ---------------------------------------------------------------------------
-# Another actor's embedded act is read as sent (ADR-0221, SIG-03-006)
+# Another actor's embedded act is read as sent (ADR-0224, SIG-03-006)
 # ---------------------------------------------------------------------------
 
 _INVITE_ID = "https://example.org/activities/invite-as-sent"
