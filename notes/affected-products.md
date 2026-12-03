@@ -30,6 +30,7 @@ related_notes:
   - notes/vulnerability-items.md
   - notes/csaf-projection.md
   - notes/csaf-case-inputs-on-proposal.md
+  - notes/embargo-terms.md
 relevant_packages:
   - vultron.core.models
   - vultron.core.behaviors
@@ -184,6 +185,7 @@ changes them.
 | Develop-fix short-circuit (`vultron/core/behaviors/report/nodes/develop_fix_conditions.py`) | own `VF` | f: work remains |
 | Embargo ended on its own terms (`vultron/measure/standing/joint.py`) | every vendor `VF` | f |
 | F≺P, F≺X, F≺A desiderata and event history (CEH-04-003) | the vendor's `VF` event | f: the full-F time |
+| Embargo terms check (ADR-0230, `notes/embargo-terms.md`) | every vendor `VF` at the answer | f: a partly fixed vendor is trailing |
 | Action rules (`vultron/core/states/cs_actions.py`) | the CS position | f; a partial-fix pattern is future work |
 
 ## The Projection

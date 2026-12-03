@@ -81,6 +81,11 @@ These describe unbuilt work. Each one ends when the issues it tracks close.
   embargo outliving P, X or A (ADR-0226).
   **Load when**: building the status basis, the teardown's caused-by link, the
   embargo-ending measures, or a demo's publish step.
+- **`embargo-terms.md`** · `plan`
+  Judging an answer to an embargo proposal by its terms when it is made: the
+  verdict table, `VF` as "every fix ready", the one-year limit (ADR-0230).
+  **Load when**: building the terms check, the proposal events it reads, or the
+  reject and decline rules' reason.
 - **`encryption.md`** · `plan`
   How to build actor signing (ADR-0164), plus open options for message encryption.
   **Load when**: building signing or verification (#1156), or designing encryption.
