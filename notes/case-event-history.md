@@ -6,7 +6,7 @@ description: >
   Rules for changing the read-only layer that turns a case ledger into CVD event
   histories and per-vendor scores (`vultron/measure/`): what the derivation reads,
   which entry points a measure scores through, how action rules are compared with
-  move advice and their docs rebuilt, the ledger shapes the recorded test corpus
+  case advice and their docs rebuilt, the ledger shapes the recorded test corpus
   does not cover, and where the shared JSONL walker lives.
 related_specs:
   - specs/case-event-history.yaml
@@ -103,7 +103,7 @@ evenness across vendors, not across users (ADR-0182).
 Score each one-vendor extended desideratum in every vendor's scope, on that vendor's
 one-vendor walk, in two parts: the end part (the original twelve and report handling)
 and the embargo part (the embargo desiderata, `F_i ≺ Ex_own` included)
-(`vultron/measure/scoring/extended.py`). Reason: a scope is one vendor and move
+(`vultron/measure/scoring/extended.py`). Reason: a scope is one vendor and case
 advice compares the end part first (ADR-0200), and a walk that reads one vendor
 never combines the vendors (CEH-05-006). Leave the multi-party desiderata out:
 `F_i ≺ P` is the twelve's `F ≺ P`, and `V_i ≺ F_j` is contested (#6502). Read a best
@@ -116,15 +116,15 @@ ones, so counting each adds the same skill three times (`process_model_desiderat
 § "The desiderata are not independent").
 
 Read a vendor's scope list from `vultron.measure.baselines.scope_desiderata()`, not
-from a filter of the catalog in the consumer: move advice sums it, the case score's
+from a filter of the catalog in the consumer: case advice sums it, the case score's
 parts are cut from it, and the case shadow tool's Desiderata table shows it. Reason:
 two lists built apart drift, and the table then shows a different set from the one
 the advice weighs (#6669).
 
 Score a case term whose scope the case never enters as met: it adds its full
 `1 − f_d`, and an open term adds `1 − f_d` times its `ChanceReading.outcome`. Reason:
-the move-advice rule below, and one combining function, `expected_outcome`, serves
-both case scoring and move advice.
+the case-advice rule below, and one combining function, `expected_outcome`, serves
+both case scoring and case advice.
 
 Score through `vultron.measure.baselines`, never a second walk: its
 `completion_probabilities(prefix)` weights each six-event completion from where the
@@ -141,7 +141,7 @@ walk over a real case's vendors would not finish (#6449). The value depends on t
 history as well as the state, because an ordering already met stays met, so pass a
 `WalkPrefix`, not a bare `JointState`.
 
-Score a move's advice on `expected_outcomes` and `outcome_change`, never on
+Score an option's advice on `expected_outcomes` and `outcome_change`, never on
 `desiderata_values` alone or a hand-made mix of it with `scope_chances`: a desideratum
 whose scope the case never enters counts as met (1), so the expected outcome is
 P(not entered) × 1 + P(entered) × the conditional value. Reason: a case should not
@@ -152,16 +152,16 @@ value from the start is still the baseline.
 
 A step that takes a desideratum's scope out of reach (the chance it is entered is
 above 0 before the step and 0 after it) changes that desideratum by 0 in
-`outcome_change`; the rule lives there and nowhere else, so every move-advice reader
-gets it. Reason: counting the closed scope as met would credit the move for leaving
+`outcome_change`; the rule lives there and nowhere else, so every case-advice reader
+gets it. Reason: counting the closed scope as met would credit the option for leaving
 it, so closing a report from RM Received came out harm-free and top (user decision
 on #6369; ADR-0200). Case scoring of a history is unchanged: a scope never entered
 still counts as met there.
 
-Read a generated action rule's verdict from move advice's own shift, as the move's
+Read a generated action rule's verdict from case advice's own shift, as the option's
 band for one vendor: harm-free when that vendor's deciding part (its end part, or its
 embargo part when the end part is zero) is positive, unhelpful otherwise. Never score
-the move a second time. Compare the verdicts with the authored rules position by
+the option a second time. Compare the verdicts with the authored rules position by
 position, never pattern by pattern; show each rule disagreement and leave both tables
 as they are. Reason: the generated rules are the evidence an authored rule is checked
 against, so a second scorer could drift from the advice, and a disagreement marks a

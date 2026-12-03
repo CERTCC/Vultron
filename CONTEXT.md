@@ -304,26 +304,26 @@ entry's log index, so a reader can point at one point of the case's history.
 case log (the case ledger is the log the narrative reads)
 
 **Hindsight mark**:
-How good the step a case narrative line's entry took was, judged by the case advice
-open just before that entry: best (layer 1 of the first band, harm-free then
-trade-off, that holds any option), good (harm-free, not best), sub-optimal (trade-off,
-not best), neutral (unhelpful with every shift zero, or an option that keeps every state)
-or bad (unhelpful with some vendor's shift negative). A line whose entry changes no
-state is neutral. Two marks grade nothing: chance, an event no participant chooses,
-such as a public exploit; and not graded, a state change this version of the advice
-does not grade, such as a consent answer, or one with no advice open before it, each
-with its reason. Every narrative line has a mark. The vul becoming public
-is chance, since the ledger cannot tell a publication from a leak, except after an
-embargo that ended on its own terms, when it is graded as a participant's publication.
+How good the step a case narrative line's entry took was, judged by the case advice open
+just before that entry: best (layer 1 of the first band, harm-free then trade-off, that
+holds any option), good (harm-free, not best), sub-optimal (trade-off, not best),
+neutral (unhelpful with every shift zero, or an entry that changes no state) or bad
+(unhelpful with some vendor's shift negative). Two marks grade nothing: chance, an event
+no participant chooses, such as a public exploit; and not graded, a state change this
+version of the advice does not grade, such as a consent answer, or one with no advice
+open before it, each with its reason. Every narrative line has a mark. The vul becoming
+public is chance, since the ledger cannot tell a publication from a leak, except after
+an embargo that ended on its own terms, when it is graded as a participant's
+publication.
 *Avoid*: rating, score, verdict (a mark grades one step, never the case); not a move
 (every line is an activity the ledger records)
 
 **Margin**:
-The time from a desideratum's first event to its second, by the CASE_MANAGER's commit
-stamps: positive when the desideratum was met, negative when it was broken, and by how
-much. It says how long, never whether that was good. A desideratum with only one of its
-events seen has a bound instead: at least, or at most minus, the time from that event
-to the last entry the reading holds.
+The time from the event a desideratum names first to the one it names second, by the
+CASE_MANAGER's commit stamps: positive when the desideratum was met, negative when it
+was broken, and by how much. It says how long, never whether that was good. A
+desideratum with only one of its events seen has a bound instead: at least, or at most
+minus, the time from that event to the last entry the reading holds.
 *Avoid*: delta-t, lead time, gap
 
 **VINCE gateway**:
@@ -372,10 +372,10 @@ that trade off against each other do not dominate each other.
 *Avoid*: beats, outranks
 
 **Open option**:
-An allowed option that is a step a participant chooses in the case's joint model, so it
-has an outcome shift for each scope. An option that keeps every state, an option that
-changes no vendor's state, and an event no participant chooses, such as a public
-exploit, are allowed options but not open options.
+An allowed step that a participant chooses in the case's joint model, so it has an
+outcome shift for each scope. A step that keeps every state, a step that changes no
+vendor's state, and an event no participant chooses, such as a public exploit, are
+allowed steps but not open options.
 *Avoid*: candidate option, move, open move
 
 **Option band**:
@@ -431,27 +431,28 @@ rebuilt by a command and not edited by hand.
 *Avoid*: computed rule, learned rule
 
 **Rule disagreement**:
-A position at which an authored action rule claims an option serves the vendor and the
-option's band for that vendor is unhelpful: the band its deciding part (the vendor's end
-part, or its embargo part when the end part is zero) gives in that vendor's scope
-alone. It marks a wrong rule or a chance-model blind spot, and it is shown, not
-resolved.
+A position at which an authored action rule claims an action serves the vendor and the
+band of an option it makes, for that vendor, is unhelpful: the band its deciding part
+(the vendor's end part, or its embargo part when the end part is zero) gives in that
+vendor's scope alone. It marks a wrong rule or a chance-model blind spot, and it is
+shown, not resolved.
 *Avoid*: conflict, rule error
 
 **Misplaced rule**:
-A position at which an authored action rule names an option that the state machines do
-not allow there, or that the rule's role may not make. It marks an authoring error.
+A position at which an authored action rule names an action whose option the state
+machines do not allow there, or that the rule's role may not take. It marks an authoring
+error.
 *Avoid*: invalid rule, broken rule
 
 **Unclaimed option**:
 An option that is harm-free for a vendor at a position where no authored action rule
-names it: advice the authored rules miss.
+names an action that makes it: advice the authored rules miss.
 *Avoid*: missing rule, orphan option, unclaimed move
 
 **Unscored rule**:
 An authored action rule whose action is allowed but has no band, such as a CVD action
-that changes no state, or an option that case advice does not score. It is shown with no
-number, never as an agreement.
+that changes no state, or an action whose options case advice does not score. It is
+shown with no number, never as an agreement.
 *Avoid*: unrated rule
 
 ---
@@ -493,7 +494,7 @@ branch point.
 One of the triggers the role at a branch point may call; an edge of the scenario
 tree. Only authored choices are offered, never every action the protocol would
 allow.
-*Avoid*: option, action
+*Avoid*: option (a case advice term), action
 
 **Ending**:
 A leaf of the scenario tree.
