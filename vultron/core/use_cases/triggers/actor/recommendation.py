@@ -27,7 +27,11 @@ import py_trees.behaviour
 
 from vultron.config.actor import ActorConfig
 from vultron.core.behaviors.act_key_scope import with_act_keys
-from vultron.core.behaviors.act_keys import CASE_ID, INVITEE_ID
+from vultron.core.behaviors.act_keys import (
+    CASE_ID,
+    INVITEE_ID,
+    REPORT_STATEMENTS,
+)
 from vultron.core.behaviors.call_out.bundles.actor_resolution import (
     ACTOR_RESOLUTION_DETERMINISTIC,
     ActorResolutionCallOutBundle,
@@ -57,6 +61,7 @@ from vultron.core.services.report_case_inputs import (
 from vultron.core.services.report_statements import (
     invitee_report_statements,
     original_report,
+    original_reporter_id,
     report_statement_refusals,
 )
 from vultron.core.use_cases.triggers._base import SvcActivityTriggerBase
@@ -76,7 +81,7 @@ from vultron.errors import (
     VultronInvalidStateTransitionError,
     VultronValidationError,
 )
-from vultron.primitives import normalise_actor_id, same_actor_id
+from vultron.primitives import same_actor_id
 
 logger = logging.getLogger(__name__)
 
@@ -300,8 +305,15 @@ class SvcInviteActorToCaseUseCase(_SvcRecommendActorBase):
             return None
         case = self._case
         report = original_report(self._dl, case)
+        reporter_id = original_reporter_id(self._dl, case)
         reading = filling_reading(request.claims_readings)
-        if report is None or reading is None:
+        if report is not None and reporter_id is None:
+            raise VultronValidationError(
+                f"the original report of case '{case.id_}' names no sender,"
+                " whose statements its CSAF document would carry"
+                " (CP-01-004, ADR-0220)"
+            )
+        if report is None or reporter_id is None or reading is None:
             raise VultronValidationError(
                 f"csaf_vendor_names {names} name vendors in the original"
                 f" report of case '{case.id_}', but it carries no CSAF"
@@ -318,7 +330,7 @@ class SvcInviteActorToCaseUseCase(_SvcRecommendActorBase):
             reading.claims,
             names,
             items=items,
-            reporter_id=normalise_actor_id(str(report.attributed_to)),
+            reporter_id=reporter_id,
             case_id=case.id_,
             at=self._at,
         )
@@ -392,9 +404,13 @@ class SvcInviteActorToCaseUseCase(_SvcRecommendActorBase):
                     offered_roles=roles,
                     actor_config=self._actor_config,
                     captured=self._captured,
-                    report_statements=self._report_statements,
                 ),
-                {CASE_ID: self._case.id_, INVITEE_ID: self._recommended_id},
+                {
+                    CASE_ID: self._case.id_,
+                    INVITEE_ID: self._recommended_id,
+                    # ADR-0220: seeded only when the Invite carries them.
+                    REPORT_STATEMENTS: self._report_statements,
+                },
             )
 
         def _build_activities(case_manager_id: str) -> list[str]:

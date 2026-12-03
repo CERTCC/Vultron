@@ -301,11 +301,11 @@ class AddOwnerParticipantNode(DataLayerActionWithPorts, StateWriteCapable):
         record holds no product (CM-36-002), or with no report to name the
         reporter, whose statuses they are.
         """
-        try:
-            inputs: ReportCaseInputs = self.get_input(REPORT_CASE_INPUTS_KEY)
-        except NoDataAvailable, NotImplementedError:
-            return [], []
-        if not inputs.owner_products:
+        inputs = self._try_get_input(REPORT_CASE_INPUTS_KEY)
+        if (
+            not isinstance(inputs, ReportCaseInputs)
+            or not inputs.owner_products
+        ):
             return [], []
         if CVDRole.VENDOR not in roles:
             self.logger.warning(
@@ -343,20 +343,18 @@ class AddOwnerParticipantNode(DataLayerActionWithPorts, StateWriteCapable):
         )
 
     def _reporter_id(self) -> str | None:
-        """The report's sender, whose statuses these are; ``None`` if unknown."""
+        """The report's sender, whose statuses these are.
+
+        ``None`` when the case comes from no report.
+
+        Raises:
+            VultronNotFoundError: The report is not stored.
+            BtNodePreconditionError: The report names no sender.
+        """
         assert self.datalayer is not None
         if self._report_id is None:
             return None
-        try:
-            return report_author_id(self.datalayer, self._report_id)
-        except (VultronNotFoundError, BtNodePreconditionError) as exc:
-            self.logger.warning(
-                "%s: no reporter for the Case Owner's report statements,"
-                " which are not added: %s",
-                self.name,
-                exc,
-            )
-            return None
+        return report_author_id(self.datalayer, self._report_id)
 
     def update(self) -> Status:
         if (f := self._require_datalayer()) is not None:
@@ -414,11 +412,23 @@ class AddOwnerParticipantNode(DataLayerActionWithPorts, StateWriteCapable):
         # (e.g. CheckVendorRoleNode) work for a VENDOR-role owner without
         # mislabelling a coordinator owner as a VENDOR.
         roles = _effective_case_roles(self._case_roles)
-        products, product_statuses = (
-            self._report_statements(stored_case, roles)
-            if stored_case is not None
-            else ([], [])
-        )
+        products: list[Product] = []
+        product_statuses: list[ProductStatus] = []
+        if stored_case is not None:
+            try:
+                products, product_statuses = self._report_statements(
+                    stored_case, roles
+                )
+            except (VultronNotFoundError, BtNodePreconditionError) as exc:
+                # The statements are the reporter's; with no reporter to
+                # name, the record is seated without them (ADR-0220).
+                self.logger.warning(
+                    "%s: no reporter for the Case Owner's report statements"
+                    " in case '%s', which are not added: %s",
+                    self.name,
+                    case_id,
+                    exc,
+                )
         participant = CaseParticipant(
             attributed_to=self._owner_uri,
             context=case_id,

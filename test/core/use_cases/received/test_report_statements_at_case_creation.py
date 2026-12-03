@@ -229,6 +229,29 @@ def test_the_case_manager_fallback_reading_gives_the_owner_its_products(
     assert creation_outcomes(caplog) != {}
 
 
+@pytest.mark.spec("CP-01-025")
+@pytest.mark.usefixtures("vendor_roles")
+@pytest.mark.spec("CSAF-02-009")
+def test_the_fallback_reading_gives_an_owner_with_no_profile_no_products() -> (
+    None
+):
+    """A proposal whose ``actor`` is the proposer's id states no name, so
+    the CASE_MANAGER's reading finds no vendor name to match."""
+    receipt = Receipt(csaf(two_vendor_document()), receiver_name=OWNER_NAME)
+    receipt.handle()
+
+    def id_only(body: dict[str, Any]) -> None:
+        body["object"].pop("caseInputs", None)
+        body["actor"] = body["actor"]["id"]
+
+    manager = CaseManager()
+    result = manager.receive(resigned(receipt.proposal_body(), alter=id_only))
+
+    assert result.disposition is HandlerDisposition.APPLIED, result.reason
+    record = owner_record(manager.case(), manager)
+    assert record.products == []
+
+
 @pytest.mark.spec("CP-01-024")
 @pytest.mark.usefixtures("vendor_roles")
 @pytest.mark.spec("CSAF-02-009")

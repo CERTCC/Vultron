@@ -145,11 +145,14 @@ class Invitation:
         self,
         names: list[str],
         roles: list[CVDRole] | None = None,
+        *,
+        by_case_manager: bool = False,
     ) -> dict[str, Any]:
-        """Run the owner's invite trigger; return the Invite it sent."""
-        dl = self.receipt.dl
+        """Run the owner's (or the CASE_MANAGER's) invite trigger; return
+        the Invite it sent."""
+        dl = self.manager.dl if by_case_manager else self.receipt.dl
         request = InviteActorToCaseTriggerRequest(
-            actor_id=VENDOR,
+            actor_id=self.manager.actor_id if by_case_manager else VENDOR,
             case_id=self.case_id,
             invitee_id=INVITEE,
             roles=roles if roles is not None else [CVDRole.VENDOR],
@@ -266,6 +269,7 @@ def test_the_trigger_refuses_statements_for_an_invitee_not_a_vendor() -> None:
 def _forged(
     invitation: Invitation,
     products: list[Product] | None = None,
+    roles: list[str] | None = None,
     **status_changes: Any,
 ) -> str:
     """An owner's Invite whose statements the trigger would refuse.
@@ -313,7 +317,7 @@ def _forged(
         case_id=invitation.case_id,
         actor=VENDOR,
         to=[invitation.manager.actor_id],
-        roles=["vendor"],
+        roles=roles or ["vendor"],
         report_statements=forged,
         at=RECEIVED_AT,
     )
@@ -332,7 +336,8 @@ def test_the_case_manager_refuses_a_status_not_authored_by_the_reporter() -> (
     result = invitation.deliver(activity_id)
 
     assert result.disposition.value == "refused", result
-    assert "sent no report" in str(result.reason)
+    assert "original report" in str(result.reason)
+    assert VENDOR in str(result.reason)
     assert INVITEE not in invitation.case().actor_participant_index
 
 
@@ -417,3 +422,107 @@ def test_the_case_manager_refuses_a_combination_of_products_not_carried() -> (
 
     assert result.disposition.value == "refused", result
     assert "CM-36-006" in str(result.reason)
+
+
+@pytest.mark.spec("CSAF-02-011")
+def test_the_case_manager_refuses_statements_for_an_invitee_not_a_vendor() -> (
+    None
+):
+    """Only a vendor's record holds products (CM-36-002); the refusal names
+    every other failed check too (RSH-09-011)."""
+    invitation = Invitation()
+    activity_id = _forged(invitation, roles=["deployer"], attributedTo=VENDOR)
+
+    result = invitation.deliver(activity_id)
+
+    assert result.disposition.value == "refused", result
+    assert "CM-36-002" in str(result.reason)
+    assert "original report" in str(result.reason)
+    assert INVITEE not in invitation.case().actor_participant_index
+
+
+@pytest.mark.spec("CSAF-02-011")
+def test_the_case_manager_refuses_a_status_of_another_case() -> None:
+    invitation = Invitation()
+    activity_id = _forged(
+        invitation, context="https://example.org/cases/other"
+    )
+
+    result = invitation.deliver(activity_id)
+
+    assert result.disposition.value == "refused", result
+    assert "names case 'https://example.org/cases/other'" in str(result.reason)
+
+
+@pytest.mark.spec("CSAF-02-011")
+def test_the_case_manager_refuses_products_that_combine_each_other() -> None:
+    """A combined product never reaches itself through its parts
+    (CM-36-004), among the products an Invite carries as among held ones."""
+    invitation = Invitation()
+
+    def combined(id_: str, beginning: str) -> Product:
+        return Product.model_validate(
+            {
+                "id": id_,
+                "name": f"Combination {id_}",
+                "beginning_product_reference": beginning,
+                "subpaths": [
+                    {
+                        "category": "installed_on",
+                        "next_product_reference": "https://example.org/p/c",
+                    }
+                ],
+                **authored_times(RECEIVED_AT),
+            }
+        )
+
+    plain = make(Product, id_="https://example.org/p/c", name="Platform")
+    first = combined("https://example.org/p/a", "https://example.org/p/b")
+    second = combined("https://example.org/p/b", "https://example.org/p/a")
+    activity_id = _forged(invitation, products=[plain, first, second])
+
+    result = invitation.deliver(activity_id)
+
+    assert result.disposition.value == "refused", result
+    assert "reaches itself" in str(result.reason)
+
+
+@pytest.mark.spec("CSAF-02-013")
+def test_a_re_invite_keeps_the_record_it_seated() -> None:
+    """A re-invite sends a new stub Invite on the record as it is
+    (CM-11-015), so the statements it carries add nothing."""
+    invitation = Invitation()
+    first = invitation.trigger([OTHER_NAME])
+    assert invitation.deliver(first["id"]).disposition.value == "applied"
+    seated = invitation.invitee_record()
+
+    again = invitation.trigger([OTHER_NAME])
+    result = invitation.deliver(again["id"])
+
+    assert result.disposition.value == "applied", result
+    record = invitation.invitee_record()
+    assert record.products == seated.products
+    assert record.product_statuses == seated.product_statuses
+
+
+@pytest.mark.spec("CSAF-02-013")
+def test_a_case_manager_invite_seats_the_invitee_with_its_statements() -> None:
+    """An Owner that is the CASE_MANAGER seats the invitee itself, with
+    what the original report states about it (CM-11-006)."""
+    invitation = Invitation()
+    dl = invitation.manager.dl
+    manager_record = dl.read(
+        invitation.case().actor_participant_index[invitation.manager.actor_id]
+    )
+    assert isinstance(manager_record, CaseParticipant)
+    manager_record.case_roles = [CVDRole.CASE_OWNER, CVDRole.CASE_MANAGER]
+    dl.save(manager_record)
+
+    invitation.trigger([OTHER_NAME], by_case_manager=True)
+
+    record = invitation.invitee_record()
+    [product] = record.products
+    assert product.name == "Other Co Other Gadget"
+    [status] = record.product_statuses
+    assert status.attributed_to == FINDER
+    assert status.product == product.id_

@@ -67,7 +67,6 @@ from vultron.core.behaviors.case.nodes.suggest_actor.accept_offer import (
 )
 from vultron.core.behaviors.sender.send_tree import sender_side_bt
 from vultron.core.models.ledger_position import LedgerPosition
-from vultron.core.models.report_statements import ReportStatements
 
 logger = logging.getLogger(__name__)
 
@@ -97,7 +96,6 @@ def case_manager_invite_actor_trigger_bt(
     offered_roles: list[str],
     actor_config: ActorConfig | None = None,
     captured: dict | None = None,
-    report_statements: ReportStatements | None = None,
 ) -> py_trees.behaviour.Behaviour:
     """Return the direct-invite BT of a Case Owner that is the CASE_MANAGER.
 
@@ -116,9 +114,6 @@ def case_manager_invite_actor_trigger_bt(
             stub Invite's reply deadline (CM-11-014, CM-28-012).
         captured: Optional dict; ``captured["activity"]`` is set to the
             stub Invite sent.
-        report_statements: What the case's original report states about the
-            invitee, which the seated record starts with (ADR-0220); the
-            trigger has checked them.
     """
     return ActTransaction(
         name="CaseManagerInviteActorToCaseTriggerBT",
@@ -128,7 +123,6 @@ def case_manager_invite_actor_trigger_bt(
                 credits_sender=False,
                 actor_config=actor_config,
                 captured=captured,
-                report_statements=report_statements,
             )
         ],
     )

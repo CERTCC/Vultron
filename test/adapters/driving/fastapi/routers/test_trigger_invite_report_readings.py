@@ -18,18 +18,31 @@ report's attachments at the edge and hands the readings to the trigger
 """
 
 import json
+from typing import cast
 
 import pytest
+from fastapi import BackgroundTasks
 
 from test.support.objects import make
 from test.wire.csaf._documents import vulnerability_report_document
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
+from vultron.adapters.driving.fastapi.routers.trigger_actor import (
+    invitations,
+)
 from vultron.adapters.driving.fastapi.routers.trigger_actor.invitations import (
     _original_report_readings,
 )
 from vultron.core.models.attached_document import AttachedDocument
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.report import VulnerabilityReport
+from vultron.core.ports.trigger_dispatcher import TriggerDispatcher
+from vultron.core.use_cases.triggers.request_bodies import (
+    InviteActorToCaseRequest,
+)
+from vultron.core.use_cases.triggers.requests import (
+    InviteActorToCaseTriggerRequest,
+)
+from vultron.enums.roles import CVDRole
 
 OWNER = "https://vendor.example.org/actors/vendor"
 FINDER = "https://finder.example.org/actors/finder"
@@ -91,3 +104,51 @@ def test_an_unknown_case_gives_no_reading(dl: SqliteDataLayer) -> None:
         _original_report_readings(dl, "https://example.org/cases/none", OWNER)
         == []
     )
+
+
+def _routed_request(
+    dl: SqliteDataLayer,
+    monkeypatch: pytest.MonkeyPatch,
+    case_id: str,
+    names: list[str],
+) -> InviteActorToCaseTriggerRequest:
+    """The trigger request the route builds for *names*."""
+    captured: dict[str, InviteActorToCaseTriggerRequest] = {}
+
+    def run_trigger(request: InviteActorToCaseTriggerRequest, **_: object):
+        captured["request"] = request
+
+    monkeypatch.setattr(invitations, "run_trigger", run_trigger)
+    invitations.trigger_invite_actor_to_case(
+        OWNER,
+        InviteActorToCaseRequest(
+            case_id=case_id,
+            invitee_id="https://other.example.org/actors/other",
+            roles=[CVDRole.VENDOR],
+            csaf_vendor_names=names,
+        ),
+        BackgroundTasks(),
+        dispatcher=cast(TriggerDispatcher, None),
+        actor_dl=dl,
+    )
+    return captured["request"]
+
+
+@pytest.mark.spec("CSAF-02-008")
+def test_the_route_reads_the_report_only_when_vendor_names_are_given(
+    dl: SqliteDataLayer, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    csaf = make(
+        AttachedDocument,
+        id_=f"{REPORT_ID}/csaf",
+        media_type="application/json",
+        content=json.dumps(vulnerability_report_document()),
+    )
+    case_id = _case(dl, csaf)
+
+    named = _routed_request(dl, monkeypatch, case_id, ["Example Vendor"])
+    unnamed = _routed_request(dl, monkeypatch, case_id, [])
+
+    assert named.csaf_vendor_names == ["Example Vendor"]
+    assert len(named.claims_readings) == 1
+    assert unnamed.claims_readings == []

@@ -34,6 +34,8 @@ relevant_packages:
   - vultron.core.models
   - vultron.core.behaviors
   - vultron.core.use_cases
+  - vultron.core.services
+  - vultron.adapters
   - vultron.wire.as2
   - vultron.wire.csaf
 ---
@@ -44,7 +46,7 @@ A vendor's participant record holds its products, and every participant's
 statements about them, as authored product statuses (ADR-0220). The product and
 its offers are built (CM-36, `vultron/core/models/product.py`), and so are product
 statuses (CM-37, `vultron/core/models/product_status.py`), and so are the
-original report's statements (CSAF-02-008 to CSAF-02-012); the rest is not.
+original report's statements (CSAF-02-008 to CSAF-02-013); the rest is not.
 
 ## Order
 
@@ -103,14 +105,14 @@ The product status, its declaration and its ledger entry are built (CM-37,
   (`vultron/core/services/case_product_statuses.py`) is every reason the
   CASE_MANAGER refuses a status; the trigger asks it too (RSH-09). A new check
   for a status, such as one that reads fix readiness, is a line there.
-- **Report statements arrive by the same write.** A status the CASE_MANAGER puts
-  on a record from the original report (#6783) is appended with
-  `attach_product_status`, authored by the reporter, so a replica copies it as it
-  copies any other.
+- **Report statements arrive on the record they belong to.** A status from the
+  original report is on the record when it is seated, authored by the reporter,
+  so the entry that adds the record carries it and a replica copies it with the
+  record; no `attach_product_status` write follows.
 
 ## Statements From the Original Report
 
-Built (#6783; CSAF-02-008 to CSAF-02-012). What later work needs from it:
+Built (#6783; CSAF-02-008 to CSAF-02-013). What later work needs from it:
 
 - **One conversion, keyed on the CSAF `product_id`.** The reader holds each full
   product name below a vendor branch (`ReportClaims.products`) and each
@@ -128,7 +130,8 @@ Built (#6783; CSAF-02-008 to CSAF-02-012). What later work needs from it:
   the original report again at the edge (`csaf_vendor_names`), the trigger
   carries the result as the Invite's `reportStatements`, and the CASE_MANAGER
   asks `report_statement_refusals` before the stub Invite seats the record with
-  them. The CASE_MANAGER reads no CSAF; an Invite with none gives none.
+  them, reading them from the `/report_statements` act key. The CASE_MANAGER
+  reads no CSAF; an Invite with none gives none.
 - **A record is born with them.** The record that adds a participant carries its
   products and statuses, so the ledger entry and every replica hold them with no
   separate write. A re-invite keeps the record as it is (CM-11-015).

@@ -160,3 +160,59 @@ def test_a_product_with_no_name_is_skipped_and_a_bad_helper_dropped() -> None:
     [widget_claim] = [p for p in claims.products if p.product_id == "WIDGET-1"]
     assert widget_claim.product_identification_helper is None
     assert "GADGET-1.0" not in {p.product_id for p in claims.products}
+
+
+def test_a_product_below_an_unnamed_vendor_branch_names_no_vendor() -> None:
+    """A product is a vendor's only below a vendor branch that names it."""
+    data = _nested()
+    data["product_tree"]["branches"][1].pop("name")
+
+    claims = _claims(data)
+
+    assert [p.product_id for p in claims.products] == ["WIDGET-1"]
+
+
+def test_a_repeated_product_id_is_read_once() -> None:
+    """A ``product_id`` names one product inside its document."""
+    data = _nested()
+    gadget = data["product_tree"]["branches"][1]["branches"][0]["branches"][0]
+    gadget["product"]["product_id"] = "WIDGET-1"
+
+    claims = _claims(data)
+
+    assert [(p.product_id, p.vendor) for p in claims.products] == [
+        ("WIDGET-1", "Example Vendor")
+    ]
+
+
+def test_a_product_whose_branch_step_is_invalid_is_skipped() -> None:
+    data = _nested()
+    data["product_tree"]["branches"][1]["branches"][0]["category"] = "bogus"
+
+    claims = _claims(data)
+
+    assert "GADGET-1.0" not in {p.product_id for p in claims.products}
+
+
+def test_contradicting_lists_give_the_product_no_status() -> None:
+    """CSAF test 6.1.6: a product both affected and fixed states nothing a
+    status can hold, so it is skipped; the other product's status stays."""
+    data = _nested()
+    data["vulnerabilities"][0]["product_status"]["fixed"].append("WIDGET-1")
+
+    [vul] = _claims(data).vulnerabilities
+
+    assert [s.product_id for s in vul.product_statuses] == ["GADGET-1.0"]
+
+
+def test_a_remediation_the_model_refuses_is_skipped() -> None:
+    data = _nested()
+    data["vulnerabilities"][0]["remediations"][0]["category"] = "bogus"
+
+    [vul] = _claims(data).vulnerabilities
+
+    widget = next(
+        s for s in vul.product_statuses if s.product_id == "WIDGET-1"
+    )
+    assert widget.remediations == []
+    assert [str(s) for s in widget.product_status] == ["known_affected"]

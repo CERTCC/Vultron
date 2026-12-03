@@ -375,19 +375,26 @@ groups:
       The CASE_MANAGER MUST refuse a Case Owner's Invite that carries
       `reportStatements` (CSAF-02-010) unless the invitee is offered VENDOR,
       each product is new to the case, a combined product names only products
-      carried with it, and each status names the case, a vulnerability item the
-      case holds and, as its author, the sender of a report the case holds.
+      carried with it and never reaches itself, and each status names the case,
+      a vulnerability item the case holds and, as its author, the sender of the
+      case's original report.
     rationale: >-
       These are the checks an offered product and status meet (CM-36-002,
-      CM-36-006, CM-37-003), asked of a record that does not exist yet. The
-      author check keeps the statements the reporter's: a Case Owner cannot
-      credit its own statement to another participant. None judges whether a
-      statement is true. Refusing whole and naming every check tells the Case
-      Owner everything wrong at once (RSH-09).
+      CM-36-004, CM-36-006, CM-37-003), asked of a record that does not exist
+      yet. The author check pins whom a status names: the Case Owner may change
+      what a status says (CSAF-02-010), but it can name no author other than the
+      original report's sender. None judges whether a statement is true.
+      Refusing whole and naming every check tells the Case Owner everything
+      wrong at once (RSH-09).
     verification: >-
       `test/core/use_cases/received/test_report_statements_at_invitation.py::test_the_case_manager_refuses_a_status_not_authored_by_the_reporter`
-      and `::test_the_case_manager_refuses_a_status_of_an_item_it_lacks` check
-      that the Invite is refused and no record is seated;
+      and `::test_the_case_manager_refuses_a_status_of_an_item_it_lacks`,
+      `::test_the_case_manager_refuses_a_status_of_another_case`,
+      `::test_the_case_manager_refuses_statements_for_an_invitee_not_a_vendor`,
+      `::test_the_case_manager_refuses_a_product_the_case_already_holds`,
+      `::test_the_case_manager_refuses_a_combination_of_products_not_carried`
+      and `::test_the_case_manager_refuses_products_that_combine_each_other`
+      check that the Invite is refused and no record is seated;
       `::test_a_vendor_invited_later_gets_the_reporter_statuses` checks that an
       admitted one seats the record with them.
     adr:
@@ -411,7 +418,11 @@ groups:
       reporter, so no participant is credited with a statement it did not make.
     verification: >-
       `test/core/use_cases/received/test_report_statements_at_invitation.py::test_a_vendor_invited_later_gets_the_reporter_statuses`
-      checks that the seated record holds the product and the reporter's status.
+      checks that the seated record holds the product and the reporter's status;
+      `::test_a_case_manager_invite_seats_the_invitee_with_its_statements`
+      checks the same for an Owner that is the CASE_MANAGER, and
+      `::test_a_re_invite_keeps_the_record_it_seated` that a re-invite
+      leaves the record as it is.
     adr:
     - ADR-0220
     stories:

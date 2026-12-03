@@ -78,8 +78,10 @@ _PER_ACT_SUFFIX = re.compile(r"_(?:id|ids|uri|obj|content)$")
 #: (``offered_role``, ``carried_role``, ``granted_role``), a recommendation's
 #: roles (``suggested_roles``, ``injected_roles``), a proposer's
 #: (``proposer_case_roles``) and the roles an on-behalf status's states
-#: require (``on_behalf_roles``).  A participant's roles a helper reads from
-#: the store at tick time (``recorded_roles``) are neither.  Nor is the act's
+#: require (``on_behalf_roles``).  So are the report statements an Invite
+#: carries (``report_statements``) and the Case Owner's vendor name a
+#: proposal states (``owner_vendor``).  A participant's roles a helper
+#: reads from the store at tick time (``recorded_roles``) are neither.  Nor is the act's
 #: instant (``at``, ``published``), a run key every node reads from the run
 #: (ADR-0176).
 _PER_ACT_NAMES: frozenset[str] = frozenset(
@@ -107,11 +109,13 @@ _PER_ACT_NAMES: frozenset[str] = frozenset(
         "offered_role",
         "offered_roles",
         "on_behalf_roles",
+        "owner_vendor",
         "position",
         "proposal_dict",
         "proposer_case_roles",
         "refused_entry",
         "rejection_reason",
+        "report_statements",
         "request",
         "requested_by",
         "snapshot",

@@ -59,8 +59,13 @@ from vultron.core.models.vulnerability_item import (
     VulnerabilityItemId,
 )
 from vultron.core.ports.case_persistence import CasePersistence
-from vultron.core.services.case_content import listed_item
-from vultron.core.services.case_products import held_product
+from vultron.core.services.case_product_statuses import (
+    status_placement_refusals,
+)
+from vultron.core.services.case_products import (
+    combines_itself,
+    held_product,
+)
 from vultron.core.services.report_case_inputs import (
     makes_vulnerability_item,
     proposed_item_from_claims,
@@ -135,9 +140,10 @@ def invitee_report_statements(
 
     The products the report names under any of *vendor_names*, and the
     reporter's statuses of them for each of the case's *items* that one of
-    the report's vulnerabilities became: the item that carries one of the
-    vulnerability's tracking IDs, the CVE ID first (CSAF-03-008).  A status
-    of a vulnerability the case holds no item for stays in the report.
+    the report's vulnerabilities became: the first of *items* that carries
+    one of the tracking IDs the vulnerability's item would carry
+    (CSAF-03-008).  A status of a vulnerability the case holds no item for
+    stays in the report.
     ``None`` when the report names no product under those names.
     """
     products = proposed_products(claims, vendor_names)
@@ -178,23 +184,19 @@ def original_report(
     return report if isinstance(report, VulnerabilityReport) else None
 
 
-def case_reporter_ids(
+def original_reporter_id(
     dl: CasePersistence, case: VulnerabilityCase
-) -> set[str]:
-    """The senders of the reports *case* holds: whose statements they carry.
+) -> str | None:
+    """The sender of *case*'s original report, whose statements it carries.
 
     A report's sender is its ``attributed_to`` (CP-01-004), in its canonical
-    spelling (OID-01-006).  A report this store does not hold names nobody.
+    spelling (OID-01-006); ``None`` when this store holds no original report
+    or it names no sender.
     """
-    reporters: set[str] = set()
-    for ref in case.vulnerability_reports:
-        report_id = ref if isinstance(ref, str) else getattr(ref, "id_", None)
-        report = dl.read(report_id) if report_id else None
-        if isinstance(report, VulnerabilityReport) and isinstance(
-            report.attributed_to, str
-        ):
-            reporters.add(normalise_actor_id(report.attributed_to))
-    return reporters
+    report = original_report(dl, case)
+    if report is None or not isinstance(report.attributed_to, str):
+        return None
+    return normalise_actor_id(report.attributed_to) or None
 
 
 def report_statements_role_refusal(
@@ -213,6 +215,39 @@ def report_statements_role_refusal(
     )
 
 
+def _product_refusals(
+    dl: CasePersistence,
+    case: VulnerabilityCase,
+    products: Sequence[Product],
+) -> list[str]:
+    """Why the case cannot take *products* onto one new record.
+
+    Each is new to the case (CM-36-001), and a combined one names only
+    products carried with it and never reaches itself through them
+    (CM-36-004, CM-36-006), judged as the offer path judges a held one
+    (:func:`~vultron.core.services.case_products.combines_itself`).
+    """
+    refusals: list[str] = []
+    carried = {product.id_ for product in products}
+    for product in products:
+        if held_product(dl, case, product.id_) is not None:
+            refusals.append(
+                f"case '{case.id_}' already holds a product '{product.id_}';"
+                " a new product needs a new id (CM-36-001)"
+            )
+        if unknown := [p for p in product.part_ids() if p not in carried]:
+            refusals.append(
+                f"combined product '{product.id_}' names products the Invite"
+                f" does not carry: {unknown} (CM-36-006)"
+            )
+        elif combines_itself(dl, case, product, also=products):
+            refusals.append(
+                f"combined product '{product.id_}' reaches itself through"
+                " the products it names (CM-36-004)"
+            )
+    return refusals
+
+
 def report_statement_refusals(
     dl: CasePersistence,
     case: VulnerabilityCase,
@@ -227,10 +262,12 @@ def report_statement_refusals(
     of a record that does not exist yet: the invitee is offered VENDOR, when
     *invitee_roles* is given (:func:`report_statements_role_refusal`, which
     the CASE_MANAGER asks with the roles it checks); each product is new to
-    the case, and a combined one names only products carried with it; each
-    status names its case, a vulnerability item the case holds, and as its
-    author the sender of a report the case holds, since these are the
-    reporter's statements (ADR-0220). Each is named, so a refusal tells the
+    the case, and a combined one names only products carried with it and
+    never itself; each status names its case and a vulnerability item the
+    case holds (:func:`~vultron.core.services.case_product_statuses.\
+status_placement_refusals`), and as its author the sender of the case's
+    original report, since these are that reporter's statements
+    (ADR-0220). Each is named, so a refusal tells the
     Case Owner everything wrong at once (RSH-09-011, EH-07-001). None judges
     whether a statement is true.
     """
@@ -239,43 +276,26 @@ def report_statement_refusals(
         role_refusal := report_statements_role_refusal(invitee_roles)
     ):
         refusals.append(role_refusal)
-    carried = {product.id_ for product in statements.invitee_products}
-    for product in statements.invitee_products:
-        if held_product(dl, case, product.id_) is not None:
-            refusals.append(
-                f"case '{case.id_}' already holds a product '{product.id_}';"
-                " a new product needs a new id (CM-36-001)"
-            )
-        if unknown := [p for p in product.part_ids() if p not in carried]:
-            refusals.append(
-                f"combined product '{product.id_}' names products the Invite"
-                f" does not carry: {unknown} (CM-36-006)"
-            )
-    reporters = case_reporter_ids(dl, case)
+    refusals.extend(_product_refusals(dl, case, statements.invitee_products))
+    reporter = original_reporter_id(dl, case)
     for status in statements.reporter_statuses:
-        if normalise_actor_id(status.attributed_to) not in reporters:
+        if normalise_actor_id(status.attributed_to) != reporter:
             refusals.append(
                 f"status '{status.id_}' names '{status.attributed_to}' as its"
-                f" author, who sent no report case '{case.id_}' holds"
-                " (CM-37-001, ADR-0220)"
+                " author, not the sender of case"
+                f" '{case.id_}''s original report (CM-37-001, ADR-0220)"
             )
-        if status.context != case.id_:
-            refusals.append(
-                f"status '{status.id_}' names case '{status.context}', not"
-                f" '{case.id_}' (CM-37-001)"
-            )
-        if listed_item(dl, case, status.vulnerability_item) is None:
-            refusals.append(
-                f"case '{case.id_}' holds no vulnerability item"
-                f" '{status.vulnerability_item}' (CM-37-001)"
-            )
+        refusals.extend(
+            f"status '{status.id_}': {reason}"
+            for reason in status_placement_refusals(dl, case, status)
+        )
     return refusals
 
 
 __all__ = [
-    "case_reporter_ids",
     "invitee_report_statements",
     "original_report",
+    "original_reporter_id",
     "report_statement_refusals",
     "report_statements_role_refusal",
     "statements_from_proposed",

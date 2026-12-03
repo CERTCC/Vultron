@@ -139,3 +139,18 @@ def test_proposed_statements_become_the_reporters_on_minted_products() -> None:
     assert status.attributed_to == REPORTER
     assert status.context == CASE
     assert status.published == AT
+
+
+def test_report_statements_refuse_a_repeated_product_id() -> None:
+    widget = make(Product, name="Widget")
+    with pytest.raises(ValidationError, match="product id more than once"):
+        ReportStatements(invitee_products=[widget, widget])
+
+
+def test_report_statements_refuse_a_repeated_status_id() -> None:
+    widget = make(Product, name="Widget")
+    status = _status(widget.id_)
+    with pytest.raises(ValidationError, match="status id more than once"):
+        ReportStatements(
+            invitee_products=[widget], reporter_statuses=[status, status]
+        )

@@ -48,7 +48,6 @@ from vultron.core.behaviors.sender_guard import (
     ClosedSenderCheck,
     SenderCheckContext,
 )
-from vultron.core.models.report_statements import ReportStatements
 
 logger = logging.getLogger(__name__)
 
@@ -135,7 +134,6 @@ def create_invite_actor_to_case_received_tree(
     invite_id: str,
     offered_roles: list[str] | None = None,
     actor_config: ActorConfig | None = None,
-    report_statements: ReportStatements | None = None,
     *,
     sender_rule: SenderRule,
 ) -> py_trees.composites.Sequence:
@@ -198,10 +196,6 @@ def create_invite_actor_to_case_received_tree(
             can fix the anchor (PCR-03-004); at the CASE_MANAGER, the request
             its stub Invite carries out.
         offered_roles: The roles the Invite offers the invitee (CM-17-003).
-        report_statements: What the case's original report states about the
-            invitee, carried on the Owner's Invite: the CASE_MANAGER checks
-            them and seats the record with them (ADR-0220).  It reads no
-            report itself, so an Invite that carries none seats none.
         actor_config: The receiving CASE_MANAGER's configuration; its RSVP
             windows set the stub Invite's reply deadline (CM-11-014).
         sender_rule: The use case's declared sender rule; the factory
@@ -226,9 +220,7 @@ def create_invite_actor_to_case_received_tree(
             OnPaths.at_case_manager(
                 "OwnerInviteAdmissibleAtCaseManager",
                 with_act_keys(
-                    case_manager_admits_owner_invite_guard(
-                        offered_roles, report_statements
-                    ),
+                    case_manager_admits_owner_invite_guard(offered_roles),
                     owner_keys,
                 ),
             )
@@ -278,7 +270,6 @@ def create_invite_actor_to_case_received_tree(
                     list(offered_roles or []),
                     credits_sender=True,
                     actor_config=actor_config,
-                    report_statements=report_statements,
                 ),
                 owner_keys,
             )

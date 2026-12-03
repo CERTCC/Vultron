@@ -39,8 +39,14 @@ from vultron.core.behaviors.act_key_ports import (
     act_key_ports,
     act_key_remappings,
     act_value,
+    optional_act_value,
 )
-from vultron.core.behaviors.act_keys import CASE_ID, INVITEE_ID, SENDER_ID
+from vultron.core.behaviors.act_keys import (
+    CASE_ID,
+    INVITEE_ID,
+    REPORT_STATEMENTS,
+    SENDER_ID,
+)
 from vultron.core.behaviors.case.nodes.invite_actor_emit import (
     _StubInviteEmitBase,
 )
@@ -59,8 +65,9 @@ from vultron.core.models.report_statements import ReportStatements
 from vultron.enums.roles import CVDRole
 from vultron.primitives import normalise_actor_id
 
-#: The per-act keys every node here reads.
-_INVITE_KEYS = (CASE_ID, INVITEE_ID, SENDER_ID)
+#: The per-act keys every node here reads; ``/report_statements`` is
+#: optional, seeded only when the Owner's Invite carries them (ADR-0220).
+_INVITE_KEYS = (CASE_ID, INVITEE_ID, SENDER_ID, REPORT_STATEMENTS)
 
 
 class _InviteKeysMixin:
@@ -95,6 +102,14 @@ class _InviteKeysMixin:
     def _act_sender(self) -> str:
         """The sender of the received activity."""
         return act_value(self, SENDER_ID, str)  # type: ignore[arg-type]
+
+    def _act_report_statements(self) -> ReportStatements | None:
+        """The report statements the Owner's Invite carries, if any."""
+        return optional_act_value(
+            self,  # type: ignore[arg-type]
+            REPORT_STATEMENTS,
+            ReportStatements,
+        )
 
 
 class InviteeAwaitsReplyNode(_InviteKeysMixin, DataLayerConditionWithPorts):
@@ -183,26 +198,23 @@ class SeatOwnerInvitedInviteeNode(_InviteKeysMixin, _SeatInertInviteeBase):
     """Seat the inert record of the invitee the Case Owner invited (CM-11-006).
 
     The invitee and the case are the act's keys; the roles are the Owner's.
-    The record starts with the *report_statements* the Owner's Invite
-    carried, the invitee's products and the reporter's statuses of them,
-    which the admission guard has checked (ADR-0220); with none, it starts
-    with none, and the CASE_MANAGER reads no report for them.
+    The record starts with the report statements the Owner's Invite
+    carried (``/report_statements``): the invitee's products and the
+    reporter's statuses of them, which the admission guard has checked
+    (ADR-0220).  With none, it starts with none, and the CASE_MANAGER reads
+    no report for them.
     See :class:`~vultron.core.behaviors.case.nodes.invite_inert_participant._SeatInertInviteeBase`.
     """
 
     def __init__(
-        self,
-        offered_roles: list[str],
-        report_statements: ReportStatements | None = None,
-        name: str | None = None,
+        self, offered_roles: list[str], name: str | None = None
     ) -> None:
         # The case is the act's, read in ``initialise()`` (BTND-01-008).
         super().__init__(case_id="", name=name)
         self._roles = list(offered_roles)
-        self._statements = report_statements
 
     def _report_statements(self) -> ReportStatements | None:
-        return self._statements
+        return self._act_report_statements()
 
     def initialise(self) -> None:
         super().initialise()
@@ -221,7 +233,6 @@ def owner_decided_stub_invite(
     credits_sender: bool,
     actor_config: ActorConfig | None = None,
     captured: dict | None = None,
-    report_statements: ReportStatements | None = None,
 ) -> py_trees.composites.Selector:
     """Send the invitee the CASE_MANAGER's stub Invite, first or replacement.
 
@@ -252,10 +263,6 @@ def owner_decided_stub_invite(
             (CM-11-014, CM-28-012).
         captured: Optional dict; ``captured["activity"]`` is set to the stub
             Invite sent.
-        report_statements: What the case's original report states about the
-            invitee, from the Owner's Invite; the first invite seats the
-            record with them (ADR-0220).  A re-invite keeps the record as it
-            is (CM-11-015), so they change nothing there.
     """
 
     def _emit(
@@ -292,7 +299,7 @@ def owner_decided_stub_invite(
                 child=InviteeAwaitsReplyNode(name="InviteeAwaitsReplyCheck"),
             ),
             _emit(replaces_previous_stub=False),
-            SeatOwnerInvitedInviteeNode(offered_roles, report_statements),
+            SeatOwnerInvitedInviteeNode(offered_roles),
         ],
     )
     return py_trees.composites.Selector(
