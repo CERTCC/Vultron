@@ -1094,9 +1094,9 @@ groups:
       `test/architecture/test_no_receive_path_reparse.py` fails on any `model_validate` or
       `model_validate_json` call under `vultron/adapters/driving/` or `vultron/core/` whose
       argument is built from `received_evidence` or from a raw-body name, directly or through
-      a local assigned from one. `test/adapters/driving/fastapi/test_inbox_staging.py` asserts
-      that ingress stages the class the parser produced, including a case stub and a case
-      whose foreign key was set aside (#3922).
+      a local assigned from one. `test/adapters/driving/fastapi/test_inbox_holding.py` asserts
+      that ingress routes the class the parser produced, refuses a case stub as an object
+      at the parse, and keeps the class of a case whose foreign key was set aside (#3922).
     adr:
     - ADR-0211
 - id: MV-12

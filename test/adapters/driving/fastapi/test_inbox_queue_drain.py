@@ -44,7 +44,7 @@ from vultron.adapters.driving.fastapi.inbox_orchestration import (
     ports,
 )
 from vultron.adapters.driving.fastapi.inbox_queue_drain import log_if_rejected
-from vultron.adapters.inbox_staging import InlineObjectStaging
+from vultron.adapters.inbox_holding import InboxHolding
 from vultron.adapters.outbox_sealed_body import read_sealed_body_dict
 from vultron.core.behaviors.inbox import InboxOutcome, InboxOutcomeStatus
 from vultron.core.models._helpers import now_utc
@@ -170,11 +170,11 @@ def _run(dl: SqliteDataLayer, dispatcher: Mock) -> None:
     )
 
 
-def _rebuild_raises(monkeypatch: pytest.MonkeyPatch, error: Exception) -> None:
-    def _raise(self: InlineObjectStaging, _pending: Any) -> Any:
+def _reparse_raises(monkeypatch: pytest.MonkeyPatch, error: Exception) -> None:
+    def _raise(self: InboxHolding, _pending: Any) -> Any:
         raise error
 
-    monkeypatch.setattr(InlineObjectStaging, "_rebuild_from", _raise)
+    monkeypatch.setattr(InboxHolding, "_route_from", _raise)
 
 
 def _logged(caplog: pytest.LogCaptureFixture, *parts: str) -> bool:
@@ -253,14 +253,14 @@ def test_the_attempt_count_persists_across_runs(
 def test_a_dead_lettered_item_stays_held(
     dl: SqliteDataLayer, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The rebuild released the item's record; the dead letter holds it
+    """The re-parse released the item's record; the dead letter holds it
     again, so an operator can still read the activity."""
     _max_attempts(monkeypatch, 1)
     item = _queued_item(dl)
 
     _run(dl, _dispatcher(_raises))
 
-    assert InlineObjectStaging(dl).held(item.id_) is not None
+    assert InboxHolding(dl).held(item.id_) is not None
     assert dl.read(item.id_) is None
 
 
@@ -356,14 +356,14 @@ def test_a_protocol_violation_is_dropped_and_answered_at_once(
 @pytest.mark.spec("IE-06-004")
 @pytest.mark.usefixtures("outbox_drains")
 @pytest.mark.spec("IE-06-008")
-def test_a_replay_that_does_not_rebuild_is_retried_then_dead_lettered(
+def test_a_replay_whose_reparse_raises_is_retried_then_dead_lettered(
     dl: SqliteDataLayer, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A raise while rebuilding the held activity is retried like a raised
+    """A raise while re-parsing the held activity is retried like a raised
     dispatch; with no event to answer, no fault is sent."""
     _max_attempts(monkeypatch, 2)
     item = _queued_item(dl)
-    _rebuild_raises(monkeypatch, RuntimeError("rebuild failed"))
+    _reparse_raises(monkeypatch, RuntimeError("re-parse failed"))
     dispatcher = _dispatcher(Mock(return_value=HandlerResult.applied()))
 
     _run(dl, dispatcher)
@@ -379,12 +379,12 @@ def test_a_replay_that_does_not_rebuild_is_retried_then_dead_lettered(
 @pytest.mark.spec("IE-06-004")
 @pytest.mark.usefixtures("outbox_drains")
 @pytest.mark.spec("IE-06-010")
-def test_a_protocol_violation_in_the_rebuild_is_dropped(
+def test_a_protocol_violation_in_the_reparse_is_dropped(
     dl: SqliteDataLayer, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     _max_attempts(monkeypatch, 3)
     _queued_item(dl)
-    _rebuild_raises(monkeypatch, VultronProtocolViolationError("never valid"))
+    _reparse_raises(monkeypatch, VultronProtocolViolationError("never valid"))
 
     _run(dl, _dispatcher(Mock(return_value=HandlerResult.applied())))
 
@@ -398,7 +398,7 @@ def test_a_protocol_violation_in_the_rebuild_is_dropped(
 def test_a_replay_rejected_before_dispatch_is_not_lost(
     dl: SqliteDataLayer, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Extraction catches its own raise and rejects the item.  The rebuild
+    """Extraction catches its own raise and rejects the item.  The re-parse
     already released the record, so the rejection is retried and then
     dead-lettered, not dropped."""
     from vultron.core.behaviors.inbox.nodes import pipeline
@@ -418,13 +418,13 @@ def test_a_replay_rejected_before_dispatch_is_not_lost(
     (entry,) = dl.inbox_dead_letter_list()
     assert entry.activity_id == item.id_
     assert "extraction failed" in entry.last_error
-    assert InlineObjectStaging(dl).held(item.id_) is not None
+    assert InboxHolding(dl).held(item.id_) is not None
 
 
 def test_a_rejection_with_no_reason_is_still_a_failure() -> None:
     """The pipeline records no reason when no node wrote an outcome."""
     attempt = drain.ReplayAttempt()
-    attempt.rebuilt = True
+    attempt.reparsed = True
 
     attempt.settle_rejection(InboxOutcome(status=InboxOutcomeStatus.REJECTED))
 
@@ -543,7 +543,7 @@ def test_the_queue_port_queues_nothing_when_the_hold_fails(
     queue = ports.FastAPIQueuePort(
         dl=dl,
         actor_dl=dl,
-        staging=InlineObjectStaging(dl),
+        holding=InboxHolding(dl),
     )
 
     with pytest.raises(VultronWiringError):
@@ -557,12 +557,12 @@ def test_the_queue_port_queues_nothing_when_the_hold_fails(
 def test_a_replay_ingress_with_no_attempt_still_raises(
     dl: SqliteDataLayer, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Without a drain's attempt record the rebuild's raise is only re-raised,
+    """Without a drain's attempt record the re-parse's raise is only re-raised,
     so ``ParsePayloadNode`` rejects it as before."""
     item = _queued_item(dl)
-    _rebuild_raises(monkeypatch, RuntimeError("rebuild failed"))
+    _reparse_raises(monkeypatch, RuntimeError("re-parse failed"))
 
-    with pytest.raises(RuntimeError, match="rebuild failed"):
+    with pytest.raises(RuntimeError, match="re-parse failed"):
         drain.StoredActivityIngressAdapter(dl=dl).parse(item.id_)
 
 
@@ -588,7 +588,7 @@ def _writes_then(dl: SqliteDataLayer, error: BaseException) -> Callable:
 def _assert_untouched(dl: SqliteDataLayer, item: as_Activity, count: int):
     """The four IE-06-005 facts after an interrupted attempt."""
     assert dl.inbox_list() == [item.id_], "the id is still queued"
-    assert InlineObjectStaging(dl).held(item.id_) is not None, "still held"
+    assert InboxHolding(dl).held(item.id_) is not None, "still held"
     assert dl.get_inbox_attempt_count(item.id_) == count, "count unchanged"
     assert dl.read(_ACT_WRITE) is None, "nothing the act wrote is kept"
     assert dl.inbox_dead_letter_list() == []
@@ -653,7 +653,7 @@ def test_an_interrupted_attempt_is_replayed_by_the_next_drain(
 
     dispatcher.dispatch.assert_called_once()
     assert dl.inbox_list() == []
-    assert InlineObjectStaging(dl).held(item.id_) is None
+    assert InboxHolding(dl).held(item.id_) is None
 
 
 def _serve_once(

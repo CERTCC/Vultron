@@ -413,6 +413,39 @@ class VultronReusedActivityIdError(VultronProtocolViolationError):
         )
 
 
+class VultronEmbeddedActMisattributedError(VultronProtocolViolationError):
+    """Raised when a delivery embeds an act under an id held as another's act.
+
+    An activity id names one act (ID-01-001), so an embedded act whose id the
+    receiver holds as an act of a different actor is not that act: it is
+    refused at ingress, before routing, as a reused id is (IE-10-006, the
+    sibling of IE-10-002).  Only the two actors are compared, never content.
+
+    Args:
+        activity_id: The delivery's own id.
+        act_id: The embedded act's id.
+        carried_actor: The actor the embedded act names.
+        held_actor: The actor of the act the receiver holds under *act_id*.
+    """
+
+    def __init__(
+        self,
+        activity_id: str,
+        act_id: str,
+        carried_actor: str,
+        held_actor: str,
+    ):
+        self.activity_id = activity_id
+        self.act_id = act_id
+        self.carried_actor = carried_actor
+        self.held_actor = held_actor
+        super().__init__(
+            f"activity '{activity_id}' embeds act '{act_id}' as an act of"
+            f" '{carried_actor}', but the act held under that id is"
+            f" '{held_actor}'s, so the delivery is refused (IE-10-006)"
+        )
+
+
 class VultronReferenceResolutionError(VultronError, ValueError):
     """Raised when an IRI reference in an object-only slot cannot be materialised.
 

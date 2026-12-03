@@ -6,7 +6,8 @@ description: >
   Rules for the core BT-backed inbox orchestration module: orchestration
   belongs in core/, the narrow route-level guard exception, the two-adapter
   seam and verdict mapping, the path from receipt to permanent storage (ingress
-  writes nothing; one staged record per message holds a deferred activity),
+  writes nothing; routing acts on the message as sent, ADR-0224; one held
+  record per message holds a deferred activity),
   redelivery detection and the reused-id refusal, which evidence a routed copy
   carries, the door order and the seen-before door's answer to a resend, what
   each final outcome leaves (the archive, a receipt stub, the hold),
@@ -27,9 +28,11 @@ related_specs:
   - specs/handler-protocol.yaml
   - specs/inbox-endpoint.yaml
   - specs/datalayer.yaml
+  - specs/signing.yaml
   - specs/idempotency.yaml
   - specs/protocol-asks.yaml
   - specs/actor-knowledge-model.yaml
+  - specs/message-validation.yaml
 related_notes:
   - notes/architecture-hexagonal.md
   - notes/use-case-protocol.md
@@ -40,6 +43,8 @@ related_notes:
 relevant_packages:
   - vultron/core/behaviors/inbox
   - vultron/adapters/driving/fastapi
+  - vultron/adapters/inbox_holding
+  - vultron/wire/as2/rehydration
 ---
 
 # Inbox Orchestration — BT Module Design
@@ -118,15 +123,17 @@ the last one writes what it carries:
    it" scan (`case_is_announced`, `recorded_stub_invites`, #4866). Not its inline
    objects: a stored inline object *is* the receiver's record, so a stored case is a
    replica whose trust check trusts the sender's own snapshot (PCR-03-004, #4674).
-2. **Routing reads through a staging store.** The routed activity is rebuilt by the
-   store's read pipeline, which is what turns the parsed graph into the shape the
-   patterns match, so the activity's row and its inline objects are staged in
-   `InlineObjectStaging` (`vultron/adapters/inbox_staging/staging.py`): an
-   in-memory store read after the receiver's own store for every other id, and
-   emptied around each use. Without the staged object the activity's `object_`
-   stays a bare id, which no pattern's object type accepts (SE-01-006), so an
-   activity whose sender carried its object inline would be read as
-   `UNKNOWN_UNRESOLVABLE_OBJECT`.
+2. **Routing acts on the message as sent** (ADR-0224). The routed activity is the
+   parsed one, with each inline object as its sender sent it; only references are
+   resolved against the receiver's store (`resolve_received_references`, called by
+   `InboxHolding` in `vultron/adapters/inbox_holding/holding.py`): a bare id, and a
+   typed reference whose held object is of the type it names (MV-10-011). Reason:
+   a store read merges what the sender said with what the receiver holds, so a held
+   copy silently replaces a carried status or type (#6625, #6632). An embedded act of
+   another actor routes as carried too, held or not: the inbox verified its author's
+   proof before parsing (SIG-03-006), so no held record stands in for it and nothing
+   compares the two. A guard that needs the receiver's record reads it by id
+   (HP-08-006).
 3. **The handler writes the core record, after its guards** (CLP-10-039). Once the
    door guards admit the message, intake records the received body as a `HELD`
    `ReceivedActivityRecord` under the receiver's key (CLP-10-010, CLP-10-017), and an
@@ -310,8 +317,8 @@ ledgered (ASK-07-008).
 
 **The queue replay retries back to back and settles on what it saw.** A re-queued item
 goes to the back of the inbox queue and is attempted again in the same drain, so the
-retries are not spaced in time; the persisted count matters across runs. The rebuild
-releases the held record, so a rejection after the rebuild and before dispatch (a node
+retries are not spaced in time; the persisted count matters across runs. The replay's
+re-parse releases the held record, so a rejection after it and before dispatch (a node
 that caught its own raise, such as extraction) is retried like a raise, or the item is
 lost; a handler's verdict is final. A dead-lettered item stays held for the operator, so
 a resend of it routes the held copy as a redelivery (IE-10-001) and does not release it.

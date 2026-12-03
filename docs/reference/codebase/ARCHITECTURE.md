@@ -61,9 +61,9 @@ HTTP POST /actors/{actor_id}/inbox  (wire: AS2 JSON)
   -> HTTP 202 Accepted; work continues in a BackgroundTasks task
   -> inbox orchestration           `vultron/adapters/driving/fastapi/inbox_orchestration/pipeline.py`
      (BT work runs in a worker thread via asyncio.to_thread, IE-06-007)
-  -> rehydrate() via staging       `vultron/adapters/inbox_staging/staging.py`, `vultron/wire/as2/rehydration/`
-     (activity and inline objects staged in a throwaway store; ingress writes nothing, DL-06-006, IO-03-004;
-      a deferred activity is held whole on its own `ReceivedActivityRecord`, marked as owing a replay)
+  -> rehydrate() as received       `vultron/adapters/inbox_holding/holding.py`, `vultron/wire/as2/rehydration/`
+     (references resolved, inline objects kept as sent, ADR-0224; ingress writes nothing, DL-06-006, IO-03-004;
+      a deferred activity is held as its sealed body on its own `ReceivedActivityRecord`, marked as owing a replay)
   -> semantic extraction           `vultron/wire/as2/extractor/`
      (AS2 pattern -> MessageSemantics + VultronEvent)
   -> dispatcher                    `vultron/core/dispatcher.py` (port: `vultron/core/ports/dispatcher.py`)

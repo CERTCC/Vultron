@@ -189,9 +189,8 @@ def actor_db_url(db_url: str, actor_id: str) -> str:
 def _memory_store_prefix(db_url: str) -> str:
     """Return the resolved-URL prefix every store of an in-memory deployment shares.
 
-    :func:`actor_db_url` names each per-actor store ``{base}-{slug}``, and
-    :func:`scratch_memory_url` names each scratch store ``{base}-~{purpose}``,
-    so this prefix selects one deployment's stores out of the process-wide
+    :func:`actor_db_url` names each per-actor store ``{base}-{slug}``, so
+    this prefix selects one deployment's stores out of the process-wide
     engine cache.
 
     Like the file-mode ``{stem}-*`` glob it mirrors, the prefix cannot tell
@@ -200,32 +199,6 @@ def _memory_store_prefix(db_url: str) -> str:
     one is the other followed by ``-``.
     """
     return f"sqlite:///file:{_memory_base_name(db_url)}-"
-
-
-def scratch_memory_url(db_url: str, purpose: str) -> str:
-    """Return a named in-memory URL template beside the deployment *db_url*.
-
-    A scratch store is always in memory, whatever *db_url* is, and is named
-    after the deployment so that two applications in one process never share
-    one (see :func:`_memory_base_name`).  For an in-memory deployment the
-    name keeps the deployment's prefix, so disposing the deployment disposes
-    its scratch stores too.  The ``~`` after that prefix is a character no
-    :func:`actor_slug` contains, so no actor's own store shares the name.
-
-    Args:
-        db_url: The deployment's configured SQLAlchemy URL template.
-        purpose: A slug naming what the scratch store is for.
-
-    Returns:
-        An in-memory URL template, resolved per actor like any other.
-    """
-    if _is_memory_url(db_url):
-        base = _memory_base_name(db_url)
-    else:
-        base = Path(db_url.partition("///")[2]).stem or _DEFAULT_MEMORY_BASE
-    return (
-        f"sqlite:///file:{base}-~{purpose}?mode=memory&cache=shared&uri=true"
-    )
 
 
 def fresh_memory_url(purpose: str) -> str:
@@ -390,9 +363,7 @@ def open_memory_store_slugs(db_url: str) -> set[str]:
     resolved URL names the deployment it belongs to.  Only stores named under
     *db_url*'s base name are returned, so two in-memory deployments in one
     process (two apps, or the nodes of a multi-node test harness) each see only
-    their own stores (DL-07-011, DL-07-013).  Scratch stores, whose name puts a
-    ``~`` right after the deployment prefix, are not actor stores and are
-    skipped.
+    their own stores (DL-07-011, DL-07-013).
 
     Args:
         db_url: The deployment's in-memory SQLAlchemy URL template.
@@ -408,7 +379,7 @@ def open_memory_store_slugs(db_url: str) -> set[str]:
         if not key.startswith(prefix):
             continue
         name = key[len(prefix) :].split("?", 1)[0]
-        if name and not name.startswith("~"):
+        if name:
             slugs.add(name)
     return slugs
 

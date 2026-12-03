@@ -82,7 +82,6 @@ def hold_for_replay(
     received_body: str,
     *,
     received_at: datetime,
-    replay_rows_json: str = "[]",
     awaiting_case_id: str | None = None,
     verified_proofs: Sequence[VerifiedProof] = (),
 ) -> bool:
@@ -134,7 +133,6 @@ def hold_for_replay(
                 stage=ReceivedStage.HELD,
                 replay_owed=True,
                 awaiting_case_id=awaiting_case_id,
-                replay_rows_json=replay_rows_json,
                 received_at=received_at,
                 verified_proofs=list(verified_proofs),
             )
@@ -177,7 +175,6 @@ def hold_for_replay(
                 "stage": ReceivedStage.HELD,
                 "replay_owed": True,
                 "awaiting_case_id": awaiting_case_id,
-                "replay_rows_json": replay_rows_json,
             }
         )
     )
@@ -221,7 +218,6 @@ def hold_unjudged_for_replay(dl: CasePersistence, activity_id: str) -> None:
             stage=ReceivedStage.HELD,
             replay_owed=True,
             received_at=record.received_at,
-            replay_rows_json=record.replay_rows_json,
             verified_proofs=record.verified_proofs,
         )
     )

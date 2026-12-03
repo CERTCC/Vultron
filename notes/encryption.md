@@ -245,7 +245,7 @@ The rules are SIG-01 to SIG-05; these notes say how to build them.
   `adapters/driving/fastapi/verified_proofs.py`); the ingress adapter seals
   them on the parsed activity beside its evidence, the extractor puts them on
   the event, and intake writes them in the record's first save. Every later
-  save keeps them: a hold copies them from the staged rebuild or the
+  save keeps them: a hold copies them from the routed delivery or the
   released record, a replay seals them again from the held record, and the
   archive keeps the record's. Never add a second write: a record written
   without them by one save and patched by another loses them to a crash, and
