@@ -387,6 +387,7 @@ groups:
     - tooling
     adr:
     - ADR-0214
+    - ADR-0224
   - id: IO-03-008
     priority: MUST
     kind: project
@@ -413,6 +414,8 @@ groups:
       type the wire does not name routes no actor-target pattern, and that an
       embedded act of another actor routes as carried, over a held copy and where the
       receiver holds none.
+    adr:
+    - ADR-0224
     relationships:
     - rel_type: implements
       spec_id: IO-03-004
@@ -464,6 +467,7 @@ groups:
     - tooling
     adr:
     - ADR-0214
+    - ADR-0224
   - id: IO-03-010
     priority: MUST_NOT
     kind: project
@@ -483,6 +487,8 @@ groups:
       other fields. `test/adapters/driving/fastapi/test_signed_delivery_refusal.py`
       asserts that a forged `Accept(Invite{id: X, object: B, context: C2})` is
       refused at the inbox and stores nothing.
+    adr:
+    - ADR-0224
     relationships:
     - rel_type: refines
       spec_id: IO-03-008

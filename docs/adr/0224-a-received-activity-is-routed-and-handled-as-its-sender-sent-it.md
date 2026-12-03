@@ -1,8 +1,8 @@
 ---
-status: proposed
+status: accepted-provisional
 date: 2026-11-30
 created: 2026-11-30
-updated: 2026-12-02
+updated: 2026-12-03
 revision: 2
 deciders: Allen D. Householder
 consulted: >-
@@ -125,5 +125,7 @@ Chosen option: "Route the parsed activity, with references resolved in place", b
 - [ADR-0214](0214-how-a-received-message-is-checked-applied-and-kept.md) decides the received tree's stages and the one record a message is held in.
 - [ADR-0222](0222-an-embedded-act-travels-exactly-as-its-author-sent-it-or-by-its-id.md) decides that an embedded act of another actor carries its author's proof, which the inbox verifies.
 - [ADR-0198](0198-an-object-slot-holds-a-whole-object-a-typed-reference-or-a-uri.md) decides what an object slot holds.
+
+Approved by the maintainer on 2026-12-03 ("approve 224") in the #6510 epic run; accepted provisionally once IO-03-004, IO-03-008, IO-03-009, IO-03-010 and EMB-18-015 cite it (MS-14-010).
 
 Generated spec requirements: IO-03-004 (rationale), IO-03-008, IO-03-009, IO-03-010, IE-10-006.

@@ -4023,6 +4023,8 @@ groups:
       `test/core/behaviors/embargo/nodes/test_relay.py` asserts that the guard
       refuses it, and `test_an_inline_embargo_repeating_a_held_one_passes` that
       the same terms under the held id, in another register state, pass.
+    adr:
+    - ADR-0224
     stories:
     - story_2026_082
     testable: true
