@@ -41,8 +41,9 @@ fails, and so does a narrowed boundary that leaves its count behind.
 A narrow catch can hide our own fault too.  ``VultronError`` covers
 ``INTERNAL_FAULTS`` (a composition fault, or an internal error carried across
 a nested bridge), so a node's ``update()`` that catches ``VultronError``
-re-raises those first; ``test_update_reraises_internal_faults_first`` fails
-on one that does not.
+re-raises those first, and so does every helper it calls;
+``test_vultron_error_catches_reraise_internal_faults_first`` fails on one
+that does not.
 
 Spec: CS-23-001, CS-23-002 and CS-23-003 (``specs/code-style.yaml``) and
 BTND-09-004 (``specs/behavior-tree-node-design.yaml``), refining ARCH-15-002.
@@ -195,15 +196,24 @@ def test_no_broad_except_in_behaviors() -> None:
     assert actual == expected, "\n\n" + "\n".join(lines)
 
 
-_NODE_METHOD = "update"
+# The BTBridge classifies every error that reaches it, a ``VultronError``
+# included, into the result it returns: catching one there without
+# re-raising is the boundary's job, not a hidden fault (CS-23-001).
+_REFUSAL_CLASSIFIERS: dict[str, str] = {
+    "vultron/core/behaviors/bridge/bt_bridge.py": (
+        "BTBridge setup and execution boundary: each VultronError is"
+        " classified by BTBridge._exception_result, which marks"
+        " INTERNAL_FAULTS internal."
+    ),
+    "vultron/core/behaviors/bridge/tree_execution.py": (
+        "BTBridge tick loop: a VultronError leaving a tick is classified by"
+        " BTBridge._exception_result, which marks INTERNAL_FAULTS internal."
+    ),
+}
 
 
-def _handler_names(handler: ast.ExceptHandler) -> set[str]:
-    """The names *handler* catches (``except (A, b.C):`` gives ``{A, C}``)."""
-    exc_type = handler.type
-    if exc_type is None:
-        return set()
-    elts = exc_type.elts if isinstance(exc_type, ast.Tuple) else [exc_type]
+def _names_in(elts: list[ast.expr]) -> set[str]:
+    """The bare or dotted-tail names in *elts* (``b.C`` gives ``C``)."""
     return {
         name
         for elt in elts
@@ -211,50 +221,107 @@ def _handler_names(handler: ast.ExceptHandler) -> set[str]:
     }
 
 
-def _unguarded_vultron_error_catches(tree: ast.AST) -> list[int]:
-    """Lines of ``update()`` handlers catching ``VultronError`` unguarded.
+def _handler_names(
+    handler: ast.ExceptHandler, constants: dict[str, set[str]]
+) -> set[str]:
+    """The names *handler* catches (``except (A, b.C):`` gives ``{A, C}``).
 
-    A handler is guarded when an earlier handler of the same ``try`` catches
-    ``INTERNAL_FAULTS``, which ``update()`` re-raises (BTND-09-004).
+    A name bound at module level to a tuple of exception names, such as
+    ``_SENDER_DATA_ERRORS = (VultronError, ValidationError)``, stands for
+    the names it holds, so a catch through the constant is still seen.
     """
-    lines: list[int] = []
-    for fn in ast.walk(tree):
-        if not (
-            isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef))
-            and fn.name == _NODE_METHOD
-        ):
+    exc_type = handler.type
+    if exc_type is None:
+        return set()
+    elts = exc_type.elts if isinstance(exc_type, ast.Tuple) else [exc_type]
+    names: set[str] = set()
+    for name in _names_in(elts):
+        names |= constants.get(name, {name})
+    return names
+
+
+def _tuple_constants(tree: ast.AST) -> dict[str, set[str]]:
+    """Module-level ``NAME = (A, b.C, ...)`` bindings, as ``{NAME: {A, C}}``."""
+    found: dict[str, set[str]] = {}
+    for stmt in getattr(tree, "body", []):
+        if isinstance(stmt, ast.Assign) and len(stmt.targets) == 1:
+            target, value = stmt.targets[0], stmt.value
+        elif isinstance(stmt, ast.AnnAssign) and stmt.value is not None:
+            target, value = stmt.target, stmt.value
+        else:
             continue
-        for node in ast.walk(fn):
-            if not isinstance(node, ast.Try):
-                continue
-            guarded = False
-            for handler in node.handlers:
-                names = _handler_names(handler)
-                if "INTERNAL_FAULTS" in names:
-                    guarded = True
-                elif "VultronError" in names and not guarded:
+        if isinstance(target, ast.Name) and isinstance(value, ast.Tuple):
+            found[target.id] = _names_in(value.elts)
+    return found
+
+
+def _is_bare_reraise(handler: ast.ExceptHandler) -> bool:
+    """True when *handler*'s whole body is ``raise`` (comments aside)."""
+    return (
+        len(handler.body) == 1
+        and isinstance(handler.body[0], ast.Raise)
+        and handler.body[0].exc is None
+    )
+
+
+def _ends_in_raise(handler: ast.ExceptHandler) -> bool:
+    """True when *handler* ends by raising, e.g. ``raise Internal() from e``."""
+    return isinstance(handler.body[-1], ast.Raise)
+
+
+def _unguarded_vultron_error_catches(tree: ast.AST) -> list[int]:
+    """Lines of handlers that catch ``VultronError`` and can swallow our faults.
+
+    ``VultronError`` covers ``INTERNAL_FAULTS``, so a handler that catches it
+    and does not raise is guarded only when an earlier handler of the same
+    ``try`` catches ``INTERNAL_FAULTS`` and re-raises it with a bare
+    ``raise`` (BTND-09-004).  An ``INTERNAL_FAULTS`` handler that does
+    anything else is itself flagged.  Every function counts, not only
+    ``update()``: a helper ``update()`` calls swallows a fault just as well.
+    """
+    constants = _tuple_constants(tree)
+    lines: list[int] = []
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Try):
+            continue
+        guarded = False
+        for handler in node.handlers:
+            names = _handler_names(handler, constants)
+            if "INTERNAL_FAULTS" in names:
+                guarded = _is_bare_reraise(handler)
+                if not guarded:
                     lines.append(handler.lineno)
+            elif (
+                "VultronError" in names
+                and not guarded
+                and not _ends_in_raise(handler)
+            ):
+                lines.append(handler.lineno)
     return lines
 
 
-def test_update_reraises_internal_faults_first() -> None:
-    """A node's ``update()`` catching ``VultronError`` re-raises our faults.
+def test_vultron_error_catches_reraise_internal_faults_first() -> None:
+    """A catch of ``VultronError`` in behaviors/ re-raises our own faults.
 
-    BTND-09-004: only a ``VultronError`` outside ``INTERNAL_FAULTS`` says the
+    BTND-09-004: only a ``VultronError`` outside ``INTERNAL_FAULTS`` says a
     node's condition is unmet, so ``except INTERNAL_FAULTS: raise`` comes
-    before the ``except VultronError``.
+    before the ``except VultronError``, in ``update()`` and in every helper
+    it calls.  The bridge files in ``_REFUSAL_CLASSIFIERS`` classify the
+    error themselves.
     """
     found = {
-        f"{py_file.relative_to(_corpus.REPO_ROOT).as_posix()}:{line}"
+        f"{rel}:{line}"
         for py_file, tree in _corpus.files_mentioning(
-            "VultronError", under=_BEHAVIORS_ROOT
+            "VultronError", "INTERNAL_FAULTS", under=_BEHAVIORS_ROOT
         )
+        if (rel := py_file.relative_to(_corpus.REPO_ROOT).as_posix())
+        not in _REFUSAL_CLASSIFIERS
         for line in _unguarded_vultron_error_catches(tree)
     }
     assert not found, (
-        "A node's update() catches VultronError without re-raising"
-        " INTERNAL_FAULTS first (BTND-09-004); add `except INTERNAL_FAULTS:"
-        f" raise` before it: {sorted(found)}"
+        "A catch of VultronError can swallow our own fault (BTND-09-004):"
+        " add `except INTERNAL_FAULTS: raise` before it, with a bare `raise`"
+        f" as its whole body: {sorted(found)}"
     )
 
 
@@ -356,15 +423,62 @@ def test_guard_passes_vultron_error_after_internal_faults() -> None:
     assert _unguarded_vultron_error_catches(tree) == []
 
 
-def test_guard_ignores_a_catch_outside_update() -> None:
+def test_guard_flags_a_catch_in_a_helper() -> None:
+    """A helper ``update()`` calls swallows a fault as well as ``update()``."""
     tree = _corpus.parse_inline(
         "def helper():\n"
         "    try:\n"
         "        do()\n"
         "    except VultronError:\n"
-        "        pass\n"
+        "        return False\n"
+    )
+    assert _unguarded_vultron_error_catches(tree) == [4]
+
+
+def test_guard_passes_a_handler_that_raises_internal() -> None:
+    """A handler that turns the error into an internal one hides nothing."""
+    tree = _corpus.parse_inline(
+        "def helper():\n"
+        "    try:\n"
+        "        do()\n"
+        "    except VultronError as exc:\n"
+        "        raise VultronBTInternalError(str(exc)) from exc\n"
     )
     assert _unguarded_vultron_error_catches(tree) == []
+
+
+def test_guard_follows_a_module_level_tuple_constant() -> None:
+    """``except _ERRORS:`` naming a tuple that holds VultronError counts."""
+    tree = _corpus.parse_inline(
+        "_ERRORS = (VultronError, ValidationError)\n"
+        "def helper():\n"
+        "    try:\n"
+        "        do()\n"
+        "    except _ERRORS:\n"
+        "        return False\n"
+    )
+    assert _unguarded_vultron_error_catches(tree) == [5]
+
+
+def test_guard_flags_an_internal_faults_catch_that_does_not_reraise() -> None:
+    """``except INTERNAL_FAULTS: return FAILURE`` swallows the fault itself."""
+    tree = _corpus.parse_inline(
+        "def helper():\n"
+        "    try:\n"
+        "        do()\n"
+        "    except INTERNAL_FAULTS:\n"
+        "        return FAILURE\n"
+        "    except VultronError:\n"
+        "        return FAILURE\n"
+    )
+    assert _unguarded_vultron_error_catches(tree) == [4, 6]
+
+
+def test_refusal_classifiers_have_reasons() -> None:
+    """Every bridge exemption from the re-raise guard states its reason."""
+    for path, reason in _REFUSAL_CLASSIFIERS.items():
+        assert (_corpus.REPO_ROOT / path).is_file(), f"{path}: no such file"
+        assert reason.strip(), f"{path}: exemption needs a reason"
 
 
 def test_declared_exclusions_have_reasons() -> None:

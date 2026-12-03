@@ -22,6 +22,7 @@ handler raises instead of answering the Reject as refused (BTND-09-004,
 ADR-0223).
 """
 
+import logging
 from typing import Any, cast
 from unittest.mock import MagicMock
 
@@ -39,6 +40,7 @@ from test.core.behaviors.sync.nodes._embargo_gate_support import (
 from test.support.act_runner import run_tree
 from test.support.objects import authored_at, with_times
 from test.support.received import received_event
+from test.support.store_faults import OUTBOX_DOWN, break_outbox
 from vultron.core.behaviors.bridge import BTBridge, BTExecutionResult
 from vultron.core.behaviors.sync.nodes import (
     AnnounceCaseOnGenesisRejectNode,
@@ -47,7 +49,7 @@ from vultron.core.behaviors.sync.nodes import (
 from vultron.core.models.events.sync import RejectLogEntryReceivedEvent
 from vultron.core.ports.sync_activity import SyncActivityPort
 from vultron.core.ports.trigger_activity import TriggerActivityPort
-from vultron.errors import VultronValidationError
+from vultron.errors import VultronNotFoundError, VultronValidationError
 from vultron.wire.as2.factories import reject_log_entry_activity
 from vultron.wire.as2.vocab.objects.case_ledger_entry import (
     as_CaseLedgerEntry as WireCaseLedgerEntry,
@@ -119,17 +121,39 @@ def test_the_pre_seed_is_queued(datalayer) -> None:
     assert datalayer.outbox_list() == [_ANNOUNCE_ID]
 
 
-def test_a_refused_pre_seed_is_skipped(datalayer) -> None:
-    """The factory refusing the Announce does not stop the replay."""
-    trigger_activity = MagicMock(spec=TriggerActivityPort)
-    trigger_activity.announce_vulnerability_case.side_effect = (
-        VultronValidationError("cannot build the announce")
-    )
+@pytest.mark.parametrize(
+    ("refusal", "level"),
+    [
+        (VultronValidationError("cannot build the announce"), logging.ERROR),
+        (
+            VultronNotFoundError("VulnerabilityCase", "case-record"),
+            logging.WARNING,
+        ),
+    ],
+    ids=["broken-invariant", "other-refusal"],
+)
+def test_a_refused_pre_seed_is_skipped(
+    datalayer, caplog, refusal: Exception, level: int
+) -> None:
+    """The factory refusing the Announce does not stop the replay.
 
-    result = _pre_seed(datalayer, trigger_activity)
+    An Announce this actor's own records cannot build is a broken invariant
+    and is logged at ERROR; any other refusal is logged at WARNING.
+    """
+    trigger_activity = MagicMock(spec=TriggerActivityPort)
+    trigger_activity.announce_vulnerability_case.side_effect = refusal
+
+    with caplog.at_level(logging.WARNING):
+        result = _pre_seed(datalayer, trigger_activity)
 
     assert result.status == Status.SUCCESS
     assert datalayer.outbox_list() == []
+    (record,) = [
+        r
+        for r in caplog.records
+        if "AnnounceVulnerabilityCase for peer" in r.getMessage()
+    ]
+    assert record.levelno == level
 
 
 @pytest.mark.spec("BTND-09-004")
@@ -140,14 +164,11 @@ def test_an_outbox_fault_queuing_the_pre_seed_is_internal(
     trigger_activity = MagicMock(spec=TriggerActivityPort)
     trigger_activity.announce_vulnerability_case.return_value = _ANNOUNCE_ID
 
-    def _outbox_down(self_dl: object, activity_id: str) -> bool:
-        raise RuntimeError("outbox unavailable")
-
     # Patched on the class: the node reads the store through the act's view
     # of it, not this instance.
-    monkeypatch.setattr(type(datalayer), "outbox_append", _outbox_down)
+    break_outbox(monkeypatch, type(datalayer))
     result = _pre_seed(datalayer, trigger_activity)
 
     assert result.status == Status.FAILURE
     assert result.internal_error is True
-    assert "outbox unavailable" in result.feedback_message
+    assert OUTBOX_DOWN in result.feedback_message

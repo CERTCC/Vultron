@@ -1115,8 +1115,8 @@ groups:
     verification: >-
       `test/architecture/test_no_broad_except_outside_bt_update.py` fails on any
       broad `except` inside a node's `update()` in `vultron/core/behaviors/`, and on
-      an `update()` that catches `VultronError` without re-raising
-      `INTERNAL_FAULTS` first;
+      a catch of `VultronError` there, in `update()` or a helper it calls, that
+      does not re-raise `INTERNAL_FAULTS` first;
       `test/core/use_cases/received/test_node_internal_error_not_refusal.py` checks
       that a store fault while saving a received note raises
       `VultronBTInternalError` instead of a refusal, and each handler area's node

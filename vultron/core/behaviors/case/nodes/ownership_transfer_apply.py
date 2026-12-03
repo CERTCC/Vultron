@@ -46,6 +46,7 @@ from vultron.core.ports.case_outbox import CaseOutboxPersistence
 from vultron.core.sync_helpers import at_stored_position
 from vultron.enums.roles import CVDRole
 from vultron.errors import (
+    INTERNAL_FAULTS,
     VultronBTInternalError,
     VultronError,
     VultronNotFoundError,
@@ -285,6 +286,8 @@ class _TransferCaseOwnershipNode(
                 [p for p in (old_participant, new_participant) if p],
                 case,
             )
+        except INTERNAL_FAULTS:
+            raise  # our own fault, never a refusal (BTND-09-004)
         except (RuntimeError, VultronError) as exc:
             self.feedback_message = f"{self.name}: {exc}"
             self.logger.exception("%s", self.feedback_message)

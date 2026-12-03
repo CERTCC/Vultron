@@ -34,24 +34,16 @@ from vultron.wire.as2.extractor._builders.fields import (
 _E = TypeVar("_E", bound=Enum)
 
 
-def _state_named(
-    enum_cls: type[_E], raw: str, *, by_value: bool = False
-) -> _E:
+def _state_named(enum_cls: type[_E], raw: str) -> _E:
     """The *enum_cls* member a received state string names.
 
     The string is the sender's data, so a name the enum does not hold is the
     sender's fault: it raises :class:`VultronParseValidationError`, which the
     inbox rejects with this reason, not a bare ``KeyError`` or ``ValueError``
-    it would read as the receiver's own crash (BTND-09-004).  With
-    *by_value*, a member's value is accepted as well as its name.
+    it would read as the receiver's own crash (BTND-09-004).
     """
     if raw in enum_cls.__members__:
         return enum_cls[raw]
-    if by_value:
-        try:
-            return enum_cls(raw)
-        except ValueError:
-            pass
     raise VultronParseValidationError(
         f"Unknown {enum_cls.__name__} value: {raw!r}"
     )
@@ -61,7 +53,7 @@ def _coerce_em(raw: object) -> EM:
     if isinstance(raw, EM):
         return raw
     if isinstance(raw, str):
-        return _state_named(EM, raw, by_value=True)
+        return _state_named(EM, raw)
     return EM.NONE
 
 

@@ -65,10 +65,6 @@ def test_a_known_state_name_is_coerced(coerce, enum) -> None:
     assert coerce(member.name) is member
 
 
-def test_an_em_state_value_is_coerced_too() -> None:
-    assert _coerce_em(EM.ACTIVE.value) is EM.ACTIVE
-
-
 @pytest.mark.spec("BTND-09-004")
 @pytest.mark.parametrize(
     "raw", ["not-a-role", ["vendor", 7], 7], ids=["name", "item", "shape"]

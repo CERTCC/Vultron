@@ -126,8 +126,9 @@ class SeedAnnouncedCaseNode(DataLayerActionWithPorts, StateWriteCapable):
     with ``FAILURE`` and nothing saved (EMB-18-003).
 
     Returns ``SUCCESS`` in both paths, ``FAILURE`` on such a refusal, a
-    first-seed persist error, or a missing DataLayer.  A store failure while
-    replacing rolls the replacement back and raises.
+    first seed refused with a ``VultronError``, or a missing DataLayer.  A
+    store failure on either path rolls the act back and raises
+    (BTND-09-004).
     """
 
     def __init__(

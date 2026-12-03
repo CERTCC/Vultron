@@ -66,7 +66,11 @@ from vultron.core.services.carried_embargo import (
     create_held_embargo,
     entry_embargo,
 )
-from vultron.errors import VultronError, VultronNotFoundError
+from vultron.errors import (
+    INTERNAL_FAULTS,
+    VultronError,
+    VultronNotFoundError,
+)
 
 
 def _answered_invite(snapshot: dict[str, Any]) -> Any:
@@ -127,6 +131,8 @@ class _EmbargoRelayEffectNode(_LedgerEffectNode):
             embargo = carried_entry_embargo(
                 self.datalayer, self._get_entry().context, embargo_data
             )
+        except INTERNAL_FAULTS:
+            raise  # our own fault, never a refusal (BTND-09-004)
         except VultronError as exc:
             self.feedback_message = str(exc)
             self.logger.warning("%s: %s", self.name, self.feedback_message)

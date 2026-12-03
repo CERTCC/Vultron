@@ -208,7 +208,8 @@ class StoredActivityIngressAdapter:
             activity = self._staging.rehydrate_deferred(activity_id)
         except Exception as exc:
             # Recorded for the queue drain's retry decision, then re-raised:
-            # ``ParsePayloadNode`` still rejects the attempt (IE-06-004).
+            # the error leaves ``ParsePayloadNode`` and ``process_payload``'s
+            # tick boundary rejects the attempt (IE-06-004, BTND-09-004).
             if self._attempt is not None:
                 self._attempt.record_raise("rehydration_error", exc)
             raise

@@ -25,6 +25,7 @@ from py_trees.common import Status
 from test.support.act_runner import run_tree
 from test.support.objects import authored_at, make
 from test.support.participant_status import advance_participant_rm
+from test.support.store_faults import OUTBOX_DOWN, break_outbox
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.core.behaviors.bridge import BTBridge
 from vultron.core.behaviors.helpers import (
@@ -1095,13 +1096,10 @@ class TestEmitSingleActivityBase:
         from vultron.core.behaviors.bridge import BTBridge
         from vultron.core.ports.trigger_activity import TriggerActivityPort
 
-        def _outbox_down(self_dl: object, activity_id: str) -> bool:
-            raise RuntimeError("outbox unavailable")
-
         activity_id = "https://example.org/activities/emit-outbox-fault"
         # Patched on the class: the node reads the store through the act's
         # view of it, not this instance.
-        monkeypatch.setattr(type(datalayer), "outbox_append", _outbox_down)
+        break_outbox(monkeypatch, type(datalayer))
         node = _StubEmitNode()
         node.factory_fn = lambda self_node: (
             activity_id,
@@ -1114,7 +1112,7 @@ class TestEmitSingleActivityBase:
 
         assert result.status == Status.FAILURE
         assert result.internal_error is True
-        assert "outbox unavailable" in (result.feedback_message or "")
+        assert OUTBOX_DOWN in (result.feedback_message or "")
 
     def test_on_success_raising_after_committed_write_propagates(
         self, datalayer

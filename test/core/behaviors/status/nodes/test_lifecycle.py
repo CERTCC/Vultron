@@ -31,6 +31,7 @@ from test.support.act_runner import run_tree
 from test.support.embargo_register import propose
 from test.support.future_dates import days_from_now
 from test.support.objects import authored_at, make
+from test.support.store_faults import OUTBOX_DOWN, break_outbox
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.adapters.driven.sync_activity_adapter import SyncActivityAdapter
 from vultron.adapters.driven.trigger_activity_adapter import (
@@ -371,12 +372,9 @@ class TestEmitCloseCaseNode:
             {},
         )
 
-        def _outbox_down(self_dl: object, activity_id: str) -> bool:
-            raise RuntimeError("outbox unavailable")
-
-        monkeypatch.setattr(type(populated_dl), "outbox_append", _outbox_down)
+        break_outbox(monkeypatch, type(populated_dl))
         result = self._run_close(populated_dl, factory)
 
         assert result.status == Status.FAILURE
         assert result.internal_error is True
-        assert "outbox unavailable" in (result.feedback_message or "")
+        assert OUTBOX_DOWN in (result.feedback_message or "")

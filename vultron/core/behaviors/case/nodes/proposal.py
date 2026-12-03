@@ -243,7 +243,9 @@ class ProposeReportCaseToActorNode(_EmitSingleActivityBase):
     Returns ``FAILURE`` when:
 
     - DataLayer, ``actor_id``, or ``trigger_activity_factory`` is unavailable.
-    - ``trigger_activity_factory.create_case_proposal()`` raises an exception.
+    - ``trigger_activity_factory.create_case_proposal()`` refuses the
+      proposal (a ``VultronError``).  Any other error leaves the tree
+      (BTND-09-004).
 
     Per specs/case-proposal.yaml CP-04-001, CP-04-002 and ADR-0041.
     """

@@ -60,6 +60,11 @@ from vultron.core.states.participant_embargo_consent import (
     EmbargoConsentState,
 )
 from vultron.enums.roles import CVDRole
+from vultron.errors import (
+    VultronBTInternalError,
+    VultronValidationError,
+    VultronWiringError,
+)
 from vultron.semantic_registry import extract_event
 from vultron.wire.as2.factories import announce_vulnerability_case_activity
 from vultron.wire.as2.vocab.objects.case_participant import as_CaseParticipant
@@ -222,6 +227,63 @@ class TestAcceptCaseOwnershipTransferNode:
 
         assert result.status == Status.SUCCESS, result.feedback_message
         assert cast(Any, dl.read(CASE_ID)).attributed_to == NEW_OWNER_ID
+
+    @pytest.mark.spec("BTND-09-004")
+    @pytest.mark.parametrize(
+        ("fault", "internal"),
+        [
+            (VultronWiringError("no act instant"), True),
+            (VultronBTInternalError("nested commit crashed"), True),
+            (VultronValidationError("the ledger refused the entry"), False),
+        ],
+        ids=["wiring-fault", "nested-internal-error", "refusal"],
+    )
+    def test_a_fault_recording_the_transfer_is_internal_not_a_refusal(
+        self, bridge, dl, fault: Exception, internal: bool
+    ) -> None:
+        """Our own fault recording the transfer leaves the tree (BTND-09-004).
+
+        A missing act instant or a crash inside the nested commit is ours, so
+        the bridge flags it as internal; a refused entry is still a plain
+        ``FAILURE``.  Either way the case keeps its old owner.
+        """
+        from unittest.mock import patch
+
+        from vultron.core.behaviors.case.nodes.ownership_transfer import (
+            _TransferCaseOwnershipNode,
+        )
+
+        participant = make(
+            CaseParticipant,
+            id_="https://example.org/participants/p-new-owner",
+            attributed_to=NEW_OWNER_ID,
+            context=CASE_ID,
+            case_roles=[CVDRole.COORDINATOR],
+        )
+        dl.create(participant)
+        dl.create(
+            make(
+                as_VulnerabilityCase,
+                id_=CASE_ID,
+                name="OT Node Fault",
+                attributed_to=ACTOR_ID,
+                actor_participant_index={NEW_OWNER_ID: participant.id_},
+            )
+        )
+        tree = AcceptCaseOwnershipTransferNode(
+            case_id=CASE_ID, new_owner_id=NEW_OWNER_ID, cause_id=CAUSE_ID
+        )
+
+        with patch.object(
+            _TransferCaseOwnershipNode,
+            "_record_consequences",
+            side_effect=fault,
+        ):
+            result = run_tree(bridge, tree=tree, actor_id=NEW_OWNER_ID)
+
+        assert result.status == Status.FAILURE
+        assert result.internal_error is internal
+        assert cast(Any, dl.read(CASE_ID)).attributed_to == ACTOR_ID
 
     def test_idempotent_when_already_owned(self, bridge, dl) -> None:
         """SUCCESS without mutation when case already has the new owner."""

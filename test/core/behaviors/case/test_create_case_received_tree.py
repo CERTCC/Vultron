@@ -27,6 +27,7 @@ from test.support.inbox_replay import (
 )
 from test.support.objects import authored_at, make
 from test.support.received import received_event
+from test.support.store_faults import OUTBOX_DOWN, break_outbox
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.core.behaviors.bridge import BTBridge, BTExecutionResult
 from vultron.core.behaviors.case.create_case_received_tree import (
@@ -675,14 +676,11 @@ def test_an_outbox_fault_queuing_the_introduction_raises_and_keeps_nothing(
     owner_dl = _owner_store()
     queue = owner_dl.outbox_append
 
-    def _outbox_down(activity_id: str) -> bool:
-        raise RuntimeError("outbox unavailable")
-
-    monkeypatch.setattr(owner_dl, "outbox_append", _outbox_down)
+    break_outbox(monkeypatch, owner_dl)
     _, result = _run_at_owner_result(case, owner_dl=owner_dl)
     assert result.status == Status.FAILURE
     assert result.internal_error is True
-    assert "outbox unavailable" in (result.feedback_message or "")
+    assert OUTBOX_DOWN in (result.feedback_message or "")
     assert _introductions(owner_dl) == []
     assert owner_dl.outbox_list() == []
 

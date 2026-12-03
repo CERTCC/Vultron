@@ -23,6 +23,7 @@ from test.core.behaviors.bt_harness import BlackboardKeyProbe
 from test.support.act_runner import run_tree
 from test.support.case_owner import CASE_OWNER_ID
 from test.support.objects import make
+from test.support.store_faults import OUTBOX_DOWN, break_outbox
 from vultron.adapters.driven.datalayer_sqlite import (
     SqliteDataLayer,
     reset_datalayer,
@@ -300,12 +301,9 @@ class TestSenderSideStaleKeyRegression:
         store, actor = dl
         case = _make_case_with_case_manager(store, actor.id_)
 
-        def _outbox_down(self_dl: object, activity_id: str) -> bool:
-            raise RuntimeError("outbox unavailable")
-
         # Patched on the class: the node reads the store through the act's
         # view of it, not this instance.
-        monkeypatch.setattr(type(store), "outbox_append", _outbox_down)
+        break_outbox(monkeypatch, type(store))
         result = run_tree(
             bridge,
             tree=sender_side_bt(
@@ -316,7 +314,7 @@ class TestSenderSideStaleKeyRegression:
 
         assert result.status == Status.FAILURE
         assert result.internal_error is True
-        assert "outbox unavailable" in result.feedback_message
+        assert OUTBOX_DOWN in result.feedback_message
 
     @pytest.mark.spec("BTND-09-004")
     def test_a_builder_fault_is_internal_and_clears_stale_ids(
