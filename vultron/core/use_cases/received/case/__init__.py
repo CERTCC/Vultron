@@ -28,6 +28,9 @@ from vultron.core.use_cases.received.case.product_offer import (
     RejectProductOfferReceivedUseCase,
     RejectProductUpdateOfferReceivedUseCase,
 )
+from vultron.core.use_cases.received.case.product_status import (
+    AddProductStatusToParticipantReceivedUseCase,
+)
 
 __all__ = [
     "CreateCaseReceivedUseCase",
@@ -47,6 +50,7 @@ __all__ = [
     "RejectProductOfferReceivedUseCase",
     "AcceptProductUpdateOfferReceivedUseCase",
     "RejectProductUpdateOfferReceivedUseCase",
+    "AddProductStatusToParticipantReceivedUseCase",
     "RejectCaseReferenceOfferReceivedUseCase",
     "RejectVulnerabilityItemOfferReceivedUseCase",
     "RejectVulnerabilityItemUpdateOfferReceivedUseCase",

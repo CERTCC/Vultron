@@ -48,6 +48,7 @@
           }
         ],
         "products": [],
+        "productStatuses": [],
         "embargoConsents": [],
         "joined": true
       }
@@ -104,6 +105,6 @@
     "verificationMethod": "https://vultron.example/organizations/vendorco#main-key",
     "proofPurpose": "assertionMethod",
     "created": "2026-06-01T19:12:00.000000+00:00",
-    "proofValue": "z5hMtjECe1XmyeszEgbsMuMaRPzBk2msphvQ3wBM5roUwkdSMNhgRJwbPaUfQvrK21C7ZXkRjVhVeRWsi3j2PWTZR"
+    "proofValue": "z5r8T37Ee6TZKVpGqEahdVVdUbiULA9BwqxJrtm18U5SAbGiUcEeFPgM7w9mGhNaJtVj1VsCxWTYGG68LVA1idsod"
   }
 }

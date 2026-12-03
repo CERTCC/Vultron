@@ -42,7 +42,8 @@ relevant_packages:
 
 A vendor's participant record holds its products, and every participant's
 statements about them, as authored product statuses (ADR-0220). The product and
-its offers are built (CM-36, `vultron/core/models/product.py`); the rest is not.
+its offers are built (CM-36, `vultron/core/models/product.py`), and so are product
+statuses (CM-37, `vultron/core/models/product_status.py`); the rest is not.
 
 ## Order
 
@@ -84,43 +85,27 @@ What the later work needs from them:
 
 ## The Product Status
 
-- **One status per (author, product, vulnerability item), with a history.** The
-  author's statuses for the pair are kept oldest first, the last current, as a
-  participant's statuses are; another author's statuses do not replace them.
-- **`attributed_to` is always set, the vendor's own included.** An empty author
-  meaning "the vendor said it" would be a state stored as an absence, and the
-  projection's vendor-only filter would read meaning into it.
-- **The record format is CSAF's, adopted, not mirrored.** A product status is the
-  per-product slice of a CSAF vulnerability entry, in CSAF's own structure, field
-  names and values; Vultron adds only the author, the product and the
-  vulnerability item it is about (ADR-0220). There is no Vultron record that CSAF
-  values are copied into, so a CSAF document maps in and out with no translation
-  table. Its parts:
-  - `product_status`: the CSAF status lists this product is in, from the nine
-    (`known_affected`, `known_not_affected`, `under_investigation`, `unknown`,
-    `fixed`, `first_affected`, `last_affected`, `first_fixed`, `recommended`).
-    One product may be in several lists, as in CSAF, but not in lists that
-    contradict each other (CSAF mandatory test 6.1.6).
-  - `remediations`: CSAF remediation objects (`category` such as `vendor_fix`,
-    `fix_planned`, `no_fix_planned`, `none_available`, `workaround`, `mitigation`,
-    `optional_patch`, with `details`, `url`, `date` and the other CSAF fields), less
-    `product_ids` and `group_ids`, which the status's own product replaces.
-  - `flags`: CSAF flag objects (`label` such as `vulnerable_code_not_present`), the
-    justification of a `known_not_affected` product.
-- **No Vultron-only enum beside them.** End of life is a `no_fix_planned`
-  remediation whose `details` says so; a fixed version is a product of its own in
-  `fixed`. Import the generated types from `vultron.core.models.csaf`, which core
-  owns, so a draft change is one regeneration (CSAF-05-002, ADR-0225).
-- **Declared, not offered.** `Add(ProductStatus, target=<participant>)` to the
-  CASE_MANAGER, admitted whole or refused whole on checks alone, as a participant
-  status is (RSH-09-001, RSH-09-002): the sender is an active participant (CM-10-004),
-  or the CASE_MANAGER or Case Owner for a vendor that is not active; the target
-  holds `VENDOR`; the product is held on that record; the vulnerability item is held
-  by the case; the status lists do not contradict each other (CSAF test 6.1.6).
-  The ledger entry and the replica copy follow
-  `notes/case-ledger-authority.md`.
-- **No truth check.** The CASE_MANAGER does not judge whether a status is right; a
-  disagreement is two statuses, both kept.
+The product status, its declaration and its ledger entry are built (CM-37,
+`vultron/core/models/product_status.py`). What the later work needs from them:
+
+- **Read an author's statuses through the record.** A status sits inline on its
+  vendor's participant record, every author's in one list, oldest first;
+  `CaseParticipant.product_status_history(author, product, item)` is one author's
+  history for a pair, its last the current one (CM-37-002). Fix readiness (#6782)
+  reads the vendor's own; a projection (#6785) reads the authors its profile shows.
+- **The lists are CSAF's field names.** `product_status` names the CSAF status
+  lists, checked against the generated `ProductStatus` model's fields, and the
+  6.1.6 groups are `CONTRADICTING_STATUS_GROUPS`; remediations and flags are the
+  generated `Remediation` and `Flag` with no `product_ids` or `group_ids`
+  (CM-37-004, CM-37-005). A projection adds the product's token, nothing else.
+- **One admission check.** `product_status_refusals`
+  (`vultron/core/services/case_product_statuses.py`) is every reason the
+  CASE_MANAGER refuses a status; the trigger asks it too (RSH-09). A new check
+  for a status, such as one that reads fix readiness, is a line there.
+- **Report statements arrive by the same write.** A status the CASE_MANAGER puts
+  on a record from the original report (#6783) is appended with
+  `attach_product_status`, authored by the reporter, so a replica copies it as it
+  copies any other.
 
 ## Statements From the Original Report
 
@@ -228,23 +213,8 @@ changes them.
 ## Requirement Text the Implementation Adds
 
 Each lands with the code that tests it, citing ADR-0220. The product's own
-requirements are CM-36.
+requirements are CM-36, and the product status's are CM-37.
 
-- MUST: Every product status MUST name its author, its product and its
-  vulnerability item.
-- MUST_NOT: An admitted product status MUST NOT replace or change a product status
-  by another author.
-- MUST: The CASE_MANAGER MUST admit a product status from an active participant, or
-  from the CASE_MANAGER or Case Owner for a vendor that is not active, when its
-  target, product, vulnerability item and values pass the checks, and refuse it
-  whole otherwise.
-- MUST: A product status MUST use the CSAF 2.1 record format for its content: CSAF
-  product status lists, remediations and flags, with CSAF's field names and values
-  (CM-36-003 is the product's).
-- MUST_NOT: A product status MUST NOT put its product in CSAF status lists that
-  contradict each other.
-- MUST_NOT: The case MUST NOT hold a product status of a vendor that is not a
-  participant (CM-36-001 holds products only on participant records).
 - MAY: An actor MAY read a case's original report again when its information
   becomes relevant, and take the sender's statements in it as that sender's
   (replaces CSAF-02-002's clause on a report that already belongs to a case).

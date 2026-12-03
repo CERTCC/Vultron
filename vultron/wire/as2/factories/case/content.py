@@ -30,6 +30,7 @@ from vultron.wire.as2.factories._context import (
 from vultron.wire.as2.vocab.activities.case.content import (
     _AddCaseReferenceToCaseActivity,
     _AddNoteToCaseActivity,
+    _AddProductStatusToParticipantActivity,
     _AddProductToParticipantActivity,
     _AddReportToCaseActivity,
     _AddStatusToCaseActivity,
@@ -53,6 +54,7 @@ from vultron.wire.as2.vocab.objects.case_participant import (
 from vultron.wire.as2.vocab.objects.case_reference import as_CaseReference
 from vultron.wire.as2.vocab.objects.case_status import as_CaseStatus
 from vultron.wire.as2.vocab.objects.product import as_Product
+from vultron.wire.as2.vocab.objects.product_status import as_ProductStatus
 from vultron.wire.as2.vocab.objects.vulnerability_case import (
     as_VulnerabilityCase,
     as_VulnerabilityCaseRef,
@@ -346,6 +348,43 @@ def add_product_to_participant_activity(
         at,
         lambda: {
             "object_": product,
+            "target": participant,
+            **with_case_context(kwargs, case),
+        },
+    )
+
+
+def add_product_status_to_participant_activity(
+    status: as_ProductStatus,
+    participant: as_CaseParticipantRef,
+    case: as_VulnerabilityCaseRef,
+    *,
+    at: datetime,
+    **kwargs: Any,
+) -> as_Add:
+    """Build an Add(ProductStatus)[target=CaseParticipant], ``context`` the case.
+
+    An author's status of a product the vendor's participant record holds
+    (CM-37-007): the ``Add`` targets that record, carries the status in
+    full, and ``context`` names the case (CLP-07-007).  The author sends it
+    to the CASE_MANAGER, which admits it whole or refuses it whole.
+
+    Args:
+        status: The product status added to the record, carried inline.
+        participant: The vendor's participant record (or its URI).
+        case: The case (or its URI) whose participant record it is.
+        **kwargs: Optional AS2 fields forwarded to the constructor
+            (e.g. ``actor``, ``to``, ``id_``).
+
+    Raises:
+        VultronActivityConstructionError: If Pydantic validation fails.
+    """
+    return build_activity(
+        "add_product_status_to_participant_activity",
+        _AddProductStatusToParticipantActivity,
+        at,
+        lambda: {
+            "object_": status,
             "target": participant,
             **with_case_context(kwargs, case),
         },

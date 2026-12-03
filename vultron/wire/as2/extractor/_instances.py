@@ -658,6 +658,17 @@ AddProductToParticipantPattern = ActivityPattern(
     object_=VOtype.PRODUCT,
     target_=VOtype.CASE_PARTICIPANT,
 )
+AddProductStatusToParticipantPattern = ActivityPattern(
+    description=(
+        "A product status added to its vendor's participant record: an ADD "
+        "of the status, carried in full, whose target is the record and "
+        "whose context is the case (CM-37-007).  The author sends it to the "
+        "CASE_MANAGER, which admits it whole or refuses it whole."
+    ),
+    activity_=TAtype.ADD,
+    object_=VOtype.PRODUCT_STATUS,
+    target_=VOtype.CASE_PARTICIPANT,
+)
 UpdateProductPattern = ActivityPattern(
     description=(
         "A change to a product a vendor's participant record holds: an "

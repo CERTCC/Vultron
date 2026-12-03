@@ -38,6 +38,7 @@
         }
       ],
       "products": [],
+      "productStatuses": [],
       "embargoConsents": [],
       "joined": true
     },
@@ -70,6 +71,7 @@
         }
       ],
       "products": [],
+      "productStatuses": [],
       "embargoConsents": [],
       "joined": true
     }

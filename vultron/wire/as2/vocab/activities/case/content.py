@@ -35,6 +35,7 @@ from vultron.wire.as2.vocab.objects.case_participant import (
 from vultron.wire.as2.vocab.objects.case_reference import as_CaseReference
 from vultron.wire.as2.vocab.objects.case_status import as_CaseStatus
 from vultron.wire.as2.vocab.objects.product import as_Product
+from vultron.wire.as2.vocab.objects.product_status import as_ProductStatus
 from vultron.wire.as2.vocab.objects.vulnerability_case import (
     as_VulnerabilityCase,
     as_VulnerabilityCaseRef,
@@ -170,6 +171,25 @@ class _AddProductToParticipantActivity(as_Add):
     """
 
     object_: as_Product = Field(
+        ..., validation_alias="object", serialization_alias="object"
+    )
+    target: as_CaseParticipantRef = None
+
+
+class _AddProductStatusToParticipantActivity(as_Add):
+    """A product status added to its vendor's participant record (CM-37-003).
+
+    ``Add(ProductStatus)[target=CaseParticipant]``: an author's status of a
+    product the vendor's record holds, carried in full, sent to the
+    CASE_MANAGER, which admits it whole or refuses it whole.  ``context``
+    names the case.  The admitted ``Add`` is the act's own ledger entry, so
+    a participant takes the status from the ledger (CLP-07-013).
+
+    object_: as_ProductStatus
+    target: as_CaseParticipant
+    """
+
+    object_: as_ProductStatus = Field(
         ..., validation_alias="object", serialization_alias="object"
     )
     target: as_CaseParticipantRef = None

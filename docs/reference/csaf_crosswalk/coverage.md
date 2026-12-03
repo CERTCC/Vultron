@@ -193,17 +193,17 @@ Some areas of the Vultron object model are not yet defined in detail, and an ite
 <tr markdown="1">
 <td markdown="span">`vulnerabilities[].product_status`, with lists such as `known_affected`, `known_not_affected`, `fixed`, `under_investigation`, `recommended`, and `unknown`</td>
 <td markdown="span">Gives the status of each product for each vulnerability.</td>
-<td markdown="span">Vultron tracks whether a fix is ready (F) and deployed (D) once for each participant, not for each product. Concern [#5140](https://github.com/CERTCC/Vultron/issues/5140){:target="_blank"} asks whether Vultron could track F for each vendor and product, and D for each vendor, product, and deployer.</td>
+<td markdown="span">Held per author. A product status on the vendor's participant record names one product and one vulnerability item, and its `product_status` names the CSAF status lists that product is in, by their CSAF field names ([ADR-0220](../../adr/0220-affected-products-live-on-the-vendors-participant-record-as-authored-status-claims-and-fix-readiness-stays-binary.md)). Each participant's statuses stay beside the others', so a projection chooses whose to render; the projection does not render them yet ([#6785](https://github.com/CERTCC/Vultron/issues/6785){:target="_blank"}). Fix readiness (F) and deployment (D) stay once for each participant.</td>
 </tr>
 <tr markdown="1">
 <td markdown="span">`vulnerabilities[].remediations[]`, with categories such as `vendor_fix`, `workaround`, `mitigation`, `no_fix_planned`, and `optional_patch`</td>
 <td markdown="span">Describes each fix or workaround and the products it applies to.</td>
-<td markdown="span">Vultron records that a fix is ready, not what the fix is.</td>
+<td markdown="span">Held per author. A product status holds CSAF remediations for its product, without `product_ids` or `group_ids`, since the status names its product ([ADR-0220](../../adr/0220-affected-products-live-on-the-vendors-participant-record-as-authored-status-claims-and-fix-readiness-stays-binary.md)). End of life is a `no_fix_planned` remediation whose `details` says so.</td>
 </tr>
 <tr markdown="1">
 <td markdown="span">`vulnerabilities[].flags[]`, with the Vulnerability Exploitability eXchange (VEX) justifications</td>
 <td markdown="span">Tells why a product is not affected.</td>
-<td markdown="span">No counterpart.</td>
+<td markdown="span">Held per author. A product status holds CSAF flags for its product, without `product_ids` or `group_ids` ([ADR-0220](../../adr/0220-affected-products-live-on-the-vendors-participant-record-as-authored-status-claims-and-fix-readiness-stays-binary.md)).</td>
 </tr>
 </tbody>
 </table>

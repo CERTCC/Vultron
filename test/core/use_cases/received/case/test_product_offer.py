@@ -502,7 +502,7 @@ def test_an_update_naming_an_unheld_product_is_declined() -> None:
     assert combined.part_ids() == [PRODUCT_ID, OTHER_PRODUCT_ID]
 
 
-@pytest.mark.spec("CM-36-004")
+@pytest.mark.spec("CM-36-004", "CM-36-006")
 def test_an_update_combining_a_product_through_its_own_combination_is_declined() -> (
     None
 ):

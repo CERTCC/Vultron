@@ -22,7 +22,9 @@ target=<case>))``, ``Offer(Add(CaseReference, target=<case>))`` or
 ``Offer(Update(VulnerabilityItem), target=<case>)`` (CM-34-001 to
 CM-34-003), or ``Offer(Add(Product, target=<participant>), target=<case>)``
 or ``Offer(Update(Product), target=<case>)`` (CM-36-005), and the
-CASE_MANAGER answers with an ``Accept`` or a ``Reject`` (CM-34-004).
+CASE_MANAGER answers with an ``Accept`` or a ``Reject`` (CM-34-004).  An
+author declares a product status of a held product, not offering it, as
+``Add(ProductStatus, target=<participant>)`` (CM-37-007).
 """
 
 from datetime import datetime
@@ -31,6 +33,7 @@ from typing import Protocol
 from vultron.core.models.case_content_offer import OfferedContent
 from vultron.core.models.case_reference import CaseReference
 from vultron.core.models.product import Product
+from vultron.core.models.product_status import ProductStatus
 from vultron.core.models.vulnerability_item import VulnerabilityItem
 
 
@@ -118,6 +121,24 @@ class TriggerContentOffersPort(Protocol):
 
         The ``Update`` carries *product*: the id of a product the case holds
         and only the fields the participant changes (CM-36-007).
+        """
+        ...
+
+    def add_product_status_to_participant(
+        self,
+        status: ProductStatus,
+        participant_id: str,
+        case_id: str,
+        actor: str,
+        to: list[str],
+        *,
+        at: datetime,
+    ) -> tuple[str, str]:
+        """``Add(ProductStatus)[target=CaseParticipant]`` (CM-37-007).
+
+        The ``Add`` carries *status* in full, with the vendor's participant
+        record *participant_id* as its target and the case as its
+        ``context``; the CASE_MANAGER admits it whole or refuses it whole.
         """
         ...
 

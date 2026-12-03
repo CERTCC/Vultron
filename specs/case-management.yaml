@@ -12918,15 +12918,22 @@ groups:
     statement: >-
       The CASE_MANAGER MUST decline, changing nothing, a product offer whose target does
       not hold the VENDOR role, an offered update of a product the case does not hold,
-      and a combined product that names a product the case does not hold.
+      a combined product that names a product the case does not hold, and a combined
+      product that names itself through another combined product the case holds.
     rationale: >-
       Each would put the case in a state CM-36-001 to CM-36-004 forbid: a product on a
       record that may not hold one, a product created by a path meant only for changes,
-      or a combination with a part no participant states. The sender is answered, so it
-      does not wait on silence (CM-34-004).
+      a combination with a part no participant states, or a combination that is one of
+      its own parts, which a projection expanding the parts would follow forever. The
+      sender is answered, so it does not wait on silence (CM-34-004).
     verification: >-
-      A test marked `CM-36-006` delivers each of the three offers and asserts a `Reject`
-      and an unchanged case.
+      A test marked `CM-36-006` delivers each of the first three offers and asserts a
+      `Reject` and an unchanged case.
+      `test_an_update_combining_a_product_through_its_own_combination_is_declined` in
+      `test/core/use_cases/received/case/test_product_offer.py` delivers an update that
+      would name the combination through another held one and asserts a `Reject` and an
+      unchanged product. A product that names itself directly is no valid product, so
+      construction refuses it before any offer is built (CM-36-004).
     adr:
     - ADR-0220
     stories:
@@ -12950,6 +12957,184 @@ groups:
     relationships:
     - rel_type: extends
       spec_id: CM-34-011
+    adr:
+    - ADR-0220
+    stories:
+    - story_2022_107
+    - story_2022_111
+- id: CM-37
+  title: Product Statuses on a Vendor's Participant Record
+  description: >-
+    A product status is one author's statement of the status of a vendor's product for
+    one of the case's vulnerability items, held on the vendor's participant record
+    beside every other author's statements (ADR-0220). Its content is the per-product
+    slice of a CSAF 2.1 vulnerability entry, in the pinned schema's own structure. An
+    author declares it to the CASE_MANAGER, which admits it whole or refuses it whole on
+    checks alone, as it does a participant status (RSH-09).
+  specs:
+  - id: CM-37-001
+    priority: MUST
+    kind: protocol
+    statement: >-
+      Every product status MUST name its author, its product, its vulnerability item and
+      its case, the vendor's own status included.
+    rationale: >-
+      A status is a statement, so whose statement it is decides how a reader weighs it.
+      An absent author meaning "the vendor said it" would be a state stored as an
+      absence, and a projection that shows only the vendor's statuses would read meaning
+      into it (ADR-0220).
+    verification: >-
+      A test marked `CM-37-001` builds a product status without an author, a product or
+      a vulnerability item and asserts construction is refused.
+    adr:
+    - ADR-0220
+    stories:
+    - story_2022_107
+    - story_2022_111
+  - id: CM-37-002
+    priority: MUST_NOT
+    kind: protocol
+    statement: >-
+      An admitted product status MUST NOT replace or change a product status by another
+      author. It is appended to its vendor's participant record after the statuses the
+      record holds, so an author's statuses for one product and vulnerability item are
+      kept oldest first and its last one is its current one.
+    rationale: >-
+      Participants disagree about products, and the case keeps every statement so each
+      reader can choose whose to trust; the CASE_MANAGER does not settle a disagreement
+      (ADR-0220). An author changes its mind with a later statement, as a participant
+      does with its participant status.
+    verification: >-
+      A test marked `CM-37-002` admits a vendor's and a coordinator's contradicting
+      statuses of one product and asserts both are held, then admits the vendor's later
+      status and asserts the vendor's history holds both of its statuses, oldest first,
+      and the coordinator's is unchanged.
+    adr:
+    - ADR-0220
+    stories:
+    - story_2022_107
+    - story_2022_111
+  - id: CM-37-003
+    priority: MUST
+    kind: protocol
+    statement: >-
+      The CASE_MANAGER MUST admit a received product status whole when every check
+      passes, and refuse it whole otherwise, with a refusal notice naming every failed
+      check (RSH-09-001, RSH-09-002, RSH-09-011). The checks are that the sender
+      is an active participant (CM-10-004), or the CASE_MANAGER or Case Owner when the
+      vendor is not active; that the status names its sender as its author and the case
+      as its context; that the target holds the VENDOR role; that the product is held on
+      that record; that the record holds no other status under the same id; and that the
+      vulnerability item is held by the case. No check judges
+      whether the status is true.
+    rationale: >-
+      A vendor that has not engaged cannot state its own statuses, so the CASE_MANAGER
+      or Case Owner states them for it, under its own name. The checks keep a status
+      where it can be read and stop an author speaking for another; judging truth would
+      make the CASE_MANAGER the arbiter of a disagreement, which ADR-0220 rejects. A
+      status is recorded as sent, as a participant status is (ADR-0107).
+    verification: >-
+      A test marked `CM-37-003` delivers an admissible status and asserts it is
+      committed and on the vendor's record; delivers one from the Case Owner for an
+      inert vendor and asserts it is admitted; delivers one that fails several checks
+      and asserts a refusal notice naming each and no entry; and delivers one from an
+      actor that is not a participant and asserts it is refused unanswered.
+    relationships:
+    - rel_type: extends
+      spec_id: RSH-09-001
+    - rel_type: extends
+      spec_id: RSH-09-002
+    - rel_type: extends
+      spec_id: RSH-09-011
+    - rel_type: uses_definition
+      spec_id: CM-10-004
+    adr:
+    - ADR-0220
+    stories:
+    - story_2022_107
+    - story_2022_111
+  - id: CM-37-004
+    priority: MUST
+    kind: protocol
+    statement: >-
+      A product status MUST state its content in the CSAF 2.1 record format of the
+      pinned schema, with CSAF's field names and values: at least one of the CSAF
+      product status lists the product is in, by their field names, CSAF remediations
+      and CSAF flags, each remediation and flag about the status's own product and so
+      naming no `product_ids` or `group_ids`. End of life is a `no_fix_planned`
+      remediation whose `details` says so.
+    rationale: >-
+      CSAF already has a record format for a product's status, and a parallel Vultron
+      format would need a translation table kept in step with it (ADR-0220, ADR-0225).
+      CSAF names products by `product_id`, a token inside one document; a status is
+      about one product, which it names by its Vultron id, so its remediations and flags
+      need no product references of their own (CM-36-003 is the product's).
+    verification: >-
+      A test marked `CM-37-004` builds a status whose remediations and flags validate as
+      the generated CSAF models, and asserts a status naming a list CSAF does not
+      define, a remediation with `product_ids`, or no statement at all is refused.
+    adr:
+    - ADR-0220
+    - ADR-0225
+    stories:
+    - story_2022_107
+    - story_2022_111
+  - id: CM-37-005
+    priority: MUST_NOT
+    kind: protocol
+    statement: >-
+      A product status MUST NOT put its product in CSAF product status lists that
+      contradict each other (CSAF mandatory test 6.1.6): affected, not affected, fixed,
+      under investigation and unknown.
+    rationale: >-
+      One author cannot say both that a product is affected and that it is fixed, and a
+      projection of the status would fail CSAF's own mandatory test.
+    verification: >-
+      A test marked `CM-37-005` builds a status in each contradicting pair of groups and
+      asserts construction is refused, and builds one in two lists of one group and
+      asserts it is accepted.
+    adr:
+    - ADR-0220
+    stories:
+    - story_2022_107
+    - story_2022_111
+  - id: CM-37-006
+    priority: MUST_NOT
+    kind: protocol
+    statement: >-
+      The case MUST NOT hold a product status of a vendor that is not a participant: a
+      product status is held only on the participant record that holds its product.
+    rationale: >-
+      A product sits on its vendor's participant record (CM-36-001), so its statuses
+      sit there too, and a statement about a product no record holds has nothing to be
+      about.
+    verification: >-
+      A test marked `CM-37-006` builds a participant record holding a status of a
+      product it does not hold and asserts construction is refused, and delivers a
+      status whose target is not a vendor's record and asserts it is refused.
+    adr:
+    - ADR-0220
+    stories:
+    - story_2022_107
+    - story_2022_111
+  - id: CM-37-007
+    priority: MUST
+    kind: protocol
+    statement: >-
+      An author that states a product status MUST send the CASE_MANAGER an `Add` of the
+      `ProductStatus` with the vendor's participant record as the `Add`'s `target` and
+      the case as its `context`.
+    rationale: >-
+      A status is declared, not offered: the CASE_MANAGER admits it on checks alone, as
+      it does a participant status, so the act itself is the change its entry records
+      (CLP-07-013). The record it targets is where every reader of the product looks.
+    verification: >-
+      A test marked `CM-37-007` runs the trigger and asserts one queued `Add` addressed
+      to the CASE_MANAGER, with the vendor's record as its `target`, the case as its
+      `context` and the status, authored by the sender, in full.
+    relationships:
+    - rel_type: refines
+      spec_id: CM-37-003
     adr:
     - ADR-0220
     stories:

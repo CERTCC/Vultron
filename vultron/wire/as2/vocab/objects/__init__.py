@@ -68,6 +68,10 @@ from vultron.wire.as2.vocab.objects.product import (  # noqa: E402
     as_Product,
     as_ProductRef,
 )
+from vultron.wire.as2.vocab.objects.product_status import (  # noqa: E402
+    as_ProductStatus,
+    as_ProductStatusRef,
+)
 from vultron.wire.as2.vocab.objects.vulnerability_case import (  # noqa: E402
     as_VulnerabilityCase,
     as_VulnerabilityCaseRef,
@@ -112,6 +116,8 @@ EmbargoPolicy = as_EmbargoPolicy
 EmbargoPolicyRef = as_EmbargoPolicyRef
 Product = as_Product
 ProductRef = as_ProductRef
+ProductStatus = as_ProductStatus
+ProductStatusRef = as_ProductStatusRef
 VulnerabilityCase = as_VulnerabilityCase
 VulnerabilityCaseRef = as_VulnerabilityCaseRef
 VulnerabilityItem = as_VulnerabilityItem

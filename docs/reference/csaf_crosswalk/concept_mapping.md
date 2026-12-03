@@ -493,7 +493,7 @@ The [SSVC crosswalk](../ssvc_crosswalk.md#exploitation) gives the mapping betwee
 <td markdown="span">One to one</td>
 <td markdown="span">Mechanical</td>
 <td markdown="span">Mechanical</td>
-<td markdown="span">No change proposed for the mapping. Details of the fix go in `vulnerabilities[].remediations`, which Vultron does not model. CSAF records a fix for each product, and Vultron records F once for each participant. Concern [#5140](https://github.com/CERTCC/Vultron/issues/5140){:target="_blank"} asks whether Vultron could track F for each vendor and product.</td>
+<td markdown="span">No change proposed for the mapping. Details of the fix go in `vulnerabilities[].remediations`, which Vultron holds as each author's product status of a vendor's product ([ADR-0220](../../adr/0220-affected-products-live-on-the-vendors-participant-record-as-authored-status-claims-and-fix-readiness-stays-binary.md)). CSAF records a fix for each product, and Vultron records F once for each participant. Concern [#5140](https://github.com/CERTCC/Vultron/issues/5140){:target="_blank"} asks whether Vultron could track F for each vendor and product.</td>
 </tr>
 <tr markdown="1">
 <td markdown="span">Fix Deployed (D)</td>

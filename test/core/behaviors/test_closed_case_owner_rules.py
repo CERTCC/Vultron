@@ -75,6 +75,9 @@ from vultron.core.use_cases.received.case.lifecycle import (
     AddReportToCaseReceivedUseCase,
     CloseCaseReceivedUseCase,
 )
+from vultron.core.use_cases.received.case.product_status import (
+    AddProductStatusToParticipantReceivedUseCase,
+)
 from vultron.core.use_cases.received.case_participant import (
     ReinstateParticipantInCaseReceivedUseCase,
     RemoveParticipantFromCaseReceivedUseCase,
@@ -175,6 +178,12 @@ CASE_OWNER_USE_CASES: dict[str, tuple[type, ContextFor, bool]] = {
     "add-participant-status": (
         AddParticipantStatusToParticipantReceivedUseCase,
         _vendor_record,
+        True,
+    ),
+    # A product status of a vendor that is not active (CM-37-003).
+    "add-product-status": (
+        AddProductStatusToParticipantReceivedUseCase,
+        _plain,
         True,
     ),
 }

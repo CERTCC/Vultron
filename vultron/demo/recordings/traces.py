@@ -225,6 +225,15 @@ VERDICT_FIELDS: frozenset[str] = frozenset(
         "x_generic_uris",
         "namespace",
         "uri",
+        # Every author's product statuses (CM-37-002), and the CSAF lists,
+        # remediations and flags each states, in CSAF's own spelling inside
+        # the remediations and flags (CM-37-004).
+        "productStatuses",
+        "product",
+        "vulnerabilityItem",
+        "productStatus",
+        "remediations",
+        "flags",
         # The case inputs a proposal states (CP-01-022).  A stated
         # disclosure date is the proposer's, not the clock's, so it is kept
         # and its presence compared; its value reads as a placeholder like
