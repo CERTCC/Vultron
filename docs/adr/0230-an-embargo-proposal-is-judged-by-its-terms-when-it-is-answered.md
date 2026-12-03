@@ -16,8 +16,13 @@ stakeholder_type: [project-contributor]
 
 ## Context and Problem Statement
 
-The authored action rules "the Case Owner rejects a proposed embargo or revision" and "a participant declines its embargo Invite" give the reason "Coordination" and name no desideratum ([ADR-0216](0216-action-rules-span-cs-rm-em-and-pec-and-authored-rules-are-compared-with-rules-generated-from-move-advice.md)).
-The comparison therefore shows them as unscored rules.
+The authored action rule "the Case Owner rejects a proposed embargo or revision" gives the reason "Coordination" and names no desideratum ([ADR-0216](0216-action-rules-span-cs-rm-em-and-pec-and-authored-rules-are-compared-with-rules-generated-from-move-advice.md)).
+The comparison therefore shows it as an unscored rule.
+
+Two different actors answer a proposal.
+The Case Owner decides whether the embargo enters the case at all (`em.accept` or `em.reject`), which changes the case's EM state for every participant ([ADR-0180](0180-the-case-owner-adds-an-embargo-to-the-case-and-answers-a-proposal-by-pointing-at-it.md)).
+Each participant answers its own Invite (`pec.agree` or `pec.decline`), which decides only whether that participant is bound; the embargo stays in the case for everyone else.
+The CASE_MANAGER relays the proposals and answers and records them, and decides neither.
 
 Whether a rejection is good depends on the proposal's terms: when the embargo would end, compared with the alternatives the case holds.
 The chance models that move advice walks hold the order of events and no time ([ADR-0182](0182-cvd-measures-take-chance-from-the-smallest-model-holding-each-desideratum.md)), so every proposal looks the same to them.
@@ -33,7 +38,8 @@ How do the measures judge an answer to an embargo proposal by the proposal's ter
 
 ## Decision Drivers
 
-- A rule must have a reason, and the reject and decline rules should name a goal that a measure can check.
+- A rule must have a reason, and the Case Owner's reject rules should name a goal that a measure can check.
+- The Case Owner's decision and a participant's consent answer have different consequences, so one verdict cannot judge both.
 - The ledger records every proposal with its end time, so an answer's terms are known when it is made.
 - Rejection is rarely the advised answer while a vendor still needs time to fix, and often the right one once every fix is ready.
 - Whether a vendor that is still fixing needs a longer embargo is a judgement the case cannot check, so the measure must not fault it.
@@ -56,25 +62,27 @@ The decision has five parts.
    It reads each answer to an embargo proposal in the case event history, with the proposal's end time and the end times it competes with.
    It gives the answer one verdict: for the answerer, against the answerer, or no verdict.
    The chance models hold no time, so move advice does not band it, and its chance models do not change.
-2. **The answers it judges are accepting or rejecting a proposal or a revision, a participant's answer to its embargo Invite, and a counter-proposal.**
-   A participant that declines its Invite is judged by the rules for a rejection, and one that agrees by the rules for an acceptance.
+2. **The answers it judges are the Case Owner's decision on a proposal or a revision, and a counter-proposal.**
+   The Case Owner's decision is `em.accept` or `em.reject`; a counter-proposal is any participant's `em.propose` that answers an open proposal or the embargo in force.
+   A participant's answer to its own Invite (`pec.agree` or `pec.decline`) is not judged by the terms check: it does not decide whether the case has an embargo, and move advice is to score it as a consent move (#6677).
    An extension is a revision that ends later than the embargo in force; a shortening is one that ends earlier.
 3. **"Every fix is ready" means every vendor of the case is at `VF`.**
    A vendor is at `VF` only when every planned fix for its affected products is ready ([ADR-0220](0220-affected-products-live-on-the-vendors-participant-record-as-authored-status-claims-and-fix-readiness-stays-binary.md)), so a partly fixed vendor is trailing.
    The check reads each vendor's fix readiness as it stands at the answer.
 4. **The verdict follows the terms advice of the EM docs.**
-   While a vendor is trailing, rejecting the only proposal counts against the answerer, and accepting counts for it.
-   Once every vendor is at `VF`, rejecting counts for the answerer, and accepting is not penalized.
+   While a vendor is trailing, the Case Owner's rejecting the only proposal counts against it, and accepting counts for it.
+   Once every vendor is at `VF`, rejecting counts for the Case Owner, and accepting is not penalized.
    A choice that needs judgement gets no verdict while a vendor is trailing: rejecting an extension, or rejecting a shortening.
    Terms that end more than one year after the answer are egregious at any time: rejecting them counts for the answerer, and accepting them counts against it.
    The current verdict for each situation is in the specs and notes that cite this record.
-5. **The reject and decline rules name the terms goal as their reason.**
+5. **The Case Owner's reject rules name the terms goal as their reason.**
    This extends ADR-0216, whose rules name desiderata from the move-advice list: a rule may also name a path preference that the case shadow tool reads from a case's own dates.
    A position holds no dates, so the generated action-rules page shows a terms-goal rule as undecided.
 
 ### Consequences
 
-- Good, because the reject and decline rules are no longer unscored.
+- Good, because the Case Owner's reject rules are no longer unscored.
+- Neutral, because a participant's `pec.decline` rule stays unscored until move advice scores consent moves (#6677).
 - Good, because the verdict states the EM docs' advice, so a case that follows the docs scores well.
 - Good, because a vendor's judgement about needing more time is not faulted.
 - Neutral, because move advice and its chance models do not change.
@@ -84,7 +92,7 @@ The decision has five parts.
 ## Validation
 
 The requirements that carry each part name their tests.
-A test judges one answer of each kind: rejecting the only proposal while a vendor is trailing (against) and once every vendor is at `VF` (for); accepting once every vendor is at `VF` (no verdict); rejecting an extension while a vendor is trailing (no verdict); rejecting a shortening once every vendor is at `VF` (against); and rejecting and accepting terms that end more than one year out.
+A test judges one Case Owner decision of each kind: rejecting the only proposal while a vendor is trailing (against) and once every vendor is at `VF` (for); accepting once every vendor is at `VF` (no verdict); rejecting an extension while a vendor is trailing (no verdict); rejecting a shortening once every vendor is at `VF` (against); and rejecting and accepting terms that end more than one year out.
 
 ## Pros and Cons of the Options
 

@@ -6,7 +6,8 @@ tracks:
   - "#6715"   # idea: a desideratum judges an embargo's terms
   - "#6925"   # the history records rejections, cancellations and end times
   - "#6926"   # the terms check and its verdicts
-  - "#6927"   # the reject and decline rules name the terms goal
+  - "#6927"   # the Case Owner's reject rules name the terms goal
+  - "#6677"   # move advice scores a participant's consent answers
   - "#6928"   # idea: weigh an extension by size and consent
   - "#6559"   # the history records embargo proposals
   - "#5637"   # an embargo carries a justification
@@ -16,8 +17,9 @@ description: >
   proposal when it is made, from the end times the ledger records, as a path
   preference beside move advice. Every fix is ready when every vendor is at VF;
   a choice that needs judgement gets no verdict while a vendor is trailing;
-  terms past one year are egregious. The reject and decline rules name the
-  terms goal. Holds each ruling with its reason, the verdict table, the order
+  terms past one year are egregious. It judges the Case Owner's decision
+  and counter-proposals, not a participant's consent answer. The Case Owner's
+  reject rules name the terms goal. Holds each ruling with its reason, the verdict table, the order
   of the work and the requirement text each Task adds.
 related_specs:
   - specs/case-event-history.yaml
@@ -45,8 +47,15 @@ when the answer is made (ADR-0230). None of this is built yet.
 
 ## Rulings and Their Reasons
 
-- **The check judges the answer when it is made.** Reason: the reject and
-  decline rules name a decision, and the after-the-case duration ratio judges the
+- **The check judges the Case Owner's decision, not a participant's consent.**
+  It judges `em.accept`, `em.reject` and a counter-proposal (`em.propose`), and
+  never `pec.agree` or `pec.decline`. Reason: the Case Owner decides whether the
+  embargo enters the case at all (ADR-0180), for everyone. A participant's answer
+  to its own Invite decides only whether that participant is bound, so the
+  reasons below do not hold for it; move advice is to score it as a consent move
+  (#6677). The CASE_MANAGER relays and records, and decides neither.
+- **The check judges the answer when it is made.** Reason: the Case Owner's
+  reject rules name a decision, and the after-the-case duration ratio judges the
   whole embargo, so no single answer gets a verdict from it.
 - **It is a path preference, not a move-advice desideratum.** Reason: the chance
   models hold event order and no time (ADR-0182), so every proposal looks the
@@ -76,14 +85,13 @@ when the answer is made (ADR-0230). None of this is built yet.
   been accepted.
 - **The 90-day justification rule is not read.** Reason: VP-05-021 asks for a
   justification past 90 days, but no record holds one until #5637 adds it.
-- **A participant's Invite answer is judged as the Case Owner's answer is.**
-  Reason: declining an Invite leaves the participant outside the embargo, as a
-  rejection leaves the case without it, so the same advice applies.
 
 ## The Verdict for Each Situation
 
-"Trailing" means some vendor of the case is not at `VF` at the answer. "One
-year" means the terms end more than one year after the answer.
+Each row is the Case Owner's decision, except the counter-proposal row, which
+any participant can make. "Trailing" means some vendor of the case is not at
+`VF` at the answer. "One year" means the terms end more than one year after the
+answer.
 
 | Situation | While a vendor is trailing | Once every vendor is at `VF` |
 |---|---|---|
@@ -133,14 +141,15 @@ IDs are proposals; each Task takes the next free ID in the named group.
 
 ### The terms check (case-event-history, a new path-preference group)
 
-- The measures MUST give each answer to an embargo proposal one terms verdict:
-  for the answerer, against it, or none, as § "The Verdict for Each Situation"
-  gives it.
+- The measures MUST give each Case Owner decision on an embargo proposal, and
+  each counter-proposal, one terms verdict: for the answerer, against it, or
+  none, as § "The Verdict for Each Situation" gives it.
 - The terms check MUST treat a vendor as trailing when it is not at `VF` at the
   answer's log index.
 - The terms check MUST treat terms as egregious when they end more than one year
   after the answer's commit stamp (VP-05-002).
 - The terms check MUST NOT read a justification for terms past 90 days.
+- The terms check MUST NOT judge a participant's answer to its own Invite.
 
 ### The action rules (case-shadow, SHD-05 and SHD-06)
 
@@ -149,4 +158,6 @@ IDs are proposals; each Task takes the next free ID in the named group.
 - The comparison MUST judge a rule that names the terms goal on the terms
   verdict of the answer the rule names, read from the case's own dates.
 - The generated page MUST show a rule that names the terms goal as undecided.
-- The carried-over reject rules and the decline rule MUST name the terms goal.
+- The carried-over Case Owner reject rules MUST name the terms goal.
+- The vendor's `pec.decline` rule MUST NOT reuse the Case Owner's reject reason;
+  it stays unscored until move advice scores consent moves (#6677).
