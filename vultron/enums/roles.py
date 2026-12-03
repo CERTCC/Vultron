@@ -29,6 +29,8 @@ Per ``docs/adr/0031-vultron-enums-neutral-layer.md`` and
 from collections.abc import Iterable
 from enum import StrEnum, auto
 
+from vultron.errors import VultronValidationError
+
 
 class CVDRole(StrEnum):
     """Individual CVD role values (lowercase string enum).
@@ -132,10 +134,15 @@ def parse_role(value: str) -> CVDRole:
     """Parse one role string (any case) into a ``CVDRole``.
 
     Raises:
-        ValueError: *value* is not a role.  A former role value, such as
-            ``"finder"``, is not a role either; it is never read as another.
+        VultronValidationError: *value* is not a role.  A former role value,
+            such as ``"finder"``, is not a role either; it is never read as
+            another.  It is a ``ValueError``, so a Pydantic field validator
+            reports it as a failed field.
     """
-    return CVDRole(value.lower())
+    try:
+        return CVDRole(value.lower())
+    except ValueError as exc:
+        raise VultronValidationError(str(exc)) from exc
 
 
 def serialize_roles(roles: list[CVDRole]) -> list[str]:
@@ -152,13 +159,14 @@ def validate_roles(
     list of string values (e.g. from JSON deserialization).  ``None`` is
     treated as an empty list (field omitted).  Any other non-list type, or a
     list item that is neither a string nor a ``CVDRole``, raises
-    ``ValueError`` naming ``field_name`` so a malformed value is refused rather
-    than read as "no roles".
+    ``VultronValidationError`` (a ``ValueError``) naming ``field_name``, so a
+    malformed value is refused rather than read as "no roles".  An unknown
+    role string raises it too (:func:`parse_role`).
     """
     if value is None:
         return []
     if not isinstance(value, list):
-        raise ValueError(  # noqa: TRY004  # ruff-baseline #3353
+        raise VultronValidationError(  # ruff-baseline #3353
             f"{field_name} must be a list of CVDRole strings, got {type(value).__name__!r}: {value!r}"
         )
     result: list[CVDRole] = []
@@ -168,9 +176,9 @@ def validate_roles(
         elif isinstance(item, str):
             result.append(parse_role(item))
         else:
-            # ValueError, not TypeError: Pydantic only turns ValueError into a
-            # ValidationError, and callers are field validators.
-            raise ValueError(  # noqa: TRY004
+            # A ValueError, not TypeError: Pydantic only turns ValueError
+            # into a ValidationError, and callers are field validators.
+            raise VultronValidationError(
                 f"{field_name} items must be CVDRole strings, got {type(item).__name__!r}: {item!r}"
             )
     return result

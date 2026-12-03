@@ -209,11 +209,9 @@ class ParsePayloadNode(_InboxNodeWithPorts):
         }
 
     def update(self) -> Status:
-        try:
-            payload = self.get_input(KEY_PAYLOAD)
-            ingress = self.get_input(KEY_INGRESS)
-        except (KeyError, NoDataAvailable) as exc:
-            return self._reject(f"Missing blackboard key: {exc}")
+        # A required port: a failed read is a wiring bug (BTND-09-004).
+        payload = self.get_input(KEY_PAYLOAD)
+        ingress = self.get_input(KEY_INGRESS)
 
         try:
             activity = ingress.parse(payload)
@@ -271,11 +269,9 @@ class RehydrateActivityNode(_InboxNodeWithPorts):
         }
 
     def update(self) -> Status:
-        try:
-            activity = self.get_input(self._PORT_ACTIVITY_IN)
-            ingress = self.get_input(KEY_INGRESS)
-        except (KeyError, NoDataAvailable) as exc:
-            return self._reject(f"Missing blackboard key: {exc}")
+        # A required port: a failed read is a wiring bug (BTND-09-004).
+        activity = self.get_input(self._PORT_ACTIVITY_IN)
+        ingress = self.get_input(KEY_INGRESS)
 
         try:
             rehydrated = ingress.rehydrate(activity)
@@ -331,10 +327,8 @@ class ExtractSemanticsNode(_InboxNodeWithPorts):
         }
 
     def update(self) -> Status:
-        try:
-            activity: Any = self.get_input(KEY_ACTIVITY)
-        except (KeyError, NoDataAvailable) as exc:
-            return self._reject(f"Missing blackboard key: {exc}")
+        # A required port: a failed read is a wiring bug (BTND-09-004).
+        activity: Any = self.get_input(KEY_ACTIVITY)
 
         try:
             cfg = self._actor_config
@@ -400,10 +394,8 @@ class DeferCheckNode(_InboxNodeWithPorts):
         }
 
     def update(self) -> Status:
-        try:
-            event = self.get_input(KEY_EVENT)
-        except (KeyError, NoDataAvailable) as exc:
-            return self._reject(f"Missing blackboard key: {exc}")
+        # A required port: a failed read is a wiring bug (BTND-09-004).
+        event = self.get_input(KEY_EVENT)
 
         # context_id can legitimately be None (no case scope on the activity).
         try:
@@ -413,7 +405,7 @@ class DeferCheckNode(_InboxNodeWithPorts):
 
         try:
             queue = self.get_input(KEY_QUEUE)
-        except NotImplementedError, NoDataAvailable, KeyError:
+        except NotImplementedError, NoDataAvailable:
             queue = None
 
         # No deferral needed when there is no case context, when the

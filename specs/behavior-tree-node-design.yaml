@@ -1114,14 +1114,20 @@ groups:
     - ADR-0223
     verification: >-
       `test/architecture/test_no_broad_except_outside_bt_update.py` fails on any
-      broad `except` inside a node's `update()` in `vultron/core/behaviors/`, and on
+      broad `except` inside a node's `update()` in `vultron/core/behaviors/`, on
       a catch of `VultronError` there, in `update()` or a helper it calls, that
-      does not re-raise `INTERNAL_FAULTS` first;
+      does not re-raise `INTERNAL_FAULTS` first, and on any catch there of a bare
+      `RuntimeError`, `ValueError`, `TypeError`, `IndexError`, `KeyError` or
+      `AttributeError` that does not re-raise it or raise an internal error,
+      outside an exact-match list of declared catches, each with its reason;
       `test/core/use_cases/received/test_node_internal_error_not_refusal.py` checks
       that a store fault while saving a received note raises
-      `VultronBTInternalError` instead of a refusal, and each handler area's node
-      tests check that a store or outbox fault inside a node reaches the bridge as
-      an internal error.
+      `VultronBTInternalError` instead of a refusal,
+      `test/core/use_cases/received/actor/test_invite.py` checks the same for a
+      plain `RuntimeError` raised while committing a received Reject's ledger
+      entry, while the ledger's own refusal still refuses it, and each handler
+      area's node tests check that a store or outbox fault inside a node reaches
+      the bridge as an internal error.
     relationships:
     - rel_type: refines
       spec_id: BTND-09-003

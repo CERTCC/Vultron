@@ -19,6 +19,7 @@ from datetime import datetime
 from typing import cast
 
 from py_trees.common import Status
+from pydantic import ValidationError
 
 from vultron.core.behaviors.act_key_ports import (
     act_key_ports,
@@ -77,6 +78,7 @@ from vultron.errors import (
     VultronError,
     VultronInvalidStateTransitionError,
     VultronNotFoundError,
+    VultronValidationError,
 )
 
 
@@ -230,7 +232,7 @@ class ApplyEmbargoTeardownNode(ApplyEmbargoChangeFromLedgerNode):
         snapshot = entry.payload_snapshot or {}
         embargo_id = _extract_id_from_field(snapshot.get("object"))
         if embargo_id is None:
-            raise TypeError("the Remove names no EmbargoEvent")
+            raise VultronValidationError("the Remove names no EmbargoEvent")
         cause = snapshot.get(_TERMINATION_CAUSE)
         return RegisterStep(
             kind=RegisterStepKind.TERMINATE,
@@ -252,8 +254,8 @@ class ApplyEmbargoTeardownNode(ApplyEmbargoChangeFromLedgerNode):
             return super().update()  # Regime 2, or a malformed entry
         try:
             step = cast(RegisterStep, self._change(entry))
-        except TypeError, ValueError:
-            return super().update()  # reported by the frame
+        except VultronValidationError, ValidationError:
+            return super().update()  # malformed: reported by the frame
         if case.active_embargo_id != step.embargo_id:
             self.feedback_message = (
                 f"{self.name}: '{entry.semantic_type}' entry '{entry.id_}' names"

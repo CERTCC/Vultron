@@ -58,10 +58,14 @@ from vultron.core.behaviors.helpers import (
     PortInformation,
 )
 from vultron.core.behaviors.state_write_capable import StateWriteCapable
+from vultron.core.behaviors.sync.commit_tree import LedgerCommitRefusedError
 from vultron.core.models.embargo_consent_move import consent_row_move
 from vultron.core.ports.case_outbox import CaseOutboxPersistence
 from vultron.core.states.participant_embargo_consent import PEC_Trigger
-from vultron.errors import VultronEntryRefusedError, VultronNotFoundError
+from vultron.errors import (
+    VultronEntryRefusedError,
+    VultronNotFoundError,
+)
 
 
 class _CommitConsentRowDecisionNode(
@@ -172,9 +176,7 @@ class _CommitConsentRowDecisionNode(
             commit_and_apply_embargo_entries(dl, self._case_id, [planned])
         except VultronEntryRefusedError as exc:
             return self._fail(str(exc))
-        except NotImplementedError:
-            raise  # a stub port is a composition fault, not a refusal
-        except RuntimeError as exc:
+        except LedgerCommitRefusedError as exc:
             # The ledger refused the entry (commit_emitted_activity): the row
             # is unwritten, and the decision fails as a guard would, so a
             # clock-decision stage logs it and goes on (CLP-10-025).

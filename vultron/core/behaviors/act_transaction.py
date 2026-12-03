@@ -40,6 +40,7 @@ import py_trees
 from py_trees.common import Status
 from pydantic import BaseModel, ConfigDict
 
+from vultron.core.behaviors.blackboard_read import value_if_set
 from vultron.core.behaviors.exemption_registry import require_registered
 from vultron.core.behaviors.node_logger import node_logger
 from vultron.core.ports.case_persistence import CasePersistence
@@ -96,23 +97,29 @@ class ActTransaction(py_trees.composites.Sequence):
             key="datalayer", access=py_trees.common.Access.READ
         )
 
-    def _datalayer(self) -> CasePersistence | None:
+    def _datalayer(self) -> CasePersistence:
+        """The run's DataLayer.
+
+        Raises:
+            VultronWiringError: the run carries none.  An act with no store
+                to hold its writes is a composition fault, never a refusal
+                (BTND-09-004).
+        """
         blackboard = getattr(self, "_blackboard", None)
-        if blackboard is None:
-            return None
-        try:
-            return cast(CasePersistence | None, blackboard.datalayer)
-        except KeyError:
-            return None
+        datalayer = (
+            value_if_set(blackboard, "datalayer")
+            if blackboard is not None
+            else None
+        )
+        if datalayer is None:
+            raise VultronWiringError(
+                f"{self.name}: the run carries no DataLayer, so the act has"
+                " no transaction to run in"
+            )
+        return cast(CasePersistence, datalayer)
 
     def tick(self) -> Iterator[py_trees.behaviour.Behaviour]:
         datalayer = self._datalayer()
-        if datalayer is None:
-            self.feedback_message = "DataLayer not found in blackboard"
-            self.logger.error("%s: %s", self.name, self.feedback_message)
-            self.stop(Status.FAILURE)
-            yield self
-            return
         try:
             with datalayer.transaction():
                 yield from self._tick_children()

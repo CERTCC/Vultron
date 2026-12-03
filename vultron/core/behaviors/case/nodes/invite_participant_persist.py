@@ -38,12 +38,14 @@ from vultron.core.behaviors.helpers import (
 )
 from vultron.core.behaviors.received_request import ReceivedRequestInputMixin
 from vultron.core.behaviors.state_write_capable import StateWriteCapable
+from vultron.core.behaviors.sync.commit_tree import LedgerCommitRefusedError
 from vultron.core.models.case_participant import CaseParticipant
 from vultron.core.participants.stub_reply import (
     reply_published,
     settle_stub_accept,
 )
 from vultron.core.ports.case_outbox import CaseOutboxPersistence
+from vultron.errors import VultronValidationError
 
 
 class ActivateInviteeParticipantNode(
@@ -104,7 +106,7 @@ class ActivateInviteeParticipantNode(
             return Status.FAILURE
         try:
             published = reply_published(self.activity)
-        except ValueError as exc:
+        except VultronValidationError as exc:
             self.feedback_message = f"{self.name}: {exc} (CLP-15-008)"
             self.logger.exception("%s", self.feedback_message)
             return Status.FAILURE
@@ -169,7 +171,7 @@ class CommitInviteeAcceptEntriesNode(
         super().initialise()
         try:
             self._status_id = self.get_input("invitee_vf_status_id")
-        except NoDataAvailable, NotImplementedError, KeyError:
+        except NoDataAvailable, NotImplementedError:
             self._status_id = None
 
     def update(self) -> Status:
@@ -211,7 +213,7 @@ class CommitInviteeAcceptEntriesNode(
                 in_reply_to=self._followed_act_id(),
                 at=self._require_act_instant(),
             )
-        except RuntimeError as exc:
+        except LedgerCommitRefusedError as exc:
             self.feedback_message = f"{self.name}: {exc}"
             self.logger.exception("%s", self.feedback_message)
             return Status.FAILURE

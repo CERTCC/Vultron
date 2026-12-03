@@ -134,8 +134,8 @@ def commit_stub_invite(
 
     The recorded snapshot is the exact blob the port returned: the factory
     owns its completeness (``context``, inline objects), and this same text
-    is what the outbox delivers (VM-08-003).  Raises ``RuntimeError`` when
-    the commit does not succeed.
+    is what the outbox delivers (VM-08-003).  Raises
+    ``LedgerCommitRefusedError`` when the ledger refuses the commit.
     """
     commit_emitted_activity(
         datalayer=datalayer,

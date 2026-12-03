@@ -264,7 +264,7 @@ class CreateCaseFromProposalNode(DataLayerActionWithPorts, StateWriteCapable):
             for owned in (*items, *references):
                 self.datalayer.create(owned)
             self.datalayer.create(case)
-        except ValueError as exc:
+        except VultronAlreadyExistsError as exc:
             self.feedback_message = f"Case creation failed: {exc}"
             logger.warning("%s: %s", self.name, self.feedback_message)
             return Status.FAILURE

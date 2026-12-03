@@ -43,7 +43,11 @@ A narrow catch can hide our own fault too.  ``VultronError`` covers
 a nested bridge), so a node's ``update()`` that catches ``VultronError``
 re-raises those first, and so does every helper it calls;
 ``test_vultron_error_catches_reraise_internal_faults_first`` fails on one
-that does not.
+that does not.  A catch of a bare built-in type (``ValueError``,
+``KeyError``, ...) cannot tell the condition it means from our own bug
+raising the same type, so ``test_no_builtin_catches_in_behaviors`` fails on
+one anywhere in ``vultron/core/behaviors/`` outside
+``_DECLARED_BUILTIN_CATCHES``.
 
 Spec: CS-23-001, CS-23-002 and CS-23-003 (``specs/code-style.yaml``) and
 BTND-09-004 (``specs/behavior-tree-node-design.yaml``), refining ARCH-15-002.
@@ -325,10 +329,208 @@ def test_vultron_error_catches_reraise_internal_faults_first() -> None:
     )
 
 
+#: Built-in exception types a catch in behaviors/ may not name (BTND-09-004).
+#: Our own bugs and store faults raise these too, so a catch of one reads
+#: our fault as the condition it was written for: a refusal, or a skip.  A
+#: domain check that means "refused" raises a ``VultronError`` subtype (a
+#: ``VultronValidationError`` where Pydantic must absorb it) at its source,
+#: and a node catches that.
+_BUILTIN_FAULT_TYPES = frozenset(
+    {
+        "AttributeError",
+        "IndexError",
+        "KeyError",
+        "RuntimeError",
+        "TypeError",
+        "ValueError",
+    }
+)
+
+#: Exceptions a handler may raise in place of what it caught: each leaves
+#: the tree as an internal error, so the handler hides no fault.
+_INTERNAL_RAISES = _BUILTIN_FAULT_TYPES | {
+    "NotImplementedError",
+    "VultronBTInternalError",
+    "VultronWiringError",
+}
+
+#: The built-in catches that remain, by ``path::Qualified.function``, each
+#: with the reason it cannot hide our own fault.  An exact match, like
+#: ``_DECLARED_EXCLUSIONS``: a new catch fails, and so does an entry whose
+#: catch is gone.
+_DECLARED_BUILTIN_CATCHES: dict[str, str] = {}
+
+
+def _raises_internally(handler: ast.ExceptHandler) -> bool:
+    """True when *handler* ends by raising an error that stays internal.
+
+    A bare ``raise``, or ``raise X(...)`` for an ``X`` in
+    ``_INTERNAL_RAISES``.  Raising anything else, a ``VultronError``
+    refusal above all, turns what was caught into that refusal.
+    """
+    last = handler.body[-1]
+    if not isinstance(last, ast.Raise):
+        return False
+    if last.exc is None:
+        return True
+    raised = last.exc.func if isinstance(last.exc, ast.Call) else last.exc
+    return bool(_names_in([raised]) & _INTERNAL_RAISES)
+
+
+def _builtin_catches(tree: ast.AST) -> list[tuple[str, int]]:
+    """``(Qualified.function, line)`` of each handler naming a built-in type.
+
+    A handler that raises internally (:func:`_raises_internally`) is not
+    one: it hides nothing.
+    """
+    constants = _tuple_constants(tree)
+    found: list[tuple[str, int]] = []
+
+    def visit(node: ast.AST, scope: tuple[str, ...]) -> None:
+        for child in ast.iter_child_nodes(node):
+            inner = scope
+            if isinstance(
+                child, (ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)
+            ):
+                inner = (*scope, child.name)
+            if (
+                isinstance(child, ast.ExceptHandler)
+                and _handler_names(child, constants) & _BUILTIN_FAULT_TYPES
+                and not _raises_internally(child)
+            ):
+                found.append((".".join(scope) or "<module>", child.lineno))
+            visit(child, inner)
+
+    visit(tree, ())
+    return found
+
+
+def _collect_builtin_catches() -> dict[str, list[int]]:
+    """``{path::Qualified.function: [lines]}`` for every behaviors/ file."""
+    found: dict[str, list[int]] = {}
+    for py_file, tree in _corpus.files_mentioning(
+        "except", under=_BEHAVIORS_ROOT
+    ):
+        rel = py_file.relative_to(_corpus.REPO_ROOT).as_posix()
+        for where, line in _builtin_catches(tree):
+            found.setdefault(f"{rel}::{where}", []).append(line)
+    return found
+
+
+def test_no_builtin_catches_in_behaviors() -> None:
+    """No node or helper in behaviors/ catches a bare built-in error type.
+
+    BTND-09-004: a catch of ``RuntimeError``, ``ValueError``,
+    ``TypeError``, ``IndexError``, ``KeyError`` or ``AttributeError``
+    cannot tell the condition it means from our own bug or store fault
+    raising the same type, so it reads that fault as a refusal or a skip.
+    Catch the domain's ``VultronError`` subtype, the parser's
+    ``ValidationError``, or a specific subclass; test for an optional
+    blackboard key with ``value_if_set``.  Only ``_DECLARED_BUILTIN_CATCHES``
+    may remain, exactly.
+    """
+    actual = _collect_builtin_catches()
+    undeclared = {
+        where: lines
+        for where, lines in actual.items()
+        if where not in _DECLARED_BUILTIN_CATCHES
+    }
+    stale = sorted(set(_DECLARED_BUILTIN_CATCHES) - set(actual))
+    assert not undeclared and not stale, (
+        "Built-in exception catches in vultron/core/behaviors/ (BTND-09-004)."
+        " Catch the domain's VultronError subtype or a specific subclass, or"
+        " raise one at the source; a handler that only re-raises, or raises"
+        " an internal error, is fine:\n"
+        + "\n".join(
+            f"  {w}: lines {ls}" for w, ls in sorted(undeclared.items())
+        )
+        + (
+            "\nDeclared but gone (drop the _DECLARED_BUILTIN_CATCHES entry):\n"
+            + "\n".join(f"  {w}" for w in stale)
+            if stale
+            else ""
+        )
+    )
+
+
 # ---------------------------------------------------------------------------
 # Synthetic detector-validation tests (parse via _corpus.parse_inline so the
 # ratchet-hygiene meta-test stays satisfied, TB-13-003).
 # ---------------------------------------------------------------------------
+
+
+def test_builtin_guard_flags_a_value_error_catch_in_update() -> None:
+    tree = _corpus.parse_inline(
+        "class N:\n"
+        "    def update(self):\n"
+        "        try:\n"
+        "            do()\n"
+        "        except ValueError:\n"
+        "            return FAILURE\n"
+    )
+    assert _builtin_catches(tree) == [("N.update", 5)]
+
+
+def test_builtin_guard_flags_a_builtin_in_a_tuple_or_constant() -> None:
+    """A built-in in a tuple, or behind a module-level constant, counts."""
+    tree = _corpus.parse_inline(
+        "_ERRORS = (VultronError, KeyError)\n"
+        "def helper():\n"
+        "    try:\n"
+        "        do()\n"
+        "    except NoDataAvailable, AttributeError:\n"
+        "        return None\n"
+        "    except _ERRORS:\n"
+        "        return None\n"
+    )
+    assert _builtin_catches(tree) == [("helper", 5), ("helper", 7)]
+
+
+def test_builtin_guard_passes_a_handler_that_stays_internal() -> None:
+    """A bare re-raise, or a raise of an internal error, hides nothing."""
+    tree = _corpus.parse_inline(
+        "def helper():\n"
+        "    try:\n"
+        "        do()\n"
+        "    except RuntimeError:\n"
+        "        raise\n"
+        "    except (ValueError, TypeError) as exc:\n"
+        "        raise errors.VultronWiringError(str(exc)) from exc\n"
+    )
+    assert _builtin_catches(tree) == []
+
+
+def test_builtin_guard_flags_a_handler_that_raises_a_refusal() -> None:
+    """Turning a ``ValueError`` into a ``VultronError`` refusal hides a bug."""
+    tree = _corpus.parse_inline(
+        "def helper():\n"
+        "    try:\n"
+        "        do()\n"
+        "    except ValueError as exc:\n"
+        "        raise VultronValidationError(str(exc)) from exc\n"
+    )
+    assert _builtin_catches(tree) == [("helper", 4)]
+
+
+def test_builtin_guard_passes_specific_and_domain_types() -> None:
+    tree = _corpus.parse_inline(
+        "def helper():\n"
+        "    try:\n"
+        "        do()\n"
+        "    except (VultronValidationError, ValidationError):\n"
+        "        return None\n"
+        "    except NoDataAvailable, NotImplementedError:\n"
+        "        return None\n"
+    )
+    assert _builtin_catches(tree) == []
+
+
+def test_declared_builtin_catches_have_reasons() -> None:
+    """Every declared built-in catch states why it cannot hide our fault."""
+    for where, reason in _DECLARED_BUILTIN_CATCHES.items():
+        path = where.split("::", maxsplit=1)[0]
+        assert (_corpus.REPO_ROOT / path).is_file(), f"{where}: no such file"
+        assert reason.strip(), f"{where}: a declared catch needs a reason"
 
 
 def test_detector_flags_broad_except_outside_update() -> None:

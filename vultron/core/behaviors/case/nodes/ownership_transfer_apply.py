@@ -33,7 +33,10 @@ from py_trees.common import Status
 from vultron.core.behaviors.helpers import DataLayerActionWithPorts
 from vultron.core.behaviors.received_request import ReceivedRequestInputMixin
 from vultron.core.behaviors.state_write_capable import StateWriteCapable
-from vultron.core.behaviors.sync.commit_tree import commit_emitted_activity
+from vultron.core.behaviors.sync.commit_tree import (
+    LedgerCommitRefusedError,
+    commit_emitted_activity,
+)
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_participant import CaseParticipant
 from vultron.core.models.participant_semantic_types import (
@@ -288,7 +291,7 @@ class _TransferCaseOwnershipNode(
             )
         except INTERNAL_FAULTS:
             raise  # our own fault, never a refusal (BTND-09-004)
-        except (RuntimeError, VultronError) as exc:
+        except (LedgerCommitRefusedError, VultronError) as exc:
             self.feedback_message = f"{self.name}: {exc}"
             self.logger.exception("%s", self.feedback_message)
             return Status.FAILURE
@@ -327,7 +330,7 @@ class _TransferCaseOwnershipNode(
         """Commit each changed participant record, then the changed *case*.
 
         Raises:
-            RuntimeError: an entry did not commit (see
+            LedgerCommitRefusedError: an entry did not commit (see
                 :func:`~vultron.core.behaviors.sync.commit_tree.commit_emitted_activity`).
             VultronError: an entry could not be built.
         """

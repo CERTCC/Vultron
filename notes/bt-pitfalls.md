@@ -111,6 +111,15 @@ beside a backfill) catches only `VultronError` too: a store fault queuing it sti
 fails the act. `test/architecture/test_no_broad_except_outside_bt_update.py` fails
 on any broad catch in a node.
 
+A bare built-in (`RuntimeError`, `ValueError`, `TypeError`, `IndexError`, `KeyError`,
+`AttributeError`) never says the condition is unmet, in a node or any helper under
+`vultron/core/behaviors/`: our own bug or store fault raises the same type, and the
+catch reads it as a refusal or a skip. A check that means "refused" raises a
+`VultronError` subtype at its source (`VultronValidationError` where Pydantic must
+absorb it); a ledger refusal is `LedgerCommitRefusedError`; "no status yet" is
+`current_status_or_none`; an optional blackboard key is read with `value_if_set`.
+The same test fails on any such catch outside its declared list (BTND-09-004).
+
 Call `_on_success()` (or any success-path side effect) **after** the `try` block,
 not inside it: inside, an unexpected error from the side effect is caught by the
 precondition handler and reported as a misleading precondition failure.

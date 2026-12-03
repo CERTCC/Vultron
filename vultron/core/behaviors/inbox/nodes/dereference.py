@@ -94,15 +94,13 @@ class DereferenceCheckNode(_InboxNodeWithPorts):
         }
 
     def update(self) -> Status:
-        try:
-            event: VultronEvent = self.get_input("inbox_event_in")
-        except (KeyError, NoDataAvailable) as exc:
-            return self._reject(f"Missing blackboard key: {exc}")
+        # A required port: a failed read is a wiring bug (BTND-09-004).
+        event: VultronEvent = self.get_input("inbox_event_in")
         try:
             port: ObjectDereferencePort | None = self.get_input(
                 KEY_DEREFERENCE
             )
-        except NotImplementedError, NoDataAvailable, KeyError:
+        except NotImplementedError, NoDataAvailable:
             port = None
         if port is None:
             return Status.SUCCESS

@@ -700,17 +700,14 @@ class TestTransferRecordsEachChange:
         assert cast(Any, dl.read(old.id_)).has_role(CVDRole.CASE_OWNER)
         assert not cast(Any, dl.read(new.id_)).has_role(CVDRole.CASE_OWNER)
 
-    @pytest.mark.spec("CLP-07-013")
-    def test_an_entry_that_does_not_commit_fails_the_transfer(
-        self, dl
-    ) -> None:
+    def _transfer_with_commit(self, dl, side_effect):
+        """Run the transfer with each entry's commit raising *side_effect*."""
         from unittest.mock import MagicMock, patch
 
         from vultron.adapters.driven.trigger_activity_adapter import (
             TriggerActivityAdapter,
         )
 
-        old, new = _owned_case(dl)
         port = MagicMock(spec=TriggerActivityAdapter)
         port.record_case_participant_updated.return_value = ("urn:x", "{}")
         bridge = BTBridge(datalayer=dl, trigger_activity=port)
@@ -718,9 +715,9 @@ class TestTransferRecordsEachChange:
         with patch(
             "vultron.core.behaviors.case.nodes.ownership_transfer_apply"
             ".commit_emitted_activity",
-            side_effect=RuntimeError("ledger commit failed"),
+            side_effect=side_effect,
         ):
-            result = run_tree(
+            return run_tree(
                 bridge,
                 tree=AcceptCaseOwnershipTransferNode(
                     case_id=CASE_ID,
@@ -730,10 +727,41 @@ class TestTransferRecordsEachChange:
                 actor_id=NEW_OWNER_ID,
             )
 
+    @pytest.mark.spec("CLP-07-013")
+    def test_an_entry_that_does_not_commit_fails_the_transfer(
+        self, dl
+    ) -> None:
+        from vultron.core.behaviors.sync.commit_tree import (
+            LedgerCommitRefusedError,
+        )
+
+        old, new = _owned_case(dl)
+
+        result = self._transfer_with_commit(
+            dl, LedgerCommitRefusedError("ledger commit failed")
+        )
+
         assert result.status == Status.FAILURE
         assert result.internal_error is False
         # The entries commit before the change is saved: no change without
         # its entry (CLP-07-013).
+        assert _as_id(cast(Any, dl.read(CASE_ID)).attributed_to) == ACTOR_ID
+        assert cast(Any, dl.read(old.id_)).has_role(CVDRole.CASE_OWNER)
+        assert not cast(Any, dl.read(new.id_)).has_role(CVDRole.CASE_OWNER)
+
+    @pytest.mark.spec("BTND-09-004")
+    def test_a_store_fault_committing_an_entry_is_internal_not_a_refusal(
+        self, dl
+    ) -> None:
+        """A plain ``RuntimeError`` from the store is not the ledger's refusal."""
+        old, new = _owned_case(dl)
+
+        result = self._transfer_with_commit(
+            dl, RuntimeError("database is locked")
+        )
+
+        assert result.status == Status.FAILURE
+        assert result.internal_error is True
         assert _as_id(cast(Any, dl.read(CASE_ID)).attributed_to) == ACTOR_ID
         assert cast(Any, dl.read(old.id_)).has_role(CVDRole.CASE_OWNER)
         assert not cast(Any, dl.read(new.id_)).has_role(CVDRole.CASE_OWNER)

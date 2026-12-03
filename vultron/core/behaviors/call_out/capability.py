@@ -93,6 +93,7 @@ import py_trees
 from py_trees.common import Access
 from py_trees.ports import NoDataAvailable, PortInformation
 
+from vultron.core.behaviors.blackboard_read import value_if_set
 from vultron.core.behaviors.call_out.actuator import (
     ActuatorBackend,
     ActuatorContract,
@@ -302,10 +303,7 @@ class Capability(CallOutBackend):
                 f"{self.name}: {port!r} is not an input port of "
                 f"{type(self).__name__}."
             )
-        try:
-            value: object = self._inputs.get(port)
-        except KeyError:
-            value = None
+        value: object = value_if_set(self._inputs, port)
         info = self.INPUT_PORTS[port]
         if value is None:
             if not info.required:

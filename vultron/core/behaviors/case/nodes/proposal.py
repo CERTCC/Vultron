@@ -41,6 +41,7 @@ the container's identity, not a per-case one derived from the report
 from collections.abc import Sequence
 
 from py_trees.common import Status
+from pydantic import ValidationError
 
 from vultron.config import get_config
 from vultron.core.behaviors.act_key_ports import (
@@ -185,7 +186,8 @@ class ConvertReportToCaseProposalNode(
             )
         except INTERNAL_FAULTS:
             raise  # our own fault, never a refusal (BTND-09-004)
-        except (VultronError, ValueError) as exc:
+        except (VultronError, ValidationError) as exc:
+            # ValidationError: the report does not make a valid proposal.
             return fail_with_fault(
                 self,
                 f"cannot convert report '{report_id}' into a proposal, which"

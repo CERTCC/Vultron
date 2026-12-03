@@ -133,7 +133,7 @@ class DispatchNode(_InboxNodeWithPorts):
 
         try:
             queue = self.get_input(KEY_QUEUE)
-        except NotImplementedError, NoDataAvailable, KeyError:
+        except NotImplementedError, NoDataAvailable:
             queue = None
 
         if (
@@ -196,11 +196,9 @@ class DispatchNode(_InboxNodeWithPorts):
         )
 
     def update(self) -> Status:
-        try:
-            event = self.get_input(KEY_EVENT)
-            dispatch = self.get_input(KEY_DISPATCH)
-        except (KeyError, NoDataAvailable) as exc:
-            return self._reject(f"Missing blackboard key: {exc}")
+        # A required port: a failed read is a wiring bug (BTND-09-004).
+        event = self.get_input(KEY_EVENT)
+        dispatch = self.get_input(KEY_DISPATCH)
 
         try:
             result = dispatch.dispatch(event)

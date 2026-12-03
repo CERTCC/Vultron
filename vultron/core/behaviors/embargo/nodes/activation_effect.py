@@ -56,7 +56,11 @@ from vultron.core.models.embargo_consent_move import owner_agreement
 from vultron.core.models.embargo_event import EmbargoEvent
 from vultron.core.models.events.base import MessageSemantics
 from vultron.core.services.carried_embargo import carried_entry_embargo
-from vultron.errors import INTERNAL_FAULTS, VultronError
+from vultron.errors import (
+    INTERNAL_FAULTS,
+    VultronError,
+    VultronValidationError,
+)
 
 #: Ledger ``semantic_type`` of the case owner's committed activation.
 EMBARGO_ACTIVATION_SEMANTIC_TYPE = (
@@ -148,7 +152,9 @@ class ApplyEmbargoActivationFromLedgerNode(ApplyEmbargoChangeFromLedgerNode):
             entry.payload_snapshot.get("object")
         )
         if not embargo_id:
-            raise TypeError("the activation names no EmbargoEvent")
+            raise VultronValidationError(
+                "the activation names no EmbargoEvent"
+            )
         return RegisterStep(kind=RegisterStepKind.ACTIVATE, embargo=embargo_id)
 
     def _stated_changes(
@@ -190,5 +196,5 @@ class ApplyEmbargoProposalRejectionFromLedgerNode(
             entry.payload_snapshot.get("object")
         )
         if not embargo_id:
-            raise TypeError("the rejection names no EmbargoEvent")
+            raise VultronValidationError("the rejection names no EmbargoEvent")
         return RegisterStep(kind=RegisterStepKind.REJECT, embargo=embargo_id)
