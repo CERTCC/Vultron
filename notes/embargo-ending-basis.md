@@ -91,10 +91,11 @@ built yet.
   on receipt; adopting a non-owner's P, X or A into the case, which starts the
   teardown, waits for the Case Owner's authorization by default (RSH-07-001),
   automatic or by a person. So P and an active embargo can hold together for a
-  while, in the world and possibly in the case, and the measure reads that lag. The rule
-  centres on P: X implies P, so it ends the embargo the same way, while A does not
-  imply P (attacks can be seen without the vul being public), so A only SHOULD end
-  it (VP-09-003). Met within an allowance, a documented **protocol default of 24
+  while, in the world and possibly in the case, and the measure reads that lag.
+- **The rule centers on P.** Reason: X implies P, so it ends the embargo the same
+  way, while A does not imply P (attacks can be seen without the vul being
+  public), so A SHOULD end the embargo but is not required to (VP-09-003).
+- **The goal is met within an allowance**, a documented **protocol default of 24
   hours**, made configurable later. Reason: a small gap between the signal and
   the end is close enough.
 - **Lifting evidence into the case's references is the Case Owner's choice.** It
@@ -128,9 +129,9 @@ built yet.
 - **Basis first** (#6895, #6897). The status basis and the caused-by link are
   the facts the measures read; the breach record (#6898), the lifted references
   (#6896) and the demos wait for the basis.
-- **The outlive goal needs only the ledger** (#6899). It reads the signal's and
-  the exit's commit stamps, so it can land beside the basis; its configurability
-  (#6901) follows it.
+- **The outlive goal needs only the ledger** (#6899). It reads the commit stamps
+  of the first status reporting the signal and of the exit, so it can land beside
+  the basis; its configurability (#6901) follows it.
 - **Demos last** (#6900). They send a basis, so they follow #6895.
 
 ## Requirement Text the Work Adds
@@ -180,7 +181,8 @@ IDs are proposals; each Task takes the next free ID in the named group.
   naming it; and for the case, its breaches, outside leaks and unknown causes.
 - The path preferences MUST record, for each embargo active when P, X or A
   arrived, whether it ended within the allowance after the signal, measured on
-  commit stamps from the ledger as it happened.
+  commit stamps from the ledger as it happened: from the entry that records the
+  first status reporting the signal to the embargo's exit.
 - The allowance MUST be a documented protocol default of 24 hours.
 
 ### The action rules (case-shadow, SHD-05)

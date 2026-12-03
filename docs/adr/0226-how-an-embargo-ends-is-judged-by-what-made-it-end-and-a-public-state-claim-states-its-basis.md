@@ -8,7 +8,8 @@ deciders: Allen D. Householder
 consulted: >-
   Claude Opus 5.5; the planning interview of Issue #6709; ADR-0122; ADR-0182;
   ADR-0200; ADR-0216; specs/em-behavior.yaml EMB-13; specs/received-status-handling.yaml
-  RSH-03, RSH-09; specs/case-management.yaml CM-34
+  RSH-03, RSH-07, RSH-09; specs/case-management.yaml CM-34;
+  specs/vultron-protocol-spec.yaml VP-09
 informed: []
 stakeholder_type: [project-contributor]
 ---
@@ -38,11 +39,14 @@ The demos make this visible: each publishes while its embargo is active, so each
 There is a second gap.
 Public awareness makes an embargo moot, because what the embargo protects is already out, so an active embargo once the vul is public is untenable and ends (VP-09-001).
 A public exploit implies public awareness, so it ends the embargo the same way.
-Observed attacks do not imply public awareness, because attacks can be seen without revealing the vul to the public, so they only should end it (VP-09-003).
+Observed attacks do not imply public awareness, because attacks can be seen without revealing the vul to the public.
+So the protocol says observed attacks should end the embargo, but it does not require them to (VP-09-003).
 The protocol states this as instantaneous logic, but a case lags the world.
 Information becomes public, a participant notices, and it sends a status update, which the CASE_MANAGER records on receipt.
 A true record that a message arrived is not held back; any delay is in its consequences.
-The CASE_MANAGER adopts a non-owner's P, X or A into the case status only with the Case Owner's authorization by default (RSH-07-001), which may be automatic or wait for a person, and that adoption starts the teardown.
+By default, the CASE_MANAGER needs the Case Owner's authorization before it adopts into the case status a P, X or A that another participant reports (RSH-07-001).
+That authorization can be automatic, or it can wait for a person.
+The teardown starts when the CASE_MANAGER adopts the value.
 So for a time the vul is public while the embargo is active, in the world and possibly in the case.
 The measures fold the signal and the teardown into one step, because the reference implementation ends the embargo in the same act.
 A log with that lag would be misread as an immediate end, so nothing measures how long the embargo outlived the signal.
