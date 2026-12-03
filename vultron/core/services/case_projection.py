@@ -238,7 +238,8 @@ def case_projection(
             reporter_acknowledgments(case) if credit_reporters else ()
         ),
     )
-    return ProjectionCut.of(case, ledger, profile), inputs
+    cut = ProjectionCut.of(case, ledger, profile, projector=actor_id)
+    return cut, inputs
 
 
 def project_case(

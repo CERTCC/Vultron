@@ -22,6 +22,11 @@
   into the core claims models (CSAF-01-003, CSAF-04-001, CSAF-04-003). It
   also checks the document a Reporter asks the submit-report trigger to
   attach, before the trigger judges it (CSAF-04-009).
+- :mod:`~vultron.wire.csaf.projection` renders a case preview cut for a
+  projection as a CSAF 2.1 document (CSAF-06), with the vendors' products and
+  statuses from :mod:`~vultron.wire.csaf.projection_products`, of the most
+  specific category whose profile requirements
+  :mod:`~vultron.wire.csaf.profiles` finds it meets.
 
 The copy itself and its pin record are third-party files in
 ``third_party/csaf/``, outside this package; :mod:`vultron.metadata.csaf.pin`

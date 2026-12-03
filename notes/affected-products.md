@@ -188,27 +188,21 @@ changes them.
 
 ## The Projection
 
-- **Products and statuses get their own profile row.** Add them to the profile
-  table of `notes/csaf-projection.md`, apart from the participant records they sit
-  on: the public profile omits participants, but an advisory needs product status.
-  Each profile substitutes a vendor record with its products and the statuses it
-  shows, and every other field of the record stays as the profile already cuts it.
-- **Whose statements, chosen by the profile.** A profile shows the vendor's and the
-  projecting actor's own statuses only, or every author's; the call site fixes
-  which, as it fixes the TLP.
-  The public profile shows only the vendor's and the projecting actor's own
-  statuses, so it names no other participant, which keeps it within ADR-0218's
-  no-public-credit rule; the joined profile shows every author's.
-- **One status per product per vulnerability.** The status comes from the vendor's
-  own statement, else the projecting actor's, else the most recent shown one. Every
-  other shown statement becomes a `vulnerabilities[].notes` entry naming its author
-  and its status, so CSAF test 6.1.6 (contradicting product status) still passes.
-- **Product tree from the products.** One `vendor` branch per vendor record, its
-  products below by their branch paths; combined products as `product_paths`.
-- **Category by what the preview meets.** A call site renders
-  `csaf_security_advisory` or `csaf_vulnerability_report` when the preview meets that
-  profile's requirements, and `csaf_base` otherwise. The Vulnerability Report rule
-  of ADR-0218 for acknowledgments applies once that category is rendered.
+The CSAF projection renders products and statuses (CSAF-06-004, CSAF-06-014 to
+CSAF-06-018; `vultron/wire/csaf/projection_products.py`). What later work needs
+from it:
+
+- **Whose statements is a profile attribute.** `ProjectionProfile.statement_authors`
+  says whether a cut shows the vendor's and the projecting actor's own statuses or
+  every author's, so a new profile states it, as it states its TLP label. The cut
+  takes the projecting actor's id (`ProjectionCut.of(..., projector=)`).
+- **A projection never copies a reporter's product tree.** It renders the products
+  on the vendors' records; a reporter's claim reaches a record only as a status the
+  reporter authored (#6783).
+- **The category is chosen over the rendered content.** `csaf_category` asks
+  `vultron/wire/csaf/profiles.py` which profile the content meets, and the renderer
+  refuses a category the content does not meet. A requirement the check cannot show,
+  such as a fixed combined product's affected version, counts as unmet.
 
 ## Requirement Text the Implementation Adds
 
@@ -229,9 +223,6 @@ requirements are CM-36, and the product status's are CM-37.
 - MUST: A deployer that does not hold the VENDOR role MUST be permitted d→D when a
   vendor is at `VF` or a vendor's own current product status gives an affected
   product a `vendor_fix` remediation (extends CSB-15-004).
-- MUST: A CSAF projection MUST give a product one status per vulnerability, from
-  the vendor's own statement, else the projecting actor's, else the most recent
-  shown, and render every other shown statement as a note naming its author.
 
 ## Not in This Plan
 

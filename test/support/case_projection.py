@@ -20,6 +20,11 @@ the ones no document renders, and the embargo end :data:`EMBARGO_END`.
 :func:`projected_ledger` holds one entry per act with a CSAF meaning, and
 one with none.  :func:`csaf_schema_validator` checks a rendered document
 against the pinned CSAF 2.1 schema.
+
+:func:`product_case` is :func:`projected_case` with a vendor that holds
+products and statuses by several authors about them (ADR-0220), and
+:func:`contradicting_product_ids` and :func:`undefined_product_ids` check a
+rendered document against CSAF mandatory tests 6.1.6 and 6.1.1.
 """
 
 import json
@@ -47,6 +52,11 @@ from vultron.core.models.case_reference import CaseReference, CaseReferenceLink
 from vultron.core.models.embargo_event import EmbargoEvent
 from vultron.core.models.events.base import MessageSemantics
 from vultron.core.models.ledger_position import LedgerPosition
+from vultron.core.models.product import Product
+from vultron.core.models.product_status import (
+    CONTRADICTING_STATUS_GROUPS,
+    ProductStatus,
+)
 from vultron.core.models.report import VulnerabilityReport
 from vultron.core.models.vulnerability_item import (
     NoteCategory,
@@ -249,6 +259,130 @@ def projected_ledger() -> list[CaseLedgerEntry]:
             to=[VENDOR, REPORTER, COORDINATOR],
         ),
     ]
+
+
+#: The vulnerability item :func:`product_case` holds, by a fixed id so a
+#: product status can name it.
+ITEM_ID = "https://coordinator.example.org/items/parser-overflow"
+#: When :func:`product_status` dates a statement unless told otherwise.
+STATED_AT = datetime(2026, 10, 20, tzinfo=UTC)
+
+
+def product(
+    product_id: str, name: str, *path: tuple[str, str], **fields: Any
+) -> Product:
+    """A product under *product_id*, its branch path the (category, name)
+    steps of *path*."""
+    return make(
+        Product,
+        id_=product_id,
+        name=name,
+        branches=[{"category": c, "name": n} for c, n in path],
+        **fields,
+    )
+
+
+def product_status(
+    author: str, product_id: str, *lists: str, **fields: Any
+) -> ProductStatus:
+    """*author*'s status of *product_id* for :data:`ITEM_ID`, in *lists*."""
+    defaults: dict[str, Any] = {
+        "context": CASE_ID,
+        "vulnerability_item": ITEM_ID,
+        "published": STATED_AT,
+    }
+    return make(
+        ProductStatus,
+        attributed_to=author,
+        product=product_id,
+        product_status=list(lists),
+        **{**defaults, **fields},
+    )
+
+
+def vul_item(**fields: Any) -> VulnerabilityItem:
+    """The vul item of :func:`product_case`, under :data:`ITEM_ID`."""
+    defaults: dict[str, Any] = {
+        "id_": ITEM_ID,
+        "context": CASE_ID,
+        "name": "Parser overflow",
+        "ids": [VulnerabilityItemId.cve("CVE-2026-1234")],
+        "vul_notes": [
+            VulnerabilityItemNote(
+                category=NoteCategory.SUMMARY,
+                content="The parser overflows its buffer.",
+                name="Vulnerability Summary",
+            )
+        ],
+    }
+    return make(VulnerabilityItem, **{**defaults, **fields})
+
+
+def product_case(
+    products: list[Product],
+    statuses: list[ProductStatus],
+    **fields: Any,
+) -> VulnerabilityCase:
+    """:func:`projected_case` whose vendor holds *products* and *statuses*
+    and whose one vul item is :func:`vul_item`."""
+    case = projected_case(vulnerability_items=[vul_item()], **fields)
+    for record in case.case_participants:
+        if isinstance(record, CaseParticipant) and record.attributed_to == (
+            VENDOR
+        ):
+            record.products = products
+            record.product_statuses = statuses
+    return case
+
+
+def contradicting_product_ids(document: Mapping[str, Any]) -> list[str]:
+    """Each product id a vulnerability of *document* puts in more than one
+    contradicting status group: CSAF mandatory test 6.1.6."""
+    found: list[str] = []
+    for vulnerability in document.get("vulnerabilities", []):
+        status = vulnerability.get("product_status", {})
+        seen: dict[str, str] = {}
+        for group, lists in CONTRADICTING_STATUS_GROUPS.items():
+            for name in lists:
+                for token in status.get(name, []):
+                    if seen.setdefault(token, group) != group:
+                        found.append(token)
+    return found
+
+
+def _defined_ids(tree: Mapping[str, Any]) -> Iterator[str]:
+    def walk(branches: list[Mapping[str, Any]]) -> Iterator[str]:
+        for branch in branches:
+            if "product" in branch:
+                yield branch["product"]["product_id"]
+            yield from walk(branch.get("branches", []))
+
+    yield from walk(tree.get("branches", []))
+    for entry in tree.get("full_product_names", []):
+        yield entry["product_id"]
+    for path in tree.get("product_paths", []):
+        yield path["full_product_name"]["product_id"]
+
+
+def undefined_product_ids(document: Mapping[str, Any]) -> list[str]:
+    """Each product id *document* names that its product tree does not
+    define, and each it defines twice: CSAF mandatory tests 6.1.1 and
+    6.1.2."""
+    defined = list(_defined_ids(document.get("product_tree", {})))
+    named: list[str] = []
+    for path in document.get("product_tree", {}).get("product_paths", []):
+        named.append(path["beginning_product_reference"])
+        named.extend(
+            step["next_product_reference"] for step in path["subpaths"]
+        )
+    for vulnerability in document.get("vulnerabilities", []):
+        for tokens in vulnerability.get("product_status", {}).values():
+            named.extend(tokens)
+        for key in ("remediations", "flags"):
+            for entry in vulnerability.get(key, []):
+                named.extend(entry.get("product_ids", []))
+    twice = sorted({i for i in defined if defined.count(i) > 1})
+    return sorted(set(named) - set(defined)) + twice
 
 
 @cache

@@ -312,20 +312,31 @@ class CasePreview(PreviewObject):
         case: VulnerabilityCase,
         ledger: Sequence[CaseLedgerEntry],
         profile: ProjectionProfile,
+        *,
+        projector: str,
     ) -> CasePreview:
         """Cut *case* and its *ledger* by a projection *profile* (ADR-0219).
 
         Each case field takes its row's chosen operation, as
         :meth:`from_case` cuts it, and the ledger list holds the entries the
         profile keeps (:meth:`~vultron.core.models.case_projection_profile.
-        ProjectionProfile.cut_ledger`).  The invitation envelope does not
-        apply: the preview is rendered, never carried by a stub Invite.
+        ProjectionProfile.cut_ledger`).  A vendor record holds only the
+        authored product statuses the profile shows, the vendor's and
+        *projector*'s own or every author's (:meth:`~vultron.core.models.
+        case_projection_profile.ProjectionProfile.shown_statements`,
+        ADR-0220).  The invitation envelope does not apply: the preview is
+        rendered, never carried by a stub Invite.
+
+        Args:
+            projector: The projecting actor's id.
 
         Raises:
             VultronActivityConstructionError: When a substitution cannot be
                 made, such as a current status the case holds only by id.
         """
-        data = cut_case(case, profile.fields)
+        data = cut_case(
+            profile.shown_statements(case, projector), profile.fields
+        )
         entries = profile.cut_ledger(ledger)
         if entries is not None:
             data["ledger_entries"] = entries

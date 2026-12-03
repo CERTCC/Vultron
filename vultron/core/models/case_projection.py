@@ -145,8 +145,12 @@ class ProjectionCut(_Value):
         case: VulnerabilityCase,
         ledger: Sequence[CaseLedgerEntry],
         profile: ProjectionProfile,
+        *,
+        projector: str,
     ) -> ProjectionCut:
-        """Cut *case* and its *ledger* by *profile*.
+        """Cut *case* and its *ledger* by *profile* for the projecting actor
+        *projector*, whose own product statuses every profile shows
+        (ADR-0220).
 
         Raises:
             VultronActivityConstructionError: When a substitution cannot be
@@ -154,7 +158,9 @@ class ProjectionCut(_Value):
                 for_projection`).
         """
         return cls(
-            preview=CasePreview.for_projection(case, ledger, profile),
+            preview=CasePreview.for_projection(
+                case, ledger, profile, projector=projector
+            ),
             profile=profile,
         )
 
