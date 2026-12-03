@@ -225,7 +225,7 @@ def reject_embargo_proposal_on_case_tree(
            └─ RejectEmbargoProposalOnCaseBTIfCaseManager (CASE_MANAGER gate)
               ├─ DecideRejectedEmbargoProposalNode  # REJECT; no consent
               └─ EndEmbargoOutlivingDisclosure (Selector)
-                 ├─ TerminateOutlivingEmbargo   # P/X/A set → ET (Remove)
+                 ├─ TerminateOutlivingEmbargo   # P/X/A set → ET (Update)
                  └─ PriorTermsAllowed
 
     ``PROPOSED → NONE`` or ``REVISE → ACTIVE`` when it was the last open
@@ -235,7 +235,7 @@ def reject_embargo_proposal_on_case_tree(
     When the owner rejects the last open revision while CS is public,
     exploited or attacked, the prior terms may not stand (EMB-04-002): the
     CASE_MANAGER records the ``REJECT`` step as decided and then commits
-    its own ``Remove(EmbargoEvent)`` carrying the ``TERMINATE`` step and the
+    its own termination ``Update(EmbargoEvent)`` carrying the ``TERMINATE`` step and the
     threat signals as its cause (EMB-13-005), through the shared
     ``terminate_embargo_bt`` (BT-19-002), which announces the end to every
     other participant.  The guard trial-applies both steps before the

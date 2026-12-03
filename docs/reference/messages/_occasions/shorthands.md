@@ -16,7 +16,7 @@
 | `EV` | Embargo Revision Proposal | EM | [`Invite(EmbargoEvent)[target=Actor, context=VulnerabilityCase]`](../em.md#embargo-revision-proposal) |
 | `EJ` | Embargo Revision Rejection | EM | [`Update(EmbargoEvent{status: REJECTED})[context=VulnerabilityCase]`](../em.md#embargo-revision-rejection) |
 | `EC` | Embargo Revision Acceptance | EM | [`Update(EmbargoEvent{status: ACTIVE})[context=VulnerabilityCase]`](../em.md#embargo-revision-acceptance) |
-| `ET` | Embargo Termination | EM | [`Remove(EmbargoEvent)`](../em.md#embargo-termination) |
+| `ET` | Embargo Termination | EM | [`Update(EmbargoEvent{status: TERMINATED})[context=VulnerabilityCase]`](../em.md#embargo-termination) |
 | `EK` | Embargo Acknowledgment | EM | [none](../em.md#formal-messages-with-no-dedicated-wire-activity) |
 | `EE` | Embargo Error | EM | [none](../em.md#formal-messages-with-no-dedicated-wire-activity) |
 | `CV` | Vendor Awareness | CS | [`Add(ParticipantStatus)[target=OrderedCollection, context=VulnerabilityCase]`](../cs.md#vendor-awareness) |

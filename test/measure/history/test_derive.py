@@ -38,6 +38,7 @@ from test.measure.history.builders import (
     case_status,
     consent,
     embargo,
+    ended_embargo,
     participant,
     stamp,
     status,
@@ -738,20 +739,17 @@ def test_an_end_time_exit_carries_its_cause_and_deadline():
     ledger.standard_genesis()
     ledger.add_status(OWNER, status("owner-v", OWNER, "VALID"))
     ledger.add(
-        "remove_embargo_event_from_case",
-        "Remove",
+        "terminate_embargo_on_case",
+        "Update",
         CM,
-        embargo(),
-        terminationCause={"kind": "END_TIME_REACHED"},
+        ended_embargo(cause={"kind": "END_TIME_REACHED"}),
     )
     (event,) = ledger.history().of_kind(EventKind.EMBARGO_EXIT)
     assert event.ended_at_end_time
     assert event.exit_cause == {"kind": "END_TIME_REACHED"}
     assert event.deadline == datetime.fromisoformat(EMBARGO_END)
     assert event.embargo_id == EMBARGO
-    assert (
-        event.semantic_type is MessageSemantics.REMOVE_EMBARGO_EVENT_FROM_CASE
-    )
+    assert event.semantic_type is MessageSemantics.TERMINATE_EMBARGO_ON_CASE
 
 
 @pytest.mark.spec("CEH-04-006")
@@ -762,19 +760,17 @@ def test_an_early_exit_carries_its_cause_as_recorded():
     ledger.standard_genesis()
     ledger.add_status(OWNER, status("owner-v", OWNER, "VALID"))
     ledger.add(
-        "remove_embargo_event_from_case",
-        "Remove",
+        "terminate_embargo_on_case",
+        "Update",
         OWNER,
-        embargo(),
-        terminationCause=cause,
+        ended_embargo(cause=cause),
     )
-    # The CASE_MANAGER's own Remove of the same embargo is not a second exit.
+    # The CASE_MANAGER's own Update of the same embargo is not a second exit.
     ledger.add(
-        "remove_embargo_event_from_case",
-        "Remove",
+        "terminate_embargo_on_case",
+        "Update",
         CM,
-        embargo(),
-        terminationCause=cause,
+        ended_embargo(cause=cause),
     )
     (event,) = ledger.history().of_kind(EventKind.EMBARGO_EXIT)
     assert not event.ended_at_end_time
@@ -784,14 +780,20 @@ def test_an_early_exit_carries_its_cause_as_recorded():
 
 
 @pytest.mark.spec("CEH-04-006")
-def test_an_exit_with_no_cause_ended_early():
+@pytest.mark.parametrize(
+    "ended",
+    [ended_embargo(), ended_embargo(cause=None)],
+    ids=["termination-naming-no-cause", "no-termination"],
+)
+def test_an_exit_with_no_cause_is_reported_unreadable(ended):
+    """Every termination Update names its cause (ADR-0203), so an exit
+    that names none is no reading of an end, early or not."""
     ledger = Ledger()
     ledger.standard_genesis()
-    ledger.add("remove_embargo_event_from_case", "Remove", CM, embargo())
-    (event,) = ledger.history().of_kind(EventKind.EMBARGO_EXIT)
-    assert not event.ended_at_end_time
-    assert event.exit_cause is None
-    assert event.deadline is None
+    index = ledger.add("terminate_embargo_on_case", "Update", CM, ended)
+    history = ledger.history()
+    assert history.of_kind(EventKind.EMBARGO_EXIT) == []
+    assert [u.log_index for u in history.unreadable_entries] == [index]
 
 
 @pytest.mark.parametrize(
@@ -801,11 +803,10 @@ def test_an_exit_whose_cause_names_no_kind_is_reported_unreadable(cause):
     ledger = Ledger()
     ledger.standard_genesis()
     index = ledger.add(
-        "remove_embargo_event_from_case",
-        "Remove",
+        "terminate_embargo_on_case",
+        "Update",
         CM,
-        embargo(),
-        terminationCause=cause,
+        ended_embargo(cause=cause),
     )
     history = ledger.history()
     assert history.of_kind(EventKind.EMBARGO_EXIT) == []
@@ -894,11 +895,10 @@ class TestGapLabels:
         ledger.standard_genesis()
         ledger.add_status(OWNER, status("owner-v", OWNER, "VALID"))
         ledger.add(
-            "remove_embargo_event_from_case",
-            "Remove",
+            "terminate_embargo_on_case",
+            "Update",
             CM,
-            embargo(),
-            terminationCause={"kind": "END_TIME_REACHED"},
+            ended_embargo(cause={"kind": "END_TIME_REACHED"}),
             claimed=claimed,
         )
         (event,) = ledger.history().of_kind(EventKind.EMBARGO_EXIT)
@@ -931,10 +931,10 @@ def test_joining_after_the_embargo_ended_implies_no_consent():
     ledger.add_status(OWNER, status("owner-v", OWNER, "VALID"))
     _invited(ledger)
     ledger.add(
-        "remove_embargo_event_from_case",
-        "Remove",
+        "terminate_embargo_on_case",
+        "Update",
         OWNER,
-        embargo(),
+        ended_embargo(cause={"kind": "OTHER"}),
     )
     ledger.add(
         "accept_invite_actor_to_case",
@@ -1012,7 +1012,7 @@ def test_an_entry_with_no_commit_stamp_is_reported_unreadable():
 def test_an_exit_naming_no_embargo_with_none_in_force_is_unreadable():
     ledger = Ledger()
     ledger.genesis([], with_embargo=False)
-    index = ledger.add("remove_embargo_event_from_case", "Remove", CM, None)
+    index = ledger.add("terminate_embargo_on_case", "Update", CM, None)
     history = ledger.history()
     assert history.of_kind(EventKind.EMBARGO_EXIT) == []
     assert [u.log_index for u in history.unreadable_entries] == [index]
@@ -1029,11 +1029,10 @@ def test_an_end_time_exit_not_committed_by_the_case_manager_is_unlabelled():
     ledger.standard_genesis()
     ledger.add_status(OWNER, status("owner-v", OWNER, "VALID"))
     ledger.add(
-        "remove_embargo_event_from_case",
-        "Remove",
+        "terminate_embargo_on_case",
+        "Update",
         OWNER,
-        embargo(),
-        terminationCause={"kind": "END_TIME_REACHED"},
+        ended_embargo(cause={"kind": "END_TIME_REACHED"}),
     )
     (event,) = ledger.history().of_kind(EventKind.EMBARGO_EXIT)
     assert event.gaps == []
@@ -1092,10 +1091,10 @@ def test_ending_an_embargo_not_in_force_leaves_the_one_in_force():
     ledger.standard_genesis()
     ledger.add_status(OWNER, status("owner-v", OWNER, "VALID"))
     ledger.add(
-        "remove_embargo_event_from_case",
-        "Remove",
+        "terminate_embargo_on_case",
+        "Update",
         OWNER,
-        embargo(EMBARGO_2),
+        ended_embargo(EMBARGO_2, cause={"kind": "OTHER"}),
     )
     _invited(ledger)
     ledger.add(
@@ -1235,10 +1234,10 @@ def test_a_refusal_with_no_embargo_in_force_records_no_consent():
     ledger.standard_genesis()
     ledger.add_status(OWNER, status("owner-v", OWNER, "VALID"))
     ledger.add(
-        "remove_embargo_event_from_case",
-        "Remove",
+        "terminate_embargo_on_case",
+        "Update",
         OWNER,
-        embargo(),
+        ended_embargo(cause={"kind": "OTHER"}),
     )
     _invited(ledger)
     ledger.add(

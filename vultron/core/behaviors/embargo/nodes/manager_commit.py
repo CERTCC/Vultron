@@ -77,7 +77,7 @@ EmbargoActivityBuilder = Callable[[list[str] | None], tuple[str, str]]
 #: Ledger ``semantic_type`` of a committed embargo teardown — the value the
 #: ``EmbargoTeardown`` announce slot replays.
 EMBARGO_TEARDOWN_SEMANTIC_TYPE = (
-    MessageSemantics.REMOVE_EMBARGO_EVENT_FROM_CASE.value
+    MessageSemantics.TERMINATE_EMBARGO_ON_CASE.value
 )
 
 #: ``result_out`` key :class:`CommitEmbargoDecisionNode` writes the id of the

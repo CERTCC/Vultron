@@ -87,9 +87,7 @@ _RCV_EMBARGO_EXPECTED_SEMANTIC_TYPES = [
         id="accept_invite_to_embargo_on_case",
     ),
     pytest.param("activate_embargo_on_case", id="activate_embargo_on_case"),
-    pytest.param(
-        "remove_embargo_event_from_case", id="remove_embargo_event_from_case"
-    ),
+    pytest.param("terminate_embargo_on_case", id="terminate_embargo_on_case"),
 ]
 
 #: Actors with per-actor chain / contiguity / completeness checks.

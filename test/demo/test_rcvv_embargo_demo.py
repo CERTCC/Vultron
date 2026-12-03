@@ -813,7 +813,7 @@ class TestTheAccidentalCollapse:
         mocks = self._collapse(state)
 
         assert mocks.ledger.call_args.kwargs["semantic_type"] == (
-            "remove_embargo_event_from_case"
+            "terminate_embargo_on_case"
         )
         assert mocks.ledger.call_args.kwargs["client"] is (
             state.case_actor_client

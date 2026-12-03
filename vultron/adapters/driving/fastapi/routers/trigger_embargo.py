@@ -158,7 +158,7 @@ def trigger_accept_embargo(
         "When the owner is also the CASE_MANAGER and rejects the last open "
         "revision while CS is public, exploited, or attacked, the rejection "
         "also terminates the embargo in the same act (EM → EXITED), committed "
-        "as the rejecting Update entry followed by the owner's ET Remove(EmbargoEvent) "
+        "as the rejecting Update entry followed by the owner's ET Update(EmbargoEvent) "
         "entry; a refused termination commits neither (MSM-07-032, EMB-04-002). "
         "Returns the resulting activity in the response body (TRIG-04-001)."
     ),
@@ -240,7 +240,8 @@ def trigger_propose_embargo_revision(
     summary="Trigger embargo termination.",
     description=(
         "Triggers the terminate-embargo behavior for the given actor. "
-        "Ends the active embargo with a Remove(EmbargoEvent) activity. "
+        "Ends the active embargo with an Update(EmbargoEvent) activity "
+        "setting its status to TERMINATED and carrying its termination. "
         "Updates the case EM state to EXITED and clears the active embargo. "
         "The request may name its cause: END_TIME_REACHED to end it at its "
         "end time, or an early cause (FIX_READY with its vendors, "

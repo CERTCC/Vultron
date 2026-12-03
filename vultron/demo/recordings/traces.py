@@ -277,7 +277,6 @@ VERDICT_FIELDS: frozenset[str] = frozenset(
         "replaces",
         "signals",
         "termination",
-        "terminationCause",
         "vendors",
     }
 )

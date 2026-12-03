@@ -25,15 +25,18 @@ from vultron.wire.as2.extractor._pattern import (
 # Embargo patterns
 # ---------------------------------------------------------------------------
 
-RemoveEmbargoEventFromCasePattern = ActivityPattern(
+TerminateEmbargoOnCasePattern = ActivityPattern(
     description=(
-        "Remove an embargo event from a vulnerability case. This is "
-        "typically observed as a REMOVE activity where the object is an "
-        "EmbargoEvent. The origin field of the activity contains the "
-        "VulnerabilityCase from which the embargo is removed."
+        "The embargo in force on a vulnerability case ends: an UPDATE of the "
+        "EmbargoEvent setting its status to TERMINATED and carrying its "
+        "termination, whose context is the VulnerabilityCase (ADR-0203).  The "
+        "CASE_MANAGER sends it for an end it makes; the Case Owner sends it "
+        "for its own early end (ADR-0199)."
     ),
-    activity_=TAtype.REMOVE,
+    activity_=TAtype.UPDATE,
     object_=VOtype.EMBARGO_EVENT,
+    object_status=EmbargoRegisterStatus.TERMINATED,
+    context_=VOtype.VULNERABILITY_CASE,
 )
 AnnounceEmbargoEventToCasePattern = ActivityPattern(
     description=(

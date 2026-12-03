@@ -28,7 +28,6 @@ from vultron.wire.as2.vocab.base.objects.activities.transitive import (
     as_Invite,
     as_Leave,
     as_Reject,
-    as_Remove,
     as_Undo,
     as_Update,
 )
@@ -200,26 +199,35 @@ class _AnnounceEmbargoActivity(as_Announce):
     context: as_VulnerabilityCaseRef = None
 
 
-class _RemoveEmbargoFromCaseActivity(as_Remove):
-    """Remove the embargo in force from a VulnerabilityCase (ET).
+class _TerminateEmbargoActivity(as_Update):
+    """The embargo in force on a case ends (ET; ADR-0203).
 
-    The receiver terminates the case's ``ACTIVE`` embargo register entry and
-    cancels every open proposal in the same step, so EM derives ``EXITED``
-    (MSM-07-006, ADR-0122).  A Remove naming an embargo that is only
-    proposed changes nothing.  This should only be performed by the case
-    owner, or by the CASE_MANAGER.
-    object_: as_EmbargoEvent
-    origin: VulnerabilityCase
-    termination_cause: why the embargo ended, ``END_TIME_REACHED``
-        included, as ``terminationCause`` (EMB-13-005, ADR-0203); a
-        ``Remove`` naming none ends the embargo early.  ``summary`` is a
-        human-readable account the protocol does not read (EMB-13-004).
+    ``Update(EmbargoEvent{status: TERMINATED, termination})[context=
+    VulnerabilityCase]``: the embargo stays on the case, and its status
+    changes.  The receiver terminates the embargo the ``Update`` carries when
+    it is the one in force, cancelling every open proposal in the same step,
+    so EM derives ``EXITED`` (MSM-07-006, ADR-0122).  The embargo is carried
+    inline with its terms unchanged, its ``status`` set to ``TERMINATED``
+    and its termination: the required cause (``END_TIME_REACHED`` included),
+    the id of the act that caused the end (``causedBy``) and a human reason
+    (``summary``) (EMB-13-010, ADR-0202).  The CASE_MANAGER sends it for an
+    end it makes itself, and the Case Owner sends it to the CASE_MANAGER for
+    its own early end, which the CASE_MANAGER admits as the ledger entry or
+    refuses (ADR-0199).
+
+    object_: the as_EmbargoEvent ended, inline, its ``status`` and
+        ``termination`` set (VAM-05-010)
+    context: the VulnerabilityCase the embargo is on
     """
 
     object_: as_EmbargoEvent = Field(
         default=..., validation_alias="object", serialization_alias="object"
     )
-    origin: as_VulnerabilityCaseRef = None
+    context: as_VulnerabilityCaseRef = None
+
+    # The status and termination the embargo carries are the message; an id
+    # alone would read back as the held record and match no pattern.
+    inline_required_refs: ClassVar[frozenset[str]] = frozenset({"object_"})
 
 
 class _CreateEmbargoEventActivity(as_Create):

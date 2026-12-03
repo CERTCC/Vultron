@@ -35,6 +35,7 @@ from vultron.adapters.driven.trigger_activity_adapter import (
 from vultron.adapters.driven.wire_render.as2 import As2WireRenderAdapter
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_ledger_entry import CaseLedgerEntry
+from vultron.core.models.embargo_termination import EmbargoTermination
 from vultron.core.states.em import EM
 from vultron.core.use_cases.received.embargo import (
     AcceptInviteToEmbargoOnCaseReceivedUseCase,
@@ -42,13 +43,13 @@ from vultron.core.use_cases.received.embargo import (
     InviteToEmbargoOnCaseReceivedUseCase,
     RejectEmbargoProposalOnCaseReceivedUseCase,
     RejectInviteToEmbargoOnCaseReceivedUseCase,
-    RemoveEmbargoEventFromCaseReceivedUseCase,
+    TerminateEmbargoOnCaseReceivedUseCase,
 )
 from vultron.wire.as2.factories import (
     em_accept_embargo_activity,
     em_propose_embargo_activity,
     em_reject_embargo_activity,
-    remove_embargo_from_case_activity,
+    terminate_embargo_activity,
 )
 from vultron.wire.as2.vocab.objects.vulnerability_case import (
     as_VulnerabilityCase,
@@ -117,7 +118,7 @@ class TestEmbargoLogEntryCascade:
         assert cast(CaseLedgerEntry, entries[0]).semantic_type == semantic_type
 
     def test_remove_embargo_event_commits_log_entry(self, make_payload):
-        """RemoveEmbargoEventFromCaseReceivedUseCase commits a CaseLedgerEntry."""
+        """TerminateEmbargoOnCaseReceivedUseCase commits a CaseLedgerEntry."""
         import py_trees
 
         py_trees.blackboard.Blackboard.enable_activity_stream()
@@ -132,16 +133,17 @@ class TestEmbargoLogEntryCascade:
         activate(case, embargo)
         dl.save(case)
 
-        activity = remove_embargo_from_case_activity(
+        activity = terminate_embargo_activity(
             embargo,
-            origin=case.id_,
+            EmbargoTermination.other(),
+            context=case.id_,
             actor=author_id,
             at=authored_at(),
         )
         event = make_payload(activity, receiving_actor_id=author_id, at=dl)
         sync_port = SyncActivityAdapter(dl)
         run_in_act(
-            RemoveEmbargoEventFromCaseReceivedUseCase(
+            TerminateEmbargoOnCaseReceivedUseCase(
                 dl,
                 event,
                 sync_port=sync_port,
@@ -157,13 +159,13 @@ class TestEmbargoLogEntryCascade:
         ]
         assert len(entries) == 1
         assert cast(CaseLedgerEntry, entries[0]).semantic_type == (
-            "remove_embargo_event_from_case"
+            "terminate_embargo_on_case"
         )
 
     def test_remove_embargo_commits_log_entry_on_bt_failure(
         self, make_payload
     ):
-        """RemoveEmbargoEventFromCaseReceivedUseCase cascades even when BT fails.
+        """TerminateEmbargoOnCaseReceivedUseCase cascades even when BT fails.
 
         BT FAILURE means "embargo already cleared" — it is not an error. The
         CaseLedgerEntry MUST be committed regardless so participants learn the
@@ -183,16 +185,17 @@ class TestEmbargoLogEntryCascade:
         assert case is not None
         assert case.em_state == EM.NONE
 
-        activity = remove_embargo_from_case_activity(
+        activity = terminate_embargo_activity(
             embargo,
-            origin=case.id_,
+            EmbargoTermination.other(),
+            context=case.id_,
             actor=author_id,
             at=authored_at(),
         )
         event = make_payload(activity, receiving_actor_id=author_id, at=dl)
         sync_port = SyncActivityAdapter(dl)
         run_in_act(
-            RemoveEmbargoEventFromCaseReceivedUseCase(
+            TerminateEmbargoOnCaseReceivedUseCase(
                 dl,
                 event,
                 sync_port=sync_port,

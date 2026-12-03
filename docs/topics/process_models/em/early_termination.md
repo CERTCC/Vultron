@@ -87,10 +87,10 @@ Every termination records why the embargo ended as one of five kinds of cause:
 | `THREAT_SIGNAL` | The signals that ended it: public awareness (`P`), a public exploit (`X`) or observed attacks (`A`) | The CASE_MANAGER only |
 | `FIX_READY` | The Vendors whose readiness made the quorum | The Case Owner or the CASE_MANAGER |
 | `FIX_DEPLOYED` | None | The Case Owner or the CASE_MANAGER |
-| `OTHER` | None; the termination message's human-readable summary gives the account | The Case Owner or the CASE_MANAGER |
+| `OTHER` | None; the termination's human-readable `summary` gives the account | The Case Owner or the CASE_MANAGER |
 
 Every cause except `END_TIME_REACHED` means that the embargo ended early.
-A termination message that names no cause also means that the embargo ended early, and the ended embargo records the cause `OTHER` for it.
+Every termination message names its cause, and a termination message with no cause is refused.
 The termination message carries the cause, and every Participant records it.
 The CASE_MANAGER records the cause on the ended embargo itself, in the embargo register of the case.
 

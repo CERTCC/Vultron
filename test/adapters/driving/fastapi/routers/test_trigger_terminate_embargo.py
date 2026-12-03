@@ -91,14 +91,16 @@ def test_trigger_terminate_embargo_missing_case_id_returns_422(
 def test_trigger_terminate_embargo_carries_the_requested_cause(
     client_triggers, actor, case_with_embargo
 ):
-    """The cause in the body reaches the Remove as terminationCause."""
+    """The cause in the body reaches the termination the Update carries."""
     case_obj, _ = case_with_embargo
     resp = client_triggers.post(
         f"/actors/{actor.id_}/trigger/terminate-embargo",
         json={"case_id": case_obj.id_, "cause": {"kind": "FIX_DEPLOYED"}},
     )
     assert resp.status_code == status.HTTP_202_ACCEPTED
-    assert resp.json()["activity"]["terminationCause"] == {
+    activity = resp.json()["activity"]
+    assert activity["type"] == "Update"
+    assert activity["object"]["termination"]["cause"] == {
         "kind": "FIX_DEPLOYED"
     }
 

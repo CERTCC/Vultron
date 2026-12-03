@@ -52,6 +52,7 @@ from test.core.behaviors.embargo.nodes.conftest import (
 )
 from test.support.act_runner import run_tree
 from test.support.future_dates import days_from_now
+from test.support.objects import make
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.core.behaviors.act_key_scope import ActKeyScope
 from vultron.core.behaviors.bridge import BTBridge
@@ -69,7 +70,7 @@ from vultron.core.behaviors.embargo.announce_received_tree import (
 )
 from vultron.core.behaviors.embargo.announce_teardown_tree import (
     invite_to_embargo_on_case_tree,
-    remove_embargo_from_case_tree,
+    terminate_embargo_on_case_tree,
 )
 from vultron.core.behaviors.embargo.answer_trees import (
     accept_invite_to_embargo_tree,
@@ -85,7 +86,10 @@ from vultron.core.behaviors.embargo.owner_decision_tree import (
 from vultron.core.behaviors.embargo.withdrawal_tree import (
     withdraw_from_embargo_on_case_tree,
 )
+from vultron.core.models.embargo_event import EmbargoEvent
+from vultron.core.models.embargo_termination import EmbargoTermination
 from vultron.core.states.em import EM
+from vultron.core.states.embargo_register import EmbargoRegisterStatus
 from vultron.core.use_cases.received.embargo.accept import (
     AcceptInviteToEmbargoOnCaseReceivedUseCase,
 )
@@ -102,8 +106,8 @@ from vultron.core.use_cases.received.embargo.owner_decision import (
 from vultron.core.use_cases.received.embargo.reject import (
     RejectInviteToEmbargoOnCaseReceivedUseCase,
 )
-from vultron.core.use_cases.received.embargo.remove import (
-    RemoveEmbargoEventFromCaseReceivedUseCase,
+from vultron.core.use_cases.received.embargo.terminate import (
+    TerminateEmbargoOnCaseReceivedUseCase,
 )
 from vultron.core.use_cases.received.embargo.withdraw import (
     WithdrawFromEmbargoOnCaseReceivedUseCase,
@@ -199,13 +203,23 @@ def _invite(case_id: str, embargo_id: str) -> py_trees.behaviour.Behaviour:
     )
 
 
-def _remove(case_id: str, embargo_id: str) -> py_trees.behaviour.Behaviour:
-    return remove_embargo_from_case_tree(
+def _terminate(case_id: str, embargo_id: str) -> py_trees.behaviour.Behaviour:
+    return terminate_embargo_on_case_tree(
         case_id=case_id,
         embargo_id=embargo_id,
         sender_actor_id=CASE_MANAGER_ACTOR,
         terminated_at=days_from_now(0),
-        sender_rule=RemoveEmbargoEventFromCaseReceivedUseCase.sender_entitlement,
+        sender_rule=TerminateEmbargoOnCaseReceivedUseCase.sender_entitlement,
+        termination=EmbargoTermination.other(),
+        embargo=make(
+            EmbargoEvent,
+            id_=embargo_id,
+            context=case_id,
+            end_time=days_from_now(30),
+        ).with_register_state(
+            EmbargoRegisterStatus.TERMINATED,
+            termination=EmbargoTermination.other(),
+        ),
     )
 
 
@@ -256,8 +270,8 @@ TREES: tuple[tuple[str, _Builder, frozenset[ReceivedPath]], ...] = (
         _BOTH,
     ),
     (
-        "remove",
-        _remove,
+        "terminate",
+        _terminate,
         _BOTH,
     ),
 )

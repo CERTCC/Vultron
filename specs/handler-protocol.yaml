@@ -1323,9 +1323,9 @@ groups:
       `test/core/ports/test_use_case.py::TestUnknownUseCase::test_execute_logs_warning`,
       `test/core/use_cases/received/test_submit_report_received.py::TestOfferAddressingSemantics::test_receiving_actor_in_cc_logs_warning_no_case`,
       and
-      `test/adapters/driving/fastapi/test_inbox_outcome_chain.py::test_remove_embargo_naming_no_case_is_refused_at_extraction`
+      `test/adapters/driving/fastapi/test_inbox_outcome_chain.py::test_a_termination_naming_no_case_is_refused_before_dispatch`
       each drive an expected condition (unrecognised activity, `cc`-only addressing,
-      an activity that names no case, which extraction refuses before dispatch), assert
+      an activity that names no case, which is refused before dispatch), assert
       the log record or refusal it produces, and complete with no exception escaping the
       handler, `dispatch()` or the inbox pipeline.
 - id: HP-06

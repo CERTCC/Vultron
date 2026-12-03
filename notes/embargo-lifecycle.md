@@ -122,8 +122,8 @@ Statuses and triggers are in `vultron/core/states/embargo_register.py`.
   EMB-13-010).** The cause (`vultron/core/models/embargo_termination.py`) is a
   union discriminated on `kind`: `END_TIME_REACHED`, `THREAT_SIGNAL`
   (`P`/`X`/`A`), `FIX_READY` (the quorum's vendors), `FIX_DEPLOYED` and `OTHER`;
-  the stored cause is required, and a `Remove` naming none records `OTHER`
-  (`EmbargoTermination.from_cause`, EMB-13-011). Read "ended at the end time" only
+  the stored cause is required, so a termination `Update` naming none is refused
+  at the parse edge (EMB-13-011, EMB-13-012). Read "ended at the end time" only
   through `is_end_time_reached`, never from `content`, which carries no what
   (EMB-13-009), so no second value can disagree with the cause. It sits on the
   `TERMINATED` embargo as one `EmbargoTermination`, required there and refused
@@ -135,23 +135,30 @@ Statuses and triggers are in `vultron/core/states/embargo_register.py`.
   read at the write, so the choice and the commit are one act (EMB-14-001/006,
   EMB-14-004/007);
   the trigger records the request's cause, or `OTHER` when it names none.
-  The `Remove` carries the why as `terminationCause` (a field on the
-  base `as_Remove`, marked a Vultron property so `context.jsonld` names it),
-  checked at the parse edge (EMB-13-005, EMB-13-012), because a replica learns the why
-  only from the ledger entry: it copies the cause, never works it out from its
-  own PXA (`ApplyEmbargoTeardownNode`). Every `Remove` the CASE_MANAGER sends
-  passes the cause it records to `terminate_embargo(cause=...)`. An owner's
-  `Remove` may claim `FIX_READY`, `FIX_DEPLOYED` or `OTHER`, recorded as
-  given; one naming `THREAT_SIGNAL` is refused before the commit
-  (`TerminationCauseIsAdmissibleNode`), since a threat signal arrives as a
-  case status update setting `P`, `X` or `A`.
+  A participant's ask names `OTHER` for a threat signal, the one kind only the
+  CASE_MANAGER names (`EmbargoTermination.participant_cause`, EMB-13-014).
+  The end is `Update(EmbargoEvent{status: TERMINATED, termination})`
+  `[context=VulnerabilityCase]` (ADR-0203): the embargo inline, terms unchanged,
+  its `termination` checked at the parse edge (EMB-13-005, EMB-13-012), because a
+  replica learns the why only from the ledger entry: it stores the termination
+  the `Update` carries, never works a cause out from its own PXA
+  (`ApplyEmbargoTeardownNode`, EMB-13-016/017). The sender stores what it sends
+  (`EmbargoTermination.stated`: `causedBy` its `Update`'s id, a default `summary`
+  per cause kind); a receiver stores the termination as carried, with `causedBy`
+  the `Update`'s id when it names none (`caused_by_default`). An owner's
+  `Update` may claim `FIX_READY`, `FIX_DEPLOYED` or `OTHER`, recorded as
+  given, and is admitted as the ledger entry with no `Accept` and no `Update` of
+  the CASE_MANAGER's own (ADR-0199); one naming `THREAT_SIGNAL` is refused before
+  the commit (`TerminationCauseIsAdmissibleNode`), since a threat signal arrives
+  as a case status update setting `P`, `X` or `A`.
   The CASE_MANAGER decides the termination first (`decide_termination()`),
-  builds its `Remove` from that decision, commits it, and only then applies
+  builds its `Update` from that decision, commits it, and only then applies
   the step (#4714), so the wire and the entry cannot disagree. The CM-31-009
-  notices read the what back from the register (`case.embargo_termination`).
-  A `Remove` naming an embargo not in force changes nothing, on the
+  notice is the CASE_MANAGER's own termination `Update`, carrying the stored
+  termination (`case.embargo_termination`) with `inReplyTo` naming the ledgered
+  act. A termination `Update` of an embargo not in force changes nothing, on the
   CASE_MANAGER and on a replica. Exception: a paused signatory's replica that
-  has not activated the named revision activates it, then ends it (CM-31-042).
+  has not activated the carried revision activates it, then ends it (CM-31-042).
 - **End-time termination is one idempotent path (EMB-13-003).**
   `end_embargo_at_end_time_bt` (`behaviors/embargo/end_time_tree.py`) answers an
   already-`EXITED` case as done and otherwise runs `terminate_embargo_bt` with the
@@ -160,9 +167,10 @@ Statuses and triggers are in `vultron/core/states/embargo_register.py`.
   received-tree factory adds it to every case tree with both door guards, so a sender
   with no standing never provokes the termination (CLP-10-025), and `SvcBTTriggerBase`
   runs it as the first, CASE_MANAGER-gated step of every case-scoped trigger's tree
-  (BT-15-003). It commits one entry per AS2 activity — the `Remove`, whose register step
-  cancels every open proposal, then the `Add(CaseStatus)` and re-issued stubs — so no
-  prefix of them shows `TERMINATED` beside `PROPOSED` (EP-08-004). A Sentinel reaches
+  (BT-15-003). It commits one entry per AS2 activity — the `Update`, whose register
+  step cancels every open proposal, then the `Add(CaseStatus)` and re-issued
+  stubs — so no prefix of them shows `TERMINATED` beside `PROPOSED` (EP-08-004).
+  A Sentinel reaches
   the path through the terminate trigger with an `END_TIME_REACHED` cause. That trigger
   sets `_takes_case_clock_decisions = False`: it takes the end-time path itself once the
   end time has passed, an early request included, so the lazy check never pre-empts the
@@ -226,7 +234,7 @@ messages, so they are separate `EmbargoLifecycle` operations (ADR-0122):
   records the `REJECT` step and then terminates the embargo in the same act
   (`end_embargo_outliving_disclosure_bt` around `terminate_embargo_bt`), so
   the revision ends `REJECTED` and the embargo `TERMINATED` with the threat
-  signals as the cause its `Remove` carries (MSM-07-032, EMB-13-005).
+  signals as the cause its `Update` carries (MSM-07-032, EMB-13-005).
   `OwnerRejectionAppliesNode` trial-applies both steps among the guards, and
   the act is one transaction, so a refused termination commits neither entry.
   Only the CASE_MANAGER reads `rejection_ends_embargo`
@@ -597,7 +605,7 @@ on the receiver (PCR-03-001, PCR-08-001):
 |---|---|---|
 | `Invite(EmbargoEvent)` | an active participant (CM-10-004), or the CASE_MANAGER itself | the CASE_MANAGER (EP-09-003) |
 | `Accept` / `Reject(Invite)` | the recorded Invite's sole `to` recipient (EP-09-010) | the same, but this rule is reached only when the tree declares the path. The Accept tree declares the CASE_MANAGER path alone, so the path stage refuses a replica before the sender guard runs; the Reject tree declares both paths, so a replica is admitted and the tree's `ClosePendingEmbargoAskNode` closes the participant's pending ask (HP-01-038, EP-09-017, EP-09-019) |
-| `Remove(EmbargoEvent)` | the Case Owner, or the CASE_MANAGER itself | the CASE_MANAGER |
+| termination `Update(EmbargoEvent)` | the Case Owner, or the CASE_MANAGER itself | the CASE_MANAGER |
 | `Announce(EmbargoEvent)` | the CASE_MANAGER | the CASE_MANAGER |
 
 Each row is the use case's declared `SenderRule`, and the receive-tree factory
@@ -615,6 +623,6 @@ listed (`PARTICIPANT`). The invitee rows use `SenderIsInviteeNode`.
   the sender ahead of its tree, and none builds a sender node of its own
   (HP-01-007, CLP-10-005).
 
-The `Remove` row at the CASE_MANAGER is not stated by a spec; it
+The termination `Update` row at the CASE_MANAGER is not stated by a spec; it
 follows EP-09-005 (the owner decides) and the reject-never-ET rule for a
 P/X/A revision above.

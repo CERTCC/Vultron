@@ -58,7 +58,7 @@ class RegisterStepKind(StrEnum):
     ACTIVATE = auto()
     #: The owner's ``Update(EmbargoEvent{status: REJECTED})``.
     REJECT = auto()
-    #: ``Remove(EmbargoEvent)``; cancels every open proposal.
+    #: termination ``Update(EmbargoEvent)``; cancels every open proposal.
     TERMINATE = auto()
     #: A threat signal (CS ``P``, ``X`` or ``A``) abandoning one open proposal
     #: while no embargo is in force (EMB-16-001).

@@ -34,7 +34,9 @@ from test.support.future_dates import days_from_now
 from test.support.objects import authored_at, make
 from test.support.received import delivered_body
 from test.support.signing import resigned
+from vultron.core.models.embargo_event import EmbargoEvent
 from vultron.core.models.embargo_termination import (
+    EmbargoTermination,
     EndTimeReachedCause,
     FixDeployedCause,
     FixReadyCause,
@@ -53,7 +55,7 @@ from vultron.wire.as2.factories import (
     em_reject_embargo_activity,
     em_undo_embargo_invite_activity,
     reject_embargo_proposal_activity,
-    remove_embargo_from_case_activity,
+    terminate_embargo_activity,
     withdraw_from_embargo_activity,
 )
 from vultron.wire.as2.parser import parse_activity
@@ -63,7 +65,6 @@ from vultron.wire.as2.vocab.base.objects.activities.transitive import (
     as_Invite,
     as_Leave,
     as_Reject,
-    as_Remove,
     as_Undo,
     as_Update,
 )
@@ -759,51 +760,68 @@ def test_announce_embargo_invalid_raises():
 
 
 # ---------------------------------------------------------------------------
-# remove_embargo_from_case_activity
+# terminate_embargo_activity
 # ---------------------------------------------------------------------------
+
+
+def _terminate(sample_embargo, cause=None, **kwargs):
+    return terminate_embargo_activity(
+        sample_embargo,
+        EmbargoTermination(cause=cause or OtherCause()),
+        actor=_ACTOR_URI,
+        at=authored_at(),
+        **kwargs,
+    )
 
 
 @pytest.mark.spec("AF-01-002")
 @pytest.mark.spec("VAM-05-003")
 @pytest.mark.spec("MSM-02-007")
-def test_remove_embargo_from_case_returns_remove(sample_embargo):
-    result = remove_embargo_from_case_activity(
-        embargo=sample_embargo,
-        actor=_ACTOR_URI,
-        at=authored_at(),
-    )
-    assert isinstance(result, as_Remove)
+def test_terminate_embargo_returns_an_update(sample_embargo):
+    """The end is an Update of the embargo, never a Remove (ADR-0203)."""
+    assert isinstance(_terminate(sample_embargo), as_Update)
 
 
-def test_remove_embargo_from_case_object_is_embargo(sample_embargo):
-    result = remove_embargo_from_case_activity(
-        embargo=sample_embargo,
-        actor=_ACTOR_URI,
-        at=authored_at(),
-    )
-    assert result.object_ == sample_embargo
+@pytest.mark.spec("VAM-05-003")
+def test_terminate_embargo_carries_the_embargo_terminated_with_its_terms(
+    sample_embargo,
+):
+    result = _terminate(sample_embargo)
+    carried = cast(EmbargoEvent, result.object_)
+    assert carried.status == EmbargoRegisterStatus.TERMINATED
+    assert carried.changed_terms(sample_embargo) == ()
 
 
-def test_remove_embargo_from_case_origin_is_set(sample_embargo):
-    """Uses ``origin`` (not ``target``) for the case reference."""
-    result = remove_embargo_from_case_activity(
-        embargo=sample_embargo,
-        origin=_CASE_URI,
-        actor=_ACTOR_URI,
-        at=authored_at(),
-    )
-    assert result.origin == _CASE_URI
-
-
-def test_remove_embargo_from_case_target_not_used(sample_embargo):
-    """Confirm target is NOT set (origin is the correct field)."""
-    result = remove_embargo_from_case_activity(
-        embargo=sample_embargo,
-        origin=_CASE_URI,
-        actor=_ACTOR_URI,
-        at=authored_at(),
-    )
+def test_terminate_embargo_names_the_case_in_context(sample_embargo):
+    """The case is the Update's ``context``; ``origin`` is no longer used."""
+    result = _terminate(sample_embargo, context=_CASE_URI)
+    assert result.context == _CASE_URI
+    assert result.origin is None
     assert result.target is None
+
+
+@pytest.mark.spec("EMB-13-010")
+def test_terminate_embargo_names_itself_as_the_causing_act(sample_embargo):
+    """Unless the termination names another act, causedBy is the Update."""
+    result = _terminate(sample_embargo)
+    termination = cast(EmbargoEvent, result.object_).termination
+    assert termination is not None
+    assert termination.caused_by == result.id_
+
+
+@pytest.mark.spec("EMB-13-010")
+def test_terminate_embargo_keeps_a_causing_act_it_is_given(sample_embargo):
+    """A notice carrying a stored termination keeps its causedBy."""
+    result = terminate_embargo_activity(
+        sample_embargo,
+        EmbargoTermination(cause=OtherCause(), caused_by="urn:uuid:ended-by"),
+        actor=_ACTOR_URI,
+        at=authored_at(),
+    )
+    termination = cast(EmbargoEvent, result.object_).termination
+    assert termination is not None
+    assert termination.caused_by == "urn:uuid:ended-by"
+    assert termination.caused_by != result.id_
 
 
 @pytest.mark.spec("EMB-13-004")
@@ -825,7 +843,6 @@ def test_remove_embargo_from_case_target_not_used(sample_embargo):
             "The embargo ended early: the fix is deployed.",
         ),
         (OtherCause(), "The embargo ended before its end time."),
-        (None, "The embargo ended before its end time."),
     ],
     ids=[
         "end-time-reached",
@@ -833,37 +850,38 @@ def test_remove_embargo_from_case_target_not_used(sample_embargo):
         "fix-ready",
         "fix-deployed",
         "other",
-        "no-cause",
     ],
 )
-def test_remove_embargo_summary_defaults_to_an_account_of_its_cause(
+def test_terminate_embargo_summary_defaults_to_an_account_of_its_cause(
     sample_embargo, cause, summary
 ):
-    result = remove_embargo_from_case_activity(
-        embargo=sample_embargo, actor=_ACTOR_URI, cause=cause, at=authored_at()
-    )
-    assert result.summary == summary
-    assert result.termination_cause == cause
+    result = _terminate(sample_embargo, cause=cause)
+    termination = cast(EmbargoEvent, result.object_).termination
+    assert termination is not None
+    assert termination.summary == summary
+    assert termination.cause == cause
     assert result.content is None
 
 
 @pytest.mark.spec("EMB-13-004")
-def test_remove_embargo_summary_given_overrides_the_default(sample_embargo):
-    result = remove_embargo_from_case_activity(
-        embargo=sample_embargo,
+def test_terminate_embargo_summary_given_overrides_the_default(sample_embargo):
+    result = terminate_embargo_activity(
+        sample_embargo,
+        EmbargoTermination(cause=OtherCause(), summary="The vendor withdrew."),
         actor=_ACTOR_URI,
-        cause=OtherCause(),
-        summary="The vendor withdrew.",
         at=authored_at(),
     )
-    assert result.summary == "The vendor withdrew."
+    termination = cast(EmbargoEvent, result.object_).termination
+    assert termination is not None
+    assert termination.summary == "The vendor withdrew."
 
 
 @pytest.mark.spec("AF-04-001")
-def test_remove_embargo_from_case_invalid_raises():
+def test_terminate_embargo_invalid_raises():
     with pytest.raises(VultronActivityConstructionError) as exc_info:
-        remove_embargo_from_case_activity(
-            embargo="not-an-embargo",  # type: ignore[arg-type]
+        terminate_embargo_activity(
+            "not-an-embargo",  # type: ignore[arg-type]
+            EmbargoTermination.other(),
             at=authored_at(),
         )
     assert exc_info.value.__cause__ is not None
@@ -883,7 +901,7 @@ def test_all_embargo_factories_importable_from_package():
         em_propose_embargo_activity,
         em_reject_embargo_activity,
         reject_embargo_proposal_activity,
-        remove_embargo_from_case_activity,
+        terminate_embargo_activity,
     )
 
 

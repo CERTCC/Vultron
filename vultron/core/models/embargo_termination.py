@@ -21,18 +21,22 @@ A termination is its cause, a union discriminated on ``kind`` (EMB-13-010):
 - :class:`FixReadyCause` — the vendors whose fix readiness made the quorum
   (VP-09-007);
 - :class:`FixDeployedCause` — the fix is deployed;
-- :class:`OtherCause` — anything else; the ``Remove``'s ``summary`` gives
-  the account.
+- :class:`OtherCause` — anything else; the termination's ``summary``
+  gives the account.
 
 End time reached is a cause like the others, so no separate
 ``END_TIME_REACHED``/``EARLY`` value travels beside it (ADR-0203): every
 cause but :class:`EndTimeReachedCause` ends an embargo before its end time.
-The stored termination always names its cause: a ``Remove`` whose sender
-named none records ``OTHER`` (:meth:`EmbargoTermination.from_cause`).  The
-termination ``Remove`` carries the cause as ``terminationCause``, checked at
-the parse edge (EMB-13-005).  A replica copies the cause from the ledger
-entry and never works it out itself.  The termination is stored on the
-terminated embargo itself (ADR-0202).
+The termination is stored on the terminated embargo itself (ADR-0202), and
+the ``Update(EmbargoEvent{status: TERMINATED})`` that ends it carries it
+inline, its cause required, so an end that names no cause is refused at the
+parse edge (EMB-13-005, EMB-13-012, ADR-0203).  The sender states the
+termination's ``causedBy`` (the ``Update`` itself) and ``summary``
+(:meth:`EmbargoTermination.stated`); a receiver stores the termination the
+``Update`` carries, naming the ``Update`` as ``causedBy`` when it names no
+act (:meth:`EmbargoTermination.caused_by_default`), so every node stores
+the same termination (EMB-13-010).  A replica copies the termination from
+the ledger entry and never works a cause out itself.
 
 :func:`end_time_violations` is the end-time rule every node applies before
 an end-time termination: it is refused when it is claimed before the
@@ -85,11 +89,30 @@ class TerminationCauseKind(StrEnum):
     FIX_READY = "FIX_READY"
     #: The fix is deployed.
     FIX_DEPLOYED = "FIX_DEPLOYED"
-    #: Anything else; the ``Remove``'s ``summary`` gives the account.
+    #: Anything else; the termination's ``summary`` gives the account.
     OTHER = "OTHER"
 
 
-#: The cause kinds only the CASE_MANAGER may name on a ``Remove``.  A
+#: The human reason a termination's ``summary`` states when its sender gives
+#: none, by cause kind.  The protocol reads the cause, never this
+#: (EMB-13-004).
+DEFAULT_TERMINATION_SUMMARY: dict[TerminationCauseKind, str] = {
+    TerminationCauseKind.END_TIME_REACHED: "The embargo reached its end time.",
+    TerminationCauseKind.THREAT_SIGNAL: (
+        "The embargo ended early: the vulnerability is public, an exploit is"
+        " public, or attacks have been observed."
+    ),
+    TerminationCauseKind.FIX_READY: (
+        "The embargo ended early: enough vendors have a fix ready."
+    ),
+    TerminationCauseKind.FIX_DEPLOYED: (
+        "The embargo ended early: the fix is deployed."
+    ),
+    TerminationCauseKind.OTHER: "The embargo ended before its end time.",
+}
+
+
+#: The cause kinds only the CASE_MANAGER may name on a termination.  A
 #: threat signal ends an embargo through a case status update setting
 #: ``P``, ``X`` or ``A``, after which the CASE_MANAGER terminates it with the
 #: signals the case carries (EMB-13-005).
@@ -167,7 +190,7 @@ class ThreatSignalCause(ValidatedAssignmentMixin, BaseModel):
 class FixReadyCause(ValidatedAssignmentMixin, BaseModel):
     """The embargo ended early because a quorum of vendors is fix-ready.
 
-    On a case owner's ``Remove`` it is the owner's claim, recorded as given:
+    On a case owner's termination ``Update`` it is the owner's claim, recorded as given:
     the CASE_MANAGER does not check that the vendors are fix-ready, because
     ending early on a quorum is the owner's judgment (EMB-13-005).
     """
@@ -225,7 +248,7 @@ class FixDeployedCause(ValidatedAssignmentMixin, BaseModel):
 class OtherCause(ValidatedAssignmentMixin, BaseModel):
     """The embargo ended early for a reason no other kind names.
 
-    It carries no detail: the ``Remove``'s ``summary`` gives the account.
+    It carries no detail: the termination's ``summary`` gives the account.
     """
 
     model_config = _FROZEN
@@ -252,10 +275,10 @@ TerminationCause = Annotated[
 class EmbargoTermination(ValidatedAssignmentMixin, BaseModel):
     """How one embargo ended, stored on the embargo (ADR-0202, ADR-0203).
 
-    ``cause`` is required: end time reached is a cause like the others, and
-    an early end whose sender named no structured cause is ``OTHER``
-    (:meth:`from_cause`).  ``caused_by`` is the id of the act that caused
-    the end, when known, and ``summary`` the human reason, when given.
+    ``cause`` is required: end time reached is a cause like the others.
+    ``caused_by`` is the id of the act that caused the end, the ledgered
+    ``Update(EmbargoEvent{status: TERMINATED})``, and ``summary`` the human
+    reason, when given (EMB-13-010).
     """
 
     model_config = _FROZEN
@@ -284,15 +307,35 @@ class EmbargoTermination(ValidatedAssignmentMixin, BaseModel):
         """Whether the embargo ended at its end time, not early."""
         return self.cause.kind == TerminationCauseKind.END_TIME_REACHED
 
-    @classmethod
-    def from_cause(cls, cause: TerminationCause | None) -> EmbargoTermination:
-        """The termination a ``Remove`` naming *cause* records.
+    def stated(self, act_id: str) -> EmbargoTermination:
+        """This termination as the ``Update`` *act_id* that ends the embargo states it.
 
-        A ``Remove`` that names no structured cause ends the embargo early
-        for a reason no other kind names, so it records ``OTHER``: the
-        stored termination always names its cause kind (ADR-0202).
+        The sender's side: ``causedBy`` names the act, unless this names
+        one already, and ``summary`` gives the cause kind's default reason
+        (:data:`DEFAULT_TERMINATION_SUMMARY`) unless this gives one.  The
+        sender stores what it sends, so every node stores the same
+        termination (EMB-13-010).
         """
-        return cls(cause=cause if cause is not None else OtherCause())
+        return type(self)(
+            cause=self.cause,
+            caused_by=self.caused_by or act_id,
+            summary=self.summary
+            or DEFAULT_TERMINATION_SUMMARY[self.cause.kind],
+        )
+
+    def caused_by_default(self, act_id: str) -> EmbargoTermination:
+        """This termination, naming *act_id* as ``causedBy`` when it names none.
+
+        The receiver's side: the termination an ``Update`` carries is stored
+        as carried, and one that names no causing act was caused by that
+        ``Update`` itself, *act_id* (EMB-13-010).  A ``summary`` the sender
+        gave none of stays unset.
+        """
+        if self.caused_by is not None:
+            return self
+        return type(self)(
+            cause=self.cause, caused_by=act_id, summary=self.summary
+        )
 
     @classmethod
     def end_time_reached(cls) -> EmbargoTermination:
@@ -310,15 +353,17 @@ class EmbargoTermination(ValidatedAssignmentMixin, BaseModel):
         return cls(cause=OtherCause())
 
     @property
-    def participant_cause(self) -> TerminationCause | None:
+    def participant_cause(self) -> TerminationCause:
         """The cause a participant's ask for this termination may carry.
 
         The cause itself, unless only the CASE_MANAGER may name its kind
         (``THREAT_SIGNAL``): the CASE_MANAGER would refuse that ask, and it
-        learns the signals from the case status update instead (EMB-13-005).
+        learns the signals from the case status update instead, so the ask
+        names ``OTHER`` (EMB-13-005, EMB-13-014).  Every termination
+        ``Update`` names a cause (ADR-0203).
         """
         if self.cause.kind in CASE_MANAGER_ONLY_CAUSE_KINDS:
-            return None
+            return OtherCause()
         return self.cause
 
 
@@ -345,13 +390,13 @@ class ThreatSignalTermination(ValidatedAssignmentMixin, BaseModel):
         return self
 
     @property
-    def participant_cause(self) -> None:
-        """A participant's ask names no threat-signal cause (EMB-13-005).
+    def participant_cause(self) -> OtherCause:
+        """A participant's ask names ``OTHER``, never a threat signal.
 
         Only the CASE_MANAGER may name ``THREAT_SIGNAL``; it learns the
-        signals from the case status update instead.
+        signals from the case status update instead (EMB-13-005).
         """
-        return None
+        return OtherCause()
 
     def resolve(self, pxa: CS_pxa) -> EmbargoTermination:
         """The termination this names, reading *pxa* when no signals are given.

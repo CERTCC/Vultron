@@ -74,7 +74,7 @@ EMBARGO_EXAMPLES: dict[Callable[[], Any], MessageSemantics] = {
         MessageSemantics.WITHDRAW_FROM_EMBARGO_ON_CASE
     ),
     examples.announce_embargo: MessageSemantics.ANNOUNCE_EMBARGO_EVENT_TO_CASE,
-    examples.remove_embargo: MessageSemantics.REMOVE_EMBARGO_EVENT_FROM_CASE,
+    examples.terminate_embargo: MessageSemantics.TERMINATE_EMBARGO_ON_CASE,
 }
 
 

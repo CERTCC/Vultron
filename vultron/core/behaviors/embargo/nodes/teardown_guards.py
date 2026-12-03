@@ -126,7 +126,7 @@ class TerminationIsTimelyNode(DataLayerConditionWithPorts):
     (CLP-10-006).  The end time is read from the registered embargo in force
     (ADR-0202).
 
-    With *embargo_id* (the embargo the ``Remove`` names) in force, the
+    With *embargo_id* (the embargo the ``Update`` names) in force, the
     ``TERMINATE`` step is also trial-applied through the one apply function
     (ADR-0124): a step it refuses refuses the act before the guarded commit of its
     entry, so no entry is ledgered for a change that cannot be applied.
@@ -134,7 +134,7 @@ class TerminationIsTimelyNode(DataLayerConditionWithPorts):
     At a paused signatory's replica (CM-31-010), a named revision it has not
     activated is adopted ahead of the teardown (CM-31-042), so the claim is
     judged against that revision's own end time: the stored record, else
-    *embargo*, the ``Remove``'s inline copy (EMB-18-003).
+    *embargo*, the ``Update``'s inline copy (EMB-18-003).
 
     The case is read from ``/case_id`` and *termination* from
     ``/termination`` (BTND-01-008), *terminated_at* from
@@ -142,7 +142,7 @@ class TerminationIsTimelyNode(DataLayerConditionWithPorts):
     ``/embargo``.  The last three are optional ports, and an unseeded one
     reads whatever its key already holds rather than ``None``.
     ``ReadEmbargoIdNode`` publishes ``/embargo_id`` elsewhere, so a tree that
-    runs this guard seeds ``/embargo_id`` for it from the ``Remove``.
+    runs this guard seeds ``/embargo_id`` for it from the ``Update``.
     """
 
     INPUT_PORTS: dict[str, PortInformation] = {

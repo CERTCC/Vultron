@@ -400,7 +400,7 @@ DECLARED_PATHS: dict[Site, frozenset[ReceivedPath]] = {
     ): frozenset({CM, PR}),
     (
         f"{_E}/announce_teardown_tree/teardown.py",
-        "remove_embargo_from_case_tree",
+        "terminate_embargo_on_case_tree",
         0,
     ): frozenset({CM, PR}),
     # A Reject(Invite(EmbargoEvent)) is also what the CASE_MANAGER sends the

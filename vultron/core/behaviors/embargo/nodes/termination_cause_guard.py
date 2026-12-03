@@ -45,11 +45,11 @@ class TerminationCauseIsAdmissibleNode(DataLayerConditionWithPorts):
     directs the sender to a case status update setting ``P``, ``X`` or
     ``A``: that is how a threat signal ends an embargo, after which the
     CASE_MANAGER terminates it with the signals the case carries.  Reading
-    the ``Remove`` as that status change instead would commit a status change
+    the ``Update`` as that status change instead would commit a status change
     no participant sent.
 
     It reads the cause, not the sender's standing: the use case's declared
-    rule has already admitted the sender to send a ``Remove`` at all
+    rule has already admitted the sender to send an ``Update`` at all
     (HP-01-006).  It runs among the received tree's precondition guards, so a
     refused cause is never committed (CLP-10-006).  At a replica the declared
     rule admits the CASE_MANAGER alone, so this guard always passes there.

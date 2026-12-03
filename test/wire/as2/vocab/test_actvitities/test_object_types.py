@@ -483,10 +483,10 @@ class TestAnnounceEmbargoActivity:
 
 class TestRemoveEmbargoFromCaseActivity:
     from vultron.wire.as2.vocab.activities.embargo import (
-        _RemoveEmbargoFromCaseActivity,
+        _TerminateEmbargoActivity,
     )
 
-    cls = _RemoveEmbargoFromCaseActivity
+    cls = _TerminateEmbargoActivity
 
     def test_rejects_string(self):
         _assert_rejects_string(self.cls)

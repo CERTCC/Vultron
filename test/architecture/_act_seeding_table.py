@@ -133,7 +133,7 @@ SEEDING_TABLE: dict[str, str] = {
     "RejectVulnerabilityItemUpdateOfferReceivedEvent": "case_id object_id sender_id<-actor_id",
     "RejectProductOfferReceivedEvent": "case_id object_id sender_id<-actor_id",
     "RejectProductUpdateOfferReceivedEvent": "case_id object_id sender_id<-actor_id",
-    "RemoveEmbargoEventFromCaseReceivedEvent": "case_id embargo embargo_id object_id sender_id<-actor_id",
+    "TerminateEmbargoOnCaseReceivedEvent": "case_id embargo embargo_id object_id sender_id<-actor_id",
     "RemoveNoteFromCaseReceivedEvent": "case_id note_id object_id sender_id<-actor_id",
     "RemoveParticipantFromCaseReceivedEvent": "case_id object_id participant_actor_id sender_id<-actor_id",
     "RemoveParticipantTriggerRequest": "case_id participant_actor_id",

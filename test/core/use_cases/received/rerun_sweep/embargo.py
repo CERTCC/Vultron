@@ -34,6 +34,7 @@ from test.support.received import received_event
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.adapters.outbox_sealed_body import dump_outbound_body
 from vultron.core.models.embargo_termination import (
+    EmbargoTermination,
     EndTimeReachedCause,
     OtherCause,
     TerminationCause,
@@ -42,7 +43,7 @@ from vultron.core.models.events.base import MessageSemantics
 from vultron.wire.as2.factories import (
     announce_embargo_activity,
     em_propose_embargo_activity,
-    remove_embargo_from_case_activity,
+    terminate_embargo_activity,
     withdraw_from_embargo_activity,
 )
 from vultron.wire.as2.parser import parse_activity
@@ -115,13 +116,12 @@ def _remove_body(
     """OWNER asks the CASE_MANAGER to end the embargo in force."""
     embargo = net.stores[MANAGER].read(net.initial_embargo_id)
     assert isinstance(embargo, as_EmbargoEvent)
-    activity = remove_embargo_from_case_activity(
+    activity = terminate_embargo_activity(
         embargo,
-        origin=net.case_id,
+        EmbargoTermination(cause=cause),
         context=net.case_id,
         actor=OWNER,
         to=[MANAGER],
-        cause=cause,
         id_=f"{OWNER}/removes/{tag}",
         at=authored_at(),
     )
@@ -271,14 +271,14 @@ def reject_no_open_proposal() -> Scenario:
     return _owner_decision_on_no_proposal("owner-reject-refused", accept=False)
 
 
-@applied(MessageSemantics.REMOVE_EMBARGO_EVENT_FROM_CASE)
-def remove_embargo() -> Scenario:
+@applied(MessageSemantics.TERMINATE_EMBARGO_ON_CASE)
+def terminate_embargo() -> Scenario:
     """The owner ends the embargo in force early: torn down and announced."""
     net = _net("remove")
     return _from_body(net, _remove_body(net, cause=OtherCause(), tag="early"))
 
 
-@refused(MessageSemantics.REMOVE_EMBARGO_EVENT_FROM_CASE)
+@refused(MessageSemantics.TERMINATE_EMBARGO_ON_CASE)
 def remove_embargo_before_its_end_time() -> Scenario:
     """An END_TIME_REACHED claimed before the end time: refused."""
     net = _net("remove-refused")

@@ -73,6 +73,7 @@ from vultron.core.models.case_content_offer import (
 from vultron.core.models.case_ledger import HashChainLedgerRecord
 from vultron.core.models.case_ledger_entry import CaseLedgerEntry
 from vultron.core.models.embargo_event import EmbargoEvent
+from vultron.core.models.embargo_termination import EmbargoTermination
 from vultron.core.models.ledger_position import LedgerPosition
 from vultron.core.models.note import VultronNote
 from vultron.core.models.report import VulnerabilityReport
@@ -107,6 +108,8 @@ def _domain_values() -> dict[type, Any]:
             context=_CASE_ID,
             end_time=FAR_FUTURE,  # far-future; relative so tree builds do not time-bomb
         ),
+        # How a received termination ends its embargo (ADR-0203).
+        EmbargoTermination: EmbargoTermination.other(),
         LedgerPosition: LedgerPosition(log_index=0, entry_hash="0" * 64),
         # The entry a replica refused, which a fault about it names (SYNC-16).
         CaseLedgerEntry: _to_persistable_entry(

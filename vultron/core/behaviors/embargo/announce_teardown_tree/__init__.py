@@ -26,17 +26,17 @@ except the proposer (``RelayEmbargoInviteToEachNode``, ``nodes/relay.py``); the
 addressee's store answers the Invite to the CASE_MANAGER and writes no state
 (EP-09-003).  The tree's docstring draws it.
 
-``remove_embargo_from_case_tree`` — handles receipt of a ``Remove(EmbargoEvent)``
+``terminate_embargo_on_case_tree`` — handles receipt of a termination ``Update(EmbargoEvent)``
 activity (protocol ET message).  Two role-gated arms behind the shared intake
 and guarded commit; each tears its own copy down only when the embargo is in
 force, and only the CASE_MANAGER announces (BT-17-008):
 
-    RemoveEmbargoFromCaseBT (Sequence)
+    TerminateEmbargoOnCaseBT (Sequence)
     ├─ ClockDecisionsIfCaseManager        # end time, overdue invites (CM-28-015)
     ├─ ValidateCaseExistsNode             # case must exist as VulnerabilityCase
     ├─ TerminationCauseIsAdmissibleNode   # THREAT_SIGNAL: the CASE_MANAGER's only
     ├─ TerminationIsTimelyNode            # no END_TIME_REACHED before the end time
-    └─ RemoveEmbargoFromCaseBTAct (ActTransaction)  # one act (ADR-0151)
+    └─ TerminateEmbargoOnCaseBTAct (ActTransaction)  # one act (ADR-0151)
        ├─ GuardedCommitCaseLedgerEntryBT     # record receipt before effects (CLP-10-006)
        ├─ TeardownOnReplica (Selector)       # participant replica: paused only
        │  ├─ SkipIfCaseManager
@@ -59,7 +59,7 @@ force, and only the CASE_MANAGER announces (BT-17-008):
                 ├─ BackfillAdmittedParticipantsNode  # backfill paused peers (CM-10-006)
                 └─ ReissueStubInvitesNode       # re-issue stale stub Invites (CM-11-016)
 
-At a replica the teardown is the CASE_MANAGER's ``Remove(EmbargoEvent)``,
+At a replica the teardown is the CASE_MANAGER's termination ``Update(EmbargoEvent)``,
 admitted by the sender guard only from the CASE_MANAGER (ADR-0115).  An active
 replica takes the teardown from the ledger (EmbargoTeardown slot) and writes
 nothing (RSH-08-003); the CM-31-009 ending notices are the CASE_MANAGER's, so
@@ -70,7 +70,7 @@ teardown through the one apply function (CM-31-010, ADR-0124) on the receive
 side, as the CASE_MANAGER's arm does.  The
 RSH-08-003 replica gate (#3814) gates that write on
 ``AwaitsEmbargoEndingNoticeNode``, so only the paused signatory tears down
-directly.  A ``Remove`` naming a revision that replica has not activated
+directly.  An ``Update`` naming a revision that replica has not activated
 means that revision replaced its embargo: the revision's ``Announce`` notice
 (CM-31-030) is late, or none was owed for a longer revision.  The replica
 activates the revision first and then tears it down, ending as the in-order
@@ -83,10 +83,10 @@ from vultron.core.behaviors.embargo.announce_teardown_tree.invite import (
     invite_to_embargo_on_case_tree,
 )
 from vultron.core.behaviors.embargo.announce_teardown_tree.teardown import (
-    remove_embargo_from_case_tree,
+    terminate_embargo_on_case_tree,
 )
 
 __all__ = [
     "invite_to_embargo_on_case_tree",
-    "remove_embargo_from_case_tree",
+    "terminate_embargo_on_case_tree",
 ]

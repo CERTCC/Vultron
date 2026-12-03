@@ -137,8 +137,8 @@ def terminate_embargo_bt(
     reason call-out chose the cause earlier in the same run (EMB-14-001); and
     the ``END_TIME_REACHED`` cause for the end-time paths, claimed at the
     act's instant (ADR-0176) and refused before the embargo's end time.  The
-    CASE_MANAGER's ``Remove`` carries the cause its ``TERMINATED`` entry
-    records as ``terminationCause`` (EMB-13-005).  A participant's ask
+    CASE_MANAGER's ``Update`` carries the termination its ``TERMINATED``
+    embargo records (EMB-13-005, ADR-0203).  A participant's ask
     carries any cause it may name (``participant_cause``): only the
     CASE_MANAGER may name a ``THREAT_SIGNAL`` cause, and it learns the
     signals from the case status update instead.
@@ -149,16 +149,16 @@ def terminate_embargo_bt(
        from the case; FAILURE if absent.
     2. ``ResolveCaseManagerNode`` — routing guard; FAILURE = no state change.
     3. As the CASE_MANAGER: ``CommitAndApplyEmbargoTerminationNode`` decides
-       the ``TERMINATE`` step, commits the ``Remove(EmbargoEvent)`` that
+       the ``TERMINATE`` step, commits the termination ``Update(EmbargoEvent)`` that
        carries it as the canonical entry the ``EmbargoTeardown`` slot copies,
        addressed to every other participant and never to the manager
        (EMB-19-001, CLP-10-001, #4112), and only then applies the step
        through the one apply function (ADR-0124), so a failed commit writes
        nothing; then the ``Add(CaseStatus)`` declaration, then a direct
-       ``Remove(EmbargoEvent)`` to each bound signatory the ledger no longer
+       termination ``Update(EmbargoEvent)`` to each bound signatory the ledger no longer
        reaches (CM-31-009), crediting *requested_by* when another actor
        asked for the end.
-    4. As any other participant: no EM write; the ``Remove`` is queued to the
+    4. As any other participant: no EM write; the ``Update`` is queued to the
        CASE_MANAGER as a request (PCR-08-001) and recorded as a pending
        assertion keyed by the ended embargo (EP-09-008, SYNC-11-002) — by
        the use case on the trigger path, by the ask subtree on the cascades.
@@ -252,7 +252,7 @@ def end_embargo_outliving_disclosure_bt(
     may end in (EMB-04-002).  The CASE_MANAGER records the ``REJECT`` step
     as decided and then, in the same act, terminates the embargo through
     the shared :func:`terminate_embargo_bt` (BT-19-002), with the threat
-    signals the case carries as the cause its ``Remove`` carries
+    signals the case carries as the cause its ``Update`` carries
     (EMB-13-005), so the revision ends ``REJECTED`` and the embargo
     ``TERMINATED`` as two entries a replica copies in order (MSM-07-032).
     Any other rejection runs *otherwise*.

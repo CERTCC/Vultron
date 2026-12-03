@@ -82,6 +82,7 @@ from vultron.core.behaviors.sender_entitlement import SenderEntitlementKind
 from vultron.core.models._helpers import _as_id
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_participant import CaseParticipant
+from vultron.core.models.embargo_termination import EmbargoTermination
 from vultron.core.models.events.actor import (
     AcceptOfferCaseParticipantReceivedEvent,
     OfferCaseParticipantReceivedEvent,
@@ -122,7 +123,7 @@ from vultron.core.use_cases.received.embargo import (
     InviteToEmbargoOnCaseReceivedUseCase,
     RejectEmbargoProposalOnCaseReceivedUseCase,
     RejectInviteToEmbargoOnCaseReceivedUseCase,
-    RemoveEmbargoEventFromCaseReceivedUseCase,
+    TerminateEmbargoOnCaseReceivedUseCase,
 )
 from vultron.core.use_cases.received.note import (
     RemoveNoteFromCaseReceivedUseCase,
@@ -142,10 +143,10 @@ from vultron.wire.as2.factories import (
     offer_case_ownership_transfer_activity,
     reject_case_ownership_transfer_activity,
     reject_case_participant_offer_activity,
-    remove_embargo_from_case_activity,
     rm_accept_invite_to_case_activity,
     rm_invite_to_case_activity,
     rm_reject_invite_to_case_activity,
+    terminate_embargo_activity,
 )
 from vultron.wire.as2.vocab.base.objects.activities.transitive import (
     as_Accept,
@@ -1522,9 +1523,10 @@ def test_embargo_remove_from_a_non_owner_is_refused(
         cm_store, owned_case, em_state=EM.ACTIVE, active=True
     )
     event = make_payload(
-        remove_embargo_from_case_activity(
+        terminate_embargo_activity(
             embargo,
-            origin=owned_case.id_,
+            EmbargoTermination.other(),
+            context=owned_case.id_,
             actor=_BYSTANDER_ID,
             to=[_CASE_MANAGER_ID],
             at=authored_at(),
@@ -1534,7 +1536,7 @@ def test_embargo_remove_from_a_non_owner_is_refused(
     )
 
     result = run_in_act(
-        RemoveEmbargoEventFromCaseReceivedUseCase(
+        TerminateEmbargoOnCaseReceivedUseCase(
             cm_store, event, **_embargo_ports(cm_store)
         )
     )
@@ -1564,9 +1566,9 @@ def test_embargo_remove_from_the_owner_is_applied(
         cm_store, owned_case, em_state=EM.ACTIVE, active=True
     )
     event = make_payload(
-        remove_embargo_from_case_activity(
+        terminate_embargo_activity(
             embargo,
-            origin=owned_case.id_,
+            EmbargoTermination.other(),
             context=owned_case.id_,
             actor=_OWNER_ID,
             to=[_CASE_MANAGER_ID],
@@ -1577,7 +1579,7 @@ def test_embargo_remove_from_the_owner_is_applied(
     )
 
     result = run_in_act(
-        RemoveEmbargoEventFromCaseReceivedUseCase(
+        TerminateEmbargoOnCaseReceivedUseCase(
             cm_store, event, **_embargo_ports(cm_store)
         )
     )
@@ -1629,9 +1631,9 @@ def test_embargo_remove_from_the_owner_with_trailing_slash_is_applied(
         cm_store, owned_case, em_state=EM.ACTIVE, active=True
     )
     event = make_payload(
-        remove_embargo_from_case_activity(
+        terminate_embargo_activity(
             embargo,
-            origin=owned_case.id_,
+            EmbargoTermination.other(),
             context=owned_case.id_,
             actor=f"{_OWNER_ID}/",
             to=[_CASE_MANAGER_ID],
@@ -1642,7 +1644,7 @@ def test_embargo_remove_from_the_owner_with_trailing_slash_is_applied(
     )
 
     result = run_in_act(
-        RemoveEmbargoEventFromCaseReceivedUseCase(
+        TerminateEmbargoOnCaseReceivedUseCase(
             cm_store, event, **_embargo_ports(cm_store)
         )
     )
@@ -1812,9 +1814,9 @@ def test_embargo_remove_from_a_closed_owner_is_refused(
     )
     _close_owner(cm_store, owned_case.id_)
     event = make_payload(
-        remove_embargo_from_case_activity(
+        terminate_embargo_activity(
             embargo,
-            origin=owned_case.id_,
+            EmbargoTermination.other(),
             context=owned_case.id_,
             actor=_OWNER_ID,
             to=[_CASE_MANAGER_ID],
@@ -1825,7 +1827,7 @@ def test_embargo_remove_from_a_closed_owner_is_refused(
     )
 
     result = run_in_act(
-        RemoveEmbargoEventFromCaseReceivedUseCase(
+        TerminateEmbargoOnCaseReceivedUseCase(
             cm_store, event, **_embargo_ports(cm_store)
         )
     )

@@ -53,6 +53,7 @@ from vultron.core.behaviors.embargo.nodes.teardown_guards import (
 )
 from vultron.core.models._helpers import now_utc
 from vultron.core.models.embargo_termination import (
+    EmbargoTermination,
     EndTimeReachedCause,
     OtherCause,
     TerminationCause,
@@ -73,7 +74,7 @@ from vultron.errors import (
 )
 from vultron.wire.as2.factories import (
     em_propose_embargo_activity,
-    remove_embargo_from_case_activity,
+    terminate_embargo_activity,
 )
 from vultron.wire.as2.vocab.objects.embargo_event import as_EmbargoEvent
 
@@ -346,7 +347,7 @@ def test_an_owner_activation_with_pxa_set_gets_the_notice():
 
 
 # ---------------------------------------------------------------------------
-# Invite(EmbargoEvent) and Remove(EmbargoEvent)
+# Invite(EmbargoEvent) and the termination Update(EmbargoEvent)
 # ---------------------------------------------------------------------------
 
 
@@ -359,13 +360,12 @@ def _owner_remove(
     """OWNER asks the CASE_MANAGER to end the embargo in force."""
     embargo = net.stores[MANAGER].read(net.initial_embargo_id)
     assert isinstance(embargo, as_EmbargoEvent)
-    activity = remove_embargo_from_case_activity(
+    activity = terminate_embargo_activity(
         embargo,
-        origin=net.case_id,
+        EmbargoTermination(cause=cause or OtherCause()),
         context=net.case_id,
         actor=OWNER,
         to=[MANAGER],
-        cause=cause,
         id_=f"{OWNER}/removes/{tag}",
         at=authored_at(),
     )

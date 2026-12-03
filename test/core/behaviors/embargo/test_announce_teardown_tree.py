@@ -13,7 +13,7 @@
 #  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 
-"""Integration tests for remove_embargo_from_case_tree.
+"""Integration tests for terminate_embargo_on_case_tree.
 
 Verifies that SendAnnounceEmbargoEventNode fires (and does not fire) in the
 correct branches of the TeardownIfActive Selector.
@@ -38,33 +38,53 @@ from vultron.adapters.driven.sync_activity_adapter import SyncActivityAdapter
 from vultron.adapters.driven.wire_render.as2 import As2WireRenderAdapter
 from vultron.core.behaviors.bridge import BTBridge
 from vultron.core.behaviors.embargo.announce_teardown_tree import (
-    remove_embargo_from_case_tree,
+    terminate_embargo_on_case_tree,
 )
 from vultron.core.models.activity import VultronActivity
 from vultron.core.models.base import CoreObject
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_participant import CaseParticipant
+from vultron.core.models.embargo_event import EmbargoEvent
+from vultron.core.models.embargo_termination import EmbargoTermination
 from vultron.core.models.events.embargo import (
-    RemoveEmbargoEventFromCaseReceivedEvent,
+    TerminateEmbargoOnCaseReceivedEvent,
 )
 from vultron.core.ports.sync_activity import SyncActivityPort
 from vultron.core.states.em import EM
+from vultron.core.states.embargo_register import EmbargoRegisterStatus
 from vultron.core.states.participant_embargo_consent import (
     EmbargoConsentState,
 )
-from vultron.core.use_cases.received.embargo.remove import (
-    RemoveEmbargoEventFromCaseReceivedUseCase,
+from vultron.core.use_cases.received.embargo.terminate import (
+    TerminateEmbargoOnCaseReceivedUseCase,
 )
 from vultron.wire.as2.vocab.objects.vulnerability_case import (  # noqa: F401
     as_VulnerabilityCase,
 )
 
 #: The declared rule the tree's sender guard is composed from (HP-01-008).
-_REMOVE_RULE = RemoveEmbargoEventFromCaseReceivedUseCase.sender_entitlement
+_REMOVE_RULE = TerminateEmbargoOnCaseReceivedUseCase.sender_entitlement
 
 # Kept for objects that reference the vendor; the trees below execute as the
 # CASE_MANAGER, which is who the ledger commit is gated on.
 ACTOR_ID = "https://example.org/actors/vendor"
+
+
+def _terminated(embargo: EmbargoEvent) -> EmbargoEvent:
+    """*embargo* as a termination ``Update`` carries it (ADR-0203)."""
+    return embargo.with_register_state(
+        EmbargoRegisterStatus.TERMINATED,
+        replaces=embargo.replaces,
+        termination=EmbargoTermination.other(),
+    )
+
+
+def _carried(case: VulnerabilityCase, embargo_id: str) -> EmbargoEvent:
+    """The registered embargo *embargo_id*, as the ``Update`` ending it
+    carries it: its terms as the register holds them (ADR-0199)."""
+    held = case.registered_embargo(embargo_id)
+    assert held is not None
+    return _terminated(held)
 
 
 def _make_factory(
@@ -75,15 +95,15 @@ def _make_factory(
     return factory
 
 
-def _make_remove_event(
+def _make_termination_event(
     case,
     embargo,
     activity_id: str,
     *,
     sender: str = CASE_MANAGER_ACTOR,
     receiver: str = CASE_MANAGER_ACTOR,
-) -> RemoveEmbargoEventFromCaseReceivedEvent:
-    """A Remove(EmbargoEvent) received event that carries its own activity.
+) -> TerminateEmbargoOnCaseReceivedEvent:
+    """A termination Update(EmbargoEvent) received event carrying its activity.
 
     Its sender is the tree's: the sender guard reads a CASE_MANAGER sender
     from the activity (HP-01-008), so the two must agree.
@@ -100,23 +120,22 @@ def _make_remove_event(
     surfaced as a bare ``Status.FAILURE``.
     """
     return with_evidence(
-        RemoveEmbargoEventFromCaseReceivedEvent(
+        TerminateEmbargoOnCaseReceivedEvent(
             ledger_position=TEST_SENDER_POSITION,
             activity_id=activity_id,
             actor_id=sender,
-            object_=make(CoreObject, id_=embargo.id_),
-            origin=make(CoreObject, id_=case.id_),
+            object_=_terminated(embargo),
+            context=make(CoreObject, id_=case.id_),
             receiving_actor_id=receiver,
             activity=make(
                 VultronActivity,
                 id_=activity_id,
-                type_="Remove",
+                type_="Update",
                 actor=sender,
                 # Addressed to the receiver, so the addressee door guard admits
                 # it (HP-01-005).
                 to=[receiver],
-                object_=embargo,
-                origin=case.id_,
+                object_=_terminated(embargo),
                 context=case.id_,
             ),
         )
@@ -124,7 +143,7 @@ def _make_remove_event(
 
 
 class TestRemoveEmbargoFromCaseTreeAnnounce:
-    """Verify Announce(EmbargoEvent) emission wiring in remove_embargo_from_case_tree."""
+    """Verify Announce(EmbargoEvent) emission wiring in terminate_embargo_on_case_tree."""
 
     @pytest.mark.spec("EMB-07-001")
     @pytest.mark.spec("EMB-13-001")
@@ -138,10 +157,12 @@ class TestRemoveEmbargoFromCaseTreeAnnounce:
         dl.create(embargo)
         factory = _make_factory()
 
-        tree = remove_embargo_from_case_tree(
+        tree = terminate_embargo_on_case_tree(
             sender_rule=_REMOVE_RULE,
             case_id=case.id_,
             embargo_id=embargo.id_,
+            termination=EmbargoTermination.other(),
+            embargo=_carried(case, embargo.id_),
             sender_actor_id=CASE_MANAGER_ACTOR,
             terminated_at=None,
         )
@@ -151,7 +172,7 @@ class TestRemoveEmbargoFromCaseTreeAnnounce:
             wire_render_port=As2WireRenderAdapter(),
             sync_port=SyncActivityAdapter(dl),
         )
-        activity = _make_remove_event(
+        activity = _make_termination_event(
             case, embargo, "https://example.org/activities/remove1"
         )
         result = run_tree(
@@ -183,10 +204,12 @@ class TestRemoveEmbargoFromCaseTreeAnnounce:
         case, _, dl = make_case_with_manager("atrt1c", em_state=EM.ACTIVE)
         embargo_id = cast(str, case.active_embargo_id)
         dl.create(make_case_and_embargo("atrt1c")[1])
-        tree = remove_embargo_from_case_tree(
+        tree = terminate_embargo_on_case_tree(
             sender_rule=_REMOVE_RULE,
             case_id=case.id_,
             embargo_id=embargo_id,
+            termination=EmbargoTermination.other(),
+            embargo=_carried(case, embargo_id),
             sender_actor_id=CASE_MANAGER_ACTOR,
             terminated_at=None,
         )
@@ -202,7 +225,7 @@ class TestRemoveEmbargoFromCaseTreeAnnounce:
             bridge,
             tree=tree,
             actor_id=CASE_MANAGER_ACTOR,
-            activity=_make_remove_event(
+            activity=_make_termination_event(
                 case, embargo, "https://example.org/activities/remove1c"
             ),
         )
@@ -229,10 +252,12 @@ class TestRemoveEmbargoFromCaseTreeAnnounce:
         assert case.proposed_embargo_ids == [embargo.id_]
         factory = _make_factory()
 
-        tree = remove_embargo_from_case_tree(
+        tree = terminate_embargo_on_case_tree(
             sender_rule=_REMOVE_RULE,
             case_id=case.id_,
             embargo_id=embargo.id_,
+            termination=EmbargoTermination.other(),
+            embargo=_carried(case, embargo.id_),
             sender_actor_id=CASE_MANAGER_ACTOR,
             terminated_at=None,
         )
@@ -245,7 +270,7 @@ class TestRemoveEmbargoFromCaseTreeAnnounce:
             # Announce alone.
             sync_port=MagicMock(spec=SyncActivityPort),
         )
-        activity = _make_remove_event(
+        activity = _make_termination_event(
             case, embargo, "https://example.org/activities/remove2"
         )
         result = run_tree(
@@ -267,10 +292,12 @@ class TestRemoveEmbargoFromCaseTreeAnnounce:
         _, embargo = make_case_and_embargo("atrt3")
         dl.create(embargo)
 
-        tree = remove_embargo_from_case_tree(
+        tree = terminate_embargo_on_case_tree(
             sender_rule=_REMOVE_RULE,
             case_id=case.id_,
             embargo_id=embargo.id_,
+            termination=EmbargoTermination.other(),
+            embargo=_carried(case, embargo.id_),
             sender_actor_id=CASE_MANAGER_ACTOR,
             terminated_at=None,
         )
@@ -279,7 +306,7 @@ class TestRemoveEmbargoFromCaseTreeAnnounce:
             wire_render_port=As2WireRenderAdapter(),
             sync_port=SyncActivityAdapter(dl),
         )  # no trigger_activity
-        activity = _make_remove_event(
+        activity = _make_termination_event(
             case, embargo, "https://example.org/activities/remove3"
         )
         result = run_tree(
@@ -294,7 +321,7 @@ class TestRemoveEmbargoFromCaseTreeAnnounce:
 class TestRemoveEmbargoAnnouncedOnlyByTheCaseManager:
     """Only the CASE_MANAGER announces the teardown (BT-17-008, #4323).
 
-    The same ``Remove(EmbargoEvent)`` runs in two isolated stores, the
+    The same termination ``Update(EmbargoEvent)`` runs in two isolated stores, the
     CASE_MANAGER's and a participant replica's, each as its own actor
     (TB-06-007).
     """
@@ -315,15 +342,17 @@ class TestRemoveEmbargoAnnouncedOnlyByTheCaseManager:
                 wire_render_port=As2WireRenderAdapter(),
                 sync_port=SyncActivityAdapter(dl),
             ),
-            tree=remove_embargo_from_case_tree(
+            tree=terminate_embargo_on_case_tree(
                 sender_rule=_REMOVE_RULE,
                 case_id=case.id_,
                 embargo_id=embargo.id_,
+                termination=EmbargoTermination.other(),
+                embargo=_carried(case, embargo.id_),
                 sender_actor_id=CASE_MANAGER_ACTOR,
                 terminated_at=None,
             ),
             actor_id=executing_actor,
-            activity=_make_remove_event(
+            activity=_make_termination_event(
                 case,
                 embargo,
                 "https://example.org/activities/remove6",
@@ -344,7 +373,7 @@ class TestRemoveEmbargoAnnouncedOnlyByTheCaseManager:
 
         Its stream is not paused, so ``AwaitsEmbargoEndingNoticeNode`` refuses
         and the participant-replica arm writes nothing: EM stays ``ACTIVE``
-        until the ``remove_embargo_event_from_case`` ledger entry arrives.
+        until the ``terminate_embargo_on_case`` ledger entry arrives.
         Only the CASE_MANAGER tears down and announces here (RSH-08-003).
         """
         manager_case, _, manager_dl = make_case_with_manager("atrt6")
@@ -399,10 +428,12 @@ class TestRemoveEmbargoTeardownFailuresSurface:
         dl.create(embargo)
         factory = _make_factory()
 
-        tree = remove_embargo_from_case_tree(
+        tree = terminate_embargo_on_case_tree(
             sender_rule=_REMOVE_RULE,
             case_id=case.id_,
             embargo_id=embargo.id_,
+            termination=EmbargoTermination.other(),
+            embargo=_carried(case, embargo.id_),
             sender_actor_id=CASE_MANAGER_ACTOR,
             terminated_at=None,
         )
@@ -412,7 +443,7 @@ class TestRemoveEmbargoTeardownFailuresSurface:
             wire_render_port=As2WireRenderAdapter(),
             sync_port=SyncActivityAdapter(dl),
         )
-        activity = _make_remove_event(
+        activity = _make_termination_event(
             case, embargo, "https://example.org/activities/remove4"
         )
         result = run_tree(
@@ -433,10 +464,12 @@ class TestRemoveEmbargoTeardownFailuresSurface:
         dl.create(embargo)
         factory = _make_factory()
 
-        tree = remove_embargo_from_case_tree(
+        tree = terminate_embargo_on_case_tree(
             sender_rule=_REMOVE_RULE,
             case_id=case.id_,
             embargo_id=embargo.id_,
+            termination=EmbargoTermination.other(),
+            embargo=_carried(case, embargo.id_),
             sender_actor_id=CASE_MANAGER_ACTOR,
             terminated_at=None,
         )
@@ -446,7 +479,7 @@ class TestRemoveEmbargoTeardownFailuresSurface:
             wire_render_port=As2WireRenderAdapter(),
             sync_port=SyncActivityAdapter(dl),
         )
-        activity = _make_remove_event(
+        activity = _make_termination_event(
             case, embargo, "https://example.org/activities/remove5"
         )
         result = run_tree(

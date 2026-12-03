@@ -108,9 +108,13 @@ class OwnerUpdateKeepsEmbargoTermsNode(DataLayerConditionWithPorts):
     ``Update`` carries differs from the register's copy of it in anything
     else: a start or end time, a name, a ``replaces``.  The factory's
     refusal notice carries the reason (CLP-05-001).  Read-only and ahead of
-    the commit, so a refused ``Update`` commits nothing (CLP-10-009).  It
-    runs after :class:`IsOpenEmbargoProposalNode`, which finds the proposal
-    on the register.
+    the commit, so a refused ``Update`` commits nothing (CLP-10-009).  In
+    the owner's decision trees it runs after
+    :class:`IsOpenEmbargoProposalNode`, which finds the proposal on the
+    register, and an embargo not on it is refused.  With *admit_unheld*,
+    as the termination tree builds it, an embargo the register does not
+    hold has no terms to change, so it passes: a paused replica can be
+    told of a revision's end before it holds the revision (CM-31-042).
 
     The case is read from ``/case_id`` and the carried embargo from
     ``/embargo`` (BTND-01-008).
@@ -121,8 +125,11 @@ class OwnerUpdateKeepsEmbargoTermsNode(DataLayerConditionWithPorts):
         **act_key_ports(CASE_ID, EMBARGO),
     }
 
-    def __init__(self, name: str | None = None) -> None:
+    def __init__(
+        self, name: str | None = None, *, admit_unheld: bool = False
+    ) -> None:
         super().__init__(name=name or self.__class__.__name__)
+        self._admit_unheld = admit_unheld
 
     @classmethod
     def _domain_port_remappings(cls) -> dict[str, str]:
@@ -141,6 +148,12 @@ class OwnerUpdateKeepsEmbargoTermsNode(DataLayerConditionWithPorts):
             return failure  # Regime 1 (ADR-0087)
         embargo_id = self._received.id_
         held = case.registered_embargo(embargo_id)
+        if held is None and self._admit_unheld:
+            self.feedback_message = (
+                f"embargo '{embargo_id}' is not on the register of case"
+                f" '{self.case_id}': no term to change"
+            )
+            return Status.SUCCESS
         if held is None:
             self.feedback_message = (
                 f"embargo '{embargo_id}' is not on the register of case"
