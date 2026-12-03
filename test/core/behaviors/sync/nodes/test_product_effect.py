@@ -21,6 +21,7 @@ CM-36-007, CLP-07-021).  The replica lists or replaces it as the entry
 states (CM-23-016).
 """
 
+import logging
 from typing import Any
 
 import pytest
@@ -128,13 +129,19 @@ def test_the_product_is_listed_on_the_vendor_record(datalayer, bridge, vendor):
 
 
 @pytest.mark.spec("CLP-07-021")
-def test_a_replayed_add_lists_the_product_once(datalayer, bridge, vendor):
+def test_a_replayed_add_lists_the_product_once(
+    datalayer, bridge, vendor, caplog
+):
+    """A replay is an idempotent no-op, so it warns of nothing."""
     _run(bridge, ApplyProductFromLedgerNode, _add(vendor))
 
-    result = _run(bridge, ApplyProductFromLedgerNode, _add(vendor))
+    with caplog.at_level(logging.DEBUG):
+        result = _run(bridge, ApplyProductFromLedgerNode, _add(vendor))
 
     assert result.status == Status.SUCCESS, result.feedback_message
     assert [p.id_ for p in _products(datalayer, vendor)] == [PRODUCT_ID]
+    assert "idempotent no-op" in caplog.text
+    assert not [r for r in caplog.records if r.levelno >= logging.WARNING]
 
 
 def test_an_add_targeting_no_held_record_writes_nothing(

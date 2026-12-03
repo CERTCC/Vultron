@@ -73,6 +73,11 @@ What the later work needs from them:
   `OFFER_CHECKS` (`vultron/core/services/content_offer_admission.py`), and its
   merge is an `UpdatePolicy` (`vultron/core/services/record_update.py`), so the
   offer tree and the list merge stay one copy (CS-22-001).
+- **A held combined product never reaches itself through its parts.** The
+  model refuses a path naming its own id, and admission declines an update that
+  would name it through another combination, so a projection may expand parts
+  without a visited set. A trigger asks `combination_refusal` for the same rules
+  as admission, never a copy of them (CM-36-004, RSH-09).
 - **An `Update(Product)` restates the name.** CSAF requires a full product name's
   `name`, so the product class does too; an update carries the held name when it
   changes none, and an equal name changes nothing (CM-36-007).

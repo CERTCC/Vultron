@@ -145,6 +145,20 @@ def test_a_combined_product_needs_a_step_after_its_beginning():
         )
 
 
+@pytest.mark.spec("CM-36-004")
+@pytest.mark.parametrize("names_itself", ["beginning", "step"])
+def test_a_combined_product_never_names_itself(names_itself):
+    own_id = "https://vendor.example/products/widget-on-os"
+    with pytest.raises(ValidationError, match="never itself"):
+        combined_product(
+            beginning=own_id if names_itself == "beginning" else PRODUCT_ID,
+            next_product=own_id
+            if names_itself == "step"
+            else OTHER_PRODUCT_ID,
+            product_id=own_id,
+        )
+
+
 def test_a_combined_product_has_no_branch_path():
     with pytest.raises(ValidationError, match="branch path"):
         combined_product().model_validate(

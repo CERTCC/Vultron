@@ -114,6 +114,31 @@ def combination_holder_id(
     return None if holder is None else holder.id_
 
 
+def combines_itself(
+    dl: CasePersistence, case: VulnerabilityCase, product: Product
+) -> bool:
+    """Whether *product*'s parts lead back to *product* (CM-36-004).
+
+    A combined product names other products, so following its parts, and
+    the parts of each held combined product among them, never reaches it
+    again.  *product* stands in for the held copy of its own id, so a
+    revision is judged as it would be held.
+    """
+    held = {p.id_: p for _record, p in _held(dl, case)}
+    held[product.id_] = product
+    seen: set[str] = set()
+    pending = product.part_ids()
+    while pending:
+        part = pending.pop()
+        if part == product.id_:
+            return True
+        if part in seen or part not in held:
+            continue
+        seen.add(part)
+        pending.extend(held[part].part_ids())
+    return False
+
+
 def attach_product(
     dl: CasePersistence,
     case: VulnerabilityCase,
@@ -154,6 +179,7 @@ def replace_held_product(
 __all__ = [
     "attach_product",
     "combination_holder_id",
+    "combines_itself",
     "held_product",
     "participant_record",
     "product_holder",

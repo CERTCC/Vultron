@@ -244,3 +244,49 @@ def test_the_offer_trigger_refuses_a_combination_it_would_see_declined(
             ),
         )
     assert answers(dl) == []
+
+
+def _hold_combination(dl: SqliteDataLayer) -> None:
+    hold_product(dl, VENDOR_RECORD, product())
+    hold_product(
+        dl,
+        OS_VENDOR_RECORD,
+        product(OTHER_PRODUCT_ID, name="OS 11", branches=[]),
+    )
+    hold_product(dl, VENDOR_RECORD, combined_product())
+
+
+@pytest.mark.parametrize(
+    ("next_product", "match"),
+    [
+        ("https://other.example/products/unheld", "does not hold"),
+        ("https://vendor.example/products/widget-on-os", "valid CSAF"),
+    ],
+    ids=["unheld-part", "names-itself"],
+)
+def test_the_update_trigger_refuses_a_revision_it_would_see_declined(
+    next_product: str, match: str
+):
+    """The update is judged as the held product it would make (RSH-09)."""
+    dl = product_store(OFFERER_ID)
+    _hold_combination(dl)
+
+    with pytest.raises(VultronValidationError, match=match):
+        _trigger(
+            dl,
+            SvcOfferProductUpdateUseCase,
+            OfferProductUpdateTriggerRequest(
+                actor_id=OFFERER_ID,
+                case_id=CASE_ID,
+                product_id=combined_product().id_,
+                subpaths=[
+                    SubpathT.model_validate(
+                        {
+                            "category": "installed_with",
+                            "next_product_reference": next_product,
+                        }
+                    )
+                ],
+            ),
+        )
+    assert answers(dl) == []

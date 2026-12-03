@@ -36,11 +36,12 @@ from vultron.core.models.case_content_offer import PRODUCT_UPDATE_OFFER
 from vultron.core.models.product import Product
 from vultron.core.ports.case_persistence import CasePersistence
 from vultron.core.services.case_products import (
-    combination_holder_id,
     held_product,
-    unheld_parts,
+    product_holder,
     vendor_record,
 )
+from vultron.core.services.content_offer_admission import combination_refusal
+from vultron.core.services.product_update import revised_product
 from vultron.core.use_cases.triggers.case.content_offer import (
     _SvcOfferCaseContentBase,
 )
@@ -88,29 +89,22 @@ def _require_combinable(
     dl: CasePersistence,
     case: VulnerabilityCase,
     product: Product,
-    participant_id: str,
+    holder_id: str,
 ) -> None:
     """Refuse a combined product the CASE_MANAGER would decline (CM-36-006).
 
-    Its parts must be products the case holds, and it belongs on its
-    beginning product's vendor's record (CM-36-004, RSH-09).
+    *product*, held on the record *holder_id*, meets the same rules of a
+    combined product's path the CASE_MANAGER's admission checks ask
+    (:func:`combination_refusal`, CM-36-004, RSH-09).
 
     Raises:
-        VultronValidationError: The product names an unheld part or is
-            offered for another record.
+        VultronValidationError: The product breaks one of them.
     """
-    if not product.is_combined:
-        return
-    unheld = unheld_parts(dl, case, product)
-    if unheld:
+    reason = combination_refusal(dl, case, product, holder_id)
+    if reason is not None:
         raise VultronValidationError(
-            f"the combined product names products case '{case.id_}' does not"
-            f" hold: {unheld} (CM-36-006)"
-        )
-    if combination_holder_id(dl, case, product) != participant_id:
-        raise VultronValidationError(
-            "a combined product belongs on the record of its beginning"
-            f" product's vendor, not '{participant_id}' (CM-36-004)"
+            f"the CASE_MANAGER of case '{case.id_}' would decline product"
+            f" '{product.id_}': {reason}"
         )
 
 
@@ -166,16 +160,19 @@ class SvcOfferProductUpdateUseCase(_SvcOfferCaseContentBase):
     none, and an equal name changes nothing) and only the other fields the
     request supplies, so an admitted update changes those alone
     (CM-36-007).  Its ``published`` and ``updated`` come from this actor's
-    replica (AKM-02-006).  A product the replica's case does not hold is
-    refused before anything is built (CM-36-006, RSH-09).
+    replica (AKM-02-006).  A product the replica's case does not hold, and
+    an update that would leave it an invalid product or a combination the
+    CASE_MANAGER would decline, are refused before anything is sent
+    (CM-36-003, CM-36-004, CM-36-006, RSH-09).
     """
 
     _LABEL = PRODUCT_UPDATE_OFFER.label
 
     def _build_record(self, case: VulnerabilityCase) -> Product:
         request = cast(OfferProductUpdateTriggerRequest, self._request)
+        holder = product_holder(self._dl, case, request.product_id)
         held = held_product(self._dl, case, request.product_id)
-        if held is None:
+        if holder is None or held is None:
             raise VultronValidationError(
                 f"case '{self._case_id}' holds no product"
                 f" '{request.product_id}' to update (CM-36-006)"
@@ -190,13 +187,22 @@ class SvcOfferProductUpdateUseCase(_SvcOfferCaseContentBase):
                 "beginning_product_reference", held.beginning_product_reference
             )
             content.setdefault("subpaths", held.subpaths)
-        return _product(
+        update = _product(
             id_=held.id_,
             published=held.published,
             updated=held.updated,
             name=request.name or held.name,
             **content,
         )
+        try:
+            revised = revised_product(held, update)
+        except ValueError as exc:
+            raise VultronValidationError(
+                f"product '{held.id_}' with this update would not be a valid"
+                f" CSAF full product name: {exc} (CM-36-003, CM-36-004)"
+            ) from exc
+        _require_combinable(self._dl, case, revised, holder.id_)
+        return update
 
     def _build_offer(self, case_manager_id: str) -> tuple[str, str]:
         return self._factory.offer_product_update(

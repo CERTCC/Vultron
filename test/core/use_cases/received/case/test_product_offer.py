@@ -201,6 +201,23 @@ def test_a_product_offer_from_a_stranger_is_refused_unanswered():
     assert answers(dl) == []
 
 
+@pytest.mark.spec("CM-34-004")
+def test_the_offerers_second_offer_of_its_admitted_product_is_skipped():
+    """It was answered the first time, so this one records nothing."""
+    dl = product_store()
+    first = _add_offer(product())
+    _deliver(dl, first)
+    decide(dl, first.id_, admit=True)
+    recorded = semantic_types(dl)
+
+    result = _deliver(
+        dl, _add_offer(product(), offer_id=f"{CASE_ID}/offers/again")
+    )
+
+    assert result.disposition is HandlerDisposition.SKIPPED
+    assert semantic_types(dl) == recorded
+
+
 def test_another_senders_offer_of_a_held_product_is_declined():
     dl = product_store()
     hold_product(dl, VENDOR_RECORD, product())
@@ -432,3 +449,65 @@ def test_an_update_moving_a_combinations_beginning_vendor_is_declined():
 
     assert semantic_types(dl) == [_UPDATE, "reject_product_update_offer"]
     assert "beginning product" in answers(dl)[0]["summary"]
+
+
+@pytest.mark.spec("CM-36-006")
+def test_an_update_naming_an_unheld_product_is_declined():
+    dl = product_store()
+    _hold_combined(dl)
+
+    _deliver(
+        dl,
+        _update_offer(
+            _combined_update(
+                beginning_product_reference=PRODUCT_ID,
+                subpaths=[
+                    {
+                        "category": "installed_on",
+                        "next_product_reference": (
+                            "https://other.example/products/unheld"
+                        ),
+                    }
+                ],
+            )
+        ),
+    )
+
+    assert semantic_types(dl) == [_UPDATE, "reject_product_update_offer"]
+    assert "does not hold" in answers(dl)[0]["summary"]
+    combined = _record(dl, VENDOR_RECORD).products[-1]
+    assert combined.part_ids() == [PRODUCT_ID, OTHER_PRODUCT_ID]
+
+
+@pytest.mark.spec("CM-36-004")
+def test_an_update_combining_a_product_through_its_own_combination_is_declined():
+    """A second combination on the widget's vendor names the first, so a
+    first that names the second would name itself through it; a product
+    naming itself directly is no valid product at all."""
+    dl = product_store()
+    _hold_combined(dl)
+    second = combined_product(
+        next_product=_COMBINED_ID,
+        product_id="https://vendor.example/products/widget-on-widget-on-os",
+    )
+    hold_product(dl, VENDOR_RECORD, second)
+
+    _deliver(
+        dl,
+        _update_offer(
+            _combined_update(
+                beginning_product_reference=PRODUCT_ID,
+                subpaths=[
+                    {
+                        "category": "installed_with",
+                        "next_product_reference": second.id_,
+                    }
+                ],
+            )
+        ),
+    )
+
+    assert semantic_types(dl) == [_UPDATE, "reject_product_update_offer"]
+    assert "never itself" in answers(dl)[0]["summary"]
+    combined = _record(dl, VENDOR_RECORD).products[1]
+    assert combined.part_ids() == [PRODUCT_ID, OTHER_PRODUCT_ID]

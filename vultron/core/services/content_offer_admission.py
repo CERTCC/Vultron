@@ -47,6 +47,7 @@ from vultron.core.services.case_content_offer import (
 )
 from vultron.core.services.case_products import (
     combination_holder_id,
+    combines_itself,
     held_product,
     product_holder,
     unheld_parts,
@@ -190,28 +191,6 @@ def _product_is_held(
     return held_product(dl, case, offer.record_id) is not None
 
 
-def _names_an_unheld_part(
-    dl: CasePersistence,
-    case: VulnerabilityCase,
-    offer: RecordedContentOffer,
-    record: OfferedContent,
-) -> bool:
-    return bool(unheld_parts(dl, case, cast(Product, record)))
-
-
-def _off_its_beginning_vendor(
-    dl: CasePersistence,
-    case: VulnerabilityCase,
-    offer: RecordedContentOffer,
-    record: OfferedContent,
-) -> bool:
-    product = cast(Product, record)
-    return (
-        product.is_combined
-        and combination_holder_id(dl, case, product) != offer.target_id
-    )
-
-
 def _revision(
     dl: CasePersistence,
     case: VulnerabilityCase,
@@ -244,28 +223,132 @@ def _revision_is_invalid(
     )
 
 
-def _revision_names_an_unheld_part(
-    dl: CasePersistence,
-    case: VulnerabilityCase,
-    offer: RecordedContentOffer,
-    record: OfferedContent,
-) -> bool:
-    revised = _revision(dl, case, offer, record)
-    return revised is not None and bool(unheld_parts(dl, case, revised))
+#: Whether a combined product, held on a record, breaks a rule of its path:
+#: the case, the product and the id of the record that holds it or would.
+type CombinationRefusal = Callable[
+    [CasePersistence, VulnerabilityCase, Product, str | None], bool
+]
 
 
-def _revision_moves_its_beginning_vendor(
+def _names_an_unheld_part(
     dl: CasePersistence,
     case: VulnerabilityCase,
-    offer: RecordedContentOffer,
-    record: OfferedContent,
+    product: Product,
+    holder_id: str | None,
 ) -> bool:
-    revised = _revision(dl, case, offer, record)
-    if revised is None or not revised.is_combined:
-        return False
-    holder = product_holder(dl, case, offer.record_id)
-    return holder is None or combination_holder_id(dl, case, revised) != (
-        holder.id_
+    return bool(unheld_parts(dl, case, product))
+
+
+def _off_its_beginning_vendor(
+    dl: CasePersistence,
+    case: VulnerabilityCase,
+    product: Product,
+    holder_id: str | None,
+) -> bool:
+    return (
+        product.is_combined
+        and combination_holder_id(dl, case, product) != holder_id
+    )
+
+
+def _combines_itself(
+    dl: CasePersistence,
+    case: VulnerabilityCase,
+    product: Product,
+    holder_id: str | None,
+) -> bool:
+    return combines_itself(dl, case, product)
+
+
+#: The rules of a combined product's path, in order: a name for the tree's
+#: node, the ``Reject``'s reason, and the test (CM-36-004, CM-36-006).
+_COMBINATION_CHECKS: tuple[tuple[str, str, CombinationRefusal], ...] = (
+    (
+        "NamesAnUnheldPart",
+        "this combined product names a product the case does not hold"
+        " (CM-36-006)",
+        _names_an_unheld_part,
+    ),
+    (
+        "OffItsBeginningVendor",
+        "a combined product belongs on the record of its beginning"
+        " product's vendor (CM-36-004)",
+        _off_its_beginning_vendor,
+    ),
+    (
+        "CombinesItself",
+        "a combined product names other products, never itself, directly or"
+        " through the products it names (CM-36-004)",
+        _combines_itself,
+    ),
+)
+
+
+def combination_refusal(
+    dl: CasePersistence,
+    case: VulnerabilityCase,
+    product: Product,
+    holder_id: str | None,
+) -> str | None:
+    """Why the CASE_MANAGER would decline *product* on *holder_id*, if it would.
+
+    The reason of the first rule of a combined product's path that *product*,
+    held on the record *holder_id*, breaks (CM-36-004, CM-36-006); ``None``
+    when it breaks none, as a product that is not combined never does.  The
+    admission checks and a trigger's early refusal (RSH-09) both ask it.
+    """
+    return next(
+        (
+            reason
+            for _name, reason, refuses in _COMBINATION_CHECKS
+            if refuses(dl, case, product, holder_id)
+        ),
+        None,
+    )
+
+
+def _offered_combination(refuses: CombinationRefusal) -> OfferRefusal:
+    """*refuses*, asked of an offered new product on the record it targets."""
+
+    def check(
+        dl: CasePersistence,
+        case: VulnerabilityCase,
+        offer: RecordedContentOffer,
+        record: OfferedContent,
+    ) -> bool:
+        return refuses(dl, case, cast(Product, record), offer.target_id)
+
+    return check
+
+
+def _revised_combination(refuses: CombinationRefusal) -> OfferRefusal:
+    """*refuses*, asked of a held product as an offered update revises it.
+
+    Refuses nothing when the revision is invalid or the product is not
+    held: the update's earlier checks decline those offers.
+    """
+
+    def check(
+        dl: CasePersistence,
+        case: VulnerabilityCase,
+        offer: RecordedContentOffer,
+        record: OfferedContent,
+    ) -> bool:
+        revised = _revision(dl, case, offer, record)
+        holder = product_holder(dl, case, offer.record_id)
+        if revised is None or holder is None:
+            return False
+        return refuses(dl, case, revised, holder.id_)
+
+    return check
+
+
+def _combination_checks(
+    side: Callable[[CombinationRefusal], OfferRefusal],
+) -> tuple[OfferCheck, ...]:
+    return tuple(
+        OfferCheck(name=name, reason=reason, refuses=side(refuses))
+        for name, reason, refuses in _COMBINATION_CHECKS
     )
 
 
@@ -276,14 +359,6 @@ def _already_listed_check(kind: CaseContentOfferKind) -> OfferCheck:
         refuses=_already_listed,
     )
 
-
-_NAMES_AN_UNHELD_PART = (
-    "this combined product names a product the case does not hold (CM-36-006)"
-)
-_OFF_ITS_BEGINNING_VENDOR = (
-    "a combined product belongs on the record of its beginning product's"
-    " vendor (CM-36-004)"
-)
 
 #: Each kind's checks, in order, keyed by its offer's semantic type: the
 #: first that refuses an offer declines it (CM-34-004).
@@ -325,16 +400,7 @@ OFFER_CHECKS: dict[str, tuple[OfferCheck, ...]] = {
             reason="the case already holds this product (CM-34-004)",
             refuses=_product_is_held,
         ),
-        OfferCheck(
-            name="NamesAnUnheldPart",
-            reason=_NAMES_AN_UNHELD_PART,
-            refuses=_names_an_unheld_part,
-        ),
-        OfferCheck(
-            name="OffItsBeginningVendor",
-            reason=_OFF_ITS_BEGINNING_VENDOR,
-            refuses=_off_its_beginning_vendor,
-        ),
+        *_combination_checks(_offered_combination),
     ),
     PRODUCT_UPDATE_OFFER.offer.value: (
         OfferCheck(
@@ -358,16 +424,7 @@ OFFER_CHECKS: dict[str, tuple[OfferCheck, ...]] = {
             ),
             refuses=_revision_is_invalid,
         ),
-        OfferCheck(
-            name="NamesAnUnheldPart",
-            reason=_NAMES_AN_UNHELD_PART,
-            refuses=_revision_names_an_unheld_part,
-        ),
-        OfferCheck(
-            name="OffItsBeginningVendor",
-            reason=_OFF_ITS_BEGINNING_VENDOR,
-            refuses=_revision_moves_its_beginning_vendor,
-        ),
+        *_combination_checks(_revised_combination),
     ),
 }
 
@@ -425,8 +482,10 @@ def require_admissible(
 
 __all__ = [
     "OFFER_CHECKS",
+    "CombinationRefusal",
     "OfferCheck",
     "OfferRefusal",
+    "combination_refusal",
     "held_updated_record",
     "offer_refusal",
     "require_admissible",

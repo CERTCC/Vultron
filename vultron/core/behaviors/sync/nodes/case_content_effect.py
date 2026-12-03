@@ -47,6 +47,7 @@ from vultron.core.services.case_content import (
 )
 from vultron.core.services.case_products import (
     attach_product,
+    product_holder,
     replace_held_product,
 )
 
@@ -266,13 +267,23 @@ class ApplyProductFromLedgerNode(_ApplyCaseContentFromLedgerNode):
         """List *record* on the participant record the entry targets."""
         assert self.datalayer is not None
         participant_id = _as_id(snapshot.get("target"))
+        holder = product_holder(self.datalayer, case, record.id_)
+        if holder is not None and holder.id_ == participant_id:
+            self.logger.debug(
+                "%s: product '%s' already on participant record '%s' of"
+                " case '%s' — idempotent no-op",
+                self.name,
+                record.id_,
+                participant_id,
+                case.id_,
+            )
+            return
         if not participant_id or not attach_product(
             self.datalayer, case, participant_id, cast(Product, record)
         ):
             self.logger.warning(
-                "%s: product '%s' not listed on '%s' in case '%s' — held"
-                " already, or this replica holds no VENDOR record of that"
-                " id (non-fatal)",
+                "%s: product '%s' not listed on '%s' in case '%s' — this"
+                " replica holds no VENDOR record of that id (non-fatal)",
                 self.name,
                 record.id_,
                 participant_id,

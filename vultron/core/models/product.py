@@ -160,6 +160,10 @@ class Product(CoreObject):
             raise ValueError(
                 "a combined product has no branch path of its own"
             )
+        if self.id_ in self.part_ids():
+            raise ValueError(
+                "a combined product names other products, never itself"
+            )
         return self
 
     @property
