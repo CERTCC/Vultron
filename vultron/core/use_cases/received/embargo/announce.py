@@ -122,15 +122,10 @@ class AnnounceEmbargoTerminationReceivedUseCase(
 
     def execute(self) -> HandlerResult:
         request = self._request
-        act = request.announced_act
+        # The embargo, its id, the termination as the entry records it and
+        # the Update's time are seeded from the event (BT-25-007).
         tree = announce_embargo_termination_received_tree(
             case_id=request.case_id,
-            embargo_id=request.embargo_id,
-            embargo=request.embargo,
-            # Stored as a replica copying the entry stores it, so a later
-            # replay of the entry changes nothing (EMB-13-016, CM-31-033).
-            termination=request.stated_termination.ledgered(act.id_),
-            terminated_at=request.terminated_at,
             sender_id=request.actor_id,
             sender_rule=self.sender_entitlement,
         )

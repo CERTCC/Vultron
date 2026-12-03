@@ -23,7 +23,10 @@ from test.core.behaviors.embargo.nodes.conftest import (
 )
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.core.behaviors.act_key_scope import with_act_keys
-from vultron.core.behaviors.act_keys import CASE_ID as CASE_KEY
+from vultron.core.behaviors.act_keys import (
+    CASE_ID as CASE_KEY,
+    EMBARGO_ID as EMBARGO_KEY,
+)
 from vultron.core.behaviors.embargo.nodes.conditions import (
     HasActiveEmbargoNode,
     IsActiveEmbargoNode,
@@ -73,6 +76,13 @@ class TestValidateCaseExistsNode:
         assert node.status == py_trees.common.Status.FAILURE
 
 
+def _seeded(
+    node: py_trees.behaviour.Behaviour, case_id: str, embargo_id: str
+) -> py_trees.behaviour.Behaviour:
+    """*node* with ``/case_id`` and ``/embargo_id`` seeded (BTND-01-008)."""
+    return with_act_keys(node, {CASE_KEY: case_id, EMBARGO_KEY: embargo_id})
+
+
 class TestIsActiveEmbargoNode:
     """Tests for IsActiveEmbargoNode."""
 
@@ -86,8 +96,10 @@ class TestIsActiveEmbargoNode:
         dl.create(case)
 
         setup_blackboard(dl)
-        node = IsActiveEmbargoNode(case_id=case.id_, embargo_id=embargo.id_)
-        bt = py_trees.trees.BehaviourTree(root=node)
+        node = IsActiveEmbargoNode()
+        bt = py_trees.trees.BehaviourTree(
+            root=_seeded(node, case.id_, embargo.id_)
+        )
         bt.setup()
         bt.tick()
 
@@ -103,11 +115,10 @@ class TestIsActiveEmbargoNode:
         dl.create(case)
 
         setup_blackboard(dl)
-        node = IsActiveEmbargoNode(
-            case_id=case.id_,
-            embargo_id=embargo.id_,
+        node = IsActiveEmbargoNode()
+        bt = py_trees.trees.BehaviourTree(
+            root=_seeded(node, case.id_, embargo.id_)
         )
-        bt = py_trees.trees.BehaviourTree(root=node)
         bt.setup()
         bt.tick()
 
@@ -121,13 +132,14 @@ class TestIsActiveEmbargoNode:
         )
         setup_blackboard(dl)
 
-        node = IsActiveEmbargoNode(
-            case_id="https://example.org/cases/nonexistent",
-            embargo_id=(
-                "https://example.org/cases/nonexistent/embargo_events/e1"
-            ),
+        node = IsActiveEmbargoNode()
+        bt = py_trees.trees.BehaviourTree(
+            root=_seeded(
+                node,
+                "https://example.org/cases/nonexistent",
+                "https://example.org/cases/nonexistent/embargo_events/e1",
+            )
         )
-        bt = py_trees.trees.BehaviourTree(root=node)
         bt.setup()
         bt.tick()
 

@@ -39,6 +39,7 @@ from vultron.core.behaviors.act_keys import (
     SENDER_ID,
     TERMINATED_AT,
     TERMINATION,
+    ActKey,
 )
 from vultron.core.behaviors.case.nodes.received_path import ReceivedPath
 from vultron.core.behaviors.case.receive_activity_tree import (
@@ -73,10 +74,10 @@ logger = logging.getLogger(__name__)
 
 def teardown_if_active(
     case_id: str,
-    embargo_id: str,
-    termination: EmbargoTermination,
-    terminated_at: datetime | None,
     *after_teardown: py_trees.behaviour.Behaviour,
+    embargo_id: str | None = None,
+    termination: EmbargoTermination | None = None,
+    terminated_at: datetime | None = None,
     prefix: str = "",
     before_teardown: tuple[py_trees.behaviour.Behaviour, ...] = (),
     records_the_entry: bool = False,
@@ -93,8 +94,13 @@ def teardown_if_active(
     reading the write destroys — the capture of the embargo in force that
     the end's ``Announce`` compares with (``CaptureActiveEmbargoNode``).
     *records_the_entry* is the CASE_MANAGER's arm, which admits the received
-    ``Update`` as the ledger entry (``ClearActiveEmbargoNode``).  Shared with
-    the paused replica's arm of the received ``Announce(<the Update>)``.
+    ``Update`` as the ledger entry (``ClearActiveEmbargoNode``).
+
+    The nodes read ``/embargo_id``, ``/termination`` and ``/terminated_at``
+    (BTND-01-008).  A factory that still holds them seeds them from
+    *embargo_id*, *termination* and *terminated_at*; the paused replica's
+    arm of the received ``Announce(<the Update>)`` passes none, since its
+    tree declares them seeded from the act (BT-25-006).
     """
     return py_trees.composites.Selector(
         name=f"{prefix}TeardownIfActive",
@@ -102,8 +108,9 @@ def teardown_if_active(
         children=[
             py_trees.decorators.Inverter(
                 name="EmbargoWasNotActive",
-                child=IsActiveEmbargoNode(
-                    case_id=case_id, embargo_id=embargo_id
+                child=with_act_keys(
+                    IsActiveEmbargoNode(),
+                    {CASE_ID: case_id, EMBARGO_ID: embargo_id},
                 ),
             ),
             py_trees.decorators.Inverter(
@@ -134,57 +141,29 @@ def teardown_if_active(
 
 
 def termination_guards(
-    case_id: str,
-    embargo_id: str,
-    termination: EmbargoTermination,
-    terminated_at: datetime | None,
-    embargo: EmbargoEvent,
-    *,
-    sender_actor_id: str | None = None,
+    *, judges_cause: bool = False
 ) -> list[py_trees.behaviour.Behaviour]:
     """The read-only guards a termination ``Update`` must pass (CLP-10-009).
 
     The ``Update`` sets the embargo's status and termination and no term of
     an embargo the receiver holds (ADR-0199); a receiver may not hold a
     revision the ``Update`` names yet.  An ``END_TIME_REACHED`` claimed
-    before the end time is refused (EMB-13-008).  With *sender_actor_id*,
-    the CASE_MANAGER judging the ``Update`` it is sent, a ``THREAT_SIGNAL``
+    before the end time is refused (EMB-13-008).  With *judges_cause*, the
+    CASE_MANAGER judging the ``Update`` it is sent, a ``THREAT_SIGNAL``
     cause from anyone but the CASE_MANAGER is refused too (EMB-13-014).
     Shared with a replica's received ``Announce(<the Update>)``, which
     judges the act it carries as a replica copying its entry does: that act
     is already the admitted entry, so its author is not judged again.
+
+    Each guard reads its values from the vocabulary keys (``/case_id``,
+    ``/embargo``, ``/embargo_id``, ``/termination``, ``/terminated_at`` and,
+    for the cause, ``/sender_id``; BTND-01-008): the caller seeds them or
+    declares them seeded (BT-25-006).
     """
-    cause_guard = (
-        []
-        if sender_actor_id is None
-        else [
-            with_act_keys(
-                TerminationCauseIsAdmissibleNode(),
-                {
-                    CASE_ID: case_id,
-                    SENDER_ID: sender_actor_id,
-                    TERMINATION: termination,
-                },
-            )
-        ]
-    )
     return [
-        ValidateCaseExistsNode(case_id=case_id),
-        with_act_keys(
-            OwnerUpdateKeepsEmbargoTermsNode(admit_unheld=True),
-            {CASE_ID: case_id, EMBARGO: embargo},
-        ),
-        *cause_guard,
-        with_act_keys(
-            TerminationIsTimelyNode(),
-            {
-                CASE_ID: case_id,
-                TERMINATION: termination,
-                TERMINATED_AT: terminated_at,
-                EMBARGO_ID: embargo_id,
-                EMBARGO: embargo,
-            },
-        ),
+        OwnerUpdateKeepsEmbargoTermsNode(admit_unheld=True),
+        *([TerminationCauseIsAdmissibleNode()] if judges_cause else []),
+        TerminationIsTimelyNode(),
     ]
 
 
@@ -250,6 +229,14 @@ def terminate_embargo_on_case_tree(
     # The end's Announce carries the received Update, the act the entry
     # records (ADR-0203); it runs only in the CASE_MANAGER arm.
     capture, notices = embargo_ending_notice_nodes(case_id)
+    guard_seeds: dict[ActKey, object | None] = {
+        CASE_ID: case_id,
+        EMBARGO: embargo,
+        EMBARGO_ID: embargo_id,
+        SENDER_ID: sender_actor_id,
+        TERMINATED_AT: terminated_at,
+        TERMINATION: termination,
+    }
     root = create_receive_activity_tree(
         name="TerminateEmbargoOnCaseBT",
         case_id=case_id,
@@ -262,25 +249,24 @@ def terminate_embargo_on_case_tree(
         sender_context=embargo_sender_context(sender_actor_id, case_id),
         # Every overdue invitation expires first (CM-28-028).
         clock_decisions=embargo_clock_decisions(case_id),
-        precondition_guards=termination_guards(
-            case_id,
-            embargo_id,
-            termination,
-            terminated_at,
-            embargo,
-            sender_actor_id=sender_actor_id,
-        ),
+        precondition_guards=[
+            ValidateCaseExistsNode(case_id=case_id),
+            *(
+                with_act_keys(guard, guard_seeds)
+                for guard in termination_guards(judges_cause=True)
+            ),
+        ],
         # The CASE_MANAGER arm captures the embargo in force ahead of the
         # clear, then announces the Update to everyone the embargo may have
         # bound and backfills what its end admits (CM-10-006, CM-11-016).
         manager_effects=[
             teardown_if_active(
                 case_id,
-                embargo_id,
-                termination,
-                terminated_at,
                 notices,
                 *embargo_admission_backfill_nodes(case_id, actor_config),
+                embargo_id=embargo_id,
+                termination=termination,
+                terminated_at=terminated_at,
                 before_teardown=(capture,),
                 records_the_entry=True,
             ),

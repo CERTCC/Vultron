@@ -22,7 +22,7 @@ from vultron.core.behaviors.act_key_ports import (
     act_key_remappings,
     act_value,
 )
-from vultron.core.behaviors.act_keys import CASE_ID
+from vultron.core.behaviors.act_keys import CASE_ID, EMBARGO_ID
 from vultron.core.behaviors.helpers import (
     DataLayerConditionWithPorts,
     PortInformation,
@@ -58,22 +58,33 @@ class ValidateCaseExistsNode(DataLayerConditionWithPorts):
 class IsActiveEmbargoNode(DataLayerConditionWithPorts):
     """Check that the given embargo is the active embargo on the case.
 
-    Returns SUCCESS if ``case.active_embargo`` resolves to ``embargo_id``.
-    Returns FAILURE if the embargo is not active (e.g. it was only proposed),
-    halting the parent Sequence so the teardown path is skipped.
+    Returns SUCCESS if ``case.active_embargo`` resolves to the embargo on
+    ``/embargo_id``.  Returns FAILURE if the embargo is not active (e.g. it
+    was only proposed), halting the parent Sequence so the teardown path is
+    skipped.  The case is read from ``/case_id`` and the embargo from
+    ``/embargo_id`` (BTND-01-008).
     """
 
-    def __init__(self, case_id: str, embargo_id: str, name: str | None = None):
+    INPUT_PORTS: dict[str, PortInformation] = {
+        **DataLayerConditionWithPorts.INPUT_PORTS,
+        **act_key_ports(CASE_ID, EMBARGO_ID),
+    }
+
+    def __init__(self, name: str | None = None):
         super().__init__(name=name or self.__class__.__name__)
-        self.case_id = case_id
-        self.embargo_id = embargo_id
+
+    @classmethod
+    def _domain_port_remappings(cls) -> dict[str, str]:
+        return act_key_remappings(CASE_ID, EMBARGO_ID)
 
     def update(self) -> Status:
         if (f := self._require_datalayer()) is not None:
             return f
         assert self.datalayer is not None
 
-        case, failure = self._require_case(self.case_id)
+        case_id = act_value(self, CASE_ID, str)
+        embargo_id = act_value(self, EMBARGO_ID, str)
+        case, failure = self._require_case(case_id)
         if failure is not None:
             return failure  # Regime 1 (ADR-0087)
 
@@ -81,10 +92,10 @@ class IsActiveEmbargoNode(DataLayerConditionWithPorts):
         active_id = (
             active if isinstance(active, str) else getattr(active, "id_", None)
         )
-        if active_id != self.embargo_id:
+        if active_id != embargo_id:
             self.feedback_message = (
-                f"Embargo '{self.embargo_id}' is not the active embargo"
-                f" on case '{self.case_id}'"
+                f"Embargo '{embargo_id}' is not the active embargo"
+                f" on case '{case_id}'"
             )
             return Status.FAILURE
 

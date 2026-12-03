@@ -55,12 +55,15 @@ entry the CASE_MANAGER admitted.  Nothing is committed: the notice is
 delivery, not a case event (CLP-02-013).
 """
 
-from datetime import datetime
-
 import py_trees
 
-from vultron.core.behaviors.act_key_scope import with_act_keys
-from vultron.core.behaviors.act_keys import CASE_ID, EMBARGO, EMBARGO_ID
+from vultron.core.behaviors.act_inputs import declare_inputs
+from vultron.core.behaviors.act_keys import (
+    EMBARGO,
+    EMBARGO_ID,
+    TERMINATED_AT,
+    TERMINATION,
+)
 from vultron.core.behaviors.case.nodes.received_path import ReceivedPath
 from vultron.core.behaviors.case.receive_activity_tree import (
     create_receive_activity_tree,
@@ -73,25 +76,20 @@ from vultron.core.behaviors.embargo.announce_teardown_tree.teardown import (
 from vultron.core.behaviors.embargo.nodes import (
     AdoptEndedEmbargoRevisionNode,
     AwaitsEmbargoEndingNoticeNode,
+    ValidateCaseExistsNode,
 )
 from vultron.core.behaviors.sender_entitlement import SenderRule
 from vultron.core.behaviors.sender_guard import embargo_sender_context
-from vultron.core.models.embargo_event import EmbargoEvent
-from vultron.core.models.embargo_termination import EmbargoTermination
 
 ANNOUNCE_EMBARGO_TERMINATION_TREE = "AnnounceEmbargoTerminationReceivedBT"
 
 
 def announce_embargo_termination_received_tree(
     case_id: str,
-    embargo_id: str,
-    embargo: EmbargoEvent,
     *,
-    termination: EmbargoTermination,
-    terminated_at: datetime | None,
     sender_id: str,
     sender_rule: SenderRule,
-) -> py_trees.composites.Sequence:
+) -> py_trees.behaviour.Behaviour:
     """Build the received ``Announce(<the termination Update>)`` tree.
 
     The door guards come first: a copy not addressed to this receiver is
@@ -101,26 +99,28 @@ def announce_embargo_termination_received_tree(
     (EMB-19-004), and a store that holds no replica of the case is refused
     at the path stage (HP-01-039).
 
+    The tree declares the announced ``Update``'s values seeded from the act
+    (BT-25-006, BT-25-007): ``/embargo_id`` and ``/embargo``, the embargo it
+    carries inline, stored when the replica activates a revision it has not
+    seen (EMB-18-003); ``/termination``, as the ledger entry records it
+    (``EmbargoTermination.ledgered``); and ``/terminated_at``, the
+    ``Update``'s ``published`` time.
+
     Args:
         case_id: The case the announcement is for (its ``context``).
-        embargo_id: The embargo the announced ``Update`` ends.
-        embargo: That embargo, inline in the ``Update``; stored when the
-            replica activates a revision it has not seen (EMB-18-003).
-        termination: The termination the ``Update`` carries, as the ledger
-            entry records it (``EmbargoTermination.ledgered``).
-        terminated_at: The ``Update``'s ``published`` time.
         sender_id: The announcement's ``actor``.
         sender_rule: The use case's declared sender rule (HP-01-008).
     """
-    return create_receive_activity_tree(
+    root = create_receive_activity_tree(
         name=ANNOUNCE_EMBARGO_TERMINATION_TREE,
         case_id=None,
         paths={ReceivedPath.PARTICIPANT_REPLICA},
         sender_rule=sender_rule,
         sender_context=embargo_sender_context(sender_id, case_id),
-        precondition_guards=termination_guards(
-            case_id, embargo_id, termination, terminated_at, embargo
-        ),
+        precondition_guards=[
+            ValidateCaseExistsNode(case_id=case_id),
+            *(with_case_id(guard, case_id) for guard in termination_guards()),
+        ],
         replica_effects=[
             py_trees.composites.Selector(
                 name="ReplicaTeardownIfEndingNoticeAwaited",
@@ -141,27 +141,20 @@ def announce_embargo_termination_received_tree(
                             # activated replaced its embargo: activate it
                             # first, so either order ends the same
                             # (SYNC-19-001, SYNC-19-003, CM-31-042).
-                            with_act_keys(
-                                AdoptEndedEmbargoRevisionNode(),
-                                {
-                                    CASE_ID: case_id,
-                                    EMBARGO_ID: embargo_id,
-                                    EMBARGO: embargo,
-                                },
+                            with_case_id(
+                                AdoptEndedEmbargoRevisionNode(), case_id
                             ),
-                            teardown_if_active(
-                                case_id,
-                                embargo_id,
-                                termination,
-                                terminated_at,
-                                prefix="Replica",
-                            ),
+                            teardown_if_active(case_id, prefix="Replica"),
                         ],
                     ),
                 ],
             ),
         ],
     )
+    declare_inputs(
+        root, seeded=[EMBARGO, EMBARGO_ID, TERMINATION, TERMINATED_AT]
+    )
+    return root
 
 
 __all__ = [

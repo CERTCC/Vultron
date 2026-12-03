@@ -210,6 +210,7 @@ class AnnounceEmbargoTerminationReceivedEvent(_AnnouncedEmbargoUpdateEvent):
     required_slots: ClassVar[tuple[str, ...]] = (
         *_AnnouncedEmbargoUpdateEvent.required_slots,
         "stated_termination",
+        "terminated_at",
     )
 
     @property
@@ -218,9 +219,23 @@ class AnnounceEmbargoTerminationReceivedEvent(_AnnouncedEmbargoUpdateEvent):
         return self._required("stated_termination", self.embargo.termination)
 
     @property
-    def terminated_at(self) -> datetime | None:
-        """The announced ``Update``'s ``published`` time, as received."""
-        return self.announced_act.published
+    def termination(self) -> EmbargoTermination:
+        """The termination as the ledger entry carrying the ``Update`` records it.
+
+        Its ``causedBy`` names the announced ``Update``, so a paused replica
+        stores what a replica copying the entry stores and a later replay
+        changes nothing (EMB-13-016, CM-31-033).  Seeds ``/termination``.
+        """
+        return self.stated_termination.ledgered(self.announced_act_id)
+
+    @property
+    def terminated_at(self) -> datetime:
+        """The announced ``Update``'s ``published`` time, as received.
+
+        Required: the ledgered act states its own instant, and a receiver
+        never substitutes its clock for a missing one (CLP-15-008).
+        """
+        return self._required("terminated_at", self.announced_act.published)
 
 
 class AnnounceEmbargoActivationReceivedEvent(_AnnouncedEmbargoUpdateEvent):

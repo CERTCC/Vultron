@@ -112,9 +112,8 @@ lookup table is mostly links.
   participant's `Invite(EmbargoEvent)` to the CASE_MANAGER and the CASE_MANAGER's
   `Invite(EmbargoEvent)` to a participant match one entry and one use case, so they are
   two occasions (`embargo-proposal` and `relay-embargo-proposal`). `SemanticEntry`
-  refuses an
-  occasion whose addressee is a side its use case's rule leaves empty; an
-  exemption constrains no addressee until it closes.
+  refuses an occasion whose addressee is a side its use case's rule leaves empty;
+  an exemption constrains no addressee until it closes.
 
 ## Row content rules
 

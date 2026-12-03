@@ -206,20 +206,10 @@ def _announce_activation(
 def _announce_termination(
     case_id: str, embargo_id: str
 ) -> py_trees.behaviour.Behaviour:
-    termination = EmbargoTermination.other()
+    # The announced Update's values are seeded from the act (BT-25-007).
+    del embargo_id
     return announce_embargo_termination_received_tree(
         case_id=case_id,
-        embargo_id=embargo_id,
-        embargo=make(
-            EmbargoEvent,
-            id_=embargo_id,
-            context=case_id,
-            end_time=days_from_now(30),
-        ).with_register_state(
-            EmbargoRegisterStatus.TERMINATED, termination=termination
-        ),
-        termination=termination,
-        terminated_at=days_from_now(0),
         sender_id=CASE_MANAGER_ACTOR,
         sender_rule=AnnounceEmbargoTerminationReceivedUseCase.sender_entitlement,
     )
