@@ -11,8 +11,9 @@ tracks:
   - "#6721"   # epic: desiderata beyond event order
 description: >
   The plan for ADR-0229: a participant's close is judged against its own
-  completion events, the Case Owner's close against every participant's; only
-  the events the history contains count; the end of an active embargo counts
+  completion events, a Coordinator's against every participant's, and the Case
+  Owner's close is a conformance ordering; the goal's scope is the events the
+  history contains; the end of an active embargo counts
   for every participant; a public exploit, observed attacks and global
   deployment do not. Close rules claim that they break no goal, and two
   hindsight indicators read attacks after a close and after every case deployer
@@ -44,7 +45,9 @@ built yet.
 
 - **A close is good when nothing the closer could still want done comes after
   it.** Each completion event E is ordered before the close C, read as "C does
-  not come before E", and only the completion events the history contains count.
+  not come before E" (ADR-0227). The goal's scope is the completion events the
+  history contains, so one that never occurs is outside it; the reading is
+  unchanged, as ADR-0227 asks of a desideratum whose missing events matter.
   Reason: a case can live long after P (a zero-day case is aware before the
   vendor), so the time of the close says nothing; a close before its work is done
   is the failure to find.
@@ -53,7 +56,9 @@ built yet.
   (#6717).
 - **A participant is done when its own work is done.** The Case Owner and a
   Coordinator wait for everyone. Reason: a participant does not have to wait for
-  others to finish, but the case is not complete until all are.
+  others to finish, but the case is not complete until all are. The Case Owner's
+  close cannot be judged: nothing is recorded after a full close (CM-23-013), so
+  no completion event can follow it. A Coordinator's close is judged.
 - **The end of an active embargo counts for every participant.** Reason: a
   participant that closes during an embargo is out of the loop if the terms
   change, whether or not its fix is ready. It is broken even when the participant
@@ -66,8 +71,10 @@ built yet.
   succeeds only on a system without the fix, so A after any D shows a vulnerable
   system somewhere; the case cannot finish deployment outside it.
 - **A close rule claims that it breaks no goal.** Reason: a close after the work
-  is done shifts nothing, and a "serves" claim with a zero shift is a rule
-  disagreement (SHD-05-010).
+  is done shifts nothing, and a "serves" claim takes the band, where a zero
+  shift is unhelpful (SHD-05-007). The new claim is judged on the named
+  desideratum's own shift: zero or more agrees, negative disagrees. It extends
+  ADR-0216's single "serves" claim.
 
 ## Completion Sets
 
@@ -80,19 +87,22 @@ than one role takes the union.
 | Deployer | its own deployment, embargo exit |
 | Reporter or Finder | every vendor aware, P, embargo exit |
 | Coordinator | every completion event in the case |
-| Case Owner (the case fully closed, CM-23-002) | every completion event in the case |
 | Any participant | each mitigation or detection it published |
 
-The Case Owner cannot close while an embargo is active (CM-23-011), so its
-embargo-exit event is a conformance ordering and never breaks.
+The Case Owner waits for every completion event in the case, but its close is a
+conformance ordering, not a measure: no entry follows a full close (CM-23-002,
+CM-23-013), and the Case Owner cannot close while an embargo is active
+(CM-23-011).
 
 ## Means Decided Without a Ruling
 
 - **Only the vendor's close is a move-advice desideratum.** The one-vendor chance
   model holds the vendor's RM state and nothing else's, and ADR-0182 leaves a
-  participant with no vendor path out of scope. The other closes, and the Case
-  Owner's close, are path preferences: for each closer, whether its close broke
-  the goal and which events broke it.
+  participant with no vendor path out of scope. The other closes are path
+  preferences: for each closer, whether its close broke the goal and which
+  events broke it.
+- **The vendor's goal is in ADR-0200's end part**, not its embargo part: what it
+  orders is the close, though one of its events is the embargo's exit.
 - **The walk takes the model's D as the vendor's own deployment**, as the
   original twelve take the one D as the case's.
 - **The walk allows A after D because the model's D is local.** If D meant global
@@ -117,16 +127,16 @@ IDs are proposals; each Task takes the next free ID in the named group.
 ### The measures (case-event-history)
 
 - The measures MUST judge each report closure against the closer's completion
-  events: the closure breaks the goal when one of them occurs after it. Only the
-  completion events the history contains MUST count.
+  events: the closure breaks the goal when one of them occurs after it. The
+  goal's scope MUST be the completion events the history contains.
 - A participant's completion events MUST be those of its roles in § "Completion
   Sets", and MUST include the exit of every embargo active while it was a
   participant.
 - A public exploit, observed attacks and deployment that the case does not record
   MUST NOT be completion events.
 - For the vendor, the goal MUST be a desideratum in the move-advice list, scored
-  over the one-vendor chance model; for every other closer it MUST be a path
-  preference that records which events broke it.
+  over the one-vendor chance model, in the end part; for every other closer but
+  the Case Owner it MUST be a path preference that records which events broke it.
 - The path preferences MUST record, for each closer, whether attacks were
   observed after its close; and for the case, whether attacks were observed after
   every deployer of the case had deployed.
@@ -135,6 +145,7 @@ IDs are proposals; each Task takes the next free ID in the named group.
 
 - An authored action rule MAY claim that its action breaks a named desideratum
   nowhere it matches, in place of claiming that the action serves it.
-- The comparison MUST give agreement to a "breaks no goal" claim where the move's
-  shift in that desideratum is zero, and rule disagreement where it is negative.
+- The comparison MUST judge a "breaks no goal" claim on the move's shift in the
+  named desideratum, not on its band: agreement where the shift is zero or more,
+  rule disagreement where it is negative.
 - The carried-over close-case rules MUST make that claim for the completion goal.
