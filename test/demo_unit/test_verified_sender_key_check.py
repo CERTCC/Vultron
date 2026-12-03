@@ -36,6 +36,7 @@ from vultron.demo.helpers.verification import (
     records,
     verify_receiver_verified_sender_key,
 )
+from vultron.demo.utils import DataLayerClient
 
 _NODE = "http://vendor:7999/api/v2"
 _RECEIVER = f"{_NODE}/actors/vendorco"
@@ -98,7 +99,10 @@ def no_waiting(monkeypatch: pytest.MonkeyPatch) -> None:
     real = polling_received.wait_for_verified_proofs
 
     def _once(
-        client: Any, receiver_id: str, activity_id: str, **_: Any
+        client: DataLayerClient,
+        receiver_id: str,
+        activity_id: str,
+        **_: object,
     ) -> list[VerifiedProof]:
         return real(
             client,
@@ -111,7 +115,7 @@ def no_waiting(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(records, "wait_for_verified_proofs", _once)
 
 
-def _check(receiver: MagicMock, sender: MagicMock) -> Any:
+def _check(receiver: MagicMock, sender: MagicMock) -> VerifiedProof:
     return verify_receiver_verified_sender_key(
         receiver, _RECEIVER, _OFFER, sender, _SENDER
     )
@@ -134,7 +138,9 @@ def test_a_key_the_sender_publishes_passes() -> None:
     ],
     ids=["no-record", "not-archived", "no-proofs"],
 )
-def test_no_archived_record_naming_a_proof_times_out(record: Any) -> None:
+def test_no_archived_record_naming_a_proof_times_out(
+    record: dict[str, Any] | None,
+) -> None:
     with pytest.raises(AssertionError, match="SIG-03-004"):
         _check(_receiver(record), _sender())
 

@@ -56,7 +56,10 @@ from vultron.core.models.events.actor import (
 from vultron.core.models.received_activity_record import (
     ReceivedActivityRecord,
 )
-from vultron.core.models.use_case_result import HandlerDisposition
+from vultron.core.models.use_case_result import (
+    HandlerDisposition,
+    HandlerResult,
+)
 from vultron.core.participants.role_offer import role_offer_forward_id
 from vultron.core.services.received_activity import held_received_body
 from vultron.core.use_cases.received.actor.accept_reject_case_participant_role import (
@@ -72,6 +75,9 @@ from vultron.wire.as2.factories import (
     accept_case_participant_role_activity,
     offer_case_participant_role_activity,
     reject_case_participant_role_activity,
+)
+from vultron.wire.as2.vocab.base.objects.activities.transitive import (
+    as_Offer,
 )
 from vultron.wire.as2.vocab.base.objects.actors import as_Actor
 from vultron.wire.as2.vocab.objects.case_participant_role import (
@@ -117,7 +123,7 @@ def _offer(
     target: str = _TARGET_ID,
     to: str = _CASE_MANAGER_ID,
     offer_id: str = _OFFER_ID,
-) -> Any:
+) -> as_Offer:
     return offer_case_participant_role_activity(
         role=role,
         target_actor=make(as_Actor, id_=target),
@@ -129,7 +135,7 @@ def _offer(
     )
 
 
-def _forward() -> Any:
+def _forward() -> as_Offer:
     """The CASE_MANAGER's forward of the Case Owner's Offer to the target."""
     return offer_case_participant_role_activity(
         role=CVDRole.VENDOR,
@@ -156,10 +162,10 @@ def _ports(dl: SqliteDataLayer) -> dict[str, Any]:
 def _deliver_offer(
     dl: SqliteDataLayer,
     make_payload: Callable[..., Any],
-    offer: Any,
+    offer: as_Offer,
     *,
     drop_role: bool = False,
-) -> Any:
+) -> HandlerResult:
     """Deliver *offer*; with *drop_role* its ``CaseParticipantRole`` has no role.
 
     Neither the factory nor the wire parser admits a role-less Offer (the
@@ -199,12 +205,12 @@ def _deliver_offer(
 def _deliver_answer(
     dl: SqliteDataLayer,
     make_payload: Callable[..., Any],
-    offer: Any,
+    offer: as_Offer,
     *,
     accept: bool,
     sender: str,
     answer_id: str | None = None,
-) -> Any:
+) -> HandlerResult:
     build = (
         accept_case_participant_role_activity
         if accept
@@ -244,7 +250,7 @@ def _queued(dl: SqliteDataLayer) -> list[Any]:
     return [dl.read(i) for i in dl.outbox_list()]
 
 
-def _type_of(activity: Any) -> str | None:
+def _type_of(activity: object) -> str | None:
     return getattr(getattr(activity, "type_", None), "value", None)
 
 
@@ -283,7 +289,9 @@ def _forward_id() -> str:
     return role_offer_forward_id(_CASE_MANAGER_ID, _CASE_ID, _OFFER_ID)
 
 
-def _redeliver_archived_offer(dl: SqliteDataLayer, offer: Any) -> Any:
+def _redeliver_archived_offer(
+    dl: SqliteDataLayer, offer: as_Offer
+) -> HandlerResult:
     """Redeliver *offer* as the inbox routes it: the copy intake archived.
 
     A failed act keeps only intake's archive (CLP-07-015), and the inbox
@@ -405,7 +413,7 @@ def test_a_redelivery_after_the_forward_was_sent_sends_nothing(
 )
 def test_an_offer_reusing_a_recorded_id_for_another_offer_is_refused(
     make_payload: Callable[..., Any],
-    changed: dict[str, CVDRole] | dict[str, str],
+    changed: dict[str, Any],
 ) -> None:
     """Only the same role and target make it a redelivery.
 
@@ -1360,7 +1368,7 @@ def _deliver_altered_answer(
     make_payload: Callable[..., Any],
     *,
     update: dict[str, Any],
-) -> Any:
+) -> HandlerResult:
     """Deliver the target's Accept of the Offer with *update* applied to it.
 
     The update is applied to the received event and its activity alike.

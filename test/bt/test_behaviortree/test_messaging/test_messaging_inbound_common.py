@@ -39,7 +39,8 @@ class MockMsg(BaseModel):
     msg_type: str = "gloop"
 
 
-def _node(node: ActionNode) -> Any:
+# The tests give each node a fake blackboard its type does not declare.
+def _node(node: ActionNode) -> Any:  # noqa: ANN401 - see comment above
     return cast(Any, node)
 
 

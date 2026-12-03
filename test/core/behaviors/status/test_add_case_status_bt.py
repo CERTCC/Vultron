@@ -306,6 +306,7 @@ class TestCheckCaseStatusIdempotencyNode:
         # Pre-load the status onto the case
         case = cast(as_VulnerabilityCase, populated_dl.read(CASE_ID))
         status = populated_dl.read(STATUS_ID)
+        assert isinstance(status, CaseStatus)
         case.case_statuses.append(status)
         populated_dl.save(case)
 

@@ -82,9 +82,6 @@ from vultron.core.behaviors.case.nodes.suggest_actor import (
 from vultron.core.behaviors.case.nodes.suggest_actor.emit import (
     offer_case_participant_id,
 )
-from vultron.core.behaviors.case.nodes.suggest_actor.recorded_offer import (
-    RecordedOfferAnswerInputMixin,
-)
 from vultron.core.behaviors.case.receive_activity_tree import received_stages
 from vultron.core.behaviors.case.suggest_actor_tree import (
     ActorAlreadyParticipantNode,
@@ -100,6 +97,7 @@ from vultron.core.behaviors.case.suggest_actor_tree import (
     create_reject_actor_recommendation_received_tree,
 )
 from vultron.core.behaviors.case_id_scope import unscoped
+from vultron.core.behaviors.helpers import DataLayerActionWithPorts
 from vultron.core.behaviors.sender_entitlement import (
     SenderIsCaseManagerNode,
     SenderIsCaseOwnerNode,
@@ -553,15 +551,13 @@ _RECORDED = RecordedOfferAnswer(
 )
 
 
-def _as_published(
-    node: EmitAcceptRecordedRecommendationNode
-    | EmitRecordedInviteNode
-    | EmitRejectActorRecommendationNode,
-) -> (
-    EmitAcceptRecordedRecommendationNode
-    | EmitRecordedInviteNode
-    | EmitRejectActorRecommendationNode
-):
+def _as_published[
+    N: (
+        EmitAcceptRecordedRecommendationNode,
+        EmitRecordedInviteNode,
+        EmitRejectActorRecommendationNode,
+    )
+](node: N) -> N:
     """*node*, reading :data:`_RECORDED` as if the guard had published it."""
     node._recorded = _RECORDED
     return node
@@ -718,7 +714,7 @@ class TestAcceptActorRecommendationReceivedTree:
     ],
 )
 def test_an_answer_node_without_the_published_offer_is_an_internal_error(
-    node_class: type[RecordedOfferAnswerInputMixin],
+    node_class: Callable[..., py_trees.behaviour.Behaviour],
 ) -> None:
     """A tree that omits the lookup guard is a composition error, not a refusal.
 
@@ -756,7 +752,7 @@ def test_an_answer_node_without_the_published_offer_is_an_internal_error(
     ],
 )
 def test_validated_invitee_roles_never_defaults(
-    raw, expected: list[CVDRole]
+    raw: list | tuple | None, expected: list[CVDRole]
 ) -> None:
     """No valid role seats nothing: there is no VENDOR default (CM-11-050)."""
     assert validated_invitee_roles(raw) == expected
@@ -828,17 +824,11 @@ class TestRejectActorRecommendationReceivedTree:
 _ACTOR_ID = "https://example.org/actors/case-actor"
 
 
-def _make_node_with_datalayer(
-    node: ActorAlreadyParticipantNode
-    | PendingOfferCaseParticipantNode
-    | InviteInFlightNode,
+def _make_node_with_datalayer[N: DataLayerActionWithPorts](
+    node: N,
     dl: MagicMock | SqliteDataLayer,
-    actor_id=_ACTOR_ID,
-) -> (
-    ActorAlreadyParticipantNode
-    | PendingOfferCaseParticipantNode
-    | InviteInFlightNode
-):
+    actor_id: str = _ACTOR_ID,
+) -> N:
     """Wire a datalayer mock onto a DataLayerAction node via the blackboard."""
     # Populate the blackboard storage so initialise() can read datalayer/actor_id.
     writer = py_trees.blackboard.Client(name="test-setup-writer")
@@ -1097,7 +1087,7 @@ class TestPendingRequestLookup:
 def _lookup_node(
     node_type: type[InviteInFlightNode | PendingOfferCaseParticipantNode],
 ) -> PendingOfferCaseParticipantNode | InviteInFlightNode:
-    if node_type is PendingOfferCaseParticipantNode:
+    if issubclass(node_type, PendingOfferCaseParticipantNode):
         return node_type(
             recommended_id=_RECOMMENDED,
             case_id=_CASE_ID,
@@ -1175,7 +1165,7 @@ class TestDuplicateDetectionTreeStructure:
     def test_has_emit_accept_actor_recommendation_node(self) -> None:
         assert EmitAcceptActorRecommendationNode in self.all_types
 
-    def _duplicate_selector(self):
+    def _duplicate_selector(self) -> py_trees.composites.Selector:
         """Find the DuplicateOrFreshSelector by name."""
         return next(
             n
@@ -1446,7 +1436,9 @@ def _descendants(node: py_trees.behaviour.Behaviour) -> set[int]:
     return {id(n) for n in node.iterate()} - {id(node)}
 
 
-def _gate(tree: py_trees.behaviour.Behaviour, name: str):
+def _gate(
+    tree: py_trees.behaviour.Behaviour, name: str
+) -> py_trees.composites.Selector:
     gates = [
         n
         for n in tree.iterate()

@@ -188,7 +188,7 @@ class TestAddNoteToCaseTriggerBT:
         assert result.status == Status.SUCCESS
         assert result_out.get("note_id") == NOTE_ID
         refreshed = store.read(case.id_)
-        assert refreshed is not None
+        assert isinstance(refreshed, as_VulnerabilityCase)
         assert NOTE_ID in refreshed.notes
 
     @pytest.mark.spec("CM-06-005")
@@ -269,7 +269,7 @@ class TestAddNoteToCaseTriggerBT:
         # The Sequence runs CreateNoteNode and AttachNoteFromResultNode before
         # SenderSideBT fails — so the note IS attached locally (partial write).
         refreshed = store.read(case.id_)
-        assert refreshed is not None
+        assert isinstance(refreshed, as_VulnerabilityCase)
         assert NOTE_ID in refreshed.notes
 
     def test_accepts_in_reply_to(

@@ -59,7 +59,10 @@ from vultron.core.models.embargo_consent_semantic_types import (
     CONSENT_ROW_VERBS,
     UPDATE_EMBARGO_CONSENT_SEMANTIC_TYPE,
 )
-from vultron.core.models.use_case_result import HandlerDisposition
+from vultron.core.models.use_case_result import (
+    HandlerDisposition,
+    HandlerResult,
+)
 from vultron.core.states.em import EM
 from vultron.core.states.embargo_register import EmbargoRegisterStatus
 from vultron.core.states.participant_embargo_consent import (
@@ -122,7 +125,7 @@ def _propose(net: LedgerNetwork, suffix: str, days: int) -> str:
 
 def _owner_decides(
     net: LedgerNetwork, embargo_id: str, *, accept: bool = True
-) -> Any:
+) -> HandlerResult:
     """The owner sends ``Add`` or ``Reject(EmbargoEvent)[target=VulnerabilityCase]``.
 
     It first receives the relayed Invites, so its store holds the embargo and
@@ -140,12 +143,12 @@ def _owner_decides(
     return net.receive(MANAGER, body)
 
 
-def _owner_activates(net: LedgerNetwork, embargo_id: str) -> Any:
+def _owner_activates(net: LedgerNetwork, embargo_id: str) -> HandlerResult:
     """The owner sends ``Add(EmbargoEvent)[target=VulnerabilityCase]`` (ADR-0180)."""
     return _owner_decides(net, embargo_id)
 
 
-def _owner_rejects(net: LedgerNetwork, embargo_id: str) -> Any:
+def _owner_rejects(net: LedgerNetwork, embargo_id: str) -> HandlerResult:
     """The owner sends ``Reject(EmbargoEvent)[target=VulnerabilityCase]`` (ADR-0122)."""
     return _owner_decides(net, embargo_id, accept=False)
 

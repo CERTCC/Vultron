@@ -133,7 +133,7 @@ from vultron.demo.helpers.vendor_story import (
 )
 from vultron.demo.scenario.registry import registered_scenarios
 from vultron.demo.scenario.registry.spec import ScenarioSpec
-from vultron.demo.utils import reset_demo_failures
+from vultron.demo.utils import DataLayerClient, reset_demo_failures
 from vultron.demo.utils.failures import _demo_failures
 from vultron.enums.roles import CVDRole
 from vultron.errors import DemoStoryError
@@ -614,7 +614,9 @@ class TestTheCoordinatorSuggestsTheSecondVendor:
         state = _four_party_state()
         order: list[str] = []
 
-        def _wait_for_case(client, case_id, **_kwargs: object) -> None:
+        def _wait_for_case(
+            client: DataLayerClient, case_id: str, **_kwargs: object
+        ) -> None:
             if client is state.client(REPORTER):
                 order.append("reporter_wait")
 
@@ -1264,7 +1266,7 @@ class TestRvcvExtensionCastAndOpening:
 class TestRvcvExtensionLedgerDump:
     """One file per actor, plus the canonical ledger, under the demo name."""
 
-    def _dump(self, state: StoryState) -> Mapping[str, Any] | Any:
+    def _dump(self, state: StoryState) -> Mapping[str, Any]:
         for name in state.cast:
             state.client(name).actor_id = f"https://example.org/actors/{name}"
         state.case_actor_client.actor_id = (

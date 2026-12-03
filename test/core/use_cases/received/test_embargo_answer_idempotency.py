@@ -69,6 +69,7 @@ from vultron.wire.as2.factories import (
     withdraw_from_embargo_activity,
 )
 from vultron.wire.as2.parser import parse_activity
+from vultron.wire.as2.vocab.base.objects.activities.transitive import as_Invite
 
 from ._ledger_network import (
     BROADCAST,
@@ -111,6 +112,7 @@ def _answer_body(
     """*actor*'s answer to *invite_id* under a fresh id, addressed to *receiver*."""
     # The actor holds the Invite as the body intake archived (DL-06-006).
     proposal = received_activity(net.stores[actor], invite_id)
+    assert isinstance(proposal, as_Invite)
     build = (
         em_accept_embargo_activity if accept else em_reject_embargo_activity
     )

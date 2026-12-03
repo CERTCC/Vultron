@@ -42,6 +42,7 @@ from typing import Any, Never, cast
 import py_trees
 import pytest
 from py_trees.common import Status
+from pydantic import BaseModel
 
 from test.support.act_runner import run_tree
 from test.support.ledger import (
@@ -84,6 +85,7 @@ from vultron.core.behaviors.case.nodes.proposal_case_lookup import (
     proposal_case_ids,
 )
 from vultron.core.behaviors.sender_entitlement import SenderRule
+from vultron.core.models.activity import VultronActivity
 from vultron.core.models.actor import VultronOrganization
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_proposal_admission import (
@@ -95,12 +97,16 @@ from vultron.core.models.case_proposal_decline import (
 from vultron.core.models.protocols import PersistableModel
 from vultron.core.models.report import VulnerabilityReport
 from vultron.core.ports.case_persistence import CasePersistence
+from vultron.core.ports.datalayer import StorableRecord
 from vultron.core.use_cases.received.case_proposal import (
     CreateCaseProposalReceivedUseCase,
 )
 from vultron.enums.roles import CVDRole
 from vultron.errors import VultronWiringError
-from vultron.wire.as2.vocab.base.objects.activities.transitive import as_Create
+from vultron.wire.as2.vocab.base.objects.activities.transitive import (
+    as_Create,
+    as_TransitiveActivity,
+)
 from vultron.wire.as2.vocab.objects.case_proposal import as_CaseProposal
 from vultron.wire.as2.vocab.objects.vulnerability_case import (  # noqa: F401
     as_VulnerabilityCase,
@@ -198,10 +204,7 @@ def _proposal(
 
 
 def _run_tree(
-    dl: SqliteDataLayer
-    | _AcceptWriteFaults
-    | _AnsweredGuardFaults
-    | _OutboxAppendFaults,
+    dl: SqliteDataLayer,
     **kwargs: Any,
 ) -> Status:
     """Run the tree as :func:`_run_tree_result` does; return only its status."""
@@ -209,10 +212,7 @@ def _run_tree(
 
 
 def _run_tree_result(
-    dl: SqliteDataLayer
-    | _AcceptWriteFaults
-    | _AnsweredGuardFaults
-    | _OutboxAppendFaults,
+    dl: SqliteDataLayer,
     *,
     call_out: CaseProposalCallOutBundle | None = None,
     report_id: str | None = _REPORT_URI,
@@ -276,30 +276,23 @@ def _run_tree_result(
 
 
 def _outbox_activities(
-    dl: SqliteDataLayer
-    | _AnsweredGuardFaults
-    | _OutboxAppendFaults
-    | _AcceptWriteFaults,
-) -> list:
+    dl: SqliteDataLayer,
+) -> list[as_TransitiveActivity | VultronActivity]:
     """Return the stored activity objects currently queued in the outbox."""
-    return [obj for obj in (dl.read(i) for i in dl.outbox_list()) if obj]
+    return [
+        _activity(obj) for obj in (dl.read(i) for i in dl.outbox_list()) if obj
+    ]
 
 
 def _types_in_outbox(
-    dl: SqliteDataLayer
-    | _AnsweredGuardFaults
-    | _OutboxAppendFaults
-    | _AcceptWriteFaults,
+    dl: SqliteDataLayer,
 ) -> list[str]:
     return [str(getattr(a, "type_", "")) for a in _outbox_activities(dl)]
 
 
 def _cases(
-    dl: SqliteDataLayer
-    | _AcceptWriteFaults
-    | _AnsweredGuardFaults
-    | _OutboxAppendFaults,
-) -> list:
+    dl: SqliteDataLayer,
+) -> list[VulnerabilityCase]:
     return [
         c
         for c in dl.list_objects("VulnerabilityCase")
@@ -587,6 +580,7 @@ class TestDeclineIsIdempotent:
         assert rejects[0].id_ == first
 
         record = dl.read(CaseProposalDeclineRecord.build_id(_PROPOSAL_URI))
+        assert isinstance(record, CaseProposalDeclineRecord)
         assert record.reject_activity_id == first, (
             "the record names what was queued — this is the fact the outbox "
             "cannot keep"
@@ -717,7 +711,7 @@ class _AnsweredGuardFaults(SqliteDataLayer):
             raise RuntimeError("database is locked")
         return super().list_objects(type_key)
 
-    def find_case_by_report_id(self, report_id) -> Never:
+    def find_case_by_report_id(self, report_id: str) -> Never:
         raise RuntimeError("database is locked")
 
 
@@ -737,15 +731,13 @@ class _AcceptWriteFaults(SqliteDataLayer):
 
     fail = True
 
-    def create(self, obj) -> None:
+    def create(self, obj: StorableRecord | PersistableModel) -> None:
         if self.fail and str(getattr(obj, "type_", "")) == "Accept":
             raise ValueError("simulated Accept write fault")
         return super().create(obj)
 
 
-def _fault_store(
-    cls: type[_AnsweredGuardFaults | _OutboxAppendFaults | _AcceptWriteFaults],
-) -> _AcceptWriteFaults | _AnsweredGuardFaults | _OutboxAppendFaults:
+def _fault_store[T: SqliteDataLayer](cls: type[T]) -> T:
     _dl = cls("sqlite:///:memory:", actor_id=_CASE_ACTOR_URI)
     _dl.clear_all()
     return _dl
@@ -782,7 +774,9 @@ class TestAnUnanswerableStoreFailsRatherThanAdmits:
         ``vultron.core.behaviors.case.nodes.proposal_admission_actions``.
         """
 
-        def _boom(self, obj) -> None:
+        def _boom(
+            self: SqliteDataLayer, obj: StorableRecord | PersistableModel
+        ) -> None:
             if str(getattr(obj, "type_", "")) == "CaseProposalDeclineRecord":
                 raise ValueError("simulated decline-record write fault")
             return SqliteDataLayer.create(self, obj)
@@ -1063,9 +1057,9 @@ def test_new_proposal_id_from_the_owner_reuses_its_case(
     all_accepts = list(dl.list_objects("Accept"))
     assert len(all_accepts) == 2, "each proposal is answered by its own Accept"
     assert len({a.id_ for a in all_accepts}) == 2
-    assert {str(getattr(a.result, "id_", a.result)) for a in all_accepts} == {
-        str(first_case.id_)
-    }, "both Accepts name the one case"
+    assert {_result_id(a) for a in all_accepts} == {str(first_case.id_)}, (
+        "both Accepts name the one case"
+    )
     creates = [
         c
         for c in dl.list_objects("Create")
@@ -1148,15 +1142,33 @@ def _case_state(dl: SqliteDataLayer) -> list[str]:
     rows = list(dl.list_objects("VulnerabilityCase")) + list(
         dl.list_objects("CaseParticipant")
     )
-    return sorted(row.model_dump_json() for row in rows)
+    return sorted(_dump(row) for row in rows)
+
+
+def _dump(row: PersistableModel) -> str:
+    assert isinstance(row, BaseModel)
+    return row.model_dump_json()
+
+
+def _activity(
+    obj: PersistableModel,
+) -> as_TransitiveActivity | VultronActivity:
+    assert isinstance(obj, (as_TransitiveActivity, VultronActivity))
+    return obj
+
+
+def _result_id(accept: PersistableModel) -> str:
+    result = _activity(accept).result
+    return str(getattr(result, "id_", result))
 
 
 def _ledger_count(dl: SqliteDataLayer) -> int:
     return len(list(dl.list_objects("CaseLedgerEntry")))
 
 
-def _proposal_id_of(activity) -> str:
-    return str(getattr(activity.object_, "id_", activity.object_))
+def _proposal_id_of(activity: PersistableModel) -> str:
+    object_ = _activity(activity).object_
+    return str(getattr(object_, "id_", object_))
 
 
 def _decline_record(
@@ -1351,7 +1363,9 @@ class TestTheClosedCaseCheckFailsTowardRefusal:
         ledger_before = _ledger_count(dl)
         real_list = SqliteDataLayer.list_objects
 
-        def _locked(self, type_key) -> list[PersistableModel]:
+        def _locked(
+            self: SqliteDataLayer, type_key: str
+        ) -> list[PersistableModel]:
             if type_key == "CaseLedgerEntry":
                 raise RuntimeError("database is locked")
             return real_list(self, type_key)
@@ -1529,7 +1543,7 @@ _CASE_ID = "https://case-actor.example.org/cases/c-001"
     ],
 )
 def test_accepted_case_id_reads_every_result_shape(
-    result, expected: str | None
+    result: object, expected: str | None
 ) -> None:
     store = cast(CasePersistence, _AcceptStore(result))
 
@@ -2049,9 +2063,11 @@ def test_a_proposal_cannot_store_the_slash_spelling_unnormalised(
 
 def _case_rows(dl: SqliteDataLayer, case_id: str) -> list[str]:
     """The case and its participant rows, serialised, to detect any write."""
-    rows = [dl.read(case_id)] + [
+    case = dl.read(case_id)
+    assert case is not None
+    rows = [case] + [
         p
         for p in dl.list_objects("CaseParticipant")
         if str(getattr(p, "context", "")) == case_id
     ]
-    return sorted(row.model_dump_json() for row in rows)
+    return sorted(_dump(row) for row in rows)

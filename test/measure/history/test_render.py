@@ -39,6 +39,7 @@ from vultron.measure.history import (
     CaseEvent,
     CaseEventHistories,
     CaseEventHistory,
+    CaseEventKind,
     EventKind,
     ExcludedState,
     GapLabel,
@@ -76,7 +77,9 @@ AT = datetime(2026, 1, 1, tzinfo=UTC)
 
 
 def _event(
-    kind=EventKind.JOINED, participant=VENDOR, **fields: Any
+    kind: CaseEventKind = EventKind.JOINED,
+    participant: str | None = VENDOR,
+    **fields: Any,
 ) -> CaseEvent:
     return CaseEvent(
         kind=kind,

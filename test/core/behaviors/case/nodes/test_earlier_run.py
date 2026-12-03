@@ -54,10 +54,12 @@ def scenario() -> BTTestScenario:
 
 
 def _hold(scenario: BTTestScenario, **fields: Any) -> None:
+    activity = _event().activity
+    assert activity is not None
     scenario.dl.create(
         ReceivedActivityRecord(
             activity_id=ACTIVITY_ID,
-            received_body=body_of(_event().activity),
+            received_body=body_of(activity),
             received_at=ACT_AT,
             **fields,
         )

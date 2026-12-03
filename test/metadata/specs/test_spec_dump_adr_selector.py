@@ -27,6 +27,7 @@ from typing import Any
 
 import pytest
 import yaml
+from _pytest.capture import CaptureResult
 from _pytest.monkeypatch import MonkeyPatch
 
 from vultron.metadata.specs.llm_export import select_spec_ids, uncited_adrs
@@ -91,7 +92,7 @@ def dump_dir(tmp_path: Path) -> Path:
 
 def _run(
     monkeypatch: MonkeyPatch, capsys: pytest.CaptureFixture[str], *argv: Any
-):
+) -> CaptureResult[str]:
     monkeypatch.setattr(sys, "argv", ["spec-dump", *argv])
     main_llm_json()
     return capsys.readouterr()

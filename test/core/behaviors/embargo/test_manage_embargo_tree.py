@@ -19,12 +19,10 @@ STOCHASTIC bundle produces the correct fuzzer classes.
 """
 
 from collections.abc import Callable
-from typing import Any
 
 import py_trees
 import pytest
 
-from test.core.behaviors.case.test_received_path_branch import _Marker
 from vultron.core.behaviors.call_out import unwrap_call_out
 from vultron.core.behaviors.call_out.answer import CallOutAnswer
 from vultron.core.behaviors.call_out.backend import CallOutBackend
@@ -97,8 +95,8 @@ _FACTORY_FIELDS = [
 ]
 
 
-def _marker_factory(label: str) -> Callable[[Any], _Marker]:
-    def factory(name) -> _Marker:
+def _marker_factory(label: str) -> Callable[[str], CallOutBackend]:
+    def factory(name: str) -> CallOutBackend:
         class _Marker(CallOutBackend):
             def answer(self) -> CallOutAnswer:
                 return CallOutAnswer.yes()
@@ -126,7 +124,7 @@ def test_default_children_count() -> None:
 @pytest.mark.parametrize(
     ("index", "cls"), list(enumerate(_EXPECTED_DETERMINISTIC))
 )
-def test_default_child_is_deterministic(index: int, cls) -> None:
+def test_default_child_is_deterministic(index: int, cls: type) -> None:
     """DETERMINISTIC: ceiling/floor of each node's stochastic p (BT-23-002)."""
     tree = create_manage_embargo_tree(case_id=CASE_ID)
     assert isinstance(unwrap_call_out(tree.children[index]), cls)
@@ -135,7 +133,9 @@ def test_default_child_is_deterministic(index: int, cls) -> None:
 @pytest.mark.parametrize(
     ("index", "cls"), list(enumerate(_EXPECTED_STOCHASTIC))
 )
-def test_stochastic_child_is_correct_fuzzer_node(index: int, cls) -> None:
+def test_stochastic_child_is_correct_fuzzer_node(
+    index: int, cls: type
+) -> None:
     """STOCHASTIC bundle produces the expected fuzzer class at each index."""
     tree = create_manage_embargo_tree(
         case_id=CASE_ID, call_out=EMBARGO_STOCHASTIC
@@ -151,7 +151,7 @@ def test_each_factory_is_wired(field: str, index: int) -> None:
     label = f"Custom_{index}"
     sentinel = {"called": False}
 
-    def custom_factory(name) -> _Marker:
+    def custom_factory(name: str) -> CallOutBackend:
         sentinel["called"] = True
 
         class _Marker(CallOutBackend):

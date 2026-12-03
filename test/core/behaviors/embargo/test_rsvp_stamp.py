@@ -26,6 +26,7 @@ from vultron.config.actor import ActorConfig
 from vultron.core.behaviors.embargo.rsvp_stamp import (
     stamp_invite_rsvp_deadline,
 )
+from vultron.core.models.embargo_event import EmbargoEvent
 from vultron.errors import VultronNotFoundError
 from vultron.wire.as2.vocab.objects.embargo_event import as_EmbargoEvent
 
@@ -96,6 +97,7 @@ def test_the_deadline_never_passes_the_embargo_end(
 ) -> None:
     embargo_id = _embargo(dl, 5)
     embargo = dl.read(embargo_id)
+    assert isinstance(embargo, EmbargoEvent)
 
     stamp = stamp_invite_rsvp_deadline(dl, embargo_id, AT)
 

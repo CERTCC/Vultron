@@ -1,5 +1,6 @@
 """Shared fixtures-as-functions for the spec linter tests."""
 
+from pathlib import Path
 from typing import Any
 
 from vultron.metadata.specs.schema import RFC2119Priority
@@ -15,7 +16,9 @@ _VERIFIED = "A unit test checks it."
 
 
 def _minimal_spec(
-    spec_id="TST-01-001", priority="MUST", extra=None
+    spec_id: str = "TST-01-001",
+    priority: str = "MUST",
+    extra: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     spec = {
         "id": spec_id,
@@ -51,7 +54,9 @@ def _minimal_spec(
 # ---------------------------------------------------------------------------
 
 
-def _make_adr_dir(tmp_path, adr_numbers=None):
+def _make_adr_dir(
+    tmp_path: Path, adr_numbers: list[str] | None = None
+) -> Path:
     """Create a fake docs/adr/ directory with stub ADR files."""
     adr_dir = tmp_path / "docs" / "adr"
     adr_dir.mkdir(parents=True)
@@ -69,7 +74,7 @@ def _make_adr_dir(tmp_path, adr_numbers=None):
 # ---------------------------------------------------------------------------
 
 
-def _repo_with_specs(tmp_path) -> tuple[Any, Any]:
+def _repo_with_specs(tmp_path: Path) -> tuple[Path, Path]:
     """Return (repo_root, spec_dir) — lint() treats spec_dir.parent as the root.
 
     Creates the top-level directories the phantom-path tests reference, so a
@@ -89,7 +94,7 @@ def _repo_with_specs(tmp_path) -> tuple[Any, Any]:
 
 
 def _minimal_spec_no_stories(
-    priority="MUST", kind="protocol"
+    priority: str = "MUST", kind: str = "protocol"
 ) -> dict[str, Any]:
     """Return a minimal spec file with NO stories: field."""
     spec = {
@@ -111,7 +116,9 @@ def _minimal_spec_no_stories(
     }
 
 
-def _write_dated_adr(adr_dir, num, status, updated, override="") -> None:
+def _write_dated_adr(
+    adr_dir: Path, num: str, status: str, updated: str, override: str = ""
+) -> None:
     (adr_dir / f"{num}-stub.md").write_text(
         f"---\nstatus: {status}\ncreated: {updated}\nupdated: {updated}\n"
         f"revision: 1\n{override}---\n# ADR-{num}\n"

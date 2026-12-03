@@ -304,7 +304,7 @@ def test_declared_types_have_no_slot(semantic_type: str) -> None:
 
 
 @pytest.mark.parametrize("semantic_type", sorted(AWAITING_COMMIT))
-def test_each_owned_gap_names_its_issue(semantic_type) -> None:
+def test_each_owned_gap_names_its_issue(semantic_type: str) -> None:
     reason = AWAITING_COMMIT[semantic_type]
     assert reason.startswith("#"), reason
 

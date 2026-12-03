@@ -26,6 +26,7 @@ from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.adapters.driven.trigger_activity_adapter import (
     TriggerActivityAdapter,
 )
+from vultron.core.models.protocols import PersistableModel
 from vultron.core.models.received_activity_record import (
     ReceivedActivityRecord,
     ReceivedStage,
@@ -81,7 +82,12 @@ def _invite(actor: str, invitee: str) -> as_Invite:
     )
 
 
-def _read(reader: Any, loader: Any, dl: Any, *args: str) -> Any:
+def _read(
+    reader: Callable[..., ReceivedActivityView | PersistableModel],
+    loader: TriggerActivityAdapter,
+    dl: SqliteDataLayer,
+    *args: str,
+) -> ReceivedActivityView | PersistableModel:
     """Call *reader* with the arguments it takes."""
     if reader is read_held_activity:
         return reader(loader, dl, *args)

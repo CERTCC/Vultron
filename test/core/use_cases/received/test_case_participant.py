@@ -26,6 +26,9 @@ from test.support.objects import authored_at, make
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_participant import CaseParticipant
+from vultron.core.models.events.case_participant import (
+    RemoveParticipantFromCaseReceivedEvent,
+)
 from vultron.core.models.received_activity_record import (
     ReceivedActivityRecord,
 )
@@ -228,7 +231,9 @@ def _owner_reinstates(actor_id: str, case_id: str) -> as_Add:
     )
 
 
-def _remove(dl: SqliteDataLayer, event) -> HandlerResult:
+def _remove(
+    dl: SqliteDataLayer, event: RemoveParticipantFromCaseReceivedEvent
+) -> HandlerResult:
     return _move(RemoveParticipantFromCaseReceivedUseCase, dl, event)
 
 
@@ -238,7 +243,8 @@ def _move(
         | RemoveParticipantFromCaseReceivedUseCase
     ],
     dl: SqliteDataLayer,
-    event,
+    # The event's type follows *use_case*: the Remove or the Reinstate event.
+    event: Any,  # noqa: ANN401 - no one event type fits both use cases
 ) -> HandlerResult:
     from vultron.adapters.driven.sync_activity_adapter import (
         SyncActivityAdapter,

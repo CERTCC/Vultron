@@ -51,10 +51,13 @@ from vultron.adapters.driving.fastapi.outbox_handler import (
     drain as oh,
 )
 from vultron.adapters.driving.fastapi.outbox_lanes import RowOutcome
+from vultron.adapters.outbox_dead_letter import OutboxRetryStore
 from vultron.adapters.outbox_sealed_body import (
     SealedOutboundBody,
     sealed_body_id,
 )
+from vultron.core.ports.datalayer import DataLayer
+from vultron.core.ports.emitter import ActivityEmitter
 
 ACTOR = "https://example.org/actors/case-manager"
 PEER_A = "https://example.org/actors/a"
@@ -124,7 +127,13 @@ class _Recorder:
         self._inflight: dict[str, int] = {}
         self.max_inflight: dict[str, int] = {}
 
-    async def __call__(self, actor_id, activity_id, dl, emitter) -> None:
+    async def __call__(
+        self,
+        actor_id: str,
+        activity_id: str,
+        dl: DataLayer,
+        emitter: ActivityEmitter,
+    ) -> None:
         self.attempted.append(activity_id)
         recipients = list(self._activities[activity_id].to)
         for r in recipients:
@@ -206,7 +215,12 @@ def test_slow_recipient_does_not_delay_another_recipient(
     b1_done = asyncio.Event()
     order: list[str] = []
 
-    async def gated(actor_id, activity_id, dl_, emitter) -> None:
+    async def gated(
+        actor_id: str,
+        activity_id: str,
+        dl_: DataLayer,
+        emitter: ActivityEmitter,
+    ) -> None:
         if activity_id == "urn:test:a1":
             await asyncio.wait_for(b1_done.wait(), timeout=2.0)
         order.append(activity_id)
@@ -393,7 +407,12 @@ def test_nested_drain_request_returns_and_the_holder_looks_again(
     rec = _Recorder(activities)
     delivered_a1 = asyncio.Event()
 
-    async def reentrant(actor_id, activity_id, dl_, emitter) -> None:
+    async def reentrant(
+        actor_id: str,
+        activity_id: str,
+        dl_: DataLayer,
+        emitter: ActivityEmitter,
+    ) -> None:
         await rec(actor_id, activity_id, dl_, emitter)
         if activity_id == "urn:test:a1":
             delivered_a1.set()
@@ -463,7 +482,12 @@ def test_escaping_delivery_error_requeues_every_undelivered_row(
     started_a1 = asyncio.Event()
 
     async def exploding_row(
-        actor_id, activity_id, dl_, emitter, retry, errs
+        actor_id: str,
+        activity_id: str,
+        dl_: DataLayer,
+        emitter: ActivityEmitter,
+        retry: OutboxRetryStore,
+        errs: dict[str, int],
     ) -> RowOutcome:
         if activity_id == "urn:test:a1":
             started_a1.set()
@@ -495,7 +519,12 @@ def test_cancelling_the_drain_requeues_in_flight_and_waiting_rows(
     dl = _mock_dl(queue, activities)
     started = asyncio.Event()
 
-    async def slow(actor_id, activity_id, dl_, emitter) -> None:
+    async def slow(
+        actor_id: str,
+        activity_id: str,
+        dl_: DataLayer,
+        emitter: ActivityEmitter,
+    ) -> None:
         started.set()
         await asyncio.sleep(10)
 

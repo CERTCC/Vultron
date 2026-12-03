@@ -25,7 +25,7 @@ import logging
 from collections.abc import Callable, Iterator
 from datetime import datetime
 from types import SimpleNamespace
-from typing import Any
+from typing import Any, Never
 from unittest.mock import Mock
 
 import pytest
@@ -48,10 +48,14 @@ from vultron.adapters.inbox_staging import InlineObjectStaging
 from vultron.adapters.outbox_sealed_body import read_sealed_body_dict
 from vultron.core.behaviors.inbox import InboxOutcome, InboxOutcomeStatus
 from vultron.core.models._helpers import now_utc
+from vultron.core.models.events import VultronEvent
 from vultron.core.models.fault_classes import (
     VULTRON_FAILURE_INTERNAL_PROCESSING_ERROR,
 )
+from vultron.core.models.received_activity_record import ReceivedActivityRecord
 from vultron.core.models.use_case_result import HandlerResult
+from vultron.core.ports.datalayer import DataLayer
+from vultron.core.ports.dispatcher import ActivityDispatcher
 from vultron.errors import VultronProtocolViolationError, VultronWiringError
 from vultron.wire.as2.factories import (
     add_note_to_case_activity,
@@ -157,7 +161,7 @@ def _dispatcher(
     return dispatcher
 
 
-def _raises(_event: Any, _dl: Any) -> HandlerResult:
+def _raises(_event: VultronEvent, _dl: DataLayer) -> HandlerResult:
     raise RuntimeError("the use case raised")
 
 
@@ -171,7 +175,9 @@ def _run(dl: SqliteDataLayer, dispatcher: Mock) -> None:
 
 
 def _rebuild_raises(monkeypatch: pytest.MonkeyPatch, error: Exception) -> None:
-    def _raise(self: InlineObjectStaging, _pending: Any) -> Any:
+    def _raise(
+        self: InlineObjectStaging, _pending: ReceivedActivityRecord
+    ) -> Never:
         raise error
 
     monkeypatch.setattr(InlineObjectStaging, "_rebuild_from", _raise)
@@ -205,7 +211,7 @@ def test_a_failing_replay_is_answered_only_when_dead_lettered(
     item = _queued_item(dl)
     faults_seen: list[int] = []
 
-    def _raise(event: Any, store: Any) -> HandlerResult:
+    def _raise(event: VultronEvent, store: DataLayer) -> HandlerResult:
         faults_seen.append(len(_faults_queued(dl)))
         return _raises(event, store)
 
@@ -279,7 +285,7 @@ def test_a_retry_that_succeeds_is_never_answered(
     item = _queued_item(dl)
     calls: list[str] = []
 
-    def _fail_once(event: Any, store: Any) -> HandlerResult:
+    def _fail_once(event: VultronEvent, store: DataLayer) -> HandlerResult:
         calls.append(event.activity_id)
         if len(calls) == 1:
             return _raises(event, store)
@@ -410,7 +416,7 @@ def test_a_replay_rejected_before_dispatch_is_not_lost(
     _max_attempts(monkeypatch, 2)
     item = _queued_item(dl)
 
-    def _extract_raises(*_args: Any, **_kwargs: Any) -> Any:
+    def _extract_raises(*_args: Any, **_kwargs: Any) -> Never:
         raise RuntimeError("extraction failed")
 
     monkeypatch.setattr(pipeline, "extract_event", _extract_raises)
@@ -582,7 +588,7 @@ _ACT_WRITE = "https://example.org/notes/written-by-the-act"
 def _writes_then(dl: SqliteDataLayer, error: BaseException) -> Callable:
     """A use case that writes to the receiver's store, then raises *error*."""
 
-    def _act(_event: Any, _store: Any) -> HandlerResult:
+    def _act(_event: VultronEvent, _store: DataLayer) -> HandlerResult:
         dl.save(
             make(as_Note, id_=_ACT_WRITE, content="kept only if committed")
         )
@@ -681,7 +687,11 @@ def _serve_once(
 
     dispatched: list[str] = []
 
-    def _dispatch(event: Any, dl: Any, dispatcher: Any = None) -> Any:
+    def _dispatch(
+        event: VultronEvent,
+        dl: DataLayer,
+        dispatcher: ActivityDispatcher | None = None,
+    ) -> HandlerResult:
         dispatched.append(event.activity_id)
         return use_case(event, dl)
 
@@ -735,7 +745,7 @@ def test_a_failing_startup_replay_is_requeued_with_its_count(
 
     counts: list[int] = []
 
-    def _raise(event: Any, store: Any) -> HandlerResult:
+    def _raise(event: VultronEvent, store: DataLayer) -> HandlerResult:
         counts.append(dl.get_inbox_attempt_count(item.id_))
         return _raises(event, store)
 
@@ -769,7 +779,7 @@ def test_a_startup_replay_that_raises_does_not_stop_the_next_actor(
     stores = {_RECEIVER: dl, empty_id: empty, other_id: other}
     replayed: list[str] = []
 
-    async def _replay(store: Any, actor_id: str, *_args: Any) -> None:
+    async def _replay(store: DataLayer, actor_id: str, *_args: Any) -> None:
         replayed.append(actor_id)
         if actor_id == _RECEIVER:
             raise RuntimeError("store fault")

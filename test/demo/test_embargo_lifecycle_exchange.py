@@ -32,6 +32,9 @@ from vultron.demo.actor_session import ActorSession
 from vultron.demo.exchange import embargo_lifecycle as lifecycle
 from vultron.demo.helpers.polling import case_actor as polling_case_actor
 from vultron.demo.utils.failures import _demo_failures
+from vultron.wire.as2.vocab.objects.vulnerability_case import (
+    as_VulnerabilityCase,
+)
 
 #: Clear the process-global failure accumulator around every test.
 pytestmark = pytest.mark.usefixtures("fresh_demo_failures")
@@ -136,7 +139,9 @@ def polls() -> Iterator[tuple[dict[str, MagicMock | AsyncMock], list[str]]]:
 
 @pytest.mark.spec("DEMOMA-20-002")
 class TestProposeAndActivate:
-    def _run(self, case, log) -> tuple[MagicMock, MagicMock, MagicMock]:
+    def _run(
+        self, case: as_VulnerabilityCase, log: list[str]
+    ) -> tuple[MagicMock, MagicMock, MagicMock]:
         reporter, coordinator, vendor = (
             _session(n, log) for n in ("reporter", "coordinator", "vendor")
         )
@@ -320,7 +325,10 @@ class TestProposeAndActivate:
 
 class TestProposeRevision:
     def _run(
-        self, case, log, owner_is_proposer=False
+        self,
+        case: as_VulnerabilityCase,
+        log: list[str],
+        owner_is_proposer: bool = False,
     ) -> tuple[MagicMock, MagicMock, MagicMock]:
         proposing = _session("proposer", log)
         accepting = _session("acceptor", log)

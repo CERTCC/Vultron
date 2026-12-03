@@ -13,7 +13,6 @@
 """Which references a receiver fetches, and the case host's read (AKM-05)."""
 
 from datetime import timedelta
-from typing import Any
 
 import pytest
 
@@ -35,7 +34,7 @@ from vultron.core.models.case_participant import CaseParticipant
 from vultron.core.models.case_reference import CaseReference
 from vultron.core.models.dimensions import RmDimension
 from vultron.core.models.embargo_event import EmbargoEvent
-from vultron.core.models.events import MessageSemantics
+from vultron.core.models.events import AnyReceivedEvent, MessageSemantics
 from vultron.core.models.events.embargo import (
     AnnounceEmbargoEventToCaseReceivedEvent,
 )
@@ -91,7 +90,7 @@ def _embargo(case_id: str, days: int = 30) -> EmbargoEvent:
     )
 
 
-def _unresolvable(case_id: str, object_id: str) -> Any:
+def _unresolvable(case_id: str, object_id: str) -> AnyReceivedEvent:
     activity = parse_activity(
         signed_body(
             {
@@ -110,7 +109,7 @@ def _unresolvable(case_id: str, object_id: str) -> Any:
     return event
 
 
-def _proposal(actor: Any) -> Any:
+def _proposal(actor: str | dict[str, str]) -> AnyReceivedEvent:
     activity = parse_activity(
         signed_body(
             {
@@ -140,7 +139,9 @@ def _proposal(actor: Any) -> Any:
     return extract_event(activity)
 
 
-def _announce(case: VulnerabilityCase, embargo: EmbargoEvent) -> Any:
+def _announce(
+    case: VulnerabilityCase, embargo: EmbargoEvent
+) -> AnnounceEmbargoEventToCaseReceivedEvent:
     return AnnounceEmbargoEventToCaseReceivedEvent(
         ledger_position=TEST_SENDER_POSITION,
         activity_id="https://example.org/activities/announce-1",

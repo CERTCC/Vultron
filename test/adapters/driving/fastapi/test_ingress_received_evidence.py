@@ -53,6 +53,8 @@ from vultron.core.behaviors.case.nodes.intake import (
 )
 from vultron.core.behaviors.inbox import InboxOutcomeStatus, process_payload
 from vultron.core.models._helpers import now_utc
+from vultron.core.models.events import VultronEvent
+from vultron.core.models.protocols import PersistableModel
 from vultron.core.models.received_activity_record import (
     ReceivedActivityRecord,
     ReceivedStage,
@@ -64,6 +66,7 @@ from vultron.core.services.received_outcome import write_receipt_stub
 from vultron.errors import VultronReusedActivityIdError, VultronWiringError
 from vultron.wire.as2.factories import add_log_entry_activity
 from vultron.wire.as2.parser import parse_activity
+from vultron.wire.as2.vocab.base.objects.activities.base import as_Activity
 from vultron.wire.as2.vocab.base.objects.activities.transitive import (
     as_TransitiveActivity,
 )
@@ -225,12 +228,12 @@ class _RecordingDispatch:
     def __init__(self) -> None:
         self.dispatched: list[Any] = []
 
-    def dispatch(self, event: Any) -> HandlerResult:
+    def dispatch(self, event: VultronEvent) -> HandlerResult:
         self.dispatched.append(event)
         return HandlerResult.applied()
 
     def emit_processing_fault(
-        self, event: Any, failure_class: str, *, at: object = None
+        self, event: VultronEvent, failure_class: str, *, at: object = None
     ) -> None:
         raise AssertionError("a refused delivery is never dispatched")
 
@@ -622,8 +625,9 @@ def test_in_place_hydration_carries_the_evidence(
     is made to return a fresh copy with no evidence of its own.
     """
 
-    def _fresh_copy(obj: Any) -> Any:
+    def _fresh_copy(obj: PersistableModel) -> PersistableModel:
         fresh = obj.model_copy(deep=True)
+        assert isinstance(fresh, as_Activity)
         fresh._received_evidence = None
         return fresh
 

@@ -85,7 +85,9 @@ def test_the_author_is_read_from_an_inline_actor() -> None:
 
 
 @pytest.mark.parametrize("actor", [None, "", {"type": "Person"}])
-def test_a_body_naming_no_actor_needs_an_explicit_author(actor: Any) -> None:
+def test_a_body_naming_no_actor_needs_an_explicit_author(
+    actor: object,
+) -> None:
     body = _body(actor=actor)
 
     with pytest.raises(ValueError, match="author="):

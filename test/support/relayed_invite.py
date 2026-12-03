@@ -27,6 +27,7 @@ from test.support.act_runner import run_in_act
 from test.support.embargo_register import activate, propose
 from test.support.future_dates import days_from_now
 from test.support.objects import authored_at, make
+from test.support.received import MakePayload
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.adapters.driven.sync_activity_adapter import SyncActivityAdapter
 from vultron.adapters.driven.trigger_activity_adapter import (
@@ -140,7 +141,7 @@ def deliver_relayed_invite(
     dl: SqliteDataLayer,
     case: VulnerabilityCase,
     embargo: as_EmbargoEvent,
-    make_payload: Any,
+    make_payload: MakePayload,
     *,
     invite_id: str | None = None,
 ) -> HandlerResult:

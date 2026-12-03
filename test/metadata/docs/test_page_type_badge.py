@@ -271,7 +271,7 @@ def test_home_template_marks_only_the_first_button_primary() -> None:
     ids=["empty", "no-hero", "no-meta"],
 )
 def test_home_template_renders_nothing_extra_when_no_hero(
-    meta: dict[str, str] | None,
+    meta: dict[str, object] | None,
 ) -> None:
     html = _render_home(meta)
 

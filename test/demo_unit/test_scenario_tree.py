@@ -235,7 +235,7 @@ def test_every_choice_is_taken_by_a_registered_scenario() -> None:
         ("reporter-whom-to-tell", "not a sequence"),
     ],
 )
-def test_a_malformed_path_is_refused(path: Any, match: str) -> None:
+def test_a_malformed_path_is_refused(path: object, match: str) -> None:
     with pytest.raises(DemoScenarioRegistryError, match=match):
         validate_path(path)
 

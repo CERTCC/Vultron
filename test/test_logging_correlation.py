@@ -27,7 +27,6 @@ import sys
 import uuid
 from collections.abc import Iterator
 from logging import Logger
-from typing import Never
 
 import pytest
 
@@ -166,7 +165,7 @@ def test_nested_context_overrides_then_restores_the_outer_ids() -> None:
     assert current_correlation() == {}
 
 
-def test_context_restores_when_the_block_raises() -> Never:
+def test_context_restores_when_the_block_raises() -> None:
     with pytest.raises(RuntimeError):
         with correlation_context(activity_id=ACTIVITY):
             raise RuntimeError("boom")

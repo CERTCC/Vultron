@@ -77,7 +77,7 @@ def test_an_activity_addressed_to_others_fails_fast() -> None:
     ],
     ids=["none", "in-handling", "deferred", "archived", "refused"],
 )
-def test_the_wait_ends_at_an_outcome(record: Any, reached: bool) -> None:
+def test_the_wait_ends_at_an_outcome(record: object, reached: bool) -> None:
     assert demo_inbox._delivery_outcome_reached(record) is reached
 
 

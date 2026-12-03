@@ -32,7 +32,8 @@ def mock_dl() -> MagicMock:
 
 
 @pytest.fixture
-def unknown_event():
+def unknown_event() -> UnknownReceivedEvent:
+
     return UnknownReceivedEvent(
         activity_id="https://example.org/activities/test-unknown",
         actor_id="https://example.org/actors/test-actor",
@@ -47,14 +48,14 @@ class TestUseCaseProtocol:
         assert get_args(UseCase) == ()
 
     def test_unknown_use_case_satisfies_protocol(
-        self, mock_dl: MagicMock, unknown_event
+        self, mock_dl: MagicMock, unknown_event: UnknownReceivedEvent
     ) -> None:
         use_case = UnknownUseCase(mock_dl, unknown_event)
         assert hasattr(use_case, "execute")
         assert callable(use_case.execute)
 
     def test_protocol_structural_check(
-        self, mock_dl: MagicMock, unknown_event
+        self, mock_dl: MagicMock, unknown_event: UnknownReceivedEvent
     ) -> None:
         use_case: UseCase = UnknownUseCase(mock_dl, unknown_event)
         assert use_case is not None
@@ -65,7 +66,7 @@ class TestUnknownUseCase:
     def test_execute_logs_warning(
         self,
         mock_dl: MagicMock,
-        unknown_event,
+        unknown_event: UnknownReceivedEvent,
         caplog: pytest.LogCaptureFixture,
     ) -> None:
         import logging
@@ -81,7 +82,7 @@ class TestUnknownUseCase:
     @pytest.mark.spec("HP-01-003")
     @pytest.mark.spec("SE-04-006")
     def test_execute_refuses_unrecognized_activity(
-        self, mock_dl: MagicMock, unknown_event
+        self, mock_dl: MagicMock, unknown_event: UnknownReceivedEvent
     ) -> None:
         """An activity with no recognized semantics was not processed (#2255)."""
         use_case = UnknownUseCase(mock_dl, unknown_event)
@@ -91,13 +92,13 @@ class TestUnknownUseCase:
         assert "unrecognized" in result.reason
 
     def test_dl_injected_via_constructor(
-        self, mock_dl: MagicMock, unknown_event
+        self, mock_dl: MagicMock, unknown_event: UnknownReceivedEvent
     ) -> None:
         use_case = UnknownUseCase(mock_dl, unknown_event)
         assert use_case._dl is mock_dl
 
     def test_request_injected_via_constructor(
-        self, mock_dl: MagicMock, unknown_event
+        self, mock_dl: MagicMock, unknown_event: UnknownReceivedEvent
     ) -> None:
         use_case = UnknownUseCase(mock_dl, unknown_event)
         assert use_case._request is unknown_event

@@ -31,7 +31,6 @@ id, not the skip, keeps the note single.
 """
 
 import json
-from typing import Any
 
 import pytest
 
@@ -49,6 +48,8 @@ from vultron.core.behaviors.note.case_manager_note import (
 from vultron.core.models.activity_ids import derived_object_id
 from vultron.core.models.case_participant import CaseParticipant
 from vultron.core.models.dimensions import RmDimension
+from vultron.core.models.events import AnyReceivedEvent
+from vultron.core.models.events.base import VultronEvent
 from vultron.core.models.participant_status import ParticipantStatus
 from vultron.core.models.use_case_result import HandlerDisposition
 from vultron.core.states.cs import CS_pxa
@@ -61,6 +62,7 @@ from vultron.wire.as2.factories import (
     rm_engage_case_activity,
 )
 from vultron.wire.as2.parser import parse_activity
+from vultron.wire.as2.vocab.base.objects.activities.base import as_Activity
 
 from ._ledger_network import (
     BYSTANDER,
@@ -72,7 +74,7 @@ from ._ledger_network import (
 from .test_case_manager_note_replay import RECOMMENDED, _notes, _set_rm
 
 
-def _event_for(net: LedgerNetwork, activity: Any) -> Any:
+def _event_for(net: LedgerNetwork, activity: as_Activity) -> AnyReceivedEvent:
     """*activity* as the CASE_MANAGER's inbox extracts it, stamped as sent."""
     body = net.delivered_body(
         json.loads(dump_outbound_body(activity)), receiver=MANAGER
@@ -91,7 +93,7 @@ def _note_entries(net: LedgerNetwork) -> list[str]:
 
 
 def _assert_recorded_once(
-    net: LedgerNetwork, rerun: Rerun, kind: str, event: Any
+    net: LedgerNetwork, rerun: Rerun, kind: str, event: VultronEvent
 ) -> None:
     """The first run recorded the note under its derived id; the re-run nothing."""
     notes = [n.id_ for n in _notes(net, MANAGER)]
@@ -130,7 +132,7 @@ def test_a_rerun_rm_gap_records_no_second_note() -> None:
     _assert_recorded_once(net, rerun, "rm-anomaly", event)
 
 
-def _regression_event(net: LedgerNetwork) -> Any:
+def _regression_event(net: LedgerNetwork) -> AnyReceivedEvent:
     participant = net.stores[MANAGER].read(
         net.case(MANAGER).actor_participant_index[BYSTANDER]
     )
@@ -218,7 +220,7 @@ def test_a_rerun_reinforcing_suggestion_records_no_second_note() -> None:
         "https://example.org/cases/note-rerun-reinforcing", em_state=EM.NONE
     )
 
-    def _recommend(recommender: str) -> Any:
+    def _recommend(recommender: str) -> AnyReceivedEvent:
         return _event_for(
             net,
             recommend_actor_activity(

@@ -23,6 +23,7 @@ field value (MSM-08-003).
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 
 from collections import Counter
+from enum import Enum
 from pathlib import Path
 from typing import Any
 
@@ -225,7 +226,7 @@ def test_evolved_occasion_carries_no_shorthand() -> None:
     ],
 )
 def test_field_value_accepts_a_member_of_the_field_enum(
-    object_type: type, field_name: str, value: Any
+    object_type: type, field_name: str, value: Enum
 ) -> None:
     distinguisher = FieldValue(
         object_type=object_type, field=field_name, value=value

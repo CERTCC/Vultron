@@ -83,7 +83,7 @@ def test_cs_state_returns_the_named_member(member: CS) -> None:
 @pytest.mark.parametrize("parser", _PARSERS, ids=lambda f: f.__name__)
 @pytest.mark.parametrize("bad", _NOT_STATES, ids=repr)
 def test_every_parser_refuses_a_string_naming_no_state(
-    parser: Callable[..., Any], bad
+    parser: Callable[..., Any], bad: str
 ) -> None:
     with pytest.raises(StateValidationError):
         parser(bad)

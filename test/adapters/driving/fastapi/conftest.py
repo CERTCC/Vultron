@@ -32,7 +32,7 @@ from vultron.wire.as2.vocab.base.objects.actors import as_Service
 
 
 @pytest.fixture
-def client(datalayer) -> Iterator[TestClient]:
+def client(datalayer: SqliteDataLayer) -> Iterator[TestClient]:
     from vultron.adapters.driven.datalayer import get_datalayer
 
     app.dependency_overrides = {}
@@ -62,7 +62,7 @@ def dl_actor_id(dl_route_key: str) -> str:
 
 
 @pytest.fixture
-def datalayer(dl_actor_id) -> Iterator[SqliteDataLayer]:
+def datalayer(dl_actor_id: str) -> Iterator[SqliteDataLayer]:
     from vultron.adapters.driven.datalayer import (
         get_datalayer,
         reset_datalayer,

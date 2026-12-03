@@ -21,6 +21,7 @@ import pytest
 
 from test.conftest import TEST_ACTOR_ID
 from test.core.use_cases.received.conftest import (
+    SeedCaseManager,
     seed_case_owner_participant,
     seed_case_participant,
 )
@@ -37,6 +38,7 @@ from test.support.embargo_register import (
     write_consent_rows,
 )
 from test.support.objects import authored_at, make
+from test.support.received import MakePayload
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.adapters.driven.sync_activity_adapter import SyncActivityAdapter
 from vultron.adapters.driven.trigger_activity_adapter import (
@@ -48,6 +50,10 @@ from vultron.core.models.actor_recommendation_record import (
 )
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_participant import CaseParticipant
+from vultron.core.models.events.actor import (
+    InviteActorToCaseReceivedEvent,
+    OfferActorToCaseReceivedEvent,
+)
 from vultron.core.models.use_case_result import (
     HandlerDisposition,
     HandlerResult,
@@ -90,7 +96,7 @@ class TestOfferActorToCaseReceivedUseCase:
 
     def _setup_dl(
         self,
-        seed_case_manager,
+        seed_case_manager: SeedCaseManager,
         owner_is_local: bool = True,
         manager_id: str = TEST_ACTOR_ID,
         recommender_roles: list | None = None,
@@ -340,7 +346,9 @@ class TestOfferActorToCaseReceivedUseCase:
         return dl, activity, event
 
     @staticmethod
-    def _run(dl: SqliteDataLayer, event) -> HandlerResult:
+    def _run(
+        dl: SqliteDataLayer, event: OfferActorToCaseReceivedEvent
+    ) -> HandlerResult:
         return run_in_act(
             OfferActorToCaseReceivedUseCase(
                 dl,
@@ -758,7 +766,9 @@ class TestOfferActorToCaseAtNonCaseManager:
         dl.create(case)
         return dl
 
-    def _event(self, make_payload):
+    def _event(
+        self, make_payload: MakePayload
+    ) -> OfferActorToCaseReceivedEvent:
         activity = recommend_actor_activity(
             make(as_Actor, id_=self._RECOMMENDED_ID),
             target=_case_ref(self._CASE_ID),
@@ -844,7 +854,9 @@ class TestOwnersInviteAtCaseManager:
     _CASE_ID = "https://example.org/cases/owner-invite-case"
 
     def _setup_dl(
-        self, seed_case_manager, with_active_embargo=False
+        self,
+        seed_case_manager: SeedCaseManager,
+        with_active_embargo: bool = False,
     ) -> SqliteDataLayer:
         from test.support.future_dates import FAR_FUTURE
         from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
@@ -891,7 +903,13 @@ class TestOwnersInviteAtCaseManager:
             agree_to_active_embargo(dl, case, self._OWNER_ID)
         return dl
 
-    def _event(self, dl, make_payload, roles=None, invitee_id=None):
+    def _event(
+        self,
+        dl: SqliteDataLayer,
+        make_payload: MakePayload,
+        roles: list[str] | None = None,
+        invitee_id: str | None = None,
+    ) -> InviteActorToCaseReceivedEvent:
         """The Owner's Invite, as its own store would build it."""
         case = dl.read_case(self._CASE_ID)
         assert case is not None
@@ -911,7 +929,11 @@ class TestOwnersInviteAtCaseManager:
         return make_payload(activity, receiving_actor_id=TEST_ACTOR_ID, at=dl)
 
     def _deliver(
-        self, dl, make_payload, roles=None, event=None
+        self,
+        dl: SqliteDataLayer,
+        make_payload: MakePayload,
+        roles: list[str] | None = None,
+        event: InviteActorToCaseReceivedEvent | None = None,
     ) -> HandlerResult:
         event = event or self._event(dl, make_payload, roles=roles)
         return run_in_act(
@@ -1203,7 +1225,7 @@ class TestSuggestionFromNonParticipant:
         return dl
 
     def _deliver(
-        self, dl, make_payload, sender_id: str
+        self, dl: SqliteDataLayer, make_payload: MakePayload, sender_id: str
     ) -> tuple[HandlerResult, as_Offer]:
         activity = recommend_actor_activity(
             make(as_Actor, id_=self._RECOMMENDED_ID),

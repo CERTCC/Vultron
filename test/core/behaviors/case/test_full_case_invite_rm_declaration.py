@@ -65,7 +65,11 @@ from vultron.adapters.driven.trigger_activity_adapter import (
 from vultron.adapters.driven.wire_render.as2 import As2WireRenderAdapter
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_participant import CaseParticipant
-from vultron.core.models.use_case_result import HandlerDisposition
+from vultron.core.models.ledger_position import LedgerPosition
+from vultron.core.models.use_case_result import (
+    HandlerDisposition,
+    HandlerResult,
+)
 from vultron.core.states.cs import CS_pxa, CS_vf
 from vultron.core.states.rm import RM, RMDeclaration
 from vultron.core.sync_helpers import ledger_tail_position
@@ -80,12 +84,15 @@ from vultron.wire.as2.factories import (
     rm_reject_full_case_invite_activity,
     rm_tentative_reject_full_case_invite_activity,
 )
+from vultron.wire.as2.vocab.base.objects.activities.transitive import as_Invite
 from vultron.wire.as2.vocab.base.objects.actors import as_Organization
 
 _INVITE_ID = f"{CASE_ID}/invitations/rm-rule-test"
 
 
-def _seed_with_invite(dl: SqliteDataLayer, current: RM) -> tuple[Any, Any]:
+def _seed_with_invite(
+    dl: SqliteDataLayer, current: RM
+) -> tuple[as_Invite, LedgerPosition]:
     """Seed the CASE_MANAGER's store and return ``(invite, tail)``.
 
     Seeds the case via the shared table helper so the participant is at
@@ -123,10 +130,10 @@ def _seed_with_invite(dl: SqliteDataLayer, current: RM) -> tuple[Any, Any]:
 def _deliver(
     dl: SqliteDataLayer,
     declared: RM,
-    invite: Any,
-    tail: Any,
+    invite: as_Invite,
+    tail: LedgerPosition,
     sender: str = ACTOR_ID,
-) -> Any:
+) -> HandlerResult:
     """Route the appropriate reply as the CASE_MANAGER's inbox would."""
     builders: dict[RM, Callable[..., Any]] = {
         RM.VALID: rm_accept_full_case_invite_activity,
@@ -166,7 +173,9 @@ class TestFullCaseInviteRepliesApplyTheSharedRule:
     @pytest.mark.spec("RSH-08-001")
     @pytest.mark.parametrize("case", cases_declaring(*_DECLARED))
     def test_records_what_the_rule_accepts(
-        self, case: RMDeclarationCase, store_for
+        self,
+        case: RMDeclarationCase,
+        store_for: Callable[[str], SqliteDataLayer],
     ) -> None:
         dl = store_for(CASE_MANAGER_ID)
         invite, tail = _seed_with_invite(dl, case.current)
@@ -201,7 +210,7 @@ class TestFullCaseInviteRepliesApplyTheSharedRule:
     def test_flags_and_notes_the_same_anomalies(
         self,
         case: RMDeclarationCase,
-        store_for,
+        store_for: Callable[[str], SqliteDataLayer],
         caplog: pytest.LogCaptureFixture,
     ) -> None:
         dl = store_for(CASE_MANAGER_ID)
@@ -227,7 +236,9 @@ class TestClosedInviteeReply:
         "case", cases_declaring(*_DECLARED, sender_closed=True)
     )
     def test_closed_invitee_reply_changes_nothing(
-        self, case: RMDeclarationCase, store_for
+        self,
+        case: RMDeclarationCase,
+        store_for: Callable[[str], SqliteDataLayer],
     ) -> None:
         dl = store_for(CASE_MANAGER_ID)
         invite, tail = _seed_with_invite(dl, case.current)
@@ -276,7 +287,7 @@ class TestSenderMustBeTheInvitee:
         "declared", list(_DECLARED), ids=lambda rm: rm.name
     )
     def test_non_invitee_sender_is_refused(
-        self, declared: RM, store_for
+        self, declared: RM, store_for: Callable[[str], SqliteDataLayer]
     ) -> None:
         dl = store_for(CASE_MANAGER_ID)
         invite, tail = _seed_with_invite(dl, RM.RECEIVED)

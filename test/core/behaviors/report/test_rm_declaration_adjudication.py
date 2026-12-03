@@ -75,7 +75,7 @@ from vultron.adapters.driven.trigger_activity_adapter import (
     TriggerActivityAdapter,
 )
 from vultron.adapters.driven.wire_render.as2 import As2WireRenderAdapter
-from vultron.core.behaviors.bridge import BTBridge
+from vultron.core.behaviors.bridge import BTBridge, BTExecutionResult
 from vultron.core.behaviors.status.add_participant_status_tree import (
     add_participant_status_tree,
 )
@@ -84,7 +84,10 @@ from vultron.core.models.case_participant import CaseParticipant
 from vultron.core.models.dimensions import RmDimension
 from vultron.core.models.embargo_event import EmbargoEvent
 from vultron.core.models.report import VulnerabilityReport
-from vultron.core.models.use_case_result import HandlerDisposition
+from vultron.core.models.use_case_result import (
+    HandlerDisposition,
+    HandlerResult,
+)
 from vultron.core.states.cs import CS_pxa, CS_vf
 from vultron.core.states.rm import RM, RMDeclaration
 from vultron.core.sync_helpers import ledger_tail_position
@@ -107,6 +110,10 @@ from vultron.wire.as2.factories import (
     rm_submit_report_activity,
     rm_validate_report_activity,
 )
+from vultron.wire.as2.vocab.base.objects.activities.transitive import (
+    as_Add,
+    as_Offer,
+)
 from vultron.wire.as2.vocab.objects.case_participant import as_CaseParticipant
 from vultron.wire.as2.vocab.objects.case_status import as_ParticipantStatus
 from vultron.wire.as2.vocab.objects.vulnerability_case import (
@@ -117,7 +124,7 @@ from vultron.wire.as2.vocab.objects.vulnerability_report import (
 )
 
 
-def _offer() -> Any:
+def _offer() -> as_Offer:
     return rm_submit_report_activity(
         make(
             as_VulnerabilityReport,
@@ -210,7 +217,7 @@ def _deliver(
     declared: RM,
     make_payload: Callable[..., Any],
     sender: str = ACTOR_ID,
-) -> Any:
+) -> HandlerResult:
     handler = _HANDLERS[declared]
     event = make_payload(handler.build(sender), at=dl)
     return run_in_act(
@@ -236,7 +243,7 @@ class TestActivityTypedHandlersApplyTheSharedRule:
     def test_records_what_the_rule_accepts(
         self,
         case: RMDeclarationCase,
-        store_for,
+        store_for: Callable[[str], SqliteDataLayer],
         make_payload: Callable[..., Any],
     ) -> None:
         dl = store_for(CASE_MANAGER_ID)
@@ -277,7 +284,7 @@ class TestActivityTypedHandlersApplyTheSharedRule:
     def test_flags_and_notes_the_same_anomalies(
         self,
         case: RMDeclarationCase,
-        store_for,
+        store_for: Callable[[str], SqliteDataLayer],
         make_payload: Callable[..., Any],
         caplog: pytest.LogCaptureFixture,
     ) -> None:
@@ -306,7 +313,7 @@ class TestClosedSenderIsRefusedBeforeTheRule:
     def test_closed_sender_is_refused_with_nothing_sent(
         self,
         case: RMDeclarationCase,
-        store_for,
+        store_for: Callable[[str], SqliteDataLayer],
         make_payload: Callable[..., Any],
     ) -> None:
         dl = store_for(CASE_MANAGER_ID)
@@ -336,7 +343,10 @@ class TestSenderMustBeAParticipant:
         "declared", list(_HANDLERS), ids=lambda rm: rm.name
     )
     def test_non_participant_sender_is_refused(
-        self, declared: RM, store_for, make_payload: Callable[..., Any]
+        self,
+        declared: RM,
+        store_for: Callable[[str], SqliteDataLayer],
+        make_payload: Callable[..., Any],
     ) -> None:
         dl = store_for(CASE_MANAGER_ID)
         _seed(dl, RM.RECEIVED)
@@ -353,7 +363,7 @@ class TestSenderMustBeAParticipant:
 
 def _run_status_declaration(
     dl: SqliteDataLayer, rm: RM, make_payload: Callable[..., Any]
-) -> Any:
+) -> BTExecutionResult:
     """Deliver ``Add(ParticipantStatus)`` declaring *rm* for the sender."""
     status = make(
         as_ParticipantStatus,
@@ -411,7 +421,7 @@ class TestActAndDeclarationAreOneMove:
     @pytest.mark.spec("RSH-08-002")
     def test_act_then_declaration_is_a_confirmation(
         self,
-        store_for,
+        store_for: Callable[[str], SqliteDataLayer],
         make_payload: Callable[..., Any],
         caplog: pytest.LogCaptureFixture,
     ) -> None:
@@ -434,7 +444,7 @@ class TestActAndDeclarationAreOneMove:
     @pytest.mark.spec("RSH-08-002")
     def test_declaration_then_act_is_a_confirmation(
         self,
-        store_for,
+        store_for: Callable[[str], SqliteDataLayer],
         make_payload: Callable[..., Any],
         caplog: pytest.LogCaptureFixture,
     ) -> None:
@@ -469,7 +479,9 @@ class TestDisagreeingDeclarationIsAdjudicated:
 
     @pytest.mark.spec("RSH-08-009")
     def test_a_forward_declaration_after_the_act_is_accepted(
-        self, store_for, make_payload: Callable[..., Any]
+        self,
+        store_for: Callable[[str], SqliteDataLayer],
+        make_payload: Callable[..., Any],
     ) -> None:
         dl = store_for(CASE_MANAGER_ID)
         _seed(dl, RM.RECEIVED)
@@ -483,7 +495,9 @@ class TestDisagreeingDeclarationIsAdjudicated:
 
     @pytest.mark.spec("RSH-08-009")
     def test_a_backward_declaration_after_the_act_is_refused(
-        self, store_for, make_payload: Callable[..., Any]
+        self,
+        store_for: Callable[[str], SqliteDataLayer],
+        make_payload: Callable[..., Any],
     ) -> None:
         dl = store_for(CASE_MANAGER_ID)
         _seed(dl, RM.RECEIVED)
@@ -510,7 +524,9 @@ class TestAnomalyFlagDoesNotLeakAcrossRuns:
     @pytest.mark.spec("RSH-06-004")
     @pytest.mark.spec("RSH-08-002")
     def test_confirmation_after_a_gap_posts_no_note(
-        self, store_for, make_payload: Callable[..., Any]
+        self,
+        store_for: Callable[[str], SqliteDataLayer],
+        make_payload: Callable[..., Any],
     ) -> None:
         dl = store_for(CASE_MANAGER_ID)
         _seed(dl, RM.RECEIVED)
@@ -526,7 +542,7 @@ class TestAnomalyFlagDoesNotLeakAcrossRuns:
 
 def _status_declaration(
     rm: RM, sender_id: str = ACTOR_ID, to: str = CASE_MANAGER_ID
-) -> Any:
+) -> tuple[as_ParticipantStatus, as_Add]:
     """``Add(ParticipantStatus)`` declaring *rm* for the participant.
 
     *sender_id* sends it to *to*: the participant itself to the CASE_MANAGER
@@ -567,7 +583,9 @@ class TestRefusedRegressionIsNoted:
     @pytest.mark.spec("RSH-06-004")
     @pytest.mark.spec("CLP-10-022")
     def test_status_path_refuses_commits_nothing_and_notes(
-        self, store_for, make_payload: Callable[..., Any]
+        self,
+        store_for: Callable[[str], SqliteDataLayer],
+        make_payload: Callable[..., Any],
     ) -> None:
         from vultron.core.use_cases.received.status import (
             AddParticipantStatusToParticipantReceivedUseCase,
@@ -601,7 +619,9 @@ class TestRefusedRegressionIsNoted:
     @pytest.mark.spec("RSH-06-004")
     @pytest.mark.spec("CLP-10-022")
     def test_activity_typed_refusal_commits_nothing_and_notes(
-        self, store_for, make_payload: Callable[..., Any]
+        self,
+        store_for: Callable[[str], SqliteDataLayer],
+        make_payload: Callable[..., Any],
     ) -> None:
         dl = store_for(CASE_MANAGER_ID)
         _seed(dl, RM.ACCEPTED)
@@ -619,13 +639,16 @@ class TestRefusedRegressionIsNoted:
     @pytest.mark.spec("CLP-10-022")
     @pytest.mark.parametrize("declared", [RM.VALID, RM.INVALID])
     def test_a_redelivered_refusal_posts_no_second_note(
-        self, declared: RM, store_for, make_payload: Callable[..., Any]
+        self,
+        declared: RM,
+        store_for: Callable[[str], SqliteDataLayer],
+        make_payload: Callable[..., Any],
     ) -> None:
         dl = store_for(CASE_MANAGER_ID)
         _seed(dl, RM.ACCEPTED)
         event = make_payload(_HANDLERS[declared].build(ACTOR_ID), at=dl)
 
-        def deliver() -> Any:
+        def deliver() -> HandlerResult:
             return run_in_act(
                 _HANDLERS[declared].use_case(
                     dl,
@@ -650,7 +673,9 @@ class TestRefusedRegressionIsNoted:
 
     @pytest.mark.spec("CLP-10-022")
     def test_a_second_refused_activity_gets_its_own_note(
-        self, store_for, make_payload: Callable[..., Any]
+        self,
+        store_for: Callable[[str], SqliteDataLayer],
+        make_payload: Callable[..., Any],
     ) -> None:
         """The redelivery skip is per activity, not per sender or case."""
         dl = store_for(CASE_MANAGER_ID)
@@ -666,7 +691,9 @@ class TestRefusedRegressionIsNoted:
     @pytest.mark.spec("BT-17-008")
     @pytest.mark.spec("CLP-10-022")
     def test_only_the_case_manager_answers_a_refusal(
-        self, store_for, make_payload: Callable[..., Any]
+        self,
+        store_for: Callable[[str], SqliteDataLayer],
+        make_payload: Callable[..., Any],
     ) -> None:
         # The vendor's own replica: a participant, not the CASE_MANAGER.  A
         # replica takes participant status from the ledger, never from an
@@ -700,7 +727,9 @@ class TestRefusedRegressionIsNoted:
 
     @pytest.mark.spec("CLP-10-022")
     def test_a_refusal_ahead_of_the_adjudication_posts_no_stale_note(
-        self, store_for, make_payload: Callable[..., Any]
+        self,
+        store_for: Callable[[str], SqliteDataLayer],
+        make_payload: Callable[..., Any],
     ) -> None:
         """An earlier run's anomaly does not leak into a later refusal.
 

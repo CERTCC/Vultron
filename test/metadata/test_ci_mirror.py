@@ -17,7 +17,7 @@ import subprocess
 import tempfile
 import threading
 import time
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -561,7 +561,14 @@ def test_the_ceiling_defaults_and_can_be_raised(
     monkeypatch.setattr(ci_mirror, "pull_request_steps", lambda *_a: {})
     monkeypatch.setattr(ci_mirror, "pull_request_workflows", lambda *_a: {})
 
-    def fake_run(_planned, _root, *, jobs, timeout, env) -> list[Any]:
+    def fake_run(
+        _planned: Sequence[PlannedCheck],
+        _root: Path,
+        *,
+        jobs: int,
+        timeout: int,
+        env: Mapping[str, str] | None,
+    ) -> list[CheckResult]:
         seen.append(timeout)
         return []
 

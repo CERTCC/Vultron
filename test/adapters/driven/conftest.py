@@ -13,6 +13,7 @@
 
 from collections.abc import Callable, Iterator
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -67,7 +68,11 @@ def scoped_dl() -> Iterator[SqliteDataLayer]:
 
 @pytest.fixture
 def record_factory() -> Callable[..., Record]:
-    def _make(id_="12345", type_="test_table", data_=None) -> Record:
+    def _make(
+        id_: str = "12345",
+        type_: str = "test_table",
+        data_: dict[str, Any] | None = None,
+    ) -> Record:
         data = {"field": "value"} if data_ is None else data_
         return Record(id_=id_, type_=type_, data_=data)
 
@@ -75,7 +80,9 @@ def record_factory() -> Callable[..., Record]:
 
 
 @pytest.fixture
-def created_record(dl: SqliteDataLayer, record_factory: Callable[..., Record]):
+def created_record(
+    dl: SqliteDataLayer, record_factory: Callable[..., Record]
+) -> Record:
     rec = record_factory()
     dl.create(rec)
     return rec

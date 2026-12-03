@@ -167,7 +167,7 @@ def test_a_cached_file_that_does_not_parse_names_the_path_each_time() -> None:
 def test_a_write_that_fails_after_the_temporary_file_leaves_no_file(
     cache_dir: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    def refuse(src, dst) -> Never:
+    def refuse(src: str, dst: str) -> Never:
         raise OSError("disk full")
 
     monkeypatch.setattr(text_cache.os, "replace", refuse)

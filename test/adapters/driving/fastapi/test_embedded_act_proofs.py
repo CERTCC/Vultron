@@ -24,6 +24,7 @@ import asyncio
 import copy
 import re
 import sys
+from collections.abc import Callable
 from typing import Any
 
 import pytest
@@ -45,6 +46,7 @@ from vultron.wire.as2.factories import (
     rm_invite_to_case_activity,
 )
 from vultron.wire.as2.parser import parse_activity
+from vultron.wire.as2.vocab.base.objects.activities.transitive import as_Invite
 from vultron.wire.as2.vocab.base.objects.actors import as_Organization
 from vultron.wire.as2.vocab.objects.vulnerability_case import (
     as_VulnerabilityCase,
@@ -61,7 +63,7 @@ def _verify(document: dict[str, Any]) -> tuple[VerifiedProof, ...]:
     return asyncio.run(verifier.verify(document))
 
 
-def _invite_as_received() -> Any:
+def _invite_as_received() -> as_Invite:
     """The Owner's case ``Invite`` as the invitee parsed it from its body."""
     invite = rm_invite_to_case_activity(
         invitee=make(as_Organization, id_=INVITEE, name="Invitee"),
@@ -77,7 +79,9 @@ def _invite_as_received() -> Any:
         to=[INVITEE],
         at=authored_at(),
     )
-    return parse_activity(delivered_body(invite))
+    received = parse_activity(delivered_body(invite))
+    assert isinstance(received, as_Invite)
+    return received
 
 
 def _accept_body() -> dict[str, Any]:
@@ -163,7 +167,7 @@ def test_an_embedded_act_signed_by_another_key_is_refused() -> None:
         _verify(_resigned_by_invitee(body))
 
 
-def _undo(embedded: Any) -> dict[str, Any]:
+def _undo(embedded: object) -> dict[str, Any]:
     return {
         "type": "Undo",
         "id": "https://owner.example/activities/undo",
@@ -297,7 +301,7 @@ def test_a_null_proof_is_refused() -> None:
         _verify(signed_body(body))
 
 
-def _ledger_add(entry: dict[str, Any], actor: str = OWNER) -> dict[str, Any]:
+def _ledger_add(entry: object, actor: str = OWNER) -> dict[str, Any]:
     return {
         "type": "Add",
         "id": "https://owner.example/activities/add",
@@ -307,7 +311,7 @@ def _ledger_add(entry: dict[str, Any], actor: str = OWNER) -> dict[str, Any]:
     }
 
 
-def _entry(snapshot: Any, **extra: Any) -> dict[str, Any]:
+def _entry(snapshot: object, **extra: Any) -> dict[str, Any]:
     return {
         "type": "CaseLedgerEntry",
         "id": "https://owner.example/entries/0",
@@ -331,9 +335,7 @@ def _entry(snapshot: Any, **extra: Any) -> dict[str, Any]:
     ],
 )
 def test_a_snapshot_needs_its_own_proof_however_the_entry_is_written(
-    entry: dict[str, dict[str, str] | list[str] | str]
-    | dict[str, dict[str, str] | str]
-    | list[dict[str, dict | str]],
+    entry: object,
 ) -> None:
     """The Owner's own snapshot still needs its proof (SIG-04-002): an entry
     that names an actor, a ``type`` list or an ``object`` list does not
@@ -375,7 +377,7 @@ def test_one_delivery_fetches_each_authors_key_once() -> None:
     assert fetcher.asked == [OWNER]
 
 
-def _at_stack_depth(depth: int, call: Any) -> Any:
+def _at_stack_depth[T](depth: int, call: Callable[[], T]) -> T:
     """*call*'s result, called *depth* frames below this one."""
     if depth == 0:
         return call()

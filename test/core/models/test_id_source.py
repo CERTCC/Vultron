@@ -13,7 +13,6 @@
 """The one minter draws from the installed id source (OID-01-011, ADR-0185)."""
 
 import uuid
-from typing import Never
 
 import pytest
 
@@ -119,7 +118,7 @@ def test_the_install_restores_the_previous_source_on_exit(
 @pytest.mark.spec("OID-01-011")
 def test_the_install_restores_the_previous_source_when_the_block_raises(
     counting: _CountingSource,
-) -> Never:
+) -> None:
     with pytest.raises(_Boom), install_id_source(counting):
         raise _Boom
     new_object_id()

@@ -53,12 +53,12 @@ PUBLISH = WORKFLOWS_DIR / "deploy_site.yml"
 NEW_WORKFLOWS = (PROMOTE, CHECK, STALENESS)
 
 
-def _bot(name: str, commit_id: str = "c1", when: str = "") -> Any:
+def _bot(name: str, commit_id: str = "c1", when: str = "") -> object:
     created = datetime.fromisoformat(when) if when else None
     return Tag(name, True, *BOT, commit_id, created)
 
 
-def _hand(name: str, commit_id: str = "c1") -> Any:
+def _hand(name: str, commit_id: str = "c1") -> object:
     return Tag(name, True, "Some Person", "p@example.org", commit_id)
 
 

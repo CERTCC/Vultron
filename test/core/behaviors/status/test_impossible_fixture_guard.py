@@ -29,6 +29,8 @@ write, not on any fixture builder's name, so renaming or hand-rolling a builder
 cannot slip past it.
 """
 
+from collections.abc import Callable
+
 import pytest
 
 from test.support.objects import make
@@ -44,6 +46,7 @@ from test.support.rm_declaration import (
     PARTICIPANT_ID,
     current_status,
 )
+from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.dimensions import (
     DDimension,
@@ -56,6 +59,9 @@ from vultron.core.states.rm import RM
 from vultron.enums.roles import CVDRole
 from vultron.wire.as2.vocab.objects.case_participant import as_CaseParticipant
 from vultron.wire.as2.vocab.objects.case_status import as_ParticipantStatus
+
+#: The ``store_for`` fixture: opens the store of a given actor.
+StoreFor = Callable[[str], SqliteDataLayer]
 
 # Two of the pairs below (``RM.VALID`` and ``RM.RECEIVED`` with ``vf=VF``) are
 # the ones the five #2906 casualties used; the other pre-acceptance RM states
@@ -190,7 +196,7 @@ class TestTheGuardIsLiveInThisPackage:
 
     @pytest.mark.spec("CSB-18-001")
     def test_a_participant_written_directly_is_refused(
-        self, store_for
+        self, store_for: StoreFor
     ) -> None:
         dl = store_for(CASE_MANAGER_ID)
 
@@ -201,7 +207,7 @@ class TestTheGuardIsLiveInThisPackage:
 
     @pytest.mark.spec("CSB-18-001")
     def test_a_participant_in_a_save_many_batch_is_refused(
-        self, store_for
+        self, store_for: StoreFor
     ) -> None:
         """``save_many`` takes a *list*, so the walk must recurse into it.
 
@@ -222,7 +228,7 @@ class TestTheGuardIsLiveInThisPackage:
 
     @pytest.mark.spec("CSB-18-001")
     def test_a_participant_inline_on_a_case_is_refused(
-        self, store_for
+        self, store_for: StoreFor
     ) -> None:
         """A case can carry a participant inline, and ``_dehydrate_data`` keeps it.
 
@@ -245,7 +251,9 @@ class TestTheGuardIsLiveInThisPackage:
         expect_recorded_violation(CASE_ID)
 
     @pytest.mark.spec("CSB-18-001")
-    def test_a_possible_participant_is_written(self, store_for) -> None:
+    def test_a_possible_participant_is_written(
+        self, store_for: StoreFor
+    ) -> None:
         """The guard admits as well as refuses, so it is not a blanket veto."""
         dl = store_for(CASE_MANAGER_ID)
 
@@ -259,7 +267,7 @@ class TestTheGuardIsLiveInThisPackage:
 
     @pytest.mark.spec("CSB-18-001")
     def test_a_participant_with_no_recorded_status_is_written(
-        self, store_for
+        self, store_for: StoreFor
     ) -> None:
         """An empty history asserts nothing, so there is nothing to refuse.
 
@@ -273,11 +281,13 @@ class TestTheGuardIsLiveInThisPackage:
         dl.create(_participant())
 
         participant = dl.read(PARTICIPANT_ID)
-        assert participant is not None
+        assert isinstance(participant, as_CaseParticipant)
         assert participant.participant_statuses == []
 
     @pytest.mark.spec("CSB-18-001")
-    def test_a_record_shaped_update_is_refused(self, store_for) -> None:
+    def test_a_record_shaped_update_is_refused(
+        self, store_for: StoreFor
+    ) -> None:
         """``UpdateObject`` writes a ``StorableRecord``, not a domain object.
 
         Its ``data_`` holds ``model_dump(mode="json")`` output, so the statuses
@@ -298,7 +308,7 @@ class TestTheGuardIsLiveInThisPackage:
 
     @pytest.mark.spec("CSB-18-001")
     def test_a_record_shaped_case_with_an_inline_roster_is_refused(
-        self, store_for
+        self, store_for: StoreFor
     ) -> None:
         """``UpdateObject`` builds a record for whatever type it updates.
 
@@ -329,7 +339,7 @@ class TestTheGuardIsLiveInThisPackage:
 
     @pytest.mark.spec("CSB-18-001")
     def test_an_unreadable_entry_is_skipped_and_its_sibling_still_refused(
-        self, store_for
+        self, store_for: StoreFor
     ) -> None:
         """The skip is bounded: only the entry nothing can read is passed over.
 

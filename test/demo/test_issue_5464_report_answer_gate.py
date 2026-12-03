@@ -39,6 +39,7 @@ from vultron.demo.helpers.workflow import (
     case_lookup,
     report as workflow_report,
 )
+from vultron.demo.utils import DataLayerClient
 from vultron.errors import DemoFailureError
 
 #: Clear the process-global failure accumulator around every test.
@@ -85,7 +86,9 @@ def test_answer_posts_trigger_only_after_case_replica_arrives(
     call_order: list[str] = []
     polls = iter([None, None, MagicMock(id_="urn:uuid:case-5464")])
 
-    def _find_case(polled_client, offer_id) -> MagicMock | None:
+    def _find_case(
+        polled_client: DataLayerClient, offer_id: str
+    ) -> MagicMock | None:
         assert polled_client is client
         assert offer_id == _OFFER_ID
         found = next(polls)

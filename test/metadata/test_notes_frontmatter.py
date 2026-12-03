@@ -354,7 +354,7 @@ def _fake_gh(
     stdout: str = "",
     stderr: str = "",
 ) -> None:
-    def run(args, **kwargs: object) -> CompletedProcess[str]:
+    def run(args: list[str], **kwargs: object) -> CompletedProcess[str]:
         return subprocess.CompletedProcess(args, returncode, stdout, stderr)
 
     monkeypatch.setattr(tracks_module.subprocess, "run", run)
@@ -392,7 +392,7 @@ class TestFetchIssueStates:
             tracks_module.fetch_issue_states()
 
     def test_missing_gh_raises(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        def run(args, **kwargs: object) -> Never:
+        def run(args: list[str], **kwargs: object) -> Never:
             raise FileNotFoundError("gh")
 
         monkeypatch.setattr(tracks_module.subprocess, "run", run)

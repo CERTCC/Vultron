@@ -17,8 +17,8 @@ from datetime import timedelta
 
 import pytest
 from fastapi import status
-from fastapi.responses import Response
 from fastapi.testclient import TestClient
+from httpx2 import Response
 
 from test.support.case_manager import make_case_with_case_manager
 from test.support.objects import make

@@ -28,8 +28,8 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 from fastapi import FastAPI, status
-from fastapi.responses import Response
 from fastapi.testclient import TestClient
+from httpx2 import Response
 
 from test.support.future_dates import days_from_now
 from test.wire.csaf._documents import (

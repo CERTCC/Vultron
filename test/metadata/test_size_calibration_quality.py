@@ -605,7 +605,7 @@ class TestRunGit:
     ) -> None:
         seen: dict[str, object] = {}
 
-        def ran(args, **kwargs: Any) -> CompletedProcess[bytes]:
+        def ran(args: list[str], **kwargs: Any) -> CompletedProcess[bytes]:
             seen.update(kwargs, args=args)
             return subprocess.CompletedProcess(args, 0, b"out\n", b"")
 
@@ -617,7 +617,9 @@ class TestRunGit:
     def test_a_failure_is_a_git_error(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        def failed(args, **kwargs: object) -> CompletedProcess[bytes]:
+        def failed(
+            args: list[str], **kwargs: object
+        ) -> CompletedProcess[bytes]:
             return subprocess.CompletedProcess(args, 128, b"", b"fatal: bad\n")
 
         monkeypatch.setattr(git_runner.subprocess, "run", failed)

@@ -75,11 +75,11 @@ class FakeDataLayer:
         self._objects: dict[str, Any] = dict(objects or {})
         self.reads: list[str] = []
 
-    def add(self, obj: Any) -> Any:
+    def add[O: as_Object](self, obj: O) -> O:
         self._objects[obj.id_] = obj
         return obj
 
-    def read(self, obj_id: str) -> Any:
+    def read(self, obj_id: str) -> object:
         self.reads.append(obj_id)
         return self._objects.get(obj_id)
 

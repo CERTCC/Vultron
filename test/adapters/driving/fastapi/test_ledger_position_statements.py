@@ -36,10 +36,20 @@ from vultron.adapters.driven.sync_activity_adapter import SyncActivityAdapter
 from vultron.adapters.driving.fastapi import ledger_position_statements as lps
 from vultron.config.ledger import LedgerConfig
 from vultron.core.models._helpers import _as_id
+from vultron.core.models.case_ledger_entry import CaseLedgerEntry
 from vultron.core.models.ledger_position import LedgerPosition
 from vultron.wire.as2.vocab.base.objects.activities.transitive import (
     as_Read,
 )
+
+
+def _ledger_tail(dl: SqliteDataLayer) -> CaseLedgerEntry:
+    """The last entry of the ledger *dl* holds."""
+    entries: list[CaseLedgerEntry] = []
+    for entry in dl.list_objects("CaseLedgerEntry"):
+        assert isinstance(entry, CaseLedgerEntry)
+        entries.append(entry)
+    return max(entries, key=lambda entry: entry.log_index)
 
 
 @pytest.fixture
@@ -93,10 +103,7 @@ def test_restart_queues_one_read_stating_the_tail(
     reads = _queued_reads(participant_dl)
     assert len(reads) == 1
     read = reads[0]
-    tail = max(
-        participant_dl.list_objects("CaseLedgerEntry"),
-        key=lambda entry: entry.log_index,
-    )
+    tail = _ledger_tail(participant_dl)
     assert _as_id(read.object_) == f"{tail.context}/ledger"
     assert read.to == [MANAGER_ID]
     assert read.ledger_position is not None
@@ -135,10 +142,7 @@ def test_each_statement_is_a_new_activity(
     second one; a reused id would make it a repeat it skips.
     """
     adapter = SyncActivityAdapter(participant_dl)
-    tail = max(
-        participant_dl.list_objects("CaseLedgerEntry"),
-        key=lambda entry: entry.log_index,
-    )
+    tail = _ledger_tail(participant_dl)
 
     position = LedgerPosition(
         log_index=tail.log_index, entry_hash=tail.entry_hash

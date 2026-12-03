@@ -16,7 +16,8 @@ Test the reporting workflow
 #  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
+from typing import Any
 
 import pytest
 
@@ -103,7 +104,7 @@ def dl() -> Iterator[SqliteDataLayer]:
 
 def _call_use_case(
     activity: as_Activity,
-    use_case_class,
+    use_case_class: Callable[..., Any],
     dl: SqliteDataLayer | None = None,
     expected: HandlerDisposition = HandlerDisposition.APPLIED,
 ) -> None:

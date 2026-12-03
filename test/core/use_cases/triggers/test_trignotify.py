@@ -196,7 +196,7 @@ def _make_case_with_case_manager(
 
 
 def _make_two_actor_case(
-    dl, vendor_id: str, finder_id: str
+    dl: SqliteDataLayer, vendor_id: str, finder_id: str
 ) -> VulnerabilityCase:
     """Create a VulnerabilityCase with vendor and finder — no CASE_MANAGER.
 
@@ -639,7 +639,7 @@ def _make_case_with_case_owner_and_manager(
     owner_id: str,
     finder_id: str,
     manager_id: str,
-) -> Any:
+) -> VulnerabilityCase:
     """Create a VulnerabilityCase where *owner_id* is CASE_OWNER and *manager_id* is CASE_MANAGER."""
     from vultron.core.models.case import VulnerabilityCase
     from vultron.core.models.case_participant import CaseParticipant

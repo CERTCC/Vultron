@@ -322,7 +322,7 @@ class TestCoerceToSemanticClass:
         )
 
         nested_invite = parsed.object_
-        assert nested_invite is not None
+        assert isinstance(nested_invite, as_Invite)
         dl.save(
             make(
                 as_Organization,

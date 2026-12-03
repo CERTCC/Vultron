@@ -76,7 +76,11 @@ class TestVerifyReporterTrustsIntroduction:
         seen: dict = {}
 
         def _wait(
-            client, reporter_id, receiver_id, report_id, **kwargs: Any
+            client: DataLayerClient,
+            reporter_id: str,
+            receiver_id: str,
+            report_id: str,
+            **kwargs: Any,
         ) -> str:
             seen.update(
                 reporter=reporter_id, receiver=receiver_id, report=report_id
@@ -123,7 +127,11 @@ class TestExpectTrustedIntroductions:
         links: list[tuple[str, str]] | list[Any] | list[tuple[str, None]],
     ) -> None:
         def _wait(
-            client, reporter_id, receiver_id, report_id, **kwargs: object
+            client: DataLayerClient,
+            reporter_id: str,
+            receiver_id: str,
+            report_id: str,
+            **kwargs: object,
         ) -> str:
             if case_id is None:
                 raise AssertionError("timed out")
@@ -201,7 +209,11 @@ class TestExpectTrustedIntroductions:
         results = iter([_CASE, None])
 
         def _wait(
-            client, reporter_id, receiver_id, report_id, **kwargs: object
+            client: DataLayerClient,
+            reporter_id: str,
+            receiver_id: str,
+            report_id: str,
+            **kwargs: object,
         ) -> str:
             case_id = next(results)
             if case_id is None:

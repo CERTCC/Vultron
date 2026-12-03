@@ -50,7 +50,7 @@ def _client(stored: dict[str, Any]) -> MagicMock:
     client = MagicMock(spec=DataLayerClient)
     client.dl_path.side_effect = lambda key, actor_id=None: key
 
-    def _get(path: str) -> Any:
+    def _get(path: str) -> object:
         found = stored.get(path, _http_error(404))
         if isinstance(found, Exception):
             raise found

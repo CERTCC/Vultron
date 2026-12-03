@@ -148,7 +148,9 @@ def test_a_failed_write_keeps_the_old_output_and_leaves_no_partial_file(
     output.write_text("old dump", encoding="utf-8")
     real_write_text = Path.write_text
 
-    def fail_partway(self, data, *args: Any, **kwargs: Any) -> Never:
+    def fail_partway(
+        self: Path, data: str, *args: Any, **kwargs: Any
+    ) -> Never:
         real_write_text(self, data[:10], *args, **kwargs)
         raise OSError("disk full")
 
@@ -163,7 +165,7 @@ def test_a_failed_move_leaves_no_partial_file(
 ) -> None:
     output = tmp_path / "history.md"
 
-    def fail(self, *args: object, **kwargs: object) -> Never:
+    def fail(self: Path, *args: object, **kwargs: object) -> Never:
         raise OSError("disk full")
 
     monkeypatch.setattr(Path, "replace", fail)
@@ -198,7 +200,7 @@ def test_a_symlinked_output_is_written_through(tmp_path: Path) -> None:
 def test_a_failed_write_to_stdout_names_standard_output(
     monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
-    def fail(_text) -> Never:
+    def fail(_text: str) -> Never:
         raise OSError("broken pipe")
 
     monkeypatch.setattr("sys.stdout.write", fail)

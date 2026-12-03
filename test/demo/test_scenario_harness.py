@@ -23,7 +23,7 @@ raises.
 import json
 from collections.abc import Iterator
 from pathlib import Path
-from typing import cast
+from typing import Any, cast
 from unittest.mock import MagicMock
 from urllib.parse import unquote
 
@@ -58,7 +58,7 @@ def devlogs(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
     reset_demo_failures()
 
 
-def _manifest(devlogs: Path, demo_name="unit"):
+def _manifest(devlogs: Path, demo_name: str = "unit") -> dict[str, Any]:
     return json.loads(
         (devlogs / demo_name / DUMP_MANIFEST_FILENAME).read_text(
             encoding="utf-8"
@@ -331,7 +331,7 @@ class TestStepMarks:
         return calls
 
     @staticmethod
-    def _marks(devlogs: Path, demo_name="rv"):
+    def _marks(devlogs: Path, demo_name: str = "rv") -> list[dict[str, Any]]:
         return json.loads(
             (devlogs / demo_name / STEP_MARKS_FILENAME).read_text(
                 encoding="utf-8"

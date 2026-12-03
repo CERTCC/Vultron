@@ -69,6 +69,7 @@ from vultron.core.models.case_reference import CaseReference
 from vultron.core.models.embargo_event import EmbargoEvent
 from vultron.core.models.embargo_policy import EmbargoPolicy
 from vultron.core.models.events.case import CreateCaseReceivedEvent
+from vultron.core.models.protocols import PersistableModel
 from vultron.core.models.report import VulnerabilityReport
 from vultron.core.models.report_claims import ClaimOutcome
 from vultron.core.models.use_case_result import HandlerDisposition
@@ -837,7 +838,7 @@ def test_a_failed_reference_write_creates_no_case() -> None:
     manager = CaseManager()
     create = manager.dl.create
 
-    def refuse_references(obj: Any) -> None:
+    def refuse_references(obj: PersistableModel) -> None:
         if obj.type_ == "CaseReference":
             raise ValueError("refused for the test")
         create(obj)

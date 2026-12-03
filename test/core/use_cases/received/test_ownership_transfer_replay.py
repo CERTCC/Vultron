@@ -42,6 +42,7 @@ from vultron.wire.as2.factories import (
     accept_case_ownership_transfer_activity,
     offer_case_ownership_transfer_activity,
 )
+from vultron.wire.as2.vocab.base.objects.activities.base import as_Activity
 from vultron.wire.as2.vocab.base.objects.actors import as_Service
 from vultron.wire.as2.vocab.objects.vulnerability_case import (
     as_VulnerabilityCase,
@@ -52,7 +53,7 @@ from ._ledger_network import BYSTANDER, MANAGER, OWNER, LedgerNetwork
 _ACCEPT = MessageSemantics.ACCEPT_CASE_OWNERSHIP_TRANSFER.value
 
 
-def _send(net: LedgerNetwork, activity: Any) -> None:
+def _send(net: LedgerNetwork, activity: as_Activity) -> None:
     """Deliver *activity* to the CASE_MANAGER, as its sender's outbox would."""
     verdict = net.receive(MANAGER, json.loads(dump_outbound_body(activity)))
     assert verdict.disposition is HandlerDisposition.APPLIED, verdict.reason

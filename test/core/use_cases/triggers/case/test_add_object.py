@@ -345,7 +345,7 @@ class TestSvcAddObjectToCaseUseCase:
         real_read = self.dl.read
 
         def _read(
-            object_id, *args: Any, **kwargs: Any
+            object_id: str, *args: Any, **kwargs: Any
         ) -> VultronOfferRecord | PersistableModel | None:
             if object_id == record.id_:
                 return record

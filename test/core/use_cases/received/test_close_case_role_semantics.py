@@ -1899,7 +1899,7 @@ class TestLeaveCommitsEachClosureStep:
 
         original = CreateParticipantStatusNode.update
 
-        def _refuse_closed(node) -> Status:
+        def _refuse_closed(node: CreateParticipantStatusNode) -> Status:
             if node._rm_state is RM.CLOSED:
                 return py_trees.common.Status.FAILURE
             return original(node)
@@ -2043,7 +2043,7 @@ class TestLeaveCommitsEachClosureStep:
         built: list[str] = []
 
         def _raise_on_second(
-            self, *args: Any, **kwargs: Any
+            self: TriggerActivityAdapter, *args: Any, **kwargs: Any
         ) -> tuple[str, str]:
             built.append(kwargs["status"].id_)
             if len(built) == 2:
@@ -3114,7 +3114,7 @@ class TestCaseActorRMClosedRecordingFailsClosed:
 
         original = CommitRMClosureEntriesNode.initialise
 
-        def _initialise_without_port(node) -> None:
+        def _initialise_without_port(node: CommitRMClosureEntriesNode) -> None:
             original(node)
             node.trigger_activity_factory = None
 

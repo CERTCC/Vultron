@@ -218,7 +218,7 @@ def test_reason_selector_has_three_children() -> None:
         (2, AlwaysFail),  # ExitEmbargoForOtherReason (p=0.005)
     ],
 )
-def test_reason_selector_deterministic_defaults(index: int, cls) -> None:
+def test_reason_selector_deterministic_defaults(index: int, cls: type) -> None:
     """DETERMINISTIC: all reason nodes are AlwaysFail (p < 0.5 for all three)."""
     tree = create_terminate_active_embargo_tree(
         case_id=CASE_ID, result_out=_make_result_out()
@@ -236,7 +236,7 @@ def test_reason_selector_deterministic_defaults(index: int, cls) -> None:
         (2, ExitEmbargoForOtherReason),
     ],
 )
-def test_reason_selector_stochastic_classes(index: int, cls) -> None:
+def test_reason_selector_stochastic_classes(index: int, cls: type) -> None:
     tree = create_terminate_active_embargo_tree(
         case_id=CASE_ID,
         result_out=_make_result_out(),
@@ -431,6 +431,7 @@ def test_factory_field_is_wired(
             unwrap_call_out(tree.children[3]), "IS_CUSTOM_MARKER", False
         )
     else:
+        assert child_idx is not None
         node = tree.children[parent_idx].children[child_idx]
         if parent_idx == 1:
             # A reason branch: its call-out, then the cause it chooses.

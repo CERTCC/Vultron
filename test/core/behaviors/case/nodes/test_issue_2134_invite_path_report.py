@@ -504,6 +504,7 @@ class TestInvitePathReportAvailableWithoutSpoof:
 
         assert datalayer.read(VultronOfferRecord.build_id(OFFER_ID)) is None
         case = datalayer.read(CASE_ID)
+        assert isinstance(case, as_VulnerabilityCase)
         assert REPORT_ID in [
             getattr(r, "id_", r) for r in case.vulnerability_reports
         ]

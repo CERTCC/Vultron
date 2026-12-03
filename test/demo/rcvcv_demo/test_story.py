@@ -59,6 +59,7 @@ from vultron.demo.helpers.coordinated_story import (
     REPORTER_ASKS_THE_VENDOR,
     cast as coordinated_cast,
 )
+from vultron.demo.helpers.ledger_dump import LedgerDumpTarget
 from vultron.demo.helpers.story import (
     Choose,
     StoryState,
@@ -379,7 +380,7 @@ class TestCharacterActorsSeededAfterTheBranchPoint:
 class TestRcvcvLedgerDump:
     """Each replica is dumped under this scenario's own name for it."""
 
-    def _dump(self, state: StoryState):
+    def _dump(self, state: StoryState) -> list[LedgerDumpTarget]:
         for name in state.cast:
             state.client(name).actor_id = f"https://example.org/actors/{name}"
         state.case_actor_client.actor_id = (

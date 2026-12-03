@@ -47,6 +47,7 @@ from test.support.rerun_from_holding import (
     rerun_from_holding,
     rerun_then_replay,
 )
+from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.adapters.outbox_sealed_body import read_sealed_body_dict
 from vultron.core.behaviors.case.nodes.refusal_stage import (
     PreconditionGuardStage,
@@ -54,7 +55,10 @@ from vultron.core.behaviors.case.nodes.refusal_stage import (
 from vultron.core.models._helpers import now_utc
 from vultron.core.models.events.base import MessageSemantics
 from vultron.core.models.received_activity_record import ReceivedStage
-from vultron.core.models.use_case_result import HandlerDisposition
+from vultron.core.models.use_case_result import (
+    HandlerDisposition,
+    HandlerResult,
+)
 from vultron.core.services.received_activity import (
     held_received_record,
     sealed_body_of,
@@ -123,7 +127,10 @@ def _ids(semantics: list[MessageSemantics]) -> list[str]:
 
 
 def _assert_doubled_nothing(
-    semantic: MessageSemantics, doubled: list[str], first: Any, last: Any
+    semantic: MessageSemantics,
+    doubled: list[str],
+    first: Effects,
+    last: Effects,
 ) -> None:
     assert doubled == [], (
         f"{semantic.value}: a later run committed or queued again: {doubled}"
@@ -141,7 +148,10 @@ def _assert_built(semantic: MessageSemantics, scenario: Scenario) -> None:
 
 
 def _assert_reached(
-    semantic: MessageSemantics, scenario: Scenario, before: Any, after: Any
+    semantic: MessageSemantics,
+    scenario: Scenario,
+    before: Effects,
+    after: Effects,
 ) -> None:
     """The first run did something a re-run could do again."""
     if scenario.reached is not None:
@@ -218,7 +228,10 @@ def test_a_replay_after_a_held_rerun_commits_and_sends_nothing_twice(
 
 
 def _assert_refusal_reached(
-    semantic: MessageSemantics, first: Any, before: Any, after: Any
+    semantic: MessageSemantics,
+    first: HandlerResult,
+    before: Effects,
+    after: Effects,
 ) -> None:
     """The first run was refused and its refusal effects queued something.
 
@@ -306,7 +319,9 @@ def test_a_semantic_declared_treeless_runs_no_tree(
     assert effects(scenario.dl) == before
 
 
-def _queued_announcements(dl: Any, before: Any, *, to: str) -> list[str]:
+def _queued_announcements(
+    dl: SqliteDataLayer, before: Effects, *, to: str
+) -> list[str]:
     """``Add(CaseLedgerEntry)`` ids queued for *to* since *before*."""
     queued = {activity_id for activity_id, _ in before.outbox}
     found = []
@@ -324,7 +339,7 @@ def _queued_announcements(dl: Any, before: Any, *, to: str) -> list[str]:
     return found
 
 
-def _entry_index(dl: Any, announce_id: str) -> int:
+def _entry_index(dl: SqliteDataLayer, announce_id: str) -> int:
     body = read_sealed_body_dict(dl, announce_id) or {}
     return int(body["object"]["logIndex"])
 

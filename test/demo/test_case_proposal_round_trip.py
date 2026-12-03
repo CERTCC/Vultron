@@ -489,8 +489,10 @@ class TestCaseProposalRoundTrip:
             "Expected the vendor's case replica to name an embargo"
         )
         for case in embargoed:
+            assert isinstance(case, VulnerabilityCase)
             ref = case.active_embargo
-            read_embargo_event(vendor_iso.dl, getattr(ref, "id_", ref))
+            assert ref is not None
+            read_embargo_event(vendor_iso.dl, ref.id_)
         refusals = [
             r.getMessage()
             for r in caplog.records

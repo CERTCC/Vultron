@@ -20,7 +20,7 @@ Tests for the actor trigger endpoints
 Verifies TB-01 through TB-07 requirements from specs/triggerable-behaviors.yaml.
 """
 
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
 
 import pytest
 from fastapi import FastAPI, Path as FastAPIPath, status
@@ -39,6 +39,8 @@ from vultron.adapters.driving.fastapi.routers import (
     trigger_actor as trigger_actor_router,
 )
 from vultron.core.models.case import VulnerabilityCase
+from vultron.core.ports.datalayer import DataLayer
+from vultron.core.ports.emitter import ActivityEmitter
 from vultron.enums.roles import CVDRole
 from vultron.wire.as2.factories import rm_invite_to_case_activity
 from vultron.wire.as2.vocab.base.objects.activities.transitive import as_Invite
@@ -55,7 +57,11 @@ from vultron.wire.as2.vocab.objects.vulnerability_case import (
 
 class _NoopEmitter:
     async def emit(
-        self, activity_id, json_body, recipients, inboxes=None
+        self,
+        activity_id: str,
+        json_body: str,
+        recipients: list[str],
+        inboxes: Mapping[str, str] | None = None,
     ) -> None:
         pass
 
@@ -172,7 +178,7 @@ def case_for_suggestion(
 
 @pytest.fixture
 def case_obj_with_case_actor(
-    dl, actor
+    dl: SqliteDataLayer, actor: as_Service
 ) -> tuple[VulnerabilityCase, as_Service]:
     """Case + Case Actor service for offer-case-manager-role tests.
 
@@ -965,7 +971,9 @@ def drained(monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, str | None]]:
     """
     calls: list[tuple[str, str | None]] = []
 
-    async def _record(actor_id, dl, emitter=None) -> None:
+    async def _record(
+        actor_id: str, dl: DataLayer, emitter: ActivityEmitter | None = None
+    ) -> None:
         calls.append((actor_id, getattr(dl, "actor_id", None)))
 
     monkeypatch.setattr(trigger_runner, "outbox_handler", _record)

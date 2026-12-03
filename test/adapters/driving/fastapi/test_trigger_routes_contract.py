@@ -59,9 +59,9 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 from fastapi import FastAPI
-from fastapi.responses import Response
 from fastapi.routing import APIRoute
 from fastapi.testclient import TestClient
+from httpx2 import Response
 
 from test.adapters.driving.fastapi.test_trigger_registry_routes import (
     trigger_routes,
@@ -495,7 +495,9 @@ def test_nothing_is_flushed_when_the_dispatcher_raises(
     """A trigger that raised flushes nothing; the error is the structured 404."""
 
     class _Raising:
-        def trigger(self, request, dl) -> Never:
+        def trigger(
+            self, request: TriggerRequest[Any], dl: CaseOutboxPersistence
+        ) -> Never:
             raise VultronNotFoundError("Actor", request.actor_id)
 
     app.dependency_overrides[get_trigger_dl] = lambda: store
@@ -531,9 +533,12 @@ def test_two_run_route_flushes_nothing_when_its_second_run_raises(
         def __init__(self) -> None:
             self.calls = 0
 
-        def trigger(self, request, dl) -> TriggerResult:
+        def trigger(
+            self, request: TriggerRequest[Any], dl: CaseOutboxPersistence
+        ) -> TriggerResult:
             self.calls += 1
             if self.calls == 2:
+                assert isinstance(request, CaseTriggerRequest)
                 raise VultronNotFoundError("Case", request.case_id)
             return _CANNED[result_type_of(type(request))]
 

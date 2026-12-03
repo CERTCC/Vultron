@@ -330,7 +330,7 @@ def _takes_an_activity(function: Callable[..., Any]) -> bool:
     return any(_names_an_activity(hint) for hint in hints.values())
 
 
-def _names_an_activity(hint: Any) -> bool:
+def _names_an_activity(hint: object) -> bool:
     if isinstance(hint, type):
         return issubclass(hint, as_Activity)
     return any(_names_an_activity(arg) for arg in typing.get_args(hint))
@@ -583,7 +583,7 @@ _NOT_YET_AS_CARRIED = frozenset(
 )
 
 
-def _names_an_object(hint: Any) -> bool:
+def _names_an_object(hint: object) -> bool:
     if isinstance(hint, type):
         return issubclass(hint, CoreObject | as_Object) and not issubclass(
             hint, as_Activity
@@ -667,11 +667,12 @@ def _in_slot(body: dict[str, Any], slot: tuple[str, ...]) -> dict[str, Any]:
     return node
 
 
-def _parsed_in_slot(activity: Any, slot: tuple[str, ...]) -> Any:
+def _parsed_in_slot(activity: object, slot: tuple[str, ...]) -> CoreObject:
     """The parsed object at the field path *slot*."""
     node = activity
     for step in slot:
         node = getattr(node, f"{step}_")
+    assert isinstance(node, CoreObject), node
     return node
 
 

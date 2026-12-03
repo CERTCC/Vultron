@@ -69,7 +69,7 @@ def _add(note_id: str = "https://example.org/notes/n-1") -> as_Add:
     )
 
 
-def _body(activity: Any) -> dict[str, Any]:
+def _body(activity: as_Activity) -> dict[str, Any]:
     body: dict[str, Any] = delivered_body(activity)
     return body
 

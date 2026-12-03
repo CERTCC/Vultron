@@ -96,6 +96,15 @@ def case_obj(datalayer: SqliteDataLayer) -> VulnerabilityCase:
     return case
 
 
+def _stored_entries(datalayer: SqliteDataLayer) -> list[CaseLedgerEntry]:
+    """Every record in the store's ledger-entry table, each checked."""
+    entries: list[CaseLedgerEntry] = []
+    for entry in datalayer.list_objects("CaseLedgerEntry"):
+        assert isinstance(entry, CaseLedgerEntry)
+        entries.append(entry)
+    return entries
+
+
 def _make_entry(log_index: int, prev_hash: str) -> CaseLedgerEntry:
     return _to_persistable_entry(
         HashChainLedgerRecord(
@@ -183,7 +192,7 @@ def test_commit_tree_persists_entry_and_fans_out(
     )
 
     assert result.status == Status.SUCCESS
-    entries = list(datalayer.list_objects("CaseLedgerEntry"))
+    entries = _stored_entries(datalayer)
     assert len(entries) == 1
     assert entries[0].log_index == 0
     assert entries[0].prev_log_hash == case_obj.genesis_hash
@@ -247,7 +256,7 @@ def test_commit_tree_uses_existing_tail_hash(
 
     assert result.status == Status.SUCCESS
     entries = sorted(
-        datalayer.list_objects("CaseLedgerEntry"),
+        _stored_entries(datalayer),
         key=lambda entry: entry.log_index,
     )
     assert len(entries) == 2
@@ -294,7 +303,7 @@ def test_commit_tree_reuses_equivalent_entry(
     assert second.status == Status.SUCCESS
     entries = [
         entry
-        for entry in datalayer.list_objects("CaseLedgerEntry")
+        for entry in _stored_entries(datalayer)
         if entry.context == CASE_ID
     ]
     assert len(entries) == 1
@@ -585,7 +594,7 @@ def test_commit_tree_blocked_when_ledger_has_gap(
     assert result.status == Status.FAILURE
     # No new entry was appended; still just entries 0 and 2.
     entries = sorted(
-        datalayer.list_objects("CaseLedgerEntry"),
+        _stored_entries(datalayer),
         key=lambda e: e.log_index,
     )
     assert len(entries) == 2

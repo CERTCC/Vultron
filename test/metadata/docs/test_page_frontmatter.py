@@ -108,7 +108,7 @@ class TestPageSchema:
         assert len(page.stakeholder_type) == 2
 
     @pytest.mark.parametrize("level", [150, 0, 600, "100", 100.0, True])
-    def test_level_off_the_ladder(self, level) -> None:
+    def test_level_off_the_ladder(self, level: object) -> None:
         with pytest.raises(
             MetadataLoadError, match=r"level: .*must be one of"
         ):
@@ -208,7 +208,7 @@ class TestPageTypeSchema:
         ["howto", "Reference", "", ["reference"], None, 1],
         ids=["near-miss", "case", "empty", "list", "null", "number"],
     )
-    def test_anything_else_is_rejected(self, value) -> None:
+    def test_anything_else_is_rejected(self, value: object) -> None:
         with pytest.raises(
             MetadataLoadError, match=r"page_type: .*must be one of tutorial"
         ):
@@ -240,7 +240,7 @@ class TestSubjectSchema:
         ["Protocol", "impl", "", ["protocol"], None, 1],
         ids=["case", "near-miss", "empty", "list", "null", "number"],
     )
-    def test_anything_else_is_rejected(self, value) -> None:
+    def test_anything_else_is_rejected(self, value: object) -> None:
         with pytest.raises(
             MetadataLoadError, match=r"subject: .*must be one of protocol"
         ):

@@ -1041,7 +1041,7 @@ def test_predict_freeze_reads_next_freeze(
         )
         stderr = ""
 
-    def fake_run(argv, **kwargs: Any):
+    def fake_run(argv: list[str], **kwargs: Any) -> _Proc:
         calls.append(list(argv))
         assert kwargs["cwd"] == tmp_path
         return _Proc()

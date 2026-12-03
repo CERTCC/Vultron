@@ -345,7 +345,9 @@ class TestReport:
     def test_a_new_measure_is_one_more_builder(self) -> None:
         """The extension point the later per-band measures use."""
 
-        def extra(window: CalibrationData, scheme) -> report.Section:
+        def extra(
+            window: CalibrationData, scheme: BandScheme
+        ) -> report.Section:
             return report.Section("Extra", (f"{len(window.prs)} PRs",))
 
         text = report.render_report(
@@ -570,7 +572,7 @@ class TestParseSearchPages:
             ],
         ],
     )
-    def test_an_unexpected_shape_is_a_gh_error(self, pages) -> None:
+    def test_an_unexpected_shape_is_a_gh_error(self, pages: object) -> None:
         with pytest.raises(GhError, match="could not read the PR query"):
             fetch.parse_search_pages(pages)
 

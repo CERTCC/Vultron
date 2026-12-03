@@ -12,6 +12,7 @@
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 
 import unittest
+from collections.abc import Iterator
 from typing import Any
 
 import vultron.bt.case_state.conditions as csc
@@ -20,7 +21,7 @@ from vultron.bt.states import ActorState
 from vultron.core.states.cs import CS
 
 
-def all_casings(input_string):
+def all_casings(input_string: str) -> Iterator[str]:
     if not input_string:
         yield ""
     else:

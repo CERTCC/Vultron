@@ -28,6 +28,7 @@ from datetime import datetime, timedelta
 from typing import Any, cast
 
 import pytest
+from sqlalchemy.engine import Connection
 
 from test.support.act_runner import FixedClock, run_in_act, run_tree
 from test.support.future_dates import days_from_now
@@ -46,11 +47,16 @@ from vultron.core.behaviors.act_keys import CASE_ID as CASE_KEY
 from vultron.core.behaviors.sync import commit_tree
 from vultron.core.models._helpers import now_utc
 from vultron.core.models.case_participant import CaseParticipant
+from vultron.core.models.embargo_consent import EmbargoConsent
 from vultron.core.models.embargo_consent_semantic_types import (
     CREATE_EMBARGO_CONSENT_SEMANTIC_TYPE,
     UPDATE_EMBARGO_CONSENT_SEMANTIC_TYPE,
 )
-from vultron.core.models.use_case_result import HandlerDisposition
+from vultron.core.models.use_case_result import (
+    ActivityResult,
+    HandlerDisposition,
+    HandlerResult,
+)
 from vultron.core.states.em import EM
 from vultron.core.states.participant_embargo_consent import (
     EmbargoConsentState,
@@ -76,6 +82,7 @@ from vultron.wire.as2.factories import (
     em_propose_embargo_activity,
     withdraw_from_embargo_activity,
 )
+from vultron.wire.as2.vocab.base.objects.activities.transitive import as_Invite
 from vultron.wire.as2.vocab.base.objects.actors import as_Service
 from vultron.wire.as2.vocab.objects.embargo_event import as_EmbargoEvent
 
@@ -164,7 +171,7 @@ def _new_entries(net: LedgerNetwork, act: Callable[[], object]) -> list[str]:
     ]
 
 
-def _propose(net: LedgerNetwork, days: int = 30) -> Any:
+def _propose(net: LedgerNetwork, days: int = 30) -> ActivityResult:
     """The CASE_MANAGER proposes terms by trigger; the use case result."""
     request_type, use_case_type = (
         (
@@ -188,7 +195,7 @@ def _propose(net: LedgerNetwork, days: int = 30) -> Any:
     )
 
 
-def _accept(net: LedgerNetwork, at: datetime | None = None) -> Any:
+def _accept(net: LedgerNetwork, at: datetime | None = None) -> ActivityResult:
     """The CASE_MANAGER accepts by trigger, as an act at *at* (now if absent)."""
     return run_in_act(
         SvcAcceptEmbargoUseCase(
@@ -200,7 +207,7 @@ def _accept(net: LedgerNetwork, at: datetime | None = None) -> Any:
     )
 
 
-def _reject(net: LedgerNetwork) -> Any:
+def _reject(net: LedgerNetwork) -> ActivityResult:
     return run_in_act(
         SvcRejectEmbargoUseCase(
             net.stores[MANAGER],
@@ -289,7 +296,7 @@ def _manager_with_participants_revision(
     return net, revision_id
 
 
-def _withdraw(net: LedgerNetwork) -> Any:
+def _withdraw(net: LedgerNetwork) -> ActivityResult:
     """The CASE_MANAGER, a signatory and not the owner, leaves the embargo."""
     return run_in_act(
         SvcWithdrawEmbargoUseCase(
@@ -532,7 +539,9 @@ def test_one_received_proposal_stays_within_its_store_read_bound(
     fetched = 0
     select_row = crud._select_row
 
-    def _counting(connection, object_id) -> tuple[str, str] | None:
+    def _counting(
+        connection: Connection, object_id: str
+    ) -> tuple[str, str] | None:
         nonlocal fetched
         fetched += 1
         return select_row(connection, object_id)
@@ -701,7 +710,7 @@ def _send_stub(net: LedgerNetwork) -> str:
     )
 
 
-def _replacement(net: LedgerNetwork, original_id: str) -> Any:
+def _replacement(net: LedgerNetwork, original_id: str) -> as_Invite:
     from test.core.use_cases.triggers.test_case_joining_trigger import (
         _invites_to,
     )
@@ -725,7 +734,9 @@ def _later() -> datetime:
     return now_utc() + timedelta(minutes=2)
 
 
-def _invitee_row(net: LedgerNetwork, holder: str, embargo_id: str) -> Any:
+def _invitee_row(
+    net: LedgerNetwork, holder: str, embargo_id: str
+) -> EmbargoConsent | None:
     record = net.stores[holder].read(
         net.case(holder).actor_participant_index[INVITEE]
     )
@@ -769,6 +780,7 @@ def test_a_re_issued_stub_invites_to_the_embargo_in_force(
     assert net.case(MANAGER).active_embargo_id == revision_id
     replacement = _replacement(net, original_id)
     row = _invitee_row(net, MANAGER, revision_id)
+    assert row is not None
     assert row.state is _S.INVITED
     assert row.rsvp_deadline == replacement.end_time
     stub_entry = entries.index("invite_actor_to_case")
@@ -954,7 +966,7 @@ def _bystander_agreed_to_a_revision(name: str) -> tuple[LedgerNetwork, str]:
     return net, revision_id
 
 
-def _bystander_leaves(net: LedgerNetwork) -> Any:
+def _bystander_leaves(net: LedgerNetwork) -> HandlerResult:
     """BYSTANDER sends ``Leave(EmbargoEvent)`` to the CASE_MANAGER only."""
     embargo = cast(
         as_EmbargoEvent, net.stores[BYSTANDER].read(net.initial_embargo_id)

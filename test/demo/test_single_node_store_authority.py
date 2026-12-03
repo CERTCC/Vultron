@@ -22,7 +22,6 @@ does not also see the warnings they provoke on purpose.
 """
 
 import logging
-from typing import Never
 
 import pytest
 
@@ -87,7 +86,7 @@ def test_a_quieter_engine_logger_still_fails_the_run_and_is_restored() -> None:
         logger.setLevel(previous_level)
 
 
-def test_an_error_in_the_run_is_not_masked_by_the_guard() -> Never:
+def test_an_error_in_the_run_is_not_masked_by_the_guard() -> None:
     # PT012: the body runs in the context manager under test.
     with pytest.raises(RuntimeError, match="the run's own failure"):  # noqa: PT012
         with no_store_shared_across_authorities():

@@ -58,6 +58,9 @@ from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_ledger_entry import CaseLedgerEntry
 from vultron.core.models.case_participant import CaseParticipant
 from vultron.core.models.embargo_event import EmbargoEvent
+from vultron.core.models.events.actor import (
+    AcceptInviteActorToCaseReceivedEvent,
+)
 from vultron.core.models.use_case_result import (
     HandlerDisposition,
     HandlerResult,
@@ -106,7 +109,9 @@ def _join(
     return _accept(dl, _invited_joiner(dl, case_id, make_payload))
 
 
-def _accept(dl: SqliteDataLayer, event) -> HandlerResult:
+def _accept(
+    dl: SqliteDataLayer, event: AcceptInviteActorToCaseReceivedEvent
+) -> HandlerResult:
     """The CASE_MANAGER processes the joiner's Accept *event*."""
     return run_in_act(
         AcceptInviteActorToCaseReceivedUseCase(
@@ -121,7 +126,7 @@ def _accept(dl: SqliteDataLayer, event) -> HandlerResult:
 
 def _invited_joiner(
     dl: SqliteDataLayer, case_id: str, make_payload: Callable[..., Any]
-):
+) -> AcceptInviteActorToCaseReceivedEvent:
     """Seat the joiner inert under a stub Invite; return its Accept event."""
     invite = rm_invite_to_case_activity(
         make(as_Actor, id_=JOINER),
@@ -332,14 +337,13 @@ def test_a_failed_relay_keeps_nothing_of_the_join_and_redelivery_runs_afresh(
 
     # The inbox routes the redelivery as the copy intake archived
     # (IE-10-001), not as the resent body.
-    result = _accept(
+    redelivery = archived_redelivery(
         dl,
-        archived_redelivery(
-            dl,
-            accept.activity_id,
-            receiving_actor_id=accept.receiving_actor_id,
-        ),
+        accept.activity_id,
+        receiving_actor_id=accept.receiving_actor_id,
     )
+    assert isinstance(redelivery, AcceptInviteActorToCaseReceivedEvent)
+    result = _accept(dl, redelivery)
 
     assert result.disposition is HandlerDisposition.APPLIED, result.reason
     assert len(_relayed_to(dl, JOINER)) == 1

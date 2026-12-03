@@ -47,7 +47,7 @@ call shape (``test_demo_context_managers.py`` owns their behaviour).
 import contextlib
 import json
 import logging
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Sequence
 from pathlib import Path
 from types import ModuleType
 from typing import Any, Never, cast
@@ -102,6 +102,7 @@ from vultron.demo.helpers.polling import (
 from vultron.demo.helpers.seeding import reset as seeding_reset
 from vultron.demo.helpers.story import (
     Choose,
+    Fragment,
     StoryState,
     UnseatedContainer,
     choose,
@@ -167,7 +168,9 @@ def _three_party_state() -> StoryState:
     return story_state(*_CAST, case=mock_case())
 
 
-def _choice_at(items, branch_point: str) -> Choose:
+def _choice_at(
+    items: Sequence[Choose | Fragment], branch_point: str
+) -> Choose:
     """The choice *items* declares at *branch_point*.
 
     Read by search rather than by index: ``rv`` tells two replica checks of
@@ -1339,7 +1342,7 @@ class TestRvvLedgerDump:
     }
 
     def _state_for_dump(
-        self, case: VulnerabilityCase, seated: tuple[str, str] = _CAST
+        self, case: VulnerabilityCase, seated: tuple[str, ...] = _CAST
     ) -> StoryState:
         """A story state whose clients are dump-ready, on *case*.
 

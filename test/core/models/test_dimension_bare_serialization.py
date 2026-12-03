@@ -55,6 +55,10 @@ from vultron.wire.as2.vocab.objects.case_status import (
 #: built in separate statements legitimately differ.
 _TIMESTAMPS = frozenset({"published", "updated"})
 
+type _Dimension = (
+    RmDimension | EmDimension | PxaDimension | VfDimension | DDimension
+)
+
 
 class TestBareSerialization:
     """Every dimension writes and reads its state without the wrapper."""
@@ -69,7 +73,9 @@ class TestBareSerialization:
             (DDimension(), "d"),
         ],
     )
-    def test_dumps_to_a_bare_string(self, dimension, expected: str) -> None:
+    def test_dumps_to_a_bare_string(
+        self, dimension: _Dimension, expected: str
+    ) -> None:
         assert dimension.model_dump(mode="json") == expected
 
     @pytest.mark.parametrize(
@@ -81,7 +87,9 @@ class TestBareSerialization:
             (DDimension, "D"),
         ],
     )
-    def test_accepts_the_bare_form(self, cls, value: str) -> None:
+    def test_accepts_the_bare_form(
+        self, cls: type[_Dimension], value: str
+    ) -> None:
         assert cls.model_validate(with_times(cls, value)).state.name == value
 
     @pytest.mark.parametrize(
@@ -91,7 +99,9 @@ class TestBareSerialization:
             (EmDimension, "EXITED"),
         ],
     )
-    def test_still_accepts_the_mapping_form(self, cls, value: str) -> None:
+    def test_still_accepts_the_mapping_form(
+        self, cls: type[_Dimension], value: str
+    ) -> None:
         """Callers construct dimensions as ``{"state": ...}``; that keeps working."""
         assert (
             cls.model_validate(with_times(cls, {"state": value})).state.name
@@ -215,7 +225,7 @@ def test_core_participant_status_as2_output_matches_wire(
         **wire_kwargs,
     )
 
-    def strip(value):
+    def strip(value: object) -> object:
         """Drop timestamps and ``@context`` at every depth, not just the top.
 
         Nested objects have to be stripped too, or a nested ``caseStatus``
@@ -234,10 +244,7 @@ def test_core_participant_status_as2_output_matches_wire(
 
     def payload(
         obj: ParticipantStatus,
-    ) -> (
-        dict[str, dict[str, Any] | list[dict[str, Any] | list[Any]]]
-        | list[dict[str, dict[str, Any] | list[Any]] | list[Any]]
-    ):
+    ) -> object:
         return strip(
             obj.model_dump(
                 mode="json",
@@ -371,7 +378,9 @@ class TestExplicitNullIsRefused:
         ],
     )
     def test_explicit_null_dimension_raises(
-        self, cls, payload: dict[str, str | None]
+        self,
+        cls: type[CaseStatus | ParticipantStatus],
+        payload: dict[str, str | None],
     ) -> None:
         with pytest.raises(ValidationError):
             cls.model_validate(with_times(cls, payload))
@@ -384,7 +393,10 @@ class TestExplicitNullIsRefused:
         ],
     )
     def test_absence_still_gets_the_default(
-        self, cls, expected_field: str, expected_state: EM | RM
+        self,
+        cls: type[CaseStatus | ParticipantStatus],
+        expected_field: str,
+        expected_state: EM | RM,
     ) -> None:
         obj = cls.model_validate(with_times(cls, {"context": "urn:case:1"}))
         assert getattr(obj, expected_field).state is expected_state

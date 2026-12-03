@@ -65,7 +65,10 @@ from vultron.core.models.embargo_termination import (
 from vultron.core.models.events.embargo import (
     RemoveEmbargoEventFromCaseReceivedEvent,
 )
-from vultron.core.models.use_case_result import HandlerDisposition
+from vultron.core.models.use_case_result import (
+    HandlerDisposition,
+    HandlerResult,
+)
 from vultron.core.states.em import EM
 from vultron.wire.as2.errors import VultronParseValidationError
 from vultron.wire.as2.factories import (
@@ -73,6 +76,7 @@ from vultron.wire.as2.factories import (
     remove_participant_activity,
 )
 from vultron.wire.as2.parser import parse_activity
+from vultron.wire.as2.vocab.base.objects.activities.base import as_Activity
 from vultron.wire.as2.vocab.objects.embargo_event import as_EmbargoEvent
 
 from ._ledger_network import (
@@ -183,7 +187,7 @@ def test_a_termination_with_no_cause_ended_early() -> None:
 # ---------------------------------------------------------------------------
 
 
-def _extract(activity: Any) -> RemoveEmbargoEventFromCaseReceivedEvent:
+def _extract(activity: as_Activity) -> RemoveEmbargoEventFromCaseReceivedEvent:
     event = extract_stamped(activity)
     assert isinstance(event, RemoveEmbargoEventFromCaseReceivedEvent)
     return event
@@ -343,7 +347,9 @@ def test_the_factory_carries_the_end_time_as_its_cause() -> None:
 # ---------------------------------------------------------------------------
 
 
-def _owner_remove(net: LedgerNetwork, cause: TerminationCause) -> Any:
+def _owner_remove(
+    net: LedgerNetwork, cause: TerminationCause
+) -> HandlerResult:
     """Route the case owner's early ``Remove`` naming *cause* to the
     CASE_MANAGER."""
     embargo = net.stores[MANAGER].read(net.initial_embargo_id)
@@ -415,6 +421,7 @@ def test_an_owner_threat_signal_cause_is_refused_before_the_commit() -> None:
 
     assert result.disposition is HandlerDisposition.REFUSED
     # The reason points the owner to the case status update route.
+    assert result.reason is not None
     assert "case status update" in result.reason
     assert "P, X or A" in result.reason
     assert net.case(MANAGER).em_state is EM.ACTIVE

@@ -899,7 +899,7 @@ class TestCreateCaseTriggerLedger:
         """
         from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 
-        def _refuse(_self, _activity_id) -> Never:
+        def _refuse(_self: SqliteDataLayer, _activity_id: str) -> Never:
             raise RuntimeError("outbox unavailable")
 
         monkeypatch.setattr(SqliteDataLayer, "outbox_append", _refuse)

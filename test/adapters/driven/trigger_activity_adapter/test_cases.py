@@ -20,7 +20,7 @@ from typing import Any, Never
 from unittest.mock import patch
 
 import pytest
-from pydantic import ValidationError
+from pydantic import BaseModel, ValidationError
 
 from test.support.case_owner import CASE_OWNER_ID
 from test.support.embargo_register import activate
@@ -38,12 +38,14 @@ from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.embargo_event import EmbargoEvent
 from vultron.core.models.events.base import MessageSemantics
 from vultron.core.models.note import VultronNote
-from vultron.core.models.protocols import PersistableModel
 from vultron.core.models.vulnerability_item import VulnerabilityItemId
 from vultron.errors import (
     VultronActivityConstructionError,
     VultronNotFoundError,
     VultronValidationError,
+)
+from vultron.wire.as2.vocab.base.objects.activities.transitive import (
+    as_TransitiveActivity,
 )
 from vultron.wire.as2.vocab.base.objects.object_types import (
     as_Article,
@@ -363,12 +365,12 @@ class TestAddObjectToCaseConversionBranch:
     """Tests for the core→wire conversion path in add_object_to_case."""
 
     def _patched_read(
-        self, dl: SqliteDataLayer, fake_id: str, fake_obj
-    ) -> Callable[..., Any | PersistableModel | None]:
+        self, dl: SqliteDataLayer, fake_id: str, fake_obj: object
+    ) -> Callable[..., object]:
         """Return side_effect that serves fake_obj for fake_id, real dl otherwise."""
         original = dl.read
 
-        def _side_effect(id_, *args: Any, **kwargs: Any):
+        def _side_effect(id_: str, *args: Any, **kwargs: Any) -> object:
             if id_ == fake_id:
                 return fake_obj
             return original(id_, *args, **kwargs)
@@ -632,7 +634,7 @@ class TestAnnounceVulnerabilityCase:
         from vultron.adapters import outbox_sealed_body
         from vultron.wire.as2.errors import VultronUnsignableJsonError
 
-        def _refuse(_activity, _owner_id) -> Never:
+        def _refuse(_activity: BaseModel, _owner_id: str) -> Never:
             raise VultronUnsignableJsonError("value cannot be canonicalized")
 
         monkeypatch.setattr(
@@ -763,7 +765,7 @@ class TestCaseOnTheWireCarriesItsParticipants:
         return case, {str(manager.id_), str(vendor.id_)}, str(report.id_)
 
     @staticmethod
-    def _sealed_case(dl: SqliteDataLayer, activity_id: str):
+    def _sealed_case(dl: SqliteDataLayer, activity_id: str) -> dict[str, Any]:
         from vultron.adapters.outbox_sealed_body import read_sealed_body_dict
 
         body = read_sealed_body_dict(dl, activity_id)
@@ -949,6 +951,7 @@ class TestCaseOnTheWireCarriesItsParticipants:
         )
 
         stored = dl.read(case.id_)
+        assert isinstance(stored, VulnerabilityCase)
         assert {
             p if isinstance(p, str) else p.id_
             for p in stored.case_participants
@@ -1180,6 +1183,7 @@ class TestRejectCaseProposal:
         )
 
         stored = dl.read(activity_id)
+        assert isinstance(stored, as_TransitiveActivity)
         assert not isinstance(stored.object_, str), (
             "a bare URI is unreadable to the vendor (AKM-03-003)"
         )

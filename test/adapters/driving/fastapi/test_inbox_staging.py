@@ -54,18 +54,22 @@ from vultron.core.models._helpers import now_utc
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.embargo_event import EmbargoEvent
 from vultron.core.models.pending_case_inbox import VultronPendingCaseInbox
+from vultron.core.models.protocols import PersistableModel
 from vultron.core.models.received_activity_record import (
     ReceivedActivityRecord,
     ReceivedStage,
 )
+from vultron.core.ports.datalayer import DataLayer
 from vultron.core.services.received_activity import sealed_body_of
 from vultron.errors import VultronWiringError
 from vultron.wire.as2.errors import VultronParseValidationError
 from vultron.wire.as2.factories import add_note_to_case_activity
 from vultron.wire.as2.parser import parse_activity
 from vultron.wire.as2.typed_reference import is_case_reference
+from vultron.wire.as2.vocab.base.objects.activities.base import as_Activity
 from vultron.wire.as2.vocab.base.objects.activities.transitive import (
     as_Announce,
+    as_TransitiveActivity,
 )
 from vultron.wire.as2.vocab.base.objects.object_types import as_Note
 from vultron.wire.as2.vocab.objects.vulnerability_case import (
@@ -102,7 +106,9 @@ def _add_note_body(content: str = "staged") -> dict[str, Any]:
     )
 
 
-def _routed(dl: SqliteDataLayer, body: dict[str, Any], **kwargs: Any) -> Any:
+def _routed(
+    dl: SqliteDataLayer, body: dict[str, Any], **kwargs: Any
+) -> as_Activity:
     ingress = FastAPIIngressAdapter(dl=dl, **kwargs)
     parsed = ingress.parse(body)
     assert parsed is not None
@@ -114,6 +120,7 @@ def test_rehydrate_routes_the_inline_object_without_storing_it(
     dl: SqliteDataLayer,
 ) -> None:
     routed = _routed(dl, _add_note_body())
+    assert isinstance(routed, as_TransitiveActivity)
 
     assert getattr(routed.object_, "id_", None) == _NOTE_ID
     assert getattr(routed.object_, "content", None) == "staged"
@@ -162,6 +169,7 @@ def test_rehydrate_routes_the_receivers_own_copy_over_the_inline_one(
     dl.create(make(as_Note, id_=_NOTE_ID, content="held", context=_CASE_ID))
 
     routed = _routed(dl, _add_note_body(content="sender's"))
+    assert isinstance(routed, as_TransitiveActivity)
 
     assert getattr(routed.object_, "content", None) == "held"
 
@@ -254,7 +262,7 @@ def test_staging_store_is_emptied_when_the_rebuild_raises(
     assert parsed is not None
     staging = InlineObjectStaging(dl)
 
-    def _stage_then_fail(store: Any) -> None:
+    def _stage_then_fail(store: DataLayer) -> None:
         store.create(
             make(as_Note, id_=_NOTE_ID, content="staged", context=_CASE_ID)
         )
@@ -283,6 +291,7 @@ def test_a_later_bare_reference_does_not_see_an_earlier_staged_object(
     )
 
     routed = _routed(dl, bare)
+    assert isinstance(routed, as_TransitiveActivity)
 
     assert routed.object_ == _NOTE_ID
 
@@ -356,7 +365,7 @@ def persisted(monkeypatch: pytest.MonkeyPatch) -> list[object]:
     captured: list[object] = []
     real_object_to_record = staging_module.object_to_record
 
-    def _spy(obj) -> Record:
+    def _spy(obj: PersistableModel) -> Record:
         captured.append(obj)
         return real_object_to_record(obj)
 

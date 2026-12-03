@@ -1,5 +1,5 @@
 import logging
-from typing import Never, TypeAlias
+from typing import Never, Protocol, TypeAlias
 
 import pytest
 
@@ -18,6 +18,7 @@ from vultron.core.models.pending_case_inbox import VultronPendingCaseInbox
 from vultron.core.models.protocols import PersistableModel
 from vultron.core.models.received_activity_record import ReceivedActivityRecord
 from vultron.core.models.use_case_result import HandlerResult
+from vultron.core.ports.case_persistence import CasePersistence
 from vultron.core.services.received_holding import records_awaiting_case
 from vultron.core.use_cases.received.actor import (
     AnnounceVulnerabilityCaseReceivedUseCase,
@@ -69,10 +70,16 @@ CASE_ID = "https://example.org/cases/case-ibp"
 UNKNOWN_CASE_ID = "https://example.org/cases/case-unknown"
 
 
+class _HoldsStore(Protocol):
+    """A received use case: it keeps the store it was built with."""
+
+    _dl: CasePersistence
+
+
 def _patch_execute_with_marker(
     monkeypatch: pytest.MonkeyPatch, use_case_class: type, marker_id: str
 ) -> None:
-    def _execute(self) -> HandlerResult:
+    def _execute(self: _HoldsStore) -> HandlerResult:
         self._dl.save(make(as_Note, id_=marker_id, content=marker_id))
         return HandlerResult.applied()
 

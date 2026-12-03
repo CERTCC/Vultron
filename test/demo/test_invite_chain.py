@@ -1,6 +1,7 @@
 """Unit tests for the shared case-invite chain (DEMOMA-17-001, #4192)."""
 
 from collections.abc import Callable, Iterator
+from contextlib import AbstractContextManager
 from types import SimpleNamespace
 from typing import Any
 from unittest.mock import MagicMock, patch
@@ -543,8 +544,12 @@ def test_step_and_gate_labels_are_pinned(chain_mocks: SimpleNamespace) -> None:
         invite_links.demo_check,
     )
 
-    def recording(real) -> Callable[..., Any]:
-        def wrapper(label, *a: Any, **k: Any):
+    def recording(
+        real: Callable[..., AbstractContextManager[None]],
+    ) -> Callable[..., AbstractContextManager[None]]:
+        def wrapper(
+            label: str, *a: Any, **k: Any
+        ) -> AbstractContextManager[None]:
             labels.append(label)
             return real(label, *a, **k)
 

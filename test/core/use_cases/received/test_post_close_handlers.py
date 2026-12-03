@@ -29,6 +29,7 @@ import pytest
 from test.support.act_runner import run_in_act
 from test.support.ledger import commit_case_manager_closure
 from test.support.objects import authored_at
+from test.support.received import MakePayload
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.adapters.driven.trigger_activity_adapter import (
     TriggerActivityAdapter,
@@ -42,6 +43,8 @@ from vultron.wire.as2.factories import (
     em_accept_embargo_activity,
     em_propose_embargo_activity,
 )
+from vultron.wire.as2.vocab.base.objects.activities.transitive import as_Invite
+from vultron.wire.as2.vocab.objects.embargo_event import as_EmbargoEvent
 
 from .conftest import make_embargo_case_with_actor
 
@@ -54,7 +57,7 @@ def _close(dl: SqliteDataLayer) -> None:
     commit_case_manager_closure(dl, _CASE)
 
 
-def _invite(embargo: Any) -> Any:
+def _invite(embargo: as_EmbargoEvent) -> as_Invite:
     return em_propose_embargo_activity(
         embargo,
         context=_CASE,
@@ -66,8 +69,13 @@ def _invite(embargo: Any) -> Any:
 
 
 def _request(
-    use_case: type, embargo: Any, *, malformed: bool, make_payload: Any
-) -> Any:
+    use_case: type,
+    embargo: as_EmbargoEvent,
+    *,
+    malformed: bool,
+    make_payload: MakePayload,
+    # The event's type follows *use_case*: the Accept or the Invite event.
+) -> Any:  # noqa: ANN401 - make_payload's event, typed by the caller's use
     """The late activity, from _SENDER to the CASE_MANAGER."""
     if use_case is AcceptInviteToEmbargoOnCaseReceivedUseCase:
         activity = em_accept_embargo_activity(

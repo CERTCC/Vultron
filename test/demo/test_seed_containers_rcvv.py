@@ -17,6 +17,7 @@ from unittest.mock import MagicMock, patch
 
 from vultron.demo.helpers import seeding
 from vultron.demo.helpers.seeding import actors as seeding_actors
+from vultron.demo.utils import DataLayerClient
 
 
 def _seed() -> tuple[tuple, MagicMock, dict]:
@@ -25,7 +26,12 @@ def _seed() -> tuple[tuple, MagicMock, dict]:
         for name in ("reporter", "coordinator", "vendor", "vendor2")
     }
 
-    def fake_seed_actor(client, name, actor_type, actor_id) -> MagicMock:
+    def fake_seed_actor(
+        client: DataLayerClient,
+        name: str,
+        actor_type: str,
+        actor_id: str | None,
+    ) -> MagicMock:
         actor = MagicMock()
         actor.id_ = f"http://{name.lower()}:7999/api/v2/actors/{name.lower()}"
         actor.name = name

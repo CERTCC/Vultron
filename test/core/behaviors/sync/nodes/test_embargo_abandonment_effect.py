@@ -86,7 +86,7 @@ def proposed_case(datalayer: SqliteDataLayer) -> VulnerabilityCase:
 
 
 def _abandonment(
-    embargo: Any, *, verb: str = "Reject", actor: str = MANAGER_ACTOR_ID
+    embargo: object, *, verb: str = "Reject", actor: str = MANAGER_ACTOR_ID
 ) -> dict[str, Any]:
     """The manager's ``Reject`` or ``Undo`` of an embargo Invite, as committed."""
     return {
@@ -103,7 +103,7 @@ def _abandonment(
 
 
 def _replay(
-    bridge: BTBridge, embargo: Any, *, verb: str = "Reject"
+    bridge: BTBridge, embargo: object, *, verb: str = "Reject"
 ) -> BTExecutionResult:
     return _run(
         bridge,

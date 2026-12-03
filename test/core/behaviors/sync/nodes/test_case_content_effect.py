@@ -85,7 +85,7 @@ _SLOTS = [
 ]
 
 
-def _entry(semantic_type: str, record: Any) -> CaseLedgerEntry:
+def _entry(semantic_type: str, record: object) -> CaseLedgerEntry:
     object_id = record["id"] if isinstance(record, dict) else str(record)
     return _to_persistable_entry(
         HashChainLedgerRecord(
@@ -146,8 +146,8 @@ def test_the_record_is_stored_and_listed_on_the_case(
         ApplyCaseReferenceFromLedgerNode | ApplyVulnerabilityItemFromLedgerNode
     ],
     kind: str,
-    record: dict[str, dict[str, str] | str] | dict[str, list[dict] | str],
-    cls,
+    record: dict[str, Any],
+    cls: type,
     field: str,
 ) -> None:
     result = _run(bridge, node, _entry(kind, record))
@@ -167,8 +167,8 @@ def test_a_replayed_entry_lists_the_record_once(
         ApplyCaseReferenceFromLedgerNode | ApplyVulnerabilityItemFromLedgerNode
     ],
     kind: str,
-    record: dict[str, dict[str, str] | str] | dict[str, list[dict] | str],
-    cls,
+    record: dict[str, Any],
+    cls: type,
     field: str,
 ) -> None:
     _run(bridge, node, _entry(kind, record))
@@ -189,8 +189,8 @@ def test_a_record_already_listed_inline_is_not_listed_again(
         ApplyCaseReferenceFromLedgerNode | ApplyVulnerabilityItemFromLedgerNode
     ],
     kind: str,
-    record: dict[str, dict[str, str] | str] | dict[str, list[dict] | str],
-    cls,
+    record: dict[str, Any],
+    cls: type,
     field: str,
 ) -> None:
     """The owner's case seeded from the Create already holds it inline."""
@@ -216,8 +216,8 @@ def test_an_entry_naming_its_record_by_id_only_fails(
         ApplyCaseReferenceFromLedgerNode | ApplyVulnerabilityItemFromLedgerNode
     ],
     kind: str,
-    record: dict[str, dict[str, str] | str] | dict[str, list[dict] | str],
-    cls,
+    record: dict[str, Any],
+    cls: type,
     field: str,
 ) -> None:
     result = _run(bridge, node, _entry(kind, record["id"]))
@@ -264,7 +264,7 @@ def test_a_replica_without_the_case_skips(
 # ---------------------------------------------------------------------------
 
 
-def _update_entry(record: Any) -> CaseLedgerEntry:
+def _update_entry(record: object) -> CaseLedgerEntry:
     return _to_persistable_entry(
         HashChainLedgerRecord(
             case_id=CASE_ID,

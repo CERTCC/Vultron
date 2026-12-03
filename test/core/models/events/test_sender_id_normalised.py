@@ -23,7 +23,7 @@ ACTIVITY_ID = "https://example.org/activities/a1"
     "event_class", [VultronEvent, AddNoteToCaseReceivedEvent]
 )
 def test_received_event_refuses_slash_spelled_sender_id(
-    event_class: type[AddNoteToCaseReceivedEvent | VultronEvent],
+    event_class: type[VultronEvent],
 ) -> None:
     with pytest.raises(ValidationError, match="trailing slash"):
         event_class(

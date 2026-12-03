@@ -40,9 +40,14 @@ from vultron.core.behaviors.case.nodes.delegation import (
     GrantCaseParticipantRoleNode,
     IsRoleOfferTargetNode,
 )
+from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_participant import CaseParticipant
 from vultron.enums.roles import CVDRole
 from vultron.wire.as2.factories import offer_case_participant_role_activity
+from vultron.wire.as2.vocab.base.objects.activities.transitive import as_Offer
+from vultron.wire.as2.vocab.objects.case_participant_role import (
+    as_CaseParticipantRole,
+)
 from vultron.wire.as2.vocab.objects.vulnerability_case import (
     as_VulnerabilityCase,
 )
@@ -82,7 +87,9 @@ def bridge(dl: SqliteDataLayer, factory: TriggerActivityAdapter) -> BTBridge:
 
 
 @pytest.fixture
-def bridge_with_sync(dl, factory) -> BTBridge:
+def bridge_with_sync(
+    dl: SqliteDataLayer, factory: TriggerActivityAdapter
+) -> BTBridge:
     """Bridge with a sync_port so ledger commits can fan out (ADR-0119)."""
     return BTBridge(
         datalayer=dl,
@@ -96,6 +103,7 @@ def _seed_participant(
 ) -> str:
     """Add *actor_id* to the case with *roles*; return the participant id."""
     case = dl.read(CASE_ID)
+    assert isinstance(case, VulnerabilityCase)
     participant = make(
         CaseParticipant,
         id_=f"{CASE_ID}/participants/{actor_id.rsplit('/', 1)[-1]}",
@@ -437,10 +445,12 @@ class TestForwardRoleOfferToTargetNode:
         assert result.status == Status.SUCCESS, result
         (forward_id,) = dl.outbox_list()
         forward = dl.read(forward_id)
+        assert isinstance(forward, as_Offer)
         assert forward.to == [MANAGER_ID]
         assert forward.actor == ACTOR_ID
         assert forward.attributed_to == VENDOR_ID
         assert forward.in_reply_to == OFFER_ID
+        assert isinstance(forward.object_, as_CaseParticipantRole)
         assert forward.object_.role is CVDRole.VENDOR
 
     @pytest.mark.spec("CM-24-021")
@@ -457,6 +467,7 @@ class TestForwardRoleOfferToTargetNode:
         assert result.status == Status.SUCCESS, result
         (forward_id,) = dl.outbox_list()
         forward = dl.read(forward_id)
+        assert isinstance(forward, as_Offer)
         assert forward.actor == ACTOR_ID
         assert getattr(forward, "attributed_to", None) is None
         assert forward.in_reply_to == OFFER_ID
@@ -518,6 +529,7 @@ class TestGrantCaseParticipantRoleNode:
 
         assert result.status == Status.SUCCESS
         granted = dl.read(participant_id)
+        assert isinstance(granted, CaseParticipant)
         assert granted.has_role(CVDRole.CASE_MANAGER)  # newly granted
         assert granted.has_role(CVDRole.VENDOR)  # pre-existing role kept
 
@@ -534,4 +546,6 @@ class TestGrantCaseParticipantRoleNode:
         result = run_tree(bridge, tree=node, actor_id=ACTOR_ID)
 
         assert result.status == Status.SUCCESS
-        assert ACTOR_ID not in dl.read(CASE_ID).actor_participant_index
+        case = dl.read(CASE_ID)
+        assert isinstance(case, VulnerabilityCase)
+        assert ACTOR_ID not in case.actor_participant_index

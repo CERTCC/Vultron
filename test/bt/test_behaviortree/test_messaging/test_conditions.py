@@ -76,7 +76,8 @@ class MyTestCase(unittest.TestCase):
     ) -> None:
         node = cls()
         node.bb = MockState()
-        node.msg_type = msg_type
+        # The test tags the node with an attribute its class does not declare.
+        node.msg_type = msg_type  # pyright: ignore[reportAttributeAccessIssue]
 
         for mtype in MessageTypes:
             node.bb.current_message.msg_type = mtype

@@ -31,7 +31,7 @@ from test.support.future_dates import days_from_now
 from test.support.misrouted_invite import readdressed
 from test.support.objects import authored_at, make
 from test.support.owner_decision import SEEDED_PROPOSAL_ID
-from test.support.received import assert_held_only_as_received
+from test.support.received import MakePayload, assert_held_only_as_received
 from vultron.adapters.driven.clock import SystemClock
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.adapters.driven.sync_activity_adapter import SyncActivityAdapter
@@ -71,7 +71,11 @@ from vultron.wire.as2.factories import (
     em_propose_embargo_activity,
     em_reject_embargo_activity,
 )
-from vultron.wire.as2.vocab.base.objects.activities.transitive import as_Invite
+from vultron.wire.as2.vocab.base.objects.activities.base import as_Activity
+from vultron.wire.as2.vocab.base.objects.activities.transitive import (
+    as_Invite,
+    as_Reject,
+)
 
 
 class TestEmbargoProposalLifecycle:
@@ -664,7 +668,7 @@ def _make_pxa_case(
     return case, embargo, proposal
 
 
-def _sole_queued_reject(dl: SqliteDataLayer) -> Any:
+def _sole_queued_reject(dl: SqliteDataLayer) -> as_Reject:
     """Return the one activity queued in *dl*'s outbox, asserting it is a Reject."""
     outbox = dl.outbox_list()
     assert len(outbox) == 1, (
@@ -673,6 +677,7 @@ def _sole_queued_reject(dl: SqliteDataLayer) -> Any:
     reject = dl.read(outbox[0])
     assert reject is not None, "queued Reject must be readable"
     assert getattr(reject, "type_", None) == "Reject"
+    assert isinstance(reject, as_Reject)
     return reject
 
 
@@ -1215,7 +1220,7 @@ class _AnsweredInvite:
     COORDINATOR_ID = "https://example.org/users/coordinator"
     VENDOR_ID = "https://example.org/users/vendor"
 
-    def __init__(self, answer: str, make_payload: Any) -> None:
+    def __init__(self, answer: str, make_payload: MakePayload) -> None:
         from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
         from vultron.wire.as2.vocab.objects.embargo_event import (
             as_EmbargoEvent,
@@ -1268,7 +1273,7 @@ class _AnsweredInvite:
         assert self.ledger_ids()
         assert self.dl.outbox_list()
 
-    def build_answer(self) -> Any:
+    def build_answer(self) -> as_Activity:
         return self._factory(
             self._proposal,
             context=self._case_id,
@@ -1277,7 +1282,7 @@ class _AnsweredInvite:
             at=authored_at(),
         )
 
-    def deliver(self, activity: Any) -> None:
+    def deliver(self, activity: as_Activity) -> None:
         event = self._make_payload(
             activity, receiving_actor_id=self.COORDINATOR_ID
         )

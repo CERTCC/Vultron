@@ -240,7 +240,9 @@ def _add_case_manager(
     return case_actor
 
 
-def make_case_manager(case_id: str, actor_id: str, dl) -> None:
+def make_case_manager(
+    case_id: str, actor_id: str, dl: SqliteDataLayer
+) -> None:
     """Make *actor_id* the case's sole CASE_MANAGER (CM-02-014).
 
     A trigger writes shared EM state only as the role holder (EP-09-008), so
@@ -248,8 +250,10 @@ def make_case_manager(case_id: str, actor_id: str, dl) -> None:
     case actor gives up the role and stays a participant.
     """
     case = dl.read(case_id)
+    assert isinstance(case, VulnerabilityCase)
     for participant_id in list(case.actor_participant_index.values()):
         participant = dl.read(participant_id)
+        assert isinstance(participant, as_CaseParticipant)
         if CVDRole.CASE_MANAGER in participant.case_roles:
             participant.case_roles = [
                 r for r in participant.case_roles if r != CVDRole.CASE_MANAGER
@@ -259,6 +263,7 @@ def make_case_manager(case_id: str, actor_id: str, dl) -> None:
     if existing_id is not None:
         # The actor keeps its one participant record and gains the role.
         existing = dl.read(existing_id)
+        assert isinstance(existing, as_CaseParticipant)
         existing.case_roles = [*existing.case_roles, CVDRole.CASE_MANAGER]
         dl.save(existing)
         return

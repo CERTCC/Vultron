@@ -10,6 +10,7 @@ Spec: ARCH-05-003, SHD-01-002.
 
 from collections.abc import Mapping
 from pathlib import Path
+from typing import Any
 
 import pytest
 from pydantic import SecretStr, ValidationError
@@ -191,7 +192,7 @@ def test_the_node_source_with_no_node_is_refused() -> None:
     ids=["url-only", "actor-only"],
 )
 def test_a_half_set_node_is_refused_before_any_read(
-    fields: dict[str, str],
+    fields: dict[str, Any],
 ) -> None:
     with pytest.raises(VultronConfigError, match="set both") as caught:
         configured_case_reader(

@@ -20,7 +20,6 @@ STOCHASTIC bundle produces the correct fuzzer class.
 
 import py_trees
 
-from test.core.behaviors.case.test_received_path_branch import _Marker
 from vultron.core.behaviors.call_out import unwrap_call_out
 from vultron.core.behaviors.call_out.answer import CallOutAnswer
 from vultron.core.behaviors.call_out.backend import CallOutBackend
@@ -67,7 +66,7 @@ def test_stochastic_bundle_produces_fuzzer_node() -> None:
 def test_custom_factory_used() -> None:
     sentinel = {"called": False}
 
-    def custom_factory(name) -> _Marker:
+    def custom_factory(name: str) -> CallOutBackend:
         sentinel["called"] = True
 
         class _Marker(CallOutBackend):
@@ -100,7 +99,7 @@ def test_pre_close_action_bundle_field_produces_correct_node() -> None:
 def test_pre_close_action_custom_factory_accepted() -> None:
     """A custom pre_close_action_factory in a bundle is accepted without error."""
 
-    def custom_factory(name) -> _Marker:
+    def custom_factory(name: str) -> CallOutBackend:
         class _Marker(CallOutBackend):
             def answer(self) -> CallOutAnswer:
                 return CallOutAnswer.yes()

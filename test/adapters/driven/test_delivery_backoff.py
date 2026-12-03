@@ -295,7 +295,7 @@ class TestDeliveryRetry:
 
         delivered: list[str] = []
 
-        async def side_effect(url, **kwargs: object) -> MagicMock:
+        async def side_effect(url: str, **kwargs: object) -> MagicMock:
             if "alice" in url:
                 raise httpx.ConnectError("alice unreachable")
             resp = MagicMock()

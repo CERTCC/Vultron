@@ -113,7 +113,7 @@ class TestSubclassTypeAlias:
     """Subclasses that override type_ must retain serialization aliases."""
 
     def test_dump_by_alias_uses_type_key(
-        self, cls, expected_type: str
+        self, cls: type[VultronActivity], expected_type: str
     ) -> None:
         """model_dump(by_alias=True) must emit ``"type"``, not ``"type_"``."""
         obj = make(cls, actor="https://example.org/actors/test")
@@ -126,7 +126,9 @@ class TestSubclassTypeAlias:
         )
         assert dumped["type"] == expected_type
 
-    def test_validate_from_type_key(self, cls, expected_type: str) -> None:
+    def test_validate_from_type_key(
+        self, cls: type[VultronActivity], expected_type: str
+    ) -> None:
         """model_validate({'type': ...}) must populate type_ correctly."""
         data = {
             "type": expected_type,

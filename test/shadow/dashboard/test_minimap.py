@@ -64,11 +64,11 @@ def _arrows(dot: str) -> set[tuple[str, str, str]]:
     }
 
 
-def _words(trigger) -> str:
+def _words(trigger: Enum) -> str:
     return str(trigger.value).replace("_", " ")
 
 
-def _letter(trigger) -> str:
+def _letter(trigger: Enum) -> str:
     return f"{trigger.name}: {_words(trigger)}"
 
 

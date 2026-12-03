@@ -26,6 +26,7 @@ from collections.abc import Iterator
 from unittest.mock import AsyncMock
 
 import pytest
+from pydantic import BaseModel
 
 from test.support.objects import authored_at, make
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
@@ -105,7 +106,9 @@ def test_the_case_manager_encrypts_each_message_to_its_recipient(
         at=authored_at(),
     )
     stored = dl.read(activity_id)
-    if stored is None or _CLEARTEXT not in stored.model_dump_json():
+    if not isinstance(stored, BaseModel) or (
+        _CLEARTEXT not in stored.model_dump_json()
+    ):
         pytest.fail("the stored Invite does not carry the case stub's text")
     emitter = AsyncMock()
 

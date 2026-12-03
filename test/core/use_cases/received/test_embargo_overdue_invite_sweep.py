@@ -44,6 +44,7 @@ from test.support.owner_decision import (
     seeded_activation,
     seeded_proposal_rejection,
 )
+from test.support.received import MakePayload
 from vultron.adapters.driven.clock import SystemClock
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.adapters.driven.sync_activity_adapter import SyncActivityAdapter
@@ -92,6 +93,7 @@ from vultron.wire.as2.factories import (
     em_propose_embargo_activity,
     em_reject_embargo_activity,
 )
+from vultron.wire.as2.vocab.base.objects.activities.base import as_Activity
 from vultron.wire.as2.vocab.base.objects.actors import as_Service
 from vultron.wire.as2.vocab.objects.embargo_event import as_EmbargoEvent
 
@@ -189,7 +191,9 @@ def _store(
     return dl, embargo
 
 
-def _ports(dl: SqliteDataLayer, sync_port: Any = None) -> dict[str, Any]:
+def _ports(
+    dl: SqliteDataLayer, sync_port: SyncActivityPort | None = None
+) -> dict[str, Any]:
     return {
         "sync_port": sync_port or SyncActivityAdapter(dl),
         "wire_render_port": As2WireRenderAdapter(),
@@ -199,13 +203,13 @@ def _ports(dl: SqliteDataLayer, sync_port: Any = None) -> dict[str, Any]:
 
 def _decide(
     dl: SqliteDataLayer,
-    make_payload: Any,
-    factory: Any,
-    use_case: Any,
+    make_payload: MakePayload,
+    factory: Callable[..., as_Activity],
+    use_case: Callable[..., Any],
     embargo: as_EmbargoEvent,
     *,
     sender: str = _OWNER,
-):
+) -> HandlerResult:
     activity = factory(embargo, target=_CASE_ID, actor=sender, to=[_MANAGER])
     event = make_payload(activity, receiving_actor_id=_MANAGER, at=dl)
     return run_in_act(use_case(dl, event, **_ports(dl)))
@@ -533,7 +537,7 @@ class TestOtherEmbargoActivity:
         self,
         dl: SqliteDataLayer,
         make_payload: Callable[..., Any],
-        sync: Any,
+        sync: SyncActivityPort,
     ) -> HandlerResult:
         """``_OTHER`` declines its Invite to the proposal."""
         invite = em_propose_embargo_activity(

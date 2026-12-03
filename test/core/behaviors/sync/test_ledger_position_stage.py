@@ -22,7 +22,6 @@ answer end to end through a received tree.
 """
 
 import logging
-from typing import Any
 from unittest.mock import MagicMock
 
 import pytest
@@ -42,7 +41,7 @@ from test.support.act_runner import run_tree
 from test.support.objects import make
 from test.support.received import named_case, named_note
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
-from vultron.core.behaviors.bridge import BTBridge
+from vultron.core.behaviors.bridge import BTBridge, BTExecutionResult
 from vultron.core.behaviors.sync.ledger_position_stage import (
     create_ledger_position_stage,
 )
@@ -105,7 +104,7 @@ def _answer(
     trigger: MagicMock,
     *,
     sender: str = SIGNATORY_ID,
-) -> Any:
+) -> BTExecutionResult:
     return run_tree(
         BTBridge(datalayer=dl, sync_port=sync_port, trigger_activity=trigger),
         tree=create_ledger_position_stage(CASE_ID, sender),
@@ -498,7 +497,9 @@ def test_a_replay_leaves_the_acts_case_key_alone(dl: SqliteDataLayer) -> None:
 # ---------------------------------------------------------------------------
 
 
-def _numbered_note(number: int, position: LedgerPosition) -> Any:
+def _numbered_note(
+    number: int, position: LedgerPosition
+) -> AddNoteToCaseReceivedEvent:
     """The signatory's ``Add(Note)`` numbered *number*, stamped at *position*."""
     note = _note(SIGNATORY_ID, position)
     return note.model_copy(

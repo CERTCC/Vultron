@@ -26,7 +26,8 @@ signatory's Reject of the embargo in force are driven in
 """
 
 import json
-from typing import Any, cast
+from collections.abc import Callable
+from typing import Any, Never, cast
 
 import pytest
 
@@ -566,8 +567,8 @@ def test_the_case_managers_reject_to_an_accept_closes_the_accepters_ask() -> (
 # ---------------------------------------------------------------------------
 
 
-def _raising(fault: type[VultronError]) -> Any:
-    def _raise(*_args: Any, **_kwargs: Any) -> Any:
+def _raising(fault: type[VultronError]) -> Callable[..., Never]:
+    def _raise(*_args: object, **_kwargs: object) -> Never:
         raise fault("a fault of ours, not a refusal")
 
     return _raise

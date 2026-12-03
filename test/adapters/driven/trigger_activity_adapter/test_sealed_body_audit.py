@@ -1102,7 +1102,7 @@ def test_an_embedded_act_is_sealed_as_its_author_sent_it(
         signing.verify(embedded.act, _published_key(embedded.author))
 
 
-def _carried_case_copies(value: Any, path: str = "body") -> list[str]:
+def _carried_case_copies(value: object, path: str = "body") -> list[str]:
     """Paths of every case an act that names its case carries in full.
 
     A ``Join``, ``Ignore``, ``Leave`` or ``Offer`` whose ``object`` is a
@@ -1127,7 +1127,7 @@ def _carried_case_copies(value: Any, path: str = "body") -> list[str]:
     return found
 
 
-def _full_case_paths(value: Any, path: str = "body") -> list[str]:
+def _full_case_paths(value: object, path: str = "body") -> list[str]:
     """Paths of every case dict in a ``target``/``context`` slot, any depth.
 
     A stub names itself ``CasePreview`` (CM-11-013), so any inline

@@ -17,7 +17,7 @@ singleton, the STOCHASTIC twin in the simulation layer, and the inbox's
 injection point for the three offer semantics.
 """
 
-from typing import Any
+from collections.abc import Callable, Mapping
 
 import pytest
 from py_trees.behaviour import Behaviour
@@ -32,6 +32,7 @@ from vultron.core.behaviors.call_out.capabilities.case_management import (
     AdmitCaseContentOfferCapability,
 )
 from vultron.core.models.events import MessageSemantics
+from vultron.core.ports.datalayer import DataLayer
 
 _OFFERS = (
     MessageSemantics.OFFER_VULNERABILITY_ITEM_TO_CASE,
@@ -40,7 +41,7 @@ _OFFERS = (
 )
 
 
-def _inner(bundle: CaseContentOfferCallOutBundle) -> Any | Behaviour:
+def _inner(bundle: CaseContentOfferCallOutBundle) -> Behaviour:
     node = bundle.admit_offer_factory("AdmitCaseContentOffer")
     # The bundle base guards every factory (BT-18-011), so unwrap it.
     return getattr(node, "decorated", node)
@@ -120,7 +121,14 @@ def test_the_dispatcher_routes_each_offer_through_the_injection_point(
     assert semantics in _CONTENT_OFFER_SEMANTICS
     seen: dict = {}
 
-    def _capture(*, use_case_map, port_factories, **kwargs: object) -> object:
+    def _capture(
+        *,
+        use_case_map: object,
+        port_factories: Mapping[
+            MessageSemantics, Callable[[DataLayer], object]
+        ],
+        **kwargs: object,
+    ) -> object:
         seen.update(port_factories)
         return object()
 

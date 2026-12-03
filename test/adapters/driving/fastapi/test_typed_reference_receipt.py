@@ -49,12 +49,13 @@ from vultron.core.models.object_fetch import (
     ObjectReference,
 )
 from vultron.core.models.use_case_result import HandlerResult
+from vultron.core.ports.datalayer import DataLayer
 
 
 def _recording_dispatcher() -> tuple[Mock, list[VultronEvent]]:
     seen: list[VultronEvent] = []
 
-    def _record(event: VultronEvent, _dl: Any) -> HandlerResult:
+    def _record(event: VultronEvent, _dl: DataLayer) -> HandlerResult:
         seen.append(event)
         return HandlerResult.applied()
 

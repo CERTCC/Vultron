@@ -34,6 +34,7 @@ from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.core.models.case_ledger import HashChainLedgerRecord
 from vultron.core.models.case_ledger_entry import CaseLedgerEntry
 from vultron.core.models.events.sync import AddLogEntryReceivedEvent
+from vultron.core.models.protocols import PersistableModel
 from vultron.core.models.received_activity_record import ReceivedStage
 from vultron.core.services.held_ledger_announces import (
     discard_held,
@@ -168,7 +169,7 @@ def test_a_failed_fork_replacement_keeps_the_old_hold(
     archive_event(dl, fork)
     real_save = dl.save
 
-    def failing_save(obj) -> None:
+    def failing_save(obj: PersistableModel) -> None:
         if getattr(obj, "type_", None) == "ReceivedActivityRecord":
             raise RuntimeError("store unavailable")
         real_save(obj)
@@ -197,7 +198,7 @@ def test_a_failed_eviction_keeps_the_farthest_hold(
     archive_event(dl, near)
     real_save = dl.save
 
-    def failing_save(obj) -> None:
+    def failing_save(obj: PersistableModel) -> None:
         if getattr(obj, "type_", None) == "HeldLedgerAnnounce":
             raise RuntimeError("store unavailable")
         real_save(obj)

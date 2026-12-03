@@ -24,6 +24,7 @@ import json
 from collections.abc import Iterator
 from typing import Any, cast
 
+import httpx2 as httpx
 import pytest
 from fastapi.testclient import TestClient
 
@@ -98,7 +99,7 @@ def _owner_note(net: LedgerNetwork, note_id: str) -> dict[str, Any]:
     return cast(dict[str, Any], json.loads(body))
 
 
-def _assert_refused_for_its_proof(response: Any) -> None:
+def _assert_refused_for_its_proof(response: httpx.Response) -> None:
     assert response.status_code == 422, response.text
     assert response.json()["detail"]["error"] == "ProofVerificationError"
     assert "proof" in response.text.lower()

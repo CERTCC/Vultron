@@ -18,6 +18,7 @@ declined or timed-out invitation, a public exploit, a backward state, a
 deployer with no Vendor role.
 """
 
+from collections.abc import Iterable
 from datetime import datetime
 
 import pytest
@@ -44,7 +45,12 @@ from test.measure.history.builders import (
 )
 from vultron.core.models.events.base import MessageSemantics
 from vultron.core.states.cs_invariants import CSEvent
-from vultron.measure.history import CaseEvent, EventKind, GapLabel
+from vultron.measure.history import (
+    CaseEvent,
+    CaseEventKind,
+    EventKind,
+    GapLabel,
+)
 from vultron.measure.ledger import Dimension, LedgerSource
 
 _RM_KINDS = (
@@ -76,7 +82,7 @@ def _vendor_ledger() -> Ledger:
     return ledger
 
 
-def _kinds(events: list[CaseEvent]) -> list:
+def _kinds(events: Iterable[CaseEvent]) -> list[CaseEventKind]:
     return [event.kind for event in events]
 
 

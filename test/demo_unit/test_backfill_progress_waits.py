@@ -26,7 +26,7 @@ is deterministic and runs instantly.
 """
 
 from collections.abc import Callable
-from typing import Any, NamedTuple
+from typing import Any, NamedTuple, Self
 from unittest.mock import MagicMock
 
 import pytest
@@ -112,12 +112,14 @@ class _Store:
     def __init__(self) -> None:
         self.dl = SqliteDataLayer("sqlite:///:memory:", actor_id=INVITEE)
 
-    def add_entries(self, start: int, stop: int, case_id: str = CASE_ID):
+    def add_entries(
+        self, start: int, stop: int, case_id: str = CASE_ID
+    ) -> Self:
         for index in range(start, stop):
             self.dl.save(_entry(index, case_id))
         return self
 
-    def add_invite(self):
+    def add_invite(self) -> Self:
         archive_received(self.dl, _full_case_invite())
         return self
 

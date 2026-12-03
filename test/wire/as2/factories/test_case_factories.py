@@ -72,6 +72,7 @@ from vultron.wire.as2.factories import (
 )
 from vultron.wire.as2.parser import parse_activity
 from vultron.wire.as2.typed_reference import as_TypedReference, case_reference
+from vultron.wire.as2.vocab.base.objects.activities.base import as_Activity
 from vultron.wire.as2.vocab.base.objects.activities.transitive import (
     as_Accept,
     as_Add,
@@ -162,7 +163,7 @@ def _invitable_case() -> as_VulnerabilityCase:
 
 
 @pytest.fixture
-def sample_invite(sample_actor) -> as_Invite:
+def sample_invite(sample_actor: as_Person) -> as_Invite:
     """RmInviteToCaseActivity — used for Accept/Reject invite tests."""
     return rm_invite_to_case_activity(
         invitee=sample_actor,
@@ -1000,7 +1001,7 @@ def test_rm_accept_invite_to_case_plain_invite_raises(
     assert exc_info.value.__cause__ is not None
 
 
-def _received(activity: Any, **extra: object) -> Any:
+def _received(activity: BaseModel, **extra: object) -> as_Activity:
     """*activity* as a receiver parses it from the body its sender sent.
 
     *extra* adds keys to that body, as a sender that names more than this

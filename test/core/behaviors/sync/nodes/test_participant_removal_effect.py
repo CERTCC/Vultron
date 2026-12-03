@@ -38,6 +38,7 @@ from vultron.core.behaviors.sync.nodes.participant_removal_effect import (
     IsRemoveCaseParticipantEventNode,
 )
 from vultron.core.models.actor import VultronService
+from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_ledger import HashChainLedgerRecord
 from vultron.core.models.case_ledger_entry import CaseLedgerEntry
 from vultron.core.models.case_participant import CaseParticipant
@@ -123,6 +124,7 @@ def test_records_the_removal_fact_on_the_replicas_own_record(
     assert isinstance(record, CaseParticipant)
     assert record.removal_activity == REMOVE_ID
     case = datalayer.read(CASE_ID)
+    assert isinstance(case, VulnerabilityCase)
     assert REPLICA_PARTICIPANT_ID in [
         getattr(p, "id_", p) for p in case.case_participants
     ]

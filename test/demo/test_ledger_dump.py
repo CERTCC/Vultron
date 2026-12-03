@@ -33,7 +33,7 @@ from vultron.demo.helpers.ledger_dump import (
 from vultron.demo.helpers.ledger_dump.manifest import _PRERUN_SENTINEL_REASON
 
 
-def _read_sentinel(manifest_path: Path) -> Any:
+def _read_sentinel(manifest_path: Path) -> dict[str, Any]:
     return json.loads(manifest_path.read_text(encoding="utf-8"))
 
 

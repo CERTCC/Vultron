@@ -70,6 +70,7 @@ from vultron.wire.as2.factories import (
 from vultron.wire.as2.factories.case import (
     offer_case_ownership_transfer_activity,
 )
+from vultron.wire.as2.vocab.base.objects.activities.base import as_Activity
 from vultron.wire.as2.vocab.base.objects.activities.transitive import (
     as_Invite,
     as_Offer,
@@ -103,7 +104,7 @@ def _route_client(dl: SqliteDataLayer) -> MagicMock:
         f"/datalayer/{key}"
     )
 
-    def _get(path: str, params: dict[str, Any] | None = None) -> Any:
+    def _get(path: str, params: dict[str, Any] | None = None) -> object:
         key = path.removeprefix("/datalayer/")
         if key == "":
             types = (params or {}).get("type")
@@ -114,12 +115,12 @@ def _route_client(dl: SqliteDataLayer) -> MagicMock:
     return client
 
 
-def _row_under_senders_id(dl: SqliteDataLayer, activity: Any) -> None:
+def _row_under_senders_id(dl: SqliteDataLayer, activity: as_Activity) -> None:
     """Write *activity* under its sender's id, as inbox ingress once did."""
     dl.create(object_to_record(activity))
 
 
-def _receive(activity: Any, *, ingress_row: bool) -> SqliteDataLayer:
+def _receive(activity: as_Activity, *, ingress_row: bool) -> SqliteDataLayer:
     """The invitee's store after receiving *activity*.
 
     Intake's record is always written; *ingress_row* adds a row under the
@@ -132,7 +133,7 @@ def _receive(activity: Any, *, ingress_row: bool) -> SqliteDataLayer:
     return dl
 
 
-def _ingress_only(activity: Any) -> SqliteDataLayer:
+def _ingress_only(activity: as_Activity) -> SqliteDataLayer:
     """The invitee's store holding *activity* only under the sender's id."""
     dl = SqliteDataLayer("sqlite:///:memory:", actor_id=INVITEE)
     _row_under_senders_id(dl, activity)
@@ -387,7 +388,9 @@ def test_read_received_activities_lists_one_type_from_the_records(
     assert read_received_activities(client, "Accept") == []
 
 
-def _archive_with_type_list(dl: SqliteDataLayer, activity: Any) -> None:
+def _archive_with_type_list(
+    dl: SqliteDataLayer, activity: as_Activity
+) -> None:
     """Archive *activity* as a peer that sends its ``type`` as a list."""
     body = json.loads(body_of(activity))
     body["type"] = ["Foo", body["type"]]

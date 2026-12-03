@@ -126,7 +126,7 @@ class TestAttachNoteFromResultNode:
         result = run_tree(bridge, tree=node, actor_id=ACTOR_ID)
         assert result.status == Status.SUCCESS
         refreshed = dl.read(CASE_ID)
-        assert refreshed is not None
+        assert isinstance(refreshed, as_VulnerabilityCase)
         assert NOTE_ID in refreshed.notes
 
     def test_fails_without_note_id(self, bridge: BTBridge) -> None:

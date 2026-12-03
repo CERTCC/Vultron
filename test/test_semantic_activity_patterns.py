@@ -108,7 +108,7 @@ def test_all_patterns_discriminate_on_activity_and_object() -> None:
     )
 
 
-def _pattern_dump(pattern: Any) -> dict[str, Any]:
+def _pattern_dump(pattern: object) -> dict[str, Any]:
     """
     Return a top-level dict representation of the given pattern.
 
@@ -140,7 +140,7 @@ def _pattern_dump(pattern: Any) -> dict[str, Any]:
     return dumped
 
 
-def _elem_matches(a: Any, b: Any) -> bool:
+def _elem_matches(a: object, b: object) -> bool:
     """Return True if element 'a' can be considered matched by element 'b' (b is at least as specific)."""
     # dicts: all keys in a must be present in b and values must match recursively
     if isinstance(a, dict) and isinstance(b, dict):

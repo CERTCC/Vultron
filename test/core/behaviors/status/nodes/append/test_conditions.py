@@ -43,9 +43,11 @@ from vultron.core.behaviors.status.nodes.append import (
 from vultron.core.behaviors.status.nodes.rm_validation import (
     ValidateRMTransitionNode,
 )
+from vultron.core.models.case_participant import CaseParticipant
 from vultron.core.models.dimensions import (
     RmDimension,
 )
+from vultron.core.models.participant_status import ParticipantStatus
 from vultron.core.states.rm import RM
 from vultron.wire.as2.vocab.objects.case_status import as_ParticipantStatus
 
@@ -74,7 +76,9 @@ class TestSkipIfIdempotentNode:
     ) -> None:
         """Status already on participant → SUCCESS (skip append)."""
         p = populated_dl.read(PARTICIPANT_ID)
+        assert isinstance(p, CaseParticipant)
         s = populated_dl.read(STATUS_ID)
+        assert isinstance(s, ParticipantStatus)
         p.participant_statuses.append(s)
         populated_dl.save(p)
 
@@ -111,7 +115,9 @@ class TestCheckStatusNotAlreadyAppendedNode:
         self, populated_dl: SqliteDataLayer
     ) -> None:
         p = populated_dl.read(PARTICIPANT_ID)
+        assert isinstance(p, CaseParticipant)
         s = populated_dl.read(STATUS_ID)
+        assert isinstance(s, ParticipantStatus)
         p.participant_statuses.append(s)
         populated_dl.save(p)
 
@@ -185,6 +191,7 @@ class TestValidateRMTransitionNode:
         # Put participant in CLOSED — append CLOSED last so participant_status
         # (= participant_statuses[-1]) reflects RM.CLOSED.
         p = populated_dl.read(PARTICIPANT_ID)
+        assert isinstance(p, CaseParticipant)
         p.participant_statuses.append(closed_status)
         populated_dl.save(p)
 
@@ -218,6 +225,7 @@ class TestValidateRMTransitionNode:
         )
         populated_dl.create(received_status)
         p = populated_dl.read(PARTICIPANT_ID)
+        assert isinstance(p, CaseParticipant)
         p.participant_statuses.append(received_status)
         populated_dl.save(p)
 
@@ -276,6 +284,7 @@ class TestValidateRMTransitionNode:
         )
         populated_dl.create(accepted_status)
         p = populated_dl.read(PARTICIPANT_ID)
+        assert isinstance(p, CaseParticipant)
         p.participant_statuses.append(accepted_status)
         populated_dl.save(p)
 
@@ -325,6 +334,7 @@ class TestValidateRMTransitionNode:
         )
         populated_dl.create(received_status)
         p = populated_dl.read(PARTICIPANT_ID)
+        assert isinstance(p, CaseParticipant)
         p.participant_statuses.append(received_status)
         populated_dl.save(p)
 

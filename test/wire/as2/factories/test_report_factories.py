@@ -48,6 +48,7 @@ from vultron.wire.as2.vocab.base.base import (
     ACTIVITY_STREAMS_NS,
     VULTRON_CONTEXT_URI,
 )
+from vultron.wire.as2.vocab.base.objects.activities.base import as_Activity
 from vultron.wire.as2.vocab.base.objects.activities.transitive import (
     as_Accept,
     as_Create,
@@ -604,7 +605,7 @@ def test_all_report_factories_importable_from_package() -> None:
 def test_response_round_trips_through_the_as2_parser(
     factory: Callable[..., Any],
     wire_type: str,
-    cls,
+    cls: type[as_Activity],
     sample_offer: as_Offer,
     sample_actor: as_Person,
 ) -> None:

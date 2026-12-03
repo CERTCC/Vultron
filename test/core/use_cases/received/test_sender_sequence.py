@@ -200,7 +200,9 @@ def _hand_over_case_manager(net: LedgerNetwork) -> None:
     replay_inbox(dl, MANAGER)
 
 
-def _consent(net: LedgerNetwork, actor: str, embargo_id: str) -> Any:
+def _consent(
+    net: LedgerNetwork, actor: str, embargo_id: str
+) -> EmbargoConsentState:
     case = net.case(MANAGER)
     participant = net.stores[MANAGER].read(case.actor_participant_index[actor])
     assert isinstance(participant, CaseParticipant)

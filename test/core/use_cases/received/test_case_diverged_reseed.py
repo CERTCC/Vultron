@@ -27,6 +27,7 @@ import logging
 from datetime import UTC, datetime, timedelta
 from typing import Any, cast
 
+import py_trees
 import pytest
 
 from test.support.act_clock import ACT_AT
@@ -38,6 +39,7 @@ from test.support.received import delivered_body
 from test.support.signing import resigned
 from vultron.core.behaviors import act_keys
 from vultron.core.behaviors.act_key_scope import with_act_keys
+from vultron.core.behaviors.bridge import BTExecutionResult
 from vultron.core.models.fault_classes import (
     VULTRON_FAILURE_LEDGER_ENTRY_REFUSED_CASE_DIVERGED,
 )
@@ -50,6 +52,7 @@ from vultron.core.states.participant_embargo_consent import (
     EmbargoConsentState,
 )
 from vultron.wire.as2.factories import create_processing_fault_activity
+from vultron.wire.as2.vocab.base.objects.activities.transitive import as_Add
 from vultron.wire.as2.vocab.objects.processing_fault import as_ProcessingFault
 
 from ._ledger_network import (
@@ -651,7 +654,9 @@ def test_a_fault_naming_an_announce_this_actor_did_not_send_is_refused() -> (
     assert _seeds(net) == []
 
 
-def _run_reseed(net: LedgerNetwork, node: Any) -> Any:
+def _run_reseed(
+    net: LedgerNetwork, node: py_trees.behaviour.Behaviour
+) -> BTExecutionResult:
     from vultron.adapters.driven.trigger_activity_adapter import (
         TriggerActivityAdapter,
     )
@@ -776,9 +781,9 @@ def test_the_reseed_node_fails_when_its_gate_is_undecidable() -> None:
     assert not node.reseeded
 
 
-def _stored_announce(net: LedgerNetwork, announce_id: str) -> Any:
+def _stored_announce(net: LedgerNetwork, announce_id: str) -> as_Add:
     activity = net.stores[MANAGER].read(announce_id)
-    assert activity is not None
+    assert isinstance(activity, as_Add)
     return activity
 
 

@@ -16,6 +16,8 @@ Imported by ``test_fanout_embargo_gate.py`` and ``test_embargo_backfill.py``,
 which test the fan-out/replay gate and the admission backfill node.
 """
 
+from unittest.mock import MagicMock
+
 from py_trees.common import Status
 
 from test.core.behaviors.bt_harness import BlackboardKeyProbe
@@ -30,7 +32,7 @@ from test.support.embargo_register import activate
 from test.support.future_dates import days_from_now
 from test.support.objects import make
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
-from vultron.core.behaviors.bridge import BTExecutionResult
+from vultron.core.behaviors.bridge import BTBridge, BTExecutionResult
 from vultron.core.behaviors.case_id_scope import with_case_id
 from vultron.core.behaviors.sync.nodes import SendMissingEntriesNode
 from vultron.core.behaviors.sync.nodes.embargo_pause import (
@@ -38,6 +40,7 @@ from vultron.core.behaviors.sync.nodes.embargo_pause import (
 )
 from vultron.core.behaviors.sync.nodes.fanout import FanOutLogEntryNode
 from vultron.core.models.case import VulnerabilityCase
+from vultron.core.models.case_ledger_entry import CaseLedgerEntry
 from vultron.core.models.case_participant import CaseParticipant
 from vultron.core.models.dimensions import RmDimension
 from vultron.core.models.embargo_consent import EmbargoConsent
@@ -66,7 +69,7 @@ def manager_datalayer() -> SqliteDataLayer:
     return SqliteDataLayer("sqlite:///:memory:", actor_id=MANAGER_ID)
 
 
-def seed_case(datalayer, *, embargo_active: bool) -> None:
+def seed_case(datalayer: SqliteDataLayer, *, embargo_active: bool) -> None:
     """A case in which one participant has not accepted the embargo.
 
     With *embargo_active* false the embargo exists but is not the case's
@@ -103,7 +106,7 @@ def seed_case(datalayer, *, embargo_active: bool) -> None:
 
 
 def collect_recipients_and_withheld(
-    bridge, node_cls: type
+    bridge: BTBridge, node_cls: type
 ) -> tuple[list[str], list[str]]:
     """Run *node_cls* and read the recipients and withheld ids it published.
 
@@ -121,11 +124,11 @@ def collect_recipients_and_withheld(
     return list(recipients.value), list(withheld.value)
 
 
-def collect_recipients(bridge, node_cls: type) -> list[str]:
+def collect_recipients(bridge: BTBridge, node_cls: type) -> list[str]:
     return collect_recipients_and_withheld(bridge, node_cls)[0]
 
 
-def accept_embargo(datalayer, actor_id: str) -> None:
+def accept_embargo(datalayer: SqliteDataLayer, actor_id: str) -> None:
     """Record that *actor_id* accepted the active embargo (CM-10-006 admission).
 
     Marks the participant's row for the embargo ``AGREED``, which is what
@@ -141,7 +144,9 @@ def accept_embargo(datalayer, actor_id: str) -> None:
     datalayer.save(participant)
 
 
-def seed_ledger(datalayer, count: int) -> list:
+def seed_ledger(
+    datalayer: SqliteDataLayer, count: int
+) -> list[CaseLedgerEntry]:
     entries = [_make_entry(0)]
     for index in range(1, count):
         entries.append(_make_entry(index, entries[-1].entry_hash))
@@ -150,7 +155,7 @@ def seed_ledger(datalayer, count: int) -> list:
     return entries
 
 
-def close(datalayer, actor_id: str) -> None:
+def close(datalayer: SqliteDataLayer, actor_id: str) -> None:
     """Move *actor_id*'s participant to RM.CLOSED."""
     participant = datalayer.read(f"{actor_id}/participant")
     assert isinstance(participant, CaseParticipant)
@@ -166,7 +171,12 @@ def close(datalayer, actor_id: str) -> None:
 
 
 def replay(
-    bridge, entries, *, peer_id: str, from_index: int, sync_port
+    bridge: BTBridge,
+    entries: list[CaseLedgerEntry],
+    *,
+    peer_id: str,
+    from_index: int,
+    sync_port: MagicMock,
 ) -> BTExecutionResult:
     return run_tree(
         bridge,
@@ -181,13 +191,17 @@ def replay(
     )
 
 
-def paused_from(datalayer, peer_id: str = NON_SIGNATORY_ID) -> int | None:
+def paused_from(
+    datalayer: SqliteDataLayer, peer_id: str = NON_SIGNATORY_ID
+) -> int | None:
     return embargo_paused_from_index(
         datalayer, case_id=CASE_ID, peer_id=peer_id
     )
 
 
-def fan_out(bridge, entry, sync_port) -> None:
+def fan_out(
+    bridge: BTBridge, entry: CaseLedgerEntry, sync_port: MagicMock
+) -> None:
     result = run_tree(
         bridge,
         tree=with_case_id(FanOutLogEntryNode(), CASE_ID),
@@ -201,7 +215,7 @@ def fan_out(bridge, entry, sync_port) -> None:
     assert result.status == Status.SUCCESS
 
 
-def sends(sync_port) -> list[tuple[int, list[str]]]:
+def sends(sync_port: MagicMock) -> list[tuple[int, list[str]]]:
     """``(log_index, recipients)`` per ``send_add_log_entry`` call, in order."""
     return [
         (call.kwargs["entry"].log_index, list(call.kwargs["to"]))

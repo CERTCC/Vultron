@@ -50,6 +50,7 @@ from vultron.demo.helpers.owner_decision_story import (
     parts as owner_decision_parts,
 )
 from vultron.demo.helpers.story import StoryState
+from vultron.demo.utils import DataLayerClient
 from vultron.demo.utils.failures import _demo_failures
 from vultron.enums.roles import CVDRole
 
@@ -68,7 +69,11 @@ class TestTheOwnerApprovesASuggestedActor:
     """The joiner suggests, the owner approves, the CaseActor invites."""
 
     def _approve(
-        self, state: StoryState, *, order=None, **overrides: Any
+        self,
+        state: StoryState,
+        *,
+        order: list[str] | None = None,
+        **overrides: Any,
     ) -> dict[str, Any]:
         """Run the continuation with every collaborator stubbed out.
 
@@ -210,7 +215,9 @@ class TestTheOwnerApprovesASuggestedActor:
         state = neutral_state()
         order: list[str] = []
 
-        def _wait_for_case(client, case_id, **_kwargs: object) -> None:
+        def _wait_for_case(
+            client: DataLayerClient, case_id: str, **_kwargs: object
+        ) -> None:
             if client is state.client(REPORTER):
                 order.append("reporter_wait")
 
@@ -299,7 +306,7 @@ class TestTheOwnerApprovesASuggestedActor:
         self,
         state: StoryState,
         *,
-        invite_lookup: dict[str, str] | dict[str, AssertionError],
+        invite_lookup: dict[str, Any],
     ) -> tuple[Any, MagicMock | AsyncMock, MagicMock]:
         """Run the continuation with the **real** invite chain.
 

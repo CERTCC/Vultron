@@ -37,7 +37,7 @@ Spec refs: ADR-0021, CLP-10-001, CLP-10-027, CLP-09-001, CLP-10-003.
 
 from __future__ import annotations
 
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 
 import pytest
 
@@ -533,9 +533,10 @@ class TestCaseActorReceivedWritesLedgerEntry:
     )
     def test_participant_that_is_not_the_case_manager_refuses(
         self,
-        use_case: type[
-            InvalidateReportReceivedUseCase | ValidateReportReceivedUseCase
-        ],
+        # Called with the event its make_event builds; the parametrized
+        # class is the one that takes it.
+        use_case: Callable[..., InvalidateReportReceivedUseCase]
+        | Callable[..., ValidateReportReceivedUseCase],
         make_event: str,
     ) -> None:
         """A participant the Accept/TentativeReject reached refuses it.

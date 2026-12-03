@@ -38,6 +38,7 @@ from vultron.core.models.ledger_position import (
     EMPTY_LEDGER_LOG_INDEX,
     LedgerPosition,
 )
+from vultron.core.models.protocols import PersistableModel
 from vultron.core.participants.authority import resolve_case_manager_id
 from vultron.core.ports.case_persistence import CasePersistence
 from vultron.core.ports.datalayer import DataLayer
@@ -377,7 +378,7 @@ def record_sends_and_commits(
             events.append(("queued", activity_id))
         return queued
 
-    def _save(self: SqliteDataLayer, obj: Any) -> Any:
+    def _save(self: SqliteDataLayer, obj: PersistableModel) -> None:
         is_new_entry = (
             isinstance(obj, CaseLedgerEntry)
             and self.actor_id == actor_id
@@ -385,6 +386,7 @@ def record_sends_and_commits(
         )
         result = original_save(self, obj)
         if is_new_entry:
+            assert isinstance(obj, CaseLedgerEntry)
             events.append((str(obj.semantic_type), str(obj.log_object_id)))
         return result
 

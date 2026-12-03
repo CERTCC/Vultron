@@ -57,6 +57,7 @@ from vultron.wire.as2.enums import (
 )
 from vultron.wire.as2.factories import rm_submit_report_activity
 from vultron.wire.as2.vocab.base.base import as_Base
+from vultron.wire.as2.vocab.base.objects.activities.base import as_Activity
 from vultron.wire.as2.vocab.base.objects.activities.transitive import (
     as_Invite,
     as_Offer,
@@ -843,7 +844,7 @@ def _role_offer_naming_a_peer() -> as_Offer:
     )
 
 
-def _ownership_transfer_case() -> Any:
+def _ownership_transfer_case() -> VulnerabilityCase:
     """The case :func:`_ownership_offer_naming_a_peer` names, as its store holds it."""
     from vultron.wire.as2.vocab.objects.vulnerability_case import (
         as_VulnerabilityCase,
@@ -939,7 +940,7 @@ def test_stored_activity_still_matches_its_semantic_class(
     assert type(coerced).__name__ == semantic_cls_name
 
 
-def _as_received(activity: Any) -> Any:
+def _as_received(activity: as_Base) -> as_Activity:
     """*activity* as the inbox parser yields it: its base class, ``as_Offer``."""
     from vultron.wire.as2.parser import parse_activity
 

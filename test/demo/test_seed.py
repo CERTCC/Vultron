@@ -57,7 +57,10 @@ def _mock_seed_actor(
     """Return a mock that simulates ``seed_actor`` returning an actor."""
 
     def _fn(
-        client, name, actor_type="Organization", actor_id=None
+        client: DataLayerClient,
+        name: str,
+        actor_type: str = "Organization",
+        actor_id: str | None = None,
     ) -> as_Organization:
         resolved_id = actor_id or f"http://mock/actors/{name}"
         return as_Organization.model_validate(
@@ -214,7 +217,10 @@ class TestSeedCommand:
         calls: list = []
 
         def _capturing_seed(
-            client, name, actor_type="Organization", actor_id=None
+            client: DataLayerClient,
+            name: str,
+            actor_type: str = "Organization",
+            actor_id: str | None = None,
         ) -> as_Organization:
             calls.append(
                 {"name": name, "actor_type": actor_type, "actor_id": actor_id}
@@ -272,7 +278,10 @@ class TestSeedCommand:
         captured: list = []
 
         def _capturing_seed(
-            client, name, actor_type="Organization", actor_id=None
+            client: DataLayerClient,
+            name: str,
+            actor_type: str = "Organization",
+            actor_id: str | None = None,
         ) -> as_Organization:
             captured.append(name)
             return as_Organization.model_validate(

@@ -104,6 +104,9 @@ from vultron.core.models.dimensions import (
     RmDimension,
     VfDimension,
 )
+from vultron.core.models.events.status import (
+    AddParticipantStatusToParticipantReceivedEvent,
+)
 from vultron.core.models.participant_status import ParticipantStatus
 from vultron.core.states.cs import CS_d, CS_pxa, CS_vf
 from vultron.core.states.em import EM
@@ -144,7 +147,7 @@ STATUS_ID = "https://example.org/cases/case-01/participants/vendor/statuses/s1"
 
 
 @pytest.fixture
-def executing_actor_id(request: pytest.FixtureRequest):
+def executing_actor_id(request: pytest.FixtureRequest) -> str:
     """The actor whose identity this test's tree runs under.
 
     Declared per test with ``@pytest.mark.executes_as(...)``; defaults to
@@ -158,7 +161,7 @@ def executing_actor_id(request: pytest.FixtureRequest):
 
 
 @pytest.fixture
-def dl(executing_actor_id) -> SqliteDataLayer:
+def dl(executing_actor_id: str) -> SqliteDataLayer:
     return SqliteDataLayer("sqlite:///:memory:", actor_id=executing_actor_id)
 
 
@@ -353,7 +356,9 @@ class TestCheckStatusNotAlreadyAppendedNode:
     ) -> None:
         """Status check fails when status is already appended (idempotency)."""
         p = populated_dl.read(PARTICIPANT_ID)
+        assert isinstance(p, CaseParticipant)
         status_obj = populated_dl.read(STATUS_ID)
+        assert isinstance(status_obj, ParticipantStatus)
         p.participant_statuses.append(status_obj)
         populated_dl.save(p)
 
@@ -445,6 +450,7 @@ class TestValidateRMTransitionNode:
     ) -> None:
         """Backwards RM transition (CLOSED → RECEIVED) is rejected."""
         p = populated_dl.read(PARTICIPANT_ID)
+        assert isinstance(p, CaseParticipant)
         closed_status = make(
             as_ParticipantStatus,
             id_=f"{STATUS_ID}/closed",
@@ -483,6 +489,7 @@ class TestValidateRMTransitionNode:
     ) -> None:
         """RM.CLOSED is terminal; CLOSED -> CLOSED rewrites are rejected."""
         p = populated_dl.read(PARTICIPANT_ID)
+        assert isinstance(p, CaseParticipant)
         closed_status = make(
             as_ParticipantStatus,
             id_=f"{STATUS_ID}/closed",
@@ -522,6 +529,7 @@ class TestValidateRMTransitionNode:
     ) -> None:
         """Non-adjacent forward RM jump is accepted (sender authoritative)."""
         p = populated_dl.read(PARTICIPANT_ID)
+        assert isinstance(p, CaseParticipant)
         received_status = make(
             as_ParticipantStatus,
             id_=f"{STATUS_ID}/received",
@@ -580,7 +588,7 @@ class TestAppendStatusAndSaveParticipantNode:
         result = run_tree(populated_bridge, tree=tree, actor_id=ACTOR_ID)
         assert result.status == Status.SUCCESS
         p = populated_dl.read(PARTICIPANT_ID)
-        assert p is not None
+        assert isinstance(p, CaseParticipant)
         status_ids = [getattr(s, "id_", s) for s in p.participant_statuses]
         assert STATUS_ID in status_ids
 
@@ -602,7 +610,7 @@ class TestAppendParticipantStatusSubtree:
         result = run_tree(populated_bridge, tree=tree, actor_id=ACTOR_ID)
         assert result.status == Status.SUCCESS
         p = populated_dl.read(PARTICIPANT_ID)
-        assert p is not None
+        assert isinstance(p, CaseParticipant)
         status_ids = [getattr(s, "id_", s) for s in p.participant_statuses]
         assert STATUS_ID in status_ids
 
@@ -627,6 +635,7 @@ class TestAppendParticipantStatusSubtree:
         result1 = run_tree(bridge, tree=_make_tree(), actor_id=ACTOR_ID)
         assert result1.status == Status.SUCCESS
         p = populated_dl.read(PARTICIPANT_ID)
+        assert isinstance(p, CaseParticipant)
         count_after_first = len(p.participant_statuses)
         assert STATUS_ID in [
             getattr(s, "id_", s) for s in p.participant_statuses
@@ -641,6 +650,7 @@ class TestAppendParticipantStatusSubtree:
         result2 = run_tree(bridge2, tree=_make_tree(), actor_id=ACTOR_ID)
         assert result2.status == Status.SUCCESS
         p2 = populated_dl.read(PARTICIPANT_ID)
+        assert isinstance(p2, CaseParticipant)
         assert len(p2.participant_statuses) == count_after_first
 
     def test_missing_participant_fails(
@@ -723,7 +733,7 @@ class TestAppendParticipantStatusSubtree:
         assert result.status == Status.FAILURE
 
         updated_participant = populated_dl.read(PARTICIPANT_ID)
-        assert updated_participant is not None
+        assert isinstance(updated_participant, CaseParticipant)
         assert len(updated_participant.participant_statuses) == before_count
 
     def test_forward_rm_jump_accepted(
@@ -1005,7 +1015,7 @@ class TestAddParticipantStatusTree:
         assert result.status == Status.SUCCESS
 
         p = populated_dl.read(PARTICIPANT_ID)
-        assert p is not None
+        assert isinstance(p, CaseParticipant)
         status_ids = [getattr(s, "id_", s) for s in p.participant_statuses]
         assert STATUS_ID in status_ids
 
@@ -1052,7 +1062,7 @@ class TestAddParticipantStatusTree:
         assert result.status == Status.FAILURE
 
         p = populated_dl.read(PARTICIPANT_ID)
-        assert p is not None
+        assert isinstance(p, CaseParticipant)
         # STATUS_ID was NOT appended; only the auto-initialised default status exists
         status_ids = [getattr(s, "id_", s) for s in p.participant_statuses]
         assert STATUS_ID not in status_ids
@@ -1165,7 +1175,7 @@ class TestAddParticipantStatusTree:
         )
 
         # Verify RequireCaseOwnerApprovalNode is wired as the call-out
-        def _collect_nodes(node) -> list[Any]:
+        def _collect_nodes(node: Behaviour) -> list[Any]:
             result_inner = [node]
             for child in getattr(node, "children", []):
                 result_inner.extend(_collect_nodes(child))
@@ -1950,7 +1960,7 @@ class TestEmitRMGapNoteNode:
         calls: list[str] = []
 
         def _require_case_then_lose_it(
-            case_id,
+            case_id: str,
         ) -> tuple[VulnerabilityCase, Status | None] | tuple[None, Status]:
             calls.append(case_id)
             if len(calls) == 1:
@@ -2232,7 +2242,7 @@ def _cm_bridge(dl: SqliteDataLayer) -> BTBridge:
 
 def _run_at_case_manager(
     dl: SqliteDataLayer,
-    event,
+    event: AddParticipantStatusToParticipantReceivedEvent,
     call_out: StatusAuthorizationCallOutBundle | None = None,
 ) -> BTExecutionResult:
     tree = add_participant_status_tree(

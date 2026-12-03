@@ -154,7 +154,7 @@ def _site(tmp_path: Path, **spec_overrides: str) -> Path:
     return site
 
 
-def _draft(commit: str = SHA) -> Any:
+def _draft(commit: str = SHA) -> object:
     return _fd.FrozenDraft("draft-1", RELEASE, commit, PUBLISH, BUILT)
 
 
@@ -789,7 +789,7 @@ def repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     monkeypatch.delenv("GITHUB_OUTPUT", raising=False)
     monkeypatch.delenv("GITHUB_STEP_SUMMARY", raising=False)
 
-    def register_at(ref: str) -> Any:
+    def register_at(ref: str) -> object:
         found = dr.load_register_at(ref, work)
         if found is None:
             return None
@@ -898,7 +898,9 @@ def test_a_release_that_carries_a_draft_is_created_with_both_files(
     ids=["open-draft", "earlier-draft", "no-register"],
 )
 def test_a_release_that_carries_no_draft_gets_no_asset(
-    repo: Path, releases: _Releases, entries: Any
+    repo: Path,
+    releases: _Releases,
+    entries: list[tuple[str, str, str | None]] | str,
 ) -> None:
     if entries == "earlier":
         _commit_register(repo, ("draft-1", "released", "v2026.10.0"))
@@ -910,6 +912,7 @@ def test_a_release_that_carries_no_draft_gets_no_asset(
             ("draft-2", "unreleased", None),
         )
     elif entries:
+        assert not isinstance(entries, str)
         _publish(repo, *entries)
     else:
         tag_as_bot(repo, PUBLISH)

@@ -354,7 +354,7 @@ def shadow_log() -> Generator[io.StringIO]:
     ],
 )
 def test_an_argument_is_logged_without_its_content(
-    shadow_log: StringIO, arg, rendered: str
+    shadow_log: StringIO, arg: object, rendered: str
 ) -> None:
     logging.getLogger("vultron.test").info("value %s", arg)
     line = shadow_log.getvalue()

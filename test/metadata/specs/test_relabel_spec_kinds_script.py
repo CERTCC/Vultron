@@ -508,7 +508,7 @@ def test_a_mapping_that_is_not_an_object_is_a_usage_error(
     ],
 )
 def test_malformed_instruction_is_a_usage_error_and_changes_nothing(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str], value
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], value: object
 ) -> None:
     rc, out = _run(tmp_path, {"TST-01-001": value}, text=_PROJECT_ITEMS)
     assert rc == 2

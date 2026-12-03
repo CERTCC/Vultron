@@ -33,7 +33,7 @@ import contextvars
 import threading
 import time
 from collections.abc import Callable, Coroutine, Iterator
-from datetime import timedelta
+from datetime import datetime, timedelta
 from types import SimpleNamespace
 from typing import Any, cast
 
@@ -67,7 +67,11 @@ from vultron.config import (
     get_config,
     holding_app_config,
 )
+from vultron.core.ports.case_outbox import CaseOutboxPersistence
+from vultron.core.ports.case_persistence import CasePersistence
 from vultron.core.ports.datalayer import DataLayer
+from vultron.core.ports.dispatcher import ActivityDispatcher
+from vultron.core.ports.emitter import ActivityEmitter
 from vultron.demo.in_process import (
     InProcessRouter,
     IsolatedActorApp,
@@ -194,7 +198,7 @@ def test_outbox_monitor_drains_its_own_nodes_stores_in_its_own_scope(
     records: set[tuple] = set()
 
     async def _record_drain(
-        actor_id: str, dl: Any, emitter: Any = None
+        actor_id: str, dl: DataLayer, emitter: ActivityEmitter | None = None
     ) -> None:
         records.add((actor_id, get_config().max_inbox_retry_attempts))
 
@@ -213,7 +217,9 @@ def test_hold_timer_reads_its_own_apps_hold_in_its_worker_thread(
     """Each round's hold, read in the round's worker thread, is its app's."""
     records: set[tuple] = set()
 
-    def _record_round(persistence: Any, at: Any, hold: timedelta) -> int:
+    def _record_round(
+        persistence: CasePersistence, at: datetime, hold: timedelta
+    ) -> int:
         records.add((persistence.actor_id, hold.total_seconds()))
         return 0
 
@@ -234,7 +240,9 @@ def test_position_statements_read_their_own_apps_interval(
 ) -> None:
     records: set[tuple] = set()
 
-    def _record_statements(dl: Any, actor_id: str, *_ports: Any) -> int:
+    def _record_statements(
+        dl: CaseOutboxPersistence, actor_id: str, *_ports: object
+    ) -> int:
         records.add(
             (actor_id, get_config().ledger.position_statement_interval_seconds)
         )
@@ -258,7 +266,7 @@ def test_startup_replay_reads_its_own_apps_retry_budget(
     """The re-run budget read before the records are listed is the app's."""
     records: set[tuple] = set()
 
-    def _record_listing(persistence: Any) -> list:
+    def _record_listing(persistence: CasePersistence) -> list:
         records.add(
             (persistence.actor_id, get_config().max_inbox_retry_attempts)
         )
@@ -377,11 +385,11 @@ def test_lifespan_work_that_lost_its_scope_raises_at_shutdown(
     node = nodes[0]
     holds_before = held_app_configs()
 
-    def _lose_scope(*_args: Any, **_kwargs: Any) -> Any:
+    def _lose_scope(*_args: object, **_kwargs: object) -> None:
         reached.set()
         _lost_scope_read()
 
-    async def _lose_scope_async(*_args: Any, **_kwargs: Any) -> Any:
+    async def _lose_scope_async(*_args: object, **_kwargs: object) -> None:
         _lose_scope()
 
     monkeypatch.setattr(
@@ -528,7 +536,7 @@ class _FakeNode:
     def actor_ids(self) -> list[str]:
         return list(self.actors)
 
-    def store(self, actor_id: str) -> Any:
+    def store(self, actor_id: str) -> SimpleNamespace:
         return SimpleNamespace(
             actor_id=actor_id,
             inbox_list=lambda: [],
@@ -547,7 +555,7 @@ def _run_boundary(
     node = cast(Any, _FakeNode())
 
     async def _work(
-        actor_dl: Any, actor_id: str, *_args: Any, **_kw: Any
+        actor_dl: object, actor_id: str, *_args: object, **_kw: object
     ) -> None:
         reached.append(actor_id)
         if actor_id == _FakeNode.actors[0]:
@@ -573,7 +581,9 @@ def _run_boundary(
         run = sender_sequence_holds.end_hosted_expired_holds(node=node)
     else:
 
-        async def _drain(actor_id: str, actor_dl: Any, **_kw: Any) -> None:
+        async def _drain(
+            actor_id: str, actor_dl: object, **_kw: object
+        ) -> None:
             await _work(actor_dl, actor_id)
 
         monkeypatch.setattr(outbox_monitor, "outbox_handler", _drain)
@@ -630,12 +640,18 @@ def test_the_replay_and_hold_timer_use_the_apps_own_dispatcher(
     seen: dict[str, Any] = {}
 
     async def _record_rerun(
-        _dl: Any, actor_id: str, dispatcher: Any, *_args: Any
+        _dl: DataLayer,
+        actor_id: str,
+        dispatcher: ActivityDispatcher | None,
+        *_args: object,
     ) -> None:
         seen.setdefault(f"replay {actor_id}", dispatcher)
 
     async def _record_round(
-        _dl: Any, actor_id: str, dispatcher: Any, *_args: Any
+        _dl: DataLayer,
+        actor_id: str,
+        dispatcher: ActivityDispatcher | None,
+        *_args: object,
     ) -> None:
         seen.setdefault(f"hold timer {actor_id}", dispatcher)
 
@@ -691,7 +707,9 @@ def test_the_monitor_task_has_ended_once_the_lifespan_has() -> None:
 # ---------------------------------------------------------------------------
 
 
-def _finish(log: list[str], name: str, error: BaseException | None) -> None:
+def _finish(
+    log: list[str], name: str, error: BaseException | None
+) -> Coroutine[Any, Any, None]:
     async def _run() -> None:
         log.append(name)
         if error is not None:

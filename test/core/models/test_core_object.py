@@ -6,7 +6,7 @@ import re
 import tokenize
 from datetime import UTC
 from pathlib import Path
-from typing import Literal, Never
+from typing import Literal
 
 import pytest
 from pydantic import BaseModel, ValidationError
@@ -247,7 +247,7 @@ def test_restore_core_registries_restores_both_maps() -> None:
 
 
 @pytest.mark.spec("TB-06-003")
-def test_restore_core_registries_restores_on_exception() -> Never:
+def test_restore_core_registries_restores_on_exception() -> None:
     """A failing test body must not leave its local class registered."""
     # PT012: the body runs in the context manager under test.
     with pytest.raises(RuntimeError):  # noqa: PT012

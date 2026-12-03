@@ -95,7 +95,7 @@ def releases(monkeypatch: pytest.MonkeyPatch) -> _FlakyReleases:
     return fake
 
 
-def _register(*released: tuple[str, str]) -> Any:
+def _register(*released: tuple[str, str]) -> object:
     return _rel.Register(
         None,
         tuple(
@@ -130,7 +130,7 @@ def _publish_pair(
     )
 
 
-def _serve_into(site: Path, register: Any) -> list[str]:
+def _serve_into(site: Path, register: object) -> list[str]:
     """The summary lines of a serve that must succeed; its faults raise."""
     lines, faults = _serve.serve(register, site, "O/R")
     if faults:

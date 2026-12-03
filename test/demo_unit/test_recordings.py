@@ -780,7 +780,7 @@ class TestScenarioNodes:
 
     def test_the_default_emitter_is_restored_when_the_run_raises(
         self,
-    ) -> Never:
+    ) -> None:
         slot = outbox_drain._DEFAULT_EMITTER_SLOT
         before = slot.value
         with (
@@ -807,7 +807,7 @@ class TestScenarioNodes:
 
     def test_the_blackboard_registry_is_cleared_when_the_run_raises(
         self,
-    ) -> Never:
+    ) -> None:
         """A failed scenario must not leave its clients for the next one."""
         registry = py_trees.blackboard.Blackboard.clients
         with (  # noqa: PT012 - the body runs in the context manager under test

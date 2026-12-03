@@ -62,7 +62,7 @@ _PREFIXES = sorted(
 )
 
 
-def _label(events) -> str:
+def _label(events: tuple[CSEvent, ...]) -> str:
     return "".join(events) or "empty"
 
 
@@ -226,7 +226,8 @@ def test_a_sequence_that_is_not_a_prefix_is_refused_with_its_reason(
     events: str | tuple[CSEvent, int], why: str
 ) -> None:
     with pytest.raises(NotAHistoryPrefixError) as caught:
-        score_prefix(events)
+        # One case passes an int to see it refused.
+        score_prefix(events)  # pyright: ignore[reportArgumentType]
     assert why in caught.value.reason
     assert caught.value.events == tuple(events)
     assert caught.value.reason in str(caught.value)
@@ -270,13 +271,17 @@ def test_a_completion_must_be_a_valid_history_with_a_probability(
     probability: Fraction,
 ) -> None:
     with pytest.raises(ValidationError):
-        Completion(history=history, probability=probability)
+        Completion.model_validate(
+            {"history": history, "probability": probability}
+        )
 
 
 def _completion(
     history: str, probability: Fraction = Fraction(1)
 ) -> Completion:
-    return Completion(history=tuple(history), probability=probability)
+    return Completion(
+        history=tuple(CSEvent(e) for e in history), probability=probability
+    )
 
 
 @pytest.mark.parametrize(

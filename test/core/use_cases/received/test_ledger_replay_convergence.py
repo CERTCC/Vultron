@@ -61,6 +61,7 @@ from vultron.core.behaviors.case.nodes.stub_reissue import (
 )
 from vultron.core.behaviors.embargo.nodes import termination_commit
 from vultron.core.models._helpers import _as_id, now_utc
+from vultron.core.models.base import CoreObject
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_ledger_entry import CaseLedgerEntry
 from vultron.core.models.case_participant import CaseParticipant
@@ -76,7 +77,10 @@ from vultron.core.models.embargo_termination import (
 )
 from vultron.core.models.participant_status import ParticipantStatus
 from vultron.core.models.pending_assertion import get_pending_assertion_store
-from vultron.core.models.use_case_result import HandlerDisposition
+from vultron.core.models.use_case_result import (
+    ActivityResult,
+    HandlerDisposition,
+)
 from vultron.core.states.cs import CS_pxa
 from vultron.core.states.em import EM
 from vultron.core.states.embargo_register import (
@@ -103,6 +107,7 @@ from vultron.wire.as2.factories import (
     rm_defer_case_activity,
     rm_engage_case_activity,
 )
+from vultron.wire.as2.vocab.base.objects.activities.base import as_Activity
 from vultron.wire.as2.vocab.base.objects.activities.transitive import (
     as_Create,
 )
@@ -122,7 +127,7 @@ from ._ledger_network import (
 )
 
 
-def _send(net: LedgerNetwork, activity: Any) -> None:
+def _send(net: LedgerNetwork, activity: as_Activity) -> None:
     """Deliver *activity* to the CASE_MANAGER, as its sender's outbox would."""
     verdict = net.receive(MANAGER, json.loads(dump_outbound_body(activity)))
     assert verdict.disposition is HandlerDisposition.APPLIED, verdict.reason
@@ -821,7 +826,7 @@ def test_add_note_trigger_makes_one_add_note_to_case_entry() -> None:
     ],
 )
 def test_add_object_trigger_pending_entry_clears_on_the_managers_commit(
-    sender: str, make_object: Any, semantic_type: str
+    sender: str, make_object: Callable[[], CoreObject], semantic_type: str
 ) -> None:
     """The add-object trigger's pending assertion is keyed the way the
     CASE_MANAGER commits the Add, so the commit's ledger Add clears it and the
@@ -838,7 +843,7 @@ def test_add_object_trigger_pending_entry_clears_on_the_managers_commit(
     obj = make_object()
     dl.create(obj)
 
-    def _add() -> Any:
+    def _add() -> ActivityResult:
         return run_in_act(
             SvcAddObjectToCaseUseCase(
                 dl,

@@ -2,6 +2,7 @@
 """Unit tests for sync conditions nodes."""
 
 import pytest
+from py_trees.behaviour import Behaviour
 from py_trees.common import Status
 
 from test.core.behaviors.sync.nodes.conftest import (
@@ -63,7 +64,7 @@ class TestPositiveLedgerEntryConditionNodes:
         self,
         bridge: BTBridge,
         case_actor: VultronService,
-        node_cls,
+        node_cls: type[Behaviour],
         matching_semantic_type: str,
     ) -> None:
         entry = _make_entry(0)
@@ -86,7 +87,7 @@ class TestPositiveLedgerEntryConditionNodes:
         self,
         bridge: BTBridge,
         case_actor: VultronService,
-        node_cls,
+        node_cls: type[Behaviour],
         matching_semantic_type: str,
     ) -> None:
         entry = _make_entry(0)

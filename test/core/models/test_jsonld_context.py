@@ -25,6 +25,7 @@ from pydantic import SerializationInfo
 
 from vultron.core.models.base.context import (
     DEFAULT_JSONLD_CONTEXT,
+    JsonLdContext,
     default_jsonld_context,
     is_default_jsonld_context,
     serialize_with_top_level_context,
@@ -40,12 +41,16 @@ def _info(by_alias: bool = True) -> SerializationInfo:
     return cast(SerializationInfo, _Info(by_alias=by_alias))
 
 
-def _dump(explicit: Any = None, *, by_alias: bool = True) -> Any:
-    return serialize_with_top_level_context(
+def _dump(
+    explicit: JsonLdContext | None = None, *, by_alias: bool = True
+) -> dict[str, Any]:
+    dumped = serialize_with_top_level_context(
         lambda: {"type": "Note", "@context": "urn:x:stale"},
         _info(by_alias),
         explicit,
     )
+    assert isinstance(dumped, dict)
+    return dumped
 
 
 def test_a_top_level_document_gets_the_default_list_first() -> None:
@@ -78,6 +83,7 @@ def test_a_nested_object_drops_the_default_and_keeps_an_explicit_context() -> (
 
     dumped = serialize_with_top_level_context(outer, _info(), None)
 
+    assert isinstance(dumped, dict)
     assert "@context" not in dumped["object"]
     assert dumped["target"]["@context"] == ["urn:x:own"]
     assert dumped["@context"] == list(DEFAULT_JSONLD_CONTEXT)

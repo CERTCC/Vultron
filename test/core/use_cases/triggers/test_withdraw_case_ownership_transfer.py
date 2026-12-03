@@ -30,11 +30,13 @@ from unittest.mock import MagicMock
 
 import pytest
 
+from test.core.use_cases.triggers.conftest import ActorStore
 from test.support.act_runner import run_in_act
 from test.support.case_owner import CASE_OWNER_ID
 from test.support.objects import authored_at, make, with_times
 from test.support.trigger_results import activity_of
 from vultron.adapters.driven.clock import SystemClock
+from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.adapters.driven.sync_activity_adapter import SyncActivityAdapter
 from vultron.adapters.driven.trigger_activity_adapter import (
     TriggerActivityAdapter,
@@ -62,7 +64,7 @@ from vultron.wire.as2.vocab.objects.vulnerability_case import (
 
 
 def _seed_case(
-    dl: Any, owner_id: str, case_manager_id: str
+    dl: SqliteDataLayer, owner_id: str, case_manager_id: str
 ) -> VulnerabilityCase:
     """A case owned by *owner_id* and managed by *case_manager_id*."""
     case = make(
@@ -107,7 +109,7 @@ def _proposal(
 
 
 def _owners_offer(
-    dl: Any,
+    dl: SqliteDataLayer,
     case: VulnerabilityCase,
     case_manager_id: str,
     owner_id: str,
@@ -135,7 +137,9 @@ def _owners_offer(
     return proposal
 
 
-def _execute(dl: Any, actor_id: str, offer_id: str) -> ActivityResult:
+def _execute(
+    dl: SqliteDataLayer, actor_id: str, offer_id: str
+) -> ActivityResult:
     return run_in_act(
         SvcWithdrawCaseOwnershipTransferUseCase(
             dl,
@@ -152,7 +156,7 @@ def _execute(dl: Any, actor_id: str, offer_id: str) -> ActivityResult:
 
 @pytest.fixture
 def owner_world(
-    actor_store,
+    actor_store: ActorStore,
 ) -> tuple[Any, Any, Any, VulnerabilityCase, as_Offer]:
     """The owner's own store, holding the case and the proposal it sent.
 
@@ -208,7 +212,7 @@ def test_withdrawal_is_persisted_and_queued(
     assert undo_id in dl.outbox_list()
 
 
-def test_raises_when_offer_not_held(actor_store) -> None:
+def test_raises_when_offer_not_held(actor_store: ActorStore) -> None:
     owner, dl = actor_store("Vendor")
 
     with pytest.raises(VultronNotFoundError):
@@ -366,7 +370,7 @@ def test_naming_the_offer_rather_than_the_proposal_is_refused(
 @pytest.mark.spec("CM-21-015")
 @pytest.mark.spec("PCR-08-011")
 def test_withdrawal_of_an_offer_for_a_case_not_held_is_not_sent(
-    actor_store,
+    actor_store: ActorStore,
 ) -> None:
     """A store that does not hold the case cannot name its CASE_MANAGER.
 
@@ -386,7 +390,7 @@ def test_withdrawal_of_an_offer_for_a_case_not_held_is_not_sent(
 @pytest.mark.spec("CM-21-015")
 @pytest.mark.spec("PCR-08-011")
 def test_withdrawal_with_no_case_manager_to_address_is_not_sent(
-    actor_store,
+    actor_store: ActorStore,
 ) -> None:
     """A held case whose roster names no CASE_MANAGER sends nothing.
 

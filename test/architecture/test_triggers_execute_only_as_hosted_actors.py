@@ -48,6 +48,8 @@ from test.support.act_runner import run_in_act
 from vultron.adapters.driven.clock import SystemClock
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.core.models.use_case_result import ActivityResult
+from vultron.core.ports.case_outbox import CaseOutboxPersistence
+from vultron.core.ports.clock import ClockPort
 from vultron.core.use_cases.triggers._base import (
     SvcActivityTriggerBase,
     SvcBTTriggerBase,
@@ -77,7 +79,12 @@ class _ExecuteAs(SvcActivityTriggerBase):
     _requires_trigger_activity = False
 
     def __init__(
-        self, dl, executing_actor_id: str, ticked: list[str], *, clock
+        self,
+        dl: CaseOutboxPersistence,
+        executing_actor_id: str,
+        ticked: list[str],
+        *,
+        clock: ClockPort,
     ) -> None:
         super().__init__(dl=dl, request=None, clock=clock)
         self._executing_actor_id = executing_actor_id

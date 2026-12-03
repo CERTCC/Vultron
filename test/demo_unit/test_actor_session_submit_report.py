@@ -43,7 +43,12 @@ def posted(monkeypatch: pytest.MonkeyPatch) -> dict[Any, Any]:
     captured: dict = {}
 
     def fake_post_to_trigger(
-        *, client, actor_id, behavior, body, path_prefix
+        *,
+        client: DataLayerClient,
+        actor_id: str,
+        behavior: str,
+        body: dict[str, Any],
+        path_prefix: str,
     ) -> dict[str, dict[str, str]]:
         captured.update(behavior=behavior, body=body)
         return {"offer": {"type": "Offer"}}

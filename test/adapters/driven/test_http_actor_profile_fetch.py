@@ -31,7 +31,7 @@ from vultron.adapters.driven.http_object_fetch import (
     ObjectFetchResult,
     fetch_url,
 )
-from vultron.core.models.actor import VultronOrganization
+from vultron.core.models.actor import CoreActor, VultronOrganization
 from vultron.core.models.object_fetch import (
     ObjectFetchSource,
     ObjectReference,
@@ -78,7 +78,7 @@ def _fetched(body: dict[str, Any]) -> ObjectFetchResult:
     return ObjectFetchResult(body, None, 1)
 
 
-def _fetch(fetcher: _TableFetcher, actor_id: str = AUTHOR) -> Any:
+def _fetch(fetcher: _TableFetcher, actor_id: str = AUTHOR) -> CoreActor:
     adapter = apf.HttpActorProfileFetchAdapter(fetcher)
     return asyncio.run(adapter.fetch_profile(actor_id, RECEIVER))
 

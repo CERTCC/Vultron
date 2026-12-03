@@ -1,3 +1,4 @@
+from collections.abc import Callable, Mapping
 from datetime import UTC
 from types import SimpleNamespace
 from typing import Any, cast
@@ -27,11 +28,17 @@ from vultron.config.actor import ActorConfig
 from vultron.core.models._helpers import now_utc
 from vultron.core.models.events import MessageSemantics, VultronEvent
 from vultron.core.models.pending_case_inbox import VultronPendingCaseInbox
+from vultron.core.ports.datalayer import DataLayer
 from vultron.core.services.received_holding import records_awaiting_case
 from vultron.wire.as2.vocab.base.objects.activities.base import as_Activity
 from vultron.wire.as2.vocab.objects.vulnerability_case import (
     as_VulnerabilityCase,
 )
+
+# The ``port_factories`` argument of ``get_dispatcher``.
+_PortFactories = Mapping[
+    MessageSemantics, Callable[[DataLayer], dict[str, Any]]
+]
 
 
 def test_prepare_for_dispatch_returns_vultron_event(
@@ -181,7 +188,10 @@ def test_make_dispatcher_add_participant_status_has_both_ports(
     # Capture which port_factories map was supplied to get_dispatcher
     captured: dict = {}
 
-    def fake_get_dispatcher(use_case_map, port_factories=None) -> Mock:
+    def fake_get_dispatcher(
+        use_case_map: Mapping[MessageSemantics, type],
+        port_factories: _PortFactories | None = None,
+    ) -> Mock:
         captured["port_factories"] = port_factories
         return Mock()
 
@@ -239,7 +249,9 @@ def test_make_dispatcher_gives_a_received_consent_act_the_trigger_port(
     captured: dict = {}
 
     def fake_get_dispatcher(
-        use_case_map, port_factories=None, case_upkeep=()
+        use_case_map: Mapping[MessageSemantics, type],
+        port_factories: _PortFactories | None = None,
+        case_upkeep: object = (),
     ) -> Mock:
         captured["port_factories"] = port_factories
         return Mock()
@@ -275,7 +287,10 @@ def test_make_dispatcher_gives_every_semantic_a_trigger_port(
 
     captured: dict = {}
 
-    def fake_get_dispatcher(use_case_map, port_factories=None) -> Mock:
+    def fake_get_dispatcher(
+        use_case_map: Mapping[MessageSemantics, type],
+        port_factories: _PortFactories | None = None,
+    ) -> Mock:
         captured["port_factories"] = port_factories
         return Mock()
 
@@ -572,7 +587,10 @@ def test_make_dispatcher_submit_report_uses_actor_config_factory(
 
     captured: dict = {}
 
-    def fake_get_dispatcher(use_case_map, port_factories=None) -> Mock:
+    def fake_get_dispatcher(
+        use_case_map: Mapping[MessageSemantics, type],
+        port_factories: _PortFactories | None = None,
+    ) -> Mock:
         captured["port_factories"] = port_factories
         return Mock()
 
@@ -625,7 +643,10 @@ def test_make_dispatcher_close_case_gets_wire_render_port(
 
     captured: dict = {}
 
-    def fake_get_dispatcher(use_case_map, port_factories=None) -> Mock:
+    def fake_get_dispatcher(
+        use_case_map: Mapping[MessageSemantics, type],
+        port_factories: _PortFactories | None = None,
+    ) -> Mock:
         captured["port_factories"] = port_factories
         return Mock()
 
@@ -671,7 +692,10 @@ def test_make_dispatcher_gives_embargo_ending_paths_the_trigger_port(
 
     captured: dict = {}
 
-    def fake_get_dispatcher(use_case_map, port_factories=None) -> Mock:
+    def fake_get_dispatcher(
+        use_case_map: Mapping[MessageSemantics, type],
+        port_factories: _PortFactories | None = None,
+    ) -> Mock:
         captured["port_factories"] = port_factories
         return Mock()
 
@@ -706,7 +730,10 @@ def test_make_dispatcher_gives_every_semantic_a_wire_render_port(
 
     captured: dict = {}
 
-    def fake_get_dispatcher(use_case_map, port_factories=None) -> Mock:
+    def fake_get_dispatcher(
+        use_case_map: Mapping[MessageSemantics, type],
+        port_factories: _PortFactories | None = None,
+    ) -> Mock:
         captured["port_factories"] = port_factories
         return Mock()
 
@@ -748,7 +775,10 @@ def test_make_dispatcher_gives_every_semantic_a_sync_port(
 
     captured: dict = {}
 
-    def fake_get_dispatcher(use_case_map, port_factories=None) -> Mock:
+    def fake_get_dispatcher(
+        use_case_map: Mapping[MessageSemantics, type],
+        port_factories: _PortFactories | None = None,
+    ) -> Mock:
         captured["port_factories"] = port_factories
         return Mock()
 
@@ -853,7 +883,10 @@ def test_make_dispatcher_case_proposal_uses_actor_config_factory(
 
     captured: dict = {}
 
-    def fake_get_dispatcher(use_case_map, port_factories=None) -> Mock:
+    def fake_get_dispatcher(
+        use_case_map: Mapping[MessageSemantics, type],
+        port_factories: _PortFactories | None = None,
+    ) -> Mock:
         captured["port_factories"] = port_factories
         return Mock()
 
@@ -907,7 +940,10 @@ def test_make_dispatcher_embargo_invite_gets_actor_config(
 
     captured: dict = {}
 
-    def fake_get_dispatcher(use_case_map, port_factories=None) -> Mock:
+    def fake_get_dispatcher(
+        use_case_map: Mapping[MessageSemantics, type],
+        port_factories: _PortFactories | None = None,
+    ) -> Mock:
         captured["port_factories"] = port_factories
         return Mock()
 
@@ -1184,7 +1220,10 @@ def test_make_dispatcher_gives_ledger_replay_semantics_the_inbox_port(
 
     captured: dict = {}
 
-    def fake_get_dispatcher(use_case_map, port_factories=None) -> Mock:
+    def fake_get_dispatcher(
+        use_case_map: Mapping[MessageSemantics, type],
+        port_factories: _PortFactories | None = None,
+    ) -> Mock:
         captured["port_factories"] = port_factories
         return Mock()
 

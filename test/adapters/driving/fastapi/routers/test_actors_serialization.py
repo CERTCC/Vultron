@@ -36,6 +36,7 @@ from vultron.adapters.driving.fastapi.routers import (
 )
 from vultron.adapters.utils import strip_id_prefix
 from vultron.core.models.actor import (
+    CoreActor,
     VultronOrganization,
     VultronPerson,
     VultronService,
@@ -54,7 +55,7 @@ def _route_key(object_id: str) -> str:
     return strip_id_prefix(object_id)
 
 
-def _host_actor(actor) -> SqliteDataLayer:
+def _host_actor(actor: CoreActor) -> SqliteDataLayer:
     """Make the node *host* *actor*, then seed its record in its own store.
 
     ``GET /actors/`` enumerates the actors this node hosts, and under ADR-0073
@@ -176,7 +177,7 @@ def vultron_service() -> VultronService:
 
 
 @pytest.fixture
-def vultron_application():
+def vultron_application() -> as_VultronApplication:
     return make(
         as_VultronApplication,
         name="VulnApp",
@@ -186,7 +187,7 @@ def vultron_application():
 
 
 @pytest.fixture
-def vultron_group():
+def vultron_group() -> as_VultronGroup:
     return make(
         as_VultronGroup,
         name="VulnGroup",

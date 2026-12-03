@@ -65,7 +65,7 @@ _CASE_REF = ObjectReference(
 
 
 def _response(
-    status: int, body: Any = None, content: bytes | None = None
+    status: int, body: object = None, content: bytes | None = None
 ) -> MagicMock:
     """A streamed response: the async context ``client.stream`` opens."""
     response = MagicMock()

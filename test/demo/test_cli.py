@@ -24,7 +24,8 @@ import pytest
 from click.testing import CliRunner
 
 from vultron.demo.cli import DEMOS, main
-from vultron.demo.utils import demo_gate, demo_step
+from vultron.demo.utils import DataLayerClient, demo_gate, demo_step
+from vultron.wire.as2.vocab.base.objects.actors import as_Actor
 
 
 class TestCliLogging:
@@ -150,7 +151,7 @@ class TestCliAll:
         runner = CliRunner()
         call_order: list[str] = []
 
-        def make_recorder(name) -> Callable[..., None]:
+        def make_recorder(name: str) -> Callable[..., None]:
             def recorder(**_kwargs: object) -> None:
                 call_order.append(name)
 
@@ -182,7 +183,9 @@ class TestCliAll:
 
         call_order: list[str] = []
 
-        def make_recorder(name, fail=False) -> Callable[..., None]:
+        def make_recorder(
+            name: str, fail: bool = False
+        ) -> Callable[..., None]:
             def recorder(**_kwargs: object) -> None:
                 call_order.append(name)
                 if fail:
@@ -257,18 +260,28 @@ class TestCliSubCommandFailure:
 
 @contextmanager
 def _stub_demo_environment(
-    client,
+    client: DataLayerClient,
 ) -> Iterator[tuple[MagicMock, MagicMock, MagicMock]]:
     """Yield stub actors so the real runner needs no live server."""
     yield MagicMock(), MagicMock(), MagicMock()
 
 
-def _step_fails(client, reporter, vendor, coordinator) -> Never:
+def _step_fails(
+    client: DataLayerClient,
+    reporter: as_Actor,
+    vendor: as_Actor,
+    coordinator: as_Actor | None,
+) -> Never:
     with demo_step("injected step"):
         raise ValueError("Could not find case related to this report.")
 
 
-def _gate_times_out(client, reporter, vendor, coordinator) -> Never:
+def _gate_times_out(
+    client: DataLayerClient,
+    reporter: as_Actor,
+    vendor: as_Actor,
+    coordinator: as_Actor | None,
+) -> Never:
     with demo_gate("injected precondition"):
         raise TimeoutError("timed out waiting for the transfer")
 

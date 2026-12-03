@@ -13,6 +13,7 @@
 """Tests for note-related use-case classes."""
 
 from collections.abc import Callable
+from datetime import datetime
 from typing import Any, cast
 
 import pytest
@@ -1004,7 +1005,11 @@ class TestNoteUseCases:
         send_announce = sync_port.send_add_log_entry
 
         def recording_send_announce(
-            entry: CaseLedgerEntry, actor_id: str, to: list[str], *, at
+            entry: CaseLedgerEntry,
+            actor_id: str,
+            to: list[str],
+            *,
+            at: datetime,
         ) -> bool:
             stored_at_fan_out.append(dl.read(entry.id_) is not None)
             return bool(send_announce(entry, actor_id, to, at=at))

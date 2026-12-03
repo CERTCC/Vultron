@@ -20,7 +20,8 @@ from vultron.metadata.docs.anchor_ids import anchor_ids_in, on_page_content
 _HOOK_PATH = "vultron/metadata/docs/anchor_ids.py"
 
 
-def _page(present: set[str] | None) -> Any:
+# A stand-in passed where the hook takes an mkdocs ``Page``.
+def _page(present: set[str] | None) -> Any:  # noqa: ANN401 - see comment above
     """A stand-in for ``mkdocs.structure.pages.Page`` with the one attribute
     the hook reads."""
     return SimpleNamespace(present_anchor_ids=present)

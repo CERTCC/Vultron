@@ -17,7 +17,7 @@ CaseActor service is not configured or the report is not held
 (CP-01-026).
 """
 
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 
 import pytest
 from py_trees.common import Status
@@ -33,6 +33,7 @@ from vultron.core.behaviors.case.nodes import (
 )
 from vultron.core.models.actor import VultronService
 from vultron.core.models.report import VulnerabilityReport
+from vultron.core.models.report_claims import ClaimsReading
 
 _URL_ENV = "VULTRON_ACTOR__CASE_ACTOR_SERVICE_URL"
 
@@ -47,7 +48,10 @@ def case_actor_url(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
 
 
 def _convert(
-    bridge: BTBridge, actor_id: str, report_id: str, readings=()
+    bridge: BTBridge,
+    actor_id: str,
+    report_id: str,
+    readings: Sequence[ClaimsReading] = (),
 ) -> tuple[BTExecutionResult, ConvertReportToCaseProposalNode]:
     node = ConvertReportToCaseProposalNode(readings=readings)
     result = run_tree(

@@ -25,18 +25,21 @@ Verifies:
 """
 
 import dataclasses
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import pytest
 
 from vultron.demo.fuzzer.base import AlwaysSucceed
+
+if TYPE_CHECKING:
+    from _typeshed import DataclassInstance
 
 # ---------------------------------------------------------------------------
 # Helper
 # ---------------------------------------------------------------------------
 
 
-def _assert_frozen(instance) -> None:
+def _assert_frozen(instance: DataclassInstance) -> None:
     """Assert that frozen=True prevents field mutation."""
     fields = dataclasses.fields(instance)
     if not fields:
@@ -56,7 +59,7 @@ def test_call_out_backend_factory_protocol_is_runtime_checkable() -> None:
     from vultron.core.behaviors.call_out_point import CallOutBackendFactory
     from vultron.demo.fuzzer.base import AlwaysSucceed
 
-    def _factory(name) -> AlwaysSucceed:
+    def _factory(name: str) -> AlwaysSucceed:
         return AlwaysSucceed(name)
 
     assert isinstance(_factory, CallOutBackendFactory)

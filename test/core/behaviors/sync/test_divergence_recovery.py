@@ -26,6 +26,7 @@ its refusal of a sender with no case and its stored record are pinned here.
 """
 
 import logging
+from collections.abc import Callable
 from datetime import UTC, datetime
 from typing import Any, cast
 
@@ -328,7 +329,9 @@ def _store_chain(dl: SqliteDataLayer, length: int) -> list[CaseLedgerEntry]:
     return entries
 
 
-def _at(case: as_VulnerabilityCase, position: LedgerPosition) -> Any:
+def _at(
+    case: as_VulnerabilityCase, position: LedgerPosition
+) -> as_VulnerabilityCase:
     """*case* as a copy at *position*, as its sender's store holds it."""
     return case.model_copy(update={"ledger_position": position})
 
@@ -797,7 +800,7 @@ def test_the_inbox_routes_the_copy_not_the_held_case() -> None:
     dl = _replica_holding("replica case")
     entries = _store_chain(dl, 2)
 
-    def deliver(copy: Any) -> InboxOutcome:
+    def deliver(copy: as_VulnerabilityCase) -> InboxOutcome:
         activity = announce_vulnerability_case_activity(
             copy,
             actor=_CASE_ACTOR_ID,
@@ -1203,7 +1206,7 @@ def test_a_current_copy_replaces_a_participant_the_replica_holds_ahead() -> (
     ],
 )
 def test_a_reflected_entry_copies_nothing_from_a_case_an_act_names(
-    wrap: Any,
+    wrap: Callable[[dict[str, Any]], dict[str, Any]],
 ) -> None:
     """A participant's act names its case; a full case another sender still
     carries there is that sender's copy, so nothing is taken from it
@@ -1412,7 +1415,7 @@ def test_the_inbox_takes_the_position_of_a_copy_ahead() -> None:
     _store_chain(dl, 2)
     ahead = LedgerPosition(log_index=5, entry_hash="ef" * 32)
 
-    def deliver(copy: Any) -> InboxOutcome:
+    def deliver(copy: as_VulnerabilityCase) -> InboxOutcome:
         activity = announce_vulnerability_case_activity(
             copy,
             actor=_CASE_ACTOR_ID,

@@ -17,7 +17,7 @@ from typing import Any
 
 import vultron.bt.base.fuzzer as btz
 from vultron.bt.base import composites
-from vultron.bt.base.composites import FallbackNode, SequenceNode
+from vultron.bt.base.bt_node import BtNode
 from vultron.bt.base.node_status import NodeStatus
 
 fail = btz.AlwaysFail
@@ -35,7 +35,7 @@ class TestComposites(unittest.TestCase):
     def _children_match_expected(
         self,
         expect: dict[Any, NodeStatus],
-        klass: type[SequenceNode | FallbackNode],
+        klass: type[BtNode],
     ) -> None:
         # Test that the children of the given class match the expected results
         # for the given expect dictionary of (children, result) pairs where the children are tuples of nodes

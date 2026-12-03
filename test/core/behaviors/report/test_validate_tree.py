@@ -26,7 +26,6 @@ import py_trees
 import pytest
 from py_trees.common import Status
 
-from test.core.behaviors.case.test_received_path_branch import _Marker
 from test.support.act_runner import run_tree
 from test.support.call_out import yes as call_out_yes
 from test.support.embargo_register import register
@@ -993,9 +992,9 @@ def test_validate_tree_custom_credibility_factory_used(
     report: VulnerabilityReport, offer: VultronOffer
 ) -> None:
     """credibility_factory node appears in the tree when a custom factory is passed."""
-    sentinel = {"called": False}
+    sentinel: dict[str, bool | str] = {"called": False}
 
-    def custom_factory(name) -> _Marker:
+    def custom_factory(name: str) -> CallOutBackend:
 
         sentinel["called"] = True
         sentinel["name"] = name
@@ -1024,7 +1023,7 @@ def test_validate_tree_custom_validity_factory_used(
     """validity_factory node appears in the tree when a custom bundle is passed."""
     import py_trees
 
-    def custom_factory(name) -> _Marker:
+    def custom_factory(name: str) -> CallOutBackend:
         class _Marker(CallOutBackend):
             def answer(self) -> CallOutAnswer:
                 return CallOutAnswer.yes()
@@ -1051,7 +1050,7 @@ def test_validate_tree_gather_info_factory_signature_accepted(
     This test verifies only that the parameter is accepted without raising.
     """
 
-    def gather_factory(name) -> _Marker:
+    def gather_factory(name: str) -> CallOutBackend:
 
         class _Marker(CallOutBackend):
             def answer(self) -> CallOutAnswer:

@@ -41,6 +41,7 @@ from test.support.ledger_rebuild import (
     rebuild_from_ledger,
 )
 from test.support.objects import make, with_times
+from test.support.received import MakePayload
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_ledger_entry import CaseLedgerEntry
@@ -149,7 +150,7 @@ def test_a_missing_entry_fails_the_rebuild(
             )
 
 
-def _proposed_case(make_payload: Any) -> tuple[SqliteDataLayer, str]:
+def _proposed_case(make_payload: MakePayload) -> tuple[SqliteDataLayer, str]:
     """A case the CASE_MANAGER created from a proposal, with its default
     embargo, and its id."""
     dl = SqliteDataLayer("sqlite:///:memory:", actor_id=_CASE_ACTOR_URI)
@@ -431,12 +432,13 @@ def test_the_scenario_check_refuses_entries_with_no_seed() -> None:
 class _Item:
     """A stand-in test item: only its stash is read."""
 
-    def __init__(self, report: Any | None) -> None:
+    def __init__(self, report: _Report | None) -> None:
         self.stash = pytest.Stash()
         if report is not None:
             from .conftest import _CALL_REPORT
 
-            self.stash[_CALL_REPORT] = report
+            # A stand-in report: the check reads only its ``passed``.
+            self.stash[_CALL_REPORT] = report  # pyright: ignore[reportArgumentType]
 
 
 class _Report:

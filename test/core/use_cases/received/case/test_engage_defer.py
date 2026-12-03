@@ -35,6 +35,7 @@ from vultron.adapters.driven.wire_render.as2 import As2WireRenderAdapter
 from vultron.core.models.activity import VultronActivity
 from vultron.core.models.base import CoreObject
 from vultron.core.models.case import VulnerabilityCase
+from vultron.core.models.case_ledger_entry import CaseLedgerEntry
 from vultron.core.models.case_participant import CaseParticipant
 from vultron.core.models.dimensions import RmDimension
 from vultron.core.models.embargo_event import EmbargoEvent
@@ -705,7 +706,9 @@ class TestEngageCaseLedgerCommit:
 
         # The act, then the status it wrote as its own entry (CLP-07-013).
         assert [
-            e.semantic_type for e in seeded_dl.list_objects("CaseLedgerEntry")
+            e.semantic_type
+            for e in seeded_dl.list_objects("CaseLedgerEntry")
+            if isinstance(e, CaseLedgerEntry)
         ] == ["engage_case", "add_participant_status_to_participant"]
 
     def test_engage_case_transitions_vendor_rm_to_accepted(
@@ -934,7 +937,9 @@ class TestDeferCaseLedgerCommit:
 
         # The act, then the status it wrote as its own entry (CLP-07-013).
         assert [
-            e.semantic_type for e in seeded_dl.list_objects("CaseLedgerEntry")
+            e.semantic_type
+            for e in seeded_dl.list_objects("CaseLedgerEntry")
+            if isinstance(e, CaseLedgerEntry)
         ] == ["defer_case", "add_participant_status_to_participant"]
 
     def test_defer_case_commits_ledger_entry_when_receiving_actor_is_case_manager(

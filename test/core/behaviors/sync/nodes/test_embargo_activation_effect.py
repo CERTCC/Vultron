@@ -120,7 +120,7 @@ def _seed(
 
 
 def _apply(
-    bridge: BTBridge, embargo: Any, *, accept: bool = True
+    bridge: BTBridge, embargo: object, *, accept: bool = True
 ) -> BTExecutionResult:
     """Replay the owner's Add (or Reject) of *embargo* on the replica."""
     entry = _to_persistable_entry(

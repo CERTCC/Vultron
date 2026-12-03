@@ -11,6 +11,7 @@ from datetime import timedelta
 from typing import Any, cast
 
 import pytest
+from py_trees.behaviour import Behaviour
 from py_trees.common import Status
 
 from test.core.behaviors.sync.nodes.conftest import (
@@ -93,7 +94,7 @@ def _invite_snapshot(
     actor: str = MANAGER_ACTOR_ID,
     attributed_to: str | None = PROPOSER_ACTOR_ID,
     to: list[str] | None = None,
-    embargo: Any = None,
+    embargo: object = None,
     end_time: str | None = _DEADLINE,
 ) -> dict[str, Any]:
     snapshot: dict[str, Any] = {
@@ -112,7 +113,7 @@ def _invite_snapshot(
     return snapshot
 
 
-def _proposal_snapshot(embargo: Any = None) -> dict[str, Any]:
+def _proposal_snapshot(embargo: object = None) -> dict[str, Any]:
     return {
         "type": "Invite",
         "published": "2026-01-01T00:00:00+00:00",
@@ -212,7 +213,9 @@ def revising_case(datalayer: SqliteDataLayer) -> VulnerabilityCase:
     return case
 
 
-def _run(bridge: BTBridge, node, entry: CaseLedgerEntry) -> BTExecutionResult:
+def _run(
+    bridge: BTBridge, node: Behaviour, entry: CaseLedgerEntry
+) -> BTExecutionResult:
     return run_tree(
         bridge,
         tree=node,
@@ -759,7 +762,11 @@ _ANSWER_SEMANTIC_TYPE = {
 }
 
 
-def _answer_node(verb: str) -> Any:
+def _answer_node(
+    verb: str,
+) -> (
+    ApplyEmbargoAcceptanceFromLedgerNode | ApplyEmbargoRejectionFromLedgerNode
+):
     if verb == "Accept":
         return ApplyEmbargoAcceptanceFromLedgerNode(name="Acceptance")
     return ApplyEmbargoRejectionFromLedgerNode(name="Rejection")

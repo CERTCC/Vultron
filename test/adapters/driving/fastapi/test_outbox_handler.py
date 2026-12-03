@@ -45,6 +45,8 @@ from vultron.adapters.outbox_sealed_body import (
     SealedOutboundBody,
     sealed_body_id,
 )
+from vultron.core.ports.datalayer import DataLayer
+from vultron.core.ports.emitter import ActivityEmitter
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -92,7 +94,12 @@ def test_outbox_handler_processes_all_items(
 
     processed = []
 
-    async def fake_handle(actor_id, activity_id, dl, emitter) -> None:
+    async def fake_handle(
+        actor_id: str,
+        activity_id: str,
+        dl: DataLayer,
+        emitter: ActivityEmitter,
+    ) -> None:
         processed.append(activity_id)
 
     monkeypatch.setattr(oh, "handle_outbox_item", fake_handle)
@@ -114,7 +121,12 @@ def test_outbox_handler_preserves_fifo_order(
 
     processed = []
 
-    async def fake_handle(actor_id, activity_id, dl, emitter) -> None:
+    async def fake_handle(
+        actor_id: str,
+        activity_id: str,
+        dl: DataLayer,
+        emitter: ActivityEmitter,
+    ) -> None:
         processed.append(activity_id)
 
     monkeypatch.setattr(oh, "handle_outbox_item", fake_handle)
@@ -134,7 +146,12 @@ def test_outbox_handler_empty_outbox_does_nothing(
 
     processed = []
 
-    async def fake_handle(actor_id, activity_id, dl, emitter) -> None:
+    async def fake_handle(
+        actor_id: str,
+        activity_id: str,
+        dl: DataLayer,
+        emitter: ActivityEmitter,
+    ) -> None:
         processed.append(activity_id)
 
     monkeypatch.setattr(oh, "handle_outbox_item", fake_handle)
@@ -156,7 +173,12 @@ def test_outbox_handler_retries_and_aborts_after_too_many_errors(
     queue = _make_queue("urn:test:bad-item")
     mock_dl = _mock_dl_with_queue(queue)
 
-    async def always_raise(actor_id, activity_id, dl, emitter) -> Never:
+    async def always_raise(
+        actor_id: str,
+        activity_id: str,
+        dl: DataLayer,
+        emitter: ActivityEmitter,
+    ) -> Never:
         raise RuntimeError("delivery failed")
 
     monkeypatch.setattr(oh, "handle_outbox_item", always_raise)
@@ -164,7 +186,7 @@ def test_outbox_handler_retries_and_aborts_after_too_many_errors(
     # The retry path backs off with exponential asyncio.sleep (1s, 2s, 4s).
     # Patch it to a no-op so the test exercises the retry-and-abort logic
     # without real-time delay (would exceed the 5s pytest-timeout otherwise).
-    async def no_sleep(_seconds) -> None:
+    async def no_sleep(_seconds: float) -> None:
         return None
 
     monkeypatch.setattr(oh.asyncio, "sleep", no_sleep)
@@ -202,7 +224,12 @@ def test_outbox_handler_continues_after_one_error(
     call_count = [0]
     processed = []
 
-    async def sometimes_raise(actor_id, activity_id, dl, emitter) -> None:
+    async def sometimes_raise(
+        actor_id: str,
+        activity_id: str,
+        dl: DataLayer,
+        emitter: ActivityEmitter,
+    ) -> None:
         call_count[0] += 1
         if call_count[0] == 1:
             raise RuntimeError("first item fails once")
@@ -237,14 +264,19 @@ def test_failing_activity_does_not_block_healthy_activity_in_same_pass(
 
     processed = []
 
-    async def sometimes_raise(actor_id, activity_id, dl, emitter) -> None:
+    async def sometimes_raise(
+        actor_id: str,
+        activity_id: str,
+        dl: DataLayer,
+        emitter: ActivityEmitter,
+    ) -> None:
         if "bad" in activity_id:
             raise RuntimeError("permanent failure")
         processed.append(activity_id)
 
     monkeypatch.setattr(oh, "handle_outbox_item", sometimes_raise)
 
-    async def no_sleep(_seconds) -> None:
+    async def no_sleep(_seconds: float) -> None:
         return None
 
     monkeypatch.setattr(oh.asyncio, "sleep", no_sleep)
@@ -298,12 +330,17 @@ def test_capped_activity_is_not_attempted_again_in_same_pass(
 
     delivery_calls: list[str] = []
 
-    async def track_and_raise(actor_id, activity_id, dl, emitter) -> None:
+    async def track_and_raise(
+        actor_id: str,
+        activity_id: str,
+        dl: DataLayer,
+        emitter: ActivityEmitter,
+    ) -> None:
         delivery_calls.append(activity_id)
         if activity_id == bad_id:
             raise RuntimeError("bad activity always fails")
 
-    async def no_sleep(_s) -> None:
+    async def no_sleep(_s: float) -> None:
         return None
 
     monkeypatch.setattr(oh, "handle_outbox_item", track_and_raise)
@@ -336,10 +373,15 @@ def test_capped_activity_remains_in_queue_after_pass(
     mock_dl = _mock_dl_with_queue(queue)
     mock_dl.get_outbox_attempt_count.return_value = 0
 
-    async def always_raise(actor_id, activity_id, dl, emitter) -> Never:
+    async def always_raise(
+        actor_id: str,
+        activity_id: str,
+        dl: DataLayer,
+        emitter: ActivityEmitter,
+    ) -> Never:
         raise RuntimeError("permanent delivery failure")
 
-    async def no_sleep(_s) -> None:
+    async def no_sleep(_s: float) -> None:
         return None
 
     monkeypatch.setattr(oh, "handle_outbox_item", always_raise)
@@ -374,16 +416,21 @@ def test_second_bad_activity_does_not_cause_extra_attempts_for_first(
     # Track set_outbox_attempt_count calls to count stored attempts.
     stored_counts: dict[str, list[int]] = {bad1_id: [], bad2_id: []}
 
-    def track_set(activity_id, count) -> None:
+    def track_set(activity_id: str, count: int) -> None:
         if activity_id in stored_counts:
             stored_counts[activity_id].append(count)
 
     mock_dl.set_outbox_attempt_count.side_effect = track_set
 
-    async def always_raise(actor_id, activity_id, dl, emitter) -> Never:
+    async def always_raise(
+        actor_id: str,
+        activity_id: str,
+        dl: DataLayer,
+        emitter: ActivityEmitter,
+    ) -> Never:
         raise RuntimeError("delivery failure")
 
-    async def no_sleep(_s) -> None:
+    async def no_sleep(_s: float) -> None:
         return None
 
     monkeypatch.setattr(oh, "handle_outbox_item", always_raise)
@@ -420,12 +467,17 @@ def test_exhausted_activity_is_dead_lettered_not_requeued(
         bookkeeping.MAX_TOTAL_ATTEMPTS - 1
     )
 
-    async def always_raise(actor_id, activity_id, dl, emitter) -> Never:
+    async def always_raise(
+        actor_id: str,
+        activity_id: str,
+        dl: DataLayer,
+        emitter: ActivityEmitter,
+    ) -> Never:
         raise RuntimeError("permanent failure")
 
     monkeypatch.setattr(oh, "handle_outbox_item", always_raise)
 
-    async def no_sleep(_seconds) -> None:
+    async def no_sleep(_seconds: float) -> None:
         return None
 
     monkeypatch.setattr(oh.asyncio, "sleep", no_sleep)
@@ -452,12 +504,17 @@ def test_exhausted_activity_error_log_includes_id_and_count(
         bookkeeping.MAX_TOTAL_ATTEMPTS - 1
     )
 
-    async def always_raise(actor_id, activity_id, dl, emitter) -> Never:
+    async def always_raise(
+        actor_id: str,
+        activity_id: str,
+        dl: DataLayer,
+        emitter: ActivityEmitter,
+    ) -> Never:
         raise RuntimeError("permanent failure")
 
     monkeypatch.setattr(oh, "handle_outbox_item", always_raise)
 
-    async def no_sleep(_seconds) -> None:
+    async def no_sleep(_seconds: float) -> None:
         return None
 
     monkeypatch.setattr(oh.asyncio, "sleep", no_sleep)
@@ -487,14 +544,19 @@ def test_non_exhausted_error_increments_persistent_counter(
 
     call_count = [0]
 
-    async def fail_once(actor_id, activity_id, dl, emitter) -> None:
+    async def fail_once(
+        actor_id: str,
+        activity_id: str,
+        dl: DataLayer,
+        emitter: ActivityEmitter,
+    ) -> None:
         call_count[0] += 1
         if call_count[0] == 1:
             raise RuntimeError("transient failure")
 
     monkeypatch.setattr(oh, "handle_outbox_item", fail_once)
 
-    async def no_sleep(_seconds) -> None:
+    async def no_sleep(_seconds: float) -> None:
         return None
 
     monkeypatch.setattr(oh.asyncio, "sleep", no_sleep)
@@ -516,12 +578,17 @@ def test_dead_letter_clears_attempt_counter(
         bookkeeping.MAX_TOTAL_ATTEMPTS - 1
     )
 
-    async def always_raise(actor_id, activity_id, dl, emitter) -> Never:
+    async def always_raise(
+        actor_id: str,
+        activity_id: str,
+        dl: DataLayer,
+        emitter: ActivityEmitter,
+    ) -> Never:
         raise RuntimeError("permanent failure")
 
     monkeypatch.setattr(oh, "handle_outbox_item", always_raise)
 
-    async def no_sleep(_seconds) -> None:
+    async def no_sleep(_seconds: float) -> None:
         return None
 
     monkeypatch.setattr(oh.asyncio, "sleep", no_sleep)
@@ -557,7 +624,12 @@ def test_processing_outbox_preamble_is_debug(
     queue = _make_queue("urn:test:item-log")
     mock_dl = _mock_dl_with_queue(queue)
 
-    async def fake_handle(actor_id, activity_id, dl, emitter) -> None:
+    async def fake_handle(
+        actor_id: str,
+        activity_id: str,
+        dl: DataLayer,
+        emitter: ActivityEmitter,
+    ) -> None:
         return None
 
     monkeypatch.setattr(oh, "handle_outbox_item", fake_handle)
@@ -579,7 +651,12 @@ def test_processing_outbox_preamble_not_emitted_at_info(
     queue = _make_queue("urn:test:item-log-2")
     mock_dl = _mock_dl_with_queue(queue)
 
-    async def fake_handle(actor_id, activity_id, dl, emitter) -> None:
+    async def fake_handle(
+        actor_id: str,
+        activity_id: str,
+        dl: DataLayer,
+        emitter: ActivityEmitter,
+    ) -> None:
         return None
 
     monkeypatch.setattr(oh, "handle_outbox_item", fake_handle)
@@ -622,7 +699,7 @@ def _mock_dl_for_ox14(
     actor_ns = SimpleNamespace()
     mock_dl = MagicMock()
 
-    def _read(obj_id) -> SimpleNamespace | SealedOutboundBody | None:
+    def _read(obj_id: str) -> SimpleNamespace | SealedOutboundBody | None:
         if obj_id == actor_id:
             return actor_ns
         if obj_id == sealed_body_id(activity_id):
@@ -657,7 +734,9 @@ def test_dead_letter_includes_ledger_entry_id_for_announce_ledger_activity(
     sealed = _make_announce_ledger_activity(ledger_entry_id, activity_id)
     mock_dl = _mock_dl_for_ox14(queue, actor_id, activity_id, sealed)
 
-    async def always_raise(a_id, act_id, dl, emitter) -> Never:
+    async def always_raise(
+        a_id: str, act_id: str, dl: DataLayer, emitter: ActivityEmitter
+    ) -> Never:
         raise RuntimeError("network down")
 
     monkeypatch.setattr(oh, "handle_outbox_item", always_raise)
@@ -695,7 +774,9 @@ def test_dead_letter_ledger_entry_id_absent_for_non_ledger_activity(
         queue, actor_id, activity_id, non_ledger_sealed
     )
 
-    async def always_raise(a_id, act_id, dl, emitter) -> Never:
+    async def always_raise(
+        a_id: str, act_id: str, dl: DataLayer, emitter: ActivityEmitter
+    ) -> Never:
         raise RuntimeError("permanent failure")
 
     monkeypatch.setattr(oh, "handle_outbox_item", always_raise)
@@ -728,7 +809,9 @@ def test_dead_letter_includes_failed_recipients_and_ledger_entry_id(
     sealed = _make_announce_ledger_activity(ledger_entry_id, activity_id)
     mock_dl = _mock_dl_for_ox14(queue, actor_id, activity_id, sealed)
 
-    async def raise_delivery_error(a_id, act_id, dl, emitter) -> Never:
+    async def raise_delivery_error(
+        a_id: str, act_id: str, dl: DataLayer, emitter: ActivityEmitter
+    ) -> Never:
         raise DeliveryError(unreached, act_id)
 
     monkeypatch.setattr(oh, "handle_outbox_item", raise_delivery_error)
@@ -863,7 +946,7 @@ def _sealed(activity_id: str, body: dict[str, object]) -> SealedOutboundBody:
 )
 def test_undeliverable_body_is_dead_lettered_on_first_refusal(
     monkeypatch: pytest.MonkeyPatch,
-    body: dict[str, dict[str, str] | str] | dict[str, list[str] | str],
+    body: dict[str, object],
 ) -> None:
     """A refused sealed body is dead-lettered once, never retried or slept on."""
     actor_id = "actor-vendor"
@@ -876,11 +959,13 @@ def test_undeliverable_body_is_dead_lettered_on_first_refusal(
     attempts = [0]
     real_handle = oh.handle_outbox_item
 
-    async def counting_handle(a_id, act_id, dl, emitter) -> None:
+    async def counting_handle(
+        a_id: str, act_id: str, dl: DataLayer, emitter: ActivityEmitter
+    ) -> None:
         attempts[0] += 1
         await real_handle(a_id, act_id, dl, emitter)
 
-    async def forbidden_sleep(seconds) -> Never:
+    async def forbidden_sleep(seconds: float) -> Never:
         raise AssertionError(f"backed off {seconds}s on an undeliverable body")
 
     emitter = MagicMock()

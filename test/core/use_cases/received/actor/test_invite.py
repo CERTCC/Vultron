@@ -35,7 +35,7 @@ from test.support.embargo_register import activate
 from test.support.future_dates import days_from_now
 from test.support.ledger_records import with_ledger_records
 from test.support.objects import authored_at, make
-from test.support.received import case_stub, settle_as_the_inbox
+from test.support.received import MakePayload, case_stub, settle_as_the_inbox
 from vultron.adapters.driven.clock import SystemClock
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.adapters.driven.sync_activity_adapter import SyncActivityAdapter
@@ -48,6 +48,9 @@ from vultron.core.models._helpers import _as_id
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_ledger_entry import CaseLedgerEntry
 from vultron.core.models.case_participant import CaseParticipant
+from vultron.core.models.events.actor import (
+    AcceptInviteActorToCaseReceivedEvent,
+)
 from vultron.core.models.use_case_result import (
     HandlerDisposition,
     HandlerResult,
@@ -72,7 +75,9 @@ from vultron.wire.as2.vocab.base.objects.activities.transitive import (
 from vultron.wire.as2.vocab.base.objects.actors import as_Actor
 
 
-def _addressed_to_inviter(invite, also_to: tuple[str, ...]) -> list[str]:
+def _addressed_to_inviter(
+    invite: as_Invite, also_to: tuple[str, ...]
+) -> list[str]:
     """The answer's ``to``: the inviter, as the trigger adapter derives it.
 
     ``accept_case_invite`` / ``reject_case_invite`` address the answer to the
@@ -80,14 +85,16 @@ def _addressed_to_inviter(invite, also_to: tuple[str, ...]) -> list[str]:
     what a non-CASE_MANAGER does with its copy gets past the addressee door
     (HP-01-005).
     """
+    assert invite.actor is not None
     inviter = (
         invite.actor if isinstance(invite.actor, str) else invite.actor.id_
     )
+    assert inviter is not None
     return [inviter, *also_to]
 
 
 def _accept_invite(
-    invite, *, actor: str, also_to: tuple[str, ...] = ()
+    invite: as_Invite, *, actor: str, also_to: tuple[str, ...] = ()
 ) -> as_Accept:
     """``Accept(Invite)`` addressed as the trigger adapter sends it."""
     return rm_accept_invite_to_case_activity(
@@ -272,9 +279,9 @@ _INVITEE_ID = "https://example.org/actors/invitee"
 
 
 def _deliver_invite_to_invitee(
-    make_payload: Any,
+    make_payload: MakePayload,
     *,
-    target: Any,
+    target: VulnerabilityCase,
     sender: str,
     invite_id: str,
 ) -> SqliteDataLayer:
@@ -344,7 +351,9 @@ def _seed_pcr708_exchange(*, receiver_id: str) -> tuple[SqliteDataLayer, Any]:
     return dl, _accept_invite(invite, actor=_PCR708_INVITEE)
 
 
-def _run_accept(dl: SqliteDataLayer, event: Any) -> Any:
+def _run_accept(
+    dl: SqliteDataLayer, event: AcceptInviteActorToCaseReceivedEvent
+) -> HandlerResult:
     """Run ``AcceptInviteActorToCaseReceivedUseCase`` over *event* in *dl*."""
     return run_in_act(
         AcceptInviteActorToCaseReceivedUseCase(
@@ -785,7 +794,9 @@ class TestInviteActorUseCases:
         calls: list[dict[str, Any]] = []
         real = BTBridge.execute_with_setup
 
-        def _spy(self, *args: Any, **kwargs: Any) -> BTExecutionResult:
+        def _spy(
+            self: BTBridge, *args: Any, **kwargs: Any
+        ) -> BTExecutionResult:
             calls.append(kwargs)
             return real(self, *args, **kwargs)
 
@@ -1655,7 +1666,7 @@ class TestInviteActorUseCases:
         ledger_before = {e.id_ for e in dl.list_objects("CaseLedgerEntry")}
         accept = _accept_invite(invite, actor=invitee_id)
 
-        def _accept(event) -> None:
+        def _accept(event: AcceptInviteActorToCaseReceivedEvent) -> None:
             run_in_act(
                 AcceptInviteActorToCaseReceivedUseCase(
                     dl,
@@ -1686,7 +1697,9 @@ class TestInviteActorUseCases:
 
         # The inbox routes the redelivery as the copy intake archived
         # (IE-10-001), not as the resent body.
-        _accept(archived_redelivery(dl, accept.id_))
+        redelivery = archived_redelivery(dl, accept.id_)
+        assert isinstance(redelivery, AcceptInviteActorToCaseReceivedEvent)
+        _accept(redelivery)
 
         assert dl.outbox_list().count(invite_id) == 1
         recorded = [
@@ -1992,13 +2005,13 @@ class TestInviteActorUseCases:
 
 def _assert_a_duplicate_answer(
     result: HandlerResult,
-    dl,
+    dl: SqliteDataLayer,
     *,
     case_id: str,
     record_before: CaseParticipant,
     ledger_before: list[str],
     sync_port: MagicMock,
-    trigger,
+    trigger: MagicMock,
 ) -> None:
     """The CM-17-012 duplicate answer: SKIPPED, and nothing written or sent."""
     from vultron.core.models.case_ledger_entry import CaseLedgerEntry

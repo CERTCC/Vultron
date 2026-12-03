@@ -47,7 +47,7 @@ def _publish() -> AuthoredRule:
 
 
 def _of_rule(
-    rows: tuple[dict[str, str | int], ...], number=1
+    rows: tuple[dict[str, str | int], ...], number: int = 1
 ) -> list[dict[str, str | int]]:
     return [r for r in rows if r["Rule"] == f"Rule {number}"]
 

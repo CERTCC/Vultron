@@ -56,6 +56,7 @@ from vultron.core.models._helpers import _as_id
 from vultron.core.models.activity import VultronActivity
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_participant import CaseParticipant
+from vultron.core.models.embargo_apply import EmbargoCaseFile
 from vultron.core.models.embargo_consent import EmbargoConsent
 from vultron.core.models.note import VultronNote
 from vultron.core.services.embargo_lifecycle import (
@@ -490,7 +491,7 @@ class TestActivationCommitFaults:
         real = EmbargoLifecycle.decide_activation
 
         def _with_a_carry_over(
-            self, case_file, embargo_id
+            self: EmbargoLifecycle, case_file: EmbargoCaseFile, embargo_id: str
         ) -> ActivationDecision:
             decided = real(self, case_file, embargo_id)
             assert decided.owner_agreement is not None
@@ -653,7 +654,10 @@ def _owner_store(*, with_manager: bool = True) -> SqliteDataLayer:
 
 
 def _run(
-    dl: SqliteDataLayer, tree, *, factory: MagicMock | None = None
+    dl: SqliteDataLayer,
+    tree: py_trees.behaviour.Behaviour,
+    *,
+    factory: MagicMock | None = None,
 ) -> BTExecutionResult:
     return run_tree(
         BTBridge(datalayer=dl),

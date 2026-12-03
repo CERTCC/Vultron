@@ -374,7 +374,7 @@ def _ledger_entries(dl: SqliteDataLayer, case_id: str) -> list:
     ]
 
 
-def _snapshot_id(entry) -> str | None:
+def _snapshot_id(entry: object) -> str | None:
     snapshot = getattr(entry, "payload_snapshot", None) or {}
     return snapshot.get("id") if isinstance(snapshot, dict) else None
 

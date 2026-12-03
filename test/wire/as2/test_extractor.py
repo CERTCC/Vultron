@@ -995,7 +995,7 @@ def test_any_received_event_covers_all_registry_event_classes() -> None:
 # ---------------------------------------------------------------------------
 
 
-def _ownership_offer(attributed_to: Any) -> Any:
+def _ownership_offer(attributed_to: object) -> as_Offer:
     """Build a delegated ownership-transfer Offer carrying *attributed_to*.
 
     Goes through the factory (ARCH: tests must not reach into
@@ -1136,7 +1136,7 @@ def test_consent_coercion_helpers_are_retired() -> None:
 # ---------------------------------------------------------------------------
 
 
-def _deadline_offer(end_time=None) -> as_Offer:
+def _deadline_offer(end_time: datetime | None = None) -> as_Offer:
     from vultron.wire.as2.factories import (
         offer_case_ownership_transfer_activity,
     )

@@ -43,12 +43,17 @@ from datetime import datetime
 from typing import Any
 
 import pytest
+from pydantic import BaseModel
 
 from test.support.case_owner import INBOUND_CASE_OWNERSHIP
 from test.support.objects import make
 from test.support.received import extract_stamped
 from vultron.core.models._helpers import absent_times_as_none
 from vultron.core.models.base import CoreObject
+from vultron.core.models.case import VulnerabilityCase
+from vultron.core.models.case_ledger_entry import CaseLedgerEntry
+from vultron.core.models.case_participant import CaseParticipant
+from vultron.core.models.embargo_event import EmbargoEvent
 from vultron.wire.as2.errors import (
     VultronParseMissingPublishedError,
     VultronParseValidationError,
@@ -184,7 +189,7 @@ KINDS: dict[str, tuple[dict[str, Any], dict[str, Any]]] = {
 }
 
 
-def _extracted(obj: dict[str, Any], extra: dict[str, Any]) -> Any:
+def _extracted(obj: dict[str, Any], extra: dict[str, Any]) -> CoreObject:
     extra = dict(extra)
     activity_type = extra.pop("activity_type", "Create")
     event = extract_stamped(parse_activity(_body(obj, activity_type, **extra)))
@@ -193,7 +198,7 @@ def _extracted(obj: dict[str, Any], extra: dict[str, Any]) -> Any:
     return domain
 
 
-def _parsed(obj: dict[str, Any], extra: dict[str, Any]) -> Any:
+def _parsed(obj: dict[str, Any], extra: dict[str, Any]) -> CoreObject:
     """Return the nested object exactly as ``parse_activity`` built it."""
     extra = dict(extra)
     activity_type = extra.pop("activity_type", "Create")
@@ -434,6 +439,7 @@ def test_extracted_case_keeps_the_sender_genesis_hash() -> None:
 
     domain = _extracted({**obj, "published": SENDER_PUBLISHED}, extra)
 
+    assert isinstance(domain, VulnerabilityCase)
     assert domain.genesis_hash == SENDER_GENESIS
 
 
@@ -551,6 +557,7 @@ def test_embargo_without_start_time_extracts_with_no_start_time() -> None:
 
     domain = _extracted(obj, extra)
 
+    assert isinstance(domain, EmbargoEvent)
     assert domain.start_time is None
 
 
@@ -588,6 +595,7 @@ def test_replicated_ledger_entry_keeps_the_case_actor_stamps() -> None:
     """
     domain = _extracted(LEDGER_ENTRY, LEDGER_ADD)
 
+    assert isinstance(domain, CaseLedgerEntry)
     assert domain.published == datetime.fromisoformat(SENDER_PUBLISHED)
     assert domain.received_at == datetime.fromisoformat(SENDER_UPDATED)
 
@@ -823,6 +831,7 @@ def test_a_consent_row_in_a_participant_needs_no_published() -> None:
 
     parsed = _parsed(participant, KINDS["CaseParticipant"][1])
 
+    assert isinstance(parsed, CaseParticipant)
     (row,) = parsed.embargo_consents
     assert row.published is None
 
@@ -832,7 +841,7 @@ def _untimed(type_: object) -> dict[str, Any]:
     return {"type": type_, "id": "https://example.org/objects/1", "name": "x"}
 
 
-def _inbound(cls: type[Any], data: dict[str, Any]) -> Any:
+def _inbound[M: BaseModel](cls: type[M], data: dict[str, Any]) -> M:
     return cls.model_validate(
         data, context={as_Base.INBOUND_CONTEXT_KEY: True}
     )

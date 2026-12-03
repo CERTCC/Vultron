@@ -97,6 +97,7 @@ from vultron.wire.as2.factories import (
     add_note_to_case_activity,
     announce_vulnerability_case_activity,
 )
+from vultron.wire.as2.vocab.base.objects.activities.base import as_Activity
 from vultron.wire.as2.vocab.base.objects.actors import as_Service
 from vultron.wire.as2.vocab.base.objects.object_types import as_Note
 from vultron.wire.as2.vocab.objects.embargo_event import as_EmbargoEvent
@@ -206,7 +207,8 @@ class _World:
             "wire_render_port": As2WireRenderAdapter(),
         }
 
-    def _event(self, activity: Any) -> Any:
+    # One helper for several event types, so ``Any``, as MakePayload is.
+    def _event(self, activity: as_Activity) -> Any:  # noqa: ANN401 - as above
         return received_event(activity).model_copy(
             update={"receiving_actor_id": self.receiver_id}
         )

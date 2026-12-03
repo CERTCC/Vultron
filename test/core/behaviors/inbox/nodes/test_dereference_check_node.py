@@ -42,6 +42,7 @@ from vultron.core.models.object_fetch import (
 from vultron.core.models.use_case_result import HandlerResult
 from vultron.errors import VultronValidationError
 from vultron.wire.as2.parser import parse_activity
+from vultron.wire.as2.vocab.base.objects.activities.base import as_Activity
 
 _PROPOSER = "https://example.org/actors/vendor"
 _CASE_ACTOR = "https://example.org/actors/case-actor"
@@ -54,7 +55,7 @@ _PROFILE_REF = ObjectReference(
 )
 
 
-def _proposal() -> Any:
+def _proposal() -> as_Activity:
     """A ``Create(CaseProposal)`` naming its proposer by id."""
     return parse_activity(
         signed_body(
@@ -85,13 +86,13 @@ def _proposal() -> Any:
 
 
 class _Ingress:
-    def __init__(self, activity: Any) -> None:
+    def __init__(self, activity: as_Activity) -> None:
         self._activity = activity
 
-    def parse(self, payload: Any) -> Any:
+    def parse(self, payload: object) -> as_Activity:
         return self._activity
 
-    def rehydrate(self, activity: Any) -> Any:
+    def rehydrate(self, activity: as_Activity) -> as_Activity:
         return activity
 
 

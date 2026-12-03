@@ -24,7 +24,7 @@ broadcast and nothing else.
 """
 
 from datetime import timedelta
-from typing import Any, cast
+from typing import Any, Never, cast
 
 import py_trees
 import pytest
@@ -57,6 +57,7 @@ from vultron.core.models.embargo_consent_semantic_types import (
 from vultron.core.models.embargo_termination import (
     EmbargoTermination,
     TerminationCauseKind,
+    TerminationRequest,
     ThreatSignal,
     ThreatSignalTermination,
 )
@@ -110,7 +111,7 @@ def _bridge(net: LedgerNetwork) -> BTBridge:
 
 def _cascade(
     net: LedgerNetwork,
-    termination: Any = None,
+    termination: TerminationRequest | None = None,
 ) -> py_trees.common.Status:
     """The CASE_MANAGER's cascade termination: no use case builds the
     ``Remove``."""
@@ -299,7 +300,7 @@ class TestCaseManagerCommitsFirst:
         from vultron.core.behaviors.embargo.nodes import termination_commit
         from vultron.errors import VultronEntryRefusedError
 
-        def _refuse(*_args: Any, **_kwargs: Any) -> Any:
+        def _refuse(*_args: object, **_kwargs: object) -> Never:
             raise VultronEntryRefusedError("the step does not apply")
 
         monkeypatch.setattr(termination_commit, "trial_apply", _refuse)

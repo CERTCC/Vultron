@@ -30,7 +30,8 @@ from vultron.bt.base.node_status import NodeStatus
 
 
 class MockState(dict):
-    pass
+    #: The flag the tests set to see the blackboard is shared.
+    foo: bool
 
 
 def func_true() -> bool:
@@ -183,7 +184,7 @@ class MyTestCase(unittest.TestCase):
         # We expect that there is exactly one _objcount shared across all
         # subclasses of BtNode. This test creates a nested set of subclasses of
         # BtNode and checks that the _objcount is incremented correctly.
-        def subclass(cls):
+        def subclass(cls: type[BtNode]) -> type[BtNode]:
             class Foo(cls):
                 pass
 

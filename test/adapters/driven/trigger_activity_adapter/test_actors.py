@@ -87,7 +87,7 @@ def _make_case(dl: SqliteDataLayer) -> as_VulnerabilityCase:
     return case
 
 
-def _make_participant(dl, case_id: str) -> as_CaseParticipant:
+def _make_participant(dl: SqliteDataLayer, case_id: str) -> as_CaseParticipant:
     participant = make(
         as_CaseParticipant,
         context=case_id,
@@ -141,6 +141,7 @@ class TestInviteActorToCaseWithInlineEmbargo:
         )
         dl.create(case)
         stored = dl.read(case_id)
+        assert isinstance(stored, VulnerabilityCase)
         assert isinstance(stored.active_embargo, EmbargoEvent), (
             "precondition: the store hands the embargo back inline"
         )
@@ -363,6 +364,7 @@ def test_invite_stub_shows_the_ids_of_each_stored_vul_item(
     }
     assert marked == {"type": "Redacted"}
     stored = dl.read(case_id)
+    assert isinstance(stored, VulnerabilityCase)
     assert stored.vulnerability_items == [item.id_, missing]
 
 
@@ -948,8 +950,8 @@ def _received_role_offer(dl: SqliteDataLayer) -> dict:
 
 
 def _answer(
-    adapter: TriggerActivityAdapter, method: str, offer_id, **extra: Any
-):
+    adapter: TriggerActivityAdapter, method: str, offer_id: str, **extra: Any
+) -> tuple[str, str]:
     return getattr(adapter, method)(
         offer_id=offer_id,
         actor=_CASE_ACTOR,

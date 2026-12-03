@@ -40,6 +40,7 @@ from vultron.demo.helpers.coordinated_story import (
     REPORTER,
     REPORTER_LABEL,
 )
+from vultron.demo.helpers.ledger_dump import LedgerDumpTarget
 from vultron.demo.helpers.owner_decision_story import Part
 from vultron.demo.helpers.polling import LATE_JOINER_TIMEOUT
 from vultron.demo.helpers.seeding import reset as seeding_reset
@@ -362,7 +363,7 @@ class TestDumpVendorLedgers:
         self,
         state: StoryState,
         replicas: tuple[str, str, str] | tuple[str, str, str, str],
-    ):
+    ) -> list[LedgerDumpTarget]:
         for name in state.cast:
             state.client(name).actor_id = f"http://{name}:7999/actors/{name}"
         state.case_actor_client.actor_id = (

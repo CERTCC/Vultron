@@ -106,7 +106,7 @@ def _store(
 
 def _run(
     dl: SqliteDataLayer,
-    tree,
+    tree: py_trees.behaviour.Behaviour,
     *,
     actor_id: str = INVITEE,
     factory: MagicMock | None = None,

@@ -86,7 +86,7 @@ def test_apply_note_adds_to_case(
 
     assert result.status == Status.SUCCESS
     updated = datalayer.read(CASE_ID)
-    assert updated is not None
+    assert isinstance(updated, VulnerabilityCase)
     note_ids = [
         n if isinstance(n, str) else getattr(n, "id_", str(n))
         for n in updated.notes
@@ -116,6 +116,7 @@ def test_apply_note_idempotent(
         assert result.status == Status.SUCCESS
 
     updated = datalayer.read(CASE_ID)
+    assert isinstance(updated, VulnerabilityCase)
     note_ids = [
         n if isinstance(n, str) else getattr(n, "id_", str(n))
         for n in updated.notes
@@ -186,7 +187,7 @@ def test_apply_remove_note_detaches_from_case(
     assert _run_remove(bridge, case_actor).status == Status.SUCCESS
 
     updated = datalayer.read(CASE_ID)
-    assert updated is not None
+    assert isinstance(updated, VulnerabilityCase)
     assert list(updated.notes) == [other]
 
 
@@ -203,7 +204,7 @@ def test_apply_remove_note_idempotent_when_absent(
         assert _run_remove(bridge, case_actor).status == Status.SUCCESS
 
     updated = datalayer.read(CASE_ID)
-    assert updated is not None
+    assert isinstance(updated, VulnerabilityCase)
     assert list(updated.notes) == []
 
 
@@ -261,4 +262,6 @@ def test_apply_note_stores_a_note_the_seeded_case_already_names(
     note = datalayer.read(NOTE_ID)
     assert note is not None
     assert getattr(note, "content", None) == "seeded note"
-    assert datalayer.read(CASE_ID).notes == [NOTE_ID]
+    case = datalayer.read(CASE_ID)
+    assert isinstance(case, VulnerabilityCase)
+    assert case.notes == [NOTE_ID]

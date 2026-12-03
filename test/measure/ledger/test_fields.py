@@ -126,7 +126,7 @@ class TestEnvelopeAccessors:
             assert entry_hash_of(entry) == "h"
 
     @pytest.mark.parametrize("value", [None, -1, True, 1.0, "3"])
-    def test_an_unusable_log_index_is_none(self, value) -> None:
+    def test_an_unusable_log_index_is_none(self, value: object) -> None:
         assert log_index_of({"logIndex": value}) is None
 
     @pytest.mark.parametrize("value", [None, "", "   ", 7])

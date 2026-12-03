@@ -30,6 +30,8 @@ import pytest
 
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.adapters.driving.fastapi.outbox_monitor import OutboxMonitor
+from vultron.core.ports.datalayer import DataLayer
+from vultron.core.ports.emitter import ActivityEmitter
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -133,7 +135,9 @@ def test_drain_all_continues_after_error_for_one_actor(
 
     call_count = [0]
 
-    async def sometimes_raises(actor_id, dl, emitter) -> None:
+    async def sometimes_raises(
+        actor_id: str, dl: DataLayer, emitter: ActivityEmitter | None
+    ) -> None:
         call_count[0] += 1
         if actor_id == "alice":
             raise RuntimeError("delivery failed")
@@ -156,7 +160,9 @@ def test_drain_all_logs_error_on_exception(
     dl = _mock_dl(has_items=True)
     monitor = _make_monitor(actor_dls={"bad-actor": dl})
 
-    async def always_raises(actor_id, dl, emitter) -> Never:
+    async def always_raises(
+        actor_id: str, dl: DataLayer, emitter: ActivityEmitter | None
+    ) -> Never:
         raise RuntimeError("boom")
 
     with patch(

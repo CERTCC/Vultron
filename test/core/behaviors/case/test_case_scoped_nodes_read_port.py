@@ -94,7 +94,7 @@ def test_post_close_stage_with_no_case_leaves_the_guard_unseeded() -> None:
     ],
 )
 def test_sender_guard_seeds_the_membership_node(
-    kind: SenderEntitlementKind, cls
+    kind: SenderEntitlementKind, cls: type[py_trees.behaviour.Behaviour]
 ) -> None:
     guard = compose_sender_guard(
         SenderRule(

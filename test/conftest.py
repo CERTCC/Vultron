@@ -29,7 +29,7 @@ Guardrail".
 """
 
 import os
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 from pathlib import Path
 
 from test.support.objects import make
@@ -39,7 +39,7 @@ from test.support.objects import make
 # The legacy VULTRON_DB_URL is also cleared to avoid confusion.
 os.environ.setdefault("VULTRON_DATABASE__DB_URL", "sqlite:///:memory:")
 
-from typing import Any
+from typing import Protocol
 
 import py_trees
 import pytest
@@ -52,7 +52,10 @@ from test.support.xdist_workers import agents_per_container, worker_count
 from vultron.adapters.driven.datalayer_sqlite import (
     reset_datalayer,
 )
+from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_participant import CaseParticipant
+from vultron.core.models.protocols import PersistableModel
+from vultron.core.ports.datalayer import DataLayer
 from vultron.metadata.specs import (
     load_registry,
     warn_spec_registry_unavailable,
@@ -95,7 +98,7 @@ TEST_ACTOR_ID = "https://test.example/api/v2/actors/test-actor"
 INTEGRATION_TIMEOUT_SECONDS = 120
 
 
-def pytest_configure(config) -> None:
+def pytest_configure(config: pytest.Config) -> None:
     """Register the ``spec`` marker (SR-05-001) and check the agent count.
 
     The agent-count check makes a malformed ``VULTRON_AGENTS_PER_CONTAINER``
@@ -133,7 +136,15 @@ def pytest_xdist_auto_num_workers(config: pytest.Config) -> int | None:
     return worker_count(agents=_require_agent_count())
 
 
-def apply_integration_timeout(items) -> int:
+class MarkableItem(Protocol):
+    """The two marker operations :func:`apply_integration_timeout` uses."""
+
+    def get_closest_marker(self, name: str) -> pytest.Mark | None: ...
+
+    def add_marker(self, marker: pytest.MarkDecorator) -> None: ...
+
+
+def apply_integration_timeout(items: Iterable[MarkableItem]) -> int:
     """Give ``integration``-marked tests the integration-tier timeout.
 
     Applied to every item marked ``integration`` that does not already carry
@@ -170,7 +181,9 @@ _REGISTRY_LOAD_ERRORS = (ValueError, OSError)
 # directory hooks such as ``test/demo/conftest.py`` add, so it must run after
 # them whatever order the conftests register in (#3604).
 @pytest.hookimpl(trylast=True)
-def pytest_collection_modifyitems(session, config, items) -> None:
+def pytest_collection_modifyitems(
+    session: pytest.Session, config: pytest.Config, items: list[pytest.Item]
+) -> None:
     """Apply the integration timeout, then warn for unknown spec IDs.
 
     Spec-ID warnings (SR-05-002) emit
@@ -399,7 +412,12 @@ def isolated_core_registries() -> Iterator[None]:
         yield
 
 
-def seed_case_actor_replica(dl, case_actor_id, case, *extra: Any):
+def seed_case_actor_replica(
+    dl: DataLayer,
+    case_actor_id: str,
+    case: VulnerabilityCase,
+    *extra: PersistableModel,
+) -> DataLayer:
     """Give the CaseActor its own replica of *case*, and return its store.
 
     A delegated emit (CM-24-001) is authored as the CaseActor and committed to the
@@ -420,7 +438,9 @@ def seed_case_actor_replica(dl, case_actor_id, case, *extra: Any):
     return case_actor_dl
 
 
-def seed_case_owner_participant(dl, case) -> CaseParticipant:
+def seed_case_owner_participant(
+    dl: DataLayer, case: VulnerabilityCase
+) -> CaseParticipant:
     """Seed the CASE_OWNER participant of *case* — the actor ``attributed_to``
     names (CM-02-008) — and index it on *case*; return the participant.
 

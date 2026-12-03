@@ -20,6 +20,7 @@ from test.support.objects import make, with_times
 from vultron.core.models.base import CoreObject
 from vultron.wire.as2.vocab.base.objects.activities.base import as_Activity
 from vultron.wire.as2.vocab.base.objects.actors import as_Actor
+from vultron.wire.as2.vocab.base.objects.base import as_Object
 from vultron.wire.as2.vocab.base.objects.collections import (
     as_OrderedCollection,
 )
@@ -100,9 +101,10 @@ def test_inbox_items_mixed_types() -> None:
     assert len(inbox.items) == 3
 
     # Helper function to extract ID from any item type
-    def get_item_id(item: CoreObject | BaseModel | str | None):
+    def get_item_id(item: CoreObject | BaseModel | str | None) -> str:
         if isinstance(item, str):
             return item
+        assert isinstance(item, (CoreObject, as_Object))
         return item.id_
 
     assert get_item_id(inbox.items[0]) == uri1

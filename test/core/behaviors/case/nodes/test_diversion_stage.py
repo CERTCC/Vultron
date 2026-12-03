@@ -24,7 +24,7 @@ may not, or emit uncovered.
 """
 
 import logging
-from collections.abc import Collection, Sequence
+from collections.abc import Collection
 from dataclasses import dataclass
 from typing import Any
 
@@ -184,7 +184,7 @@ def _stage(
     refuses: bool = False,
     refuses_unanswered: bool = False,
     reason: str = "",
-) -> tuple[Sequence, DiversionStage, _Counted, _Counted]:
+) -> tuple[py_trees.composites.Sequence, DiversionStage, _Counted, _Counted]:
     effects = _Counted("Effects", effects_status)
     root, stage, after = _stage_with(
         condition_status,

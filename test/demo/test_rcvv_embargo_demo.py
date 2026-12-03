@@ -37,7 +37,7 @@ unkept.
 """
 
 import contextlib
-from collections.abc import Iterator, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
@@ -69,7 +69,9 @@ from vultron.demo.helpers.coordinated_story import (
     cast as coordinated_cast,
     continuations as coordinated_continuations,
 )
-from vultron.demo.helpers.story import Choose, Fragment, StoryState
+from vultron.demo.helpers.harness import ScenarioHarness
+from vultron.demo.helpers.ledger_dump import LedgerDumpTarget
+from vultron.demo.helpers.story import Choose, Fragment, Story, StoryState
 from vultron.demo.scenario.rcvv_embargo_demo import (
     REVISED_EMBARGO,
     VENDOR1,
@@ -312,7 +314,11 @@ class TestTheSharedOpeningSeedsOnlyTheThree:
             mock_actor(f"urn:test:{name}") for name in _SEATED_AT_THE_START
         ]
 
-        def _capture(_name, _plot, open_cast) -> None:
+        def _capture(
+            _name: str,
+            _plot: Story,
+            open_cast: Callable[[ScenarioHarness], StoryState],
+        ) -> None:
             with (
                 patch.object(
                     story_cast,
@@ -888,7 +894,7 @@ class TestRcvvEmbargoLedgerDump:
     """
 
     @staticmethod
-    def _dump(state: StoryState):
+    def _dump(state: StoryState) -> list[LedgerDumpTarget]:
         """Run the scenario's wrapper; return the dump targets it declared.
 
         Each client is bound to its own actor, as the seeding binds it: a

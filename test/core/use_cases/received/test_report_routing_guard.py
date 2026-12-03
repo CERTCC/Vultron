@@ -46,6 +46,7 @@ from __future__ import annotations
 
 from typing import Any, cast
 
+import py_trees
 import pytest
 
 from test.support.act_runner import run_in_act
@@ -110,7 +111,11 @@ def _spy_executing_actor(monkeypatch: pytest.MonkeyPatch) -> list[str]:
     original = BTBridge.execute_with_setup
 
     def _spy(
-        self, tree, actor_id, *args: Any, **kwargs: Any
+        self: BTBridge,
+        tree: py_trees.behaviour.Behaviour,
+        actor_id: str,
+        *args: Any,
+        **kwargs: Any,
     ) -> BTExecutionResult:
         executed_as.append(actor_id)
         return original(self, tree, actor_id, *args, **kwargs)

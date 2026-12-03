@@ -92,7 +92,7 @@ from vultron.wire.as2.vocab.base.objects.activities.transitive import (
     as_Reject,
     as_Undo,
 )
-from vultron.wire.as2.vocab.base.objects.actors import as_Service
+from vultron.wire.as2.vocab.base.objects.actors import as_Actor, as_Service
 from vultron.wire.as2.vocab.objects.vulnerability_case import (
     as_VulnerabilityCase,
 )
@@ -947,7 +947,7 @@ _PROPOSAL_OF: dict[str, Any] = {}
 
 def _proposal(
     case: VulnerabilityCase,
-    transferee: Any,
+    transferee: str | as_Actor,
     proposal_id: str,
     end_time: datetime | None = None,
     proposer: str = _VENDOR_ID,
@@ -974,7 +974,7 @@ def _proposal(
 def _propose(
     dl: SqliteDataLayer,
     make_payload: Callable[..., Any],
-    proposal,
+    proposal: as_Offer,
     trigger_activity: MagicMock | None,
     receiving_actor_id: str | None = _CASE_ACTOR_ID,
 ) -> HandlerResult:
@@ -993,7 +993,7 @@ def _propose(
 
 
 def _made_offer(
-    dl: SqliteDataLayer, case_id: str, proposal
+    dl: SqliteDataLayer, case_id: str, proposal: as_Offer
 ) -> PersistableModel | None:
     """The Offer the CASE_MANAGER made from *proposal*, or ``None``."""
     made = dl.read(
@@ -1071,7 +1071,7 @@ def _wait_past(deadline: datetime) -> None:
 def _accept(
     dl: SqliteDataLayer,
     make_payload: Callable[..., Any],
-    offer,
+    offer: as_Offer,
     sender: str = _COORDINATOR_ID,
     accept: as_Accept | None = None,
     to: list[str] | None = None,
@@ -1140,8 +1140,10 @@ def _reply_naming_no_case(
     make_payload: Callable[..., Any],
     build: Callable[..., as_Accept] | Callable[..., as_Reject],
     sender: str,
-) -> Any:
+    # The event's type follows *build*: the Accept or the Reject event.
+) -> Any:  # noqa: ANN401 - make_payload's event, typed by the caller's use
     """A reply to an ownership-transfer Offer whose Offer names no case.
+
 
     The factories cannot build one, so the case is dropped from the
     extracted event: the shape a peer could send.
@@ -1221,7 +1223,7 @@ def test_new_offer_after_the_first_is_answered_is_admitted(
 def _redeliver_proposal(
     dl: SqliteDataLayer,
     make_payload: Callable[..., Any],
-    offer,
+    offer: as_Offer,
     trigger_activity: MagicMock,
 ) -> HandlerResult:
     """Deliver the proposal behind *offer* (or *offer* itself, a proposal)
@@ -1796,7 +1798,7 @@ class TestProposalIsAdmittedOnlyFromTheCaseOwner:
         dl: SqliteDataLayer,
         trigger_activity: MagicMock,
         case_id: str,
-        proposal,
+        proposal: as_Offer,
         before: tuple[dict[str, bool], list[str], list[str]],
     ) -> None:
         roles_before, entries_before, outbox_before = before
@@ -2259,7 +2261,7 @@ class TestAcceptAtAReplica:
 def _reject(
     dl: SqliteDataLayer,
     make_payload: Callable[..., Any],
-    offer,
+    offer: as_Offer,
     sender: str = _COORDINATOR_ID,
     reject: as_Reject | None = None,
     to: list[str] | None = None,
@@ -2583,7 +2585,7 @@ def test_transferee_takes_the_offer_its_replica_holds_open(
 def _undo(
     dl: SqliteDataLayer,
     make_payload: Callable[..., Any],
-    offer,
+    offer: as_Offer,
     sender: str = _VENDOR_ID,
     undo: as_Undo | None = None,
     to: list[str] | None = None,

@@ -1,5 +1,6 @@
 """Shared fixtures for test/metadata/specs/ tests (SR.1–SR.5)."""
 
+from collections.abc import Iterable, Mapping
 from pathlib import Path
 from typing import Any
 
@@ -76,7 +77,11 @@ def loaded_registry(spec_dir: Path) -> SpecRegistry:
     return load_registry(spec_dir)
 
 
-def spec_file_data(items, file_id="TST", group_id="TST-01") -> dict[str, Any]:
+def spec_file_data(
+    items: Iterable[tuple[str, str, str, Mapping[str, object]]],
+    file_id: str = "TST",
+    group_id: str = "TST-01",
+) -> dict[str, Any]:
     """A loadable spec-file dict from ``(id, priority, kind, extra)`` rows.
 
     The one builder for tests that need a small corpus with mixed priorities
@@ -85,7 +90,7 @@ def spec_file_data(items, file_id="TST", group_id="TST-01") -> dict[str, Any]:
     """
     specs = []
     for spec_id, priority, kind, extra in items:
-        spec = {
+        spec: dict[str, object] = {
             "id": spec_id,
             "priority": priority,
             "kind": kind,

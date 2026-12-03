@@ -50,7 +50,7 @@ CASE_ID = "https://example.org/cases/test-001"
 class _RecordingPrepare(CallOutBackend):
     """Composer stand-in that records that it ran and always succeeds."""
 
-    def __init__(self, name, ran) -> None:
+    def __init__(self, name: str, ran: set[str]) -> None:
         super().__init__(name=name)
         self._ran = ran
 
@@ -62,7 +62,7 @@ class _RecordingPrepare(CallOutBackend):
 class _RecordingSubmit(ActuatorBackend):
     """Actuator stand-in that records that it ran and always succeeds."""
 
-    def __init__(self, name, ran) -> None:
+    def __init__(self, name: str, ran: set[str]) -> None:
         super().__init__(name=name)
         self._ran = ran
 

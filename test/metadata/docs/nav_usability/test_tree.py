@@ -15,7 +15,6 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any
 
 import pytest
 import yaml
@@ -104,7 +103,7 @@ class TestScoreTree:
     def _score(
         self,
         tmp_path: Path,
-        answers: list[dict[str, Any]] | list[dict[str, str]],
+        answers: list[dict[str, object]],
     ) -> tuple[list[NavNode], list[TaskResult]]:
         nodes = _nodes(tmp_path)
         return nodes, nu.score_tree_answers(

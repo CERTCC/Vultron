@@ -654,7 +654,7 @@ def test_create_object_success(
 
     # Verify object persisted to DataLayer
     created = datalayer.get("Object", "https://example.org/objects/new-object")
-    assert created is not None
+    assert isinstance(created, dict)
     assert created["data_"]["name"] == "New Object"
 
 
@@ -1131,7 +1131,7 @@ class TestEmitSingleActivityBase:
 
         factory = MagicMock(spec=TriggerActivityPort)
 
-        def _raising(self_node) -> Never:
+        def _raising(self_node: _StubEmitNode) -> Never:
             raise RuntimeError("factory exploded")
 
         node = _StubEmitNode()
@@ -1164,10 +1164,12 @@ class TestEmitSingleActivityBase:
         activity_dict = {"id": activity_id}
         factory = MagicMock(spec=TriggerActivityPort)
 
-        def _factory_fn(self_node) -> tuple[str, str]:
+        def _factory_fn(self_node: _StubEmitNode) -> tuple[str, str]:
             return (activity_id, json.dumps(activity_dict))
 
-        def _raising_hook(self_node, aid, adict) -> Never:
+        def _raising_hook(
+            self_node: _StubEmitNode, aid: str, adict: str
+        ) -> Never:
             raise RuntimeError("hook exploded after write committed")
 
         node = _StubEmitNode()

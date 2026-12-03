@@ -52,7 +52,7 @@ def _policy(actor_id: str) -> dict[str, Any]:
     }
 
 
-def _body(actor: Any, attributed_to: str = _VENDOR) -> dict[str, Any]:
+def _body(actor: object, attributed_to: str = _VENDOR) -> dict[str, Any]:
     return {
         "type": "Create",
         "id": "https://example.org/activities/create-proposal-1",

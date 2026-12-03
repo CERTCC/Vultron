@@ -73,11 +73,17 @@ from vultron.core.behaviors.case.nodes.proposal_announcement import (
     create_case_activity_id,
 )
 from vultron.core.models._helpers import _as_id
+from vultron.core.models.activity import VultronActivity
 from vultron.core.models.actor import CoreActor
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_ledger_entry import CaseLedgerEntry
 from vultron.core.models.case_participant import CaseParticipant
+from vultron.core.models.embargo_event import EmbargoEvent
+from vultron.core.models.embargo_register import RegisterChange
 from vultron.core.models.embargo_termination import EmbargoTermination
+from vultron.core.models.events.case_proposal import (
+    CreateCaseProposalReceivedEvent,
+)
 from vultron.core.models.participant_status import ParticipantStatus
 from vultron.core.models.use_case_result import (
     HandlerDisposition,
@@ -92,6 +98,9 @@ from vultron.errors import (
 )
 
 # imported for vocabulary registration side-effect
+from vultron.wire.as2.vocab.base.objects.activities.transitive import (
+    as_TransitiveActivity,
+)
 from vultron.wire.as2.vocab.objects.case_proposal import as_CaseProposal
 from vultron.wire.as2.vocab.objects.vulnerability_case import (  # noqa: F401
     as_VulnerabilityCase,
@@ -754,7 +763,9 @@ class _FailFirstCreateEmitter:
 class TestCreateCaseProposalReceivedBTCreateWiring:
     """End-to-end queueing and delivery of the Create via the full BT tree."""
 
-    def _make_event(self, make_payload):
+    def _make_event(
+        self, make_payload: MakePayload
+    ) -> CreateCaseProposalReceivedEvent:
         """Build a CreateCaseProposalReceivedEvent for the full tree."""
         from vultron.wire.as2.vocab.base.objects.activities.transitive import (
             as_Create,
@@ -770,7 +781,9 @@ class TestCreateCaseProposalReceivedBTCreateWiring:
         event = make_payload(activity)
         return event.model_copy(update={"receiving_actor_id": _CASE_ACTOR_URI})
 
-    def _execute(self, dl: SqliteDataLayer, make_payload) -> HandlerResult:
+    def _execute(
+        self, dl: SqliteDataLayer, make_payload: MakePayload
+    ) -> HandlerResult:
         from vultron.core.use_cases.received.case_proposal import (
             CreateCaseProposalReceivedUseCase,
         )
@@ -859,12 +872,12 @@ _REPORTER_URI = "https://example.org/actors/reporter-01"
 
 
 def _make_full_event(
-    make_payload,
+    make_payload: MakePayload,
     *,
     report_id: str | None = _REPORT_URI,
     actor: str | CoreActor | None = None,
     proposer_case_roles: list | None = None,
-):
+) -> CreateCaseProposalReceivedEvent:
     """Build a CreateCaseProposalReceivedEvent with an optional report URI.
 
     ``actor`` is the Create's ``actor``: the proposing actor's full profile
@@ -931,7 +944,7 @@ def _seed_report(dl: SqliteDataLayer) -> None:
 
 
 def _run_full_bt(
-    make_payload,
+    make_payload: MakePayload,
     dl: SqliteDataLayer,
     actor_config: ActorConfig | None = None,
     *,
@@ -1064,7 +1077,7 @@ class TestADR0041OwnerParticipant:
         )
 
 
-def _object_type(activity: Any) -> str | None:
+def _object_type(activity: object) -> str | None:
     """Return the ``type`` of *activity*'s object, inline dict or model."""
     obj = getattr(activity, "object_", None)
     if isinstance(obj, dict):
@@ -1086,7 +1099,9 @@ def _run_proposal_to_case(
     return dl, case
 
 
-def _created_case_activity(dl: SqliteDataLayer) -> Any:
+def _created_case_activity(
+    dl: SqliteDataLayer,
+) -> as_TransitiveActivity | VultronActivity:
     """Return the one queued ``Create(VulnerabilityCase)``."""
     creates = []
     for activity_id in dl.outbox_list():
@@ -1099,7 +1114,9 @@ def _created_case_activity(dl: SqliteDataLayer) -> Any:
     assert len(creates) == 1, (
         f"expected one Create(VulnerabilityCase), got {creates}"
     )
-    return creates[0]
+    (create,) = creates
+    assert isinstance(create, (as_TransitiveActivity, VultronActivity))
+    return create
 
 
 @pytest.mark.spec("CP-09-001")
@@ -1915,7 +1932,7 @@ class TestADR0041EmbargoInit:
         from vultron.core.states.em import EM
         from vultron.errors import VultronInvalidStateTransitionError
 
-        def _pxa_set(self, **_: object) -> Never:
+        def _pxa_set(self: EmbargoLifecycle, **_: object) -> Never:
             raise VultronInvalidStateTransitionError("P/X/A is set")
 
         monkeypatch.setattr(
@@ -3336,7 +3353,9 @@ class TestCreateCaseProposalReceivedBTCaseActorRecords:
         yield dl
         dl.close()
 
-    def _run(self, make_payload, case_actor_dl) -> None:
+    def _run(
+        self, make_payload: MakePayload, case_actor_dl: SqliteDataLayer
+    ) -> None:
         """Run the full BT against *case_actor_dl*; seed report there too."""
         _seed_report(case_actor_dl)
         _run_full_bt(make_payload, case_actor_dl)
@@ -3719,13 +3738,13 @@ class TestEP04SenderProposalAtCaseCreation:
 
     def _event_with_terms(
         self,
-        make_payload,
+        make_payload: MakePayload,
         *,
         sender_days: int,
         terms_context: str = _REPORT_URI,
         proposal_id: str = _PROPOSAL_URI,
-        terms: Any = None,
-    ) -> tuple[Any, Any]:
+        terms: EmbargoEvent | None = None,
+    ) -> tuple[Any, EmbargoEvent]:
         from datetime import datetime
 
         from vultron.core.models.embargo_event import EmbargoEvent
@@ -3796,12 +3815,12 @@ class TestEP04SenderProposalAtCaseCreation:
 
     def _execute(
         self,
-        make_payload,
+        make_payload: MakePayload,
         dl: SqliteDataLayer,
         *,
         sender_days: int,
         **terms_kwargs: Any,
-    ):
+    ) -> EmbargoEvent:
         """Deliver the proposal with the sender's terms; return the terms."""
         from vultron.core.use_cases.received.case_proposal import (
             CreateCaseProposalReceivedUseCase,
@@ -3823,12 +3842,12 @@ class TestEP04SenderProposalAtCaseCreation:
 
     def _run(
         self,
-        make_payload,
+        make_payload: MakePayload,
         dl: SqliteDataLayer,
         *,
         sender_days: int,
         **terms_kwargs: Any,
-    ) -> tuple[VulnerabilityCase, Any]:
+    ) -> tuple[VulnerabilityCase, EmbargoEvent]:
         terms = self._execute(
             make_payload, dl, sender_days=sender_days, **terms_kwargs
         )
@@ -4153,7 +4172,18 @@ class TestEP04SenderProposalAtCaseCreation:
             make_payload, sender_days=self._SENDER_END_DAYS
         )
 
-        def _execute(delivered: Any) -> HandlerResult:
+        def _redelivery() -> CreateCaseProposalReceivedEvent:
+            redelivery = archived_redelivery(
+                dl,
+                event.activity_id,
+                receiving_actor_id=event.receiving_actor_id,
+            )
+            assert isinstance(redelivery, CreateCaseProposalReceivedEvent)
+            return redelivery
+
+        def _execute(
+            delivered: CreateCaseProposalReceivedEvent,
+        ) -> HandlerResult:
             return run_in_act(
                 CreateCaseProposalReceivedUseCase(
                     dl,
@@ -4172,12 +4202,7 @@ class TestEP04SenderProposalAtCaseCreation:
         monkeypatch.undo()
         _assert_nothing_of_the_case_is_left(dl)
 
-        redelivery = archived_redelivery(
-            dl,
-            event.activity_id,
-            receiving_actor_id=event.receiving_actor_id,
-        )
-        result = _execute(redelivery)
+        result = _execute(_redelivery())
 
         assert result.disposition is HandlerDisposition.APPLIED, result.reason
         (case,) = [
@@ -4187,13 +4212,7 @@ class TestEP04SenderProposalAtCaseCreation:
         ]
         self._assert_relayed(dl, case, loser=_VENDOR_URI, winner=_REPORTER_URI)
 
-        _execute(
-            archived_redelivery(
-                dl,
-                event.activity_id,
-                receiving_actor_id=event.receiving_actor_id,
-            )
-        )
+        _execute(_redelivery())
         assert len(self._invites(dl)) == 1
 
     @pytest.mark.spec("EP-04-011")
@@ -4340,7 +4359,12 @@ class TestEP04SenderProposalAtCaseCreation:
 
         apply_step = EmbargoLifecycle._apply_register_step
 
-        def _refuse_activate(self, case, changes, **kwargs: Any) -> bool:
+        def _refuse_activate(
+            self: EmbargoLifecycle,
+            case: VulnerabilityCase,
+            changes: list[RegisterChange],
+            **kwargs: Any,
+        ) -> bool:
             if any(c.trigger is RegisterTrigger.ACTIVATE for c in changes):
                 raise VultronInvalidStateTransitionError("forced failure")
             return apply_step(self, case, changes, **kwargs)

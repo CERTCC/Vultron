@@ -19,6 +19,7 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
+from py_trees.behaviour import Behaviour
 from py_trees.common import Status
 
 from test.support.act_runner import run_tree
@@ -27,6 +28,7 @@ from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.core.behaviors.bridge import BTBridge, BTExecutionResult
 from vultron.core.behaviors.case.nodes.case_participant_received import (
     NamedParticipantIsNotProtectedNode,
+    ParticipantMove,
     RecordParticipantRemovalNode,
 )
 from vultron.core.behaviors.case.nodes.participant_reinstatement import (
@@ -84,7 +86,7 @@ REMOVE_ID = "https://example.org/activities/remove-coord"
 
 
 def _run_move(
-    bridge, node, case_id: str = CASE_ID, **keys: Any
+    bridge: BTBridge, node: Behaviour, case_id: str = CASE_ID, **keys: Any
 ) -> BTExecutionResult:
     """Run *node* with the case and the named actor seeded (BTND-01-008)."""
     return run_tree(
@@ -100,7 +102,9 @@ def _run_move(
 class TestRecordParticipantRemovalNode:
     """Removal sets the fact and keeps the record (CM-31-001, CM-31-015, ADR-0116)."""
 
-    def _run(self, bridge, case_id: str = CASE_ID) -> BTExecutionResult:
+    def _run(
+        self, bridge: BTBridge, case_id: str = CASE_ID
+    ) -> BTExecutionResult:
         # The removal fact is the received act's id, read from ``/activity``.
         return _run_move(
             bridge,
@@ -126,7 +130,7 @@ class TestRecordParticipantRemovalNode:
 
         assert result.status == Status.SUCCESS
         refreshed = dl.read(CASE_ID)
-        assert refreshed is not None
+        assert isinstance(refreshed, VulnerabilityCase)
         pids = [getattr(p, "id_", p) for p in refreshed.case_participants]
         assert PARTICIPANT_ID in pids
         record = dl.read(PARTICIPANT_ID)
@@ -150,7 +154,7 @@ class TestRecordParticipantRemovalNode:
         self._run(bridge)
 
         refreshed = dl.read(CASE_ID)
-        assert refreshed is not None
+        assert isinstance(refreshed, VulnerabilityCase)
         assert refreshed.actor_participant_index[COORDINATOR_ID] == (
             PARTICIPANT_ID
         )
@@ -200,7 +204,9 @@ class TestRecordParticipantRemovalNode:
 class TestClearParticipantRemovalNode:
     """Reinstatement clears the removal fact and nothing else (CM-31-034)."""
 
-    def _run(self, bridge, case_id: str = CASE_ID) -> BTExecutionResult:
+    def _run(
+        self, bridge: BTBridge, case_id: str = CASE_ID
+    ) -> BTExecutionResult:
         return _run_move(bridge, ClearParticipantRemovalNode(), case_id)
 
     @pytest.mark.spec("CM-31-011")
@@ -264,7 +270,7 @@ class TestReinstatementGuards:
     (CM-31-036)."""
 
     @staticmethod
-    def _run(bridge, node) -> BTExecutionResult:
+    def _run(bridge: BTBridge, node: Behaviour) -> BTExecutionResult:
         return _run_move(bridge, node)
 
     @pytest.mark.spec("CM-31-036")
@@ -343,7 +349,7 @@ class TestReinstatementGuards:
         bridge: BTBridge,
         dl: SqliteDataLayer,
         case: VulnerabilityCase,
-        move: str,
+        move: ParticipantMove,
         role: str,
     ) -> None:
         from vultron.enums.roles import CVDRole

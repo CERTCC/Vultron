@@ -25,17 +25,22 @@ Per specs/received-status-handling.yaml RSH-09.
 
 import dataclasses
 import logging
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from typing import Any, cast
 
 import pytest
+from py_trees.behaviour import Behaviour
 from py_trees.common import Status
 
 from test.support.act_clock import ACT_AT
 from test.support.act_runner import run_tree
 from test.support.case_owner import CASE_OWNER_ID
 from test.support.objects import authored_at, make, with_times
-from test.support.received import delivered_body, received_event
+from test.support.received import (
+    MakePayload,
+    delivered_body,
+    received_event,
+)
 from test.support.rm_declaration import (
     ACTOR_ID,
     CASE_ID,
@@ -57,7 +62,7 @@ from vultron.adapters.driven.trigger_activity_adapter import (
     TriggerActivityAdapter,
 )
 from vultron.adapters.driven.wire_render.as2 import As2WireRenderAdapter
-from vultron.core.behaviors.bridge import BTBridge
+from vultron.core.behaviors.bridge import BTBridge, BTExecutionResult
 from vultron.core.behaviors.status.add_participant_status_tree import (
     add_participant_status_tree,
 )
@@ -81,7 +86,10 @@ from vultron.core.models.dimensions import (
     VfDimension,
 )
 from vultron.core.models.events.sync import AddLogEntryReceivedEvent
-from vultron.core.models.participant_status import ParticipantStatus
+from vultron.core.models.participant_status import (
+    ParticipantStatus,
+    ParticipantTrackingId,
+)
 from vultron.core.states.composite_state_invariants import EntailmentViolation
 from vultron.core.states.cs import CS_d, CS_pxa, CS_vf
 from vultron.core.states.em import EM
@@ -108,6 +116,9 @@ from vultron.wire.as2.vocab.objects.vulnerability_case import (
     as_VulnerabilityCase,
 )
 
+#: The ``store_for`` fixture: opens the store of a given actor.
+StoreFor = Callable[[str], SqliteDataLayer]
+
 # The case, its participants and ``store_for`` are shared with the
 # activity-typed RM handler tests, so both paths run against one table of
 # cases (RSH-06-006) — see ``test/support/rm_declaration.py``.
@@ -129,13 +140,13 @@ _VENDOR_DEPLOYER = [CVDRole.VENDOR, CVDRole.DEPLOYER]
 # ---------------------------------------------------------------------------
 
 
-def _state_name(value: Any) -> str | None:
+def _state_name(value: object) -> str | None:
     if value is None:
         return None
     return getattr(value, "name", None) or str(value)
 
 
-def _dim_state(obj: Any, core_field: str, wire_field: str) -> str | None:
+def _dim_state(obj: object, core_field: str, wire_field: str) -> str | None:
     if isinstance(obj, dict):
         nested = obj.get(core_field)
         if isinstance(nested, dict):
@@ -147,26 +158,28 @@ def _dim_state(obj: Any, core_field: str, wire_field: str) -> str | None:
     return None
 
 
-def _rm_of(obj: Any) -> str | None:
+def _rm_of(obj: object) -> str | None:
     return _dim_state(obj, "rm", "rmState")
 
 
-def _vf_of(obj: Any) -> str | None:
+def _vf_of(obj: object) -> str | None:
     return _dim_state(obj, "vf", "vfState")
 
 
-def _case_status_of(obj: Any) -> Any:
+def _case_status_of(obj: object) -> object:
     if isinstance(obj, dict):
         return obj.get("case_status") or obj.get("caseStatus")
     return getattr(obj, "case_status", None)
 
 
-def _pxa_of(obj: Any) -> str | None:
+def _pxa_of(obj: object) -> str | None:
     cs = _case_status_of(obj)
     return None if cs is None else _dim_state(cs, "pxa", "pxaState")
 
 
-def _latest_status(dl: SqliteDataLayer, participant_id: str) -> Any:
+def _latest_status(
+    dl: SqliteDataLayer, participant_id: str
+) -> ParticipantStatus:
     participant = cast(CaseParticipant, dl.read(participant_id))
     assert participant is not None
     assert participant.participant_statuses
@@ -245,7 +258,9 @@ def _asserted_status(
     )
 
 
-def _with_d(status: as_ParticipantStatus, d_state: CS_d | None) -> Any:
+def _with_d(
+    status: as_ParticipantStatus, d_state: CS_d | None
+) -> as_ParticipantStatus:
     return status.model_copy(
         update={"d": None if d_state is None else DDimension(state=d_state)}
     )
@@ -255,10 +270,10 @@ def _run_tree(
     dl: SqliteDataLayer,
     asserted: as_ParticipantStatus,
     executing_actor_id: str,
-    make_payload: Any,
+    make_payload: MakePayload,
     anomaly: dict | None = None,
     omitted: tuple[str, ...] = (),
-) -> Any:
+) -> BTExecutionResult:
     """Run the full ``add_participant_status_tree`` for *asserted*.
 
     When *anomaly* is provided, the tree is wrapped in an
@@ -321,7 +336,11 @@ def _run_tree(
 
 
 def _refused(
-    current: Any, asserted: Any, roles: Any = (), *, history: Any = ()
+    current: ParticipantStatus,
+    asserted: ParticipantStatus,
+    roles: Iterable[CVDRole] = (),
+    *,
+    history: Iterable[ParticipantStatus] = (),
 ) -> list[str]:
     """Return the refused dimension names, in report order.
 
@@ -347,7 +366,7 @@ class TestAcceptedStatusIsRecordedAsSent:
     @pytest.mark.spec("RSH-09-001")
     @pytest.mark.spec("RSH-09-010")
     def test_the_participant_and_the_ledger_hold_the_received_status(
-        self, store_for, make_payload: Callable[..., Any]
+        self, store_for: StoreFor, make_payload: Callable[..., Any]
     ) -> None:
         dl = store_for(CASE_MANAGER_ID)
         current = _current_status(RM.ACCEPTED, CS_vf.Vf, CS_pxa.pxa)
@@ -382,7 +401,7 @@ class TestAcceptedStatusIsRecordedAsSent:
 
     @pytest.mark.spec("RSH-09-010")
     def test_an_omitted_dimension_is_recorded_as_omitted(
-        self, store_for, make_payload: Callable[..., Any]
+        self, store_for: StoreFor, make_payload: Callable[..., Any]
     ) -> None:
         """The receiver's own values are not filled into what the sender left
         out: the recorded status is the one sent (ADR-0075, CLP-07-013)."""
@@ -408,7 +427,7 @@ class TestAcceptedStatusIsRecordedAsSent:
     @pytest.mark.spec("RSH-09-010")
     @pytest.mark.spec("CLP-07-011")
     def test_an_omitted_tracking_id_list_is_recorded_as_received(
-        self, store_for, make_payload: Callable[..., Any]
+        self, store_for: StoreFor, make_payload: Callable[..., Any]
     ) -> None:
         """A received status with no ``trackingIds`` is stored and ledgered
         exactly as sent, so its sender's proof still verifies (SIG-04-002).
@@ -456,7 +475,7 @@ class TestAcceptedStatusIsRecordedAsSent:
     )
     def test_a_sent_tracking_id_list_is_recorded_as_sent(
         self,
-        store_for,
+        store_for: StoreFor,
         make_payload: Callable[..., Any],
         sent_ids: list[dict[str, str]],
     ) -> None:
@@ -470,7 +489,9 @@ class TestAcceptedStatusIsRecordedAsSent:
             tracking_ids=[{"value": "SEC-1234", "tracker": "PSIRT"}],
         )
         asserted = _asserted_status(RM.ACCEPTED, CS_vf.VF, None)
-        asserted.tracking_ids = list(sent_ids)
+        asserted.tracking_ids = [
+            ParticipantTrackingId.model_validate(i) for i in sent_ids
+        ]
         dl = store_for(CASE_MANAGER_ID)
         _seed_case(dl, current, asserted)
 
@@ -487,7 +508,7 @@ class TestAcceptedStatusIsRecordedAsSent:
 
     @pytest.mark.spec("RSH-09-001")
     def test_a_status_reaching_closed_records_its_vf_advance(
-        self, store_for, make_payload: Callable[..., Any]
+        self, store_for: StoreFor, make_payload: Callable[..., Any]
     ) -> None:
         """A vendor whose fix is ready as it closes has both recorded."""
         dl = store_for(CASE_MANAGER_ID)
@@ -528,7 +549,7 @@ class TestPxaReportFromAnyRole:
 
     @pytest.mark.spec("RSH-09-009")
     def test_an_observers_pxa_report_is_recorded(
-        self, store_for, make_payload: Callable[..., Any]
+        self, store_for: StoreFor, make_payload: Callable[..., Any]
     ) -> None:
         dl = store_for(CASE_MANAGER_ID)
         current = _current_status(RM.ACCEPTED, None, CS_pxa.pxa)
@@ -543,7 +564,7 @@ class TestPxaReportFromAnyRole:
 
     @pytest.mark.spec("RSH-09-009", "RSH-09-003")
     def test_the_same_observer_is_refused_a_fix_readiness_claim(
-        self, store_for, make_payload: Callable[..., Any]
+        self, store_for: StoreFor, make_payload: Callable[..., Any]
     ) -> None:
         """Control: the sender really is judged as an Observer."""
         dl = store_for(CASE_MANAGER_ID)
@@ -571,7 +592,7 @@ class TestRefusedStatusIsRefusedWhole:
 
     @pytest.mark.spec("RSH-09-002")
     def test_a_regressive_rm_refuses_the_forward_vf_and_pxa_with_it(
-        self, store_for, make_payload: Callable[..., Any]
+        self, store_for: StoreFor, make_payload: Callable[..., Any]
     ) -> None:
         """No part of the update is appended, committed or adopted.  The one
         entry is the CASE_MANAGER's own RSH-06-004 note on the regression
@@ -602,7 +623,7 @@ class TestRefusedStatusIsRefusedWhole:
 
     @pytest.mark.spec("RSH-09-011")
     def test_the_refusal_names_every_refused_dimension_and_why(
-        self, store_for, make_payload: Callable[..., Any]
+        self, store_for: StoreFor, make_payload: Callable[..., Any]
     ) -> None:
         dl = store_for(CASE_MANAGER_ID)
         current = _current_status(RM.ACCEPTED, CS_vf.VF, CS_pxa.Pxa)
@@ -623,7 +644,7 @@ class TestRefusedStatusIsRefusedWhole:
     @pytest.mark.spec("SL-03-003", "SL-03-004")
     def test_the_refusal_is_one_debug_fact_from_the_check(
         self,
-        store_for,
+        store_for: StoreFor,
         make_payload: Callable[..., Any],
         caplog: pytest.LogCaptureFixture,
     ) -> None:
@@ -651,7 +672,7 @@ class TestRefusedStatusIsRefusedWhole:
 
     @pytest.mark.spec("RSH-09-002", "CM-23-018")
     def test_a_closed_participants_later_update_is_refused(
-        self, store_for, make_payload: Callable[..., Any]
+        self, store_for: StoreFor, make_payload: Callable[..., Any]
     ) -> None:
         dl = store_for(CASE_MANAGER_ID)
         current = _current_status(RM.CLOSED, CS_vf.Vf, CS_pxa.pxa)
@@ -667,7 +688,7 @@ class TestRefusedStatusIsRefusedWhole:
 
     @pytest.mark.spec("RSH-09-004", "CSB-18-001")
     def test_an_impossible_status_is_never_committed(
-        self, store_for, make_payload: Callable[..., Any]
+        self, store_for: StoreFor, make_payload: Callable[..., Any]
     ) -> None:
         """#2906 end-to-end: a ready fix before the report is accepted never
         reaches the hash-chained ledger, so no replica is asked to apply a
@@ -695,7 +716,9 @@ class TestNothingToJudge:
     the append subtree reports a missing participant or status itself."""
 
     @staticmethod
-    def _node(fallback: Any = None) -> CheckParticipantStatusAcceptableNode:
+    def _node(
+        fallback: ParticipantStatus | None = None,
+    ) -> CheckParticipantStatusAcceptableNode:
         return CheckParticipantStatusAcceptableNode(
             participant_id=PARTICIPANT_ID,
             status_id=ASSERTED_STATUS_ID,
@@ -703,17 +726,17 @@ class TestNothingToJudge:
         )
 
     @staticmethod
-    def _tick(dl: SqliteDataLayer, node: Any) -> Status:
+    def _tick(dl: SqliteDataLayer, node: Behaviour) -> Status:
         bridge = BTBridge(datalayer=dl)
         return run_tree(bridge, tree=node, actor_id=CASE_MANAGER_ID).status
 
     @pytest.mark.spec("RSH-09-001")
-    def test_an_unknown_participant_passes(self, store_for) -> None:
+    def test_an_unknown_participant_passes(self, store_for: StoreFor) -> None:
         dl = store_for(CASE_MANAGER_ID)
         assert self._tick(dl, self._node()) == Status.SUCCESS
 
     @pytest.mark.spec("RSH-09-001")
-    def test_a_redelivered_status_passes(self, store_for) -> None:
+    def test_a_redelivered_status_passes(self, store_for: StoreFor) -> None:
         """Idempotent re-delivery: the status is already on the participant."""
         dl = store_for(CASE_MANAGER_ID)
         current = _current_status(RM.ACCEPTED, None, CS_pxa.pxa)
@@ -724,14 +747,16 @@ class TestNothingToJudge:
         assert self._tick(dl, node) == Status.SUCCESS
 
     @pytest.mark.spec("RSH-09-001")
-    def test_an_unresolvable_assertion_passes(self, store_for) -> None:
+    def test_an_unresolvable_assertion_passes(
+        self, store_for: StoreFor
+    ) -> None:
         dl = store_for(CASE_MANAGER_ID)
         _seed_case(dl, _current_status(RM.ACCEPTED, None, CS_pxa.pxa), None)
         assert self._tick(dl, self._node()) == Status.SUCCESS
 
     @pytest.mark.spec("RSH-09-003")
     def test_the_inline_status_is_judged_when_not_stored(
-        self, store_for
+        self, store_for: StoreFor
     ) -> None:
         """The fallback object is what the activity carried inline."""
         dl = store_for(CASE_MANAGER_ID)
@@ -1010,8 +1035,8 @@ class TestCrossMachineEntailments:
         real = composite_state_invariants.composite_state_violations
         asked: dict[str, list[tuple[Any, ...]]] = {"emit": [], "receive": []}
 
-        def spy(path: str) -> Any:
-            def _spy(*args: Any) -> Any:
+        def spy(path: str) -> Callable[..., list[EntailmentViolation]]:
+            def _spy(*args: Any) -> list[EntailmentViolation]:
                 asked[path].append(args)
                 return real(*args)
 
@@ -1052,7 +1077,7 @@ class TestRMGapAnomalyFlag:
 
     @pytest.mark.spec("RSH-06-001")
     def test_nonadjacent_forward_jump_sets_gap_anomaly(
-        self, store_for, make_payload: Callable[..., Any]
+        self, store_for: StoreFor, make_payload: Callable[..., Any]
     ) -> None:
         """RECEIVED → ACCEPTED (non-adjacent) sets BB_RM_ANOMALY='gap' (RSH-06-001)."""
         dl = store_for(CASE_MANAGER_ID)
@@ -1075,7 +1100,7 @@ class TestRMGapAnomalyFlag:
         assert anomaly["to_rm"] == RM.ACCEPTED
 
     def test_adjacent_forward_transition_no_anomaly(
-        self, store_for, make_payload: Callable[..., Any]
+        self, store_for: StoreFor, make_payload: Callable[..., Any]
     ) -> None:
         """RECEIVED → VALID (adjacent) sets no BB_RM_ANOMALY (happy path)."""
         dl = store_for(CASE_MANAGER_ID)
@@ -1093,7 +1118,7 @@ class TestRMGapAnomalyFlag:
 
     @pytest.mark.spec("RSH-06-002")
     def test_backward_regression_refused_sets_regression_anomaly(
-        self, store_for, make_payload: Callable[..., Any]
+        self, store_for: StoreFor, make_payload: Callable[..., Any]
     ) -> None:
         """ACCEPTED → RECEIVED (backward) sets BB_RM_ANOMALY='regression' (RSH-06-002)."""
         dl = store_for(CASE_MANAGER_ID)
@@ -1130,7 +1155,7 @@ class TestSharedRMAcceptanceRule:
     def test_status_path_applies_the_shared_rule(
         self,
         case: RMDeclarationCase,
-        store_for,
+        store_for: StoreFor,
         make_payload: Callable[..., Any],
         caplog: pytest.LogCaptureFixture,
     ) -> None:
@@ -1203,7 +1228,7 @@ class TestLedgerApplyCopiesTheStatus:
 
     @staticmethod
     def _apply(
-        dl: Any,
+        dl: SqliteDataLayer,
         actor_id: str = ACTOR_ID,
         entry: CaseLedgerEntry | None = None,
     ) -> Status:
@@ -1225,7 +1250,7 @@ class TestLedgerApplyCopiesTheStatus:
 
     @pytest.mark.spec("CM-23-016")
     def test_the_replicas_own_rm_is_never_carried_over_the_entrys(
-        self, store_for
+        self, store_for: StoreFor
     ) -> None:
         """Replica at ACCEPTED + VF; the entry records VALID + Vf.
 
@@ -1248,7 +1273,7 @@ class TestLedgerApplyCopiesTheStatus:
     @pytest.mark.spec("CM-23-016")
     @pytest.mark.spec("CM-23-044")
     def test_two_fresh_replicas_write_identical_records(
-        self, store_for
+        self, store_for: StoreFor
     ) -> None:
         """One entry applied to two replicas: the same record, ids and times.
 
@@ -1273,7 +1298,7 @@ class TestLedgerApplyCopiesTheStatus:
 
     @pytest.mark.spec("CM-35-006")
     def test_an_admitted_statuss_tracking_ids_reach_another_replica(
-        self, store_for, make_payload: Callable[..., Any]
+        self, store_for: StoreFor, make_payload: Callable[..., Any]
     ) -> None:
         """The CASE_MANAGER admits a status with tracking IDs; the entry it
         commits carries them, and another participant's replica stores them."""
@@ -1303,7 +1328,7 @@ class TestLedgerApplyCopiesTheStatus:
 
     @pytest.mark.spec("CM-23-044")
     def test_a_replica_fills_no_tracking_ids_the_entry_omits(
-        self, store_for
+        self, store_for: StoreFor
     ) -> None:
         """A replica copies the status an entry carries and derives nothing,
         so an entry without the key records an empty set, not the replica's
@@ -1327,7 +1352,7 @@ class TestLedgerApplyCopiesTheStatus:
 
     @pytest.mark.spec("CM-23-016")
     def test_a_status_already_stored_locally_is_appended_as_carried(
-        self, store_for
+        self, store_for: StoreFor
     ) -> None:
         """A status object stored but not yet on the participant is attached.
 

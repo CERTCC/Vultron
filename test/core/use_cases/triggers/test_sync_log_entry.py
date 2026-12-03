@@ -277,6 +277,7 @@ def test_single_container_commit_lands_in_the_case_managers_store(
         # the same case (same id, same genesis hash); only the latter mints.
         cm_dl.create(case)
         for pid in case.case_participants:
+            assert isinstance(pid, str)
             participant = dl.read(pid)
             assert participant is not None
             cm_dl.create(participant)

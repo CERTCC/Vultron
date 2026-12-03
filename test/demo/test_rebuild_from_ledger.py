@@ -27,6 +27,7 @@ rebuilt by that package's conftest.
 """
 
 import logging
+from collections.abc import Iterable
 from types import SimpleNamespace
 from typing import Any, Never
 
@@ -36,6 +37,8 @@ import test.demo._helpers as helpers
 from test.support.case_owner import CASE_OWNER_ID
 from test.support.objects import make
 from vultron.core.models.case import VulnerabilityCase
+from vultron.core.models.case_ledger_entry import CaseLedgerEntry
+from vultron.core.ports.datalayer import DataLayer
 
 
 @pytest.mark.spec("SE-02-001")
@@ -107,7 +110,9 @@ def test_each_entry_is_labelled_against_its_case_managers_store(
     )
     used: list[tuple[object, object]] = []
 
-    def _record(entries, dl) -> list[Any]:
+    def _record(
+        entries: Iterable[CaseLedgerEntry], dl: DataLayer | None = None
+    ) -> list[str]:
         used.extend((entry, dl) for entry in entries)
         return []
 
@@ -170,7 +175,7 @@ class _Store:
     def __init__(self, *objects: Any) -> None:
         self._objects = list(objects)
 
-    def list_objects(self, _type) -> list[Any]:
+    def list_objects(self, _type: str) -> list[Any]:
         return self._objects
 
 

@@ -62,7 +62,7 @@ from vultron.core.behaviors.inbox import (
 )
 from vultron.core.dispatcher import DirectActivityDispatcher
 from vultron.core.models._helpers import now_utc
-from vultron.core.models.events.base import MessageSemantics
+from vultron.core.models.events.base import MessageSemantics, VultronEvent
 from vultron.core.models.received_activity_record import (
     ReceivedActivityRecord,
     ReceivedStage,
@@ -131,15 +131,13 @@ class _ReadsTheBodyThenAnswers:
     verdict: HandlerResult = HandlerResult.applied()
     bodies_read: list[dict[str, Any]] = []
 
-    def __init__(self, dl: Any, request: Any) -> None:
+    def __init__(self, dl: CasePersistence, request: VultronEvent) -> None:
         self._dl = dl
         self._request = request
 
     def execute(self) -> HandlerResult:
         type(self).bodies_read.append(
-            held_received_body(
-                cast(CasePersistence, self._dl), self._request.activity_id
-            )
+            held_received_body(self._dl, self._request.activity_id)
         )
         return type(self).verdict
 
@@ -152,12 +150,12 @@ class _DefersAndHolds:
     record is in holding *and* owes a replay when the outcome stage runs.
     """
 
-    def __init__(self, dl: Any, request: Any) -> None:
+    def __init__(self, dl: CasePersistence, request: VultronEvent) -> None:
         self._dl = dl
         self._request = request
 
     def execute(self) -> HandlerResult:
-        persistence = cast(CasePersistence, self._dl)
+        persistence = self._dl
         record = held_received_record(persistence, self._request.activity_id)
         assert record is not None
         assert record.received_body is not None
@@ -216,7 +214,7 @@ class _SpyOutcomePort(FastAPIReceivedOutcomePort):
 class _RefusesUnread:
     """A handler that refuses without reading anything, as a door does."""
 
-    def __init__(self, dl: Any, request: Any) -> None:
+    def __init__(self, dl: CasePersistence, request: VultronEvent) -> None:
         pass
 
     def execute(self) -> HandlerResult:
@@ -226,7 +224,7 @@ class _RefusesUnread:
 class _AppliesUnread:
     """A handler that applies without running intake: no tree at all."""
 
-    def __init__(self, dl: Any, request: Any) -> None:
+    def __init__(self, dl: CasePersistence, request: VultronEvent) -> None:
         pass
 
     def execute(self) -> HandlerResult:
@@ -236,7 +234,7 @@ class _AppliesUnread:
 class _Raises:
     """A handler whose dispatch raises: an internal error, not a verdict."""
 
-    def __init__(self, dl: Any, request: Any) -> None:
+    def __init__(self, dl: CasePersistence, request: VultronEvent) -> None:
         pass
 
     def execute(self) -> HandlerResult:

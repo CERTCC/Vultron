@@ -65,7 +65,12 @@ class _StubQueuePort:
         return False
 
     def queue(
-        self, activity_id: str, case_id: str, case_actor_id=None, *, at
+        self,
+        activity_id: str,
+        case_id: str,
+        case_actor_id: str | None = None,
+        *,
+        at: datetime,
     ) -> None:
         self.queued.append((activity_id, case_id, case_actor_id))
 

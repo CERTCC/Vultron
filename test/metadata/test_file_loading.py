@@ -14,7 +14,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from pathlib import Path
-from typing import Any, Never
+from typing import Any
 
 import pytest
 import yaml
@@ -28,6 +28,7 @@ from vultron.metadata.file_loading import (
     FailureCollector,
     MetadataLoadError,
     MetadataLoadErrors,
+    YamlLoader,
     display_path,
     load_frontmatter,
     load_yaml,
@@ -100,7 +101,7 @@ class TestDefaultLoader:
         used = []
         real_load = yaml.load
 
-        def spy(source, Loader):
+        def spy(source: str, Loader: YamlLoader) -> object:
             used.append(Loader)
             return real_load(source, Loader=Loader)
 
@@ -466,7 +467,7 @@ class TestDisplayPath:
 @pytest.mark.spec("SR-03-011")
 @pytest.mark.spec("SR-03-009")
 class TestFailureCollector:
-    def test_collects_every_failure_as_structured_data(self) -> Never:
+    def test_collects_every_failure_as_structured_data(self) -> None:
         collector = FailureCollector()
         for name in ("a.md", "b.md"):
             with collector.attempt():
@@ -483,7 +484,7 @@ class TestFailureCollector:
     def test_no_failures_raises_nothing(self) -> None:
         FailureCollector().raise_if_any()
 
-    def test_other_exceptions_are_not_absorbed(self) -> Never:
+    def test_other_exceptions_are_not_absorbed(self) -> None:
         """Only attributed failures are collected; a bug still surfaces."""
         collector = FailureCollector()
         with pytest.raises(KeyError):

@@ -74,7 +74,7 @@ class TestTheOwnerHandsTheCaseOver:
         self,
         state: StoryState,
         *,
-        order=None,
+        order: list[str] | None = None,
         restated: MagicMock | None = None,
         **overrides: Any,
     ) -> dict[str, Any]:
@@ -367,7 +367,11 @@ class TestTheNewOwnerInvites:
     """Only the Case Owner may invite, and the CaseActor emits the Invite."""
 
     def _invite(
-        self, state: StoryState, *, order=None, **overrides: Any
+        self,
+        state: StoryState,
+        *,
+        order: list[str] | None = None,
+        **overrides: Any,
     ) -> dict[str, Any]:
         """Run the continuation with every collaborator stubbed out."""
         order = [] if order is None else order

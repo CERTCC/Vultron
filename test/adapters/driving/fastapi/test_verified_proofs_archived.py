@@ -59,6 +59,7 @@ from vultron.core.models.received_activity_record import (
     ReceivedStage,
 )
 from vultron.core.models.verified_proof import VerifiedProof
+from vultron.core.ports.datalayer import DataLayer
 from vultron.core.services.received_holding import (
     hold_for_replay,
     hold_unjudged_for_replay,
@@ -70,6 +71,7 @@ from vultron.core.services.received_outcome import (
 from vultron.errors import VultronWiringError
 from vultron.semantic_registry import extract_event
 from vultron.wire.as2 import signing
+from vultron.wire.as2.vocab.base.objects.activities.base import as_Activity
 from vultron.wire.as2.vocab.base.objects.object_types import as_Note
 
 CASE_ID = "https://example.org/cases/verified-proofs-archived"
@@ -112,7 +114,7 @@ def _owner_note(net: LedgerNetwork, note_id: str) -> dict[str, Any]:
     return cast(dict[str, Any], json.loads(body))
 
 
-def _record(dl: Any, activity_id: str) -> ReceivedActivityRecord | None:
+def _record(dl: DataLayer, activity_id: str) -> ReceivedActivityRecord | None:
     stored = dl.read(ReceivedActivityRecord.build_id(activity_id))
     return stored if isinstance(stored, ReceivedActivityRecord) else None
 
@@ -177,7 +179,7 @@ def test_a_reused_id_from_another_sender_leaves_the_first_senders_key(
 
 def _parsed(
     net: LedgerNetwork, note_id: str, proofs: tuple[VerifiedProof, ...]
-) -> Any:
+) -> as_Activity:
     """The owner's note as the inbox parses it, carrying *proofs*."""
     body = _owner_note(net, note_id)
     verified = VerifiedProofs()

@@ -21,7 +21,7 @@ from typing import Any
 
 import pytest
 
-from test.ci._fake_gh import install_fake_gh
+from test.ci._fake_gh import FakeGh, install_fake_gh
 from test.ci._scratch_git import (
     BOT_EMAIL,
     BOT_NAME,
@@ -77,13 +77,13 @@ BLOCKING = [
 ]
 
 
-def _ctx(trigger: Any, source_tag: str = "") -> Any:
+def _ctx(trigger: object, source_tag: str = "") -> object:
     return _gate.RunContext(
         trigger=trigger, sha="abc123", actor="octocat", source_tag=source_tag
     )
 
 
-def _bot_tag(name: str = f"publish-{DAY}.1") -> Any:
+def _bot_tag(name: str = f"publish-{DAY}.1") -> object:
     return _gate.Tag(name, True, BOT_NAME, BOT_EMAIL)
 
 
@@ -115,7 +115,8 @@ class _Calls:
         self.waits += 1
         return self.pending
 
-    def decide(self, ctx: Any) -> Any:
+    # The script is loaded at run time, so its Decision has no static type.
+    def decide(self, ctx: object) -> Any:  # noqa: ANN401 - see comment above
         return _gate.decide(
             ctx,
             tags_on_commit=self.tags_on_commit,
@@ -665,7 +666,7 @@ def test_a_rolled_back_commit_is_not_republished(repo: Path) -> None:
     ],
 )
 def test_tag_message_records_trigger_and_actor(
-    trigger: Any, source_tag: str, first_line: str
+    trigger: object, source_tag: str, first_line: str
 ) -> None:
     message = _gate.tag_message(_ctx(trigger, source_tag), RUN_URL)
     assert message.splitlines()[0] == first_line
@@ -1041,7 +1042,7 @@ def test_gate_command_publishes_main_after_a_published_release(
     _no_github(monkeypatch)
     looked_up: list[tuple[str, str]] = []
 
-    def release_state(repo: str, name: str, *, retry: bool = False) -> Any:
+    def release_state(repo: str, name: str, *, retry: bool = False) -> object:
         looked_up.append((repo, name))
         return _gate.ReleaseState(False, ())
 
@@ -1083,7 +1084,7 @@ def test_gate_command_fails_when_the_release_lookup_fails(
     """A lookup that still fails after retry.sh's retries fails the gate."""
     _no_github(monkeypatch)
 
-    def release_state(repo: str, name: str, *, retry: bool = False) -> Any:
+    def release_state(repo: str, name: str, *, retry: bool = False) -> object:
         assert retry, "the gate's release lookup retries"
         raise subprocess.CalledProcessError(1, ["gh"], stderr="HTTP 502")
 
@@ -1144,8 +1145,8 @@ def test_tag_command_writes_the_tag(
 @pytest.fixture
 def fake_gh_env(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> Callable[..., Any]:
-    def install(**kwargs: Any) -> Any:
+) -> Callable[..., FakeGh]:
+    def install(**kwargs: Any) -> FakeGh:
         gh = install_fake_gh(tmp_path, **kwargs)
         for key, value in gh.env.items():
             monkeypatch.setenv(key, value)
@@ -1155,7 +1156,7 @@ def fake_gh_env(
 
 
 def test_list_failure_issues_reads_the_list_endpoint(
-    fake_gh_env: Callable[..., Any],
+    fake_gh_env: Callable[..., FakeGh],
 ) -> None:
     """The list endpoint, never search (#5105), through the script's own jq."""
     page = [
@@ -1189,7 +1190,9 @@ def test_list_failure_issues_reads_the_list_endpoint(
 
 
 @pytest.mark.spec("DOCBW-06-008")
-def test_an_api_error_fails_the_gate(fake_gh_env: Callable[..., Any]) -> None:
+def test_an_api_error_fails_the_gate(
+    fake_gh_env: Callable[..., FakeGh],
+) -> None:
     """An unreadable issue list never reads as "no issue open"."""
     fake_gh_env(api_fails=True)
     with pytest.raises(subprocess.CalledProcessError):

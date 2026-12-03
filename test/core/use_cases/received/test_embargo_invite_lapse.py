@@ -24,10 +24,6 @@ import pytest
 from _pytest.monkeypatch import MonkeyPatch
 from py_trees.common import Status
 
-from test.core.behaviors.case.test_receive_activity_tree import (
-    _Crashing,
-    _Refused,
-)
 from test.core.use_cases.received.conftest import (
     seed_case_manager_participant,
     seed_store_owner_as_case_manager,
@@ -50,6 +46,7 @@ from test.support.ledger import (
 from test.support.misrouted_invite import readdressed
 from test.support.objects import authored_at, make
 from test.support.owner_decision import SEEDED_PROPOSAL_ID
+from test.support.received import MakePayload
 from test.support.refusal_notice import (
     assert_refusal_notice,
     refusal_notice_id,
@@ -68,7 +65,7 @@ from vultron.adapters.driven.trigger_activity_adapter import (
 )
 from vultron.adapters.driven.wire_render.as2 import As2WireRenderAdapter
 from vultron.adapters.outbox_sealed_body import read_sealed_body_dict
-from vultron.core.behaviors.bridge import BTBridge
+from vultron.core.behaviors.bridge import BTBridge, BTExecutionResult
 from vultron.core.behaviors.embargo.expiry_tree import (
     create_commit_and_record_expiry_tree,
 )
@@ -78,11 +75,16 @@ from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_ledger_entry import CaseLedgerEntry
 from vultron.core.models.case_participant import CaseParticipant
 from vultron.core.models.embargo_apply import ConsentRowChange
+from vultron.core.models.embargo_apply.apply import EmbargoCaseFile
 from vultron.core.models.embargo_consent import EmbargoConsent
 from vultron.core.models.embargo_consent_semantic_types import (
     UPDATE_EMBARGO_CONSENT_SEMANTIC_TYPE,
 )
 from vultron.core.models.embargo_event import EmbargoEvent
+from vultron.core.models.events.embargo import (
+    AcceptInviteToEmbargoOnCaseReceivedEvent,
+    InviteToEmbargoOnCaseReceivedEvent,
+)
 from vultron.core.models.use_case_result import HandlerDisposition
 from vultron.core.services.embargo_lifecycle import EmbargoLifecycle
 from vultron.core.states.em import EM
@@ -195,7 +197,9 @@ def _make_dl(actor_id: str = _COORD) -> SqliteDataLayer:
     return SqliteDataLayer("sqlite:///:memory:", actor_id=actor_id)
 
 
-def _run_as_manager(dl: SqliteDataLayer, tree: Any) -> Any:
+def _run_as_manager(
+    dl: SqliteDataLayer, tree: py_trees.behaviour.Behaviour
+) -> BTExecutionResult:
     """Run *tree* as the CASE_MANAGER with the ports production wires."""
     return run_tree(
         BTBridge(
@@ -466,7 +470,7 @@ _RECEIPT_CASE = "https://example.org/cases/store1"
 
 
 def _receive_invite_at_invitee(
-    make_payload: Any, published: datetime, at: datetime | None = None
+    make_payload: MakePayload, published: datetime, at: datetime | None = None
 ) -> SqliteDataLayer:
     """Deliver a relayed Invite with an RSVP deadline to the invitee's store.
 
@@ -1740,7 +1744,7 @@ class TestInviteeIdProperty:
         to: list[str] | None,
         *,
         built_to: list[str] | None = None,
-    ):
+    ) -> InviteToEmbargoOnCaseReceivedEvent:
         """The received Invite delivered to *to*.
 
         It is built addressed to *built_to* (default: *to*), so its
@@ -1895,7 +1899,7 @@ def _make_accept_event(
     accepting_actor_id: str,
     make_payload: Callable[..., Any],
     at: SqliteDataLayer | None = None,
-):
+) -> AcceptInviteToEmbargoOnCaseReceivedEvent:
     accept = em_accept_embargo_activity(
         proposal=proposal,
         context=case.id_,
@@ -2321,7 +2325,7 @@ class TestLateAcceptHandling:
         make_payload: Callable[..., Any],
         monkeypatch: MonkeyPatch,
         case_slug: str,
-        commit_node: _Refused | _Crashing,
+        commit_node: py_trees.behaviour.Behaviour,
     ) -> tuple[
         SqliteDataLayer,
         str,
@@ -2373,7 +2377,7 @@ class TestLateAcceptHandling:
         judged: list[str] = []
         original = EmbargoAvailabilityIsNode.update
 
-        def _spy(self) -> Status:
+        def _spy(self: EmbargoAvailabilityIsNode) -> Status:
             judged.append(self._case_id)
             return original(self)
 
@@ -2506,7 +2510,13 @@ class TestLateAcceptHandling:
         applied: list[PEC_Trigger] = []
         original = _CoreParticipant.apply_pec_transition
 
-        def _spy(self, embargo_id, trigger, *args: Any, **kwargs: Any) -> None:
+        def _spy(
+            self: _CoreParticipant,
+            embargo_id: str,
+            trigger: PEC_Trigger,
+            *args: Any,
+            **kwargs: Any,
+        ) -> None:
             applied.append(trigger)
             return original(self, embargo_id, trigger, *args, **kwargs)
 
@@ -2516,7 +2526,10 @@ class TestLateAcceptHandling:
         original_move = expiry_commit.consent_row_move
 
         def _move_spy(
-            case_file, actor_id, embargo_id, trigger
+            case_file: EmbargoCaseFile,
+            actor_id: str,
+            embargo_id: str,
+            trigger: PEC_Trigger,
         ) -> ConsentRowChange | None:
             applied.append(trigger)
             return original_move(case_file, actor_id, embargo_id, trigger)

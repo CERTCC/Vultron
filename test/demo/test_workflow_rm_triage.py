@@ -37,6 +37,7 @@ import pytest
 
 from vultron.core.states.rm import RM
 from vultron.demo.helpers.workflow import case_lookup, triage
+from vultron.demo.utils import DataLayerClient
 
 
 @pytest.fixture
@@ -64,7 +65,12 @@ def test_engage_gated_on_receivers_own_rm_valid(
         return {}
 
     def _wait_rm(
-        *, client, case_id, actor_id, expected_states, **_kwargs: object
+        *,
+        client: DataLayerClient,
+        case_id: str,
+        actor_id: str,
+        expected_states: set[object],
+        **_kwargs: object,
     ) -> None:
         # Record each RM-state wait with the state set it gated on.
         if RM.ACCEPTED in expected_states and RM.VALID not in expected_states:
@@ -119,7 +125,7 @@ def test_validate_gated_on_local_case_replica(
     receiver, receiver_client, offer, case = actors
     call_order: list[str] = []
 
-    def _find_case(client, offer_id) -> MagicMock:
+    def _find_case(client: DataLayerClient, offer_id: str) -> MagicMock:
         call_order.append("find_case")
         assert client is receiver_client
         return case
@@ -194,7 +200,7 @@ def test_engage_not_called_when_rm_valid_never_commits(
     receiver, receiver_client, offer, case = actors
     engage_called = MagicMock()
 
-    def _wait_rm(*, expected_states, **_kwargs: object) -> None:
+    def _wait_rm(*, expected_states: set[object], **_kwargs: object) -> None:
         # Simulate the async RM.VALID commit never landing: the VALID gate
         # times out.  engage-case must not be reached.
         if RM.VALID in expected_states:
@@ -287,7 +293,12 @@ def test_invite_path_engage_gated_on_own_rm_valid(
     call_order: list[str] = []
 
     def _wait_rm(
-        *, client, case_id, actor_id, expected_states, **_kwargs: object
+        *,
+        client: DataLayerClient,
+        case_id: str,
+        actor_id: str,
+        expected_states: set[object],
+        **_kwargs: object,
     ) -> None:
         if client is auth_client:
             call_order.append("wait_caseactor_valid")
@@ -366,7 +377,12 @@ def test_invite_path_caseactor_checks_read_the_case_actors_own_store(
     case_actor_id = "http://coordinator:7999/api/v2/actors/case-actor"
     scopes: list[str | None] = []
 
-    def _wait_rm(*, client, dl_actor_id=None, **_kwargs: object) -> None:
+    def _wait_rm(
+        *,
+        client: DataLayerClient,
+        dl_actor_id: str | None = None,
+        **_kwargs: object,
+    ) -> None:
         if client is auth_client:
             scopes.append(dl_actor_id)
 
@@ -421,7 +437,12 @@ def test_invite_path_engage_not_called_when_own_rm_valid_never_commits(
     ) = invite_actors
     engage_called = MagicMock()
 
-    def _wait_rm(*, client, expected_states, **_kwargs: object) -> None:
+    def _wait_rm(
+        *,
+        client: DataLayerClient,
+        expected_states: set[object],
+        **_kwargs: object,
+    ) -> None:
         # Simulate own-container RM.VALID never landing on the invited client.
         if client is invited_client and RM.VALID in expected_states:
             raise AssertionError("timed out waiting for own RM.VALID")

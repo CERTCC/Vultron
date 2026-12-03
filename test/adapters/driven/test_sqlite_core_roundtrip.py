@@ -81,7 +81,7 @@ def _make_instance(
     core_cls: type[
         CoreObject | CaseParticipant | VulnerabilityCase | VulnerabilityReport
     ],
-):
+) -> CoreObject | CaseParticipant | VulnerabilityCase | VulnerabilityReport:
     """Build a minimal valid instance for any supported core domain type."""
     if core_cls in (CaseStatus, ParticipantStatus):
         return make(core_cls, context=_CASE_CONTEXT)
@@ -477,7 +477,9 @@ def test_core_entity_type_string_matches_class_name(
 # ---------------------------------------------------------------------------
 
 
-def _insert_raw_row(dl: SqliteDataLayer, id_: str, type_: str, data) -> None:
+def _insert_raw_row(
+    dl: SqliteDataLayer, id_: str, type_: str, data: dict[str, Any]
+) -> None:
     """Insert *data* verbatim, bypassing object_to_record normalisation.
 
     Mirrors the ``crud.create`` + ``StorableRecord`` write path, which stores
@@ -491,7 +493,7 @@ def _insert_raw_row(dl: SqliteDataLayer, id_: str, type_: str, data) -> None:
         session.commit()
 
 
-def _mixed_spelling_case_row(case_id: str):
+def _mixed_spelling_case_row(case_id: str) -> dict[str, Any]:
     """A stored case row whose nested participant uses wire (camelCase) keys.
 
     Snake_case at the case level — so ``case_participants`` is populated — but

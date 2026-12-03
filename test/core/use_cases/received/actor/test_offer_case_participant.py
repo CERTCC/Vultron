@@ -89,8 +89,10 @@ from vultron.wire.as2.factories import (
     rm_accept_invite_to_case_activity,
 )
 from vultron.wire.as2.vocab.base.objects.activities.transitive import (
+    as_Accept,
     as_Invite,
     as_Offer,
+    as_Reject,
 )
 from vultron.wire.as2.vocab.base.objects.actors import as_Actor, as_Service
 from vultron.wire.as2.vocab.objects.vulnerability_case import (
@@ -231,7 +233,7 @@ _NEVER_RECORDED_OFFER_ID = "https://example.org/activities/never-recorded"
 
 
 def _assert_refused_in_tree_as_unrecorded(
-    dl: SqliteDataLayer, result: Any, answer_id: str
+    dl: SqliteDataLayer, result: HandlerResult, answer_id: str
 ) -> None:
     """The answer was refused by the tree's guard, archived and acted on nothing.
 
@@ -920,7 +922,7 @@ class TestAcceptRefusesAnInviteeThatCannotBeInvited:
     (CM-11-015, CM-16-006).
     """
 
-    def _accept(self, dl: SqliteDataLayer) -> Any:
+    def _accept(self, dl: SqliteDataLayer) -> HandlerResult:
         helper = TestAcceptOfferCaseParticipantReceivedUseCase()
         event = helper._event_with_stored_offer(dl)
         return run_in_act(
@@ -1228,7 +1230,7 @@ class TestRejectOfferCaseParticipantReceivedUseCase:
 # ---------------------------------------------------------------------------
 
 
-def _answer_to_an_unrecorded_offer(verb: str) -> Any:
+def _answer_to_an_unrecorded_offer(verb: str) -> as_Accept | as_Reject:
     """An Accept or Reject of an Offer the CASE_MANAGER never recorded."""
     build = (
         accept_case_participant_offer_activity
@@ -2153,7 +2155,8 @@ class TestActorSuggestionFlowRecordsEachMessageAfterItIsSent:
             | RejectOfferCaseParticipantReceivedUseCase
         ],
         dl: SqliteDataLayer,
-        event,
+        # The event's type follows use_case_class, a union of use cases.
+        event: Any,  # noqa: ANN401 - no one type fits every use case here
     ) -> None:
         result = run_in_act(
             use_case_class(
@@ -2279,7 +2282,8 @@ class TestActorSuggestionAnswersAreSentOnceOnRetry:
             | RejectOfferCaseParticipantReceivedUseCase
         ],
         dl: SqliteDataLayer,
-        event,
+        # The event's type follows use_case_class, a union of use cases.
+        event: Any,  # noqa: ANN401 - no one type fits every use case here
     ) -> HandlerResult:
         return run_in_act(
             use_case_class(
@@ -2318,7 +2322,8 @@ class TestActorSuggestionAnswersAreSentOnceOnRetry:
             | RejectOfferCaseParticipantReceivedUseCase
         ],
         dl: SqliteDataLayer,
-        event,
+        # The event's type follows use_case_class, a union of use cases.
+        event: Any,  # noqa: ANN401 - no one type fits every use case here
         semantic_type: str,
     ) -> str:
         from test.support.ledger import fail_commits

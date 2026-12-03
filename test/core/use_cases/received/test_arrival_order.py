@@ -38,6 +38,7 @@ from test.support.future_dates import days_from_now
 from test.support.ledger import ledger_entries
 from test.support.ledger_rebuild import case_file_differences
 from test.support.objects import authored_at, make
+from test.support.received import MakePayload
 from test.support.relayed_invite import (
     COORD,
     INVITEE,
@@ -83,6 +84,7 @@ from vultron.wire.as2.factories import (
     withdraw_from_embargo_activity,
 )
 from vultron.wire.as2.vocab.base.objects.activities.base import as_Activity
+from vultron.wire.as2.vocab.base.objects.activities.transitive import as_Invite
 from vultron.wire.as2.vocab.base.objects.object_types import as_Note
 from vultron.wire.as2.vocab.objects.embargo_event import as_EmbargoEvent
 
@@ -287,7 +289,9 @@ def test_owner_answer_to_first_proposal_does_not_depend_on_its_entry(
     assert answers[True] == answers[False]
 
 
-def _apply_decision(dl: Any, case_id: str, embargo_id: str) -> None:
+def _apply_decision(
+    dl: SqliteDataLayer, case_id: str, embargo_id: str
+) -> None:
     """Apply the PROPOSE and ACTIVATE entries for *embargo_id* to a replica."""
     stored = dl.read_case(case_id)
     assert stored is not None
@@ -332,7 +336,7 @@ def test_late_relayed_invite_leaves_the_same_proposal_index(
 
 
 def _deliver(
-    dl: SqliteDataLayer, invite: Any, make_payload: Any
+    dl: SqliteDataLayer, invite: as_Invite, make_payload: MakePayload
 ) -> HandlerResult:
     """Deliver one relayed *invite* to ``INVITEE``, as often as called."""
     return run_in_act(

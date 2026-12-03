@@ -32,7 +32,7 @@ A repeated ``Leave`` from a sender the case already records as closed is
 
 import logging
 from datetime import datetime, timedelta
-from typing import Any, cast
+from typing import Any, Never, cast
 
 import pytest
 
@@ -103,6 +103,7 @@ from vultron.wire.as2.factories import (
     rm_close_case_activity,
     rm_invite_to_case_activity,
 )
+from vultron.wire.as2.vocab.base.objects.activities.base import as_Activity
 from vultron.wire.as2.vocab.base.objects.actors import as_Actor, as_Service
 from vultron.wire.as2.vocab.objects.case_participant import (
     as_CaseParticipant,
@@ -210,7 +211,8 @@ class _World:
             "wire_render_port": As2WireRenderAdapter(),
         }
 
-    def _event(self, activity: Any) -> Any:
+    # One helper for several event types, so ``Any``, as MakePayload is.
+    def _event(self, activity: as_Activity) -> Any:  # noqa: ANN401 - as above
         return received_event(activity).model_copy(
             update={"receiving_actor_id": self.receiver_id}
         )
@@ -697,7 +699,7 @@ def test_an_internal_error_asking_for_the_case_owner_is_raised(
         HandlerDisposition.APPLIED
     )
 
-    def _crash(self: ActorHoldsRoleInCaseNode) -> Any:
+    def _crash(self: ActorHoldsRoleInCaseNode) -> Never:
         raise RuntimeError("owner lookup crashed")
 
     monkeypatch.setattr(ActorHoldsRoleInCaseNode, "update", _crash)

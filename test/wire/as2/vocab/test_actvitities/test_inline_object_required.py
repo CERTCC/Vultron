@@ -34,7 +34,6 @@ from vultron.wire.as2.vocab.activities.actor import (
     _RecommendActorActivity,
     _RejectActorRecommendationActivity,
 )
-from vultron.wire.as2.vocab.activities.base import RepliesToObject
 from vultron.wire.as2.vocab.activities.case.content import (
     _AddNoteToCaseActivity,
     _AddReportToCaseActivity,
@@ -250,7 +249,7 @@ class TestBareStringObjectRejected(unittest.TestCase):
     """Bare string IDs must be rejected at construction time (INLINE-OBJ-B)."""
 
     def _assert_string_rejected(
-        self, cls, fake_id="urn:uuid:fake-id-1234"
+        self, cls: type[BaseModel], fake_id: str = "urn:uuid:fake-id-1234"
     ) -> None:
         with pytest.raises(ValidationError):
             make(cls, actor=_ACTOR.id_, object_=fake_id)
@@ -424,11 +423,15 @@ class TestNoneObjectRejected(unittest.TestCase):
     for semantic dispatch (MV-09-003).
     """
 
-    def _assert_none_rejected(self, cls, **kwargs: Any) -> None:
+    def _assert_none_rejected(
+        self, cls: type[BaseModel], **kwargs: Any
+    ) -> None:
         with pytest.raises(ValidationError):
             make(cls, actor=_ACTOR.id_, object_=None, **kwargs)
 
-    def _assert_missing_rejected(self, cls, **kwargs: Any) -> None:
+    def _assert_missing_rejected(
+        self, cls: type[BaseModel], **kwargs: Any
+    ) -> None:
         with pytest.raises(ValidationError):
             make(cls, actor=_ACTOR.id_, **kwargs)
 
@@ -699,11 +702,15 @@ class TestNoneObjectRejected(unittest.TestCase):
 class TestGenericTransitiveActivitiesRequireObject(unittest.TestCase):
     """All transitive AS2 activities must require object_ at construction."""
 
-    def _assert_none_rejected(self, cls, **kwargs: Any) -> None:
+    def _assert_none_rejected(
+        self, cls: type[BaseModel], **kwargs: Any
+    ) -> None:
         with pytest.raises(ValidationError):
             make(cls, actor=_ACTOR.id_, object_=None, **kwargs)
 
-    def _assert_missing_rejected(self, cls, **kwargs: Any) -> None:
+    def _assert_missing_rejected(
+        self, cls: type[BaseModel], **kwargs: Any
+    ) -> None:
         with pytest.raises(ValidationError):
             make(cls, actor=_ACTOR.id_, **kwargs)
 
@@ -742,7 +749,7 @@ if __name__ == "__main__":
     ],
 )
 def test_accept_refuses_the_offered_object_in_place_of_the_offer(
-    accept_cls: type[RepliesToObject], offered_object: BaseModel
+    accept_cls: type[BaseModel], offered_object: BaseModel
 ) -> None:
     """An Accept carries the Offer or Invite itself, not what it offered."""
     with pytest.raises(ValidationError):
@@ -760,7 +767,7 @@ def test_accept_refuses_the_offered_object_in_place_of_the_offer(
     ],
 )
 def test_reject_refuses_the_offered_object_in_place_of_the_offer(
-    reject_cls: type[RepliesToObject],
+    reject_cls: type[BaseModel],
     offered_object: as_EmbargoEvent
     | as_VulnerabilityCase
     | as_VulnerabilityReport,

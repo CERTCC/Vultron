@@ -7,9 +7,11 @@ Vultron node from a menu in its sidebar.
 from __future__ import annotations
 
 from collections.abc import Iterator
+from typing import Any
 
 import pytest
 from streamlit.testing.v1 import AppTest
+from streamlit.testing.v1.element_tree import Radio
 
 from test.shadow.dashboard._support import TIMEOUT, texts
 from test.support.case_reader import (
@@ -75,7 +77,7 @@ def vince_app() -> Iterator[AppTest]:
     yield from _app(**_VINCE)
 
 
-def _menu(at: AppTest):
+def _menu(at: AppTest) -> Radio[Any]:
     (menu,) = at.sidebar.radio
     return menu
 

@@ -181,7 +181,13 @@ class TestOfferIdFromProposal:
 class TestProposalCarriesTheProvenance:
     """Vendor side: the store that has the ``OfferRecord`` puts it on the wire."""
 
-    def _propose(self, bridge, datalayer, actor_id, report_id) -> CaseProposal:
+    def _propose(
+        self,
+        bridge: BTBridge,
+        datalayer: SqliteDataLayer,
+        actor_id: str,
+        report_id: str,
+    ) -> CaseProposal:
         return propose_report_case(bridge, datalayer, actor_id, report_id)
 
     def test_the_offer_is_named_in_reply_to(
@@ -446,7 +452,13 @@ class TestProposalCarriesTheOfferItself:
         )
         return offer.id_
 
-    def _propose(self, bridge, datalayer, actor_id, report_id) -> CaseProposal:
+    def _propose(
+        self,
+        bridge: BTBridge,
+        datalayer: SqliteDataLayer,
+        actor_id: str,
+        report_id: str,
+    ) -> CaseProposal:
         return propose_report_case(bridge, datalayer, actor_id, report_id)
 
     @pytest.mark.spec("CP-01-008")

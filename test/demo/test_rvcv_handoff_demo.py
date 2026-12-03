@@ -141,6 +141,7 @@ from vultron.demo.scenario.registry.spec import ScenarioSpec
 from vultron.demo.utils import reset_demo_failures
 from vultron.enums.roles import CVDRole
 from vultron.errors import DemoStoryError
+from vultron.wire.as2.vocab.base.objects.activities.base import as_Activity
 from vultron.wire.as2.vocab.base.objects.activities.transitive import (
     as_Accept,
     as_Offer,
@@ -989,7 +990,7 @@ class TestRvcvHandoffLedgerDump:
     """Each replica is dumped under this scenario's own name for it."""
 
     def _state_for_dump(
-        self, case: VulnerabilityCase, *, seats: tuple[str, str] = _CAST
+        self, case: VulnerabilityCase, *, seats: tuple[str, ...] = _CAST
     ) -> StoryState:
         """A story state whose clients are dump-ready, on *case*.
 
@@ -1425,7 +1426,7 @@ def _otc_post_inbox(
 
 def _otc_make_offer(
     dl: SqliteDataLayer, proposal: as_Offer, case_manager_id: str
-) -> Any:
+) -> as_Activity:
     """Run the CASE_MANAGER's received proposal use case on *dl*.
 
     The CASE_MANAGER ledgers the proposal and makes the Offer (ADR-0148);
@@ -1469,7 +1470,7 @@ def _otc_make_offer(
             case_manager_id, event.case_id or "", proposal.id_, event.actor_id
         )
     )
-    assert offer is not None
+    assert isinstance(offer, as_Activity)
     return offer
 
 

@@ -361,6 +361,7 @@ class TestAcceptRejectFromCoreState:
         )
         dl.create(proposal)
         case_obj = dl.read(case.id_)
+        assert isinstance(case_obj, VulnerabilityCase)
         propose(case_obj, embargo)
         case_obj.pending_embargo_proposal_index[embargo.id_] = proposal.id_
         dl.save(case_obj)
@@ -842,7 +843,7 @@ class TestRejectEventCarriesCaseAndEmbargoIds:
         dl_read_calls = []
         original_read = dl.read
 
-        def spy_read(obj_id, **kwargs: Any) -> PersistableModel | None:
+        def spy_read(obj_id: str, **kwargs: Any) -> PersistableModel | None:
             dl_read_calls.append(obj_id)
             return original_read(obj_id, **kwargs)
 

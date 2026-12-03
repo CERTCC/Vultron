@@ -15,6 +15,7 @@ entries before it, worked out only for a line whose entry changes a state
 Spec: CRD-01-003, CRD-02-005 (strict xfail, #6563).
 """
 
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Never
 
@@ -28,6 +29,7 @@ from test.support.case_reader import (
     FakeCaseReader,
     fake_case_records,
 )
+from vultron.core.models.case_ledger_entry import CaseLedgerEntry
 from vultron.core.models.case_reading import (
     CaseReading,
     UnobservableFact,
@@ -45,7 +47,7 @@ from vultron.measure.advice.hindsight import (
 from vultron.measure.baselines import EventKind
 from vultron.measure.history import CaseEventHistory, case_narrative
 from vultron.measure.history.reached import ReachedState
-from vultron.measure.ledger import read_case_ledgers
+from vultron.measure.ledger import CaseLedger, read_case_ledgers
 from vultron.measure.standing import DesideratumStatus, case_standing
 from vultron.shadow.analysis import (
     analyse,
@@ -111,11 +113,13 @@ def test_the_standing_and_the_narrative_share_one_walk(
     walks: list[object] = []
     real = analysis_module.derive_case_steps
 
-    def counted(ledger) -> tuple[CaseEventHistory, list[ReachedState]]:
+    def counted(
+        ledger: CaseLedger,
+    ) -> tuple[CaseEventHistory, list[ReachedState]]:
         walks.append(ledger)
         return real(ledger)
 
-    def refused(_ledger) -> Never:
+    def refused(_ledger: CaseLedger) -> Never:
         raise AssertionError("the standing walked the ledger again")
 
     monkeypatch.setattr(analysis_module, "derive_case_steps", counted)
@@ -378,7 +382,9 @@ def test_each_line_is_graded_by_the_advice_for_the_entries_before_it() -> None:
     reading = _rv()
     asked: list[int] = []
 
-    def advice_of(entries, unobservable) -> CaseAdvice | None:
+    def advice_of(
+        entries: Sequence[CaseLedgerEntry], unobservable: frozenset[CSEvent]
+    ) -> CaseAdvice | None:
         assert entries == reading.ledger[: len(entries)]
         assert unobservable == reading.unobservable_events
         asked.append(len(entries))

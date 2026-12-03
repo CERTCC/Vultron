@@ -732,7 +732,9 @@ class _DeterministicPurchaseExploit(PurchaseExploit, _AlwaysSucceed):
     """PurchaseExploit with AlwaysSucceed override for deterministic test ticks."""
 
 
-def _make_always_succeed_selector(node: SynchronousCallOut):
+def _make_always_succeed_selector(
+    node: SynchronousCallOut,
+) -> py_trees.composites.Selector:
     """Wrap *node* in a minimal Selector so setup_with_descendants() applies."""
     return py_trees.composites.Selector(
         name="TestSelector", memory=False, children=[node]

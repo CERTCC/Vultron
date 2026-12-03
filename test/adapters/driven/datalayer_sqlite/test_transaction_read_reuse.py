@@ -25,9 +25,9 @@ import threading
 from collections import Counter
 from collections.abc import Callable
 from pathlib import Path
-from typing import Never
 
 import pytest
+from sqlalchemy.engine import Connection
 
 from test.support.objects import make
 from test.support.pool_kind_stores import open_pool_kind_store
@@ -52,7 +52,9 @@ def fetches(monkeypatch: pytest.MonkeyPatch) -> Counter[str]:
     counts: Counter[str] = Counter()
     original = crud._select_row
 
-    def _counting(connection, object_id) -> tuple[str, str] | None:
+    def _counting(
+        connection: Connection, object_id: str
+    ) -> tuple[str, str] | None:
         counts[object_id] += 1
         return original(connection, object_id)
 
@@ -182,7 +184,7 @@ def test_a_read_after_a_write_in_the_block_returns_what_the_write_left(
 
 def test_a_read_after_a_rolled_back_savepoint_returns_the_row_it_undid(
     dl: SqliteDataLayer,
-) -> Never:
+) -> None:
     dl.save(_note("before"))
 
     with dl.transaction():

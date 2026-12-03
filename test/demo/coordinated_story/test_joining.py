@@ -46,7 +46,7 @@ from vultron.demo.helpers.coordinated_story import (
     vendor_accepts_and_joins,
 )
 from vultron.demo.helpers.invite_chain import links as invite_links
-from vultron.demo.utils import demo_gate
+from vultron.demo.utils import DataLayerClient, demo_gate
 from vultron.demo.utils.check_tree import (
     CheckKind,
     CheckOutcome,
@@ -565,7 +565,9 @@ class TestReporterCaseReplicaWaitBeforeVendorTriage:
         state.invited(VENDOR, "urn:test:invite")
         call_order: list[str] = []
 
-        def _wait_for_case(client, case_id, **_kwargs: object) -> None:
+        def _wait_for_case(
+            client: DataLayerClient, case_id: str, **_kwargs: object
+        ) -> None:
             if client is state.client(REPORTER):
                 call_order.append("reporter_wait")
 

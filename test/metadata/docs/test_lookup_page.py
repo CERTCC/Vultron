@@ -149,9 +149,7 @@ class TestListing:
     def test_unreadable_nav_item_fails_rather_than_drops(
         self,
         tmp_path: Path,
-        nav: list[dict[str, list] | int]
-        | list[dict[str, list]]
-        | list[list[str]],
+        nav: list[object],
     ) -> None:
         root = _repo(tmp_path, {"a.md": _page("A")}, nav)
         with pytest.raises(MetadataLoadError, match="cannot read"):

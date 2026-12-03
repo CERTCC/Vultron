@@ -30,6 +30,11 @@ from vultron.wire.as2.vocab.objects.vulnerability_case import (
     as_VulnerabilityCase,
 )
 
+#: The ``seed_case_manager`` fixture: :func:`seed_case_manager_participant`.
+SeedCaseManager = Callable[
+    [SqliteDataLayer, as_VulnerabilityCase, str], CaseParticipant
+]
+
 
 @pytest.fixture(autouse=True)
 def _close_sqlite_datalayers(
@@ -39,7 +44,9 @@ def _close_sqlite_datalayers(
     created: list[SqliteDataLayer] = []
     original_init = SqliteDataLayer.__init__
 
-    def _tracking_init(self, *args: Any, **kwargs: Any) -> None:
+    def _tracking_init(
+        self: SqliteDataLayer, *args: Any, **kwargs: Any
+    ) -> None:
         original_init(self, *args, **kwargs)
         created.append(self)
 
@@ -79,7 +86,9 @@ _CALL_REPORT = pytest.StashKey[pytest.TestReport]()
 
 
 @pytest.hookimpl(wrapper=True)
-def pytest_runtest_makereport(item, call) -> Generator[None, Any, Any]:
+def pytest_runtest_makereport(
+    item: pytest.Item, call: pytest.CallInfo[None]
+) -> Generator[None, Any, Any]:
     """Keep each test's call-phase report, for the rebuild check below."""
     report = yield
     if report.when == "call":
@@ -134,7 +143,13 @@ def tree_runs(
     runs: list[py_trees.behaviour.Behaviour] = []
     original = BTBridge.execute_with_setup
 
-    def _recording(self, tree, *args: Any, **kwargs: Any) -> BTExecutionResult:
+    def _recording(
+        self: BTBridge,
+        tree: py_trees.behaviour.Behaviour,
+        *args: Any,
+        **kwargs: Any,
+    ) -> BTExecutionResult:
+
         runs.append(tree)
         return original(self, tree, *args, **kwargs)
 
@@ -375,9 +390,7 @@ def seed_inert_invitee(
 
 
 @pytest.fixture
-def seed_case_manager() -> Callable[
-    [SqliteDataLayer, as_VulnerabilityCase, str], CaseParticipant
-]:
+def seed_case_manager() -> SeedCaseManager:
     """Fixture form of :func:`seed_case_manager_participant`."""
     return seed_case_manager_participant
 

@@ -21,6 +21,7 @@ verification are stubbed: what is under test is the call the helper makes,
 not delivery.
 """
 
+from http import HTTPMethod
 from typing import Any
 
 import pytest
@@ -72,10 +73,12 @@ class TestTriggerArm:
         seen: dict = {}
 
         class _FakeSession:
-            def __init__(self, *, client, actor) -> None:
+            def __init__(
+                self, *, client: DataLayerClient, actor: as_Actor
+            ) -> None:
                 seen["actor"] = actor.id_
 
-            def submit_report(self, **kwargs: Any):
+            def submit_report(self, **kwargs: Any) -> object:
                 seen["kwargs"] = kwargs
                 report_id = "urn:uuid:11111111-1111-1111-1111-111111111111"
                 offer = {
@@ -134,10 +137,12 @@ class TestTriggerArmDeliversOnlyThroughTheOutbox:
         calls: list[str] = []
 
         class _FakeSession:
-            def __init__(self, *, client, actor) -> None:
+            def __init__(
+                self, *, client: DataLayerClient, actor: as_Actor
+            ) -> None:
                 pass
 
-            def submit_report(self, **kwargs: object):
+            def submit_report(self, **kwargs: object) -> object:
                 calls.append("trigger")
                 report_id = "urn:uuid:22222222-2222-2222-2222-222222222222"
                 offer = {
@@ -162,7 +167,12 @@ class TestTriggerArmDeliversOnlyThroughTheOutbox:
         # Any hand delivery leaves the demo as an inbox POST on some client, so
         # record it at the transport, wherever the posting helper is imported.
 
-        def _record_call(_self, method, path: str, **_kwargs: object) -> dict:
+        def _record_call(
+            _self: DataLayerClient,
+            method: HTTPMethod,
+            path: str,
+            **_kwargs: object,
+        ) -> dict:
             if str(method).upper().endswith("POST") and "/inbox" in path:
                 calls.append("post")
             return {}
@@ -214,10 +224,12 @@ class TestReportText:
         seen: dict = {}
 
         class _FakeSession:
-            def __init__(self, *, client, actor) -> None:
+            def __init__(
+                self, *, client: DataLayerClient, actor: as_Actor
+            ) -> None:
                 pass
 
-            def submit_report(self, **kwargs: Any):
+            def submit_report(self, **kwargs: Any) -> object:
                 seen.update(kwargs)
                 offer = {
                     "type": "Offer",

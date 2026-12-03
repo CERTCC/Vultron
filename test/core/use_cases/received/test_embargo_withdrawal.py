@@ -35,6 +35,7 @@ from test.support.act_runner import run_in_act
 from test.support.embargo_register import activate, propose
 from test.support.future_dates import days_from_now
 from test.support.objects import authored_at, make
+from test.support.received import MakePayload
 from test.support.refusal_notice import (
     assert_no_refusal_notice,
     assert_refusal_notice,
@@ -53,6 +54,9 @@ from vultron.core.models.embargo_consent_semantic_types import (
     UPDATE_EMBARGO_CONSENT_SEMANTIC_TYPE,
 )
 from vultron.core.models.events.base import MessageSemantics
+from vultron.core.models.events.embargo import (
+    WithdrawFromEmbargoOnCaseReceivedEvent,
+)
 from vultron.core.models.use_case_result import (
     HandlerDisposition,
     HandlerResult,
@@ -69,6 +73,7 @@ from vultron.wire.as2.factories import (
     em_reject_embargo_activity,
     withdraw_from_embargo_activity,
 )
+from vultron.wire.as2.vocab.base.objects.activities.base import as_Activity
 from vultron.wire.as2.vocab.base.objects.activities.transitive import as_Leave
 from vultron.wire.as2.vocab.objects.embargo_event import as_EmbargoEvent
 
@@ -170,7 +175,9 @@ def _leave(
     )
 
 
-def _run(dl: SqliteDataLayer, event: Any) -> HandlerResult:
+def _run(
+    dl: SqliteDataLayer, event: WithdrawFromEmbargoOnCaseReceivedEvent
+) -> HandlerResult:
     return run_in_act(
         WithdrawFromEmbargoOnCaseReceivedUseCase(
             dl,
@@ -184,12 +191,12 @@ def _run(dl: SqliteDataLayer, event: Any) -> HandlerResult:
 
 def _withdraw(
     dl: SqliteDataLayer,
-    make_payload: Any,
+    make_payload: MakePayload,
     *,
     sender: str = _FINDER,
     embargo_id: str = _ACTIVE,
     receiver: str = _MANAGER,
-    activity: Any = None,
+    activity: as_Activity | None = None,
 ) -> HandlerResult:
     if activity is None:
         activity = _leave(
@@ -389,7 +396,7 @@ def test_a_replica_does_not_apply_a_withdrawal(
 
 
 def _reject(
-    dl: SqliteDataLayer, make_payload: Any, embargo_id: str
+    dl: SqliteDataLayer, make_payload: MakePayload, embargo_id: str
 ) -> tuple[HandlerResult, str]:
     """The finder rejects its relayed Invite to *embargo_id*.
 

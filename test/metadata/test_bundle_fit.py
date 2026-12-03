@@ -785,7 +785,7 @@ class TestCLI:
 
     @staticmethod
     def _payload(
-        *leaves: Any, epic_schedule="Now"
+        *leaves: Any, epic_schedule: str = "Now"
     ) -> dict[str, dict[str, dict[str, dict[str, Any]]]]:
         return {
             "data": {
@@ -811,7 +811,11 @@ class TestCLI:
 
     @staticmethod
     def _leaf(
-        number: int, *, size="size:S", issue_type="Task", title="t"
+        number: int,
+        *,
+        size: str = "size:S",
+        issue_type: str = "Task",
+        title: str = "t",
     ) -> dict[str, Any]:
         return {
             "number": number,

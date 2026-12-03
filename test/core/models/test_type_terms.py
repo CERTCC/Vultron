@@ -38,7 +38,7 @@ pytestmark = pytest.mark.spec("VM-03-006")
     ],
 )
 def test_type_terms_reads_a_string_or_the_strings_of_a_list(
-    value, terms: tuple[()] | tuple[str, str] | tuple[str]
+    value: object, terms: tuple[str, ...]
 ) -> None:
     assert type_terms(value) == terms
 

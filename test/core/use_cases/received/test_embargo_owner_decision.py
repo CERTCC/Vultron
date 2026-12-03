@@ -41,6 +41,7 @@ from test.support.owner_decision import (
     seeded_activation,
     seeded_proposal_rejection,
 )
+from test.support.received import MakePayload
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.adapters.driven.sync_activity_adapter import SyncActivityAdapter
 from vultron.adapters.driven.trigger_activity_adapter import (
@@ -50,7 +51,10 @@ from vultron.adapters.driven.wire_render.as2 import As2WireRenderAdapter
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_ledger_entry import CaseLedgerEntry
 from vultron.core.models.case_participant import CaseParticipant
-from vultron.core.models.use_case_result import HandlerDisposition
+from vultron.core.models.use_case_result import (
+    HandlerDisposition,
+    HandlerResult,
+)
 from vultron.core.states.cs import CS_pxa
 from vultron.core.states.em import EM
 from vultron.core.states.participant_embargo_consent import (
@@ -61,6 +65,7 @@ from vultron.core.use_cases.received.embargo import (
     ActivateEmbargoOnCaseReceivedUseCase,
     RejectEmbargoProposalOnCaseReceivedUseCase,
 )
+from vultron.wire.as2.vocab.base.objects.activities.base import as_Activity
 from vultron.wire.as2.vocab.objects.embargo_event import as_EmbargoEvent
 
 _CASE_ID = "https://example.org/cases/owner-decision"
@@ -121,13 +126,13 @@ def _store(
 
 def _receive(
     dl: SqliteDataLayer,
-    make_payload: Any,
-    factory: Any,
-    use_case: Any,
+    make_payload: MakePayload,
+    factory: Callable[..., as_Activity],
+    use_case: Callable[..., Any],
     embargo: as_EmbargoEvent,
     *,
     receiver: str = _MANAGER,
-):
+) -> HandlerResult:
     activity = factory(embargo, target=_CASE_ID, actor=_OWNER, to=[receiver])
     # Both trees emit: the refusal notice (CLP-05-001), and after the
     # commit a termination or a re-issued stub Invite.

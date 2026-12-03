@@ -37,7 +37,10 @@ from vultron.adapters.driven.wire_render import As2WireRenderAdapter
 from vultron.core.models.received_activity_record import (
     ReceivedActivityRecord,
 )
-from vultron.core.models.use_case_result import HandlerDisposition
+from vultron.core.models.use_case_result import (
+    HandlerDisposition,
+    HandlerResult,
+)
 from vultron.core.use_cases.received.case_participant import (
     ReinstateParticipantInCaseReceivedUseCase,
     RemoveParticipantFromCaseReceivedUseCase,
@@ -73,7 +76,11 @@ def dl() -> SqliteDataLayer:
     return SqliteDataLayer("sqlite:///:memory:", actor_id=_STORE_ACTOR)
 
 
-def _move_event(make_payload: Callable[..., Any], verb: str):
+# The event's type follows *verb*: the Add or the Remove event.
+def _move_event(
+    make_payload: Callable[..., Any],
+    verb: str,
+) -> Any:  # noqa: ANN401 - make_payload's event, typed by the caller
     """The move, addressed to the store's actor so it passes the addressee
     door (HP-01-005) and reaches the refusal under test."""
     build = _MOVES[verb][2]
@@ -88,7 +95,11 @@ def _move_event(make_payload: Callable[..., Any], verb: str):
     )
 
 
-def _run_move(verb: str, dl: SqliteDataLayer, event):
+def _run_move(
+    verb: str,
+    dl: SqliteDataLayer,
+    event: Any,  # noqa: ANN401 - its type follows *verb*'s use case
+) -> HandlerResult:
     use_case = _MOVES[verb][0]
     return run_in_act(
         use_case(

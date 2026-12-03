@@ -20,8 +20,6 @@ the commit and ``replica_effects``, and refuses at construction an
 emit-capable node in ``replica_effects`` that no registered exemption covers.
 """
 
-from typing import Any
-
 import py_trees
 import pytest
 from py_trees.behaviour import Behaviour
@@ -1330,7 +1328,7 @@ class TestClockDecisionOutcomes:
     def _run(
         datalayer: SqliteDataLayer,
         actor_id: str,
-        decisions: list[Behaviour] | list[Any] | list[_Crashing],
+        decisions: list[Behaviour],
     ) -> tuple[BTExecutionResult, _Counting]:
         from vultron.core.behaviors.bridge import BTBridge
         from vultron.core.behaviors.case.nodes.clock_decision_stage import (

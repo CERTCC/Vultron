@@ -24,7 +24,7 @@ from vultron.bt.base.demo import cvd as vultrabot
 class MyTestCase(unittest.TestCase):
     # capture stdout
     @patch("sys.stdout", new_callable=StringIO)
-    def test_main(self, stdout) -> None:
+    def test_main(self, stdout: StringIO) -> None:
         any_closed = False
         for _ in range(10):
             # capture the output

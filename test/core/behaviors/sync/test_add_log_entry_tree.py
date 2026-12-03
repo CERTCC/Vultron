@@ -670,7 +670,7 @@ class TestAddLogEntryAppliesEmbargoTeardown:
 
         assert result.status == Status.SUCCESS
         updated = datalayer.read(CASE_ID)
-        assert updated is not None
+        assert isinstance(updated, VulnerabilityCase)
         assert updated.current_status.em.state == EM.EXITED
 
     @pytest.mark.spec("SYNC-12-003")
@@ -757,7 +757,7 @@ class TestAddLogEntryAppliesEmbargoTeardown:
 
         assert result.status == Status.SUCCESS
         updated = datalayer.read(CASE_ID)
-        assert updated is not None
+        assert isinstance(updated, VulnerabilityCase)
         assert updated.current_status.em.state == EM.EXITED
 
 
@@ -1037,7 +1037,7 @@ class TestAddLogEntryAppliesNoteAttachment:
 
         assert result.status == Status.SUCCESS
         updated = datalayer.read(CASE_ID)
-        assert updated is not None
+        assert isinstance(updated, VulnerabilityCase)
         assert NOTE_ID in updated.notes
 
     @pytest.mark.spec("SYNC-12-003")
@@ -1069,7 +1069,7 @@ class TestAddLogEntryAppliesNoteAttachment:
 
         assert result.status == Status.SUCCESS
         updated = datalayer.read(CASE_ID)
-        assert updated is not None
+        assert isinstance(updated, VulnerabilityCase)
         assert updated.notes.count(NOTE_ID) == 1
 
     def test_note_not_attached_for_non_note_entry(
@@ -1097,7 +1097,7 @@ class TestAddLogEntryAppliesNoteAttachment:
 
         assert result.status == Status.SUCCESS
         updated = datalayer.read(CASE_ID)
-        assert updated is not None
+        assert isinstance(updated, VulnerabilityCase)
         assert updated.notes == []
 
 
@@ -1143,7 +1143,7 @@ class TestAddLogEntryAppliesNoteRemoval:
 
         assert result.status == Status.SUCCESS
         updated = datalayer.read(CASE_ID)
-        assert updated is not None
+        assert isinstance(updated, VulnerabilityCase)
         assert NOTE_ID not in updated.notes
 
 
@@ -1189,7 +1189,7 @@ class TestAddLogEntryAppliesReportAddition:
 
         assert result.status == Status.SUCCESS
         updated = datalayer.read(CASE_ID)
-        assert updated is not None
+        assert isinstance(updated, VulnerabilityCase)
         assert list(updated.vulnerability_reports) == [report_id]
 
 
@@ -1264,7 +1264,7 @@ class TestAddLogEntryAppliesParticipantStatus:
 
         assert result.status == Status.SUCCESS
         updated = datalayer.read(PARTICIPANT_ID)
-        assert updated is not None
+        assert isinstance(updated, CaseParticipant)
         status_ids = [
             getattr(s, "id_", s) for s in updated.participant_statuses
         ]
@@ -1443,10 +1443,10 @@ class TestAddLogEntryAppliesStubPath:
     are the entries for their effects (ADR-0114)."""
 
     def _announce(
-        self: CaseLedgerEntry,
+        self,
         bridge: BTBridge,
         case_actor: VultronService,
-        entry,
+        entry: CaseLedgerEntry,
     ) -> BTExecutionResult:
         return run_tree(
             bridge,
@@ -1458,8 +1458,9 @@ class TestAddLogEntryAppliesStubPath:
             sync_port=MagicMock(spec=SyncActivityPort),
         )
 
-    def _held(self, datalayer) -> CaseParticipant:
+    def _held(self, datalayer: SqliteDataLayer) -> CaseParticipant:
         case = datalayer.read(CASE_ID)
+        assert isinstance(case, VulnerabilityCase)
         record = datalayer.read(case.actor_participant_index[INVITEE_ACTOR_ID])
         assert isinstance(record, CaseParticipant)
         return record
@@ -1523,6 +1524,7 @@ class TestAddLogEntryAppliesStubPath:
         )
 
         case = datalayer.read(CASE_ID)
+        assert isinstance(case, VulnerabilityCase)
         assert case.actor_participant_index[INVITEE_ACTOR_ID] == sent.id_
         assert sent.id_ in {
             str(getattr(p, "id_", p)) for p in case.case_participants
@@ -1566,6 +1568,7 @@ class TestAddLogEntryAppliesStubPath:
             for r in caplog.records
         ), [r.message for r in caplog.records]
         case = datalayer.read(CASE_ID)
+        assert isinstance(case, VulnerabilityCase)
         assert INVITEE_ACTOR_ID not in case.actor_participant_index
         assert datalayer.read(sent.id_) is None
         # A failed effect keeps the entry out of the local ledger (SYNC-12-004).
@@ -1599,6 +1602,7 @@ class TestAddLogEntryAppliesStubPath:
         assert result.status == Status.SUCCESS, result.feedback_message
         assert self._held(datalayer).attributed_to == INVITEE_ACTOR_ID
         case = datalayer.read(CASE_ID)
+        assert isinstance(case, VulnerabilityCase)
         assert INVITEE_RECORD_ID in {str(p) for p in case.case_participants}
 
     @pytest.mark.spec("CM-31-037")
@@ -1702,9 +1706,9 @@ class TestAddLogEntryAppliesStubPath:
         result = self._announce(bridge, case_actor, entry)
 
         assert result.status == Status.FAILURE
-        assert INVITEE_ACTOR_ID not in (
-            datalayer.read(CASE_ID).actor_participant_index
-        )
+        case = datalayer.read(CASE_ID)
+        assert isinstance(case, VulnerabilityCase)
+        assert INVITEE_ACTOR_ID not in case.actor_participant_index
         assert datalayer.read(entry.id_) is None
 
     @pytest.mark.spec("CLP-15-008")
@@ -1756,6 +1760,7 @@ class TestAddLogEntryAppliesStubPath:
             )
 
         case = datalayer.read(CASE_ID)
+        assert isinstance(case, VulnerabilityCase)
         assert list(case.actor_participant_index).count(INVITEE_ACTOR_ID) == 1
         assert self._held(datalayer).model_dump(mode="json") == once
 
@@ -1814,11 +1819,12 @@ class TestAddLogEntryAppliesStubPath:
         ]
         ahead.updated = datetime(2026, 10, 9, 15, 0, 0, tzinfo=UTC)
         datalayer.create(ahead)
-        case_obj = datalayer.read(CASE_ID)
-        case_obj.add_participant(ahead)
-        datalayer.save(case_obj)
+        stored_case = datalayer.read(CASE_ID)
+        assert isinstance(stored_case, VulnerabilityCase)
+        stored_case.add_participant(ahead)
+        datalayer.save(stored_case)
         before = ahead.model_dump(mode="json")
-        stale = _accept_entry(0, case_obj.genesis_hash)
+        stale = _accept_entry(0, stored_case.genesis_hash)
 
         assert (
             self._announce(bridge, case_actor, stale).status == Status.SUCCESS
@@ -1840,9 +1846,9 @@ class TestAddLogEntryAppliesStubPath:
         assert (
             self._announce(bridge, case_actor, entry).status == Status.SUCCESS
         )
-        assert INVITEE_ACTOR_ID not in (
-            datalayer.read(CASE_ID).actor_participant_index
-        )
+        case = datalayer.read(CASE_ID)
+        assert isinstance(case, VulnerabilityCase)
+        assert INVITEE_ACTOR_ID not in case.actor_participant_index
 
 
 def _find_node_by_name(
@@ -2110,7 +2116,7 @@ class TestAddLogEntryCloseCaseChangesNoRmState:
         assert _run_advance() == [], "the second run writes no step"
 
         updated = datalayer.read(DEPARTING_PARTICIPANT_ID)
-        assert updated is not None
+        assert isinstance(updated, CaseParticipant)
         closed_count = sum(
             1
             for ps in updated.participant_statuses
@@ -2186,7 +2192,7 @@ class TestAddLogEntryAppliesOwnershipTransfer:
 
         assert result.status == Status.SUCCESS
         updated = datalayer.read(CASE_ID)
-        assert updated is not None
+        assert isinstance(updated, VulnerabilityCase)
         assert updated.attributed_to == NEW_OWNER_ID
 
     @pytest.mark.spec("OID-01-006")
@@ -2216,7 +2222,7 @@ class TestAddLogEntryAppliesOwnershipTransfer:
 
         assert result.status == Status.SUCCESS, result.feedback_message
         updated = datalayer.read(CASE_ID)
-        assert updated is not None
+        assert isinstance(updated, VulnerabilityCase)
         assert updated.attributed_to == NEW_OWNER_ID
 
     @pytest.mark.spec("SYNC-12-003")
@@ -2246,7 +2252,7 @@ class TestAddLogEntryAppliesOwnershipTransfer:
 
         assert result.status == Status.SUCCESS
         updated = datalayer.read(CASE_ID)
-        assert updated is not None
+        assert isinstance(updated, VulnerabilityCase)
         assert updated.attributed_to == NEW_OWNER_ID
 
     def test_ownership_transfer_not_applied_for_unrelated_event(
@@ -2274,7 +2280,7 @@ class TestAddLogEntryAppliesOwnershipTransfer:
 
         assert result.status == Status.SUCCESS
         updated = datalayer.read(CASE_ID)
-        assert updated is not None
+        assert isinstance(updated, VulnerabilityCase)
         assert updated.attributed_to == OWNER_ACTOR_ID
 
     @pytest.mark.spec("SYNC-12-001")
@@ -2303,7 +2309,7 @@ class TestAddLogEntryAppliesOwnershipTransfer:
         assert result.status == Status.FAILURE
         assert datalayer.read(entry.id_) is None
         updated = datalayer.read(CASE_ID)
-        assert updated is not None
+        assert isinstance(updated, VulnerabilityCase)
         assert updated.attributed_to == OWNER_ACTOR_ID
 
 
@@ -2330,7 +2336,9 @@ class TestAddLogEntryAppliesParticipantUpdate:
 
     _HELD_ID = "https://example.org/participants/new-owner"
 
-    def _held(self, datalayer, case_obj) -> CaseParticipant:
+    def _held(
+        self, datalayer: SqliteDataLayer, case_obj: VulnerabilityCase
+    ) -> CaseParticipant:
         participant = make(
             CaseParticipant,
             id_=self._HELD_ID,
@@ -2467,7 +2475,7 @@ class TestAddLogEntryAppliesParticipantUpdate:
 
         assert result.status == Status.SUCCESS
         updated = datalayer.read(CASE_ID)
-        assert updated is not None
+        assert isinstance(updated, VulnerabilityCase)
         assert updated.attributed_to == OWNER_ACTOR_ID
 
 
@@ -2541,6 +2549,7 @@ class TestAddLogEntryOfOwnershipTransferReject:
             if isinstance(e, CaseLedgerEntry)
         ] == ["reject_case_ownership_transfer"]
         updated = datalayer.read(CASE_ID)
+        assert isinstance(updated, VulnerabilityCase)
         assert isinstance(updated, VulnerabilityCase)
         assert updated.attributed_to == OWNER_ACTOR_ID
         for actor_id, case_roles in roles.items():

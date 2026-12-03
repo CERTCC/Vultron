@@ -26,9 +26,10 @@ import copy
 import hashlib
 import inspect
 import json
+from collections.abc import Callable
 from datetime import UTC, datetime
 from types import SimpleNamespace
-from typing import Any
+from typing import Any, NoReturn
 
 import base58
 import pytest
@@ -337,7 +338,7 @@ def test_a_proof_names_the_cryptosuite_purpose_and_key() -> None:
     ],
 )
 def test_signing_adds_the_data_integrity_context_once(
-    context: Any, expected: list[Any]
+    context: object, expected: list[Any]
 ) -> None:
     document: dict[str, Any] = {"id": "urn:x:1", "type": "Note"}
     if context is not None:
@@ -391,10 +392,13 @@ def test_a_proof_takes_its_created_time_and_never_reads_a_clock() -> None:
     ],
     ids=["has-a-proof", "not-an-object", "big-int", "big-negative-int", "nan"],
 )
-def test_signing_refuses_what_cannot_be_signed(document: Any) -> None:
+def test_signing_refuses_what_cannot_be_signed(document: object) -> None:
     with pytest.raises(VultronUnsignableJsonError):
         signing.sign(
-            document, signing.seeded_signing_key(ACTOR), created=CREATED
+            # A list is not a document: the refusal is what is tested.
+            document,  # pyright: ignore[reportArgumentType]
+            signing.seeded_signing_key(ACTOR),
+            created=CREATED,
         )
 
 
@@ -471,7 +475,9 @@ def _tamper_added_key(doc: dict[str, Any]) -> None:
     ],
     ids=["nested", "top-level", "created", "method", "added-key"],
 )
-def test_a_document_changed_after_signing_does_not_verify(tamper: Any) -> None:
+def test_a_document_changed_after_signing_does_not_verify(
+    tamper: Callable[[dict[str, Any]], None],
+) -> None:
     signed = _signed_note()
     tamper(signed)
 
@@ -497,7 +503,9 @@ def _proof_set(doc: dict[str, Any]) -> None:
     doc["proof"] = [doc["proof"]]
 
 
-def _proof_field(field: str, value: Any) -> Any:
+def _proof_field(
+    field: str, value: object
+) -> Callable[[dict[str, Any]], None]:
     def tamper(doc: dict[str, Any]) -> None:
         if value is None:
             del doc["proof"][field]
@@ -545,7 +553,9 @@ def _context_mismatch(doc: dict[str, Any]) -> None:
     ],
 )
 @pytest.mark.spec("SIG-03-002")
-def test_a_malformed_proof_is_refused(tamper: Any, message: str) -> None:
+def test_a_malformed_proof_is_refused(
+    tamper: Callable[[dict[str, Any]], None], message: str
+) -> None:
     signed = _signed_note()
     tamper(signed)
 
@@ -624,6 +634,7 @@ def test_load_json_reads_a_signed_body() -> None:
     loaded = signing.load_json(json.dumps(signed).encode())
 
     assert loaded == signed
+    assert isinstance(loaded, dict)
     signing.verify(
         loaded, signing.seeded_signing_key(ACTOR).public_key_multibase
     )
@@ -725,7 +736,7 @@ def _mixed(depth: int) -> str:
     return '[{"a":' * (pairs - 1) + "[{}]" + "}]" * (pairs - 1)
 
 
-def _depth(value: Any) -> int:
+def _depth(value: object) -> int:
     """The nesting depth of *value*: ``[]`` is 1, a scalar 0."""
     if isinstance(value, dict):
         return 1 + max(map(_depth, value.values()), default=0)
@@ -810,7 +821,7 @@ def test_a_stack_that_runs_out_below_the_limit_is_still_a_refusal(
 ) -> None:
     """The ``RecursionError`` catch stays as the second line of defence."""
 
-    def overflow(*args: Any, **kwargs: Any) -> Any:
+    def overflow(*args: object, **kwargs: object) -> NoReturn:
         raise RecursionError("maximum recursion depth exceeded")
 
     # A namespace only signing sees, not the process-wide json module.
@@ -877,6 +888,7 @@ def test_a_full_case_in_an_activity_nests_far_below_the_limit() -> None:
     a real body nears the limit and is refused.
     """
     body = signing.load_json(_full_case_announcement())
+    assert isinstance(body, dict)
 
     assert body["object"]["payloadSnapshot"]["object"]["caseParticipants"]
     assert _depth(body) < LIMIT // 4
@@ -922,13 +934,14 @@ NOT_TIMESTAMP_IDS = [
     "created", [5, *NOT_TIMESTAMPS], ids=["int", *NOT_TIMESTAMP_IDS]
 )
 def test_a_created_time_that_is_not_a_time_is_refused_when_signing(
-    created: Any,
+    created: object,
 ) -> None:
     with pytest.raises(VultronUnsignableJsonError, match="created"):
         signing.sign(
             {"id": "urn:x:1"},
             signing.seeded_signing_key(ACTOR),
-            created=created,
+            # Not a time: the refusal is what is tested.
+            created=created,  # pyright: ignore[reportArgumentType]
         )
 
 

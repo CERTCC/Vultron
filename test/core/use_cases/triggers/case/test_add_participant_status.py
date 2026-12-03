@@ -92,10 +92,10 @@ class _FakeParticipantNoStatuses:
 class _FakeDL:
     """Minimal DataLayer stub — only ``read()`` is needed here."""
 
-    def __init__(self, stored=None) -> None:
+    def __init__(self, stored: object = None) -> None:
         self._stored = stored
 
-    def read(self, obj_id: str):
+    def read(self, obj_id: str) -> object:
         return self._stored
 
 
@@ -142,7 +142,7 @@ class _StatusSnapshot(NamedTuple):
 
 
 def _status_snapshot(
-    dl: SqliteDataLayer | str, participant_id: str
+    dl: SqliteDataLayer, participant_id: str
 ) -> _StatusSnapshot:
     """What a trigger write may change: stored statuses, never the record."""
     from vultron.core.models.case_participant import CaseParticipant
@@ -1861,7 +1861,11 @@ class TestValidateTriggerTransitions:
             reset_datalayer(self.case_actor.id_)
 
     def _execute(
-        self, rm_state=None, vf_state=None, d_state=None, pxa_state=None
+        self,
+        rm_state: RM | None = None,
+        vf_state: CS_vf | None = None,
+        d_state: CS_d | None = None,
+        pxa_state: CS_pxa | None = None,
     ) -> StatusResult:
         from vultron.core.use_cases.triggers.case import (
             SvcAddParticipantStatusUseCase,
@@ -2173,7 +2177,11 @@ class TestSoleObserverVfdGuard:
             reset_datalayer(self.case_actor.id_)
 
     def _execute(
-        self, rm_state=None, vf_state=None, d_state=None, pxa_state=None
+        self,
+        rm_state: RM | None = None,
+        vf_state: CS_vf | None = None,
+        d_state: CS_d | None = None,
+        pxa_state: CS_pxa | None = None,
     ) -> StatusResult:
         from vultron.core.use_cases.triggers.case import (
             SvcAddParticipantStatusUseCase,
@@ -2320,10 +2328,10 @@ class TestVendorVfdRoleGuard:
     def _execute_as(
         self,
         actor: as_Service,
-        rm_state=None,
+        rm_state: RM | None = None,
         vf_state: CS_vf | None = None,
-        d_state=None,
-        pxa_state=None,
+        d_state: CS_d | None = None,
+        pxa_state: CS_pxa | None = None,
     ) -> StatusResult:
         from vultron.core.use_cases.triggers.case import (
             SvcAddParticipantStatusUseCase,
@@ -2455,7 +2463,11 @@ class TestCrossMachineEntailments:
             reset_datalayer(self.case_actor.id_)
 
     def _execute(
-        self, rm_state=None, vf_state=None, d_state=None, pxa_state=None
+        self,
+        rm_state: RM | None = None,
+        vf_state: CS_vf | None = None,
+        d_state: CS_d | None = None,
+        pxa_state: CS_pxa | None = None,
     ) -> StatusResult:
         from vultron.core.use_cases.triggers.case import (
             SvcAddParticipantStatusUseCase,
@@ -2830,10 +2842,10 @@ def test_validate_trigger_returns_failure_on_corrupt_participant_status() -> (
         case_participants: list = []
 
     class _StubDL:
-        def read_case(self, case_id: str):
+        def read_case(self, case_id: str) -> _StubCase:
             return _StubCase()
 
-        def read(self, id_: str):
+        def read(self, id_: str) -> _CorruptParticipant:
             return _CorruptParticipant()
 
     node = ValidateTriggerTransitionsNode(

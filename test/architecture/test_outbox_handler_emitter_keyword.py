@@ -33,6 +33,7 @@ Issue: #2238
 """
 
 import ast
+from collections.abc import Iterator
 from pathlib import Path
 
 from test.architecture import _corpus
@@ -66,7 +67,9 @@ def _is_outbox_handler_ref(node: ast.expr) -> bool:
 _FORWARDING_CALLEES = frozenset({"add_task", "run", "run_sync", "create_task"})
 
 
-def _positional_args_to_outbox_handler(tree: ast.AST):
+def _positional_args_to_outbox_handler(
+    tree: ast.AST,
+) -> Iterator[tuple[ast.Call, list[ast.expr]]]:
     """Yield (node, positional_args) for every call that runs outbox_handler.
 
     Two shapes reach it: a direct call, and being handed to a forwarder that
@@ -90,7 +93,7 @@ def _positional_args_to_outbox_handler(tree: ast.AST):
             yield node, node.args[1:]
 
 
-def _iter_trees():
+def _iter_trees() -> Iterator[tuple[Path, ast.AST]]:
     """Yield (path, tree) for in-tree files that mention ``outbox_handler``.
 
     The name is its own prefilter: a file that never spells ``outbox_handler``

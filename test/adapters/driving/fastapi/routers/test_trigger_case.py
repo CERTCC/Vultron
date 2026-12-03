@@ -40,13 +40,16 @@ from vultron.adapters.driving.fastapi.routers import (
     trigger_case as trigger_case_router,
 )
 from vultron.core.models.case import VulnerabilityCase
+from vultron.core.models.case_participant import CaseParticipant
 from vultron.core.models.dimensions import (
     RmDimension,
 )
 from vultron.core.models.report import VulnerabilityReport
 from vultron.core.participants.authority import resolve_case_manager_id
+from vultron.core.ports.datalayer import DataLayer
 from vultron.core.states.rm import RM
 from vultron.enums.roles import CVDRole
+from vultron.wire.as2.vocab.base.objects.activities.base import as_Activity
 from vultron.wire.as2.vocab.base.objects.actors import as_Service
 from vultron.wire.as2.vocab.base.objects.object_types import as_Article
 from vultron.wire.as2.vocab.objects.case_participant import (
@@ -291,7 +294,9 @@ def _actor_status_ids(
 ) -> list[str]:
     """The ids of *actor_id*'s participant statuses in *case_id*."""
     case = dl.read(case_id)
+    assert isinstance(case, VulnerabilityCase)
     participant = dl.read(case.actor_participant_index[actor_id])
+    assert isinstance(participant, CaseParticipant)
     return [s.id_ for s in participant.participant_statuses]
 
 
@@ -551,7 +556,9 @@ def test_trigger_leave_case_does_not_close_the_sender_at_send_time(
         json={"case_id": case_with_participant.id_},
     )
     case = dl.read(case_with_participant.id_)
+    assert isinstance(case, VulnerabilityCase)
     participant = dl.read(case.actor_participant_index[actor.id_])
+    assert isinstance(participant, CaseParticipant)
     rm_states = [ps.rm.state for ps in participant.participant_statuses]
     assert RM.CLOSED not in rm_states
 
@@ -675,7 +682,7 @@ class TestTriggerCaseOutboxCanonicalId:
 
         captured_dl_arg = []
 
-        async def capture_outbox(actor_id, actor_dl) -> None:
+        async def capture_outbox(actor_id: str, actor_dl: DataLayer) -> None:
             captured_dl_arg.append((actor_id, actor_dl))
 
         with pytest.MonkeyPatch.context() as mp:
@@ -1224,6 +1231,7 @@ def test_trigger_add_object_to_case_addresses_add_to_case_manager(
     queued = [dl.read(i) for i in set(dl.outbox_list()) - outbox_before]
     adds = [a for a in queued if getattr(a, "type_", None) == "Add"]
     assert len(adds) == 1
+    assert isinstance(adds[0], as_Activity)
     assert adds[0].to == [case_manager_id]
 
 

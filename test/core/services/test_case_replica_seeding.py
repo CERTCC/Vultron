@@ -247,7 +247,7 @@ class TestStoreEmbeddedParticipantsProjectsWireIngress:
         store_embedded_participants(cast(Any, case), dl, self._CASE_ID)
 
         stored = dl.read(self._PARTICIPANT_ID)
-        assert stored is not None
+        assert isinstance(stored, CaseParticipant)
         latest_rm = stored.participant_statuses[-1].rm.state
         assert latest_rm == RM.ACCEPTED, (
             "local RM.ACCEPTED must survive an incoming RM.RECEIVED snapshot;"
@@ -271,7 +271,7 @@ class TestStoreEmbeddedParticipantsProjectsWireIngress:
         store_embedded_participants(cast(Any, case), dl, self._CASE_ID)
 
         stored = dl.read(self._PARTICIPANT_ID)
-        assert stored is not None
+        assert isinstance(stored, CaseParticipant)
         assert stored.participant_statuses[-1].rm.state == RM.VALID
 
     def test_unprojectable_participant_is_skipped_not_fatal(

@@ -35,6 +35,7 @@ from test.support.inbox_replay import (
     ledger_announce_event,
 )
 from test.support.objects import authored_at, make, with_times
+from test.support.received import MakePayload
 from vultron.adapters.driven.clock import SystemClock
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.adapters.driven.sync_activity_adapter import SyncActivityAdapter
@@ -47,6 +48,9 @@ from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_ledger import HashChainLedgerRecord
 from vultron.core.models.case_ledger_entry import CaseLedgerEntry
 from vultron.core.models.case_participant import CaseParticipant
+from vultron.core.models.events.actor import (
+    AnnounceVulnerabilityCaseReceivedEvent,
+)
 from vultron.core.models.ledger_position import (
     EMPTY_LEDGER_LOG_INDEX,
     LedgerPosition,
@@ -140,7 +144,9 @@ def case_actor() -> VultronService:
 
 
 def _anchor_expected_authority(
-    dl, case_id: str = _CASE_ID, actor_id: str = _CASE_ACTOR_ID
+    dl: SqliteDataLayer,
+    case_id: str = _CASE_ID,
+    actor_id: str = _CASE_ACTOR_ID,
 ) -> None:
     """Record a locally-derived trust anchor naming *actor_id* for *case_id*.
 
@@ -176,7 +182,9 @@ def announce_activity(
 
 
 @pytest.fixture
-def event(make_payload: Callable[..., Any], announce_activity: as_Announce):
+def event(
+    make_payload: MakePayload, announce_activity: as_Announce
+) -> AnnounceVulnerabilityCaseReceivedEvent:
     return make_payload(announce_activity)
 
 
@@ -186,7 +194,10 @@ class TestAnnounceVulnerabilityCaseReceivedUseCase:
     @pytest.mark.spec("PCR-02-003")
     @pytest.mark.spec("PCR-07-001")
     def test_creates_case_when_absent(
-        self, dl: SqliteDataLayer, event, case: VulnerabilityCase
+        self,
+        dl: SqliteDataLayer,
+        event: AnnounceVulnerabilityCaseReceivedEvent,
+        case: VulnerabilityCase,
     ) -> None:
         """MV-10-003: Announce seeding creates the case in the invitee's DL."""
         _anchor_expected_authority(dl)
@@ -200,7 +211,7 @@ class TestAnnounceVulnerabilityCaseReceivedUseCase:
     def test_case_fields_preserved(
         self,
         dl: SqliteDataLayer,
-        event,
+        event: AnnounceVulnerabilityCaseReceivedEvent,
         case: VulnerabilityCase,
         case_actor: VultronService,
     ) -> None:
@@ -212,7 +223,10 @@ class TestAnnounceVulnerabilityCaseReceivedUseCase:
         assert result.name == "DR-10 Announce Case"
 
     def test_rejects_announce_when_no_trust_anchor_exists(
-        self, dl: SqliteDataLayer, event, caplog: pytest.LogCaptureFixture
+        self,
+        dl: SqliteDataLayer,
+        event: AnnounceVulnerabilityCaseReceivedEvent,
+        caplog: pytest.LogCaptureFixture,
     ) -> None:
         """PCR-03-004 / PCR-07-010: first-contact Announce with no prior trust record
         is rejected with a WARNING and the case is NOT seeded.
@@ -239,7 +253,7 @@ class TestAnnounceVulnerabilityCaseReceivedUseCase:
     def test_updates_report_case_link_when_case_contains_report(
         self,
         dl: SqliteDataLayer,
-        event,
+        event: AnnounceVulnerabilityCaseReceivedEvent,
         case: VulnerabilityCase,
         case_actor: VultronService,
         make_payload: Callable[..., Any],
@@ -385,7 +399,9 @@ class TestAnnounceVulnerabilityCaseReceivedUseCase:
         ]
 
     def test_missing_activity_skips_gracefully(
-        self, dl: SqliteDataLayer, event
+        self,
+        dl: SqliteDataLayer,
+        event: AnnounceVulnerabilityCaseReceivedEvent,
     ) -> None:
         """No-op (with a warning log) when event.activity is None."""
         event = event.model_copy(update={"activity": None})
@@ -479,7 +495,10 @@ class TestAnnounceFirstContactTrustGap:
     rejected unless a prior trust anchor exists."""
 
     def test_rejects_first_contact_announce_without_any_anchor(
-        self, dl: SqliteDataLayer, event, caplog: pytest.LogCaptureFixture
+        self,
+        dl: SqliteDataLayer,
+        event: AnnounceVulnerabilityCaseReceivedEvent,
+        caplog: pytest.LogCaptureFixture,
     ) -> None:
         """AC-5a / PCR-07-010: no-prior-record Announce rejected with WARNING,
         case NOT seeded."""
@@ -499,7 +518,9 @@ class TestAnnounceFirstContactTrustGap:
 
     @pytest.mark.spec("HP-01-003")
     def test_announce_from_untrusted_sender_is_refused(
-        self, dl: SqliteDataLayer, event
+        self,
+        dl: SqliteDataLayer,
+        event: AnnounceVulnerabilityCaseReceivedEvent,
     ) -> None:
         """#2255: a rejected Announce is REFUSED, not reported as applied.
 
@@ -523,7 +544,9 @@ class TestAnnounceFirstContactTrustGap:
 
     @pytest.mark.spec("HP-01-003")
     def test_admitted_announce_is_applied(
-        self, dl: SqliteDataLayer, event
+        self,
+        dl: SqliteDataLayer,
+        event: AnnounceVulnerabilityCaseReceivedEvent,
     ) -> None:
         _anchor_expected_authority(dl)
 
@@ -535,7 +558,9 @@ class TestAnnounceFirstContactTrustGap:
 
     @pytest.mark.spec("HP-01-003")
     def test_announce_without_activity_is_refused(
-        self, dl: SqliteDataLayer, event
+        self,
+        dl: SqliteDataLayer,
+        event: AnnounceVulnerabilityCaseReceivedEvent,
     ) -> None:
         event = event.model_copy(update={"activity": None})
 
@@ -546,7 +571,10 @@ class TestAnnounceFirstContactTrustGap:
         assert result.disposition == HandlerDisposition.REFUSED
 
     def test_admits_announce_after_invite_trust_anchor(
-        self, dl: SqliteDataLayer, event, case: VulnerabilityCase
+        self,
+        dl: SqliteDataLayer,
+        event: AnnounceVulnerabilityCaseReceivedEvent,
+        case: VulnerabilityCase,
     ) -> None:
         """AC-5b / PCR-03-004: Announce from the invite sender is admitted once
         a VultronPendingCaseInbox trust anchor is stored by the invite path."""
@@ -568,7 +596,9 @@ class TestAnnounceFirstContactTrustGap:
 
     @pytest.mark.spec("PCR-03-004")
     def test_announce_from_queue_recorded_sender_is_refused(
-        self, dl: SqliteDataLayer, event
+        self,
+        dl: SqliteDataLayer,
+        event: AnnounceVulnerabilityCaseReceivedEvent,
     ) -> None:
         """#4931: the sender the pre-bootstrap queue recorded is no anchor.
 
@@ -601,7 +631,9 @@ class TestAnnounceFirstContactTrustGap:
         assert dl.read(_CASE_ID) is None
 
     def test_rejects_announce_when_pending_record_has_no_case_actor_id(
-        self, dl: SqliteDataLayer, event
+        self,
+        dl: SqliteDataLayer,
+        event: AnnounceVulnerabilityCaseReceivedEvent,
     ) -> None:
         """A VultronPendingCaseInbox with case_actor_id=None must NOT admit any sender.
 
@@ -716,7 +748,11 @@ class TestAnnounceDrainsPreGenesisBuffer:
         )
 
     def _seed(
-        self, dl, make_payload, case_with_actor, **ports: Any
+        self,
+        dl: SqliteDataLayer,
+        make_payload: MakePayload,
+        case_with_actor: VulnerabilityCase,
+        **ports: Any,
     ) -> tuple[Any, HandlerResult]:
         # Establish the locally-derived trust anchor so the authority check
         # (PCR-03-004) admits the Announce from _CASE_ACTOR_ID before the case
@@ -873,11 +909,11 @@ class TestAnnounceStoresEmbeddedParticipants:
     @pytest.fixture
     def announce_with_participants_event(
         self,
-        make_payload: Callable[..., Any],
+        make_payload: MakePayload,
         case_with_participants: tuple[
             VulnerabilityCase, CaseParticipant, CaseParticipant
         ],
-    ):
+    ) -> AnnounceVulnerabilityCaseReceivedEvent:
         case, _, _ = case_with_participants
         activity = announce_vulnerability_case_activity(
             case,
@@ -889,7 +925,9 @@ class TestAnnounceStoresEmbeddedParticipants:
         return make_payload(activity)
 
     def test_embedded_case_actor_participant_stored_after_announce(
-        self, dl: SqliteDataLayer, announce_with_participants_event
+        self,
+        dl: SqliteDataLayer,
+        announce_with_participants_event: AnnounceVulnerabilityCaseReceivedEvent,
     ) -> None:
         """CaseActorParticipant embedded in Announce payload is stored
         independently (#566 — Announce path mirrors Create bootstrap path)."""
@@ -906,7 +944,9 @@ class TestAnnounceStoresEmbeddedParticipants:
         )
 
     def test_embedded_vendor_participant_stored_after_announce(
-        self, dl: SqliteDataLayer, announce_with_participants_event
+        self,
+        dl: SqliteDataLayer,
+        announce_with_participants_event: AnnounceVulnerabilityCaseReceivedEvent,
     ) -> None:
         """Vendor as_CaseParticipant embedded in Announce payload is stored
         independently — BT nodes can then look it up by UUID (#566)."""
@@ -1057,7 +1097,7 @@ class TestFirstSeedStatesLedgerPosition:
     def _announce(
         self,
         dl: SqliteDataLayer,
-        make_payload,
+        make_payload: MakePayload,
         case: as_VulnerabilityCase,
         **ports: Any,
     ) -> AnnounceVulnerabilityCaseReceivedUseCase:
@@ -1071,7 +1111,12 @@ class TestFirstSeedStatesLedgerPosition:
         event = make_payload(activity, at=dl)
         return AnnounceVulnerabilityCaseReceivedUseCase(dl, event, **ports)
 
-    def _seed(self, dl, make_payload, case) -> HandlerResult:
+    def _seed(
+        self,
+        dl: SqliteDataLayer,
+        make_payload: MakePayload,
+        case: VulnerabilityCase,
+    ) -> HandlerResult:
         return run_in_act(
             self._announce(
                 dl, make_payload, case, sync_port=SyncActivityAdapter(dl)
@@ -1109,7 +1154,7 @@ class TestFirstSeedStatesLedgerPosition:
 
         assert result.disposition is HandlerDisposition.APPLIED
         stored = dl.read(_CASE_ID)
-        assert stored is not None
+        assert isinstance(stored, VulnerabilityCase)
         assert stored.ledger_position == ahead
         # The replacement asks for what it lacks (SYNC-16-007): its chain
         # stores no entry, so it states the empty chain's position, naming

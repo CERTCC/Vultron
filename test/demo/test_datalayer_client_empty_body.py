@@ -22,13 +22,12 @@ from collections.abc import Callable
 
 import httpx2 as httpx
 import pytest
-from fastapi.responses import Response
 
 from vultron.demo.utils import DataLayerClient, client as utils
 
 
-def _answer(status_code: int, content: bytes) -> Callable[..., Response]:
-    def _request(method, url, **_kwargs: object) -> Response:
+def _answer(status_code: int, content: bytes) -> Callable[..., httpx.Response]:
+    def _request(method: str, url: str, **_kwargs: object) -> httpx.Response:
         return httpx.Response(
             status_code, content=content, request=httpx.Request(method, url)
         )

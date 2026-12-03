@@ -34,7 +34,7 @@ from vultron.core.models._helpers import own_annotations, strip_annotated
 BLANKS: tuple[str, ...] = ("", " ", "   ", "\t", "\n", " \t\n ")
 
 
-def declared_type(field: FieldInfo) -> Any:
+def declared_type(field: FieldInfo) -> object:
     """*field*'s annotation as declared, with a top-level ``Annotated`` restored.
 
     Pydantic strips a top-level ``Annotated[str, AfterValidator(...)]`` into
@@ -47,7 +47,7 @@ def declared_type(field: FieldInfo) -> Any:
     return field.annotation
 
 
-def leaf_types(annotation: Any) -> Iterator[Any]:
+def leaf_types(annotation: object) -> Iterator[object]:
     """Yield the leaf types *annotation* admits, with containers transparent.
 
     An ``Annotated[...]`` is a leaf — its validators are the point.  Both
@@ -67,14 +67,14 @@ def leaf_types(annotation: Any) -> Iterator[Any]:
         yield from leaf_types(arg)
 
 
-def string_leaves(annotation: Any) -> list[Any]:
+def string_leaves(annotation: object) -> list[object]:
     """The leaves of *annotation* whose bare type is ``str``."""
     return [
         leaf for leaf in leaf_types(annotation) if strip_annotated(leaf) is str
     ]
 
 
-def _union_members(annotation: Any) -> list[Any]:
+def _union_members(annotation: object) -> list[object]:
     """The non-``None`` members of a top-level union, else ``[annotation]``.
 
     A container's own parameters (``list[X]``) and an ``Annotated`` wrapper are
@@ -86,7 +86,7 @@ def _union_members(annotation: Any) -> list[Any]:
     return args or [annotation]
 
 
-def blank_probes(annotation: Any, blank: str) -> Iterator[Any]:
+def blank_probes(annotation: object, blank: str) -> Iterator[object]:
     """Yield *blank* shaped for each way *annotation* can carry a string.
 
     A bare ``str`` field takes the blank itself; a ``list[...]`` member takes
@@ -117,7 +117,8 @@ def blank_probes(annotation: Any, blank: str) -> Iterator[Any]:
                 yield probe
 
 
-def rejects_blank(annotation: Any) -> bool:
+# A type form: no static type names every annotation TypeAdapter accepts.
+def rejects_blank(annotation: Any) -> bool:  # noqa: ANN401
     """True when every shaped blank probe fails validation against *annotation*."""
     adapter = TypeAdapter(annotation)
     for blank in BLANKS:

@@ -1569,7 +1569,9 @@ def _wait_for_introduction(
 
     seen: dict = {}
 
-    def _get(self, path, **get_kwargs: Any) -> dict[Any, Any]:
+    def _get(
+        self: DataLayerClient, path: str, **get_kwargs: Any
+    ) -> dict[Any, Any]:
         seen["path"] = path
         seen["params"] = get_kwargs.get("params")
         return served

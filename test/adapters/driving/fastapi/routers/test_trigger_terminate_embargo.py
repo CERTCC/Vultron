@@ -230,6 +230,7 @@ def test_trigger_terminate_embargo_updates_em_state_to_exited(
     assert resp.status_code == status.HTTP_202_ACCEPTED
 
     updated_case = dl.read(case_obj.id_)
+    assert isinstance(updated_case, VulnerabilityCase)
     assert updated_case.current_status.em.state == EM.EXITED
 
 
@@ -250,6 +251,7 @@ def test_trigger_terminate_embargo_clears_active_embargo(
     assert resp.status_code == status.HTTP_202_ACCEPTED
 
     updated_case = dl.read(case_obj.id_)
+    assert isinstance(updated_case, VulnerabilityCase)
     assert updated_case.active_embargo is None
 
 
@@ -266,7 +268,9 @@ def test_trigger_terminate_embargo_invalid_em_state_returns_409(
     only an ACTIVE entry can be TERMINATED).
     """
     case_obj, _, _ = case_with_proposal
-    assert dl.read(case_obj.id_).em_state == EM.PROPOSED
+    stored = dl.read(case_obj.id_)
+    assert isinstance(stored, VulnerabilityCase)
+    assert stored.em_state == EM.PROPOSED
     make_case_manager(case_obj.id_, actor.id_, dl)  # EP-09-008
 
     resp = client_triggers.post(

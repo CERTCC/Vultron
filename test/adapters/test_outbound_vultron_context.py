@@ -74,7 +74,9 @@ _REGISTRY_VERBS = sorted(
 )
 
 
-def _nested_objects(value: Any, *, top: bool = True) -> list[dict[str, Any]]:
+def _nested_objects(
+    value: object, *, top: bool = True
+) -> list[dict[str, Any]]:
     """Every object (a dict with a ``type``) below the top level of ``value``."""
     found: list[dict[str, Any]] = []
     if isinstance(value, dict):
@@ -211,7 +213,9 @@ def test_a_stand_alone_wire_object_carries_the_context() -> None:
     ],
     ids=["vultron-string", "default-list", "reordered-list"],
 )
-def test_inbound_activity_parses_any_context_form(context: Any) -> None:
+def test_inbound_activity_parses_any_context_form(
+    context: str | list[str],
+) -> None:
     """Receive stays permissive: a string or a list ``@context`` parses.
 
     The activity keeps the context it arrived with, so it dumps that context

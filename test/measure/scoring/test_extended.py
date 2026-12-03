@@ -404,7 +404,9 @@ def test_each_walk_reads_one_vendor() -> None:
         ({"kind": ["FIX_READY"]}, EmbargoEnd.OTHER),
     ],
 )
-def test_an_embargo_exit_splits_by_its_cause(cause, end: EmbargoEnd) -> None:
+def test_an_embargo_exit_splits_by_its_cause(
+    cause: dict[str, Any] | None, end: EmbargoEnd
+) -> None:
     assert exit_end(_exit(3, cause)) is end
 
 

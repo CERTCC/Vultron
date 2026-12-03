@@ -427,7 +427,7 @@ def test_a_projection_bug_raises_rather_than_reads_as_a_refusal(
     """Only the sequence model's refusal is reported unprojectable: a
     ``ValidationError`` from building the members is a bug, so it raises."""
 
-    def broken(events, participant) -> None:
+    def broken(events: list[CaseEvent], participant: str) -> None:
         CaseEvent.model_validate({})
 
     monkeypatch.setattr(sequences_project, "_take_forced_ways_out", broken)
@@ -592,6 +592,7 @@ def test_two_vendors_expose_two_sequences_and_no_case_wide_one() -> None:
 
 
 def _imported_modules(module: ModuleType) -> set[str]:
+    assert module.__file__ is not None
     tree = ast.parse(Path(module.__file__).read_text(encoding="utf-8"))
     found: set[str] = set()
     for node in ast.walk(tree):

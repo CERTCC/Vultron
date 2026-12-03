@@ -72,6 +72,9 @@ from vultron.core.use_cases.received.case.engage_defer import (
     EngageCaseReceivedUseCase,
 )
 from vultron.enums.roles import CVDRole
+from vultron.wire.as2.vocab.base.objects.activities.transitive import (
+    as_TransitiveActivity,
+)
 
 DEFER_RULE = DeferCaseReceivedUseCase.sender_entitlement
 
@@ -638,6 +641,7 @@ def test_engage_case_tree_success(
 
     participant_id = case.actor_participant_index[actor_id]
     updated_participant = case_manager_datalayer.read(participant_id)
+    assert isinstance(updated_participant, CaseParticipant)
     latest_status = updated_participant.participant_statuses[-1]
     assert latest_status.rm.state == RM.ACCEPTED
 
@@ -726,6 +730,7 @@ def test_defer_case_tree_success(
 
     participant_id = case.actor_participant_index[actor_id]
     updated_participant = case_manager_datalayer.read(participant_id)
+    assert isinstance(updated_participant, CaseParticipant)
     latest_status = updated_participant.participant_statuses[-1]
     assert latest_status.rm.state == RM.DEFERRED
 
@@ -862,7 +867,9 @@ def test_engage_only_affects_target_actor(
     assert result.status == Status.SUCCESS
 
     updated_a = dl.read(participant_a.id_)
+    assert isinstance(updated_a, CaseParticipant)
     updated_b = dl.read(participant_b.id_)
+    assert isinstance(updated_b, CaseParticipant)
     assert updated_a.participant_statuses[-1].rm.state == RM.ACCEPTED
     # actor_b's RM state must be unchanged (START, from default init)
     assert updated_b.participant_statuses[-1].rm.state != RM.ACCEPTED
@@ -913,6 +920,7 @@ def test_engage_case_tree_idempotent(
 
     participant_id = case.actor_participant_index[actor_id]
     participant = case_manager_datalayer.read(participant_id)
+    assert isinstance(participant, CaseParticipant)
     assert participant.participant_statuses[-1].rm.state == RM.ACCEPTED
     # Second execution must NOT append a duplicate status entry
     accepted_entries = [
@@ -961,6 +969,7 @@ def test_defer_case_tree_idempotent(
 
     participant_id = case.actor_participant_index[actor_id]
     participant = case_manager_datalayer.read(participant_id)
+    assert isinstance(participant, CaseParticipant)
     assert participant.participant_statuses[-1].rm.state == RM.DEFERRED
     # Second execution must NOT append a duplicate status entry
     deferred_entries = [
@@ -1018,6 +1027,7 @@ def test_engage_case_tree_targets_constructor_actor_when_blackboard_differs(
     # Vendor's RM state must be ACCEPTED — not the CaseManager's.
     vendor_participant_id = case_with_manager.actor_participant_index[actor_id]
     updated_vendor = case_manager_datalayer.read(vendor_participant_id)
+    assert isinstance(updated_vendor, CaseParticipant)
     assert updated_vendor.participant_statuses[-1].rm.state == RM.ACCEPTED
 
     # CaseManager's participant must not have gained an RM entry.
@@ -1025,6 +1035,7 @@ def test_engage_case_tree_targets_constructor_actor_when_blackboard_differs(
         case_manager_actor_id
     ]
     cm_participant = case_manager_datalayer.read(cm_participant_id)
+    assert isinstance(cm_participant, CaseParticipant)
     assert not any(
         s.rm.state == RM.ACCEPTED for s in cm_participant.participant_statuses
     ), "CaseManager must not have been incorrectly transitioned to ACCEPTED"
@@ -1125,6 +1136,7 @@ def test_prioritize_subtree_engages_by_default(
     # The actor writes no status of its own (RSH-08-003, CM-23-016)
     participant_id = "https://example.org/participants/vendor-cp-002"
     updated_participant = datalayer.read(participant_id)
+    assert isinstance(updated_participant, CaseParticipant)
     assert updated_participant.participant_statuses[-1].rm.state == RM.VALID
 
     # An engage activity must have been created and added to outbox
@@ -1133,9 +1145,10 @@ def test_prioritize_subtree_engages_by_default(
 
     engage_activity_id = outbox_items[0]
     engage_activity = datalayer.read(engage_activity_id)
-    assert engage_activity is not None
+    assert isinstance(engage_activity, as_TransitiveActivity)
     assert str(engage_activity.type_) == "Join"
     assert engage_activity.actor == actor_id
+    assert not isinstance(engage_activity.object_, str)
     assert engage_activity.object_.id_ == case_with_manager.id_
 
 
@@ -1230,6 +1243,7 @@ def test_prioritize_subtree_defers_when_engage_path_fails(
     # The actor writes no status of its own (RSH-08-003, CM-23-016)
     participant_id = "https://example.org/participants/vendor-cp-002"
     updated_participant = datalayer.read(participant_id)
+    assert isinstance(updated_participant, CaseParticipant)
     assert updated_participant.participant_statuses[-1].rm.state == RM.VALID
 
     outbox_items = datalayer.clone_for_actor(actor_id).outbox_list()
@@ -1237,7 +1251,8 @@ def test_prioritize_subtree_defers_when_engage_path_fails(
 
     defer_activity_id = outbox_items[0]
     defer_activity = datalayer.read(defer_activity_id)
-    assert defer_activity is not None
+    assert isinstance(defer_activity, as_TransitiveActivity)
     assert str(defer_activity.type_) == "Ignore"
     assert defer_activity.actor == actor_id
+    assert not isinstance(defer_activity.object_, str)
     assert defer_activity.object_.id_ == case_with_manager.id_

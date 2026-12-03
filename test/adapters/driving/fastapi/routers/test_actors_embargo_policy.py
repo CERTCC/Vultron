@@ -37,6 +37,7 @@ from vultron.adapters.driven.datalayer_sqlite import (
 )
 from vultron.core.models.actor import CoreActor
 from vultron.core.models.embargo_policy import EmbargoPolicy
+from vultron.core.models.protocols import PersistableModel
 from vultron.core.services.embargo_duration import actor_default_duration
 
 _SLUG = "policy-vendor"
@@ -355,9 +356,14 @@ def _interleave_rival_writes(
     real = SqliteDataLayer.save_if_unchanged
     interleaved: list[int] = []
 
-    def rival_then_write(self, obj, expected) -> bool:
+    def rival_then_write(
+        self: SqliteDataLayer,
+        obj: PersistableModel,
+        expected: PersistableModel,
+    ) -> bool:
         if len(interleaved) < times:
             interleaved.append(len(interleaved) + 1)
+            assert isinstance(expected, CoreActor)
             rival(self, expected, interleaved[-1])
         return real(self, obj, expected)
 
@@ -365,12 +371,14 @@ def _interleave_rival_writes(
     return interleaved
 
 
-def _rename(store, profile: CoreActor, n: int) -> None:
+def _rename(store: SqliteDataLayer, profile: CoreActor, n: int) -> None:
     """A rival profile write that touches a field other than the policy."""
     store.save(profile.model_copy(update={"name": f"Renamed {n}"}))
 
 
-def _rival_publish(store, profile: CoreActor, _n: int) -> None:
+def _rival_publish(
+    store: SqliteDataLayer, profile: CoreActor, _n: int
+) -> None:
     """A rival publish of different terms, as a concurrent PUT would write."""
     store.save(
         type(profile).model_validate(

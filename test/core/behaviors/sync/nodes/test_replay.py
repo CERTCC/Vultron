@@ -48,6 +48,7 @@ from vultron.core.models.events.sync import RejectLogEntryReceivedEvent
 from vultron.core.ports.sync_activity import SyncActivityPort
 from vultron.enums.roles import CVDRole
 from vultron.wire.as2.factories import reject_log_entry_activity
+from vultron.wire.as2.vocab.base.objects.activities.transitive import as_Add
 from vultron.wire.as2.vocab.objects.case_ledger_entry import (
     as_CaseLedgerEntry as WireCaseLedgerEntry,
 )
@@ -558,6 +559,9 @@ def _queued_announces(
     rows = []
     for activity_id in datalayer.outbox_list():
         activity = datalayer.read(activity_id)
+        assert isinstance(activity, as_Add)
+        assert isinstance(activity.object_, CaseLedgerEntry)
+        assert isinstance(activity.to, list)
         rows.append((activity.object_.id_, [str(r) for r in activity.to]))
     return rows
 

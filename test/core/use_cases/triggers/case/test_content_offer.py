@@ -21,7 +21,7 @@ content.
 """
 
 from collections.abc import Callable
-from typing import Any
+from typing import Any, Never
 
 import pytest
 
@@ -50,6 +50,7 @@ from test.support.content_offer import (
 )
 from test.support.objects import make
 from vultron.adapters.driven.clock import SystemClock
+from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.adapters.driven.trigger_activity_adapter import (
     TriggerActivityAdapter,
 )
@@ -57,6 +58,8 @@ from vultron.core.behaviors.case.nodes import (
     content_offer as content_offer_nodes,
 )
 from vultron.core.models.actor import VultronOrganization
+from vultron.core.models.case_reference import CaseReference
+from vultron.core.models.vulnerability_item import VulnerabilityItem
 from vultron.core.use_cases.triggers.case import (
     SvcAcceptCaseContentOfferUseCase,
     SvcRejectCaseContentOfferUseCase,
@@ -76,6 +79,7 @@ from vultron.errors import (
     VultronNotFoundError,
     VultronValidationError,
 )
+from vultron.wire.as2.vocab.base.objects.activities.transitive import as_Offer
 
 
 @pytest.mark.spec("CM-34-001")
@@ -335,7 +339,7 @@ def test_an_offered_record_id_that_names_a_held_object_is_not_admitted(
     assert isinstance(dl.read(kind.record().id_), VultronOrganization)
 
 
-def _fail(*args: object, **kwargs: object) -> Any:
+def _fail(*args: object, **kwargs: object) -> Never:
     raise RuntimeError("the change step failed")
 
 
@@ -394,7 +398,7 @@ def test_a_failed_change_step_takes_the_accept_back_and_a_retry_sends_one(
 
 
 def _hold_an_object_under_the_record_id(
-    dl: Any, kind: OfferKind, offer: Any
+    dl: SqliteDataLayer, kind: OfferKind, offer: as_Offer
 ) -> str:
     dl.create(make(VultronOrganization, id_=kind.record().id_, name="Other"))
     deliver(dl, kind, offer)
@@ -402,7 +406,7 @@ def _hold_an_object_under_the_record_id(
 
 
 def _admit_another_offer_of_the_record(
-    dl: Any, kind: OfferKind, offer: Any
+    dl: SqliteDataLayer, kind: OfferKind, offer: as_Offer
 ) -> str:
     first = offer_of(kind, offer_id=f"{CASE_ID}/offers/first")
     deliver(dl, kind, first)
@@ -449,12 +453,12 @@ def test_the_admit_step_itself_refuses_a_record_that_is_not_new(
     assert listed(dl, kind) == held_list
 
 
-def _another_kind(kind: OfferKind) -> Any:
+def _another_kind(kind: OfferKind) -> VulnerabilityItem | CaseReference:
     (other,) = [k for k in KINDS if k.name != kind.name]
     return other.record()
 
 
-def _another_id(kind: OfferKind) -> Any:
+def _another_id(kind: OfferKind) -> VulnerabilityItem | CaseReference:
     return kind.record().model_copy(update={"id_": f"{CASE_ID}/other"})
 
 

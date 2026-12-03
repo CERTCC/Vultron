@@ -103,7 +103,7 @@ def _later(current: CaseStatus, em: EM, pxa: CS_pxa) -> CaseStatus:
     )
 
 
-def _apply(bridge: BTBridge, status_object: Any) -> BTExecutionResult:
+def _apply(bridge: BTBridge, status_object: object) -> BTExecutionResult:
     entry = _to_persistable_entry(
         HashChainLedgerRecord(
             case_id=CASE_ID,

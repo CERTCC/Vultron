@@ -38,6 +38,7 @@ from vultron.demo.recordings.compare import (
     compare_runs,
 )
 from vultron.demo.recordings.layout import Recording
+from vultron.demo.recordings.topology import ContainerTopology
 from vultron.demo.recordings.traces import ScenarioRun, write_run
 from vultron.demo.scenario.registry import discover_scenarios
 from vultron.demo.scenario.registry.spec import ScenarioSpec
@@ -570,7 +571,9 @@ class TestCompareCli:
         this side's current evidence."""
         write_run(_stub_run("retired-scenario"), tmp_path)
 
-        def _die(spec, _topology) -> Never:
+        def _die(
+            spec: ScenarioSpec, _topology: ContainerTopology | None
+        ) -> Never:
             raise DemoRecordingError(f"the {spec.name} recorder died")
 
         monkeypatch.setattr(compare, "record_scenario", _die)

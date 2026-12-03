@@ -210,7 +210,7 @@ def test_report_replicated_to_post_transfer_participant(
     )
     assert transfer_result.status == Status.SUCCESS
     updated_case = datalayer.read(CASE_ID)
-    assert updated_case is not None
+    assert isinstance(updated_case, VulnerabilityCase)
     # Sanity: the ownership transfer applied on the replica.
     assert updated_case.attributed_to == NEW_OWNER_ACTOR_ID
 

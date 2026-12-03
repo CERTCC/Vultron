@@ -410,13 +410,11 @@ _U = DurationUndefined
     ],
 )
 def test_a_duration_holds_exactly_the_times_its_reason_implies(
-    fields: dict[str, DurationUndefined | datetime | tuple[str]]
-    | dict[str, DurationUndefined | datetime]
-    | dict[str, datetime],
+    fields: dict[str, object],
     message: str,
 ) -> None:
     with pytest.raises(ValidationError, match=message):
-        EmbargoDuration(**fields)
+        EmbargoDuration.model_validate(fields)
 
 
 def test_a_participant_is_counted_once() -> None:

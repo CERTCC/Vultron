@@ -50,6 +50,7 @@ from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_participant import CaseParticipant
 from vultron.core.models.embargo_termination import EmbargoTermination
 from vultron.core.models.pending_assertion import ASSERTED_ACTIVITY_KEY
+from vultron.core.models.protocols import PersistableModel
 from vultron.core.states.em import EM
 from vultron.core.states.participant_embargo_consent import (
     EmbargoConsentState,
@@ -786,7 +787,9 @@ class TestProposeEmbargoLifecycleNodeOnBehalfOfAProposer:
         reads: list[str] = []
         read = dl.read
 
-        def counting_read(object_id: str, *args: Any, **kwargs: Any) -> Any:
+        def counting_read(
+            object_id: str, *args: Any, **kwargs: Any
+        ) -> PersistableModel | None:
             if object_id == revision_id:
                 reads.append(object_id)
             return read(object_id, *args, **kwargs)

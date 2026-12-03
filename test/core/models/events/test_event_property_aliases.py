@@ -46,6 +46,7 @@ from vultron.core.models.events.actor import (
 )
 from vultron.core.models.events.base import (
     MessageSemantics,
+    VultronEvent,
 )
 from vultron.core.models.events.case import (
     AddReportToCaseReceivedEvent,
@@ -157,7 +158,9 @@ _previewed = make(
 )
 
 
-def _mk(cls, semantic: MessageSemantics, **fields: Any):
+def _mk[E: VultronEvent](
+    cls: type[E], semantic: MessageSemantics, **fields: Any
+) -> E:
     """Construct an event with the required base fields and extra field overrides."""
     if "ledger_position" in cls.model_fields:
         fields.setdefault("ledger_position", TEST_SENDER_POSITION)
@@ -544,7 +547,7 @@ def test_a_case_status_names_the_owner_of_its_history() -> None:
     ids=[c[0].__name__ for c in _CASES],
 )
 def test_named_aliases_resolve_to_correct_base_fields(
-    cls,
+    cls: type[VultronEvent],
     semantic: MessageSemantics,
     fields: dict,
     alias_pairs: list[tuple[str, str]],
@@ -577,7 +580,7 @@ def test_named_aliases_resolve_to_correct_base_fields(
     ids=lambda x: x.__name__ if hasattr(x, "__name__") else str(x),
 )
 def test_aliases_return_none_when_backing_field_is_absent(
-    cls, semantic: MessageSemantics, alias_names: list[str]
+    cls: type[VultronEvent], semantic: MessageSemantics, alias_names: list[str]
 ) -> None:
     """Named aliases must return None when the backing VultronEvent field is not set."""
     event = _mk(cls, semantic)
@@ -586,6 +589,12 @@ def test_aliases_return_none_when_backing_field_is_absent(
             f"{cls.__name__}.{alias} should be None when backing field is absent"
         )
 
+
+type _StubInviteEvent = type[
+    InviteActorToCaseReceivedEvent
+    | AcceptInviteActorToCaseReceivedEvent
+    | RejectInviteActorToCaseReceivedEvent
+]
 
 _STUB_CASES = [
     (
@@ -624,7 +633,7 @@ _STUB_CASES = [
     ids=[c[0].__name__ for c in _STUB_CASES],
 )
 def test_stub_invite_case_id_is_the_id_its_object_names(
-    cls,
+    cls: _StubInviteEvent,
     semantic: MessageSemantics,
     fields: dict[str, CoreObject | PreviewedCaseReference | VultronActivity]
     | dict[str, PreviewedCaseReference | VultronActivity],
@@ -644,7 +653,7 @@ def test_stub_invite_case_id_is_the_id_its_object_names(
     ids=[c[0].__name__ for c in _STUB_CASES],
 )
 def test_an_invite_naming_no_case_is_refused(
-    cls,
+    cls: _StubInviteEvent,
     semantic: MessageSemantics,
     fields: dict[str, CoreObject | PreviewedCaseReference | VultronActivity]
     | dict[str, PreviewedCaseReference | VultronActivity],

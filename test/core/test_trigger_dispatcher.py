@@ -462,6 +462,6 @@ def test_real_registry_runs_add_on_behalf_status_to_a_status_result(
     assert last.vf is not None
     assert last.vf.state == CS_vf.vf
     stored = dl.read(result.status_id)
-    assert stored is not None
+    assert isinstance(stored, as_ParticipantStatus)
     assert stored.vf is not None
     assert stored.vf.state == CS_vf.Vf

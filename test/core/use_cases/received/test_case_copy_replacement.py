@@ -51,6 +51,7 @@ from vultron.core.use_cases.triggers.requests import (
     AddNoteToCaseTriggerRequest,
 )
 from vultron.wire.as2.factories import read_ledger_position_activity
+from vultron.wire.as2.vocab.base.objects.activities.base import as_Activity
 from vultron.wire.as2.vocab.base.objects.actors import as_Service
 
 from ._ledger_network import (
@@ -64,7 +65,7 @@ from ._ledger_network import (
 _REFLECTED = "storing it as a no-op"
 
 
-def _send(net: LedgerNetwork, activity: Any) -> None:
+def _send(net: LedgerNetwork, activity: as_Activity) -> None:
     """Deliver *activity* to the CASE_MANAGER, as its sender's outbox would."""
     verdict = net.receive(MANAGER, json.loads(dump_outbound_body(activity)))
     assert verdict.disposition is HandlerDisposition.APPLIED, verdict.reason

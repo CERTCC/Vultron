@@ -17,8 +17,6 @@ id held as some other activity, or an Offer that carries no item or
 reference, is refused rather than answered.
 """
 
-from typing import Any
-
 import pytest
 
 from test.support.objects import authored_at, make
@@ -29,6 +27,7 @@ from vultron.adapters.driven.trigger_activity_adapter import (
 )
 from vultron.errors import VultronValidationError
 from vultron.wire.as2.factories import recommend_actor_activity
+from vultron.wire.as2.vocab.base.objects.activities.base import as_Activity
 from vultron.wire.as2.vocab.base.objects.activities.transitive import as_Add
 from vultron.wire.as2.vocab.base.objects.object_types import as_Note
 
@@ -39,7 +38,7 @@ _OFFER_ID = "https://example.org/activities/offer"
 
 
 def _adapter_holding(
-    monkeypatch: pytest.MonkeyPatch, held: Any
+    monkeypatch: pytest.MonkeyPatch, held: as_Activity
 ) -> TriggerActivityAdapter:
     """An adapter whose store holds *held* as the received *_OFFER_ID*."""
     monkeypatch.setattr(

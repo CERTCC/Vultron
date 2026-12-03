@@ -18,16 +18,13 @@ DETERMINISTIC default produces AlwaysSucceed nodes; STOCHASTIC bundle
 produces the correct fuzzer classes.
 """
 
-from collections.abc import Callable
-from typing import Any
-
 import py_trees
 
-from test.core.behaviors.case.test_received_path_branch import _Marker
 from vultron.core.behaviors.call_out import unwrap_call_out
 from vultron.core.behaviors.call_out.answer import CallOutAnswer
 from vultron.core.behaviors.call_out.backend import CallOutBackend
 from vultron.core.behaviors.call_out.nodes import AlwaysSucceed
+from vultron.core.behaviors.call_out.protocol import CallOutBackendFactory
 from vultron.core.behaviors.report.assign_vul_id_tree import (
     create_assign_vul_id_tree,
 )
@@ -44,8 +41,8 @@ from vultron.demo.fuzzer.report_management.assign_vul_id import (
 CASE_ID = "https://example.org/cases/test-001"
 
 
-def _marker_factory(label) -> Callable[[Any], _Marker]:
-    def factory(name) -> _Marker:
+def _marker_factory(label: str) -> CallOutBackendFactory:
+    def factory(name: str) -> CallOutBackend:
         class _Marker(CallOutBackend):
             def answer(self) -> CallOutAnswer:
                 return CallOutAnswer.yes()
@@ -86,7 +83,7 @@ def test_stochastic_bundle_children_are_fuzzer_nodes() -> None:
 def test_id_assignable_factory_used() -> None:
     sentinel = {"called": False}
 
-    def custom_factory(name) -> _Marker:
+    def custom_factory(name: str) -> CallOutBackend:
         sentinel["called"] = True
 
         class _Marker(CallOutBackend):
@@ -106,7 +103,7 @@ def test_id_assignable_factory_used() -> None:
 def test_in_scope_factory_used() -> None:
     sentinel = {"called": False}
 
-    def custom_factory(name) -> _Marker:
+    def custom_factory(name: str) -> CallOutBackend:
         sentinel["called"] = True
 
         class _Marker(CallOutBackend):
@@ -125,8 +122,8 @@ def test_in_scope_factory_used() -> None:
 
 def test_both_factories_replaceable() -> None:
     bundle = AssignVulIdCallOutBundle(
-        id_assignable_factory=_marker_factory("IA"),  # type: ignore[arg-type]
-        in_scope_factory=_marker_factory("IS"),  # type: ignore[arg-type]
+        id_assignable_factory=_marker_factory("IA"),
+        in_scope_factory=_marker_factory("IS"),
     )
     tree = create_assign_vul_id_tree(case_id=CASE_ID, call_out=bundle)
     tree_str = py_trees.display.ascii_tree(tree)

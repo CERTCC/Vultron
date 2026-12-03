@@ -346,7 +346,9 @@ _SHAPES: dict[str, tuple[str, str, str]] = {
 }
 
 
-def _snapshot(recipe: Recipe, adapter: TriggerActivityAdapter) -> Any:
+def _snapshot(
+    recipe: Recipe, adapter: TriggerActivityAdapter
+) -> dict[str, Any]:
     activity_id, blob = recipe(adapter)
     snapshot = json.loads(blob)
     assert snapshot["id"] == activity_id

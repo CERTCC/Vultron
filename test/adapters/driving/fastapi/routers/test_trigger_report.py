@@ -387,7 +387,9 @@ def test_trigger_validate_report_sends_to_case_manager_and_writes_nothing(
     """
     from vultron.core.participants.authority import resolve_case_manager_id
 
-    case_obj = dl.find_case_by_report_id(offer.object_)
+    report_id = offer.object_
+    assert isinstance(report_id, str)
+    case_obj = dl.find_case_by_report_id(report_id)
     assert case_obj is not None
     case_manager_id = resolve_case_manager_id(case_obj, dl)
     assert case_manager_id is not None
@@ -405,7 +407,7 @@ def test_trigger_validate_report_sends_to_case_manager_and_writes_nothing(
     assert activity is not None
     assert getattr(activity, "to", None) == [case_manager_id]
 
-    link_id = VultronReportCaseLink.build_id(offer.object_)
+    link_id = VultronReportCaseLink.build_id(report_id)
     link = dl.read(link_id)
     failure = "The validate-report trigger must not latch its own report link"
     assert isinstance(link, VultronReportCaseLink), failure

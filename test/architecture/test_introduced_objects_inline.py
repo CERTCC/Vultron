@@ -548,7 +548,7 @@ class _StrSubclass(str):
     ],
 )
 def test_the_bare_string_check_sees_through_a_hidden_str(
-    annotation, admits: bool
+    annotation: object, admits: bool
 ) -> None:
     """The typed-object check below is only as good as this predicate."""
     assert _admits_a_bare_string(annotation) is admits

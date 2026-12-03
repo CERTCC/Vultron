@@ -606,7 +606,7 @@ def test_stating_positions_is_one_act(monkeypatch: pytest.MonkeyPatch) -> None:
     original = BTBridge.execute_with_setup
     seen: list[tuple[object, bool]] = []
 
-    def _spy(bridge, *args: Any, **kwargs: Any) -> BTExecutionResult:
+    def _spy(bridge: BTBridge, *args: Any, **kwargs: Any) -> BTExecutionResult:
         seen.append((kwargs.get("at"), tree_lock_held()))
         return original(bridge, *args, **kwargs)
 

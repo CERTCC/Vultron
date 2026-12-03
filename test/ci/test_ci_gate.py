@@ -375,7 +375,9 @@ class Clock:
         self.now += seconds
 
 
-def _wait(github: FakeGitHub, clock: Clock, **overrides: float) -> Any:
+def _wait(
+    github: FakeGitHub, clock: Clock, **overrides: float
+) -> tuple[Any, bool]:
     timing: dict[str, float] = {
         "grace_seconds": 90,
         "poll_seconds": 60,
@@ -519,7 +521,9 @@ _ENV = {
 def _capture_wait(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
     seen: dict[str, Any] = {}
 
-    def fake_wait(github: Any, own_path: str, **timing: float) -> Any:
+    def fake_wait(
+        github: object, own_path: str, **timing: float
+    ) -> tuple[object, bool]:
         seen.update(github=github, own_path=own_path, **timing)
         return gate.Verdict(green=["T: success"]), False
 

@@ -45,7 +45,7 @@ the ordering and, in a real sub-session, the behaviour it produces.
 
 import contextlib
 import warnings
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Sequence
 from pathlib import Path
 from typing import Any, Never
 
@@ -69,16 +69,16 @@ class SpecMarkedItem:
     def __init__(self, *spec_ids: Any) -> None:
         self.spec_ids = tuple(i for i in spec_ids if i is not None)
 
-    def get_closest_marker(self, name):
+    def get_closest_marker(self, name: str) -> pytest.Mark | None:
         return next(iter(self.iter_markers(name)), None)
 
-    def iter_markers(self, name=None):
+    def iter_markers(self, name: str | None = None) -> Iterator[pytest.Mark]:
         if name in (None, "spec") and self.spec_ids:
             return iter([pytest.mark.spec(*self.spec_ids).mark])
         return iter([])
 
     def add_marker(
-        self, marker
+        self, marker: object
     ) -> Never:  # pragma: no cover - no marker is added
         raise AssertionError("the spec gate must not add markers")
 
@@ -88,7 +88,7 @@ def _raise_on_load(
 ) -> Callable[[Any], Never]:
     """Return a ``load_registry`` replacement that raises *exc*."""
 
-    def _fail(spec_dir) -> Never:
+    def _fail(spec_dir: Path) -> Never:
         raise exc
 
     return _fail
@@ -108,9 +108,14 @@ def _escalated(*categories: Any) -> Iterator[None]:
         yield
 
 
-def _run_gate(items: list[SpecMarkedItem] = ()) -> None:
+def _run_gate(items: Sequence[SpecMarkedItem] = ()) -> None:
     """Invoke the hook under test with *items*."""
-    root_conftest.pytest_collection_modifyitems(None, None, list(items))
+    # The hook reads only the items' markers: stand-ins, and no session.
+    root_conftest.pytest_collection_modifyitems(
+        None,  # pyright: ignore[reportArgumentType]
+        None,  # pyright: ignore[reportArgumentType]
+        list(items),  # pyright: ignore[reportArgumentType]
+    )
 
 
 def _redirect_spec_dir(
@@ -356,7 +361,7 @@ class TestWarningIsNotEscalated:
     _ENTRY = "always::vultron.metadata.specs.SpecRegistryUnavailableWarning"
 
     @staticmethod
-    def _filters(pytestconfig) -> list[Any]:
+    def _filters(pytestconfig: pytest.Config) -> list[Any]:
         return list(pytestconfig.getini("filterwarnings"))
 
     def test_unavailable_warning_has_an_always_entry(

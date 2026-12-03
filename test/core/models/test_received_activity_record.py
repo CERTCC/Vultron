@@ -343,6 +343,7 @@ def test_the_replay_rows_round_trip_through_the_datalayer(
         )
     )
     stored = dl.read(ReceivedActivityRecord.build_id(ACTIVITY_ID))
+    assert isinstance(stored, ReceivedActivityRecord)
     assert stored.replay_rows_json == rows
     assert json.loads(stored.replay_rows_json)[0]["id_"] == NOTE_ID
 

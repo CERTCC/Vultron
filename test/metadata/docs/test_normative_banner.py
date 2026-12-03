@@ -20,11 +20,11 @@ from vultron.metadata.docs.normative_banner import (
     NORMATIVE_PAGES,
     NOT_NORMATIVE_BANNER,
     SPECIFICATION_GOVERNS_PAGES,
+    CheckResult,
     check_normative_banner,
     main,
 )
 from vultron.metadata.file_loading import MetadataLoadError, MetadataLoadErrors
-from vultron.metadata.planning.ci_mirror._run import CheckResult
 
 _NORMATIVE = ("spec/part.md",)
 _GOVERNS = ("design/model.md",)

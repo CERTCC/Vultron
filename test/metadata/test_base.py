@@ -39,7 +39,7 @@ from vultron.metadata.base import (
     parse_mkdocs_config,
     relative_posix,
 )
-from vultron.metadata.file_loading import MetadataLoadError
+from vultron.metadata.file_loading import MetadataLoadError, YamlLoader
 
 
 def test_yields_sorted_relative_texts_under_each_directory(
@@ -77,7 +77,7 @@ def test_markdown_files_are_sorted_and_skip_pruned_directories(
         (tmp_path / rel).write_text(rel)
     asked: list[str] = []
 
-    def prune(directory):
+    def prune(directory: Path) -> bool:
         asked.append(directory.relative_to(tmp_path).as_posix())
         return directory.name == "skip"
 
@@ -163,7 +163,7 @@ class TestMkDocsConfigCache:
         parsed: list[object] = []
         real_load = yaml.load
 
-        def counting_load(stream, Loader):
+        def counting_load(stream: str, Loader: YamlLoader) -> object:
             parsed.append(stream)
             return real_load(stream, Loader=Loader)
 
@@ -200,7 +200,7 @@ def test_gh_issue_state_asks_gh_for_the_issue_number(
 ) -> None:
     calls: list[list[str]] = []
 
-    def fake_run(argv, **kwargs: Any) -> CompletedProcess[str]:
+    def fake_run(argv: list[str], **kwargs: Any) -> CompletedProcess[str]:
         calls.append(argv)
         assert kwargs["check"] is True
         return subprocess.CompletedProcess(
@@ -221,7 +221,7 @@ def test_gh_issue_view_names_the_repository_and_fields(
         "state": "OPEN",
     }
 
-    def fake_run(argv, **kwargs: object) -> CompletedProcess[str]:
+    def fake_run(argv: list[str], **kwargs: object) -> CompletedProcess[str]:
         calls.append(argv)
         return subprocess.CompletedProcess(
             argv, 0, stdout=json.dumps(answer), stderr=""
@@ -249,7 +249,7 @@ def test_gh_issue_view_names_the_repository_and_fields(
 def test_gh_issue_state_raises_a_lookup_error_on_unexpected_output(
     monkeypatch: pytest.MonkeyPatch, stdout: str
 ) -> None:
-    def fake_run(argv, **kwargs: object) -> CompletedProcess[str]:
+    def fake_run(argv: list[str], **kwargs: object) -> CompletedProcess[str]:
         return subprocess.CompletedProcess(argv, 0, stdout=stdout, stderr="")
 
     monkeypatch.setattr(base_module.subprocess, "run", fake_run)

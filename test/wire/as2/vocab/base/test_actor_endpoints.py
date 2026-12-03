@@ -465,7 +465,7 @@ def test_inbound_rule_reaches_an_item_nested_in_an_endpoint_dict(
         "published": "2026-01-01T00:00:00+00:00",
     }
 
-    def actor_with(collection_item: dict[str, Any]) -> Any:
+    def actor_with(collection_item: dict[str, Any]) -> as_Service:
         collection: dict[str, Any] = {
             "type": "OrderedCollection",
             "id": f"{ACTOR_ID}/{field_name}",

@@ -50,6 +50,7 @@ from vultron.wire.as2.parser import parse_activity
 from vultron.wire.as2.vocab.base.objects.activities.base import as_Activity
 from vultron.wire.as2.vocab.base.objects.activities.transitive import (
     as_Reject,
+    as_TransitiveActivity,
 )
 from vultron.wire.as2.vocab.examples import vocab_examples
 from vultron.wire.as2.vocab.extension_activities import as_Refuse
@@ -76,8 +77,10 @@ def _notice(refused: dict[str, Any] | None = None, **kwargs: Any) -> as_Refuse:
     )
 
 
-def _received(activity: as_Activity) -> Any:
-    return parse_activity(json.loads(json.dumps(wire_body(activity))))
+def _received(activity: as_Activity) -> as_TransitiveActivity:
+    parsed = parse_activity(json.loads(json.dumps(wire_body(activity))))
+    assert isinstance(parsed, as_TransitiveActivity)
+    return parsed
 
 
 def _event(activity: as_Activity) -> RefusalNoticeReceivedEvent:
@@ -164,6 +167,7 @@ def test_a_refuse_of_a_request_is_the_notice_and_its_reject_the_decline(
     refused = _received(_notice(request))
     declined = _received(decline)
 
+    assert not isinstance(refused.object_, str)
     assert str(refused.object_.type_) == request["type"]
     assert find_matching_semantics(refused) is MessageSemantics.REFUSAL_NOTICE
     assert find_matching_semantics(declined) is decline_semantics

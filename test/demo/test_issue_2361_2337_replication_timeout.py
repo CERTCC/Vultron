@@ -80,7 +80,7 @@ from vultron.demo.helpers.vendor_story.continuations import (
 )
 from vultron.demo.scenario.rcvcv_demo import C1, C2, V1, V2
 from vultron.demo.scenario.rcvcv_demo.fragments import every_replica_converges
-from vultron.demo.utils import reset_demo_failures
+from vultron.demo.utils import DataLayerClient, reset_demo_failures
 from vultron.demo.utils.failures import _demo_failures
 
 _CASE_ID = "urn:uuid:test-case-2361-0001"
@@ -160,7 +160,11 @@ def test_rv_reporter_timeout_records_single_gate_failure_not_two_check_failures(
     )
 
     def _vfd_poll(
-        client, case_id, actor_id, expected_states, **kw: object
+        client: DataLayerClient,
+        case_id: str,
+        actor_id: str,
+        expected_states: set[object],
+        **kw: object,
     ) -> None:
         if client is reporter_client:
             raise AssertionError(
@@ -286,7 +290,10 @@ def test_rcvcv_sync_verification_uses_gate_not_check_for_ledger_coverage(
     )
 
     def _ledger_coverage(
-        client, case_id, expected_tail_index, timeout_seconds
+        client: DataLayerClient,
+        case_id: str,
+        expected_tail_index: int,
+        timeout_seconds: float,
     ) -> None:
         if client is reporter_client:
             raise AssertionError(
@@ -361,7 +368,10 @@ def test_rcvcv_sync_verification_non_v2_timeout_is_at_least_30s(
     timeouts_by_client_id: dict[int, float] = {}
 
     def _ledger_coverage(
-        client, case_id, expected_tail_index, timeout_seconds
+        client: DataLayerClient,
+        case_id: str,
+        expected_tail_index: int,
+        timeout_seconds: float,
     ) -> None:
         timeouts_by_client_id[id(client)] = timeout_seconds
 

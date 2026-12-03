@@ -25,6 +25,7 @@ from pathlib import Path
 
 import base58
 import pytest
+from fastapi.testclient import TestClient
 
 from test.adapters.driving.fastapi._redelivery import served_store
 from test.support.signing import TEST_PROOF_CREATED
@@ -79,7 +80,7 @@ def _fail_with(key: signing.SigningKey) -> None:
 
 
 @pytest.fixture
-def served_actor(tmp_path: Path) -> Iterator[tuple[str, object]]:
+def served_actor(tmp_path: Path) -> Iterator[tuple[str, TestClient]]:
     actor_id = canonical_actor_uri(_SEGMENT)
     dl = SqliteDataLayer(
         f"sqlite:///{tmp_path / 'vendor.db'}", actor_id=actor_id
@@ -90,7 +91,7 @@ def served_actor(tmp_path: Path) -> Iterator[tuple[str, object]]:
 
 @pytest.mark.spec("ENC-01-007")
 def test_a_seeded_private_key_reaches_no_log_and_no_api_response(
-    served_actor: tuple[str, object], caplog: pytest.LogCaptureFixture
+    served_actor: tuple[str, TestClient], caplog: pytest.LogCaptureFixture
 ) -> None:
     actor_id, client = served_actor
     caplog.set_level(logging.DEBUG)

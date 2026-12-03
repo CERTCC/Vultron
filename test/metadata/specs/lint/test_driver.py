@@ -378,7 +378,7 @@ def test_main_check_closing_pr_flag_reaches_lint(
 ) -> None:
     seen: dict[str, object] = {}
 
-    def fake_lint(spec_dir, **kwargs: Any) -> int:
+    def fake_lint(spec_dir: Path, **kwargs: Any) -> int:
         seen.update(kwargs)
         return 0
 
@@ -397,7 +397,7 @@ def test_main_check_debt_owners_flag_reaches_lint(
     """`--check-debt-owners` is what CI passes; without it lint stays offline."""
     seen: dict[str, object] = {}
 
-    def fake_lint(spec_dir, **kwargs: Any) -> int:
+    def fake_lint(spec_dir: Path, **kwargs: Any) -> int:
         seen.update(kwargs)
         return 0
 

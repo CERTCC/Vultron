@@ -17,7 +17,6 @@ Instead it writes a pending VultronReportCaseLink and sends Create(CaseProposal)
 """
 
 from collections.abc import Callable
-from typing import Any
 
 import pytest
 from py_trees.behaviour import Behaviour
@@ -33,6 +32,7 @@ from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.adapters.driven.trigger_activity_adapter import (
     TriggerActivityAdapter,
 )
+from vultron.config.actor import ActorConfig
 from vultron.core.behaviors.sender_entitlement import (
     SenderEntitlementKind,
     SenderRule,
@@ -894,8 +894,12 @@ class TestSubmitReportDisposition:
     OFFER_ID = "https://example.org/activities/offer-disp-1"
 
     def _run(
-        self, to=None, report=True, actor_config=None, dl=None
-    ) -> tuple[HandlerResult, SqliteDataLayer | Any]:
+        self,
+        to: list[str] | None = None,
+        report: bool = True,
+        actor_config: ActorConfig | None = None,
+        dl: SqliteDataLayer | None = None,
+    ) -> tuple[HandlerResult, SqliteDataLayer]:
         from vultron.core.models.actor import VultronService
 
         report_obj = (
@@ -1097,7 +1101,11 @@ class TestSubmitReportKeepsWhatArrived:
     OFFER_ID = "https://example.org/activities/offer-keep-1"
 
     def _run(
-        self, to, report=True, actor_config=None, sender=None
+        self,
+        to: list[str] | None,
+        report: bool = True,
+        actor_config: ActorConfig | None = None,
+        sender: str | None = None,
     ) -> tuple[HandlerResult, SqliteDataLayer]:
         from vultron.core.models.actor import VultronService
 
@@ -1133,7 +1141,9 @@ class TestSubmitReportKeepsWhatArrived:
         )
         return result, dl
 
-    def _assert_kept(self, dl: SqliteDataLayer, *, record=True) -> None:
+    def _assert_kept(
+        self, dl: SqliteDataLayer, *, record: bool = True
+    ) -> None:
         from vultron.core.models.offer_record import VultronOfferRecord
 
         assert dl.read(self.REPORT_ID) is not None

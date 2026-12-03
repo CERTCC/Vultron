@@ -42,7 +42,7 @@ _CONTEXT = "https://example.org/cases/case-001"
 
 
 def _make(
-    attributed_to=_ACTOR, context=_CONTEXT, **kw: Any
+    attributed_to: str = _ACTOR, context: str = _CONTEXT, **kw: Any
 ) -> CaseParticipant:
     return make(
         CaseParticipant, attributed_to=attributed_to, context=context, **kw
@@ -270,7 +270,7 @@ class TestRoleSubclasses:
 
     @pytest.mark.parametrize(("cls", "expected_roles"), _ROLE_SUBCLASS_CASES)
     def test_case_roles_set_by_validator(
-        self, cls, expected_roles: list[CVDRole]
+        self, cls: type[CaseParticipant], expected_roles: list[CVDRole]
     ) -> None:
         """Role subclass sets exactly the expected roles."""
         p = make(cls, attributed_to=_ACTOR, context=_CONTEXT)
@@ -281,14 +281,14 @@ class TestRoleSubclasses:
 
     @pytest.mark.parametrize(("cls", "expected_roles"), _ROLE_SUBCLASS_CASES)
     def test_is_case_participant_subclass(
-        self, cls, expected_roles: list[CVDRole]
+        self, cls: type[CaseParticipant], expected_roles: list[CVDRole]
     ) -> None:
         """All role subclasses are subclasses of CaseParticipant."""
         assert issubclass(cls, CaseParticipant)
 
     @pytest.mark.parametrize(("cls", "expected_roles"), _ROLE_SUBCLASS_CASES)
     def test_type_still_case_participant(
-        self, cls, expected_roles: list[CVDRole]
+        self, cls: type[CaseParticipant], expected_roles: list[CVDRole]
     ) -> None:
         """All role subclasses retain type_ == 'CaseParticipant'."""
         p = make(cls, attributed_to=_ACTOR, context=_CONTEXT)
@@ -368,7 +368,9 @@ class TestAcceptedStatusOnReporterSubclasses:
     @pytest.mark.parametrize(
         "cls", [VendorParticipant, DeployerParticipant, CoordinatorParticipant]
     )
-    def test_non_reporter_status_rm_start(self, cls) -> None:
+    def test_non_reporter_status_rm_start(
+        self, cls: type[CaseParticipant]
+    ) -> None:
         """Non-reporter subclasses start at RM.START."""
         p = make(cls, attributed_to=_ACTOR, context=_CONTEXT)
         assert p.participant_status is not None

@@ -147,7 +147,7 @@ def _proposal_event() -> OfferCaseOwnershipTransferReceivedEvent:
 
 
 def _tree(
-    transferee_id: str | None = TRANSFEREE_ID, sender=VENDOR_ID
+    transferee_id: str | None = TRANSFEREE_ID, sender: str = VENDOR_ID
 ) -> Behaviour:
     return create_propose_ownership_transfer_tree(
         case_id=CASE_ID,
@@ -158,7 +158,7 @@ def _tree(
     )
 
 
-def _make_nodes(node) -> list[MakeOwnershipTransferOfferNode]:
+def _make_nodes(node: Behaviour) -> list[MakeOwnershipTransferOfferNode]:
     """Every ``MakeOwnershipTransferOfferNode`` under *node*."""
     found = [node] if isinstance(node, MakeOwnershipTransferOfferNode) else []
     for child in getattr(node, "children", []):

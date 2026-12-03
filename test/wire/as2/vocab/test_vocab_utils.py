@@ -65,7 +65,7 @@ def _candidate_example_funcs() -> list:
     return sorted(funcs, key=lambda f: f.__name__)
 
 
-def _requires_arguments(func) -> bool:
+def _requires_arguments(func: Callable[..., object]) -> bool:
     return any(
         p.default is inspect.Parameter.empty
         and p.kind

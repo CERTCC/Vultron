@@ -23,6 +23,7 @@ reachable through the caller's ``dict`` (ISSUE-3584).
 
 import copy
 import math
+from collections.abc import Callable
 from typing import Any
 
 import pytest
@@ -162,7 +163,9 @@ def test_body_that_is_not_json_is_refused(value: object) -> None:
         ),
     ],
 )
-def test_body_that_json_would_rewrite_is_refused(mutate: Any) -> None:
+def test_body_that_json_would_rewrite_is_refused(
+    mutate: Callable[[dict[str, Any]], object],
+) -> None:
     """A value ``json.dumps`` rewrites would seal a body that never arrived."""
     body = _offer_report()
     mutate(body)

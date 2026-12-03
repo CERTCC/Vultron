@@ -97,7 +97,7 @@ class TestClaimReplayPosition:
             case_id=CASE_ID, peer_id=PARTICIPANT_ACTOR_ID, updated_at=ACT_AT
         ).id_
         stored = datalayer.read(state_id)
-        assert stored is not None
+        assert isinstance(stored, VultronReplicationState)
         assert stored.last_replayed_from_hash == "abc"
 
     @pytest.mark.spec("SYNC-15-003")
@@ -131,6 +131,8 @@ class TestClaimReplayPosition:
             case_id=CASE_ID, peer_id=PARTICIPANT_ACTOR_ID, updated_at=ACT_AT
         ).id_
         state = datalayer.read(state_id)
+        assert isinstance(state, VultronReplicationState)
+        assert state.last_replayed_at is not None
         state.last_replayed_at = state.last_replayed_at - timedelta(
             seconds=REPLAY_COOLDOWN_SECONDS + 1
         )
@@ -208,7 +210,9 @@ class TestClaimReplayPosition:
             case_id=CASE_ID, peer_id=PARTICIPANT_ACTOR_ID, updated_at=ACT_AT
         ).id_
         state = datalayer.read(state_id)
+        assert isinstance(state, VultronReplicationState)
         # Older than the genesis cooldown, but well inside the mid-chain one.
+        assert state.last_replayed_at is not None
         state.last_replayed_at = state.last_replayed_at - timedelta(
             seconds=GENESIS_REPLAY_COOLDOWN_SECONDS + 1
         )
@@ -252,6 +256,8 @@ def _age_last_replay(
         case_id=CASE_ID, peer_id=peer_id, updated_at=ACT_AT
     ).id_
     state = datalayer.read(state_id)
+    assert isinstance(state, VultronReplicationState)
+    assert state.last_replayed_at is not None
     state.last_replayed_at = state.last_replayed_at - timedelta(
         seconds=seconds
     )
@@ -317,7 +323,9 @@ class TestNoProgressBackoff:
         state_id = VultronReplicationState(
             case_id=CASE_ID, peer_id=PARTICIPANT_ACTOR_ID, updated_at=ACT_AT
         ).id_
-        assert datalayer.read(state_id).replays_at_position == 2
+        state = datalayer.read(state_id)
+        assert isinstance(state, VultronReplicationState)
+        assert state.replays_at_position == 2
 
     @pytest.mark.spec("SYNC-15-010")
     @pytest.mark.spec("SYNC-15-013")

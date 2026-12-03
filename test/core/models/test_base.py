@@ -64,7 +64,7 @@ REQUIRED_KWARGS: dict[type, dict] = {
 }
 
 
-def make_instance(cls, **extra: Any):
+def make_instance[T: CoreObject](cls: type[T], **extra: Any) -> T:
     """Create a domain object instance with minimum required fields plus any extras."""
     kwargs = dict(REQUIRED_KWARGS.get(cls, {}))
     kwargs.update(extra)
@@ -72,18 +72,21 @@ def make_instance(cls, **extra: Any):
 
 
 @pytest.mark.parametrize("cls", DOMAIN_OBJECT_CLASSES)
-def test_inherits_from_core_object(cls) -> None:
+def test_inherits_from_core_object(cls: type[CoreObject]) -> None:
+
     assert issubclass(cls, CoreObject)
 
 
 @pytest.mark.parametrize("cls", DOMAIN_OBJECT_CLASSES)
-def test_has_as_id(cls) -> None:
+def test_has_as_id(cls: type[CoreObject]) -> None:
+
     obj = make_instance(cls)
     assert obj.id_.startswith("urn:uuid:")
 
 
 @pytest.mark.parametrize("cls", DOMAIN_OBJECT_CLASSES)
-def test_has_as_type(cls) -> None:
+def test_has_as_type(cls: type[CoreObject]) -> None:
+
     obj = make_instance(cls)
     assert obj.type_
 
@@ -97,7 +100,8 @@ DERIVES_ITS_OWN_NAME = frozenset({CaseStatus, EmbargoEvent})
 
 
 @pytest.mark.parametrize("cls", DOMAIN_OBJECT_CLASSES)
-def test_has_name_field(cls) -> None:
+def test_has_name_field(cls: type[CoreObject]) -> None:
+
     obj = make_instance(cls)
     if cls in DERIVES_ITS_OWN_NAME:
         assert obj.name, f"{cls.__name__} should derive a display name"

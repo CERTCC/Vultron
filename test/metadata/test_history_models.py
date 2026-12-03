@@ -75,7 +75,10 @@ class TestNewHistoryEntry:
         self, model_cls: type[NewHistoryEntry]
     ) -> None:
         with pytest.raises(ValidationError):
-            model_cls(type=HistoryEntryType.idea, source="SRC")
+            # The title is left out on purpose, to see it refused.
+            model_cls(  # pyright: ignore[reportCallIssue]
+                type=HistoryEntryType.idea, source="SRC"
+            )
 
     def test_empty_source_rejected(
         self, model_cls: type[NewHistoryEntry]

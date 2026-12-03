@@ -271,7 +271,7 @@ class TestDimensionStateRead:
         [None, "urn:case-status:ref", object(), SimpleNamespace(pxa=None)],
         ids=["none", "bare-reference", "no-dimension", "none-dimension"],
     )
-    def test_no_dimension_reads_as_none(self, carrier) -> None:
+    def test_no_dimension_reads_as_none(self, carrier: object) -> None:
         assert dimension_state(carrier, "pxa") is None
 
     def test_flat_attribute_is_not_read(self) -> None:
@@ -292,5 +292,7 @@ class TestDimensionStateRead:
             (EmbargoConsent, False),
         ],
     )
-    def test_is_dimension_model(self, annotation, expected: bool) -> None:
+    def test_is_dimension_model(
+        self, annotation: object, expected: bool
+    ) -> None:
         assert is_dimension_model(annotation) is expected

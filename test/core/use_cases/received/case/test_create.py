@@ -41,6 +41,7 @@ from test.support.case_owner import (
     CONSTRUCTED_CASE_OWNERSHIP,
 )
 from test.support.objects import authored_at, make
+from test.support.received import MakePayload
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.events import CreateCaseReceivedEvent, VultronEvent
@@ -158,7 +159,9 @@ def create_activity(case_with_participant: tuple[Any, ...]) -> as_Create:
 
 
 @pytest.fixture
-def create_event(make_payload: Callable[..., Any], create_activity: as_Create):
+def create_event(
+    make_payload: MakePayload, create_activity: as_Create
+) -> CreateCaseReceivedEvent:
     return make_payload(create_activity)
 
 
@@ -173,7 +176,7 @@ class TestBootstrapCreateAccepted:
     def test_case_seeded_in_datalayer(
         self,
         dl: SqliteDataLayer,
-        create_event,
+        create_event: CreateCaseReceivedEvent,
         case_with_participant: tuple[Any, ...],
     ) -> None:
         """After a valid bootstrap, the case replica exists in the DataLayer."""
@@ -192,7 +195,7 @@ class TestBootstrapCreateAccepted:
     def test_redelivered_bootstrap_is_skipped(
         self,
         dl: SqliteDataLayer,
-        create_event,
+        create_event: CreateCaseReceivedEvent,
         case_with_participant: tuple[Any, ...],
     ) -> None:
         """A second bootstrap for a replica already seeded is a no-op."""
@@ -206,7 +209,7 @@ class TestBootstrapCreateAccepted:
     def test_report_case_link_updated_with_case_id(
         self,
         dl: SqliteDataLayer,
-        create_event,
+        create_event: CreateCaseReceivedEvent,
         case_with_participant: tuple[Any, ...],
     ) -> None:
         """Bootstrap updates ReportCaseLink.case_id (CBT-01-006)."""
@@ -222,7 +225,7 @@ class TestBootstrapCreateAccepted:
     def test_report_case_link_updated_with_case_manager_id(
         self,
         dl: SqliteDataLayer,
-        create_event,
+        create_event: CreateCaseReceivedEvent,
         case_with_participant: tuple[Any, ...],
     ) -> None:
         """Bootstrap extracts case_manager_id from CASE_MANAGER participant
@@ -258,14 +261,14 @@ class TestBootstrapCreateRejectedBadSender:
 
     @pytest.fixture
     def imposter_event(
-        self, make_payload: Callable[..., Any], imposter_activity: as_Create
-    ):
+        self, make_payload: MakePayload, imposter_activity: as_Create
+    ) -> CreateCaseReceivedEvent:
         return make_payload(imposter_activity)
 
     def test_case_not_created(
         self,
         dl: SqliteDataLayer,
-        imposter_event,
+        imposter_event: CreateCaseReceivedEvent,
         case_with_participant: tuple[Any, ...],
     ) -> None:
         """Case must NOT be seeded when sender ≠ case_creator_id."""
@@ -286,7 +289,7 @@ class TestBootstrapCreateRejectedBadSender:
     def test_link_not_updated(
         self,
         dl: SqliteDataLayer,
-        imposter_event,
+        imposter_event: CreateCaseReceivedEvent,
         case_with_participant: tuple[Any, ...],
     ) -> None:
         """ReportCaseLink must NOT be updated when bootstrap is rejected."""
@@ -312,7 +315,7 @@ class TestBootstrapCreateNoLink:
     def test_case_not_created_without_link(
         self,
         dl: SqliteDataLayer,
-        create_event,
+        create_event: CreateCaseReceivedEvent,
         case_with_participant: tuple[Any, ...],
     ) -> None:
         """Without a ReportCaseLink, CreateCaseReceivedUseCase is a no-op."""

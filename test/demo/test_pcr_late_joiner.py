@@ -54,7 +54,6 @@ is present in ``replica.case_participants``.
 
 import asyncio
 from collections.abc import Iterator
-from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
@@ -78,6 +77,9 @@ from vultron.demo.in_process import (
     create_isolated_actor_app,
 )
 from vultron.demo.utils import case_actor_id_for_report
+from vultron.wire.as2.vocab.base.objects.activities.transitive import (
+    as_TransitiveActivity,
+)
 
 # ---------------------------------------------------------------------------
 # Constants — all IDs use HTTP-routable URIs
@@ -664,7 +666,7 @@ class TestLateJoinerSequence:
         lj_dl = late_joiner_iso.store_for(lj_actor_id)
         assert lj_dl.read(case_id) is not None
 
-        def _object_type(activity: Any) -> str | None:
+        def _object_type(activity: as_TransitiveActivity) -> str | None:
             return getattr(activity.object_, "type_", None)
 
         [invite] = [

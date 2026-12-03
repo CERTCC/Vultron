@@ -53,8 +53,11 @@ from vultron.core.behaviors.inbox import (
     process_payload,
 )
 from vultron.core.dispatcher import DirectActivityDispatcher
-from vultron.core.models.events import MessageSemantics
+from vultron.core.models.case import VulnerabilityCase
+from vultron.core.models.case_participant import CaseParticipant
+from vultron.core.models.events import MessageSemantics, VultronEvent
 from vultron.core.models.use_case_result import HandlerResult
+from vultron.core.ports.datalayer import DataLayer
 from vultron.core.ports.dispatcher import ActivityDispatcher
 from vultron.wire.as2.factories import rm_create_report_activity
 from vultron.wire.as2.vocab.base.objects.activities.base import as_Activity
@@ -104,7 +107,7 @@ def _use_case_returning(verdict: HandlerResult) -> type:
     """A received use case that does nothing but return *verdict*."""
 
     class _StubUseCase:
-        def __init__(self, dl: Any, request: Any) -> None:
+        def __init__(self, dl: DataLayer, request: VultronEvent) -> None:
             pass
 
         def execute(self) -> HandlerResult:
@@ -237,7 +240,7 @@ def test_unhandled_semantics_is_not_processed(
 class _RaisingUseCase:
     """A received use case that fails, so the inbox answers with a fault."""
 
-    def __init__(self, dl: Any, request: Any) -> None:
+    def __init__(self, dl: DataLayer, request: VultronEvent) -> None:
         pass
 
     def execute(self) -> HandlerResult:
@@ -739,9 +742,12 @@ def test_received_create_of_a_case_record_is_refused_case_unchanged(
     assert dl.outbox_list() == []
     assert dl.list_objects("CaseLedgerEntry") == []
     stored_case = dl.read(_RETIRED_CASE_ID)
-    assert stored_case is not None
+    assert isinstance(stored_case, VulnerabilityCase)
     assert stored_case.notes == []
-    assert dl.read(activity.object_.id_) is None
+    created = activity.object_
+    assert not isinstance(created, str)
+    assert created.id_ is not None
+    assert dl.read(created.id_) is None
 
 
 # ---------------------------------------------------------------------------
@@ -752,8 +758,11 @@ _IMPOSTER_CASE_ID = "https://example.org/cases/c-chain-imposter"
 
 
 def _case_with(
-    case_id: str, name: str, participants: list[Any], **fields: Any
-) -> Any:
+    case_id: str,
+    name: str,
+    participants: list[CaseParticipant],
+    **fields: Any,
+) -> VulnerabilityCase:
     """A wire case whose roster and participant index list *participants*."""
     from vultron.wire.as2.vocab.objects.vulnerability_case import (
         as_VulnerabilityCase,
@@ -768,15 +777,15 @@ def _case_with(
         **fields,
     )
     for participant in participants:
+        assert participant.attributed_to is not None
         case.actor_participant_index[participant.attributed_to] = (
             participant.id_
         )
     return case
 
 
-def _self_managed_case() -> Any:
+def _self_managed_case() -> VulnerabilityCase:
     """A case whose snapshot names the sender as its own CASE_MANAGER (#4674)."""
-    from vultron.core.models.case_participant import CaseParticipant
     from vultron.enums.roles import CVDRole
 
     participant = make(
@@ -945,9 +954,8 @@ _LEGIT_CASE_ID = "https://example.org/cases/c-chain-legit"
 _LEGIT_REPORT_ID = "https://example.org/reports/r-chain-legit"
 
 
-def _managed_case() -> Any:
+def _managed_case() -> VulnerabilityCase:
     """The case as its CASE_MANAGER sends it: the receiver is a participant."""
-    from vultron.core.models.case_participant import CaseParticipant
     from vultron.core.models.dimensions import RmDimension
     from vultron.core.models.participant_status import ParticipantStatus
     from vultron.core.states.rm import RM
@@ -1014,7 +1022,6 @@ def test_reporter_after_bootstrap_accepts_case_manager_announce(
     stored, and an imposter ``Announce`` for the same case, whose own snapshot
     names the imposter as CASE_MANAGER, is refused (AC-3).
     """
-    from vultron.core.models.case_participant import CaseParticipant
     from vultron.core.models.report import VulnerabilityReport
     from vultron.core.models.report_case_link import VultronReportCaseLink
     from vultron.core.participants.authority import (

@@ -135,6 +135,12 @@ def _tree(ran: _Ran) -> py_trees.behaviour.Behaviour:
     )
 
 
+def _event_activity() -> VultronActivity:
+    activity = _event().activity
+    assert activity is not None
+    return activity
+
+
 def _record(dl: SqliteDataLayer) -> ReceivedActivityRecord | None:
     record = dl.read(ReceivedActivityRecord.build_id(ACTIVITY_ID))
     return record if isinstance(record, ReceivedActivityRecord) else None
@@ -152,11 +158,11 @@ def _stub(dl: SqliteDataLayer) -> None:
     )
 
 
-def _archive(dl) -> None:
-    archive_received(dl, _event().activity)
+def _archive(dl: SqliteDataLayer) -> None:
+    archive_received(dl, _event_activity())
 
 
-def _waiting(dl) -> None:
+def _waiting(dl: SqliteDataLayer) -> None:
     event = _event()
     assert event.received_evidence is not None
     hold_for_replay(
@@ -239,7 +245,7 @@ def test_a_message_left_in_holding_with_no_verdict_runs_again(
     moves it to ``HANDLED``, which is how the stages after it read the run
     as a re-run (SYNC-18-009, SYNC-21-018, CLP-10-044).
     """
-    intake_received(scenario.dl, _event().activity)
+    intake_received(scenario.dl, _event_activity())
     ran = _Ran()
     tree = _tree(ran)
 
@@ -260,7 +266,7 @@ def test_a_second_rerun_keeps_the_record_handled(
     scenario: BTTestScenario,
 ) -> None:
     """A re-run that also ended with no verdict leaves ``HANDLED`` for the next."""
-    intake_received(scenario.dl, _event().activity)
+    intake_received(scenario.dl, _event_activity())
     scenario.run(_tree(_Ran()), activity=_event())
 
     result = scenario.run(_tree(_Ran()), activity=_event())

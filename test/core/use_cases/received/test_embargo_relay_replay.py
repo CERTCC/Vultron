@@ -51,7 +51,10 @@ from vultron.core.models.case_ledger_entry import CaseLedgerEntry
 from vultron.core.models.case_participant import CaseParticipant
 from vultron.core.models.embargo_event import EmbargoEvent
 from vultron.core.models.events import MessageSemantics
-from vultron.core.models.use_case_result import HandlerDisposition
+from vultron.core.models.use_case_result import (
+    HandlerDisposition,
+    HandlerResult,
+)
 from vultron.core.services.dereference import references_to_fetch
 from vultron.core.states.cs import CS_pxa
 from vultron.core.states.em import EM
@@ -114,7 +117,7 @@ def _propose(net: _Network, suffix: str, days: int) -> str:
 
 def _owner_decides(
     net: _Network, embargo_id: str, *, accept: bool = True
-) -> Any:
+) -> HandlerResult:
     """The owner gets its relayed Invite and decides the proposal (ADR-0180).
 
     A revision is the owner's to answer (EP-09-006), so its replica holds
@@ -515,7 +518,7 @@ def _bare_uri_invite_at_owner(net: _Network) -> tuple[Any, dict[str, Any]]:
 
 def _receive_rehydrated(
     net: _Network, receiver: str, body: dict[str, Any]
-) -> Any:
+) -> HandlerResult:
     """Route *body* at *receiver* after rehydrating it, as the inbox does."""
     activity = rehydrate(parse_activity(body), net.stores[receiver])
     assert isinstance(activity, as_Activity)
@@ -524,7 +527,7 @@ def _receive_rehydrated(
     )
 
 
-def _receive_after_fetch(net: _Network, body: dict[str, Any]) -> Any:
+def _receive_after_fetch(net: _Network, body: dict[str, Any]) -> HandlerResult:
     """OWNER stores the fetched terms, then rehydrates and routes *body*."""
     terms = net.stores[MANAGER].read(body["object"])
     assert isinstance(terms, EmbargoEvent)

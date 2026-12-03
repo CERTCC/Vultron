@@ -69,6 +69,9 @@ from vultron.core.models.embargo_termination import (
     EmbargoTermination,
     threat_signals_of,
 )
+from vultron.core.models.events.embargo import (
+    InviteToEmbargoOnCaseReceivedEvent,
+)
 from vultron.core.models.use_case_result import (
     HandlerDisposition,
     HandlerResult,
@@ -643,9 +646,12 @@ def _participant_of(
     )
 
 
-def _proposer_of(event, dl: SqliteDataLayer) -> str:
+def _proposer_of(
+    event: InviteToEmbargoOnCaseReceivedEvent, dl: SqliteDataLayer
+) -> str:
     """The proposer the received Invite tree publishes for *event*."""
     attributed_to = event.activity.attributed_to
+    assert event.context_id is not None
     return attributed_proposer_id(
         dl,
         sender_id=event.actor_id,

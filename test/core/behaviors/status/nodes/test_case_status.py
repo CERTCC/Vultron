@@ -140,7 +140,9 @@ class TestCheckCaseStatusIdempotencyNode:
         self, populated_dl: SqliteDataLayer
     ) -> None:
         case = populated_dl.read(CASE_ID)
+        assert isinstance(case, VulnerabilityCase)
         status = populated_dl.read(STATUS_ID)
+        assert isinstance(status, CaseStatus)
         case.case_statuses.append(status)
         populated_dl.save(case)
 

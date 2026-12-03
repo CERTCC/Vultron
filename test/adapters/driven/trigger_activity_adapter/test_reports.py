@@ -27,7 +27,9 @@ from vultron.adapters.driven.trigger_activity_adapter import (
 )
 from vultron.core.models.embargo_event import EmbargoEvent
 from vultron.core.models.offer_record import VultronOfferRecord
+from vultron.core.models.protocols import PersistableModel
 from vultron.core.models.report import VulnerabilityReport
+from vultron.core.ports.datalayer import StorableRecord
 from vultron.core.services.received_activity import held_received_body
 from vultron.errors import VultronAlreadyExistsError, VultronNotFoundError
 from vultron.wire.as2.factories import rm_submit_report_activity
@@ -42,7 +44,7 @@ _COORDINATOR = "https://example.org/actors/coordinator"
 _CASE_ID = "https://example.org/cases/case-001"
 
 
-def _make_report(dl) -> as_VulnerabilityReport:
+def _make_report(dl: SqliteDataLayer) -> as_VulnerabilityReport:
     report = make(
         as_VulnerabilityReport, name="CVE-2025-001", content="PoC details"
     )
@@ -50,7 +52,7 @@ def _make_report(dl) -> as_VulnerabilityReport:
     return report
 
 
-def _make_offer(adapter, dl):
+def _make_offer(adapter: TriggerActivityAdapter, dl: SqliteDataLayer) -> str:
     report = _make_report(dl)
     offer_id, _ = adapter.submit_report(
         report_id=report.id_,
@@ -125,10 +127,10 @@ class TestSubmitReport:
 
         original_create = dl.create
 
-        def failing_create(obj) -> None:
-            if isinstance(obj, VultronOfferRecord):
+        def failing_create(record: StorableRecord | PersistableModel) -> None:
+            if isinstance(record, VultronOfferRecord):
                 raise RuntimeError("simulated DB failure")  # noqa: TRY004  # ruff-baseline #3353
-            return original_create(obj)
+            return original_create(record)
 
         dl.create = failing_create
 
@@ -165,10 +167,12 @@ class TestSubmitReport:
 
         original_create = dl.create
 
-        def offer_record_already_exists(obj) -> None:
-            if isinstance(obj, VultronOfferRecord):
+        def offer_record_already_exists(
+            record: StorableRecord | PersistableModel,
+        ) -> None:
+            if isinstance(record, VultronOfferRecord):
                 raise VultronAlreadyExistsError("already exists")
-            return original_create(obj)
+            return original_create(record)
 
         dl.create = offer_record_already_exists
 
@@ -193,12 +197,12 @@ class TestSubmitReport:
         original_create = dl.create
         original_delete = dl.delete
 
-        def failing_create(obj) -> None:
-            if isinstance(obj, VultronOfferRecord):
+        def failing_create(record: StorableRecord | PersistableModel) -> None:
+            if isinstance(record, VultronOfferRecord):
                 raise RuntimeError("simulated DB failure")  # noqa: TRY004  # ruff-baseline #3353
-            return original_create(obj)
+            return original_create(record)
 
-        def failing_delete(table, id_) -> Never:
+        def failing_delete(table: str, id_: str) -> Never:
             raise OSError("delete also broken")
 
         dl.create = failing_create
@@ -390,7 +394,9 @@ def _received_offer(dl: SqliteDataLayer) -> tuple[str, str]:
     return offer.id_, report.id_
 
 
-def _validate(adapter, offer_id, report_id):
+def _validate(
+    adapter: TriggerActivityAdapter, offer_id: str, report_id: str
+) -> tuple[str, str]:
     return adapter.validate_report(
         offer_id=offer_id,
         report_id=report_id,
@@ -399,7 +405,9 @@ def _validate(adapter, offer_id, report_id):
     )
 
 
-def _close(adapter, offer_id, report_id):
+def _close(
+    adapter: TriggerActivityAdapter, offer_id: str, report_id: str
+) -> tuple[str, str]:
     return adapter.close_report(
         offer_id=offer_id,
         report_id=report_id,
@@ -408,13 +416,17 @@ def _close(adapter, offer_id, report_id):
     )
 
 
-def _invalidate(adapter, offer_id, report_id):
+def _invalidate(
+    adapter: TriggerActivityAdapter, offer_id: str, report_id: str
+) -> tuple[str, str]:
     return adapter.invalidate_report(
         offer_id=offer_id, actor=_COORDINATOR, at=authored_at()
     )
 
 
-def _ack(adapter, offer_id, report_id):
+def _ack(
+    adapter: TriggerActivityAdapter, offer_id: str, report_id: str
+) -> tuple[str, str]:
     return adapter.ack_report(
         offer_id=offer_id, actor=_COORDINATOR, at=authored_at()
     )

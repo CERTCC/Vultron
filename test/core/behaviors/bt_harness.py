@@ -49,6 +49,8 @@ from vultron.adapters.driven.trigger_activity_adapter import (
 )
 from vultron.adapters.driven.wire_render.as2 import As2WireRenderAdapter
 from vultron.core.behaviors.bridge import BTBridge, BTExecutionResult
+from vultron.core.models.case import VulnerabilityCase
+from vultron.core.models.protocols import PersistableModel
 from vultron.core.models.report_case_link import VultronReportCaseLink
 from vultron.core.states.rm import RM
 
@@ -186,7 +188,7 @@ class BTTestScenario:
         self,
         tree: py_trees.behaviour.Behaviour,
         actor_id: str | None = None,
-        activity: Any = None,
+        activity: object = None,
         **context_data: Any,
     ) -> BTExecutionResult:
         """Execute a node or tree through BTBridge; clears blackboard first.
@@ -334,7 +336,7 @@ class BTTestScenario:
 
     def assert_object_in_dl(
         self, obj_id: str, type_key: str | None = None
-    ) -> Any:
+    ) -> PersistableModel:
         """Assert object exists in the DataLayer; return it.
 
         Args:
@@ -412,7 +414,7 @@ class BTTestScenario:
         """
         self.assert_type_count("VulnerabilityCase", expected)
 
-    def assert_case_exists(self) -> Any:
+    def assert_case_exists(self) -> VulnerabilityCase:
         """Assert exactly one VulnerabilityCase in DataLayer and return it.
 
         Returns:
@@ -432,7 +434,8 @@ class BTTestScenario:
             f"{case_id!r} from DataLayer.by_type('VulnerabilityCase') "
             "to be readable, but DataLayer.read() returned None"
         )
-        return cast(Any, case)
+        assert isinstance(case, VulnerabilityCase)
+        return case
 
     def assert_note_attached_to_case(self, note_id: str, case_id: str) -> None:
         """Assert that ``note_id`` appears in the case's notes list.

@@ -33,6 +33,7 @@ from test.core.use_cases.received.actor.test_case_joining_replies import (
 from test.core.use_cases.received.conftest import (
     seed_store_owner_as_case_manager,
 )
+from test.core.use_cases.triggers.conftest import ActorStore
 from test.core.use_cases.triggers.embargo.conftest import (
     _build_active_embargo_case,
 )
@@ -61,6 +62,7 @@ from test.support.ledger import ledger_entries
 from test.support.objects import authored_at, make
 from test.support.received import received_event
 from vultron.adapters.driven.clock import SystemClock
+from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.adapters.driven.sync_activity_adapter import SyncActivityAdapter
 from vultron.adapters.driven.trigger_activity_adapter import (
     TriggerActivityAdapter,
@@ -126,7 +128,7 @@ def _deadline(invite: dict[str, Any]) -> datetime:
 
 
 def _answer(
-    dl: Any,
+    dl: SqliteDataLayer,
     reply: type[as_Accept | as_Reject],
     *,
     manager_id: str,
@@ -148,7 +150,7 @@ def _answer(
     )
 
 
-def _plain_case(dl: Any, manager_id: str) -> VulnerabilityCase:
+def _plain_case(dl: SqliteDataLayer, manager_id: str) -> VulnerabilityCase:
     case = make(
         VulnerabilityCase,
         attributed_to=manager_id,
@@ -162,7 +164,10 @@ def _plain_case(dl: Any, manager_id: str) -> VulnerabilityCase:
 
 
 def _terminate(
-    dl: Any, owner_id: str, case_id: str, at: datetime | None = None
+    dl: SqliteDataLayer,
+    owner_id: str,
+    case_id: str,
+    at: datetime | None = None,
 ) -> None:
     """End the embargo as *owner_id*, in an act at *at* (the wall clock).
 
@@ -185,7 +190,7 @@ def _terminate(
 
 @pytest.mark.spec("CM-11-014")
 def test_deadline_is_the_configured_window_after_published(
-    actor_store,
+    actor_store: ActorStore,
 ) -> None:
     """With no embargo the deadline is ``published`` + ``default_rsvp_window``."""
     manager, dl = actor_store("CaseManager")
@@ -201,7 +206,7 @@ def test_deadline_is_the_configured_window_after_published(
 
 @pytest.mark.spec("CM-11-014")
 def test_deadline_is_capped_at_the_end_of_the_embargo_it_carries(
-    actor_store,
+    actor_store: ActorStore,
 ) -> None:
     """An active embargo ending before the window caps the deadline (EP-07-006)."""
     manager, dl = actor_store("CaseManager")
@@ -234,7 +239,7 @@ def test_deadline_is_capped_at_the_end_of_the_embargo_it_carries(
 @pytest.mark.spec("CM-11-014")
 @pytest.mark.spec("CM-17-002")
 def test_a_revise_stub_deadline_is_capped_by_the_embargo_in_force(
-    actor_store,
+    actor_store: ActorStore,
 ) -> None:
     """In EM REVISE the stub's embargo in force caps its deadline.
 
@@ -294,7 +299,7 @@ def test_stub_invite_is_a_stale_expiry_ask_closed_by_accept_and_reject() -> (
 
 
 def _expire_then_terminate(
-    dl: Any,
+    dl: SqliteDataLayer,
     invite: dict[str, Any],
     owner_id: str,
     case_id: str,
@@ -307,7 +312,7 @@ def _expire_then_terminate(
 @pytest.mark.spec("CM-11-040")
 @pytest.mark.spec("CM-11-039")
 def test_expiry_writes_nothing_and_a_late_accept_still_joins(
-    actor_store,
+    actor_store: ActorStore,
 ) -> None:
     """Expiry only stops the wait: the record is untouched and a late Accept joins."""
     owner, dl = actor_store("Vendor Owner")
@@ -344,7 +349,7 @@ def test_expiry_writes_nothing_and_a_late_accept_still_joins(
 
 @pytest.mark.spec("CM-11-040")
 def test_a_late_reject_closes_the_record_as_a_live_one_would(
-    actor_store,
+    actor_store: ActorStore,
 ) -> None:
     manager, dl = actor_store("CaseManager")
     invitee, _ = actor_store("Vendor")
@@ -371,7 +376,7 @@ def test_a_late_reject_closes_the_record_as_a_live_one_would(
     ids=["at-the-deadline-is-expired", "one-instant-before-is-live"],
 )
 def test_the_deadline_itself_is_expired(
-    actor_store,
+    actor_store: ActorStore,
     offset: timedelta,
     reissued: bool,
 ) -> None:
@@ -396,7 +401,7 @@ def test_the_deadline_itself_is_expired(
 @pytest.mark.spec("CM-11-042")
 @pytest.mark.spec("CM-11-015")
 def test_reinvite_replaces_the_earlier_stub_on_the_same_record(
-    actor_store,
+    actor_store: ActorStore,
 ) -> None:
     """The fresh Invite names the earlier one; only the fresh one can be accepted."""
     manager, dl = actor_store("CaseManager")
@@ -439,7 +444,7 @@ def test_reinvite_replaces_the_earlier_stub_on_the_same_record(
 @pytest.mark.spec("CM-11-042")
 @pytest.mark.spec("CM-11-044")
 def test_in_reply_to_on_a_stub_invite_survives_parse_and_extraction(
-    actor_store,
+    actor_store: ActorStore,
 ) -> None:
     """``inReplyTo`` is the standard AS2 property: the wire parser keeps it, the
     sealed body carries it, the Invite is still matched as a stub Invite, and
@@ -464,7 +469,9 @@ def test_in_reply_to_on_a_stub_invite_survives_parse_and_extraction(
 
 @pytest.mark.spec("CM-11-046")
 @pytest.mark.spec("CM-11-015")
-def test_a_reject_of_the_replaced_stub_is_honoured(actor_store) -> None:
+def test_a_reject_of_the_replaced_stub_is_honoured(
+    actor_store: ActorStore,
+) -> None:
     manager, dl = actor_store("CaseManager")
     invitee, _ = actor_store("Vendor")
     dl.create(invitee)
@@ -486,7 +493,7 @@ def test_a_reject_of_the_replaced_stub_is_honoured(actor_store) -> None:
 
 @pytest.mark.spec("CM-11-043")
 def test_manager_refuses_a_reinvite_of_a_closed_participant(
-    actor_store,
+    actor_store: ActorStore,
 ) -> None:
     """The CASE_MANAGER's own tree refuses it too, with nothing queued."""
     manager, dl = actor_store("CaseManager")
@@ -498,9 +505,11 @@ def test_manager_refuses_a_reinvite_of_a_closed_participant(
     _hold_case_owner(dl, case.id_, manager.id_)
     # The Case Owner's own Invite, as it arrives (CM-17-007); the trigger
     # would refuse it before sending, so it is built here.
+    stored_case = dl.read_case(case.id_)
+    assert stored_case is not None
     owner_invite = rm_invite_to_case_activity(
         invitee,
-        case=dl.read_case(case.id_),
+        case=stored_case,
         roles=["vendor"],
         actor=manager.id_,
         to=[manager.id_],
@@ -530,7 +539,7 @@ def test_manager_refuses_a_reinvite_of_a_closed_participant(
 
 @pytest.mark.spec("CM-11-016")
 def test_an_expired_unanswered_stub_is_not_reissued_on_an_embargo_change(
-    actor_store,
+    actor_store: ActorStore,
 ) -> None:
     """Only an outstanding stub (unanswered, not expired) is re-issued."""
     owner, dl = actor_store("Vendor Owner")
@@ -549,7 +558,7 @@ def test_an_expired_unanswered_stub_is_not_reissued_on_an_embargo_change(
 
 @pytest.mark.spec("CM-11-016")
 def test_a_joined_invitee_is_not_reissued_on_an_embargo_change(
-    actor_store,
+    actor_store: ActorStore,
 ) -> None:
     """An invitee that accepted has answered; nothing is re-issued to it."""
     owner, dl = actor_store("Vendor Owner")
@@ -583,7 +592,7 @@ def test_a_joined_invitee_is_not_reissued_on_an_embargo_change(
 @pytest.mark.spec("CM-11-044")
 @pytest.mark.spec("CM-11-016")
 def test_a_replacement_carries_a_new_deadline_and_current_terms_and_roles(
-    actor_store,
+    actor_store: ActorStore,
 ) -> None:
     """The replacement keeps the roles, restamps the deadline, names the old."""
     owner, dl = actor_store("Vendor Owner")
@@ -625,7 +634,7 @@ def test_a_replacement_carries_a_new_deadline_and_current_terms_and_roles(
 @pytest.mark.spec("CLP-07-015")
 @pytest.mark.spec("CM-11-016")
 def test_a_termination_whose_stub_re_issue_fails_is_not_kept(
-    actor_store,
+    actor_store: ActorStore,
 ) -> None:
     """An act and the re-issue it makes due succeed or fail as one.
 
@@ -678,7 +687,7 @@ def test_a_termination_whose_stub_re_issue_fails_is_not_kept(
 
 @pytest.mark.spec("CM-11-016")
 def test_a_received_embargo_removal_re_issues_the_outstanding_stub(
-    actor_store,
+    actor_store: ActorStore,
 ) -> None:
     """The same re-issue runs when the owner's ``Remove(EmbargoEvent)`` arrives."""
     owner, dl = actor_store("Vendor Owner")
@@ -688,6 +697,7 @@ def test_a_received_embargo_removal_re_issues_the_outstanding_stub(
     dl.create(invitee)
     case, _, _ = _build_active_embargo_case(dl, owner.id_, finder.id_)
     original = _send_stub_invite(dl, owner.id_, case.id_, invitee.id_)
+    assert case.active_embargo_id is not None
     embargo = dl.read(case.active_embargo_id)
     assert isinstance(embargo, as_EmbargoEvent)
 
@@ -714,7 +724,7 @@ def test_a_received_embargo_removal_re_issues_the_outstanding_stub(
 
 @pytest.mark.spec("CM-11-014")
 def test_a_re_issued_stub_uses_the_managers_configured_rsvp_window(
-    actor_store,
+    actor_store: ActorStore,
 ) -> None:
     """The replacement's deadline follows the configured window, not the default."""
     owner, dl = actor_store("Vendor Owner")
@@ -724,6 +734,7 @@ def test_a_re_issued_stub_uses_the_managers_configured_rsvp_window(
     dl.create(invitee)
     case, _, _ = _build_active_embargo_case(dl, owner.id_, finder.id_)
     original = _send_stub_invite(dl, owner.id_, case.id_, invitee.id_)
+    assert case.active_embargo_id is not None
     embargo = dl.read(case.active_embargo_id)
     assert isinstance(embargo, as_EmbargoEvent)
     window = timedelta(days=2)
@@ -756,7 +767,9 @@ def test_a_re_issued_stub_uses_the_managers_configured_rsvp_window(
 
 
 @pytest.mark.spec("CM-11-016")
-def test_an_open_revision_proposal_re_issues_nothing(actor_store) -> None:
+def test_an_open_revision_proposal_re_issues_nothing(
+    actor_store: ActorStore,
+) -> None:
     """While EM is REVISE no stub is stale: only the answer that decides it is."""
     owner, dl = actor_store("Vendor Owner")
     finder, _ = actor_store("Finder")
@@ -779,7 +792,7 @@ def test_an_open_revision_proposal_re_issues_nothing(actor_store) -> None:
 
 
 def _send_stub_invite_during_revision(
-    actor_store,
+    actor_store: ActorStore,
 ) -> tuple[Any, Any, Any, VulnerabilityCase, str, dict[str, Any]]:
     """Send a stub Invite while a revision of the embargo in force is open.
 
@@ -815,7 +828,9 @@ def _send_stub_invite_during_revision(
     return owner, invitee, dl, stored, revision.id_, invite
 
 
-def _run_reissue(dl: Any, case_id: str, owner_id: str) -> BTExecutionResult:
+def _run_reissue(
+    dl: SqliteDataLayer, case_id: str, owner_id: str
+) -> BTExecutionResult:
     """Run the CASE_MANAGER's re-issue node once; return the BT result."""
     from vultron.core.behaviors.case.nodes.stub_reissue import (
         ReissueStubInvitesNode,
@@ -836,7 +851,7 @@ def _run_reissue(dl: Any, case_id: str, owner_id: str) -> BTExecutionResult:
 @pytest.mark.spec("CM-11-016")
 @pytest.mark.spec("CM-17-002")
 def test_a_rejected_revision_does_not_reissue_a_stub_sent_in_revise(
-    actor_store,
+    actor_store: ActorStore,
 ) -> None:
     """Rejecting the revision leaves the stub's terms in force.
 
@@ -860,7 +875,7 @@ def test_a_rejected_revision_does_not_reissue_a_stub_sent_in_revise(
 @pytest.mark.spec("CM-11-016")
 @pytest.mark.spec("CM-17-002")
 def test_an_activated_revision_reissues_a_stub_sent_in_revise(
-    actor_store,
+    actor_store: ActorStore,
 ) -> None:
     """Activating the revision changes the embargo in force: re-issue the stub.
 
@@ -890,7 +905,7 @@ def test_an_activated_revision_reissues_a_stub_sent_in_revise(
 @pytest.mark.spec("CM-11-016")
 @pytest.mark.spec("OX-06-002")
 def test_a_failed_replacement_waits_while_a_later_revision_is_open(
-    actor_store,
+    actor_store: ActorStore,
 ) -> None:
     """A replacement whose commit failed leaves nothing, so a run in EM
     REVISE re-issues nothing: no stub is stale while a proposal is open.
@@ -949,7 +964,7 @@ def test_a_failed_replacement_waits_while_a_later_revision_is_open(
 
 @pytest.mark.spec("CM-11-045")
 def test_accept_of_a_superseded_stub_names_the_replacement_and_it_can_be_accepted(
-    actor_store,
+    actor_store: ActorStore,
 ) -> None:
     """The old Invite is refused naming the new one; the new one joins."""
     owner, dl = actor_store("Vendor Owner")
@@ -986,7 +1001,7 @@ def test_accept_of_a_superseded_stub_names_the_replacement_and_it_can_be_accepte
 
 
 def test_recorded_stub_invites_lists_only_this_managers_stubs_for_the_case(
-    actor_store,
+    actor_store: ActorStore,
 ) -> None:
     manager, dl = actor_store("CaseManager")
     invitee, _ = actor_store("Vendor")
@@ -1067,7 +1082,7 @@ class TestExpired:
 @pytest.mark.spec("CM-11-016")
 @pytest.mark.spec("CLP-10-025")
 def test_the_end_time_decision_commits_the_reissued_stub_invite_last(
-    actor_store,
+    actor_store: ActorStore,
 ) -> None:
     """The end-time clock decision commits one CASE_MANAGER entry per AS2
     activity: the ``Remove``, the ``Add(CaseStatus)``, then the stub

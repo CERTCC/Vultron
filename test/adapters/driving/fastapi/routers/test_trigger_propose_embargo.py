@@ -255,6 +255,7 @@ def test_trigger_propose_embargo_updates_em_state_to_proposed(
     assert resp.status_code == status.HTTP_202_ACCEPTED
 
     updated_case = dl.read(case_without_participant.id_)
+    assert isinstance(updated_case, VulnerabilityCase)
     assert updated_case.current_status.em.state == EM.PROPOSED
 
 
@@ -267,7 +268,9 @@ def test_trigger_propose_embargo_as_non_manager_only_asks(
 ) -> None:
     """A non-manager's proposal goes to the CASE_MANAGER; EM is unchanged."""
     case_id = case_without_participant.id_
-    manager_id = next(iter(dl.read(case_id).actor_participant_index))
+    case = dl.read(case_id)
+    assert isinstance(case, VulnerabilityCase)
+    manager_id = next(iter(case.actor_participant_index))
 
     resp = client_triggers.post(
         f"/actors/{actor.id_}/trigger/propose-embargo",
@@ -276,7 +279,9 @@ def test_trigger_propose_embargo_as_non_manager_only_asks(
     assert resp.status_code == status.HTTP_202_ACCEPTED
 
     assert resp.json()["activity"]["to"] == [manager_id]
-    assert dl.read(case_id).current_status.em.state == EM.NONE
+    case = dl.read(case_id)
+    assert isinstance(case, VulnerabilityCase)
+    assert case.current_status.em.state == EM.NONE
 
 
 def test_trigger_propose_embargo_from_active_updates_em_state_to_revise(
@@ -296,6 +301,7 @@ def test_trigger_propose_embargo_from_active_updates_em_state_to_revise(
     assert resp.status_code == status.HTTP_202_ACCEPTED
 
     updated_case = dl.read(case_obj.id_)
+    assert isinstance(updated_case, VulnerabilityCase)
     assert updated_case.current_status.em.state == EM.REVISE
 
 
@@ -307,6 +313,7 @@ def test_trigger_propose_embargo_exited_returns_409(
 ) -> None:
     """propose-embargo returns HTTP 409 when EM state is EXITED."""
     case_obj = dl.read(case_without_participant.id_)
+    assert isinstance(case_obj, VulnerabilityCase)
     activate(case_obj, f"{case_obj.id_}/embargo_events/ended")
     terminate(case_obj)
     dl.update(case_obj.id_, object_to_record(case_obj))

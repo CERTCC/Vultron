@@ -21,7 +21,7 @@ Spec: CRD-01-004, CRD-02-001, CRD-02-002, CRD-02-003.
 from datetime import UTC, datetime
 
 import pytest
-from pydantic import ValidationError
+from pydantic import BaseModel, ValidationError
 
 from test.support.case_reader import FAKE_CASE, FakeCaseReader, OutsideRecord
 from vultron.core.models.case_reading import (
@@ -171,7 +171,9 @@ def test_an_untranslated_fact_needs_one_of_the_four_reasons() -> None:
         (UnobservableFact, {"fact": "f", "why": ""}),
     ],
 )
-def test_a_blank_string_part_is_refused(model, fields: dict[str, str]) -> None:
+def test_a_blank_string_part_is_refused(
+    model: type[BaseModel], fields: dict[str, str]
+) -> None:
     with pytest.raises(ValidationError):
         model(**fields)
 

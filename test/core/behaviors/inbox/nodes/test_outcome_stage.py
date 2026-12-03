@@ -24,7 +24,6 @@ store is driven in
 """
 
 from datetime import datetime
-from typing import Any
 
 import py_trees
 import pytest
@@ -45,6 +44,7 @@ from vultron.core.models.use_case_result import (
     HandlerResult,
 )
 from vultron.wire.as2.factories import rm_create_report_activity
+from vultron.wire.as2.vocab.base.objects.activities.base import as_Activity
 from vultron.wire.as2.vocab.base.objects.activities.transitive import as_Create
 from vultron.wire.as2.vocab.objects.vulnerability_report import (
     as_VulnerabilityReport,
@@ -58,13 +58,13 @@ _REASON = "sender is not a participant of the case"
 class _StubIngress:
     """Returns one already-stamped activity, parsing nothing."""
 
-    def __init__(self, activity: Any) -> None:
+    def __init__(self, activity: as_Activity) -> None:
         self._activity = stamped(activity)
 
-    def parse(self, payload: Any) -> Any:
+    def parse(self, payload: object) -> as_Activity:
         return self._activity
 
-    def rehydrate(self, activity: Any) -> Any:
+    def rehydrate(self, activity: as_Activity) -> as_Activity:
         return activity
 
 

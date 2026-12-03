@@ -18,6 +18,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 import pytest
+from pydantic import BaseModel
 
 from test.support.objects import authored_at
 from test.support.signing import resigned, signed_body
@@ -59,7 +60,7 @@ class TestEmitProcessingFault:
         from vultron.adapters import outbox_sealed_body
         from vultron.wire.as2.errors import VultronUnsignableJsonError
 
-        def _refuse(_activity: Any, _owner_id: str) -> str:
+        def _refuse(_activity: BaseModel, _owner_id: str) -> str:
             raise VultronUnsignableJsonError("value cannot be canonicalized")
 
         monkeypatch.setattr(
@@ -160,7 +161,7 @@ class TestEmitProcessingFault:
     def test_same_failed_activity_is_faulted_once(
         self, adapter: TriggerActivityAdapter, dl: SqliteDataLayer
     ) -> None:
-        kwargs = dict(
+        kwargs: dict[str, Any] = dict(
             actor=_ACTOR,
             failed_activity_id=_FAILED_ACTIVITY,
             failure_class=VULTRON_FAILURE_STATUS_ASSERTION_REFUSED,
@@ -176,7 +177,7 @@ class TestEmitProcessingFault:
     def test_a_delivered_fault_is_requeued_under_the_same_id(
         self, adapter: TriggerActivityAdapter, dl: SqliteDataLayer
     ) -> None:
-        kwargs = dict(
+        kwargs: dict[str, Any] = dict(
             actor=_ACTOR,
             failed_activity_id=_FAILED_ACTIVITY,
             failure_class=VULTRON_FAILURE_STATUS_ASSERTION_REFUSED,
@@ -196,7 +197,7 @@ class TestEmitProcessingFault:
     def test_a_fault_stored_but_not_sealed_is_sealed_and_queued(
         self, adapter: TriggerActivityAdapter, dl: SqliteDataLayer
     ) -> None:
-        kwargs = dict(
+        kwargs: dict[str, Any] = dict(
             actor=_ACTOR,
             failed_activity_id=_FAILED_ACTIVITY,
             failure_class=VULTRON_FAILURE_STATUS_ASSERTION_REFUSED,
@@ -249,7 +250,7 @@ class TestRefusalNotice:
         self, adapter: TriggerActivityAdapter, dl: SqliteDataLayer
     ) -> None:
         refused = self._refused()
-        kwargs = dict(
+        kwargs: dict[str, Any] = dict(
             case_id="https://example.org/cases/case-001",
             actor=_ACTOR,
             refused_activity=refused,

@@ -20,7 +20,8 @@ supplies: a single-valued field is replaced and a list keeps its entries
 and gains each one it lacks (CM-34-007, CM-34-011).
 """
 
-from typing import Any
+from collections.abc import Callable
+from typing import Any, Never
 
 import pytest
 
@@ -56,6 +57,7 @@ from test.support.content_offer import (
 )
 from test.support.objects import authored_at
 from test.support.received import received_event
+from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.adapters.driven.trigger_activity_adapter import (
     TriggerActivityAdapter,
 )
@@ -63,6 +65,7 @@ from vultron.core.behaviors.case.nodes import (
     content_offer as content_offer_nodes,
 )
 from vultron.core.models.case import VulnerabilityCase
+from vultron.core.models.protocols import PersistableModel
 from vultron.core.models.use_case_result import HandlerDisposition
 from vultron.core.models.vulnerability_item import (
     NoteCategory,
@@ -83,17 +86,21 @@ from vultron.wire.as2.factories import (
     accept_case_content_offer_activity,
     reject_case_content_offer_activity,
 )
+from vultron.wire.as2.vocab.base.objects.activities.base import as_Activity
+from vultron.wire.as2.vocab.base.objects.activities.transitive import as_Offer
 
 _K = ITEM_UPDATE
 
 
-def _held_store() -> Any:
+def _held_store() -> SqliteDataLayer:
     dl = store(CASE_MANAGER_ID)
     seed_held_item(dl)
     return dl
 
 
-def _admit(dl: Any, update: Any, offer_id: str) -> Any:
+def _admit(
+    dl: SqliteDataLayer, update: VulnerabilityItem | None, offer_id: str
+) -> as_Offer:
     """Deliver an offer of *update* and admit it through the trigger."""
     offer = update_offer_of(update, offer_id=f"{CASE_ID}/offers/{offer_id}")
     deliver(dl, _K, offer)
@@ -405,7 +412,7 @@ def test_an_update_of_an_item_the_case_no_longer_holds_is_not_admitted(
 )
 @pytest.mark.parametrize("sender", [CASE_MANAGER_ID, OWNER_ID])
 def test_the_offerer_archives_the_case_managers_answer_to_its_update(
-    build: Any, use_case: type, sender: str
+    build: Callable[..., as_Activity], use_case: type, sender: str
 ) -> None:
     """Only the CASE_MANAGER answers; the answer changes nothing itself."""
     dl = store(OFFERER_ID)
@@ -442,16 +449,18 @@ def test_the_offerer_archives_the_case_managers_answer_to_its_update(
     assert stored_item(dl).ids == [HELD_ID]
 
 
-def _fail(*args: object, **kwargs: object) -> Any:
+def _fail(*args: object, **kwargs: object) -> Never:
     raise RuntimeError("the change step failed")
 
 
-def _fail_saving(dl: Any, patched: pytest.MonkeyPatch, inline: bool) -> None:
+def _fail_saving(
+    dl: SqliteDataLayer, patched: pytest.MonkeyPatch, inline: bool
+) -> None:
     """Fail the save that stores the revised item: the item's own record,
     or, for an item the case lists inline, the case that carries it."""
     real_save = dl.save
 
-    def _carries_revision(obj: Any) -> bool:
+    def _carries_revision(obj: object) -> bool:
         if not inline:
             return getattr(obj, "id_", None) == HELD_ITEM_ID
         return isinstance(obj, VulnerabilityCase) and any(
@@ -459,7 +468,7 @@ def _fail_saving(dl: Any, patched: pytest.MonkeyPatch, inline: bool) -> None:
             for entry in obj.vulnerability_items
         )
 
-    def _save(obj: Any) -> Any:
+    def _save(obj: PersistableModel) -> None:
         if _carries_revision(obj):
             raise RuntimeError("the save failed")
         return real_save(obj)
@@ -467,7 +476,7 @@ def _fail_saving(dl: Any, patched: pytest.MonkeyPatch, inline: bool) -> None:
     patched.setattr(dl, "save", _save)
 
 
-def _held_ids(dl: Any, inline: bool) -> list[Any]:
+def _held_ids(dl: SqliteDataLayer, inline: bool) -> list[Any]:
     """The ids of the held item, as the case or its own record holds it."""
     if not inline:
         return list(stored_item(dl).ids)

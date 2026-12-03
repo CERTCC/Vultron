@@ -23,15 +23,12 @@ factory injection for all 7 call-out points.
 """
 
 import dataclasses
-from collections.abc import Callable
-from typing import Any
 
 import py_trees
 import pytest
 from py_trees.behaviour import Behaviour
 from py_trees.common import Status
 
-from test.core.behaviors.case.test_received_path_branch import _Marker
 from test.support.call_out import answer_for, tick_call_out
 from vultron.core.behaviors.call_out import unwrap_call_out
 from vultron.core.behaviors.call_out.answer import CallOutAnswer
@@ -48,6 +45,7 @@ from vultron.core.behaviors.call_out.capabilities.report_management.assign_vul_i
     EvaluateCveEligibilityCapability,
 )
 from vultron.core.behaviors.call_out.nodes import AlwaysFail, AlwaysSucceed
+from vultron.core.behaviors.call_out.protocol import CallOutBackendFactory
 from vultron.core.behaviors.report.assign_cve_id_tree import (
     _IsIDAssignmentAuthorityNode,
     _IsOrWillBePubliclyDisclosedNode,
@@ -82,8 +80,8 @@ _RETIRED_CRITERION_NODES = [
 
 def _marker_factory(
     label: str, status: Status = Status.SUCCESS
-) -> Callable[[Any], _Marker]:
-    def factory(name) -> _Marker:
+) -> CallOutBackendFactory:
+    def factory(name: str) -> CallOutBackend:
         class _Marker(CallOutBackend):
             def answer(self) -> CallOutAnswer:
                 return answer_for(status)
@@ -93,7 +91,7 @@ def _marker_factory(
     return factory
 
 
-def _collect_all_names(tree) -> set:
+def _collect_all_names(tree: Behaviour) -> set[str]:
     """Collect all node names recursively from a tree."""
     names = {tree.name}
     if hasattr(tree, "children"):
@@ -534,7 +532,7 @@ def test_each_factory_is_injectable(
     """Each call-out factory field of the bundle is replaceable."""
     called = {"called": False}
 
-    def custom_factory(name) -> _Marker:
+    def custom_factory(name: str) -> Behaviour:
         called["called"] = True
         return _marker_factory(expected_label)(name)
 

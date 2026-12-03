@@ -35,12 +35,16 @@ from test.support.ledger_rebuild import run_use_case
 from test.support.objects import authored_at, make
 from test.support.received import delivered_body
 from test.support.signing import resigned
+from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.adapters.driving.fastapi.inbox_handler import prepare_for_dispatch
 from vultron.adapters.driving.fastapi.inbox_orchestration import (
     FastAPIIngressAdapter,
 )
 from vultron.core.models.case_participant import CaseParticipant
-from vultron.core.models.use_case_result import HandlerDisposition
+from vultron.core.models.use_case_result import (
+    HandlerDisposition,
+    HandlerResult,
+)
 from vultron.wire.as2.factories import (
     offer_case_ownership_transfer_activity,
     rm_close_case_activity,
@@ -100,7 +104,7 @@ _ACTS: dict[str, tuple[Callable[[str], as_Activity], str, tuple[str, ...]]] = {
 }
 
 
-def _slot(body: dict[str, Any], path: tuple[str, ...]) -> Any:
+def _slot(body: dict[str, Any], path: tuple[str, ...]) -> dict[str, Any]:
     value: Any = body
     for key in path:
         value = value[key]
@@ -141,7 +145,7 @@ def _carrying_a_full_case(
     return resigned(body, alter=_carry)
 
 
-def _deliver(net: LedgerNetwork, body: dict[str, Any]) -> Any:
+def _deliver(net: LedgerNetwork, body: dict[str, Any]) -> HandlerResult:
     """Route *body* to the CASE_MANAGER through the inbox's ingress edge.
 
     The body is parsed, staged and rehydrated as the inbox does it, so the
@@ -158,7 +162,7 @@ def _deliver(net: LedgerNetwork, body: dict[str, Any]) -> Any:
     return run_use_case(dl, event)
 
 
-def _participant_ids(dl: Any) -> set[str]:
+def _participant_ids(dl: SqliteDataLayer) -> set[str]:
     return {o.id_ for o in dl.list_objects("CaseParticipant")}
 
 

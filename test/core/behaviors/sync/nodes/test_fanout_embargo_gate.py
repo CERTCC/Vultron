@@ -498,7 +498,10 @@ def test_replay_sends_nothing_to_a_removed_signatory(
 
 
 def _closure_status_entry(
-    datalayer: SqliteDataLayer, actor_id: str, log_index: int, prev
+    datalayer: SqliteDataLayer,
+    actor_id: str,
+    log_index: int,
+    prev: CaseLedgerEntry,
 ) -> CaseLedgerEntry:
     """A status entry recording *actor_id*'s own (already written) closure."""
     participant = datalayer.read(f"{actor_id}/participant")

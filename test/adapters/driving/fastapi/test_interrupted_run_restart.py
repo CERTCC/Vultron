@@ -30,10 +30,13 @@ the run as a process stop would.
 import asyncio
 import json
 import logging
+from collections.abc import Sequence
+from datetime import datetime
 from types import SimpleNamespace
 from typing import Any
 
 import pytest
+from py_trees.common import Status
 
 from test.core.use_cases.received._ledger_network import (
     MANAGER,
@@ -62,6 +65,9 @@ from vultron.core.models.received_activity_record import (
     ReceivedStage,
 )
 from vultron.core.models.verified_proof import VerifiedProof
+from vultron.core.ports.datalayer import DataLayer
+from vultron.core.ports.dispatcher import ActivityDispatcher
+from vultron.core.ports.emitter import ActivityEmitter
 from vultron.core.services.received_holding import records_left_in_holding
 from vultron.wire.as2 import signing
 from vultron.wire.as2.factories import add_note_to_case_activity
@@ -114,7 +120,7 @@ def _interrupt_after_the_commit(monkeypatch: pytest.MonkeyPatch) -> list[str]:
     real = CommitCaseLedgerEntryNode.update
     stopped: list[str] = []
 
-    def update(self: CommitCaseLedgerEntryNode) -> Any:
+    def update(self: CommitCaseLedgerEntryNode) -> Status:
         status = real(self)
         if not stopped:
             stopped.append(self.name)
@@ -280,11 +286,21 @@ def test_the_startup_runs_the_held_records_then_the_queue(
     """The production startup finishes what a run left, then replays the queue."""
     calls: list[str] = []
 
-    async def _rerun(actor_dl, actor_id, dispatcher, emitter) -> int:
+    async def _rerun(
+        actor_dl: DataLayer,
+        actor_id: str,
+        dispatcher: ActivityDispatcher | None,
+        emitter: ActivityEmitter | None,
+    ) -> int:
         calls.append("rerun")
         return 0
 
-    async def _replay(actor_dl, actor_id, dispatcher, emitter) -> None:
+    async def _replay(
+        actor_dl: DataLayer,
+        actor_id: str,
+        dispatcher: ActivityDispatcher | None,
+        emitter: ActivityEmitter | None,
+    ) -> None:
         calls.append("queue")
 
     net = LedgerNetwork(f"{CASE_ID}-startup")
@@ -331,7 +347,9 @@ def test_one_failing_rerun_does_not_keep_the_others_back(
     dl.create(second.model_copy(update={"received_at": first.received_at}))
     ran: list[str] = []
 
-    async def _pipeline(payload, *args: object, **kwargs: object) -> None:
+    async def _pipeline(
+        payload: dict[str, Any], *args: object, **kwargs: object
+    ) -> None:
         ran.append(payload["id"])
         if payload["id"] == "first":
             raise RuntimeError("store fault")
@@ -402,7 +420,9 @@ def test_the_startup_reruns_only_records_owing_no_replay(
     _left(dl, "archived", stage=ReceivedStage.ARCHIVED)
     ran: list[str] = []
 
-    async def _pipeline(payload, *args: object, **kwargs: object) -> None:
+    async def _pipeline(
+        payload: dict[str, Any], *args: object, **kwargs: object
+    ) -> None:
         ran.append(payload["id"])
 
     monkeypatch.setattr(
@@ -427,7 +447,9 @@ def test_a_message_that_stops_the_process_is_dead_lettered_not_rerun_forever(
     poison = _left(dl, "poison", stage=ReceivedStage.HANDLED)
     ran: list[str] = []
 
-    async def _pipeline(payload, *args: object, **kwargs: object) -> None:
+    async def _pipeline(
+        payload: dict[str, Any], *args: object, **kwargs: object
+    ) -> None:
         ran.append(payload["id"])
         raise _ProcessStop
 
@@ -486,7 +508,9 @@ def test_a_rerun_that_ends_still_in_holding_keeps_its_count(
     dl = net.stores[MANAGER]
     stuck = _left(dl, "stuck", stage=ReceivedStage.HANDLED)
 
-    async def _pipeline(payload, *args: object, **kwargs: object) -> None:
+    async def _pipeline(
+        payload: dict[str, Any], *args: object, **kwargs: object
+    ) -> None:
         return None
 
     monkeypatch.setattr(
@@ -513,10 +537,15 @@ def test_every_held_record_runs_before_any_queued_item(
     """A startup re-run replays no queue, so the queue waits for them all."""
     calls: list[str] = []
 
-    def _process(run, payload, arrived_at, verified_proofs=()) -> None:
+    def _process(
+        run: pipeline._InboxRun,
+        payload: dict[str, Any],
+        arrived_at: datetime,
+        verified_proofs: Sequence[VerifiedProof] = (),
+    ) -> None:
         calls.append(f"process {payload['id']}")
 
-    def _drain(self) -> None:
+    def _drain(self: pipeline._InboxRun) -> None:
         calls.append("queue")
 
     monkeypatch.setattr(pipeline, "_process_one", _process)

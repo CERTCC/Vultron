@@ -836,7 +836,8 @@ def _vendor_event(
     make_payload: Callable[..., Any],
     activity_cls: type[as_Accept | as_Reject],
     object_: CaseProposal,
-):
+    # The event's type follows *activity_cls*: the Accept or the Reject event.
+) -> Any:  # noqa: ANN401 - make_payload's event, typed by the caller's use
     activity = make(
         activity_cls, actor=_CASE_ACTOR_URI, object_=object_, to=[_VENDOR_URI]
     )

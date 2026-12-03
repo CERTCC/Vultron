@@ -14,8 +14,7 @@ import hashlib
 import json
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from types import SimpleNamespace
-from typing import Any
+from typing import Any, Literal
 
 import pytest
 from _pytest.outcomes import Failed, Skipped
@@ -1329,11 +1328,18 @@ import types as _types  # noqa: E402
 from test.ci.invariants.conftest import _AllSkipGuard  # noqa: E402
 
 
-def _rpt(when: str, outcome: str) -> SimpleNamespace:
-    return _types.SimpleNamespace(when=when, outcome=outcome)
+def _rpt(
+    when: Literal["setup", "call", "teardown"],
+    outcome: Literal["passed", "failed", "skipped"],
+    **extra: Any,
+) -> pytest.TestReport:
+    return pytest.TestReport(
+        "t.py::t", ("t.py", 0, "t"), {}, outcome, None, when, **extra
+    )
 
 
-def _ses(exitstatus: int = 0) -> SimpleNamespace:
+# A stand-in for ``pytest.Session``, which only a live config can build.
+def _ses(exitstatus: int = 0) -> Any:  # noqa: ANN401 - see comment above
     return _types.SimpleNamespace(exitstatus=exitstatus)
 
 
@@ -1394,9 +1400,7 @@ class TestAllSkipGuard:
     def test_does_not_trigger_for_xfail_expected_failures(self) -> None:
         """xfail expected-failure (outcome='skipped', wasxfail set) → not counted."""
         guard = _AllSkipGuard()
-        rpt = _types.SimpleNamespace(
-            when="call", outcome="skipped", wasxfail="reason"
-        )
+        rpt = _rpt("call", "skipped", wasxfail="reason")
         guard.pytest_runtest_logreport(rpt)
         session = _ses(0)
         guard.pytest_sessionfinish(session=session)

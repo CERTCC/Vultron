@@ -38,7 +38,7 @@ from collections.abc import Callable, Generator, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Never, NoReturn
+from typing import NoReturn
 
 import pytest
 from click.testing import CliRunner
@@ -371,7 +371,7 @@ def test_the_private_tempdir_takes_the_runs_temporary_files(
 
 
 @pytest.mark.usefixtures("outer_tmp")
-def test_the_private_tempdir_is_removed_when_the_run_raises() -> Never:
+def test_the_private_tempdir_is_removed_when_the_run_raises() -> None:
     # PT012: the body runs in the context manager under test.
     with pytest.raises(RuntimeError), private_tempdir() as private:  # noqa: PT012
         (private / "work.txt").write_text("transient")

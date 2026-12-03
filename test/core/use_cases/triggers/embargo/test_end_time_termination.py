@@ -11,6 +11,7 @@ into the one tree that handles a received activity or a case-scoped trigger
 """
 
 import threading
+from collections.abc import Callable
 from datetime import datetime, timedelta
 from typing import cast
 
@@ -387,7 +388,7 @@ def test_racing_lazy_check_and_sentinel_commit_one_termination() -> None:
     errors: list[BaseException] = []
     results: dict[str, object] = {}
 
-    def run(name: str, step) -> None:
+    def run(name: str, step: Callable[[], object]) -> None:
         start.wait()
         try:
             results[name] = step()

@@ -80,6 +80,7 @@ from vultron.adapters.driven.trigger_activity_adapter import (
 )
 from vultron.adapters.driven.wire_render.as2 import As2WireRenderAdapter
 from vultron.core.behaviors.sender_entitlement import SenderEntitlementKind
+from vultron.core.models.base import CoreObject
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_participant import CaseParticipant
 from vultron.core.models.events.actor import (
@@ -87,7 +88,6 @@ from vultron.core.models.events.actor import (
     OfferCaseParticipantReceivedEvent,
     RejectOfferCaseParticipantReceivedEvent,
 )
-from vultron.core.models.protocols import PersistableModel
 from vultron.core.models.replication_state import VultronReplicationState
 from vultron.core.models.report_case_link import VultronReportCaseLink
 from vultron.core.models.use_case_result import (
@@ -154,6 +154,7 @@ from vultron.wire.as2.factories import (
 from vultron.wire.as2.vocab.base.objects.activities.transitive import (
     as_Accept,
     as_Invite,
+    as_Offer,
     as_Reject,
     as_Remove,
 )
@@ -201,11 +202,11 @@ def _reload_case(dl: SqliteDataLayer, case_id: str) -> VulnerabilityCase:
     return case
 
 
-def _ref_id(ref: Any) -> str:
+def _ref_id(ref: str | CoreObject) -> str:
     return ref if isinstance(ref, str) else ref.id_
 
 
-def _report_id(report: Any) -> str:
+def _report_id(report: object) -> str:
     report_id = getattr(report, "id_", None)
     assert isinstance(report_id, str)
     return report_id
@@ -219,7 +220,7 @@ def _record_ownership_offer(
     owned_case: VulnerabilityCase,
     make_payload: Callable[..., Any],
     offer_id: str,
-) -> PersistableModel:
+) -> as_Offer:
     """The CASE_MANAGER makes and ledgers an Offer naming ``_TRANSFEREE_ID``.
 
     The owner proposes it (ADR-0148); the owner holds ``CASE_OWNER`` on the
@@ -255,14 +256,14 @@ def _record_ownership_offer(
             _CASE_MANAGER_ID, owned_case.id_, offer_id, _OWNER_ID
         )
     )
-    assert offer is not None
+    assert isinstance(offer, as_Offer)
     return offer
 
 
 def _reject_ownership_offer(
     cm_store: SqliteDataLayer,
     make_payload: Callable[..., Any],
-    offer: PersistableModel,
+    offer: as_Offer,
     sender: str,
 ) -> HandlerResult:
     """*sender* declines *offer* at the CASE_MANAGER."""
@@ -475,8 +476,8 @@ _INVITEE_ID = "https://example.org/actors/invitee"
 def _record_stub_invite(
     cm_store: SqliteDataLayer,
     case: VulnerabilityCase,
-    invitee_id=_INVITEE_ID,
-    suffix="rec",
+    invitee_id: str = _INVITEE_ID,
+    suffix: str = "rec",
 ) -> as_Invite:
     """The stub Invite the CASE_MANAGER sent and recorded, addressed to the invitee."""
     invite = rm_invite_to_case_activity(
@@ -1212,7 +1213,9 @@ def test_embargo_invite_from_a_stranger_is_refused(
 ) -> None:
     """A proposal from an actor on no roster is not adjudicated or relayed."""
     embargo = _embargo_case(cm_store, owned_case, em_state=EM.NONE)
-    cm_store.save(cm_store.read(owned_case.id_))
+    stored_case = cm_store.read(owned_case.id_)
+    assert stored_case is not None
+    cm_store.save(stored_case)
     proposal = em_propose_embargo_activity(
         embargo,
         context=owned_case.id_,

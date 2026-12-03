@@ -34,6 +34,7 @@ from test.support.received import received_event
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.core.behaviors.case.nodes.participant import status_entries
 from vultron.core.models._helpers import project_wire_snapshot_to_core
+from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_participant import CaseParticipant
 from vultron.core.models.events import MessageSemantics
 from vultron.core.models.events.report import InvalidateReportReceivedEvent
@@ -75,6 +76,7 @@ def _invalidate(dl: SqliteDataLayer) -> HandlerResult:
 
 def _finder(dl: SqliteDataLayer) -> CaseParticipant:
     case = dl.read(CASE_ID)
+    assert isinstance(case, VulnerabilityCase)
     record = dl.read(case.actor_participant_index[FINDER_ID])
     assert isinstance(record, CaseParticipant)
     return record

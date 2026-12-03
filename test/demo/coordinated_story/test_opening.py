@@ -153,8 +153,8 @@ class TestInviteChainSkipsDependents:
     def _invite(
         self,
         *,
-        invite_trigger: dict[str, RuntimeError] | dict[str, SimpleNamespace],
-        invite_lookup: dict[str, str] | dict[str, AssertionError],
+        invite_trigger: dict[str, Any],
+        invite_lookup: dict[str, Any],
     ) -> tuple[StoryState, Any]:
         state = story_state(*CAST, case=mock_case())
         # The roster the opening confirmed is this invite's precondition

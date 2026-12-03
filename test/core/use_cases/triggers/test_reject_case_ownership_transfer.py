@@ -28,12 +28,14 @@ from unittest.mock import MagicMock
 
 import pytest
 
+from test.core.use_cases.triggers.conftest import ActorStore
 from test.support.act_runner import run_in_act
 from test.support.case_owner import CASE_OWNER_ID
 from test.support.objects import authored_at, make, with_times
 from test.support.received import archive_received
 from test.support.trigger_results import activity_of
 from vultron.adapters.driven.clock import SystemClock
+from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.adapters.driven.sync_activity_adapter import SyncActivityAdapter
 from vultron.adapters.driven.trigger_activity_adapter import (
     TriggerActivityAdapter,
@@ -62,7 +64,7 @@ from vultron.wire.as2.vocab.objects.vulnerability_case import (
 
 
 def _seed_case(
-    dl: Any, owner_id: str, case_manager_id: str
+    dl: SqliteDataLayer, owner_id: str, case_manager_id: str
 ) -> VulnerabilityCase:
     """A case owned by *owner_id* and managed by *case_manager_id*."""
     case = make(
@@ -89,7 +91,10 @@ def _seed_case(
 
 
 def _forwarded_offer(
-    dl: Any, case: VulnerabilityCase, case_manager_id: str, transferee_id: str
+    dl: SqliteDataLayer,
+    case: VulnerabilityCase,
+    case_manager_id: str,
+    transferee_id: str,
 ) -> as_Offer:
     """The CASE_MANAGER's forward of the Offer, as the transferee holds it.
 
@@ -116,7 +121,9 @@ def _forwarded_offer(
     return offer
 
 
-def _execute(dl: Any, actor_id: str, offer_id: str) -> ActivityResult:
+def _execute(
+    dl: SqliteDataLayer, actor_id: str, offer_id: str
+) -> ActivityResult:
     return run_in_act(
         SvcRejectCaseOwnershipTransferUseCase(
             dl,
@@ -133,7 +140,7 @@ def _execute(dl: Any, actor_id: str, offer_id: str) -> ActivityResult:
 
 @pytest.fixture
 def transferee_world(
-    actor_store,
+    actor_store: ActorStore,
 ) -> tuple[Any, Any, Any, VulnerabilityCase, as_Offer]:
     """The transferee's own store, holding the case and the forwarded Offer.
 
@@ -187,7 +194,7 @@ def test_reject_is_persisted_and_queued(
 
 @pytest.mark.spec("DL-06-006")
 def test_reject_of_an_offer_never_received_raises_not_found(
-    actor_store,
+    actor_store: ActorStore,
 ) -> None:
     """Only the Offer intake archived can be declined (ADR-0148).
 
@@ -225,7 +232,7 @@ def test_reject_of_an_offer_never_received_raises_not_found(
     assert dl.outbox_list() == []
 
 
-def test_raises_when_offer_not_held(actor_store) -> None:
+def test_raises_when_offer_not_held(actor_store: ActorStore) -> None:
     transferee, dl = actor_store("Coordinator")
 
     with pytest.raises(VultronNotFoundError):

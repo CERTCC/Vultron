@@ -2,6 +2,7 @@
 
 import ast
 import uuid
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
@@ -316,7 +317,7 @@ def test_reading_a_file_walks_its_spec_calls_once(
     walks: list[object] = []
     real_walk = marked_tests._spec_calls
 
-    def counting_walk(tree, source):
+    def counting_walk(tree: ast.AST, source: str) -> Iterator[ast.Call]:
         walks.append(tree)
         return real_walk(tree, source)
 
@@ -341,7 +342,7 @@ def test_rereading_an_unchanged_file_parses_it_once(
     parses: list[str] = []
     real_parse = ast.parse
 
-    def counting_parse(source, *args: Any, **kwargs: Any):
+    def counting_parse(source: str, *args: Any, **kwargs: Any) -> ast.Module:
         parses.append(source)
         return real_parse(source, *args, **kwargs)
 

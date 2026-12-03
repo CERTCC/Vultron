@@ -152,6 +152,7 @@ def test_trigger_reject_embargo_sets_em_state_to_none(
     assert resp.status_code == status.HTTP_202_ACCEPTED
 
     updated_case = dl.read(case_obj.id_)
+    assert isinstance(updated_case, VulnerabilityCase)
     assert updated_case.current_status.em.state == EM.NONE
 
 

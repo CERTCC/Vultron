@@ -55,7 +55,9 @@ _CASE = "https://manager.example/cases/c1"
 _FOREIGN_KEY = "https://peer.example/ns#note"
 
 
-def _held_with_extension(dl: Any, sent: as_Activity) -> dict[str, Any]:
+def _held_with_extension(
+    dl: SqliteDataLayer, sent: as_Activity
+) -> dict[str, Any]:
     """Hold *sent* as received, its object carrying an extension key.
 
     Returns the object as the held body carries it.
@@ -140,6 +142,7 @@ def test_an_offered_item_is_added_as_its_offer_carried_it(
     )
 
     record = adapter.held_offered_content(offer.id_)
+    assert isinstance(record, VulnerabilityItem)
     built = adapter.record_vulnerability_item_added(
         record, _CASE, STORE_OWNER, at=authored_at()
     )

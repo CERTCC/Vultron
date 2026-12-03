@@ -22,8 +22,8 @@ from typing import Any
 
 import pytest
 from fastapi import status
-from fastapi.responses import Response
 from fastapi.testclient import TestClient
+from httpx2 import Response
 
 from test.support.case_projection import (
     CASE_ID,

@@ -236,8 +236,14 @@ class _Dispatches:
 def test_a_dispatch_runs_in_an_act_and_passes_its_arguments_on() -> None:
     target = _Dispatches()
 
-    assert run_dispatch(target, "event", "dl", at=ACT_AT, dispatcher="d") == {
-        "dispatcher": "d"
-    }
+    # Stand-ins: the test checks only that the arguments are passed on.
+    dispatched = run_dispatch(
+        target,  # pyright: ignore[reportArgumentType]
+        "event",  # pyright: ignore[reportArgumentType]
+        "dl",  # pyright: ignore[reportArgumentType]
+        at=ACT_AT,
+        dispatcher="d",
+    )
+    assert dispatched == {"dispatcher": "d"}
 
     assert target.seen == ACT_AT

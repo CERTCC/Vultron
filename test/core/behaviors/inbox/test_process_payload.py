@@ -20,6 +20,7 @@ BT node helpers (IO-04-002).
 
 import contextlib
 import logging
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from enum import StrEnum
 from logging import LogRecord
@@ -108,8 +109,8 @@ class _StubIngressAdapter:
 
     def __init__(
         self,
-        activity: Any = None,
-        rehydrated: Any = None,
+        activity: as_Activity | None = None,
+        rehydrated: as_Activity | None = None,
         fail_parse: bool = False,
     ) -> None:
         # Stamped as the sender's adapter stamps it (SYNC-18-001).
@@ -119,12 +120,12 @@ class _StubIngressAdapter:
         self._rehydrated = rehydrated or activity
         self._fail_parse = fail_parse
 
-    def parse(self, payload: Any) -> Any:
+    def parse(self, payload: object) -> as_Activity | None:
         if self._fail_parse:
             return None
         return self._activity
 
-    def rehydrate(self, activity: Any) -> Any:
+    def rehydrate(self, activity: as_Activity) -> as_Activity:
         return self._rehydrated or activity
 
 
@@ -761,7 +762,7 @@ class TestProcessPayloadLogLevels:
 class _NoVerdictDispatchAdapter:
     """DispatchAdapter that breaks the contract by returning ``None``."""
 
-    def dispatch(self, event: VultronEvent) -> Any:
+    def dispatch(self, event: VultronEvent) -> None:
         return None
 
     def emit_processing_fault(
@@ -853,7 +854,8 @@ class TestProcessPayloadHandlerDisposition:
         outcome = process_payload(
             {},
             ingress,
-            _NoVerdictDispatchAdapter(),
+            # Breaks the DispatchAdapter contract on purpose: no verdict.
+            _NoVerdictDispatchAdapter(),  # pyright: ignore[reportArgumentType]
             arrived_at=SystemClock().now(),
         )
 
@@ -1105,7 +1107,9 @@ class TestInboundRsvpWindows:
     """The receiving actor's RSVP windows reach extraction (EP-07-001/002)."""
 
     @staticmethod
-    def _invite(published: datetime, end_time: datetime | None = None) -> Any:
+    def _invite(
+        published: datetime, end_time: datetime | None = None
+    ) -> as_Activity:
         from vultron.wire.as2.vocab.base.objects.activities.transitive import (
             as_Invite,
         )
@@ -1133,7 +1137,7 @@ class TestInboundRsvpWindows:
         return make(as_Invite, **kwargs)
 
     def _deadline(
-        self, activity: Any, actor_config: ActorConfig | None
+        self, activity: as_Activity, actor_config: ActorConfig | None
     ) -> datetime:
         dispatch = _StubDispatchAdapter()
         outcome = process_payload(
@@ -1186,7 +1190,7 @@ class TestInboundRsvpWindows:
 class _InstantRecordingDispatch(_StubDispatchAdapter):
     """Records the act instant its dispatch sees, and may process a replay."""
 
-    def __init__(self, replay: Any = None) -> None:
+    def __init__(self, replay: Callable[[], object] | None = None) -> None:
         super().__init__()
         self.seen: list[datetime] = []
         self.locked: list[bool] = []

@@ -66,7 +66,7 @@ def _add_note_body(note_id: str, **extra: Any) -> dict[str, Any]:
     return resigned(delivered_body(activity), **extra)
 
 
-def _deliver(net: LedgerNetwork, body: dict[str, Any]) -> Any:
+def _deliver(net: LedgerNetwork, body: dict[str, Any]) -> as_Activity:
     """Route *body* to the CASE_MANAGER through the inbox's parse edge.
 
     Returns the routing copy the use case ran on (B).

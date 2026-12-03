@@ -29,6 +29,7 @@ document.
 """
 
 import ast
+from pathlib import Path
 
 import pytest
 
@@ -38,7 +39,7 @@ _METADATA_ROOT = _corpus.REPO_ROOT / "vultron" / "metadata"
 _HELPER = _METADATA_ROOT / "file_loading.py"
 
 
-def _metadata_trees():
+def _metadata_trees() -> list[tuple[Path, ast.AST]]:
     """Parsed modules under ``vultron/metadata/``; never empty.
 
     Both ratchets pass vacuously over an empty scan, so a path or corpus-cache

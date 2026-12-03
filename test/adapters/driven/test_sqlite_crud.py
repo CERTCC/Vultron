@@ -78,7 +78,7 @@ def test_create_inserts_record(
     record = record_factory()
     dl.create(record)
     got = dl.get(record.type_, record.id_)
-    assert got is not None
+    assert isinstance(got, dict)
     assert got["id_"] == record.id_
     assert got["type_"] == record.type_
     assert got["data_"] == record.data_
@@ -142,7 +142,7 @@ def test_read_does_not_resolve_a_bare_uuid(dl: SqliteDataLayer) -> None:
 
 
 def test_update_updates_existing_record_data(
-    dl: SqliteDataLayer, created_record
+    dl: SqliteDataLayer, created_record: Record
 ) -> None:
     rec = created_record
     new_data = rec.data_.copy()
@@ -152,7 +152,7 @@ def test_update_updates_existing_record_data(
     updated = dl.update(id_=updated_record.id_, record=updated_record)
     assert updated
     got = dl.get(updated_record.type_, updated_record.id_)
-    assert got is not None
+    assert isinstance(got, dict)
     assert got["data_"]["field"] == "new_value"
 
 

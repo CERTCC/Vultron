@@ -21,6 +21,9 @@ import pytest
 from test.support.act_runner import run_in_act
 from test.support.objects import authored_at, make
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
+from vultron.core.models.events.actor import (
+    OfferCaseParticipantRoleReceivedEvent,
+)
 from vultron.core.models.use_case_result import (
     HandlerDisposition,
     HandlerResult,
@@ -114,7 +117,7 @@ class TestOfferCaseParticipantRoleReceivedUseCase:
         return dl
 
     def _execute_at_case_manager(
-        self, dl: SqliteDataLayer, event
+        self, dl: SqliteDataLayer, event: OfferCaseParticipantRoleReceivedEvent
     ) -> HandlerResult:
         """Run the handler wired as production wires the CASE_MANAGER."""
         from vultron.adapters.driven.trigger_activity_adapter import (

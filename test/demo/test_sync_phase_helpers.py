@@ -45,6 +45,7 @@ from vultron.demo.helpers.sync import (
     run_sync_verification_phase,
     wait_for_replica_ledger_coverage,
 )
+from vultron.demo.utils import DataLayerClient
 from vultron.demo.utils.failures import _demo_failures
 
 #: Clear the process-global failure accumulator around every test.
@@ -67,7 +68,12 @@ def _capture_coverage_timeouts() -> tuple[
     """Return ``(timeouts_by_client_id, fake_wait)`` recording each call."""
     timeouts: dict[int, float] = {}
 
-    def _fake(client, case_id, expected_tail_index, timeout_seconds) -> None:
+    def _fake(
+        client: DataLayerClient,
+        case_id: str,
+        expected_tail_index: int,
+        timeout_seconds: float,
+    ) -> None:
         timeouts[id(client)] = timeout_seconds
 
     return timeouts, _fake
@@ -118,7 +124,10 @@ class TestWaitForReplicaLedgerCoverage:
         calls: list[tuple[int, int]] = []
 
         def _fake(
-            client, case_id, expected_tail_index, timeout_seconds
+            client: DataLayerClient,
+            case_id: str,
+            expected_tail_index: int,
+            timeout_seconds: float,
         ) -> None:
             assert case_id == _CASE_ID
             calls.append((id(client), expected_tail_index))
@@ -211,7 +220,10 @@ class TestWaitForReplicaLedgerCoverage:
         polled: list[int] = []
 
         def _fake(
-            client, case_id, expected_tail_index, timeout_seconds
+            client: DataLayerClient,
+            case_id: str,
+            expected_tail_index: int,
+            timeout_seconds: float,
         ) -> None:
             polled.append(id(client))
             if client is first:
@@ -240,7 +252,10 @@ class TestWaitForReplicaLedgerCoverage:
         first, second = _client("first"), _client("second")
 
         def _fake(
-            client, case_id, expected_tail_index, timeout_seconds
+            client: DataLayerClient,
+            case_id: str,
+            expected_tail_index: int,
+            timeout_seconds: float,
         ) -> None:
             if client is first:
                 raise AssertionError("Timed out waiting for coverage")
@@ -340,7 +355,7 @@ class TestRunSyncVerificationPhase:
         auth: MagicMock,
         replicas: list[tuple[MagicMock, str]],
         **extra: Any,
-    ) -> dict[str, str]:
+    ) -> dict[str, Any]:
         base = dict(
             auth_client=auth,
             auth_label="Authority",
@@ -495,7 +510,10 @@ class TestRunSyncVerificationPhase:
         )
 
         def _coverage(
-            client, case_id, expected_tail_index, timeout_seconds
+            client: DataLayerClient,
+            case_id: str,
+            expected_tail_index: int,
+            timeout_seconds: float,
         ) -> None:
             if client is reporter:
                 raise AssertionError("Timed out waiting for coverage")

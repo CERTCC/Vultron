@@ -22,6 +22,7 @@ CM-23-004 checks: every participant ``RM.CLOSED`` in the CASE_MANAGER's store,
 and each leaver's own replica ending at its own closure.
 """
 
+from contextlib import AbstractContextManager
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
@@ -80,7 +81,7 @@ def _case() -> MagicMock:
 class TestCloseCaseOwnerLast:
     def _run(
         self,
-        others: list[CaseLeaver] | dict[str, str],
+        others: list[CaseLeaver],
         owner: CaseLeaver,
         wait_side_effect: AssertionError | None = None,
         ledger_side_effect: AssertionError | None = None,
@@ -467,7 +468,12 @@ class TestVerifyCaseClosureRecorded:
         }
         return client
 
-    def _patches(self):
+    def _patches(
+        self,
+    ) -> tuple[
+        AbstractContextManager[MagicMock | AsyncMock],
+        AbstractContextManager[MagicMock | AsyncMock],
+    ]:
         return (
             patch.object(milestones_closure, "wait_for_case_fully_closed"),
             patch.object(

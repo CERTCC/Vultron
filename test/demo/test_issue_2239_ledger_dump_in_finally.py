@@ -38,7 +38,7 @@ DEMOMA-23.
 import contextlib
 import importlib
 import json
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from types import ModuleType
 from unittest.mock import MagicMock, patch
@@ -163,7 +163,7 @@ def test_every_registered_scenario_is_in_the_table() -> None:
     )
 
 
-def _client_kwargs(run_fn) -> dict[str, MagicMock]:
+def _client_kwargs(run_fn: Callable[..., object]) -> dict[str, MagicMock]:
     """Build a MagicMock for every ``*_client`` parameter of *run_fn*."""
     return {
         name: MagicMock()

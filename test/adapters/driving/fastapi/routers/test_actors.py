@@ -51,6 +51,7 @@ from vultron.core.models.dimensions import (
     RmDimension,
     VfDimension,
 )
+from vultron.core.models.protocols import PersistableModel
 from vultron.core.states.cs import CS_pxa, CS_vf
 from vultron.core.states.em import EM
 from vultron.core.states.rm import RM
@@ -312,7 +313,7 @@ def _record_scheduled_pipelines(monkeypatch: MonkeyPatch) -> list[str | None]:
     """
     scheduled: list[str | None] = []
 
-    def _record(body, *_args: object, **_kwargs: object) -> None:
+    def _record(body: object, *_args: object, **_kwargs: object) -> None:
         # The route hands the task the verified body, not a parsed copy.
         assert isinstance(body, dict), type(body)
         scheduled.append(body.get("id"))
@@ -1212,7 +1213,7 @@ class TestCreateActor:
 class TestRegisterPeer:
     """Peers are address-book entries in a hosted actor's store (ADR-0081)."""
 
-    def _create_host(self, client: TestClient):
+    def _create_host(self, client: TestClient) -> str:
         resp = client.post(
             "/actors/", json={"name": "Host", "actor_type": "Organization"}
         )
@@ -1392,7 +1393,7 @@ def test_post_inbox_does_not_persist_core_class_for_core_only_type(
     persisted: list[object] = []
     real_object_to_record = staging_module.object_to_record
 
-    def _spy(obj) -> Record:
+    def _spy(obj: PersistableModel) -> Record:
         persisted.append(obj)
         return real_object_to_record(obj)
 

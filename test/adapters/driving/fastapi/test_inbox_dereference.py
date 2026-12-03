@@ -20,7 +20,7 @@ replay are exercised as one delivery would exercise them.
 import asyncio
 import json
 import logging
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from datetime import timedelta
 from typing import Any
 from unittest.mock import Mock
@@ -69,6 +69,8 @@ from vultron.core.models.received_activity_record import (
     ReceivedStage,
 )
 from vultron.core.models.use_case_result import HandlerResult
+from vultron.core.ports.datalayer import DataLayer
+from vultron.core.ports.dispatcher import ActivityDispatcher
 from vultron.core.services.received_holding import owes_replay
 from vultron.errors import VultronValidationError
 
@@ -178,7 +180,7 @@ def _run(
     actor_id: str,
     payload: dict[str, Any],
     fetcher: _FakeFetcher,
-    dispatcher: Any = None,
+    dispatcher: ActivityDispatcher | None = None,
 ) -> None:
     asyncio.run(
         io.run_inbox_pipeline(
@@ -236,7 +238,7 @@ def test_a_replaced_embargo_the_replica_lacks_is_fetched_kept_and_replayed() -> 
     )
     seen: list[VultronEvent] = []
 
-    def _record(event: VultronEvent, _dl: Any) -> HandlerResult:
+    def _record(event: VultronEvent, _dl: DataLayer) -> HandlerResult:
         seen.append(event)
         assert isinstance(_dl.read(replaced.id_), EmbargoEvent)
         return HandlerResult.applied()
@@ -281,7 +283,7 @@ def test_an_unclassifiable_activity_is_replayed_with_its_object_resolved() -> (
     )
     seen: list[VultronEvent] = []
 
-    def _record(event: VultronEvent, _dl: Any) -> HandlerResult:
+    def _record(event: VultronEvent, _dl: DataLayer) -> HandlerResult:
         seen.append(event)
         return HandlerResult.applied()
 
@@ -338,7 +340,7 @@ def test_a_failed_fetch_is_a_warning_and_the_activity_goes_on_without_it(
     )
     seen: list[VultronEvent] = []
 
-    def _record(event: VultronEvent, _dl: Any) -> HandlerResult:
+    def _record(event: VultronEvent, _dl: DataLayer) -> HandlerResult:
         seen.append(event)
         return HandlerResult.applied()
 
@@ -480,7 +482,7 @@ def test_a_proposers_profile_is_handed_to_the_proposal_and_never_stored() -> (
     )
     seen: list[VultronEvent] = []
 
-    def _record(event: VultronEvent, _dl: Any) -> HandlerResult:
+    def _record(event: VultronEvent, _dl: DataLayer) -> HandlerResult:
         seen.append(event)
         return HandlerResult.applied()
 
@@ -786,7 +788,7 @@ def _open_fetch_and_held_waiter(
     return activity_id
 
 
-async def _no_lock(work: Any) -> None:
+async def _no_lock(work: Callable[[], None]) -> None:
     work()
 
 

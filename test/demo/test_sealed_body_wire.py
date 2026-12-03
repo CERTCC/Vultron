@@ -249,7 +249,7 @@ _ACTOR_TYPES = frozenset(
 )
 
 
-def _inline_actors(value: Any) -> Iterator[dict[str, Any]]:
+def _inline_actors(value: object) -> Iterator[dict[str, Any]]:
     """Every inline actor object anywhere in a decoded body."""
     if isinstance(value, dict):
         if names_type(value.get("type"), _ACTOR_TYPES) and "id" in value:

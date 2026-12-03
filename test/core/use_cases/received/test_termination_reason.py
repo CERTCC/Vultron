@@ -40,6 +40,9 @@ from vultron.core.models.embargo_termination import (
     EndTimeReachedCause,
     ThreatSignal,
 )
+from vultron.core.models.events.embargo import (
+    RemoveEmbargoEventFromCaseReceivedEvent,
+)
 from vultron.core.models.use_case_result import (
     HandlerDisposition,
     HandlerResult,
@@ -80,7 +83,9 @@ def _case_with_embargo(
     return dl, stored, embargo
 
 
-def _receive(dl: SqliteDataLayer, event) -> HandlerResult:
+def _receive(
+    dl: SqliteDataLayer, event: RemoveEmbargoEventFromCaseReceivedEvent
+) -> HandlerResult:
     return run_in_act(
         RemoveEmbargoEventFromCaseReceivedUseCase(
             dl,

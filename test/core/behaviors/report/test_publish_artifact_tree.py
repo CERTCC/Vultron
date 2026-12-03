@@ -20,15 +20,11 @@ Verifies ADR-0030 / BT-20-004:
 - AC-5: All four pipeline stages are independently injectable.
 """
 
-from collections.abc import Callable
-from typing import Any
-
 import py_trees
 import pytest
 from py_trees.behaviour import Behaviour
 from py_trees.common import Access, Status
 
-from test.core.behaviors.case.test_received_path_branch import _Marker
 from test.support.call_out import (
     FixedAnswerBackend,
     acting_as,
@@ -43,6 +39,7 @@ from vultron.core.behaviors.call_out.actuator import (
 )
 from vultron.core.behaviors.call_out.answer import CallOutAnswer
 from vultron.core.behaviors.call_out.backend import CallOutBackend
+from vultron.core.behaviors.call_out.protocol import CallOutBackendFactory
 from vultron.core.behaviors.report.publish_artifact_tree import (
     DRAFT_ARTIFACT_KEY,
     REVIEW_DECISION_KEY,
@@ -61,8 +58,8 @@ from vultron.demo.fuzzer.report_management.publication import (
 CASE_ID = "https://example.org/cases/test-001"
 
 
-def _marker_factory(label: str) -> Callable[[Any], _Marker]:
-    def factory(name) -> _Marker:
+def _marker_factory(label: str) -> CallOutBackendFactory:
+    def factory(name: str) -> CallOutBackend:
         class _Marker(CallOutBackend):
             def answer(self) -> CallOutAnswer:
                 return CallOutAnswer.yes()
@@ -295,7 +292,7 @@ def _WritingReview(
 
 
 class _Recording(CallOutBackend):
-    def __init__(self, name, ran) -> None:
+    def __init__(self, name: str, ran: set[str]) -> None:
         super().__init__(name=name)
         self._ran = ran
 
@@ -307,7 +304,7 @@ class _Recording(CallOutBackend):
 class _RecordingSubmit(ActuatorBackend):
     """Actuator stand-in that records that it ran and confirms its effect."""
 
-    def __init__(self, name, ran) -> None:
+    def __init__(self, name: str, ran: set[str]) -> None:
         super().__init__(name=name)
         self._ran = ran
 

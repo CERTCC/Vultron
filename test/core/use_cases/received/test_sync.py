@@ -1197,7 +1197,7 @@ class TestAddLedgerEntryDisposition:
         assert result.reason is not None
         assert "SYNC-03-006" in result.reason
         stored = dl.read(genesis_entry.id_)
-        assert stored is not None
+        assert isinstance(stored, CaseLedgerEntry)
         assert stored.payload_snapshot == genesis_entry.payload_snapshot
 
     @pytest.mark.spec("HP-01-016")

@@ -59,6 +59,7 @@ from vultron.core.models.embargo_termination import (
     FixReadyCause,
     ThreatSignal,
 )
+from vultron.core.models.protocols import PersistableModel
 from vultron.core.states.em import EM
 from vultron.core.states.embargo_register import (
     EmbargoRegisterStatus,
@@ -648,11 +649,11 @@ class TestClearActiveEmbargoNode:
         writes: list[object] = []
         original_save, original_save_many = dl.save, dl.save_many
 
-        def recording_save(obj) -> None:
+        def recording_save(obj: PersistableModel) -> None:
             writes.append(obj)
             return original_save(obj)
 
-        def recording_save_many(objs) -> None:
+        def recording_save_many(objs: list[PersistableModel]) -> None:
             writes.append(list(objs))
             return original_save_many(objs)
 

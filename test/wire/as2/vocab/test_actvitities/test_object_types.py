@@ -37,6 +37,9 @@ from vultron.adapters.driving.fastapi import outbox_handler as oh
 from vultron.errors import VultronOutboxObjectIntegrityError
 from vultron.wire.as2.typed_reference import as_TypedReference
 from vultron.wire.as2.vocab.base.links import as_Link
+from vultron.wire.as2.vocab.base.objects.activities.transitive import (
+    as_TransitiveActivity,
+)
 from vultron.wire.as2.vocab.base.objects.actors import as_Actor
 from vultron.wire.as2.vocab.base.objects.object_types import as_Note
 from vultron.wire.as2.vocab.objects.case_participant import as_CaseParticipant
@@ -63,7 +66,9 @@ _LINK = as_Link(href="https://example.org/objects/123")
 ACTOR_ID = "https://example.org/actors/alice"
 
 
-def _make_activity(cls, object_, **fields: Any):
+def _make_activity[A: as_TransitiveActivity](
+    cls: type[A], object_: object, **fields: Any
+) -> A:
     """Attempt to construct *cls* with the given object_, return the instance.
 
     *fields* carries any other field the class requires (for example the
@@ -72,17 +77,23 @@ def _make_activity(cls, object_, **fields: Any):
     return make(cls, actor=ACTOR_ID, object_=object_, **fields)
 
 
-def _assert_rejects_string(cls, **fields: Any) -> None:
+def _assert_rejects_string(
+    cls: type[as_TransitiveActivity], **fields: Any
+) -> None:
     with pytest.raises(ValidationError):
         _make_activity(cls, _STR_URI, **fields)
 
 
-def _assert_rejects_link(cls, **fields: Any) -> None:
+def _assert_rejects_link(
+    cls: type[as_TransitiveActivity], **fields: Any
+) -> None:
     with pytest.raises(ValidationError):
         _make_activity(cls, _LINK, **fields)
 
 
-def _assert_accepts_inline(cls, obj, **fields: Any) -> None:
+def _assert_accepts_inline(
+    cls: type[as_TransitiveActivity], obj: object, **fields: Any
+) -> None:
     instance = _make_activity(cls, obj, **fields)
     assert instance.object_ is obj or instance.object_ == obj
 
@@ -703,7 +714,7 @@ class TestAddLogEntryActivity:
 # ---------------------------------------------------------------------------
 
 
-def _make_outbox_dl(activity) -> MagicMock:
+def _make_outbox_dl(activity: object) -> MagicMock:
     """Return a MagicMock DataLayer that returns *activity* for any read."""
     dl = MagicMock()
     dl.read.return_value = activity

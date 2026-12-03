@@ -110,7 +110,7 @@ def _row(
 def test_a_pre_rename_row_reads_absent_naming_the_unknown_key(
     dl: SqliteDataLayer,
     caplog: pytest.LogCaptureFixture,
-    cls,
+    cls: _RenamedRecord,
     key: str,
     fields: dict[str, str],
     old: str,
@@ -134,7 +134,7 @@ def test_a_pre_rename_row_reads_absent_naming_the_unknown_key(
 )
 def test_a_row_under_the_new_name_reads_back(
     dl: SqliteDataLayer,
-    cls,
+    cls: _RenamedRecord,
     key: str,
     fields: dict[str, str],
     old: str,

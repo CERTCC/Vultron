@@ -120,7 +120,9 @@ def test_each_embargo_tree_tick_is_one_act(
     seen: list[object] = []
     original = BTBridge.execute_with_setup
 
-    def recording(self, *args: Any, **kwargs: Any) -> BTExecutionResult:
+    def recording(
+        self: BTBridge, *args: Any, **kwargs: Any
+    ) -> BTExecutionResult:
         seen.append(kwargs.get("at"))
         return original(self, *args, **kwargs)
 

@@ -99,7 +99,7 @@ from vultron.demo.helpers.two_coordinator_story import (
 )
 from vultron.demo.scenario.registry import registered_scenarios
 from vultron.demo.scenario.registry.spec import ScenarioSpec
-from vultron.demo.utils import reset_demo_failures
+from vultron.demo.utils import DataLayerClient, reset_demo_failures
 from vultron.demo.utils.failures import _demo_failures
 from vultron.enums.roles import CVDRole
 from vultron.errors import DemoStoryError
@@ -372,7 +372,9 @@ class TestC2SuggestsTheVendor:
         state = _four_party_state()
         order: list[str] = []
 
-        def _wait_for_case(client, case_id, **_kwargs: object) -> None:
+        def _wait_for_case(
+            client: DataLayerClient, case_id: str, **_kwargs: object
+        ) -> None:
             if client is state.client(REPORTER):
                 order.append("reporter_wait")
 

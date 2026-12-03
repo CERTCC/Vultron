@@ -265,9 +265,10 @@ class TestCloseAndInvalidateReportCommit:
     )
     def test_no_case_for_the_report_commits_nothing(
         self,
-        use_case: type[
-            CloseReportReceivedUseCase | InvalidateReportReceivedUseCase
-        ],
+        # Called with the event received_event builds, whose type follows
+        # *build*; the parametrized class is the one that takes it.
+        use_case: Callable[..., CloseReportReceivedUseCase]
+        | Callable[..., InvalidateReportReceivedUseCase],
         build: Callable[..., Any],
         semantic: MessageSemantics,
     ) -> None:
@@ -331,9 +332,10 @@ class TestCloseAndInvalidateReportCommit:
     )
     def test_refused_declaration_commits_nothing(
         self,
-        use_case: type[
-            CloseReportReceivedUseCase | InvalidateReportReceivedUseCase
-        ],
+        # Called with the event received_event builds, whose type follows
+        # *build*; the parametrized class is the one that takes it.
+        use_case: Callable[..., CloseReportReceivedUseCase]
+        | Callable[..., InvalidateReportReceivedUseCase],
         build: Callable[..., Any],
         finder_known: bool,
         sender_rm: RM,

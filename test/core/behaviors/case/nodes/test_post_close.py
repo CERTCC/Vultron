@@ -36,6 +36,7 @@ from vultron.core.behaviors.case.nodes.post_close import (
     case_is_fully_closed,
 )
 from vultron.core.behaviors.case_id_scope import with_case_id
+from vultron.core.models.events import AnyReceivedEvent
 from vultron.wire.as2.factories import add_note_to_case_activity
 from vultron.wire.as2.vocab.base.objects.object_types import as_Note
 from vultron.wire.as2.vocab.objects.vulnerability_case import (
@@ -62,7 +63,7 @@ def _store(actor_id: str, closed: bool) -> SqliteDataLayer:
     return dl
 
 
-def _late_note_event():
+def _late_note_event() -> AnyReceivedEvent:
     note = make(as_Note, id_="https://example.org/notes/pc", content="late")
     activity = add_note_to_case_activity(
         note,

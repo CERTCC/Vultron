@@ -29,7 +29,7 @@ receive path together.
 """
 
 import json
-from typing import Any, cast
+from typing import cast
 
 import pytest
 
@@ -44,7 +44,10 @@ from vultron.core.models.dimensions import (
 )
 from vultron.core.models.note import VultronNote
 from vultron.core.models.participant_status import ParticipantStatus
-from vultron.core.models.use_case_result import HandlerDisposition
+from vultron.core.models.use_case_result import (
+    HandlerDisposition,
+    HandlerResult,
+)
 from vultron.core.states.cs import CS_pxa
 from vultron.core.states.em import EM
 from vultron.core.states.rm import RM
@@ -53,6 +56,7 @@ from vultron.wire.as2.factories import (
     recommend_actor_activity,
     rm_engage_case_activity,
 )
+from vultron.wire.as2.vocab.base.objects.activities.base import as_Activity
 
 from ._ledger_network import (
     BYSTANDER,
@@ -83,12 +87,12 @@ def _set_rm(net: LedgerNetwork, member: str, rm: RM) -> None:
         dl.save(participant)
 
 
-def _to_manager(net: LedgerNetwork, activity: Any):
+def _to_manager(net: LedgerNetwork, activity: as_Activity) -> HandlerResult:
     """Deliver *activity* to the CASE_MANAGER, as its sender's outbox would."""
     return net.receive(MANAGER, json.loads(dump_outbound_body(activity)))
 
 
-def _declare_rm(net: LedgerNetwork, member: str, rm: RM):
+def _declare_rm(net: LedgerNetwork, member: str, rm: RM) -> HandlerResult:
     participant = net.stores[MANAGER].read(
         net.case(MANAGER).actor_participant_index[member]
     )

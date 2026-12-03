@@ -29,7 +29,7 @@ class _PxaState:
 
 
 class _CaseStatusWithPxa:
-    def __init__(self, pxa_val) -> None:
+    def __init__(self, pxa_val: _PxaState | None) -> None:
         self.pxa = pxa_val
 
 

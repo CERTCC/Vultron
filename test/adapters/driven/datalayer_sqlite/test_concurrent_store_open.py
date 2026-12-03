@@ -32,11 +32,13 @@ pays that timeout once.
 
 import threading
 from collections.abc import Callable, Iterator
+from contextlib import AbstractContextManager
 from pathlib import Path
 from typing import Any
 
 import pytest
 from sqlalchemy.dialects.sqlite.base import SQLiteDialect
+from sqlalchemy.engine import Connection, Engine
 
 import vultron.adapters.driven.datalayer_sqlite as datalayer_package
 from vultron.adapters.driven.datalayer_sqlite import (
@@ -71,7 +73,7 @@ def check_rendezvous(monkeypatch: pytest.MonkeyPatch) -> None:
 
     def has_table(
         self: SQLiteDialect,
-        connection: Any,
+        connection: Connection,
         table_name: str,
         schema: str | None = None,
         **kw: Any,
@@ -167,7 +169,7 @@ def test_get_actor_engine_concurrent_first_call_returns_one_engine(
     barrier = threading.Barrier(OPENERS, timeout=BARRIER_WAIT_SECONDS)
     original = engine_module.make_engine
 
-    def make_engine(db_url: str) -> Any:
+    def make_engine(db_url: str) -> Engine:
         try:
             barrier.wait()
         except threading.BrokenBarrierError:
@@ -208,7 +210,7 @@ def test_transaction_holder_opening_its_store_does_not_wait_on_an_opener(
     opener_waiting = threading.Event()
     real_session_guard = datalayer_module.session_guard
 
-    def session_guard(engine: Any) -> Any:
+    def session_guard(engine: Engine) -> AbstractContextManager[bool | None]:
         if threading.current_thread().name == "opener":
             opener_waiting.set()
         return real_session_guard(engine)
@@ -256,7 +258,7 @@ def test_reset_during_an_open_does_not_open_the_store_twice(
 
     def has_table(
         self: SQLiteDialect,
-        connection: Any,
+        connection: Connection,
         table_name: str,
         schema: str | None = None,
         **kw: Any,

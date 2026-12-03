@@ -25,6 +25,7 @@ submodule that looks the patched name up
 (``test/demo_unit/test_story_patch_targets.py``).
 """
 
+from collections.abc import Callable
 from typing import Any, cast
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -61,6 +62,7 @@ from vultron.demo.helpers.participant_suggestion import SuggestedActor
 from vultron.demo.helpers.polling import LATE_JOINER_TIMEOUT
 from vultron.demo.helpers.story import StoryState
 from vultron.demo.scenario.rcvcv_demo import fragments
+from vultron.demo.utils import DataLayerClient
 from vultron.demo.utils.failures import _demo_failures
 from vultron.enums.roles import CVDRole
 from vultron.errors import DemoStoryError
@@ -633,7 +635,9 @@ class TestC2SuggestsTheVendorDeployer:
         state = five_party_state()
         order: list[str] = []
 
-        def _wait_for_case(client, case_id, **_kwargs: object) -> None:
+        def _wait_for_case(
+            client: DataLayerClient, case_id: str, **_kwargs: object
+        ) -> None:
             if client is state.client(REPORTER):
                 order.append("reporter_wait")
 
@@ -927,7 +931,13 @@ class TestBothVendorsRunTheFixLifecycle:
     guard and mask a weakened BT gate.
     """
 
-    def _run(self, state, *, order=None, rm_wait=None) -> dict[str, Any]:
+    def _run(
+        self,
+        state: StoryState,
+        *,
+        order: list[str] | None = None,
+        rm_wait: Callable[..., None] | None = None,
+    ) -> dict[str, Any]:
         """Run the fragment, recording every verb and verification.
 
         The per-vendor half — the RM gate, the trigger and the vendor's own VF
@@ -1161,7 +1171,9 @@ class TestV1PublishesThenTheOthers:
     change from run to run.
     """
 
-    def _run(self, state) -> tuple[list[str], MagicMock | AsyncMock]:
+    def _run(
+        self, state: StoryState
+    ) -> tuple[list[str], MagicMock | AsyncMock]:
         order: list[str] = []
 
         def name_of(client: object) -> str:

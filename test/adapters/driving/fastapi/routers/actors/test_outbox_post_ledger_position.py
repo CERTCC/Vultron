@@ -17,8 +17,8 @@ from collections.abc import Iterator
 import pytest
 from _pytest.monkeypatch import MonkeyPatch
 from fastapi import FastAPI
-from fastapi.responses import Response
 from fastapi.testclient import TestClient
+from httpx2 import Response
 
 from test.support.objects import authored_at, make
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer

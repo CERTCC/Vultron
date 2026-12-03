@@ -22,7 +22,7 @@ once.  The case act counterpart of ``test_failed_act_redelivery.py``.
 
 import logging
 from collections.abc import Iterator
-from typing import Any
+from typing import Any, Never
 
 import pytest
 from fastapi.testclient import TestClient
@@ -95,7 +95,9 @@ def test_a_failed_role_offer_forward_commits_when_posted_again(
 
     calls: list[str] = []
 
-    def _down(self, *args: Any, **kwargs: Any) -> Any:
+    def _down(
+        self: TriggerActivityAdapter, *args: object, **kwargs: object
+    ) -> Never:
         calls.append("forward")
         raise RuntimeError("outbox down")
 

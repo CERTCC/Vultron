@@ -904,7 +904,7 @@ class TestSeedAnnouncedCaseNode:
         assert result.status == Status.SUCCESS
 
         stored = dl.read(CASE_ID2)
-        assert stored is not None
+        assert isinstance(stored, VulnerabilityCase)
         for ref in stored.case_participants:
             assert isinstance(ref, str), (
                 "Persisted case_participants must contain only string IDs; "
@@ -1161,7 +1161,7 @@ class TestSeedAnnouncedCaseNode:
         result = run_tree(bridge, tree=tree, actor_id=ACTOR_ID, activity=event)
         assert result.status == Status.FAILURE
         stored = dl.read(CASE_ID2)
-        assert stored is not None
+        assert isinstance(stored, VulnerabilityCase)
         assert stored.active_embargo is None
         assert dl.read(participant_id) is None
 
@@ -1234,7 +1234,7 @@ class TestStubInviteQueuesBeforeCommitting:
         ledger_at_append: list[list[str | None]] = []
         original_append = SqliteDataLayer.outbox_append
 
-        def _spy(self_dl, activity_id) -> bool:
+        def _spy(self_dl: SqliteDataLayer, activity_id: str) -> bool:
             ledger_at_append.append(
                 [e.payload_snapshot.get("id") for e in _invite_entries()]
             )

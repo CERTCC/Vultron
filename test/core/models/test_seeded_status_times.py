@@ -68,7 +68,10 @@ def test_a_case_with_no_time_reports_both_missing_times() -> None:
 
 @pytest.mark.spec("CS-13-002")
 @pytest.mark.parametrize("cls", [CaseParticipant, ReporterParticipant])
-def test_a_participants_first_status_takes_its_published(cls) -> None:
+def test_a_participants_first_status_takes_its_published(
+    cls: type[CaseParticipant],
+) -> None:
+
     with recorded_clock_reads() as reads:
         participant = make(
             cls,
@@ -86,7 +89,9 @@ def test_a_participants_first_status_takes_its_published(cls) -> None:
 @pytest.mark.spec("CS-08-001")
 @pytest.mark.spec("CLP-15-011")
 @pytest.mark.parametrize("cls", [CaseParticipant, ReporterParticipant])
-def test_a_blank_published_refuses_the_participant_not_its_status(cls) -> None:
+def test_a_blank_published_refuses_the_participant_not_its_status(
+    cls: type[CaseParticipant],
+) -> None:
     """A received participant whose ``published`` is blank claimed no time, so
     it is refused as a whole object with none, and seeds no status whose own
     missing time would hide that refusal behind a nested one."""

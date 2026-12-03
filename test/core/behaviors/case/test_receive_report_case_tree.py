@@ -36,7 +36,6 @@ Fixtures defined in conftest.py and shared with sibling tree test files.
 
 import threading
 from collections.abc import Generator, Iterator
-from typing import Any
 
 import py_trees
 import pytest
@@ -67,7 +66,7 @@ from vultron.wire.as2.vocab.base.objects.activities.transitive import as_Offer
 _CASE_ACTOR_SERVICE_URL = "http://case-actor:7999/api/v2"
 
 
-def _event(offer: as_Offer | object) -> SubmitReportReceivedEvent:
+def _event(offer: as_Offer) -> SubmitReportReceivedEvent:
     """The received event for *offer*, as the inbox hands it to a tree."""
     from vultron.core.models._helpers import _as_id
     from vultron.core.models.activity import VultronActivity
@@ -345,7 +344,9 @@ class TestTreeStructure:
             reporter_actor_id=reporter_actor_id,
         )
 
-        def _collect(node) -> Generator[Any, Any]:
+        def _collect(
+            node: py_trees.behaviour.Behaviour,
+        ) -> Generator[py_trees.behaviour.Behaviour]:
             yield node
             for child in getattr(node, "children", []):
                 yield from _collect(child)
@@ -372,7 +373,9 @@ class TestTreeStructure:
             reporter_actor_id=reporter_actor_id,
         )
 
-        def _collect(node) -> Generator[Any, Any]:
+        def _collect(
+            node: py_trees.behaviour.Behaviour,
+        ) -> Generator[py_trees.behaviour.Behaviour]:
             yield node
             for child in getattr(node, "children", []):
                 yield from _collect(child)
@@ -898,7 +901,7 @@ class TestConcurrentExecution:
         _lock = threading.Lock()
 
         def _run(
-            report_id: str, offer_id: str, offer: object, key: str
+            report_id: str, offer_id: str, offer: as_Offer, key: str
         ) -> None:
             try:
                 bridge = BTBridge(

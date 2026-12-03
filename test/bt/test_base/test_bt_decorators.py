@@ -18,6 +18,7 @@ from typing import Any
 import vultron.bt.base.fuzzer as btz
 from vultron.bt.base.bt_node import BtNode
 from vultron.bt.base.decorators import (
+    BtDecorator,
     ForceFailure,
     ForceRunning,
     ForceSuccess,
@@ -70,7 +71,7 @@ class MyTestCase(unittest.TestCase):
         self._check_expected_results(expect, RunningIsSuccess)
 
     def _check_expected_results(
-        self, expect: dict[Any, NodeStatus], klass
+        self, expect: dict[Any, NodeStatus], klass: type[BtDecorator]
     ) -> None:
         for child, result in expect.items():
 
@@ -152,7 +153,7 @@ class MyTestCase(unittest.TestCase):
                 i = 0
                 limit = n
 
-                def _tick(self, depth=0) -> NodeStatus:
+                def _tick(self, depth: int = 0) -> NodeStatus:
                     self.i += 1
                     if self.i < self.limit:
                         return NodeStatus.SUCCESS

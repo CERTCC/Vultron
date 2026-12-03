@@ -65,8 +65,12 @@ from vultron.demo.recordings.runner import (
     scenario_nodes,
 )
 from vultron.demo.recordings.topology import load_topology
+from vultron.demo.utils import DataLayerClient
 from vultron.wire.as2.factories import parse_submit_report_offer
 from vultron.wire.as2.vocab.base.objects.activities.transitive import as_Offer
+from vultron.wire.as2.vocab.objects.vulnerability_case import (
+    as_VulnerabilityCase,
+)
 from vultron.wire.as2.vocab.objects.vulnerability_report import (
     as_VulnerabilityReport,
 )
@@ -691,7 +695,11 @@ def stub_summary_seed() -> Iterator[None]:
     """
     real = invite_links._seed_stub_summary
 
-    def seed(client, case, inviter=None) -> None:
+    def seed(
+        client: DataLayerClient,
+        case: as_VulnerabilityCase,
+        inviter: invite_links.CaseInviter | None = None,
+    ) -> None:
         if not isinstance(client, Mock):
             real(client, case, inviter)
 

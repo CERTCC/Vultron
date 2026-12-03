@@ -23,6 +23,7 @@ import pytest
 
 from test.support.objects import make
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
+from vultron.adapters.driven.datalayer_sqlite.schema import StoredRow
 from vultron.core.models.actor import CoreActor, VultronOrganization
 from vultron.core.models.protocols import PersistableModel
 
@@ -107,7 +108,9 @@ def test_refuses_a_write_committed_between_its_own_read_and_write(
     real_from_row = file_dl._from_row
     interleaved: list[bool] = []
 
-    def from_row_then_concurrent_write(row) -> PersistableModel | None:
+    def from_row_then_concurrent_write(
+        row: StoredRow,
+    ) -> PersistableModel | None:
         current = real_from_row(row)
         if not interleaved:
             interleaved.append(True)

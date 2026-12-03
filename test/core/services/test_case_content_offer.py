@@ -17,8 +17,6 @@ record with an id, cannot be decided: the read raises rather than answer an
 empty addressee or decide on no record.
 """
 
-from typing import Any
-
 import pytest
 
 from test.support.content_offer import (
@@ -56,7 +54,7 @@ def test_the_offerer_is_the_snapshots_actor() -> None:
 
 
 @pytest.mark.parametrize("actor", [None, ""])
-def test_a_snapshot_naming_no_sender_is_refused(actor: Any) -> None:
+def test_a_snapshot_naming_no_sender_is_refused(actor: str | None) -> None:
     with pytest.raises(VultronValidationError, match="names no sender"):
         _offerer_id({"actor": actor}, _OFFER)
 
@@ -66,7 +64,8 @@ def test_a_snapshot_naming_no_sender_is_refused(actor: Any) -> None:
     [None, "https://example.org/adds/a1", {"type": "Add"}, {"object": None}],
     ids=["no-add", "add-by-id", "add-without-object", "object-none"],
 )
-def test_an_add_carrying_no_record_id_is_refused(add: Any) -> None:
+def test_an_add_carrying_no_record_id_is_refused(add: object) -> None:
+
     with pytest.raises(VultronValidationError, match="carries no"):
         _offered_record_id(_ITEM, {"object": add}, _OFFER)
 

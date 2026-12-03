@@ -49,6 +49,7 @@ from vultron.adapters.driving.fastapi.routers import (
 from vultron.adapters.utils import strip_id_prefix
 from vultron.config import config_override
 from vultron.core.models.case import VulnerabilityCase
+from vultron.core.models.case_ledger_entry import CaseLedgerEntry
 from vultron.core.states.cs import CS_vf
 from vultron.enums.roles import CVDRole
 from vultron.errors import VultronWiringError
@@ -681,7 +682,7 @@ class TestDemoSyncLogEntry:
         assert body["log_index"] == 0
         assert body["emitting_actor_id"] == actor.id_
         entry = dl.read(body["log_entry_id"])
-        assert entry is not None
+        assert isinstance(entry, CaseLedgerEntry)
         assert entry.entry_hash == body["entry_hash"]
         assert entry.semantic_type == "announce_vulnerability_case"
 
@@ -718,7 +719,7 @@ class TestDemoSyncLogEntry:
         )
         assert resp.status_code == status.HTTP_202_ACCEPTED, resp.text
         entry = dl.read(resp.json()["log_entry_id"])
-        assert entry is not None
+        assert isinstance(entry, CaseLedgerEntry)
         assert entry.semantic_type == "announce_vulnerability_case"
 
     def test_missing_object_id_returns_422(

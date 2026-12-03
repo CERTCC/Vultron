@@ -57,7 +57,7 @@ _FOREIGN = "http://finder:7999/api/v2/actors/finder"
 class _Store:
     """An actor-scoped store double that records what it was cloned for."""
 
-    def __init__(self, actor_id: Any = _OWN) -> None:
+    def __init__(self, actor_id: object = _OWN) -> None:
         self.actor_id = actor_id
         self.cloned_for: list[str] = []
 
@@ -71,7 +71,7 @@ class _UnscopedStore:
     """A store that reports no actor of its own — e.g. a hand-rolled test double."""
 
 
-def _scope(store: Any, actor_id: str, **kwargs: Any) -> Any:
+def _scope(store: object, actor_id: str, **kwargs: Any) -> CasePersistence:
     return store_for_actor(cast(CasePersistence, store), actor_id, **kwargs)
 
 
@@ -107,7 +107,8 @@ class TestSameAuthority:
         self, a: str | None, b: str
     ) -> None:
         """Refusing is the safe answer: an unknown authority is not "mine"."""
-        assert same_authority(a, b) is False
+        # ``None`` is deliberately outside the declared ``str``: it is refused.
+        assert same_authority(a, b) is False  # pyright: ignore[reportArgumentType]
 
     def test_two_bare_names_are_co_hosted(self) -> None:
         """Both share the empty authority, and that is the right answer.
@@ -143,7 +144,7 @@ class TestStoreForActorFallThroughs:
 
     @pytest.mark.parametrize("own", [None, "", 0, 42, object()])
     def test_a_non_string_or_empty_own_actor_id_is_left_alone(
-        self, own
+        self, own: object
     ) -> None:
         """A store reporting a non-string ``actor_id`` cannot be compared.
 
@@ -277,10 +278,10 @@ class TestHostsActor:
 class _Port:
     """A driven-adapter double that holds its own store, as the real ones do."""
 
-    def __init__(self, dl: Any) -> None:
+    def __init__(self, dl: object) -> None:
         self._dl = dl
 
-    def for_store(self, dl: Any) -> _Port:
+    def for_store(self, dl: object) -> _Port:
         if dl is self._dl:
             return self
         return type(self)(dl)

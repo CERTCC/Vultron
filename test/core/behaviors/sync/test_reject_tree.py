@@ -36,6 +36,7 @@ from vultron.core.models.activity import VultronActivity
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_ledger import HashChainLedgerRecord
 from vultron.core.models.case_ledger_entry import CaseLedgerEntry
+from vultron.core.models.case_participant import CaseParticipant
 from vultron.core.models.events.sync import RejectLogEntryReceivedEvent
 from vultron.core.models.received_activity_record import (
     ReceivedActivityRecord,
@@ -276,7 +277,7 @@ def test_reject_tree_updates_replication_state_and_replays_entries(
         updated_at=ACT_AT,
     ).id_
     state = datalayer.read(state_id)
-    assert state is not None
+    assert isinstance(state, VultronReplicationState)
     assert state.last_acknowledged_hash == first_entry.entry_hash
     sync_port.send_add_log_entry.assert_called_once()
     assert isinstance(
@@ -907,6 +908,7 @@ def test_genesis_reject_for_an_entry_the_last_genesis_replay_did_not_send_replay
             case_id=CASE_ID, peer_id=PEER_ID, updated_at=ACT_AT
         ).id_
     )
+    assert isinstance(state, VultronReplicationState)
     assert state.last_genesis_replay_through_index == 5
 
 
@@ -947,6 +949,7 @@ def test_a_held_back_genesis_replay_covers_only_the_entries_before_the_hold(
             case_id=CASE_ID, peer_id=PEER_ID, updated_at=ACT_AT
         ).id_
     )
+    assert isinstance(state, VultronReplicationState)
     assert state.last_replayed_from_hash == ""
     assert state.last_genesis_replay_through_index == 2
     for rejected_index, declined in ((2, True), (3, False), (4, False)):
@@ -1092,6 +1095,7 @@ def test_reject_from_rostered_but_not_joined_participant_halts(
     entry = _make_entry(0)
     datalayer.save(entry)
     peer = datalayer.read(case_manager_case.actor_participant_index[PEER_ID])
+    assert isinstance(peer, CaseParticipant)
     peer.joined = False
     datalayer.save(peer)
     event = _make_event(entry, tail_hash="")

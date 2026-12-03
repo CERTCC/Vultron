@@ -392,7 +392,7 @@ class TestRemoveEmbargoTeardownFailuresSurface:
         """A teardown step that fails is not absorbed as "was not active"."""
         from vultron.core.behaviors.embargo.nodes import ClearActiveEmbargoNode
 
-        def _fail(self) -> Status:
+        def _fail(self: ClearActiveEmbargoNode) -> Status:
             self.feedback_message = "could not clear active embargo"
             return py_trees.common.Status.FAILURE
 

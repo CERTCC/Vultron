@@ -21,7 +21,7 @@ and with the entry (ADR-0116, ADR-0199).
 
 import json
 import logging
-from typing import Any
+from typing import Never
 
 import pytest
 from py_trees.common import Status
@@ -66,7 +66,10 @@ from vultron.core.models.case_participant import CaseParticipant
 from vultron.core.models.received_activity_record import (
     ReceivedActivityRecord,
 )
-from vultron.core.models.use_case_result import HandlerDisposition
+from vultron.core.models.use_case_result import (
+    HandlerDisposition,
+    HandlerResult,
+)
 from vultron.core.use_cases.received.case_participant import (
     RemoveParticipantFromCaseReceivedUseCase,
 )
@@ -76,6 +79,8 @@ from vultron.wire.as2.factories import (
     reject_log_entry_activity,
     remove_participant_activity,
 )
+from vultron.wire.as2.vocab.base.objects.activities.base import as_Activity
+from vultron.wire.as2.vocab.base.objects.activities.transitive import as_Remove
 from vultron.wire.as2.vocab.objects.vulnerability_case import (
     as_VulnerabilityCase,
 )
@@ -90,7 +95,7 @@ def removal() -> _RemovalCase:
     return _RemovalCase(dl=dl, case=_seed(dl))
 
 
-def _owner_removes(actor_id: str = VENDOR, *, by: str = OWNER) -> Any:
+def _owner_removes(actor_id: str = VENDOR, *, by: str = OWNER) -> as_Remove:
     return remove_participant_activity(
         actor_id,
         CASE_ID,
@@ -314,7 +319,7 @@ def test_removal_naming_the_actor_with_a_trailing_slash_is_applied(
 class _AnnounceFailsAdapter(TriggerActivityAdapter):
     """A trigger-activity port whose announcement cannot be built."""
 
-    def announce_admitted_act(self, *args: Any, **kwargs: Any) -> Any:
+    def announce_admitted_act(self, *args: object, **kwargs: object) -> Never:
         raise RuntimeError("outbox unavailable")
 
 
@@ -364,7 +369,9 @@ def _vendor_replica() -> SqliteDataLayer:
     return dl
 
 
-def _route_to_replica(dl: SqliteDataLayer, activity: Any) -> Any:
+def _route_to_replica(
+    dl: SqliteDataLayer, activity: as_Activity
+) -> HandlerResult:
     return route_received(
         dl,
         activity,

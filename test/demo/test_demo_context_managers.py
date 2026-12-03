@@ -19,7 +19,6 @@ See specs/demo-ci.yaml DEMOCI-01-003, DEMOCI-01-004, DEMOCI-01-005.
 """
 
 import logging
-from typing import Never
 
 import pytest
 
@@ -61,7 +60,7 @@ class TestDemoStep:
 
     def test_step_logs_failure_on_exception(
         self, caplog: pytest.LogCaptureFixture
-    ) -> Never:
+    ) -> None:
         with caplog.at_level(logging.ERROR):
             with demo_step("Failing step"):
                 raise ValueError("boom")
@@ -70,13 +69,13 @@ class TestDemoStep:
             for r in caplog.records
         )
 
-    def test_step_does_not_reraise_exception(self) -> Never:
+    def test_step_does_not_reraise_exception(self) -> None:
         """demo_step accumulates the failure and does not re-raise (DEMOCI-01-003)."""
         with demo_step("Step that fails"):
             raise RuntimeError("expected")
         # execution reaches here — no re-raise
 
-    def test_step_failure_added_to_accumulator(self) -> Never:
+    def test_step_failure_added_to_accumulator(self) -> None:
         with demo_step("Failing step"):
             raise ValueError("oops")
         assert len(_demo_failures) == 1
@@ -105,7 +104,7 @@ class TestDemoStep:
 
     def test_step_failure_is_error_level(
         self, caplog: pytest.LogCaptureFixture
-    ) -> Never:
+    ) -> None:
         with caplog.at_level(logging.ERROR):
             with demo_step("Error step"):
                 raise ValueError()
@@ -123,7 +122,7 @@ class TestDemoStep:
 
     def test_no_success_log_on_failure(
         self, caplog: pytest.LogCaptureFixture
-    ) -> Never:
+    ) -> None:
         with caplog.at_level(logging.DEBUG):
             with demo_step("Bad step"):
                 raise ValueError()
@@ -160,7 +159,7 @@ class TestDemoCheck:
 
     def test_check_logs_failure_with_x(
         self, caplog: pytest.LogCaptureFixture
-    ) -> Never:
+    ) -> None:
         with caplog.at_level(logging.ERROR):
             with demo_check("Failing check"):
                 raise AssertionError("not found")
@@ -169,13 +168,13 @@ class TestDemoCheck:
             for r in caplog.records
         )
 
-    def test_check_does_not_reraise_exception(self) -> Never:
+    def test_check_does_not_reraise_exception(self) -> None:
         """demo_check accumulates the failure and does not re-raise (DEMOCI-01-003)."""
         with demo_check("Check that fails"):
             raise AssertionError("missing")
         # execution reaches here — no re-raise
 
-    def test_check_failure_added_to_accumulator(self) -> Never:
+    def test_check_failure_added_to_accumulator(self) -> None:
         with demo_check("Failing check"):
             raise AssertionError("bad state")
         assert len(_demo_failures) == 1
@@ -204,7 +203,7 @@ class TestDemoCheck:
 
     def test_check_failure_is_error_level(
         self, caplog: pytest.LogCaptureFixture
-    ) -> Never:
+    ) -> None:
         with caplog.at_level(logging.ERROR):
             with demo_check("Error check"):
                 raise AssertionError()
@@ -222,7 +221,7 @@ class TestDemoCheck:
 
     def test_no_success_log_on_failure(
         self, caplog: pytest.LogCaptureFixture
-    ) -> Never:
+    ) -> None:
         with caplog.at_level(logging.DEBUG):
             with demo_check("Bad check"):
                 raise AssertionError()
@@ -256,7 +255,7 @@ class TestDemoAccumulator:
             assert_demo_success()
         assert msg in exc_info.value.failures
 
-    def test_multiple_failures_accumulated(self) -> Never:
+    def test_multiple_failures_accumulated(self) -> None:
         with demo_step("Step 1"):
             raise ValueError("v1")
         with demo_check("Check 1"):
@@ -315,7 +314,7 @@ class TestDemoGate:
 
     @pytest.mark.spec("DEMOCI-01-007")
     @pytest.mark.spec("EDF-06-005")
-    def test_gate_fails_dependent_step_does_not_run(self) -> Never:
+    def test_gate_fails_dependent_step_does_not_run(self) -> None:
         """When the gate check fails, code after the failure inside the body is skipped (AC-4).
 
         The failing assertion exits the ``with`` block immediately.  The
@@ -331,7 +330,7 @@ class TestDemoGate:
         assert ran == [], "dependent step must not have run when gate failed"
 
     @pytest.mark.spec("DEMOCI-01-007")
-    def test_gate_failure_recorded_in_accumulator(self) -> Never:
+    def test_gate_failure_recorded_in_accumulator(self) -> None:
         """A failed gate records 'GATE FAILED' in the accumulator (AC-4)."""
         with demo_gate("failing gate"):
             raise ValueError("precondition not met")
@@ -340,14 +339,14 @@ class TestDemoGate:
         assert "failing gate" in _demo_failures[0]
 
     @pytest.mark.spec("DEMOCI-01-007")
-    def test_assert_demo_success_raises_for_gate_only_failure(self) -> Never:
+    def test_assert_demo_success_raises_for_gate_only_failure(self) -> None:
         """assert_demo_success() raises DemoFailureError when only a gate failed (AC-4)."""
         with demo_gate("the only failure"):
             raise AssertionError("state not ready")
         with pytest.raises(DemoFailureError):
             assert_demo_success()
 
-    def test_gate_does_not_reraise_to_outer_scope(self) -> Never:
+    def test_gate_does_not_reraise_to_outer_scope(self) -> None:
         """The gate suppresses its exception — outer code always continues (DEMOCI-01-003)."""
         outer_ran = []
         with demo_gate("gate"):
@@ -379,7 +378,7 @@ class TestDemoGate:
 
     def test_gate_logs_locked_on_failure(
         self, caplog: pytest.LogCaptureFixture
-    ) -> Never:
+    ) -> None:
         with caplog.at_level(logging.ERROR):
             with demo_gate("failing gate"):
                 raise ValueError("nope")
@@ -410,7 +409,7 @@ class TestDemoGate:
 
     def test_gate_failure_log_is_error_level(
         self, caplog: pytest.LogCaptureFixture
-    ) -> Never:
+    ) -> None:
         with caplog.at_level(logging.ERROR):
             with demo_gate("level check"):
                 raise ValueError()
@@ -425,7 +424,7 @@ class TestDemoGate:
 
     def test_no_open_log_on_failure(
         self, caplog: pytest.LogCaptureFixture
-    ) -> Never:
+    ) -> None:
         with caplog.at_level(logging.DEBUG):
             with demo_gate("failing gate"):
                 raise ValueError()

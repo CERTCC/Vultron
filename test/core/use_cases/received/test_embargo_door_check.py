@@ -53,6 +53,8 @@ from vultron.wire.as2.factories import (
     remove_embargo_from_case_activity,
     withdraw_from_embargo_activity,
 )
+from vultron.wire.as2.vocab.base.objects.activities.transitive import as_Invite
+from vultron.wire.as2.vocab.objects.embargo_event import as_EmbargoEvent
 
 from .conftest import make_embargo_case_with_actor
 
@@ -70,7 +72,7 @@ _ADDRESSING: dict[str, Any] = {
 }
 
 
-def _invite(embargo: Any) -> Any:
+def _invite(embargo: as_EmbargoEvent) -> as_Invite:
     return em_propose_embargo_activity(
         embargo,
         context=_CASE,
@@ -151,7 +153,7 @@ def _snapshot(dl: SqliteDataLayer) -> tuple[dict[str, Any], list[str]]:
     "use_case", list(_ACTIVITIES), ids=[uc.__name__ for uc in _ACTIVITIES]
 )
 def test_an_unaddressed_copy_is_refused_before_any_write(
-    use_case, make_payload: Callable[..., Any]
+    use_case: type, make_payload: Callable[..., Any]
 ) -> None:
     dl, _actor, _case, embargo = make_embargo_case_with_actor(
         _CASE,

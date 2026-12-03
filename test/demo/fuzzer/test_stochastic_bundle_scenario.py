@@ -220,7 +220,7 @@ def test_three_mode_comparison() -> None:
     assert isinstance(unwrap_call_out(_deploy_fix_node(sto_tree)), DeployFix)
 
     # CUSTOM mode — per-field override
-    def _custom_deploy_fix(name):
+    def _custom_deploy_fix(name: str) -> CallOutBackend:
         class _Custom(CallOutBackend):
             def answer(self) -> CallOutAnswer:
                 return CallOutAnswer.yes()

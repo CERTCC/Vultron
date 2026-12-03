@@ -41,6 +41,7 @@ from vultron.core.models.embargo_termination import (
     FixDeployedCause,
     FixReadyCause,
     OtherCause,
+    TerminationCause,
     ThreatSignal,
     ThreatSignalCause,
 )
@@ -902,7 +903,7 @@ def test_remove_embargo_from_case_target_not_used(
     ],
 )
 def test_remove_embargo_summary_defaults_to_an_account_of_its_cause(
-    sample_embargo: EmbargoEvent, cause, summary: str
+    sample_embargo: EmbargoEvent, cause: TerminationCause | None, summary: str
 ) -> None:
     result = remove_embargo_from_case_activity(
         embargo=sample_embargo, actor=_ACTOR_URI, cause=cause, at=authored_at()
@@ -990,6 +991,7 @@ def test_answer_embeds_the_invite_as_its_sender_sent_it(
     )
 
     assert result.object_.id_ == sample_proposal.id_
+    assert not isinstance(sample_proposal.object_, str)
     assert result.object_.object_.id_ == sample_proposal.object_.id_
     # Dumped as the outbox seals an outbound body (OUTBOUND_DUMP_KWARGS).
     embedded = json.loads(

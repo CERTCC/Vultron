@@ -26,7 +26,7 @@ def _returning(
     err: bytes = b"",
     seen: dict[str, object] | None = None,
 ) -> Callable[..., CompletedProcess[bytes]]:
-    def run(args, **kwargs: Any) -> CompletedProcess[bytes]:
+    def run(args: list[str], **kwargs: Any) -> CompletedProcess[bytes]:
         if seen is not None:
             seen.update(kwargs, args=args)
         return subprocess.CompletedProcess(args, code, out, err)
@@ -35,7 +35,7 @@ def _returning(
 
 
 def _raising(exc: BaseException) -> Callable[..., Never]:
-    def run(args, **kwargs: object) -> Never:
+    def run(args: list[str], **kwargs: object) -> Never:
         raise exc
 
     return run

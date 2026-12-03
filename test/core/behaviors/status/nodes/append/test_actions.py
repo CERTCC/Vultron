@@ -27,6 +27,7 @@ from vultron.core.behaviors.status.nodes.append import (
     LoadParticipantNode,
     ResolveAndPersistStatusObjectNode,
 )
+from vultron.core.models.case_participant import CaseParticipant
 
 from .conftest import ACTOR_ID, PARTICIPANT_ID, STATUS_ID
 
@@ -97,6 +98,7 @@ class TestAppendStatusAndSaveParticipantNode:
         self, populated_bridge: BTBridge, populated_dl: SqliteDataLayer
     ) -> None:
         p_before = populated_dl.read(PARTICIPANT_ID)
+        assert isinstance(p_before, CaseParticipant)
         initial_count = len(p_before.participant_statuses)
 
         load = LoadParticipantNode(participant_id=PARTICIPANT_ID)
@@ -113,6 +115,7 @@ class TestAppendStatusAndSaveParticipantNode:
         assert result.status == Status.SUCCESS
 
         p = populated_dl.read(PARTICIPANT_ID)
+        assert isinstance(p, CaseParticipant)
         assert len(p.participant_statuses) == initial_count + 1
 
     def test_missing_blackboard_data_fails(self, bridge: BTBridge) -> None:

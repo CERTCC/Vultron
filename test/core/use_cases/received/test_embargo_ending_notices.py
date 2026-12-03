@@ -100,6 +100,9 @@ from vultron.core.participants.recipients import (
     ledger_stream_paused,
 )
 from vultron.core.services.embargo_lifecycle import EmbargoLifecycle
+from vultron.core.services.embargo_lifecycle.results import (
+    EmbargoLifecycleResult,
+)
 from vultron.core.states.cs import CS_pxa
 from vultron.core.states.em import EM
 from vultron.core.states.embargo_register import EmbargoRegisterStatus
@@ -126,6 +129,8 @@ from vultron.wire.as2.factories import (
     remove_embargo_from_case_activity,
     remove_participant_activity,
 )
+from vultron.wire.as2.vocab.base.objects.activities.base import as_Activity
+from vultron.wire.as2.vocab.base.objects.activities.transitive import as_Remove
 from vultron.wire.as2.vocab.base.objects.actors import (
     as_Organization,
     as_Service,
@@ -220,7 +225,9 @@ def _seed(dl: SqliteDataLayer, *, end_in_days: int = 60) -> None:
     embargo_register.write_consent_rows(dl, case)
 
 
-def _embargo(dl: SqliteDataLayer, embargo_id: str = EMBARGO_ID) -> Any:
+def _embargo(
+    dl: SqliteDataLayer, embargo_id: str = EMBARGO_ID
+) -> as_EmbargoEvent:
     embargo = dl.read(embargo_id)
     assert isinstance(embargo, as_EmbargoEvent)
     return embargo
@@ -248,7 +255,7 @@ class _Manager:
         )
         assert removal.disposition is HandlerDisposition.APPLIED
 
-    def route(self, activity: Any) -> HandlerResult:
+    def route(self, activity: as_Activity) -> HandlerResult:
         # The request a delegated notice names in inReplyTo (CM-24-020).
         self.last_routed_id = activity.id_
         return route_received(
@@ -290,7 +297,7 @@ class _Manager:
         )
         assert result.disposition is HandlerDisposition.APPLIED
 
-    def stage_revision(self, *, end_in_days: int) -> Any:
+    def stage_revision(self, *, end_in_days: int) -> as_EmbargoEvent:
         revision = make(
             as_EmbargoEvent,
             id_=REVISION_ID,
@@ -607,7 +614,9 @@ def test_owner_termination_after_the_end_time_sends_no_announce() -> None:
 # ---------------------------------------------------------------------------
 
 
-def _activate_by_owner_decision(manager: _Manager, revision: Any) -> None:
+def _activate_by_owner_decision(
+    manager: _Manager, revision: as_EmbargoEvent
+) -> None:
     # The owner's Add(EmbargoEvent)[target=VulnerabilityCase] is the one activation
     # path (ADR-0122); the revision must be an open proposal first.
     invite = em_propose_embargo_activity(
@@ -693,7 +702,7 @@ _CASE_CONTENT_TYPES = frozenset(
 )
 
 
-def _typed_objects(value: Any) -> list[str]:
+def _typed_objects(value: object) -> list[str]:
     """Every ``type`` carried by an inline object anywhere in *value*.
 
     A type list counts as its own type, the first term (VM-03-005).
@@ -864,7 +873,7 @@ class _Replica:
         assert isinstance(case, as_VulnerabilityCase)
         return case
 
-    def receive(self, activity: Any) -> HandlerResult:
+    def receive(self, activity: as_Activity) -> HandlerResult:
         return route_received(
             self.dl, activity, receiving_actor_id=self.actor_id
         )
@@ -883,7 +892,7 @@ class _Replica:
         )
 
 
-def _termination_from(sender: str, dl: SqliteDataLayer, to: str) -> Any:
+def _termination_from(sender: str, dl: SqliteDataLayer, to: str) -> as_Remove:
     return remove_embargo_from_case_activity(
         _embargo(dl),
         origin=CASE_ID,
@@ -1020,7 +1029,7 @@ def test_paused_replica_ignores_a_remove_of_the_superseded_embargo(
     activations: list[str] = []
     activate = EmbargoLifecycle.activate_embargo
 
-    def _spy(self: EmbargoLifecycle, **kwargs: Any) -> Any:
+    def _spy(self: EmbargoLifecycle, **kwargs: Any) -> EmbargoLifecycleResult:
         activations.append(kwargs["embargo_id"])
         return activate(self, **kwargs)
 
@@ -1033,7 +1042,7 @@ def test_paused_replica_ignores_a_remove_of_the_superseded_embargo(
     assert replica.case().active_embargo_id == REVISION_ID
 
 
-def _remove_of(embargo: Any, *, to: str) -> Any:
+def _remove_of(embargo: as_EmbargoEvent, *, to: str) -> as_Remove:
     return remove_embargo_from_case_activity(
         embargo,
         origin=CASE_ID,
@@ -1081,7 +1090,7 @@ def test_paused_replica_ends_a_longer_revision_it_was_not_told_of() -> None:
 
 def _removed_revision(
     cause: TerminationCause | None, *, end_in_days: int, to: str = REMOVED
-) -> Any:
+) -> as_Remove:
     """The CASE_MANAGER's ``Remove`` of a revision ending in *end_in_days*."""
     revision = make(
         as_EmbargoEvent,
@@ -1276,7 +1285,7 @@ def test_paused_replica_ignores_an_announced_longer_revision() -> None:
 
 
 def _entry_event(
-    activity: Any,
+    activity: as_Activity,
     *,
     semantic_type: str,
     log_index: int,

@@ -42,6 +42,8 @@ class TestRMTransitions(unittest.TestCase):
     ) -> None:
         # Make sure the end state is in the list of expected success states
         if end_state not in expect_success:
+            # The transitions hold their start states in a list.
+            assert isinstance(expect_success, list)
             expect_success.append(end_state)
 
         # Expect failure for all other states

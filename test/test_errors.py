@@ -20,8 +20,6 @@ Spec coverage:
   instead of returning None; update() is the single try/except handler.
 """
 
-from typing import Never
-
 import pytest
 
 from vultron.errors import (
@@ -42,7 +40,7 @@ def test_bt_node_precondition_error_is_exception() -> None:
     assert issubclass(BtNodePreconditionError, Exception)
 
 
-def test_bt_node_precondition_error_can_be_raised_with_message() -> Never:
+def test_bt_node_precondition_error_can_be_raised_with_message() -> None:
     """BtNodePreconditionError carries the message string (BT-HELPER-01)."""
     import re
 
@@ -51,7 +49,7 @@ def test_bt_node_precondition_error_can_be_raised_with_message() -> Never:
         raise BtNodePreconditionError(msg)
 
 
-def test_bt_node_precondition_error_message_preserved() -> Never:
+def test_bt_node_precondition_error_message_preserved() -> None:
     """str(exc) returns the original message."""
     msg = "blackboard entry 'x' is not a VulnerabilityCase"
     with pytest.raises(BtNodePreconditionError) as exc_info:
@@ -59,13 +57,13 @@ def test_bt_node_precondition_error_message_preserved() -> Never:
     assert str(exc_info.value) == msg
 
 
-def test_bt_node_precondition_error_is_catchable_as_vultron_error() -> Never:
+def test_bt_node_precondition_error_is_catchable_as_vultron_error() -> None:
     """BtNodePreconditionError is catchable as VultronError (ADR-0032)."""
     with pytest.raises(VultronError):
         raise BtNodePreconditionError("precondition failed")
 
 
-def test_bt_node_precondition_error_supports_chained_cause() -> Never:
+def test_bt_node_precondition_error_supports_chained_cause() -> None:
     """BtNodePreconditionError supports exception chaining via __cause__."""
     original = KeyError("missing_key")
     with pytest.raises(BtNodePreconditionError) as exc_info:

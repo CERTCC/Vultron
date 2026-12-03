@@ -40,6 +40,7 @@ from vultron.adapters.received_archive import read_received_as_received
 from vultron.core.models.ledger_position import LedgerPosition
 from vultron.core.models.received_activity_view import ReceivedActivityView
 from vultron.core.models.use_case_result import ActivityResult
+from vultron.core.ports.received_activity_loader import ReceivedActivityLoader
 from vultron.core.use_cases.triggers.full_case_invite import (
     SvcAcceptFullCaseInviteUseCase,
     SvcRejectFullCaseInviteUseCase,
@@ -291,7 +292,9 @@ def test_reply_names_the_case_by_uri_when_the_held_invite_carries_it_inline(
     floor = LedgerPosition(log_index=-1, entry_hash=genesis)
     invite_id = _hold_invite(dl, actor, case_id, floor)
 
-    def _inline(dl_, activity_id, label) -> ReceivedActivityView:
+    def _inline(
+        dl_: ReceivedActivityLoader, activity_id: str, label: str
+    ) -> ReceivedActivityView:
         # The archived Invite's view, with its case carried inline.
         held = extract_received_activity(
             read_received_as_received(dl, activity_id)

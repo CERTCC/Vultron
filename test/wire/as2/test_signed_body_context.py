@@ -132,7 +132,9 @@ def test_a_single_context_still_parses_as_one_string() -> None:
         "blank-string",
     ],
 )
-def test_a_wire_object_refuses_an_empty_or_blank_context(context: Any) -> None:
+def test_a_wire_object_refuses_an_empty_or_blank_context(
+    context: object,
+) -> None:
     _assert_context_refused(context)
 
 
@@ -141,12 +143,14 @@ def test_a_wire_object_refuses_an_empty_or_blank_context(context: Any) -> None:
     [{"@vocab": "x"}, [VULTRON_CONTEXT_URI, {"@vocab": "x"}]],
     ids=["term-map", "term-map-entry"],
 )
-def test_a_wire_object_refuses_an_inline_context_object(context: Any) -> None:
+def test_a_wire_object_refuses_an_inline_context_object(
+    context: object,
+) -> None:
     """``@context`` is IRIs only; nothing Vultron reads defines terms inline."""
     _assert_context_refused(context)
 
 
-def _assert_context_refused(context: Any) -> None:
+def _assert_context_refused(context: object) -> None:
     with pytest.raises(ValidationError) as raised:
         as_Activity.model_validate(
             with_times(as_Activity, {"@context": context, "actor": ACTOR})

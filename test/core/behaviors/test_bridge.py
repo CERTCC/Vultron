@@ -38,6 +38,7 @@ from vultron.core.behaviors.helpers import (
 )
 from vultron.core.behaviors.node_logger import PORT_WIRING_LOGGER_NAME
 from vultron.core.behaviors.store_scope import same_authority
+from vultron.core.ports.case_persistence import CasePersistence
 from vultron.errors import VultronError, VultronUnhostedActorError
 from vultron.wire.as2.vocab.base.objects.object_types import as_Note
 
@@ -307,7 +308,7 @@ def test_setup_tree_basic(bridge: BTBridge, test_actor_id: str) -> None:
     assert bt.root == tree
 
 
-def _read_blackboard():
+def _read_blackboard() -> py_trees.blackboard.Client:
     """Return a client that can read the blackboard's datalayer and actor_id."""
     blackboard = py_trees.blackboard.Client(name="test")
     blackboard.register_key(
@@ -1060,7 +1061,7 @@ def test_only_one_completion_record_per_failure(
 class _StubWireRenderPort:
     """Minimal stub that satisfies the WireRenderPort Protocol."""
 
-    def render(self, obj) -> dict[str, str]:
+    def render(self, obj: object) -> dict[str, str]:
         return {"type": "stub"}
 
 
@@ -1173,10 +1174,10 @@ class _StoreHoldingPort:
     reference in ``self._dl``; ``for_store`` is how they opt into being rebound.
     """
 
-    def __init__(self, dl) -> None:
+    def __init__(self, dl: CasePersistence) -> None:
         self._dl = dl
 
-    def for_store(self, dl):
+    def for_store(self, dl: CasePersistence) -> _StoreHoldingPort:
         if dl is self._dl:
             return self
         return type(self)(dl)
@@ -1228,7 +1229,7 @@ class EmitThroughPort(py_trees.behaviour.Behaviour):
 _CO_HOSTED_CASE_ACTOR = "https://test.example/api/v2/actors/case-actor-abc"
 
 
-def _ports_blackboard():
+def _ports_blackboard() -> py_trees.blackboard.Client:
     """Return a client that can read the three driven ports."""
     blackboard = py_trees.blackboard.Client(name="test-ports")
     for key in ("trigger_activity_factory", "sync_port", "wire_render_port"):
@@ -1529,7 +1530,7 @@ class TestClassificationRobustness:
         ``BTExecutionResult`` at all (CONCERN-3019).
         """
 
-        def _explode(*args: Any, **kwargs: Any) -> Any:
+        def _explode(*args: object, **kwargs: object) -> Never:
             raise TypeError("store wired wrong")
 
         bridge.setup_tree = _explode
@@ -1547,7 +1548,7 @@ class TestClassificationRobustness:
     ) -> None:
         """A ``VultronError`` from setup keeps the protocol classification."""
 
-        def _reject(*args: Any, **kwargs: Any) -> Any:
+        def _reject(*args: object, **kwargs: object) -> Never:
             raise VultronError("actor store is not readable")
 
         bridge.setup_tree = _reject
@@ -1579,7 +1580,7 @@ class TestPhaseLabelling:
     def test_a_setup_crash_is_labelled_setup(
         self, bridge: BTBridge, test_actor_id: str
     ) -> None:
-        def _explode(*args: Any, **kwargs: Any) -> Any:
+        def _explode(*args: object, **kwargs: object) -> Never:
             raise TypeError("store wired wrong")
 
         bridge.setup_tree = _explode
@@ -1597,7 +1598,7 @@ class TestPhaseLabelling:
     ) -> None:
         """The mislabelling #3085 names, reproduced at its own boundary."""
 
-        def _explode(*args: Any, **kwargs: Any) -> Any:
+        def _explode(*args: object, **kwargs: object) -> Never:
             raise TypeError("tick machinery wired wrong")
 
         bridge.execute_tree = _explode
@@ -1616,7 +1617,7 @@ class TestPhaseLabelling:
     ) -> None:
         """A ``VultronError`` escaping the ticks is still a protocol outcome."""
 
-        def _reject(*args: Any, **kwargs: Any) -> Any:
+        def _reject(*args: object, **kwargs: object) -> Never:
             raise VultronError("peer message rejected")
 
         bridge.execute_tree = _reject
@@ -1636,7 +1637,7 @@ class TestPhaseLabelling:
         sentinel = object()
         storage["/datalayer"] = sentinel
 
-        def _explode(*args: Any, **kwargs: Any) -> Any:
+        def _explode(*args: object, **kwargs: object) -> Never:
             raise TypeError("tick machinery wired wrong")
 
         bridge.execute_tree = _explode
@@ -1663,7 +1664,7 @@ class TestExceptionResultConsistency:
         test_actor_id: str,
         caplog: pytest.LogCaptureFixture,
     ) -> None:
-        def _reject(*args: Any, **kwargs: Any) -> Any:
+        def _reject(*args: object, **kwargs: object) -> Never:
             raise VultronError("actor store is not readable")
 
         bridge.setup_tree = _reject
@@ -1684,7 +1685,7 @@ class TestExceptionResultConsistency:
         test_actor_id: str,
         caplog: pytest.LogCaptureFixture,
     ) -> None:
-        def _explode(*args: Any, **kwargs: Any) -> Any:
+        def _explode(*args: object, **kwargs: object) -> Never:
             raise TypeError("store wired wrong")
 
         bridge.setup_tree = _explode
@@ -1724,7 +1725,7 @@ class TestExceptionResultConsistency:
     ) -> None:
         """All four boundaries agree across phase, flag, and both channels."""
 
-        def _raise(*args: Any, **kwargs: Any) -> Any:
+        def _raise(*args: object, **kwargs: object) -> Never:
             raise raised
 
         local_bridge = BTBridge(datalayer=bridge.datalayer)
@@ -2164,7 +2165,11 @@ class TestNestedExecutionKeyIsolation:
         during: dict[str, Any] = {}
 
         def _setup_then_explode(
-            self, tree, actor_id, activity=None, **kw: Any
+            self: BTBridge,
+            tree: py_trees.behaviour.Behaviour,
+            actor_id: str,
+            activity: object = None,
+            **kw: Any,
         ) -> Never:
             # Called for its blackboard writes; the tree it returns is
             # deliberately discarded, since this setup never completes.

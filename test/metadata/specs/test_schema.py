@@ -15,6 +15,7 @@ from test.support.objects import with_times
 from vultron.core.states.em import EM
 from vultron.core.states.rm import RM
 from vultron.enums.roles import CVDRole
+from vultron.metadata.file_loading import YamlLoader
 from vultron.metadata.specs.registry import SpecRegistry, load_registry
 from vultron.metadata.specs.schema import (
     FOUNDATION_STANDARD_TAGS,
@@ -787,7 +788,7 @@ def test_reloading_an_unchanged_spec_dir_parses_each_file_once(
     parsed: list[str] = []
     real_load = yaml.load
 
-    def counting_load(stream, Loader):
+    def counting_load(stream: str, Loader: YamlLoader) -> object:
         parsed.append(stream)
         return real_load(stream, Loader=Loader)
 
@@ -1334,14 +1335,14 @@ def test_spec_kind_contains_exactly_five_tiers() -> None:
 )
 def test_process_kind_round_trip(
     model_cls: type[StatementSpec],
-    kwargs: dict[str, RFC2119Priority | SpecKind | str],
+    kwargs: dict[str, object],
 ) -> None:
     """kind: process round-trips through StatementSpec (AC-1).
 
     SpecGroup and SpecFile no longer carry a kind field; kind lives on
     individual spec items only.
     """
-    obj = model_cls(**kwargs)
+    obj = model_cls.model_validate(kwargs)
     assert obj.kind == SpecKind.PROCESS
     assert obj.kind == "process"
 

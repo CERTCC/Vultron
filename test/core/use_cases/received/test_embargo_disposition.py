@@ -261,7 +261,7 @@ class TestFailedTeardownIsRefused:
         """A teardown step that fails is reported, not absorbed (#2255)."""
         from vultron.core.behaviors.embargo import nodes
 
-        def _fail(self) -> Status:
+        def _fail(self: nodes.ClearActiveEmbargoNode) -> Status:
             self.feedback_message = "could not clear active embargo"
             return Status.FAILURE
 

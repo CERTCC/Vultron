@@ -517,7 +517,9 @@ class TestWaitForParticipantPxaState:
 
         public_participant = _public_aware_participant(_PXA_RECEIVER_ID)
 
-        def _fetch(client, case_id, actor_id) -> MagicMock:
+        def _fetch(
+            client: DataLayerClient, case_id: str, actor_id: str
+        ) -> MagicMock:
             nonlocal call_count
             call_count += 1
             if call_count < 3:
@@ -695,7 +697,9 @@ class TestVerifyPubliclyDisclosedPollsEveryReplica:
         unaware = _unaware_participant()
         receiver_reads = 0
 
-        def _fetch(client, case_id, actor_id) -> MagicMock:
+        def _fetch(
+            client: DataLayerClient, case_id: str, actor_id: str
+        ) -> MagicMock:
             nonlocal receiver_reads
             if client is receiver_client:
                 receiver_reads += 1

@@ -37,7 +37,8 @@ def _entry(
     }
 
 
-def _profile(assertion_method: Any) -> dict[str, Any]:
+def _profile(assertion_method: object) -> dict[str, Any]:
+
     return {
         "id": ACTOR,
         "type": "Organization",

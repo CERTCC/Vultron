@@ -404,7 +404,13 @@ class TestNamesAnIndividualActor:
 
     @pytest.mark.parametrize("empty", ["", None])
     def test_an_absent_address_names_nobody(self, empty: str | None) -> None:
-        assert _names_an_individual_actor(empty) is False
+        # ``None`` is outside the signature: the refusal under test.
+        assert (
+            _names_an_individual_actor(
+                empty  # pyright: ignore[reportArgumentType]
+            )
+            is False
+        )
 
     def test_an_activity_addressed_only_to_public_is_accepted(self) -> None:
         """The branch that matters at the route level, not just the predicate."""

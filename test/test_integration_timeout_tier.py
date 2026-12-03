@@ -69,12 +69,12 @@ class FakeItem:
     ``get_closest_marker`` and ``add_marker``.
     """
 
-    def __init__(self, *marker_names: Any, timeout=None) -> None:
+    def __init__(self, *marker_names: str, timeout: int | None = None) -> None:
         self.names = set(marker_names)
-        self.added = []
+        self.added: list[pytest.Mark] = []
         self.explicit_timeout = timeout
 
-    def get_closest_marker(self, name):
+    def get_closest_marker(self, name: str) -> pytest.Mark | None:
         if name == "timeout":
             if self.explicit_timeout is not None:
                 return pytest.mark.timeout(self.explicit_timeout).mark
@@ -86,11 +86,11 @@ class FakeItem:
             pytest.mark.__getattr__(name).mark if name in self.names else None
         )
 
-    def add_marker(self, marker) -> None:
+    def add_marker(self, marker: pytest.MarkDecorator) -> None:
         self.added.append(marker.mark)
 
     @property
-    def applied_timeout(self):
+    def applied_timeout(self) -> int | None:
         for mark in self.added:
             if mark.name == "timeout":
                 return mark.args[0]
@@ -209,7 +209,7 @@ class TestResolvedTimeoutsUnderRealPytest:
     """
 
     @pytest.fixture
-    def resolved(self, pytester: pytest.Pytester) -> Any:
+    def resolved(self, pytester: pytest.Pytester) -> dict[str, Any]:
         pytester.makeconftest(_PROBE_CONFTEST)
         pytester.makepyfile(test_probe=_PROBE_TESTS)
 
@@ -226,15 +226,19 @@ class TestResolvedTimeoutsUnderRealPytest:
         return json.loads((pytester.path / "resolved.json").read_text())
 
     def test_integration_item_resolves_to_the_integration_tier(
-        self, resolved
+        self, resolved: dict[str, Any]
     ) -> None:
         assert resolved["test_integration_tier"] == INTEGRATION_TIMEOUT_SECONDS
 
-    def test_unit_item_resolves_to_the_unit_tier(self, resolved) -> None:
+    def test_unit_item_resolves_to_the_unit_tier(
+        self, resolved: dict[str, Any]
+    ) -> None:
         assert resolved["test_unit_tier"] == _UNIT_TIER_FOR_PROBE
 
     @pytest.mark.spec("TB-14-007")
-    def test_explicit_marker_beats_the_tier_default(self, resolved) -> None:
+    def test_explicit_marker_beats_the_tier_default(
+        self, resolved: dict[str, Any]
+    ) -> None:
         """The demo suite's deliberate values (10, 180) depend on this."""
         assert resolved["test_explicit_marker_wins"] == 7
 
@@ -270,7 +274,7 @@ class TestUnitTierTimeout:
     """
 
     @staticmethod
-    def _configured_timeout(pytestconfig) -> int:
+    def _configured_timeout(pytestconfig: pytest.Config) -> int:
         return int(pytestconfig.getini("timeout"))
 
     def test_unit_tier_clears_the_slowest_ast_ratchet(
@@ -394,11 +398,11 @@ def test_lock_is_free_after_the_interrupted_wait():
 
 def _run_probe_session(
     pytester: pytest.Pytester,
-    pytestconfig,
+    pytestconfig: pytest.Config,
     tests: str,
-    *extra_args: Any,
+    *extra_args: str,
     session_ceiling: int = _PROBE_SESSION_CEILING_SECONDS,
-):
+) -> pytest.RunResult:
     """Run *tests* under this repo's ``timeout_method`` in a subprocess.
 
     A subprocess, not ``runpytest``: an inline session would share this
@@ -513,7 +517,9 @@ _COLLECTION_CEILING_SECONDS = 150
 
 
 @pytest.fixture(scope="module")
-def demo_items(tmp_path_factory: pytest.TempPathFactory) -> Any:
+def demo_items(
+    tmp_path_factory: pytest.TempPathFactory,
+) -> dict[str, dict[str, Any]]:
     """Each collected ``test/demo/`` item's resolved markers, by node id."""
     probe_dir = tmp_path_factory.mktemp("tier_probe")
     (probe_dir / "tier_probe.py").write_text(_COLLECTION_PROBE)
@@ -561,10 +567,14 @@ class TestDemoItemsResolveToTheIntegrationTier:
     cannot see that order; this asks a real collection of the real directory.
     """
 
-    def test_collection_found_demo_items(self, demo_items) -> None:
+    def test_collection_found_demo_items(
+        self, demo_items: dict[str, dict[str, Any]]
+    ) -> None:
         assert demo_items, "the probe saw no test/demo/ items"
 
-    def test_every_item_is_marked_integration(self, demo_items) -> None:
+    def test_every_item_is_marked_integration(
+        self, demo_items: dict[str, dict[str, Any]]
+    ) -> None:
         unmarked = sorted(
             nodeid
             for nodeid, item in demo_items.items()
@@ -574,7 +584,7 @@ class TestDemoItemsResolveToTheIntegrationTier:
         assert unmarked == []
 
     def test_every_item_without_its_own_marker_gets_the_tier(
-        self, demo_items
+        self, demo_items: dict[str, dict[str, Any]]
     ) -> None:
         """An item's own ``@pytest.mark.timeout(N)`` wins, in either direction."""
         off_tier = sorted(

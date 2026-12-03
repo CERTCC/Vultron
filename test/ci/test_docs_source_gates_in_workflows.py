@@ -209,7 +209,7 @@ BASE_BRANCH = "main"
 EVERY_PUSH = frozenset({"opened", "synchronize"})
 
 
-def _fires_on(event: Any, rel_path: str) -> bool:
+def _fires_on(event: object, rel_path: str) -> bool:
     """Return whether a ``pull_request`` trigger fires on every push of a PR to
     main that changes *rel_path*."""
     if not isinstance(event, dict):
@@ -568,7 +568,7 @@ def test_glob_translation(pattern: str, path: str, expected: bool) -> None:
         ({"paths-ignore": ["docs/**", "!docs/a.md"]}, "docs/a.md", True),
     ],
 )
-def test_trigger_reading(event: Any, path: str, expected: bool) -> None:
+def test_trigger_reading(event: object, path: str, expected: bool) -> None:
     """Each form of ``pull_request`` filter is read as GitHub reads it."""
     assert _fires_on(event, path) is expected
 

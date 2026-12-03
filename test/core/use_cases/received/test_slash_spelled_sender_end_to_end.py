@@ -51,6 +51,7 @@ from vultron.wire.as2.factories import (
     reject_embargo_proposal_activity,
     withdraw_from_embargo_activity,
 )
+from vultron.wire.as2.vocab.base.objects.activities.base import as_Activity
 from vultron.wire.as2.vocab.base.objects.activities.transitive import (
     as_Create,
 )
@@ -71,7 +72,11 @@ def _ports(dl: SqliteDataLayer) -> dict:
     }
 
 
-def _event(activity: Any, dl: SqliteDataLayer) -> Any:
+# One helper for several event types, so ``Any``, as MakePayload is.
+def _event(
+    activity: as_Activity,
+    dl: SqliteDataLayer,
+) -> Any:  # noqa: ANN401 - as above
     """The received event, as the inbox hands it to the use case."""
     return received_event(activity, at=dl).model_copy(
         update={"receiving_actor_id": _CASE_ACTOR}

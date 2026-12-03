@@ -7,10 +7,11 @@ a refusal is reported with the chosen route's own reason, and intake archives
 the Create whatever the verdict (CLP-10-018).
 """
 
-from collections.abc import Callable, Sequence
+from collections.abc import Callable
 from datetime import UTC, datetime
 from typing import Any, cast
 
+import py_trees
 import pytest
 from py_trees.common import Status
 
@@ -115,7 +116,9 @@ def _run(
     make_payload: Callable[..., Any],
     sender: str,
     case: as_VulnerabilityCase,
-) -> tuple[Sequence, BTExecutionResult, BootstrapRoute, as_Create]:
+) -> tuple[
+    py_trees.composites.Sequence, BTExecutionResult, BootstrapRoute, as_Create
+]:
     activity = create_case_activity(
         case, actor=sender, to=[_RECEIVER], at=authored_at()
     )

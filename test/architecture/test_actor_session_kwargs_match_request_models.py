@@ -31,6 +31,8 @@ its parameters; a subset check (not equality) is therefore the right relation.
 """
 
 import inspect
+from collections.abc import Callable
+from typing import Any
 
 import pytest
 
@@ -112,7 +114,7 @@ METHOD_TO_MODEL = {
 _NON_VERB_METHODS = {"with_case", "quiet"}
 
 
-def _keyword_params(method) -> set[str]:
+def _keyword_params(method: Callable[..., Any]) -> set[str]:
     """Return the keyword parameter names of *method*, excluding ``self``."""
     params = signature_of(method).parameters
     return {
@@ -159,7 +161,7 @@ def test_every_public_verb_method_is_mapped() -> None:
     )
 
 
-def _var_keyword_params(method) -> set[str]:
+def _var_keyword_params(method: Callable[..., Any]) -> set[str]:
     """Return the name of *method*'s ``**kwargs`` parameter, if it has one."""
     params = signature_of(method).parameters
     return {name for name, p in params.items() if p.kind is p.VAR_KEYWORD}
@@ -181,9 +183,9 @@ def test_method_takes_no_var_keyword(method_name: str) -> None:
 def test_var_keyword_detector_sees_a_catch_all() -> None:
     """Non-vacuity: the detector finds a ``**kwargs`` parameter."""
 
-    def with_catch_all(self, note: str, **extra: str) -> None: ...
+    def with_catch_all(self: object, note: str, **extra: str) -> None: ...
 
-    def without_catch_all(self, note: str) -> None: ...
+    def without_catch_all(self: object, note: str) -> None: ...
 
     assert _var_keyword_params(with_catch_all) == {"extra"}
     assert _var_keyword_params(without_catch_all) == set()

@@ -116,7 +116,7 @@ class TestAttachNoteToCaseNode:
         result = run_tree(bridge, tree=tree, actor_id=ACTOR_ID)
         assert result.status == Status.SUCCESS
         refreshed = dl.read(CASE_ID)
-        assert refreshed is not None
+        assert isinstance(refreshed, as_VulnerabilityCase)
         assert NOTE_ID in refreshed.notes
 
     @pytest.mark.spec("CM-13-010")
@@ -136,7 +136,7 @@ class TestAttachNoteToCaseNode:
         result = run_tree(bridge, tree=tree, actor_id=ACTOR_ID)
         assert result.status == Status.SUCCESS
         refreshed = dl.read(CASE_ID)
-        assert refreshed is not None
+        assert isinstance(refreshed, as_VulnerabilityCase)
         assert refreshed.notes.count(NOTE_ID) == 1
 
     def test_succeeds_when_case_id_is_none(

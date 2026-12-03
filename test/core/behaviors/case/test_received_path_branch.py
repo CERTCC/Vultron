@@ -24,8 +24,6 @@ rather than reading as a skip, and a branch that could never run — or that
 runs on every declared path — is a wiring error at composition time.
 """
 
-from collections.abc import Sequence
-
 import py_trees
 import pytest
 from py_trees.common import Status
@@ -148,7 +146,7 @@ def _run_branch(
     return branch
 
 
-def _run(tree: Sequence, actor_id: str) -> None:
+def _run(tree: py_trees.composites.Sequence, actor_id: str) -> None:
     manager = make(
         CaseParticipant,
         id_=f"{CASE_ID}/participants/manager",

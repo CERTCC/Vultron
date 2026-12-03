@@ -15,7 +15,6 @@
 
 import json
 from collections.abc import Iterator
-from typing import Never
 
 import pytest
 
@@ -58,7 +57,7 @@ class TestCaptureIsOffByDefault:
     def test_no_recorder_is_installed_by_default(self) -> None:
         assert active_recorder() is None
 
-    def test_the_three_context_managers_still_accumulate(self) -> Never:
+    def test_the_three_context_managers_still_accumulate(self) -> None:
         with demo_step("1. act"), demo_check("the act landed"):
             raise RuntimeError("no")
         assert [f.split(":")[0] for f in demo_failures()] == ["CHECK FAILED"]
@@ -103,7 +102,7 @@ class TestRecordedTree:
         ]
 
     @pytest.mark.spec("DEMOCI-11-057")
-    def test_a_node_carries_its_outcome(self) -> Never:
+    def test_a_node_carries_its_outcome(self) -> None:
         with recording_checks() as recorder:
             with demo_check("this holds"):
                 pass
@@ -115,7 +114,7 @@ class TestRecordedTree:
             CheckOutcome.FAILED,
         ]
 
-    def test_a_failed_gate_skips_the_steps_inside_it(self) -> Never:
+    def test_a_failed_gate_skips_the_steps_inside_it(self) -> None:
         """The gate's own contract (DEMOCI-01-009) read off the tree."""
         with recording_checks() as recorder:
             with demo_gate("the precondition"):
@@ -127,7 +126,7 @@ class TestRecordedTree:
         assert gate.outcome is CheckOutcome.FAILED
         assert gate.children == ()
 
-    def test_a_base_exception_closes_the_node_as_failed(self) -> Never:
+    def test_a_base_exception_closes_the_node_as_failed(self) -> None:
         """A timeout or an interrupt is not a pass."""
         with pytest.raises(KeyboardInterrupt), recording_checks() as recorder:
             with demo_step("1. interrupted"):
@@ -187,7 +186,7 @@ class TestRecorderRefusals:
             with recording_checks():
                 pass  # pragma: no cover - the inner block never runs
 
-    def test_the_capture_is_removed_when_the_run_raises(self) -> Never:
+    def test_the_capture_is_removed_when_the_run_raises(self) -> None:
         with pytest.raises(RuntimeError), recording_checks():
             raise RuntimeError("the scenario failed")
         assert active_recorder() is None
@@ -312,6 +311,6 @@ class TestRendering:
             ],
         ],
     )
-    def test_a_malformed_tree_is_refused(self, raw) -> None:
+    def test_a_malformed_tree_is_refused(self, raw: object) -> None:
         with pytest.raises(DemoRecordingError):
             tree_from_json(raw)

@@ -96,6 +96,7 @@ from vultron.wire.as2.factories import (
     remove_embargo_from_case_activity,
     remove_participant_activity,
 )
+from vultron.wire.as2.vocab.base.objects.activities.base import as_Activity
 from vultron.wire.as2.vocab.base.objects.actors import (
     as_Organization,
     as_Service,
@@ -145,7 +146,7 @@ class _RemovalCase:
         assert isinstance(participant, CaseParticipant)
         return participant
 
-    def route(self, activity: Any) -> HandlerResult:
+    def route(self, activity: as_Activity) -> HandlerResult:
         # A real sync port, so the ledger fan-out leaves its
         # ``Add(CaseLedgerEntry)`` activities in the store (CM-31-006).
         return route_received(
@@ -202,7 +203,7 @@ class _RemovalCase:
             and actor_id in [_as_id(t) for t in getattr(obj, "to", None) or []]
         ]
 
-    def _is_ledger_add(self, activity: Any) -> bool:
+    def _is_ledger_add(self, activity: object) -> bool:
         entry = getattr(activity, "object_", None)
         return isinstance(entry, CaseLedgerEntry) or isinstance(
             self.dl.read(_as_id(entry) or ""), CaseLedgerEntry

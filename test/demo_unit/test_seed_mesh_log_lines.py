@@ -26,9 +26,15 @@ import pytest
 
 from vultron.demo.helpers import seeding
 from vultron.demo.helpers.seeding import actors as seeding_actors
+from vultron.demo.utils import DataLayerClient
 
 
-def _fake_seed_actor(client, name, actor_type, actor_id) -> MagicMock:
+def _fake_seed_actor(
+    client: DataLayerClient,
+    name: str,
+    actor_type: str = "Organization",
+    actor_id: str | None = None,
+) -> MagicMock:
     actor = MagicMock()
     actor.id_ = f"http://{name.lower()}/a"
     actor.name = name

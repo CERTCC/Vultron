@@ -22,7 +22,7 @@ then fails the leaking test by name.
 
 import asyncio
 import threading
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 
 import pytest
@@ -59,19 +59,25 @@ def disposals(monkeypatch: pytest.MonkeyPatch) -> list[str]:
     return calls
 
 
+#: A yield fixture's function, as pytest registers it.
+_FixtureFunction = Callable[[], Iterator[None]]
+
+
 @pytest.fixture
-def root_disposal(request: pytest.FixtureRequest) -> object:
+def root_disposal(request: pytest.FixtureRequest) -> _FixtureFunction:
     """The root conftest's registered ``_dispose_actor_stores_between_tests``.
 
     Driven through the fixture pytest actually runs, so a test fails if the
     conftest stops routing disposal through the guard.
     """
     name = "_dispose_actor_stores_between_tests"
-    (fixture_def,) = request._fixturemanager.getfixturedefs(name, request.node)
+    fixture_defs = request._fixturemanager.getfixturedefs(name, request.node)
+    assert fixture_defs is not None
+    (fixture_def,) = fixture_defs
     return fixture_def.func
 
 
-def _run_teardown(fixture_func: object) -> None:
+def _run_teardown(fixture_func: _FixtureFunction) -> None:
     """Run a yield fixture's teardown, as pytest does after a test."""
     steps = fixture_func()
     next(steps)
@@ -122,7 +128,9 @@ def test_a_started_timer_runs_until_it_is_finished(
 
 
 def test_disposal_stops_a_leaked_timer_then_disposes_then_fails_by_name(
-    no_hosted_actors: None, disposals: list[str], root_disposal: object
+    no_hosted_actors: None,
+    disposals: list[str],
+    root_disposal: _FixtureFunction,
 ) -> None:
     with _timer_on_a_loop_thread() as timer:
         with pytest.raises(HoldTimerLeakedError, match="hold timer"):
@@ -135,7 +143,7 @@ def test_disposal_stops_a_leaked_timer_then_disposes_then_fails_by_name(
 
 
 def test_disposal_with_no_timer_running_disposes_and_passes(
-    disposals: list[str], root_disposal: object
+    disposals: list[str], root_disposal: _FixtureFunction
 ) -> None:
     _run_teardown(root_disposal)
 
@@ -143,7 +151,9 @@ def test_disposal_with_no_timer_running_disposes_and_passes(
 
 
 def test_a_timer_whose_loop_stopped_leaves_the_stores_open(
-    no_hosted_actors: None, disposals: list[str], root_disposal: object
+    no_hosted_actors: None,
+    disposals: list[str],
+    root_disposal: _FixtureFunction,
 ) -> None:
     loop = asyncio.new_event_loop()
 

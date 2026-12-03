@@ -44,6 +44,7 @@ from test.core.use_cases.received.actor.test_case_joining_replies import (
 from test.core.use_cases.received.conftest import (
     seed_store_owner_as_case_manager,
 )
+from test.core.use_cases.triggers.conftest import ActorStore
 from test.core.use_cases.triggers.embargo.conftest import (
     _build_active_embargo_case,
 )
@@ -224,7 +225,7 @@ def _case_with_invitee_record(
 
 @pytest.mark.spec("CM-11-006")
 def test_stub_invite_creates_inert_invitee_participant(
-    actor_store,
+    actor_store: ActorStore,
 ) -> None:
     """The CASE_MANAGER records the invitee the moment it invites it.
 
@@ -286,7 +287,7 @@ def test_stub_invite_creates_inert_invitee_participant(
 
 @pytest.mark.spec("CM-11-020")
 def test_joined_participant_never_answers_the_original_report_offer(
-    actor_store,
+    actor_store: ActorStore,
 ) -> None:
     """A late-joining vendor judges the case, not the report submission.
 
@@ -387,7 +388,7 @@ def test_joined_participant_never_answers_the_original_report_offer(
     ids=["v-to-V", "d-to-D"],
 )
 def test_on_behalf_assertion_for_absent_target_is_refused(
-    actor_store, dimension: dict[str, Any]
+    actor_store: ActorStore, dimension: dict[str, Any]
 ) -> None:
     """A status update is never a way into a case.
 
@@ -430,7 +431,7 @@ def test_on_behalf_assertion_for_absent_target_is_refused(
 @pytest.mark.spec("CM-11-041")
 @pytest.mark.spec("CM-11-014")
 def test_stub_invite_has_deadline_and_unanswered_invitee_never_blocks_closure(
-    actor_store,
+    actor_store: ActorStore,
 ) -> None:
     """An invitee that never answers stays at ``RECEIVED`` and is not counted.
 
@@ -479,7 +480,7 @@ def test_stub_invite_has_deadline_and_unanswered_invitee_never_blocks_closure(
 
 @pytest.mark.spec("CM-11-015")
 def test_reinvite_reuses_the_invitee_record_with_a_new_deadline(
-    actor_store,
+    actor_store: ActorStore,
 ) -> None:
     """Re-inviting an unanswered invitee adds no second record.
 
@@ -504,7 +505,9 @@ def test_reinvite_reuses_the_invitee_record_with_a_new_deadline(
 
 
 @pytest.mark.spec("CM-11-043")
-def test_reinvite_to_closed_participant_is_refused(actor_store) -> None:
+def test_reinvite_to_closed_participant_is_refused(
+    actor_store: ActorStore,
+) -> None:
     """``CLOSED`` is terminal with no rejoin; the trigger refuses the Invite.
 
     The trigger refuses it before anything is queued (CM-11-043), and the
@@ -538,7 +541,7 @@ def _invites_to(dl: SqliteDataLayer, invitee_id: str) -> list[as_Invite]:
 
 @pytest.mark.spec("CM-11-016")
 def test_embargo_change_reissues_outstanding_stub_invite(
-    actor_store,
+    actor_store: ActorStore,
 ) -> None:
     """Terminating the embargo re-issues the stub Invite with current terms.
 
@@ -596,7 +599,7 @@ def test_embargo_change_reissues_outstanding_stub_invite(
 
 @pytest.mark.spec("CM-11-016", "CM-11-014", "CM-28-012")
 def test_a_reissued_stub_invite_takes_the_managers_configured_rsvp_window(
-    actor_store,
+    actor_store: ActorStore,
 ) -> None:
     """The embargo trigger hands the CASE_MANAGER's ``ActorConfig`` down.
 
@@ -665,7 +668,7 @@ def _accept_stub_invite(
 
 @pytest.mark.spec("CM-11-041")
 def test_closure_check_skips_only_participants_that_never_joined(
-    actor_store,
+    actor_store: ActorStore,
 ) -> None:
     """``RECEIVED`` is not the test — having joined is.
 
@@ -726,7 +729,7 @@ def test_closure_check_skips_only_participants_that_never_joined(
 
 @pytest.mark.spec("CM-11-046")
 def test_reject_of_superseded_stub_invite_is_honoured(
-    actor_store,
+    actor_store: ActorStore,
 ) -> None:
     """A hard no does not depend on which version of the ask it answers.
 
@@ -785,7 +788,7 @@ def test_reject_of_superseded_stub_invite_is_honoured(
 
 @pytest.mark.spec("CM-10-009")
 def test_stub_invite_is_addressed_to_the_inert_invitee(
-    actor_store,
+    actor_store: ActorStore,
 ) -> None:
     """An Invite asking an actor to join is not case content.
 
@@ -809,7 +812,7 @@ def test_stub_invite_is_addressed_to_the_inert_invitee(
 
 @pytest.mark.spec("PRM-06-001")
 def test_stub_invite_writes_only_the_invitee_birth_status(
-    actor_store,
+    actor_store: ActorStore,
 ) -> None:
     """Status is self-declared; the CASE_MANAGER writes only the record's birth.
 

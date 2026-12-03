@@ -31,11 +31,13 @@ import pytest
 from vultron.demo.exchange import receive_report_demo
 from vultron.demo.helpers.runner import run_exchange_demos
 from vultron.demo.utils import (
+    DataLayerClient,
     assert_demo_success,
     demo_gate,
     demo_step,
 )
 from vultron.errors import DemoFailureError
+from vultron.wire.as2.vocab.base.objects.actors import as_Actor
 
 #: Clear the process-global failure accumulator around every test.
 pytestmark = pytest.mark.usefixtures("fresh_demo_failures")
@@ -43,7 +45,7 @@ pytestmark = pytest.mark.usefixtures("fresh_demo_failures")
 
 @contextmanager
 def _fake_demo_environment(
-    client,
+    client: DataLayerClient,
 ) -> Iterator[tuple[MagicMock, MagicMock, MagicMock]]:
     """Yield stub actors without requiring a live server."""
     yield MagicMock(), MagicMock(), MagicMock()
@@ -58,22 +60,42 @@ def fake_environment() -> Iterator[None]:
         yield
 
 
-def _failing_step(client, reporter, vendor, coordinator) -> Never:
+def _failing_step(
+    client: DataLayerClient,
+    reporter: as_Actor,
+    vendor: as_Actor,
+    coordinator: as_Actor | None,
+) -> Never:
     with demo_step("injected step"):
         raise ValueError("step went wrong")
 
 
-def _timing_out_gate(client, reporter, vendor, coordinator) -> Never:
+def _timing_out_gate(
+    client: DataLayerClient,
+    reporter: as_Actor,
+    vendor: as_Actor,
+    coordinator: as_Actor | None,
+) -> Never:
     with demo_gate("injected precondition"):
         raise TimeoutError("timed out waiting")
 
 
-def _passing(client, reporter, vendor, coordinator) -> None:
+def _passing(
+    client: DataLayerClient,
+    reporter: as_Actor,
+    vendor: as_Actor,
+    coordinator: as_Actor | None,
+) -> None:
     with demo_step("fine step"):
         pass
 
 
-def _hard_failure(client, reporter, vendor, coordinator) -> Never:
+def _hard_failure(
+    client: DataLayerClient,
+    reporter: as_Actor,
+    vendor: as_Actor,
+    coordinator: as_Actor | None,
+) -> Never:
     raise RuntimeError("hard failure")
 
 
@@ -110,7 +132,12 @@ class TestRunnerRaisesOnFailure:
     def test_run_exchange_demos_runs_every_demo_before_raising(self) -> None:
         calls: list[str] = []
 
-        def _recording(client, reporter, vendor, coordinator) -> None:
+        def _recording(
+            client: DataLayerClient,
+            reporter: as_Actor,
+            vendor: as_Actor,
+            coordinator: as_Actor | None,
+        ) -> None:
             calls.append("ran")
 
         with pytest.raises(DemoFailureError) as exc_info:
@@ -130,7 +157,12 @@ class TestRunnerRaisesOnFailure:
 
     @pytest.mark.usefixtures("fake_environment")
     def test_run_exchange_demos_flattens_each_recorded_failure(self) -> None:
-        def _two_failures(client, reporter, vendor, coordinator) -> Never:
+        def _two_failures(
+            client: DataLayerClient,
+            reporter: as_Actor,
+            vendor: as_Actor,
+            coordinator: as_Actor | None,
+        ) -> Never:
             with demo_step("first step"):
                 raise ValueError("first problem")
             with demo_step("second step"):

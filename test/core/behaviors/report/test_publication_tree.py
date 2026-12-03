@@ -22,18 +22,15 @@ Verifies ADR-0028 / BT-20-002 and ADR-0030 / BT-20-004:
 - Collapse 4: single Publish leaf replaced by draft-review-submit pipeline subtree.
 """
 
-from collections.abc import Callable
-from typing import Any
-
 import py_trees
 import pytest
 from py_trees.common import Status
 
-from test.core.behaviors.case.test_received_path_branch import _Marker
 from test.support.call_out import acting_as
 from vultron.core.behaviors.call_out import unwrap_call_out
 from vultron.core.behaviors.call_out.answer import CallOutAnswer
 from vultron.core.behaviors.call_out.backend import CallOutBackend
+from vultron.core.behaviors.call_out.protocol import CallOutBackendFactory
 from vultron.core.behaviors.report.publication_intent import (
     INTENT_DECISION_KEY,
     PublicationIntentDecision,
@@ -65,8 +62,8 @@ _ARM_NAMES = [
 ]
 
 
-def _marker_factory(label) -> Callable[[Any], _Marker]:
-    def factory(name) -> _Marker:
+def _marker_factory(label: str) -> CallOutBackendFactory:
+    def factory(name: str) -> CallOutBackend:
         class _Marker(CallOutBackend):
             def answer(self) -> CallOutAnswer:
                 return CallOutAnswer.yes()
@@ -283,12 +280,12 @@ def test_full_tick_with_stochastic_evaluator_writes_intent_record() -> None:
 
     bundle = PublicationCallOutBundle(
         prioritize_publication_intents_factory=PUBLICATION_STOCHASTIC.prioritize_publication_intents_factory,
-        prepare_exploit_factory=_marker_factory("PrepExploit"),  # type: ignore[arg-type]
-        prepare_fix_factory=_marker_factory("PrepFix"),  # type: ignore[arg-type]
-        prepare_report_factory=_marker_factory("PrepReport"),  # type: ignore[arg-type]
-        draft_advisory_artifact_factory=_marker_factory("Draft"),  # type: ignore[arg-type]
-        review_advisory_draft_factory=_marker_factory("Review"),  # type: ignore[arg-type]
-        revise_advisory_draft_factory=_marker_factory("Revise"),  # type: ignore[arg-type]
+        prepare_exploit_factory=_marker_factory("PrepExploit"),
+        prepare_fix_factory=_marker_factory("PrepFix"),
+        prepare_report_factory=_marker_factory("PrepReport"),
+        draft_advisory_artifact_factory=_marker_factory("Draft"),
+        review_advisory_draft_factory=_marker_factory("Review"),
+        revise_advisory_draft_factory=_marker_factory("Revise"),
         submit_advisory_artifact_factory=acting_as("Submit"),
     )
     tree = create_publication_tree(case_id=CASE_ID, call_out=bundle)
@@ -337,12 +334,12 @@ def test_full_tick_with_deterministic_bundle_writes_intent_record_and_runs_fix_r
     )
 
     bundle = PublicationCallOutBundle(
-        prepare_exploit_factory=_marker_factory("PrepExploit"),  # type: ignore[arg-type]
-        prepare_fix_factory=_marker_factory("PrepFix"),  # type: ignore[arg-type]
-        prepare_report_factory=_marker_factory("PrepReport"),  # type: ignore[arg-type]
-        draft_advisory_artifact_factory=_marker_factory("Draft"),  # type: ignore[arg-type]
-        review_advisory_draft_factory=_marker_factory("Review"),  # type: ignore[arg-type]
-        revise_advisory_draft_factory=_marker_factory("Revise"),  # type: ignore[arg-type]
+        prepare_exploit_factory=_marker_factory("PrepExploit"),
+        prepare_fix_factory=_marker_factory("PrepFix"),
+        prepare_report_factory=_marker_factory("PrepReport"),
+        draft_advisory_artifact_factory=_marker_factory("Draft"),
+        review_advisory_draft_factory=_marker_factory("Review"),
+        revise_advisory_draft_factory=_marker_factory("Revise"),
         submit_advisory_artifact_factory=acting_as("Submit"),
     )
     tree = create_publication_tree(case_id=CASE_ID, call_out=bundle)
@@ -382,7 +379,7 @@ def test_full_tick_with_deterministic_bundle_writes_intent_record_and_runs_fix_r
 # ---------------------------------------------------------------------------
 
 
-def _all_node_class_names(root) -> list[Any]:
+def _all_node_class_names(root: py_trees.behaviour.Behaviour) -> list[str]:
     names = [root.__class__.__name__]
     for child in getattr(root, "children", []):
         names.extend(_all_node_class_names(child))
@@ -416,7 +413,7 @@ def test_eliminated_nodes_absent(eliminated_class_name: str) -> None:
 def test_prioritize_intents_factory_used() -> None:
     """AC-5: custom prioritize_publication_intents_factory is wired in via bundle."""
     bundle = PublicationCallOutBundle(
-        prioritize_publication_intents_factory=_marker_factory("CustomPPI"),  # type: ignore[arg-type]
+        prioritize_publication_intents_factory=_marker_factory("CustomPPI"),
     )
     tree = create_publication_tree(case_id=CASE_ID, call_out=bundle)
     assert tree.children[0].name == "CustomPPI"
@@ -426,9 +423,9 @@ def test_prioritize_intents_factory_used() -> None:
 def test_prepare_factories_used() -> None:
     """AC-5: custom prepare_* factories are wired into their arms via bundle."""
     bundle = PublicationCallOutBundle(
-        prepare_exploit_factory=_marker_factory("CustomPrepExploit"),  # type: ignore[arg-type]
-        prepare_fix_factory=_marker_factory("CustomPrepFix"),  # type: ignore[arg-type]
-        prepare_report_factory=_marker_factory("CustomPrepReport"),  # type: ignore[arg-type]
+        prepare_exploit_factory=_marker_factory("CustomPrepExploit"),
+        prepare_fix_factory=_marker_factory("CustomPrepFix"),
+        prepare_report_factory=_marker_factory("CustomPrepReport"),
     )
     tree = create_publication_tree(case_id=CASE_ID, call_out=bundle)
     assert tree.children[1].children[0].children[1].name == "CustomPrepExploit"
@@ -439,9 +436,9 @@ def test_prepare_factories_used() -> None:
 def test_publish_pipeline_factories_used_in_every_arm() -> None:
     """AC-5 / Collapse 4: the four pipeline factories are applied to all arms via bundle."""
     bundle = PublicationCallOutBundle(
-        draft_advisory_artifact_factory=_marker_factory("CustomDraft"),  # type: ignore[arg-type]
-        review_advisory_draft_factory=_marker_factory("CustomReview"),  # type: ignore[arg-type]
-        revise_advisory_draft_factory=_marker_factory("CustomRevise"),  # type: ignore[arg-type]
+        draft_advisory_artifact_factory=_marker_factory("CustomDraft"),
+        review_advisory_draft_factory=_marker_factory("CustomReview"),
+        revise_advisory_draft_factory=_marker_factory("CustomRevise"),
         submit_advisory_artifact_factory=acting_as("CustomSubmit"),
     )
     tree = create_publication_tree(case_id=CASE_ID, call_out=bundle)

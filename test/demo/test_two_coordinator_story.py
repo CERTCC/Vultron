@@ -69,6 +69,7 @@ from vultron.demo.helpers.coordinated_story import (
     cast as coordinated_cast,
     joining as coordinated_joining,
 )
+from vultron.demo.helpers.ledger_dump import LedgerDumpTarget
 from vultron.demo.helpers.notes import (
     WORKAROUND_ANSWER,
     WORKAROUND_QUESTION,
@@ -544,7 +545,7 @@ test_rccv_extension_invariants.py``).
             ("vendor2", VENDOR),
         )
 
-    def _dump(self, state: StoryState):
+    def _dump(self, state: StoryState) -> list[LedgerDumpTarget]:
         for name in state.cast:
             state.client(name).actor_id = f"https://example.org/actors/{name}"
         state.case_actor_client.actor_id = (

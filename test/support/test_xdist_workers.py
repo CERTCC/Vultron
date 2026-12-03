@@ -344,4 +344,5 @@ def test_configure_reports_a_malformed_agent_count_as_a_usage_error(
     monkeypatch.setenv(AGENTS_PER_CONTAINER_ENV, "two")
     config = SimpleNamespace(addinivalue_line=lambda *_: None)
     with pytest.raises(pytest.UsageError, match=AGENTS_PER_CONTAINER_ENV):
-        root_conftest.pytest_configure(config)
+        # A stand-in config: configure reads only addinivalue_line.
+        root_conftest.pytest_configure(config)  # pyright: ignore[reportArgumentType]

@@ -12,6 +12,8 @@ from vultron.adapters.driven.clock import SystemClock
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.core.models._helpers import now_utc
 from vultron.core.models.use_case_result import ActivityResult, OfferResult
+from vultron.core.ports.clock import ClockPort
+from vultron.core.ports.trigger_activity import TriggerActivityPort
 from vultron.core.use_cases.triggers._base import (
     SvcActivityTriggerBase,
     SvcBTTriggerBase,
@@ -30,7 +32,14 @@ _CASE_ID = "https://example.org/cases/c1"
 class _MinimalTrigger(SvcActivityTriggerBase):
     """Simplest concrete subclass: records hook calls and raises nothing."""
 
-    def __init__(self, dl, request, trigger_activity=None, *, clock) -> None:
+    def __init__(
+        self,
+        dl: SqliteDataLayer,
+        request: object,
+        trigger_activity: TriggerActivityPort | None = None,
+        *,
+        clock: ClockPort,
+    ) -> None:
         super().__init__(dl, request, trigger_activity, clock=clock)
         self.prepare_called = False
         self.build_tree_called = False
@@ -56,7 +65,13 @@ class _EmbargoTrigger(SvcEmbargoTriggerBase):
     _assertion_semantic_type = "test_embargo_event"
 
     def __init__(
-        self, dl, request, trigger_activity=None, subject=None, *, clock
+        self,
+        dl: SqliteDataLayer,
+        request: object,
+        trigger_activity: TriggerActivityPort | None = None,
+        subject: str | None = None,
+        *,
+        clock: ClockPort,
     ) -> None:
         super().__init__(dl, request, trigger_activity, clock=clock)
         self.log_called = False

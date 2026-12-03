@@ -8,7 +8,7 @@ runs it (SHD-02-001, SHD-02-002, SHD-04-001).
 
 from __future__ import annotations
 
-from collections.abc import Generator
+from collections.abc import Callable, Generator
 from typing import Any, Never, NoReturn
 
 import pytest
@@ -107,7 +107,7 @@ def test_a_quiet_case_stops_at_the_deadline(
 
     class Quiet:
         def follow_case(
-            self, case_id, *, heartbeat
+            self, case_id: str, *, heartbeat: Callable[[], None]
         ) -> Generator[Never, Any, NoReturn]:
             while True:
                 clock.now += 1.0

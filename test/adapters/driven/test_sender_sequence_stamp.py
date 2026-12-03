@@ -47,6 +47,7 @@ from vultron.wire.as2.factories import (
     add_note_to_case_activity,
     refusal_notice_activity,
 )
+from vultron.wire.as2.vocab.base.objects.activities.transitive import as_Add
 from vultron.wire.as2.vocab.base.objects.object_types import as_Note
 
 
@@ -167,7 +168,7 @@ def test_a_stale_expected_number_never_moves_the_count_down() -> None:
     assert allocate_sender_sequence(dl, net.case_id, OWNER) == 4
 
 
-def _bare_note(net: LedgerNetwork, tag: str, *, to: object) -> Any:
+def _bare_note(net: LedgerNetwork, tag: str, *, to: object) -> as_Add:
     return add_note_to_case_activity(
         make(as_Note, id_=f"{net.case_id}/notes/{tag}", context=net.case_id),
         target=net.case_id,

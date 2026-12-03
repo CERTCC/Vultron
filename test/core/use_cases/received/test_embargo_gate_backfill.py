@@ -34,6 +34,7 @@ from test.support.embargo_register import (
 from test.support.future_dates import days_from_now
 from test.support.objects import authored_at, make
 from test.support.owner_decision import SEEDED_PROPOSAL_ID
+from test.support.received import MakePayload
 from vultron.adapters.driven.clock import SystemClock
 from vultron.adapters.driven.sync_activity_adapter import SyncActivityAdapter
 from vultron.adapters.driven.trigger_activity_adapter import (
@@ -87,7 +88,7 @@ CASE_ID = "https://example.org/cases/fanout-backfill"
 class _GateScenario:
     """A case under an active embargo that only the finder has not accepted."""
 
-    def __init__(self, make_payload) -> None:
+    def __init__(self, make_payload: MakePayload) -> None:
         self._make_payload = make_payload
         self.dl, _, case, embargo = make_embargo_case_with_actor(
             CASE_ID,

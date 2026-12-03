@@ -24,6 +24,9 @@ from vultron.core.behaviors.case.receive_stages.tree import (
     ReceivedActivityTree,
 )
 from vultron.core.behaviors.case.received_run import find_node
+from vultron.core.models.base import CoreObject
+from vultron.core.models.events import AnyReceivedEvent
+from vultron.core.models.protocols import PersistableModel
 from vultron.core.models.received_activity_record import (
     ReceivedActivityRecord,
 )
@@ -33,7 +36,7 @@ from vultron.core.models.use_case_result import HandlerDisposition
 def _run(
     datalayer: SqliteDataLayer,
     actor_id: str,
-    event,
+    event: AnyReceivedEvent,
     store_node: StoreReceivedObjectNode,
 ) -> tuple[ReceivedActivityTree, BTExecutionResult]:
     tree = create_receive_activity_tree(
@@ -51,12 +54,15 @@ def _run(
     return tree, result
 
 
-def _node(event, obj=None, id_key=None) -> StoreReceivedObjectNode:
+def _node(
+    event: AnyReceivedEvent,
+    obj: PersistableModel | None = None,
+    id_key: str | None = None,
+) -> StoreReceivedObjectNode:
+    stored = obj if obj is not None else event.object_
+    assert stored is None or isinstance(stored, CoreObject)
     return StoreReceivedObjectNode(
-        event.object_type,
-        id_key or event.object_id,
-        obj if obj is not None else event.object_,
-        "Note",
+        event.object_type, id_key or event.object_id, stored, "Note"
     )
 
 

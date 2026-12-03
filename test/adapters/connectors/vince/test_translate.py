@@ -442,7 +442,7 @@ def test_the_declaration_names_fix_readiness_and_deployment_as_events() -> (
 # -- AC-5: every time is a VINCE time, and no clock is read ----------------
 
 
-def _vince_times(raw: Any) -> set[datetime]:
+def _vince_times(raw: object) -> set[datetime]:
     """Every time the VINCE records state."""
     found: set[datetime] = set()
     if isinstance(raw, dict):
@@ -462,7 +462,7 @@ def _vince_times(raw: Any) -> set[datetime]:
 _TIME_KEYS = {"published", "updated", "startTime", "endTime"}
 
 
-def _payload_times(node: Any) -> list[datetime]:
+def _payload_times(node: object) -> list[datetime]:
     if isinstance(node, list):
         return [t for item in node for t in _payload_times(item)]
     if not isinstance(node, dict):

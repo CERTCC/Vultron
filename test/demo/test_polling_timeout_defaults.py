@@ -29,6 +29,7 @@ from vultron.demo.helpers.polling import (
     wait_for_case_participants,
     wait_for_participants_on_replicas,
 )
+from vultron.demo.utils import DataLayerClient
 
 
 def test_wait_for_case_participants_default_is_at_least_15s() -> None:
@@ -54,10 +55,10 @@ def _capture_participant_timeouts() -> tuple[
     timeouts_by_client_id: dict[int, float] = {}
 
     def _fake_wait(
-        vendor_client,
-        case_id,
-        expected_actor_ids,
-        timeout_seconds,
+        vendor_client: DataLayerClient,
+        case_id: str,
+        expected_actor_ids: set[str],
+        timeout_seconds: float,
         **_kw: object,
     ) -> None:
         timeouts_by_client_id[id(vendor_client)] = timeout_seconds
@@ -95,7 +96,10 @@ def test_replica_loop_polls_every_replica_once() -> None:
     polled: list[int] = []
 
     def _fake_wait(
-        vendor_client, case_id, expected_actor_ids, **_kw: object
+        vendor_client: DataLayerClient,
+        case_id: str,
+        expected_actor_ids: set[str],
+        **_kw: object,
     ) -> None:
         polled.append(id(vendor_client))
 

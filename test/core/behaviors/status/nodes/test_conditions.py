@@ -301,7 +301,7 @@ class TestParticipantKindsDiffer:
 
 
 @pytest.fixture
-def closed_sender_dl(populated_dl):
+def closed_sender_dl(populated_dl: SqliteDataLayer) -> SqliteDataLayer:
     """The vendor's closure recorded: its RM is ``CLOSED`` (CM-23-001)."""
     closed = make(
         CaseParticipant,
@@ -322,7 +322,7 @@ def closed_sender_dl(populated_dl):
 
 
 @pytest.fixture
-def inert_sender_dl(populated_dl):
+def inert_sender_dl(populated_dl: SqliteDataLayer) -> SqliteDataLayer:
     """The vendor is invited but has not joined, so it is inert (CM-10-004)."""
     inert = make(
         CaseParticipant,
@@ -336,7 +336,7 @@ def inert_sender_dl(populated_dl):
 
 
 @pytest.fixture
-def removed_sender_dl(populated_dl):
+def removed_sender_dl(populated_dl: SqliteDataLayer) -> SqliteDataLayer:
     """The vendor carries the removal fact (CM-31-001)."""
     removed = make(
         CaseParticipant,

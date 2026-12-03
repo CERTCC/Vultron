@@ -23,8 +23,10 @@ import pytest
 from test.support.case_owner import CASE_OWNER_ID
 from test.support.objects import authored_at, make
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
+from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_participant import CaseParticipant
 from vultron.wire.as2.factories import rm_submit_report_activity
+from vultron.wire.as2.vocab.base.objects.base import as_Object
 
 # ---------------------------------------------------------------------------
 # Nested-object dehydration integration tests
@@ -56,7 +58,7 @@ def test_activity_with_nested_object_stores_id_reference_not_inline_copy(
     dl.create(offer)
 
     raw = dl.get(offer.type_, offer.id_)
-    assert raw is not None
+    assert isinstance(raw, dict)
     stored_object_field = raw["data_"]["object_"]
     assert isinstance(stored_object_field, str), (
         f"Expected object_ to be stored as ID string, got {type(stored_object_field)}"
@@ -151,7 +153,7 @@ def test_rehydration_restores_nested_object_from_datalayer(
     dl.create(offer)
 
     stored_offer = dl.read(offer.id_)
-    assert stored_offer is not None
+    assert isinstance(stored_offer, as_Object)
     full_offer = rehydrate(stored_offer, dl=dl)
     assert full_offer.object_ is not None  # type: ignore[union-attr]
     assert full_offer.object_.id_ == report.id_  # type: ignore[union-attr]
@@ -183,11 +185,11 @@ def test_rehydration_does_not_mutate_stored_record(
     dl.create(offer)
 
     stored_offer = dl.read(offer.id_)
-    assert stored_offer is not None
+    assert isinstance(stored_offer, as_Object)
     rehydrate(stored_offer, dl=dl)
 
     raw = dl.get(offer.type_, offer.id_)
-    assert raw is not None
+    assert isinstance(raw, dict)
     stored_object_field = raw["data_"]["object_"]
     assert isinstance(stored_object_field, str)
     assert stored_object_field == report.id_
@@ -224,10 +226,11 @@ def test_hydrate_expands_list_ref_field(dl: SqliteDataLayer) -> None:
     dl.save(case)
 
     stored_case = dl.read(case.id_)
-    assert stored_case is not None
+    assert isinstance(stored_case, VulnerabilityCase)
     assert isinstance(stored_case.case_participants[0], str)
 
     hydrated = dl.hydrate(stored_case)
+    assert isinstance(hydrated, VulnerabilityCase)
     assert hydrated is not stored_case
     assert len(hydrated.case_participants) == 1
     assert isinstance(hydrated.case_participants[0], CaseParticipant)
@@ -260,7 +263,9 @@ def test_hydrate_leaves_already_expanded_participants_unchanged(
     dl.save(case)
 
     stored_case = dl.read(case.id_)
+    assert stored_case is not None
     hydrated = dl.hydrate(stored_case)
+    assert isinstance(hydrated, VulnerabilityCase)
     assert len(hydrated.case_participants) == 1
 
 
@@ -277,7 +282,9 @@ def test_hydrate_keeps_unresolvable_string_ids(dl: SqliteDataLayer) -> None:
     dl.save(case)
 
     stored_case = dl.read(case.id_)
+    assert stored_case is not None
     hydrated = dl.hydrate(stored_case)
+    assert isinstance(hydrated, VulnerabilityCase)
     assert hydrated.case_participants[0] == missing_id
 
 
@@ -298,6 +305,7 @@ def test_hydrate_warns_for_unresolvable_string_ids(
     dl.save(case)
 
     stored_case = dl.read(case.id_)
+    assert stored_case is not None
     with caplog.at_level(logging.WARNING):
         dl.hydrate(stored_case)
 

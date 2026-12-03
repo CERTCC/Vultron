@@ -78,7 +78,7 @@ class TestDimensionState:
         "malformed", [["RECEIVED"], 3, {"state": None}, ("RECEIVED",), ""]
     )
     def test_genuinely_malformed_value_degrades_instead_of_raising(
-        self, malformed
+        self, malformed: object
     ) -> None:
         """A malformed row must degrade to the flat lookup, not explode.
 

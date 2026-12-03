@@ -27,6 +27,7 @@ import pytest
 
 from test.support.ledger import ledger_entries
 from test.support.ledger_rebuild import receive_into
+from test.support.received import MakePayload
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.adapters.outbox_sealed_body import read_sealed_body_dict
 from vultron.core.models.case import VulnerabilityCase
@@ -44,7 +45,9 @@ from .test_case_proposal import (
 )
 
 
-def _created(make_payload: Any) -> tuple[SqliteDataLayer, VulnerabilityCase]:
+def _created(
+    make_payload: MakePayload,
+) -> tuple[SqliteDataLayer, VulnerabilityCase]:
     """The CASE_MANAGER's store after it created a case from a proposal."""
     dl = SqliteDataLayer("sqlite:///:memory:", actor_id=_CASE_ACTOR_URI)
     verdict = _run_create_proposal(dl, _make_proposal(), make_payload)

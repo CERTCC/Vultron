@@ -373,7 +373,11 @@ def test_run_invite_path_rm_triage_polls_invited_client_for_rm_state(
     auth_client.base_url = "http://coordinator:7999"
 
     def _track_rm_state(
-        client, case_id, actor_id, expected_states, **kw: object
+        client: DataLayerClient,
+        case_id: str,
+        actor_id: str,
+        expected_states: set[object],
+        **kw: object,
     ) -> None:
         if client is invited_client:
             invited_client_ids.append(frozenset(expected_states))

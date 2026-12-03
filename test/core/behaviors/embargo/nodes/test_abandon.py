@@ -57,11 +57,14 @@ from vultron.core.models.activity import VultronActivity
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_ledger_entry import CaseLedgerEntry
 from vultron.core.models.case_participant import CaseParticipant
+from vultron.core.models.embargo_apply import EmbargoCaseFile
 from vultron.core.models.embargo_consent import EmbargoConsent
+from vultron.core.models.embargo_register import RegisterChange
 from vultron.core.models.events.base import MessageSemantics
 from vultron.core.models.received_activity_record import (
     ReceivedActivityRecord,
 )
+from vultron.core.ports.case_persistence import CasePersistence
 from vultron.core.states.em import EM
 from vultron.core.states.participant_embargo_consent import (
     EmbargoConsentState,
@@ -514,7 +517,9 @@ def test_a_cancel_the_register_refuses_commits_no_entry(
     before = cast(VulnerabilityCase, dl.read(case.id_)).model_dump(mode="json")
     original = VulnerabilityCase.apply_embargo_register_step
 
-    def _refuse_second(self, changes, **kwargs: Any) -> None:
+    def _refuse_second(
+        self: VulnerabilityCase, changes: list[RegisterChange], **kwargs: Any
+    ) -> None:
         if any(change.embargo_id == second for change in changes):
             raise VultronInvalidStateTransitionError("simulated refusal")
         return original(self, changes, **kwargs)
@@ -542,7 +547,11 @@ def test_each_cancel_follows_its_own_entry() -> None:
     order: list[tuple[str, object]] = []
     original = copy_commit.save_case_file
 
-    def _spy(datalayer, before, after) -> None:
+    def _spy(
+        datalayer: CasePersistence,
+        before: EmbargoCaseFile,
+        after: EmbargoCaseFile,
+    ) -> None:
         order.append(("cancel", len(_abandonment_entries(dl, case.id_))))
         return original(datalayer, before, after)
 

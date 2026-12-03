@@ -11,6 +11,7 @@ from typing import Any
 
 import pytest
 import yaml
+from _pytest.capture import CaptureResult
 from _pytest.monkeypatch import MonkeyPatch
 
 import vultron
@@ -110,7 +111,7 @@ def registry(dump_dir: Path) -> SpecRegistry:
 
 def _run(
     monkeypatch: MonkeyPatch, capsys: pytest.CaptureFixture[str], *argv: Any
-):
+) -> CaptureResult[str]:
     monkeypatch.setattr(sys, "argv", ["spec-dump", *argv])
     main_llm_json()
     return capsys.readouterr()

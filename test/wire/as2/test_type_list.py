@@ -27,7 +27,7 @@ from typing import Any, ClassVar, Literal
 from unittest.mock import patch
 
 import pytest
-from pydantic import Field, ValidationError
+from pydantic import BaseModel, Field, ValidationError
 
 from test.support.as2_ontology import (
     ONTOLOGY_ROOTS,
@@ -112,7 +112,7 @@ def ext() -> Iterator[SimpleNamespace]:
         yield SimpleNamespace(Decline=as_TestDecline, Memo=as_TestMemo)
 
 
-def _decline(ext: SimpleNamespace) -> Any:
+def _decline(ext: SimpleNamespace) -> as_Reject:
     return ext.Decline(
         actor=ACTOR,
         object_="https://example.org/notes/1",
@@ -121,7 +121,7 @@ def _decline(ext: SimpleNamespace) -> Any:
     )
 
 
-def _wire(obj: Any) -> dict[str, Any]:
+def _wire(obj: as_Object) -> dict[str, Any]:
     """The JSON a sender writes for *obj*."""
     wire: dict[str, Any] = json.loads(obj.to_json())
     return wire
@@ -392,7 +392,7 @@ class TestInboundTypeList:
 
     @pytest.mark.parametrize("type_value", [0, {}, None, ("Reject",)])
     def test_a_value_that_is_neither_string_nor_list_is_unknown(
-        self, type_value
+        self, type_value: object
     ) -> None:
         with pytest.raises(KeyError):
             resolve_wire_type(type_value)
@@ -483,7 +483,7 @@ class TestAs2SubtypeOutsideTheClassHierarchy:
     )
     @pytest.mark.parametrize("subtype_first", [True, False])
     def test_a_document_subtype_with_document_resolves_to_the_subtype(
-        self, subtype: str, cls, subtype_first: bool
+        self, subtype: str, cls: type[BaseModel], subtype_first: bool
     ) -> None:
         terms = [subtype, "Document"]
         type_value = terms if subtype_first else terms[::-1]

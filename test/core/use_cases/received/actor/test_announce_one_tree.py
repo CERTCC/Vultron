@@ -31,6 +31,9 @@ from test.support.act_runner import run_in_act
 from test.support.case_owner import CASE_OWNER_ID
 from test.support.objects import authored_at, make
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
+from vultron.core.models.events.actor import (
+    AnnounceVulnerabilityCaseReceivedEvent,
+)
 from vultron.core.models.pending_case_inbox import VultronPendingCaseInbox
 from vultron.core.models.received_activity_record import (
     ReceivedActivityRecord,
@@ -57,7 +60,9 @@ def dl() -> SqliteDataLayer:
 
 
 @pytest.fixture
-def event(make_payload: Callable[..., Any]) -> Any:
+def event(
+    make_payload: Callable[..., Any],
+) -> AnnounceVulnerabilityCaseReceivedEvent:
     case = make(
         as_VulnerabilityCase,
         attributed_to=CASE_OWNER_ID,
@@ -115,9 +120,9 @@ def _anchor(dl: SqliteDataLayer) -> None:
 )
 def test_incomplete_announce_is_refused_in_one_tree(
     dl: SqliteDataLayer,
-    event,
+    event: AnnounceVulnerabilityCaseReceivedEvent,
     tree_runs: list[Behaviour],
-    activity_update,
+    activity_update: dict[str, object] | None,
     reason: str,
 ) -> None:
     _anchor(dl)
@@ -144,7 +149,9 @@ def test_incomplete_announce_is_refused_in_one_tree(
 @pytest.mark.spec("CLP-10-005")
 @pytest.mark.spec("PCR-03-004")
 def test_untrusted_sender_is_refused_by_the_tree_guard(
-    dl: SqliteDataLayer, event, tree_runs: list[Behaviour]
+    dl: SqliteDataLayer,
+    event: AnnounceVulnerabilityCaseReceivedEvent,
+    tree_runs: list[Behaviour],
 ) -> None:
     result = run_in_act(AnnounceVulnerabilityCaseReceivedUseCase(dl, event))
 
@@ -161,7 +168,9 @@ def test_untrusted_sender_is_refused_by_the_tree_guard(
 
 @pytest.mark.spec("CLP-10-005")
 def test_admitted_announce_runs_one_tree(
-    dl: SqliteDataLayer, event, tree_runs: list[Behaviour]
+    dl: SqliteDataLayer,
+    event: AnnounceVulnerabilityCaseReceivedEvent,
+    tree_runs: list[Behaviour],
 ) -> None:
     _anchor(dl)
 

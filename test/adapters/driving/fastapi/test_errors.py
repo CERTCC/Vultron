@@ -25,7 +25,7 @@ Also: the EH-03-005 proof-failure category and its 422 answer (#5763).
 Closes #3050 AC-8, AC-10.
 """
 
-from typing import Any, Never, cast
+from typing import Any, cast
 
 import pytest
 from fastapi import HTTPException, status
@@ -254,7 +254,7 @@ class TestInboxBodyHttpException:
         assert not issubclass(error_class, VultronValidationError)
 
     @pytest.mark.spec("EH-05-001")
-    def test_context_manager_raises_the_422(self) -> Never:
+    def test_context_manager_raises_the_422(self) -> None:
         with pytest.raises(HTTPException) as caught:
             with domain_error_translation():
                 raise VultronProofInvalidError("document carries no proof")

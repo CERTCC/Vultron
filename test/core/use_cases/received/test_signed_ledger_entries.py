@@ -22,6 +22,7 @@ the owner's inbox, served by a real app.
 """
 
 import json
+from collections.abc import Callable
 from typing import Any, cast
 
 import pytest
@@ -240,7 +241,7 @@ def _alter_snapshot(announce: dict[str, Any]) -> None:
     ids=["author-proof-missing", "snapshot-altered"],
 )
 def test_a_replica_refuses_an_entry_whose_author_proof_fails(
-    alter: Any,
+    alter: Callable[[dict[str, Any]], None],
 ) -> None:
     net = LedgerNetwork(CASE_ID)
     body = _owner_note(net, "https://example.org/notes/signed-5")

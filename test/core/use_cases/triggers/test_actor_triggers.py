@@ -71,11 +71,17 @@ from vultron.adapters.driven.trigger_activity_adapter import (
 )
 from vultron.adapters.driven.wire_render.as2 import As2WireRenderAdapter
 from vultron.adapters.outbox_sealed_body import read_sealed_body
+from vultron.config.actor import ActorConfig
 from vultron.core.behaviors.bridge import BTExecutionResult
 from vultron.core.behaviors.call_out.backend import CallOutBackend
 from vultron.core.behaviors.call_out.nodes import AlwaysFail
 from vultron.core.models.case import VulnerabilityCase
-from vultron.core.models.use_case_result import ActivityResult, RoleOfferResult
+from vultron.core.models.case_participant import CaseParticipant
+from vultron.core.models.use_case_result import (
+    ActivityResult,
+    HandlerResult,
+    RoleOfferResult,
+)
 from vultron.core.states.em import EM
 from vultron.core.use_cases.received.actor.invite import (
     InviteActorToCaseReceivedUseCase,
@@ -360,7 +366,7 @@ class _OwnerDirectInvite:
 
     def deliver_to_manager(
         self, owner_invite_id: str, make_payload: Callable[..., Any]
-    ) -> Any:
+    ) -> HandlerResult:
         """Process the owner's Invite on the CASE_MANAGER's inbox."""
         owner_invite = self.owner_dl.read(owner_invite_id)
         assert owner_invite is not None
@@ -375,7 +381,7 @@ class _OwnerDirectInvite:
             )
         )
 
-    def manager_invite(self) -> Any:
+    def manager_invite(self) -> as_Invite:
         """The single stub Invite the CASE_MANAGER queued."""
         queued = [
             self.manager_dl.read(item)
@@ -826,7 +832,7 @@ class TestCaseManagerJudgesTheOwnersInvite:
     def _assert_refused(
         self,
         harness: _OwnerDirectInvite,
-        result: Any,
+        result: HandlerResult,
         invite_id: str,
         *,
         asserter: str,
@@ -1122,8 +1128,8 @@ class TestOwnerHoldingTheCaseManagerRoleInvitesDirectly:
 
     @staticmethod
     def _invite(
-        roles: list[CVDRole], actor_config: Any = None
-    ) -> tuple[Any, SqliteDataLayer, Any, Any]:
+        roles: list[CVDRole], actor_config: ActorConfig | None = None
+    ) -> tuple[dict[str, Any], SqliteDataLayer, as_Service, as_Service]:
         owner, dl = _make_actor_dl("OwnerManager")
         invitee, _ = _make_actor_dl("Invitee")
         dl.create(invitee)
@@ -1143,12 +1149,12 @@ class TestOwnerHoldingTheCaseManagerRoleInvitesDirectly:
     @staticmethod
     def _run(
         dl: SqliteDataLayer,
-        owner,
-        invitee,
+        owner: as_Service,
+        invitee: as_Service,
         case_id: str,
         roles: list[CVDRole],
-        actor_config=None,
-    ) -> Any:
+        actor_config: ActorConfig | None = None,
+    ) -> dict[str, Any]:
         result = run_in_act(
             SvcInviteActorToCaseUseCase(
                 dl,
@@ -1373,7 +1379,7 @@ class TestRolesThreadingIntegration:
 
     def _run_round_trip(
         self, roles: list[CVDRole], make_payload: Callable[..., Any]
-    ):
+    ) -> CaseParticipant:
         """Run the owner's invite, then Accept(Invite); return the
         CaseParticipant the CASE_MANAGER created."""
 
@@ -2181,7 +2187,13 @@ class TestSvcActorRecommendationAnswerUseCases:
         archive_received(dl, offer)
         return offer
 
-    def _execute(self, use_case_cls, dl, request):
+    def _execute(
+        self,
+        use_case_cls: Callable[..., Any],
+        dl: SqliteDataLayer,
+        request: AcceptActorRecommendationTriggerRequest
+        | RejectActorRecommendationTriggerRequest,
+    ) -> ActivityResult:
         return run_in_act(
             use_case_cls(
                 dl,
@@ -2284,7 +2296,10 @@ class TestSvcActorRecommendationAnswerUseCases:
 
 
 def _seed_managed_case(
-    owner: as_Service, dl: SqliteDataLayer, *peers: Any, participant_ids=()
+    owner: as_Service,
+    dl: SqliteDataLayer,
+    *peers: Any,
+    participant_ids: Sequence[str] = (),
 ) -> tuple[VulnerabilityCase, as_Service]:
     """A case whose roster names a separate CASE_MANAGER (CM-02-014).
 
@@ -3182,7 +3197,12 @@ class TestSvcOfferCaseParticipantRoleUseCase:
         return actor, target, dl, case
 
     def _execute(
-        self, actor, target, dl, case, role=CVDRole.VENDOR
+        self,
+        actor: as_Service,
+        target: as_Service,
+        dl: SqliteDataLayer,
+        case: VulnerabilityCase,
+        role: CVDRole = CVDRole.VENDOR,
     ) -> RoleOfferResult:
         request = OfferCaseParticipantRoleTriggerRequest(
             actor_id=actor.id_,
@@ -3221,7 +3241,9 @@ class TestSvcOfferCaseParticipantRoleUseCase:
         original = BTBridge.execute_with_setup
         seen: list[tuple[object, bool]] = []
 
-        def _spy(bridge, *args: Any, **kwargs: Any) -> BTExecutionResult:
+        def _spy(
+            bridge: BTBridge, *args: Any, **kwargs: Any
+        ) -> BTExecutionResult:
             seen.append((kwargs.get("at"), tree_lock_held()))
             return original(bridge, *args, **kwargs)
 

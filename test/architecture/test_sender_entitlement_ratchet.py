@@ -93,7 +93,7 @@ def _received_entries() -> Iterator[tuple[MessageSemantics, type]]:
 )
 @pytest.mark.spec("SE-03-006")
 def test_use_case_has_sender_entitlement_declared(
-    semantics: MessageSemantics, use_case_class
+    semantics: MessageSemantics, use_case_class: type
 ) -> None:
     """Every received use case must declare ``sender_entitlement``."""
     assert hasattr(use_case_class, "sender_entitlement"), (

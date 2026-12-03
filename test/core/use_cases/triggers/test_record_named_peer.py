@@ -360,7 +360,7 @@ def test_a_slow_live_peer_is_an_error_answer_not_an_overrun(
 
     class _Blocking:
         async def fetch_profile(
-            self, actor_id, requester_id
+            self, actor_id: str, requester_id: str
         ) -> VultronOrganization:
             while not release.is_set():
                 await asyncio.sleep(0.01)

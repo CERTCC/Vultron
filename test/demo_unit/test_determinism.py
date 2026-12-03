@@ -19,7 +19,6 @@ import textwrap
 import threading
 import uuid
 from datetime import UTC, datetime, timedelta
-from typing import Never
 
 import py_trees
 import pytest
@@ -212,7 +211,7 @@ class TestDeterministicRun:
         with install_id_source(SeededUuid4("after")):
             assert new_object_id() == _seeded_ids("after", 1)[0]
 
-    def test_everything_is_restored_when_the_block_raises(self) -> Never:
+    def test_everything_is_restored_when_the_block_raises(self) -> None:
         with pytest.raises(RuntimeError), deterministic_run("rv"):
             raise RuntimeError("boom")
         assert isinstance(act_clock(), SystemClock)

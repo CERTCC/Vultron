@@ -22,8 +22,6 @@ Spec coverage:
   VultronActivityConstructionError, which vultron/errors.py defines.
 """
 
-from typing import Never
-
 import pytest
 
 import vultron.errors
@@ -47,7 +45,7 @@ def test_construction_error_reexported_from_package() -> None:
     assert "VultronActivityConstructionError" in factories.__all__
 
 
-def test_construction_error_can_be_raised_with_cause() -> Never:
+def test_construction_error_can_be_raised_with_cause() -> None:
     """VultronActivityConstructionError supports chained __cause__ (AF-04-001)."""
     original = ValueError("bad field")
     with pytest.raises(VultronActivityConstructionError) as exc_info:
@@ -56,7 +54,7 @@ def test_construction_error_can_be_raised_with_cause() -> Never:
     assert exc_info.value.__cause__ is original
 
 
-def test_construction_error_is_catchable_as_vultron_error() -> Never:
+def test_construction_error_is_catchable_as_vultron_error() -> None:
     """VultronActivityConstructionError is catchable as VultronError."""
     with pytest.raises(VultronError):
         raise VultronActivityConstructionError("test")

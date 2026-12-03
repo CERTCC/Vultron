@@ -54,7 +54,7 @@ from vultron.adapters.outbox_sealed_body import (
     dump_outbound_body,
     read_sealed_body_dict,
 )
-from vultron.core.behaviors.bridge import BTBridge
+from vultron.core.behaviors.bridge import BTBridge, BTExecutionResult
 from vultron.core.behaviors.case.nodes.intake import (
     IntakeReceivedActivityNode,
 )
@@ -89,7 +89,8 @@ from vultron.core.models._helpers import _as_id, now_utc
 from vultron.core.models.activity_ids import derived_activity_id
 from vultron.core.models.case_participant import CaseParticipant
 from vultron.core.models.dimensions import RmDimension
-from vultron.core.models.events.base import MessageSemantics
+from vultron.core.models.events import AnyReceivedEvent
+from vultron.core.models.events.base import MessageSemantics, VultronEvent
 from vultron.core.models.events.fault import RefusalNoticeReceivedEvent
 from vultron.core.models.participant_status import ParticipantStatus
 from vultron.core.models.pending_assertion import (
@@ -110,6 +111,10 @@ from vultron.wire.as2.factories import (
     rm_close_case_activity,
 )
 from vultron.wire.as2.parser import parse_activity
+from vultron.wire.as2.vocab.base.objects.activities.transitive import (
+    as_Add,
+    as_Invite,
+)
 
 from ._ledger_network import BYSTANDER, MANAGER, OWNER, LedgerNetwork
 from .test_embargo_relay_replay import _propose
@@ -146,10 +151,11 @@ def _accept_event(
     sender: str = BYSTANDER,
     tag: str = "1",
     receiver: str = MANAGER,
-) -> Any:
+) -> AnyReceivedEvent:
     """*sender*'s Accept of *invite_id* under a fresh id, as *receiver* routes it."""
     # BYSTANDER holds the Invite as the body intake archived (DL-06-006).
     proposal = received_activity(net.stores[BYSTANDER], invite_id)
+    assert isinstance(proposal, as_Invite)
     activity = em_accept_embargo_activity(
         proposal,
         context=net.case_id,
@@ -165,7 +171,9 @@ def _accept_event(
 
 
 def _tree(
-    case_id: str, sender: str, guard: Any = None
+    case_id: str,
+    sender: str,
+    guard: py_trees.behaviour.Behaviour | None = None,
 ) -> ReceivedActivityTree:
     return create_receive_activity_tree(
         name="RefusalNoticeTestBT",
@@ -180,7 +188,12 @@ def _tree(
     )
 
 
-def _run(net: LedgerNetwork, receiver: str, tree: Any, event: Any) -> Any:
+def _run(
+    net: LedgerNetwork,
+    receiver: str,
+    tree: py_trees.behaviour.Behaviour,
+    event: VultronEvent | None,
+) -> BTExecutionResult:
     dl = net.stores[receiver]
     return run_tree(
         BTBridge(
@@ -236,6 +249,7 @@ def test_the_refusal_notice_embeds_the_refused_activity_as_received() -> None:
     ``endTime`` and a key no vocabulary names all survive (ADR-0149)."""
     net, _, invite_id = _network("verbatim")
     proposal = received_activity(net.stores[BYSTANDER], invite_id)
+    assert isinstance(proposal, as_Invite)
     answer = em_accept_embargo_activity(
         proposal,
         context=net.case_id,
@@ -389,7 +403,7 @@ def test_a_rerun_of_a_refused_rm_regression_records_no_second_note() -> None:
         receiver=MANAGER,
     )
 
-    def _deliver_unsettled():
+    def _deliver_unsettled() -> HandlerResult:
         # Run as the inbox runs it, but with the receipt stub's write lost.
         return run_use_case(
             manager_dl,
@@ -882,7 +896,7 @@ def test_a_refused_add_note_gets_the_notice_with_the_guards_reason() -> None:
     )
     note_id = f"{BYSTANDER}/notes/one"
 
-    def _add(content: str, tag: str) -> Any:
+    def _add(content: str, tag: str) -> tuple[as_Add, HandlerResult]:
         activity = add_note_to_case_activity(
             make(
                 as_Note,

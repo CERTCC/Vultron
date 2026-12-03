@@ -157,7 +157,9 @@ class TestThreadSchema:
             "non-bool-stop",
         ],
     )
-    def test_a_malformed_stage_is_a_finding(self, stage, fault: str) -> None:
+    def test_a_malformed_stage_is_a_finding(
+        self, stage: object, fault: str
+    ) -> None:
         with pytest.raises(MetadataLoadError, match=fault):
             validate(ThreadDeclaration, {"thread": [stage]})
 

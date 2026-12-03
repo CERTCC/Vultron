@@ -38,6 +38,8 @@ from vultron.core.models.dimensions import (
     RmDimension,
     VfDimension,
 )
+from vultron.core.models.events.case import CreateCaseReceivedEvent
+from vultron.core.models.protocols import PersistableModel
 from vultron.core.models.report_case_link import VultronReportCaseLink
 from vultron.core.states.cs import CS_vf
 from vultron.core.states.rm import RM
@@ -148,7 +150,7 @@ def create_event(
     case_with_two_participants: tuple[
         VulnerabilityCase, CaseParticipant, CaseParticipant
     ],
-):
+) -> CreateCaseReceivedEvent:
     case, _, _ = case_with_two_participants
     activity = create_case_activity(
         case, actor=_CREATOR_ID, to=[_CASE_ACTOR_ID], at=authored_at()
@@ -172,7 +174,7 @@ class TestBootstrapParticipantStorage:
     """
 
     def test_embedded_participant_stored_after_bootstrap(
-        self, dl: SqliteDataLayer, create_event
+        self, dl: SqliteDataLayer, create_event: CreateCaseReceivedEvent
     ) -> None:
         """Embedded as_CaseParticipant is stored as an independent DataLayer
         record after a valid bootstrap (CBT-05-005, fixes #561 and #562).
@@ -198,7 +200,7 @@ class TestBootstrapParticipantStorage:
     def test_stored_participant_line_is_debug(
         self,
         dl: SqliteDataLayer,
-        create_event,
+        create_event: CreateCaseReceivedEvent,
         caplog: pytest.LogCaptureFixture,
     ) -> None:
         """Per-participant storage chatter is DEBUG, not INFO (SL-04-007).
@@ -233,7 +235,7 @@ class TestBootstrapParticipantStorage:
     def test_participant_stored_when_case_already_existed(
         self,
         dl: SqliteDataLayer,
-        create_event,
+        create_event: CreateCaseReceivedEvent,
         case_with_two_participants: tuple[
             VulnerabilityCase, CaseParticipant, CaseParticipant
         ],
@@ -264,7 +266,7 @@ class TestBootstrapParticipantStorage:
         )
 
     def test_save_failure_propagates_from_store_embedded_participants(
-        self, dl: SqliteDataLayer, create_event
+        self, dl: SqliteDataLayer, create_event: CreateCaseReceivedEvent
     ) -> None:
         """A DataLayer failure in store_embedded_participants propagates as an
         exception rather than being silently swallowed (leaves replica
@@ -282,7 +284,7 @@ class TestBootstrapParticipantStorage:
         original_save = dl.save
         call_count = {"n": 0}
 
-        def _patched_save(obj) -> None:
+        def _patched_save(obj: PersistableModel) -> None:
             call_count["n"] += 1
             if call_count["n"] > 1:
                 raise RuntimeError("storage failure")

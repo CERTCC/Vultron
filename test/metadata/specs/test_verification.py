@@ -437,7 +437,7 @@ def test_gh_pr_closing_issues_reads_closing_references(
 ) -> None:
     calls: list[list[str]] = []
 
-    def fake_run(argv, **kwargs: object) -> CompletedProcess[str]:
+    def fake_run(argv: list[str], **kwargs: object) -> CompletedProcess[str]:
         calls.append(argv)
         payload = {
             "url": "https://github.com/O/R/pull/42",
@@ -469,7 +469,7 @@ def test_gh_pr_closing_issues_ignores_other_repositories(
         ],
     }
 
-    def fake_run(argv, **kwargs: object) -> CompletedProcess[str]:
+    def fake_run(argv: list[str], **kwargs: object) -> CompletedProcess[str]:
         return subprocess.CompletedProcess(
             argv, 0, stdout=json.dumps(payload), stderr=""
         )

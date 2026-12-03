@@ -10,11 +10,13 @@ from vultron.core.models.events import (
     CreateReportReceivedEvent,
     MessageSemantics,
 )
+from vultron.core.models.events.base import VultronEvent
 from vultron.core.models.report import VulnerabilityReport
 from vultron.core.models.use_case_result import (
     HandlerDisposition,
     HandlerResult,
 )
+from vultron.core.ports.datalayer import DataLayer
 
 
 def _use_case_returning(
@@ -133,7 +135,7 @@ def test_dispatch_lets_a_handler_exception_propagate() -> None:
         pass
 
     class RaisingUseCase:
-        def __init__(self, dl, request) -> None:
+        def __init__(self, dl: DataLayer, request: VultronEvent) -> None:
             pass
 
         def execute(self) -> HandlerResult:
@@ -210,7 +212,7 @@ def test_dispatch_logs_handler_entry_at_debug_with_handler_name(
     class NamedStubUseCase:
         """A real class, so the asserted name is the handler's, not a mock's."""
 
-        def __init__(self, dl, request) -> None:
+        def __init__(self, dl: DataLayer, request: VultronEvent) -> None:
             pass
 
         def execute(self) -> HandlerResult:

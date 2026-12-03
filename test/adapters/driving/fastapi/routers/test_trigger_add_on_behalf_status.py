@@ -316,6 +316,7 @@ def test_v_to_V_queues_the_activity_to_the_case_manager_and_flushes(
     assert new_ids == {resp.json()["activity_id"]}
     assert actor.id_ in recipient_ids(dl.read(next(iter(new_ids))))
     no_outbox_delivery.assert_awaited_once()
+    assert no_outbox_delivery.await_args is not None
     assert no_outbox_delivery.await_args.args == (actor.id_, dl)
 
 

@@ -5,8 +5,7 @@ Import as_VulnerabilityCase so the vocabulary registry is populated before tests
 run, preventing TinyDB from falling back to raw Documents.
 """
 
-from collections.abc import Iterator
-from typing import Any
+from collections.abc import Callable, Iterator
 
 import pytest
 
@@ -21,6 +20,9 @@ from vultron.wire.as2.vocab.base.objects.actors import as_Service
 from vultron.wire.as2.vocab.objects.vulnerability_case import (  # noqa: F401
     as_VulnerabilityCase,
 )
+
+#: The ``actor_store`` fixture: build an ``(actor, store)`` pair by actor name.
+ActorStore = Callable[[str], tuple[as_Service, SqliteDataLayer]]
 
 
 @pytest.fixture
@@ -42,7 +44,7 @@ def datalayer() -> Iterator[SqliteDataLayer]:
 
 
 @pytest.fixture
-def actor_store() -> Iterator[Any]:
+def actor_store() -> Iterator[ActorStore]:
     """Factory for ``(actor, store)`` pairs, each store closed on teardown."""
     stores: list[SqliteDataLayer] = []
 

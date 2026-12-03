@@ -10,6 +10,7 @@ raw Document instead of a deserialized domain object.
 
 import pytest
 
+from test.core.behaviors.bt_harness import BTTestScenario
 from test.support.objects import make
 from test.support.participant_status import advance_participant_rm
 from test.support.received import MakePayload, received_event
@@ -28,7 +29,9 @@ from vultron.wire.as2.vocab.objects.vulnerability_case import (  # noqa: F401
 
 @pytest.fixture
 def case_with_participant(
-    bt_scenario, report: VulnerabilityReport, actor: VultronService
+    bt_scenario: BTTestScenario,
+    report: VulnerabilityReport,
+    actor: VultronService,
 ) -> VulnerabilityCase:
     """A VulnerabilityCase in which ``actor`` is a participant at RM.RECEIVED.
 

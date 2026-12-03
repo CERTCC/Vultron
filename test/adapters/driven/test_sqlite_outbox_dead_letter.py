@@ -547,7 +547,8 @@ def test_a_dead_letter_entry_needs_its_recorded_at(
     entry_type: type[InboxDeadLetterEntry | OutboxDeadLetterEntry],
 ) -> None:
     with pytest.raises(ValidationError, match="recorded_at"):
-        entry_type(
+        # The missing ``recorded_at`` is the refusal under test.
+        entry_type(  # pyright: ignore[reportCallIssue]
             activity_id=_ACT_ID,
             actor_id=_ALICE,
             reason="max",

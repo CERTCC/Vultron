@@ -44,6 +44,7 @@ import pytest
 from _pytest.monkeypatch import MonkeyPatch
 
 import vultron.demo.helpers.sync.replica as sync_replica
+from vultron.demo.utils import DataLayerClient
 
 _CASE_ID = "urn:uuid:test-case-2768-0001"
 
@@ -85,7 +86,7 @@ def test_verify_replica_state_waits_for_lagging_auth_ledger(
     # on the next — the entry was in flight, not missing.
     auth_reads = {"n": 0}
 
-    def _entries(client, cid) -> list[dict[Any, Any]]:
+    def _entries(client: DataLayerClient, cid: str) -> list[dict[Any, Any]]:
         if client is replica_client:
             return _entries_up_to(8)
         auth_reads["n"] += 1
@@ -118,7 +119,7 @@ def test_verify_replica_state_reports_unrecoverable_divergence(
     auth_client = MagicMock(name="auth")
     replica_client = MagicMock(name="replica")
 
-    def _entries(client, cid) -> list[dict[Any, Any]]:
+    def _entries(client: DataLayerClient, cid: str) -> list[dict[Any, Any]]:
         if client is replica_client:
             return _entries_up_to(8)
         return _entries_up_to(7)  # authoritative ledger never gains index 8

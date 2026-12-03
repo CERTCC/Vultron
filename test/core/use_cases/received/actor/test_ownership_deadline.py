@@ -25,7 +25,7 @@ for one that expired while it waited, so no test sleeps.
 """
 
 from collections.abc import Callable
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import Any
 from unittest.mock import MagicMock
 
@@ -56,12 +56,12 @@ from vultron.wire.as2.factories import (
 )
 
 
-def _past() -> Any:
+def _past() -> datetime:
     """A deadline that has already passed, at the clock's precision."""
     return now_utc() - timedelta(seconds=5)
 
 
-def _future() -> Any:
+def _future() -> datetime:
     return now_utc() + timedelta(hours=1)
 
 

@@ -138,11 +138,12 @@ def test_verdict_vocabulary_is_exactly_yes_no_error() -> None:
 )
 @pytest.mark.spec("BT-18-031")
 def test_answer_carries_only_its_own_verdicts_data(
-    kwargs: dict[str, dict[str, str] | str] | dict[str, str],
+    kwargs: dict[str, object],
 ) -> None:
     """An answer has exactly one verdict and only that verdict's data."""
     with pytest.raises(ValidationError):
-        CallOutAnswer(**kwargs)
+        # Deliberately invalid field values: the refusal is the subject.
+        CallOutAnswer(**kwargs)  # pyright: ignore[reportArgumentType]
 
 
 @pytest.mark.spec("BT-18-001")
@@ -389,12 +390,14 @@ def test_backend_unwrapped_from_its_seam_refuses_a_direct_tick() -> None:
     ids=["generic-alias", "union", "any"],
 )
 def test_declaration_refuses_a_port_type_the_seam_cannot_check(
-    port_type: Any,
+    port_type: object,
 ) -> None:
+    # Each port type is deliberately not a plain class: the refusal is the subject.
+    ports = {"probe_open": port_type}
     with pytest.raises(ValueError, match="plain class"):
-        CallOutContract(outputs={"probe_open": port_type})
+        CallOutContract(outputs=ports)  # pyright: ignore[reportArgumentType]
     with pytest.raises(ValueError, match="plain class"):
-        CallOutContract(refusal_fields={"probe_open": port_type})
+        CallOutContract(refusal_fields=ports)  # pyright: ignore[reportArgumentType]
 
 
 def test_answer_is_read_once_per_tick() -> None:

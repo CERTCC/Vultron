@@ -48,6 +48,8 @@ from vultron.core.behaviors.sync.nodes import (
     replay_held as replay_held_mod,
 )
 from vultron.core.models.case import VulnerabilityCase
+from vultron.core.models.held_ledger_announce import HeldLedgerAnnounce
+from vultron.core.ports.case_persistence import CasePersistence
 from vultron.core.services.received_holding import (
     discard_holding,
     owes_replay,
@@ -233,7 +235,9 @@ def test_a_failed_release_unqueues_the_replay(
     )
     hold_received(datalayer, event)
 
-    def _failing_release(dl, held) -> Never:
+    def _failing_release(
+        dl: CasePersistence, held: HeldLedgerAnnounce
+    ) -> Never:
         dl.delete("HeldLedgerAnnounce", held.id_)
         raise RuntimeError("release failed")
 

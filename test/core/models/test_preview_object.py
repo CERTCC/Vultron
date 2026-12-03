@@ -558,7 +558,7 @@ class _Deduped(BaseModel):
 
     @field_validator("names", mode="before")
     @classmethod
-    def _once_each(cls, value: Any) -> Any:
+    def _once_each(cls, value: object) -> object:
         return list(dict.fromkeys(value)) if isinstance(value, list) else value
 
 
@@ -579,7 +579,8 @@ class _WithInfo(BaseModel):
 
     @field_validator("label", mode="before")
     @classmethod
-    def _read(cls, value: Any, info: ValidationInfo) -> Any:
+    def _read(cls, value: object, info: ValidationInfo) -> object:
+
         return value.strip() if isinstance(value, str) else value
 
     @field_serializer("label")
