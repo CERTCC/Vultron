@@ -20,7 +20,10 @@ through with a warning. :func:`check_text` is the entry point;
 :mod:`~vultron.metadata.planning.ask_check.hooks` wires it to Claude Code.
 """
 
-from vultron.metadata.planning.ask_check.checker import check_text
+from vultron.metadata.planning.ask_check.checker import (
+    EmptyTextError,
+    check_text,
+)
 from vultron.metadata.planning.ask_check.model_call import (
     MODEL_ALIAS,
     ClaudeCliModelCall,
@@ -41,6 +44,7 @@ __all__ = [
     "MODEL_ALIAS",
     "CheckReport",
     "ClaudeCliModelCall",
+    "EmptyTextError",
     "Finding",
     "FindingReason",
     "ItemKind",

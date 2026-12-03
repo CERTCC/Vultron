@@ -12,17 +12,20 @@
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 """Claude Code hook adapters: the ``Stop`` hook and the ``AskUserQuestion`` hook.
 
-Both read the hook's JSON payload, pick out the text the maintainer is about
-to see, run the check, and return the JSON Claude Code reads back (or ``None``
+Both read the hook's JSON payload, pick out the question the maintainer is
+asked, run the check, and return the JSON Claude Code reads back (or ``None``
 for "let it through, say nothing"). They are wired in ``.claude/settings.json``.
 
 - ``Stop`` checks a reply only when it ends with a question
   (:func:`ends_with_question`); a reply that asks nothing costs no model call.
-  A blocked reply goes back to the agent as the ``reason``. After
+  The reply is already on screen when ``Stop`` fires, so the check cannot
+  hide it: a blocked reply goes back to the agent as the ``reason``, and the
+  agent posts a rewrite before the turn ends and the maintainer answers. After
   :data:`MAX_STOP_BLOCKS` blocks in a row for one session the reply goes
   through with a warning, so a question the agent cannot fix does not loop.
 - ``PreToolUse`` on ``AskUserQuestion`` checks the rendered question and its
-  options; a blocked call is denied with the findings as the reason.
+  options before the maintainer sees them; a blocked call is denied with the
+  findings as the reason.
 
 A check that cannot run lets the text through with a ``systemMessage`` warning
 (#6836).
@@ -57,8 +60,12 @@ class _HookPayload(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
 
+#: A session id becomes a file name, so it may hold no path separator or dot.
+SESSION_ID_PATTERN = r"^[A-Za-z0-9_-]+$"
+
+
 class StopPayload(_HookPayload):
-    session_id: str = "unknown"
+    session_id: str = Field(pattern=SESSION_ID_PATTERN)
     transcript_path: str | None = None
     stop_hook_active: bool = False
     last_assistant_message: str | None = None
@@ -193,7 +200,7 @@ def stop_hook(
             )
         }
         return output
-    state_dir.mkdir(parents=True, exist_ok=True)
+    state_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
     counter.write_text(str(blocks + 1), encoding="utf-8")
     return _with_warnings(
         {"decision": "block", "reason": report.render_findings()}, report

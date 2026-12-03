@@ -40,11 +40,17 @@ QUESTION = "I changed the parser.\n\nShould the notice still go out?"
 def _stop(
     payload: Mapping[str, object], check: Checker, state_dir: Path
 ) -> HookOutput | None:
-    return stop_hook(StopPayload.model_validate(payload), check, state_dir)
+    return stop_hook(
+        StopPayload.model_validate({"session_id": "s", **payload}),
+        check,
+        state_dir,
+    )
 
 
 def _last(payload: Mapping[str, object]) -> str:
-    return last_reply(StopPayload.model_validate(payload))
+    return last_reply(
+        StopPayload.model_validate({"session_id": "s", **payload})
+    )
 
 
 def _ask(payload: Mapping[str, object], check: Checker) -> HookOutput | None:
@@ -272,3 +278,55 @@ def test_ask_hook_rejects_malformed_payload() -> None:
             {"tool_name": "AskUserQuestion", "tool_input": "bad"},
             _Check(_report()),
         )
+
+
+@pytest.mark.parametrize("session_id", ["../../x", "a/b", "", "a.b"])
+def test_stop_payload_refuses_a_session_id_that_is_not_a_file_name(
+    session_id: str,
+) -> None:
+    with pytest.raises(ValidationError):
+        StopPayload.model_validate({"session_id": session_id})
+
+
+def test_stop_payload_requires_a_session_id() -> None:
+    with pytest.raises(ValidationError):
+        StopPayload.model_validate({"last_assistant_message": QUESTION})
+
+
+def test_stop_rewrite_with_no_counter_starts_at_one(tmp_path: Path) -> None:
+    payload = {"last_assistant_message": QUESTION, "stop_hook_active": True}
+    out = _stop(payload, _Check(_report(blocked=True)), tmp_path)
+    assert out is not None and out["decision"] == "block"
+    assert (tmp_path / "s.stop-blocks").read_text() == "1"
+
+
+def test_stop_block_carries_a_reader_warning(tmp_path: Path) -> None:
+    out = _stop(
+        {"last_assistant_message": QUESTION},
+        _Check(_report(blocked=True, error="timeout")),
+        tmp_path,
+    )
+    assert out is not None
+    assert out["decision"] == "block"
+    assert "timeout" in str(out["systemMessage"])
+
+
+def test_stop_state_dir_is_private(tmp_path: Path) -> None:
+    state = tmp_path / "state"
+    _stop(
+        {"last_assistant_message": QUESTION},
+        _Check(_report(blocked=True)),
+        state,
+    )
+    assert state.stat().st_mode & 0o777 == 0o700
+
+
+def test_ask_hook_pass_carries_a_reader_warning() -> None:
+    payload = {"tool_name": "AskUserQuestion", "tool_input": ASK_INPUT}
+    out = _ask(payload, _Check(_report(error="timeout")))
+    assert out == {
+        "systemMessage": (
+            "ask-check: the premise checker could not check this question"
+            " and let it through: timeout"
+        )
+    }

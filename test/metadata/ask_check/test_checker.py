@@ -16,6 +16,7 @@ from test.metadata.ask_check._fakes import (
     cold_finding,
 )
 from vultron.metadata.planning.ask_check import (
+    EmptyTextError,
     FindingReason,
     ItemKind,
     check_text,
@@ -88,9 +89,39 @@ def test_premise_checker_blocks_on_false_or_half_true(
     assert "Evidence: a.py:1" in report.render_findings()
 
 
-def test_blocking_claim_without_evidence_says_so() -> None:
-    report = _check(FakeModelCall(premise=claim("false", evidence=None)))
-    assert report.outcomes[1].findings[0].evidence == "none cited"
+@pytest.mark.parametrize("evidence", ["", "  ", None])
+def test_blocking_claim_without_evidence_is_a_reader_failure(
+    evidence: str | None,
+) -> None:
+    report = _check(FakeModelCall(premise=claim("false", evidence=evidence)))
+    assert not report.blocked
+    assert "agreed shape" in report.warnings[0]
+
+
+def test_unverifiable_claim_may_have_empty_evidence() -> None:
+    report = _check(FakeModelCall(premise=claim("unverifiable", evidence="")))
+    assert not report.blocked
+    assert report.warnings == ()
+
+
+def test_empty_explanation_is_a_reader_failure() -> None:
+    answer = {
+        "findings": [{"reason": "jargon", "excerpt": "x", "explanation": ""}]
+    }
+    report = _check(FakeModelCall(cold=answer))
+    assert not report.blocked
+    assert "agreed shape" in report.warnings[0]
+
+
+def test_empty_excerpt_is_kept_as_none() -> None:
+    report = _check(
+        FakeModelCall(cold=cold_finding("no-decision", excerpt=" "))
+    )
+    (finding,) = report.outcomes[0].findings
+    assert finding.excerpt is None
+    assert "[no-decision] does not say what is to be decided. unclear" in (
+        report.render_findings()
+    )
 
 
 @pytest.mark.parametrize("status", ["true", "unverifiable"])
@@ -133,16 +164,31 @@ def test_brief_is_checked_for_wording_only() -> None:
     )
 
 
-def test_brief_answer_with_a_decision_reason_is_a_failure() -> None:
+def test_brief_sets_aside_a_decision_reason_but_keeps_valid_findings() -> None:
+    answer = {
+        "findings": [
+            {"reason": "no-decision", "excerpt": "a", "explanation": "x"},
+            {"reason": "jargon", "excerpt": "stub door", "explanation": "x"},
+        ]
+    }
+    report = _check(FakeModelCall(cold=answer), ItemKind.BRIEF)
+    assert report.blocked
+    (finding,) = report.outcomes[0].findings
+    assert finding.reason is FindingReason.JARGON
+    (warning,) = report.warnings
+    assert "set aside" in warning and "no-decision" in warning
+
+
+def test_brief_with_only_a_stray_reason_passes_with_warning() -> None:
     report = _check(
-        FakeModelCall(cold=cold_finding("no-decision")), ItemKind.BRIEF
+        FakeModelCall(cold=cold_finding("no-stakes")), ItemKind.BRIEF
     )
     assert not report.blocked
-    assert "not checked for a brief" in report.warnings[0]
+    assert "set aside" in report.warnings[0]
 
 
 def test_blank_text_is_refused() -> None:
-    with pytest.raises(ValueError, match="empty"):
+    with pytest.raises(EmptyTextError, match="empty"):
         _check(FakeModelCall(), text="  \n")
 
 

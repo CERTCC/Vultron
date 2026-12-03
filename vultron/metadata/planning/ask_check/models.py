@@ -23,8 +23,11 @@ warning, so the check never stalls an agent.
 from __future__ import annotations
 
 from enum import StrEnum
+from typing import Self
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+from vultron.primitives import NonEmptyString
 
 
 class ItemKind(StrEnum):
@@ -93,11 +96,11 @@ class Finding(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     reason: FindingReason
-    excerpt: str = Field(
-        description="The words in the item the finding is about."
+    excerpt: NonEmptyString | None = Field(
+        default=None, description="The words in the item the finding is about."
     )
-    explanation: str
-    evidence: str | None = Field(
+    explanation: NonEmptyString
+    evidence: NonEmptyString | None = Field(
         default=None,
         description="What the premise checker found in the repository.",
     )
@@ -118,14 +121,26 @@ class ReaderName(StrEnum):
 
 
 class ReaderOutcome(BaseModel):
-    """What one reader concluded, or why it could not."""
+    """What one reader concluded, or why it could not.
+
+    ``error`` means the reader gave no verdict, so it carries no findings.
+    ``warning`` notes part of an answer that was set aside (such as a finding
+    with a reason not checked for this kind) while the rest still counts.
+    """
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     reader: ReaderName
     findings: tuple[Finding, ...] = ()
-    error: str | None = None
+    error: NonEmptyString | None = None
+    warning: NonEmptyString | None = None
     models: tuple[str, ...] = ()
+
+    @model_validator(mode="after")
+    def _error_has_no_findings(self) -> Self:
+        if self.error is not None and self.findings:
+            raise ValueError("a reader that failed reports no findings")
+        return self
 
     @property
     def blocked(self) -> bool:
@@ -146,12 +161,16 @@ class CheckReport(BaseModel):
 
     @property
     def warnings(self) -> tuple[str, ...]:
-        return tuple(
-            f"ask-check: the {o.reader.value} could not check this {self.kind.value}"
-            f" and let it through: {o.error}"
-            for o in self.outcomes
-            if o.error is not None
-        )
+        warnings: list[str] = []
+        for o in self.outcomes:
+            if o.error is not None:
+                warnings.append(
+                    f"ask-check: the {o.reader.value} could not check this"
+                    f" {self.kind.value} and let it through: {o.error}"
+                )
+            if o.warning is not None:
+                warnings.append(f"ask-check: the {o.reader.value} {o.warning}")
+        return tuple(warnings)
 
     def render_findings(self) -> str:
         """The text handed back to the agent for its rewrite."""

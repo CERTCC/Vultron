@@ -154,14 +154,16 @@ Run this check on every question before it reaches the user:
 If any answer is no, rewrite the question first.
 
 A machine check backs this one up (#6836). Two fresh model calls read the
-question before the maintainer does. A cold reader sees only the text and
+question before the maintainer answers it. A cold reader sees only the text and
 sends it back if it does not say what is decided, why it matters and why it
 cannot be decided one level higher, or if it uses jargon or a bare ID. Rule
 text quoted with no concrete example beside it counts as jargon. A premise
 checker with read access to the repository sends it back if a claim it rests
-on is false or only half true, and cites what it found. The `Stop` hook runs
-both on a reply that ends with a question, and a `PreToolUse` hook runs them
-on every `AskUserQuestion` call (`.claude/settings.json`). To check any other
+on is false or only half true, and cites what it found. A `PreToolUse` hook runs
+both on every `AskUserQuestion` call, before the dialog opens. The `Stop` hook
+runs them on a reply that ends with a question; that reply is already on
+screen, so a failure makes the agent post a rewrite before its turn ends
+(`.claude/settings.json`). To check any other
 text, such as a queue item or a group brief, run
 `uv run ask-check check --kind item|brief FILE`. A check that cannot run lets
 the text through with a warning. The hook is a backstop, not a replacement:

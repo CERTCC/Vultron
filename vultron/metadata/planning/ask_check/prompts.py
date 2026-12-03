@@ -86,7 +86,7 @@ claim, search the repository and classify it:
 
 Cite the evidence as file:line with a short quote for every claim you
 classify "true", "false" or "half-true", and say in "explanation" what the
-evidence shows.
+evidence shows. For an "unverifiable" claim, "evidence" may be empty.
 """
 
 
@@ -162,7 +162,7 @@ PREMISE_CHECKER_SCHEMA: Mapping[str, object] = {
             "items": {
                 "type": "object",
                 "additionalProperties": False,
-                "required": ["claim", "status", "explanation"],
+                "required": ["claim", "status", "evidence", "explanation"],
                 "properties": {
                     "claim": {"type": "string"},
                     "status": {

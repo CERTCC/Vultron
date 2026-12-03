@@ -18,13 +18,15 @@
     ask-check hook stop                                   # Stop hook
     ask-check hook ask-user-question                      # PreToolUse hook
 
-The check form prints the findings and exits 1 when either reader sends the
-text back, 0 when it passes or a reader could not run (the warning goes to
-stderr), and 2 on a usage error such as empty text. The hook forms read the
+The check form prints the findings and exits 1 only when a reader sends the
+text back; it exits 0 when the text passes or the check could not run (the
+warning goes to stderr), and 2 when there is no text to check (an unreadable
+file, or blank text). The hook forms read the
 hook payload on stdin, print the JSON Claude Code reads back, and always exit
 0: a hook that fails lets the text through with a warning. With
 ``VULTRON_ASK_CHECK_SKIP`` set, the hooks do nothing (the check's own model
-calls set it, so a check never checks itself).
+calls set it, so a check never checks itself). The ``Stop`` hook's block
+counts live under :func:`~vultron.metadata.text_cache.cache_root`.
 """
 
 from __future__ import annotations
@@ -33,13 +35,15 @@ import argparse
 import json
 import os
 import sys
-import tempfile
 from collections.abc import Sequence
 from functools import partial
 from pathlib import Path
 
 from vultron.metadata.base import repo_root
-from vultron.metadata.planning.ask_check.checker import check_text
+from vultron.metadata.planning.ask_check.checker import (
+    EmptyTextError,
+    check_text,
+)
 from vultron.metadata.planning.ask_check.hooks import (
     Checker,
     HookOutput,
@@ -54,9 +58,11 @@ from vultron.metadata.planning.ask_check.model_call import (
     ModelCall,
 )
 from vultron.metadata.planning.ask_check.models import CheckReport, ItemKind
+from vultron.metadata.text_cache import cache_root
 
-#: Where the ``Stop`` hook keeps its per-session block counts.
-STATE_DIR = Path(tempfile.gettempdir()) / "vultron-ask-check"
+#: Where the ``Stop`` hook keeps its per-session block counts: the project's
+#: per-user cache, not the shared temporary directory another user could seed.
+STATE_DIR = cache_root() / "ask-check"
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -132,16 +138,29 @@ def main(
         if output:
             print(json.dumps(output))
         return 0
-    text = (
-        Path(args.file).read_text(encoding="utf-8")
-        if args.file
-        else sys.stdin.read()
-    )
+    try:
+        text = (
+            Path(args.file).read_text(encoding="utf-8")
+            if args.file
+            else sys.stdin.read()
+        )
+    except (OSError, UnicodeDecodeError) as exc:
+        print(f"ask-check: cannot read the text: {exc}", file=sys.stderr)
+        return 2
     try:
         report = check(text, args.kind)
-    except ValueError as exc:
+    except EmptyTextError as exc:
         print(exc, file=sys.stderr)
         return 2
+    # Exit 1 must mean "sent back" and nothing else, so a caller such as the
+    # review queue never reads a crash as a verdict: any other failure lets
+    # the text through with a warning (#6836 AC-3).
+    except Exception as exc:  # noqa: BLE001
+        print(
+            f"ask-check: the check failed and let the text through: {exc!r}",
+            file=sys.stderr,
+        )
+        return 0
     for warning in report.warnings:
         print(warning, file=sys.stderr)
     if report.blocked:

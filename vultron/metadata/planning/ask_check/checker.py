@@ -22,9 +22,9 @@ from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-from typing import Literal
+from typing import Literal, Self
 
-from pydantic import BaseModel, ConfigDict, ValidationError
+from pydantic import BaseModel, ConfigDict, ValidationError, model_validator
 
 from vultron.metadata.planning.ask_check.model_call import (
     DEFAULT_TIMEOUT_SECONDS,
@@ -50,6 +50,16 @@ from vultron.metadata.planning.ask_check.prompts import (
     cold_reader_schema,
     premise_checker_prompt,
 )
+from vultron.primitives import NonEmptyString
+
+_BLOCKING_STATUS: dict[str, FindingReason] = {
+    "false": FindingReason.FALSE_PREMISE,
+    "half-true": FindingReason.HALF_TRUE_PREMISE,
+}
+
+
+class EmptyTextError(ValueError):
+    """The text to check is blank."""
 
 
 class _ColdFinding(BaseModel):
@@ -57,7 +67,7 @@ class _ColdFinding(BaseModel):
 
     reason: FindingReason
     excerpt: str
-    explanation: str
+    explanation: NonEmptyString
 
 
 class _ColdAnswer(BaseModel):
@@ -71,20 +81,21 @@ class _Claim(BaseModel):
 
     claim: str
     status: Literal["true", "false", "half-true", "unverifiable"]
-    evidence: str | None = None
-    explanation: str
+    evidence: str
+    explanation: NonEmptyString
+
+    @model_validator(mode="after")
+    def _blocking_claim_cites_evidence(self) -> Self:
+        # AC-2: a claim that blocks the item must say what the repository shows.
+        if self.status in _BLOCKING_STATUS and not self.evidence.strip():
+            raise ValueError(f"a {self.status} claim must cite its evidence")
+        return self
 
 
 class _PremiseAnswer(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     claims: list[_Claim]
-
-
-_BLOCKING_STATUS: dict[str, FindingReason] = {
-    "false": FindingReason.FALSE_PREMISE,
-    "half-true": FindingReason.HALF_TRUE_PREMISE,
-}
 
 
 def run_cold_reader(
@@ -110,19 +121,21 @@ def run_cold_reader(
     stray = sorted(
         {f.reason.value for f in parsed.findings if f.reason not in allowed}
     )
-    if stray:
-        return ReaderOutcome(
-            reader=ReaderName.COLD_READER,
-            error=f"answered with reasons not checked for a {kind.value}: {stray}",
-            models=answer.models,
-        )
     return ReaderOutcome(
         reader=ReaderName.COLD_READER,
         findings=tuple(
             Finding(
-                reason=f.reason, excerpt=f.excerpt, explanation=f.explanation
+                reason=f.reason,
+                excerpt=f.excerpt.strip() or None,
+                explanation=f.explanation,
             )
             for f in parsed.findings
+            if f.reason in allowed
+        ),
+        warning=(
+            f"set aside findings with reasons not checked for a {kind.value}: {stray}"
+            if stray
+            else None
         ),
         models=answer.models,
     )
@@ -155,9 +168,9 @@ def run_premise_checker(
         findings=tuple(
             Finding(
                 reason=_BLOCKING_STATUS[claim.status],
-                excerpt=claim.claim,
+                excerpt=claim.claim.strip() or None,
                 explanation=claim.explanation,
-                evidence=claim.evidence or "none cited",
+                evidence=claim.evidence.strip(),
             )
             for claim in parsed.claims
             if claim.status in _BLOCKING_STATUS
@@ -176,11 +189,11 @@ def check_text(
 ) -> CheckReport:
     """Run the cold reader and the premise checker on ``text`` at the same time.
 
-    Raises :class:`ValueError` on blank text: there is nothing for the
+    Raises :class:`EmptyTextError` on blank text: there is nothing for the
     maintainer to read, so nothing to let through either.
     """
     if not text.strip():
-        raise ValueError("ask-check: the text to check is empty")
+        raise EmptyTextError("ask-check: the text to check is empty")
     with ThreadPoolExecutor(max_workers=2) as pool:
         cold = pool.submit(
             run_cold_reader, text, kind, model_call, timeout=timeout

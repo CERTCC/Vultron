@@ -4,12 +4,20 @@ from __future__ import annotations
 
 import io
 import json
+from functools import partial
 from pathlib import Path
 
 import pytest
 
 from test.metadata.ask_check._fakes import TIMEOUT, FakeModelCall, cold_finding
 from vultron.metadata.base import repo_root
+from vultron.metadata.planning.ask_check import (
+    CheckReport,
+    ItemKind,
+    ModelAnswer,
+    ModelRequest,
+    check_text,
+)
 from vultron.metadata.planning.ask_check.cli import main, run_hook
 from vultron.metadata.planning.ask_check.model_call import SKIP_ENV
 
@@ -112,3 +120,90 @@ def test_settings_wire_both_hooks() -> None:
     assert ask["hooks"][0]["command"].endswith(
         "ask_check hook ask-user-question"
     )
+
+
+def test_check_unreadable_file_is_a_usage_error(
+    capsys: pytest.CaptureFixture[str], tmp_path: Path
+) -> None:
+    code, _, err = _run(
+        capsys, FakeModelCall(), ["check", str(tmp_path / "gone")]
+    )
+    assert code == 2
+    assert "cannot read" in err
+
+
+class _Crashing:
+    def __call__(self, request: ModelRequest) -> ModelAnswer:
+        raise RuntimeError("boom")
+
+
+def test_check_unexpected_failure_lets_text_through(
+    capsys: pytest.CaptureFixture[str], item: Path
+) -> None:
+    code = main(
+        ["check", str(item)], model_call=_Crashing(), root=Path("/repo")
+    )  # type: ignore[arg-type]
+    out, err = capsys.readouterr()
+    assert code == 0
+    assert out == ""
+    assert "let the text through" in err and "boom" in err
+
+
+def _stop_payload(session_id: str = "s") -> str:
+    return json.dumps(
+        {"last_assistant_message": "Send it?", "session_id": session_id}
+    )
+
+
+def test_hook_corrupt_counter_lets_text_through(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.delenv(SKIP_ENV, raising=False)
+    (tmp_path / "s.stop-blocks").write_text("not a number")
+    payload = json.dumps(
+        {
+            "last_assistant_message": "Send it?",
+            "session_id": "s",
+            "stop_hook_active": True,
+        }
+    )
+    check = partial(_fake_check, blocked=True)
+    out = run_hook("stop", payload, check, tmp_path)
+    assert out is not None and "decision" not in out
+    assert "let the text through" in str(out["systemMessage"])
+
+
+def test_hook_counter_write_failure_lets_text_through(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.delenv(SKIP_ENV, raising=False)
+    state = tmp_path / "state"
+    state.write_text("a file, not a directory")
+    out = run_hook(
+        "stop", _stop_payload(), partial(_fake_check, blocked=True), state
+    )
+    assert out is not None and "decision" not in out
+    assert "let the text through" in str(out["systemMessage"])
+
+
+def test_hook_bad_session_id_lets_text_through(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.delenv(SKIP_ENV, raising=False)
+    out = run_hook(
+        "stop",
+        _stop_payload("../../x"),
+        partial(_fake_check, blocked=True),
+        tmp_path,
+    )
+    assert out is not None and "let the text through" in str(
+        out["systemMessage"]
+    )
+    assert list(tmp_path.iterdir()) == []
+
+
+def _fake_check(text: str, kind: ItemKind, *, blocked: bool) -> CheckReport:
+    fake = FakeModelCall(
+        cold=cold_finding("jargon") if blocked else {"findings": []}
+    )
+    return check_text(text, kind, model_call=fake, repo_root=Path("/repo"))
