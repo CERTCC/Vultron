@@ -114,8 +114,9 @@ class CheckProductStatusAdmissibleNode(
     applies every check of
     :func:`~vultron.core.services.case_product_statuses.product_status_refusals`:
     the sender's standing, its authorship, the case, the target holding
-    VENDOR, the product held on that record and the vulnerability item held
-    by the case.  None judges whether the status is true.
+    VENDOR, the product held on that record, no other status held there
+    under the same id, and the vulnerability item held by the case.  None
+    judges whether the status is true.
 
     Returns:
         SUCCESS when every check passes.

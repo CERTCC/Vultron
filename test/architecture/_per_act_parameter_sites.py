@@ -29,7 +29,12 @@ predate the rule too, so each is tagged to its family's Task (#6699 added
 the termination, requesting-actor, refusal-reason, answered-activity,
 deadline, recipient, ledger-position, fault-time, expected-sequence and
 payload names; #6792 added the names of a role the act carries, such as
-``offered_roles`` and ``carried_role``).
+``offered_roles`` and ``carried_role``).  The other is a new received-tree
+factory written before #6582 lands: ``create_receive_activity_tree`` still
+takes the case and the sender context at build time, so such a factory
+takes ``case_id`` and ``sender_id`` and tags both to #6586, which removes
+them (#6236's content offers, #6781's product statuses).  Its nodes still
+read their keys.
 """
 
 from collections.abc import Mapping
@@ -927,12 +932,10 @@ KNOWN_PER_ACT_PARAMETERS: Mapping[str, int] = MappingProxyType(
         "vultron/core/behaviors/case/case_proposal_received_tree/factory.py::create_case_proposal_received_tree::proposer_case_roles": 6586,
         "vultron/core/behaviors/case/case_proposal_received_tree/factory.py::create_case_proposal_received_tree::proposer_uri": 6586,
         "vultron/core/behaviors/case/case_proposal_received_tree/factory.py::create_case_proposal_received_tree::report_id": 6586,
-        # Stopgap added by #6236 with the user's leave: the content-offer
-        # factory's nodes read their keys, but the receive stages still need
-        # the case and the sender at build time until #6582 lands; #6586
-        # then removes both.
-        # As the content-offer factory: the nodes read their keys; the receive
-        # stages still need the case and the sender at build time (#6582).
+        # Stopgaps added by #6236 (content offers) and #6781 (product
+        # statuses): each factory's nodes read their keys, but the receive
+        # stages still need the case and the sender at build time until
+        # #6582 lands; #6586 then removes both.
         "vultron/core/behaviors/case/add_product_status_tree.py::create_add_product_status_received_tree::case_id": 6586,
         "vultron/core/behaviors/case/add_product_status_tree.py::create_add_product_status_received_tree::sender_id": 6586,
         "vultron/core/behaviors/case/content_offer_tree.py::create_case_content_offer_received_tree::case_id": 6586,
