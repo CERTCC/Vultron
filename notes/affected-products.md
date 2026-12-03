@@ -42,17 +42,14 @@ relevant_packages:
 A vendor's participant record holds its products, and every participant's
 statements about them, as authored product statuses (ADR-0220). The product and
 its offers are built (CM-36, `vultron/core/models/product.py`), and so are product
-statuses (CM-37, `vultron/core/models/product_status.py`); the rest is not.
+statuses (CM-37, `vultron/core/models/product_status.py`), and so is the CSAF
+projection of them (CSAF-06-014 to CSAF-06-018); the rest is not.
 
 ## Order
 
 - **Product first, statuses second, the rest after.** A status names a product
-  and a vulnerability item, so it needs both to exist. The report backfill, the
-  fix-readiness check and the projection each read statuses, and they can be built
-  in parallel once statuses land.
-- **The projection waits for the CSAF Base renderer** (#6705). It adds the product
-  tree and product status to a renderer that exists, and the category choice is
-  made only where a preview meets a category's requirements.
+  and a vulnerability item, so it needs both to exist. The report backfill and the
+  fix-readiness check each read statuses, and they can be built in parallel.
 
 ## The Product
 
@@ -199,9 +196,10 @@ from it:
   on the vendors' records; a reporter's claim reaches a record only as a status the
   reporter authored (#6783).
 - **The models admit what CSAF's mandatory tests refuse.** A product's path may
-  stack branch categories and a status may hold two VEX flags or contradicting
-  remediations; `vultron/wire/csaf/conformance.py` holds those tests, and the
-  renderer leaves such a product out and makes such a statement a note. Moving a
+  stack branch categories or name a range badly, its helper may repeat a hash
+  algorithm, and a status may hold two VEX flags or contradicting remediations;
+  `vultron/wire/csaf/conformance.py` holds those tests, and the renderer leaves
+  such a product or helper field out and makes such a statement a note. Moving a
   test into the model is a CM-36 or CM-37 change.
 - **The category is chosen over the rendered content.** `csaf_category` asks
   `vultron/wire/csaf/profiles.py` which profile the content meets, and the renderer

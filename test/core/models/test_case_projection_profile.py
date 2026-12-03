@@ -596,3 +596,21 @@ def test_shown_statements_leaves_a_record_held_by_id_as_it_is() -> None:
     shown = PUBLIC_PROFILE.shown_statements(case, COORDINATOR)
 
     assert shown.case_participants[-1] == "https://example.org/p/1"
+
+
+@pytest.mark.spec("CSAF-06-014")
+def test_a_vendor_record_naming_no_actor_shows_only_the_projectors_statuses() -> (
+    None
+):
+    case = _product_case()
+    (record,) = [
+        r for r in case.case_participants if getattr(r, "products", None)
+    ]
+    record.attributed_to = None
+
+    shown = PUBLIC_PROFILE.shown_statements(case, COORDINATOR)
+
+    (vendor,) = [
+        r for r in shown.case_participants if getattr(r, "products", None)
+    ]
+    assert [s.attributed_to for s in vendor.product_statuses] == [COORDINATOR]

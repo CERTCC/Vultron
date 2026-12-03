@@ -1276,12 +1276,15 @@ groups:
       `::test_a_combination_of_a_combination_waits_for_its_part` the product
       paths, and `::test_a_product_identification_helper_renders_on_its_full_product_name`
       a product's helpers. `::test_a_path_that_fails_a_branch_test_leaves_its_product_out`
-      checks that a path failing mandatory test 6.1.57, 6.1.58 or 6.1.34 leaves
-      its product out, `::test_a_withheld_combination_is_left_out` and
+      checks that a path failing mandatory test 6.1.57, 6.1.58, 6.1.34, 6.1.31,
+      6.1.50 or 6.1.59 leaves its product out,
+      `::test_a_helper_field_a_mandatory_test_refuses_is_left_out` that a helper
+      field failing one is left out, `::test_a_withheld_combination_is_left_out` and
       `::test_a_wholly_withheld_path_leaves_its_product_out` the same of a
       withheld path, and `::test_a_combined_product_two_records_hold_is_defined_once`
       that no product id is defined twice;
-      `test/wire/csaf/test_conformance.py` checks each branch test.
+      `test/wire/csaf/test_conformance.py` checks each branch, name and helper
+      test.
   - id: CSAF-06-016
     priority: MUST
     kind: project

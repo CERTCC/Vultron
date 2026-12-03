@@ -10,12 +10,18 @@
 #  ("Third Party Software"). See LICENSE.md for more details.
 #  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
-"""The CSAF mandatory tests a projection's paths and statements pass."""
+"""The CSAF mandatory tests a projection's paths, names, helpers and
+statements pass."""
+
+from typing import Any
 
 import pytest
 
 from vultron.wire.csaf.conformance import (
     MAX_BRANCH_DEPTH,
+    VERS_ALL,
+    branch_name_faults,
+    helper_faults,
     path_faults,
     statement_faults,
 )
@@ -86,3 +92,126 @@ def test_an_allowed_or_discouraged_statement_has_no_fault(
     lists: list[str], remediations: list[str], flags: list[str]
 ) -> None:
     assert statement_faults(lists, remediations, flags) == []
+
+
+@pytest.mark.parametrize(
+    ("category", "name", "test_id"),
+    [
+        ("product_version", "prior to 4.2", "6.1.31"),
+        ("product_version", "<=4.2", "6.1.31"),
+        ("product_version", "All Versions", "6.1.31"),
+        ("product_version_range", "all versions < 4.2.0", "6.1.50"),
+        ("product_version_range", "vers:npm/*", "6.1.50"),
+        ("product_version_range", "*", "6.1.50"),
+        ("product_version_range", "vers:intdot/4.2.0", "6.1.59"),
+        ("product_version_range", "vers:intdot/=4.2.0", "6.1.59"),
+        ("product_version_range", "4.2.0", "6.1.59"),
+    ],
+)
+def test_a_branch_name_failing_a_test_names_it(
+    category: str, name: str, test_id: str
+) -> None:
+    assert any(
+        test_id in fault for fault in branch_name_faults(category, name)
+    )
+
+
+@pytest.mark.parametrize(
+    ("category", "name"),
+    [
+        ("product_version", "4.2"),
+        ("product_version", "Widget Allround 2"),
+        ("product_version_range", VERS_ALL),
+        ("product_version_range", "vers:gem/>=2.2.0|!=2.2.1|<2.3.0"),
+        ("product_version_range", "vers:pypi/0.0.0|0.0.1|1.0"),
+        ("product_version_range", "<4.2"),
+        ("product_version_range", ">10.9a|!=10.9c|<=10.9k"),
+        ("product_name", "prior to everything"),
+    ],
+)
+def test_a_conformant_branch_name_has_no_fault(
+    category: str, name: str
+) -> None:
+    assert branch_name_faults(category, name) == []
+
+
+_SHA256 = "0" * 64
+
+
+@pytest.mark.parametrize(
+    ("helper", "field", "test_id"),
+    [
+        (
+            {
+                "hashes": [
+                    {
+                        "file_hashes": [
+                            {"algorithm": "sha256", "value": _SHA256},
+                            {"algorithm": "sha256", "value": "1" * 64},
+                        ],
+                        "filename": "a.so",
+                    }
+                ]
+            },
+            "hashes",
+            "6.1.25",
+        ),
+        (
+            {
+                "purls": [
+                    "pkg:maven/com.example/logging@1.3.4",
+                    "pkg:maven/com.example/audit@1.3.4",
+                ]
+            },
+            "purls",
+            "6.1.42",
+        ),
+        ({"model_numbers": ["P*A*"]}, "model_numbers", "6.1.43"),
+        ({"serial_numbers": ["P*A*"]}, "serial_numbers", "6.1.44"),
+        ({"skus": ["NL*12*"]}, "skus", "6.1.61"),
+        (
+            {
+                "hashes": [
+                    {
+                        "file_hashes": [
+                            {"algorithm": "sha256", "value": _SHA256 + "d0"}
+                        ],
+                        "filename": "a.so",
+                    }
+                ]
+            },
+            "hashes",
+            "6.1.63",
+        ),
+    ],
+)
+def test_a_helper_field_failing_a_test_names_it(
+    helper: dict[str, Any], field: str, test_id: str
+) -> None:
+    faults = helper_faults(helper)
+
+    assert list(faults) == [field]
+    assert any(test_id in fault for fault in faults[field])
+
+
+def test_a_conformant_helper_has_no_fault() -> None:
+    helper: dict[str, Any] = {
+        "purls": [
+            "pkg:maven/com.example/logging@1.3.4?type=jar",
+            "pkg:maven/com.example/logging@1.3.4?classifier=sources",
+        ],
+        "model_numbers": ["P\\*A*"],
+        "skus": ["NL*"],
+        "hashes": [
+            {
+                "file_hashes": [
+                    {"algorithm": "sha256", "value": _SHA256},
+                    {"algorithm": "shake256", "value": "2" * 40},
+                    {"algorithm": "x-local", "value": "3" * 33},
+                ],
+                "filename": "a.so",
+            }
+        ],
+    }
+
+    assert helper_faults(helper) == {}

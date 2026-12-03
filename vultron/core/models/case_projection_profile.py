@@ -29,8 +29,9 @@ operation for every case field, plus what it does with the case ledger, which
 is not a case field.  Each call site uses one fixed profile:
 
 - :data:`PUBLIC_PROFILE`, at the draft step of the publication pipeline:
-  the facts of a public advisory, with no participant, no ledger and no
-  embargo register; its current case status shows only its PXA state.
+  the facts of a public advisory, with no ledger and no embargo register;
+  it names no participant but the vendors whose records hold products, and
+  its current case status shows only its PXA state.
 - :data:`JOINED_PROFILE`, at the operator's request for a document to give a
   party outside Vultron: what a joined participant sees, without the case
   bookkeeping.

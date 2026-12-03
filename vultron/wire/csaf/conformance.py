@@ -19,23 +19,37 @@ pass that the schema does not check.
 A product and a product status hold CSAF's own record format (ADR-0220),
 and their models refuse only some of what a CSAF document may not hold:
 a contradicting product status (6.1.6, CM-37-005) and a ``vendor`` step in
-a product's path (CM-36-003).  A projection renders a product or statement
-only when it also passes the tests below, each named by its number in the
-pinned draft, so the document it renders is conformant, not only
-schema-valid.
+a product's path (CM-36-003).  A projection renders a product, statement
+or helper field only when it also passes the tests below, each named by its
+number in the pinned draft.  Two tests are checked only in part: 6.1.13
+(a PURL valid by ECMA-427) is left to the schema's pattern, and 6.1.50 checks
+the VERS and vls syntax but not that a VERS string is normalised, since
+both need a parser of each package type's versions.
 
 - A **branch path** (the ``vendor`` branch and the product's own steps):
   no category twice but ``product_family`` (6.1.57), not both
   ``product_version`` and ``product_version_range`` (6.1.58), and at most
   30 levels of ``branches`` (6.1.34).
+- A **branch name**: a ``product_version`` names no range (6.1.31, by the
+  draft's "deemed sufficient" operators and keywords), and a
+  ``product_version_range`` is a VERS or vls string by its syntax (6.1.50)
+  that names more than one version (6.1.59).
+- A **product identification helper**: no hash algorithm twice in one item
+  of file hashes (6.1.25), PURLs that differ only in their qualifiers
+  (6.1.42), at most one unescaped ``*`` in a model number, serial number or
+  SKU (6.1.43, 6.1.44, 6.1.61), and a hash value as long as its fixed-length
+  algorithm gives (6.1.63).
 - A **statement** of one product for one vulnerability: at most one flag
   with a VEX justification code (6.1.33), no two contradicting remediation
   categories (6.1.35), and no remediation category its status lists
   prohibit (6.1.36).
 """
 
-from collections.abc import Iterable, Sequence
+import re
+from collections.abc import Iterable, Mapping, Sequence
 from itertools import combinations
+
+from pydantic import JsonValue
 
 from vultron.core.models.csaf import Label1
 from vultron.core.models.product_status import CONTRADICTING_STATUS_GROUPS
@@ -116,6 +130,163 @@ def path_faults(categories: Sequence[str]) -> list[str]:
     return faults
 
 
+#: The operators a ``product_version`` name may not contain (6.1.31).
+VERSION_RANGE_OPERATORS = ("<", ">")
+#: The words a ``product_version`` name may not contain (6.1.31).
+VERSION_RANGE_KEYWORDS = frozenset(
+    {"after", "all", "before", "earlier", "later", "prior", "versions"}
+)
+#: The VERS string that conveys "all versions" (6.1.50).
+VERS_ALL = "vers:all/*"
+_VERS = re.compile(r"vers:(?P<type>[a-z0-9.+-]+)/(?P<constraints>[^\s]+)")
+_CONSTRAINT = re.compile(
+    r"(?P<comparator><=|>=|!=|<|>|=)?(?P<version>[^\s|<>=!*]+)"
+)
+
+#: The value length, in hexadecimal digits, of each fixed-length hash
+#: algorithm the pinned draft lists (6.1.63).  ``shake128`` and
+#: ``shake256`` are of variable length and are not checked, nor is an
+#: algorithm the draft does not list.
+HASH_VALUE_LENGTHS: dict[str, int] = {
+    "blake2b512": 128,
+    "blake2s256": 64,
+    "md4": 32,
+    "md5": 32,
+    "md5-sha1": 72,
+    "mdc2": 32,
+    "ripemd": 40,
+    "ripemd160": 40,
+    "rmd160": 40,
+    "sha1": 40,
+    "sha224": 56,
+    "sha256": 64,
+    "sha3-224": 56,
+    "sha3-256": 64,
+    "sha3-384": 96,
+    "sha3-512": 128,
+    "sha384": 96,
+    "sha512": 128,
+    "sha512-224": 56,
+    "sha512-256": 64,
+    "sm3": 64,
+    "ssl3-md5": 32,
+    "ssl3-sha1": 40,
+    "whirlpool": 128,
+}
+
+#: The helper fields that may hold at most one unescaped ``*``, with the
+#: test of each.
+STARRED_HELPER_FIELDS = {
+    "model_numbers": "6.1.43",
+    "serial_numbers": "6.1.44",
+    "skus": "6.1.61",
+}
+
+
+def _version_range_faults(name: str) -> list[str]:
+    """Each test the ``product_version_range`` *name* fails."""
+    if name == VERS_ALL:
+        return []
+    vers = _VERS.fullmatch(name)
+    constraints = (vers.group("constraints") if vers else name).split("|")
+    parsed = [_CONSTRAINT.fullmatch(c) for c in constraints]
+    if not all(parsed):
+        return [f"{name!r} is no VERS or vls string (6.1.50)"]
+    if (
+        len(parsed) == 1
+        and parsed[0]
+        and parsed[0].group("comparator")
+        in (
+            None,
+            "=",
+        )
+    ):
+        return [f"{name!r} names a single version (6.1.59)"]
+    return []
+
+
+def branch_name_faults(category: str, name: str) -> list[str]:
+    """Each test a branch of *category* named *name* fails."""
+    if category == "product_version":
+        lowered = name.lower()
+        if any(op in lowered for op in VERSION_RANGE_OPERATORS) or (
+            VERSION_RANGE_KEYWORDS & set(lowered.split())
+        ):
+            return [f"product_version {name!r} names a range (6.1.31)"]
+    if category == "product_version_range":
+        return _version_range_faults(name)
+    return []
+
+
+def _unescaped_stars(value: str) -> int:
+    stars, escaped = 0, False
+    for char in value:
+        if escaped:
+            escaped = False
+        elif char == "\\":
+            escaped = True
+        elif char == "*":
+            stars += 1
+    return stars
+
+
+def _purl_without_qualifiers(purl: str) -> str:
+    base, _, subpath = purl.partition("#")
+    return f"{base.partition('?')[0]}#{subpath}"
+
+
+def _hash_item_faults(item: JsonValue) -> list[str]:
+    if not isinstance(item, dict) or not isinstance(
+        file_hashes := item.get("file_hashes"), list
+    ):
+        return []
+    faults: list[str] = []
+    algorithms = [
+        h.get("algorithm") for h in file_hashes if isinstance(h, dict)
+    ]
+    if repeated := sorted(
+        {str(a) for a in algorithms if algorithms.count(a) > 1}
+    ):
+        faults.append(f"hash algorithms {repeated} repeat (6.1.25)")
+    for held in file_hashes:
+        if not isinstance(held, dict):
+            continue
+        expected = HASH_VALUE_LENGTHS.get(str(held.get("algorithm")))
+        value = str(held.get("value", ""))
+        if expected is not None and len(value) != expected:
+            faults.append(
+                f"a {held.get('algorithm')} value of {len(value)} digits,"
+                f" not {expected} (6.1.63)"
+            )
+    return faults
+
+
+def helper_faults(helper: Mapping[str, JsonValue]) -> dict[str, list[str]]:
+    """Each test the CSAF product identification *helper* fails, by the
+    helper field that fails it."""
+    faults: dict[str, list[str]] = {}
+    purls = helper.get("purls")
+    if isinstance(purls, list) and (
+        len({_purl_without_qualifiers(str(p)) for p in purls}) > 1
+    ):
+        faults["purls"] = ["PURLs differ beyond their qualifiers (6.1.42)"]
+    for field_name, test_id in STARRED_HELPER_FIELDS.items():
+        values = helper.get(field_name)
+        if isinstance(values, list) and any(
+            _unescaped_stars(str(v)) > 1 for v in values
+        ):
+            faults[field_name] = [
+                f"a {field_name} entry with several unescaped stars"
+                f" ({test_id})"
+            ]
+    hashes = helper.get("hashes")
+    if isinstance(hashes, list) and (
+        hash_faults := [f for item in hashes for f in _hash_item_faults(item)]
+    ):
+        faults["hashes"] = hash_faults
+    return faults
+
+
 def statement_faults(
     lists: Iterable[str],
     remediation_categories: Iterable[str],
@@ -146,11 +317,18 @@ def statement_faults(
 
 __all__ = [
     "EXCLUSIVE_VERSION_CATEGORIES",
+    "HASH_VALUE_LENGTHS",
     "MAX_BRANCH_DEPTH",
     "PROHIBITED_REMEDIATION_PAIRS",
     "PROHIBITED_STATUS_REMEDIATIONS",
     "REPEATABLE_BRANCH_CATEGORY",
+    "STARRED_HELPER_FIELDS",
+    "VERSION_RANGE_KEYWORDS",
+    "VERSION_RANGE_OPERATORS",
+    "VERS_ALL",
     "VEX_JUSTIFICATIONS",
+    "branch_name_faults",
+    "helper_faults",
     "path_faults",
     "statement_faults",
 ]

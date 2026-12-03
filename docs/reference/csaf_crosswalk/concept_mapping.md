@@ -616,7 +616,7 @@ A CSAF document holds its vulnerabilities in `vulnerabilities[]`, each with iden
 </tr>
 <tr markdown="1">
 <td markdown="span">Advisory draft from the [publication pipeline](../../adr/0030-publish-leaf-draft-review-submit-pipeline.md) (ADR-0030)</td>
-<td markdown="span">A CSAF document with the Security Advisory profile when the projection meets its requirements, else CSAF Base. A projection does not use the Vulnerability Exploitability eXchange (VEX) profile. See the [overview](overview.md#a-case-can-produce-a-csaf-document).</td>
+<td markdown="span">A CSAF document with the Security Advisory or Vulnerability Report profile when the projection meets its requirements, else CSAF Base. A projection does not use the Vulnerability Exploitability eXchange (VEX) profile. See the [overview](overview.md#a-case-can-produce-a-csaf-document).</td>
 <td markdown="span">One to one</td>
 <td markdown="span">Derived</td>
 <td markdown="span">None</td>

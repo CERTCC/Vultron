@@ -30,8 +30,12 @@ reads the vendor records the preview shows and gives a projection its
   names it inside this document only (CM-36-003): ``CSAFPID-1``, ``-2``, …
   in the order the preview shows the records and their products.
 - **A product the document cannot define conformantly is left out**: one
-  whose path is withheld, or fails a mandatory test on branch paths
-  (:func:`~vultron.wire.csaf.conformance.path_faults`).
+  whose path is withheld, or fails a mandatory test on branch paths or
+  names (:func:`~vultron.wire.csaf.conformance.path_faults`,
+  :func:`~vultron.wire.csaf.conformance.branch_name_faults`).  A helper
+  field that fails a mandatory test
+  (:func:`~vultron.wire.csaf.conformance.helper_faults`) is left out of
+  its full product name, and the product stays.
 
 This module imports only core models (ARCH-22-001).
 """
@@ -54,7 +58,11 @@ from vultron.wire.csaf._shown import (
     shown_items,
     shown_text,
 )
-from vultron.wire.csaf.conformance import path_faults
+from vultron.wire.csaf.conformance import (
+    branch_name_faults,
+    helper_faults,
+    path_faults,
+)
 
 #: The prefix of every ``product_id`` token a projection assigns.
 PRODUCT_ID_PREFIX = "CSAFPID-"
@@ -130,6 +138,9 @@ def _full_product_name(product: object, token: str) -> dict[str, JsonValue]:
         ProductIdentificationHelper,
     )
     if helper:
+        for faulty in helper_faults(helper):
+            del helper[faulty]  # a field CSAF's tests refuse is left out
+    if helper:
         rendered["product_identification_helper"] = helper
     return rendered
 
@@ -172,7 +183,9 @@ def _path(product: object) -> list[dict[str, JsonValue]] | None:
     leaf = [str(s["category"]) for s in steps] or [
         Category6.product_name.value
     ]
-    if path_faults([Category6.vendor.value, *leaf]):
+    if path_faults([Category6.vendor.value, *leaf]) or any(
+        branch_name_faults(str(s["category"]), str(s["name"])) for s in steps
+    ):
         return None
     return steps
 
@@ -190,23 +203,24 @@ def _is_combined(product: object) -> bool:
     )
 
 
-def _branch_for(
+def _children_of(
     siblings: list[JsonValue], step: Mapping[str, JsonValue]
-) -> dict[str, JsonValue]:
-    """The branch among *siblings* that *step* names and that holds no
-    product, made when there is none.  A made branch always takes a child:
-    the next step or the product."""
+) -> list[JsonValue]:
+    """The ``branches`` of the branch among *siblings* that *step* names
+    and that holds no product, the branch made when there is none.  A made
+    branch always takes a child: the next step or the product."""
     for sibling in siblings:
         if (
             isinstance(sibling, dict)
             and "product" not in sibling
             and sibling.get("category") == step["category"]
             and sibling.get("name") == step["name"]
+            and isinstance(children := sibling.get("branches"), list)
         ):
-            return sibling
-    branch: dict[str, JsonValue] = {**step, "branches": []}
-    siblings.append(branch)
-    return branch
+            return children
+    made: list[JsonValue] = []
+    siblings.append({**step, "branches": made})
+    return made
 
 
 def _place(
@@ -219,9 +233,7 @@ def _place(
     is the product's own branch."""
     siblings = vendor_branches
     for step in path[:-1]:
-        children = _branch_for(siblings, step)["branches"]
-        assert isinstance(children, list)
-        siblings = children
+        siblings = _children_of(siblings, step)
     leaf = (
         dict(path[-1])
         if path

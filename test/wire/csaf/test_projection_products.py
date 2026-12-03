@@ -314,6 +314,44 @@ def test_a_product_identification_helper_renders_on_its_full_product_name() -> (
     }
 
 
+def test_a_helper_field_a_mandatory_test_refuses_is_left_out() -> None:
+    widget = product(
+        W12,
+        "Widget 1.2",
+        ("product_name", "Widget"),
+        product_identification_helper={
+            "cpe": "cpe:2.3:a:example:widget:1.2:*:*:*:*:*:*:*",
+            "model_numbers": ["W*1*"],
+            "purls": [
+                "pkg:maven/com.example/logging@1.2",
+                "pkg:maven/com.example/audit@1.2",
+            ],
+        },
+    )
+    rendered = _render(product_case([widget], []))
+
+    (vendor,) = rendered["product_tree"]["branches"]
+    (branch,) = vendor["branches"]
+    assert branch["product"]["product_identification_helper"] == {
+        "cpe": "cpe:2.3:a:example:widget:1.2:*:*:*:*:*:*:*"
+    }
+
+
+def test_a_helper_every_field_of_which_is_refused_is_left_out() -> None:
+    widget = product(
+        W12,
+        "Widget 1.2",
+        ("product_name", "Widget"),
+        product_identification_helper={"skus": ["W*1*"]},
+    )
+    rendered = _render(product_case([widget], []))
+
+    (vendor,) = rendered["product_tree"]["branches"]
+    (branch,) = vendor["branches"]
+    assert "product_identification_helper" not in branch["product"]
+    assert branch["product"]["name"] == "Widget 1.2"
+
+
 # --- AC-3: one status per product per vulnerability -------------------------
 
 
@@ -696,6 +734,24 @@ def test_the_bumped_profile_name_changes_the_tracking_id(
 # --- what the renderer leaves out ------------------------------------------
 
 
+def _vendor_record(cut: ProjectionCut) -> Any:
+    """The vendor record *cut*'s preview shows, its loose form."""
+    (record,) = [
+        r
+        for r in cut.preview.case_participants or []
+        if getattr(r, "products", None)
+    ]
+    return record
+
+
+def _render_cut(cut: ProjectionCut) -> dict[str, Any]:
+    inputs = _inputs()
+    rendered: dict[str, Any] = render_csaf(
+        cut, inputs, category=csaf_category(cut.preview, inputs)
+    )
+    return rendered
+
+
 def test_a_combination_naming_a_product_the_document_lacks_is_left_out() -> (
     None
 ):
@@ -733,17 +789,9 @@ def test_a_product_whose_path_is_withheld_is_left_out() -> None:
         product_status(VENDOR, GADGET, "known_affected"),
     )
     cut = _cut(case, JOINED_PROFILE)
-    (vendor,) = [
-        record
-        for record in cut.preview.case_participants or []
-        if getattr(record, "products", None)
-    ]
-    widget = vendor.products[0]  # type: ignore[union-attr]
-    widget.branches = [Redacted()]  # type: ignore[union-attr]
+    _vendor_record(cut).products[0].branches = [Redacted()]
 
-    rendered: dict[str, Any] = render_csaf(
-        cut, _inputs(), category=csaf_category(cut.preview, _inputs())
-    )
+    rendered = _render_cut(cut)
 
     assert "Widget 1.2" not in json.dumps(rendered)
     assert _vulnerability(rendered)["product_status"] == {
@@ -762,13 +810,8 @@ def test_a_withheld_remediation_is_left_out() -> None:
         )
     )
     cut = _cut(case, JOINED_PROFILE)
-    (vendor,) = [
-        record
-        for record in cut.preview.case_participants or []
-        if getattr(record, "products", None)
-    ]
-    status = vendor.product_statuses[0]  # type: ignore[union-attr]
-    status.remediations[0].details = Redacted()  # type: ignore[union-attr]
+    status = _vendor_record(cut).product_statuses[0]
+    status.remediations[0].details = Redacted()
 
     rendered: dict[str, Any] = render_csaf(
         cut, _inputs(), category="csaf_base"
@@ -776,24 +819,6 @@ def test_a_withheld_remediation_is_left_out() -> None:
 
     assert "remediations" not in _vulnerability(rendered)
     assert list(_vulnerability(rendered)["product_status"]) == ["fixed"]
-
-
-def _vendor_record(cut: ProjectionCut) -> Any:
-    """The vendor record *cut*'s preview shows, its loose form."""
-    (record,) = [
-        r
-        for r in cut.preview.case_participants or []
-        if getattr(r, "products", None)
-    ]
-    return record
-
-
-def _render_cut(cut: ProjectionCut) -> dict[str, Any]:
-    inputs = _inputs()
-    rendered: dict[str, Any] = render_csaf(
-        cut, inputs, category=csaf_category(cut.preview, inputs)
-    )
-    return rendered
 
 
 def test_a_wholly_withheld_path_leaves_its_product_out() -> None:
@@ -814,8 +839,18 @@ def test_a_wholly_withheld_path_leaves_its_product_out() -> None:
         (("product_name", "Widget"), ("product_name", "Widget Pro")),
         (("product_version", "1.2"), ("product_version_range", "vers:x/<2")),
         tuple(("product_family", f"F{n}") for n in range(30)),
+        (("product_name", "Widget"), ("product_version", "prior to 1.3")),
+        (("product_name", "Widget"), ("product_version_range", "1.x to 2")),
+        (("product_name", "Widget"), ("product_version_range", "vers:x/1.2")),
     ],
-    ids=["6.1.57-stacked", "6.1.58-version-and-range", "6.1.34-depth"],
+    ids=[
+        "6.1.57-stacked",
+        "6.1.58-version-and-range",
+        "6.1.34-depth",
+        "6.1.31-range-as-version",
+        "6.1.50-no-vers-or-vls",
+        "6.1.59-single-version-range",
+    ],
 )
 def test_a_path_that_fails_a_branch_test_leaves_its_product_out(
     path: tuple[tuple[str, str], ...],
