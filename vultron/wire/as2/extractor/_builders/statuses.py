@@ -4,7 +4,8 @@ Each state dimension is coerced from its wire form to its core enum, and a
 received status must carry its ``published`` (CLP-15-010).
 """
 
-from typing import Any
+from enum import Enum
+from typing import Any, TypeVar
 
 from vultron.core.models.case_status import CaseStatus
 from vultron.core.models.dimensions import (
@@ -22,18 +23,45 @@ from vultron.core.models.participant_status import (
 from vultron.core.states.cs import CS_d, CS_pxa, CS_vf
 from vultron.core.states.em import EM
 from vultron.core.states.rm import RM
+from vultron.enums.roles import CVDRole
+from vultron.wire.as2.errors import VultronParseValidationError
 from vultron.wire.as2.extractor._builders.fields import (
     _get_id,
     _get_timestamp,
     _required_published,
 )
 
+_E = TypeVar("_E", bound=Enum)
+
+
+def _state_named(
+    enum_cls: type[_E], raw: str, *, by_value: bool = False
+) -> _E:
+    """The *enum_cls* member a received state string names.
+
+    The string is the sender's data, so a name the enum does not hold is the
+    sender's fault: it raises :class:`VultronParseValidationError`, which the
+    inbox rejects with this reason, not a bare ``KeyError`` or ``ValueError``
+    it would read as the receiver's own crash (BTND-09-004).  With
+    *by_value*, a member's value is accepted as well as its name.
+    """
+    if raw in enum_cls.__members__:
+        return enum_cls[raw]
+    if by_value:
+        try:
+            return enum_cls(raw)
+        except ValueError:
+            pass
+    raise VultronParseValidationError(
+        f"Unknown {enum_cls.__name__} value: {raw!r}"
+    )
+
 
 def _coerce_em(raw: object) -> EM:
     if isinstance(raw, EM):
         return raw
     if isinstance(raw, str):
-        return EM[raw] if raw in EM.__members__ else EM(raw)
+        return _state_named(EM, raw, by_value=True)
     return EM.NONE
 
 
@@ -41,7 +69,7 @@ def _coerce_pxa(raw: object) -> CS_pxa:
     if isinstance(raw, CS_pxa):
         return raw
     if isinstance(raw, str):
-        return CS_pxa[raw]
+        return _state_named(CS_pxa, raw)
     return CS_pxa.pxa
 
 
@@ -49,7 +77,7 @@ def _coerce_rm(raw: object) -> RM:
     if isinstance(raw, RM):
         return raw
     if isinstance(raw, str):
-        return RM[raw]
+        return _state_named(RM, raw)
     return RM.START
 
 
@@ -59,10 +87,7 @@ def _coerce_vf(raw: object) -> CS_vf | None:
     if isinstance(raw, CS_vf):
         return raw
     if isinstance(raw, str):
-        try:
-            return CS_vf[raw]
-        except KeyError:
-            raise ValueError(f"Unknown CS_vf value: {raw!r}") from None
+        return _state_named(CS_vf, raw)
     return None
 
 
@@ -72,11 +97,23 @@ def _coerce_d(raw: object) -> CS_d | None:
     if isinstance(raw, CS_d):
         return raw
     if isinstance(raw, str):
-        try:
-            return CS_d[raw]
-        except KeyError:
-            raise ValueError(f"Unknown CS_d value: {raw!r}") from None
+        return _state_named(CS_d, raw)
     return None
+
+
+def _received_cvd_roles(raw: object) -> list[CVDRole]:
+    """The roles a received status names, refusing a malformed value.
+
+    ``coerce_cvd_roles`` raises ``ValueError`` for an unknown role string and
+    ``TypeError`` for an unsupported shape.  Either is the sender's data, so
+    it is refused as a parse error (BTND-09-004).
+    """
+    try:
+        return coerce_cvd_roles(raw)
+    except (TypeError, ValueError) as exc:
+        raise VultronParseValidationError(
+            f"Unreadable cvd_role value {raw!r}: {exc}"
+        ) from exc
 
 
 def _build_case_status_object(obj: object) -> dict[str, Any]:
@@ -158,7 +195,7 @@ def _build_participant_status_object(obj: object) -> dict[str, Any]:
                     if (_d := _coerce_d(dimension_state(obj, "d"))) is not None
                     else None
                 ),
-                cvd_role=coerce_cvd_roles(
+                cvd_role=_received_cvd_roles(
                     getattr(obj, "cvd_role", getattr(obj, "cvd_roles", None))
                 ),
                 tracking_ids=list(getattr(obj, "tracking_ids", None) or []),

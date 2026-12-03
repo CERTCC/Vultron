@@ -389,6 +389,45 @@ class TestProcessPayloadSenderDataVersusOwnFault:
         assert "reused activity id" in (outcome.failure_reason or "")
 
     @pytest.mark.spec("BTND-09-004")
+    def test_a_peer_s_unknown_state_value_is_rejected_with_a_reason(
+        self, report_activity, monkeypatch, caplog
+    ):
+        """The extractor's refusal of an unknown state is the sender's fault.
+
+        Extraction coerces a received status's state strings; an unknown
+        one is rejected with the reason, and nothing is logged as the
+        receiver's own crash.
+        """
+        from vultron.core.behaviors.inbox.nodes import pipeline
+        from vultron.wire.as2.extractor._builders.statuses import _coerce_vf
+
+        def _extract(activity: Any, **_kwargs: Any) -> Any:
+            return _coerce_vf("NOT_A_VF_STATE")
+
+        monkeypatch.setattr(pipeline, "extract_event", _extract)
+        dispatch = _StubDispatchAdapter()
+
+        with caplog.at_level(logging.WARNING):
+            outcome = process_payload(
+                {},
+                _StubIngressAdapter(activity=report_activity),
+                dispatch,
+                arrived_at=SystemClock().now(),
+            )
+
+        assert outcome.status == "rejected"
+        assert "Unknown CS_vf value: 'NOT_A_VF_STATE'" in (
+            outcome.failure_reason or ""
+        )
+        assert dispatch.dispatched == []
+        assert not [
+            r
+            for r in caplog.records
+            if "BT tick raised exception" in r.message
+        ]
+        assert not [r for r in caplog.records if r.exc_info]
+
+    @pytest.mark.spec("BTND-09-004")
     def test_a_store_fault_rehydrating_leaves_the_node(
         self, report_activity, caplog
     ):
