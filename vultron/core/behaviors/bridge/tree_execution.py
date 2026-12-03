@@ -68,8 +68,8 @@ class _BridgeExecution:
         rather than each handler deciding independently:
 
         - ``False`` — a protocol outcome the tree is entitled to report (a
-          ``VultronRefusalError``: the sender's fault).  Logged at WARNING, no traceback, and
-          the message is bare ``"<prefix>: <Type>: <msg>"``.
+          ``VultronRefusalError``: the sender's fault).  Logged at WARNING,
+          no traceback, and the message is bare ``"<prefix>: <Type>: <msg>"``.
         - ``True`` — our own fault: any other exception that escaped a node,
           a ``VultronError`` that is not a refusal included.  Logged with
           ``logger.exception`` (ERROR + traceback, which requires that this
