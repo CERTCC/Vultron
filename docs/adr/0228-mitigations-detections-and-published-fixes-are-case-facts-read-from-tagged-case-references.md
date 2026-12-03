@@ -43,6 +43,7 @@ How does a case record that a mitigation, a detection or a fix is available to t
 - The desiderata prefer a fix to a mitigation, and any defense before public awareness, a public exploit or observed attacks to none.
 - The case's state does not contradict its own records.
 - A publication ends an embargo only when it discloses the vul, and a teardown on a rumor is to be avoided.
+- Adopting a reported public state waits for the Case Owner's authorization by default (RSH-07-001), and a participant's claims about the case do not contradict each other.
 
 ## Considered Options
 
@@ -54,7 +55,7 @@ How does a case record that a mitigation, a detection or a fix is available to t
 
 ## Decision Outcome
 
-Chosen option: "Case facts read from tagged case references that state whether their resource is public and whether it discloses the vul", because it reuses a record the case already ledgers, keeps the case-state machines as they are, separates "available to the participants" from "published", and ends an embargo only on an explicit disclosure.
+Chosen option: "Case facts read from tagged case references that state whether their resource is public and whether it discloses the vul", because it reuses a record the case already ledgers, keeps the case-state machines as they are, separates "available to the participants" from "published", and ends an embargo only on an explicit disclosure that the Case Owner has authorized.
 
 The decision has five parts.
 
@@ -71,14 +72,16 @@ The decision has five parts.
    Mitigation published and detection published come from the first admitted public reference tagged `mitigation` or `signature`, whether it discloses the vul or not, so either can come before public awareness.
    Fix published is a part of public awareness, the vul and its fix both public: it occurs at the later of the first admitted public reference tagged `patch` and public awareness, so a silent patch becomes fix published when the vul becomes public.
    A published fact also makes its available fact true, at the same entry when none came before.
-   In the record the measures score, a disclosing reference makes the case public at its own entry, even before the ledger records the adoption of part 4, as the record already ends an active embargo at a threat signal ([ADR-0227](0227-a-desideratum-a-before-b-holds-unless-b-comes-first.md) part 3).
-4. **A disclosing defense reference makes the case public.**
-   When the CASE_MANAGER admits a public reference tagged `mitigation`, `signature` or `patch` that discloses the vul while the case is public unaware, it adopts public awareness in the same act, through the path that adopts a received public state.
-   The adopted state names the offerer as the one that made the information public, with the reference as evidence, in the basis that [ADR-0226](0226-how-an-embargo-ends-is-judged-by-what-made-it-end-and-a-public-state-claim-states-its-basis.md) adds to a public-state claim.
-   Every consequence of that path, such as an embargo's end, follows as it does for any public state.
-   A public reference that does not disclose the vul changes no case state.
-   How to read a public reference that states nothing about disclosure is the Case Owner's choice, which it may delegate to the CASE_MANAGER: a Case Owner may treat such references as disclosing.
-   The protocol default treats them as not disclosing, so no embargo ends on an unstated claim.
+   Public awareness itself comes only from the case status the CASE_MANAGER adopts, never from a reference.
+4. **A reference that implies a public state agrees with its sender's own status.**
+   A public reference that discloses the vul implies public awareness, and a public reference tagged `exploit` implies a public exploit.
+   Such a reference is valid only when the offerer's own participant status already asserts that state.
+   The offerer's trigger refuses to send one that its status does not support.
+   The CASE_MANAGER refuses whole an offer whose reference implies a state that the sender's recorded status does not assert: it records nothing and sends the sender a refusal notice that names the missing state.
+   A reference never adopts a state for the case.
+   The case becomes public, or its exploit public, only through a participant's status claim and the Case Owner's authorization of it (RSH-07-001), with the publication as the evidence of the claim's basis ([ADR-0226](0226-how-an-embargo-ends-is-judged-by-what-made-it-end-and-a-public-state-claim-states-its-basis.md)).
+   A public reference that does not disclose the vul implies no state.
+   A Case Owner that judges an unmarked public reference to disclose the vul may claim public awareness itself.
 5. **The desiderata order the new facts beside the original twelve.**
    The original twelve stay as they are.
    New desiderata give a fallback credit to a mitigation where a fix is missing, reward a published detection before attacks, and reward a fix before a mitigation or a detection, by the reading of [ADR-0227](0227-a-desideratum-a-before-b-holds-unless-b-comes-first.md).
@@ -89,7 +92,8 @@ The decision has five parts.
 - Good, because the defensive action rules can name a desideratum, and move advice scores the acts that cause the new facts.
 - Good, because a mitigation held during an embargo counts, while its publication stays a separate fact.
 - Good, because fix published becomes a fact apart from public awareness.
-- Good, because an embargo ends on a published defense only when the publication says it discloses the vul, or the Case Owner chose to read silence that way.
+- Good, because an embargo ends on a published defense only through a public-state claim the Case Owner authorized, never on a reference alone.
+- Good, because a participant cannot offer a disclosing or exploit reference that contradicts its own status, and the sender and the receiver check the same rule.
 - Neutral, because a case whose participants offer no tagged references measures the same as today, with no defensive fact.
 - Bad, because a case reference gains two fields, which changes the stored model and the wire format.
 - Bad, because whether a publication would let an adversary reproduce the vul is a judgment the offerer makes, and two participants can judge the same resource differently.

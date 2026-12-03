@@ -5,16 +5,18 @@ kind: plan
 tracks:
   - "#6905"   # A ≺ B reads ¬(B ≺ A); a group on the left orders its first member
   - "#6906"   # a case reference states whether its resource is public
-  - "#6907"   # a public defense reference makes an unaware case public
+  - "#6907"   # a reference implying a public state agrees with its sender's status
   - "#6908"   # the event history emits the five defensive facts
   - "#6909"   # the defensive desiderata and their optional events
   - "#6910"   # move advice and the defensive action rules
+  - "#6932"   # a public-state claim comes with evidence; unsupported may be declined
   - "#6721"   # epic: desiderata beyond event order
 description: >
   The plan for ADR-0227 and ADR-0228: every desideratum A ≺ B reads as "B does
   not come before A"; a case reference states whether its resource is public;
   mitigation, detection and fix-published facts come from admitted tagged
-  references; a public defense reference makes an unaware case public; and new
+  references; a reference that implies a public state agrees with its sender's
+  own status, and the case becomes public only through an authorized claim; new
   desiderata grade a fix above a mitigation above no defense. Holds each ruling
   with its reason and the order of the work.
 related_specs:
@@ -48,9 +50,7 @@ yet.
   A has not. Reason: the goal fails at the moment B comes first, and an optional
   event such as a mitigation may never occur in the history the desideratum
   prefers (ADR-0227).
-- **A tie in a recorded history is one ledger entry, never a time window.** A
-  disclosing reference makes the case public at its own entry in the record, as
-  the record ends an embargo at a threat signal before the ledger shows the exit.
+- **A tie in a recorded history is one ledger entry, never a time window.**
   Reason: the ledger does not group one act's entries, and closeness in time is
   ADR-0226's allowance goal (ADR-0227).
 - **A group on the left orders its first member.** `(F or M) ≺ P` is met when either
@@ -68,11 +68,20 @@ yet.
 - **Disclosure means an adversary could reproduce the vul in short order.** Knowing
   only that a product has a problem does not, by itself, disclose it. Reason: an
   embargo torn down on a rumor is a cost of its own (ADR-0228).
-- **Only an explicitly disclosing reference adopts P, in the same act.** An
-  unmarked public reference is not disclosing by protocol default; the Case Owner,
-  or the CASE_MANAGER by delegation, may choose to read unmarked ones as
-  disclosing. Reason: the P-implies-teardown cascade runs only on an explicit
-  claim, while a cautious Case Owner can still opt in (ADR-0228).
+- **A reference that implies a public state agrees with its sender's own status.**
+  A disclosing reference implies P and a public `exploit` reference implies X;
+  the sender's trigger refuses one its status does not assert, and the
+  CASE_MANAGER refuses such an offer whole with a refusal notice. Reason: a
+  participant's claims do not contradict each other, and the receiver never
+  guesses which half is true (ADR-0228).
+- **A reference never adopts a case state.** The case becomes public only through
+  a status claim the Case Owner authorizes (RSH-07-001), with the publication as
+  the claim's evidence; a Case Owner that judges an unmarked reference disclosing
+  may claim P itself. Reason: adopting a reported state waits for the Case Owner,
+  and an embargo does not end on a rumor (ADR-0226, ADR-0228).
+- **A public-state claim comes with evidence; an unsupported one may be
+  declined.** Receipt stays liberal, and the Case Owner's authorization judges the
+  evidence (#6932). Reason: the Case Owner can only evaluate what the claim shows.
 - **Mitigation and detection published do not imply P; fix published does.** Fix
   published occurs at the later of the first public patch reference and P. Reason:
   a fix published is the vul and its fix both public, so a silent patch counts
@@ -83,8 +92,8 @@ yet.
 ## Order of the Work
 
 1. #6905 (the reading) and #6906 (the public and disclosure markers) start in parallel.
-2. #6908 (the event history) follows #6906; #6907 (the coupling) follows #6906 and
-   the public-state basis of ADR-0226 (#6895).
+2. #6908 (the event history) and #6907 (the consistency check) follow #6906;
+   #6932 (evidence with a claim) follows the public-state basis of ADR-0226 (#6895).
 3. #6909 (the desiderata) follows #6905 and #6908.
 4. #6910 (move advice and the action rules) follows #6907 and #6909.
 
