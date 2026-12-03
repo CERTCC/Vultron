@@ -49,11 +49,10 @@ yet.
   event such as a mitigation may never occur in the history the desideratum
   prefers (ADR-0227).
 - **A tie in a recorded history is one ledger entry, never a time window.** A
-  published fact makes the case public at its own entry in the record, as the
-  record ends an embargo at a threat signal before the ledger shows the exit.
-  Reason: the ledger does not group one act's entries, and read strictly a
-  published mitigation would sit beside an unaware case, which the chance model
-  forbids; closeness in time is ADR-0226's allowance goal (ADR-0227).
+  disclosing reference makes the case public at its own entry in the record, as
+  the record ends an embargo at a threat signal before the ledger shows the exit.
+  Reason: the ledger does not group one act's entries, and closeness in time is
+  ADR-0226's allowance goal (ADR-0227).
 - **A group on the left orders its first member.** `(F or M) ≺ P` is met when either
   does not follow P. Reason: the conjunction `¬(P ≺ F) ∧ ¬(P ≺ M)` breaks the
   mitigation-only history and punishes a mitigation that follows a fix (ADR-0227).
@@ -61,19 +60,29 @@ yet.
   `(F or M) ≺ P` both count, giving a fix first 2 credits, a mitigation only 1 and
   neither 0. Reason: the user prefers a fix to a mitigation to nothing, and the
   original twelve stay comparable with the original research (ADR-0228).
-- **A case reference states whether its resource is public; a Note's content
-  becomes a fact through a reference to the Note.** Reason: a link alone cannot
-  tell a private workaround from a published one, and one structured source keeps
-  one fact (ADR-0228).
-- **A public defense reference on a public-unaware case adopts P in the same act.**
-  Reason: a published mitigation, detection or patch makes the vul public, and the
-  case's state does not contradict its records (ADR-0228).
+- **A case reference states whether its resource is public and whether it
+  discloses the vul; a Note's content becomes a fact through a reference to the
+  Note.** Reason: a link alone cannot tell a private workaround from a published
+  one, nor a hardening advisory or silent patch from a disclosure, and one
+  structured source keeps one fact (ADR-0228).
+- **Disclosure means an adversary could reproduce the vul in short order.** Knowing
+  only that a product has a problem does not, by itself, disclose it. Reason: an
+  embargo torn down on a rumor is a cost of its own (ADR-0228).
+- **Only an explicitly disclosing reference adopts P, in the same act.** An
+  unmarked public reference is not disclosing by protocol default; the Case Owner,
+  or the CASE_MANAGER by delegation, may choose to read unmarked ones as
+  disclosing. Reason: the P-implies-teardown cascade runs only on an explicit
+  claim, while a cautious Case Owner can still opt in (ADR-0228).
+- **Mitigation and detection published do not imply P; fix published does.** Fix
+  published occurs at the later of the first public patch reference and P. Reason:
+  a fix published is the vul and its fix both public, so a silent patch counts
+  once the vul is public (ADR-0228).
 - **Fix published is a fact, not a state.** Reason: a state changes the core states,
   invariants, oracle and every chance model together; #6911 weighs it later.
 
 ## Order of the Work
 
-1. #6905 (the reading) and #6906 (the public marker) start in parallel.
+1. #6905 (the reading) and #6906 (the public and disclosure markers) start in parallel.
 2. #6908 (the event history) follows #6906; #6907 (the coupling) follows #6906 and
    the public-state basis of ADR-0226 (#6895).
 3. #6909 (the desiderata) follows #6905 and #6908.

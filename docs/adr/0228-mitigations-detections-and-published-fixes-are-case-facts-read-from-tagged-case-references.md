@@ -25,9 +25,13 @@ Information being public is not the same as a participant deliberately publishin
 A mitigation also matters before it is public: a workaround that the participants hold during an embargo protects the participants who deploy it.
 And a public fix is a narrower fact than public awareness: a public fix implies that the vul is public, but a public vul does not imply a public fix.
 
+A publication can also be useful without disclosing the vul.
+A hardening advisory that does not say why, a silent patch, or a detection signature for the attack behavior can be public while no adversary could reproduce the vul from it.
+Ending an embargo on such a publication, or on a rumor, is a cost of its own.
+
 A case can already hold a case reference whose link carries the CVE reference tags, among them `mitigation`, `signature` and `patch`.
 The CASE_MANAGER admits a reference offer as its own ledger entry (CM-34-005).
-But a reference does not say whether the resource it points at is public.
+But a reference does not say whether the resource it points at is public, nor whether it discloses the vul.
 
 How does a case record that a mitigation, a detection or a fix is available to the participants, or published, so that the desiderata can order those facts?
 
@@ -38,35 +42,43 @@ How does a case record that a mitigation, a detection or a fix is available to t
 - A mitigation often exists first as text in a case Note, with no external link.
 - The desiderata prefer a fix to a mitigation, and any defense before public awareness, a public exploit or observed attacks to none.
 - The case's state does not contradict its own records.
+- A publication ends an embargo only when it discloses the vul, and a teardown on a rumor is to be avoided.
 
 ## Considered Options
 
-- Case facts read from tagged case references that state whether their resource is public
+- Case facts read from tagged case references that state whether their resource is public and whether it discloses the vul
+- Every public defense reference discloses the vul
 - New positions in the case-state model
 - A publication activity of its own
 - Facts inferred from when a reference is admitted
 
 ## Decision Outcome
 
-Chosen option: "Case facts read from tagged case references that state whether their resource is public", because it reuses a record the case already ledgers, keeps the case-state machines as they are, and separates "available to the participants" from "published".
+Chosen option: "Case facts read from tagged case references that state whether their resource is public and whether it discloses the vul", because it reuses a record the case already ledgers, keeps the case-state machines as they are, separates "available to the participants" from "published", and ends an embargo only on an explicit disclosure.
 
 The decision has five parts.
 
-1. **A case reference states whether its resource is public.**
-   The participant that offers a reference states it, and the CASE_MANAGER records it as offered.
+1. **A case reference states whether its resource is public, and whether it discloses the vul.**
+   The participant that offers a reference states both, and the CASE_MANAGER records them as offered.
+   A resource discloses the vul when it would let an adversary reproduce the vul in short order; knowing only that a product has a problem does not, by itself, disclose it.
+   A public reference that does not state that it discloses the vul is not disclosing.
    A private copy that is later published is a second reference to the public copy.
 2. **A reference may point at a case Note.**
    A mitigation or detection written as text in a case Note is made a fact by a reference tagged `mitigation` or `signature`, not public, whose link is the Note's id.
    The reference is the one structured claim; the Note holds the content.
 3. **The event history derives five case-level facts.**
    Mitigation available and detection available come from the first admitted reference tagged `mitigation` or `signature`.
-   Mitigation published, detection published and fix published come from the first admitted public reference tagged `mitigation`, `signature` or `patch`.
+   Mitigation published and detection published come from the first admitted public reference tagged `mitigation` or `signature`, whether it discloses the vul or not, so either can come before public awareness.
+   Fix published is a part of public awareness, the vul and its fix both public: it occurs at the later of the first admitted public reference tagged `patch` and public awareness, so a silent patch becomes fix published when the vul becomes public.
    A published fact also makes its available fact true, at the same entry when none came before.
-   In the record the measures score, a published fact also makes the case public at its own entry, even before the ledger records the adoption of part 4, as the record already ends an active embargo at a threat signal ([ADR-0227](0227-a-desideratum-a-before-b-holds-unless-b-comes-first.md) part 3).
-4. **A public defense reference makes the case public.**
-   When the CASE_MANAGER admits a public reference tagged `mitigation`, `signature` or `patch` while the case is public unaware, it adopts public awareness in the same act, through the path that adopts a received public state.
+   In the record the measures score, a disclosing reference makes the case public at its own entry, even before the ledger records the adoption of part 4, as the record already ends an active embargo at a threat signal ([ADR-0227](0227-a-desideratum-a-before-b-holds-unless-b-comes-first.md) part 3).
+4. **A disclosing defense reference makes the case public.**
+   When the CASE_MANAGER admits a public reference tagged `mitigation`, `signature` or `patch` that discloses the vul while the case is public unaware, it adopts public awareness in the same act, through the path that adopts a received public state.
    The adopted state names the offerer as the one that made the information public, with the reference as evidence, in the basis that [ADR-0226](0226-how-an-embargo-ends-is-judged-by-what-made-it-end-and-a-public-state-claim-states-its-basis.md) adds to a public-state claim.
    Every consequence of that path, such as an embargo's end, follows as it does for any public state.
+   A public reference that does not disclose the vul changes no case state.
+   How to read a public reference that states nothing about disclosure is the Case Owner's choice, which it may delegate to the CASE_MANAGER: a Case Owner may treat such references as disclosing.
+   The protocol default treats them as not disclosing, so no embargo ends on an unstated claim.
 5. **The desiderata order the new facts beside the original twelve.**
    The original twelve stay as they are.
    New desiderata give a fallback credit to a mitigation where a fix is missing, reward a published detection before attacks, and reward a fix before a mitigation or a detection, by the reading of [ADR-0227](0227-a-desideratum-a-before-b-holds-unless-b-comes-first.md).
@@ -78,7 +90,9 @@ The decision has five parts.
 - Good, because a mitigation held during an embargo counts, while its publication stays a separate fact.
 - Good, because fix published becomes a fact apart from public awareness.
 - Neutral, because a case whose participants offer no tagged references measures the same as today, with no defensive fact.
-- Bad, because a case reference gains a field, which changes the stored model and the wire format.
+- Good, because an embargo ends on a published defense only when the publication says it discloses the vul, or the Case Owner chose to read silence that way.
+- Bad, because a case reference gains two fields, which changes the stored model and the wire format.
+- Bad, because whether a publication would let an adversary reproduce the vul is a judgment the offerer makes, and two participants can judge the same resource differently.
 - Bad, because a participant can tag a reference wrongly, and the protocol cannot check it; the tag is a claim, recorded as its author made it.
 
 ## Validation
@@ -92,7 +106,14 @@ A demo recording offers a private mitigation during an embargo and a public patc
 
 - Good, because the CASE_MANAGER already admits and ledgers references.
 - Good, because the CVE reference tags already name the kinds of resource.
-- Bad, because the public marker is a new field.
+- Bad, because the public and disclosure markers are new fields.
+
+### Every public defense reference discloses the vul
+
+A public reference tagged `mitigation`, `signature` or `patch` adopts public awareness.
+
+- Good, because the reference needs only the public marker.
+- Bad, because a hardening advisory, a silent patch or a behavior signature would end an embargo without disclosing anything an adversary could use.
 
 ### New positions in the case-state model
 
