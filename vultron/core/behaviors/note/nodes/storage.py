@@ -83,9 +83,9 @@ class NoteIdNotTakenNode(FlaggedRepeatGuardMixin, DataLayerConditionWithPorts):
 
     An ``Add(Note)`` introduces a new note (VAM-01-015, HP-08-006); a change
     to a stored note is an ``Update(Note)``.  So a note already stored under
-    the id refuses the ``Add``, whatever the carried copy says: the inbox's
-    routing rebuild hands this guard the stored note in place of the carried
-    one (IO-03-004), so comparing the two could never see a difference.
+    the id refuses the ``Add``, whatever the carried copy says: the guard
+    reads the stored note by id and keys on that alone (ADR-0224), so a
+    carried copy that differs from it is refused the same way.
 
     A **redelivery** of the ``Add`` the case's ledger already records (the
     same *activity_id*) is not a refusal (HP-01-003): the guard sets

@@ -37,6 +37,8 @@ from test.support.embargo_register import activate, propose, terminate
 from test.support.future_dates import days_from_now
 from test.support.objects import make
 from vultron.config.actor import ActorConfig
+from vultron.core.behaviors import act_keys
+from vultron.core.behaviors.act_key_scope import with_act_keys
 from vultron.core.behaviors.bridge import BTBridge, BTExecutionResult
 from vultron.core.behaviors.case.nodes.path_branch import OnPaths
 from vultron.core.behaviors.case.nodes.received_path import ReceivedPath
@@ -55,6 +57,9 @@ from vultron.core.behaviors.embargo.nodes.relay import (
     RelayEmbargoInviteToEachNode,
     case_manager_admits_proposal_guard,
 )
+from vultron.core.behaviors.embargo.nodes.relay_guards import (
+    ProposedEmbargoIsTheCasesNode,
+)
 from vultron.core.behaviors.helpers import TRIGGER_FACTORY_UNAVAILABLE
 from vultron.core.models.activity import VultronActivity
 from vultron.core.models.case import VulnerabilityCase
@@ -62,6 +67,7 @@ from vultron.core.models.case_ledger_entry import CaseLedgerEntry
 from vultron.core.models.case_participant import CaseParticipant
 from vultron.core.models.embargo_consent import EmbargoConsent
 from vultron.core.states.em import EM
+from vultron.core.states.embargo_register import EmbargoRegisterStatus
 from vultron.core.states.participant_embargo_consent import (
     EmbargoConsentState,
 )
@@ -266,6 +272,141 @@ class TestEmStateAdmitsProposalNode:
     def test_missing_case_fails(self, bt_scenario: BTTestScenario) -> None:
         result = bt_scenario.run(EmStateAdmitsProposalNode(case_id=CASE_ID))
         assert result.status == Status.FAILURE
+
+
+_OTHER_CASE_ID = "https://example.org/cases/relay-other"
+
+
+def _embargo_guard(
+    embargo: as_EmbargoEvent | None,
+) -> py_trees.behaviour.Behaviour:
+    """The EMB-18-004 guard as the Invite tree seeds it."""
+    return with_act_keys(
+        ProposedEmbargoIsTheCasesNode(),
+        {
+            act_keys.CASE_ID: CASE_ID,
+            act_keys.EMBARGO_ID: embargo.id_ if embargo else EMBARGO_ID,
+            act_keys.EMBARGO: embargo,
+        },
+    )
+
+
+class TestProposedEmbargoIsTheCasesNode:
+    """The Invite's inline embargo routes as sent (ADR-0224), so the guard
+    reads the record held under its id: both must be the case's (EMB-18-004,
+    HP-08-006)."""
+
+    @pytest.mark.executes_as(MANAGER)
+    @pytest.mark.spec("EMB-18-004")
+    def test_an_inline_embargo_of_the_case_passes(
+        self, bt_scenario: BTTestScenario
+    ) -> None:
+        _seed_case(bt_scenario)
+        carried = make(
+            as_EmbargoEvent,
+            id_=f"{CASE_ID}/embargo_events/new",
+            context=CASE_ID,
+            end_time=days_from_now(50),
+        )
+        result = bt_scenario.run(_embargo_guard(carried))
+        assert result.status == Status.SUCCESS
+
+    @pytest.mark.executes_as(MANAGER)
+    @pytest.mark.spec("EMB-18-004")
+    def test_an_inline_embargo_of_another_case_is_refused(
+        self, bt_scenario: BTTestScenario
+    ) -> None:
+        _seed_case(bt_scenario)
+        carried = make(
+            as_EmbargoEvent,
+            id_=f"{_OTHER_CASE_ID}/embargo_events/e1",
+            context=_OTHER_CASE_ID,
+            end_time=days_from_now(50),
+        )
+        result = bt_scenario.run(_embargo_guard(carried))
+        assert result.status == Status.FAILURE
+        assert "EMB-18-004" in result.feedback_message
+
+    @pytest.mark.executes_as(MANAGER)
+    @pytest.mark.spec("EMB-18-004")
+    def test_an_inline_embargo_reusing_a_held_id_of_another_case_is_refused(
+        self, bt_scenario: BTTestScenario
+    ) -> None:
+        """The carried copy names the case, but the record held under its id
+        is another case's: the held record is read by id, never trusted
+        through the routed copy, and the proposal is refused."""
+        _seed_case(bt_scenario)
+        reused_id = "https://example.org/embargoes/reused"
+        bt_scenario.seed(
+            make(
+                as_EmbargoEvent,
+                id_=reused_id,
+                context=_OTHER_CASE_ID,
+                end_time=days_from_now(20),
+            )
+        )
+        carried = make(
+            as_EmbargoEvent,
+            id_=reused_id,
+            context=CASE_ID,
+            end_time=days_from_now(50),
+        )
+        result = bt_scenario.run(_embargo_guard(carried))
+        assert result.status == Status.FAILURE
+        assert _OTHER_CASE_ID in result.feedback_message
+
+    @pytest.mark.executes_as(MANAGER)
+    @pytest.mark.spec("EMB-18-015")
+    def test_an_inline_embargo_reusing_a_held_id_with_other_terms_is_refused(
+        self, bt_scenario: BTTestScenario
+    ) -> None:
+        """One id names one embargo (ID-01-001): other terms under the id of
+        an embargo the case holds are refused, read from the held record."""
+        _seed_case(bt_scenario)
+        held = cast(as_EmbargoEvent, bt_scenario.dl.read(EMBARGO_ID))
+        carried = held.model_copy(
+            update={"end_time": held.end_time + timedelta(days=10)}
+        )
+        result = bt_scenario.run(_embargo_guard(carried))
+        assert result.status == Status.FAILURE
+        assert "EMB-18-015" in result.feedback_message
+
+    @pytest.mark.executes_as(MANAGER)
+    @pytest.mark.spec("EMB-18-015")
+    def test_an_inline_embargo_repeating_a_held_one_passes(
+        self, bt_scenario: BTTestScenario
+    ) -> None:
+        """Only the terms are compared: the held record's register state is
+        not the sender's to state."""
+        _seed_case(bt_scenario)
+        held = cast(as_EmbargoEvent, bt_scenario.dl.read(EMBARGO_ID))
+        held_active = held.with_register_state(EmbargoRegisterStatus.ACTIVE)
+        bt_scenario.dl.save(held_active)
+        result = bt_scenario.run(_embargo_guard(held))
+        assert result.status == Status.SUCCESS
+
+    @pytest.mark.executes_as(MANAGER)
+    def test_a_bare_id_the_store_does_not_hold_is_left_to_the_terms_read(
+        self, bt_scenario: BTTestScenario
+    ) -> None:
+        _seed_case(bt_scenario)
+        result = bt_scenario.run(
+            with_act_keys(
+                ProposedEmbargoIsTheCasesNode(),
+                {
+                    act_keys.CASE_ID: CASE_ID,
+                    act_keys.EMBARGO_ID: f"{CASE_ID}/embargo_events/unheld",
+                },
+            )
+        )
+        assert result.status == Status.SUCCESS
+
+    @pytest.mark.executes_as(MANAGER)
+    def test_a_case_the_store_does_not_hold_is_left_to_the_path_stage(
+        self, bt_scenario: BTTestScenario
+    ) -> None:
+        result = bt_scenario.run(_embargo_guard(None))
+        assert result.status == Status.SUCCESS
 
 
 class TestCaseManagerAdmitsProposalGuard:

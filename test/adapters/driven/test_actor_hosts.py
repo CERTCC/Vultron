@@ -41,7 +41,6 @@ from vultron.adapters.driven.datalayer_sqlite import (
     dispose_actor_engines,
     get_datalayer,
 )
-from vultron.adapters.driven.datalayer_sqlite.engine import scratch_memory_url
 
 _BASE = "https://example.org/api/v2"
 
@@ -259,16 +258,6 @@ class TestHostedActorIds:
             f"{base_b}/{ACTORS_SEGMENT}/case-actor",
             f"{base_b}/{ACTORS_SEGMENT}/finder",
         ]
-
-    def test_excludes_scratch_stores(self) -> None:
-        """A scratch store is not an actor's store, though it is open here."""
-        template = _memory_template("hosts-scratch")
-        vendor_id = canonical_actor_uri("vendor", _BASE)
-        get_datalayer(vendor_id, db_url=template)
-        get_datalayer(
-            vendor_id, db_url=scratch_memory_url(template, "rebuild")
-        )
-        assert hosted_actor_ids(template, _BASE) == [vendor_id]
 
     def test_a_closed_in_memory_store_is_no_longer_hosted(self) -> None:
         """Disposing a deployment drops its stores, so it hosts nothing."""

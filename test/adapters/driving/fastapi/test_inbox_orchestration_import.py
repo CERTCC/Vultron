@@ -39,7 +39,7 @@ from test.support.child_env import child_env
     "module",
     [
         "vultron.adapters.driving.fastapi.inbox_orchestration",
-        "vultron.adapters.inbox_staging",
+        "vultron.adapters.inbox_holding",
     ],
 )
 def test_module_imports_first_in_a_fresh_interpreter(module: str) -> None:

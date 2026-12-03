@@ -55,7 +55,7 @@ from vultron.adapters.driven.trigger_activity_adapter import (
     TriggerActivityAdapter,
 )
 from vultron.adapters.driven.wire_render.as2 import As2WireRenderAdapter
-from vultron.adapters.inbox_staging import InlineObjectStaging
+from vultron.adapters.inbox_holding import InboxHolding
 from vultron.adapters.outbox_sealed_body import dump_outbound_body
 from vultron.core.models._helpers import _as_id
 from vultron.core.models.base import CoreObject
@@ -150,7 +150,7 @@ def replay_inbox(
         replayed = received_event(
             cast(
                 as_Activity,
-                InlineObjectStaging(dl).rehydrate_deferred(queued_id),
+                InboxHolding(dl).rehydrate_deferred(queued_id),
             ),
             receiving_actor_id=receiving_actor_id,
         )

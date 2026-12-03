@@ -387,3 +387,49 @@ def test_a_forged_embedded_act_is_refused_and_stores_nothing(
     _assert_refused_for_its_proof(response)
     assert "SIG-03-006" in response.text
     _assert_nothing_stored(net, forged["id"])
+
+
+@pytest.mark.spec("SIG-03-006")
+@pytest.mark.spec("IO-03-008")
+def test_a_forged_embedded_invite_never_reaches_a_handler(
+    served_manager: tuple[TestClient, LedgerNetwork],
+) -> None:
+    """``Accept(Invite{id: X, object: B, context: C2})``: the owner signs its
+    ``Accept``, but the ``Invite`` it embeds names an embargo and a case the
+    CASE_MANAGER's ``Invite`` X never named, and carries no proof of the
+    CASE_MANAGER's.  The inbox refuses it before parsing, so no handler runs
+    and the routed copy is never asked to stand for X (ADR-0224)."""
+    client, net = served_manager
+    other_case = f"{CASE_ID}-c2"
+    accept_id = "https://example.org/activities/forged-accept"
+    unsigned = {
+        "@context": "https://www.w3.org/ns/activitystreams",
+        "type": "Accept",
+        "id": accept_id,
+        "published": "2026-01-01T00:00:00+00:00",
+        "actor": OWNER,
+        "to": [MANAGER],
+        "context": other_case,
+        "object": {
+            "type": "Invite",
+            "id": "https://example.org/activities/invite-x",
+            "published": "2026-01-01T00:00:00+00:00",
+            "actor": MANAGER,
+            "to": [OWNER],
+            "context": other_case,
+            "object": {
+                "type": "EmbargoEvent",
+                "id": f"{other_case}/embargo_events/b",
+                "context": other_case,
+            },
+        },
+    }
+    forged = signed_body(unsigned)
+    before = ledger_entries(net.stores[MANAGER], CASE_ID)
+
+    response = client.post(_INBOX, json=forged)
+
+    _assert_refused_for_its_proof(response)
+    assert "SIG-03-006" in response.text
+    assert net.stores[MANAGER].read(accept_id) is None
+    assert ledger_entries(net.stores[MANAGER], CASE_ID) == before

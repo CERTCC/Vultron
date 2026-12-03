@@ -101,8 +101,9 @@ def create_add_note_to_case_received_tree(
     change is an ``Update(Note)``), unless it is a redelivery of the
     ``Add`` the ledger already records, which is ``SKIPPED``; and they
     refuse a note whose own ``context`` is not this case (HP-08-006).  The
-    inbox's routing rebuild hands the tree the stored note in place of the
-    carried one (IO-03-004), so neither guard compares the two copies.
+    tree receives the note as its sender carried it (ADR-0224), so each guard
+    that needs the stored note reads it by id, and neither compares the two
+    copies.
 
     Composed through :func:`create_receive_activity_tree`, which supplies the
     intake node and the guarded commit, so the tree cannot opt out of either

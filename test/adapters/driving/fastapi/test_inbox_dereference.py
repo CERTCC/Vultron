@@ -50,7 +50,7 @@ from vultron.adapters.driving.fastapi.inbox_dereference import (
 from vultron.adapters.driving.fastapi.inbox_orchestration import (
     pipeline as io,
 )
-from vultron.adapters.inbox_staging import InlineObjectStaging
+from vultron.adapters.inbox_holding import InboxHolding
 from vultron.core.models._helpers import now_utc
 from vultron.core.models.actor import CoreActor
 from vultron.core.models.case import VulnerabilityCase
@@ -396,7 +396,7 @@ def test_two_activities_naming_one_object_wait_on_one_fetch() -> None:
 @pytest.mark.spec("AKM-05-007")
 def test_an_activity_waiting_on_two_fetches_replays_once_both_settle() -> None:
     dl, case = _replica()
-    port = FastAPIDereferencePort(dl, _REPLICA, InlineObjectStaging(dl))
+    port = FastAPIDereferencePort(dl, _REPLICA, InboxHolding(dl))
     first, second = (
         ObjectReference(
             object_id=f"urn:uuid:obj-{n}",
@@ -740,7 +740,7 @@ def test_a_settled_fetch_keeps_only_its_held_waiter_and_replays_it() -> None:
 
 def test_release_keeps_a_settled_fetch_others_still_wait_on() -> None:
     dl, case = _replica()
-    port = FastAPIDereferencePort(dl, _REPLICA, InlineObjectStaging(dl))
+    port = FastAPIDereferencePort(dl, _REPLICA, InboxHolding(dl))
     reference = _store_reference(case.id_, "urn:uuid:obj")
     dl.save(
         PendingObjectFetch.for_reference(reference).model_copy(
@@ -765,7 +765,7 @@ def test_release_keeps_a_settled_fetch_others_still_wait_on() -> None:
 
 def test_a_hand_off_record_without_its_body_is_unreadable() -> None:
     dl, case = _replica()
-    port = FastAPIDereferencePort(dl, _REPLICA, InlineObjectStaging(dl))
+    port = FastAPIDereferencePort(dl, _REPLICA, InboxHolding(dl))
     record = PendingObjectFetch.for_reference(
         _store_reference(case.id_, "urn:uuid:obj")
     )
@@ -904,7 +904,7 @@ def test_a_redelivery_of_a_waiting_activity_waits_once() -> None:
 
 def test_release_with_no_record_changes_nothing() -> None:
     dl, _ = _replica()
-    port = FastAPIDereferencePort(dl, _REPLICA, InlineObjectStaging(dl))
+    port = FastAPIDereferencePort(dl, _REPLICA, InboxHolding(dl))
 
     port.release("urn:uuid:never-fetched", "https://example.org/a/1")
 
@@ -913,7 +913,7 @@ def test_release_with_no_record_changes_nothing() -> None:
 
 def test_a_handed_off_body_that_is_not_a_core_object_is_unreadable() -> None:
     dl, _ = _replica()
-    port = FastAPIDereferencePort(dl, _REPLICA, InlineObjectStaging(dl))
+    port = FastAPIDereferencePort(dl, _REPLICA, InboxHolding(dl))
     record = PendingObjectFetch.for_reference(
         ObjectReference(
             object_id="urn:uuid:img",
@@ -966,7 +966,7 @@ def test_a_handed_off_bodys_set_aside_key_is_reported_once(
         )
     )
     body = {**profile, "peerExtension": {"rank": 1}}
-    port = FastAPIDereferencePort(dl, _CASE_ACTOR, InlineObjectStaging(dl))
+    port = FastAPIDereferencePort(dl, _CASE_ACTOR, InboxHolding(dl))
 
     with caplog.at_level(logging.INFO, logger="vultron.wire.as2.unknown_keys"):
         settle_fetch(

@@ -335,7 +335,7 @@ def test_an_embedded_profile_reaches_storage_without_its_keys() -> None:
     """The ingress parse drops the key, so no record of the actor holds one.
 
     The record is the form every store path writes
-    (:func:`object_to_record`), the inbox staging's included.
+    (:func:`object_to_record`).
     """
     key = signing.published_multikey(
         signing.seeded_signing_key(AUTHOR), AUTHOR

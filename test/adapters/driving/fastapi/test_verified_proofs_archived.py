@@ -51,7 +51,7 @@ from vultron.adapters.driving.fastapi.verified_proofs import (
     VerifiedProofs,
     payload_activity_id,
 )
-from vultron.adapters.inbox_staging import InlineObjectStaging
+from vultron.adapters.inbox_holding import InboxHolding
 from vultron.adapters.outbox_sealed_body import read_sealed_body_dict
 from vultron.core.models._helpers import now_utc
 from vultron.core.models.received_activity_record import (
@@ -203,20 +203,22 @@ def test_the_parsed_activity_and_its_event_carry_the_verified_proofs() -> None:
 
 @pytest.mark.spec("SIG-03-004")
 def test_a_deferred_delivery_keeps_its_proofs_through_its_replay() -> None:
-    """Held from the staged rebuild, then replayed from the held record."""
+    """Held from the routed delivery, then replayed from the held record."""
     net = LedgerNetwork(CASE_ID)
     dl = net.stores[MANAGER]
     activity = _parsed(net, "https://example.org/notes/deferred", (_proof(),))
-    staging = InlineObjectStaging(dl)
-    assert staging.rehydrate_parsed(activity) is not None
+    holding = InboxHolding(dl)
+    routed = holding.rehydrate_parsed(activity)
+    assert routed.id_ == activity.id_
+    assert routed.verified_proofs == (), "the caller seals them on the copy"
 
-    assert staging.hold_for_replay(activity.id_, received_at=now_utc())
+    assert holding.hold_for_replay(activity.id_, received_at=now_utc())
 
     held = _record(dl, activity.id_)
     assert held is not None
     assert held.replay_owed
     assert held.verified_proofs == [_proof()]
-    replay = InlineObjectStaging(dl).rehydrate_deferred(activity.id_)
+    replay = InboxHolding(dl).rehydrate_deferred(activity.id_)
     assert replay is not None
     assert replay.verified_proofs == (_proof(),)
     assert extract_event(replay).verified_proofs == [_proof()]
@@ -228,10 +230,12 @@ def test_a_replay_deferred_again_is_held_again_with_its_proofs() -> None:
     net = LedgerNetwork(CASE_ID)
     dl = net.stores[MANAGER]
     activity = _parsed(net, "https://example.org/notes/again", (_proof(),))
-    staging = InlineObjectStaging(dl)
-    assert staging.rehydrate_parsed(activity) is not None
-    assert staging.hold_for_replay(activity.id_, received_at=now_utc())
-    replaying = InlineObjectStaging(dl)
+    holding = InboxHolding(dl)
+    routed = holding.rehydrate_parsed(activity)
+    assert routed.id_ == activity.id_
+    assert routed.verified_proofs == (), "the caller seals them on the copy"
+    assert holding.hold_for_replay(activity.id_, received_at=now_utc())
+    replaying = InboxHolding(dl)
     assert replaying.rehydrate_deferred(activity.id_) is not None
     assert _record(dl, activity.id_) is None, "the replay released it"
 

@@ -207,6 +207,20 @@ class as_Activity(as_Object):
     #: its received evidence, verbatim (DL-06-004, ADR-0149).
     _inline_as_received: bool = PrivateAttr(default=False)
 
+    def unsealed_copy(self) -> Self:
+        """A deep copy of this activity carrying no received evidence or proofs.
+
+        The copy that routing resolves references on (ADR-0224): its object
+        graph is this activity's, but which evidence it carries is the
+        caller's decision, since a redelivery is routed as the held copy with
+        none (VM-08-010).
+        """
+        copy = self.model_copy(deep=True)
+        copy._received_evidence = None
+        copy._verified_proofs = ()
+        copy._inline_as_received = False
+        return copy
+
     def inlined_as_received(self) -> Self:
         """A copy of this received activity whose AS2 form is the body received.
 

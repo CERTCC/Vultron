@@ -39,8 +39,8 @@ from vultron.adapters.driving.fastapi.inbox_orchestration import (
 from vultron.adapters.driving.fastapi.inbox_queue_drain import (
     StoredActivityIngressAdapter,
 )
-from vultron.adapters.inbox_staging import (
-    InlineObjectStaging,
+from vultron.adapters.inbox_holding import (
+    InboxHolding,
 )
 from vultron.core.models._helpers import now_utc
 from vultron.core.models.events import MessageSemantics
@@ -144,13 +144,13 @@ def test_replayed_ledger_entry_announce_routes_and_keeps_fields(
     ADD_CASE_LEDGER_ENTRY_TO_LEDGER on replay, with its delivery's evidence.
     """
     body = _make_announce_body()
-    staging = InlineObjectStaging(dl)
-    ingress = FastAPIIngressAdapter(dl=dl, staging=staging)
+    holding = InboxHolding(dl)
+    ingress = FastAPIIngressAdapter(dl=dl, holding=holding)
     activity = ingress.parse(body)
     assert activity is not None
     ingress.rehydrate(activity)
     # The inbox defers it, as DeferCheckNode does for an unknown case.
-    assert staging.hold_for_replay(activity.id_, received_at=now_utc())
+    assert holding.hold_for_replay(activity.id_, received_at=now_utc())
 
     # The entry itself is not an independent record, nor is the Add...
     assert dl.read(_ENTRY_ID) is None

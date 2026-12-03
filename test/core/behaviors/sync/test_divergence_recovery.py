@@ -52,7 +52,7 @@ from vultron.adapters.driving.fastapi.inbox_orchestration import (
     FastAPIIngressAdapter,
     FastAPIQueuePort,
 )
-from vultron.adapters.inbox_staging import InlineObjectStaging
+from vultron.adapters.inbox_holding import InboxHolding
 from vultron.adapters.outbox_sealed_body import read_sealed_body_dict
 from vultron.core.behaviors.inbox import (
     InboxOutcome,
@@ -808,18 +808,18 @@ def test_the_inbox_routes_the_copy_not_the_held_case() -> None:
             context=_CASE_ID,
             at=authored_at(),
         )
-        staging = InlineObjectStaging(dl)
+        holding = InboxHolding(dl)
         return process_payload(
             signed_body(
                 activity.model_dump(
                     mode="json", by_alias=True, exclude_none=True
                 )
             ),
-            FastAPIIngressAdapter(dl=dl, staging=staging),
+            FastAPIIngressAdapter(dl=dl, holding=holding),
             FastAPIDispatchAdapter(
                 dl=dl, actor_id=_REPLICA_ID, dispatcher=make_dispatcher()
             ),
-            FastAPIQueuePort(dl=dl, actor_dl=dl, staging=staging),
+            FastAPIQueuePort(dl=dl, actor_dl=dl, holding=holding),
             arrived_at=SystemClock().now(),
         )
 
@@ -1091,15 +1091,15 @@ def test_the_empty_chain_read_survives_the_inbox_rebuild() -> None:
             at=authored_at(),
         ).model_dump(mode="json", by_alias=True, exclude_none=True)
     )
-    staging = InlineObjectStaging(dl)
+    holding = InboxHolding(dl)
 
     outcome = process_payload(
         body,
-        FastAPIIngressAdapter(dl=dl, staging=staging),
+        FastAPIIngressAdapter(dl=dl, holding=holding),
         FastAPIDispatchAdapter(
             dl=dl, actor_id=_CASE_ACTOR_ID, dispatcher=make_dispatcher()
         ),
-        FastAPIQueuePort(dl=dl, actor_dl=dl, staging=staging),
+        FastAPIQueuePort(dl=dl, actor_dl=dl, holding=holding),
         arrived_at=SystemClock().now(),
     )
 
@@ -1423,18 +1423,18 @@ def test_the_inbox_takes_the_position_of_a_copy_ahead() -> None:
             context=_CASE_ID,
             at=authored_at(),
         )
-        staging = InlineObjectStaging(dl)
+        holding = InboxHolding(dl)
         return process_payload(
             signed_body(
                 activity.model_dump(
                     mode="json", by_alias=True, exclude_none=True
                 )
             ),
-            FastAPIIngressAdapter(dl=dl, staging=staging),
+            FastAPIIngressAdapter(dl=dl, holding=holding),
             FastAPIDispatchAdapter(
                 dl=dl, actor_id=_REPLICA_ID, dispatcher=make_dispatcher()
             ),
-            FastAPIQueuePort(dl=dl, actor_dl=dl, staging=staging),
+            FastAPIQueuePort(dl=dl, actor_dl=dl, holding=holding),
             arrived_at=SystemClock().now(),
         )
 

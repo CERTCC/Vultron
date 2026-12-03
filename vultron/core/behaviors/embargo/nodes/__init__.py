@@ -139,6 +139,9 @@ from vultron.core.behaviors.embargo.nodes.relay_effect import (
     ApplyEmbargoProposalFromLedgerNode,
     ApplyEmbargoRejectionFromLedgerNode,
 )
+from vultron.core.behaviors.embargo.nodes.relay_guards import (
+    ProposedEmbargoIsTheCasesNode,
+)
 from vultron.core.behaviors.embargo.nodes.teardown import (
     ApplyEmbargoTeardownNode,
     ClearActiveEmbargoNode,
@@ -218,6 +221,7 @@ __all__ = [
     "EmStateAdmitsProposalNode",
     "EmbargoInviteNotYetAnsweredNode",
     "EmbargoProposalNotYetRecordedNode",
+    "ProposedEmbargoIsTheCasesNode",
     "ReinviteStaleAccepterNode",
     "RelayEmbargoInviteToEachNode",
     # CASE_MANAGER decision commit (EP-09-008, #4085)
