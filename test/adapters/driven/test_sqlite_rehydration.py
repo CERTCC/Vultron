@@ -26,6 +26,9 @@ from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_participant import CaseParticipant
 from vultron.wire.as2.factories import rm_submit_report_activity
+from vultron.wire.as2.vocab.base.objects.activities.transitive import (
+    as_Update,
+)
 from vultron.wire.as2.vocab.base.objects.base import as_Object
 
 # ---------------------------------------------------------------------------
@@ -338,6 +341,6 @@ def test_a_stored_owner_decision_reads_back_with_the_status_it_sets(
 
     stored = dl.read(decision.id_)
 
-    assert stored is not None
+    assert isinstance(stored, as_Update)
     assert find_matching_semantics(stored) == find_matching_semantics(decision)
     assert getattr(stored.object_, "status", None) == (decision.object_.status)
