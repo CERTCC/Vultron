@@ -1061,18 +1061,18 @@ groups:
       spec_id: EMB-16-001
   - id: CSB-06-008
     priority: MUST
-    kind: protocol
+    kind: project
     statement: >-
-      This rule covers a CASE_MANAGER whose RM state is not Closed (q^rm ∉ C)
-      and whose EM is Active or Revise (q^em ∈ {A, R}).
+      This rule covers a CASE_MANAGER whose RM state is not Closed
+      (q^rm ∉ C) and whose EM is Active or Revise (q^em ∈ {A, R}).
       Its CS is not yet public and has no attacks observed (q^cs ∈ ···p·a).
-      On receiving CA, it MUST initiate embargo termination by emitting ET
-      in the act that adopts the A value.
+      In this codebase, on receiving CA, it MUST initiate embargo termination
+      by emitting ET in the act that adopts the A value.
     rationale: >-
-      Observed attacks warrant embargo termination (VP-09-003), and an active
-      embargo cannot coexist with the attacks bit (CSB-18-004).
+      The protocol says only that attacks SHOULD end an embargo (VP-09-003);
+      this codebase ends it as best practice (CSB-18-004).
       Only the CASE_MANAGER writes shared EM state, so it emits the ET when it
-      records the P/X/A status (RSH-03-001, EP-09-008); it can be the Case
+      records the A status (RSH-03-007, EP-09-008); it can be the Case
       Owner itself. A non-manager Participant reports the CS change and emits
       no ET (EMB-03-003, ADR-0118). Adopting A also authorizes the
       termination, so no second approval is asked (ADR-0210).
@@ -3028,18 +3028,16 @@ groups:
     priority: MUST_NOT
     kind: protocol
     statement: >-
-      Once a CASE_MANAGER act commits, a participant's composite state MUST
-      NOT have the PXA P-bit set (q^cs ∈ ···P··) while an active embargo
-      exists (q^em ∈ {ACTIVE, REVISE}). Public awareness of a vulnerability
-      while an embargo is active is causally impossible in a well-functioning
-      coordination — the P event causes embargo termination, so EM cannot
-      remain ACTIVE once P has occurred.
+      Once a CASE_MANAGER act commits, the adopted case status MUST NOT set
+      P (q^cs ∈ ···P··) while an embargo is active (q^em ∈ {ACTIVE, REVISE}).
+      A participant's reported P, recorded on receipt, is not the case's
+      state until the CASE_MANAGER adopts it.
     rationale: >-
-      The P event (public awareness) makes the embargo end. An embargo that stays ACTIVE
-      or REVISE after P is recorded is therefore a causal contradiction, and it
-      misstates the case to every participant that reads it. The emit path does not
-      refuse a P report while an embargo is active, because that report is what causes
-      the embargo to end. The rule is judged per act, not per entry
+      Once the case declares P, what an embargo keeps from the public is public, so
+      an active embargo contradicts the case. The rule binds the declared state at
+      the end of the chain event → observed → reported → recorded → declared: a
+      recorded P that waits for adoption (RSH-07-001) beside an active embargo is
+      propagation delay, not a contradiction (#6709). It is judged per act
       (ADR-0210): the adopting act writes its snapshot before the teardown
       (RSH-01-004).
     testable: true
@@ -3056,12 +3054,12 @@ groups:
     priority: MUST_NOT
     kind: protocol
     statement: >-
-      Once a CASE_MANAGER act commits, a participant's composite state MUST
-      NOT have the PXA X-bit set (q^cs ∈ ···X·) while an active embargo
-      exists (q^em ∈ {ACTIVE, REVISE}). Public exploit availability while an
-      embargo is active is causally impossible — the X event entails embargo
-      termination.
+      Once a CASE_MANAGER act commits, the adopted case status MUST NOT set
+      X (q^cs ∈ ···X·) while an embargo is active (q^em ∈ {ACTIVE, REVISE}).
+      A participant's reported X, recorded on receipt, is not the case's
+      state until the CASE_MANAGER adopts it.
     rationale: >-
+      X implies P (CSB-17-003), so it binds the declared state as P does (CSB-18-002).
       A public exploit lets attackers use the vulnerability, so secrecy no longer
       protects users. An embargo that stays ACTIVE or REVISE after X tells participants
       to keep a secret that attackers already have. It also holds back information that
@@ -3082,18 +3080,19 @@ groups:
     - story_2026_033
   - id: CSB-18-004
     priority: MUST_NOT
-    kind: protocol
+    kind: project
     statement: >-
-      Once a CASE_MANAGER act commits, a participant's composite state MUST
-      NOT have the PXA A-bit set (q^cs ∈ ···A) while an active embargo
-      exists (q^em ∈ {ACTIVE, REVISE}). Observed attacks while an embargo is
-      active is causally impossible — the A event entails embargo termination.
+      Once a CASE_MANAGER act commits, the adopted case status MUST NOT set
+      A (q^cs ∈ ·····A) while an embargo is active (q^em ∈ {ACTIVE, REVISE}).
+      This codebase holds the rule as best practice, stricter than the
+      protocol (VP-09-003).
     rationale: >-
-      Observed attacks show that the vulnerability is in use. An embargo that stays
-      ACTIVE or REVISE after A holds back the information that defenders need to protect
-      themselves while the attacks go on. It also misstates the case to every
-      participant that reads it. It is judged when an act commits, as CSB-18-002
-      is (ADR-0210).
+      Attacks can be observed while the vulnerability is not public, so A does not
+      imply P or make the embargo moot, and the protocol says only that the embargo
+      SHOULD end. This codebase ends it as best practice: an embargo that stays
+      active after A holds back what defenders need while the attacks go on
+      (#6709). A reported A waits for adoption as P does, judged per act
+      (CSB-18-002, ADR-0210).
     testable: true
     preconditions:
     - description: A PXA state and an EM state are both available for the same case
@@ -3105,6 +3104,8 @@ groups:
     relationships:
     - rel_type: extends
       spec_id: CSB-18-002
+    - rel_type: refines
+      spec_id: VP-09-003
     stories:
     - story_2026_033
 - id: CSB-19

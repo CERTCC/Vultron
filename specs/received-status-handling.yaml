@@ -142,14 +142,16 @@ groups:
     kind: protocol
     statement: >
       The CASE_MANAGER MUST trigger embargo teardown when the canonical
-      CaseStatus carries CS.P (public awareness), CS.X (exploit public), or CS.A
-      (attacks observed).
+      CaseStatus carries CS.P (public awareness) or CS.X (exploit public).
     rationale: >
-      All three flags signal a breach of the conditions that justify an active
-      embargo. Covering only CS.P (as the prior `PublicDisclosureBranchNode`
-      did) leaves exploit and attack signals without a teardown trigger.
+      Public awareness makes an active embargo moot, because what it keeps from
+      the public is already public, and a public exploit implies public awareness
+      (CSB-17-003). Covering only CS.P (as the prior `PublicDisclosureBranchNode`
+      did) leaves exploit signals without a teardown trigger. Observed attacks do
+      not imply public awareness, so the protocol says only that they SHOULD end
+      an embargo (VP-09-003); this codebase's teardown at CS.A is RSH-03-007.
     verification: Unit tests in `test/core/behaviors/status/test_add_case_status_bt.py` confirm `ThreatTerminationBranchNode`
-      triggers embargo teardown when `CaseStatus` carries CS.P, CS.X, or CS.A.
+      triggers embargo teardown when `CaseStatus` carries CS.P or CS.X.
       `test/core/behaviors/status/test_add_participant_status_bt.py` drives it
       from an adopted report.
     stories:
@@ -263,6 +265,26 @@ groups:
     see_also:
     - spec_id: EP-09-007
       reason: 'context for the reader'
+  - id: RSH-03-007
+    priority: MUST
+    kind: project
+    statement: >
+      In this codebase, the CASE_MANAGER MUST trigger embargo teardown when the
+      canonical CaseStatus carries CS.A (attacks observed).
+    rationale: >-
+      Attacks can be observed while the vulnerability is not public, so CS.A does
+      not make an embargo moot, and the protocol says only that an embargo SHOULD
+      end when attacks are observed (VP-09-003). This codebase ends it as best
+      practice, stricter than the protocol: an embargo that stays active after
+      attacks holds back the information that defenders need while the attacks go
+      on (CSB-18-004, #6709).
+    verification: >
+      Unit tests in `test/core/behaviors/status/test_add_case_status_bt.py`
+      confirm `ThreatTerminationBranchNode` triggers embargo teardown when
+      `CaseStatus` carries CS.A.
+    relationships:
+    - rel_type: refines
+      spec_id: VP-09-003
 - id: RSH-04
   title: CaseStatus Emission Authority and Outbound Emit Invariant
   description: >

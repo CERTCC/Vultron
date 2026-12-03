@@ -215,14 +215,15 @@ from vultron.metadata.specs.docs_render import requirement_callout; print(requir
 #### Side-effects
 
 After the canonical write, the CASE_MANAGER evaluates what the new canonical state requires.
-When the adopted status sets Public Aware, Exploit Public, or Attacks Observed ([§8.2 PXA — Public Aware, Exploit Public, Attacks Observed](tracking-models.md#82-pxa-public-aware-exploit-public-attacks-observed)), the CASE_MANAGER ends an active embargo in the same act.
+When the adopted status sets Public Aware or Exploit Public ([§8.2 PXA — Public Aware, Exploit Public, Attacks Observed](tracking-models.md#82-pxa-public-aware-exploit-public-attacks-observed)), the CASE_MANAGER ends an active embargo in the same act.
+When it sets Attacks Observed, the CASE_MANAGER is recommended, not required, to end an active embargo in the same act.
 
 **The check follows the canonical write, never precedes it.**
 What is written is the `CaseStatus` record that holds the case's shared EM and PXA values.
 The check reads that written record, so the side-effect always follows from canonical state, not from an unadopted claim.
 
 ```python exec="true" idprefix=""
-from vultron.metadata.specs.docs_render import requirement_callout; print(requirement_callout("RSH-03-001"))
+from vultron.metadata.specs.docs_render import requirement_callout; print(requirement_callout("RSH-03-001", "VP-09-003"))
 ```
 
 !!! note "One authorization covers the teardown"

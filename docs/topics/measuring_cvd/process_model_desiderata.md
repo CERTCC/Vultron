@@ -159,7 +159,7 @@ A default embargo is a mechanism that makes the case achieve the desideratum mor
 The desideratum of an embargo exit on its own terms before public awareness, a public exploit, and observed attacks is the most useful of these.
 Public awareness and a public exploit each end an active embargo (VP-09-001).
 Thus any $\evEx$ after $\evP$ or $\evX$ is $\evExThreat$.
-Observed attacks SHOULD also end an active embargo (VP-09-003), and the CASE_MANAGER does not commit an active embargo beside observed attacks (CSB-18-004).
+Observed attacks SHOULD also end an active embargo (VP-09-003), and in this codebase the CASE_MANAGER does not commit an active embargo beside observed attacks (CSB-18-004).
 Thus $\evEx$ after $\evA$ is also $\evExThreat$.
 
 The desideratum $\evExOwn \prec \evP$ shows that the embargo ended as planned.
@@ -374,7 +374,7 @@ The walk obeys every rule that the protocol enforces:
 - The RM, CS, and EM transition tables.
 - Vendor awareness and report receipt are one event ([Vendor Notification](../process_models/model_interactions/rm_em_cs.md#vendor-notification)).
 - A fix is ready only after the vendor's report is Accepted, Deferred, or Closed (CSB-18-001).
-- No embargo is active beside public awareness, a public exploit, or observed attacks (CSB-18-002, CSB-18-003, CSB-18-004).
+- No embargo is active beside public awareness or a public exploit (CSB-18-002, CSB-18-003), nor, by this codebase's stricter rule, beside observed attacks (CSB-18-004).
   Thus each of these events ends an active embargo in the same step, as $\evExThreat$.
 - Each of these events also cancels a pending embargo proposal (EMB-16-001), and after any of them no new embargo is proposed.
 
