@@ -12,7 +12,7 @@ Offers the act itself: an `Add` carrying the new product in full, a CSAF full pr
     - **Sent by:** an active participant
     - **Mapping status:** [none](../../index.md#mapping-status)
 
-    The CASE_MANAGER records the offer and decides it: it answers with an `Accept` when it admits the offer and a `Reject` when it declines it. An offer from a sender that is not an active participant is refused, with no answer. A product offered for a record that is not a vendor's, or a combined product that names a product the case does not hold, is declined.
+    The CASE_MANAGER records the offer and decides it: it answers with an `Accept` when it admits the offer and a `Reject` when it declines it. An offer from a sender that is not an active participant is refused: an inert or removed participant is told why, and anyone else gets no answer. A product offered for a record that is not a vendor's, or a combined product that names a product the case does not hold, is declined.
 
 === "Example activity"
 
