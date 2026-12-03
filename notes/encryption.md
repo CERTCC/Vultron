@@ -8,6 +8,7 @@ tracks:
   - "#2841"
   - "#3477"
   - "#5387"
+  - "#6843"
 description: >
   Implementation notes for actor signing (object-level proofs from seeded keys,
   ADR-0164) and the open design of message encryption using keys published in
@@ -192,15 +193,23 @@ The rules are SIG-01 to SIG-05; these notes say how to build them.
   makes the copy's AS2 form the received evidence, proof included, and
   `read_held_as_received` gives an own act its sealed body the same way
   (SIG-01-004). `test_embedded_acts_as_sent.py` holds every embedding factory to it.
-- **Another actor's object is embedded as the act that carried it had it**
-  (SIG-01-004): `object_as_received(held, carrier_body, slot)` reads it from
-  the field path the parser validated, never by id anywhere in the body, which
-  would embed a set-aside decoy, and refuses a slot whose object differs from
-  the one held; `object_as_carried` is the one way to make an object's AS2
-  form given JSON, and that copy refuses to dump once changed. Case
-  snapshots, other actors' embargo events and actor profiles are still
-  re-dumped; the ratchet lists them in
-  `_NOT_YET_AS_CARRIED`, which only shrinks (#6843).
+- **Another actor's object is embedded as its author signed it** (SIG-01-004):
+  `object_as_received(held, carrier_body, slot)` reads it from the field path
+  the parser validated, never by id anywhere in the body, which would embed a
+  set-aside decoy, and refuses a slot whose object differs from the one held.
+  With no carrier at hand nothing is needed: the outbox's seal replaces each
+  unsigned report, note or case proposal of another author with the version
+  a held body carries (`embed_carried_objects`, through the carried-object
+  index, SIG-01-006), so a core-rendered case snapshot is covered too. A
+  version no held body carries ships unsigned and is refused, so test a new
+  path end to end. `object_as_carried` is the one way to make an object's AS2
+  form given JSON, and that copy refuses to dump once changed.
+- **The outbox signs the sender's own objects, not every object**
+  (SIG-01-005): `embedded_acts.own_objects` skips anything signed, another
+  actor's act, a report, note or case proposal whose `attributedTo` names
+  someone else, an actor profile and a bare reference. A new authored type
+  goes in `AUTHORED_TYPES`, or a CASE_MANAGER copy of it is signed as the
+  CASE_MANAGER's own and a receiver accepts it as such.
 - **A failed proof raises `VultronProofVerificationError`** (EH-03-005), which
   `translate_domain_errors` answers 422 as `ProofVerificationError`, not 401:
   the proof is content, not an HTTP credential. `signing.verify` raises its

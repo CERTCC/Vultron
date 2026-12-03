@@ -51,6 +51,7 @@ from vultron.adapters.driven.trigger_activity_adapter import (
 from vultron.adapters.driven.wire_render.as2 import As2WireRenderAdapter
 from vultron.adapters.outbox_sealed_body import read_sealed_body_dict
 from vultron.core.models._helpers import _as_id
+from vultron.core.models._helpers.inbound import without_proofs
 from vultron.core.models.base import CoreObject
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_ledger import ledger_entry_hash_intact
@@ -550,7 +551,7 @@ def _rebuild_case_file(
     for entry in entries:
         key, cls = _CARRIED[entry.semantic_type]
         record = cls.model_validate(
-            with_times(cls, entry.payload_snapshot[key])
+            with_times(cls, without_proofs(entry.payload_snapshot[key]))
         )
         if isinstance(record, VulnerabilityCase):
             # The genesis Create carries its records inline; each is copied

@@ -700,8 +700,10 @@ def _typed_objects(value: Any) -> list[str]:
     """
     if isinstance(value, dict):
         found = list(type_terms(value.get("type"))[:1])
-        for item in value.values():
-            found.extend(_typed_objects(item))
+        for key, item in value.items():
+            # An object's proof is its author's signature (SIG-01-005).
+            if key != "proof":
+                found.extend(_typed_objects(item))
         return found
     if isinstance(value, list):
         return [t for item in value for t in _typed_objects(item)]

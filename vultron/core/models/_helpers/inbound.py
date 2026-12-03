@@ -263,6 +263,10 @@ def project_wire_snapshot_to_core(cls: type[BaseModel], data: Any) -> Any:
     CLP-15-007).  A required ``published`` stays absent, so validation refuses
     the object rather than any time being supplied (CLP-15-011).
 
+    Each object's ``proof`` is set aside (:func:`without_proofs`), as the
+    parse edge sets it aside: an object carries its author's proof on the
+    wire (SIG-01-005), and no core object holds one.
+
     Helper for the handful of core sync/effect nodes that rebuild core
     objects from inline snapshots.  The ``WireParsePort`` ADR-0082 designed to
     own this centrally (#2938) was rejected by ADR-0099, so this stays the
@@ -271,6 +275,7 @@ def project_wire_snapshot_to_core(cls: type[BaseModel], data: Any) -> Any:
     """
     if not isinstance(data, dict):
         return data
+    data = without_proofs(data)
     remap: dict[str, str] = {}
     for name, field in cls.model_fields.items():
         if isinstance(field.validation_alias, str):
@@ -295,6 +300,73 @@ def project_wire_snapshot_to_core(cls: type[BaseModel], data: Any) -> Any:
         remap.get(key, key): value for key, value in collapsed.items()
     }
     return absent_times_as_none(cls, projected)
+
+
+#: The JSON-LD context that defines the proof terms (FEP-8b32): a signed
+#: document's ``@context`` gains it, so reading the document as unsigned
+#: drops it again (:func:`without_proofs`).  The signing module signs with
+#: this one constant.
+DATA_INTEGRITY_CONTEXT = "https://w3id.org/security/data-integrity/v2"
+
+#: Keys whose value is kept as received, proofs included: a ledger entry's
+#: snapshot is its author's act byte for byte (SIG-04-001).
+_KEPT_AS_RECEIVED = frozenset({"payloadSnapshot", "payload_snapshot"})
+
+
+def without_proofs(data: dict[str, Any]) -> dict[str, Any]:
+    """*data* read as unsigned: each object's ``proof`` set aside.
+
+    A copy, at this level and every level below but inside a ledger entry's
+    ``payloadSnapshot``, which is kept as received.  An object that carried
+    a proof also loses the data-integrity context its signing added to its
+    ``@context``, and the key when nothing else is left, so the object reads
+    as its author built it.  The proofs were verified at the inbox
+    (SIG-03-006); no core object holds one.
+    """
+    signed = "proof" in data
+    unsigned: dict[str, Any] = {}
+    for key, value in data.items():
+        if key == "proof":
+            continue
+        if signed and key == "@context":
+            context = _without_the_proof_context(value)
+            if context is not None:
+                unsigned[key] = context
+            continue
+        unsigned[key] = (
+            value if key in _KEPT_AS_RECEIVED else _without_proofs_in(value)
+        )
+    return unsigned
+
+
+def _without_the_proof_context(context: Any) -> Any:
+    """*context* without the data-integrity entry, or ``None`` if empty."""
+    entries = context if isinstance(context, list) else [context]
+    kept = [entry for entry in entries if entry != DATA_INTEGRITY_CONTEXT]
+    if not kept:
+        return None
+    return kept if isinstance(context, list) else kept[0]
+
+
+def nested_without_proofs(data: dict[str, Any]) -> dict[str, Any]:
+    """*data* with every object it holds read as unsigned, itself as it is.
+
+    For a received activity: its own ``proof`` and ``@context`` are the
+    parse edge's to read, and each object below it reads as unsigned
+    (:func:`without_proofs`).
+    """
+    return {
+        key: (value if key in _KEPT_AS_RECEIVED else _without_proofs_in(value))
+        for key, value in data.items()
+    }
+
+
+def _without_proofs_in(value: Any) -> Any:
+    if isinstance(value, dict):
+        return without_proofs(value)
+    if isinstance(value, list):
+        return [_without_proofs_in(item) for item in value]
+    return value
 
 
 class MissingReceivedIdError(ValueError):

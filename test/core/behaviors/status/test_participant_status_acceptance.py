@@ -68,6 +68,7 @@ from vultron.core.behaviors.sync.nodes.chain import _to_persistable_entry
 from vultron.core.behaviors.sync.nodes.participant_status_effect import (
     ApplyParticipantStatusFromLedgerNode,
 )
+from vultron.core.models._helpers.inbound import without_proofs
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_ledger import HashChainLedgerRecord
 from vultron.core.models.case_ledger_entry import CaseLedgerEntry
@@ -373,10 +374,12 @@ class TestAcceptedStatusIsRecordedAsSent:
         assert snap.get("type") == "ParticipantStatus"
         # Nothing in the recorded object differs from the status as sent.  It
         # was sent nested in the activity, so it carries no ``@context`` of
-        # its own (VM-10-004); a stand-alone render of it does.
+        # its own (VM-10-004) but the one its author's own proof needs
+        # (SIG-01-005); a stand-alone render of it does.
         sent = As2WireRenderAdapter().render(asserted)
-        assert "@context" not in snap
-        assert snap == {k: v for k, v in sent.items() if k != "@context"}
+        assert without_proofs(snap) == {
+            k: v for k, v in sent.items() if k != "@context"
+        }
 
     @pytest.mark.spec("RSH-09-010")
     def test_an_omitted_dimension_is_recorded_as_omitted(

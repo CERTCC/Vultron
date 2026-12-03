@@ -35,6 +35,10 @@ if TYPE_CHECKING:
 from sqlalchemy.engine import Connection
 from sqlmodel import Session, SQLModel
 
+from vultron.adapters.carried_object_index import (
+    index_message_body,
+    message_body,
+)
 from vultron.adapters.driven.clock import SystemBookkeepingClock
 from vultron.adapters.outbox_dead_letter import (
     InboxDeadLetterEntry,
@@ -304,7 +308,12 @@ class SqliteDataLayer:
 
     def create(self, record: StorableRecord | PersistableModel) -> None:
         """Insert a new record; raises ``VultronAlreadyExistsError`` if it exists."""
-        crud.create(self, record)
+        if message_body(record) is None:
+            crud.create(self, record)
+            return
+        with self.transaction():
+            crud.create(self, record)
+            index_message_body(self, record)
 
     def read(
         self, object_id: str, raise_on_missing: bool = False
@@ -340,8 +349,19 @@ class SqliteDataLayer:
         return crud.update(self, id_, record)
 
     def save(self, obj: PersistableModel) -> None:
-        """Persist a domain object, overwriting any existing record."""
-        crud.save(self, obj)
+        """Persist a domain object, overwriting any existing record.
+
+        A record that holds a message body, a received record or an
+        outbox's sealed body, is saved with the location rows of the signed
+        objects its body carries, in one transaction
+        (``carried_object_index``, ADR-0222).
+        """
+        if message_body(obj) is None:
+            crud.save(self, obj)
+            return
+        with self.transaction():
+            crud.save(self, obj)
+            index_message_body(self, obj)
 
     def save_if_unchanged(
         self, obj: PersistableModel, expected: PersistableModel
@@ -355,7 +375,10 @@ class SqliteDataLayer:
         All writes commit together; a failure in any serialisation rolls back
         the entire set so no partial state reaches storage (CM-21-004).
         """
-        crud.save_many(self, objs)
+        with self.transaction():
+            crud.save_many(self, objs)
+            for obj in objs:
+                index_message_body(self, obj)
 
     def delete(self, table: str, id_: str) -> bool:
         """Delete a record by type and ID."""

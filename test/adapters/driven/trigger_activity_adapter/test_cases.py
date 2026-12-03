@@ -38,6 +38,7 @@ from vultron.errors import (
     VultronNotFoundError,
     VultronValidationError,
 )
+from vultron.wire.as2 import signing
 from vultron.wire.as2.vocab.base.objects.object_types import (
     as_Article,
     as_Note,
@@ -579,7 +580,7 @@ class TestAnnounceVulnerabilityCase:
         from vultron.adapters import outbox_sealed_body
         from vultron.wire.as2.errors import VultronUnsignableJsonError
 
-        def _refuse(_activity, _owner_id):
+        def _refuse(_activity, _owner_id, _find=None):
             raise VultronUnsignableJsonError("value cannot be canonicalized")
 
         monkeypatch.setattr(
@@ -767,7 +768,14 @@ class TestCaseOnTheWireCarriesItsParticipants:
         [report] = wire_case["vulnerabilityReports"]
         assert report["id"] == report_id
         carried = [wire_case, report, *wire_case["caseParticipants"]]
-        assert [obj["id"] for obj in carried if "@context" in obj] == []
+        # A signed object adds only the data-integrity context its own proof
+        # needs (SIG-01-005), never the activity's (VM-10-004).
+        own_proof_only = [signing.DATA_INTEGRITY_CONTEXT]
+        assert [
+            obj["id"]
+            for obj in carried
+            if obj.get("@context", own_proof_only) != own_proof_only
+        ] == []
 
     @pytest.mark.spec("CBT-01-007")
     def test_create_case_refuses_a_participant_the_sender_cannot_read(
