@@ -718,12 +718,11 @@ def test_registry_same_addressee_siblings_are_distinguished():
         for o in e.occasions
     }
     assert declared["suggest-actor-to-case"] == _owner(False)
-    assert declared["announce-embargo"] == _register(
-        EmbargoRegisterStatus.ACTIVE
-    )
-    assert declared["announce-embargo-termination"] == _register(
-        EmbargoRegisterStatus.TERMINATED
-    )
+    # The two embargo announcements are separate entries now, told apart by
+    # the status of the act each carries (ADR-0203), so neither needs one.
+    assert "announce-embargo" not in declared
+    assert declared["announce-embargo-termination"] is None
+    assert declared["announce-embargo-revision"] is None
 
 
 # ---------------------------------------------------------------------------
