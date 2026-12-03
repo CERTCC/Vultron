@@ -170,7 +170,7 @@ class CommitAndApplyEmbargoActivationNode(
         event = self._event
         if not isinstance(event, VultronEvent):
             raise VultronWiringError(
-                f"{self.name}: no received Add on the blackboard to name"
+                f"{self.name}: no received activation on the blackboard to name"
                 " as the cause of the carry-over entries (ARCH-15-001)"
             )
         return event.activity_id
@@ -183,7 +183,7 @@ class CommitAndApplyEmbargoActivationNode(
             case_id=self._act_case_id(),
             change=change,
             cause_id=self._cause_id(),
-            # The ``Add`` they follow, received or the trigger's own: a later
+            # The activation they follow, received or the trigger's own: a later
             # step names the act it follows (RF-08-005, ADR-0204).
             in_reply_to=self._cause_id(),
             at=self._require_act_instant(),

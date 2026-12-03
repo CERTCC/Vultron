@@ -101,7 +101,10 @@ def matches_object_status(
     With no status asked, any object has it.  Otherwise *value* must be an
     inline object that states ``status`` itself, with that value
     (ADR-0199): a default the model filled in is no status the sender set,
-    and a bare id or a reference carries none.
+    and a bare id or a reference carries none.  A copy re-validated from a
+    full dump (``model_validate(x.model_dump())``) states every field, its
+    default status included, so this reads a parsed body or an object as
+    built, never such a copy.
     """
     if status is None:
         return True

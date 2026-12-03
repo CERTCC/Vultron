@@ -218,6 +218,7 @@ def test_the_owners_update_is_the_entry_and_the_manager_sends_no_act(
     # Only the entry's fan-out leaves the CASE_MANAGER: no Accept, and no
     # act of its own.
     sent = [b for b in queued_bodies(dl) if b not in queued_before]
+    assert sent, "the entry's fan-out queued nothing"
     assert [(b["type"], b["object"]["type"]) for b in sent] == [  # type: ignore[index]
         ("Add", "CaseLedgerEntry")
     ] * len(sent)

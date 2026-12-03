@@ -203,14 +203,20 @@ class TestIsOpenEmbargoProposalNode:
 # ---------------------------------------------------------------------------
 
 
-def _terms_guard(case_id: str, carried: as_EmbargoEvent) -> Status:
+def _terms_guard_node(
+    case_id: str, carried: as_EmbargoEvent
+) -> tuple[Status, py_trees.behaviour.Behaviour]:
     """Tick the guard with *carried* as the Update's embargo."""
     node = with_act_keys(
         OwnerUpdateKeepsEmbargoTermsNode(),
         {CASE_ID_KEY: case_id, EMBARGO_KEY: carried},
     )
-    status = _tick(node)
-    return status
+    return _tick(node), node
+
+
+def _terms_guard(case_id: str, carried: as_EmbargoEvent) -> Status:
+    """Tick the guard with *carried* as the Update's embargo."""
+    return _terms_guard_node(case_id, carried)[0]
 
 
 class TestOwnerUpdateKeepsEmbargoTermsNode:
@@ -251,7 +257,10 @@ class TestOwnerUpdateKeepsEmbargoTermsNode:
             }
         )
 
-        assert _terms_guard(case.id_, changed) is Status.FAILURE
+        status, node = _terms_guard_node(case.id_, changed)
+
+        assert status is Status.FAILURE
+        assert "end_time" in node.feedback_message
 
     def test_an_embargo_off_the_register_fails(self, dl: SqliteDataLayer):
         """No register copy to compare with: nothing the Update may change."""

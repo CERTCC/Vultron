@@ -692,6 +692,32 @@ class TestOwnerEmbargoDecision:
 
         assert body["inReplyTo"] == proposal_id
 
+    @pytest.mark.spec("RF-08-001")
+    def test_a_held_invite_its_own_author_attributed_is_named_itself(
+        self, adapter, dl, method, status
+    ):
+        """A held Invite its sender attributes to itself is no relay.
+
+        It names another act in ``inReplyTo``, which a relay would read as
+        the proposer's Invite; an Invite of its own author is the proposal
+        itself, so its own id is named.
+        """
+        embargo = _make_embargo(dl)
+        invite = em_propose_embargo_activity(
+            embargo,
+            context=_CASE_ID,
+            actor=_PROPOSER,
+            to=[_ACTOR],
+            attributed_to=_PROPOSER,
+            in_reply_to="https://example.org/activities/earlier-act",
+            at=authored_at(),
+        )
+        archive_received(dl, invite)
+
+        _, body, _ = self._build(adapter, dl, method, proposal_id=invite.id_)
+
+        assert body["inReplyTo"] == invite.id_
+
     def test_persists_activity(self, adapter, dl, method, status):
         activity_id, _, _ = self._build(adapter, dl, method)
         assert dl.read(activity_id) is not None

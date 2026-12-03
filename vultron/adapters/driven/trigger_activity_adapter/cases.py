@@ -193,9 +193,7 @@ class _CasesMixin:
                 object type has its own flow (an actor, whose ``Add`` is
                 the Case Owner's reinstatement, ADR-0199; a
                 ``CaseParticipant``, whose ``Add`` is the CASE_MANAGER's own
-                seating entry, VAM-06-004; ``CaseStatus``;
-                and ``EmbargoEvent``, whose ``Add`` is the Case Owner's
-                activation, ADR-0180).
+                seating entry, VAM-06-004; and ``CaseStatus``).
         """
         activity = self._build_add_object_to_case(
             actor=None, object_id=object_id, case_id=case_id, to=None, at=at

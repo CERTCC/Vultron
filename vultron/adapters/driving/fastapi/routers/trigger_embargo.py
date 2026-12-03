@@ -107,7 +107,7 @@ def trigger_propose_embargo(
         "Accept(Invite(EmbargoEvent)) instead, because the CASE_MANAGER "
         "refuses its activation until it accepts (MSM-07-037); once the "
         "owner's store holds that Accept, its next accept-embargo sends the "
-        "Add. "
+        "activating Update. "
         "Returns the resulting activity in the response body (TRIG-04-001)."
     ),
     operation_id="actors_trigger_accept_embargo",
@@ -158,7 +158,7 @@ def trigger_accept_embargo(
         "When the owner is also the CASE_MANAGER and rejects the last open "
         "revision while CS is public, exploited, or attacked, the rejection "
         "also terminates the embargo in the same act (EM → EXITED), committed "
-        "as the Reject entry followed by the owner's ET Remove(EmbargoEvent) "
+        "as the rejecting Update entry followed by the owner's ET Remove(EmbargoEvent) "
         "entry; a refused termination commits neither (MSM-07-032, EMB-04-002). "
         "Returns the resulting activity in the response body (TRIG-04-001)."
     ),

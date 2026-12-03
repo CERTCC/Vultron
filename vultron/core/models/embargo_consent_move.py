@@ -32,7 +32,7 @@ position, and both write the same row (CM-23-016):
   activates (MSM-07-028).  The CASE_MANAGER refuses an activation from a
   ``DECLINED`` row before the commit (:func:`assert_owner_has_not_declined`,
   MSM-07-037), so it never decides one; a replica copies what a committed
-  ``Add`` states, whatever row it holds (CM-23-016).
+  activation states, whatever row it holds (CM-23-016).
 - :func:`joiner_agreement` — an invitee's ``Accept`` of the stub Invite
   agrees to the embargo in force; a ``DECLINED`` row is left as it is, as
   seeding never overrides an answer the participant gave (CM-10-001).
@@ -108,7 +108,7 @@ def owner_agreement(
     record of the owner (ADR-0087).  The CASE_MANAGER decides an activation
     only from a row that holds no answer the owner gave: it refuses one from
     ``DECLINED`` first (:func:`assert_owner_has_not_declined`, MSM-07-037).
-    A replica copies the committed ``Add``'s statement as it is, so it
+    A replica copies the committed activation's statement as it is, so it
     agrees with the entry whatever row it holds (CM-23-016).
     """
     return consent_row_move(

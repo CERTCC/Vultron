@@ -15,6 +15,8 @@
 Provides Vultron Activity Streams Vocabulary classes for Embargo activities
 """
 
+from typing import ClassVar
+
 from pydantic import Field
 
 from vultron.primitives import NonEmptyString
@@ -139,6 +141,11 @@ class _OwnerEmbargoDecisionMixin(as_Update):
     )
     context: as_VulnerabilityCaseRef = None
     in_reply_to: NonEmptyString = Field(default=...)
+
+    # The status the embargo sets is the message (ADR-0199); collapsed to an
+    # id on store, it would read back as the held record, with no status,
+    # and match no pattern.
+    inline_required_refs: ClassVar[frozenset[str]] = frozenset({"object_"})
 
 
 # Each decision names ``as_Update`` again after the shared base, so the docs
