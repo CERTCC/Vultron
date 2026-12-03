@@ -634,8 +634,8 @@ def test_make_dispatcher_gives_embargo_ending_paths_the_trigger_port(
 ):
     """Every received path that ends or replaces an embargo can send notices.
 
-    The CASE_MANAGER's direct notices to the bound signatories the ledger no
-    longer reaches are built through the trigger port (CM-31-009); a missing
+    The CASE_MANAGER's ``Announce`` of the act that ended or shortened the
+    embargo is built through the trigger port (CM-31-009); a missing
     port would fail the tree after the EM write.
     """
     from vultron.adapters.driven.trigger_activity_adapter import (

@@ -17,8 +17,8 @@ Each CASE_MANAGER scenario runs on a ``LedgerNetwork`` and reuses the
 embargo test harness (``test_embargo_relay_replay``,
 ``test_embargo_answer_idempotency``, ``test_embargo_refusal_notice``), so
 the delivery is the one those tests already prove applied or refused.
-The ``Announce(EmbargoEvent)`` is received by a paused replica, the one
-receiver that applies it (CM-31-010).
+The CASE_MANAGER's ``Announce`` of an embargo's activation or end is
+received by a paused replica, the one receiver that applies it (CM-31-010).
 """
 
 import json

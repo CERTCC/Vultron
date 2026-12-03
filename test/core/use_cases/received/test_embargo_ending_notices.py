@@ -34,6 +34,7 @@ The CASE_MANAGER's store holds the manager, a Case Owner, and five vendors:
 from collections.abc import Callable
 from typing import Any, cast
 
+import py_trees
 import pytest
 from py_trees.common import Status
 
@@ -65,6 +66,7 @@ from vultron.core.behaviors.case.nodes.announce_admitted_act import (
 from vultron.core.behaviors.embargo.nodes.ending_notice import (
     EmbargoEndingKind,
     embargo_ending_notice,
+    embargo_ending_notice_nodes,
 )
 from vultron.core.behaviors.embargo.trigger_tree import terminate_embargo_bt
 from vultron.core.behaviors.sync.add_log_entry_tree import (
@@ -644,6 +646,99 @@ def test_shorter_revision_is_announced_to_each_unreached_signatory(
     assert _as_id(announce.in_reply_to) == activated_by
     assert getattr(announce, "attributed_to", None) is None
     assert announce.id_ not in manager.ledger_object_ids()
+
+
+class _OwnActivation(py_trees.behaviour.Behaviour):
+    """Stand-in for the CASE_MANAGER's own activation commit (``act_of``).
+
+    It puts *revision* in force, holds the CASE_MANAGER's ``Update`` that
+    activated it, and reports it in ``committed_activity_ids`` as the
+    commit node does; *commits* ``False`` reports nothing committed.
+    """
+
+    def __init__(self, dl: SqliteDataLayer, revision: Any, *, commits: bool):
+        super().__init__(name="OwnActivation")
+        self._dl = dl
+        self._revision = revision
+        self._commits = commits
+        self.committed_activity_ids: list[str] = []
+        self.activation = activate_embargo_activity(
+            revision,
+            in_reply_to=SEEDED_PROPOSAL_ID,
+            context=CASE_ID,
+            actor=MANAGER,
+            at=authored_at(),
+        )
+
+    def update(self) -> Status:
+        case = cast(as_VulnerabilityCase, self._dl.read(CASE_ID))
+        embargo_register.activate(case, self._revision)
+        self._dl.save(case)
+        self._dl.create(self.activation)
+        if self._commits:
+            self.committed_activity_ids = [self.activation.id_]
+        return Status.SUCCESS
+
+
+def _run_own_activation(
+    manager: _Manager, *, commits: bool
+) -> tuple[_OwnActivation, Any]:
+    """Bracket the CASE_MANAGER's own activation of a 30-day revision."""
+    activation = _OwnActivation(
+        manager.dl, manager.stage_revision(end_in_days=30), commits=commits
+    )
+    capture, notices = embargo_ending_notice_nodes(
+        CASE_ID, act_of=cast(Any, activation)
+    )
+    result = run_tree(
+        BTBridge(
+            datalayer=manager.dl,
+            trigger_activity=TriggerActivityAdapter(manager.dl),
+            sync_port=SyncActivityAdapter(manager.dl),
+            wire_render_port=As2WireRenderAdapter(),
+        ),
+        tree=py_trees.composites.Sequence(
+            name="OwnActivationBT",
+            memory=False,
+            children=[capture, activation, notices],
+        ),
+        actor_id=MANAGER,
+    )
+    return activation, result
+
+
+@pytest.mark.spec("CM-31-030")
+def test_the_managers_own_shorter_revision_is_announced_as_its_own_update() -> (
+    None
+):
+    """``act_of``: an owner that is its own CASE_MANAGER announces its own act.
+
+    The trigger path commits the CASE_MANAGER's ``Update``; the notice
+    carries that act, not a received one (ADR-0203).
+    """
+    manager = _Manager()
+
+    activation, result = _run_own_activation(manager, commits=True)
+    assert result.status == Status.SUCCESS, result.feedback_message
+
+    act_id = activation.activation.id_
+    announce = manager.announce_of(act_id)
+    assert manager.announced_to(act_id) == _unreached_signatories()
+    assert _as_id(announce.in_reply_to) == act_id
+
+
+@pytest.mark.spec("BT-14-001")
+def test_a_notice_owed_for_an_act_that_committed_nothing_is_a_wiring_fault() -> (
+    None
+):
+    """``act_of`` that committed no act leaves the notice nothing to carry."""
+    manager = _Manager()
+
+    _, result = _run_own_activation(manager, commits=False)
+
+    assert result.internal_error
+    assert "committed no act" in result.feedback_message
+    assert manager.announces().get(REVISION_ID) is None
 
 
 @pytest.mark.spec("CM-31-030")

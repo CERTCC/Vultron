@@ -38,7 +38,7 @@ The checks:
    ungated writes are the design: the ledger replay itself, the bootstrap
    trees that mint a case or seed a replica before any CASE_MANAGER gate could
    pass, the paused-signatory embargo
-   teardown the CASE_MANAGER's direct notice carries (CM-31-010), and the
+   teardown the CASE_MANAGER's Announce of the end carries (CM-31-010), and the
    write a diversion makes inside a tree that declares the CASE_MANAGER path
    alone, where the declaration is the gate (HP-01-042).  Every other
    received-side state write is now CASE_MANAGER-gated (#3814): the

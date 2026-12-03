@@ -1283,7 +1283,7 @@ def test_factory_rejects_a_context_naming_another_case() -> None:
 
 def test_a_tree_that_commits_nothing_judges_the_context_case() -> None:
     """A notice tree (no commit) checks the sender against the case its
-    activity names, as the received ``Announce(EmbargoEvent)`` tree does."""
+    activity names, as the received embargo ``Announce`` trees do."""
     tree = create_receive_activity_tree(
         name="RuleTreeBT",
         paths=IN_CASE_PATHS,

@@ -111,9 +111,8 @@ lookup table is mostly links.
   (MSM-08-009). One wire activity can carry occasions with different senders: a
   participant's `Invite(EmbargoEvent)` to the CASE_MANAGER and the CASE_MANAGER's
   `Invite(EmbargoEvent)` to a participant match one entry and one use case, so they are
-  two occasions (`embargo-proposal` and `relay-embargo-proposal`); the termination
-  `Update(EmbargoEvent)` likewise has the Case Owner's `embargo-termination` and
-  the CASE_MANAGER's `embargo-termination-notice`. `SemanticEntry` refuses an
+  two occasions (`embargo-proposal` and `relay-embargo-proposal`). `SemanticEntry`
+  refuses an
   occasion whose addressee is a side its use case's rule leaves empty; an
   exemption constrains no addressee until it closes.
 
