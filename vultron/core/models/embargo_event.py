@@ -127,6 +127,27 @@ class EmbargoEvent(CoreObject):
             }
         )
 
+    def changed_terms(self, held: EmbargoEvent) -> tuple[str, ...]:
+        """The terms this carried embargo changes on *held*, the record held.
+
+        The one comparison of an embargo's terms, its register state aside
+        (``status``, ``replaces``, ``termination``): the receiver decides
+        the register step from its own register (ADR-0202).  The Case
+        Owner's ``Update`` of an embargo changes only its register state, as
+        its terms change only by a revision proposal (ADR-0199); a proposal
+        reusing a held id must hold the held terms (EMB-18-015).  Returns the
+        names of the terms that differ, sorted: empty when none does.
+        """
+        mine = self.with_register_state().model_dump()
+        theirs = held.with_register_state().model_dump()
+        return tuple(
+            sorted(
+                name
+                for name in mine.keys() | theirs.keys()
+                if mine.get(name) != theirs.get(name)
+            )
+        )
+
     def with_subject(self, subject_id: str) -> EmbargoEvent:
         """Return this embargo re-scoped to *subject_id*, identity kept.
 
