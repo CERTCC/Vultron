@@ -85,7 +85,7 @@ A driving adapter receives the request.
 The HTTP inbox lives in `vultron/adapters/driving/fastapi/`, returns `202 Accepted` immediately, and runs the pipeline as a background task so the sender is never blocked.
 
 The wire layer turns bytes into meaning.
-The AS2 parser checks structural validity, `rehydrate()` resolves referenced objects into full inline objects, and the semantic extractor (`vultron/wire/as2/extractor/`) matches the activity against an ordered pattern registry to produce a domain-level `MessageSemantics` value.
+The AS2 parser checks structural validity, a resolve step replaces each bare reference with the object the receiver holds and keeps every inline object as its sender sent it ([ADR-0224](../adr/0224-a-received-activity-is-routed-and-handled-as-its-sender-sent-it.md)), and the semantic extractor (`vultron/wire/as2/extractor/`) matches the activity against an ordered pattern registry to produce a domain-level `MessageSemantics` value.
 The parser also decides what happens to every unrecognized key, at every depth (MV-11, [ADR-0211](../adr/0211-one-set-of-classes-for-the-domain-model-with-as2-as-its-wire-format.md)).
 A misspelling of a field the receiver reads refuses the whole activity, and any other unknown key is set aside and logged.
 The semantic extractor is the single place where AS2 structure becomes domain intent (ARCH-03-001), so the rest of the core never inspects wire shapes.

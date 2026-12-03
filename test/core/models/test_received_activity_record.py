@@ -319,26 +319,24 @@ def test_the_default_record_is_an_archive_owing_nothing():
     assert record.stage is ReceivedStage.ARCHIVED
     assert record.replay_owed is False
     assert record.awaiting_case_id is None
-    assert record.replay_rows_json == "[]"
 
 
 @pytest.mark.spec("IO-03-009")
-def test_the_replay_rows_round_trip_through_the_datalayer(dl):
-    """The staged inline rows the replay needs survive storage (IO-03-009)."""
-    rows = json.dumps([{"id_": NOTE_ID, "type_": "Note", "data_": "{}"}])
-    dl.create(
-        ReceivedActivityRecord(
-            activity_id=ACTIVITY_ID,
-            received_body=_body(),
-            stage=ReceivedStage.HELD,
-            replay_owed=True,
-            replay_rows_json=rows,
-            received_at=ACT_AT,
-        )
+def test_a_held_record_holds_the_body_and_no_rows_staged_from_it(dl):
+    """A replay re-parses the body, so a hold keeps nothing beside it."""
+    from vultron.core.services.received_holding import hold_for_replay
+
+    assert hold_for_replay(
+        dl, ACTIVITY_ID, _body(), received_at=ACT_AT, awaiting_case_id=None
     )
     stored = dl.read(ReceivedActivityRecord.build_id(ACTIVITY_ID))
-    assert stored.replay_rows_json == rows
-    assert json.loads(stored.replay_rows_json)[0]["id_"] == NOTE_ID
+    assert isinstance(stored, ReceivedActivityRecord)
+    assert stored.replay_owed
+    assert "replay_rows_json" not in type(stored).model_fields
+    with pytest.raises(ValidationError):
+        ReceivedActivityRecord.model_validate(
+            {**stored.model_dump(), "replay_rows_json": "[]"}
+        )
 
 
 # --------------------------------------------------------------------------

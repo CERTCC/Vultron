@@ -3,8 +3,8 @@
 Unit tests for vultron.adapters.driving.fastapi.routers.actors._inbox.
 
 Tests inbox processing helpers in isolation from the HTTP layer.  Ingress
-writes nothing to the receiver's store (DL-06-006); the staged rebuild's
-tests are in ``test/adapters/driving/fastapi/test_inbox_staging.py``.
+writes nothing to the receiver's store (DL-06-006); the tests of routing
+a delivery as received are in ``test/adapters/driving/fastapi/test_inbox_holding.py``.
 """
 
 #  Copyright (c) 2025-2026 Carnegie Mellon University and Contributors.

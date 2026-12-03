@@ -21,7 +21,7 @@ noted under the delivery's activity id, and the ingress adapter seals them
 on the activity it parses from that body, beside its received evidence.
 Intake then records them in the received record's first save, and every
 later save of the record, a hold or the archive, keeps them (SIG-03-004).
-A replay seals them again from the held record it rebuilds from.
+A replay seals them again from the held record whose body it re-parses.
 """
 
 from collections.abc import Sequence

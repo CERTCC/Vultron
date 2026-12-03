@@ -38,8 +38,8 @@ from vultron.adapters.driving.fastapi.inbox_orchestration import (
     FastAPIQueuePort,
     FastAPIReceivedOutcomePort,
 )
-from vultron.adapters.inbox_staging import (
-    InlineObjectStaging,
+from vultron.adapters.inbox_holding import (
+    InboxHolding,
 )
 from vultron.core.behaviors.case.nodes.proposal_announcement import (
     announced_case_id,
@@ -107,17 +107,17 @@ def _body(activity: as_Activity) -> dict[str, Any]:
 def _deliver(dl: SqliteDataLayer, activity: as_Activity) -> InboxOutcome:
     """Deliver *activity* through the real inbox, as a sender would.
 
-    Production wiring throughout (IBP-04-002): parse, staged rebuild,
+    Production wiring throughout (IBP-04-002): parse, reference resolution,
     extraction, deferral and dispatch to the real use case.
     """
-    staging = InlineObjectStaging(dl)
+    holding = InboxHolding(dl)
     return process_payload(
         _body(activity),
-        FastAPIIngressAdapter(dl=dl, staging=staging),
+        FastAPIIngressAdapter(dl=dl, holding=holding),
         FastAPIDispatchAdapter(
             dl=dl, actor_id=_RECEIVER_URI, dispatcher=make_dispatcher()
         ),
-        FastAPIQueuePort(dl=dl, actor_dl=dl, staging=staging),
+        FastAPIQueuePort(dl=dl, actor_dl=dl, holding=holding),
         received_outcome_port=FastAPIReceivedOutcomePort(dl),
         arrived_at=SystemClock().now(),
     )

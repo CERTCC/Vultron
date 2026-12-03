@@ -33,7 +33,7 @@ import py_trees
 
 from vultron.config.actor import ActorConfig
 from vultron.core.behaviors.act_key_scope import with_act_keys
-from vultron.core.behaviors.act_keys import EMBARGO
+from vultron.core.behaviors.act_keys import CASE_ID, EMBARGO, EMBARGO_ID
 from vultron.core.behaviors.case.nodes.path_branch import OnPaths
 from vultron.core.behaviors.case.nodes.received_path import ReceivedPath
 from vultron.core.behaviors.case.receive_activity_tree import (
@@ -50,6 +50,7 @@ from vultron.core.behaviors.embargo.nodes import (
     IndexReceivedEmbargoProposalNode,
     OwnerMayAutoAcceptEmbargoNode,
     PersistEmbargoEventNode,
+    ProposedEmbargoIsTheCasesNode,
     ProposeEmbargoLifecycleNode,
     RelayEmbargoInviteToEachNode,
     SendEmbargoInviteAnswerNode,
@@ -278,6 +279,13 @@ def invite_to_embargo_on_case_tree(
             # Reject (ID-04-005).
             invitee_not_yet_answered_guard(
                 invitee_id=invitee_id, invite_id=invite_id
+            ),
+            # The inline embargo routes as sent (ADR-0224), so the record
+            # held under its id is read here: both must be the case's
+            # (EMB-18-004, HP-08-006).
+            with_act_keys(
+                ProposedEmbargoIsTheCasesNode(),
+                {CASE_ID: case_id, EMBARGO_ID: embargo_id, EMBARGO: embargo},
             ),
             # EM admits the proposal, and its terms are new: a proposal of
             # terms the case already holds, under whatever ids and from

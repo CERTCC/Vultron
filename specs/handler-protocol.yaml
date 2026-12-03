@@ -1508,11 +1508,11 @@ groups:
       entry.
     rationale: >-
       The handler stores each note and links it to its case, as the case management data
-      model requires. The refusal uses only the id. The inbox routing rebuild gives the
-      handler the stored note, not the carried note (IO-03-004). Thus a rule that
-      compares the two copies could never find a difference on the inbox path. Without
-      the refusal, an `Add` that names a note of a different case would attach it. Its
-      content would then go to the participants of the target case.
+      model requires. The refusal uses only the id. The inbox gives the handler the
+      carried note as sent (ADR-0224), so the guard reads the stored note by id and
+      keys on that alone, whatever the carried copy says. Without the refusal, an
+      `Add` that names a note of a different case would attach it. Its content would
+      then go to the participants of the target case.
     relationships:
     - rel_type: depends_on
       spec_id: IO-03-004
@@ -1535,7 +1535,8 @@ groups:
       A note or status belongs to one case. If a handler attached an object of a
       different case, it would commit that object to the case ledger of the target case.
       It would also send the object to the participants of the target case. The check
-      uses the stored record, because the inbox routes the stored record (IO-03-004).
+      reads the stored record by id, because the inbox routes the carried copy as sent
+      (ADR-0224).
     relationships:
     - rel_type: extends
       spec_id: HP-08-006
@@ -1598,9 +1599,9 @@ groups:
       whatever the carried note says. The exception is a redelivery that HP-08-011
       covers.
     rationale: >-
-      An `Add(Note)` introduces a new note. The inbox routing rebuild gives the
-      handler the stored note, not the carried note (IO-03-004), so only the id can
-      show the clash. Without the refusal, an `Add` that names a note of a different
+      An `Add(Note)` introduces a new note. The inbox gives the handler the carried
+      note as sent (ADR-0224), so the guard reads the stored note by id, and the id
+      alone shows the clash. Without the refusal, an `Add` that names a note of a different
       case would attach it, and its content would go to the wrong participants.
     verification: >-
       In `test/core/use_cases/received/test_note.py::TestNoteUseCases`,

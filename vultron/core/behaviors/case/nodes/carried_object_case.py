@@ -36,8 +36,8 @@ class CarriedObjectInTargetCaseNode(DataLayerConditionWithPorts):
 
     The object checked is the one the tree goes on to attach: the record
     stored under *object_id* when the store holds one, else the carried
-    copy.  The inbox's routing rebuild already prefers a stored record
-    (IO-03-004), so this guard reads the same object on every path.
+    copy.  The tree receives the object as its sender carried it
+    (ADR-0224), so this guard reads the stored record by id itself.
     Read-only, so it runs before the guarded commit (CLP-10-006).
     """
 
