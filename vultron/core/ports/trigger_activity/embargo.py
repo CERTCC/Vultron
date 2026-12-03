@@ -23,7 +23,7 @@ Embargo proposal, answers, activation, withdrawal and termination.
 from datetime import datetime, timedelta
 from typing import Protocol
 
-from vultron.core.models.embargo_termination import TerminationCause
+from vultron.core.models.embargo_termination import EmbargoTermination
 
 
 class TriggerEmbargoPort(Protocol):
@@ -242,24 +242,24 @@ class TriggerEmbargoPort(Protocol):
         case_id: str,
         actor: str,
         *,
-        cause: TerminationCause | None = None,
+        termination: EmbargoTermination,
         to: list[str] | None = None,
-        attributed_to: str | None = None,
         at: datetime,
         in_reply_to: str | None,
     ) -> tuple[str, str]:
-        """Create and persist a ``Remove(EmbargoEvent)`` ET activity.
+        """Create and persist an ``Update(EmbargoEvent{status: TERMINATED})`` ET activity.
 
-        Corresponds to the ET (Embargo Termination) protocol message.
-        *cause* is why the embargo ended, ``END_TIME_REACHED`` included,
-        carried as ``terminationCause`` (EMB-13-005, ADR-0203), or ``None``
-        for an early end that names none.  The
-        CASE_MANAGER passes the cause it records on its own ``TERMINATED``
-        entry.
-        *attributed_to*, when given, names the actor whose request the
-        CASE_MANAGER is carrying out (CM-24-002), as on the CM-31-009 notice
-        to a bound signatory the ledger no longer reaches, and *in_reply_to*
-        that request (CM-24-020).
+        Corresponds to the ET (Embargo Termination) protocol message
+        (ADR-0203).  The embargo is carried inline with *termination* as the
+        activity states it
+        (:meth:`~vultron.core.models.embargo_termination.EmbargoTermination.stated`):
+        its cause, ``END_TIME_REACHED`` included, ``causedBy`` naming the
+        activity itself unless *termination* names another act, and a
+        ``summary``.  The CASE_MANAGER passes the termination it records on
+        the ``TERMINATED`` embargo, and stores ``termination.stated(id)``
+        for the id returned, so the embargo it stores is the one it sends
+        (EMB-13-010).  *in_reply_to* is the act the termination follows in
+        its thread, ``None`` when it starts one (ADR-0204).
         Returns ``(activity_id, activity_dict)``.
         """
         ...

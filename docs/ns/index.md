@@ -130,7 +130,6 @@ A type with a "Subtype of" entry refines that ActivityStreams type: it is transm
 | `systemName` | plain | The name of the system that issued a vulnerability identifier |
 | `term` | plain | The cluster term in which the CASE_MANAGER committed a case ledger entry; absent on a single-node deployment |
 | `termination` | plain | How a terminated embargo ended: its cause, END_TIME_REACHED included, the act that caused it when known, and a reason |
-| `terminationCause` | plain | Why an embargo ended, on the Remove that terminates it: an object whose kind is END_TIME_REACHED, THREAT_SIGNAL, FIX_READY, FIX_DEPLOYED or OTHER |
 | `tracker` | plain | The name of the participant's own system that a tracking ID comes from, as free text |
 | `trackingIds` | set | A participant's own tracking IDs for a case, such as its internal ticket numbers, each an object with a value and an optional tracker |
 | `value` | plain | The ID a participant's own system gives a case, such as a ticket number, as opaque text |

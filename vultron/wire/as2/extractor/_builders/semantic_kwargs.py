@@ -159,23 +159,6 @@ def _content_kwargs(
     kwargs: dict[str, object] = {}
     if "ledger_position" in event_class.model_fields:
         kwargs["ledger_position"] = _ledger_position(activity, event_class)
-    if "termination_cause" in event_class.model_fields:
-        # A termination Remove carries its cause, END_TIME_REACHED included,
-        # as ``terminationCause``, or none for an early end whose sender
-        # named none (EMB-13-005, ADR-0203).
-        # The wire model has already validated the cause against the cause
-        # kinds (EMB-13-012), so core receives a valid one (ADR-0032).
-        kwargs["termination_cause"] = getattr(
-            activity, "termination_cause", None
-        )
-    elif getattr(activity, "termination_cause", None) is not None:
-        # Only a termination Remove(EmbargoEvent) has a why (EMB-13-005).
-        # Any other Remove naming one is refused here, so the cause never
-        # reaches a ledger snapshot through an activity that cannot carry it.
-        raise VultronParseValidationError(
-            f"activity {activity.id_!r} carries a terminationCause, but only"
-            " a termination Remove(EmbargoEvent) may name one (EMB-13-005)"
-        )
     return kwargs
 
 

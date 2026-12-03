@@ -44,6 +44,7 @@ from vultron.core.models.events.case import CreateCaseReceivedEvent
 from vultron.core.models.events.embargo import (
     ActivateEmbargoOnCaseReceivedEvent,
     RejectEmbargoProposalOnCaseReceivedEvent,
+    TerminateEmbargoOnCaseReceivedEvent,
 )
 from vultron.semantic_registry import (
     SEMANTIC_REGISTRY,
@@ -126,8 +127,14 @@ NO_ROW: dict[tuple[type[VultronEvent], str], str] = {
         for event_class in (
             ActivateEmbargoOnCaseReceivedEvent,
             RejectEmbargoProposalOnCaseReceivedEvent,
+            TerminateEmbargoOnCaseReceivedEvent,
         )
     },
+    (TerminateEmbargoOnCaseReceivedEvent, "stated_termination"): (
+        "the termination the TERMINATED embargo carries: the embargo refuses"
+        " a TERMINATED status without one when it is parsed (ADR-0202), so"
+        " no message reaches the event without it"
+    ),
 }
 
 

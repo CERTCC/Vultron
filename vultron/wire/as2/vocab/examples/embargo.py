@@ -14,7 +14,10 @@
 from datetime import timedelta
 
 from vultron.core.models.embargo_consent import EmbargoConsent
-from vultron.core.models.embargo_termination import FixDeployedCause
+from vultron.core.models.embargo_termination import (
+    EmbargoTermination,
+    FixDeployedCause,
+)
 from vultron.core.states.participant_embargo_consent import (
     EmbargoConsentState,
 )
@@ -28,7 +31,7 @@ from vultron.wire.as2.factories import (
     em_reject_embargo_activity,
     em_undo_embargo_invite_activity,
     reject_embargo_proposal_activity,
-    remove_embargo_from_case_activity,
+    terminate_embargo_activity,
     update_embargo_consent_activity,
     withdraw_from_embargo_activity,
 )
@@ -39,7 +42,6 @@ from vultron.wire.as2.vocab.base.objects.activities.transitive import (
     as_Invite,
     as_Leave,
     as_Reject,
-    as_Remove,
     as_Undo,
     as_Update,
 )
@@ -418,7 +420,7 @@ def announce_embargo() -> as_Announce:
 def announce_embargo_termination() -> as_Announce:
     """The CASE_MANAGER announces that the embargo has ended (EMB-19-001).
 
-    After it tears the embargo down on a Case Owner's ``Remove(EmbargoEvent)`` sent
+    After it tears the embargo down on a Case Owner's termination ``Update`` sent
     before the end time, the CASE_MANAGER sends ``Announce(EmbargoEvent)`` naming
     the terminated embargo to every other active participant except a Closed
     Participant, the Case Owner (the vendor) included (CM-10-004,
@@ -436,43 +438,46 @@ def announce_embargo_termination() -> as_Announce:
     )
 
 
-def remove_embargo() -> as_Remove:
-    """The Case Owner's ``Remove(EmbargoEvent)`` ending the embargo early.
+def terminate_embargo() -> as_Update:
+    """The Case Owner's ``Update(EmbargoEvent)`` ending the embargo early.
 
-    It names why as ``terminationCause`` (EMB-13-005): here the fix is
-    deployed.  The CASE_MANAGER records the owner's cause as given.
+    The embargo is carried with its ``status`` set to ``TERMINATED`` and its
+    termination (ADR-0203): the cause, here that the fix is deployed, the
+    ``Update`` itself as ``causedBy``, and a ``summary`` (EMB-13-010).  The
+    CASE_MANAGER admits the owner's ``Update`` as the ledger entry and
+    records the owner's cause as given (EMB-13-013).
     """
     _vendor = vendor()
     _case = case()
-    activity = remove_embargo_from_case_activity(
+    return terminate_embargo_activity(
         embargo_event(90),
+        EmbargoTermination(cause=FixDeployedCause()),
         actor=_vendor.id_,
-        origin=_case.id_,
-        cause=FixDeployedCause(),
+        context=_case.id_,
+        to=[case_actor().id_],
         at=EXAMPLE_TIMESTAMP,
     )
-    return activity
 
 
-def notify_embargo_termination() -> as_Remove:
-    """The CASE_MANAGER's ``Remove(EmbargoEvent)`` telling a participant the embargo
-    has ended.
+def notify_embargo_termination() -> as_Update:
+    """The CASE_MANAGER's ``Update(EmbargoEvent)`` telling a participant the
+    ledger no longer reaches that the embargo has ended (CM-31-009).
 
-    The CASE_MANAGER addresses its own termination to every other participant
-    (EMB-19-001), naming the Case Owner it acts for in ``attributedTo`` and
-    the Owner's ``Remove`` in ``inReplyTo`` (CM-24-020).  The wire form is
-    the Case Owner's ``Remove(EmbargoEvent)``; only the
-    sender and addressee differ (MSM-08-009).
+    It carries the termination the CASE_MANAGER stored, whose ``causedBy``
+    names the Case Owner's ``Update`` that ended the embargo, and names that
+    act in ``inReplyTo``.  It credits no other actor: the wire form is the
+    Case Owner's own ``Update(EmbargoEvent)``, and only the sender and
+    addressee differ (MSM-08-009).
     """
     _case = case()
-    return remove_embargo_from_case_activity(
+    ended_by = terminate_embargo()
+    return terminate_embargo_activity(
         embargo_event(90),
+        # As the CASE_MANAGER stored it from the owner's Update.
+        EmbargoTermination(cause=FixDeployedCause()).stated(ended_by.id_),
         actor=case_actor().id_,
-        attributed_to=vendor().id_,
-        in_reply_to=remove_embargo().id_,
+        in_reply_to=ended_by.id_,
         to=[coordinator().id_],
-        origin=_case.id_,
         context=_case.id_,
-        cause=FixDeployedCause(),
         at=EXAMPLE_TIMESTAMP,
     )

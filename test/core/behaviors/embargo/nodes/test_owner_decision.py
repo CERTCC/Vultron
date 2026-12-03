@@ -64,6 +64,7 @@ from vultron.core.models.activity import VultronActivity
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_participant import CaseParticipant
 from vultron.core.models.embargo_consent import EmbargoConsent
+from vultron.core.models.embargo_termination import EmbargoTermination
 from vultron.core.models.note import VultronNote
 from vultron.core.services.embargo_lifecycle import EmbargoLifecycleResult
 from vultron.core.states.cs import CS_pxa
@@ -204,19 +205,21 @@ class TestIsOpenEmbargoProposalNode:
 
 
 def _terms_guard_node(
-    case_id: str, carried: as_EmbargoEvent
+    case_id: str, carried: as_EmbargoEvent, *, admit_unheld: bool = False
 ) -> tuple[Status, py_trees.behaviour.Behaviour]:
     """Tick the guard with *carried* as the Update's embargo."""
     node = with_act_keys(
-        OwnerUpdateKeepsEmbargoTermsNode(),
+        OwnerUpdateKeepsEmbargoTermsNode(admit_unheld=admit_unheld),
         {CASE_ID_KEY: case_id, EMBARGO_KEY: carried},
     )
     return _tick(node), node
 
 
-def _terms_guard(case_id: str, carried: as_EmbargoEvent) -> Status:
+def _terms_guard(
+    case_id: str, carried: as_EmbargoEvent, *, admit_unheld: bool = False
+) -> Status:
     """Tick the guard with *carried* as the Update's embargo."""
-    return _terms_guard_node(case_id, carried)[0]
+    return _terms_guard_node(case_id, carried, admit_unheld=admit_unheld)[0]
 
 
 class TestOwnerUpdateKeepsEmbargoTermsNode:
@@ -276,6 +279,56 @@ class TestOwnerUpdateKeepsEmbargoTermsNode:
         ).with_register_state(EmbargoRegisterStatus.ACTIVE)
 
         assert _terms_guard(case.id_, stranger) is Status.FAILURE
+
+    @pytest.mark.spec("CM-31-042")
+    def test_an_embargo_off_the_register_passes_when_unheld_is_admitted(
+        self, dl: SqliteDataLayer
+    ):
+        """The termination tree admits an embargo the register lacks: a
+        paused replica can hear of a revision's end before the revision."""
+        case, _, _, _ = _case_with_owner(
+            dl, "terms-unheld", em_state=EM.ACTIVE
+        )
+        setup_blackboard(dl, actor_id=MANAGER)
+        stranger = make(
+            as_EmbargoEvent,
+            id_=f"{case.id_}/embargo_events/unseen-revision",
+            context=case.id_,
+            end_time=days_from_now(30),
+        ).with_register_state(
+            EmbargoRegisterStatus.TERMINATED,
+            termination=EmbargoTermination.other(),
+        )
+
+        status, node = _terms_guard_node(case.id_, stranger, admit_unheld=True)
+
+        assert status is Status.SUCCESS
+        assert "no term to change" in node.feedback_message
+
+    @pytest.mark.spec("VAM-05-010")
+    def test_a_held_embargo_whose_terms_change_fails_when_unheld_is_admitted(
+        self, dl: SqliteDataLayer
+    ):
+        """Admitting the unheld embargo admits no change to a held one."""
+        case, _, open_id, _ = _case_with_owner(
+            dl, "terms-unheld-changed", em_state=EM.ACTIVE
+        )
+        setup_blackboard(dl, actor_id=MANAGER)
+        held = case.registered_embargo(open_id)
+        assert held is not None
+        changed = as_EmbargoEvent.model_validate(
+            {
+                **held.model_dump(),
+                "end_time": days_from_now(200),
+                "status": EmbargoRegisterStatus.TERMINATED,
+                "termination": EmbargoTermination.other(),
+            }
+        )
+
+        status, node = _terms_guard_node(case.id_, changed, admit_unheld=True)
+
+        assert status is Status.FAILURE
+        assert "end_time" in node.feedback_message
 
     def test_a_missing_case_fails(self, dl: SqliteDataLayer):
         setup_blackboard(dl, actor_id=MANAGER)

@@ -69,10 +69,10 @@ A participant-state move arrives in two layers: the **act** (an activity such as
   effect whose semantic type no replica replays blinds every replica (RSH-08-004
   before RSH-08-003).
 - **The one exception** is a signatory whose ledger stream is paused: the
-  CASE_MANAGER's direct `Remove(EmbargoEvent)` or `Announce(EmbargoEvent)` is its
-  only channel, so it applies its own teardown (through the one apply
-  function, ADR-0124) or revision (through `EmbargoLifecycle`), gated on
-  `AwaitsEmbargoEndingNoticeNode` (CM-31-010).
+  CASE_MANAGER's direct termination `Update(EmbargoEvent)` or
+  `Announce(EmbargoEvent)` is its only channel, so it applies its own teardown
+  (through the one apply function, ADR-0124) or revision (through
+  `EmbargoLifecycle`), gated on `AwaitsEmbargoEndingNoticeNode` (CM-31-010).
 
 ## One authorization gate (ADR-0210)
 

@@ -23,8 +23,8 @@ one idempotent termination path, :func:`end_embargo_at_end_time_bt`:
 - an **outside request**, such as a Sentinel monitoring embargo timers,
   through the terminate-embargo trigger with the ``END_TIME_REACHED`` cause.
 
-Both commit the CASE_MANAGER's ``Remove(EmbargoEvent)`` with the
-``terminationCause`` ``END_TIME_REACHED`` and run the full cascade of ``terminate_embargo_bt``.
+Both commit the CASE_MANAGER's termination ``Update(EmbargoEvent)`` with the
+cause ``END_TIME_REACHED`` and run the full cascade of ``terminate_embargo_bt``.
 Whichever arrives second finds the embargo ended, commits nothing and is
 answered as already done, so it never reaches the register, which accepts
 no change once an entry is ``TERMINATED``::
@@ -40,7 +40,7 @@ no change once an entry is ``TERMINATED``::
        └─ EndEmbargoAtEndTimeBT
 
 The decision commits one CASE_MANAGER entry for each AS2 activity the
-termination needs: the ``Remove``, whose register step also cancels every
+termination needs: the ``Update``, whose register step also cancels every
 open proposal, so no prefix of the entries shows the embargo ``TERMINATED``
 beside a ``PROPOSED`` one (EP-08-004), then the ``Add(CaseStatus)`` and each
 re-issued stub ``Invite`` (CLP-10-052).
@@ -204,7 +204,7 @@ def end_embargo_at_end_time_bt(
     otherwise ``terminate_embargo_bt`` ends it with ``END_TIME_REACHED``
     claimed at the act's instant — refused before the embargo's end time —
     and runs the full cascade.  *activity_builder* is the trigger's own builder; ``None``
-    lets the commit node build the ``Remove`` (the lazy check).
+    lets the commit node build the ``Update`` (the lazy check).
     """
     return py_trees.composites.Selector(
         name="EndEmbargoAtEndTimeBT",

@@ -252,8 +252,8 @@ def vultron_property_terms() -> dict[str, str | dict[str, str]]:
     """Map each Vultron-namespace wire property to its typed JSON-LD term.
 
     A property is a field marked with
-    :func:`~vultron.core.models.base.vultron_property`, such as a termination
-    ``Remove``'s ``terminationCause`` (EMB-13-005) or a case's
+    :func:`~vultron.core.models.base.vultron_property`, such as an embargo's
+    ``termination`` (EMB-13-010) or a case's
     ``ledgerPosition`` (SYNC-16-005).  The fields walked are those of every
     class whose fields travel on the wire (:func:`wire_field_classes`).  The
     term is keyed by the field's wire name, and typed by its declared value

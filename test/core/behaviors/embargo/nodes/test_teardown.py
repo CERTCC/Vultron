@@ -55,8 +55,11 @@ from vultron.core.models.case_ledger import HashChainLedgerRecord
 from vultron.core.models.case_ledger_entry import CaseLedgerEntry
 from vultron.core.models.embargo_consent import EmbargoConsent
 from vultron.core.models.embargo_termination import (
+    DEFAULT_TERMINATION_SUMMARY,
     EmbargoTermination,
+    FixDeployedCause,
     FixReadyCause,
+    TerminationCauseKind,
     ThreatSignal,
 )
 from vultron.core.states.em import EM
@@ -558,7 +561,7 @@ class TestClearActiveEmbargoNode:
         assert updated.embargo_register == []
 
     @pytest.mark.spec("CM-23-016")
-    def test_ends_only_the_embargo_the_remove_names(self):
+    def test_ends_only_the_embargo_the_update_names(self):
         """A ``Remove`` naming an embargo not in force ends nothing, even
         though another embargo is in force (ADR-0122, #4294 AC-3)."""
         dl = SqliteDataLayer(
@@ -699,28 +702,56 @@ class TestClearActiveEmbargoNode:
         assert unchanged.current_status.em.state == EM.ACTIVE
 
 
-def _remove_entry(
-    case_id: str, embargo_id: str | None, cause: object = None
+_NO_TERMINATION = object()
+
+
+def _termination_entry(
+    case_id: str,
+    embargo_id: str | None,
+    cause: object = None,
+    *,
+    termination: object = _NO_TERMINATION,
+    activity_id: str | None = "",
+    inline: bool = True,
 ) -> CaseLedgerEntry:
-    """The CASE_MANAGER's ``Remove(EmbargoEvent)`` entry naming *embargo_id*."""
+    """The CASE_MANAGER's termination ``Update(EmbargoEvent)`` entry naming
+    *embargo_id*, its termination naming *cause* (``OTHER`` by default).
+
+    *termination* replaces the whole termination (``None`` leaves it out);
+    an *activity_id* of ``None`` leaves the snapshot's id out; *inline*
+    ``False`` names the embargo by its bare id.
+    """
+    entry_id = f"{case_id}/activities/terminate"
+    carried: dict[str, object] = {
+        "id": embargo_id,
+        "type": "EmbargoEvent",
+        "status": "TERMINATED",
+    }
+    if termination is _NO_TERMINATION:
+        carried["termination"] = {
+            "cause": cause if cause is not None else {"kind": "OTHER"}
+        }
+    elif termination is not None:
+        carried["termination"] = termination
+    snapshot: dict[str, object] = {
+        "type": "Update",
+        "object": (
+            (carried if inline else embargo_id)
+            if embargo_id is not None
+            else None
+        ),
+        "published": now_utc().isoformat(),
+        "context": case_id,
+    }
+    if activity_id is not None:
+        snapshot["id"] = activity_id or entry_id
     return _to_persistable_entry(
         HashChainLedgerRecord(
             case_id=case_id,
             log_index=0,
-            object_id=f"{case_id}/activities/remove",
+            object_id=entry_id,
             semantic_type=EMBARGO_TEARDOWN_SEMANTIC_TYPE,
-            payload_snapshot={
-                "id": f"{case_id}/activities/remove",
-                "type": "Remove",
-                "object": (
-                    {"id": embargo_id, "type": "EmbargoEvent"}
-                    if embargo_id is not None
-                    else None
-                ),
-                **({"terminationCause": cause} if cause is not None else {}),
-                "published": now_utc().isoformat(),
-                "context": case_id,
-            },
+            payload_snapshot=snapshot,
             prev_log_hash="0" * 64,
             received_at=ACT_AT,
         )
@@ -742,7 +773,7 @@ def _copy_node(
 
 
 class TestApplyEmbargoTeardownNode:
-    """The ``EmbargoTeardown`` replica slot copies a ``Remove`` entry."""
+    """The ``EmbargoTeardown`` replica slot copies a termination entry."""
 
     @staticmethod
     def _store(
@@ -763,20 +794,71 @@ class TestApplyEmbargoTeardownNode:
         """The entry's step terminates the embargo it names: EXITED."""
         dl, case = self._store("atn1", EM.ACTIVE)
 
-        status = _copy_node(dl, _remove_entry(case.id_, _e1(case))).update()
+        status = _copy_node(
+            dl, _termination_entry(case.id_, _e1(case))
+        ).update()
 
         assert status == py_trees.common.Status.SUCCESS
         updated = cast(VulnerabilityCase, dl.read(case.id_))
         assert updated.current_status.em.state == EM.EXITED
         assert updated.active_embargo is None
-        assert updated.embargo_termination == EmbargoTermination.other()
+        # The entry's termination is stored as the ledgered Update records
+        # it, naming the entry's Update as causedBy (EMB-13-010).
+        assert updated.embargo_termination == (
+            EmbargoTermination.other().ledgered(
+                f"{case.id_}/activities/terminate"
+            )
+        )
+
+    @pytest.mark.spec("EMB-13-010")
+    @pytest.mark.spec("EMB-13-016")
+    def test_stores_the_termination_the_entry_carries(self):
+        """The entry's cause and reason are stored as carried, and
+        ``causedBy`` names the ledgered Update itself, whatever act the
+        sender named: the replica works no cause out (EMB-13-017)."""
+        dl, case = self._store("atn-carried", EM.ACTIVE)
+        carried = {
+            "cause": {"kind": "FIX_DEPLOYED"},
+            "causedBy": "https://example.org/activities/owner-ends",
+            "summary": "The fix is out.",
+        }
+
+        status = _copy_node(
+            dl, _termination_entry(case.id_, _e1(case), termination=carried)
+        ).update()
+
+        assert status == py_trees.common.Status.SUCCESS
+        updated = cast(VulnerabilityCase, dl.read(case.id_))
+        assert updated.embargo_termination == EmbargoTermination(
+            cause=FixDeployedCause(),
+            caused_by=f"{case.id_}/activities/terminate",
+            summary="The fix is out.",
+        )
+
+    @pytest.mark.spec("EMB-13-010")
+    def test_a_termination_with_no_summary_takes_the_default_reason(self):
+        """A reason the sender gave none of is the cause kind's default, as
+        the CASE_MANAGER stores it, so every node stores the same one."""
+        dl, case = self._store("atn-nosummary", EM.ACTIVE)
+
+        _copy_node(dl, _termination_entry(case.id_, _e1(case))).update()
+
+        recorded = cast(
+            VulnerabilityCase, dl.read(case.id_)
+        ).embargo_termination
+        assert recorded is not None
+        assert recorded.caused_by == f"{case.id_}/activities/terminate"
+        assert (
+            recorded.summary
+            == DEFAULT_TERMINATION_SUMMARY[TerminationCauseKind.OTHER]
+        )
 
     def test_teardown_logged_at_info(self, caplog):
         """The copied teardown is a lifecycle milestone, logged at INFO."""
         dl, case = self._store("atn-log", EM.ACTIVE)
 
         with caplog.at_level(logging.INFO):
-            _copy_node(dl, _remove_entry(case.id_, _e1(case))).update()
+            _copy_node(dl, _termination_entry(case.id_, _e1(case))).update()
 
         assert any(
             r.levelno == logging.INFO
@@ -791,7 +873,9 @@ class TestApplyEmbargoTeardownNode:
         """REVISE → EXITED: the open revision is cancelled in the same step."""
         dl, case = self._store("atn2", EM.REVISE)
 
-        status = _copy_node(dl, _remove_entry(case.id_, _e1(case))).update()
+        status = _copy_node(
+            dl, _termination_entry(case.id_, _e1(case))
+        ).update()
 
         assert status == py_trees.common.Status.SUCCESS
         updated = cast(VulnerabilityCase, dl.read(case.id_))
@@ -808,7 +892,9 @@ class TestApplyEmbargoTeardownNode:
         dl, case = self._store("atn3", EM.EXITED)
         before = cast(VulnerabilityCase, dl.read(case.id_)).embargo_register
 
-        status = _copy_node(dl, _remove_entry(case.id_, _e1(case))).update()
+        status = _copy_node(
+            dl, _termination_entry(case.id_, _e1(case))
+        ).update()
 
         assert status == py_trees.common.Status.SUCCESS
         updated = cast(VulnerabilityCase, dl.read(case.id_))
@@ -818,10 +904,10 @@ class TestApplyEmbargoTeardownNode:
     def test_ends_the_embargo_the_entry_names_never_the_local_one(self):
         """An entry naming an embargo not in force here ends nothing, even
         with another in force (#4294 AC-3): as on the CASE_MANAGER, where
-        such a ``Remove`` is ledgered with no effect (CLP-02-013)."""
+        such an ``Update`` is ledgered with no effect (CLP-02-013)."""
         dl, case = self._store("atn-named", EM.REVISE)
         node = _copy_node(
-            dl, _remove_entry(case.id_, f"{case.id_}/embargo_events/e2")
+            dl, _termination_entry(case.id_, f"{case.id_}/embargo_events/e2")
         )
 
         status = node.update()
@@ -856,7 +942,9 @@ class TestApplyEmbargoTeardownNode:
         dl.create(participant)
         assert participant.is_signatory(stored.active_embargo_id)
 
-        status = _copy_node(dl, _remove_entry(case.id_, _e1(case))).update()
+        status = _copy_node(
+            dl, _termination_entry(case.id_, _e1(case))
+        ).update()
 
         assert status == py_trees.common.Status.SUCCESS
         updated_case = cast(VulnerabilityCase, dl.read(case.id_))
@@ -874,25 +962,41 @@ class TestApplyEmbargoTeardownNode:
         missing = "https://example.org/cases/nonexistent"
 
         status = _copy_node(
-            dl, _remove_entry(missing, f"{missing}/embargo_events/e1")
+            dl, _termination_entry(missing, f"{missing}/embargo_events/e1")
         ).update()
 
         assert status == py_trees.common.Status.SUCCESS
 
+    @pytest.mark.spec("EMB-13-012")
     @pytest.mark.parametrize(
-        ("cause", "names_embargo"),
+        "entry_kwargs",
         [
-            ("END_TIME_REACHED", True),
-            ({"kind": "LEAK"}, True),
-            (None, False),
+            {"cause": "END_TIME_REACHED"},
+            {"cause": {"kind": "LEAK"}},
+            {"names_embargo": False},
+            {"inline": False},
+            {"activity_id": None},
+            {"termination": None},
+            {"termination": {"summary": "no cause"}},
         ],
-        ids=["bare-kind", "unknown-kind", "no-embargo"],
+        ids=[
+            "bare-kind",
+            "unknown-kind",
+            "no-embargo",
+            "embargo-not-inline",
+            "no-activity-id",
+            "no-termination",
+            "termination-with-no-cause",
+        ],
     )
-    def test_refuses_a_malformed_entry(self, cause, names_embargo):
-        """A malformed cause, or no embargo named: FAILURE, unchanged."""
+    def test_refuses_a_malformed_entry(self, entry_kwargs):
+        """A malformed or missing termination, or an entry that names no
+        inline embargo or no act: FAILURE, unchanged, not persisted."""
         dl, case = self._store("atn-bad", EM.ACTIVE)
-        entry = _remove_entry(
-            case.id_, _e1(case) if names_embargo else None, cause
+        kwargs = dict(entry_kwargs)
+        names_embargo = kwargs.pop("names_embargo", True)
+        entry = _termination_entry(
+            case.id_, _e1(case) if names_embargo else None, **kwargs
         )
 
         status = _copy_node(dl, entry).update()
@@ -916,7 +1020,9 @@ class TestApplyEmbargoTeardownNode:
         dl.create(case)  # the embargo record itself is not stored
         node = _copy_node(
             dl,
-            _remove_entry(case.id_, _e1(case), {"kind": "END_TIME_REACHED"}),
+            _termination_entry(
+                case.id_, _e1(case), {"kind": "END_TIME_REACHED"}
+            ),
         )
 
         status = node.update()
@@ -940,7 +1046,7 @@ class TestApplyEmbargoTeardownNode:
         from vultron.errors import VultronEntryRefusedError
 
         dl, case = self._store("atn-gap", EM.ACTIVE)
-        entry = _remove_entry(case.id_, _e1(case))
+        entry = _termination_entry(case.id_, _e1(case))
         node = _copy_node(dl, entry)
         announce_id = "https://example.org/activities/announce-atn-gap"
         node.activity = type(
@@ -989,7 +1095,7 @@ class TestApplyEmbargoTeardownNode:
             held_ledger_announces, "DEFAULT_HELD_LEDGER_ANNOUNCES_MAX", 0
         )
         dl, case = self._store("atn-gap-full", EM.ACTIVE)
-        entry = _remove_entry(case.id_, _e1(case))
+        entry = _termination_entry(case.id_, _e1(case))
         node = _copy_node(dl, entry)
         announce_id = "https://example.org/activities/announce-atn-gap-full"
         node.activity = type(
@@ -1022,7 +1128,7 @@ class TestApplyEmbargoTeardownNode:
         from vultron.errors import VultronEntryRefusedError, VultronWiringError
 
         dl, case = self._store("atn-gap-noid", EM.ACTIVE)
-        node = _copy_node(dl, _remove_entry(case.id_, _e1(case)))
+        node = _copy_node(dl, _termination_entry(case.id_, _e1(case)))
 
         with (
             patch(

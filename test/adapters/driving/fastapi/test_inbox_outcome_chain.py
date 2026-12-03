@@ -52,6 +52,7 @@ from vultron.core.behaviors.inbox import (
     process_payload,
 )
 from vultron.core.dispatcher import DirectActivityDispatcher
+from vultron.core.models.embargo_termination import EmbargoTermination
 from vultron.core.models.events import MessageSemantics
 from vultron.core.models.use_case_result import HandlerResult
 from vultron.core.ports.dispatcher import ActivityDispatcher
@@ -168,31 +169,33 @@ def test_deferred_handler_yields_deferred(dl, body):
 
 
 @pytest.mark.spec("HP-05-002")
-def test_remove_embargo_naming_no_case_is_refused_at_extraction(dl):
-    """A ``Remove(EmbargoEvent)`` with no ``origin`` names no case to act on.
+def test_a_termination_naming_no_case_is_refused_before_dispatch(dl):
+    """A termination ``Update(EmbargoEvent)`` with no ``context`` names no
+    case to act on.
 
-    Its pattern requires no case field, so it still matches the Remove
-    semantics, but the event requires the case it reads from ``origin``:
-    the extraction step refuses it before dispatch, naming the slot, and no
-    handler runs (ARCH-10-001, ADR-0032).
+    The end is an ``Update`` (ADR-0203), whose
+    pattern requires the case in ``context``, as the owner's decisions do,
+    so an ``Update`` naming none matches no semantics and is refused before
+    dispatch: no handler runs (ARCH-10-001, ADR-0032).
     """
     from vultron.adapters.driving.fastapi.inbox_handler import make_dispatcher
-    from vultron.wire.as2.factories import remove_embargo_from_case_activity
+    from vultron.wire.as2.factories import terminate_embargo_activity
     from vultron.wire.as2.vocab.objects.embargo_event import as_EmbargoEvent
 
-    remove = remove_embargo_from_case_activity(
+    remove = terminate_embargo_activity(
         make(
             as_EmbargoEvent,
             id_="https://example.org/embargoes/e-chain-1",
             context="https://example.org/cases/c-chain-remove",
             end_time=days_from_now(45),
         ),
+        EmbargoTermination.other(),
         actor=_SENDER_ID,
         to=[_RECEIVER_ID],
         at=authored_at(),
     )
     body = _wire_body(remove)
-    assert "origin" not in body
+    assert "context" not in body
 
     outcome = process_payload(
         body,
@@ -204,9 +207,7 @@ def test_remove_embargo_naming_no_case_is_refused_at_extraction(dl):
     )
 
     assert outcome.status is InboxOutcomeStatus.REJECTED
-    assert outcome.failure_reason is not None
-    assert outcome.failure_reason.startswith("extract_event raised exception")
-    assert "is missing its required case_id" in outcome.failure_reason
+    assert outcome.failure_reason == "unrecognized activity semantics"
 
 
 @pytest.mark.spec("UCORG-05-012")

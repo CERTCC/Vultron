@@ -671,8 +671,8 @@ function handleEntry(ctx: ReplayContext, entry: CaseLedgerEntry): MapResult {
       return handleParticipantStatus(ctx, entry)
     case 'add_case_status_to_case':
       return handleCaseStatus(ctx, entry)
-    case 'remove_embargo_event_from_case':
-      return handleRemoveEmbargo(ctx, entry)
+    case 'terminate_embargo_on_case':
+      return handleTerminateEmbargo(ctx, entry)
     case 'close_case':
       return handleCloseCase(ctx, entry)
     case 'invite_actor_to_case':
@@ -1309,9 +1309,9 @@ function handleCaseStatus(ctx: ReplayContext, entry: CaseLedgerEntry): MapResult
   return { nodes, logLines }
 }
 
-// --- remove_embargo_event_from_case → em terminate --------------------------
+// --- terminate_embargo_on_case → em terminate ------------------------------
 
-function handleRemoveEmbargo(ctx: ReplayContext, entry: CaseLedgerEntry): MapResult {
+function handleTerminateEmbargo(ctx: ReplayContext, entry: CaseLedgerEntry): MapResult {
   const { shadow } = ctx
   const logLines: string[] = []
   const src = shadow.emState

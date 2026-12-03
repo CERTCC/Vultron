@@ -67,8 +67,8 @@ Case          EM ACTIVE → EXITED; PXA pxa → Pxa
 17  Vendor        Vendor updated Vendor's participant status
       Add(ParticipantStatus)[target=OrderedCollection, context=VulnerabilityCase] · PXA: pxa → Pxa (public_becomes_aware)
       → Reporter, Vendor 2, Case Manager
-18  Case Manager  Case Manager removed an embargo from the case
-      Remove(EmbargoEvent) · EM: ACTIVE → EXITED (terminate)
+18  Case Manager  Case Manager ended the embargo
+      Update(EmbargoEvent{status: TERMINATED})[context=VulnerabilityCase] · EM: ACTIVE → EXITED (terminate)
       → Reporter, Vendor, Vendor 2
 19  Vendor 2      Vendor 2 closed the case
       Leave(VulnerabilityCase) · RM: ACCEPTED → CLOSED (Leave) · EM: EXITED

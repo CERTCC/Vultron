@@ -82,6 +82,7 @@ from vultron.core.models._helpers import now_utc
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_preview import preview_embargo_id
 from vultron.core.models.embargo_event import EmbargoEvent
+from vultron.core.models.embargo_termination import EmbargoTermination
 from vultron.core.models.events.actor import (
     InviteActorToCaseReceivedEvent,
 )
@@ -105,8 +106,8 @@ from vultron.core.use_cases.triggers.requests import (
     TerminateEmbargoTriggerRequest,
 )
 from vultron.wire.as2.factories import (
-    remove_embargo_from_case_activity,
     rm_invite_to_case_activity,
+    terminate_embargo_activity,
 )
 from vultron.wire.as2.parser import parse_activity
 from vultron.wire.as2.vocab.base.objects.activities.transitive import (
@@ -674,7 +675,7 @@ def test_a_termination_whose_stub_re_issue_fails_is_not_kept(
 def test_a_received_embargo_removal_re_issues_the_outstanding_stub(
     actor_store,
 ) -> None:
-    """The same re-issue runs when the owner's ``Remove(EmbargoEvent)`` arrives."""
+    """The same re-issue runs when the owner's termination ``Update(EmbargoEvent)`` arrives."""
     owner, dl = actor_store("Vendor Owner")
     finder, _ = actor_store("Finder")
     invitee, _ = actor_store("Vendor Two")
@@ -687,9 +688,9 @@ def test_a_received_embargo_removal_re_issues_the_outstanding_stub(
 
     result = route_received(
         dl,
-        remove_embargo_from_case_activity(
+        terminate_embargo_activity(
             embargo,
-            origin=case.id_,
+            EmbargoTermination.other(),
             context=case.id_,
             actor=owner.id_,
             to=[owner.id_],
@@ -727,9 +728,9 @@ def test_a_re_issued_stub_uses_the_managers_configured_rsvp_window(
 
     result = route_received(
         dl,
-        remove_embargo_from_case_activity(
+        terminate_embargo_activity(
             embargo,
-            origin=case.id_,
+            EmbargoTermination.other(),
             context=case.id_,
             actor=owner.id_,
             to=[owner.id_],
@@ -1062,7 +1063,7 @@ def test_the_end_time_decision_commits_the_reissued_stub_invite_last(
     actor_store,
 ) -> None:
     """The end-time clock decision commits one CASE_MANAGER entry per AS2
-    activity: the ``Remove``, the ``Add(CaseStatus)``, then the stub
+    activity: the ``Update``, the ``Add(CaseStatus)``, then the stub
     ``Invite`` re-issued with the ended embargo's terms gone."""
     owner, dl = actor_store("Vendor Owner")
     finder, _ = actor_store("Finder")
@@ -1081,7 +1082,7 @@ def test_the_end_time_decision_commits_the_reissued_stub_invite_last(
 
     added = [e for e in ledger_entries(dl, case.id_) if e.id_ not in before]
     assert [e.payload_snapshot["type"] for e in added] == [
-        "Remove",
+        "Update",
         "Add",
         "Invite",
     ]

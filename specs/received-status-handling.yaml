@@ -1101,9 +1101,9 @@ groups:
       participant whose ledger stream is paused. It applies an embargo-ending notice
       that the CASE_MANAGER sends it (CM-31-010).
     rationale: >-
-      If a received-side tree writes state at every inbox, `Update(EmbargoEvent)`,
-      `Remove(EmbargoEvent)` or `Add(CaseStatus)` from any sender can change the state
-      of a replica. The tree also applies an activity that gets to a replica by `cc` or
+      If a received-side tree writes state at every inbox, `Update(EmbargoEvent)` or
+      `Add(CaseStatus)` from any sender can change the state of a replica. The tree also
+      applies an activity that gets to a replica by `cc` or
       by incorrect routing, without the decision or the sender check of the CASE_MANAGER
       (PCR-03-001). A paused ledger stream cannot carry the end of an embargo, so the
       replica applies that one notice from the CASE_MANAGER directly (ADR-0116).

@@ -16,7 +16,6 @@
 
 from pydantic import Field, field_validator, model_validator
 
-from vultron.core.models.embargo_termination import TerminationCause
 from vultron.core.models.sender_sequence import SenderSequence
 from vultron.primitives import NonEmptyString
 from vultron.wire.as2.enums import as_TransitiveActivityType as TA_type
@@ -215,25 +214,6 @@ class as_Remove(as_TransitiveActivity):
         default=TA_type.REMOVE,
         validation_alias="type",
         serialization_alias="type",
-    )
-    # EMB-13-005: a termination Remove(EmbargoEvent) carries the termination's
-    # why as the Vultron property ``terminationCause``.  Declared on the base
-    # for the reason ``as_Offer`` declares ``proposed_embargo``: an inbound
-    # Remove is reconstructed as a bare as_Remove, so without the field here
-    # the parse edge would set the cause aside (MV-11-003).  The core cause
-    # models validate it, so an unknown ``kind`` or a malformed detail is
-    # refused at the edge (EMB-13-012).  The marker gives it a term in the
-    # generated JSON-LD context.
-    termination_cause: TerminationCause | None = Field(
-        default=None,
-        validation_alias="terminationCause",
-        serialization_alias="terminationCause",
-        json_schema_extra=vultron_property(
-            "Why an embargo ended, on the Remove that terminates it: an "
-            "object whose kind is END_TIME_REACHED, THREAT_SIGNAL, FIX_READY, "
-            "FIX_DEPLOYED or OTHER",
-            PropertyValueKind.PLAIN,
-        ),
     )
 
 
@@ -437,8 +417,7 @@ class as_Reject(as_TransitiveActivity):
     # ``senderSequence`` names the number the CASE_MANAGER expects next from
     # that sender, as the Vultron property ``expectedSenderSequence``, so
     # the sender resumes at or above it (SYNC-21-007).  Declared on the
-    # base ``Reject``, which ``as_Refuse`` refines, for the reason
-    # ``as_Remove`` declares ``termination_cause``: a notice is also read
+    # base ``Reject``, which ``as_Refuse`` refines: a notice is also read
     # back as a plain ``as_Reject``, which re-reads the ``["Refuse",
     # "Reject"]`` list as its own type (ADR-0196).
     expected_sender_sequence: SenderSequence | None = Field(
