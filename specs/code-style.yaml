@@ -984,9 +984,8 @@ groups:
       Enforced for `vultron/core/behaviors/` by
       `test/architecture/test_no_broad_except_outside_bt_update.py`: an AST scan
       that fails on any broad `except`, inside a node's `update()` or not, that is
-      neither a genuine boundary in the `_DECLARED_EXCLUSIONS` pinned exemption set
-      (one reason per entry, ARCH-18-005) nor a node site still listed in the
-      `_NODE_CATCH_BASELINE` ratchet that #3768 empties.
+      not a genuine boundary in the `_DECLARED_EXCLUSIONS` pinned exemption set
+      (one reason per entry, ARCH-18-005).
     exceptions:
     - A genuine framework/execution boundary MAY catch broadly when narrowed to
       the narrowest covering type and accompanied by an inline comment stating
@@ -1006,8 +1005,7 @@ groups:
       `ruff check` selects `BLE`, which reports each blind `except Exception` that
       carries no baseline marker, and
       `test/architecture/test_no_broad_except_outside_bt_update.py` fails on a broad
-      catch in `vultron/core/behaviors/` that is neither a declared boundary nor in
-      its node-site ratchet. When it is
+      catch in `vultron/core/behaviors/` that is not a declared boundary. When it is
       genuinely unclear whether a broad catch is load-bearing, apply the
       instrument-and-count method from #3217 (log the class, keys, and error reaching
       the handler; run the full suite; group by cause) before deciding to narrow,

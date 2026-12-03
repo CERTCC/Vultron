@@ -32,6 +32,7 @@ from vultron.core.behaviors.helpers import (
 )
 from vultron.core.participants.authority import resolve_case_manager_id
 from vultron.core.use_cases._helpers import add_activity_to_outbox
+from vultron.errors import INTERNAL_FAULTS, VultronError
 
 
 class ResolveCaseManagerNode(DataLayerActionWithPorts):
@@ -132,18 +133,21 @@ class ConstructActivitiesNode(DataLayerActionWithPorts):
         self.case_manager_id_bb: str = self.get_input(CASE_ACTOR_ID.name)
 
     def update(self) -> Status:
+        # Cleared first, so no path out of this node, an error that leaves
+        # the tree included, leaves an earlier run's ids behind (BT-17-003).
+        self._set_output("activity_ids", None)
         case_manager_id = self.case_manager_id_bb
         if not case_manager_id:
             self.feedback_message = "case_manager_id not in blackboard"
-            self._set_output("activity_ids", None)  # BT-17-003
             return Status.FAILURE
 
         try:
             activity_ids = self._activity_builder(case_manager_id)
-        except Exception as exc:  # noqa: BLE001  # ruff-baseline #3768
+        except INTERNAL_FAULTS:
+            raise  # our own fault, never a refusal (BTND-09-004)
+        except VultronError as exc:
             self.feedback_message = f"Activity construction failed: {exc}"
             self.logger.error("%s", self.feedback_message)  # noqa: TRY400  # ruff-baseline #3353
-            self._set_output("activity_ids", None)  # BT-17-003
             return Status.FAILURE
 
         self._set_output("activity_ids", activity_ids)
@@ -183,20 +187,13 @@ class QueueToOutboxNode(DataLayerActionWithPorts, EmitCapable):
             self.feedback_message = "activity_ids not in blackboard"
             return Status.FAILURE
 
-        try:
-            dl = self.datalayer
-            for activity_id in activity_ids:
-                add_activity_to_outbox(
-                    self.actor_id,
-                    activity_id,
-                    dl,  # type: ignore[arg-type]
-                )
-        except Exception as exc:  # noqa: BLE001  # ruff-baseline #3768
-            self.feedback_message = (
-                f"Failed to queue activity to outbox: {exc}"
+        dl = self.datalayer
+        for activity_id in activity_ids:
+            add_activity_to_outbox(
+                self.actor_id,
+                activity_id,
+                dl,  # type: ignore[arg-type]
             )
-            self.logger.error("%s", self.feedback_message)  # noqa: TRY400  # ruff-baseline #3353
-            return Status.FAILURE
 
         self.logger.info(
             "Queued %d activity/activities to outbox for actor '%s'",

@@ -49,6 +49,8 @@ from vultron.core.services.case_replica_seeding import (
 )
 from vultron.core.services.genesis_reject_limit import forget_genesis_rejects
 from vultron.errors import (
+    INTERNAL_FAULTS,
+    VultronError,
     VultronNotFoundError,
     VultronValidationError,
 )
@@ -124,8 +126,9 @@ class SeedAnnouncedCaseNode(DataLayerActionWithPorts, StateWriteCapable):
     with ``FAILURE`` and nothing saved (EMB-18-003).
 
     Returns ``SUCCESS`` in both paths, ``FAILURE`` on such a refusal, a
-    first-seed persist error, or a missing DataLayer.  A store failure while
-    replacing rolls the replacement back and raises.
+    first seed refused with a ``VultronError``, or a missing DataLayer.  A
+    store failure on either path rolls the act back and raises
+    (BTND-09-004).
     """
 
     def __init__(
@@ -205,7 +208,9 @@ class SeedAnnouncedCaseNode(DataLayerActionWithPorts, StateWriteCapable):
                 self._request.actor_id,
             )
             return Status.SUCCESS
-        except Exception as exc:  # noqa: BLE001  # ruff-baseline #3768
+        except INTERNAL_FAULTS:
+            raise  # our own fault, never a refusal (BTND-09-004)
+        except VultronError as exc:
             self.feedback_message = str(exc)
             self.logger.error(  # noqa: TRY400  # ruff-baseline #3353
                 "%s: failed to seed case '%s': %s",

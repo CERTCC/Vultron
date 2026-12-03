@@ -43,7 +43,7 @@ from vultron.core.models.activity_ids import derived_activity_id
 from vultron.core.models.events.base import MessageSemantics
 from vultron.core.ports.case_outbox import CaseOutboxPersistence
 from vultron.core.ports.trigger_activity import TriggerActivityPort
-from vultron.errors import VultronNotFoundError
+from vultron.errors import VultronNotFoundError, VultronValidationError
 
 #: Kind label of a stub Invite's derived id (see ``derived_activity_id``).
 INVITE_ID_KIND = "invite-actor-to-case"
@@ -230,7 +230,7 @@ class _StubInviteEmitBase(_EmitSingleActivityBase):
         """Build the stub Invite(<case>)[target=<invitee>] activity."""
         roles = self._read_suggested_roles()
         if roles is not None and not roles:
-            raise ValueError(
+            raise VultronValidationError(
                 f"suggested_roles for actor '{self._invitee()}' is empty"
                 " — cannot emit stub Invite(<case>)[target=<invitee>]"
                 " without at least one role"

@@ -48,6 +48,7 @@ from vultron.core.models.case_proposal_decline import (
     CaseProposalDeclineRecord,
 )
 from vultron.core.ports.datalayer import DataLayer
+from vultron.errors import VultronValidationError
 
 logger = logging.getLogger(__name__)
 
@@ -274,7 +275,7 @@ class EmitRejectCaseProposalNode(_EmitSingleActivityBase):
             # A bare URI would be unreadable to the receiver (AKM-03-003), and
             # there is no inline proposal to fall back on, so refuse loudly
             # rather than sending a Reject the receiver cannot interpret.
-            raise ValueError(
+            raise VultronValidationError(
                 f"{self.name}: no wire proposal available for"
                 f" '{self._proposal_id}'; cannot build an inline Reject"
             )

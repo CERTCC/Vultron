@@ -30,7 +30,7 @@ from vultron.core.behaviors.helpers import (
     PortInformation,
 )
 from vultron.core.behaviors.received_request import ReceivedRequestInputMixin
-from vultron.errors import VultronError
+from vultron.errors import INTERNAL_FAULTS, VultronError
 
 
 class CaptureCaseUpdateBroadcastExclusionsNode(DataLayerConditionWithPorts):
@@ -122,6 +122,8 @@ class BroadcastCaseUpdateNode(
                 in_reply_to=self._followed_act_id(),
                 at=self._require_act_instant(),
             )
+        except INTERNAL_FAULTS:
+            raise  # our own fault, never a refusal (BTND-09-004)
         except VultronError as exc:
             # The adapter refuses to build an Announce it cannot complete —
             # e.g. a report the case names that this store does not hold

@@ -35,16 +35,13 @@ class BTExecutionResult:
     Read the flag as *"an internal error reached the bridge"*, not *"no bug
     occurred"*. A node catches only the errors that say its condition is
     unmet and lets every other error escape the tree (BTND-09-004,
-    ADR-0223), so an escaped error is what sets the flag. Two known gaps:
-
-    - A node site still listed in the ``_NODE_CATCH_BASELINE`` ratchet of
-      ``test/architecture/test_no_broad_except_outside_bt_update.py`` catches
-      broadly, so a crash it swallows arrives here as an ordinary ``FAILURE``
-      (or even ``SUCCESS``) and is never flagged (#3768).
-    - A node that runs a sub-tree through its own ``BTBridge`` must pass the
-      inner result's flag on with :meth:`raise_if_internal`; one that returns
-      only the inner status hides a crash inside the nested subtree from the
-      outer result (CONCERN-3019).
+    ADR-0223), so an escaped error is what sets the flag.
+    ``test/architecture/test_no_broad_except_outside_bt_update.py`` keeps
+    every node free of a broad catch.  One known gap: a node that runs a
+    sub-tree through its own ``BTBridge`` must pass the inner result's flag on
+    with :meth:`raise_if_internal`; one that returns only the inner status
+    hides a crash inside the nested subtree from the outer result
+    (CONCERN-3019).
     """
 
     status: Status

@@ -30,7 +30,11 @@ from vultron.core.predicates.addressing import (
     normalise_actor_id,
     same_actor_id,
 )
-from vultron.errors import VultronAlreadyExistsError
+from vultron.errors import (
+    INTERNAL_FAULTS,
+    VultronAlreadyExistsError,
+    VultronError,
+)
 
 
 def _append_addressee_ids(addressees: list[str], value: object) -> None:
@@ -114,7 +118,7 @@ class CreateCaseNode(DataLayerActionWithPorts, StateWriteCapable):
         Create VulnerabilityCase and persist to DataLayer.
 
         Returns:
-            SUCCESS if case created, FAILURE on error
+            SUCCESS if case created, FAILURE on a domain error (a store fault raises)
         """
         if (f := self._require_datalayer_and_actor()) is not None:
             return f
@@ -157,7 +161,9 @@ class CreateCaseNode(DataLayerActionWithPorts, StateWriteCapable):
             self._set_output("case_id", case.id_)
             return Status.SUCCESS
 
-        except Exception as e:  # noqa: BLE001  # ruff-baseline #3768
+        except INTERNAL_FAULTS:
+            raise  # our own fault, never a refusal (BTND-09-004)
+        except VultronError as e:
             self.logger.error("%s: Error creating case: %s", self.name, e)  # noqa: TRY400  # ruff-baseline #3353
             return Status.FAILURE
 
@@ -210,7 +216,7 @@ class CreateCaseActivity(DataLayerActionWithPorts):
         Create CreateCaseActivity activity and persist to DataLayer.
 
         Returns:
-            SUCCESS if activity created, FAILURE on error
+            SUCCESS if activity created, FAILURE on a domain error (a store fault raises)
         """
         if (f := self._require_datalayer_and_actor()) is not None:
             return f
@@ -271,7 +277,9 @@ class CreateCaseActivity(DataLayerActionWithPorts):
             self._set_output("activity_id", create_case_activity.id_)
             return Status.SUCCESS
 
-        except Exception as e:  # noqa: BLE001  # ruff-baseline #3768
+        except INTERNAL_FAULTS:
+            raise  # our own fault, never a refusal (BTND-09-004)
+        except VultronError as e:
             self.logger.error(  # noqa: TRY400  # ruff-baseline #3353
                 "%s: Error creating CreateCaseActivity activity: %s",
                 self.name,

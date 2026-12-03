@@ -56,6 +56,7 @@ from vultron.core.models.events.base import MessageSemantics
 from vultron.core.ports.case_outbox import CaseOutboxPersistence
 from vultron.core.ports.case_persistence import CasePersistence
 from vultron.enums.roles import CVDRole
+from vultron.errors import VultronValidationError
 
 #: Ledger ``semantic_type`` of the forwarded ``Offer(CaseParticipant)``, and the
 #: kind label of its derived id.
@@ -243,7 +244,7 @@ class EmitOfferCaseParticipantToOwnerNode(_EmitSingleActivityBase):
     def _call_factory(self) -> tuple[str, str]:
         """Build the ``Offer(CaseParticipant)`` addressed to the Case Owner.
 
-        Raises ``ValueError`` when no role is suggested or the case names no
+        Raises ``VultronValidationError`` when no role is suggested or the case names no
         Case Owner but this actor; the base ``update()`` reports it as
         ``FAILURE`` with nothing queued.
         """
@@ -251,7 +252,7 @@ class EmitOfferCaseParticipantToOwnerNode(_EmitSingleActivityBase):
         assert self.trigger_activity_factory is not None
         roles = self._read_suggested_roles()
         if not roles:
-            raise ValueError(
+            raise VultronValidationError(
                 f"suggested_roles for actor '{self.recommended_id}' is empty "
                 "— cannot emit Offer(CaseParticipant) without at least one role"
             )
@@ -259,7 +260,7 @@ class EmitOfferCaseParticipantToOwnerNode(_EmitSingleActivityBase):
             self.datalayer, self.case_id, self.actor_id
         )
         if not owner_id:
-            raise ValueError(
+            raise VultronValidationError(
                 f"case '{self.case_id}' names no Case Owner other than "
                 f"'{self.actor_id}' — cannot address Offer(CaseParticipant)"
             )

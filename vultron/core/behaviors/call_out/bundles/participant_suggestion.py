@@ -65,7 +65,7 @@ from vultron.core.ports.participant_suggestion import (
 from vultron.core.services.participant_suggestion import (
     suggest_participants_for_case_id,
 )
-from vultron.errors import VultronError
+from vultron.errors import INTERNAL_FAULTS, VultronError
 
 
 class SuggestParticipantsRetriever(SuggestParticipantsCapability):
@@ -99,6 +99,8 @@ class SuggestParticipantsRetriever(SuggestParticipantsCapability):
             suggestions = suggest_participants_for_case_id(
                 case_id, self._port, self._dl
             )
+        except INTERNAL_FAULTS:
+            raise  # our own fault, never an *error* answer (BTND-09-004)
         except VultronError as exc:
             return CallOutAnswer.error(
                 f"participant suggestion for case '{case_id}' failed: {exc}"

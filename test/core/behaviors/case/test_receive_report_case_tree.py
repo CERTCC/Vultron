@@ -39,6 +39,7 @@ import threading
 import py_trees
 import pytest
 from py_trees.common import Status
+from sqlalchemy.exc import OperationalError
 
 from test.support.act_runner import run_tree
 from test.support.objects import authored_at, make
@@ -407,6 +408,50 @@ class TestPolicyGate:
             bridge, tree=tree, actor_id=actor.id_, activity=_event(offer)
         )
         assert result.status == Status.SUCCESS
+
+
+# ============================================================================
+# A store fault is the receiver's own (BTND-09-004)
+# ============================================================================
+
+
+@pytest.mark.spec("BTND-09-004")
+def test_a_store_fault_reading_the_link_raises_and_proposes_nothing(
+    datalayer, actor, offer, reporter_actor_id, report, bridge, monkeypatch
+):
+    """A link read that fails is not "no proposal sent yet".
+
+    ``CheckProposalAlreadySentForReport`` used to read the fault as a missing
+    link, so the selector proposed the case again.  The fault now leaves the
+    tree as an internal error, and nothing is written or queued.
+    """
+    link_id = VultronReportCaseLink.build_id(report.id_)
+    store_cls = type(datalayer)
+    real_read = store_cls.read
+
+    def read(self_dl, object_id, *args, **kwargs):
+        if object_id == link_id:
+            raise OperationalError(
+                "SELECT", {}, Exception("database is locked")
+            )
+        return real_read(self_dl, object_id, *args, **kwargs)
+
+    monkeypatch.setattr(store_cls, "read", read)
+    tree = create_receive_report_case_tree(
+        report_id=report.id_,
+        offer_id=offer.id_,
+        reporter_actor_id=reporter_actor_id,
+    )
+    result = run_tree(
+        bridge, tree=tree, actor_id=actor.id_, activity=_event(offer)
+    )
+    monkeypatch.undo()
+
+    assert result.status == Status.FAILURE
+    assert result.internal_error is True
+    assert "database is locked" in result.feedback_message
+    assert datalayer.read(link_id) is None
+    assert datalayer.outbox_list() == []
 
 
 # ============================================================================

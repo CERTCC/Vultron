@@ -50,7 +50,7 @@ from vultron.core.participants.recipients import (
     is_case_content_recipient,
     may_act_on_case,
 )
-from vultron.errors import VultronError
+from vultron.errors import INTERNAL_FAULTS, VultronError
 
 # ---------------------------------------------------------------------------
 # Condition node: PARTICIPANT
@@ -295,6 +295,8 @@ class SenderIsActiveLedgerParticipantNode(SenderEntitlementConditionNode):
         # The rejected entry's case.
         try:
             case_id = replay_case_id(self.activity, self.name)
+        except INTERNAL_FAULTS:
+            raise  # our own fault, never a refusal (BTND-09-004)
         except VultronError as exc:
             self.logger.warning("%s: %s", self.name, exc)
             return Status.FAILURE

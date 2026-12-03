@@ -27,18 +27,23 @@ tree, where ``BTBridge`` marks it as internal (BTND-09-004, ADR-0223).  A
 broad catch there turns our own fault into a plain ``FAILURE``, which a
 received handler reports as a refusal of the sender's message (HP-01-003).
 
-Two constants record the broad catches that remain, file by file:
-
-- ``_DECLARED_EXCLUSIONS`` is a pinned exemption set of genuine framework and
-  execution boundaries (the ``BTBridge`` tick loop and setup, the inbox
-  orchestrator's tick loop and its dispatch and outcome-stage nodes), one
-  reason per entry.  Each boundary is permanent by CS-23-001's exception, so
-  the set has no empty end state (ARCH-18-005).
-- ``_NODE_CATCH_BASELINE`` is a ratchet of node ``update()`` sites that still
-  catch broadly.  Issue #3768 narrows each one and empties it.
+``_DECLARED_EXCLUSIONS`` records the broad catches that remain, file by
+file: a pinned exemption set of genuine framework and execution boundaries
+(the ``BTBridge`` tick loop and setup, the inbox orchestrator's tick loop and
+its dispatch and outcome-stage nodes), one reason per entry.  Each boundary
+is permanent by CS-23-001's exception, so the set has no empty end state
+(ARCH-18-005).  Every other broad catch in ``vultron/core/behaviors/``,
+a node's ``update()`` included, fails the test.
 
 The assertion is an exact match per file (ARCH-18-001): a new broad catch
-fails, and so does a narrowed one that leaves its count behind.
+fails, and so does a narrowed boundary that leaves its count behind.
+
+A narrow catch can hide our own fault too.  ``VultronError`` covers
+``INTERNAL_FAULTS`` (a composition fault, or an internal error carried across
+a nested bridge), so a node's ``update()`` that catches ``VultronError``
+re-raises those first, and so does every helper it calls;
+``test_vultron_error_catches_reraise_internal_faults_first`` fails on one
+that does not.
 
 Spec: CS-23-001, CS-23-002 and CS-23-003 (``specs/code-style.yaml``) and
 BTND-09-004 (``specs/behavior-tree-node-design.yaml``), refining ARCH-15-002.
@@ -47,23 +52,12 @@ Smell" and ``notes/architecture-ratchet-corpus.md`` for the corpus pattern.
 """
 
 import ast
-from typing import NamedTuple
 
 from test.architecture import _corpus
 
 _BEHAVIORS_ROOT = _corpus.REPO_ROOT / "vultron" / "core" / "behaviors"
 
-_NODE_METHOD = "update"
-
-
 _BROAD_NAMES = frozenset({"Exception", "BaseException"})
-
-
-class _BroadCatches(NamedTuple):
-    """The broad ``except`` handlers in one module."""
-
-    total: int
-    in_update: int
 
 
 def _is_broad_except(handler: ast.ExceptHandler) -> bool:
@@ -88,43 +82,25 @@ def _is_broad_except(handler: ast.ExceptHandler) -> bool:
     return False
 
 
-def _count_broad_excepts(tree: ast.AST) -> _BroadCatches:
-    """Count broad ``except`` handlers, and those directly in an update().
-
-    A handler counts as in ``update()`` only when its nearest enclosing
-    function is ``update``: one in a helper defined *within* ``update`` is in
-    the helper.
-    """
-    total = 0
-    in_update = 0
-
-    def visit(node: ast.AST, enclosing_is_update: bool) -> None:
-        nonlocal total, in_update
-        for child in ast.iter_child_nodes(node):
-            if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef)):
-                visit(child, child.name == _NODE_METHOD)
-                continue
-            if isinstance(child, ast.ExceptHandler) and _is_broad_except(
-                child
-            ):
-                total += 1
-                in_update += enclosing_is_update
-            visit(child, enclosing_is_update)
-
-    visit(tree, False)
-    return _BroadCatches(total=total, in_update=in_update)
+def _count_broad_excepts(tree: ast.AST) -> int:
+    """Count the broad ``except`` handlers anywhere in *tree*."""
+    return sum(
+        1
+        for node in ast.walk(tree)
+        if isinstance(node, ast.ExceptHandler) and _is_broad_except(node)
+    )
 
 
-def _collect_broad_catches() -> dict[str, _BroadCatches]:
-    """Return ``{repo_relative_path: counts}`` for behaviors/ files with any."""
-    found: dict[str, _BroadCatches] = {}
+def _collect_broad_catches() -> dict[str, int]:
+    """Return ``{repo_relative_path: count}`` for behaviors/ files with any."""
+    found: dict[str, int] = {}
     for py_file, tree in _corpus.files_mentioning(
         "except", under=_BEHAVIORS_ROOT
     ):
-        counts = _count_broad_excepts(tree)
-        if counts.total:
+        count = _count_broad_excepts(tree)
+        if count:
             rel = py_file.relative_to(_corpus.REPO_ROOT).as_posix()
-            found[rel] = counts
+            found[rel] = count
     return found
 
 
@@ -177,59 +153,17 @@ _DECLARED_EXCLUSIONS: dict[str, tuple[int, str]] = {
     ),
 }
 
-# ---------------------------------------------------------------------------
-# Node update() sites still catching broadly — path -> count.
-#
-# A ratchet (ARCH-18-005): each entry is a node that turns any error into a
-# plain FAILURE, which a received handler reads as a refusal (HP-01-003).
-# Narrowing a site to the errors that say its condition is unmet removes it
-# here in the same change (ARCH-18-002); the set ends empty (BTND-09-004).
-# ---------------------------------------------------------------------------
-# owner: #3768
-_NODE_CATCH_BASELINE: dict[str, int] = {
-    "vultron/core/behaviors/case/create_case_trigger_tree.py": 1,
-    "vultron/core/behaviors/case/nodes/announce.py": 1,
-    "vultron/core/behaviors/case/nodes/conditions.py": 2,
-    "vultron/core/behaviors/case/nodes/delegation.py": 1,
-    "vultron/core/behaviors/case/nodes/invite_ledger_backfill.py": 1,
-    "vultron/core/behaviors/case/nodes/proposal.py": 1,
-    "vultron/core/behaviors/case/nodes/proposal_emits.py": 1,
-    "vultron/core/behaviors/embargo/nodes/emit.py": 2,
-    "vultron/core/behaviors/helpers/emit.py": 2,
-    "vultron/core/behaviors/helpers/object_nodes.py": 3,
-    "vultron/core/behaviors/inbox/nodes/pipeline.py": 3,
-    "vultron/core/behaviors/report/nodes/case_creation.py": 2,
-    "vultron/core/behaviors/report/nodes/develop_fix.py": 1,
-    "vultron/core/behaviors/report/nodes/emit.py": 1,
-    "vultron/core/behaviors/report/nodes/rm_transitions/report_phase.py": 1,
-    "vultron/core/behaviors/report/nodes/rm_transitions/valid.py": 1,
-    "vultron/core/behaviors/sender/nodes/actions.py": 2,
-    "vultron/core/behaviors/status/nodes/lifecycle.py": 1,
-    "vultron/core/behaviors/sync/nodes/genesis_announce.py": 1,
-    "vultron/core/behaviors/sync/nodes/participant_status_effect.py": 1,
-}
 
+def test_no_broad_except_in_behaviors() -> None:
+    """Every broad ``except`` in behaviors/ is a declared boundary.
 
-def _expected_counts() -> dict[str, int]:
-    """The broad-catch count each file may hold: its boundaries plus its sites."""
+    CS-23-001, BTND-09-004.  Each file's broad-catch count must exactly equal
+    its ``_DECLARED_EXCLUSIONS`` count; a file not listed holds none.
+    """
+    actual = _collect_broad_catches()
     expected = {
         path: count for path, (count, _) in _DECLARED_EXCLUSIONS.items()
     }
-    for path, count in _NODE_CATCH_BASELINE.items():
-        expected[path] = expected.get(path, 0) + count
-    return expected
-
-
-def test_no_broad_except_in_behaviors() -> None:
-    """Every broad ``except`` in behaviors/ is a declared boundary or a listed site.
-
-    CS-23-001, BTND-09-004.  Each file's broad-catch count must exactly equal
-    its ``_DECLARED_EXCLUSIONS`` count plus its ``_NODE_CATCH_BASELINE`` count.
-    """
-    actual = {
-        path: counts.total for path, counts in _collect_broad_catches().items()
-    }
-    expected = _expected_counts()
 
     new_or_grown = {p: c for p, c in actual.items() if c > expected.get(p, 0)}
     shrunk = {p: c for p, c in expected.items() if actual.get(p, 0) < c}
@@ -250,40 +184,144 @@ def test_no_broad_except_in_behaviors() -> None:
             )
     if shrunk:
         lines.append(
-            "Fewer broad catches than recorded (the record is exact): lower"
-            " the file's _NODE_CATCH_BASELINE count, or drop its entry, in this"
-            " change (ARCH-18-002):"
+            "Fewer broad catches than declared (the record is exact): lower"
+            " the file's _DECLARED_EXCLUSIONS count, or drop its entry, in"
+            " this change (ARCH-18-002):"
         )
         for p in sorted(shrunk):
             lines.append(
-                f"  {p}: found {actual.get(p, 0)}, recorded {shrunk[p]}"
+                f"  {p}: found {actual.get(p, 0)}, declared {shrunk[p]}"
             )
 
     assert actual == expected, "\n\n" + "\n".join(lines)
 
 
-def test_node_catch_baseline_lists_only_update_sites() -> None:
-    """A ratchet entry counts only catches inside a node's ``update()``.
+# The BTBridge classifies every error that reaches it, a ``VultronError``
+# included, into the result it returns: catching one there without
+# re-raising is the boundary's job, not a hidden fault (CS-23-001).
+_REFUSAL_CLASSIFIERS: dict[str, str] = {
+    "vultron/core/behaviors/bridge/bt_bridge.py": (
+        "BTBridge setup and execution boundary: each VultronError is"
+        " classified by BTBridge._exception_result, which marks"
+        " INTERNAL_FAULTS internal."
+    ),
+    "vultron/core/behaviors/bridge/tree_execution.py": (
+        "BTBridge tick loop: a VultronError leaving a tick is classified by"
+        " BTBridge._exception_result, which marks INTERNAL_FAULTS internal."
+    ),
+}
 
-    The ratchet holds node sites awaiting a fix; a broad catch anywhere else
-    is a boundary, declared with its reason, or a defect.  The two maps are
-    disjoint, so a boundary catch inside a file's ``update()`` cannot stand in
-    for a ratchet site that moved out of one.
-    """
-    shared = _NODE_CATCH_BASELINE.keys() & _DECLARED_EXCLUSIONS.keys()
-    assert not shared, (
-        "A file is in both _NODE_CATCH_BASELINE and _DECLARED_EXCLUSIONS;"
-        f" split its boundary out or narrow its node sites first: {shared}"
-    )
-    found = _collect_broad_catches()
-    over = {
-        path: (count, found[path].in_update if path in found else 0)
-        for path, count in _NODE_CATCH_BASELINE.items()
-        if count > (found[path].in_update if path in found else 0)
+
+def _names_in(elts: list[ast.expr]) -> set[str]:
+    """The bare or dotted-tail names in *elts* (``b.C`` gives ``C``)."""
+    return {
+        name
+        for elt in elts
+        if (name := getattr(elt, "id", getattr(elt, "attr", None)))
     }
-    assert not over, (
-        "_NODE_CATCH_BASELINE counts more catches than the file has inside"
-        f" update() (path: (recorded, in update)): {over}"
+
+
+def _handler_names(
+    handler: ast.ExceptHandler, constants: dict[str, set[str]]
+) -> set[str]:
+    """The names *handler* catches (``except (A, b.C):`` gives ``{A, C}``).
+
+    A name bound at module level to a tuple of exception names, such as
+    ``_SENDER_DATA_ERRORS = (VultronError, ValidationError)``, stands for
+    the names it holds, so a catch through the constant is still seen.
+    """
+    exc_type = handler.type
+    if exc_type is None:
+        return set()
+    elts = exc_type.elts if isinstance(exc_type, ast.Tuple) else [exc_type]
+    names: set[str] = set()
+    for name in _names_in(elts):
+        names |= constants.get(name, {name})
+    return names
+
+
+def _tuple_constants(tree: ast.AST) -> dict[str, set[str]]:
+    """Module-level ``NAME = (A, b.C, ...)`` bindings, as ``{NAME: {A, C}}``."""
+    found: dict[str, set[str]] = {}
+    for stmt in getattr(tree, "body", []):
+        if isinstance(stmt, ast.Assign) and len(stmt.targets) == 1:
+            target, value = stmt.targets[0], stmt.value
+        elif isinstance(stmt, ast.AnnAssign) and stmt.value is not None:
+            target, value = stmt.target, stmt.value
+        else:
+            continue
+        if isinstance(target, ast.Name) and isinstance(value, ast.Tuple):
+            found[target.id] = _names_in(value.elts)
+    return found
+
+
+def _is_bare_reraise(handler: ast.ExceptHandler) -> bool:
+    """True when *handler*'s whole body is ``raise`` (comments aside)."""
+    return (
+        len(handler.body) == 1
+        and isinstance(handler.body[0], ast.Raise)
+        and handler.body[0].exc is None
+    )
+
+
+def _ends_in_raise(handler: ast.ExceptHandler) -> bool:
+    """True when *handler* ends by raising, e.g. ``raise Internal() from e``."""
+    return isinstance(handler.body[-1], ast.Raise)
+
+
+def _unguarded_vultron_error_catches(tree: ast.AST) -> list[int]:
+    """Lines of handlers that catch ``VultronError`` and can swallow our faults.
+
+    ``VultronError`` covers ``INTERNAL_FAULTS``, so a handler that catches it
+    and does not raise is guarded only when an earlier handler of the same
+    ``try`` catches ``INTERNAL_FAULTS`` and re-raises it with a bare
+    ``raise`` (BTND-09-004).  An ``INTERNAL_FAULTS`` handler that does
+    anything else is itself flagged.  Every function counts, not only
+    ``update()``: a helper ``update()`` calls swallows a fault just as well.
+    """
+    constants = _tuple_constants(tree)
+    lines: list[int] = []
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Try):
+            continue
+        guarded = False
+        for handler in node.handlers:
+            names = _handler_names(handler, constants)
+            if "INTERNAL_FAULTS" in names:
+                guarded = _is_bare_reraise(handler)
+                if not guarded:
+                    lines.append(handler.lineno)
+            elif (
+                "VultronError" in names
+                and not guarded
+                and not _ends_in_raise(handler)
+            ):
+                lines.append(handler.lineno)
+    return lines
+
+
+def test_vultron_error_catches_reraise_internal_faults_first() -> None:
+    """A catch of ``VultronError`` in behaviors/ re-raises our own faults.
+
+    BTND-09-004: only a ``VultronError`` outside ``INTERNAL_FAULTS`` says a
+    node's condition is unmet, so ``except INTERNAL_FAULTS: raise`` comes
+    before the ``except VultronError``, in ``update()`` and in every helper
+    it calls.  The bridge files in ``_REFUSAL_CLASSIFIERS`` classify the
+    error themselves.
+    """
+    found = {
+        f"{rel}:{line}"
+        for py_file, tree in _corpus.files_mentioning(
+            "VultronError", "INTERNAL_FAULTS", under=_BEHAVIORS_ROOT
+        )
+        if (rel := py_file.relative_to(_corpus.REPO_ROOT).as_posix())
+        not in _REFUSAL_CLASSIFIERS
+        for line in _unguarded_vultron_error_catches(tree)
+    }
+    assert not found, (
+        "A catch of VultronError can swallow our own fault (BTND-09-004):"
+        " add `except INTERNAL_FAULTS: raise` before it, with a bare `raise`"
+        f" as its whole body: {sorted(found)}"
     )
 
 
@@ -302,7 +340,7 @@ def test_detector_flags_broad_except_outside_update() -> None:
         "        except Exception:\n"
         "            pass\n"
     )
-    assert _count_broad_excepts(tree) == _BroadCatches(total=1, in_update=0)
+    assert _count_broad_excepts(tree) == 1
 
 
 def test_detector_flags_broad_except_inside_update() -> None:
@@ -315,14 +353,14 @@ def test_detector_flags_broad_except_inside_update() -> None:
         "        except Exception:\n"
         "            return FAILURE\n"
     )
-    assert _count_broad_excepts(tree) == _BroadCatches(total=1, in_update=1)
+    assert _count_broad_excepts(tree) == 1
 
 
 def test_detector_flags_bare_except() -> None:
     tree = _corpus.parse_inline(
         "def f():\n    try:\n        do()\n    except:\n        pass\n"
     )
-    assert _count_broad_excepts(tree).total == 1
+    assert _count_broad_excepts(tree) == 1
 
 
 def test_detector_flags_exception_in_tuple() -> None:
@@ -333,7 +371,7 @@ def test_detector_flags_exception_in_tuple() -> None:
         "    except (KeyError, Exception):\n"
         "        pass\n"
     )
-    assert _count_broad_excepts(tree).total == 1
+    assert _count_broad_excepts(tree) == 1
 
 
 def test_detector_flags_base_exception() -> None:
@@ -345,7 +383,7 @@ def test_detector_flags_base_exception() -> None:
         "    except BaseException:\n"
         "        pass\n"
     )
-    assert _count_broad_excepts(tree).total == 1
+    assert _count_broad_excepts(tree) == 1
 
 
 def test_detector_ignores_narrow_except() -> None:
@@ -356,25 +394,91 @@ def test_detector_ignores_narrow_except() -> None:
         "    except (KeyError, ValueError):\n"
         "        pass\n"
     )
-    assert _count_broad_excepts(tree).total == 0
+    assert _count_broad_excepts(tree) == 0
 
 
-def test_detector_counts_a_helper_nested_in_update_as_the_helper() -> None:
-    """A broad catch in a helper defined inside update() is the helper's.
-
-    Only the update() body's own catch is a node site the ratchet may list.
-    """
+def test_guard_flags_vultron_error_without_internal_faults() -> None:
     tree = _corpus.parse_inline(
         "class N:\n"
         "    def update(self):\n"
-        "        def _inner():\n"
-        "            try:\n"
-        "                do()\n"
-        "            except Exception:\n"
-        "                pass\n"
-        "        _inner()\n"
+        "        try:\n"
+        "            do()\n"
+        "        except VultronError:\n"
+        "            return FAILURE\n"
     )
-    assert _count_broad_excepts(tree) == _BroadCatches(total=1, in_update=0)
+    assert _unguarded_vultron_error_catches(tree) == [5]
+
+
+def test_guard_passes_vultron_error_after_internal_faults() -> None:
+    tree = _corpus.parse_inline(
+        "class N:\n"
+        "    def update(self):\n"
+        "        try:\n"
+        "            do()\n"
+        "        except INTERNAL_FAULTS:\n"
+        "            raise\n"
+        "        except (KeyError, errors.VultronError):\n"
+        "            return FAILURE\n"
+    )
+    assert _unguarded_vultron_error_catches(tree) == []
+
+
+def test_guard_flags_a_catch_in_a_helper() -> None:
+    """A helper ``update()`` calls swallows a fault as well as ``update()``."""
+    tree = _corpus.parse_inline(
+        "def helper():\n"
+        "    try:\n"
+        "        do()\n"
+        "    except VultronError:\n"
+        "        return False\n"
+    )
+    assert _unguarded_vultron_error_catches(tree) == [4]
+
+
+def test_guard_passes_a_handler_that_raises_internal() -> None:
+    """A handler that turns the error into an internal one hides nothing."""
+    tree = _corpus.parse_inline(
+        "def helper():\n"
+        "    try:\n"
+        "        do()\n"
+        "    except VultronError as exc:\n"
+        "        raise VultronBTInternalError(str(exc)) from exc\n"
+    )
+    assert _unguarded_vultron_error_catches(tree) == []
+
+
+def test_guard_follows_a_module_level_tuple_constant() -> None:
+    """``except _ERRORS:`` naming a tuple that holds VultronError counts."""
+    tree = _corpus.parse_inline(
+        "_ERRORS = (VultronError, ValidationError)\n"
+        "def helper():\n"
+        "    try:\n"
+        "        do()\n"
+        "    except _ERRORS:\n"
+        "        return False\n"
+    )
+    assert _unguarded_vultron_error_catches(tree) == [5]
+
+
+def test_guard_flags_an_internal_faults_catch_that_does_not_reraise() -> None:
+    """``except INTERNAL_FAULTS: return FAILURE`` swallows the fault itself."""
+    tree = _corpus.parse_inline(
+        "def helper():\n"
+        "    try:\n"
+        "        do()\n"
+        "    except INTERNAL_FAULTS:\n"
+        "        return FAILURE\n"
+        "    except VultronError:\n"
+        "        return FAILURE\n"
+    )
+    assert _unguarded_vultron_error_catches(tree) == [4, 6]
+
+
+def test_refusal_classifiers_have_reasons() -> None:
+    """Every bridge exemption from the re-raise guard states its reason."""
+    for path, reason in _REFUSAL_CLASSIFIERS.items():
+        assert (_corpus.REPO_ROOT / path).is_file(), f"{path}: no such file"
+        assert reason.strip(), f"{path}: exemption needs a reason"
 
 
 def test_declared_exclusions_have_reasons() -> None:

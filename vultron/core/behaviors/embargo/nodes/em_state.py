@@ -39,6 +39,7 @@ from vultron.core.models._helpers import _as_id
 from vultron.core.ports.case_persistence import CasePersistence
 from vultron.core.states.em import EM, is_em_embargo_active, is_em_exited
 from vultron.errors import (
+    INTERNAL_FAULTS,
     BtNodePreconditionError,
     VultronError,
     VultronInvalidStateTransitionError,
@@ -58,7 +59,12 @@ class ReadEmStateNode(DataLayerConditionWithPorts):
     Returns SUCCESS when the case is found and a valid EM state is available.
     Returns FAILURE when:
     - the DataLayer is unavailable,
-    - the case cannot be found.
+    - the case cannot be found,
+    - the case's embargo register breaks its invariants, so it derives no
+      EM state.
+
+    Any other error reading the EM state is a bug and leaves the tree
+    (BTND-09-004).
 
     Blackboard contract:
     - Reads: ``datalayer`` (set by BTBridge)
@@ -91,7 +97,12 @@ class ReadEmStateNode(DataLayerConditionWithPorts):
 
         try:
             em_state = case.em_state
-        except ValueError, KeyError, AttributeError, VultronError:
+        except INTERNAL_FAULTS:
+            raise  # our own fault, never a refusal (BTND-09-004)
+        except VultronError:
+            # A register that breaks its invariants derives no EM
+            # (``derive_em``).  Any other error is a bug and leaves the
+            # tree (BTND-09-004).
             err = VultronValidationError(
                 f"Case '{self._case_id}' has no derivable EM state."
             )

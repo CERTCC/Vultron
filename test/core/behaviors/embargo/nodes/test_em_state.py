@@ -142,29 +142,6 @@ class TestReadEmStateNode:
 
         assert status == py_trees.common.Status.FAILURE
 
-    def test_returns_failure_when_em_state_raises_value_error(self):
-        """FAILURE when case.em_state raises ValueError (no derivable EM state)."""
-        from vultron.core.models.case import VulnerabilityCase
-
-        mock_case = MagicMock(spec=VulnerabilityCase)
-        type(mock_case).em_state = PropertyMock(
-            side_effect=ValueError("no derivable EM state")
-        )
-        mock_dl = MagicMock()
-        mock_dl.read_case.return_value = mock_case
-
-        result_out: dict = {}
-        node = ReadEmStateNode(
-            case_id="https://example.org/cases/any",
-            result_out=result_out,
-        )
-        node.datalayer = mock_dl
-
-        status = node.update()
-
-        assert status == py_trees.common.Status.FAILURE
-        assert "error" in result_out
-
 
 class TestReadCaseEmState:
     """``read_case_em_state`` returns the EM state or raises (BT-HELPER-01)."""
@@ -211,3 +188,56 @@ class TestReadCaseEmState:
             read_case_em_state(
                 dl, "https://example.org/cases/absent", result_out
             )
+
+
+class TestReadEmStateNodeErrors:
+    """Only an underivable register is the node's FAILURE (BTND-09-004)."""
+
+    @staticmethod
+    def _node_reading(error: Exception) -> tuple[ReadEmStateNode, dict]:
+        """The node over a held case whose ``em_state`` read raises *error*."""
+        from vultron.core.models.case import VulnerabilityCase
+
+        mock_case = MagicMock(spec=VulnerabilityCase)
+        type(mock_case).em_state = PropertyMock(side_effect=error)
+        mock_dl = MagicMock()
+        mock_dl.read_case.return_value = mock_case
+        result_out: dict = {}
+        node = ReadEmStateNode(
+            case_id="https://example.org/cases/any", result_out=result_out
+        )
+        node.datalayer = mock_dl
+        return node, result_out
+
+    def test_an_underivable_register_fails(self):
+        """``derive_em``'s refusal of a broken register is a FAILURE."""
+        from vultron.errors import VultronInvalidStateTransitionError
+
+        node, result_out = self._node_reading(
+            VultronInvalidStateTransitionError("register breaks invariants")
+        )
+
+        assert node.update() == py_trees.common.Status.FAILURE
+        assert "no derivable EM state" in str(result_out["error"])
+
+    @pytest.mark.spec("BTND-09-004")
+    @pytest.mark.parametrize(
+        "bug",
+        [
+            TypeError("'NoneType' object is not iterable"),
+            KeyError("status"),
+        ],
+        ids=["type-error", "key-error"],
+    )
+    def test_a_broken_read_leaves_the_node(self, bug: Exception):
+        """A bug in the read escapes ``update()``, never a FAILURE.
+
+        Escaping ``update()`` is what ``BTBridge`` classifies as internal.
+        (An ``AttributeError`` cannot be shown on this mock: a property that
+        raises one falls back to the mock's ``__getattr__``.)
+        """
+        node, result_out = self._node_reading(bug)
+
+        with pytest.raises(type(bug)):
+            node.update()
+        assert "error" not in result_out

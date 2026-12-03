@@ -352,8 +352,7 @@ message (BTND-09-004, HP-01-003, ADR-0223; BT-HELPER-01 in
 [bt-pitfalls.md](bt-pitfalls.md)). The genuine boundaries (`BTBridge` setup and
 ticks, the inbox orchestrator's tick loop, dispatch and outcome stage) are listed
 in the enforcing test's `_DECLARED_EXCLUSIONS`, one reason each, as a pinned
-exemption set (ARCH-18-005); the node sites not yet narrowed are its
-`_NODE_CATCH_BASELINE` ratchet (#3768). Test:
+exemption set (ARCH-18-005); no node site is listed. Test:
 `test/architecture/test_no_broad_except_outside_bt_update.py`.
 
 ### When you cannot tell whether a fallback is load-bearing

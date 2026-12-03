@@ -30,6 +30,7 @@ from vultron.core.behaviors.helpers import (
     PortInformation,
 )
 from vultron.core.use_cases._helpers import add_activity_to_outbox
+from vultron.errors import INTERNAL_FAULTS, VultronError
 
 
 class _SendEmbargoActivityBase(DataLayerActionWithPorts, EmitCapable):
@@ -41,10 +42,11 @@ class _SendEmbargoActivityBase(DataLayerActionWithPorts, EmitCapable):
     2. Guard ``datalayer`` and ``actor_id`` via ``_require_datalayer_and_actor()``.
     3. Resolve ``embargo_id`` and ``case_manager_id`` → ``_resolve_embargo_and_manager()``.
     4. Call the factory → ``_call_factory(actor_id, embargo_id, case_manager_id)``.
-    5. Write the activity to the outbox; on failure → ``_on_outbox_write_failure()``.
+    5. Write the activity to the outbox.  A failed write is a store fault, so
+       it leaves the tree as an internal error (BTND-09-004, ADR-0223).
     6. On success → ``_on_queued(activity_id)`` (default: nothing).
 
-    Subclasses must override all four hook methods.  Subclasses that read from
+    Subclasses must override all three hook methods.  Subclasses that read from
     the blackboard must also override ``setup()`` to register their keys (calling
     ``super().setup(**kwargs)`` first).
 
@@ -93,17 +95,6 @@ class _SendEmbargoActivityBase(DataLayerActionWithPorts, EmitCapable):
         """
         raise NotImplementedError
 
-    def _on_outbox_write_failure(
-        self, _activity_id: str, _exc: Exception
-    ) -> Status:
-        """Status to return when the outbox write fails after activity creation.
-
-        The activity has already been constructed at this point.  Return
-        ``SUCCESS`` for best-effort semantics (teardown must not be blocked) or
-        ``FAILURE`` for fail-fast semantics (BT-14-001).
-        """
-        raise NotImplementedError
-
     def _on_queued(self, _activity_id: str) -> None:
         """Hook run once the activity is in the outbox; a no-op by default.
 
@@ -129,21 +120,20 @@ class _SendEmbargoActivityBase(DataLayerActionWithPorts, EmitCapable):
             activity_id, _extra = self._call_factory(
                 self.actor_id, embargo_id, case_manager_id
             )
-        except Exception as exc:  # noqa: BLE001  # ruff-baseline #3768
+        except INTERNAL_FAULTS:
+            raise  # our own fault, never a refusal (BTND-09-004)
+        except VultronError as exc:
             self.feedback_message = (
                 f"Factory call failed for case '{self._case_id}': {exc}"
             )
             self.logger.warning("%s: %s", self.name, self.feedback_message)
             return Status.FAILURE
 
-        try:
-            add_activity_to_outbox(
-                self.actor_id,
-                activity_id,
-                self.datalayer,  # type: ignore[arg-type]
-            )
-        except Exception as exc:  # noqa: BLE001  # ruff-baseline #3768
-            return self._on_outbox_write_failure(activity_id, exc)
+        add_activity_to_outbox(
+            self.actor_id,
+            activity_id,
+            self.datalayer,  # type: ignore[arg-type]
+        )
 
         self._on_queued(activity_id)
         self.feedback_message = (

@@ -91,8 +91,8 @@ class _ReportPhaseRMTransition(DataLayerActionWithPorts, StateWriteCapable):
 
         Returns:
             SUCCESS once the field is written; FAILURE when the DataLayer
-            is unavailable, the ReportCaseLink is missing, the transition
-            is illegal, or the write raises.
+            is unavailable, the ReportCaseLink is missing, or the transition
+            is illegal.  A failed write leaves the tree (BTND-09-004).
         """
         if (f := self._require_datalayer()) is not None:
             return f
@@ -114,23 +114,14 @@ class _ReportPhaseRMTransition(DataLayerActionWithPorts, StateWriteCapable):
             self.logger.info("%s: %s", self.name, self.feedback_message)
             return Status.FAILURE
 
-        try:
-            link.rm_state = self._target_rm
-            self.datalayer.save(link)
-            self.logger.info(
-                "RM → %s for report '%s'",
-                self._target_rm.name,
-                self.report_id,
-            )
-            return Status.SUCCESS
-        except Exception as e:  # noqa: BLE001  # ruff-baseline #3768
-            self.logger.error(  # noqa: TRY400  # ruff-baseline #3353
-                "%s: Error transitioning to %s: %s",
-                self.name,
-                self._target_rm.name,
-                e,
-            )
-            return Status.FAILURE
+        link.rm_state = self._target_rm
+        self.datalayer.save(link)
+        self.logger.info(
+            "RM → %s for report '%s'",
+            self._target_rm.name,
+            self.report_id,
+        )
+        return Status.SUCCESS
 
 
 class TransitionRMtoInvalid(_ReportPhaseRMTransition):

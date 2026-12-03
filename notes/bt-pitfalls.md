@@ -106,9 +106,10 @@ ADR-0223). The reason: a received verdict reads a plain `FAILURE` as a refusal, 
 a node that catches a store fault blames the sender for it (HP-01-003), and a
 `Selector` then tries its next branch on a false premise. Model:
 `note/nodes/creation.py` (`CreateNoteNode`); a node with nothing to catch, such as
-`SaveNoteNode`, has no `try` at all. The node sites that still catch broadly are
-listed in `_NODE_CATCH_BASELINE`
-(`test/architecture/test_no_broad_except_outside_bt_update.py`, #3768).
+`SaveNoteNode`, has no `try` at all. An optional send (a pre-seed, an Announce
+beside a backfill) catches only `VultronError` too: a store fault queuing it still
+fails the act. `test/architecture/test_no_broad_except_outside_bt_update.py` fails
+on any broad catch in a node.
 
 Call `_on_success()` (or any success-path side effect) **after** the `try` block,
 not inside it: inside, an unexpected error from the side effect is caught by the

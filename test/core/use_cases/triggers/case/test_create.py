@@ -896,7 +896,9 @@ class TestCreateCaseTriggerLedger:
 
         The ``Create`` is queued before the creation entries (ADR-0119), so
         when the queue write fails no entry is committed, and the case
-        written ahead of it is rolled back with it (ADR-0146).
+        written ahead of it is rolled back with it (ADR-0146).  The store
+        fault is ours, so the trigger raises an internal error, never the
+        client's 422 (BTND-09-004).
         """
         from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 
@@ -904,7 +906,7 @@ class TestCreateCaseTriggerLedger:
             raise RuntimeError("outbox unavailable")
 
         monkeypatch.setattr(SqliteDataLayer, "outbox_append", _refuse)
-        with pytest.raises(VultronValidationError, match="UpdateActorOutbox"):
+        with pytest.raises(VultronBTInternalError, match="outbox unavailable"):
             self._create(to=[_RECIPIENT])
 
         self._assert_nothing_of_the_case_is_kept()
