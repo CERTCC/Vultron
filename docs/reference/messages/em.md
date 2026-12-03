@@ -293,7 +293,7 @@ The sender closes its pending request when the notice arrives.
 
 Some deliveries get no notice:
 
-- A message that the sender has no standing to send is refused with no answer (HP-01-006).
+- A message that the sender has no standing to send gets the notice only when the sender is a participant of the case that has not left it (CLP-05-010); any other sender gets no answer (HP-01-006, CLP-05-006).
 - An `Accept` of an embargo the case never held is answered with `Create(ProcessingFault)` instead, because the sender's view of the case is wrong (MSM-07-039, MSM-05-001).
 - A repeat of an answer already recorded, under a new id or the same one, is skipped and gets no notice (CM-13-005).
 - A repeated proposal of terms the case already holds is skipped and gets no notice (EP-09-032).

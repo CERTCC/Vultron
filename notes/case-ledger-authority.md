@@ -145,13 +145,18 @@ Only admitted assertions enter the ledger; there is no disposition field.
   needs an answer of its own: the close-case tree's CM-23-011 refusal takes the
   notice too. A tree whose refusals must be answered otherwise names a
   registered `RefusalNoticeExemption` (`case/nodes/refusal_notice.py`) that says
-  how, pinned by `test_received_tree_refusal_notice.py`. A sender-guard refusal and a
-  `SKIPPED` repeat get none, and neither does a CASE_MANAGER's refusal of its own
-  activity (`EmitRefusalNoticeNode` skips it): a notice to itself is refused on
-  arrival (CLP-02-005). A guard that can fail as a repeat implements
+  how, pinned by `test_received_tree_refusal_notice.py`. A `SKIPPED` repeat gets
+  none, and neither does a CASE_MANAGER's refusal of its own activity
+  (`EmitRefusalNoticeNode` skips it): a notice to itself is refused on arrival
+  (CLP-02-005). A guard that can fail as a repeat implements
   `ReportsIdempotentRepeat` (`behaviors/idempotency.py`), or the stage reads its
   repeat as a refusal and answers it. The reason is read by the sender, so it
   names the sender's own standing only.
+- A sender-guard refusal is answered by the sender guard's own door stage, which
+  the factory builds around every guard (CLP-10-085): a participant of the case
+  that has not left it is sent the notice, and any other sender nothing, because
+  an answer would tell an outsider the case exists (CLP-05-006, CLP-05-010). The
+  door's stage reads the path stage's answer, never a second role check.
 - A refusal notice is a `Refuse`, never a plain `Reject`, so a refusal of an
   `Invite` or an `Offer` reaches the refusal-notice use case, not the decline's;
   a participant's `Reject` of a request stays a decline (ADR-0196). Reason: the

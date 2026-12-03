@@ -47,6 +47,21 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
+/** The problem when two items of `items` hold one value under `key`, or null. */
+function sharedKeyProblem(items: readonly unknown[], key: string): string | null {
+  const seen = new Set<unknown>()
+  const shared: unknown[] = []
+  for (const item of items) {
+    if (!isRecord(item) || !(key in item)) continue
+    const held = item[key]
+    if (seen.has(held) && !shared.includes(held)) shared.push(held)
+    seen.add(held)
+  }
+  return shared.length === 0
+    ? null
+    : `more than one item holds ${key} ${shared.map((v) => JSON.stringify(v)).join(', ')}`
+}
+
 /** A short description of a value's JSON kind, for a problem message. */
 function describe(value: unknown): string {
   if (value === null) return 'null'
@@ -147,7 +162,7 @@ class ShapeChecker {
         if (shape.minItems !== undefined && value.length < shape.minItems) {
           return `must hold at least ${shape.minItems} item(s)`
         }
-        return null
+        return shape.uniqueBy === undefined ? null : sharedKeyProblem(value, shape.uniqueBy)
       case 'map':
         if (!isRecord(value)) return `expected an object, got ${describe(value)}`
         for (const [key, item] of Object.entries(value)) {

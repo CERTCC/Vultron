@@ -42,11 +42,16 @@ os.environ.setdefault("VULTRON_DATABASE__DB_URL", "sqlite:///:memory:")
 import py_trees
 import pytest
 
+from test.support.malloc_arenas import (
+    ARENAS_AT_CAP,
+    cap_malloc_arenas,
+    malloc_arena_count,
+)
 from test.support.orphan_store_connections import (
     install_orphan_connection_watch,
 )
 from test.support.received import reset_test_sender_numbers
-from test.support.xdist_workers import worker_count
+from test.support.xdist_workers import agents_per_container, worker_count
 from vultron.adapters.driven.datalayer_sqlite import (
     reset_datalayer,
 )
@@ -93,17 +98,41 @@ INTEGRATION_TIMEOUT_SECONDS = 120
 
 
 def pytest_configure(config):
-    """Register the ``spec`` marker (SR-05-001)."""
+    """Register the ``spec`` marker (SR-05-001), check the agent count, cap arenas.
+
+    The agent-count check makes a malformed ``VULTRON_AGENTS_PER_CONTAINER``
+    one usage error under ``-n 0`` or ``-n N`` too, not a ``ValueError``
+    inside the first test that asks for a child-process budget (#6797).
+
+    The arena cap runs in every test process, each xdist worker included,
+    before any test starts a thread: without it each thread's glibc arena
+    kept the pages a test freed, and an in-process demo worker grew by tens of
+    MiB per test until a loaded gate's memory killer took it (#6727).  The
+    arenas held at that moment are stashed, since the cap cannot shrink them.
+    """
     config.addinivalue_line(
         "markers",
         "spec(spec_id): mark test as verifying a specific spec requirement ID",
     )
+    _require_agent_count()
+    if cap_malloc_arenas():
+        config.stash[ARENAS_AT_CAP] = malloc_arena_count()
+
+
+def _require_agent_count() -> int:
+    """Return ``agents_per_container()``; a malformed value is a usage error."""
+    try:
+        return agents_per_container()
+    except ValueError as exc:
+        raise pytest.UsageError(str(exc)) from exc
 
 
 @pytest.hookimpl(tryfirst=True, optionalhook=True)
 def pytest_xdist_auto_num_workers(config: pytest.Config) -> int | None:
-    """Size ``-n auto`` to the container's cgroup limits (``worker_count``).
+    """Size ``-n auto`` to this agent's share of the container (``worker_count``).
 
+    The share is the cgroup limits divided by ``VULTRON_AGENTS_PER_CONTAINER``
+    (default 1), less a reserve for the agent's own processes (#6797).
     ``PYTEST_XDIST_AUTO_NUM_WORKERS`` still wins: returning ``None`` hands the
     decision back to xdist, which reads it.  ``-n logical`` is left to xdist.
     """
@@ -111,7 +140,7 @@ def pytest_xdist_auto_num_workers(config: pytest.Config) -> int | None:
         return None
     if config.option.numprocesses == "logical":
         return None
-    return worker_count()
+    return worker_count(agents=_require_agent_count())
 
 
 def apply_integration_timeout(items):

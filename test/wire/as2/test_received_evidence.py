@@ -275,3 +275,30 @@ def test_an_activity_with_no_evidence_cannot_be_inlined_as_received():
 
     with pytest.raises(ValueError, match="no received evidence"):
         unsealed.inlined_as_received()
+
+
+@pytest.mark.spec("VM-08-002", "VM-08-010")
+def test_an_unsealed_copy_carries_no_evidence_proofs_or_inline_flag():
+    """The copy routing resolves references on starts with nothing sealed,
+    and the activity it was copied from keeps all of it (ADR-0224)."""
+    from vultron.core.models.verified_proof import VerifiedProof
+
+    proof = VerifiedProof(
+        author_id=ACTOR,
+        verification_method=f"{ACTOR}#key-1",
+        public_key_multibase="z6MkexampleKey",
+    )
+    parsed = parse_activity(_offer_report())
+    parsed.seal_verified_proofs((proof,))
+    inlined: Any = parsed.inlined_as_received()
+
+    copy_: Any = inlined.unsealed_copy()
+
+    assert copy_.received_evidence_json is None
+    assert copy_.verified_proofs == ()
+    assert copy_.model_dump(by_alias=True, mode="json") != (
+        inlined.model_dump(by_alias=True, mode="json")
+    ), "no longer dumps as the received body"
+    assert copy_.object_ is not inlined.object_
+    assert inlined.received_evidence_json == parsed.received_evidence_json
+    assert inlined.verified_proofs == (proof,)

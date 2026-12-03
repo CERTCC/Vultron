@@ -52,19 +52,43 @@ comment.
 ### Phase 1 — Load Artifacts
 
 1. Detect PR number (current branch or explicit argument).
-2. Read `.claude/pr-{number}-execute.json`; validate `schema_version == "1.0"`.
+2. Check `.claude/pr-{number}-execute.json` against its schema,
+   `pr-execute/REFERENCE.md` § "Execute Artifact Schema". This skill reads the
+   artifact by that section and does not restate it:
+
+   ```bash
+   PYTHONPATH= uv run execute-artifact check .claude/pr-<number>-execute.json
+   ```
+
+   On exit `1`, flag `MALFORMED-EXECUTE` and quote the fields the check
+   names. The artifact cannot be read, so do not read any value from it.
+   Skip every step that reads it: steps 4 and 5 below, Phase 3b steps 2 and
+   3, Phases 4–5, and Phase 6 steps 1 and 4. Run Phase 2 with
+   `--check-markers`, the strict choice. Run Phase 3 without
+   `--integration`, and say in the comment that whether integration tests
+   were owed is unknown: with the flag, a green PR that ran no integration
+   workflow reads as failing. In the comment, the check's error list takes
+   the place of the per-finding table. The overall verdict is `GAPS-FOUND`.
+   The remedy is a re-run of `/pr-execute`, which writes a new artifact. Do
+   not re-derive what the artifact should have said: execute owns that
+   record.
+
+   Exit `2` means the file cannot be read: stop as for an absent artifact
+   (§ "Prerequisites").
 3. Read `.claude/pr-{number}-triage.json` if present.
 4. **Integrity check**: verify `len(execute.results) == len(triage.findings)`.
    If counts diverge, flag `INCOMPLETE-EXECUTE` and **continue to Phase 2**
    (merge state and CI must still be checked). After Phase 3, skip Phases 4–5
    and go directly to Phase 6 with an overall verdict of `GAPS-FOUND`.
 5. **Merge-state block check**: flag `UNSYNCED-EXECUTE` if
-   `execute.merge_state` is absent, if `merge_state.conflict_free` is not
-   `true`, or if `merge_state.merge_required` is `true` with a null
+   `merge_state.conflict_free` is not `true`, or if
+   `merge_state.merge_required` is `true` with a null
    `sync_commit_ref` (PAD-18-004 called for a merge that never happened).
+   A valid artifact always carries the block (step 2), so the flag is about
+   what execute recorded, never about a missing block.
    `merge_reason: "deferred"` with `merge_required: false` and a null
    `sync_commit_ref` is **not** that: execute found an overlap and, by design,
-   left it to the merger's `gh pr update-branch` (PAD-18-019, ADR-0209). Do not
+   left it to the merger's `gh pr update-branch` (PAD-18-019, ADR-0221). Do not
    flag it.
    Continue to Phase 2 — the live check there is what decides the verdict —
    but this flag alone blocks `READY-TO-MERGE`, because it means execute never
@@ -147,7 +171,7 @@ cannot be ready to merge no matter what those checks find.
      onto another base is blocked by some other rule. Report it as the note it
      is; do not send anyone to a gate nothing requires on that base.
    - `BRANCH-BEHIND` — GitHub reports `BEHIND` only when a ruleset requires
-     up-to-date branches, which this repository does not set (ADR-0209).
+     up-to-date branches, which this repository does not set (ADR-0221).
      `pr-execute` updates the branch on GitHub when it sees `BEHIND`
      (PAD-18-014), so a live `BEHIND` here means the base moved again after
      execute's last check: re-run `/pr-execute`, which clears it.
@@ -213,20 +237,23 @@ not stale relative to execute's fix commits (PD-03-013):
 
 1. Read the live PR body (`gh pr view <number> --json body`). A missing `Docs:`
    line or `Docs: pending check-docs-sync` → flag `STALE-DOCS-LINE`.
-2. Read `execute.docs_refresh`. If it is absent → flag `STALE-DOCS-LINE`
-   (execute never checked its fix commits).
-3. List execute's fix commits: the non-merge commits after the commit triage
-   judged (`git log --no-merges <triage.pr_metadata.head_sha>..HEAD`),
+2. Read `execute.docs_refresh`. A valid artifact always carries it (Phase 1
+   step 2). Steps 3 and 4 compare its contents to the PR.
+3. List execute's fix commits: the non-merge commits on the branch's own
+   line after the commit triage judged
+   (`git log --no-merges --first-parent <triage.pr_metadata.head_sha>..HEAD`),
    excluding every SHA in `docs_refresh.docs_commit_refs`. With no
-   `head_sha` (an older triage artifact), use `origin/<base_ref>..HEAD`;
-   the extra author commits are then answered by the Q1 fallback below.
-   Base-sync merge commits carry the base's changes, not the PR's, so they
-   are not checked. Every listed commit must appear in
-   `docs_refresh.fix_commits_checked`, and the live `Docs:` line must equal
-   `docs_refresh.docs_line`. Otherwise answer `check-docs-sync` Q1 for the
-   unchecked commits yourself: if any of them changes behavior a `docs/` page
-   describes and that page is neither listed on the line nor updated in the
-   diff → flag `STALE-DOCS-LINE`.
+   `head_sha` (an older triage artifact), use
+   `git log --no-merges --first-parent origin/<base_ref>..HEAD`; the extra
+   author commits are then answered by the Q1 fallback below. Base-sync
+   merge commits carry the base's changes, not the PR's, so neither they nor
+   the base commits they bring in are checked: `--first-parent` keeps the
+   base's commits out of the list, which a plain range would include. Every
+   listed commit must appear in `docs_refresh.fix_commits_checked`, and the
+   live `Docs:` line must equal `docs_refresh.docs_line`. Otherwise answer
+   `check-docs-sync` Q1 for the unchecked commits yourself: if any of them
+   changes behavior a `docs/` page describes and that page is neither listed
+   on the line nor updated in the diff → flag `STALE-DOCS-LINE`.
 4. Every page named on an `updated` line must be changed in the PR diff; one
    that is not → flag `STALE-DOCS-LINE`.
 
@@ -280,8 +307,13 @@ Lighter check:
 3. Assign `CONFIRMED` or `UNRESOLVED`.
 
 For findings with `outcome: deferred-ask`, `halted`, or `skipped`: assign
-`NOTED` — no code check needed, just confirm the issue number is real:
-`gh issue view <issue_number> --json number,state` must return an open issue.
+`NOTED`. No code check is needed. When the result has an `issue_number`,
+confirm the issue is real: `gh issue view <issue_number> --json number,state`
+must return an open issue. A `deferred-ask` always has one. A `deferred-ask`
+with a `commit_ref` is a partial fix: also confirm that commit is on the
+branch, as in Phase 4 step 1. A commit that is not there makes the finding
+`MISSING-COMMIT`, not `NOTED`, and for a FAIL finding that blocks (Phase 6,
+row 2).
 
 ### Phase 6 — Render Verdict and Post Comment
 
@@ -292,10 +324,10 @@ For findings with `outcome: deferred-ask`, `halted`, or `skipped`: assign
    | # | Condition | Verdict |
    |---|---|---|
    | 1 | `MERGE-CONFLICT` flagged | `CONFLICTS-FOUND` |
-   | 2 | Any FAIL `UNRESOLVED`/`MISSING-COMMIT`, or `INCOMPLETE-EXECUTE`, `UNVERIFIED-CI-FAILING`, `STALE-DOCS-LINE`, or `MISSING-SPEC-AMENDED` | `GAPS-FOUND` |
+   | 2 | Any FAIL `UNRESOLVED`/`MISSING-COMMIT`, or `MALFORMED-EXECUTE`, `INCOMPLETE-EXECUTE`, `UNVERIFIED-CI-FAILING`, `STALE-DOCS-LINE`, or `MISSING-SPEC-AMENDED` | `GAPS-FOUND` |
    | 3 | `MERGE-STATE-UNKNOWN` flagged | `PENDING-MERGE-CHECK` |
    | 4 | CI still pending | `PENDING-CI` |
-   | 5 | All FAIL findings `CONFIRMED`, CI green, `mergeable == MERGEABLE`, and no `STALE-DOCS-LINE` / `MISSING-SPEC-AMENDED` / `UNSYNCED-EXECUTE` / `BRANCH-BEHIND` / `PR-IS-DRAFT` flag | `READY-TO-MERGE` |
+   | 5 | All FAIL findings `CONFIRMED`, CI green, `mergeable == MERGEABLE`, and no `MALFORMED-EXECUTE` / `INCOMPLETE-EXECUTE` / `UNVERIFIED-CI-FAILING` / `STALE-DOCS-LINE` / `MISSING-SPEC-AMENDED` / `UNSYNCED-EXECUTE` / `BRANCH-BEHIND` / `CI-GATE-NOT-GREEN` / `PR-IS-DRAFT` flag | `READY-TO-MERGE` |
    | 6 | Otherwise | `GAPS-FOUND` (name the flag that blocked it) |
 
    `READY-TO-MERGE` requires a live `MERGEABLE`. There is no path to it via
@@ -308,7 +340,12 @@ For findings with `outcome: deferred-ask`, `halted`, or `skipped`: assign
 4. If `deferred-ask` or `halted` items exist: list them explicitly for user decision (a
    `halted` item, an unresolved inversion or an unfinished item, means the PR is
    blocked, not mergeable).
-5. Post comment: `gh pr review <number> --comment --body "<verdict>"`
+5. Write the verdict to a file and post it with the pipeline's posting
+   script, as triage and execute do:
+
+   ```bash
+   bash .agents/skills/shared/post-pr-comment.sh <number> <verdict-file>
+   ```
 
 See [REFERENCE.md](REFERENCE.md) § "Verify Comment Format" for the template.
 

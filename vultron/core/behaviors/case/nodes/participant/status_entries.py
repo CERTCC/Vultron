@@ -53,6 +53,7 @@ from vultron.core.behaviors.node_logger import (
     fail_with_fault,
     fail_with_reason,
 )
+from vultron.core.behaviors.received_request import ReceivedRequestInputMixin
 from vultron.core.behaviors.state_write_capable import StateWriteCapable
 from vultron.core.behaviors.sync.commit_tree import (
     create_commit_log_entry_tree,
@@ -75,7 +76,7 @@ ADD_PARTICIPANT_STATUS_SEMANTIC_TYPE = (
 
 
 class CommitParticipantStatusEntriesNode(
-    DataLayerActionWithPorts, StateWriteCapable
+    ReceivedRequestInputMixin, DataLayerActionWithPorts, StateWriteCapable
 ):
     """Commit one ledger entry per status the writer before it wrote.
 
@@ -104,6 +105,9 @@ class CommitParticipantStatusEntriesNode(
     Authority: the receiver must hold ``CVDRole.CASE_MANAGER`` on the case at
     invocation time (CLP-09-001, BT-17-005); otherwise the node fails.
 
+    Each entry names the act it follows in its thread in ``inReplyTo``
+    (RF-08-005, CM-24-023).
+
     Per CLP-07-013, CM-23-016, ADR-0124.
     """
 
@@ -118,6 +122,16 @@ class CommitParticipantStatusEntriesNode(
 
     @classmethod
     def _domain_port_remappings(cls) -> dict[str, str]:
+        # The received-request reader's ``/activity`` always; a subclass
+        # that reads other keys overrides :meth:`_subject_key_remappings`.
+        return {
+            **super()._domain_port_remappings(),
+            **cls._subject_key_remappings(),
+        }
+
+    @classmethod
+    def _subject_key_remappings(cls) -> dict[str, str]:
+        """The act keys naming the subject and the case."""
         return act_key_remappings(CASE_ID, SENDER_ID)
 
     def __init__(
@@ -305,6 +319,7 @@ class CommitParticipantStatusEntriesNode(
                 participant=participant,
                 case_id=self._case_id,
                 actor=self.actor_id,
+                in_reply_to=self._followed_act_id(),
                 at=self._require_act_instant(),
             )
         )
@@ -320,14 +335,12 @@ class CommitParticipantStatusEntriesNode(
             ),
             actor_id=self.actor_id,
         )
-        if result.internal_error:
-            # A crash in the nested commit is our fault, not a refusal: carry
-            # the nested bridge's classification across the hop (#4113).
-            raise VultronBTInternalError(
-                f"{self.name}: nested commit of the RM.{rm_name} entry of"
-                f" '{self._subject_actor_id}' for case '{self._case_id}'"
-                f" failed: {result.feedback_message}"
-            )
+        # A crash in the nested commit is our fault, not a refusal: carry the
+        # nested bridge's classification across the hop (#4113).
+        result.raise_if_internal(
+            f"{self.name}: nested commit of the RM.{rm_name} entry of"
+            f" '{self._subject_actor_id}' for case '{self._case_id}'"
+        )
         if result.status != Status.SUCCESS:
             return (
                 f"could not commit the RM.{rm_name} entry of"

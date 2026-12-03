@@ -27,7 +27,8 @@ The same actor often holds both roles, but it need not.
 If the CASE_MANAGER refuses one of these messages because a precondition does not hold, it answers the sender with the [refusal notice](faults_and_acknowledgements.md#refusal-notice).
 That notice is a `Refuse` of the refused message, with the reason in `summary` ([CLP-02-005](../vultron-spec/requirements/ledger-replication.md#clp-02-005), [CLP-05-001](../vultron-spec/requirements/ledger-replication.md#clp-05-001)).
 The CASE_MANAGER records nothing of the refused message in the ledger.
-It sends no answer when the sender may not send the message at all, or when the message repeats one whose effect is already in place.
+When the sender may not send the message at all, the CASE_MANAGER sends the notice only to a participant of the case that has not left it ([CLP-05-010](../vultron-spec/requirements/ledger-replication.md#clp-05-010)).
+It sends no answer to any other sender, or when the message repeats one whose effect is already in place.
 
 Each message on this page also states its sender's ledger position.
 The sender puts the tail of its copy of the case ledger in the activity's `ledgerPosition`, an object with `logIndex` and `entryHash`, when it builds the message ([SYNC-18-001](../vultron-spec/requirements/ledger-replication.md#sync-18-001)).
@@ -118,21 +119,22 @@ The dedicated object type is preferred over a `target`-field discriminator ([SE-
 
 {% include-markdown "./_occasions/sections/propose-case-ownership-transfer.md" %}
 
-- **Routing:** the proposal is addressed to the CASE_MANAGER, never to the proposed new owner ([CM-21-005](../vultron-spec/requirements/case-management.md#cm-21-005)).
+- **Routing:** the Case Owner's own Offer is addressed to the CASE_MANAGER, never to the proposed new owner ([CM-21-005](../vultron-spec/requirements/case-management.md#cm-21-005)).
   See [Case Ownership Transfer](../../topics/case_lifecycle/ownership_transfer.md).
+  It has the shape of the CASE_MANAGER's offer below; the CASE_MANAGER reads every one it receives as an Owner's proposal ([CM-21-044](../vultron-spec/requirements/case-management.md#cm-21-044)).
   The CASE_MANAGER admits it only from the Case Owner, and only while no offer for the case is open ([CM-21-019](../vultron-spec/requirements/case-management.md#cm-21-019), [CM-21-014](../vultron-spec/requirements/case-management.md#cm-21-014)).
-  It refuses a proposal whose inner offer names another case, or no actor it can address, and ignores any `id`, `actor` or `to` inside the inner offer.
-- **Context:** the case the proposal is about.
-  The inner offer's object must be that case, as a typed reference: an inline object with only its `id` and `type` ([AKM-03-004](../specs/project.md#akm-03-004), [ADR-0165](../../adr/0165-a-participants-act-on-a-case-names-the-case-and-never-carries-it.md)).
-- **Trigger:** the Case Owner sends it with `POST /actors/{actor_id}/trigger/offer-case-ownership-transfer`, which returns the proposal ([TRIG-11-001](../specs/project.md#trig-11-001), [Trigger API Reference](../trigger-api.md#actor-participation)).
-- **Effect:** the CASE_MANAGER records the proposal in the ledger and makes the offer below itself ([ADR-0148](../../adr/0148-an-owner-proposes-an-ownership-transfer-offer-and-the-case-manager-makes-it.md)).
+  It refuses one whose `target` is no actor it can address, or not an active participant, with a refusal notice, and copies none of its `id`, `actor` or `to` ([CM-21-026](../vultron-spec/requirements/case-management.md#cm-21-026), [CM-21-027](../vultron-spec/requirements/case-management.md#cm-21-027)).
+- **Target:** the proposed new owner, as a full actor object.
+- **Object:** the case, as a typed reference: an inline object with only its `id` and `type` ([AKM-03-004](../specs/project.md#akm-03-004), [ADR-0165](../../adr/0165-a-participants-act-on-a-case-names-the-case-and-never-carries-it.md)).
+- **Trigger:** the Case Owner sends it with `POST /actors/{actor_id}/trigger/offer-case-ownership-transfer`, which returns the Owner's Offer ([TRIG-11-001](../specs/project.md#trig-11-001), [Trigger API Reference](../trigger-api.md#actor-participation)).
+- **Effect:** the CASE_MANAGER records the Owner's Offer in the ledger and makes its own offer below from it ([ADR-0199](../../adr/0199-an-actor-sends-the-decision-it-makes-and-offers-only-what-another-decides.md)).
 - **Triggering transition:** none — ownership transfer is a roster operation.
 - **Example artifact:** [propose_case_ownership_transfer.json](../examples/propose_case_ownership_transfer.json).
 
 {% include-markdown "./_occasions/sections/offer-case-ownership-transfer.md" %}
 
-- **Routing:** the CASE_MANAGER makes the offer from the owner's proposal and records it in the ledger ([§12.3 Case Ownership Transfer](../vultron-spec/interactions.md#123-case-ownership-transfer-n), [CM-21-005](../vultron-spec/requirements/case-management.md#cm-21-005)).
-  It is the one offer of the transfer: its `id` is one the CASE_MANAGER derives from the proposal, and the proposed new owner answers it by that `id`.
+- **Routing:** the CASE_MANAGER makes the offer from the Case Owner's own Offer and records it in the ledger ([§12.3 Case Ownership Transfer](../vultron-spec/interactions.md#123-case-ownership-transfer-n), [CM-21-028](../vultron-spec/requirements/case-management.md#cm-21-028)).
+  It is the offer the proposed new owner answers: its `id` is one the CASE_MANAGER derives from the Owner's Offer, its `attributedTo` the Case Owner and its `inReplyTo` the Owner's Offer.
   A participant takes it only from the CASE_MANAGER ([CM-21-019](../vultron-spec/requirements/case-management.md#cm-21-019)).
 - **Target:** the proposed new owner, as a full actor object.
 - **Object:** the case, as a typed reference: an inline object with only its `id` and `type` ([AKM-03-004](../specs/project.md#akm-03-004), [ADR-0165](../../adr/0165-a-participants-act-on-a-case-names-the-case-and-never-carries-it.md)).
@@ -157,8 +159,8 @@ The dedicated object type is preferred over a `target`-field discriminator ([SE-
 {% include-markdown "./_occasions/sections/withdraw-case-ownership-transfer.md" %}
 
 - **Routing:** the withdrawal is addressed to the CASE_MANAGER ([CM-21-036](../vultron-spec/requirements/case-management.md#cm-21-036)).
-  It is an `Undo` of the owner's own proposal.
-  The CASE_MANAGER withdraws the offer that it made from that proposal.
+  It is an `Undo` of the owner's own Offer.
+  The CASE_MANAGER withdraws the offer that it made from that Offer.
   It acts only when the withdrawal comes from the Case Owner that the offer was made for, and only while the offer is open.
   It records the withdrawal in the ledger and sends the entry to every participant, which closes the offer.
   The proposed owner can no longer accept it, and the case may be offered again ([CM-21-014](../vultron-spec/requirements/case-management.md#cm-21-014)).
@@ -377,14 +379,166 @@ The dedicated object type is preferred over a `target`-field discriminator ([SE-
 - **On receipt:** the activity is recognized, but no use case handles it, so an inbox reports "no use case found" and changes nothing.
 - **Triggering transition:** none — the case's content changes.
 
-{% include-markdown "./_occasions/sections/create-case-participant.md" %}
+{% include-markdown "./_occasions/sections/update-vulnerability-item.md" %}
+
+- **Protocol role:** the CASE_MANAGER records each item update it admits as its own entry ([CM-34-005](../vultron-spec/requirements/case-management.md#cm-34-005)).
+  The entry is an `Update` carrying the revised item in full, with the case as its `context`.
+  The entry follows the update offer's entry and the CASE_MANAGER's `Accept` of it.
+  Replicas copy the revised item from the ledger fan-out and merge nothing themselves ([CM-34-011](../vultron-spec/requirements/case-management.md#cm-34-011)).
+- **On receipt:** the activity is recognized, but no use case handles it, so an inbox reports "no use case found" and changes nothing.
+- **Triggering transition:** none — the case's content changes.
+
+{% include-markdown "./_occasions/sections/add-product-to-participant.md" %}
+
+- **Protocol role:** the CASE_MANAGER records each product offer it admits as its own entry, an `Add` carrying the product in full with the vendor's participant record as its `target` and the case as its `context` ([CM-36-001](../vultron-spec/requirements/case-management.md#cm-36-001), [CM-34-005](../vultron-spec/requirements/case-management.md#cm-34-005)).
+  The entry follows the product offer's entry and the CASE_MANAGER's `Accept` of it.
+  Replicas copy the product onto the vendor's record from the ledger fan-out.
+- **On receipt:** the activity is recognized, but no use case handles it, so an inbox reports "no use case found" and changes nothing.
+- **Triggering transition:** none — the case's content changes.
+
+{% include-markdown "./_occasions/sections/update-product.md" %}
+
+- **Protocol role:** the CASE_MANAGER records each product update it admits as its own entry, an `Update` carrying the revised product in full with the case as its `context` ([CM-36-007](../vultron-spec/requirements/case-management.md#cm-36-007), [CM-34-005](../vultron-spec/requirements/case-management.md#cm-34-005)).
+  The entry follows the update offer's entry and the CASE_MANAGER's `Accept` of it.
+  Replicas copy the revised product from the ledger fan-out and merge nothing themselves.
+- **On receipt:** the activity is recognized, but no use case handles it, so an inbox reports "no use case found" and changes nothing.
+- **Triggering transition:** none — the case's content changes.
+
+{% include-markdown "./_occasions/sections/offer-vulnerability-item-to-case.md" %}
+
+- **Protocol role:** a participant proposes a new vulnerability item by offering the act itself, an `Add` of the item with the case as the `Add`'s `target`, addressed to the CASE_MANAGER alone ([CM-34-001](../vultron-spec/requirements/case-management.md#cm-34-001)).
+  The sender changes nothing on its own replica.
+- **On receipt:** the CASE_MANAGER records the offer, then admits or declines it, and answers either way ([CM-34-004](../vultron-spec/requirements/case-management.md#cm-34-004)).
+  It holds each offer until it decides it, unless its deployment admits offers automatically ([CM-34-010](../vultron-spec/requirements/case-management.md#cm-34-010)).
+  It declines an offer of an item the case already lists at once, unless its sender offered that item before: that offer is a repeat, and gets no answer.
+  It refuses an offer from a sender that is not an active participant and records nothing; it sends the refusal notice only to a participant of the case, and no answer to anyone else ([CM-34-009](../vultron-spec/requirements/case-management.md#cm-34-009)).
+- **Triggering transition:** none — a proposal, decided by the CASE_MANAGER.
+
+{% include-markdown "./_occasions/sections/offer-case-reference-to-case.md" %}
+
+- **Protocol role:** a participant proposes a new case reference the same way, an `Add` carrying the reference object with its id and its `url` Link ([CM-34-003](../vultron-spec/requirements/case-management.md#cm-34-003)).
+- **On receipt:** as for an item offer.
+- **Triggering transition:** none — a proposal, decided by the CASE_MANAGER.
+
+{% include-markdown "./_occasions/sections/accept-vulnerability-item-offer.md" %}
+
+- **Protocol role:** the CASE_MANAGER admits the offer, then records its own `Add` of the offered item as an entry after the offer's ([CM-34-005](../vultron-spec/requirements/case-management.md#cm-34-005)).
+  The offerer and every other participant learn of the new item from that entry.
+- **On receipt:** the offerer records the answer and changes nothing else.
+- **Triggering transition:** none — the case's content changes through the CASE_MANAGER's entry.
+
+{% include-markdown "./_occasions/sections/reject-vulnerability-item-offer.md" %}
+
+- **Protocol role:** the CASE_MANAGER declines the offer and leaves the case unchanged ([CM-34-006](../vultron-spec/requirements/case-management.md#cm-34-006)).
+- **On receipt:** the offerer records the answer and changes nothing else.
+- **Triggering transition:** none.
+
+{% include-markdown "./_occasions/sections/accept-case-reference-offer.md" %}
+
+- **Protocol role:** as for an item offer, the reference joins the case as the CASE_MANAGER's own `Add` entry after the offer's.
+- **On receipt:** the offerer records the answer and changes nothing else.
+- **Triggering transition:** none — the case's content changes through the CASE_MANAGER's entry.
+
+{% include-markdown "./_occasions/sections/reject-case-reference-offer.md" %}
+
+- **Protocol role:** the CASE_MANAGER declines the offer and leaves the case unchanged.
+- **On receipt:** the offerer records the answer and changes nothing else.
+- **Triggering transition:** none.
+
+{% include-markdown "./_occasions/sections/offer-vulnerability-item-update.md" %}
+
+- **Protocol role:** a participant proposes a change to an item the case holds, such as a newly assigned Common Vulnerabilities and Exposures (CVE) ID, by offering the act itself ([CM-34-002](../vultron-spec/requirements/case-management.md#cm-34-002)).
+  The `Update` carries the item's id and only the fields it changes, and the case is the `Offer`'s `target`.
+  It is addressed to the CASE_MANAGER alone, and the sender changes nothing on its own replica.
+- **On receipt:** the CASE_MANAGER records the offer, then admits or declines it, and answers either way ([CM-34-004](../vultron-spec/requirements/case-management.md#cm-34-004)).
+  It declines an update of an item the case does not hold at once ([CM-34-008](../vultron-spec/requirements/case-management.md#cm-34-008)), and so it does an update that changes nothing the item holds.
+  An admitted update replaces each single-valued field it supplies and appends each list entry the item lacks ([CM-34-007](../vultron-spec/requirements/case-management.md#cm-34-007)).
+  It removes nothing ([CM-34-011](../vultron-spec/requirements/case-management.md#cm-34-011)).
+  It refuses an update from a sender that is not an active participant and records nothing; it sends the refusal notice only to a participant of the case, and no answer to anyone else ([CM-34-009](../vultron-spec/requirements/case-management.md#cm-34-009)).
+- **Triggering transition:** none — a proposal, decided by the CASE_MANAGER.
+
+{% include-markdown "./_occasions/sections/accept-vulnerability-item-update-offer.md" %}
+
+- **Protocol role:** the CASE_MANAGER admits the update, then records its own `Update` of the revised item as an entry after the offer's ([CM-34-005](../vultron-spec/requirements/case-management.md#cm-34-005)).
+  The offerer and every other participant learn of the change from that entry.
+- **On receipt:** the offerer records the answer and changes nothing else.
+- **Triggering transition:** none — the case's content changes through the CASE_MANAGER's entry.
+
+{% include-markdown "./_occasions/sections/reject-vulnerability-item-update-offer.md" %}
+
+- **Protocol role:** the CASE_MANAGER declines the update and leaves the item unchanged ([CM-34-006](../vultron-spec/requirements/case-management.md#cm-34-006)).
+- **On receipt:** the offerer records the answer and changes nothing else.
+- **Triggering transition:** none.
+
+{% include-markdown "./_occasions/sections/offer-product-to-participant.md" %}
+
+- **Protocol role:** a participant proposes a new product for a vendor by offering the act itself, an `Add` of the product, a CSAF full product name, with the vendor's participant record as the `Add`'s `target` and the case as the `Offer`'s `target` ([CM-36-005](../vultron-spec/requirements/case-management.md#cm-36-005)).
+  It is addressed to the CASE_MANAGER alone, and the sender changes nothing on its own replica.
+- **On receipt:** the CASE_MANAGER records the offer, then admits or declines it, and answers either way ([CM-34-004](../vultron-spec/requirements/case-management.md#cm-34-004)).
+  It holds each offer until it decides it, unless its deployment admits offers automatically ([CM-34-010](../vultron-spec/requirements/case-management.md#cm-34-010)).
+  It declines at once an offer for a record that does not hold the VENDOR role, a combined product that names a product the case does not hold, and one that names itself through another held combination ([CM-36-006](../vultron-spec/requirements/case-management.md#cm-36-006)).
+  It refuses an offer from a sender that is not an active participant, records nothing and sends no answer ([CM-34-009](../vultron-spec/requirements/case-management.md#cm-34-009)).
+- **Triggering transition:** none — a proposal, decided by the CASE_MANAGER.
+
+{% include-markdown "./_occasions/sections/accept-product-offer.md" %}
+
+- **Protocol role:** the CASE_MANAGER admits the offer, then records its own `Add` of the product as an entry after the offer's ([CM-34-005](../vultron-spec/requirements/case-management.md#cm-34-005)).
+  The offerer and every other participant learn of the new product from that entry.
+- **On receipt:** the offerer records the answer and changes nothing else.
+- **Triggering transition:** none — the case's content changes through the CASE_MANAGER's entry.
+
+{% include-markdown "./_occasions/sections/reject-product-offer.md" %}
+
+- **Protocol role:** the CASE_MANAGER declines the offer and leaves the case unchanged ([CM-34-006](../vultron-spec/requirements/case-management.md#cm-34-006)).
+- **On receipt:** the offerer records the answer and changes nothing else.
+- **Triggering transition:** none.
+
+{% include-markdown "./_occasions/sections/offer-product-update.md" %}
+
+- **Protocol role:** a participant proposes a change to a product a vendor's record holds, such as a new package URL, by offering the act itself: an `Update` carrying the product's id, its name and only the other fields it changes, with the case as the `Offer`'s `target` ([CM-36-005](../vultron-spec/requirements/case-management.md#cm-36-005)).
+  It is addressed to the CASE_MANAGER alone, and the sender changes nothing on its own replica.
+- **On receipt:** the CASE_MANAGER records the offer, then admits or declines it, and answers either way ([CM-34-004](../vultron-spec/requirements/case-management.md#cm-34-004)).
+  It declines an update of a product the case does not hold at once ([CM-36-006](../vultron-spec/requirements/case-management.md#cm-36-006)).
+  An admitted update replaces each single-valued field it supplies and merges the identification helpers, keeping each held entry of a helper list ([CM-36-007](../vultron-spec/requirements/case-management.md#cm-36-007)).
+  It refuses an update from a sender that is not an active participant, records nothing and sends no answer ([CM-34-009](../vultron-spec/requirements/case-management.md#cm-34-009)).
+- **Triggering transition:** none — a proposal, decided by the CASE_MANAGER.
+
+{% include-markdown "./_occasions/sections/accept-product-update-offer.md" %}
+
+- **Protocol role:** the CASE_MANAGER admits the update, then records its own `Update` of the revised product as an entry after the offer's ([CM-34-005](../vultron-spec/requirements/case-management.md#cm-34-005)).
+  The offerer and every other participant learn of the change from that entry.
+- **On receipt:** the offerer records the answer and changes nothing else.
+- **Triggering transition:** none — the case's content changes through the CASE_MANAGER's entry.
+
+{% include-markdown "./_occasions/sections/reject-product-update-offer.md" %}
+
+- **Protocol role:** the CASE_MANAGER declines the update and leaves the product unchanged ([CM-34-006](../vultron-spec/requirements/case-management.md#cm-34-006)).
+- **On receipt:** the offerer records the answer and changes nothing else.
+- **Triggering transition:** none.
+
+{% include-markdown "./_occasions/sections/add-product-status-to-participant.md" %}
+
+- **Protocol role:** an author states its status of a product a vendor's participant record holds, for one of the case's vulnerability items, as an `Add` of the `ProductStatus` with that record as its `target` and the case as its `context`, addressed to the CASE_MANAGER alone ([CM-37-007](../vultron-spec/requirements/case-management.md#cm-37-007)).
+  The status is in CSAF's record format: the CSAF product status lists the product is in, CSAF remediations and CSAF flags ([CM-37-004](../vultron-spec/requirements/case-management.md#cm-37-004)).
+  The sender changes nothing on its own replica.
+- **On receipt:** the CASE_MANAGER admits the status whole or refuses it whole, on checks alone, and judges no status true or false ([CM-37-003](../vultron-spec/requirements/case-management.md#cm-37-003)).
+  The sender is an active participant, or the CASE_MANAGER or Case Owner when the vendor is not active; the status names its sender as author; the target holds the VENDOR role and the product; and the case holds the vulnerability item.
+  A refusal notice names every failed check.
+  An admitted status is the act's own entry, and it joins the vendor's record after every status there, so no other author's status changes ([CM-37-002](../vultron-spec/requirements/case-management.md#cm-37-002)).
+  Replicas copy it from the ledger fan-out.
+- **Triggering transition:** none — the vendor's record gains a statement.
+
+{% include-markdown "./_occasions/sections/add-case-participant-to-case.md" %}
 
 - **Protocol role:** a participant record comes into existence only as the CASE_MANAGER's consequence of an act it records ([ADR-0137](../../adr/0137-case-records-are-attached-by-one-message-never-created-first.md), VAM-01-020).
-  The CASE_MANAGER creates the invitee's participant record when it sends a stub Invite, and commits that creation as its own entry, carrying the record in full ([CLP-07-021](../vultron-spec/requirements/ledger-replication.md#clp-07-021)).
-  Replicas copy the record from the ledger fan-out ([§10.2 Routing Topology](../vultron-spec/interactions.md#102-routing-topology)).
+  The CASE_MANAGER creates the invitee's participant record when it sends a stub Invite.
+  The record joins the case's participant list.
+  The CASE_MANAGER commits it as its own `Add`, with the case as its `target` and `context`, and carries the record in full ([CLP-07-021](../vultron-spec/requirements/ledger-replication.md#clp-07-021)).
+  Replicas copy the record from the ledger fan-out ([§10.2 Routing Topology](../vultron-spec/interactions.md#102-routing-topology)) into the case its `target` names.
+  A `Create(CaseParticipant)` is not a protocol message: an inbox refuses it as an unrecognized activity (VAM-01-017).
   An actor joins a case by accepting its stub Invite (see [Accept Invite to Case](#accept-invite-to-case)).
 - **On receipt:** the activity is recognized, but no use case handles it, so an inbox reports "no use case found" and changes nothing (VAM-01-018).
-- **Triggering transition:** none — object construction.
+- **Triggering transition:** none — the case's participant list changes.
 
 {% include-markdown "./_occasions/sections/update-case-participant.md" %}
 

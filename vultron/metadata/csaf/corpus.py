@@ -38,13 +38,13 @@ from pathlib import Path, PurePosixPath
 
 from pydantic import BaseModel, ConfigDict, ValidationError
 
+from vultron.core.models.csaf import CommonSecurityAdvisoryFramework
 from vultron.metadata.file_loading import (
     MetadataLoadError,
     display_path,
     read_utf8,
     validate,
 )
-from vultron.wire.csaf.models import CommonSecurityAdvisoryFramework
 
 #: Where the CSAF Technical Committee keeps its test documents in its repository.
 TEST_DATA_DIR = PurePosixPath("csaf_2.1/test/validator/data")

@@ -45,8 +45,8 @@ _RUNNER = logging.getLogger(RECEIVED_RUNNER_LOGGER)
         " — REFUSED (HP-01-006, CM-10-004, CM-23-018)",
         "Sender 'a' may not add a status to participant record 'p': the"
         " record does not name the sender — REFUSED (RSH-08-007, HP-01-006)",
-        "Sender 'a' is not the author of note 'n' (author: 'b') or not an"
-        " active participant of case 'c' that has not left it — REFUSED"
+        "Sender 'a' is not the author of note 'n' or not an active"
+        " participant of case 'c' that has not left it — REFUSED"
         " (CM-30-001, CM-23-018, HP-01-006)",
         "Sender 'a' is not a participant of case 'c' — REFUSED (HP-01-006,"
         " DEMOMA-07-003 step 1)",

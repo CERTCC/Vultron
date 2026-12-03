@@ -131,8 +131,9 @@ not re-emitted, so `pr-execute` sees only what still stands.
      `gh pr view --json number,title,body,headRefName,headRefOid,baseRefName,files`
 3. Fetch PR metadata: title, body, linked issues, changed files, CI status.
    Record `headRefOid` as `pr_metadata.head_sha` — the commit triage judged.
-   `pr-verify` treats every non-merge commit after it as an execute fix
-   commit.
+   `pr-verify` treats every non-merge commit after it on the branch's own
+   line (`--first-parent`, so not the base's commits a sync merge brings
+   in) as an execute fix commit.
 
 ### Phase 2 — Issue Linkage
 
@@ -326,7 +327,7 @@ Also emit findings for these `merge_state_status` values even when
 
 - `BEHIND` — base has advanced and a ruleset requires branches be up to date:
   **IMPROVE**, `fix-now` (execute clears it with `gh pr update-branch`,
-  PAD-18-014). This repository sets no such ruleset today (ADR-0209), so say
+  PAD-18-014). This repository sets no such ruleset today (ADR-0221), so say
   in the description that the premise changed; `pr-verify` still blocks on a
   live `BEHIND` (PAD-18-005).
 - `BLOCKED` — **IMPROVE**. Name the cause rather than the state, and read it
@@ -389,9 +390,20 @@ step 1 assigns.
 2. Write `.claude/pr-{number}-triage.json` per the schema in [REFERENCE.md](REFERENCE.md).
 3. Render a human-readable markdown comment from the finding list (format in
    [REFERENCE.md](REFERENCE.md) § "Triage Comment Format").
-4. Post comment: `gh pr review <number> --comment --body "<report>"`
-5. Record the returned comment URL in the artifact (`triage_comment_url`), then
-   re-write the artifact with the URL filled in.
+4. Write the report to a file and post it. The script prints the URL of the
+   comment it just posted, and nothing else:
+
+   ```bash
+   url=$(bash .agents/skills/shared/post-pr-comment.sh <number> <report-file>)
+   ```
+
+5. Record `$url` in the artifact (`triage_comment_url`), then re-write the
+   artifact with the URL filled in. On exit `1` nothing was posted, or `gh`
+   printed no URL for this PR. Leave `triage_comment_url` `null`, say so,
+   and do not post again: the comment may already be on the PR, and a
+   second post would duplicate it. Never look the URL up afterwards. A
+   lookup can return an earlier comment, such as the pre-push one, and
+   nothing shows that it is the wrong one.
 6. Print artifact path and finding count summary to stdout.
 
 ## Artifact Location

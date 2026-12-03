@@ -48,6 +48,7 @@ from vultron.core.behaviors.case.nodes.vfd_role_guards import (
     CheckSomeVendorAtVFNode,
 )
 from vultron.core.behaviors.sender.send_tree import sender_side_bt
+from vultron.core.models.participant_status import ParticipantTrackingId
 from vultron.core.states.cs import CS_d, CS_pxa, CS_vf
 from vultron.core.states.rm import RM
 
@@ -62,6 +63,7 @@ def add_participant_status_trigger_bt(
     result_out: dict,
     activity_builder: Callable[[str], list[str]],
     follows: list[str] | None = None,
+    tracking_ids: list[ParticipantTrackingId] | None = None,
 ) -> py_trees.behaviour.Behaviour:
     """Return the trigger-side BT for the add-participant-status workflow.
 
@@ -100,6 +102,9 @@ def add_participant_status_trigger_bt(
         follows: Ids of statuses an earlier step of the same request stored
             and sent; the move is validated as the step after them, since
             neither is on the record yet (RSH-08-003, CSB-16-001).
+        tracking_ids: The actor's whole set of tracking IDs for the case,
+            replacing its previous set; ``[]`` clears it.  ``None`` keeps
+            the previous set (CM-35-004, CM-35-005).
 
     Returns:
         A ``py_trees.composites.Sequence`` that:
@@ -147,6 +152,7 @@ def add_participant_status_trigger_bt(
                 result_out=result_out,
                 attach=False,
                 follows=follows,
+                tracking_ids=tracking_ids,
             ),
             sender_side_bt(case_id=case_id, activity_builder=activity_builder),
         ]

@@ -39,7 +39,6 @@ function participantStatus(): Record<string, unknown> {
     attributedTo: 'http://actor1:7999/api/v2/actors/actor1',
     rmState: 'ACCEPTED',
     vfState: 'Vf',
-    caseEngagement: true,
     cvdRole: ['VENDOR'],
   }
 }
@@ -188,9 +187,26 @@ describe('ledgerLineProblems', () => {
     ])
   })
 
+  it('checks a status\'s tracking IDs as a set keyed on value', () => {
+    const trackingIds = [{ value: 'SEC-1234', tracker: 'PSIRT' }, { value: '48812' }]
+    expect(ledgerLineProblems(entry({ ...participantStatus(), trackingIds }))).toEqual([])
+    const repeated = [{ value: 'SEC-1234', tracker: 'PSIRT' }, { value: 'SEC-1234', tracker: 'Eng' }]
+    expect(ledgerLineProblems(entry({ ...participantStatus(), trackingIds: repeated }))).toEqual([
+      'payloadSnapshot.object.trackingIds: more than one item holds value "SEC-1234"',
+    ])
+    expect(ledgerLineProblems(entry({ ...participantStatus(), trackingIds: [{ tracker: 'PSIRT' }] }))).toEqual([
+      'payloadSnapshot.object.trackingIds[0].value: missing (ParticipantTrackingId requires it)',
+    ])
+  })
+
   it('refuses a wrong boolean, a wrong type literal and a non-object status', () => {
-    expect(ledgerLineProblems(entry({ ...participantStatus(), caseEngagement: 'yes' }))).toEqual([
-      'payloadSnapshot.object.caseEngagement: expected a boolean, got "yes"',
+    const record = {
+      type: 'CaseParticipant',
+      published: '2026-01-01T00:00:00.000000+00:00',
+      joined: 'yes',
+    }
+    expect(ledgerLineProblems(entry(record))).toEqual([
+      'payloadSnapshot.object.joined: expected a boolean, got "yes"',
     ])
     expect(ledgerLineProblems({ ...entry(), type: 'Activity' })).toEqual([
       'type: expected "CaseLedgerEntry", got "Activity"',
@@ -207,7 +223,7 @@ describe('ledgerLineProblems', () => {
   it('requires on a payload status only what the model cannot go without', () => {
     const status = participantStatus()
     delete status.context
-    delete status.caseEngagement
+    delete status.cvdRole
     expect(ledgerLineProblems(entry(status))).toEqual([
       'payloadSnapshot.object.context: missing (ParticipantStatus requires it)',
     ])

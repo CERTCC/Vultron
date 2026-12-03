@@ -55,7 +55,7 @@ from vultron.adapters.driven.trigger_activity_adapter import (
     TriggerActivityAdapter,
 )
 from vultron.adapters.driven.wire_render.as2 import As2WireRenderAdapter
-from vultron.adapters.inbox_staging import InlineObjectStaging
+from vultron.adapters.inbox_holding import InboxHolding
 from vultron.adapters.outbox_sealed_body import dump_outbound_body
 from vultron.core.models._helpers import _as_id
 from vultron.core.models.base import CoreObject
@@ -83,7 +83,7 @@ from vultron.wire.as2.vocab.objects.case_ledger_entry import (
 _CREATION_RECORDS: Mapping[str, tuple[str, type[CoreObject]]] = {
     "create_case": ("object", VulnerabilityCase),
     "add_report_to_case": ("object", VulnerabilityReport),
-    "create_case_participant": ("object", CaseParticipant),
+    "add_case_participant_to_case": ("object", CaseParticipant),
     "add_case_status_to_case": ("object", CaseStatus),
 }
 
@@ -91,7 +91,7 @@ _CREATION_RECORDS: Mapping[str, tuple[str, type[CoreObject]]] = {
 #: drives each one through its replica slot (``ApplyCreatedEmbargoFromLedgerNode``
 #: for ``create_embargo_event``, #5122).  A participant status entry names its
 #: participant's status history, not the record (ADR-0204): the record comes
-#: from its ``create_case_participant`` entry and the replay appends the status.
+#: from its ``add_case_participant_to_case`` entry and the replay appends the status.
 _REPLAYED_CREATION_ENTRIES: frozenset[str] = frozenset(
     {"create_embargo_event", "add_participant_status_to_participant"}
 )
@@ -143,7 +143,7 @@ def replay_inbox(
         replayed = received_event(
             cast(
                 as_Activity,
-                InlineObjectStaging(dl).rehydrate_deferred(queued_id),
+                InboxHolding(dl).rehydrate_deferred(queued_id),
             ),
             receiving_actor_id=receiving_actor_id,
         )

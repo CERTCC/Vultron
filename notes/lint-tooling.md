@@ -22,12 +22,11 @@ related_notes:
 
 # Lint Tooling Policy — Ruff Configuration, Exclusions, and Baselining
 
-Ruff is the sole Python linter and formatter (IMPLTS-07-017). `mypy` and
-`pyright` remain separate type-checking jobs. Do not reintroduce black, flake8 or
-isort alongside ruff: a superseded linter kept as a fallback is a duplicate gate
-(ADR-0094).
+Ruff is the sole Python linter and formatter (IMPLTS-07-017), and pyright the sole
+type checker (IMPLTS-07-002). Do not reintroduce black, flake8, isort or a second
+type checker: a superseded tool kept as a fallback is a duplicate gate (ADR-0221).
 
-ADR-0094 holds the measurements (timings, per-rule finding counts, rejected
+ADR-0094, archived and carried forward by ADR-0221, holds the measurements (timings,
 options). This note holds the operating policy and carries no counts (MS-16-001).
 
 ## Invoke with no path arguments
@@ -41,11 +40,11 @@ uv run ruff format         # or --check
 ```
 
 Scope lives in the config, never in the invocation (**IMPLTS-07-021**): a scope
-passed as arguments is duplicated at every call site and drifts. `mypy`
-(`.mypy.ini`) declares its own scope the same way, so invoke it bare too;
-naming a package narrows the gate by accident. `pyright`
-(`pyrightconfig.json`) does the same in CI's `lint-pyright` job, its only
-gate (PAD-18-027).
+passed as arguments is duplicated at every call site and drifts. `pyright`
+(`pyrightconfig.json`) declares its own scope the same way, and CI's
+`lint-pyright` job runs it bare (PAD-18-027). The local `pyright-changed`
+passes only changed files that lie inside that configured scope, so the scope
+is still written once (PAD-18-026).
 
 The pre-commit hook is the one caller that passes paths, and it does not choose
 them: pre-commit appends the staged filenames, and `force-exclude = true` makes
@@ -114,7 +113,7 @@ And a line a rename or module split only moved is not new: the guard counts line
 text across the changed files, so splitting a god module costs nothing.
 
 There is deliberately **no `lint.exclude`**: lint covers the whole tracked Python
-surface, including `scripts/` and `.agents/` (ADR-0094). Do not add a directory
+surface, including `scripts/` and `.agents/` (ADR-0221). Do not add a directory
 exclusion to make a finding go away; baseline it. Fix a `C901` finding by
 refactoring, not by raising the threshold, which weakens IMPLTS-07-008 tree-wide.
 
@@ -181,10 +180,12 @@ is not a baseline store: being file-scoped, it gives no signal when one of
 several violations in a file is fixed.
 
 The endpoint of a drain is **zero unjustified suppressions, not zero markers**.
-CS-23-001 sanctions a broad `except` at a BT node's `update()`, at the `BTBridge`
-boundary, and in py_trees `setup()`/`initialise()`; each keeps a permanent marker
-whose comment states what it guards. Converting a `# ruff-baseline` marker into
-a justified permanent one clears the site.
+CS-23-001 sanctions a broad `except` at a genuine boundary, such as the `BTBridge`
+setup and tick loop and py_trees `setup()`/`initialise()`; each keeps a permanent
+marker whose comment states what it guards. A BT node's `update()` is not such a
+boundary (BTND-09-004), so its `# ruff-baseline #3768` marker clears only when the
+catch is narrowed. Converting a `# ruff-baseline` marker into a justified
+permanent one clears a boundary site.
 
 Before baselining, check whether the findings are already owned, and cite the
 **existing** issue: `BLE001`, `S110` and `S112` detect the broad-except work of
@@ -205,9 +206,8 @@ already clean; individual rules are the dial for taking on new debt.
 
 - The ruff pre-commit hook runs **directly**, not through
   `.agents/skills/shared/run-if-changed.sh`: a whole-tree run takes about a
-  second, so memoization costs a real share of the work it saves. `mypy` keeps
-  the wrapper. `pyright` has no local gate to memoize: CI's `lint-pyright` job
-  runs it (PAD-18-027).
+  second, so memoization costs a real share of the work it saves.
+  `pyright-changed` keeps the wrapper in `run-linters` and the pre-push mirror.
 - `ruff check` is cheap; run it repeatedly while editing.
 - **Read `ruff check` before you `--fix`.** The tree is held at zero findings, so
   a bare `--fix` normally rewrites only files you touched. When it reports a

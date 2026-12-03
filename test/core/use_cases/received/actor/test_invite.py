@@ -32,6 +32,7 @@ from test.support.act_runner import run_in_act
 from test.support.broken_ledger_entry import tampered
 from test.support.embargo_register import activate
 from test.support.future_dates import days_from_now
+from test.support.ledger import ledger_entries
 from test.support.ledger_records import with_ledger_records
 from test.support.objects import authored_at, make
 from test.support.received import case_stub, settle_as_the_inbox
@@ -2534,6 +2535,7 @@ class TestInviteDispositions:
         )
 
     @pytest.mark.spec("HP-01-003")
+    @pytest.mark.spec("RF-08-005")
     def test_reject_invite_at_case_manager_is_applied_with_inert_record(
         self, make_payload
     ):
@@ -2596,6 +2598,13 @@ class TestInviteDispositions:
         )
 
         assert result.disposition == HandlerDisposition.APPLIED
+        # The closing status names the Reject that caused it (RF-08-005).
+        closing = [
+            e.payload_snapshot
+            for e in ledger_entries(dl, case_id)
+            if e.semantic_type == "add_participant_status_to_participant"
+        ]
+        assert [c["inReplyTo"] for c in closing] == [event.activity_id]
 
     @pytest.mark.spec("HP-01-003")
     def test_accept_invite_without_invitee_is_refused(self):

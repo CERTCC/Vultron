@@ -2630,11 +2630,11 @@ groups:
       the base branch into a PR. CI on `pull_request` runs the full suite
       against the PR merged into its base as of the push, and GitHub refuses a
       merge while that run is red or has not run. So a local check is worth its
-      cost only when it answers before CI would (ADR-0209).
+      cost only when it answers before CI would (ADR-0221).
     specs:
       - id: PAD-18-001
         adr:
-        - ADR-0209
+        - ADR-0221
         priority: MUST
         kind: process
         statement: >-
@@ -2657,7 +2657,7 @@ groups:
           spec_id: PAD-18-002
       - id: PAD-18-010
         adr:
-        - ADR-0209
+        - ADR-0221
         priority: MUST
         kind: process
         statement: >-
@@ -2676,29 +2676,32 @@ groups:
           type.
       - id: PAD-18-002
         adr:
-        - ADR-0209
+        - ADR-0221
         priority: MUST
         kind: process
         statement: >-
           After a PR's first push, an agent MUST gate each fix commit locally
           with the linters and the branch diff's targeted test set. The set
-          holds each test file that imports a changed symbol, the mirror test
-          file of each changed module, and each changed test file.
-          It also holds `test/architecture/` and `test/metadata/`. A conflict
-          merge with no fix in it is not a fix commit; PAD-18-015 sets its
-          gate.
+          holds only the change's own tests. Those are the test files that
+          import a changed symbol, each changed module's mirror test file,
+          and each changed test file. No directory is in the set as a whole; CI
+          runs every directory in full. A conflict merge with no fix in it is
+          not a fix commit; PAD-18-015 sets its gate.
         rationale: >-
-          After a one-line fix, a full local run costs 9 to 18 minutes on a
-          2-CPU slot, and CI then runs the full suite again in 6 to 9. The
-          targeted set catches a broken fix first, at a fraction of that cost.
-          The checks in `test/architecture/` and `test/metadata/` read the
-          tree, not an imported symbol, and nearly every red local full run
-          failed there (ADR-0209). The import index cannot reach a changed test
-          file: no `vultron` symbol changed, and the mirror lookup covers only
-          `vultron/` paths.
+          A full local run costs 9 to 18 minutes on a 2-CPU slot; the
+          targeted set catches a broken fix at a fraction of that. The index
+          cannot reach a changed test file, so the set names it. Per the Epic
+          #6849 decision (#6852), `test/architecture/` and `test/metadata/`
+          left the set: their whole-repo rules cost minutes per gate, and of
+          150 failed CI runs (2026-11-09 to 11-30) they failed in 14 and 12.
         verification: >-
           Inspection: `pr-execute` gates post-first-push fixes with the
-          targeted-test command, not the full suite.
+          targeted-test command, not the full suite. Test:
+          `test/metadata/test_targeted_tests.py::test_no_directory_is_selected_whole`
+          and `::test_a_changed_test_file_under_a_whole_repo_rule_dir_is_selected`
+          pin the set, and
+          `test/ci/test_python_app_test_parts.py::test_ci_collects_each_ci_only_directory_in_full`
+          checks that CI still collects both directories in full.
         see_also:
         - spec_id: PAD-18-015
           reason: >-
@@ -2706,7 +2709,7 @@ groups:
             never binds one, so PAD-18-015 supersedes nothing it requires
       - id: PAD-18-011
         adr:
-        - ADR-0209
+        - ADR-0221
         priority: MUST
         kind: process
         statement: >-
@@ -2730,7 +2733,7 @@ groups:
           spec_id: PAD-18-002
       - id: PAD-18-003
         adr:
-        - ADR-0209
+        - ADR-0221
         priority: MUST_NOT
         kind: process
         statement: >-
@@ -2757,30 +2760,27 @@ groups:
           spec_id: PAD-18-002
       - id: PAD-18-012
         adr:
-        - ADR-0209
+        - ADR-0221
         priority: MUST
         kind: process
         statement: >-
           When a local test gate's paths include shared test infrastructure,
-          it MUST run the targeted set it can select and the always-selected
-          directories of PAD-18-002. Shared test infrastructure is
-          `conftest.py`, `pyproject.toml`, `uv.lock`, `vultron/__init__.py`,
-          and the test fixtures, factories, helpers and data files outside
-          those directories.
+          it MUST run the targeted set it can select. Shared
+          test infrastructure is `conftest.py`, `pyproject.toml`, `uv.lock`,
+          `vultron/__init__.py`, and the test fixtures, factories, helpers
+          and data files anywhere under `test/`.
         rationale: >-
           The import index cannot see the tests that reach a change through
           fixtures or configuration, so no targeted set bounds such a path.
-          The gate still runs what it can select, and the directories where
-          nearly every red local run failed. CI's required full run covers
-          the rest.
+          The gate still runs what it can select. CI's required full run
+          covers the rest.
         verification: >-
           Inspection: for a branch diff that touches `conftest.py`,
           `pyproject.toml`, `uv.lock`, `vultron/__init__.py` or a shared
           fixture, factory, helper or data file, the gate in `create-pr` and
-          `pr-execute` runs the importers and mirror tests it can select,
-          with `test/architecture/` and `test/metadata/`, and no gate command
-          expands to the whole suite. Stated over the paths, not over any
-          verdict the selection tool reports for them.
+          `pr-execute` runs the importers and mirror tests it can select, and
+          no gate command expands to the whole suite. Stated over the paths,
+          not over any verdict the selection tool reports for them.
         relationships:
         - rel_type: extends
           spec_id: PAD-18-003
@@ -2788,7 +2788,7 @@ groups:
           spec_id: PAD-18-002
       - id: PAD-18-013
         adr:
-        - ADR-0209
+        - ADR-0221
         priority: MUST
         kind: process
         statement: >-
@@ -2798,14 +2798,15 @@ groups:
           For a CI failure outside the set, the gate runs that test, not the whole
           suite, because CI runs the rest again on the push.
         verification: >-
-          Inspection: `pr-execute` Phase 5 Step 3 appends the file of a CI
-          failure outside a targeted set to the gate command.
+          Inspection: `pr-execute` Phase 5 Step 3 passes the file of a CI
+          failure outside a targeted set to `targeted-tests --add`. Test:
+          `test/metadata/test_targeted_tests.py::test_cli_add_turns_an_empty_selection_into_a_pytest_gate`.
         relationships:
         - rel_type: extends
           spec_id: PAD-18-002
       - id: PAD-18-004
         adr:
-        - ADR-0209
+        - ADR-0221
         priority: MUST
         kind: process
         statement: >-
@@ -2836,7 +2837,7 @@ groups:
             all (on conflict only).
       - id: PAD-18-014
         adr:
-        - ADR-0209
+        - ADR-0221
         priority: MUST
         kind: process
         statement: >-
@@ -2855,14 +2856,13 @@ groups:
           spec_id: PAD-18-004
       - id: PAD-18-015
         adr:
-        - ADR-0209
+        - ADR-0221
         priority: MUST
         kind: process
         statement: >-
           After resolving a conflict, the agent MUST gate the merge with the
           linters and the targeted set for the conflicted files alone. Each
-          conflicted file counts as wholly changed. The gate also runs
-          `test/architecture/` and `test/metadata/`.
+          conflicted file counts as wholly changed.
         rationale: >-
           A gate from the whole branch diff would test paths that the merge did
           not change. The gate treats a conflicted file as wholly changed,
@@ -2870,14 +2870,14 @@ groups:
           that the PR wrote, and CI runs the full suite on the push.
         verification: >-
           Inspection: `pr-execute` Phase 5 Step 3 gates a conflict merge with
-          `targeted-tests --paths` over the conflicted files, adds
-          `test/architecture/` and `test/metadata/`, and runs no full suite.
+          `targeted-tests --paths` over the conflicted files and runs no full
+          suite.
         relationships:
         - rel_type: extends
           spec_id: PAD-18-004
       - id: PAD-18-005
         adr:
-        - ADR-0209
+        - ADR-0221
         priority: MUST_NOT
         kind: process
         statement: >-
@@ -2906,7 +2906,7 @@ groups:
           spec_id: PAD-18-004
       - id: PAD-18-006
         adr:
-        - ADR-0209
+        - ADR-0221
         priority: MUST
         kind: process
         statement: >-
@@ -2922,7 +2922,7 @@ groups:
           `.agents/skills/pr-execute/REFERENCE.md` specifies the line.
       - id: PAD-18-016
         adr:
-        - ADR-0209
+        - ADR-0221
         priority: MUST
         kind: process
         statement: >-
@@ -2950,7 +2950,7 @@ groups:
           spec_id: PAD-18-001
       - id: PAD-18-007
         adr:
-        - ADR-0209
+        - ADR-0221
         priority: SHOULD
         kind: process
         statement: >-
@@ -2970,7 +2970,7 @@ groups:
           spec_id: PAD-18-006
       - id: PAD-18-008
         adr:
-        - ADR-0209
+        - ADR-0221
         priority: MUST_NOT
         kind: process
         statement: >-
@@ -3000,7 +3000,7 @@ groups:
           spec_id: PAD-18-001
       - id: PAD-18-017
         adr:
-        - ADR-0209
+        - ADR-0221
         priority: MUST_NOT
         kind: process
         statement: >-
@@ -3018,7 +3018,7 @@ groups:
           spec_id: PAD-18-008
       - id: PAD-18-009
         adr:
-        - ADR-0209
+        - ADR-0221
         priority: MUST
         kind: process
         statement: >-
@@ -3033,7 +3033,7 @@ groups:
           Request about to merge. None of them runs a test.
       - id: PAD-18-018
         adr:
-        - ADR-0209
+        - ADR-0221
         priority: MUST
         kind: process
         statement: >-
@@ -3050,7 +3050,7 @@ groups:
           spec_id: PAD-18-009
       - id: PAD-18-019
         adr:
-        - ADR-0209
+        - ADR-0221
         priority: MUST
         kind: process
         statement: >-
@@ -3073,7 +3073,7 @@ groups:
           spec_id: PAD-18-009
       - id: PAD-18-020
         adr:
-        - ADR-0209
+        - ADR-0221
         priority: MUST_NOT
         kind: process
         statement: >-
@@ -3082,7 +3082,7 @@ groups:
         rationale: >-
           A sweep of every open Pull Request after each merge makes every merge
           invalidate every other ready Pull Request. CI on `main` catches a semantic
-          conflict between files that neither side shares (ADR-0209).
+          conflict between files that neither side shares (ADR-0221).
         verification: >-
           Inspection: `work-epic-tasks` step 4 has no post-merge sweep of other
           Pull Requests.
@@ -3091,7 +3091,7 @@ groups:
           spec_id: PAD-18-009
       - id: PAD-18-021
         adr:
-        - ADR-0209
+        - ADR-0221
         priority: MUST
         kind: process
         statement: >-
@@ -3117,7 +3117,7 @@ groups:
           spec_id: PAD-18-002
       - id: PAD-18-022
         adr:
-        - ADR-0209
+        - ADR-0221
         priority: MUST
         kind: process
         statement: >-
@@ -3138,13 +3138,13 @@ groups:
           spec_id: PAD-18-021
       - id: PAD-18-023
         adr:
-        - ADR-0209
+        - ADR-0221
         priority: MUST_NOT
         kind: process
         statement: >-
-          `prepush-ci-mirror` MUST NOT run pyright, the spec-corpus suite, its
-          separate guard-test check, the site build, or a check that reads the
-          built site.
+          `prepush-ci-mirror` MUST NOT run whole-project pyright, the
+          spec-corpus suite, its separate guard-test check, the site build, or a
+          check that reads the built site.
         rationale: >-
           These checks took most of the mirror's median 824 seconds on each
           push, and CI's spec and docs jobs answer them in about two to three
@@ -3156,13 +3156,14 @@ groups:
         verification: >-
           Inspection: `vultron/metadata/planning/ci_mirror/_registry.py` lists
           each of these checks in its exclusions, with a reason that names CI
-          as its owner.
+          as its owner, and mirrors CI's pyright step only by its changed-file
+          slice (PAD-18-026). `test/metadata/test_ci_mirror.py` checks both.
         relationships:
         - rel_type: constrains
           spec_id: PAD-18-021
       - id: PAD-18-024
         adr:
-        - ADR-0209
+        - ADR-0221
         priority: MUST_NOT
         kind: process
         statement: >-
@@ -3182,7 +3183,7 @@ groups:
           each block that builds a checkout.
       - id: PAD-18-025
         adr:
-        - ADR-0209
+        - ADR-0221
         priority: MUST
         kind: process
         statement: >-
@@ -3206,39 +3207,48 @@ groups:
           spec_id: PAD-18-004
       - id: PAD-18-026
         adr:
-        - ADR-0209
+        - ADR-0221
         priority: MUST
         kind: process
         statement: >-
-          A local gate's linter step MUST run ruff's linter and formatter, and
-          mypy.
+          A local gate's linter step MUST run ruff's linter and formatter over
+          the whole repository, and pyright on the branch's changed Python
+          files that lie inside pyright's configured scope.
         rationale: >-
-          These checks find most type and style failures in seconds, before CI
-          would. mypy keeps a cache, so a run on a small change takes
-          seconds.
+          Type errors in a Pull Request's own files were the most frequent
+          reason a CI run failed, and pyright on a few files answers in
+          seconds, before CI would. ruff takes about a second over the whole
+          repository, so it needs no slice. A whole-project type check is
+          left to CI (PAD-18-027).
         verification: >-
-          Inspection: the `run-linters` skill runs `ruff check`, `ruff format`
-          and `mypy`.
+          The `run-linters` skill runs `ruff check`, `ruff format` and
+          `pyright-changed`. `test/metadata/test_gate_ceiling.py` checks the
+          skill, and `test/metadata/test_pyright_changed.py` checks that
+          `pyright-changed` selects the changed Python files inside the
+          `pyrightconfig.json` scope and passes when none changed.
       - id: PAD-18-027
         adr:
-        - ADR-0209
+        - ADR-0221
         priority: MUST_NOT
         kind: process
         statement: >-
-          A local gate MUST NOT run pyright.
+          A local gate MUST NOT run pyright over the whole project.
         rationale: >-
-          pyright took a median of two minutes in each local linter step and
-          used enough memory to starve parallel test runs. CI runs it on every
-          push, and GitHub requires that run to pass.
+          A whole-project pyright run took a median of two minutes in each
+          local linter step, and longer on a loaded host, and used enough
+          memory to starve parallel test runs. CI runs it on every push, and
+          GitHub requires that run to pass. The changed-file run of
+          PAD-18-026 finds most of the same errors in seconds.
         verification: >-
-          Inspection: no step of `run-linters`, `create-pr` or `pr-execute`
-          runs `pyright`.
+          `test/metadata/test_gate_ceiling.py` fails an agent-instruction file
+          that runs pyright other than through `pyright-changed`, and
+          `test/metadata/test_ci_mirror.py` fails a mirror check that does.
         relationships:
         - rel_type: constrains
           spec_id: PAD-18-026
       - id: PAD-18-028
         adr:
-        - ADR-0209
+        - ADR-0221
         priority: MUST
         kind: process
         statement: >-
@@ -3260,7 +3270,7 @@ groups:
           spec_id: PAD-18-008
       - id: PAD-18-029
         adr:
-        - ADR-0209
+        - ADR-0221
         priority: MUST
         kind: process
         statement: >-
@@ -3287,7 +3297,7 @@ groups:
           spec_id: PAD-18-028
       - id: PAD-18-030
         adr:
-        - ADR-0209
+        - ADR-0221
         priority: MUST_NOT
         kind: process
         statement: >-
@@ -3310,7 +3320,7 @@ groups:
           spec_id: PAD-18-028
       - id: PAD-18-031
         adr:
-        - ADR-0209
+        - ADR-0221
         priority: MUST_NOT
         kind: process
         statement: >-

@@ -108,6 +108,7 @@ class SvcAddParticipantStatusUseCase(SvcBTTriggerBase[StatusResult]):
         self._follows = (
             [request.follows_status_id] if request.follows_status_id else None
         )
+        self._tracking_ids = request.tracking_ids
 
     def _build_tree(self) -> py_trees.behaviour.Behaviour:
         def _build_activities(case_manager_id: str) -> list[str]:
@@ -140,6 +141,7 @@ class SvcAddParticipantStatusUseCase(SvcBTTriggerBase[StatusResult]):
             result_out=self._result_out,
             activity_builder=_build_activities,
             follows=self._follows,
+            tracking_ids=self._tracking_ids,
         )
 
     def _extra_execute_kwargs(self) -> dict[str, Any]:

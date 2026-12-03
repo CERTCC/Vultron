@@ -36,7 +36,11 @@ from vultron.core.behaviors.helpers import (
 )
 from vultron.core.behaviors.node_logger import PORT_WIRING_LOGGER_NAME
 from vultron.core.behaviors.store_scope import same_authority
-from vultron.errors import VultronError, VultronUnhostedActorError
+from vultron.errors import (
+    VultronBTInternalError,
+    VultronError,
+    VultronUnhostedActorError,
+)
 from vultron.wire.as2.vocab.base.objects.object_types import as_Note
 
 # A plain py_trees node's ``self.logger`` is py_trees' own logger, whose
@@ -1077,6 +1081,40 @@ def test_bridge_wire_render_port_is_correct_object(datalayer, test_actor_id):
         key="wire_render_port", access=py_trees.common.Access.READ
     )
     assert blackboard.wire_render_port is stub
+
+
+# ---------------------------------------------------------------------------
+# case_projection_port injection (ADR-0219)
+# ---------------------------------------------------------------------------
+
+
+def test_bridge_places_the_case_projection_port_for_the_run_only(
+    datalayer, test_actor_id
+):
+    """The port is on the blackboard while the tree runs, and the run's end
+    restores the key, so it does not reach the next run."""
+    stub = object()
+    seen: list[object] = []
+
+    class _Read(py_trees.behaviour.Behaviour):
+        def update(self) -> Status:
+            storage = py_trees.blackboard.Blackboard.storage
+            seen.append(storage.get("/case_projection_port"))
+            return Status.SUCCESS
+
+    py_trees.blackboard.Blackboard.storage.pop("/case_projection_port", None)
+    bridge = BTBridge(datalayer=datalayer, case_projection_port=stub)  # type: ignore[arg-type]
+
+    result = bridge.execute_with_setup(
+        tree=_Read(name="Read"), actor_id=test_actor_id
+    )
+
+    assert result.status == Status.SUCCESS
+    assert seen == [stub]
+    assert (
+        py_trees.blackboard.Blackboard.storage.get("/case_projection_port")
+        is None
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -2331,3 +2369,26 @@ def test_a_tree_run_again_by_its_owner_registers_its_clients_afresh(
     assert second.internal_error is False
     gained = registry_snapshot().gained_since(before)
     assert not gained, gained.describe()
+
+
+@pytest.mark.spec("BTND-09-004")
+def test_raise_if_internal_raises_for_an_internal_error():
+    """A nested result's internal error is raised, naming the nested run."""
+    result = BTExecutionResult(
+        status=Status.FAILURE,
+        feedback_message="BT execution failed with internal error: boom",
+        internal_error=True,
+    )
+    with pytest.raises(
+        VultronBTInternalError,
+        match="nested write failed: BT execution failed with internal error",
+    ):
+        result.raise_if_internal("nested write")
+
+
+@pytest.mark.parametrize(
+    "status", [Status.SUCCESS, Status.FAILURE], ids=["success", "failure"]
+)
+def test_raise_if_internal_passes_a_result_with_no_internal_error(status):
+    """A success, or a failure the tree reported, is returned to the caller."""
+    BTExecutionResult(status=status).raise_if_internal("nested write")

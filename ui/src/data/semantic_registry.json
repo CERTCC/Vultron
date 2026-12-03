@@ -77,9 +77,104 @@
       "phrase": "{actor} added a vulnerability item to the case"
     },
     {
+      "semanticType": "update_vulnerability_item",
+      "wire": "Update(VulnerabilityItem)",
+      "phrase": "{actor} changed a vulnerability item"
+    },
+    {
       "semanticType": "add_case_reference_to_case",
       "wire": "Add(CaseReference)[target=VulnerabilityCase]",
       "phrase": "{actor} added a reference to the case"
+    },
+    {
+      "semanticType": "add_product_to_participant",
+      "wire": "Add(Product)[target=CaseParticipant]",
+      "phrase": "{actor} added a product to a vendor's participant record"
+    },
+    {
+      "semanticType": "add_product_status_to_participant",
+      "wire": "Add(ProductStatus)[target=CaseParticipant]",
+      "phrase": "{actor} stated the status of a vendor's product"
+    },
+    {
+      "semanticType": "update_product",
+      "wire": "Update(Product)",
+      "phrase": "{actor} changed a product"
+    },
+    {
+      "semanticType": "offer_vulnerability_item_to_case",
+      "wire": "Offer(Add(VulnerabilityItem)[target=VulnerabilityCase])",
+      "phrase": "{actor} offered a vulnerability item for the case"
+    },
+    {
+      "semanticType": "offer_case_reference_to_case",
+      "wire": "Offer(Add(CaseReference)[target=VulnerabilityCase])",
+      "phrase": "{actor} offered a reference for the case"
+    },
+    {
+      "semanticType": "accept_vulnerability_item_offer",
+      "wire": "Accept(Offer(Add(VulnerabilityItem)[target=VulnerabilityCase]))",
+      "phrase": "{actor} admitted the vulnerability item offer"
+    },
+    {
+      "semanticType": "reject_vulnerability_item_offer",
+      "wire": "Reject(Offer(Add(VulnerabilityItem)[target=VulnerabilityCase]))",
+      "phrase": "{actor} declined the vulnerability item offer"
+    },
+    {
+      "semanticType": "accept_case_reference_offer",
+      "wire": "Accept(Offer(Add(CaseReference)[target=VulnerabilityCase]))",
+      "phrase": "{actor} admitted the case reference offer"
+    },
+    {
+      "semanticType": "reject_case_reference_offer",
+      "wire": "Reject(Offer(Add(CaseReference)[target=VulnerabilityCase]))",
+      "phrase": "{actor} declined the case reference offer"
+    },
+    {
+      "semanticType": "offer_vulnerability_item_update",
+      "wire": "Offer(Update(VulnerabilityItem))[target=VulnerabilityCase]",
+      "phrase": "{actor} offered a change to a vulnerability item"
+    },
+    {
+      "semanticType": "accept_vulnerability_item_update_offer",
+      "wire": "Accept(Offer(Update(VulnerabilityItem))[target=VulnerabilityCase])",
+      "phrase": "{actor} admitted the vulnerability item update"
+    },
+    {
+      "semanticType": "reject_vulnerability_item_update_offer",
+      "wire": "Reject(Offer(Update(VulnerabilityItem))[target=VulnerabilityCase])",
+      "phrase": "{actor} declined the vulnerability item update"
+    },
+    {
+      "semanticType": "offer_product_to_participant",
+      "wire": "Offer(Add(Product)[target=CaseParticipant])[target=VulnerabilityCase]",
+      "phrase": "{actor} offered a product for a vendor"
+    },
+    {
+      "semanticType": "accept_product_offer",
+      "wire": "Accept(Offer(Add(Product)[target=CaseParticipant])[target=VulnerabilityCase])",
+      "phrase": "{actor} admitted the product offer"
+    },
+    {
+      "semanticType": "reject_product_offer",
+      "wire": "Reject(Offer(Add(Product)[target=CaseParticipant])[target=VulnerabilityCase])",
+      "phrase": "{actor} declined the product offer"
+    },
+    {
+      "semanticType": "offer_product_update",
+      "wire": "Offer(Update(Product))[target=VulnerabilityCase]",
+      "phrase": "{actor} offered a change to a product"
+    },
+    {
+      "semanticType": "accept_product_update_offer",
+      "wire": "Accept(Offer(Update(Product))[target=VulnerabilityCase])",
+      "phrase": "{actor} admitted the product update"
+    },
+    {
+      "semanticType": "reject_product_update_offer",
+      "wire": "Reject(Offer(Update(Product))[target=VulnerabilityCase])",
+      "phrase": "{actor} declined the product update"
     },
     {
       "semanticType": "offer_actor_to_case",
@@ -127,11 +222,6 @@
       "phrase": "{actor} declined the role offer"
     },
     {
-      "semanticType": "propose_case_ownership_transfer",
-      "wire": "Offer(Offer(VulnerabilityCase))",
-      "phrase": "{actor} proposed an offer of case ownership"
-    },
-    {
       "semanticType": "offer_case_ownership_transfer",
       "wire": "Offer(VulnerabilityCase)",
       "phrase": "{actor} offered {target} case ownership"
@@ -148,7 +238,7 @@
     },
     {
       "semanticType": "undo_case_ownership_transfer",
-      "wire": "Undo(Offer(Offer(VulnerabilityCase)))",
+      "wire": "Undo(Offer(VulnerabilityCase))",
       "phrase": "{actor} withdrew the case ownership offer"
     },
     {
@@ -287,9 +377,9 @@
       "phrase": "{actor} announced an act it admitted"
     },
     {
-      "semanticType": "create_case_participant",
-      "wire": "Create(CaseParticipant)",
-      "phrase": "{actor} created a participant record"
+      "semanticType": "add_case_participant_to_case",
+      "wire": "Add(CaseParticipant)[target=VulnerabilityCase]",
+      "phrase": "{actor} added a participant record to the case"
     },
     {
       "semanticType": "update_case_participant",

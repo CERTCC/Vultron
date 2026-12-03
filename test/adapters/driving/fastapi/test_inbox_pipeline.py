@@ -525,7 +525,7 @@ def test_rehydrate_protocol_violation_returns_none_not_raises(
         raise VultronProtocolViolationError("rehydrate protocol violation")
 
     monkeypatch.setattr(
-        ip_module.InlineObjectStaging, "rehydrate_deferred", _raise_protocol
+        ip_module.InboxHolding, "rehydrate_deferred", _raise_protocol
     )
 
     pipeline, _dl = test_pipeline
@@ -552,7 +552,7 @@ def test_rehydrate_generic_exception_returns_none_not_raises(
         raise RuntimeError("simulated rehydration failure")
 
     monkeypatch.setattr(
-        ip_module.InlineObjectStaging, "rehydrate_deferred", _raise_generic
+        ip_module.InboxHolding, "rehydrate_deferred", _raise_generic
     )
 
     pipeline, _dl = test_pipeline

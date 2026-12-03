@@ -39,12 +39,18 @@ description: >
   instead), why a schema change that the merge base fails breaks every growth
   guard, when to delete a migration check, why a child Python process
   must get its environment from `child_env()`, why a test that spawns children
-  sizes its fan-out from the cgroup rather than the host's cores, and why a
+  sizes its fan-out from the cgroup rather than the host's cores, why each
+  run takes only its agent's share of a shared container, why each test
+  process caps its glibc malloc arenas, and why a
   harness that fails for the environment — a filesystem that refuses the
   fixture, a bash the construct needs — hides real failures.
+  Also: why the local gate runs only a change's own tests and leaves the
+  whole-repo rules to CI, and why a single-file re-run of an
+  `integration`-marked test needs `-m ""`.
   `test/AGENTS.md` keeps the short index and the rules you need on every run.
 related_specs:
   - specs/testability.yaml
+  - specs/parallel-development.yaml
   - specs/behavior-tree-integration.yaml
   - specs/spec-registry.yaml
   - specs/meta-specifications.yaml
@@ -129,8 +135,9 @@ gate command also runs under `timeout -k 30 1800` (`GATE_CEILING` in
 ends with exit 124. The run-tests skill's table tells the three outcomes apart.
 
 Exit 124 is not always a hang. A heavy-check slot (`run-heavy.py`) is not a CPU
-reservation: two slot holders on one host each size `pytest -n auto` from the
-cgroup and then share the CPUs, and the ceiling assumes a run that has the machine.
+reservation: two slot holders on one host each size `pytest -n auto` from their
+own containers and then share the host's CPUs, and the ceiling assumes a run that
+has its share of the machine.
 Read the log before the exit status. A run killed mid-collection or stalled at one
 test is a hang. A run near 100% with no `F`, `E` or traceback, whose log shows a
 `run-heavy` wait line naming another worktree, tripped on contention: rerun the
@@ -313,6 +320,32 @@ When a worker "crashed" before any assertion failed, read
 `/sys/fs/cgroup/memory.events`: a non-zero `oom_kill` means the named test is not
 the cause.
 
+A run does not assume it has the whole container. `VULTRON_AGENTS_PER_CONTAINER`
+(default 1) says how many agents share it; each run divides the CPU quota and the
+memory limit by it, keeps back `AGENT_RESERVE_BYTES` of its memory share for the
+agent's own processes, and buys workers at `WORKER_MEMORY_BYTES` each, never
+fewer than one. On a 6-CPU, 12 GiB container that is 6, 3 and 2 workers for one,
+two and three agents. An orchestrator that runs several agents in one container
+sets the count to its concurrency cap in every sub-agent's commands
+(`work-epic-tasks` § 4): three agents sizing themselves to the whole container
+OOM-killed about every second gate (#6797). The count is fixed, not live, because
+a live count races as agents start and stop. A value that is not a whole number
+of at least 1 is a usage error, not a fallback to 1.
+
+### A Thread's Malloc Arena Keeps the Pages Its Test Freed
+
+Every test process MUST run with its glibc malloc arenas capped, which the root
+conftest's `pytest_configure` does (`test/support/malloc_arenas.py`). glibc gives each
+new thread an arena of its own on its first allocation, up to eight per core, and keeps
+a freed page in that arena instead of returning it. An in-process demo runs each
+delivery on short-lived threads, so its worker grew by tens of MiB per test while its
+live Python objects stayed flat: `test_pcr_late_joiner.py` alone rose 127 MiB over four
+tests, and 4 MiB once capped. The largest worker is the one a loaded gate's memory
+killer takes (#6727). Before blaming a leak on live objects, compare the resident set
+with `malloc_trim(0)` called after each test: a drop means freed pages held by the
+allocator, not a reference. `MALLOC_ARENA_MAX`, or `glibc.malloc.arena_max` in
+`GLIBC_TUNABLES`, overrides the cap.
+
 ### Order-Dependent Tests Need an `xdist_group`
 
 Under `-n`, two tests of one module can land on different workers, so a test that
@@ -423,7 +456,8 @@ A test that runs several child processes at once MUST take its fan-out from
 `child_process_budget()` (`test/support/xdist_workers.py`), not from
 `os.cpu_count()`. The budget is the memory one xdist worker is given
 (`WORKER_MEMORY_BYTES / CHILD_MEMORY_BYTES`), capped by `worker_count()` — the
-same cgroup reading `-n auto` is sized from (§ "`nproc` in a Worktree Slot").
+same share of the container `-n auto` is sized from (§ "`nproc` Lies Inside a
+Worktree Slot").
 Sizing from the core count puts as many children in the container as the *host*
 has cores however little of it the slot allows, beside workers already sized to
 the slot; the OOM killer then takes a worker, which xdist reports as a crash of
@@ -806,6 +840,25 @@ so it cannot drift out of the branch. See
   the per-node configuration fix is tracked in #4541.
 
 ## Test Layout and Markers
+
+### The Local Gate Runs Only the Change's Own Tests
+
+`targeted-tests` selects the test files that import a changed name, each changed
+module's mirror test, and each changed test file. It selects no directory whole,
+so the whole-repo rules in `test/architecture/` and `test/metadata/` (ratchets,
+spec links, docs and skill checks) run on CI, which runs every directory in full
+(PAD-18-002). A rule there that reads a file you changed, such as a spec, a
+skill or `AGENTS.md`, fails first on CI. When you know which rule reads your
+file, run that rule's test file by hand while you work. When CI reports one,
+pass its file to `targeted-tests --add`, never append it to the printed
+command, which is an `echo` when no test maps to the diff (PAD-18-013).
+
+### A Single-File Re-Run of an `integration` Test Needs `-m ""`
+
+`addopts` carries `-m 'not integration'`, so a bare `uv run pytest <file>` on an
+`integration`-marked test, by decorator or by a directory hook, deselects it and
+collects nothing (`N deselected`, exit 5). Add `-m ""` to re-run it by hand. The
+printed gate command carries it already (PAD-18-011).
 
 ### A Test MUST Not Assert Over the Whole Collection
 

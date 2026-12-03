@@ -37,6 +37,9 @@ from vultron.adapters.driven.trigger_activity_adapter import (
 from vultron.adapters.driven.wire_render.as2 import As2WireRenderAdapter
 from vultron.config.actor import ActorConfig
 from vultron.config.app import load_actor_config
+from vultron.core.behaviors.call_out.bundles.case_content_offer import (
+    CASE_CONTENT_OFFER_DETERMINISTIC,
+)
 from vultron.core.behaviors.call_out.bundles.case_proposal import (
     CASE_PROPOSAL_DETERMINISTIC,
 )
@@ -332,3 +335,32 @@ def _status_auth_trigger_port_factory(dl: DataLayer) -> dict[str, Any]:
         **_trigger_activity_port_factory(dl),
         "call_out": STATUS_AUTHORIZATION_PERMISSIVE,
     }
+
+
+# The content offers a participant sends its CASE_MANAGER (CM-34-001 to
+# CM-34-003, CM-36-005) share one auto-admit call-out point (CM-34-010), injected
+# as a CaseContentOfferCallOutBundle.  See _content_offer_port_factory.
+_CONTENT_OFFER_SEMANTICS = frozenset(
+    {
+        MessageSemantics.OFFER_VULNERABILITY_ITEM_TO_CASE,
+        MessageSemantics.OFFER_CASE_REFERENCE_TO_CASE,
+        MessageSemantics.OFFER_VULNERABILITY_ITEM_UPDATE,
+        MessageSemantics.OFFER_PRODUCT_TO_PARTICIPANT,
+        MessageSemantics.OFFER_PRODUCT_UPDATE,
+    }
+)
+
+
+def _content_offer_port_factory(dl: DataLayer) -> dict[str, Any]:
+    """Inject the content offers' admission policy, the ``call_out`` bundle.
+
+    ``call_out`` is the injection point of the auto-admit call-out point
+    (CM-34-010).  This adapter wires the core DETERMINISTIC bundle, which
+    holds every offer for the CASE_MANAGER to decide: admission is a
+    deployment's choice, and the default asks (ADR-0187).  A deployment
+    that trusts its participants' offers substitutes
+    ``CASE_CONTENT_OFFER_AUTO_ADMIT`` here, the same way this module wires
+    ``STATUS_AUTHORIZATION_PERMISSIVE``; the trigger port and the other
+    baseline ports come from :func:`with_received_baseline_ports`.
+    """
+    return {"call_out": CASE_CONTENT_OFFER_DETERMINISTIC}

@@ -47,6 +47,7 @@ from vultron.core.models.case_reference import CaseReference
 from vultron.core.models.case_status import CaseStatus
 from vultron.core.models.embargo_consent import EmbargoConsent
 from vultron.core.models.embargo_event import EmbargoEvent
+from vultron.core.models.product import Product
 from vultron.core.models.report import VulnerabilityReport
 from vultron.core.models.vulnerability_item import (
     VulnerabilityItem,
@@ -80,6 +81,8 @@ STORE_OWNER = CASE_ACTOR_ID
 CASE_ID = "https://example.org/cases/urn:uuid:snapshot-test"
 REPORT_ID = "https://example.org/reports/urn:uuid:report-1"
 OFFER_ID = "https://example.org/activities/urn:uuid:offer-1"
+#: The received act a commit-caused record names (ADR-0204, CM-24-023).
+CAUSE_ID = "https://example.org/activities/urn:uuid:received-accept-1"
 #: A creation-time embargo, built once so two builds of its record compare.
 _EMBARGO = make(
     EmbargoEvent,
@@ -158,7 +161,7 @@ def recipes(case, report, participant) -> dict[str, Recipe]:
             report_id=REPORT_ID,
             case_id=CASE_ID,
             actor=CASE_ACTOR_ID,
-            offer_id=OFFER_ID,
+            in_reply_to=OFFER_ID,
             at=authored_at(),
         ),
         "record_participant_status_added": lambda a: (
@@ -167,6 +170,7 @@ def recipes(case, report, participant) -> dict[str, Recipe]:
                 participant=participant,
                 case_id=CASE_ID,
                 actor=CASE_ACTOR_ID,
+                in_reply_to=CAUSE_ID,
                 at=authored_at(),
             )
         ),
@@ -174,13 +178,15 @@ def recipes(case, report, participant) -> dict[str, Recipe]:
             status=status,
             case_id=CASE_ID,
             actor=CASE_ACTOR_ID,
+            in_reply_to=CAUSE_ID,
             at=authored_at(),
         ),
-        "record_case_participant_created": lambda a: (
-            a.record_case_participant_created(
+        "record_case_participant_added": lambda a: (
+            a.record_case_participant_added(
                 participant=participant,
                 case_id=CASE_ID,
                 actor=CASE_ACTOR_ID,
+                in_reply_to=CAUSE_ID,
                 at=authored_at(),
             )
         ),
@@ -190,6 +196,7 @@ def recipes(case, report, participant) -> dict[str, Recipe]:
                 case_id=CASE_ID,
                 actor=CASE_ACTOR_ID,
                 cause_id=OFFER_ID,
+                in_reply_to=CAUSE_ID,
                 at=authored_at(),
             )
         ),
@@ -198,6 +205,7 @@ def recipes(case, report, participant) -> dict[str, Recipe]:
                 embargo=_EMBARGO,
                 case_id=CASE_ID,
                 actor=CASE_ACTOR_ID,
+                in_reply_to=CAUSE_ID,
                 at=authored_at(),
             )
         ),
@@ -206,6 +214,7 @@ def recipes(case, report, participant) -> dict[str, Recipe]:
                 row=_consent_row(EmbargoConsentState.UNINVITED),
                 case_id=CASE_ID,
                 actor=CASE_ACTOR_ID,
+                in_reply_to=CAUSE_ID,
                 at=authored_at(),
             )
         ),
@@ -215,11 +224,16 @@ def recipes(case, report, participant) -> dict[str, Recipe]:
                 case_id=CASE_ID,
                 actor=CASE_ACTOR_ID,
                 cause_id=OFFER_ID,
+                in_reply_to=CAUSE_ID,
                 at=authored_at(),
             )
         ),
         "record_case_owner_updated": lambda a: a.record_case_owner_updated(
-            case=case, actor=CASE_ACTOR_ID, cause_id=OFFER_ID, at=authored_at()
+            case=case,
+            actor=CASE_ACTOR_ID,
+            cause_id=OFFER_ID,
+            in_reply_to=CAUSE_ID,
+            at=authored_at(),
         ),
         "record_vulnerability_item_added": lambda a: (
             a.record_vulnerability_item_added(
@@ -230,8 +244,47 @@ def recipes(case, report, participant) -> dict[str, Recipe]:
                 ),
                 case_id=CASE_ID,
                 actor=CASE_ACTOR_ID,
+                in_reply_to=CAUSE_ID,
                 at=authored_at(),
             )
+        ),
+        "record_vulnerability_item_updated": lambda a: (
+            a.record_vulnerability_item_updated(
+                item=make(
+                    VulnerabilityItem,
+                    id_=f"{CASE_ID}/items/1",
+                    ids=[VulnerabilityItemId.cve("CVE-2026-0001")],
+                ),
+                case_id=CASE_ID,
+                actor=CASE_ACTOR_ID,
+                cause_id=OFFER_ID,
+                in_reply_to=CAUSE_ID,
+                at=authored_at(),
+            )
+        ),
+        "record_product_added": lambda a: a.record_product_added(
+            product=make(
+                Product,
+                id_=f"{CASE_ID}/participants/vendor/products/1",
+                name="Widget 2.4.1",
+            ),
+            participant_id=f"{CASE_ID}/participants/vendor",
+            case_id=CASE_ID,
+            actor=CASE_ACTOR_ID,
+            in_reply_to=CAUSE_ID,
+            at=authored_at(),
+        ),
+        "record_product_updated": lambda a: a.record_product_updated(
+            product=make(
+                Product,
+                id_=f"{CASE_ID}/participants/vendor/products/1",
+                name="Widget 2.4.2",
+            ),
+            case_id=CASE_ID,
+            actor=CASE_ACTOR_ID,
+            cause_id=OFFER_ID,
+            in_reply_to=CAUSE_ID,
+            at=authored_at(),
         ),
         "record_case_reference_added": lambda a: a.record_case_reference_added(
             reference=make(
@@ -241,6 +294,7 @@ def recipes(case, report, participant) -> dict[str, Recipe]:
             ),
             case_id=CASE_ID,
             actor=CASE_ACTOR_ID,
+            in_reply_to=CAUSE_ID,
             at=authored_at(),
         ),
         "record_case_announced": lambda a: a.record_case_announced(
@@ -270,10 +324,10 @@ _SHAPES: dict[str, tuple[str, str, str]] = {
         "CaseStatus",
         "add_case_status_to_case",
     ),
-    "record_case_participant_created": (
-        "Create",
+    "record_case_participant_added": (
+        "Add",
         "CaseParticipant",
-        "create_case_participant",
+        "add_case_participant_to_case",
     ),
     "record_case_participant_updated": (
         "Update",
@@ -309,6 +363,21 @@ _SHAPES: dict[str, tuple[str, str, str]] = {
         "Add",
         "VulnerabilityItem",
         "add_vulnerability_item_to_case",
+    ),
+    "record_vulnerability_item_updated": (
+        "Update",
+        "VulnerabilityItem",
+        "update_vulnerability_item",
+    ),
+    "record_product_added": (
+        "Add",
+        "Product",
+        "add_product_to_participant",
+    ),
+    "record_product_updated": (
+        "Update",
+        "Product",
+        "update_product",
     ),
     "record_case_reference_added": (
         "Add",
@@ -444,6 +513,39 @@ def test_the_report_record_omits_absent_offer_provenance(adapter, case):
         report_id=REPORT_ID,
         case_id=CASE_ID,
         actor=CASE_ACTOR_ID,
+        in_reply_to=None,
+        at=authored_at(),
+    )
+    assert "inReplyTo" not in json.loads(blob)
+
+
+#: The records an act's commit causes, each naming that act (ADR-0204).
+_COMMIT_CAUSED = sorted(
+    set(_SHAPES)
+    - {
+        "record_case_created",
+        "record_case_announced",
+        "record_report_added_to_case",
+    }
+)
+
+
+@pytest.mark.spec("CM-24-023")
+@pytest.mark.spec("RF-08-005")
+@pytest.mark.parametrize("method", _COMMIT_CAUSED)
+def test_a_commit_caused_record_names_its_cause(adapter, recipes, method):
+    """The record names the act it follows in ``inReplyTo`` (RF-08-005)."""
+    assert _snapshot(recipes[method], adapter)["inReplyTo"] == CAUSE_ID
+
+
+@pytest.mark.spec("CM-24-023")
+def test_a_record_that_starts_a_thread_names_none(adapter, case):
+    """A record given no act to follow carries no ``inReplyTo``."""
+    _, blob = adapter.record_case_status_added(
+        status=case.case_statuses[0],
+        case_id=CASE_ID,
+        actor=CASE_ACTOR_ID,
+        in_reply_to=None,
         at=authored_at(),
     )
     assert "inReplyTo" not in json.loads(blob)

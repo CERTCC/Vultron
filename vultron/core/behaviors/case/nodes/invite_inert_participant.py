@@ -23,7 +23,7 @@ the stub-Invite workflow:
   (when an embargo is in force).  Sets ``joined=False`` so the participant is
   inert and does not receive case content until it accepts (CM-11-006).
   Creating the record is the CASE_MANAGER's own act, with no wire message of
-  its own, so it commits its own ``create_case_participant`` entry carrying the
+  its own, so it commits its own ``add_case_participant_to_case`` entry carrying the
   record as stored; replicas store it as received (ADR-0114, CM-31-012).  The
   status a later node adds (VF ``Vf``, an RM closure) has its own entry; the
   invitee's Accept and Reject messages are the entries for their consent and
@@ -52,19 +52,23 @@ from vultron.core.behaviors.case.nodes.participant.status import (
     CreateParticipantStatusNode,
 )
 from vultron.core.behaviors.case.participant_ledger import (
-    commit_case_participant_created,
+    commit_case_participant_added,
 )
 from vultron.core.behaviors.case.stub_invite_lifetime import invitee_record
 from vultron.core.behaviors.helpers import (
     DataLayerActionWithPorts,
     PortInformation,
 )
+from vultron.core.behaviors.received_request import ReceivedRequestInputMixin
 from vultron.core.behaviors.state_write_capable import StateWriteCapable
 from vultron.core.models._helpers import authored_times
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_participant import CaseParticipant
 from vultron.core.models.dimensions import RmDimension, VfDimension
-from vultron.core.models.participant_status import ParticipantStatus
+from vultron.core.models.participant_status import (
+    ParticipantStatus,
+    carried_tracking_ids,
+)
 from vultron.core.ports.case_outbox import CaseOutboxPersistence
 from vultron.core.states.cs import CS_vf
 from vultron.core.states.participant_embargo_consent import PEC_Trigger
@@ -89,7 +93,9 @@ def validated_invitee_roles(raw: list | tuple | None) -> list[CVDRole]:
         return []
 
 
-class _SeatInertInviteeBase(DataLayerActionWithPorts, StateWriteCapable):
+class _SeatInertInviteeBase(
+    ReceivedRequestInputMixin, DataLayerActionWithPorts, StateWriteCapable
+):
     """Create the invitee's inert participant record at invite-send time.
 
     ADR-0114 / CM-11-006: the CASE_MANAGER records the invitee the moment it
@@ -110,6 +116,10 @@ class _SeatInertInviteeBase(DataLayerActionWithPorts, StateWriteCapable):
     The record is built and attached through the shared
     ``_create_and_attach_participant`` helper (BTND-05-003); this node
     supplies only the seating policy (roles, birth status, consent row).
+    Its ``Add(CaseParticipant)`` names the act the seating follows in
+    ``inReplyTo`` (RF-08-005, CM-24-023): the received act (the Owner's
+    Invite, or the Owner's Accept of a recorded Offer), or on the
+    CASE_MANAGER's own direct-invite trigger the act that started the run.
     An invitee that already has a record is decided before anything is
     built (:meth:`_existing_record_outcome`): a re-invite keeps the same
     record (CM-11-015), so the node never resets or re-seats it.
@@ -145,6 +155,9 @@ class _SeatInertInviteeBase(DataLayerActionWithPorts, StateWriteCapable):
             rm=RmDimension(state=RM.RECEIVED),
             vf=vf,
             cvd_role=roles,
+            # A birth status follows none, so it starts with no tracking IDs;
+            # the one rule says so for every writer (CM-35-004).
+            tracking_ids=carried_tracking_ids(None),
             **authored_times(self._require_act_instant()),
         )
 
@@ -270,12 +283,13 @@ class _SeatInertInviteeBase(DataLayerActionWithPorts, StateWriteCapable):
             )
             return Status.FAILURE
         try:
-            commit_case_participant_created(
+            commit_case_participant_added(
                 datalayer=cast(CaseOutboxPersistence, self.datalayer),
                 actor_id=cast(str, self.actor_id),
                 case_id=self.case_id,
                 participant=stored,
                 trigger_activity=self._require_trigger_activity_port(),
+                in_reply_to=self._followed_act_id(),
                 at=self._require_act_instant(),
             )
         except RuntimeError as exc:

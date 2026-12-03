@@ -228,7 +228,6 @@ def test_a_builder_with_nothing_to_read_is_not_triggered():
 #: fail here, and the parity test (PAD-18-022) refuses a key naming no step,
 #: so neither can go stale unnoticed.
 _CI_OWNED_STEPS = (
-    "python-app.yml::lint-pyright::Type-check with pyright",
     "spec-check.yml::spec-tests::Run spec_corpus pytest suite",
     "guard-tests.yml::guard-tests::Run the guard tests",
     "docs-build-check.yml::docs-build-check::Build Site > Build Site",
@@ -257,6 +256,29 @@ def test_the_mirror_leaves_cis_expensive_checks_to_ci(step: str) -> None:
     reason = EXCLUSIONS[step]
     assert "CI" in reason, reason
     assert "PAD-18-023" in reason, reason
+
+
+@pytest.mark.spec("PAD-18-026")
+@pytest.mark.spec("PAD-18-027")
+def test_the_mirror_runs_pyright_on_the_changed_files_only() -> None:
+    """CI's pyright step is mirrored by its changed-file slice, never by a
+    whole-project run, and shares the linter step's memo (PAD-18-021)."""
+    [check] = [c for c in MIRROR_CHECKS if c.step and "lint-pyright" in c.step]
+    assert check.step not in EXCLUSIONS
+    assert check.command is not None and not callable(check.command)
+    command = tuple(check.command)
+
+    cut = command.index("--") + 1
+    # The memo key carries the base, so a pass on one base skips no other.
+    assert command[:3] == ("bash", RUN_IF_CHANGED, "pyright-changed-{base}")
+    assert command[cut:] == (
+        "uv",
+        "run",
+        "pyright-changed",
+        "--base",
+        "{base}",
+    )
+    assert "PAD-18-026" in check.note
 
 
 #: Diffs a command builder is probed with: Markdown alone and a lint config,
@@ -303,7 +325,9 @@ def _resolved_commands() -> dict[str, tuple[str, ...]]:
 #: are marker-selected — ``-m ""`` for the full tiers, ``-m spec_corpus`` for
 #: the spec corpus — so marker selection is the bar.
 _FORBIDDEN_COMMAND = (
-    ("pyright", re.compile(r"(?<![\w./-])pyright(?![\w:])")),
+    # Whole-project pyright. `pyright-changed`, the changed-file slice the
+    # mirror runs in its place, is a longer name, not a call (PAD-18-026).
+    ("pyright", re.compile(r"(?<![\w./-])pyright(?![\w:-])")),
     ("a marker-selected pytest suite", re.compile(r"pytest\b.*\s-m\s")),
     ("the site build", re.compile(r"mkdocs\s+build|mkdocs-build-strict\.sh")),
 )
@@ -339,7 +363,7 @@ def test_the_command_scan_reads_every_check() -> None:
     # All three spellings reach the scan: a step's own `run:`, a literal
     # command, and a builder's output.
     assert "uv run ruff check" in resolved["ruff-check"][0]
-    assert "uv run mypy" in resolved["mypy"][0]
+    assert "uv run pyright-changed --base {base}" in resolved["pyright"][0]
     assert all("markdownlint" in c for c in resolved["markdownlint"])
     assert len(resolved["markdownlint"]) == len(_PROBE_DIFFS)
 
@@ -369,7 +393,8 @@ def test_the_forbidden_command_patterns_catch_each_form(command: str) -> None:
         "uv run pytest test/metadata/docs/test_story_pages.py -q -n 0",
         "uv run pytest test/architecture/test_codebase_docs_paths.py",
         "PYTHONPATH='' uv run docs-site --check",
-        "bash .agents/skills/shared/run-if-changed.sh mypy vultron/",
+        "bash .agents/skills/shared/run-if-changed.sh pyright-changed-main vultron/",
+        "uv run pyright-changed --base main",
     ],
 )
 def test_the_forbidden_command_patterns_allow_a_cheap_check(
@@ -898,17 +923,17 @@ def test_locking_a_memoized_command_goes_inside_its_memo():
     # registry check declares `heavy` since PAD-18-023, so the subject is the
     # registry's one remaining memoized command rather than a hand-built
     # argv, which could drift from the shape `_memoized` really produces.
-    [mypy] = [c for c in MIRROR_CHECKS if c.id == "mypy"]
-    assert not callable(mypy.command) and mypy.command is not None
+    [pyright] = [c for c in MIRROR_CHECKS if c.id == "pyright"]
+    assert not callable(pyright.command) and pyright.command is not None
 
-    argv = locked(mypy.command, 900, which=_found)
+    argv = locked(pyright.command, 900, which=_found)
 
     cut = argv.index("--") + 1
     assert argv[:2] == ("bash", RUN_IF_CHANGED)
     assert argv[cut:] == (
         *_LOCK_PREFIX,
         *_with_timeout(900),
-        *("uv", "run", "mypy"),
+        *("uv", "run", "pyright-changed", "--base", "{base}"),
     )
 
 

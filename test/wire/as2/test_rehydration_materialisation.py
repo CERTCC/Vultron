@@ -679,8 +679,7 @@ def test_uri_admitting_slot_is_still_seen_through_non_empty_string() -> None:
     from vultron.wire.as2.vocab.base.links import as_Link
     from vultron.wire.as2.vocab.base.objects.base import as_ObjectRef
 
-    # The expansion of ``ActivityStreamRef[as_Object]``, spelled out because
-    # mypy does not accept a parametrised ``TypeAlias`` as a runtime expression.
+    # The expansion of ``ActivityStreamRef[as_Object]``, spelled out.
     assert _annotation_branches(
         as_Object | as_Link | NonEmptyString | None
     ) == [

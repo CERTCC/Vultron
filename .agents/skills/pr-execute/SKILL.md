@@ -22,9 +22,9 @@ the branch is conflict-free against its base, the local gate passes, and all CI
 checks have completed successfully (or the cap of four counted iterations is
 reached; CI's first run on a draft is not counted, PAD-18-030).
 
-After a PR's first push, CI is the full-suite authority (ADR-0209). Execute
+After a PR's first push, CI is the full-suite authority (ADR-0221). Execute
 therefore merges the base only when the PR conflicts with it (PAD-18-004,
-ADR-0209), gates a conflict merge with the tests for the conflicted files,
+ADR-0221), gates a conflict merge with the tests for the conflicted files,
 and gates each fix push with the linters plus the targeted test set for the
 branch diff, not the full suite (PAD-18-002). A PR GitHub reports `BEHIND` is
 refreshed on GitHub with `gh pr update-branch`, which needs no local run
@@ -71,7 +71,7 @@ Run /pr-triage first (or /pr-ship to run the full pipeline).
 5. Note `pr_metadata.needs_integration_tests`. It is informational: Phase 5's
    gate does not read it: `targeted-tests` gates those paths by their
    importers, integration-marked ones included, and CI runs the rest
-   (PAD-18-012, ADR-0209).
+   (PAD-18-012, ADR-0221).
 6. Note `pr_metadata.base_ref` — Phase 5 syncs against this branch, not
    necessarily `main`.
 
@@ -130,8 +130,9 @@ Deferring" and "The Two Gates".
 4. **On silence or no approval**: DEFER is unavailable. Fix it now (fold into
    the Phase 2 batch), `- Closes #N`, and record `outcome: fixed`. If it cannot
    be finished, hold the PR: record `outcome: halted`, mark the PR draft/blocked
-   with the unfinished item stated, and stop. Never leave the work on the filed
-   issue and let the PR proceed. Silence is never consent to defer.
+   with the unfinished item stated, and stop work on it (§ "A halted run").
+   Never leave the work on the filed issue and let the PR proceed. Silence is
+   never consent to defer.
 
 Only *second-order* findings are eligible for `defer-ask`. A first-order
 finding is never deferred — fix it. The one exception is a missing test or
@@ -144,7 +145,8 @@ check the task needs (`completeness-doctrine.md` § "Depth").
    language and ask if/what to file.
 3. **On response**: act as directed (file and/or fix per the human's call).
 4. **On silence**: record `outcome: halted`, mark the PR draft/blocked, and
-   stop. An inversion is a circuit breaker.
+   stop work on that finding. An inversion is a circuit breaker. The run
+   still writes its artifact (§ "A halted run").
 
 **Pre-existing findings are not exempt (BW-07-009, BW-07-010).** A finding in a
 file this PR did not touch still gets an issue here, before the session ends — `Bug`,
@@ -284,7 +286,7 @@ to read both sides and resolve it. Being behind the base, even when the base
 changed files this PR also changes, is not a reason to merge here: CI tests
 the PR merged into its base on every push, and the merger refreshes an
 overlapping PR on GitHub (`gh pr update-branch`) right before merging it, at
-no local cost (PAD-18-009, ADR-0209). Commit Phase 2 and CI fixes first, then
+no local cost (PAD-18-009, ADR-0221). Commit Phase 2 and CI fixes first, then
 let the script decide:
 
 ```bash
@@ -313,7 +315,7 @@ GitHub), and `false` only when every iteration's verdict was `no-merge`.
 **`BEHIND`, updated on GitHub.** `BEHIND` is the one state in which GitHub
 itself refuses the merge until the branch contains the base, and `pr-verify`
 blocks on it (PAD-18-005). GitHub reports it only when a ruleset requires
-up-to-date branches, which ADR-0209 found this repository does not set;
+up-to-date branches, which ADR-0221 found this repository does not set;
 seeing it means that changed. `merge-tree` already showed the merge is clean,
 so let GitHub make it. If this iteration has local commits not yet pushed,
 gate and push them first (Steps 3 and 4), then update:
@@ -384,9 +386,8 @@ depends on what this iteration changed:
   wholly changed. A conflicted shared file (`conftest.py`, `pyproject.toml`,
   `uv.lock`, `vultron/__init__.py`, a test fixture, factory, helper or data
   file) is reported as one no targeted set bounds, and the gate is still the
-  set it could select plus `test/architecture/` and `test/metadata/`
-  (PAD-18-012): the merge changed no other line the PR wrote, and CI runs
-  both suites on the push.
+  set it could select (PAD-18-012): the merge changed no other line the PR
+  wrote, and CI runs both suites on the push.
 - **A Step 2 merge that resolved no conflict, and nothing else**
   (`sync-with-main.sh` exit `0`: GitHub's `CONFLICTING` was stale, or
   `merge-tree` and `git merge` disagreed): the linters alone. The merge
@@ -402,13 +403,14 @@ Run the linters first, as their own command, and stop on a non-zero
 ```bash
 G=.agents/skills/shared/run-if-changed.sh
 uv run ruff check && uv run ruff format --check \
-  && "$G" mypy vultron/ test/ .mypy.ini uv.lock -- uv run mypy; rc=$?; echo "lint exit: $rc"; (exit $rc)
+  && "$G" pyright-changed-<base_ref> vultron/ test/ pyrightconfig.json uv.lock -- uv run pyright-changed --base <base_ref>; rc=$?; echo "lint exit: $rc"; (exit $rc)
 ```
 
-ruff and mypy, never pyright: CI's `lint-pyright` job owns it and the required
-`CI gate` refuses a merge until it is green (PAD-18-026, PAD-18-027). mypy runs
-through `run-if-changed.sh`, so the mirror below reuses its pass instead of
-type-checking the tree a second time.
+ruff over the whole repository, and pyright on the branch's changed Python files
+(PAD-18-026). The whole-project pyright run is CI's `lint-pyright` job, and the
+required `CI gate` refuses a merge until it is green (PAD-18-027).
+`pyright-changed` runs through `run-if-changed.sh`, so the mirror below reuses
+its pass instead of type-checking the files a second time.
 
 Then derive the set. `<scope>` is `--base origin/<base_ref>` for the
 branch-diff set, or `--paths <conflicted files>` after a conflict merge alone:
@@ -419,21 +421,24 @@ logs="/tmp/vultron-$(basename "$(git rev-parse --show-toplevel)")"  # one set pe
 PYTHONPATH= uv run targeted-tests <scope> > "$logs-targeted.txt"; rc=$?; cat "$logs-targeted.txt"; echo "exit: $rc"; (exit $rc)
 ```
 
-`"$logs-targeted.txt"` holds the gate's file list, one path per line, always
-beginning with `test/architecture/` and `test/metadata/`. Two kinds of note
-go to stderr, and neither is an error:
+`"$logs-targeted.txt"` holds the gate's file list, one path per line: the
+change's own tests only, with no directory selected whole (PAD-18-002). CI
+runs `test/architecture/`, `test/metadata/` and every other directory in full.
+The list is empty when no test maps to the diff, and `--pytest` then prints an
+`echo` that exits 0. Two kinds of note go to stderr, and neither is an error:
 
 - `no test maps to <paths>` — nothing in the index reaches them; CI covers
   them.
 - `no targeted set bounds <path>: <reason>` — shared test infrastructure,
-  whose reach no index can see. The gate is still the set it could select
-  plus the always-selected directories, and CI's required full run covers
-  the rest (PAD-18-003, PAD-18-012). An integration-bearing path is gated by
-  its importers like any other (ADR-0209).
+  whose reach no index can see. The gate is still the set it could select,
+  and CI's required full run covers the rest (PAD-18-003, PAD-18-012). An
+  integration-bearing path is gated by its importers like any other
+  (ADR-0221).
 
 Run the command `targeted-tests --pytest` prints. It carries `-m ""` so
 integration-marked tests among the selected files are not deselected by the
-`addopts` default (PAD-18-011), and it always names paths:
+`addopts` default (PAD-18-011), and it names paths. When no test maps to the
+diff it is an `echo` that runs no test and exits 0:
 
 ```bash
 logs="/tmp/vultron-$(basename "$(git rev-parse --show-toplevel)")"  # one set per worktree
@@ -443,17 +448,14 @@ gate=$(PYTHONPATH= uv run targeted-tests <scope> --pytest); rc=$?
 
 **Add the CI failure being fixed when it is outside the set.**
 `targeted-tests` cannot see CI (PAD-18-013). If the iteration's input
-includes a CI test failure whose test file is not one of the printed paths
-(and is not under a listed directory), append that file to the gate, not the
-full suite: CI runs everything else on the push.
-
-Re-derive it in the same command. Shell state does not persist between tool
-calls (AGENTS.md § Bash), so `$gate` is empty in a block of its own and
-`eval " test/foo.py"` would try to execute the test file:
+includes a CI test failure whose test file is not one of the printed paths,
+pass that file to `--add`, not the full suite: CI runs everything else on the
+push. Do not append it to the printed command: for an empty selection that
+command is an `echo`, which would print the file and run nothing.
 
 ```bash
 logs="/tmp/vultron-$(basename "$(git rev-parse --show-toplevel)")"  # one set per worktree
-gate=$(PYTHONPATH= uv run targeted-tests <scope> --pytest) && gate="$gate <failing test file>"; rc=$?
+gate=$(PYTHONPATH= uv run targeted-tests <scope> --pytest --add <failing test file>); rc=$?
 [ "$rc" -eq 0 ] && { eval "$gate" > "$logs-gate.log" 2>&1; rc=$?; tail -20 "$logs-gate.log"; }; echo "exit: $rc"; (exit $rc)
 ```
 
@@ -465,8 +467,10 @@ A piped form would report 0 for a killed run and this step would push it.
 
 **Count every gate run** for the execute summary's `Suite runs:` line
 (PAD-18-006, PAD-18-016): a targeted run, of either scope, adds one to
-`suite_runs.targeted`. `suite_runs.full` stays at zero — no gate can produce
-a full local run (PAD-18-003, PAD-18-008, PAD-18-015) — and the field stays
+`suite_runs.targeted`; the no-test `echo` runs no test and adds nothing
+(PAD-18-016 counts only runs that happened). `suite_runs.full` stays at
+zero — no gate can produce a full local run (PAD-18-003, PAD-18-008,
+PAD-18-015) — and the field stays
 because merged comments and velocity reporting parse it. Single-test re-runs
 while debugging a failure are not gate runs and are not counted.
 
@@ -549,11 +553,12 @@ green run as a pass (#3902).
 
 1. Run `merge-state.sh <number>` once more for the `merge_state` block. Do
    **not** return to Step 2 because the base moved during the wait, even onto
-   this PR's files: that loop is what ADR-0209 removed. A conflict that lands
+   this PR's files: that loop is what ADR-0221 removed. A conflict that lands
    after this point is caught by `pr-verify`'s live merge-state gate or by the
    merger's pre-merge check (PAD-18-009, PAD-18-018), which re-runs `pr-ship`.
 
-2. **Mark the PR ready for review** (PAD-18-029). `wait-for-ci.sh` exited 0,
+2. **Mark the PR ready for review** (PAD-18-029), unless a result is
+   `halted` (§ "A halted run"). `wait-for-ci.sh` exited 0,
    which means every check on this exact head commit finished and passed, so
    the condition PAD-18-029 sets is met — and once it is met the transition
    is owed, not optional: a green draft may not be left a draft.
@@ -582,7 +587,21 @@ Record `final_ci_status: "failing"`. List the unresolved CI failures. Run
 ### Phase 6 — Emit Artifact and Post Comment
 
 1. Build the execute artifact in memory throughout Phases 2–5; write it only now.
-   Write `.claude/pr-{number}-execute.json` per the schema in [REFERENCE.md](REFERENCE.md).
+   Write `.claude/pr-{number}-execute.json` per [REFERENCE.md](REFERENCE.md)
+   § "Execute Artifact Schema", with `execute_comment_url: null`, then check
+   it:
+
+   ```bash
+   PYTHONPATH= uv run execute-artifact check .claude/pr-<number>-execute.json
+   ```
+
+   Exit `1` lists every field that does not match the schema. Fix the artifact
+   and re-run the check until it exits `0`. Do not post the summary of an
+   artifact that fails the check. `pr-verify` runs the same check and treats a
+   failure as `MALFORMED-EXECUTE`. The `results` key is not the triage
+   artifact's `findings`. Each `outcome` is one of the four in § "Outcome
+   Values", and that section's mapping table places a partial fix or a
+   decision to defer.
 2. Render the execute summary comment by filling in the template in
    [REFERENCE.md](REFERENCE.md) § "Execute Comment Format" — copy its lines,
    do not write the summary freehand. It carries the `Suite runs: <N> full,
@@ -591,8 +610,21 @@ Record `final_ci_status: "failing"`. List the unresolved CI failures. Run
    `scripts/velocity.py`: write it exactly, unbolded, numbers before the words,
    with nothing between them. The full count includes `create-pr`'s
    first-push run only when that run happened.
-3. Post comment: `gh pr review <number> --comment --body "<summary>"`
-4. Record `execute_comment_url` in the artifact; re-write the file with the URL.
+3. Write the summary to a file and post it. The script prints the URL of the
+   comment it just posted, and nothing else:
+
+   ```bash
+   url=$(bash .agents/skills/shared/post-pr-comment.sh <number> <summary-file>)
+   ```
+
+   On exit `1` nothing was posted, or `gh` printed no URL for this PR. Leave
+   `execute_comment_url` `null`, say so, and do not post again: the comment
+   may already be on the PR, and a second post would duplicate it. Never
+   look the URL up afterwards: a lookup can return an earlier comment, such
+   as triage's.
+4. On exit `0`, record `$url` as `execute_comment_url`, re-write the file,
+   and run `execute-artifact check` again. The check refuses a URL that is
+   not a comment on this PR.
 5. Print artifact path and outcome summary to stdout.
 
 ## User Prompts: The Two Gates and a Decision
@@ -622,7 +654,8 @@ inversion-ask:
 > that shared it. Is this a real inversion, and if so what should I file?"
 
 Wait for a response. **On silence: halt** — record `outcome: halted`, set the PR
-to draft/blocked, and stop. Do not proceed on the new premise unreviewed.
+to draft/blocked, and stop work on that finding (§ "A halted run"). Do not
+proceed on the new premise unreviewed.
 
 **A decision a fix needs**: when a FAIL or IMPROVE fix turns on a choice you
 cannot make (two plausible behaviors, two conflicting specs), ask it per
@@ -631,6 +664,18 @@ sub-agent, return the `Question:` block instead. **On silence: halt** as for
 Gate 2 (`outcome: halted`, PR draft/blocked), with the question stated on the
 PR. Update the PR body's `Questions:`
 line with each question asked, and each one filed in its place.
+
+### A halted run
+
+A halt holds the PR, not the run. Whichever path records `outcome: halted`
+(Gate 1 unfinished, Gate 2, or an unanswered decision), execute stops work on
+that finding and does not act on its open question, but finishes the rest:
+the other findings, Phase 3b, the CI loop and Phase 6. So the artifact carries
+`merge_state` and `docs_refresh` like any other, and `pr-verify` lists the
+held finding as blocking (its Phase 6 step 4). The one step a halted run
+skips is marking the PR ready on CI green (Phase 5, "On CI green" step 2):
+the PR stays a draft until the held finding is answered, and `undrafted` is
+`false`.
 
 ## Artifact Location
 

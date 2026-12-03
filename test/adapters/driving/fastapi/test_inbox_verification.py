@@ -183,7 +183,8 @@ def test_the_managers_native_snapshot_is_checked_by_its_key():
 
     _verify(_ledger_add(signed_body(_note(actor=MANAGER))), fetcher=fetcher)
 
-    assert fetcher.asked == [MANAGER, MANAGER]
+    # One fetch serves both proofs: the delivery's keys are fetched once.
+    assert fetcher.asked == [MANAGER]
 
 
 @pytest.mark.spec("SIG-04-002")
@@ -330,7 +331,7 @@ def test_an_embedded_profile_reaches_storage_without_its_keys():
     """The ingress parse drops the key, so no record of the actor holds one.
 
     The record is the form every store path writes
-    (:func:`object_to_record`), the inbox staging's included.
+    (:func:`object_to_record`).
     """
     key = signing.published_multikey(
         signing.seeded_signing_key(AUTHOR), AUTHOR

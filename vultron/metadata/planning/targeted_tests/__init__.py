@@ -23,16 +23,19 @@ the merger refreshes the Pull Request on GitHub before merging it::
     targeted-tests --json
     targeted-tests --overlap           # files changed on both sides
     targeted-tests --paths F [F ...]   # the gate after a conflict merge
+    targeted-tests --pytest --add T    # the gate plus a CI failure's file
 
 Output contract (stable; pipeline skills parse it):
 
 - **Selection mode** (default) exits 0 and prints the targeted set, one path
-  per line (``test/architecture/`` and ``test/metadata/`` are always among
-  them). ``--pytest`` prints instead a single runnable command line; it
-  carries ``-m ""`` to override the ``-m 'not integration'`` default in
+  per line: the change's own tests only, with no directory selected whole
+  (PAD-18-002). ``--pytest`` prints instead a single runnable command line;
+  it carries ``-m ""`` to override the ``-m 'not integration'`` default in
   ``addopts``, so integration-marked tests among the selected files still
-  run (PAD-18-011), and it always carries the selected paths. ``--json``
-  prints ``{"tests", "unbounded", "unmapped", "pytest"}``.
+  run (PAD-18-011), and it always carries the selected paths. When the set
+  is empty it prints :data:`NO_TEST_GATE`, an ``echo`` that exits 0, never a
+  path-free ``pytest`` (PAD-18-003). ``--json`` prints ``{"tests",
+  "unbounded", "unmapped", "pytest"}``, its ``pytest`` the same command.
 - **Overlap mode** (``--overlap``) prints the paths the base changed since
   the merge base that this branch also changes, one per line, and exits 1
   when there are any and 0 when there are none (PAD-18-009). ``--json``
@@ -61,12 +64,18 @@ integration suites takes longer than CI's run of both, which GitHub requires
 before the merge, so there is nothing to gain by waiting for the slower of
 two runs that give the same answer. Shared test infrastructure —
 ``conftest.py``, ``pyproject.toml``, ``uv.lock``, ``vultron/__init__.py``,
-and the test fixtures, factories, helpers and data files outside the
-always-selected directories — is the one path shape no targeted set bounds,
-because tests reach it by fixture name, by file path or by every run reading
-it. Such a path is *reported* on stderr and in ``unbounded``, and the gate
-still runs the set it can select plus the always-selected directories
-(PAD-18-012). A change to an integration-bearing layer
+and the test fixtures, factories, helpers and data files — is the one path
+shape no targeted set bounds, because tests reach it by fixture name, by file
+path or by every run reading it. Such a path is *reported* on stderr and in
+``unbounded``, and the gate still runs the set it can select (PAD-18-012).
+
+**No directory is selected whole** (PAD-18-002). ``test/architecture/`` and
+``test/metadata/`` hold whole-repo rules (ratchets, spec links, docs and skill
+checks) that read the tree, not an imported name, so they bear on nearly no
+single change, and selecting them on every gate cost minutes each time. The
+local gate covers the change; CI's required run covers every directory in
+full. A changed test file in either directory is still selected, like any
+changed test file. A change to an integration-bearing layer
 (``vultron/core/behaviors/``, ``vultron/adapters/``, …) is gated by its
 importers like any other change, integration-marked ones included
 (ADR-0143). The docker-driven scripts under ``integration_tests/`` are not
@@ -86,14 +95,28 @@ part. The cost of a large set is run time, which the full suite bounds.
 what every test-side module it imports (a ``test/support`` helper, another
 test module) imports in turn, so a change reached through a helper still
 selects the test, and a changed helper or test module selects its
-importers. Imports *inside* ``vultron`` are not followed: a test of
-``vultron.b`` is not selected for a change to ``vultron.a`` that ``b`` calls,
-unless it imports ``a`` too. That reach is CI's (ADR-0126). Changed symbols
-are read from both sides of the diff, so a deleted or renamed function
-selects the tests that imported its old name.
+importers. Re-exports inside ``vultron`` are followed too (#6222): a test
+that imports a module whole also imports every module it star-imports and
+every name it declares a re-export (listed in ``__all__``, imported as
+itself, or marked with ruff's ``# noqa: F401`` on the statement's first
+line or the name's own line), and a test that imports a name from a module
+also imports that name from where the module got it, star imports included,
+transitively. The index reads only top-level import statements, so it
+cannot see a name bound by a module
+``__getattr__``, by ``importlib`` or ``globals()``, by an import inside a
+function or an ``if`` or ``try`` block, or by assignment from another
+module's attribute (``f = other.f``). Other imports *inside* ``vultron`` are
+not followed: a test of ``vultron.b`` is not selected for a change to
+``vultron.a`` that ``b`` calls, unless it imports ``a`` too. That reach is
+CI's (ADR-0126). Changed symbols are read from both sides of the diff, so a
+deleted or renamed function selects the tests that imported its old name.
 
 PAD-18-013 — a CI failure in a test the targeted set does not
 include joins the gate — is the caller's to apply: this command cannot see CI.
+The caller passes that file with ``--add``, which joins the selection before
+the command is printed. Appended to the printed command instead, it would
+follow the ``echo`` of an empty selection: the path would be printed, not
+run, and the gate would still exit 0.
 
 Requirements: specs/parallel-development.yaml PAD-18-002, PAD-18-003,
 PAD-18-004, PAD-18-009, PAD-18-011 to PAD-18-015, PAD-18-019.
@@ -106,13 +129,14 @@ command) and ``cli`` (the command line).
 from vultron.metadata.planning.targeted_tests.cli import main
 from vultron.metadata.planning.targeted_tests.index import (
     build_index,
+    follow_reexports,
     widen_index,
 )
 from vultron.metadata.planning.targeted_tests.selection import (
-    ALWAYS_SELECTED,
     GATE_CEILING,
-    METADATA_TESTS,
+    NO_TEST_GATE,
     branch_overlap,
+    gate_argv,
     overlap,
     pytest_argv,
     select_tests,
@@ -120,11 +144,12 @@ from vultron.metadata.planning.targeted_tests.selection import (
 )
 
 __all__ = [
-    "ALWAYS_SELECTED",
     "GATE_CEILING",
-    "METADATA_TESTS",
+    "NO_TEST_GATE",
     "branch_overlap",
     "build_index",
+    "follow_reexports",
+    "gate_argv",
     "main",
     "overlap",
     "pytest_argv",

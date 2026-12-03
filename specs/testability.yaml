@@ -811,7 +811,8 @@ groups:
       such a run waits until the agent's tool timeout or GitHub's job default.
       Agents run in the Linux devcontainer. Human how-to pages under
       `docs/developer/` keep the bare command, because stock macOS has no
-      `timeout`.
+      `timeout`. The `echo` that `targeted-tests --pytest` prints for an empty
+      selection runs no test and cannot hang, so it carries no ceiling.
     verification: >-
       `test/metadata/test_targeted_tests.py` checks that the printed gate command
       runs under `GATE_CEILING`, after the heavy-check slot wrapper.

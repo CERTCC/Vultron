@@ -21,10 +21,10 @@
     "updated": "2026-06-01T19:12:00.000000+00:00",
     "attributedTo": "https://vultron.example/organizations/finder",
     "rmState": "ACCEPTED",
-    "caseEngagement": true,
     "cvdRole": [
       "REPORTER"
     ],
+    "trackingIds": [],
     "caseStatus": {
       "id": "https://vultron.example/cases/1/status/7",
       "type": "CaseStatus",
@@ -46,6 +46,6 @@
     "verificationMethod": "https://vultron.example/organizations/finder#main-key",
     "proofPurpose": "assertionMethod",
     "created": "2026-06-01T19:12:00.000000+00:00",
-    "proofValue": "z2hTNpV2FpwHiHJZJ765B9oxpRr7e7Y51LG7d7xjrJkJsPiQRCjrDXdwr1auFKQc21Jt9geK1rzfpneBEmMwojrqJ"
+    "proofValue": "z4jd5mqSMeeqoPaYjkV1pixZq9qDvTtGaxVgVAmNwqKznSKiJsfL29GyxaiTDcjKiMZLtnnZWJyEH6CLawv4C57D6"
   }
 }

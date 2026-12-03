@@ -273,16 +273,13 @@ class CommitCaseLedgerEntryNode(DataLayerActionWithPorts):
             datalayer=cast(CaseOutboxPersistence, self.datalayer),
             sync_port=self._sync_port,
         ).execute_with_setup(tree=tree, actor_id=self.actor_id)
-        if result.internal_error:
-            # Carry the nested bridge's classification across the hop: a
-            # missing sync port (RequireSyncPortNode) or a crash in the commit
-            # tree is our fault, so the outer bridge must flag it too rather
-            # than let the received verdict read it as a refusal (ADR-0095,
-            # #4113).
-            raise VultronBTInternalError(
-                f"{self.name}: nested ledger commit for case '{case_id}'"
-                f" failed: {result.feedback_message}"
-            )
+        # Carry the nested bridge's classification across the hop: a missing
+        # sync port (RequireSyncPortNode) or a crash in the commit tree is our
+        # fault, so the outer bridge must flag it too rather than let the
+        # received verdict read it as a refusal (ADR-0095, #4113).
+        result.raise_if_internal(
+            f"{self.name}: nested ledger commit for case '{case_id}'"
+        )
         if result.status == Status.SUCCESS:
             self.logger.info(
                 "%s: committed log entry '%s' for case '%s'",

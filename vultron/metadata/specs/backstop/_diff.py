@@ -81,9 +81,22 @@ def merge_base(git: GitRunner, base: str) -> str:
     return git(["merge-base", base, "HEAD"]).strip()
 
 
+#: Lists a path as its bytes, never C-quoted: by default git writes a path
+#: with a non-ASCII byte as ``"caf\\303\\251.py"``, which names no file, so
+#: a check would drop it without a word.
+_UNQUOTED = ("-c", "core.quotePath=false")
+
+
 def _untracked(git: GitRunner, *pathspec: str) -> list[str]:
     listing = git(
-        ["ls-files", "--others", "--exclude-standard", "--", *pathspec]
+        [
+            *_UNQUOTED,
+            "ls-files",
+            "--others",
+            "--exclude-standard",
+            "--",
+            *pathspec,
+        ]
     )
     return listing.splitlines()
 
@@ -95,13 +108,17 @@ def changed_paths(git: GitRunner, start: str) -> list[str]:
     working tree, so committed, uncommitted, and untracked changes all count,
     and a renamed path is listed under both names (``--no-renames``).
     """
-    diff = git(["diff", "--name-only", "--no-renames", start, "--"])
+    diff = git(
+        [*_UNQUOTED, "diff", "--name-only", "--no-renames", start, "--"]
+    )
     return sorted(set(diff.splitlines()) | set(_untracked(git)))
 
 
 def base_changed_paths(git: GitRunner, start: str, base: str) -> list[str]:
     """Paths *base* changed since *start*, its merge base with ``HEAD``."""
-    diff = git(["diff", "--name-only", "--no-renames", start, base, "--"])
+    diff = git(
+        [*_UNQUOTED, "diff", "--name-only", "--no-renames", start, base, "--"]
+    )
     return sorted(set(diff.splitlines()))
 
 

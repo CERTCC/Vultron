@@ -42,6 +42,8 @@ from vultron.core.behaviors.case.nodes.creation_records import (
 )
 from vultron.core.behaviors.case.offer_provenance import offer_for_report_or
 from vultron.core.behaviors.helpers import DataLayerActionWithPorts
+from vultron.core.behaviors.received_request import ReceivedRequestInputMixin
+from vultron.core.behaviors.run_cause import declare_cause
 from vultron.core.behaviors.sync.commit_tree import (
     create_commit_log_entry_tree,
 )
@@ -51,7 +53,7 @@ from vultron.core.models.case_participant import CaseParticipant
 from vultron.core.models.case_status import CaseStatus
 from vultron.core.models.events.base import MessageSemantics
 from vultron.core.models.participant_semantic_types import (
-    CREATE_CASE_PARTICIPANT_SEMANTIC_TYPE,
+    ADD_CASE_PARTICIPANT_TO_CASE_SEMANTIC_TYPE,
 )
 from vultron.core.models.participant_status import ParticipantStatus
 from vultron.core.models.report import VulnerabilityReport
@@ -63,7 +65,9 @@ from vultron.core.sync_helpers.recorded_entries import (
 logger = logging.getLogger(__name__)
 
 
-class CommitNativeLedgerEntriesNode(DataLayerActionWithPorts):
+class CommitNativeLedgerEntriesNode(
+    ReceivedRequestInputMixin, DataLayerActionWithPorts
+):
     """Commit canonical ledger entries natively for a new case's initialization.
 
     The CASE_MANAGER runs it: the CaseActor on the proposal path, the
@@ -79,7 +83,7 @@ class CommitNativeLedgerEntriesNode(DataLayerActionWithPorts):
       3. ``add_report_to_case``              actor=CaseActor
          then one ``add_vulnerability_item_to_case`` or
          ``add_case_reference_to_case`` per record (CLP-07-021)
-      4. per seated record, ``create_case_participant`` carrying it as
+      4. per seated record, ``add_case_participant_to_case`` carrying it as
          created, then ``add_participant_status_to_participant`` for each
          later status (CLP-07-013, CM-23-007)  actor=CaseActor
       5. ``add_case_status_to_case``         actor=CaseActor (the receiver
@@ -104,7 +108,9 @@ class CommitNativeLedgerEntriesNode(DataLayerActionWithPorts):
 
     Reads ``case_id`` from the blackboard, and ``create_case_activity_id``,
     the id of the ``Create(VulnerabilityCase)`` the creation built: that
-    activity is the genesis entry, delivered and ledgered (CLP-07-011).
+    activity is the genesis entry, delivered and ledgered (CLP-07-011).  Each
+    later entry, and each later node, names its immediate cause, that
+    ``Create``, in ``inReplyTo``; a report's, its Offer (RF-08-005).
     """
 
     def __init__(
@@ -130,12 +136,14 @@ class CommitNativeLedgerEntriesNode(DataLayerActionWithPorts):
     @classmethod
     def _domain_port_remappings(cls) -> dict[str, str]:
         return {
+            **super()._domain_port_remappings(),
             "case_id": "/case_id",
             "create_case_activity_id": "/create_case_activity_id",
         }
 
     def initialise(self) -> None:
         super().initialise()
+        self._genesis_id: str | None = None  # the Create the records name
         self._case_id_bb = None
         self._create_activity_id_bb = None
         try:
@@ -187,6 +195,7 @@ class CommitNativeLedgerEntriesNode(DataLayerActionWithPorts):
                     embargo=embargo,
                     case_id=case_id,
                     actor=self.actor_id,
+                    in_reply_to=self._genesis_id,
                     at=self._require_act_instant(),
                 ),
             )
@@ -280,7 +289,7 @@ class CommitNativeLedgerEntriesNode(DataLayerActionWithPorts):
                 report_id=report_id,
                 case_id=case_id,
                 actor=self.actor_id,
-                offer_id=offer_id,
+                in_reply_to=offer_id,
                 at=self._require_act_instant(),
             )
             self._commit_one(
@@ -295,7 +304,7 @@ class CommitNativeLedgerEntriesNode(DataLayerActionWithPorts):
     ) -> None:
         """Commit each seated record as it came into existence, then its moves.
 
-        Per record, ``Create(CaseParticipant)`` carries the record in full
+        Per record, ``Add(CaseParticipant, target=<case>)`` carries the record in full
         as it was created: its roles, its consent rows and its first status
         (CLP-07-021).  Each later status the initialization wrote follows as
         its own ``add_participant_status_to_participant`` entry, so the
@@ -333,11 +342,12 @@ class CommitNativeLedgerEntriesNode(DataLayerActionWithPorts):
             self._commit_one(
                 case_id,
                 participant_id,
-                CREATE_CASE_PARTICIPANT_SEMANTIC_TYPE,
-                port.record_case_participant_created(
+                ADD_CASE_PARTICIPANT_TO_CASE_SEMANTIC_TYPE,
+                port.record_case_participant_added(
                     participant=created,
                     case_id=case_id,
                     actor=self.actor_id,
+                    in_reply_to=self._genesis_id,
                     at=self._require_act_instant(),
                 ),
             )
@@ -351,6 +361,7 @@ class CommitNativeLedgerEntriesNode(DataLayerActionWithPorts):
                         participant=participant,
                         case_id=case_id,
                         actor=self.actor_id,
+                        in_reply_to=self._genesis_id,
                         at=self._require_act_instant(),
                     ),
                 )
@@ -379,6 +390,7 @@ class CommitNativeLedgerEntriesNode(DataLayerActionWithPorts):
                 status=status,
                 case_id=case_id,
                 actor=actor,
+                in_reply_to=self._genesis_id,
                 at=self._require_act_instant(),
             )
             self._commit_one(
@@ -430,6 +442,11 @@ class CommitNativeLedgerEntriesNode(DataLayerActionWithPorts):
             self._commit_genesis(case_id)
         except _EntryNotCommitted as exc:
             return self._genesis_failed(case, str(exc))
+        self._genesis_id = (
+            self._create_activity_id_bb or self._followed_act_id()
+        )
+        if self._genesis_id is not None:
+            declare_cause(self.actor_id, self._genesis_id)
 
         failed: str | None = None
         try:
@@ -445,9 +462,10 @@ class CommitNativeLedgerEntriesNode(DataLayerActionWithPorts):
                 case,
                 self.actor_id,
                 self._require_act_instant(),
+                in_reply_to=self._genesis_id,
             ):
                 self._commit_one(case_id, object_id, semantic_type, activity)
-            # 4. per record: create_case_participant, then its later
+            # 4. per record: add_case_participant_to_case, then its later
             #    statuses  (actor = CaseActor)
             self._commit_participant_records(case, case_id)
             # 5. add_case_status  (actor = CaseActor, its signer; the

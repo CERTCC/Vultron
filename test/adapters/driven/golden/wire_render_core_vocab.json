@@ -68,7 +68,6 @@
     "joined": true,
     "participantStatuses": [
       {
-        "caseEngagement": true,
         "context": "urn:test:caseparticipant:golden",
         "cvdRole": [
           "OBSERVER"
@@ -77,10 +76,13 @@
         "name": "START",
         "published": "2026-01-02T03:04:05.000000+00:00",
         "rmState": "START",
+        "trackingIds": [],
         "type": "ParticipantStatus",
         "updated": "2026-01-02T03:04:05.000000+00:00"
       }
     ],
+    "productStatuses": [],
+    "products": [],
     "published": "2026-01-02T03:04:05.000000+00:00",
     "type": "CaseParticipant",
     "updated": "2026-01-02T03:04:05.000000+00:00"
@@ -207,7 +209,6 @@
       "https://www.w3.org/ns/activitystreams",
       "https://certcc.github.io/Vultron/ns/context.jsonld"
     ],
-    "caseEngagement": true,
     "context": "urn:test:context:1",
     "cvdRole": [
       "OBSERVER"
@@ -216,8 +217,41 @@
     "name": "START",
     "published": "2026-01-02T03:04:05.000000+00:00",
     "rmState": "START",
+    "trackingIds": [],
     "type": "ParticipantStatus",
     "updated": "2026-01-02T03:04:05.000000+00:00"
+  },
+  "Product": {
+    "@context": [
+      "https://www.w3.org/ns/activitystreams",
+      "https://certcc.github.io/Vultron/ns/context.jsonld"
+    ],
+    "branches": [],
+    "id": "urn:test:product:golden",
+    "name": "urn:test:name:1",
+    "published": "2026-01-02T03:04:05.000000+00:00",
+    "subpaths": [],
+    "type": "Product",
+    "updated": "2026-01-02T03:04:05.000000+00:00"
+  },
+  "ProductStatus": {
+    "@context": [
+      "https://www.w3.org/ns/activitystreams",
+      "https://certcc.github.io/Vultron/ns/context.jsonld"
+    ],
+    "attributedTo": "urn:test:attributed_to:1",
+    "context": "urn:test:context:1",
+    "flags": [],
+    "id": "urn:test:productstatus:golden",
+    "product": "urn:test:product:1",
+    "productStatus": [
+      "unknown"
+    ],
+    "published": "2026-01-02T03:04:05.000000+00:00",
+    "remediations": [],
+    "type": "ProductStatus",
+    "updated": "2026-01-02T03:04:05.000000+00:00",
+    "vulnerabilityItem": "urn:test:vulnerability_item:1"
   },
   "VulnerabilityCase": {
     "@context": [

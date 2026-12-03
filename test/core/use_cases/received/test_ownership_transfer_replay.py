@@ -40,7 +40,7 @@ from vultron.core.participants.ownership_offer import ownership_offer_id
 from vultron.enums.roles import CVDRole
 from vultron.wire.as2.factories import (
     accept_case_ownership_transfer_activity,
-    propose_case_ownership_transfer_activity,
+    offer_case_ownership_transfer_activity,
 )
 from vultron.wire.as2.vocab.base.objects.actors import as_Service
 from vultron.wire.as2.vocab.objects.vulnerability_case import (
@@ -68,7 +68,7 @@ def _transferred(case_id: str) -> LedgerNetwork:
         id_=case_id,
         name="Ownership replay",
     )
-    proposal = propose_case_ownership_transfer_activity(
+    proposal = offer_case_ownership_transfer_activity(
         case,
         target=make(as_Service, id_=BYSTANDER, name="Transferee"),
         actor=OWNER,
@@ -149,6 +149,23 @@ def test_each_changed_object_follows_the_accept_as_its_own_entry():
     assert CVDRole.CASE_OWNER.value in new["caseRoles"]
     assert case["id"] == net.case_id
     assert case["attributedTo"] == BYSTANDER
+
+
+@pytest.mark.spec("RF-08-005")
+@pytest.mark.spec("CM-24-023")
+def test_each_consequence_names_the_accept_that_caused_it():
+    """The Updates the transfer causes name the received Accept (ADR-0204)."""
+    net = _transferred("https://example.org/cases/ot-replay-causes")
+
+    entries = _entries(net, MANAGER)
+    semantic_types = [e.semantic_type for e in entries]
+    accept = entries[semantic_types.index(_ACCEPT)]
+    consequences = entries[semantic_types.index(_ACCEPT) + 1 :]
+
+    assert len(consequences) == 3
+    assert {e.payload_snapshot["inReplyTo"] for e in consequences} == {
+        accept.payload_snapshot["id"]
+    }
 
 
 @pytest.mark.spec("CM-23-016")

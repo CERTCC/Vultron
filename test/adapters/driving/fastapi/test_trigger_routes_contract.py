@@ -140,6 +140,41 @@ _BODIES: dict[str, dict[str, Any]] = {
     "add-object-to-case": {"case_id": _CASE, "object_id": "urn:uuid:obj"},
     "create-case": {"name": "Case", "content": "Content"},
     "add-report-to-case": {"case_id": _CASE, "report_id": "urn:uuid:report"},
+    "offer-vulnerability-item-to-case": {"case_id": _CASE, "name": "Item"},
+    "offer-case-reference-to-case": {
+        "case_id": _CASE,
+        "url": {"href": "https://example.org/advisories/a1"},
+    },
+    "offer-vulnerability-item-update": {
+        "case_id": _CASE,
+        "item_id": "urn:uuid:item",
+        "name": "Item",
+    },
+    "offer-product-to-participant": {
+        "case_id": _CASE,
+        "participant_id": "urn:uuid:participant",
+        "name": "Product",
+    },
+    "offer-product-update": {
+        "case_id": _CASE,
+        "product_id": "urn:uuid:product",
+        "name": "Product",
+    },
+    "add-product-status": {
+        "case_id": _CASE,
+        "participant_id": "urn:uuid:participant",
+        "product_id": "urn:uuid:product",
+        "vulnerability_item_id": "urn:uuid:item",
+        "product_status": ["known_affected"],
+    },
+    "accept-case-content-offer": {
+        "case_id": _CASE,
+        "offer_id": "urn:uuid:offer",
+    },
+    "reject-case-content-offer": {
+        "case_id": _CASE,
+        "offer_id": "urn:uuid:offer",
+    },
     "propose-embargo": {"case_id": _CASE, "end_time": _FUTURE},
     "accept-embargo": {"case_id": _CASE},
     "reject-embargo": {"case_id": _CASE},
@@ -655,7 +690,7 @@ def test_an_ambiguous_short_case_id_is_refused_as_unknown(
 
 def test_canned_dispatcher_conforms_to_the_port(store) -> None:
     """The stub is a ``TriggerDispatcher``: the annotated assignment is the
-    static check (mypy, pyright), and a call through the port-typed name
+    static check (pyright), and a call through the port-typed name
     returns the request's bound result, so the contract tests above exercise
     the same seam the real dispatcher fills."""
     dispatcher: TriggerDispatcher = _CannedDispatcher(store)

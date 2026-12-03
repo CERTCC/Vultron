@@ -48,7 +48,7 @@ PINNED_COPY_DIR = THIRD_PARTY_CSAF_DIR / "schemas"
 #: They are not schemas, so the pin record does not list them.
 LICENCE_FILE_NAMES = frozenset({"LICENSE", "NOTICE"})
 #: The package the models generated from the pinned local copy live in.
-MODELS_DIR = _REPO_ROOT / "vultron" / "wire" / "csaf" / "models"
+MODELS_DIR = _REPO_ROOT / "vultron" / "core" / "models" / "csaf"
 
 
 class CsafPin(PinRecord):

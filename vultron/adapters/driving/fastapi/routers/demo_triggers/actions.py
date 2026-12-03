@@ -167,6 +167,7 @@ def demo_notify_fix_ready(
                 case_id=case_id,
                 vf_state=step,
                 follows_status_id=follows,
+                tracking_ids=body.tracking_ids,
             ),
             dispatcher=dispatcher,
             dl=actor_dl,
@@ -204,7 +205,10 @@ def demo_notify_fix_deployed(
     """
     return run_trigger(
         AddParticipantStatusTriggerRequest(
-            actor_id=actor_id, case_id=body.case_id, d_state=CS_d.D
+            actor_id=actor_id,
+            case_id=body.case_id,
+            d_state=CS_d.D,
+            tracking_ids=body.tracking_ids,
         ),
         dispatcher=dispatcher,
         dl=actor_dl,
@@ -240,7 +244,10 @@ def demo_notify_published(
     """
     return run_trigger(
         AddParticipantStatusTriggerRequest(
-            actor_id=actor_id, case_id=body.case_id, pxa_state=CS_pxa.Pxa
+            actor_id=actor_id,
+            case_id=body.case_id,
+            pxa_state=CS_pxa.Pxa,
+            tracking_ids=body.tracking_ids,
         ),
         dispatcher=dispatcher,
         dl=actor_dl,

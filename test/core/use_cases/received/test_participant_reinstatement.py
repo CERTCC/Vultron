@@ -56,6 +56,7 @@ from test.core.use_cases.received.test_participant_removal_planned import (
     MANAGER,
     OTHER,
     OWNER,
+    STRANGER,
     VENDOR,
     _participant_id,
     _RemovalCase,
@@ -105,7 +106,7 @@ from vultron.core.models.case_ledger_entry import CaseLedgerEntry
 from vultron.core.models.case_participant import CaseParticipant
 from vultron.core.models.embargo_consent import EmbargoConsent
 from vultron.core.models.participant_semantic_types import (
-    CREATE_CASE_PARTICIPANT_SEMANTIC_TYPE,
+    ADD_CASE_PARTICIPANT_TO_CASE_SEMANTIC_TYPE,
 )
 from vultron.core.models.received_activity_record import (
     ReceivedActivityRecord,
@@ -303,13 +304,14 @@ def test_reinstatement_asks_for_no_new_acceptance(
 
 
 @pytest.mark.spec("CM-31-043")
-@pytest.mark.spec("CLP-05-006")
+@pytest.mark.spec("CLP-05-010")
 @pytest.mark.spec("SL-03-002")
 def test_add_from_a_non_owner_is_refused(
     case: _RemovalCase, caplog: pytest.LogCaptureFixture
 ) -> None:
-    """The sender guard refuses it: nothing committed, no refusal notice
-    (CLP-05-006), and one WARNING line naming the act and the sender."""
+    """The sender guard refuses it: nothing committed, one refusal notice to
+    the non-Owner participant (CLP-05-006), and one WARNING line naming the
+    act and the sender."""
     case.remove(VENDOR)
     before = len(case.ledger())
     activity = _owner_reinstates(case, by=OTHER)
@@ -321,8 +323,30 @@ def test_add_from_a_non_owner_is_refused(
     assert case.participant(VENDOR).removed
     assert len(case.ledger()) == before
     assert _reinstatement_announces(case) == []
-    assert case.activities_to("Refuse", OTHER) == []
+    (notice,) = case.activities_to("Refuse", OTHER)
+    assert _as_id(notice.in_reply_to) == activity.id_
     assert_one_refusal_warning(caplog, activity.id_, OTHER)
+
+
+@pytest.mark.spec("CM-31-043")
+@pytest.mark.spec("CLP-05-006")
+@pytest.mark.spec("SL-03-002")
+def test_add_from_a_stranger_is_refused_silently(
+    case: _RemovalCase, caplog: pytest.LogCaptureFixture
+) -> None:
+    """A sender the case does not list is not answered (CLP-05-006)."""
+    case.remove(VENDOR)
+    before = len(case.ledger())
+    activity = _owner_reinstates(case, by=STRANGER)
+
+    with caplog.at_level(logging.WARNING):
+        result = case.route(activity)
+
+    assert result.disposition is HandlerDisposition.REFUSED
+    assert case.participant(VENDOR).removed
+    assert len(case.ledger()) == before
+    assert case.activities_to("Refuse", STRANGER) == []
+    assert_one_refusal_warning(caplog, activity.id_, STRANGER)
 
 
 @pytest.mark.spec("CM-31-036")
@@ -827,7 +851,7 @@ def test_replicas_add_a_new_member_from_the_accept_entry_alone(
     The invitee's stub-Invite acceptance commits no ``add_case_participant``
     entry and enqueues no ``Add(CaseParticipant)``; the existing
     participant's replica stores the new member's record from the
-    ``create_case_participant`` entry and its joined mark from the invitee's
+    ``add_case_participant_to_case`` entry and its joined mark from the invitee's
     own ``Accept(Invite)`` entry, as the CASE_MANAGER holds them.
     """
     case.dl.create(make(as_Organization, id_=NEWBIE))
@@ -857,13 +881,14 @@ def test_replicas_add_a_new_member_from_the_accept_entry_alone(
             activity_id=stored.id_,
             activity_blob=TriggerActivityAdapter(
                 case.dl
-            ).record_case_participant_created(
+            ).record_case_participant_added(
                 participant=stored,
                 case_id=CASE_ID,
                 actor=MANAGER,
+                in_reply_to=None,
                 at=authored_at(),
             )[1],
-            semantic_type=CREATE_CASE_PARTICIPANT_SEMANTIC_TYPE,
+            semantic_type=ADD_CASE_PARTICIPANT_TO_CASE_SEMANTIC_TYPE,
             sync_port=SyncActivityAdapter(case.dl),
         )
 

@@ -192,9 +192,9 @@ Before invoking it, check that the PR is no longer a draft:
 gh pr view <number> --json isDraft --jq .isDraft
 ```
 
-If it still reads `true` and the execute artifact recorded
-`final_ci_status: "passing"`, the transition execute owed was missed — make it
-now (PAD-18-029):
+If it still reads `true`, the execute artifact recorded
+`final_ci_status: "passing"`, and no result is `outcome: halted`, the
+transition execute owed was missed — make it now (PAD-18-029):
 
 ```bash
 gh pr ready <number>
@@ -203,7 +203,9 @@ gh pr ready <number>
 This is the resume path's backstop,
 not a second decision: the condition comes from execute's recorded CI result,
 never re-derived here. If `final_ci_status` is anything else, leave the draft
-alone and let verify report `PR-IS-DRAFT`: CI has not passed on this head.
+alone and let verify report `PR-IS-DRAFT`: CI has not passed on this head. A
+halted result keeps the PR a draft on purpose (`pr-execute` § "A halted
+run").
 
 Then invoke the `pr-verify` skill with the PR number.
 
@@ -315,7 +317,7 @@ the pipeline runs:
 | Phase | Check | Role |
 |---|---|---|
 | `pr-triage` Phase 12 | Read merge state, emit a FAIL finding | Early warning; recorded in `pr_metadata` |
-| `pr-execute` Phase 5 (CI Loop) | Merge the base locally **only** on conflict (`CONFLICTING`, `DIRTY`, or `git merge-tree` finds one), resolve, and gate with the tests for the conflicted files (`targeted-tests --paths`); clear GitHub's `BEHIND` with `gh pr update-branch`; record an overlap as `deferred`, never merge for it (PAD-18-004, ADR-0209) | The only phase that **fixes** conflicts. Runs after all other mutation so execute's own fixes are included. Does not loop back when the base moves during the CI wait |
+| `pr-execute` Phase 5 (CI Loop) | Merge the base locally **only** on conflict (`CONFLICTING`, `DIRTY`, or `git merge-tree` finds one), resolve, and gate with the tests for the conflicted files (`targeted-tests --paths`); clear GitHub's `BEHIND` with `gh pr update-branch`; record an overlap as `deferred`, never merge for it (PAD-18-004, ADR-0221) | The only phase that **fixes** conflicts. Runs after all other mutation so execute's own fixes are included. Does not loop back when the base moves during the CI wait |
 | `pr-verify` Phase 2 | Live re-check as a hard gate | The **authoritative** answer. Blocks `READY-TO-MERGE` on `CONFLICTING`, `DIRTY`, or GitHub's `BEHIND` — never on its own base-tip comparison (PAD-18-005) |
 
 Execute resolves rather than verify because verify is a read-only reporter by

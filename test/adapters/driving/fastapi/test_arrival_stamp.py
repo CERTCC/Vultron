@@ -57,7 +57,7 @@ from vultron.adapters.driving.fastapi.inbox_pending_queue import (
 from vultron.adapters.driving.fastapi.inbox_startup_replay import (
     rerun_left_in_holding,
 )
-from vultron.adapters.inbox_staging import InlineObjectStaging
+from vultron.adapters.inbox_holding import InboxHolding
 from vultron.core.behaviors.bridge.act_instant import read_act_instant
 from vultron.core.behaviors.inbox import InboxOutcomeStatus, process_payload
 from vultron.core.models.actor import CoreActor
@@ -144,9 +144,9 @@ def _record(dl: SqliteDataLayer, activity_id: str) -> ReceivedActivityRecord:
 def _open_window(dl: SqliteDataLayer) -> as_Activity:
     """A first message waiting on the unknown case, its window opened at 11:55."""
     first = _note_activity("first waiter")
-    staging = InlineObjectStaging(dl)
-    staging.rehydrate_parsed(parse_activity(delivered_body(first)))
-    staging.hold_for_replay(
+    holding = InboxHolding(dl)
+    holding.rehydrate_parsed(parse_activity(delivered_body(first)))
+    holding.hold_for_replay(
         first.id_, received_at=_OPENED, awaiting_case_id=_CASE
     )
     dl.save(
@@ -301,11 +301,11 @@ def test_a_message_held_again_keeps_its_first_arrival_stamp(
 ) -> None:
     held = _note_activity("retried")
     assert hold_activity(dl, held, received_at=_ARRIVED)
-    staging = InlineObjectStaging(dl)
-    assert staging.rehydrate_deferred(held.id_) is not None
+    holding = InboxHolding(dl)
+    assert holding.rehydrate_deferred(held.id_) is not None
 
     # A retry holds it again inside a later act; the stamp is the first one.
-    assert staging.hold_again(held.id_, received_at=_PROCESSED)
+    assert holding.hold_again(held.id_, received_at=_PROCESSED)
 
     assert _record(dl, held.id_).received_at == _ARRIVED
 
@@ -391,14 +391,14 @@ def test_a_deadline_is_judged_at_arrival_not_at_processing(
         "vultron.adapters.driving.fastapi.inbox_pending_queue.get_config",
         lambda: Mock(pre_bootstrap_queue_timeout_seconds=_WINDOW_SECONDS),
     )
-    staging = InlineObjectStaging(dl)
+    holding = InboxHolding(dl)
     second = _note_activity("second waiter")
 
     outcome = process_payload(
         delivered_body(second),
-        FastAPIIngressAdapter(dl=dl, staging=staging),
+        FastAPIIngressAdapter(dl=dl, holding=holding),
         FastAPIDispatchAdapter(dl=dl, actor_id=_RECEIVER),
-        FastAPIQueuePort(dl=dl, actor_dl=dl, staging=staging),
+        FastAPIQueuePort(dl=dl, actor_dl=dl, holding=holding),
         received_outcome_port=FastAPIReceivedOutcomePort(dl),
         arrived_at=arrived_at,
     )

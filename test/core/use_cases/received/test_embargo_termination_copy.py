@@ -139,6 +139,7 @@ def _trigger(net: LedgerNetwork) -> py_trees.common.Status:
             case_id=net.case_id,
             actor=MANAGER,
             to=to,
+            in_reply_to=None,
             at=authored_at(),
         )
 

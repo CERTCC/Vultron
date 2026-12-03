@@ -82,7 +82,7 @@ fallback rendering.
 `VultronEvent.received_evidence` as `ReceivedActivityRecord.received_body`, and the
 deferred record holds the same sealed text (CLP-10-036, IO-03-009). Every reader
 loads it again: core through `ReceivedActivityLoader`, which runs the inbox's parse,
-staged rebuild and extraction into a read-only `ReceivedActivityView`; a reply through
+reference resolution and extraction into a read-only `ReceivedActivityView`; a reply through
 `vultron/adapters/received_archive.py`, whose parsed activity `as_answered` embeds
 verbatim (`as_Activity.inlined_as_received`). Reason: a stored summary drops `cc`,
 `endTime` and unknown keys, and drifts from the extractor (ADR-0149). An event that

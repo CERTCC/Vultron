@@ -65,7 +65,7 @@ For each case field the profile names the operations the protocol permits and th
 `CasePreview.for_projection` cuts a preview for a projection by one of the two profiles in `vultron/core/models/case_projection_profile.py`.
 `ProjectionCut.of` in `vultron/core/models/case_projection.py` pairs that preview with the profile, whose name and Traffic Light Protocol (TLP) label the document takes:
 
-| Field | Public profile (`public-v1`, `CLEAR`) | Joined profile (`joined-v1`, `AMBER+STRICT`) |
+| Field | Public profile (`public-v1`, `CLEAR`) | Joined profile (`joined-v2`, `AMBER+STRICT`) |
 |---|---|---|
 | `id_` | The case's identifier | The case's identifier |
 | `name`, `summary`, `published`, `updated`, `vulnerability_items`, `case_references`, `ledger_position` | The case's values | The case's values |
@@ -83,6 +83,8 @@ Defined in `vultron/core/models/case_participant/participant.py`.
 | `attributed_to` | The actor this record stands for; `actor_participant_index` is keyed on it |
 | `case_roles` | `list[CVDRole]` — the roles this actor holds in this case |
 | `participant_statuses` | Append-only history of `ParticipantStatus` snapshots |
+| `products` | `list[Product]` — a vendor's products, each a CSAF 2.1 full product name (its `name`, the `branches` below the vendor, its `product_identification_helper`, and for a combined product a CSAF product path), plus its own id. Empty by default; only a `VENDOR`'s record holds any (CM-36-001, CM-36-002, ADR-0220) |
+| `product_statuses` | `list[ProductStatus]` — every author's statuses of the record's products, oldest first: each names its author, its product and one vulnerability item, and states CSAF product status lists, remediations and flags. An author's last status for a product and item is its current one; another author's statuses sit beside it. Only a status of a product the record holds (CM-37-002, CM-37-006, ADR-0220) |
 | `embargo_consents` | `list[EmbargoConsent]` — one Participant Embargo Consent (PEC) row for every embargo in the case's embargo register, each holding the embargo URI, one of `UNINVITED`, `INVITED`, `AGREED`, `DECLINED` or `TIMED_OUT`, and, on an `INVITED` row only, that invitation's `rsvp_deadline` (ADR-0122). A row is written `UNINVITED` when an embargo is proposed and when the participant joins the case; a missing row is a defect. Each row is an AS2 object of type `EmbargoConsent`, attributed to the participant's actor (`attributedTo`) under an id derived from that actor and the embargo, so the `CASE_MANAGER` can commit a changed row as its own ledger entry and every replica copies it. "Signatory" and "lapsed" are read from these rows and the register, never stored |
 | `joined` | Whether the participant has joined the case: it was seated by case initialization or accepted its stub Invite. Defaults to `true`. One input to `VulnerabilityCase.is_active_participant`, which decides whether the participant is sent case content (CM-10-004, ADR-0114) |
 | `removal_activity` | The removal fact: the id of the Case Owner's `Remove(<Actor>)` activity that took this participant out of active participation, or `None` when it is not removed. The record stays on the roster. One input to `VulnerabilityCase.is_active_participant`: a removed participant is inert whatever its embargo consent (CM-31-001, ADR-0116) |
@@ -114,8 +116,7 @@ Stored in `CaseParticipant.participant_statuses`.
 | `vf` | `VfDimension` — Vendor-awareness / Fix-readiness state (vf → Vf → VF); present only for VENDOR participants |
 | `d` | `DDimension` — Fix-deployment state (d → D); present only for DEPLOYER participants |
 | `cvd_role` | The CVD roles this participant held at the time of the snapshot |
-| `case_engagement` | Whether this participant is actively engaged |
-| `tracking_id` | Optional identifier this participant uses for the case in its own tracker |
+| `tracking_ids` | The participant's whole set of its own tracking IDs for the case, such as ticket numbers. Each entry is a `ParticipantTrackingId` with a required `value` and an optional free-text `tracker`, and no two entries share a `value` (CM-35-001, CM-35-003). A status an actor writes itself that names no set keeps the previous one, a list replaces it, and `[]` clears it (CM-35-004, CM-35-005). A received status is recorded exactly as sent, so one that names no set holds none (RSH-09-010). |
 | `case_status` | Optional `CaseStatus` the participant believes the case to be in |
 
 ## Dimension objects
@@ -174,6 +175,8 @@ classDiagram
         id_ URI
         case_roles list~CVDRole~
         participant_statuses list~ParticipantStatus~
+        products list~Product~
+        product_statuses list~ProductStatus~
         embargo_consents list~EmbargoConsent~
     }
 

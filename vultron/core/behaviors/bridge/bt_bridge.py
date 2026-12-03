@@ -49,6 +49,10 @@ from vultron.core.behaviors.blackboard_scope import (
     snapshot_keys,
 )
 from vultron.core.behaviors.call_out.guard import call_out_written_keys
+from vultron.core.behaviors.run_cause import (
+    RUN_CAUSE_KEY,
+    place_run_cause,
+)
 from vultron.core.ports.case_persistence import CasePersistence
 from vultron.errors import (
     VultronConflictingActInstantError,
@@ -56,6 +60,7 @@ from vultron.errors import (
 )
 
 if TYPE_CHECKING:
+    from vultron.core.ports.case_projection import CaseProjectionPort
     from vultron.core.ports.sync_activity import SyncActivityPort
     from vultron.core.ports.trigger_activity import TriggerActivityPort
     from vultron.core.ports.wire_render import WireRenderPort
@@ -96,6 +101,7 @@ class BTBridge(_BridgeSetup, _BridgeExecution):
         trigger_activity: TriggerActivityPort | None = None,
         sync_port: SyncActivityPort | None = None,
         wire_render_port: WireRenderPort | None = None,
+        case_projection_port: CaseProjectionPort | None = None,
     ):
         """
         Initialize BT bridge with DataLayer access and optional leadership guard.
@@ -122,6 +128,10 @@ class BTBridge(_BridgeSetup, _BridgeExecution):
                 it is placed on the py_trees blackboard under the key
                 ``wire_render_port`` so that BT nodes can call it without
                 importing from the wire layer (ARCH-01-001, ARCH-01-004).
+            case_projection_port: Optional port for rendering a cut case as
+                a document (ADR-0219).  When provided it is placed on the
+                blackboard under the key ``case_projection_port`` for the
+                publication pipeline's draft step.
         """
         self.datalayer = datalayer
         self.is_leader = is_leader
@@ -133,6 +143,7 @@ class BTBridge(_BridgeSetup, _BridgeExecution):
         self.trigger_activity = trigger_activity
         self.sync_port = sync_port
         self.wire_render_port = wire_render_port
+        self.case_projection_port = case_projection_port
         self.logger = logging.getLogger(
             f"{_LOGGER_PREFIX}.{self.__class__.__name__}"
         )
@@ -301,6 +312,7 @@ class BTBridge(_BridgeSetup, _BridgeExecution):
                 "sync_port",
                 "is_leader",
                 "wire_render_port",
+                "case_projection_port",
                 # The act's instant (ADR-0176).  Placed by the act's outermost
                 # run and inherited by its nested ones; restoring it here is
                 # what keeps one act's instant from reaching the next act.
@@ -410,9 +422,13 @@ class BTBridge(_BridgeSetup, _BridgeExecution):
                 "sender_proposed_embargo",
                 # Published by ResolveReportCaseInputsNode, read by
                 # CreateCaseFromProposalNode and
-                # StoreCaseInputClaimsRecordsNode on the new-case arm: one
+                # LogCaseInputClaimOutcomesNode on the new-case arm: one
                 # proposal's inputs must never fill another's case.
                 "report_case_inputs",
+                # Published by ConvertReportToCaseProposalNode, read by
+                # ProposeReportCaseToActorNode: one report's proposal must
+                # never be sent for another (CP-01-026).
+                "case_proposal",
                 # Intra-tree handoffs: each is published by one node for a
                 # later sibling in the same tree (BTND-03-004).  A run whose
                 # writer does not tick (a short-circuited Sequence, a skipped
@@ -463,6 +479,9 @@ class BTBridge(_BridgeSetup, _BridgeExecution):
             # contract needs no entry here.
             managed_keys += [
                 "activity",
+                # The run's thread (RF-08-005): placed by the outermost run,
+                # inherited by every nested one, so it ends with the act.
+                RUN_CAUSE_KEY,
                 *context_data.keys(),
                 *call_out_written_keys(tree),
             ]
@@ -487,12 +506,16 @@ class BTBridge(_BridgeSetup, _BridgeExecution):
                 # (CONCERN-3019).
                 try:
                     self._place_act_instant(at)
+                    place_run_cause()
                     bt = self.setup_tree(
                         tree, actor_id, activity, **context_data
                     )
                 except VultronError as e:
                     return self._exception_result(e, prefix="BT setup failed")
-                except Exception as e:  # noqa: BLE001  # ruff-baseline #3768
+                # BTBridge setup boundary (CS-23-001): any non-Vultron error
+                # setting the tree up is classified as internal, never raised
+                # into the caller's background task.
+                except Exception as e:  # noqa: BLE001  # BTBridge setup boundary
                     return self._exception_result(
                         e, prefix="BT setup failed", internal_error=True
                     )
@@ -508,7 +531,7 @@ class BTBridge(_BridgeSetup, _BridgeExecution):
                     return self._exception_result(
                         e, prefix="BT execution failed"
                     )
-                except Exception as e:  # noqa: BLE001  # ruff-baseline #3768
+                except Exception as e:  # noqa: BLE001  # BTBridge execution boundary
                     return self._exception_result(
                         e, prefix="BT execution failed", internal_error=True
                     )

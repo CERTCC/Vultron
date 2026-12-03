@@ -26,14 +26,23 @@ from vultron.core.models.use_case_result import (
 from vultron.core.states.cs import CS_d, CS_pxa, CS_vf
 from vultron.core.states.rm import RM
 from vultron.core.use_cases.triggers.request_bodies import (
+    AcceptCaseContentOfferRequest,
     AddNoteToCaseRequest,
     AddObjectToCaseRequest,
     AddOnBehalfStatusRequest,
+    AddProductStatusRequest,
     AddReportToCaseRequest,
     CaseTriggerRequest,
     CreateCaseRequest,
     LeaveCaseRequest,
+    OfferCaseReferenceToCaseRequest,
+    OfferProductToParticipantRequest,
+    OfferProductUpdateRequest,
+    OfferVulnerabilityItemToCaseRequest,
+    OfferVulnerabilityItemUpdateRequest,
+    ParticipantStatusBody,
     ReinstateParticipantRequest,
+    RejectCaseContentOfferRequest,
     RemoveParticipantRequest,
     SetStubSummaryRequest,
     SyncLogEntryRequest,
@@ -121,7 +130,7 @@ class AddReportToCaseTriggerRequest(
 
 
 class AddParticipantStatusTriggerRequest(
-    TriggerRequest[StatusResult], CaseTriggerRequest
+    TriggerRequest[StatusResult], ParticipantStatusBody
 ):
     """Trigger request to send a ParticipantStatus update to the case.
 
@@ -175,3 +184,51 @@ class SetStubSummaryTriggerRequest(
     the case so that a subsequent ``invite-actor-to-case`` trigger can build
     the stub Invite (CM-17-010, MV-10-001, #4165).
     """
+
+
+class OfferVulnerabilityItemToCaseTriggerRequest(
+    TriggerRequest[ActivityResult], OfferVulnerabilityItemToCaseRequest
+):
+    """Trigger request for a participant to offer a new item (CM-34-001)."""
+
+
+class OfferCaseReferenceToCaseTriggerRequest(
+    TriggerRequest[ActivityResult], OfferCaseReferenceToCaseRequest
+):
+    """Trigger request for a participant to offer a new reference (CM-34-003)."""
+
+
+class OfferVulnerabilityItemUpdateTriggerRequest(
+    TriggerRequest[ActivityResult], OfferVulnerabilityItemUpdateRequest
+):
+    """Trigger request for a participant to offer an item update (CM-34-002)."""
+
+
+class OfferProductToParticipantTriggerRequest(
+    TriggerRequest[ActivityResult], OfferProductToParticipantRequest
+):
+    """Trigger request for a participant to offer a new product (CM-36-005)."""
+
+
+class OfferProductUpdateTriggerRequest(
+    TriggerRequest[ActivityResult], OfferProductUpdateRequest
+):
+    """Trigger request for a participant to offer a product update (CM-36-005)."""
+
+
+class AddProductStatusTriggerRequest(
+    TriggerRequest[ActivityResult], AddProductStatusRequest
+):
+    """Trigger request for an author to state a product status (CM-37-007)."""
+
+
+class AcceptCaseContentOfferTriggerRequest(
+    TriggerRequest[ActivityResult], AcceptCaseContentOfferRequest
+):
+    """Trigger request for the CASE_MANAGER to admit a content offer (CM-34-004)."""
+
+
+class RejectCaseContentOfferTriggerRequest(
+    TriggerRequest[ActivityResult], RejectCaseContentOfferRequest
+):
+    """Trigger request for the CASE_MANAGER to decline a content offer (CM-34-004)."""

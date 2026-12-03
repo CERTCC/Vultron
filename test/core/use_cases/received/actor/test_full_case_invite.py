@@ -64,6 +64,7 @@ _HASH = "ab" * 32
 
 @pytest.mark.spec("CM-11-031")
 @pytest.mark.spec("CM-11-010")
+@pytest.mark.spec("RF-08-005")
 def test_stub_accept_sends_announce_then_replay_then_full_case_invite(
     joining_case,  # noqa: F811
 ) -> None:
@@ -73,14 +74,13 @@ def test_stub_accept_sends_announce_then_replay_then_full_case_invite(
     manager.attach_mock(joining_case.sync_port, "sync")
     invitee_id = joining_case.invitee_id
 
-    joining_case.route(
-        rm_accept_invite_to_case_activity(
-            joining_case.stub_invite,
-            actor=invitee_id,
-            to=[joining_case.case_actor_id],
-            at=authored_at(),
-        )
+    accept = rm_accept_invite_to_case_activity(
+        joining_case.stub_invite,
+        actor=invitee_id,
+        to=[joining_case.case_actor_id],
+        at=authored_at(),
     )
+    joining_case.route(accept)
 
     ordered = [
         (name, kwargs)
@@ -112,6 +112,10 @@ def test_stub_accept_sends_announce_then_replay_then_full_case_invite(
     invite_kwargs = ordered[invite_at][1]
     assert invite_kwargs["ledger_log_index"] == floor_entry.log_index
     assert invite_kwargs["ledger_entry_hash"] == floor_entry.entry_hash
+    # The case copy and the full-case Invite both follow from the Accept,
+    # so each names it (RF-08-005, ADR-0204).
+    assert ordered[0][1]["in_reply_to"] == accept.id_
+    assert invite_kwargs["in_reply_to"] == accept.id_
 
 
 @pytest.mark.spec("CM-11-010")

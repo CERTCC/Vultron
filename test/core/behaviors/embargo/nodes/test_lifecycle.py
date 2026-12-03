@@ -148,6 +148,7 @@ class TestTerminateEmbargoBT:
                     case_id=case.id_,
                     actor=CASE_MANAGER_ACTOR,
                     to=to,
+                    in_reply_to=None,
                     at=authored_at(),
                 ),
             )
@@ -276,6 +277,7 @@ class TestTerminateEmbargoBT:
                     case_id=case.id_,
                     actor=OTHER_PARTICIPANT_ACTOR,
                     to=to,
+                    in_reply_to=None,
                     at=authored_at(),
                 ),
             )
@@ -325,6 +327,7 @@ class TestTerminateEmbargoBT:
                     case_id=case.id_,
                     actor=ACTOR_ID,
                     to=to,
+                    in_reply_to=None,
                     at=authored_at(),
                 ),
             )

@@ -199,7 +199,7 @@ groups:
       each one breaks a known cycle, the set of such imports is the list of cycles
       still to remove.
     adr:
-    - ADR-0094
+    - ADR-0221
     verification: '`ruff check` invoked with no path operands (IMPLTS-07-021) reports no `PLC0415` finding; each surviving
       marker in `vultron/` cites an open issue.'
     relationships:
@@ -220,7 +220,7 @@ groups:
       a marker left behind after its import moves to module level also fails. The
       markers in `vultron/` therefore list every function-local import that remains.
     adr:
-    - ADR-0094
+    - ADR-0221
     verification: >-
       `ruff check` invoked with no path operands (IMPLTS-07-021) reports no `PLC0415`
       finding; each surviving marker in `vultron/` cites an open issue.
@@ -360,7 +360,7 @@ groups:
       Examples are `VulnerabilityCase` and `CaseParticipant`.
     rationale: >-
       A bare `BaseModel` at a port says no more about its content than a `dict`: any
-      model passes the type check. A named domain type lets mypy and pyright reject a
+      model passes the type check. A named domain type lets pyright reject a
       wrong object at the call site, and it tells the reader what crosses the port.
       CS-10-001 states the general rule; this is its Python form.
     relationships:
@@ -375,8 +375,8 @@ groups:
       A port `Protocol` signature in this codebase MUST declare its parameters and
       return values as the named domain model classes of CS-10-003.
     rationale: >-
-      mypy and pyright check a call against the `Protocol` signature. When the
-      signature names the domain class, the checkers reject a `dict` or an unrelated
+      pyright checks a call against the `Protocol` signature. When the
+      signature names the domain class, the checker rejects a `dict` or an unrelated
       model at the call site.
     relationships:
     - rel_type: implements
@@ -750,7 +750,8 @@ groups:
       Defining `def list(self, ...)` in a class body shadows the built-in `list` type for all
       subsequent annotations and expressions in that class scope. Any annotation like `list[str]` that
       appears after the method definition resolves to the method (a function), producing a `TypeError`
-      at runtime. A `# type: ignore` comment suppresses mypy but does NOT prevent the runtime error.
+      at runtime. A `# type: ignore` comment suppresses pyright but does NOT prevent the
+      runtime error.
       Rename the method to avoid the collision (e.g., `list_objects`).
 - id: CS-17
   title: Pydantic Models for Structured Data
@@ -854,8 +855,8 @@ groups:
       When an author removes a member from a class that conforms to a `Protocol`, the
       author MUST remove its Protocol declaration too, and the reverse.
     rationale: >-
-      mypy and pyright check only one direction: that a concrete class satisfies the
-      Protocol. They do not report a Protocol member that no concrete class has any
+      pyright checks only one direction: that a concrete class satisfies the
+      Protocol. It does not report a Protocol member that no concrete class has any
       more. A caller typed against the Protocol can then use that member, pass the
       type check, and fail at runtime.
     verification: Diff any PR that removes a field or method from a Protocol-conforming class; confirm the matching Protocol
@@ -965,30 +966,32 @@ groups:
     kind: project
     statement: >-
       Code in `vultron/` MUST NOT wrap domain logic in a blanket `except Exception` or
-      a bare `except:`. The one sanctioned broad-catch boundary is a behavior-tree
-      node's `update()` method, where converting an unexpected error into
-      `Status.FAILURE` is the documented node contract (BT-HELPER-01). Any other broad
-      catch is permitted only at a genuine framework or execution boundary, such as the
-      `BTBridge` execution boundary or py_trees `setup()`/`initialise()`.
+      a bare `except:`. A broad catch is permitted only at a genuine framework or
+      execution boundary, such as the `BTBridge` execution boundary or py_trees
+      `setup()`/`initialise()`. A behavior-tree node's `update()` is not such a
+      boundary: it lets an error it does not expect leave the tree (BTND-09-004).
     rationale: >-
       A broad catch handles every error the same way, including defects nobody
       expected. In this codebase an undocumented broad catch more often hides a defect
       than handles a real case. The error then shows up later as a wrong result, far
-      from its cause, or not at all.
+      from its cause, or not at all. In a behavior-tree node the wrong result is a
+      refusal: the received verdict reads a plain `FAILURE` as a rejection of the
+      sender's message, so our own fault is reported as the sender's (HP-01-003,
+      ADR-0223).
+    adr:
+    - ADR-0223
     verification: >-
       Enforced for `vultron/core/behaviors/` by
       `test/architecture/test_no_broad_except_outside_bt_update.py`: an AST scan
-      that fails on any `except Exception` outside a node's `update()` method.
-      Genuine framework boundaries are recorded in that test's
-      `_DECLARED_EXCLUSIONS` allow-list, one reason per entry, held as an exact
-      pinned exemption set (ARCH-18-005).
+      that fails on any broad `except`, inside a node's `update()` or not, that is
+      neither a genuine boundary in the `_DECLARED_EXCLUSIONS` pinned exemption set
+      (one reason per entry, ARCH-18-005) nor a node site still listed in the
+      `_NODE_CATCH_BASELINE` ratchet that #3768 empties.
     exceptions:
-    - A behavior-tree node's `update()` method MAY use `except Exception` to
-      convert an unexpected error into `Status.FAILURE` (BT-HELPER-01).
     - A genuine framework/execution boundary MAY catch broadly when narrowed to
       the narrowest covering type and accompanied by an inline comment stating
       what it guards and why; such sites are enumerated in the enforcing test's
-      `_DECLARED_EXCLUSIONS` allow-list.
+      `_DECLARED_EXCLUSIONS` pinned exemption set.
   - id: CS-23-002
     priority: MUST
     kind: project
@@ -1003,7 +1006,8 @@ groups:
       `ruff check` selects `BLE`, which reports each blind `except Exception` that
       carries no baseline marker, and
       `test/architecture/test_no_broad_except_outside_bt_update.py` fails on a broad
-      catch outside a node's `update()` in `vultron/core/behaviors/`. When it is
+      catch in `vultron/core/behaviors/` that is neither a declared boundary nor in
+      its node-site ratchet. When it is
       genuinely unclear whether a broad catch is load-bearing, apply the
       instrument-and-count method from #3217 (log the class, keys, and error reaching
       the handler; run the full suite; group by cause) before deciding to narrow,

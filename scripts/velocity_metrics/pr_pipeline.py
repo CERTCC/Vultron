@@ -100,9 +100,10 @@ def _count_merges_from_main(commits: list[dict]) -> int:
 def _extract_suite_runs(pr: dict) -> tuple[int, int] | None:
     """Return the suite-run counts from the PR's latest summary, or None.
 
-    pr-execute posts its summary as a PR review (``gh pr review --comment``),
-    so both reviews and issue comments are searched.  The line records the
-    PR's cumulative cost (PAD-18-006), so the most recent one wins.
+    pr-execute posts its summary as a PR comment (``post-pr-comment.sh``);
+    before #6098 it posted a PR review (``gh pr review --comment``), so both
+    reviews and issue comments are searched.  The line records the PR's
+    cumulative cost (PAD-18-006), so the most recent one wins.
     """
     posts = [
         *((pr.get("reviews") or {}).get("nodes") or []),

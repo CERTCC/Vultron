@@ -529,7 +529,7 @@ class TestSvcCreateCaseUseCase:
 _CARRIED: dict[str, tuple[str, type[CoreObject]]] = {
     "create_case": ("object", VulnerabilityCase),
     "add_report_to_case": ("object", VulnerabilityReport),
-    "create_case_participant": ("object", CaseParticipant),
+    "add_case_participant_to_case": ("object", CaseParticipant),
     "add_participant_status_to_participant": ("target", CaseParticipant),
     "add_case_status_to_case": ("object", CaseStatus),
 }
@@ -600,7 +600,7 @@ class TestCreateCaseTriggerLedger:
         """The creator's record is created whole, with its one status.
 
         The owner holds one status, so its record is one
-        ``create_case_participant`` entry and no status entry follows it
+        ``add_case_participant_to_case`` entry and no status entry follows it
         (CLP-07-013).
         """
         case = self._create(to=to)
@@ -610,12 +610,29 @@ class TestCreateCaseTriggerLedger:
         assert [e.semantic_type for e in entries] == [
             "create_case",
             "add_report_to_case",
-            "create_case_participant",
+            "add_case_participant_to_case",
             "add_case_status_to_case",
         ]
         assert [
             (e.semantic_type, e.log_object_id) for e in entries
         ] == creation_entry_sequence(self.dl, case)
+
+    @pytest.mark.spec("RF-08-005")
+    @pytest.mark.spec("CM-24-023")
+    @pytest.mark.spec("RF-08-006")
+    def test_a_creation_by_trigger_threads_on_its_create(self):
+        """The ``Create`` starts the thread and names nothing; each opening
+        record follows it and names it (RF-08-005, ADR-0204)."""
+        case = self._create(report=False)
+
+        genesis, *records = ledger_entries(self.dl, case.id_)
+        assert genesis.semantic_type == "create_case"
+        assert "inReplyTo" not in genesis.payload_snapshot
+        assert records
+        assert {
+            e.semantic_type: e.payload_snapshot.get("inReplyTo")
+            for e in records
+        } == {e.semantic_type: genesis.payload_snapshot["id"] for e in records}
 
     @pytest.mark.spec("CLP-07-013")
     def test_a_case_with_no_report_commits_no_report_entry(self):
@@ -625,7 +642,7 @@ class TestCreateCaseTriggerLedger:
             e.semantic_type for e in ledger_entries(self.dl, case.id_)
         ] == [
             "create_case",
-            "create_case_participant",
+            "add_case_participant_to_case",
             "add_case_status_to_case",
         ]
 
@@ -790,7 +807,7 @@ class TestCreateCaseTriggerLedger:
         [
             (0, "create_case"),
             (1, "add_report_to_case"),
-            (2, "create_case_participant"),
+            (2, "add_case_participant_to_case"),
             (3, "add_case_status_to_case"),
         ],
         ids=lambda v: v if isinstance(v, str) else None,
@@ -867,7 +884,7 @@ class TestCreateCaseTriggerLedger:
         assert [kind for kind, _ in events[1:]] == [
             "create_case",
             "add_report_to_case",
-            "create_case_participant",
+            "add_case_participant_to_case",
             "add_case_status_to_case",
         ]
 

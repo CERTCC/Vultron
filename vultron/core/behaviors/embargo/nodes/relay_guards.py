@@ -23,6 +23,13 @@ collection and the relay emit, and re-exports these names.
 
 from py_trees.common import Status
 
+from vultron.core.behaviors.act_key_ports import (
+    act_key_ports,
+    act_key_remappings,
+    act_value,
+    optional_act_value,
+)
+from vultron.core.behaviors.act_keys import CASE_ID, EMBARGO, EMBARGO_ID
 from vultron.core.behaviors.case.nodes.path_branch import OnPaths
 from vultron.core.behaviors.embargo.nodes.em_state import read_case_em_state
 from vultron.core.behaviors.embargo.nodes.proposal_repeat import (
@@ -33,9 +40,15 @@ from vultron.core.behaviors.helpers import (
     DataLayerConditionWithPorts,
 )
 from vultron.core.behaviors.idempotency import SilentIdempotencyGuardMixin
+from vultron.core.behaviors.node_logger import fail_with_reason
 from vultron.core.models.embargo_event import EmbargoEvent
+from vultron.core.services.carried_embargo import embargo_for_case
 from vultron.core.states.em import is_em_exited
-from vultron.errors import BtNodePreconditionError
+from vultron.errors import (
+    BtNodePreconditionError,
+    VultronNotFoundError,
+    VultronValidationError,
+)
 
 
 class EmbargoProposalNotYetRecordedNode(
@@ -182,6 +195,80 @@ class EmStateAdmitsProposalNode(DataLayerConditionWithPorts):
         return Status.SUCCESS
 
 
+class ProposedEmbargoIsTheCasesNode(DataLayerConditionWithPorts):
+    """Guard: the proposed embargo, carried and held, is the case's (EMB-18-004).
+
+    The Invite routes as its sender sent it (ADR-0224), so the inline
+    ``EmbargoEvent`` is the sender's copy, not a record the receiver holds
+    under its id.  This guard reads that record by id (HP-08-006): the inline
+    copy and the record held under its id must both be about the case or one
+    of its reports (:func:`~vultron.core.services.carried_embargo.embargo_for_case`),
+    so a proposal cannot carry, or reuse the id of, another case's embargo.
+    An inline copy whose id the store already holds must also hold the held
+    record's terms, its register state aside
+    (:meth:`~vultron.core.models.embargo_event.EmbargoEvent.with_register_state`,
+    EMB-18-015).  Writes nothing.
+
+    ``FAILURE`` on another case's embargo, or on other terms under a held id.
+    A bare id the store does not hold is left to the node that reads the
+    terms, which refuses it (EMB-18-003).
+    A case this store does not hold is the path stage's to refuse, so it is
+    ``SUCCESS`` here.  The case, the embargo id and the inline copy are read
+    from ``/case_id``, ``/embargo_id`` and ``/embargo`` (BTND-01-008).
+    """
+
+    INPUT_PORTS = {
+        **DataLayerConditionWithPorts.INPUT_PORTS,
+        **act_key_ports(CASE_ID, EMBARGO_ID, EMBARGO),
+    }
+
+    def __init__(self, name: str | None = None) -> None:
+        super().__init__(name=name or self.__class__.__name__)
+
+    @classmethod
+    def _domain_port_remappings(cls) -> dict[str, str]:
+        return act_key_remappings(CASE_ID, EMBARGO_ID, EMBARGO)
+
+    def update(self) -> Status:
+        if (f := self._require_datalayer()) is not None:
+            return f
+        assert self.datalayer is not None
+        case_id = act_value(self, CASE_ID, str)
+        case = self._resolve_case_replica(case_id)
+        if case is None:
+            return Status.SUCCESS
+        embargo = optional_act_value(self, EMBARGO, EmbargoEvent)
+        named: EmbargoEvent | str = (
+            embargo
+            if embargo is not None
+            else act_value(self, EMBARGO_ID, str)
+        )
+        try:
+            held = embargo_for_case(self.datalayer, case, named)
+        except VultronNotFoundError:
+            return Status.SUCCESS
+        except VultronValidationError as exc:
+            return fail_with_reason(
+                self,
+                f"the proposed embargo is not case '{case_id}'s: {exc}"
+                " (EMB-18-004)",
+            )
+        if (
+            embargo is not None
+            and held is not embargo
+            and held.with_register_state() != embargo.with_register_state()
+        ):
+            # One id names one embargo (ID-01-001): a revision gets its own id
+            # (EP-09-004), so other terms under a held id are not this one.
+            return fail_with_reason(
+                self,
+                f"the proposed embargo reuses the id '{embargo.id_}' of an"
+                f" embargo case '{case_id}' holds with other terms"
+                " (EMB-18-015)",
+            )
+        return Status.SUCCESS
+
+
 def invitee_not_yet_answered_guard(invitee_id: str, invite_id: str) -> OnPaths:
     """Precondition guard: off the manager path, the invitee has not answered yet.
 
@@ -242,6 +329,7 @@ __all__ = [
     "EmStateAdmitsProposalNode",
     "EmbargoInviteNotYetAnsweredNode",
     "EmbargoProposalNotYetRecordedNode",
+    "ProposedEmbargoIsTheCasesNode",
     "case_manager_admits_proposal_guard",
     "invitee_not_yet_answered_guard",
 ]

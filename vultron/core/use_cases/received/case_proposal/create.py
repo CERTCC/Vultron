@@ -45,6 +45,7 @@ from vultron.core.behaviors.sender_entitlement import (
     SenderRule,
     any_of,
 )
+from vultron.core.models.activity import VultronActivity
 from vultron.core.models.embargo_event import EmbargoEvent
 from vultron.core.models.events.case_proposal import (
     CreateCaseProposalReceivedEvent,
@@ -54,6 +55,7 @@ from vultron.core.models.use_case_result import (
     HandlerDisposition,
     HandlerResult,
 )
+from vultron.core.models.wire_keys import wire_key
 from vultron.core.ports.case_outbox import CaseOutboxPersistence
 from vultron.core.services.report_case_inputs import StatedReportFields
 from vultron.core.use_cases.received._sender_embargo_proposal import (
@@ -248,7 +250,7 @@ class CreateCaseProposalReceivedUseCase:
                 "object"
             )
             if isinstance(rendered, dict):
-                proposal_dict = rendered
+                proposal_dict = _proposal_as_received(rendered, request)
 
         inline_report = self._core_inline_report(activity_obj, proposal_id)
         # A proposal with no id is refused in-tree, so its terms are never
@@ -274,7 +276,6 @@ class CreateCaseProposalReceivedUseCase:
             stated_report_fields=_stated_report_fields(
                 request, inline_report, sender_terms
             ),
-            activity_id=request.activity_id,
         )
         verdict = run_received_tree(
             tree,
@@ -341,3 +342,29 @@ def _admission_arm_reader(proposal_id: str) -> OutcomeReader:
         return None
 
     return read
+
+
+def _proposal_as_received(
+    rendered: dict[str, Any], request: CreateCaseProposalReceivedEvent
+) -> dict[str, Any]:
+    """The proposal exactly as it was received, or *rendered* if it was not.
+
+    The proposal is another actor's object, and the reply that answers it
+    embeds it exactly as it sat in the signed ``Create`` that carried it,
+    the Reporter's ``Offer`` in its ``inReplyTo`` included with that
+    author's proof, never a re-dump of the parsed copy (SIG-01-004,
+    ADR-0222).  So the received body's ``object`` is handed on when it is
+    the proposal *rendered* renders.  A request carrying no received body,
+    or whose ``Create`` names its proposal by id, is left as rendered.
+    """
+    if request.received_evidence is None:
+        return rendered
+    received = request.received_body()
+    carried = received.get(wire_key("object_", VultronActivity))
+    if carried is None:
+        carried = received.get("object_")
+    if not isinstance(carried, dict) or carried.get("id") != rendered.get(
+        "id"
+    ):
+        return rendered
+    return carried

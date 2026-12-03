@@ -16,12 +16,12 @@ git fetch -q origin main || { echo "fetch failed — stop and report"; exit 1; }
 [ "$rc" -eq 0 ] && { eval "$gate" > "$logs-gate.log" 2>&1; rc=$?; tail -20 "$logs-gate.log"; }; echo "exit: $rc"; (exit $rc)
 ```
 
-Run **exactly once**; never re-run for counts, a longer tail, or `-q`. `-n auto`
-in the printed command is sized to the slot's cgroup, not `nproc`.
+Run **exactly once**; never re-run for counts, a longer tail, or `-q`. `-n auto` takes
+the cgroup limits ÷ `VULTRON_AGENTS_PER_CONTAINER` (default 1), not `nproc` (#6797).
 
 **No local gate runs the whole suite** (PAD-18-003, PAD-18-008, PAD-18-015).
-`targeted-tests` prints the files; CI runs both suites on every push and the
-required `CI gate` refuses the merge until that run passes
+`targeted-tests` prints the change's own tests (PAD-18-002); CI runs every
+directory, `test/metadata/` too, and the required `CI gate` waits for it
 ([run-tests](../.agents/skills/run-tests/SKILL.md) § "The Targeted Gate").
 
 **Read `exit:` before the tail — it is the verdict; the tail is only detail.**

@@ -83,7 +83,7 @@ _UNDISPATCHABLE: frozenset[str] = frozenset()
 _UNHANDLED = frozenset(
     {
         "undo_embargo_invite",
-        "create_participant",
+        "add_participant_to_case",
         "update_participant",
         "update_case",
         "create_embargo_event",
@@ -91,6 +91,9 @@ _UNHANDLED = frozenset(
         "update_embargo_consent",
         "add_vulnerability_item_to_case",
         "add_case_reference_to_case",
+        "update_vulnerability_item",
+        "add_product_to_participant",
+        "update_product",
     }
 )
 

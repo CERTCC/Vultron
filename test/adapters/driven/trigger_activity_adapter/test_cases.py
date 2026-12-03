@@ -290,7 +290,7 @@ class TestAddObjectToCaseSemantics:
             ),
         ],
     )
-    @pytest.mark.spec("TRIG-10-001")
+    @pytest.mark.spec("TRIG-10-001", "VAM-01-020")
     def test_refused_type_raises_and_persists_nothing(
         self, adapter, dl, make_object
     ):
@@ -593,6 +593,7 @@ class TestAnnounceVulnerabilityCase:
                 actor=_ACTOR,
                 context_id=case.id_,
                 to=[_PEER],
+                in_reply_to=None,
                 at=authored_at(),
             )
 
@@ -606,6 +607,7 @@ class TestAnnounceVulnerabilityCase:
             actor=_ACTOR,
             context_id=_CONTEXT_ID,
             to=[_PEER],
+            in_reply_to=None,
             at=authored_at(),
         )
 
@@ -619,6 +621,7 @@ class TestAnnounceVulnerabilityCase:
             actor=_ACTOR,
             context_id=_CONTEXT_ID,
             to=[_PEER],
+            in_reply_to=None,
             at=authored_at(),
         )
 
@@ -638,6 +641,7 @@ class TestAnnounceVulnerabilityCase:
             actor=_ACTOR,
             context_id=case.id_,
             to=[_PEER],
+            in_reply_to=None,
             at=authored_at(),
         )
 
@@ -749,6 +753,7 @@ class TestCaseOnTheWireCarriesItsParticipants:
                 actor=_ACTOR,
                 context_id=case.id_,
                 to=[_PEER],
+                in_reply_to=None,
                 at=authored_at(),
             )
 
@@ -843,6 +848,7 @@ class TestCaseOnTheWireCarriesItsParticipants:
             actor=_ACTOR,
             context_id=case_id,
             to=[_PEER],
+            in_reply_to=None,
             at=authored_at(),
         )
 
@@ -862,6 +868,7 @@ class TestCaseOnTheWireCarriesItsParticipants:
             actor=_ACTOR,
             context_id=case.id_,
             to=[_PEER],
+            in_reply_to=None,
             at=authored_at(),
         )
 
@@ -903,6 +910,7 @@ class TestCaseOnTheWireCarriesItsParticipants:
                 actor=_ACTOR,
                 context_id=case.id_,
                 to=[_PEER],
+                in_reply_to=None,
                 at=authored_at(),
             )
 
@@ -963,6 +971,7 @@ class TestAnnounceVulnerabilityCaseEmbedsEveryReport:
                 actor=_ACTOR,
                 context_id=_CONTEXT_ID,
                 to=[_PEER],
+                in_reply_to=None,
                 at=authored_at(),
             )
 
@@ -985,6 +994,7 @@ class TestAnnounceVulnerabilityCaseEmbedsEveryReport:
             actor=_ACTOR,
             context_id=_CONTEXT_ID,
             to=[_PEER],
+            in_reply_to=None,
             at=authored_at(),
         )
 
@@ -1020,6 +1030,7 @@ class TestAnnounceVulnerabilityCaseEmbedsEveryReport:
             actor=_ACTOR,
             context_id=_CONTEXT_ID,
             to=[_PEER],
+            in_reply_to=None,
             at=authored_at(),
         )
 
@@ -1052,7 +1063,9 @@ class TestRejectCaseProposal:
             object_=make(as_VulnerabilityReport, attributed_to=_PEER),
             target=_ACTOR,
         )
-        return proposal.model_dump(by_alias=True, serialize_as_any=True)
+        return proposal.model_dump(
+            mode="json", by_alias=True, serialize_as_any=True
+        )
 
     def test_returns_id_and_json(self, adapter):
         activity_id, activity_json = adapter.reject_case_proposal(

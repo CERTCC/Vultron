@@ -1305,22 +1305,23 @@ def test_post_inbox_does_not_persist_core_class_for_core_only_type(
 
     ISSUE-3565 regression, driven through the inbox route: ``CoreActor`` is
     registered only in ``CORE_TYPE_MAP``, and the inbox re-parse used to
-    reconstruct it as that core class before persisting it.  Ingress now only
-    stages the inline object for routing (#3763), so the staging is what is
-    watched.  A type the wire does not name is not staged at all, since a
-    staged generic object of a core-only type is read back as the core class
-    (VM-06-013).
+    reconstruct it as that core class before persisting it.  Ingress now
+    routes the parsed activity as received (ADR-0224), so the routed copy is
+    what is watched: its object stays the generic object the parse produced,
+    never the core class, and nothing is written under its id (VM-06-013).
     """
-    from vultron.adapters.inbox_staging import staging as staging_module
+    from vultron.adapters.inbox_holding import holding as holding_module
+    from vultron.core.models.actor import CoreActor
 
-    persisted: list[object] = []
-    real_object_to_record = staging_module.object_to_record
+    routed: list[object] = []
+    real_resolve = holding_module.resolve_received_references
 
-    def _spy(obj):
-        persisted.append(obj)
-        return real_object_to_record(obj)
+    def _spy(activity, dl):
+        result = real_resolve(activity, dl)
+        routed.append(result)
+        return result
 
-    monkeypatch.setattr(staging_module, "object_to_record", _spy)
+    monkeypatch.setattr(holding_module, "resolve_received_references", _spy)
 
     actor = created_actors[0]
     payload = {
@@ -1337,9 +1338,10 @@ def test_post_inbox_does_not_persist_core_class_for_core_only_type(
     )
 
     assert resp.status_code == status.HTTP_202_ACCEPTED
-    assert any(getattr(o, "type_", None) == "Add" for o in persisted), (
-        "the activity itself was staged, so the spy saw the staging"
+    adds = [o for o in routed if getattr(o, "type_", None) == "Add"]
+    assert adds, "the activity was routed, so the spy saw it"
+    assert all(
+        not isinstance(getattr(o, "object_", None), CoreActor) for o in adds
     )
-    assert not [
-        o for o in persisted if getattr(o, "type_", None) == "CoreActor"
-    ]
+    store = get_datalayer(actor.id_, db_url="sqlite:///:memory:")
+    assert store.read("urn:uuid:core-only-inline") is None

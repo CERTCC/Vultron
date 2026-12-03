@@ -965,6 +965,41 @@ def test_each_relayed_invite_is_committed_after_the_proposal(make_payload):
     assert {s["id"] for s in snapshots[1:]} == queued
 
 
+@pytest.mark.spec("RF-08-005")
+@pytest.mark.spec("CM-24-023")
+def test_each_consent_row_entry_names_its_immediate_cause(make_payload):
+    """The proposal (A) causes the rows it creates and the relayed Invites
+    (B), each naming A; each Invite causes its invitee's ``INVITED`` row (C),
+    which names that Invite, not A (RF-08-005, ADR-0204)."""
+    case_id = "https://example.org/cases/relay-rows-name-the-proposal"
+    dl, revision = _active_case_with_revision(
+        case_id,
+        store_actor=MANAGER,
+        participants=[PROPOSER, OTHER_A, OTHER_B],
+    )
+    proposal = _proposal(revision, case_id)
+
+    _deliver(dl, proposal, make_payload, MANAGER)
+
+    entries = _ledger_entries(dl, case_id)
+    created = [
+        e.payload_snapshot
+        for e in entries
+        if e.semantic_type == CREATE_EMBARGO_CONSENT_SEMANTIC_TYPE
+    ]
+    updated = [
+        e.payload_snapshot
+        for e in entries
+        if e.semantic_type == UPDATE_EMBARGO_CONSENT_SEMANTIC_TYPE
+    ]
+    relayed = {a.id_ for a in _relayed_invites(dl)}
+    assert created and updated and relayed
+    # Fan-out: A causes the created rows.
+    assert {row["inReplyTo"] for row in created} == {proposal.id_}
+    # Chain: each Invite B causes its INVITED row C.
+    assert {row["inReplyTo"] for row in updated} == relayed
+
+
 @pytest.mark.spec("EP-09-002")
 @pytest.mark.spec("MSM-07-002")
 @pytest.mark.spec("CM-18-003")

@@ -15,9 +15,9 @@
 """Ingress rehydration carries the received evidence, untouched (VM-08-007).
 
 ``FastAPIIngressAdapter.rehydrate`` returns a *different* object from the one
-the parser sealed: a by-ID re-read from a staging store, or an in-place hydration
-for ``Add(CaseLedgerEntry)``.  Neither is the received artifact, so the
-evidence must be carried onto it, and it must still be the body as it arrived —
+the parser sealed: the copy its references are resolved on (ADR-0224).  It is
+not the received artifact, so the evidence must be carried onto it, and it
+must still be the body as it arrived —
 bare references included — rather than the hydrated form (ISSUE-3584).
 """
 
@@ -44,8 +44,8 @@ from vultron.adapters.driving.fastapi.inbox_orchestration import (
 from vultron.adapters.driving.fastapi.inbox_queue_drain import (
     StoredActivityIngressAdapter,
 )
-from vultron.adapters.inbox_staging import (
-    InlineObjectStaging,
+from vultron.adapters.inbox_holding import (
+    InboxHolding,
 )
 from vultron.core.behaviors.bridge import BTBridge
 from vultron.core.behaviors.case.nodes.intake import (
@@ -172,12 +172,12 @@ def test_the_dispatched_event_carries_the_evidence_as_received(
 
 def _defer(dl: SqliteDataLayer, body: dict[str, Any]) -> None:
     """Deliver *body* and hold it, as the inbox does for an unknown case."""
-    staging = InlineObjectStaging(dl)
-    adapter = FastAPIIngressAdapter(dl=dl, staging=staging)
+    holding = InboxHolding(dl)
+    adapter = FastAPIIngressAdapter(dl=dl, holding=holding)
     artifact = adapter.parse(body)
     assert artifact is not None
     adapter.rehydrate(artifact)
-    assert staging.hold_for_replay(artifact.id_, received_at=now_utc())
+    assert holding.hold_for_replay(artifact.id_, received_at=now_utc())
 
 
 def _add_entry_body() -> dict[str, Any]:
@@ -258,14 +258,14 @@ def _assert_refused_through_the_inbox(
     included) is unchanged, and one WARNING names the activity id and sender.
     """
     before = _store_state(dl)
-    staging = InlineObjectStaging(dl)
+    holding = InboxHolding(dl)
     dispatch_adp = _RecordingDispatch()
-    queue = FastAPIQueuePort(dl=dl, actor_dl=dl, staging=staging)
+    queue = FastAPIQueuePort(dl=dl, actor_dl=dl, holding=holding)
 
     with caplog.at_level(logging.INFO):
         outcome = process_payload(
             copy.deepcopy(second),
-            FastAPIIngressAdapter(dl=dl, staging=staging),
+            FastAPIIngressAdapter(dl=dl, holding=holding),
             dispatch_adp,
             queue,
             arrived_at=SystemClock().now(),
@@ -477,14 +477,14 @@ def test_the_same_body_under_a_refused_id_is_routed_on_its_own(
     """
     first = _offer_of_stored_report(dl)
     _, sealed = _refuse_and_stub(dl, first)
-    staging = InlineObjectStaging(dl)
+    holding = InboxHolding(dl)
     dispatch_adp = _RecordingDispatch()
 
     outcome = process_payload(
         sealed,
-        FastAPIIngressAdapter(dl=dl, staging=staging),
+        FastAPIIngressAdapter(dl=dl, holding=holding),
         dispatch_adp,
-        FastAPIQueuePort(dl=dl, actor_dl=dl, staging=staging),
+        FastAPIQueuePort(dl=dl, actor_dl=dl, holding=holding),
         arrived_at=SystemClock().now(),
     )
 
@@ -496,11 +496,11 @@ def test_the_same_body_under_a_refused_id_is_routed_on_its_own(
 
 @pytest.mark.spec("IE-10-002")
 @pytest.mark.spec("SYNC-12-003")
-def test_a_repeat_of_an_archived_ledger_add_is_hydrated_in_place(
+def test_a_repeat_of_an_archived_ledger_add_reaches_the_stored_gate(
     dl: SqliteDataLayer,
 ):
-    """The same ``Add(CaseLedgerEntry)`` body still takes the in-place
-    path, so the SYNC-12-003 already-stored gate answers it (SYNC-13-004)."""
+    """The same ``Add(CaseLedgerEntry)`` body is routed as a redelivery, so
+    the SYNC-12-003 already-stored gate answers it (SYNC-13-004)."""
     body = _add_entry_body()
     archive_received(dl, parse_activity(copy.deepcopy(body)))
     adapter = FastAPIIngressAdapter(dl=dl)
@@ -647,11 +647,12 @@ def test_in_place_hydration_carries_the_evidence(
 @pytest.mark.spec("IE-10-001")
 @pytest.mark.spec("ARCH-15-001")
 @pytest.mark.parametrize("kind", ["awaiting_replay", "archived"])
-def test_a_resend_whose_held_copy_does_not_rebuild_is_a_wiring_fault(
+def test_a_resend_whose_held_copy_cannot_be_read_is_a_wiring_fault(
     dl: SqliteDataLayer, monkeypatch: pytest.MonkeyPatch, kind: str
 ):
-    """The held copy is the resend's own text, so if it does not rebuild,
-    neither would this body: ingress raises rather than route either."""
+    """The held record was read a moment before, so a held copy that cannot
+    be read then is a wiring fault: ingress raises rather than route either
+    body."""
     first = _offer_of_stored_report(dl)
     if kind == "awaiting_replay":
         _defer(dl, first)
@@ -660,20 +661,20 @@ def test_a_resend_whose_held_copy_does_not_rebuild_is_a_wiring_fault(
         assert held.replay_owed
         resend = sealed_body_of(held)
         monkeypatch.setattr(
-            InlineObjectStaging, "rehydrate_held", lambda *_args: None
+            InboxHolding, "rehydrate_held", lambda *_args: None
         )
     else:
         resend = sealed_body_of(
             archive_received(dl, parse_activity(copy.deepcopy(first)))
         )
         monkeypatch.setattr(
-            InlineObjectStaging, "rehydrate_archived", lambda *_args: None
+            InboxHolding, "rehydrate_archived", lambda *_args: None
         )
     adapter = FastAPIIngressAdapter(dl=dl)
     artifact = adapter.parse(json.loads(resend))
     assert artifact is not None
 
-    with pytest.raises(VultronWiringError, match="does not rebuild"):
+    with pytest.raises(VultronWiringError, match="could not be read"):
         adapter.rehydrate(artifact)
 
 
@@ -687,13 +688,13 @@ def test_a_resend_deferred_again_is_held_with_the_body_left_in_holding(
     replay carries the first delivery's evidence (CLP-10-074)."""
     first = _offer_of_stored_report(dl)
     record = intake_received(dl, parse_activity(copy.deepcopy(first)))
-    staging = InlineObjectStaging(dl)
-    adapter = FastAPIIngressAdapter(dl=dl, staging=staging)
+    holding = InboxHolding(dl)
+    adapter = FastAPIIngressAdapter(dl=dl, holding=holding)
     artifact = adapter.parse(json.loads(sealed_body_of(record)))
     assert artifact is not None
     adapter.rehydrate(artifact)
 
-    assert staging.hold_for_replay(first["id"], received_at=now_utc())
+    assert holding.hold_for_replay(first["id"], received_at=now_utc())
 
     held = dl.read(ReceivedActivityRecord.build_id(first["id"]))
     assert isinstance(held, ReceivedActivityRecord)
@@ -712,12 +713,12 @@ def test_an_archived_resend_deferred_again_is_not_held(dl: SqliteDataLayer):
     again: the archive stands, and the resend's seen-before door skips it."""
     first = _offer_of_stored_report(dl)
     record = archive_received(dl, parse_activity(copy.deepcopy(first)))
-    staging = InlineObjectStaging(dl)
-    adapter = FastAPIIngressAdapter(dl=dl, staging=staging)
+    holding = InboxHolding(dl)
+    adapter = FastAPIIngressAdapter(dl=dl, holding=holding)
     artifact = adapter.parse(json.loads(sealed_body_of(record)))
     assert artifact is not None
     adapter.rehydrate(artifact)
 
-    assert staging.hold_for_replay(first["id"], received_at=now_utc()) is False
+    assert holding.hold_for_replay(first["id"], received_at=now_utc()) is False
 
     assert dl.read(ReceivedActivityRecord.build_id(first["id"])) == record

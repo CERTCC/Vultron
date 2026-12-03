@@ -22,7 +22,7 @@ stakeholder_type: [project-contributor]
   4. Use-case entry points follow `UseCase.__init__(dl, request)` + `execute()`.
      Received use cases return `HandlerResult` (ADR-0095); trigger use cases return their verb's `TriggerResult` subtype (ADR-0110); both live in `vultron/core/models/use_case_result.py`.
      Routing is table-driven on both sides: `use_case_map()` in `vultron/semantic_registry/` for received activities, `TRIGGER_REGISTRY` in `vultron/trigger_registry/` for trigger verbs.
-  5. Every received-side tree is built by `create_receive_activity_tree()` in the order door guards (addressee check, seen-before door, [path stage], post-close boundary, [closed-sender door], [case resolution], [sender guard]) → intake → [ledger-position answer] → [clock decisions] → precondition guards → commit → `replica_effects` → `manager_effects` (ADR-0115, ADR-0135, ADR-0154, CLP-10-006, CLP-10-010). Nothing is written before the last door, and the seen-before door answers a resend from the message's one record, so nothing runs again.
+  5. Every received-side tree is built by `create_receive_activity_tree()` in the order door guards (addressee check, seen-before door, [path stage], post-close boundary, [closed-sender door], [case resolution], [sender guard]) → intake → [ledger-position answer] → [clock decisions] → precondition guards → commit → `replica_effects` → `manager_effects` (ADR-0115, ADR-0135, ADR-0154, CLP-10-006, CLP-10-010). Nothing is written before the last door except two emit-only answers at the CASE_MANAGER: the post-close reply, and the refusal notice the sender guard's own stage sends to a refused participant of the case, never to an outsider (CLP-05-010, CLP-10-085). The seen-before door answers a resend from the message's one record, so nothing runs again.
      The ledger-position answer is the CASE_MANAGER's answer to the sender's stamped `ledgerPosition` (SYNC-18-004, SYNC-18-005, SYNC-18-007): it records a held position, replays a lag and re-seeds a split, commits nothing and never decides the act.
      Clock decisions are the CASE_MANAGER's own decisions from its clock, such as an expiry; the factory runs them only at the CASE_MANAGER, and a refused commit there logs a warning and lets the tree continue (CLP-10-025).
      The embargo end-time check is a clock decision of every tree with a case and both door guards, and the first, CASE_MANAGER-gated step of every case-scoped trigger's tree (EMB-13-003, BT-15-003); no dispatcher runs it as a hook.
@@ -61,9 +61,9 @@ HTTP POST /actors/{actor_id}/inbox  (wire: AS2 JSON)
   -> HTTP 202 Accepted; work continues in a BackgroundTasks task
   -> inbox orchestration           `vultron/adapters/driving/fastapi/inbox_orchestration/pipeline.py`
      (BT work runs in a worker thread via asyncio.to_thread, IE-06-007)
-  -> rehydrate() via staging       `vultron/adapters/inbox_staging/staging.py`, `vultron/wire/as2/rehydration/`
-     (activity and inline objects staged in a throwaway store; ingress writes nothing, DL-06-006, IO-03-004;
-      a deferred activity is held whole on its own `ReceivedActivityRecord`, marked as owing a replay)
+  -> rehydrate() as received       `vultron/adapters/inbox_holding/holding.py`, `vultron/wire/as2/rehydration/`
+     (references resolved, inline objects kept as sent, ADR-0224; ingress writes nothing, DL-06-006, IO-03-004;
+      a deferred activity is held as its sealed body on its own `ReceivedActivityRecord`, marked as owing a replay)
   -> semantic extraction           `vultron/wire/as2/extractor/`
      (AS2 pattern -> MessageSemantics + VultronEvent)
   -> dispatcher                    `vultron/core/dispatcher.py` (port: `vultron/core/ports/dispatcher.py`)
@@ -105,7 +105,7 @@ The `OutboxMonitor` in `vultron/adapters/driving/fastapi/outbox_monitor.py` also
 | `vultron/core/predicates/` | Pure predicate functions (role checks, embargo eligibility, role-gated state invariants) — no I/O, no DataLayer | `behaviors/`, `services/`, `ports/` imports (cycle risk) | `notes/predicates-rule-layer.md` |
 | `vultron/core/ports/` | Protocol contracts: `DataLayer`, `ActivityDispatcher`, `TriggerDispatcher`, `WireRenderPort`, `TriggerActivityPort`, `SyncActivityPort`, the read-only `CaseReader`, emitter and persistence ports | `BaseModel` types in port signatures | `vultron/core/ports/AGENTS.md` |
 | `vultron/wire/as2/` | AS2 vocabulary (Pydantic), parser, unknown-key disposition, rehydration, semantic extractor, activity factories | Core logic beyond `core/models/` and `core/states/` imports; FastAPI | `vultron/wire/as2/AGENTS.md` |
-| `vultron/wire/csaf/` | The CSAF 2.1 Pydantic models generated from the pinned local copy of the schemas in `third_party/csaf/` | Core logic beyond `core/models/` and `core/states/` imports; the generator (`datamodel-code-generator`, a dev tool used only by `vultron/metadata/csaf/`) | `vultron/wire/csaf/__init__.py` |
+| `vultron/wire/csaf/` | The CSAF 2.1 document reader and projection; they import the generated models from `vultron/core/models/csaf/`, which core owns so a core record can adopt a CSAF type (ADR-0225) | Core logic beyond `core/models/` and `core/states/` imports; the generator (`datamodel-code-generator`, a dev tool used only by `vultron/metadata/csaf/`) | `vultron/wire/csaf/__init__.py` |
 | `vultron/semantic_registry/` | Ordered received-activity patterns and `use_case_map()` | Use-case logic | `vultron/semantic_registry/__init__.py` |
 | `vultron/trigger_registry/` | One `TriggerEntry` per trigger verb (request model, use case, result type, exposure, spec IDs) | Per-verb behavior | `vultron/trigger_registry/__init__.py` |
 | `vultron/adapters/driving/` | FastAPI routers, inbox orchestration, outbox handling and monitor, CLI; `shared_inbox.py` is a `NotImplementedError` stub | Business logic, persistence | `vultron/adapters/driving/fastapi/` |
@@ -144,8 +144,8 @@ The `OutboxMonitor` in `vultron/adapters/driving/fastapi/outbox_monitor.py` also
   `BTBridge` serializes executions with a module-level `RLock`, and `blackboard_scope.py` snapshots and restores execution-scoped keys, but any key outside those managed sets can leak between trees.
 - **Core modules over the CS-18 size cap**: several core files exceed the 500-line threshold of CS-18-001, the largest being `vultron/core/behaviors/case/receive_activity_tree.py` (see `CONCERNS.md`).
 - **Content signing built with seeded keys**: ADR-0164 (`accepted-provisional`) chooses object-level proofs inside each activity (FEP-8b32, `eddsa-jcs-2022`) from seeded keys, with strict verification and no switch.
-  The one signing module, `vultron/wire/as2/signing.py`, creates and verifies proofs: each outbox signs what it seals, and the inbox verifies each body before it parses it (`vultron/adapters/driving/fastapi/inbox_verification.py`), the snapshot author's proof on a relayed ledger entry included.
-  Each received record keeps, from intake's first save, the author, key id and fetched public key of every proof the inbox verified on it (SIG-03-004), and the docs example renderer signs each documentation example as its own `actor` (`signing.sign_docs_example`).
+  The one signing module, `vultron/wire/as2/signing.py`, creates and verifies proofs: each outbox signs what it seals, and the inbox verifies each body before it parses it (`vultron/adapters/driving/fastapi/inbox_verification.py`), and the proof of every act the body embeds by that act's own author's key, a relayed ledger entry's snapshot included (`vultron/wire/as2/embedded_acts.py`, ADR-0222).
+  Each received record keeps, from intake's first save, the author, key id and fetched public key of every proof the inbox verified on it (SIG-03-004), and the docs example renderer signs each documentation example, and each act it embeds, as that act's own `actor` (`signing.sign_docs_example`).
   Seeded keys make no security claim; production key handling is #1184.
 - **Demo layer mixed into `vultron/demo/`**: demo code imports from adapters, which is appropriate, but the boundary between "demo" and "production use case" is not always clear.
 

@@ -52,6 +52,7 @@ from types import MappingProxyType
 
 from vultron.core.behaviors.bridge.act_instant import ACT_INSTANT_KEY
 from vultron.core.behaviors.chosen_termination import ChosenTermination
+from vultron.core.behaviors.run_cause import RUN_CAUSE_KEY
 from vultron.core.models.actor import CoreActor
 from vultron.core.models.case_ledger_entry import CaseLedgerEntry
 from vultron.core.models.embargo_event import EmbargoEvent
@@ -385,6 +386,11 @@ RUN_KEYS: Mapping[str, RunKey] = MappingProxyType(
                 " (ARCH-20-001).",
             ),
             RunKey(
+                "case_projection_port",
+                object,
+                "The port that renders a cut case as a document (ADR-0219).",
+            ),
+            RunKey(
                 "sync_port",
                 object,
                 "The port that fans a ledger entry out (SYNC-02-003).",
@@ -393,6 +399,13 @@ RUN_KEYS: Mapping[str, RunKey] = MappingProxyType(
                 "is_leader",
                 object,
                 "The leadership guard of the run (SYNC-09-003).",
+            ),
+            RunKey(
+                RUN_CAUSE_KEY,
+                object,
+                "The act each actor's later nodes in the run follow, as the"
+                " node that committed it declared it; a later act names it"
+                " in ``inReplyTo`` (RF-08-005).",
             ),
             RunKey(
                 ACT_INSTANT_KEY,

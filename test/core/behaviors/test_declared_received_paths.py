@@ -75,7 +75,7 @@ from vultron.core.behaviors.report.received_report_trees.verdicts import (
     create_invalidate_report_received_tree,
 )
 from vultron.core.behaviors.sender_entitlement import NoSenderAdmittedNode
-from vultron.core.behaviors.sender_guard import is_composed_sender_guard
+from vultron.core.behaviors.sender_guard import composed_sender_guard_in
 from vultron.core.behaviors.status.add_participant_status_tree import (
     add_participant_status_tree,
 )
@@ -207,11 +207,30 @@ DECLARED_PATHS: dict[Site, frozenset[ReceivedPath]] = {
         "create_reject_actor_recommendation_received_tree",
         0,
     ): frozenset({CM}),
+    # An answer only the CASE_MANAGER sends, to the participant that asked:
+    # the recommender (CM-16-006/007) or a content offerer (CM-34-004).  The
+    # CASE_MANAGER ledgered it when it sent it and never receives it.
     (
-        f"{_C}/suggest_actor_tree/answer.py",
-        "create_recommendation_answer_received_tree",
+        f"{_C}/case_manager_answer_tree.py",
+        "create_case_manager_answer_received_tree",
         0,
     ): frozenset({PR}),
+    # Offer(Add(<item or reference>)): the offerer addresses the CASE_MANAGER
+    # alone (PCR-08-001), which records and decides it; a replica learns of
+    # it and of any change from the ledger (CM-34-001, CM-34-003).
+    (
+        f"{_C}/content_offer_tree.py",
+        "create_case_content_offer_received_tree",
+        0,
+    ): frozenset({CM}),
+    # Add(ProductStatus)[target=CaseParticipant]: the author addresses the
+    # CASE_MANAGER alone (CM-37-007), which admits it whole or refuses it
+    # whole; a replica takes the status from the ledger (PCR-03-001).
+    (
+        f"{_C}/add_product_status_tree.py",
+        "create_add_product_status_received_tree",
+        0,
+    ): frozenset({CM}),
     # Offer(Actor)[target=VulnerabilityCase]: the recommending participant
     # addresses it to the case's CASE_MANAGER alone (PCR-08-001), which
     # admits, commits and forwards an Offer(CaseParticipant) to the Case
@@ -227,12 +246,7 @@ DECLARED_PATHS: dict[Site, frozenset[ReceivedPath]] = {
         f"{_C}/ownership_transfer_tree/proposal.py",
         "create_propose_ownership_transfer_tree",
         0,
-    ): frozenset({CM}),
-    (
-        f"{_C}/ownership_transfer_tree/proposal.py",
-        "create_offer_ownership_transfer_tree",
-        0,
-    ): frozenset({PR}),
+    ): frozenset({CM, PR}),
     # Each reply goes to the CASE_MANAGER alone (TRIG-11-002/005, CM-21-015);
     # a replica takes the change from the ledger (#6394).
     (
@@ -800,7 +814,11 @@ def test_a_report_verdict_judges_the_outside_case_side_with_no_case() -> None:
     )
     assert isinstance(tree, ReceivedActivityTree)
     stage = next(n for n in tree.iterate() if isinstance(n, ReceivedPathNode))
-    guard = next(n for n in tree.door_guards if is_composed_sender_guard(n))
+    guard = next(
+        g
+        for n in tree.door_guards
+        if (g := composed_sender_guard_in(n)) is not None
+    )
 
     assert stage.declared == frozenset({CM, NC})
     outside_case = next(n for n in guard.children if n.name == "OutsideCase")

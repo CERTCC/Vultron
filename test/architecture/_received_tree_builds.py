@@ -66,6 +66,10 @@ from vultron.core.behaviors.sender_entitlement import (
 )
 from vultron.core.behaviors.sync.nodes.chain import _to_persistable_entry
 from vultron.core.models.case import VulnerabilityCase
+from vultron.core.models.case_content_offer import (
+    VULNERABILITY_ITEM_OFFER,
+    CaseContentOfferKind,
+)
 from vultron.core.models.case_ledger import HashChainLedgerRecord
 from vultron.core.models.case_ledger_entry import CaseLedgerEntry
 from vultron.core.models.embargo_event import EmbargoEvent
@@ -120,6 +124,8 @@ def _domain_values() -> dict[type, Any]:
         datetime: FAR_FUTURE,  # far-future; any valid datetime serves as a sample "now"
         RM: RM.ACCEPTED,
         CVDRole: CVDRole.VENDOR,
+        # What a content offer offers; every kind builds the same nodes.
+        CaseContentOfferKind: VULNERABILITY_ITEM_OFFER,
         # The declared rule a migrated tree composes its sender guard from
         # (HP-01-025); a guard is a condition, so any composable rule will do.
         # CASE_MANAGER composes for a case known at build time and for one a

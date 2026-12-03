@@ -38,28 +38,34 @@ from vultron.core.behaviors.embargo.nodes import (
     IsRejectEmbargoProposalEventNode,
 )
 from vultron.core.behaviors.sync.nodes import (
+    ApplyAddCaseParticipantToCaseFromLedgerNode,
     ApplyCaseParticipantRoleGrantFromLedgerNode,
     ApplyCaseParticipantUpdateFromLedgerNode,
     ApplyCaseReferenceFromLedgerNode,
     ApplyCaseStatusFromLedgerNode,
-    ApplyCreateCaseParticipantFromLedgerNode,
     ApplyInviteAcceptFromLedgerNode,
     ApplyInviteRejectFromLedgerNode,
     ApplyNoteFromLedgerNode,
     ApplyOfferReportFromLedgerNode,
     ApplyOwnershipTransferFromLedgerNode,
     ApplyParticipantStatusFromLedgerNode,
+    ApplyProductFromLedgerNode,
+    ApplyProductStatusFromLedgerNode,
+    ApplyProductUpdateFromLedgerNode,
     ApplyReinstateCaseParticipantFromLedgerNode,
     ApplyRemoveCaseParticipantFromLedgerNode,
     ApplyRemoveNoteFromLedgerNode,
     ApplyVulnerabilityItemFromLedgerNode,
+    ApplyVulnerabilityItemUpdateFromLedgerNode,
     IsAcceptCaseParticipantRoleEventNode,
     IsAcceptEmbargoInviteEventNode,
+    IsAddCaseParticipantToCaseEventNode,
     IsAddCaseReferenceEventNode,
     IsAddCaseStatusEventNode,
     IsAddNoteEventNode,
+    IsAddProductEventNode,
+    IsAddProductStatusEventNode,
     IsAddVulnerabilityItemEventNode,
-    IsCreateCaseParticipantEventNode,
     IsCreateEmbargoEventNode,
     IsEmbargoAbandonmentEventNode,
     IsEmbargoInviteRelayEventNode,
@@ -76,6 +82,8 @@ from vultron.core.behaviors.sync.nodes import (
     IsSubmitReportEventNode,
     IsUndoEmbargoInviteEventNode,
     IsUpdateCaseParticipantEventNode,
+    IsUpdateProductEventNode,
+    IsUpdateVulnerabilityItemEventNode,
     IsWithdrawFromEmbargoEventNode,
 )
 from vultron.core.behaviors.sync.nodes.embargo_copy_effect import (
@@ -276,6 +284,32 @@ def create_log_entry_event_effects() -> py_trees.composites.Sequence:
                 IsAddCaseReferenceEventNode,
                 ApplyCaseReferenceFromLedgerNode,
             ),
+            # An admitted item update, the revised item in full (CM-34-005).
+            _event_effect_slot(
+                "UpdateVulnerabilityItem",
+                IsUpdateVulnerabilityItemEventNode,
+                ApplyVulnerabilityItemUpdateFromLedgerNode,
+            ),
+            # An admitted product, on its vendor's record, and an admitted
+            # product update, each the product in full (CM-36-001,
+            # CM-36-007).
+            _event_effect_slot(
+                "AddProduct",
+                IsAddProductEventNode,
+                ApplyProductFromLedgerNode,
+            ),
+            _event_effect_slot(
+                "UpdateProduct",
+                IsUpdateProductEventNode,
+                ApplyProductUpdateFromLedgerNode,
+            ),
+            # An admitted product status, the author's own Add, on its
+            # vendor's record beside every other author's (CM-37-002).
+            _event_effect_slot(
+                "AddProductStatus",
+                IsAddProductStatusEventNode,
+                ApplyProductStatusFromLedgerNode,
+            ),
             # Unreachable from this implementation's CASE_MANAGER, which
             # commits no remove_note_from_case entry: removing ledgered
             # content has no defined meaning yet (CM-30-003, #6430).  Kept so
@@ -285,13 +319,13 @@ def create_log_entry_event_effects() -> py_trees.composites.Sequence:
                 IsRemoveNoteEventNode,
                 ApplyRemoveNoteFromLedgerNode,
             ),
-            # The ledger holds the wire messages exchanged (ADR-0114): creating
+            # The ledger holds the wire messages exchanged (ADR-0114): adding
             # the record is the CASE_MANAGER's own act and has its own entry; the
             # invitee's Accept and Reject are the entries for their own effects.
             _event_effect_slot(
-                "CreateCaseParticipant",
-                IsCreateCaseParticipantEventNode,
-                ApplyCreateCaseParticipantFromLedgerNode,
+                "AddCaseParticipantToCase",
+                IsAddCaseParticipantToCaseEventNode,
+                ApplyAddCaseParticipantToCaseFromLedgerNode,
             ),
             _event_effect_slot(
                 "InviteAccept",

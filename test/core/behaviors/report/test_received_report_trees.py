@@ -827,7 +827,9 @@ def test_report_verdict_tree_runs_case_clock_decisions_after_sender_guard():
         "ReceivedPathNode",
         "CaseOpenToExternalWrites",
         "RequireCaseForReport",
-        "SenderRuleGuard",
+        # The composed SenderRuleGuard, in the stage that answers a refused
+        # participant (CLP-10-085).
+        "SenderGuardStage",
         "IntakeReceivedActivityNode",
         "LedgerPositionIfCaseManager",
         "SenderSequenceIfCaseManager",

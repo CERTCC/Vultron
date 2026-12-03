@@ -61,8 +61,10 @@ it and places it last among the door guards, before intake and the caller's
 ``precondition_guards``; a
 tree whose case is resolved at run time names the read-only steps that
 resolve it (``case_resolution``), which run just before the guard.
-A failed sender guard ends the tree with ``REFUSED`` and nothing is written
-or sent (HP-01-006, HP-01-008, ADR-0115).  A tree cannot pass a guard of its
+A failed sender guard ends the tree with ``REFUSED`` and nothing is written;
+the guard's own stage sends the refusal notice to a participant of the case
+that has not left it, and nothing to any other sender (HP-01-006, HP-01-008,
+ADR-0115, CLP-05-006, CLP-05-010).  A tree cannot pass a guard of its
 own: the factory is the only place a sender guard is composed (HP-01-007,
 #4437).
 
@@ -127,6 +129,9 @@ from vultron.core.behaviors.case.nodes.received_path import (
 from vultron.core.behaviors.case.nodes.refusal_notice import (
     RefusalNoticeExemption,
     refusal_effects_with_notice,
+)
+from vultron.core.behaviors.case.nodes.standing_refusal_notice import (
+    standing_refusal_notice,
 )
 from vultron.core.behaviors.case.receive_stages.decisions import (
     case_and_tree_decisions,
@@ -269,8 +274,8 @@ def create_receive_activity_tree(
     Every other stage is built as usual.
 
     ``held_case`` names the act of a tree whose message names its case and
-    carries none of it — ``Join``, ``Ignore``, ``Leave`` and the owner's
-    ``Offer(Offer(VulnerabilityCase))`` (AKM-03-004, ADR-0165).  The path
+    carries none of it — ``Join``, ``Ignore``, ``Leave`` and an
+    ownership-transfer ``Offer(VulnerabilityCase)`` (AKM-03-004, ADR-0165).  The path
     stage refuses such an act at a receiver that holds no replica of the case
     with a reason naming the activity and the case (AKM-03-006), so no use
     case reads its store to ask first.  It needs ``paths`` without the
@@ -435,7 +440,11 @@ def create_receive_activity_tree(
     instead, whose nodes read the case from the entry the activity carries.
     It is the per-use-case sender-entitlement check declared via
     ``sender_entitlement`` on the use-case class (ADR-0115, HP-01-006): a
-    failed guard ends the tree with ``REFUSED`` and nothing is written or sent.
+    failed guard ends the tree with ``REFUSED`` and nothing is written.  The
+    factory wraps the guard in a refusal stage ahead of intake whose one
+    effect, the sender refusal notice, answers a participant of the case that
+    has not left it and no other sender, only at the CASE_MANAGER
+    (CLP-10-085).
     With ``sender_rule`` the factory composes the guard from the declared
     rule and ``sender_context``, for the receiver's addressee side
     (:func:`~vultron.core.behaviors.sender_guard.compose_sender_guard`,
@@ -475,8 +484,8 @@ def create_receive_activity_tree(
     point, sent alongside the notice.  Refusal effects run only when a
     precondition guard refuses, never on an
     accepted delivery, so no effect precedes the commit (CLP-10-006).  They
-    do not run when the sender guard refuses: a sender not entitled to send
-    the message is owed no answer about its content (HP-01-006), nor when a
+    do not run when the sender guard refuses, which its own stage answers
+    (CLP-10-042, CLP-10-085), nor when a
     guard's failure is an idempotent repeat the handler reports ``SKIPPED``
     (``ReportsIdempotentRepeat``).  The factory
     gates them on the CASE_MANAGER of ``case_id`` (when it is ``None`` the
@@ -707,7 +716,25 @@ def create_receive_activity_tree(
         )
     )
     if guard is not None:
-        children.append(guard)
+        # The guard answers its own refusal ahead of intake, as the post-close
+        # stage does (ADR-0154): a participant of the case that has not left
+        # it is told why, any other sender nothing (CLP-05-006, CLP-05-010,
+        # CLP-10-085).  On a declared tree the answer reads the path stage's,
+        # so the doors ask the role question once (HP-01-036).
+        children.append(
+            refusal_stage(
+                name,
+                [guard],
+                [with_case_id(standing_refusal_notice(), stage_case_id)],
+                stage_case_id,
+                intake_ran=False,
+                stage_name="SenderGuardStage",
+                guards_name="SenderGuard",
+                gate_suffix="SenderRefusalIfCaseManager",
+                argument="the sender refusal notice",
+                path_stage=path_stage,
+            )
+        )
     # The lookup publishes the tree's input; it is no door (ADR-0154).
     door_guards = [child for child in children if child not in lookup]
     # Intake records the message only once every door has admitted it, so a

@@ -37,7 +37,7 @@ from vultron.core.models.events.actor import (
     AcceptCaseOwnershipTransferReceivedEvent,
     AcceptInviteActorToCaseReceivedEvent,
     InviteActorToCaseReceivedEvent,
-    ProposeCaseOwnershipTransferReceivedEvent,
+    OfferCaseOwnershipTransferReceivedEvent,
     RejectCaseOwnershipTransferReceivedEvent,
     RejectInviteActorToCaseReceivedEvent,
     UndoCaseOwnershipTransferReceivedEvent,
@@ -53,6 +53,7 @@ from vultron.core.models.events.case import (
     EngageCaseReceivedEvent,
 )
 from vultron.core.models.events.case_participant import (
+    AddCaseParticipantToCaseReceivedEvent,
     AnnounceAdmittedActReceivedEvent,
     ReinstateParticipantInCaseReceivedEvent,
     RemoveParticipantFromCaseReceivedEvent,
@@ -286,26 +287,24 @@ _CASES = [
     (
         UndoCaseOwnershipTransferReceivedEvent,
         MessageSemantics.UNDO_CASE_OWNERSHIP_TRANSFER,
-        {"object_": _activity, "inner_context": _case},
+        {"object_": _activity, "inner_object": _case},
         [
             ("proposal_id", "object_id"),
             ("proposal", "object_"),
-            ("case_id", "inner_context_id"),
+            ("case_id", "inner_object_id"),
         ],
     ),
     (
-        ProposeCaseOwnershipTransferReceivedEvent,
-        MessageSemantics.PROPOSE_CASE_OWNERSHIP_TRANSFER,
+        OfferCaseOwnershipTransferReceivedEvent,
+        MessageSemantics.OFFER_CASE_OWNERSHIP_TRANSFER,
         {
             "activity": _activity,
-            "context": _case,
-            "inner_object": _case,
-            "inner_target": _obj,
+            "object_": _case,
+            "target": _obj,
         },
         [
-            ("case_id", "context_id"),
-            ("proposed_case_id", "inner_object_id"),
-            ("transferee_id", "inner_target_id"),
+            ("case_id", "object_id"),
+            ("transferee_id", "target_id"),
         ],
     ),
     (
@@ -335,6 +334,16 @@ _CASES = [
         ],
     ),
     # ── case_participant.py ───────────────────────────────────────────────────
+    # The record joins the list of the case its target names (CM-11-025).
+    (
+        AddCaseParticipantToCaseReceivedEvent,
+        MessageSemantics.ADD_CASE_PARTICIPANT_TO_CASE,
+        {"object_": _participant, "target": _case, "context": _obj},
+        [
+            ("participant_id", "object_id"),
+            ("case_id", "target_id"),
+        ],
+    ),
     (
         ReinstateParticipantInCaseReceivedEvent,
         MessageSemantics.REINSTATE_PARTICIPANT_IN_CASE,

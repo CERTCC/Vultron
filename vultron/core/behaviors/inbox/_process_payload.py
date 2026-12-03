@@ -275,7 +275,7 @@ def process_payload(
             over-retained rather than lost.
         arrived_at: The message's arrival stamp, read once from the act
             clock when it arrived (``stamp_arrival``), or carried by the held
-            record a replay is rebuilt from.  The act's instant.
+            record whose body a replay re-parses.  The act's instant.
 
     Returns:
         :class:`InboxOutcome` whose ``status`` is an

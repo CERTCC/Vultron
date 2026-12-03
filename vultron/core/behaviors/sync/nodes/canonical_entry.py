@@ -57,7 +57,7 @@ _PAYLOAD_SNAPSHOT = wire_key("payload_snapshot", CaseLedgerEntry)
 # ledger ``payloadSnapshot``.  Audited against the CaseActor-authoritative
 # initialization path in ADR-0041 (Issue #1777): the init signatures
 # (``Create(VulnerabilityCase)``, ``Create(EmbargoEvent)``,
-# ``Add(VulnerabilityReport)``, ``Create(CaseParticipant)``,
+# ``Add(VulnerabilityReport)``, ``Add(CaseParticipant)``,
 # ``Add(ParticipantStatus)``, ``Add(CaseStatus)``) are all still required —
 # ``case_proposal_received_tree`` now commits them natively where the deleted
 # ``WritePrologueLedgerEntriesNode`` used to back-fill them (CM-22-003).  No
@@ -65,11 +65,10 @@ _PAYLOAD_SNAPSHOT = wire_key("payload_snapshot", CaseLedgerEntry)
 _CANONICAL_PAYLOAD_SIGNATURES: tuple[tuple[str, str], ...] = (
     ("Create", "VulnerabilityCase"),
     ("Offer", "VulnerabilityReport"),
-    # The CASE_MANAGER's ownership-transfer Offer (CM-21-005, ADR-0148).
+    # An ownership-transfer Offer: the Case Owner's own, committed as
+    # received, and the one the CASE_MANAGER makes from it (CM-21-028,
+    # ADR-0199).
     ("Offer", "VulnerabilityCase"),
-    # The Case Owner's ownership-transfer proposal, Offer(Offer(VulnerabilityCase)),
-    # committed as received (ADR-0148).  Owner-authored.
-    ("Offer", "Offer"),
     ("Accept", "Offer"),  # validate_report (RV) — object_ is the Offer
     ("TentativeReject", "Offer"),  # invalidate_report (RI)
     # A Reject of an Offer: the ownership transferee's decline (CLP-02-016),
@@ -77,8 +76,8 @@ _CANONICAL_PAYLOAD_SIGNATURES: tuple[tuple[str, str], ...] = (
     # Reject(Offer(VulnerabilityReport)) on a case is admitted now (CM-23-019).
     ("Reject", "Offer"),
     # No ``("Read", "Offer")``: RK is never ledgered (RMB-08-007, CLP-02-013).
-    # The Case Owner's withdrawal of its ownership-transfer proposal
-    # (CM-21-015, ADR-0148).  Owner-authored: an Offer that passes its
+    # The Case Owner's withdrawal of its ownership-transfer Offer
+    # (CM-21-015, ADR-0199).  Owner-authored: an Offer that passes its
     # end_time is closed by that time alone, with no entry (CM-21-043,
     # ADR-0152).
     ("Undo", "Offer"),
@@ -95,7 +94,25 @@ _CANONICAL_PAYLOAD_SIGNATURES: tuple[tuple[str, str], ...] = (
     # it brought into the case, each one Add carrying it in full (CLP-07-021).
     ("Add", "VulnerabilityItem"),
     ("Add", "CaseReference"),
+    # CASE_MANAGER-authored record of an item update it admitted, carrying
+    # the revised item in full (update_vulnerability_item, CM-34-005).
+    ("Update", "VulnerabilityItem"),
+    # CASE_MANAGER-authored records of a product it admitted onto a vendor's
+    # participant record, and of a product update it admitted, each carrying
+    # the product in full (CM-36-001, CM-36-007).
+    ("Add", "Product"),
+    ("Update", "Product"),
+    # A participant's offer of the act itself: Offer(Add(VulnerabilityItem)),
+    # Offer(Add(CaseReference)) or Offer(Update(VulnerabilityItem)),
+    # committed as received (CM-34-001 to CM-34-003).  Participant-authored.
+    # The CASE_MANAGER's Accept or Reject of it is ("Accept", "Offer") or
+    # ("Reject", "Offer").
+    ("Offer", "Add"),
+    ("Offer", "Update"),
     ("Add", "ParticipantStatus"),
+    # An author's product status of a vendor's product, committed as
+    # received (add_product_status_to_participant, CM-37-003).
+    ("Add", "ProductStatus"),
     # The Case Owner's decision on a proposed embargo: an Update setting its
     # status to ACTIVE or REJECTED (ADR-0199).  Owner-authored.
     ("Update", "EmbargoEvent"),
@@ -132,10 +149,10 @@ _CANONICAL_PAYLOAD_SIGNATURES: tuple[tuple[str, str], ...] = (
     # sibling ``Offer(CaseParticipant)`` recommendation it moves no replica
     # state — the offer is a proposal, not the grant (CLP-07-005, #3764).
     ("Offer", "CaseParticipantRole"),
+    # CASE_MANAGER-authored record of each participant record it adds to the
+    # case, such as the inert record for a stub Invite's invitee
+    # (add_case_participant_to_case, VAM-06-004, ADR-0114).
     ("Add", "CaseParticipant"),
-    # CASE_MANAGER-authored record of the inert participant record it creates
-    # for a stub Invite's invitee (ADR-0114).
-    ("Create", "CaseParticipant"),
     # The Case Owner's removal and reinstatement, each its own act naming the
     # actor, committed as received (CM-31-005, CM-31-044, ADR-0199).
     # Owner-authored.

@@ -224,7 +224,7 @@ class TriggerEmbargoPort(Protocol):
         attributed_to: str | None = None,
         *,
         at: datetime,
-        in_reply_to: str | None = None,
+        in_reply_to: str | None,
     ) -> tuple[str, str]:
         """Create and persist an ``Announce(EmbargoEvent)`` activity.
 
@@ -246,7 +246,7 @@ class TriggerEmbargoPort(Protocol):
         to: list[str] | None = None,
         attributed_to: str | None = None,
         at: datetime,
-        in_reply_to: str | None = None,
+        in_reply_to: str | None,
     ) -> tuple[str, str]:
         """Create and persist a ``Remove(EmbargoEvent)`` ET activity.
 

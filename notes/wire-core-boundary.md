@@ -102,7 +102,7 @@ for this reason; `test_core_guard_inside_wire_union_fails_the_branch` holds it.
 Widen a union consistently across every slot that can carry the value. Widening
 some slots (`actor`, `object`) but not others (`target`, `origin`, `instrument`)
 lets a promoted class escape its declared union, and suppressing the resulting
-type errors with `# type: ignore` hides a protocol break from mypy and pyright.
+type errors with `# type: ignore` hides a protocol break from pyright.
 Core classes in wire slots MUST be exactly AS2-representable (ARCH-23-006,
 `test/architecture/test_wire_no_core_object_annotations.py`).
 
@@ -164,7 +164,7 @@ reset the field, losing state without an error (#2232).
   `rm_state` and `em_state` spellings are retired (SDO-03-003) and raise.
 
 A wire-shaped row persisted anyway is projected to core on read
-(`hydration.project_wire_row_to_core`). Deliberate snapshot reconstruction in core
+(`hydration.project_wire_row_to_core`). Deliberate snapshot projection in core
 goes through `project_wire_snapshot_to_core`, the one seam ARCH-20-008 names.
 
 Two invariants keep `forbid` self-consistent, both validators on `CoreObject`:

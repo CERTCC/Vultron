@@ -130,8 +130,8 @@ class AssignCveIdCallOutBundle(CallOutBundle):
     Store-held answer (BT-18-039): **cannot**.  The case file has no field
     for an assigned identifier, and a ``VulnerabilityItem`` in the actor's
     store names no case, so no read-first guard precedes this Retriever.  The
-    ``ids`` a ``ReportClaimsRecord`` lists are what a sender's attached
-    document claims, not an assignment, so they do not answer it either.
+    ``ids`` a report's attached document states are what its sender claims,
+    not an assignment, so they do not answer it either.
     """
 
     # -- InScope Evaluator ---------------------------------------------------

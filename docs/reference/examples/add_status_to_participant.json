@@ -22,10 +22,10 @@
     "attributedTo": "https://vultron.example/organizations/vendor",
     "rmState": "RECEIVED",
     "vfState": "Vf",
-    "caseEngagement": true,
     "cvdRole": [
       "OBSERVER"
     ],
+    "trackingIds": [],
     "caseStatus": {
       "id": "https://vultron.example/cases/1/status/1",
       "type": "CaseStatus",
@@ -47,6 +47,6 @@
     "verificationMethod": "https://vultron.example/organizations/vendorco#main-key",
     "proofPurpose": "assertionMethod",
     "created": "2026-06-01T19:12:00.000000+00:00",
-    "proofValue": "z27fcnGSDDfnQzNqJuFRLpMbWrJoecYfZZ4UHpbiEiBviFtNYqiuEo3edANL6gKZcMGA66H6tJrooC3Eem5qpMQjr"
+    "proofValue": "zmAomWf5e5HoYERaWxFGdjDB43QiHTDx2JQBowhaTLwNo5NzMUuoJCnTHeLcfHNcwKof6tCKB2wD9KGxv6tEVemH"
   }
 }

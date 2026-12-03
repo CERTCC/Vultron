@@ -64,7 +64,7 @@ from test.architecture._ledger_commit_inventory import (
 )
 from vultron.core.models.events.base import MessageSemantics as MS
 from vultron.core.models.participant_semantic_types import (
-    CREATE_CASE_PARTICIPANT_SEMANTIC_TYPE,
+    ADD_CASE_PARTICIPANT_TO_CASE_SEMANTIC_TYPE,
     UPDATE_CASE_OWNER_SEMANTIC_TYPE,
     UPDATE_CASE_PARTICIPANT_SEMANTIC_TYPE,
 )
@@ -78,7 +78,7 @@ REPLAYED: dict[str, dict[str, Any]] = {
     semantic_type: {"actor": MANAGER, "object": _EMBARGO}
     for semantic_type in (
         "accept_case_participant_role",
-        CREATE_CASE_PARTICIPANT_SEMANTIC_TYPE,
+        ADD_CASE_PARTICIPANT_TO_CASE_SEMANTIC_TYPE,
         UPDATE_CASE_OWNER_SEMANTIC_TYPE,
         UPDATE_CASE_PARTICIPANT_SEMANTIC_TYPE,
         MS.ACCEPT_INVITE_ACTOR_TO_CASE.value,
@@ -90,6 +90,12 @@ REPLAYED: dict[str, dict[str, Any]] = {
         MS.ADD_NOTE_TO_CASE.value,
         MS.ADD_PARTICIPANT_STATUS_TO_PARTICIPANT.value,
         MS.ADD_REPORT_TO_CASE.value,
+        MS.ADD_VULNERABILITY_ITEM_TO_CASE.value,
+        MS.ADD_CASE_REFERENCE_TO_CASE.value,
+        MS.UPDATE_VULNERABILITY_ITEM.value,
+        MS.ADD_PRODUCT_TO_PARTICIPANT.value,
+        MS.UPDATE_PRODUCT.value,
+        MS.ADD_PRODUCT_STATUS_TO_PARTICIPANT.value,
         MS.REJECT_EMBARGO_PROPOSAL_ON_CASE.value,
         MS.REJECT_INVITE_TO_EMBARGO_ON_CASE.value,
         MS.REMOVE_EMBARGO_EVENT_FROM_CASE.value,
@@ -120,9 +126,17 @@ _RECOMMENDATION = (
     " lead to arrives with accept_invite_actor_to_case"
 )
 
+_CONTENT_OFFER = (
+    "a participant's offer of case content and the CASE_MANAGER's answer to"
+    " it (CM-34-004): no case state moves, and an admitted offer's change"
+    " arrives as its own add_vulnerability_item_to_case,"
+    " add_case_reference_to_case, update_vulnerability_item,"
+    " add_product_to_participant or update_product entry (CM-34-005)"
+)
+
 _STUB_REPLY = (
     "the stub Invite is a message to the invitee; the record it leads to has"
-    " its own entry (create_case_participant), and the invitee's Accept and"
+    " its own entry (add_case_participant_to_case), and the invitee's Accept and"
     " Reject are the entries for their own effects (ADR-0114)"
 )
 
@@ -176,17 +190,28 @@ NO_REPLICA_EFFECT: dict[str, str] = {
     MS.REJECT_OFFER_CASE_PARTICIPANT.value: _RECOMMENDATION,
     "accept_actor_recommendation": _RECOMMENDATION,
     "reject_actor_recommendation": _RECOMMENDATION,
-    MS.PROPOSE_CASE_OWNERSHIP_TRANSFER.value: (
-        "records the Case Owner's proposal; the Offer the CASE_MANAGER makes"
-        " from it follows as its own offer_case_ownership_transfer entry, and"
-        " no owner or role moves until that Offer is accepted (ADR-0148,"
-        " CM-21-005)"
-    ),
+    MS.OFFER_VULNERABILITY_ITEM_TO_CASE.value: _CONTENT_OFFER,
+    MS.ACCEPT_VULNERABILITY_ITEM_OFFER.value: _CONTENT_OFFER,
+    MS.REJECT_VULNERABILITY_ITEM_OFFER.value: _CONTENT_OFFER,
+    MS.OFFER_CASE_REFERENCE_TO_CASE.value: _CONTENT_OFFER,
+    MS.ACCEPT_CASE_REFERENCE_OFFER.value: _CONTENT_OFFER,
+    MS.REJECT_CASE_REFERENCE_OFFER.value: _CONTENT_OFFER,
+    MS.OFFER_VULNERABILITY_ITEM_UPDATE.value: _CONTENT_OFFER,
+    MS.ACCEPT_VULNERABILITY_ITEM_UPDATE_OFFER.value: _CONTENT_OFFER,
+    MS.REJECT_VULNERABILITY_ITEM_UPDATE_OFFER.value: _CONTENT_OFFER,
+    MS.OFFER_PRODUCT_TO_PARTICIPANT.value: _CONTENT_OFFER,
+    MS.ACCEPT_PRODUCT_OFFER.value: _CONTENT_OFFER,
+    MS.REJECT_PRODUCT_OFFER.value: _CONTENT_OFFER,
+    MS.OFFER_PRODUCT_UPDATE.value: _CONTENT_OFFER,
+    MS.ACCEPT_PRODUCT_UPDATE_OFFER.value: _CONTENT_OFFER,
+    MS.REJECT_PRODUCT_UPDATE_OFFER.value: _CONTENT_OFFER,
     MS.OFFER_CASE_OWNERSHIP_TRANSFER.value: (
-        "records the Offer the CASE_MANAGER made; the transferee answers it"
-        " from its intake archive, the owner holds its own proposal and a"
-        " bystander never answers, so no replica keeps a record of it, and no"
-        " owner or role moves until it is accepted (ADR-0148, CM-21-005)"
+        "records the Case Owner's own Offer, then the Offer the CASE_MANAGER"
+        " made from it; the transferee answers the CASE_MANAGER's from its"
+        " intake archive, the owner holds its own and a bystander never"
+        " answers, so no replica keeps a record of either, and no owner or"
+        " role moves until the CASE_MANAGER's Offer is accepted (ADR-0199,"
+        " CM-21-005, CM-21-028)"
     ),
     MS.ACCEPT_CASE_OWNERSHIP_TRANSFER.value: (
         "records the received Accept and closes the ownership-transfer Offer;"

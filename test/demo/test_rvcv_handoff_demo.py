@@ -77,7 +77,7 @@ from test.demo.conftest import node_config
 from test.support.act_runner import run_in_act
 from test.support.case_owner import CASE_OWNER_ID
 from test.support.objects import authored_at, make, with_times
-from test.support.received import received_of_type
+from test.support.received import delivered, received_of_type
 from vultron.config import app_config_scope
 from vultron.demo.actor_session import ActorSession
 from vultron.demo.cli import main as cli_main
@@ -1387,18 +1387,18 @@ def _otc_make_offer(dl, proposal, case_manager_id: str) -> Any:
     )
     from vultron.adapters.driven.wire_render.as2 import As2WireRenderAdapter
     from vultron.core.models.events.actor import (
-        ProposeCaseOwnershipTransferReceivedEvent,
+        OfferCaseOwnershipTransferReceivedEvent,
     )
     from vultron.core.models.use_case_result import HandlerDisposition
     from vultron.core.participants.ownership_offer import ownership_offer_id
     from vultron.core.use_cases.received.actor.ownership import (
-        ProposeCaseOwnershipTransferReceivedUseCase,
+        OfferCaseOwnershipTransferReceivedUseCase,
     )
 
     event = received_event(proposal, receiving_actor_id=case_manager_id)
-    assert isinstance(event, ProposeCaseOwnershipTransferReceivedEvent)
+    assert isinstance(event, OfferCaseOwnershipTransferReceivedEvent)
     result = run_in_act(
-        ProposeCaseOwnershipTransferReceivedUseCase(
+        OfferCaseOwnershipTransferReceivedUseCase(
             dl,
             event,
             trigger_activity=TriggerActivityAdapter(dl),
@@ -1441,7 +1441,7 @@ def _otc_ownership_transferred(
     )
     from vultron.wire.as2.factories.case import (
         accept_case_ownership_transfer_activity,
-        propose_case_ownership_transfer_activity,
+        offer_case_ownership_transfer_activity,
     )
     from vultron.wire.as2.vocab.objects.case_participant import (
         as_CaseParticipant,
@@ -1557,6 +1557,9 @@ def _otc_ownership_transferred(
                 cdl.create(reporter_p)
                 # Coordinator's DL needs to know about the other actors
                 # for outbox delivery routing.
+                from vultron.wire.as2.vocab.base.objects.activities.transitive import (
+                    as_Offer,
+                )
                 from vultron.wire.as2.vocab.base.objects.actors import (
                     as_Service,
                 )
@@ -1580,7 +1583,7 @@ def _otc_ownership_transferred(
                         },
                     )
                 )
-                proposal = propose_case_ownership_transfer_activity(
+                proposal = offer_case_ownership_transfer_activity(
                     case_wire,
                     # Inline, as the inbox rehydrates it: the ledger
                     # commit refuses a bare-id target (CLP-07).
@@ -1597,8 +1600,10 @@ def _otc_ownership_transferred(
                 # Coordinator IS the CaseActor so it processes the Accept,
                 # updates attributed_to, commits the ledger entry, and fans
                 # out Add(CaseLedgerEntry) to all case participants.
+                # The Reporter answers the Offer as it received it, the
+                # Coordinator's proof included (SIG-01-004, SIG-03-006).
                 accept = accept_case_ownership_transfer_activity(
-                    offer=offer,
+                    offer=cast(as_Offer, delivered(offer, as_sent=True)),
                     actor=reporter_id,
                     to=[coordinator_id],
                     at=authored_at(),

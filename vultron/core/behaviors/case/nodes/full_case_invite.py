@@ -36,6 +36,7 @@ from vultron.core.behaviors.node_logger import (
     fail_with_fault,
     fail_with_reason,
 )
+from vultron.core.behaviors.received_request import ReceivedRequestInputMixin
 from vultron.core.behaviors.sync.commit_tree import commit_emitted_activity
 from vultron.core.models._helpers import _as_id
 from vultron.core.models.activity_ids import derived_activity_id
@@ -206,7 +207,9 @@ class CheckFullCaseReplyNode(DataLayerCondition):
         return Status.SUCCESS
 
 
-class EmitInviteActorToFullCaseNode(_EmitSingleActivityBase):
+class EmitInviteActorToFullCaseNode(
+    ReceivedRequestInputMixin, _EmitSingleActivityBase
+):
     """Create the full-case Invite, queue it in the outbox, and commit it.
 
     Runs in the CASE_MANAGER-gated accept tree after ``Announce(VulnerabilityCase)``
@@ -296,6 +299,8 @@ class EmitInviteActorToFullCaseNode(_EmitSingleActivityBase):
             ledger_log_index=tail.log_index,
             ledger_entry_hash=tail.entry_hash,
             id_=self._invite_id(),
+            # The invitee's received Accept it follows from (ADR-0204).
+            in_reply_to=self._followed_act_id(),
             at=self._require_act_instant(),
         )
 

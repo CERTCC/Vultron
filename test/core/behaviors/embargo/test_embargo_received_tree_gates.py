@@ -37,6 +37,7 @@ from vultron.core.behaviors.embargo.nodes import (
     CaptureActiveEmbargoNode,
     CommitAndApplyEmbargoActivationNode,
     IndexReceivedEmbargoProposalNode,
+    ProposedEmbargoIsTheCasesNode,
     SendEmbargoEndingNoticesNode,
 )
 from vultron.core.behaviors.embargo.owner_decision_tree import (
@@ -130,3 +131,15 @@ def test_activate_embargo_backfill_is_the_factory_gate() -> None:
         BackfillAdmittedParticipantsNode,
         ReissueStubInvitesNode,
     ]
+
+
+@pytest.mark.spec("EMB-18-004")
+def test_invite_tree_guards_the_proposed_embargo_is_the_cases() -> None:
+    """The inline embargo routes as sent (ADR-0224), so the Invite tree reads
+    the record held under its id in a precondition guard (HP-08-006)."""
+    guards = [
+        unscoped(node)
+        for node in _invite_tree().iterate()
+        if isinstance(unscoped(node), ProposedEmbargoIsTheCasesNode)
+    ]
+    assert guards

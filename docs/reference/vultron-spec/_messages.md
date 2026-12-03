@@ -192,6 +192,56 @@ The joined participant judges the case by answering the full-case `Invite`, `Inv
 from vultron.metadata.specs.docs_render import requirement_callout; print(requirement_callout("CM-16-001", "CM-16-004", "CM-11-011", "CM-11-034", "CM-11-020", "CM-11-051"))
 ```
 
+**A participant offers the case new content as the act it proposes.**
+A participant that knows of a vulnerability or a reference the case does not hold does not add it.
+A participant that knows of a change to an item the case holds does not make it either.
+It sends the CASE_MANAGER an `Offer` of the act:
+
+- `Offer(Add(VulnerabilityItem)[target=VulnerabilityCase])` proposes a new vulnerability item, carried in full.
+- `Offer(Add(CaseReference)[target=VulnerabilityCase])` proposes a new case reference, carried with its id and its `url` Link.
+- `Offer(Update(VulnerabilityItem))[target=VulnerabilityCase]` proposes a change to an item the case holds, such as a newly assigned CVE ID: the `Update` carries the item's id and only the fields it changes.
+
+The CASE_MANAGER records the offer and decides it once, answering either way.
+An `Accept` admits the offer, and the CASE_MANAGER then records the change as its own ledger entry, so each participant learns of it from the ledger.
+For a new item or reference that entry is its own `Add` of the record; for an update it is its own `Update` carrying the revised item in full.
+An admitted update replaces each single-valued field it supplies and appends each list entry the item lacks, so it never removes an identifier, a note or a reference.
+A `Reject` declines the offer, with its reason in `summary`, and leaves the case unchanged.
+An offer of an item or reference the case already lists is declined at once with a `Reject`, unless its sender offered that record before: that offer is a repeat, and gets no answer.
+An update of an item the case does not hold, or one that changes nothing the item holds, is declined at once with a `Reject`.
+An offer from a sender that is not an active participant is refused: the CASE_MANAGER records nothing and sends no answer.
+A CASE_MANAGER may admit offers automatically; by default it holds each one for its own decision.
+
+```python exec="true" idprefix=""
+from vultron.metadata.specs.docs_render import requirement_callout; print(requirement_callout("CM-34-001", "CM-34-002", "CM-34-003", "CM-34-004", "CM-34-005", "CM-34-006", "CM-34-007", "CM-34-008", "CM-34-009", "CM-34-010", "CM-34-011"))
+```
+
+**A participant offers a vendor's products the same way.**
+A product is a CSAF full product name, held on the participant record of its vendor.
+A participant proposes one, or a change to one, with an `Offer` of the act:
+
+- `Offer(Add(Product)[target=CaseParticipant])[target=VulnerabilityCase]` proposes a new product, carried in full, for the vendor's participant record the `Add` targets.
+- `Offer(Update(Product))[target=VulnerabilityCase]` proposes a change to a product a vendor's record holds: the `Update` carries the product's id, its name and only the other fields it changes.
+
+The CASE_MANAGER answers, admits, declines and refuses each as it does a vulnerability item offer.
+An admitted offer's change is the CASE_MANAGER's own `Add(Product)` or `Update(Product)` entry, after the offer's.
+An admitted update replaces each single-valued field it supplies and keeps each held entry of an identification helper list.
+An offer for a record that is not a vendor's, an update of a product the case does not hold, a combined product that names a product the case does not hold, and one that names itself through another held combination are each declined at once with a `Reject`.
+
+```python exec="true" idprefix=""
+from vultron.metadata.specs.docs_render import requirement_callout; print(requirement_callout("CM-36-001", "CM-36-005", "CM-36-006", "CM-36-007"))
+```
+
+**A participant states the status of a vendor's product as its own statement.**
+A product status is one author's status of a product a vendor's record holds, for one of the case's vulnerability items.
+Its content is CSAF's record format: the CSAF product status lists the product is in, CSAF remediations and CSAF flags.
+The author sends `Add(ProductStatus)[target=CaseParticipant]` to the CASE_MANAGER, which admits it whole or refuses it whole, as it does a participant status.
+The CASE_MANAGER checks who may state it and where it may sit, never whether it is true.
+Every author's statuses stay side by side on the vendor's record, and an author's later status supersedes only its own.
+
+```python exec="true" idprefix=""
+from vultron.metadata.specs.docs_render import requirement_callout; print(requirement_callout("CM-37-001", "CM-37-002", "CM-37-003", "CM-37-004", "CM-37-005", "CM-37-006", "CM-37-007"))
+```
+
 ### 4.8 Embargo Management Messages
 
 These messages negotiate the case's embargo ([§7 Embargo Management (EM) State Machine](tracking-models.md#7-embargo-management-em-state-machine-n)).

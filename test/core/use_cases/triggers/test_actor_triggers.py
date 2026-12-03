@@ -927,6 +927,47 @@ class TestCaseManagerJudgesTheOwnersInvite:
             harness, result, invite_id, asserter=other.id_, reason="CASE_OWNER"
         )
 
+    @pytest.mark.spec("CM-17-026", "CLP-05-006", "HP-01-006")
+    def test_an_invite_from_an_actor_off_the_roster_is_refused_silently(
+        self, make_payload
+    ):
+        """The sender guard refuses a sender the case does not list, and the
+        CASE_MANAGER does not answer it: a notice would tell it the case
+        exists (CLP-05-006)."""
+        harness = _OwnerDirectInvite()
+        # The stranger builds its Invite from a store that holds the case,
+        # but the CASE_MANAGER's roster does not list it.
+        stranger, stranger_dl = _make_actor_dl("Stranger")
+        stranger_dl.create(harness.invitee)
+        stranger_dl.create(harness.manager)
+        for obj_id in (
+            harness.case.id_,
+            *(
+                p if isinstance(p, str) else p.id_
+                for p in harness.case.case_participants
+            ),
+        ):
+            stranger_dl.create(cast(Any, harness.owner_dl.read(obj_id)))
+        invite_id = harness.owner_invite(
+            roles=["vendor"], actor=stranger.id_, dl=stranger_dl
+        )
+        invite = stranger_dl.read(invite_id)
+        assert invite is not None
+
+        result = run_in_act(
+            InviteActorToCaseReceivedUseCase(
+                harness.manager_dl,
+                make_payload(invite, receiving_actor_id=harness.manager.id_),
+                trigger_activity=TriggerActivityAdapter(harness.manager_dl),
+                sync_port=SyncActivityAdapter(harness.manager_dl),
+                wire_render_port=As2WireRenderAdapter(),
+            )
+        )
+
+        assert result.disposition.value == "refused", result
+        assert _entries_for(harness.manager_dl, invite_id) == []
+        assert harness.manager_dl.outbox_list() == []
+
     @pytest.mark.spec("CM-17-015")
     @pytest.mark.parametrize("who", ["manager", "owner"])
     def test_an_invite_naming_the_manager_or_the_owner_is_refused(
@@ -1528,7 +1569,8 @@ class TestStubInviteIsRecordedAfterItIsSent:
             step
             for step in events
             if step == ("queued", invite_id)
-            or step[0] in ("invite_actor_to_case", "create_case_participant")
+            or step[0]
+            in ("invite_actor_to_case", "add_case_participant_to_case")
         ]
         # The owner's Invite is committed first, as the act it is (AC-3);
         # then the stub Invite is queued, committed, and the invitee seated.
@@ -1538,7 +1580,7 @@ class TestStubInviteIsRecordedAfterItIsSent:
             ("invite_actor_to_case", invite_id),
             steps[3],
         ]
-        assert steps[3][0] == "create_case_participant"
+        assert steps[3][0] == "add_case_participant_to_case"
         # Committed with the Invite still pending: the commit waited for the
         # outbox write, not for delivery (OX-14-002).
         assert invite_id in harness.manager_dl.outbox_list()
@@ -2287,9 +2329,9 @@ class TestSvcOfferCaseOwnershipTransferUseCase:
     @pytest.mark.spec("CM-24-004")
     @pytest.mark.spec("TRIG-11-004")
     def test_offer_is_the_owners_proposal_to_the_case_manager(self):
-        """The trigger sends the owner's proposal, Offer(Offer(VulnerabilityCase)), from
-        the owner to the CASE_MANAGER, naming no one else as its author
-        (ADR-0109, ADR-0148)."""
+        """The trigger sends the owner's own Offer(VulnerabilityCase), target the
+        transferee, from the owner to the CASE_MANAGER only, naming no one else
+        as its author (CM-21-005, ADR-0109, ADR-0199)."""
         owner, dl = _make_actor_dl("Vendor")
         transferee, _ = _make_actor_dl("Coordinator")
         dl.create(transferee)
@@ -2304,11 +2346,10 @@ class TestSvcOfferCaseOwnershipTransferUseCase:
         assert activity_data["actor"] == owner.id_
         assert activity_data.get("to") == [case_actor.id_]
         assert activity_data["context"] == case.id_
-        inner = activity_data["object"]
-        assert inner["type"] == "Offer"
-        assert inner["object"]["id"] == case.id_
+        assert activity_data["object"]["id"] == case.id_
+        assert activity_data["object"]["type"] == "VulnerabilityCase"
         # The transferee travels inline (DL-08-003, CLP-07-006, #4843).
-        assert inner["target"]["id"] == transferee.id_
+        assert activity_data["target"]["id"] == transferee.id_
         assert "attributedTo" not in activity_data
         assert "cc" not in activity_data
         assert "inReplyTo" not in activity_data
@@ -2407,11 +2448,10 @@ class TestSvcOfferCaseOwnershipTransferUseCase:
             )
         )
 
-        # The deadline is the inner Offer's, the one the CASE_MANAGER makes
-        # (ADR-0148); the proposal itself carries none.
+        # The deadline is the Owner's Offer's own, which the CASE_MANAGER
+        # copies onto the Offer it makes (CM-21-041, ADR-0199).
         proposal = activity_of(result)
-        assert "endTime" not in proposal
-        end_time = proposal["object"]["endTime"]
+        end_time = proposal["endTime"]
         assert datetime.fromisoformat(end_time) == deadline
         # Generated by this node, so it serialises in UTC (CS-13-005).
         assert end_time.endswith(("+00:00", "Z"))
@@ -2652,7 +2692,7 @@ class TestSvcOfferCaseOwnershipTransferUseCase:
             ownership_offer_id,
         )
         from vultron.core.use_cases.received.actor.ownership import (
-            ProposeCaseOwnershipTransferReceivedUseCase,
+            OfferCaseOwnershipTransferReceivedUseCase,
         )
 
         owner, owner_dl = _make_actor_dl("Vendor")
@@ -2670,7 +2710,7 @@ class TestSvcOfferCaseOwnershipTransferUseCase:
         assert proposal is not None
 
         result = run_in_act(
-            ProposeCaseOwnershipTransferReceivedUseCase(
+            OfferCaseOwnershipTransferReceivedUseCase(
                 manager_dl,
                 make_payload(
                     proposal, receiving_actor_id=case_actor.id_, at=manager_dl

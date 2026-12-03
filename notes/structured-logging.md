@@ -14,6 +14,7 @@ description: >
   and where new narrative lines go so INFO logs read as a CVD protocol story.
 related_specs:
   - specs/structured-logging.yaml
+  - specs/behavior-tree-node-design.yaml (BTND-09-004)
   - specs/vince-shadow-data.yaml
 related_notes:
   - notes/codebase-structure.md
@@ -47,7 +48,8 @@ all three consequences:
 - **The template is the event's identity**, so tests, greps, and log tools can group
   and assert on it.
 - **Rendering faults stay inside logging** (`Handler.handleError`) instead of raising in
-  a BT node, where `update()` is the only sanctioned catch (BT-HELPER-01).
+  a BT node, where an unexpected error escapes to `BTBridge` as internal
+  (BTND-09-004).
 - **Rendering is deferred**, so a filtered record never pays for `str()`.
 
 Only rendering is deferred: argument expressions still run at the call. A guard whose
@@ -253,7 +255,7 @@ in `vultron/core/behaviors/node_logger.py` sets `feedback_message` — what
 facts at DEBUG. Sender checks reach it through
 `SenderEntitlementConditionNode._fail_with_reason`; a check that composes its own
 citation does it in a `_refuse_citing` that delegates, never a `_refuse`, which
-would shadow a base method of that name with neither mypy nor pyright reporting
+would shadow a base method of that name with pyright not reporting
 it (#5786). Context before the reason (the receiver, the path) goes in its
 `prefix`, so the line keeps it and the helper still writes it.
 

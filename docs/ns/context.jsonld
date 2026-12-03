@@ -15,6 +15,8 @@
       "EmbargoPolicy": "vultron:EmbargoPolicy",
       "ParticipantStatus": "vultron:ParticipantStatus",
       "ProcessingFault": "vultron:ProcessingFault",
+      "Product": "vultron:Product",
+      "ProductStatus": "vultron:ProductStatus",
       "Redacted": "vultron:Redacted",
       "Refuse": "vultron:Refuse",
       "VulnerabilityCase": "vultron:VulnerabilityCase",
@@ -31,7 +33,14 @@
         "@container": "@index"
       },
       "attacksObserved": "vultron:attacksObserved",
-      "caseEngagement": "vultron:caseEngagement",
+      "beginningProductReference": {
+        "@id": "vultron:beginningProductReference",
+        "@type": "@id"
+      },
+      "branches": {
+        "@id": "vultron:branches",
+        "@type": "@json"
+      },
       "caseInputs": "vultron:caseInputs",
       "caseParticipants": {
         "@id": "vultron:caseParticipants",
@@ -94,6 +103,10 @@
         "@id": "vultron:failureClass",
         "@type": "@id"
       },
+      "flags": {
+        "@id": "vultron:flags",
+        "@type": "@json"
+      },
       "genesisHash": "vultron:genesisHash",
       "identifier": "vultron:identifier",
       "ids": {
@@ -140,6 +153,26 @@
       },
       "preferredDuration": "vultron:preferredDuration",
       "prevLogHash": "vultron:prevLogHash",
+      "product": {
+        "@id": "vultron:product",
+        "@type": "@id"
+      },
+      "productIdentificationHelper": {
+        "@id": "vultron:productIdentificationHelper",
+        "@type": "@json"
+      },
+      "productStatus": {
+        "@id": "vultron:productStatus",
+        "@container": "@set"
+      },
+      "productStatuses": {
+        "@id": "vultron:productStatuses",
+        "@container": "@list"
+      },
+      "products": {
+        "@id": "vultron:products",
+        "@container": "@list"
+      },
       "proposedEmbargo": {
         "@id": "vultron:proposedEmbargo",
         "@type": "@id"
@@ -163,6 +196,10 @@
         "@id": "vultron:references",
         "@type": "@id",
         "@container": "@set"
+      },
+      "remediations": {
+        "@id": "vultron:remediations",
+        "@type": "@json"
       },
       "removalActivity": {
         "@id": "vultron:removalActivity",
@@ -193,11 +230,20 @@
       "state": "vultron:state",
       "status": "vultron:status",
       "stubSummary": "vultron:stubSummary",
+      "subpaths": {
+        "@id": "vultron:subpaths",
+        "@type": "@json"
+      },
       "systemName": "vultron:systemName",
       "term": "vultron:term",
       "termination": "vultron:termination",
       "terminationCause": "vultron:terminationCause",
-      "trackingId": "vultron:trackingId",
+      "tracker": "vultron:tracker",
+      "trackingIds": {
+        "@id": "vultron:trackingIds",
+        "@container": "@set"
+      },
+      "value": "vultron:value",
       "vendors": {
         "@id": "vultron:vendors",
         "@type": "@id",
@@ -207,6 +253,10 @@
       "vulNotes": {
         "@id": "vultron:vulNotes",
         "@container": "@list"
+      },
+      "vulnerabilityItem": {
+        "@id": "vultron:vulnerabilityItem",
+        "@type": "@id"
       },
       "vulnerabilityItems": {
         "@id": "vultron:vulnerabilityItems",

@@ -29,7 +29,12 @@ predate the rule too, so each is tagged to its family's Task (#6699 added
 the termination, requesting-actor, refusal-reason, answered-activity,
 deadline, recipient, ledger-position, fault-time, expected-sequence and
 payload names; #6792 added the names of a role the act carries, such as
-``offered_roles`` and ``carried_role``).
+``offered_roles`` and ``carried_role``).  The other is a new received-tree
+factory written before #6582 lands: ``create_receive_activity_tree`` still
+takes the case and the sender context at build time, so such a factory
+takes ``case_id`` and ``sender_id`` and tags both to #6586, which removes
+them (#6236's content offers, #6781's product statuses).  Its nodes still
+read their keys.
 """
 
 from collections.abc import Mapping
@@ -40,19 +45,6 @@ __all__ = ["KNOWN_PER_ACT_PARAMETERS"]
 # owner: #6593
 KNOWN_PER_ACT_PARAMETERS: Mapping[str, int] = MappingProxyType(
     {
-        # #6466: The Case Owner offers ownership with its own Offer of the case,
-        #   and the CASE_MANAGER makes the transferee's Offer from it
-        "vultron/core/behaviors/sender_entitlement/addressee.py::SenderIsRequestAddresseeNode::sender_actor_id": 6466,
-        "vultron/core/behaviors/sender_entitlement/ownership.py::SenderIsOfferingCaseOwnerNode::case_id": 6466,
-        "vultron/core/behaviors/sender_entitlement/ownership.py::SenderIsOfferingCaseOwnerNode::proposal_id": 6466,
-        "vultron/core/behaviors/sender_entitlement/ownership.py::SenderIsOfferingCaseOwnerNode::sender_actor_id": 6466,
-        "vultron/core/behaviors/sender_entitlement/ownership.py::SenderIsOwnershipOfferPartyNode::case_id": 6466,
-        "vultron/core/behaviors/sender_entitlement/ownership.py::SenderIsOwnershipOfferPartyNode::offer_id": 6466,
-        "vultron/core/behaviors/sender_entitlement/ownership.py::SenderIsOwnershipOfferPartyNode::sender_actor_id": 6466,
-        "vultron/core/behaviors/sender_entitlement/ownership.py::SenderIsOwnershipOffererNode::case_id": 6466,
-        "vultron/core/behaviors/sender_entitlement/ownership.py::SenderIsOwnershipOffererNode::offer_id": 6466,
-        "vultron/core/behaviors/sender_entitlement/ownership.py::SenderIsOwnershipOffererNode::reply_id": 6466,
-        "vultron/core/behaviors/sender_entitlement/ownership.py::SenderIsOwnershipOffererNode::sender_actor_id": 6466,
         # #6573: The case invite, full-case invite and replica-bootstrap nodes
         #   read every per-act value from vocabulary keys
         "vultron/core/behaviors/case/accept_invite_tree.py::MaybeSignEmbargoConsentNode::case_id": 6573,
@@ -218,7 +210,6 @@ KNOWN_PER_ACT_PARAMETERS: Mapping[str, int] = MappingProxyType(
         "vultron/core/behaviors/case/create_case_trigger_tree.py::_CreateCaseRecordNode::case_content": 6575,
         "vultron/core/behaviors/case/create_case_trigger_tree.py::_CreateCaseRecordNode::case_name": 6575,
         "vultron/core/behaviors/case/create_case_trigger_tree.py::_CreateCaseRecordNode::report_id": 6575,
-        "vultron/core/behaviors/case/nodes/proposal.py::ProposeReportCaseToActorNode::report_id": 6575,
         "vultron/core/behaviors/case/nodes/proposal_admission_actions.py::EmitRejectCaseProposalNode::proposal_dict": 6575,
         "vultron/core/behaviors/case/nodes/proposal_admission_actions.py::EmitRejectCaseProposalNode::proposal_id": 6575,
         "vultron/core/behaviors/case/nodes/proposal_admission_actions.py::EmitRejectCaseProposalNode::proposer_uri": 6575,
@@ -233,8 +224,6 @@ KNOWN_PER_ACT_PARAMETERS: Mapping[str, int] = MappingProxyType(
         "vultron/core/behaviors/case/nodes/proposal_admission_conditions.py::CheckProposalCaseFullyClosedNode::report_id": 6575,
         "vultron/core/behaviors/case/nodes/proposal_case_inputs.py::ResolveReportCaseInputsNode::proposal_id": 6575,
         "vultron/core/behaviors/case/nodes/proposal_case_inputs.py::ResolveReportCaseInputsNode::report_id": 6575,
-        "vultron/core/behaviors/case/nodes/proposal_case_inputs.py::StoreCaseInputClaimsRecordsNode::activity_id": 6575,
-        "vultron/core/behaviors/case/nodes/proposal_case_inputs.py::StoreCaseInputClaimsRecordsNode::report_id": 6575,
         "vultron/core/behaviors/case/nodes/proposal_case_resolution.py::CreateCaseFromProposalNode::owner_id": 6575,
         "vultron/core/behaviors/case/nodes/proposal_case_resolution.py::CreateCaseFromProposalNode::report_id": 6575,
         "vultron/core/behaviors/case/nodes/proposal_case_resolution.py::LoadExistingCaseNode::owner_id": 6575,
@@ -256,9 +245,6 @@ KNOWN_PER_ACT_PARAMETERS: Mapping[str, int] = MappingProxyType(
         "vultron/core/behaviors/case/nodes/proposal_participants.py::AddOwnerParticipantNode::report_id": 6575,
         "vultron/core/behaviors/case/nodes/proposal_reporter.py::AddReporterParticipantNode::report_id": 6575,
         "vultron/core/behaviors/case/nodes/reporter_introduction.py::IntroduceCaseManagerToReporterNode::case_id": 6575,
-        "vultron/core/behaviors/case/nodes/submit_report.py::StoreReportClaimsRecordsNode::activity_id": 6575,
-        "vultron/core/behaviors/case/nodes/submit_report.py::StoreReportClaimsRecordsNode::report_id": 6575,
-        "vultron/core/behaviors/case/nodes/submit_report.py::StoreReportClaimsRecordsNode::sender_id": 6575,
         "vultron/core/behaviors/case/nodes/submit_report.py::StoreSubmitReportOfferRecordNode::offer_actor_id": 6575,
         "vultron/core/behaviors/case/nodes/submit_report.py::StoreSubmitReportOfferRecordNode::offer_id": 6575,
         "vultron/core/behaviors/case/nodes/submit_report.py::StoreSubmitReportOfferRecordNode::offer_to": 6575,
@@ -283,7 +269,6 @@ KNOWN_PER_ACT_PARAMETERS: Mapping[str, int] = MappingProxyType(
         "vultron/core/behaviors/case/nodes/ownership_offer_guard.py::NoOpenOwnershipOfferNode::proposal_id": 6576,
         "vultron/core/behaviors/case/nodes/ownership_offer_guard.py::NoOpenOwnershipOfferNode::proposer_id": 6576,
         "vultron/core/behaviors/case/nodes/ownership_offer_guard.py::OwnershipProposalAdmissibleNode::case_id": 6576,
-        "vultron/core/behaviors/case/nodes/ownership_offer_guard.py::OwnershipProposalAdmissibleNode::proposed_case_id": 6576,
         "vultron/core/behaviors/case/nodes/ownership_offer_guard.py::OwnershipProposalAdmissibleNode::proposer_id": 6576,
         "vultron/core/behaviors/case/nodes/ownership_offer_guard.py::OwnershipProposalAdmissibleNode::transferee_id": 6576,
         "vultron/core/behaviors/case/nodes/ownership_offer_reply_emit.py::_EmitOwnershipAnswerNode::case_id": 6576,
@@ -324,6 +309,10 @@ KNOWN_PER_ACT_PARAMETERS: Mapping[str, int] = MappingProxyType(
         "vultron/core/behaviors/case/nodes/embargo_revision_relay.py::RelayCreationTimeRevisionNode::report_id": 6577,
         "vultron/core/behaviors/case/nodes/participant/status.py::CreateParticipantStatusNode::actor_id": 6577,
         "vultron/core/behaviors/case/nodes/participant/status.py::CreateParticipantStatusNode::written_ids": 6577,
+        # A request's tracking-ID list, which may be None ("no change",
+        # CM-35-004); a seeded act key cannot hold None yet, which #6577
+        # takes on with this entry.
+        "vultron/core/behaviors/case/nodes/participant/status.py::CreateParticipantStatusNode::tracking_ids": 6577,
         "vultron/core/behaviors/case/nodes/participant/status_entries.py::CommitParticipantStatusEntriesNode::status_ids": 6577,
         "vultron/core/behaviors/case/nodes/participant/trigger_validation.py::ValidateTriggerTransitionsNode::actor_id": 6577,
         "vultron/core/behaviors/case/nodes/participant/trigger_validation.py::ValidateTriggerTransitionsNode::case_id": 6577,
@@ -781,6 +770,9 @@ KNOWN_PER_ACT_PARAMETERS: Mapping[str, int] = MappingProxyType(
         "vultron/core/behaviors/sync/nodes/reseed.py::announce_case_to_peer::actor_id": 6583,
         "vultron/core/behaviors/sync/nodes/reseed.py::announce_case_to_peer::case_id": 6583,
         "vultron/core/behaviors/sync/nodes/reseed.py::announce_case_to_peer::peer_id": 6583,
+        # #6726: the act's immediate cause (RF-08-005); as #6464's
+        #   request_id, a tick-time value helper with no key to read
+        "vultron/core/behaviors/sync/nodes/reseed.py::announce_case_to_peer::in_reply_to": 6583,
         "vultron/core/behaviors/sync/nodes/reseed.py::record_reseed::case_id": 6583,
         "vultron/core/behaviors/sync/nodes/reseed.py::record_reseed::peer_id": 6583,
         "vultron/core/behaviors/sync/nodes/reseed.py::record_reseed::position": 6583,
@@ -804,6 +796,9 @@ KNOWN_PER_ACT_PARAMETERS: Mapping[str, int] = MappingProxyType(
         "vultron/core/behaviors/case/nodes/case_participant_received.py::case_manager_admits_removal_guard::case_id": 6585,
         "vultron/core/behaviors/case/nodes/conditions.py::activity_case_id::activity": 6585,
         "vultron/core/behaviors/case/nodes/creation_records.py::genesis_record::case_id": 6585,
+        # #6726: the act's immediate cause (RF-08-005); as #6464's
+        #   request_id, a tick-time value helper with no key to read
+        "vultron/core/behaviors/case/nodes/creation_records.py::creation_contents::in_reply_to": 6585,
         "vultron/core/behaviors/case/nodes/creation_records.py::genesis_record::create_activity_id": 6585,
         "vultron/core/behaviors/case/nodes/embargo.py::creation_time_embargo_id::case_id": 6585,
         "vultron/core/behaviors/case/nodes/embargo_revision.py::creation_revision_parties::report_id": 6585,
@@ -818,6 +813,9 @@ KNOWN_PER_ACT_PARAMETERS: Mapping[str, int] = MappingProxyType(
         "vultron/core/behaviors/case/nodes/invite_actor_emit.py::commit_stub_invite::case_id": 6585,
         "vultron/core/behaviors/case/nodes/invite_reject_participant.py::_commit_latest_status::actor_id": 6585,
         "vultron/core/behaviors/case/nodes/invite_reject_participant.py::_commit_latest_status::case_id": 6585,
+        # #6726: the act's immediate cause (RF-08-005); as #6464's
+        #   request_id, a tick-time value helper with no key to read
+        "vultron/core/behaviors/case/nodes/invite_reject_participant.py::_commit_latest_status::in_reply_to": 6585,
         "vultron/core/behaviors/case/nodes/ledger_payload.py::_extract_payload_snapshot::activity": 6585,
         "vultron/core/behaviors/case/nodes/ledger_payload.py::carries_no_received_body::activity": 6585,
         "vultron/core/behaviors/case/nodes/ledger_payload.py::unrecordable_resend_reason::activity_id": 6585,
@@ -826,7 +824,6 @@ KNOWN_PER_ACT_PARAMETERS: Mapping[str, int] = MappingProxyType(
         "vultron/core/behaviors/case/nodes/owner_invite_stub.py::owner_decided_stub_invite::offered_roles": 6585,
         "vultron/core/behaviors/case/nodes/ownership_offer_guard.py::case_manager_admits_ownership_proposal_guard::case_id": 6585,
         "vultron/core/behaviors/case/nodes/ownership_offer_guard.py::case_manager_admits_ownership_proposal_guard::proposal_id": 6585,
-        "vultron/core/behaviors/case/nodes/ownership_offer_guard.py::case_manager_admits_ownership_proposal_guard::proposed_case_id": 6585,
         "vultron/core/behaviors/case/nodes/ownership_offer_guard.py::case_manager_admits_ownership_proposal_guard::proposer_id": 6585,
         "vultron/core/behaviors/case/nodes/ownership_offer_guard.py::case_manager_admits_ownership_proposal_guard::transferee_id": 6585,
         "vultron/core/behaviors/case/nodes/ownership_reply_guard.py::_named_offer::case_id": 6585,
@@ -906,12 +903,15 @@ KNOWN_PER_ACT_PARAMETERS: Mapping[str, int] = MappingProxyType(
         "vultron/core/behaviors/case/announce_case_received_tree.py::create_announce_vulnerability_case_received_tree::case_obj": 6586,
         "vultron/core/behaviors/case/announce_case_received_tree.py::create_announce_vulnerability_case_received_tree::request": 6586,
         "vultron/core/behaviors/case/case_clock_decisions.py::case_clock_decisions::case_id": 6586,
+        # Moved, not added: suggest_actor_tree/answer.py's two sites, whose
+        # name is now an alias (#6236).  Removed by #6586.
+        "vultron/core/behaviors/case/case_manager_answer_tree.py::create_case_manager_answer_received_tree::case_id": 6586,
+        "vultron/core/behaviors/case/case_manager_answer_tree.py::create_case_manager_answer_received_tree::sender_id": 6586,
         "vultron/core/behaviors/case/case_participant_received_tree.py::create_add_case_participant_received_tree::activity_id": 6586,
         "vultron/core/behaviors/case/case_participant_received_tree.py::create_add_case_participant_received_tree::case_id": 6586,
         "vultron/core/behaviors/case/case_participant_received_tree.py::create_add_case_participant_received_tree::sender_id": 6586,
         "vultron/core/behaviors/case/case_participant_received_tree.py::create_remove_case_participant_received_tree::case_id": 6586,
         "vultron/core/behaviors/case/case_participant_received_tree.py::create_remove_case_participant_received_tree::sender_id": 6586,
-        "vultron/core/behaviors/case/case_proposal_received_tree/arms.py::create_case_from_proposal_act::activity_id": 6586,
         "vultron/core/behaviors/case/case_proposal_received_tree/arms.py::create_case_from_proposal_act::inline_report": 6586,
         "vultron/core/behaviors/case/case_proposal_received_tree/arms.py::create_case_from_proposal_act::offer_id": 6586,
         "vultron/core/behaviors/case/case_proposal_received_tree/arms.py::create_case_from_proposal_act::proposal_dict": 6586,
@@ -926,13 +926,20 @@ KNOWN_PER_ACT_PARAMETERS: Mapping[str, int] = MappingProxyType(
         "vultron/core/behaviors/case/case_proposal_received_tree/arms.py::decline_proposal_arm::proposal_dict": 6586,
         "vultron/core/behaviors/case/case_proposal_received_tree/arms.py::decline_proposal_arm::proposal_id": 6586,
         "vultron/core/behaviors/case/case_proposal_received_tree/arms.py::decline_proposal_arm::proposer_uri": 6586,
-        "vultron/core/behaviors/case/case_proposal_received_tree/factory.py::create_case_proposal_received_tree::activity_id": 6586,
         "vultron/core/behaviors/case/case_proposal_received_tree/factory.py::create_case_proposal_received_tree::inline_report": 6586,
         "vultron/core/behaviors/case/case_proposal_received_tree/factory.py::create_case_proposal_received_tree::proposal_dict": 6586,
         "vultron/core/behaviors/case/case_proposal_received_tree/factory.py::create_case_proposal_received_tree::proposal_id": 6586,
         "vultron/core/behaviors/case/case_proposal_received_tree/factory.py::create_case_proposal_received_tree::proposer_case_roles": 6586,
         "vultron/core/behaviors/case/case_proposal_received_tree/factory.py::create_case_proposal_received_tree::proposer_uri": 6586,
         "vultron/core/behaviors/case/case_proposal_received_tree/factory.py::create_case_proposal_received_tree::report_id": 6586,
+        # Stopgaps added by #6236 (content offers) and #6781 (product
+        # statuses): each factory's nodes read their keys, but the receive
+        # stages still need the case and the sender at build time until
+        # #6582 lands; #6586 then removes both.
+        "vultron/core/behaviors/case/add_product_status_tree.py::create_add_product_status_received_tree::case_id": 6586,
+        "vultron/core/behaviors/case/add_product_status_tree.py::create_add_product_status_received_tree::sender_id": 6586,
+        "vultron/core/behaviors/case/content_offer_tree.py::create_case_content_offer_received_tree::case_id": 6586,
+        "vultron/core/behaviors/case/content_offer_tree.py::create_case_content_offer_received_tree::sender_id": 6586,
         "vultron/core/behaviors/case/create_case_received_tree.py::create_create_case_received_tree::case_id": 6586,
         "vultron/core/behaviors/case/create_case_received_tree.py::create_create_case_received_tree::case_obj": 6586,
         "vultron/core/behaviors/case/create_case_received_tree.py::create_create_case_received_tree::sender_id": 6586,
@@ -963,12 +970,9 @@ KNOWN_PER_ACT_PARAMETERS: Mapping[str, int] = MappingProxyType(
         "vultron/core/behaviors/case/owner_close_embargo_guards.py::owner_close_blocked_by_embargo_guards::closing_actor_id": 6586,
         "vultron/core/behaviors/case/owner_close_embargo_guards.py::owner_close_not_blocked_by_embargo::case_id": 6586,
         "vultron/core/behaviors/case/owner_close_embargo_guards.py::owner_close_not_blocked_by_embargo::closing_actor_id": 6586,
-        "vultron/core/behaviors/case/ownership_transfer_tree/proposal.py::create_offer_ownership_transfer_tree::case_id": 6586,
-        "vultron/core/behaviors/case/ownership_transfer_tree/proposal.py::create_offer_ownership_transfer_tree::sender_id": 6586,
         "vultron/core/behaviors/case/ownership_transfer_tree/proposal.py::create_propose_ownership_transfer_tree::answer_deadline": 6586,
         "vultron/core/behaviors/case/ownership_transfer_tree/proposal.py::create_propose_ownership_transfer_tree::case_id": 6586,
         "vultron/core/behaviors/case/ownership_transfer_tree/proposal.py::create_propose_ownership_transfer_tree::proposal_id": 6586,
-        "vultron/core/behaviors/case/ownership_transfer_tree/proposal.py::create_propose_ownership_transfer_tree::proposed_case_id": 6586,
         "vultron/core/behaviors/case/ownership_transfer_tree/proposal.py::create_propose_ownership_transfer_tree::sender_id": 6586,
         "vultron/core/behaviors/case/ownership_transfer_tree/proposal.py::create_propose_ownership_transfer_tree::transferee_id": 6586,
         "vultron/core/behaviors/case/ownership_transfer_tree/proposal.py::proposal_sender_context::case_id": 6586,
@@ -990,10 +994,14 @@ KNOWN_PER_ACT_PARAMETERS: Mapping[str, int] = MappingProxyType(
         "vultron/core/behaviors/case/ownership_transfer_tree/replies.py::create_undo_ownership_transfer_tree::offer_id": 6586,
         "vultron/core/behaviors/case/ownership_transfer_tree/replies.py::create_undo_ownership_transfer_tree::sender_id": 6586,
         "vultron/core/behaviors/case/ownership_transfer_tree/replies.py::create_undo_ownership_transfer_tree::undo_id": 6586,
-        "vultron/core/behaviors/case/participant_ledger.py::commit_case_participant_created::actor_id": 6586,
-        "vultron/core/behaviors/case/participant_ledger.py::commit_case_participant_created::case_id": 6586,
+        "vultron/core/behaviors/case/participant_ledger.py::commit_case_participant_added::actor_id": 6586,
+        "vultron/core/behaviors/case/participant_ledger.py::commit_case_participant_added::case_id": 6586,
         "vultron/core/behaviors/case/participant_ledger.py::commit_participant_status_added::actor_id": 6586,
         "vultron/core/behaviors/case/participant_ledger.py::commit_participant_status_added::case_id": 6586,
+        # #6726: the act's immediate cause (RF-08-005); as #6464's
+        #   request_id, a tick-time value helper with no key to read
+        "vultron/core/behaviors/case/participant_ledger.py::commit_case_participant_added::in_reply_to": 6586,
+        "vultron/core/behaviors/case/participant_ledger.py::commit_participant_status_added::in_reply_to": 6586,
         "vultron/core/behaviors/case/refusal_notice_received_tree.py::refusal_notice_received_tree::case_id": 6586,
         "vultron/core/behaviors/case/refusal_notice_received_tree.py::refusal_notice_received_tree::expected_sender_sequence": 6586,
         "vultron/core/behaviors/case/refusal_notice_received_tree.py::refusal_notice_received_tree::refusal_reason": 6586,
@@ -1026,8 +1034,6 @@ KNOWN_PER_ACT_PARAMETERS: Mapping[str, int] = MappingProxyType(
         "vultron/core/behaviors/case/stub_invite_lifetime.py::recorded_stub_invites::case_id": 6586,
         "vultron/core/behaviors/case/stub_invite_lifetime.py::recorded_stub_invites::invitee_id": 6586,
         "vultron/core/behaviors/case/stub_invite_lifetime.py::recorded_stub_invites::issuer_id": 6586,
-        "vultron/core/behaviors/case/suggest_actor_tree/answer.py::create_recommendation_answer_received_tree::case_id": 6586,
-        "vultron/core/behaviors/case/suggest_actor_tree/answer.py::create_recommendation_answer_received_tree::sender_id": 6586,
         "vultron/core/behaviors/case/suggest_actor_tree/owner_offer.py::create_accept_actor_recommendation_received_tree::answer_id": 6586,
         "vultron/core/behaviors/case/suggest_actor_tree/owner_offer.py::create_accept_actor_recommendation_received_tree::case_id": 6586,
         "vultron/core/behaviors/case/suggest_actor_tree/owner_offer.py::create_accept_actor_recommendation_received_tree::sender_id": 6586,
@@ -1045,6 +1051,9 @@ KNOWN_PER_ACT_PARAMETERS: Mapping[str, int] = MappingProxyType(
         "vultron/core/behaviors/case/update_support.py::broadcast_case_update::actor_id": 6586,
         "vultron/core/behaviors/case/update_support.py::broadcast_case_update::case_id": 6586,
         "vultron/core/behaviors/case/update_support.py::broadcast_case_update::excluded_actor_ids": 6586,
+        # #6726: the act's immediate cause (RF-08-005); as #6464's
+        #   request_id, a tick-time value helper with no key to read
+        "vultron/core/behaviors/case/update_support.py::broadcast_case_update::in_reply_to": 6586,
         # #6587: Every case trigger-tree factory declares its tree's inputs
         #   and takes no per-act value
         "vultron/core/behaviors/case/actor_trigger_trees.py::_actor_recommendation_answer_trigger_bt::case_actor_id": 6587,
@@ -1077,6 +1086,9 @@ KNOWN_PER_ACT_PARAMETERS: Mapping[str, int] = MappingProxyType(
         "vultron/core/behaviors/case/add_on_behalf_status_trigger_tree.py::add_on_behalf_status_trigger_bt::target_actor_id": 6587,
         "vultron/core/behaviors/case/add_participant_status_trigger_tree.py::add_participant_status_trigger_bt::actor_id": 6587,
         "vultron/core/behaviors/case/add_participant_status_trigger_tree.py::add_participant_status_trigger_bt::case_id": 6587,
+        # May be None ("no change", CM-35-004); a seeded act key cannot
+        # hold None yet, which #6587 takes on with this entry.
+        "vultron/core/behaviors/case/add_participant_status_trigger_tree.py::add_participant_status_trigger_bt::tracking_ids": 6587,
         "vultron/core/behaviors/case/create_case_trigger_tree.py::create_case_trigger_bt::actor_id": 6587,
         "vultron/core/behaviors/case/create_case_trigger_tree.py::create_case_trigger_bt::case_content": 6587,
         "vultron/core/behaviors/case/create_case_trigger_tree.py::create_case_trigger_bt::case_name": 6587,
@@ -1126,12 +1138,21 @@ KNOWN_PER_ACT_PARAMETERS: Mapping[str, int] = MappingProxyType(
         "vultron/core/behaviors/embargo/copy_commit.py::consent_row_entry::actor_id": 6588,
         "vultron/core/behaviors/embargo/copy_commit.py::consent_row_entry::case_id": 6588,
         "vultron/core/behaviors/embargo/copy_commit.py::consent_row_entry::cause_id": 6588,
+        # #6726: the act's immediate cause (RF-08-005); as #6464's
+        #   request_id, a tick-time value helper with no key to read
+        "vultron/core/behaviors/embargo/copy_commit.py::consent_row_entry::in_reply_to": 6588,
         "vultron/core/behaviors/embargo/decided_entries.py::_answer_out_of::case_id": 6588,
         "vultron/core/behaviors/embargo/decided_entries.py::commit_and_apply_decision::actor_id": 6588,
         "vultron/core/behaviors/embargo/decided_entries.py::commit_and_apply_decision::cause_id": 6588,
+        # #6726: the act's immediate cause (RF-08-005); as #6464's
+        #   request_id, a tick-time value helper with no key to read
+        "vultron/core/behaviors/embargo/decided_entries.py::commit_and_apply_decision::in_reply_to": 6588,
         "vultron/core/behaviors/embargo/decided_entries.py::decide_commit_and_apply::actor_id": 6588,
         "vultron/core/behaviors/embargo/decided_entries.py::decide_commit_and_apply::case_id": 6588,
         "vultron/core/behaviors/embargo/decided_entries.py::decide_commit_and_apply::cause_id": 6588,
+        # #6726: the act's immediate cause (RF-08-005); as #6464's
+        #   request_id, a tick-time value helper with no key to read
+        "vultron/core/behaviors/embargo/decided_entries.py::decide_commit_and_apply::in_reply_to": 6588,
         "vultron/core/behaviors/embargo/decided_entries.py::decide_embargo_act::case_id": 6588,
         "vultron/core/behaviors/embargo/decided_entries.py::decide_on_stage::case_id": 6588,
         "vultron/core/behaviors/embargo/embargo_clock_decisions.py::embargo_clock_decisions::case_id": 6588,

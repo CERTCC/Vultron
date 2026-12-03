@@ -49,7 +49,6 @@ from vultron.wire.as2.vocab.activities.case.invite import (
 from vultron.wire.as2.vocab.activities.case.ownership import (
     _AcceptCaseOwnershipTransferActivity,
     _OfferCaseOwnershipTransferActivity,
-    _ProposeCaseOwnershipTransferActivity,
     _RejectCaseOwnershipTransferActivity,
     _UndoCaseOwnershipTransferActivity,
 )
@@ -59,9 +58,9 @@ from vultron.wire.as2.vocab.activities.case.rm import (
     _RmEngageCaseActivity,
 )
 from vultron.wire.as2.vocab.activities.case_participant import (
+    _AddParticipantToCaseActivity,
     _AddStatusToParticipantActivity,
     _AnnounceAdmittedActActivity,
-    _CreateParticipantActivity,
     _ReinstateParticipantActivity,
     _RemoveParticipantActivity,
 )
@@ -150,6 +149,8 @@ _PARTICIPANT_STATUS = make(as_ParticipantStatus, context=_CASE.id_)
 #: A status Add's history and case (ADR-0204), so a refusal is about
 #: ``object_`` alone.
 _CASE_STATUS_ADD = {"target": f"{_CASE.id_}/statuses", "context": _CASE.id_}
+# The case whose participant list the record joins (VAM-06-004).
+_PARTICIPANT_ADD = {"target": _CASE.id_, "context": _CASE.id_}
 _PARTICIPANT_STATUS_ADD = {
     "target": f"{_CASE.id_}/participants/p1/statuses",
     "context": _CASE.id_,
@@ -201,12 +202,6 @@ _RECOMMEND = make(
 )
 _OFFER_TRANSFER = make(
     _OfferCaseOwnershipTransferActivity, actor=_ACTOR, object_=_CASE
-)
-_PROPOSE_TRANSFER = make(
-    _ProposeCaseOwnershipTransferActivity,
-    actor=_ACTOR,
-    object_=_OFFER_TRANSFER,
-    context=_CASE.id_,
 )
 _GENERIC_TRANSITIVE_CLASSES = (
     as_TransitiveActivity,
@@ -271,15 +266,6 @@ class TestBareStringObjectRejected(unittest.TestCase):
 
     def test_undo_case_ownership_transfer_rejects_string(self):
         self._assert_string_rejected(_UndoCaseOwnershipTransferActivity)
-
-    def test_propose_case_ownership_transfer_rejects_string(self):
-        with pytest.raises(ValidationError):
-            make(
-                _ProposeCaseOwnershipTransferActivity,
-                actor=_ACTOR.id_,
-                object_=cast(Any, "urn:uuid:fake-id-1234"),
-                context=_CASE.id_,
-            )
 
     def test_rm_accept_invite_rejects_string(self):
         self._assert_string_rejected(_RmAcceptInviteToCaseActivity)
@@ -352,14 +338,9 @@ class TestInlineTypedObjectAccepted(unittest.TestCase):
         obj = make(
             _UndoCaseOwnershipTransferActivity,
             actor=_ACTOR.id_,
-            object_=_PROPOSE_TRANSFER,
+            object_=_OFFER_TRANSFER,
         )
-        assert isinstance(obj.object_, _ProposeCaseOwnershipTransferActivity)
-
-    def test_propose_case_ownership_transfer_accepts_typed(self):
-        assert isinstance(
-            _PROPOSE_TRANSFER.object_, _OfferCaseOwnershipTransferActivity
-        )
+        assert isinstance(obj.object_, _OfferCaseOwnershipTransferActivity)
 
     def test_rm_accept_invite_accepts_typed(self):
         obj = make(
@@ -650,11 +631,15 @@ class TestNoneObjectRejected(unittest.TestCase):
 
     # --- case_participant.py (4 classes) ---
 
-    def test_create_participant_rejects_none(self):
-        self._assert_none_rejected(_CreateParticipantActivity)
+    def test_add_participant_to_case_rejects_none(self):
+        self._assert_none_rejected(
+            _AddParticipantToCaseActivity, **_PARTICIPANT_ADD
+        )
 
-    def test_create_participant_rejects_missing(self):
-        self._assert_missing_rejected(_CreateParticipantActivity)
+    def test_add_participant_to_case_rejects_missing(self):
+        self._assert_missing_rejected(
+            _AddParticipantToCaseActivity, **_PARTICIPANT_ADD
+        )
 
     def test_add_status_to_participant_rejects_none(self):
         self._assert_none_rejected(

@@ -76,7 +76,8 @@ groups:
     verification: >-
       `test/core/use_cases/received/test_submit_report_csaf.py::test_only_the_csaf_attachment_is_recognized_as_csaf`
       delivers a report with a JSON document that is not CSAF and a CSAF 2.1
-      document attached, and checks that only the second gets a claims record.
+      document attached, and checks that receipt logs a reading of the second
+      only.
       `test/wire/csaf/test_reader.py::test_a_document_that_does_not_say_csaf_21_is_not_recognized`
       checks that a document with another `$schema` or `document.csaf_version` is
       not recognized.
@@ -103,22 +104,29 @@ groups:
     note: >-
       The receiver is the coordinating function that received the report: the
       report receiver that proposes the case and the CASE_MANAGER that creates it
-      are two of its roles. In this codebase the CASE_MANAGER reads the document
-      on the Offer its `Create(CaseProposal)` carries (CP-01-008, CP-01-021) when
-      the proposal creates a new case, and records what became of each value; the
-      proposer's own record keeps every value display only, so no record says a
-      value shaped a case it did not shape. A proposer may also fill the values
-      itself and carry them on the proposal; nothing here forbids it. When a
-      report carries several `csaf_vulnerability_report` documents, the first
-      one fills the case and the others stay display only.
+      are two of its roles. In this codebase the report receiver converts the
+      document into the `caseInputs` of its `Create(CaseProposal)` (CP-01-026)
+      and marks on its own record each value the conversion used; the
+      CASE_MANAGER builds the case from those inputs and reads no document
+      (CP-01-024, CP-01-028). Only for a proposal that carries no `caseInputs`
+      does the CASE_MANAGER read the document on the Offer the proposal carries
+      (CP-01-008, CP-01-021, CP-01-025) and record what became of each value
+      itself. Only the side that read the document marks a value: the
+      receiver's marks say what its conversion used, with the disclosure date
+      unjudged, and the CASE_MANAGER's what the case took. When a report
+      carries several `csaf_vulnerability_report` documents, the first one fills
+      the case and the others stay display only.
     verification: >-
       `test/core/use_cases/received/test_case_from_csaf_report.py::test_a_missing_name_and_summary_come_from_the_csaf_document`
       offers a report with no case yet, a `csaf_vulnerability_report` attachment
       and no name, and checks that the case a separate CASE_MANAGER creates takes
       its inputs from the document;
-      `::test_only_the_creating_side_marks_what_shaped_the_case` checks that the
-      receiver's record keeps every value display only while the CASE_MANAGER's
-      record marks what the case took.
+      `::test_the_side_that_converts_the_document_marks_what_it_used` checks that
+      the receiver's record marks what its conversion used while the CASE_MANAGER
+      keeps no record, and
+      `::test_the_case_manager_marks_what_it_read_when_no_inputs_are_stated` that
+      the CASE_MANAGER's record marks what the case took when the proposal states
+      no `caseInputs`.
     adr:
     - ADR-0184
     stories:
@@ -146,7 +154,7 @@ groups:
       and
       `::test_csaf_on_a_report_that_already_has_a_case_changes_no_case_data` send
       a CSAF document of another category, and one on a report that already has a
-      case, and check that the case data does not change and no outcome is marked;
+      case, and check that the case data does not change and no outcome is logged;
       `::test_csaf_on_the_proposal_itself_changes_no_case_data` checks that a
       document on a proposal's own report, with no carried Offer, fills nothing.
     adr:
@@ -172,7 +180,7 @@ groups:
       `test/core/use_cases/received/test_case_from_csaf_report.py::test_a_vultron_field_beats_the_csaf_value`
       offers a report whose name
       and `proposedEmbargo` differ from its CSAF document, and checks that the case
-      takes the Vultron values and the record marks the CSAF values overridden;
+      takes the Vultron values and the creation logs the CSAF values overridden;
       `::test_an_offer_embargo_that_has_run_out_sets_no_csaf_date_aside` checks
       that a `proposedEmbargo` already ended states no value, so the document's
       date is applied.
@@ -209,10 +217,10 @@ groups:
       receiver does for a report with no CSAF document. A schema default, such as
       the TLP label `CLEAR`, is filled in by a parser and was never sent.
     verification: >-
-      `test/core/use_cases/received/test_submit_report_csaf.py::test_an_omitted_field_with_a_schema_default_has_no_stored_value`
+      `test/core/use_cases/received/test_submit_report_csaf.py::test_an_omitted_field_with_a_schema_default_is_not_read`
       delivers a document whose reference omits the `category` that the schema
-      defaults to `external`, and checks that the stored record holds no value for
-      it.
+      defaults to `external`, and checks that the reading holds no value for it
+      and the receipt's log names none.
       `test/wire/csaf/test_reader.py::test_a_schema_default_is_not_claimed_from_an_invalid_document_either`
       checks the same of a schema-invalid document.
     adr:
@@ -492,15 +500,15 @@ groups:
     kind: project
     statement: >-
       This codebase MUST check each attached CSAF 2.1 document against the full
-      CSAF 2.1 schema at receipt, and record a verdict of schema-valid or
+      CSAF 2.1 schema at receipt, and reach a verdict of schema-valid or
       schema-invalid with each schema error.
     rationale: >-
       The receiver wants to know at receipt whether the document holds together,
       and the errors tell its human what is wrong.
     verification: >-
-      `test/core/use_cases/received/test_submit_report_csaf.py::test_receipt_stores_the_schema_verdict_and_its_errors`
+      `test/core/use_cases/received/test_submit_report_csaf.py::test_receipt_logs_the_schema_verdict_and_its_errors`
       delivers a schema-valid and a schema-invalid CSAF document and reads the
-      stored verdict and its errors.
+      verdict and its errors from the receipt's log.
       `test/core/models/test_report_claims.py::test_a_schema_invalid_verdict_needs_its_errors`
       checks that a verdict and its errors cannot disagree.
   - id: CSAF-04-002
@@ -516,8 +524,8 @@ groups:
     verification: >-
       `test/core/models/test_report_claims.py::test_the_verdict_is_one_of_two_values`
       refuses any verdict value but schema-valid and schema-invalid, and
-      `test/core/use_cases/received/test_submit_report_csaf.py::test_the_stored_verdict_is_only_ever_schema_valid_or_schema_invalid`
-      reads the values that receipts store.
+      `test/core/use_cases/received/test_submit_report_csaf.py::test_the_logged_verdict_is_only_ever_schema_valid_or_schema_invalid`
+      reads the values that receipts log.
     relationships:
     - rel_type: extends
       spec_id: CSAF-04-001
@@ -538,47 +546,13 @@ groups:
       and the skip is logged at INFO with the activity and its sender.
       `test/wire/csaf/test_reader.py::test_each_unreadable_field_is_skipped_and_named`
       checks the skip of each kind of unreadable field.
-  - id: CSAF-04-004
-    priority: MUST
-    kind: project
-    statement: >-
-      This codebase MUST store with each received report that has a CSAF
-      attachment the verdict, each value it read, and what became of each value:
-      applied, overridden by a Vultron field, or kept for display only.
-    rationale: >-
-      A human who validates the report sees what the document claimed and which
-      claims shaped the case. Fields that set no case input, such as the TLP label,
-      `involvement` and `acknowledgments`, are kept for that display. A case
-      records no public credit, so `acknowledgments` stays display only
-      (ADR-0218).
-    verification: >-
-      `test/core/use_cases/received/test_submit_report_csaf.py::test_the_report_keeps_a_record_of_what_its_csaf_claimed`
-      reads the stored record, checks that each value read starts display only,
-      and stores an overridden and an applied outcome on it.
-      `test/core/models/test_report_claims.py::test_each_outcome_is_recorded_and_survives_the_store`
-      checks that each outcome survives the store.
-  - id: CSAF-04-005
-    priority: MUST_NOT
-    kind: project
-    statement: >-
-      This codebase MUST NOT send the record of CSAF-04-004 to another actor.
-    rationale: >-
-      The record is the receiver's own judgment. Each actor that receives the
-      report forms its own.
-    verification: >-
-      `test/core/use_cases/received/test_submit_report_csaf.py::test_the_claims_record_is_never_sent`
-      checks that no sealed outbox body after receipt carries the record or its
-      verdict and outcome values.
-    relationships:
-    - rel_type: extends
-      spec_id: CSAF-04-004
   - id: CSAF-04-006
     priority: MUST
     kind: project
     statement: >-
-      This codebase MUST record a case-split signal with the report when the
-      vulnerabilities of its CSAF document differ in public status, in P, X or A,
-      or in their future disclosure dates.
+      This codebase MUST raise a case-split signal for a report, and log it at INFO
+      when it receives the report, when the vulnerabilities of its CSAF document
+      differ in public status, in P, X or A, or in their future disclosure dates.
     rationale: >-
       One case takes the most cautious value (CSAF-03-002 to CSAF-03-005), which
       can hold back a vulnerability whose state differs. The Case Owner decides
@@ -587,7 +561,8 @@ groups:
       `test/core/use_cases/received/test_submit_report_csaf_signals.py::test_vulnerabilities_that_differ_in_exploitation_raise_a_split_signal`
       and `::test_vulnerabilities_that_differ_in_public_status_raise_a_split_signal`
       attach documents whose vulnerabilities differ in X and A, and in public
-      status and future disclosure date, and read the stored case-split signal;
+      status and future disclosure date, and read the case-split signal from the
+      receipt's log;
       `::test_agreeing_vulnerabilities_raise_no_split_signal` checks that agreeing
       ones raise none. `test/core/services/test_report_case_inputs.py` checks the
       signal's differences one by one.
@@ -595,10 +570,10 @@ groups:
     priority: MUST
     kind: project
     statement: >-
-      This codebase MUST record a candidate-parties signal with the report when the
-      vendors of the products that its CSAF document lists as known affected are
-      more than one, or include a vendor whose name differs from the receiving
-      actor's `name`.
+      This codebase MUST raise a candidate-parties signal for a report, and log it
+      at INFO when it receives the report, when the vendors of the products that
+      its CSAF document lists as known affected are more than one, or include a
+      vendor whose name differs from the receiving actor's `name`.
     rationale: >-
       Affected products name the parties that a case needs, for example when a
       coordinator or one of several vendors receives the report. Party discovery
@@ -609,8 +584,8 @@ groups:
       `test/core/use_cases/received/test_submit_report_csaf_signals.py::test_two_affected_vendors_raise_a_candidate_parties_signal`
       and `::test_one_affected_vendor_other_than_the_receiver_is_a_candidate`
       attach a document with two affected vendors, and one with a single affected
-      vendor whose name is not the receiver's, and read the stored
-      candidate-parties signal of each;
+      vendor whose name is not the receiver's, and read the candidate-parties
+      signal of each from the receipt's log;
       `::test_the_receiver_as_the_only_affected_vendor_raises_no_signal` checks
       that the receiver's own name raises none.
   - id: CSAF-04-008
@@ -625,7 +600,7 @@ groups:
     verification: >-
       `test/core/use_cases/received/test_submit_report_csaf_signals.py::test_vulnerabilities_that_differ_in_exploitation_raise_a_split_signal`
       and `::test_two_affected_vendors_raise_a_candidate_parties_signal` check
-      that the receipt that stores a signal sends only its case proposal: no
+      that the receipt that logs a signal sends only its case proposal: no
       split, suggestion or invitation follows it.
     relationships:
     - rel_type: extends
@@ -674,6 +649,120 @@ groups:
       document setting P, X or A proposes no embargo end, and
       `::test_a_past_disclosure_date_proposes_no_embargo_end` that a disclosure
       date already passed when the Offer is sent proposes no embargo end.
+  - id: CSAF-04-011
+    priority: MUST
+    kind: project
+    statement: >-
+      This codebase MUST log at INFO, when it receives a report with a CSAF
+      attachment, the schema verdict and its errors and each value it read from the
+      document.
+    rationale: >-
+      An operator who looks into a report sees what its document claimed at
+      receipt, before anything uses it. The log is the receiver's own and is never
+      sent; each actor that receives the report reads the document for itself.
+    verification: >-
+      `test/core/use_cases/received/test_submit_report_csaf.py::test_receipt_logs_the_schema_verdict_and_its_errors`
+      delivers a schema-valid and a schema-invalid CSAF document and checks that
+      the INFO log of each receipt names the activity, its sender, the verdict and
+      each schema error; `::test_receipt_logs_each_value_read` checks that it
+      logs each value read, with the activity and its sender.
+    relationships:
+    - rel_type: extends
+      spec_id: CSAF-04-001
+  - id: CSAF-04-012
+    priority: MUST
+    kind: project
+    statement: >-
+      This codebase MUST log at INFO, where it turns a report's CSAF document into
+      case inputs, each value of the document that it applied and each that a
+      Vultron field overrode: the report receiver when it converts the document
+      into its proposal's `caseInputs`, and the CASE_MANAGER when it creates a
+      case from a document it read itself.
+    rationale: >-
+      Only the side that reads the document knows which of its values shaped the
+      case. When the proposal carries `caseInputs`, the CASE_MANAGER reads no
+      document (CP-01-028), so the receiver's conversion is the one place the
+      outcomes are known; otherwise the CASE_MANAGER judges them at case creation,
+      where it also judges the disclosure date (CP-01-023). A Vultron field beats
+      the document's value (CSAF-02-003).
+    verification: >-
+      `test/core/use_cases/received/test_case_from_csaf_report.py::test_a_vultron_field_beats_the_csaf_value`
+      creates a case from a CSAF report whose Offer states a name and takes the
+      document's summary, and checks that the INFO log of the creation names the
+      summary as applied and the name as overridden.
+      `test/core/behaviors/case/nodes/test_proposal_case_inputs.py::test_case_creation_logs_each_applied_and_overridden_value`
+      checks that each line names the value, the case, the activity and its
+      sender.
+      `test/core/use_cases/received/test_case_from_csaf_report.py::test_the_side_that_converts_the_document_logs_what_it_used`
+      checks that the receiver logs what its `caseInputs` took, with the Offer
+      and its sender, and that the CASE_MANAGER then logs no outcome.
+    relationships:
+    - rel_type: extends
+      spec_id: CSAF-04-011
+  - id: CSAF-04-013
+    priority: MUST
+    kind: project
+    statement: >-
+      A reader that raises a signal of CSAF-04-006 after the report is received
+      MUST measure each future disclosure date against the instant of its own act.
+    rationale: >-
+      A signal informs the decision of the act that reads it. A disclosure date that
+      was in the future at receipt may have passed when the Case Owner weighs a
+      split, and the split is weighed on the case as it is then. The receipt's INFO
+      log keeps the signal as it was at receipt.
+    verification: >-
+      `test/core/use_cases/received/test_submit_report_csaf_signals.py::test_a_later_reading_measures_disclosure_dates_at_its_own_act`
+      raises the case-split signal, from the stored report, for a document whose
+      only differing vulnerability has a disclosure date between receipt and the
+      reading act's instant, and checks that the reading raises no
+      future-disclosure-date difference.
+    relationships:
+    - rel_type: refines
+      spec_id: CSAF-04-006
+  - id: CSAF-04-014
+    priority: MUST_NOT
+    kind: project
+    statement: >-
+      This codebase MUST NOT store a record of what a report's CSAF document
+      claimed apart from the report.
+    rationale: >-
+      The report stays as received (VM-08-002), so the claims can always be read
+      from it again. A stored copy had no reader and two writers, the report
+      receiver and the CASE_MANAGER, whose copies had to agree.
+    verification: >-
+      `test/core/use_cases/received/test_case_from_csaf_report.py::test_a_csaf_report_that_creates_a_case_leaves_no_claims_record`
+      creates a case from the same report with and without a CSAF document, with
+      and without `caseInputs`, and checks that the document adds no stored type
+      to the receiver's store and only the case content it filled to the
+      CASE_MANAGER's.
+      `test/core/use_cases/received/test_submit_report_csaf.py::test_receipt_stores_nothing_beside_the_report`
+      checks the receipt alone.
+    relationships:
+    - rel_type: depends_on
+      spec_id: VM-08-002
+  - id: CSAF-04-015
+    priority: MUST
+    kind: project
+    statement: >-
+      A reader that needs what a report's CSAF document claimed, their outcomes or
+      a signal MUST read them again from the stored report and its case proposal.
+    rationale: >-
+      Nothing stores them (CSAF-04-014). A reader that computes them at its own
+      act also measures each date at that act (CSAF-04-013).
+    verification: >-
+      `test/core/use_cases/received/test_submit_report_csaf_signals.py::test_a_later_reading_measures_disclosure_dates_at_its_own_act`
+      reads the stored report's attachment again with the wire reader and raises
+      its signals from that reading.
+      `test/core/use_cases/received/test_case_from_csaf_report.py::test_the_side_that_converts_the_document_logs_what_it_used`
+      computes the conversion's outcomes again from the stored report with
+      `used_claims` and checks that they match what the receiver logged.
+      Neither would fail on its own if a reader used a stored copy instead, so
+      `test/core/use_cases/received/test_case_from_csaf_report.py::test_a_csaf_report_that_creates_a_case_leaves_no_claims_record`
+      checks that no such copy exists: with nothing else stored, a read of the
+      report is the only source a reader has.
+    relationships:
+    - rel_type: refines
+      spec_id: CSAF-04-014
 - id: CSAF-05
   title: Following the CSAF 2.1 Draft
   specs:
@@ -722,7 +811,7 @@ groups:
       `test/metadata/test_csaf_regenerate.py::test_regeneration_reproduces_the_committed_models`
       regenerates the models from the pinned local copy through a temporary
       staging directory, with network access refused, and compares them byte for
-      byte with `vultron/wire/csaf/models/`, counting a stray module as stale.
+      byte with `vultron/core/models/csaf/`, counting a stray module as stale.
   - id: CSAF-05-004
     priority: MUST_NOT
     kind: project
@@ -889,7 +978,13 @@ groups:
       validates a projection cut by each profile against the pinned local copy of
       the CSAF 2.1 schema and checks its category;
       `::test_the_schema_check_is_not_vacuous` checks that the same validator
-      refuses an invalid document.
+      refuses an invalid document. Both call sites take the category from one
+      selection: `::test_the_shared_selection_gives_csaf_base_while_no_case_holds_products`
+      checks it, and
+      `test/core/behaviors/report/test_publication_draft_projection.py::test_the_draft_takes_its_category_from_the_shared_selection`
+      and
+      `test/adapters/driving/fastapi/routers/test_case_csaf_route.py::test_the_endpoint_takes_its_category_from_the_shared_selection`
+      check that each call site asks it.
     relationships:
     - rel_type: refines
       spec_id: CSAF-05-001
@@ -972,14 +1067,17 @@ groups:
     priority: MUST
     kind: project
     statement: >-
-      A CSAF projection MUST take its acknowledgments from its caller, or from
-      the participants that hold the `REPORTER` role when the caller supplies
-      none, and MUST NOT derive them from other case data.
+      A CSAF projection MUST take its acknowledgments from its caller, or, at
+      the operator CSAF endpoint only, from the participants that hold the
+      `REPORTER` role when the caller supplies none, and MUST NOT derive them
+      from other case data.
     rationale: >-
       A case records no public credit, so a projection needs an input from
       outside the case; the `REPORTER` default is an implementation choice that
-      ADR-0218 permits. Any other case data, such as a finder named in a
-      report, is text with no credit meaning (ADR-0078).
+      ADR-0218 permits. The public draft takes no default, because the public
+      profile omits the participants and a projection holds no value its
+      profile omits (CSAF-06-002). Any other case data, such as a finder named
+      in a report, is text with no credit meaning (ADR-0078).
     adr:
     - ADR-0219
     - ADR-0218
@@ -991,6 +1089,10 @@ groups:
       `::test_with_no_caller_credit_the_document_credits_the_default` and
       `::test_a_caller_that_credits_no_one_gives_no_acknowledgments` render each
       case;
+      `test/adapters/driving/fastapi/routers/test_case_csaf_route.py::test_the_endpoint_credits_the_reporter_participants`
+      checks the endpoint's default, and
+      `test/core/behaviors/report/test_publication_draft_projection.py::test_the_public_draft_names_no_reporter_participant`
+      that the public draft credits no one;
       `test/core/models/test_case_projection_profile.py::test_the_default_credit_is_the_reporter_participants`
       checks that the default names the `REPORTER` participants and no one else,
       and `::test_a_participant_held_by_id_is_not_credited` that a participant
@@ -1000,15 +1102,27 @@ groups:
     kind: project
     statement: >-
       The status of each `document.involvement` action of a CSAF projection MUST
-      be `completed` for a ledger fact, and MUST NOT be `attempted` or
-      `planned`.
+      be `completed` for a ledger fact. An invitee's unanswered invitation to an
+      embargo that the register shows as proposed or in force MUST give an
+      `outstanding` `confirmation`. A participant in RM `DEFERRED` MUST give a
+      `deferred` `assessment`, or a `deferred` `coordination` once it had
+      accepted the report. Each such action MUST be `discontinued` instead when
+      its participant has left the case, by removal or RM `CLOSED`. A deferral
+      that the participant closed the report from MUST also be `discontinued`.
+      An action MUST NOT be `attempted` or `planned`.
     rationale: >-
-      A ledger entry records a completed act. A failed delivery is a fact about
+      A ledger entry records a completed act, and the open work at the position
+      is read from the participants the preview shows: their consent rows,
+      status histories and removal facts, and the embargo register, never the
+      case (CSAF-06-001). An answer to a rejected, cancelled or replaced
+      embargo version changes nothing (CM-18-003), and a participant that has
+      left answers nothing more (CM-23-018). A failed delivery is a fact about
       the outbox, not about the case, and Vultron records no intentions.
     adr:
     - ADR-0219
     lint_suppress:
-    # the status a ledger fact takes and the two it never takes are one rule
+    # the status each source of an action takes and the two no action takes are
+    # one rule
     - compound_statement
     verification: >-
       `test/wire/csaf/test_projection.py::test_each_act_with_a_csaf_meaning_is_one_completed_action`
@@ -1016,6 +1130,17 @@ groups:
       CSAF meaning and checks each action's category and status, and
       `::test_the_public_projection_has_no_involvement` checks that the public
       profile, which omits the ledger, gives no involvement.
+      `test/wire/csaf/test_projection_state_actions.py::test_an_unanswered_invitation_is_an_outstanding_confirmation`
+      checks an invitation to the embargo in force and to a proposal, and
+      `::test_an_invitation_to_a_closed_embargo_version_is_not_open` that one
+      to a rejected, cancelled or replaced version gives no action;
+      `::test_a_deferred_participant_gives_a_deferred_action` checks the
+      category before and after accepting the report;
+      `::test_a_removed_participant_discontinues_its_open_actions`,
+      `::test_a_closed_participant_discontinues_its_open_invitation` and
+      `::test_closing_the_report_from_a_deferral_discontinues_it` check
+      `discontinued`; and `::test_no_action_is_attempted_or_planned` checks
+      every status of a projection with open and left work.
   - id: CSAF-06-011
     priority: MUST
     kind: project
@@ -1030,3 +1155,50 @@ groups:
     verification: >-
       `test/wire/csaf/test_projection.py::test_the_tlp_label_is_fixed_by_the_profile`
       checks the label of a projection cut by each profile.
+  - id: CSAF-06-012
+    priority: MUST
+    kind: project
+    statement: >-
+      The draft step of the publication pipeline MUST use the public profile,
+      and the operator CSAF endpoint MUST use the joined profile.
+    rationale: >-
+      Each call site's audience fixes what may leave the case: a publication
+      is read by anyone, while the operator hands the coordination document to
+      a party the case already trusts. A call site that chose its profile per
+      request could publish what only a joined participant may see.
+    adr:
+    - ADR-0219
+    lint_suppress:
+    # one rule: each call site is bound to its own profile
+    - compound_statement
+    verification: >-
+      `test/core/behaviors/report/test_publication_draft_projection.py::test_the_publication_tree_drafts_a_schema_valid_public_projection`
+      runs the publication tree on a stored replica and checks that the draft
+      is a schema-valid `final` document of the public profile, and
+      `::test_the_public_draft_holds_none_of_the_joined_only_content` that it
+      holds none of the case content, report text, Case Owner or notes that only
+      the joined profile includes;
+      `test/adapters/driving/fastapi/routers/test_case_csaf_route.py::test_the_endpoint_returns_the_joined_interim_projection`
+      checks that the endpoint returns a schema-valid `interim` document of the
+      joined profile.
+  - id: CSAF-06-013
+    priority: MUST_NOT
+    kind: project
+    statement: >-
+      The operator CSAF endpoint MUST NOT write to the DataLayer, add a ledger
+      entry or send an activity.
+    rationale: >-
+      The endpoint is a read of the actor's replica. The operator gives the
+      document to the outside party out of band, so a projection is no case
+      event and no message.
+    adr:
+    - ADR-0219
+    lint_suppress:
+    # the three are one rule: the endpoint is a read
+    - compound_statement
+    verification: >-
+      `test/adapters/driving/fastapi/routers/test_case_csaf_route.py::test_the_endpoint_writes_nothing`
+      compares every row of the actor's store, its ledger entries and its inbox
+      and outbox queues before and after a request, and
+      `::test_the_write_check_is_not_vacuous` checks that the comparison sees a
+      write.

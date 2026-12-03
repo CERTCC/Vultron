@@ -149,7 +149,7 @@ class RelayCreationTimeRevisionNode(RelayEmbargoInviteToEachNode):
     }
 
     @classmethod
-    def _domain_port_remappings(cls) -> dict[str, str]:
+    def _relay_input_remappings(cls) -> dict[str, str]:
         return {
             "case_id": "/case_id",
             CANDIDATE_KEY: f"/{CANDIDATE_KEY}",

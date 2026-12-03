@@ -73,6 +73,10 @@ _ADD_OBJECT_TO_CASE_SEMANTICS: frozenset[MessageSemantics] = frozenset(
     and entry.pattern.target_ == VOtype.VULNERABILITY_CASE
 ) - {
     MessageSemantics.REINSTATE_PARTICIPANT_IN_CASE,
+    # The CASE_MANAGER's own seating entry: a participant record joins a case
+    # only as the consequence of an act the CASE_MANAGER records (VAM-01-020,
+    # VAM-06-004), never by a participant's generic Add.
+    MessageSemantics.ADD_CASE_PARTICIPANT_TO_CASE,
 }
 
 
@@ -187,7 +191,9 @@ class _CasesMixin:
             VultronValidationError: when the ``Add`` matches no receive-side
                 pattern that adds an object to a case, or matches one whose
                 object type has its own flow (an actor, whose ``Add`` is
-                the Case Owner's reinstatement, ADR-0199; ``CaseStatus``;
+                the Case Owner's reinstatement, ADR-0199; a
+                ``CaseParticipant``, whose ``Add`` is the CASE_MANAGER's own
+                seating entry, VAM-06-004; ``CaseStatus``;
                 and ``EmbargoEvent``, whose ``Add`` is the Case Owner's
                 activation, ADR-0180).
         """
@@ -271,6 +277,7 @@ class _CasesMixin:
         context_id: str,
         to: list[str],
         *,
+        in_reply_to: str | None,
         at: datetime,
     ) -> str:
         """Create and persist an ``Announce(VulnerabilityCase)`` activity.
@@ -314,6 +321,7 @@ class _CasesMixin:
             actor=actor,
             context=context_id,
             to=to,
+            in_reply_to=in_reply_to,
             at=at,
         )
         # One transaction, so a body that cannot be signed leaves no stored,
