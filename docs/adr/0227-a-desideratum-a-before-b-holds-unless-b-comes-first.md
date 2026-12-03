@@ -74,7 +74,7 @@ The decision has four parts.
 ## Validation
 
 The requirements that carry each part name their tests.
-A test scores one history of each kind in the table of part 1 and asserts its result.
+A test scores one history of each kind that part 1 lists (A before B, a tie, A without B, neither, and B before A) and asserts its result.
 
 ## Pros and Cons of the Options
 

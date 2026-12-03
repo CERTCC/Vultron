@@ -89,8 +89,8 @@ The decision has five parts.
 - Good, because the defensive action rules can name a desideratum, and move advice scores the acts that cause the new facts.
 - Good, because a mitigation held during an embargo counts, while its publication stays a separate fact.
 - Good, because fix published becomes a fact apart from public awareness.
-- Neutral, because a case whose participants offer no tagged references measures the same as today, with no defensive fact.
 - Good, because an embargo ends on a published defense only when the publication says it discloses the vul, or the Case Owner chose to read silence that way.
+- Neutral, because a case whose participants offer no tagged references measures the same as today, with no defensive fact.
 - Bad, because a case reference gains two fields, which changes the stored model and the wire format.
 - Bad, because whether a publication would let an adversary reproduce the vul is a judgment the offerer makes, and two participants can judge the same resource differently.
 - Bad, because a participant can tag a reference wrongly, and the protocol cannot check it; the tag is a claim, recorded as its author made it.
@@ -102,7 +102,7 @@ A demo recording offers a private mitigation during an embargo and a public patc
 
 ## Pros and Cons of the Options
 
-### Case facts read from tagged case references that state whether their resource is public
+### Case facts read from tagged case references that state whether their resource is public and whether it discloses the vul
 
 - Good, because the CASE_MANAGER already admits and ledgers references.
 - Good, because the CVE reference tags already name the kinds of resource.
@@ -129,7 +129,7 @@ A message that publishes a mitigation, an exploit or an advisory, with its conte
 
 - Good, because publication becomes an act that a participant takes, with its own semantics.
 - Bad, because it needs a new message type, a pattern and a use case before any measure can read it.
-- Neutral, because it can come later and produce the same facts; Issue #6714's follow-up Idea weighs it.
+- Neutral, because it can come later and produce the same facts; the follow-up Idea #6912 weighs it.
 
 ### Facts inferred from when a reference is admitted
 
