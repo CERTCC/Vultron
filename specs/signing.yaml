@@ -81,22 +81,23 @@ groups:
     kind: protocol
     statement: >-
       An activity that embeds an act or an object another actor wrote MUST carry either
-      that act or object exactly as it was received, its author's `proof` included, or
-      only its id, never a copy re-serialized from a parsed or stored record.
+      that act or object exactly as its author signed it, its author's `proof` included,
+      or only its id.
     rationale: >-
       A reply asserts "I answered the act you sent", and only the author's own proof on
       the exact JSON shows what the author sent. A proof covers the JSON as sent
-      (SIG-01-003), so a re-serialized copy cannot carry it: a dropped key, a default or
-      an alias change breaks it. A copy without it is signed only by the outer sender,
-      so a forged act could not be told from the real one. For a received act the exact
-      JSON is the body the receiver holds as received (ADR-0149); for the sender's own
-      act it is the body its outbox sealed. An object another actor wrote, such as a
-      reporter's report or a proposer's case proposal, is carried as the JSON it had in
-      the signed act that carried it. Objects carry their author's own proof too, so
-      they can be checked outside the activities that carry them; signing objects and
-      verifying their proofs come with #6843, and until then such an object is covered
-      by the proof of the act it travels in, or is sent by id. The id alone is always
-      allowed, since the receiver resolves it from its own record or from the origin.
+      (SIG-01-003), so a copy re-serialized from a parsed or stored record cannot carry
+      it: a dropped key, a default or an alias change breaks it. A copy without it is
+      signed only by the outer sender, so a forged act could not be told from the real
+      one. For a received act the exact JSON is the body the receiver holds as received
+      (ADR-0149); for the sender's own act it is the body its outbox sealed. An object
+      another actor wrote, such as a reporter's report in a case snapshot, carries its
+      author's own proof (SIG-01-005), so it can be checked outside the activities that
+      carry it, and is embedded as the JSON a held body carries it as, which the
+      carried-object index finds (SIG-01-006). An object of the sender's own may travel
+      unsigned inside a level the sender signs, which vouches for it. The id alone is
+      always allowed, since the receiver resolves it from its own record or from the
+      origin.
     verification: >-
       `test/architecture/test_embedded_acts_as_sent.py::test_every_embedding_factory_embeds_the_act_as_sent`
       builds every factory that embeds an act from a received, signed act and checks
@@ -116,11 +117,82 @@ groups:
       `test_only_the_shared_helper_makes_an_object_dump_json_it_was_given` fails on a
       copy made outside `factories._held`; and
       `test/adapters/driven/trigger_activity_adapter/test_objects_as_carried.py` checks
-      that the CASE_MANAGER's `Add` of a reporter's report or an offered item carries
-      it as the `Offer` did.
+      that the CASE_MANAGER's `Add` of a reporter's report or an offered item, and its
+      case snapshot's report, carry it as its author signed it.
     relationships:
     - rel_type: refines
       spec_id: SIG-01-003
+    adr:
+    - ADR-0222
+    stories:
+    - story_2022_089
+    - story_2022_035
+  - id: SIG-01-005
+    priority: MUST
+    kind: protocol
+    statement: >-
+      Every object an actor writes and sends MUST carry a `proof` made with its author's
+      key, or sit inside an object of the same author that carries one.
+    rationale: >-
+      An object covered only by the proof of the activity that first carried it proves
+      nothing once another actor lifts it out, as a CASE_MANAGER lifts a reporter's
+      report into a case snapshot (FEP-8b32 "signed activity with embedded signed
+      object"). The signer of an object is the actor that wrote that version: a new
+      version is signed by the owner or updater that made it, and an object the
+      CASE_MANAGER derives or copies is its own. On a type whose `attributedTo` names
+      the actor that wrote it (a report, a note, a case proposal), that actor is the
+      `attributedTo`; on a type whose `attributedTo` names a subject, such as a
+      participant record, a consent row or a case, the CASE_MANAGER that writes the
+      record signs it, and `attributedTo` keeps its meaning. An object inside an object
+      of the same author is vouched for by that object's proof. An actor profile is
+      not signed this way: an inline profile of another actor is its sender's
+      assertion, vouched for by the sender's proof, and no key is read from it
+      (SIG-02-003, SIG-02-004).
+    verification: >-
+      `test/adapters/test_signed_objects.py::test_an_own_object_carries_its_authors_proof`
+      seals an activity carrying its actor's report and verifies the report's own
+      proof by the actor's key, and
+      `test_another_authors_object_and_a_profile_are_not_signed_by_the_sender`
+      checks the outbox leaves another author's report and an actor profile unsigned
+      by its own key.
+    relationships:
+    - rel_type: refines
+      spec_id: SIG-01-001
+    adr:
+    - ADR-0222
+    stories:
+    - story_2022_089
+    - story_2022_035
+  - id: SIG-01-006
+    priority: MUST
+    kind: project
+    statement: >-
+      This codebase MUST record, for each signed version of an object whose type's
+      `attributedTo` names its author, the id of the message whose held body carries
+      that version and the version's slot in that body, in the same transaction as
+      that body's first save.
+    rationale: >-
+      A CASE_MANAGER embeds a reporter's report in a case snapshot long after the
+      `Offer` that carried it, and must embed it exactly as the reporter signed it
+      (SIG-01-004). The signed bytes are never copied: they stay in the received
+      record's body (ADR-0149) or the outbox's sealed body, and the index names where.
+      A version is the digest of the object's own fields as stored, so a new version,
+      such as one an `Update` carried, gets its own row naming the message that
+      carried it. Each row is written once, so the first message that carried a
+      version names it, and in the body's own transaction, so no body is held without
+      its rows (ADR-0146). The index is read only through `factories._held`. A store
+      saved before the index has no rows and is recreated, not migrated (ADR-0175). An
+      object of any other type that the CASE_MANAGER sends is its own, so its outbox
+      signs it and no row is needed.
+    verification: >-
+      `test/adapters/driven/trigger_activity_adapter/test_objects_as_carried.py::test_a_received_signed_report_is_indexed_with_its_body`
+      saves a received record and reads the report's row, and
+      `test_a_case_snapshot_embeds_the_report_as_its_reporter_signed_it` builds a
+      CASE_MANAGER's case snapshot from the stored report and verifies the embedded
+      report by the reporter's key, and a forged copy fails.
+    relationships:
+    - rel_type: implements
+      spec_id: SIG-01-004
     adr:
     - ADR-0222
     stories:
@@ -343,24 +415,31 @@ groups:
     priority: MUST
     kind: protocol
     statement: >-
-      When a received activity embeds another act, at any depth, a receiver MUST accept
-      it only if every level carries a `proof` that verifies by the key of that level's
-      own `actor`; a level by the same author as the level around it may rely on that
-      level's proof. For example, an `Accept` of an `Invite` verifies by the invitee's
-      key and its `Invite` by the inviter's; otherwise the whole activity is refused.
+      When a received activity embeds an act or an object, at any depth, a receiver MUST
+      accept it only if every level that carries a `proof` verifies by the key of that
+      level's own signer and every act or object another actor wrote carries its
+      author's `proof`. For example, an `Accept` of an `Invite` verifies by the
+      invitee's key and its `Invite` by the inviter's; otherwise the whole activity is
+      refused.
     rationale: >-
-      An embedded act travels exactly as its author sent it (SIG-01-004), so its own
-      proof shows its author wrote it, whoever relays it. Without this check a forged
-      `Accept(Invite)`, whose `Invite` is signed only by the invitee, would read as the
-      Owner's offer. An embedded act of the actor whose proof already covers it needs no
-      proof of its own, since that proof shows the same actor wrote it. A bare id is not
-      refused: it is resolved from the receiver's own record or fetched from its
-      origin. The ledger snapshot check (SIG-04-002) is a case of this rule, wherever
-      the ledger entry sits. Embedded objects join this check when they carry their own
-      proofs (#6843). The prototype refuses, before fetching any key, a delivery that
-      embeds more than 64 acts whose proofs it must check or whose proofs name more
-      than 16 distinct authors, so one delivery cannot make a receiver fetch and verify
-      without bound; a reply, a relay or a ledger entry embeds a handful.
+      An embedded act or object travels exactly as its author signed it (SIG-01-004),
+      so its own proof shows its author wrote it, whoever relays it. Without this check
+      a forged `Accept(Invite)`, whose `Invite` is signed only by the invitee, would read
+      as the Owner's offer, and a forged report in a case snapshot would read as the
+      reporter's. An act's signer is its `actor` (SIG-05-005); an object's signer is the
+      actor whose key its proof names, and on a type whose `attributedTo` names its
+      author (a report, a note, a case proposal) it must be that author. A level that
+      carries no proof is vouched for by the nearest signed level around it, so an act
+      or object of the same author as that level needs no proof of its own; another
+      author's object is told by its `attributedTo` on those types. A bare id is not
+      refused: it is resolved from the receiver's own record or fetched from its origin.
+      The ledger snapshot check (SIG-04-002) is a case of this rule, wherever the ledger
+      entry sits. Who may write a record, such as the CASE_MANAGER for a participant
+      record, is the received use case's own check (HP-01-006). The prototype refuses,
+      before fetching any key, a delivery that embeds more than 64 acts or objects whose
+      proofs it must check or whose proofs name more than 16 distinct authors, so one
+      delivery cannot make a receiver fetch and verify without bound; a reply, a relay
+      or a ledger entry embeds a handful.
     verification: >-
       `test/adapters/driving/fastapi/test_embedded_act_proofs.py::test_a_forged_embedded_invite_is_refused`
       verifies an `Accept(Invite)` whose `Invite` is signed only by the invitee;
@@ -376,7 +455,10 @@ groups:
       rule in every act; and
       `test_a_delivery_embedding_more_proofs_than_the_cap_is_refused_unfetched` and
       `test_a_delivery_naming_more_authors_than_the_cap_is_refused_unfetched` check the
-      caps.
+      caps; and `test_a_forged_report_in_a_case_snapshot_is_refused`,
+      `test_another_authors_unsigned_report_is_refused` and
+      `test_a_report_signed_by_another_than_its_author_is_refused` check embedded
+      objects.
     relationships:
     - rel_type: implements
       spec_id: SIG-01-004

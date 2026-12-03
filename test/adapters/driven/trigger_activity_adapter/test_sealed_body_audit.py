@@ -1155,19 +1155,21 @@ _EMBED_ANOTHER_ACTORS_ACT = frozenset(
 
 
 @pytest.mark.spec("SIG-01-004")
+@pytest.mark.spec("SIG-01-006")
 @pytest.mark.parametrize("method", sorted(RECIPES))
 def test_an_embedded_act_is_sealed_as_its_author_sent_it(world, method):
-    """Every act a sealed body embeds that another actor wrote carries that
-    author's proof, which verifies: it is the act as received, never a dump
-    of a parsed or stored copy (ADR-0222), so the receiver's check
-    (SIG-03-006) admits it."""
+    """Every act or object a sealed body embeds that another actor wrote
+    carries that author's proof, which verifies: it is the act or object as
+    its author signed it, never a dump of a parsed or stored copy
+    (ADR-0222), so the receiver's check (SIG-03-006) admits it."""
     needing = list(acts_needing_a_proof(_sealed_body_of(world, method)))
 
     if method in _EMBED_ANOTHER_ACTORS_ACT:
         assert needing, f"{method} embeds no act of another actor to check"
     for embedded in needing:
         assert embedded.carries_proof, (
-            f"{method} embedded {embedded.author}'s act at {embedded.where}"
+            f"{method} embedded {embedded.author}'s"
+            f" {'object' if embedded.is_object else 'act'} at {embedded.where}"
             " without its author's proof: a reconstruction (SIG-01-004)"
         )
         signing.verify(embedded.act, _published_key(embedded.author))

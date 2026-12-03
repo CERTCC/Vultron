@@ -18,7 +18,21 @@
     "context": "urn:uuid:e54656f1-e9c8-4ec5-9a69-6cbf725e510a",
     "published": "2026-06-01T19:12:00.000000+00:00",
     "updated": "2026-06-01T19:12:00.000000+00:00",
-    "content": "This is a note."
+    "content": "This is a note.",
+    "@context": [
+      "https://w3id.org/security/data-integrity/v2"
+    ],
+    "proof": {
+      "@context": [
+        "https://w3id.org/security/data-integrity/v2"
+      ],
+      "type": "DataIntegrityProof",
+      "cryptosuite": "eddsa-jcs-2022",
+      "verificationMethod": "https://vultron.example/users/finndervul#main-key",
+      "proofPurpose": "assertionMethod",
+      "created": "2026-06-01T19:12:00.000000+00:00",
+      "proofValue": "z2z95FXmgaUkUw7wN4GRqErHGJtpPmHbon3C18Pgma5g5gLLJoks5vcrddQ9aYqESE88FMKWnEfG1beDockE98AX7"
+    }
   },
   "proof": {
     "@context": [
@@ -31,6 +45,6 @@
     "verificationMethod": "https://vultron.example/users/finndervul#main-key",
     "proofPurpose": "assertionMethod",
     "created": "2026-06-01T19:12:00.000000+00:00",
-    "proofValue": "z3zTBBHAVPd3BeRty92aXiazGhpBJbJxJBh9u1gxJET7ZfQxxzM6zt62ypDiA3jPh2M4omrTjwhSLZ7iEe8TNxQiU"
+    "proofValue": "z3bbFsAW93XpWF2wixKMXXQ5Me3JCofbqDHxtizeZFEPrUiyfFSvbQgFSzUWWqJDRAyQbmb7jqoBgve9HsxoPsNM"
   }
 }

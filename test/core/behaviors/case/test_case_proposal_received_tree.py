@@ -70,6 +70,7 @@ from vultron.core.behaviors.case.nodes.proposal_announcement import (
     create_case_activity_id,
 )
 from vultron.core.models._helpers import _as_id
+from vultron.core.models._helpers.inbound import without_proofs
 from vultron.core.models.actor import CoreActor
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_ledger_entry import CaseLedgerEntry
@@ -87,6 +88,7 @@ from vultron.errors import (
 )
 
 # imported for vocabulary registration side-effect
+from vultron.wire.as2 import signing
 from vultron.wire.as2.vocab.objects.case_proposal import as_CaseProposal
 from vultron.wire.as2.vocab.objects.vulnerability_case import (  # noqa: F401
     as_VulnerabilityCase,
@@ -176,7 +178,9 @@ def _assert_entry_carries_rows_not_status_consent(
     ``ParticipantStatus`` it carries has a retired consent key.
     """
     carried = CaseParticipant.model_validate(
-        with_times(CaseParticipant, entry.payload_snapshot["object"])
+        with_times(
+            CaseParticipant, without_proofs(entry.payload_snapshot["object"])
+        )
     )
     assert carried.id_ == participant.id_
     assert carried.embargo_consents == participant.embargo_consents, (
@@ -478,9 +482,12 @@ class TestEmitCreateVulnerabilityCaseNode:
         assert "@context" in body, "the Create itself carries the context"
         carried = body["object"]
         (report,) = carried["vulnerabilityReports"]
-        assert "@context" not in carried
+        # A signed object adds only the data-integrity context its own proof
+        # needs (SIG-01-005), never the Create's (VM-10-004).
+        own_proof_only = [signing.DATA_INTEGRITY_CONTEXT]
+        assert carried.get("@context", own_proof_only) == own_proof_only
         assert isinstance(report, dict), report
-        assert "@context" not in report
+        assert report.get("@context", own_proof_only) == own_proof_only
 
     @pytest.mark.spec("AKM-02-004")
     @pytest.mark.spec("VM-10-001")
@@ -626,7 +633,7 @@ class TestEmitCreateVulnerabilityCaseNode:
         activity = VultronCreateCaseActivity.model_validate(
             with_times(
                 VultronCreateCaseActivity,
-                {key: value for key, value in body.items() if key != "proof"},
+                without_proofs(body),
             )
         )
         assert activity.context == case_id
