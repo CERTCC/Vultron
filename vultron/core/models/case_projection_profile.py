@@ -166,6 +166,22 @@ def _shows_statement(
     )
 
 
+def _vendor_and_projector_statements(
+    record: CaseParticipant, projector: str
+) -> CaseParticipant:
+    """A copy of *record* holding only the product statuses its vendor or
+    *projector* authored."""
+    return record.model_copy(
+        update={
+            "product_statuses": [
+                status
+                for status in record.product_statuses
+                if _shows_statement(record, status.attributed_to, projector)
+            ]
+        }
+    )
+
+
 @dataclass(frozen=True)
 class ProjectionProfile:
     """The profile one call site cuts a case by for a projection (ADR-0219).
@@ -225,17 +241,7 @@ class ProjectionProfile:
             return case
         participants = [
             (
-                record.model_copy(
-                    update={
-                        "product_statuses": [
-                            status
-                            for status in record.product_statuses
-                            if _shows_statement(
-                                record, status.attributed_to, projector
-                            )
-                        ]
-                    }
-                )
+                _vendor_and_projector_statements(record, projector)
                 if isinstance(record, CaseParticipant)
                 else record
             )
