@@ -1,0 +1,79 @@
+---
+title: "Defensive Case Facts: Mitigations, Detections and Published Fixes"
+status: draft
+kind: plan
+tracks:
+  - "#6905"   # A ≺ B reads ¬(B ≺ A); a group on the left orders its first member
+  - "#6906"   # a case reference states whether its resource is public
+  - "#6907"   # a public defense reference makes an unaware case public
+  - "#6908"   # the event history emits the five defensive facts
+  - "#6909"   # the defensive desiderata and their optional events
+  - "#6910"   # move advice and the defensive action rules
+  - "#6721"   # epic: desiderata beyond event order
+description: >
+  The plan for ADR-0227 and ADR-0228: every desideratum A ≺ B reads as "B does
+  not come before A"; a case reference states whether its resource is public;
+  mitigation, detection and fix-published facts come from admitted tagged
+  references; a public defense reference makes an unaware case public; and new
+  desiderata grade a fix above a mitigation above no defense. Holds each ruling
+  with its reason and the order of the work.
+related_specs:
+  - specs/case-event-history.yaml
+  - specs/case-management.yaml
+  - specs/case-shadow.yaml
+  - specs/received-status-handling.yaml
+related_notes:
+  - notes/case-event-history.md
+related_adrs:
+  - docs/adr/0227-a-desideratum-a-before-b-holds-unless-b-comes-first.md
+  - docs/adr/0228-mitigations-detections-and-published-fixes-are-case-facts-read-from-tagged-case-references.md
+  - docs/adr/0182-cvd-measures-take-chance-from-the-smallest-model-holding-each-desideratum.md
+  - docs/adr/0216-action-rules-span-cs-rm-em-and-pec-and-authored-rules-are-compared-with-rules-generated-from-move-advice.md
+relevant_packages:
+  - vultron.core.models
+  - vultron.core.behaviors
+  - vultron.measure
+---
+
+# Defensive Case Facts: Mitigations, Detections and Published Fixes
+
+The measures order defensive facts beside the original six events (ADR-0228),
+under one reading of every ordering desideratum (ADR-0227). None of this is built
+yet.
+
+## Rulings and Their Reasons
+
+- **`A ≺ B` means `¬(B ≺ A)`, for the whole catalog.** It is met on a tie, when A
+  occurs and B never does, and when neither occurs; broken only when B comes while
+  A has not. Reason: the goal fails at the moment B comes first, and an optional
+  event such as a mitigation may never occur in the history the desideratum
+  prefers (ADR-0227).
+- **A group on the left orders its first member.** `(F or M) ≺ P` is met when either
+  does not follow P. Reason: the conjunction `¬(P ≺ F) ∧ ¬(P ≺ M)` breaks the
+  mitigation-only history and punishes a mitigation that follows a fix (ADR-0227).
+- **A fallback is added beside its original, never in place of it.** `F ≺ P` and
+  `(F or M) ≺ P` both count, giving a fix first 2 credits, a mitigation only 1 and
+  neither 0. Reason: the user prefers a fix to a mitigation to nothing, and the
+  original twelve stay comparable with the original research (ADR-0228).
+- **A case reference states whether its resource is public; a Note's content
+  becomes a fact through a reference to the Note.** Reason: a link alone cannot
+  tell a private workaround from a published one, and one structured source keeps
+  one fact (ADR-0228).
+- **A public defense reference on a public-unaware case adopts P in the same act.**
+  Reason: a published mitigation, detection or patch makes the vul public, and the
+  case's state does not contradict its records (ADR-0228).
+- **Fix published is a fact, not a state.** Reason: a state changes the core states,
+  invariants, oracle and every chance model together; #6911 weighs it later.
+
+## Order of the Work
+
+1. #6905 (the reading) and #6906 (the public marker) start in parallel.
+2. #6908 (the event history) follows #6906; #6907 (the coupling) follows #6906 and
+   the public-state basis of ADR-0226 (#6895).
+3. #6909 (the desiderata) follows #6905 and #6908.
+4. #6910 (move advice and the action rules) follows #6907 and #6909.
+
+## Open Follow-ups
+
+- #6911: a published vul and a published fix as separate case states.
+- #6912: a publication as an activity of its own, on an existing AS2 verb.
