@@ -206,7 +206,7 @@ class ProposedEmbargoIsTheCasesNode(DataLayerConditionWithPorts):
     so a proposal cannot carry, or reuse the id of, another case's embargo.
     An inline copy whose id the store already holds must also hold the held
     record's terms, its register state aside
-    (:meth:`~vultron.core.models.embargo_event.EmbargoEvent.with_register_state`,
+    (:meth:`~vultron.core.models.embargo_event.EmbargoEvent.changed_terms`,
     EMB-18-015).  Writes nothing.
 
     ``FAILURE`` on another case's embargo, or on other terms under a held id.
@@ -253,18 +253,16 @@ class ProposedEmbargoIsTheCasesNode(DataLayerConditionWithPorts):
                 f"the proposed embargo is not case '{case_id}'s: {exc}"
                 " (EMB-18-004)",
             )
-        if (
-            embargo is not None
-            and held is not embargo
-            and held.with_register_state() != embargo.with_register_state()
-        ):
+        if embargo is None or held is embargo:
+            return Status.SUCCESS
+        if changed := embargo.changed_terms(held):
             # One id names one embargo (ID-01-001): a revision gets its own id
             # (EP-09-004), so other terms under a held id are not this one.
             return fail_with_reason(
                 self,
                 f"the proposed embargo reuses the id '{embargo.id_}' of an"
                 f" embargo case '{case_id}' holds with other terms"
-                " (EMB-18-015)",
+                f" ({', '.join(changed)}; EMB-18-015)",
             )
         return Status.SUCCESS
 

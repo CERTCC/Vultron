@@ -314,3 +314,30 @@ def test_hydrate_warns_for_unresolvable_string_ids(
         for record in caplog.records
         if record.levelname == "WARNING"
     ), "Expected a WARNING log mentioning the unresolvable participant ID"
+
+
+@pytest.mark.spec("VAM-05-010", "VAM-05-008", "VAM-05-009")
+@pytest.mark.parametrize(
+    "name", ["activate_embargo", "reject_embargo_proposal"]
+)
+def test_a_stored_owner_decision_reads_back_with_the_status_it_sets(
+    dl: SqliteDataLayer, name: str
+) -> None:
+    """The Owner's ``Update`` keeps its embargo inline on store (ADR-0199).
+
+    Collapsed to an id, it would read back as the held embargo, with no
+    status set, and match no pattern; kept inline, it reads back as the
+    decision it was.
+    """
+    from vultron.semantic_registry import find_matching_semantics
+    from vultron.wire.as2.vocab.examples import embargo as examples
+
+    decision = getattr(examples, name)()
+    dl.create(examples.embargo_event())
+    dl.create(decision)
+
+    stored = dl.read(decision.id_)
+
+    assert stored is not None
+    assert find_matching_semantics(stored) == find_matching_semantics(decision)
+    assert getattr(stored.object_, "status", None) == (decision.object_.status)

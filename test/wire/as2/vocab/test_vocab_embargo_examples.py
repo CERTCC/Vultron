@@ -16,15 +16,16 @@ from typing import cast
 
 import vultron.wire.as2.vocab.examples.vocab_examples as examples
 from vultron.core.models.embargo_event import EmbargoEvent
+from vultron.core.states.embargo_register import EmbargoRegisterStatus
 from vultron.wire.as2.vocab.base.objects.activities.base import as_Activity
 from vultron.wire.as2.vocab.base.objects.activities.transitive import (
     as_Accept,
-    as_Add,
     as_Announce,
     as_Invite,
     as_Offer,
     as_Reject,
     as_Remove,
+    as_Update,
 )
 
 
@@ -91,38 +92,37 @@ class TestVocabEmbargoExamples(unittest.TestCase):
         rejected_proposal = cast(as_Offer, activity.object_)
         assert rejected_proposal.id_ == proposal.id_
 
-    def test_activate_embargo(self) -> None:
-        """The owner adds the EmbargoEvent itself to the case (ADR-0180)."""
-        activity = examples.activate_embargo()
+    def _assert_owner_update(
+        self, activity: as_Activity, status: EmbargoRegisterStatus
+    ) -> None:
+        """The owner's Update of the EmbargoEvent, its status set (ADR-0199)."""
         vendor = examples.vendor()
         case = examples.case()
         embargo = examples.embargo_event()
 
-        assert isinstance(activity, as_Add)
-        assert activity.type_ == "Add"
+        assert isinstance(activity, as_Update)
+        assert activity.type_ == "Update"
         assert activity.in_reply_to == examples.propose_embargo().id_
 
         assert activity.actor == vendor.id_
-        assert activity.target == case.id_
-        assert activity.object_ == embargo
+        assert activity.context == case.id_
+        assert activity.target is None
+        assert activity.object_ == embargo.with_register_state(status)
+
+    def test_activate_embargo(self) -> None:
+        """EA: the owner's Update setting the embargo ACTIVE (ADR-0199)."""
+        self._assert_owner_update(
+            examples.activate_embargo(), EmbargoRegisterStatus.ACTIVE
+        )
 
     def test_reject_embargo_proposal(self) -> None:
-        """The owner's Reject of the EmbargoEvent itself (ADR-0122, ADR-0180)."""
-        activity = examples.reject_embargo_proposal()
-        vendor = examples.vendor()
-        case = examples.case()
-        embargo = examples.embargo_event()
-
-        assert isinstance(activity, as_Reject)
-        assert activity.type_ == "Reject"
-        assert activity.in_reply_to == examples.propose_embargo().id_
-
-        assert activity.actor == vendor.id_
-        assert activity.target == case.id_
-        assert activity.object_ == embargo
+        """ER: the owner's Update setting the embargo REJECTED (ADR-0199)."""
+        self._assert_owner_update(
+            examples.reject_embargo_proposal(), EmbargoRegisterStatus.REJECTED
+        )
 
     def test_revision_decisions_name_the_revision_invite(self) -> None:
-        """An owner decision on a revision names the revision's Invite (ADR-0180)."""
+        """An owner decision on a revision names the revision's Invite (ADR-0199)."""
         revision = examples.propose_embargo_revision()
         for activity in (
             examples.activate_embargo_revision(),

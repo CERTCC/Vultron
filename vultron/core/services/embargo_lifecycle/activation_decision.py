@@ -22,7 +22,7 @@ clear, EMB-02-002; an owner that has not declined it, MSM-07-037), decides
 the EP-05-001 arm, and returns an :class:`ActivationDecision`: the entries
 the activation commits, in order, and what each changes.  It writes nothing.
 
-- The owner's ``Add(EmbargoEvent)[target=VulnerabilityCase]`` is one entry, and it is
+- The owner's ``Update(EmbargoEvent{status: ACTIVE})`` is one entry, and it is
   the whole ``ACTIVATE`` register step, the ``SUPERSEDE`` of the embargo in
   force included: :attr:`ActivationDecision.step`.  The same activity states
   the owner's agreement, so its ``AGREED`` row
@@ -31,7 +31,7 @@ the activation commits, in order, and what each changes.  It writes nothing.
   reads ``DECLINED`` is refused instead (MSM-07-037).
 - Each ``CARRY_OVER`` row of a revision that ends no later than the embargo
   it replaces is its own CASE_MANAGER ``Update(EmbargoConsent)`` entry,
-  after the ``Add``'s (:attr:`ActivationDecision.carry_overs`, EP-05-003).
+  after the activation's (:attr:`ActivationDecision.carry_overs`, EP-05-003).
 """
 
 from dataclasses import dataclass, field
@@ -63,7 +63,7 @@ from vultron.errors import VultronInvalidStateTransitionError
 class ActivationDecision:
     """What the CASE_MANAGER's activation commits, and what each entry changes.
 
-    *step* is the ``Add``'s register step and *owner_agreement* the row
+    *step* is the activation's register step and *owner_agreement* the row
     the same activity states (``None`` when the owner's row already agrees);
     *carry_overs* are the ``CARRY_OVER`` rows, one entry each, in commit
     order.  *em_before* and *em_after* are EM around the whole activation.
@@ -129,7 +129,7 @@ def activation_consent_changes(
     """The consent rows an activation of *embargo_id* writes, in apply order.
 
     *activated* is the case file as the ``ACTIVATE`` step leaves it.  First
-    the owner's ``AGREED`` row its Add states (MSM-07-028), then, when the
+    the owner's ``AGREED`` row its activation states (MSM-07-028), then, when the
     revision ends no later than *previous_embargo_id* (*ends_no_later*), one
     ``CARRY_OVER`` row per signatory of the replaced embargo, decided after
     the owner's row (EP-05-001, MSM-07-005).  Writes nothing.
