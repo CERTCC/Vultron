@@ -1116,8 +1116,8 @@ groups:
     verification: >-
       `test/architecture/test_no_broad_except_outside_bt_update.py` fails, for any
       function in `vultron/core/behaviors/`, on a broad `except` that is not a
-      declared boundary, on a catch of the whole `VultronError` family, on a catch
-      of every `VultronRefusalError` outside a per-file declared list with reasons,
+      declared boundary, on a catch of the whole `VultronError` or
+      `VultronRefusalError` family outside a per-file declared list with reasons,
       and on a catch of a bare `RuntimeError`, `ValueError`, `TypeError`,
       `IndexError`, `KeyError` or `AttributeError` outside an exact-match declared
       list, a handler that re-raises or raises an internal error excepted;

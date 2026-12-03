@@ -1342,7 +1342,7 @@ class TestFailureClassification:
     def test_domain_raise_is_not_an_internal_error(
         self, bridge, test_actor_id
     ) -> None:
-        """A deliberate ``VultronError`` stays a protocol outcome."""
+        """A deliberate ``VultronRefusalError`` stays a protocol outcome."""
         bt = bridge.setup_tree(
             tree=_DomainErrorNode(name="DomainError"), actor_id=test_actor_id
         )
@@ -1565,7 +1565,8 @@ class TestPhaseLabelling:
     def test_an_execution_domain_error_keeps_its_classification(
         self, bridge, test_actor_id
     ) -> None:
-        """A ``VultronError`` escaping the ticks is still a protocol outcome."""
+        """A ``VultronRefusalError`` escaping the ticks is still a protocol
+        outcome."""
 
         def _reject(*args: Any, **kwargs: Any) -> Any:
             raise VultronRefusalError("peer message rejected")

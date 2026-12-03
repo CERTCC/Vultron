@@ -300,15 +300,35 @@ _INTERNAL_RAISES = _BUILTIN_FAULT_TYPES | {
 _DECLARED_BUILTIN_CATCHES: dict[str, str] = {}
 
 
+def _leaves_early(handler: ast.ExceptHandler) -> bool:
+    """True when *handler* can leave by ``return``, ``break`` or ``continue``.
+
+    A nested function's own ``return`` does not leave the handler, so its
+    body is not searched.
+    """
+    pending: list[ast.AST] = list(handler.body)
+    while pending:
+        node = pending.pop()
+        if isinstance(node, (ast.Return, ast.Break, ast.Continue)):
+            return True
+        if not isinstance(
+            node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)
+        ):
+            pending.extend(ast.iter_child_nodes(node))
+    return False
+
+
 def _raises_internally(handler: ast.ExceptHandler) -> bool:
-    """True when *handler* ends by raising an error that stays internal.
+    """True when *handler* always ends by raising an error that stays internal.
 
     A bare ``raise``, or ``raise X(...)`` for an ``X`` in
-    ``_INTERNAL_RAISES``.  Raising anything else, a ``VultronError``
-    refusal above all, turns what was caught into that refusal.
+    ``_INTERNAL_RAISES``, as its last statement, with no ``return``,
+    ``break`` or ``continue`` before it that would swallow the error on one
+    branch.  Raising anything else, a ``VultronError`` refusal above all,
+    turns what was caught into that refusal.
     """
     last = handler.body[-1]
-    if not isinstance(last, ast.Raise):
+    if not isinstance(last, ast.Raise) or _leaves_early(handler):
         return False
     if last.exc is None:
         return True
@@ -682,6 +702,30 @@ def test_builtin_guard_passes_a_handler_that_stays_internal() -> None:
         "        raise errors.VultronWiringError(str(exc)) from exc\n"
     )
     assert _builtin_catches(tree) == []
+
+
+def test_builtin_guard_flags_a_handler_that_returns_before_it_raises() -> None:
+    """A handler that re-raises on one branch and returns on another still
+    swallows the error on that branch."""
+    tree = _corpus.parse_inline(
+        "def helper(items):\n"
+        "    for item in items:\n"
+        "        try:\n"
+        "            do(item)\n"
+        "        except ValueError:\n"
+        "            if item:\n"
+        "                return FAILURE\n"
+        "            raise\n"
+        "        except KeyError:\n"
+        "            if item:\n"
+        "                continue\n"
+        "            raise\n"
+        "        except TypeError:\n"
+        "            def later():\n"
+        "                return None\n"
+        "            raise\n"
+    )
+    assert _builtin_catches(tree) == [("helper", 5), ("helper", 9)]
 
 
 def test_builtin_guard_flags_a_handler_that_raises_a_refusal() -> None:
