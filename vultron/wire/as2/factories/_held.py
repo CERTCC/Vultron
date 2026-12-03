@@ -35,6 +35,7 @@ another actor's embedded act that carries no proof (SIG-03-006).
 
 import hashlib
 import json
+import logging
 from collections.abc import Callable, Mapping
 from typing import Any, TypeVar, cast
 
@@ -43,10 +44,12 @@ from pydantic import BaseModel
 from vultron.core.models.base.core_object import CoreObject
 from vultron.errors import VultronValidationError
 from vultron.wire.as2.embedded_acts import Slot, carried_at, embedded_acts
-from vultron.wire.as2.errors import VultronParseError
+from vultron.wire.as2.errors import VultronParseError, VultronProofInvalidError
 from vultron.wire.as2.parser import parse_inline_object
 from vultron.wire.as2.vocab.base.objects.activities.base import as_Activity
 from vultron.wire.as2.vocab.base.registry import find_in_vocabulary
+
+logger = logging.getLogger(__name__)
 
 _Answered = TypeVar("_Answered", bound=BaseModel)
 _Object = TypeVar("_Object", bound=CoreObject)
@@ -220,13 +223,26 @@ def embed_carried_objects(
     the slot it sits at (:data:`CarriedObjectFinder`), and the object is
     replaced, in place, by the JSON at that slot, verbatim (SIG-01-004,
     ADR-0222).  An object no held body carries is left as it is: a receiver
-    refuses it (SIG-03-006).
+    refuses it (SIG-03-006).  So is every object of a body some level of
+    which names no signer, such as a ledger snapshot with no ``actor``: no
+    receiver can tell whose object it embeds, and each refuses the body for
+    that level before it reads the object (SIG-05-005).
 
     Raises:
         VultronValidationError: The recorded slot holds another object than
             the one embedded, or another version of it.
     """
-    for embedded in embedded_acts(document):
+    try:
+        levels = embedded_acts(document)
+    except VultronProofInvalidError as exc:
+        logger.debug(
+            "embed_carried_objects: %s names no signer at some level (%s);"
+            " nothing is embedded as carried",
+            document.get("id"),
+            exc,
+        )
+        return
+    for embedded in levels:
         if not (
             embedded.is_object
             and embedded.proof_required
