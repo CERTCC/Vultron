@@ -4,6 +4,10 @@ status: draft
 kind: plan
 tracks:
   - "#6716"   # idea: a desideratum rewards closing a case once its work is done
+  - "#6917"   # the completion goal over the core events
+  - "#6918"   # published fix, mitigation and detection as completion events
+  - "#6919"   # close rules claim that they break no goal
+  - "#6920"   # attacks after a close, and after every case deployer deployed
   - "#6721"   # epic: desiderata beyond event order
 description: >
   The plan for ADR-0229: a participant's close is judged against its own
@@ -99,12 +103,12 @@ embargo-exit event is a conformance ordering and never breaks.
 
 ## Order of the Work
 
-1. The completion goal over the core events follows the `¬(B ≺ A)` reading
-   (#6905).
-2. The publication events follow it and the defensive facts (#6908).
-3. The close rules and the "breaks no goal" claim follow step 1.
-4. The two hindsight indicators need only the event history and can land at
-   any time.
+1. The completion goal over the core events (#6917) follows the `¬(B ≺ A)`
+   reading (#6905).
+2. The publication events (#6918) follow it and the defensive facts (#6908).
+3. The close rules and the "breaks no goal" claim (#6919) follow step 1.
+4. The two hindsight indicators (#6920) need only the event history and can
+   land at any time.
 
 ## Requirement Text the Work Adds
 
