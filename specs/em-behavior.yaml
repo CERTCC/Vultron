@@ -2150,7 +2150,7 @@ groups:
       status, so its `Update` and the status agree.
     verification: >-
       `test/core/use_cases/received/test_termination_cause.py`
-      (`test_the_threat_cascade_remove_carries_the_signals_it_records`) confirms the
+      (`test_the_threat_cascade_update_carries_the_signals_it_records`) confirms the
       CASE_MANAGER's threat cascade `Update` carries the signals it records.
     testable: true
     lint_suppress:

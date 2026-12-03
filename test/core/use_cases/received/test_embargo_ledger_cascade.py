@@ -117,7 +117,7 @@ class TestEmbargoLogEntryCascade:
         assert len(entries) == 1
         assert cast(CaseLedgerEntry, entries[0]).semantic_type == semantic_type
 
-    def test_remove_embargo_event_commits_log_entry(self, make_payload):
+    def test_embargo_termination_commits_log_entry(self, make_payload):
         """TerminateEmbargoOnCaseReceivedUseCase commits a CaseLedgerEntry."""
         import py_trees
 
@@ -162,7 +162,7 @@ class TestEmbargoLogEntryCascade:
             "terminate_embargo_on_case"
         )
 
-    def test_remove_embargo_commits_log_entry_on_bt_failure(
+    def test_embargo_termination_commits_log_entry_on_bt_failure(
         self, make_payload
     ):
         """TerminateEmbargoOnCaseReceivedUseCase cascades even when BT fails.

@@ -243,7 +243,7 @@ class TestEmbargoMessagesForUnknownCaseAreRefused:
 
 class TestFailedTeardownIsRefused:
     @pytest.mark.spec("HP-01-003")
-    def test_remove_active_embargo_with_failing_step(
+    def test_terminate_active_embargo_with_failing_step(
         self, make_payload, monkeypatch
     ):
         """A teardown step that fails is reported, not absorbed (#2255)."""

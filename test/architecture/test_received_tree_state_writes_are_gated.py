@@ -172,7 +172,7 @@ REPLICA_STATE_WRITES: dict[_Write, str] = {
     (
         f"{_E}/announce_teardown_tree/teardown.py",
         "terminate_embargo_on_case_tree",
-        "AdoptRemovedEmbargoRevisionNode",
+        "AdoptEndedEmbargoRevisionNode",
     ): _ENDING_NOTICE,
     **{
         (

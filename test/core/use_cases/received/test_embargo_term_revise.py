@@ -158,7 +158,7 @@ class TestEmbargoTermRevise:
         assert stored.em_state == EM.NONE
         assert dl.list_objects("CaseLedgerEntry") == []
 
-    def test_remove_naming_a_proposed_embargo_changes_nothing(
+    def test_termination_naming_a_proposed_embargo_changes_nothing(
         self, make_payload
     ):
         """A Remove naming a merely-proposed embargo changes no register entry.
@@ -221,7 +221,7 @@ class TestEmbargoTermRevise:
         assert updated.active_embargo_id is None
         assert updated.em_state == EM.PROPOSED
 
-    def test_remove_active_embargo_transitions_em_to_exited(
+    def test_terminate_active_embargo_transitions_em_to_exited(
         self, make_payload
     ):
         """remove_embargo_event transitions EM from ACTIVE to EXITED via BT."""
@@ -284,7 +284,7 @@ class TestEmbargoTermRevise:
         assert updated.active_embargo is None
         assert updated.current_status.em.state == EM.EXITED
 
-    def test_remove_active_embargo_during_revise_cancels_open_revision(
+    def test_terminate_active_embargo_during_revise_cancels_open_revision(
         self, caplog, make_payload
     ):
         """Removing the active embargo while a revision is open ends both.

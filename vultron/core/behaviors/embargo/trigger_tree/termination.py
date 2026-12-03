@@ -124,7 +124,6 @@ def terminate_embargo_bt(
     result_out: dict[str, object],
     termination: TerminationRequest | ChosenTermination,
     activity_builder: EmbargoActivityBuilder | None = None,
-    requested_by: str | None = None,
     actor_config: ActorConfig | None = None,
 ) -> py_trees.behaviour.Behaviour:
     """Shared BT for terminating the active embargo (BT-19-001, EP-09-008).
@@ -156,8 +155,9 @@ def terminate_embargo_bt(
        through the one apply function (ADR-0124), so a failed commit writes
        nothing; then the ``Add(CaseStatus)`` declaration, then a direct
        termination ``Update(EmbargoEvent)`` to each bound signatory the ledger no longer
-       reaches (CM-31-009), crediting *requested_by* when another actor
-       asked for the end.
+       reaches (CM-31-009), carrying the stored termination, which names
+       the act that ended the embargo; it credits no other actor
+       (EMB-13-010).
     4. As any other participant: no EM write; the ``Update`` is queued to the
        CASE_MANAGER as a request (PCR-08-001) and recorded as a pending
        assertion keyed by the ended embargo (EP-09-008, SYNC-11-002) — by
@@ -190,9 +190,7 @@ def terminate_embargo_bt(
         # THREAT_SIGNAL cause from anyone but the CASE_MANAGER is refused
         # (EMB-13-005).
         ask = ask_case_manager_to_terminate_once(case_id, termination)
-    capture, notices = embargo_ending_notice_nodes(
-        case_id, requested_by=requested_by
-    )
+    capture, notices = embargo_ending_notice_nodes(case_id)
 
     return py_trees.composites.Sequence(
         name="TerminateEmbargoBT",
@@ -242,7 +240,6 @@ def end_embargo_outliving_disclosure_bt(
     *,
     case_id: str,
     otherwise: list[py_trees.behaviour.Behaviour],
-    requested_by: str | None = None,
     actor_config: ActorConfig | None = None,
 ) -> py_trees.behaviour.Behaviour:
     """After the owner's ``REJECT``, end an embargo that outlived disclosure.
@@ -261,8 +258,9 @@ def end_embargo_outliving_disclosure_bt(
     failed termination is never answered by *otherwise*: it fails this node,
     and the enclosing act keeps none of its writes (ADR-0146, ADR-0151).
     The tree runs behind the CASE_MANAGER gate, so the ask arm inside
-    ``terminate_embargo_bt`` never runs here.  *requested_by* is credited
-    on the ending notices (CM-31-009).
+    ``terminate_embargo_bt`` never runs here.  Its ending notices credit no
+    other actor: each carries the termination, whose ``causedBy`` names the
+    CASE_MANAGER's own ``Update`` (CM-31-009, EMB-13-010).
     """
     return py_trees.composites.Selector(
         name="EndEmbargoOutlivingDisclosure",
@@ -276,7 +274,6 @@ def end_embargo_outliving_disclosure_bt(
                     terminate_embargo_bt(
                         case_id=case_id,
                         result_out={},
-                        requested_by=requested_by,
                         termination=ThreatSignalTermination(),
                         actor_config=actor_config,
                     ),

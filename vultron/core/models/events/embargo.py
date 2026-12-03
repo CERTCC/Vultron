@@ -26,7 +26,7 @@ else:
     EmbargoTermination = object
 
 
-class _OwnerEmbargoDecisionEvent(LedgerPositionedEvent):
+class _EmbargoStatusUpdateEvent(LedgerPositionedEvent):
     """An ``Update`` of an embargo's status (ADR-0199, ADR-0203).
 
     ``Update(EmbargoEvent)[context=VulnerabilityCase]`` setting the
@@ -66,7 +66,7 @@ class _OwnerEmbargoDecisionEvent(LedgerPositionedEvent):
         return cast("VulnerabilityCase | None", self.context)
 
 
-class ActivateEmbargoOnCaseReceivedEvent(_OwnerEmbargoDecisionEvent):
+class ActivateEmbargoOnCaseReceivedEvent(_EmbargoStatusUpdateEvent):
     """The case owner activated a proposed embargo on the case.
 
     ``Update(EmbargoEvent{status: ACTIVE})`` (EA, EC; ADR-0199).
@@ -77,7 +77,7 @@ class ActivateEmbargoOnCaseReceivedEvent(_OwnerEmbargoDecisionEvent):
     )
 
 
-class RejectEmbargoProposalOnCaseReceivedEvent(_OwnerEmbargoDecisionEvent):
+class RejectEmbargoProposalOnCaseReceivedEvent(_EmbargoStatusUpdateEvent):
     """The case owner rejected a proposed embargo on the case.
 
     ``Update(EmbargoEvent{status: REJECTED})`` (ER, EJ; ADR-0199).
@@ -118,7 +118,7 @@ class WithdrawFromEmbargoOnCaseReceivedEvent(LedgerPositionedEvent):
         return cast("VulnerabilityCase | None", self.context)
 
 
-class TerminateEmbargoOnCaseReceivedEvent(_OwnerEmbargoDecisionEvent):
+class TerminateEmbargoOnCaseReceivedEvent(_EmbargoStatusUpdateEvent):
     """The embargo in force on the case ended.
 
     ``Update(EmbargoEvent{status: TERMINATED})`` (ET; ADR-0203): the
@@ -133,7 +133,7 @@ class TerminateEmbargoOnCaseReceivedEvent(_OwnerEmbargoDecisionEvent):
         MessageSemantics.TERMINATE_EMBARGO_ON_CASE
     )
     required_slots: ClassVar[tuple[str, ...]] = (
-        *_OwnerEmbargoDecisionEvent.required_slots,
+        *_EmbargoStatusUpdateEvent.required_slots,
         "stated_termination",
     )
 
@@ -141,8 +141,9 @@ class TerminateEmbargoOnCaseReceivedEvent(_OwnerEmbargoDecisionEvent):
     def stated_termination(self) -> EmbargoTermination:
         """The termination the ended embargo carries, as its sender stated it.
 
-        Its ``causedBy`` may be unset; the receiver names this ``Update``
-        then (:meth:`~vultron.core.models.embargo_termination.EmbargoTermination.caused_by_default`,
+        The node that records the ledgered ``Update`` stores it naming that
+        ``Update`` as ``causedBy``
+        (:meth:`~vultron.core.models.embargo_termination.EmbargoTermination.ledgered`,
         EMB-13-010).
         """
         return self._required("stated_termination", self.embargo.termination)

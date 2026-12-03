@@ -51,7 +51,7 @@ from vultron.core.behaviors.embargo.embargo_clock_decisions import (
     embargo_clock_decisions,
 )
 from vultron.core.behaviors.embargo.nodes import (
-    AdoptRemovedEmbargoRevisionNode,
+    AdoptEndedEmbargoRevisionNode,
     AwaitsEmbargoEndingNoticeNode,
     ClearActiveEmbargoNode,
     HasEmbargoActiveNode,
@@ -81,6 +81,7 @@ def _teardown_if_active(
     *after_teardown: py_trees.behaviour.Behaviour,
     prefix: str = "",
     before_teardown: tuple[py_trees.behaviour.Behaviour, ...] = (),
+    records_the_entry: bool = False,
 ) -> py_trees.composites.Selector:
     """Tear the active embargo down, then run *after_teardown*; skip if not active.
 
@@ -92,7 +93,9 @@ def _teardown_if_active(
 
     *before_teardown* runs inside the active branch ahead of the clear, for a
     reading the write destroys — the CM-31-009 capture of the embargo in
-    force (``CaptureActiveEmbargoNode``).
+    force (``CaptureActiveEmbargoNode``).  *records_the_entry* is the
+    CASE_MANAGER's arm, which admits the received ``Update`` as the ledger
+    entry (``ClearActiveEmbargoNode``).
     """
     return py_trees.composites.Selector(
         name=f"{prefix}TeardownIfActive",
@@ -114,7 +117,9 @@ def _teardown_if_active(
                 children=[
                     *before_teardown,
                     with_act_keys(
-                        ClearActiveEmbargoNode(),
+                        ClearActiveEmbargoNode(
+                            records_the_entry=records_the_entry
+                        ),
                         {
                             CASE_ID: case_id,
                             EMBARGO_ID: embargo_id,
@@ -183,12 +188,13 @@ def terminate_embargo_on_case_tree(
         sender_actor_id: Sender of the ``Update``; the Case Owner at the
             CASE_MANAGER, the CASE_MANAGER elsewhere (ADR-0115, EP-09-005,
             PCR-03-001).
-        termination: The termination the ``Update`` carries, its
-            ``causedBy`` naming the ``Update`` when it names no act; stored
-            on the ``TERMINATED`` embargo as carried (EMB-13-010, ADR-0202,
-            ADR-0203).  A ``THREAT_SIGNAL`` cause from anyone but the
-            CASE_MANAGER is refused before the commit
-            (``TerminationCauseIsAdmissibleNode``).
+        termination: The termination the ``Update`` carries.  A
+            ``THREAT_SIGNAL`` cause from anyone but the CASE_MANAGER is
+            refused before the commit (``TerminationCauseIsAdmissibleNode``).
+            The CASE_MANAGER stores it as the ledgered ``Update`` records it,
+            naming the ``Update`` as ``causedBy``; a paused replica stores it
+            as the notice states it, naming the ledgered act the
+            CASE_MANAGER stored (EMB-13-010, ADR-0202, ADR-0203).
         terminated_at: The ``Update``'s ``published`` time.  An
             ``END_TIME_REACHED`` claimed before the embargo's end time is
             refused before the commit (``TerminationIsTimelyNode``).
@@ -286,7 +292,7 @@ def terminate_embargo_on_case_tree(
                                 # either order ends the same (SYNC-19-001,
                                 # SYNC-19-003, CM-31-042).
                                 with_act_keys(
-                                    AdoptRemovedEmbargoRevisionNode(),
+                                    AdoptEndedEmbargoRevisionNode(),
                                     {
                                         CASE_ID: case_id,
                                         EMBARGO_ID: embargo_id,
@@ -323,6 +329,7 @@ def terminate_embargo_on_case_tree(
                 notices,
                 *embargo_admission_backfill_nodes(case_id, actor_config),
                 before_teardown=(capture,),
+                records_the_entry=True,
             ),
         ],
         manager_case_id=case_id,

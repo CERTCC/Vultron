@@ -463,7 +463,9 @@ class TestRemoveEmbargoRoutingGuard:
         write_consent_rows(dl, case)
         return dl, case_actor, case, embargo
 
-    def test_caseactor_commits_remove_embargo_ledger_entry(self, make_payload):
+    def test_caseactor_commits_embargo_termination_ledger_entry(
+        self, make_payload
+    ):
         """Guarded commit fires when receiving_actor_id == case_actor_id.
 
         Per CLP-09-001: the CaseActor MUST commit a canonical ledger entry.
@@ -499,7 +501,7 @@ class TestRemoveEmbargoRoutingGuard:
             f" found: {semantic_types}"
         )
 
-    def test_non_caseactor_does_not_commit_remove_embargo_ledger_entry(
+    def test_non_caseactor_does_not_commit_embargo_termination_ledger_entry(
         self, make_payload
     ):
         """Guarded commit does NOT fire when receiving_actor_id != case_actor_id.
@@ -536,7 +538,9 @@ class TestRemoveEmbargoRoutingGuard:
             f" ledger entry; found: {semantic_types}"
         )
 
-    def test_absent_stamp_uses_store_owner_remove_embargo(self, make_payload):
+    def test_absent_stamp_uses_store_owner_embargo_termination(
+        self, make_payload
+    ):
         """When receiving_actor_id is absent the store owner processes the remove.
 
         Absent-stamp path (CLP-10-005): resolve_receiving_actor_id falls back to

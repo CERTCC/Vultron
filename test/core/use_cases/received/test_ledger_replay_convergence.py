@@ -454,7 +454,7 @@ def test_a_refused_termination_commits_neither_entry(monkeypatch):
 
 @pytest.mark.spec("MSM-07-009")
 @pytest.mark.spec("CLP-07-015")
-def test_a_termination_failing_after_its_remove_commits_neither_entry(
+def test_a_termination_failing_after_its_update_commits_neither_entry(
     monkeypatch,
 ):
     """A failure after the ``Remove`` is committed rolls the whole act back.

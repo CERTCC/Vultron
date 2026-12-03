@@ -287,7 +287,6 @@ def reject_embargo_proposal_on_case_tree(
             end_embargo_outliving_disclosure_bt(
                 case_id=case_id,
                 otherwise=[],
-                requested_by=sender_actor_id,
                 actor_config=actor_config,
             ),
         ],

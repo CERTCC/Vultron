@@ -373,12 +373,10 @@ def test_replica_replay_records_the_end_time_the_update_carries() -> None:
 
     assert status == Status.SUCCESS
     ended = cast(VulnerabilityCase, dl.read(case.id_))
-    # The entry names no causing act, so the replica names the Update, as
-    # the CASE_MANAGER does (EMB-13-010).
+    # The replica names the ledgered Update as causedBy, as the
+    # CASE_MANAGER does (EMB-13-010).
     assert ended.embargo_termination == (
-        EmbargoTermination.end_time_reached().caused_by_default(
-            _update_id(case.id_)
-        )
+        EmbargoTermination.end_time_reached().ledgered(_update_id(case.id_))
     )
 
 
@@ -437,7 +435,7 @@ def test_replica_replay_copies_the_cause_the_entry_carries() -> None:
     ended = cast(VulnerabilityCase, dl.read(case.id_))
     assert ended.embargo_termination == EmbargoTermination.threat(
         [ThreatSignal.X]
-    ).caused_by_default(_update_id(case.id_))
+    ).ledgered(_update_id(case.id_))
 
 
 @pytest.mark.spec("EMB-13-005")

@@ -375,7 +375,7 @@ def _owner_remove(
 
 @pytest.mark.spec("CLP-05-001")
 @pytest.mark.spec("EMB-13-003")
-def test_an_untimely_end_time_remove_gets_the_notice():
+def test_an_untimely_end_time_termination_gets_the_notice():
     """An END_TIME_REACHED claimed before the end time is refused."""
     net = _net("remove-untimely")
     before = _entries(net)
@@ -397,7 +397,7 @@ def test_an_untimely_end_time_remove_gets_the_notice():
 
 @pytest.mark.spec("CLP-05-001")
 @pytest.mark.spec("EMB-13-005")
-def test_an_owners_threat_signal_remove_gets_the_notice():
+def test_an_owners_threat_signal_termination_gets_the_notice():
     """A threat signal comes as a case status update (EMB-13-005)."""
     net = _net("remove-threat")
     before = _entries(net)
@@ -574,7 +574,7 @@ _FAULTS = pytest.mark.parametrize(
 
 @pytest.mark.spec("CLP-05-001")
 @_FAULTS
-def test_an_internal_failure_in_a_remove_guard_gets_no_notice(
+def test_an_internal_failure_in_a_termination_guard_gets_no_notice(
     monkeypatch, fault: type[VultronError]
 ):
     net = _net(f"internal-remove-{fault.__name__}")

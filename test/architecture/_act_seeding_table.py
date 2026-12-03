@@ -165,5 +165,5 @@ SEEDING_TABLE: dict[str, str] = {
     "_CaseContentOfferAnswerReceivedEvent": "case_id object_id sender_id<-actor_id",
     "_CaseContentOfferReceivedEvent": "case_id object_id sender_id<-actor_id",
     "_FullCaseInviteReplyEvent": "case_id invite_id invitee_id object_id sender_id<-actor_id",
-    "_OwnerEmbargoDecisionEvent": "case_id embargo embargo_id object_id sender_id<-actor_id",
+    "_EmbargoStatusUpdateEvent": "case_id embargo embargo_id object_id sender_id<-actor_id",
 }

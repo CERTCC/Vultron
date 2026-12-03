@@ -32,10 +32,11 @@ the ``Update(EmbargoEvent{status: TERMINATED})`` that ends it carries it
 inline, its cause required, so an end that names no cause is refused at the
 parse edge (EMB-13-005, EMB-13-012, ADR-0203).  The sender states the
 termination's ``causedBy`` (the ``Update`` itself) and ``summary``
-(:meth:`EmbargoTermination.stated`); a receiver stores the termination the
-``Update`` carries, naming the ``Update`` as ``causedBy`` when it names no
-act (:meth:`EmbargoTermination.caused_by_default`), so every node stores
-the same termination (EMB-13-010).  A replica copies the termination from
+(:meth:`EmbargoTermination.stated`); a node recording the ledgered
+``Update`` stores its termination naming that ``Update`` as ``causedBy``
+(:meth:`EmbargoTermination.ledgered`), and a paused signatory's direct
+notice carries the termination the CASE_MANAGER stored, so every node
+stores the same termination (EMB-13-010).  A replica copies the termination from
 the ledger entry and never works a cause out itself.
 
 :func:`end_time_violations` is the end-time rule every node applies before
@@ -323,18 +324,21 @@ class EmbargoTermination(ValidatedAssignmentMixin, BaseModel):
             or DEFAULT_TERMINATION_SUMMARY[self.cause.kind],
         )
 
-    def caused_by_default(self, act_id: str) -> EmbargoTermination:
-        """This termination, naming *act_id* as ``causedBy`` when it names none.
+    def ledgered(self, act_id: str) -> EmbargoTermination:
+        """This termination as the ledgered ``Update`` *act_id* records it.
 
-        The receiver's side: the termination an ``Update`` carries is stored
-        as carried, and one that names no causing act was caused by that
-        ``Update`` itself, *act_id* (EMB-13-010).  A ``summary`` the sender
-        gave none of stays unset.
+        The receiver's side, for the ``Update`` the ledger holds: the
+        CASE_MANAGER admitting the Case Owner's ``Update``, and a replica
+        copying the entry.  ``causedBy`` is that ``Update``, whatever act the
+        sender named, and ``summary`` is the one given, else the cause
+        kind's default reason, as :meth:`stated` gives it.  Every node that
+        records the entry so stores the same termination (EMB-13-010).
         """
-        if self.caused_by is not None:
-            return self
         return type(self)(
-            cause=self.cause, caused_by=act_id, summary=self.summary
+            cause=self.cause,
+            caused_by=act_id,
+            summary=self.summary
+            or DEFAULT_TERMINATION_SUMMARY[self.cause.kind],
         )
 
     @classmethod

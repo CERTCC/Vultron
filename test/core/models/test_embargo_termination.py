@@ -199,21 +199,27 @@ def test_stated_keeps_a_given_act_and_reason() -> None:
 
 
 @pytest.mark.spec("EMB-13-010")
-def test_caused_by_default_fills_only_the_act() -> None:
-    """The receiver names the Update as causedBy, and adds no reason."""
-    filled = EmbargoTermination.other().caused_by_default(_ACT)
+def test_ledgered_names_the_update_and_the_default_reason() -> None:
+    """The ledgered Update is causedBy, and a missing reason is defaulted."""
+    filled = EmbargoTermination.other().ledgered(_ACT)
 
-    assert filled == EmbargoTermination(cause=OtherCause(), caused_by=_ACT)
-    assert filled.summary is None
+    assert filled == EmbargoTermination(
+        cause=OtherCause(),
+        caused_by=_ACT,
+        summary=DEFAULT_TERMINATION_SUMMARY[TerminationCauseKind.OTHER],
+    )
 
 
 @pytest.mark.spec("EMB-13-010")
-def test_caused_by_default_keeps_a_given_act() -> None:
+def test_ledgered_overrides_a_named_act_and_keeps_a_given_reason() -> None:
+    """``causedBy`` is the ledgered Update whatever act the sender named."""
     given = EmbargoTermination(
         cause=FixDeployedCause(), caused_by=_OTHER_ACT, summary="Out."
     )
 
-    assert given.caused_by_default(_ACT) == given
+    assert given.ledgered(_ACT) == EmbargoTermination(
+        cause=FixDeployedCause(), caused_by=_ACT, summary="Out."
+    )
 
 
 @pytest.mark.spec("EMB-13-014")

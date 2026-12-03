@@ -44,7 +44,7 @@ force, and only the CASE_MANAGER announces (BT-17-008):
        │     ├─ SkipUnlessEndingNoticeAwaited (Inverter)      # active replica: skip
        │     │  └─ AwaitsEmbargoEndingNoticeNode              # paused-stream check
        │     └─ ReplicaApplyEndingNotice (Sequence)
-       │        ├─ AdoptRemovedEmbargoRevisionNode  # overtaken Announce (SYNC-19-001)
+       │        ├─ AdoptEndedEmbargoRevisionNode  # overtaken Announce (SYNC-19-001)
        │        └─ ReplicaTeardownIfActive (Selector)
        │           ├─ EmbargoWasNotActive / EmbargoAlreadyExited  # nothing to do
        │           └─ ReplicaActiveTeardown: ClearActiveEmbargoNode  # sends nothing

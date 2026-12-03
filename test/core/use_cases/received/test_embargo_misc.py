@@ -200,7 +200,7 @@ class TestResetEmbargoConsentWithInlineParticipants:
     string IDs.
     """
 
-    def test_remove_active_embargo_with_inline_participant_no_type_error(
+    def test_terminate_active_embargo_with_inline_participant_no_type_error(
         self, make_payload
     ):
         """terminate_embargo_on_case must not raise TypeError when

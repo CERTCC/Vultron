@@ -22,6 +22,7 @@ every ``Update`` the CASE_MANAGER sends carries the termination it records
 from its own case state (#4748).
 """
 
+from datetime import timedelta
 from typing import Any, cast
 
 import py_trees
@@ -316,15 +317,22 @@ def test_the_factory_carries_the_end_time_as_its_cause() -> None:
 
 
 # ---------------------------------------------------------------------------
-# AC-3 and AC-4: the case owner's Remove at the CASE_MANAGER (EMB-13-005)
+# AC-3 and AC-4: the case owner's Update at the CASE_MANAGER (EMB-13-005)
 # ---------------------------------------------------------------------------
 
 
-def _owner_remove(net: LedgerNetwork, cause: TerminationCause) -> Any:
-    """Route the case owner's early ``Remove`` naming *cause* to the
-    CASE_MANAGER."""
-    embargo = net.stores[MANAGER].read(net.initial_embargo_id)
-    assert isinstance(embargo, as_EmbargoEvent)
+def _owner_remove(
+    net: LedgerNetwork,
+    cause: TerminationCause,
+    *,
+    embargo: as_EmbargoEvent | None = None,
+) -> Any:
+    """Route the case owner's early termination ``Update`` naming *cause*
+    to the CASE_MANAGER, carrying *embargo* (the held one by default)."""
+    if embargo is None:
+        held = net.stores[MANAGER].read(net.initial_embargo_id)
+        assert isinstance(held, as_EmbargoEvent)
+        embargo = held
     activity = terminate_embargo_activity(
         embargo,
         EmbargoTermination(cause=cause),
@@ -383,6 +391,33 @@ def test_an_owner_fix_ready_cause_is_not_checked_against_the_vendors() -> None:
     assert result.disposition is HandlerDisposition.APPLIED, result.reason
     recorded = net.case(MANAGER).embargo_termination
     assert recorded is not None and recorded.cause == cause
+
+
+@pytest.mark.spec("EMB-13-013")
+def test_an_owner_update_that_changes_a_term_is_refused_before_the_commit() -> (
+    None
+):
+    """The Owner's termination ``Update`` sets the embargo's status and
+    termination, never a term (ADR-0199): one moving the end time is
+    refused with a reason, nothing is committed and the embargo stays in
+    force."""
+    net = LedgerNetwork("https://example.org/cases/tc-owner-terms")
+    held = net.stores[MANAGER].read(net.initial_embargo_id)
+    assert isinstance(held, as_EmbargoEvent)
+    moved = as_EmbargoEvent.model_validate(
+        {
+            **held.model_dump(),
+            "end_time": held.end_time + timedelta(days=30),
+        }
+    )
+    before = ledger_entries(net.stores[MANAGER], net.case_id)
+
+    result = _owner_remove(net, FixDeployedCause(), embargo=moved)
+
+    assert result.disposition is HandlerDisposition.REFUSED
+    assert "end_time" in result.reason
+    assert net.case(MANAGER).em_state is EM.ACTIVE
+    assert ledger_entries(net.stores[MANAGER], net.case_id) == before
 
 
 @pytest.mark.spec("EMB-13-005")
@@ -506,7 +541,7 @@ def _cause_of(body: dict[str, Any]) -> object:
 
 @pytest.mark.spec("EMB-13-005")
 @pytest.mark.spec("EMB-13-015")
-def test_the_threat_cascade_remove_carries_the_signals_it_records() -> None:
+def test_the_threat_cascade_update_carries_the_signals_it_records() -> None:
     """The cascade builds its ``Update`` through the factory, from the
     decided termination."""
     net = LedgerNetwork("https://example.org/cases/tc-cascade")

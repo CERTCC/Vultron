@@ -22,7 +22,7 @@ itself — and :class:`ApplyAnnouncedEmbargoRevisionNode` applies a shorter
 revision from the CASE_MANAGER's ``Announce(EmbargoEvent)`` through
 ``EmbargoLifecycle`` (EMB-18-001).  A termination notice is a
 termination ``Update(EmbargoEvent)``, which the received teardown tree already applies
-through ``EmbargoLifecycle``; :class:`AdoptRemovedEmbargoRevisionNode` first
+through ``EmbargoLifecycle``; :class:`AdoptEndedEmbargoRevisionNode` first
 activates the revision it names when that ``Update`` overtook the revision's
 own ``Announce``, so the notices end the same in either order (SYNC-19-001).
 The sender check that admits only the
@@ -80,7 +80,7 @@ def names_unadopted_revision(case: VulnerabilityCase, embargo_id: str) -> bool:
     the register holds *embargo_id* at no status an activation leaves
     (``SUPERSEDED``, ``TERMINATED``, ``REJECTED``, ``CANCELLED``): the
     ``Update`` names a revision that replaced the replica's embargo, which
-    :class:`AdoptRemovedEmbargoRevisionNode` activates first (CM-31-042,
+    :class:`AdoptEndedEmbargoRevisionNode` activates first (CM-31-042,
     SYNC-19-001).  False otherwise, a stale ``Update`` included (ADR-0122).
     """
     current = case.active_embargo_id
@@ -342,7 +342,7 @@ class ApplyAnnouncedEmbargoRevisionNode(_ObservedRevisionActivationNode):
         )
 
 
-class AdoptRemovedEmbargoRevisionNode(_ObservedRevisionActivationNode):
+class AdoptEndedEmbargoRevisionNode(_ObservedRevisionActivationNode):
     """Activate the revision a paused replica's ``Update`` names, if unseen.
 
     The CASE_MANAGER terminates only the embargo in force, so a
@@ -406,7 +406,7 @@ class AdoptRemovedEmbargoRevisionNode(_ObservedRevisionActivationNode):
 
 
 __all__ = [
-    "AdoptRemovedEmbargoRevisionNode",
+    "AdoptEndedEmbargoRevisionNode",
     "ApplyAnnouncedEmbargoRevisionNode",
     "AwaitsEmbargoEndingNoticeNode",
     "adopted_revision_timing_violations",

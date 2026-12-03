@@ -83,7 +83,9 @@ from vultron.errors import (
 )
 
 
-class ClearActiveEmbargoNode(DataLayerActionWithPorts, StateWriteCapable):
+class ClearActiveEmbargoNode(
+    ReceivedRequestInputMixin, DataLayerActionWithPorts, StateWriteCapable
+):
     """Terminate *embargo_id* if it is the embargo in force; EM → ``EXITED``.
 
     The receive-side effect of a termination ``Update(EmbargoEvent)`` whose
@@ -104,6 +106,15 @@ class ClearActiveEmbargoNode(DataLayerActionWithPorts, StateWriteCapable):
     one in force changes nothing (ADR-0122); both return SUCCESS, and
     :attr:`applied` tells a caller which happened.
 
+    The stored termination names its causing act (EMB-13-010).  With
+    *records_the_entry*, the CASE_MANAGER's arm, the received ``Update`` is
+    the ledger entry, so it is stored as that entry records it
+    (``EmbargoTermination.ledgered``), as every replica copying the entry
+    stores it.  Otherwise, a paused signatory's arm, the notice carries the
+    termination the CASE_MANAGER stored, kept as it states it
+    (``EmbargoTermination.stated``).  Outside a received run *termination*
+    is stored as given.
+
     The case is read from ``/case_id``, *embargo_id* from ``/embargo_id``
     and *termination* from ``/termination`` (BTND-01-008); *terminated_at*
     from ``/terminated_at``, which an ``Update`` that claims no time leaves
@@ -115,8 +126,11 @@ class ClearActiveEmbargoNode(DataLayerActionWithPorts, StateWriteCapable):
         **act_key_ports(CASE_ID, EMBARGO_ID, TERMINATED_AT, TERMINATION),
     }
 
-    def __init__(self, name: str | None = None) -> None:
+    def __init__(
+        self, name: str | None = None, *, records_the_entry: bool = False
+    ) -> None:
         super().__init__(name=name or self.__class__.__name__)
+        self._records_the_entry = records_the_entry
         #: True only when this tick terminated an embargo.
         self.applied = False
         #: True when this tick's termination was refused (ADR-0122).
@@ -124,16 +138,27 @@ class ClearActiveEmbargoNode(DataLayerActionWithPorts, StateWriteCapable):
 
     @classmethod
     def _domain_port_remappings(cls) -> dict[str, str]:
-        return act_key_remappings(
-            CASE_ID, EMBARGO_ID, TERMINATED_AT, TERMINATION
-        )
+        return {
+            **super()._domain_port_remappings(),
+            **act_key_remappings(
+                CASE_ID, EMBARGO_ID, TERMINATED_AT, TERMINATION
+            ),
+        }
 
     def initialise(self) -> None:
         super().initialise()
         self.case_id: str = act_value(self, CASE_ID, str)
         self._embargo_id: str = act_value(self, EMBARGO_ID, str)
         self._terminated_at = optional_act_value(self, TERMINATED_AT, datetime)
-        self._termination = act_value(self, TERMINATION, EmbargoTermination)
+        termination = act_value(self, TERMINATION, EmbargoTermination)
+        request_id = self._received_request_id()
+        if request_id is not None:
+            termination = (
+                termination.ledgered(request_id)
+                if self._records_the_entry
+                else termination.stated(request_id)
+            )
+        self._termination = termination
 
     def _refuse(self, exc: VultronError) -> Status:
         self.refused = True
@@ -213,9 +238,10 @@ class ApplyEmbargoTeardownNode(ApplyEmbargoChangeFromLedgerNode):
     apply function, it terminates the embargo the ``Update`` names (its
     ``object``), never whatever is in force locally, and cancels every open
     proposal in the same step (EP-08-004).  The ``TERMINATED`` embargo
-    stores the termination the ``Update`` carries on the embargo, its cause
-    (``END_TIME_REACHED`` included) and ``summary`` copied as the entry
-    states them, and ``causedBy`` naming the ``Update`` when it names no act,
+    stores the termination the ``Update`` carries as the ledgered ``Update``
+    records it (``EmbargoTermination.ledgered``): its cause
+    (``END_TIME_REACHED`` included) copied as the entry states it, its
+    ``summary`` given or defaulted, and ``causedBy`` naming the ``Update``,
     as the CASE_MANAGER stores it: a replica never works a cause out from
     its own case state (EMB-13-010, EMB-13-016, EMB-13-017, ADR-0202).
 
@@ -249,7 +275,7 @@ class ApplyEmbargoTeardownNode(ApplyEmbargoChangeFromLedgerNode):
         return RegisterStep(
             kind=RegisterStepKind.TERMINATE,
             embargo=embargo_id,
-            termination=termination.caused_by_default(activity_id),
+            termination=termination.ledgered(activity_id),
         )
 
     def update(self) -> Status:

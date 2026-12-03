@@ -72,16 +72,11 @@ class TerminateEmbargoOnCaseReceivedUseCase:
         # CLP-09-001, CLP-10-003).  The runner runs it as the receiving actor,
         # so CheckIsCaseManagerNode naturally fires only when the receiving
         # actor holds the CASE_MANAGER role — no identity comparison in Python.
-        # A termination naming no causing act was caused by this Update
-        # (EMB-13-010).
-        termination = request.stated_termination.caused_by_default(
-            request.activity_id
-        )
         tree = terminate_embargo_on_case_tree(
             case_id=case_id,
             embargo_id=embargo_id,
             sender_actor_id=request.actor_id,
-            termination=termination,
+            termination=request.stated_termination,
             terminated_at=(
                 request.activity.published
                 if request.activity is not None

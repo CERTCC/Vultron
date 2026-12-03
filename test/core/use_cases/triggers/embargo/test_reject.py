@@ -422,7 +422,7 @@ def test_manager_reject_after_disclosure_with_a_refused_termination_commits_neit
 
 @pytest.mark.spec("MSM-07-009")
 @pytest.mark.spec("CLP-07-015")
-def test_manager_reject_after_disclosure_failing_after_the_remove_commits_neither(
+def test_manager_reject_after_disclosure_failing_after_the_update_commits_neither(
     owner_actor_and_dl: tuple[as_Service, SqliteDataLayer],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

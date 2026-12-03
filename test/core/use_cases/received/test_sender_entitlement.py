@@ -1514,7 +1514,7 @@ _ATTACKS_UNKNOWN_AND_KNOWN = pytest.mark.parametrize(
 @pytest.mark.spec("VP-11-006")
 @pytest.mark.spec("VP-11-012")
 @_ATTACKS_UNKNOWN_AND_KNOWN
-def test_embargo_remove_from_a_non_owner_is_refused(
+def test_embargo_termination_from_a_non_owner_is_refused(
     cm_store, owned_case, make_payload, pxa
 ):
     """A participant that is not the Case Owner cannot terminate the embargo."""
@@ -1557,7 +1557,7 @@ def test_embargo_remove_from_a_non_owner_is_refused(
 @pytest.mark.spec("VP-11-006")
 @pytest.mark.spec("VP-11-011")
 @_ATTACKS_UNKNOWN_AND_KNOWN
-def test_embargo_remove_from_the_owner_is_applied(
+def test_embargo_termination_from_the_owner_is_applied(
     cm_store, owned_case, make_payload, pxa
 ):
     """The Case Owner's termination still reaches the CASE_MANAGER's tree."""
@@ -1623,7 +1623,7 @@ def test_embargo_announce_from_a_non_manager_is_refused(
 
 
 @pytest.mark.spec("HP-01-006")
-def test_embargo_remove_from_the_owner_with_trailing_slash_is_applied(
+def test_embargo_termination_from_the_owner_with_trailing_slash_is_applied(
     cm_store, owned_case, make_payload
 ):
     """The owner's id is compared as an actor id, so a trailing slash holds."""
@@ -1805,7 +1805,7 @@ def test_owner_embargo_decision_from_a_closed_owner_is_refused(
 
 @pytest.mark.spec("CM-23-018")
 @pytest.mark.spec("EP-09-005")
-def test_embargo_remove_from_a_closed_owner_is_refused(
+def test_embargo_termination_from_a_closed_owner_is_refused(
     cm_store, owned_case, make_payload
 ):
     """An owner that has left the case cannot terminate its embargo."""

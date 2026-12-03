@@ -1391,7 +1391,7 @@ groups:
       Finding it before the first write keeps the act whole, so a failed embargo act
       leaves nothing behind (ADR-0146).
     verification: >-
-      `test_timely_guard_trial_applies_the_step_the_remove_names` in
+      `test_timely_guard_trial_applies_the_step_the_update_names` in
       `test/core/behaviors/embargo/test_end_time_nodes.py` asserts that a step that will
       not apply refuses the act before any commit.
     relationships:
@@ -1452,7 +1452,7 @@ groups:
       A trial apply before the first commit finds an embargo entry that will not apply
       while nothing is written yet.
     verification: >-
-      `test_timely_guard_trial_applies_the_step_the_remove_names` in
+      `test_timely_guard_trial_applies_the_step_the_update_names` in
       `test/core/behaviors/embargo/test_end_time_nodes.py` asserts the trial apply runs
       before any commit.
     relationships:

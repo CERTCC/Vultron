@@ -55,10 +55,11 @@ from vultron.core.models.case_ledger import HashChainLedgerRecord
 from vultron.core.models.case_ledger_entry import CaseLedgerEntry
 from vultron.core.models.embargo_consent import EmbargoConsent
 from vultron.core.models.embargo_termination import (
+    DEFAULT_TERMINATION_SUMMARY,
     EmbargoTermination,
     FixDeployedCause,
     FixReadyCause,
-    OtherCause,
+    TerminationCauseKind,
     ThreatSignal,
 )
 from vultron.core.states.em import EM
@@ -560,7 +561,7 @@ class TestClearActiveEmbargoNode:
         assert updated.embargo_register == []
 
     @pytest.mark.spec("CM-23-016")
-    def test_ends_only_the_embargo_the_remove_names(self):
+    def test_ends_only_the_embargo_the_update_names(self):
         """A ``Remove`` naming an embargo not in force ends nothing, even
         though another embargo is in force (ADR-0122, #4294 AC-3)."""
         dl = SqliteDataLayer(
@@ -801,17 +802,20 @@ class TestApplyEmbargoTeardownNode:
         updated = cast(VulnerabilityCase, dl.read(case.id_))
         assert updated.current_status.em.state == EM.EXITED
         assert updated.active_embargo is None
-        # The entry's termination is stored as carried, naming the entry's
-        # Update as causedBy when it names none (EMB-13-010).
-        assert updated.embargo_termination == EmbargoTermination(
-            cause=OtherCause(), caused_by=f"{case.id_}/activities/terminate"
+        # The entry's termination is stored as the ledgered Update records
+        # it, naming the entry's Update as causedBy (EMB-13-010).
+        assert updated.embargo_termination == (
+            EmbargoTermination.other().ledgered(
+                f"{case.id_}/activities/terminate"
+            )
         )
 
     @pytest.mark.spec("EMB-13-010")
     @pytest.mark.spec("EMB-13-016")
     def test_stores_the_termination_the_entry_carries(self):
-        """A termination naming its causing act and reason is stored as
-        carried: the replica works neither out (EMB-13-017)."""
+        """The entry's cause and reason are stored as carried, and
+        ``causedBy`` names the ledgered Update itself, whatever act the
+        sender named: the replica works no cause out (EMB-13-017)."""
         dl, case = self._store("atn-carried", EM.ACTIVE)
         carried = {
             "cause": {"kind": "FIX_DEPLOYED"},
@@ -827,14 +831,14 @@ class TestApplyEmbargoTeardownNode:
         updated = cast(VulnerabilityCase, dl.read(case.id_))
         assert updated.embargo_termination == EmbargoTermination(
             cause=FixDeployedCause(),
-            caused_by="https://example.org/activities/owner-ends",
+            caused_by=f"{case.id_}/activities/terminate",
             summary="The fix is out.",
         )
 
     @pytest.mark.spec("EMB-13-010")
-    def test_a_termination_naming_no_act_leaves_its_summary_unset(self):
-        """Only ``causedBy`` is filled in: a reason the sender gave none of
-        stays unset."""
+    def test_a_termination_with_no_summary_takes_the_default_reason(self):
+        """A reason the sender gave none of is the cause kind's default, as
+        the CASE_MANAGER stores it, so every node stores the same one."""
         dl, case = self._store("atn-nosummary", EM.ACTIVE)
 
         _copy_node(dl, _termination_entry(case.id_, _e1(case))).update()
@@ -844,7 +848,10 @@ class TestApplyEmbargoTeardownNode:
         ).embargo_termination
         assert recorded is not None
         assert recorded.caused_by == f"{case.id_}/activities/terminate"
-        assert recorded.summary is None
+        assert (
+            recorded.summary
+            == DEFAULT_TERMINATION_SUMMARY[TerminationCauseKind.OTHER]
+        )
 
     def test_teardown_logged_at_info(self, caplog):
         """The copied teardown is a lifecycle milestone, logged at INFO."""
