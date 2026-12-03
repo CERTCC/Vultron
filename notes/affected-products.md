@@ -7,7 +7,6 @@ tracks:
   - "#6781"   # authored product statuses
   - "#6782"   # fix readiness agrees with product statuses
   - "#6783"   # report statements reach vendors' records
-  - "#6785"   # CSAF projection renders products
   - "#6788"   # epic: products and product statuses on the vendor's record
   - "#5413"   # epic: fix states per role
   - "#5130"   # epic: Vultron cases and CSAF 2.1
@@ -199,6 +198,11 @@ from it:
 - **A projection never copies a reporter's product tree.** It renders the products
   on the vendors' records; a reporter's claim reaches a record only as a status the
   reporter authored (#6783).
+- **The models admit what CSAF's mandatory tests refuse.** A product's path may
+  stack branch categories and a status may hold two VEX flags or contradicting
+  remediations; `vultron/wire/csaf/conformance.py` holds those tests, and the
+  renderer leaves such a product out and makes such a statement a note. Moving a
+  test into the model is a CM-36 or CM-37 change.
 - **The category is chosen over the rendered content.** `csaf_category` asks
   `vultron/wire/csaf/profiles.py` which profile the content meets, and the renderer
   refuses a category the content does not meet. A requirement the check cannot show,

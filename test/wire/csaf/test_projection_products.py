@@ -422,15 +422,15 @@ def test_a_status_about_another_vul_item_is_not_on_this_one() -> None:
 # --- AC-4: the chosen statement renders as held ------------------------------
 
 
-@pytest.mark.spec("CSAF-06-016")
+@pytest.mark.spec("CSAF-06-018")
 def test_lists_remediations_and_flags_render_as_held_with_the_products_token() -> (
     None
 ):
     case = _case(
         product_status(
             VENDOR,
-            W13,
-            "fixed",
+            W12,
+            "known_affected",
             remediations=[
                 {
                     "category": "vendor_fix",
@@ -449,17 +449,17 @@ def test_lists_remediations_and_flags_render_as_held_with_the_products_token() -
 
     rendered = _render(case)
     vulnerability = _vulnerability(rendered)
-    w13, gadget = _token(rendered, "Widget 1.3"), _token(rendered, "Gadget")
+    w12, gadget = _token(rendered, "Widget 1.2"), _token(rendered, "Gadget")
 
     assert vulnerability["product_status"] == {
-        "fixed": [w13],
+        "known_affected": [w12],
         "known_not_affected": [gadget],
     }
     assert vulnerability["remediations"] == [
         {
             "category": "vendor_fix",
             "details": "Update to 1.3",
-            "product_ids": [w13],
+            "product_ids": [w12],
             "url": "https://vendor.example.org/fix",
         }
     ]
@@ -776,3 +776,266 @@ def test_a_withheld_remediation_is_left_out() -> None:
 
     assert "remediations" not in _vulnerability(rendered)
     assert list(_vulnerability(rendered)["product_status"]) == ["fixed"]
+
+
+def _vendor_record(cut: ProjectionCut) -> Any:
+    """The vendor record *cut*'s preview shows, its loose form."""
+    (record,) = [
+        r
+        for r in cut.preview.case_participants or []
+        if getattr(r, "products", None)
+    ]
+    return record
+
+
+def _render_cut(cut: ProjectionCut) -> dict[str, Any]:
+    inputs = _inputs()
+    rendered: dict[str, Any] = render_csaf(
+        cut, inputs, category=csaf_category(cut.preview, inputs)
+    )
+    return rendered
+
+
+def test_a_wholly_withheld_path_leaves_its_product_out() -> None:
+    cut = _cut(
+        _case(product_status(VENDOR, W12, "known_affected")), JOINED_PROFILE
+    )
+    _vendor_record(cut).products[0].branches = Redacted()
+
+    rendered = _render_cut(cut)
+
+    assert "Widget 1.2" not in json.dumps(rendered)
+    assert "product_status" not in _vulnerability(rendered)
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        (("product_name", "Widget"), ("product_name", "Widget Pro")),
+        (("product_version", "1.2"), ("product_version_range", "vers:x/<2")),
+        tuple(("product_family", f"F{n}") for n in range(30)),
+    ],
+    ids=["6.1.57-stacked", "6.1.58-version-and-range", "6.1.34-depth"],
+)
+def test_a_path_that_fails_a_branch_test_leaves_its_product_out(
+    path: tuple[tuple[str, str], ...],
+) -> None:
+    case = product_case(
+        [product(W12, "Widget 1.2", *path), product(GADGET, "Gadget")],
+        [product_status(VENDOR, W12, "known_affected")],
+    )
+
+    rendered = _render(case)
+
+    assert "Widget 1.2" not in json.dumps(rendered["product_tree"])
+    assert "product_status" not in _vulnerability(rendered)
+    assert undefined_product_ids(rendered) == []
+
+
+def test_a_repeated_product_family_is_a_conformant_path() -> None:
+    path = (("product_family", "Suite"), ("product_family", "Widgets"))
+    case = product_case([product(W12, "Widget 1.2", *path)], [])
+
+    assert _token(_render(case), "Widget 1.2").startswith("CSAFPID-")
+
+
+@pytest.mark.parametrize(
+    ("withheld", "value"),
+    [
+        ("subpaths", Redacted()),
+        ("subpaths", [Redacted()]),
+        ("both", Redacted()),
+    ],
+    ids=["subpaths", "a-subpath", "the-combination"],
+)
+def test_a_withheld_combination_is_left_out(withheld: str, value: Any) -> None:
+    combo = product(
+        COMBO,
+        "Widget 1.2 on Gadget",
+        beginning_product_reference=W12,
+        subpaths=[
+            {"category": "installed_on", "next_product_reference": GADGET}
+        ],
+    )
+    cut = _cut(product_case([*_widgets(), combo], []), JOINED_PROFILE)
+    held = _vendor_record(cut).products[3]
+    held.subpaths = value
+    if withheld == "both":
+        held.beginning_product_reference = Redacted()
+
+    rendered = _render_cut(cut)
+
+    assert "Widget 1.2 on Gadget" not in json.dumps(rendered)
+
+
+def test_a_combined_product_two_records_hold_is_defined_once() -> None:
+    combo = product(
+        COMBO,
+        "Widget 1.2 on Gadget",
+        beginning_product_reference=W12,
+        subpaths=[
+            {"category": "installed_on", "next_product_reference": GADGET}
+        ],
+    )
+    cut = _cut(product_case([*_widgets(), combo], []), JOINED_PROFILE)
+    record = _vendor_record(cut)
+    participants = cut.preview.case_participants
+    assert isinstance(participants, list)
+    participants.append(
+        record.model_copy(update={"attributed_to": COORDINATOR})
+    )
+
+    rendered = _render_cut(cut)
+
+    assert len(rendered["product_tree"]["product_paths"]) == 1
+    assert undefined_product_ids(rendered) == []
+
+
+def test_a_vendor_record_naming_no_vendor_is_left_out() -> None:
+    cut = _cut(_case(), JOINED_PROFILE)
+    record = _vendor_record(cut)
+    record.name = Redacted()
+    record.attributed_to = Redacted()
+
+    assert "product_tree" not in _render_cut(cut)
+
+
+def test_a_status_with_a_withheld_author_is_left_out() -> None:
+    cut = _cut(
+        _case(product_status(VENDOR, W12, "known_affected")), JOINED_PROFILE
+    )
+    _vendor_record(cut).product_statuses[0].attributed_to = Redacted()
+
+    assert "product_status" not in _vulnerability(_render_cut(cut))
+
+
+def test_a_status_with_no_shown_time_is_the_oldest() -> None:
+    projector = ProjectingActor(
+        id_="https://other.example.org/actors/other", name="Other"
+    )
+    case = _case(
+        product_status(REPORTER, W12, "known_not_affected"),
+        product_status(COORDINATOR, W12, "under_investigation"),
+    )
+    cut = _cut(case, JOINED_PROFILE, projector.id_)
+    _vendor_record(cut).product_statuses[1].published = Redacted()
+    inputs = _inputs(projecting_actor=projector)
+
+    rendered: dict[str, Any] = render_csaf(cut, inputs, category="csaf_base")
+
+    assert list(_vulnerability(rendered)["product_status"]) == [
+        "known_not_affected"
+    ]
+
+
+def test_an_authors_withheld_later_status_still_supersedes_its_earlier() -> (
+    None
+):
+    case = _case(
+        product_status(VENDOR, W12, "known_affected"),
+        product_status(
+            VENDOR,
+            W12,
+            "known_not_affected",
+            published=STATED_AT + timedelta(days=1),
+        ),
+    )
+    cut = _cut(case, JOINED_PROFILE)
+    _vendor_record(cut).product_statuses[1].product_status = Redacted()
+
+    vulnerability = _vulnerability(_render_cut(cut))
+
+    assert "product_status" not in vulnerability
+    assert _statement_notes(vulnerability) == []
+
+
+def test_one_author_spelled_two_ways_states_one_current_status() -> None:
+    case = _case(
+        product_status(f"{VENDOR}/", W12, "under_investigation"),
+        product_status(
+            VENDOR,
+            W12,
+            "known_affected",
+            published=STATED_AT + timedelta(days=1),
+        ),
+    )
+
+    vulnerability = _vulnerability(_render(case))
+
+    assert list(vulnerability["product_status"]) == ["known_affected"]
+    assert _statement_notes(vulnerability) == []
+
+
+def test_a_vul_item_shown_with_no_id_has_no_product_status() -> None:
+    cut = _cut(
+        _case(product_status(VENDOR, W12, "known_affected")), JOINED_PROFILE
+    )
+    assert cut.preview.vulnerability_items is not None
+    cut.preview.vulnerability_items[0].id_ = Redacted()  # type: ignore[union-attr]
+
+    assert "product_status" not in _vulnerability(_render_cut(cut))
+
+
+# --- statements CSAF cannot hold as a product's status ---------------------
+
+
+@pytest.mark.spec("CSAF-06-016")
+@pytest.mark.parametrize(
+    "fields",
+    [
+        {
+            "flags": [
+                {"label": "component_not_present"},
+                {"label": "vulnerable_code_not_present"},
+            ]
+        },
+        {
+            "remediations": [
+                {"category": "vendor_fix", "details": "Update"},
+                {"category": "no_fix_planned", "details": "End of life"},
+            ]
+        },
+    ],
+    ids=["6.1.33-two-flags", "6.1.35-contradicting-remediations"],
+)
+def test_a_vendor_statement_csaf_cannot_hold_is_a_note(
+    fields: dict[str, Any],
+) -> None:
+    lists = (
+        ("known_not_affected",) if "flags" in fields else ("known_affected",)
+    )
+    case = _case(
+        product_status(VENDOR, W12, *lists, **fields),
+        product_status(COORDINATOR, W12, "under_investigation"),
+    )
+
+    rendered = _render(case)
+    vulnerability = _vulnerability(rendered)
+
+    assert vulnerability["product_status"] == {
+        "under_investigation": [_token(rendered, "Widget 1.2")]
+    }
+    assert "flags" not in vulnerability
+    assert "remediations" not in vulnerability
+    (note,) = _statement_notes(vulnerability)
+    assert note["title"] == "Product status stated by Example Vendor"
+    assert schema_errors(rendered) == []
+
+
+@pytest.mark.spec("CSAF-06-016")
+def test_a_product_with_no_statement_csaf_can_hold_has_only_notes() -> None:
+    """``vendor_fix`` for a product not affected fails test 6.1.36."""
+    case = _case(
+        product_status(
+            VENDOR,
+            W12,
+            "known_not_affected",
+            remediations=[{"category": "vendor_fix", "details": "Update"}],
+        )
+    )
+
+    vulnerability = _vulnerability(_render(case))
+
+    assert "product_status" not in vulnerability
+    assert "remediations" not in vulnerability
+    assert len(_statement_notes(vulnerability)) == 1

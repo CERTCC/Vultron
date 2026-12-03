@@ -19,7 +19,19 @@ A withheld value is an absence: a ``Redacted`` marker anywhere in a preview
 reads as nothing, as an omitted field does.
 """
 
+from datetime import datetime
+
+from pydantic import (
+    AwareDatetime,
+    BaseModel,
+    JsonValue,
+    TypeAdapter,
+    ValidationError,
+)
+
 from vultron.core.models.redacted import Redacted
+
+_AWARE: TypeAdapter[datetime] = TypeAdapter(AwareDatetime)
 
 
 def shown(value: object) -> object | None:
@@ -46,4 +58,46 @@ def shown_items(value: object) -> list[object]:
     ]
 
 
-__all__ = ["shown", "shown_items", "shown_text"]
+def shown_values(value: object) -> list[object]:
+    """The members of a shown list, markers included; empty for anything
+    else."""
+    value = shown(value)
+    return list(value) if isinstance(value, list) else []
+
+
+def shown_time(value: object) -> datetime | None:
+    """*value* when it is a shown time with a zone, as one; else ``None``."""
+    try:
+        return _AWARE.validate_python(value)
+    except ValidationError:
+        return None
+
+
+def csaf_value[M: BaseModel](
+    value: object, model: type[M]
+) -> dict[str, JsonValue] | None:
+    """*value*, a loose form of the generated CSAF *model*, as the CSAF
+    JSON it holds; ``None`` when it is withheld or is no valid *model*, a
+    marker in one of its members included."""
+    if not isinstance(value, BaseModel):
+        return None
+    try:
+        parsed = model.model_validate(
+            value.model_dump(mode="json", exclude_none=True)
+        )
+    except ValidationError:
+        return None
+    dumped: dict[str, JsonValue] = parsed.model_dump(
+        mode="json", by_alias=True, exclude_none=True
+    )
+    return dumped
+
+
+__all__ = [
+    "csaf_value",
+    "shown",
+    "shown_items",
+    "shown_text",
+    "shown_time",
+    "shown_values",
+]

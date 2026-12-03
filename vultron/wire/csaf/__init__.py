@@ -23,8 +23,10 @@
   also checks the document a Reporter asks the submit-report trigger to
   attach, before the trigger judges it (CSAF-04-009).
 - :mod:`~vultron.wire.csaf.projection` renders a case preview cut for a
-  projection as a CSAF 2.1 document (CSAF-06), with the vendors' products and
-  statuses from :mod:`~vultron.wire.csaf.projection_products`, of the most
+  projection as a CSAF 2.1 document (CSAF-06): the vendors' products from
+  :mod:`~vultron.wire.csaf.projection_products`, their statuses from
+  :mod:`~vultron.wire.csaf.projection_statements`, each passing the
+  mandatory tests of :mod:`~vultron.wire.csaf.conformance`, and the most
   specific category whose profile requirements
   :mod:`~vultron.wire.csaf.profiles` finds it meets.
 

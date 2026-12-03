@@ -171,7 +171,7 @@ class ProjectionProfile:
     """The profile one call site cuts a case by for a projection (ADR-0219).
 
     Attributes:
-        name: The versioned name, such as ``public-v1``.  A projection's
+        name: The versioned name, such as ``public-v2``.  A projection's
             identity derives from it, so it changes whenever the profile or a
             renderer changes what a projection holds.
         distribution: The label every document cut by this profile is shared

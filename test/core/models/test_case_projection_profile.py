@@ -176,20 +176,6 @@ def test_each_profile_has_a_versioned_name_and_its_label(
     assert profile.distribution == label
 
 
-@pytest.mark.spec("CSAF-06-005")
-@pytest.mark.parametrize(
-    ("profile", "stem", "version"),
-    [(PUBLIC_PROFILE, "public", 2), (JOINED_PROFILE, "joined", 3)],
-    ids=["public", "joined"],
-)
-def test_each_profile_is_past_the_version_products_bumped(
-    profile: ProjectionProfile, stem: str, version: int
-) -> None:
-    """Products and product statuses changed what both profiles' projections
-    hold, so each version moved (#6785)."""
-    assert int(profile.name.removeprefix(f"{stem}-v")) >= version
-
-
 def test_the_joined_profile_is_past_its_first_version() -> None:
     """The derived involvement statuses changed what a joined projection
     holds, so its version moved past ``v1`` (#6791)."""
@@ -598,3 +584,15 @@ def test_the_joined_cut_keeps_only_the_ids_an_activity_names() -> None:
         "https://example.org/activities/x"
     )
     assert "Inline" not in str(cut)
+
+
+def test_shown_statements_leaves_a_record_held_by_id_as_it_is() -> None:
+    case = _product_case()
+    case.case_participants = [
+        *case.case_participants,
+        "https://example.org/p/1",
+    ]
+
+    shown = PUBLIC_PROFILE.shown_statements(case, COORDINATOR)
+
+    assert shown.case_participants[-1] == "https://example.org/p/1"

@@ -73,20 +73,19 @@ VULNERABILITY_REPORT_NOTES = frozenset(
 )
 
 
+def _members[T](value: object, kind: type[T]) -> list[T]:
+    """The members of *value*, a JSON list, that are of *kind*."""
+    if not isinstance(value, list):
+        return []
+    return [item for item in value if isinstance(item, kind)]
+
+
 def _dicts(value: object) -> list[Mapping[str, JsonValue]]:
-    return (
-        [item for item in value if isinstance(item, Mapping)]
-        if isinstance(value, list)
-        else []
-    )
+    return _members(value, Mapping)
 
 
 def _tokens(value: object) -> list[str]:
-    return (
-        [item for item in value if isinstance(item, str)]
-        if isinstance(value, list)
-        else []
-    )
+    return _members(value, str)
 
 
 def _version_families(

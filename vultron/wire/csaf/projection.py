@@ -57,7 +57,8 @@ value the preview shows because CSAF cannot express it.
 - **Products from the vendor records the preview shows** (ADR-0220): a
   ``vendor`` branch per record, one status per product per vulnerability,
   and every other shown statement a note
-  (:mod:`vultron.wire.csaf.projection_products`).
+  (:mod:`vultron.wire.csaf.projection_products`,
+  :mod:`vultron.wire.csaf.projection_statements`).
 - **The category is the most specific the document meets**: a Security
   Advisory, else a Vulnerability Report, else CSAF Base
   (:func:`csaf_category`, :mod:`vultron.wire.csaf.profiles`).
@@ -74,7 +75,7 @@ from datetime import datetime
 from typing import Literal
 from urllib.parse import urlsplit
 
-from pydantic import AwareDatetime, JsonValue, TypeAdapter, ValidationError
+from pydantic import JsonValue
 
 from vultron.core.models.case_preview import CasePreview
 from vultron.core.models.case_preview_envelope import (
@@ -104,13 +105,14 @@ from vultron.wire.csaf._shown import (
     shown as _shown,
     shown_items as _shown_items,
     shown_text as _shown_text,
+    shown_time,
 )
 from vultron.wire.csaf.profiles import (
     PROFILE_CATEGORIES,
     CsafCategory,
     profile_faults,
 )
-from vultron.wire.csaf.projection_products import (
+from vultron.wire.csaf.projection_statements import (
     ProductRendering,
     render_products,
 )
@@ -129,19 +131,36 @@ def credit_unstated(inputs: ProjectionInputs) -> bool:
     return not inputs.acknowledgments and inputs.caller_acknowledgments is None
 
 
-def category_faults(
-    preview: CasePreview, inputs: ProjectionInputs, category: CsafCategory
+def _category_faults(
+    content: Mapping[str, JsonValue],
+    inputs: ProjectionInputs,
+    category: CsafCategory,
 ) -> list[str]:
-    """Each requirement of *category*'s CSAF profile a projection of
-    *preview* with *inputs* does not meet; empty when it meets them all,
-    and always for ``csaf_base``."""
-    faults = list(profile_faults(_content(preview, inputs), category))
+    faults = list(profile_faults(content, category))
     if category == "csaf_vulnerability_report" and credit_unstated(inputs):
         faults.append(
             "no acknowledgments, and the caller does not say no one is"
             " credited (ADR-0218)"
         )
     return faults
+
+
+def category_faults(
+    preview: CasePreview, inputs: ProjectionInputs, category: CsafCategory
+) -> list[str]:
+    """Each requirement of *category*'s CSAF profile a projection of
+    *preview* with *inputs* does not meet; empty when it meets them all,
+    and always for ``csaf_base``."""
+    return _category_faults(_content(preview, inputs), inputs, category)
+
+
+def _first_met(
+    content: Mapping[str, JsonValue], inputs: ProjectionInputs
+) -> CsafCategory:
+    for category in PROFILE_CATEGORIES:
+        if not _category_faults(content, inputs, category):
+            return category
+    return "csaf_base"
 
 
 def csaf_category(
@@ -155,10 +174,7 @@ def csaf_category(
     that one's, the acknowledgment rule of ADR-0218 included, else
     ``csaf_base`` (:func:`category_faults`).
     """
-    for category in PROFILE_CATEGORIES:
-        if not category_faults(preview, inputs, category):
-            return category
-    return "csaf_base"
+    return _first_met(_content(preview, inputs), inputs)
 
 
 #: The CSAF action category of each act with a CSAF meaning, by the
@@ -193,8 +209,6 @@ _ROLE_CATEGORIES: tuple[tuple[CVDRole, str], ...] = (
 #: The length, in hex digits, of the acknowledgments digest in a
 #: ``tracking.id``.
 ACKNOWLEDGMENTS_DIGEST_LENGTH = 12
-
-_AWARE: TypeAdapter[datetime] = TypeAdapter(AwareDatetime)
 
 
 def role_category(roles: Iterable[CVDRole]) -> str:
@@ -504,10 +518,9 @@ def _act_date(claimed: object, committed: object) -> str | None:
     CASE_MANAGER committed it at.
     """
     for value in (claimed, committed):
-        try:
-            return _AWARE.validate_python(value).isoformat()
-        except ValidationError:
-            continue
+        time = shown_time(value)
+        if time is not None:
+            return time.isoformat()
     return None
 
 
@@ -859,7 +872,8 @@ def render_csaf(
     """
     preview = cut.preview
     position = _Position(preview)
-    if faults := category_faults(preview, inputs, category):
+    content = _content(preview, inputs)
+    if faults := _category_faults(content, inputs, category):
         raise VultronValidationError(
             f"preview {preview.id_!r} does not meet the {category} profile:"
             f" {'; '.join(faults)} (CSAF-06-004)"
@@ -882,7 +896,7 @@ def render_csaf(
     data: dict[str, JsonValue] = {
         "$schema": CSAF_21_SCHEMA,
         "document": document,
-        **_content(preview, inputs),
+        **content,
     }
     parsed = CommonSecurityAdvisoryFramework.model_validate(data)
     rendered: dict[str, JsonValue] = parsed.model_dump(
