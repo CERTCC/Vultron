@@ -3,7 +3,15 @@ title: "How an Embargo Ends: Public-State Basis and Embargo-Ending Measures"
 status: draft
 kind: plan
 tracks:
+  - "#6895"   # the public-state basis on a status update
+  - "#6896"   # evidence becomes case references at the Case Owner's choice
+  - "#6897"   # the threat-signal termination names its cause
+  - "#6898"   # breach path preferences
+  - "#6899"   # the embargo does not outlive P, X or A (24-hour default)
+  - "#6900"   # demos publish only after a normal end
+  - "#6901"   # the allowance is configurable
   - "#6721"   # epic: desiderata beyond event order
+  - "#5562"   # epic: demos show an embargo ending on schedule
 description: >
   The plan for ADR-0226: a status update that raises P, X or A states its
   basis (who made it public, with CVE-format evidence); the threat-signal
@@ -97,11 +105,13 @@ built yet.
 
 ## Order
 
-- **Basis first.** The status basis and the caused-by link are the facts the
-  measures read; the breach record and the demos wait for them.
-- **The outlive goal needs only the ledger.** It reads the signal's and the
-  exit's commit stamps, so it can land beside the basis.
-- **Demos last.** They send a basis, so they follow the basis Task.
+- **Basis first** (#6895, #6897). The status basis and the caused-by link are
+  the facts the measures read; the breach record (#6898), the lifted references
+  (#6896) and the demos wait for the basis.
+- **The outlive goal needs only the ledger** (#6899). It reads the signal's and
+  the exit's commit stamps, so it can land beside the basis; its configurability
+  (#6901) follows it.
+- **Demos last** (#6900). They send a basis, so they follow #6895.
 
 ## Requirement Text the Work Adds
 
