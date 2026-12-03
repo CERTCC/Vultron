@@ -55,6 +55,7 @@ from vultron.core.behaviors.helpers import (
     TRIGGER_FACTORY_UNAVAILABLE,
 )
 from vultron.core.behaviors.helpers.emit import _EmitSingleActivityBase
+from vultron.core.behaviors.run_cause import declare_cause
 from vultron.core.behaviors.sync.commit_tree import commit_emitted_activity
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.participants.recipients import case_content_recipients
@@ -211,6 +212,9 @@ class _CommitCaseManagerActivityBase(_EmitSingleActivityBase):
 
         self._record(activity_id, _send_and_commit)
         self.committed_activity_ids = [activity_id]
+        # The nodes after this one follow the act it committed, so each names
+        # it as its immediate cause (RF-08-005).
+        declare_cause(actor_id, activity_id)
         self.feedback_message = (
             f"CASE_MANAGER committed '{self._semantic_type}' entry for"
             f" {activity_id!r} on case"

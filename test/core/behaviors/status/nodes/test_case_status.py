@@ -391,6 +391,53 @@ class TestEmitCaseStatusUpdateNode:
         assert result.status == Status.SUCCESS
         assert len(_case_status_entries(populated_dl)) == (2 if commits else 1)
 
+    @pytest.mark.spec("RF-08-005")
+    @pytest.mark.spec("CM-24-023")
+    def test_an_adopted_snapshot_names_the_status_that_caused_it(
+        self, populated_dl: SqliteDataLayer, populated_bridge: BTBridge
+    ) -> None:
+        """The snapshot names the received status in ``inReplyTo``; one taken
+        on a run with no received act, as on a trigger, names none."""
+        from types import SimpleNamespace
+
+        first = run_tree(
+            populated_bridge,
+            tree=with_act_keys(
+                EmitCaseStatusUpdateNode(), {CASE_KEY: CASE_ID}
+            ),
+            actor_id=ACTOR_ID,
+        )
+        assert first.status == Status.SUCCESS
+        report = make(
+            ParticipantStatus,
+            context=CASE_ID,
+            case_status=make(
+                CaseStatus,
+                context=CASE_ID,
+                pxa=PxaDimension(state=CS_pxa.PXa),
+            ),
+        )
+        populated_dl.create(report)
+        received = SimpleNamespace(
+            activity_id="https://example.org/activities/add-status-1",
+            actor_id="https://example.org/actors/reporter",
+        )
+
+        result = run_tree(
+            populated_bridge,
+            tree=with_act_keys(
+                EmitCaseStatusUpdateNode(adopts_reported_status=True),
+                {CASE_KEY: CASE_ID, OBJECT_KEY: report.id_},
+            ),
+            actor_id=ACTOR_ID,
+            activity=received,
+        )
+
+        assert result.status == Status.SUCCESS
+        own, adopted = _case_status_entries(populated_dl)
+        assert "inReplyTo" not in own.payload_snapshot
+        assert adopted.payload_snapshot["inReplyTo"] == received.activity_id
+
     @pytest.mark.spec("CLP-07-013")
     @pytest.mark.spec("RSH-04-002")
     def test_an_em_change_after_a_commit_is_committed(

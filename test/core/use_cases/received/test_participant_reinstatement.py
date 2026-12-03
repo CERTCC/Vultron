@@ -58,6 +58,7 @@ from test.core.use_cases.received.test_participant_removal_planned import (
     MANAGER,
     OTHER,
     OWNER,
+    STRANGER,
     VENDOR,
     _participant_id,
     _RemovalCase,
@@ -307,13 +308,14 @@ def test_reinstatement_asks_for_no_new_acceptance(
 
 
 @pytest.mark.spec("CM-31-043")
-@pytest.mark.spec("CLP-05-006")
+@pytest.mark.spec("CLP-05-010")
 @pytest.mark.spec("SL-03-002")
 def test_add_from_a_non_owner_is_refused(
     case: _RemovalCase, caplog: pytest.LogCaptureFixture
 ) -> None:
-    """The sender guard refuses it: nothing committed, no refusal notice
-    (CLP-05-006), and one WARNING line naming the act and the sender."""
+    """The sender guard refuses it: nothing committed, one refusal notice to
+    the non-Owner participant (CLP-05-006), and one WARNING line naming the
+    act and the sender."""
     case.remove(VENDOR)
     before = len(case.ledger())
     activity = _owner_reinstates(case, by=OTHER)
@@ -325,8 +327,30 @@ def test_add_from_a_non_owner_is_refused(
     assert case.participant(VENDOR).removed
     assert len(case.ledger()) == before
     assert _reinstatement_announces(case) == []
-    assert case.activities_to("Refuse", OTHER) == []
+    (notice,) = case.activities_to("Refuse", OTHER)
+    assert _as_id(notice.in_reply_to) == activity.id_
     assert_one_refusal_warning(caplog, activity.id_, OTHER)
+
+
+@pytest.mark.spec("CM-31-043")
+@pytest.mark.spec("CLP-05-006")
+@pytest.mark.spec("SL-03-002")
+def test_add_from_a_stranger_is_refused_silently(
+    case: _RemovalCase, caplog: pytest.LogCaptureFixture
+) -> None:
+    """A sender the case does not list is not answered (CLP-05-006)."""
+    case.remove(VENDOR)
+    before = len(case.ledger())
+    activity = _owner_reinstates(case, by=STRANGER)
+
+    with caplog.at_level(logging.WARNING):
+        result = case.route(activity)
+
+    assert result.disposition is HandlerDisposition.REFUSED
+    assert case.participant(VENDOR).removed
+    assert len(case.ledger()) == before
+    assert case.activities_to("Refuse", STRANGER) == []
+    assert_one_refusal_warning(caplog, activity.id_, STRANGER)
 
 
 @pytest.mark.spec("CM-31-036")
@@ -865,6 +889,7 @@ def test_replicas_add_a_new_member_from_the_accept_entry_alone(
                 participant=stored,
                 case_id=CASE_ID,
                 actor=MANAGER,
+                in_reply_to=None,
                 at=authored_at(),
             )[1],
             semantic_type=ADD_CASE_PARTICIPANT_TO_CASE_SEMANTIC_TYPE,

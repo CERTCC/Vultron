@@ -589,6 +589,7 @@ class TestAnnounceEmbargo:
             embargo_id=embargo.id_,
             case_id=_CASE_ID,
             actor=_ACTOR,
+            in_reply_to=None,
             at=authored_at(),
         )
 
@@ -605,6 +606,7 @@ class TestAnnounceEmbargo:
             case_id=_CASE_ID,
             actor=_ACTOR,
             to=[_PEER],
+            in_reply_to=None,
             at=authored_at(),
         )
 
@@ -621,6 +623,7 @@ class TestTerminateEmbargo:
             embargo_id=embargo.id_,
             case_id=_CASE_ID,
             actor=_ACTOR,
+            in_reply_to=None,
             at=authored_at(),
         )
 
@@ -637,6 +640,7 @@ class TestTerminateEmbargo:
             case_id=_CASE_ID,
             actor=_ACTOR,
             to=[_PEER],
+            in_reply_to=None,
             at=authored_at(),
         )
 

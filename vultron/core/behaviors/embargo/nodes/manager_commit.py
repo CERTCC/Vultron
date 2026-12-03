@@ -46,6 +46,11 @@ from py_trees.common import Status
 from vultron.core.behaviors.case_manager_commit import (
     _CommitCaseManagerActivityBase,
 )
+from vultron.core.behaviors.embargo.copy_commit import (
+    PlannedEmbargoEntry,
+    commit_and_apply_embargo_entries,
+    consent_row_entry,
+)
 from vultron.core.behaviors.embargo.decided_entries import (
     EMBARGO_DECISION_KEY,
     EmbargoDecision,
@@ -144,6 +149,9 @@ class CommitEmbargoDecisionNode(
             trigger_activity=self._require_trigger_activity_port(),
             actor_id=cast(str, self.actor_id),
             cause_id=activity_id,
+            # The rows follow the CASE_MANAGER's own act, which started the
+            # thread: each names it (RF-08-005, ADR-0204).
+            in_reply_to=activity_id,
             act_commit=send_and_commit,
             at=self._require_act_instant(),
         )
@@ -202,6 +210,8 @@ class CommitOwnConsentDecisionNode(
     in ``decision_from[EMBARGO_DECISION_KEY]``; the row its act states is
     committed first, then any other row it changes, and only then applied by
     copying (ADR-0124, CLP-07-013), in one transaction (ADR-0146).  The
+    act's own row answers the proposal, so it names the proposal's act in
+    ``inReplyTo``; each row after it names that row (RF-08-005).  The
     snapshot of the first ``Update`` is written to ``captured["activity"]``
     when *captured* is given, so the trigger reports the activity it
     committed (TRIG-04-001).  A missing decision, or one whose act carries a
@@ -241,21 +251,54 @@ class CommitOwnConsentDecisionNode(
             )
         return decision.rows
 
+    def _proposal_id(self) -> str | None:
+        """The proposal the consent answers: its indexed act (EP-09-001)."""
+        case, failure = self._require_case(self._case_id)
+        if failure is not None:
+            return None
+        return case.pending_embargo_proposal_index.get(self._embargo_id)
+
+    def _row_entry(
+        self,
+        change: ConsentRowChange,
+        committed: list[dict[str, Any]],
+        answers: str | None,
+    ) -> PlannedEmbargoEntry:
+        """The entry of one row, naming its immediate cause when it commits.
+
+        The act's own row answers the proposal, so names *answers*; each row
+        after it follows that row, so names it (RF-08-005).  Read at commit
+        time, since the own row's id is known only once it commits.
+        """
+
+        def _commit() -> object:
+            cause = committed[0].get("id") if committed else answers
+            planned = consent_row_entry(
+                datalayer=cast(CaseOutboxPersistence, self.datalayer),
+                trigger_activity=self._require_trigger_activity_port(),
+                actor_id=cast(str, self.actor_id),
+                case_id=self._case_id,
+                change=change,
+                cause_id=f"own-consent:{self._embargo_id}",
+                in_reply_to=cause if isinstance(cause, str) else None,
+                on_commit=committed.append,
+                at=self._require_act_instant(),
+            )
+            assert planned.commit is not None  # a row's entry always commits
+            return planned.commit()
+
+        return PlannedEmbargoEntry(change=change, commit=_commit)
+
     def update(self) -> Status:
         if (f := self._require_datalayer_and_actor()) is not None:
             return f
         rows = self._rows()
+        answers = self._proposal_id()
         committed: list[dict[str, Any]] = []
-        commit_and_apply_decision(
-            datalayer=cast(CaseOutboxPersistence, self.datalayer),
-            decision=EmbargoDecision(
-                case_id=self._case_id, act=None, rows=rows
-            ),
-            trigger_activity=self._require_trigger_activity_port(),
-            actor_id=cast(str, self.actor_id),
-            cause_id=f"own-consent:{self._embargo_id}",
-            on_row_commit=committed.append,
-            at=self._require_act_instant(),
+        commit_and_apply_embargo_entries(
+            cast(CaseOutboxPersistence, self.datalayer),
+            self._case_id,
+            [self._row_entry(row, committed, answers) for row in rows],
         )
         if self._captured is not None and committed:
             self._captured["activity"] = committed[0]

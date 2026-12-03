@@ -26,6 +26,7 @@ from vultron.core.ports.case_persistence import CasePersistence
 
 CASE_ID = "https://example.org/cases/broadcast-1"
 MANAGER_ID = "https://example.org/actors/manager"
+JOIN_ID = "https://example.org/activities/join-1"
 PARTICIPANT_ID = "https://example.org/actors/vendor"
 
 
@@ -49,6 +50,7 @@ def _stub_recipients(
 
 
 @pytest.mark.spec("CM-06-001")
+@pytest.mark.spec("RF-08-005")
 def test_announces_to_the_selected_recipients_and_queues_it(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -63,14 +65,17 @@ def test_announces_to_the_selected_recipients_and_queues_it(
         make(VulnerabilityCase, attributed_to=CASE_OWNER_ID, id_=CASE_ID),
         MANAGER_ID,
         port,
+        in_reply_to=JOIN_ID,
         at=authored_at(),
     )
 
+    # The case copy names the received act it follows from (ADR-0204).
     port.announce_vulnerability_case.assert_called_once_with(
         case_id=CASE_ID,
         actor=MANAGER_ID,
         context_id=CASE_ID,
         to=[PARTICIPANT_ID],
+        in_reply_to=JOIN_ID,
         at=ANY,
     )
     dl.outbox_append.assert_called_once_with("urn:uuid:announce-1")
@@ -90,6 +95,7 @@ def test_no_active_participant_means_no_announce(
         make(VulnerabilityCase, attributed_to=CASE_OWNER_ID, id_=CASE_ID),
         MANAGER_ID,
         port,
+        in_reply_to=None,
         at=authored_at(),
     )
 
@@ -109,6 +115,7 @@ def test_omitted_exclusions_exclude_nobody(
         make(VulnerabilityCase, attributed_to=CASE_OWNER_ID, id_=CASE_ID),
         MANAGER_ID,
         MagicMock(),
+        in_reply_to=None,
         at=authored_at(),
     )
 
@@ -127,6 +134,7 @@ def test_given_exclusions_reach_the_selection(
         MANAGER_ID,
         MagicMock(),
         excluded_actor_ids={PARTICIPANT_ID},
+        in_reply_to=None,
         at=authored_at(),
     )
 

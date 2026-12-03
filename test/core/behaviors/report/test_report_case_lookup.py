@@ -301,18 +301,21 @@ def test_the_in_case_side_reads_the_case_the_lookup_published() -> None:
     tree = _TREES["validate"]()
     (stage,) = [n for n in tree.iterate() if isinstance(n, ReceivedPathNode)]
     assert stage.declared == frozenset({ReceivedPath.CASE_MANAGER})
+    # The guard sits in the stage that answers a refused participant
+    # (CLP-10-085).
+    door_nodes = [
+        n
+        for door in tree.door_guards  # type: ignore[attr-defined]
+        for n in door.iterate()
+    ]
     checks = [
         unscoped(n)
-        for n in tree.door_guards  # type: ignore[attr-defined]
+        for n in door_nodes
         if type(unscoped(n)).__name__ == "SenderIsParticipantNode"
     ]
-    assert len(checks) == 1
+    assert len({id(check) for check in checks}) == 1
     # Seeded with the sender only: the case comes from the lookup.
-    scope = next(
-        n
-        for n in tree.door_guards  # type: ignore[attr-defined]
-        if unscoped(n) is checks[0]
-    )
+    scope = next(n for n in door_nodes if unscoped(n) is checks[0])
     assert CASE_KEY not in published_act_keys(scope)
 
 

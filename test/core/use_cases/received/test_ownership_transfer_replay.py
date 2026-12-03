@@ -152,6 +152,23 @@ def test_each_changed_object_follows_the_accept_as_its_own_entry() -> None:
     assert case["attributedTo"] == BYSTANDER
 
 
+@pytest.mark.spec("RF-08-005")
+@pytest.mark.spec("CM-24-023")
+def test_each_consequence_names_the_accept_that_caused_it() -> None:
+    """The Updates the transfer causes name the received Accept (ADR-0204)."""
+    net = _transferred("https://example.org/cases/ot-replay-causes")
+
+    entries = _entries(net, MANAGER)
+    semantic_types = [e.semantic_type for e in entries]
+    accept = entries[semantic_types.index(_ACCEPT)]
+    consequences = entries[semantic_types.index(_ACCEPT) + 1 :]
+
+    assert len(consequences) == 3
+    assert {e.payload_snapshot["inReplyTo"] for e in consequences} == {
+        accept.payload_snapshot["id"]
+    }
+
+
 @pytest.mark.spec("CM-23-016")
 @pytest.mark.spec("CM-21-001")
 @pytest.mark.parametrize("replica", [OWNER, BYSTANDER])

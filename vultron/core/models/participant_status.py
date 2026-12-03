@@ -46,12 +46,9 @@ from vultron.core.models.dimensions import (
 )
 from vultron.core.models.wire_keys import input_keys
 from vultron.core.states.cs import CS_d, CS_vf
-from vultron.core.states.rm import RM, is_rm_write_permitted
+from vultron.core.states.rm import RM
 from vultron.enums.roles import CVDRole, parse_role
-from vultron.errors import (
-    VultronProtocolViolationError,
-    VultronValidationError,
-)
+from vultron.errors import VultronValidationError
 from vultron.primitives import UniqueBy
 
 
@@ -256,25 +253,11 @@ class ParticipantStatus(CoreObject):
         ),
     )
 
-    previous_rm_state: RM | None = Field(
-        default=None,
-        exclude=True,
-        description=(
-            "Caller-supplied previous RM state for construction-time backward-step"
-            " validation (AC-1, ISSUE-3199). When set, the model validator"
-            " _validate_rm_backward_step refuses a backward or invalid RM"
-            " transition unless force_rm_state=True. Not serialised."
-        ),
-    )
-    force_rm_state: bool = Field(
-        default=False,
-        exclude=True,
-        description=(
-            "Suppress the construction-time RM adjacency check. Set only by the"
-            " bootstrap writes of a participant's first status (same semantics"
-            " as CreateParticipantStatusNode.force_rm_state). Not serialised."
-        ),
-    )
+    # There is no RM-check field on the model.  The RM adjacency rule for a
+    # new status is checked by the code that writes it, which holds the
+    # previous state and the bootstrap override as arguments
+    # (``validate_participant_status_write``, BTND-10-002, RMB-14-005).  A
+    # field here could be set by any input, a peer's included (#6566).
 
     # There is deliberately no ``_migrate_flat_fields`` before-validator and no
     # flat ``rm_state`` / ``vf_state`` / ``d_state`` property (SDO-03-003).  The
@@ -331,29 +314,6 @@ class ParticipantStatus(CoreObject):
             if role in roles and absent:
                 data[dimension] = {}
         return data
-
-    @model_validator(mode="after")
-    def _validate_rm_backward_step(self) -> ParticipantStatus:
-        """Refuse invalid RM transitions at construction time (AC-1, ISSUE-3199).
-
-        Fires only when the caller supplies ``previous_rm_state``; the check is
-        a no-op when that field is ``None`` (most construction sites do not have
-        the previous state in scope).  Same-state re-assertions are allowed
-        (idempotent), consistent with how ``_rm_violations`` treats them.  Pass
-        ``force_rm_state=True`` to bypass — only the enumerated bootstrap writes
-        should ever do this; closure never does (RMB-14-005).
-        """
-        prev = self.previous_rm_state
-        if prev is not None and not self.force_rm_state:
-            requested = self.rm.state
-            if not is_rm_write_permitted(prev, requested):
-                raise VultronProtocolViolationError(
-                    f"Invalid RM transition at construction:"
-                    f" {prev!r} → {requested!r} (not adjacent)."
-                    " Pass force_rm_state=True to override"
-                    " (only enumerated bootstrap writes)."
-                )
-        return self
 
     @field_serializer("cvd_role")
     def _serialize_cvd_role(self, roles: list[CVDRole]) -> list[str]:

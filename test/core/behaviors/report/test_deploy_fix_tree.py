@@ -640,6 +640,36 @@ class TestTransitionCStoFixDeployed:
         )
         assert result.status == Status.FAILURE
 
+    @pytest.mark.spec("BTND-09-004")
+    def test_a_crash_in_the_nested_status_write_is_internal(
+        self,
+        bt_scenario: BTTestScenario,
+        case_with_deployer: VulnerabilityCase,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """A crash inside the nested write reaches the outer bridge as internal.
+
+        The node passes the nested run's internal error on rather than
+        returning its bare ``FAILURE``, so a caller never reads the crash as
+        a protocol outcome (BTND-09-004, ADR-0223).
+        """
+        _seed_status(bt_scenario, CASE_ID, DEPLOYER_ACTOR_ID, vf=CS_vf.VF)
+        node = TransitionCStoFixDeployed(
+            case_id=CASE_ID, actor_id=DEPLOYER_ACTOR_ID, result_out={}
+        )
+
+        def crash() -> Status:
+            raise RuntimeError("store is gone")
+
+        monkeypatch.setattr(node._fix_deployed_node, "update", crash)
+
+        result = bt_scenario.run(node, actor_id=DEPLOYER_ACTOR_ID)
+
+        assert result.status == Status.FAILURE
+        assert result.internal_error is True
+        assert "nested d → D status write" in result.feedback_message
+        assert "store is gone" in result.feedback_message
+
     @pytest.mark.spec("BT-07-003")
     def test_fix_deployed_logged_in_narrative_form(
         self,

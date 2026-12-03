@@ -183,8 +183,12 @@ _PREFIX_LEN = len(REPORTER_TELLS_THE_VENDOR.items)
 
 #: How far this module may raise its worker's peak memory, in MiB (#6727).
 #: Run alone, it rose at least 253 MiB while every tree run left its
-#: blackboard clients registered, and 165 MiB once they were released.
-_PEAK_RSS_GROWTH_BUDGET_MIB = 210
+#: blackboard clients registered, 165-193 MiB once they were released, and
+#: about 125 MiB once the root conftest capped glibc's malloc arenas.  It
+#: bounds growth only, and only when the module runs alone; the margin to the
+#: uncapped growth is too thin to detect a lost cap, which
+#: ``test/support/test_malloc_arenas.py`` does.
+_PEAK_RSS_GROWTH_BUDGET_MIB = 160
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -194,7 +198,8 @@ def peak_memory_stays_within_budget() -> Iterator[None]:
     Defined first, so it wraps the module's app and its every test.  The
     in-process demo grows its worker as it runs; a loaded gate's memory
     killer took the worker running this module three times when each run's
-    blackboard clients stayed registered.
+    blackboard clients stayed registered, and three more times when each
+    delivery thread's malloc arena kept the pages it freed.
 
     A single-file guard: it holds exactly when this module runs alone in its
     process.  Under ``-n`` the module is not pinned to one worker

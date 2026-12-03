@@ -1,0 +1,94 @@
+{
+  "@context": [
+    "https://www.w3.org/ns/activitystreams",
+    "https://certcc.github.io/Vultron/ns/context.jsonld",
+    "https://w3id.org/security/data-integrity/v2"
+  ],
+  "type": "Accept",
+  "id": "urn:uuid:e54656f1-e9c8-4ec5-9a69-6cbf725e510a/participants/vendorco/products/1/offer/accept",
+  "name": "https://vultron.example/case-actors/vendorco-case-actor Accept https://vultron.example/organizations/vendorco Offer https://vultron.example/organizations/vendorco Add Example Widget 2.4.1 to urn:uuid:e54656f1-e9c8-4ec5-9a69-6cbf725e510a/participants/vendorco to urn:uuid:e54656f1-e9c8-4ec5-9a69-6cbf725e510a",
+  "context": "urn:uuid:e54656f1-e9c8-4ec5-9a69-6cbf725e510a",
+  "inReplyTo": "urn:uuid:e54656f1-e9c8-4ec5-9a69-6cbf725e510a/participants/vendorco/products/1/offer",
+  "published": "2026-06-01T19:12:00.000000+00:00",
+  "updated": "2026-06-01T19:12:00.000000+00:00",
+  "to": [
+    "https://vultron.example/organizations/vendorco"
+  ],
+  "actor": "https://vultron.example/case-actors/vendorco-case-actor",
+  "object": {
+    "type": "Offer",
+    "id": "urn:uuid:e54656f1-e9c8-4ec5-9a69-6cbf725e510a/participants/vendorco/products/1/offer",
+    "name": "https://vultron.example/organizations/vendorco Offer https://vultron.example/organizations/vendorco Add Example Widget 2.4.1 to urn:uuid:e54656f1-e9c8-4ec5-9a69-6cbf725e510a/participants/vendorco to urn:uuid:e54656f1-e9c8-4ec5-9a69-6cbf725e510a",
+    "context": "urn:uuid:e54656f1-e9c8-4ec5-9a69-6cbf725e510a",
+    "published": "2026-06-01T19:12:00.000000+00:00",
+    "updated": "2026-06-01T19:12:00.000000+00:00",
+    "to": [
+      "https://vultron.example/case-actors/vendorco-case-actor"
+    ],
+    "actor": "https://vultron.example/organizations/vendorco",
+    "target": "urn:uuid:e54656f1-e9c8-4ec5-9a69-6cbf725e510a",
+    "object": {
+      "type": "Add",
+      "id": "urn:uuid:e54656f1-e9c8-4ec5-9a69-6cbf725e510a/participants/vendorco/products/1/offered-add",
+      "name": "https://vultron.example/organizations/vendorco Add Example Widget 2.4.1 to urn:uuid:e54656f1-e9c8-4ec5-9a69-6cbf725e510a/participants/vendorco",
+      "context": "urn:uuid:e54656f1-e9c8-4ec5-9a69-6cbf725e510a",
+      "published": "2026-06-01T19:12:00.000000+00:00",
+      "updated": "2026-06-01T19:12:00.000000+00:00",
+      "actor": "https://vultron.example/organizations/vendorco",
+      "target": "urn:uuid:e54656f1-e9c8-4ec5-9a69-6cbf725e510a/participants/vendorco",
+      "object": {
+        "id": "urn:uuid:e54656f1-e9c8-4ec5-9a69-6cbf725e510a/participants/vendorco/products/1",
+        "type": "Product",
+        "name": "Example Widget 2.4.1",
+        "context": "urn:uuid:e54656f1-e9c8-4ec5-9a69-6cbf725e510a",
+        "published": "2026-06-01T19:12:00.000000+00:00",
+        "updated": "2026-06-01T19:12:00.000000+00:00",
+        "attributedTo": "https://vultron.example/organizations/vendorco",
+        "branches": [
+          {
+            "category": "product_name",
+            "name": "Example Widget"
+          },
+          {
+            "category": "product_version",
+            "name": "2.4.1"
+          }
+        ],
+        "productIdentificationHelper": {
+          "cpe": "cpe:2.3:a:example:widget:2.4.1:*:*:*:*:*:*:*",
+          "purls": [
+            "pkg:generic/example/widget@2.4.1"
+          ]
+        },
+        "subpaths": []
+      }
+    },
+    "@context": [
+      "https://w3id.org/security/data-integrity/v2"
+    ],
+    "proof": {
+      "@context": [
+        "https://w3id.org/security/data-integrity/v2"
+      ],
+      "type": "DataIntegrityProof",
+      "cryptosuite": "eddsa-jcs-2022",
+      "verificationMethod": "https://vultron.example/organizations/vendorco#main-key",
+      "proofPurpose": "assertionMethod",
+      "created": "2026-06-01T19:12:00.000000+00:00",
+      "proofValue": "z435jaeC5hWeXnwDVQVhZEFhvfa9xRmfwsV7MQu6RtBK4un4NE4bnoZ76LcgT5vnuvcULg8zu4ktu7GvpeErj6Sts"
+    }
+  },
+  "proof": {
+    "@context": [
+      "https://www.w3.org/ns/activitystreams",
+      "https://certcc.github.io/Vultron/ns/context.jsonld",
+      "https://w3id.org/security/data-integrity/v2"
+    ],
+    "type": "DataIntegrityProof",
+    "cryptosuite": "eddsa-jcs-2022",
+    "verificationMethod": "https://vultron.example/case-actors/vendorco-case-actor#main-key",
+    "proofPurpose": "assertionMethod",
+    "created": "2026-06-01T19:12:00.000000+00:00",
+    "proofValue": "zsyDuXRZu5F5VKCjvwJBSw7gM8JdSidmzk81u89YkhM9zjhFNEuMZEiKXZ5JSLTcVz89mtjdkqkFCeRZU8zoZr2r"
+  }
+}

@@ -514,6 +514,34 @@ class TestOwnerLeaveReceivePath:
             f" {[(e.payload_snapshot or {}).get('object', {}).get('attributedTo') for e in status_entries]}"
         )
 
+    @pytest.mark.spec("RF-08-005")
+    @pytest.mark.spec("CM-24-023")
+    def test_each_closure_step_names_the_leave(self) -> None:
+        """Every RM closure step the Leave causes names it (ADR-0204)."""
+        dl = _make_full_dl()
+        event = _make_close_case_event(sender_actor_id=OWNER_ID)
+        run_in_act(
+            CloseCaseReceivedUseCase(
+                dl=dl,
+                trigger_activity=TriggerActivityAdapter(dl),
+                request=event,
+                sync_port=SyncActivityAdapter(dl),
+                wire_render_port=As2WireRenderAdapter(),
+            )
+        )
+
+        causes = [
+            e.payload_snapshot.get("inReplyTo")
+            for e in _case_ledger(dl)
+            if e.semantic_type == "add_participant_status_to_participant"
+            and e.payload_snapshot.get("actor") == CASE_ACTOR_ID
+            and str(e.payload_snapshot["object"].get("rmState", "")).endswith(
+                "CLOSED"
+            )
+        ]
+        assert causes
+        assert set(causes) == {event.activity_id}
+
     @pytest.mark.spec("CM-23-002")
     def test_case_actor_rm_closed_entry_follows_the_owners_closure(
         self,

@@ -29,16 +29,19 @@ Each records the offer's receipt.  An offer the case cannot take is
 declined at once; any other is admitted at once when the deployment's
 ``call_out`` bundle says so, and otherwise waits for the CASE_MANAGER's
 decision (CM-34-010).  An offer from a sender that is not an
-active participant is refused by the sender guard, recorded nowhere and
-answered with nothing (CM-34-009).
+active participant is refused by the sender guard and recorded nowhere;
+a participant of the case is sent the refusal notice, anyone else nothing
+(CM-34-009, CLP-05-010).
 
 At the offering participant, the CASE_MANAGER's answers (CM-34-004):
 :class:`AcceptVulnerabilityItemOfferReceivedUseCase`,
 :class:`RejectVulnerabilityItemOfferReceivedUseCase`,
 :class:`AcceptCaseReferenceOfferReceivedUseCase`,
 :class:`RejectCaseReferenceOfferReceivedUseCase`,
-:class:`AcceptVulnerabilityItemUpdateOfferReceivedUseCase` and
-:class:`RejectVulnerabilityItemUpdateOfferReceivedUseCase`.  Each archives the answer
+:class:`AcceptVulnerabilityItemUpdateOfferReceivedUseCase`,
+:class:`RejectVulnerabilityItemUpdateOfferReceivedUseCase`.  The product
+offers' use cases are in
+:mod:`vultron.core.use_cases.received.case.product_offer`.  Each archives the answer
 and changes nothing else: the CASE_MANAGER ledgered it when it sent it, and
 an admitted change reaches the participant as its own ledger entry.
 """
@@ -70,12 +73,18 @@ from vultron.core.models.case_content_offer import (
 )
 from vultron.core.models.events.case_content_offer import (
     AcceptCaseReferenceOfferReceivedEvent,
+    AcceptProductOfferReceivedEvent,
+    AcceptProductUpdateOfferReceivedEvent,
     AcceptVulnerabilityItemOfferReceivedEvent,
     AcceptVulnerabilityItemUpdateOfferReceivedEvent,
     OfferCaseReferenceToCaseReceivedEvent,
+    OfferProductToParticipantReceivedEvent,
+    OfferProductUpdateReceivedEvent,
     OfferVulnerabilityItemToCaseReceivedEvent,
     OfferVulnerabilityItemUpdateReceivedEvent,
     RejectCaseReferenceOfferReceivedEvent,
+    RejectProductOfferReceivedEvent,
+    RejectProductUpdateOfferReceivedEvent,
     RejectVulnerabilityItemOfferReceivedEvent,
     RejectVulnerabilityItemUpdateOfferReceivedEvent,
 )
@@ -96,6 +105,8 @@ type CaseContentOfferEvent = (
     OfferVulnerabilityItemToCaseReceivedEvent
     | OfferCaseReferenceToCaseReceivedEvent
     | OfferVulnerabilityItemUpdateReceivedEvent
+    | OfferProductToParticipantReceivedEvent
+    | OfferProductUpdateReceivedEvent
 )
 
 type CaseContentOfferAnswerEvent = (
@@ -105,6 +116,10 @@ type CaseContentOfferAnswerEvent = (
     | RejectCaseReferenceOfferReceivedEvent
     | AcceptVulnerabilityItemUpdateOfferReceivedEvent
     | RejectVulnerabilityItemUpdateOfferReceivedEvent
+    | AcceptProductOfferReceivedEvent
+    | RejectProductOfferReceivedEvent
+    | AcceptProductUpdateOfferReceivedEvent
+    | RejectProductUpdateOfferReceivedEvent
 )
 
 
@@ -113,8 +128,8 @@ class _CaseContentOfferReceivedUseCase:
 
     Only an active participant of the case may offer it content (ADR-0187,
     CM-34-009): the sender guard refuses anyone else before anything is
-    written, as it refuses their ``Add(Note)``, with no answer (HP-01-006,
-    CLP-05-006).
+    written, as it refuses their ``Add(Note)``; a participant of the case is
+    sent the refusal notice, anyone else nothing (CLP-05-006, CLP-05-010).
 
     ``call_out`` is the deployment's admission policy (CM-34-010): the
     default holds every offer for the CASE_MANAGER to decide, and

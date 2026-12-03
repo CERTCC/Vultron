@@ -80,6 +80,7 @@ from vultron.core.models.case_projection import (
     ProjectionInputs,
 )
 from vultron.core.models.case_projection_profile import named_id
+from vultron.core.models.csaf import CommonSecurityAdvisoryFramework
 from vultron.core.models.events.base import MessageSemantics
 from vultron.core.models.redacted import Redacted
 from vultron.core.models.vulnerability_item import (
@@ -93,7 +94,6 @@ from vultron.core.states.participant_embargo_consent import (
 from vultron.core.states.rm import RM
 from vultron.enums.roles import CVDRole
 from vultron.errors import VultronValidationError
-from vultron.wire.csaf.models import CommonSecurityAdvisoryFramework
 from vultron.wire.csaf.reader import CSAF_21_SCHEMA, CSAF_21_VERSION
 
 #: The categories a call site may pass.  While a case holds no products,

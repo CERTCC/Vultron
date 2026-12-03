@@ -542,6 +542,7 @@ class TestReplicaCopies:
             actor=MANAGER,
             context_id=net.case_id,
             to=[BYSTANDER],
+            in_reply_to=None,
             at=authored_at(),
         )
         seed = read_sealed_body_dict(net.stores[MANAGER], seed_id)

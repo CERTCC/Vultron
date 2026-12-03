@@ -31,6 +31,7 @@ from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.adapters.driven.trigger_activity_adapter import (
     TriggerActivityAdapter,
 )
+from vultron.core.models.product import Product
 from vultron.core.models.received_activity_record import (
     ReceivedActivityRecord,
 )
@@ -39,6 +40,7 @@ from vultron.core.models.vulnerability_item import (
     VulnerabilityItemId,
 )
 from vultron.wire.as2.factories import (
+    offer_product_to_participant_activity,
     offer_vulnerability_item_to_case_activity,
     rm_submit_report_activity,
 )
@@ -92,7 +94,7 @@ def test_a_reporters_report_is_added_as_its_offer_carried_it(
     dl.create(report)
 
     built = adapter.record_report_added_to_case(
-        report.id_, _CASE, STORE_OWNER, offer_id=offer.id_, at=authored_at()
+        report.id_, _CASE, STORE_OWNER, in_reply_to=offer.id_, at=authored_at()
     )
 
     assert _object_of(built) == carried
@@ -109,7 +111,7 @@ def test_without_its_offer_a_report_is_added_as_held(
     dl.create(report)
 
     built = adapter.record_report_added_to_case(
-        report.id_, _CASE, STORE_OWNER, at=authored_at()
+        report.id_, _CASE, STORE_OWNER, in_reply_to=None, at=authored_at()
     )
 
     assert _FOREIGN_KEY not in _object_of(built)
@@ -144,10 +146,48 @@ def test_an_offered_item_is_added_as_its_offer_carried_it(
     record = adapter.held_offered_content(offer.id_)
     assert isinstance(record, VulnerabilityItem)
     built = adapter.record_vulnerability_item_added(
-        record, _CASE, STORE_OWNER, at=authored_at()
+        record, _CASE, STORE_OWNER, in_reply_to=None, at=authored_at()
     )
 
     assert _object_of(built) == item
+
+
+@pytest.mark.spec("SIG-01-004")
+def test_an_offered_product_is_added_as_its_offer_carried_it(
+    adapter: TriggerActivityAdapter, dl: SqliteDataLayer
+) -> None:
+    record_id = f"{_CASE}/participants/vendor"
+    offer = offer_product_to_participant_activity(
+        make(Product, name="Widget 2.4.1"),
+        record_id,
+        target=_CASE,
+        actor=_PEER,
+        to=[STORE_OWNER],
+        at=authored_at(),
+    )
+    body = delivered_body(offer)
+    product = body["object"]["object"]
+    product[_FOREIGN_KEY] = "kept as its author wrote it"
+    dl.create(
+        ReceivedActivityRecord(
+            activity_id=offer.id_,
+            received_body=parse_activity(body).received_evidence_json,
+            received_at=ACT_AT,
+        )
+    )
+
+    record = adapter.held_offered_content(offer.id_)
+    assert isinstance(record, Product)
+    built = adapter.record_product_added(
+        record,
+        record_id,
+        _CASE,
+        STORE_OWNER,
+        in_reply_to=None,
+        at=authored_at(),
+    )
+
+    assert _object_of(built) == product
 
 
 @pytest.mark.spec("SIG-01-004")
@@ -173,7 +213,7 @@ def test_a_decoy_in_the_offer_is_never_added(
     dl.create(report)
 
     built = adapter.record_report_added_to_case(
-        report.id_, _CASE, STORE_OWNER, offer_id=offer.id_, at=authored_at()
+        report.id_, _CASE, STORE_OWNER, in_reply_to=offer.id_, at=authored_at()
     )
 
     assert _object_of(built) == body["object"]

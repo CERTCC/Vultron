@@ -33,6 +33,7 @@ from vultron.core.models.case_ledger_entry import CaseLedgerEntry
 from vultron.core.models.case_reference import CaseReference, CaseReferenceLink
 from vultron.core.models.events import MessageSemantics
 from vultron.core.models.ledger_position import LedgerPosition
+from vultron.core.models.product import Product
 from vultron.core.models.vulnerability_item import VulnerabilityItem
 from vultron.wire.as2 import factories as F
 from vultron.wire.as2.vocab.base.objects.activities.base import as_Activity
@@ -54,6 +55,7 @@ from vultron.wire.as2.vocab.objects.vulnerability_report import (
 SENDER = "https://example.org/actors/slot-sender"
 RECEIVER = "https://example.org/actors/slot-receiver"
 CASE_ID = "https://example.org/cases/slot-case"
+_PARTICIPANT_ID = f"{CASE_ID}/participants/slot-vendor"
 _TAIL = LedgerPosition(log_index=-1, entry_hash="0" * 64)
 _HELD_TAIL = LedgerPosition(log_index=0, entry_hash="1" * 64)
 
@@ -131,6 +133,15 @@ def _item() -> VulnerabilityItem:
         VulnerabilityItem,
         id_=f"{CASE_ID}/items/slot-item",
         name="slot item",
+        context=CASE_ID,
+    )
+
+
+def _product() -> Product:
+    return make(
+        Product,
+        id_=f"{_PARTICIPANT_ID}/products/slot-product",
+        name="slot product",
         context=CASE_ID,
     )
 
@@ -277,6 +288,12 @@ BUILDERS: dict[str, Callable[[], as_Activity]] = {
         F.offer_vulnerability_item_update_activity(
             _item(), target=_case(), **_sent()
         )
+    ),
+    "Offer(Add(Product))": lambda: F.offer_product_to_participant_activity(
+        _product(), _PARTICIPANT_ID, target=_case(), **_sent()
+    ),
+    "Offer(Update(Product))": lambda: F.offer_product_update_activity(
+        _product(), target=_case(), **_sent()
     ),
     "Add(CaseLedgerEntry)": lambda: F.add_log_entry_activity(
         _ledger_entry(), **_sent()
@@ -548,6 +565,28 @@ CASES: tuple[SlotCase, ...] = (
         _S.OFFER_VULNERABILITY_ITEM_UPDATE,
         "case_id",
         (("target",),),
+    ),
+    # The offered product is the Add's object and the vendor's record the
+    # Add's target; the record is not the case, so the case is the Offer's
+    # target (CM-36-005).
+    *(
+        SlotCase(
+            "Offer(Add(Product))", _S.OFFER_PRODUCT_TO_PARTICIPANT, slot, cuts
+        )
+        for slot, cuts in (
+            ("record_id", (("object_", "object_"),)),
+            ("participant_id", (("object_", "target"),)),
+            ("case_id", (("target",),)),
+        )
+    ),
+    # The updated product is the Update's object, and the case the Offer's
+    # target (CM-36-005).
+    *(
+        SlotCase("Offer(Update(Product))", _S.OFFER_PRODUCT_UPDATE, slot, cuts)
+        for slot, cuts in (
+            ("record_id", (("object_", "object_"),)),
+            ("case_id", (("target",),)),
+        )
     ),
     SlotCase(
         "Add(CaseLedgerEntry)",

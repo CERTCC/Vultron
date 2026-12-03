@@ -514,6 +514,33 @@ def test_a_participants_activity_after_the_end_time_ends_the_embargo() -> None:
     _assert_full_cascade(world, EmbargoTermination.end_time_reached())
 
 
+@pytest.mark.spec("RF-08-005")
+@pytest.mark.spec("CLP-10-025")
+@pytest.mark.spec("RF-08-006")
+def test_a_clock_decision_in_a_received_run_starts_its_own_thread() -> None:
+    """The end-time termination follows the deadline, not the activity that
+    happened to arrive (ADR-0204): its first act starts a thread and names
+    nothing, and every later act of the decision names that first act."""
+    world = _World(end_time=now_utc() - timedelta(minutes=5))
+    before = {e.id_ for e in ledger_entries(world.dl, world.case_id)}
+
+    world.status_from(world.finder.id_)
+
+    decided = [
+        e
+        for e in ledger_entries(world.dl, world.case_id)
+        if e.id_ not in before
+        and e.payload_snapshot.get("actor") == world.manager.id_
+    ]
+    assert decided, "the clock decision committed nothing"
+    first, *later = decided
+    assert "inReplyTo" not in first.payload_snapshot
+    assert later, "the decision committed only its first act"
+    assert {e.payload_snapshot.get("inReplyTo") for e in later} == {
+        first.payload_snapshot["id"]
+    }
+
+
 @pytest.mark.spec("CLP-10-025")
 @pytest.mark.spec("HP-01-006")
 @pytest.mark.spec("CLP-10-051")
@@ -628,6 +655,44 @@ def test_a_threat_status_records_the_signals_it_carries() -> None:
     _assert_full_cascade(
         world, EmbargoTermination.threat([ThreatSignal.P, ThreatSignal.X])
     )
+
+
+@pytest.mark.spec("RF-08-005")
+@pytest.mark.spec("CM-24-023")
+def test_a_threat_cascade_names_the_received_status() -> None:
+    """The ``Remove`` a received threat status causes names that status's
+    ``Add`` in ``inReplyTo`` (ADR-0204)."""
+    from types import SimpleNamespace
+
+    world = _World(end_time=days_from_now(10))
+    status = make(
+        as_CaseStatus,
+        context=world.case_id,
+        pxa=PxaDimension(state=CS_pxa.PXa),
+    )
+    received = SimpleNamespace(
+        activity_id="https://example.org/activities/threat-status-1",
+        actor_id=world.finder.id_,
+    )
+    before = {e.id_ for e in ledger_entries(world.dl, world.case_id)}
+
+    result = run_tree(
+        BTBridge(datalayer=world.dl, **world.ports()),
+        tree=ThreatTerminationBranchNode(
+            status_obj=status,
+            case_id=world.case_id,
+        ),
+        actor_id=world.manager.id_,
+        activity=received,
+    )
+
+    assert result.status == Status.SUCCESS, result.feedback_message
+    (remove,) = [
+        e
+        for e in ledger_entries(world.dl, world.case_id)
+        if e.id_ not in before and e.payload_snapshot["type"] == "Remove"
+    ]
+    assert remove.payload_snapshot["inReplyTo"] == received.activity_id
 
 
 # ---------------------------------------------------------------------------

@@ -39,6 +39,7 @@ from vultron.core.behaviors.case.nodes.received_path import (
     ReceivedPath,
     ReceivedPathNode,
 )
+from vultron.core.behaviors.sender_guard import composed_sender_guard_in
 from vultron.core.behaviors.sync.add_log_entry_tree import (
     AT_CASE_MANAGER,
     OFF_CASE_MANAGER,
@@ -228,7 +229,11 @@ def test_create_add_log_entry_tree_is_doors_intake_then_path_branches() -> (
         }
     )
     assert tree.children[3].name == "CaseOpenToExternalWrites"
-    assert tree.children[4].name == "SenderIsCaseManagerNode"
+    # The guard, in the stage that answers a refused participant
+    # (CLP-10-085).
+    guard = composed_sender_guard_in(tree.children[4])
+    assert guard is not None
+    assert guard.name == "SenderIsCaseManagerNode"
     assert tree.children[5].name == "IntakeReceivedActivityNode"
     assert [child.name for child in tree.children[6:]] == [
         AT_CASE_MANAGER,
@@ -964,6 +969,7 @@ class TestAddLogEntryAppliesEmbargoInviteRelay:
             case_id=CASE_ID,
             actor=case_actor.id_,
             cause_id="invite-expired:https://example.org/activities/invite-0",
+            in_reply_to=None,
             at=authored_at(),
         )
         _announce(

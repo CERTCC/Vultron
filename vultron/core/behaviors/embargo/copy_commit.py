@@ -174,6 +174,7 @@ def consent_row_entry(
     case_id: str,
     change: ConsentRowChange,
     cause_id: str,
+    in_reply_to: str | None,
     sync_port: SyncActivityPort | None = None,
     on_commit: Callable[[dict[str, Any]], None] | None = None,
     at: datetime,
@@ -185,7 +186,10 @@ def consent_row_entry(
     (the CASE_MANAGER) when the entry commits.  *cause_id* names the act the
     change follows; an ``Update``'s id derives from it and the row, so a
     re-run commits the entry its first run committed (ID-04-004).
-    *sync_port*, when given, fans the entry out to the case's participants;
+    *in_reply_to* is the act the change follows in its thread, which the
+    activity names in ``inReplyTo``; ``None`` only when the change starts the
+    thread (RF-08-005, ADR-0204).  *sync_port*, when given, fans the entry
+    out to the case's participants;
     a node inside a tree that carries one may leave it unset, and the nested
     commit inherits the tree's.  *on_commit*, when given, is called with the
     committed snapshot, so a caller can report the activity it committed.
@@ -199,7 +203,11 @@ def consent_row_entry(
             semantic_type = CREATE_EMBARGO_CONSENT_SEMANTIC_TYPE
             activity_id, blob = (
                 trigger_activity.record_embargo_consent_created(
-                    row=change.row, case_id=case_id, actor=actor_id, at=at
+                    row=change.row,
+                    case_id=case_id,
+                    actor=actor_id,
+                    in_reply_to=in_reply_to,
+                    at=at,
                 )
             )
         else:
@@ -210,6 +218,7 @@ def consent_row_entry(
                     case_id=case_id,
                     actor=actor_id,
                     cause_id=cause_id,
+                    in_reply_to=in_reply_to,
                     at=at,
                 )
             )

@@ -183,6 +183,9 @@ class CommitAndApplyEmbargoActivationNode(
             case_id=self._act_case_id(),
             change=change,
             cause_id=self._cause_id(),
+            # The ``Add`` they follow, received or the trigger's own: a later
+            # step names the act it follows (RF-08-005, ADR-0204).
+            in_reply_to=self._cause_id(),
             at=self._require_act_instant(),
         ).commit
         assert commit is not None  # a consent-row entry always commits

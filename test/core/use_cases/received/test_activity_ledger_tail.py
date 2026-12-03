@@ -403,7 +403,11 @@ def test_a_lagging_stamp_is_answered_as_a_stated_position() -> None:
         ),
     )
     assert _replication_state(net, BYSTANDER) == []
-    assert len(net.queued(MANAGER, to=BYSTANDER)) == bystander_queued
+    # Nothing is replayed to it; as a participant of the case it is only
+    # told why its activity was refused (CLP-05-006).
+    queued = net.queued(MANAGER, to=BYSTANDER)
+    assert len(queued) == bystander_queued + 1
+    assert queued[-1].type_ == "Refuse"
 
 
 @pytest.mark.spec("SYNC-18-007")

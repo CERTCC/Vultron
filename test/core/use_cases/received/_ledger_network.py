@@ -638,6 +638,7 @@ class LedgerNetwork:
             change=change,
             cause_id=cause_id,
             sync_port=SyncActivityAdapter(dl),
+            in_reply_to=None,
             at=authored_at(),
         )
 

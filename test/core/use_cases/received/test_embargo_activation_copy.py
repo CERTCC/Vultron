@@ -34,7 +34,11 @@ import pytest
 
 from test.support.act_runner import run_in_act, run_tree
 from test.support.future_dates import days_from_now
-from test.support.ledger import committed_semantic_types, fail_commits
+from test.support.ledger import (
+    committed_semantic_types,
+    fail_commits,
+    ledger_entries,
+)
 from test.support.objects import authored_at, make
 from test.support.owner_decision import owner_decision_body
 from vultron.adapters.driven.clock import SystemClock
@@ -630,3 +634,56 @@ class TestInviteTimeOut:
         assert _expire(net, revision_id).status.name == "SUCCESS"
 
         assert _embargo_entries(net, since) == []
+
+
+# -- what each carry-over row names (ADR-0204) -------------------------------
+
+
+def _carry_over_causes(net: LedgerNetwork, since: int) -> list[object]:
+    """The ``inReplyTo`` of each consent-row entry committed after *since*."""
+    return [
+        e.payload_snapshot.get("inReplyTo")
+        for e in ledger_entries(net.stores[MANAGER], net.case_id)[since:]
+        if e.semantic_type == UPDATE_EMBARGO_CONSENT_SEMANTIC_TYPE
+    ]
+
+
+@pytest.mark.spec("RF-08-005")
+@pytest.mark.spec("CM-24-023")
+def test_a_received_activations_rows_name_the_received_add() -> None:
+    net = LedgerNetwork("https://example.org/cases/ac-received-causes")
+    revision_id = _propose(net, "short", 30)
+    since = _count(net)
+
+    _owner_activates(net, revision_id)
+
+    entries = ledger_entries(net.stores[MANAGER], net.case_id)[since:]
+    (accept,) = [
+        e
+        for e in entries
+        if e.semantic_type == EMBARGO_ACTIVATION_SEMANTIC_TYPE
+    ]
+    causes = _carry_over_causes(net, since)
+    assert causes
+    assert set(causes) == {accept.payload_snapshot["id"]}
+
+
+@pytest.mark.spec("RF-08-005")
+def test_a_trigger_activations_rows_name_its_own_add() -> None:
+    """The CASE_MANAGER's own ``Add`` starts the thread; each carry-over row
+    follows it and names it (ADR-0204)."""
+    net = _managing_owner("https://example.org/cases/ac-trigger-causes")
+    _manager_revises(net, 30)
+    since = _count(net)
+
+    _manager_activates(net)
+
+    entries = ledger_entries(net.stores[MANAGER], net.case_id)[since:]
+    (add,) = [
+        e
+        for e in entries
+        if e.semantic_type == EMBARGO_ACTIVATION_SEMANTIC_TYPE
+    ]
+    causes = _carry_over_causes(net, since)
+    assert causes
+    assert set(causes) == {add.payload_snapshot["id"]}

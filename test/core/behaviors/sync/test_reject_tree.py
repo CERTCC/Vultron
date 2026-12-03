@@ -211,7 +211,9 @@ def test_create_reject_log_entry_tree_returns_sequence() -> None:
         "ActivityAddressedToReceiverNode",
         "ActivityNotSeenBeforeNode",
         "ReceivedPathNode",
-        "SenderIsActiveLedgerParticipant",
+        # The guard, in the stage that answers a refused participant
+        # (CLP-10-085).
+        "SenderGuardStage",
         "IntakeReceivedActivityNode",
         "FindCaseActor",
         "AnswerRejectIfCaseManager",
@@ -328,6 +330,7 @@ def test_reject_tree_replays_all_entries_when_hash_not_found(
 
 @pytest.mark.spec("SYNC-15-015")
 @pytest.mark.spec("SYNC-15-005")
+@pytest.mark.spec("RF-08-005")
 def test_genesis_reject_queues_announce_vulnerability_case(
     datalayer: SqliteDataLayer, case_manager_case: VulnerabilityCase
 ) -> None:
@@ -366,6 +369,8 @@ def test_genesis_reject_queues_announce_vulnerability_case(
     call_kwargs = trigger_activity.announce_vulnerability_case.call_args.kwargs
     assert call_kwargs["case_id"] == CASE_ID
     assert call_kwargs["to"] == [PEER_ID]
+    # The copy answers the genesis Reject (RF-08-005, ADR-0204).
+    assert call_kwargs["in_reply_to"] == event.activity_id
 
 
 @pytest.mark.spec("SYNC-15-015")

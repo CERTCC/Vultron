@@ -103,23 +103,41 @@ REFUSAL_UNREACHABLE: dict[MessageSemantics, str] = {
         "its two guards (OfferIsNotAnsweredNode, OfferIsNotARepeatNode) fail"
         " only on a repeat, which is SKIPPED with no effects, or on an"
         " unknown case, which a door refuses first; a sender that may not"
-        " offer is refused by the sender guard, which sends no notice"
-        " (CM-34-009)"
+        " offer is refused by the sender guard, whose door stage answers"
+        " only a participant (CM-34-009, CLP-05-010)"
     ),
     MessageSemantics.OFFER_CASE_REFERENCE_TO_CASE: (
         "its two guards (OfferIsNotAnsweredNode, OfferIsNotARepeatNode) fail"
         " only on a repeat, which is SKIPPED with no effects, or on an"
         " unknown case, which a door refuses first; a sender that may not"
-        " offer is refused by the sender guard, which sends no notice"
-        " (CM-34-009)"
+        " offer is refused by the sender guard, whose door stage answers"
+        " only a participant (CM-34-009, CLP-05-010)"
     ),
     MessageSemantics.OFFER_VULNERABILITY_ITEM_UPDATE: (
         "its one guard (OfferIsNotAnsweredNode) fails only on an answered"
         " offer, which is SKIPPED with no effects, or on an unknown case,"
         " which a door refuses first; a sender that may not offer is refused"
-        " by the sender guard, which sends no notice (CM-34-009), and an"
+        " by the sender guard, whose door stage answers only a participant"
+        " (CM-34-009, CLP-05-010), and an"
         " update the case cannot take is declined with a Reject, an applied"
         " effect, not refused (CM-34-008)"
+    ),
+    MessageSemantics.OFFER_PRODUCT_TO_PARTICIPANT: (
+        "its two guards (OfferIsNotAnsweredNode, OfferIsNotARepeatNode) fail"
+        " only on a repeat, which is SKIPPED with no effects, or on an"
+        " unknown case, which a door refuses first; a sender that may not"
+        " offer is refused by the sender guard, whose door stage answers"
+        " only a participant (CM-34-009, CLP-05-010), and a product the case"
+        " cannot take is declined with"
+        " a Reject, an applied effect, not refused (CM-36-006)"
+    ),
+    MessageSemantics.OFFER_PRODUCT_UPDATE: (
+        "its one guard (OfferIsNotAnsweredNode) fails only on an answered"
+        " offer, which is SKIPPED with no effects, or on an unknown case,"
+        " which a door refuses first; a sender that may not offer is refused"
+        " by the sender guard, whose door stage answers only a participant"
+        " (CM-34-009, CLP-05-010), and an update the case cannot take is"
+        " declined with a Reject, an applied effect, not refused (CM-36-006)"
     ),
     MessageSemantics.CLOSE_REPORT: (
         "the tree declares the no-case path alone, so the CASE_MANAGER, the"

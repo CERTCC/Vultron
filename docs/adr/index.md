@@ -235,7 +235,7 @@ General information about architectural decision records is available at <https:
 - [ADR-0137 Case Records and Notes Are Attached by One Message, Never Created First](0137-case-records-are-attached-by-one-message-never-created-first.md) *(revision 2)* — partially superseded by 0204-the-case-ledger-and-status-histories-are-named-ordered-collections.md
 - [ADR-0139 A Fresh Agent Reviews the Branch Before Its First Push](0139-a-fresh-agent-reviews-the-branch-before-its-first-push.md)
 - [ADR-0140 A Ledger Entry's Semantic Type Is the Registry Label of Its AS2 Payload](0140-a-ledger-entrys-semantic-type-is-the-registry-label-of-its-as2-payload.md) *(revision 4)* — partially superseded by 0152-a-case-managers-act-shares-the-participants-semantic-type-and-an-observation-is-not-ledgered.md
-- [ADR-0141 A Refused Assertion Is Answered With a Reject of the Refused Activity](0141-a-refused-assertion-is-answered-with-a-reject-of-the-refused-activity.md) — partially superseded by 0196-a-refusal-notice-is-a-refuse-a-subtype-of-reject.md
+- [ADR-0141 A Refused Assertion Is Answered With a Reject of the Refused Activity](0141-a-refused-assertion-is-answered-with-a-reject-of-the-refused-activity.md) *(revision 2)* — partially superseded by 0196-a-refusal-notice-is-a-refuse-a-subtype-of-reject.md
 - [ADR-0142 A Diverged Replica Is Repaired by a Fresh Case Copy That Names Its Ledger Position](0142-a-diverged-replica-is-repaired-by-a-fresh-case-copy-that-names-its-ledger-position.md) *(revision 2)*
 - [ADR-0144 Once a Report Belongs to a Case, Only Its Owner Closes It, by Leave](0144-once-a-report-belongs-to-a-case-only-its-owner-closes-it-by-leave.md)
 - [ADR-0145 A Case Is Left Through the Leave-Case Trigger, Whose Actor Runs Its Pre-Close Step First](0145-a-case-is-left-through-the-leave-case-trigger-whose-actor-runs-its-pre-close-step-first.md)
@@ -289,18 +289,19 @@ General information about architectural decision records is available at <https:
 - [ADR-0201 An EmbargoEvent Is a Vultron Extension Type and a Subtype of Event](0201-an-embargoevent-is-a-vultron-extension-type-and-a-subtype-of-event.md) *(provisional)*
 - [ADR-0202 An Embargo Stores Its Own Status, and the Register Is the Case's Ordered List of Embargoes](0202-an-embargo-stores-its-own-status-and-the-register-is-the-cases-ordered-list-of-embargoes.md) *(provisional)* — partially supersedes 0122-per-embargo-participant-consent.md
 - [ADR-0203 An Embargo's End Is an Update of the Embargo, Announced to Every Signatory](0203-an-embargos-end-is-an-update-of-the-embargo-announced-to-every-signatory.md) *(revision 2)* *(provisional)* — partially supersedes 0116-removing-a-participant-withdraws-entitlement-not-membership.md, 0122-per-embargo-participant-consent.md
-- [ADR-0204 The Case Ledger and Status Histories Are Named Ordered Collections](0204-the-case-ledger-and-status-histories-are-named-ordered-collections.md) *(provisional)* — partially supersedes 0137-case-records-are-attached-by-one-message-never-created-first.md, 0155-a-participant-states-its-ledger-position-and-the-case-manager-answers-a-lag.md
+- [ADR-0204 The Case Ledger and Status Histories Are Named Ordered Collections](0204-the-case-ledger-and-status-histories-are-named-ordered-collections.md) *(revision 2)* *(provisional)* — partially supersedes 0137-case-records-are-attached-by-one-message-never-created-first.md, 0155-a-participant-states-its-ledger-position-and-the-case-manager-answers-a-lag.md
 - [ADR-0205 Invites Use AS2's Slots, and the Stub Is the Case's Preview](0205-invites-use-as2s-slots-and-the-stub-is-the-cases-preview.md) *(provisional)* — partially supersedes 0114-joining-a-case-stub-invite-inert-participant.md
 - [ADR-0206 Each App Resolves Its Own Configuration](0206-each-app-resolves-its-own-configuration.md) *(provisional)*
 - [ADR-0207 A Tree Has a Fixed Shape, and Every Act Runs One](0207-a-tree-has-a-fixed-shape-and-every-act-runs-one.md) *(revision 2)* *(provisional)*
 - [ADR-0210 How the Case Manager Accepts a Reported P, X or A Value](0210-how-the-case-manager-accepts-a-reported-p-x-or-a-value.md) *(provisional)* — supersedes 0046-received-status-authorization.md, 0166-adopting-p-x-or-a-and-ending-the-embargo-are-one-authorized-step.md
 - [ADR-0211 One Set of Classes for the Domain Model, with AS2 as Its Wire Format](0211-one-set-of-classes-for-the-domain-model-with-as2-as-its-wire-format.md) *(provisional)* — supersedes 0099-one-object-model-as2-is-a-serialization.md; partially supersedes 0063-wire-rendering-port-for-core-objects.md, 0074-wire-activity-artifact-immutability.md
-- [ADR-0214 How a Received Message Is Checked, Applied and Kept](0214-how-a-received-message-is-checked-applied-and-kept.md) *(provisional)* — supersedes 0111-intake-is-the-first-received-side-stage.md, 0135-compose-received-trees-never-chain-them.md, 0151-a-received-act-commits-its-own-entry-with-its-consequences.md, 0154-a-received-message-is-one-staged-record-archived-only-when-applied.md
+- [ADR-0214 How a Received Message Is Checked, Applied and Kept](0214-how-a-received-message-is-checked-applied-and-kept.md) *(revision 2)* *(provisional)* — supersedes 0111-intake-is-the-first-received-side-stage.md, 0135-compose-received-trees-never-chain-them.md, 0151-a-received-act-commits-its-own-entry-with-its-consequences.md, 0154-a-received-message-is-one-staged-record-archived-only-when-applied.md
 - [ADR-0217 A Case Preview Is Cut From the Case Field by Field, Inside an Envelope the Protocol Sets](0217-a-case-preview-is-cut-from-the-case-field-by-field-inside-an-envelope-the-protocol-sets.md) *(provisional)*
 - [ADR-0218 Whether a Case Records Public Credit](0218-whether-a-case-records-public-credit.md) *(provisional)*
 - [ADR-0219 A CSAF Projection Is a Case Preview Cut by Its Call Site's Profile, Then Rendered to CSAF](0219-a-csaf-projection-is-a-case-preview-cut-by-its-call-sites-profile-then-rendered-to-csaf.md) *(provisional)*
 - [ADR-0221 Local Checks Run on What a Change Touches, and CI Runs Everything](0221-local-checks-run-on-what-a-change-touches-and-ci-runs-everything.md) *(provisional)* — supersedes 0094-ruff-replaces-flake8-isort-black.md, 0209-which-checks-run-locally-which-run-only-in-ci-and-when-to-merge-the-base-branch.md
 - [ADR-0222 An Embedded Act Travels Exactly as Its Author Sent It, or by Its Id](0222-an-embedded-act-travels-exactly-as-its-author-sent-it-or-by-its-id.md) *(revision 2)* *(provisional)*
+- [ADR-0223 A Behavior Tree Node Catches Only the Errors It Expects, and Every Other Error Escapes the Tree](0223-a-behavior-tree-node-catches-only-the-errors-it-expects-and-every-other-error-escapes-the-tree.md) *(provisional)*
 
 ## Proposed ADRs
 
@@ -311,6 +312,7 @@ General information about architectural decision records is available at <https:
 - [ADR-0208 Core Owns the AS2 Base Vocabulary](0208-core-owns-the-as2-base-vocabulary.md) — partially supersedes 0099-one-object-model-as2-is-a-serialization.md
 - [ADR-0216 Action Rules Span CS, RM, EM and PEC, and Authored Rules Are Compared With Rules Generated From Move Advice](0216-action-rules-span-cs-rm-em-and-pec-and-authored-rules-are-compared-with-rules-generated-from-move-advice.md) *(revision 2)*
 - [ADR-0220 Affected Products Live on the Vendor's Participant Record as Authored Status Claims, and Fix Readiness Stays Binary](0220-affected-products-live-on-the-vendors-participant-record-as-authored-status-claims-and-fix-readiness-stays-binary.md)
+- [ADR-0225 Core Owns the Generated CSAF Models](0225-core-owns-the-generated-csaf-models.md)
 
 ## Rejected ADRs
 

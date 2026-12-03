@@ -35,6 +35,8 @@ from vultron.core.use_cases.triggers.request_bodies import (
     CreateCaseRequest,
     LeaveCaseRequest,
     OfferCaseReferenceToCaseRequest,
+    OfferProductToParticipantRequest,
+    OfferProductUpdateRequest,
     OfferVulnerabilityItemToCaseRequest,
     OfferVulnerabilityItemUpdateRequest,
     ParticipantStatusBody,
@@ -199,6 +201,18 @@ class OfferVulnerabilityItemUpdateTriggerRequest(
     TriggerRequest[ActivityResult], OfferVulnerabilityItemUpdateRequest
 ):
     """Trigger request for a participant to offer an item update (CM-34-002)."""
+
+
+class OfferProductToParticipantTriggerRequest(
+    TriggerRequest[ActivityResult], OfferProductToParticipantRequest
+):
+    """Trigger request for a participant to offer a new product (CM-36-005)."""
+
+
+class OfferProductUpdateTriggerRequest(
+    TriggerRequest[ActivityResult], OfferProductUpdateRequest
+):
+    """Trigger request for a participant to offer a product update (CM-36-005)."""
 
 
 class AcceptCaseContentOfferTriggerRequest(

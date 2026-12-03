@@ -29,6 +29,7 @@ from vultron.core.behaviors.helpers import (
     DataLayerConditionWithPorts,
     PortInformation,
 )
+from vultron.core.behaviors.received_request import ReceivedRequestInputMixin
 from vultron.errors import VultronError
 
 
@@ -63,13 +64,17 @@ class CaptureCaseUpdateBroadcastExclusionsNode(DataLayerConditionWithPorts):
         return Status.SUCCESS
 
 
-class BroadcastCaseUpdateNode(DataLayerActionWithPorts, EmitCapable):
+class BroadcastCaseUpdateNode(
+    ReceivedRequestInputMixin, DataLayerActionWithPorts, EmitCapable
+):
     """Broadcast the updated case to eligible participants (CM-06-001).
 
     MUST be wrapped in a ``CheckIsCaseManagerNode`` gate: only the case's
     ``CASE_MANAGER`` may announce canonical case state, and this node authors
     the ``Announce`` as the executing actor. ``create_engage_case_tree``
-    places it in the factory's CASE_MANAGER-gated ``manager_effects``.
+    places it in the factory's CASE_MANAGER-gated ``manager_effects``.  The
+    ``Announce`` names the act it follows in its thread in ``inReplyTo``
+    (RF-08-005, CM-24-023).
     """
 
     def __init__(self, case_id: str, name: str | None = None) -> None:
@@ -83,7 +88,10 @@ class BroadcastCaseUpdateNode(DataLayerActionWithPorts, EmitCapable):
 
     @classmethod
     def _domain_port_remappings(cls) -> dict[str, str]:
-        return {"excluded_actor_ids": "/excluded_actor_ids"}
+        return {
+            **super()._domain_port_remappings(),
+            "excluded_actor_ids": "/excluded_actor_ids",
+        }
 
     def initialise(self) -> None:
         super().initialise()
@@ -111,6 +119,7 @@ class BroadcastCaseUpdateNode(DataLayerActionWithPorts, EmitCapable):
                 self.actor_id,
                 self.trigger_activity_factory,
                 excluded_actor_ids=self.excluded_actor_ids,
+                in_reply_to=self._followed_act_id(),
                 at=self._require_act_instant(),
             )
         except VultronError as exc:

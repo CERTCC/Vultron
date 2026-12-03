@@ -59,6 +59,7 @@ from vultron.core.behaviors.helpers import (
     DataLayerActionWithPorts,
     PortInformation,
 )
+from vultron.core.behaviors.received_request import ReceivedRequestInputMixin
 from vultron.core.behaviors.state_write_capable import StateWriteCapable
 from vultron.core.models._helpers import authored_times
 from vultron.core.models.case import VulnerabilityCase
@@ -92,7 +93,9 @@ def validated_invitee_roles(raw: list | tuple | None) -> list[CVDRole]:
         return []
 
 
-class _SeatInertInviteeBase(DataLayerActionWithPorts, StateWriteCapable):
+class _SeatInertInviteeBase(
+    ReceivedRequestInputMixin, DataLayerActionWithPorts, StateWriteCapable
+):
     """Create the invitee's inert participant record at invite-send time.
 
     ADR-0114 / CM-11-006: the CASE_MANAGER records the invitee the moment it
@@ -113,6 +116,10 @@ class _SeatInertInviteeBase(DataLayerActionWithPorts, StateWriteCapable):
     The record is built and attached through the shared
     ``_create_and_attach_participant`` helper (BTND-05-003); this node
     supplies only the seating policy (roles, birth status, consent row).
+    Its ``Add(CaseParticipant)`` names the act the seating follows in
+    ``inReplyTo`` (RF-08-005, CM-24-023): the received act (the Owner's
+    Invite, or the Owner's Accept of a recorded Offer), or on the
+    CASE_MANAGER's own direct-invite trigger the act that started the run.
     An invitee that already has a record is decided before anything is
     built (:meth:`_existing_record_outcome`): a re-invite keeps the same
     record (CM-11-015), so the node never resets or re-seats it.
@@ -282,6 +289,7 @@ class _SeatInertInviteeBase(DataLayerActionWithPorts, StateWriteCapable):
                 case_id=self.case_id,
                 participant=stored,
                 trigger_activity=self._require_trigger_activity_port(),
+                in_reply_to=self._followed_act_id(),
                 at=self._require_act_instant(),
             )
         except RuntimeError as exc:

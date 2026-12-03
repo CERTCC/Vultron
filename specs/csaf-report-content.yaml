@@ -811,7 +811,7 @@ groups:
       `test/metadata/test_csaf_regenerate.py::test_regeneration_reproduces_the_committed_models`
       regenerates the models from the pinned local copy through a temporary
       staging directory, with network access refused, and compares them byte for
-      byte with `vultron/wire/csaf/models/`, counting a stray module as stale.
+      byte with `vultron/core/models/csaf/`, counting a stray module as stale.
   - id: CSAF-05-004
     priority: MUST_NOT
     kind: project

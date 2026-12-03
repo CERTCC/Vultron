@@ -111,6 +111,15 @@ class MessageSemantics(StrEnum):
     ACCEPT_VULNERABILITY_ITEM_UPDATE_OFFER = auto()
     REJECT_VULNERABILITY_ITEM_UPDATE_OFFER = auto()
 
+    ADD_PRODUCT_TO_PARTICIPANT = auto()
+    UPDATE_PRODUCT = auto()
+    OFFER_PRODUCT_TO_PARTICIPANT = auto()
+    ACCEPT_PRODUCT_OFFER = auto()
+    REJECT_PRODUCT_OFFER = auto()
+    OFFER_PRODUCT_UPDATE = auto()
+    ACCEPT_PRODUCT_UPDATE_OFFER = auto()
+    REJECT_PRODUCT_UPDATE_OFFER = auto()
+
     ADD_PARTICIPANT_STATUS_TO_PARTICIPANT = auto()
 
     # reserved for activities that don't fit any of the above semantics, but we want to be able to dispatch on them anyway

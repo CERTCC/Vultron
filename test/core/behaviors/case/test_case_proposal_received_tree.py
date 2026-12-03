@@ -40,7 +40,6 @@ from unittest.mock import patch
 
 import py_trees
 import pytest
-from _pytest.monkeypatch import MonkeyPatch
 from py_trees.behaviour import Behaviour
 
 from test.support.act_runner import run_in_act, run_tree
@@ -96,11 +95,11 @@ from vultron.errors import (
     VultronActivityConstructionError,
     VultronBTInternalError,
 )
-
-# imported for vocabulary registration side-effect
 from vultron.wire.as2.vocab.base.objects.activities.transitive import (
     as_TransitiveActivity,
 )
+
+# imported for vocabulary registration side-effect
 from vultron.wire.as2.vocab.objects.case_proposal import as_CaseProposal
 from vultron.wire.as2.vocab.objects.vulnerability_case import (  # noqa: F401
     as_VulnerabilityCase,
@@ -1114,9 +1113,7 @@ def _created_case_activity(
     assert len(creates) == 1, (
         f"expected one Create(VulnerabilityCase), got {creates}"
     )
-    (create,) = creates
-    assert isinstance(create, (as_TransitiveActivity, VultronActivity))
-    return create
+    return creates[0]
 
 
 @pytest.mark.spec("CP-09-001")
@@ -2199,6 +2196,48 @@ class TestADR0041LedgerEntries:
             for e in entries[: len(expected)]
         ] == expected
 
+    @pytest.mark.spec("RF-08-005")
+    @pytest.mark.spec("CM-24-023")
+    def test_each_creation_record_names_the_create(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
+        """The case's ``Create`` causes every opening record, so each names it,
+        its immediate cause, not the proposal that caused the ``Create``
+        (RF-08-005, ADR-0204); a report's ``Add`` names the report's Offer
+        instead (CP-01-007)."""
+        from test.support.ledger import ledger_entries
+        from vultron.core.use_cases.received.case_proposal import (
+            CreateCaseProposalReceivedUseCase,
+        )
+
+        dl = SqliteDataLayer("sqlite:///:memory:", actor_id=_CASE_ACTOR_URI)
+        _seed_report(dl)
+        event = _make_full_event(make_payload)
+        run_in_act(
+            CreateCaseProposalReceivedUseCase(
+                dl,
+                event,
+                wire_render_port=As2WireRenderAdapter(),
+                trigger_activity=TriggerActivityAdapter(dl),
+                sync_port=SyncActivityAdapter(dl),
+            )
+        )
+        (case,) = dl.list_objects("VulnerabilityCase")
+
+        entries = ledger_entries(dl, case.id_)
+        (genesis,) = [e for e in entries if e.semantic_type == "create_case"]
+        named = {
+            e.semantic_type: e.payload_snapshot.get("inReplyTo")
+            for e in entries
+            if e.semantic_type not in ("create_case", "add_report_to_case")
+        }
+        assert {
+            "add_case_participant_to_case",
+            "add_case_status_to_case",
+        } <= set(named)
+        assert set(named.values()) == {genesis.payload_snapshot["id"]}
+        assert genesis.payload_snapshot["id"] != event.activity_id
+
     def test_create_case_ledger_entry_present(
         self, make_payload: Callable[..., Any]
     ) -> None:
@@ -2711,7 +2750,7 @@ class TestADR0041GenesisCommitFailure:
     def _case_with_no_entries(
         make_payload: Callable[..., Any],
         dl: SqliteDataLayer,
-        monkeypatch: MonkeyPatch,
+        monkeypatch: pytest.MonkeyPatch,
     ) -> VulnerabilityCase:
         """Run the tree with the creation commit skipped; return the case.
 
@@ -4172,15 +4211,6 @@ class TestEP04SenderProposalAtCaseCreation:
             make_payload, sender_days=self._SENDER_END_DAYS
         )
 
-        def _redelivery() -> CreateCaseProposalReceivedEvent:
-            redelivery = archived_redelivery(
-                dl,
-                event.activity_id,
-                receiving_actor_id=event.receiving_actor_id,
-            )
-            assert isinstance(redelivery, CreateCaseProposalReceivedEvent)
-            return redelivery
-
         def _execute(
             delivered: CreateCaseProposalReceivedEvent,
         ) -> HandlerResult:
@@ -4202,7 +4232,13 @@ class TestEP04SenderProposalAtCaseCreation:
         monkeypatch.undo()
         _assert_nothing_of_the_case_is_left(dl)
 
-        result = _execute(_redelivery())
+        redelivery = archived_redelivery(
+            dl,
+            event.activity_id,
+            receiving_actor_id=event.receiving_actor_id,
+        )
+        assert isinstance(redelivery, CreateCaseProposalReceivedEvent)
+        result = _execute(redelivery)
 
         assert result.disposition is HandlerDisposition.APPLIED, result.reason
         (case,) = [
@@ -4212,7 +4248,13 @@ class TestEP04SenderProposalAtCaseCreation:
         ]
         self._assert_relayed(dl, case, loser=_VENDOR_URI, winner=_REPORTER_URI)
 
-        _execute(_redelivery())
+        again = archived_redelivery(
+            dl,
+            event.activity_id,
+            receiving_actor_id=event.receiving_actor_id,
+        )
+        assert isinstance(again, CreateCaseProposalReceivedEvent)
+        _execute(again)
         assert len(self._invites(dl)) == 1
 
     @pytest.mark.spec("EP-04-011")

@@ -70,6 +70,7 @@
                 "trackingIds": []
               }
             ],
+            "products": [],
             "embargoConsents": [],
             "joined": true
           }
@@ -126,11 +127,11 @@
         "verificationMethod": "https://vultron.example/organizations/vendorco#main-key",
         "proofPurpose": "assertionMethod",
         "created": "2026-06-01T19:12:00.000000+00:00",
-        "proofValue": "z2dGYxiig6sWaFWomR5TSYfNKpkCqFrQenhkudAchXyznFPucyLpxUmnrN2BYH96tjw5U6Z5f5KFr8HP4mYh2rte6"
+        "proofValue": "z5hMtjECe1XmyeszEgbsMuMaRPzBk2msphvQ3wBM5roUwkdSMNhgRJwbPaUfQvrK21C7ZXkRjVhVeRWsi3j2PWTZR"
       }
     },
     "prevLogHash": "41ebcb1d996477859b8fec00382f75af72401ede0814022bab3f0d54f1b25e0d",
-    "entryHash": "1b5d8896387f0fe335d504c63db4f01faf2d9a469c766e75101059ce365b125c",
+    "entryHash": "933328c9d368998b18d336b6cd81fde0c89c3c8971016b78f8c7c3e1d2881b00",
     "receivedAt": "2024-01-01T12:00:00.000000+00:00"
   },
   "proof": {
@@ -144,6 +145,6 @@
     "verificationMethod": "https://vultron.example/case-actors/vendorco-case-actor#main-key",
     "proofPurpose": "assertionMethod",
     "created": "2026-06-01T19:12:00.000000+00:00",
-    "proofValue": "zRynLXVFyYK8Lw6NM2CtkLYPYQDU4ThyMM8q97DHtqnFano4xGFC6rXGCq7BGsdsN1uegiRsG12uLKywafgrANrV"
+    "proofValue": "z4fiXJu3cZ4L7PvtR3hYsLfWeoze18GP7qqcLgXNx2U4FyQ43Nu8xVjkvmyVt4xKFt9neefWWYsqYK7yXXfNqky96"
   }
 }

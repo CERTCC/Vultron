@@ -39,7 +39,11 @@ from vultron.core.behaviors.helpers import (
 from vultron.core.behaviors.node_logger import PORT_WIRING_LOGGER_NAME
 from vultron.core.behaviors.store_scope import same_authority
 from vultron.core.ports.case_persistence import CasePersistence
-from vultron.errors import VultronError, VultronUnhostedActorError
+from vultron.errors import (
+    VultronBTInternalError,
+    VultronError,
+    VultronUnhostedActorError,
+)
 from vultron.wire.as2.vocab.base.objects.object_types import as_Note
 
 # A plain py_trees node's ``self.logger`` is py_trees' own logger, whose
@@ -2440,3 +2444,28 @@ def test_a_tree_run_again_by_its_owner_registers_its_clients_afresh(
     assert second.internal_error is False
     gained = registry_snapshot().gained_since(before)
     assert not gained, gained.describe()
+
+
+@pytest.mark.spec("BTND-09-004")
+def test_raise_if_internal_raises_for_an_internal_error() -> None:
+    """A nested result's internal error is raised, naming the nested run."""
+    result = BTExecutionResult(
+        status=Status.FAILURE,
+        feedback_message="BT execution failed with internal error: boom",
+        internal_error=True,
+    )
+    with pytest.raises(
+        VultronBTInternalError,
+        match="nested write failed: BT execution failed with internal error",
+    ):
+        result.raise_if_internal("nested write")
+
+
+@pytest.mark.parametrize(
+    "status", [Status.SUCCESS, Status.FAILURE], ids=["success", "failure"]
+)
+def test_raise_if_internal_passes_a_result_with_no_internal_error(
+    status: Status,
+) -> None:
+    """A success, or a failure the tree reported, is returned to the caller."""
+    BTExecutionResult(status=status).raise_if_internal("nested write")

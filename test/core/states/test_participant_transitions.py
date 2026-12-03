@@ -413,6 +413,20 @@ class TestRmRuleQuarantine:
         assert violation.dimensions == ("rm",)
         assert "Invalid RM transition" in violation.message
 
+    @pytest.mark.spec("RMB-15-001")
+    @pytest.mark.parametrize(
+        ("current", "requested"),
+        [(RM.RECEIVED, RM.START), (RM.CLOSED, RM.RECEIVED)],
+    )
+    def test_a_backward_step_is_refused(
+        self, current: RM, requested: RM
+    ) -> None:
+        """The write node's check, the RM step's only home, refuses a step
+        back as it refuses a skipped one forward (#6566)."""
+        (violation,) = _violations(current_rm=current, requested_rm=requested)
+        assert violation.dimensions == ("rm",)
+        assert "Invalid RM transition" in violation.message
+
     def test_quarantine_suppresses_the_rm_rule(self) -> None:
         """The case-closure exemption: RM.CLOSED from any rung.
 

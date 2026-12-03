@@ -400,6 +400,7 @@ def test_invite_actor_to_full_case_refuses_a_case_it_does_not_hold(
             actor=_ACTOR,
             ledger_log_index=0,
             ledger_entry_hash="0" * 64,
+            in_reply_to=None,
             at=authored_at(),
         )
     assert dl.outbox_list() == []

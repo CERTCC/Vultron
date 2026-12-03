@@ -32,7 +32,11 @@ from sqlalchemy.engine import Connection
 
 from test.support.act_runner import FixedClock, run_in_act, run_tree
 from test.support.future_dates import days_from_now
-from test.support.ledger import committed_semantic_types, fail_commits
+from test.support.ledger import (
+    committed_semantic_types,
+    fail_commits,
+    ledger_entries,
+)
 from test.support.objects import authored_at, make
 from vultron.adapters.driven.clock import SystemClock
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer, crud
@@ -430,6 +434,8 @@ def test_the_managers_own_accept_is_its_rows_entry() -> None:
 @pytest.mark.spec("CM-23-016")
 @pytest.mark.spec("MSM-07-017")
 @pytest.mark.spec("MSM-07-018")
+@pytest.mark.spec("RF-08-005")
+@pytest.mark.spec("RF-08-005")
 def test_the_managers_own_reject_is_its_update_of_the_row() -> None:
     """The CASE_MANAGER declines as its own ``Update(EmbargoConsent)``.
 
@@ -441,12 +447,27 @@ def test_the_managers_own_reject_is_its_update_of_the_row() -> None:
     """
     setup, act = _ARMS["reject"]
     net, revision_id = setup("own-answer-reject")
+    proposal_act = net.case(MANAGER).pending_embargo_proposal_index.get(
+        revision_id
+    )
+    assert proposal_act is not None
 
     entries = _new_entries(net, lambda: act(net))
 
     assert entries == [UPDATE_EMBARGO_CONSENT_SEMANTIC_TYPE]
     assert net.queued(MANAGER, to=BYSTANDER, type_="Reject") == []
     assert _row(net, MANAGER, MANAGER, revision_id) is _S.DECLINED
+    # Its consent answers the proposal, so its row names the proposal's act
+    # (RF-08-005).
+    (own,) = [
+        e
+        for e in net.stores[MANAGER].list_objects("CaseLedgerEntry")
+        if getattr(e, "context", None) == net.case_id
+        and getattr(e, "semantic_type", None)
+        == UPDATE_EMBARGO_CONSENT_SEMANTIC_TYPE
+        and e.payload_snapshot["object"]["attributedTo"] == MANAGER
+    ]
+    assert own.payload_snapshot["inReplyTo"] == proposal_act
     _assert_replica_copies(net, BYSTANDER)
     assert _row(net, BYSTANDER, MANAGER, revision_id) is _S.DECLINED
     assert revision_id in net.case(BYSTANDER).proposed_embargo_ids
@@ -775,6 +796,7 @@ def test_a_re_issued_stub_invites_to_the_embargo_in_force(
     assert start.state is (_S.INVITED if stub_first else _S.UNINVITED)
 
     at = _later()
+    before = len(ledger_entries(net.stores[MANAGER], net.case_id))
     entries = _new_entries(net, lambda: _accept(net, at=at))
 
     assert net.case(MANAGER).active_embargo_id == revision_id
@@ -786,6 +808,20 @@ def test_a_re_issued_stub_invites_to_the_embargo_in_force(
     stub_entry = entries.index("invite_actor_to_case")
     assert entries[stub_entry + 1] == UPDATE_EMBARGO_CONSENT_SEMANTIC_TYPE
     _assert_replica_copies(net, BYSTANDER)
+    # The replacement stub Invite causes the row, so the row names it, its
+    # immediate cause (RF-08-005).
+    later = ledger_entries(net.stores[MANAGER], net.case_id)[before:]
+    rows = [
+        e
+        for e in later
+        if e.semantic_type == UPDATE_EMBARGO_CONSENT_SEMANTIC_TYPE
+        and e.payload_snapshot["object"]["attributedTo"] == INVITEE
+        and e.payload_snapshot["object"].get("rsvpDeadline") is not None
+    ]
+    assert rows
+    assert {e.payload_snapshot.get("inReplyTo") for e in rows} == {
+        replacement.id_
+    }
 
 
 @pytest.mark.spec("CM-11-016")

@@ -65,6 +65,7 @@ from vultron.core.behaviors.embargo.nodes.manager_commit import (
 )
 from vultron.core.behaviors.narrative_log import log_em_transition
 from vultron.core.behaviors.node_logger import fail_with_error
+from vultron.core.behaviors.received_request import ReceivedRequestInputMixin
 from vultron.core.behaviors.state_write_capable import StateWriteCapable
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.embargo_apply import RegisterStep
@@ -83,7 +84,9 @@ from vultron.errors import (
 
 
 class CommitAndApplyEmbargoTerminationNode(
-    _CommitCaseManagerActivityBase, StateWriteCapable
+    ReceivedRequestInputMixin,
+    _CommitCaseManagerActivityBase,
+    StateWriteCapable,
 ):
     """End the embargo in force as the CASE_MANAGER, committing first.
 
@@ -152,6 +155,10 @@ class CommitAndApplyEmbargoTerminationNode(
             actor=cast(str, self.actor_id),
             cause=recorded.cause,
             to=to,
+            # The received act whose adoption ended the embargo, else the act
+            # that started the run's thread; none when this act starts it, as
+            # a clock decision's does (RF-08-005).
+            in_reply_to=self._followed_act_id(),
             at=self._require_act_instant(),
         )
 

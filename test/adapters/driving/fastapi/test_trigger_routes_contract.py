@@ -152,6 +152,16 @@ _BODIES: dict[str, dict[str, Any]] = {
         "item_id": "urn:uuid:item",
         "name": "Item",
     },
+    "offer-product-to-participant": {
+        "case_id": _CASE,
+        "participant_id": "urn:uuid:participant",
+        "name": "Product",
+    },
+    "offer-product-update": {
+        "case_id": _CASE,
+        "product_id": "urn:uuid:product",
+        "name": "Product",
+    },
     "accept-case-content-offer": {
         "case_id": _CASE,
         "offer_id": "urn:uuid:offer",

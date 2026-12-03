@@ -93,6 +93,8 @@ REPLAYED: dict[str, dict[str, Any]] = {
         MS.ADD_VULNERABILITY_ITEM_TO_CASE.value,
         MS.ADD_CASE_REFERENCE_TO_CASE.value,
         MS.UPDATE_VULNERABILITY_ITEM.value,
+        MS.ADD_PRODUCT_TO_PARTICIPANT.value,
+        MS.UPDATE_PRODUCT.value,
         MS.REJECT_EMBARGO_PROPOSAL_ON_CASE.value,
         MS.REJECT_INVITE_TO_EMBARGO_ON_CASE.value,
         MS.REMOVE_EMBARGO_EVENT_FROM_CASE.value,
@@ -127,8 +129,8 @@ _CONTENT_OFFER = (
     "a participant's offer of case content and the CASE_MANAGER's answer to"
     " it (CM-34-004): no case state moves, and an admitted offer's change"
     " arrives as its own add_vulnerability_item_to_case,"
-    " add_case_reference_to_case or update_vulnerability_item entry"
-    " (CM-34-005)"
+    " add_case_reference_to_case, update_vulnerability_item,"
+    " add_product_to_participant or update_product entry (CM-34-005)"
 )
 
 _STUB_REPLY = (
@@ -196,6 +198,12 @@ NO_REPLICA_EFFECT: dict[str, str] = {
     MS.OFFER_VULNERABILITY_ITEM_UPDATE.value: _CONTENT_OFFER,
     MS.ACCEPT_VULNERABILITY_ITEM_UPDATE_OFFER.value: _CONTENT_OFFER,
     MS.REJECT_VULNERABILITY_ITEM_UPDATE_OFFER.value: _CONTENT_OFFER,
+    MS.OFFER_PRODUCT_TO_PARTICIPANT.value: _CONTENT_OFFER,
+    MS.ACCEPT_PRODUCT_OFFER.value: _CONTENT_OFFER,
+    MS.REJECT_PRODUCT_OFFER.value: _CONTENT_OFFER,
+    MS.OFFER_PRODUCT_UPDATE.value: _CONTENT_OFFER,
+    MS.ACCEPT_PRODUCT_UPDATE_OFFER.value: _CONTENT_OFFER,
+    MS.REJECT_PRODUCT_UPDATE_OFFER.value: _CONTENT_OFFER,
     MS.OFFER_CASE_OWNERSHIP_TRANSFER.value: (
         "records the Case Owner's own Offer, then the Offer the CASE_MANAGER"
         " made from it; the transferee answers the CASE_MANAGER's from its"

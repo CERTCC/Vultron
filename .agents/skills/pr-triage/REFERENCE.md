@@ -308,7 +308,7 @@ File: `.claude/pr-{number}-triage.json`
       "resolution": null
     }
   ],
-  "triage_comment_url": "https://github.com/CERTCC/Vultron/pull/1234#issuecomment-..."
+  "triage_comment_url": "https://github.com/CERTCC/Vultron/pull/1234#issuecomment-1234567890"
 }
 ```
 

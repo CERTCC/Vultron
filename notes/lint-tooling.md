@@ -225,10 +225,12 @@ is not a baseline store: being file-scoped, it gives no signal when one of
 several violations in a file is fixed.
 
 The endpoint of a drain is **zero unjustified suppressions, not zero markers**.
-CS-23-001 sanctions a broad `except` at a BT node's `update()`, at the `BTBridge`
-boundary, and in py_trees `setup()`/`initialise()`; each keeps a permanent marker
-whose comment states what it guards. Converting a `# ruff-baseline` marker into
-a justified permanent one clears the site.
+CS-23-001 sanctions a broad `except` at a genuine boundary, such as the `BTBridge`
+setup and tick loop and py_trees `setup()`/`initialise()`; each keeps a permanent
+marker whose comment states what it guards. A BT node's `update()` is not such a
+boundary (BTND-09-004), so its `# ruff-baseline #3768` marker clears only when the
+catch is narrowed. Converting a `# ruff-baseline` marker into a justified
+permanent one clears a boundary site.
 
 Before baselining, check whether the findings are already owned, and cite the
 **existing** issue: `BLE001`, `S110` and `S112` detect the broad-except work of

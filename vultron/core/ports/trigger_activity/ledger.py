@@ -30,6 +30,7 @@ from vultron.core.models.case_status import CaseStatus
 from vultron.core.models.embargo_consent import EmbargoConsent
 from vultron.core.models.embargo_event import EmbargoEvent
 from vultron.core.models.participant_status import ParticipantStatus
+from vultron.core.models.product import Product
 from vultron.core.models.vulnerability_item import VulnerabilityItem
 
 
@@ -43,6 +44,12 @@ class TriggerLedgerRecordsPort(Protocol):
     it.  Each id is derived from the CASE_MANAGER and what changed, so a
     re-run hands back the body the first run sealed (ID-04-004).  Each
     returns ``(activity_id, activity_blob)``.
+
+    Each but the genesis and the demo verb's takes ``in_reply_to``, the act
+    the change follows in its thread, which the activity names in
+    ``inReplyTo`` (RF-08-005, ADR-0204): the received activity, or on the
+    CASE_MANAGER's own trigger or clock decision the act that started the
+    run's thread; ``None`` only for a change that starts the thread.
     """
 
     def record_case_created(
@@ -67,6 +74,7 @@ class TriggerLedgerRecordsPort(Protocol):
         case_id: str,
         actor: str,
         *,
+        in_reply_to: str | None,
         at: datetime,
     ) -> tuple[str, str]:
         """``Create(EmbargoEvent)`` (``create_embargo_event``), the embargo in full.
@@ -82,16 +90,15 @@ class TriggerLedgerRecordsPort(Protocol):
         report_id: str,
         case_id: str,
         actor: str,
-        offer_id: str | None = None,
         *,
+        in_reply_to: str | None,
         at: datetime,
     ) -> tuple[str, str]:
         """``Add(VulnerabilityReport)[target=VulnerabilityCase]`` (``add_report_to_case``).
 
-        The stored report is carried inline.  ``offer_id``, when given, names
-        the report's Offer in the entry's ``inReplyTo`` (CP-01-007), for
-        participants who were never sent the Offer; its sender is the
-        report's ``attributedTo``.
+        The stored report is carried inline.  ``in_reply_to`` names the
+        report's Offer (CP-01-007), for participants who were never sent the
+        Offer; its sender is the report's ``attributedTo``.
         """
         ...
 
@@ -101,6 +108,7 @@ class TriggerLedgerRecordsPort(Protocol):
         case_id: str,
         actor: str,
         *,
+        in_reply_to: str | None,
         at: datetime,
     ) -> tuple[str, str]:
         """``Add(VulnerabilityItem)[target=VulnerabilityCase]`` (``add_vulnerability_item_to_case``).
@@ -118,6 +126,7 @@ class TriggerLedgerRecordsPort(Protocol):
         actor: str,
         cause_id: str,
         *,
+        in_reply_to: str | None,
         at: datetime,
     ) -> tuple[str, str]:
         """``Update(VulnerabilityItem)`` (``update_vulnerability_item``), the revised item.
@@ -136,12 +145,51 @@ class TriggerLedgerRecordsPort(Protocol):
         case_id: str,
         actor: str,
         *,
+        in_reply_to: str | None,
         at: datetime,
     ) -> tuple[str, str]:
         """``Add(CaseReference)[target=VulnerabilityCase]`` (``add_case_reference_to_case``).
 
         The reference in full, as :meth:`record_vulnerability_item_added`
         carries an item (CLP-07-021).
+        """
+        ...
+
+    def record_product_added(
+        self,
+        product: Product,
+        participant_id: str,
+        case_id: str,
+        actor: str,
+        *,
+        in_reply_to: str | None,
+        at: datetime,
+    ) -> tuple[str, str]:
+        """``Add(Product)[target=CaseParticipant]`` (``add_product_to_participant``).
+
+        The product in full, with the vendor's participant record as the
+        ``Add``'s ``target`` and the case as its ``context`` (CM-36-001,
+        CLP-07-021).  A product joins a record once, so the id is derived
+        from the case, the record and the product.
+        """
+        ...
+
+    def record_product_updated(
+        self,
+        product: Product,
+        case_id: str,
+        actor: str,
+        cause_id: str,
+        *,
+        in_reply_to: str | None,
+        at: datetime,
+    ) -> tuple[str, str]:
+        """``Update(Product)`` (``update_product``), the revised product.
+
+        The product in full, as the admission left it, with the case as the
+        ``Update``'s ``context`` (CM-34-005, CM-36-007): a replica copies it
+        and decides nothing.  The id is derived from *cause_id*, the update
+        offer admitted, and the product.
         """
         ...
 
@@ -152,6 +200,7 @@ class TriggerLedgerRecordsPort(Protocol):
         case_id: str,
         actor: str,
         *,
+        in_reply_to: str | None,
         at: datetime,
     ) -> tuple[str, str]:
         """``Add(ParticipantStatus, target=<participant>/statuses)``
@@ -167,6 +216,7 @@ class TriggerLedgerRecordsPort(Protocol):
         case_id: str,
         actor: str,
         *,
+        in_reply_to: str | None,
         at: datetime,
     ) -> tuple[str, str]:
         """``Add(CaseStatus, target=<case>/statuses)`` (``add_case_status_to_case``).
@@ -182,6 +232,7 @@ class TriggerLedgerRecordsPort(Protocol):
         case_id: str,
         actor: str,
         *,
+        in_reply_to: str | None,
         at: datetime,
     ) -> tuple[str, str]:
         """``Add(CaseParticipant, target=<case>)``, the record as stored.
@@ -198,6 +249,7 @@ class TriggerLedgerRecordsPort(Protocol):
         actor: str,
         cause_id: str,
         *,
+        in_reply_to: str | None,
         at: datetime,
     ) -> tuple[str, str]:
         """``Update(CaseParticipant)`` (``update_case_participant``), the record as stored.
@@ -214,6 +266,7 @@ class TriggerLedgerRecordsPort(Protocol):
         actor: str,
         cause_id: str,
         *,
+        in_reply_to: str | None,
         at: datetime,
     ) -> tuple[str, str]:
         """``Update(VulnerabilityCase)`` (``update_case_owner``), the changed case.
@@ -232,6 +285,7 @@ class TriggerLedgerRecordsPort(Protocol):
         case_id: str,
         actor: str,
         *,
+        in_reply_to: str | None,
         at: datetime,
     ) -> tuple[str, str]:
         """``Create(EmbargoConsent)`` (``create_embargo_consent``), the new row in full.
@@ -248,6 +302,7 @@ class TriggerLedgerRecordsPort(Protocol):
         actor: str,
         cause_id: str,
         *,
+        in_reply_to: str | None,
         at: datetime,
     ) -> tuple[str, str]:
         """``Update(EmbargoConsent)`` (``update_embargo_consent``), the changed row in full.

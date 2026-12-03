@@ -15,6 +15,8 @@
 
 """Tests for note.nodes.storage."""
 
+from typing import Never
+
 import pytest
 from py_trees.common import Status
 
@@ -72,6 +74,27 @@ class TestSaveNoteNode:
         tree = SaveNoteNode(note_obj=note)
         result = run_tree(bridge, tree=tree, actor_id=ACTOR_ID)
         assert result.status == Status.SUCCESS
+
+    @pytest.mark.spec("BTND-09-004")
+    def test_a_store_fault_leaves_the_tree_as_internal(
+        self,
+        bridge: BTBridge,
+        dl: SqliteDataLayer,
+        note: VultronNote,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """A failed save is our fault: the bridge marks it internal (ADR-0223)."""
+
+        def save(_obj: VultronNote) -> Never:
+            raise RuntimeError("database is locked")
+
+        monkeypatch.setattr(dl, "save", save)
+        result = run_tree(
+            bridge, tree=SaveNoteNode(note_obj=note), actor_id=ACTOR_ID
+        )
+        assert result.status == Status.FAILURE
+        assert result.internal_error is True
+        assert "database is locked" in result.feedback_message
 
 
 class TestStoreNoteIfAbsentNode:

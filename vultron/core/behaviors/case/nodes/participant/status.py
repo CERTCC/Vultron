@@ -343,17 +343,10 @@ class CreateParticipantStatusNode(
                 context.previous_status, self._tracking_ids
             ),
             case_status=case_status,
-            # The construction-time check is the adjacency rule, so it is
-            # armed only for a TRANSITION write.  A DECLARATION write has had
-            # its RM move adjudicated by this node's own evaluator call above,
-            # which still refuses a regression (RSH-06-002).
-            previous_rm_state=(
-                context.current_rm
-                if self._rm_state is not None
-                and not self._force_rm_state
-                and self._rm_rule is RMRule.TRANSITION
-                else None
-            ),
+            # The RM rule was checked before this build, in ``update()``, by
+            # ``validate_participant_status_write`` with the previous state and
+            # the bootstrap override as arguments: the one home of the check
+            # (BTND-10-002, RMB-14-005).  The status itself carries neither.
             **authored_times(self._require_act_instant()),
         )
 

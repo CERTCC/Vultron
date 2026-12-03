@@ -27,6 +27,9 @@ from vultron.core.behaviors.case.nodes.received_path import (
     ReceivedPathNode,
     on_any_of_paths,
 )
+from vultron.core.behaviors.case.nodes.refusal_stage import (
+    PreconditionGuardStage,
+)
 from vultron.core.behaviors.sender_check_context import (
     LedgerActivityContext,
     SenderContext,
@@ -70,17 +73,38 @@ def is_composed_sender_guard(node: py_trees.behaviour.Behaviour) -> bool:
 def sender_guard_refused(root: py_trees.behaviour.Behaviour) -> bool:
     """True when a received tree's run ended at its composed sender guard.
 
-    The factory places the guard as one child of the tree's root Sequence
-    (HP-01-025); the run ended there when the first child that failed is
-    that guard.  A sender node deeper in the tree, which picks an effect
-    after admission, is not it.  A handler that answers a refused assertion
-    (a processing fault, say) asks this first: a sender with no standing is
-    owed no answer about its content (HP-01-006).
+    The factory places the guard, inside the refusal stage that answers a
+    refused participant (CLP-05-006), as one child of the tree's root
+    Sequence (HP-01-025); the run ended there when the first child that
+    failed is that guard or that stage.  A sender node deeper in the tree,
+    which picks an effect after admission, is not it.  A handler that
+    answers a refused assertion (a processing fault, say) asks this first:
+    a sender with no standing is owed no answer about its content
+    (HP-01-006), only the refusal notice the factory already sent a
+    participant (CLP-05-010).
     """
     for child in root.children:
         if child.status is Status.FAILURE:
-            return is_composed_sender_guard(child)
+            return composed_sender_guard_in(child) is not None
     return False
+
+
+def composed_sender_guard_in(
+    node: py_trees.behaviour.Behaviour,
+) -> py_trees.behaviour.Behaviour | None:
+    """The composed sender guard *node* is or wraps, else ``None``.
+
+    The factory wraps the guard in the refusal stage that answers a refused
+    participant (CLP-05-006), whose ``guards`` Sequence holds it; a guard
+    composed outside the factory (a test's) stands alone.
+    """
+    if is_composed_sender_guard(node):
+        return node
+    if isinstance(node, PreconditionGuardStage):
+        for guard in node.guards.children:
+            if is_composed_sender_guard(guard):
+                return guard
+    return None
 
 
 def _any_of(

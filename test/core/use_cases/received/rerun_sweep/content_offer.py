@@ -33,12 +33,21 @@ from test.support.content_offer import (
     store,
 )
 from test.support.objects import authored_at
+from test.support.products import (
+    VENDOR_RECORD,
+    hold_product,
+    product,
+    product_store,
+)
 from test.support.received import received_event
 from vultron.core.models.events.base import MessageSemantics
 from vultron.wire.as2.factories import (
     accept_case_content_offer_activity,
+    offer_product_to_participant_activity,
+    offer_product_update_activity,
     reject_case_content_offer_activity,
 )
+from vultron.wire.as2.vocab.base.objects.activities.transitive import as_Offer
 
 from . import Scenario, applied
 from .actor import _receipt_recorded
@@ -127,3 +136,93 @@ def accept_vulnerability_item_update_offer() -> Scenario:
 @applied(MessageSemantics.REJECT_VULNERABILITY_ITEM_UPDATE_OFFER)
 def reject_vulnerability_item_update_offer() -> Scenario:
     return _answer_received(ITEM_UPDATE, accept=False)
+
+
+def _product_offer(update: bool) -> as_Offer:
+    """A finder's offer of a new product, or of a change to the held one."""
+    if update:
+        return offer_product_update_activity(
+            product(name="Widget 2.1.0"),
+            CASE_ID,
+            actor=OFFERER_ID,
+            to=[CASE_MANAGER_ID],
+            id_=f"{CASE_ID}/offers/product-update",
+            at=authored_at(),
+        )
+    return offer_product_to_participant_activity(
+        product(),
+        VENDOR_RECORD,
+        CASE_ID,
+        actor=OFFERER_ID,
+        to=[CASE_MANAGER_ID],
+        id_=f"{CASE_ID}/offers/product",
+        at=authored_at(),
+    )
+
+
+def _product_offer_received(update: bool) -> Scenario:
+    """The CASE_MANAGER receives a fresh product offer: committed and held."""
+    dl = product_store()
+    if update:
+        hold_product(dl, VENDOR_RECORD, product())
+    return Scenario(
+        dl=dl,
+        event=received_event(
+            _product_offer(update), receiving_actor_id=CASE_MANAGER_ID, at=dl
+        ),
+    )
+
+
+def _product_answer_received(update: bool, *, accept: bool) -> Scenario:
+    """The offerer receives the CASE_MANAGER's answer to its product offer."""
+    dl = product_store(OFFERER_ID)
+    extra: dict[str, Any] = {} if accept else {"summary": "Declined."}
+    build = (
+        accept_case_content_offer_activity
+        if accept
+        else reject_case_content_offer_activity
+    )
+    answer = build(
+        _product_offer(update),
+        context=CASE_ID,
+        actor=CASE_MANAGER_ID,
+        to=[OFFERER_ID],
+        at=authored_at(),
+        **extra,
+    )
+    event = received_event(answer, receiving_actor_id=OFFERER_ID, at=dl)
+    return Scenario(
+        dl=dl,
+        event=event,
+        reached=lambda held: _receipt_recorded(held, event.activity_id),
+    )
+
+
+@applied(MessageSemantics.OFFER_PRODUCT_TO_PARTICIPANT)
+def offer_product_to_participant() -> Scenario:
+    return _product_offer_received(update=False)
+
+
+@applied(MessageSemantics.OFFER_PRODUCT_UPDATE)
+def offer_product_update() -> Scenario:
+    return _product_offer_received(update=True)
+
+
+@applied(MessageSemantics.ACCEPT_PRODUCT_OFFER)
+def accept_product_offer() -> Scenario:
+    return _product_answer_received(update=False, accept=True)
+
+
+@applied(MessageSemantics.REJECT_PRODUCT_OFFER)
+def reject_product_offer() -> Scenario:
+    return _product_answer_received(update=False, accept=False)
+
+
+@applied(MessageSemantics.ACCEPT_PRODUCT_UPDATE_OFFER)
+def accept_product_update_offer() -> Scenario:
+    return _product_answer_received(update=True, accept=True)
+
+
+@applied(MessageSemantics.REJECT_PRODUCT_UPDATE_OFFER)
+def reject_product_update_offer() -> Scenario:
+    return _product_answer_received(update=True, accept=False)

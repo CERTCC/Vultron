@@ -64,7 +64,9 @@ from vultron.core.models._helpers import _as_id, now_utc
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_ledger_entry import CaseLedgerEntry
 from vultron.core.models.events.actor import (
+    AcceptCaseOwnershipTransferReceivedEvent,
     OfferCaseOwnershipTransferReceivedEvent,
+    RejectCaseOwnershipTransferReceivedEvent,
 )
 from vultron.core.models.protocols import PersistableModel
 from vultron.core.models.use_case_result import (
@@ -93,6 +95,7 @@ from vultron.wire.as2.vocab.base.objects.activities.transitive import (
     as_Undo,
 )
 from vultron.wire.as2.vocab.base.objects.actors import as_Actor, as_Service
+from vultron.wire.as2.vocab.extension_activities import as_Refuse
 from vultron.wire.as2.vocab.objects.vulnerability_case import (
     as_VulnerabilityCase,
 )
@@ -279,6 +282,7 @@ class TestOwnershipTransferUseCases:
             accept_case_ownership_transfer_activity,
             _COORDINATOR_ID,
         )
+        assert isinstance(event, AcceptCaseOwnershipTransferReceivedEvent)
 
         result = run_in_act(
             AcceptCaseOwnershipTransferReceivedUseCase(
@@ -1140,10 +1144,11 @@ def _reply_naming_no_case(
     make_payload: Callable[..., Any],
     build: Callable[..., as_Accept] | Callable[..., as_Reject],
     sender: str,
-    # The event's type follows *build*: the Accept or the Reject event.
-) -> Any:  # noqa: ANN401 - make_payload's event, typed by the caller's use
+) -> (
+    AcceptCaseOwnershipTransferReceivedEvent
+    | RejectCaseOwnershipTransferReceivedEvent
+):
     """A reply to an ownership-transfer Offer whose Offer names no case.
-
 
     The factories cannot build one, so the case is dropped from the
     extracted event: the shape a peer could send.
@@ -1469,6 +1474,22 @@ def _assert_nothing_changed(
     assert _semantic_types(dl) == entries_before
 
 
+def _assert_one_refusal_notice_to(
+    dl: SqliteDataLayer, outbox_before: list[str], sender: str
+) -> as_Refuse:
+    """The only thing queued is one refusal notice to *sender*.
+
+    The sender guard refused a participant of the case, which is told why
+    (CLP-05-006); nothing else goes out.
+    """
+    new = [dl.read(i) for i in dl.outbox_list() if i not in outbox_before]
+    assert [getattr(a, "type_", None) for a in new] == ["Refuse"], new
+    (notice,) = new
+    assert isinstance(notice, as_Refuse), notice
+    assert [_as_id(t) for t in (notice.to or [])] == [sender]
+    return notice
+
+
 def _plant_offer(
     dl: SqliteDataLayer,
     case_id: str,
@@ -1519,8 +1540,11 @@ class TestAcceptIsActedOnOnlyFromTheTransferee:
         assert result.disposition is HandlerDisposition.REFUSED
         assert result.reason is not None
         assert "is not the transferee" in result.reason
+        # The reason reaches the sender as the notice's summary, so it names
+        # no other participant, the real transferee included (CLP-05-010).
+        assert _COORDINATOR_ID not in result.reason
         _assert_nothing_changed(dl, case_id, roles_before, entries_before)
-        assert dl.outbox_list() == outbox_before
+        _assert_one_refusal_notice_to(dl, outbox_before, _VENDOR_ID)
 
     @pytest.mark.spec("CM-21-002")
     @pytest.mark.spec("CM-21-005")
@@ -1603,7 +1627,8 @@ class TestAcceptIsActedOnOnlyFromTheTransferee:
         assert result.reason is not None
         assert "never recorded" in result.reason
         _assert_nothing_changed(dl, case_id, roles_before, [])
-        assert dl.outbox_list() == []
+        # The transferee is a participant, so it is told why (CLP-05-006).
+        _assert_one_refusal_notice_to(dl, [], _COORDINATOR_ID)
 
     @pytest.mark.spec("CM-21-011")
     @pytest.mark.spec("CM-21-014")
@@ -1735,7 +1760,12 @@ class TestAcceptIsActedOnOnlyFromTheTransferee:
         assert result.reason is not None
         assert reason in result.reason
         _assert_nothing_changed(dl, case_id, roles_before, entries_before)
-        assert dl.outbox_list() == outbox_before
+        if target == _COORDINATOR_ID:
+            # A participant is told why (CLP-05-006).
+            _assert_one_refusal_notice_to(dl, outbox_before, target)
+        else:
+            # An actor off the roster is not answered (CLP-05-006).
+            assert dl.outbox_list() == outbox_before
 
     @pytest.mark.spec("CM-21-011")
     @pytest.mark.spec("CM-21-019")
@@ -1799,11 +1829,21 @@ class TestProposalIsAdmittedOnlyFromTheCaseOwner:
         trigger_activity: MagicMock,
         case_id: str,
         proposal: as_Offer,
-        before: tuple[dict[str, bool], list[str], list[str]],
+        before: tuple[dict[str, bool], list[str], Any],
+        notified: str | None = None,
     ) -> None:
+        """Nothing is written; only a participant *notified* is told why.
+
+        The sender guard answers a participant it refuses with one refusal
+        notice, and an actor off the roster with nothing (CLP-05-006).
+        """
         roles_before, entries_before, outbox_before = before
         _assert_nothing_changed(dl, case_id, roles_before, entries_before)
-        assert dl.outbox_list() == outbox_before
+        if notified is None:
+            assert dl.outbox_list() == outbox_before
+        else:
+            notice = _assert_one_refusal_notice_to(dl, outbox_before, notified)
+            assert _as_id(notice.in_reply_to) == proposal.id_
         trigger_activity.offer_case_ownership_transfer.assert_not_called()
         assert dl.read(proposal.id_) is None, (
             "a refused proposal must not be stored under its sender's id"
@@ -1862,19 +1902,20 @@ class TestProposalIsAdmittedOnlyFromTheCaseOwner:
 
         assert disposition is HandlerDisposition.REFUSED
         self._assert_refused_and_nothing_written(
-            dl, trigger_activity, case_id, offer, before
+            dl, trigger_activity, case_id, offer, before, _COORDINATOR_ID
         )
 
     @pytest.mark.spec("CM-21-019")
-    @pytest.mark.spec("CLP-05-006")
+    @pytest.mark.spec("CLP-05-010")
     @pytest.mark.spec("SL-03-002")
-    def test_a_non_owners_offer_gets_no_notice_and_one_warning(
+    def test_a_non_owners_offer_gets_one_notice_and_one_warning(
         self,
         make_payload: Callable[..., Any],
         caplog: pytest.LogCaptureFixture,
     ) -> None:
-        """The sender guard refuses a non-Owner's Offer: nothing is ledgered,
-        no refusal notice is sent (CLP-05-006), and the received runner logs
+        """The sender guard refuses a non-Owner participant's Offer: nothing
+        is ledgered, the participant is sent one refusal notice naming its
+        own standing (CLP-05-006, ADR-0141), and the received runner logs
         one WARNING line naming the Offer and its sender (SL-03-002)."""
         case_id = "https://example.org/cases/case_ot_offer_warning"
         dl, _, trigger_activity = _ownership_offer_harness(
@@ -1893,13 +1934,17 @@ class TestProposalIsAdmittedOnlyFromTheCaseOwner:
 
         assert result.disposition is HandlerDisposition.REFUSED
         self._assert_refused_and_nothing_written(
-            dl, trigger_activity, case_id, proposal, before
+            dl, trigger_activity, case_id, proposal, before, _COORDINATOR_ID
         )
-        assert not [
+        (notice,) = [
             item
             for item in (dl.read(i) for i in dl.outbox_list())
-            if getattr(getattr(item, "type_", None), "value", None) == "Refuse"
+            if getattr(item, "type_", None) == "Refuse"
         ]
+        assert isinstance(notice, as_Refuse), notice
+        # The reason names the sender's own standing, no one else's (AC-6).
+        assert _COORDINATOR_ID in (notice.summary or "")
+        assert _VENDOR_ID not in (notice.summary or "")
         assert_one_refusal_warning(caplog, proposal.id_, _COORDINATOR_ID)
 
     @pytest.mark.spec("CM-21-019")
@@ -2342,7 +2387,9 @@ class TestRejectOfOwnershipTransfer:
         assert result.reason is not None
         assert "is not the transferee" in result.reason
         _assert_nothing_changed(dl, case_id, roles_before, entries_before)
-        assert dl.outbox_list() == outbox_before
+        # The Owner is a participant, so it is told why (CLP-05-006).
+        _assert_one_refusal_notice_to(dl, outbox_before, _VENDOR_ID)
+        outbox_before = dl.outbox_list()
         # The Offer is still open: its transferee may still accept it.
         assert (
             _accept(dl, make_payload, offer).disposition
@@ -2467,6 +2514,7 @@ class TestRejectOfOwnershipTransfer:
             reject_case_ownership_transfer_activity,
             _COORDINATOR_ID,
         )
+        assert isinstance(event, RejectCaseOwnershipTransferReceivedEvent)
 
         result = run_in_act(
             RejectCaseOwnershipTransferReceivedUseCase(
@@ -2698,7 +2746,8 @@ class TestWithdrawalOfOwnershipTransfer:
         assert result.reason is not None
         assert "is not the offerer" in result.reason
         _assert_nothing_changed(dl, case_id, roles_before, entries_before)
-        assert dl.outbox_list() == outbox_before
+        # The transferee is a participant, so it is told why (CLP-05-006).
+        _assert_one_refusal_notice_to(dl, outbox_before, _COORDINATOR_ID)
         # The Offer is still open: its transferee may still accept it.
         assert (
             _accept(dl, make_payload, offer).disposition
@@ -2890,19 +2939,13 @@ class TestWithdrawalOfOwnershipTransfer:
         assert late.reason is not None
         assert expected in late.reason
         assert _semantic_types(dl) == entries_before
-        # A refusal by a precondition guard (the Offer is already closed) is
-        # answered with one refusal notice to the offerer; a refusal by the
-        # sender guard (no CASE_OWNER standing) gets none (CLP-05-006,
-        # ADR-0141).  Nothing else is queued.
-        queued = [
-            dl.read(i) for i in dl.outbox_list() if i not in outbox_before
-        ]
-        assert len(queued) == (0 if answer == "accept" else 1), queued
-        assert all(
-            getattr(getattr(a, "type_", None), "value", None) == "Refuse"
-            and getattr(a, "to", None) == [_VENDOR_ID]
-            for a in queued
-        )
+        # Either refusal is answered with one refusal notice to the offerer:
+        # a precondition guard's (the Offer is already closed), and the
+        # sender guard's (no CASE_OWNER standing), because the former Owner
+        # is still a participant (CLP-05-006, ADR-0141).  Nothing else is
+        # queued.
+        notice = _assert_one_refusal_notice_to(dl, outbox_before, _VENDOR_ID)
+        assert expected in (notice.summary or "")
 
     @pytest.mark.spec("CM-21-015")
     @pytest.mark.spec("CM-21-039")

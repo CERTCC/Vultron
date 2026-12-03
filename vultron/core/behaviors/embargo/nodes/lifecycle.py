@@ -104,7 +104,11 @@ class _EmbargoLifecycleNode(DataLayerActionWithPorts, StateWriteCapable):
         return self
 
     def applying_after(self, cause_id: str) -> Self:
-        """Decide, commit the rows, apply; *cause_id* is the committed act."""
+        """Decide, commit the rows, apply; *cause_id* is the committed act.
+
+        The act is a received one, so each row's entry also names it in
+        ``inReplyTo`` (ADR-0204, CM-24-023).
+        """
         self._copy_mode = _CopyMode.APPLY
         self._cause_id = cause_id
         return self
@@ -208,6 +212,9 @@ class _EmbargoLifecycleNode(DataLayerActionWithPorts, StateWriteCapable):
                 trigger_activity=self._require_trigger_activity_port(),
                 actor_id=self.actor_id,
                 cause_id=self._cause_id,
+                # Applying after is for a received act: each row names it
+                # (ADR-0204, CM-24-023).
+                in_reply_to=self._cause_id,
                 at=self._require_act_instant(),
             )
         except VultronEntryRefusedError as exc:

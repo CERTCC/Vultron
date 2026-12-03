@@ -213,6 +213,7 @@ class _InvitesMixin:
         to: list[str] | None = None,
         id_: str | None = None,
         *,
+        in_reply_to: str | None,
         at: datetime,
     ) -> tuple[str, str]:
         """Create and persist the full-case ``Invite(<case>)[target=<invitee>]``.
@@ -235,6 +236,7 @@ class _InvitesMixin:
                 log_index=ledger_log_index, entry_hash=ledger_entry_hash
             ),
             **extra,
+            in_reply_to=in_reply_to,
             at=at,
         )
         return _create_and_seal(

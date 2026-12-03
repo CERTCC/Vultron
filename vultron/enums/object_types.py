@@ -42,6 +42,7 @@ class VultronObjectType(StrEnum):
     VULNERABILITY_REPORT = "VulnerabilityReport"
     VULNERABILITY_ITEM = "VulnerabilityItem"
     CASE_REFERENCE = "CaseReference"
+    PRODUCT = "Product"
     EMBARGO_POLICY = "EmbargoPolicy"
     CASE_PARTICIPANT = "CaseParticipant"
     CASE_PARTICIPANT_ROLE = "CaseParticipantRole"

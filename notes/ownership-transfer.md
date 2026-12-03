@@ -83,7 +83,8 @@ Case Owner calls trigger: offer-case-ownership-transfer
 
 CASE_MANAGER inbox receives the Owner's Offer (manager path)
   → OfferCaseOwnershipTransferReceivedUseCase:
-      sender guard: the Case Owner           ← CM-21-019 (no notice, CLP-05-006)
+      sender guard: the Case Owner           ← CM-21-019 (a participant gets the
+                                               notice, CLP-05-010; others none)
       clock decision: expire an overdue Offer ← CM-21-017
       guards (refusal notice): no open Offer; a transferee that is neither the
               CASE_MANAGER nor the Owner, and is an active participant

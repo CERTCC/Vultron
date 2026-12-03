@@ -46,6 +46,7 @@ from typing import TypeGuard
 from pydantic import AwareDatetime, JsonValue, TypeAdapter, ValidationError
 
 from vultron.core.models.attached_document import AttachedDocument
+from vultron.core.models.csaf import CommonSecurityAdvisoryFramework
 from vultron.core.models.report import ReportAttachment
 from vultron.core.models.report_claims import (
     MAX_CSAF_CONTENT_CHARS,
@@ -67,7 +68,6 @@ from vultron.core.models.vulnerability_item import (
     is_cve_id,
     is_malformed_cve_entry,
 )
-from vultron.wire.csaf.models import CommonSecurityAdvisoryFramework
 
 logger = logging.getLogger(__name__)
 

@@ -189,12 +189,15 @@ class _RecordReceivedConsentNode(DataLayerActionWithPorts, StateWriteCapable):
         assert self.datalayer is not None
         assert self.actor_id is not None
         decision = self._decide(actor_id)
+        received_id = self._received_id()
         commit_and_apply_decision(
             datalayer=cast(CaseOutboxPersistence, self.datalayer),
             decision=decision,
             trigger_activity=self._require_trigger_activity_port(),
             actor_id=self.actor_id,
-            cause_id=self._received_id(),
+            cause_id=received_id,
+            # Each row names the received act (ADR-0204, CM-24-023).
+            in_reply_to=received_id,
             at=self._require_act_instant(),
         )
         return decision

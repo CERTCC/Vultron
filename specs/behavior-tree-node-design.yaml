@@ -275,11 +275,15 @@ groups:
     kind: project
     verification_debt: '#2574'
     statement: >-
-      A decomposed BT leaf node that meets a domain-layer error MUST write the error to
-      the `result_out["error"]` blackboard key before it returns `FAILURE`.
-    rationale: Without a written error key the bridge layer sees only `FAILURE` with no diagnostic context; the error is silently
-      swallowed. Writing to `result_out["error"]` ensures the error propagates to the caller via the result channel even when
-      the BT stops traversal at the failing leaf.
+      A decomposed BT leaf node that catches a domain-layer error MUST write the error
+      to the `result_out["error"]` blackboard key before it returns `FAILURE`.
+    rationale: >-
+      Without a written error key the bridge layer sees only `FAILURE` with no
+      diagnostic context; the error is silently swallowed. Writing to
+      `result_out["error"]` ensures the error propagates to the caller via the result
+      channel even when the BT stops traversal at the failing leaf. An error the node
+      does not catch needs no result channel: it leaves the tree and reaches the
+      caller as a raise (BTND-09-004).
   - id: BTND-03-007
     priority: MUST
     kind: project
@@ -1077,18 +1081,49 @@ groups:
     kind: project
     verification_debt: '#2574'
     statement: >-
-      The `update()` method of the owning leaf node MUST be the sole try/except
-      boundary for its helpers. It catches what they raise, writes the error result
-      channel (BTND-03-006) and returns `FAILURE`.
+      The owning leaf node's `update()` MUST be the sole try/except boundary for the
+      errors its helpers raise when the node's condition is unmet. It catches those
+      errors, writes the error result channel (BTND-03-006) and returns `FAILURE`.
     rationale: >-
       One boundary gives one place with full diagnostic context, which writes the
       error and sets the node status. Nested handlers split that work and can swallow
       an error.
+    adr:
+    - ADR-0223
     relationships:
     - rel_type: extends
       spec_id: BTND-09-001
     - rel_type: uses_definition
       spec_id: BTND-03-006
+  - id: BTND-09-004
+    priority: MUST_NOT
+    kind: project
+    statement: >-
+      A BT leaf node's `update()` MUST NOT catch an error that does not say the
+      node's condition is unmet. Only a `VultronError` outside `INTERNAL_FAULTS`
+      says so, or, at a node that validates received data, its parser's validation
+      error.
+    rationale: >-
+      A handler reports `REFUSED` only when it rejected the inbound message
+      (HP-01-003), but the verdict reading takes a plain `FAILURE` as a refusal. A
+      node that turns a store fault into `FAILURE` therefore blames the sender, and
+      a `Selector` then tries its next branch on a false premise. An error that
+      leaves the tree stops it at the fault, and the received verdict and the
+      trigger base raise on it (ADR-0223).
+    adr:
+    - ADR-0223
+    verification: >-
+      `test/architecture/test_no_broad_except_outside_bt_update.py` fails on a broad
+      `except` inside a node's `update()` in `vultron/core/behaviors/` unless the
+      node site is still listed in its `_NODE_CATCH_BASELINE` ratchet;
+      `test/core/use_cases/received/test_node_internal_error_not_refusal.py` checks
+      that a store fault while saving a received note raises
+      `VultronBTInternalError` instead of a refusal.
+    relationships:
+    - rel_type: refines
+      spec_id: BTND-09-003
+    - rel_type: refines
+      spec_id: CS-23-001
 
 - id: BTND-10
   title: BT Status-Write Node Transition Validation

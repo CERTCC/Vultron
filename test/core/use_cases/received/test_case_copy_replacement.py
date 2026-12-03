@@ -80,6 +80,7 @@ def _case_copy(net: LedgerNetwork, to: str = BYSTANDER) -> dict[str, Any]:
         actor=MANAGER,
         context_id=net.case_id,
         to=[to],
+        in_reply_to=None,
         at=authored_at(),
     )
     body = read_sealed_body_dict(net.stores[MANAGER], activity_id)

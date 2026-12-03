@@ -48,6 +48,7 @@ from vultron.core.behaviors.helpers import (
     DataLayerActionWithPorts,
     PortInformation,
 )
+from vultron.core.behaviors.received_request import ReceivedRequestInputMixin
 from vultron.core.behaviors.state_write_capable import StateWriteCapable
 from vultron.core.behaviors.sync.commit_tree import (
     create_commit_log_entry_tree,
@@ -168,7 +169,9 @@ def changes_case_status(
     return (committed.em.state, committed.pxa.state) != (em.state, pxa.state)
 
 
-class EmitCaseStatusUpdateNode(DataLayerActionWithPorts, StateWriteCapable):
+class EmitCaseStatusUpdateNode(
+    ReceivedRequestInputMixin, DataLayerActionWithPorts, StateWriteCapable
+):
     """Snapshot the post-mutation CaseStatus, commit a CaseLedgerEntry, and fan out.
 
     After an EM or PXA lifecycle node mutates the case state, this node:
@@ -210,7 +213,10 @@ class EmitCaseStatusUpdateNode(DataLayerActionWithPorts, StateWriteCapable):
 
     @classmethod
     def _domain_port_remappings(cls) -> dict[str, str]:
-        return act_key_remappings(CASE_ID, OBJECT_ID)
+        return {
+            **super()._domain_port_remappings(),
+            **act_key_remappings(CASE_ID, OBJECT_ID),
+        }
 
     def __init__(
         self,
@@ -377,12 +383,14 @@ class EmitCaseStatusUpdateNode(DataLayerActionWithPorts, StateWriteCapable):
         # The entry records the CASE_MANAGER's own Add(CaseStatus), built by
         # the factory and sealed; its blob is the snapshot, verbatim
         # (VM-08-003, CLP-07-013).  The status is carried inline before it is
-        # persisted: it is stored only once the commit succeeds (below).
+        # persisted: it is stored only once the commit succeeds (below).  It
+        # names the act it follows in its thread (RF-08-005, CM-24-023).
         _, blob = (
             self._require_trigger_activity_port().record_case_status_added(
                 status=new_status,
                 case_id=self.case_id,
                 actor=self.actor_id,
+                in_reply_to=self._followed_act_id(),
                 at=self._require_act_instant(),
             )
         )

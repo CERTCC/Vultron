@@ -28,6 +28,7 @@ from test.wire.csaf._documents import (
     vulnerability_report_document,
 )
 from vultron.core.models.attached_document import AttachedDocument
+from vultron.core.models.csaf import CommonSecurityAdvisoryFramework
 from vultron.core.models.report_claims import (
     ClaimedAcknowledgment,
     ClaimedNote,
@@ -37,7 +38,6 @@ from vultron.core.models.report_claims import (
     SchemaVerdict,
 )
 from vultron.core.models.vulnerability_item import NoteCategory
-from vultron.wire.csaf.models import CommonSecurityAdvisoryFramework
 from vultron.wire.csaf.reader import (
     CSAF_21_FORMAT,
     MAX_CSAF_CONTENT_CHARS,

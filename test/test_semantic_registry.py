@@ -132,6 +132,8 @@ def test_use_case_map_omits_an_entry_with_no_use_case(
         MessageSemantics.ADD_VULNERABILITY_ITEM_TO_CASE,
         MessageSemantics.ADD_CASE_REFERENCE_TO_CASE,
         MessageSemantics.UPDATE_VULNERABILITY_ITEM,
+        MessageSemantics.ADD_PRODUCT_TO_PARTICIPANT,
+        MessageSemantics.UPDATE_PRODUCT,
         MessageSemantics.CREATE_EMBARGO_EVENT,
         MessageSemantics.CREATE_EMBARGO_CONSENT,
         MessageSemantics.UPDATE_EMBARGO_CONSENT,

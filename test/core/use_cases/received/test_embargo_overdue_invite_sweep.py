@@ -286,6 +286,7 @@ class TestOwnerDecision:
     @pytest.mark.spec("CM-28-009")
     @pytest.mark.parametrize(("factory", "use_case", "decided"), _DECISIONS)
     @pytest.mark.spec("MSM-07-026")
+    @pytest.mark.spec("RF-08-005")
     def test_the_expiry_is_committed_before_the_decision(
         self,
         make_payload: Callable[..., Any],
@@ -309,6 +310,10 @@ class TestOwnerDecision:
         (entry,) = _expiries(dl)
         assert _row_actor(entry) == _INVITEE
         assert entry.payload_snapshot["actor"] == _MANAGER
+        # The row would continue the expired Invite's thread, never the
+        # owner's received decision's; this ledger records no Invite, so it
+        # names none (RF-08-005).
+        assert "inReplyTo" not in entry.payload_snapshot
 
     @pytest.mark.spec("CM-28-015")
     @pytest.mark.parametrize(("factory", "use_case", "decided"), _DECISIONS)

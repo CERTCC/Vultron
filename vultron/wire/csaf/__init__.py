@@ -12,10 +12,11 @@
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 """CSAF 2.1 documents at the wire edge (ADR-0184, CSAF-04, CSAF-05).
 
-- ``models/`` holds the Pydantic models generated from the pinned local copy
-  of the CSAF 2.1 draft's schemas, whose root is
-  ``CommonSecurityAdvisoryFramework``. Never edit them by hand: run
-  ``uv run csaf-models`` (CSAF-05-003).
+- The Pydantic models generated from the pinned local copy of the CSAF 2.1
+  draft's schemas, whose root is ``CommonSecurityAdvisoryFramework``, live in
+  core, in :mod:`vultron.core.models.csaf`, so a core record can adopt a CSAF
+  type (ADR-0225). Never edit them by hand: run ``uv run csaf-models``
+  (CSAF-05-003).
 - :mod:`~vultron.wire.csaf.reader` recognizes a CSAF 2.1 document attached to
   a received report, checks it with those models and reads what it claims
   into the core claims models (CSAF-01-003, CSAF-04-001, CSAF-04-003). It

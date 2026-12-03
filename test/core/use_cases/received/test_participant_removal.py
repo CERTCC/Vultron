@@ -35,6 +35,7 @@ from test.core.use_cases.received.test_participant_removal_planned import (
     MANAGER,
     OTHER,
     OWNER,
+    STRANGER,
     VENDOR,
     _participant_id,
     _RemovalCase,
@@ -221,15 +222,17 @@ def assert_one_refusal_warning(
 
 
 @pytest.mark.spec("CM-31-004")
-@pytest.mark.spec("CLP-05-006")
+@pytest.mark.spec("CLP-05-010")
 @pytest.mark.spec("SL-03-002")
-def test_refused_removal_writes_nothing_but_the_archive(
+def test_refused_removal_is_answered_to_a_participant_and_changes_nothing(
     removal: _RemovalCase, caplog: pytest.LogCaptureFixture
 ) -> None:
-    """A non-owner's removal is archived (CLP-10-018) and changes nothing.
+    """A non-Owner participant's removal is archived (CLP-10-018) and changes
+    nothing.
 
-    The sender guard refuses it, so no refusal notice is sent (CLP-05-006);
-    the received runner logs one WARNING line for it (SL-03-002).
+    The sender guard refuses it, and the sender is in the case, so it is sent
+    one refusal notice (CLP-05-006); the received runner logs one WARNING
+    line for it (SL-03-002).
     """
     activity = _owner_removes(by=OTHER)
 
@@ -240,9 +243,31 @@ def test_refused_removal_writes_nothing_but_the_archive(
     assert not removal.participant(VENDOR).removed
     assert removal.ledger() == []
     assert removal.activities_to("Announce", VENDOR) == []
-    assert removal.activities_to("Refuse", OTHER) == []
+    (notice,) = removal.activities_to("Refuse", OTHER)
+    assert _as_id(notice.in_reply_to) == _REMOVE_ACTIVITY_ID
+    assert "Case Owner" in (notice.summary or "")
     assert removal.dl.read(ReceivedActivityRecord.build_id(activity.id_))
     assert_one_refusal_warning(caplog, activity.id_, OTHER)
+
+
+@pytest.mark.spec("CM-31-004")
+@pytest.mark.spec("CLP-05-006")
+@pytest.mark.spec("SL-03-002")
+def test_a_strangers_removal_is_not_answered(
+    removal: _RemovalCase, caplog: pytest.LogCaptureFixture
+) -> None:
+    """A sender the case does not list is refused silently: a notice would
+    tell it the case exists (CLP-05-006)."""
+    activity = _owner_removes(by=STRANGER)
+
+    with caplog.at_level(logging.WARNING):
+        result = removal.route(activity)
+
+    assert result.disposition is HandlerDisposition.REFUSED
+    assert not removal.participant(VENDOR).removed
+    assert removal.ledger() == []
+    assert removal.activities_to("Refuse", STRANGER) == []
+    assert_one_refusal_warning(caplog, activity.id_, STRANGER)
 
 
 @pytest.mark.spec("CM-31-004")

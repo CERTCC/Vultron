@@ -102,6 +102,7 @@ from vultron.core.models.participant_status import (
     ParticipantStatus,
     ParticipantTrackingId,
 )
+from vultron.core.models.product import Product
 from vultron.metadata.demo_scenarios.export_states import REPO_ROOT
 from vultron.metadata.generated_files import read_committed, write_generated
 from vultron.primitives import NonEmptyString, NormalisedActorId, UniqueBy
@@ -292,8 +293,10 @@ class _Projector:
         if annotation in self._exported:
             return {"kind": "ref", "type": self._exported[annotation]}
         # An embedded AS2 object in an AS2 reference slot (an inline case, a
-        # wire Link) is a JSON object the export does not model (#3894).
-        if annotation is CoreObject:
+        # wire Link) is a JSON object the export does not model (#3894), and
+        # so is a vendor record's product, which Log Replay does not show
+        # (CM-36-001).
+        if annotation is CoreObject or annotation is Product:
             return {"kind": "object"}
         if is_dimension_model(annotation):
             dimension = typing.cast(type[BaseModel], annotation)

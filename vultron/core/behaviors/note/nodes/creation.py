@@ -21,8 +21,10 @@ from typing import Any
 from py_trees.common import Status
 
 from vultron.core.behaviors.helpers import DataLayerActionWithPorts
+from vultron.core.behaviors.node_logger import fail_with_error
 from vultron.core.behaviors.note.attach import attach_note
 from vultron.core.behaviors.state_write_capable import StateWriteCapable
+from vultron.errors import INTERNAL_FAULTS, VultronError
 
 
 class CreateNoteNode(DataLayerActionWithPorts):
@@ -62,15 +64,18 @@ class CreateNoteNode(DataLayerActionWithPorts):
                 in_reply_to=self.in_reply_to,
                 at=self._require_act_instant(),
             )
-            self.result_out["note_id"] = note_id
-            self.result_out["note_dict"] = json.loads(note_blob)
-            self.feedback_message = f"Created note '{note_id}'"
-            self.logger.info("%s: %s", self.name, self.feedback_message)
-            return Status.SUCCESS
-        except Exception as e:  # noqa: BLE001  # ruff-baseline #3768
-            self.feedback_message = f"Error creating note: {e}"
-            self.logger.error("%s: %s", self.name, self.feedback_message)  # noqa: TRY400  # ruff-baseline #3353
-            return Status.FAILURE
+        except INTERNAL_FAULTS:
+            raise  # a missing act instant or port is ours (ADR-0095)
+        except VultronError as e:
+            # The note cannot be built as asked: the request's fault, so the
+            # trigger answers it as one.  Any other error escapes to BTBridge
+            # as an internal error (BTND-09-004, ADR-0223).
+            return fail_with_error(self, e)
+        self.result_out["note_id"] = note_id
+        self.result_out["note_dict"] = json.loads(note_blob)
+        self.feedback_message = f"Created note '{note_id}'"
+        self.logger.info("%s: %s", self.name, self.feedback_message)
+        return Status.SUCCESS
 
 
 class AttachNoteFromResultNode(DataLayerActionWithPorts, StateWriteCapable):

@@ -2129,6 +2129,36 @@ class TestAssessAndRecordInviteExpiry:
             EmbargoConsentState.TIMED_OUT
         )
 
+    @pytest.mark.spec("RF-08-005")
+    def test_the_expired_row_names_the_expired_invite(self) -> None:
+        """The row continues the expired invitation's thread (ADR-0204)."""
+        dl = _make_dl()
+        case_id = "https://example.org/cases/record-thread"
+        embargo_id = f"{case_id}/embargos/e1"
+        invite_id = f"{case_id}/invites/i1"
+        _make_active_embargo_case(
+            dl,
+            case_id,
+            embargo_id,
+            invitee_consent=EmbargoConsentState.INVITED,
+            invitee_deadline=_PAST,
+        )
+        result = _run_as_manager(
+            dl,
+            create_commit_and_record_expiry_tree(
+                case_id=case_id,
+                invitee_id=_INVITEE,
+                invite_id=invite_id,
+                embargo_id=embargo_id,
+            ),
+        )
+
+        assert result.status is py_trees.common.Status.SUCCESS
+        (expiry,) = consent_row_updates(
+            dl, case_id, EmbargoConsentState.TIMED_OUT, _INVITEE
+        )
+        assert expiry.payload_snapshot["inReplyTo"] == invite_id
+
     @pytest.mark.spec("CLP-10-006", "BT-06-006")
     def test_failed_commit_leaves_invitee_invited(
         self, monkeypatch: pytest.MonkeyPatch

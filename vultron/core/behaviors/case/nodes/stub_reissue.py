@@ -55,6 +55,7 @@ from vultron.core.behaviors.helpers import (
     PortInformation,
 )
 from vultron.core.behaviors.helpers.emit import _EmitSingleActivityBase
+from vultron.core.behaviors.received_request import ReceivedRequestInputMixin
 from vultron.core.behaviors.state_write_capable import StateWriteCapable
 from vultron.core.models.activity_ids import derived_activity_id
 from vultron.core.ports.case_outbox import CaseOutboxPersistence
@@ -66,7 +67,9 @@ from vultron.core.services.embargo_lifecycle import EmbargoLifecycle
 REISSUED_INVITE_ID_KIND = "reissue-invite-actor-to-case"
 
 
-class ReissueStubInvitesNode(_EmitSingleActivityBase, StateWriteCapable):
+class ReissueStubInvitesNode(
+    ReceivedRequestInputMixin, _EmitSingleActivityBase, StateWriteCapable
+):
     """Re-issue every outstanding stub Invite the active embargo's change staled.
 
     Accepting a stub consents to the terms it carried, so when the active
@@ -109,7 +112,10 @@ class ReissueStubInvitesNode(_EmitSingleActivityBase, StateWriteCapable):
 
     @classmethod
     def _domain_port_remappings(cls) -> dict[str, str]:
-        return act_key_remappings(CASE_ID)
+        return {
+            **super()._domain_port_remappings(),
+            **act_key_remappings(CASE_ID),
+        }
 
     def __init__(
         self,
@@ -267,7 +273,9 @@ class ReissueStubInvitesNode(_EmitSingleActivityBase, StateWriteCapable):
         ``Update(EmbargoConsent)`` entry after the replacement's, and written
         by copying (ADR-0124, CLP-07-013).  With no embargo in force
         (*embargo_id* ``None``, the re-issue after a termination) no row
-        changes and none is committed.  *send_and_commit* queues and
+        changes and none is committed.  The row's entry names the
+        replacement Invite, its immediate cause (RF-08-005, CM-24-023).
+        *send_and_commit* queues and
         commits the replacement *activity_id*.
         """
         assert self.actor_id is not None
@@ -291,6 +299,8 @@ class ReissueStubInvitesNode(_EmitSingleActivityBase, StateWriteCapable):
             trigger_activity=self.trigger_activity_factory,
             actor_id=self.actor_id,
             cause_id=activity_id,
+            # The row follows the replacement Invite (RF-08-005).
+            in_reply_to=activity_id,
             act_commit=send_and_commit,
             at=self._require_act_instant(),
         )

@@ -61,7 +61,6 @@ from vultron.core.models.events.base import MessageSemantics
 from vultron.core.ports.case_outbox import CaseOutboxPersistence
 from vultron.core.services.embargo_lifecycle import EmbargoLifecycle
 from vultron.core.sync_helpers import recorded_entries_for_case
-from vultron.errors import VultronBTInternalError
 
 _INVITE_EMISSION_SEMANTIC_TYPE = (
     MessageSemantics.INVITE_TO_EMBARGO_ON_CASE.value
@@ -238,11 +237,10 @@ class ExpireInvitationsNode(DataLayerActionWithPorts, StateWriteCapable, ABC):
         result = BTBridge(
             datalayer=cast(CaseOutboxPersistence, self.datalayer)
         ).execute_with_setup(tree=tree, actor_id=self.actor_id)
-        if result.internal_error:
-            raise VultronBTInternalError(
-                f"{self.name}: nested expiry commit for '{invitee_id}' on"
-                f" case '{self._case_id}' failed: {result.feedback_message}"
-            )
+        result.raise_if_internal(
+            f"{self.name}: nested expiry commit for '{invitee_id}' on"
+            f" case '{self._case_id}'"
+        )
         if result.status != Status.SUCCESS:
             reason = (
                 f"could not expire the Invite to embargo '{embargo_id}' for"

@@ -18,8 +18,9 @@ A participant offers the act it proposes,
 ``Offer(Add(VulnerabilityItem, target=<case>))``,
 ``Offer(Add(CaseReference, target=<case>))`` or
 ``Offer(Update(VulnerabilityItem), target=<case>)`` (CM-34-001 to
-CM-34-003); the CASE_MANAGER answers each with an ``Accept`` or a
-``Reject`` (CM-34-004).
+CM-34-003), and ``Offer(Add(Product, target=<participant>), target=<case>)``
+or ``Offer(Update(Product), target=<case>)`` (CM-36-005); the CASE_MANAGER
+answers each with an ``Accept`` or a ``Reject`` (CM-34-004).
 """
 
 from typing import ClassVar, Literal
@@ -84,6 +85,50 @@ class OfferVulnerabilityItemUpdateReceivedEvent(
     semantic_type: Literal[
         MessageSemantics.OFFER_VULNERABILITY_ITEM_UPDATE
     ] = MessageSemantics.OFFER_VULNERABILITY_ITEM_UPDATE
+
+    @property
+    def case_id(self) -> str:
+        """The case the Offer targets."""
+        return self._required("case_id", self.target_id)
+
+
+class OfferProductToParticipantReceivedEvent(_CaseContentOfferReceivedEvent):
+    """``Offer(Add(Product)[target=CaseParticipant])[target=VulnerabilityCase]``.
+
+    The ``Add`` targets the vendor's participant record, which holds the
+    product (CM-36-001, CM-36-005), so the case is the Offer's ``target``.
+    """
+
+    semantic_type: Literal[MessageSemantics.OFFER_PRODUCT_TO_PARTICIPANT] = (
+        MessageSemantics.OFFER_PRODUCT_TO_PARTICIPANT
+    )
+    required_slots: ClassVar[tuple[str, ...]] = (
+        "record_id",
+        "case_id",
+        "participant_id",
+    )
+
+    @property
+    def case_id(self) -> str:
+        """The case the Offer targets."""
+        return self._required("case_id", self.target_id)
+
+    @property
+    def participant_id(self) -> str:
+        """The participant record the offered ``Add`` targets."""
+        return self._required("participant_id", self.inner_target_id)
+
+
+class OfferProductUpdateReceivedEvent(_CaseContentOfferReceivedEvent):
+    """``Offer(Update(Product))[target=VulnerabilityCase]`` (CM-36-005).
+
+    An ``Update`` has no target of its own, so the case is the Offer's
+    ``target``; the offered product is the ``Update``'s object.
+    """
+
+    semantic_type: Literal[MessageSemantics.OFFER_PRODUCT_UPDATE] = (
+        MessageSemantics.OFFER_PRODUCT_UPDATE
+    )
 
     @property
     def case_id(self) -> str:
@@ -165,7 +210,49 @@ class RejectVulnerabilityItemUpdateOfferReceivedEvent(
     ] = MessageSemantics.REJECT_VULNERABILITY_ITEM_UPDATE_OFFER
 
 
+class AcceptProductOfferReceivedEvent(_CaseContentOfferAnswerReceivedEvent):
+    """The CASE_MANAGER admitted this participant's product offer (CM-34-004)."""
+
+    semantic_type: Literal[MessageSemantics.ACCEPT_PRODUCT_OFFER] = (
+        MessageSemantics.ACCEPT_PRODUCT_OFFER
+    )
+
+
+class RejectProductOfferReceivedEvent(_CaseContentOfferAnswerReceivedEvent):
+    """The CASE_MANAGER declined this participant's product offer (CM-34-004)."""
+
+    semantic_type: Literal[MessageSemantics.REJECT_PRODUCT_OFFER] = (
+        MessageSemantics.REJECT_PRODUCT_OFFER
+    )
+
+
+class AcceptProductUpdateOfferReceivedEvent(
+    _CaseContentOfferAnswerReceivedEvent
+):
+    """The CASE_MANAGER admitted this participant's product update (CM-34-004)."""
+
+    semantic_type: Literal[MessageSemantics.ACCEPT_PRODUCT_UPDATE_OFFER] = (
+        MessageSemantics.ACCEPT_PRODUCT_UPDATE_OFFER
+    )
+
+
+class RejectProductUpdateOfferReceivedEvent(
+    _CaseContentOfferAnswerReceivedEvent
+):
+    """The CASE_MANAGER declined this participant's product update (CM-34-004)."""
+
+    semantic_type: Literal[MessageSemantics.REJECT_PRODUCT_UPDATE_OFFER] = (
+        MessageSemantics.REJECT_PRODUCT_UPDATE_OFFER
+    )
+
+
 __all__ = [
+    "AcceptProductOfferReceivedEvent",
+    "AcceptProductUpdateOfferReceivedEvent",
+    "OfferProductToParticipantReceivedEvent",
+    "OfferProductUpdateReceivedEvent",
+    "RejectProductOfferReceivedEvent",
+    "RejectProductUpdateOfferReceivedEvent",
     "AcceptVulnerabilityItemUpdateOfferReceivedEvent",
     "OfferVulnerabilityItemUpdateReceivedEvent",
     "RejectVulnerabilityItemUpdateOfferReceivedEvent",
