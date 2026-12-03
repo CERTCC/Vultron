@@ -55,8 +55,8 @@ from vultron.core.models.case_ledger_entry import CaseLedgerEntry
 from vultron.core.models.case_participant import CaseParticipant
 from vultron.core.models.embargo_consent import EmbargoConsent
 from vultron.core.models.embargo_termination import (
-    EmbargoTermination,
     ThreatSignal,
+    ThreatSignalCause,
 )
 from vultron.core.models.use_case_result import (
     HandlerDisposition,
@@ -278,9 +278,11 @@ def test_the_owner_rejecting_a_revision_after_disclosure_ends_the_embargo():
         assert case.embargo_register_status(net.initial_embargo_id) is (
             EmbargoRegisterStatus.TERMINATED
         ), actor_id
-        assert case.embargo_termination == EmbargoTermination.threat(
-            [ThreatSignal.P]
-        ), actor_id
+        recorded = case.embargo_termination
+        assert recorded is not None, actor_id
+        assert recorded.cause == ThreatSignalCause(signals=[ThreatSignal.P]), (
+            actor_id
+        )
     entries = sorted(
         (
             obj

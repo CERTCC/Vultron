@@ -72,7 +72,7 @@ from vultron.wire.as2.vocab.activities.embargo import (
     _EmRejectEmbargoActivity,
     _EmUndoEmbargoInviteActivity,
     _RejectEmbargoProposalActivity,
-    _RemoveEmbargoFromCaseActivity,
+    _TerminateEmbargoActivity,
 )
 from vultron.wire.as2.vocab.activities.report import (
     _RmCloseReportActivity,
@@ -623,11 +623,11 @@ class TestNoneObjectRejected(unittest.TestCase):
     def test_announce_embargo_rejects_missing(self):
         self._assert_missing_rejected(_AnnounceEmbargoActivity)
 
-    def test_remove_embargo_from_case_rejects_none(self):
-        self._assert_none_rejected(_RemoveEmbargoFromCaseActivity)
+    def test_terminate_embargo_rejects_none(self):
+        self._assert_none_rejected(_TerminateEmbargoActivity)
 
-    def test_remove_embargo_from_case_rejects_missing(self):
-        self._assert_missing_rejected(_RemoveEmbargoFromCaseActivity)
+    def test_terminate_embargo_rejects_missing(self):
+        self._assert_missing_rejected(_TerminateEmbargoActivity)
 
     # --- case_participant.py (4 classes) ---
 

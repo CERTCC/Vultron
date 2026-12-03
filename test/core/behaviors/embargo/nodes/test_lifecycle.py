@@ -51,6 +51,7 @@ from vultron.core.models.case_participant import CaseParticipant
 from vultron.core.models.embargo_termination import EmbargoTermination
 from vultron.core.models.pending_assertion import ASSERTED_ACTIVITY_KEY
 from vultron.core.states.em import EM
+from vultron.core.states.embargo_register import EmbargoRegisterStatus
 from vultron.core.states.participant_embargo_consent import (
     EmbargoConsentState,
 )
@@ -120,6 +121,15 @@ def _make_factory() -> MagicMock:
 # ---------------------------------------------------------------------------
 
 
+def _is_termination(activity: VultronActivity) -> bool:
+    """Whether *activity* is a termination ``Update(EmbargoEvent)``."""
+    return (
+        activity.type_ == "Update"
+        and getattr(activity.object_, "status", None)
+        == EmbargoRegisterStatus.TERMINATED
+    )
+
+
 class TestTerminateEmbargoBT:
     """Tests for the shared terminate_embargo_bt factory (BT-19-001).
 
@@ -145,6 +155,7 @@ class TestTerminateEmbargoBT:
                 tuple[str, str],
                 factory.terminate_embargo(
                     embargo_id=_embargo_id(case),
+                    termination=EmbargoTermination.other(),
                     case_id=case.id_,
                     actor=CASE_MANAGER_ACTOR,
                     to=to,
@@ -196,7 +207,7 @@ class TestTerminateEmbargoBT:
     def test_manager_teardown_is_addressed_to_the_others_only(
         self, use_builder: bool
     ):
-        """The manager's ``Remove`` reaches every other participant and never
+        """The manager's termination ``Update`` reaches every other participant and never
         the manager itself (CLP-10-032, #4112) — trigger and cascade alike."""
         _case, dl, _factory = self._run_as_manager(
             f"teb9{int(use_builder)}", use_builder=use_builder
@@ -205,7 +216,7 @@ class TestTerminateEmbargoBT:
         removes = [
             cast(VultronActivity, dl.read(i))
             for i in dl.outbox_list()
-            if cast(VultronActivity, dl.read(i)).type_ == "Remove"
+            if _is_termination(cast(VultronActivity, dl.read(i)))
         ]
         assert [r.to for r in removes] == [[OTHER_PARTICIPANT_ACTOR]]
         assert not any(
@@ -219,9 +230,9 @@ class TestTerminateEmbargoBT:
     def test_a_teardown_whose_commit_fails_leaves_nothing_in_the_outbox(
         self, monkeypatch: pytest.MonkeyPatch, use_builder: bool
     ):
-        """No ``Remove`` reaches a participant without the entry recording it.
+        """No termination ``Update`` reaches a participant unrecorded.
 
-        The ``Remove`` is queued before it is committed (ADR-0119), in the
+        The ``Update`` is queued before it is committed (ADR-0119), in the
         same act, so a failed commit rolls it back out of the outbox —
         trigger and cascade alike (OX-03-002, ADR-0146).
         """
@@ -245,15 +256,15 @@ class TestTerminateEmbargoBT:
         assert not [
             i
             for i in dl.outbox_list()
-            if cast(VultronActivity, dl.read(i)).type_ == "Remove"
-        ], "an unrecorded Remove was left in the outbox"
+            if _is_termination(cast(VultronActivity, dl.read(i)))
+        ], "an unrecorded termination Update was left in the outbox"
         assert EMBARGO_TEARDOWN_SEMANTIC_TYPE not in committed_semantic_types(
             dl, case.id_
         )
 
     @pytest.mark.spec("EP-09-008")
     def test_non_manager_asks_and_writes_nothing(self):
-        """A non-manager's terminate queues the ``Remove`` to the CASE_MANAGER
+        """A non-manager's terminate queues its ``Update`` to the CASE_MANAGER
         and leaves the embargo in force (PCR-08-001, #4112)."""
         case, _cm, manager_dl = make_case_with_manager("teb10")
         # A BT's store follows its executing actor (BT-05-005): the
@@ -274,6 +285,7 @@ class TestTerminateEmbargoBT:
                 tuple[str, str],
                 factory.terminate_embargo(
                     embargo_id=_embargo_id(case),
+                    termination=EmbargoTermination.other(),
                     case_id=case.id_,
                     actor=OTHER_PARTICIPANT_ACTOR,
                     to=to,
@@ -302,7 +314,7 @@ class TestTerminateEmbargoBT:
         assert updated.active_embargo is not None
         queued = [cast(VultronActivity, dl.read(i)) for i in dl.outbox_list()]
         assert [(a.type_, a.to) for a in queued] == [
-            ("Remove", [CASE_MANAGER_ACTOR])
+            ("Update", [CASE_MANAGER_ACTOR])
         ]
         assert result_out[ASSERTED_ACTIVITY_KEY] == queued[0].id_
         assert committed_semantic_types(dl, case.id_) == []
@@ -324,6 +336,7 @@ class TestTerminateEmbargoBT:
                 tuple[str, str],
                 factory.terminate_embargo(
                     embargo_id=embargo.id_,
+                    termination=EmbargoTermination.other(),
                     case_id=case.id_,
                     actor=ACTOR_ID,
                     to=to,

@@ -63,6 +63,7 @@ from vultron.core.models.case_naming import CASE_NAMING_ACTIVITY_TYPES
 from vultron.core.models.case_proposal import CaseProposal
 from vultron.core.models.case_reference import CaseReference, CaseReferenceLink
 from vultron.core.models.embargo_consent import EmbargoConsent
+from vultron.core.models.embargo_termination import EmbargoTermination
 from vultron.core.models.fault_classes import (
     VULTRON_FAILURE_STATUS_ASSERTION_REFUSED,
 )
@@ -707,6 +708,7 @@ RECIPES: dict[str, Recipe] = {
         embargo_id=str(w.embargo.id_),
         case_id=w.case_id,
         actor=_ACTOR,
+        termination=EmbargoTermination.other(),
         to=[_PEER],
         in_reply_to=None,
         at=authored_at(),

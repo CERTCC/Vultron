@@ -24,7 +24,6 @@ from vultron.wire.as2.vocab.base.objects.activities.transitive import (
     as_Invite,
     as_Offer,
     as_Reject,
-    as_Remove,
     as_Update,
 )
 
@@ -164,17 +163,19 @@ class TestVocabEmbargoExamples(unittest.TestCase):
         self.assertEqual(activity.context, examples.case().id_)
         self.assertEqual(activity.object_, examples.embargo_event(90))
 
-    def test_remove_embargo(self):
-        activity = examples.remove_embargo()
+    def test_terminate_embargo(self):
+        """The Case Owner's own Update ending the embargo (ADR-0203)."""
+        activity = examples.terminate_embargo()
         self.assertIsInstance(activity, as_Activity)
         vendor = examples.vendor()
         case = examples.case()
 
-        self.assertIsInstance(activity, as_Remove)
-        self.assertEqual(activity.type_, "Remove")
+        self.assertIsInstance(activity, as_Update)
+        self.assertEqual(activity.type_, "Update")
 
         self.assertEqual(activity.actor, vendor.id_)
-        self.assertEqual(activity.origin, case.id_)
+        self.assertEqual(activity.context, case.id_)
+        self.assertIsNone(activity.origin)
         self.assertIsNone(activity.target)
         # Extract the embargo from the returned activity rather than
         # recreating it independently to avoid flakiness from time-based
@@ -184,6 +185,9 @@ class TestVocabEmbargoExamples(unittest.TestCase):
         self.assertIsInstance(embargo_raw, EmbargoEvent)
         embargo = cast(EmbargoEvent, embargo_raw)
         self.assertEqual(embargo.context, case.id_)
+        self.assertEqual(embargo.status, EmbargoRegisterStatus.TERMINATED)
+        assert embargo.termination is not None
+        self.assertEqual(embargo.termination.caused_by, activity.id_)
 
     def test_relay_embargo_proposal(self):
         """The CASE_MANAGER's relay of a proposal to one participant."""
@@ -207,14 +211,21 @@ class TestVocabEmbargoExamples(unittest.TestCase):
     def test_notify_embargo_termination(self):
         """The CASE_MANAGER's termination notice to one participant."""
         activity = examples.notify_embargo_termination()
-        self.assertIsInstance(activity, as_Remove)
+        self.assertIsInstance(activity, as_Update)
         case = examples.case()
 
         self.assertEqual(activity.actor, examples.case_actor().id_)
-        self.assertEqual(activity.attributed_to, examples.vendor().id_)
+        # It credits no other actor, and follows the act that ended the
+        # embargo, which its termination names (EMB-13-010).
+        self.assertIsNone(activity.attributed_to)
+        self.assertIsNotNone(activity.in_reply_to)
+        self.assertNotEqual(activity.in_reply_to, activity.id_)
         self.assertEqual(activity.to, [examples.coordinator().id_])
-        self.assertEqual(activity.origin, case.id_)
+        self.assertEqual(activity.context, case.id_)
         self.assertIsInstance(activity.object_, EmbargoEvent)
+        termination = cast(EmbargoEvent, activity.object_).termination
+        assert termination is not None
+        self.assertEqual(termination.caused_by, activity.in_reply_to)
 
 
 if __name__ == "__main__":

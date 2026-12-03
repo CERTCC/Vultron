@@ -20,7 +20,7 @@ actor ends the embargo.  The one that returns SUCCESS is followed by a
 :class:`ChooseTerminationCauseNode`, which records the matching cause in the
 tree's :class:`ChosenTermination`.  ``terminate_embargo_bt`` seeds that same
 :class:`ChosenTermination` on ``/termination``, and its nodes read the cause
-at the write (:func:`act_termination`), so the ``Remove`` and the
+at the write (:func:`act_termination`), so the ``Update`` and the
 ``TERMINATED`` entry carry it (EMB-13-004).
 
 The slot belongs to one tree instance, so nothing outlives the run, and the

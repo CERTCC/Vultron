@@ -90,7 +90,7 @@ def decide_termination(
     """The CASE_MANAGER's decision to end *case*'s embargo in force.
 
     The decide half of a termination (ADR-0124): the ``TERMINATE`` register
-    step the ``Remove(EmbargoEvent)`` entry carries, naming the embargo in
+    step the termination ``Update(EmbargoEvent)`` entry carries, naming the embargo in
     force and the termination its ``TERMINATED`` entry records.  A
     :class:`ThreatSignalTermination` is resolved here against the case's PXA
     state, so the entry names the signals set; an ``END_TIME_REACHED``

@@ -26,6 +26,7 @@ from test.measure.history.builders import (
     VENDOR,
     Ledger,
     embargo,
+    ended_embargo,
     participant,
     publish,
     seat_vendor,
@@ -235,10 +236,10 @@ def test_a_termination_exits_and_cancels_every_open_proposal():
     ledger.standard_genesis()
     _propose(ledger)
     ledger.add(
-        "remove_embargo_event_from_case",
-        "Remove",
+        "terminate_embargo_on_case",
+        "Update",
         OWNER,
-        embargo(),
+        ended_embargo(cause={"kind": "OTHER"}),
     )
     reached = _reached(ledger)
     assert reached.embargo_register == {
@@ -252,10 +253,10 @@ def test_a_carried_register_never_reopens_a_final_entry():
     ledger = Ledger()
     ledger.standard_genesis()
     ledger.add(
-        "remove_embargo_event_from_case",
-        "Remove",
+        "terminate_embargo_on_case",
+        "Update",
         OWNER,
-        embargo(),
+        ended_embargo(cause={"kind": "OTHER"}),
     )
     ledger.add(
         "announce_vulnerability_case",
@@ -346,10 +347,10 @@ def test_a_termination_of_an_unrecorded_embargo_records_it_ended():
     ledger = Ledger()
     ledger.genesis([], with_embargo=False)
     ledger.add(
-        "remove_embargo_event_from_case",
-        "Remove",
+        "terminate_embargo_on_case",
+        "Update",
         OWNER,
-        embargo(EMBARGO_2),
+        ended_embargo(EMBARGO_2, cause={"kind": "OTHER"}),
     )
     assert _reached(ledger).embargo_register == {EMBARGO_2: _S.TERMINATED}
 

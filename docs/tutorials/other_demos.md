@@ -377,7 +377,7 @@ This demo continues from an active embargo.
 Two paths are shown:
 
 1. **Activate and terminate**: the coordinator proposes, and the vendor accepts and activates.
-   Then the vendor ends the embargo with an Embargo Termination (ET), `Remove(EmbargoEvent)`.
+   Then the vendor ends the embargo with an Embargo Termination (ET), `Update(EmbargoEvent{status: TERMINATED})`.
    This moves the EM state to `EXITED`.
 2. **Reject and repropose**: the coordinator proposes 45-day terms, and the vendor rejects them.
    The coordinator proposes 90-day terms as a new proposal, and the vendor accepts and activates.
@@ -395,7 +395,7 @@ sequenceDiagram
         V-->>C: Agree to the terms<br/>Accept(Invite(EmbargoEvent))
         V->>V: Embargo Proposal Acceptance (EA)<br/>Update(EmbargoEvent{status: ACTIVE}),<br/>then Announce(EmbargoEvent)
         Note over C,V: EM state = ACTIVE
-        V->>C: Embargo Termination (ET)<br/>Remove(EmbargoEvent)
+        V->>C: Embargo Termination (ET)<br/>Update(EmbargoEvent{status: TERMINATED})
         Note over C,V: EM state = EXITED
     end
 

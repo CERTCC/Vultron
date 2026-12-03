@@ -65,7 +65,7 @@ from vultron.core.behaviors.embargo.nodes.ending_notice import (
     SendEmbargoEndingNoticesNode,
 )
 from vultron.core.behaviors.embargo.nodes.ending_notice_replica import (
-    AdoptRemovedEmbargoRevisionNode,
+    AdoptEndedEmbargoRevisionNode,
     ApplyAnnouncedEmbargoRevisionNode,
     AwaitsEmbargoEndingNoticeNode,
 )
@@ -123,7 +123,7 @@ _NODES: list[tuple[NodeBuild, tuple[ActKey, ...]]] = [
     ),
     (AwaitsEmbargoEndingNoticeNode, (CASE_ID,)),
     (ApplyAnnouncedEmbargoRevisionNode, (CASE_ID, EMBARGO_ID)),
-    (AdoptRemovedEmbargoRevisionNode, (CASE_ID, EMBARGO_ID)),
+    (AdoptEndedEmbargoRevisionNode, (CASE_ID, EMBARGO_ID)),
     (
         lambda: EvaluateInviteExpiryNode(result_out={}),
         (CASE_ID, INVITEE_ID, EMBARGO_ID),

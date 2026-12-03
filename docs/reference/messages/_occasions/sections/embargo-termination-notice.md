@@ -2,18 +2,18 @@
 
 ## Tell a participant the embargo has ended { #embargo-termination-notice }
 
-Tells one participant that the embargo has ended, with immediate effect. The CASE_MANAGER sends one to each participant other than itself, naming the Case Owner in `attributedTo` and the Case Owner's request in `inReplyTo` when the Case Owner asked for the termination.
+Tells one participant that the embargo has ended, with immediate effect. It carries the termination the CASE_MANAGER recorded, whose `causedBy` names the act that ended the embargo, and names that act in `inReplyTo`.
 
 === "Details"
 
-    - **When…** the CASE_MANAGER ends the active embargo, on its own decision or on the Case Owner's
-    - **Send:** `Remove(EmbargoEvent)`
+    - **When…** the CASE_MANAGER tells a signatory the ledger no longer reaches that the active embargo has ended
+    - **Send:** `Update(EmbargoEvent{status: TERMINATED})[context=VulnerabilityCase]`
     - **Send to:** a participant
     - **Sent by:** the CASE_MANAGER
     - **Seen in:** [How to Revise or Terminate an Embargo](../../../../howto/activitypub/activities/manage_embargo.md)
     - **Mapping status:** [direct](../../index.md#mapping-status)
 
-    The wire form is the Embargo Termination (ET) a Case Owner sends; only its sender and addressee differ.
+    The wire form is the Embargo Termination (ET) a Case Owner sends; only its sender and addressee differ. The CASE_MANAGER's own end at the end time or on a threat signal has the same form, sent to every other participant.
 
 === "Example activity"
 

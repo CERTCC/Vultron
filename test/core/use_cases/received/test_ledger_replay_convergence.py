@@ -72,6 +72,7 @@ from vultron.core.models.dimensions import (
 from vultron.core.models.embargo_termination import (
     EmbargoTermination,
     ThreatSignal,
+    ThreatSignalCause,
 )
 from vultron.core.models.participant_status import ParticipantStatus
 from vultron.core.models.pending_assertion import get_pending_assertion_store
@@ -98,9 +99,9 @@ from vultron.wire.as2.factories import (
     add_status_to_case_activity,
     em_accept_embargo_activity,
     em_propose_embargo_activity,
-    remove_embargo_from_case_activity,
     rm_defer_case_activity,
     rm_engage_case_activity,
+    terminate_embargo_activity,
 )
 from vultron.wire.as2.vocab.base.objects.activities.transitive import (
     as_Create,
@@ -391,7 +392,7 @@ def test_a_replica_follows_the_owners_rejection_of_a_revision_after_disclosure(
         "add_case_status_to_case",
         "add_note_to_case",
         "reject_embargo_proposal_on_case",
-        "remove_embargo_event_from_case",
+        "terminate_embargo_on_case",
     ]
     for actor_id in (MANAGER, BYSTANDER):
         case = net.case(actor_id)
@@ -402,9 +403,11 @@ def test_a_replica_follows_the_owners_rejection_of_a_revision_after_disclosure(
         assert case.embargo_register_status(net.initial_embargo_id) is (
             EmbargoRegisterStatus.TERMINATED
         ), actor_id
-        assert case.embargo_termination == EmbargoTermination.threat(
-            [ThreatSignal.P]
-        ), actor_id
+        recorded = case.embargo_termination
+        assert recorded is not None, actor_id
+        assert recorded.cause == ThreatSignalCause(signals=[ThreatSignal.P]), (
+            actor_id
+        )
     assert _register(net, BYSTANDER) == _register(net, MANAGER)
     assert _ledger(net, BYSTANDER) == _ledger(net, MANAGER)
     for embargo_id in (revision.id_, net.initial_embargo_id):
@@ -451,7 +454,7 @@ def test_a_refused_termination_commits_neither_entry(monkeypatch):
 
 @pytest.mark.spec("MSM-07-009")
 @pytest.mark.spec("CLP-07-015")
-def test_a_termination_failing_after_its_remove_commits_neither_entry(
+def test_a_termination_failing_after_its_update_commits_neither_entry(
     monkeypatch,
 ):
     """A failure after the ``Remove`` is committed rolls the whole act back.
@@ -484,7 +487,7 @@ def test_a_termination_failing_after_its_remove_commits_neither_entry(
     assert case.proposed_embargo_ids == [revision.id_]
     assert case.active_embargo_id == net.initial_embargo_id
     assert case.em_state == EM.REVISE
-    assert not net.queued(MANAGER, to=BYSTANDER, type_="Remove")
+    assert not net.queued(MANAGER, to=BYSTANDER, type_="Update")
 
 
 @pytest.mark.spec("RSH-08-004")
@@ -567,20 +570,21 @@ def test_the_owners_accept_of_an_invite_is_only_its_own_consent():
 @pytest.mark.spec("RSH-08-004")
 @pytest.mark.spec("TB-06-007")
 def test_a_replica_follows_the_owners_embargo_removal():
-    """Remove(EmbargoEvent): ACTIVE → EXITED in both stores."""
+    """Termination Update(EmbargoEvent): ACTIVE → EXITED in both stores."""
     net = _owned(LedgerNetwork("https://example.org/cases/replay-removal"))
     _send(
         net,
-        remove_embargo_from_case_activity(
+        terminate_embargo_activity(
             _embargo(net),
-            origin=net.case_id,
+            EmbargoTermination.other(),
+            context=net.case_id,
             actor=OWNER,
             to=[MANAGER],
             at=authored_at(),
         ),
     )
 
-    assert "remove_embargo_event_from_case" in _replay(net, BYSTANDER)
+    assert "terminate_embargo_on_case" in _replay(net, BYSTANDER)
     for actor_id in (MANAGER, BYSTANDER):
         case = net.case(actor_id)
         assert case.current_status.em.state == EM.EXITED, actor_id
@@ -960,7 +964,7 @@ def test_embargo_activation_writes_nothing_at_a_replica():
 @pytest.mark.spec("CM-31-010")
 @pytest.mark.spec("TB-06-007")
 def test_embargo_removal_writes_nothing_at_an_active_replica():
-    """Remove(EmbargoEvent) delivered straight to an active (non-paused) replica
+    """A termination Update(EmbargoEvent) delivered straight to an active (non-paused) replica
     leaves the embargo in force: it is not awaiting an ending notice, so it
     takes the teardown from the ledger (CM-31-010)."""
     net = _owned(
@@ -971,9 +975,10 @@ def test_embargo_removal_writes_nothing_at_an_active_replica():
     _deliver_direct(
         net,
         BYSTANDER,
-        remove_embargo_from_case_activity(
+        terminate_embargo_activity(
             _embargo(net),
-            origin=net.case_id,
+            EmbargoTermination.other(),
+            context=net.case_id,
             actor=MANAGER,
             to=[BYSTANDER],
             at=authored_at(),

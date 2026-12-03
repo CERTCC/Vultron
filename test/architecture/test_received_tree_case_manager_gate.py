@@ -141,7 +141,7 @@ KNOWN_DIRECT_GATE_CALLERS: frozenset[_Site] = frozenset()
 #    open-Offer guard): they
 #    hold no effect and no emit, which is all BT-17-008 governs (#4301
 #    keeps their direct gate).  The admission backfill nodes
-#    (embargo_admission_backfill_nodes) run in the Remove(EmbargoEvent)
+#    (embargo_admission_backfill_nodes) run in the termination Update(EmbargoEvent)
 #    tree's manager_effects and the late-Accept honour diversion, whose gate
 #    the factory builds (#4323, #4642).
 # ---------------------------------------------------------------------------

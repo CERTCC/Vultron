@@ -68,9 +68,9 @@ A revision that ends later causes no such notice, because those participants nev
 {% include-markdown "./_occasions/sections/announce-embargo-termination.md" %}
 
 - **Recipient:** every active participant other than the CASE_MANAGER and any Closed Participant.
-  The CASE_MANAGER sends the `Announce(EmbargoEvent)` after it applies a Case Owner's `Remove(EmbargoEvent)` that arrives before the end time (EMB-19-001, CM-10-004, CM-23-004).
+  The CASE_MANAGER sends the `Announce(EmbargoEvent)` after it admits a Case Owner's termination `Update(EmbargoEvent{status: TERMINATED})` that arrives before the end time (EMB-19-001, CM-10-004, CM-23-004).
   A termination the CASE_MANAGER starts itself, or one at the end time, sends no `Announce(EmbargoEvent)`.
-  A bound signatory that no longer receives ledger entries receives the CASE_MANAGER's own `Remove(EmbargoEvent)` instead (CM-31-009).
+  A bound signatory that no longer receives ledger entries receives the CASE_MANAGER's own termination `Update(EmbargoEvent)` instead (CM-31-009).
 
 {% include-markdown "./_occasions/sections/refuse-embargo-proposal.md" %}
 
@@ -219,37 +219,40 @@ While another proposal is still open, the case stays in negotiation.
 No participant's consent changes, the Case Owner's included.
 
 If the case is public, an exploit is public, or attacks are observed when the Case Owner rejects the last open revision, the CASE_MANAGER also ends the embargo in the same act (`ET`).
-The ledger then holds two entries: the `Reject`, which leaves the revision rejected, and the CASE_MANAGER's own `Remove`, which leaves the embargo terminated.
+The ledger then holds two entries: the Case Owner's `Update(EmbargoEvent{status: REJECTED})`, which leaves the revision rejected, and the CASE_MANAGER's own `Update(EmbargoEvent{status: TERMINATED})`, which leaves the embargo terminated.
 If the CASE_MANAGER refuses the termination, it commits neither entry.
 
 {% include-markdown "./_occasions/sections/embargo-termination.md" %}
 
 - **Triggering transition:** Active or Revise → eXited ({A,R} → X).
   The same register step cancels every open proposal and writes no participant's consent (EP-08-004, MSM-07-025).
-- **Why it ended:** `terminationCause` gives the cause, when the sender names one.
-  The terminated embargo stores the cause in its `termination` (EMB-13-010, EMB-13-005).
+- **What it carries:** the embargo inline, with its terms unchanged, its `status` set to `TERMINATED`, and its `termination` (VAM-05-003, ADR-0203).
+  The terminated embargo stores that `termination` (EMB-13-010, EMB-13-005).
+- **Why it ended:** the `termination`'s `cause` gives the cause, and every termination `Update` names one.
   Its `kind` is `END_TIME_REACHED`, `THREAT_SIGNAL` (with the `signals` `P`, `X` or `A`), `FIX_READY` (with the `vendors` whose readiness made the quorum), `FIX_DEPLOYED`, or `OTHER` (whose account is the `summary`).
   `END_TIME_REACHED` means the embargo reached its end time.
-  Every other cause, and a `Remove` that names no cause, means the embargo ended early (EMB-13-004, EMB-13-011).
-  The embargo stores the cause `OTHER` for a `Remove` that names none.
-  A receiver does not read `content` as what ended the embargo (EMB-13-009).
-  `summary` is a human-readable account that the protocol does not read.
-  A receiver refuses a `Remove` with an unknown `kind` or a missing or malformed detail (EMB-13-012).
-  The Case Owner's `Remove` may name `FIX_READY`, `FIX_DEPLOYED` or `OTHER`.
+  Every other cause means the embargo ended early (EMB-13-004, EMB-13-011).
+  The `termination` also holds `causedBy`, the id of the ledgered `Update` that ended the embargo, and `summary`, a human-readable reason that the protocol does not read.
+  A receiver does not read the activity's own `content` or `summary` as what ended the embargo (EMB-13-009).
+  A receiver refuses an `Update` with no cause, an unknown `kind`, or a missing or malformed detail (EMB-13-012).
+- **Who decides:** the Case Owner sends its own `Update` to the CASE_MANAGER.
+  The CASE_MANAGER admits it as the ledger entry, with no `Accept` and no `Update` of its own (ADR-0199).
+  The Case Owner's `Update` may name `FIX_READY`, `FIX_DEPLOYED` or `OTHER`.
   The CASE_MANAGER records the cause as given.
-  Only the CASE_MANAGER's own `Remove` may name `THREAT_SIGNAL`.
+  Only the CASE_MANAGER's own `Update` may name `THREAT_SIGNAL`.
   A Case Owner reports public awareness, a public exploit or observed attacks as a case status update that sets `P`, `X` or `A`.
   The CASE_MANAGER then ends the embargo with the signals the case carries.
-  Each replica copies the cause from the ledger entry onto the terminated embargo in its own register.
+  Each replica copies the `termination` from the ledger entry onto the terminated embargo in its own register.
   A replica never derives a cause from its own case state.
 - **At the end time:** when the end time of the embargo in force has passed, the CASE_MANAGER ends that embargo with `END_TIME_REACHED`.
   The CASE_MANAGER does this the next time it handles the case, or when an outside service such as a [Sentinel](../glossary.md) asks it to.
   Whichever of the two comes second finds the embargo already ended and sends nothing.
-  A `Remove` that claims `END_TIME_REACHED` before the embargo's end time is refused.
+  An `Update` that claims `END_TIME_REACHED` before the embargo's end time is refused.
 - **Bound participants that are no longer active:** a signatory that was removed from the case, or that left it and is at RM `CLOSED`, stays bound by the embargo.
   Such a signatory no longer receives ledger entries.
-  The CASE_MANAGER sends each such participant `ET` directly, one activity per participant, outside the ledger stream.
-  The notice carries the embargo, the reason and the cause the CASE_MANAGER recorded, and nothing else.
+  The CASE_MANAGER sends each such participant its own termination `Update` directly, one activity per participant, outside the ledger stream.
+  The notice carries the embargo and the `termination` the CASE_MANAGER recorded, and nothing else.
+  Its `inReplyTo` names the ledgered `Update` that ended the embargo.
   The notice is not a ledger entry.
   The participant applies the notice only when the CASE_MANAGER sent it.
   A termination on or after the agreed end date of the embargo is expiry.
@@ -257,7 +260,7 @@ If the CASE_MANAGER refuses the termination, it commits neither entry.
 
 {% include-markdown "./_occasions/sections/embargo-termination-notice.md" %}
 
-- **Recipient:** one `Remove(EmbargoEvent)` per participant other than the CASE_MANAGER, never the CASE_MANAGER itself (EMB-19-001).
+- **Recipient:** one `Update(EmbargoEvent{status: TERMINATED})` per participant other than the CASE_MANAGER, never the CASE_MANAGER itself (EMB-19-001).
 
 {% include-markdown "./_occasions/sections/embargo-withdrawal.md" %}
 
@@ -288,7 +291,7 @@ The sender closes its pending request when the notice arrives.
 | `Reject(Invite(EmbargoEvent))` | the `EmbargoEvent` is neither the embargo in force nor an open proposal, or the sender agreed to the embargo in force, since withdrawal is `Leave(EmbargoEvent)` (MSM-07-014). |
 | `Update(EmbargoEvent{status: ACTIVE})` (`EA`, `EC`) | the `EmbargoEvent` is not an open proposal of the case, or the `Update` changes a term of it (ADR-0199), or the case is public, an exploit is public, or attacks are observed (MSM-07-029, EMB-02-002), or the Case Owner declined the terms. The notice tells the Case Owner to accept the invitation first (MSM-07-037). |
 | `Update(EmbargoEvent{status: REJECTED})` (`ER`, `EJ`) | the `EmbargoEvent` is not an open proposal of the case, or the `Update` changes a term of it (ADR-0199), or the termination the rejection would cause is refused (MSM-07-033, MSM-07-032). |
-| `Remove(EmbargoEvent)` (`ET`) | it claims `END_TIME_REACHED` before the embargo's end time, or a Case Owner's `Remove` names a `THREAT_SIGNAL` cause (EMB-13-005). |
+| `Update(EmbargoEvent{status: TERMINATED})` (`ET`) | it claims `END_TIME_REACHED` before the embargo's end time, or the sender is not the Case Owner, or a Case Owner's `Update` names a `THREAT_SIGNAL` cause (EMB-13-008, EMB-13-014). |
 | `Leave(EmbargoEvent)` | no embargo is in force, the `EmbargoEvent` is not the embargo in force, the sender's consent to it is not `AGREED`, or the sender is the Case Owner (MSM-07-036). |
 
 Some deliveries get no notice:

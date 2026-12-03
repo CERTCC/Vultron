@@ -422,7 +422,7 @@ INTRODUCES_NOTHING: dict[str, NoIntroduction] = {
     # The admitted act it carries is one the receiver's CASE_MANAGER admitted
     # and the entry carries; it introduces nothing (ADR-0199).
     "announce_admitted_act_activity": _answers("admitted"),
-    "remove_embargo_from_case_activity": _held("embargo"),
+    "terminate_embargo_activity": _held("embargo"),
     "withdraw_from_embargo_activity": _held("embargo"),
     "activate_embargo_activity": _held("embargo"),
     "reject_embargo_proposal_activity": _held("embargo"),

@@ -392,17 +392,24 @@ groups:
   - id: MSM-02-007
     priority: MUST
     kind: protocol
-    statement: Protocol shorthand `ET` (Embargo Terminated) MUST have the semantic type `REMOVE_EMBARGO_EVENT_FROM_CASE`;
-      its AS2 wire form is `Remove(EmbargoEvent)` per VAM-05-003.
+    statement: >-
+      Protocol shorthand `ET` (Embargo Terminated) MUST have the semantic type
+      `TERMINATE_EMBARGO_ON_CASE`; its AS2 wire form is
+      `Update(EmbargoEvent{status: TERMINATED, termination})[context=VulnerabilityCase]`
+      per VAM-05-003.
     rationale: >-
-      Ending an embargo takes the embargo event off the case, which is what `Remove`
-      expresses. A verb distinct from `Reject` keeps the end of an active embargo apart
-      from a refusal of a proposal, so every participant knows the embargo has ended
-      and binds no one.
+      Ending an embargo changes its status to `TERMINATED` and stores its termination
+      on it (ADR-0202), which is what `Update` expresses (ADR-0203). The `TERMINATED`
+      status keeps the end of an active embargo apart from the rejection of a
+      proposal, so every participant knows the embargo has ended and binds no one.
     verification: >-
       Inspection of `vultron/wire/` confirms that
-      `MessageSemantics.REMOVE_EMBARGO_EVENT_FROM_CASE` is paired with an
-      `ActivityPattern` matching `Remove(EmbargoEvent)` in `SEMANTIC_REGISTRY`.
+      `MessageSemantics.TERMINATE_EMBARGO_ON_CASE` is paired with an
+      `ActivityPattern` matching `Update(EmbargoEvent{status: TERMINATED})` in
+      `SEMANTIC_REGISTRY`.
+    adr:
+    - ADR-0202
+    - ADR-0203
     relationships:
     - rel_type: uses_definition
       spec_id: VAM-05-003
@@ -1585,7 +1592,8 @@ groups:
     priority: MUST
     kind: protocol
     statement: >-
-      When an ET / REMOVE_EMBARGO_EVENT_FROM_CASE wire activity terminates the embargo
+      When an ET / TERMINATE_EMBARGO_ON_CASE wire activity,
+      `Update(EmbargoEvent{status: TERMINATED})`, terminates the embargo
       register's ACTIVE entry, implementations MUST leave the case with no active
       embargo. The same step cancels every open proposal, so the derived EM becomes
       EXITED. No separate outbound wire activity is emitted; the participant position is
@@ -1596,7 +1604,7 @@ groups:
       which every replica holds once it replays the teardown.
     verification: >-
       `test/core/use_cases/received/test_embargo_termination_copy.py`
-      (`test_the_remove_is_committed_before_the_case_changes`) confirms the
+      (`test_the_update_is_committed_before_the_case_changes`) confirms the
       termination leaves the case with no active embargo.
     relationships:
     - rel_type: uses_definition
@@ -1604,14 +1612,16 @@ groups:
     adr:
     - ADR-0118
     - ADR-0122
+    - ADR-0203
     stories:
     - story_2026_095
   - id: MSM-07-025
     priority: MUST_NOT
     kind: protocol
     statement: >-
-      When an ET terminates the embargo register's ACTIVE entry, implementations MUST NOT
-      write any participant's consent rows. With no active embargo no participant is a
+      When an ET, the `Update(EmbargoEvent{status: TERMINATED})`, terminates the
+      embargo register's ACTIVE entry, implementations MUST NOT write any
+      participant's consent rows. With no active embargo no participant is a
       signatory and no row binds anyone. An Accept or Reject that arrives afterwards
       records nothing (EMB-17-004).
     rationale: >-
@@ -1632,6 +1642,7 @@ groups:
     adr:
     - ADR-0118
     - ADR-0122
+    - ADR-0203
     stories:
     - story_2026_095
     see_also:
@@ -1942,8 +1953,8 @@ groups:
       embargo in the same act (EMB-04-002). It trial-applies both steps before
       committing either. It commits the Case Owner's
       `Update(EmbargoEvent{status: REJECTED})` as the entry carrying the REJECT step,
-      then its own ET entry carrying the TERMINATE step. A refused termination commits
-      neither.
+      then its own ET entry, `Update(EmbargoEvent{status: TERMINATED})`, carrying the
+      TERMINATE step. A refused termination commits neither.
     rationale: >-
       Reverting to the prior terms is not viable once disclosure has happened, so the
       rejection ends the embargo. Deciding both steps together means a replica copying
@@ -1965,6 +1976,7 @@ groups:
     adr:
     - ADR-0122
     - ADR-0199
+    - ADR-0203
     stories:
     - story_2026_033
   - id: MSM-07-033

@@ -38,7 +38,6 @@ from vultron.core.models.base.core_object import (
     CoreObjectOrIriValues,
 )
 from vultron.core.models.embargo_event import EmbargoEvent
-from vultron.core.models.embargo_termination import TerminationCause
 from vultron.core.models.ledger_position import LedgerPosition
 from vultron.core.models.sender_sequence import SenderSequence
 from vultron.core.models.type_lookup import core_class_for_type
@@ -114,10 +113,6 @@ class VultronActivity(CoreObject):
     # parse edge expands it to the core event, and only the event states
     # terms, so an IRI or another object is refused here.
     proposed_embargo: EmbargoEvent | None = None
-    # A termination Remove(EmbargoEvent)'s why (EMB-13-005); the wire dump
-    # carries it as ``terminationCause``, and the ledger entry that records
-    # the Remove carries it with it.
-    termination_cause: TerminationCause | None = None
     # The sender's ledger tail every case activity states (SYNC-18-001); a
     # Read(<case>/ledger) states it as its whole act (SYNC-17-001).
     # The wire dump carries it as ``ledgerPosition``.
