@@ -1,0 +1,136 @@
+---
+title: "Case Completion: When a Close Is Good"
+status: draft
+kind: plan
+tracks:
+  - "#6716"   # idea: a desideratum rewards closing a case once its work is done
+  - "#6721"   # epic: desiderata beyond event order
+description: >
+  The plan for ADR-0229: a participant's close is judged against its own
+  completion events, the Case Owner's close against every participant's; only
+  the events the history contains count; the end of an active embargo counts
+  for every participant; a public exploit, observed attacks and global
+  deployment do not. Close rules claim that they break no goal, and two
+  hindsight indicators read attacks after a close and after every case deployer
+  deployed. Holds each ruling with its reason, the completion sets, the order of
+  the work and the requirement text each Task adds.
+related_specs:
+  - specs/case-event-history.yaml
+  - specs/case-shadow.yaml
+  - specs/rm-behavior.yaml
+  - specs/case-management.yaml
+related_notes:
+  - notes/case-event-history.md
+  - notes/embargo-ending-basis.md
+related_adrs:
+  - docs/adr/0229-a-close-is-judged-against-the-closers-completion-events.md
+  - docs/adr/0182-cvd-measures-take-chance-from-the-smallest-model-holding-each-desideratum.md
+  - docs/adr/0200-move-advice-puts-moves-in-bands-by-outcome-shift-not-by-one-case-score.md
+  - docs/adr/0216-action-rules-span-cs-rm-em-and-pec-and-authored-rules-are-compared-with-rules-generated-from-move-advice.md
+relevant_packages:
+  - vultron.measure
+---
+
+# Case Completion: When a Close Is Good
+
+The measures judge a close by what comes after it (ADR-0229). None of this is
+built yet.
+
+## Rulings and Their Reasons
+
+- **A close is good when nothing the closer could still want done comes after
+  it.** Each completion event E is ordered before the close C, read as "C does
+  not come before E", and only the completion events the history contains count.
+  Reason: a case can live long after P (a zero-day case is aware before the
+  vendor), so the time of the close says nothing; a close before its work is done
+  is the failure to find.
+- **No time limit.** A report that is never closed breaks nothing. Reason: no
+  deadline fits every case; a service-level expectation can judge it later
+  (#6717).
+- **A participant is done when its own work is done.** The Case Owner and a
+  Coordinator wait for everyone. Reason: a participant does not have to wait for
+  others to finish, but the case is not complete until all are.
+- **The end of an active embargo counts for every participant.** Reason: a
+  participant that closes during an embargo is out of the loop if the terms
+  change, whether or not its fix is ready. It is broken even when the participant
+  announced its close as RMB-14-003 asks: the announcement keeps the close
+  conforming, and does not keep the participant informed.
+- **X, A and global deployment are not completion events.** Reason: a close
+  before X or A is good; global deployment is not visible to the case, and most
+  deployers are not participants.
+- **Observed attacks after a close are a fact, not a fault.** Reason: an attack
+  succeeds only on a system without the fix, so A after any D shows a vulnerable
+  system somewhere; the case cannot finish deployment outside it.
+- **A close rule claims that it breaks no goal.** Reason: a close after the work
+  is done shifts nothing, and a "serves" claim with a zero shift is a rule
+  disagreement (SHD-05-010).
+
+## Completion Sets
+
+Each set counts only the events the history contains. A participant with more
+than one role takes the union.
+
+| Closer | Completion events |
+|---|---|
+| Vendor | its fix ready, its fix published, its own deployment, P, embargo exit |
+| Deployer | its own deployment, embargo exit |
+| Reporter or Finder | every vendor aware, P, embargo exit |
+| Coordinator | every completion event in the case |
+| Case Owner (the case fully closed, CM-23-002) | every completion event in the case |
+| Any participant | each mitigation or detection it published |
+
+The Case Owner cannot close while an embargo is active (CM-23-011), so its
+embargo-exit event is a conformance ordering and never breaks.
+
+## Means Decided Without a Ruling
+
+- **Only the vendor's close is a move-advice desideratum.** The one-vendor chance
+  model holds the vendor's RM state and nothing else's, and ADR-0182 leaves a
+  participant with no vendor path out of scope. The other closes, and the Case
+  Owner's close, are path preferences: for each closer, whether its close broke
+  the goal and which events broke it.
+- **The walk takes the model's D as the vendor's own deployment**, as the
+  original twelve take the one D as the case's.
+- **The walk allows A after D because the model's D is local.** If D meant global
+  deployment, `D ≺ A` would be enforced by logic and would measure no skill. The
+  desiderata page says so.
+- **Publication events wait for the defensive facts** (#6908). The goal first
+  lands over fix ready, deployment, P, vendor awareness and embargo exit.
+
+## Order of the Work
+
+1. The completion goal over the core events follows the `¬(B ≺ A)` reading
+   (#6905).
+2. The publication events follow it and the defensive facts (#6908).
+3. The close rules and the "breaks no goal" claim follow step 1.
+4. The two hindsight indicators need only the event history and can land at
+   any time.
+
+## Requirement Text the Work Adds
+
+IDs are proposals; each Task takes the next free ID in the named group.
+
+### The measures (case-event-history)
+
+- The measures MUST judge each report closure against the closer's completion
+  events: the closure breaks the goal when one of them occurs after it. Only the
+  completion events the history contains MUST count.
+- A participant's completion events MUST be those of its roles in § "Completion
+  Sets", and MUST include the exit of every embargo active while it was a
+  participant.
+- A public exploit, observed attacks and deployment that the case does not record
+  MUST NOT be completion events.
+- For the vendor, the goal MUST be a desideratum in the move-advice list, scored
+  over the one-vendor chance model; for every other closer it MUST be a path
+  preference that records which events broke it.
+- The path preferences MUST record, for each closer, whether attacks were
+  observed after its close; and for the case, whether attacks were observed after
+  every deployer of the case had deployed.
+
+### The action rules (case-shadow, SHD-05)
+
+- An authored action rule MAY claim that its action breaks a named desideratum
+  nowhere it matches, in place of claiming that the action serves it.
+- The comparison MUST give agreement to a "breaks no goal" claim where the move's
+  shift in that desideratum is zero, and rule disagreement where it is negative.
+- The carried-over close-case rules MUST make that claim for the completion goal.
