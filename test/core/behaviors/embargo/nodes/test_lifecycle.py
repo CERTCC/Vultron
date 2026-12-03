@@ -616,21 +616,25 @@ class TestValidateEmbargoRevisionStateNode:
         assert node.status == py_trees.common.Status.SUCCESS
         assert result_out.get("em_before") == EM.ACTIVE
 
-    def test_returns_failure_when_em_state_raises_value_error(self):
-        """FAILURE when ``case.em_state`` raises ValueError (no derivable EM).
+    def test_returns_failure_when_em_state_is_not_derivable(self):
+        """FAILURE when ``case.em_state`` cannot be derived (ADR-0122).
 
-        AC-3 guard: the try/except ValueError around the ``case.em_state``
-        read must map to FAILURE so that callers do not attempt a revision
-        proposal when the case's EM state cannot be derived (ADR-0122).
+        AC-3 guard: a register that breaks its invariants, which
+        ``derive_em`` refuses with ``VultronInvalidStateTransitionError``,
+        maps to FAILURE so that callers do not attempt a revision proposal.
+        Any other error is a bug and leaves the tree (BTND-09-004).
         """
         from unittest.mock import MagicMock, PropertyMock
 
         from vultron.core.models.case import VulnerabilityCase
+        from vultron.errors import VultronInvalidStateTransitionError
 
         mock_case = MagicMock(spec=VulnerabilityCase)
         object.__setattr__(mock_case, "case_participants", [])
         type(mock_case).em_state = PropertyMock(
-            side_effect=ValueError("no derivable EM state")
+            side_effect=VultronInvalidStateTransitionError(
+                "no derivable EM state"
+            )
         )
 
         mock_dl = MagicMock()
