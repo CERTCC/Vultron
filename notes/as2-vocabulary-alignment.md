@@ -445,8 +445,9 @@ registered in `vultron/semantic_registry/embargo/decision.py`. `ActivityPattern`
 `object_status` requires the status the inline embargo states itself, so the end's
 `TERMINATED` pattern (#6482) adds a pattern and no new field. The CASE_MANAGER's
 `OwnerUpdateKeepsEmbargoTermsNode` refuses an `Update` that changes a term, using
-`EmbargoEvent.changed_terms`, whose `_UPDATE_MAY_SET` already admits a
-`TERMINATED` Update's `termination`. Until #6482 the termination that follows a
+`EmbargoEvent.changed_terms`, which sets the register state aside and so already
+admits a `TERMINATED` Update's `termination`; EMB-18-015's proposal guard uses the
+same comparison. Until #6482 the termination that follows a
 rejection at P/X/A is still the CASE_MANAGER's `Remove(EmbargoEvent)`.
 
 ---

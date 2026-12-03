@@ -79,7 +79,8 @@ An embargo operation touches two records:
    never removed. EM is *derived* from the statuses (`case.em_state`).
    `active_embargo`, `active_embargo_id` and `proposed_embargo_ids` are views
    of its `ACTIVE` and `PROPOSED` embargoes; a stored `EmbargoEvent` record
-   holds only the terms (`with_register_state()`).
+   holds only the terms (`with_register_state()`), and two copies of one
+   embargo are compared only by `EmbargoEvent.changed_terms`.
 2. **The consent rows** (`CaseParticipant.embargo_consents`) — one per
    participant per registered embargo (ADR-0122). "Signatory" and "lapsed" are read
    from the rows, never stored.

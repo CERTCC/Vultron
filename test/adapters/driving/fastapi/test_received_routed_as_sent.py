@@ -49,9 +49,11 @@ from vultron.core.dispatcher import DirectActivityDispatcher
 from vultron.core.models.events import MessageSemantics
 from vultron.core.models.use_case_result import HandlerResult
 from vultron.wire.as2.factories import (
+    activate_embargo_activity,
     add_note_to_case_activity,
     em_accept_embargo_activity,
     em_propose_embargo_activity,
+    reject_embargo_proposal_activity,
 )
 from vultron.wire.as2.vocab.base.objects.object_types import as_Note
 from vultron.wire.as2.vocab.objects.embargo_event import as_EmbargoEvent
@@ -545,3 +547,59 @@ def test_an_embedded_act_misnaming_a_refused_acts_sender_is_refused(dl):
     assert recorded.requests == []
     assert outcome.status is InboxOutcomeStatus.REJECTED
     assert "IE-10-006" in (outcome.failure_reason or "")
+
+
+# ---------------------------------------------------------------------------
+# The Case Owner's Update reaches the patterns with the status it sets
+# (ADR-0199, ADR-0224)
+# ---------------------------------------------------------------------------
+
+_DECIDED_EMBARGO_ID = f"{_CASE_ID}/embargo_events/e-decided"
+
+
+@pytest.mark.spec("IO-03-004", "IO-03-008", "VAM-05-008", "VAM-05-009")
+@pytest.mark.parametrize(
+    ("factory", "semantics", "status"),
+    [
+        (
+            activate_embargo_activity,
+            MessageSemantics.ACTIVATE_EMBARGO_ON_CASE,
+            "ACTIVE",
+        ),
+        (
+            reject_embargo_proposal_activity,
+            MessageSemantics.REJECT_EMBARGO_PROPOSAL_ON_CASE,
+            "REJECTED",
+        ),
+    ],
+)
+def test_the_owners_update_routes_by_the_status_it_sets_over_a_held_copy(
+    dl, factory, semantics, status
+):
+    """The receiver holds the embargo as proposed, with no status of its own
+    to give; the Owner's ``Update`` routes by the status it carries, and the
+    held record is left as it was (ADR-0224)."""
+    embargo = make(
+        as_EmbargoEvent,
+        id_=_DECIDED_EMBARGO_ID,
+        context=_CASE_ID,
+        end_time=days_from_now(45),
+    )
+    dl.create(embargo)
+    body = delivered_body(
+        factory(
+            embargo,
+            in_reply_to=_INVITE_ID,
+            context=_CASE_ID,
+            actor=_SENDER_ID,
+            to=[_RECEIVER_ID],
+            at=authored_at(),
+        )
+    )
+
+    recorded = _process(dl, body)
+
+    [request] = recorded.requests
+    assert request.semantic_type is semantics
+    assert request.embargo.status == status
+    assert getattr(dl.read(_DECIDED_EMBARGO_ID), "status", None) == "PROPOSED"
