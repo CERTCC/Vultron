@@ -92,3 +92,5 @@ yet.
 
 - #6911: a published vul and a published fix as separate case states.
 - #6912: a publication as an activity of its own, on an existing AS2 verb.
+- #1955: a deployer's status records mitigation deployed, apart from fix deployed,
+  as another kind of participant status update, not a new message.

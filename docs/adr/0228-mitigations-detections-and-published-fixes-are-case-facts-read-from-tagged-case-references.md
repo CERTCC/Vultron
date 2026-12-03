@@ -141,4 +141,5 @@ A mitigation reference admitted at or after public awareness counts as published
 ## More Information
 
 The Tasks that carry this decision are children of Epic #6721.
-Whether a published vul and a published fix should become separate case states, and whether a publication is an activity of its own, are follow-up Ideas.
+Whether a published vul and a published fix should become separate case states (Issue #6911), and whether a publication is an activity of its own (Issue #6912), are follow-up Ideas.
+Mitigation deployed is a per-deployer fact, not a case fact, and is not decided here: Issue #1955 records it as another kind of participant status update, beside fix deployed.
