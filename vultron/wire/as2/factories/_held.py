@@ -251,7 +251,9 @@ def embed_carried_objects(
             continue
         obj = cast(dict[str, Any], embedded.act)
         version = carried_version(obj)
-        found = None if version is None else find(str(obj["id"]), version)
+        if version is None:
+            continue
+        found = find(str(obj["id"]), version)
         if found is None:
             continue
         carrier, slot = found
