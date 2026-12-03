@@ -225,7 +225,7 @@ A participant proposes one, or a change to one, with an `Offer` of the act:
 The CASE_MANAGER answers, admits, declines and refuses each as it does a vulnerability item offer.
 An admitted offer's change is the CASE_MANAGER's own `Add(Product)` or `Update(Product)` entry, after the offer's.
 An admitted update replaces each single-valued field it supplies and keeps each held entry of an identification helper list.
-An offer for a record that is not a vendor's, an update of a product the case does not hold, and a combined product that names a product the case does not hold are each declined at once with a `Reject`.
+An offer for a record that is not a vendor's, an update of a product the case does not hold, a combined product that names a product the case does not hold, and one that names itself through another held combination are each declined at once with a `Reject`.
 
 ```python exec="true" idprefix=""
 from vultron.metadata.specs.docs_render import requirement_callout; print(requirement_callout("CM-36-001", "CM-36-005", "CM-36-006", "CM-36-007"))

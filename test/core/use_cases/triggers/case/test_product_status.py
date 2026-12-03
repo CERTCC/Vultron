@@ -135,6 +135,7 @@ def test_the_trigger_refuses_what_the_case_manager_would_refuse():
     assert answers(dl) == []
 
 
+@pytest.mark.spec("CM-37-003", "CM-10-004")
 def test_the_trigger_refuses_an_inert_author():
     dl = _store(OFFERER_ID)
     record = dl.read(OFFERER_RECORD)

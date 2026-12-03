@@ -77,16 +77,57 @@ def test_a_status_naming_another_case_is_refused():
     assert "names case 'https://example.org/cases/other'" in refusals[0]
 
 
-@pytest.mark.spec("CM-37-003")
-@pytest.mark.parametrize("sender", [CASE_MANAGER_ID, OWNER_ID])
-def test_the_case_manager_or_owner_may_state_an_inert_vendors_status(sender):
-    dl = _store()
-    record = dl.read(VENDOR_RECORD)
+_SENDER_RECORDS = {
+    CASE_MANAGER_ID: f"{CASE_ID}/participants/case-manager",
+    OWNER_ID: f"{CASE_ID}/participants/case-owner",
+}
+
+
+def _make_inert(dl, record_id: str) -> None:
+    record = dl.read(record_id)
     assert isinstance(record, CaseParticipant)
     record.joined = False
     dl.save(record)
 
+
+@pytest.mark.spec("CM-37-003", "PRM-06-001")
+@pytest.mark.parametrize("sender", [CASE_MANAGER_ID, OWNER_ID])
+def test_an_inert_case_manager_or_owner_may_state_an_inert_vendors_status(
+    sender,
+):
+    """The role clause alone admits it: the sender is not active itself."""
+    dl = _store()
+    _make_inert(dl, _SENDER_RECORDS[sender])
+    _make_inert(dl, VENDOR_RECORD)
+
     assert _refusals(dl, _status(sender), sender) == []
+
+
+@pytest.mark.spec("CM-37-003")
+@pytest.mark.parametrize("sender", [CASE_MANAGER_ID, OWNER_ID])
+def test_an_inert_case_manager_or_owner_may_not_state_an_active_vendors(
+    sender,
+):
+    dl = _store()
+    _make_inert(dl, _SENDER_RECORDS[sender])
+
+    (refusal,) = _refusals(dl, _status(sender), sender)
+
+    assert "not an active participant" in refusal
+
+
+@pytest.mark.spec("CM-37-003", "CM-37-002")
+def test_a_status_reusing_a_held_id_is_refused():
+    dl = _store()
+    case = dl.read_case(CASE_ID)
+    assert case is not None
+    held = _status()
+    assert attach_product_status(dl, case, VENDOR_RECORD, held)
+    reused = _status(id_=held.id_, product_status=["fixed"])
+
+    (refusal,) = _refusals(dl, reused, VENDOR_ID)
+
+    assert "already holds a product status" in refusal
 
 
 @pytest.mark.spec("CM-37-002")

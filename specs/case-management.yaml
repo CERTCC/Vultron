@@ -12919,8 +12919,7 @@ groups:
       The CASE_MANAGER MUST decline, changing nothing, a product offer whose target does
       not hold the VENDOR role, an offered update of a product the case does not hold,
       a combined product that names a product the case does not hold, and a combined
-      product that names itself, directly or through another combined product the case
-      holds.
+      product that names itself through another combined product the case holds.
     rationale: >-
       Each would put the case in a state CM-36-001 to CM-36-004 forbid: a product on a
       record that may not hold one, a product created by a path meant only for changes,
@@ -12933,9 +12932,8 @@ groups:
       `test_an_update_combining_a_product_through_its_own_combination_is_declined` in
       `test/core/use_cases/received/case/test_product_offer.py` delivers an update that
       would name the combination through another held one and asserts a `Reject` and an
-      unchanged product, and `test_a_combined_product_never_names_itself` in
-      `test/core/models/test_product.py` asserts a product naming itself directly is
-      refused at construction.
+      unchanged product. A product that names itself directly is no valid product, so
+      construction refuses it before any offer is built (CM-36-004).
     adr:
     - ADR-0220
     stories:
@@ -13026,7 +13024,8 @@ groups:
       is an active participant (CM-10-004), or the CASE_MANAGER or Case Owner when the
       vendor is not active; that the status names its sender as its author and the case
       as its context; that the target holds the VENDOR role; that the product is held on
-      that record; and that the vulnerability item is held by the case. No check judges
+      that record; that the record holds no status of the same id; and that the
+      vulnerability item is held by the case. No check judges
       whether the status is true.
     rationale: >-
       A vendor that has not engaged cannot state its own statuses, so the CASE_MANAGER

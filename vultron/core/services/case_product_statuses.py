@@ -79,7 +79,8 @@ def product_status_refusals(
     refusal tells the sender everything wrong with it at once (RSH-09-011,
     EH-07-001): the sender's standing, the author being the sender, the
     status naming this case, the target holding VENDOR, the product being
-    held on that record, and the vulnerability item being held by the case.
+    held on that record, the status's id being new to that record, and the
+    vulnerability item being held by the case.
     None judges whether the status is true.
     """
     refusals: list[str] = []
@@ -107,6 +108,15 @@ def product_status_refusals(
         refusals.append(
             f"participant record '{participant_id}' holds no product"
             f" '{status.product}' (CM-37-006)"
+        )
+    if record is not None and any(
+        s.id_ == status.id_ for s in record.product_statuses
+    ):
+        # A status is appended once, so an Add reusing a held id would
+        # commit an entry whose change the record never takes (CLP-07-013).
+        refusals.append(
+            f"participant record '{participant_id}' already holds a product"
+            f" status '{status.id_}'; a new status needs a new id (CM-37-002)"
         )
     if listed_item(dl, case, status.vulnerability_item) is None:
         refusals.append(

@@ -93,28 +93,34 @@ def test_a_status_is_csafs_record_format_in_the_generated_models():
 
 @pytest.mark.spec("CM-37-004")
 @pytest.mark.parametrize(
-    "fields",
+    ("fields", "reason"),
     [
-        {"product_status": ["affected"]},
-        {"product_status": []},
-        {
-            "remediations": [
-                {
-                    "category": "vendor_fix",
-                    "details": "Upgrade.",
-                    "product_ids": ["CSAFPID-1"],
-                }
-            ]
-        },
-        {
-            "flags": [
-                {
-                    "label": "component_not_present",
-                    "group_ids": ["CSAFGID-1"],
-                }
-            ]
-        },
-        {"product_status": ["fixed", "fixed"]},
+        ({"product_status": ["affected"]}, "not a CSAF product status list"),
+        ({"product_status": []}, "at least one CSAF product status list"),
+        (
+            {
+                "remediations": [
+                    {
+                        "category": "vendor_fix",
+                        "details": "Upgrade.",
+                        "product_ids": ["CSAFPID-1"],
+                    }
+                ]
+            },
+            "remediation is about its own product",
+        ),
+        (
+            {
+                "flags": [
+                    {
+                        "label": "component_not_present",
+                        "group_ids": ["CSAFGID-1"],
+                    }
+                ]
+            },
+            "flag is about its own product",
+        ),
+        ({"product_status": ["fixed", "fixed"]}, "names each CSAF product"),
     ],
     ids=[
         "not-a-csaf-list",
@@ -124,8 +130,8 @@ def test_a_status_is_csafs_record_format_in_the_generated_models():
         "a-list-twice",
     ],
 )
-def test_a_status_outside_csafs_format_is_refused(fields):
-    with pytest.raises(ValidationError):
+def test_a_status_outside_csafs_format_is_refused(fields, reason):
+    with pytest.raises(ValidationError, match=reason):
         _status(**fields)
 
 
@@ -194,6 +200,19 @@ def test_a_vendor_record_round_trips_every_authors_statuses():
     assert back.product_status_history(other, PRODUCT_ID, _ITEM)[
         -1
     ].product_status == ["known_not_affected"]
+
+
+@pytest.mark.spec("CM-37-002")
+def test_a_record_refuses_one_status_id_twice():
+    status = _status()
+    with pytest.raises(ValidationError, match="product status id twice"):
+        make(
+            type(vendor_record(_VENDOR)),
+            attributed_to=_VENDOR,
+            context=_CASE,
+            products=[product()],
+            product_statuses=[status, status],
+        )
 
 
 def test_a_record_holds_no_product_statuses_by_default():

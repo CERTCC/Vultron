@@ -293,3 +293,44 @@ def test_no_check_judges_whether_the_status_is_true():
     result = _deliver(dl, _add(status))
 
     assert result.disposition is HandlerDisposition.APPLIED
+
+
+@pytest.mark.spec("CM-37-003")
+def test_an_add_carrying_no_status_in_full_is_refused():
+    dl = _store()
+    event: Any = received_event(
+        _add(_status(VENDOR_ID, "known_affected")),
+        receiving_actor_id=dl.actor_id,
+        at=dl,
+    )
+    bare = event.model_copy(update={"object_": None})
+
+    result = run_in_act(
+        AddProductStatusToParticipantReceivedUseCase(dl, bare, **ports(dl))
+    )
+
+    assert result.disposition is HandlerDisposition.REFUSED
+    assert semantic_types(dl) == []
+
+
+@pytest.mark.spec("CLP-07-015", "CM-37-002")
+def test_an_append_that_fails_rolls_the_act_back(monkeypatch):
+    """Past a guard that passed, a record that cannot take the status
+    fails the act: neither the entry nor the status is kept."""
+    monkeypatch.setattr(
+        "vultron.core.behaviors.case.nodes.product_status"
+        ".product_status_refusals",
+        lambda *args, **kwargs: [],
+    )
+    dl = _store()
+    status = _status(
+        VENDOR_ID,
+        "known_affected",
+        product="https://vendor.example/products/unheld",
+    )
+
+    result = _deliver(dl, _add(status))
+
+    assert result.disposition is not HandlerDisposition.APPLIED
+    assert semantic_types(dl) == []
+    assert _record(dl).product_statuses == []
