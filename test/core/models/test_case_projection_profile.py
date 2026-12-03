@@ -43,6 +43,7 @@ from test.support.case_projection import (
 )
 from vultron.core.models.base import CoreObject
 from vultron.core.models.case.vulnerability_case import VulnerabilityCase
+from vultron.core.models.case_participant.participant import CaseParticipant
 from vultron.core.models.case_preview import (
     CasePreview,
     invitation_preview_faults,
@@ -604,13 +605,17 @@ def test_a_vendor_record_naming_no_actor_shows_only_the_projectors_statuses() ->
 ):
     case = _product_case()
     (record,) = [
-        r for r in case.case_participants if getattr(r, "products", None)
+        r
+        for r in case.case_participants
+        if isinstance(r, CaseParticipant) and r.products
     ]
     record.attributed_to = None
 
     shown = PUBLIC_PROFILE.shown_statements(case, COORDINATOR)
 
     (vendor,) = [
-        r for r in shown.case_participants if getattr(r, "products", None)
+        r
+        for r in shown.case_participants
+        if isinstance(r, CaseParticipant) and r.products
     ]
     assert [s.attributed_to for s in vendor.product_statuses] == [COORDINATOR]
