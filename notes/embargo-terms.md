@@ -4,6 +4,12 @@ status: draft
 kind: plan
 tracks:
   - "#6715"   # idea: a desideratum judges an embargo's terms
+  - "#6925"   # the history records rejections, cancellations and end times
+  - "#6926"   # the terms check and its verdicts
+  - "#6927"   # the reject and decline rules name the terms goal
+  - "#6928"   # idea: weigh an extension by size and consent
+  - "#6559"   # the history records embargo proposals
+  - "#5637"   # an embargo carries a justification
   - "#6721"   # epic: desiderata beyond event order
 description: >
   The plan for ADR-0230: a terms check judges each answer to an embargo
@@ -69,7 +75,7 @@ when the answer is made (ADR-0230). None of this is built yet.
   The year counts from the answer's commit stamp, the time the terms would have
   been accepted.
 - **The 90-day justification rule is not read.** Reason: VP-05-021 asks for a
-  justification past 90 days, but no record holds one; the later Idea adds it.
+  justification past 90 days, but no record holds one until #5637 adds it.
 - **A participant's Invite answer is judged as the Case Owner's answer is.**
   Reason: declining an Invite leaves the participant outside the embargo, as a
   rejection leaves the case without it, so the same advice applies.
@@ -105,10 +111,11 @@ A row about terms past one year takes precedence over the rows above it.
 
 ## Order of the Work
 
-1. The projection reads proposals, rejections, cancellations and end times.
-2. The terms check follows step 1.
-3. The action rules, the case shadow tool and the desiderata page follow
-   step 2.
+1. The proposal event (#6559), then rejections, cancellations and end times
+   in the projection (#6925).
+2. The terms check (#6926) follows step 1.
+3. The action rules and the case shadow tool (#6927) follow step 2.
+4. Weighing an extension by its size and by consent (#6928) is a later Idea.
 
 ## Requirement Text the Work Adds
 

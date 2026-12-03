@@ -110,4 +110,4 @@ A test judges one answer of each kind: rejecting the only proposal while a vendo
 
 The plan note `notes/embargo-terms.md` holds the rulings with their reasons, the verdict for each situation, the order of the work and the requirement text that each Task adds.
 The Tasks that carry this decision are children of Epic #6721.
-A later Idea weighs an extension by its size against the embargo's original length and by how many participants have agreed to it, and adds a justification that the 90-day rule could read.
+A later Idea weighs an extension by its size against the embargo's original length and by how many participants have agreed to it, and reads the justification that #5637 adds to an embargo, so the 90-day rule can be checked.
