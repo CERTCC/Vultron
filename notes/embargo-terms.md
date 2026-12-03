@@ -13,14 +13,14 @@ tracks:
   - "#5637"   # an embargo carries a justification
   - "#6721"   # epic: desiderata beyond event order
 description: >
-  The plan for ADR-0230: a terms check judges each Case Owner decision on an
-  embargo proposal, and each counter-proposal, when it is made, from the end
-  times the ledger records, as a path preference beside move advice. Every fix is ready when every vendor is at VF;
-  a choice that needs judgement gets no verdict while a vendor is trailing;
-  terms past one year are egregious. It judges the Case Owner's decision
-  and counter-proposals, not a participant's consent answer. The Case Owner's
-  reject rules name the terms goal. Holds each ruling with its reason, the
-  verdict table, the order of the work and the requirement text each Task adds.
+  The plan for ADR-0230: a terms check judges each Case Owner decision on an embargo
+  proposal, and each counter-proposal, when it is made, from the end times the ledger
+  records, as a path preference beside move advice. Every fix is ready when every
+  vendor is at VF; a choice that needs judgement gets no verdict while a vendor is
+  trailing; terms past one year are egregious. It judges the Case Owner's decision and
+  counter-proposals, not a participant's consent answer. The Case Owner's reject rules
+  name the terms goal. Holds each ruling with its reason, the verdict table, the order
+  of the work and the requirement text each Task adds.
 related_specs:
   - specs/case-event-history.yaml
   - specs/case-shadow.yaml
