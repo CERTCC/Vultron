@@ -1042,8 +1042,9 @@ groups:
       (q^em ∈ P) receiving CA MUST transition EM to None (q^em P → N) by
       abandoning each open proposal (EMB-16-001).
     rationale: >-
-      Observed attacks make further embargo negotiation moot; the pending
-      proposal is abandoned per VP-06-001 and EMB-16-001.
+      Once attacks are observed, new embargoes are not sought (VP-06-001), so a
+      pending proposal is abandoned (EMB-16-001). An agreed embargo is different:
+      it only SHOULD end (VP-09-003, CSB-18-004).
       The abandonment is shared EM state, so the CASE_MANAGER, which can be the
       Case Owner itself, makes it when it records the P/X/A status (RSH-03-001,
       EMB-16-001). A Participant that does not hold the role writes no EM
