@@ -21,6 +21,7 @@ from vultron.core.models.use_case_result import (
 from vultron.core.use_cases.triggers.case import (
     SvcAcceptCaseContentOfferUseCase,
     SvcAddObjectToCaseUseCase,
+    SvcAddProductStatusUseCase,
     SvcAddReportToCaseUseCase,
     SvcCreateCaseUseCase,
     SvcDeferCaseUseCase,
@@ -39,6 +40,7 @@ from vultron.core.use_cases.triggers.case import (
 from vultron.core.use_cases.triggers.requests import (
     AcceptCaseContentOfferTriggerRequest,
     AddObjectToCaseTriggerRequest,
+    AddProductStatusTriggerRequest,
     AddReportToCaseTriggerRequest,
     CreateCaseTriggerRequest,
     DeferCaseTriggerRequest,
@@ -209,6 +211,15 @@ ENTRIES: list[TriggerEntry] = [
         exposure=TriggerExposure.GENERAL_PURPOSE,
         bt_backed=True,
         spec_ids=(*_COMMON, "CM-36-005"),
+    ),
+    TriggerEntry(
+        verb="add-product-status",
+        request_model=AddProductStatusTriggerRequest,
+        use_case_class=SvcAddProductStatusUseCase,
+        result_type=ActivityResult,
+        exposure=TriggerExposure.GENERAL_PURPOSE,
+        bt_backed=True,
+        spec_ids=(*_COMMON, "CM-37-007"),
     ),
     TriggerEntry(
         verb="accept-case-content-offer",

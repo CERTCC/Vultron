@@ -59,6 +59,7 @@
         }
       ],
       "products": [],
+      "productStatuses": [],
       "embargoConsents": [],
       "joined": true
     },
@@ -74,7 +75,7 @@
       "verificationMethod": "https://vultron.example/case-actors/vendorco-case-actor#main-key",
       "proofPurpose": "assertionMethod",
       "created": "2026-06-01T19:12:00.000000+00:00",
-      "proofValue": "z4q7urjVG94tACzgvDb6mqHDoEG2xgdPeNXNJRJWheyjsjLvbwzKPRdjKiyZ5kSaXcoUpJBwKzYiEd6ZRr3K3eZnn"
+      "proofValue": "z2btAQwGQLSg5kJc1rMtzPb2cMBYhp1936SQ7QKHh8nupJRg3ByZR23jFkRDZmr3dT64isaigcyQsaqUoRPZNeRPF"
     }
   },
   "proof": {
@@ -88,6 +89,6 @@
     "verificationMethod": "https://vultron.example/organizations/vendorco#main-key",
     "proofPurpose": "assertionMethod",
     "created": "2026-06-01T19:12:00.000000+00:00",
-    "proofValue": "z3R48FritBPNznEJ9VPQMJf53sgPxAChYisJNhCL5A6u2csdtw72t8k75Jo755biH2sHAAsLshcFvBeuuryDtDkc5"
+    "proofValue": "z2ktfBMVoUp1p9KgFR7XsqE7fD3fv4sEJULYhq5DeJ95qLZkt7xDbYnQsX3N9PgFbh22Ri1C462AiA4hf3jEQok8d"
   }
 }

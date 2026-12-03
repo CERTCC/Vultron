@@ -19,7 +19,8 @@
 A participant offers the CASE_MANAGER a new vulnerability item or case
 reference, or a change to an item the case holds, and a new product for a
 vendor or a change to a held product (CM-36-005); the CASE_MANAGER admits or
-declines each offer it holds.
+declines each offer it holds.  An author states a product status of a held
+product, which the CASE_MANAGER admits whole or refuses whole (CM-37-003).
 """
 
 from fastapi import APIRouter, BackgroundTasks, Depends, status
@@ -35,6 +36,7 @@ from vultron.core.ports.datalayer import DataLayer
 from vultron.core.ports.trigger_dispatcher import TriggerDispatcher
 from vultron.core.use_cases.triggers.request_bodies import (
     AcceptCaseContentOfferRequest,
+    AddProductStatusRequest,
     OfferCaseReferenceToCaseRequest,
     OfferProductToParticipantRequest,
     OfferProductUpdateRequest,
@@ -44,6 +46,7 @@ from vultron.core.use_cases.triggers.request_bodies import (
 )
 from vultron.core.use_cases.triggers.requests import (
     AcceptCaseContentOfferTriggerRequest,
+    AddProductStatusTriggerRequest,
     OfferCaseReferenceToCaseTriggerRequest,
     OfferProductToParticipantTriggerRequest,
     OfferProductUpdateTriggerRequest,
@@ -224,6 +227,47 @@ def trigger_offer_product_update(
     return run_trigger(
         OfferProductUpdateTriggerRequest.model_validate(
             _supplied(offered, actor_id)
+        ),
+        dispatcher=dispatcher,
+        dl=actor_dl,
+        background_tasks=background_tasks,
+    )
+
+
+@router.post(
+    "/{actor_id}/trigger/add-product-status",
+    status_code=status.HTTP_202_ACCEPTED,
+    summary="State the status of a vendor's product for a vulnerability.",
+    description=(
+        "Queues Add(ProductStatus)[target=CaseParticipant], this actor's "
+        "status of a product the vendor's participant record holds, for "
+        "one of the case's vulnerability items, in CSAF's product status "
+        "lists, remediations and flags, addressed to the case's "
+        "CASE_MANAGER alone (CM-37-007, PCR-08-001).  The CASE_MANAGER "
+        "admits it whole or refuses it whole; every author's statuses stay "
+        "side by side (CM-37-002).  Returns 422 and queues nothing when the "
+        "status breaks a rule of its CSAF format (CM-37-004, CM-37-005) or "
+        "the CASE_MANAGER would refuse it (CM-37-003)."
+    ),
+    operation_id="actors_trigger_add_product_status",
+    response_model=ActivityResult,
+)
+def trigger_add_product_status(
+    actor_id: str,
+    stated: AddProductStatusRequest,
+    background_tasks: BackgroundTasks,
+    dispatcher: TriggerDispatcher = Depends(get_trigger_dispatcher),
+    actor_dl: DataLayer = Depends(get_trigger_dl),
+) -> ActivityResult:
+    """State a product status and send it to the CASE_MANAGER.
+
+    Implements:
+        CM-37-007, CM-37-003, TRIG-01-001, TRIG-01-002, HTTP-03-005, TRIG-02-004,
+        TRIG-03-001, TRIG-03-002, TRIG-04-001, TRIG-12-001
+    """
+    return run_trigger(
+        AddProductStatusTriggerRequest.model_validate(
+            {**stated.model_dump(), "actor_id": actor_id}
         ),
         dispatcher=dispatcher,
         dl=actor_dl,

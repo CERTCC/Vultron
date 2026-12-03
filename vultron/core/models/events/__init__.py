@@ -43,6 +43,7 @@ from vultron.core.models.events.base import (
 )
 from vultron.core.models.events.case import (
     AddCaseReferenceToCaseReceivedEvent,
+    AddProductStatusToParticipantReceivedEvent,
     AddProductToParticipantReceivedEvent,
     AddReportToCaseReceivedEvent,
     AddVulnerabilityItemToCaseReceivedEvent,
@@ -162,6 +163,7 @@ AnyReceivedEvent = (
     | OfferVulnerabilityItemUpdateReceivedEvent
     | AcceptVulnerabilityItemUpdateOfferReceivedEvent
     | RejectVulnerabilityItemUpdateOfferReceivedEvent
+    | AddProductStatusToParticipantReceivedEvent
     | AddProductToParticipantReceivedEvent
     | UpdateProductReceivedEvent
     | OfferProductToParticipantReceivedEvent
@@ -280,6 +282,7 @@ __all__ = [
     "OfferVulnerabilityItemUpdateReceivedEvent",
     "AcceptProductOfferReceivedEvent",
     "AcceptProductUpdateOfferReceivedEvent",
+    "AddProductStatusToParticipantReceivedEvent",
     "AddProductToParticipantReceivedEvent",
     "OfferProductToParticipantReceivedEvent",
     "OfferProductUpdateReceivedEvent",

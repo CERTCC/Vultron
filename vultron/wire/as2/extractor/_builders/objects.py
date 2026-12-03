@@ -15,6 +15,7 @@ from vultron.core.models.case_status import CaseStatus
 from vultron.core.models.embargo_event import EmbargoEvent
 from vultron.core.models.ledger_position import LedgerPosition
 from vultron.core.models.note import VultronNote
+from vultron.core.models.product_status import ProductStatus
 from vultron.core.models.report import VulnerabilityReport
 from vultron.core.models.vulnerability_item import VulnerabilityItem
 from vultron.primitives import normalise_actor_id
@@ -314,6 +315,18 @@ def _build_note_object(obj: object) -> dict[str, Any]:
                 updated=_get_timestamp(obj, "updated"),
             )
         }
+    return {}
+
+
+def _build_product_status_object(obj: object) -> dict[str, Any]:
+    """The received product status, whole (CM-37-003).
+
+    The wire class *is* the core class (ARCH-25-003), and the parse edge has
+    validated it whole, so core receives the status as it arrived.  A bare
+    reference carries no status, so it contributes nothing.
+    """
+    if isinstance(obj, ProductStatus):
+        return {"object_": obj}
     return {}
 
 

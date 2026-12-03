@@ -92,6 +92,7 @@ from .embargo import (
     TerminateEmbargoRequest,
     WithdrawEmbargoRequest,
 )
+from .product_status import AddProductStatusRequest
 from .report import (
     AckReportRequest,
     InvalidateReportRequest,
@@ -110,6 +111,7 @@ __all__ = [
     "OfferVulnerabilityItemUpdateRequest",
     "OfferProductToParticipantRequest",
     "OfferProductUpdateRequest",
+    "AddProductStatusRequest",
     "RejectCaseContentOfferRequest",
     "AcceptActorRecommendationRequest",
     "AcceptCaseInviteRequest",

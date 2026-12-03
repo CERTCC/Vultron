@@ -155,6 +155,8 @@ SEEDING_TABLE: dict[str, str] = {
     "UpdateVulnerabilityItemReceivedEvent": "case_id object_id sender_id<-actor_id",
     "UpdateProductReceivedEvent": "case_id object_id sender_id<-actor_id",
     "AddProductToParticipantReceivedEvent": "case_id object_id participant_id sender_id<-actor_id",
+    "AddProductStatusToParticipantReceivedEvent": "case_id object_id participant_id sender_id<-actor_id",
+    "AddProductStatusTriggerRequest": "case_id participant_id",
     "ValidateReportReceivedEvent": "object_id offer_id report_id sender_id<-actor_id",
     "ValidateReportTriggerRequest": "offer_id",
     "WithdrawCaseOwnershipTransferTriggerRequest": "offer_id",

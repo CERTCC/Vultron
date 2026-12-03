@@ -58,6 +58,7 @@ from .product_offer import (
     SvcOfferProductToParticipantUseCase,
     SvcOfferProductUpdateUseCase,
 )
+from .product_status import SvcAddProductStatusUseCase
 from .set_stub_summary import SvcSetStubSummaryUseCase
 
 __all__ = [
@@ -67,6 +68,7 @@ __all__ = [
     "SvcOfferVulnerabilityItemUpdateUseCase",
     "SvcOfferProductToParticipantUseCase",
     "SvcOfferProductUpdateUseCase",
+    "SvcAddProductStatusUseCase",
     "SvcRejectCaseContentOfferUseCase",
     "AddObjectToCaseTriggerRequest",
     "AddOnBehalfStatusTriggerRequest",

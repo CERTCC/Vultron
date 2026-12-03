@@ -23,7 +23,10 @@ CASE_MANAGER's to make (CM-34-011); the replica stores its result.
 
 A product is recorded as an ``Add`` with its vendor's participant record as
 the target, and its update as an ``Update`` carrying the revised product;
-the replica lists or replaces it on that record (CM-36-001, CM-36-007).
+the replica lists or replaces it on that record (CM-36-001, CM-36-007).  An
+admitted product status is the author's own ``Add`` with that record as the
+target, committed as received; the replica appends it to that record
+(CM-37-002).
 """
 
 from typing import ClassVar, Literal, cast
@@ -40,10 +43,15 @@ from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_reference import CaseReference
 from vultron.core.models.events.base import MessageSemantics
 from vultron.core.models.product import Product
+from vultron.core.models.product_status import ProductStatus
 from vultron.core.models.vulnerability_item import VulnerabilityItem
 from vultron.core.services.case_content import (
     attach_case_content,
     replace_listed_item,
+)
+from vultron.core.services.case_product_statuses import (
+    attach_product_status,
+    holds_product_status,
 )
 from vultron.core.services.case_products import (
     attach_product,
@@ -90,6 +98,17 @@ class IsAddProductEventNode(_SingleSemanticTypeNode):
     matched_semantic_type = MessageSemantics.ADD_PRODUCT_TO_PARTICIPANT.value
 
 
+class IsAddProductStatusEventNode(_SingleSemanticTypeNode):
+    """Precondition: SUCCESS when this entry adds a product status to a record.
+
+    Per BTND-08-001, SYNC-12-001, CM-37-002.
+    """
+
+    matched_semantic_type = (
+        MessageSemantics.ADD_PRODUCT_STATUS_TO_PARTICIPANT.value
+    )
+
+
 class IsUpdateProductEventNode(_SingleSemanticTypeNode):
     """Precondition: SUCCESS when this entry updates a product.
 
@@ -99,7 +118,9 @@ class IsUpdateProductEventNode(_SingleSemanticTypeNode):
     matched_semantic_type = MessageSemantics.UPDATE_PRODUCT.value
 
 
-type _CarriedRecord = VulnerabilityItem | CaseReference | Product
+type _CarriedRecord = (
+    VulnerabilityItem | CaseReference | Product | ProductStatus
+)
 
 
 def _carried_record[R: _CarriedRecord](
@@ -130,7 +151,12 @@ class _ApplyCaseContentFromLedgerNode(_LedgerEffectNode):
 
     RECORD: ClassVar[type[_CarriedRecord]]
     FIELD: ClassVar[
-        Literal["vulnerability_items", "case_references", "products"]
+        Literal[
+            "vulnerability_items",
+            "case_references",
+            "products",
+            "product_statuses",
+        ]
     ]
 
     def update(self) -> Status:
@@ -165,8 +191,11 @@ class _ApplyCaseContentFromLedgerNode(_LedgerEffectNode):
     ) -> None:
         """Store *record* and list it on *case*, unless it is listed."""
         assert self.datalayer is not None
-        assert not isinstance(record, Product)  # the product nodes override
-        if not attach_case_content(self.datalayer, case, self.FIELD, record):
+        # The product and product status nodes override.
+        assert not isinstance(record, Product | ProductStatus)
+        field = self.FIELD
+        assert field != "product_statuses"
+        if not attach_case_content(self.datalayer, case, field, record):
             self.logger.debug(
                 "%s: '%s' already in case '%s' %s — idempotent no-op",
                 self.name,
@@ -340,7 +369,67 @@ class ApplyProductUpdateFromLedgerNode(_ApplyCaseContentFromLedgerNode):
         )
 
 
+class ApplyProductStatusFromLedgerNode(_ApplyCaseContentFromLedgerNode):
+    """Append an ``add_product_status_to_participant`` entry's status (CM-37-002).
+
+    The status joins the participant record the ``Add`` targets, after the
+    statuses it holds, as the CASE_MANAGER appended it; no other author's
+    status changes.  A record that already holds it is left alone, so a
+    replay changes nothing.  A replica whose case does not hold the target
+    record, or whose copy of it holds no such product, learns of them from
+    their own entries, so it skips with nothing written.
+    """
+
+    RECORD = ProductStatus
+    FIELD = "product_statuses"
+
+    def _apply(
+        self,
+        case: VulnerabilityCase,
+        record: _CarriedRecord,
+        snapshot: dict,
+    ) -> None:
+        """Append *record* to the participant record the entry targets."""
+        assert self.datalayer is not None
+        participant_id = _as_id(snapshot.get("target"))
+        if participant_id and holds_product_status(
+            self.datalayer, case, participant_id, record.id_
+        ):
+            self.logger.debug(
+                "%s: product status '%s' already on participant record '%s'"
+                " of case '%s' — idempotent no-op",
+                self.name,
+                record.id_,
+                participant_id,
+                case.id_,
+            )
+            return
+        if not participant_id or not attach_product_status(
+            self.datalayer, case, participant_id, cast(ProductStatus, record)
+        ):
+            self.logger.warning(
+                "%s: product status '%s' not appended to '%s' in case '%s' —"
+                " this replica holds no VENDOR record of that id holding its"
+                " product (non-fatal)",
+                self.name,
+                record.id_,
+                participant_id,
+                case.id_,
+            )
+            return
+        self.logger.info(
+            "%s: appended product status '%s' to participant record '%s' of"
+            " case '%s' from the ledger (CM-37-002)",
+            self.name,
+            record.id_,
+            participant_id,
+            case.id_,
+        )
+
+
 __all__ = [
+    "ApplyProductStatusFromLedgerNode",
+    "IsAddProductStatusEventNode",
     "ApplyProductFromLedgerNode",
     "ApplyProductUpdateFromLedgerNode",
     "IsAddProductEventNode",

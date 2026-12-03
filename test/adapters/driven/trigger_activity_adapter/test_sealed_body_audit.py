@@ -68,6 +68,7 @@ from vultron.core.models.fault_classes import (
 )
 from vultron.core.models.participant_status import ParticipantStatus
 from vultron.core.models.product import Product
+from vultron.core.models.product_status import ProductStatus
 from vultron.core.models.type_terms import names_type
 from vultron.core.models.vulnerability_item import (
     VulnerabilityItem,
@@ -827,6 +828,23 @@ RECIPES: dict[str, Recipe] = {
         _PEER
     ).offer_product_to_participant(
         product=make(Product, name="Offered product"),
+        participant_id=str(w.participant.id_),
+        case_id=w.case_id,
+        actor=_PEER,
+        to=[_ACTOR],
+        at=authored_at(),
+    ),
+    "add_product_status_to_participant": lambda w: w.adapter_as(
+        _PEER
+    ).add_product_status_to_participant(
+        status=make(
+            ProductStatus,
+            attributed_to=_PEER,
+            context=w.case_id,
+            product=f"{w.participant.id_}/products/1",
+            vulnerability_item=f"{w.case_id}/items/1",
+            product_status=["known_affected"],
+        ),
         participant_id=str(w.participant.id_),
         case_id=w.case_id,
         actor=_PEER,

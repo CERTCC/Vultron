@@ -931,6 +931,10 @@ KNOWN_PER_ACT_PARAMETERS: Mapping[str, int] = MappingProxyType(
         # factory's nodes read their keys, but the receive stages still need
         # the case and the sender at build time until #6582 lands; #6586
         # then removes both.
+        # As the content-offer factory: the nodes read their keys; the receive
+        # stages still need the case and the sender at build time (#6582).
+        "vultron/core/behaviors/case/add_product_status_tree.py::create_add_product_status_received_tree::case_id": 6586,
+        "vultron/core/behaviors/case/add_product_status_tree.py::create_add_product_status_received_tree::sender_id": 6586,
         "vultron/core/behaviors/case/content_offer_tree.py::create_case_content_offer_received_tree::case_id": 6586,
         "vultron/core/behaviors/case/content_offer_tree.py::create_case_content_offer_received_tree::sender_id": 6586,
         "vultron/core/behaviors/case/create_case_received_tree.py::create_create_case_received_tree::case_id": 6586,

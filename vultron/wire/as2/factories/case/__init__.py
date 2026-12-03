@@ -26,6 +26,7 @@ Spec: ``specs/activity-factories.yaml`` AF-01-001 through AF-04-003.
 from vultron.wire.as2.factories.case.content import (
     add_case_reference_to_case_activity,
     add_note_to_case_activity,
+    add_product_status_to_participant_activity,
     add_product_to_participant_activity,
     add_report_to_case_activity,
     add_status_to_case_activity,
@@ -108,6 +109,7 @@ __all__ = [
     "undo_case_ownership_transfer_activity",
     "update_case_activity",
     "update_vulnerability_item_activity",
+    "add_product_status_to_participant_activity",
     "add_product_to_participant_activity",
     "update_product_activity",
     "accept_case_content_offer_activity",

@@ -223,6 +223,14 @@ DECLARED_PATHS: dict[Site, frozenset[ReceivedPath]] = {
         "create_case_content_offer_received_tree",
         0,
     ): frozenset({CM}),
+    # Add(ProductStatus)[target=CaseParticipant]: the author addresses the
+    # CASE_MANAGER alone (CM-37-007), which admits it whole or refuses it
+    # whole; a replica takes the status from the ledger (PCR-03-001).
+    (
+        f"{_C}/add_product_status_tree.py",
+        "create_add_product_status_received_tree",
+        0,
+    ): frozenset({CM}),
     # Offer(Actor)[target=VulnerabilityCase]: the recommending participant
     # addresses it to the case's CASE_MANAGER alone (PCR-08-001), which
     # admits, commits and forwards an Offer(CaseParticipant) to the Case

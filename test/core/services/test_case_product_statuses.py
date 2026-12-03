@@ -1,0 +1,105 @@
+#!/usr/bin/env python
+
+#  Copyright (c) 2026 Carnegie Mellon University and Contributors.
+#  - see Contributors.md for a full list of Contributors
+#  - see ContributionInstructions.md for information on how you can Contribute to this project
+#  Vultron Multiparty Coordinated Vulnerability Disclosure Protocol Prototype is
+#  licensed under a MIT (SEI)-style license, please see LICENSE.md distributed
+#  with this Software or contact permission@sei.cmu.edu for full terms.
+#  Created, in part, with funding and support from the United States Government
+#  (see Acknowledgments file). This program may include and/or can make use of
+#  certain third party source code, object code, documentation and other files
+#  ("Third Party Software"). See LICENSE.md for more details.
+#  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
+#  U.S. Patent and Trademark Office by Carnegie Mellon University
+"""The CASE_MANAGER's checks of a product status, and its one write (CM-37)."""
+
+import pytest
+
+from test.support.content_offer import (
+    CASE_ID,
+    CASE_MANAGER_ID,
+    HELD_ITEM_ID,
+    OWNER_ID,
+    seed_held_item,
+)
+from test.support.objects import make
+from test.support.products import (
+    PRODUCT_ID,
+    VENDOR_ID,
+    VENDOR_RECORD,
+    hold_product,
+    product,
+    product_store,
+)
+from vultron.core.models.case_participant import CaseParticipant
+from vultron.core.models.product_status import ProductStatus
+from vultron.core.services.case_product_statuses import (
+    attach_product_status,
+    product_status_refusals,
+)
+
+
+def _store():
+    dl = product_store()
+    hold_product(dl, VENDOR_RECORD, product())
+    seed_held_item(dl)
+    return dl
+
+
+def _status(author: str = VENDOR_ID, **fields) -> ProductStatus:
+    content = {
+        "attributed_to": author,
+        "context": CASE_ID,
+        "product": PRODUCT_ID,
+        "vulnerability_item": HELD_ITEM_ID,
+        "product_status": ["known_affected"],
+    }
+    content.update(fields)
+    return make(ProductStatus, **content)
+
+
+def _refusals(dl, status: ProductStatus, sender: str) -> list[str]:
+    case = dl.read_case(CASE_ID)
+    assert case is not None
+    return product_status_refusals(dl, case, status, VENDOR_RECORD, sender)
+
+
+@pytest.mark.spec("CM-37-003", "CM-37-001")
+def test_a_status_naming_another_case_is_refused():
+    dl = _store()
+
+    refusals = _refusals(
+        dl, _status(context="https://example.org/cases/other"), VENDOR_ID
+    )
+
+    assert len(refusals) == 1
+    assert "names case 'https://example.org/cases/other'" in refusals[0]
+
+
+@pytest.mark.spec("CM-37-003")
+@pytest.mark.parametrize("sender", [CASE_MANAGER_ID, OWNER_ID])
+def test_the_case_manager_or_owner_may_state_an_inert_vendors_status(sender):
+    dl = _store()
+    record = dl.read(VENDOR_RECORD)
+    assert isinstance(record, CaseParticipant)
+    record.joined = False
+    dl.save(record)
+
+    assert _refusals(dl, _status(sender), sender) == []
+
+
+@pytest.mark.spec("CM-37-002")
+def test_the_write_appends_once_and_keeps_the_others():
+    dl = _store()
+    case = dl.read_case(CASE_ID)
+    assert case is not None
+    first, second = _status(), _status(OWNER_ID)
+
+    assert attach_product_status(dl, case, VENDOR_RECORD, first)
+    assert attach_product_status(dl, case, VENDOR_RECORD, second)
+    assert not attach_product_status(dl, case, VENDOR_RECORD, first)
+
+    record = dl.read(VENDOR_RECORD)
+    assert isinstance(record, CaseParticipant)
+    assert [s.id_ for s in record.product_statuses] == [first.id_, second.id_]
