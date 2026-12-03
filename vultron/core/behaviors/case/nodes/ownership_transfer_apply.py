@@ -139,7 +139,7 @@ class _TransferCaseOwnershipNode(DataLayerActionWithPorts, StateWriteCapable):
         """
         raise NotImplementedError
 
-    def _read_case(self) -> Any | None:
+    def _read_case(self) -> VulnerabilityCase | None:
         # Regime 1 (ADR-0087): canonical FAILURE feedback+log via the helper;
         # this method maps the failure to its None → caller-FAILURE contract.
         case, failure = self._require_case(self.case_id)

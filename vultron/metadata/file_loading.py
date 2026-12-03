@@ -403,7 +403,7 @@ class _MappingYAMLHandler(YAMLHandler):
 
     # ``Any``, not ``dict[str, Any] | None``: the base declares ``dict``, yet
     # returns ``None`` for an empty block, so the honest type breaks override.
-    def load(self, fm: str, **kwargs: object) -> Any:
+    def load(self, fm: str, **kwargs: object) -> Any:  # noqa: ANN401
         data = super().load(fm, **kwargs)
         if data is not None and not isinstance(data, dict):
             raise _NotAMapping(type(data).__name__)

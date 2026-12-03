@@ -203,11 +203,11 @@ class CVDmodelScoringMixin:
 
         return f_d
 
-    def _compute_f_d_orig(self):
+    def _compute_f_d_orig(self) -> pd.Series:
         f_d = self.H_df[self.d_cols].mean()
         return f_d
 
-    def _assess_hist(self, h) -> dict:
+    def _assess_hist(self, h: str) -> dict:
         """
         Assess a history against the desiderata
         Args:
@@ -247,11 +247,11 @@ class CVDmodelScoringMixin:
                 score += 1 - self.f_d[k]
         return score
 
-    def d_to_col(self, d) -> str:
+    def d_to_col(self, d: tuple[str, str]) -> str:
         # d is a tuple (a,b)
         return "<".join(d)
 
-    def _init_sdf(self):
+    def _init_sdf(self) -> pd.DataFrame:
         data = []
         patcols = set()
         for s in self.states:

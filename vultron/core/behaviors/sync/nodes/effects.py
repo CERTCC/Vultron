@@ -34,10 +34,8 @@ specs/sync-ledger-replication.yaml SYNC-02-001.
 
 from __future__ import annotations
 
-from typing import Any
 
-
-def _extract_id_from_field(value: Any) -> str | None:
+def _extract_id_from_field(value: object) -> str | None:
     """Return the string ID from an AS2 object field.
 
     Handles None, bare string, inline dict (``{"id": ...}`` or ``{"id_": ...}``

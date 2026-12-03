@@ -293,7 +293,7 @@ class ParticipantStatus(CoreObject):
 
     @model_validator(mode="before")
     @classmethod
-    def _enforce_role_dimension_invariant(cls, data: Any) -> Any:
+    def _enforce_role_dimension_invariant(cls, data: object) -> object:
         """Auto-initialise vf/d dimensions based on cvd_role (ADR-0075).
 
         Uses ``mode="before"`` (ADR-0064) to avoid recursive validation under

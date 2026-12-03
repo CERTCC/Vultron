@@ -368,7 +368,7 @@ PERFORMANCE_MARKERS = [
 ]
 
 
-def parse_args():
+def parse_args() -> argparse.Namespace:
     """Parse command-line arguments."""
     parser = argparse.ArgumentParser(
         description="Scan the current directory (project root) and output discovery information "
@@ -783,7 +783,9 @@ def collect_code_metrics() -> dict:
     return metrics
 
 
-def print_section(title: str, content: list[str], output_file=None) -> None:
+def print_section(
+    title: str, content: list[str], output_file: TextIO | None = None
+) -> None:
     """Print a section with title and content."""
     lines = [f"\n=== {title} ==="]
 
@@ -813,13 +815,16 @@ def _open_output(path: str | None) -> Iterator[TextIO | None]:
 
 
 def _print_or_fallback(
-    title: str, content: list[str], fallback: str, output_file=None
+    title: str,
+    content: list[str],
+    fallback: str,
+    output_file: TextIO | None = None,
 ) -> None:
     """Print a section, substituting a single fallback line when content is empty."""
     print_section(title, content if content else [fallback], output_file)
 
 
-def _manifest_section(output_file=None) -> None:
+def _manifest_section(output_file: TextIO | None = None) -> None:
     """Print the stack-detection section built from manifest file previews."""
     manifests = find_manifest_files()
     if not manifests:
@@ -843,7 +848,7 @@ def _manifest_section(output_file=None) -> None:
     )
 
 
-def _entry_points_section(output_file=None) -> None:
+def _entry_points_section(output_file: TextIO | None = None) -> None:
     """Print the entry-points section."""
     _print_or_fallback(
         "ENTRY POINTS",
@@ -853,7 +858,7 @@ def _entry_points_section(output_file=None) -> None:
     )
 
 
-def _lint_config_section(output_file=None) -> None:
+def _lint_config_section(output_file: TextIO | None = None) -> None:
     """Print the linting and formatting config section."""
     _print_or_fallback(
         "LINTING AND FORMATTING CONFIG",
@@ -863,7 +868,7 @@ def _lint_config_section(output_file=None) -> None:
     )
 
 
-def _env_templates_section(output_file=None) -> None:
+def _env_templates_section(output_file: TextIO | None = None) -> None:
     """Print the environment variable templates section with file previews."""
     env_content = []
     for filename, filepath in find_env_templates():
@@ -877,7 +882,7 @@ def _env_templates_section(output_file=None) -> None:
     )
 
 
-def _git_sections(output_file=None) -> None:
+def _git_sections(output_file: TextIO | None = None) -> None:
     """Print the recent-commits and high-churn sections."""
     if not is_git_repo():
         print_section(
@@ -905,7 +910,7 @@ def _git_sections(output_file=None) -> None:
     )
 
 
-def _code_metrics_section(output_file=None) -> None:
+def _code_metrics_section(output_file: TextIO | None = None) -> None:
     """Print the code metrics section."""
     metrics = collect_code_metrics()
     metrics_output = [
@@ -928,7 +933,7 @@ def _code_metrics_section(output_file=None) -> None:
     print_section("CODE METRICS", metrics_output, output_file)
 
 
-def _write_all_sections(output_file=None) -> None:
+def _write_all_sections(output_file: TextIO | None = None) -> None:
     """Print every scan section in order, followed by the completion marker."""
     print_section(
         f"DIRECTORY TREE (max depth {TREE_MAX_DEPTH}, source files only)",

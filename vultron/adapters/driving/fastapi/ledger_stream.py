@@ -266,7 +266,7 @@ def install_shutdown_signal_hook(
 def _chained_handler(
     shutdown: threading.Event, original: _SignalHandler
 ) -> _SignalHandler:
-    def _handler(signum: int, frame: FrameType | None) -> Any:
+    def _handler(signum: int, frame: FrameType | None) -> object:
         shutdown.set()
         return original(signum, frame)
 

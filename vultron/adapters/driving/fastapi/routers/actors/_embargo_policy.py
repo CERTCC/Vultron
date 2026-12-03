@@ -36,7 +36,6 @@ The routes are included by :mod:`._routes` *ahead of* its ``GET
 
 import logging
 from datetime import datetime, timedelta
-from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, ConfigDict, field_validator
@@ -65,7 +64,7 @@ logger = logging.getLogger("uvicorn.error")
 router = APIRouter()
 
 
-def _duration(value: Any) -> timedelta | None:
+def _duration(value: object) -> timedelta | None:
     """Parse an ISO 8601 duration for a request field, refusing calendar units.
 
     ``parse_duration`` raises ``TypeError`` for a value that is neither a
@@ -102,7 +101,7 @@ class EmbargoPolicyPublishRequest(BaseModel):
         mode="before",
     )
     @classmethod
-    def _parse_iso8601_duration(cls, value: Any) -> timedelta | None:
+    def _parse_iso8601_duration(cls, value: object) -> timedelta | None:
         return _duration(value)
 
 

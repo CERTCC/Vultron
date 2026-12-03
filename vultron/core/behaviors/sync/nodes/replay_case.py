@@ -40,7 +40,7 @@ __all__ = [
 ]
 
 
-def replay_case_id(activity: Any, node_name: str) -> str:
+def replay_case_id(activity: object, node_name: str) -> str:
     """Return the case whose ledger a peer's activity asks to have replayed.
 
     The activity's ``replay_case_id``: for a ``Reject(CaseLedgerEntry)`` the
@@ -54,7 +54,9 @@ def replay_case_id(activity: Any, node_name: str) -> str:
     return require_rejected_entry(activity, node_name).context
 
 
-def require_rejected_entry(activity: Any, node_name: str) -> CaseLedgerEntry:
+def require_rejected_entry(
+    activity: object, node_name: str
+) -> CaseLedgerEntry:
     """Return the ``CaseLedgerEntry`` a ``Reject(CaseLedgerEntry)`` carries.
 
     Shared by the replay nodes here and ``AnnounceCaseOnGenesisRejectNode``
@@ -146,5 +148,5 @@ class CaseNamedReplayNode(DataLayerActionWithPorts):
             self, CASE_ID, str, port=_NAMED_CASE_PORT
         )
 
-    def replay_case(self, activity: Any) -> str:
+    def replay_case(self, activity: object) -> str:
         return self.case_id or replay_case_id(activity, self.name)

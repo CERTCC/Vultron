@@ -229,7 +229,7 @@ class CoreObject(CoreRecord):
     @model_validator(mode="wrap")
     @classmethod
     def _check_computed_field_inputs(
-        cls, data: Any, handler: ModelWrapValidatorHandler[CoreObject]
+        cls, data: object, handler: ModelWrapValidatorHandler[CoreObject]
     ) -> CoreObject:
         """Strip or refuse supplied computed-field values (ARCH-23-005).
 
@@ -263,7 +263,7 @@ class CoreObject(CoreRecord):
 
     @model_validator(mode="before")
     @classmethod
-    def _drop_alias_shadowed_field_names(cls, data: Any) -> Any:
+    def _drop_alias_shadowed_field_names(cls, data: object) -> object:
         """Drop a field-name key when its validation alias is also present.
 
         An earlier ``mode="before"`` validator may derive a field and write it
@@ -304,8 +304,8 @@ class CoreObject(CoreRecord):
     @model_validator(mode="before")
     @classmethod
     def _carry_absent_times_on_inbound(
-        cls, data: Any, info: ValidationInfo
-    ) -> Any:
+        cls, data: object, info: ValidationInfo
+    ) -> object:
         """Read an absent or blank timestamp as ``None`` when inbound.
 
         The core-class twin of ``as_Base.carry_absent_times_on_inbound``, and
@@ -438,7 +438,7 @@ class CoreObject(CoreRecord):
         self,
         handler: SerializerFunctionWrapHandler,
         info: SerializationInfo,
-    ) -> Any:
+    ) -> object:
         """Add the JSON-LD ``@context`` on the AS2 path, and only there.
 
         ARCH-25-001 (ADR-0099) gives one class two serializations, chosen by where the
@@ -496,7 +496,7 @@ class CoreObject(CoreRecord):
             self.context_,
         )
 
-    def _drop_unpublished(self, data: Any) -> Any:
+    def _drop_unpublished(self, data: object) -> object:
         """Remove the computed fields this object cannot publish exactly."""
         if not isinstance(data, dict):
             return data
@@ -569,7 +569,7 @@ class CoreObject(CoreRecord):
 
     @model_validator(mode="before")
     @classmethod
-    def _set_type_from_class_name(cls, data: Any) -> Any:
+    def _set_type_from_class_name(cls, data: object) -> object:
         # The bare root is the extractor's minimal reference wrapper: its type is
         # whatever the referenced object's was, and "CoreObject" is never one.
         if cls is CoreObject:
@@ -578,7 +578,7 @@ class CoreObject(CoreRecord):
 
     @model_validator(mode="before")
     @classmethod
-    def _read_type_list_as_own_type(cls, data: Any) -> Any:
+    def _read_type_list_as_own_type(cls, data: object) -> object:
         """Read the ``type`` list this class writes back as its own type.
 
         ``type_`` holds one string, and an extension type's AS2 dump writes
@@ -604,7 +604,7 @@ class CoreObject(CoreRecord):
         return read_type_list_as_own(data, own) or data
 
 
-def type_from_class_name(cls: type[BaseModel], data: Any) -> Any:
+def type_from_class_name(cls: type[BaseModel], data: object) -> object:
     """*data* with ``type`` set to *cls*'s name when it gives none.
 
     Only a class that leaves ``type_`` without a default is named this way;

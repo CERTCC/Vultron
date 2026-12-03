@@ -37,7 +37,7 @@ ZERODAYS = compile_patterns(_ZERODAYS)
 
 
 @ensure_valid_state
-def zeroday_type(state) -> list[Any]:
+def zeroday_type(state: str) -> list[Any]:
     """Determine the type(s) of Zero Day from the state
 
     Args:

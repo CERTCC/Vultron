@@ -40,7 +40,7 @@ from __future__ import annotations
 
 import urllib.parse
 from datetime import datetime
-from typing import Annotated, Any, ClassVar, Literal
+from typing import Annotated, ClassVar, Literal
 
 from pydantic import (
     ConfigDict,
@@ -97,7 +97,7 @@ class _PerSenderCaseKey:
 
     @model_validator(mode="before")
     @classmethod
-    def _set_id(cls, data: Any) -> Any:
+    def _set_id(cls, data: object) -> object:
         """Compute ``id_`` deterministically from the case and sender."""
         if isinstance(data, dict):
             case_id = data.get("case_id")

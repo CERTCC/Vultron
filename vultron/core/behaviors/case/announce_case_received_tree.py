@@ -31,7 +31,6 @@ seeding the case is itself the write.
 """
 
 import logging
-from typing import Any
 
 import py_trees
 
@@ -71,7 +70,8 @@ _NAME = "AnnounceVulnerabilityCaseReceivedBT"
 
 
 def create_announce_vulnerability_case_received_tree(
-    case_obj: VulnerabilityCase | Any,
+    # Whatever the Announce carried; announced_case_id refuses a non-case.
+    case_obj: VulnerabilityCase | object,
     request: AnnounceVulnerabilityCaseReceivedEvent,
     *,
     sender_rule: SenderRule,
@@ -131,6 +131,8 @@ def create_announce_vulnerability_case_received_tree(
         case_id = announced_case_id(request, case_obj)
     except VultronValidationError as exc:
         return create_incomplete_activity_received_tree(_NAME, str(exc))
+    # announced_case_id refuses anything but a VulnerabilityCase.
+    assert isinstance(case_obj, VulnerabilityCase)
     root = create_receive_activity_tree(
         name=_NAME,
         case_id=None,

@@ -239,7 +239,7 @@ class as_Activity(as_Object):
         self,
         handler: SerializerFunctionWrapHandler,
         info: SerializationInfo,
-    ) -> Any:
+    ) -> object:
         """The received body on the AS2 path of an inlined-as-received copy.
 
         Any other dump places ``@context`` as ``as_Base`` does (VM-10-001); this
@@ -249,7 +249,7 @@ class as_Activity(as_Object):
             return self.received_evidence
         return self._as2_document(handler, info)
 
-    def description(self):
+    def description(self) -> str:
         raise NotImplementedError
 
 

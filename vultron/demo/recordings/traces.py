@@ -69,7 +69,6 @@ import shutil
 from collections.abc import Container, Iterable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
 
 from vultron.demo.utils.check_tree import (
     CheckNode,
@@ -321,7 +320,7 @@ DATA_KEYED_MAPPINGS: frozenset[str] = frozenset(
 )
 
 
-def _project_data_keyed(value: Any, ids: _IdLabels) -> Any:
+def _project_data_keyed(value: object, ids: _IdLabels) -> object:
     """Project a :data:`DATA_KEYED_MAPPINGS` value: every key, each value."""
     if not isinstance(value, Mapping):
         return _project(value, ids)
@@ -331,7 +330,7 @@ def _project_data_keyed(value: Any, ids: _IdLabels) -> Any:
     }
 
 
-def _project(value: Any, ids: _IdLabels) -> Any:
+def _project(value: object, ids: _IdLabels) -> object:
     """Return *value* projected onto :data:`VERDICT_FIELDS`, at every depth.
 
     A mapping keeps only its verdict fields, in name order: the order a

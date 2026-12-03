@@ -21,7 +21,8 @@ import logging
 import re
 from collections.abc import Iterable
 from copy import deepcopy
-from typing import Any, ClassVar
+from types import TracebackType
+from typing import Any, ClassVar, Self
 
 import networkx as nx
 
@@ -82,11 +83,16 @@ class BtNode:
 
         self.add_children()
 
-    def __enter__(self):
+    def __enter__(self) -> Self:
         self.setup()
         return self
 
-    def __exit__(self, exc_type, exc_val, exc_tb) -> None:
+    def __exit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc_val: BaseException | None,
+        exc_tb: TracebackType | None,
+    ) -> None:
         pass
 
     def setup(self) -> None:
@@ -255,7 +261,7 @@ class BtNode:
 
         return G
 
-    def to_mermaid(self, depth: int = 0, topdown=True) -> str:
+    def to_mermaid(self, depth: int = 0, topdown: bool = True) -> str:
         """Returns a string representation of the tree rooted at this node in mermaid format."""
 
         if self._is_leaf_node:

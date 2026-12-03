@@ -20,7 +20,7 @@ which nested objects to collapse to an id and which to keep as snapshots.
 """
 
 from functools import cache, lru_cache
-from typing import Any, get_args
+from typing import get_args
 
 from pydantic import BaseModel
 
@@ -43,7 +43,7 @@ from vultron.wire.as2.vocab.base.objects.activities.transitive import (
 from vultron.wire.as2.vocab.base.objects.base import as_Object
 
 
-def _is_generic_object_ref(annotation: Any) -> bool:
+def _is_generic_object_ref(annotation: object) -> bool:
     """True when *annotation* is a reference to the *generic* ``as_Object``.
 
     The generic AS2 object-reference alias ``as_ObjectRef`` expands to

@@ -33,7 +33,7 @@ so core can look it up given only the offer ID.
 """
 
 import urllib.parse
-from typing import Any, Literal
+from typing import Literal
 
 from pydantic import Field, model_validator
 
@@ -78,7 +78,7 @@ class VultronOfferRecord(CoreRecord):
 
     @model_validator(mode="before")
     @classmethod
-    def _set_id(cls, data: Any) -> Any:
+    def _set_id(cls, data: object) -> object:
         """Compute ``id_`` deterministically from ``offer_id``."""
         if isinstance(data, dict):
             offer_id = data.get("offer_id")

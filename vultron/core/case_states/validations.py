@@ -100,7 +100,7 @@ def ensure_valid_pattern(func: F) -> F:
     """
 
     @wraps(func)
-    def wrapper(*args: Any, **kwargs: Any):
+    def wrapper(*args: Any, **kwargs: Any) -> object:
         # get the pattern from the first arg
         pat = args[0]
         try:
@@ -184,7 +184,7 @@ def ensure_valid_state(func: F) -> F:
     """
 
     @wraps(func)
-    def wrapper(*args: Any, **kwargs: Any):
+    def wrapper(*args: Any, **kwargs: Any) -> object:
         # get the state from the first arg
         state = args[0]
         try:
@@ -216,7 +216,7 @@ def ensure_valid_state_method_wrapper(func: F) -> F:
     """
 
     @wraps(func)
-    def wrapper(self, *args: Any, **kwargs: Any):
+    def wrapper(self: object, *args: Any, **kwargs: Any) -> object:
         # todo: this part would be cool to use, but it slows things down (doubled the time to run tests)
         # # get method default arguments and add them to the dict we are going to check
         # sig = inspect.signature(func)
@@ -390,7 +390,7 @@ def ensure_valid_history(func: F) -> F:
     """
 
     @wraps(func)
-    def wrapper(*args: Any, **kwargs: Any):
+    def wrapper(*args: Any, **kwargs: Any) -> object:
         # get the history from the first arg
         history = args[0]
         try:

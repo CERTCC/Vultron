@@ -16,7 +16,7 @@
 
 from collections.abc import Sequence
 from datetime import datetime, timedelta
-from typing import Any, TypeAlias, cast
+from typing import TypeAlias, cast
 
 import isodate
 from pydantic import ConfigDict, Field, field_serializer, field_validator
@@ -107,7 +107,7 @@ class as_Object(as_Base):
 
     @field_validator("duration", mode="before")
     @classmethod
-    def validate_duration(cls, value: Any) -> timedelta | None:
+    def validate_duration(cls, value: object) -> timedelta | None:
         if value is None:
             return value
         if isinstance(value, timedelta):

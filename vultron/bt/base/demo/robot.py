@@ -25,8 +25,10 @@ we're mean like that.
 The implementation also shows how to use the included bt tree fuzzer to exercise the bt tree.
 """
 
+import argparse
 import logging
 import sys
+from types import SimpleNamespace
 
 import vultron.bt.base.fuzzer as btz
 from vultron.bt.base.blackboard import Blackboard
@@ -300,7 +302,7 @@ Robot = fallback_node(
 )
 
 
-def main(args) -> None:
+def main(args: argparse.Namespace | SimpleNamespace) -> None:
     logger = logging.getLogger()
     logger.setLevel(logging.DEBUG)
     hdlr = logging.StreamHandler()
@@ -342,9 +344,8 @@ def main(args) -> None:
 
 
 if __name__ == "__main__":
-    import argparse
 
-    def _parse_args():
+    def _parse_args() -> argparse.Namespace:
         parser = argparse.ArgumentParser(description="Robot Demo")
         parser.add_argument(
             "--print-tree",

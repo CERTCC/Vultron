@@ -91,7 +91,7 @@ def _save_inbox_keys(
 
 
 def _write_inbox_inputs(
-    payload: Any,
+    payload: object,
     ingress_adapter: IngressPayloadAdapter,
     dispatch_adapter: DispatchAdapter,
     queue_port: PendingCaseQueuePort | None,
@@ -225,7 +225,7 @@ def _restore_inbox_keys(
 
 
 def process_payload(
-    payload: dict[str, Any] | bytes | str | Any,
+    payload: object,
     ingress_adapter: IngressPayloadAdapter,
     dispatch_adapter: DispatchAdapter,
     queue_port: PendingCaseQueuePort | None = None,

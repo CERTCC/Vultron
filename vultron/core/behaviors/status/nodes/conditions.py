@@ -24,7 +24,7 @@ Note: VerifySenderIsParticipantNode has been consolidated into
 """
 
 import logging
-from typing import Any, cast
+from typing import cast
 
 from py_trees.common import Status
 
@@ -32,6 +32,7 @@ from vultron.core.behaviors.helpers import (
     DataLayerConditionWithPorts,
 )
 from vultron.core.models._helpers import _as_id
+from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_participant import CaseParticipant
 from vultron.core.models.participant_status import ParticipantStatus
 from vultron.core.ports.case_outbox import CaseOutboxPersistence
@@ -64,7 +65,7 @@ class AllParticipantsRMClosedConditionNode(DataLayerConditionWithPorts):
         super().__init__(name=name or self.__class__.__name__)
         self.case_id = case_id
 
-    def _all_participants_closed(self, case: Any) -> bool:
+    def _all_participants_closed(self, case: VulnerabilityCase) -> bool:
         assert self.datalayer is not None
         if not case.actor_participant_index:
             return False

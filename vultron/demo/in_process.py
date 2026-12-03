@@ -28,7 +28,6 @@ import logging
 import re
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
-from typing import Any
 from urllib.parse import urlparse
 
 import anyio
@@ -534,7 +533,7 @@ def create_isolated_actor_app(
     )
 
 
-def response_value(response: httpx.Response, method: str, url: str) -> Any:
+def response_value(response: httpx.Response, method: str, url: str) -> object:
     """Return what :meth:`DataLayerClient.call` returns for *response*.
 
     For a :class:`TestClient` standing in for a container.  An error status

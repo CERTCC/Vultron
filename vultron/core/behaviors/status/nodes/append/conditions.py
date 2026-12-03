@@ -28,7 +28,6 @@ re-exported here for convenience.
 """
 
 import logging
-from typing import Any
 
 from py_trees.common import Status
 from py_trees.ports import NoDataAvailable, PortInformation
@@ -39,6 +38,7 @@ from vultron.core.behaviors.status.nodes.rm_validation import (
     ValidateRMTransitionNode,
 )
 from vultron.core.models._helpers import _as_id
+from vultron.core.models.case_participant import CaseParticipant
 
 logger = logging.getLogger(__name__)
 
@@ -49,7 +49,9 @@ __all__ = [
 ]
 
 
-def _has_status_in_participant(participant: Any, status_id: str) -> bool:
+def _has_status_in_participant(
+    participant: CaseParticipant, status_id: str
+) -> bool:
     """Return True when *status_id* is already in the participant's status list."""
     existing_ids = [_as_id(s) for s in participant.participant_statuses]
     return status_id in existing_ids

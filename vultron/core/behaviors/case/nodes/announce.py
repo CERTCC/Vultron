@@ -31,8 +31,6 @@ The composite tree factory is in ``announce_case_received_tree.py`` at
 the process-area root per BTND-07-003.
 """
 
-from typing import Any
-
 from py_trees.common import Status
 
 from vultron.core.behaviors.helpers import DataLayerActionWithPorts
@@ -56,7 +54,7 @@ from vultron.errors import (
 
 
 def announced_case_id(
-    request: AnnounceVulnerabilityCaseReceivedEvent, case_obj: Any
+    request: AnnounceVulnerabilityCaseReceivedEvent, case_obj: object
 ) -> str:
     """The id of the case *request* announces as *case_obj*.
 

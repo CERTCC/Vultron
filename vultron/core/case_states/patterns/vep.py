@@ -34,7 +34,7 @@ VEP_ = compile_patterns(_VEP)
 
 
 @ensure_valid_state
-def vep(state) -> list[Any]:
+def vep(state: str) -> list[Any]:
     information = []
     for _re, info in VEP_.items():
         if _re.match(state):

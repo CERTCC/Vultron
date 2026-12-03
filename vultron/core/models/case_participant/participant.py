@@ -61,7 +61,7 @@ from vultron.primitives import NormalisedActorId, normalise_actor_id
 logger = logging.getLogger(__name__)
 
 
-def _canonical_actor(value: Any) -> Any:
+def _canonical_actor[T](value: T) -> T | str:
     """*value* in the spelling the participant's ``attributed_to`` will hold.
 
     The model before-validators that derive ``name`` and the first status run
@@ -95,6 +95,8 @@ def first_status(
     dimensions, such as a reporter's ``RM.ACCEPTED``.
     """
     published = blank_as_none(first_input(data, cls, "published"))
+    # Each caller seeds a status only when carries_published(cls, data).
+    assert published is not None
     return ParticipantStatus(
         context=first_input(data, cls, "context") or id_val,
         attributed_to=_canonical_actor(
@@ -244,7 +246,7 @@ class CaseParticipant(CoreObject, EmbargoConsentRowsMixin):
 
     @model_validator(mode="before")
     @classmethod
-    def _set_name_if_empty(cls, data: Any) -> Any:
+    def _set_name_if_empty(cls, data: object) -> object:
         """If ``name`` is unset, derive it from ``attributed_to``.
 
         Reads every input spelling (ARCH-25-002), so AS2 input derives the
@@ -261,7 +263,7 @@ class CaseParticipant(CoreObject, EmbargoConsentRowsMixin):
 
     @model_validator(mode="before")
     @classmethod
-    def _init_participant_status_if_empty(cls, data: Any) -> Any:
+    def _init_participant_status_if_empty(cls, data: object) -> object:
         """Seed ``participant_statuses`` with a default entry when absent.
 
         Reads every input spelling of each field it uses (ARCH-25-002,

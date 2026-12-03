@@ -97,7 +97,7 @@ def stub_invite_expired(invite: RecordedStubInvite, now: datetime) -> bool:
     return invite.end_time is not None and now >= invite.end_time
 
 
-def record_of(obj: Any) -> RecordedStubInvite | None:
+def record_of(obj: object) -> RecordedStubInvite | None:
     """Read *obj* as a stub Invite record, or ``None`` when it is not one.
 
     A stub Invite is told apart by its ``object``: the case's typed reference

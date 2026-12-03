@@ -18,6 +18,9 @@ Provides a simulated Vultron behavior tree simulator bot.
 import argparse
 import logging
 import sys
+from collections.abc import Iterable
+from enum import Enum
+from types import SimpleNamespace
 from typing import Any, cast
 
 import pandas as pd
@@ -35,7 +38,7 @@ pd.set_option("display.max_columns", 500)
 pd.set_option("display.width", 1000)
 
 
-def main(args=None) -> None:
+def main(args: argparse.Namespace | SimpleNamespace | None = None) -> None:
     """
     Instantiates a `CvdProtocolBt` object and runs it until either it closes or 1000 ticks have passed.
     This demo is basically simulating a CVD agent coordinating a CVD case with itself.
@@ -121,7 +124,7 @@ def _run_simulation() -> bool:
     return closed
 
 
-def _shorten_names(y) -> tuple[Any, ...]:
+def _shorten_names(y: Iterable[Enum]) -> tuple[Any, ...]:
     """Convert a sequence of enum members to a tuple of their ``.value`` strings."""
     return tuple([x.value for x in y])
 
@@ -147,7 +150,7 @@ def _print_sim_result() -> None:
     print(df)
 
 
-def _setup_logger(args) -> None:
+def _setup_logger(args: argparse.Namespace | SimpleNamespace) -> None:
     """Configure the root logger using the log level from parsed arguments.
 
     The module ``logger`` keeps its own name and level ``NOTSET``, so it takes
@@ -160,7 +163,7 @@ def _setup_logger(args) -> None:
     root.addHandler(hdlr)
 
 
-def _parse_args():
+def _parse_args() -> argparse.Namespace:
     """Parse command-line arguments for the standalone vultrabot script."""
     parser = argparse.ArgumentParser(
         description="Run a Vultron behavior tree demo"

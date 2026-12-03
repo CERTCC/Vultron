@@ -17,7 +17,6 @@
 
 import logging
 from datetime import datetime
-from typing import Any
 
 from vultron.adapters.received_archive import read_held_as_received
 from vultron.core.models.offer_record import VultronOfferRecord
@@ -30,6 +29,7 @@ from vultron.wire.as2.factories import (
     rm_submit_report_activity,
     rm_validate_report_activity,
 )
+from vultron.wire.as2.vocab.base.objects.activities.transitive import as_Offer
 from vultron.wire.as2.vocab.objects.embargo_event import as_EmbargoEvent
 from vultron.wire.as2.vocab.objects.vulnerability_report import (
     as_VulnerabilityReport,
@@ -121,7 +121,7 @@ class _ReportsMixin:
                 raise
             return _seal(self._dl, activity)
 
-    def _resolve_offer(self, offer_id: str) -> Any:
+    def _resolve_offer(self, offer_id: str) -> as_Offer:
         """Read the Offer as this actor holds it, received or sent.
 
         A received Offer is parsed from the body its intake recorded, never
@@ -134,9 +134,12 @@ class _ReportsMixin:
         Raises:
             VultronNotFoundError: when this actor holds no such Offer.
         """
-        return read_held_as_received(
+        offer = read_held_as_received(
             self._dl, offer_id, "Offer(VulnerabilityReport)"
         )
+        # The held record of an Offer is the Offer activity itself.
+        assert isinstance(offer, as_Offer)
+        return offer
 
     def validate_report(
         self,

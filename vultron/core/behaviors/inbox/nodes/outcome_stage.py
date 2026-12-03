@@ -137,7 +137,9 @@ class SettleReceivedOutcome(py_trees.decorators.Decorator):
                 key, access=py_trees.common.Access.READ
             )
 
-    def _read(self, key: str) -> Any | None:
+    # The blackboard holds each key's value untyped; the caller knows its key's
+    # type, so only ``Any`` lets it use the value as that type.
+    def _read(self, key: str) -> Any:  # noqa: ANN401
         """*key*'s value, or ``None`` when no node has written it."""
         try:
             return self._blackboard.get(key)

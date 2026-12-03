@@ -86,8 +86,6 @@ specs/case-ledger-processing.yaml CLP-10-005, CLP-10-007, CLP-10-017 and
 specs/sync-ledger-replication.yaml SYNC-15-005.
 """
 
-from typing import Any
-
 import py_trees
 
 from vultron.core.behaviors.case.nodes.carried_snapshot import (
@@ -126,11 +124,12 @@ from vultron.core.behaviors.sender_guard import (
 from vultron.core.behaviors.sync.nodes.replay_held import (
     ReplayHeldSuccessorNode,
 )
+from vultron.core.models.case import VulnerabilityCase
 from vultron.core.services.case_replica_seeding import report_ids_of
 
 
 def create_create_case_received_tree(
-    case_obj: Any,
+    case_obj: VulnerabilityCase,
     case_id: str,
     sender_id: str,
     *,

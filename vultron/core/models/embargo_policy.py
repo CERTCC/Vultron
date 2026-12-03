@@ -16,7 +16,7 @@
 """Domain representation of an EmbargoPolicy."""
 
 from datetime import datetime, timedelta
-from typing import Any, Literal, cast
+from typing import Literal, cast
 
 import isodate
 from pydantic import Field, field_serializer, field_validator
@@ -29,7 +29,7 @@ from vultron.core.models.base import (
 )
 
 
-def parse_duration(value: Any) -> timedelta | None:
+def parse_duration(value: object) -> timedelta | None:
     """Parse an ISO 8601 duration string or timedelta; reject calendar units.
 
     Per specs/duration.yaml DUR-04-001, DUR-04-002, DUR-05-001.
@@ -169,7 +169,7 @@ class EmbargoPolicy(CoreObject):
         mode="before",
     )
     @classmethod
-    def _parse_iso8601_duration(cls, value: Any) -> timedelta | None:
+    def _parse_iso8601_duration(cls, value: object) -> timedelta | None:
         """Accept ISO 8601 duration strings or timedelta; reject calendar units.
 
         Per specs/duration.yaml DUR-04-001, DUR-04-002, DUR-05-001.

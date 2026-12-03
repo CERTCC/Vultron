@@ -16,11 +16,16 @@ Provides Vultron messaging behaviors.
 #  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 import logging
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from vultron.bt.messaging.message import Message
+    from vultron.bt.states import ActorState
 
 logger = logging.getLogger(__name__)
 
 
-def incoming_message(state, msg) -> None:
+def incoming_message(state: ActorState, msg: Message) -> None:
     logger.debug("")
     logger.debug("INCOMING MESSAGE: %s", msg)
     state.incoming_messages.append(msg)

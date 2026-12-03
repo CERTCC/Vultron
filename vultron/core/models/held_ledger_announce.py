@@ -36,7 +36,7 @@ holds no entry and no body, only what the drain and the size bound read
 from __future__ import annotations
 
 import urllib.parse
-from typing import Any, Literal
+from typing import Literal
 
 from pydantic import Field, model_validator
 
@@ -90,7 +90,7 @@ class HeldLedgerAnnounce(CoreRecord):
 
     @model_validator(mode="before")
     @classmethod
-    def _set_id(cls, data: Any) -> Any:
+    def _set_id(cls, data: object) -> object:
         """Compute ``id_`` deterministically from the case and predecessor."""
         if isinstance(data, dict):
             case_id = data.get("case_id")

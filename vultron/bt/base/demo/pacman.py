@@ -19,6 +19,7 @@ import argparse
 import logging
 import random
 import sys
+from types import SimpleNamespace
 
 import vultron.bt.base.composites as bt
 import vultron.bt.base.fuzzer as btz
@@ -224,7 +225,7 @@ def do_tick(bot: BehaviorTree, ticks: int) -> NodeStatus | None:
     return bot.status
 
 
-def main(args) -> None:
+def main(args: argparse.Namespace | SimpleNamespace) -> None:
     logger = logging.getLogger()
     logger.setLevel(logging.DEBUG)
     handler = logging.StreamHandler()
@@ -258,7 +259,7 @@ def main(args) -> None:
     logger.info("Ghosts Remaining: %s %s", nghosts, ghosts)
 
 
-def _parse_args():
+def _parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Pacman Bot Demo")
     parser.add_argument(
         "--print-tree",

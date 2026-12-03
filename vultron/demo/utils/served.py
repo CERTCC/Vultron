@@ -19,14 +19,12 @@ the client's clock (ADR-0103, ADR-0176).  So every served object is validated
 under the inbound context, as the server's own parser reads a delivery.
 """
 
-from typing import Any
-
 from pydantic import BaseModel
 
 from vultron.core.models._helpers import INBOUND_CONTEXT_KEY
 
 
-def from_server[M: BaseModel](cls: type[M], data: Any) -> M:
+def from_server[M: BaseModel](cls: type[M], data: object) -> M:
     """Validate *data*, a body a server served, into *cls* as received."""
     return cls.model_validate(data, context={INBOUND_CONTEXT_KEY: True})
 

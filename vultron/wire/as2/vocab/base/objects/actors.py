@@ -14,7 +14,7 @@
 #  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 
-from typing import Annotated, Any, ClassVar, TypeAlias
+from typing import Annotated, ClassVar, TypeAlias
 
 from pydantic import Field, ValidationInfo, field_validator
 
@@ -60,7 +60,9 @@ class as_Actor(as_Object):
 
     @field_validator("inbox", "outbox", mode="before")
     @classmethod
-    def _coerce_uri_to_collection(cls, v: Any, info: ValidationInfo) -> Any:
+    def _coerce_uri_to_collection(
+        cls, v: object, info: ValidationInfo
+    ) -> object:
         """Coerce a plain URI string to an as_OrderedCollection.
 
         When reading back an actor that was stored via a CoreActor-derived

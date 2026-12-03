@@ -55,7 +55,7 @@ SSVC = compile_patterns(_SSVC)
 
 
 @ensure_valid_state
-def ssvc(state) -> list[Any]:
+def ssvc(state: str) -> list[Any]:
     information = []
     for pat, info in SSVC.items():
         if pat.match(state):

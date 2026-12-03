@@ -17,12 +17,12 @@ Which model classes a declared field admits, so the hydration pipeline can
 tell whether a referenced object may be expanded into that slot.
 """
 
-from typing import Any, get_args
+from typing import get_args
 
 from pydantic import BaseModel
 
 
-def field_admits_object(obj: Any, field_name: str) -> bool:
+def field_admits_object(obj: object, field_name: str) -> bool:
     """True when *field_name* on *obj* can legitimately hold a nested object.
 
     :func:`object_ref_fields` names fields that are *usually* references, but the

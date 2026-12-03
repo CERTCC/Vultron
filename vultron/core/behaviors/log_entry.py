@@ -20,13 +20,11 @@ SYNC replication nodes and the sender-entitlement checks (CS-22-001).
 
 from __future__ import annotations
 
-from typing import Any
-
 from vultron.core.models.case_ledger_entry import CaseLedgerEntry
 from vultron.errors import VultronError
 
 
-def require_log_entry(activity: Any, node_name: str) -> CaseLedgerEntry:
+def require_log_entry(activity: object, node_name: str) -> CaseLedgerEntry:
     """Return the ``CaseLedgerEntry`` from *activity*, or raise.
 
     Checks ``activity.log_entry`` first, then ``activity.object_``.

@@ -32,6 +32,7 @@ from pathlib import Path
 from typing import Any
 
 from vultron.metadata.adr.loader import _find_repo_root, load_adr_registry
+from vultron.metadata.adr.schema import AdrFrontmatter
 from vultron.metadata.specs.registry import SpecRegistry, load_registry
 from vultron.metadata.specs.schema import AdrStatus
 
@@ -170,7 +171,9 @@ def _adr_blast_radius(root: Path, reg: SpecRegistry) -> dict[str, int]:
     return dep_count
 
 
-def _adr_signals(fm, num: str, body: str, flagged_ids: set[str]) -> list[str]:
+def _adr_signals(
+    fm: AdrFrontmatter, num: str, body: str, flagged_ids: set[str]
+) -> list[str]:
     """Confidence-deficit signals for one ADR."""
     signals: list[str] = []
     if fm.status is not AdrStatus.ACCEPTED:
@@ -184,7 +187,7 @@ def _adr_signals(fm, num: str, body: str, flagged_ids: set[str]) -> list[str]:
     return signals
 
 
-def _provisional_marker_hit(fm, body: str) -> str | None:
+def _provisional_marker_hit(fm: AdrFrontmatter, body: str) -> str | None:
     """First provisional prose marker in an accepted ADR not opted out, else None."""
     suppressed = fm.lint_suppress and any(
         c.value == "status_prose_contradiction" for c in fm.lint_suppress

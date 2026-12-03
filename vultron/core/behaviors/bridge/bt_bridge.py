@@ -174,7 +174,7 @@ class BTBridge(_BridgeSetup, _BridgeExecution):
         self,
         tree: py_trees.behaviour.Behaviour,
         actor_id: str,
-        activity: Any = None,
+        activity: object = None,
         max_iterations: int = 100,
         *,
         at: datetime | None = None,

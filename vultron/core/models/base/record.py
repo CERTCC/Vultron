@@ -30,7 +30,7 @@ from vultron.core.models.registry import CORE_TYPE_MAP
 from vultron.primitives import NonEmptyString
 
 
-def concrete_type_annotation(cls: type) -> Any | None:
+def concrete_type_annotation(cls: type) -> object | None:
     """Return the resolved ``type_`` annotation of *cls*, or ``None``.
 
     For a class that declares its own ``type_``.  The annotation is resolved

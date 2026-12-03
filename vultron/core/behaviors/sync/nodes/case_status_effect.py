@@ -39,7 +39,6 @@ object under the same id (ADR-0124).
 from __future__ import annotations
 
 import logging
-from typing import Any
 
 from py_trees.common import Status
 
@@ -165,7 +164,7 @@ class ApplyCaseStatusFromLedgerNode(_LedgerEffectNode):
         )
         return Status.SUCCESS
 
-    def _reconstruct(self, status_data: Any) -> CaseStatus | None:
+    def _reconstruct(self, status_data: object) -> CaseStatus | None:
         """Return the entry's CaseStatus, or ``None`` after reporting why."""
         try:
             return case_status_from_snapshot(status_data)

@@ -40,7 +40,7 @@ EXPLANATIONS = compile_patterns(_EXPLANATION_PATTERNS)
 
 
 @ensure_valid_pattern
-def explain(state) -> list[Any]:
+def explain(state: str) -> list[Any]:
     """Given the shorthand for a state, return a list of its explanations"""
     information = []
     for pat, info in EXPLANATIONS.items():

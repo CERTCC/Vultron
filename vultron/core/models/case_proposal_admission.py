@@ -38,7 +38,7 @@ Spec: ``specs/case-proposal.yaml`` CP-05-002, CP-05-005, CP-05-006.
 """
 
 import urllib.parse
-from typing import Any, Literal
+from typing import Literal
 
 from pydantic import Field, model_validator
 
@@ -84,7 +84,7 @@ class CaseProposalAdmissionRecord(CoreRecord):
 
     @model_validator(mode="before")
     @classmethod
-    def _set_id(cls, data: Any) -> Any:
+    def _set_id(cls, data: object) -> object:
         """Compute ``id_`` deterministically from ``proposal_id``."""
         if isinstance(data, dict):
             proposal_id = data.get("proposal_id")

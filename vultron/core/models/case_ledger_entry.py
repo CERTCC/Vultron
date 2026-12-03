@@ -238,7 +238,7 @@ class CaseLedgerEntry(CoreObject):
 
     @model_validator(mode="before")
     @classmethod
-    def _set_id_from_case(cls, data: Any) -> Any:
+    def _set_id_from_case(cls, data: object) -> object:
         """Compute ``id_`` from ``context`` and ``log_index``.
 
         ``log_index`` is read in either spelling, because an entry parsed

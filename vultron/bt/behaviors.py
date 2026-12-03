@@ -46,7 +46,7 @@ def reset_statelog() -> None:
 class Snapshot(ActionNode):
     name = "Snapshot"
 
-    def _tick(self, depth=0) -> NodeStatus:
+    def _tick(self, depth: int = 0) -> NodeStatus:
         attributes = [
             "msgs_received_this_tick",
             "q_rm",
@@ -122,5 +122,5 @@ class CvdProtocolBt(bt.BehaviorTree):
             logger.debug("%s", change)
 
     @property
-    def closed(self):
+    def closed(self) -> bool:
         return self.bb.q_rm == RM.CLOSED

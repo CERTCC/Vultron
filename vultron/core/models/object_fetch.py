@@ -27,7 +27,7 @@ from __future__ import annotations
 
 import urllib.parse
 from enum import StrEnum
-from typing import Any, Literal
+from typing import Literal
 
 from pydantic import ConfigDict, Field, model_validator
 
@@ -174,7 +174,7 @@ class PendingObjectFetch(CoreRecord):
 
     @model_validator(mode="before")
     @classmethod
-    def _set_id(cls, data: Any) -> Any:
+    def _set_id(cls, data: object) -> object:
         """Compute ``id_`` deterministically from ``object_id``."""
         if isinstance(data, dict):
             object_id = data.get("object_id")

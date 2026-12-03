@@ -119,7 +119,7 @@ replay is already in holding (:func:`began_in_an_earlier_run`).
 import urllib.parse
 from datetime import datetime
 from enum import StrEnum
-from typing import Any, Literal, Self
+from typing import Literal, Self
 
 from pydantic import Field, field_validator, model_validator
 
@@ -327,7 +327,7 @@ class ReceivedActivityRecord(CoreRecord):
 
     @model_validator(mode="before")
     @classmethod
-    def _set_id(cls, data: Any) -> Any:
+    def _set_id(cls, data: object) -> object:
         """Compute ``id_`` deterministically from ``activity_id``."""
         if isinstance(data, dict):
             activity_id = data.get("activity_id")

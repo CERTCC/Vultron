@@ -28,7 +28,8 @@ from typing import Any
 from urllib.parse import urlsplit
 
 from sqlalchemy import Engine, event
-from sqlalchemy.pool import NullPool, StaticPool
+from sqlalchemy.engine.interfaces import DBAPIConnection
+from sqlalchemy.pool import ConnectionPoolEntry, NullPool, StaticPool
 from sqlmodel import create_engine
 
 from vultron.core.models._helpers import format_timestamp
@@ -271,7 +272,7 @@ def fresh_memory_url(purpose: str) -> str:
     )
 
 
-def json_default(obj: Any) -> Any:
+def json_default(obj: object) -> str:
     """JSON encoder fallback that serializes ``datetime`` / ``date`` objects.
 
     A ``datetime`` takes the one fixed form :func:`format_timestamp` writes
@@ -286,7 +287,7 @@ def json_default(obj: Any) -> Any:
     )
 
 
-def json_serializer(value: Any) -> str:
+def json_serializer(value: object) -> str:
     """Serialize *value* to a JSON string, handling datetime objects."""
     return json.dumps(value, default=json_default)
 
@@ -546,7 +547,9 @@ def make_engine(db_url: str) -> Engine:
         # Enable WAL + NORMAL synchronous on every new connection so that
         # committed writes are immediately visible to subsequent readers.
         @event.listens_for(engine, "connect")
-        def _set_sqlite_pragmas(dbapi_connection: Any, _record: Any) -> None:
+        def _set_sqlite_pragmas(
+            dbapi_connection: DBAPIConnection, _record: ConnectionPoolEntry
+        ) -> None:
             cursor = dbapi_connection.cursor()
             try:
                 cursor.execute("PRAGMA journal_mode=WAL")

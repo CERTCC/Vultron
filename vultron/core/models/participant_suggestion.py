@@ -31,7 +31,7 @@ a change to this module, which is the point (BT-24-003).
 
 from __future__ import annotations
 
-from typing import Any, Final, Self
+from typing import Final, Self
 
 from pydantic import (
     BaseModel,
@@ -113,7 +113,7 @@ class SuggestionContext(ModelProfile):
 
     @model_validator(mode="before")
     @classmethod
-    def _only_from_case(cls, data: Any, info: ValidationInfo) -> Any:
+    def _only_from_case(cls, data: object, info: ValidationInfo) -> object:
         """Refuse a context not built by :meth:`from_case` (BT-24-003)."""
         if not (info.context or {}).get(_PROJECTION_KEY):
             raise ValueError(

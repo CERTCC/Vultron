@@ -486,7 +486,8 @@ def _wire_key(name: str, field: FieldInfo) -> str:
 def _field_probe(model: type[BaseModel], name: str, key: str) -> Probe:
     """Return a probe that dumps *value* as *model*'s field *name* writes it."""
 
-    def probe(value: object) -> Any:
+    # A JSON value, whose shape only the caller knows (it indexes the result).
+    def probe(value: object) -> Any:  # noqa: ANN401
         values: dict[str, Any] = {name: value}
         instance = model.model_construct(None, **values)
         dumped = instance.model_dump(

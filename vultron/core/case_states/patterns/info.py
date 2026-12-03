@@ -48,7 +48,10 @@ INFO = compile_patterns(_INFO)
 
 @ensure_valid_pattern
 def info(
-    state: str, include_ssvc=True, include_cvss=True, include_vep=True
+    state: str,
+    include_ssvc: bool = True,
+    include_cvss: bool = True,
+    include_vep: bool = True,
 ) -> list[Any]:
     information = []
     for _re, inf in INFO.items():

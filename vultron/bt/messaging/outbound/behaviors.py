@@ -57,7 +57,9 @@ def _emitter_func(
     return func
 
 
-def emitter(msg_type: MessageTypes, body="msg_body") -> type[ActionNode]:
+def emitter(
+    msg_type: MessageTypes, body: str = "msg_body"
+) -> type[ActionNode]:
     node_cls = action_node(f"Emit_{msg_type}", _emitter_func(msg_type, body))
     node_cls.name_pfx = "!"
     cast(Any, node_cls).msg_type = msg_type

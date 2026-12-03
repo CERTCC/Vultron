@@ -140,7 +140,10 @@ def main() -> None:
     errors: list[str] = []
 
     for entry_type, path in targets:
-        issue_number = int(_ISSUE_RE.match(path.name).group(1))  # type: ignore[union-attr]
+        # collect_targets() keeps only names that match _ISSUE_RE.
+        match = _ISSUE_RE.match(path.name)
+        assert match is not None
+        issue_number = int(match.group(1))
         text = path.read_text(encoding="utf-8")
         fm = _parse_frontmatter_fields(text)
         title = fm.get("title", path.stem)

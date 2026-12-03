@@ -87,7 +87,7 @@ def decode_inbox_body(raw: bytes) -> dict[str, Any]:
     return body
 
 
-def _json_kind(value: Any) -> str:
+def _json_kind(value: object) -> str:
     if isinstance(value, list):
         return "array"
     if isinstance(value, str):

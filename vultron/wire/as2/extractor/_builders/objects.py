@@ -233,7 +233,9 @@ def _build_embargo_event_object(obj: EmbargoEvent) -> dict[str, Any]:
     return {"object_": obj.model_copy(deep=True)}
 
 
-def proposed_embargo_from(carrier: object, *, activity_id: str) -> Any:
+def proposed_embargo_from(
+    carrier: object, *, activity_id: str
+) -> EmbargoEvent | None:
     """Return the proposed ``EmbargoEvent`` *carrier* holds, or ``None``.
 
     *carrier* is an ``Offer(VulnerabilityReport)`` (its ``proposed_embargo``,
