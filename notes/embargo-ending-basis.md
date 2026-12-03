@@ -30,6 +30,7 @@ related_specs:
   - specs/case-shadow.yaml
   - specs/case-ledger-processing.yaml
   - specs/cs-behavior.yaml
+  - specs/vultron-protocol-spec.yaml
 related_notes:
   - notes/embargo-lifecycle.md
   - notes/case-event-history.md
@@ -84,11 +85,17 @@ built yet.
   own terms before P", so the new fact adds attribution, which needs no chance
   model.
 - **"The embargo does not outlive P, X or A" is a measured goal**, read from the
-  ledger as it happened. Reason: the protocol requires the teardown (RSH-03-001,
-  CSB-18-002), but a log from an implementation that breaks that rule, or from a
-  case run by hand, can still reach the measures. Met within an
-  allowance, a documented **protocol default of 24 hours**, made configurable
-  later. Reason: a small gap between the signal and the end is close enough.
+  ledger as it happened. Reason: the protocol's rule is instantaneous logic (a
+  public vul makes the embargo moot, so it ends, VP-09-001), but a case lags the
+  world. A participant notices, sends a status, and the CASE_MANAGER records it
+  and starts the teardown; another implementation may check with a human before
+  it starts one. So P and an active embargo can hold together for a while, in
+  the world and possibly in the case, and the measure reads that lag. The rule
+  centres on P: X implies P, so it ends the embargo the same way, while A does not
+  imply P (attacks can be seen without the vul being public), so A only SHOULD end
+  it (VP-09-003). Met within an allowance, a documented **protocol default of 24
+  hours**, made configurable later. Reason: a small gap between the signal and
+  the end is close enough.
 - **Lifting evidence into the case's references is the Case Owner's choice.** It
   may delegate the choice to the CASE_MANAGER and set "add automatically" as a
   default policy; this codebase implements that default as a project choice. The
