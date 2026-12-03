@@ -50,6 +50,7 @@ from vultron.core.behaviors.sync.nodes import (
     ApplyOwnershipTransferFromLedgerNode,
     ApplyParticipantStatusFromLedgerNode,
     ApplyProductFromLedgerNode,
+    ApplyProductStatusFromLedgerNode,
     ApplyProductUpdateFromLedgerNode,
     ApplyReinstateCaseParticipantFromLedgerNode,
     ApplyRemoveCaseParticipantFromLedgerNode,
@@ -63,6 +64,7 @@ from vultron.core.behaviors.sync.nodes import (
     IsAddCaseStatusEventNode,
     IsAddNoteEventNode,
     IsAddProductEventNode,
+    IsAddProductStatusEventNode,
     IsAddVulnerabilityItemEventNode,
     IsCreateEmbargoEventNode,
     IsEmbargoAbandonmentEventNode,
@@ -300,6 +302,13 @@ def create_log_entry_event_effects() -> py_trees.composites.Sequence:
                 "UpdateProduct",
                 IsUpdateProductEventNode,
                 ApplyProductUpdateFromLedgerNode,
+            ),
+            # An admitted product status, the author's own Add, on its
+            # vendor's record beside every other author's (CM-37-002).
+            _event_effect_slot(
+                "AddProductStatus",
+                IsAddProductStatusEventNode,
+                ApplyProductStatusFromLedgerNode,
             ),
             # Unreachable from this implementation's CASE_MANAGER, which
             # commits no remove_note_from_case entry: removing ledgered

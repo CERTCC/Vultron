@@ -8,6 +8,7 @@ from vultron.core.models.events.base import (
     MessageSemantics,
     VultronEvent,
 )
+from vultron.core.models.product_status import ProductStatus
 
 if TYPE_CHECKING:
     from vultron.core.models.case import VulnerabilityCase
@@ -184,6 +185,37 @@ class AddProductToParticipantReceivedEvent(LedgerPositionedEvent):
     @property
     def product_id(self) -> str | None:
         return self.object_id
+
+    @property
+    def participant_id(self) -> str | None:
+        return self.target_id
+
+    @property
+    def case_id(self) -> str | None:
+        return self.context_id
+
+
+class AddProductStatusToParticipantReceivedEvent(LedgerPositionedEvent):
+    """An author added a product status to a vendor's record (CM-37-003).
+
+    ``Add(ProductStatus)[target=CaseParticipant]``: the status in full, sent
+    to the CASE_MANAGER, which admits it whole or refuses it whole;
+    ``context`` names the case.
+    """
+
+    semantic_type: Literal[
+        MessageSemantics.ADD_PRODUCT_STATUS_TO_PARTICIPANT
+    ] = MessageSemantics.ADD_PRODUCT_STATUS_TO_PARTICIPANT
+
+    @property
+    def status_id(self) -> str | None:
+        return self.object_id
+
+    @property
+    def status(self) -> ProductStatus | None:
+        """The carried status, when the ``Add`` carries one inline."""
+        obj = self.object_
+        return obj if isinstance(obj, ProductStatus) else None
 
     @property
     def participant_id(self) -> str | None:

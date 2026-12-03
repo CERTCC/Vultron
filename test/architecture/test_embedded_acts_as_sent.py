@@ -559,6 +559,8 @@ _OWN_OBJECT_FACTORIES = frozenset(
         "create_processing_fault_activity",
         "em_propose_embargo_activity",
         "offer_case_reference_to_case_activity",
+        # An author's own product status, carried in full (CM-37-007).
+        "add_product_status_to_participant_activity",
         "offer_product_to_participant_activity",
         "offer_product_update_activity",
         "offer_vulnerability_item_to_case_activity",

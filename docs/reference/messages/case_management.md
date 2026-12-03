@@ -476,7 +476,7 @@ The dedicated object type is preferred over a `target`-field discriminator ([SE-
   It is addressed to the CASE_MANAGER alone, and the sender changes nothing on its own replica.
 - **On receipt:** the CASE_MANAGER records the offer, then admits or declines it, and answers either way ([CM-34-004](../vultron-spec/requirements/case-management.md#cm-34-004)).
   It holds each offer until it decides it, unless its deployment admits offers automatically ([CM-34-010](../vultron-spec/requirements/case-management.md#cm-34-010)).
-  It declines at once an offer for a record that does not hold the VENDOR role, and a combined product that names a product the case does not hold ([CM-36-006](../vultron-spec/requirements/case-management.md#cm-36-006)).
+  It declines at once an offer for a record that does not hold the VENDOR role, a combined product that names a product the case does not hold, and one that names itself through another held combination ([CM-36-006](../vultron-spec/requirements/case-management.md#cm-36-006)).
   It refuses an offer from a sender that is not an active participant, records nothing and sends no answer ([CM-34-009](../vultron-spec/requirements/case-management.md#cm-34-009)).
 - **Triggering transition:** none — a proposal, decided by the CASE_MANAGER.
 
@@ -515,6 +515,18 @@ The dedicated object type is preferred over a `target`-field discriminator ([SE-
 - **Protocol role:** the CASE_MANAGER declines the update and leaves the product unchanged ([CM-34-006](../vultron-spec/requirements/case-management.md#cm-34-006)).
 - **On receipt:** the offerer records the answer and changes nothing else.
 - **Triggering transition:** none.
+
+{% include-markdown "./_occasions/sections/add-product-status-to-participant.md" %}
+
+- **Protocol role:** an author states its status of a product a vendor's participant record holds, for one of the case's vulnerability items, as an `Add` of the `ProductStatus` with that record as its `target` and the case as its `context`, addressed to the CASE_MANAGER alone ([CM-37-007](../vultron-spec/requirements/case-management.md#cm-37-007)).
+  The status is in CSAF's record format: the CSAF product status lists the product is in, CSAF remediations and CSAF flags ([CM-37-004](../vultron-spec/requirements/case-management.md#cm-37-004)).
+  The sender changes nothing on its own replica.
+- **On receipt:** the CASE_MANAGER admits the status whole or refuses it whole, on checks alone, and judges no status true or false ([CM-37-003](../vultron-spec/requirements/case-management.md#cm-37-003)).
+  The sender is an active participant, or the CASE_MANAGER or Case Owner when the vendor is not active; the status names its sender as author; the target holds the VENDOR role and the product; and the case holds the vulnerability item.
+  A refusal notice names every failed check.
+  An admitted status is the act's own entry, and it joins the vendor's record after every status there, so no other author's status changes ([CM-37-002](../vultron-spec/requirements/case-management.md#cm-37-002)).
+  Replicas copy it from the ledger fan-out.
+- **Triggering transition:** none — the vendor's record gains a statement.
 
 {% include-markdown "./_occasions/sections/add-case-participant-to-case.md" %}
 

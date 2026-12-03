@@ -28,6 +28,7 @@ from vultron.wire.as2.extractor._builders.objects import (
     _build_embargo_event_object,
     _build_note_object,
     _build_participant_object,
+    _build_product_status_object,
     _build_report_object,
 )
 from vultron.wire.as2.extractor._builders.statuses import (
@@ -144,6 +145,7 @@ _OBJ_BUILDERS: dict[str, Callable[[object], dict[str, Any]]] = {
     str(VOtype.CASE_LEDGER_ENTRY): _build_case_ledger_entry_object,
     str(VOtype.CASE_STATUS): _build_case_status_object,
     str(VOtype.PARTICIPANT_STATUS): _build_participant_status_object,
+    str(VOtype.PRODUCT_STATUS): _build_product_status_object,
 }
 
 

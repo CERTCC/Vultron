@@ -51,6 +51,7 @@ from vultron.core.models.participant_status import (
     participant_status_rm_state,
 )
 from vultron.core.models.product import Product
+from vultron.core.models.product_status import ProductStatus
 from vultron.core.models.wire_keys import first_input, input_keys
 from vultron.core.states.rm import RM
 from vultron.enums.roles import CVDRole, serialize_roles, validate_roles
@@ -165,6 +166,20 @@ class CaseParticipant(CoreObject, EmbargoConsentRowsMixin):
             PropertyValueKind.LIST,
         ),
     )
+    # Every author's statuses of those products (CM-37-002, ADR-0220), oldest
+    # first.  An author's last status for a (product, vulnerability item)
+    # is its current one; another author's statuses sit beside it.
+    product_statuses: list[ProductStatus] = Field(
+        default_factory=list,
+        json_schema_extra=vultron_property(
+            (
+                "Every author's statuses of a vendor participant's products, "
+                "oldest first; an author's last for a product and "
+                "vulnerability item is its current one"
+            ),
+            PropertyValueKind.LIST,
+        ),
+    )
     # Consent is per (participant, embargo) (ADR-0122, CM-10-001, CM-18-001):
     # one row for every entry in the case's embargo register, and the only
     # record of consent.  Each invitation's RSVP deadline is on its row.
@@ -274,6 +289,44 @@ class CaseParticipant(CoreObject, EmbargoConsentRowsMixin):
                 f" {ids}"
             )
         return self
+
+    @model_validator(mode="after")
+    def _product_statuses_are_of_held_products(self) -> CaseParticipant:
+        """Refuse a status of a product this record does not hold (CM-37-006).
+
+        A product status sits on the record of the vendor whose product it
+        is about, so the case holds no status of a vendor that is not a
+        participant.  Also refuses two statuses with one id.
+        """
+        if not self.product_statuses:
+            return self
+        held = {p.id_ for p in self.products}
+        if unheld := sorted({s.product for s in self.product_statuses} - held):
+            raise ValueError(
+                f"participant record '{self.id_}' holds product statuses of"
+                f" products it does not hold: {unheld} (CM-37-006)"
+            )
+        ids = [s.id_ for s in self.product_statuses]
+        if len(ids) != len(set(ids)):
+            raise ValueError(
+                f"participant record '{self.id_}' holds a product status id"
+                f" twice: {ids}"
+            )
+        return self
+
+    def product_status_history(
+        self, author: str, product: str, vulnerability_item: str
+    ) -> list[ProductStatus]:
+        """*author*'s statuses of *product* for that item, oldest first.
+
+        The last is the author's current status (CM-37-002); another
+        author's statuses are not in it.
+        """
+        return [
+            s
+            for s in self.product_statuses
+            if s.states_about(author, product, vulnerability_item)
+        ]
 
     @model_validator(mode="before")
     @classmethod

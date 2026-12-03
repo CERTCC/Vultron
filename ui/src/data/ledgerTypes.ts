@@ -228,6 +228,7 @@ export interface CaseParticipant {
   caseRoles?: Array<CaseRoles>
   participantStatuses?: Array<ParticipantStatus>
   products?: Array<Record<string, unknown>>
+  productStatuses?: Array<Record<string, unknown>>
   embargoConsents?: Array<EmbargoConsent>
   joined?: boolean
   removalActivity?: string | null
@@ -444,6 +445,7 @@ export const LEDGER_SHAPES = {
       { key: "caseRoles", required: false, nullable: false, shape: { kind: "array", items: { kind: "enum", type: "CaseRoles", values: CASE_ROLES_VALUES } } },
       { key: "participantStatuses", required: false, nullable: false, shape: { kind: "array", items: { kind: "ref", type: "ParticipantStatus" } } },
       { key: "products", required: false, nullable: false, shape: { kind: "array", items: { kind: "object" } } },
+      { key: "productStatuses", required: false, nullable: false, shape: { kind: "array", items: { kind: "object" } } },
       { key: "embargoConsents", required: false, nullable: false, shape: { kind: "array", items: { kind: "ref", type: "EmbargoConsent" } } },
       { key: "joined", required: false, nullable: false, shape: { kind: "boolean" } },
       { key: "removalActivity", required: false, nullable: true, shape: { kind: "string", nonEmpty: true } },

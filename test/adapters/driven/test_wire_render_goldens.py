@@ -35,7 +35,8 @@ an ``as:Link`` (#6249), and a seeded first status takes its object's own
 ``published`` rather than the clock (ADR-0176, #5758), and an embargo
 policy names its actor in ``attributedTo`` and carries no ``inbox``
 (ADR-0194, #6410), a case proposal is a core class (ARCH-25-003,
-#6722), and an embargo carries its own ``status`` (ADR-0202, #6481).
+#6722), an embargo carries its own ``status`` (ADR-0202, #6481), and a
+participant record carries its product statuses (CM-37-002, #6781).
 
 Two value classes are generated afresh on every construction by nested
 defaults and are normalised before comparison: minted ``urn:uuid:`` ids and

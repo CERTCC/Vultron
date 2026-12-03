@@ -225,10 +225,21 @@ A participant proposes one, or a change to one, with an `Offer` of the act:
 The CASE_MANAGER answers, admits, declines and refuses each as it does a vulnerability item offer.
 An admitted offer's change is the CASE_MANAGER's own `Add(Product)` or `Update(Product)` entry, after the offer's.
 An admitted update replaces each single-valued field it supplies and keeps each held entry of an identification helper list.
-An offer for a record that is not a vendor's, an update of a product the case does not hold, and a combined product that names a product the case does not hold are each declined at once with a `Reject`.
+An offer for a record that is not a vendor's, an update of a product the case does not hold, a combined product that names a product the case does not hold, and one that names itself through another held combination are each declined at once with a `Reject`.
 
 ```python exec="true" idprefix=""
 from vultron.metadata.specs.docs_render import requirement_callout; print(requirement_callout("CM-36-001", "CM-36-005", "CM-36-006", "CM-36-007"))
+```
+
+**A participant states the status of a vendor's product as its own statement.**
+A product status is one author's status of a product a vendor's record holds, for one of the case's vulnerability items.
+Its content is CSAF's record format: the CSAF product status lists the product is in, CSAF remediations and CSAF flags.
+The author sends `Add(ProductStatus)[target=CaseParticipant]` to the CASE_MANAGER, which admits it whole or refuses it whole, as it does a participant status.
+The CASE_MANAGER checks who may state it and where it may sit, never whether it is true.
+Every author's statuses stay side by side on the vendor's record, and an author's later status supersedes only its own.
+
+```python exec="true" idprefix=""
+from vultron.metadata.specs.docs_render import requirement_callout; print(requirement_callout("CM-37-001", "CM-37-002", "CM-37-003", "CM-37-004", "CM-37-005", "CM-37-006", "CM-37-007"))
 ```
 
 ### 4.8 Embargo Management Messages

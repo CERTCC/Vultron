@@ -32,8 +32,9 @@ from test.support.content_offer import (
     seed_held_item,
     store,
 )
-from test.support.objects import authored_at
+from test.support.objects import authored_at, make
 from test.support.products import (
+    VENDOR_ID,
     VENDOR_RECORD,
     hold_product,
     product,
@@ -41,14 +42,16 @@ from test.support.products import (
 )
 from test.support.received import received_event
 from vultron.core.models.events.base import MessageSemantics
+from vultron.core.models.product_status import ProductStatus
 from vultron.wire.as2.factories import (
     accept_case_content_offer_activity,
+    add_product_status_to_participant_activity,
     offer_product_to_participant_activity,
     offer_product_update_activity,
     reject_case_content_offer_activity,
 )
 
-from . import Scenario, applied
+from . import Scenario, applied, refused
 from .actor import _receipt_recorded
 
 _ITEM, _REFERENCE = KINDS
@@ -225,3 +228,45 @@ def accept_product_update_offer() -> Scenario:
 @applied(MessageSemantics.REJECT_PRODUCT_UPDATE_OFFER)
 def reject_product_update_offer() -> Scenario:
     return _product_answer_received(update=True, accept=False)
+
+
+def _product_status_received(product_id: str) -> Scenario:
+    """The CASE_MANAGER receives a vendor's status of *product_id*."""
+    dl = product_store()
+    hold_product(dl, VENDOR_RECORD, product())
+    item = seed_held_item(dl)
+    status = make(
+        ProductStatus,
+        attributed_to=VENDOR_ID,
+        context=CASE_ID,
+        product=product_id,
+        vulnerability_item=item.id_,
+        product_status=["known_affected"],
+    )
+    activity = add_product_status_to_participant_activity(
+        status,
+        VENDOR_RECORD,
+        CASE_ID,
+        actor=VENDOR_ID,
+        to=[CASE_MANAGER_ID],
+        id_=f"{CASE_ID}/statuses/product",
+        at=authored_at(),
+    )
+    return Scenario(
+        dl=dl,
+        event=received_event(
+            activity, receiving_actor_id=CASE_MANAGER_ID, at=dl
+        ),
+    )
+
+
+@applied(MessageSemantics.ADD_PRODUCT_STATUS_TO_PARTICIPANT)
+def add_product_status_to_participant() -> Scenario:
+    """An admissible status: committed and appended (CM-37-003)."""
+    return _product_status_received(product().id_)
+
+
+@refused(MessageSemantics.ADD_PRODUCT_STATUS_TO_PARTICIPANT)
+def add_product_status_of_an_unheld_product() -> Scenario:
+    """A status of a product the record does not hold: refused with a notice."""
+    return _product_status_received("https://vendor.example/products/unheld")

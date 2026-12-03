@@ -110,6 +110,9 @@ _CANONICAL_PAYLOAD_SIGNATURES: tuple[tuple[str, str], ...] = (
     ("Offer", "Add"),
     ("Offer", "Update"),
     ("Add", "ParticipantStatus"),
+    # An author's product status of a vendor's product, committed as
+    # received (add_product_status_to_participant, CM-37-003).
+    ("Add", "ProductStatus"),
     # The Case Owner's activation of a proposed embargo (ADR-0180), the pair
     # of the Remove that ends one.
     ("Add", "EmbargoEvent"),

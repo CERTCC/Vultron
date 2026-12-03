@@ -26,11 +26,13 @@ from vultron.adapters.received_archive import read_received_as_received
 from vultron.core.models.case_content_offer import OfferedContent
 from vultron.core.models.case_reference import CaseReference
 from vultron.core.models.product import Product
+from vultron.core.models.product_status import ProductStatus
 from vultron.core.models.vulnerability_item import VulnerabilityItem
 from vultron.core.ports.case_outbox import CaseOutboxPersistence
 from vultron.errors import VultronValidationError
 from vultron.wire.as2.factories import (
     accept_case_content_offer_activity,
+    add_product_status_to_participant_activity,
     object_as_received,
     offer_case_reference_to_case_activity,
     offer_product_to_participant_activity,
@@ -122,6 +124,28 @@ class _ContentOffersMixin:
         )
         return _create_and_seal(
             self._dl, activity, "offer_product_to_participant"
+        )
+
+    def add_product_status_to_participant(
+        self,
+        status: ProductStatus,
+        participant_id: str,
+        case_id: str,
+        actor: str,
+        to: list[str],
+        *,
+        at: datetime,
+    ) -> tuple[str, str]:
+        """Create and persist ``Add(ProductStatus)[target=CaseParticipant]`` (CM-37-007)."""
+        activity = add_product_status_to_participant_activity(
+            status,
+            participant_id,
+            case_id,
+            **_addressing(actor, to, None),
+            at=at,
+        )
+        return _create_and_seal(
+            self._dl, activity, "add_product_status_to_participant"
         )
 
     def offer_product_update(

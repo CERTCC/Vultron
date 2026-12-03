@@ -175,6 +175,10 @@ from vultron.wire.as2.vocab.examples.product import (
     reject_product_update_offer,
     update_product,
 )
+from vultron.wire.as2.vocab.examples.product_status import *  # noqa: F403  # CS-03-001
+from vultron.wire.as2.vocab.examples.product_status import (
+    add_product_status_to_participant,
+)
 from vultron.wire.as2.vocab.examples.redacted import redacted_marker
 from vultron.wire.as2.vocab.examples.report import *  # noqa: F403  # CS-03-001
 from vultron.wire.as2.vocab.examples.report import (
@@ -262,6 +266,8 @@ EXAMPLES: tuple[tuple[Callable[[], BaseModel], str | None], ...] = (
     (accept_product_update_offer, None),
     (reject_product_update_offer, None),
     (update_product, None),
+    # an author's status of a vendor's product (CM-37)
+    (add_product_status_to_participant, None),
     (add_note_to_case, None),
     (remove_note_from_case, None),
     # case ownership transfer

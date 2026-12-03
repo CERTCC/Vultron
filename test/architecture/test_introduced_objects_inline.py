@@ -61,6 +61,7 @@ from vultron.wire.as2.factories import (
     add_log_entry_activity,
     add_note_to_case_activity,
     add_participant_to_case_activity,
+    add_product_status_to_participant_activity,
     add_product_to_participant_activity,
     add_report_to_case_activity,
     add_status_to_case_activity,
@@ -176,6 +177,12 @@ INTRODUCES: dict[
             o, _PARTICIPANT, _CASE, actor=_ACTOR, at=authored_at()
         ),
         _example_object("add_product_to_participant"),
+    ),
+    "add_product_status_to_participant_activity": (
+        lambda o: add_product_status_to_participant_activity(
+            o, _PARTICIPANT, _CASE, actor=_ACTOR, at=authored_at()
+        ),
+        _example_object("add_product_status_to_participant"),
     ),
     "add_report_to_case_activity": (
         lambda o: add_report_to_case_activity(
