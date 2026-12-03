@@ -22,12 +22,15 @@ from vultron.core.behaviors.sender_entitlement import AddresseeSide
 from vultron.core.models.events.base import MessageSemantics
 from vultron.core.models.events.case import (
     AddCaseReferenceToCaseReceivedEvent,
+    AddProductStatusToParticipantReceivedEvent,
+    AddProductToParticipantReceivedEvent,
     AddReportToCaseReceivedEvent,
     AddVulnerabilityItemToCaseReceivedEvent,
     CreateCaseReceivedEvent,
     DeferCaseReceivedEvent,
     EngageCaseReceivedEvent,
     UpdateCaseOwnerReceivedEvent,
+    UpdateProductReceivedEvent,
     UpdateVulnerabilityItemReceivedEvent,
 )
 from vultron.core.models.events.case_proposal import (
@@ -36,6 +39,7 @@ from vultron.core.models.events.case_proposal import (
     RejectCaseProposalReceivedEvent,
 )
 from vultron.core.use_cases.received.case import (
+    AddProductStatusToParticipantReceivedUseCase,
     AddReportToCaseReceivedUseCase,
     CreateCaseReceivedUseCase,
     DeferCaseReceivedUseCase,
@@ -58,9 +62,14 @@ from vultron.semantic_registry._occasion import (
 from vultron.semantic_registry.case_content_offer import (
     ENTRIES as _CONTENT_OFFER_ENTRIES,
 )
+from vultron.semantic_registry.product_offer import (
+    ENTRIES as _PRODUCT_OFFER_ENTRIES,
+)
 from vultron.wire.as2.extractor import (
     AcceptCaseProposalPattern,
     AddCaseReferenceToCasePattern,
+    AddProductStatusToParticipantPattern,
+    AddProductToParticipantPattern,
     AddReportToCaseActivityPattern,
     AddVulnerabilityItemToCasePattern,
     CreateCaseActivityPattern,
@@ -70,14 +79,18 @@ from vultron.wire.as2.extractor import (
     RejectCaseProposalPattern,
     ReportSubmissionPattern,
     UpdateCaseOwnerPattern,
+    UpdateProductPattern,
     UpdateVulnerabilityItemPattern,
 )
 from vultron.wire.as2.vocab.activities.case.content import (
     _AddCaseReferenceToCaseActivity,
+    _AddProductStatusToParticipantActivity,
+    _AddProductToParticipantActivity,
     _AddReportToCaseActivity,
     _AddVulnerabilityItemToCaseActivity,
     _CreateCaseActivity,
     _UpdateCaseActivity,
+    _UpdateProductActivity,
     _UpdateVulnerabilityItemActivity,
 )
 from vultron.wire.as2.vocab.activities.case.rm import (
@@ -409,8 +422,109 @@ ENTRIES: list[SemanticEntry] = [
         ),
         page=MessagePage.CASE_MANAGEMENT,
     ),
+    # The CASE_MANAGER's own records of a product it admitted to a vendor's
+    # participant record, and of a change to one it admitted (CM-36-001,
+    # CM-36-007).  A participant learns of them from the ledger, so no
+    # received use case handles them (ADR-0140 item 5).
+    SemanticEntry(
+        semantics=MessageSemantics.ADD_PRODUCT_TO_PARTICIPANT,
+        pattern=AddProductToParticipantPattern,
+        event_class=AddProductToParticipantReceivedEvent,
+        use_case_class=None,
+        phrase="{actor} added a product to a vendor's participant record",
+        wire_activity_class=_AddProductToParticipantActivity,
+        include_activity=True,
+        occasions=(
+            Occasion(
+                when=(
+                    "the CASE_MANAGER admits a participant's offer of a new "
+                    "product for a vendor"
+                ),
+                anchor="add-product-to-participant",
+                addressee=AddresseeSide.PARTICIPANT,
+                heading="Add product to participant",
+                description=(
+                    "Carries the product in full, with the vendor's "
+                    "participant record as its target and the case as its "
+                    "context. It follows the product offer's entry and its "
+                    "`Accept`."
+                ),
+                example="add_product_to_participant",
+                notes=(
+                    "Each participant learns of it from the case ledger, so "
+                    "it is addressed to nobody."
+                ),
+            ),
+        ),
+        page=MessagePage.CASE_MANAGEMENT,
+    ),
+    # An author's status of a vendor's product, declared to the CASE_MANAGER,
+    # which admits it whole or refuses it whole (CM-37-003).
+    SemanticEntry(
+        semantics=MessageSemantics.ADD_PRODUCT_STATUS_TO_PARTICIPANT,
+        pattern=AddProductStatusToParticipantPattern,
+        event_class=AddProductStatusToParticipantReceivedEvent,
+        use_case_class=AddProductStatusToParticipantReceivedUseCase,
+        phrase="{actor} stated the status of a vendor's product",
+        wire_activity_class=_AddProductStatusToParticipantActivity,
+        include_activity=True,
+        occasions=(
+            Occasion(
+                when=(
+                    "a participant states the status of a vendor's product "
+                    "for one of the case's vulnerability items"
+                ),
+                anchor="add-product-status-to-participant",
+                addressee=AddresseeSide.CASE_MANAGER,
+                heading="Add product status to participant",
+                description=(
+                    "Carries the author's product status in full, in CSAF's "
+                    "product status lists, remediations and flags, with the "
+                    "vendor's participant record as its target and the case "
+                    "as its context. The CASE_MANAGER admits it whole or "
+                    "refuses it whole; every author's statuses stay side by "
+                    "side."
+                ),
+                example="add_product_status_to_participant",
+                usual_senders=(CVDRole.VENDOR, CVDRole.COORDINATOR),
+            ),
+        ),
+        page=MessagePage.CASE_MANAGEMENT,
+    ),
+    SemanticEntry(
+        semantics=MessageSemantics.UPDATE_PRODUCT,
+        pattern=UpdateProductPattern,
+        event_class=UpdateProductReceivedEvent,
+        use_case_class=None,
+        phrase="{actor} changed a product",
+        wire_activity_class=_UpdateProductActivity,
+        include_activity=True,
+        occasions=(
+            Occasion(
+                when=(
+                    "the CASE_MANAGER admits a participant's update of a "
+                    "product a vendor's participant record holds"
+                ),
+                anchor="update-product",
+                addressee=AddresseeSide.PARTICIPANT,
+                heading="Update product",
+                description=(
+                    "Carries the revised product in full, with the case as "
+                    "its context. It follows the update offer's entry and its "
+                    "`Accept`."
+                ),
+                example="update_product",
+                notes=(
+                    "Each participant learns of it from the case ledger, so "
+                    "it is addressed to nobody."
+                ),
+            ),
+        ),
+        page=MessagePage.CASE_MANAGEMENT,
+    ),
 ]
 
 # A participant's offers of case content and the CASE_MANAGER's answers
 # (CM-34) follow the CASE_MANAGER's own records of the content they add.
 ENTRIES += _CONTENT_OFFER_ENTRIES
+ENTRIES += _PRODUCT_OFFER_ENTRIES

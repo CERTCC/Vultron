@@ -71,10 +71,16 @@ a module here that imported ``case.nodes`` would close an import cycle
 
 from vultron.core.behaviors.sync.nodes.case_content_effect import (
     ApplyCaseReferenceFromLedgerNode,
+    ApplyProductFromLedgerNode,
+    ApplyProductStatusFromLedgerNode,
+    ApplyProductUpdateFromLedgerNode,
     ApplyVulnerabilityItemFromLedgerNode,
     ApplyVulnerabilityItemUpdateFromLedgerNode,
     IsAddCaseReferenceEventNode,
+    IsAddProductEventNode,
+    IsAddProductStatusEventNode,
     IsAddVulnerabilityItemEventNode,
+    IsUpdateProductEventNode,
     IsUpdateVulnerabilityItemEventNode,
 )
 from vultron.core.behaviors.sync.nodes.case_status_effect import (
@@ -217,6 +223,9 @@ __all__ = [
     "IsAddNoteEventNode",
     "IsAddVulnerabilityItemEventNode",
     "IsUpdateVulnerabilityItemEventNode",
+    "IsAddProductEventNode",
+    "IsAddProductStatusEventNode",
+    "IsUpdateProductEventNode",
     "IsAddCaseReferenceEventNode",
     "IsRemoveNoteEventNode",
     "IsAddCaseParticipantToCaseEventNode",
@@ -237,6 +246,9 @@ __all__ = [
     "ApplyNoteFromLedgerNode",
     "ApplyVulnerabilityItemFromLedgerNode",
     "ApplyVulnerabilityItemUpdateFromLedgerNode",
+    "ApplyProductFromLedgerNode",
+    "ApplyProductStatusFromLedgerNode",
+    "ApplyProductUpdateFromLedgerNode",
     "ApplyCaseReferenceFromLedgerNode",
     "ApplyCaseParticipantRoleGrantFromLedgerNode",
     "ApplyRemoveNoteFromLedgerNode",

@@ -646,6 +646,41 @@ UpdateVulnerabilityItemPattern = ActivityPattern(
     activity_=TAtype.UPDATE,
     object_=VOtype.VULNERABILITY_ITEM,
 )
+AddProductToParticipantPattern = ActivityPattern(
+    description=(
+        "A product added to its vendor's participant record: an ADD of the "
+        "product, carried in full, whose target is the record and whose "
+        "context is the case (CM-36-001).  The CASE_MANAGER's own record of "
+        "a product it admitted (CLP-07-021); inside a participant's Offer it "
+        "is the product the participant proposes (CM-36-005)."
+    ),
+    activity_=TAtype.ADD,
+    object_=VOtype.PRODUCT,
+    target_=VOtype.CASE_PARTICIPANT,
+)
+AddProductStatusToParticipantPattern = ActivityPattern(
+    description=(
+        "A product status added to its vendor's participant record: an ADD "
+        "of the status, carried in full, whose target is the record and "
+        "whose context is the case (CM-37-007).  The author sends it to the "
+        "CASE_MANAGER, which admits it whole or refuses it whole."
+    ),
+    activity_=TAtype.ADD,
+    object_=VOtype.PRODUCT_STATUS,
+    target_=VOtype.CASE_PARTICIPANT,
+)
+UpdateProductPattern = ActivityPattern(
+    description=(
+        "A change to a product a vendor's participant record holds: an "
+        "UPDATE of the product whose context is the case.  The "
+        "CASE_MANAGER's own record of a change it admitted carries the "
+        "revised product in full (CM-34-005, CLP-07-021); inside a "
+        "participant's Offer it is the change the participant proposes "
+        "(CM-36-005)."
+    ),
+    activity_=TAtype.UPDATE,
+    object_=VOtype.PRODUCT,
+)
 # A participant's offer of case content, the act itself (CM-34-001,
 # CM-34-003), and the CASE_MANAGER's answers to it (CM-34-004).
 OfferVulnerabilityItemToCasePattern = ActivityPattern(
@@ -675,6 +710,29 @@ OfferVulnerabilityItemUpdatePattern = ActivityPattern(
     ),
     activity_=TAtype.OFFER,
     object_=UpdateVulnerabilityItemPattern,
+    target_=VOtype.VULNERABILITY_CASE,
+)
+OfferProductToParticipantPattern = ActivityPattern(
+    description=(
+        "A participant offers the CASE_MANAGER a new product for a vendor: "
+        "an OFFER whose object is the ADD of the product, carried in full, "
+        "with the vendor's participant record as the ADD's target and the "
+        "case as the OFFER's target (CM-36-005, ADR-0220)."
+    ),
+    activity_=TAtype.OFFER,
+    object_=AddProductToParticipantPattern,
+    target_=VOtype.VULNERABILITY_CASE,
+)
+OfferProductUpdatePattern = ActivityPattern(
+    description=(
+        "A participant offers the CASE_MANAGER a change to a product a "
+        "vendor's participant record holds: an OFFER whose object is the "
+        "UPDATE of the product, carrying its id, its name and only the "
+        "other fields it changes, with the case as the OFFER's target "
+        "(CM-36-005, ADR-0220)."
+    ),
+    activity_=TAtype.OFFER,
+    object_=UpdateProductPattern,
     target_=VOtype.VULNERABILITY_CASE,
 )
 AcceptVulnerabilityItemOfferPattern = ActivityPattern(
@@ -724,6 +782,38 @@ RejectVulnerabilityItemUpdateOfferPattern = ActivityPattern(
     ),
     activity_=TAtype.REJECT,
     object_=OfferVulnerabilityItemUpdatePattern,
+)
+AcceptProductOfferPattern = ActivityPattern(
+    description=(
+        "The CASE_MANAGER admits a participant's product offer, received on "
+        "the offering participant's inbox (CM-34-004, CM-36-005)."
+    ),
+    activity_=TAtype.ACCEPT,
+    object_=OfferProductToParticipantPattern,
+)
+RejectProductOfferPattern = ActivityPattern(
+    description=(
+        "The CASE_MANAGER declines a participant's product offer, received "
+        "on the offering participant's inbox (CM-34-004, CM-36-005)."
+    ),
+    activity_=TAtype.REJECT,
+    object_=OfferProductToParticipantPattern,
+)
+AcceptProductUpdateOfferPattern = ActivityPattern(
+    description=(
+        "The CASE_MANAGER admits a participant's product update, received on "
+        "the offering participant's inbox (CM-34-004, CM-36-005)."
+    ),
+    activity_=TAtype.ACCEPT,
+    object_=OfferProductUpdatePattern,
+)
+RejectProductUpdateOfferPattern = ActivityPattern(
+    description=(
+        "The CASE_MANAGER declines a participant's product update, received "
+        "on the offering participant's inbox (CM-34-004, CM-36-005)."
+    ),
+    activity_=TAtype.REJECT,
+    object_=OfferProductUpdatePattern,
 )
 AddParticipantStatusToParticipantPattern = ActivityPattern(
     description=(

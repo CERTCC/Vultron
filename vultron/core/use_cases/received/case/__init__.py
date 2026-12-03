@@ -20,6 +20,17 @@ from vultron.core.use_cases.received.case.lifecycle import (
     AddReportToCaseReceivedUseCase,
     CloseCaseReceivedUseCase,
 )
+from vultron.core.use_cases.received.case.product_offer import (
+    AcceptProductOfferReceivedUseCase,
+    AcceptProductUpdateOfferReceivedUseCase,
+    OfferProductToParticipantReceivedUseCase,
+    OfferProductUpdateReceivedUseCase,
+    RejectProductOfferReceivedUseCase,
+    RejectProductUpdateOfferReceivedUseCase,
+)
+from vultron.core.use_cases.received.case.product_status import (
+    AddProductStatusToParticipantReceivedUseCase,
+)
 
 __all__ = [
     "CreateCaseReceivedUseCase",
@@ -33,6 +44,13 @@ __all__ = [
     "OfferCaseReferenceToCaseReceivedUseCase",
     "OfferVulnerabilityItemToCaseReceivedUseCase",
     "OfferVulnerabilityItemUpdateReceivedUseCase",
+    "OfferProductToParticipantReceivedUseCase",
+    "OfferProductUpdateReceivedUseCase",
+    "AcceptProductOfferReceivedUseCase",
+    "RejectProductOfferReceivedUseCase",
+    "AcceptProductUpdateOfferReceivedUseCase",
+    "RejectProductUpdateOfferReceivedUseCase",
+    "AddProductStatusToParticipantReceivedUseCase",
     "RejectCaseReferenceOfferReceivedUseCase",
     "RejectVulnerabilityItemOfferReceivedUseCase",
     "RejectVulnerabilityItemUpdateOfferReceivedUseCase",

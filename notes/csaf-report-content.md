@@ -91,10 +91,11 @@ Rules for stage 2:
 Reuse the pinned local copy, the pin record and the generated models; do not add a
 second path to any of them.
 
-- **Import the models from `vultron.wire.csaf.models`.** The root is
-  `CommonSecurityAdvisoryFramework`. They are generated, then `ruff`-fixed and
-  formatted, and `pyright` skips the package; never edit it by hand
-  (CSAF-05-003).
+- **Import the models from `vultron.core.models.csaf`, in every layer.** The
+  domain owns them, so a core record can adopt a CSAF type and the wire imports
+  them from core (ADR-0225). The root is `CommonSecurityAdvisoryFramework`. They
+  are generated, then `ruff`-fixed and formatted, and `pyright` skips the
+  package; never edit it by hand (CSAF-05-003).
 - **Read the pin through `vultron.metadata.csaf.pin.load_pin()`.** The copy
   and its record sit in `third_party/csaf/`, outside `vultron/`, because they
   are third-party files and nothing reads them at runtime. The record

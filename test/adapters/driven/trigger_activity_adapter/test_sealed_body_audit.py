@@ -67,6 +67,8 @@ from vultron.core.models.fault_classes import (
     VULTRON_FAILURE_STATUS_ASSERTION_REFUSED,
 )
 from vultron.core.models.participant_status import ParticipantStatus
+from vultron.core.models.product import Product
+from vultron.core.models.product_status import ProductStatus
 from vultron.core.models.type_terms import names_type
 from vultron.core.models.vulnerability_item import (
     VulnerabilityItem,
@@ -562,6 +564,26 @@ RECIPES: dict[str, Recipe] = {
         in_reply_to=None,
         at=authored_at(),
     ),
+    "record_product_added": lambda w: w.adapter_as(
+        _CASE_ACTOR
+    ).record_product_added(
+        product=make(Product, name="Example Widget 2.4.1"),
+        participant_id=str(w.participant.id_),
+        case_id=w.case_id,
+        actor=_CASE_ACTOR,
+        in_reply_to=None,
+        at=authored_at(),
+    ),
+    "record_product_updated": lambda w: w.adapter_as(
+        _CASE_ACTOR
+    ).record_product_updated(
+        product=make(Product, name="Example Widget 2.4.2"),
+        case_id=w.case_id,
+        actor=_CASE_ACTOR,
+        cause_id=_CAUSE_ID,
+        in_reply_to=None,
+        at=authored_at(),
+    ),
     "record_case_reference_added": lambda w: w.adapter_as(
         _CASE_ACTOR
     ).record_case_reference_added(
@@ -797,6 +819,40 @@ RECIPES: dict[str, Recipe] = {
         item=make(
             VulnerabilityItem, ids=[VulnerabilityItemId.cve("CVE-2026-0002")]
         ),
+        case_id=w.case_id,
+        actor=_PEER,
+        to=[_ACTOR],
+        at=authored_at(),
+    ),
+    "offer_product_to_participant": lambda w: w.adapter_as(
+        _PEER
+    ).offer_product_to_participant(
+        product=make(Product, name="Offered product"),
+        participant_id=str(w.participant.id_),
+        case_id=w.case_id,
+        actor=_PEER,
+        to=[_ACTOR],
+        at=authored_at(),
+    ),
+    "add_product_status_to_participant": lambda w: w.adapter_as(
+        _PEER
+    ).add_product_status_to_participant(
+        status=make(
+            ProductStatus,
+            attributed_to=_PEER,
+            context=w.case_id,
+            product=f"{w.participant.id_}/products/1",
+            vulnerability_item=f"{w.case_id}/items/1",
+            product_status=["known_affected"],
+        ),
+        participant_id=str(w.participant.id_),
+        case_id=w.case_id,
+        actor=_PEER,
+        to=[_ACTOR],
+        at=authored_at(),
+    ),
+    "offer_product_update": lambda w: w.adapter_as(_PEER).offer_product_update(
+        product=make(Product, name="Renamed product"),
         case_id=w.case_id,
         actor=_PEER,
         to=[_ACTOR],

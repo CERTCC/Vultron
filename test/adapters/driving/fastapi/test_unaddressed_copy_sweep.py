@@ -92,6 +92,8 @@ _UNHANDLED = frozenset(
         "add_vulnerability_item_to_case",
         "add_case_reference_to_case",
         "update_vulnerability_item",
+        "add_product_to_participant",
+        "update_product",
     }
 )
 

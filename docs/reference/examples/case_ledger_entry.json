@@ -59,6 +59,8 @@
               "trackingIds": []
             }
           ],
+          "products": [],
+          "productStatuses": [],
           "embargoConsents": [],
           "joined": true
         }
@@ -115,10 +117,10 @@
       "verificationMethod": "https://vultron.example/organizations/vendorco#main-key",
       "proofPurpose": "assertionMethod",
       "created": "2026-06-01T19:12:00.000000+00:00",
-      "proofValue": "z2dGYxiig6sWaFWomR5TSYfNKpkCqFrQenhkudAchXyznFPucyLpxUmnrN2BYH96tjw5U6Z5f5KFr8HP4mYh2rte6"
+      "proofValue": "z5r8T37Ee6TZKVpGqEahdVVdUbiULA9BwqxJrtm18U5SAbGiUcEeFPgM7w9mGhNaJtVj1VsCxWTYGG68LVA1idsod"
     }
   },
   "prevLogHash": "41ebcb1d996477859b8fec00382f75af72401ede0814022bab3f0d54f1b25e0d",
-  "entryHash": "1b5d8896387f0fe335d504c63db4f01faf2d9a469c766e75101059ce365b125c",
+  "entryHash": "34c2b3a867f7fb4f03a595109d29ee99ba09e9080091b8543b072e3509ed9ddf",
   "receivedAt": "2024-01-01T12:00:00.000000+00:00"
 }

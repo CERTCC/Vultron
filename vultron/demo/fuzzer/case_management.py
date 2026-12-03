@@ -77,8 +77,8 @@ class AdmitCaseContentOffer(AdmitCaseContentOfferCapability, AlmostAlwaysFail):
 
     Semantic function:
         Condition — a CASE_MANAGER's deployment decides whether to admit an
-        offered vulnerability item, case reference or item update with no
-        review (CM-34-010).  Modeled as almost always failing, because the
+        offered vulnerability item, case reference, product or update with
+        no review (CM-34-010, CM-36-005).  Modeled as almost always failing, because the
         default asks: most deployments review what participants claim about
         a case, and only some trust their participants' identifiers and
         references enough to skip it.

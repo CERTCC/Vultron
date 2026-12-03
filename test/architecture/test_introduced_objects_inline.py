@@ -61,6 +61,8 @@ from vultron.wire.as2.factories import (
     add_log_entry_activity,
     add_note_to_case_activity,
     add_participant_to_case_activity,
+    add_product_status_to_participant_activity,
+    add_product_to_participant_activity,
     add_report_to_case_activity,
     add_status_to_case_activity,
     add_status_to_participant_activity,
@@ -74,6 +76,8 @@ from vultron.wire.as2.factories import (
     offer_case_participant_activity,
     offer_case_participant_role_activity,
     offer_case_reference_to_case_activity,
+    offer_product_to_participant_activity,
+    offer_product_update_activity,
     offer_vulnerability_item_to_case_activity,
     offer_vulnerability_item_update_activity,
     rm_create_report_activity,
@@ -168,6 +172,18 @@ INTRODUCES: dict[
         ),
         _example_object("add_case_reference_to_case"),
     ),
+    "add_product_to_participant_activity": (
+        lambda o: add_product_to_participant_activity(
+            o, _PARTICIPANT, _CASE, actor=_ACTOR, at=authored_at()
+        ),
+        _example_object("add_product_to_participant"),
+    ),
+    "add_product_status_to_participant_activity": (
+        lambda o: add_product_status_to_participant_activity(
+            o, _PARTICIPANT, _CASE, actor=_ACTOR, at=authored_at()
+        ),
+        _example_object("add_product_status_to_participant"),
+    ),
     "add_report_to_case_activity": (
         lambda o: add_report_to_case_activity(
             o, target=_CASE, actor=_ACTOR, at=authored_at()
@@ -243,6 +259,31 @@ BUILDS_WHAT_IT_INTRODUCES: dict[str, tuple[Callable[[], as_Activity], str]] = {
     "offer_vulnerability_item_update_activity": (
         lambda: offer_vulnerability_item_update_activity(
             _example_object("update_vulnerability_item")(),
+            target=_CASE,
+            actor=_ACTOR,
+            to=[_PEER],
+            at=authored_at(),
+        ),
+        "object",
+    ),
+    # A product offer introduces the Add it builds, which carries the
+    # product in full for the vendor's record (CM-36-005).
+    "offer_product_to_participant_activity": (
+        lambda: offer_product_to_participant_activity(
+            _example_object("add_product_to_participant")(),
+            _PARTICIPANT,
+            target=_CASE,
+            actor=_ACTOR,
+            to=[_PEER],
+            at=authored_at(),
+        ),
+        "object",
+    ),
+    # A product update offer introduces the Update it builds, which carries
+    # the product's id and the fields it changes (CM-36-005).
+    "offer_product_update_activity": (
+        lambda: offer_product_update_activity(
+            _example_object("update_product")(),
             target=_CASE,
             actor=_ACTOR,
             to=[_PEER],
@@ -368,6 +409,9 @@ INTRODUCES_NOTHING: dict[str, NoIntroduction] = {
     "update_participant_activity": _held("participant"),
     # The item it revises is one the case already lists (CM-34-005).
     "update_vulnerability_item_activity": _held("item"),
+    # The product it revises is one a vendor's record already holds
+    # (CM-36-007).
+    "update_product_activity": _held("product"),
     "update_embargo_consent_activity": _held("row"),
     "rm_engage_case_activity": _NAMES_CASE,
     "rm_defer_case_activity": _NAMES_CASE,

@@ -208,6 +208,9 @@ REPLICA_STATE_WRITES: dict[_Write, str] = {
             "ApplyRemoveNoteFromLedgerNode",
             "ApplyVulnerabilityItemFromLedgerNode",
             "ApplyVulnerabilityItemUpdateFromLedgerNode",
+            "ApplyProductFromLedgerNode",
+            "ApplyProductUpdateFromLedgerNode",
+            "ApplyProductStatusFromLedgerNode",
             "StoreRecordsReflectedEntryCarriesNode",
         )
     },

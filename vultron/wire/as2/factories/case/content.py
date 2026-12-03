@@ -29,12 +29,15 @@ from vultron.wire.as2.factories._context import (
 from vultron.wire.as2.vocab.activities.case.content import (
     _AddCaseReferenceToCaseActivity,
     _AddNoteToCaseActivity,
+    _AddProductStatusToParticipantActivity,
+    _AddProductToParticipantActivity,
     _AddReportToCaseActivity,
     _AddStatusToCaseActivity,
     _AddVulnerabilityItemToCaseActivity,
     _AnnounceVulnerabilityCaseActivity,
     _CreateCaseActivity,
     _UpdateCaseActivity,
+    _UpdateProductActivity,
     _UpdateVulnerabilityItemActivity,
 )
 from vultron.wire.as2.vocab.base.objects.activities.transitive import (
@@ -44,8 +47,13 @@ from vultron.wire.as2.vocab.base.objects.activities.transitive import (
     as_Update,
 )
 from vultron.wire.as2.vocab.base.objects.object_types import as_Note
+from vultron.wire.as2.vocab.objects.case_participant import (
+    as_CaseParticipantRef,
+)
 from vultron.wire.as2.vocab.objects.case_reference import as_CaseReference
 from vultron.wire.as2.vocab.objects.case_status import as_CaseStatus
+from vultron.wire.as2.vocab.objects.product import as_Product
+from vultron.wire.as2.vocab.objects.product_status import as_ProductStatus
 from vultron.wire.as2.vocab.objects.vulnerability_case import (
     as_VulnerabilityCase,
     as_VulnerabilityCaseRef,
@@ -303,6 +311,115 @@ def update_vulnerability_item_activity(
         _UpdateVulnerabilityItemActivity,
         at,
         lambda: {"object_": item, **with_case_context(kwargs, case)},
+    )
+
+
+def add_product_to_participant_activity(
+    product: as_Product,
+    participant: as_CaseParticipantRef,
+    case: as_VulnerabilityCaseRef,
+    *,
+    at: datetime,
+    **kwargs,
+) -> as_Add:
+    """Build an Add(Product)[target=CaseParticipant] with the case as ``context``.
+
+    A product is held on its vendor's participant record (CM-36-001), so the
+    ``Add`` targets that record, and ``context`` names the case
+    (CLP-07-007).  A participant's proposed product, offered to the
+    CASE_MANAGER, carries it in full (CM-36-005); so does the CASE_MANAGER's
+    ``add_product_to_participant`` ledger entry (CLP-07-021), which no
+    received use case handles (ADR-0140).
+
+    Args:
+        product: The product added to the record, carried inline.
+        participant: The vendor's participant record (or its URI).
+        case: The case (or its URI) whose participant record it is.
+        **kwargs: Optional AS2 fields forwarded to the constructor
+            (e.g. ``actor``, ``id_``).
+
+    Raises:
+        VultronActivityConstructionError: If Pydantic validation fails.
+    """
+    return build_activity(
+        "add_product_to_participant_activity",
+        _AddProductToParticipantActivity,
+        at,
+        lambda: {
+            "object_": product,
+            "target": participant,
+            **with_case_context(kwargs, case),
+        },
+    )
+
+
+def add_product_status_to_participant_activity(
+    status: as_ProductStatus,
+    participant: as_CaseParticipantRef,
+    case: as_VulnerabilityCaseRef,
+    *,
+    at: datetime,
+    **kwargs,
+) -> as_Add:
+    """Build an Add(ProductStatus)[target=CaseParticipant], ``context`` the case.
+
+    An author's status of a product the vendor's participant record holds
+    (CM-37-007): the ``Add`` targets that record, carries the status in
+    full, and ``context`` names the case (CLP-07-007).  The author sends it
+    to the CASE_MANAGER, which admits it whole or refuses it whole.
+
+    Args:
+        status: The product status added to the record, carried inline.
+        participant: The vendor's participant record (or its URI).
+        case: The case (or its URI) whose participant record it is.
+        **kwargs: Optional AS2 fields forwarded to the constructor
+            (e.g. ``actor``, ``to``, ``id_``).
+
+    Raises:
+        VultronActivityConstructionError: If Pydantic validation fails.
+    """
+    return build_activity(
+        "add_product_status_to_participant_activity",
+        _AddProductStatusToParticipantActivity,
+        at,
+        lambda: {
+            "object_": status,
+            "target": participant,
+            **with_case_context(kwargs, case),
+        },
+    )
+
+
+def update_product_activity(
+    product: as_Product,
+    case: as_VulnerabilityCaseRef,
+    *,
+    at: datetime,
+    **kwargs,
+) -> as_Update:
+    """Build an Update(Product) with the case as its ``context``.
+
+    As :func:`update_vulnerability_item_activity`, for a product a vendor's
+    participant record holds (CM-36-007): the participant's proposed change
+    carries the product's id, its name and only the other fields it
+    changes (CM-36-005), and the CASE_MANAGER's ``update_product`` ledger
+    entry carries the revised product in full (CLP-07-021).  No received
+    use case handles it (ADR-0140).
+
+    Args:
+        product: The ``as_Product`` the update states, inline.
+        case: The case (or its URI) whose participant record holds it.
+        **kwargs: Optional AS2 fields forwarded to the constructor
+            (e.g. ``actor``, ``id_``).
+
+    Raises:
+        VultronActivityConstructionError: If Pydantic validation fails.
+    """
+    return build_activity(
+        "update_product_activity",
+        _UpdateProductActivity,
+        at,
+        lambda: {"object_": product, **with_case_context(kwargs, case)},
     )
 
 

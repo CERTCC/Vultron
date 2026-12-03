@@ -150,6 +150,23 @@ _BODIES: dict[str, dict[str, Any]] = {
         "item_id": "urn:uuid:item",
         "name": "Item",
     },
+    "offer-product-to-participant": {
+        "case_id": _CASE,
+        "participant_id": "urn:uuid:participant",
+        "name": "Product",
+    },
+    "offer-product-update": {
+        "case_id": _CASE,
+        "product_id": "urn:uuid:product",
+        "name": "Product",
+    },
+    "add-product-status": {
+        "case_id": _CASE,
+        "participant_id": "urn:uuid:participant",
+        "product_id": "urn:uuid:product",
+        "vulnerability_item_id": "urn:uuid:item",
+        "product_status": ["known_affected"],
+    },
     "accept-case-content-offer": {
         "case_id": _CASE,
         "offer_id": "urn:uuid:offer",

@@ -37,6 +37,8 @@
           "trackingIds": []
         }
       ],
+      "products": [],
+      "productStatuses": [],
       "embargoConsents": [],
       "joined": true
     },
@@ -68,6 +70,8 @@
           "trackingIds": []
         }
       ],
+      "products": [],
+      "productStatuses": [],
       "embargoConsents": [],
       "joined": true
     }

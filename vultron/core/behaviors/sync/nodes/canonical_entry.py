@@ -97,6 +97,11 @@ _CANONICAL_PAYLOAD_SIGNATURES: tuple[tuple[str, str], ...] = (
     # CASE_MANAGER-authored record of an item update it admitted, carrying
     # the revised item in full (update_vulnerability_item, CM-34-005).
     ("Update", "VulnerabilityItem"),
+    # CASE_MANAGER-authored records of a product it admitted onto a vendor's
+    # participant record, and of a product update it admitted, each carrying
+    # the product in full (CM-36-001, CM-36-007).
+    ("Add", "Product"),
+    ("Update", "Product"),
     # A participant's offer of the act itself: Offer(Add(VulnerabilityItem)),
     # Offer(Add(CaseReference)) or Offer(Update(VulnerabilityItem)),
     # committed as received (CM-34-001 to CM-34-003).  Participant-authored.
@@ -105,6 +110,9 @@ _CANONICAL_PAYLOAD_SIGNATURES: tuple[tuple[str, str], ...] = (
     ("Offer", "Add"),
     ("Offer", "Update"),
     ("Add", "ParticipantStatus"),
+    # An author's product status of a vendor's product, committed as
+    # received (add_product_status_to_participant, CM-37-003).
+    ("Add", "ProductStatus"),
     # The Case Owner's activation of a proposed embargo (ADR-0180), the pair
     # of the Remove that ends one.
     ("Add", "EmbargoEvent"),

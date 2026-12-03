@@ -39,6 +39,7 @@ from vultron.core.behaviors.case.nodes.reference_list import (
 )
 from vultron.core.behaviors.note.nodes.storage import AttachNoteToCaseNode
 from vultron.core.behaviors.sender_entitlement import SenderIsNoteAuthorNode
+from vultron.errors import VultronWiringError
 from vultron.wire.as2.vocab.base.objects.object_types import as_Note
 from vultron.wire.as2.vocab.objects.vulnerability_case import (
     as_VulnerabilityCase,
@@ -199,3 +200,11 @@ def test_note_author_guard_for_unknown_note_fails(dl):
     result = _run(dl, _note_author_guard(sender))
 
     assert result.status == Status.FAILURE
+
+
+def test_pending_guard_with_no_list_needs_a_presence_read_of_its_own(dl):
+    """``field=None`` is for a subclass that reads presence itself."""
+    node = CaseReferenceEditPendingNode(REF, CASE_ID, None, True)
+
+    with pytest.raises(VultronWiringError, match="no case list"):
+        node._present(_case(dl))

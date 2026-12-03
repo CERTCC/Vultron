@@ -26,10 +26,11 @@ singletons:
 The matching STOCHASTIC singleton lives in the simulation layer
 (:data:`vultron.demo.fuzzer.bundles.case_content_offer.CASE_CONTENT_OFFER_STOCHASTIC`).
 
-One call-out point serves the three offers a participant may make: a new
+One call-out point serves every offer a participant may make: a new
 vulnerability item, a new case reference and an item update (CM-34-001 to
-CM-34-003).  Admission is a choice, not a rule (CM-34-010, ADR-0187), so
-the default asks: the field defaults to the floor whatever its stochastic
+CM-34-003), and a new product and a product update (CM-36-005).
+Admission is a choice, not a rule (CM-34-010, ADR-0187), so the default
+asks: the field defaults to the floor whatever its stochastic
 counterpart's probability.  The gate is not security-significant
 (BT-23-012): it admits case content, never a case state or an embargo
 consequence, and the admission it opens refuses any offer that is not

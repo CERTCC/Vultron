@@ -146,10 +146,11 @@ decision with no way to impose case state or an embargo consequence on another
 party. The ceiling/floor rule governs them (BT-23-002/006/007).
 
 `CaseContentOfferCallOutBundle.admit_offer_factory` (`AdmitCaseContentOffer`,
-CM-34-010) does not qualify either: it admits case content, never a case state or
-an embargo consequence, and the admission it opens still refuses an offer that is
-not admissible. It defaults to the floor (hold) for another reason: CM-34-010 makes
-asking the default, so `CASE_CONTENT_OFFER_AUTO_ADMIT` is an explicit opt-in.
+CM-34-010, product offers too per CM-36-005) does not qualify either: it admits
+case content, never a case state or an embargo consequence, and the admission it
+opens still refuses an offer that is not admissible. It defaults to the floor
+(hold) for another reason: CM-34-010 makes asking the default, so
+`CASE_CONTENT_OFFER_AUTO_ADMIT` is an explicit opt-in.
 
 ---
 

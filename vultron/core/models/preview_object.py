@@ -64,6 +64,7 @@ from pydantic import (
     BaseModel,
     ConfigDict,
     Field,
+    RootModel,
     SerializationInfo,
     SerializerFunctionWrapHandler,
     ValidationInfo,
@@ -75,6 +76,9 @@ from pydantic import (
 from pydantic.alias_generators import to_camel
 from pydantic.fields import FieldInfo
 
+from vultron.core.models._helpers.generated_csaf import (
+    is_generated_csaf_module,
+)
 from vultron.core.models._helpers.timestamps import as_utc, format_timestamp
 from vultron.core.models.base import (
     CoreObject,
@@ -229,6 +233,19 @@ class PreviewValue(_LooseForm):
     )
 
 
+class CsafPreviewValue(PreviewValue):
+    """A generated CSAF value as a preview shows it (ADR-0225).
+
+    The base of the loose form of every model generated from the pinned
+    CSAF schema.  It derives no camelCase alias: a generated field's name
+    is CSAF's own spelling, which a loose form keeps.
+    """
+
+    model_config = ConfigDict(
+        alias_generator=None, populate_by_name=True, extra="forbid"
+    )
+
+
 #: Classes a preview holds as they are: the marker and preview types already
 #: loose.  ``BaseModel`` and the bare ``CoreObject`` stand for any object, so
 #: they are held as declared too (:func:`_is_loosenable`).
@@ -243,7 +260,11 @@ def _has_own_wire_shape(cls: type[BaseModel]) -> bool:
     has no fields on the wire to cut, and a preview shows it whole or
     withholds it, as it does a string.  A ``wrap`` serializer, such as the
     one every AS2 object adds its ``@context`` with, still writes the fields.
+    A ``RootModel``, such as a CSAF package URL, is written as its one root
+    value, so it is shown whole or withheld too.
     """
+    if issubclass(cls, RootModel):
+        return True
     serializers = cls.__pydantic_decorators__.model_serializers.values()
     return any(serializer.info.mode == "plain" for serializer in serializers)
 
@@ -537,7 +558,11 @@ def _base_form(cls: type[BaseModel]) -> type[PreviewObject | PreviewValue]:
     ancestors = _form_ancestors(cls)
     if ancestors:
         return loose_form(ancestors[0])
-    return PreviewObject if issubclass(cls, CoreObject) else PreviewValue
+    if issubclass(cls, CoreObject):
+        return PreviewObject
+    if is_generated_csaf_module(cls.__module__):
+        return CsafPreviewValue
+    return PreviewValue
 
 
 def _reference_name(cls: type[BaseModel]) -> str:

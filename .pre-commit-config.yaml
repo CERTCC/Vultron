@@ -320,7 +320,7 @@ repos:
         # for a deletion and for CI.
         entry: uv run csaf-models --check
         language: system
-        files: ^(third_party/csaf/.*|vultron/wire/csaf/.*|vultron/metadata/csaf/(regenerate|pin)\.py|vultron/metadata/generated_files\.py|pyproject\.toml|uv\.lock)$
+        files: ^(third_party/csaf/.*|vultron/core/models/csaf/.*|vultron/metadata/csaf/(regenerate|pin)\.py|vultron/metadata/generated_files\.py|pyproject\.toml|uv\.lock)$
         pass_filenames: false
 
       - id: vince-data-check

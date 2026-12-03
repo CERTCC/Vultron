@@ -16,7 +16,7 @@ import pytest
 from pydantic import ValidationError
 
 from test.wire.csaf._documents import minimal_csaf_document, section
-from vultron.wire.csaf.models import CommonSecurityAdvisoryFramework
+from vultron.core.models.csaf import CommonSecurityAdvisoryFramework
 
 
 def test_the_models_accept_a_schema_valid_document() -> None:

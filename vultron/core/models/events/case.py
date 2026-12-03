@@ -8,6 +8,7 @@ from vultron.core.models.events.base import (
     MessageSemantics,
     VultronEvent,
 )
+from vultron.core.models.product_status import ProductStatus
 
 if TYPE_CHECKING:
     from vultron.core.models.case import VulnerabilityCase
@@ -160,6 +161,86 @@ class UpdateVulnerabilityItemReceivedEvent(LedgerPositionedEvent):
 
     @property
     def item_id(self) -> str | None:
+        return self.object_id
+
+    @property
+    def case_id(self) -> str | None:
+        return self.context_id
+
+
+class AddProductToParticipantReceivedEvent(LedgerPositionedEvent):
+    """The CASE_MANAGER added a product to a vendor's record (CM-36-001).
+
+    ``Add(Product)[target=CaseParticipant]``: the CASE_MANAGER's own record,
+    carrying the product in full, of a product offer it admitted
+    (CM-34-005, CLP-07-021); ``context`` names the case.  No received use
+    case handles it: a participant copies the product from the committed
+    entry (ADR-0140 item 5).
+    """
+
+    semantic_type: Literal[MessageSemantics.ADD_PRODUCT_TO_PARTICIPANT] = (
+        MessageSemantics.ADD_PRODUCT_TO_PARTICIPANT
+    )
+
+    @property
+    def product_id(self) -> str | None:
+        return self.object_id
+
+    @property
+    def participant_id(self) -> str | None:
+        return self.target_id
+
+    @property
+    def case_id(self) -> str | None:
+        return self.context_id
+
+
+class AddProductStatusToParticipantReceivedEvent(LedgerPositionedEvent):
+    """An author added a product status to a vendor's record (CM-37-003).
+
+    ``Add(ProductStatus)[target=CaseParticipant]``: the status in full, sent
+    to the CASE_MANAGER, which admits it whole or refuses it whole;
+    ``context`` names the case.
+    """
+
+    semantic_type: Literal[
+        MessageSemantics.ADD_PRODUCT_STATUS_TO_PARTICIPANT
+    ] = MessageSemantics.ADD_PRODUCT_STATUS_TO_PARTICIPANT
+
+    @property
+    def status_id(self) -> str | None:
+        return self.object_id
+
+    @property
+    def status(self) -> ProductStatus | None:
+        """The carried status, when the ``Add`` carries one inline."""
+        obj = self.object_
+        return obj if isinstance(obj, ProductStatus) else None
+
+    @property
+    def participant_id(self) -> str | None:
+        return self.target_id
+
+    @property
+    def case_id(self) -> str | None:
+        return self.context_id
+
+
+class UpdateProductReceivedEvent(LedgerPositionedEvent):
+    """The CASE_MANAGER changed a product a vendor's record holds (CM-36-007).
+
+    ``Update(Product)``: the CASE_MANAGER's own record, carrying the revised
+    product in full, of a product update it admitted (CM-34-005,
+    CLP-07-021); ``context`` names the case.  No received use case handles
+    it (ADR-0140 item 5).
+    """
+
+    semantic_type: Literal[MessageSemantics.UPDATE_PRODUCT] = (
+        MessageSemantics.UPDATE_PRODUCT
+    )
+
+    @property
+    def product_id(self) -> str | None:
         return self.object_id
 
     @property

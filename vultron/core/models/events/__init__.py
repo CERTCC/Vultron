@@ -43,6 +43,8 @@ from vultron.core.models.events.base import (
 )
 from vultron.core.models.events.case import (
     AddCaseReferenceToCaseReceivedEvent,
+    AddProductStatusToParticipantReceivedEvent,
+    AddProductToParticipantReceivedEvent,
     AddReportToCaseReceivedEvent,
     AddVulnerabilityItemToCaseReceivedEvent,
     CloseCaseReceivedEvent,
@@ -50,16 +52,23 @@ from vultron.core.models.events.case import (
     DeferCaseReceivedEvent,
     EngageCaseReceivedEvent,
     UpdateCaseOwnerReceivedEvent,
+    UpdateProductReceivedEvent,
     UpdateVulnerabilityItemReceivedEvent,
 )
 from vultron.core.models.events.case_content_offer import (
     AcceptCaseReferenceOfferReceivedEvent,
+    AcceptProductOfferReceivedEvent,
+    AcceptProductUpdateOfferReceivedEvent,
     AcceptVulnerabilityItemOfferReceivedEvent,
     AcceptVulnerabilityItemUpdateOfferReceivedEvent,
     OfferCaseReferenceToCaseReceivedEvent,
+    OfferProductToParticipantReceivedEvent,
+    OfferProductUpdateReceivedEvent,
     OfferVulnerabilityItemToCaseReceivedEvent,
     OfferVulnerabilityItemUpdateReceivedEvent,
     RejectCaseReferenceOfferReceivedEvent,
+    RejectProductOfferReceivedEvent,
+    RejectProductUpdateOfferReceivedEvent,
     RejectVulnerabilityItemOfferReceivedEvent,
     RejectVulnerabilityItemUpdateOfferReceivedEvent,
 )
@@ -154,6 +163,15 @@ AnyReceivedEvent = (
     | OfferVulnerabilityItemUpdateReceivedEvent
     | AcceptVulnerabilityItemUpdateOfferReceivedEvent
     | RejectVulnerabilityItemUpdateOfferReceivedEvent
+    | AddProductStatusToParticipantReceivedEvent
+    | AddProductToParticipantReceivedEvent
+    | UpdateProductReceivedEvent
+    | OfferProductToParticipantReceivedEvent
+    | AcceptProductOfferReceivedEvent
+    | RejectProductOfferReceivedEvent
+    | OfferProductUpdateReceivedEvent
+    | AcceptProductUpdateOfferReceivedEvent
+    | RejectProductUpdateOfferReceivedEvent
     | CloseCaseReceivedEvent
     |
     # actor
@@ -262,6 +280,15 @@ __all__ = [
     "RejectVulnerabilityItemOfferReceivedEvent",
     "UpdateVulnerabilityItemReceivedEvent",
     "OfferVulnerabilityItemUpdateReceivedEvent",
+    "AcceptProductOfferReceivedEvent",
+    "AcceptProductUpdateOfferReceivedEvent",
+    "AddProductStatusToParticipantReceivedEvent",
+    "AddProductToParticipantReceivedEvent",
+    "OfferProductToParticipantReceivedEvent",
+    "OfferProductUpdateReceivedEvent",
+    "RejectProductOfferReceivedEvent",
+    "RejectProductUpdateOfferReceivedEvent",
+    "UpdateProductReceivedEvent",
     "AcceptVulnerabilityItemUpdateOfferReceivedEvent",
     "RejectVulnerabilityItemUpdateOfferReceivedEvent",
     "CloseCaseReceivedEvent",

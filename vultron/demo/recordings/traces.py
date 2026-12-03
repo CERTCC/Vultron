@@ -204,6 +204,37 @@ VERDICT_FIELDS: frozenset[str] = frozenset(
         "value",
         "vulnerabilityItems",
         "vulnerabilityReports",
+        # A vendor's products (CM-36-001), and the CSAF full product name
+        # fields they hold, in CSAF's own spelling inside the helpers and
+        # paths (CM-36-003, CM-36-004).
+        "products",
+        "branches",
+        "productIdentificationHelper",
+        "beginningProductReference",
+        "subpaths",
+        "next_product_reference",
+        "cpe",
+        "purls",
+        "hashes",
+        "file_hashes",
+        "algorithm",
+        "filename",
+        "model_numbers",
+        "sbom_urls",
+        "serial_numbers",
+        "skus",
+        "x_generic_uris",
+        "namespace",
+        "uri",
+        # Every author's product statuses (CM-37-002), and the CSAF lists,
+        # remediations and flags each states, in CSAF's own spelling inside
+        # the remediations and flags (CM-37-004).
+        "productStatuses",
+        "product",
+        "vulnerabilityItem",
+        "productStatus",
+        "remediations",
+        "flags",
         # The case inputs a proposal states (CP-01-022).  A stated
         # disclosure date is the proposer's, not the clock's, so it is kept
         # and its presence compared; its value reads as a placeholder like

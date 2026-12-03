@@ -78,6 +78,8 @@ from .case import (
 from .content_offer import (
     AcceptCaseContentOfferRequest,
     OfferCaseReferenceToCaseRequest,
+    OfferProductToParticipantRequest,
+    OfferProductUpdateRequest,
     OfferVulnerabilityItemToCaseRequest,
     OfferVulnerabilityItemUpdateRequest,
     RejectCaseContentOfferRequest,
@@ -90,6 +92,7 @@ from .embargo import (
     TerminateEmbargoRequest,
     WithdrawEmbargoRequest,
 )
+from .product_status import AddProductStatusRequest
 from .report import (
     AckReportRequest,
     InvalidateReportRequest,
@@ -106,6 +109,9 @@ __all__ = [
     "OfferCaseReferenceToCaseRequest",
     "OfferVulnerabilityItemToCaseRequest",
     "OfferVulnerabilityItemUpdateRequest",
+    "OfferProductToParticipantRequest",
+    "OfferProductUpdateRequest",
+    "AddProductStatusRequest",
     "RejectCaseContentOfferRequest",
     "AcceptActorRecommendationRequest",
     "AcceptCaseInviteRequest",

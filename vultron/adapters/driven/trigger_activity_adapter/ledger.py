@@ -50,12 +50,14 @@ from vultron.core.models.case_status import CaseStatus
 from vultron.core.models.embargo_consent import EmbargoConsent
 from vultron.core.models.embargo_event import EmbargoEvent
 from vultron.core.models.participant_status import ParticipantStatus
+from vultron.core.models.product import Product
 from vultron.core.models.vulnerability_item import VulnerabilityItem
 from vultron.core.ports.case_outbox import CaseOutboxPersistence
 from vultron.errors import VultronNotFoundError
 from vultron.wire.as2.factories import (
     add_case_reference_to_case_activity,
     add_participant_to_case_activity,
+    add_product_to_participant_activity,
     add_report_to_case_activity,
     add_status_to_case_activity,
     add_status_to_participant_activity,
@@ -66,6 +68,7 @@ from vultron.wire.as2.factories import (
     update_case_activity,
     update_embargo_consent_activity,
     update_participant_activity,
+    update_product_activity,
     update_vulnerability_item_activity,
 )
 from vultron.wire.as2.factories.case import (
@@ -225,6 +228,57 @@ class _LedgerRecordsMixin:
             in_reply_to=in_reply_to,
             id_=derived_activity_id(
                 "case-reference-added-to-case", actor, case_id, reference.id_
+            ),
+            at=at,
+        )
+        return _seal_record(self._dl, activity)
+
+    def record_product_added(
+        self,
+        product: Product,
+        participant_id: str,
+        case_id: str,
+        actor: str,
+        *,
+        in_reply_to: str | None,
+        at: datetime,
+    ) -> tuple[str, str]:
+        """Build and seal ``Add(Product)[target=CaseParticipant]``, the product in full."""
+        activity = add_product_to_participant_activity(
+            product,
+            participant_id,
+            case_id,
+            actor=actor,
+            in_reply_to=in_reply_to,
+            id_=derived_activity_id(
+                "product-added-to-participant",
+                actor,
+                case_id,
+                participant_id,
+                product.id_,
+            ),
+            at=at,
+        )
+        return _seal_record(self._dl, activity)
+
+    def record_product_updated(
+        self,
+        product: Product,
+        case_id: str,
+        actor: str,
+        cause_id: str,
+        *,
+        in_reply_to: str | None,
+        at: datetime,
+    ) -> tuple[str, str]:
+        """Build and seal ``Update(Product)``, the revised product in full."""
+        activity = update_product_activity(
+            product,
+            case_id,
+            actor=actor,
+            in_reply_to=in_reply_to,
+            id_=derived_activity_id(
+                "product-updated", actor, cause_id, product.id_
             ),
             at=at,
         )

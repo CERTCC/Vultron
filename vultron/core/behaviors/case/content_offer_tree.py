@@ -26,8 +26,9 @@ so the received tree and the CASE_MANAGER's triggers compose the same ones:
   (CM-34-004, CM-34-006).
 
 :func:`create_case_content_offer_received_tree` is the CASE_MANAGER's
-handling of a fresh offer, of any kind: a new item, a new reference or an
-item update (CM-34-001 to CM-34-003).
+handling of a fresh offer, of any kind: a new item, a new reference, an
+item update (CM-34-001 to CM-34-003), or a new product or a product update
+(CM-36-005).
 """
 
 import py_trees
@@ -49,9 +50,7 @@ from vultron.core.behaviors.case.nodes.content_offer import (
     HoldCaseContentOfferNode,
 )
 from vultron.core.behaviors.case.nodes.content_offer_guards import (
-    OfferedItemIsNotHeldNode,
-    OfferedRecordIsListedNode,
-    OfferedUpdateChangesNothingNode,
+    OfferFailsCheckNode,
     OfferIsAdmissibleNode,
     OfferIsNotAnsweredNode,
     OfferIsNotARepeatNode,
@@ -63,6 +62,7 @@ from vultron.core.behaviors.case.receive_activity_tree import (
 from vultron.core.behaviors.sender_entitlement import SenderRule
 from vultron.core.behaviors.sender_guard import SenderCheckContext
 from vultron.core.models.case_content_offer import CaseContentOfferKind
+from vultron.core.services.content_offer_admission import OFFER_CHECKS
 
 
 def admit_case_content_offer_bt(
@@ -125,42 +125,22 @@ def _declines(
 ) -> list[py_trees.behaviour.Behaviour]:
     """The branches that decline *kind*'s offer at once, each with its reason.
 
-    Each pairs a condition read from the committed offer with
+    One per check of the kind (:data:`OFFER_CHECKS`), each pairing the
+    check, read from the committed offer, with
     :func:`decline_case_content_offer_bt`, so the offer is answered rather
-    than held for a decision that could only refuse it (CM-34-004).
+    than held for a decision that could only refuse it (CM-34-004,
+    CM-36-006).
     """
-    if kind.updates:
-        reasons: list[tuple[str, py_trees.behaviour.Behaviour, str]] = [
-            (
-                "NotHeld",
-                OfferedItemIsNotHeldNode(),
-                "the case does not hold this vulnerability item (CM-34-008)",
-            ),
-            (
-                "ChangesNothing",
-                OfferedUpdateChangesNothingNode(),
-                "the vulnerability item already holds every value this"
-                " update supplies (CM-34-007)",
-            ),
-        ]
-    else:
-        reasons = [
-            (
-                "AlreadyListed",
-                OfferedRecordIsListedNode(),
-                f"the case already lists this {kind.label} (CM-34-004)",
-            )
-        ]
     return [
         py_trees.composites.Sequence(
-            name=f"{label}{suffix}",
+            name=f"{label}{check.name}",
             memory=False,
             children=[
-                condition,
-                decline_case_content_offer_bt(reason, in_selector=True),
+                OfferFailsCheckNode(check),
+                decline_case_content_offer_bt(check.reason, in_selector=True),
             ],
         )
-        for suffix, condition, reason in reasons
+        for check in OFFER_CHECKS[kind.offer.value]
     ]
 
 
@@ -199,6 +179,10 @@ def create_case_content_offer_received_tree(
     sender is answered (CM-34-004).  An update offer is declined when the
     case does not hold its item (CM-34-008) or when the item already holds
     every value it supplies (CM-34-007): an admission would change nothing.
+    A product offer is declined by the first of its checks that refuses it:
+    a target that is not a vendor's record, a product the case already
+    holds or does not hold, a combined product naming a product the case
+    does not hold, and an update that changes nothing (CM-36-006).
     A resend of an offer already received meets the seen-before door; a run
     of an offer the ledger shows answered, such as one re-run from holding,
     is ``SKIPPED`` before anything is written, so no offer is answered
