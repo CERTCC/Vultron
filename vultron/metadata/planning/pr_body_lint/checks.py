@@ -259,6 +259,27 @@ def _check_sections(body: _Body, facts: BodyFacts) -> Iterator[Finding]:
         )
 
 
+#: The section listing the decisions the work made (PRB-15, PAD-21-011).
+DECISIONS_SECTION = "Decisions I made"
+
+
+def _check_decisions(body: _Body) -> Iterator[Finding]:
+    """PRB-15: every PR lists its decisions, or says ``None.``."""
+    section = body.section(DECISIONS_SECTION)
+    if section is None:
+        yield Finding(
+            "PRB-15",
+            f"no `## {DECISIONS_SECTION}` section; list each decision the "
+            f"work made, or write `None.`",
+        )
+    elif not any(line.strip() for line in section):
+        yield Finding(
+            "PRB-15",
+            f"`## {DECISIONS_SECTION}` is empty; list each decision the work "
+            f"made, or write `None.`",
+        )
+
+
 def _check_specs(body: _Body, facts: BodyFacts) -> Iterator[Finding]:
     """PRB-05 and PRB-06."""
     if facts.pr_type is not PrType.IMPLEMENTATION:
@@ -519,6 +540,7 @@ def lint_body(text: str, facts: BodyFacts) -> list[Finding]:
     findings = [
         *_check_closing(body),
         *_check_sections(body, facts),
+        *_check_decisions(body),
         *_check_specs(body, facts),
         *_check_docs(body, facts),
         *_check_amended(body, facts),

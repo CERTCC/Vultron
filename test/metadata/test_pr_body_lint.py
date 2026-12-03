@@ -65,13 +65,17 @@ def _body(
     *,
     top: str = "- Closes #1\n- Closes #2",
     summary: str = "Adds a thing.\n\nIssues: closed 2, opened 0\n" + QUESTIONS,
+    decisions: str | None = "None.",
     specs: str | None = MANIFEST,
     amended: str | None = None,
     docs: str | None = "Docs: no docs impact — internal tooling only",
     verification: str | None = "- All tests pass",
     tail: str = ATTRIBUTION,
 ) -> str:
-    parts = [top, f"## Summary\n\n{summary}", "## Changes\n\n- a change"]
+    parts = [top, f"## Summary\n\n{summary}"]
+    if decisions is not None:
+        parts.append(f"## Decisions I made\n\n{decisions}")
+    parts.append("## Changes\n\n- a change")
     if specs is not None:
         parts.append(f"## Specs\n\n{specs}")
     if amended is not None:
@@ -202,13 +206,50 @@ class TestClosesOnePerLine:
 @pytest.mark.spec("PAD-20-001")
 class TestRequiredSections:
     def test_missing_summary_and_changes_are_found(self):
-        body = "- Closes #1\n\n## Specs\n\nnothing\n"
+        body = "- Closes #1\n\n## Decisions I made\n\nNone.\n"
         found = lint_body(body, DOCS)
         assert [f.rule_id for f in found] == ["PRB-03", "PRB-03"]
 
     def test_a_heading_inside_a_fence_is_not_a_section(self):
-        body = "- Closes #1\n\n```md\n## Summary\n\n## Changes\n```\n"
+        body = (
+            "- Closes #1\n\n```md\n## Summary\n\n## Changes\n```\n\n"
+            "## Decisions I made\n\nNone.\n"
+        )
         assert _ids(body, DOCS) == ["PRB-03", "PRB-03"]
+
+
+@pytest.mark.spec("PAD-20-001", "PAD-21-011")
+class TestDecisionsSection:
+    """PRB-15: every PR lists the decisions its work made."""
+
+    def test_an_implementation_body_without_it_is_found(self):
+        assert _ids(_body(decisions=None), FINAL) == ["PRB-15"]
+
+    def test_a_docs_body_without_it_is_found(self):
+        body = _body(
+            summary="Edits a note.",
+            decisions=None,
+            specs=None,
+            docs=None,
+            verification=None,
+        )
+        assert _ids(body, DOCS) == ["PRB-15"]
+
+    def test_an_empty_section_is_found(self):
+        assert _ids(_body(decisions="")) == ["PRB-15"]
+
+    def test_a_section_of_only_a_comment_is_empty(self):
+        assert _ids(_body(decisions="<!-- or None. -->")) == ["PRB-15"]
+
+    def test_none_passes(self):
+        assert _ids(_body(decisions="None.")) == []
+
+    def test_listed_and_queued_decisions_pass(self):
+        decisions = (
+            "- Kept the old field name, since nothing reads the new one.\n"
+            "- **Queued, holds this PR:** rewrote a spec rule's reason."
+        )
+        assert _ids(_body(decisions=decisions)) == []
 
 
 @pytest.mark.spec("PAD-20-001")

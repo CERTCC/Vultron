@@ -94,6 +94,10 @@ For `implementation`:
 Issues: closed <N>, opened <M>
 Questions: asked <A>, filed <F>
 
+## Decisions I made
+
+- <one plain line per decision; **Queued:** marks a queued one, or write None.>
+
 ## Changes
 
 - **`path/to/file.py`**: <what changed and why>
@@ -127,6 +131,10 @@ For `docs`:
 ## Summary
 
 <1–2 sentences>
+
+## Decisions I made
+
+- <one plain line per decision; **Queued:** marks a queued one, or write None.>
 
 ## Changes
 

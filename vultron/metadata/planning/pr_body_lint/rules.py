@@ -121,6 +121,12 @@ RULES: tuple[Rule, ...] = (
         "branch is not #N's claim branch `<prefix>/<N>-<slug>`, and the open "
         "PR's `closingIssuesReferences` does not hold N.",
     ),
+    Rule(
+        "PRB-15",
+        "decisions-section",
+        "Every PR has a `## Decisions I made` section with at least one "
+        "non-blank line (`None.` when the work met no decision).",
+    ),
 )
 
 

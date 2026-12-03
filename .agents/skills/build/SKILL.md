@@ -333,9 +333,10 @@ later) are separate decisions. Apply
   way to get the PR merged, and do not park the rationale in a learning file as a
   substitute for doing the work. Only second-order findings are eligible, apart
   from the missing check of Phase 4 step 4, tier 2.
-- Inverts a premise the issue or its specs/ADRs rested on → Gate 2: explain the
-  overturned premise, ask if/what to file. On silence (unattended), **halt** —
-  leave the PR blocked rather than acting on the new premise unreviewed.
+- Inverts a premise the issue or its specs/ADRs rested on → Gate 2: rewrite the
+  premise where it is written, build on it, and queue it with the overturned
+  premise explained (`shared/deciding-and-queuing.md` § 4). The PR stays in
+  draft until the maintainer answers, on silence too.
 
 ### Phase 6 — Validate
 
