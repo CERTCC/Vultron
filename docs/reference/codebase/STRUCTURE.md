@@ -12,7 +12,7 @@ stakeholder_type: [project-contributor]
 |------|---------|----------|
 | `vultron/` | Main Python package — all production source | `pyproject.toml` `[tool.setuptools.packages.find]` |
 | `vultron/core/` | Domain layer: models, ports, use cases, states, behaviors, services, predicates, participants, scoring, case-state hypercube, and the two dispatchers (`dispatcher.py` for received activities, `trigger_dispatcher.py` for trigger verbs) | `vultron/core/AGENTS.md` |
-| `vultron/wire/` | Wire format layer: AS2 vocabulary, parser, unknown-key disposition, rehydration, semantic extractor, factories; CSAF 2.1 models generated from the pinned local copy of the schemas (`csaf/`) | `vultron/wire/as2/AGENTS.md`, `vultron/wire/csaf/__init__.py` |
+| `vultron/wire/` | Wire format layer: AS2 vocabulary, parser, unknown-key disposition, rehydration, semantic extractor, factories; the CSAF 2.1 document reader and projection (`csaf/`), over the models core owns (`vultron/core/models/csaf/`) | `vultron/wire/as2/AGENTS.md`, `vultron/wire/csaf/__init__.py` |
 | `vultron/adapters/` | Adapter layer: driving (FastAPI HTTP, CLI, shared-inbox stub), driven (SQLite, delivery, trigger-activity adapter, wire render), connectors, outbox dead-letter and sealed-body helpers | `vultron/adapters/AGENTS.md` |
 | `vultron/semantic_registry/` | Ordered ActivityStreams pattern registry and `use_case_map()` for received activities | `vultron/semantic_registry/__init__.py` |
 | `vultron/trigger_registry/` | Verb-keyed `TRIGGER_REGISTRY` table for trigger use cases, one sub-module per domain (ADR-0110); a data table for enumeration, not a router | `vultron/trigger_registry/__init__.py` |
@@ -124,7 +124,7 @@ stakeholder_type: [project-contributor]
   - `nav-usability` → `vultron.metadata.docs.nav_usability:main` (the scripted stages of the navigation usability test, ADR-0136)
   - `ratchet-owners` → `vultron.metadata.ratchet_owners:main` (ratchet baselines whose `# owner: #N` issue is not open, ARCH-18-004)
   - `ratchet-close-guard` → `vultron.metadata.ratchet_close_guard:main` (fails a pull request whose body closes an issue a non-empty ratchet still names as its owner, ARCH-18-012)
-  - `csaf-models` → `vultron.metadata.csaf.regenerate:main` (generates `vultron/wire/csaf/models/` from `third_party/csaf/`; `--check` fails when they differ, CSAF-05-003); `csaf-corpus` → `vultron.metadata.csaf.corpus:main` (optional: counts how many of the CSAF TC's test documents in a local `oasis-tcs/csaf` clone the models accept); `csaf-draft-watch` → `vultron.metadata.csaf.draft_watch:main` (the `CSAF Draft Watch` workflow's comparison of the pinned and upstream drafts, CSAF-05-005)
+  - `csaf-models` → `vultron.metadata.csaf.regenerate:main` (generates `vultron/core/models/csaf/` from `third_party/csaf/`; `--check` fails when they differ, CSAF-05-003); `csaf-corpus` → `vultron.metadata.csaf.corpus:main` (optional: counts how many of the CSAF TC's test documents in a local `oasis-tcs/csaf` clone the models accept); `csaf-draft-watch` → `vultron.metadata.csaf.draft_watch:main` (the `CSAF Draft Watch` workflow's comparison of the pinned and upstream drafts, CSAF-05-005)
   - `append-history` → `vultron.metadata.history.cli:main`; `show-history` → `vultron.metadata.history.show_history_cli:main`; `backfill-implementation-history` → `vultron.metadata.history.backfill_implementation:main`
 - **How entry is selected**: via `[project.scripts]` in `pyproject.toml`; uvicorn deployment (`docker/Dockerfile`) uses `vultron.adapters.driving.fastapi.main:app`.
   The `Makefile` `api_dev` target runs the same app with `--reload` on port 7999 and sets `VULTRON_ACTOR__CASE_ACTOR_SERVICE_URL` to that server.
@@ -138,7 +138,7 @@ stakeholder_type: [project-contributor]
 | `vultron/core/participants/` | Neutral participant-layer helpers below both `behaviors/` and `use_cases/`; resolves role-based authority (ADR-0088) | `behaviors/`, `use_cases/`, adapter imports |
 | `vultron/core/behaviors/` | py_trees trees and nodes, run through `BTBridge` | `use_cases/` imports |
 | `vultron/wire/as2/` | AS2 vocabulary (Pydantic models), parser, semantic extractor, factories | Any `vultron/core/` package other than `models/` and `states/`; FastAPI |
-| `vultron/wire/csaf/` | The CSAF 2.1 models generated from the pinned local copy of the schemas in `third_party/csaf/` (`models/`, never hand-edited) | Any `vultron/core/` package other than `models/` and `states/`; `datamodel-code-generator` (a dev tool, imported only by `vultron/metadata/csaf/`) |
+| `vultron/wire/csaf/` | The CSAF 2.1 document reader and projection, over the models generated into `vultron/core/models/csaf/` from the pinned local copy of the schemas in `third_party/csaf/` (never hand-edited, ADR-0225) | Any `vultron/core/` package other than `models/` and `states/`; `datamodel-code-generator` (a dev tool, imported only by `vultron/metadata/csaf/`) |
 | `vultron/trigger_registry/` | One `TriggerEntry` row per trigger verb | Per-verb behavior (ADR-0110) |
 | `vultron/adapters/` | HTTP handlers, SQLite data layer, outbound delivery, CLI, connectors | Core domain logic (no business rules) |
 | `vultron/config/` | Configuration models and loading only | Imports from `vultron.adapters` or `vultron.core` |

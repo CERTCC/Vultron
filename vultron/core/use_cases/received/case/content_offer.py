@@ -38,8 +38,10 @@ At the offering participant, the CASE_MANAGER's answers (CM-34-004):
 :class:`RejectVulnerabilityItemOfferReceivedUseCase`,
 :class:`AcceptCaseReferenceOfferReceivedUseCase`,
 :class:`RejectCaseReferenceOfferReceivedUseCase`,
-:class:`AcceptVulnerabilityItemUpdateOfferReceivedUseCase` and
-:class:`RejectVulnerabilityItemUpdateOfferReceivedUseCase`.  Each archives the answer
+:class:`AcceptVulnerabilityItemUpdateOfferReceivedUseCase`,
+:class:`RejectVulnerabilityItemUpdateOfferReceivedUseCase`.  The product
+offers' use cases are in
+:mod:`vultron.core.use_cases.received.case.product_offer`.  Each archives the answer
 and changes nothing else: the CASE_MANAGER ledgered it when it sent it, and
 an admitted change reaches the participant as its own ledger entry.
 """
@@ -71,12 +73,18 @@ from vultron.core.models.case_content_offer import (
 )
 from vultron.core.models.events.case_content_offer import (
     AcceptCaseReferenceOfferReceivedEvent,
+    AcceptProductOfferReceivedEvent,
+    AcceptProductUpdateOfferReceivedEvent,
     AcceptVulnerabilityItemOfferReceivedEvent,
     AcceptVulnerabilityItemUpdateOfferReceivedEvent,
     OfferCaseReferenceToCaseReceivedEvent,
+    OfferProductToParticipantReceivedEvent,
+    OfferProductUpdateReceivedEvent,
     OfferVulnerabilityItemToCaseReceivedEvent,
     OfferVulnerabilityItemUpdateReceivedEvent,
     RejectCaseReferenceOfferReceivedEvent,
+    RejectProductOfferReceivedEvent,
+    RejectProductUpdateOfferReceivedEvent,
     RejectVulnerabilityItemOfferReceivedEvent,
     RejectVulnerabilityItemUpdateOfferReceivedEvent,
 )
@@ -97,6 +105,8 @@ type CaseContentOfferEvent = (
     OfferVulnerabilityItemToCaseReceivedEvent
     | OfferCaseReferenceToCaseReceivedEvent
     | OfferVulnerabilityItemUpdateReceivedEvent
+    | OfferProductToParticipantReceivedEvent
+    | OfferProductUpdateReceivedEvent
 )
 
 type CaseContentOfferAnswerEvent = (
@@ -106,6 +116,10 @@ type CaseContentOfferAnswerEvent = (
     | RejectCaseReferenceOfferReceivedEvent
     | AcceptVulnerabilityItemUpdateOfferReceivedEvent
     | RejectVulnerabilityItemUpdateOfferReceivedEvent
+    | AcceptProductOfferReceivedEvent
+    | RejectProductOfferReceivedEvent
+    | AcceptProductUpdateOfferReceivedEvent
+    | RejectProductUpdateOfferReceivedEvent
 )
 
 

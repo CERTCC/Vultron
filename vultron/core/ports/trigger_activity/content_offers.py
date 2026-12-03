@@ -20,14 +20,17 @@
 A participant offers the act it proposes, ``Offer(Add(VulnerabilityItem,
 target=<case>))``, ``Offer(Add(CaseReference, target=<case>))`` or
 ``Offer(Update(VulnerabilityItem), target=<case>)`` (CM-34-001 to
-CM-34-003), and the CASE_MANAGER answers with an ``Accept`` or a ``Reject``
-(CM-34-004).
+CM-34-003), or ``Offer(Add(Product, target=<participant>), target=<case>)``
+or ``Offer(Update(Product), target=<case>)`` (CM-36-005), and the
+CASE_MANAGER answers with an ``Accept`` or a ``Reject`` (CM-34-004).
 """
 
 from datetime import datetime
 from typing import Protocol
 
+from vultron.core.models.case_content_offer import OfferedContent
 from vultron.core.models.case_reference import CaseReference
+from vultron.core.models.product import Product
 from vultron.core.models.vulnerability_item import VulnerabilityItem
 
 
@@ -84,9 +87,41 @@ class TriggerContentOffersPort(Protocol):
         """
         ...
 
-    def held_offered_content(
-        self, offer_id: str
-    ) -> VulnerabilityItem | CaseReference:
+    def offer_product_to_participant(
+        self,
+        product: Product,
+        participant_id: str,
+        case_id: str,
+        actor: str,
+        to: list[str],
+        *,
+        at: datetime,
+    ) -> tuple[str, str]:
+        """``Offer(Add(Product)[target=CaseParticipant])[target=VulnerabilityCase]``.
+
+        The ``Add`` carries *product* in full, with the vendor's participant
+        record *participant_id* as its target; the Offer targets the case
+        (CM-36-005).
+        """
+        ...
+
+    def offer_product_update(
+        self,
+        product: Product,
+        case_id: str,
+        actor: str,
+        to: list[str],
+        *,
+        at: datetime,
+    ) -> tuple[str, str]:
+        """``Offer(Update(Product))[target=VulnerabilityCase]`` (CM-36-005).
+
+        The ``Update`` carries *product*: the id of a product the case holds
+        and only the fields the participant changes (CM-36-007).
+        """
+        ...
+
+    def held_offered_content(self, offer_id: str) -> OfferedContent:
         """The record the held content offer *offer_id* proposes, in full.
 
         Read from the offer as this actor received it: the parse edge set
@@ -96,7 +131,7 @@ class TriggerContentOffersPort(Protocol):
         Raises:
             VultronNotFoundError: no offer is held under *offer_id*.
             VultronValidationError: the offer held under *offer_id* carries
-                no vulnerability item or case reference.
+                no vulnerability item, case reference or product.
         """
         ...
 

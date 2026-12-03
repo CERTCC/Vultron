@@ -40,6 +40,7 @@ from vultron.adapters.outbox_sealed_body import OUTBOUND_DUMP_KWARGS
 from vultron.core.models.base.core_object import CoreObject
 from vultron.core.models.case_reference import CaseReference
 from vultron.core.models.ledger_position import LedgerPosition
+from vultron.core.models.product import Product
 from vultron.core.models.vulnerability_item import (
     VulnerabilityItem,
     VulnerabilityItemId,
@@ -174,6 +175,17 @@ def _content_offer() -> as_Activity:
             name="Overflow",
             ids=[VulnerabilityItemId.cve("CVE-2026-0002")],
         ),
+        target=CASE_ID,
+        actor=AUTHOR,
+        to=[REPLIER],
+        at=authored_at(),
+    )
+
+
+def _product_offer() -> as_Activity:
+    return factories.offer_product_to_participant_activity(
+        make(Product, name="Widget 2.4.1"),
+        f"{CASE_ID}/participants/vendor",
         target=CASE_ID,
         actor=AUTHOR,
         to=[REPLIER],
@@ -507,6 +519,15 @@ _OBJECT_EMBEDDERS: dict[
             "add_vulnerability_item_to_case_activity", target=CASE_ID
         ),
     ),
+    "add_product_to_participant_activity": (
+        _product_offer,
+        ("object", "object"),
+        _object_reply(
+            "add_product_to_participant_activity",
+            participant=f"{CASE_ID}/participants/vendor",
+            case=CASE_ID,
+        ),
+    ),
     "add_case_reference_to_case_activity": (
         _reference_carrier,
         ("object", "object"),
@@ -538,6 +559,8 @@ _OWN_OBJECT_FACTORIES = frozenset(
         "create_processing_fault_activity",
         "em_propose_embargo_activity",
         "offer_case_reference_to_case_activity",
+        "offer_product_to_participant_activity",
+        "offer_product_update_activity",
         "offer_vulnerability_item_to_case_activity",
         "offer_vulnerability_item_update_activity",
         "read_ledger_at_entry_activity",
@@ -578,6 +601,8 @@ _NOT_YET_AS_CARRIED = frozenset(
         # The CASE_MANAGER's revised version of an item another actor may
         # have written: who signs a new version is #6843's question.
         "update_vulnerability_item_activity",
+        # Likewise the CASE_MANAGER's revised version of a product (#6843).
+        "update_product_activity",
         "withdraw_from_embargo_activity",
     }
 )

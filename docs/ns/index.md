@@ -33,6 +33,7 @@ The shape of an activity is described in [Vultron and ActivityPub](../howto/acti
 | `EmbargoPolicy` | — | Actor-level declaration of embargo preferences |
 | `ParticipantStatus` | — | Per-participant snapshot: Report Management (RM) state, the vendor fix (vf) and deployment (d) dimensions of the CS, and roles |
 | `ProcessingFault` | — | Negative acknowledgment returned when a received activity could not be processed |
+| `Product` | — | A vendor's product, a CSAF 2.1 full product name, held on the vendor's participant record |
 | `Redacted` | — | Marker anywhere inside a preview, such as a case preview: a value the sender has but does not show the recipient, with an optional `summary` giving the reason |
 | `Refuse` | `as:Reject` | The CASE_MANAGER's refusal of an activity a precondition did not admit, sent as `"type": ["Refuse", "Reject"]`; a participant's decline of a request stays a `Reject` |
 | `VulnerabilityCase` | — | Coordination container for a vulnerability disclosure case |
@@ -54,6 +55,8 @@ A type with a "Subtype of" entry refines that ActivityStreams type: it is transm
 | `activeParticipants` | set of iri | The ids of the participants a case finds active |
 | `actorParticipantIndex` | index of iri | A map from the id of each actor in a case to the id of its CaseParticipant |
 | `attacksObserved` | plain | Whether a case proposer states that attacks are observed |
+| `beginningProductReference` | iri | The id of the product a combined product's CSAF product path begins with |
+| `branches` | json | A product's path in its vendor's product hierarchy, the CSAF branches below the vendor |
 | `caseInputs` | plain | The starting content a case proposer states for the case it proposes; present, it speaks for every input |
 | `caseParticipants` | set of iri | The participants of a case, each a CaseParticipant or its id |
 | `caseReferences` | set of iri | The external references of a case, each a CaseReference or its id |
@@ -95,6 +98,8 @@ A type with a "Subtype of" entry refines that ActivityStreams type: it is transm
 | `pendingEmbargoProposalIndex` | index of iri | A map from the id of each open embargo proposal on a case to the id of the Invite that relayed it |
 | `preferredDuration` | plain | The embargo duration an actor prefers, as an ISO 8601 duration |
 | `prevLogHash` | plain | The SHA-256 hash, in hex, of the case ledger entry before this one, or the case's genesis hash for the first entry |
+| `productIdentificationHelper` | json | The CSAF product identification helpers of a product, such as a CPE or package URLs |
+| `products` | list | The products of a vendor participant, in the order they were admitted |
 | `proposedEmbargo` | iri | The embargo a reporter proposes for a report, on its Offer of the report: an EmbargoEvent or its id |
 | `proposedItems` | list | The vulnerability items a case proposer states for a new case, each with no id of its own |
 | `proposerCaseRoles` | set | The CVD roles a case proposer holds in a case it owns |
@@ -115,6 +120,7 @@ A type with a "Subtype of" entry refines that ActivityStreams type: it is transm
 | `state` | plain | A participant's consent to one embargo: UNINVITED, INVITED, AGREED, DECLINED or TIMED_OUT |
 | `status` | plain | The status of an embargo in its case's embargo register, such as PROPOSED, ACTIVE or TERMINATED |
 | `stubSummary` | plain | The summary a case owner chose for the case stub it sends to invitees, which may say less than the case's name |
+| `subpaths` | json | The CSAF relationship category and next product of each step of a combined product's path |
 | `systemName` | plain | The name of the system that issued a vulnerability identifier |
 | `term` | plain | The cluster term in which the CASE_MANAGER committed a case ledger entry; absent on a single-node deployment |
 | `termination` | plain | How a terminated embargo ended: its cause, END_TIME_REACHED included, the act that caused it when known, and a reason |

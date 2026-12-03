@@ -55,7 +55,9 @@ from vultron.core.behaviors.state_write_capable import StateWriteCapable
 from vultron.core.behaviors.sync.commit_tree import commit_emitted_activity
 from vultron.core.models.activity_ids import derived_activity_id
 from vultron.core.models.case import VulnerabilityCase
+from vultron.core.models.case_content_offer import OfferedContent
 from vultron.core.models.case_reference import CaseReference
+from vultron.core.models.product import Product
 from vultron.core.models.vulnerability_item import VulnerabilityItem
 from vultron.core.ports.case_outbox import CaseOutboxPersistence
 from vultron.core.ports.trigger_activity import TriggerActivityPort
@@ -65,11 +67,17 @@ from vultron.core.services.case_content import (
 )
 from vultron.core.services.case_content_offer import (
     RecordedContentOffer,
-    held_item,
     recorded_content_offer,
-    require_admissible,
 )
-from vultron.core.services.vulnerability_item_update import revised_item
+from vultron.core.services.case_products import (
+    attach_product,
+    replace_held_product,
+)
+from vultron.core.services.content_offer_admission import (
+    require_admissible,
+    require_held_record,
+    revised_record,
+)
 from vultron.errors import (
     VultronInvalidStateTransitionError,
     VultronWiringError,
@@ -280,13 +288,12 @@ class ApplyAdmittedCaseContentNode(
     committed after the offer's entry.  The record is the one the offer
     carries, read from the offer as received (``held_offered_content``).
 
-    - An ``Add`` is recorded as the CASE_MANAGER's own ``Add`` of the
-      record, with the case as its target; the record is then stored and
-      listed on the case, as a replica applies the same entry (CM-23-044).
-    - An ``Update`` is recorded as the CASE_MANAGER's own ``Update`` of the
-      revised item: the held item with the fields the update supplies
-      merged in (CM-34-007, CM-34-011).  The revised item then replaces the
-      held one, inline or by id as the case lists it, as a replica copies it.
+    An ``Add`` is recorded as the CASE_MANAGER's own ``Add``, targeting the
+    case, or for a product the vendor's record (CM-36-001), then listed
+    there as a replica applies it (CM-23-044).  An ``Update`` is recorded as
+    its own ``Update`` of the revised record, the held one with the supplied
+    fields merged in (CM-34-007, CM-34-011, CM-36-007), which then replaces
+    the held one.
 
     A failed commit raises, so the enclosing act rolls back and the case is
     left as it was.
@@ -310,36 +317,12 @@ class ApplyAdmittedCaseContentNode(
         if failure is not None:
             return failure  # Regime 1 (ADR-0087)
         require_admissible(dl, case, offer, record)
-        at = self._require_act_instant()
-        if offer.kind.updates:
-            revised = revised_item(
-                held_item(dl, case, offer), cast(VulnerabilityItem, record)
-            )
-            built = port.record_vulnerability_item_updated(
-                revised,
-                self.case_id,
-                self.actor_id,
-                self.offer_id,
-                in_reply_to=self._followed_act_id(),
-                at=at,
-            )
-        elif isinstance(record, CaseReference):
-            built = port.record_case_reference_added(
-                record,
-                self.case_id,
-                self.actor_id,
-                in_reply_to=self._followed_act_id(),
-                at=at,
-            )
-        else:
-            built = port.record_vulnerability_item_added(
-                record,
-                self.case_id,
-                self.actor_id,
-                in_reply_to=self._followed_act_id(),
-                at=at,
-            )
-        activity_id, blob = built
+        revised = (
+            revised_record(require_held_record(dl, case, offer), record)
+            if offer.kind.updates
+            else None
+        )
+        activity_id, blob = self._record_change(port, offer, record, revised)
         commit_emitted_activity(
             datalayer=dl,
             actor_id=self.actor_id,
@@ -353,16 +336,8 @@ class ApplyAdmittedCaseContentNode(
         case, failure = self._require_case(self.case_id)
         if failure is not None:
             return failure  # Regime 1 (ADR-0087)
-        if offer.kind.updates:
-            # Inline or by id, as the case lists it (CM-34-007).  A case
-            # that no longer lists the item would keep a committed Update
-            # that changed nothing, so the act rolls back instead.
-            if not replace_listed_item(dl, case, revised):
-                raise VultronInvalidStateTransitionError(
-                    f"case '{self.case_id}' no longer lists vulnerability"
-                    f" item '{revised.id_}' that offer '{self.offer_id}'"
-                    " updates (CM-34-008)"
-                )
+        if revised is not None:
+            self._replace_record(dl, case, revised)
         else:
             self._list_record(dl, case, offer, record)
         self.logger.info(
@@ -376,25 +351,118 @@ class ApplyAdmittedCaseContentNode(
         )
         return Status.SUCCESS
 
+    def _record_change(
+        self,
+        port: TriggerActivityPort,
+        offer: RecordedContentOffer,
+        record: OfferedContent,
+        revised: VulnerabilityItem | Product | None,
+    ) -> tuple[str, str]:
+        """Build the CASE_MANAGER's own entry of the change (CLP-07-021)."""
+        assert self.actor_id is not None
+        at = self._require_act_instant()
+        in_reply_to = self._followed_act_id()
+        if isinstance(revised, Product):
+            return port.record_product_updated(
+                revised,
+                self.case_id,
+                self.actor_id,
+                self.offer_id,
+                in_reply_to=in_reply_to,
+                at=at,
+            )
+        if revised is not None:
+            return port.record_vulnerability_item_updated(
+                revised,
+                self.case_id,
+                self.actor_id,
+                self.offer_id,
+                in_reply_to=in_reply_to,
+                at=at,
+            )
+        if isinstance(record, Product):
+            # require_admissible checked the target is a vendor's record.
+            assert offer.target_id is not None
+            return port.record_product_added(
+                record,
+                offer.target_id,
+                self.case_id,
+                self.actor_id,
+                in_reply_to=in_reply_to,
+                at=at,
+            )
+        if isinstance(record, CaseReference):
+            return port.record_case_reference_added(
+                record,
+                self.case_id,
+                self.actor_id,
+                in_reply_to=in_reply_to,
+                at=at,
+            )
+        return port.record_vulnerability_item_added(
+            record,
+            self.case_id,
+            self.actor_id,
+            in_reply_to=in_reply_to,
+            at=at,
+        )
+
+    def _replace_record(
+        self,
+        dl: CaseOutboxPersistence,
+        case: VulnerabilityCase,
+        revised: VulnerabilityItem | Product,
+    ) -> None:
+        """Replace the held record with *revised*, once its ``Update`` commits.
+
+        A case that no longer holds it would keep a committed Update that
+        changed nothing, so this raises ``VultronInvalidStateTransitionError``
+        and the act rolls back (CM-34-007, CM-36-007).
+        """
+        replaced = (
+            replace_held_product(dl, case, revised)
+            if isinstance(revised, Product)
+            else replace_listed_item(dl, case, revised)
+        )
+        if not replaced:
+            what = (
+                "holds product"
+                if isinstance(revised, Product)
+                else "lists vulnerability item"
+            )
+            raise VultronInvalidStateTransitionError(
+                f"case '{self.case_id}' no longer {what} '{revised.id_}'"
+                f" that offer '{self.offer_id}' updates (CM-34-008,"
+                " CM-36-006)"
+            )
+
     def _list_record(
         self,
         dl: CaseOutboxPersistence,
         case: VulnerabilityCase,
         offer: RecordedContentOffer,
-        record: VulnerabilityItem | CaseReference,
+        record: OfferedContent,
     ) -> None:
-        """Store *record* and list it on *case*, once its ``Add`` commits.
+        """List *record* on the case, or a product on its vendor's record.
 
         Raises:
-            VultronInvalidStateTransitionError: The case already lists it.
+            VultronInvalidStateTransitionError: The record is already there.
+                The admissibility check makes this unreachable; raised, not
+                logged, so a committed Add that changed nothing rolls back
+                with the act.
         """
-        if not attach_case_content(dl, case, offer.kind.list_field, record):
-            # The admissibility check makes this unreachable; raised, not
-            # logged, so a committed Add that changed nothing rolls back
-            # with the act.
+        if isinstance(record, Product):
+            assert offer.target_id is not None  # require_admissible checked
+            listed = attach_product(dl, case, offer.target_id, record)
+        else:
+            listed = attach_case_content(
+                dl, case, offer.kind.list_field, record
+            )
+        if not listed:
             raise VultronInvalidStateTransitionError(
-                f"case '{self.case_id}' already lists {offer.kind.label}"
-                f" '{record.id_}' that offer '{self.offer_id}' proposes"
+                f"{offer.kind.label} '{record.id_}' that offer"
+                f" '{self.offer_id}' proposes is already held in case"
+                f" '{self.case_id}'"
             )
 
 

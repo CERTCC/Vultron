@@ -27,6 +27,7 @@ import pytest
 from test.support.act_clock import ACT_AT
 from test.support.objects import authored_at, make
 from test.support.received import delivered_body
+from vultron.core.models.product import Product
 from vultron.core.models.received_activity_record import (
     ReceivedActivityRecord,
 )
@@ -35,6 +36,7 @@ from vultron.core.models.vulnerability_item import (
     VulnerabilityItemId,
 )
 from vultron.wire.as2.factories import (
+    offer_product_to_participant_activity,
     offer_vulnerability_item_to_case_activity,
     rm_submit_report_activity,
 )
@@ -135,6 +137,41 @@ def test_an_offered_item_is_added_as_its_offer_carried_it(adapter, dl):
     )
 
     assert _object_of(built) == item
+
+
+@pytest.mark.spec("SIG-01-004")
+def test_an_offered_product_is_added_as_its_offer_carried_it(adapter, dl):
+    record_id = f"{_CASE}/participants/vendor"
+    offer = offer_product_to_participant_activity(
+        make(Product, name="Widget 2.4.1"),
+        record_id,
+        target=_CASE,
+        actor=_PEER,
+        to=[STORE_OWNER],
+        at=authored_at(),
+    )
+    body = delivered_body(offer)
+    product = body["object"]["object"]
+    product[_FOREIGN_KEY] = "kept as its author wrote it"
+    dl.create(
+        ReceivedActivityRecord(
+            activity_id=offer.id_,
+            received_body=parse_activity(body).received_evidence_json,
+            received_at=ACT_AT,
+        )
+    )
+
+    record = adapter.held_offered_content(offer.id_)
+    built = adapter.record_product_added(
+        record,
+        record_id,
+        _CASE,
+        STORE_OWNER,
+        in_reply_to=None,
+        at=authored_at(),
+    )
+
+    assert _object_of(built) == product
 
 
 @pytest.mark.spec("SIG-01-004")

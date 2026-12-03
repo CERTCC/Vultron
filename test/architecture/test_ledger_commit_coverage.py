@@ -91,6 +91,10 @@ EXEMPT: dict[str, NotACaseEvent | str] = {
     "reject_vulnerability_item_update_offer": (
         NotACaseEvent.SENT_BY_CASE_MANAGER
     ),
+    "accept_product_offer": NotACaseEvent.SENT_BY_CASE_MANAGER,
+    "reject_product_offer": NotACaseEvent.SENT_BY_CASE_MANAGER,
+    "accept_product_update_offer": NotACaseEvent.SENT_BY_CASE_MANAGER,
+    "reject_product_update_offer": NotACaseEvent.SENT_BY_CASE_MANAGER,
     "create_processing_fault": NotACaseEvent.PROCESSING_FAULT,
     "refusal_notice": NotACaseEvent.LEDGER_MECHANICS,
 }

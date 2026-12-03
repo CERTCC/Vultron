@@ -505,8 +505,10 @@ The [Trigger API Reference](../../reference/trigger-api.md) gives each endpoint'
 - `offer-vulnerability-item-to-case` — offer the CASE_MANAGER a new vulnerability item for a case, which it admits or declines
 - `offer-case-reference-to-case` — offer the CASE_MANAGER a new case reference, which it admits or declines
 - `offer-vulnerability-item-update` — offer the CASE_MANAGER a change to one of the case's vulnerability items, such as a new CVE ID, which it admits or declines
-- `accept-case-content-offer` — as the CASE_MANAGER, admit an item, reference or item-update offer you hold: answer `Accept` and make the change it offers
-- `reject-case-content-offer` — as the CASE_MANAGER, decline an item, reference or item-update offer you hold: answer `Reject` and leave the case unchanged
+- `offer-product-to-participant` — offer the CASE_MANAGER a new product for a vendor's participant record, which it admits or declines
+- `offer-product-update` — offer the CASE_MANAGER a change to a product a vendor's record holds, such as a new package URL, which it admits or declines
+- `accept-case-content-offer` — as the CASE_MANAGER, admit an item, reference, product or update offer you hold: answer `Accept` and make the change it offers
+- `reject-case-content-offer` — as the CASE_MANAGER, decline an item, reference, product or update offer you hold: answer `Reject` and leave the case unchanged
 
 ### Embargo
 

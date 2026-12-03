@@ -40,9 +40,11 @@ from vultron.core.models.case_content_offer import (
 from vultron.core.services.case_content_offer import (
     _offered_record_id,
     _offerer_id,
-    holds_item,
     offer_is_answered,
     recorded_content_offer,
+)
+from vultron.core.services.content_offer_admission import (
+    held_updated_record,
 )
 from vultron.errors import VultronValidationError
 
@@ -83,12 +85,12 @@ def test_an_update_needs_an_item_the_store_holds_as_an_item() -> None:
     assert case is not None
     recorded = recorded_content_offer(dl, CASE_ID, offer.id_)
     assert recorded.kind is VULNERABILITY_ITEM_UPDATE_OFFER
-    assert holds_item(dl, case, recorded)
+    assert held_updated_record(dl, case, recorded) is not None
 
     dl.delete("VulnerabilityItem", HELD_ITEM_ID)
     dl.create(make(VultronOrganization, id_=HELD_ITEM_ID, name="Other"))
 
-    assert not holds_item(dl, case, recorded)
+    assert held_updated_record(dl, case, recorded) is None
 
 
 def test_an_offer_the_ledger_does_not_hold_is_not_answered() -> None:

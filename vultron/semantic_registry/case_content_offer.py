@@ -18,8 +18,11 @@
 A participant offers the CASE_MANAGER the act it proposes: an ``Add`` of a
 new vulnerability item or case reference with the case as its target
 (CM-34-001, CM-34-003), or an ``Update`` of an item the case holds, with the
-case as the Offer's target (CM-34-002).  The CASE_MANAGER answers each with
-an ``Accept`` or a ``Reject`` (CM-34-004).  The entries join the case group through
+case as the Offer's target (CM-34-002).  It offers a vendor's new product
+as an ``Add`` with the vendor's participant record as its target, or a
+change to a held product as an ``Update``, with the case as the Offer's
+target (CM-36-005).  The CASE_MANAGER answers each with an ``Accept`` or a
+``Reject`` (CM-34-004).  The entries join the case group through
 :data:`vultron.semantic_registry.case.ENTRIES`.
 """
 
@@ -72,7 +75,7 @@ from vultron.wire.as2.vocab.activities.case.content_offer import (
     _RejectVulnerabilityItemUpdateOfferActivity,
 )
 
-_HELD = (
+HELD_OFFER_NOTES = (
     "The CASE_MANAGER records the offer and decides it: it answers with an"
     " `Accept` when it admits the offer and a `Reject` when it declines it."
     " An offer from a sender that is not an active participant is refused:"
@@ -103,7 +106,7 @@ ENTRIES: list[SemanticEntry] = [
                     " full, with the case as the `Add`'s target."
                 ),
                 example="offer_vulnerability_item_to_case",
-                notes=_HELD,
+                notes=HELD_OFFER_NOTES,
             ),
         ),
         page=MessagePage.CASE_MANAGEMENT,
@@ -128,7 +131,7 @@ ENTRIES: list[SemanticEntry] = [
                     "the `Add`'s target."
                 ),
                 example="offer_case_reference_to_case",
-                notes=_HELD,
+                notes=HELD_OFFER_NOTES,
             ),
         ),
         page=MessagePage.CASE_MANAGEMENT,
@@ -265,7 +268,8 @@ ENTRIES: list[SemanticEntry] = [
                 ),
                 example="offer_vulnerability_item_update",
                 notes=(
-                    _HELD + " An update of an item the case does not hold,"
+                    HELD_OFFER_NOTES
+                    + " An update of an item the case does not hold,"
                     " or one that changes nothing the item holds, is declined."
                 ),
             ),

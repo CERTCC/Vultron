@@ -215,6 +215,22 @@ A CASE_MANAGER may admit offers automatically; by default it holds each one for 
 from vultron.metadata.specs.docs_render import requirement_callout; print(requirement_callout("CM-34-001", "CM-34-002", "CM-34-003", "CM-34-004", "CM-34-005", "CM-34-006", "CM-34-007", "CM-34-008", "CM-34-009", "CM-34-010", "CM-34-011"))
 ```
 
+**A participant offers a vendor's products the same way.**
+A product is a CSAF full product name, held on the participant record of its vendor.
+A participant proposes one, or a change to one, with an `Offer` of the act:
+
+- `Offer(Add(Product)[target=CaseParticipant])[target=VulnerabilityCase]` proposes a new product, carried in full, for the vendor's participant record the `Add` targets.
+- `Offer(Update(Product))[target=VulnerabilityCase]` proposes a change to a product a vendor's record holds: the `Update` carries the product's id, its name and only the other fields it changes.
+
+The CASE_MANAGER answers, admits, declines and refuses each as it does a vulnerability item offer.
+An admitted offer's change is the CASE_MANAGER's own `Add(Product)` or `Update(Product)` entry, after the offer's.
+An admitted update replaces each single-valued field it supplies and keeps each held entry of an identification helper list.
+An offer for a record that is not a vendor's, an update of a product the case does not hold, and a combined product that names a product the case does not hold are each declined at once with a `Reject`.
+
+```python exec="true" idprefix=""
+from vultron.metadata.specs.docs_render import requirement_callout; print(requirement_callout("CM-36-001", "CM-36-005", "CM-36-006", "CM-36-007"))
+```
+
 ### 4.8 Embargo Management Messages
 
 These messages negotiate the case's embargo ([§7 Embargo Management (EM) State Machine](tracking-models.md#7-embargo-management-em-state-machine-n)).

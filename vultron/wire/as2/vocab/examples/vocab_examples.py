@@ -164,6 +164,17 @@ from vultron.wire.as2.vocab.examples.participant import (  # noqa: F401
     update_participant,
     vendor_participant,
 )
+from vultron.wire.as2.vocab.examples.product import *  # noqa: F403  # CS-03-001
+from vultron.wire.as2.vocab.examples.product import (
+    accept_product_offer,
+    accept_product_update_offer,
+    add_product_to_participant,
+    offer_product_to_participant,
+    offer_product_update,
+    reject_product_offer,
+    reject_product_update_offer,
+    update_product,
+)
 from vultron.wire.as2.vocab.examples.redacted import redacted_marker
 from vultron.wire.as2.vocab.examples.report import *  # noqa: F403  # CS-03-001
 from vultron.wire.as2.vocab.examples.report import (
@@ -242,6 +253,15 @@ EXAMPLES: tuple[tuple[Callable[[], BaseModel], str | None], ...] = (
     (accept_vulnerability_item_update_offer, None),
     (reject_vulnerability_item_update_offer, None),
     (update_vulnerability_item, None),
+    # participants' offers of a vendor's products (CM-36)
+    (offer_product_to_participant, None),
+    (accept_product_offer, None),
+    (reject_product_offer, None),
+    (add_product_to_participant, None),
+    (offer_product_update, None),
+    (accept_product_update_offer, None),
+    (reject_product_update_offer, None),
+    (update_product, None),
     (add_note_to_case, None),
     (remove_note_from_case, None),
     # case ownership transfer

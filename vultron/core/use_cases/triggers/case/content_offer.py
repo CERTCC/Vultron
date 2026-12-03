@@ -28,6 +28,9 @@ case's CASE_MANAGER alone (CM-34-001 to CM-34-003, PCR-08-001):
 - ``offer-vulnerability-item-update``
   (:class:`SvcOfferVulnerabilityItemUpdateUseCase`).
 
+A product offer's triggers are in
+:mod:`vultron.core.use_cases.triggers.case.product_offer`.
+
 The sender changes nothing on its own replica: an admitted offer's change
 reaches it as the CASE_MANAGER's own ledger entry (CM-34-005).
 
@@ -59,6 +62,7 @@ from vultron.core.behaviors.sender.send_tree import sender_side_bt
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_content_offer import (
     VULNERABILITY_ITEM_UPDATE_OFFER,
+    OfferedContent,
 )
 from vultron.core.models.case_reference import CaseReference
 from vultron.core.models.vulnerability_item import VulnerabilityItem
@@ -68,8 +72,8 @@ from vultron.core.services.case_content import listed_item
 from vultron.core.services.case_content_offer import (
     RecordedContentOffer,
     recorded_content_offer,
-    require_admissible,
 )
+from vultron.core.services.content_offer_admission import require_admissible
 from vultron.core.use_cases.triggers._base import SvcActivityTriggerBase
 from vultron.core.use_cases.triggers._helpers import (
     resolve_actor,
@@ -78,6 +82,8 @@ from vultron.core.use_cases.triggers._helpers import (
 from vultron.core.use_cases.triggers.requests import (
     AcceptCaseContentOfferTriggerRequest,
     OfferCaseReferenceToCaseTriggerRequest,
+    OfferProductToParticipantTriggerRequest,
+    OfferProductUpdateTriggerRequest,
     OfferVulnerabilityItemToCaseTriggerRequest,
     OfferVulnerabilityItemUpdateTriggerRequest,
     RejectCaseContentOfferTriggerRequest,
@@ -111,7 +117,9 @@ class _SvcOfferCaseContentBase(SvcActivityTriggerBase):
         request = cast(
             OfferVulnerabilityItemToCaseTriggerRequest
             | OfferCaseReferenceToCaseTriggerRequest
-            | OfferVulnerabilityItemUpdateTriggerRequest,
+            | OfferVulnerabilityItemUpdateTriggerRequest
+            | OfferProductToParticipantTriggerRequest
+            | OfferProductUpdateTriggerRequest,
             self._request,
         )
         self._actor_id = resolve_actor(request.actor_id, self._dl).id_
@@ -125,9 +133,7 @@ class _SvcOfferCaseContentBase(SvcActivityTriggerBase):
             )
         self._record = self._build_record(case)
 
-    def _build_record(
-        self, case: VulnerabilityCase
-    ) -> VulnerabilityItem | CaseReference:
+    def _build_record(self, case: VulnerabilityCase) -> OfferedContent:
         """The record the participant proposes, authored at this act."""
         raise NotImplementedError
 

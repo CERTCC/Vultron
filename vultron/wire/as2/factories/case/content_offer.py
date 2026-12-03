@@ -17,8 +17,10 @@
 A participant offers the act it proposes, ``Offer(Add(VulnerabilityItem,
 target=<case>))``, ``Offer(Add(CaseReference, target=<case>))`` or
 ``Offer(Update(VulnerabilityItem), target=<case>)`` (CM-34-001 to
-CM-34-003); the CASE_MANAGER answers with an ``Accept`` or a ``Reject``
-that embeds the offer as it arrived (CM-34-004).
+CM-34-003), or, for a vendor's product, ``Offer(Add(Product,
+target=<participant>), target=<case>)`` or ``Offer(Update(Product),
+target=<case>)`` (CM-36-005); the CASE_MANAGER answers with an ``Accept``
+or a ``Reject`` that embeds the offer as it arrived (CM-34-004).
 
 Spec: ``specs/activity-factories.yaml`` AF-01-001 through AF-04-003.
 """
@@ -33,17 +35,25 @@ from vultron.wire.as2.factories._context import with_case_context
 from vultron.wire.as2.factories._held import as_answered
 from vultron.wire.as2.factories.case.content import (
     add_case_reference_to_case_activity,
+    add_product_to_participant_activity,
     add_vulnerability_item_to_case_activity,
+    update_product_activity,
     update_vulnerability_item_activity,
 )
 from vultron.wire.as2.vocab.activities.case.content_offer import (
     _AcceptCaseReferenceOfferActivity,
+    _AcceptProductOfferActivity,
+    _AcceptProductUpdateOfferActivity,
     _AcceptVulnerabilityItemOfferActivity,
     _AcceptVulnerabilityItemUpdateOfferActivity,
     _OfferCaseReferenceToCaseActivity,
+    _OfferProductToParticipantActivity,
+    _OfferProductUpdateActivity,
     _OfferVulnerabilityItemToCaseActivity,
     _OfferVulnerabilityItemUpdateActivity,
     _RejectCaseReferenceOfferActivity,
+    _RejectProductOfferActivity,
+    _RejectProductUpdateOfferActivity,
     _RejectVulnerabilityItemOfferActivity,
     _RejectVulnerabilityItemUpdateOfferActivity,
 )
@@ -52,7 +62,11 @@ from vultron.wire.as2.vocab.base.objects.activities.transitive import (
     as_Offer,
     as_Reject,
 )
+from vultron.wire.as2.vocab.objects.case_participant import (
+    as_CaseParticipantRef,
+)
 from vultron.wire.as2.vocab.objects.case_reference import as_CaseReference
+from vultron.wire.as2.vocab.objects.product import as_Product
 from vultron.wire.as2.vocab.objects.vulnerability_case import (
     as_VulnerabilityCaseRef,
 )
@@ -176,6 +190,89 @@ def offer_vulnerability_item_update_activity(
     )
 
 
+def offer_product_to_participant_activity(
+    product: as_Product,
+    participant: as_CaseParticipantRef,
+    target: as_VulnerabilityCaseRef,
+    *,
+    at: datetime,
+    add_id: str | None = None,
+    **kwargs,
+) -> as_Offer:
+    """Build ``Offer(Add(Product)[target=CaseParticipant])[target=VulnerabilityCase]``.
+
+    The participant offers the act it proposes (CM-36-005): an ``Add`` of
+    the new product, carried in full, with the vendor's participant record
+    as the ``Add``'s ``target``.  The record is not the case, so the case
+    is the Offer's ``target``; the ``Add``'s and the Offer's ``context``
+    default to the case (CLP-07-007).  The ``Add`` is the offering
+    participant's.
+
+    Args:
+        product: The proposed product, carried inline.
+        participant: The vendor's participant record (or its URI) the
+            product is proposed for.
+        target: The case (or its URI) that holds the record.
+        add_id: The offered ``Add``'s id; minted when absent.
+        **kwargs: AS2 fields of the Offer (``actor``, ``to``, ``id_``).
+
+    Raises:
+        VultronActivityConstructionError: If Pydantic validation fails.
+    """
+    add = add_product_to_participant_activity(
+        product, participant, target, **_add_fields(kwargs, add_id), at=at
+    )
+    return build_activity(
+        "offer_product_to_participant_activity",
+        _OfferProductToParticipantActivity,
+        at,
+        lambda: {
+            "object_": add,
+            "target": target,
+            **with_case_context(kwargs, target),
+        },
+    )
+
+
+def offer_product_update_activity(
+    product: as_Product,
+    target: as_VulnerabilityCaseRef,
+    *,
+    at: datetime,
+    update_id: str | None = None,
+    **kwargs,
+) -> as_Offer:
+    """Build ``Offer(Update(Product))[target=VulnerabilityCase]``.
+
+    As :func:`offer_vulnerability_item_update_activity`, for a product a
+    vendor's participant record holds (CM-36-005): the ``Update`` carries
+    the product's id, its name and only the other fields it changes
+    (CM-36-007).
+
+    Args:
+        product: The product's id and the fields the update supplies.
+        target: The case (or its URI) whose participant record holds it.
+        update_id: The offered ``Update``'s id; minted when absent.
+        **kwargs: AS2 fields of the Offer (``actor``, ``to``, ``id_``).
+
+    Raises:
+        VultronActivityConstructionError: If Pydantic validation fails.
+    """
+    update = update_product_activity(
+        product, target, **_add_fields(kwargs, update_id), at=at
+    )
+    return build_activity(
+        "offer_product_update_activity",
+        _OfferProductUpdateActivity,
+        at,
+        lambda: {
+            "object_": update,
+            "target": target,
+            **with_case_context(kwargs, target),
+        },
+    )
+
+
 class _OfferAnswers(NamedTuple):
     """The offer class one kind of content offer has, and its two answers."""
 
@@ -202,6 +299,16 @@ _ANSWERS: dict[tuple[str, str], _OfferAnswers] = {
         _AcceptVulnerabilityItemUpdateOfferActivity,
         _RejectVulnerabilityItemUpdateOfferActivity,
     ),
+    ("Add", "Product"): _OfferAnswers(
+        _OfferProductToParticipantActivity,
+        _AcceptProductOfferActivity,
+        _RejectProductOfferActivity,
+    ),
+    ("Update", "Product"): _OfferAnswers(
+        _OfferProductUpdateActivity,
+        _AcceptProductUpdateOfferActivity,
+        _RejectProductUpdateOfferActivity,
+    ),
 }
 
 
@@ -220,8 +327,8 @@ def _answers_for(label: str, offer: as_Offer) -> _OfferAnswers:
         offered = f"{act_type}({record_type})" if act_type else "nothing"
         message = (
             f"{label}: offer '{offer.id_}' carries no Add of a vulnerability"
-            f" item or case reference, nor an Update of a vulnerability item"
-            f" (got {offered})"
+            f" item, case reference or product, nor an Update of a"
+            f" vulnerability item or product (got {offered})"
         )
         logger.warning("%s", message)
         raise VultronActivityConstructionError(message)
@@ -241,7 +348,7 @@ def accept_case_content_offer_activity(
     received (:func:`as_answered`); ``inReplyTo`` names it.
 
     Args:
-        offer: The item or reference offer being admitted.
+        offer: The item, reference or product offer being admitted.
         **kwargs: AS2 fields of the Accept (``actor``, ``to``, ``id_``,
             ``context``).
 
@@ -294,6 +401,8 @@ def reject_case_content_offer_activity(
 
 __all__ = [
     "accept_case_content_offer_activity",
+    "offer_product_to_participant_activity",
+    "offer_product_update_activity",
     "offer_vulnerability_item_update_activity",
     "offer_case_reference_to_case_activity",
     "offer_vulnerability_item_to_case_activity",

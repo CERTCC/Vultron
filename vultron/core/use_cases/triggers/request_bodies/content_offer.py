@@ -13,7 +13,7 @@
 #  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 
-"""Request bodies for a participant's offer of case content (CM-34).
+"""Request bodies for a participant's offer of case content (CM-34, CM-36).
 
 TRIG-03-001: each body names its case (``case_id``).
 TRIG-03-002: unknown fields are silently ignored (``extra="ignore"``).
@@ -25,6 +25,8 @@ from pydantic import Field, model_validator
 
 from vultron.core.models.base import NonEmptyString
 from vultron.core.models.case_reference import CaseReferenceLink
+from vultron.core.models.csaf import ProductIdentificationHelper
+from vultron.core.models.product import ProductBranch, ProductSubpath
 from vultron.core.models.vulnerability_item import (
     VulnerabilityItemId,
     VulnerabilityItemNote,
@@ -97,6 +99,68 @@ class OfferVulnerabilityItemUpdateRequest(CaseTriggerRequest):
         return self
 
 
+class _ProductContent(CaseTriggerRequest):
+    """The CSAF full product name fields a product offer carries (CM-36-003).
+
+    Each is CSAF's own field, in the type generated from the pinned schema:
+    the ``name``, the ``branches`` below the vendor, the
+    ``product_identification_helper``, and, for a combined product, the
+    ``beginning_product_reference`` and ``subpaths`` that name held
+    products by id (CM-36-004).
+    """
+
+    name: NonEmptyString | None = None
+    branches: list[ProductBranch] = Field(default_factory=list)
+    product_identification_helper: ProductIdentificationHelper | None = None
+    beginning_product_reference: NonEmptyString | None = None
+    subpaths: list[ProductSubpath] = Field(default_factory=list)
+
+
+class OfferProductToParticipantRequest(_ProductContent):
+    """Request body for the offer-product-to-participant trigger.
+
+    ``participant_id`` names the vendor's participant record the product
+    joins (CM-36-001, CM-36-005); a product needs its ``name``.
+    """
+
+    participant_id: NonEmptyString
+
+    @model_validator(mode="after")
+    def _names_the_product(self) -> Self:
+        """Refuse a product with no name: CSAF requires one (CM-36-003)."""
+        if self.name is None:
+            raise ValueError("an offered product needs a name (CM-36-003)")
+        return self
+
+
+class OfferProductUpdateRequest(_ProductContent):
+    """Request body for the offer-product-update trigger.
+
+    ``product_id`` names a product the case holds, and the other fields are
+    the change the participant proposes (CM-36-005).  An admitted update
+    replaces each single-valued field it supplies and merges the
+    identification helpers, removing none (CM-36-007).  An update that
+    supplies none of them would change nothing, so one is required.
+    """
+
+    product_id: NonEmptyString
+
+    @model_validator(mode="after")
+    def _supplies_a_change(self) -> Self:
+        """Refuse an update that supplies no field to change."""
+        if (
+            self.name is None
+            and not self.branches
+            and self.product_identification_helper is None
+            and self.beginning_product_reference is None
+            and not self.subpaths
+        ):
+            raise ValueError(
+                "an offered product update needs a field to supply (CM-36-007)"
+            )
+        return self
+
+
 class AcceptCaseContentOfferRequest(CaseTriggerRequest):
     """Request body for the accept-case-content-offer trigger.
 
@@ -120,6 +184,8 @@ class RejectCaseContentOfferRequest(CaseTriggerRequest):
 
 __all__ = [
     "AcceptCaseContentOfferRequest",
+    "OfferProductToParticipantRequest",
+    "OfferProductUpdateRequest",
     "OfferCaseReferenceToCaseRequest",
     "OfferVulnerabilityItemToCaseRequest",
     "OfferVulnerabilityItemUpdateRequest",

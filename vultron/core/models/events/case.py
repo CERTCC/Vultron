@@ -167,6 +167,55 @@ class UpdateVulnerabilityItemReceivedEvent(LedgerPositionedEvent):
         return self.context_id
 
 
+class AddProductToParticipantReceivedEvent(LedgerPositionedEvent):
+    """The CASE_MANAGER added a product to a vendor's record (CM-36-001).
+
+    ``Add(Product)[target=CaseParticipant]``: the CASE_MANAGER's own record,
+    carrying the product in full, of a product offer it admitted
+    (CM-34-005, CLP-07-021); ``context`` names the case.  No received use
+    case handles it: a participant copies the product from the committed
+    entry (ADR-0140 item 5).
+    """
+
+    semantic_type: Literal[MessageSemantics.ADD_PRODUCT_TO_PARTICIPANT] = (
+        MessageSemantics.ADD_PRODUCT_TO_PARTICIPANT
+    )
+
+    @property
+    def product_id(self) -> str | None:
+        return self.object_id
+
+    @property
+    def participant_id(self) -> str | None:
+        return self.target_id
+
+    @property
+    def case_id(self) -> str | None:
+        return self.context_id
+
+
+class UpdateProductReceivedEvent(LedgerPositionedEvent):
+    """The CASE_MANAGER changed a product a vendor's record holds (CM-36-007).
+
+    ``Update(Product)``: the CASE_MANAGER's own record, carrying the revised
+    product in full, of a product update it admitted (CM-34-005,
+    CLP-07-021); ``context`` names the case.  No received use case handles
+    it (ADR-0140 item 5).
+    """
+
+    semantic_type: Literal[MessageSemantics.UPDATE_PRODUCT] = (
+        MessageSemantics.UPDATE_PRODUCT
+    )
+
+    @property
+    def product_id(self) -> str | None:
+        return self.object_id
+
+    @property
+    def case_id(self) -> str | None:
+        return self.context_id
+
+
 class CloseCaseReceivedEvent(LedgerPositionedEvent):
     """Actor left (closed) a VulnerabilityCase.
 

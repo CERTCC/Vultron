@@ -19,7 +19,10 @@ offering the act itself: ``Offer(Add(VulnerabilityItem, target=<case>))``
 or ``Offer(Add(CaseReference, target=<case>))``, sent to the CASE_MANAGER
 (CM-34-001, CM-34-003, ADR-0187).  It proposes a change to an item the
 case holds as ``Offer(Update(VulnerabilityItem), target=<case>)``
-(CM-34-002).  The CASE_MANAGER answers each with an
+(CM-34-002).  It proposes a new product as
+``Offer(Add(Product, target=<participant>), target=<case>)`` and a change
+to a held product as ``Offer(Update(Product), target=<case>)``
+(CM-36-005).  The CASE_MANAGER answers each with an
 ``Accept`` when it admits the offer and a ``Reject`` when it declines it
 (CM-34-004); each answer embeds the offer as it arrived.
 """
@@ -29,7 +32,9 @@ from pydantic import Field
 from vultron.wire.as2.vocab.activities.base import RepliesToObject
 from vultron.wire.as2.vocab.activities.case.content import (
     _AddCaseReferenceToCaseActivity,
+    _AddProductToParticipantActivity,
     _AddVulnerabilityItemToCaseActivity,
+    _UpdateProductActivity,
     _UpdateVulnerabilityItemActivity,
 )
 from vultron.wire.as2.vocab.base.objects.activities.transitive import (
@@ -125,5 +130,66 @@ class _RejectVulnerabilityItemUpdateOfferActivity(RepliesToObject, as_Reject):
     """The CASE_MANAGER declines a participant's item update (CM-34-004)."""
 
     object_: _OfferVulnerabilityItemUpdateActivity = Field(
+        ..., validation_alias="object", serialization_alias="object"
+    )
+
+
+class _OfferProductToParticipantActivity(as_Offer):
+    """A participant offers a new product for a vendor (CM-36-005).
+
+    object_: the ``Add(Product)`` the participant proposes, carrying the
+    product in full, with the vendor's participant record as the ``Add``'s
+    target.  The record is not the case, so the case is the Offer's
+    ``target``.
+    """
+
+    object_: _AddProductToParticipantActivity = Field(
+        ..., validation_alias="object", serialization_alias="object"
+    )
+    target: as_VulnerabilityCaseRef = None
+
+
+class _OfferProductUpdateActivity(as_Offer):
+    """A participant offers a change to a held product (CM-36-005).
+
+    object_: the ``Update(Product)`` the participant proposes, carrying the
+    product's id, its name and only the other fields it changes.  An
+    ``Update`` has no target, so the case is the Offer's ``target``.
+    """
+
+    object_: _UpdateProductActivity = Field(
+        ..., validation_alias="object", serialization_alias="object"
+    )
+    target: as_VulnerabilityCaseRef = None
+
+
+class _AcceptProductOfferActivity(RepliesToObject, as_Accept):
+    """The CASE_MANAGER admits a participant's product offer (CM-34-004)."""
+
+    object_: _OfferProductToParticipantActivity = Field(
+        ..., validation_alias="object", serialization_alias="object"
+    )
+
+
+class _RejectProductOfferActivity(RepliesToObject, as_Reject):
+    """The CASE_MANAGER declines a participant's product offer (CM-34-004)."""
+
+    object_: _OfferProductToParticipantActivity = Field(
+        ..., validation_alias="object", serialization_alias="object"
+    )
+
+
+class _AcceptProductUpdateOfferActivity(RepliesToObject, as_Accept):
+    """The CASE_MANAGER admits a participant's product update (CM-34-004)."""
+
+    object_: _OfferProductUpdateActivity = Field(
+        ..., validation_alias="object", serialization_alias="object"
+    )
+
+
+class _RejectProductUpdateOfferActivity(RepliesToObject, as_Reject):
+    """The CASE_MANAGER declines a participant's product update (CM-34-004)."""
+
+    object_: _OfferProductUpdateActivity = Field(
         ..., validation_alias="object", serialization_alias="object"
     )
