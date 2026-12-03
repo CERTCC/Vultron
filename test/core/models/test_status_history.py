@@ -49,6 +49,7 @@ def test_a_history_has_no_history_of_its_own() -> None:
         ValueError,
         match=re.escape(
             "'https://example.org/cases/1/participants/vendor/statuses'"
+            " is already a status history, not its owner"
         ),
     ):
         status_history_id(f"{_PARTICIPANT}/statuses")

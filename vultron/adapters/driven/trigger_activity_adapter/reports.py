@@ -21,7 +21,7 @@ from datetime import datetime
 from vultron.adapters.received_archive import read_held_as_received
 from vultron.core.models.offer_record import VultronOfferRecord
 from vultron.core.ports.case_outbox import CaseOutboxPersistence
-from vultron.errors import VultronAlreadyExistsError
+from vultron.errors import VultronAlreadyExistsError, VultronNotFoundError
 from vultron.wire.as2.factories import (
     rm_close_report_activity,
     rm_invalidate_report_activity,
@@ -137,8 +137,10 @@ class _ReportsMixin:
         offer = read_held_as_received(
             self._dl, offer_id, "Offer(VulnerabilityReport)"
         )
-        # The held record of an Offer is the Offer activity itself.
-        assert isinstance(offer, as_Offer)
+        if not isinstance(offer, as_Offer):
+            # A held record under this id that is not an Offer is no Offer
+            # this actor holds.
+            raise VultronNotFoundError("Offer(VulnerabilityReport)", offer_id)
         return offer
 
     def validate_report(

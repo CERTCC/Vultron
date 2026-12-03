@@ -169,7 +169,7 @@ class TestStategraph(unittest.TestCase):
             assert c in df.columns
 
         # probabilities sum to 1
-        assert df["p"].sum() == pytest.approx(1)
+        assert df["p"].sum() == pytest.approx(1, abs=1e-7)
 
         # all histories are present
         for h in m.H:

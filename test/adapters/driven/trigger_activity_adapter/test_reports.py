@@ -508,3 +508,21 @@ class TestReplyToReceivedOffer:
             reply(adapter, offer_id, report.id_)
 
         assert list(dl.list_objects(verb)) == []
+
+    @pytest.mark.parametrize(("reply", "verb"), _REPLIES)
+    def test_a_held_object_that_is_not_an_offer_is_no_offer(
+        self,
+        adapter: TriggerActivityAdapter,
+        dl: SqliteDataLayer,
+        reply: Callable[..., Any],
+        verb: str,
+    ) -> None:
+        """An id that names a held report, not an Offer, is not found."""
+        report = _make_report(dl)
+
+        with pytest.raises(
+            VultronNotFoundError, match=r"Offer\(VulnerabilityReport\)"
+        ):
+            reply(adapter, report.id_, report.id_)
+
+        assert list(dl.list_objects(verb)) == []

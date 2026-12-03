@@ -381,7 +381,9 @@ def test_a_failed_change_step_takes_the_accept_back_and_a_retry_sends_one(
 
     with monkeypatch.context() as patched:
         fail_step(kind, patched)
-        with pytest.raises(VultronBTInternalError):
+        with pytest.raises(
+            VultronBTInternalError, match="the change step failed"
+        ):
             decide(dl, offer.id_, admit=True)
     assert answers(dl) == []
     assert semantic_types(dl) == [kind.offer_type]

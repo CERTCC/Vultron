@@ -2305,7 +2305,10 @@ class TestSvcActorRecommendationAnswerUseCases:
             cp_offer_id="https://example.org/activities/no-such-offer",
             case_actor_id=case_actor.id_,
         )
-        with pytest.raises(VultronValidationError):  # ruff-baseline #3353
+        with pytest.raises(
+            VultronValidationError,
+            match=r"Offer\(CaseParticipant\) '[^']*/no-such-offer' not found",
+        ):
             self._execute(use_case_cls, dl, request)
 
     def test_answer_raises_when_actor_not_found(

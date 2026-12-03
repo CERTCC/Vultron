@@ -1170,7 +1170,7 @@ def test_a_refusal_whose_queue_write_failed_is_queued_on_redelivery(
 
     with monkeypatch.context() as broken:
         broken.setattr(owner_dl, "outbox_append", _outbox_down)
-        with pytest.raises(VultronBTInternalError):  # the delivery fails
+        with pytest.raises(VultronBTInternalError, match="outbox unavailable"):
             net.receive(OWNER, body)
     assert net.queued(OWNER, to=MANAGER, type_="Reject") == []
 
