@@ -1138,17 +1138,32 @@ groups:
   - id: VAM-05-003
     priority: MUST
     kind: protocol
-    statement: '`REMOVE_EMBARGO_EVENT_FROM_CASE` MUST be represented as `Remove(EmbargoEvent)`'
+    statement: >-
+      `TERMINATE_EMBARGO_ON_CASE` MUST be represented as
+      `Update(EmbargoEvent{status: TERMINATED,
+      termination})[context=VulnerabilityCase]`.
+      Its object is the embargo with its terms unchanged, its `status` set to
+      `TERMINATED`, and its `termination` (EMB-13-010).
     rationale: >-
-      A removal takes the embargo out of the case, which is what AS2 `Remove` means. The
-      sender and every receiver must use the same wire form, or a receiver classifies
-      the activity as unknown.
-    verification: Inspection of `vultron/wire/as2/extractor/_instances.py` confirms that
-      `RemoveEmbargoEventFromCasePattern` uses `TAtype.REMOVE` and
-      `VOtype.EMBARGO_EVENT` with no target constraint;
+      An embargo stays on the case's register when it ends and stores its own
+      termination (ADR-0202), so its end is a change of its status, which AS2 sends as
+      an `Update`, as the activation and the rejection are (ADR-0203). The sender and
+      every receiver must use the same wire form, or a receiver classifies the
+      activity as unknown.
+    verification: >-
+      Inspection of `vultron/wire/as2/extractor/_instances.py` confirms that
+      `TerminateEmbargoOnCasePattern` uses `TAtype.UPDATE`, `VOtype.EMBARGO_EVENT`,
+      `object_status=TERMINATED` and `context_=VULNERABILITY_CASE`;
       integration tests in `test/demo/test_manage_embargo_demo.py` exercise this flow.
       `test/test_semantic_activity_patterns.py::test_wire_form_examples_map_to_their_semantics`
-      asserts that the `remove_embargo` vocabulary example extracts as this semantic type.
+      asserts that the `terminate_embargo` vocabulary example extracts as this
+      semantic type.
+    adr:
+    - ADR-0202
+    - ADR-0203
+    relationships:
+    - rel_type: uses_definition
+      spec_id: EMB-13-010
     stories:
     - story_2026_095
     - story_2022_023
@@ -1312,9 +1327,10 @@ groups:
     priority: MUST
     kind: project
     statement: >-
-      This codebase MUST carry the proposed `EmbargoEvent` inline, with its `status` set,
-      as the object of the `Update(EmbargoEvent{status: ACTIVE})` of VAM-05-008 and of
-      the `Update(EmbargoEvent{status: REJECTED})` of VAM-05-009.
+      This codebase MUST carry the `EmbargoEvent` inline, with its `status` set, as the
+      object of the `Update(EmbargoEvent{status: ACTIVE})` of VAM-05-008, of the
+      `Update(EmbargoEvent{status: REJECTED})` of VAM-05-009, and of the
+      `Update(EmbargoEvent{status: TERMINATED})` of VAM-05-003.
     rationale: >-
       This is how this codebase meets VAM-05-008 and VAM-05-009, kept apart from them so
       that they state only what other participants observe (MS-12-010). This codebase
@@ -1324,9 +1340,10 @@ groups:
       reference is refused (VM-06-009), not deferred. That is a choice of this
       prototype, not a protocol rule.
     verification: >-
-      Inspection of `_ActivateEmbargoActivity` and `_RejectEmbargoProposalActivity` in
+      Inspection of `_ActivateEmbargoActivity`, `_RejectEmbargoProposalActivity` and
+      `_TerminateEmbargoActivity` in
       `vultron/wire/as2/vocab/activities/embargo.py` confirms each types `object_` as
-      `as_EmbargoEvent`, not a reference union, so this codebase cannot build either with
+      `as_EmbargoEvent`, not a reference union, so this codebase cannot build any with
       a bare URI. Unit tests in `test/test_semantic_activity_patterns.py` confirm that
       each `Update`, carrying the typed inline `EmbargoEvent` with its status set, maps
       to `ACTIVATE_EMBARGO_ON_CASE` or `REJECT_EMBARGO_PROPOSAL_ON_CASE`, and that a bare
@@ -1336,8 +1353,11 @@ groups:
       spec_id: VAM-05-008
     - rel_type: implements
       spec_id: VAM-05-009
+    - rel_type: implements
+      spec_id: VAM-05-003
     adr:
     - ADR-0199
+    - ADR-0203
   - id: VAM-05-011
     priority: MUST
     kind: protocol

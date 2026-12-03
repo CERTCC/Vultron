@@ -492,7 +492,10 @@ class TestTheAskCarriesTheParticipantCause:
             factory,
         )
 
-        assert factory.terminate_embargo.call_args.kwargs["cause"] == cause
+        assert (
+            factory.terminate_embargo.call_args.kwargs["termination"].cause
+            == cause
+        )
 
     @pytest.mark.spec("EMB-14-001")
     def test_the_ask_carries_the_cause_chosen_before_it_is_sent(self) -> None:
@@ -506,7 +509,7 @@ class TestTheAskCarriesTheParticipantCause:
         _run(ask, _VENDOR_ID, factory)
 
         assert (
-            factory.terminate_embargo.call_args.kwargs["cause"]
+            factory.terminate_embargo.call_args.kwargs["termination"].cause
             == FixDeployedCause()
         )
 
@@ -526,15 +529,22 @@ class TestTheAskCarriesTheParticipantCause:
 
 
 class TestParticipantCause:
-    """``participant_cause`` drops only the CASE_MANAGER-only kinds."""
+    """``participant_cause`` replaces only the CASE_MANAGER-only kinds."""
 
     @pytest.mark.spec("EMB-13-005")
-    def test_a_threat_signal_cause_is_dropped(self) -> None:
+    @pytest.mark.spec("EMB-13-014")
+    def test_a_threat_signal_cause_is_asked_as_other(self) -> None:
+        """Every termination Update names a cause (ADR-0203), and only the
+        CASE_MANAGER names THREAT_SIGNAL, so the ask names OTHER."""
         assert (
             EmbargoTermination.threat([ThreatSignal.X]).participant_cause
-            is None
+            == OtherCause()
         )
-        assert ThreatSignalTermination().participant_cause is None
+        assert ThreatSignalTermination().participant_cause == OtherCause()
+        assert (
+            ThreatSignalTermination(signals=[ThreatSignal.P]).participant_cause
+            == OtherCause()
+        )
 
     @pytest.mark.spec("EMB-13-005")
     def test_an_other_cause_is_carried(self) -> None:

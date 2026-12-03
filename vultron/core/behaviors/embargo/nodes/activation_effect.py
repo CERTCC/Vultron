@@ -30,7 +30,7 @@ function the CASE_MANAGER uses.  Each ``CARRY_OVER`` row is its own
 CASE_MANAGER ``Update(EmbargoConsent)`` entry, which the consent slot copies.
 The rejection copies the same way: the rejection entry is the whole
 ``REJECT`` step.  When the owner rejects the last revision after disclosure,
-the CASE_MANAGER's own ``Remove`` entry follows it with the ``TERMINATE``
+the CASE_MANAGER's own ``Update`` entry follows it with the ``TERMINATE``
 step (EMB-04-002, MSM-07-032), and the teardown slot copies that one.
 """
 
@@ -176,7 +176,7 @@ class ApplyEmbargoProposalRejectionFromLedgerNode(
 
     The owner's rejection of the last revision after disclosure is copied
     the same way: the revision ends ``REJECTED`` and the prior terms stand
-    until the CASE_MANAGER's ``Remove`` entry that follows it carries the
+    until the CASE_MANAGER's ``Update`` entry that follows it carries the
     ``TERMINATE`` step (EMB-04-002, MSM-07-032), which the teardown slot
     copies.  A seeded replica already past both holds the revision
     ``REJECTED``, so the entry is in place and replay moves forward only

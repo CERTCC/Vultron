@@ -85,7 +85,7 @@ from vultron.core.use_cases.received.case_participant import (
 from vultron.core.use_cases.received.embargo import (
     ActivateEmbargoOnCaseReceivedUseCase,
     RejectEmbargoProposalOnCaseReceivedUseCase,
-    RemoveEmbargoEventFromCaseReceivedUseCase,
+    TerminateEmbargoOnCaseReceivedUseCase,
 )
 from vultron.core.use_cases.received.note import (
     RemoveNoteFromCaseReceivedUseCase,
@@ -170,7 +170,7 @@ CASE_OWNER_USE_CASES: dict[str, tuple[type, ContextFor, bool]] = {
         True,
     ),
     "remove-embargo": (
-        RemoveEmbargoEventFromCaseReceivedUseCase,
+        TerminateEmbargoOnCaseReceivedUseCase,
         _embargo,
         True,
     ),

@@ -30,22 +30,23 @@ from vultron.adapters.driven.trigger_activity_adapter import (
 )
 from vultron.adapters.driven.wire_render.as2 import As2WireRenderAdapter
 from vultron.core.models.case import VulnerabilityCase
+from vultron.core.models.embargo_termination import EmbargoTermination
 from vultron.core.models.use_case_result import HandlerDisposition
 from vultron.core.states.em import EM
 from vultron.core.use_cases.received.embargo import (
     ActivateEmbargoOnCaseReceivedUseCase,
-    RemoveEmbargoEventFromCaseReceivedUseCase,
+    TerminateEmbargoOnCaseReceivedUseCase,
 )
 from vultron.wire.as2.factories import (
     activate_embargo_activity,
-    remove_embargo_from_case_activity,
+    terminate_embargo_activity,
 )
 from vultron.wire.as2.vocab.objects.vulnerability_case import (
     as_VulnerabilityCase,
 )
 
 # RSH-08-003 (#3814): the embargo activation/teardown writes run only at the
-# CASE_MANAGER, so these tests receive the Add/Remove(EmbargoEvent) in the
+# CASE_MANAGER, so these tests receive the embargo activities in the
 # CASE_MANAGER's own store (its actor is the role holder and the entitled
 # sender); a replica would write nothing and take the change from the ledger.
 _CASE_MANAGER = "https://example.org/users/case-manager"
@@ -157,7 +158,7 @@ class TestEmbargoTermRevise:
         assert stored.em_state == EM.NONE
         assert dl.list_objects("CaseLedgerEntry") == []
 
-    def test_remove_naming_a_proposed_embargo_changes_nothing(
+    def test_termination_naming_a_proposed_embargo_changes_nothing(
         self, make_payload
     ):
         """A Remove naming a merely-proposed embargo changes no register entry.
@@ -190,9 +191,10 @@ class TestEmbargoTermRevise:
         seed_case_manager_participant(dl, case, _CASE_MANAGER)
         dl.create(case)
 
-        activity = remove_embargo_from_case_activity(
+        activity = terminate_embargo_activity(
             embargo,
-            origin=make(
+            EmbargoTermination.other(),
+            context=make(
                 as_VulnerabilityCase, attributed_to=CASE_OWNER_ID, id_=case.id_
             ),
             actor=_CASE_MANAGER,
@@ -202,7 +204,7 @@ class TestEmbargoTermRevise:
         event = make_payload(activity, receiving_actor_id=_CASE_MANAGER, at=dl)
 
         result = run_in_act(
-            RemoveEmbargoEventFromCaseReceivedUseCase(
+            TerminateEmbargoOnCaseReceivedUseCase(
                 dl,
                 event,
                 sync_port=SyncActivityAdapter(dl),
@@ -219,10 +221,10 @@ class TestEmbargoTermRevise:
         assert updated.active_embargo_id is None
         assert updated.em_state == EM.PROPOSED
 
-    def test_remove_active_embargo_transitions_em_to_exited(
+    def test_terminate_active_embargo_transitions_em_to_exited(
         self, make_payload
     ):
-        """remove_embargo_event transitions EM from ACTIVE to EXITED via BT."""
+        """terminate_embargo_on_case transitions EM from ACTIVE to EXITED via BT."""
         import py_trees
 
         from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
@@ -253,9 +255,10 @@ class TestEmbargoTermRevise:
         dl.create(case)
         dl.create(embargo)
 
-        activity = remove_embargo_from_case_activity(
+        activity = terminate_embargo_activity(
             embargo,
-            origin=make(
+            EmbargoTermination.other(),
+            context=make(
                 as_VulnerabilityCase, attributed_to=CASE_OWNER_ID, id_=case.id_
             ),
             actor=_CASE_MANAGER,
@@ -265,7 +268,7 @@ class TestEmbargoTermRevise:
         event = make_payload(activity, receiving_actor_id=_CASE_MANAGER, at=dl)
 
         result = run_in_act(
-            RemoveEmbargoEventFromCaseReceivedUseCase(
+            TerminateEmbargoOnCaseReceivedUseCase(
                 dl,
                 event,
                 sync_port=SyncActivityAdapter(dl),
@@ -281,7 +284,7 @@ class TestEmbargoTermRevise:
         assert updated.active_embargo is None
         assert updated.current_status.em.state == EM.EXITED
 
-    def test_remove_active_embargo_during_revise_cancels_open_revision(
+    def test_terminate_active_embargo_during_revise_cancels_open_revision(
         self, caplog, make_payload
     ):
         """Removing the active embargo while a revision is open ends both.
@@ -322,9 +325,10 @@ class TestEmbargoTermRevise:
         dl.create(case)
         dl.create(embargo)
 
-        activity = remove_embargo_from_case_activity(
+        activity = terminate_embargo_activity(
             embargo,
-            origin=make(
+            EmbargoTermination.other(),
+            context=make(
                 as_VulnerabilityCase, attributed_to=CASE_OWNER_ID, id_=case.id_
             ),
             actor=_CASE_MANAGER,
@@ -334,7 +338,7 @@ class TestEmbargoTermRevise:
         event = make_payload(activity, receiving_actor_id=_CASE_MANAGER, at=dl)
 
         result = run_in_act(
-            RemoveEmbargoEventFromCaseReceivedUseCase(
+            TerminateEmbargoOnCaseReceivedUseCase(
                 dl,
                 event,
                 sync_port=SyncActivityAdapter(dl),

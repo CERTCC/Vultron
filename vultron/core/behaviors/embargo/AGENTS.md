@@ -100,9 +100,9 @@ its other arm sends nothing at all (EMB-16-002), so it passes
   (`notify_participants=True`). Never address the manager's own outbox to
   itself — that is #4112.
 - The termination arm is converted to the copy model (#4714):
-  `CommitAndApplyEmbargoTerminationNode` decides, commits the `Remove`, then
-  applies it. With no use case to build the activity (the cascades and the
-  lazy end-time check) it calls the factory itself.
+  `CommitAndApplyEmbargoTerminationNode` decides, commits the termination
+  `Update`, then applies it. With no use case to build the activity (the
+  cascades and the lazy end-time check) it calls the factory itself.
 - The activation arm is converted too (#4716):
   `CommitAndApplyEmbargoActivationNode` (`nodes/activation_commit.py`) runs
   `EmbargoLifecycle.decide_activation()`, commits the `Add` (the whole
@@ -194,7 +194,7 @@ activity's entry on both sides, decided by the same function
 `terminate_embargo_bt` is the worked example (#4714):
 `decide_termination()` (`services/embargo_lifecycle/activation.py`) names
 the `TERMINATE` step, `CommitAndApplyEmbargoTerminationNode`
-(`nodes/termination_commit.py`) commits the `Remove` that carries it, then
-applies it. The `Remove` entry is the whole step, cancels included, and
+(`nodes/termination_commit.py`) commits the termination `Update` that carries
+it, then applies it. The `Update` entry is the whole step, cancels included, and
 writes no consent row. The replica slot is `ApplyEmbargoTeardownNode`
-(`nodes/teardown.py`), which ends the embargo the `Remove` names.
+(`nodes/teardown.py`), which ends the embargo the `Update` carries.

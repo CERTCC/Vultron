@@ -57,7 +57,7 @@ from vultron.core.states.participant_embargo_consent import (
 from vultron.core.use_cases.received.embargo import (
     AcceptInviteToEmbargoOnCaseReceivedUseCase,
     ActivateEmbargoOnCaseReceivedUseCase,
-    RemoveEmbargoEventFromCaseReceivedUseCase,
+    TerminateEmbargoOnCaseReceivedUseCase,
 )
 from vultron.core.use_cases.triggers.embargo import SvcTerminateEmbargoUseCase
 from vultron.core.use_cases.triggers.requests import (
@@ -67,7 +67,7 @@ from vultron.wire.as2.factories import (
     activate_embargo_activity,
     em_accept_embargo_activity,
     em_propose_embargo_activity,
-    remove_embargo_from_case_activity,
+    terminate_embargo_activity,
 )
 from vultron.wire.as2.vocab.objects.embargo_event import as_EmbargoEvent
 
@@ -139,14 +139,15 @@ class _GateScenario:
 
     def receive_remove(self) -> None:
         """The CASE_MANAGER receives the embargo's termination (EM -> EXITED)."""
-        remove = remove_embargo_from_case_activity(
+        remove = terminate_embargo_activity(
             self.embargo,
-            origin=CASE_ID,
+            EmbargoTermination.other(),
+            context=CASE_ID,
             actor=MANAGER_ID,
             at=authored_at(),
         )
         run_in_act(
-            RemoveEmbargoEventFromCaseReceivedUseCase(
+            TerminateEmbargoOnCaseReceivedUseCase(
                 self.dl,
                 self._make_payload(remove, receiving_actor_id=MANAGER_ID),
                 sync_port=SyncActivityAdapter(self.dl),

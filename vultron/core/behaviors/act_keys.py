@@ -336,7 +336,7 @@ TERMINATED_AT = _act_key(
     "terminated_at",
     datetime,
     "The time a received termination claims: the ``published`` time of the"
-    " ``Remove(EmbargoEvent)`` (ADR-0122).",
+    " termination ``Update(EmbargoEvent)`` (ADR-0122).",
 )
 
 TERMINATION = _act_key(
@@ -345,7 +345,7 @@ TERMINATION = _act_key(
     "How the act ends the embargo in force: the termination's cause, or"
     " none for an early end (ADR-0122, ADR-0203, EMB-13-005).  It is the"
     " termination a received"
-    " ``Remove(EmbargoEvent)`` carries, the one a trigger requests, a"
+    " termination ``Update(EmbargoEvent)`` carries, the one a trigger requests, a"
     " threat-signal termination resolved from the case at the write, or the"
     " ``ChosenTermination`` a voluntary termination's reason call-out fills"
     " earlier in the same run, read when the node runs (EMB-14-001).",

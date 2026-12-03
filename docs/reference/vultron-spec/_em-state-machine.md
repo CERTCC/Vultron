@@ -73,8 +73,8 @@ The `kind` of the cause is one of these values:
 - `OTHER`
 
 Every cause except `END_TIME_REACHED` means that the embargo ended early.
-A termination with no cause also means that the embargo ended early, and the ended embargo records the cause `OTHER` for it.
-The termination message carries the cause as `terminationCause`.
+The termination message, `Update(EmbargoEvent{status: TERMINATED, termination})`, carries the cause in the embargo's `termination`.
+A termination message with no cause is refused.
 
 ```python exec="true" idprefix=""
 from vultron.metadata.specs.docs_render import requirement_callout; print(requirement_callout("EMB-13-004", "EMB-13-009", "EMB-13-010", "EMB-13-011", "EMB-13-005", "EMB-13-012", "EMB-13-013", "EMB-13-014", "EMB-13-015", "EMB-13-016", "EMB-13-017"))

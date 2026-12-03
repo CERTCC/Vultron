@@ -281,9 +281,13 @@ def test_the_exit_carries_the_end_time_as_its_cause():
     reading = translate(ACTIVE, as_of=AT_DUE_DATE)
     (exit_,) = _exits(reading)
     entry = reading.ledger[exit_.log_index]
-    assert entry.payload_snapshot["terminationCause"] == {
-        "kind": "END_TIME_REACHED"
-    }
+    # The end is an Update of the embargo carrying its termination
+    # (ADR-0203).
+    assert entry.payload_snapshot["type"] == "Update"
+    ended = entry.payload_snapshot["object"]
+    assert ended["status"] == "TERMINATED"
+    assert ended["termination"]["cause"] == {"kind": "END_TIME_REACHED"}
+    assert "terminationCause" not in entry.payload_snapshot
     assert "content" not in entry.payload_snapshot
 
 

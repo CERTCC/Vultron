@@ -21,9 +21,9 @@ CASE_MANAGER owes a notice — the recipient rule of
 itself — and :class:`ApplyAnnouncedEmbargoRevisionNode` applies a shorter
 revision from the CASE_MANAGER's ``Announce(EmbargoEvent)`` through
 ``EmbargoLifecycle`` (EMB-18-001).  A termination notice is a
-``Remove(EmbargoEvent)``, which the received teardown tree already applies
-through ``EmbargoLifecycle``; :class:`AdoptRemovedEmbargoRevisionNode` first
-activates the revision it names when that ``Remove`` overtook the revision's
+termination ``Update(EmbargoEvent)``, which the received teardown tree already applies
+through ``EmbargoLifecycle``; :class:`AdoptEndedEmbargoRevisionNode` first
+activates the revision it names when that ``Update`` overtook the revision's
 own ``Announce``, so the notices end the same in either order (SYNC-19-001).
 The sender check that admits only the
 CASE_MANAGER at a replica is the use case's sender guard (ADR-0115,
@@ -79,9 +79,9 @@ def names_unadopted_revision(case: VulnerabilityCase, embargo_id: str) -> bool:
     True when *case* has an embargo in force other than *embargo_id*, and
     the register holds *embargo_id* at no status an activation leaves
     (``SUPERSEDED``, ``TERMINATED``, ``REJECTED``, ``CANCELLED``): the
-    ``Remove`` names a revision that replaced the replica's embargo, which
-    :class:`AdoptRemovedEmbargoRevisionNode` activates first (CM-31-042,
-    SYNC-19-001).  False otherwise, a stale ``Remove`` included (ADR-0122).
+    ``Update`` names a revision that replaced the replica's embargo, which
+    :class:`AdoptEndedEmbargoRevisionNode` activates first (CM-31-042,
+    SYNC-19-001).  False otherwise, a stale ``Update`` included (ADR-0122).
     """
     current = case.active_embargo_id
     if current is None or current == embargo_id:
@@ -102,10 +102,10 @@ def adopted_revision_timing_violations(
     """Judge a termination by the revision a paused replica adopts first.
 
     ``None`` unless *termination*'s cause is ``END_TIME_REACHED``, *actor_id* is a
-    paused signatory (CM-31-010) and the ``Remove`` names a revision it
+    paused signatory (CM-31-010) and the ``Update`` names a revision it
     would adopt (:func:`names_unadopted_revision`, CM-31-042).  Otherwise
     the reasons *termination*, claimed at *at*, may not end that revision,
-    judged by its own end time: the stored record, else the ``Remove``'s
+    judged by its own end time: the stored record, else the ``Update``'s
     inline copy (EMB-18-003), checked as the adoption checks it
     (EMB-18-004).  An early termination has no time rule, so it reads
     nothing here and the adoption alone judges the named revision.
@@ -338,11 +338,11 @@ class ApplyAnnouncedEmbargoRevisionNode(_ObservedRevisionActivationNode):
         )
 
 
-class AdoptRemovedEmbargoRevisionNode(_ObservedRevisionActivationNode):
-    """Activate the revision a paused replica's ``Remove`` names, if unseen.
+class AdoptEndedEmbargoRevisionNode(_ObservedRevisionActivationNode):
+    """Activate the revision a paused replica's ``Update`` names, if unseen.
 
     The CASE_MANAGER terminates only the embargo in force, so a
-    ``Remove(EmbargoEvent)`` notice (CM-31-009) naming a revision this
+    termination ``Update(EmbargoEvent)`` notice (CM-31-009) naming a revision this
     paused replica has not activated means that revision replaced the
     replica's embargo.  Either its ``Announce`` (CM-31-030) has not arrived
     yet, since per-recipient order is no guarantee (SYNC-19-003), or it was
@@ -356,7 +356,7 @@ class AdoptRemovedEmbargoRevisionNode(_ObservedRevisionActivationNode):
     is written, and the node succeeds, when the replica has no embargo in
     force, the named embargo is the one in force, or the register holds the
     named embargo at a status no activation leaves (``SUPERSEDED``,
-    ``TERMINATED``, ``REJECTED``, ``CANCELLED``): such a ``Remove`` is stale
+    ``TERMINATED``, ``REJECTED``, ``CANCELLED``): such an ``Update`` is stale
     and changes nothing (ADR-0122).  A named embargo that belongs to another
     case, or that cannot be read, fails the node.
     """
@@ -371,7 +371,7 @@ class AdoptRemovedEmbargoRevisionNode(_ObservedRevisionActivationNode):
             )
         return (
             f"Embargo '{self.embargo_id}' is {entry.status} on case"
-            f" '{self.case_id}' — a stale Remove changes nothing"
+            f" '{self.case_id}' — a stale termination Update changes nothing"
         )
 
     def update(self) -> Status:
@@ -400,7 +400,7 @@ class AdoptRemovedEmbargoRevisionNode(_ObservedRevisionActivationNode):
 
 
 __all__ = [
-    "AdoptRemovedEmbargoRevisionNode",
+    "AdoptEndedEmbargoRevisionNode",
     "ApplyAnnouncedEmbargoRevisionNode",
     "AwaitsEmbargoEndingNoticeNode",
     "adopted_revision_timing_violations",

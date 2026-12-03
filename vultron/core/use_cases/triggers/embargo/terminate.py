@@ -65,7 +65,7 @@ logger = logging.getLogger(__name__)
 
 class SvcTerminateEmbargoUseCase(SvcEmbargoTriggerBase):
     _assertion_semantic_type: ClassVar[str] = (
-        MessageSemantics.REMOVE_EMBARGO_EVENT_FROM_CASE.value
+        MessageSemantics.TERMINATE_EMBARGO_ON_CASE.value
     )
     # Its own tree takes the end-time path once the end time has passed,
     # and answers for it, so the case-wide end-time check must not pre-empt
@@ -93,8 +93,8 @@ class SvcTerminateEmbargoUseCase(SvcEmbargoTriggerBase):
         self._embargo_id = embargo_id or ""
 
         # The termination this request asks for: the cause the requester
-        # names, OTHER when it names none (EMB-14-001).  The Remove carries
-        # it, and the CASE_MANAGER records it on its TERMINATED entry
+        # names, OTHER when it names none (EMB-14-001).  The Update carries
+        # it, and the CASE_MANAGER records it on its TERMINATED embargo
         # (EMB-13-005).
         requested = request.cause or OtherCause()
         self._cause: TerminationCause = requested
@@ -138,18 +138,18 @@ class SvcTerminateEmbargoUseCase(SvcEmbargoTriggerBase):
 
     def _build_tree(self) -> py_trees.behaviour.Behaviour:
         def _build_activity(to: list[str] | None) -> tuple[str, str]:
-            remove_id, remove_blob = self._factory.terminate_embargo(
+            update_id, update_blob = self._factory.terminate_embargo(
                 embargo_id=self._embargo_id,
                 case_id=self._case.id_,
                 actor=self._actor_id,
-                cause=self._termination.cause,
+                termination=self._termination,
                 to=to,
                 # The actor's own act, by trigger: nothing it answers.
                 in_reply_to=None,
                 at=self._at,
             )
-            self._captured["activity"] = json.loads(remove_blob)
-            return remove_id, remove_blob
+            self._captured["activity"] = json.loads(update_blob)
+            return update_id, update_blob
 
         if self._termination.is_end_time_reached:
             return end_embargo_at_end_time_bt(

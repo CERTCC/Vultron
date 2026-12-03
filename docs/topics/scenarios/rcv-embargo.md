@@ -35,7 +35,7 @@ causal_edges:
       The Coordinator, as Case Owner, activates a revision only after it was
       proposed and relayed; the activation is its own decision for the case.
   - antecedent: activate_embargo_on_case
-    consequent: remove_embargo_event_from_case
+    consequent: terminate_embargo_on_case
     note: >
       The Coordinator ends the embargo that the owner's activation put in force.
   - antecedent: validate_report

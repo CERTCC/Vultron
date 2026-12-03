@@ -33,6 +33,11 @@ from test.support.case_owner import CASE_OWNER_ID
 from test.support.future_dates import days_from_now
 from test.support.objects import make
 from vultron.adapters.driving.fastapi import outbox_handler as oh
+from vultron.core.models.embargo_termination import (
+    EmbargoTermination,
+    FixDeployedCause,
+)
+from vultron.core.states.embargo_register import EmbargoRegisterStatus
 from vultron.errors import VultronOutboxObjectIntegrityError
 from vultron.wire.as2.typed_reference import as_TypedReference
 from vultron.wire.as2.vocab.base.links import as_Link
@@ -481,12 +486,12 @@ class TestAnnounceEmbargoActivity:
         )
 
 
-class TestRemoveEmbargoFromCaseActivity:
+class TestTerminateEmbargoActivity:
     from vultron.wire.as2.vocab.activities.embargo import (
-        _RemoveEmbargoFromCaseActivity,
+        _TerminateEmbargoActivity,
     )
 
-    cls = _RemoveEmbargoFromCaseActivity
+    cls = _TerminateEmbargoActivity
 
     def test_rejects_string(self):
         _assert_rejects_string(self.cls)
@@ -505,19 +510,39 @@ class TestRemoveEmbargoFromCaseActivity:
         )
 
     @pytest.mark.parametrize(
-        "cause",
-        [None, {"kind": "END_TIME_REACHED"}, {"kind": "FIX_DEPLOYED"}],
-        ids=["no-cause", "end-time", "fix-deployed"],
+        "termination",
+        [
+            EmbargoTermination.end_time_reached(),
+            EmbargoTermination(cause=FixDeployedCause()),
+            EmbargoTermination.other(),
+        ],
+        ids=["end-time", "fix-deployed", "other"],
     )
-    def test_accepts_each_termination_cause(self, cause):
-        """ADR-0203: the termination is its cause, END_TIME_REACHED
-        included; ``content`` carries no what."""
+    def test_carries_the_termination_on_the_terminated_embargo(
+        self, termination
+    ):
+        """ADR-0203: the termination, its cause included, travels on the
+        ``TERMINATED`` embargo the ``Update`` carries (EMB-13-005)."""
         embargo = make(
             as_EmbargoEvent,
             context="urn:uuid:case-123",
             end_time=days_from_now(45),
+            status=EmbargoRegisterStatus.TERMINATED,
+            termination=termination,
         )
-        _assert_accepts_inline(self.cls, embargo, terminationCause=cause)
+        activity = _make_activity(self.cls, embargo)
+        assert activity.object_.status == EmbargoRegisterStatus.TERMINATED
+        assert activity.object_.termination == termination
+
+    def test_a_terminated_embargo_without_a_termination_is_refused(self):
+        """A ``TERMINATED`` embargo must hold its termination (EMB-13-012)."""
+        with pytest.raises(ValidationError, match="termination is required"):
+            make(
+                as_EmbargoEvent,
+                context="urn:uuid:case-123",
+                end_time=days_from_now(45),
+                status=EmbargoRegisterStatus.TERMINATED,
+            )
 
 
 # ---------------------------------------------------------------------------

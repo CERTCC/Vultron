@@ -363,7 +363,7 @@ def test_manager_reject_after_disclosure_rejects_then_terminates(
     """The owner-manager's EJ with P set never leaves the prior terms standing.
 
     It commits the ``Reject`` (the ``REJECT`` step) and then its own
-    ``Remove`` (the ``TERMINATE`` step, with the threat signal as its cause)
+    ``Update`` (the ``TERMINATE`` step, with the threat signal as its cause)
     in the same act (MSM-07-032).
     """
     owner, dl = owner_actor_and_dl
@@ -383,13 +383,15 @@ def test_manager_reject_after_disclosure_rejects_then_terminates(
     assert updated.embargo_register_status(active_id) is (
         EmbargoRegisterStatus.TERMINATED
     )
+    entries = ledger_entries(dl, case.id_)
+    types = [str(e.semantic_type) for e in entries]
+    reject = MessageSemantics.REJECT_EMBARGO_PROPOSAL_ON_CASE.value
+    terminate = MessageSemantics.TERMINATE_EMBARGO_ON_CASE.value
+    assert types.index(reject) < types.index(terminate)
+    # Stored as the CASE_MANAGER's ledgered Update states it (EMB-13-010).
     assert updated.embargo_termination == EmbargoTermination.threat(
         [ThreatSignal.P]
-    )
-    types = [str(e.semantic_type) for e in ledger_entries(dl, case.id_)]
-    reject = MessageSemantics.REJECT_EMBARGO_PROPOSAL_ON_CASE.value
-    remove = MessageSemantics.REMOVE_EMBARGO_EVENT_FROM_CASE.value
-    assert types.index(reject) < types.index(remove)
+    ).stated(entries[types.index(terminate)].log_object_id)
 
 
 @pytest.mark.spec("MSM-07-009")
@@ -420,13 +422,13 @@ def test_manager_reject_after_disclosure_with_a_refused_termination_commits_neit
 
 @pytest.mark.spec("MSM-07-009")
 @pytest.mark.spec("CLP-07-015")
-def test_manager_reject_after_disclosure_failing_after_the_remove_commits_neither(
+def test_manager_reject_after_disclosure_failing_after_the_update_commits_neither(
     owner_actor_and_dl: tuple[as_Service, SqliteDataLayer],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A failure after the ``Remove`` commits rolls back the whole act.
+    """A failure after the ``Update`` commits rolls back the whole act.
 
-    The termination's stub re-issue runs after its ``Remove`` entry commits;
+    The termination's stub re-issue runs after its ``Update`` entry commits;
     when it fails, neither entry is kept and the prior terms are not left
     standing by a fallback (MSM-07-032).
     """

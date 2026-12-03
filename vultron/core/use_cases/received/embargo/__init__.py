@@ -2,8 +2,8 @@
 
 One module per verb family (CS-18-001):
 
-- :mod:`.remove` — ``Remove`` of an
-  ``EmbargoEvent``;
+- :mod:`.terminate` — the end of an embargo,
+  ``Update(EmbargoEvent{status: TERMINATED})``;
 - :mod:`.announce` — ``Announce(EmbargoEvent)``;
 - :mod:`.invite` — ``Invite(EmbargoEvent)`` and the resolution of its
   invitee;
@@ -36,8 +36,8 @@ from vultron.core.use_cases.received.embargo.owner_decision import (
 from vultron.core.use_cases.received.embargo.reject import (
     RejectInviteToEmbargoOnCaseReceivedUseCase,
 )
-from vultron.core.use_cases.received.embargo.remove import (
-    RemoveEmbargoEventFromCaseReceivedUseCase,
+from vultron.core.use_cases.received.embargo.terminate import (
+    TerminateEmbargoOnCaseReceivedUseCase,
 )
 from vultron.core.use_cases.received.embargo.withdraw import (
     WithdrawFromEmbargoOnCaseReceivedUseCase,
@@ -50,7 +50,7 @@ __all__ = [
     "InviteToEmbargoOnCaseReceivedUseCase",
     "RejectEmbargoProposalOnCaseReceivedUseCase",
     "RejectInviteToEmbargoOnCaseReceivedUseCase",
-    "RemoveEmbargoEventFromCaseReceivedUseCase",
+    "TerminateEmbargoOnCaseReceivedUseCase",
     "WithdrawFromEmbargoOnCaseReceivedUseCase",
     "resolve_invitee_id",
 ]

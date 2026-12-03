@@ -72,6 +72,7 @@ from vultron.core.models._helpers import _as_id
 from vultron.core.models.case_ledger_entry import CaseLedgerEntry
 from vultron.core.models.case_participant import CaseParticipant
 from vultron.core.models.embargo_consent import EmbargoConsent
+from vultron.core.models.embargo_termination import EmbargoTermination
 from vultron.core.models.participant_status import (
     ParticipantStatus,
     RmDimension,
@@ -93,8 +94,8 @@ from vultron.core.use_cases.received.sync import (
 from vultron.enums.roles import CVDRole
 from vultron.wire.as2.factories import (
     reinstate_participant_activity,
-    remove_embargo_from_case_activity,
     remove_participant_activity,
+    terminate_embargo_activity,
 )
 from vultron.wire.as2.vocab.base.objects.actors import (
     as_Organization,
@@ -293,7 +294,7 @@ def _seed(
         end_time=days_from_now(60),
     )
     dl.create(embargo)
-    activate(case, EMBARGO_ID)
+    activate(case, embargo)
     dl.create(case)
     write_consent_rows(dl, case)
     return case
@@ -556,9 +557,10 @@ def test_removed_signatory_is_sent_the_termination(removal_case) -> None:
     # The owner addresses its termination to the CASE_MANAGER (PCR-08-001);
     # an unaddressed copy is refused at the door (HP-01-005).
     result = removal_case.route(
-        remove_embargo_from_case_activity(
+        terminate_embargo_activity(
             embargo,
-            origin=CASE_ID,
+            EmbargoTermination.other(),
+            context=CASE_ID,
             actor=OWNER,
             to=[MANAGER],
             at=authored_at(),
@@ -568,11 +570,11 @@ def test_removed_signatory_is_sent_the_termination(removal_case) -> None:
 
     terminations = [
         a
-        for a in removal_case.activities_to("Remove", VENDOR)
+        for a in removal_case.activities_to("Update", VENDOR)
         if _as_id(getattr(a, "object_", None)) == EMBARGO_ID
     ]
     assert terminations, (
-        "no Remove(EmbargoEvent) reached the removed signatory"
+        "no termination Update(EmbargoEvent) reached the removed signatory"
     )
 
 
@@ -587,9 +589,10 @@ def _paused_replica_receives_ending_notice(
 
     route_received(
         dl,
-        remove_embargo_from_case_activity(
+        terminate_embargo_activity(
             embargo,
-            origin=CASE_ID,
+            EmbargoTermination.other(),
+            context=CASE_ID,
             actor=sender,
             to=[VENDOR],
             at=authored_at(),

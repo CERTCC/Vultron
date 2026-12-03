@@ -129,7 +129,6 @@ def _build_activity_snapshot(
             activity, "expected_sender_sequence", None
         ),
         roles=getattr(activity, "roles", None) or None,
-        termination_cause=getattr(activity, "termination_cause", None),
         end_time=end_time,
         proposed_embargo=proposed_embargo,
     )

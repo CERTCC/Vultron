@@ -77,8 +77,8 @@
 
 | When… | Send | Send to | Sent by | Distinguished by | Details |
 |---|---|---|---|---|---|
-| the Case Owner terminates the active embargo | `Remove(EmbargoEvent)` | the CASE_MANAGER | the CASE_MANAGER or the Case Owner | — | [Embargo Termination (ET)](../em.md#embargo-termination) |
-| the CASE_MANAGER ends the active embargo, on its own decision or on the Case Owner's | `Remove(EmbargoEvent)` | a participant | the CASE_MANAGER | — | [Tell a participant the embargo has ended](../em.md#embargo-termination-notice) |
+| the Case Owner ends the active embargo early | `Update(EmbargoEvent{status: TERMINATED})[context=VulnerabilityCase]` | the CASE_MANAGER | the CASE_MANAGER or the Case Owner | — | [Embargo Termination (ET)](../em.md#embargo-termination) |
+| the CASE_MANAGER tells a signatory the ledger no longer reaches that the active embargo has ended | `Update(EmbargoEvent{status: TERMINATED})[context=VulnerabilityCase]` | a participant | the CASE_MANAGER | — | [Tell a participant the embargo has ended](../em.md#embargo-termination-notice) |
 | the CASE_MANAGER states the terms of the embargo in force | `Announce(EmbargoEvent)[context=VulnerabilityCase]` | a participant | the CASE_MANAGER | register status of the named embargo `ACTIVE` | [Announce embargo](../em.md#announce-embargo) |
 | the CASE_MANAGER has applied an Embargo Termination a Case Owner sent before the end time | `Announce(EmbargoEvent)[context=VulnerabilityCase]` | a participant | the CASE_MANAGER | register status of the named embargo `TERMINATED` | [Announce embargo termination](../em.md#announce-embargo-termination) |
 | a Participant proposes embargo terms for a case with no active embargo | `Invite(EmbargoEvent)[target=Actor, context=VulnerabilityCase]` | the CASE_MANAGER | the CASE_MANAGER or an active participant | EM state `NONE` or `PROPOSED` | [Embargo Proposal (EP)](../em.md#embargo-proposal) |

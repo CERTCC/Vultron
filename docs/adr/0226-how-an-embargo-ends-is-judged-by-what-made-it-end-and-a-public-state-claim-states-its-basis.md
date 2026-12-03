@@ -3,12 +3,13 @@ status: proposed
 date: 2026-12-03
 created: 2026-12-03
 updated: 2026-12-03
-revision: 1
+revision: 2
 deciders: Allen D. Householder
 consulted: >-
   Claude Opus 5.5; the planning interview of Issue #6709; ADR-0122; ADR-0182;
   ADR-0200; ADR-0216; specs/em-behavior.yaml EMB-13; specs/received-status-handling.yaml
-  RSH-03, RSH-09; specs/case-management.yaml CM-34
+  RSH-03, RSH-07, RSH-09; specs/case-management.yaml CM-34;
+  specs/vultron-protocol-spec.yaml VP-09
 informed: []
 stakeholder_type: [project-contributor]
 ---
@@ -36,9 +37,19 @@ A participant's deliberate publication during the embargo, an outside leak and a
 The demos make this visible: each publishes while its embargo is active, so each coordinated publication reads as a threat-signal end.
 
 There is a second gap.
-The protocol requires the CASE_MANAGER to end the embargo once it adopts P, X or A (RSH-03-001), and it does not let P, X or A stand beside an active embargo once the act commits (CSB-18-002).
+Public awareness makes an embargo moot, because what the embargo protects is already out, so an active embargo once the vul is public is untenable and ends (VP-09-001).
+A public exploit implies public awareness, so it ends the embargo the same way.
+Observed attacks do not imply public awareness, because attacks can be seen without revealing the vul to the public.
+So the protocol says observed attacks should end the embargo, but it does not require them to (VP-09-003).
+The protocol states this as instantaneous logic, but a case lags the world.
+Information becomes public, a participant notices, and it sends a status update, which the CASE_MANAGER records on receipt.
+A true record that a message arrived is not held back; any delay is in its consequences.
+By default, the CASE_MANAGER needs the Case Owner's authorization before it adopts into the case status a P, X or A that another participant reports (RSH-07-001).
+That authorization can be automatic, or it can wait for a person.
+The teardown starts when the CASE_MANAGER adopts the value.
+So for a time the vul is public while the embargo is active, in the world and possibly in the case.
 The measures fold the signal and the teardown into one step, because the reference implementation ends the embargo in the same act.
-A log from an implementation that does not follow that rule, or from a case run by hand, would be misread as an immediate end, so nothing measures whether the rule held.
+A log with that lag would be misread as an immediate end, so nothing measures how long the embargo outlived the signal.
 So the authored action rules that end the embargo once P, X or A is seen ([ADR-0216](0216-action-rules-span-cs-rm-em-and-pec-and-authored-rules-are-compared-with-rules-generated-from-move-advice.md)) serve no measured goal.
 
 How do the measures tell a planned disclosure from a leak, a participant's breach from an outside leak, and a prompt teardown from an embargo that outlives the signal?
@@ -50,7 +61,7 @@ How do the measures tell a planned disclosure from a leak, a participant's breac
 - A participant can break an embargo of its own free will, and still report that it published.
 - A status update has room for evidence, and a participant asserting a public state can share the links that show it.
 - Evidence links follow a format the case already uses: the case's references, whose links carry the CVE data model's reference tags.
-- Not every log the measures read comes from an implementation that follows the protocol's rule to end the embargo at P, X or A.
+- A case lags the world, and adopting a reported signal into the case waits for the Case Owner's authorization by default, so not every log ends the embargo in the same act that records the signal.
 
 ## Considered Options
 
@@ -91,8 +102,8 @@ The decision has six parts.
    They are not ordering desiderata, so the chance models do not change.
    Move advice already counts a publication during an embargo as a bad move, because it fails the own-terms goal.
 6. **The embargo does not outlive public awareness, a public exploit or observed attacks.**
-   This goal is read from the ledger as it happened, not through the folded step, so a log from any implementation can fail it.
-   It is met when the embargo ends within an allowance after the signal, measured on the CASE_MANAGER's commit stamps.
+   This goal is read from the ledger as it happened, not through the folded step, so it measures the lag between the signal and the embargo's end in a log from any implementation.
+   It is met when the embargo ends within an allowance after the signal, measured on the CASE_MANAGER's commit stamps from the entry that records the first status reporting the signal, which is ledgered on receipt, to the embargo's exit.
    The allowance is a protocol default of 24 hours, documented as a parameter.
    The goal is a path preference, because the chance models hold no time, so move advice does not band it.
    The authored action rules that end the embargo once P, X or A is seen name this goal as their reason.
@@ -103,7 +114,7 @@ The decision has six parts.
 - Good, because a leak, a participant's breach, a public exploit and observed attacks become distinct outcomes that a measure can count.
 - Good, because a breach is attributed to the participant that made it, from that participant's own report or another participant's.
 - Good, because evidence for a public state travels with the claim, in a format the case already holds.
-- Good, because the measures can read a log from an implementation that does not end the embargo automatically.
+- Good, because the measures see how long an embargo outlived a public signal, whether adoption and teardown were automatic or waited for the Case Owner.
 - Good, because the authored end-the-embargo rules serve a stated goal that the path preferences measure.
 - Neutral, because a basis is optional: a case whose participants send none measures the same as today, with every cause unknown.
 - Bad, because a participant can state a false basis, and the protocol cannot check it; the basis is a claim, recorded as its author made it.

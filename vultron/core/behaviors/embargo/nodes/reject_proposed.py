@@ -143,7 +143,7 @@ class OwnerRejectionAppliesNode(DataLayerConditionWithPorts):
     The CASE_MANAGER decides the act among the guards, before the guarded
     commit (ADR-0124, SYNC-12-001): the ``REJECT`` step of ``embargo_id``,
     then, when :func:`~vultron.core.predicates.embargo.rejection_ends_embargo`
-    holds, the ``TERMINATE`` step its own ``Remove`` will carry, decided by
+    holds, the ``TERMINATE`` step its own ``Update`` will carry, decided by
     :func:`~vultron.core.services.embargo_lifecycle.decide_termination` with
     the threat signals the case carries (EMB-04-002, EMB-13-005).  Both are
     applied in order to a copy of the case file through the one apply

@@ -47,7 +47,6 @@ from vultron.core.models.case_reading import (
     Inference,
     UntranslatedFact,
 )
-from vultron.core.models.embargo_termination import TerminationCause
 from vultron.core.models.events.base import MessageSemantics
 from vultron.core.models.participant_status import ParticipantStatus
 
@@ -70,8 +69,6 @@ class Act:
     Attributes:
         rules: The inferred crosswalk rows behind the act, each listed as an
             inference of its entry (CRD-02-002).
-        termination_cause: The ``terminationCause`` a
-            ``Remove(EmbargoEvent)`` carries (EMB-13-005).
     """
 
     at: datetime
@@ -83,7 +80,6 @@ class Act:
     label: str
     rules: list[str] = field(default_factory=list)
     target: str | None = None
-    termination_cause: TerminationCause | None = None
 
 
 @dataclass
@@ -141,7 +137,6 @@ def _entry(ids: CaseIds, index: int, act: Act) -> CaseLedgerEntry:
         actor=act.actor,
         object_=act.object_,
         target=act.target,
-        termination_cause=act.termination_cause,
         context=ids.case_id,
         published=act.at,
         updated=act.at,
