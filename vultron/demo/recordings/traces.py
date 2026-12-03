@@ -245,6 +245,15 @@ VERDICT_FIELDS: frozenset[str] = frozenset(
         "exploitPublic",
         "proposedItems",
         "referenceLinks",
+        # The Case Owner's products and the reporter's statuses a proposal
+        # states, keyed by a proposal-local product key, and the report
+        # statements a Case Owner's Invite carries for its invitee
+        # (CSAF-02-009, CSAF-02-010, ADR-0220).
+        "ownerProducts",
+        "reporterStatuses",
+        "productKey",
+        "reportStatements",
+        "inviteeProducts",
         # Roles.
         "caseRoles",
         "cvdRole",
