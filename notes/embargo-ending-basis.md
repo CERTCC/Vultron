@@ -87,10 +87,11 @@ built yet.
 - **"The embargo does not outlive P, X or A" is a measured goal**, read from the
   ledger as it happened. Reason: the protocol's rule is instantaneous logic (a
   public vul makes the embargo moot, so it ends, VP-09-001), but a case lags the
-  world. A participant notices, sends a status, and the CASE_MANAGER records it
-  and starts the teardown; another implementation may check with a human before
-  it starts one. So P and an active embargo can hold together for a while, in
-  the world and possibly in the case, and the measure reads that lag. The rule
+  world. A participant notices and sends a status, which the CASE_MANAGER records
+  on receipt; adopting a non-owner's P, X or A into the case, which starts the
+  teardown, waits for the Case Owner's authorization by default (RSH-07-001),
+  automatic or by a person. So P and an active embargo can hold together for a
+  while, in the world and possibly in the case, and the measure reads that lag. The rule
   centres on P: X implies P, so it ends the embargo the same way, while A does not
   imply P (attacks can be seen without the vul being public), so A only SHOULD end
   it (VP-09-003). Met within an allowance, a documented **protocol default of 24
@@ -112,8 +113,12 @@ built yet.
   (RSH-09-010). On the case status it adopts from it, "the sender" becomes the
   sender's actor id, so the case status does not read as the CASE_MANAGER's own
   publication.
-- **The allowance reads commit stamps** of the signal's entry and of the
-  embargo's exit, the CASE_MANAGER's clock, which does not decrease (CLP-14-003).
+- **The allowance starts at the first status reporting the signal**, by its
+  commit stamp, and ends at the embargo's exit, on the CASE_MANAGER's clock, which
+  does not decrease (CLP-14-003). Reason: a true record that a message arrived
+  ("I received this status") is ledgered on receipt and not held back; any delay
+  sits in its consequences (adoption into the case, then the teardown), which is
+  what the allowance measures.
 - **The outlive goal shares #6717's mechanism** ("when B comes before A, A
   follows within a bounded time"): whichever lands first builds it, and the other
   reuses it.

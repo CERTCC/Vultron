@@ -40,8 +40,9 @@ Public awareness makes an embargo moot, because what the embargo protects is alr
 A public exploit implies public awareness, so it ends the embargo the same way.
 Observed attacks do not imply public awareness, because attacks can be seen without revealing the vul to the public, so they only should end it (VP-09-003).
 The protocol states this as instantaneous logic, but a case lags the world.
-Information becomes public, a participant notices, it sends a status update, and the CASE_MANAGER records it and starts the teardown.
-An implementation may also check with a human before it starts a teardown, rather than start it automatically.
+Information becomes public, a participant notices, and it sends a status update, which the CASE_MANAGER records on receipt.
+A true record that a message arrived is not held back; any delay is in its consequences.
+The CASE_MANAGER adopts a non-owner's P, X or A into the case status only with the Case Owner's authorization by default (RSH-07-001), which may be automatic or wait for a person, and that adoption starts the teardown.
 So for a time the vul is public while the embargo is active, in the world and possibly in the case.
 The measures fold the signal and the teardown into one step, because the reference implementation ends the embargo in the same act.
 A log with that lag would be misread as an immediate end, so nothing measures how long the embargo outlived the signal.
@@ -56,7 +57,7 @@ How do the measures tell a planned disclosure from a leak, a participant's breac
 - A participant can break an embargo of its own free will, and still report that it published.
 - A status update has room for evidence, and a participant asserting a public state can share the links that show it.
 - Evidence links follow a format the case already uses: the case's references, whose links carry the CVE data model's reference tags.
-- A case lags the world, and an implementation may check with a human before it starts a teardown, so not every log ends the embargo in the same act as the signal.
+- A case lags the world, and adopting a reported signal into the case waits for the Case Owner's authorization by default, so not every log ends the embargo in the same act that records the signal.
 
 ## Considered Options
 
@@ -98,7 +99,7 @@ The decision has six parts.
    Move advice already counts a publication during an embargo as a bad move, because it fails the own-terms goal.
 6. **The embargo does not outlive public awareness, a public exploit or observed attacks.**
    This goal is read from the ledger as it happened, not through the folded step, so it measures the lag between the signal and the embargo's end in a log from any implementation.
-   It is met when the embargo ends within an allowance after the signal, measured on the CASE_MANAGER's commit stamps.
+   It is met when the embargo ends within an allowance after the signal, measured on the CASE_MANAGER's commit stamps from the entry that records the first status reporting the signal, which is ledgered on receipt, to the embargo's exit.
    The allowance is a protocol default of 24 hours, documented as a parameter.
    The goal is a path preference, because the chance models hold no time, so move advice does not band it.
    The authored action rules that end the embargo once P, X or A is seen name this goal as their reason.
@@ -109,7 +110,7 @@ The decision has six parts.
 - Good, because a leak, a participant's breach, a public exploit and observed attacks become distinct outcomes that a measure can count.
 - Good, because a breach is attributed to the participant that made it, from that participant's own report or another participant's.
 - Good, because evidence for a public state travels with the claim, in a format the case already holds.
-- Good, because the measures see how long an embargo outlived a public signal, whether the teardown was automatic or waited for a human check.
+- Good, because the measures see how long an embargo outlived a public signal, whether adoption and teardown were automatic or waited for the Case Owner.
 - Good, because the authored end-the-embargo rules serve a stated goal that the path preferences measure.
 - Neutral, because a basis is optional: a case whose participants send none measures the same as today, with every cause unknown.
 - Bad, because a participant can state a false basis, and the protocol cannot check it; the basis is a claim, recorded as its author made it.
