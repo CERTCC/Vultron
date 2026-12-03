@@ -13,14 +13,14 @@ tracks:
   - "#5637"   # an embargo carries a justification
   - "#6721"   # epic: desiderata beyond event order
 description: >
-  The plan for ADR-0230: a terms check judges each answer to an embargo
-  proposal when it is made, from the end times the ledger records, as a path
+  The plan for ADR-0230: a terms check judges each Case Owner decision on an
+  embargo proposal, and each counter-proposal, when it is made, from the end times the ledger records, as a path
   preference beside move advice. Every fix is ready when every vendor is at VF;
   a choice that needs judgement gets no verdict while a vendor is trailing;
   terms past one year are egregious. It judges the Case Owner's decision
   and counter-proposals, not a participant's consent answer. The Case Owner's
-  reject rules name the terms goal. Holds each ruling with its reason, the verdict table, the order
-  of the work and the requirement text each Task adds.
+  reject rules name the terms goal. Holds each ruling with its reason, the
+  verdict table, the order of the work and the requirement text each Task adds.
 related_specs:
   - specs/case-event-history.yaml
   - specs/case-shadow.yaml
@@ -42,8 +42,9 @@ relevant_packages:
 
 # Embargo Terms: Judging an Answer to an Embargo Proposal
 
-The measures judge each answer to an embargo proposal by the proposal's terms,
-when the answer is made (ADR-0230). None of this is built yet.
+The measures judge each Case Owner decision on an embargo proposal, and each
+counter-proposal, by the proposal's terms when the answer is made (ADR-0230).
+A participant's consent answer is not judged here. None of this is built yet.
 
 ## Rulings and Their Reasons
 
@@ -63,7 +64,8 @@ when the answer is made (ADR-0230). None of this is built yet.
   they are.
 - **The check reads the ledger's own dates.** Reason: each `EmbargoEvent` carries
   its `end_time`, and the ledger records every proposal, so nothing new is sent
-  or stored; only the measures' projection must read them.
+  or stored. The deriver already reads end times; only the projection's events
+  must carry them.
 - **"Every fix is ready" means every vendor is at `VF`.** Reason: `VF` already
   means every planned fix for the vendor's affected products is ready (ADR-0220),
   so a partly fixed vendor is trailing, and it still needs the embargo.
@@ -71,14 +73,26 @@ when the answer is made (ADR-0230). None of this is built yet.
   answerer.** Reason: when no fix is available, any embargo is better than none;
   a Receiver that finds the proposal too short accepts it and proposes a longer
   revision (`docs/topics/process_models/em/defaults.md`).
-- **Once every vendor is at `VF`, rejecting counts for the answerer and accepting
-  is not penalized.** Reason: an embargo should then be brief, but a short one
+- **Once every vendor is at `VF`, rejecting a proposal or an extension counts
+  for the answerer and accepting is not penalized.** Reason: at Fix Ready a
+  participant should reject a pending proposal (VP-14-007), but a short embargo
   can still let a downstream vendor sync its fix or deployers deploy
   (`docs/topics/process_models/em/negotiating.md`, "Counterexamples").
+- **Once every vendor is at `VF`, rejecting a shortening counts against the
+  answerer.** Reason: an embargo in force at Fix Ready should prepare to end
+  soon (VP-14-008), and a shortening does that.
+- **While several proposals are open, the shortest one should be accepted.**
+  So rejecting the shorter one while a vendor is trailing counts against the
+  answerer, and rejecting the longer one gets no verdict. Reason: participants
+  should accept the shortest open proposal and propose the rest as revisions
+  (`docs/topics/process_models/em/defaults.md`, "Resolving Proposals and
+  Revisions"); once every vendor is at `VF`, either rejection counts for the
+  answerer (VP-14-007).
 - **A choice that needs judgement gets no verdict while a vendor is trailing.**
-  Rejecting an extension or a shortening are such choices. Reason: whether the
-  trailing vendor needs the extra time, or would lose time it needs, is a
-  judgement the case cannot check.
+  Rejecting an extension or a shortening are such choices. Reason: participants
+  should accept a *reasonable* extension for a trailing vendor (VP-14-009) and
+  may propose one (VP-14-014); whether the trailing vendor needs the extra time,
+  or would lose time it needs, is a judgement the case cannot check.
 - **Terms that end more than one year after the answer are egregious at any
   time.** Reason: VP-05-002 states the limit, so the verdict needs no judgement.
   The year counts from the answer's commit stamp, the time the terms would have
