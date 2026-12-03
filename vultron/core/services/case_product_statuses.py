@@ -110,10 +110,12 @@ def product_status_refusals(
             f" '{status.product}' (CM-37-006)"
         )
     if record is not None and any(
-        s.id_ == status.id_ for s in record.product_statuses
+        s.id_ == status.id_ and s != status for s in record.product_statuses
     ):
-        # A status is appended once, so an Add reusing a held id would
-        # commit an entry whose change the record never takes (CLP-07-013).
+        # A status is appended once, so an Add reusing a held id for other
+        # content would commit an entry whose change the record never takes
+        # (CLP-07-013).  The same status again, as a re-run of the act
+        # meets it, changes nothing and is not refused.
         refusals.append(
             f"participant record '{participant_id}' already holds a product"
             f" status '{status.id_}'; a new status needs a new id (CM-37-002)"

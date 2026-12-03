@@ -13024,7 +13024,7 @@ groups:
       is an active participant (CM-10-004), or the CASE_MANAGER or Case Owner when the
       vendor is not active; that the status names its sender as its author and the case
       as its context; that the target holds the VENDOR role; that the product is held on
-      that record; that the record holds no status of the same id; and that the
+      that record; that the record holds no other status under the same id; and that the
       vulnerability item is held by the case. No check judges
       whether the status is true.
     rationale: >-

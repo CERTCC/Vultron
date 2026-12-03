@@ -131,6 +131,18 @@ def test_a_status_reusing_a_held_id_is_refused():
 
 
 @pytest.mark.spec("CM-37-002")
+def test_the_same_status_again_is_not_refused():
+    """A re-run of the act meets the status it appended (CLP-10-074)."""
+    dl = _store()
+    case = dl.read_case(CASE_ID)
+    assert case is not None
+    held = _status()
+    assert attach_product_status(dl, case, VENDOR_RECORD, held)
+
+    assert _refusals(dl, held, VENDOR_ID) == []
+
+
+@pytest.mark.spec("CM-37-002")
 def test_the_write_appends_once_and_keeps_the_others():
     dl = _store()
     case = dl.read_case(CASE_ID)

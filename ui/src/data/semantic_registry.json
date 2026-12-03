@@ -94,7 +94,7 @@
     {
       "semanticType": "add_product_status_to_participant",
       "wire": "Add(ProductStatus)[target=CaseParticipant]",
-      "phrase": "{actor} stated the status of a product on {target}"
+      "phrase": "{actor} stated the status of a vendor's product"
     },
     {
       "semanticType": "update_product",
