@@ -531,36 +531,6 @@ class TestUndoEmbargoInvite:
         assert first == second
 
 
-class TestAnnounceEmbargo:
-    def test_returns_id_and_dict(self, adapter, dl):
-        embargo = _make_embargo(dl)
-
-        activity_id, activity_dict = adapter.announce_embargo(
-            embargo_id=embargo.id_,
-            case_id=_CASE_ID,
-            actor=_ACTOR,
-            in_reply_to=None,
-            at=authored_at(),
-        )
-
-        assert activity_id
-        assert isinstance(activity_dict, str)
-
-    def test_persists_announce_activity(self, adapter, dl):
-        embargo = _make_embargo(dl)
-
-        activity_id, _ = adapter.announce_embargo(
-            embargo_id=embargo.id_,
-            case_id=_CASE_ID,
-            actor=_ACTOR,
-            to=[_PEER],
-            in_reply_to=None,
-            at=authored_at(),
-        )
-
-        assert dl.read(activity_id) is not None
-
-
 class TestTerminateEmbargo:
     def test_returns_id_and_dict(self, adapter, dl):
         embargo = _make_embargo(dl)

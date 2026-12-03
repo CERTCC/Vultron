@@ -30,13 +30,11 @@ from vultron.wire.as2.factories._context import (
 )
 from vultron.wire.as2.vocab.activities.embargo import (
     _ActivateEmbargoActivity,
-    _AnnounceEmbargoActivity,
     _RejectEmbargoProposalActivity,
     _TerminateEmbargoActivity,
     _WithdrawFromEmbargoActivity,
 )
 from vultron.wire.as2.vocab.base.objects.activities.transitive import (
-    as_Announce,
     as_Leave,
     as_Update,
 )
@@ -201,36 +199,6 @@ def withdraw_from_embargo_activity(
     return build_activity(
         "withdraw_from_embargo_activity",
         _WithdrawFromEmbargoActivity,
-        at,
-        lambda: {"object_": embargo, "context": context, **kwargs},
-    )
-
-
-def announce_embargo_activity(
-    embargo: as_EmbargoEvent,
-    context: as_VulnerabilityCaseRef | None = None,
-    *,
-    at: datetime,
-    **kwargs,
-) -> as_Announce:
-    """Build an Announce(EmbargoEvent) — announces an active embargo.
-
-    Args:
-        embargo: The ``as_EmbargoEvent`` being announced.
-        context: The ``VulnerabilityCase`` (or its URI) for which the
-            embargo is active.
-        **kwargs: Optional AS2 fields forwarded to the constructor
-            (e.g. ``actor``, ``to``).
-
-    Returns:
-        An ``as_Announce`` whose ``object_`` is the embargo event.
-
-    Raises:
-        VultronActivityConstructionError: If Pydantic validation fails.
-    """
-    return build_activity(
-        "announce_embargo_activity",
-        _AnnounceEmbargoActivity,
         at,
         lambda: {"object_": embargo, "context": context, **kwargs},
     )

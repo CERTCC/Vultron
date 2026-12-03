@@ -522,16 +522,25 @@ def _bridge(net: LedgerNetwork, actor_id: str = MANAGER) -> BTBridge:
 def _sent_terminations(
     net: LedgerNetwork, actor_id: str = MANAGER
 ) -> list[dict[str, Any]]:
-    """The sealed bodies of every termination ``Update`` *actor_id* queued."""
+    """Every termination ``Update`` *actor_id* sent, queued or announced.
+
+    A participant's ask is its queued ``Update``.  The CASE_MANAGER's own
+    ``Update`` is addressed to nobody; it goes out inline in
+    ``Announce(<the Update>)`` (ADR-0203).
+    """
     dl = net.stores[actor_id]
     bodies = []
     for activity_id in dl.outbox_list():
-        if cast(VultronActivity, dl.read(activity_id)).type_ != "Update":
+        type_ = cast(VultronActivity, dl.read(activity_id)).type_
+        if type_ not in ("Update", "Announce"):
             continue
         body = read_sealed_body_dict(dl, activity_id)
         assert body is not None, f"'{activity_id}' was never sealed"
-        if body.get("object", {}).get("status") == "TERMINATED":
-            bodies.append(body)
+        act = body.get("object", {}) if type_ == "Announce" else body
+        if act.get("type") == "Update" and (
+            act.get("object", {}).get("status") == "TERMINATED"
+        ):
+            bodies.append(act)
     return bodies
 
 

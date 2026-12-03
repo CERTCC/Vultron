@@ -398,11 +398,15 @@ DECLARED_PATHS: dict[Site, frozenset[ReceivedPath]] = {
         "invite_to_embargo_on_case_tree",
         0,
     ): frozenset({CM, PR}),
+    # Only the CASE_MANAGER receives a termination Update: the Case Owner
+    # sends its early end there, and the CASE_MANAGER's own is addressed to
+    # nobody; a replica takes the end from the entry or the Announce of it
+    # (ADR-0203).
     (
         f"{_E}/announce_teardown_tree/teardown.py",
         "terminate_embargo_on_case_tree",
         0,
-    ): frozenset({CM, PR}),
+    ): frozenset({CM}),
     # A Reject(Invite(EmbargoEvent)) is also what the CASE_MANAGER sends the
     # participant whose proposal or Accept it refuses (EMB-02-004,
     # EP-09-017).  That delivery records nothing, but past the doors the
@@ -414,16 +418,21 @@ DECLARED_PATHS: dict[Site, frozenset[ReceivedPath]] = {
         "reject_invite_to_embargo_tree",
         0,
     ): frozenset({CM, PR}),
-    # The ending notice goes to every bound signatory, and an owner that is
-    # its own case's CASE_MANAGER is one of them, so the manager path is
-    # declared beside the replica path.  A replica-only declaration refused
-    # that owner, which the demo suite caught and no unit test could
-    # (CM-31-010).
+    # The CASE_MANAGER's Announce of an embargo's end or shorter revision
+    # goes to everyone but itself (EMB-19-004), so only a replica receives
+    # it.  The manager path was declared while the exchange demos had the
+    # owner that is its own CASE_MANAGER send itself Announce(EmbargoEvent);
+    # that message is retired with those demo steps (ADR-0203).
     (
-        f"{_E}/announce_received_tree.py",
-        "announce_embargo_received_tree",
+        f"{_E}/announce_activation_tree.py",
+        "announce_embargo_activation_received_tree",
         0,
-    ): frozenset({CM, PR}),
+    ): frozenset({PR}),
+    (
+        f"{_E}/announce_termination_tree.py",
+        "announce_embargo_termination_received_tree",
+        0,
+    ): frozenset({PR}),
     # --- note (#5785) ----------------------------------------------------
     # A directed type: the trigger side resolves the CASE_MANAGER and
     # addresses the one activity to it (PCR-08-001), and no one relays it, so

@@ -21,8 +21,8 @@ act concerns that the fan-out does not reach receives
 reinstated participant (CM-31-044).  :class:`EmitAnnounceAdmittedActNode` is
 the one emit every such notice uses; a use names its recipients by overriding
 :meth:`~EmitAnnounceAdmittedActNode._recipients`.  The ADR-0203 notice of an
-embargo's end to every signatory it may have bound is planned to reuse it
-(#6483).
+embargo's end to every signatory it may have bound reuses it
+(``AnnounceEmbargoChangeNode``).
 
 The ``Announce`` informs and asks nothing.  Its ``actor`` is the CASE_MANAGER,
 so the receiver's trust check reads the CASE_MANAGER, and the announced act

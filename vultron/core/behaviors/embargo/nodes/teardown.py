@@ -37,9 +37,6 @@ from vultron.core.behaviors.embargo.copy_commit import (
     save_case_file,
 )
 from vultron.core.behaviors.embargo.nodes.em_state import read_case_em_state
-from vultron.core.behaviors.embargo.nodes.emit import (
-    _SendEmbargoActivityForCaseKey,
-)
 from vultron.core.behaviors.helpers import (
     DataLayerActionWithPorts,
     PortInformation,
@@ -66,8 +63,6 @@ from vultron.core.models.embargo_apply import (
 from vultron.core.models.embargo_event import EmbargoEvent
 from vultron.core.models.embargo_termination import EmbargoTermination
 from vultron.core.models.wire_keys import wire_key
-from vultron.core.participants.authority import resolve_case_manager_id
-from vultron.core.participants.recipients import case_content_recipients
 from vultron.core.ports.case_persistence import CasePersistence
 from vultron.core.services.embargo_lifecycle import (
     decide_termination,
@@ -110,10 +105,11 @@ class ClearActiveEmbargoNode(
     *records_the_entry*, the CASE_MANAGER's arm, the received ``Update`` is
     the ledger entry, so it is stored as that entry records it
     (``EmbargoTermination.ledgered``), as every replica copying the entry
-    stores it.  Otherwise, a paused signatory's arm, the notice carries the
-    termination the CASE_MANAGER stored, kept as it states it
-    (``EmbargoTermination.stated``).  Outside a received run *termination*
-    is stored as given.
+    stores it.  Otherwise, a paused signatory's arm, the received activity
+    is the CASE_MANAGER's ``Announce(<the Update>)``, whose tree passes the
+    termination already as the entry records it, so it is kept as given
+    (``EmbargoTermination.stated`` changes nothing it names).  Outside a
+    received run *termination* is stored as given.
 
     The case is read from ``/case_id``, *embargo_id* from ``/embargo_id``
     and *termination* from ``/termination`` (BTND-01-008); *terminated_at*
@@ -311,111 +307,3 @@ class ApplyEmbargoTeardownNode(ApplyEmbargoChangeFromLedgerNode):
             self.logger.warning("%s: %s", self.name, self.feedback_message)
             return Status.FAILURE
         return super().update()
-
-
-class SendAnnounceEmbargoEventNode(
-    ReceivedRequestInputMixin, _SendEmbargoActivityForCaseKey
-):
-    """Emit an ``Announce(EmbargoEvent)`` after embargo teardown.
-
-    Resolves the Case Manager actor ID from the case, builds the outbound
-    ``Announce(EmbargoEvent)`` activity via ``trigger_activity_factory``,
-    and queues it to the actor's outbox.
-
-    Best-effort semantics: returns SUCCESS with a WARNING log when the
-    factory is unavailable or no Case Manager can be resolved — teardown
-    must not be blocked by notification gaps.  Returns FAILURE only on hard
-    data errors (case read fails, case not found, the factory refuses the
-    activity).  A failed outbox write is a store fault and leaves the tree
-    as an internal error (BTND-09-004).
-
-    Used immediately after ``ClearActiveEmbargoNode`` in the CASE_MANAGER's
-    ``ActiveTeardown`` sequence of ``terminate_embargo_on_case_tree`` so
-    that all participants receive a protocol-level announcement of the
-    embargo termination; a participant replica's arm never runs it
-    (BT-17-008).
-
-    The case is read from ``/case_id`` and the embargo from ``/embargo_id``
-    (BTND-01-008).
-    """
-
-    INPUT_PORTS: dict[str, PortInformation] = {
-        **_SendEmbargoActivityForCaseKey.INPUT_PORTS,
-        **act_key_ports(EMBARGO_ID),
-    }
-
-    def __init__(self, name: str | None = None) -> None:
-        super().__init__(name=name)
-        self._recipients: list[str] = []
-
-    @classmethod
-    def _domain_port_remappings(cls) -> dict[str, str]:
-        return {
-            **super()._domain_port_remappings(),
-            **act_key_remappings(EMBARGO_ID),
-        }
-
-    def initialise(self) -> None:
-        super().initialise()
-        self._embargo_id: str = act_value(self, EMBARGO_ID, str)
-
-    def _on_factory_unavailable(self) -> Status:
-        self.feedback_message = (
-            "trigger_activity_factory not available"
-            " — Announce(EmbargoEvent) skipped"
-        )
-        self.logger.warning("%s: %s", self.name, self.feedback_message)
-        return Status.SUCCESS
-
-    def _resolve_embargo_and_manager(self) -> tuple[str, str] | Status:
-        assert self.datalayer is not None
-        case, failure = self._require_case(self._case_id)
-        if failure is not None:
-            return failure  # Regime 1 (ADR-0087)
-
-        case_manager_id = resolve_case_manager_id(case, self.datalayer)
-        if case_manager_id is None:
-            self.feedback_message = (
-                f"No Case Manager found for case '{self._case_id}'"
-                " — Announce(EmbargoEvent) skipped"
-            )
-            self.logger.warning("%s: %s", self.name, self.feedback_message)
-            return Status.SUCCESS
-
-        # Recipients are every *other* participant, not the Case Manager.  This
-        # node runs in the CASE_MANAGER arm of `terminate_embargo_on_case_tree`
-        # (its `manager_effects`), so the executing actor *is* the manager —
-        # addressing the announce to the manager addressed it to itself and the
-        # teardown reached nobody.  The Case Manager is still resolved above,
-        # because "the case has a manager" remains the precondition for
-        # announcing canonical case state at all.
-        # Only active participants receive the announce (CM-10-004); the shared
-        # selection decides who those are (CM-10-007).  A participant at RM
-        # CLOSED gets no embargo announcement (CM-23-004); a closed signatory
-        # gets the CM-31-009 notice instead.
-        self._recipients = case_content_recipients(
-            case, self.datalayer, excluding={self.actor_id or ""}
-        )
-        if not self._recipients:
-            self.feedback_message = (
-                f"No other participants on case '{self._case_id}'"
-                " — Announce(EmbargoEvent) skipped"
-            )
-            self.logger.debug("%s: %s", self.name, self.feedback_message)
-            return Status.SUCCESS
-
-        return self._embargo_id, case_manager_id
-
-    def _call_factory(
-        self, actor_id: str, embargo_id: str, case_manager_id: str
-    ) -> tuple[str, object]:
-        assert self.trigger_activity_factory is not None
-        return self.trigger_activity_factory.announce_embargo(
-            embargo_id=embargo_id,
-            case_id=self._case_id,
-            actor=actor_id,
-            to=self._recipients,
-            # The received termination Update it announces (ADR-0204, CM-24-023).
-            in_reply_to=self._followed_act_id(),
-            at=self._require_act_instant(),
-        )

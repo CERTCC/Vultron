@@ -29,6 +29,7 @@ from test.support.signing import signed_body
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.core.models._helpers import now_utc
 from vultron.core.models.actor import VultronOrganization
+from vultron.core.models.base import CoreObject
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_ledger_entry import CaseLedgerEntry
 from vultron.core.models.case_participant import CaseParticipant
@@ -37,7 +38,7 @@ from vultron.core.models.dimensions import RmDimension
 from vultron.core.models.embargo_event import EmbargoEvent
 from vultron.core.models.events import MessageSemantics
 from vultron.core.models.events.embargo import (
-    AnnounceEmbargoEventToCaseReceivedEvent,
+    AnnounceEmbargoActivationReceivedEvent,
 )
 from vultron.core.models.object_fetch import (
     ObjectFetchSource,
@@ -141,11 +142,16 @@ def _proposal(actor: Any) -> Any:
 
 
 def _announce(case: VulnerabilityCase, embargo: EmbargoEvent) -> Any:
-    return AnnounceEmbargoEventToCaseReceivedEvent(
+    return AnnounceEmbargoActivationReceivedEvent(
         ledger_position=TEST_SENDER_POSITION,
         activity_id="https://example.org/activities/announce-1",
         actor_id=CASE_MANAGER_ID,
-        object_=embargo,
+        object_=make(
+            CoreObject,
+            id_="https://example.org/activities/activation-1",
+            type_="Update",
+        ),
+        inner_object=embargo,
         context=case,
     )
 

@@ -13,6 +13,7 @@
 
 from datetime import timedelta
 
+from vultron.core.models.activity_ids import derived_activity_id
 from vultron.core.models.embargo_consent import EmbargoConsent
 from vultron.core.models.embargo_termination import (
     EmbargoTermination,
@@ -23,7 +24,7 @@ from vultron.core.states.participant_embargo_consent import (
 )
 from vultron.wire.as2.factories import (
     activate_embargo_activity,
-    announce_embargo_activity,
+    announce_admitted_act_activity,
     create_embargo_consent_activity,
     create_embargo_event_activity,
     em_accept_embargo_activity,
@@ -403,41 +404,6 @@ def withdraw_from_embargo() -> as_Leave:
     )
 
 
-def announce_embargo() -> as_Announce:
-    _vendor = vendor()
-    _case = case()
-
-    activity = announce_embargo_activity(
-        embargo_event(90),
-        actor=_vendor.id_,
-        context=_case.id_,
-        to=f"{_case.id_}/participants",
-        at=EXAMPLE_TIMESTAMP,
-    )
-    return activity
-
-
-def announce_embargo_termination() -> as_Announce:
-    """The CASE_MANAGER announces that the embargo has ended (EMB-19-001).
-
-    After it tears the embargo down on a Case Owner's termination ``Update`` sent
-    before the end time, the CASE_MANAGER sends ``Announce(EmbargoEvent)`` naming
-    the terminated embargo to every other active participant except a Closed
-    Participant, the Case Owner (the vendor) included (CM-10-004,
-    CM-23-004).  The wire form is the same as ``announce_embargo``'s; the
-    embargo it names, which the case's register records as terminated, makes
-    it a termination announcement.
-    """
-    _case = case()
-    return announce_embargo_activity(
-        embargo_event(90),
-        actor=case_actor().id_,
-        context=_case.id_,
-        to=[vendor().id_, coordinator().id_, finder().id_],
-        at=EXAMPLE_TIMESTAMP,
-    )
-
-
 def terminate_embargo() -> as_Update:
     """The Case Owner's ``Update(EmbargoEvent)`` ending the embargo early.
 
@@ -459,25 +425,41 @@ def terminate_embargo() -> as_Update:
     )
 
 
-def notify_embargo_termination() -> as_Update:
-    """The CASE_MANAGER's ``Update(EmbargoEvent)`` telling a participant the
-    ledger no longer reaches that the embargo has ended (CM-31-009).
+def announce_embargo_termination() -> as_Announce:
+    """The CASE_MANAGER announces the Case Owner's ended embargo (ADR-0203).
 
-    It carries the termination the CASE_MANAGER stored, whose ``causedBy``
-    names the Case Owner's ``Update`` that ended the embargo, and names that
-    act in ``inReplyTo``.  It credits no other actor: the wire form is the
-    Case Owner's own ``Update(EmbargoEvent)``, and only the sender and
-    addressee differ (MSM-08-009).
+    After it commits the owner's termination ``Update`` as the ledger entry,
+    the CASE_MANAGER sends ``Announce(<the Update>)`` to every active
+    participant and every signatory the ledger no longer reaches, never
+    itself (EMB-19-003, CM-31-009).  The ``Update`` travels inline as it was
+    ledgered, keeping its own author and id, and ``inReplyTo`` names it.
+    The ``Announce``'s id is derived from the ``Update`` (ID-04-004).
     """
-    _case = case()
     ended_by = terminate_embargo()
-    return terminate_embargo_activity(
-        embargo_event(90),
-        # As the CASE_MANAGER stored it from the owner's Update.
-        EmbargoTermination(cause=FixDeployedCause()).stated(ended_by.id_),
+    return announce_admitted_act_activity(
+        ended_by,
+        case().id_,
         actor=case_actor().id_,
-        in_reply_to=ended_by.id_,
+        to=[vendor().id_, coordinator().id_, finder().id_],
+        id_=derived_activity_id("announce-admitted-act", ended_by.id_),
+        at=EXAMPLE_TIMESTAMP,
+    )
+
+
+def announce_embargo_revision() -> as_Announce:
+    """The CASE_MANAGER announces a shorter revision now in force (CM-31-030).
+
+    The Case Owner's activating ``Update`` of a revision that ends no later
+    than the embargo it replaced, announced to a signatory the ledger no
+    longer reaches: here the coordinator, removed from the case.  The act
+    travels inline as it was ledgered, and ``inReplyTo`` names it.
+    """
+    activation = activate_embargo_revision()
+    return announce_admitted_act_activity(
+        activation,
+        case().id_,
+        actor=case_actor().id_,
         to=[coordinator().id_],
-        context=_case.id_,
+        id_=derived_activity_id("announce-admitted-act", activation.id_),
         at=EXAMPLE_TIMESTAMP,
     )

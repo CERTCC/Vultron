@@ -21,6 +21,9 @@ from vultron.adapters.driven.trigger_activity_adapter import (
 )
 from vultron.adapters.driven.wire_render.as2 import As2WireRenderAdapter
 from vultron.core.behaviors.bridge import BTBridge, BTExecutionResult
+from vultron.core.behaviors.case.nodes.announce_admitted_act import (
+    EmitAnnounceAdmittedActNode,
+)
 from vultron.core.behaviors.embargo.nodes import (
     EMBARGO_TEARDOWN_SEMANTIC_TYPE,
     ask_case_manager_to_terminate_once,
@@ -225,8 +228,9 @@ def test_terminate_embargo_queues_the_announce_in_the_outbox(
 def test_manager_terminate_queues_nothing_addressed_to_itself(
     owner_actor_and_dl: tuple[as_Service, SqliteDataLayer],
 ) -> None:
-    """The managing owner's ``Update`` goes to the finder only (#4112).
+    """The managing owner's ``Announce`` goes to the finder only (#4112).
 
+    Its ``Update`` is addressed to nobody: the entry carries it (EP-09-007).
     Addressed to itself, the manager would deliver its own teardown back to
     its inbox (CLP-10-001, ADR-0109).
     """
@@ -248,20 +252,22 @@ def test_manager_terminate_queues_nothing_addressed_to_itself(
     )
 
     queued = [cast(VultronActivity, dl.read(i)) for i in dl.outbox_list()]
-    assert [a.to for a in queued if a.type_ == "Update"] == [[finder.id_]]
+    assert [a.type_ for a in queued if a.type_ == "Update"] == []
+    assert [a.to for a in queued if a.type_ == "Announce"] == [[finder.id_]]
     assert not any(
         owner.id_ in [*(a.to or []), *(a.cc or [])] for a in queued
     ), "the CASE_MANAGER must not address its own outbox to itself"
 
 
-@pytest.mark.spec("SYNC-09-002")
-def test_manager_teardown_is_queued_before_it_is_committed(
+@pytest.mark.spec("EMB-19-001")
+def test_manager_teardown_is_announced_after_it_is_committed(
     owner_actor_and_dl: tuple[as_Service, SqliteDataLayer],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The ``Update`` reaches the outbox before the entry that records it.
+    """The ``Update`` is committed, then its ``Announce`` is queued.
 
-    A ledger entry records a completed act (ADR-0119).
+    The ``Update`` is addressed to nobody, so it is never queued; the
+    ``Announce`` its commit causes follows the entry (ADR-0203, ADR-0204).
     """
     from test.support.ledger import record_sends_and_commits
 
@@ -288,9 +294,11 @@ def test_manager_teardown_is_queued_before_it_is_committed(
         for kind, object_id in events
         if kind == EMBARGO_TEARDOWN_SEMANTIC_TYPE
     ]
-    assert events.index(("queued", remove_id)) < events.index(
+    assert ("queued", remove_id) not in events
+    announce_id = EmitAnnounceAdmittedActNode.announce_id(remove_id)
+    assert events.index(
         (EMBARGO_TEARDOWN_SEMANTIC_TYPE, remove_id)
-    )
+    ) < events.index(("queued", announce_id))
 
 
 @pytest.mark.spec("EP-09-008")

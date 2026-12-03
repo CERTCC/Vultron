@@ -19,6 +19,7 @@ from test.core.use_cases.received.conftest import (
     seed_case_manager_participant,
 )
 from test.support.act_runner import run_in_act
+from test.support.embargo_announce import announced_activation
 from test.support.embargo_register import activate
 from test.support.future_dates import days_from_now
 from test.support.objects import authored_at, make
@@ -32,17 +33,16 @@ from vultron.core.models.embargo_termination import EmbargoTermination
 from vultron.core.models.use_case_result import HandlerDisposition
 from vultron.core.states.em import EM
 from vultron.core.use_cases.received.embargo import (
-    AnnounceEmbargoEventToCaseReceivedUseCase,
+    AnnounceEmbargoActivationReceivedUseCase,
     TerminateEmbargoOnCaseReceivedUseCase,
 )
 from vultron.wire.as2.factories import (
-    announce_embargo_activity,
     terminate_embargo_activity,
 )
 
 
-class TestAnnounceEmbargoEventToCaseReceivedUseCase:
-    """Tests for AnnounceEmbargoEventToCaseReceivedUseCase (no-op receiver)."""
+class TestAnnounceEmbargoActivationReceivedUseCase:
+    """Tests for AnnounceEmbargoActivationReceivedUseCase (no-op receiver)."""
 
     def test_announce_embargo_is_noop(self, make_payload):
         """execute() is a no-op: EM state and active_embargo are unchanged."""
@@ -74,7 +74,7 @@ class TestAnnounceEmbargoEventToCaseReceivedUseCase:
         )
         dl.create(case)
 
-        activity = announce_embargo_activity(
+        activity = announced_activation(
             embargo=embargo,
             context=case.id_,
             actor="https://example.org/users/vendor",
@@ -84,7 +84,7 @@ class TestAnnounceEmbargoEventToCaseReceivedUseCase:
         event = make_payload(activity, at=dl)
 
         result = run_in_act(
-            AnnounceEmbargoEventToCaseReceivedUseCase(dl, event)
+            AnnounceEmbargoActivationReceivedUseCase(dl, event)
         )
         assert result.disposition is HandlerDisposition.SKIPPED
 
@@ -124,7 +124,7 @@ class TestAnnounceEmbargoEventToCaseReceivedUseCase:
             dl, case, "https://example.org/users/vendor"
         )
         dl.create(case)
-        activity = announce_embargo_activity(
+        activity = announced_activation(
             embargo=embargo,
             context=case.id_,
             actor="https://example.org/users/vendor",
@@ -134,7 +134,7 @@ class TestAnnounceEmbargoEventToCaseReceivedUseCase:
         event = make_payload(activity, at=dl)
 
         with caplog.at_level(logging.INFO):
-            run_in_act(AnnounceEmbargoEventToCaseReceivedUseCase(dl, event))
+            run_in_act(AnnounceEmbargoActivationReceivedUseCase(dl, event))
 
         assert isinstance(
             dl.read(ReceivedActivityRecord.build_id(activity.id_)),
@@ -176,7 +176,7 @@ class TestAnnounceEmbargoEventToCaseReceivedUseCase:
         )
         dl.create(case)
         event = make_payload(
-            announce_embargo_activity(
+            announced_activation(
                 embargo=embargo,
                 context=case.id_,
                 actor="https://example.org/users/impostor",
@@ -187,7 +187,7 @@ class TestAnnounceEmbargoEventToCaseReceivedUseCase:
         )
 
         result = run_in_act(
-            AnnounceEmbargoEventToCaseReceivedUseCase(dl, event)
+            AnnounceEmbargoActivationReceivedUseCase(dl, event)
         )
 
         assert result.disposition is HandlerDisposition.REFUSED

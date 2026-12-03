@@ -384,11 +384,16 @@ def _outbox_of_type(dl: SqliteDataLayer, type_: str) -> list[VultronActivity]:
 
 
 def _terminations(dl: SqliteDataLayer) -> list[VultronActivity]:
-    """The termination ``Update`` activities queued (ADR-0203)."""
+    """The termination ``Update`` activities sent (ADR-0203).
+
+    The CASE_MANAGER's own ``Update`` is addressed to nobody, so each one
+    counts as the ``Announce`` that carries it.
+    """
     return [
         a
-        for a in _outbox_of_type(dl, "Update")
-        if getattr(a.object_, "status", None)
+        for a in _outbox_of_type(dl, "Announce")
+        if getattr(a.object_, "type_", None) == "Update"
+        and getattr(getattr(a.object_, "object_", None), "status", None)
         is EmbargoRegisterStatus.TERMINATED
     ]
 

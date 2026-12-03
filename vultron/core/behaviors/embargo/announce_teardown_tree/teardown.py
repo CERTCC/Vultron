@@ -15,12 +15,14 @@
 
 """Received-side termination ``Update(EmbargoEvent)`` tree (protocol ET).
 
-The type declares the manager and the participant-replica path, and the
-factory branches each arm on the one answer the path stage gave (HP-01-038,
-ADR-0153); a receiver that holds no replica of the case is refused there,
-with the reason the stage composes (HP-01-039).  Each arm tears its own copy
-down only when the embargo is in force, and only the CASE_MANAGER announces
-(BT-17-008).  The package docstring draws the tree.
+The Case Owner sends its early end to the CASE_MANAGER, and the CASE_MANAGER
+addresses its own to nobody (EP-09-007), so the type declares the manager
+path alone (HP-01-038, ADR-0153): any other receiver is refused at the path
+stage, with the reason the stage composes (HP-01-039).  A replica takes the
+end from the ledger entry, or, while its stream is paused, from the
+CASE_MANAGER's ``Announce(<the Update>)``
+(:mod:`~vultron.core.behaviors.embargo.announce_termination_tree`).  The package
+docstring draws the tree.
 """
 
 import logging
@@ -38,7 +40,6 @@ from vultron.core.behaviors.act_keys import (
     TERMINATED_AT,
     TERMINATION,
 )
-from vultron.core.behaviors.case.nodes.path_branch import OnPaths
 from vultron.core.behaviors.case.nodes.received_path import ReceivedPath
 from vultron.core.behaviors.case.receive_activity_tree import (
     create_receive_activity_tree,
@@ -51,13 +52,10 @@ from vultron.core.behaviors.embargo.embargo_clock_decisions import (
     embargo_clock_decisions,
 )
 from vultron.core.behaviors.embargo.nodes import (
-    AdoptEndedEmbargoRevisionNode,
-    AwaitsEmbargoEndingNoticeNode,
     ClearActiveEmbargoNode,
     HasEmbargoActiveNode,
     IsActiveEmbargoNode,
     OwnerUpdateKeepsEmbargoTermsNode,
-    SendAnnounceEmbargoEventNode,
     TerminationCauseIsAdmissibleNode,
     TerminationIsTimelyNode,
     ValidateCaseExistsNode,
@@ -73,7 +71,7 @@ from vultron.core.models.embargo_termination import EmbargoTermination
 logger = logging.getLogger(__name__)
 
 
-def _teardown_if_active(
+def teardown_if_active(
     case_id: str,
     embargo_id: str,
     termination: EmbargoTermination,
@@ -92,10 +90,11 @@ def _teardown_if_active(
     after the teardown, which is why each role's arm builds the whole branch.
 
     *before_teardown* runs inside the active branch ahead of the clear, for a
-    reading the write destroys — the CM-31-009 capture of the embargo in
-    force (``CaptureActiveEmbargoNode``).  *records_the_entry* is the
-    CASE_MANAGER's arm, which admits the received ``Update`` as the ledger
-    entry (``ClearActiveEmbargoNode``).
+    reading the write destroys — the capture of the embargo in force that
+    the end's ``Announce`` compares with (``CaptureActiveEmbargoNode``).
+    *records_the_entry* is the CASE_MANAGER's arm, which admits the received
+    ``Update`` as the ledger entry (``ClearActiveEmbargoNode``).  Shared with
+    the paused replica's arm of the received ``Announce(<the Update>)``.
     """
     return py_trees.composites.Selector(
         name=f"{prefix}TeardownIfActive",
@@ -134,6 +133,61 @@ def _teardown_if_active(
     )
 
 
+def termination_guards(
+    case_id: str,
+    embargo_id: str,
+    termination: EmbargoTermination,
+    terminated_at: datetime | None,
+    embargo: EmbargoEvent,
+    *,
+    sender_actor_id: str | None = None,
+) -> list[py_trees.behaviour.Behaviour]:
+    """The read-only guards a termination ``Update`` must pass (CLP-10-009).
+
+    The ``Update`` sets the embargo's status and termination and no term of
+    an embargo the receiver holds (ADR-0199); a receiver may not hold a
+    revision the ``Update`` names yet.  An ``END_TIME_REACHED`` claimed
+    before the end time is refused (EMB-13-008).  With *sender_actor_id*,
+    the CASE_MANAGER judging the ``Update`` it is sent, a ``THREAT_SIGNAL``
+    cause from anyone but the CASE_MANAGER is refused too (EMB-13-014).
+    Shared with a replica's received ``Announce(<the Update>)``, which
+    judges the act it carries as a replica copying its entry does: that act
+    is already the admitted entry, so its author is not judged again.
+    """
+    cause_guard = (
+        []
+        if sender_actor_id is None
+        else [
+            with_act_keys(
+                TerminationCauseIsAdmissibleNode(),
+                {
+                    CASE_ID: case_id,
+                    SENDER_ID: sender_actor_id,
+                    TERMINATION: termination,
+                },
+            )
+        ]
+    )
+    return [
+        ValidateCaseExistsNode(case_id=case_id),
+        with_act_keys(
+            OwnerUpdateKeepsEmbargoTermsNode(admit_unheld=True),
+            {CASE_ID: case_id, EMBARGO: embargo},
+        ),
+        *cause_guard,
+        with_act_keys(
+            TerminationIsTimelyNode(),
+            {
+                CASE_ID: case_id,
+                TERMINATION: termination,
+                TERMINATED_AT: terminated_at,
+                EMBARGO_ID: embargo_id,
+                EMBARGO: embargo,
+            },
+        ),
+    ]
+
+
 def terminate_embargo_on_case_tree(
     case_id: str,
     embargo_id: str,
@@ -147,34 +201,22 @@ def terminate_embargo_on_case_tree(
 ) -> py_trees.behaviour.Behaviour:
     """Create the BT for a received embargo termination (protocol ET).
 
-    Handles receipt of an ``Update(EmbargoEvent{status: TERMINATED})``
-    (ADR-0203).  The ``Update`` may change no term of an embargo the
-    receiver holds (ADR-0199).  If the embargo
-    is the active one, its register entry is terminated and every open
-    proposal cancelled in one step, so EM derives ``EXITED`` (ADR-0122); no
-    participant consent is written, since with no embargo in force nobody is
-    bound (ADR-0118).  An ``Update`` naming an embargo that is not in force
-    changes nothing: the register cancels a proposal only with a
-    termination or on a threat signal.  The one exception is a paused
-    signatory's replica, where an ``Update`` naming a revision it has not
-    activated means that revision replaced the replica's embargo (its
-    ``Announce`` notice is late, or none was owed for a longer revision):
-    the replica activates the revision, then tears it down (SYNC-19-001,
-    CM-31-042).
-    Always commits a canonical ledger entry when the executing actor holds
-    the ``CASE_MANAGER`` role (via the guarded commit subtree).
+    Handles the CASE_MANAGER's receipt of an
+    ``Update(EmbargoEvent{status: TERMINATED})`` (ADR-0203): the Case
+    Owner's early end (ADR-0199).  The ``Update`` may change no term of an embargo the receiver
+    holds (ADR-0199).  If the embargo is the active one, its register entry
+    is terminated and every open proposal cancelled in one step, so EM
+    derives ``EXITED`` (ADR-0122); no participant consent is written, since
+    with no embargo in force nobody is bound (ADR-0118).  An ``Update``
+    naming an embargo that is not in force changes nothing: the register
+    cancels a proposal only with a termination or on a threat signal.
+    The received ``Update`` is the ledger entry (the guarded commit).
 
-    The teardown runs in one of two mutually exclusive declared path
-    branches (HP-01-038).  The
-    CASE_MANAGER's arm, in ``manager_effects``, tears down the canonical
-    case, announces the teardown to every other active participant and
-    backfills any participant the end of the embargo admits (CM-10-006),
-    re-issuing any outstanding stub Invite that carries the old terms
-    (CM-11-016).
-    A participant replica's arm is an ``OnPaths.off_case_manager``
-    declaration among ``replica_effects``; it tears down
-    its own copy and sends nothing: the teardown is the CASE_MANAGER's act, so
-    re-announcing it would speak for another actor (BT-17-008).  Each arm
+    The CASE_MANAGER tears the canonical case down, announces the
+    ``Update`` to every other participant the embargo may have bound
+    (``AnnounceEmbargoChangeNode``, EMB-19-001, CM-31-009) and backfills any
+    participant the end of the embargo admits (CM-10-006), re-issuing any
+    outstanding stub Invite that carries the old terms (CM-11-016).  It
     skips when there is nothing to tear down, and a failed teardown step
     fails the tree (#2255).
 
@@ -185,16 +227,13 @@ def terminate_embargo_on_case_tree(
     Args:
         case_id: ID of the VulnerabilityCase to update.
         embargo_id: ID of the EmbargoEvent being removed.
-        sender_actor_id: Sender of the ``Update``; the Case Owner at the
-            CASE_MANAGER, the CASE_MANAGER elsewhere (ADR-0115, EP-09-005,
-            PCR-03-001).
+        sender_actor_id: Sender of the ``Update``: the Case Owner
+            (ADR-0115, EP-09-005).
         termination: The termination the ``Update`` carries.  A
             ``THREAT_SIGNAL`` cause from anyone but the CASE_MANAGER is
             refused before the commit (``TerminationCauseIsAdmissibleNode``).
             The CASE_MANAGER stores it as the ledgered ``Update`` records it,
-            naming the ``Update`` as ``causedBy``; a paused replica stores it
-            as the notice states it, naming the ledgered act the
-            CASE_MANAGER stored (EMB-13-010, ADR-0202, ADR-0203).
+            naming the ``Update`` as ``causedBy`` (EMB-13-010, ADR-0202).
         terminated_at: The ``Update``'s ``published`` time.  An
             ``END_TIME_REACHED`` claimed before the embargo's end time is
             refused before the commit (``TerminationIsTimelyNode``).
@@ -203,129 +242,43 @@ def terminate_embargo_on_case_tree(
             ``ActorConfig`` defaults.
         sender_rule: The use case's declared sender rule; the factory
             composes the sender guard from it (HP-01-025).
-        embargo: The ``EmbargoEvent`` the ``Update`` carries inline; a
-            paused replica stores it when it activates a revision it has not
-            seen (EMB-18-003).
+        embargo: The ``EmbargoEvent`` the ``Update`` carries inline.
 
     Returns:
         Root node of the ``TerminateEmbargoOnCaseBT`` Sequence.
     """
-    # The termination notices credit no other actor: each carries the
-    # termination, whose causedBy names the act that ended the embargo
-    # (EMB-13-010).  Both run only in the CASE_MANAGER arm: a replica sends
-    # no notice.
+    # The end's Announce carries the received Update, the act the entry
+    # records (ADR-0203); it runs only in the CASE_MANAGER arm.
     capture, notices = embargo_ending_notice_nodes(case_id)
     root = create_receive_activity_tree(
         name="TerminateEmbargoOnCaseBT",
         case_id=case_id,
-        # The teardown does protocol work on both paths, so the type declares
-        # a branch for each (HP-01-038, ADR-0153): the CASE_MANAGER tears the
-        # canonical case down and announces it, a participant replica tears
-        # its own copy down when the ledger no longer reaches it.  A store
-        # that holds no replica of the case is refused at the path stage.
-        paths={ReceivedPath.CASE_MANAGER, ReceivedPath.PARTICIPANT_REPLICA},
+        # Only the CASE_MANAGER receives a termination Update: the Owner sends
+        # its early end there, and the CASE_MANAGER's own is addressed to
+        # nobody (HP-01-038, ADR-0153).  A replica takes the end from the
+        # ledger, or from the Announce while its stream is paused.
+        paths={ReceivedPath.CASE_MANAGER},
         sender_rule=sender_rule,
         sender_context=embargo_sender_context(sender_actor_id, case_id),
         # Every overdue invitation expires first (CM-28-028).
         clock_decisions=embargo_clock_decisions(case_id),
-        precondition_guards=[
-            ValidateCaseExistsNode(case_id=case_id),
-            # The Update sets the embargo's status and termination, and no
-            # term of an embargo the receiver holds (ADR-0199).  A paused
-            # replica may not hold a revision the Update names yet.
-            with_act_keys(
-                OwnerUpdateKeepsEmbargoTermsNode(admit_unheld=True),
-                {CASE_ID: case_id, EMBARGO: embargo},
-            ),
-            # A threat signal arrives as a case status update, never on a
-            # case owner's Update (EMB-13-014).
-            with_act_keys(
-                TerminationCauseIsAdmissibleNode(),
-                {
-                    CASE_ID: case_id,
-                    SENDER_ID: sender_actor_id,
-                    TERMINATION: termination,
-                },
-            ),
-            with_act_keys(
-                TerminationIsTimelyNode(),
-                {
-                    CASE_ID: case_id,
-                    TERMINATION: termination,
-                    TERMINATED_AT: terminated_at,
-                    EMBARGO_ID: embargo_id,
-                    EMBARGO: embargo,
-                },
-            ),
-        ],
-        # RSH-08-003/CM-31-010: an active replica takes the teardown from the
-        # ledger (EmbargoTeardown slot), so it writes nothing here (#3814).
-        # The one exception is a signatory the ledger no longer reaches — a
-        # replica removed, withheld, or at RM ``CLOSED`` — for which the
-        # CASE_MANAGER's direct termination ``Update`` is the only channel;
-        # that paused replica, and only it, applies its own teardown through
-        # the one apply function (CM-31-010, ADR-0124), gated by
-        # ``AwaitsEmbargoEndingNoticeNode``.  It tears down only and sends
-        # nothing, so it carries no capture/notice.
-        replica_effects=[
-            OnPaths.off_case_manager(
-                "TeardownOnReplica",
-                py_trees.composites.Selector(
-                    name="ReplicaTeardownIfEndingNoticeAwaited",
-                    memory=False,
-                    children=[
-                        py_trees.decorators.Inverter(
-                            name="SkipUnlessEndingNoticeAwaited",
-                            child=with_case_id(
-                                AwaitsEmbargoEndingNoticeNode(), case_id
-                            ),
-                        ),
-                        py_trees.composites.Sequence(
-                            name="ReplicaApplyEndingNotice",
-                            memory=False,
-                            children=[
-                                # The CASE_MANAGER terminates only the
-                                # embargo in force, so a named revision this
-                                # replica has not activated replaced its
-                                # embargo (a late Announce, or none owed for
-                                # a longer revision): activate it first, so
-                                # either order ends the same (SYNC-19-001,
-                                # SYNC-19-003, CM-31-042).
-                                with_act_keys(
-                                    AdoptEndedEmbargoRevisionNode(),
-                                    {
-                                        CASE_ID: case_id,
-                                        EMBARGO_ID: embargo_id,
-                                        EMBARGO: embargo,
-                                    },
-                                ),
-                                _teardown_if_active(
-                                    case_id,
-                                    embargo_id,
-                                    termination,
-                                    terminated_at,
-                                    prefix="Replica",
-                                ),
-                            ],
-                        ),
-                    ],
-                ),
-            ),
-        ],
+        precondition_guards=termination_guards(
+            case_id,
+            embargo_id,
+            termination,
+            terminated_at,
+            embargo,
+            sender_actor_id=sender_actor_id,
+        ),
         # The CASE_MANAGER arm captures the embargo in force ahead of the
-        # clear, then announces the teardown, sends the CM-31-009 ending
-        # notices to the signatories the ledger no longer reaches, and
-        # backfills what the end of the embargo admits (CM-10-006, CM-11-016).
+        # clear, then announces the Update to everyone the embargo may have
+        # bound and backfills what its end admits (CM-10-006, CM-11-016).
         manager_effects=[
-            _teardown_if_active(
+            teardown_if_active(
                 case_id,
                 embargo_id,
                 termination,
                 terminated_at,
-                with_act_keys(
-                    SendAnnounceEmbargoEventNode(),
-                    {CASE_ID: case_id, EMBARGO_ID: embargo_id},
-                ),
                 notices,
                 *embargo_admission_backfill_nodes(case_id, actor_config),
                 before_teardown=(capture,),

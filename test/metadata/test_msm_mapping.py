@@ -197,7 +197,7 @@ def test_occasions_sharing_one_shorthand_on_one_entry_are_direct():
             MappingStatus.COLLAPSE,
         ),
         (MessageSemantics.ADD_NOTE_TO_CASE, MappingStatus.EXPANSION),
-        (MessageSemantics.ANNOUNCE_EMBARGO_EVENT_TO_CASE, MappingStatus.NONE),
+        (MessageSemantics.ANNOUNCE_EMBARGO_TERMINATION, MappingStatus.NONE),
         (MessageSemantics.CREATE_PROCESSING_FAULT, MappingStatus.EVOLVED),
         (MessageSemantics.REJECT_CASE_LEDGER_ENTRY, MappingStatus.EVOLVED),
     ],
@@ -782,11 +782,6 @@ def test_registry_sent_by_follows_the_side_of_the_addressee(
             "embargo-termination",
             AddresseeSide.CASE_MANAGER,
             "the CASE_MANAGER or the Case Owner",
-        ),
-        (
-            "embargo-termination-notice",
-            AddresseeSide.PARTICIPANT,
-            "the CASE_MANAGER",
         ),
         (
             "remove-note-from-case",

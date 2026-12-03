@@ -13,21 +13,20 @@
 #  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 
-"""The paused replica's side of the embargo-ending notices (CM-31-010).
+"""The paused replica's side of the embargo notices (CM-31-010).
 
 :class:`AwaitsEmbargoEndingNoticeNode` tells a replica whether it is one the
-CASE_MANAGER owes a notice — the recipient rule of
-:mod:`~vultron.core.behaviors.embargo.nodes.ending_notice`, read about
-itself — and :class:`ApplyAnnouncedEmbargoRevisionNode` applies a shorter
-revision from the CASE_MANAGER's ``Announce(EmbargoEvent)`` through
-``EmbargoLifecycle`` (EMB-18-001).  A termination notice is a
-termination ``Update(EmbargoEvent)``, which the received teardown tree already applies
-through ``EmbargoLifecycle``; :class:`AdoptEndedEmbargoRevisionNode` first
-activates the revision it names when that ``Update`` overtook the revision's
-own ``Announce``, so the notices end the same in either order (SYNC-19-001).
-The sender check that admits only the
-CASE_MANAGER at a replica is the use case's sender guard (ADR-0115,
-PCR-03-001).
+ledger fan-out no longer reaches, so that the CASE_MANAGER's
+``Announce(<the act>)`` is its only channel for the change — the recipient
+rule of :mod:`~vultron.core.behaviors.embargo.nodes.ending_notice`, read
+about itself.  :class:`ApplyAnnouncedEmbargoRevisionNode` applies a shorter
+revision from the announced activation through ``EmbargoLifecycle``
+(EMB-18-001).  The announced termination ``Update`` is applied through the
+teardown's one apply function; :class:`AdoptEndedEmbargoRevisionNode` first
+activates the revision it names when the ``Update`` overtook the revision's
+own announcement, so the notices end the same in either order (SYNC-19-001).
+The sender check that admits only the CASE_MANAGER is the use case's sender
+guard (ADR-0115, CM-31-032).
 """
 
 from datetime import datetime
@@ -141,12 +140,11 @@ class AwaitsEmbargoEndingNoticeNode(DataLayerConditionWithPorts):
     a signatory of the embargo in force that the ledger fan-out no longer
     reaches — removed, or at RM ``CLOSED``
     (:func:`~vultron.core.participants.recipients.awaits_embargo_ending_notice`)
-    — so a direct notice from the CASE_MANAGER is its only channel
+    — so the CASE_MANAGER's announcement is its only channel
     (CM-31-010).  ``FAILURE`` otherwise, a case this store does not hold
     included: an active replica takes embargo changes from the ledger
     (RSH-08-003), and a withheld one (CM-10-005) is bound by no embargo in
-    force, so an ``Announce(EmbargoEvent)`` reaching it is the teardown
-    announcement, never a shorter revision to apply.
+    force, so an announcement reaching it changes nothing there.
 
     The case is read from ``/case_id`` (BTND-01-008).
     """
@@ -286,8 +284,8 @@ class _ObservedRevisionActivationNode(
 class ApplyAnnouncedEmbargoRevisionNode(_ObservedRevisionActivationNode):
     """Apply a shorter revision a paused replica was told of (CM-31-010).
 
-    The CASE_MANAGER's ``Announce(EmbargoEvent)`` notice names the revision
-    now in force.  When it ends no later than the replica's active embargo,
+    The CASE_MANAGER's ``Announce`` of the activating ``Update`` names the
+    revision now in force (CM-31-030).  When it ends no later than the replica's active embargo,
     the node stores the announced ``EmbargoEvent`` (when carried inline and
     not yet held, EMB-18-003) and activates it through
     ``EmbargoLifecycle.activate_embargo`` in ``OBSERVED`` mode (EMB-18-001),
@@ -318,10 +316,7 @@ class ApplyAnnouncedEmbargoRevisionNode(_ObservedRevisionActivationNode):
         try:
             self._hold_announced_embargo(datalayer, case)
             notice = embargo_ending_notice(
-                datalayer,
-                before=current,
-                after=self.embargo_id,
-                at=self._require_act_instant(),
+                datalayer, before=current, after=self.embargo_id
             )
         except INTERNAL_FAULTS:
             raise  # never a refusal, so never answered (ADR-0095)
@@ -345,16 +340,17 @@ class ApplyAnnouncedEmbargoRevisionNode(_ObservedRevisionActivationNode):
 class AdoptEndedEmbargoRevisionNode(_ObservedRevisionActivationNode):
     """Activate the revision a paused replica's ``Update`` names, if unseen.
 
-    The CASE_MANAGER terminates only the embargo in force, so a
-    termination ``Update(EmbargoEvent)`` notice (CM-31-009) naming a revision this
+    The CASE_MANAGER terminates only the embargo in force, so an announced
+    termination ``Update(EmbargoEvent)`` (CM-31-009) naming a revision this
     paused replica has not activated means that revision replaced the
-    replica's embargo.  Either its ``Announce`` (CM-31-030) has not arrived
-    yet, since per-recipient order is no guarantee (SYNC-19-003), or it was
+    replica's embargo.  Either the announcement of its activation
+    (CM-31-030) has not arrived yet, since per-recipient order is no
+    guarantee (SYNC-19-003), or it was
     a longer revision, for which no ``Announce`` is owed.  The node
     activates that revision first, so the teardown that follows terminates
     it and the replica ends the same whichever notice arrives first
-    (SYNC-19-001); a late ``Announce`` then finds no embargo in force and
-    changes nothing.
+    (SYNC-19-001); a late activation announcement then finds no embargo in
+    force and changes nothing.
 
     It runs ahead of the teardown in the paused replica's arm only.  Nothing
     is written, and the node succeeds, when the replica has no embargo in

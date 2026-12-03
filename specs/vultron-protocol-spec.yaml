@@ -2548,7 +2548,7 @@ groups:
       and the CASE_MANAGER, the single writer of case state, carries it out.
     verification: >-
       `test/core/use_cases/received/test_embargo_ending_notices.py`
-      (`test_owner_termination_sends_et_to_each_unreached_signatory`) confirms
+      (`test_owner_termination_announces_to_each_unreached_signatory`) confirms
       the CASE_MANAGER carries out the Case Owner's termination, with departed
       signatories among those it notifies.
     stories:
@@ -2876,7 +2876,7 @@ groups:
       replicas consistent with canonical case state, in the ledger's order.
     verification: >-
       `test/core/use_cases/received/test_embargo_ending_notices.py`
-      (`test_active_replica_takes_a_termination_from_the_ledger_not_the_update`)
+      (`test_active_replica_takes_a_termination_from_the_ledger_not_the_announce`)
       confirms an active replica keeps its embargo on the direct termination `Update`
       and takes the
       teardown from the ledger entry.

@@ -38,6 +38,9 @@ from vultron.adapters.driven.trigger_activity_adapter import (
 )
 from vultron.adapters.driven.wire_render.as2 import As2WireRenderAdapter
 from vultron.core.behaviors.bridge import BTBridge, BTExecutionResult
+from vultron.core.behaviors.case.nodes.announce_admitted_act import (
+    EmitAnnounceAdmittedActNode,
+)
 from vultron.core.behaviors.embargo.end_time_tree import (
     END_TIME_LEDGER_FRESH_NODE_NAME,
 )
@@ -48,6 +51,7 @@ from vultron.core.behaviors.status.nodes.threat_termination import (
 )
 from vultron.core.behaviors.sync.nodes import CheckLedgerFreshnessNode
 from vultron.core.models._helpers import now_utc
+from vultron.core.models.activity import VultronActivity
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_participant import (
     ReporterParticipant,
@@ -259,10 +263,16 @@ def _assert_full_cascade(world: _World, termination: EmbargoTermination):
         mode="json", by_alias=True, exclude_none=True
     )
     assert snapshot["actor"] == world.manager.id_
-    # The announcement reaches the other participant, never the manager.
-    assert world.finder.id_ in snapshot["to"]
-    assert world.manager.id_ not in snapshot["to"]
-    assert snapshot["id"] in world.dl.outbox_list()
+    # The Update is addressed to nobody: the entry carries it (EP-09-007).
+    assert not snapshot.get("to")
+    # Its Announce reaches the other participant, never the manager
+    # (EMB-19-003, EMB-19-004, ADR-0203).
+    announce_id = EmitAnnounceAdmittedActNode.announce_id(snapshot["id"])
+    announce = cast(VultronActivity, world.dl.read(announce_id))
+    assert announce is not None and announce.to is not None
+    assert world.finder.id_ in announce.to
+    assert world.manager.id_ not in announce.to
+    assert announce_id in world.dl.outbox_list()
 
 
 # ---------------------------------------------------------------------------

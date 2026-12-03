@@ -16,12 +16,13 @@
 from vultron.core.behaviors.sender_entitlement import AddresseeSide
 from vultron.core.models.events.base import MessageSemantics
 from vultron.core.models.events.embargo import (
-    AnnounceEmbargoEventToCaseReceivedEvent,
+    AnnounceEmbargoActivationReceivedEvent,
+    AnnounceEmbargoTerminationReceivedEvent,
     TerminateEmbargoOnCaseReceivedEvent,
 )
-from vultron.core.states.embargo_register import EmbargoRegisterStatus
 from vultron.core.use_cases.received.embargo import (
-    AnnounceEmbargoEventToCaseReceivedUseCase,
+    AnnounceEmbargoActivationReceivedUseCase,
+    AnnounceEmbargoTerminationReceivedUseCase,
     TerminateEmbargoOnCaseReceivedUseCase,
 )
 from vultron.semantic_registry._entry import SemanticEntry
@@ -30,14 +31,15 @@ from vultron.semantic_registry._occasion import (
     MessagePage,
     Occasion,
     ProtocolShorthand,
-    StateContext,
 )
 from vultron.wire.as2.extractor import (
-    AnnounceEmbargoEventToCasePattern,
+    AnnounceEmbargoActivationPattern,
+    AnnounceEmbargoTerminationPattern,
     TerminateEmbargoOnCasePattern,
 )
 from vultron.wire.as2.vocab.activities.embargo import (
-    _AnnounceEmbargoActivity,
+    _AnnounceEmbargoActivationActivity,
+    _AnnounceEmbargoTerminationActivity,
     _TerminateEmbargoActivity,
 )
 
@@ -68,88 +70,81 @@ ENTRIES: list[SemanticEntry] = [
                 example="terminate_embargo",
                 howto=HowToGuide.MANAGE_EMBARGO,
                 shorthand=ProtocolShorthand.ET,
+                notes=(
+                    "The CASE_MANAGER's own end, at the end time or on a "
+                    "threat signal, has the same form. It is addressed to "
+                    "nobody: the CASE_MANAGER commits it as the ledger entry "
+                    "and announces it to the participants."
+                ),
             ),
+        ),
+        page=MessagePage.EM,
+    ),
+    # Each nests a specific act, so both precede the general
+    # Announce of an admitted act (SE-03-002).
+    SemanticEntry(
+        semantics=MessageSemantics.ANNOUNCE_EMBARGO_TERMINATION,
+        pattern=AnnounceEmbargoTerminationPattern,
+        event_class=AnnounceEmbargoTerminationReceivedEvent,
+        use_case_class=AnnounceEmbargoTerminationReceivedUseCase,
+        phrase="{actor} announced that the embargo ended",
+        wire_activity_class=_AnnounceEmbargoTerminationActivity,
+        # The use case's door check reads `to` (HP-01-005, ADR-0118).
+        include_activity=True,
+        occasions=(
             Occasion(
                 when=(
-                    "the CASE_MANAGER tells a signatory the ledger no longer "
-                    "reaches that the active embargo has ended"
+                    "the CASE_MANAGER has committed the Update that ended the "
+                    "active embargo"
                 ),
-                anchor="embargo-termination-notice",
+                anchor="announce-embargo-termination",
                 addressee=AddresseeSide.PARTICIPANT,
-                heading="Tell a participant the embargo has ended",
+                heading="Announce embargo termination",
                 description=(
-                    "Tells one participant that the embargo has ended, with "
-                    "immediate effect. It carries the termination the "
-                    "CASE_MANAGER recorded, whose `causedBy` names the act "
-                    "that ended the embargo, and names that act in "
-                    "`inReplyTo`."
+                    "Tells every active participant, and every signatory the "
+                    "ledger no longer reaches, that the embargo has ended. It "
+                    "carries the ledgered Update inline and names it in "
+                    "`inReplyTo`. It proposes nothing."
                 ),
-                example="notify_embargo_termination",
+                example="announce_embargo_termination",
                 howto=HowToGuide.MANAGE_EMBARGO,
                 notes=(
-                    "The wire form is the Embargo Termination (ET) a Case "
-                    "Owner sends; only its sender and addressee differ. The "
-                    "CASE_MANAGER's own end at the end time or on a threat "
-                    "signal has the same form, sent to every other "
-                    "participant."
+                    "It is sent on every termination, the end time included. "
+                    "A participant whose ledger stream is paused, because it "
+                    "was removed or has closed the case, applies the end from "
+                    "it; any other participant takes the end from the ledger "
+                    "entry."
                 ),
             ),
         ),
         page=MessagePage.EM,
     ),
     SemanticEntry(
-        semantics=MessageSemantics.ANNOUNCE_EMBARGO_EVENT_TO_CASE,
-        pattern=AnnounceEmbargoEventToCasePattern,
-        event_class=AnnounceEmbargoEventToCaseReceivedEvent,
-        use_case_class=AnnounceEmbargoEventToCaseReceivedUseCase,
-        phrase="{actor} announced an embargo change",
-        wire_activity_class=_AnnounceEmbargoActivity,
+        semantics=MessageSemantics.ANNOUNCE_EMBARGO_ACTIVATION,
+        pattern=AnnounceEmbargoActivationPattern,
+        event_class=AnnounceEmbargoActivationReceivedEvent,
+        use_case_class=AnnounceEmbargoActivationReceivedUseCase,
+        phrase="{actor} announced a shorter embargo",
+        wire_activity_class=_AnnounceEmbargoActivationActivity,
         # The use case's door check reads `to` (HP-01-005, ADR-0118).
         include_activity=True,
         occasions=(
             Occasion(
                 when=(
-                    "the CASE_MANAGER states the terms of the embargo in force"
+                    "a revision that ends no later than the embargo it "
+                    "replaced has gone into force"
                 ),
-                anchor="announce-embargo",
+                anchor="announce-embargo-revision",
                 addressee=AddresseeSide.PARTICIPANT,
-                heading="Announce embargo",
+                heading="Announce shorter embargo",
                 description=(
-                    "Tells participants the terms of the active embargo. It "
-                    "proposes nothing."
+                    "Tells each signatory the ledger no longer reaches that "
+                    "a shorter revision now binds it. It carries the ledgered "
+                    "Update that activated the revision inline and names it "
+                    "in `inReplyTo`. It proposes nothing."
                 ),
-                example="announce_embargo",
-                distinguisher=StateContext(
-                    machine=EmbargoRegisterStatus,
-                    states=(EmbargoRegisterStatus.ACTIVE,),
-                ),
+                example="announce_embargo_revision",
                 howto=HowToGuide.MANAGE_EMBARGO,
-            ),
-            Occasion(
-                when=(
-                    "the CASE_MANAGER has applied an Embargo Termination a "
-                    "Case Owner sent before the end time"
-                ),
-                anchor="announce-embargo-termination",
-                addressee=AddresseeSide.PARTICIPANT,
-                heading="Announce embargo termination",
-                description=(
-                    "Tells the active participants other than the "
-                    "CASE_MANAGER and any Closed Participant that the embargo "
-                    "it names is terminated. It proposes nothing."
-                ),
-                example="announce_embargo_termination",
-                distinguisher=StateContext(
-                    machine=EmbargoRegisterStatus,
-                    states=(EmbargoRegisterStatus.TERMINATED,),
-                ),
-                howto=HowToGuide.MANAGE_EMBARGO,
-                notes=(
-                    "A termination the CASE_MANAGER starts itself, or one at "
-                    "the end time, sends no announcement: after the end time, "
-                    "the CASE_MANAGER's own end-time check ends the embargo "
-                    "before it applies a Case Owner's termination."
-                ),
             ),
         ),
         page=MessagePage.EM,

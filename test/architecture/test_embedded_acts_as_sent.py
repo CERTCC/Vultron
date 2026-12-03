@@ -581,7 +581,6 @@ _OWN_OBJECT_FACTORIES = frozenset(
 _NOT_YET_AS_CARRIED = frozenset(
     {
         "activate_embargo_activity",
-        "announce_embargo_activity",
         "announce_vulnerability_case_activity",
         "carried_actor",
         "create_case_activity",

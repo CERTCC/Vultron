@@ -13,42 +13,50 @@
 #  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 
-"""Embargo-ending notices to bound signatories the ledger no longer reaches.
+"""The CASE_MANAGER's notice that an embargo ended or shortened (ADR-0203).
 
-A signatory that was removed (CM-31-001) or that left the case and is
-skipped at RM ``CLOSED`` (CM-23-004) stays bound by the embargo, but no
-ledger entry reaches it.  When the active embargo is terminated, or replaced
-by a revision that ends no later (ADR-0093 containment), the CASE_MANAGER
-sends each such participant a direct notice outside the ledger stream
-(CM-31-009, ADR-0116):
+After the act that ends the embargo in force commits, the CASE_MANAGER sends
+``Announce(<that act>)``: the termination ``Update(EmbargoEvent)`` as it was
+ledgered, inline, to every active participant and to every signatory the
+ledger fan-out no longer reaches — one removed (CM-31-001), or one that left
+the case and is skipped at RM ``CLOSED`` (CM-23-004) — so everyone the
+embargo may have bound learns that it ended (EMB-19-003, CM-31-009).  A
+revision that ends no later than the embargo it replaces (ADR-0093
+containment) binds the unreached signatories too, so they are sent
+``Announce(<the act that activated it>)`` (CM-31-030):
 
 ==========================================  ==============================
 Change                                      Notice
 ==========================================  ==============================
-Termination, the case going public included  ``Update(EmbargoEvent)`` (ET)
-Revision ending no later than the embargo   ``Announce(EmbargoEvent)`` with
-it replaces                                 the new terms
+Termination, the end time and the case      ``Announce(<the Update>)`` to
+going public included                       the active participants and
+                                            the unreached signatories
+Revision ending no later than the embargo   ``Announce(<the activation>)``
+it replaces                                 to the unreached signatories
 Revision ending later                       none
-Termination on or after the agreed end      none: that is expiry
 ==========================================  ==============================
 
 **The CASE_MANAGER side** is a linked pair of nodes that brackets the EM
 write: :class:`CaptureActiveEmbargoNode` records the case's active embargo
-before it, and :class:`SendEmbargoEndingNoticesNode` compares it with the
-active embargo after it and sends what is owed.  One pair serves every path
-that ends or replaces an embargo — the received termination ``Update``, the
-owner's received activating ``Update(EmbargoEvent)`` of a revision, and the
-trigger and P/X/A cascade terminations — so no path decides on its own what
-"ended" or "shorter" means.  :func:`embargo_ending_notice_nodes` builds the
-pair.  The notice is delivery, not a record: it is queued on the outbox and
-never committed, and each recipient gets its own activity, so no notice
-names another participant.
+before it, and :class:`AnnounceEmbargoChangeNode` compares it with the
+active embargo after it and announces the act that changed it.  One pair
+serves every path that ends or replaces an embargo — the Case Owner's
+received termination or activating ``Update(EmbargoEvent)``, and the
+CASE_MANAGER's own trigger, end-time and P/X/A cascade terminations — so no
+path decides on its own what "ended" or "shorter" means.
+:func:`embargo_ending_notice_nodes` builds the pair.  The notice is
+delivery, not a record: it is queued on the outbox in the act's transaction
+and never committed, and the announced act carries the embargo, its
+termination and nothing else of the case (CM-31-031).  The ``Announce`` is
+the shared emit of an admitted act
+(:class:`~vultron.core.behaviors.case.nodes.announce_admitted_act.EmitAnnounceAdmittedActNode`),
+so the act travels exactly as it was ledgered, its author's proof included
+(SIG-01-004, ADR-0222), and the ``Announce``'s id is derived from the act.
 
-**The paused replica side** (CM-31-010) is in
+**The receiving side** is in
 :mod:`~vultron.core.behaviors.embargo.nodes.ending_notice_replica`.
 """
 
-from datetime import datetime
 from enum import StrEnum
 from typing import cast
 
@@ -60,46 +68,46 @@ from vultron.core.behaviors.act_key_ports import (
     act_key_ports,
     act_key_remappings,
     act_value,
-    optional_act_value,
 )
-from vultron.core.behaviors.act_key_scope import with_act_keys
-from vultron.core.behaviors.act_keys import CASE_ID, REQUESTING_ACTOR_ID
+from vultron.core.behaviors.act_keys import CASE_ID
+from vultron.core.behaviors.case.nodes.announce_admitted_act import (
+    EmitAnnounceAdmittedActNode,
+)
 from vultron.core.behaviors.case_id_scope import with_case_id
-from vultron.core.behaviors.delegated_authorship import delegated_authorship
+from vultron.core.behaviors.case_manager_commit import (
+    _CommitCaseManagerActivityBase,
+)
 from vultron.core.behaviors.helpers import (
     DataLayerActionWithPorts,
     PortInformation,
 )
-from vultron.core.behaviors.helpers.emit import _EmitSingleActivityBase
-from vultron.core.behaviors.received_request import ReceivedRequestInputMixin
-from vultron.core.models.embargo_termination import EmbargoTermination
+from vultron.core.models.case import VulnerabilityCase
 from vultron.core.participants.recipients import (
+    embargo_end_recipients,
     embargo_ending_notice_recipients,
 )
 from vultron.core.ports.case_persistence import CasePersistence
 from vultron.core.services.embargo_ordering import (
     earliest_expiring_embargo_id,
-    read_embargo_event,
 )
-from vultron.errors import BtNodePreconditionError
+from vultron.errors import VultronWiringError
 
 
 class EmbargoEndingKind(StrEnum):
-    """Which notice an embargo change owes a bound, unreached signatory."""
+    """Which change of the embargo in force a notice announces."""
 
-    #: ``Update(EmbargoEvent{status: TERMINATED})`` naming the terminated
-    #: embargo (ET).
+    #: The embargo in force was terminated: ``Announce(<the Update>)``.
     TERMINATED = "terminated"
-    #: ``Announce(EmbargoEvent)`` naming the shorter revision now in force.
+    #: A revision ending no later replaced it: ``Announce(<the activation>)``.
     SHORTENED = "shortened"
 
 
 class EmbargoEndingNotice(BaseModel):
-    """The notice owed for one embargo change (CM-31-009).
+    """The notice owed for one embargo change (CM-31-009, CM-31-030).
 
     *ended_embargo_id* is the embargo whose signatories are owed it — the one
-    terminated or replaced.  *notice_embargo_id* is the embargo the notice
-    names: the terminated one, or the revision now in force.
+    terminated or replaced.  *notice_embargo_id* is the embargo the
+    announced act carries: the terminated one, or the revision now in force.
     """
 
     model_config = ConfigDict(frozen=True)
@@ -114,18 +122,17 @@ def embargo_ending_notice(
     *,
     before: str | None,
     after: str | None,
-    at: datetime,
 ) -> EmbargoEndingNotice | None:
-    """Decide the CM-31-009 or CM-31-030 notice a change of active embargo owes.
+    """Decide the notice a change of active embargo owes (ADR-0203).
 
     *before* and *after* are the case's active embargo either side of one EM
-    write.  ``None`` means no notice is owed: nothing was in force, nothing
-    changed, the revision ends later than the embargo it replaces (its
-    signatories never agreed to it), or the embargo was terminated on or
-    after its agreed end (expiry, which every signatory already knows), judged
-    at *at*, the act's instant (ADR-0176).
-    A revision that ends at the same instant counts as no later: it is the
-    EP-05-003 carry-over arm, so the bound participant is now bound by it.
+    write.  A termination is always announced, the end time included
+    (ADR-0203).  A revision is announced only when it ends no later than the
+    embargo it replaces: its unreached signatories are then bound by it
+    (CM-31-030).  A revision that ends at the same instant counts as no
+    later: it is the EP-05-003 carry-over arm.  ``None`` means no notice is
+    owed: nothing was in force, nothing changed, or the revision ends later
+    (its unreached signatories never agreed to it).
 
     Raises:
         VultronNotFoundError: An embargo the case named is not in *store*.
@@ -134,8 +141,6 @@ def embargo_ending_notice(
     if before is None or before == after:
         return None
     if after is None:
-        if read_embargo_event(store, before).end_time <= at:
-            return None
         return EmbargoEndingNotice(
             kind=EmbargoEndingKind.TERMINATED,
             ended_embargo_id=before,
@@ -151,11 +156,35 @@ def embargo_ending_notice(
     )
 
 
+def embargo_notice_recipients(
+    case: VulnerabilityCase,
+    store: CasePersistence,
+    notice: EmbargoEndingNotice,
+    *,
+    excluding: set[str],
+) -> list[str]:
+    """The actors *notice* goes to, with *case* as the change left it.
+
+    A termination goes to everyone the embargo may have bound: the active
+    participants and the signatories the fan-out no longer reaches
+    (EMB-19-003, CM-31-009).  A shorter revision goes to those signatories
+    alone: an active participant learns of it from the ledger entry
+    (CM-31-030).  Both selections are the shared ones (CM-10-007).
+    """
+    if notice.kind is EmbargoEndingKind.TERMINATED:
+        return embargo_end_recipients(
+            case, store, notice.ended_embargo_id, excluding=excluding
+        )
+    return embargo_ending_notice_recipients(
+        case, store, notice.ended_embargo_id, excluding=excluding
+    )
+
+
 class ActiveEmbargoSnapshot:
     """The active embargo a case named before an EM write.
 
     Owned by one :class:`CaptureActiveEmbargoNode` and read by the
-    :class:`SendEmbargoEndingNoticesNode` paired with it, so neither reads a
+    :class:`AnnounceEmbargoChangeNode` paired with it, so neither reads a
     blackboard key a nested tree could overwrite.  It holds no value at
     build time: the capture fills it when it ticks.
     """
@@ -171,7 +200,7 @@ class CaptureActiveEmbargoNode(DataLayerActionWithPorts):
     Read-only.  Fails like any Regime 1 read when the case is missing
     (ADR-0087).  The case is read from ``/case_id`` (BTND-01-008); the
     record goes to :attr:`snapshot`, which the paired
-    :class:`SendEmbargoEndingNoticesNode` reads.
+    :class:`AnnounceEmbargoChangeNode` reads.
     """
 
     INPUT_PORTS: dict[str, PortInformation] = {
@@ -211,121 +240,73 @@ class CaptureActiveEmbargoNode(DataLayerActionWithPorts):
         return Status.SUCCESS
 
 
-class SendEmbargoEndingNoticesNode(
-    ReceivedRequestInputMixin, _EmitSingleActivityBase
-):
-    """Tell each bound signatory the ledger no longer reaches (CM-31-009).
+class AnnounceEmbargoChangeNode(EmitAnnounceAdmittedActNode):
+    """Announce the act that ended or shortened the embargo (ADR-0203).
 
     Runs after the EM write, as the CASE_MANAGER.  Compares the active
     embargo its :class:`CaptureActiveEmbargoNode` recorded with the one the
     case names now (:func:`embargo_ending_notice`) and, when a notice is
-    owed, sends one activity per recipient from
-    :func:`~vultron.core.participants.recipients.embargo_ending_notice_recipients`:
-    the CASE_MANAGER's own ``Update(EmbargoEvent{status: TERMINATED})`` for
-    a termination, ``Announce(EmbargoEvent)`` for a shorter revision.
-    ``actor`` is the CASE_MANAGER.  A termination notice carries the
-    termination the CASE_MANAGER stored, whose ``causedBy`` names the
-    ledgered ``Update`` that ended the embargo, and names that act in
-    ``inReplyTo``; it credits no other actor, so the paused signatory stores
-    the termination every other node stores (EMB-13-010).  For a shorter
-    revision another actor (the Case Owner) asked for, that actor is
-    ``attributedTo`` and its request, the received activity on the
-    blackboard, is ``inReplyTo`` (CM-24-001, CM-24-002, CM-24-020).
+    owed, sends one ``Announce(<the act>)`` to the recipients
+    :func:`embargo_notice_recipients` names, never the CASE_MANAGER
+    (EMB-19-004).  The announced act is the one whose commit made the
+    change: the act *act_of* committed, for the CASE_MANAGER's own
+    termination or activation, else the received act the run admitted as
+    the ledger entry (the Case Owner's ``Update``).  It travels inline as it
+    was ledgered, and the ``Announce`` names it in ``inReplyTo``
+    (:class:`EmitAnnounceAdmittedActNode`).
 
     The notice is not committed to the ledger.  No notice owed, or nobody to
-    send it to, is ``SUCCESS``
-    with nothing sent.  A notice owed with no trigger-activity factory is a
-    wiring fault and fails the node (BT-14-001); so does a capture node that
-    never ran.  A factory or outbox error escapes to ``BTBridge``: the EM
-    write is already done, so it is an internal fault, not a refusal.
+    send it to, is ``SUCCESS`` with nothing sent (EMB-19-002).  A capture
+    node that never ran, or a notice owed with no act to announce, is a
+    wiring fault and raises.  A factory or outbox error is handled as in the
+    shared emit: the EM write is already done, so the handler reports it as
+    an internal fault, not a refusal.
 
-    The case is read from ``/case_id`` and the actor who asked for the
-    change from ``/requesting_actor_id``, which a change no other actor
-    asked for leaves unset (BTND-01-008).  The embargo before the write is
-    read from the snapshot of *capture*, the paired capture node.
+    The case is read from ``/case_id`` (BTND-01-008); the embargo before the
+    write from the snapshot of *capture*, the paired capture node.
     """
-
-    INPUT_PORTS: dict[str, PortInformation] = {
-        **_EmitSingleActivityBase.INPUT_PORTS,
-        **act_key_ports(CASE_ID, REQUESTING_ACTOR_ID),
-    }
 
     def __init__(
         self,
         capture: CaptureActiveEmbargoNode,
+        act_of: _CommitCaseManagerActivityBase | None = None,
         name: str | None = None,
     ) -> None:
         super().__init__(name=name or self.__class__.__name__)
         self._snapshot = capture.snapshot
+        self._act_of = act_of
+        self._to: list[str] = []
 
-    @classmethod
-    def _domain_port_remappings(cls) -> dict[str, str]:
-        return {
-            **super()._domain_port_remappings(),
-            **act_key_remappings(CASE_ID, REQUESTING_ACTOR_ID),
-        }
+    def _admitted_act_id(self) -> str:
+        """The act that made the change: *act_of*'s commit, else the received act.
 
-    def initialise(self) -> None:
-        super().initialise()
-        self.case_id: str = act_value(self, CASE_ID, str)
-        self._requested_by = optional_act_value(self, REQUESTING_ACTOR_ID, str)
+        Raises:
+            VultronWiringError: *act_of* committed nothing, or the run
+                carries no received act.
+        """
+        if self._act_of is None:
+            return super()._admitted_act_id()
+        committed = self._act_of.committed_activity_ids
+        if not committed:
+            raise VultronWiringError(
+                f"{self.name}: '{self._act_of.name}' committed no act to"
+                " announce (ADR-0203)"
+            )
+        return committed[0]
 
-    def _send(
-        self,
-        notice: EmbargoEndingNotice,
-        recipient: str,
-        termination: EmbargoTermination | None,
-    ) -> str:
-        assert self.trigger_activity_factory is not None
-        actor = cast(str, self.actor_id)
-        factory = self.trigger_activity_factory
-        if notice.kind is not EmbargoEndingKind.TERMINATED:
-            # The received request the change carries out, when another
-            # actor asked for it (CM-24-020); a change no one asked for is
-            # self-asked, so the helper sets neither field (CM-24-021).
-            authorship = delegated_authorship(
-                doing_actor_id=actor,
-                requesting_actor_id=self._requested_by or actor,
-                request_id=self._received_request_id(),
-            )
-            activity_id, blob = factory.announce_embargo(
-                embargo_id=notice.notice_embargo_id,
-                case_id=self.case_id,
-                actor=actor,
-                to=[recipient],
-                attributed_to=authorship.attributed_to,
-                in_reply_to=authorship.in_reply_to,
-                at=self._require_act_instant(),
-            )
-        elif termination is None:
-            raise BtNodePreconditionError(
-                f"{self.name}: case '{self.case_id}' records no termination"
-            )
-        else:
-            # The notice carries the termination the register records, which
-            # names the ledgered Update that ended the embargo, and follows
-            # that act in its thread (EMB-13-010, ADR-0204).
-            activity_id, blob = factory.terminate_embargo(
-                embargo_id=notice.notice_embargo_id,
-                case_id=self.case_id,
-                actor=actor,
-                termination=termination,
-                to=[recipient],
-                in_reply_to=termination.caused_by,
-                at=self._require_act_instant(),
-            )
-        self._emit_through_seam(activity_id, blob)
-        return activity_id
+    def _recipients(self) -> list[str]:
+        return self._to
 
     def update(self) -> Status:
         if (f := self._require_datalayer_and_actor()) is not None:
             return f
+        case_id = act_value(self, CASE_ID, str)
         if not self._snapshot.captured:
-            raise RuntimeError(
-                f"{self.name}: no active-embargo snapshot for case"
-                f" '{self.case_id}'; CaptureActiveEmbargoNode must run first"
+            raise VultronWiringError(
+                f"{self.name}: no active-embargo snapshot; the paired"
+                " CaptureActiveEmbargoNode must run first"
             )
-        case, failure = self._require_case(self.case_id)
+        case, failure = self._require_case(case_id)
         if failure is not None:
             return failure
         datalayer = cast(CasePersistence, self.datalayer)
@@ -333,81 +314,63 @@ class SendEmbargoEndingNoticesNode(
         # One capture serves one notice: a re-tick must capture again.
         self._snapshot.captured = False
         notice = embargo_ending_notice(
-            datalayer,
-            before=before,
-            after=case.active_embargo_id,
-            at=self._require_act_instant(),
+            datalayer, before=before, after=case.active_embargo_id
         )
         if notice is None:
             self.feedback_message = (
-                f"No embargo-ending notice owed on case '{self.case_id}'"
+                f"No embargo notice owed on case '{case_id}'"
             )
             return Status.SUCCESS
-        recipients = embargo_ending_notice_recipients(
-            case,
-            datalayer,
-            notice.ended_embargo_id,
-            excluding={cast(str, self.actor_id)},
+        self._to = embargo_notice_recipients(
+            case, datalayer, notice, excluding={cast(str, self.actor_id)}
         )
-        if not recipients:
+        if not self._to:
             self.feedback_message = (
                 f"Embargo '{notice.ended_embargo_id}' {notice.kind} on case"
-                f" '{self.case_id}'; every bound signatory is reached by the"
-                " ledger"
+                f" '{case_id}'; nobody besides the CASE_MANAGER to tell"
+                " (EMB-19-002)"
             )
             self.logger.debug("%s: %s", self.name, self.feedback_message)
             return Status.SUCCESS
-        if (f := self._require_factory()) is not None:
-            self.logger.error(
-                "%s: %s — %d embargo-ending notice(s) owed on case '%s'"
-                " (CM-31-009)",
-                self.name,
-                self.feedback_message,
-                len(recipients),
-                self.case_id,
-            )
-            return f
-        sent = [
-            self._send(notice, recipient, case.embargo_termination)
-            for recipient in recipients
-        ]
-        self.feedback_message = (
-            f"Sent {len(sent)} embargo-ending notice(s) ({notice.kind},"
-            f" embargo '{notice.notice_embargo_id}') on case"
-            f" '{self.case_id}' to {recipients} (CM-31-009)"
+        return super().update()
+
+    def _on_success(self, activity_id: str, activity_blob: str) -> None:
+        self.logger.info(
+            "%s: announced act '%s' as '%s' to %s (ADR-0203)",
+            self.name,
+            self._admitted_act_id(),
+            activity_id,
+            self._to,
         )
-        self.logger.info("%s: %s", self.name, self.feedback_message)
-        return Status.SUCCESS
 
 
 def embargo_ending_notice_nodes(
-    case_id: str | None, requested_by: str | None = None
+    case_id: str | None,
+    act_of: _CommitCaseManagerActivityBase | None = None,
 ) -> tuple[py_trees.behaviour.Behaviour, py_trees.behaviour.Behaviour]:
     """Return the linked capture and notice nodes for one EM write.
 
     Place the capture node before the write and the notice node after it,
-    behind the CASE_MANAGER gate.  *requested_by* names the actor whose
-    request the CASE_MANAGER is carrying out, for the ``attributedTo`` of a
-    shorter revision's notice; a termination notice credits nobody.  Each
-    node is seeded with *case_id*, and the notice node with *requested_by*
-    on ``/requesting_actor_id`` (``with_act_keys``).
+    behind the CASE_MANAGER gate.  *act_of* is the node that commits the
+    CASE_MANAGER's own act making the change; ``None`` announces the received
+    act the run admits as the entry.  Both nodes are seeded with *case_id*.
     """
     capture = CaptureActiveEmbargoNode()
     return (
         with_case_id(capture, case_id),
-        with_act_keys(
-            SendEmbargoEndingNoticesNode(capture=capture),
-            {CASE_ID: case_id, REQUESTING_ACTOR_ID: requested_by},
+        with_case_id(
+            AnnounceEmbargoChangeNode(capture=capture, act_of=act_of), case_id
         ),
     )
 
 
 __all__ = [
     "ActiveEmbargoSnapshot",
+    "AnnounceEmbargoChangeNode",
     "CaptureActiveEmbargoNode",
     "EmbargoEndingKind",
     "EmbargoEndingNotice",
-    "SendEmbargoEndingNoticesNode",
     "embargo_ending_notice",
     "embargo_ending_notice_nodes",
+    "embargo_notice_recipients",
 ]

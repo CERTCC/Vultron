@@ -215,27 +215,6 @@ class TriggerEmbargoPort(Protocol):
         """
         ...
 
-    def announce_embargo(
-        self,
-        embargo_id: str,
-        case_id: str,
-        actor: str,
-        to: list[str] | None = None,
-        attributed_to: str | None = None,
-        *,
-        at: datetime,
-        in_reply_to: str | None,
-    ) -> tuple[str, str]:
-        """Create and persist an ``Announce(EmbargoEvent)`` activity.
-
-        *attributed_to*, when given, names the actor whose request the
-        CASE_MANAGER is carrying out (CM-24-002), as on the CM-31-009 notice
-        of a shorter revision, and *in_reply_to* that request (CM-24-020).
-
-        Returns ``(activity_id, activity_dict)``.
-        """
-        ...
-
     def terminate_embargo(
         self,
         embargo_id: str,

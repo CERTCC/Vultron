@@ -62,7 +62,8 @@ from vultron.core.models.events.case_participant import (
 from vultron.core.models.events.embargo import (
     AcceptInviteToEmbargoOnCaseReceivedEvent,
     ActivateEmbargoOnCaseReceivedEvent,
-    AnnounceEmbargoEventToCaseReceivedEvent,
+    AnnounceEmbargoActivationReceivedEvent,
+    AnnounceEmbargoTerminationReceivedEvent,
     RejectEmbargoProposalOnCaseReceivedEvent,
     RejectInviteToEmbargoOnCaseReceivedEvent,
     TerminateEmbargoOnCaseReceivedEvent,
@@ -144,6 +145,10 @@ _activity = make(
     actor=_ACTOR_URI,
 )
 _obj = make(CoreObject, id_="https://example.org/objects/o1")
+#: The act an embargo Announce carries, as the extractor reaches core with it.
+_announced_act = make(
+    CoreObject, id_="https://example.org/activities/update-1", type_="Update"
+)
 #: The actor a Case Owner's removal or reinstatement names (ADR-0199).
 _actor = make(CoreObject, id_="https://example.org/actors/carol")
 
@@ -416,10 +421,35 @@ _CASES = [
         ],
     ),
     (
-        AnnounceEmbargoEventToCaseReceivedEvent,
-        MessageSemantics.ANNOUNCE_EMBARGO_EVENT_TO_CASE,
-        {"context": _case},
-        [("case_id", "context_id"), ("case", "context")],
+        AnnounceEmbargoActivationReceivedEvent,
+        MessageSemantics.ANNOUNCE_EMBARGO_ACTIVATION,
+        {
+            "object_": _announced_act,
+            "inner_object": _embargo,
+            "context": _case,
+        },
+        [
+            ("announced_act_id", "object_id"),
+            ("embargo_id", "inner_object_id"),
+            ("embargo", "inner_object"),
+            ("case_id", "context_id"),
+            ("case", "context"),
+        ],
+    ),
+    (
+        AnnounceEmbargoTerminationReceivedEvent,
+        MessageSemantics.ANNOUNCE_EMBARGO_TERMINATION,
+        {
+            "object_": _announced_act,
+            "inner_object": _terminated_embargo,
+            "context": _case,
+        },
+        [
+            ("announced_act_id", "object_id"),
+            ("embargo_id", "inner_object_id"),
+            ("embargo", "inner_object"),
+            ("case_id", "context_id"),
+        ],
     ),
     (
         AcceptInviteToEmbargoOnCaseReceivedEvent,

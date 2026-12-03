@@ -131,23 +131,8 @@ class TestVocabEmbargoExamples(unittest.TestCase):
                     activity.in_reply_to, examples.propose_embargo().id_
                 )
 
-    def test_announce_embargo(self):
-        activity = examples.announce_embargo()
-        self.assertIsInstance(activity, as_Activity)
-        vendor = examples.vendor()
-        case = examples.case()
-        embargo = examples.embargo_event(days=90)
-
-        self.assertIsInstance(activity, as_Announce)
-        self.assertEqual(activity.type_, "Announce")
-
-        self.assertEqual(activity.actor, vendor.id_)
-        self.assertEqual(activity.context, case.id_)
-        self.assertEqual(activity.object_, embargo)
-        self.assertIsNotNone(activity.to)
-
     def test_announce_embargo_termination(self):
-        """The CASE_MANAGER's announcement after it applies a termination."""
+        """The CASE_MANAGER's Announce of the owner's ledgered termination."""
         activity = examples.announce_embargo_termination()
         self.assertIsInstance(activity, as_Announce)
 
@@ -161,7 +146,21 @@ class TestVocabEmbargoExamples(unittest.TestCase):
             ],
         )
         self.assertEqual(activity.context, examples.case().id_)
-        self.assertEqual(activity.object_, examples.embargo_event(90))
+        act = activity.object_
+        assert isinstance(act, as_Update)
+        self.assertEqual(act.actor, examples.vendor().id_)
+        self.assertEqual(activity.in_reply_to, act.id_)
+
+    def test_announce_embargo_revision(self):
+        """The CASE_MANAGER's Announce of the owner's activating Update."""
+        activity = examples.announce_embargo_revision()
+        self.assertIsInstance(activity, as_Announce)
+        self.assertEqual(activity.actor, examples.case_actor().id_)
+        self.assertEqual(activity.to, [examples.coordinator().id_])
+        act = activity.object_
+        assert isinstance(act, as_Update)
+        self.assertEqual(act.actor, examples.vendor().id_)
+        self.assertEqual(activity.in_reply_to, act.id_)
 
     def test_terminate_embargo(self):
         """The Case Owner's own Update ending the embargo (ADR-0203)."""
@@ -207,25 +206,6 @@ class TestVocabEmbargoExamples(unittest.TestCase):
         assert activity.published is not None
         self.assertGreater(activity.end_time, activity.published)
         self.assertLessEqual(activity.end_time, embargo.end_time)
-
-    def test_notify_embargo_termination(self):
-        """The CASE_MANAGER's termination notice to one participant."""
-        activity = examples.notify_embargo_termination()
-        self.assertIsInstance(activity, as_Update)
-        case = examples.case()
-
-        self.assertEqual(activity.actor, examples.case_actor().id_)
-        # It credits no other actor, and follows the act that ended the
-        # embargo, which its termination names (EMB-13-010).
-        self.assertIsNone(activity.attributed_to)
-        self.assertIsNotNone(activity.in_reply_to)
-        self.assertNotEqual(activity.in_reply_to, activity.id_)
-        self.assertEqual(activity.to, [examples.coordinator().id_])
-        self.assertEqual(activity.context, case.id_)
-        self.assertIsInstance(activity.object_, EmbargoEvent)
-        termination = cast(EmbargoEvent, activity.object_).termination
-        assert termination is not None
-        self.assertEqual(termination.caused_by, activity.in_reply_to)
 
 
 if __name__ == "__main__":

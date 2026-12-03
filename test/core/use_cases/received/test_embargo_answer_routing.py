@@ -171,10 +171,15 @@ def _semantic_types(net: _Network, actor: str) -> list[str]:
 
 def _deliver_all(net: _Network, to: str) -> None:
     for type_, verdict in net.deliver(MANAGER, to=to):
-        assert verdict.disposition is HandlerDisposition.APPLIED, (
-            type_,
-            verdict.reason,
+        # A replica the ledger reaches takes an embargo's end from the
+        # entry, so the CASE_MANAGER's Announce of it changes nothing there
+        # (HP-01-014, ADR-0203).
+        expected = (
+            HandlerDisposition.SKIPPED
+            if type_ == "Announce"
+            else HandlerDisposition.APPLIED
         )
+        assert verdict.disposition is expected, (type_, verdict.reason)
 
 
 # Integration tier, with the rest of the LedgerNetwork replay group

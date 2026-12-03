@@ -696,14 +696,6 @@ RECIPES: dict[str, Recipe] = {
         to=[_PEER],
         at=authored_at(),
     ),
-    "announce_embargo": lambda w: w.adapter.announce_embargo(
-        embargo_id=str(w.embargo.id_),
-        case_id=w.case_id,
-        actor=_ACTOR,
-        to=[_PEER],
-        in_reply_to=None,
-        at=authored_at(),
-    ),
     "terminate_embargo": lambda w: w.adapter.terminate_embargo(
         embargo_id=str(w.embargo.id_),
         case_id=w.case_id,

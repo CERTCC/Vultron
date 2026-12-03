@@ -426,7 +426,6 @@ INTRODUCES_NOTHING: dict[str, NoIntroduction] = {
     "withdraw_from_embargo_activity": _held("embargo"),
     "activate_embargo_activity": _held("embargo"),
     "reject_embargo_proposal_activity": _held("embargo"),
-    "announce_embargo_activity": _held("embargo"),
     "recommend_actor_activity": _ACTOR_REF,
     # The invitee already holds the case from the Announce (AKM-02-003).
     "rm_invite_to_full_case_activity": _ACTOR_REF,

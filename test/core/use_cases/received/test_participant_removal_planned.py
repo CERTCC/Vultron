@@ -68,6 +68,9 @@ from vultron.adapters.driven.sync_activity_adapter import SyncActivityAdapter
 from vultron.adapters.driven.trigger_activity_adapter import (
     TriggerActivityAdapter,
 )
+from vultron.core.behaviors.case.nodes.announce_admitted_act import (
+    EmitAnnounceAdmittedActNode,
+)
 from vultron.core.models._helpers import _as_id
 from vultron.core.models.case_ledger_entry import CaseLedgerEntry
 from vultron.core.models.case_participant import CaseParticipant
@@ -93,6 +96,7 @@ from vultron.core.use_cases.received.sync import (
 )
 from vultron.enums.roles import CVDRole
 from vultron.wire.as2.factories import (
+    announce_admitted_act_activity,
     reinstate_participant_activity,
     remove_participant_activity,
     terminate_embargo_activity,
@@ -548,7 +552,7 @@ def test_removal_leaves_embargo_consent_untouched(removal_case) -> None:
 
 @pytest.mark.spec("CM-31-009")
 def test_removed_signatory_is_sent_the_termination(removal_case) -> None:
-    """Terminating the embargo sends the removed signatory a direct ET."""
+    """Terminating the embargo announces the owner's Update to the removed signatory."""
     removal_case.remove(VENDOR)
     assert VENDOR in removal_case.read_case().actor_participant_index
     embargo = removal_case.dl.read(EMBARGO_ID)
@@ -556,25 +560,24 @@ def test_removed_signatory_is_sent_the_termination(removal_case) -> None:
 
     # The owner addresses its termination to the CASE_MANAGER (PCR-08-001);
     # an unaddressed copy is refused at the door (HP-01-005).
-    result = removal_case.route(
-        terminate_embargo_activity(
-            embargo,
-            EmbargoTermination.other(),
-            context=CASE_ID,
-            actor=OWNER,
-            to=[MANAGER],
-            at=authored_at(),
-        )
+    result_act = terminate_embargo_activity(
+        embargo,
+        EmbargoTermination.other(),
+        context=CASE_ID,
+        actor=OWNER,
+        to=[MANAGER],
+        at=authored_at(),
     )
+    result = removal_case.route(result_act)
     assert result.disposition is HandlerDisposition.APPLIED
 
-    terminations = [
+    announced = [
         a
-        for a in removal_case.activities_to("Update", VENDOR)
-        if _as_id(getattr(a, "object_", None)) == EMBARGO_ID
+        for a in removal_case.activities_to("Announce", VENDOR)
+        if _as_id(getattr(a, "in_reply_to", None)) == result_act.id_
     ]
-    assert terminations, (
-        "no termination Update(EmbargoEvent) reached the removed signatory"
+    assert announced, (
+        "no Announce of the termination Update reached the removed signatory"
     )
 
 
@@ -587,14 +590,22 @@ def _paused_replica_receives_ending_notice(
     embargo = dl.read(EMBARGO_ID)
     assert isinstance(embargo, as_EmbargoEvent)
 
+    # The CASE_MANAGER's Announce of its own termination Update (ADR-0203).
+    ended_by = terminate_embargo_activity(
+        embargo,
+        EmbargoTermination.other(),
+        context=CASE_ID,
+        actor=MANAGER,
+        at=authored_at(),
+    )
     route_received(
         dl,
-        terminate_embargo_activity(
-            embargo,
-            EmbargoTermination.other(),
-            context=CASE_ID,
+        announce_admitted_act_activity(
+            ended_by,
+            CASE_ID,
             actor=sender,
             to=[VENDOR],
+            id_=EmitAnnounceAdmittedActNode.announce_id(ended_by.id_),
             at=authored_at(),
         ),
         receiving_actor_id=VENDOR,
