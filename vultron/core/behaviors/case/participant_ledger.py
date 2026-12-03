@@ -31,7 +31,7 @@ activity names in ``inReplyTo``; ``None`` only when the change starts the
 thread (RF-08-005, ADR-0204).
 
 The caller runs inside a CASE_MANAGER-gated tree (BT-17-005); each function
-raises ``LedgerCommitRefusedError`` when the ledger refuses the commit,
+raises ``VultronLedgerCommitRefusedError`` when the ledger refuses the commit,
 so the node fails rather than leaving a change no replica can learn of.
 """
 

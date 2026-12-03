@@ -51,7 +51,7 @@ from vultron.primitives import NonEmptyString
 class ActTransactionError(RuntimeError):
     """A child of an :class:`ActTransaction` did not finish in one tick.
 
-    A plain ``RuntimeError``, not a ``VultronError``: ``BTBridge`` reports it
+    A plain ``RuntimeError``, not a ``VultronRefusalError``: ``BTBridge`` reports it
     as an internal error.  A transaction cannot stay open between ticks, so a
     ``RUNNING`` child is a wiring fault, never a protocol outcome.
     """

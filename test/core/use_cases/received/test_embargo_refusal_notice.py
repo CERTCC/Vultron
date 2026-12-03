@@ -30,6 +30,7 @@ from typing import Any, cast
 
 import pytest
 
+from test.support.error_sides import NON_REFUSAL_VULTRON_ERRORS
 from test.support.future_dates import days_from_now
 from test.support.objects import authored_at, make
 from test.support.owner_decision import (
@@ -67,7 +68,6 @@ from vultron.core.models.pending_assertion import (
 from vultron.core.models.use_case_result import HandlerDisposition
 from vultron.core.states.em import EM
 from vultron.errors import (
-    INTERNAL_FAULTS,
     VultronBTInternalError,
     VultronError,
 )
@@ -568,7 +568,7 @@ def _raising(fault: type[VultronError]) -> Any:
 
 
 _FAULTS = pytest.mark.parametrize(
-    "fault", INTERNAL_FAULTS, ids=lambda f: f.__name__
+    "fault", NON_REFUSAL_VULTRON_ERRORS, ids=lambda f: f.__name__
 )
 
 

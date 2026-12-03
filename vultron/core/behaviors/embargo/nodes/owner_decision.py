@@ -63,7 +63,7 @@ from vultron.core.services.embargo_lifecycle import (
     EmbargoLifecycleResult,
     owner_case_file,
 )
-from vultron.errors import INTERNAL_FAULTS, VultronError
+from vultron.errors import VultronRefusalError
 
 
 class IsOpenEmbargoProposalNode(DataLayerConditionWithPorts):
@@ -200,9 +200,7 @@ class OwnerMayActivateEmbargoNode(DataLayerConditionWithPorts):
                 assert_owner_has_not_declined(
                     owner_case_file(self.datalayer, case), self._embargo_id
                 )
-            except INTERNAL_FAULTS:
-                raise  # never a refusal, so never answered (ADR-0095)
-            except VultronError as exc:
+            except VultronRefusalError as exc:
                 # The decline, or a missing owner row (ADR-0122), refuses
                 # the activation as ActivationAppliesNode does.
                 self.feedback_message = str(exc)

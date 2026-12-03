@@ -33,10 +33,7 @@ from py_trees.common import Status
 from vultron.core.behaviors.helpers import DataLayerActionWithPorts
 from vultron.core.behaviors.received_request import ReceivedRequestInputMixin
 from vultron.core.behaviors.state_write_capable import StateWriteCapable
-from vultron.core.behaviors.sync.commit_tree import (
-    LedgerCommitRefusedError,
-    commit_emitted_activity,
-)
+from vultron.core.behaviors.sync.commit_tree import commit_emitted_activity
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_participant import CaseParticipant
 from vultron.core.models.participant_semantic_types import (
@@ -49,10 +46,10 @@ from vultron.core.ports.case_outbox import CaseOutboxPersistence
 from vultron.core.sync_helpers import at_stored_position
 from vultron.enums.roles import CVDRole
 from vultron.errors import (
-    INTERNAL_FAULTS,
     VultronBTInternalError,
-    VultronError,
+    VultronLedgerCommitRefusedError,
     VultronNotFoundError,
+    VultronRefusalError,
 )
 from vultron.primitives import normalise_actor_id
 
@@ -289,9 +286,7 @@ class _TransferCaseOwnershipNode(
                 [p for p in (old_participant, new_participant) if p],
                 case,
             )
-        except INTERNAL_FAULTS:
-            raise  # our own fault, never a refusal (BTND-09-004)
-        except (LedgerCommitRefusedError, VultronError) as exc:
+        except (VultronLedgerCommitRefusedError, VultronRefusalError) as exc:
             self.feedback_message = f"{self.name}: {exc}"
             self.logger.exception("%s", self.feedback_message)
             return Status.FAILURE
@@ -330,7 +325,7 @@ class _TransferCaseOwnershipNode(
         """Commit each changed participant record, then the changed *case*.
 
         Raises:
-            LedgerCommitRefusedError: an entry did not commit (see
+            VultronLedgerCommitRefusedError: an entry did not commit (see
                 :func:`~vultron.core.behaviors.sync.commit_tree.commit_emitted_activity`).
             VultronError: an entry could not be built.
         """

@@ -14,7 +14,7 @@
 """The errors the call-out seam raises (ADR-0183, BT-18-018, BT-18-027).
 
 All are plain :class:`RuntimeError` subclasses and **not**
-:class:`~vultron.errors.VultronError`, so ``BTBridge`` reports either as
+:class:`~vultron.errors.VultronRefusalError`, so ``BTBridge`` reports either as
 ``internal_error=True`` rather than as a protocol ``FAILURE``: the message is
 not judged and stays in holding.  :class:`CallOutBudgetExceededError` is a
 :class:`CallOutBackendError`: a backend that answers too late has, like one
@@ -35,9 +35,9 @@ class CallOutContractError(RuntimeError):
     not name (ADR-0183).
 
     Deliberately a plain :class:`RuntimeError` and **not** a
-    :class:`~vultron.errors.VultronError`: ``BTBridge`` treats a
-    ``VultronError`` as a protocol-attributable ``FAILURE`` but any other
-    exception as ``internal_error=True``.  A mis-wired backend is a wiring
+    :class:`~vultron.errors.VultronRefusalError`: ``BTBridge`` treats a
+    refusal as a protocol-attributable ``FAILURE`` but any other exception
+    as ``internal_error=True``.  A mis-wired backend is a wiring
     bug, not a protocol outcome.
     """
 
@@ -46,7 +46,7 @@ class CallOutBackendError(RuntimeError):
     """A call-out backend answered *error*: it could not decide or act.
 
     Names the node and carries the backend's diagnostics.  A plain
-    :class:`RuntimeError`, not a :class:`~vultron.errors.VultronError`, so
+    :class:`RuntimeError`, not a :class:`~vultron.errors.VultronRefusalError`, so
     ``BTBridge`` reports it as ``internal_error=True`` and the message is not
     judged: it stays in holding to be tried again (ADR-0183).
     """

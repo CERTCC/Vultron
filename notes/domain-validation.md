@@ -353,8 +353,8 @@ message (BTND-09-004, HP-01-003, ADR-0223; BT-HELPER-01 in
 ticks, the inbox orchestrator's tick loop, dispatch and outcome stage) are listed
 in the enforcing test's `_DECLARED_EXCLUSIONS`, one reason each, as a pinned
 exemption set (ARCH-18-005); no node site is listed. A narrow catch of a bare
-built-in type masks the same way, so the test also fails on one anywhere in
-`vultron/core/behaviors/` (BT-HELPER-01). Test:
+built-in type, or of all of `VultronError`, masks the same way, so the test also
+fails on one anywhere in `vultron/core/behaviors/` (BT-HELPER-01). Test:
 `test/architecture/test_no_broad_except_outside_bt_update.py`.
 
 ### When you cannot tell whether a fallback is load-bearing

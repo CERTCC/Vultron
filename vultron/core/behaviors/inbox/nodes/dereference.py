@@ -45,7 +45,7 @@ from vultron.core.models.object_fetch import (
 )
 from vultron.core.ports.object_dereference import ObjectDereferencePort
 from vultron.core.services.dereference import with_fetched_object
-from vultron.errors import INTERNAL_FAULTS, VultronError
+from vultron.errors import VultronRefusalError
 
 
 class DereferenceCheckNode(_InboxNodeWithPorts):
@@ -154,9 +154,7 @@ class DereferenceCheckNode(_InboxNodeWithPorts):
         try:
             fetched = port.fetched_object(fetch)
             return with_fetched_object(event, reference, fetched)
-        except INTERNAL_FAULTS:
-            raise  # our own fault, never an unfit fetch (BTND-09-004)
-        except VultronError as exc:
+        except VultronRefusalError as exc:
             self.logger.warning(
                 "%s: activity_id=%s goes on without '%s': the fetched object"
                 " is unfit (%s)",

@@ -1099,10 +1099,11 @@ groups:
     priority: MUST_NOT
     kind: project
     statement: >-
-      A BT leaf node's `update()` MUST NOT catch an error that does not say the
-      node's condition is unmet. Only a `VultronError` outside `INTERNAL_FAULTS`
-      says so, or, at a node that validates received data, its parser's validation
-      error.
+      A BT node MUST NOT catch an error type it does not expect: only the specific
+      types that say its condition is unmet, or, at a node that validates received
+      data, its parser's validation error. An uncaught `VultronRefusalError` is the
+      only error that refuses the sender's message; every other error that leaves
+      the tree is internal.
     rationale: >-
       A handler reports `REFUSED` only when it rejected the inbound message
       (HP-01-003), but the verdict reading takes a plain `FAILURE` as a refusal. A
@@ -1113,13 +1114,17 @@ groups:
     adr:
     - ADR-0223
     verification: >-
-      `test/architecture/test_no_broad_except_outside_bt_update.py` fails on any
-      broad `except` inside a node's `update()` in `vultron/core/behaviors/`, on
-      a catch of `VultronError` there, in `update()` or a helper it calls, that
-      does not re-raise `INTERNAL_FAULTS` first, and on any catch there of a bare
-      `RuntimeError`, `ValueError`, `TypeError`, `IndexError`, `KeyError` or
-      `AttributeError` that does not re-raise it or raise an internal error,
-      outside an exact-match list of declared catches, each with its reason;
+      `test/architecture/test_no_broad_except_outside_bt_update.py` fails, for any
+      function in `vultron/core/behaviors/`, on a broad `except` that is not a
+      declared boundary, on a catch of the whole `VultronError` family, on a catch
+      of every `VultronRefusalError` outside a per-file declared list with reasons,
+      and on a catch of a bare `RuntimeError`, `ValueError`, `TypeError`,
+      `IndexError`, `KeyError` or `AttributeError` outside an exact-match declared
+      list, a handler that re-raises or raises an internal error excepted;
+      `test/architecture/test_error_sides.py` fails on a `VultronError` subclass
+      whose side, refusal or internal, is not recorded with a reason;
+      `test/core/behaviors/test_bridge_error_sides.py` checks that an escaping
+      refusal is a refusal and an escaping non-refusal `VultronError` is internal;
       `test/core/use_cases/received/test_node_internal_error_not_refusal.py` checks
       that a store fault while saving a received note raises
       `VultronBTInternalError` instead of a refusal,

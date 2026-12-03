@@ -98,7 +98,7 @@ from vultron.core.models.pending_assertion import (
 from vultron.core.models.refusal_wording import without_refusal_group
 from vultron.core.services.received_activity import held_received_body
 from vultron.core.sync_helpers import resume_sender_sequence_at
-from vultron.errors import VultronWiringError
+from vultron.errors import VultronActivityConstructionError, VultronWiringError
 from vultron.primitives import NonEmptyString
 
 __all__ = [
@@ -215,6 +215,11 @@ class EmitRefusalNoticeNode(CaseIdInputPortMixin, _EmitSingleActivityBase):
         **DataLayerActionWithPorts.INPUT_PORTS,
         "activity": PortInformation(data_type=object, required=True),
     }
+
+    #: The refused body is the sender's, and one the refusal turned away may
+    #: not rebuild as the notice's inline activity: the notice then fails,
+    #: and the delivery is still refused for the guard's reason (CLP-10-022).
+    _EXPECTED_BUILD_ERRORS = (VultronActivityConstructionError,)
 
     @classmethod
     def _domain_port_remappings(cls) -> dict[str, str]:

@@ -29,24 +29,7 @@ from vultron.core.behaviors.sync.nodes import (
     ReconstructChainTailNode,
     RequireSyncPortNode,
 )
-
-
-class LedgerCommitRefusedError(RuntimeError):
-    """The case ledger refused an entry :func:`commit_emitted_activity` made.
-
-    Its nested commit tree ended in a plain ``FAILURE``: a guard in it
-    refused the entry, for example a gapped local prefix (SYNC-10-001), and
-    nothing was committed.  A node that expects the refusal catches this
-    class alone, so a store fault that raises a plain ``RuntimeError`` is
-    never read as the refusal (BTND-09-004).
-
-    A plain ``RuntimeError``, not a ``VultronError``, as
-    :class:`~vultron.core.behaviors.act_transaction.ActTransactionError` is:
-    the ledger is the committing actor's own, so a refusal no node expects
-    is that actor's fault.  ``BTBridge`` reports it as internal, and the act
-    that raised it runs again on a redelivery, where a refusal would be
-    final (ADR-0214).
-    """
+from vultron.errors import VultronLedgerCommitRefusedError
 
 
 def create_commit_log_entry_tree(
@@ -160,7 +143,7 @@ def commit_emitted_activity(
     (SYNC-09-002, ADR-0119).  The caller runs the queue write and this
     commit in one transaction, so the activity is not delivered before the
     entry commits (OX-03-002, ADR-0146).  Returns the decoded snapshot;
-    raises :class:`LedgerCommitRefusedError` when the
+    raises :class:`~vultron.errors.VultronLedgerCommitRefusedError` when the
     ledger refused the commit, so a caller that is itself a BT node fails
     and its act rolls the queued activity back, and
     :class:`~vultron.errors.VultronBTInternalError` when the nested commit
@@ -197,7 +180,7 @@ def commit_emitted_activity(
         f"nested ledger commit for {semantic_type}/{activity_id}"
     )
     if result.status != py_trees.common.Status.SUCCESS:
-        raise LedgerCommitRefusedError(
+        raise VultronLedgerCommitRefusedError(
             f"ledger commit failed for {semantic_type}/{activity_id}:"
             f" {result.feedback_message}"
         )

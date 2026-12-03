@@ -38,16 +38,17 @@ a node's ``update()`` included, fails the test.
 The assertion is an exact match per file (ARCH-18-001): a new broad catch
 fails, and so does a narrowed boundary that leaves its count behind.
 
-A narrow catch can hide our own fault too.  ``VultronError`` covers
-``INTERNAL_FAULTS`` (a composition fault, or an internal error carried across
-a nested bridge), so a node's ``update()`` that catches ``VultronError``
-re-raises those first, and so does every helper it calls;
-``test_vultron_error_catches_reraise_internal_faults_first`` fails on one
-that does not.  A catch of a bare built-in type (``ValueError``,
-``KeyError``, ...) cannot tell the condition it means from our own bug
-raising the same type, so ``test_no_builtin_catches_in_behaviors`` fails on
-one anywhere in ``vultron/core/behaviors/`` outside
-``_DECLARED_BUILTIN_CATCHES``.
+A narrow catch can hide our own fault too.  Only a ``VultronRefusalError``
+is the sender's fault, so a node catches the specific types it expects:
+``test_domain_family_catches_are_declared`` fails on a catch of the whole
+``VultronError`` family, which takes our own faults too, or of every refusal,
+that ``_DECLARED_DOMAIN_CATCHES`` does not give a reason for.  A catch of a bare
+built-in type (``ValueError``, ``KeyError``, ...) cannot tell the condition
+it means from our own bug raising the same type, so
+``test_no_builtin_catches_in_behaviors`` fails on one anywhere in
+``vultron/core/behaviors/`` outside ``_DECLARED_BUILTIN_CATCHES``.  Every
+function counts, not only ``update()``: a helper ``update()`` calls hides a
+fault just as well.
 
 Spec: CS-23-001, CS-23-002 and CS-23-003 (``specs/code-style.yaml``) and
 BTND-09-004 (``specs/behavior-tree-node-design.yaml``), refining ARCH-15-002.
@@ -200,18 +201,17 @@ def test_no_broad_except_in_behaviors() -> None:
     assert actual == expected, "\n\n" + "\n".join(lines)
 
 
-# The BTBridge classifies every error that reaches it, a ``VultronError``
-# included, into the result it returns: catching one there without
-# re-raising is the boundary's job, not a hidden fault (CS-23-001).
-_REFUSAL_CLASSIFIERS: dict[str, str] = {
+# The BTBridge classifies every error that reaches it into the result it
+# returns: catching a refusal there is the boundary's job, not a hidden
+# fault (CS-23-001).
+_CLASSIFIERS: dict[str, str] = {
     "vultron/core/behaviors/bridge/bt_bridge.py": (
-        "BTBridge setup and execution boundary: each VultronError is"
-        " classified by BTBridge._exception_result, which marks"
-        " INTERNAL_FAULTS internal."
+        "BTBridge setup and execution boundary: each VultronRefusalError is"
+        " classified a refusal by BTBridge._exception_result."
     ),
     "vultron/core/behaviors/bridge/tree_execution.py": (
-        "BTBridge tick loop: a VultronError leaving a tick is classified by"
-        " BTBridge._exception_result, which marks INTERNAL_FAULTS internal."
+        "BTBridge tick loop: a VultronRefusalError leaving a tick is"
+        " classified a refusal by BTBridge._exception_result."
     ),
 }
 
@@ -265,67 +265,6 @@ def _is_bare_reraise(handler: ast.ExceptHandler) -> bool:
         len(handler.body) == 1
         and isinstance(handler.body[0], ast.Raise)
         and handler.body[0].exc is None
-    )
-
-
-def _ends_in_raise(handler: ast.ExceptHandler) -> bool:
-    """True when *handler* ends by raising, e.g. ``raise Internal() from e``."""
-    return isinstance(handler.body[-1], ast.Raise)
-
-
-def _unguarded_vultron_error_catches(tree: ast.AST) -> list[int]:
-    """Lines of handlers that catch ``VultronError`` and can swallow our faults.
-
-    ``VultronError`` covers ``INTERNAL_FAULTS``, so a handler that catches it
-    and does not raise is guarded only when an earlier handler of the same
-    ``try`` catches ``INTERNAL_FAULTS`` and re-raises it with a bare
-    ``raise`` (BTND-09-004).  An ``INTERNAL_FAULTS`` handler that does
-    anything else is itself flagged.  Every function counts, not only
-    ``update()``: a helper ``update()`` calls swallows a fault just as well.
-    """
-    constants = _tuple_constants(tree)
-    lines: list[int] = []
-    for node in ast.walk(tree):
-        if not isinstance(node, ast.Try):
-            continue
-        guarded = False
-        for handler in node.handlers:
-            names = _handler_names(handler, constants)
-            if "INTERNAL_FAULTS" in names:
-                guarded = _is_bare_reraise(handler)
-                if not guarded:
-                    lines.append(handler.lineno)
-            elif (
-                "VultronError" in names
-                and not guarded
-                and not _ends_in_raise(handler)
-            ):
-                lines.append(handler.lineno)
-    return lines
-
-
-def test_vultron_error_catches_reraise_internal_faults_first() -> None:
-    """A catch of ``VultronError`` in behaviors/ re-raises our own faults.
-
-    BTND-09-004: only a ``VultronError`` outside ``INTERNAL_FAULTS`` says a
-    node's condition is unmet, so ``except INTERNAL_FAULTS: raise`` comes
-    before the ``except VultronError``, in ``update()`` and in every helper
-    it calls.  The bridge files in ``_REFUSAL_CLASSIFIERS`` classify the
-    error themselves.
-    """
-    found = {
-        f"{rel}:{line}"
-        for py_file, tree in _corpus.files_mentioning(
-            "VultronError", "INTERNAL_FAULTS", under=_BEHAVIORS_ROOT
-        )
-        if (rel := py_file.relative_to(_corpus.REPO_ROOT).as_posix())
-        not in _REFUSAL_CLASSIFIERS
-        for line in _unguarded_vultron_error_catches(tree)
-    }
-    assert not found, (
-        "A catch of VultronError can swallow our own fault (BTND-09-004):"
-        " add `except INTERNAL_FAULTS: raise` before it, with a bare `raise`"
-        f" as its whole body: {sorted(found)}"
     )
 
 
@@ -449,6 +388,251 @@ def test_no_builtin_catches_in_behaviors() -> None:
             + "\n".join(f"  {w}" for w in stale)
             if stale
             else ""
+        )
+    )
+
+
+#: The whole domain family: a catch of either takes every refusal, or
+#: every error, whatever the try holds (BTND-09-004).
+_DOMAIN_FAMILY = frozenset({"VultronError", "VultronRefusalError"})
+
+_FAIL = "a refusal fails the node"
+
+#: The catches of the whole family that remain, file by file: the count and
+#: why a catch of every refusal is what the site means.  An exact match, like
+#: ``_DECLARED_EXCLUSIONS``.  Each catch here takes only refusals (any other
+#: error leaves the tree as internal), so the reason says why the site
+#: answers *every* refusal its try can raise the same way.
+_DECLARED_DOMAIN_CATCHES: dict[str, tuple[int, str]] = {
+    "vultron/core/behaviors/call_out/bundles/participant_suggestion.py": (
+        1,
+        "catches all of VultronError: any domain error is the call-out's"
+        " error answer, which is internal (ADR-0183, BT-24-004)",
+    ),
+    "vultron/core/behaviors/case/create_case_trigger_tree.py": (
+        1,
+        f"the Create build refuses the request: {_FAIL}",
+    ),
+    "vultron/core/behaviors/case/nodes/announce.py": (
+        1,
+        f"the announced case does not seed: {_FAIL}",
+    ),
+    "vultron/core/behaviors/case/nodes/delegation.py": (
+        1,
+        f"the answer's build refuses the offer: {_FAIL}",
+    ),
+    "vultron/core/behaviors/case/nodes/embargo.py": (
+        1,
+        f"the embargo lifecycle refuses the creation embargo: {_FAIL}",
+    ),
+    "vultron/core/behaviors/case/nodes/invite_ledger_backfill.py": (
+        1,
+        "an Announce the build refuses is an optional send: skipped, and"
+        " the backfill still runs",
+    ),
+    "vultron/core/behaviors/case/nodes/ownership_transfer_apply.py": (
+        1,
+        "an entry the transfer cannot build or commit refuses the transfer"
+        " (CLP-07-013)",
+    ),
+    "vultron/core/behaviors/case/nodes/proposal.py": (
+        2,
+        f"the report or proposal is refused: {_FAIL} (CP-01-004)",
+    ),
+    "vultron/core/behaviors/case/nodes/proposal_emits.py": (
+        2,
+        f"the Accept or Create build refuses the proposal: {_FAIL}",
+    ),
+    "vultron/core/behaviors/case/nodes/reporter_introduction.py": (
+        1,
+        f"the introduction cannot be decided from the case: {_FAIL}",
+    ),
+    "vultron/core/behaviors/case/nodes/standing_refusal_notice.py": (
+        1,
+        f"the sender's standing cannot be read: {_FAIL}",
+    ),
+    "vultron/core/behaviors/case/nodes/update.py": (
+        1,
+        f"the broadcast's build refuses the case: {_FAIL} (BT-14-001)",
+    ),
+    "vultron/core/behaviors/embargo/nodes/activation_commit.py": (
+        2,
+        f"the embargo lifecycle refuses the activation: {_FAIL}",
+    ),
+    "vultron/core/behaviors/embargo/nodes/activation_effect.py": (
+        1,
+        "a carried embargo the replica refuses fails the effect (SYNC-12)",
+    ),
+    "vultron/core/behaviors/embargo/nodes/answer_record.py": (
+        1,
+        f"the embargo lifecycle refuses the decision: {_FAIL}",
+    ),
+    "vultron/core/behaviors/embargo/nodes/em_state.py": (
+        1,
+        "a register that breaks its invariants has no EM state: refused",
+    ),
+    "vultron/core/behaviors/embargo/nodes/emit.py": (
+        1,
+        f"the embargo build refuses the request: {_FAIL}",
+    ),
+    "vultron/core/behaviors/embargo/nodes/ending_notice_replica.py": (
+        3,
+        "the replica refuses the announced revision; the Add is held",
+    ),
+    "vultron/core/behaviors/embargo/nodes/lifecycle.py": (
+        2,
+        "the embargo lifecycle refuses the transition; the trigger reads"
+        " the error from the result channel",
+    ),
+    "vultron/core/behaviors/embargo/nodes/owner_decision.py": (
+        1,
+        "the owner has declined the embargo: the guard fails",
+    ),
+    "vultron/core/behaviors/embargo/nodes/proposal_repeat.py": (
+        1,
+        "unreadable proposed terms are not a repeat of the held terms",
+    ),
+    "vultron/core/behaviors/embargo/nodes/reject_proposed.py": (
+        2,
+        f"the embargo lifecycle refuses the rejection: {_FAIL}",
+    ),
+    "vultron/core/behaviors/embargo/nodes/relay_effect.py": (
+        1,
+        "a carried embargo the replica refuses fails the effect (SYNC-12)",
+    ),
+    "vultron/core/behaviors/embargo/nodes/teardown_guards.py": (
+        1,
+        "the termination's timing cannot be read: a violation to report",
+    ),
+    "vultron/core/behaviors/embargo/nodes/termination_commit.py": (
+        1,
+        f"the termination is refused: {_FAIL}",
+    ),
+    "vultron/core/behaviors/helpers/emit.py": (
+        1,
+        "the factory refuses the build: nothing is queued, the node fails",
+    ),
+    "vultron/core/behaviors/helpers/object_nodes.py": (
+        2,
+        f"the object is refused: {_FAIL}",
+    ),
+    "vultron/core/behaviors/inbox/nodes/dereference.py": (
+        1,
+        "a fetched object that is unfit goes on unresolved (AKM-05-015)",
+    ),
+    "vultron/core/behaviors/inbox/nodes/pipeline.py": (
+        3,
+        "the delivery's own data does not parse, rehydrate or extract:"
+        " rejected (IO-02)",
+    ),
+    "vultron/core/behaviors/note/nodes/creation.py": (
+        1,
+        f"the note build refuses the request: {_FAIL}",
+    ),
+    "vultron/core/behaviors/report/nodes/case_creation.py": (
+        2,
+        f"the report or case is refused: {_FAIL}",
+    ),
+    "vultron/core/behaviors/report/nodes/develop_fix.py": (
+        1,
+        f"the status activity's build is refused: {_FAIL}",
+    ),
+    "vultron/core/behaviors/report/nodes/emit.py": (
+        1,
+        f"the report activity's build is refused: {_FAIL}",
+    ),
+    "vultron/core/behaviors/sender/nodes/actions.py": (
+        1,
+        f"the activities' build is refused: {_FAIL}",
+    ),
+    "vultron/core/behaviors/sender_entitlement/case_manager.py": (
+        1,
+        "the entry names no sender to judge: the sender is refused",
+    ),
+    "vultron/core/behaviors/sender_entitlement/membership.py": (
+        1,
+        "the replay names no case to judge: the sender is refused",
+    ),
+    "vultron/core/behaviors/status/nodes/lifecycle.py": (
+        1,
+        f"the close build is refused: {_FAIL}",
+    ),
+    "vultron/core/behaviors/sync/nodes/embargo_backfill.py": (
+        1,
+        "the embargo gate is undecidable: the backfill fails",
+    ),
+    "vultron/core/behaviors/sync/nodes/fanout.py": (
+        1,
+        "the embargo gate is undecidable: the fan-out fails (BT-14-001)",
+    ),
+    "vultron/core/behaviors/sync/nodes/genesis_announce.py": (
+        2,
+        "the embargo gate is undecidable, or the optional pre-seed's build"
+        " is refused and skipped (SYNC-15)",
+    ),
+    "vultron/core/behaviors/sync/nodes/ledger_position.py": (
+        1,
+        "the embargo gate is undecidable: the peer has no standing",
+    ),
+    "vultron/core/behaviors/sync/nodes/replay/send.py": (
+        1,
+        "the embargo gate is undecidable: the replay fails",
+    ),
+    "vultron/core/behaviors/sync/nodes/reseed.py": (
+        1,
+        "the embargo gate is undecidable: the re-seed fails",
+    ),
+}
+
+
+def _domain_family_catches(tree: ast.AST) -> list[int]:
+    """Lines of handlers that catch the whole domain family and hide it.
+
+    A handler that raises internally (:func:`_raises_internally`) hides
+    nothing; every other catch of ``VultronError`` or ``VultronRefusalError``,
+    directly or through a module-level tuple, counts.
+    """
+    constants = _tuple_constants(tree)
+    return [
+        node.lineno
+        for node in ast.walk(tree)
+        if isinstance(node, ast.ExceptHandler)
+        and _handler_names(node, constants) & _DOMAIN_FAMILY
+        and not _raises_internally(node)
+    ]
+
+
+def test_domain_family_catches_are_declared() -> None:
+    """A catch of every refusal, or every domain error, states its reason.
+
+    BTND-09-004: a node catches only the specific error types it expects.
+    A catch of the whole ``VultronRefusalError`` family answers every refusal
+    its try can raise the same way, and a catch of ``VultronError`` also
+    takes our own faults, so each file's count must equal its
+    ``_DECLARED_DOMAIN_CATCHES`` count, and no file outside it has one.  The
+    bridge files in ``_CLASSIFIERS`` classify what they catch.
+    """
+    actual = {
+        rel: len(lines)
+        for py_file, tree in _corpus.files_mentioning(
+            "VultronError", "VultronRefusalError", under=_BEHAVIORS_ROOT
+        )
+        if (rel := py_file.relative_to(_corpus.REPO_ROOT).as_posix())
+        not in _CLASSIFIERS
+        if (lines := _domain_family_catches(tree))
+    }
+    expected = {
+        path: count for path, (count, _) in _DECLARED_DOMAIN_CATCHES.items()
+    }
+    assert actual == expected, (
+        "Catches of the whole VultronError or VultronRefusalError family in"
+        " vultron/core/behaviors/ (BTND-09-004): catch the specific error"
+        " types the node expects, or declare the file's count and reason in"
+        " _DECLARED_DOMAIN_CATCHES.\n"
+        + "\n".join(
+            f"  {p}: found {actual.get(p, 0)}, declared {expected.get(p, 0)}"
+            for p in sorted(set(actual) | set(expected))
+            if actual.get(p, 0) != expected.get(p, 0)
         )
     )
 
@@ -599,45 +783,32 @@ def test_detector_ignores_narrow_except() -> None:
     assert _count_broad_excepts(tree) == 0
 
 
-def test_guard_flags_vultron_error_without_internal_faults() -> None:
+def test_domain_guard_flags_a_refusal_family_catch() -> None:
     tree = _corpus.parse_inline(
         "class N:\n"
         "    def update(self):\n"
         "        try:\n"
         "            do()\n"
-        "        except VultronError:\n"
+        "        except (KeyError, errors.VultronRefusalError):\n"
         "            return FAILURE\n"
     )
-    assert _unguarded_vultron_error_catches(tree) == [5]
+    assert _domain_family_catches(tree) == [5]
 
 
-def test_guard_passes_vultron_error_after_internal_faults() -> None:
+def test_domain_guard_follows_a_module_level_tuple_constant() -> None:
+    """``except _ERRORS:`` naming a tuple that holds the family counts."""
     tree = _corpus.parse_inline(
-        "class N:\n"
-        "    def update(self):\n"
-        "        try:\n"
-        "            do()\n"
-        "        except INTERNAL_FAULTS:\n"
-        "            raise\n"
-        "        except (KeyError, errors.VultronError):\n"
-        "            return FAILURE\n"
-    )
-    assert _unguarded_vultron_error_catches(tree) == []
-
-
-def test_guard_flags_a_catch_in_a_helper() -> None:
-    """A helper ``update()`` calls swallows a fault as well as ``update()``."""
-    tree = _corpus.parse_inline(
+        "_ERRORS = (VultronRefusalError, ValidationError)\n"
         "def helper():\n"
         "    try:\n"
         "        do()\n"
-        "    except VultronError:\n"
+        "    except _ERRORS:\n"
         "        return False\n"
     )
-    assert _unguarded_vultron_error_catches(tree) == [4]
+    assert _domain_family_catches(tree) == [5]
 
 
-def test_guard_passes_a_handler_that_raises_internal() -> None:
+def test_domain_guard_passes_a_handler_that_raises_internal() -> None:
     """A handler that turns the error into an internal one hides nothing."""
     tree = _corpus.parse_inline(
         "def helper():\n"
@@ -646,41 +817,29 @@ def test_guard_passes_a_handler_that_raises_internal() -> None:
         "    except VultronError as exc:\n"
         "        raise VultronBTInternalError(str(exc)) from exc\n"
     )
-    assert _unguarded_vultron_error_catches(tree) == []
+    assert _domain_family_catches(tree) == []
 
 
-def test_guard_follows_a_module_level_tuple_constant() -> None:
-    """``except _ERRORS:`` naming a tuple that holds VultronError counts."""
-    tree = _corpus.parse_inline(
-        "_ERRORS = (VultronError, ValidationError)\n"
-        "def helper():\n"
-        "    try:\n"
-        "        do()\n"
-        "    except _ERRORS:\n"
-        "        return False\n"
-    )
-    assert _unguarded_vultron_error_catches(tree) == [5]
-
-
-def test_guard_flags_an_internal_faults_catch_that_does_not_reraise() -> None:
-    """``except INTERNAL_FAULTS: return FAILURE`` swallows the fault itself."""
+def test_domain_guard_passes_a_specific_refusal_type() -> None:
     tree = _corpus.parse_inline(
         "def helper():\n"
         "    try:\n"
         "        do()\n"
-        "    except INTERNAL_FAULTS:\n"
-        "        return FAILURE\n"
-        "    except VultronError:\n"
-        "        return FAILURE\n"
+        "    except VultronValidationError:\n"
+        "        return None\n"
     )
-    assert _unguarded_vultron_error_catches(tree) == [4, 6]
+    assert _domain_family_catches(tree) == []
 
 
-def test_refusal_classifiers_have_reasons() -> None:
-    """Every bridge exemption from the re-raise guard states its reason."""
-    for path, reason in _REFUSAL_CLASSIFIERS.items():
+def test_classifiers_and_domain_catches_have_reasons() -> None:
+    """Every exemption and declared catch states its reason."""
+    for path, reason in _CLASSIFIERS.items():
         assert (_corpus.REPO_ROOT / path).is_file(), f"{path}: no such file"
         assert reason.strip(), f"{path}: exemption needs a reason"
+    for path, (count, reason) in _DECLARED_DOMAIN_CATCHES.items():
+        assert (_corpus.REPO_ROOT / path).is_file(), f"{path}: no such file"
+        assert count >= 1, f"{path}: declared count must be >= 1"
+        assert reason.strip(), f"{path}: a declared catch needs a reason"
 
 
 def test_declared_exclusions_have_reasons() -> None:

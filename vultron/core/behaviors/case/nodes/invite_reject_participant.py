@@ -42,7 +42,6 @@ from vultron.core.behaviors.helpers import (
     PortInformation,
 )
 from vultron.core.behaviors.state_write_capable import StateWriteCapable
-from vultron.core.behaviors.sync.commit_tree import LedgerCommitRefusedError
 from vultron.core.models.case_participant import CaseParticipant
 from vultron.core.participants.stub_reply import (
     apply_stub_reject,
@@ -52,7 +51,10 @@ from vultron.core.ports.case_outbox import CaseOutboxPersistence
 from vultron.core.states.cs import CS_vf
 from vultron.core.states.rm import RM
 from vultron.enums.roles import CVDRole
-from vultron.errors import VultronValidationError
+from vultron.errors import (
+    VultronLedgerCommitRefusedError,
+    VultronValidationError,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -85,7 +87,7 @@ def _commit_latest_status(
             in_reply_to=in_reply_to,
             at=at,
         )
-    except LedgerCommitRefusedError as exc:
+    except VultronLedgerCommitRefusedError as exc:
         node.feedback_message = f"{node.name}: {exc}"
         node.logger.exception("%s", node.feedback_message)
         return Status.FAILURE

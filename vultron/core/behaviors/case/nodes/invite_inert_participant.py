@@ -61,7 +61,6 @@ from vultron.core.behaviors.helpers import (
 )
 from vultron.core.behaviors.received_request import ReceivedRequestInputMixin
 from vultron.core.behaviors.state_write_capable import StateWriteCapable
-from vultron.core.behaviors.sync.commit_tree import LedgerCommitRefusedError
 from vultron.core.models._helpers import authored_times
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_participant import CaseParticipant
@@ -75,7 +74,10 @@ from vultron.core.states.cs import CS_vf
 from vultron.core.states.participant_embargo_consent import PEC_Trigger
 from vultron.core.states.rm import RM
 from vultron.enums.roles import CVDRole, validate_roles
-from vultron.errors import VultronValidationError
+from vultron.errors import (
+    VultronLedgerCommitRefusedError,
+    VultronValidationError,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -294,7 +296,7 @@ class _SeatInertInviteeBase(
                 in_reply_to=self._followed_act_id(),
                 at=self._require_act_instant(),
             )
-        except LedgerCommitRefusedError as exc:
+        except VultronLedgerCommitRefusedError as exc:
             self.feedback_message = f"{self.name}: {exc}"
             self.logger.exception("%s", self.feedback_message)
             return Status.FAILURE

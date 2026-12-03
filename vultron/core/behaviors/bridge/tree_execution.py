@@ -28,10 +28,7 @@ from py_trees.display import unicode_tree
 
 from vultron.core.behaviors.bridge.result import BTExecutionResult
 from vultron.core.models.refusal_wording import without_refusal_group
-from vultron.errors import (
-    INTERNAL_FAULTS,
-    VultronError,
-)
+from vultron.errors import VultronRefusalError
 
 
 class _BridgeExecution:
@@ -54,7 +51,7 @@ class _BridgeExecution:
         The bridge catches exceptions at three boundaries — the ticks inside
         ``execute_tree``, and ``setup_tree`` and ``execute_tree`` as called from
         ``execute_with_setup`` — each split by whether the exception is a
-        ``VultronError``, so six handlers in total.  Every one of them owes the
+        ``VultronRefusalError``, so six handlers in total.  Every one of them owes the
         caller the same three consistent facts: a message naming the exception
         type, a log record at the level that classification implies, and a
         matching ``internal_error`` flag.  Keeping them in one place is what
@@ -71,9 +68,10 @@ class _BridgeExecution:
         rather than each handler deciding independently:
 
         - ``False`` — a protocol outcome the tree is entitled to report (a
-          deliberate ``VultronError``).  Logged at WARNING, no traceback, and
+          ``VultronRefusalError``: the sender's fault).  Logged at WARNING, no traceback, and
           the message is bare ``"<prefix>: <Type>: <msg>"``.
-        - ``True`` — a programming error that escaped a node.  Logged with
+        - ``True`` — our own fault: any other exception that escaped a node,
+          a ``VultronError`` that is not a refusal included.  Logged with
           ``logger.exception`` (ERROR + traceback, which requires that this
           method be called from inside the ``except`` block), and the message
           says so: ``"<prefix> with internal error: <Type>: <msg>"``.
@@ -85,18 +83,20 @@ class _BridgeExecution:
             prefix: Which boundary was crossed — ``"BT setup failed"`` or
                 ``"BT execution failed"``.  The two must stay distinguishable
                 so an execution error is never reported as a setup error.
-            internal_error: Classification, as described above.  A
-                ``VultronWiringError`` is always internal: a missing DataLayer
-                or port is our composition fault, not the protocol's, whatever
-                base class it shares (#2255).  A ``VultronBTInternalError`` is
-                internal too: a node raises it to carry a nested bridge's
-                ``internal_error`` across the hop (#4113).
+            internal_error: Classification, as described above.  Only a
+                ``VultronRefusalError`` is ever classified a refusal; any other
+                exception is internal whatever this flag says, a
+                ``VultronWiringError`` (#2255) or the ``VultronBTInternalError``
+                a node raises to carry a nested bridge's ``internal_error``
+                across the hop (#4113) included (BTND-09-004, ADR-0223).
 
         Returns:
             A FAILURE ``BTExecutionResult`` carrying the composed message as
             both ``feedback_message`` and the sole entry in ``errors``.
         """
-        internal_error = internal_error or isinstance(e, INTERNAL_FAULTS)
+        internal_error = internal_error or not isinstance(
+            e, VultronRefusalError
+        )
         if internal_error:
             error_msg = (
                 f"{prefix} with internal error: {type(e).__name__}: {e}"
@@ -130,10 +130,10 @@ class _BridgeExecution:
             BTExecutionResult with final status, feedback, any errors, and the
             ``internal_error`` classification.  A FAILURE is flagged
             ``internal_error=True`` when it did not come from a protocol
-            decision: an exception that is not a ``VultronError``, a root left
-            in ``INVALID`` mid-execution, or ``max_iterations`` exhausted.
-            A node returning FAILURE, or raising a ``VultronError``
-            deliberately, leaves the flag ``False``.  See
+            decision: an exception that is not a ``VultronRefusalError``, a
+            root left in ``INVALID`` mid-execution, or ``max_iterations``
+            exhausted.  A node returning FAILURE, or raising a
+            ``VultronRefusalError``, leaves the flag ``False``.  See
             ``BTExecutionResult`` for the two cases the flag cannot see.
 
         Implements:
@@ -230,13 +230,12 @@ class _BridgeExecution:
                 internal_error=True,
             )
 
-        except VultronError as e:
-            # A node raised a domain error deliberately (28 such sites, e.g.
-            # sync/nodes/canonical_entry.py).  Treated as attributable to the
-            # protocol rather than to us.  Not a blanket retry licence: a
-            # malformed peer message will not parse on a retry either, and
-            # VultronActivityConstructionError wraps what is really a factory
-            # misuse.  Consult the exception, not just the flag.
+        except VultronRefusalError as e:
+            # A node refused the sender's message (e.g.
+            # sync/nodes/canonical_entry.py).  The one exception attributable
+            # to the protocol rather than to us (BTND-09-004, ADR-0223).  Not
+            # a blanket retry licence: a malformed peer message will not parse
+            # on a retry either.
             #
             # ``errors`` is provably empty on both exception paths — the two
             # branches that append to it (INVALID, max_iterations) return
@@ -245,9 +244,10 @@ class _BridgeExecution:
             return self._exception_result(e, prefix="BT execution failed")
 
         except Exception as e:  # noqa: BLE001  # BTBridge tick boundary
-            # Anything else is a programming error — a wrong-typed port, a
-            # missing attribute, a bad key.  Still caught, because a half-ticked
-            # tree must not escape into a FastAPI background task, but flagged
+            # Anything else is our own fault — a wrong-typed port, a missing
+            # attribute, a bad key, or a VultronError that is not a refusal.
+            # Still caught, because a half-ticked tree must not escape into a
+            # FastAPI background task, but flagged
             # so callers do not mistake it for a protocol outcome and retry it
             # forever (CONCERN-3019).
             return self._exception_result(

@@ -46,7 +46,7 @@ A port's ``data_type`` is checked on both sides.  A value of the wrong type
 on an input port raises ``TypeError`` from :meth:`Capability.get_input`, and
 an answer carrying a wrong-typed output raises
 :class:`~vultron.core.behaviors.call_out.errors.CallOutContractError` at the
-seam.  Neither is a ``VultronError``, so ``BTBridge`` fails the whole tree
+seam.  Neither is a ``VultronRefusalError``, so ``BTBridge`` fails the whole tree
 run as an internal error instead of one node (BTND-03-021).  For that check
 to mean anything, a declared ``data_type`` is a concrete class: ``object``
 would let every value through, so a declaration naming it is refused.

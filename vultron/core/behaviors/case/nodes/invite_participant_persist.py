@@ -38,14 +38,16 @@ from vultron.core.behaviors.helpers import (
 )
 from vultron.core.behaviors.received_request import ReceivedRequestInputMixin
 from vultron.core.behaviors.state_write_capable import StateWriteCapable
-from vultron.core.behaviors.sync.commit_tree import LedgerCommitRefusedError
 from vultron.core.models.case_participant import CaseParticipant
 from vultron.core.participants.stub_reply import (
     reply_published,
     settle_stub_accept,
 )
 from vultron.core.ports.case_outbox import CaseOutboxPersistence
-from vultron.errors import VultronValidationError
+from vultron.errors import (
+    VultronLedgerCommitRefusedError,
+    VultronValidationError,
+)
 
 
 class ActivateInviteeParticipantNode(
@@ -213,7 +215,7 @@ class CommitInviteeAcceptEntriesNode(
                 in_reply_to=self._followed_act_id(),
                 at=self._require_act_instant(),
             )
-        except LedgerCommitRefusedError as exc:
+        except VultronLedgerCommitRefusedError as exc:
             self.feedback_message = f"{self.name}: {exc}"
             self.logger.exception("%s", self.feedback_message)
             return Status.FAILURE

@@ -57,8 +57,7 @@ from vultron.core.models.embargo_event import EmbargoEvent
 from vultron.core.models.events.base import MessageSemantics
 from vultron.core.services.carried_embargo import carried_entry_embargo
 from vultron.errors import (
-    INTERNAL_FAULTS,
-    VultronError,
+    VultronRefusalError,
     VultronValidationError,
 )
 
@@ -133,9 +132,7 @@ class ApplyEmbargoActivationFromLedgerNode(ApplyEmbargoChangeFromLedgerNode):
                     entry.context,
                     entry.payload_snapshot.get("object"),
                 )
-            except INTERNAL_FAULTS:
-                raise  # our own fault, never a refusal (BTND-09-004)
-            except VultronError as exc:
+            except VultronRefusalError as exc:
                 self.feedback_message = f"{self.name}: {exc}"
                 self.logger.warning("%s", self.feedback_message)
                 return Status.FAILURE

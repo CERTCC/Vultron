@@ -20,6 +20,7 @@ from py_trees.common import Status
 
 from test.support.act_runner import run_tree
 from test.support.case_owner import CASE_OWNER_ID
+from test.support.error_sides import NON_REFUSAL_VULTRON_ERRORS
 from test.support.objects import make
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.core.behaviors.bridge import BTBridge
@@ -28,7 +29,6 @@ from vultron.core.behaviors.note.nodes.creation import (
     CreateNoteNode,
 )
 from vultron.errors import (
-    INTERNAL_FAULTS,
     VultronError,
     VultronValidationError,
 )
@@ -165,15 +165,15 @@ class TestCreateNoteNode:
 
     @pytest.mark.spec("BTND-09-004")
     @pytest.mark.parametrize(
-        "fault", INTERNAL_FAULTS, ids=lambda t: t.__name__
+        "fault", NON_REFUSAL_VULTRON_ERRORS, ids=lambda t: t.__name__
     )
     def test_our_own_fault_building_the_note_is_internal(
         self, bridge, fault: type[VultronError]
     ):
-        """An ``INTERNAL_FAULTS`` error is a ``VultronError`` that still escapes.
+        """A ``VultronError`` that is not a refusal still escapes.
 
-        Without the re-raise, the ``VultronError`` arm would catch it and the
-        sender would read our wiring fault as a refusal.
+        The node catches only refusals, so the sender never reads our wiring
+        fault as one (BTND-09-004).
         """
         result_out: dict[str, object] = {}
         result = run_tree(

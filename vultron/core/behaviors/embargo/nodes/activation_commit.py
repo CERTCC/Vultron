@@ -80,9 +80,9 @@ from vultron.core.services.embargo_lifecycle import (
     ParticipantConsentChange,
 )
 from vultron.errors import (
-    INTERNAL_FAULTS,
     BtNodePreconditionError,
     VultronError,
+    VultronRefusalError,
     VultronWiringError,
 )
 
@@ -229,9 +229,7 @@ class CommitAndApplyEmbargoActivationNode(
             commit_and_apply_embargo_entries(
                 dl, self._act_case_id(), self._planned(decision)
             )
-        except INTERNAL_FAULTS:
-            raise  # a composition fault or a bug, never a refusal (ARCH-15-001)
-        except VultronError as exc:
+        except VultronRefusalError as exc:
             return self._refuse(exc)
 
         participant_ids = {
@@ -300,9 +298,7 @@ class ActivationAppliesNode(DataLayerConditionWithPorts):
                 before, self._embargo_id
             )
             trial_apply(before, [decision.step, *decision.consent_rows])
-        except INTERNAL_FAULTS:
-            raise  # never a refusal, so never answered (ADR-0095)
-        except VultronError as exc:
+        except VultronRefusalError as exc:
             return fail_with_error(self, exc)
         return Status.SUCCESS
 

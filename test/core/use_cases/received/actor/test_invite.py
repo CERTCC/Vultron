@@ -43,7 +43,6 @@ from vultron.adapters.driven.trigger_activity_adapter import (
     TriggerActivityAdapter,
 )
 from vultron.adapters.driven.wire_render.as2 import As2WireRenderAdapter
-from vultron.core.behaviors.sync.commit_tree import LedgerCommitRefusedError
 from vultron.core.models._helpers import _as_id
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.use_case_result import HandlerDisposition
@@ -55,6 +54,7 @@ from vultron.core.use_cases.received.actor.invite import (
 )
 from vultron.errors import (
     VultronBTInternalError,
+    VultronLedgerCommitRefusedError,
     VultronValidationError,
 )
 from vultron.wire.as2.factories import (
@@ -2637,7 +2637,7 @@ class TestInviteDispositions:
 
         with patch(
             _REJECT_STATUS_COMMIT,
-            side_effect=LedgerCommitRefusedError("ledger refused"),
+            side_effect=VultronLedgerCommitRefusedError("ledger refused"),
         ):
             result = run_in_act(use_case)
 

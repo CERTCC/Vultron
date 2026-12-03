@@ -55,7 +55,6 @@ from vultron.core.behaviors.helpers import (
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.participants.recipients import invitation_recipients
 from vultron.errors import (
-    INTERNAL_FAULTS,
     BtNodePreconditionError,
     VultronError,
 )
@@ -185,8 +184,6 @@ class RelayCreationTimeRevisionNode(RelayEmbargoInviteToEachNode):
         try:
             self._embargo_id = self._open_revision(case, candidate)
             self._resolve_parties(case, candidate)
-        except INTERNAL_FAULTS:
-            raise  # our own fault, never a refusal (BTND-09-004)
         except VultronError as exc:
             # The proposal was already accepted and the case initialized, so
             # this is a fault in the manager's own records, never the

@@ -70,7 +70,7 @@ from vultron.core.services.embargo_lifecycle import (
     TransitionMode,
 )
 from vultron.core.states.embargo_register import FINAL_REGISTER_STATUSES
-from vultron.errors import INTERNAL_FAULTS, VultronError
+from vultron.errors import VultronError, VultronRefusalError
 
 
 def names_unadopted_revision(case: VulnerabilityCase, embargo_id: str) -> bool:
@@ -259,9 +259,7 @@ class _ObservedRevisionActivationNode(
                 actor_id=self.actor_id,
                 transition_mode=TransitionMode.OBSERVED,
             )
-        except INTERNAL_FAULTS:
-            raise  # never a refusal, so never answered (ADR-0095)
-        except VultronError as exc:
+        except VultronRefusalError as exc:
             return self._refuse(exc)
         self.applied = True
         self.feedback_message = (
@@ -323,9 +321,7 @@ class ApplyAnnouncedEmbargoRevisionNode(_ObservedRevisionActivationNode):
                 after=self.embargo_id,
                 at=self._require_act_instant(),
             )
-        except INTERNAL_FAULTS:
-            raise  # never a refusal, so never answered (ADR-0095)
-        except VultronError as exc:
+        except VultronRefusalError as exc:
             return self._refuse(exc)
         if notice is None:
             self.feedback_message = (
@@ -393,9 +389,7 @@ class AdoptRemovedEmbargoRevisionNode(_ObservedRevisionActivationNode):
             return self._no_change(self._nothing_to_adopt(case))
         try:
             self._hold_announced_embargo(datalayer, case)
-        except INTERNAL_FAULTS:
-            raise  # never a refusal, so never answered (ADR-0095)
-        except VultronError as exc:
+        except VultronRefusalError as exc:
             return self._refuse(exc)
         return self._activate(
             datalayer,

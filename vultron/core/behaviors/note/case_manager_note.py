@@ -54,10 +54,9 @@ from vultron.core.behaviors.case_manager_commit import (
 )
 from vultron.core.behaviors.note.attach import attach_note
 from vultron.core.behaviors.state_write_capable import StateWriteCapable
-from vultron.core.behaviors.sync.commit_tree import LedgerCommitRefusedError
 from vultron.core.models.activity_ids import derived_object_id
 from vultron.core.models.events.base import MessageSemantics, VultronEvent
-from vultron.errors import VultronWiringError
+from vultron.errors import VultronLedgerCommitRefusedError, VultronWiringError
 
 
 @dataclass(frozen=True)
@@ -167,7 +166,7 @@ class _CommitCaseManagerNoteBase(
             return self._skip("no TriggerActivityPort")
         try:
             return super().update()
-        except LedgerCommitRefusedError as exc:
+        except VultronLedgerCommitRefusedError as exc:
             if self._entry_committed:
                 # A later commit failed, not the note's own, so this is no
                 # refusal to log as "not recorded": the act rolls back and

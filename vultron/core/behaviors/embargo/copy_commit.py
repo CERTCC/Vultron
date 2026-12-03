@@ -100,7 +100,7 @@ class PlannedEmbargoEntry:
     *change* is what applying the entry writes; ``None`` for an act whose own
     activity changes no embargo object, such as an ``Accept`` of an embargo
     Invite, whose consent row follows as its own entry.  *commit* commits the entry,
-    raising when it does not commit (``LedgerCommitRefusedError`` from
+    raising when it does not commit (``VultronLedgerCommitRefusedError`` from
     :func:`~vultron.core.behaviors.sync.commit_tree.commit_emitted_activity`,
     or a ``VultronError`` when it cannot be built); ``None`` when the entry is
     already committed, as a received act's own entry is.

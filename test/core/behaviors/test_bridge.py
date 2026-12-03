@@ -38,7 +38,7 @@ from vultron.core.behaviors.node_logger import PORT_WIRING_LOGGER_NAME
 from vultron.core.behaviors.store_scope import same_authority
 from vultron.errors import (
     VultronBTInternalError,
-    VultronError,
+    VultronRefusalError,
     VultronUnhostedActorError,
 )
 from vultron.wire.as2.vocab.base.objects.object_types import as_Note
@@ -1286,7 +1286,7 @@ class _DomainErrorNode(py_trees.behaviour.Behaviour):
     """Node that raises a domain error the way ~28 production nodes do."""
 
     def update(self) -> Status:
-        raise VultronError("canonical entry rejected")
+        raise VultronRefusalError("canonical entry rejected")
 
 
 class _InvalidStatusNode(py_trees.behaviour.Behaviour):
@@ -1467,7 +1467,7 @@ class TestClassificationRobustness:
         result = bridge.execute_tree(bt)
 
         assert result.internal_error is False
-        assert "VultronError" in result.feedback_message
+        assert "VultronRefusalError" in result.feedback_message
 
     def test_setup_tree_crash_is_classified_not_raised(
         self, bridge, test_actor_id
@@ -1499,7 +1499,7 @@ class TestClassificationRobustness:
         """A ``VultronError`` from setup keeps the protocol classification."""
 
         def _reject(*args: Any, **kwargs: Any) -> Any:
-            raise VultronError("actor store is not readable")
+            raise VultronRefusalError("actor store is not readable")
 
         bridge.setup_tree = _reject  # type: ignore[method-assign]
         result = bridge.execute_with_setup(
@@ -1508,7 +1508,7 @@ class TestClassificationRobustness:
 
         assert result.status == Status.FAILURE
         assert result.internal_error is False
-        assert "VultronError" in result.feedback_message
+        assert "VultronRefusalError" in result.feedback_message
 
 
 # ---------------------------------------------------------------------------
@@ -1568,7 +1568,7 @@ class TestPhaseLabelling:
         """A ``VultronError`` escaping the ticks is still a protocol outcome."""
 
         def _reject(*args: Any, **kwargs: Any) -> Any:
-            raise VultronError("peer message rejected")
+            raise VultronRefusalError("peer message rejected")
 
         bridge.execute_tree = _reject  # type: ignore[method-assign]
         result = bridge.execute_with_setup(
@@ -1577,7 +1577,10 @@ class TestPhaseLabelling:
 
         assert result.status == Status.FAILURE
         assert result.internal_error is False
-        assert "BT execution failed: VultronError" in result.feedback_message
+        assert (
+            "BT execution failed: VultronRefusalError"
+            in result.feedback_message
+        )
 
     def test_the_teardown_still_runs_when_execution_raises(
         self, bridge, test_actor_id
@@ -1612,7 +1615,7 @@ class TestExceptionResultConsistency:
         self, bridge, test_actor_id, caplog
     ) -> None:
         def _reject(*args: Any, **kwargs: Any) -> Any:
-            raise VultronError("actor store is not readable")
+            raise VultronRefusalError("actor store is not readable")
 
         bridge.setup_tree = _reject  # type: ignore[method-assign]
         with caplog.at_level(logging.DEBUG):
@@ -1647,11 +1650,16 @@ class TestExceptionResultConsistency:
     @pytest.mark.parametrize(
         "patched,raised,expected_prefix,expected_flag",
         [
-            ("setup_tree", VultronError("boom"), "BT setup failed", False),
+            (
+                "setup_tree",
+                VultronRefusalError("boom"),
+                "BT setup failed",
+                False,
+            ),
             ("setup_tree", TypeError("boom"), "BT setup failed", True),
             (
                 "execute_tree",
-                VultronError("boom"),
+                VultronRefusalError("boom"),
                 "BT execution failed",
                 False,
             ),

@@ -76,10 +76,10 @@ from vultron.core.services.embargo_lifecycle import (
     decide_termination,
 )
 from vultron.errors import (
-    INTERNAL_FAULTS,
     BtNodePreconditionError,
     VultronEntryRefusedError,
     VultronError,
+    VultronRefusalError,
 )
 
 
@@ -209,9 +209,7 @@ class CommitAndApplyEmbargoTerminationNode(
             step = decide_termination(
                 case, termination, self._require_act_instant()
             )
-        except INTERNAL_FAULTS:
-            raise  # never a refusal, so never answered (ADR-0095)
-        except VultronError as exc:
+        except VultronRefusalError as exc:
             return self._refuse(exc)
         self._step = step
         try:

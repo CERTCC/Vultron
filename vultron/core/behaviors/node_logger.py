@@ -111,8 +111,8 @@ def fail_with_fault(
 #: The errors a node's refusal arm reports as a refusal: the act asks for
 #: a transition the case's state does not allow, or the register refuses
 #: the entry (``VultronEntryRefusedError`` is a subclass).  Every other
-#: :class:`~vultron.errors.VultronError` a refusal arm catches (a record
-#: not found, a record of the wrong type) is a fault.
+#: :class:`~vultron.errors.VultronRefusalError` a refusal arm catches (a
+#: record not found, a record of the wrong type) is logged as a fault.
 REFUSAL_ERRORS: tuple[type[VultronError], ...] = (
     VultronInvalidStateTransitionError,
 )
@@ -123,7 +123,7 @@ def fail_with_error(
 ) -> Status:
     """Fail *node* for *exc*: a refusal's facts at DEBUG, a fault at WARNING.
 
-    For a node that catches :class:`~vultron.errors.VultronError` broadly
+    For a node that catches :class:`~vultron.errors.VultronRefusalError` broadly
     and turns it into ``FAILURE``: :data:`REFUSAL_ERRORS` go through
     :func:`fail_with_reason`, every other error through
     :func:`fail_with_fault`, so the node's status and ``feedback_message``

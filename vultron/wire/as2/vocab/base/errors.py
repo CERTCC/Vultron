@@ -14,7 +14,7 @@
 #  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 
-from vultron.errors import VultronError
+from vultron.errors import VultronError, VultronRefusalError
 
 
 class ActivityVocabularyError(VultronError):
@@ -42,7 +42,7 @@ class IsoEncodingError(SerializationError):
 # Raised when problems occur during deserialization from JSON.
 
 
-class DeserializationError(ActivityVocabularyError):
+class DeserializationError(VultronRefusalError, ActivityVocabularyError):
     """Raised when a JSON object cannot be deserialized."""
 
 
