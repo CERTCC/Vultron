@@ -1,0 +1,122 @@
+---
+status: proposed
+date: 2026-12-03
+created: 2026-12-03
+updated: 2026-12-03
+revision: 1
+deciders: Allen D. Householder
+consulted: >-
+  Claude Opus 5.5; the planning interview of Issue #6714; ADR-0174; ADR-0182;
+  ADR-0200; ADR-0216; specs/case-management.yaml CM-34;
+  specs/behavior-tree-integration.yaml BT-20
+informed: []
+stakeholder_type: [project-contributor]
+---
+
+# Mitigations, Detections and Published Fixes Are Case Facts Read From Tagged Case References
+
+## Context and Problem Statement
+
+Some authored action rules serve defense: publish a mitigation, publicize it, publish a detection for exploits or attacks ([ADR-0216](0216-action-rules-span-cs-rm-em-and-pec-and-authored-rules-are-compared-with-rules-generated-from-move-advice.md)).
+The case-state model has no mitigation or detection event, so no desideratum can name one and the comparison shows each of these rules as not measured.
+Move advice reads a published mitigation only as a publication: the first one causes public awareness (P), and a later one changes nothing.
+
+Information being public is not the same as a participant deliberately publishing useful information.
+A mitigation also matters before it is public: a workaround that the participants hold during an embargo protects the participants who deploy it.
+And a public fix is a narrower fact than public awareness: a public fix implies that the vul is public, but a public vul does not imply a public fix.
+
+A case can already hold a case reference whose link carries the CVE reference tags, among them `mitigation`, `signature` and `patch`.
+The CASE_MANAGER admits a reference offer as its own ledger entry (CM-34-005).
+But a reference does not say whether the resource it points at is public.
+
+How does a case record that a mitigation, a detection or a fix is available to the participants, or published, so that the desiderata can order those facts?
+
+## Decision Drivers
+
+- A measure reads only what the ledger records, as a value from a fixed set.
+- The case-state machines track a vendor's fix path and the public state; mitigation deployment is tracked outside the protocol (BT-20-006).
+- A mitigation often exists first as text in a case Note, with no external link.
+- The desiderata prefer a fix to a mitigation, and any defense before public awareness, a public exploit or observed attacks to none.
+- The case's state does not contradict its own records.
+
+## Considered Options
+
+- Case facts read from tagged case references that state whether their resource is public
+- New positions in the case-state model
+- A publication activity of its own
+- Facts inferred from when a reference is admitted
+
+## Decision Outcome
+
+Chosen option: "Case facts read from tagged case references that state whether their resource is public", because it reuses a record the case already ledgers, keeps the case-state machines as they are, and separates "available to the participants" from "published".
+
+The decision has five parts.
+
+1. **A case reference states whether its resource is public.**
+   The participant that offers a reference states it, and the CASE_MANAGER records it as offered.
+   A private copy that is later published is a second reference to the public copy.
+2. **A reference may point at a case Note.**
+   A mitigation or detection written as text in a case Note is made a fact by a reference tagged `mitigation` or `signature`, not public, whose link is the Note's id.
+   The reference is the one structured claim; the Note holds the content.
+3. **The event history derives five case-level facts.**
+   Mitigation available and detection available come from the first admitted reference tagged `mitigation` or `signature`.
+   Mitigation published, detection published and fix published come from the first admitted public reference tagged `mitigation`, `signature` or `patch`.
+   A published fact also makes its available fact true, at the same entry when none came before.
+4. **A public defense reference makes the case public.**
+   When the CASE_MANAGER admits a public reference tagged `mitigation`, `signature` or `patch` while the case is public unaware, it adopts public awareness in the same act, through the path that adopts a received public state.
+   The adopted state names the offerer as the one that made the information public, with the reference as evidence, in the basis that ADR-0226 (proposed, PR #6894) adds to a public-state claim.
+   Every consequence of that path, such as an embargo's end, follows as it does for any public state.
+5. **The desiderata order the new facts beside the original twelve.**
+   The original twelve stay as they are.
+   New desiderata give a fallback credit to a mitigation where a fix is missing, reward a published detection before attacks, and reward a fix before a mitigation or a detection, by the reading of [ADR-0227](0227-a-desideratum-a-before-b-holds-unless-b-comes-first.md).
+   The catalog that lists them is `docs/topics/measuring_cvd/process_model_desiderata.md`.
+
+### Consequences
+
+- Good, because the defensive action rules can name a desideratum, and move advice scores the acts that cause the new facts.
+- Good, because a mitigation held during an embargo counts, while its publication stays a separate fact.
+- Good, because fix published becomes a fact apart from public awareness.
+- Neutral, because a case whose participants offer no tagged references measures the same as today, with no defensive fact.
+- Bad, because a case reference gains a field, which changes the stored model and the wire format.
+- Bad, because a participant can tag a reference wrongly, and the protocol cannot check it; the tag is a claim, recorded as its author made it.
+
+## Validation
+
+The requirements that carry each part name their tests.
+A demo recording offers a private mitigation during an embargo and a public patch at disclosure, and the event history shows each fact at its entry.
+
+## Pros and Cons of the Options
+
+### Case facts read from tagged case references that state whether their resource is public
+
+- Good, because the CASE_MANAGER already admits and ledgers references.
+- Good, because the CVE reference tags already name the kinds of resource.
+- Bad, because the public marker is a new field.
+
+### New positions in the case-state model
+
+A mitigation position in the public state, or a mitigation step on the vendor fix path.
+
+- Good, because the facts become states that the transition rules can constrain.
+- Bad, because the core states, their invariants, the legacy oracle, the stored state and every chance model change together.
+- Bad, because a mitigation is not one vendor's step, and mitigation deployment is tracked outside the protocol.
+
+### A publication activity of its own
+
+A message that publishes a mitigation, an exploit or an advisory, with its content or a pointer.
+
+- Good, because publication becomes an act that a participant takes, with its own semantics.
+- Bad, because it needs a new message type, a pattern and a use case before any measure can read it.
+- Neutral, because it can come later and produce the same facts; Issue #6714's follow-up Idea weighs it.
+
+### Facts inferred from when a reference is admitted
+
+A mitigation reference admitted at or after public awareness counts as published.
+
+- Good, because nothing on the wire changes.
+- Bad, because a private workaround recorded after public awareness reads as published.
+
+## More Information
+
+The Tasks that carry this decision are children of Epic #6721.
+Whether a published vul and a published fix should become separate case states, and whether a publication is an activity of its own, are follow-up Ideas.
