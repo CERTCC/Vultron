@@ -254,8 +254,10 @@ focus hints, notes and glossary sections `deepen-context` read.
       through `create-issue` (type `Task`, reason `opened-as separate-defect`,
       a `size:` from its AC count, `blocks` the current issue, the current
       issue's Epic as the suggested parent, a `Governing specs:` line), and
-      stop. Unattended, or on silence: stop, with the open question stated
-      on the current issue.
+      stop. Unattended, or on silence: when the behavior is outside what
+      agents may build, or a "no" would throw away most of the work, stop
+      with the open question stated on the current issue; otherwise build
+      your choice and queue it (`shared/deciding-and-queuing.md` § 6).
 
    Never stop at "can't do X until someone writes the test". Writing the test
    is the move that unblocks it. A learning file is not a substitute for any

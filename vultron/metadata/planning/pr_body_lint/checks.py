@@ -10,6 +10,7 @@ from vultron.metadata.markdown_tables import fenced_lines
 from vultron.metadata.planning.pr_body_lint.facts import BodyFacts
 from vultron.metadata.planning.pr_body_lint.rules import (
     BODY_LIMIT,
+    DECISIONS_PLACEHOLDER,
     DOCS_PLACEHOLDER,
     MANIFEST_LINES,
     RULES,
@@ -263,7 +264,7 @@ def _check_sections(body: _Body, facts: BodyFacts) -> Iterator[Finding]:
 DECISIONS_SECTION = "Decisions I made"
 
 
-def _check_decisions(body: _Body) -> Iterator[Finding]:
+def _check_decisions(body: _Body, facts: BodyFacts) -> Iterator[Finding]:
     """PRB-15: every PR lists its decisions, or says ``None.``."""
     section = body.section(DECISIONS_SECTION)
     if section is None:
@@ -277,6 +278,14 @@ def _check_decisions(body: _Body) -> Iterator[Finding]:
             "PRB-15",
             f"`## {DECISIONS_SECTION}` is empty; list each decision the work "
             f"made, or write `None.`",
+        )
+    elif facts.stage is Stage.FINAL and any(
+        DECISIONS_PLACEHOLDER in line for line in section
+    ):
+        yield Finding(
+            "PRB-15",
+            f"`## {DECISIONS_SECTION}` still holds `create-pr`'s placeholder "
+            f"line; replace it with the decisions, or `None.`",
         )
 
 
@@ -540,7 +549,7 @@ def lint_body(text: str, facts: BodyFacts) -> list[Finding]:
     findings = [
         *_check_closing(body),
         *_check_sections(body, facts),
-        *_check_decisions(body),
+        *_check_decisions(body, facts),
         *_check_specs(body, facts),
         *_check_docs(body, facts),
         *_check_amended(body, facts),

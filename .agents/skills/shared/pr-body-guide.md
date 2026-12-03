@@ -46,7 +46,7 @@ This table and the tool's `RULES` are one list; a test fails when they differ.
 | PRB-12 | maintainer-docs-followup | Tooling diff with no maintainer doc: a `Docs:` line; at `final`, `deferred to #N` or `no maintainer docs impact — …` |
 | PRB-13 | questions-line | Implementation: `## Summary` ends with `Questions: asked N, filed M`, right after the `Issues:` line |
 | PRB-14 | part-of-unlinked | A `Part of #N` PR is not on the claim branch of #N, and GitHub does not list #N in its `closingIssuesReferences` (`bundling.md` § "Split PRs") |
-| PRB-15 | decisions-section | A `## Decisions I made` section exists and is not empty |
+| PRB-15 | decisions-section | A `## Decisions I made` section exists and is not empty; at `final`, not the placeholder line |
 
 ---
 
@@ -158,8 +158,12 @@ Docs: pending check-docs-sync   <!-- create-pr writes this; check-docs-sync's re
     reason was carried to a new case. A paraphrase does not count, and an
     orchestrator's choice is never written as the maintainer's.
   - A queued item starts with **Queued:** and says what was built. One that
-    holds the PR in draft (a spec, note or ADR change, or a choice between
-    conflicting rules) says so: "**Queued, holds this PR:**".
+    holds the PR in draft (`deciding-and-queuing.md` § 7) starts with
+    **Queued, holds this PR:** instead. `create-pr` opens a body carrying that
+    marker as a draft, whatever the PR's type, and `pr-execute` leaves it a
+    draft on green CI while the marker remains.
+  - When the maintainer answers, replace the marker with **Answered:** and add
+    their words or a link to them. That lifts the hold.
   - A PR that met no such decision writes `None.`
 - **Changes**: required; use backtick-wrapped file paths and concrete
   descriptions. Do not just echo the commit message.

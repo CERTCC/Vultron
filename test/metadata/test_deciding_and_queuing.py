@@ -35,66 +35,103 @@ def _text(path: Path) -> str:
 
 
 def _section(text: str, heading: str) -> str:
-    """The body of the ``##`` section whose heading starts with *heading*."""
+    """The body of the ``##`` section whose heading starts with *heading*.
+
+    Whitespace is collapsed, so a phrase matches across a line wrap.
+    """
     match = re.search(
         rf"^## {re.escape(heading)}.*?$(.*?)(?=^## |\Z)", text, re.M | re.S
     )
     assert match, f"no `## {heading}` section"
-    return match.group(1)
+    return " ".join(match.group(1).split())
+
+
+#: Per rule: its section of the shared document, and the phrases that state
+#: the rule there, so a rewrite that drops or inverts the rule fails.
+_RULE_SECTIONS = [
+    (
+        "PAD-21-001",
+        "1. Intent belongs to the maintainer",
+        ["Decide means yourself", 'under "Decisions I made"'],
+    ),
+    (
+        "PAD-21-004",
+        "3. Ask one level up",
+        ["climb to the intent question underneath it and queue that one"],
+    ),
+    (
+        "PAD-21-005",
+        "4. A rule the case contradicts",
+        [
+            "do not write a one-off exception",
+            "build on the rewrite, and queue the rewrite",
+            "An inverted premise is the same event",
+        ],
+    ),
+    (
+        "PAD-21-006",
+        "5. An emerging rule",
+        ["The work depends on it:", "record it as a learning for `learn`"],
+    ),
+    (
+        "PAD-21-007",
+        "6. Keep working",
+        [
+            'Stop and wait for an answer only when a "no" would throw away '
+            "most of your work",
+            "build your choice, queue the item, and keep going",
+        ],
+    ),
+    (
+        "PAD-21-008",
+        "7. What holds a PR",
+        [
+            "hold their PR in draft until the maintainer answers",
+            "a change to a spec, note or ADR",
+            "a choice between two rules that disagree",
+            "Every other queued item merges normally",
+            "`**Queued, holds this PR:**`",
+        ],
+    ),
+    (
+        "PAD-21-010",
+        "8. Past answers carry their reasons",
+        [
+            "quotes their words or links to them",
+            "A paraphrase does not count",
+            "applied your reason",
+        ],
+    ),
+    (
+        "PAD-21-012",
+        "9. Relays filter first",
+        ["answer it yourself", "rewrite it one level up (§ 3) and queue it"],
+    ),
+]
 
 
 @pytest.mark.parametrize(
-    "heading",
+    ("heading", "phrases"),
     [
         pytest.param(
-            "1. Intent belongs to the maintainer",
-            marks=pytest.mark.spec("PAD-21-001"),
-            id="PAD-21-001",
-        ),
-        pytest.param(
-            "2. The queue test",
-            marks=pytest.mark.spec("PAD-21-002"),
-            id="PAD-21-002",
-        ),
-        pytest.param(
-            "3. Ask one level up",
-            marks=pytest.mark.spec("PAD-21-004"),
-            id="PAD-21-004",
-        ),
-        pytest.param(
-            "4. A rule the case contradicts",
-            marks=pytest.mark.spec("PAD-21-005"),
-            id="PAD-21-005",
-        ),
-        pytest.param(
-            "5. An emerging rule",
-            marks=pytest.mark.spec("PAD-21-006"),
-            id="PAD-21-006",
-        ),
-        pytest.param(
-            "6. Keep working",
-            marks=pytest.mark.spec("PAD-21-007"),
-            id="PAD-21-007",
-        ),
-        pytest.param(
-            "7. What holds a PR",
-            marks=pytest.mark.spec("PAD-21-008"),
-            id="PAD-21-008",
-        ),
-        pytest.param(
-            "8. Past answers carry their reasons",
-            marks=pytest.mark.spec("PAD-21-010"),
-            id="PAD-21-010",
-        ),
-        pytest.param(
-            "9. Relays filter first",
-            marks=pytest.mark.spec("PAD-21-012"),
-            id="PAD-21-012",
-        ),
+            heading, phrases, marks=pytest.mark.spec(spec_id), id=spec_id
+        )
+        for spec_id, heading, phrases in _RULE_SECTIONS
     ],
 )
-def test_the_document_has_a_section_per_rule(heading):
-    assert _section(_text(DOC), heading).strip()
+def test_each_rule_is_stated_in_its_section(heading, phrases):
+    section = _section(_text(DOC), heading)
+    missing = [p for p in phrases if p not in section]
+    assert not missing, f"§ {heading!r} no longer says: {missing}"
+
+
+@pytest.mark.spec("PAD-21-008")
+@pytest.mark.parametrize(
+    "skill", ["create-pr", "pr-execute", "pr-ship"], ids=lambda s: s
+)
+def test_the_skills_that_draft_and_undraft_a_pr_honour_the_hold(skill):
+    text = _text(REPO_ROOT / ".agents" / "skills" / skill / "SKILL.md")
+    assert "**Queued, holds this PR:**" in text
 
 
 @pytest.mark.spec("PAD-21-002", "PAD-21-003")
@@ -141,9 +178,11 @@ def test_a_rule_mandated_ask_is_a_queued_item_that_holds_its_pr():
 @pytest.mark.spec("PAD-21-010")
 def test_the_standing_answer_quotes_and_links_the_maintainer():
     section = _section(_text(DOC), "8. Past answers carry their reasons")
-    row = next(ln for ln in section.splitlines() if "ADR-0120" in ln)
-    assert '"update ADRs in place where appropriate is approved"' in row
-    assert "https://github.com/CERTCC/Vultron/issues/" in row
+    assert '"update ADRs in place where appropriate is approved"' in section
+    assert (
+        "https://github.com/CERTCC/Vultron/issues/6832#issuecomment-"
+        in section
+    )
 
 
 @pytest.mark.spec("PAD-21-013")

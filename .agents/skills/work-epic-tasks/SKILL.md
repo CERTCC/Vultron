@@ -164,7 +164,9 @@ that does not depend on them; stop only when every path needs the user.
 ### 5. Handle trouble
 
 - **Gate or question:** a sub-agent that returns a `Question:` block is
-  parked, not finished. Ask the user that question per `asking-the-user.md`,
+  parked, not finished. Filter it first (`deciding-and-queuing.md` § 9):
+  answer a means or already-settled question yourself. Ask the user the rest,
+  rewritten one level up, per `asking-the-user.md`,
   one at a time across all parked tasks, then resume the same sub-agent with
   `SendMessage` and the answer, so its loaded context is kept. Count each one
   toward that PR's `Questions:` line as asked. Deferrals get no question: fix
@@ -194,6 +196,6 @@ List completed (PR, merge), parked, excluded, taken elsewhere, plan changes,
 and new issues (type, producing task, blocking or not). Add the run's net issues per
 `completeness-doctrine.md` § "Net Issues: Close More Than You Open": closed,
 opened by reason (`excursion` excluded), dedup/`wontfix` closures on their own
-line. Then the run's questions: asked (answered in the run) and filed. Report
+line. Then the run's questions: asked (queued, answered or not) and filed. Report
 the numbers without a verdict; call out any `opened:deferred` as a process
 defect. Do not close the Epic.

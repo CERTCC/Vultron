@@ -3741,7 +3741,7 @@ groups:
           A means question costs the maintainer attention and returns nothing an
           agent could not decide; listing the decision keeps it visible.
         verification: >-
-          `test_the_document_has_a_section_per_rule` in
+          `test_each_rule_is_stated_in_its_section` in
           `test/metadata/test_deciding_and_queuing.py` pins § 1 of the shared
           document.
         tags:
@@ -3804,7 +3804,7 @@ groups:
           per-message exception with a general fix. The higher question
           usually settles the narrow one and others like it.
         verification: >-
-          `test_the_document_has_a_section_per_rule` in
+          `test_each_rule_is_stated_in_its_section` in
           `test/metadata/test_deciding_and_queuing.py` pins § 3 of the shared
           document.
         tags:
@@ -3826,7 +3826,7 @@ groups:
           `test_gate_2_follows_the_contradicted_rule_handling` in
           `test/metadata/test_deciding_and_queuing.py` pins that
           `completeness-doctrine.md` Gate 2 applies § 4 of the shared document,
-          and `test_the_document_has_a_section_per_rule` pins § 4.
+          and `test_each_rule_is_stated_in_its_section` pins § 4.
         tags:
           - tooling
       - id: PAD-21-006
@@ -3841,7 +3841,7 @@ groups:
           maintainer sees it before it spreads. One the work does not depend on
           can wait for the learnings pass without holding anything.
         verification: >-
-          `test_the_document_has_a_section_per_rule` in
+          `test_each_rule_is_stated_in_its_section` in
           `test/metadata/test_deciding_and_queuing.py` pins § 5 of the shared
           document.
         tags:
@@ -3857,7 +3857,7 @@ groups:
           Pull Requests drifted into conflict. A queued item records the choice
           that was built, so a later "no" is a follow-up, not lost work.
         verification: >-
-          `test_the_document_has_a_section_per_rule` in
+          `test_each_rule_is_stated_in_its_section` in
           `test/metadata/test_deciding_and_queuing.py` pins § 6 of the shared
           document.
         tags:
@@ -3875,9 +3875,14 @@ groups:
           queues it. Every other queued item can merge, and a later "no" becomes
           a follow-up issue.
         verification: >-
-          `test_the_document_has_a_section_per_rule` in
+          `test_each_rule_is_stated_in_its_section` in
           `test/metadata/test_deciding_and_queuing.py` pins § 7 of the shared
-          document.
+          document, and
+          `test_the_skills_that_draft_and_undraft_a_pr_honour_the_hold` pins
+          that `create-pr`, `pr-execute` and `pr-ship` read the hold marker.
+        relationships:
+          - rel_type: constrains
+            spec_id: PAD-18-029
         tags:
           - tooling
       - id: PAD-21-009
@@ -3920,7 +3925,7 @@ groups:
         verification: >-
           `test_the_standing_answer_quotes_and_links_the_maintainer` in
           `test/metadata/test_deciding_and_queuing.py` pins the recorded
-          answer's quote and link, and `test_the_document_has_a_section_per_rule`
+          answer's quote and link, and `test_each_rule_is_stated_in_its_section`
           pins § 8 of the shared document.
         tags:
           - tooling
@@ -3957,11 +3962,15 @@ groups:
           In one epic run all seven sub-agent questions were escalated and none
           was answered by the orchestrator, and a main agent relayed a
           reviewer's "decision for you" almost word for word. The relaying agent
-          holds the context to filter and to climb a level.
+          holds the context to filter and to climb a level. A recorded reason
+          carried to a new case is still queued (PAD-21-010).
         verification: >-
-          `test_the_document_has_a_section_per_rule` in
+          `test_each_rule_is_stated_in_its_section` in
           `test/metadata/test_deciding_and_queuing.py` pins § 9 of the shared
           document.
+        relationships:
+          - rel_type: uses_definition
+            spec_id: PAD-21-010
         tags:
           - tooling
       - id: PAD-21-013

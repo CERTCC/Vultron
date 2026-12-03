@@ -83,8 +83,8 @@ issue, its specs or its ADRs rested on is wrong. `completeness-doctrine.md`
 
 When the work shows a rule nobody has written yet:
 
-- **The work depends on it:** write it where it belongs (spec, note or skill)
-  and queue it. It holds the PR (§ 7).
+- **The work depends on it:** write it into the spec, note or ADR it belongs
+  in, and queue it. It holds the PR (§ 7).
 - **The work does not depend on it:** record it as a learning for `learn`
   (`upward-reflection.md`), and do not queue it.
 
@@ -106,11 +106,17 @@ A merged rule spreads: the next agent complies with it and never queues it. So
 these wait. Every other queued item merges normally, and a later "no" becomes a
 follow-up issue.
 
+The PR body marks each such item `**Queued, holds this PR:**`, and that marker
+is what keeps the PR a draft: `create-pr` opens a PR carrying one as a draft,
+and `pr-execute` does not mark it ready on green CI while one remains
+(`pr-body-guide.md` § "Decisions I made").
+
 A rule that requires asking the maintainer makes that ask a queued item that
 holds its PR. The one in force: ADR-0120 asks the maintainer before an
-`accepted-provisional` ADR (one past its first two weeks, not yet settled) is
-edited in place instead of superseded. Make the edit you would recommend, queue
-it with the standing answer below applied, and keep the PR in draft.
+`accepted-provisional` ADR (one already built on by a tested spec, or two weeks
+old, and not yet settled) is edited in place instead of superseded. Make the
+edit you would recommend, queue it with the standing answer below applied, and
+keep the PR in draft.
 
 ## 8. Past answers carry their reasons
 
@@ -137,23 +143,19 @@ ADR-NNNN"). It changes an ADR, so it holds the PR (§ 7).
 An agent that passes on another agent's question (an orchestrator relaying a
 builder, or a main agent relaying a reviewer) is the first filter:
 
-- **Means, or settled by a recorded answer (§ 8):** answer it yourself, and
-  write the answer, with its quote or link, into that PR's "Decisions I made".
+- **Means, or settled by a recorded answer to the same question (§ 8):**
+  answer it yourself, and write the answer, with its quote or link, into that
+  PR's "Decisions I made". A recorded reason carried to a new case is answered
+  the same way, but the item is still queued, as § 8 says.
 - **Otherwise:** rewrite it one level up (§ 3) and queue it. Only that
   sub-agent's work waits, and only when a "no" would discard most of it (§ 6).
 
 ## 10. Where a queued item goes
 
 Every queued item goes in the PR body's "Decisions I made" list, marked
-**Queued**, with what you built (`pr-body-guide.md`). Then:
-
-- **The maintainer is present:** ask it per `asking-the-user.md`, then keep
-  working on everything else.
-- **You are a sub-agent:** end your result with a `Question:` block
-  (`completeness-doctrine.md` § "Ask, Then Finish"). The agent that launched
-  you filters it (§ 9).
-- **Nobody answers:** the item stays in the PR body. An item § 7 names holds
-  the PR in draft; any other item lets the PR merge with your choice.
+**Queued**, with what you built (`pr-body-guide.md`). How it then reaches the
+maintainer depends on who can hear you: `completeness-doctrine.md` § "Ask, Then
+Finish".
 
 Before an item reaches the maintainer, check its wording against
 `asking-the-user.md` § 10.

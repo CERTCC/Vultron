@@ -31,6 +31,7 @@ import pytest
 from test.metadata._git_repo import commit_all, commit_base, git, head_sha
 from vultron.metadata.planning.pr_body_lint import (
     BODY_LIMIT,
+    DECISIONS_PLACEHOLDER,
     DOCS_PLACEHOLDER,
     MAINTAINER_DOC_FILES,
     MAINTAINER_DOC_PREFIXES,
@@ -243,6 +244,18 @@ class TestDecisionsSection:
 
     def test_none_passes(self):
         assert _ids(_body(decisions="None.")) == []
+
+    def test_the_placeholder_passes_before_the_push(self):
+        placeholder = f"- {DECISIONS_PLACEHOLDER}; or write None.>"
+        assert _ids(_body(decisions=placeholder)) == []
+
+    def test_the_placeholder_is_refused_at_the_final_stage(self):
+        placeholder = f"- {DECISIONS_PLACEHOLDER}; or write None.>"
+        assert _ids(_body(decisions=placeholder), FINAL) == ["PRB-15"]
+
+    def test_create_pr_writes_the_placeholder_the_rule_knows(self):
+        create_pr = (SKILLS / "create-pr" / "SKILL.md").read_text()
+        assert create_pr.count(f"- {DECISIONS_PLACEHOLDER}") == 2
 
     def test_listed_and_queued_decisions_pass(self):
         decisions = (
