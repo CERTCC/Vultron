@@ -224,7 +224,7 @@ class TestEmbargoTermRevise:
     def test_terminate_active_embargo_transitions_em_to_exited(
         self, make_payload
     ):
-        """remove_embargo_event transitions EM from ACTIVE to EXITED via BT."""
+        """terminate_embargo_on_case transitions EM from ACTIVE to EXITED via BT."""
         import py_trees
 
         from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer

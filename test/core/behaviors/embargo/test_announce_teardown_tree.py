@@ -142,7 +142,7 @@ def _make_termination_event(
     )
 
 
-class TestRemoveEmbargoFromCaseTreeAnnounce:
+class TestTerminateEmbargoOnCaseTreeAnnounce:
     """Verify Announce(EmbargoEvent) emission wiring in terminate_embargo_on_case_tree."""
 
     @pytest.mark.spec("EMB-07-001")
@@ -318,7 +318,7 @@ class TestRemoveEmbargoFromCaseTreeAnnounce:
         assert updated.current_status.em.state == EM.EXITED
 
 
-class TestRemoveEmbargoAnnouncedOnlyByTheCaseManager:
+class TestEmbargoTerminationAnnouncedOnlyByTheCaseManager:
     """Only the CASE_MANAGER announces the teardown (BT-17-008, #4323).
 
     The same termination ``Update(EmbargoEvent)`` runs in two isolated stores, the
@@ -410,7 +410,7 @@ class TestRemoveEmbargoAnnouncedOnlyByTheCaseManager:
         )
 
 
-class TestRemoveEmbargoTeardownFailuresSurface:
+class TestEmbargoTerminationTeardownFailuresSurface:
     """Only "nothing to tear down" falls back; a failed teardown fails (#2255)."""
 
     @pytest.mark.spec("HP-01-003")

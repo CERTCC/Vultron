@@ -375,7 +375,7 @@ class AdoptEndedEmbargoRevisionNode(_ObservedRevisionActivationNode):
             )
         return (
             f"Embargo '{self.embargo_id}' is {entry.status} on case"
-            f" '{self.case_id}' — a stale Remove changes nothing"
+            f" '{self.case_id}' — a stale termination Update changes nothing"
         )
 
     def update(self) -> Status:

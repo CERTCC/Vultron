@@ -675,7 +675,7 @@ def test_a_termination_whose_stub_re_issue_fails_is_not_kept(
 def test_a_received_embargo_removal_re_issues_the_outstanding_stub(
     actor_store,
 ) -> None:
-    """The same re-issue runs when the owner's ``Remove(EmbargoEvent)`` arrives."""
+    """The same re-issue runs when the owner's termination ``Update(EmbargoEvent)`` arrives."""
     owner, dl = actor_store("Vendor Owner")
     finder, _ = actor_store("Finder")
     invitee, _ = actor_store("Vendor Two")

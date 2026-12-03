@@ -366,7 +366,7 @@ def _owner_remove(
         context=net.case_id,
         actor=OWNER,
         to=[MANAGER],
-        id_=f"{OWNER}/removes/{tag}",
+        id_=f"{OWNER}/terminations/{tag}",
         at=authored_at(),
     )
     body = activity.model_dump(mode="json", by_alias=True, exclude_none=True)

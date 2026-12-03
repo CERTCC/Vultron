@@ -103,7 +103,7 @@ class TerminationCauseIsAdmissibleNode(DataLayerConditionWithPorts):
             return Status.SUCCESS
         self.feedback_message = (
             f"Refused termination on case '{self.case_id}': only the"
-            f" CASE_MANAGER's Remove may name a {cause.kind} cause, and"
+            f" CASE_MANAGER's termination Update may name a {cause.kind} cause, and"
             f" '{self._sender_actor_id}' is not the CASE_MANAGER.  A threat"
             " signal ends an embargo through a case status update"
             " (Add(CaseStatus)) setting P, X or A; the CASE_MANAGER then"

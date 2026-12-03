@@ -110,7 +110,7 @@ def _proposal_body(net: LedgerNetwork, tag: str) -> dict[str, Any]:
     return cast(dict[str, Any], json.loads(dump_outbound_body(proposal)))
 
 
-def _remove_body(
+def _terminate_body(
     net: LedgerNetwork, *, cause: TerminationCause, tag: str
 ) -> dict[str, Any]:
     """OWNER asks the CASE_MANAGER to end the embargo in force."""
@@ -122,7 +122,7 @@ def _remove_body(
         context=net.case_id,
         actor=OWNER,
         to=[MANAGER],
-        id_=f"{OWNER}/removes/{tag}",
+        id_=f"{OWNER}/terminations/{tag}",
         at=authored_at(),
     )
     return activity.model_dump(mode="json", by_alias=True, exclude_none=True)
@@ -200,7 +200,7 @@ def invite_to_embargo_after_the_embargo_ended() -> Scenario:
     net = _net("invite-refused")
     ending = _from_body(
         net,
-        _remove_body(net, cause=OtherCause(), tag="ends"),
+        _terminate_body(net, cause=OtherCause(), tag="ends"),
     )
     net.receive_event(MANAGER, ending.event)
     return _from_body(net, _proposal_body(net, "too-late"))
@@ -274,17 +274,19 @@ def reject_no_open_proposal() -> Scenario:
 @applied(MessageSemantics.TERMINATE_EMBARGO_ON_CASE)
 def terminate_embargo() -> Scenario:
     """The owner ends the embargo in force early: torn down and announced."""
-    net = _net("remove")
-    return _from_body(net, _remove_body(net, cause=OtherCause(), tag="early"))
+    net = _net("terminate")
+    return _from_body(
+        net, _terminate_body(net, cause=OtherCause(), tag="early")
+    )
 
 
 @refused(MessageSemantics.TERMINATE_EMBARGO_ON_CASE)
-def remove_embargo_before_its_end_time() -> Scenario:
+def terminate_embargo_before_its_end_time() -> Scenario:
     """An END_TIME_REACHED claimed before the end time: refused."""
-    net = _net("remove-refused")
+    net = _net("terminate-refused")
     return _from_body(
         net,
-        _remove_body(net, cause=EndTimeReachedCause(), tag="untimely"),
+        _terminate_body(net, cause=EndTimeReachedCause(), tag="untimely"),
     )
 
 

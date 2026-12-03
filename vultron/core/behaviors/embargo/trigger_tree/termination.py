@@ -128,8 +128,8 @@ def terminate_embargo_bt(
 ) -> py_trees.behaviour.Behaviour:
     """Shared BT for terminating the active embargo (BT-19-001, EP-09-008).
 
-    *termination* is how the embargo ends (ADR-0122, ADR-0203): an early
-    cause the requester names, or none, for a participant's own decision;
+    *termination* is how the embargo ends (ADR-0122, ADR-0203): the early
+    cause the requester names, for a participant's own decision;
     :class:`ThreatSignalTermination` for the CS ``P``/``X``/``A`` cascades
     (caused by the signals the case carries at the write);
     :class:`ChosenTermination` for an actor's voluntary termination, whose
@@ -186,9 +186,9 @@ def terminate_embargo_bt(
         )
     else:
         # The ask carries any cause a participant may name.  A threat-signal
-        # termination's ask names no cause, so it ends the embargo early: a
+        # termination's ask names OTHER, so it ends the embargo early: a
         # THREAT_SIGNAL cause from anyone but the CASE_MANAGER is refused
-        # (EMB-13-005).
+        # (EMB-13-005, EMB-13-014).
         ask = ask_case_manager_to_terminate_once(case_id, termination)
     capture, notices = embargo_ending_notice_nodes(case_id)
 
@@ -204,7 +204,7 @@ def terminate_embargo_bt(
                 case_id,
                 as_case_manager=[
                     capture,
-                    # Decide, commit the Remove, then apply it (ADR-0124).
+                    # Decide, commit the termination Update, then apply it (ADR-0124).
                     with_act_keys(
                         CommitAndApplyEmbargoTerminationNode(
                             result_out=result_out,

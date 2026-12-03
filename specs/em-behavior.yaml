@@ -2169,9 +2169,9 @@ groups:
     kind: protocol
     statement: >-
       A replica MUST store, on its `TERMINATED` embargo, the termination that the
-      termination's ledgered `Update(EmbargoEvent)` carries: its cause and
-      `summary` as given, and as `causedBy` the id it names, or the `Update`'s own
-      id when it names none.
+      termination's ledgered `Update(EmbargoEvent)` carries: its cause as given,
+      its `summary` as given or else the cause kind's default reason, and as
+      `causedBy` the id of that ledgered `Update`.
     rationale: >-
       One ledger entry is one activity, and the termination's entry is the whole
       `TERMINATE` register step (ADR-0124), so the why reaches a replica replaying the

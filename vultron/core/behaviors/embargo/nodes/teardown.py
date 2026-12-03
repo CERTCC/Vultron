@@ -415,7 +415,7 @@ class SendAnnounceEmbargoEventNode(
             case_id=self._case_id,
             actor=actor_id,
             to=self._recipients,
-            # The received Remove it announces (ADR-0204, CM-24-023).
+            # The received termination Update it announces (ADR-0204, CM-24-023).
             in_reply_to=self._followed_act_id(),
             at=self._require_act_instant(),
         )

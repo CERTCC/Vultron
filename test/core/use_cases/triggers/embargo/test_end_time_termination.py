@@ -656,6 +656,38 @@ def test_a_threat_status_records_the_signals_it_carries() -> None:
     )
 
 
+def test_a_second_threat_status_after_the_cascade_commits_nothing() -> None:
+    """Once a threat status has ended the embargo, a later one finds no
+    embargo in force: the cascade skips, and the one termination stands."""
+    world = _World(end_time=days_from_now(10))
+
+    def _threat(pxa: CS_pxa) -> BTExecutionResult:
+        return run_tree(
+            BTBridge(datalayer=world.dl, **world.ports()),
+            tree=ThreatTerminationBranchNode(
+                status_obj=make(
+                    as_CaseStatus,
+                    context=world.case_id,
+                    pxa=PxaDimension(state=pxa),
+                ),
+                case_id=world.case_id,
+            ),
+            actor_id=world.manager.id_,
+        )
+
+    first = _threat(CS_pxa.PXa)
+    assert first.status == Status.SUCCESS, first.feedback_message
+    before = {e.id_ for e in ledger_entries(world.dl, world.case_id)}
+
+    second = _threat(CS_pxa.PXA)
+
+    assert second.status == Status.SUCCESS, second.feedback_message
+    assert {e.id_ for e in ledger_entries(world.dl, world.case_id)} == before
+    _assert_full_cascade(
+        world, EmbargoTermination.threat([ThreatSignal.P, ThreatSignal.X])
+    )
+
+
 @pytest.mark.spec("RF-08-005")
 @pytest.mark.spec("CM-24-023")
 def test_a_threat_cascade_names_the_received_status() -> None:

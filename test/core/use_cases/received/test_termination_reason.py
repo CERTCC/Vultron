@@ -39,6 +39,7 @@ from vultron.core.models.embargo_termination import (
     OtherCause,
     ThreatSignal,
 )
+from vultron.core.models.events.base import MessageSemantics
 from vultron.core.models.use_case_result import HandlerDisposition
 from vultron.core.states.em import EM
 from vultron.core.use_cases.received.embargo import (
@@ -240,9 +241,15 @@ def test_case_manager_records_an_end_time_termination_after_the_end_time(
     assert recorded.cause == EndTimeReachedCause()
     # Past the end time, the CASE_MANAGER's own end-time check ends the
     # embargo first, so its termination names the CASE_MANAGER's Update.
-    assert recorded.caused_by in {
-        e.log_object_id for e in _ledger(dl, case.id_)
-    }
+    # The received Update is ledgered too, as the owner's own message
+    # (EMB-13-003); the termination names the other one.
+    (own,) = [
+        e
+        for e in _ledger(dl, case.id_)
+        if e.semantic_type == MessageSemantics.TERMINATE_EMBARGO_ON_CASE.value
+        and e.log_object_id != activity.id_
+    ]
+    assert recorded.caused_by == own.log_object_id
 
 
 @pytest.mark.spec("EMB-13-003")

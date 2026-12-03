@@ -426,7 +426,7 @@ class TestAcceptInviteToEmbargoRoutingGuard:
 # ---------------------------------------------------------------------------
 
 
-class TestRemoveEmbargoRoutingGuard:
+class TestTerminateEmbargoRoutingGuard:
     """Pre-flight guard for TerminateEmbargoOnCaseReceivedUseCase.
 
     The guarded commit is embedded in ``terminate_embargo_on_case_tree`` and
