@@ -20,6 +20,8 @@ case or full-case invitation.
 Registered on :data:`vultron.adapters.driving.fastapi.routers.trigger_actor.router`.
 """
 
+from typing import cast
+
 from fastapi import APIRouter, BackgroundTasks, Depends, status
 
 from vultron.adapters.driving.fastapi.deps import (
@@ -27,11 +29,15 @@ from vultron.adapters.driving.fastapi.deps import (
     get_trigger_dl,
 )
 from vultron.adapters.driving.fastapi.trigger_runner import run_trigger
+from vultron.core.models.case import VulnerabilityCase
+from vultron.core.models.report_claims import ClaimsReading
 from vultron.core.models.use_case_result import (
     ActivityResult,
 )
+from vultron.core.ports.case_persistence import CasePersistence
 from vultron.core.ports.datalayer import DataLayer
 from vultron.core.ports.trigger_dispatcher import TriggerDispatcher
+from vultron.core.services.report_statements import original_report
 from vultron.core.use_cases.triggers.request_bodies import (
     AcceptCaseInviteRequest,
     FullCaseInviteReplyRequest,
@@ -48,6 +54,7 @@ from vultron.core.use_cases.triggers.requests import (
     SuggestActorToCaseTriggerRequest,
     TentativeRejectFullCaseInviteTriggerRequest,
 )
+from vultron.wire.csaf.reader import read_report_attachments
 
 router = APIRouter(prefix="/actors", tags=["Triggers"])
 
@@ -300,7 +307,12 @@ def trigger_invite_actor_to_case(
 
     Implements:
         TRIG-01-001, TRIG-01-002, HTTP-03-005, TRIG-02-005, TRIG-03-001, TRIG-03-002,
-        TRIG-04-001, TRIG-12-001; CM-24-001
+        TRIG-04-001, TRIG-12-001; CM-24-001; CSAF-02-008
+
+    With ``csaf_vendor_names``, the case's original report is read again
+    here, at the edge, so the core request carries its CSAF readings and
+    core never imports wire (ARCH-01-001, ADR-0032); the trigger turns them
+    into the statements its Invite carries (ADR-0220).
     """
     return run_trigger(
         InviteActorToCaseTriggerRequest(
@@ -308,8 +320,37 @@ def trigger_invite_actor_to_case(
             case_id=body.case_id,
             invitee_id=body.invitee_id,
             roles=body.roles,
+            csaf_vendor_names=body.csaf_vendor_names,
+            claims_readings=(
+                _original_report_readings(actor_dl, body.case_id, actor_id)
+                if body.csaf_vendor_names
+                else []
+            ),
         ),
         dispatcher=dispatcher,
         dl=actor_dl,
         background_tasks=background_tasks,
+    )
+
+
+def _original_report_readings(
+    dl: DataLayer, case_id: str, actor_id: str
+) -> list[ClaimsReading]:
+    """The CSAF readings of *case_id*'s original report, read again.
+
+    Nothing stores a reading (CSAF-04-014): the report stays as received,
+    so its attachments are read again here (CSAF-04-015).  Empty when the
+    actor's store holds no such case or report; the trigger then says so.
+    """
+    case = dl.read(case_id)
+    if not isinstance(case, VulnerabilityCase):
+        return []
+    report = original_report(cast(CasePersistence, dl), case)
+    if report is None:
+        return []
+    # Logged with each attachment passed over: the report, and its sender.
+    return read_report_attachments(
+        report.attachment,
+        activity_id=report.id_,
+        actor_id=str(report.attributed_to or actor_id),
     )

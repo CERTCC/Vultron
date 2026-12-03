@@ -46,6 +46,7 @@ from vultron.core.behaviors.sender_entitlement import (
     any_of,
 )
 from vultron.core.models.activity import VultronActivity
+from vultron.core.models.actor import CoreActor
 from vultron.core.models.embargo_event import EmbargoEvent
 from vultron.core.models.events.case_proposal import (
     CreateCaseProposalReceivedEvent,
@@ -58,6 +59,7 @@ from vultron.core.models.use_case_result import (
 from vultron.core.models.wire_keys import wire_key
 from vultron.core.ports.case_outbox import CaseOutboxPersistence
 from vultron.core.services.report_case_inputs import StatedReportFields
+from vultron.core.services.report_case_proposal import owner_vendor
 from vultron.core.use_cases.received._sender_embargo_proposal import (
     sender_embargo_proposal_inputs,
 )
@@ -273,6 +275,16 @@ class CreateCaseProposalReceivedUseCase:
             sender_rule=self.sender_entitlement,
             claims_readings=request.claims_readings,
             case_inputs=request.case_inputs,
+            # ADR-0220, CP-01-016: the Case Owner's vendor name comes from
+            # its inline profile alone, as its actor default does.
+            owner_vendor=owner_vendor(
+                (
+                    request.proposer_profile.name
+                    if isinstance(request.proposer_profile, CoreActor)
+                    else None
+                ),
+                request.proposer_case_roles,
+            ),
             stated_report_fields=_stated_report_fields(
                 request, inline_report, sender_terms
             ),

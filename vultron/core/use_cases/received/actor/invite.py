@@ -110,6 +110,7 @@ class InviteActorToCaseReceivedUseCase:
             invite_id=request.activity_id,
             offered_roles=request.roles,
             actor_config=self._actor_config,
+            report_statements=request.report_statements,
             sender_rule=self.sender_entitlement,
         )
         return run_received_tree(

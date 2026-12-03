@@ -93,8 +93,10 @@ class ResolveReportCaseInputsNode(DataLayerActionWithPorts):
     ``CreateCaseFromProposalNode``.  *proposed*, the proposal's
     ``caseInputs``, is taken whole when given, and no document is read
     (CP-01-024); otherwise the first ``csaf_vulnerability_report`` reading
-    fills them (CP-01-025).  Either way the disclosure date is judged at the
-    act's instant (CP-01-023).  When the carried Offer has no
+    fills them (CP-01-025), the products named under *owner_vendor*, the
+    Case Owner's ``name`` when it holds VENDOR, included (ADR-0220).  Either
+    way the disclosure date is judged at the act's instant (CP-01-023).
+    When the carried Offer has no
     ``proposedEmbargo`` and the inputs give a proposed end, that end becomes
     the sender's proposal the embargo resolution reads
     (``sender_proposed_embargo_duration`` and ``sender_proposed_embargo``),
@@ -140,6 +142,7 @@ class ResolveReportCaseInputsNode(DataLayerActionWithPorts):
         readings: Sequence[ClaimsReading],
         stated: StatedReportFields,
         proposed: ProposedCaseInputs | None = None,
+        owner_vendor: str | None = None,
         name: str | None = None,
     ) -> None:
         super().__init__(name=name or self.__class__.__name__)
@@ -148,6 +151,7 @@ class ResolveReportCaseInputsNode(DataLayerActionWithPorts):
         self._reading = filling_reading(readings)
         self._stated = stated
         self._proposed = proposed
+        self._owner_vendor = owner_vendor
 
     def update(self) -> Status:
         # The caller passes no readings with *proposed* (CP-01-024); given
@@ -172,6 +176,7 @@ class ResolveReportCaseInputsNode(DataLayerActionWithPorts):
                 self._reading.claims,
                 reference_time=received_at,
                 stated=self._stated,
+                owner_vendor=self._owner_vendor,
             )
             source = (
                 f"{self._reading.document_format} document"
@@ -182,7 +187,8 @@ class ResolveReportCaseInputsNode(DataLayerActionWithPorts):
         self.logger.info(
             "%s: proposal '%s' fills its new case from %s:"
             " name %s, summary %s, P/X/A %s/%s/%s, %d item(s),"
-            " %d reference(s), proposed embargo end %s",
+            " %d reference(s), %d Case Owner product(s), proposed embargo"
+            " end %s",
             self.name,
             self._proposal_id,
             source,
@@ -193,6 +199,7 @@ class ResolveReportCaseInputsNode(DataLayerActionWithPorts):
             inputs.attacks_observed,
             len(inputs.proposed_items),
             len(inputs.reference_links),
+            len(inputs.owner_products),
             (
                 inputs.proposed_embargo_end.isoformat()
                 if inputs.proposed_embargo_end

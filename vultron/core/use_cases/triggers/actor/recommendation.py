@@ -43,10 +43,22 @@ from vultron.core.behaviors.case.nodes.suggest_actor.admission import (
     removed_participant_refusal,
 )
 from vultron.core.behaviors.sender.send_tree import sender_side_bt
+from vultron.core.models._helpers import _as_id
+from vultron.core.models.report_statements import ReportStatements
 from vultron.core.participants.role_predicate import has_role
 from vultron.core.ports.clock import ClockPort
 from vultron.core.ports.sync_activity import SyncActivityPort
 from vultron.core.ports.wire_render import WireRenderPort
+from vultron.core.services.case_content import listed_item
+from vultron.core.services.report_case_inputs import (
+    CSAF_VULNERABILITY_REPORT,
+    filling_reading,
+)
+from vultron.core.services.report_statements import (
+    invitee_report_statements,
+    original_report,
+    report_statement_refusals,
+)
 from vultron.core.use_cases.triggers._base import SvcActivityTriggerBase
 from vultron.core.use_cases.triggers._helpers import (
     resolve_actor,
@@ -64,7 +76,7 @@ from vultron.errors import (
     VultronInvalidStateTransitionError,
     VultronValidationError,
 )
-from vultron.primitives import same_actor_id
+from vultron.primitives import normalise_actor_id, same_actor_id
 
 logger = logging.getLogger(__name__)
 
@@ -264,6 +276,74 @@ class SvcInviteActorToCaseUseCase(_SvcRecommendActorBase):
         self._is_case_manager = has_role(
             self._actor_id, self._case.id_, CVDRole.CASE_MANAGER, self._dl
         )
+        self._report_statements = self._invitee_report_statements(request)
+
+    def _invitee_report_statements(
+        self, request: InviteActorToCaseTriggerRequest
+    ) -> ReportStatements | None:
+        """What the original report states about the invitee, for the Invite.
+
+        The products its CSAF document names under the vendor names the
+        operator says the invitee is, and the reporter's statuses of them
+        for the case's items (ADR-0220, CSAF-02-008).  The Owner reads the
+        report again; the CASE_MANAGER reads none.  ``None`` when no name is
+        given.
+
+        Raises:
+            VultronValidationError: A name is given, but the original report
+                carries no CSAF Vulnerability Report, or it names no product
+                under those names, or the statements fail a check the
+                CASE_MANAGER would refuse them for (RSH-09-001).
+        """
+        names = request.csaf_vendor_names
+        if not names:
+            return None
+        case = self._case
+        report = original_report(self._dl, case)
+        reading = filling_reading(request.claims_readings)
+        if report is None or reading is None:
+            raise VultronValidationError(
+                f"csaf_vendor_names {names} name vendors in the original"
+                f" report of case '{case.id_}', but it carries no CSAF"
+                f" document of category {CSAF_VULNERABILITY_REPORT}"
+                " (CSAF-02-001, CSAF-02-008)"
+            )
+        items = [
+            item
+            for ref in case.vulnerability_items
+            if (item := listed_item(self._dl, case, _as_id(ref) or ""))
+            is not None
+        ]
+        statements = invitee_report_statements(
+            reading.claims,
+            names,
+            items=items,
+            reporter_id=normalise_actor_id(str(report.attributed_to)),
+            case_id=case.id_,
+            at=self._at,
+        )
+        if statements is None:
+            raise VultronValidationError(
+                f"the original report of case '{case.id_}' names no product"
+                f" under the vendor name(s) {names} (ADR-0220)"
+            )
+        refusals = report_statement_refusals(
+            self._dl, case, statements, invitee_roles=request.roles or []
+        )
+        if refusals:
+            raise VultronValidationError("; ".join(refusals))
+        logger.info(
+            "Actor '%s' carries %d product(s) and %d reporter status(es) from"
+            " report '%s' on its Invite of actor '%s' to case '%s'"
+            " (ADR-0220)",
+            self._actor_id,
+            len(statements.invitee_products),
+            len(statements.reporter_statuses),
+            report.id_,
+            self._recommended_id,
+            case.id_,
+        )
+        return statements
 
     def _refuse_unaskable_invite(self) -> None:
         """Refuse an Invite the CASE_MANAGER would refuse, before it is sent.
@@ -312,6 +392,7 @@ class SvcInviteActorToCaseUseCase(_SvcRecommendActorBase):
                     offered_roles=roles,
                     actor_config=self._actor_config,
                     captured=self._captured,
+                    report_statements=self._report_statements,
                 ),
                 {CASE_ID: self._case.id_, INVITEE_ID: self._recommended_id},
             )
@@ -324,6 +405,7 @@ class SvcInviteActorToCaseUseCase(_SvcRecommendActorBase):
                 to=[case_manager_id],
                 roles=roles,
                 case=self._case,
+                report_statements=self._report_statements,
                 at=self._at,
             )
             self._captured["activity"] = json.loads(activity_blob)

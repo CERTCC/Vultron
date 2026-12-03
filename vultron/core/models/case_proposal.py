@@ -55,6 +55,25 @@ from vultron.core.models.base import (
 )
 from vultron.core.models.base.core_object import CoreObjectOrIri
 from vultron.core.models.case_reference import CaseReferenceLink
+from vultron.core.models.csaf import (
+    Flag,
+    ProductIdentificationHelper,
+    Remediation,
+)
+from vultron.core.models.product import (
+    PRODUCT_BRANCHES_PROPERTY,
+    PRODUCT_HELPER_PROPERTY,
+    ProductBranch,
+    require_branch_path,
+)
+from vultron.core.models.product_status import (
+    FLAGS_PROPERTY,
+    PRODUCT_STATUS_LISTS_PROPERTY,
+    REMEDIATIONS_PROPERTY,
+    REPORTER_STATUSES_PROPERTY,
+    ProductStatusList,
+    require_one_statement,
+)
 from vultron.core.models.report import VulnerabilityReport
 from vultron.core.models.vulnerability_item import (
     VUL_IDS_PROPERTY,
@@ -85,6 +104,77 @@ class _ProposalValue(ValidatedAssignmentMixin, BaseModel):
     )
 
 
+#: The one declaration of ``productKey``, shared by a proposed product and
+#: each proposed status of it, so the wire name means one thing (VM-10-012).
+_PRODUCT_KEY_PROPERTY = vultron_property(
+    (
+        "The name a case proposer gives a product it proposes, which its "
+        "proposed product statuses name it by"
+    ),
+    PropertyValueKind.PLAIN,
+)
+
+
+class ProposedProduct(_ProposalValue):
+    """A product a proposer states for the Case Owner's record (ADR-0220).
+
+    The content of a :class:`~vultron.core.models.product.Product` with no
+    id and no time of its own: the CASE_MANAGER builds the product on the
+    Case Owner's participant record, so it mints the id and stamps the time
+    (ADR-0176).  ``product_key`` names the product inside this proposal
+    only, as CSAF's ``product_id`` names one inside one document; the
+    proposal's product statuses name it by that key.
+    """
+
+    product_key: NonEmptyString = Field(
+        json_schema_extra=_PRODUCT_KEY_PROPERTY
+    )
+    name: NonEmptyString
+    branches: list[ProductBranch] = Field(
+        default_factory=list, json_schema_extra=PRODUCT_BRANCHES_PROPERTY
+    )
+    product_identification_helper: ProductIdentificationHelper | None = Field(
+        default=None, json_schema_extra=PRODUCT_HELPER_PROPERTY
+    )
+
+    @model_validator(mode="after")
+    def _a_branch_path(self) -> Self:
+        require_branch_path(self.branches)
+        return self
+
+
+class ProposedProductStatus(_ProposalValue):
+    """The reporter's status of a proposed product for one item (ADR-0220).
+
+    Held on the :class:`ProposedVulnerabilityItem` it is about, and naming
+    its product by the proposal's ``product_key``.  The content is the
+    reporter's CSAF statement, as a
+    :class:`~vultron.core.models.product_status.ProductStatus` holds it
+    (CM-37-004, CM-37-005); the CASE_MANAGER builds the status, authored by
+    the report's reporter, so it names no author, id or time of its own.
+    """
+
+    product_key: NonEmptyString = Field(
+        json_schema_extra=_PRODUCT_KEY_PROPERTY
+    )
+    product_status: list[ProductStatusList] = Field(
+        default_factory=list, json_schema_extra=PRODUCT_STATUS_LISTS_PROPERTY
+    )
+    remediations: list[Remediation] = Field(
+        default_factory=list, json_schema_extra=REMEDIATIONS_PROPERTY
+    )
+    flags: list[Flag] = Field(
+        default_factory=list, json_schema_extra=FLAGS_PROPERTY
+    )
+
+    @model_validator(mode="after")
+    def _one_statement(self) -> Self:
+        require_one_statement(
+            self.product_status, self.remediations, self.flags
+        )
+        return self
+
+
 class ProposedVulnerabilityItem(_ProposalValue):
     """One vulnerability item a proposer states for a new case (CP-01-022).
 
@@ -103,6 +193,9 @@ VulnerabilityItem` with no id and no time of its own: the CASE_MANAGER
     )
     reference_links: list[CaseReferenceLink] = Field(
         default_factory=list, json_schema_extra=_REFERENCE_LINKS_PROPERTY
+    )
+    reporter_statuses: list[ProposedProductStatus] = Field(
+        default_factory=list, json_schema_extra=REPORTER_STATUSES_PROPERTY
     )
 
 
@@ -123,6 +216,10 @@ class ProposedCaseInputs(_ProposalValue):
         disclosure_date: The earliest CSAF ``vulnerabilities[].disclosure_date``
             as the document states it, unjudged (CP-01-023).  No field states
             P: the CASE_MANAGER judges the date when it builds the case.
+        owner_products: The products the report names for the Case Owner, a
+            vendor, which the CASE_MANAGER puts on its participant record;
+            each item's ``reporter_statuses`` are the reporter's statuses of
+            them (ADR-0220).  Empty is the proposer's word too: no product.
     """
 
     name: NonEmptyString | None = None
@@ -165,7 +262,45 @@ class ProposedCaseInputs(_ProposalValue):
         ),
     )
 
+    owner_products: list[ProposedProduct] = Field(
+        default_factory=list,
+        json_schema_extra=vultron_property(
+            (
+                "The products a case proposer states for the Case Owner's "
+                "participant record, each with no id of its own"
+            ),
+            PropertyValueKind.LIST,
+        ),
+    )
+
     _serialize_disclosure_date = timestamp_serializer("disclosure_date")
+
+    @model_validator(mode="after")
+    def _statuses_name_proposed_products(self) -> Self:
+        """Refuse a repeated product key and a status of no proposed product.
+
+        A key names one product of this proposal, and a status is about a
+        product the proposal states (CM-37-006).
+        """
+        keys = [product.product_key for product in self.owner_products]
+        if len(set(keys)) != len(keys):
+            raise ValueError(
+                f"caseInputs names a product key more than once: {keys}"
+            )
+        unknown = sorted(
+            {
+                status.product_key
+                for item in self.proposed_items
+                for status in item.reporter_statuses
+            }
+            - set(keys)
+        )
+        if unknown:
+            raise ValueError(
+                "caseInputs states product statuses of products it does not"
+                f" propose: {unknown} (CM-37-006)"
+            )
+        return self
 
 
 class CaseProposal(CoreObject):
@@ -356,5 +491,7 @@ class CaseProposal(CoreObject):
 __all__ = [
     "CaseProposal",
     "ProposedCaseInputs",
+    "ProposedProduct",
+    "ProposedProductStatus",
     "ProposedVulnerabilityItem",
 ]

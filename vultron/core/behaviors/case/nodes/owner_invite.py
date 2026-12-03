@@ -30,6 +30,8 @@ CLP-10-022):
   ``RM.CLOSED`` (CM-11-015, CM-11-043).
 - :class:`OwnerInviteRolesAreGrantableNode` — the Invite offers at least one
   role, and neither authority role (CM-11-048, CM-20-008).
+- :class:`OwnerInviteReportStatementsAdmissibleNode` — the report statements
+  the Invite carries for the invitee may be held (ADR-0220).
 
 :class:`RecommenderIsNotCaseOwnerNode` is the other half of the one wire
 form: the recommend-actor tree refuses the Owner's ``Offer(Actor)``, because
@@ -50,6 +52,9 @@ from collections.abc import Iterable
 import py_trees
 from py_trees.common import Status
 
+from vultron.core.behaviors.case.nodes.invite_inert_participant import (
+    validated_invitee_roles,
+)
 from vultron.core.behaviors.case.nodes.owner_invite_stub import (
     EmitOwnerDecidedStubInviteNode,
     InviteeAwaitsReplyNode,
@@ -64,7 +69,12 @@ from vultron.core.behaviors.case.nodes.suggest_actor.admission import (
     removed_participant_refusal,
 )
 from vultron.core.behaviors.helpers import DataLayerConditionWithPorts
+from vultron.core.models.report_statements import ReportStatements
 from vultron.core.participants.role_predicate import has_role
+from vultron.core.services.report_statements import (
+    report_statement_refusals,
+    report_statements_role_refusal,
+)
 from vultron.enums.roles import CVDRole
 from vultron.primitives import same_actor_id
 
@@ -224,10 +234,14 @@ class OwnerInviteRolesAreGrantableNode(
     """
 
     def __init__(
-        self, offered_roles: list[str] | None, name: str | None = None
+        self,
+        offered_roles: list[str] | None,
+        report_statements: ReportStatements | None = None,
+        name: str | None = None,
     ) -> None:
         super().__init__(name=name or self.__class__.__name__)
         self.roles = list(offered_roles or [])
+        self.statements = report_statements
 
     def _invitation(self) -> tuple[str, str, Iterable[object]]:
         return ("The Case Owner's Invite", self._act_invitee(), self.roles)
@@ -240,20 +254,79 @@ class OwnerInviteRolesAreGrantableNode(
                 " no role; the CASE_MANAGER assigns none in its place —"
                 " REFUSED (CM-11-019, CM-11-048, CM-11-050)",
             )
+        # Products go only on a vendor's record, so roles that carry them
+        # must offer VENDOR (CM-36-002, ADR-0220).
+        if self.statements is not None and (
+            refusal := report_statements_role_refusal(
+                validated_invitee_roles(self.roles)
+            )
+        ):
+            return refusal_status(
+                self,
+                f"The Case Owner's Invite of '{self._act_invitee()}' carries"
+                f" report statements, but {refusal} — REFUSED (ADR-0220)",
+            )
         return super().update()
+
+
+class OwnerInviteReportStatementsAdmissibleNode(
+    _InviteKeysMixin, DataLayerConditionWithPorts
+):
+    """Guard: the report statements the Owner's Invite carries may be held.
+
+    The invitee's products and the reporter's statuses of them meet the
+    checks an offered product and status meet, asked of the record the
+    Invite seats (CM-36-006, CM-37-003; the checks are
+    :func:`~vultron.core.services.report_statements.report_statement_refusals`):
+    the Invite is refused whole, naming every failed check, rather than
+    seating part of them (RSH-09-011).  The VENDOR role they need is
+    :class:`OwnerInviteRolesAreGrantableNode`'s check.  An Invite that
+    carries none passes: the CASE_MANAGER extracts none itself (ADR-0220).
+    """
+
+    def __init__(
+        self,
+        report_statements: ReportStatements | None,
+        name: str | None = None,
+    ) -> None:
+        super().__init__(name=name or self.__class__.__name__)
+        self.statements = report_statements
+
+    def update(self) -> Status:
+        if self.statements is None:
+            return Status.SUCCESS
+        if (f := self._require_datalayer()) is not None:
+            return f
+        assert self.datalayer is not None
+        case, failure = self._require_case(self._act_case())
+        if failure is not None:
+            return failure  # Regime 1: the CASE_MANAGER holds its case
+        refusals = report_statement_refusals(
+            self.datalayer, case, self.statements
+        )
+        if not refusals:
+            return Status.SUCCESS
+        return refusal_status(
+            self,
+            f"The Case Owner's Invite of '{self._act_invitee()}' carries"
+            f" report statements the case cannot hold: {'; '.join(refusals)}"
+            " — REFUSED (ADR-0220)",
+        )
 
 
 def case_manager_admits_owner_invite_guard(
     offered_roles: list[str] | None,
+    report_statements: ReportStatements | None = None,
 ) -> py_trees.composites.Sequence:
     """Precondition guard: the Case Owner's Invite may be admitted.
 
     Runs :class:`InviterHoldsCaseOwnerNode`,
     :class:`InviteeIsNotCaseAuthorityNode`, :class:`InviteeIsNotRemovedNode`,
-    :class:`InviteeIsInvitableNode` and
-    :class:`OwnerInviteRolesAreGrantableNode`, in that order, so a refused
-    Invite leaves no ledger entry and its refusal notice names the first
-    failed check.  Every node is read-only (CLP-10-009).
+    :class:`InviteeIsInvitableNode`,
+    :class:`OwnerInviteRolesAreGrantableNode` and
+    :class:`OwnerInviteReportStatementsAdmissibleNode`, in that order, so a
+    refused Invite leaves no ledger entry and its refusal notice names the
+    first failed check.  Every node is read-only (CLP-10-009).
     """
     return py_trees.composites.Sequence(
         name="OwnerInviteAdmissible",
@@ -265,7 +338,12 @@ def case_manager_admits_owner_invite_guard(
             InviteeIsInvitableNode(name="InviteeIsInvitable"),
             OwnerInviteRolesAreGrantableNode(
                 offered_roles=offered_roles,
+                report_statements=report_statements,
                 name="OwnerInviteRolesGrantable",
+            ),
+            OwnerInviteReportStatementsAdmissibleNode(
+                report_statements=report_statements,
+                name="OwnerInviteReportStatementsAdmissible",
             ),
         ],
     )
@@ -278,6 +356,7 @@ __all__ = [
     "InviteeIsNotCaseAuthorityNode",
     "InviteeIsNotRemovedNode",
     "InviterHoldsCaseOwnerNode",
+    "OwnerInviteReportStatementsAdmissibleNode",
     "OwnerInviteRolesAreGrantableNode",
     "RecommenderIsNotCaseOwnerNode",
     "SeatOwnerInvitedInviteeNode",

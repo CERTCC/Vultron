@@ -53,6 +53,48 @@ type ProductBranch = BranchesTItem
 #: next product (``product_paths`` ``subpaths``).
 type ProductSubpath = SubpathT
 
+#: The one declaration of ``branches`` and of
+#: ``productIdentificationHelper``, shared by the product and by a product a
+#: case proposer states, so each wire name means one thing (VM-10-012).
+PRODUCT_BRANCHES_PROPERTY = vultron_property(
+    (
+        "A product's path in its vendor's product hierarchy, the CSAF "
+        "branches below the vendor"
+    ),
+    PropertyValueKind.JSON,
+)
+PRODUCT_HELPER_PROPERTY = vultron_property(
+    (
+        "The CSAF product identification helpers of a product, such "
+        "as a CPE or package URLs"
+    ),
+    PropertyValueKind.JSON,
+)
+
+
+def require_branch_path(branches: list[ProductBranch]) -> None:
+    """Refuse a branch path that is a tree, or that names its vendor.
+
+    A step of a product's branch path is one CSAF branch, so it nests no
+    branches and names no product, and the path starts below the vendor, so
+    no step is a ``vendor`` branch (CM-36-003).  Shared by the product and by
+    a product a case proposer states, which becomes one (CP-01-022).
+
+    Raises:
+        ValueError: a step breaks one of those rules.
+    """
+    for step in branches:
+        if step.branches is not None or step.product is not None:
+            raise ValueError(
+                "a product's branch path is a list of branches, each"
+                " with no branches or product of its own"
+            )
+        if step.category is Category6.vendor:
+            raise ValueError(
+                "a product's branch path starts below its vendor, which"
+                " is the vendor whose participant record holds it"
+            )
+
 
 class Product(CoreObject):
     """A vendor's product, a CSAF 2.1 full product name (CM-36-003).
@@ -94,23 +136,11 @@ class Product(CoreObject):
 
     branches: list[ProductBranch] = Field(
         default_factory=list,
-        json_schema_extra=vultron_property(
-            (
-                "A product's path in its vendor's product hierarchy, the CSAF "
-                "branches below the vendor"
-            ),
-            PropertyValueKind.JSON,
-        ),
+        json_schema_extra=PRODUCT_BRANCHES_PROPERTY,
     )
     product_identification_helper: ProductIdentificationHelper | None = Field(
         default=None,
-        json_schema_extra=vultron_property(
-            (
-                "The CSAF product identification helpers of a product, such "
-                "as a CPE or package URLs"
-            ),
-            PropertyValueKind.JSON,
-        ),
+        json_schema_extra=PRODUCT_HELPER_PROPERTY,
     )
     beginning_product_reference: NonEmptyString | None = Field(
         default=None,
@@ -140,17 +170,7 @@ class Product(CoreObject):
         beginning product and at least one step after it, and has no branch
         path (CM-36-004).
         """
-        for step in self.branches:
-            if step.branches is not None or step.product is not None:
-                raise ValueError(
-                    "a product's branch path is a list of branches, each"
-                    " with no branches or product of its own"
-                )
-            if step.category is Category6.vendor:
-                raise ValueError(
-                    "a product's branch path starts below its vendor, which"
-                    " is the vendor whose participant record holds it"
-                )
+        require_branch_path(self.branches)
         if (self.beginning_product_reference is None) != (not self.subpaths):
             raise ValueError(
                 "a combined product states its beginning product and at"
@@ -182,7 +202,10 @@ class Product(CoreObject):
 
 
 __all__ = [
+    "PRODUCT_BRANCHES_PROPERTY",
+    "PRODUCT_HELPER_PROPERTY",
     "Product",
     "ProductBranch",
     "ProductSubpath",
+    "require_branch_path",
 ]

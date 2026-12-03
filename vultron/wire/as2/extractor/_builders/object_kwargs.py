@@ -129,6 +129,9 @@ def _build_activity_snapshot(
             activity, "expected_sender_sequence", None
         ),
         roles=getattr(activity, "roles", None) or None,
+        # The report's statements about an invitee, on the Case Owner's
+        # Invite (ADR-0220), so the seating node reads them from core.
+        report_statements=getattr(activity, "report_statements", None),
         end_time=end_time,
         proposed_embargo=proposed_embargo,
     )

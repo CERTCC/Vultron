@@ -113,6 +113,7 @@ def create_case_from_proposal_act(
     claims_readings: Sequence[ClaimsReading] = (),
     stated_report_fields: StatedReportFields | None = None,
     case_inputs: ProposedCaseInputs | None = None,
+    owner_vendor: str | None = None,
 ) -> ActTransaction:
     """Build ``CreateCaseFromProposalAct``, the accept arm, as one act (ADR-0146).
 
@@ -122,6 +123,9 @@ def create_case_from_proposal_act(
     nothing from the document (CSAF-02-001, CSAF-02-002, EP-04-029).
     *case_inputs*, the proposal's ``caseInputs``, replaces the readings
     whole: given, no document is read (CP-01-024, CP-01-028).
+    *owner_vendor* is the Case Owner's ``name`` when it holds VENDOR: a
+    document read here gives it the products named under that vendor
+    (ADR-0220).
     """
     # The new case starts from the proposal's caseInputs when it carries
     # them (CP-01-024), else from the CSAF document the carried Offer's
@@ -138,6 +142,7 @@ def create_case_from_proposal_act(
                 readings=readings,
                 stated=stated_report_fields or StatedReportFields(),
                 proposed=case_inputs,
+                owner_vendor=owner_vendor,
             ),
             CreateCaseFromProposalNode(
                 report_id=report_id, owner_id=proposer_uri
