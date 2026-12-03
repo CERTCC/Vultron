@@ -232,6 +232,7 @@ adr/0222-an-embedded-act-travels-exactly-as-its-author-sent-it-or-by-its-id.md
 adr/0223-a-behavior-tree-node-catches-only-the-errors-it-expects-and-every-other-error-escapes-the-tree.md
 adr/0224-a-received-activity-is-routed-and-handled-as-its-sender-sent-it.md
 adr/0225-core-owns-the-generated-csaf-models.md
+adr/0226-how-an-embargo-ends-is-judged-by-what-made-it-end-and-a-public-state-claim-states-its-basis.md
 adr/_adr-template.md
 adr/archived/0015-create-case-at-report-receipt.md
 adr/archived/0017-domain-wire-object-separation.md

@@ -80,6 +80,11 @@ These describe unbuilt work. Each one ends when the issues it tracks close.
 - **`demo-interactive-ui.md`** · `plan`
   The React dashboard that watches live case ledgers over a prototype SSE stream.
   **Load when**: working on `ui/`, the ledger stream endpoint, or presentation demos.
+- **`embargo-ending-basis.md`** · `plan`
+  A public-state claim states who made it public; measures of breaches and of an
+  embargo outliving P, X or A (ADR-0226).
+  **Load when**: building the status basis, the teardown's caused-by link, the
+  embargo-ending measures, or a demo's publish step.
 - **`encryption.md`** · `plan`
   How to build actor signing (ADR-0164), plus open options for message encryption.
   **Load when**: building signing or verification (#1156), or designing encryption.

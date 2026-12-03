@@ -192,7 +192,7 @@ perspective) MUST aggregate over all relevant participants: for example, an
 `EMBARGO_END` trigger MUST NOT fire because one vendor reached `FIX_READY` while
 others have not. Participant-level triggers and nodes evaluate one participant's
 state. An action rule is advice that fires nothing, so it is read per vendor and
-names the vendor it matched, as move advice is (ADR-0216); the aggregation stays
+names the vendor it matched, as case advice is (ADR-0216); the aggregation stays
 with whatever acts on it. No aggregation threshold is specified
 ("all engaged vendors at `FIX_READY`" versus "≥X% of vendors"); do not hard-code
 one in a node. It needs a spec, or a call-out that delegates the judgment.
