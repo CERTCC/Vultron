@@ -32,18 +32,20 @@ What does $A \prec B$ claim about a history in which A and B occur together, or 
 - Optional events, which a complete history may never contain, are joining the catalog.
 - One reading serves every desideratum, so a consumer never asks which reading a desideratum takes.
 - A disjunctive desideratum, "the first of A₁ or A₂ before B", needs a reading that keeps a fallback's credit.
+- The ledger does not group the entries of one act: a cascade that one received message starts is several entries, each with its own log index ([ADR-0226](0226-how-an-embargo-ends-is-judged-by-what-made-it-end-and-a-public-state-claim-states-its-basis.md)).
 
 ## Considered Options
 
 - $A \prec B$ holds unless B occurs before A
 - $A \prec B$ holds only when A occurs strictly before B
 - A per-desideratum choice of reading
+- A tie widened to events within a time window
 
 ## Decision Outcome
 
 Chosen option: "$A \prec B$ holds unless B occurs before A", because it states the goal itself, fails a history at the moment the goal becomes impossible, and gives an optional event its intended meaning.
 
-The decision has three parts.
+The decision has four parts.
 
 1. **$A \prec B$ means $\neg(B \prec A)$.**
    It is met when A occurs before B, when A and B occur in the same step, when A occurs and B never does, and when neither occurs.
@@ -53,7 +55,13 @@ The decision has three parts.
    "$(A_1 \lor A_2) \prec B$" orders the earlier of $A_1$ and $A_2$ before B.
    By the reading above it is met when either member does not follow B, so a history that has only the fallback still earns its credit.
    The conjunction $\neg(B \prec A_1) \land \neg(B \prec A_2)$ is a different claim, that neither member follows B, and it is not what a fallback means.
-3. **The reading holds for the whole catalog.**
+3. **A tie in a recorded history is one ledger entry.**
+   Two events are simultaneous when one ledger entry records both, or when a rule of the chance model puts one at the other's entry.
+   An example of such a rule is the one by which public awareness, a public exploit or observed attacks end an active embargo at once, even before the ledger records the exit.
+   Events of separate entries are ordered by log index, however close their times.
+   Whether B followed A within a bounded time is a different goal, a path preference with an allowance, such as the 24-hour allowance of ADR-0226 and the service-level expectations of Issue #6717.
+   It never widens a tie.
+4. **The reading holds for the whole catalog.**
    The chance walk, the implication search, the baselines and the case scores use it for every desideratum, the original twelve included.
 
 ### Consequences
@@ -88,6 +96,12 @@ This is the walk's reading today.
 
 - Good, because each desideratum could take the reading its author meant.
 - Bad, because every consumer must ask which reading applies, and two readings make the implication search compare unlike claims.
+
+### A tie widened to events within a time window
+
+- Good, because a teardown minutes after a signal reads as the same moment as one in the same act.
+- Bad, because the window becomes a parameter of every desideratum, and the chance walk has no time to match it.
+- Bad, because ADR-0226 already measures closeness in time as its own goal, so a window here would count the same gap twice.
 
 ## More Information
 

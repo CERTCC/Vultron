@@ -48,6 +48,12 @@ yet.
   A has not. Reason: the goal fails at the moment B comes first, and an optional
   event such as a mitigation may never occur in the history the desideratum
   prefers (ADR-0227).
+- **A tie in a recorded history is one ledger entry, never a time window.** A
+  published fact makes the case public at its own entry in the record, as the
+  record ends an embargo at a threat signal before the ledger shows the exit.
+  Reason: the ledger does not group one act's entries, and read strictly a
+  published mitigation would sit beside an unaware case, which the chance model
+  forbids; closeness in time is ADR-0226's allowance goal (ADR-0227).
 - **A group on the left orders its first member.** `(F or M) ≺ P` is met when either
   does not follow P. Reason: the conjunction `¬(P ≺ F) ∧ ¬(P ≺ M)` breaks the
   mitigation-only history and punishes a mitigation that follows a fix (ADR-0227).

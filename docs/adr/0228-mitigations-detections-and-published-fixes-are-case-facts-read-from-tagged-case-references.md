@@ -62,9 +62,10 @@ The decision has five parts.
    Mitigation available and detection available come from the first admitted reference tagged `mitigation` or `signature`.
    Mitigation published, detection published and fix published come from the first admitted public reference tagged `mitigation`, `signature` or `patch`.
    A published fact also makes its available fact true, at the same entry when none came before.
+   In the record the measures score, a published fact also makes the case public at its own entry, even before the ledger records the adoption of part 4, as the record already ends an active embargo at a threat signal ([ADR-0227](0227-a-desideratum-a-before-b-holds-unless-b-comes-first.md) part 3).
 4. **A public defense reference makes the case public.**
    When the CASE_MANAGER admits a public reference tagged `mitigation`, `signature` or `patch` while the case is public unaware, it adopts public awareness in the same act, through the path that adopts a received public state.
-   The adopted state names the offerer as the one that made the information public, with the reference as evidence, in the basis that ADR-0226 (proposed, PR #6894) adds to a public-state claim.
+   The adopted state names the offerer as the one that made the information public, with the reference as evidence, in the basis that [ADR-0226](0226-how-an-embargo-ends-is-judged-by-what-made-it-end-and-a-public-state-claim-states-its-basis.md) adds to a public-state claim.
    Every consequence of that path, such as an embargo's end, follows as it does for any public state.
 5. **The desiderata order the new facts beside the original twelve.**
    The original twelve stay as they are.
