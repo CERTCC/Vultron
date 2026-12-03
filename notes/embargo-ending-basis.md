@@ -28,9 +28,12 @@ related_specs:
   - specs/case-management.yaml
   - specs/case-event-history.yaml
   - specs/case-shadow.yaml
+  - specs/case-ledger-processing.yaml
+  - specs/cs-behavior.yaml
 related_notes:
   - notes/embargo-lifecycle.md
   - notes/case-event-history.md
+  - notes/bt-integration.md
 related_adrs:
   - docs/adr/0226-how-an-embargo-ends-is-judged-by-what-made-it-end-and-a-public-state-claim-states-its-basis.md
   - docs/adr/0182-cvd-measures-take-chance-from-the-smallest-model-holding-each-desideratum.md
@@ -59,8 +62,8 @@ built yet.
   participant can break an embargo of its own free will and still report that it
   published, so "any participant's publication" would score a breach as planned.
   The CASE_MANAGER runs its end-time check before it judges a received status
-  (`notes/bt-integration.md` § clock decisions), so a publication sent at or after
-  the end time follows the end on the ledger and needs no tie rule.
+  (a clock decision, CLP-10-025), so a publication received at or after the end
+  time follows the end on the ledger and needs no tie rule.
 - **The cause of a teardown is on the ledger.** An automatic teardown is a
   cascade of CASE_MANAGER entries started by the status update that set P, X or
   A. Reason: the reason for the teardown therefore belongs on that status update,
@@ -69,19 +72,21 @@ built yet.
   measure reads only a value from a fixed list (EMB-13-004 sets the same rule for
   a termination's `summary`), and a status update has room to share evidence for
   whatever state it asserts.
-- **Evidence uses the CVE data model's reference format** (`CaseReference`).
+- **Evidence uses the case's reference format** (`CaseReference`, whose link
+  carries the CVE data model's reference tags), written by the status's sender.
   Reason: it already matches the needed shape and the case already holds it.
-- **Who made it public:** the sender, a named participant, someone outside the
-  case, or unknown. A carries evidence only, because attacks are observed, not
-  published. Reason: the measures split bad endings by who, so a participant's
-  breach is told apart from an outside leak.
+- **Who made it public:** the sender, another participant it names, someone
+  outside the case, or unknown. A carries evidence only, because attacks are
+  observed, not published. Reason: the measures split bad endings by who, so a
+  participant's breach is told apart from an outside leak.
 - **A breach is a path preference, not a desideratum.** Reason: move advice
   already penalizes publishing during an embargo through "the embargo ends on its
   own terms before P", so the new fact adds attribution, which needs no chance
   model.
 - **"The embargo does not outlive P, X or A" is a measured goal**, read from the
-  ledger as it happened. Reason: other implementations may not tear down
-  automatically, so not every observed log behaves like this one. Met within an
+  ledger as it happened. Reason: the protocol requires the teardown (RSH-03-001,
+  CSB-18-002), but a log from an implementation that breaks that rule, or from a
+  case run by hand, can still reach the measures. Met within an
   allowance, a documented **protocol default of 24 hours**, made configurable
   later. Reason: a small gap between the signal and the end is close enough.
 - **Lifting evidence into the case's references is the Case Owner's choice.** It
@@ -94,11 +99,14 @@ built yet.
 ## Means Decided Without a Ruling
 
 - **A basis is optional.** A raised flag with none reads as unknown, so a peer
-  that sends none is not refused (receive liberally, RSH-09).
+  that sends none is not refused (receive liberally, as RSH-09-003 does for an
+  omitted dimension).
 - **The CASE_MANAGER carries the basis as received** on the status it records
-  (RSH-09-010) and on the case status it adopts from it.
+  (RSH-09-010). On the case status it adopts from it, "the sender" becomes the
+  sender's actor id, so the case status does not read as the CASE_MANAGER's own
+  publication.
 - **The allowance reads commit stamps** of the signal's entry and of the
-  embargo's exit, the CASE_MANAGER's clock, which never decreases (CLP-14-003).
+  embargo's exit, the CASE_MANAGER's clock, which does not decrease (CLP-14-003).
 - **The outlive goal shares #6717's mechanism** ("when B comes before A, A
   follows within a bounded time"): whichever lands first builds it, and the other
   reuses it.
@@ -122,9 +130,10 @@ IDs are proposals; each Task takes the next free ID in the named group.
 - A `CaseStatus` that raises P, X or A MAY carry a basis for each raised flag. A
   basis names its signal and MAY carry a `summary` and evidence references in the
   `CaseReference` format.
-- A basis for P or X MUST state who made the information public: the sender, a
-  named participant of the case, someone outside the case, or unknown. A basis
-  that names a participant MUST name it by actor id; any other basis MUST NOT.
+- A basis for P or X MUST state who made the information public: the sender,
+  another participant of the case that it names, someone outside the case, or
+  unknown. A basis that names a participant MUST name it by actor id, and MUST
+  NOT name the sender; any other basis MUST NOT name a participant.
 - A basis for A MUST NOT state who made it public.
 - At the parse edge a receiver MUST refuse a malformed basis: an unknown value,
   a participant named or missing against its value, or a basis for a flag the
@@ -132,7 +141,8 @@ IDs are proposals; each Task takes the next free ID in the named group.
 - A receiver MUST read a raised flag with no basis as made public by an unknown
   party.
 - The CASE_MANAGER MUST record and replicate a received status's basis as
-  received, and MUST carry it on the case status it adopts from that status.
+  received, and MUST carry it on the case status it adopts from that status,
+  naming the sender by actor id where the basis states the sender.
 
 ### Lifting evidence (case-management, beside CM-34)
 
@@ -164,7 +174,8 @@ IDs are proposals; each Task takes the next free ID in the named group.
 ### The action rules (case-shadow, SHD-05)
 
 - The authored rules that end the embargo once P, X or A is seen MUST name the
-  outlive goal as their reason.
+  outlive goal as their reason. It is not a move-advice desideratum, so the
+  comparison still gives them an unscored-rule result (SHD-05-004, SHD-05-028).
 
 ## Where the Folded Step Stays
 

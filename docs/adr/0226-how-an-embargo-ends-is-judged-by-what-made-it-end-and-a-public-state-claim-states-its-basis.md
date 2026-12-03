@@ -21,7 +21,7 @@ Why an embargo ended matters.
 An embargo that ends because the participants disclose as planned is a good outcome.
 An embargo that ends because the vul leaked, because an exploit was published, or because attacks were seen is not.
 
-The measures already split an embargo's end by its recorded cause ([ADR-0182](0182-cvd-measures-take-chance-from-the-smallest-model-holding-each-desideratum.md)).
+The measures already split an embargo's end by its recorded cause ([Splitting embargo exit by cause](../topics/measuring_cvd/process_model_desiderata.md#splitting-embargo-exit-by-cause)), and take each goal's chance value from its smallest model ([ADR-0182](0182-cvd-measures-take-chance-from-the-smallest-model-holding-each-desideratum.md)).
 An end at the end time, or an early end because fixes are ready or deployed, is an end on the embargo's own terms.
 An end because public awareness, a public exploit or observed attacks arrived while the embargo was active is an end on a threat signal.
 
@@ -36,8 +36,9 @@ A participant's deliberate publication during the embargo, an outside leak and a
 The demos make this visible: each publishes while its embargo is active, so each coordinated publication reads as a threat-signal end.
 
 There is a second gap.
-The measures fold the signal and the teardown into one step, because the protocol's reference implementation ends the embargo in the same act.
-Another implementation can leave the embargo active after the signal, and a log from it would be misread as an immediate end.
+The protocol requires the CASE_MANAGER to end the embargo once it adopts P, X or A (RSH-03-001), and it does not let P, X or A stand beside an active embargo once the act commits (CSB-18-002).
+The measures fold the signal and the teardown into one step, because the reference implementation ends the embargo in the same act.
+A log from an implementation that does not follow that rule, or from a case run by hand, would be misread as an immediate end, so nothing measures whether the rule held.
 So the authored action rules that end the embargo once P, X or A is seen ([ADR-0216](0216-action-rules-span-cs-rm-em-and-pec-and-authored-rules-are-compared-with-rules-generated-from-move-advice.md)) serve no measured goal.
 
 How do the measures tell a planned disclosure from a leak, a participant's breach from an outside leak, and a prompt teardown from an embargo that outlives the signal?
@@ -48,8 +49,8 @@ How do the measures tell a planned disclosure from a leak, a participant's breac
 - The Case Owner is responsible for tracking the case, but it does not dictate the other participants' behavior.
 - A participant can break an embargo of its own free will, and still report that it published.
 - A status update has room for evidence, and a participant asserting a public state can share the links that show it.
-- Evidence links follow a standard format the case already uses: the CVE data model's references.
-- Not every log the measures read comes from an implementation that ends the embargo automatically.
+- Evidence links follow a format the case already uses: the case's references, whose links carry the CVE data model's reference tags.
+- Not every log the measures read comes from an implementation that follows the protocol's rule to end the embargo at P, X or A.
 
 ## Considered Options
 
@@ -68,14 +69,15 @@ The decision has six parts.
 1. **A planned disclosure follows a normal end.**
    A publication counts as planned only when the embargo has already ended on its own terms: at its end time, or early because fixes are ready or deployed.
    The goal that the embargo ends on its own terms before public awareness, a public exploit and observed attacks stays the measure of a good ending.
-   The CASE_MANAGER checks the end time before it judges an incoming status update, so a publication sent at or after the end time follows the end on the ledger.
+   The CASE_MANAGER checks the end time before it judges an incoming status update, so a publication received at or after the end time follows the end on the ledger.
 2. **A public-state claim states its basis.**
    A status update that raises P, X or A may carry a basis for each flag it raises.
-   For P and X, the basis says who made the information public: the sender, a named participant of the case, someone outside the case, or unknown.
+   For P and X, the basis says who made the information public: the sender, another participant of the case that it names, someone outside the case, or unknown.
    For A, the basis carries evidence only, because attacks are observed, not published.
-   Each basis may carry a human-readable summary and evidence links in the CVE data model's reference format.
+   Each basis may carry a human-readable summary and evidence links in the case's reference format, written by the status update's sender.
    A raised flag with no basis reads as unknown, so a peer that sends none is not refused.
    The CASE_MANAGER records the status with its basis as it received it.
+   When it adopts the state for the case, the basis it carries names the sender by its actor id, so the case's status does not read as the CASE_MANAGER's own publication.
 3. **The teardown names its cause.**
    A threat-signal termination names the status update that started the cascade, in the termination's existing caused-by field ([ADR-0122](0122-per-embargo-participant-consent.md)).
 4. **Lifting evidence into the case is the Case Owner's choice.**
@@ -94,6 +96,7 @@ The decision has six parts.
    The allowance is a protocol default of 24 hours, documented as a parameter.
    The goal is a path preference, because the chance models hold no time, so move advice does not band it.
    The authored action rules that end the embargo once P, X or A is seen name this goal as their reason.
+   The goal is not one of move advice's desiderata, so the comparison of authored rules with generated rules still shows these rules as unscored.
 
 ### Consequences
 
@@ -101,7 +104,7 @@ The decision has six parts.
 - Good, because a breach is attributed to the participant that made it, from that participant's own report or another participant's.
 - Good, because evidence for a public state travels with the claim, in a format the case already holds.
 - Good, because the measures can read a log from an implementation that does not end the embargo automatically.
-- Good, because the authored end-the-embargo rules serve a stated, measured goal.
+- Good, because the authored end-the-embargo rules serve a stated goal that the path preferences measure.
 - Neutral, because a basis is optional: a case whose participants send none measures the same as today, with every cause unknown.
 - Bad, because a participant can state a false basis, and the protocol cannot check it; the basis is a claim, recorded as its author made it.
 - Bad, because the demos must reach a normal end before they publish, which needs shorter demo embargoes or a way to move the CASE_MANAGER's clock past the end time.

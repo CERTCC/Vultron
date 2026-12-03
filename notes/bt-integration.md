@@ -56,6 +56,7 @@ related_notes:
   - notes/domain-validation.md
   - notes/protocol-asks.md
   - notes/structured-logging.md
+  - notes/embargo-ending-basis.md
 relevant_packages:
   - py_trees
   - vultron/bt

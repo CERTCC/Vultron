@@ -46,6 +46,7 @@ related_notes:
   - notes/protocol-asks.md
   - notes/case-joining.md
   - notes/status-dimension-objects.md
+  - notes/embargo-ending-basis.md
 relevant_packages:
   - vultron/core/states/em.py
   - vultron/core/states/embargo_register.py

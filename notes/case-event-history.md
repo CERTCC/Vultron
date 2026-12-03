@@ -20,6 +20,7 @@ related_notes:
   - notes/case-ledger-parsing.md
   - notes/case-ledger-authority.md
   - notes/case-state-model.md
+  - notes/embargo-ending-basis.md
 related_adrs:
   - docs/adr/0174-cvd-measures-read-a-case-ledger-through-a-read-only-event-history.md
   - docs/adr/0182-cvd-measures-take-chance-from-the-smallest-model-holding-each-desideratum.md
