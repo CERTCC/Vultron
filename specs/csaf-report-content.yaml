@@ -440,14 +440,12 @@ groups:
       A CSAF reader MUST keep a product that holds an invalid identifier
       (CM-36-008) and leave out only that PURL or VERS range branch.
     rationale: >-
-      A report is taken as received (CLP-15-007): a reporter's malformed identifier
-      says nothing about the rest of what it states of the product, so dropping the
-      product, or refusing the report, the case or the Invite, would lose the
-      reporter's statements. The product model refuses the invalid identifier, so
-      the reader leaves it out before it holds the product, and names it as a
-      skipped field. A range branch left out makes the product's path broader
-      than the reporter's: the products below it are read with the steps above
-      it, and the skipped field records what was lost.
+      A report is taken as received (CLP-15-007): a malformed identifier says
+      nothing about the rest of the product, so refusing the report, the case or
+      the Invite would lose the reporter's statements. The reader leaves the
+      identifier out, as the model refuses it, and names it as skipped. A range
+      branch left out makes the path broader than the reporter's: the products
+      below it are read with the steps above it.
     verification: >-
       `test/wire/csaf/test_reader_products.py::test_an_invalid_purl_is_left_out_and_its_product_kept`,
       `::test_a_helper_of_only_invalid_purls_is_left_out` and

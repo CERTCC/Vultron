@@ -12981,13 +12981,12 @@ groups:
       It is a PURL failing ECMA-427 or its package type's rules (CSAF 2.1 test
       6.1.13), or a VERS range not in normalised canonical form (6.1.50).
     rationale: >-
-      A CSAF document whose PURL or VERS fails those mandatory tests is not
-      conformant, so the product's own field types hold the one definition of a valid
-      identifier and every model that holds a product's content uses them. Each edge
-      then decides what an invalid identifier does: a vendor's own product offer is
-      refused, naming the field, and a product read from a report's CSAF document is
-      kept without the identifier (CSAF-02-014). A projection never receives an
-      invalid one. A range that is not a VERS is a vls, which the projection tests.
+      A CSAF document holding such an identifier fails a mandatory test, so the
+      product's field types hold the one definition of valid, and every model that
+      holds a product uses them. Each edge decides what an invalid one does: a
+      vendor's offer is refused, naming the field, and a report's product is kept
+      without it (CSAF-02-014). A projection never receives one. A range that is not
+      a VERS is a vls, which the projection tests.
     verification: >-
       `test/core/models/test_package_identifiers.py` checks each PURL and VERS rule
       with passing and failing values, and that an unsupported VERS type is logged as
