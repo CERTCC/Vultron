@@ -351,11 +351,12 @@ exclude = ["**/*.md"]
 minversion = "6.0"
 pythonpath = ["."]
 # Default run excludes integration tests (demo suite) so the fast unit-test
-# suite stays under ~1 minute.  To run integration tests use one of:
+# suite stays under ~1 minute, and `ci_only` tests, which cannot fit their
+# time or memory budget (test/support/budgets.py, #6855).  The targeted gate
+# passes `-m 'not ci_only'`; CI's test parts pass `-m ""`.  Otherwise:
 #
 #   uv run pytest -m integration          # integration tests only
-#   uv run pytest -m ""                   # all tests (unit + integration)
-#   uv run pytest test/demo/              # demo/integration tests only
+#   uv run pytest -m ""                   # all tests (unit, integration, ci_only)
 #
 # See AGENTS.md "Testing" section for full guidance.
 #
@@ -369,7 +370,7 @@ pythonpath = ["."]
 # can only hang the run: xdist re-queues the dead worker's finished work units
 # too, hands one to the replacement, and waits forever for a report on a unit
 # with nothing left to run (#4809, `test/test_xdist_worker_crash.py`).
-addopts = "-ra -q -m 'not integration' --dist loadgroup --max-worker-restart=0"
+addopts = "-ra -q -m 'not integration and not ci_only' --dist loadgroup --max-worker-restart=0"
 # Unit-tier per-test timeout.  Raised 5 -> 30 in #2270.
 #
 # `timeout_method = "signal"` makes a trip fail that one test: the rest of the

@@ -531,16 +531,64 @@ def follow_reexports(
     return {p: _with_reexports(t, exports) for p, t in tests.items()}
 
 
-def build_index(root: Path) -> dict[str, TestFile]:
+def build_index(
+    root: Path, paths: Iterable[str] | None = None
+) -> dict[str, TestFile]:
     """The test index with test-side imports (:func:`widen_index`) and
-    re-exports (:func:`follow_reexports`) followed."""
-    tests = build_test_index(root)
+    re-exports (:func:`follow_reexports`) followed.
+
+    With *paths*, only those test files are indexed, and only the test-side
+    modules they reach are read: the same entries the whole index holds for
+    them, at the cost of the files they touch instead of the whole tree.
+    """
+    if paths is None:
+        tests = build_test_index(root)
+        helpers = _all_helpers(root, tests)
+    else:
+        tests = {
+            path: indexed
+            for path in paths
+            if (indexed := _index_path(root, path)) is not None
+        }
+        helpers = _reached_helpers(root, tests)
+    return follow_reexports(widen_index(tests, helpers), module_reader(root))
+
+
+def _index_path(root: Path, path: str) -> TestFile | None:
+    return index_test_file(path, (root / path).read_text(encoding="utf-8"))
+
+
+def _all_helpers(
+    root: Path, tests: dict[str, TestFile]
+) -> dict[str, TestFile]:
+    """Every module under ``test/``, by dotted name."""
     helpers = {module_name(p): t for p, t in tests.items()}
     for file in sorted((root / TEST_PREFIX).rglob("*.py")):
         rel = file.relative_to(root).as_posix()
         if rel in tests:
             continue
-        indexed = index_test_file(rel, file.read_text(encoding="utf-8"))
+        indexed = _index_path(root, rel)
         if indexed is not None:
             helpers[module_name(rel)] = indexed
-    return follow_reexports(widen_index(tests, helpers), module_reader(root))
+    return helpers
+
+
+def _reached_helpers(
+    root: Path, tests: dict[str, TestFile]
+) -> dict[str, TestFile]:
+    """The modules under ``test/`` that *tests* reach, transitively."""
+    helpers = {module_name(p): t for p, t in tests.items()}
+    pending = [m for t in tests.values() for m in t.test_imports]
+    while pending:
+        module = pending.pop()
+        if module in helpers:
+            continue
+        stem = PurePosixPath(*module.split("."))
+        for rel in (f"{stem}.py", f"{stem}/__init__.py"):
+            if (root / rel).is_file():
+                indexed = _index_path(root, rel)
+                if indexed is not None:
+                    helpers[module] = indexed
+                    pending += indexed.test_imports
+                break
+    return helpers

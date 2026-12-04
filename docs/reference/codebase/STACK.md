@@ -71,10 +71,10 @@ It has no backend; it reads JSON and TypeScript exported from the Python side (`
 # Install all deps (including dev)
 uv sync --dev
 
-# Run unit tests (default — integration tests excluded)
+# Run unit tests (default — integration and ci_only tests excluded)
 uv run pytest --tb=short
 
-# Run ALL tests (unit + integration) on xdist workers. CI runs this command as
+# Run ALL tests (unit, integration and ci_only) on xdist workers. CI runs this command as
 # parallel parts, each over a disjoint slice of test/ (TB-11-002). Reference
 # only: no local gate runs it (PAD-18-003, PAD-18-008, PAD-18-015). The gate
 # an agent runs is `targeted-tests` — see docs/reference/codebase/TESTING.md.

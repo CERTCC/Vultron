@@ -129,8 +129,9 @@ groups:
     rationale: >-
       Integration tests are slower and need more setup than unit tests. The
       `integration` marker lets the default options in `pyproject.toml` leave them out
-      (`-m 'not integration'`), so the unit suite stays fast. A run with `-m ""`
-      includes both.
+      (`-m 'not integration and not ci_only'`), so the unit suite stays
+      fast. A run with `-m ""`
+      includes the integration and `ci_only` tiers too.
 - id: TB-05
   title: Test Data Management
   specs:
@@ -843,6 +844,70 @@ groups:
     relationships:
     - rel_type: refines
       spec_id: TB-14-005
+  - id: TB-14-012
+    priority: MUST
+    kind: project
+    statement: >-
+      Each test MUST fit its tier's time budget and the memory budget that
+      `test/support/budgets.py` names, or carry the `ci_only` marker with a
+      reason. The time budget is half the tier's per-test timeout.
+    rationale: >-
+      A test that needs a minute or a gigabyte is the test a loaded local gate
+      times out or loses to the memory killer, whoever runs it. Half the
+      timeout leaves room for the twofold stretch a loaded host gives a test.
+      The cheap fix comes first: a shared setup, one render, an in-process
+      call. A test that still cannot fit leaves the local gates and stays in
+      CI, so no check is lost. The budget report is advisory, never a red
+      build: a time varies with load, so a time check would fail at random.
+      A test is judged on its file run alone under `-n 0`, and an agent that
+      meets an `OVER` line for a test confirms it that way, then fixes the
+      test or files an issue for it.
+    verification: >-
+      `test/support/test_budgets.py` checks each budget against its tier's
+      timeout, the report's verdict for a test over each budget, the figures
+      the report measures in a real session with and without xdist, and that
+      a `ci_only` test without a reason errors when it runs. Inspection: CI's
+      test parts run with `--budget-report`, so each CI log names every test
+      over budget.
+    relationships:
+    - rel_type: refines
+      spec_id: TB-14-011
+  - id: TB-14-013
+    priority: MUST
+    kind: project
+    statement: >-
+      The default `pytest` run and every local gate command MUST deselect the
+      `ci_only` marker.
+    rationale: >-
+      The marker exists to take a test too costly for a local gate out of
+      it. A run that kept the test would pay the cost the marker removes. A
+      reader who re-runs one such test by hand passes `-m ""`, which is
+      outside this rule. A run whose every selected test is `ci_only` passes,
+      as an empty selection does, rather than exit 5.
+    verification: >-
+      `test/support/test_budgets.py` runs one plain, one `integration` and one
+      `ci_only` test under the `-m` expression of `addopts` and of the printed
+      gate command (`GATE_MARKERS`), and checks which of the three each
+      selects. It also checks that a run of only `ci_only` tests exits 0.
+    relationships:
+    - rel_type: refines
+      spec_id: TB-14-012
+  - id: TB-14-014
+    priority: MUST
+    kind: project
+    statement: >-
+      The CI test job MUST run every `ci_only` test.
+    rationale: >-
+      A test leaves the local gates only because it still runs somewhere that
+      GitHub requires before a merge. A CI run that dropped the marker would
+      lose the check in silence.
+    verification: >-
+      `test/support/test_budgets.py` runs one plain, one `integration` and one
+      `ci_only` test under the `-m` expression of `python-app.yml`'s test
+      parts, and checks that it selects all three.
+    relationships:
+    - rel_type: refines
+      spec_id: TB-14-012
 - id: TB-15
   title: Test Starting Points on the Scenario Tree
   specs:

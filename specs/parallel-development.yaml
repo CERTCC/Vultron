@@ -2700,7 +2700,7 @@ groups:
           `test/metadata/test_targeted_tests.py::test_no_directory_is_selected_whole`
           and `::test_a_changed_test_file_under_a_whole_repo_rule_dir_is_selected`
           pin the set, and
-          `test/ci/test_python_app_test_parts.py::test_ci_collects_each_ci_only_directory_in_full`
+          `test/ci/test_python_app_test_parts.py::test_ci_collects_each_whole_repo_rule_directory_in_full`
           checks that CI still collects both directories in full.
         see_also:
         - spec_id: PAD-18-015
@@ -2716,7 +2716,7 @@ groups:
           Every local gate that selects test files MUST select them with the
           integration marker enabled.
         rationale: >-
-          `addopts` carries `-m 'not integration'`, which drops marker-bearing tests
+          `addopts` deselects `integration`, which drops marker-bearing tests
           from a file list. Enabling the marker keeps those tests in the gate.
           Stated over every gate, not the fix-commit gate alone: the first-push
           gate selects the same way (PAD-18-001), and so does the conflict-merge
@@ -2724,10 +2724,12 @@ groups:
           marker unspecified for the other two.
         verification: >-
           Inspection: the gate command in `create-pr` Phase 3, in `pr-execute`
-          Phase 5 Step 3, and after a conflict merge overrides the
-          `not integration` default. Test: `test/metadata/test_targeted_tests.py`
-          checks that the command `pytest_argv` prints carries `-m ""` for every
-          selection, whatever the diff.
+          Phase 5 Step 3, and after a conflict merge overrides the `addopts`
+          default, which deselects `integration`. Test: `test/metadata/test_targeted_tests.py`
+          checks that the command `pytest_argv` prints carries
+          `-m 'not ci_only'` (`GATE_MARKERS`) for every selection, whatever the
+          diff, and `test/support/test_budgets.py` checks that this expression
+          selects an integration-marked test.
         relationships:
         - rel_type: uses_definition
           spec_id: PAD-18-002

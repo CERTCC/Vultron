@@ -110,8 +110,9 @@ and the block's final `(exit $rc)` would report the gate's status — a passing
 
 The printed command starts with `run-heavy.py`, so the gate takes one of the
 host's heavy-check slots, and then runs under the wall-clock ceiling. It
-carries `-m ""`, so integration-marked tests among the selected files are not
-deselected by the `addopts` default (PAD-18-011).
+carries `-m 'not ci_only'`, so integration-marked tests among the selected
+files are not deselected by the `addopts` default (PAD-18-011), and the tests
+that cannot fit their time or memory budget are left to CI (TB-14-013).
 
 When no test maps to the diff (a script outside `vultron/`, a module nothing
 imports), the set is empty. `--pytest` then prints an `echo` that says so and
@@ -170,9 +171,10 @@ Do not append it to the printed command: on an empty set that command is an
   passing-looking tail above a non-zero `exit:`. Trust the code.
 - `filterwarnings = ["error"]` in `pyproject.toml` — warnings are test errors; fix root
   cause, do not suppress.
-- Integration tests are excluded from the default interactive run by
-  `addopts = "-m 'not integration'"`. Keep the gate's `-m ""` so
-  integration-marked tests among the selected files still run (PAD-18-011).
+- Integration and `ci_only` tests are excluded from the default interactive run
+  by `addopts = "-m 'not integration and not ci_only'"`. Keep the gate's
+  `-m 'not ci_only'` so integration-marked tests among the selected files still
+  run (PAD-18-011). Re-run a `ci_only` test by hand with `-m ""`.
 - Treat all failures as branch-owned by default; clean-base proof is required before
   classifying as pre-existing.
 - **Never re-run the gate to get more output.** Full pytest output is written

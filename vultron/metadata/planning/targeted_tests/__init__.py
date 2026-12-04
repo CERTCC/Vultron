@@ -30,9 +30,11 @@ Output contract (stable; pipeline skills parse it):
 - **Selection mode** (default) exits 0 and prints the targeted set, one path
   per line: the change's own tests only, with no directory selected whole
   (PAD-18-002). ``--pytest`` prints instead a single runnable command line;
-  it carries ``-m ""`` to override the ``-m 'not integration'`` default in
-  ``addopts``, so integration-marked tests among the selected files still
-  run (PAD-18-011), and it always carries the selected paths. When the set
+  it carries ``-m 'not ci_only'`` to override the ``-m 'not integration and
+  not ci_only'`` default in ``addopts``, so integration-marked tests among
+  the selected files still run (PAD-18-011) and the tests that cannot fit
+  their time or memory budget are left to CI (#6855), and it always carries
+  the selected paths. When the set
   is empty it prints :data:`NO_TEST_GATE`, an ``echo`` that exits 0, never a
   path-free ``pytest`` (PAD-18-003). ``--json`` prints ``{"tests",
   "unbounded", "unmapped", "pytest"}``, its ``pytest`` the same command.
@@ -134,6 +136,7 @@ from vultron.metadata.planning.targeted_tests.index import (
 )
 from vultron.metadata.planning.targeted_tests.selection import (
     GATE_CEILING,
+    GATE_MARKERS,
     NO_TEST_GATE,
     branch_overlap,
     gate_argv,
@@ -145,6 +148,7 @@ from vultron.metadata.planning.targeted_tests.selection import (
 
 __all__ = [
     "GATE_CEILING",
+    "GATE_MARKERS",
     "NO_TEST_GATE",
     "branch_overlap",
     "build_index",

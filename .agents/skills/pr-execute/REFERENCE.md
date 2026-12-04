@@ -488,8 +488,9 @@ overlap (`merge_reason: "deferred"`, `sync_commit_ref: null`) is not a merge
 that never happened.
 
 `integration_tests_run` is `true` when a gate run in Phase 5 selected a test
-file carrying the `integration` marker. Every gate carries `-m ""`, so a
-selected integration test runs (PAD-18-011); no gate selects the whole suite.
+file carrying the `integration` marker. Every gate carries `-m 'not ci_only'`,
+so a selected integration test runs (PAD-18-011); no gate selects the whole
+suite.
 
 ### `suite_runs` Fields and the Suite runs count
 

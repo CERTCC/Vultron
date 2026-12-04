@@ -92,7 +92,10 @@ class TestProblemWordScan:
         )
 
 
+# One worker for the class, so a run builds the inventory once: spread over
+# three workers by `--dist loadgroup`, it was built three times (#6855).
 @pytest.mark.integration
+@pytest.mark.xdist_group("decision_audit_inventory")
 class TestBuildInventory:
     def test_real_repo_produces_ranked_candidates(
         self, inventory: list[Candidate]
