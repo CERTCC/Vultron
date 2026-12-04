@@ -142,8 +142,9 @@ class CaseEventInterval(BaseModel):
         length: The time from :attr:`start` to the end, the close or the
             as-of time; ``None`` exactly when :attr:`form` is unknown.
         unknown_reason: Why the interval is unknown; set exactly then.
-        gaps: Every data-gap label of the interval's ends, in enumeration
-            order (CEH-07-008).
+        gaps: Every data-gap label of the events the interval is measured
+            between, its start and its end or close, in enumeration order
+            (CEH-07-008).
     """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
@@ -184,9 +185,47 @@ class CaseEventInterval(BaseModel):
             problems.append("an interval names a second event or a close")
         if self.order is IntervalOrder.TIE and self.end is None:
             problems.append("a tie needs both ends recorded")
+        if self.order is IntervalOrder.TIE and self.length not in (
+            None,
+            timedelta(0),
+        ):
+            problems.append("a tie has a length of 0")
+        problems.extend(self._ends_problems())
         if problems:
             raise ValueError("; ".join(problems))
         return self
+
+    def _ends_problems(self) -> list[str]:
+        """The start, end and close are occurrences of what they stand for."""
+        first, other = (
+            (self.b, self.a)
+            if self.order is IntervalOrder.B_FIRST
+            else (self.a, self.b)
+        )
+        problems: list[str] = []
+        if not first.matches(self.start):
+            problems.append(
+                "the start is not an event of the end that came first"
+            )
+        if self.end is not None and not other.matches(self.end):
+            problems.append("the end is not an event of the other end")
+        if self.close is not None and not _closes(self.close, other):
+            problems.append(
+                "the close is not the case close or the report close of "
+                "the end it cut off"
+            )
+        return problems
+
+
+def _closes(close: CaseEvent, end: IntervalEnd) -> bool:
+    """Whether *close* stops *end* from being recorded (CEH-07-003)."""
+    if close.kind is EventKind.CASE_CLOSED:
+        return True
+    return (
+        close.kind is EventKind.REPORT_CLOSED
+        and end.participant is not None
+        and close.participant == end.participant
+    )
 
 
 #: Whether each known form names its second event and its close; an unknown
@@ -216,15 +255,11 @@ def _close_of(
     the case close, whichever is first; a case-level event only by the case
     close.
     """
-    closes = [IntervalEnd(kind=EventKind.CASE_CLOSED)]
-    if end.participant is not None:
-        closes.append(
-            IntervalEnd(
-                kind=EventKind.REPORT_CLOSED, participant=end.participant
-            )
-        )
-    found = [c for c in (_first(events, close) for close in closes) if c]
-    return min(found, key=lambda event: event.log_index, default=None)
+    return min(
+        (event for event in events if _closes(event, end)),
+        key=lambda event: event.log_index,
+        default=None,
+    )
 
 
 def _time(event: CaseEvent, clock: IntervalClock) -> datetime | None:
@@ -255,16 +290,23 @@ def case_event_interval(
     history the reading holds, ``CaseEventHistory.events`` or its prefix
     ending at a past entry; no event in it is filtered by time (CEH-07-005).
     *as_of* is on *clock* and measures an open interval; it is no earlier
-    than the entry the history ends at.  *unobservable* is the set of event
+    than the entry the history ends at, which the query checks on commit
+    stamps.  *unobservable* is the set of event
     kinds the source cannot observe, as ``CaseReading.unobservable_events``
     declares it: an end of such a kind makes the interval unknown
     (CEH-07-009).
 
     Returns ``None`` when neither end is recorded (CEH-07-002).
 
+    On claimed times a done interval is negative when the later entry
+    claims an earlier time, and the query reports it as it is.
+
     Raises:
-        ValueError: An open interval's start is later than *as_of*.
+        ValueError: *as_of* names no time zone, is before the commit stamp
+            of the history's last entry (on commit stamps), or is before an
+            open interval's start.
     """
+    _check_as_of(events, as_of, clock)
     first_a, first_b = _first(events, a), _first(events, b)
     if first_a is None and first_b is None:
         return None
@@ -335,6 +377,23 @@ def _require_time(event: CaseEvent, clock: IntervalClock) -> datetime:
             f"the event at log index {event.log_index} has no {clock} time"
         )
     return time
+
+
+def _check_as_of(
+    events: Sequence[CaseEvent], as_of: datetime, clock: IntervalClock
+) -> None:
+    """Refuse an as-of time with no zone, or, on commit stamps, one before
+    the last entry the history holds."""
+    if as_of.utcoffset() is None:
+        raise ValueError(f"as-of time {as_of.isoformat()} names no time zone")
+    if clock is IntervalClock.COMMITTED and events:
+        last = max(events, key=lambda event: event.log_index)
+        if as_of < last.committed_at:
+            raise ValueError(
+                f"as-of time {as_of.isoformat()} is before the commit stamp "
+                f"of the last entry the history holds, at log index "
+                f"{last.log_index} ({last.committed_at.isoformat()})"
+            )
 
 
 def _ordered(

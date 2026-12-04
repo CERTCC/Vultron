@@ -1263,7 +1263,8 @@ groups:
     statement: >-
       An interval MUST be one of done, open at an as-of time the caller passes, cut
       off by a close, or unknown, and a cut-off interval MUST name its close; when
-      neither event is recorded the layer MUST return no interval.
+      neither event is recorded the layer MUST return no interval, whatever kinds the
+      caller marks unobservable.
     rationale: >-
       An interval to an event that has not happened is censored, not missing, and a
       measure that treats it as missing biases every average toward the cases that
@@ -1274,7 +1275,9 @@ groups:
       `test/measure/history/test_intervals.py::test_a_vendors_f_after_its_own_close_is_cut_off_naming_the_close`
       the cut-off form and its close, and
       `test/measure/history/test_intervals.py::test_with_neither_end_recorded_there_is_no_interval`
-      that neither end recorded gives no interval.
+      that neither end recorded gives no interval, and
+      `test/measure/history/test_intervals.py::test_with_neither_end_recorded_an_unobservable_end_gives_no_interval`
+      that an unobservable end does not change that.
     relationships:
     - rel_type: extends
       spec_id: CEH-07-001
@@ -1284,13 +1287,16 @@ groups:
     statement: >-
       A participant's event MUST be cut off by that participant's report close or the
       case close, whichever is first; a case-level event only by the case close. A
-      second event recorded after that close MUST make the interval done.
+      second event recorded after that close MUST make the interval done, and a close
+      recorded before the first event MUST give a cut-off interval of 0.
     rationale: >-
       The CASE_MANAGER refuses every later activity of a closed sender, so a closed
       participant can no longer report its own fix or deployment, while the case still
       records attacks until it closes. Another sender can still report for a closed
       participant, as the Case Owner can report a deployment for a deployer, so a
-      recorded event ends the interval however late it comes.
+      recorded event ends the interval however late it comes. A close before the first
+      event left the other event no time to be recorded in, and a negative length
+      would read as a broken order.
     verification: >-
       `test/measure/history/test_intervals.py::test_a_vendors_f_after_its_own_close_is_cut_off_naming_the_close`
       asserts a vendor's fix is cut off by its own close,
@@ -1299,7 +1305,10 @@ groups:
       `test/measure/history/test_intervals.py::test_a_case_level_event_is_cut_off_by_the_case_close`
       that the case close cuts off a case-level event, and
       `test/measure/history/test_intervals.py::test_a_deployers_d_reported_after_its_close_is_done`
-      that a deployment reported after the deployer's close makes the interval done.
+      that a deployment reported after the deployer's close makes the interval done,
+      and
+      `test/measure/history/test_intervals.py::test_a_close_before_the_recorded_end_cuts_the_interval_off_at_zero`
+      that a close before the first event gives 0.
     relationships:
     - rel_type: refines
       spec_id: CEH-07-002
@@ -1314,12 +1323,16 @@ groups:
       Events of separate entries are ordered by log index however close their times,
       and a tie is one entry. Both directions are the same computation: for a fix
       before attacks, the fix coming first gives the warning time and the attack
-      coming first gives the recovery time.
+      coming first gives the recovery time. On claimed times a done interval is
+      negative when the later entry claims an earlier time, and the layer reports it
+      as it is.
     verification: >-
       `test/measure/history/test_intervals.py::test_the_interval_runs_from_whichever_end_came_first`
       asserts the order and length of each direction and of a tie, and
       `test/measure/history/test_intervals.py::test_a_tie_is_zero_whatever_the_events_clocks_say`
-      that a tie is 0.
+      that a tie is 0, and
+      `test/measure/history/test_intervals.py::test_a_done_interval_on_claimed_times_can_be_negative`
+      that a claimed-time interval keeps its sign.
     relationships:
     - rel_type: extends
       spec_id: CEH-07-001
@@ -1337,7 +1350,7 @@ groups:
       `test/measure/history/test_intervals.py::test_the_query_reads_only_the_history_the_caller_passes`
       asserts a prefix gives the prefix's interval, and
       `test/measure/history/test_intervals.py::test_no_event_is_filtered_by_time`
-      that an event stamped after the as-of time still ends the interval.
+      that an event claiming a time after the as-of time still ends the interval.
   - id: CEH-07-006
     priority: MUST_NOT
     kind: project
@@ -1358,8 +1371,9 @@ groups:
     kind: project
     statement: >-
       The caller MUST choose commit stamps or claimed times, commit stamps by default;
-      the layer MUST NOT take the two ends from different clocks, and MUST report an
-      interval on claimed times as unknown when an end states none.
+      the layer MUST NOT take the times an interval is measured between from different
+      clocks, and MUST report an interval on claimed times as unknown when its start,
+      its second event or its close states none.
     rationale: >-
       All commit stamps come from one clock, so they are the default for an interval
       spanning two senders. Claimed times suit an interval inside one sender. Falling
@@ -1378,14 +1392,18 @@ groups:
     priority: MUST
     kind: project
     statement: >-
-      An interval MUST carry every gap label of its two ends.
+      An interval MUST carry every gap label of the events it is measured between: its
+      start, and its second event or the close that cut it off.
     rationale: >-
-      A metric that uses an event with a data gap has the same gap.
+      A metric that uses an event with a data gap has the same gap, and a cut-off
+      interval is measured to its close.
     verification: >-
       `test/measure/history/test_intervals.py::test_an_interval_carries_every_gap_label_of_its_ends`
       asserts an interval carries the labels of both ends, and
       `test/measure/history/test_intervals.py::test_an_open_interval_carries_its_start_events_gaps`
-      that an open interval carries its start's.
+      that an open interval carries its start's, and
+      `test/measure/history/test_intervals.py::test_a_cut_off_interval_carries_its_closes_gaps`
+      that a cut-off interval carries its close's.
     relationships:
     - rel_type: depends_on
       spec_id: CEH-03-010

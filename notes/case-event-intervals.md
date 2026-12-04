@@ -145,10 +145,12 @@ IDs are proposals; each Task takes the next free ID in the named group.
   participant's event, from the event times it records, storing no interval.
 - An interval MUST be one of done, open at an as-of time the caller passes,
   cut off by a close, or unknown, and a cut-off interval MUST name its close;
-  when neither event is recorded the layer MUST return no interval.
+  when neither event is recorded the layer MUST return no interval, whatever
+  kinds the caller marks unobservable.
 - A participant's event MUST be cut off by that participant's report close or
   the case close, whichever is first; a case-level event only by the case close.
-  A second event recorded after that close MUST make the interval done.
+  A second event recorded after that close MUST make the interval done, and a
+  close recorded before the first event MUST give a cut-off interval of 0.
 - The interval MUST run from whichever of the two events came first by log
   index, and MUST state which came first; when one entry records both, the
   interval MUST be 0 and stated as a tie.
@@ -156,9 +158,11 @@ IDs are proposals; each Task takes the next free ID in the named group.
   filtering no event by time.
 - The layer MUST NOT read a clock to compute an interval.
 - The caller MUST choose commit stamps or claimed times, commit stamps by
-  default; the layer MUST NOT take the two ends from different clocks, and MUST
-  report an interval on claimed times as unknown when an end states none.
-- An interval MUST carry every gap label of its two ends.
+  default; the layer MUST NOT take the times an interval is measured between
+  from different clocks, and MUST report an interval on claimed times as unknown
+  when its start, its second event or its close states none.
+- An interval MUST carry every gap label of the events it is measured between:
+  its start, and its second event or the close that cut it off.
 - An interval with an end in the caller's set of unobservable event kinds MUST
   be unknown.
 - The layer MUST NOT judge an interval against a limit.

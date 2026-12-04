@@ -334,12 +334,13 @@ def test_the_query_reads_only_the_history_the_caller_passes() -> None:
 
 @pytest.mark.spec("CEH-07-005")
 def test_no_event_is_filtered_by_time() -> None:
-    # The second end is stamped after the as-of time and still ends it.
-    interval = case_event_interval([_fix(1), _attack(50)], F, A, as_of=_at(10))
-    assert interval is not None
+    # On claimed times the second end claims a time after the as-of time,
+    # and it still ends the interval.
+    events = [_fix(1, claimed_hours=1), _attack(5, claimed_hours=200)]
+    interval = _interval(events, clock=IntervalClock.CLAIMED)
     assert (interval.form, interval.length) == (
         IntervalForm.DONE,
-        timedelta(hours=49),
+        timedelta(hours=199),
     )
 
 
@@ -358,15 +359,47 @@ def test_the_query_module_reads_no_clock() -> None:
     clock_reads = {"now", "utcnow", "today", "time", "monotonic"}
     called = {
         node.func.attr
+        if isinstance(node.func, ast.Attribute)
+        else getattr(node.func, "id", "")
         for node in ast.walk(tree)
-        if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
+        if isinstance(node, ast.Call)
+    }
+    imported = {
+        alias.name.split(".")[0]
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Import | ast.ImportFrom)
+        for alias in node.names
+    } | {
+        (node.module or "").split(".")[0]
+        for node in ast.walk(tree)
+        if isinstance(node, ast.ImportFrom)
     }
     assert not called & clock_reads
+    assert not imported & {"time", "zoneinfo"}
 
 
 def test_an_as_of_time_before_an_open_intervals_start_is_refused() -> None:
     with pytest.raises(ValueError, match="before the open interval's start"):
-        case_event_interval([_fix(5)], F, A, as_of=_at(4))
+        case_event_interval(
+            [_fix(5, claimed_hours=5)],
+            F,
+            A,
+            as_of=_at(4),
+            clock=IntervalClock.CLAIMED,
+        )
+
+
+@pytest.mark.spec("CEH-07-005")
+def test_an_as_of_time_before_the_last_entry_is_refused_on_commit_stamps() -> (
+    None
+):
+    with pytest.raises(ValueError, match="last entry the history holds"):
+        case_event_interval([_fix(1), _attack(50)], F, A, as_of=_at(10))
+
+
+def test_an_as_of_time_with_no_time_zone_is_refused() -> None:
+    with pytest.raises(ValueError, match="names no time zone"):
+        case_event_interval([_fix(1)], F, A, as_of=_AS_OF.replace(tzinfo=None))
 
 
 # --- CEH-07-007: the clock ---------------------------------------------------
@@ -379,6 +412,20 @@ def test_commit_stamps_are_the_default_clock() -> None:
     )
     assert interval.clock is IntervalClock.COMMITTED
     assert interval.length == timedelta(hours=3)
+
+
+@pytest.mark.spec("CEH-07-004")
+@pytest.mark.spec("CEH-07-007")
+def test_a_done_interval_on_claimed_times_can_be_negative() -> None:
+    # The later entry claims an earlier time; the query reports it as is.
+    interval = _interval(
+        [_fix(1, claimed_hours=5), _attack(4, claimed_hours=2)],
+        clock=IntervalClock.CLAIMED,
+    )
+    assert (interval.order, interval.length) == (
+        IntervalOrder.A_FIRST,
+        timedelta(hours=-3),
+    )
 
 
 @pytest.mark.spec("CEH-07-007")
@@ -450,6 +497,20 @@ def test_an_open_interval_carries_its_start_events_gaps() -> None:
     assert _interval(events).gaps == (GapLabel.SEATED_AT_CREATION,)
 
 
+@pytest.mark.spec("CEH-07-008")
+def test_a_cut_off_interval_carries_its_closes_gaps() -> None:
+    close = _event(
+        EventKind.CASE_CLOSED, 6, gaps=(GapLabel.STAMPED_WHEN_NEXT_HANDLED,)
+    )
+    events = [_fix(1, gaps=(GapLabel.SEATED_AT_CREATION,)), close]
+    interval = _interval(events)
+    assert interval.form is IntervalForm.CUT_OFF
+    assert interval.gaps == (
+        GapLabel.SEATED_AT_CREATION,
+        GapLabel.STAMPED_WHEN_NEXT_HANDLED,
+    )
+
+
 @pytest.mark.spec("CEH-07-009")
 @pytest.mark.parametrize(
     "events",
@@ -466,6 +527,20 @@ def test_an_unobservable_end_makes_the_interval_unknown(
     assert interval.form is IntervalForm.UNKNOWN
     assert interval.unknown_reason is UnknownReason.UNOBSERVABLE
     assert interval.length is None
+
+
+@pytest.mark.spec("CEH-07-002")
+@pytest.mark.spec("CEH-07-009")
+def test_with_neither_end_recorded_an_unobservable_end_gives_no_interval() -> (
+    None
+):
+    events = [_event(CSEvent.P, 1)]
+    assert (
+        case_event_interval(
+            events, F, A, as_of=_AS_OF, unobservable=frozenset({CSEvent.A})
+        )
+        is None
+    )
 
 
 @pytest.mark.spec("CEH-07-009")
@@ -506,30 +581,80 @@ def test_the_query_takes_no_limit_and_returns_no_verdict() -> None:
 # --- the result refuses a misshapen interval -------------------------------
 
 
+_DONE = [_fix(1), _attack(4)]
+
+
 @pytest.mark.parametrize(
-    "overrides",
+    ("events", "overrides", "problem"),
     [
-        pytest.param({"length": None}, id="done without a length"),
-        pytest.param({"end": None}, id="done without its second event"),
         pytest.param(
+            _DONE, {"length": None}, "has no length", id="done, no length"
+        ),
+        pytest.param(
+            _DONE,
+            {"end": None},
+            "names its second event",
+            id="done, no second event",
+        ),
+        pytest.param(
+            _DONE,
             {"unknown_reason": UnknownReason.UNOBSERVABLE},
+            "carries a reason",
             id="done with a reason",
         ),
         pytest.param(
-            {"form": IntervalForm.CUT_OFF}, id="cut off without a close"
+            _DONE,
+            {"form": IntervalForm.CUT_OFF, "end": None},
+            "names no second event and its close",
+            id="cut off, no close",
         ),
         pytest.param(
-            {
-                "form": IntervalForm.OPEN,
-                "end": None,
-                "order": IntervalOrder.TIE,
-            },
+            [_fix(1)],
+            {"close": _case_closed(5)},
+            "names no second event and no close",
+            id="open with a close",
+        ),
+        pytest.param(
+            [_attack(1), _report_closed(3)],
+            {"end": _fix(5)},
+            "a second event or a close",
+            id="both an end and a close",
+        ),
+        pytest.param(
+            [_fix(1)],
+            {"order": IntervalOrder.TIE},
+            "a tie needs both ends",
             id="open tie",
+        ),
+        pytest.param(
+            [_fix(3), _attack(3)],
+            {"length": timedelta(hours=1)},
+            "a tie has a length of 0",
+            id="tie with a length",
+        ),
+        pytest.param(
+            _DONE,
+            {"order": IntervalOrder.B_FIRST},
+            "the start is not an event of the end that came first",
+            id="order disagrees with the start",
+        ),
+        pytest.param(
+            _DONE,
+            {"end": _event(CSEvent.X, 4)},
+            "the end is not an event of the other end",
+            id="end of another kind",
+        ),
+        pytest.param(
+            [_attack(1), _report_closed(3)],
+            {"close": _report_closed(3, VENDOR_2)},
+            "not the case close or the report close",
+            id="another participant's close",
         ),
     ],
 )
-def test_a_misshapen_interval_is_refused(overrides: dict[str, object]) -> None:
-    interval = _interval([_fix(1), _attack(4)])
-    fields = {**interval.model_dump(), **overrides}
-    with pytest.raises(ValidationError):
+def test_a_misshapen_interval_is_refused(
+    events: list[CaseEvent], overrides: dict[str, object], problem: str
+) -> None:
+    fields = {**dict(_interval(events)), **overrides}
+    with pytest.raises(ValidationError, match=problem):
         CaseEventInterval.model_validate(fields)

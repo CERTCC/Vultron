@@ -327,15 +327,17 @@ The interval has one of four forms:
 | Done | The ledger records both events | The time of the later event minus the time of the first event |
 | Open | The ledger records one event, and no close stopped the other event | The as-of time minus the time of the first event |
 | Cut off | The ledger records one event, and a close stopped the other event | The time of the close minus the time of the first event, and the result names the close |
-| Unknown | An end has no claimed time on the claimed-time clock, or the source cannot observe the kind of an end | No length |
+| Unknown | On the claimed-time clock, the first event, the later event or the close has no claimed time, or the source cannot observe the kind of an end | No length |
 
 When the ledger records neither event, the query returns no interval.
+On the claimed-time clock, a done interval is negative when the later entry claims an earlier time.
+The caller passes an as-of time with a time zone, and on the commit-stamp clock the as-of time is no earlier than the last entry of the history.
 
 A close stops an event of a participant when the close is the report close of that participant or the case close, whichever came first.
 A close stops an event of the case, such as $\evX$ or $\evA$, only when the close is the case close.
 When the close came before the first event, the cut-off interval has a length of zero.
 Another sender can report an event for a participant after that participant closed its report, and the interval is then done.
-An interval carries every data gap of its two ends.
+An interval carries every data gap of its first event and of its later event or close.
 
 ---
 
