@@ -62,6 +62,7 @@ What records hold the embargoes of a case and the consent of each participant to
 - **One fact, recorded once.** Two records of the same fact can disagree, and they did (Concern #3884).
 - **Every fact about an object is on that object**, so a message about the object can state the change.
 - **Every state that a machine can be in is named and written**, and each state comes only from a written record.
+- **The case keeps everything that happened to it**, including every embargo proposed on it.
 - **The EM state machine stays the protocol's model**: the way its state is stored must not break it, and a defect underneath must show as a refused change.
 - **The content gate must continue to answer exactly "is this participant bound by the embargo in force?"** (CM-10-004).
 - **Agreement to N days is agreement to every shorter period** (EP-05).
@@ -113,7 +114,7 @@ In option 1, EM, "signatory" and "lapsed" are reads that cannot disagree with wh
 
    `REJECTED`, `SUPERSEDED`, `CANCELLED` and `TERMINATED` are final.
    Every step keeps four invariants, and the case refuses a step that would break one:
-   1. At most one embargo is `ACTIVE` or `TERMINATED`.
+   1. At most one embargo is `ACTIVE` or `TERMINATED`: the two statuses share this limit.
    2. A `SUPERSEDED` embargo exists only together with exactly one `ACTIVE` or `TERMINATED` embargo.
    3. No embargo is `PROPOSED` while one is `TERMINATED`.
    4. After a step leaves an embargo `TERMINATED`, no later step adds or changes an embargo.
@@ -204,7 +205,7 @@ In option 1, EM, "signatory" and "lapsed" are reads that cannot disagree with wh
      That `Invite` moves only the invitee's row.
    - `Accept(Invite(EmbargoEvent))` and `Reject(Invite(EmbargoEvent))` from a participant are always the sender's own consent, also when the sender is the Case Owner.
      They cause `AGREE` or `DECLINE` on the sender's row, and no register change (MSM-07-003, MSM-07-004, MSM-07-011).
-     The CASE_MANAGER's own `Reject` of a proposal abandons the proposal (MSM-07-016, EMB-16-001).
+     The CASE_MANAGER's own `Reject` of a proposal records no consent: it abandons the proposal (MSM-07-016, EMB-16-001).
      The CASE_MANAGER refuses a `Reject` from an `AGREED` row on the embargo in force, because the exit from an embargo that binds a participant is withdrawal (MSM-07-014).
      A proposer holds no invitation to its own proposal, so the CASE_MANAGER refuses its `Reject` of that proposal.
      The proposer withdraws the proposal with `Undo(Invite(EmbargoEvent))` (MSM-07-038, ADR-0152).
@@ -251,7 +252,7 @@ In option 1, EM, "signatory" and "lapsed" are reads that cannot disagree with wh
    The Case Owner can delegate the end of the embargo to the CASE_MANAGER (ADR-0118, EMB-03-003).
    For an early end, the Case Owner sends its own `Update` to the CASE_MANAGER.
    The CASE_MANAGER records the Owner's cause as the Owner's claim, and admits the `Update` as the ledger entry, with no `Accept` and no `Update` of its own.
-   When it refuses the `Update`, it sends a refusal notice, as it does for a `THREAT_SIGNAL` cause from the Owner (EMB-13-013, EMB-13-014).
+   It can also refuse the `Update` with a refusal notice, in the same way that it refuses a `THREAT_SIGNAL` cause from the Owner (EMB-13-013, EMB-13-014).
    Two requests can make an embargo reach its end time: the CASE_MANAGER's lazy check, or an outside request such as a Sentinel.
    Both requests use one idempotent path: a request that arrives after the end commits nothing, and gets the answer that the end is already done (EMB-13-003, EMB-13-006, EMB-13-007).
    The CASE_MANAGER refuses an end-time termination claimed before the end time, and a replica that replays it also refuses it (EMB-13-008).
@@ -270,8 +271,9 @@ In option 1, EM, "signatory" and "lapsed" are reads that cannot disagree with wh
    A signatory whose stream is paused applies the end from the notice.
    A later replay of the entry that carries the same act changes nothing.
    An active participant takes the end from the ledger, and the notice changes nothing for it.
-   Of the revisions, only a shorter revision gets a notice: `Announce(<the activating Update>)`, which announces the act that made the revision active.
-   The CASE_MANAGER sends one such notice to each signatory that the fan-out does not reach (CM-31-030).
+   When a shorter revision becomes active, the CASE_MANAGER sends `Announce(<the activating Update>)`, which announces the act that made the revision active.
+   It sends one such notice to each signatory that the fan-out does not reach (CM-31-030).
+   A longer revision needs no notice.
 
 9. **Each change is a ledger entry, and one apply function copies every entry.**
    A ledger entry records one AS2 activity with its object.
