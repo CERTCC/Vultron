@@ -683,9 +683,8 @@ groups:
     priority: MUST
     kind: project
     statement: >-
-      The corpus's per-file fact record (`test/architecture/_fact_record.py`) MUST
-      be built at most once per test run, by one process, and read by every other
-      process of the run.
+      The corpus's fact record (`test/architecture/_fact_record.py`) MUST be built
+      at most once per run, by one process, and read by the run's other processes.
     rationale: >-
       A parsed syntax tree is large, and every xdist worker parsed the corpus for
       itself, so the parse and its memory were paid once per worker. The record keeps
