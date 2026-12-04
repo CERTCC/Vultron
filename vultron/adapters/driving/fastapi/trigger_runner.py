@@ -18,11 +18,14 @@
 A trigger route validates its HTTP body, adds the path's ``actor_id`` to make
 the core request, and hands it to :func:`run_trigger`, which:
 
-1. resolves a case-scoped request's ``case_id`` to the case's full id
+1. resolves the request's ``actor_id`` to the actor's full id
+   (:func:`~vultron.adapters.driving.fastapi.actor_reference.with_full_actor_id`),
+   then a case-scoped request's ``case_id`` to the case's full id
    (:func:`~vultron.adapters.driving.fastapi.case_reference.with_full_case_id`),
-   so the core never receives a short id and the tree's ``/case_id`` seed is
-   the full id (ADR-0032, BT-25-007); an unknown case is refused here, as
-   the structured 404 of a ``VultronNotFoundError`` for the case;
+   so the core never receives a short id: the tree runs as the full actor id
+   and its ``/case_id`` seed is the full case id (ADR-0032, BT-25-007,
+   BT-25-009); an unknown actor or case is refused here, as the structured
+   404 of a ``VultronNotFoundError`` for it;
 2. calls the :class:`~vultron.core.ports.trigger_dispatcher.TriggerDispatcher`
    under ``domain_error_translation()``, so a domain failure becomes the
    structured 404/409/422 the trigger API promises (TRIG-01-003);
@@ -50,6 +53,9 @@ them, so no route carries its own copy of those checks.
 
 from fastapi import BackgroundTasks
 
+from vultron.adapters.driving.fastapi.actor_reference import (
+    with_full_actor_id,
+)
 from vultron.adapters.driving.fastapi.case_reference import with_full_case_id
 from vultron.adapters.driving.fastapi.deps import outbox_store
 from vultron.adapters.driving.fastapi.errors import domain_error_translation
@@ -105,8 +111,9 @@ def run_trigger(
 
     Args:
         request: The core request the route built: its validated body plus
-            the path's ``actor_id``.  A case-scoped request may name its case
-            by short id; it is dispatched with the case's full id.
+            the path's ``actor_id``.  It may name its actor, and a
+            case-scoped request its case, by short id; it is dispatched with
+            the full ids.
         dispatcher: The driving port, from ``Depends(get_trigger_dispatcher)``.
         dl: The addressed actor's store, from ``Depends(get_trigger_dl)``;
             the store the use case runs against, and the outbox flushed unless
@@ -119,12 +126,13 @@ def run_trigger(
 
     Raises:
         HTTPException: A translated domain error (TRIG-01-003), including
-            the 404 for a case-scoped request naming no case *dl* holds.
+            the 404 for a request naming no actor, or a case-scoped request
+            naming no case, *dl* holds.
         VultronError: A domain error ``domain_error_translation()`` has no
             HTTP mapping for; it propagates for the route to decide.
     """
     with domain_error_translation():
-        request = with_full_case_id(request, dl)
+        request = with_full_case_id(with_full_actor_id(request, dl), dl)
         result = dispatcher.trigger(request, outbox_store(dl))
     flush_id, flush_dl = request.actor_id, dl
     if isinstance(result, EmittingResult):

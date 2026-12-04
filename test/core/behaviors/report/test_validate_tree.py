@@ -34,6 +34,8 @@ from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.adapters.driven.trigger_activity_adapter import (
     TriggerActivityAdapter,
 )
+from vultron.core.behaviors.act_key_scope import with_act_keys
+from vultron.core.behaviors.act_keys import REPORT_ID
 from vultron.core.behaviors.bridge import BTBridge, BTExecutionResult
 from vultron.core.behaviors.call_out.answer import CallOutAnswer
 from vultron.core.behaviors.call_out.backend import CallOutBackend
@@ -337,10 +339,7 @@ def test_create_validate_report_tree_returns_selector(
     report: VulnerabilityReport, offer: VultronOffer
 ) -> None:
     """Tree factory returns Selector root node."""
-    tree = create_validate_report_tree(
-        report_id=report.id_,
-        offer_id=offer.id_,
-    )
+    tree = create_validate_report_tree(offer_id=offer.id_)
 
     assert tree is not None
     assert tree.name == "ValidateReportBT"
@@ -367,10 +366,7 @@ def test_tree_structure_matches_spec(
     nothing (RSH-08-006), and every case-dependent precondition is checked
     before the send (ID-04-005).
     """
-    tree = create_validate_report_tree(
-        report_id=report.id_,
-        offer_id=offer.id_,
-    )
+    tree = create_validate_report_tree(offer_id=offer.id_)
 
     # Root: Selector[idempotency exit, validation flow]
     assert len(tree.children) == 2
@@ -413,11 +409,13 @@ def _run_validate(
     offer_id: str,
 ) -> BTExecutionResult:
     """Run the trigger-side validate-report tree as *actor_id*."""
-    tree = create_validate_report_tree(
-        report_id=report_id,
-        offer_id=offer_id,
-        call_out=_ALWAYS_SUCCEED_BUNDLE,
-        sender_actor_id=actor_id,
+    tree = with_act_keys(
+        create_validate_report_tree(
+            offer_id=offer_id,
+            call_out=_ALWAYS_SUCCEED_BUNDLE,
+            sender_actor_id=actor_id,
+        ),
+        {REPORT_ID: report_id},
     )
     return run_tree(
         bridge,
@@ -536,10 +534,11 @@ def test_tree_execution_early_exit_already_valid(
     )
     outbox_before = _outbox(datalayer, actor_id)
 
-    tree = create_validate_report_tree(
-        report_id=report.id_,
-        offer_id=offer.id_,
-        call_out=_ALWAYS_SUCCEED_BUNDLE,
+    tree = with_act_keys(
+        create_validate_report_tree(
+            offer_id=offer.id_, call_out=_ALWAYS_SUCCEED_BUNDLE
+        ),
+        {REPORT_ID: report.id_},
     )
 
     # Act: Execute tree
@@ -714,10 +713,7 @@ def test_tree_execution_missing_datalayer_fails(
     offer: VultronOffer,
 ) -> None:
     """Tree fails gracefully if DataLayer not in blackboard."""
-    tree = create_validate_report_tree(
-        report_id=report.id_,
-        offer_id=offer.id_,
-    )
+    tree = create_validate_report_tree(offer_id=offer.id_)
 
     # Act: Execute without DataLayer in blackboard
     result = run_tree(
@@ -725,6 +721,7 @@ def test_tree_execution_missing_datalayer_fails(
         tree=tree,
         actor_id=actor_id,
         datalayer=None,  # Missing DataLayer
+        report_id=report.id_,
     )
 
     # Assert: Tree fails
@@ -738,10 +735,7 @@ def test_tree_execution_missing_actor_id_fails(
     offer: VultronOffer,
 ) -> None:
     """Tree fails gracefully if actor_id not in blackboard."""
-    tree = create_validate_report_tree(
-        report_id=report.id_,
-        offer_id=offer.id_,
-    )
+    tree = create_validate_report_tree(offer_id=offer.id_)
 
     # Act: Execute without actor_id in blackboard
     result = run_tree(
@@ -749,6 +743,7 @@ def test_tree_execution_missing_actor_id_fails(
         tree=tree,
         actor_id=None,  # Missing actor_id
         datalayer=datalayer,
+        report_id=report.id_,
     )
 
     # Assert: Tree short-circuits via early exit (CheckRMStateValid returns SUCCESS on error)
@@ -775,9 +770,9 @@ def test_tree_execution_missing_report_fails(
     # Arrange: Use non-existent report ID — no case will exist for it
     fake_report_id = "https://example.org/reports/non-existent"
 
-    tree = create_validate_report_tree(
-        report_id=fake_report_id,
-        offer_id=offer.id_,
+    tree = with_act_keys(
+        create_validate_report_tree(offer_id=offer.id_),
+        {REPORT_ID: fake_report_id},
     )
 
     # Act: Execute tree
@@ -914,11 +909,13 @@ def test_tree_execution_actor_isolation() -> None:
     # actor_a validates in its own store.
     result_a = run_tree(
         bridge_a,
-        tree=create_validate_report_tree(
-            report_id=report_id,
-            offer_id=offer_id,
-            call_out=_ALWAYS_SUCCEED_BUNDLE,
-            sender_actor_id=actor_a,
+        tree=with_act_keys(
+            create_validate_report_tree(
+                offer_id=offer_id,
+                call_out=_ALWAYS_SUCCEED_BUNDLE,
+                sender_actor_id=actor_a,
+            ),
+            {REPORT_ID: report_id},
         ),
         actor_id=actor_a,
     )
@@ -934,11 +931,13 @@ def test_tree_execution_actor_isolation() -> None:
     outbox_a_before = _outbox(dl_a, actor_a)
     result_b = run_tree(
         bridge_b,
-        tree=create_validate_report_tree(
-            report_id=report_id,
-            offer_id=offer_id,
-            call_out=_ALWAYS_SUCCEED_BUNDLE,
-            sender_actor_id=actor_b,
+        tree=with_act_keys(
+            create_validate_report_tree(
+                offer_id=offer_id,
+                call_out=_ALWAYS_SUCCEED_BUNDLE,
+                sender_actor_id=actor_b,
+            ),
+            {REPORT_ID: report_id},
         ),
         actor_id=actor_b,
     )
@@ -969,15 +968,13 @@ def test_ensure_embargo_exists_fails_without_case(
     embargo MUST be established before RM.VALID).
     """
     # No case fixture — simulate report submitted but case not yet created.
-    tree = create_validate_report_tree(
-        report_id=report.id_,
-        offer_id=offer.id_,
-    )
+    tree = create_validate_report_tree(offer_id=offer.id_)
     result = run_tree(
         bridge_no_emit,
         tree=tree,
         actor_id=actor_id,
         datalayer=datalayer,
+        report_id=report.id_,
     )
     # EnsureEmbargoExists blocks: no linked case exists (DUR-07-004).
     assert result.status == Status.FAILURE
@@ -1006,10 +1003,9 @@ def test_validate_tree_custom_credibility_factory_used(
         return _Marker(name="CustomCredibility")
 
     bundle = ValidationCallOutBundle(credibility_factory=custom_factory)
-    tree = create_validate_report_tree(
-        report_id=report.id_,
-        offer_id=offer.id_,
-        call_out=bundle,
+    tree = with_act_keys(
+        create_validate_report_tree(offer_id=offer.id_, call_out=bundle),
+        {REPORT_ID: report.id_},
     )
 
     assert sentinel["called"]
@@ -1031,10 +1027,9 @@ def test_validate_tree_custom_validity_factory_used(
         return _Marker(name="CustomValidity")
 
     bundle = ValidationCallOutBundle(validity_factory=custom_factory)
-    tree = create_validate_report_tree(
-        report_id=report.id_,
-        offer_id=offer.id_,
-        call_out=bundle,
+    tree = with_act_keys(
+        create_validate_report_tree(offer_id=offer.id_, call_out=bundle),
+        {REPORT_ID: report.id_},
     )
 
     tree_str = py_trees.display.ascii_tree(tree)
@@ -1059,10 +1054,9 @@ def test_validate_tree_gather_info_factory_signature_accepted(
         return _Marker(name="CustomGather")
 
     bundle = ValidationCallOutBundle(gather_info_factory=gather_factory)
-    tree = create_validate_report_tree(
-        report_id=report.id_,
-        offer_id=offer.id_,
-        call_out=bundle,
+    tree = with_act_keys(
+        create_validate_report_tree(offer_id=offer.id_, call_out=bundle),
+        {REPORT_ID: report.id_},
     )
     assert tree is not None
 
@@ -1085,10 +1079,11 @@ def test_validate_report_tree_case_has_active_embargo(
     """
     from vultron.core.models.case import VulnerabilityCase
 
-    tree = create_validate_report_tree(
-        report_id=report.id_,
-        offer_id=offer.id_,
-        call_out=_ALWAYS_SUCCEED_BUNDLE,
+    tree = with_act_keys(
+        create_validate_report_tree(
+            offer_id=offer.id_, call_out=_ALWAYS_SUCCEED_BUNDLE
+        ),
+        {REPORT_ID: report.id_},
     )
     run_tree(
         bridge,

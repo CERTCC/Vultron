@@ -421,7 +421,7 @@ def test_trigger_validate_report_non_report_offer_returns_404(
 ) -> None:
     """validate-report returns 404 when no VultronOfferRecord exists for the offer_id.
 
-    Per ADR-0035: _resolve_offer_and_report reads VultronOfferRecord; a non-offer
+    Per ADR-0035: FindOfferedReportNode reads VultronOfferRecord; a non-offer
     ID has no record → VultronNotFoundError → HTTP 404.
     """
     resp = client_triggers.post(
@@ -560,7 +560,7 @@ def test_trigger_invalidate_report_non_report_offer_returns_404(
 ) -> None:
     """invalidate-report returns 404 when no VultronOfferRecord exists for the offer_id.
 
-    Per ADR-0035: _resolve_offer_and_report reads VultronOfferRecord; a non-offer
+    Per ADR-0035: FindOfferedReportNode reads VultronOfferRecord; a non-offer
     ID has no record → VultronNotFoundError → HTTP 404.
     """
     resp = client_triggers.post(
@@ -715,7 +715,7 @@ def test_trigger_reject_report_non_report_offer_returns_404(
 ) -> None:
     """reject-report returns 404 when no VultronOfferRecord exists for the offer_id.
 
-    Per ADR-0035: _resolve_offer_and_report reads VultronOfferRecord; a non-offer
+    Per ADR-0035: FindOfferedReportNode reads VultronOfferRecord; a non-offer
     ID has no record → VultronNotFoundError → HTTP 404.
     """
     resp = client_triggers.post(

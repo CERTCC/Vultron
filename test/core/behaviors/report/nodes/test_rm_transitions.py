@@ -25,6 +25,8 @@ from test.core.behaviors.bt_harness import BTTestScenario
 from test.support.objects import make
 from test.support.participant_status import advance_participant_rm
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
+from vultron.core.behaviors.act_key_scope import with_act_keys
+from vultron.core.behaviors.act_keys import REPORT_ID
 from vultron.core.behaviors.report.nodes.case_creation import (
     CreateCaseNode,
 )
@@ -69,10 +71,9 @@ def test_transition_rm_to_valid(
     store and ``/case_id`` must be published for it (ISSUE-2548).
     """
     result = bt_scenario.run(
-        TransitionRMtoValid(
-            report_id=report.id_,
-            offer_id=offer.id_,
-            sender_actor_id=actor.id_,
+        with_act_keys(
+            TransitionRMtoValid(offer_id=offer.id_, sender_actor_id=actor.id_),
+            {REPORT_ID: report.id_},
         ),
         actor_id=actor.id_,
         case_id=case_with_participant.id_,
@@ -92,10 +93,11 @@ def test_transition_rm_to_invalid(
 ) -> None:
     """TransitionRMtoInvalid updates report status to INVALID."""
     result = bt_scenario.run(
-        TransitionRMtoInvalid(
-            report_id=report.id_,
-            offer_id=offer.id_,
-            sender_actor_id=actor.id_,
+        with_act_keys(
+            TransitionRMtoInvalid(
+                offer_id=offer.id_, sender_actor_id=actor.id_
+            ),
+            {REPORT_ID: report.id_},
         ),
         actor_id=actor.id_,
     )
@@ -116,14 +118,16 @@ def test_full_validation_workflow(
     """Test full validation workflow using all nodes in sequence."""
     bt_scenario.assert_failure(
         bt_scenario.run(
-            CheckRMStateValid(report_id=report.id_),
+            with_act_keys(CheckRMStateValid(), {REPORT_ID: report.id_}),
             actor_id=actor.id_,
         )
     )
 
     bt_scenario.assert_success(
         bt_scenario.run(
-            CheckRMStateReceivedOrInvalid(report_id=report.id_),
+            with_act_keys(
+                CheckRMStateReceivedOrInvalid(), {REPORT_ID: report.id_}
+            ),
             actor_id=actor.id_,
         )
     )
@@ -144,10 +148,11 @@ def test_full_validation_workflow(
 
     bt_scenario.assert_success(
         bt_scenario.run(
-            TransitionRMtoValid(
-                report_id=report.id_,
-                offer_id=offer.id_,
-                sender_actor_id=actor.id_,
+            with_act_keys(
+                TransitionRMtoValid(
+                    offer_id=offer.id_, sender_actor_id=actor.id_
+                ),
+                {REPORT_ID: report.id_},
             ),
             actor_id=actor.id_,
             case_id=case_with_participant.id_,
@@ -182,10 +187,9 @@ def test_transition_rm_to_valid_sets_link_rm_state(
 ) -> None:
     """TransitionRMtoValid writes RM.VALID to VultronReportCaseLink.rm_state."""
     result = bt_scenario.run(
-        TransitionRMtoValid(
-            report_id=report.id_,
-            offer_id=offer.id_,
-            sender_actor_id=actor.id_,
+        with_act_keys(
+            TransitionRMtoValid(offer_id=offer.id_, sender_actor_id=actor.id_),
+            {REPORT_ID: report.id_},
         ),
         actor_id=actor.id_,
         case_id=case_with_participant.id_,
@@ -204,10 +208,11 @@ def test_transition_rm_to_invalid_sets_link_rm_state(
 ) -> None:
     """TransitionRMtoInvalid writes RM.INVALID to VultronReportCaseLink.rm_state."""
     result = bt_scenario.run(
-        TransitionRMtoInvalid(
-            report_id=report.id_,
-            offer_id=offer.id_,
-            sender_actor_id=actor.id_,
+        with_act_keys(
+            TransitionRMtoInvalid(
+                offer_id=offer.id_, sender_actor_id=actor.id_
+            ),
+            {REPORT_ID: report.id_},
         ),
         actor_id=actor.id_,
     )
@@ -232,10 +237,11 @@ def test_transition_rm_to_closed_sets_link_rm_state(
         VultronReportCaseLink(report_id=report.id_, rm_state=RM.INVALID)
     )
     result = bt_scenario.run(
-        TransitionRMtoClosed(
-            report_id=report.id_,
-            offer_id=offer.id_,
-            sender_actor_id=actor.id_,
+        with_act_keys(
+            TransitionRMtoClosed(
+                offer_id=offer.id_, sender_actor_id=actor.id_
+            ),
+            {REPORT_ID: report.id_},
         ),
         actor_id=actor.id_,
     )
@@ -274,7 +280,6 @@ def test_transition_rm_to_valid_is_single_atomic_node() -> None:
     )
 
     node = TransitionRMtoValid(
-        report_id="https://example.org/reports/r-001",
         offer_id="https://example.org/offers/o-001",
         sender_actor_id="https://example.org/actors/vendor-001",
     )
@@ -313,7 +318,9 @@ def test_transition_rm_to_valid_without_case_fails_without_updating_link(
     (ID-04-005, ARCH-15-001).
     """
     result = bt_scenario.run(
-        TransitionRMtoValid(report_id=report.id_, offer_id=offer.id_),
+        with_act_keys(
+            TransitionRMtoValid(offer_id=offer.id_), {REPORT_ID: report.id_}
+        ),
         actor_id=actor.id_,
     )
     bt_scenario.assert_failure(result)
@@ -342,7 +349,9 @@ def test_transition_rm_to_valid_without_participant_fails_without_updating_link(
     latch — ReportCaseLink.rm_state must stay at RM.RECEIVED.
     """
     result = bt_scenario.run(
-        TransitionRMtoValid(report_id=report.id_, offer_id=offer.id_),
+        with_act_keys(
+            TransitionRMtoValid(offer_id=offer.id_), {REPORT_ID: report.id_}
+        ),
         actor_id=actor.id_,
         case_id=case.id_,
     )
@@ -392,10 +401,9 @@ def test_transition_rm_to_valid_absent_link_advances_without_latching(
     )
 
     result = bt_scenario.run(
-        TransitionRMtoValid(
-            report_id=report.id_,
-            offer_id=offer.id_,
-            sender_actor_id=actor.id_,
+        with_act_keys(
+            TransitionRMtoValid(offer_id=offer.id_, sender_actor_id=actor.id_),
+            {REPORT_ID: report.id_},
         ),
         actor_id=actor.id_,
         case_id=case_with_participant.id_,
@@ -461,10 +469,11 @@ def test_two_participants_one_report_both_reach_valid_in_shared_store(
     # Participant A validates first.
     bt_scenario.assert_success(
         bt_scenario.run(
-            TransitionRMtoValid(
-                report_id=report.id_,
-                offer_id=offer.id_,
-                sender_actor_id=actor_a,
+            with_act_keys(
+                TransitionRMtoValid(
+                    offer_id=offer.id_, sender_actor_id=actor_a
+                ),
+                {REPORT_ID: report.id_},
             ),
             actor_id=actor_a,
             case_id=case.id_,
@@ -474,17 +483,21 @@ def test_two_participants_one_report_both_reach_valid_in_shared_store(
     # would be short-circuited.
     bt_scenario.assert_failure(
         bt_scenario.run(
-            CheckRMStateValid(report_id=report.id_, sender_actor_id=actor_b),
+            with_act_keys(
+                CheckRMStateValid(sender_actor_id=actor_b),
+                {REPORT_ID: report.id_},
+            ),
             actor_id=actor_a,
         )
     )
     # Participant B validates and also advances.
     bt_scenario.assert_success(
         bt_scenario.run(
-            TransitionRMtoValid(
-                report_id=report.id_,
-                offer_id=offer.id_,
-                sender_actor_id=actor_b,
+            with_act_keys(
+                TransitionRMtoValid(
+                    offer_id=offer.id_, sender_actor_id=actor_b
+                ),
+                {REPORT_ID: report.id_},
             ),
             actor_id=actor_a,
             case_id=case.id_,
@@ -544,10 +557,9 @@ def test_transition_rm_to_valid_store_fault_is_internal(
     _fail_link_saves(monkeypatch, bt_scenario)
 
     result = bt_scenario.run(
-        TransitionRMtoValid(
-            report_id=report.id_,
-            offer_id=offer.id_,
-            sender_actor_id=actor.id_,
+        with_act_keys(
+            TransitionRMtoValid(offer_id=offer.id_, sender_actor_id=actor.id_),
+            {REPORT_ID: report.id_},
         ),
         actor_id=actor.id_,
         case_id=case_with_participant.id_,
@@ -570,10 +582,11 @@ def test_transition_rm_to_invalid_store_fault_is_internal(
     _fail_link_saves(monkeypatch, bt_scenario)
 
     result = bt_scenario.run(
-        TransitionRMtoInvalid(
-            report_id=report.id_,
-            offer_id=offer.id_,
-            sender_actor_id=actor.id_,
+        with_act_keys(
+            TransitionRMtoInvalid(
+                offer_id=offer.id_, sender_actor_id=actor.id_
+            ),
+            {REPORT_ID: report.id_},
         ),
         actor_id=actor.id_,
     )

@@ -68,7 +68,7 @@ def _docs_pages() -> list[tuple[str, str]]:
     """Every in-scope ``docs/`` page as ``(relative path, text)``.
 
     Routed through the shared corpus rather than globbing, so this ratchet uses
-    the same import-time cache as its siblings (TB-13-003).
+    the same shared cache as its siblings (TB-13-003).
     """
     return [
         (str(path.relative_to(_corpus.REPO_ROOT)), text)

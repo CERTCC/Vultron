@@ -33,6 +33,8 @@ import pytest
 
 from test.core.behaviors.bt_harness import BTTestScenario
 from test.support.objects import make
+from vultron.core.behaviors.act_key_scope import with_act_keys
+from vultron.core.behaviors.act_keys import REPORT_ID
 from vultron.core.behaviors.report.nodes import (
     CheckReportClosable,
     TransitionRMtoClosed,
@@ -115,10 +117,9 @@ def test_transition_rm_to_valid_same_state(
     )
 
     result = bt_scenario.run(
-        TransitionRMtoValid(
-            report_id=report.id_,
-            offer_id=offer.id_,
-            sender_actor_id=actor.id_,
+        with_act_keys(
+            TransitionRMtoValid(offer_id=offer.id_, sender_actor_id=actor.id_),
+            {REPORT_ID: report.id_},
         ),
         actor_id=actor.id_,
         case_id=case_with_participant.id_,
@@ -139,10 +140,9 @@ def test_transition_rm_to_valid_invalid_jump(
     )
 
     result = bt_scenario.run(
-        TransitionRMtoValid(
-            report_id=report.id_,
-            offer_id=offer.id_,
-            sender_actor_id=actor.id_,
+        with_act_keys(
+            TransitionRMtoValid(offer_id=offer.id_, sender_actor_id=actor.id_),
+            {REPORT_ID: report.id_},
         ),
         actor_id=actor.id_,
         case_id=case_with_participant.id_,
@@ -162,10 +162,11 @@ def test_transition_rm_to_invalid_same_state(
     )
 
     result = bt_scenario.run(
-        TransitionRMtoInvalid(
-            report_id=report.id_,
-            offer_id=offer.id_,
-            sender_actor_id=actor.id_,
+        with_act_keys(
+            TransitionRMtoInvalid(
+                offer_id=offer.id_, sender_actor_id=actor.id_
+            ),
+            {REPORT_ID: report.id_},
         ),
         actor_id=actor.id_,
     )
@@ -184,10 +185,11 @@ def test_transition_rm_to_invalid_invalid_jump(
     )
 
     result = bt_scenario.run(
-        TransitionRMtoInvalid(
-            report_id=report.id_,
-            offer_id=offer.id_,
-            sender_actor_id=actor.id_,
+        with_act_keys(
+            TransitionRMtoInvalid(
+                offer_id=offer.id_, sender_actor_id=actor.id_
+            ),
+            {REPORT_ID: report.id_},
         ),
         actor_id=actor.id_,
     )
@@ -207,10 +209,9 @@ def test_transition_rm_to_valid_from_invalid(
     )
 
     result = bt_scenario.run(
-        TransitionRMtoValid(
-            report_id=report.id_,
-            offer_id=offer.id_,
-            sender_actor_id=actor.id_,
+        with_act_keys(
+            TransitionRMtoValid(offer_id=offer.id_, sender_actor_id=actor.id_),
+            {REPORT_ID: report.id_},
         ),
         actor_id=actor.id_,
         case_id=case_with_participant.id_,
@@ -245,10 +246,9 @@ def test_transition_rm_to_valid_no_participant_advance_when_link_blocked(
     )
 
     result = bt_scenario.run(
-        TransitionRMtoValid(
-            report_id=report.id_,
-            offer_id=offer.id_,
-            sender_actor_id=actor.id_,
+        with_act_keys(
+            TransitionRMtoValid(offer_id=offer.id_, sender_actor_id=actor.id_),
+            {REPORT_ID: report.id_},
         ),
         actor_id=actor.id_,
         case_id=case_with_participant.id_,
@@ -280,10 +280,11 @@ def test_transition_rm_to_closed_valid_from_invalid(
     )
 
     result = bt_scenario.run(
-        TransitionRMtoClosed(
-            report_id=report.id_,
-            offer_id=offer.id_,
-            sender_actor_id=actor.id_,
+        with_act_keys(
+            TransitionRMtoClosed(
+                offer_id=offer.id_, sender_actor_id=actor.id_
+            ),
+            {REPORT_ID: report.id_},
         ),
         actor_id=actor.id_,
     )
@@ -303,10 +304,11 @@ def test_transition_rm_to_closed_same_state(
     )
 
     result = bt_scenario.run(
-        TransitionRMtoClosed(
-            report_id=report.id_,
-            offer_id=offer.id_,
-            sender_actor_id=actor.id_,
+        with_act_keys(
+            TransitionRMtoClosed(
+                offer_id=offer.id_, sender_actor_id=actor.id_
+            ),
+            {REPORT_ID: report.id_},
         ),
         actor_id=actor.id_,
     )
@@ -325,10 +327,11 @@ def test_transition_rm_to_closed_valid_from_accepted(
     )
 
     result = bt_scenario.run(
-        TransitionRMtoClosed(
-            report_id=report.id_,
-            offer_id=offer.id_,
-            sender_actor_id=actor.id_,
+        with_act_keys(
+            TransitionRMtoClosed(
+                offer_id=offer.id_, sender_actor_id=actor.id_
+            ),
+            {REPORT_ID: report.id_},
         ),
         actor_id=actor.id_,
     )
@@ -348,10 +351,11 @@ def test_transition_rm_to_closed_valid_from_deferred(
     )
 
     result = bt_scenario.run(
-        TransitionRMtoClosed(
-            report_id=report.id_,
-            offer_id=offer.id_,
-            sender_actor_id=actor.id_,
+        with_act_keys(
+            TransitionRMtoClosed(
+                offer_id=offer.id_, sender_actor_id=actor.id_
+            ),
+            {REPORT_ID: report.id_},
         ),
         actor_id=actor.id_,
     )
@@ -367,7 +371,9 @@ def test_transition_rm_to_closed_fails_without_report_case_link(
 ) -> None:
     """TransitionRMtoClosed returns FAILURE when no ReportCaseLink exists."""
     result = bt_scenario.run(
-        TransitionRMtoClosed(report_id=report.id_, offer_id=offer.id_),
+        with_act_keys(
+            TransitionRMtoClosed(offer_id=offer.id_), {REPORT_ID: report.id_}
+        ),
         actor_id=actor.id_,
     )
     bt_scenario.assert_failure(result)
@@ -386,10 +392,11 @@ def test_transition_rm_to_closed_valid_from_received(
     )
 
     result = bt_scenario.run(
-        TransitionRMtoClosed(
-            report_id=report.id_,
-            offer_id=offer.id_,
-            sender_actor_id=actor.id_,
+        with_act_keys(
+            TransitionRMtoClosed(
+                offer_id=offer.id_, sender_actor_id=actor.id_
+            ),
+            {REPORT_ID: report.id_},
         ),
         actor_id=actor.id_,
     )
@@ -410,7 +417,9 @@ def test_transition_rm_to_closed_invalid_jump_from_valid(
     )
 
     result = bt_scenario.run(
-        TransitionRMtoClosed(report_id=report.id_, offer_id=offer.id_),
+        with_act_keys(
+            TransitionRMtoClosed(offer_id=offer.id_), {REPORT_ID: report.id_}
+        ),
         actor_id=actor.id_,
     )
     bt_scenario.assert_failure(result)
@@ -444,7 +453,8 @@ def test_check_report_closable_follows_the_close_edges(
         VultronReportCaseLink(report_id=report.id_, rm_state=rm_state)
     )
     result = bt_scenario.run(
-        CheckReportClosable(report_id=report.id_), actor_id=actor.id_
+        with_act_keys(CheckReportClosable(), {REPORT_ID: report.id_}),
+        actor_id=actor.id_,
     )
     assert result.status.name == expected
 
@@ -456,7 +466,8 @@ def test_check_report_closable_fails_without_report_case_link(
 ) -> None:
     """CheckReportClosable fails when the report has no ReportCaseLink."""
     result = bt_scenario.run(
-        CheckReportClosable(report_id=report.id_), actor_id=actor.id_
+        with_act_keys(CheckReportClosable(), {REPORT_ID: report.id_}),
+        actor_id=actor.id_,
     )
     bt_scenario.assert_failure(result)
 

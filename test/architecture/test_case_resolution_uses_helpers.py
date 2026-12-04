@@ -271,6 +271,14 @@ KNOWN_ALLOWLIST: frozenset[tuple[str, str]] = frozenset(
             "vultron/core/behaviors/sender_entitlement/addressee.py",
             "_case_and_manager",
         ),
+        # lenient — a trigger's case lookup: a case this store does not hold
+        # is the trigger's not-found refusal (HTTP 404), recorded for the use
+        # case to raise, not a Regime 1 local anomaly logged at error
+        # (BT-25-009).
+        (
+            "vultron/core/behaviors/trigger_lookups.py",
+            "RequireTriggerCaseNode.update",
+        ),
         # LEN — post-RM-close PEC step in Reject-Invite effects. By the time
         # this read_case fires the participant's RM transition has already
         # succeeded; a missing case (should not happen in practice) simply

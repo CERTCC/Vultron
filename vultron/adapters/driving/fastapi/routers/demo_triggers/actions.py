@@ -33,6 +33,9 @@ from vultron.adapters.driving.fastapi.deps import (
     outbox_store,
 )
 from vultron.adapters.driving.fastapi.errors import domain_error_translation
+from vultron.adapters.driving.fastapi.routers.demo_triggers.vf_ladder import (
+    vf_steps_to,
+)
 from vultron.adapters.driving.fastapi.trigger_runner import run_trigger
 from vultron.core.models.use_case_result import (
     NoteResult,
@@ -42,9 +45,6 @@ from vultron.core.models.use_case_result import (
 from vultron.core.ports.datalayer import DataLayer
 from vultron.core.ports.trigger_dispatcher import TriggerDispatcher
 from vultron.core.states.cs import CS_d, CS_pxa, CS_vf
-from vultron.core.use_cases.triggers.case.add_participant_status import (
-    vf_steps_to,
-)
 from vultron.core.use_cases.triggers.request_bodies import (
     AddNoteToCaseRequest,
     NotifyFixDeployedRequest,

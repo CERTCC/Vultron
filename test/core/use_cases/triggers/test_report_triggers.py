@@ -415,7 +415,7 @@ class TestSvcValidateReportUseCase:
     def test_validate_report_raises_when_offer_record_missing(self) -> None:
         """VultronNotFoundError raised when no VultronOfferRecord exists for offer_id.
 
-        Per ADR-0035: _resolve_offer_and_report reads VultronOfferRecord, not
+        Per ADR-0035: FindOfferedReportNode reads VultronOfferRecord, not
         the stored wire Offer. If no record was written at offer creation time,
         the lookup returns None → VultronNotFoundError.
         """
@@ -851,22 +851,27 @@ class TestReportTriggersRefuseAnActorNotSentTheOffer(_ReportTriggerBase):
         ],
         verb: str,
     ) -> None:
-        joiner, _ = _make_actor_dl("Joiner Co")
-        self.dl.create(joiner)
-        before = set(self.dl.outbox_list())
+        # The joiner holds the Offer and its report — it reached the joiner's
+        # store — but the Offer was addressed to the vendor alone.
+        joiner, joiner_dl = _make_actor_dl("Joiner Co")
+        joiner_dl.create(self.report)
+        offer_id = _make_offer(
+            joiner_dl, self.report, self.vendor.id_, actor_id=self.finder.id_
+        ).id_
+        before = set(joiner_dl.outbox_list())
 
         with pytest.raises(VultronValidationError, match=verb) as excinfo:
             run_in_act(
                 use_case(
-                    self.dl,
-                    request_cls(actor_id=joiner.id_, offer_id=self.offer.id_),
-                    trigger_activity=TriggerActivityAdapter(self.dl),
+                    joiner_dl,
+                    request_cls(actor_id=joiner.id_, offer_id=offer_id),
+                    trigger_activity=TriggerActivityAdapter(joiner_dl),
                     clock=SystemClock(),
                 )
             )
 
         assert "full-case Invite" in str(excinfo.value)
-        assert set(self.dl.outbox_list()) == before
+        assert set(joiner_dl.outbox_list()) == before
 
 
 # ---------------------------------------------------------------------------

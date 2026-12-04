@@ -96,7 +96,7 @@ _Handoff = tuple[str, Path, int]
 def _handoff_functions() -> list[_Handoff]:
     """Return ``(<module>::<function>, path, line)`` for every handoff written.
 
-    Uses the shared corpus so the sources and ASTs are read once at import time
+    Uses the shared corpus so the sources and ASTs are read once per process
     rather than per ratchet (TB-13-001 through TB-13-003).  The result names
     each handoff by place, not by node: it is a module global and a
     ``parametrize`` value, which live for the process, and the corpus holds a

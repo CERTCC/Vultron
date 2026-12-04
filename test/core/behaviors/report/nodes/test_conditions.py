@@ -21,6 +21,8 @@ from test.core.behaviors.bt_harness import BTTestScenario
 from test.support.act_clock import ACT_AT
 from test.support.embargo_register import register
 from test.support.objects import make
+from vultron.core.behaviors.act_key_scope import with_act_keys
+from vultron.core.behaviors.act_keys import REPORT_ID
 from vultron.core.behaviors.report.nodes.conditions import (
     CheckRMStateReceivedOrInvalid,
     CheckRMStateValid,
@@ -76,7 +78,8 @@ def test_check_rm_state_valid_when_valid(
     )
 
     result = bt_scenario.run(
-        CheckRMStateValid(report_id=report.id_), actor_id=actor.id_
+        with_act_keys(CheckRMStateValid(), {REPORT_ID: report.id_}),
+        actor_id=actor.id_,
     )
     bt_scenario.assert_success(result)
 
@@ -93,7 +96,8 @@ def test_check_rm_state_valid_when_received(
     )
 
     result = bt_scenario.run(
-        CheckRMStateValid(report_id=report.id_), actor_id=actor.id_
+        with_act_keys(CheckRMStateValid(), {REPORT_ID: report.id_}),
+        actor_id=actor.id_,
     )
     bt_scenario.assert_failure(result)
 
@@ -106,7 +110,8 @@ def test_check_rm_state_valid_when_no_status(
 ) -> None:
     """CheckRMStateValid returns FAILURE when no status exists."""
     result = bt_scenario.run(
-        CheckRMStateValid(report_id=report.id_), actor_id=actor.id_
+        with_act_keys(CheckRMStateValid(), {REPORT_ID: report.id_}),
+        actor_id=actor.id_,
     )
     bt_scenario.assert_failure(result)
 
@@ -123,7 +128,9 @@ def test_check_rm_state_received_or_invalid_when_received(
     )
 
     result = bt_scenario.run(
-        CheckRMStateReceivedOrInvalid(report_id=report.id_),
+        with_act_keys(
+            CheckRMStateReceivedOrInvalid(), {REPORT_ID: report.id_}
+        ),
         actor_id=actor.id_,
     )
     bt_scenario.assert_success(result)
@@ -141,7 +148,9 @@ def test_check_rm_state_received_or_invalid_when_invalid(
     )
 
     result = bt_scenario.run(
-        CheckRMStateReceivedOrInvalid(report_id=report.id_),
+        with_act_keys(
+            CheckRMStateReceivedOrInvalid(), {REPORT_ID: report.id_}
+        ),
         actor_id=actor.id_,
     )
     bt_scenario.assert_success(result)
@@ -159,7 +168,9 @@ def test_check_rm_state_received_or_invalid_when_valid(
     )
 
     result = bt_scenario.run(
-        CheckRMStateReceivedOrInvalid(report_id=report.id_),
+        with_act_keys(
+            CheckRMStateReceivedOrInvalid(), {REPORT_ID: report.id_}
+        ),
         actor_id=actor.id_,
     )
     bt_scenario.assert_failure(result)
@@ -173,7 +184,9 @@ def test_check_rm_state_received_or_invalid_when_no_status(
 ) -> None:
     """CheckRMStateReceivedOrInvalid returns SUCCESS when no status exists."""
     result = bt_scenario.run(
-        CheckRMStateReceivedOrInvalid(report_id=report.id_),
+        with_act_keys(
+            CheckRMStateReceivedOrInvalid(), {REPORT_ID: report.id_}
+        ),
         actor_id=actor.id_,
     )
     bt_scenario.assert_success(result)
@@ -197,7 +210,7 @@ def test_ensure_embargo_exists_when_case_has_active_embargo(
     bt_scenario.seed(case)
 
     result = bt_scenario.run(
-        EnsureEmbargoExists(report_id=report.id_),
+        with_act_keys(EnsureEmbargoExists(), {REPORT_ID: report.id_}),
         actor_id=actor.id_,
         case_id=case.id_,
     )
@@ -217,7 +230,7 @@ def test_ensure_embargo_exists_fails_without_case_id(
     as a second store miss (ARCH-15-001, ISSUE-2548).
     """
     result = bt_scenario.run(
-        EnsureEmbargoExists(report_id=report.id_),
+        with_act_keys(EnsureEmbargoExists(), {REPORT_ID: report.id_}),
         actor_id=actor.id_,
     )
     bt_scenario.assert_failure(result)
@@ -243,7 +256,7 @@ def test_ensure_embargo_exists_fails_without_active_embargo(
     bt_scenario.seed(case)
 
     result = bt_scenario.run(
-        EnsureEmbargoExists(report_id=report.id_),
+        with_act_keys(EnsureEmbargoExists(), {REPORT_ID: report.id_}),
         actor_id=actor.id_,
         case_id=case.id_,
     )
@@ -278,7 +291,7 @@ def test_ensure_embargo_exists_succeeds_for_ineligible_case_without_embargo(
     bt_scenario.seed(case)
 
     result = bt_scenario.run(
-        EnsureEmbargoExists(report_id=report.id_),
+        with_act_keys(EnsureEmbargoExists(), {REPORT_ID: report.id_}),
         actor_id=actor.id_,
         case_id=case.id_,
     )
