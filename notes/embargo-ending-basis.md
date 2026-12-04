@@ -10,7 +10,7 @@ tracks:
   - "#6899"   # the embargo does not outlive P, X or A (24-hour default)
   - "#6900"   # demos publish only after a normal end
   - "#6901"   # the allowance is configurable
-  - "#6721"   # epic: desiderata beyond event order
+  - "#6721"   # epic: the measures judge how each embargo ended
   - "#5562"   # epic: demos show an embargo ending on schedule
 description: >
   The plan for ADR-0226: a status update that raises P, X or A states its
