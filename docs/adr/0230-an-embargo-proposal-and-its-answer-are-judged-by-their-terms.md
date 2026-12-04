@@ -12,7 +12,7 @@ informed: []
 stakeholder_type: [project-contributor]
 ---
 
-# An Embargo Proposal Is Judged by Its Terms When It Is Answered
+# An Embargo Proposal and Its Answer Are Judged by Their Terms
 
 ## Context and Problem Statement
 
@@ -75,9 +75,10 @@ The decision has five parts.
    A decision that turns on why, or on how long, gets no mark, because the case does not record why a change was asked for.
    Proposing and accepting a change take the same mark.
    While some vendor's fix is not ready yet, rejecting the only proposal is bad and accepting it is good, because any embargo is better than none.
-   Once every vendor's fix is ready, rejecting a proposal is good (VP-14-007), a shortening is good (VP-14-008), and an extension that adds more than an extension threshold is bad.
+   Once every vendor's fix is ready, rejecting the only proposal is good (VP-14-007), a shortening is good and rejecting one is bad (VP-14-008), and an extension that adds more than an extension threshold is bad.
    The extension threshold is a parameter, and having one is the requirement: its value depends on the community, and this codebase sets it.
    Terms that end more than one year after the decision are bad at any time (VP-05-002).
+   VP-05-002 counts the year from acceptance, so for a proposal its own time stands in for the acceptance.
    The current marks, and the threshold's value, are in the specs and notes that cite this record.
 5. **The Case Owner's reject rules name the terms goal as their reason.**
    This extends ADR-0216, whose rules name desiderata from the move-advice list: a rule may also name a path preference that the case shadow tool reads from a case's own dates.

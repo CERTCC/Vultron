@@ -32,7 +32,7 @@ related_notes:
   - notes/case-completion.md
   - notes/embargo-ending-basis.md
 related_adrs:
-  - docs/adr/0230-an-embargo-proposal-is-judged-by-its-terms-when-it-is-answered.md
+  - docs/adr/0230-an-embargo-proposal-and-its-answer-are-judged-by-their-terms.md
   - docs/adr/0182-cvd-measures-take-chance-from-the-smallest-model-holding-each-desideratum.md
   - docs/adr/0216-action-rules-span-cs-rm-em-and-pec-and-authored-rules-are-compared-with-rules-generated-from-move-advice.md
   - docs/adr/0220-affected-products-live-on-the-vendors-participant-record-as-authored-status-claims-and-fix-readiness-stays-binary.md
@@ -87,6 +87,8 @@ A participant's consent answer is not judged here. None of this is built yet.
   a pending proposal (VP-14-007), but a short embargo can still let a downstream
   vendor sync its fix or deployers deploy
   (`docs/topics/process_models/em/negotiating.md`, "Counterexamples").
+  VP-14-007 allows that brief embargo (VP-06-008), but the case does not record
+  whether a proposal is one, so the reject mark follows the main rule.
 - **An extension gets no mark while some vendor's fix is not ready yet.**
   Proposing, accepting and rejecting one all depend on why it was asked for.
   Reason: participants should accept a *reasonable* extension so a vendor can
@@ -119,6 +121,8 @@ A participant's consent answer is not judged here. None of this is built yet.
   Proposing or accepting them is bad, and rejecting them is good. Reason:
   VP-05-002 states the limit, so the mark needs no context. The year counts from
   the decision's commit stamp, the time the terms would have been accepted.
+  VP-05-002 counts from acceptance, so for a proposal its own stamp stands in on
+  purpose: terms under one year when proposed can be past it when accepted.
 - **The 90-day justification rule is not read.** Reason: VP-05-021 asks for a
   justification past 90 days, but no record holds one until #5637 adds it.
 
@@ -185,11 +189,15 @@ IDs are proposals; each Task takes the next free ID in the named group.
   Decision" gives it.
 - The terms check MUST treat a vendor's fix as not ready when the vendor is not
   at `VF` at the decision's log index.
+- The terms check MUST treat a revision as an extension when it ends later than
+  the embargo in force and as a shortening when it ends earlier, and MUST take
+  the time an extension adds as its end time minus that embargo's end time.
 - The terms check MUST treat terms as past one year when they end more than one
   year after the decision's commit stamp (VP-05-002).
 - The terms check MUST read the extension threshold from a parameter, and this
   codebase MUST set it to 30 days.
-- The terms check MUST NOT read a justification for terms past 90 days.
+- The terms check MUST mark terms past 90 days and within one year by the table
+  alone, reading no justification (VP-05-021).
 - The terms check MUST NOT judge a participant's answer to its own Invite.
 
 ### The action rules (case-shadow, SHD-05 and SHD-06)

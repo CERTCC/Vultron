@@ -268,8 +268,8 @@ The desideratum $\evV_i \prec \evF_j$ for every vendor $i$ whose report reaches 
 The planning interview for issue [#6450](https://github.com/CERTCC/Vultron/issues/6450) found three objections:
 
 - It is a proxy for an interest the per-vendor desiderata already measure.
-  The later vendor's own $\evF_i \prec \evP$ and $\evD_i \prec \evP$ measure what matters to that vendor.
-  A fix that is ready but not released costs the later vendor nothing in itself.
+  For the vendor that learns later, its own $\evF_i \prec \evP$ and $\evD_i \prec \evP$ measure what matters to it.
+  A fix that is ready but not released costs that vendor nothing in itself.
 - It is backwards in supply-chain cases.
   A downstream vendor often cannot fix until the upstream fix exists.
   The downstream vendor often learns of the vul because of the upstream fix.

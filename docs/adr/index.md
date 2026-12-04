@@ -316,7 +316,7 @@ General information about architectural decision records is available at <https:
 - [ADR-0225 Core Owns the Generated CSAF Models](0225-core-owns-the-generated-csaf-models.md)
 - [ADR-0226 How an Embargo Ends Is Judged by What Made It End, and a Public-State Claim States Its Basis](0226-how-an-embargo-ends-is-judged-by-what-made-it-end-and-a-public-state-claim-states-its-basis.md) *(revision 2)*
 - [ADR-0229 A Close Is Judged Against the Closer's Completion Events](0229-a-close-is-judged-against-the-closers-completion-events.md)
-- [ADR-0230 An Embargo Proposal Is Judged by Its Terms When It Is Answered](0230-an-embargo-proposal-is-judged-by-its-terms-when-it-is-answered.md)
+- [ADR-0230 An Embargo Proposal and Its Answer Are Judged by Their Terms](0230-an-embargo-proposal-and-its-answer-are-judged-by-their-terms.md)
 
 ## Rejected ADRs
 

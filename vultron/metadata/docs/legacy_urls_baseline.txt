@@ -234,7 +234,7 @@ adr/0224-a-received-activity-is-routed-and-handled-as-its-sender-sent-it.md
 adr/0225-core-owns-the-generated-csaf-models.md
 adr/0226-how-an-embargo-ends-is-judged-by-what-made-it-end-and-a-public-state-claim-states-its-basis.md
 adr/0229-a-close-is-judged-against-the-closers-completion-events.md
-adr/0230-an-embargo-proposal-is-judged-by-its-terms-when-it-is-answered.md
+adr/0230-an-embargo-proposal-and-its-answer-are-judged-by-their-terms.md
 adr/_adr-template.md
 adr/archived/0015-create-case-at-report-receipt.md
 adr/archived/0017-domain-wire-object-separation.md
