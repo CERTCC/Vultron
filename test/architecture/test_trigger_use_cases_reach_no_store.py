@@ -98,7 +98,6 @@ _OWNERS = frozenset({6606, 6701, 6939})
 KNOWN_TRIGGER_STORE_REACHES: Mapping[str, int] = MappingProxyType(
     {
         # #6606: the actor, embargo, sync and note triggers and the shared base.
-        "vultron/core/use_cases/triggers/actor/_peers.py::_record_named_peer::dl.read": 6606,
         "vultron/core/use_cases/triggers/embargo/accept.py::SvcAcceptEmbargoUseCase._prepare::dl = self._dl": 6606,
         "vultron/core/use_cases/triggers/embargo/reject.py::SvcRejectEmbargoUseCase._prepare::dl = self._dl": 6606,
         "vultron/core/use_cases/triggers/embargo/terminate.py::SvcTerminateEmbargoUseCase._prepare::dl = self._dl": 6606,

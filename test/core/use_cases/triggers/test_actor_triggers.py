@@ -504,8 +504,11 @@ class TestSvcInviteActorToCaseUseCase:
         self,
     ) -> None:
         harness = _OwnerDirectInvite()
-        participant, _ = _make_actor_dl("Participant")
+        participant, participant_dl = _make_actor_dl("Participant")
         harness.owner_dl.create(participant)
+        # The peer record tree runs as the participant, so it reads the
+        # participant's own store (ADR-0073), which knows the invitee.
+        participant_dl.create(harness.invitee)
         harness.owner = participant
 
         with pytest.raises(VultronValidationError, match="CASE_OWNER"):

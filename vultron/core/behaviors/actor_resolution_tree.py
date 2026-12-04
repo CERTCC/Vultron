@@ -28,20 +28,24 @@ References
 from __future__ import annotations
 
 from typing import Final
+from urllib.parse import urlparse
 
 import py_trees
 from py_trees.common import Status
 from py_trees.ports import PortInformation
 
 from vultron.core.behaviors.call_out.capabilities.actor_resolution import (
+    PEER_ACTOR_ID_KEY,
     RESOLVED_ACTOR_KEY,
 )
 from vultron.core.behaviors.call_out.protocol import CallOutBackendFactory
 from vultron.core.behaviors.helpers.ports_base import (
     BehaviourWithPortHooks,
+    DataLayerConditionWithPorts,
     _OptionalPortRead,
 )
 from vultron.core.models.actor import CoreActor
+from vultron.errors import VultronValidationError
 
 #: The node name a tree passes to the actor-resolution backend factory.
 RESOLVE_ACTOR_DETAILS: Final[str] = "ResolveActorDetails"
@@ -85,6 +89,124 @@ class KeepResolvedActorNode(_OptionalPortRead, BehaviourWithPortHooks):
         return Status.SUCCESS
 
 
+#: The ``outcome`` key :class:`PeerIsKnownNode` sets when the peer is held.
+PEER_KNOWN_KEY: Final[str] = "peer_known"
+#: The ``outcome`` key :class:`RequireDeliverablePeerNode` puts its refusal in.
+PEER_REFUSAL_KEY: Final[str] = "peer_refusal"
+
+_PEER_PORT: dict[str, PortInformation] = {
+    PEER_ACTOR_ID_KEY: PortInformation(data_type=str, required=True),
+}
+
+
+class PeerIsKnownNode(DataLayerConditionWithPorts):
+    """SUCCESS when this actor's own store already holds the peer.
+
+    A peer already recorded is not looked up again (BT-18-039): a second
+    lookup would spend call-out budget on a peer the actor already knows.
+    On SUCCESS, sets ``outcome[PEER_KNOWN_KEY]`` so the caller records
+    nothing.
+
+    Args:
+        outcome: The caller's dict.
+    """
+
+    INPUT_PORTS: dict[str, PortInformation] = {
+        **DataLayerConditionWithPorts.INPUT_PORTS,
+        **_PEER_PORT,
+    }
+
+    def __init__(self, outcome: dict[str, object]) -> None:
+        super().__init__(name=type(self).__name__)
+        self._outcome = outcome
+
+    @classmethod
+    def _domain_port_remappings(cls) -> dict[str, str]:
+        return {PEER_ACTOR_ID_KEY: f"/{PEER_ACTOR_ID_KEY}"}
+
+    def update(self) -> Status:
+        if (f := self._require_datalayer()) is not None:
+            return f
+        assert self.datalayer is not None
+        if self.datalayer.read(self.get_input(PEER_ACTOR_ID_KEY)) is None:
+            return Status.FAILURE
+        self._outcome[PEER_KNOWN_KEY] = True
+        return Status.SUCCESS
+
+
+class RequireDeliverablePeerNode(_OptionalPortRead, BehaviourWithPortHooks):
+    """Refuse a peer whose id is not a deliverable actor URI.
+
+    A peer actor id is not an opaque name: it is the URL outbound delivery
+    POSTs its inbox to.  Only an absolute ``http``/``https`` URI with a
+    netloc can be that, so anything else is refused here rather than minted
+    into a participant that no delivery attempt can ever reach.  The
+    refusal, a ``VultronValidationError``, goes in
+    ``outcome[PEER_REFUSAL_KEY]`` for the caller to raise.
+
+    Args:
+        field: Name of the request field the peer came from, for the
+            message.
+        outcome: The caller's dict.
+    """
+
+    INPUT_PORTS: dict[str, PortInformation] = dict(_PEER_PORT)
+    OUTPUT_PORTS: dict[str, PortInformation] = {}
+
+    def __init__(self, field: str, outcome: dict[str, object]) -> None:
+        super().__init__(name=type(self).__name__)
+        self._field = field
+        self._outcome = outcome
+
+    @classmethod
+    def _domain_port_remappings(cls) -> dict[str, str]:
+        return {PEER_ACTOR_ID_KEY: f"/{PEER_ACTOR_ID_KEY}"}
+
+    def update(self) -> Status:
+        peer = self.get_input(PEER_ACTOR_ID_KEY)
+        parsed = urlparse(peer)
+        if parsed.scheme in ("http", "https") and parsed.netloc:
+            return Status.SUCCESS
+        self._outcome[PEER_REFUSAL_KEY] = VultronValidationError(
+            f"{self._field} '{peer}' is not a deliverable actor URI: a named"
+            " peer must be an absolute http(s) URI, because that URI is"
+            " where the message about it is delivered"
+        )
+        return Status.FAILURE
+
+
+def create_peer_record_tree(
+    resolve_actor_factory: CallOutBackendFactory,
+    field: str,
+    kept: dict[str, CoreActor],
+    outcome: dict[str, object],
+) -> py_trees.behaviour.Behaviour:
+    """Find what to record for a peer a trigger names, in one tree.
+
+    A peer this actor's store already holds is left as it is
+    (:class:`PeerIsKnownNode`, BT-18-039).  Otherwise its id must be a
+    deliverable URI (:class:`RequireDeliverablePeerNode`), and then
+    :func:`create_actor_resolution_tree` asks for its details, keeping its
+    record in *kept*.  The two checks write to *outcome*.  The run reads
+    the store in the tree, never before it (BT-25-009).
+    """
+    return py_trees.composites.Selector(
+        name="KnownOrResolvedPeer",
+        memory=False,
+        children=[
+            PeerIsKnownNode(outcome),
+            py_trees.composites.Sequence(
+                name="ResolveDeliverablePeer",
+                memory=False,
+                children=[
+                    RequireDeliverablePeerNode(field, outcome),
+                    create_actor_resolution_tree(resolve_actor_factory, kept),
+                ],
+            ),
+        ],
+    )
+
+
 def create_actor_resolution_tree(
     resolve_actor_factory: CallOutBackendFactory,
     kept: dict[str, CoreActor],
@@ -107,6 +229,11 @@ def create_actor_resolution_tree(
 
 __all__ = [
     "KeepResolvedActorNode",
+    "PEER_KNOWN_KEY",
+    "PEER_REFUSAL_KEY",
+    "PeerIsKnownNode",
     "RESOLVE_ACTOR_DETAILS",
+    "RequireDeliverablePeerNode",
     "create_actor_resolution_tree",
+    "create_peer_record_tree",
 ]
