@@ -128,7 +128,7 @@ The page shows the case as it stands at its last ledger entry, unless you pick a
   For example, Report Acceptance before Public Awareness applies only to a report that reaches Valid, so it shows as met for a report that the Vendor closes before it reaches Valid.
   Of the multi-party desiderata, every Vendor's fix before public awareness is each Vendor's Fix Ready before Public Awareness row.
   The table leaves out the other one, that every Vendor is aware before any fix is ready, because case advice does not use it.
-- **Case advice** puts each open option in one of three option bands, by the method that [Move Bands Against Pathology Cases](../topics/measuring_cvd/move_bands.md) tests.
+- **Case advice** puts each open option in one of three option bands, by the method that [Option Bands Against Pathology Cases](../topics/measuring_cvd/option_bands.md) tests.
   An option's band is set by its end desiderata, or by its embargo desiderata when it changes no end desideratum.
   A **Harm-free** option raises at least one Vendor above the chance value and lowers none.
   A **Trade-off** option raises one Vendor at another's cost.
@@ -155,7 +155,7 @@ The page shows the case as it stands at its last ledger entry, unless you pick a
 - **Rules with no number**, a closed group below the action rules, lists the rules that no band can check, with the reason: an action that changes no state, a step that happens anyway, or a rule that names no desideratum.
   A rule that reads a Vendor's consent to an embargo, which the reading does not hold, shows as undecided (❔).
   A rule never removes an option from the bands.
-  [Action Rules Against Move Advice](../topics/measuring_cvd/action_rule_comparison.md) gives the same comparison at every position of one Vendor.
+  [Action Rules Against Case Advice](../topics/measuring_cvd/action_rule_comparison.md) gives the same comparison at every position of one Vendor.
 
 A ledger with a missing entry shows the missing entry instead of a standing, because a measure over a history with a gap is wrong.
 

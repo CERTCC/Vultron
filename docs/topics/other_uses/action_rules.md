@@ -50,11 +50,11 @@ Each rule carries over one pattern and action of the original CS rules, shown in
 A rule can be narrowed by the vendor's report management (RM) state, the case's embargo management (EM) state, or the vendor's consent to an embargo (PEC), wherever those states change what the rule is.
 A rule names the desiderata that its reason serves, where its reason is one: situation awareness (SA), detection, and defense order no events.
 An action causes its case-state event only the first time, so a publication after the public is aware is still a valid action that changes no state.
-The original rule that starts the Vulnerabilities Equities Process (VEP) of the US government is left out, because it is not a move of the protocol.
+The original rule that starts the Vulnerabilities Equities Process (VEP) of the US government is left out, because it is not a step of the protocol.
 A rule suggests an action and never forbids one.
 
 The command `uv run action-rules-docs --write` generates the table from the authored rules, and a test fails when the table is stale.
-[Action Rules Against Move Advice](../measuring_cvd/action_rule_comparison.md) compares each rule with move advice at every position of one vendor.
+[Action Rules Against Case Advice](../measuring_cvd/action_rule_comparison.md) compares each rule with case advice at every position of one vendor.
 
 {% include-markdown "./_action_rules_table.md" %}
 
