@@ -31,11 +31,14 @@ from test.core.behaviors.sync.nodes.conftest import (
     OWNER_ACTOR_ID,
 )
 from vultron.core.behaviors.sync.nodes.canonical_entry import (
+    _CANONICAL_PAYLOAD_SIGNATURES,
     _snapshot_object_types,
     _validate_canonical_entry,
 )
 from vultron.core.models._helpers import now_utc
 from vultron.errors import VultronCanonicalEntryError
+from vultron.semantic_registry import SEMANTIC_REGISTRY
+from vultron.wire.as2.extractor._pattern import ActivityPattern
 
 
 def _note_snapshot_with_actor(actor_id: str) -> dict[str, object]:
@@ -742,3 +745,49 @@ def test_another_act_on_an_actor_stays_non_canonical() -> None:
             semantic_type="like_actor",
             at=datetime.now(UTC),
         )
+
+
+def _pattern_pairs() -> set[tuple[str, str]]:
+    """Every ``(activity, object)`` type pair a registered pattern produces.
+
+    An object constraint that is itself a pattern names the nested
+    activity's type, as a payload snapshot's ``object`` carries it.
+    """
+    pairs: set[tuple[str, str]] = set()
+    for entry in SEMANTIC_REGISTRY:
+        pattern = entry.pattern
+        if pattern is None or pattern.object_ is None:
+            continue
+        inner = pattern.object_
+        object_type = (
+            inner.activity_.value
+            if isinstance(inner, ActivityPattern)
+            else inner.value
+        )
+        pairs.add((str(pattern.activity_.value), str(object_type)))
+    return pairs
+
+
+@pytest.mark.spec("CLP-10-013")
+def test_every_admissible_payload_pair_is_a_registered_message() -> None:
+    """A pair no registered pattern produces is a dead signature (#6482).
+
+    The admissible list names each ``(activity, object)`` pair a ledger entry
+    may carry; a pair no message produces, such as the retired
+    ``("Remove", "EmbargoEvent")`` or ``("Offer", "EmbargoEvent")``, admits
+    nothing anyone sends.
+    """
+    produced = _pattern_pairs()
+    dead = [
+        pair for pair in _CANONICAL_PAYLOAD_SIGNATURES if pair not in produced
+    ]
+    assert not dead, f"admissible pairs no registered pattern produces: {dead}"
+
+
+@pytest.mark.spec("CLP-10-013")
+def test_an_embargo_ends_by_its_update_not_a_remove() -> None:
+    """The end is an ``Update`` of the embargo (ADR-0203), so neither the
+    retired ``Remove`` nor the dead ``Offer`` of an embargo is admissible."""
+    assert ("Update", "EmbargoEvent") in _CANONICAL_PAYLOAD_SIGNATURES
+    assert ("Remove", "EmbargoEvent") not in _CANONICAL_PAYLOAD_SIGNATURES
+    assert ("Offer", "EmbargoEvent") not in _CANONICAL_PAYLOAD_SIGNATURES

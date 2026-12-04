@@ -23,7 +23,7 @@ the embargo part of the case file:
 
 - **A register step.**  The act's own activity carries the whole step: the
   owner's ``Update(EmbargoEvent{status: ACTIVE})`` is ``ACTIVATE``, with the
-  ``SUPERSEDE`` of the embargo in force; ``Remove(EmbargoEvent)``
+  ``SUPERSEDE`` of the embargo in force; termination ``Update(EmbargoEvent)``
   is ``TERMINATE``, with the ``CANCEL`` of every open proposal;
   ``Update(EmbargoEvent{status: REJECTED})`` is ``REJECT``; the ``Invite`` that
   proposes an embargo is ``PROPOSE``; and a threat signal abandoning an open

@@ -8,9 +8,6 @@ from pydantic import field_validator
 
 from vultron.core.models._helpers import timestamp_serializer
 from vultron.core.models.activity import VultronActivity
-from vultron.core.models.embargo_termination import (
-    TerminationCause,
-)
 from vultron.core.models.events.base import (
     LedgerPositionedEvent,
     MessageSemantics,
@@ -22,19 +19,22 @@ logger = logging.getLogger(__name__)
 if TYPE_CHECKING:
     from vultron.core.models.case import VulnerabilityCase
     from vultron.core.models.embargo_event import EmbargoEvent
+    from vultron.core.models.embargo_termination import EmbargoTermination
 else:
     VulnerabilityCase = object
     EmbargoEvent = object
+    EmbargoTermination = object
 
 
-class _OwnerEmbargoDecisionEvent(LedgerPositionedEvent):
-    """The case owner's decision on an embargo proposal (ADR-0199).
+class _EmbargoStatusUpdateEvent(LedgerPositionedEvent):
+    """An ``Update`` of an embargo's status (ADR-0199, ADR-0203).
 
     ``Update(EmbargoEvent)[context=VulnerabilityCase]`` setting the
-    embargo's ``status`` — not an answer to the ``Invite`` that proposed it,
-    which is each sender's own consent, and which ``inReplyTo`` names.  The
-    embargo is carried inline (VAM-05-010), so the decision states the terms
-    it decides; a receiver refuses one that changes them.
+    embargo's ``status``: the case owner's decision on a proposal — not an
+    answer to the ``Invite`` that proposed it, which is each sender's own
+    consent, and which ``inReplyTo`` names — or the embargo's end.  The
+    embargo is carried inline (VAM-05-010), so the ``Update`` states the
+    terms it decides on; a receiver refuses one that changes them.
     """
 
     required_slots: ClassVar[tuple[str, ...]] = (
@@ -66,7 +66,7 @@ class _OwnerEmbargoDecisionEvent(LedgerPositionedEvent):
         return cast("VulnerabilityCase | None", self.context)
 
 
-class ActivateEmbargoOnCaseReceivedEvent(_OwnerEmbargoDecisionEvent):
+class ActivateEmbargoOnCaseReceivedEvent(_EmbargoStatusUpdateEvent):
     """The case owner activated a proposed embargo on the case.
 
     ``Update(EmbargoEvent{status: ACTIVE})`` (EA, EC; ADR-0199).
@@ -77,7 +77,7 @@ class ActivateEmbargoOnCaseReceivedEvent(_OwnerEmbargoDecisionEvent):
     )
 
 
-class RejectEmbargoProposalOnCaseReceivedEvent(_OwnerEmbargoDecisionEvent):
+class RejectEmbargoProposalOnCaseReceivedEvent(_EmbargoStatusUpdateEvent):
     """The case owner rejected a proposed embargo on the case.
 
     ``Update(EmbargoEvent{status: REJECTED})`` (ER, EJ; ADR-0199).
@@ -118,36 +118,35 @@ class WithdrawFromEmbargoOnCaseReceivedEvent(LedgerPositionedEvent):
         return cast("VulnerabilityCase | None", self.context)
 
 
-class RemoveEmbargoEventFromCaseReceivedEvent(LedgerPositionedEvent):
-    """Actor removed an EmbargoEvent from a VulnerabilityCase.
+class TerminateEmbargoOnCaseReceivedEvent(_EmbargoStatusUpdateEvent):
+    """The embargo in force on the case ended.
 
-    ``termination_cause`` is why the embargo ended, ``END_TIME_REACHED``
-    included, parsed from the ``Remove``'s ``terminationCause`` at the edge
-    (EMB-13-005, ADR-0032, ADR-0203), or ``None`` for an early termination
-    whose sender named no cause.
+    ``Update(EmbargoEvent{status: TERMINATED})`` (ET; ADR-0203): the
+    CASE_MANAGER's own end, or the Case Owner's early end, which the
+    CASE_MANAGER admits or refuses (ADR-0199).  The embargo is carried inline
+    with its termination, whose cause the parse edge has checked
+    (EMB-13-012), so core receives one: a ``TERMINATED`` embargo without a
+    termination is no embargo (ADR-0202).
     """
 
-    semantic_type: Literal[MessageSemantics.REMOVE_EMBARGO_EVENT_FROM_CASE] = (
-        MessageSemantics.REMOVE_EMBARGO_EVENT_FROM_CASE
+    semantic_type: Literal[MessageSemantics.TERMINATE_EMBARGO_ON_CASE] = (
+        MessageSemantics.TERMINATE_EMBARGO_ON_CASE
     )
-    termination_cause: TerminationCause | None = None
-    required_slots: ClassVar[tuple[str, ...]] = ("embargo_id", "case_id")
+    required_slots: ClassVar[tuple[str, ...]] = (
+        *_EmbargoStatusUpdateEvent.required_slots,
+        "stated_termination",
+    )
 
     @property
-    def embargo_id(self) -> str:
-        return self._required("embargo_id", self.object_id)
+    def stated_termination(self) -> EmbargoTermination:
+        """The termination the ended embargo carries, as its sender stated it.
 
-    @property
-    def embargo(self) -> EmbargoEvent | None:
-        return cast("EmbargoEvent | None", self.object_)
-
-    @property
-    def case_id(self) -> str:
-        return self._required("case_id", self.origin_id)
-
-    @property
-    def case(self) -> VulnerabilityCase | None:
-        return cast("VulnerabilityCase | None", self.origin)
+        The node that records the ledgered ``Update`` stores it naming that
+        ``Update`` as ``causedBy``
+        (:meth:`~vultron.core.models.embargo_termination.EmbargoTermination.ledgered`,
+        EMB-13-010).
+        """
+        return self._required("stated_termination", self.embargo.termination)
 
 
 class AnnounceEmbargoEventToCaseReceivedEvent(LedgerPositionedEvent):

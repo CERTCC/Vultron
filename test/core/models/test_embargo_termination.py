@@ -17,9 +17,11 @@ from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.embargo_event import EmbargoEvent
 from vultron.core.models.embargo_register import termination_changes
 from vultron.core.models.embargo_termination import (
+    DEFAULT_TERMINATION_SUMMARY,
     EmbargoTermination,
     EndTimeReachedCause,
     FixDeployedCause,
+    FixReadyCause,
     OtherCause,
     TerminationCause,
     TerminationCauseKind,
@@ -163,11 +165,79 @@ def test_a_stored_termination_requires_its_cause() -> None:
         EmbargoTermination.model_validate({"cause": None})
 
 
-@pytest.mark.spec("EMB-13-011")
-def test_a_remove_naming_no_cause_records_other() -> None:
-    assert EmbargoTermination.from_cause(None) == EmbargoTermination.other()
+_ACT = "https://example.org/activities/ends"
+_OTHER_ACT = "https://example.org/activities/ended-before"
+
+
+@pytest.mark.spec("EMB-13-010")
+@pytest.mark.parametrize("kind", list(TerminationCauseKind))
+def test_stated_names_the_act_and_the_default_reason(
+    kind: TerminationCauseKind,
+) -> None:
+    """The sender states its Update as causedBy and the kind's reason."""
+    cause = {
+        TerminationCauseKind.END_TIME_REACHED: EndTimeReachedCause(),
+        TerminationCauseKind.THREAT_SIGNAL: ThreatSignalCause(
+            signals=[ThreatSignal.P]
+        ),
+        TerminationCauseKind.FIX_READY: FixReadyCause(
+            vendors=["https://example.org/users/vendor"]
+        ),
+        TerminationCauseKind.FIX_DEPLOYED: FixDeployedCause(),
+        TerminationCauseKind.OTHER: OtherCause(),
+    }[kind]
+
+    stated = EmbargoTermination(cause=cause).stated(_ACT)
+
+    assert stated.cause == cause
+    assert stated.caused_by == _ACT
+    assert stated.summary == DEFAULT_TERMINATION_SUMMARY[kind]
+
+
+@pytest.mark.spec("EMB-13-010")
+def test_stated_keeps_a_given_act_and_reason() -> None:
+    given = EmbargoTermination(
+        cause=OtherCause(), caused_by=_OTHER_ACT, summary="The vendor left."
+    )
+
+    assert given.stated(_ACT) == given
+
+
+@pytest.mark.spec("EMB-13-010")
+def test_ledgered_names_the_update_and_the_default_reason() -> None:
+    """The ledgered Update is causedBy, and a missing reason is defaulted."""
+    filled = EmbargoTermination.other().ledgered(_ACT)
+
+    assert filled == EmbargoTermination(
+        cause=OtherCause(),
+        caused_by=_ACT,
+        summary=DEFAULT_TERMINATION_SUMMARY[TerminationCauseKind.OTHER],
+    )
+
+
+@pytest.mark.spec("EMB-13-010")
+def test_ledgered_overrides_a_named_act_and_keeps_a_given_reason() -> None:
+    """``causedBy`` is the ledgered Update whatever act the sender named."""
+    given = EmbargoTermination(
+        cause=FixDeployedCause(), caused_by=_OTHER_ACT, summary="Out."
+    )
+
+    assert given.ledgered(_ACT) == EmbargoTermination(
+        cause=FixDeployedCause(), caused_by=_ACT, summary="Out."
+    )
+
+
+@pytest.mark.spec("EMB-13-014")
+def test_a_participant_asks_other_for_a_threat_signal() -> None:
+    """Every termination Update names a cause, and only the CASE_MANAGER
+    names THREAT_SIGNAL, so a participant's ask names OTHER (ADR-0203)."""
+    assert (
+        EmbargoTermination.threat([ThreatSignal.X]).participant_cause
+        == OtherCause()
+    )
+    assert ThreatSignalTermination().participant_cause == OtherCause()
     cause = FixDeployedCause()
-    assert EmbargoTermination.from_cause(cause).cause == cause
+    assert EmbargoTermination(cause=cause).participant_cause == cause
 
 
 @pytest.mark.parametrize("field", ["causedBy", "summary"])

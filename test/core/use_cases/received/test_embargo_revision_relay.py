@@ -66,7 +66,7 @@ from vultron.core.models.embargo_consent_semantic_types import (
 )
 from vultron.core.models.embargo_event import EmbargoEvent
 from vultron.core.models.embargo_termination import (
-    EmbargoTermination,
+    ThreatSignalCause,
     threat_signals_of,
 )
 from vultron.core.models.events.embargo import (
@@ -394,6 +394,16 @@ def _outbox_of_type(dl: SqliteDataLayer, type_: str) -> list[VultronActivity]:
         a
         for a in (cast(VultronActivity, dl.read(i)) for i in dl.outbox_list())
         if a.type_ == type_
+    ]
+
+
+def _terminations(dl: SqliteDataLayer) -> list[VultronActivity]:
+    """The termination ``Update`` activities queued (ADR-0203)."""
+    return [
+        a
+        for a in _outbox_of_type(dl, "Update")
+        if getattr(a.object_, "status", None)
+        is EmbargoRegisterStatus.TERMINATED
     ]
 
 
@@ -922,7 +932,7 @@ def test_a_racing_revision_is_refused_and_the_cascade_ends_the_embargo(
     # An earlier open revision (at REVISE) is left open, not withdrawn.
     assert case.proposed_embargo_ids == proposed_before
     assert [a.to for a in _outbox_of_type(dl, "Reject")] == [[racer]]
-    assert _outbox_of_type(dl, "Remove") == []
+    assert _terminations(dl) == []
     assert len(_relayed_invites(dl)) == invites_before
 
     # The cascade reacting to the recorded P/X/A status ends the embargo.
@@ -947,13 +957,15 @@ def test_a_racing_revision_is_refused_and_the_cascade_ends_the_embargo(
     ended = case.registered_embargo(active_id)
     assert ended is not None
     assert ended.status is EmbargoRegisterStatus.TERMINATED
-    assert ended.termination == EmbargoTermination.threat(
-        threat_signals_of(pxa_state)
+    recorded = ended.termination
+    assert recorded is not None
+    assert recorded.cause == ThreatSignalCause(
+        signals=threat_signals_of(pxa_state)
     )
     # The refused revision never entered the register, even as the embargo
     # it would have revised ended.
     assert case.registered_embargo(racing.id_) is None
-    assert len(_outbox_of_type(dl, "Remove")) == 1
+    assert len(_terminations(dl)) == 1
 
 
 @pytest.mark.spec("EP-09-002")

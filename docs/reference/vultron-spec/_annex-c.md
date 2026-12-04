@@ -19,7 +19,7 @@ This specification and the documentation write one as `Verb(Object)[field=Value]
   Written without its brackets, as `Invite(EmbargoEvent)`, an activity names every occasion of that shape.
   A field that tells no occasions apart is described in the surrounding text, not in the notation.
 - **Type names.** Each name is the `type` value the sender puts on the wire, AS2 or Vultron extension (such as `EmbargoEvent`), never the name of a class in an implementation.
-  An embargo is sent with `type` `["EmbargoEvent", "Event"]`, so the notation writes its most specific type: `Invite(EmbargoEvent)`, `Remove(EmbargoEvent)` and `Create(EmbargoEvent)`.
+  An embargo is sent with `type` `["EmbargoEvent", "Event"]`, so the notation writes its most specific type: `Invite(EmbargoEvent)`, `Update(EmbargoEvent)` and `Create(EmbargoEvent)`.
   A receiver does not read a plain AS2 `Event` as an embargo.
 - **No addressing.** The notation describes the activity's shape, not where it goes.
   Recipients, roles and the sender are never written in it; an occasion table gives them in its "Send to" and "Sent by" columns ([Message Types](../messages/index.md)).

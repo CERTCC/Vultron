@@ -41,6 +41,7 @@ from vultron.core.behaviors.status.nodes.threat_termination import (  # noqa: F4
     pxa_embargo_teardown_bt,
     read_pxa_state,
 )
+from vultron.errors import VultronRefusalError
 
 logger = logging.getLogger(__name__)
 
@@ -56,7 +57,8 @@ class EmitCloseCaseNode(_EmitSingleActivityBase):
     Returns SUCCESS when the activity is queued successfully or when
     ``trigger_activity_factory`` is absent (best-effort: receive-side paths
     intentionally omit the factory).
-    Returns FAILURE only on an unexpected exception during activity creation.
+    Returns FAILURE when the factory refuses the activity (a
+    ``VultronError``); any other error leaves the tree (BTND-09-004).
 
     Per DEMOMA-07-003 step 5, DEMOMA-07-006.
     """
@@ -123,7 +125,7 @@ class EmitCloseCaseNode(_EmitSingleActivityBase):
                 activity_id,
                 case_manager_id,
             )
-        except Exception as e:  # noqa: BLE001  # ruff-baseline #3768
+        except VultronRefusalError as e:
             self.feedback_message = (
                 f"EmitCloseCase: failed to emit close_case: {e}"
             )

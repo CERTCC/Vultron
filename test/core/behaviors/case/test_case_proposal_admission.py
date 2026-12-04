@@ -217,6 +217,7 @@ def _run_tree_result(
     call_out: CaseProposalCallOutBundle | None = None,
     report_id: str | None = _REPORT_URI,
     with_proposal_dict: bool = True,
+    without_proposal_keys: tuple[str, ...] = (),
     with_trigger_port: bool = True,
     proposal_uri: str = _PROPOSAL_URI,
     proposer_uri: str = _VENDOR_URI,
@@ -229,9 +230,16 @@ def _run_tree_result(
 
     ``with_proposal_dict`` and ``with_trigger_port`` model the two ways the
     ``Reject`` emit can fail: a replay path that carries no wire proposal, and a
-    caller that injected no ``TriggerActivityPort``.
+    caller that injected no ``TriggerActivityPort``.  ``without_proposal_keys``
+    drops keys from the wire proposal the emit nodes embed, as a malformed
+    peer proposal would arrive.
     """
     proposal = _proposal(proposal_uri, proposer_uri, reporter_uri)
+    proposal_dict = proposal.model_dump(
+        mode="json", by_alias=True, serialize_as_any=True
+    )
+    for key in without_proposal_keys:
+        proposal_dict.pop(key, None)
     activity = make(
         as_Create,
         actor=make(VultronOrganization, id_=proposer_uri),
@@ -245,13 +253,7 @@ def _run_tree_result(
         report_id=report_id,
         proposal_id=proposal_uri,
         proposer_uri=proposer_uri,
-        proposal_dict=(
-            proposal.model_dump(
-                mode="json", by_alias=True, serialize_as_any=True
-            )
-            if with_proposal_dict
-            else None
-        ),
+        proposal_dict=proposal_dict if with_proposal_dict else None,
         inline_report=make(
             VulnerabilityReport, id_=_REPORT_URI, attributed_to=reporter_uri
         ),
@@ -836,6 +838,23 @@ class TestAFailedAcceptLeavesTheProposalUnanswered:
     wrote: the proposal is still unanswered, and a later delivery is
     adjudicated afresh.
     """
+
+    @pytest.mark.spec("BTND-09-004")
+    def test_a_malformed_proposal_refuses_rather_than_faults(
+        self, dl: SqliteDataLayer
+    ) -> None:
+        """The proposal the Accept embeds is the peer's: one that does not
+        validate refuses the sender's message, a ``VultronRefusalError``
+        from the adapter, never an internal error, and nothing is sent."""
+        result = _run_tree_result(
+            dl,
+            call_out=_admitting_bundle([]),
+            without_proposal_keys=("attributedTo",),
+        )
+
+        assert result.status == Status.FAILURE
+        assert result.internal_error is False, result.feedback_message
+        assert _types_in_outbox(dl) == []
 
     @pytest.mark.spec("CLP-07-013")
     def test_a_fault_before_the_accept_leaves_the_proposal_unanswered(

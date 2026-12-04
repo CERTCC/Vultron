@@ -19,6 +19,7 @@ from datetime import datetime
 from typing import cast
 
 from py_trees.common import Status
+from pydantic import ValidationError
 
 from vultron.core.behaviors.act_key_ports import (
     act_key_ports,
@@ -52,8 +53,10 @@ from vultron.core.behaviors.sync.nodes._helpers import _extract_id_from_field
 from vultron.core.behaviors.sync.nodes.embargo_copy_effect import (
     ApplyEmbargoChangeFromLedgerNode,
 )
-from vultron.core.models._helpers import parse_published
-from vultron.core.models.activity import VultronActivity
+from vultron.core.models._helpers import (
+    parse_published,
+    project_wire_snapshot_to_core,
+)
 from vultron.core.models.case_ledger_entry import CaseLedgerEntry
 from vultron.core.models.embargo_apply import (
     EmbargoChange,
@@ -61,6 +64,7 @@ from vultron.core.models.embargo_apply import (
     RegisterStepKind,
     apply_embargo_change,
 )
+from vultron.core.models.embargo_event import EmbargoEvent
 from vultron.core.models.embargo_termination import EmbargoTermination
 from vultron.core.models.wire_keys import wire_key
 from vultron.core.participants.authority import resolve_case_manager_id
@@ -77,32 +81,45 @@ from vultron.errors import (
     VultronError,
     VultronInvalidStateTransitionError,
     VultronNotFoundError,
+    VultronValidationError,
 )
 
 
-class ClearActiveEmbargoNode(DataLayerActionWithPorts, StateWriteCapable):
+class ClearActiveEmbargoNode(
+    ReceivedRequestInputMixin, DataLayerActionWithPorts, StateWriteCapable
+):
     """Terminate *embargo_id* if it is the embargo in force; EM → ``EXITED``.
 
-    The receive-side effect of a ``Remove(EmbargoEvent)`` whose entry intake
+    The receive-side effect of a termination ``Update(EmbargoEvent)`` whose
+    entry intake
     has already committed: the CASE_MANAGER's arm, and the arm of a paused
     signatory the ledger no longer reaches (CM-31-010).  The ``TERMINATE``
     step it applies goes through the one apply function
     (:func:`~vultron.core.models.embargo_apply.apply_embargo_change`,
     ADR-0124): the ``ACTIVE`` entry is ``TERMINATED`` recording
     *termination* and every open proposal is ``CANCELLED`` in the same step
-    (EP-08-004, ADR-0122), in one save.  For a received ``Remove``,
-    *termination* is the cause its ``terminationCause`` carries, claimed at
-    its ``published`` time (*terminated_at*); an ``END_TIME_REACHED`` claimed
+    (EP-08-004, ADR-0122), in one save.  For a received ``Update``,
+    *termination* is the one it carries, claimed at its ``published`` time
+    (*terminated_at*); an ``END_TIME_REACHED`` claimed
     before the embargo's end time is refused: FAILURE, nothing written.
 
-    It ends the embargo the ``Remove`` names and no other.  An EM already
+    It ends the embargo the ``Update`` names and no other.  An EM already
     ``EXITED`` is an idempotent no-op, and a named embargo that is not the
     one in force changes nothing (ADR-0122); both return SUCCESS, and
     :attr:`applied` tells a caller which happened.
 
+    The stored termination names its causing act (EMB-13-010).  With
+    *records_the_entry*, the CASE_MANAGER's arm, the received ``Update`` is
+    the ledger entry, so it is stored as that entry records it
+    (``EmbargoTermination.ledgered``), as every replica copying the entry
+    stores it.  Otherwise, a paused signatory's arm, the notice carries the
+    termination the CASE_MANAGER stored, kept as it states it
+    (``EmbargoTermination.stated``).  Outside a received run *termination*
+    is stored as given.
+
     The case is read from ``/case_id``, *embargo_id* from ``/embargo_id``
     and *termination* from ``/termination`` (BTND-01-008); *terminated_at*
-    from ``/terminated_at``, which a ``Remove`` that claims no time leaves
+    from ``/terminated_at``, which an ``Update`` that claims no time leaves
     unset.
     """
 
@@ -111,8 +128,11 @@ class ClearActiveEmbargoNode(DataLayerActionWithPorts, StateWriteCapable):
         **act_key_ports(CASE_ID, EMBARGO_ID, TERMINATED_AT, TERMINATION),
     }
 
-    def __init__(self, name: str | None = None) -> None:
+    def __init__(
+        self, name: str | None = None, *, records_the_entry: bool = False
+    ) -> None:
         super().__init__(name=name or self.__class__.__name__)
+        self._records_the_entry = records_the_entry
         #: True only when this tick terminated an embargo.
         self.applied = False
         #: True when this tick's termination was refused (ADR-0122).
@@ -120,16 +140,27 @@ class ClearActiveEmbargoNode(DataLayerActionWithPorts, StateWriteCapable):
 
     @classmethod
     def _domain_port_remappings(cls) -> dict[str, str]:
-        return act_key_remappings(
-            CASE_ID, EMBARGO_ID, TERMINATED_AT, TERMINATION
-        )
+        return {
+            **super()._domain_port_remappings(),
+            **act_key_remappings(
+                CASE_ID, EMBARGO_ID, TERMINATED_AT, TERMINATION
+            ),
+        }
 
     def initialise(self) -> None:
         super().initialise()
         self.case_id: str = act_value(self, CASE_ID, str)
         self._embargo_id: str = act_value(self, EMBARGO_ID, str)
         self._terminated_at = optional_act_value(self, TERMINATED_AT, datetime)
-        self._termination = act_value(self, TERMINATION, EmbargoTermination)
+        termination = act_value(self, TERMINATION, EmbargoTermination)
+        request_id = self._received_request_id()
+        if request_id is not None:
+            termination = (
+                termination.ledgered(request_id)
+                if self._records_the_entry
+                else termination.stated(request_id)
+            )
+        self._termination = termination
 
     def _refuse(self, exc: VultronError) -> Status:
         self.refused = True
@@ -197,28 +228,29 @@ class ClearActiveEmbargoNode(DataLayerActionWithPorts, StateWriteCapable):
         return Status.SUCCESS
 
 
-#: The ``Remove``'s key for the termination's why (EMB-13-005).
-_TERMINATION_CAUSE = wire_key("termination_cause", VultronActivity)
+#: The embargo's key for its termination (EMB-13-010).
+_TERMINATION = wire_key("termination", EmbargoEvent)
 
 
 class ApplyEmbargoTeardownNode(ApplyEmbargoChangeFromLedgerNode):
-    """Copy a ``Remove(EmbargoEvent)`` entry onto this replica's case file.
+    """Copy a termination ``Update(EmbargoEvent)`` entry onto this replica.
 
     The ``EmbargoTeardown`` replica slot (RSH-08-004).  The entry is the
     whole ``TERMINATE`` register step (ADR-0122): applied through the one
-    apply function, it terminates the embargo the ``Remove`` names (its
+    apply function, it terminates the embargo the ``Update`` names (its
     ``object``), never whatever is in force locally, and cancels every open
-    proposal in the same step (EP-08-004).  The ``TERMINATED`` entry records
-    the cause the ``Remove`` carries as ``terminationCause``,
-    ``END_TIME_REACHED`` included, copied as the entry states it: a replica
-    never works a cause out from its own case state, and an entry with no
-    ``terminationCause`` records an early end with an ``OTHER`` cause
-    (EMB-13-005, ADR-0202).
+    proposal in the same step (EP-08-004).  The ``TERMINATED`` embargo
+    stores the termination the ``Update`` carries as the ledgered ``Update``
+    records it (``EmbargoTermination.ledgered``): its cause
+    (``END_TIME_REACHED`` included) copied as the entry states it, its
+    ``summary`` given or defaulted, and ``causedBy`` naming the ``Update``,
+    as the CASE_MANAGER stores it: a replica never works a cause out from
+    its own case state (EMB-13-010, EMB-13-016, EMB-13-017, ADR-0202).
 
-    As on the CASE_MANAGER, where such a ``Remove`` is ledgered with no
+    As on the CASE_MANAGER, where such an ``Update`` is ledgered with no
     effect (CLP-02-013), an entry naming an embargo that is not the one in
     force changes nothing: SUCCESS, nothing written.  An entry whose
-    ``terminationCause`` is malformed (EMB-13-012), that names no
+    termination is missing or malformed (EMB-13-012), that names no
     embargo, or that claims ``END_TIME_REACHED`` before the embargo's end
     time (its ``published`` time, ADR-0122), is refused: FAILURE, which
     keeps the entry from being persisted (SYNC-12-001).  A step the apply function
@@ -228,18 +260,26 @@ class ApplyEmbargoTeardownNode(ApplyEmbargoChangeFromLedgerNode):
 
     def _change(self, entry: CaseLedgerEntry) -> EmbargoChange:
         snapshot = entry.payload_snapshot or {}
-        embargo_id = _extract_id_from_field(snapshot.get("object"))
-        if embargo_id is None:
-            raise TypeError("the Remove names no EmbargoEvent")
-        cause = snapshot.get(_TERMINATION_CAUSE)
+        carried = snapshot.get("object")
+        embargo_id = _extract_id_from_field(carried)
+        if embargo_id is None or not isinstance(carried, dict):
+            raise VultronValidationError(
+                "the Update carries no EmbargoEvent inline"
+            )
+        activity_id = snapshot.get("id")
+        if not isinstance(activity_id, str) or not activity_id:
+            raise VultronValidationError("the Update names no id")
+        # A missing termination is refused by validation, as a missing cause
+        # is (ValidationError, EMB-13-012).
+        termination = EmbargoTermination.model_validate(
+            project_wire_snapshot_to_core(
+                EmbargoTermination, carried.get(_TERMINATION)
+            )
+        )
         return RegisterStep(
             kind=RegisterStepKind.TERMINATE,
             embargo=embargo_id,
-            termination=(
-                EmbargoTermination.from_cause(None)
-                if cause is None
-                else EmbargoTermination.model_validate({"cause": cause})
-            ),
+            termination=termination.ledgered(activity_id),
         )
 
     def update(self) -> Status:
@@ -252,8 +292,8 @@ class ApplyEmbargoTeardownNode(ApplyEmbargoChangeFromLedgerNode):
             return super().update()  # Regime 2, or a malformed entry
         try:
             step = cast(RegisterStep, self._change(entry))
-        except TypeError, ValueError:
-            return super().update()  # reported by the frame
+        except VultronValidationError, ValidationError:
+            return super().update()  # malformed: reported by the frame
         if case.active_embargo_id != step.embargo_id:
             self.feedback_message = (
                 f"{self.name}: '{entry.semantic_type}' entry '{entry.id_}' names"
@@ -287,13 +327,14 @@ class SendAnnounceEmbargoEventNode(
     and queues it to the actor's outbox.
 
     Best-effort semantics: returns SUCCESS with a WARNING log when the
-    factory is unavailable, no Case Manager can be resolved, or the outbox
-    write fails after the activity is already constructed — teardown must
-    not be blocked by notification gaps.  Returns FAILURE only on hard data
-    errors (case read fails, case not found, factory dispatch raises).
+    factory is unavailable or no Case Manager can be resolved — teardown
+    must not be blocked by notification gaps.  Returns FAILURE only on hard
+    data errors (case read fails, case not found, the factory refuses the
+    activity).  A failed outbox write is a store fault and leaves the tree
+    as an internal error (BTND-09-004).
 
     Used immediately after ``ClearActiveEmbargoNode`` in the CASE_MANAGER's
-    ``ActiveTeardown`` sequence of ``remove_embargo_from_case_tree`` so
+    ``ActiveTeardown`` sequence of ``terminate_embargo_on_case_tree`` so
     that all participants receive a protocol-level announcement of the
     embargo termination; a participant replica's arm never runs it
     (BT-17-008).
@@ -346,7 +387,7 @@ class SendAnnounceEmbargoEventNode(
             return Status.SUCCESS
 
         # Recipients are every *other* participant, not the Case Manager.  This
-        # node runs in the CASE_MANAGER arm of `remove_embargo_from_case_tree`
+        # node runs in the CASE_MANAGER arm of `terminate_embargo_on_case_tree`
         # (its `manager_effects`), so the executing actor *is* the manager —
         # addressing the announce to the manager addressed it to itself and the
         # teardown reached nobody.  The Case Manager is still resolved above,
@@ -378,18 +419,7 @@ class SendAnnounceEmbargoEventNode(
             case_id=self._case_id,
             actor=actor_id,
             to=self._recipients,
-            # The received Remove it announces (ADR-0204, CM-24-023).
+            # The received termination Update it announces (ADR-0204, CM-24-023).
             in_reply_to=self._followed_act_id(),
             at=self._require_act_instant(),
         )
-
-    def _on_outbox_write_failure(
-        self, activity_id: str, exc: Exception
-    ) -> Status:
-        self.feedback_message = (
-            f"Outbox write failed for Announce(EmbargoEvent)"
-            f" '{activity_id}': {exc}"
-            " — activity constructed but not queued"
-        )
-        self.logger.warning("%s: %s", self.name, self.feedback_message)
-        return Status.SUCCESS

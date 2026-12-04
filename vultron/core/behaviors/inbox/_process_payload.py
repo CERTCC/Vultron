@@ -33,6 +33,7 @@ import py_trees
 from py_trees.common import Status
 
 from vultron.config.actor import ActorConfig
+from vultron.core.behaviors.blackboard_read import value_if_set
 from vultron.core.behaviors.blackboard_scope import (
     KeyState,
     key_aliases,
@@ -179,31 +180,22 @@ def _read_inbox_outcome() -> InboxOutcome:
 
         # No node wrote a status: the BT failed somewhere that records nothing,
         # so the payload was not processed (fail closed).
-        try:
-            status = InboxOutcomeStatus(result_bb.inbox_outcome_status)
-        except KeyError:
-            status = InboxOutcomeStatus.REJECTED
-
-        try:
-            context_id: str | None = result_bb.inbox_context_id
-        except KeyError:
-            context_id = None
-
-        try:
-            failure_reason: str | None = result_bb.inbox_failure_reason
-        except KeyError:
-            failure_reason = None
-
-        try:
-            unhandled = bool(result_bb.inbox_unhandled)
-        except KeyError:
-            unhandled = False
-
-        try:
-            activity_id: str | None = result_bb.inbox_event.activity_id
-        except KeyError:
-            # Rejected before extraction: there is no event to name.
-            activity_id = None
+        written = value_if_set(result_bb, KEY_OUTCOME_STATUS)
+        status = (
+            InboxOutcomeStatus.REJECTED
+            if written is None
+            else InboxOutcomeStatus(written)
+        )
+        context_id: str | None = value_if_set(result_bb, KEY_CONTEXT_ID)
+        failure_reason: str | None = value_if_set(
+            result_bb, KEY_FAILURE_REASON
+        )
+        unhandled = bool(value_if_set(result_bb, KEY_UNHANDLED))
+        # Rejected before extraction: there is no event to name.
+        event = value_if_set(result_bb, KEY_EVENT)
+        activity_id: str | None = (
+            event.activity_id if event is not None else None
+        )
 
         return InboxOutcome(
             status=status,

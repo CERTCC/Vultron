@@ -60,7 +60,10 @@ from vultron.core.sync_helpers import (
     sorted_case_ledger_entries,
 )
 from vultron.enums.roles import CVDRole
-from vultron.errors import VultronError, VultronWiringError
+from vultron.errors import (
+    VultronValidationError,
+    VultronWiringError,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -68,12 +71,15 @@ logger = logging.getLogger(__name__)
 def _stated_position(activity: object, node_name: str) -> LedgerPosition:
     """The ``LedgerPosition`` a ``Read(<case>/ledger)`` states.
 
-    Raises ``VultronError`` when the activity carries none (BT-HELPER-01).
+    Raises ``VultronValidationError`` when the activity carries none, the
+    sender's malformation (BT-HELPER-01).
     """
     position = getattr(activity, "ledger_position", None)
     if isinstance(position, LedgerPosition):
         return position
-    raise VultronError(f"{node_name}: activity states no ledger position")
+    raise VultronValidationError(
+        f"{node_name}: activity states no ledger position"
+    )
 
 
 class CheckStatedPositionInLedgerNode(

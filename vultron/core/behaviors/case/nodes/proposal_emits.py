@@ -43,9 +43,9 @@ from vultron.core.models.report import VulnerabilityReport
 from vultron.core.models.vulnerability_item import VulnerabilityItem
 from vultron.core.services.case_inline import inline_owned
 from vultron.errors import (
-    VultronError,
     VultronNotFoundError,
     VultronProtocolViolationError,
+    VultronRefusalError,
     VultronValidationError,
 )
 
@@ -141,7 +141,7 @@ class EmitAcceptCaseProposalNode(_EmitSingleActivityBase):
                     at=self._require_act_instant(),
                 )
             )
-        except VultronError as exc:
+        except VultronRefusalError as exc:
             self.feedback_message = (
                 f"Accept(CaseProposal) activity creation failed: {exc}"
             )
@@ -431,7 +431,7 @@ class EmitCreateVulnerabilityCaseNode(_EmitSingleActivityBase):
                     payload
                 )
             )
-        except VultronError as exc:
+        except VultronRefusalError as exc:
             self.feedback_message = (
                 f"Could not emit Create(VulnerabilityCase) for proposal"
                 f" '{self._proposal_id}': {exc}"
@@ -439,17 +439,10 @@ class EmitCreateVulnerabilityCaseNode(_EmitSingleActivityBase):
             logger.warning("%s: %s", self.name, self.feedback_message)
             return Status.FAILURE
 
-        try:
-            # Route through the shared emit seam (OX-14-001, ASK-04-008).
-            # emit_prepared_create_case already sealed the body, so no
-            # captured dict is passed here.
-            self._emit_through_seam(activity_id, "")
-        except Exception as exc:  # noqa: BLE001  # ruff-baseline #3768
-            self.feedback_message = (
-                f"Failed to enqueue Create(VulnerabilityCase) to outbox: {exc}"
-            )
-            logger.warning("%s: %s", self.name, self.feedback_message)
-            return Status.FAILURE
+        # Route through the shared emit seam (OX-14-001, ASK-04-008).
+        # emit_prepared_create_case already sealed the body, so no
+        # captured dict is passed here.
+        self._emit_through_seam(activity_id, "")
 
         # The genesis entry records this same activity (CLP-07-011).
         self._set_output("create_case_activity_id", activity_id)

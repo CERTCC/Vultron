@@ -593,7 +593,7 @@ _NOT_YET_AS_CARRIED = frozenset(
         "reinstate_participant_activity",
         "reject_embargo_proposal_activity",
         "remove_participant_activity",
-        "remove_embargo_from_case_activity",
+        "terminate_embargo_activity",
         "rm_close_case_activity",
         "rm_defer_case_activity",
         "rm_engage_case_activity",

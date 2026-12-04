@@ -18,6 +18,7 @@ CaseActor service is not configured or the report is not held
 """
 
 from collections.abc import Iterator, Sequence
+from unittest.mock import patch
 
 import pytest
 from py_trees.common import Status
@@ -93,3 +94,45 @@ def test_a_report_not_held_is_a_fault(
     assert result.status is Status.FAILURE
     assert "CP-01-004" in node.feedback_message
     assert "not found" in node.feedback_message
+
+
+_CONVERT = (
+    "vultron.core.behaviors.case.nodes.proposal.case_proposal_from_report"
+)
+
+
+@pytest.mark.spec("BTND-09-004")
+def test_a_report_that_makes_no_valid_proposal_is_refused(
+    case_actor_url: None,
+    bridge: BTBridge,
+    actor: VultronService,
+    report: VulnerabilityReport,
+) -> None:
+    """The model's own validation refusing the proposal is a refusal."""
+    from vultron.core.models.case_proposal import CaseProposal
+
+    def _invalid(*_args: object, **_kwargs: object) -> CaseProposal:
+        return CaseProposal.model_validate({})
+
+    with patch(_CONVERT, side_effect=_invalid):
+        result, node = _convert(bridge, actor.id_, report.id_)
+
+    assert result.status is Status.FAILURE
+    assert result.internal_error is False
+    assert "CP-01-004" in node.feedback_message
+
+
+@pytest.mark.spec("BTND-09-004")
+def test_a_bug_converting_the_report_leaves_the_tree(
+    case_actor_url: None,
+    bridge: BTBridge,
+    actor: VultronService,
+    report: VulnerabilityReport,
+) -> None:
+    """A bare ``ValueError`` is our own bug, never the report's refusal."""
+    with patch(_CONVERT, side_effect=ValueError("an invariant broke")):
+        result, _node = _convert(bridge, actor.id_, report.id_)
+
+    assert result.status is Status.FAILURE
+    assert result.internal_error is True
+    assert "an invariant broke" in (result.feedback_message or "")

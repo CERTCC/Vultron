@@ -237,7 +237,6 @@
       "systemName": "vultron:systemName",
       "term": "vultron:term",
       "termination": "vultron:termination",
-      "terminationCause": "vultron:terminationCause",
       "tracker": "vultron:tracker",
       "trackingIds": {
         "@id": "vultron:trackingIds",

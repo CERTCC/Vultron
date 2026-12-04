@@ -29,6 +29,7 @@ from test.measure.history.builders import (
     VENDOR_2,
     Ledger,
     embargo,
+    ended_embargo,
     participant,
     publish,
     seat_unnotified_vendor,
@@ -236,11 +237,10 @@ def test_an_exited_embargo_stands_at_the_cause_its_exit_records() -> None:
     ledger = _vendor_case()
     publish(ledger, "Pxa")
     ledger.add(
-        "remove_embargo_event_from_case",
-        "Remove",
+        "terminate_embargo_on_case",
+        "Update",
         CM,
-        embargo(),
-        terminationCause={"kind": "END_TIME_REACHED"},
+        ended_embargo(cause={"kind": "END_TIME_REACHED"}),
     )
     history, reached = derive_case(ledger.case_ledger())
     prefix = case_prefix(
@@ -256,15 +256,16 @@ def test_an_exited_embargo_stands_at_the_cause_its_exit_records() -> None:
     )
 
 
-def _exited_prefix(cause: str | None = None) -> JointState:
+def _exited_prefix(cause: str) -> JointState:
     """The joint state of a vendor case whose embargo ends early, for the
-    recorded *cause* (none when ``None``)."""
+    recorded *cause*; every ending names one (ADR-0203)."""
     ledger = _vendor_case()
-    removal = ("remove_embargo_event_from_case", "Remove", CM, embargo())
-    if cause is None:
-        ledger.add(*removal)
-    else:
-        ledger.add(*removal, terminationCause={"kind": cause})
+    ledger.add(
+        "terminate_embargo_on_case",
+        "Update",
+        CM,
+        ended_embargo(cause={"kind": cause}),
+    )
     history, reached = derive_case(ledger.case_ledger())
     prefix = case_prefix(
         history,
@@ -291,11 +292,6 @@ def test_an_early_exit_stands_at_what_its_recorded_cause_means(
     """Fixes ready or deployed end an embargo on its own terms."""
     state = _exited_prefix(cause)
     assert (state.em, state.embargo_end) == (EM.EXITED, end)
-
-
-def test_an_early_exit_with_no_recorded_cause_is_an_other_exit() -> None:
-    state = _exited_prefix()
-    assert state.embargo_end is EmbargoEnd.OTHER
 
 
 def _terminate() -> EMMove:

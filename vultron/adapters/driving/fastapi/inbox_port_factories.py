@@ -114,7 +114,7 @@ def with_received_baseline_ports(factory: PortFactory) -> PortFactory:
     CASE_MANAGER announces the entry to every active participant, which needs
     the ``SyncActivityPort`` (SYNC-02-003).  Every received tree with a case
     and a sender guard also takes the case-wide clock decisions, and the
-    embargo end-time termination builds its ``Remove``, ``Add(CaseStatus)``
+    embargo end-time termination builds its ``Update``, ``Add(CaseStatus)``
     and re-issued stub ``Invite`` through the ``TriggerActivityPort``
     (EMB-13-003, CLP-10-025).  All three are given to every use case rather
     than to a hand-kept list of those whose trees need them: a list that
@@ -274,8 +274,8 @@ _EMBARGO_INVITE_SEMANTICS = frozenset(
         # (EMB-19-001).
         MessageSemantics.ACTIVATE_EMBARGO_ON_CASE,
         MessageSemantics.REJECT_EMBARGO_PROPOSAL_ON_CASE,
-        # REMOVE_EMBARGO_EVENT: the teardown announces itself (EMB-19-001).
-        MessageSemantics.REMOVE_EMBARGO_EVENT_FROM_CASE,
+        # TERMINATE_EMBARGO_ON_CASE: the teardown announces itself (EMB-19-001).
+        MessageSemantics.TERMINATE_EMBARGO_ON_CASE,
     }
 )
 

@@ -226,7 +226,7 @@ def test_terminate_embargo_queues_the_announce_in_the_outbox(
 def test_manager_terminate_queues_nothing_addressed_to_itself(
     owner_actor_and_dl: tuple[as_Service, SqliteDataLayer],
 ) -> None:
-    """The managing owner's ``Remove`` goes to the finder only (#4112).
+    """The managing owner's ``Update`` goes to the finder only (#4112).
 
     Addressed to itself, the manager would deliver its own teardown back to
     its inbox (CLP-10-001, ADR-0109).
@@ -249,7 +249,7 @@ def test_manager_terminate_queues_nothing_addressed_to_itself(
     )
 
     queued = [cast(VultronActivity, dl.read(i)) for i in dl.outbox_list()]
-    assert [a.to for a in queued if a.type_ == "Remove"] == [[finder.id_]]
+    assert [a.to for a in queued if a.type_ == "Update"] == [[finder.id_]]
     assert not any(
         owner.id_ in [*(a.to or []), *(a.cc or [])] for a in queued
     ), "the CASE_MANAGER must not address its own outbox to itself"
@@ -260,7 +260,7 @@ def test_manager_teardown_is_queued_before_it_is_committed(
     owner_actor_and_dl: tuple[as_Service, SqliteDataLayer],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The ``Remove`` reaches the outbox before the entry that records it.
+    """The ``Update`` reaches the outbox before the entry that records it.
 
     A ledger entry records a completed act (ADR-0119).
     """
@@ -325,7 +325,7 @@ def test_non_manager_terminate_asks_the_case_manager(
         actor_id=finder.id_,
         case_id=case.id_,
         manager_id=owner.id_,
-        activity_type="Remove",
+        activity_type="Update",
         semantic_type=EMBARGO_TEARDOWN_SEMANTIC_TYPE,
     )
 
@@ -453,7 +453,7 @@ def test_an_early_request_records_its_cause_or_other(
     cause: TerminationCause | None,
     recorded: TerminationCause,
 ) -> None:
-    """The requested cause reaches the Remove and the TERMINATED entry;
+    """The requested cause reaches the Update and the TERMINATED entry;
     a request naming none is recorded as OTHER."""
     owner, owner_dl = owner_actor_and_dl
     finder = _persist_actor(owner_dl, "Finder Co")
@@ -474,15 +474,16 @@ def test_an_early_request_records_its_cause_or_other(
         )
     )
 
-    expected = EmbargoTermination(cause=recorded)
     updated = cast(VulnerabilityCase, owner_dl.read(case.id_))
     entry = updated.registered_embargo(embargo_id)
     assert entry is not None
-    assert entry.termination == expected
     assert result.activity is not None
-    assert result.activity["terminationCause"] == recorded.model_dump(
-        mode="json", by_alias=True
-    )
+    # Stored as the Update states it (EMB-13-010).
+    expected = EmbargoTermination(cause=recorded).stated(result.activity["id"])
+    assert entry.termination == expected
+    assert result.activity["object"]["termination"][
+        "cause"
+    ] == recorded.model_dump(mode="json", by_alias=True)
 
 
 @pytest.mark.spec("EMB-13-005")
@@ -539,6 +540,6 @@ def test_a_participant_ask_carries_the_requested_cause_or_other(
 
     assert result.activity is not None
     assert result.activity["to"] == [owner.id_]
-    assert result.activity["terminationCause"] == carried.model_dump(
-        mode="json", by_alias=True
-    )
+    assert result.activity["object"]["termination"][
+        "cause"
+    ] == carried.model_dump(mode="json", by_alias=True)

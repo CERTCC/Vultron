@@ -24,7 +24,7 @@ from vultron.core.behaviors.helpers import DataLayerActionWithPorts
 from vultron.core.behaviors.node_logger import fail_with_error
 from vultron.core.behaviors.note.attach import attach_note
 from vultron.core.behaviors.state_write_capable import StateWriteCapable
-from vultron.errors import INTERNAL_FAULTS, VultronError
+from vultron.errors import VultronRefusalError
 
 
 class CreateNoteNode(DataLayerActionWithPorts):
@@ -64,9 +64,7 @@ class CreateNoteNode(DataLayerActionWithPorts):
                 in_reply_to=self.in_reply_to,
                 at=self._require_act_instant(),
             )
-        except INTERNAL_FAULTS:
-            raise  # a missing act instant or port is ours (ADR-0095)
-        except VultronError as e:
+        except VultronRefusalError as e:
             # The note cannot be built as asked: the request's fault, so the
             # trigger answers it as one.  Any other error escapes to BTBridge
             # as an internal error (BTND-09-004, ADR-0223).

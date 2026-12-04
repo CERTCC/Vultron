@@ -30,12 +30,12 @@ from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.core.behaviors.act_transaction import (
     ActTransaction,
     RefusalActTransaction,
-    RefusedActRolledBackError,
 )
 from vultron.core.behaviors.bridge import BTBridge, BTExecutionResult
 from vultron.core.behaviors.case.nodes.role_gates import (
     create_case_manager_gated_tree,
 )
+from vultron.errors import VultronWiringError
 from vultron.wire.as2.vocab.base.objects.object_types import as_Note
 
 pytestmark = pytest.mark.spec("CLP-07-015", "CLP-07-016")
@@ -275,7 +275,9 @@ def test_a_case_manager_gate_body_can_be_one_act() -> None:
     assert body.name == "ArmBody"
 
 
-def test_a_missing_datalayer_fails_without_running_the_children() -> None:
+@pytest.mark.spec("BTND-09-004")
+def test_a_missing_datalayer_raises_without_running_the_children() -> None:
+    """An act with no store is a composition fault, never a refusal."""
     ran: list[str] = []
     tree = ActTransaction(
         name="Act",
@@ -283,9 +285,9 @@ def test_a_missing_datalayer_fails_without_running_the_children() -> None:
     )
     tree.setup()
 
-    statuses = [node.status for node in tree.tick()]
+    with pytest.raises(VultronWiringError, match="no DataLayer"):
+        list(tree.tick())
 
-    assert statuses == [Status.FAILURE]
     assert ran == []
 
 
@@ -399,7 +401,7 @@ def test_a_failed_refusal_act_rolls_back_and_fails_the_tree_not_admitting(
 
 def test_a_refusal_act_with_no_datalayer_raises_naming_why() -> None:
     """With no DataLayer the act cannot open its transaction; the refusal
-    still fails the tree, and says why."""
+    still fails the tree, as the composition fault it is, and says why."""
     act = RefusalActTransaction(
         name="DeclineAct",
         children=[_Do("Noop", lambda: None, Status.SUCCESS)],
@@ -407,6 +409,6 @@ def test_a_refusal_act_with_no_datalayer_raises_naming_why() -> None:
     act.setup()
     py_trees.blackboard.Blackboard.unset("/datalayer")
 
-    with pytest.raises(RefusedActRolledBackError, match="DataLayer not found"):
+    with pytest.raises(VultronWiringError, match="no DataLayer"):
         for _ in act.tick():
             pass

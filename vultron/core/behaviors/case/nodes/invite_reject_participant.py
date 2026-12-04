@@ -51,6 +51,10 @@ from vultron.core.ports.case_outbox import CaseOutboxPersistence
 from vultron.core.states.cs import CS_vf
 from vultron.core.states.rm import RM
 from vultron.enums.roles import CVDRole
+from vultron.errors import (
+    VultronLedgerCommitRefusedError,
+    VultronValidationError,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -84,7 +88,7 @@ def _commit_latest_status(
             in_reply_to=in_reply_to,
             at=at,
         )
-    except RuntimeError as exc:
+    except VultronLedgerCommitRefusedError as exc:
         node.feedback_message = f"{node.name}: {exc}"
         node.logger.exception("%s", node.feedback_message)
         return Status.FAILURE
@@ -144,7 +148,7 @@ class ApplyInviteRejectToParticipantNode(
 
         try:
             published = reply_published(self.activity)
-        except ValueError as exc:
+        except VultronValidationError as exc:
             self.feedback_message = f"{self.name}: {exc} (CLP-15-008)"
             self.logger.exception("%s", self.feedback_message)
             return Status.FAILURE

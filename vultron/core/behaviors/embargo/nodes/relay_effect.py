@@ -66,7 +66,11 @@ from vultron.core.services.carried_embargo import (
     create_held_embargo,
     entry_embargo,
 )
-from vultron.errors import VultronError, VultronNotFoundError
+from vultron.errors import (
+    VultronNotFoundError,
+    VultronRefusalError,
+    VultronValidationError,
+)
 
 
 def _answered_invite(snapshot: dict[str, Any]) -> object:
@@ -127,7 +131,7 @@ class _EmbargoRelayEffectNode(_LedgerEffectNode):
             embargo = carried_entry_embargo(
                 self.datalayer, self._get_entry().context, embargo_data
             )
-        except VultronError as exc:
+        except VultronRefusalError as exc:
             self.feedback_message = str(exc)
             self.logger.warning("%s: %s", self.name, self.feedback_message)
             return False
@@ -217,15 +221,14 @@ def _carried_embargo(
     EMB-18-004).
 
     Raises:
-        TypeError: the entry names an embargo by id only, and this store does
-            not hold it.
-        ValueError: the entry names no embargo, the inline embargo is
+        VultronValidationError: the entry names no embargo, names it by id
+            only and this store does not hold it, the inline embargo is
             malformed, or it or the held record belongs to another case.
     """
     try:
         return entry_embargo(datalayer, case_id, embargo_data)
     except VultronNotFoundError as exc:
-        raise TypeError(
+        raise VultronValidationError(
             "the entry names an embargo by id only, and this store does not"
             f" hold it: {exc}"
         ) from exc
@@ -363,7 +366,7 @@ class _ApplyEmbargoAnswerFromLedgerNode(_CopiedEmbargoEntryNode):
         # the sender's spelling (OID-01-008).
         actor_id = snapshot_actor_id(entry.payload_snapshot.get("actor"))
         if not actor_id:
-            raise TypeError("the answer names no actor")
+            raise VultronValidationError("the answer names no actor")
         return ConsentRowChange.answer(
             embargo_id=embargo.id_, actor_id=actor_id, accept=self._ACCEPT
         )

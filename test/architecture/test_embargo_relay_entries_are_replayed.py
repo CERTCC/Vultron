@@ -131,8 +131,8 @@ REPLAYED: dict[str, tuple[str, dict[str, Any]]] = {
         {"type": "Undo", "actor": MANAGER, "object": {"object": EMBARGO}},
     ),
     "teardown": (
-        MessageSemantics.REMOVE_EMBARGO_EVENT_FROM_CASE.value,
-        {"type": "Remove", "actor": MANAGER, "object": EMBARGO},
+        MessageSemantics.TERMINATE_EMBARGO_ON_CASE.value,
+        {"type": "Update", "actor": MANAGER, "object": EMBARGO},
     ),
     "the owner's activation": (
         MessageSemantics.ACTIVATE_EMBARGO_ON_CASE.value,

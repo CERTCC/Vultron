@@ -44,8 +44,8 @@ from vultron.core.models.dimensions import (
     VfDimension,
 )
 from vultron.core.models.embargo_termination import (
-    EmbargoTermination,
     ThreatSignal,
+    ThreatSignalCause,
 )
 from vultron.core.models.note import VultronNote
 from vultron.core.models.participant_status import ParticipantStatus
@@ -216,8 +216,10 @@ def test_the_teardown_names_the_signals_of_the_forced_case_status() -> None:
     _send(net, net.pxa_report(OWNER, CS_pxa.pXa))
 
     assert net.case(MANAGER).em_state is EM.EXITED
-    assert net.case(MANAGER).embargo_termination == EmbargoTermination.threat(
-        [ThreatSignal.P, ThreatSignal.X]
+    recorded = net.case(MANAGER).embargo_termination
+    assert recorded is not None
+    assert recorded.cause == ThreatSignalCause(
+        signals=[ThreatSignal.P, ThreatSignal.X]
     )
 
 
@@ -281,8 +283,10 @@ def test_a_later_claim_with_no_threat_ends_the_embargo_the_case_calls_for(
     _send(net, _no_threat_report(net))
 
     assert net.case(MANAGER).em_state is EM.EXITED
-    assert net.case(MANAGER).embargo_termination == EmbargoTermination.threat(
-        [ThreatSignal.P, ThreatSignal.X]
+    recorded = net.case(MANAGER).embargo_termination
+    assert recorded is not None
+    assert recorded.cause == ThreatSignalCause(
+        signals=[ThreatSignal.P, ThreatSignal.X]
     )
 
 

@@ -35,6 +35,7 @@ if TYPE_CHECKING:
     from vultron.core.ports.trigger_activity import TriggerActivityPort
     from vultron.core.ports.wire_render import WireRenderPort
 
+from vultron.core.behaviors.blackboard_read import value_if_set
 from vultron.core.behaviors.helpers.case_resolution import (
     require_case,
     resolve_case_replica,
@@ -95,13 +96,11 @@ class DataLayerCondition(py_trees.behaviour.Behaviour):
         self.datalayer = self.blackboard.datalayer
         self.actor_id = self.blackboard.actor_id
 
-        try:
-            self.wire_render_port = self.blackboard.wire_render_port
-        except KeyError:
-            # Optional key: registered in setup() but may carry no value on
-            # this tick.  py_trees raises KeyError for a registered-but-unset
-            # blackboard key; anything else is a real fault (CS-23-001).
-            self.wire_render_port = None
+        # Optional key: registered in setup() but may carry no value on
+        # this tick (BTND-09-004).
+        self.wire_render_port = value_if_set(
+            self.blackboard, "wire_render_port"
+        )
 
         if self.datalayer is None:
             self.logger.error(
@@ -204,20 +203,14 @@ class DataLayerAction(py_trees.behaviour.Behaviour):
         self.datalayer = self.blackboard.datalayer
         self.actor_id = self.blackboard.actor_id
 
-        try:
-            self.trigger_activity_factory = (
-                self.blackboard.trigger_activity_factory
-            )
-        except KeyError:
-            # Optional key: registered in setup() but may carry no value on
-            # this tick (KeyError from py_trees); anything else is a real
-            # fault (CS-23-001).
-            self.trigger_activity_factory = None
-
-        try:
-            self.wire_render_port = self.blackboard.wire_render_port
-        except KeyError:
-            self.wire_render_port = None
+        # Optional keys: registered in setup() but may carry no value on
+        # this tick (BTND-09-004).
+        self.trigger_activity_factory = value_if_set(
+            self.blackboard, "trigger_activity_factory"
+        )
+        self.wire_render_port = value_if_set(
+            self.blackboard, "wire_render_port"
+        )
 
         if self.datalayer is None:
             self.logger.error(

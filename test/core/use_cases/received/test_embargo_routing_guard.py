@@ -40,17 +40,18 @@ from vultron.adapters.driven.wire_render.as2 import As2WireRenderAdapter
 from vultron.core.models.actor import VultronService
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.embargo_event import EmbargoEvent
+from vultron.core.models.embargo_termination import EmbargoTermination
 from vultron.core.models.use_case_result import HandlerDisposition
 from vultron.core.use_cases.received.embargo import (
     AcceptInviteToEmbargoOnCaseReceivedUseCase,
     InviteToEmbargoOnCaseReceivedUseCase,
-    RemoveEmbargoEventFromCaseReceivedUseCase,
+    TerminateEmbargoOnCaseReceivedUseCase,
 )
 from vultron.enums.roles import CVDRole
 from vultron.wire.as2.factories import (
     em_accept_embargo_activity,
     em_propose_embargo_activity,
-    remove_embargo_from_case_activity,
+    terminate_embargo_activity,
 )
 from vultron.wire.as2.vocab.base.objects.activities.transitive import as_Accept
 from vultron.wire.as2.vocab.objects.case_participant import as_CaseParticipant
@@ -432,14 +433,14 @@ class TestAcceptInviteToEmbargoRoutingGuard:
 
 
 # ---------------------------------------------------------------------------
-# Tests: RemoveEmbargoEventFromCaseReceivedUseCase
+# Tests: TerminateEmbargoOnCaseReceivedUseCase
 # ---------------------------------------------------------------------------
 
 
-class TestRemoveEmbargoRoutingGuard:
-    """Pre-flight guard for RemoveEmbargoEventFromCaseReceivedUseCase.
+class TestTerminateEmbargoRoutingGuard:
+    """Pre-flight guard for TerminateEmbargoOnCaseReceivedUseCase.
 
-    The guarded commit is embedded in ``remove_embargo_from_case_tree`` and
+    The guarded commit is embedded in ``terminate_embargo_on_case_tree`` and
     runs via the single ``execute_with_setup`` call with
     ``actor_id=receiving_actor_id``.  ``CheckIsCaseManagerNode`` inside the
     tree fires only when that actor holds ``CVDRole.CASE_MANAGER``.
@@ -473,7 +474,7 @@ class TestRemoveEmbargoRoutingGuard:
         write_consent_rows(dl, case)
         return dl, case_actor, case, embargo
 
-    def test_caseactor_commits_remove_embargo_ledger_entry(
+    def test_caseactor_commits_embargo_termination_ledger_entry(
         self, make_payload: Callable[..., Any]
     ) -> None:
         """Guarded commit fires when receiving_actor_id == case_actor_id.
@@ -482,9 +483,10 @@ class TestRemoveEmbargoRoutingGuard:
         """
         dl, _case_actor, _case, embargo = self._setup()
 
-        remove_activity = remove_embargo_from_case_activity(
+        remove_activity = terminate_embargo_activity(
             embargo,
-            origin=self.CASE_ID,
+            EmbargoTermination.other(),
+            context=self.CASE_ID,
             actor=self.AUTHOR_ID,
             to=[self.CASE_ACTOR_ID],
             cc=[self.OTHER_ACTOR_ID],
@@ -495,7 +497,7 @@ class TestRemoveEmbargoRoutingGuard:
             remove_activity, receiving_actor_id=self.CASE_ACTOR_ID, at=dl
         )
         run_in_act(
-            RemoveEmbargoEventFromCaseReceivedUseCase(
+            TerminateEmbargoOnCaseReceivedUseCase(
                 dl,
                 event,
                 sync_port=SyncActivityAdapter(dl),
@@ -504,13 +506,13 @@ class TestRemoveEmbargoRoutingGuard:
         )
 
         semantic_types = _ledger_semantic_types(dl)
-        assert "remove_embargo_event_from_case" in semantic_types, (
+        assert "terminate_embargo_on_case" in semantic_types, (
             "Expected CaseLedgerEntry with"
-            " semantic_type='remove_embargo_event_from_case';"
+            " semantic_type='terminate_embargo_on_case';"
             f" found: {semantic_types}"
         )
 
-    def test_non_caseactor_does_not_commit_remove_embargo_ledger_entry(
+    def test_non_caseactor_does_not_commit_embargo_termination_ledger_entry(
         self, make_payload: Callable[..., Any]
     ) -> None:
         """Guarded commit does NOT fire when receiving_actor_id != case_actor_id.
@@ -519,9 +521,10 @@ class TestRemoveEmbargoRoutingGuard:
         """
         dl, _case_actor, _case, embargo = self._setup()
 
-        remove_activity = remove_embargo_from_case_activity(
+        remove_activity = terminate_embargo_activity(
             embargo,
-            origin=self.CASE_ID,
+            EmbargoTermination.other(),
+            context=self.CASE_ID,
             actor=self.AUTHOR_ID,
             to=[self.CASE_ACTOR_ID],
             cc=[self.OTHER_ACTOR_ID],
@@ -532,7 +535,7 @@ class TestRemoveEmbargoRoutingGuard:
             remove_activity, receiving_actor_id=self.OTHER_ACTOR_ID, at=dl
         )
         run_in_act(
-            RemoveEmbargoEventFromCaseReceivedUseCase(
+            TerminateEmbargoOnCaseReceivedUseCase(
                 dl,
                 event,
                 sync_port=SyncActivityAdapter(dl),
@@ -541,25 +544,26 @@ class TestRemoveEmbargoRoutingGuard:
         )
 
         semantic_types = _ledger_semantic_types(dl)
-        assert "remove_embargo_event_from_case" not in semantic_types, (
-            "Non-CaseActor must NOT write a remove_embargo_event_from_case"
+        assert "terminate_embargo_on_case" not in semantic_types, (
+            "Non-CaseActor must NOT write a terminate_embargo_on_case"
             f" ledger entry; found: {semantic_types}"
         )
 
-    def test_absent_stamp_uses_store_owner_remove_embargo(
+    def test_absent_stamp_uses_store_owner_embargo_termination(
         self, make_payload: Callable[..., Any]
     ) -> None:
         """When receiving_actor_id is absent the store owner processes the remove.
 
         Absent-stamp path (CLP-10-005): resolve_receiving_actor_id falls back to
         dl.actor_id (CASE_ACTOR_ID), so the guarded commit fires and the
-        ``remove_embargo_event_from_case`` ledger entry IS written.
+        ``terminate_embargo_on_case`` ledger entry IS written.
         """
         dl, _case_actor, _case, embargo = self._setup()
 
-        remove_activity = remove_embargo_from_case_activity(
+        remove_activity = terminate_embargo_activity(
             embargo,
-            origin=self.CASE_ID,
+            EmbargoTermination.other(),
+            context=self.CASE_ID,
             actor=self.AUTHOR_ID,
             to=[self.CASE_ACTOR_ID],
             cc=[self.OTHER_ACTOR_ID],
@@ -568,7 +572,7 @@ class TestRemoveEmbargoRoutingGuard:
 
         event = make_payload(remove_activity, receiving_actor_id=None, at=dl)
         run_in_act(
-            RemoveEmbargoEventFromCaseReceivedUseCase(
+            TerminateEmbargoOnCaseReceivedUseCase(
                 dl,
                 event,
                 sync_port=SyncActivityAdapter(dl),
@@ -577,8 +581,8 @@ class TestRemoveEmbargoRoutingGuard:
         )
 
         semantic_types = _ledger_semantic_types(dl)
-        assert "remove_embargo_event_from_case" in semantic_types, (
+        assert "terminate_embargo_on_case" in semantic_types, (
             "Store-owner fallback (CaseActor) MUST write a"
-            " remove_embargo_event_from_case ledger entry when"
+            " terminate_embargo_on_case ledger entry when"
             f" receiving_actor_id is absent; found: {semantic_types}"
         )

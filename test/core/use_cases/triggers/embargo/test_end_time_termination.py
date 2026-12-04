@@ -1,8 +1,9 @@
 """Why an embargo ended, and ending it when its end time passes (#4293).
 
 ADR-0122, ADR-0203: a termination records its cause (``END_TIME_REACHED``,
-or an early cause such as ``THREAT_SIGNAL`` naming the signals), carried as
-the ``Remove``'s ``terminationCause`` and on the register entry.  An embargo
+or an early cause such as ``THREAT_SIGNAL`` naming the signals), carried on
+the termination of the embargo the ``Update`` carries, as the register
+stores it.  An embargo
 reaches its end time through the CASE_MANAGER's lazy check or an outside
 request such as a Sentinel; both share one idempotent path, and whichever
 arrives second commits nothing.  The lazy check is a clock decision composed
@@ -254,16 +255,17 @@ def _assert_full_cascade(
     entry = case.registered_embargo(world.embargo.id_)
     assert entry is not None
     assert entry.status is S.TERMINATED
-    assert entry.termination == termination
-    assert case.embargo_termination == termination
+    (teardown,) = world.teardown_entries()
+    # Stored as the ledgered Update states it (EMB-13-010).
+    stated = termination.stated(teardown.log_object_id)
+    assert entry.termination == stated
+    assert case.embargo_termination == stated
     assert case.embargo_register_status(world.revision.id_) is S.CANCELLED
     assert case.em_state is EM.EXITED
-    (teardown,) = world.teardown_entries()
     snapshot = teardown.payload_snapshot
-    assert snapshot["type"] == "Remove"
-    assert (
-        snapshot.get("terminationCause")
-        == termination.model_dump(mode="json", by_alias=True)["cause"]
+    assert snapshot["type"] == "Update"
+    assert snapshot["object"]["termination"] == stated.model_dump(
+        mode="json", by_alias=True, exclude_none=True
     )
     assert snapshot["actor"] == world.manager.id_
     # The announcement reaches the other participant, never the manager.
@@ -337,7 +339,9 @@ def test_sentinel_request_ends_the_embargo_at_its_end_time() -> None:
     result = world.sentinel_request()
 
     assert result.activity is not None
-    assert result.activity["terminationCause"] == {"kind": "END_TIME_REACHED"}
+    assert result.activity["object"]["termination"]["cause"] == {
+        "kind": "END_TIME_REACHED"
+    }
     _assert_full_cascade(world, EmbargoTermination.end_time_reached())
 
 
@@ -428,7 +432,9 @@ def test_an_early_request_after_the_end_time_ends_it_at_its_end_time() -> None:
     result = world.sentinel_request(cause=None)
 
     assert result.activity is not None
-    assert result.activity["terminationCause"] == {"kind": "END_TIME_REACHED"}
+    assert result.activity["object"]["termination"]["cause"] == {
+        "kind": "END_TIME_REACHED"
+    }
     _assert_full_cascade(world, EmbargoTermination.end_time_reached())
 
 
@@ -444,7 +450,9 @@ def test_an_early_request_naming_a_cause_after_the_end_time_records_end_time() -
     result = world.sentinel_request(cause=FixDeployedCause())
 
     assert result.activity is not None
-    assert result.activity["terminationCause"] == {"kind": "END_TIME_REACHED"}
+    assert result.activity["object"]["termination"]["cause"] == {
+        "kind": "END_TIME_REACHED"
+    }
     _assert_full_cascade(world, EmbargoTermination.end_time_reached())
 
 
@@ -564,7 +572,7 @@ def test_a_non_participants_activity_commits_no_termination() -> None:
 @pytest.mark.spec("CLP-10-053")
 def test_the_termination_commits_one_entry_per_as2_activity_in_order() -> None:
     """Each entry the end-time decision commits is one CASE_MANAGER-authored
-    AS2 activity: the ``Remove`` first, whose register step already cancelled
+    AS2 activity: the ``Update`` first, whose register step already cancelled
     the open revision, then the ``Add(CaseStatus)`` (ADR-0135)."""
     world = _World(end_time=now_utc() - timedelta(minutes=5))
     before = {e.id_ for e in ledger_entries(world.dl, world.case_id)}
@@ -576,7 +584,7 @@ def test_the_termination_commits_one_entry_per_as2_activity_in_order() -> None:
         for e in ledger_entries(world.dl, world.case_id)
         if e.id_ not in before
     ]
-    assert [e.payload_snapshot["type"] for e in added] == ["Remove", "Add"]
+    assert [e.payload_snapshot["type"] for e in added] == ["Update", "Add"]
     assert all(e.payload_snapshot["actor"] == world.manager.id_ for e in added)
     assert len({e.log_object_id for e in added}) == len(added)
     # No register state shows TERMINATED beside a PROPOSED entry.
@@ -657,10 +665,42 @@ def test_a_threat_status_records_the_signals_it_carries() -> None:
     )
 
 
+def test_a_second_threat_status_after_the_cascade_commits_nothing() -> None:
+    """Once a threat status has ended the embargo, a later one finds no
+    embargo in force: the cascade skips, and the one termination stands."""
+    world = _World(end_time=days_from_now(10))
+
+    def _threat(pxa: CS_pxa) -> BTExecutionResult:
+        return run_tree(
+            BTBridge(datalayer=world.dl, **world.ports()),
+            tree=ThreatTerminationBranchNode(
+                status_obj=make(
+                    as_CaseStatus,
+                    context=world.case_id,
+                    pxa=PxaDimension(state=pxa),
+                ),
+                case_id=world.case_id,
+            ),
+            actor_id=world.manager.id_,
+        )
+
+    first = _threat(CS_pxa.PXa)
+    assert first.status == Status.SUCCESS, first.feedback_message
+    before = {e.id_ for e in ledger_entries(world.dl, world.case_id)}
+
+    second = _threat(CS_pxa.PXA)
+
+    assert second.status == Status.SUCCESS, second.feedback_message
+    assert {e.id_ for e in ledger_entries(world.dl, world.case_id)} == before
+    _assert_full_cascade(
+        world, EmbargoTermination.threat([ThreatSignal.P, ThreatSignal.X])
+    )
+
+
 @pytest.mark.spec("RF-08-005")
 @pytest.mark.spec("CM-24-023")
 def test_a_threat_cascade_names_the_received_status() -> None:
-    """The ``Remove`` a received threat status causes names that status's
+    """The ``Update`` a received threat status causes names that status's
     ``Add`` in ``inReplyTo`` (ADR-0204)."""
     from types import SimpleNamespace
 
@@ -690,7 +730,7 @@ def test_a_threat_cascade_names_the_received_status() -> None:
     (remove,) = [
         e
         for e in ledger_entries(world.dl, world.case_id)
-        if e.id_ not in before and e.payload_snapshot["type"] == "Remove"
+        if e.id_ not in before and e.payload_snapshot["type"] == "Update"
     ]
     assert remove.payload_snapshot["inReplyTo"] == received.activity_id
 
@@ -725,7 +765,7 @@ def test_revising_after_the_end_time_is_refused_and_extends_nothing() -> None:
     assert [
         e.payload_snapshot["type"]
         for e in ledger_entries(world.dl, world.case_id)
-    ] == ["Remove", "Add"]
+    ] == ["Update", "Add"]
 
 
 @pytest.mark.spec("EMB-13-003")
@@ -756,7 +796,7 @@ def test_withdrawing_after_the_end_time_commits_no_leave() -> None:
     assert [
         e.payload_snapshot["type"]
         for e in ledger_entries(world.dl, world.case_id)
-    ] == ["Remove", "Add"]
+    ] == ["Update", "Add"]
 
 
 def _refuse_the_end_time_commit(monkeypatch: pytest.MonkeyPatch) -> None:

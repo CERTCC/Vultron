@@ -555,3 +555,27 @@ def test_should_publish_gate_wrong_type_record_is_failure(
     gate = gate_cls()
     gate.setup()
     assert gate.update() == Status.FAILURE
+
+
+@pytest.mark.spec("BTND-09-004")
+@pytest.mark.parametrize(
+    "gate_cls",
+    [ShouldPublishExploit, ShouldPublishFix, ShouldPublishReport],
+)
+def test_should_publish_gate_miswired_port_raises(
+    gate_cls: type[
+        ShouldPublishExploit | ShouldPublishFix | ShouldPublishReport
+    ],
+) -> None:
+    """A port the gate cannot read is a wiring bug, not "do not publish".
+
+    An unset intent record still reads as FAILURE (the test above); a port
+    the blackboard client never registered raises ``KeyError`` and leaves
+    the tree, where ``BTBridge`` reports it as internal.
+    """
+    gate = gate_cls()
+    gate.setup()
+    gate.blackboard_client.unregister_key(INTENT_DECISION_KEY)
+
+    with pytest.raises(KeyError, match="not registered"):
+        gate.update()

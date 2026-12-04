@@ -31,13 +31,14 @@ from test.support.act_runner import run_tree
 from test.support.embargo_register import propose
 from test.support.future_dates import days_from_now
 from test.support.objects import authored_at, make
+from test.support.store_faults import OUTBOX_DOWN, break_outbox
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.adapters.driven.sync_activity_adapter import SyncActivityAdapter
 from vultron.adapters.driven.trigger_activity_adapter import (
     TriggerActivityAdapter,
 )
 from vultron.adapters.driven.wire_render.as2 import As2WireRenderAdapter
-from vultron.core.behaviors.bridge import BTBridge
+from vultron.core.behaviors.bridge import BTBridge, BTExecutionResult
 from vultron.core.behaviors.status.nodes.lifecycle import EmitCloseCaseNode
 from vultron.core.behaviors.status.nodes.threat_termination import (
     ThreatTerminationBranchNode,
@@ -52,6 +53,7 @@ from vultron.core.models.participant_status import ParticipantStatus
 from vultron.core.states.cs import CS_pxa
 from vultron.core.states.em import EM
 from vultron.enums.roles import CVDRole
+from vultron.errors import VultronValidationError
 from vultron.wire.as2.factories import em_propose_embargo_activity
 from vultron.wire.as2.vocab.objects.case_status import (
     as_CaseStatus,
@@ -347,13 +349,9 @@ class TestEmitCloseCaseNode:
         outbox = populated_dl.outbox_list()
         assert activity_id in outbox
 
-    def test_fails_on_factory_exception(
-        self, populated_dl: SqliteDataLayer
-    ) -> None:
-        """factory.close_case raises → FAILURE (unexpected error path)."""
-        factory = MagicMock()
-        factory.close_case.side_effect = RuntimeError("boom")
-
+    def _run_close(
+        self, populated_dl: SqliteDataLayer, factory: MagicMock
+    ) -> BTExecutionResult:
         py_trees.blackboard.Blackboard.storage["/case_actor_id"] = (
             CASE_MANAGER_ID
         )
@@ -364,6 +362,47 @@ class TestEmitCloseCaseNode:
             sync_port=SyncActivityAdapter(populated_dl),
         )
         node = EmitCloseCaseNode(case_id=CASE_ID)
-        result = run_tree(bridge, tree=node, actor_id=ACTOR_ID)
+        return run_tree(bridge, tree=node, actor_id=ACTOR_ID)
+
+    def test_fails_when_the_factory_refuses(
+        self, populated_dl: SqliteDataLayer
+    ) -> None:
+        """factory.close_case refuses → FAILURE, not an internal error."""
+        factory = MagicMock()
+        factory.close_case.side_effect = VultronValidationError("refused")
+
+        result = self._run_close(populated_dl, factory)
 
         assert result.status == Status.FAILURE
+        assert result.internal_error is False
+
+    @pytest.mark.spec("BTND-09-004")
+    def test_a_factory_fault_is_internal(
+        self, populated_dl: SqliteDataLayer
+    ) -> None:
+        """factory.close_case crashes → the error leaves the tree as internal."""
+        factory = MagicMock()
+        factory.close_case.side_effect = RuntimeError("boom")
+
+        result = self._run_close(populated_dl, factory)
+
+        assert result.status == Status.FAILURE
+        assert result.internal_error is True
+
+    @pytest.mark.spec("BTND-09-004")
+    def test_an_outbox_fault_is_internal(
+        self, populated_dl: SqliteDataLayer, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """A failed outbox write is a store fault: internal, never a refusal."""
+        factory = MagicMock()
+        factory.close_case.return_value = (
+            "https://example.org/activities/leave-02",
+            {},
+        )
+
+        break_outbox(monkeypatch, type(populated_dl))
+        result = self._run_close(populated_dl, factory)
+
+        assert result.status == Status.FAILURE
+        assert result.internal_error is True
+        assert OUTBOX_DOWN in (result.feedback_message or "")

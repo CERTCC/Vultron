@@ -31,6 +31,7 @@ from test.support.received import stamped
 from vultron.core.models.case_ledger import HashChainLedgerRecord
 from vultron.core.models.case_ledger_entry import CaseLedgerEntry
 from vultron.core.models.case_reference import CaseReference, CaseReferenceLink
+from vultron.core.models.embargo_termination import EmbargoTermination
 from vultron.core.models.events import MessageSemantics
 from vultron.core.models.ledger_position import LedgerPosition
 from vultron.core.models.product import Product
@@ -253,12 +254,13 @@ BUILDERS: dict[str, Callable[[], as_Activity]] = {
     "Reject(Invite(EmbargoEvent))": lambda: F.em_reject_embargo_activity(
         _embargo_invite(), context=_case(), **_answered()
     ),
-    "Remove(EmbargoEvent)": lambda: F.remove_embargo_from_case_activity(
-        _embargo(),
-        origin=_case(),
-        # No cause: a Remove whose object is cut, naming a cause, is refused
-        # for the cause (EMB-13-005), not for the slot under test.
-        **_sent(),
+    "Update(EmbargoEvent{status: TERMINATED})": lambda: (
+        F.terminate_embargo_activity(
+            _embargo(),
+            EmbargoTermination.other(),
+            context=_case(),
+            **_sent(),
+        )
     ),
     "Add(Note)": lambda: F.add_note_to_case_activity(
         make(
@@ -475,6 +477,12 @@ CASES: tuple[SlotCase, ...] = (
                 _S.UNKNOWN,
             ),
             (
+                "Update(EmbargoEvent{status: TERMINATED})",
+                _S.TERMINATE_EMBARGO_ON_CASE,
+                "context",
+                _S.UNKNOWN,
+            ),
+            (
                 "Leave(EmbargoEvent)",
                 _S.WITHDRAW_FROM_EMBARGO_ON_CASE,
                 "context",
@@ -515,19 +523,6 @@ CASES: tuple[SlotCase, ...] = (
         _S.REJECT_INVITE_TO_EMBARGO_ON_CASE,
         "case_id",
         (("object_", "context"),),
-    ),
-    SlotCase(
-        "Remove(EmbargoEvent)",
-        _S.REMOVE_EMBARGO_EVENT_FROM_CASE,
-        "embargo_id",
-        (_OBJ,),
-    ),
-    SlotCase(
-        "Remove(EmbargoEvent)",
-        _S.REMOVE_EMBARGO_EVENT_FROM_CASE,
-        "case_id",
-        (("origin",),),
-        cut_matches=_S.REMOVE_EMBARGO_EVENT_FROM_CASE,
     ),
     SlotCase("Add(Note)", _S.ADD_NOTE_TO_CASE, "note", (_OBJ,)),
     SlotCase("Add(Note)", _S.ADD_NOTE_TO_CASE, "case_id", (("target",),)),

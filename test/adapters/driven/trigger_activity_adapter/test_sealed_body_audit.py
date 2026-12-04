@@ -63,6 +63,7 @@ from vultron.core.models.case_naming import CASE_NAMING_ACTIVITY_TYPES
 from vultron.core.models.case_proposal import CaseProposal
 from vultron.core.models.case_reference import CaseReference, CaseReferenceLink
 from vultron.core.models.embargo_consent import EmbargoConsent
+from vultron.core.models.embargo_termination import EmbargoTermination
 from vultron.core.models.fault_classes import (
     VULTRON_FAILURE_STATUS_ASSERTION_REFUSED,
 )
@@ -79,7 +80,7 @@ from vultron.core.states.participant_embargo_consent import (
     EmbargoConsentState,
 )
 from vultron.enums.roles import CVDRole
-from vultron.errors import VultronActivityConstructionError
+from vultron.errors import VultronRefusalError
 from vultron.wire.as2 import signing
 from vultron.wire.as2.embedded_acts import acts_needing_a_proof
 from vultron.wire.as2.factories import rm_submit_report_activity
@@ -707,6 +708,7 @@ RECIPES: dict[str, Recipe] = {
         embargo_id=str(w.embargo.id_),
         case_id=w.case_id,
         actor=_ACTOR,
+        termination=EmbargoTermination.other(),
         to=[_PEER],
         in_reply_to=None,
         at=authored_at(),
@@ -1524,15 +1526,15 @@ def test_a_proposal_naming_its_offer_by_id_keeps_the_id(world: _World) -> None:
 def test_a_proposal_carrying_a_malformed_offer_is_refused(
     world: _World, method: str
 ) -> None:
-    """The proposal is peer-supplied, so an Offer that does not parse is a
-    protocol outcome, raised as a construction error, never an internal
-    one."""
+    """The proposal is peer-supplied, so an Offer that does not parse refuses
+    the sender's message: a ``VultronRefusalError``, never an internal error
+    (BTND-09-004)."""
     proposal = {
         **world.case_proposal(),
         "inReplyTo": {"type": "Offer", "id": "https://example.org/o/1"},
     }
 
-    with pytest.raises(VultronActivityConstructionError, match=method):
+    with pytest.raises(VultronRefusalError, match=method):
         getattr(world.adapter_as(_CASE_ACTOR), method)(
             actor=_CASE_ACTOR, proposal=proposal, to=[_PEER], at=authored_at()
         )

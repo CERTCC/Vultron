@@ -33,6 +33,7 @@ from vultron.core.models.registry import CORE_VOCABULARY
 from vultron.core.states.cs import CS_pxa
 from vultron.core.states.em import EM
 from vultron.errors import VultronValidationError
+from vultron.primitives import NonEmptyString
 
 _ACTOR = "https://example.org/actor"
 _CASE_ID = "urn:uuid:case-test"
@@ -197,6 +198,20 @@ class TestVulnerabilityCaseCurrentStatus:
             match="VulnerabilityCase has no materialized CaseStatus",
         ):
             _ = c.current_status
+
+    @pytest.mark.parametrize("statuses", [[], ["urn:uuid:some-id"]])
+    def test_current_status_or_none_is_none_before_the_first(
+        self, statuses: list[NonEmptyString | CaseStatus]
+    ) -> None:
+        """No materialized status reads as ``None``, never a raise."""
+        c = make(VulnerabilityCase, attributed_to=CASE_OWNER_ID, id_=_CASE_ID)
+        c.case_statuses = statuses
+        assert c.current_status_or_none is None
+
+    def test_current_status_or_none_is_the_current_status(
+        self, case: VulnerabilityCase
+    ) -> None:
+        assert case.current_status_or_none is case.current_status
 
     @pytest.mark.spec("CM-29-001")
     def test_current_status_is_the_last_appended(self) -> None:

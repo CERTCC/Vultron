@@ -34,6 +34,7 @@ from test.measure.history.builders import (
     VENDOR_2,
     Ledger,
     embargo,
+    ended_embargo,
     participant,
     seat_vendor,
     stamp,
@@ -219,10 +220,10 @@ def _revised_case() -> Ledger:
         VENDOR, status("v-a", VENDOR, "ACCEPTED", vf="VF", roles=("VENDOR",))
     )
     exit_ = ledger.add(
-        "remove_embargo_event_from_case",
-        "Remove",
+        "terminate_embargo_on_case",
+        "Update",
         OWNER,
-        embargo(EMBARGO_3),
+        ended_embargo(EMBARGO_3, cause={"kind": "OTHER"}),
     )
     assert (fix, exit_) == (5, 6)
     return ledger
@@ -262,11 +263,10 @@ def test_an_embargo_that_reached_its_end_time_ended_at_it() -> None:
     ledger.standard_genesis()
     seat_vendor(ledger, VENDOR, "VF")
     ledger.add(
-        "remove_embargo_event_from_case",
-        "Remove",
+        "terminate_embargo_on_case",
+        "Update",
         CM,
-        embargo(),
-        terminationCause={"kind": "END_TIME_REACHED"},
+        ended_embargo(cause={"kind": "END_TIME_REACHED"}),
     )
     duration = _counts(ledger).case.duration
     assert duration.end == datetime.fromisoformat(EMBARGO_END)
@@ -278,10 +278,10 @@ def test_an_embargo_that_reached_its_end_time_ended_at_it() -> None:
 
 def _exit(ledger: Ledger, embargo_id: str = EMBARGO) -> int:
     return ledger.add(
-        "remove_embargo_event_from_case",
-        "Remove",
+        "terminate_embargo_on_case",
+        "Update",
         OWNER,
-        embargo(embargo_id),
+        ended_embargo(embargo_id, cause={"kind": "OTHER"}),
     )
 
 

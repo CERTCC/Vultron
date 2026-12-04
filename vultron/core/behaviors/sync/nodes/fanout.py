@@ -69,6 +69,7 @@ from vultron.core.ports.case_persistence import CasePersistence
 from vultron.core.ports.sync_activity import SyncActivityPort
 from vultron.errors import (
     VultronError,
+    VultronRefusalError,
     VultronUnverifiedLedgerEntryError,
     VultronWiringError,
 )
@@ -297,7 +298,7 @@ class SendLogEntryToEachNode(DataLayerActionWithPorts):
                 held_back = self._pause_and_backfill(
                     entry, self._sync_port, at
                 )
-            except VultronError as exc:
+            except VultronRefusalError as exc:
                 self.feedback_message = str(exc)
                 self.logger.exception(
                     "%s: embargo gate undecidable", self.name

@@ -160,10 +160,10 @@ REPLICA_STATE_WRITES: dict[_Write, str] = {
     ): _ENDING_NOTICE,
     # The participant-replica arm's teardown now runs only for a paused
     # signatory, gated by AwaitsEmbargoEndingNoticeNode (#3814): the direct
-    # Remove(EmbargoEvent) is that signatory's only channel (CM-31-010).
+    # termination Update(EmbargoEvent) is that signatory's only channel (CM-31-010).
     (
         f"{_E}/announce_teardown_tree/teardown.py",
-        "remove_embargo_from_case_tree",
+        "terminate_embargo_on_case_tree",
         "ClearActiveEmbargoNode",
     ): _ENDING_NOTICE,
     # Behind the same gate, a Remove that overtook its revision's Announce
@@ -171,8 +171,8 @@ REPLICA_STATE_WRITES: dict[_Write, str] = {
     # (CM-31-042, SYNC-19-001, #5201).
     (
         f"{_E}/announce_teardown_tree/teardown.py",
-        "remove_embargo_from_case_tree",
-        "AdoptRemovedEmbargoRevisionNode",
+        "terminate_embargo_on_case_tree",
+        "AdoptEndedEmbargoRevisionNode",
     ): _ENDING_NOTICE,
     **{
         (
@@ -327,7 +327,10 @@ WRITES_NO_CASE_STATE: dict[tuple[str, str], str] = {
         " its ordering bookkeeping releases them for their replay, never a"
         " record of the case (SYNC-21-025)"
     ),
-    (f"{_B}.case.nodes.refusal_notice", "ResumeOutboundSequenceNode"): (
+    (
+        f"{_B}.case.nodes.refusal_notice_participant",
+        "ResumeOutboundSequenceNode",
+    ): (
         "moves the receiver's own sender-sequence counter up to a refusal"
         " notice's expected number, its outbound bookkeeping, never a record"
         " of the case (SYNC-21-007, SYNC-21-020)"

@@ -70,7 +70,7 @@ come before general ones:
 
 | # | Group | Example semantics |
 |---|---|---|
-| 1 | Embargo events | `INVITE_TO_EMBARGO`, `ACCEPT_INVITE_TO_EMBARGO`, `REMOVE_EMBARGO_EVENT_FROM_CASE` |
+| 1 | Embargo events | `INVITE_TO_EMBARGO`, `ACCEPT_INVITE_TO_EMBARGO`, `TERMINATE_EMBARGO_ON_CASE` |
 | 2 | Reports | `CREATE_REPORT`, `SUBMIT_REPORT`, `ACK_REPORT`, `VALIDATE_REPORT`, ... |
 | 3 | Cases | `CREATE_CASE`, `ENGAGE_CASE`, `DEFER_CASE`, ... |
 | 4 | Case membership | `INVITE_ACTOR_TO_CASE`, `ACCEPT_INVITE_ACTOR_TO_CASE`, ... |

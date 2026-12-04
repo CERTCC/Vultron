@@ -116,7 +116,7 @@ class _IsIDAssignmentAuthorityNode(BehaviourWithPortHooks):
     def update(self) -> Status:
         try:
             roles = self.get_input(_ACTOR_ROLES_KEY)
-        except KeyError, NoDataAvailable, NotImplementedError:
+        except NoDataAvailable, NotImplementedError:
             self.logger.debug(
                 "%s: %s not on blackboard — treating as non-CNA",
                 self.name,
@@ -181,7 +181,7 @@ class _IsOrWillBePubliclyDisclosedNode(BehaviourWithPortHooks):
     def update(self) -> Status:
         try:
             intent_set = self.get_input(_PUBLICATION_INTENT_SET_KEY)
-        except KeyError, NoDataAvailable, NotImplementedError:
+        except NoDataAvailable, NotImplementedError:
             self.logger.debug(
                 "%s: no publication intent on blackboard — FAILURE", self.name
             )

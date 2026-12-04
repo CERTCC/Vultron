@@ -34,7 +34,7 @@ from vultron.core.models.case_ledger import HashChainLedgerRecord
 from vultron.core.models.case_ledger_entry import CaseLedgerEntry
 from vultron.core.models.case_participant import CaseParticipant
 from vultron.core.ports.sync_activity import SyncActivityPort
-from vultron.errors import VultronError, VultronUnhostedActorError
+from vultron.errors import VultronNotFoundError, VultronUnhostedActorError
 
 _ZERO_HASH: str = "0" * 64  # arbitrary hash for test chains
 
@@ -390,7 +390,7 @@ def test_an_entry_whose_fan_out_fails_is_not_recorded(
     """
 
     def _undecidable(*_args: object, **_kwargs: object) -> object:
-        raise VultronError("embargo gate undecidable")
+        raise VultronNotFoundError("VulnerabilityCase", CASE_ID)
 
     monkeypatch.setattr(
         "vultron.core.behaviors.sync.nodes.fanout.backfill_admitted_peers",

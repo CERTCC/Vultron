@@ -1774,8 +1774,8 @@ def test_case_manager_acts_map_to_their_semantics(
         ("report", "submit_report", MessageSemantics.SUBMIT_REPORT),
         (
             "embargo",
-            "remove_embargo",
-            MessageSemantics.REMOVE_EMBARGO_EVENT_FROM_CASE,
+            "terminate_embargo",
+            MessageSemantics.TERMINATE_EMBARGO_ON_CASE,
         ),
         (
             "embargo",
@@ -1925,7 +1925,7 @@ def test_a_bare_object_of_every_registered_verb_is_unresolvable(
         (
             "Remove",
             {"target": _CASE_URI},
-            MessageSemantics.REMOVE_EMBARGO_EVENT_FROM_CASE,
+            MessageSemantics.TERMINATE_EMBARGO_ON_CASE,
         ),
         ("Add", {"target": _CASE_URI}, MessageSemantics.ADD_REPORT_TO_CASE),
         (

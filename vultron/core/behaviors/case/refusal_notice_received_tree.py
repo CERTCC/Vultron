@@ -51,7 +51,7 @@ from vultron.core.behaviors.act_keys import (
 from vultron.core.behaviors.case.nodes.received_path import (
     ReceivedPath,
 )
-from vultron.core.behaviors.case.nodes.refusal_notice import (
+from vultron.core.behaviors.case.nodes.refusal_notice_participant import (
     ClearRefusedAssertionNode,
     ResumeOutboundSequenceNode,
 )

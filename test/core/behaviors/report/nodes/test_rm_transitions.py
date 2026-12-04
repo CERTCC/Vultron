@@ -15,12 +15,16 @@
 
 """Unit tests for report RM transition nodes."""
 
+from typing import Any
+
 import pytest
 from py_trees.composites import Sequence
+from sqlalchemy.exc import OperationalError
 
 from test.core.behaviors.bt_harness import BTTestScenario
 from test.support.objects import make
 from test.support.participant_status import advance_participant_rm
+from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.core.behaviors.helpers import UpdateActorOutbox
 from vultron.core.behaviors.report.nodes.case_creation import (
     CreateCaseActivity,
@@ -44,6 +48,7 @@ from vultron.core.models.activity import VultronOffer
 from vultron.core.models.actor import VultronService
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_participant import CaseParticipant
+from vultron.core.models.protocols import PersistableModel
 from vultron.core.models.report import VulnerabilityReport
 from vultron.core.models.report_case_link import VultronReportCaseLink
 from vultron.core.states.rm import RM
@@ -496,3 +501,86 @@ def test_two_participants_one_report_both_reach_valid_in_shared_store(
     assert isinstance(pb, CaseParticipant)
     assert participant_status_rm_state(pa.participant_status) == RM.VALID
     assert participant_status_rm_state(pb.participant_status) == RM.VALID
+
+
+# ---------------------------------------------------------------------------
+# A store fault is the receiver's own (BTND-09-004)
+# ---------------------------------------------------------------------------
+
+
+def _fail_link_saves(
+    monkeypatch: pytest.MonkeyPatch, bt_scenario: BTTestScenario
+) -> None:
+    """Make every save of a ``VultronReportCaseLink`` hit a store fault.
+
+    Patched on the class: the node reads the store through the act's view of
+    it, not the scenario's instance.
+    """
+    store_cls = type(bt_scenario.dl)
+    real_save = store_cls.save
+
+    def save(
+        self_dl: SqliteDataLayer,
+        obj: PersistableModel,
+        *args: Any,
+        **kwargs: Any,
+    ) -> None:
+        if isinstance(obj, VultronReportCaseLink):
+            raise OperationalError(
+                "UPDATE", {}, Exception("database is locked")
+            )
+        return real_save(self_dl, obj, *args, **kwargs)
+
+    monkeypatch.setattr(store_cls, "save", save)
+
+
+@pytest.mark.spec("BTND-09-004")
+def test_transition_rm_to_valid_store_fault_is_internal(
+    bt_scenario: BTTestScenario,
+    actor: VultronService,
+    report: VulnerabilityReport,
+    offer: VultronOffer,
+    case_with_participant: VulnerabilityCase,
+    report_case_link: VultronReportCaseLink,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A link save fault leaves the tree as internal, never a plain FAILURE."""
+    _fail_link_saves(monkeypatch, bt_scenario)
+
+    result = bt_scenario.run(
+        TransitionRMtoValid(
+            report_id=report.id_,
+            offer_id=offer.id_,
+            sender_actor_id=actor.id_,
+        ),
+        actor_id=actor.id_,
+        case_id=case_with_participant.id_,
+    )
+
+    assert result.internal_error is True
+    assert "database is locked" in result.feedback_message
+
+
+@pytest.mark.spec("BTND-09-004")
+def test_transition_rm_to_invalid_store_fault_is_internal(
+    bt_scenario: BTTestScenario,
+    actor: VultronService,
+    report: VulnerabilityReport,
+    offer: VultronOffer,
+    report_case_link: VultronReportCaseLink,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A report-phase link save fault leaves the tree as internal."""
+    _fail_link_saves(monkeypatch, bt_scenario)
+
+    result = bt_scenario.run(
+        TransitionRMtoInvalid(
+            report_id=report.id_,
+            offer_id=offer.id_,
+            sender_actor_id=actor.id_,
+        ),
+        actor_id=actor.id_,
+    )
+
+    assert result.internal_error is True
+    assert "database is locked" in result.feedback_message

@@ -131,7 +131,7 @@ class _ShouldPublishArtifactGate(BehaviourWithPortHooks):
         """
         try:
             decision = self.get_input(INTENT_DECISION_KEY)
-        except KeyError, NoDataAvailable, NotImplementedError:
+        except NoDataAvailable, NotImplementedError:
             self.logger.debug(
                 "%s: no %s on blackboard — treating as 'do not publish'",
                 self.name,

@@ -70,8 +70,8 @@ def test_format_pattern_with_target_qualifier() -> None:
             "Accept(Invite(EmbargoEvent)[target=Actor, context=VulnerabilityCase])",
         ),
         (
-            MessageSemantics.REMOVE_EMBARGO_EVENT_FROM_CASE,
-            "Remove(EmbargoEvent)",
+            MessageSemantics.TERMINATE_EMBARGO_ON_CASE,
+            "Update(EmbargoEvent{status: TERMINATED})[context=VulnerabilityCase]",
         ),
         (MessageSemantics.CREATE_EMBARGO_EVENT, "Create(EmbargoEvent)"),
     ],

@@ -97,12 +97,9 @@ class CheckCsEphemeralStateNode(_CsStatusGuardBase):
         if failure is not None:
             return failure  # Regime 1: case must exist (ADR-0087, #2701)
 
-        try:
-            current = case.current_status
-        except ValueError:
-            return (
-                Status.SUCCESS
-            )  # first CaseStatus ever — no ephemeral constraint
+        current = case.current_status_or_none
+        if current is None:
+            return Status.SUCCESS  # first CaseStatus ever: no constraint
 
         asserted = self._resolve_asserted()
         if asserted is None:
@@ -167,9 +164,8 @@ class CheckCsHistoryPrefixNode(_CsStatusGuardBase):
         if failure is not None:
             return failure  # Regime 1: case must exist (ADR-0087, #2701)
 
-        try:
-            current = case.current_status
-        except ValueError:
+        current = case.current_status_or_none
+        if current is None:
             return Status.SUCCESS  # first CaseStatus ever
 
         asserted = self._resolve_asserted()

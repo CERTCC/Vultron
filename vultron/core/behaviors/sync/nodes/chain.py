@@ -63,7 +63,6 @@ from vultron.core.sync_helpers.recorded_entries import (
     _find_prev_actor_published,
 )
 from vultron.errors import (
-    VultronError,
     VultronNotFoundError,
     VultronValidationError,
 )
@@ -79,7 +78,9 @@ def require_case_id_from_activity(activity: object, node_name: str) -> str:
         entry = getattr(activity, "object_", None)
     if isinstance(entry, CaseLedgerEntry):
         return entry.context
-    raise VultronError(f"{node_name}: could not resolve case_id from activity")
+    raise VultronValidationError(
+        f"{node_name}: could not resolve case_id from activity"
+    )
 
 
 def _to_persistable_entry(
@@ -242,7 +243,7 @@ class UpdateReplicationStateNode(CaseNamedReplayNode):
 
         peer_id = activity.actor_id
         if not peer_id:
-            raise VultronError(
+            raise VultronValidationError(
                 f"{self.name}: replication position missing peer actor_id"
             )
 

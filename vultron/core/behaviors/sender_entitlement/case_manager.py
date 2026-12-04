@@ -45,7 +45,7 @@ from vultron.core.participants.authority import (
 from vultron.core.predicates.addressing import (
     same_actor_id,
 )
-from vultron.errors import VultronError
+from vultron.errors import VultronRefusalError
 
 # ---------------------------------------------------------------------------
 # Condition node: CASE_MANAGER
@@ -200,7 +200,7 @@ class SenderIsCaseManagerNode(SenderEntitlementConditionNode):
         else:
             try:
                 entry = require_log_entry(self.activity, self.name)
-            except VultronError as exc:
+            except VultronRefusalError as exc:
                 self.logger.error(  # noqa: TRY400
                     "%s: %s", self.name, exc
                 )

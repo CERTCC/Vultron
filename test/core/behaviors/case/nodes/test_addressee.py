@@ -331,11 +331,11 @@ class TestUnaddressedCopyReason:
             _store(_BYSTANDER),
             _BYSTANDER,
             _event([_MANAGER]),
-            label="RemoveEmbargoFromCaseBT",
+            label="TerminateEmbargoOnCaseBT",
         )
         assert reason == (
             f"'{_BYSTANDER}' is neither the sender nor a recipient of"
-            f" RemoveEmbargoFromCaseBT '{_CASE}/activities/a2'"
+            f" TerminateEmbargoOnCaseBT '{_CASE}/activities/a2'"
             f" (to=['{_MANAGER}']); a copy that names it only in cc, bto or"
             " bcc is not addressed to it (ADR-0109), and an unaddressed copy"
             " is refused (HP-01-005)"

@@ -736,7 +736,7 @@ def test_every_received_embargo_tree_with_a_case_takes_the_sweep() -> None:
         "InviteToEmbargoOnCaseBT",
         "RejectEmbargoProposalOnCaseBT",
         "RejectInviteToEmbargoBT",
-        "RemoveEmbargoFromCaseBT",
+        "TerminateEmbargoOnCaseBT",
         "WithdrawFromEmbargoOnCaseBT",
     } <= set(staged)
     # A tree with no stage at all must be a known exception.

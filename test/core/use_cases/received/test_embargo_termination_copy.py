@@ -13,9 +13,9 @@
 
 """Termination commits first and replays by copying (#4714, ADR-0124).
 
-The CASE_MANAGER decides a termination, commits the ``Remove(EmbargoEvent)``
+The CASE_MANAGER decides a termination, commits the termination ``Update(EmbargoEvent)``
 entry that carries the ``TERMINATE`` step, and only then applies it through
-the one apply function.  The ``Remove`` entry is the whole step, the
+the one apply function.  The ``Update`` entry is the whole step, the
 ``CANCEL`` of every open proposal included (EP-08-004, ADR-0122), so no other
 embargo or consent entry follows it.  A replica copies the entry through the
 same function and reaches the CASE_MANAGER's register and rows.  Each actor
@@ -56,6 +56,8 @@ from vultron.core.models.embargo_consent_semantic_types import (
 )
 from vultron.core.models.embargo_termination import (
     EmbargoTermination,
+    EndTimeReachedCause,
+    OtherCause,
     TerminationCauseKind,
     TerminationRequest,
     ThreatSignal,
@@ -114,7 +116,7 @@ def _cascade(
     termination: TerminationRequest | None = None,
 ) -> py_trees.common.Status:
     """The CASE_MANAGER's cascade termination: no use case builds the
-    ``Remove``."""
+    ``Update``."""
     result = run_tree(
         _bridge(net),
         terminate_embargo_bt(
@@ -129,7 +131,7 @@ def _cascade(
 
 
 def _trigger(net: LedgerNetwork) -> py_trees.common.Status:
-    """The CASE_MANAGER's own terminate trigger: an early end, its ``Remove``
+    """The CASE_MANAGER's own terminate trigger: an early end, its ``Update``
     built by the trigger's builder, as ``SvcTerminateEmbargoUseCase``
     builds it."""
     factory = TriggerActivityAdapter(net.stores[MANAGER])
@@ -139,6 +141,7 @@ def _trigger(net: LedgerNetwork) -> py_trees.common.Status:
             embargo_id=net.initial_embargo_id,
             case_id=net.case_id,
             actor=MANAGER,
+            termination=EmbargoTermination.other(),
             to=to,
             in_reply_to=None,
             at=authored_at(),
@@ -174,13 +177,20 @@ def _rows(net: LedgerNetwork, holder: str) -> dict[str, list[dict]]:
     return rows
 
 
-def _queued_removes(net: LedgerNetwork) -> list[str]:
+def _queued_terminations(net: LedgerNetwork) -> list[str]:
+    """The termination ``Update`` activities the CASE_MANAGER queued."""
     dl = net.stores[MANAGER]
-    return [
-        activity_id
-        for activity_id in dl.outbox_list()
-        if cast(VultronActivity, dl.read(activity_id)).type_ == "Remove"
-    ]
+    queued = []
+    for activity_id in dl.outbox_list():
+        activity = cast(VultronActivity, dl.read(activity_id))
+        if activity.type_ != "Update":
+            continue
+        embargo = activity.object_
+        if getattr(embargo, "status", None) == (
+            EmbargoRegisterStatus.TERMINATED
+        ):
+            queued.append(activity_id)
+    return queued
 
 
 def _embargo_entry_types(net: LedgerNetwork, since: int) -> list[str]:
@@ -197,14 +207,14 @@ def _embargo_entry_types(net: LedgerNetwork, since: int) -> list[str]:
 
 
 class TestCaseManagerCommitsFirst:
-    """AC-1: decide → trial apply → commit the ``Remove`` → apply."""
+    """AC-1: decide → trial apply → commit the ``Update`` → apply."""
 
     @pytest.mark.spec("CLP-07-013")
     @pytest.mark.spec("EP-08-003")
     @pytest.mark.spec("EP-08-004")
     @pytest.mark.spec("MSM-07-006")
     @pytest.mark.parametrize("path", ["trigger", "cascade"])
-    def test_the_remove_is_committed_before_the_case_changes(
+    def test_the_update_is_committed_before_the_case_changes(
         self, monkeypatch: pytest.MonkeyPatch, path: str
     ) -> None:
         """At the commit the embargo is still in force; afterwards it is
@@ -265,7 +275,9 @@ class TestCaseManagerCommitsFirst:
         assert net.case(MANAGER).em_state is EM.REVISE
         assert net.register(MANAGER) == register
         assert _rows(net, MANAGER) == rows
-        assert _queued_removes(net) == [], "an unrecorded Remove was queued"
+        assert _queued_terminations(net) == [], (
+            "an unrecorded Update was queued"
+        )
         assert EMBARGO_TEARDOWN_SEMANTIC_TYPE not in committed_semantic_types(
             net.stores[MANAGER], net.case_id
         )
@@ -289,7 +301,7 @@ class TestCaseManagerCommitsFirst:
             before
         )
         assert net.register(MANAGER) == register
-        assert _queued_removes(net) == []
+        assert _queued_terminations(net) == []
 
     @pytest.mark.spec("CLP-07-013")
     @pytest.mark.spec("EMB-18-006")
@@ -315,7 +327,7 @@ class TestCaseManagerCommitsFirst:
             before
         )
         assert net.register(MANAGER) == register
-        assert _queued_removes(net) == []
+        assert _queued_terminations(net) == []
 
 
 class TestReplicaCopiesTheTermination:
@@ -336,9 +348,12 @@ class TestReplicaCopiesTheTermination:
         net = _net("tc-early")
         assert _trigger(net) == py_trees.common.Status.SUCCESS
 
-        assert net.case(MANAGER).embargo_termination == (
-            EmbargoTermination.other()
-        )
+        recorded = net.case(MANAGER).embargo_termination
+        assert recorded is not None
+        assert recorded.cause == OtherCause()
+        # Stored as its committed Update states it (EMB-13-010).
+        assert recorded.caused_by is not None
+        assert recorded.summary
         self._replay_and_compare(net)
 
     @pytest.mark.spec("CM-23-016")
@@ -348,9 +363,11 @@ class TestReplicaCopiesTheTermination:
         _end_time_passed(net)
         _lazy_end_time_check(net)
 
-        assert net.case(MANAGER).embargo_termination == (
-            EmbargoTermination.end_time_reached()
-        )
+        recorded = net.case(MANAGER).embargo_termination
+        assert recorded is not None
+        assert recorded.cause == EndTimeReachedCause()
+        assert recorded.caused_by is not None
+        assert recorded.summary
         self._replay_and_compare(net)
 
     @pytest.mark.spec("CM-23-016")
@@ -359,8 +376,8 @@ class TestReplicaCopiesTheTermination:
     def test_a_threat_termination(self) -> None:
         """The what and the why are both copied (EMB-13-005).
 
-        The ``Remove`` carries the cause (``THREAT_SIGNAL`` with ``X``) as
-        ``terminationCause``, and each replica's ``TERMINATED`` entry
+        The ``Update`` carries the cause (``THREAT_SIGNAL`` with ``X``) on
+        the embargo's termination, and each replica's ``TERMINATED`` embargo
         records it as the CASE_MANAGER's does.
         """
         net = _net("tc-threat")

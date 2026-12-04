@@ -23,6 +23,7 @@ from test.core.behaviors.bt_harness import BlackboardKeyProbe
 from test.support.act_runner import run_tree
 from test.support.case_owner import CASE_OWNER_ID
 from test.support.objects import make
+from test.support.store_faults import OUTBOX_DOWN, break_outbox
 from vultron.adapters.driven.datalayer_sqlite import (
     SqliteDataLayer,
     reset_datalayer,
@@ -37,6 +38,7 @@ from vultron.core.behaviors.sender.nodes import (
 )
 from vultron.core.behaviors.sender.send_tree import sender_side_bt
 from vultron.enums.roles import CVDRole
+from vultron.errors import VultronValidationError
 from vultron.wire.as2.vocab.base.objects.actors import as_Service
 from vultron.wire.as2.vocab.objects.case_participant import (
     ReporterParticipant,
@@ -285,10 +287,10 @@ class TestSenderSideStaleKeyRegression:
         assert storage.get("/activity_ids") is not None
 
         # Run 2 (no blackboard clear between runs): ResolveCaseManagerNode
-        # succeeds but ConstructActivitiesNode fails (builder raises).
+        # succeeds but ConstructActivitiesNode fails (builder refuses).
         # BT-17-003 requires ConstructActivitiesNode to clear /activity_ids.
         def _failing_builder(case_manager_id: str) -> list[str]:
-            raise RuntimeError("simulated build failure")
+            raise VultronValidationError("simulated build failure")
 
         tree2 = sender_side_bt(
             case_id=case1.id_,
@@ -296,5 +298,64 @@ class TestSenderSideStaleKeyRegression:
         )
         result2 = run_tree(bridge, tree=tree2, actor_id=actor.id_)
         assert result2.status == Status.FAILURE
+        assert result2.internal_error is False
 
+        assert storage.get("/activity_ids") is None
+
+    @pytest.mark.spec("BTND-09-004")
+    def test_an_outbox_fault_queuing_is_internal(
+        self,
+        dl: tuple[SqliteDataLayer, as_Service],
+        bridge: BTBridge,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """A failed outbox write is a store fault: internal, never a refusal."""
+        store, actor = dl
+        case = _make_case_with_case_manager(store, actor.id_)
+
+        # Patched on the class: the node reads the store through the act's
+        # view of it, not this instance.
+        break_outbox(monkeypatch, type(store))
+        result = run_tree(
+            bridge,
+            tree=sender_side_bt(
+                case_id=case.id_, activity_builder=lambda _: [ACTIVITY_ID]
+            ),
+            actor_id=actor.id_,
+        )
+
+        assert result.status == Status.FAILURE
+        assert result.internal_error is True
+        assert OUTBOX_DOWN in result.feedback_message
+
+    @pytest.mark.spec("BTND-09-004")
+    def test_a_builder_fault_is_internal_and_clears_stale_ids(
+        self, dl: tuple[SqliteDataLayer, as_Service], bridge: BTBridge
+    ) -> None:
+        """A builder's own fault leaves the tree, and no stale ids stay behind."""
+        store, actor = dl
+        storage = py_trees.blackboard.Blackboard.storage
+        case1 = _make_case_with_case_manager(store, actor.id_)
+        result1 = run_tree(
+            bridge,
+            tree=sender_side_bt(
+                case_id=case1.id_, activity_builder=lambda _: [ACTIVITY_ID]
+            ),
+            actor_id=actor.id_,
+        )
+        assert result1.status == Status.SUCCESS
+
+        def _crashing_builder(case_manager_id: str) -> list[str]:
+            raise RuntimeError("simulated build crash")
+
+        result2 = run_tree(
+            bridge,
+            tree=sender_side_bt(
+                case_id=case1.id_, activity_builder=_crashing_builder
+            ),
+            actor_id=actor.id_,
+        )
+
+        assert result2.status == Status.FAILURE
+        assert result2.internal_error is True
         assert storage.get("/activity_ids") is None

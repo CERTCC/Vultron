@@ -35,7 +35,7 @@ _SUBMODULES = (
     "invite",
     "owner_decision",
     "reject",
-    "remove",
+    "terminate",
     "withdraw",
 )
 
@@ -46,7 +46,7 @@ _FORMER_EXPORTS = (
     "AnnounceEmbargoEventToCaseReceivedUseCase",
     "InviteToEmbargoOnCaseReceivedUseCase",
     "RejectInviteToEmbargoOnCaseReceivedUseCase",
-    "RemoveEmbargoEventFromCaseReceivedUseCase",
+    "TerminateEmbargoOnCaseReceivedUseCase",
     "resolve_invitee_id",
 )
 

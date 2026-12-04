@@ -325,21 +325,24 @@ def test_every_declared_supertype_has_one_subclass_statement() -> None:
     } == {f"vultron:{k}": f"as:{v}" for k, v in declared.items()}
 
 
-@pytest.mark.spec("EMB-13-005")
-def test_termination_cause_is_a_declared_vultron_property() -> None:
-    """The termination ``Remove``'s ``terminationCause`` resolves (#4857).
+@pytest.mark.spec("EMB-13-010")
+def test_an_embargos_termination_is_a_declared_vultron_property() -> None:
+    """The ended embargo's ``termination`` resolves, and the retired
+    ``Remove``'s ``terminationCause`` no longer does (ADR-0203, #4857).
 
-    It is a Vultron property, not an AS2 one, so a receiver resolves it only
-    through the Vultron context.
+    Each is a Vultron property, not an AS2 one, so a receiver resolves it
+    only through the Vultron context.
     """
     terms = vultron_property_terms()
-    assert terms["terminationCause"] == "vultron:terminationCause"
-    # Keyed by the wire name, never the Python field name.
-    assert "termination_cause" not in terms
+    assert terms["termination"] == "vultron:termination"
+    assert terms["cause"] == "vultron:cause"
+    assert terms["causedBy"] == {"@id": "vultron:causedBy", "@type": "@id"}
+    assert "terminationCause" not in terms
     committed = _term_block(_committed_context())
-    assert committed["terminationCause"] == "vultron:terminationCause"
+    assert committed["termination"] == "vultron:termination"
+    assert "terminationCause" not in committed
     # A property is not a type, so the type-term guards above do not see it.
-    assert "terminationCause" not in vultron_context_terms()
+    assert "termination" not in vultron_context_terms()
 
 
 @pytest.mark.parametrize(

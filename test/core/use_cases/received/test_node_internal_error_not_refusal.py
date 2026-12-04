@@ -32,8 +32,16 @@ from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.adapters.driven.sync_activity_adapter import SyncActivityAdapter
 from vultron.adapters.driven.wire_render.as2 import As2WireRenderAdapter
 from vultron.core.models.protocols import PersistableModel
+from vultron.core.models.use_case_result import (
+    HandlerDisposition,
+    HandlerResult,
+)
 from vultron.core.use_cases.received.note import AddNoteToCaseReceivedUseCase
-from vultron.errors import VultronBTInternalError
+from vultron.errors import (
+    VultronBTInternalError,
+    VultronConfigError,
+    VultronValidationError,
+)
 from vultron.wire.as2.factories import add_note_to_case_activity
 from vultron.wire.as2.vocab.base.objects.object_types import as_Note
 
@@ -43,9 +51,12 @@ _NOTE_ID = "https://example.org/notes/note-ie1"
 
 
 def _add_note_with_failing_note_save(
-    make_payload: Callable[..., Any],
-) -> object:
-    """Run a CASE_MANAGER's ``Add(Note)`` whose note save hits a store fault."""
+    make_payload: Callable[..., Any], error: Exception | None = None
+) -> HandlerResult:
+    """Run a CASE_MANAGER's ``Add(Note)`` whose note save raises *error*.
+
+    A store fault ("database is locked") when *error* is not given.
+    """
     dl = SqliteDataLayer("sqlite:///:memory:", actor_id=_CASE_ACTOR)
     case = test_note.TestNoteUseCases()._setup_case_with_case_manager(
         dl, _CASE_ID, _CASE_ACTOR
@@ -69,7 +80,7 @@ def _add_note_with_failing_note_save(
 
     def save(obj: PersistableModel, *args: Any, **kwargs: Any) -> None:
         if getattr(obj, "id_", None) == _NOTE_ID:
-            raise OperationalError(
+            raise error or OperationalError(
                 "INSERT", {}, Exception("database is locked")
             )
         return real_save(obj, *args, **kwargs)
@@ -91,3 +102,27 @@ def test_a_store_fault_saving_the_note_raises_instead_of_refusing(
 ) -> None:
     with pytest.raises(VultronBTInternalError, match="database is locked"):
         _add_note_with_failing_note_save(make_payload)
+
+
+@pytest.mark.spec("BTND-09-004")
+@pytest.mark.spec("HP-01-003")
+def test_a_non_refusal_vultron_error_saving_the_note_raises(
+    make_payload: Callable[..., Any],
+) -> None:
+    """A ``VultronError`` that is not a refusal is our fault, never the sender's."""
+    with pytest.raises(VultronBTInternalError, match="VultronConfigError"):
+        _add_note_with_failing_note_save(
+            make_payload, VultronConfigError("the store's setting is unusable")
+        )
+
+
+@pytest.mark.spec("BTND-09-004")
+def test_a_refusal_saving_the_note_still_refuses_it(
+    make_payload: Callable[..., Any],
+) -> None:
+    """A ``VultronRefusalError`` leaving the tree is still ``REFUSED``."""
+    result = _add_note_with_failing_note_save(
+        make_payload, VultronValidationError("the note is invalid")
+    )
+
+    assert result.disposition is HandlerDisposition.REFUSED

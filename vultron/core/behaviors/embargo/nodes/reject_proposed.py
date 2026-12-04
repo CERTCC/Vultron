@@ -56,7 +56,7 @@ from vultron.core.services.embargo_lifecycle import (
     EmbargoLifecycle,
     decide_termination,
 )
-from vultron.errors import INTERNAL_FAULTS, VultronError
+from vultron.errors import VultronRefusalError
 
 
 class DecideRejectedEmbargoProposalNode(
@@ -118,7 +118,7 @@ class DecideRejectedEmbargoProposalNode(
                 embargo_id=self.embargo_id,
                 actor_id=self.actor_id,
             )
-        except VultronError as exc:
+        except VultronRefusalError as exc:
             self.feedback_message = str(exc)
             self.logger.warning("%s: %s", self.name, self.feedback_message)
             return Status.FAILURE
@@ -143,7 +143,7 @@ class OwnerRejectionAppliesNode(DataLayerConditionWithPorts):
     The CASE_MANAGER decides the act among the guards, before the guarded
     commit (ADR-0124, SYNC-12-001): the ``REJECT`` step of ``embargo_id``,
     then, when :func:`~vultron.core.predicates.embargo.rejection_ends_embargo`
-    holds, the ``TERMINATE`` step its own ``Remove`` will carry, decided by
+    holds, the ``TERMINATE`` step its own ``Update`` will carry, decided by
     :func:`~vultron.core.services.embargo_lifecycle.decide_termination` with
     the threat signals the case carries (EMB-04-002, EMB-13-005).  Both are
     applied in order to a copy of the case file through the one apply
@@ -177,9 +177,7 @@ class OwnerRejectionAppliesNode(DataLayerConditionWithPorts):
             trial_apply(
                 read_embargo_case_file(self.datalayer, self.case_id), changes
             )
-        except INTERNAL_FAULTS:
-            raise  # never a refusal, so never answered (ADR-0095)
-        except VultronError as exc:
+        except VultronRefusalError as exc:
             self.feedback_message = (
                 f"the owner's rejection of embargo '{self.embargo_id}'"
                 f" records nothing on case '{self.case_id}': {exc}"

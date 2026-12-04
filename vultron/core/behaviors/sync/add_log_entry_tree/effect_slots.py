@@ -77,9 +77,9 @@ from vultron.core.behaviors.sync.nodes import (
     IsReinstateCaseParticipantEventNode,
     IsRejectEmbargoInviteEventNode,
     IsRemoveCaseParticipantEventNode,
-    IsRemoveEmbargoEventNode,
     IsRemoveNoteEventNode,
     IsSubmitReportEventNode,
+    IsTerminateEmbargoEventNode,
     IsUndoEmbargoInviteEventNode,
     IsUpdateCaseParticipantEventNode,
     IsUpdateProductEventNode,
@@ -209,7 +209,7 @@ def create_log_entry_event_effects() -> py_trees.composites.Sequence:
         children=[
             _event_effect_slot(
                 "EmbargoTeardown",
-                IsRemoveEmbargoEventNode,
+                IsTerminateEmbargoEventNode,
                 ApplyEmbargoTeardownNode,
             ),
             # The case owner's decision on a proposal (ADR-0122).

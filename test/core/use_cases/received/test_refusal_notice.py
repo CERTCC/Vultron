@@ -106,6 +106,7 @@ from vultron.core.states.participant_embargo_consent import (
     EmbargoConsentState,
 )
 from vultron.core.use_cases.received.fault import RefusalNoticeReceivedUseCase
+from vultron.errors import VultronValidationError
 from vultron.wire.as2.factories import (
     add_status_to_participant_activity,
     em_accept_embargo_activity,
@@ -417,16 +418,16 @@ def test_a_sender_guard_refusal_of_a_participant_queues_one_notice() -> None:
 def test_a_notice_that_cannot_be_decided_leaves_the_refusal_standing(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A store error while reading whom to answer fails the notice only: the
+    """A refusal while reading whom to answer fails the notice only: the
     delivery is still refused for the guard's reason, not reported as an
     internal error."""
     from vultron.core.behaviors.case.nodes.standing_refusal_notice import (
         EmitStandingRefusalNoticeNode,
     )
-    from vultron.errors import VultronError
+    from vultron.errors import VultronNotFoundError
 
     def _broken(self: EmitStandingRefusalNoticeNode, sender_id: str) -> bool:
-        raise VultronError("store unavailable")
+        raise VultronNotFoundError("CaseParticipant", sender_id)
 
     monkeypatch.setattr(EmitStandingRefusalNoticeNode, "_owed_notice", _broken)
     net, _, invite_id = _network("undecided-guard")
@@ -695,7 +696,7 @@ def test_a_notice_that_cannot_be_built_does_not_stop_the_next_effect(
     """Each refusal effect is best-effort on its own (the RSH-06-004 note)."""
 
     def _broken(self: EmitRefusalNoticeNode) -> tuple[str, str]:
-        raise ValueError("cannot render the refused activity")
+        raise VultronValidationError("cannot render the refused activity")
 
     monkeypatch.setattr(EmitRefusalNoticeNode, "_call_factory", _broken)
     net, _, invite_id = _network("best-effort")
@@ -724,14 +725,47 @@ def test_a_notice_that_cannot_be_built_does_not_stop_the_next_effect(
     assert _notices(net, MANAGER, BYSTANDER) == []
 
 
-def test_a_notice_outside_a_refusal_stage_fails_and_queues_nothing() -> None:
+@pytest.mark.spec("BTND-09-004")
+def test_a_notice_that_crashes_is_an_internal_error(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Best-effort covers a notice the factory refuses, not our own fault."""
+
+    def _broken(self: EmitRefusalNoticeNode) -> tuple[str, str]:
+        raise ValueError("cannot render the refused activity")
+
+    monkeypatch.setattr(EmitRefusalNoticeNode, "_call_factory", _broken)
+    net, _, invite_id = _network("crashes")
+    tree = create_receive_activity_tree(
+        name="RefusalNoticeTestBT",
+        case_id=net.case_id,
+        sender_rule=SenderRule.on_every_path(
+            SenderEntitlementKind.PARTICIPANT
+        ),
+        sender_context=SenderCheckContext(
+            sender_id=BYSTANDER, case_id=net.case_id
+        ),
+        precondition_guards=[_Refuses(name="Refuses")],
+        refusal_effects=[_RanAfterNotice()],
+    )
+
+    result = _run(net, MANAGER, tree, _accept_event(net, invite_id))
+
+    assert result.status == Status.FAILURE
+    assert result.internal_error is True
+    assert "cannot render the refused activity" in result.feedback_message
+    assert _notices(net, MANAGER, BYSTANDER) == []
+
+
+def test_a_notice_outside_a_refusal_stage_is_a_wiring_fault() -> None:
     net, _, invite_id = _network("loose")
     node = refusal_notice(net.case_id)
 
     result = _run(net, MANAGER, node, _accept_event(net, invite_id))
 
     assert result.status == Status.FAILURE
-    assert "not a refusal effect" in node.feedback_message
+    assert result.internal_error is True
+    assert "not a refusal effect" in result.feedback_message
     assert _notices(net, MANAGER, BYSTANDER) == []
 
 
@@ -758,9 +792,7 @@ def test_a_notice_takes_the_reason_its_diversion_names() -> None:
     assert _as_id(notice.context) == net.case_id
 
 
-def test_a_notice_whose_reason_source_gave_none_fails_and_queues_nothing() -> (
-    None
-):
+def test_a_notice_whose_reason_source_gave_none_is_a_wiring_fault() -> None:
     net, _, invite_id = _network("reason-from-empty")
     source = py_trees.behaviours.Success(name="Condition")
     node = with_case_id(EmitRefusalNoticeNode(reason_from=source), net.case_id)
@@ -768,7 +800,8 @@ def test_a_notice_whose_reason_source_gave_none_fails_and_queues_nothing() -> (
     result = _run(net, MANAGER, node, _accept_event(net, invite_id))
 
     assert result.status == Status.FAILURE
-    assert "gave no reason" in node.feedback_message
+    assert result.internal_error is True
+    assert "gave no reason" in result.feedback_message
     assert _notices(net, MANAGER, BYSTANDER) == []
 
 

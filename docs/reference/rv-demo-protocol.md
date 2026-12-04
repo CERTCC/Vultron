@@ -91,8 +91,8 @@ sequenceDiagram
 
     note over F,CA: Phase 5 — Publication and embargo teardown
     V->>CA: Add(ParticipantStatus Pxa) — public awareness
-    CA->>V: Remove(EmbargoEvent) — Embargo Termination (ET)
-    CA->>F: Remove(EmbargoEvent) — Embargo Termination (ET)
+    CA->>V: Update(EmbargoEvent) status TERMINATED — Embargo Termination (ET)
+    CA->>F: Update(EmbargoEvent) status TERMINATED — Embargo Termination (ET)
     F->>CA: Add(ParticipantStatus Pxa) — public awareness
     CA-->>V: Add(CaseLedgerEntry) ×n
     CA-->>F: Add(CaseLedgerEntry) ×n
@@ -317,12 +317,12 @@ POST /api/v2/actors/{reporter_id}/demo/notify-published
 | Activity | Occasion | Direction |
 |:---------|:---------|:----------|
 | `Add(ParticipantStatus, target=<participant>/statuses)`, `caseStatus.pxaState` = `Pxa` | [Public awareness in a participant status](messages/cs.md#participant-public-awareness) | Vendor → Case Actor; Reporter → Case Actor |
-| `Remove(EmbargoEvent)` | [Tell a participant the embargo has ended](messages/em.md#embargo-termination-notice) | Case Actor → Vendor, Reporter |
+| `Update(EmbargoEvent{status: TERMINATED})` | [Tell a participant the embargo has ended](messages/em.md#embargo-termination-notice) | Case Actor → Vendor, Reporter |
 
 ### What happens
 
 1. The Vendor's trigger sends `Add(ParticipantStatus)` with the public-path state `Pxa`.
-2. The Case Actor records the status and, because the report of public awareness comes from the Case Owner, terminates the embargo: it sends `Remove(EmbargoEvent)` to every participant and commits an `add_case_status_to_case` entry carrying `EM.EXITED`.
+2. The Case Actor records the status and, because the report of public awareness comes from the Case Owner, terminates the embargo: it sends its own `Update(EmbargoEvent{status: TERMINATED})`, carrying the termination, to every participant and commits an `add_case_status_to_case` entry carrying `EM.EXITED`.
 3. The Reporter's trigger sends its own `Add(ParticipantStatus)` with `Pxa`.
 
 ### Milestone M6
@@ -431,7 +431,7 @@ A case status follows a participant status only when it changes the case's EM or
 | 14 | `add_note_to_case` | Vendor | 3 |
 | 15–16 | `add_participant_status_to_participant` | Vendor's `Vf` and `VF` statuses; neither changes the case's EM or PXA, so no case status follows | 4 |
 | 17–18 | `add_participant_status_to_participant`, `add_case_status_to_case` | Vendor's `Pxa` status and the case status that follows it | 5 |
-| 19–20 | `remove_embargo_event_from_case`, `add_case_status_to_case` | Case Actor (embargo teardown; the case status carrying `EM.EXITED`) | 5 |
+| 19–20 | `terminate_embargo_on_case`, `add_case_status_to_case` | Case Actor (embargo teardown; the case status carrying `EM.EXITED`) | 5 |
 | 21 | `add_participant_status_to_participant` | Reporter's `Pxa` status; the case already holds `P`, so no case status follows | 5 |
 | 22 | `close_case` | Reporter | 6 |
 | 23 | `add_participant_status_to_participant` | Case Actor (the Reporter's `ACCEPTED → CLOSED`) | 6 |

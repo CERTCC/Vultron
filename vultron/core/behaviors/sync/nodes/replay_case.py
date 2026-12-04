@@ -30,7 +30,7 @@ from vultron.core.behaviors.helpers import (
     PortInformation,
 )
 from vultron.core.models.case_ledger_entry import CaseLedgerEntry
-from vultron.errors import VultronError
+from vultron.errors import VultronValidationError
 
 __all__ = [
     "CaseNamedReplayNode",
@@ -46,7 +46,7 @@ def replay_case_id(activity: object, node_name: str) -> str:
     The activity's ``replay_case_id``: for a ``Reject(CaseLedgerEntry)`` the
     rejected entry's case; for a ``Read(<case>/ledger)`` the case its
     ``context`` names (SYNC-17-001).
-    Raises ``VultronError`` when the activity names none (BT-HELPER-01).
+    Raises ``VultronValidationError`` when the activity names none (BT-HELPER-01).
     """
     case_id = getattr(activity, "replay_case_id", None)
     if isinstance(case_id, str) and case_id:
@@ -60,7 +60,7 @@ def require_rejected_entry(
     """Return the ``CaseLedgerEntry`` a ``Reject(CaseLedgerEntry)`` carries.
 
     Shared by the replay nodes here and ``AnnounceCaseOnGenesisRejectNode``
-    (``genesis_announce.py``). Raises ``VultronError`` when the activity
+    (``genesis_announce.py``). Raises ``VultronValidationError`` when the activity
     carries no entry (BT-HELPER-01: helpers raise, ``update()`` catches).
     """
     entry = getattr(activity, "rejected_entry", None)
@@ -68,7 +68,7 @@ def require_rejected_entry(
         entry = getattr(activity, "object_", None)
     if isinstance(entry, CaseLedgerEntry):
         return entry
-    raise VultronError(
+    raise VultronValidationError(
         f"{node_name}: activity did not carry a rejected CaseLedgerEntry"
     )
 

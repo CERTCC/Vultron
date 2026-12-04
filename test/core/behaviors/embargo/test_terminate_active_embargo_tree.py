@@ -625,13 +625,17 @@ def test_the_chosen_reason_is_recorded_as_the_cause(
 
     assert result.status == Status.SUCCESS, result.feedback_message
     cause: TerminationCause = expected(world)
-    assert world.termination() == EmbargoTermination(cause=cause)
-    # The committed Remove carries the same cause (EMB-13-005).
+    recorded = world.termination()
+    assert recorded is not None
+    assert recorded.cause == cause
+    # The committed Update carries the termination stored (EMB-13-005,
+    # EMB-13-010), naming itself as the causing act.
     snapshot = world.teardown_snapshot()
     assert "content" not in snapshot
-    assert snapshot["terminationCause"] == cause.model_dump(
-        mode="json", by_alias=True
+    assert snapshot["object"]["termination"] == recorded.model_dump(
+        mode="json", by_alias=True, exclude_none=True
     )
+    assert recorded.caused_by == snapshot["id"]
 
 
 @pytest.mark.spec("EMB-14-001")
@@ -645,7 +649,9 @@ def test_fix_ready_with_no_fix_ready_vendor_tries_the_next_reason() -> None:
     result = world.run(bundle)
 
     assert result.status == Status.SUCCESS, result.feedback_message
-    assert world.termination() == EmbargoTermination(cause=OtherCause())
+    recorded = world.termination()
+    assert recorded is not None
+    assert recorded.cause == OtherCause()
 
 
 @pytest.mark.spec("EMB-14-001")

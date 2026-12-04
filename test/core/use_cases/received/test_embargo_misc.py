@@ -31,15 +31,16 @@ from vultron.adapters.driven.trigger_activity_adapter import (
 )
 from vultron.adapters.driven.wire_render.as2 import As2WireRenderAdapter
 from vultron.core.models.case import VulnerabilityCase
+from vultron.core.models.embargo_termination import EmbargoTermination
 from vultron.core.models.use_case_result import HandlerDisposition
 from vultron.core.states.em import EM
 from vultron.core.use_cases.received.embargo import (
     AnnounceEmbargoEventToCaseReceivedUseCase,
-    RemoveEmbargoEventFromCaseReceivedUseCase,
+    TerminateEmbargoOnCaseReceivedUseCase,
 )
 from vultron.wire.as2.factories import (
     announce_embargo_activity,
-    remove_embargo_from_case_activity,
+    terminate_embargo_activity,
 )
 
 
@@ -208,10 +209,10 @@ class TestResetEmbargoConsentWithInlineParticipants:
     string IDs.
     """
 
-    def test_remove_active_embargo_with_inline_participant_no_type_error(
+    def test_terminate_active_embargo_with_inline_participant_no_type_error(
         self, make_payload: Callable[..., Any]
     ) -> None:
-        """remove_embargo_from_case must not raise TypeError when
+        """terminate_embargo_on_case must not raise TypeError when
         case.case_participants holds inline as_CaseParticipant objects
         (as stored on receiver side after fixes #572/#573).
 
@@ -286,9 +287,10 @@ class TestResetEmbargoConsentWithInlineParticipants:
         seed_case_manager_participant(dl, case, case_manager_id)
         dl.create(case)
 
-        activity = remove_embargo_from_case_activity(
+        activity = terminate_embargo_activity(
             embargo,
-            origin=case.id_,
+            EmbargoTermination.other(),
+            context=case.id_,
             actor=case_manager_id,
             to=[actor_id],
             at=authored_at(),
@@ -299,7 +301,7 @@ class TestResetEmbargoConsentWithInlineParticipants:
 
         # Must not raise TypeError
         run_in_act(
-            RemoveEmbargoEventFromCaseReceivedUseCase(
+            TerminateEmbargoOnCaseReceivedUseCase(
                 dl,
                 event,
                 sync_port=SyncActivityAdapter(dl),

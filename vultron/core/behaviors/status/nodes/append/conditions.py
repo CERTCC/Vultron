@@ -98,7 +98,7 @@ class SkipIfIdempotentNode(BehaviourWithPortHooks):
     def update(self) -> Status:
         try:
             participant = self.get_input("append_status_participant")
-        except KeyError, NoDataAvailable, NotImplementedError:
+        except NoDataAvailable, NotImplementedError:
             return Status.FAILURE
 
         if participant is None:

@@ -24,7 +24,6 @@ from vultron.wire.as2.vocab.base.objects.activities.transitive import (
     as_Invite,
     as_Offer,
     as_Reject,
-    as_Remove,
     as_Update,
 )
 
@@ -161,17 +160,19 @@ class TestVocabEmbargoExamples(unittest.TestCase):
         assert activity.context == examples.case().id_
         assert activity.object_ == examples.embargo_event(90)
 
-    def test_remove_embargo(self) -> None:
-        activity = examples.remove_embargo()
+    def test_terminate_embargo(self) -> None:
+        """The Case Owner's own Update ending the embargo (ADR-0203)."""
+        activity = examples.terminate_embargo()
         assert isinstance(activity, as_Activity)
         vendor = examples.vendor()
         case = examples.case()
 
-        assert isinstance(activity, as_Remove)
-        assert activity.type_ == "Remove"
+        assert isinstance(activity, as_Update)
+        assert activity.type_ == "Update"
 
         assert activity.actor == vendor.id_
-        assert activity.origin == case.id_
+        assert activity.context == case.id_
+        assert activity.origin is None
         assert activity.target is None
         # Extract the embargo from the returned activity rather than
         # recreating it independently to avoid flakiness from time-based
@@ -181,6 +182,9 @@ class TestVocabEmbargoExamples(unittest.TestCase):
         assert isinstance(embargo_raw, EmbargoEvent)
         embargo = cast(EmbargoEvent, embargo_raw)
         assert embargo.context == case.id_
+        assert embargo.status == EmbargoRegisterStatus.TERMINATED
+        assert embargo.termination is not None
+        assert embargo.termination.caused_by == activity.id_
 
     def test_relay_embargo_proposal(self) -> None:
         """The CASE_MANAGER's relay of a proposal to one participant."""
@@ -204,14 +208,21 @@ class TestVocabEmbargoExamples(unittest.TestCase):
     def test_notify_embargo_termination(self) -> None:
         """The CASE_MANAGER's termination notice to one participant."""
         activity = examples.notify_embargo_termination()
-        assert isinstance(activity, as_Remove)
+        assert isinstance(activity, as_Update)
         case = examples.case()
 
         assert activity.actor == examples.case_actor().id_
-        assert activity.attributed_to == examples.vendor().id_
+        # It credits no other actor, and follows the act that ended the
+        # embargo, which its termination names (EMB-13-010).
+        assert activity.attributed_to is None
+        assert activity.in_reply_to is not None
+        assert activity.in_reply_to != activity.id_
         assert activity.to == [examples.coordinator().id_]
-        assert activity.origin == case.id_
+        assert activity.context == case.id_
         assert isinstance(activity.object_, EmbargoEvent)
+        termination = cast(EmbargoEvent, activity.object_).termination
+        assert termination is not None
+        assert termination.caused_by == activity.in_reply_to
 
 
 if __name__ == "__main__":

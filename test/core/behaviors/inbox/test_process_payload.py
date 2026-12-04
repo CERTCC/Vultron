@@ -30,6 +30,7 @@ import py_trees
 import pytest
 from py_trees.common import Access, Status
 from pydantic import ValidationError
+from sqlalchemy.exc import OperationalError
 
 from test.support import stub_invite_arrival
 from test.support.act_clock import tree_lock_held
@@ -73,6 +74,7 @@ from vultron.core.models.received_activity_record import (
     ReceivedStage,
 )
 from vultron.core.models.use_case_result import HandlerResult
+from vultron.errors import VultronValidationError
 from vultron.wire.as2.factories import (
     add_note_to_case_activity,
     announce_vulnerability_case_activity,
@@ -364,6 +366,110 @@ class TestProcessPayloadRejectsInvalidInput:
         assert isinstance(outcome, InboxOutcome)
         assert outcome.status == "rejected"
         assert outcome.failure_reason is not None
+
+
+class _RaisingIngressAdapter(_StubIngressAdapter):
+    """An ingress whose ``rehydrate`` raises *error*."""
+
+    def __init__(self, activity: as_Activity, error: Exception) -> None:
+        super().__init__(activity=activity)
+        self._error = error
+
+    def rehydrate(self, activity: as_Activity) -> as_Activity:
+        raise self._error
+
+
+class TestProcessPayloadSenderDataVersusOwnFault:
+    """A parse-side node rejects only the sender's bad data (BTND-09-004).
+
+    The sender's bad data is a domain refusal or a validation error, and the
+    node records it as the rejection's reason.  Any other error is the
+    receiver's own fault: it leaves the node, and the orchestrator logs it
+    with its traceback instead of recording a sender-facing reason.
+    """
+
+    def test_a_refused_rehydration_is_rejected_with_its_reason(
+        self, report_activity: as_Create
+    ) -> None:
+        ingress = _RaisingIngressAdapter(
+            report_activity, VultronValidationError("reused activity id")
+        )
+
+        outcome = process_payload(
+            {}, ingress, _StubDispatchAdapter(), arrived_at=SystemClock().now()
+        )
+
+        assert outcome.status == "rejected"
+        assert "reused activity id" in (outcome.failure_reason or "")
+
+    @pytest.mark.spec("BTND-09-004")
+    def test_a_peer_s_unknown_state_value_is_rejected_with_a_reason(
+        self,
+        report_activity: as_Create,
+        monkeypatch: pytest.MonkeyPatch,
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
+        """The extractor's refusal of an unknown state is the sender's fault.
+
+        Extraction coerces a received status's state strings; an unknown
+        one is rejected with the reason, and nothing is logged as the
+        receiver's own crash.
+        """
+        from vultron.core.behaviors.inbox.nodes import pipeline
+        from vultron.wire.as2.extractor._builders.statuses import _coerce_vf
+
+        def _extract(activity: as_Activity, **_kwargs: Any) -> object:
+            return _coerce_vf("NOT_A_VF_STATE")
+
+        monkeypatch.setattr(pipeline, "extract_event", _extract)
+        dispatch = _StubDispatchAdapter()
+
+        with caplog.at_level(logging.WARNING):
+            outcome = process_payload(
+                {},
+                _StubIngressAdapter(activity=report_activity),
+                dispatch,
+                arrived_at=SystemClock().now(),
+            )
+
+        assert outcome.status == "rejected"
+        assert "Unknown CS_vf value: 'NOT_A_VF_STATE'" in (
+            outcome.failure_reason or ""
+        )
+        assert dispatch.dispatched == []
+        assert not [
+            r
+            for r in caplog.records
+            if "BT tick raised exception" in r.message
+        ]
+        assert not [r for r in caplog.records if r.exc_info]
+
+    @pytest.mark.spec("BTND-09-004")
+    def test_a_store_fault_rehydrating_leaves_the_node(
+        self, report_activity: as_Create, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        ingress = _RaisingIngressAdapter(
+            report_activity,
+            OperationalError("SELECT", {}, Exception("database is locked")),
+        )
+        dispatch = _StubDispatchAdapter()
+
+        with caplog.at_level(logging.ERROR):
+            outcome = process_payload(
+                {}, ingress, dispatch, arrived_at=SystemClock().now()
+            )
+
+        assert outcome.status == "rejected"
+        # No node recorded it as the sender's fault.
+        assert outcome.failure_reason is None
+        assert dispatch.dispatched == []
+        [record] = [
+            r
+            for r in caplog.records
+            if "BT tick raised exception" in r.message
+        ]
+        assert record.exc_info is not None
+        assert "database is locked" in str(record.exc_info[1])
 
 
 # ---------------------------------------------------------------------------

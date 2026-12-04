@@ -25,6 +25,7 @@ from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.adapters.driven.trigger_activity_adapter import (
     TriggerActivityAdapter,
 )
+from vultron.core.models.embargo_termination import EmbargoTermination
 from vultron.errors import (
     VultronActivityConstructionError,
     VultronNotFoundError,
@@ -624,6 +625,7 @@ class TestTerminateEmbargo:
             embargo_id=embargo.id_,
             case_id=_CASE_ID,
             actor=_ACTOR,
+            termination=EmbargoTermination.other(),
             in_reply_to=None,
             at=authored_at(),
         )
@@ -631,21 +633,30 @@ class TestTerminateEmbargo:
         assert activity_id
         assert isinstance(activity_dict, str)
 
-    def test_persists_remove_activity(
+    def test_persists_the_termination_update(
         self, adapter: TriggerActivityAdapter, dl: SqliteDataLayer
     ) -> None:
+        """The end is an Update carrying the embargo terminated, its
+        termination naming the Update itself (ADR-0203, EMB-13-010)."""
         embargo = _make_embargo(dl)
 
-        activity_id, _ = adapter.terminate_embargo(
+        activity_id, blob = adapter.terminate_embargo(
             embargo_id=embargo.id_,
             case_id=_CASE_ID,
             actor=_ACTOR,
+            termination=EmbargoTermination.other(),
             to=[_PEER],
             in_reply_to=None,
             at=authored_at(),
         )
 
         assert dl.read(activity_id) is not None
+        body = json.loads(blob)
+        assert body["type"] == "Update"
+        assert body["context"] == _CASE_ID
+        assert body["object"]["status"] == "TERMINATED"
+        assert body["object"]["termination"]["causedBy"] == activity_id
+        assert "attributedTo" not in body
 
 
 @pytest.mark.parametrize(

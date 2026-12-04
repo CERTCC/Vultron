@@ -24,14 +24,14 @@ from vultron.core.behaviors.sync.nodes import (
     IsInviteAcceptEventNode,
     IsInviteRejectEventNode,
     IsParticipantStatusEventNode,
-    IsRemoveEmbargoEventNode,
     IsRemoveNoteEventNode,
+    IsTerminateEmbargoEventNode,
 )
 from vultron.core.behaviors.sync.nodes.event_conditions import (
     _ADD_NOTE_TO_CASE_EVENT,
     _ADD_PARTICIPANT_STATUS_EVENT,
-    _REMOVE_EMBARGO_EVENT,
     _REMOVE_NOTE_FROM_CASE_EVENT,
+    _TERMINATE_EMBARGO_EVENT,
 )
 from vultron.core.models.actor import VultronService
 from vultron.core.models.case import VulnerabilityCase
@@ -44,7 +44,7 @@ from vultron.core.models.participant_semantic_types import (
 @pytest.mark.parametrize(
     ("node_cls", "matching_semantic_type"),
     [
-        (IsRemoveEmbargoEventNode, _REMOVE_EMBARGO_EVENT),
+        (IsTerminateEmbargoEventNode, _TERMINATE_EMBARGO_EVENT),
         (IsParticipantStatusEventNode, _ADD_PARTICIPANT_STATUS_EVENT),
         (IsAddNoteEventNode, _ADD_NOTE_TO_CASE_EVENT),
         (IsRemoveNoteEventNode, _REMOVE_NOTE_FROM_CASE_EVENT),

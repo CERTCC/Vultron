@@ -9,6 +9,7 @@ from vultron.errors import (
     VultronInvalidStateTransitionError,
     VultronNotFoundError,
     VultronProofVerificationError,
+    VultronRefusalError,
     VultronValidationError,
 )
 from vultron.wire.as2.errors import (
@@ -143,7 +144,9 @@ class VultronApiError(VultronError):
     """Base class for all Vultron API v2 errors."""
 
 
-class VultronApiValidationError(VultronApiError, ValueError):
+class VultronApiValidationError(
+    VultronRefusalError, VultronApiError, ValueError
+):
     """Raised when there is a validation error in the API request."""
 
 

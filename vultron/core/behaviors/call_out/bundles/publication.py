@@ -55,6 +55,7 @@ from typing import cast
 import py_trees
 from py_trees.common import Access
 
+from vultron.core.behaviors.blackboard_read import value_if_set
 from vultron.core.behaviors.call_out.answer import CallOutAnswer
 from vultron.core.behaviors.call_out.bundles.base import CallOutBundle
 from vultron.core.behaviors.call_out.capabilities.report_management.publication.advisory import (
@@ -125,10 +126,7 @@ class DraftAdvisoryArtifactByProjection(DraftAdvisoryArtifactCapability):
             self._run.register_key(key, Access.READ)
 
     def _run_value(self, key: str) -> object | None:
-        try:
-            value: object = self._run.get(key)
-        except KeyError:
-            return None
+        value: object = value_if_set(self._run, key)
         return value
 
     def answer(self) -> CallOutAnswer:

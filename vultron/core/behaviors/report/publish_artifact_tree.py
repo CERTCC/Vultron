@@ -126,7 +126,7 @@ class _NeedsRevisionGate(BehaviourWithPortHooks):
         """
         try:
             decision = self.get_input(REVIEW_DECISION_KEY)
-        except KeyError, NoDataAvailable, NotImplementedError:
+        except NoDataAvailable, NotImplementedError:
             self.logger.debug(
                 "%s: no %s on blackboard — skipping revision",
                 self.name,

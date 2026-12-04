@@ -994,9 +994,10 @@ def test_a_replica_follows_the_managing_owners_rejection_by_trigger() -> None:
 def test_a_replica_follows_the_managing_owners_termination_by_trigger() -> (
     None
 ):
-    """ACTIVE → EXITED from the fan-out; the Remove is sealed as committed.
+    """ACTIVE → EXITED from the fan-out; the Update is sealed as committed.
 
-    The manager commits its own ``Remove(EmbargoEvent)``, so the sealed body
+    The manager commits its own termination ``Update(EmbargoEvent)``, so the
+    sealed body
     names the case in ``context`` (VM-08-003), the committed snapshot is that
     body unchanged (OX-07-001), and it is addressed to every other
     participant, never to the manager itself (EMB-19-001, #4112).
@@ -1016,8 +1017,8 @@ def test_a_replica_follows_the_managing_owners_termination_by_trigger() -> (
         )
     )
     assert net.queued(MANAGER, to=MANAGER) == []
-    (remove,) = net.queued(MANAGER, to=BYSTANDER, type_="Remove")
-    sealed = read_sealed_body_dict(net.stores[MANAGER], remove.id_)
+    (terminate,) = net.queued(MANAGER, to=BYSTANDER, type_="Update")
+    sealed = read_sealed_body_dict(net.stores[MANAGER], terminate.id_)
     assert sealed is not None
     assert sealed["context"] == net.case_id
     (entry,) = [

@@ -14,7 +14,7 @@
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 """Factories for the CASE_MANAGER's embargo lifecycle acts and a participant's exit.
 
-Activate, refuse a proposal, withdraw, announce and remove an embargo.
+Activate, refuse a proposal, withdraw, announce and terminate an embargo.
 
 Spec: ``specs/activity-factories.yaml`` AF-01-001 through AF-04-003.
 """
@@ -22,10 +22,7 @@ Spec: ``specs/activity-factories.yaml`` AF-01-001 through AF-04-003.
 from datetime import datetime
 from typing import Any
 
-from vultron.core.models.embargo_termination import (
-    TerminationCause,
-    TerminationCauseKind,
-)
+from vultron.core.models.embargo_termination import EmbargoTermination
 from vultron.core.states.embargo_register import EmbargoRegisterStatus
 from vultron.wire.as2.factories._construct import build_activity
 from vultron.wire.as2.factories._context import (
@@ -35,15 +32,15 @@ from vultron.wire.as2.vocab.activities.embargo import (
     _ActivateEmbargoActivity,
     _AnnounceEmbargoActivity,
     _RejectEmbargoProposalActivity,
-    _RemoveEmbargoFromCaseActivity,
+    _TerminateEmbargoActivity,
     _WithdrawFromEmbargoActivity,
 )
 from vultron.wire.as2.vocab.base.objects.activities.transitive import (
     as_Announce,
     as_Leave,
-    as_Remove,
     as_Update,
 )
+from vultron.wire.as2.vocab.base.utils import generate_new_id
 from vultron.wire.as2.vocab.objects.embargo_event import (
     as_EmbargoEvent,
 )
@@ -239,79 +236,62 @@ def announce_embargo_activity(
     )
 
 
-#: The human-readable ``summary`` of a termination ``Remove``, by cause
-#: kind.  The protocol reads ``terminationCause``, never this (EMB-13-004).
-_TERMINATION_SUMMARY: dict[TerminationCauseKind, str] = {
-    TerminationCauseKind.END_TIME_REACHED: "The embargo reached its end time.",
-    TerminationCauseKind.THREAT_SIGNAL: (
-        "The embargo ended early: the vulnerability is public, an exploit is"
-        " public, or attacks have been observed."
-    ),
-    TerminationCauseKind.FIX_READY: (
-        "The embargo ended early: enough vendors have a fix ready."
-    ),
-    TerminationCauseKind.FIX_DEPLOYED: (
-        "The embargo ended early: the fix is deployed."
-    ),
-    TerminationCauseKind.OTHER: "The embargo ended before its end time.",
-}
-
-
-def remove_embargo_from_case_activity(
+def terminate_embargo_activity(
     embargo: as_EmbargoEvent,
-    origin: as_VulnerabilityCaseRef | None = None,
+    termination: EmbargoTermination,
+    context: as_VulnerabilityCaseRef | None = None,
     *,
-    cause: TerminationCause | None = None,
     at: datetime,
     **kwargs: Any,
-) -> as_Remove:
-    """Build a Remove(EmbargoEvent), the case in ``origin``.
+) -> as_Update:
+    """Build an Update(EmbargoEvent{status: TERMINATED})[context=VulnerabilityCase].
 
-    Ends the embargo in force on a case (ET): the receiver terminates the
-    case's ``ACTIVE`` embargo register entry and cancels every open proposal
-    with it (MSM-07-006, ADR-0122).  This MUST only be performed by the case
-    owner, or by the CASE_MANAGER.
+    Ends the embargo in force on a case (ET, ADR-0203): the receiver
+    terminates the embargo the ``Update`` carries, when it is the one in
+    force, and cancels every open proposal with it (MSM-07-006, ADR-0122).
+    The CASE_MANAGER sends it for an end it makes, and the Case Owner sends
+    it to the CASE_MANAGER for its own early end (ADR-0199).
 
-    *cause* is why the embargo ended, ``END_TIME_REACHED`` included,
-    carried as ``terminationCause`` (EMB-13-005, ADR-0203), or ``None`` for
-    an early end whose sender names no cause.  ``summary``
-    defaults to a human-readable account of the cause the protocol does not
-    read; pass ``summary`` to override it, as an ``OTHER`` cause does to give
-    its account.
-
-    Note: this activity uses ``origin`` (not ``target``) for the case
-    reference, following the ActivityStreams convention for Remove.
+    The embargo is carried with its terms as given, its ``status`` set to
+    ``TERMINATED`` and *termination* as this ``Update`` states it
+    (:meth:`~vultron.core.models.embargo_termination.EmbargoTermination.stated`):
+    its cause, ``END_TIME_REACHED`` included, ``causedBy`` naming this
+    ``Update`` unless *termination* names another act, and ``summary``
+    giving the cause kind's default reason unless *termination* gives one
+    (EMB-13-010).  The ``Update``'s id is minted here, or taken from an
+    ``id_`` argument, so the termination can name it.
 
     Args:
-        embargo: The ``as_EmbargoEvent`` to remove.
-        origin: The ``VulnerabilityCase`` (or its URI) from which
-            the embargo is removed.
-        cause: Why the embargo ended, or ``None`` when the sender names no
-            cause.
+        embargo: The ``as_EmbargoEvent`` that ends, carried inline.
+        termination: How it ends: its cause, and the act and reason when
+            the caller knows them.
+        context: The ``VulnerabilityCase`` (or its URI) the embargo is on.
         **kwargs: Optional AS2 fields forwarded to the constructor
-            (e.g. ``actor``).
+            (e.g. ``actor``, ``to``, ``in_reply_to``).
 
     Returns:
-        An ``as_Remove`` whose ``object_`` is the embargo event and
-        ``origin`` is the case reference.
+        An ``as_Update`` whose ``object_`` is the terminated embargo.
 
     Raises:
         VultronActivityConstructionError: If Pydantic validation fails.
     """
-    kwargs.setdefault(
-        "summary",
-        _TERMINATION_SUMMARY[
-            cause.kind if cause is not None else TerminationCauseKind.OTHER
-        ],
-    )
+    activity_id = kwargs.pop("id_", None) or generate_new_id()
     return build_activity(
-        "remove_embargo_from_case_activity",
-        _RemoveEmbargoFromCaseActivity,
+        "terminate_embargo_activity",
+        _TerminateEmbargoActivity,
         at,
         lambda: {
-            "object_": embargo,
-            "origin": origin,
-            "termination_cause": cause,
+            "id_": activity_id,
+            # Validated first, so an argument that is no embargo is
+            # reported as a construction failure (AF-04-001).
+            "object_": as_EmbargoEvent.model_validate(
+                embargo
+            ).with_register_state(
+                EmbargoRegisterStatus.TERMINATED,
+                replaces=embargo.replaces,
+                termination=termination.stated(activity_id),
+            ),
+            "context": case_target_ref(context),
             **kwargs,
         },
     )

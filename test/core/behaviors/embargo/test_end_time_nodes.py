@@ -135,7 +135,7 @@ def test_end_time_passed_node_refuses_a_run_with_no_act_instant() -> None:
 @pytest.mark.parametrize("trial_refuses", [False, True])
 @pytest.mark.spec("CLP-07-023")
 @pytest.mark.spec("CLP-07-025")
-def test_timely_guard_trial_applies_the_step_the_remove_names(
+def test_timely_guard_trial_applies_the_step_the_update_names(
     trial_refuses: bool,
 ) -> None:
     """With the named embargo in force, the guard runs the ``TERMINATE``

@@ -40,7 +40,7 @@ Tree structure::
 The reason Sequence that succeeds records its cause in the tree's
 :class:`~vultron.core.behaviors.chosen_termination.ChosenTermination`,
 which ``terminate_embargo_bt`` seeds on ``/termination`` and its nodes read at
-the write, so the ``Remove`` and the ``TERMINATED`` entry carry the chosen
+the write, so the ``Update`` and the ``TERMINATED`` entry carry the chosen
 cause (EMB-13-004).
 
 References
@@ -133,8 +133,8 @@ def create_terminate_active_embargo_tree(
             (BT-23-003, BT-23-005).
 
     The tree takes no activity builder: its nodes build the
-    ``Remove(EmbargoEvent)`` from the blackboard factory when the cause has
-    been chosen, so the ``Remove`` carries it.  A builder made with the tree
+    termination ``Update(EmbargoEvent)`` from the blackboard factory when the cause has
+    been chosen, so the ``Update`` carries it.  A builder made with the tree
     would be made before any reason runs.
 
     Returns:

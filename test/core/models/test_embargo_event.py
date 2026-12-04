@@ -285,7 +285,7 @@ def test_register_state_is_no_term() -> None:
     )
     terminated = held.with_register_state(
         EmbargoRegisterStatus.TERMINATED,
-        termination=EmbargoTermination.from_cause(None),
+        termination=EmbargoTermination.other(),
     )
 
     assert terminated.changed_terms(replaced) == ()

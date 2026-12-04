@@ -55,6 +55,7 @@ from typing import Any
 import py_trees
 from py_trees.common import Status
 
+from vultron.core.behaviors.blackboard_read import value_if_set
 from vultron.core.behaviors.bridge.act_instant import read_act_instant
 from vultron.core.behaviors.inbox.models import ReceivedOutcomePort
 from vultron.core.behaviors.inbox.nodes.pipeline import (
@@ -141,10 +142,7 @@ class SettleReceivedOutcome(py_trees.decorators.Decorator):
     # type, so only ``Any`` lets it use the value as that type.
     def _read(self, key: str) -> Any:  # noqa: ANN401
         """*key*'s value, or ``None`` when no node has written it."""
-        try:
-            return self._blackboard.get(key)
-        except KeyError:
-            return None
+        return value_if_set(self._blackboard, key)
 
     def update(self) -> Status:
         # BT-HELPER-01: this is the node's only try/except.  Everything the

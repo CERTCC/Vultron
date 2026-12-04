@@ -263,10 +263,10 @@ it (#5786). Context before the reason (the receiver, the path) goes in its
 A record this receiver holds that cannot be read, a stored record missing a
 field it must carry, or a malformed number is not a refusal reason, so it keeps
 WARNING whatever verdict the handler reports. A refusal arm that catches
-`VultronError` broadly calls `fail_with_error(node, exc)`, which sends a
+`VultronRefusalError` broadly calls `fail_with_error(node, exc)`, which sends a
 `VultronInvalidStateTransitionError` (the register's refusals among them) to
-DEBUG and every other error to WARNING; it re-raises `INTERNAL_FAULTS` first, as
-a refusal is never a bug's answer (ADR-0095).
+DEBUG and every other refusal to WARNING; any other error leaves the tree as
+internal, as a refusal is never a bug's answer (ADR-0095).
 `test/architecture/test_node_failure_line_ratchet.py` fails on a new
 hand-written `.warning(..., feedback_message)` under `core/behaviors/`; the older
 sites are a shrinking baseline that #6590, #6591 and #6592 sort.

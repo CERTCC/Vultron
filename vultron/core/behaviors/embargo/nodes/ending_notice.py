@@ -25,7 +25,7 @@ sends each such participant a direct notice outside the ledger stream
 ==========================================  ==============================
 Change                                      Notice
 ==========================================  ==============================
-Termination, the case going public included  ``Remove(EmbargoEvent)`` (ET)
+Termination, the case going public included  ``Update(EmbargoEvent)`` (ET)
 Revision ending no later than the embargo   ``Announce(EmbargoEvent)`` with
 it replaces                                 the new terms
 Revision ending later                       none
@@ -36,7 +36,7 @@ Termination on or after the agreed end      none: that is expiry
 write: :class:`CaptureActiveEmbargoNode` records the case's active embargo
 before it, and :class:`SendEmbargoEndingNoticesNode` compares it with the
 active embargo after it and sends what is owed.  One pair serves every path
-that ends or replaces an embargo — the received ``Remove``, the
+that ends or replaces an embargo — the received termination ``Update``, the
 owner's received activating ``Update(EmbargoEvent)`` of a revision, and the
 trigger and P/X/A cascade terminations — so no path decides on its own what
 "ended" or "shorter" means.  :func:`embargo_ending_notice_nodes` builds the
@@ -87,7 +87,8 @@ from vultron.errors import BtNodePreconditionError
 class EmbargoEndingKind(StrEnum):
     """Which notice an embargo change owes a bound, unreached signatory."""
 
-    #: ``Remove(EmbargoEvent)`` naming the terminated embargo (ET).
+    #: ``Update(EmbargoEvent{status: TERMINATED})`` naming the terminated
+    #: embargo (ET).
     TERMINATED = "terminated"
     #: ``Announce(EmbargoEvent)`` naming the shorter revision now in force.
     SHORTENED = "shortened"
@@ -220,15 +221,19 @@ class SendEmbargoEndingNoticesNode(
     case names now (:func:`embargo_ending_notice`) and, when a notice is
     owed, sends one activity per recipient from
     :func:`~vultron.core.participants.recipients.embargo_ending_notice_recipients`:
-    ``Remove(EmbargoEvent)`` for a termination, ``Announce(EmbargoEvent)``
-    for a shorter revision.  ``actor`` is the CASE_MANAGER; when the change
-    was requested by another actor (the Case Owner), that actor is
+    the CASE_MANAGER's own ``Update(EmbargoEvent{status: TERMINATED})`` for
+    a termination, ``Announce(EmbargoEvent)`` for a shorter revision.
+    ``actor`` is the CASE_MANAGER.  A termination notice carries the
+    termination the CASE_MANAGER stored, whose ``causedBy`` names the
+    ledgered ``Update`` that ended the embargo, and names that act in
+    ``inReplyTo``; it credits no other actor, so the paused signatory stores
+    the termination every other node stores (EMB-13-010).  For a shorter
+    revision another actor (the Case Owner) asked for, that actor is
     ``attributedTo`` and its request, the received activity on the
     blackboard, is ``inReplyTo`` (CM-24-001, CM-24-002, CM-24-020).
 
-    The notice is not committed to the ledger.  It carries the embargo and,
-    for a termination, the cause the register records
-    (EMB-13-005).  No notice owed, or nobody to send it to, is ``SUCCESS``
+    The notice is not committed to the ledger.  No notice owed, or nobody to
+    send it to, is ``SUCCESS``
     with nothing sent.  A notice owed with no trigger-activity factory is a
     wiring fault and fails the node (BT-14-001); so does a capture node that
     never ran.  A factory or outbox error escapes to ``BTBridge``: the EM
@@ -273,16 +278,16 @@ class SendEmbargoEndingNoticesNode(
     ) -> str:
         assert self.trigger_activity_factory is not None
         actor = cast(str, self.actor_id)
-        # The received request the change carries out, when another actor
-        # asked for it (CM-24-020); a change no one asked for is self-asked,
-        # so the helper sets neither field (CM-24-021).
-        authorship = delegated_authorship(
-            doing_actor_id=actor,
-            requesting_actor_id=self._requested_by or actor,
-            request_id=self._received_request_id(),
-        )
         factory = self.trigger_activity_factory
         if notice.kind is not EmbargoEndingKind.TERMINATED:
+            # The received request the change carries out, when another
+            # actor asked for it (CM-24-020); a change no one asked for is
+            # self-asked, so the helper sets neither field (CM-24-021).
+            authorship = delegated_authorship(
+                doing_actor_id=actor,
+                requesting_actor_id=self._requested_by or actor,
+                request_id=self._received_request_id(),
+            )
             activity_id, blob = factory.announce_embargo(
                 embargo_id=notice.notice_embargo_id,
                 case_id=self.case_id,
@@ -297,15 +302,16 @@ class SendEmbargoEndingNoticesNode(
                 f"{self.name}: case '{self.case_id}' records no termination"
             )
         else:
-            # The notice carries the cause the register records (EMB-13-005).
+            # The notice carries the termination the register records, which
+            # names the ledgered Update that ended the embargo, and follows
+            # that act in its thread (EMB-13-010, ADR-0204).
             activity_id, blob = factory.terminate_embargo(
                 embargo_id=notice.notice_embargo_id,
                 case_id=self.case_id,
                 actor=actor,
-                cause=termination.cause,
+                termination=termination,
                 to=[recipient],
-                attributed_to=authorship.attributed_to,
-                in_reply_to=authorship.in_reply_to,
+                in_reply_to=termination.caused_by,
                 at=self._require_act_instant(),
             )
         self._emit_through_seam(activity_id, blob)
@@ -381,7 +387,8 @@ def embargo_ending_notice_nodes(
 
     Place the capture node before the write and the notice node after it,
     behind the CASE_MANAGER gate.  *requested_by* names the actor whose
-    request the CASE_MANAGER is carrying out, for ``attributedTo``.  Each
+    request the CASE_MANAGER is carrying out, for the ``attributedTo`` of a
+    shorter revision's notice; a termination notice credits nobody.  Each
     node is seeded with *case_id*, and the notice node with *requested_by*
     on ``/requesting_actor_id`` (``with_act_keys``).
     """

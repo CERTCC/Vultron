@@ -1070,7 +1070,7 @@ groups:
           `accept_invite_actor_to_case`, `accept_actor_recommendation`,
           `accept_case_ownership_transfer`, `reject_invite_actor_to_case`,
           `invite_to_embargo_on_case`, `accept_invite_to_embargo_on_case`,
-          `activate_embargo_on_case`, and `remove_embargo_event_from_case`.
+          `activate_embargo_on_case`, and `terminate_embargo_on_case`.
           The `demo-integration.yml` workflow MUST use this scenario set as
           the `pull_request` matrix and run only these scenarios on every PR
           commit.
@@ -1332,7 +1332,7 @@ groups:
         rationale: >-
           The embargo semantic types (`invite_to_embargo_on_case`,
           `accept_invite_to_embargo_on_case`, `activate_embargo_on_case`,
-          `remove_embargo_event_from_case`) are produced only by `rcv-embargo`
+          `terminate_embargo_on_case`) are produced only by `rcv-embargo`
           and `rcvv-embargo`, so the minimum PR set preserves embargo coverage
           only while at least one of them is a member. The coverage matrix in
           `notes/demo-ci-scenario-coverage.md` is where that membership is

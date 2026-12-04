@@ -216,7 +216,7 @@ Removal withdraws entitlement; it does not delete the record (ADR-0116, CM-31).
 | 1 | Case Owner sends its own `Remove(<Actor>, origin=<case>)` to the CASE_MANAGER (`remove-participant` trigger) | the received `Remove` is the one entry | removal fact set; participant leaves `activeParticipants` |
 | 2 | CASE_MANAGER sends the removed actor `Announce(<the Owner's Remove>)` | not ledgered | notice only; the replica records it and writes nothing |
 | 3 | Removal entry fans out, the removed party included | — | each replica applies the fact by replay; it is the removed party's last entry |
-| 4 | Embargo terminated or shortened while it is removed | not sent to it | direct `Remove(EmbargoEvent)` or `Announce(EmbargoEvent)`; its paused replica applies it |
+| 4 | Embargo terminated or shortened while it is removed | not sent to it | direct termination `Update(EmbargoEvent)` or `Announce(EmbargoEvent)`; its paused replica applies it |
 | 5 | Case Owner sends its own `Add(<Actor>, target=<case>)` (`reinstate-participant` trigger, CM-31-011) | the received `Add` is the one entry | fact cleared; backfill from the removal entry on (CM-10-006); `Announce(<the Owner's Add>)` to the actor |
 
 - **Only the Case Owner decides, and names the actor.** The act names the actor as a

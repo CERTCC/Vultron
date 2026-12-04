@@ -42,7 +42,11 @@ from vultron.core.behaviors.sync.nodes.replay_guard import (
 from vultron.core.behaviors.sync.nodes.reseed import announce_case_to_peer
 from vultron.core.ports.case_persistence import CasePersistence
 from vultron.core.ports.trigger_activity import TriggerActivityPort
-from vultron.errors import VultronError, VultronValidationError
+from vultron.errors import (
+    VultronError,
+    VultronRefusalError,
+    VultronValidationError,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -142,6 +146,28 @@ class AnnounceCaseOnGenesisRejectNode(_EmitSingleActivityBase):
         self.activity = self.get_input("activity")
         self.case_actor_id_bb: str = self.get_input("case_actor_id")
 
+    def _log_unsent_pre_seed(self, peer_id: str, exc: VultronError) -> None:
+        """Log a pre-seed the factory refused to build."""
+        if isinstance(exc, VultronValidationError):
+            # The announce cannot be built from this actor's own records —
+            # for example its case names an embargo its store cannot read
+            # (EMB-18-003).  That is a broken invariant, not a transient
+            # failure, so it is not logged as recoverable.
+            self.logger.error(
+                "%s: refusing to queue AnnounceVulnerabilityCase for peer"
+                " '%s'",
+                self.name,
+                peer_id,
+                exc_info=exc,
+            )
+            return
+        self.logger.warning(
+            "%s: could not queue AnnounceVulnerabilityCase for peer '%s': %s",
+            self.name,
+            peer_id,
+            exc,
+        )
+
     def update(self) -> Status:
         if (f := self._require_datalayer_and_actor()) is not None:
             return f
@@ -175,7 +201,7 @@ class AnnounceCaseOnGenesisRejectNode(_EmitSingleActivityBase):
                 case_id=case_id,
                 peer_id=peer_id,
             )
-        except VultronError as exc:
+        except VultronRefusalError as exc:
             self.feedback_message = str(exc)
             self.logger.exception("%s: embargo gate undecidable", self.name)
             return Status.FAILURE
@@ -235,21 +261,9 @@ class AnnounceCaseOnGenesisRejectNode(_EmitSingleActivityBase):
                 activity_id,
                 peer_id,
             )
-        except VultronValidationError:
-            # The announce cannot be built from this actor's own records — for
-            # example its case names an embargo its store cannot read
-            # (EMB-18-003).  That is a broken invariant, not a transient
-            # failure, so it is not logged as recoverable.
-            self.logger.exception(
-                "%s: refusing to queue AnnounceVulnerabilityCase for peer '%s'",
-                self.name,
-                peer_id,
-            )
-        except Exception as exc:  # noqa: BLE001  # ruff-baseline #3768
-            self.logger.warning(
-                "%s: could not queue AnnounceVulnerabilityCase for peer '%s': %s",
-                self.name,
-                peer_id,
-                exc,
-            )
+        except VultronRefusalError as exc:
+            # The pre-seed is optional: the replay still runs, and the peer's
+            # next genesis Reject asks again.  A store fault queuing it is not
+            # caught and fails the act (BTND-09-004, ADR-0223).
+            self._log_unsent_pre_seed(peer_id, exc)
         return Status.SUCCESS

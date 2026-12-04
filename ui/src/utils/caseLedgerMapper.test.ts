@@ -353,7 +353,7 @@ describe('lane fallbacks when an entry has no actor', () => {
 
   it.each([
     ['add_case_status_to_case', { type: 'Add', object: { type: 'CaseStatus', emState: 'EXITED', pxaState: 'pxa' } }],
-    ['remove_embargo_event_from_case', { type: 'Remove' }],
+    ['terminate_embargo_on_case', { type: 'Update' }],
     ['add_participant_status_to_participant', { type: 'Add', object: { type: 'ParticipantStatus', caseStatus: { type: 'CaseStatus', emState: 'EXITED' } } }],
     ['close_case', { type: 'Leave' }],
   ] as const)('draws %s in the CASE_MANAGER\'s lane', (semanticType, snapshot) => {
@@ -363,7 +363,7 @@ describe('lane fallbacks when an entry has no actor', () => {
 
   it.each([
     ['add_case_status_to_case', { type: 'Add', object: { type: 'CaseStatus', emState: 'EXITED' } }],
-    ['remove_embargo_event_from_case', { type: 'Remove' }],
+    ['terminate_embargo_on_case', { type: 'Update' }],
     ['add_participant_status_to_participant', { type: 'Add', object: { type: 'ParticipantStatus', caseStatus: { type: 'CaseStatus', emState: 'EXITED' } } }],
     ['create_case', { type: 'Create', object: { type: 'VulnerabilityCase', caseStatuses: [{ type: 'CaseStatus', emState: 'ACTIVE', pxaState: 'pxa' }] } }],
     ['close_case', { type: 'Leave' }],
