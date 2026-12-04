@@ -83,6 +83,7 @@ jobs:
           test/metadata/test_agents_md_size_ratchet.py
           test/metadata/test_adr_back_edges.py
           test/metadata/test_gate_ceiling.py
+          test/metadata/test_gate_command_copies.py
           test/metadata/test_draft_pr_wiring.py
           test/metadata/test_execute_artifact.py
           test/metadata/test_no_decision_record_part_citations.py

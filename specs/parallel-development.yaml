@@ -3369,6 +3369,54 @@ groups:
           spec_id: PAD-18-031
         - rel_type: extends
           spec_id: PAD-18-005
+      - id: PAD-18-033
+        adr:
+        - ADR-0221
+        priority: MUST
+        kind: process
+        statement: >-
+          Every written copy of the targeted gate command in a skill, an
+          `AGENTS.md` file, `.github/copilot-instructions.md` or a docs page
+          outside `docs/adr/` MUST be the one canonical command, apart from
+          layout and the name of the base.
+        rationale: >-
+          The command is written out in many places, and nothing tied them
+          together. The fetch guard fell behind in a copy twice, and only
+          review found it (#6104). An ADR is a historical record (ADR-0127),
+          so a copy quoted in one is not held to the current command.
+        verification: >-
+          Test: `test/metadata/test_gate_command_copies.py` holds the
+          canonical command, finds every code block that derives or runs the
+          gate, and fails naming each copy that differs. It refuses an empty
+          set of copies, and changing any one copy fails it.
+          `.github/workflows/guard-tests.yml` runs it on every pull request,
+          whatever it changed.
+        relationships:
+        - rel_type: uses_definition
+          spec_id: PAD-18-002
+      - id: PAD-18-034
+        adr:
+        - ADR-0221
+        priority: MAY
+        kind: process
+        statement: >-
+          A skill step that fetched the base once, and that is declared beside
+          the canonical gate command, MAY derive the gate again in a later
+          block of that step with no fetch of its own.
+        rationale: >-
+          Shell state does not persist between an agent's tool calls, but a
+          fetched ref does, so a step that fetched once has no reason to fetch
+          again. Declaring the step, rather than inferring it, keeps a copy
+          that lost its fetch from passing as a re-derivation (#6105).
+        verification: >-
+          Test: `test/metadata/test_gate_command_copies.py` accepts the
+          re-derivation only in a step listed in `STEP_SCOPED`, whose heading
+          occurs once in its file, after an earlier block of that step opens
+          with the canonical fetch; it fails a listed step that no longer
+          holds a re-derivation.
+        relationships:
+        - rel_type: refines
+          spec_id: PAD-18-033
 
   - id: PAD-19
     title: Epic Claim for an Epic Run

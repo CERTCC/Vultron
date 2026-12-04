@@ -113,10 +113,11 @@ timeout -k 30 1800 uv run pytest test/architecture/ --tb=short > /tmp/gate.log 2
 
 Read the `exit:` line first: it is authoritative. If the redirect cannot be
 opened, the command never runs and `tail` prints the *previous* run's summary.
-The canonical command is in
-[`.agents/skills/run-tests/SKILL.md`](../.agents/skills/run-tests/SKILL.md), and
-`test/metadata/test_instruction_command_hygiene.py` fails the suite if a masking
-form appears in an instruction file (#3518).
+The canonical gate command is in `test/metadata/test_gate_command_copies.py`,
+which fails naming each written copy that differs from it (PAD-18-033);
+[`.agents/skills/run-tests/SKILL.md`](../.agents/skills/run-tests/SKILL.md)
+explains it, and `test/metadata/test_instruction_command_hygiene.py` fails the
+suite if a masking form appears in an instruction file (#3518).
 
 ### A Dead xdist Worker Hung the Run
 
