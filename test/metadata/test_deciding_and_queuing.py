@@ -24,6 +24,8 @@ from pathlib import Path
 
 import pytest
 
+from test.metadata._agent_docs import skill_steps
+
 REPO_ROOT = Path(__file__).parents[2]
 SHARED = REPO_ROOT / ".agents" / "skills" / "shared"
 DOC = SHARED / "deciding-and-queuing.md"
@@ -280,11 +282,7 @@ def _epic_run_steps() -> dict[str, str]:
     text = _text(
         REPO_ROOT / ".agents" / "skills" / "work-epic-tasks" / "SKILL.md"
     )
-    steps: dict[str, str] = {}
-    for chunk in text.split("\n### ")[1:]:
-        number, _, body = chunk.partition(".")
-        steps[number.strip()] = " ".join(body.split())
-    return steps
+    return {n: " ".join(body.split()) for n, body in skill_steps(text).items()}
 
 
 class TestEpicRunRelaysFilterFirst:

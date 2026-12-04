@@ -19,6 +19,8 @@ from pathlib import Path
 
 import pytest
 
+from test.metadata._agent_docs import skill_steps
+
 REPO_ROOT = Path(__file__).resolve().parents[2]
 SHARED = REPO_ROOT / ".agents/skills/shared"
 FAKE_GH = Path(__file__).with_name("_fake_gh.py")
@@ -426,12 +428,9 @@ class TestEpicClaim:
 
 def _skill_steps() -> dict[str, str]:
     """``work-epic-tasks`` SKILL.md split into its ``### N.`` workflow steps."""
-    text = (REPO_ROOT / ".agents/skills/work-epic-tasks/SKILL.md").read_text()
-    steps: dict[str, str] = {}
-    for chunk in text.split("\n### ")[1:]:
-        number, _, body = chunk.partition(".")
-        steps[number.strip()] = body
-    return steps
+    return skill_steps(
+        (REPO_ROOT / ".agents/skills/work-epic-tasks/SKILL.md").read_text()
+    )
 
 
 class TestWorkEpicTasksSkill:
