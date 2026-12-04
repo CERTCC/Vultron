@@ -187,7 +187,8 @@ class SenderIsOwnershipTransfereeNode(SenderIsOwnershipOfferPartyNode):
         Raises:
             NoStandingError: The transferee has left the case (RM ``CLOSED``).
         """
-        assert self.datalayer is not None and self._case is not None
+        assert self.datalayer is not None
+        assert self._case is not None
         _refuse_if_closed(
             self.datalayer, self._case, self.sender_actor_id, "Transferee"
         )
@@ -236,7 +237,8 @@ class SenderIsOwnershipOffererNode(
         )
 
     def _confirm_standing(self, request: RecordedRequest) -> None:
-        assert self.datalayer is not None and self._case is not None
+        assert self.datalayer is not None
+        assert self._case is not None
         assert self._offer is not None
         reply_id = self._received_request_id()
         if reply_id is not None and self._offer.answer_id == reply_id:

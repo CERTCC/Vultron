@@ -12,6 +12,7 @@ into the one tree that handles a received activity or a case-scoped trigger
 """
 
 import threading
+from collections.abc import Callable
 from datetime import datetime, timedelta
 from typing import cast
 
@@ -53,6 +54,7 @@ from vultron.core.behaviors.sync.nodes import CheckLedgerFreshnessNode
 from vultron.core.models._helpers import now_utc
 from vultron.core.models.activity import VultronActivity
 from vultron.core.models.case import VulnerabilityCase
+from vultron.core.models.case_ledger_entry import CaseLedgerEntry
 from vultron.core.models.case_participant import (
     ReporterParticipant,
     VendorParticipant,
@@ -73,6 +75,7 @@ from vultron.core.models.events.status import (
 from vultron.core.models.use_case_result import (
     ActivityResult,
     HandlerDisposition,
+    HandlerResult,
 )
 from vultron.core.states.cs import CS_pxa
 from vultron.core.states.em import EM
@@ -182,13 +185,15 @@ class _World:
             "wire_render_port": As2WireRenderAdapter(),
         }
 
-    def lazy_check(self, now: datetime, actor_id: str | None = None):
+    def lazy_check(
+        self, now: datetime, actor_id: str | None = None
+    ) -> BTExecutionResult:
         """Run the end-time check as the clock-decision stage runs it."""
         return run_end_time_check(
             self.dl, self.case_id, actor_id or self.manager.id_, now
         )
 
-    def status_from(self, sender_id: str):
+    def status_from(self, sender_id: str) -> HandlerResult:
         """A received ``Add(ParticipantStatus)`` from *sender_id* to the
         CASE_MANAGER (PCR-08), handled by its real received use case."""
         # Restate the finder's recorded RM: a status is accepted whole or
@@ -222,7 +227,9 @@ class _World:
             )
         )
 
-    def sentinel_request(self, cause: TerminationCause | None = _END_TIME):
+    def sentinel_request(
+        self, cause: TerminationCause | None = _END_TIME
+    ) -> ActivityResult:
         return run_in_act(
             SvcTerminateEmbargoUseCase(
                 self.dl,
@@ -236,7 +243,7 @@ class _World:
             )
         )
 
-    def teardown_entries(self):
+    def teardown_entries(self) -> list[CaseLedgerEntry]:
         return [
             entry
             for entry in ledger_entries(self.dl, self.case_id)
@@ -244,7 +251,9 @@ class _World:
         ]
 
 
-def _assert_full_cascade(world: _World, termination: EmbargoTermination):
+def _assert_full_cascade(
+    world: _World, termination: EmbargoTermination
+) -> None:
     """AC-5: TERMINATED with its cause, proposals CANCELLED, EM EXITED, ET."""
     case = world.case()
     entry = case.registered_embargo(world.embargo.id_)
@@ -400,7 +409,7 @@ def test_racing_lazy_check_and_sentinel_commit_one_termination() -> None:
     errors: list[BaseException] = []
     results: dict[str, object] = {}
 
-    def run(name: str, step) -> None:
+    def run(name: str, step: Callable[[], object]) -> None:
         start.wait()
         try:
             results[name] = step()

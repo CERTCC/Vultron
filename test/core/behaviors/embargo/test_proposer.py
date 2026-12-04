@@ -69,7 +69,7 @@ def _invite(
 
 
 @pytest.mark.spec("EMB-17-003")
-def test_a_proposal_names_its_sender():
+def test_a_proposal_names_its_sender() -> None:
     entries = [
         _entry(0, "invite_to_embargo_on_case", _invite(VENDOR)),
         _entry(1, "invite_to_embargo_on_case", _invite(MANAGER, VENDOR)),
@@ -81,7 +81,7 @@ def test_a_proposal_names_its_sender():
 
 
 @pytest.mark.spec("EMB-17-003")
-def test_a_relay_names_the_proposer_in_attributed_to():
+def test_a_relay_names_the_proposer_in_attributed_to() -> None:
     """A creation-time revision has only its relay (EP-04-011)."""
     entries = [
         _entry(
@@ -97,7 +97,7 @@ def test_a_relay_names_the_proposer_in_attributed_to():
 
 
 @pytest.mark.spec("EMB-17-003")
-def test_an_embargo_no_invite_carries_has_no_proposer():
+def test_an_embargo_no_invite_carries_has_no_proposer() -> None:
     """The protocol default is made without a proposal: the caller names
     the CASE_MANAGER (ADR-0152)."""
     entries = [

@@ -15,21 +15,23 @@
 
 """Unit tests for ``StartupSlot`` (#3985)."""
 
+import pytest
+
 from vultron.adapters.driving.fastapi.startup_slot import StartupSlot
 
 
-def test_a_new_slot_holds_nothing():
+def test_a_new_slot_holds_nothing() -> None:
     assert StartupSlot[object]().value is None
 
 
-def test_install_replaces_the_held_value():
+def test_install_replaces_the_held_value() -> None:
     slot: StartupSlot[str] = StartupSlot()
     slot.install("first")
     slot.install("second")
     assert slot.value == "second"
 
 
-def test_undo_puts_back_the_value_held_before_the_install():
+def test_undo_puts_back_the_value_held_before_the_install() -> None:
     """The undo restores the previous value, not a cleared slot (#5874)."""
     slot: StartupSlot[str] = StartupSlot()
     slot.install("first")
@@ -38,14 +40,14 @@ def test_undo_puts_back_the_value_held_before_the_install():
     assert slot.value == "first"
 
 
-def test_undo_of_a_first_install_leaves_the_slot_empty():
+def test_undo_of_a_first_install_leaves_the_slot_empty() -> None:
     slot: StartupSlot[str] = StartupSlot()
     undo = slot.install("only")
     undo()
     assert slot.value is None
 
 
-def test_nested_undos_unwind_in_reverse_order():
+def test_nested_undos_unwind_in_reverse_order() -> None:
     slot: StartupSlot[str] = StartupSlot()
     undo_outer = slot.install("outer")
     undo_inner = slot.install("inner")
@@ -55,7 +57,9 @@ def test_nested_undos_unwind_in_reverse_order():
     assert slot.value is None
 
 
-def test_monkeypatch_restores_the_held_value(monkeypatch):
+def test_monkeypatch_restores_the_held_value(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """Tests swap a slot's value with ``monkeypatch``; undo restores it."""
     slot: StartupSlot[str] = StartupSlot()
     slot.install("original")

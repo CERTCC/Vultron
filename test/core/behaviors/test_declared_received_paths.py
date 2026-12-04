@@ -864,7 +864,9 @@ VENDOR_ID = "https://example.org/actors/vendor"
 OWNER_ID = "https://example.org/actors/owner"
 
 
-def _participant(suffix: str, actor_id: str, *roles: CVDRole):
+def _participant(
+    suffix: str, actor_id: str, *roles: CVDRole
+) -> CaseParticipant:
     return make(
         CaseParticipant,
         id_=f"{CASE_ID}/participants/{suffix}",
@@ -878,7 +880,7 @@ def _stage_at(
     actor_id: str,
     declared: frozenset[ReceivedPath],
     case_id: str | None = CASE_ID,
-):
+) -> ReceivedPathNode:
     """The path stage of a tree declaring *declared*, run in *actor_id*'s store.
 
     *case_id* is what the factory hands the stage: the tree's case, or

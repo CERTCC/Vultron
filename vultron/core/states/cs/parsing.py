@@ -56,11 +56,11 @@ def cs_state(s: object) -> CS:
     raise StateValidationError(f"Invalid state [{s}]")
 
 
-def _last3(s):
+def _last3(s: str) -> str:
     return s[-3:]
 
 
-def _first3(s):
+def _first3(s: str) -> str:
     return s[:3]
 
 

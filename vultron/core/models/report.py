@@ -27,7 +27,7 @@ from vultron.core.models.attached_document import (
 from vultron.core.models.base import CoreObject
 
 
-def _not_a_file(value: Any) -> Any:
+def _not_a_file(value: object) -> object:
     """Refuse a file-typed attachment that its own file class refused.
 
     Without this, a ``Document`` that fails :class:`AttachedDocument` would
@@ -93,7 +93,7 @@ class VulnerabilityReport(CoreObject):
 
     @field_validator("attachment", mode="before")
     @classmethod
-    def _one_attachment_is_a_list_of_one(cls, value: Any) -> Any:
+    def _one_attachment_is_a_list_of_one(cls, value: object) -> object:
         """Read a single attachment as a list of one (AS2 allows either)."""
         if value is None or isinstance(value, list):
             return value

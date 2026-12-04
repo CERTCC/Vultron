@@ -35,7 +35,7 @@ a new outbound activity cannot be added without being audited here.
 
 import inspect
 import json
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from typing import Any
 
 import pytest
@@ -80,7 +80,7 @@ from vultron.core.states.participant_embargo_consent import (
     EmbargoConsentState,
 )
 from vultron.enums.roles import CVDRole
-from vultron.errors import VultronActivityConstructionError
+from vultron.errors import VultronRefusalError
 from vultron.wire.as2 import signing
 from vultron.wire.as2.embedded_acts import acts_needing_a_proof
 from vultron.wire.as2.factories import rm_submit_report_activity
@@ -1030,13 +1030,13 @@ def _port_methods() -> set[str]:
 
 
 @pytest.fixture
-def world():
+def world() -> Iterator[_World]:
     world = _World()
     yield world
     world.close()
 
 
-def test_every_port_activity_method_has_a_recipe():
+def test_every_port_activity_method_has_a_recipe() -> None:
     """Ratchet: a new outbound activity must be audited here."""
     assert set(RECIPES) == _port_methods() - _NOT_AN_ACTIVITY
 
@@ -1046,7 +1046,7 @@ def test_every_port_activity_method_has_a_recipe():
 @pytest.mark.spec("AKM-02-003")
 @pytest.mark.spec("AKM-02-008")
 @pytest.mark.parametrize("method", sorted(RECIPES))
-def test_the_activity_is_sealed_complete(world, method):
+def test_the_activity_is_sealed_complete(world: _World, method: str) -> None:
     result = RECIPES[method](world)
     if isinstance(result, tuple):
         activity_id, blob = result
@@ -1065,10 +1065,12 @@ def test_the_activity_is_sealed_complete(world, method):
         )
     if type_label(body["type"]) in _INLINE_OBJECT_ACTIVITY_TYPES:
         obj = body.get("object")
-        assert isinstance(obj, dict) and obj.get("type"), (
+        failure = (
             f"{method} emitted {body['type']} with a non-inline object"
             f" {obj!r} (AKM-03-003)"
         )
+        assert isinstance(obj, dict), failure
+        assert obj.get("type"), failure
     # MV-10-001 now lives in the factory: nothing downstream collapses a case
     # in ``target`` or ``context`` any more, so a case there is either its
     # URI or the selective-disclosure stub — never the full object.  Checked
@@ -1105,7 +1107,7 @@ def test_the_activity_is_sealed_complete(world, method):
     )
 
 
-def _sealed_body_of(world, method: str) -> dict[str, Any]:
+def _sealed_body_of(world: _World, method: str) -> dict[str, Any]:
     result = RECIPES[method](world)
     activity_id = result[0] if isinstance(result, tuple) else result
     _store, sealed = world.sealed_by(activity_id)
@@ -1150,7 +1152,9 @@ _EMBED_ANOTHER_ACTORS_ACT = frozenset(
 
 @pytest.mark.spec("SIG-01-004")
 @pytest.mark.parametrize("method", sorted(RECIPES))
-def test_an_embedded_act_is_sealed_as_its_author_sent_it(world, method):
+def test_an_embedded_act_is_sealed_as_its_author_sent_it(
+    world: _World, method: str
+) -> None:
     """Every act a sealed body embeds that another actor wrote carries that
     author's proof, which verifies: it is the act as received, never a dump
     of a parsed or stored copy (ADR-0222), so the receiver's check
@@ -1167,7 +1171,7 @@ def test_an_embedded_act_is_sealed_as_its_author_sent_it(world, method):
         signing.verify(embedded.act, _published_key(embedded.author))
 
 
-def _carried_case_copies(value: Any, path: str = "body") -> list[str]:
+def _carried_case_copies(value: object, path: str = "body") -> list[str]:
     """Paths of every case an act that names its case carries in full.
 
     A ``Join``, ``Ignore``, ``Leave`` or ``Offer`` whose ``object`` is a
@@ -1192,7 +1196,7 @@ def _carried_case_copies(value: Any, path: str = "body") -> list[str]:
     return found
 
 
-def _full_case_paths(value: Any, path: str = "body") -> list[str]:
+def _full_case_paths(value: object, path: str = "body") -> list[str]:
     """Paths of every case dict in a ``target``/``context`` slot, any depth.
 
     A stub names itself ``CasePreview`` (CM-11-013), so any inline
@@ -1216,7 +1220,7 @@ def _full_case_paths(value: Any, path: str = "body") -> list[str]:
 
 
 @pytest.mark.spec("CM-17-003")
-def test_invite_roles_survive_into_the_sealed_body(world):
+def test_invite_roles_survive_into_the_sealed_body(world: _World) -> None:
     """The roles the Invite carries reach the wire (regression: a role dropped
     on the old re-read path blocked the invitee's CSB-15-002 admission)."""
     _, blob = RECIPES["invite_actor_to_case"](world)
@@ -1224,7 +1228,7 @@ def test_invite_roles_survive_into_the_sealed_body(world):
 
 
 @pytest.mark.spec("CM-16-003")
-def test_recommended_roles_survive_into_the_sealed_body(world):
+def test_recommended_roles_survive_into_the_sealed_body(world: _World) -> None:
     """The recommend-actor Offer carries its roles under the one ``roles``
     wire name an Invite uses, not a second name (VM-10-012, #6417)."""
     _, blob = world.adapter_as(_PEER).suggest_actor_to_case(
@@ -1252,7 +1256,9 @@ _ROLE_DELEGATE_PATHS: dict[str, tuple[str, ...]] = {
 
 @pytest.mark.spec("AKM-02-006")
 @pytest.mark.parametrize("method", sorted(_ROLE_DELEGATE_PATHS))
-def test_a_role_delegate_given_by_uri_carries_no_invented_field(world, method):
+def test_a_role_delegate_given_by_uri_carries_no_invented_field(
+    world: _World, method: str
+) -> None:
     _, blob = RECIPES[method](world)
     delegate: Any = json.loads(blob)
     for key in _ROLE_DELEGATE_PATHS[method]:
@@ -1282,7 +1288,9 @@ def _carried(blob: str, path: tuple[str, ...]) -> dict[str, Any]:
 
 @pytest.mark.spec("AKM-05-005")
 @pytest.mark.parametrize("method", sorted(_HELD_ACTOR_PATHS))
-def test_an_actor_the_sender_holds_travels_as_held(world, method):
+def test_an_actor_the_sender_holds_travels_as_held(
+    world: _World, method: str
+) -> None:
     """The adapter reads its held record of the named actor (ADR-0159)."""
     _, blob = RECIPES[method](world)
     actor = _carried(blob, _HELD_ACTOR_PATHS[method])
@@ -1302,8 +1310,8 @@ def test_an_actor_the_sender_holds_travels_as_held(world, method):
 @pytest.mark.spec("AKM-05-017")
 @pytest.mark.parametrize("method", sorted(_ROLE_DELEGATE_PATHS))
 def test_an_actor_the_sender_does_not_hold_travels_as_a_reference(
-    world, method
-):
+    world: _World, method: str
+) -> None:
     """Only a URI is held for the delegate, so it travels as id and type."""
     # Neither sender holds the delegate's record.
     assert world.store(_ACTOR).read(_CASE_ACTOR) is None
@@ -1315,7 +1323,7 @@ def test_an_actor_the_sender_does_not_hold_travels_as_a_reference(
 
 
 @pytest.mark.spec("AKM-05-017")
-def test_a_uri_only_peer_record_travels_as_a_reference(world):
+def test_a_uri_only_peer_record_travels_as_a_reference(world: _World) -> None:
     """The minimal peer of ``_record_named_peer`` holds only the URI."""
     from vultron.core.models.actor import CoreActor
 
@@ -1336,8 +1344,8 @@ def test_a_uri_only_peer_record_travels_as_a_reference(world):
     ["emit_accept_actor_recommendation", "emit_reject_actor_recommendation"],
 )
 def test_the_answer_embeds_the_recommendation_as_received(
-    world, method, monkeypatch
-):
+    world: _World, method: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """The CASE_MANAGER embeds the recommendation it holds, never a rebuild.
 
     The answer carries the recommender's Offer as it arrived, its
@@ -1389,8 +1397,8 @@ def test_the_answer_embeds_the_recommendation_as_received(
     ["emit_accept_actor_recommendation", "emit_reject_actor_recommendation"],
 )
 def test_an_answer_to_a_recommendation_never_received_is_refused(
-    world, method
-):
+    world: _World, method: str
+) -> None:
     """With no recommendation held there is nothing to embed, and nothing
     is rebuilt in its place."""
     from vultron.errors import VultronNotFoundError
@@ -1407,7 +1415,7 @@ def test_an_answer_to_a_recommendation_never_received_is_refused(
         )
 
 
-def _answer_held(world, activity_id: str) -> None:
+def _answer_held(world: _World, activity_id: str) -> None:
     world.adapter.emit_accept_actor_recommendation(
         recommender_id=_PEER,
         recommendation_id=activity_id,
@@ -1420,7 +1428,9 @@ def _answer_held(world, activity_id: str) -> None:
 
 
 @pytest.mark.spec("DL-06-004")
-def test_an_answer_to_a_held_activity_that_is_no_offer_is_refused(world):
+def test_an_answer_to_a_held_activity_that_is_no_offer_is_refused(
+    world: _World,
+) -> None:
     """An activity held under the recommendation's id that is not an Offer
     is no recommendation, so there is nothing to embed."""
     from vultron.errors import VultronValidationError
@@ -1440,7 +1450,9 @@ def test_an_answer_to_a_held_activity_that_is_no_offer_is_refused(world):
 
 
 @pytest.mark.spec("DL-06-004")
-def test_an_answer_to_a_held_offer_that_recommends_no_actor_is_refused(world):
+def test_an_answer_to_a_held_offer_that_recommends_no_actor_is_refused(
+    world: _World,
+) -> None:
     """An Offer of another kind (an Invite) is no recommendation either: the
     factory refuses to embed it as one."""
     from vultron.errors import VultronActivityConstructionError
@@ -1466,8 +1478,8 @@ _REPORTER = "https://example.org/actors/reporter"
     "method", ["accept_case_proposal", "reject_case_proposal"]
 )
 def test_a_proposal_reply_embeds_the_reporters_offer_as_received(
-    world, method
-):
+    world: _World, method: str
+) -> None:
     """The proposal's inline ``Offer`` is the Reporter's act, so the
     CASE_MANAGER's answer carries it exactly as the Reporter sent it, its
     proof included, never re-dumped from the parsed proposal (ADR-0222)."""
@@ -1487,7 +1499,7 @@ def test_a_proposal_reply_embeds_the_reporters_offer_as_received(
 
 
 @pytest.mark.spec("SIG-01-004")
-def test_a_proposal_naming_its_offer_by_id_keeps_the_id(world):
+def test_a_proposal_naming_its_offer_by_id_keeps_the_id(world: _World) -> None:
     """An Offer named by id only is embedded by that id: nothing is rebuilt."""
     offer_id = "https://example.org/actors/reporter/offers/1"
     proposal = {**world.case_proposal(), "inReplyTo": offer_id}
@@ -1503,16 +1515,18 @@ def test_a_proposal_naming_its_offer_by_id_keeps_the_id(world):
 @pytest.mark.parametrize(
     "method", ["accept_case_proposal", "reject_case_proposal"]
 )
-def test_a_proposal_carrying_a_malformed_offer_is_refused(world, method):
-    """The proposal is peer-supplied, so an Offer that does not parse is a
-    protocol outcome, raised as a construction error, never an internal
-    one."""
+def test_a_proposal_carrying_a_malformed_offer_is_refused(
+    world: _World, method: str
+) -> None:
+    """The proposal is peer-supplied, so an Offer that does not parse refuses
+    the sender's message: a ``VultronRefusalError``, never an internal error
+    (BTND-09-004)."""
     proposal = {
         **world.case_proposal(),
         "inReplyTo": {"type": "Offer", "id": "https://example.org/o/1"},
     }
 
-    with pytest.raises(VultronActivityConstructionError, match=method):
+    with pytest.raises(VultronRefusalError, match=method):
         getattr(world.adapter_as(_CASE_ACTOR), method)(
             actor=_CASE_ACTOR, proposal=proposal, to=[_PEER], at=authored_at()
         )

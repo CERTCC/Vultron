@@ -54,7 +54,7 @@ def _status(**fields: Any) -> ProductStatus:
 @pytest.mark.parametrize(
     "missing", ["attributed_to", "product", "vulnerability_item", "context"]
 )
-def test_a_status_names_its_author_product_item_and_case(missing):
+def test_a_status_names_its_author_product_item_and_case(missing: str) -> None:
     content = {
         "attributed_to": _VENDOR,
         "context": _CASE,
@@ -68,7 +68,7 @@ def test_a_status_names_its_author_product_item_and_case(missing):
 
 
 @pytest.mark.spec("CM-37-004")
-def test_a_status_is_csafs_record_format_in_the_generated_models():
+def test_a_status_is_csafs_record_format_in_the_generated_models() -> None:
     status = _status(
         product_status=["known_not_affected"],
         remediations=[
@@ -130,13 +130,15 @@ def test_a_status_is_csafs_record_format_in_the_generated_models():
         "a-list-twice",
     ],
 )
-def test_a_status_outside_csafs_format_is_refused(fields, reason):
+def test_a_status_outside_csafs_format_is_refused(
+    fields: dict[str, Any], reason: str
+) -> None:
     with pytest.raises(ValidationError, match=reason):
         _status(**fields)
 
 
 @pytest.mark.spec("CM-37-004")
-def test_a_status_may_state_only_a_remediation():
+def test_a_status_may_state_only_a_remediation() -> None:
     status = _status(
         product_status=[],
         remediations=[{"category": "workaround", "details": "Disable it."}],
@@ -155,26 +157,26 @@ def _contradicting_pairs() -> list[tuple[str, str]]:
 
 @pytest.mark.spec("CM-37-005")
 @pytest.mark.parametrize("pair", _contradicting_pairs())
-def test_contradicting_status_lists_are_refused(pair):
+def test_contradicting_status_lists_are_refused(pair: tuple[str, str]) -> None:
     with pytest.raises(ValidationError, match=r"6\.1\.6"):
         _status(product_status=list(pair))
 
 
 @pytest.mark.spec("CM-37-005")
-def test_lists_of_one_group_and_recommended_do_not_contradict():
+def test_lists_of_one_group_and_recommended_do_not_contradict() -> None:
     status = _status(product_status=["first_fixed", "fixed", "recommended"])
     assert status.product_status == ["first_fixed", "fixed", "recommended"]
 
 
 @pytest.mark.spec("CM-37-005")
-def test_the_contradiction_groups_name_csaf_lists():
+def test_the_contradiction_groups_name_csaf_lists() -> None:
     named = set().union(*CONTRADICTING_STATUS_GROUPS.values())
     assert named <= CSAF_STATUS_LISTS
     assert CSAF_STATUS_LISTS - named == {"recommended"}
 
 
 @pytest.mark.spec("CM-37-006")
-def test_a_record_refuses_a_status_of_a_product_it_does_not_hold():
+def test_a_record_refuses_a_status_of_a_product_it_does_not_hold() -> None:
     with pytest.raises(ValidationError, match="CM-37-006"):
         make(
             type(vendor_record(_VENDOR)),
@@ -185,7 +187,7 @@ def test_a_record_refuses_a_status_of_a_product_it_does_not_hold():
 
 
 @pytest.mark.spec("CM-37-002", "CM-37-006")
-def test_a_vendor_record_round_trips_every_authors_statuses():
+def test_a_vendor_record_round_trips_every_authors_statuses() -> None:
     other = "https://coordinator.example/actor"
     record = vendor_record(_VENDOR, products=[product()])
     record.product_statuses = [
@@ -203,7 +205,7 @@ def test_a_vendor_record_round_trips_every_authors_statuses():
 
 
 @pytest.mark.spec("CM-37-002")
-def test_a_record_refuses_one_status_id_twice():
+def test_a_record_refuses_one_status_id_twice() -> None:
     status = _status()
     with pytest.raises(ValidationError, match="product status id twice"):
         make(
@@ -215,5 +217,5 @@ def test_a_record_refuses_one_status_id_twice():
         )
 
 
-def test_a_record_holds_no_product_statuses_by_default():
+def test_a_record_holds_no_product_statuses_by_default() -> None:
     assert vendor_record(_VENDOR).product_statuses == []

@@ -41,7 +41,7 @@ from vultron.errors import VultronInvalidStateTransitionError
 class TestValidateCaseExistsNode:
     """Tests for ValidateCaseExistsNode."""
 
-    def test_returns_success_when_case_found(self):
+    def test_returns_success_when_case_found(self) -> None:
         """Node returns SUCCESS when case exists in the DataLayer."""
         dl = SqliteDataLayer(
             "sqlite:///:memory:",
@@ -58,7 +58,7 @@ class TestValidateCaseExistsNode:
 
         assert node.status == py_trees.common.Status.SUCCESS
 
-    def test_returns_failure_when_case_missing(self):
+    def test_returns_failure_when_case_missing(self) -> None:
         """Node returns FAILURE when the case ID is not in the DataLayer."""
         dl = SqliteDataLayer(
             "sqlite:///:memory:",
@@ -86,7 +86,7 @@ def _seeded(
 class TestIsActiveEmbargoNode:
     """Tests for IsActiveEmbargoNode."""
 
-    def test_returns_success_when_embargo_is_active(self):
+    def test_returns_success_when_embargo_is_active(self) -> None:
         """Node returns SUCCESS when case.active_embargo matches embargo_id."""
         dl = SqliteDataLayer(
             "sqlite:///:memory:",
@@ -105,7 +105,7 @@ class TestIsActiveEmbargoNode:
 
         assert node.status == py_trees.common.Status.SUCCESS
 
-    def test_returns_failure_when_embargo_not_active(self):
+    def test_returns_failure_when_embargo_not_active(self) -> None:
         """Node returns FAILURE when active_embargo does not match."""
         dl = SqliteDataLayer(
             "sqlite:///:memory:",
@@ -124,7 +124,7 @@ class TestIsActiveEmbargoNode:
 
         assert node.status == py_trees.common.Status.FAILURE
 
-    def test_returns_failure_when_case_missing(self):
+    def test_returns_failure_when_case_missing(self) -> None:
         """Node returns FAILURE when the case ID is not in the DataLayer."""
         dl = SqliteDataLayer(
             "sqlite:///:memory:",
@@ -149,7 +149,7 @@ class TestIsActiveEmbargoNode:
 class TestHasActiveEmbargoNode:
     """Tests for HasActiveEmbargoNode."""
 
-    def test_returns_success_when_active_embargo_present(self):
+    def test_returns_success_when_active_embargo_present(self) -> None:
         """Node returns SUCCESS when case.active_embargo is non-None."""
         dl = SqliteDataLayer(
             "sqlite:///:memory:",
@@ -170,7 +170,7 @@ class TestHasActiveEmbargoNode:
         assert node.status == py_trees.common.Status.SUCCESS
         assert "error" not in result_out
 
-    def test_returns_failure_when_no_active_embargo(self):
+    def test_returns_failure_when_no_active_embargo(self) -> None:
         """Node returns FAILURE when active_embargo is None."""
         dl = SqliteDataLayer(
             "sqlite:///:memory:",
@@ -193,7 +193,7 @@ class TestHasActiveEmbargoNode:
             result_out["error"], VultronInvalidStateTransitionError
         )
 
-    def test_returns_failure_when_case_missing(self):
+    def test_returns_failure_when_case_missing(self) -> None:
         """Node returns FAILURE when the case is not in the DataLayer."""
         dl = SqliteDataLayer(
             "sqlite:///:memory:",
@@ -212,7 +212,7 @@ class TestHasActiveEmbargoNode:
 
         assert node.status == py_trees.common.Status.FAILURE
 
-    def test_error_message_includes_case_id(self):
+    def test_error_message_includes_case_id(self) -> None:
         """result_out['error'] message references the case ID."""
         dl = SqliteDataLayer(
             "sqlite:///:memory:",
@@ -251,21 +251,21 @@ class TestIsProposedEmbargoNode:
         bt.tick()
         return node.status
 
-    def test_success_when_em_before_is_proposed(self):
+    def test_success_when_em_before_is_proposed(self) -> None:
         """SUCCESS when the upstream read published em_before=PROPOSED."""
         assert (
             self._tick({"em_before": EM.PROPOSED})
             == py_trees.common.Status.SUCCESS
         )
 
-    def test_failure_when_em_before_is_not_proposed(self):
+    def test_failure_when_em_before_is_not_proposed(self) -> None:
         """FAILURE for any other EM state (does not read the DataLayer)."""
         assert (
             self._tick({"em_before": EM.ACTIVE})
             == py_trees.common.Status.FAILURE
         )
 
-    def test_failure_when_em_before_absent(self):
+    def test_failure_when_em_before_absent(self) -> None:
         """FAILURE when no upstream ReadEmStateNode populated em_before."""
         assert self._tick({}) == py_trees.common.Status.FAILURE
 
@@ -299,41 +299,41 @@ class TestIsCloseBlockedByActiveEmbargoNode:
         bt.tick()
         return node.status
 
-    def test_success_when_active_and_em_active(self):
+    def test_success_when_active_and_em_active(self) -> None:
         """SUCCESS: active embargo + EM.ACTIVE — owner close is refused."""
         assert (
             self._tick(True, {"em_before": EM.ACTIVE})
             == py_trees.common.Status.SUCCESS
         )
 
-    def test_success_when_active_and_em_revise(self):
+    def test_success_when_active_and_em_revise(self) -> None:
         """SUCCESS: active embargo + EM.REVISE is also embargo-active."""
         assert (
             self._tick(True, {"em_before": EM.REVISE})
             == py_trees.common.Status.SUCCESS
         )
 
-    def test_failure_when_active_but_em_proposed(self):
+    def test_failure_when_active_but_em_proposed(self) -> None:
         """FAILURE: PROPOSED is not in EM_EMBARGO_ACTIVE, so close proceeds."""
         assert (
             self._tick(True, {"em_before": EM.PROPOSED})
             == py_trees.common.Status.FAILURE
         )
 
-    def test_failure_when_active_but_em_exited(self):
+    def test_failure_when_active_but_em_exited(self) -> None:
         """FAILURE: an exited embargo no longer blocks the close."""
         assert (
             self._tick(True, {"em_before": EM.EXITED})
             == py_trees.common.Status.FAILURE
         )
 
-    def test_failure_when_no_active_embargo(self):
+    def test_failure_when_no_active_embargo(self) -> None:
         """FAILURE: no active embargo, even with an ACTIVE em_before."""
         assert (
             self._tick(False, {"em_before": EM.ACTIVE})
             == py_trees.common.Status.FAILURE
         )
 
-    def test_failure_when_em_before_absent(self):
+    def test_failure_when_em_before_absent(self) -> None:
         """FAILURE: no upstream ReadEmStateNode populated em_before."""
         assert self._tick(True, {}) == py_trees.common.Status.FAILURE

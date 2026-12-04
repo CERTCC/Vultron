@@ -28,7 +28,6 @@ from __future__ import annotations
 import functools
 import re
 from collections.abc import Callable
-from typing import Any
 
 import pytest
 
@@ -139,9 +138,16 @@ class TestChoose:
 
     @pytest.mark.spec("DEMOCI-11-013", "DEMOCI-11-047")
     @pytest.mark.parametrize("by", ["", None])
-    def test_a_choice_names_the_actor_that_decides(self, by: Any) -> None:
+    def test_a_choice_names_the_actor_that_decides(
+        self, by: str | None
+    ) -> None:
         with pytest.raises(DemoStoryError, match="as the actor that decides"):
-            choose("reporter-whom-to-tell", "vendor", by=by)
+            # None is not a name: the refusal is what is tested.
+            choose(
+                "reporter-whom-to-tell",
+                "vendor",
+                by=by,  # pyright: ignore[reportArgumentType]
+            )
 
     def test_the_step_is_the_branch_point_and_choice_pair(self) -> None:
         item = choose("reporter-whom-to-tell", "vendor", by="reporter")

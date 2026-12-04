@@ -23,7 +23,6 @@ Provides the ``_extract_id_from_field`` utility, the
 from __future__ import annotations
 
 import logging
-from typing import Any
 
 from py_trees.common import Status
 from py_trees.ports import NoDataAvailable, PortInformation
@@ -64,7 +63,7 @@ def hold_received_announce(
     return hold_ledger_announce(dl, entry, activity_id, actor_id=actor_id)
 
 
-def _extract_id_from_field(value: Any) -> str | None:
+def _extract_id_from_field(value: object) -> str | None:
     """Return the string ID from an AS2 object field.
 
     Handles None, bare string, inline dict (``{"id": ...}`` or ``{"id_": ...}``

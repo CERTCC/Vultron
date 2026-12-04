@@ -62,9 +62,11 @@ def _calls(
     calls: list[tuple[str, int, ast.Call]] = []
     for path, tree in _corpus.files_mentioning(fragment, under=_RECEIVED_ROOT):
         rel = str(path.relative_to(_corpus.REPO_ROOT))
-        for node in ast.walk(tree):
-            if isinstance(node, ast.Call) and matches(node.func):
-                calls.append((rel, node.lineno, node))
+        calls.extend(
+            (rel, node.lineno, node)
+            for node in ast.walk(tree)
+            if isinstance(node, ast.Call) and matches(node.func)
+        )
     return calls
 
 
@@ -88,13 +90,13 @@ def _keyword(call: ast.Call, name: str) -> ast.keyword | None:
     return next((kw for kw in call.keywords if kw.arg == name), None)
 
 
-def test_received_side_runs_trees():
+def test_received_side_runs_trees() -> None:
     """Guard against a vacuous pass: the scan must find the tree runs."""
     assert len(_runner_calls()) > 10
 
 
 @pytest.mark.spec("SYNC-02-003")
-def test_every_received_use_case_accepts_sync_port():
+def test_every_received_use_case_accepts_sync_port() -> None:
     """The dispatcher calls ``use_case_class(dl, event, **ports)``.
 
     Every received use case is given the sync port (as it is given the
@@ -114,7 +116,7 @@ def test_every_received_use_case_accepts_sync_port():
 
 @pytest.mark.spec("SYNC-02-003")
 @pytest.mark.spec("BT-14-001")
-def test_every_received_tree_run_is_given_the_sync_port():
+def test_every_received_tree_run_is_given_the_sync_port() -> None:
     """Each ``run_received_tree(...)`` under ``received/`` passes ``sync_port=``.
 
     The value must not be the literal ``None``: a run started that way is the
@@ -134,15 +136,16 @@ def test_every_received_tree_run_is_given_the_sync_port():
 
 
 @pytest.mark.spec("SYNC-02-003")
-def test_the_runner_hands_the_sync_port_to_its_bridge():
+def test_the_runner_hands_the_sync_port_to_its_bridge() -> None:
     """The runner's one ``BTBridge(...)`` passes its own ``sync_port``."""
     (bridge,) = _runner_module_calls("BTBridge")
     kw = _keyword(bridge, "sync_port")
     assert kw is not None
-    assert isinstance(kw.value, ast.Name) and kw.value.id == "sync_port"
+    assert isinstance(kw.value, ast.Name)
+    assert kw.value.id == "sync_port"
 
 
-def test_sync_port_travels_by_one_idiom():
+def test_sync_port_travels_by_one_idiom() -> None:
     """The port goes to the ``BTBridge`` constructor, never as tree context.
 
     A context kwarg is written to the blackboard as given, skipping the

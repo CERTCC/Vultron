@@ -50,8 +50,7 @@ from vultron.core.behaviors.helpers.emit import _EmitSingleActivityBase
 from vultron.core.behaviors.received_request import ReceivedRequestInputMixin
 from vultron.core.models.activity_ids import derived_activity_id
 from vultron.errors import (
-    INTERNAL_FAULTS,
-    VultronError,
+    VultronRefusalError,
     VultronValidationError,
     VultronWiringError,
 )
@@ -138,8 +137,8 @@ class EmitAnnounceAdmittedActNode(
         """Send one ``Announce`` to each recipient, in one act.
 
         Every ``Announce`` is built before any is queued, so a build the
-        factory refuses queues none of them (FAILURE); a fault of our own
-        raises (BTND-09-004).  A recipient named twice is told once.
+        factory refuses queues none of them (FAILURE); any other error
+        leaves the tree (BTND-09-004).  A recipient named twice is told once.
         """
         if (f := self._require_datalayer_and_actor()) is not None:
             return f
@@ -158,9 +157,9 @@ class EmitAnnounceAdmittedActNode(
                         " no recipient"
                     )
                 built = [self._announce_to(act_id, r) for r in recipients]
-            except INTERNAL_FAULTS:
-                raise  # our own fault, never a refusal (BTND-09-004)
-            except VultronError as e:
+            except (VultronRefusalError, *self._EXPECTED_BUILD_ERRORS) as e:
+                # Nothing was queued; any other error leaves the tree
+                # (BTND-09-004).
                 failure = e
             else:
                 for activity_id, blob in built:

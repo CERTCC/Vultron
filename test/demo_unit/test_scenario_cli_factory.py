@@ -244,7 +244,7 @@ def test_scenario_subcommands_are_exactly_the_registered_set() -> None:
 
     unregistered = sorted(exposed - registered)
     unexposed = sorted(registered - exposed)
-    assert not unregistered and not unexposed, (
+    failure = (
         "vultron/demo/cli/'s scenario sub-commands disagree with the "
         "registry:\n"
         f"  exposed but not registered: {unregistered}\n"
@@ -254,6 +254,8 @@ def test_scenario_subcommands_are_exactly_the_registered_set() -> None:
         "genuinely non-scenario command was added, list it in "
         "_NON_SCENARIO_COMMANDS."
     )
+    assert not unregistered, failure
+    assert not unexposed, failure
 
 
 def test_registry_is_the_only_source_of_scenario_subcommands() -> None:
@@ -428,10 +430,12 @@ def test_scenario_declares_cli_help(spec: ScenarioSpec) -> None:
     """
     module = importlib.import_module(spec.module_name)
     help_text = getattr(module, "CLI_HELP", None)
-    assert isinstance(help_text, str) and help_text.strip(), (
+    failure = (
         f"{spec.module_name} defines no usable CLI_HELP; the generated "
         f"'{spec.name}' sub-command would have no --help body."
     )
+    assert isinstance(help_text, str), failure
+    assert help_text.strip(), failure
     assert cli.main.commands[spec.name].help == help_text
 
 

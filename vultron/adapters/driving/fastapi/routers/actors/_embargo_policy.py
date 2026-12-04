@@ -36,7 +36,6 @@ The routes are included by :mod:`._routes` *ahead of* its ``GET
 
 import logging
 from datetime import datetime, timedelta
-from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, ConfigDict, field_validator
@@ -65,7 +64,7 @@ logger = logging.getLogger("uvicorn.error")
 router = APIRouter()
 
 
-def _duration(value: Any) -> timedelta | None:
+def _duration(value: object) -> timedelta | None:
     """Parse an ISO 8601 duration for a request field, refusing calendar units.
 
     ``parse_duration`` raises ``TypeError`` for a value that is neither a
@@ -102,7 +101,7 @@ class EmbargoPolicyPublishRequest(BaseModel):
         mode="before",
     )
     @classmethod
-    def _parse_iso8601_duration(cls, value: Any) -> timedelta | None:
+    def _parse_iso8601_duration(cls, value: object) -> timedelta | None:
         return _duration(value)
 
 
@@ -233,7 +232,7 @@ def _publish_on_a_current_read(
 )
 def get_embargo_policy(
     actor_id: str, datalayer: DataLayer = Depends(get_actor_dl)
-):
+) -> AS2JSONResponse:
     """Return the hosted actor's profile ``embargo_policy`` (EP-02-001/002)."""
     actor = _resolve_actor_or_404(actor_id, datalayer)
     policy = actor.embargo_policy
@@ -264,7 +263,7 @@ def put_embargo_policy(
     body: EmbargoPolicyPublishRequest,
     datalayer: DataLayer = Depends(get_actor_dl),
     clock: ClockPort = Depends(get_act_clock),
-):
+) -> AS2JSONResponse:
     """Publish *body* as the hosted actor's ``EmbargoPolicy`` (EP-01-004).
 
     The handler resolves the actor (404 when this node does not host it) and

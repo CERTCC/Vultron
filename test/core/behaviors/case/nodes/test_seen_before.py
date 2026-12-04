@@ -29,7 +29,8 @@ A nested received tree has no door or intake of its own, and runs on its
 enclosing tree's (the close-case tree's inner tree, CM-23-002).
 """
 
-from typing import cast
+from collections.abc import Callable
+from typing import Any, cast
 
 import py_trees
 import pytest
@@ -44,6 +45,7 @@ from test.support.received import (
     named_case,
     with_evidence,
 )
+from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.core.behaviors.case.nodes.addressee import (
     ENCLOSING_TREE_ADDRESSEE_CHECK,
 )
@@ -133,12 +135,18 @@ def _tree(ran: _Ran) -> py_trees.behaviour.Behaviour:
     )
 
 
-def _record(dl) -> ReceivedActivityRecord | None:
+def _event_activity() -> VultronActivity:
+    activity = _event().activity
+    assert activity is not None
+    return activity
+
+
+def _record(dl: SqliteDataLayer) -> ReceivedActivityRecord | None:
     record = dl.read(ReceivedActivityRecord.build_id(ACTIVITY_ID))
     return record if isinstance(record, ReceivedActivityRecord) else None
 
 
-def _stub(dl) -> None:
+def _stub(dl: SqliteDataLayer) -> None:
     event = _event()
     write_receipt_stub(
         cast(CasePersistence, dl),
@@ -150,11 +158,11 @@ def _stub(dl) -> None:
     )
 
 
-def _archive(dl) -> None:
-    archive_received(dl, _event().activity)
+def _archive(dl: SqliteDataLayer) -> None:
+    archive_received(dl, _event_activity())
 
 
-def _waiting(dl) -> None:
+def _waiting(dl: SqliteDataLayer) -> None:
     event = _event()
     assert event.received_evidence is not None
     hold_for_replay(
@@ -173,8 +181,8 @@ def scenario() -> BTTestScenario:
 @pytest.mark.spec("CLP-10-018")
 @pytest.mark.spec("CLP-10-077")
 def test_a_resend_of_a_refused_message_is_refused_with_the_stubs_reason(
-    scenario,
-):
+    scenario: BTTestScenario,
+) -> None:
     """Refused again, for the first reason, and nothing runs (ADR-0154)."""
     _stub(scenario.dl)
     before = _record(scenario.dl)
@@ -202,8 +210,8 @@ def test_a_resend_of_a_refused_message_is_refused_with_the_stubs_reason(
     ids=["applied", "waiting"],
 )
 def test_a_resend_of_an_applied_or_waiting_message_is_skipped(
-    scenario, seed, seen
-):
+    scenario: BTTestScenario, seed: Callable[..., Any], seen: SeenBefore
+) -> None:
     """``SKIPPED``, with nothing re-run and the record left as it was."""
     seed(scenario.dl)
     before = _record(scenario.dl)
@@ -227,7 +235,9 @@ def test_a_resend_of_an_applied_or_waiting_message_is_skipped(
 
 
 @pytest.mark.spec("CLP-10-074")
-def test_a_message_left_in_holding_with_no_verdict_runs_again(scenario):
+def test_a_message_left_in_holding_with_no_verdict_runs_again(
+    scenario: BTTestScenario,
+) -> None:
     """A run that raised left the record ``HELD``; the resend re-runs it.
 
     Runs are serialized per actor, so the only ``HELD`` record owing nothing
@@ -235,7 +245,7 @@ def test_a_message_left_in_holding_with_no_verdict_runs_again(scenario):
     moves it to ``HANDLED``, which is how the stages after it read the run
     as a re-run (SYNC-18-009, SYNC-21-018, CLP-10-044).
     """
-    intake_received(scenario.dl, _event().activity)
+    intake_received(scenario.dl, _event_activity())
     ran = _Ran()
     tree = _tree(ran)
 
@@ -244,27 +254,33 @@ def test_a_message_left_in_holding_with_no_verdict_runs_again(scenario):
     assert result.status == Status.SUCCESS
     assert ran.ticks == 1
     record = _record(scenario.dl)
-    assert record is not None and record.stage is ReceivedStage.HANDLED
+    assert record is not None
+    assert record.stage is ReceivedStage.HANDLED
     assert began_in_an_earlier_run(
         scenario.dl, record.activity_id, intake_ran=True
     )
 
 
 @pytest.mark.spec("CLP-10-074")
-def test_a_second_rerun_keeps_the_record_handled(scenario):
+def test_a_second_rerun_keeps_the_record_handled(
+    scenario: BTTestScenario,
+) -> None:
     """A re-run that also ended with no verdict leaves ``HANDLED`` for the next."""
-    intake_received(scenario.dl, _event().activity)
+    intake_received(scenario.dl, _event_activity())
     scenario.run(_tree(_Ran()), activity=_event())
 
     result = scenario.run(_tree(_Ran()), activity=_event())
 
     assert result.status == Status.SUCCESS
     record = _record(scenario.dl)
-    assert record is not None and record.stage is ReceivedStage.HANDLED
+    assert record is not None
+    assert record.stage is ReceivedStage.HANDLED
 
 
 @pytest.mark.spec("CLP-10-017")
-def test_a_delivery_never_seen_runs_and_is_recorded(scenario):
+def test_a_delivery_never_seen_runs_and_is_recorded(
+    scenario: BTTestScenario,
+) -> None:
     ran = _Ran()
     tree = _tree(ran)
 
@@ -285,8 +301,8 @@ def test_a_delivery_never_seen_runs_and_is_recorded(scenario):
 @pytest.mark.spec("CLP-10-010")
 @pytest.mark.spec("CM-23-002")
 def test_a_nested_received_tree_runs_past_its_enclosing_trees_record(
-    scenario,
-):
+    scenario: BTTestScenario,
+) -> None:
     """A nested tree runs on its enclosing tree's door and intake.
 
     The shape of the close-case tree, whose inner ``CloseCaseReceive`` tree
@@ -318,14 +334,17 @@ def test_a_nested_received_tree_runs_past_its_enclosing_trees_record(
     ]
     assert [d.status for d in doors] == [Status.SUCCESS]
     record = _record(scenario.dl)
-    assert record is not None and record.stage is ReceivedStage.HELD
+    assert record is not None
+    assert record.stage is ReceivedStage.HELD
 
 
 @pytest.mark.spec("CLP-10-010")
 @pytest.mark.parametrize(
     "missing", ["addressee_exemption", "post_close_exemption"]
 )
-def test_a_nested_tree_without_its_door_exemptions_is_refused(missing):
+def test_a_nested_tree_without_its_door_exemptions_is_refused(
+    missing: str,
+) -> None:
     """A nested tree runs after the enclosing intake, so its own post-close
     stage would read a first run as a re-run (ADR-0154)."""
     exemptions = {
@@ -370,7 +389,9 @@ def test_the_door_fails_closed_with_no_datalayer() -> None:
 
 
 @pytest.mark.spec("ARCH-15-001")
-def test_the_door_fails_closed_without_a_received_event(scenario) -> None:
+def test_the_door_fails_closed_without_a_received_event(
+    scenario: BTTestScenario,
+) -> None:
     """A bare value on the blackboard is no received event to look up."""
     door = ActivityNotSeenBeforeNode(label="SampleBT")
 

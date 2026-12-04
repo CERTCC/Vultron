@@ -62,7 +62,9 @@ _SUBJECTS = EmbargoInviteSubjects(
 )
 
 
-def _diverted(failed: type[py_trees.behaviour.Behaviour] | None):
+def _diverted(
+    failed: type[py_trees.behaviour.Behaviour] | None,
+) -> ReceivedOutcome:
     """A run the P/X/A Invite refusal diverted.
 
     *failed* names the answer's node that failed, so the answer stopped
@@ -113,7 +115,9 @@ def _diverted(failed: type[py_trees.behaviour.Behaviour] | None):
     [None, ReceiverIsInviteeNode],
     ids=["answered", "not-the-invitee"],
 )
-def test_the_stage_declares_the_refusal_answered_or_not(failed) -> None:
+def test_the_stage_declares_the_refusal_answered_or_not(
+    failed: type[ReceiverIsInviteeNode] | None,
+) -> None:
     outcome = _diverted(failed)
 
     assert pxa_refusal_reader(PXA_INVITE_REFUSAL, _WHERE)(outcome) is None

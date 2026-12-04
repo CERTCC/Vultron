@@ -42,7 +42,10 @@ from vultron.core.models.dimensions import RmDimension
 from vultron.core.models.events.report import CloseReportReceivedEvent
 from vultron.core.models.offer_record import VultronOfferRecord
 from vultron.core.models.participant_status import ParticipantStatus
-from vultron.core.models.use_case_result import HandlerDisposition
+from vultron.core.models.use_case_result import (
+    HandlerDisposition,
+    HandlerResult,
+)
 from vultron.core.states.rm import RM
 from vultron.core.use_cases.received.report import CloseReportReceivedUseCase
 from vultron.enums.roles import CVDRole
@@ -138,7 +141,7 @@ def _run(
     dl: SqliteDataLayer,
     sender: str,
     event: CloseReportReceivedEvent | None = None,
-):
+) -> HandlerResult:
     return run_in_act(
         CloseReportReceivedUseCase(
             dl=dl,

@@ -20,7 +20,8 @@ Pins the pre-flight guard (CLP-10-003):
 
 from __future__ import annotations
 
-from typing import cast
+from collections.abc import Callable
+from typing import Any, cast
 
 from test.support.act_runner import run_in_act
 from test.support.embargo_register import (
@@ -38,6 +39,7 @@ from vultron.adapters.driven.trigger_activity_adapter import (
 from vultron.adapters.driven.wire_render.as2 import As2WireRenderAdapter
 from vultron.core.models.actor import VultronService
 from vultron.core.models.case import VulnerabilityCase
+from vultron.core.models.embargo_event import EmbargoEvent
 from vultron.core.models.embargo_termination import EmbargoTermination
 from vultron.core.models.use_case_result import HandlerDisposition
 from vultron.core.use_cases.received.embargo import (
@@ -51,6 +53,7 @@ from vultron.wire.as2.factories import (
     em_propose_embargo_activity,
     terminate_embargo_activity,
 )
+from vultron.wire.as2.vocab.base.objects.activities.transitive import as_Accept
 from vultron.wire.as2.vocab.objects.case_participant import as_CaseParticipant
 from vultron.wire.as2.vocab.objects.embargo_event import as_EmbargoEvent
 from vultron.wire.as2.vocab.objects.vulnerability_case import (
@@ -146,14 +149,18 @@ class TestInviteToEmbargoRoutingGuard:
     CASE_ACTOR_ID = f"{CASE_ID}/actor"
     INVITEE_ID = "https://example.org/actors/invitee-em"
 
-    def _setup(self):
+    def _setup(
+        self,
+    ) -> tuple[
+        SqliteDataLayer, VultronService, VulnerabilityCase, EmbargoEvent
+    ]:
         return _make_embargo_case(
             self.CASE_ID, self.AUTHOR_ID, self.CASE_ACTOR_ID
         )
 
     def test_absent_stamp_uses_store_owner_invite_to_embargo(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """When receiving_actor_id is absent the store owner processes the invite.
 
         Absent-stamp path (CLP-10-005): resolve_receiving_actor_id falls back to
@@ -191,8 +198,8 @@ class TestInviteToEmbargoRoutingGuard:
         )
 
     def test_caseactor_commits_invite_to_embargo_ledger_entry(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """Guarded commit fires when receiving_actor_id == case_actor_id.
 
         Per CLP-09-001: the CaseActor MUST commit a canonical ledger entry.
@@ -229,8 +236,8 @@ class TestInviteToEmbargoRoutingGuard:
         )
 
     def test_non_caseactor_does_not_commit_invite_ledger_entry(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """Guarded commit does NOT fire when receiving_actor_id != case_actor_id.
 
         Per CLP-10-003: the invitee (non-CaseActor) must skip the commit.
@@ -300,7 +307,9 @@ class TestAcceptInviteToEmbargoRoutingGuard:
     CASE_ID = "https://example.org/cases/c-accept-em"
     CASE_ACTOR_ID = f"{CASE_ID}/actor"
 
-    def _setup(self):
+    def _setup(
+        self,
+    ) -> tuple[SqliteDataLayer, VultronService, VulnerabilityCase, as_Accept]:
         dl, case_actor, case, embargo = _make_embargo_case(
             self.CASE_ID, self.COORD_ID, self.CASE_ACTOR_ID
         )
@@ -335,7 +344,9 @@ class TestAcceptInviteToEmbargoRoutingGuard:
 
         return dl, case_actor, case, accept
 
-    def test_caseactor_commits_accept_invite_ledger_entry(self, make_payload):
+    def test_caseactor_commits_accept_invite_ledger_entry(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """Guarded commit fires when receiving_actor_id == case_actor_id.
 
         Per CLP-09-001: the CaseActor MUST commit a canonical ledger entry.
@@ -363,8 +374,8 @@ class TestAcceptInviteToEmbargoRoutingGuard:
         )
 
     def test_non_caseactor_does_not_commit_accept_invite_ledger_entry(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """Guarded commit does NOT fire when receiving_actor_id != case_actor_id.
 
         Per CLP-10-003: non-CaseActor receiving actors must skip the commit.
@@ -392,8 +403,8 @@ class TestAcceptInviteToEmbargoRoutingGuard:
         )
 
     def test_absent_stamp_uses_store_owner_accept_invite_to_embargo(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """When receiving_actor_id is absent the store owner processes the accept.
 
         Absent-stamp path (CLP-10-005): resolve_receiving_actor_id falls back to
@@ -464,8 +475,8 @@ class TestTerminateEmbargoRoutingGuard:
         return dl, case_actor, case, embargo
 
     def test_caseactor_commits_embargo_termination_ledger_entry(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """Guarded commit fires when receiving_actor_id == case_actor_id.
 
         Per CLP-09-001: the CaseActor MUST commit a canonical ledger entry.
@@ -504,8 +515,8 @@ class TestTerminateEmbargoRoutingGuard:
         )
 
     def test_non_caseactor_does_not_commit_embargo_termination_ledger_entry(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """Guarded commit does NOT fire when receiving_actor_id != case_actor_id.
 
         Per CLP-10-003: non-CaseActor receiving actors must skip the commit.
@@ -543,8 +554,8 @@ class TestTerminateEmbargoRoutingGuard:
         )
 
     def test_absent_stamp_uses_store_owner_embargo_termination(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """When receiving_actor_id is absent the store owner processes the remove.
 
         Absent-stamp path (CLP-10-005): resolve_receiving_actor_id falls back to

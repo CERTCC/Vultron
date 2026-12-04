@@ -151,7 +151,7 @@ def _import_graph() -> dict[str, list[str]]:
     return graph
 
 
-def test_import_graph_finds_a_known_cycle():
+def test_import_graph_finds_a_known_cycle() -> None:
     """The graph carries real edges, so the driver has cycles to enter.
 
     With no edges every module would be a component of one, no child would
@@ -164,7 +164,7 @@ def test_import_graph_finds_a_known_cycle():
     assert f"{package}._process_payload" in cycle
 
 
-def test_import_graph_sees_a_package_that_discovers_its_submodules():
+def test_import_graph_sees_a_package_that_discovers_its_submodules() -> None:
     """A package that imports its submodules at runtime shares their cycle.
 
     ``vultron.wire.as2.vocab.activities`` imports every submodule through
@@ -223,7 +223,9 @@ def _write_cycle_package(root: Path, extra: dict[str, str]) -> None:
         (package / name).write_text(text)
 
 
-def test_driver_reports_a_cycle_that_fails_only_from_one_entry(tmp_path):
+def test_driver_reports_a_cycle_that_fails_only_from_one_entry(
+    tmp_path: Path,
+) -> None:
     """The driver enters a cycle at each member, not once in walk order."""
     _write_cycle_package(tmp_path, {})
     graph = {"cyc": [], "cyc.a": ["cyc", "cyc.b"], "cyc.b": ["cyc", "cyc.a"]}
@@ -242,7 +244,9 @@ _FRESH_FRAME = 'File "<string>"'
 _LOADER = "import importlib\n\nimportlib.import_module('cyc.a')\n"
 
 
-def test_driver_still_checks_a_cycle_an_unseen_edge_preloaded(tmp_path):
+def test_driver_still_checks_a_cycle_an_unseen_edge_preloaded(
+    tmp_path: Path,
+) -> None:
     """A runtime import the graph misses costs time, never coverage.
 
     ``cyc.c`` loads the cycle through ``importlib``.  The graph says ``cyc.a``
@@ -265,8 +269,8 @@ def test_driver_still_checks_a_cycle_an_unseen_edge_preloaded(tmp_path):
 
 
 def test_a_module_no_cycle_imports_waits_until_the_cycles_are_checked(
-    tmp_path,
-):
+    tmp_path: Path,
+) -> None:
     """A module that loads a cycle at runtime cannot preload it (#5932).
 
     ``cyc._loader`` sorts before the cycle and no cycle member imports it, so
@@ -304,8 +308,8 @@ def test_a_module_no_cycle_imports_waits_until_the_cycles_are_checked(
 
 
 def test_a_cycle_another_cycles_dependency_loaded_is_forked_on_recheck(
-    tmp_path,
-):
+    tmp_path: Path,
+) -> None:
     """The recheck pass forks a cycle the walk found loaded (#5932).
 
     The ``_p``/``_q`` cycle sorts first and imports ``cyc.loader``, which
@@ -332,7 +336,7 @@ def test_a_cycle_another_cycles_dependency_loaded_is_forked_on_recheck(
     assert _FRESH_FRAME not in failures["cyc.b"]
 
 
-def test_a_recheck_pass_that_crashes_fails_each_cycle_it_held():
+def test_a_recheck_pass_that_crashes_fails_each_cycle_it_held() -> None:
     """A crashed recheck pass fails its cycles; it never passes them unchecked.
 
     The graph names a module it has no entry for, so the recheck pass dies
@@ -346,8 +350,8 @@ def test_a_recheck_pass_that_crashes_fails_each_cycle_it_held():
 
 
 def test_driver_imports_this_checkouts_vultron_whatever_pythonpath_names(
-    tmp_path, monkeypatch
-):
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """An inherited ``PYTHONPATH`` naming another checkout never wins (#5456).
 
     The driver runs as a script, so its first ``sys.path`` entry is its own
@@ -364,13 +368,13 @@ def test_driver_imports_this_checkouts_vultron_whatever_pythonpath_names(
     assert _run_driver({"vultron": []}) == {}
 
 
-def test_max_children_takes_the_bound_the_caller_states():
+def test_max_children_takes_the_bound_the_caller_states() -> None:
     """The caller's bound wins, and a bound below one is still one child."""
     assert _fresh_import_driver.max_children(["driver", "3"]) == 3
     assert _fresh_import_driver.max_children(["driver", "0"]) == 1
 
 
-def test_max_children_falls_back_to_one_per_cpu_for_a_hand_run():
+def test_max_children_falls_back_to_one_per_cpu_for_a_hand_run() -> None:
     """Run by hand with no bound, the driver sizes itself from the CPUs."""
     assert _fresh_import_driver.max_children(["driver"]) == (
         os.cpu_count() or 1
@@ -468,8 +472,8 @@ def _overlapping(log: Path, module: str) -> set[str]:
 
 @pytest.mark.parametrize("at_once", [1, 2])
 def test_the_driver_forks_no_more_children_than_the_bound(
-    tmp_path, monkeypatch, at_once
-):
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, at_once: int
+) -> None:
     """The bound holds, and it is reached (#5184).
 
     Before the fix the fan-out was ``os.cpu_count()``, so a sixteen-core host
@@ -488,8 +492,8 @@ def test_the_driver_forks_no_more_children_than_the_bound(
 
 
 def test_a_slow_child_does_not_hold_the_other_slots_idle(
-    tmp_path, monkeypatch
-):
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """A slot that frees starts the next member at once (#5932).
 
     Run in batches, the slow first member shared its time with one batch-mate
@@ -518,7 +522,7 @@ def test_a_slow_child_does_not_hold_the_other_slots_idle(
 # `child_process_budget` (#5184).
 @pytest.mark.integration
 @pytest.mark.timeout(240)
-def test_every_vultron_module_imports_in_a_fresh_interpreter():
+def test_every_vultron_module_imports_in_a_fresh_interpreter() -> None:
     """No module raises when it is the first of its import cycle to load."""
     failures = _run_driver(_import_graph())
     assert not failures, "\n\n".join(

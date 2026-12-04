@@ -41,7 +41,7 @@ def _case_roles_mutations() -> list[str]:
 
 
 @pytest.mark.spec("PRM-05-004")
-def test_no_direct_case_roles_mutation_in_core():
+def test_no_direct_case_roles_mutation_in_core() -> None:
     """No core file outside case_participant/participant.py mutates case_roles.
 
     Direct mutation is reserved for the participant mutators (PRM-05-004).
@@ -57,7 +57,7 @@ def test_no_direct_case_roles_mutation_in_core():
 
 
 @pytest.mark.spec("PRM-05-005")
-def test_case_roles_mutation_scan_completes_within_one_second():
+def test_case_roles_mutation_scan_completes_within_one_second() -> None:
     """The PRM-05-004 scan finishes within its one-second budget (PRM-05-005).
 
     The scan runs in about 0.01 s, so the budget leaves a wide margin for a
@@ -69,7 +69,7 @@ def test_case_roles_mutation_scan_completes_within_one_second():
     assert elapsed < 1.0, f"case_roles mutation scan took {elapsed:.3f} s"
 
 
-def test_no_getattr_case_roles_read_in_core():
+def test_no_getattr_case_roles_read_in_core() -> None:
     """No core file outside case_participant/participant.py reads case_roles.
 
     A ``getattr()`` read is reserved for the participant module (PRM-01-003).

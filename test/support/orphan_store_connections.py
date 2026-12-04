@@ -80,7 +80,7 @@ def _is_cached(pool: Pool) -> bool:
     )
 
 
-def _record_orphan(dbapi_connection: Any, record: Any) -> None:
+def _record_orphan(dbapi_connection: object, record: object) -> None:
     # The record keeps its pool name-mangled: _ConnectionRecord.__pool.
     pool = getattr(record, "_ConnectionRecord__pool", None)
     if not isinstance(pool, StaticPool) or _is_cached(pool):

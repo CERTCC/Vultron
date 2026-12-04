@@ -17,7 +17,7 @@
 
 import json
 import logging
-from typing import Any, cast
+from typing import TYPE_CHECKING, Any, cast
 
 from sqlalchemy import String, type_coerce, update as sa_update
 from sqlalchemy.engine import Connection
@@ -40,6 +40,9 @@ from .schema import (
 )
 from .transaction import forget_rows, open_transaction
 
+if TYPE_CHECKING:
+    from .datalayer import SqliteDataLayer
+
 logger = logging.getLogger(__name__)
 
 
@@ -59,7 +62,7 @@ def _storable_to_record(record: StorableRecord) -> Record:
 
 
 def create(
-    dl: Any,  # SqliteDataLayer
+    dl: SqliteDataLayer,
     record: StorableRecord | PersistableModel,
 ) -> None:
     """Insert a new record; raises ``VultronAlreadyExistsError`` if it exists.
@@ -103,7 +106,7 @@ def create(
 
 
 def read(
-    dl: Any,  # SqliteDataLayer
+    dl: SqliteDataLayer,
     object_id: str,
     raise_on_missing: bool = False,
 ) -> PersistableModel | None:
@@ -151,7 +154,7 @@ def read(
 
 
 def _stored_row(
-    dl: Any,  # SqliteDataLayer
+    dl: SqliteDataLayer,
     connection: Connection,
     object_id: str,
 ) -> StoredRowValues | None:
@@ -191,7 +194,7 @@ def _select_row(
 
 
 def save(
-    dl: Any,  # SqliteDataLayer
+    dl: SqliteDataLayer,
     obj: PersistableModel,
 ) -> None:
     """Persist a domain object, overwriting any existing record.
@@ -229,7 +232,7 @@ def save(
 
 
 def save_if_unchanged(
-    dl: Any,  # SqliteDataLayer
+    dl: SqliteDataLayer,
     obj: PersistableModel,
     expected: PersistableModel,
 ) -> bool:
@@ -316,7 +319,7 @@ def save_if_unchanged(
 
 
 def save_many(
-    dl: Any,  # SqliteDataLayer
+    dl: SqliteDataLayer,
     objs: list[PersistableModel],
 ) -> None:
     """Persist multiple domain objects in a single atomic transaction.
@@ -352,7 +355,7 @@ def save_many(
 
 
 def delete(
-    dl: Any,  # SqliteDataLayer
+    dl: SqliteDataLayer,
     table: str,
     id_: str,
 ) -> bool:
@@ -381,7 +384,7 @@ def delete(
 
 
 def clear_table(
-    dl: Any,  # SqliteDataLayer
+    dl: SqliteDataLayer,
     table: str,
 ) -> None:
     """Remove all records of a given object type.
@@ -402,7 +405,7 @@ def clear_table(
 
 
 def clear_all(
-    dl: Any,  # SqliteDataLayer
+    dl: SqliteDataLayer,
 ) -> None:
     """Remove every object record and queue entry in this actor's store.
 
@@ -422,7 +425,7 @@ def clear_all(
 
 
 def update(
-    dl: Any,  # SqliteDataLayer
+    dl: SqliteDataLayer,
     id_: str,
     record: StorableRecord,
 ) -> bool:
@@ -451,7 +454,7 @@ def update(
 
 
 def get(
-    dl: Any,  # SqliteDataLayer
+    dl: SqliteDataLayer,
     table: str | None = None,
     id_: str | None = None,
 ) -> PersistableModel | dict[str, Any] | None:
@@ -499,7 +502,7 @@ def get(
 
 
 def get_all(
-    dl: Any,  # SqliteDataLayer
+    dl: SqliteDataLayer,
     table: str,
 ) -> list[dict[str, Any]]:
     """Return all raw data dicts for a given object type.

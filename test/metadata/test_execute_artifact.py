@@ -43,6 +43,7 @@ import re
 import types
 import typing
 from pathlib import Path
+from subprocess import CompletedProcess
 
 import pytest
 from pydantic import BaseModel, ValidationError
@@ -86,7 +87,7 @@ def _documented_example() -> dict:
     return example
 
 
-@pytest.fixture()
+@pytest.fixture
 def example() -> dict:
     return _documented_example()
 
@@ -214,7 +215,8 @@ def test_pr_execute_checks_the_artifact_before_it_posts() -> None:
         i for i, line in enumerate(lines) if "execute-artifact check" in line
     ]
     post = [i for i, line in enumerate(lines) if "post-pr-comment.sh" in line]
-    assert check and post, "pr-execute must run the check and the post script"
+    assert check, "pr-execute must run the check and the post script"
+    assert post, "pr-execute must run the check and the post script"
     assert min(check) < min(post), "the artifact is checked after it is posted"
 
 
@@ -531,7 +533,7 @@ _POST = "post-pr-comment.sh"
 _URL = "https://github.com/CERTCC/Vultron/pull/7#issuecomment-4242"
 
 
-def _post(tmp_path: Path, rule: dict):
+def _post(tmp_path: Path, rule: dict) -> CompletedProcess[str]:
     body = tmp_path / "body.md"
     body.write_text("## PR Execute: #7\n")
     return run_script(
@@ -549,7 +551,8 @@ def test_the_post_prints_the_url_gh_returned_for_it(tmp_path: Path) -> None:
         json.loads(line)
         for line in (tmp_path / "gh-log.jsonl").read_text().splitlines()
     ]
-    assert call[:3] == ["pr", "comment", "7"] and "--body-file" in call
+    assert call[:3] == ["pr", "comment", "7"]
+    assert "--body-file" in call
 
 
 @pytest.mark.parametrize(

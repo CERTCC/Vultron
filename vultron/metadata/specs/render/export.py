@@ -46,9 +46,9 @@ def _add_behavioral_spec_fields(d: dict, spec: BehavioralSpec) -> None:
             for item in spec.postconditions or []
         ],
     }
-    for field, value in authored_sequences.items():
-        if value:
-            d[field] = value
+    d.update(
+        {field: value for field, value in authored_sequences.items() if value}
+    )
 
 
 def _spec_to_dict(spec: Spec, group: SpecGroup, file: SpecFile) -> dict:
@@ -84,9 +84,13 @@ def _spec_to_dict(spec: Spec, group: SpecGroup, file: SpecFile) -> dict:
             else None
         ),
     }
-    for field, value in authored_optional_fields.items():
-        if value is not None:
-            d[field] = value
+    d.update(
+        {
+            field: value
+            for field, value in authored_optional_fields.items()
+            if value is not None
+        }
+    )
     if not spec.testable:
         d["testable"] = False
     if isinstance(spec, BehavioralSpec):

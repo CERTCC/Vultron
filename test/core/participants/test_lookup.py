@@ -32,7 +32,7 @@ _P_A = f"{_CASE_ID}/participants/actor-a"
 _P_B = f"{_CASE_ID}/participants/actor-b"
 
 
-@pytest.fixture()
+@pytest.fixture
 def dl() -> SqliteDataLayer:
     return SqliteDataLayer(
         "sqlite:///:memory:",
@@ -40,7 +40,7 @@ def dl() -> SqliteDataLayer:
     )
 
 
-@pytest.fixture()
+@pytest.fixture
 def participant_a() -> CaseParticipant:
     return make(
         CaseParticipant,
@@ -51,7 +51,7 @@ def participant_a() -> CaseParticipant:
     )
 
 
-@pytest.fixture()
+@pytest.fixture
 def participant_b() -> CaseParticipant:
     return make(
         CaseParticipant,
@@ -106,7 +106,7 @@ class TestIterCaseParticipants:
         case = make(
             VulnerabilityCase, attributed_to=CASE_OWNER_ID, id_=_CASE_ID
         )
-        case.case_participants.append(participant_a)  # type: ignore[arg-type]
+        case.case_participants.append(participant_a)
 
         result = list(iter_case_participants(case, dl))
         assert len(result) == 1
@@ -124,7 +124,7 @@ class TestIterCaseParticipants:
         )
         case.actor_participant_index[_ACTOR_A] = _P_A
         # Also in case_participants as an inline object
-        case.case_participants.append(participant_a)  # type: ignore[arg-type]
+        case.case_participants.append(participant_a)
 
         result = list(iter_case_participants(case, dl))
         ids = [p.id_ for p in result]
@@ -169,7 +169,7 @@ class TestIterCaseParticipants:
         )
         case.actor_participant_index[_ACTOR_A] = _P_A
         # Inline object in case_participants (as received from Announce wire)
-        case.case_participants.append(participant_a)  # type: ignore[arg-type]
+        case.case_participants.append(participant_a)
 
         result = list(iter_case_participants(case, dl))
         assert len(result) == 1

@@ -30,9 +30,11 @@ through CM-31-013 once.  These cover the edges around them (ADR-0116, #4081,
 """
 
 import logging
+from collections.abc import Callable
 from itertools import pairwise
-from typing import Any
+from typing import Any, Never
 
+import py_trees
 import pytest
 from py_trees.common import Status
 
@@ -73,6 +75,7 @@ from vultron.adapters.driven.sync_activity_adapter import SyncActivityAdapter
 from vultron.adapters.driven.trigger_activity_adapter import (
     TriggerActivityAdapter,
 )
+from vultron.core.behaviors.bridge import BTExecutionResult
 from vultron.core.behaviors.case.case_participant_received_tree import (
     create_add_case_participant_received_tree,
 )
@@ -140,6 +143,7 @@ from vultron.wire.as2.factories import (
     rm_accept_invite_to_case_activity,
     rm_invite_to_case_activity,
 )
+from vultron.wire.as2.vocab.base.objects.activities.transitive import as_Add
 from vultron.wire.as2.vocab.base.objects.actors import (
     as_Actor,
     as_Organization,
@@ -162,7 +166,7 @@ def case() -> _RemovalCase:
 
 def _owner_reinstates(
     case: _RemovalCase, actor_id: str = VENDOR, *, by: str = OWNER
-) -> Any:
+) -> as_Add:
     return reinstate_participant_activity(
         actor_id,
         CASE_ID,
@@ -418,7 +422,7 @@ def test_a_redelivered_reinstatement_changes_nothing(
 class _NoticeFailsAdapter(TriggerActivityAdapter):
     """A trigger-activity port whose announcement cannot be built."""
 
-    def announce_admitted_act(self, *args: Any, **kwargs: Any) -> Any:
+    def announce_admitted_act(self, *args: object, **kwargs: object) -> Never:
         raise RuntimeError("outbox unavailable")
 
 
@@ -939,7 +943,9 @@ def _embargo_invites_to(case: _RemovalCase, actor_id: str) -> list[Any]:
     ]
 
 
-def _run_as_manager(case: _RemovalCase, node: Any) -> Any:
+def _run_as_manager(
+    case: _RemovalCase, node: py_trees.behaviour.Behaviour
+) -> BTExecutionResult:
     return BTTestScenario(actor_id=MANAGER, dl=case.dl).run(
         node, actor_id=MANAGER, case_id=CASE_ID
     )
@@ -1125,7 +1131,7 @@ def test_suggested_actor_guard_admits_an_actor_the_case_does_not_list(
     ],
 )
 def test_suggest_actor_trees_guard_a_removed_actor_before_the_commit(
-    factory: Any,
+    factory: Callable[..., py_trees.behaviour.Behaviour],
 ) -> None:
     """Both stub-Invite trees refuse a removed actor ahead of any commit."""
     kwargs: dict[str, Any] = {"case_id": CASE_ID}

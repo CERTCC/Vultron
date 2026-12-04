@@ -13,7 +13,10 @@
 """Tests for AnnounceEmbargoEvent (no-op) and embargo consent reset (#609 regression)."""
 
 import logging
-from typing import cast
+from collections.abc import Callable
+from typing import Any, cast
+
+import pytest
 
 from test.core.use_cases.received.conftest import (
     seed_case_manager_participant,
@@ -44,7 +47,9 @@ from vultron.wire.as2.factories import (
 class TestAnnounceEmbargoActivationReceivedUseCase:
     """Tests for AnnounceEmbargoActivationReceivedUseCase (no-op receiver)."""
 
-    def test_announce_embargo_is_noop(self, make_payload):
+    def test_announce_embargo_is_noop(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """execute() is a no-op: EM state and active_embargo are unchanged."""
         from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
         from vultron.wire.as2.vocab.objects.embargo_event import (
@@ -94,7 +99,11 @@ class TestAnnounceEmbargoActivationReceivedUseCase:
         assert updated.current_status.em.state == EM.ACTIVE
         assert updated.active_embargo is not None
 
-    def test_announce_embargo_logs_info(self, make_payload, caplog):
+    def test_announce_embargo_logs_info(
+        self,
+        make_payload: Callable[..., Any],
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
         """execute() logs receipt at INFO level and archives the Announce."""
         from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
         from vultron.core.models.received_activity_record import (
@@ -147,8 +156,8 @@ class TestAnnounceEmbargoActivationReceivedUseCase:
         )
 
     def test_announce_embargo_from_a_non_manager_is_refused(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """Only the CASE_MANAGER announces canonical embargo state."""
         from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
         from vultron.wire.as2.vocab.objects.embargo_event import (
@@ -201,8 +210,8 @@ class TestResetEmbargoConsentWithInlineParticipants:
     """
 
     def test_terminate_active_embargo_with_inline_participant_no_type_error(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """terminate_embargo_on_case must not raise TypeError when
         case.case_participants holds inline as_CaseParticipant objects
         (as stored on receiver side after fixes #572/#573).
@@ -270,7 +279,9 @@ class TestResetEmbargoConsentWithInlineParticipants:
             attributed_to=actor_id,
         )
         activate(case, embargo)
-        case.case_participants.append(participant)  # type: ignore[arg-type]  # inline wire object (regression test for #609)
+        case.case_participants.append(
+            participant
+        )  # inline wire object (regression test for #609)
         case.actor_participant_index[actor_id] = participant_id
         case_manager_id = "https://example.org/users/case-manager"
         seed_case_manager_participant(dl, case, case_manager_id)

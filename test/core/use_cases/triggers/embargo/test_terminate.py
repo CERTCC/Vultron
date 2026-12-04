@@ -41,6 +41,7 @@ from vultron.core.models.embargo_termination import (
     ThreatSignal,
     ThreatSignalCause,
 )
+from vultron.core.models.use_case_result import ActivityResult
 from vultron.core.states.em import EM
 from vultron.core.states.participant_embargo_consent import (
     EmbargoConsentState,
@@ -364,7 +365,9 @@ def _run_cascade_ask(
     )
 
 
-def _terminate(dl: SqliteDataLayer, actor_id: str, case_id: str):
+def _terminate(
+    dl: SqliteDataLayer, actor_id: str, case_id: str
+) -> ActivityResult:
     return run_in_act(
         SvcTerminateEmbargoUseCase(
             dl,
@@ -444,7 +447,7 @@ _VENDOR_ID = "https://example.org/actors/vendor-co"
 @pytest.mark.spec("EMB-14-001")
 @pytest.mark.spec("EMB-13-005")
 @pytest.mark.parametrize(
-    "cause,recorded",
+    ("cause", "recorded"),
     [
         (None, OtherCause()),
         (FixDeployedCause(), FixDeployedCause()),
@@ -519,7 +522,7 @@ def test_an_end_time_request_names_the_end_time_cause() -> None:
 @pytest.mark.spec("EMB-14-001")
 @pytest.mark.spec("EMB-13-005")
 @pytest.mark.parametrize(
-    "cause,carried",
+    ("cause", "carried"),
     [(None, OtherCause()), (FixDeployedCause(), FixDeployedCause())],
 )
 def test_a_participant_ask_carries_the_requested_cause_or_other(

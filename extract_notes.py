@@ -17,9 +17,10 @@ Extract notes from content
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 
 import os
+from typing import Any
 
 
-def extract_notes(content):
+def extract_notes(content: str) -> list[Any]:
     # A note block looks like this:
     # !!! note ""
     # <blank line>
@@ -52,7 +53,7 @@ def extract_notes(content):
     return notes
 
 
-def main():
+def main() -> None:
     docs_dir = "docs"
 
     notes = []

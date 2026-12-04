@@ -35,6 +35,7 @@ Issue: #2881 (consolidate outbound emit path).
 """
 
 import ast
+from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
@@ -55,7 +56,7 @@ def _is_outbox_append_call(node: ast.AST) -> bool:
     return func.attr == "outbox_append"
 
 
-def _walk_own_scope(node: ast.AST):
+def _walk_own_scope(node: ast.AST) -> Iterator[ast.AST]:
     """Yield descendants of *node* without crossing nested function scopes.
 
     Stops descending at ``FunctionDef``, ``AsyncFunctionDef``, or ``Lambda``
@@ -109,7 +110,7 @@ KNOWN_VIOLATIONS: frozenset[str] = frozenset()
 
 
 @pytest.mark.spec("BT-19-006")
-def test_no_direct_outbox_append_in_bt_node_update():
+def test_no_direct_outbox_append_in_bt_node_update() -> None:
     """BT node update() methods must not call outbox_append() directly.
 
     All outbound activity enqueuing must go through the shared emit seam

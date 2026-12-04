@@ -27,6 +27,7 @@ import vultron.demo.scenario.rcvcv_demo as demo
 from vultron.demo.cli import main as cli_main
 from vultron.demo.scenario.rcvcv_demo import cli as rcvcv_cli
 from vultron.demo.scenario.registry import registered_scenarios
+from vultron.demo.scenario.registry.spec import ScenarioSpec
 
 #: Clear the process-global failure accumulator around every test.
 pytestmark = pytest.mark.usefixtures("fresh_demo_failures")
@@ -65,11 +66,13 @@ class TestRcvcvCliCommand:
             "--v2-id",
         ],
     )
-    def test_the_option_is_offered(self, help_text: str, option: str):
+    def test_the_option_is_offered(self, help_text: str, option: str) -> None:
         """One URL and one id option per container, plus the health skip."""
         assert option in help_text
 
-    def test_main_builds_one_client_per_container_and_runs_the_story(self):
+    def test_main_builds_one_client_per_container_and_runs_the_story(
+        self,
+    ) -> None:
         """``main()`` names its containers and passes their clients on."""
         clients = {
             name: MagicMock(name=name, base_url=f"http://{name}:7999/api/v2")
@@ -120,7 +123,7 @@ class TestRcvcvCliCommand:
 
 
 @pytest.fixture
-def spec():
+def spec() -> ScenarioSpec:
     """The one registry entry named ``rcvcv``."""
     entries = [s for s in registered_scenarios() if s.name == "rcvcv"]
     assert len(entries) == 1, entries
@@ -131,15 +134,15 @@ class TestRcvcvRegistryEntry:
     """The registry is the sole declaration that ``rcvcv`` exists."""
 
     def test_the_entry_describes_the_five_party_suggestion_scenario(
-        self, spec
-    ):
+        self, spec: ScenarioSpec
+    ) -> None:
         """Every field is rendered into the generated scenario tables."""
         assert spec.label == "RCVCV"
         assert spec.participants == "Reporter + C1 + V1 + C2 + V2"
         assert spec.feature == "Actor-suggestion flow (ADR-0026)"
         assert spec.in_pr_set is True
 
-    def test_the_path_is_read_off_the_story(self, spec):
+    def test_the_path_is_read_off_the_story(self, spec: ScenarioSpec) -> None:
         """The registry holds the path this scenario's story chooses.
 
         Compared against the story object rather than against a literal, which
@@ -149,8 +152,8 @@ class TestRcvcvRegistryEntry:
         assert spec.path == demo.STORY.path
 
     def test_the_derived_paths_point_at_this_module_and_its_harness(
-        self, spec
-    ):
+        self, spec: ScenarioSpec
+    ) -> None:
         """Every artifact path derives from the name (DEMOCI-11-003)."""
         assert spec.demo_path == "vultron/demo/scenario/rcvcv_demo/"
         assert (

@@ -464,7 +464,7 @@ def _factory_names() -> set[str]:
     return names
 
 
-def test_every_factory_is_classified():
+def test_every_factory_is_classified() -> None:
     """Ratchet: a new factory must say whether it introduces an object."""
     tables = (INTRODUCES, BUILDS_WHAT_IT_INTRODUCES, INTRODUCES_NOTHING)
     classified = [name for table in tables for name in table]
@@ -476,7 +476,7 @@ def test_every_factory_is_classified():
 
 @pytest.mark.spec("AKM-02-004", "AKM-03-003")
 @pytest.mark.parametrize("factory", sorted(INTRODUCES))
-def test_an_introducing_factory_refuses_a_bare_id(factory):
+def test_an_introducing_factory_refuses_a_bare_id(factory: str) -> None:
     build, _ = INTRODUCES[factory]
     with pytest.raises(VultronActivityConstructionError):
         build(_BARE)
@@ -503,7 +503,9 @@ def _carried_inline(
 
 @pytest.mark.spec("AKM-02-004", "AKM-03-003")
 @pytest.mark.parametrize("factory", sorted(INTRODUCES))
-def test_an_introducing_factory_carries_the_object_inline(factory):
+def test_an_introducing_factory_carries_the_object_inline(
+    factory: str,
+) -> None:
     build, inline = INTRODUCES[factory]
     introduced = inline()
     obj = _carried_inline(wire_body(build(introduced)))
@@ -512,7 +514,9 @@ def test_an_introducing_factory_carries_the_object_inline(factory):
 
 @pytest.mark.spec("AKM-02-004", "AKM-03-003")
 @pytest.mark.parametrize("factory", sorted(BUILDS_WHAT_IT_INTRODUCES))
-def test_a_factory_that_builds_its_object_carries_it_inline(factory):
+def test_a_factory_that_builds_its_object_carries_it_inline(
+    factory: str,
+) -> None:
     build, slot = BUILDS_WHAT_IT_INTRODUCES[factory]
     _carried_inline(wire_body(build()), slot)
 
@@ -586,7 +590,9 @@ class _StrSubclass(str):
         (typing.Literal[1], False),
     ],
 )
-def test_the_bare_string_check_sees_through_a_hidden_str(annotation, admits):
+def test_the_bare_string_check_sees_through_a_hidden_str(
+    annotation: object, admits: bool
+) -> None:
     """The typed-object check below is only as good as this predicate."""
     assert _admits_a_bare_string(annotation) is admits
 
@@ -607,7 +613,9 @@ def _factory(name: str) -> Callable[..., Any]:
         if why.reason in (_ANSWERS, _HELD)
     ),
 )
-def test_an_answering_or_acting_factory_takes_its_object_typed(factory):
+def test_an_answering_or_acting_factory_takes_its_object_typed(
+    factory: str,
+) -> None:
     """What such a factory carries is typed, so it cannot start taking an id.
 
     The classification says why it introduces nothing; this keeps the reason
@@ -637,7 +645,7 @@ _CASE_NAMING_SLOTS: dict[str, tuple[str, ...]] = {
 }
 
 
-def test_every_case_naming_factory_has_a_slot():
+def test_every_case_naming_factory_has_a_slot() -> None:
     """The classification and the slot table name the same factories."""
     assert set(_CASE_NAMING_SLOTS) == {
         name for name, why in INTRODUCES_NOTHING.items() if why is _NAMES_CASE
@@ -647,7 +655,9 @@ def test_every_case_naming_factory_has_a_slot():
 @pytest.mark.spec("AKM-03-004")
 @pytest.mark.parametrize("held", [False, True], ids=["by-id", "held-case"])
 @pytest.mark.parametrize("factory", sorted(_CASE_NAMING_SLOTS))
-def test_a_case_naming_factory_carries_only_the_case_reference(factory, held):
+def test_a_case_naming_factory_carries_only_the_case_reference(
+    factory: str, held: bool
+) -> None:
     """The case travels as exactly its ``id`` and ``type``, never a copy.
 
     Given the case the sender holds or only its URI, the factory carries the
@@ -709,14 +719,14 @@ _INTRODUCING_EXAMPLES: dict[str, dict[str, Any]] = {
 }
 
 
-def test_the_example_corpus_has_introducing_activities():
+def test_the_example_corpus_has_introducing_activities() -> None:
     """Guard against a vacuous pass: a zero-item parametrization runs nothing."""
     assert _INTRODUCING_EXAMPLES
 
 
 @pytest.mark.spec("CBT-01-007", "AKM-02-004")
 @pytest.mark.parametrize("example", sorted(_INTRODUCING_EXAMPLES))
-def test_an_example_carries_what_it_introduces_inline(example):
+def test_an_example_carries_what_it_introduces_inline(example: str) -> None:
     body = _INTRODUCING_EXAMPLES[example]
     obj = _carried_inline(body)
     bare = _bare_ids_in_introduced_case(obj)

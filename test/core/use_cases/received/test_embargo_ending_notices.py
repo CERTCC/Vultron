@@ -108,6 +108,9 @@ from vultron.core.participants.recipients import (
     ledger_stream_paused,
 )
 from vultron.core.services.embargo_lifecycle import EmbargoLifecycle
+from vultron.core.services.embargo_lifecycle.results import (
+    EmbargoLifecycleResult,
+)
 from vultron.core.states.cs import CS_pxa
 from vultron.core.states.em import EM
 from vultron.core.states.embargo_register import EmbargoRegisterStatus
@@ -133,6 +136,11 @@ from vultron.wire.as2.factories import (
     reject_embargo_proposal_activity,
     remove_participant_activity,
     terminate_embargo_activity,
+)
+from vultron.wire.as2.vocab.base.objects.activities.base import as_Activity
+from vultron.wire.as2.vocab.base.objects.activities.transitive import (
+    as_Announce,
+    as_Update,
 )
 from vultron.wire.as2.vocab.base.objects.actors import (
     as_Organization,
@@ -229,7 +237,9 @@ def _seed(dl: SqliteDataLayer, *, end_in_days: int = 60) -> None:
     embargo_register.write_consent_rows(dl, case)
 
 
-def _embargo(dl: SqliteDataLayer, embargo_id: str = EMBARGO_ID) -> Any:
+def _embargo(
+    dl: SqliteDataLayer, embargo_id: str = EMBARGO_ID
+) -> as_EmbargoEvent:
     embargo = dl.read(embargo_id)
     assert isinstance(embargo, as_EmbargoEvent)
     return embargo
@@ -257,7 +267,7 @@ class _Manager:
         )
         assert removal.disposition is HandlerDisposition.APPLIED
 
-    def route(self, activity: Any) -> HandlerResult:
+    def route(self, activity: as_Activity) -> HandlerResult:
         # The request a delegated notice names in inReplyTo (CM-24-020).
         self.last_routed_id = activity.id_
         return route_received(
@@ -290,7 +300,7 @@ class _Manager:
             found.setdefault(cast(str, act_id), []).append(obj)
         return found
 
-    def announce_of(self, act_id: str) -> Any:
+    def announce_of(self, act_id: str) -> VultronActivity:
         """An ``Announce`` of *act_id*, after checking every one is a DM.
 
         Each recipient gets its own ``Announce``, addressed to it alone in
@@ -299,11 +309,13 @@ class _Manager:
         """
         sent = self.announces()[act_id]
         assert sent
-        recipients = []
+        recipients: list[str] = []
         for announce in sent:
             (to,) = announce.to
             recipient = cast(str, _as_id(to))
-            assert not (announce.cc or announce.bto or announce.bcc)
+            assert not announce.cc
+            assert not announce.bto
+            assert not announce.bcc
             assert announce.id_ == EmitAnnounceAdmittedActNode.announce_id(
                 act_id, recipient
             )
@@ -351,7 +363,7 @@ class _Manager:
         )
         assert result.disposition is HandlerDisposition.APPLIED
 
-    def stage_revision(self, *, end_in_days: int) -> Any:
+    def stage_revision(self, *, end_in_days: int) -> as_EmbargoEvent:
         revision = make(
             as_EmbargoEvent,
             id_=REVISION_ID,
@@ -437,7 +449,8 @@ def test_the_ending_notice_carries_the_cause_the_manager_records() -> None:
     recorded = cast(
         as_VulnerabilityCase, manager.dl.read(CASE_ID)
     ).embargo_termination
-    assert recorded is not None and recorded.cause == cause
+    assert recorded is not None
+    assert recorded.cause == cause
     announce = manager.announce_of(manager.last_routed_id)
     body = read_sealed_body_dict(manager.dl, announce.id_)
     assert body is not None
@@ -595,7 +608,8 @@ def test_case_manager_termination_announces_its_own_update(
     assert manager.announced_to(ended_by) == _TOLD_OF_THE_END
     sealed = read_sealed_body_dict(manager.dl, ended_by)
     body = read_sealed_body_dict(manager.dl, announce.id_)
-    assert sealed is not None and body is not None
+    assert sealed is not None
+    assert body is not None
     assert body["object"] == sealed
     assert announce.id_ not in manager.ledger_object_ids()
 
@@ -605,7 +619,9 @@ def test_case_manager_termination_announces_its_own_update(
 # ---------------------------------------------------------------------------
 
 
-def _activate_by_owner_decision(manager: _Manager, revision: Any) -> None:
+def _activate_by_owner_decision(
+    manager: _Manager, revision: as_EmbargoEvent
+) -> None:
     # The owner's Update(EmbargoEvent{status: ACTIVE}) is the one activation
     # path (ADR-0122); the revision must be an open proposal first.
     invite = em_propose_embargo_activity(
@@ -671,7 +687,9 @@ class _OwnActivation(py_trees.behaviour.Behaviour):
     commit node does; *commits* ``False`` reports nothing committed.
     """
 
-    def __init__(self, dl: SqliteDataLayer, revision: Any, *, commits: bool):
+    def __init__(
+        self, dl: SqliteDataLayer, revision: as_EmbargoEvent, *, commits: bool
+    ) -> None:
         super().__init__(name="OwnActivation")
         self._dl = dl
         self._revision = revision
@@ -784,7 +802,7 @@ _CASE_CONTENT_TYPES = frozenset(
 )
 
 
-def _typed_objects(value: Any) -> list[str]:
+def _typed_objects(value: object) -> list[str]:
     """Every ``type`` carried by an inline object anywhere in *value*.
 
     A type list counts as its own type, the first term (VM-03-005).
@@ -833,7 +851,8 @@ def test_an_ending_notice_carries_no_other_case_content(
     announce = manager.announce_of(manager.last_routed_id)
     body = read_sealed_body_dict(manager.dl, announce.id_)
     assert body is not None
-    assert not body.get("cc") and not body.get("bto")
+    assert not body.get("cc")
+    assert not body.get("bto")
     act = body["object"]
     assert _as_id(act["object"]) == embargo_id
     # Each proof is its author's signature, not carried case content.
@@ -886,7 +905,8 @@ def test_embargo_ending_notice_decision() -> None:
     )
     # Equal terms are contained: the EP-05-003 carry-over arm.
     tie = embargo_ending_notice(dl, before=a, after=same)
-    assert tie is not None and tie.kind is EmbargoEndingKind.SHORTENED
+    assert tie is not None
+    assert tie.kind is EmbargoEndingKind.SHORTENED
     assert embargo_ending_notice(dl, before=short, after=a) is None
 
 
@@ -961,7 +981,7 @@ class _Replica:
         assert isinstance(case, as_VulnerabilityCase)
         return case
 
-    def receive(self, activity: Any) -> HandlerResult:
+    def receive(self, activity: as_Activity) -> HandlerResult:
         return route_received(
             self.dl, activity, receiving_actor_id=self.actor_id
         )
@@ -980,7 +1000,9 @@ class _Replica:
         )
 
 
-def _announced(act: Any, *, to: str, sender: str = MANAGER) -> Any:
+def _announced(
+    act: as_Activity, *, to: str, sender: str = MANAGER
+) -> as_Announce:
     """*sender*'s ``Announce(<act>)`` to *to*, its id derived from *act*."""
     return announce_admitted_act_activity(
         act,
@@ -992,7 +1014,7 @@ def _announced(act: Any, *, to: str, sender: str = MANAGER) -> Any:
     )
 
 
-def _manager_update(dl: SqliteDataLayer) -> Any:
+def _manager_update(dl: SqliteDataLayer) -> as_Update:
     """The CASE_MANAGER's own termination ``Update``, addressed to nobody."""
     return terminate_embargo_activity(
         _embargo(dl),
@@ -1003,7 +1025,9 @@ def _manager_update(dl: SqliteDataLayer) -> Any:
     )
 
 
-def _termination_from(sender: str, dl: SqliteDataLayer, to: str) -> Any:
+def _termination_from(
+    sender: str, dl: SqliteDataLayer, to: str
+) -> as_Announce:
     """*sender*'s ``Announce`` of the CASE_MANAGER's termination ``Update``."""
     return _announced(_manager_update(dl), to=to, sender=sender)
 
@@ -1099,8 +1123,8 @@ def _shorter_revision_announced_by(
 
 
 def _announced_activation(
-    revision: Any, sender: str, replica: _Replica
-) -> Any:
+    revision: as_EmbargoEvent, sender: str, replica: _Replica
+) -> as_Announce:
     """*sender*'s ``Announce`` of the owner's activation of *revision*."""
     activation = activate_embargo_activity(
         revision,
@@ -1147,7 +1171,7 @@ def test_paused_replica_ignores_an_update_of_the_superseded_embargo(
     activations: list[str] = []
     activate = EmbargoLifecycle.activate_embargo
 
-    def _spy(self: EmbargoLifecycle, **kwargs: Any) -> Any:
+    def _spy(self: EmbargoLifecycle, **kwargs: Any) -> EmbargoLifecycleResult:
         activations.append(kwargs["embargo_id"])
         return activate(self, **kwargs)
 
@@ -1160,7 +1184,7 @@ def test_paused_replica_ignores_an_update_of_the_superseded_embargo(
     assert replica.case().active_embargo_id == REVISION_ID
 
 
-def _termination_of(embargo: Any, *, to: str) -> Any:
+def _termination_of(embargo: as_EmbargoEvent, *, to: str) -> as_Announce:
     return _announced(
         terminate_embargo_activity(
             embargo,
@@ -1210,7 +1234,7 @@ def test_paused_replica_ends_a_longer_revision_it_was_not_told_of() -> None:
 
 def _ended_revision(
     cause: TerminationCause, *, end_in_days: int, to: str = REMOVED
-) -> Any:
+) -> as_Update:
     """The CASE_MANAGER's ``Update`` ending a revision ending in *end_in_days*."""
     revision = make(
         as_EmbargoEvent,
@@ -1414,7 +1438,7 @@ def test_paused_replica_ignores_an_announced_longer_revision() -> None:
 
 
 def _entry_event(
-    activity: Any,
+    activity: as_Activity,
     *,
     semantic_type: str,
     log_index: int,

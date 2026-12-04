@@ -441,7 +441,7 @@ def test_relabelled_declaration_admits_any_listed_participant(
     """Relabelling to ``PARTICIPANT`` changed no admission at the
     CASE_MANAGER: an inert invitee the case lists is still admitted, and an
     unlisted actor still refused."""
-    rule = use_case.sender_entitlement  # type: ignore[attr-defined]
+    rule = use_case.sender_entitlement
     assert rule == SenderRule.at_case_manager_only(Kind.PARTICIPANT)
     assert _admits(rule, _plain, MANAGER, sender) is admitted
 
@@ -496,7 +496,7 @@ def test_relabelled_tree_guard_checks_the_declared_kind(label: str) -> None:
     """The guard the factory composes for the tree checks the kind its use
     case declares, so the declaration and the tree cannot drift apart."""
     use_case, build = _relabelled_trees()[label]
-    rule = use_case.sender_entitlement  # type: ignore[attr-defined]
+    rule = use_case.sender_entitlement
     tree = build()
     kinds = {
         node.guards_kind

@@ -20,6 +20,8 @@ Tests for the actor trigger endpoints
 Verifies TB-01 through TB-07 requirements from specs/triggerable-behaviors.yaml.
 """
 
+from collections.abc import Iterator, Mapping
+
 import pytest
 from fastapi import FastAPI, Path as FastAPIPath, status
 from fastapi.testclient import TestClient
@@ -36,8 +38,12 @@ from vultron.adapters.driving.fastapi.deps import get_trigger_dl
 from vultron.adapters.driving.fastapi.routers import (
     trigger_actor as trigger_actor_router,
 )
+from vultron.core.models.case import VulnerabilityCase
+from vultron.core.ports.datalayer import DataLayer
+from vultron.core.ports.emitter import ActivityEmitter
 from vultron.enums.roles import CVDRole
 from vultron.wire.as2.factories import rm_invite_to_case_activity
+from vultron.wire.as2.vocab.base.objects.activities.transitive import as_Invite
 from vultron.wire.as2.vocab.base.objects.actors import as_Service
 from vultron.wire.as2.vocab.objects.case_participant import as_CaseParticipant
 from vultron.wire.as2.vocab.objects.vulnerability_case import (
@@ -50,7 +56,13 @@ from vultron.wire.as2.vocab.objects.vulnerability_case import (
 
 
 class _NoopEmitter:
-    async def emit(self, activity_id, json_body, recipients, inboxes=None):
+    async def emit(
+        self,
+        activity_id: str,
+        json_body: str,
+        recipients: list[str],
+        inboxes: Mapping[str, str] | None = None,
+    ) -> None:
         pass
 
 
@@ -72,7 +84,9 @@ def _store_for(actor_id: str) -> SqliteDataLayer:
 
 
 @pytest.fixture
-def client_triggers(dl, monkeypatch):
+def client_triggers(
+    dl: SqliteDataLayer, monkeypatch: pytest.MonkeyPatch
+) -> Iterator[TestClient]:
     monkeypatch.setattr(
         _outbox_drain._DEFAULT_EMITTER_SLOT, "value", _NoopEmitter()
     )
@@ -89,7 +103,9 @@ def client_triggers(dl, monkeypatch):
 
 
 @pytest.fixture
-def other_actor_and_dl(dl):
+def other_actor_and_dl(
+    dl: SqliteDataLayer,
+) -> Iterator[tuple[as_Service, SqliteDataLayer]]:
     """A second actor **and its own store** (ADR-0073).
 
     What this actor knows lives here, not in the inviter's store: an invitation
@@ -106,14 +122,16 @@ def other_actor_and_dl(dl):
 
 
 @pytest.fixture
-def other_actor(other_actor_and_dl):
+def other_actor(
+    other_actor_and_dl: tuple[as_Service, SqliteDataLayer],
+) -> as_Service:
     """Create and persist a second actor for suggest-actor tests."""
     other, _ = other_actor_and_dl
     return other
 
 
 @pytest.fixture
-def case_obj(dl, actor):
+def case_obj(dl: SqliteDataLayer, actor: as_Service) -> VulnerabilityCase:
     """Create and persist a as_VulnerabilityCase with a CASE_MANAGER participant."""
     case_actor = make(as_Service, name="Case Actor")
     dl.create(case_actor)
@@ -143,7 +161,9 @@ def case_obj(dl, actor):
 
 
 @pytest.fixture
-def case_for_suggestion(dl, actor, case_obj):
+def case_for_suggestion(
+    dl: SqliteDataLayer, actor: as_Service, case_obj: VulnerabilityCase
+) -> VulnerabilityCase:
     """``case_obj`` with *actor* seated as a participant, not the Case Owner.
 
     The Case Owner invites with its own Invite and suggests no one
@@ -157,7 +177,9 @@ def case_for_suggestion(dl, actor, case_obj):
 
 
 @pytest.fixture
-def case_obj_with_case_actor(dl, actor):
+def case_obj_with_case_actor(
+    dl: SqliteDataLayer, actor: as_Service
+) -> tuple[VulnerabilityCase, as_Service]:
     """Case + Case Actor service for offer-case-manager-role tests.
 
     Identical to ``case_obj`` but also persists the Case Actor service with
@@ -200,7 +222,11 @@ def case_obj_with_case_actor(dl, actor):
 
 
 @pytest.fixture
-def invite(other_actor_and_dl, actor, case_obj):
+def invite(
+    other_actor_and_dl: tuple[as_Service, SqliteDataLayer],
+    actor: as_Service,
+    case_obj: VulnerabilityCase,
+) -> as_Invite:
     """Archive an RmInviteToCaseActivity in the *invitee's* store.
 
     The invitee is the actor that accepts or rejects, and the accept/reject
@@ -227,8 +253,11 @@ def invite(other_actor_and_dl, actor, case_obj):
 
 
 def test_trigger_suggest_actor_to_case_returns_202(
-    client_triggers, actor, case_for_suggestion, other_actor
-):
+    client_triggers: TestClient,
+    actor: as_Service,
+    case_for_suggestion: VulnerabilityCase,
+    other_actor: as_Service,
+) -> None:
     """TB-01-002: POST /actors/{id}/trigger/suggest-actor-to-case returns 202."""
     resp = client_triggers.post(
         f"/actors/{actor.id_}/trigger/suggest-actor-to-case",
@@ -241,8 +270,11 @@ def test_trigger_suggest_actor_to_case_returns_202(
 
 
 def test_trigger_suggest_actor_to_case_response_contains_activity(
-    client_triggers, actor, case_for_suggestion, other_actor
-):
+    client_triggers: TestClient,
+    actor: as_Service,
+    case_for_suggestion: VulnerabilityCase,
+    other_actor: as_Service,
+) -> None:
     """TB-04-001: Successful trigger response body contains 'activity' key."""
     resp = client_triggers.post(
         f"/actors/{actor.id_}/trigger/suggest-actor-to-case",
@@ -258,8 +290,8 @@ def test_trigger_suggest_actor_to_case_response_contains_activity(
 
 
 def test_trigger_suggest_actor_to_case_missing_case_id_returns_422(
-    client_triggers, actor, other_actor
-):
+    client_triggers: TestClient, actor: as_Service, other_actor: as_Service
+) -> None:
     """TB-03-001: Missing case_id returns HTTP 422."""
     resp = client_triggers.post(
         f"/actors/{actor.id_}/trigger/suggest-actor-to-case",
@@ -269,8 +301,11 @@ def test_trigger_suggest_actor_to_case_missing_case_id_returns_422(
 
 
 def test_trigger_suggest_actor_to_case_ignores_unknown_fields(
-    client_triggers, actor, case_for_suggestion, other_actor
-):
+    client_triggers: TestClient,
+    actor: as_Service,
+    case_for_suggestion: VulnerabilityCase,
+    other_actor: as_Service,
+) -> None:
     """TB-03-002: Unknown fields in request body are silently ignored."""
     resp = client_triggers.post(
         f"/actors/{actor.id_}/trigger/suggest-actor-to-case",
@@ -284,8 +319,8 @@ def test_trigger_suggest_actor_to_case_ignores_unknown_fields(
 
 
 def test_trigger_suggest_actor_to_case_unknown_actor_returns_404(
-    client_triggers,
-):
+    client_triggers: TestClient,
+) -> None:
     """HTTP-03-005: Unknown actor_id returns HTTP 404."""
     resp = client_triggers.post(
         "/actors/nonexistent-actor/trigger/suggest-actor-to-case",
@@ -300,8 +335,8 @@ def test_trigger_suggest_actor_to_case_unknown_actor_returns_404(
 
 
 def test_trigger_suggest_actor_to_case_unknown_case_returns_404(
-    client_triggers, actor, other_actor
-):
+    client_triggers: TestClient, actor: as_Service, other_actor: as_Service
+) -> None:
     """HTTP-03-005: Unknown case_id returns HTTP 404."""
     resp = client_triggers.post(
         f"/actors/{actor.id_}/trigger/suggest-actor-to-case",
@@ -314,8 +349,10 @@ def test_trigger_suggest_actor_to_case_unknown_case_returns_404(
 
 
 def test_trigger_suggest_actor_to_case_undeliverable_suggested_actor_is_422(
-    client_triggers, actor, case_for_suggestion
-):
+    client_triggers: TestClient,
+    actor: as_Service,
+    case_for_suggestion: VulnerabilityCase,
+) -> None:
     """An undeliverable ``suggested_actor_id`` is a validation error, not a 404.
 
     This asserted 404 under HTTP-03-005, but that rule is about a missing
@@ -342,8 +379,10 @@ def test_trigger_suggest_actor_to_case_undeliverable_suggested_actor_is_422(
 
 
 def test_trigger_suggest_actor_to_case_unrecorded_remote_peer_is_accepted(
-    client_triggers, actor, case_for_suggestion
-):
+    client_triggers: TestClient,
+    actor: as_Service,
+    case_for_suggestion: VulnerabilityCase,
+) -> None:
     """A deliverable peer URI with no local record proceeds (ADR-0073)."""
     resp = client_triggers.post(
         f"/actors/{actor.id_}/trigger/suggest-actor-to-case",
@@ -361,8 +400,11 @@ def test_trigger_suggest_actor_to_case_unrecorded_remote_peer_is_accepted(
 
 
 def test_trigger_accept_case_invite_returns_202(
-    client_triggers, other_actor, invite, dl
-):
+    client_triggers: TestClient,
+    other_actor: as_Service,
+    invite: as_Invite,
+    dl: SqliteDataLayer,
+) -> None:
     """TB-01-002: POST /actors/{id}/trigger/accept-case-invite returns 202."""
     resp = client_triggers.post(
         f"/actors/{other_actor.id_}/trigger/accept-case-invite",
@@ -372,8 +414,11 @@ def test_trigger_accept_case_invite_returns_202(
 
 
 def test_trigger_accept_case_invite_response_contains_activity(
-    client_triggers, other_actor, invite, dl
-):
+    client_triggers: TestClient,
+    other_actor: as_Service,
+    invite: as_Invite,
+    dl: SqliteDataLayer,
+) -> None:
     """TB-04-001: Successful trigger response body contains 'activity' key."""
     resp = client_triggers.post(
         f"/actors/{other_actor.id_}/trigger/accept-case-invite",
@@ -386,8 +431,11 @@ def test_trigger_accept_case_invite_response_contains_activity(
 
 
 def test_trigger_accept_case_invite_object_is_invite(
-    client_triggers, other_actor, invite, dl
-):
+    client_triggers: TestClient,
+    other_actor: as_Service,
+    invite: as_Invite,
+    dl: SqliteDataLayer,
+) -> None:
     """DR-05: Accept activity object_ must be the original invite, not the case."""
     resp = client_triggers.post(
         f"/actors/{other_actor.id_}/trigger/accept-case-invite",
@@ -399,8 +447,8 @@ def test_trigger_accept_case_invite_object_is_invite(
 
 
 def test_trigger_accept_case_invite_missing_invite_id_returns_422(
-    client_triggers, other_actor
-):
+    client_triggers: TestClient, other_actor: as_Service
+) -> None:
     """TB-03-001: Missing invite_id returns HTTP 422."""
     resp = client_triggers.post(
         f"/actors/{other_actor.id_}/trigger/accept-case-invite",
@@ -410,8 +458,11 @@ def test_trigger_accept_case_invite_missing_invite_id_returns_422(
 
 
 def test_trigger_accept_case_invite_ignores_unknown_fields(
-    client_triggers, other_actor, invite, dl
-):
+    client_triggers: TestClient,
+    other_actor: as_Service,
+    invite: as_Invite,
+    dl: SqliteDataLayer,
+) -> None:
     """TB-03-002: Unknown fields are silently ignored."""
     resp = client_triggers.post(
         f"/actors/{other_actor.id_}/trigger/accept-case-invite",
@@ -421,8 +472,8 @@ def test_trigger_accept_case_invite_ignores_unknown_fields(
 
 
 def test_trigger_accept_case_invite_unknown_actor_returns_404(
-    client_triggers,
-):
+    client_triggers: TestClient,
+) -> None:
     """HTTP-03-005: Unknown actor_id returns HTTP 404."""
     resp = client_triggers.post(
         "/actors/nonexistent-actor/trigger/accept-case-invite",
@@ -434,8 +485,8 @@ def test_trigger_accept_case_invite_unknown_actor_returns_404(
 
 
 def test_trigger_accept_case_invite_unknown_invite_returns_404(
-    client_triggers, other_actor
-):
+    client_triggers: TestClient, other_actor: as_Service
+) -> None:
     """HTTP-03-005: Unknown invite_id returns HTTP 404."""
     resp = client_triggers.post(
         f"/actors/{other_actor.id_}/trigger/accept-case-invite",
@@ -450,8 +501,11 @@ def test_trigger_accept_case_invite_unknown_invite_returns_404(
 
 
 def test_trigger_reject_case_invite_returns_202(
-    client_triggers, other_actor, invite, dl
-):
+    client_triggers: TestClient,
+    other_actor: as_Service,
+    invite: as_Invite,
+    dl: SqliteDataLayer,
+) -> None:
     """TB-01-002: POST /actors/{id}/trigger/reject-case-invite returns 202."""
     resp = client_triggers.post(
         f"/actors/{other_actor.id_}/trigger/reject-case-invite",
@@ -461,8 +515,11 @@ def test_trigger_reject_case_invite_returns_202(
 
 
 def test_trigger_reject_case_invite_response_contains_activity(
-    client_triggers, other_actor, invite, dl
-):
+    client_triggers: TestClient,
+    other_actor: as_Service,
+    invite: as_Invite,
+    dl: SqliteDataLayer,
+) -> None:
     """TB-04-001: Successful trigger response body contains 'activity' key."""
     resp = client_triggers.post(
         f"/actors/{other_actor.id_}/trigger/reject-case-invite",
@@ -475,8 +532,11 @@ def test_trigger_reject_case_invite_response_contains_activity(
 
 
 def test_trigger_reject_case_invite_object_is_invite(
-    client_triggers, other_actor, invite, dl
-):
+    client_triggers: TestClient,
+    other_actor: as_Service,
+    invite: as_Invite,
+    dl: SqliteDataLayer,
+) -> None:
     """DR-05: Reject activity object_ must be the original invite, not the case."""
     resp = client_triggers.post(
         f"/actors/{other_actor.id_}/trigger/reject-case-invite",
@@ -488,8 +548,8 @@ def test_trigger_reject_case_invite_object_is_invite(
 
 
 def test_trigger_reject_case_invite_missing_invite_id_returns_422(
-    client_triggers, other_actor
-):
+    client_triggers: TestClient, other_actor: as_Service
+) -> None:
     """TB-03-001: Missing invite_id returns HTTP 422."""
     resp = client_triggers.post(
         f"/actors/{other_actor.id_}/trigger/reject-case-invite",
@@ -499,8 +559,11 @@ def test_trigger_reject_case_invite_missing_invite_id_returns_422(
 
 
 def test_trigger_reject_case_invite_ignores_unknown_fields(
-    client_triggers, other_actor, invite, dl
-):
+    client_triggers: TestClient,
+    other_actor: as_Service,
+    invite: as_Invite,
+    dl: SqliteDataLayer,
+) -> None:
     """TB-03-002: Unknown fields are silently ignored."""
     resp = client_triggers.post(
         f"/actors/{other_actor.id_}/trigger/reject-case-invite",
@@ -510,8 +573,8 @@ def test_trigger_reject_case_invite_ignores_unknown_fields(
 
 
 def test_trigger_reject_case_invite_unknown_actor_returns_404(
-    client_triggers,
-):
+    client_triggers: TestClient,
+) -> None:
     """HTTP-03-005: Unknown actor_id returns HTTP 404."""
     resp = client_triggers.post(
         "/actors/nonexistent-actor/trigger/reject-case-invite",
@@ -523,8 +586,8 @@ def test_trigger_reject_case_invite_unknown_actor_returns_404(
 
 
 def test_trigger_reject_case_invite_unknown_invite_returns_404(
-    client_triggers, other_actor
-):
+    client_triggers: TestClient, other_actor: as_Service
+) -> None:
     """HTTP-03-005: Unknown invite_id returns HTTP 404."""
     resp = client_triggers.post(
         f"/actors/{other_actor.id_}/trigger/reject-case-invite",
@@ -539,7 +602,7 @@ def test_trigger_reject_case_invite_unknown_invite_returns_404(
 
 
 @pytest.fixture
-def target_actor(dl):
+def target_actor(dl: SqliteDataLayer) -> as_Service:
     """A second actor to receive the role offer."""
     target = make(as_Service, name="Target Actor")
     dl.create(target)
@@ -547,8 +610,11 @@ def target_actor(dl):
 
 
 def test_trigger_offer_case_participant_role_returns_202(
-    client_triggers, actor, case_obj, target_actor
-):
+    client_triggers: TestClient,
+    actor: as_Service,
+    case_obj: VulnerabilityCase,
+    target_actor: as_Service,
+) -> None:
     """POST /actors/{id}/trigger/offer-case-participant-role returns 202."""
     resp = client_triggers.post(
         f"/actors/{actor.id_}/trigger/offer-case-participant-role",
@@ -562,8 +628,11 @@ def test_trigger_offer_case_participant_role_returns_202(
 
 
 def test_trigger_offer_case_participant_role_response_contains_activity(
-    client_triggers, actor, case_obj, target_actor
-):
+    client_triggers: TestClient,
+    actor: as_Service,
+    case_obj: VulnerabilityCase,
+    target_actor: as_Service,
+) -> None:
     """Successful trigger response body contains 'activity' key with Offer type."""
     resp = client_triggers.post(
         f"/actors/{actor.id_}/trigger/offer-case-participant-role",
@@ -581,8 +650,8 @@ def test_trigger_offer_case_participant_role_response_contains_activity(
 
 
 def test_trigger_offer_case_participant_role_missing_required_fields_returns_422(
-    client_triggers, actor
-):
+    client_triggers: TestClient, actor: as_Service
+) -> None:
     """Missing case_id or target_actor_id returns HTTP 422."""
     resp = client_triggers.post(
         f"/actors/{actor.id_}/trigger/offer-case-participant-role",
@@ -593,8 +662,11 @@ def test_trigger_offer_case_participant_role_missing_required_fields_returns_422
 
 @pytest.mark.spec("CM-33-014")
 def test_trigger_offer_case_participant_role_missing_role_returns_422(
-    client_triggers, actor, case_obj, target_actor
-):
+    client_triggers: TestClient,
+    actor: as_Service,
+    case_obj: VulnerabilityCase,
+    target_actor: as_Service,
+) -> None:
     """``role`` is required: no role is read as a default (CM-33-014)."""
     resp = client_triggers.post(
         f"/actors/{actor.id_}/trigger/offer-case-participant-role",
@@ -607,8 +679,8 @@ def test_trigger_offer_case_participant_role_missing_role_returns_422(
 
 
 def test_trigger_offer_case_participant_role_unknown_actor_returns_404(
-    client_triggers,
-):
+    client_triggers: TestClient,
+) -> None:
     """Unknown actor_id returns HTTP 404."""
     resp = client_triggers.post(
         "/actors/nonexistent-actor/trigger/offer-case-participant-role",
@@ -629,7 +701,7 @@ def test_trigger_offer_case_participant_role_unknown_actor_returns_404(
 
 
 @pytest.fixture
-def client_triggers_invite(dl):
+def client_triggers_invite(dl: SqliteDataLayer) -> Iterator[TestClient]:
     """TestClient for invite-actor-to-case tests.
 
     Patches get_default_emitter with a no-op AsyncMock so outbox_handler
@@ -651,7 +723,9 @@ def client_triggers_invite(dl):
 
 
 @pytest.fixture
-def case_for_invite(dl, actor):
+def case_for_invite(
+    dl: SqliteDataLayer, actor: as_Service
+) -> tuple[VulnerabilityCase, as_Service]:
     """Case + Case Actor for invite-actor-to-case tests.
 
     Sets attributed_to=actor.id_ on the case so the BT can bootstrap the
@@ -702,7 +776,11 @@ def case_for_invite(dl, actor):
 
 
 @pytest.fixture
-def case_for_transfer(dl, case_for_invite, other_actor):
+def case_for_transfer(
+    dl: SqliteDataLayer,
+    case_for_invite: tuple[VulnerabilityCase, as_Service],
+    other_actor: as_Service,
+) -> tuple[VulnerabilityCase, as_Service]:
     """The invite case, with *other_actor* seated as an active participant.
 
     Only an active participant may be offered the case (CM-21-021).
@@ -714,8 +792,11 @@ def case_for_transfer(dl, case_for_invite, other_actor):
 
 
 def test_trigger_invite_actor_to_case_returns_202(
-    client_triggers_invite, actor, case_for_invite, other_actor
-):
+    client_triggers_invite: TestClient,
+    actor: as_Service,
+    case_for_invite: tuple[VulnerabilityCase, as_Service],
+    other_actor: as_Service,
+) -> None:
     """TB-01-002: POST /actors/{id}/trigger/invite-actor-to-case returns 202."""
     case, _ = case_for_invite
     resp = client_triggers_invite.post(
@@ -730,8 +811,11 @@ def test_trigger_invite_actor_to_case_returns_202(
 
 
 def test_trigger_invite_actor_to_case_response_contains_activity(
-    client_triggers_invite, actor, case_for_invite, other_actor
-):
+    client_triggers_invite: TestClient,
+    actor: as_Service,
+    case_for_invite: tuple[VulnerabilityCase, as_Service],
+    other_actor: as_Service,
+) -> None:
     """TB-04-001: Successful trigger response body contains 'activity' key."""
     case, _ = case_for_invite
     resp = client_triggers_invite.post(
@@ -751,8 +835,11 @@ def test_trigger_invite_actor_to_case_response_contains_activity(
 
 @pytest.mark.spec("CM-17-007")
 def test_trigger_invite_actor_to_case_sends_the_owners_invite(
-    client_triggers_invite, actor, case_for_invite, other_actor
-):
+    client_triggers_invite: TestClient,
+    actor: as_Service,
+    case_for_invite: tuple[VulnerabilityCase, as_Service],
+    other_actor: as_Service,
+) -> None:
     """The owner's own Invite goes to the CASE_MANAGER (CM-17-007, ADR-0199).
 
     The owner's container never emits as the CASE_MANAGER, so the activity
@@ -777,8 +864,10 @@ def test_trigger_invite_actor_to_case_sends_the_owners_invite(
 
 
 def test_trigger_invite_actor_to_case_missing_case_id_returns_422(
-    client_triggers_invite, actor, other_actor
-):
+    client_triggers_invite: TestClient,
+    actor: as_Service,
+    other_actor: as_Service,
+) -> None:
     """TB-03-001: Missing case_id returns HTTP 422."""
     resp = client_triggers_invite.post(
         f"/actors/{actor.id_}/trigger/invite-actor-to-case",
@@ -788,8 +877,10 @@ def test_trigger_invite_actor_to_case_missing_case_id_returns_422(
 
 
 def test_trigger_invite_actor_to_case_missing_invitee_id_returns_422(
-    client_triggers_invite, actor, case_for_invite
-):
+    client_triggers_invite: TestClient,
+    actor: as_Service,
+    case_for_invite: tuple[VulnerabilityCase, as_Service],
+) -> None:
     """TB-03-001: Missing invitee_id returns HTTP 422."""
     case, _ = case_for_invite
     resp = client_triggers_invite.post(
@@ -800,8 +891,8 @@ def test_trigger_invite_actor_to_case_missing_invitee_id_returns_422(
 
 
 def test_trigger_invite_actor_to_case_unknown_actor_returns_404(
-    client_triggers_invite,
-):
+    client_triggers_invite: TestClient,
+) -> None:
     """HTTP-03-005: Unknown actor_id returns HTTP 404."""
     resp = client_triggers_invite.post(
         "/actors/nonexistent-actor/trigger/invite-actor-to-case",
@@ -814,8 +905,10 @@ def test_trigger_invite_actor_to_case_unknown_actor_returns_404(
 
 
 def test_trigger_invite_actor_to_case_unknown_case_returns_404(
-    client_triggers_invite, actor, other_actor
-):
+    client_triggers_invite: TestClient,
+    actor: as_Service,
+    other_actor: as_Service,
+) -> None:
     """HTTP-03-005: Unknown case_id returns HTTP 404."""
     resp = client_triggers_invite.post(
         f"/actors/{actor.id_}/trigger/invite-actor-to-case",
@@ -828,8 +921,10 @@ def test_trigger_invite_actor_to_case_unknown_case_returns_404(
 
 
 def test_trigger_invite_actor_to_case_unknown_invitee_is_accepted(
-    client_triggers_invite, actor, case_for_invite
-):
+    client_triggers_invite: TestClient,
+    actor: as_Service,
+    case_for_invite: tuple[VulnerabilityCase, as_Service],
+) -> None:
     """An invitee with no local record is invited by URI, not refused.
 
     This asserted HTTP 404, citing an id in the ``TB`` topic that is not in the
@@ -866,7 +961,7 @@ def test_trigger_invite_actor_to_case_unknown_invitee_is_accepted(
 
 
 @pytest.fixture
-def drained(monkeypatch):
+def drained(monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, str | None]]:
     """Record every ``(actor_id, store actor)`` the route schedules a drain for.
 
     The route runs through ``run_trigger``, which calls the ``outbox_handler``
@@ -876,7 +971,9 @@ def drained(monkeypatch):
     """
     calls: list[tuple[str, str | None]] = []
 
-    async def _record(actor_id, dl, emitter=None):
+    async def _record(
+        actor_id: str, dl: DataLayer, emitter: ActivityEmitter | None = None
+    ) -> None:
         calls.append((actor_id, getattr(dl, "actor_id", None)))
 
     monkeypatch.setattr(trigger_runner, "outbox_handler", _record)
@@ -886,8 +983,12 @@ def drained(monkeypatch):
 @pytest.mark.spec("CM-21-005")
 @pytest.mark.spec("CM-24-004")
 def test_offer_case_ownership_transfer_drains_the_owners_outbox(
-    client_triggers_invite, actor, case_for_transfer, other_actor, drained
-):
+    client_triggers_invite: TestClient,
+    actor: as_Service,
+    case_for_transfer: tuple[VulnerabilityCase, as_Service],
+    other_actor: as_Service,
+    drained: list[tuple[str, str | None]],
+) -> None:
     """The owner's own Offer is queued in the owner's outbox, which is drained.
 
     The owner no longer emits as the CaseActor (ADR-0109): it sends the
@@ -912,8 +1013,12 @@ def test_offer_case_ownership_transfer_drains_the_owners_outbox(
 @pytest.mark.spec("TRIG-01-003")
 @pytest.mark.spec("EH-05-001")
 def test_offer_case_ownership_transfer_route_refuses_an_inactive_transferee(
-    client_triggers_invite, actor, case_for_invite, other_actor, drained
-):
+    client_triggers_invite: TestClient,
+    actor: as_Service,
+    case_for_invite: tuple[VulnerabilityCase, as_Service],
+    other_actor: as_Service,
+    drained: list[tuple[str, str | None]],
+) -> None:
     """A transferee off the owner's roster gets a structured 422, and no
     proposal is queued or drained."""
     case, _ = case_for_invite
@@ -931,8 +1036,12 @@ def test_offer_case_ownership_transfer_route_refuses_an_inactive_transferee(
 
 @pytest.mark.spec("TRIG-11-007")
 def test_offer_case_ownership_transfer_route_passes_end_time(
-    client_triggers_invite, actor, case_for_transfer, other_actor, drained
-):
+    client_triggers_invite: TestClient,
+    actor: as_Service,
+    case_for_transfer: tuple[VulnerabilityCase, as_Service],
+    other_actor: as_Service,
+    drained: list[tuple[str, str | None]],
+) -> None:
     """The route hands the body's end_time to the trigger: the Offer's
     deadline to answer (CM-21-016)."""
     from datetime import UTC, datetime, timedelta
@@ -956,8 +1065,11 @@ def test_offer_case_ownership_transfer_route_passes_end_time(
 
 @pytest.mark.spec("TRIG-11-007")
 def test_offer_case_ownership_transfer_route_refuses_a_past_end_time(
-    client_triggers_invite, actor, case_for_transfer, other_actor
-):
+    client_triggers_invite: TestClient,
+    actor: as_Service,
+    case_for_transfer: tuple[VulnerabilityCase, as_Service],
+    other_actor: as_Service,
+) -> None:
     case, _ = case_for_transfer
     resp = client_triggers_invite.post(
         f"/actors/{actor.id_}/trigger/offer-case-ownership-transfer",
@@ -972,8 +1084,13 @@ def test_offer_case_ownership_transfer_route_refuses_a_past_end_time(
 
 @pytest.mark.spec("CM-24-001")
 def test_suggest_actor_to_case_drains_the_emitting_actors_outbox(
-    client_triggers_invite, dl, actor, case_for_invite, other_actor, drained
-):
+    client_triggers_invite: TestClient,
+    dl: SqliteDataLayer,
+    actor: as_Service,
+    case_for_invite: tuple[VulnerabilityCase, as_Service],
+    other_actor: as_Service,
+    drained: list[tuple[str, str | None]],
+) -> None:
     """The drain targets whichever outbox the trigger reports it wrote to.
 
     A suggestion emits as the CaseActor when the case has one it can act for
@@ -998,8 +1115,12 @@ def test_suggest_actor_to_case_drains_the_emitting_actors_outbox(
 
 @pytest.mark.spec("CM-24-004")
 def test_invite_actor_to_case_drains_the_owners_outbox(
-    client_triggers_invite, actor, case_for_invite, other_actor, drained
-):
+    client_triggers_invite: TestClient,
+    actor: as_Service,
+    case_for_invite: tuple[VulnerabilityCase, as_Service],
+    other_actor: as_Service,
+    drained: list[tuple[str, str | None]],
+) -> None:
     """The owner's Invite is queued in the owner's outbox, so that is drained.
 
     Before ADR-0109 the Invite was queued as the CaseActor and its outbox was

@@ -20,11 +20,14 @@ from py_trees.common import Status
 
 from test.support.act_runner import run_tree
 from test.support.objects import make
+from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
+from vultron.core.behaviors.bridge import BTBridge
 from vultron.core.behaviors.status.nodes.append import (
     AppendStatusAndSaveParticipantNode,
     LoadParticipantNode,
     ResolveAndPersistStatusObjectNode,
 )
+from vultron.core.models.case_participant import CaseParticipant
 
 from .conftest import ACTOR_ID, PARTICIPANT_ID, STATUS_ID
 
@@ -34,12 +37,14 @@ from .conftest import ACTOR_ID, PARTICIPANT_ID, STATUS_ID
 
 
 class TestLoadParticipantNode:
-    def test_loads_participant_to_blackboard(self, populated_bridge):
+    def test_loads_participant_to_blackboard(
+        self, populated_bridge: BTBridge
+    ) -> None:
         node = LoadParticipantNode(participant_id=PARTICIPANT_ID)
         result = run_tree(populated_bridge, tree=node, actor_id=ACTOR_ID)
         assert result.status == Status.SUCCESS
 
-    def test_missing_participant_fails(self, bridge):
+    def test_missing_participant_fails(self, bridge: BTBridge) -> None:
         node = LoadParticipantNode(
             participant_id="https://example.org/cases/missing/p"
         )
@@ -53,21 +58,23 @@ class TestLoadParticipantNode:
 
 
 class TestResolveAndPersistStatusObjectNode:
-    def test_resolves_from_dl(self, populated_bridge):
+    def test_resolves_from_dl(self, populated_bridge: BTBridge) -> None:
         node = ResolveAndPersistStatusObjectNode(
             status_id=STATUS_ID, status_obj_fallback=None
         )
         result = run_tree(populated_bridge, tree=node, actor_id=ACTOR_ID)
         assert result.status == Status.SUCCESS
 
-    def test_missing_without_fallback_fails(self, bridge):
+    def test_missing_without_fallback_fails(self, bridge: BTBridge) -> None:
         node = ResolveAndPersistStatusObjectNode(
             status_id="https://example.org/missing", status_obj_fallback=None
         )
         result = run_tree(bridge, tree=node, actor_id=ACTOR_ID)
         assert result.status == Status.FAILURE
 
-    def test_uses_fallback_when_missing_from_dl(self, bridge):
+    def test_uses_fallback_when_missing_from_dl(
+        self, bridge: BTBridge
+    ) -> None:
         """Fallback object is persisted and resolved when ID absent from DL."""
         from vultron.core.models.participant_status import ParticipantStatus
 
@@ -87,8 +94,11 @@ class TestResolveAndPersistStatusObjectNode:
 
 
 class TestAppendStatusAndSaveParticipantNode:
-    def test_appends_status(self, populated_bridge, populated_dl):
+    def test_appends_status(
+        self, populated_bridge: BTBridge, populated_dl: SqliteDataLayer
+    ) -> None:
         p_before = populated_dl.read(PARTICIPANT_ID)
+        assert isinstance(p_before, CaseParticipant)
         initial_count = len(p_before.participant_statuses)
 
         load = LoadParticipantNode(participant_id=PARTICIPANT_ID)
@@ -105,9 +115,10 @@ class TestAppendStatusAndSaveParticipantNode:
         assert result.status == Status.SUCCESS
 
         p = populated_dl.read(PARTICIPANT_ID)
+        assert isinstance(p, CaseParticipant)
         assert len(p.participant_statuses) == initial_count + 1
 
-    def test_missing_blackboard_data_fails(self, bridge):
+    def test_missing_blackboard_data_fails(self, bridge: BTBridge) -> None:
         """No prior load/resolve on blackboard → FAILURE."""
         append = AppendStatusAndSaveParticipantNode(
             status_id=STATUS_ID, participant_id=PARTICIPANT_ID

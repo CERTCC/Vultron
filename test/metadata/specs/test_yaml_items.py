@@ -34,7 +34,7 @@ def _rebuild(text: str) -> str:
     )
 
 
-def test_item_stops_at_a_sibling_id():
+def test_item_stops_at_a_sibling_id() -> None:
     text = (
         "  - id: TST-01-001\n"
         "    kind: protocol\n"
@@ -46,7 +46,7 @@ def test_item_stops_at_a_sibling_id():
     assert second.lines == ["  - id: TST-01-002\n", "    kind: general\n"]
 
 
-def test_item_stops_at_a_shallower_line():
+def test_item_stops_at_a_shallower_line() -> None:
     text = (
         "  specs:\n"
         "  - id: TST-01-001\n"
@@ -61,7 +61,7 @@ def test_item_stops_at_a_shallower_line():
     assert blocks[-2:] == ["- id: TST-02\n", "  title: Next group\n"]
 
 
-def test_item_keeps_blank_lines_inside_it():
+def test_item_keeps_blank_lines_inside_it() -> None:
     text = (
         "  - id: TST-01-001\n"
         "    statement: >-\n"
@@ -76,7 +76,7 @@ def test_item_keeps_blank_lines_inside_it():
     assert first.lines[-1] == "    kind: protocol\n"
 
 
-def test_item_at_end_of_file_takes_the_remaining_lines():
+def test_item_at_end_of_file_takes_the_remaining_lines() -> None:
     text = "  - id: TST-01-001\n    kind: protocol\n    priority: MUST"
     (item,) = _items(text)
     assert item.lines == [
@@ -87,7 +87,7 @@ def test_item_at_end_of_file_takes_the_remaining_lines():
     assert _rebuild(text) == text
 
 
-def test_item_at_column_zero_reports_its_indent():
+def test_item_at_column_zero_reports_its_indent() -> None:
     (item,) = _items("- id: TST-01-001\n  kind: protocol\nother: x\n")
     assert item.spec_id == "TST-01-001"
     assert item.indent == ""
@@ -95,7 +95,7 @@ def test_item_at_column_zero_reports_its_indent():
     assert item.lines == ["- id: TST-01-001\n", "  kind: protocol\n"]
 
 
-def test_group_ids_are_not_items():
+def test_group_ids_are_not_items() -> None:
     assert _items("- id: TST-01\n  title: Group\n") == []
 
 
@@ -124,11 +124,11 @@ groups:
 @pytest.mark.parametrize(
     "text", [_CORPUS_SHAPES, _CORPUS_SHAPES.rstrip("\n"), ""]
 )
-def test_reemitting_every_block_reproduces_the_file(text):
+def test_reemitting_every_block_reproduces_the_file(text: str) -> None:
     assert _rebuild(text) == text
 
 
-def test_items_in_a_corpus_shaped_file_carry_their_own_fields():
+def test_items_in_a_corpus_shaped_file_carry_their_own_fields() -> None:
     found = _items(_CORPUS_SHAPES)
     assert [b.spec_id for b in found] == [
         "TST-01-001",
@@ -157,7 +157,9 @@ _SUPPRESSED = """\
 """
 
 
-def test_remove_lint_suppression_keeps_other_codes_and_their_comments():
+def test_remove_lint_suppression_keeps_other_codes_and_their_comments() -> (
+    None
+):
     lines, removed = remove_lint_suppression(
         _item(_SUPPRESSED), "must_without_verification"
     )
@@ -167,7 +169,7 @@ def test_remove_lint_suppression_keeps_other_codes_and_their_comments():
     )
 
 
-def test_remove_lint_suppression_drops_an_emptied_flow_list():
+def test_remove_lint_suppression_drops_an_emptied_flow_list() -> None:
     text = (
         "- id: TST-01-001\n  lint_suppress: [x_code]  # note\n  statement: x\n"
     )
@@ -176,7 +178,7 @@ def test_remove_lint_suppression_drops_an_emptied_flow_list():
     assert "".join(lines) == "- id: TST-01-001\n  statement: x\n"
 
 
-def test_remove_lint_suppression_reports_an_absent_code():
+def test_remove_lint_suppression_reports_an_absent_code() -> None:
     lines, removed = remove_lint_suppression(_item(_SUPPRESSED), "other")
     assert not removed
     assert "".join(lines) == _SUPPRESSED
@@ -185,7 +187,7 @@ def test_remove_lint_suppression_reports_an_absent_code():
 _PLAIN = "- id: TST-01-001\n  statement: x\n  steps:\n  - order: 1\n\n"
 
 
-def test_append_list_field_goes_after_the_last_field():
+def test_append_list_field_goes_after_the_last_field() -> None:
     """Trailing blank lines stay after the new list, with the next item."""
     lines = append_list_field(_item(_PLAIN), "stories", ["s1", "s2"])
     assert "".join(lines) == (
@@ -194,23 +196,23 @@ def test_append_list_field_goes_after_the_last_field():
     )
 
 
-def test_append_list_field_refuses_an_existing_field():
+def test_append_list_field_refuses_an_existing_field() -> None:
     with pytest.raises(ValueError, match="already has a steps: field"):
         append_list_field(_item(_PLAIN), "steps", ["x"])
 
 
-def test_append_list_field_refuses_no_values():
+def test_append_list_field_refuses_no_values() -> None:
     with pytest.raises(ValueError, match="no values"):
         append_list_field(_item(_PLAIN), "stories", [])
 
 
-def test_append_list_field_ignores_a_nested_key_of_the_same_name():
+def test_append_list_field_ignores_a_nested_key_of_the_same_name() -> None:
     text = "- id: TST-01-001\n  steps:\n  - stories: nested\n"
     lines = append_list_field(_item(text), "stories", ["s1"])
     assert "".join(lines) == text + "  stories:\n  - s1\n"
 
 
-def test_add_lint_suppression_creates_a_block_when_absent():
+def test_add_lint_suppression_creates_a_block_when_absent() -> None:
     lines, added = add_lint_suppression(_item(_PLAIN), "x_code")
     assert added
     assert "".join(lines) == (
@@ -219,7 +221,7 @@ def test_add_lint_suppression_creates_a_block_when_absent():
     )
 
 
-def test_add_lint_suppression_appends_to_a_block_list():
+def test_add_lint_suppression_appends_to_a_block_list() -> None:
     lines, added = add_lint_suppression(_item(_SUPPRESSED), "x_code")
     assert added
     assert "".join(lines) == _SUPPRESSED.replace(
@@ -228,7 +230,9 @@ def test_add_lint_suppression_appends_to_a_block_list():
     )
 
 
-def test_add_lint_suppression_appends_to_a_flow_list_keeping_its_comment():
+def test_add_lint_suppression_appends_to_a_flow_list_keeping_its_comment() -> (
+    None
+):
     text = (
         "- id: TST-01-001\n  lint_suppress: [a_code]  # note\n  statement: x\n"
     )
@@ -244,13 +248,15 @@ def test_add_lint_suppression_appends_to_a_flow_list_keeping_its_comment():
         "- id: TST-01-001\n  lint_suppress: ['phantom_path_ref']\n",
     ],
 )
-def test_add_lint_suppression_reports_a_present_code(text):
+def test_add_lint_suppression_reports_a_present_code(text: str) -> None:
     lines, added = add_lint_suppression(_item(text), "phantom_path_ref")
     assert not added
     assert "".join(lines) == text
 
 
-def test_append_list_field_keeps_a_block_scalar_ending_in_a_hash_line():
+def test_append_list_field_keeps_a_block_scalar_ending_in_a_hash_line() -> (
+    None
+):
     """A ``#`` line deeper than the fields is scalar text, not a comment.
 
     UCORG-01-003's ``rationale: >-`` ends with the line ``#3377.``; treating
@@ -279,12 +285,12 @@ def test_append_list_field_keeps_a_block_scalar_ending_in_a_hash_line():
     )
 
 
-def test_append_list_field_refuses_duplicate_values():
+def test_append_list_field_refuses_duplicate_values() -> None:
     with pytest.raises(ValueError, match="duplicate values"):
         append_list_field(_item(_PLAIN), "stories", ["s1", "s1"])
 
 
-def test_inserted_lines_copy_a_crlf_line_ending():
+def test_inserted_lines_copy_a_crlf_line_ending() -> None:
     text = _PLAIN.replace("\n", "\r\n")
     lines = append_list_field(_item(text), "stories", ["s1"])
     assert all(line.endswith("\r\n") for line in lines)
@@ -298,14 +304,16 @@ def test_inserted_lines_copy_a_crlf_line_ending():
         assert all(line.endswith("\r\n") for line in added_lines)
 
 
-def test_add_lint_suppression_refuses_an_unparseable_block_entry():
+def test_add_lint_suppression_refuses_an_unparseable_block_entry() -> None:
     """Stopping at the bad entry would insert mid-list and miss later codes."""
     text = "- id: TST-01-001\n  lint_suppress:\n  - a-code\n  - b_code\n"
     with pytest.raises(ValueError, match="unparseable lint_suppress entry"):
         add_lint_suppression(_item(text), "x_code")
 
 
-def test_remove_lint_suppression_refuses_a_blank_line_inside_the_list():
+def test_remove_lint_suppression_refuses_a_blank_line_inside_the_list() -> (
+    None
+):
     """YAML continues the list past the blank line; stopping there strands
     ``b_code`` under whatever field the edit leaves above it."""
     text = "- id: TST-01-001\n  lint_suppress:\n  - a_code\n\n  - b_code\n"
@@ -313,7 +321,7 @@ def test_remove_lint_suppression_refuses_a_blank_line_inside_the_list():
         remove_lint_suppression(_item(text), "a_code")
 
 
-def test_remove_lint_suppression_allows_a_blank_line_after_the_list():
+def test_remove_lint_suppression_allows_a_blank_line_after_the_list() -> None:
     text = "- id: TST-01-001\n  lint_suppress:\n  - a_code\n\n  statement: x\n"
     lines, removed = remove_lint_suppression(_item(text), "a_code")
     assert removed
@@ -325,7 +333,7 @@ _COMMENTED_HEADER = (
 )
 
 
-def test_add_lint_suppression_handles_a_commented_block_header():
+def test_add_lint_suppression_handles_a_commented_block_header() -> None:
     lines, added = add_lint_suppression(_item(_COMMENTED_HEADER), "x_code")
     assert added
     assert "".join(lines) == _COMMENTED_HEADER.replace(
@@ -333,7 +341,7 @@ def test_add_lint_suppression_handles_a_commented_block_header():
     )
 
 
-def test_remove_lint_suppression_handles_a_commented_block_header():
+def test_remove_lint_suppression_handles_a_commented_block_header() -> None:
     lines, removed = remove_lint_suppression(
         _item(_COMMENTED_HEADER), "a_code"
     )
@@ -363,7 +371,7 @@ def test_remove_lint_suppression_handles_a_commented_block_header():
     ],
     ids=["empty-flow", "quoted-flow-comment", "empty-block", "deep-block"],
 )
-def test_add_lint_suppression_list_shapes(text, expected):
+def test_add_lint_suppression_list_shapes(text: str, expected: str) -> None:
     lines, added = add_lint_suppression(_item(text), "x_code")
     assert added
     assert "".join(lines) == expected
@@ -385,7 +393,7 @@ class TestSuppressionReason:
         ],
         ids=["comment-before", "same-line", "header", "flow", "own-of-two"],
     )
-    def test_reads_the_reason(self, suppress):
+    def test_reads_the_reason(self, suppress: str) -> None:
         (item,) = _items(f"  - id: TST-01-001\n{suppress}    kind: process\n")
         assert suppression_reason(item, "compound_statement") == "one choice"
 
@@ -412,11 +420,11 @@ class TestSuppressionReason:
             "multi-line-flow",
         ],
     )
-    def test_no_reason_is_none(self, suppress):
+    def test_no_reason_is_none(self, suppress: str) -> None:
         (item,) = _items(f"  - id: TST-01-001\n{suppress}    kind: process\n")
         assert suppression_reason(item, "compound_statement") is None
 
-    def test_a_comment_on_another_entry_is_not_the_reason(self):
+    def test_a_comment_on_another_entry_is_not_the_reason(self) -> None:
         text = (
             "  - id: TST-01-001\n"
             "    lint_suppress:\n"

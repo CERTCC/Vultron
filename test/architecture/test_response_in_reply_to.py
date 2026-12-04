@@ -32,7 +32,7 @@ import pkgutil
 from typing import Any
 
 import pytest
-from pydantic import ValidationError
+from pydantic import BaseModel, ValidationError
 
 import vultron.wire.as2.vocab.activities as activities_pkg
 from test.architecture._vocab_example_corpus import activity_examples
@@ -74,16 +74,18 @@ def _response_classes() -> dict[str, type[Any]]:
         activities_pkg.__path__, f"{activities_pkg.__name__}."
     ):
         module = importlib.import_module(info.name)
-        for name, value in vars(module).items():
-            if (
-                inspect.isclass(value)
+        found.update(
+            {
+                name: value
+                for name, value in vars(module).items()
+                if inspect.isclass(value)
                 and value.__module__ == module.__name__
                 and (
                     issubclass(value, _RESPONSE_BASES)
                     or value in _RESPONSES_BY_MEANING
                 )
-            ):
-                found[name] = value
+            }
+        )
     return found
 
 
@@ -99,7 +101,7 @@ _CLASSES = _response_classes()
 _SAMPLES = _samples()
 
 
-def _names_what_it_answers(cls: type[Any], sample: Any) -> bool:
+def _names_what_it_answers(cls: type[Any], sample: BaseModel) -> bool:
     """Whether *cls*, built from *sample* without ``inReplyTo``, still has one."""
     # Not ``exclude_none``: a nested object's ``None`` author time is stated,
     # and a required time left out would be refused (ADR-0176).

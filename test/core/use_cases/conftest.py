@@ -14,10 +14,10 @@
 
 import pytest
 
-from test.support.received import received_event
+from test.support.received import MakePayload, received_event
 
 
 @pytest.fixture
-def make_payload():
+def make_payload() -> MakePayload:
     """Return a helper that extracts the received event for an AS2 activity."""
     return received_event

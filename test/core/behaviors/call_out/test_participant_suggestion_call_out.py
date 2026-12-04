@@ -22,7 +22,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
 from datetime import timedelta
 
 import py_trees
@@ -116,7 +116,7 @@ class _SlowPort(_Port):
 
 
 @pytest.fixture(autouse=True)
-def _clean_blackboard():
+def _clean_blackboard() -> Iterator[None]:
     py_trees.blackboard.Blackboard.clear()
     yield
     py_trees.blackboard.Blackboard.clear()

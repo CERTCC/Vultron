@@ -19,6 +19,7 @@ from datetime import datetime
 from typing import cast
 
 from py_trees.common import Status
+from pydantic import ValidationError
 
 from vultron.core.behaviors.act_key_ports import (
     act_key_ports,
@@ -75,6 +76,7 @@ from vultron.errors import (
     VultronError,
     VultronInvalidStateTransitionError,
     VultronNotFoundError,
+    VultronValidationError,
 )
 
 
@@ -257,12 +259,14 @@ class ApplyEmbargoTeardownNode(ApplyEmbargoChangeFromLedgerNode):
         carried = snapshot.get("object")
         embargo_id = _extract_id_from_field(carried)
         if embargo_id is None or not isinstance(carried, dict):
-            raise TypeError("the Update carries no EmbargoEvent inline")
+            raise VultronValidationError(
+                "the Update carries no EmbargoEvent inline"
+            )
         activity_id = snapshot.get("id")
         if not isinstance(activity_id, str) or not activity_id:
-            raise TypeError("the Update names no id")
+            raise VultronValidationError("the Update names no id")
         # A missing termination is refused by validation, as a missing cause
-        # is (ValueError, EMB-13-012).
+        # is (ValidationError, EMB-13-012).
         termination = EmbargoTermination.model_validate(
             project_wire_snapshot_to_core(
                 EmbargoTermination, carried.get(_TERMINATION)
@@ -284,8 +288,8 @@ class ApplyEmbargoTeardownNode(ApplyEmbargoChangeFromLedgerNode):
             return super().update()  # Regime 2, or a malformed entry
         try:
             step = cast(RegisterStep, self._change(entry))
-        except TypeError, ValueError:
-            return super().update()  # reported by the frame
+        except VultronValidationError, ValidationError:
+            return super().update()  # malformed: reported by the frame
         if case.active_embargo_id != step.embargo_id:
             self.feedback_message = (
                 f"{self.name}: '{entry.semantic_type}' entry '{entry.id_}' names"

@@ -98,18 +98,31 @@ BT node helper methods MUST complete or raise a domain exception (e.g.
 returns `FAILURE`. A helper returning `None` fails silently with no
 `feedback_message` (ADR-0032).
 
-`update()` catches only the errors that say its condition is unmet: a
-`VultronError` after `except INTERNAL_FAULTS: raise`, or a narrower type, plus the
-parser's validation error at a node that validates received data. Every other
-error leaves the tree, and `BTBridge` marks it as internal (BTND-09-004,
-ADR-0223). The reason: a received verdict reads a plain `FAILURE` as a refusal, so
-a node that catches a store fault blames the sender for it (HP-01-003), and a
-`Selector` then tries its next branch on a false premise. Model:
-`note/nodes/creation.py` (`CreateNoteNode`); a node with nothing to catch, such as
-`SaveNoteNode`, has no `try` at all. An optional send (a pre-seed, an Announce
-beside a backfill) catches only `VultronError` too: a store fault queuing it still
-fails the act. `test/architecture/test_no_broad_except_outside_bt_update.py` fails
-on any broad catch in a node.
+`update()` catches only the specific error types that say its condition is
+unmet, plus the parser's validation error at a node that validates received data.
+Every other error leaves the tree. Only an escaping `VultronRefusalError` is a
+refusal; `BTBridge` marks any other exception, a `VultronError` that is not a
+refusal included, as internal (BTND-09-004, ADR-0223). The reason: a received
+verdict reads a plain `FAILURE` as a refusal, so a node that catches a store fault
+blames the sender for it (HP-01-003), and a `Selector` then tries its next branch
+on a false premise. Model: `note/nodes/creation.py` (`CreateNoteNode`); a node with
+nothing to catch, such as `SaveNoteNode`, has no `try` at all. An optional send (a
+pre-seed, an Announce beside a backfill) catches only refusals too: a store fault
+queuing it still fails the act. A new error class declares its side by inheriting
+`VultronRefusalError` or not, recorded in `test/architecture/test_error_sides.py`.
+`test/architecture/test_no_broad_except_outside_bt_update.py` fails on any broad
+catch in a node, on a catch of all of `VultronError`, and on an undeclared catch of
+every refusal.
+
+A bare built-in (`RuntimeError`, `ValueError`, `TypeError`, `IndexError`, `KeyError`,
+`AttributeError`) never says the condition is unmet, in a node or any helper under
+`vultron/core/behaviors/`: our own bug or store fault raises the same type, and the
+catch reads it as a refusal or a skip. A check that means "refused" raises a
+`VultronRefusalError` subtype at its source (`VultronValidationError` where Pydantic
+must absorb it); the ledger refusing our own commit is
+`VultronLedgerCommitRefusedError`, internal unless caught by name; "no status yet" is
+`current_status_or_none`; an optional blackboard key is read with `value_if_set`.
+The same test fails on any such catch outside its declared list (BTND-09-004).
 
 Call `_on_success()` (or any success-path side effect) **after** the `try` block,
 not inside it: inside, an unexpected error from the side effect is caught by the

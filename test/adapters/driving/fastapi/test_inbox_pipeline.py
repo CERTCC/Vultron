@@ -1,8 +1,7 @@
 import logging
-from typing import TypeAlias
+from typing import Never, Protocol, TypeAlias
 
 import pytest
-from pytest import MonkeyPatch
 
 from test.support.act_clock import ACT_AT
 from test.support.case_owner import CASE_OWNER_ID
@@ -14,10 +13,12 @@ from vultron.adapters.driving.fastapi.inbox_pipeline import (
     MAX_REQUEUE_ATTEMPTS,
     InboxPipeline,
 )
+from vultron.core.models.events.base import VultronEvent
 from vultron.core.models.pending_case_inbox import VultronPendingCaseInbox
 from vultron.core.models.protocols import PersistableModel
 from vultron.core.models.received_activity_record import ReceivedActivityRecord
 from vultron.core.models.use_case_result import HandlerResult
+from vultron.core.ports.case_persistence import CasePersistence
 from vultron.core.services.received_holding import records_awaiting_case
 from vultron.core.use_cases.received.actor import (
     AnnounceVulnerabilityCaseReceivedUseCase,
@@ -69,10 +70,16 @@ CASE_ID = "https://example.org/cases/case-ibp"
 UNKNOWN_CASE_ID = "https://example.org/cases/case-unknown"
 
 
+class _HoldsStore(Protocol):
+    """A received use case: it keeps the store it was built with."""
+
+    _dl: CasePersistence
+
+
 def _patch_execute_with_marker(
-    monkeypatch: MonkeyPatch, use_case_class: type, marker_id: str
+    monkeypatch: pytest.MonkeyPatch, use_case_class: type, marker_id: str
 ) -> None:
-    def _execute(self) -> HandlerResult:
+    def _execute(self: _HoldsStore) -> HandlerResult:
         self._dl.save(make(as_Note, id_=marker_id, content=marker_id))
         return HandlerResult.applied()
 
@@ -122,7 +129,7 @@ def _save_and_process(
     *,
     activity: as_Activity,
     objects: list[PersistableModel],
-):
+) -> tuple[VultronEvent | None, SqliteDataLayer]:
     pipeline, dl = test_pipeline
     for obj in objects:
         dl.save(obj)
@@ -130,7 +137,10 @@ def _save_and_process(
     return pipeline.process(activity.id_), dl
 
 
-def test_routing_safety_net_report_domain(test_pipeline, monkeypatch):
+def test_routing_safety_net_report_domain(
+    test_pipeline: tuple[InboxPipeline, SqliteDataLayer],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     marker_id = "https://example.org/markers/report"
     _patch_execute_with_marker(
         monkeypatch, CreateReportReceivedUseCase, marker_id
@@ -155,8 +165,9 @@ def test_routing_safety_net_report_domain(test_pipeline, monkeypatch):
 
 @pytest.mark.spec("OID-01-006")
 def test_a_slash_addressed_activity_runs_under_the_canonical_receiver(
-    test_pipeline, monkeypatch
-):
+    test_pipeline: tuple[InboxPipeline, SqliteDataLayer],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """``to: …/receiver/`` reaches the received use case as ``…/receiver``.
 
     The harness reads the receiving actor from the sender's ``to``, so it
@@ -185,7 +196,10 @@ def test_a_slash_addressed_activity_runs_under_the_canonical_receiver(
     assert dl.read(marker_id) is not None
 
 
-def test_routing_safety_net_case_domain(test_pipeline, monkeypatch):
+def test_routing_safety_net_case_domain(
+    test_pipeline: tuple[InboxPipeline, SqliteDataLayer],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     marker_id = "https://example.org/markers/case"
     _patch_execute_with_marker(
         monkeypatch, CreateCaseReceivedUseCase, marker_id
@@ -204,7 +218,10 @@ def test_routing_safety_net_case_domain(test_pipeline, monkeypatch):
     assert dl.read(marker_id) is not None
 
 
-def test_routing_safety_net_embargo_domain(test_pipeline, monkeypatch):
+def test_routing_safety_net_embargo_domain(
+    test_pipeline: tuple[InboxPipeline, SqliteDataLayer],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     marker_id = "https://example.org/markers/embargo"
     _patch_execute_with_marker(
         monkeypatch, InviteToEmbargoOnCaseReceivedUseCase, marker_id
@@ -233,7 +250,10 @@ def test_routing_safety_net_embargo_domain(test_pipeline, monkeypatch):
     assert dl.read(marker_id) is not None
 
 
-def test_routing_safety_net_note_domain(test_pipeline, monkeypatch):
+def test_routing_safety_net_note_domain(
+    test_pipeline: tuple[InboxPipeline, SqliteDataLayer],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     marker_id = "https://example.org/markers/note"
     _patch_execute_with_marker(
         monkeypatch, AddNoteToCaseReceivedUseCase, marker_id
@@ -260,7 +280,10 @@ def test_routing_safety_net_note_domain(test_pipeline, monkeypatch):
     assert dl.read(marker_id) is not None
 
 
-def test_routing_safety_net_actor_domain(test_pipeline, monkeypatch):
+def test_routing_safety_net_actor_domain(
+    test_pipeline: tuple[InboxPipeline, SqliteDataLayer],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     marker_id = "https://example.org/markers/actor"
     _patch_execute_with_marker(
         monkeypatch, AnnounceVulnerabilityCaseReceivedUseCase, marker_id
@@ -282,7 +305,10 @@ def test_routing_safety_net_actor_domain(test_pipeline, monkeypatch):
     assert dl.read(marker_id) is not None
 
 
-def test_routing_safety_net_status_domain(test_pipeline, monkeypatch):
+def test_routing_safety_net_status_domain(
+    test_pipeline: tuple[InboxPipeline, SqliteDataLayer],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     marker_id = "https://example.org/markers/status"
     _patch_execute_with_marker(
         monkeypatch, AddCaseStatusToCaseReceivedUseCase, marker_id
@@ -313,7 +339,10 @@ def test_routing_safety_net_status_domain(test_pipeline, monkeypatch):
     assert dl.read(marker_id) is not None
 
 
-def test_routing_safety_net_sync_domain(test_pipeline, monkeypatch):
+def test_routing_safety_net_sync_domain(
+    test_pipeline: tuple[InboxPipeline, SqliteDataLayer],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     marker_id = "https://example.org/markers/sync"
     _patch_execute_with_marker(
         monkeypatch, AddLedgerEntryReceivedUseCase, marker_id
@@ -348,7 +377,9 @@ def test_routing_safety_net_sync_domain(test_pipeline, monkeypatch):
     assert dl.read(marker_id) is not None
 
 
-def test_process_defers_unknown_case_activity(test_pipeline):
+def test_process_defers_unknown_case_activity(
+    test_pipeline: tuple[InboxPipeline, SqliteDataLayer],
+) -> None:
     pipeline, dl = test_pipeline
     note = make(
         as_Note, id_="https://example.org/notes/n-ibp-def", content="defer"
@@ -379,8 +410,9 @@ def test_process_defers_unknown_case_activity(test_pipeline):
 
 @pytest.mark.spec("PCR-06-005")
 def test_stub_invite_for_unknown_case_is_dispatched_not_deferred(
-    test_pipeline, monkeypatch
-):
+    test_pipeline: tuple[InboxPipeline, SqliteDataLayer],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """The stub Invite precedes its case, so the pipeline dispatches it (#4915).
 
     The invitee holds no replica until it answers the Invite (MV-10-005), so
@@ -421,8 +453,9 @@ def test_stub_invite_for_unknown_case_is_dispatched_not_deferred(
 
 
 def test_create_case_with_correct_context_not_deferred(
-    test_pipeline, monkeypatch
-):
+    test_pipeline: tuple[InboxPipeline, SqliteDataLayer],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """AC-4 (ADR-0045): Create(VulnerabilityCase) with context=case_uri is NOT
     deferred even when the case does not yet exist in the DataLayer.
 
@@ -475,8 +508,9 @@ def test_create_case_with_correct_context_not_deferred(
 
 
 def test_process_requeues_activity_on_validation_error(
-    test_pipeline, monkeypatch
-):
+    test_pipeline: tuple[InboxPipeline, SqliteDataLayer],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """VultronValidationError from dispatch must re-queue the item for retry.
 
     State-dependent validation errors (e.g. genesis-backfill-not-started) clear
@@ -491,7 +525,7 @@ def test_process_requeues_activity_on_validation_error(
         dl, "https://example.org/notes/n-ibp-val-err"
     )
 
-    def _raise_validation_error(**kwargs):
+    def _raise_validation_error(**kwargs: object) -> Never:
         raise VultronValidationError("injected validation failure")
 
     monkeypatch.setattr(ip_module, "dispatch", _raise_validation_error)
@@ -511,8 +545,9 @@ def test_process_requeues_activity_on_validation_error(
 
 
 def test_rehydrate_protocol_violation_returns_none_not_raises(
-    test_pipeline, monkeypatch
-):
+    test_pipeline: tuple[InboxPipeline, SqliteDataLayer],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """AC-2 (#3044): VultronProtocolViolationError from rehydrate() must not
     propagate — it is a permanent failure, return None, do not re-queue.
 
@@ -521,7 +556,7 @@ def test_rehydrate_protocol_violation_returns_none_not_raises(
     """
     import vultron.adapters.driving.fastapi.inbox_pipeline as ip_module
 
-    def _raise_protocol(*args, **kwargs):
+    def _raise_protocol(*args: object, **kwargs: object) -> Never:
         raise VultronProtocolViolationError("rehydrate protocol violation")
 
     monkeypatch.setattr(
@@ -538,8 +573,9 @@ def test_rehydrate_protocol_violation_returns_none_not_raises(
 
 
 def test_rehydrate_generic_exception_returns_none_not_raises(
-    test_pipeline, monkeypatch
-):
+    test_pipeline: tuple[InboxPipeline, SqliteDataLayer],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """AC-2 (#3044): Any exception from rehydrate() must not propagate out of
     the pipeline — return None and re-queue for transient failures.
 
@@ -548,7 +584,7 @@ def test_rehydrate_generic_exception_returns_none_not_raises(
     """
     import vultron.adapters.driving.fastapi.inbox_pipeline as ip_module
 
-    def _raise_generic(*args, **kwargs):
+    def _raise_generic(*args: object, **kwargs: object) -> Never:
         raise RuntimeError("simulated rehydration failure")
 
     monkeypatch.setattr(
@@ -565,7 +601,10 @@ def test_rehydrate_generic_exception_returns_none_not_raises(
     )
 
 
-def test_protocol_violation_error_does_not_requeue(test_pipeline, monkeypatch):
+def test_protocol_violation_error_does_not_requeue(
+    test_pipeline: tuple[InboxPipeline, SqliteDataLayer],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """VultronProtocolViolationError from dispatch must NOT re-queue the item.
 
     A protocol violation (e.g. bare-URI participants in Create(VulnerabilityCase))
@@ -579,7 +618,7 @@ def test_protocol_violation_error_does_not_requeue(test_pipeline, monkeypatch):
         dl, "https://example.org/notes/n-ibp-proto-viol"
     )
 
-    def _raise_protocol_violation(**kwargs):
+    def _raise_protocol_violation(**kwargs: object) -> Never:
         raise VultronProtocolViolationError(
             "injected protocol violation — bare-URI participant"
         )
@@ -626,7 +665,7 @@ def _drain_cycles(
 )
 def test_requeue_stops_after_max_attempts(
     test_pipeline: PipelineFixture,
-    monkeypatch: MonkeyPatch,
+    monkeypatch: pytest.MonkeyPatch,
     caplog: pytest.LogCaptureFixture,
     exc: Exception,
 ) -> None:
@@ -659,7 +698,7 @@ def test_requeue_stops_after_max_attempts(
 
 
 def test_successful_dispatch_resets_requeue_budget(
-    test_pipeline: PipelineFixture, monkeypatch: MonkeyPatch
+    test_pipeline: PipelineFixture, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """A dispatch that succeeds clears the item's failure count, so a later
     failure of the same item gets the full retry budget again (#2901)."""
@@ -694,7 +733,7 @@ def test_successful_dispatch_resets_requeue_budget(
 
 
 def test_failure_after_dispatch_is_still_bounded(
-    test_pipeline: PipelineFixture, monkeypatch: MonkeyPatch
+    test_pipeline: PipelineFixture, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """A failure raised after a successful dispatch — here, the pending-case
     replay that follows a case bootstrap — still spends the retry budget, so
@@ -726,7 +765,7 @@ def test_failure_after_dispatch_is_still_bounded(
 
 @pytest.mark.spec("IBP-01-001")
 def test_an_item_with_nothing_held_resets_requeue_budget(
-    test_pipeline: PipelineFixture, monkeypatch: MonkeyPatch
+    test_pipeline: PipelineFixture, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """An item no held record owes a replay is not re-queued, so its failure
     count is cleared: held again later, it gets the full retry budget."""
@@ -771,7 +810,7 @@ def test_an_item_with_nothing_held_resets_requeue_budget(
 )
 def test_bootstrap_replays_only_when_the_verdict_took_effect(
     test_pipeline: PipelineFixture,
-    monkeypatch: MonkeyPatch,
+    monkeypatch: pytest.MonkeyPatch,
     verdict: HandlerResult,
     replays: bool,
 ) -> None:
@@ -800,7 +839,7 @@ def test_bootstrap_replays_only_when_the_verdict_took_effect(
 
 
 def test_deferral_resets_requeue_budget(
-    test_pipeline: PipelineFixture, monkeypatch: MonkeyPatch
+    test_pipeline: PipelineFixture, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """An item deferred to the pending-case queue after earlier failures is
     replayed with the full retry budget, not what was left of it (#2901)."""

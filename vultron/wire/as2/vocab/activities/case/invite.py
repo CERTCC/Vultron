@@ -14,7 +14,7 @@
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 """Case invitations: the stub Invite, the full-case Invite and their replies."""
 
-from typing import Any, ClassVar
+from typing import ClassVar, Self
 
 from pydantic import Field, model_validator
 
@@ -23,6 +23,7 @@ from vultron.wire.as2.vocab.activities.base import (
     reply_to_object,
 )
 from vultron.wire.as2.vocab.activities.case.named_case import PreviewedCase
+from vultron.wire.as2.vocab.base.objects.activities.base import as_Activity
 from vultron.wire.as2.vocab.base.objects.activities.transitive import (
     as_Accept,
     as_Invite,
@@ -96,7 +97,7 @@ class _RmRejectInviteToCaseActivity(RepliesToObject, as_Reject):
     )
 
 
-def _check_ledger_position(activity: Any, what: str) -> None:
+def _check_ledger_position(activity: as_Activity, what: str) -> None:
     """Require *activity* to state its sender's ledger position.
 
     The full-case Invite and its replies carry it in ``ledgerPosition``, the
@@ -128,12 +129,16 @@ class _RmInviteToFullCaseActivity(as_Invite):
     inline_required_refs: ClassVar[frozenset[str]] = frozenset({"target"})
 
     @model_validator(mode="after")
-    def _states_a_ledger_position(self):
+    def _states_a_ledger_position(self) -> Self:
         _check_ledger_position(self, "the full-case Invite")
         return self
 
 
-def _check_full_case_reply(reply: Any) -> None:
+def _check_full_case_reply(
+    reply: _RmAcceptFullCaseInviteActivity
+    | _RmTentativeRejectFullCaseInviteActivity
+    | _RmRejectFullCaseInviteActivity,
+) -> None:
     """Shared rules of the three replies to the full-case Invite.
 
     A reply carries the replier's ledger position in ``ledgerPosition``
@@ -155,7 +160,7 @@ class _RmAcceptFullCaseInviteActivity(as_Accept):
     )
 
     @model_validator(mode="after")
-    def _validate_reply(self):
+    def _validate_reply(self) -> Self:
         _check_full_case_reply(self)
         return self
 
@@ -171,7 +176,7 @@ class _RmTentativeRejectFullCaseInviteActivity(as_TentativeReject):
     )
 
     @model_validator(mode="after")
-    def _validate_reply(self):
+    def _validate_reply(self) -> Self:
         _check_full_case_reply(self)
         return self
 
@@ -187,6 +192,6 @@ class _RmRejectFullCaseInviteActivity(as_Reject):
     )
 
     @model_validator(mode="after")
-    def _validate_reply(self):
+    def _validate_reply(self) -> Self:
         _check_full_case_reply(self)
         return self

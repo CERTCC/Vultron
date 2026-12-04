@@ -31,40 +31,40 @@ from vultron.core.states.cs import CS_pxa
 
 
 class TestPxaIsEmbargoEligible:
-    def test_pxa_baseline_is_eligible(self):
+    def test_pxa_baseline_is_eligible(self) -> None:
         """CS_pxa.pxa (all-lowercase) means no public info — eligible."""
         assert pxa_is_embargo_eligible(CS_pxa.pxa) is True
 
-    def test_public_aware_is_not_eligible(self):
+    def test_public_aware_is_not_eligible(self) -> None:
         """P bit set — public aware, embargo creation window closed."""
         assert pxa_is_embargo_eligible(CS_pxa.Pxa) is False
 
-    def test_exploit_public_is_not_eligible(self):
+    def test_exploit_public_is_not_eligible(self) -> None:
         """X bit set — exploit published."""
         assert pxa_is_embargo_eligible(CS_pxa.pXa) is False
 
-    def test_attacks_observed_is_not_eligible(self):
+    def test_attacks_observed_is_not_eligible(self) -> None:
         """A bit set — attacks observed."""
         assert pxa_is_embargo_eligible(CS_pxa.pxA) is False
 
-    def test_px_set_is_not_eligible(self):
+    def test_px_set_is_not_eligible(self) -> None:
         assert pxa_is_embargo_eligible(CS_pxa.PXa) is False
 
-    def test_pa_set_is_not_eligible(self):
+    def test_pa_set_is_not_eligible(self) -> None:
         assert pxa_is_embargo_eligible(CS_pxa.PxA) is False
 
-    def test_xa_set_is_not_eligible(self):
+    def test_xa_set_is_not_eligible(self) -> None:
         assert pxa_is_embargo_eligible(CS_pxa.pXA) is False
 
-    def test_pxa_all_set_is_not_eligible(self):
+    def test_pxa_all_set_is_not_eligible(self) -> None:
         assert pxa_is_embargo_eligible(CS_pxa.PXA) is False
 
     @pytest.mark.parametrize("state", [s for s in CS_pxa if s != CS_pxa.pxa])
-    def test_all_non_baseline_states_ineligible(self, state: CS_pxa):
+    def test_all_non_baseline_states_ineligible(self, state: CS_pxa) -> None:
         """Every state other than CS_pxa.pxa is embargo-ineligible."""
         assert pxa_is_embargo_eligible(state) is False
 
-    def test_only_baseline_is_eligible(self):
+    def test_only_baseline_is_eligible(self) -> None:
         eligible = [s for s in CS_pxa if pxa_is_embargo_eligible(s)]
         assert eligible == [CS_pxa.pxa]
 
@@ -94,22 +94,22 @@ def _case(
 
 @pytest.mark.spec("EMB-04-002")
 class TestRejectionEndsEmbargo:
-    def test_the_last_revision_after_disclosure_ends_the_embargo(self):
+    def test_the_last_revision_after_disclosure_ends_the_embargo(self) -> None:
         assert rejection_ends_embargo(_case(), _REVISION) is True
 
-    def test_no_public_info_returns_to_the_prior_terms(self):
+    def test_no_public_info_returns_to_the_prior_terms(self) -> None:
         assert (
             rejection_ends_embargo(_case(pxa=CS_pxa.pxa), _REVISION) is False
         )
 
-    def test_another_open_revision_keeps_the_negotiation_open(self):
+    def test_another_open_revision_keeps_the_negotiation_open(self) -> None:
         """EP-08-001: only the last open revision decides the revision."""
         assert rejection_ends_embargo(_case(others=True), _REVISION) is False
 
-    def test_an_initial_proposal_has_no_prior_terms(self):
+    def test_an_initial_proposal_has_no_prior_terms(self) -> None:
         assert rejection_ends_embargo(_case(active=False), _REVISION) is False
 
-    def test_an_embargo_that_is_not_open_is_not_a_revision(self):
+    def test_an_embargo_that_is_not_open_is_not_a_revision(self) -> None:
         assert rejection_ends_embargo(_case(), _ACTIVE) is False
 
 
@@ -123,16 +123,18 @@ class TestEmbargoOutlivesDisclosure:
         case.apply_embargo_register_step(rejection_changes(_REVISION))
         return case
 
-    def test_the_prior_terms_standing_after_disclosure_outlive_it(self):
+    def test_the_prior_terms_standing_after_disclosure_outlive_it(
+        self,
+    ) -> None:
         assert embargo_outlives_disclosure(self._rejected(_case())) is True
 
-    def test_no_public_info_lets_the_prior_terms_stand(self):
+    def test_no_public_info_lets_the_prior_terms_stand(self) -> None:
         case = self._rejected(_case(pxa=CS_pxa.pxa))
         assert embargo_outlives_disclosure(case) is False
 
-    def test_an_open_proposal_keeps_the_negotiation_open(self):
+    def test_an_open_proposal_keeps_the_negotiation_open(self) -> None:
         assert embargo_outlives_disclosure(_case()) is False
 
-    def test_no_embargo_in_force_has_nothing_to_end(self):
+    def test_no_embargo_in_force_has_nothing_to_end(self) -> None:
         case = self._rejected(_case(active=False))
         assert embargo_outlives_disclosure(case) is False

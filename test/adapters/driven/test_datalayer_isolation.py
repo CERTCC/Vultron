@@ -17,6 +17,9 @@ isolation, record_outbox_item cross-scope queuing, and get_datalayer("https://te
 caching behaviour.
 """
 
+from collections.abc import Iterator
+from pathlib import Path
+
 import pytest
 
 from test.support.case_owner import (
@@ -62,7 +65,7 @@ def _record_obj(
 
 
 @pytest.fixture(autouse=True)
-def reset_instances():
+def reset_instances() -> Iterator[None]:
     """Ensure each test starts with a clean set of DataLayer instances."""
     reset_datalayer()
     yield
@@ -77,7 +80,7 @@ def reset_instances():
 class TestActorIdScoping:
     """Every DataLayer belongs to exactly one actor (ADR-0073)."""
 
-    def test_actor_id_is_required(self):
+    def test_actor_id_is_required(self) -> None:
         """There is no unscoped DataLayer to construct.
 
         Replaces a test that asserted ``dl._actor_id is None`` for a
@@ -88,11 +91,11 @@ class TestActorIdScoping:
         with pytest.raises(TypeError):
             SqliteDataLayer("sqlite:///:memory:")  # type: ignore[call-arg]
 
-    def test_actor_id_set_for_scoped_datalayer(self):
+    def test_actor_id_set_for_scoped_datalayer(self) -> None:
         dl = SqliteDataLayer("sqlite:///:memory:", actor_id="alice")
         assert dl._actor_id == "alice"
 
-    def test_different_actors_have_different_actor_ids(self):
+    def test_different_actors_have_different_actor_ids(self) -> None:
         dl_a = SqliteDataLayer("sqlite:///:memory:", actor_id="alice")
         dl_b = SqliteDataLayer("sqlite:///:memory:", actor_id="bob")
         assert dl_a._actor_id != dl_b._actor_id
@@ -112,11 +115,13 @@ class TestRecordIsolation:
     """
 
     @pytest.fixture
-    def shared_db(self, tmp_path):
+    def shared_db(self, tmp_path: Path) -> str:
         """Return a SQLite URL pointing to a shared file-backed database."""
         return f"sqlite:///{tmp_path / 'shared.sqlite'}"
 
-    def test_actor_a_record_not_visible_from_actor_b(self, shared_db):
+    def test_actor_a_record_not_visible_from_actor_b(
+        self, shared_db: str
+    ) -> None:
         dl_a = SqliteDataLayer(shared_db, actor_id="alice")
         dl_b = SqliteDataLayer(shared_db, actor_id="bob")
 
@@ -124,7 +129,7 @@ class TestRecordIsolation:
         result = dl_b.read("https://example.org/r/001")
         assert result is None
 
-    def test_no_global_view_exists(self, shared_db):
+    def test_no_global_view_exists(self, shared_db: str) -> None:
         """No DataLayer can read across actors.
 
         Replaces ``test_actor_a_record_visible_from_shared_datalayer``, which
@@ -137,7 +142,7 @@ class TestRecordIsolation:
         dl_b = SqliteDataLayer(shared_db, actor_id="bob")
         assert dl_b.read("https://example.org/r/002") is None
 
-    def test_actor_a_record_visible_to_itself(self, shared_db):
+    def test_actor_a_record_visible_to_itself(self, shared_db: str) -> None:
         dl_a = SqliteDataLayer(shared_db, actor_id="alice")
 
         dl_a.create(_record("https://example.org/r/003"))
@@ -171,11 +176,13 @@ class TestCrossActorReplicaIsolation:
     CASE_ID = "urn:uuid:11111111-1111-1111-1111-111111111111"
 
     @pytest.fixture
-    def db_url(self, tmp_path):
+    def db_url(self, tmp_path: Path) -> str:
         """One configured storage location shared by both actors."""
         return f"sqlite:///{tmp_path / 'vultron.sqlite'}"
 
-    def test_both_actors_can_create_the_same_object_id(self, db_url):
+    def test_both_actors_can_create_the_same_object_id(
+        self, db_url: str
+    ) -> None:
         """Neither actor's create() may be refused because of the other's."""
         dl_a = SqliteDataLayer(db_url, actor_id=self.ACTOR_A)
         dl_b = SqliteDataLayer(db_url, actor_id=self.ACTOR_B)
@@ -188,7 +195,9 @@ class TestCrossActorReplicaIsolation:
         assert dl_a.read(self.CASE_ID) is not None
         assert dl_b.read(self.CASE_ID) is not None
 
-    def test_second_actor_can_read_back_its_own_replica(self, db_url):
+    def test_second_actor_can_read_back_its_own_replica(
+        self, db_url: str
+    ) -> None:
         """A replica the actor created MUST be readable by that actor."""
         dl_a = SqliteDataLayer(db_url, actor_id=self.ACTOR_A)
         dl_b = SqliteDataLayer(db_url, actor_id=self.ACTOR_B)
@@ -201,7 +210,9 @@ class TestCrossActorReplicaIsolation:
             " landed in another actor's row (#2238)"
         )
 
-    def test_one_actors_write_cannot_change_what_another_reads(self, db_url):
+    def test_one_actors_write_cannot_change_what_another_reads(
+        self, db_url: str
+    ) -> None:
         """The core invariant: writes never cross the actor boundary."""
         dl_a = SqliteDataLayer(db_url, actor_id=self.ACTOR_A)
         dl_b = SqliteDataLayer(db_url, actor_id=self.ACTOR_B)
@@ -236,23 +247,23 @@ class TestCrossActorReplicaIsolation:
 class TestInboxMethods:
     """Per-actor DataLayer inbox_append / inbox_list / inbox_pop."""
 
-    def test_inbox_starts_empty(self):
+    def test_inbox_starts_empty(self) -> None:
         dl = SqliteDataLayer("sqlite:///:memory:", actor_id="alice")
         assert dl.inbox_list() == []
 
-    def test_inbox_append_then_list(self):
+    def test_inbox_append_then_list(self) -> None:
         dl = SqliteDataLayer("sqlite:///:memory:", actor_id="alice")
         dl.inbox_append("https://example.org/activities/001")
         items = dl.inbox_list()
         assert items == ["https://example.org/activities/001"]
 
-    def test_inbox_append_multiple(self):
+    def test_inbox_append_multiple(self) -> None:
         dl = SqliteDataLayer("sqlite:///:memory:", actor_id="alice")
         dl.inbox_append("https://example.org/activities/001")
         dl.inbox_append("https://example.org/activities/002")
         assert len(dl.inbox_list()) == 2
 
-    def test_inbox_pop_returns_first_then_removes(self):
+    def test_inbox_pop_returns_first_then_removes(self) -> None:
         dl = SqliteDataLayer("sqlite:///:memory:", actor_id="alice")
         dl.inbox_append("https://example.org/activities/001")
         dl.inbox_append("https://example.org/activities/002")
@@ -261,11 +272,11 @@ class TestInboxMethods:
         remaining = dl.inbox_list()
         assert len(remaining) == 1
 
-    def test_inbox_pop_on_empty_returns_none(self):
+    def test_inbox_pop_on_empty_returns_none(self) -> None:
         dl = SqliteDataLayer("sqlite:///:memory:", actor_id="alice")
         assert dl.inbox_pop() is None
 
-    def test_inbox_is_isolated_between_actors(self):
+    def test_inbox_is_isolated_between_actors(self) -> None:
         dl_a = SqliteDataLayer("sqlite:///:memory:", actor_id="alice")
         dl_b = SqliteDataLayer("sqlite:///:memory:", actor_id="bob")
 
@@ -281,17 +292,17 @@ class TestInboxMethods:
 class TestOutboxMethods:
     """Per-actor DataLayer outbox_append / outbox_list / outbox_pop."""
 
-    def test_outbox_starts_empty(self):
+    def test_outbox_starts_empty(self) -> None:
         dl = SqliteDataLayer("sqlite:///:memory:", actor_id="alice")
         assert dl.outbox_list() == []
 
-    def test_outbox_append_then_list(self):
+    def test_outbox_append_then_list(self) -> None:
         dl = SqliteDataLayer("sqlite:///:memory:", actor_id="alice")
         dl.outbox_append("https://example.org/activities/sent-001")
         items = dl.outbox_list()
         assert items == ["https://example.org/activities/sent-001"]
 
-    def test_outbox_pop_returns_first_then_removes(self):
+    def test_outbox_pop_returns_first_then_removes(self) -> None:
         dl = SqliteDataLayer("sqlite:///:memory:", actor_id="alice")
         dl.outbox_append("https://example.org/activities/sent-001")
         dl.outbox_append("https://example.org/activities/sent-002")
@@ -299,11 +310,11 @@ class TestOutboxMethods:
         assert first == "https://example.org/activities/sent-001"
         assert len(dl.outbox_list()) == 1
 
-    def test_outbox_pop_on_empty_returns_none(self):
+    def test_outbox_pop_on_empty_returns_none(self) -> None:
         dl = SqliteDataLayer("sqlite:///:memory:", actor_id="alice")
         assert dl.outbox_pop() is None
 
-    def test_outbox_is_isolated_between_actors(self):
+    def test_outbox_is_isolated_between_actors(self) -> None:
         dl_a = SqliteDataLayer("sqlite:///:memory:", actor_id="alice")
         dl_b = SqliteDataLayer("sqlite:///:memory:", actor_id="bob")
 
@@ -332,10 +343,12 @@ class TestOutboxIsPerActorStore:
     """
 
     @pytest.fixture
-    def shared_db(self, tmp_path):
+    def shared_db(self, tmp_path: Path) -> str:
         return f"sqlite:///{tmp_path / 'shared.sqlite'}"
 
-    def test_outbox_append_reaches_only_its_own_actor(self, shared_db):
+    def test_outbox_append_reaches_only_its_own_actor(
+        self, shared_db: str
+    ) -> None:
         dl_alice = SqliteDataLayer(shared_db, actor_id="alice")
         dl_bob = SqliteDataLayer(shared_db, actor_id="bob")
 
@@ -345,7 +358,7 @@ class TestOutboxIsPerActorStore:
         assert dl_alice.outbox_list() == [activity_id]
         assert dl_bob.outbox_list() == []
 
-    def test_queues_do_not_mix(self, shared_db):
+    def test_queues_do_not_mix(self, shared_db: str) -> None:
         dl_alice = SqliteDataLayer(shared_db, actor_id="alice")
         dl_bob = SqliteDataLayer(shared_db, actor_id="bob")
 
@@ -359,7 +372,9 @@ class TestOutboxIsPerActorStore:
             "https://example.org/activities/for-bob"
         ]
 
-    def test_no_cross_actor_enqueue_method_remains(self, shared_db):
+    def test_no_cross_actor_enqueue_method_remains(
+        self, shared_db: str
+    ) -> None:
         """The explicit-actor enqueue form is gone from the adapter."""
         dl_alice = SqliteDataLayer(shared_db, actor_id="alice")
         assert not hasattr(dl_alice, "record_outbox_item")
@@ -369,33 +384,33 @@ class TestOutboxIsPerActorStore:
 class TestGetDatalayerFactory:
     """get_datalayer() returns per-actor cached instances."""
 
-    def test_shared_datalayer_is_singleton(self):
+    def test_shared_datalayer_is_singleton(self) -> None:
         dl1 = get_datalayer("https://test.example/api/v2/actors/test-actor")
         dl2 = get_datalayer("https://test.example/api/v2/actors/test-actor")
         assert dl1 is dl2
 
-    def test_actor_datalayer_is_cached(self):
+    def test_actor_datalayer_is_cached(self) -> None:
         dl1 = get_datalayer("alice")
         dl2 = get_datalayer("alice")
         assert dl1 is dl2
 
-    def test_different_actors_get_different_instances(self):
+    def test_different_actors_get_different_instances(self) -> None:
         dl_a = get_datalayer("alice")
         dl_b = get_datalayer("bob")
         assert dl_a is not dl_b
 
-    def test_instances_for_two_actors_are_distinct(self):
+    def test_instances_for_two_actors_are_distinct(self) -> None:
         dl_test_actor = get_datalayer(
             "https://test.example/api/v2/actors/test-actor"
         )
         dl_alice = get_datalayer("alice")
         assert dl_test_actor is not dl_alice
 
-    def test_actor_id_assigned_on_scoped_instance(self):
+    def test_actor_id_assigned_on_scoped_instance(self) -> None:
         dl = get_datalayer("vendorco")
         assert dl._actor_id == "vendorco"
 
-    def test_every_instance_carries_the_actor_it_was_asked_for(self):
+    def test_every_instance_carries_the_actor_it_was_asked_for(self) -> None:
         """There is no instance without an actor id (AC-2, at the factory).
 
         This replaces ``test_shared_instance_has_no_actor_id``, which asserted
@@ -414,7 +429,7 @@ class TestGetDatalayerFactory:
         with pytest.raises(TypeError):
             get_datalayer()  # type: ignore[call-arg]
 
-    def test_get_datalayer_full_uri_is_distinct_from_short_id(self):
+    def test_get_datalayer_full_uri_is_distinct_from_short_id(self) -> None:
         """get_datalayer keyed by full URI is distinct from the short-UUID instance.
 
         This documents the current (intentional) behavior: trigger routes must
@@ -436,7 +451,7 @@ class TestGetDatalayerFactory:
 class TestResetDatalayer:
     """reset_datalayer() clears one or all cached instances."""
 
-    def test_reset_all_clears_shared_and_per_actor(self):
+    def test_reset_all_clears_shared_and_per_actor(self) -> None:
         dl_shared = get_datalayer(
             "https://test.example/api/v2/actors/test-actor"
         )
@@ -452,7 +467,7 @@ class TestResetDatalayer:
         assert dl_shared_new is not dl_shared
         assert dl_alice_new is not dl_alice
 
-    def test_reset_specific_actor_only(self):
+    def test_reset_specific_actor_only(self) -> None:
         dl_alice = get_datalayer("alice")
         dl_bob = get_datalayer("bob")
 
@@ -464,7 +479,7 @@ class TestResetDatalayer:
         assert dl_alice_new is not dl_alice
         assert dl_bob_after is dl_bob
 
-    def test_reset_all_empties_the_registry(self):
+    def test_reset_all_empties_the_registry(self) -> None:
         get_datalayer("alice")
         get_datalayer("bob")
         assert set(get_all_actor_datalayers()) >= {"alice", "bob"}
@@ -473,5 +488,5 @@ class TestResetDatalayer:
 
         assert get_all_actor_datalayers() == {}
 
-    def test_reset_nonexistent_actor_is_safe(self):
+    def test_reset_nonexistent_actor_is_safe(self) -> None:
         reset_datalayer("nobody")  # must not raise

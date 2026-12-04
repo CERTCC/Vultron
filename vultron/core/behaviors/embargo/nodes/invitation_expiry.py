@@ -73,7 +73,7 @@ The CASE_MANAGER's relay (EP-09-002), its EMB-17-003 re-invite among them
 """
 
 
-def _snapshot_value(snapshot: dict[str, Any], key: str) -> Any:
+def _snapshot_value(snapshot: dict[str, Any], key: str) -> object:
     """*key* in *snapshot*, under its wire or its trailing-underscore spelling."""
     value = snapshot.get(key)
     return value if value is not None else snapshot.get(f"{key}_")

@@ -30,12 +30,13 @@ from test.support.ledger import commit_case_manager_closure
 from test.support.objects import authored_at, make
 from test.support.received import extract_stamped
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
-from vultron.core.behaviors.bridge import BTBridge
+from vultron.core.behaviors.bridge import BTBridge, BTExecutionResult
 from vultron.core.behaviors.case.nodes.post_close import (
     CaseOpenToExternalWritesNode,
     case_is_fully_closed,
 )
 from vultron.core.behaviors.case_id_scope import with_case_id
+from vultron.core.models.events import AnyReceivedEvent
 from vultron.wire.as2.factories import add_note_to_case_activity
 from vultron.wire.as2.vocab.base.objects.object_types import as_Note
 from vultron.wire.as2.vocab.objects.vulnerability_case import (
@@ -62,7 +63,7 @@ def _store(actor_id: str, closed: bool) -> SqliteDataLayer:
     return dl
 
 
-def _late_note_event():
+def _late_note_event() -> AnyReceivedEvent:
     note = make(as_Note, id_="https://example.org/notes/pc", content="late")
     activity = add_note_to_case_activity(
         note,
@@ -75,7 +76,9 @@ def _late_note_event():
     return extract_stamped(activity)
 
 
-def _run(dl: SqliteDataLayer, actor_id: str, case_id: str | None = None):
+def _run(
+    dl: SqliteDataLayer, actor_id: str, case_id: str | None = None
+) -> tuple[CaseOpenToExternalWritesNode, BTExecutionResult]:
     node = CaseOpenToExternalWritesNode()
     tree = py_trees.composites.Sequence(
         name="Probe", memory=False, children=[with_case_id(node, case_id)]
@@ -161,7 +164,8 @@ def test_a_case_naming_no_case_manager_records_no_closure() -> None:
     longer names a CASE_MANAGER, so there is no one to key the boundary on."""
     dl = _store(MANAGER, closed=True)
     held = dl.read_case(CASE_ID)
-    assert held is not None and case_is_fully_closed(dl, held)
+    assert held is not None
+    assert case_is_fully_closed(dl, held)
     unmanaged = held.model_copy(
         update={"case_participants": [], "actor_participant_index": {}}
     )

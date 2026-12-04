@@ -127,7 +127,7 @@ def demo_engage_path(
     reporter: as_Actor,
     vendor: as_Actor,
     coordinator: as_Actor | None = None,
-):
+) -> None:
     """
     Demonstrates the full happy-path case management workflow:
     submit → validate → create_case → engage → close.
@@ -196,7 +196,7 @@ def demo_defer_reengage_path(
     reporter: as_Actor,
     vendor: as_Actor,
     coordinator: as_Actor | None = None,
-):
+) -> None:
     """
     Demonstrates the defer-and-re-engage path:
     submit → validate → create_case → defer → re-engage → close.
@@ -284,7 +284,7 @@ def demo_invalidate_path(
     reporter: as_Actor,
     vendor: as_Actor,
     coordinator: as_Actor | None = None,
-):
+) -> None:
     """
     Demonstrates the invalidation path: submit → invalidate → close.
 

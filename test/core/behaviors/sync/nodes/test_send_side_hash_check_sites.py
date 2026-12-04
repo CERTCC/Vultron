@@ -28,6 +28,7 @@ everyone else gets it, and the fan-out returns ``SUCCESS`` (decided on #5120).
 """
 
 import logging
+from collections.abc import Callable
 from datetime import UTC, datetime
 from unittest.mock import MagicMock
 
@@ -41,9 +42,10 @@ from test.support.broken_ledger_entry import (
     broken_entries,
     tampered,
 )
+from vultron.adapters.driven.datalayer_sqlite.datalayer import SqliteDataLayer
 from vultron.core.behaviors import act_keys
 from vultron.core.behaviors.act_key_scope import with_act_keys
-from vultron.core.behaviors.bridge import BTBridge
+from vultron.core.behaviors.bridge import BTBridge, BTExecutionResult
 from vultron.core.behaviors.case.nodes.invite_ledger_backfill import (
     BackfillCanonicalLedgerToInviteeNode,
 )
@@ -81,12 +83,17 @@ _INVITEE_ID = "https://example.org/actors/invitee"
 
 
 @pytest.fixture
-def datalayer():
+def datalayer() -> SqliteDataLayer:
     """The CASE_MANAGER's store, shadowing the package's participant store."""
     return manager_datalayer()
 
 
-def _break_stored(datalayer, entries: list, index: int, break_entry) -> None:
+def _break_stored(
+    datalayer: SqliteDataLayer,
+    entries: list,
+    index: int,
+    break_entry: Callable[[CaseLedgerEntry], CaseLedgerEntry],
+) -> None:
     entries[index] = break_entry(entries[index])
     datalayer.save(entries[index])
 
@@ -110,7 +117,7 @@ def _assert_held_back(
     assert peer_id in message
 
 
-def _paused_from_one_then_admitted(datalayer) -> list:
+def _paused_from_one_then_admitted(datalayer: SqliteDataLayer) -> list:
     """The finder was paused from entry 1 and has since accepted."""
     seed_case(datalayer, embargo_active=True)
     entries = seed_ledger(datalayer, 4)
@@ -130,7 +137,7 @@ def _paused_from_one_then_admitted(datalayer) -> list:
 
 @pytest.mark.spec("SYNC-03-002")
 def test_replay_of_an_intact_ledger_sends_every_entry(
-    bridge: BTBridge, datalayer
+    bridge: BTBridge, datalayer: SqliteDataLayer
 ) -> None:
     seed_case(datalayer, embargo_active=False)
     entries = seed_ledger(datalayer, 4)
@@ -153,7 +160,7 @@ def test_replay_of_an_intact_ledger_sends_every_entry(
 @broken_entries
 def test_replay_stops_at_a_broken_entry_and_fails(
     bridge: BTBridge,
-    datalayer,
+    datalayer: SqliteDataLayer,
     break_entry: BreakEntry,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
@@ -187,7 +194,7 @@ def test_replay_stops_at_a_broken_entry_and_fails(
 @broken_entries
 def test_replay_held_back_at_its_first_entry_records_no_cooldown(
     bridge: BTBridge,
-    datalayer,
+    datalayer: SqliteDataLayer,
     break_entry: BreakEntry,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
@@ -219,7 +226,7 @@ def test_replay_held_back_at_its_first_entry_records_no_cooldown(
 @pytest.mark.spec("CM-10-006")
 @broken_entries
 def test_a_held_back_replay_keeps_an_admitted_peers_pause(
-    bridge: BTBridge, datalayer, break_entry: BreakEntry
+    bridge: BTBridge, datalayer: SqliteDataLayer, break_entry: BreakEntry
 ) -> None:
     """The suffix was not all sent, so the pause is not cleared."""
     entries = _paused_from_one_then_admitted(datalayer)
@@ -241,7 +248,7 @@ def test_a_held_back_replay_keeps_an_admitted_peers_pause(
 
 @pytest.mark.spec("CM-10-006")
 def test_an_intact_replay_clears_an_admitted_peers_pause(
-    bridge: BTBridge, datalayer
+    bridge: BTBridge, datalayer: SqliteDataLayer
 ) -> None:
     entries = _paused_from_one_then_admitted(datalayer)
     sync_port = MagicMock(spec=SyncActivityPort)
@@ -262,7 +269,9 @@ def test_an_intact_replay_clears_an_admitted_peers_pause(
 # --- Fan-out ----------------------------------------------------------------
 
 
-def _fan_out(bridge: BTBridge, entry: CaseLedgerEntry, sync_port):
+def _fan_out(
+    bridge: BTBridge, entry: CaseLedgerEntry, sync_port: MagicMock
+) -> BTExecutionResult:
     return run_tree(
         bridge,
         tree=with_act_keys(FanOutLogEntryNode(), {act_keys.CASE_ID: CASE_ID}),
@@ -276,7 +285,7 @@ def _fan_out(bridge: BTBridge, entry: CaseLedgerEntry, sync_port):
 @broken_entries
 def test_fanout_holds_back_a_new_entry_that_does_not_verify(
     bridge: BTBridge,
-    datalayer,
+    datalayer: SqliteDataLayer,
     break_entry: BreakEntry,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
@@ -296,7 +305,7 @@ def test_fanout_holds_back_a_new_entry_that_does_not_verify(
 
 @pytest.mark.spec("CM-10-006")
 def test_fanout_backfill_of_an_intact_ledger_sends_it_all(
-    bridge: BTBridge, datalayer
+    bridge: BTBridge, datalayer: SqliteDataLayer
 ) -> None:
     entries = _paused_from_one_then_admitted(datalayer)
     sync_port = MagicMock(spec=SyncActivityPort)
@@ -315,7 +324,7 @@ def test_fanout_backfill_of_an_intact_ledger_sends_it_all(
 @broken_entries
 def test_fanout_skips_a_peer_whose_catch_up_is_held_back_and_sends_the_rest(
     bridge: BTBridge,
-    datalayer,
+    datalayer: SqliteDataLayer,
     break_entry: BreakEntry,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
@@ -343,7 +352,9 @@ def test_fanout_skips_a_peer_whose_catch_up_is_held_back_and_sends_the_rest(
 @pytest.mark.spec("BT-14-003")
 @pytest.mark.spec("CM-10-006")
 def test_a_commit_stands_when_a_peers_catch_up_is_held_back(
-    bridge: BTBridge, datalayer, caplog: pytest.LogCaptureFixture
+    bridge: BTBridge,
+    datalayer: SqliteDataLayer,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
     """The whole commit tree, not just the node: the new entry is kept."""
     entries = _paused_from_one_then_admitted(datalayer)
@@ -387,7 +398,9 @@ def test_a_commit_stands_when_a_peers_catch_up_is_held_back(
 # --- Admission backfill node --------------------------------------------------
 
 
-def _admission_backfill(bridge: BTBridge, sync_port):
+def _admission_backfill(
+    bridge: BTBridge, sync_port: MagicMock
+) -> BTExecutionResult:
     return run_tree(
         bridge,
         tree=with_act_keys(
@@ -400,7 +413,7 @@ def _admission_backfill(bridge: BTBridge, sync_port):
 
 @pytest.mark.spec("CM-10-006")
 def test_admission_backfill_of_an_intact_ledger_sends_it_all(
-    bridge: BTBridge, datalayer
+    bridge: BTBridge, datalayer: SqliteDataLayer
 ) -> None:
     _paused_from_one_then_admitted(datalayer)
     sync_port = MagicMock(spec=SyncActivityPort)
@@ -418,7 +431,7 @@ def test_admission_backfill_of_an_intact_ledger_sends_it_all(
 @broken_entries
 def test_admission_backfill_stops_at_a_broken_entry_and_keeps_the_pause(
     bridge: BTBridge,
-    datalayer,
+    datalayer: SqliteDataLayer,
     break_entry: BreakEntry,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
@@ -440,7 +453,7 @@ def test_admission_backfill_stops_at_a_broken_entry_and_keeps_the_pause(
 @broken_entries
 def test_admission_backfill_holds_back_one_peer_and_backfills_the_other(
     bridge: BTBridge,
-    datalayer,
+    datalayer: SqliteDataLayer,
     break_entry: BreakEntry,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
@@ -476,7 +489,9 @@ def test_admission_backfill_holds_back_one_peer_and_backfills_the_other(
 # --- Join-time backfill ---------------------------------------------------------
 
 
-def _join_backfill(bridge: BTBridge, sync_port):
+def _join_backfill(
+    bridge: BTBridge, sync_port: MagicMock
+) -> BTExecutionResult:
     return run_tree(
         bridge,
         tree=BackfillCanonicalLedgerToInviteeNode(
@@ -489,7 +504,7 @@ def _join_backfill(bridge: BTBridge, sync_port):
 
 @pytest.mark.spec("CM-17-004")
 def test_join_backfill_of_an_intact_ledger_sends_it_all(
-    bridge: BTBridge, datalayer
+    bridge: BTBridge, datalayer: SqliteDataLayer
 ) -> None:
     seed_ledger(datalayer, 3)
     sync_port = MagicMock(spec=SyncActivityPort)
@@ -506,7 +521,7 @@ def test_join_backfill_of_an_intact_ledger_sends_it_all(
 @broken_entries
 def test_join_backfill_stops_at_a_broken_entry_and_fails(
     bridge: BTBridge,
-    datalayer,
+    datalayer: SqliteDataLayer,
     break_entry: BreakEntry,
     caplog: pytest.LogCaptureFixture,
 ) -> None:

@@ -166,7 +166,7 @@ def _module_id(path: Path) -> str:
     return path.relative_to(_DEMO_DIR).as_posix()
 
 
-def test_demo_corpus_covers_scenarios_and_helpers():
+def test_demo_corpus_covers_scenarios_and_helpers() -> None:
     """Guard: the corpus is every module under ``vultron/demo/`` but ``sync/``.
 
     A corpus that silently shrank back to the scenario directory is exactly
@@ -186,7 +186,9 @@ def test_demo_corpus_covers_scenarios_and_helpers():
 
 
 @pytest.mark.parametrize("module", sorted(_DEMO_TREES), ids=_module_id)
-def test_demo_module_routes_coverage_waits_through_shared_helper(module: Path):
+def test_demo_module_routes_coverage_waits_through_shared_helper(
+    module: Path,
+) -> None:
     """No module under ``vultron/demo/`` calls or imports the coverage-loop primitives.
 
     Route the wait through ``wait_for_replica_ledger_coverage`` (Phase 1
@@ -207,7 +209,7 @@ def test_demo_module_routes_coverage_waits_through_shared_helper(module: Path):
     )
 
 
-def test_shared_helpers_exist_in_sync_module():
+def test_shared_helpers_exist_in_sync_module() -> None:
     """The helpers the ratchet points at are defined where the spec says."""
     defined = {
         node.name
@@ -225,7 +227,7 @@ def test_shared_helpers_exist_in_sync_module():
     )
 
 
-def test_the_check_can_actually_fail():
+def test_the_check_can_actually_fail() -> None:
     """Guard: the detector flags a direct call and a direct import."""
     sample = _corpus.parse_inline(
         "from vultron.demo.helpers.sync import _get_log_entries_for_case\n"
@@ -243,7 +245,7 @@ def test_the_check_can_actually_fail():
     ]
 
 
-def test_the_check_flags_smuggled_references():
+def test_the_check_flags_smuggled_references() -> None:
     """Guard: an aliased import, the call through its alias, a bound name and
     an attribute read are all hits."""
     sample = _corpus.parse_inline(
@@ -269,7 +271,7 @@ def test_the_check_flags_smuggled_references():
     ]
 
 
-def test_the_check_flags_a_helper_module_copy_of_the_loop():
+def test_the_check_flags_a_helper_module_copy_of_the_loop() -> None:
     """Guard: the loop copied into a helper module is flagged (#3906).
 
     This is the shape ``drain_phase1_ledger`` had in ``helpers/polling.py``: a
@@ -301,7 +303,7 @@ def test_the_check_flags_a_helper_module_copy_of_the_loop():
     ]
 
 
-def test_the_primitive_definition_is_not_a_violation():
+def test_the_primitive_definition_is_not_a_violation() -> None:
     """Guard: ``def wait_for_contiguous_ledger_coverage`` in its module is exempt."""
     sample = _corpus.parse_inline(
         "def wait_for_contiguous_ledger_coverage(client, case_id, "
@@ -311,7 +313,7 @@ def test_the_primitive_definition_is_not_a_violation():
     assert not _violations(_POLLING, sample)
 
 
-def test_package_init_may_re_export_but_not_call():
+def test_package_init_may_re_export_but_not_call() -> None:
     """Guard: a ``from … import`` in ``__init__.py`` is exempt; a call is not."""
     init = _DEMO_DIR / "helpers" / "__init__.py"
     re_export = _corpus.parse_inline(
@@ -353,7 +355,7 @@ def test_package_init_may_re_export_but_not_call():
     ]
 
 
-def test_the_check_passes_for_the_shared_helper_call():
+def test_the_check_passes_for_the_shared_helper_call() -> None:
     """Guard: a call to the shared helper is not a violation."""
     sample = _corpus.parse_inline(
         "from vultron.demo.helpers.sync import wait_for_replica_ledger_coverage\n"

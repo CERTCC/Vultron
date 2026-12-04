@@ -7,6 +7,8 @@ backing base property.  Multi-alias classes are checked as a unit so a
 copy/paste mistake in any property on the same class cannot pass undetected.
 """
 
+from typing import Any
+
 import pytest
 from pydantic import ValidationError
 
@@ -45,6 +47,7 @@ from vultron.core.models.events.actor import (
 )
 from vultron.core.models.events.base import (
     MessageSemantics,
+    VultronEvent,
 )
 from vultron.core.models.events.case import (
     AddReportToCaseReceivedEvent,
@@ -168,7 +171,9 @@ _previewed = make(
 )
 
 
-def _mk(cls, semantic, **fields):
+def _mk[E: VultronEvent](
+    cls: type[E], semantic: MessageSemantics, **fields: Any
+) -> E:
     """Construct an event with the required base fields and extra field overrides."""
     if "ledger_position" in cls.model_fields:
         fields.setdefault("ledger_position", TEST_SENDER_POSITION)
@@ -528,7 +533,7 @@ _CASES = [
 
 
 @pytest.mark.spec("VAM-08-004")
-def test_a_participant_status_names_the_owner_of_its_history():
+def test_a_participant_status_names_the_owner_of_its_history() -> None:
     """ADR-0204: the participant is the owner of the target history."""
     history = make(CoreObject, id_=f"{_participant.id_}/statuses")
     event = _mk(
@@ -550,7 +555,7 @@ def test_a_participant_status_names_the_owner_of_its_history():
 
 
 @pytest.mark.spec("VAM-08-002")
-def test_a_case_status_names_the_owner_of_its_history():
+def test_a_case_status_names_the_owner_of_its_history() -> None:
     history = make(CoreObject, id_=f"{_case.id_}/statuses")
     event = _mk(
         AddCaseStatusToCaseReceivedEvent,
@@ -572,13 +577,16 @@ def test_a_case_status_names_the_owner_of_its_history():
 
 
 @pytest.mark.parametrize(
-    "cls,semantic,fields,alias_pairs",
+    ("cls", "semantic", "fields", "alias_pairs"),
     _CASES,
     ids=[c[0].__name__ for c in _CASES],
 )
 def test_named_aliases_resolve_to_correct_base_fields(
-    cls, semantic, fields, alias_pairs
-):
+    cls: type[VultronEvent],
+    semantic: MessageSemantics,
+    fields: dict,
+    alias_pairs: list[tuple[str, str]],
+) -> None:
     """Each named alias must return the same value as its backing base field."""
     event = _mk(cls, semantic, **fields)
     for alias, base in alias_pairs:
@@ -591,7 +599,7 @@ def test_named_aliases_resolve_to_correct_base_fields(
 
 
 @pytest.mark.parametrize(
-    "cls,semantic,alias_names",
+    ("cls", "semantic", "alias_names"),
     [
         (
             CreateReportReceivedEvent,
@@ -607,8 +615,8 @@ def test_named_aliases_resolve_to_correct_base_fields(
     ids=lambda x: x.__name__ if hasattr(x, "__name__") else str(x),
 )
 def test_aliases_return_none_when_backing_field_is_absent(
-    cls, semantic, alias_names
-):
+    cls: type[VultronEvent], semantic: MessageSemantics, alias_names: list[str]
+) -> None:
     """Named aliases must return None when the backing VultronEvent field is not set."""
     event = _mk(cls, semantic)
     for alias in alias_names:
@@ -616,6 +624,12 @@ def test_aliases_return_none_when_backing_field_is_absent(
             f"{cls.__name__}.{alias} should be None when backing field is absent"
         )
 
+
+type _StubInviteEvent = type[
+    InviteActorToCaseReceivedEvent
+    | AcceptInviteActorToCaseReceivedEvent
+    | RejectInviteActorToCaseReceivedEvent
+]
 
 _STUB_CASES = [
     (
@@ -649,13 +663,17 @@ _STUB_CASES = [
 
 @pytest.mark.spec("CM-11-003")
 @pytest.mark.parametrize(
-    "cls,semantic,fields,slot",
+    ("cls", "semantic", "fields", "slot"),
     _STUB_CASES,
     ids=[c[0].__name__ for c in _STUB_CASES],
 )
 def test_stub_invite_case_id_is_the_id_its_object_names(
-    cls, semantic, fields, slot
-):
+    cls: _StubInviteEvent,
+    semantic: MessageSemantics,
+    fields: dict[str, CoreObject | PreviewedCaseReference | VultronActivity]
+    | dict[str, PreviewedCaseReference | VultronActivity],
+    slot: str,
+) -> None:
     """``case_id`` is the id of the (nested) Invite's ``object``, the case's
     previewed reference (ADR-0205)."""
     event = _mk(cls, semantic, **fields)
@@ -665,11 +683,17 @@ def test_stub_invite_case_id_is_the_id_its_object_names(
 
 @pytest.mark.spec("CM-11-003")
 @pytest.mark.parametrize(
-    "cls,semantic,fields,slot",
+    ("cls", "semantic", "fields", "slot"),
     _STUB_CASES,
     ids=[c[0].__name__ for c in _STUB_CASES],
 )
-def test_an_invite_naming_no_case_is_refused(cls, semantic, fields, slot):
+def test_an_invite_naming_no_case_is_refused(
+    cls: _StubInviteEvent,
+    semantic: MessageSemantics,
+    fields: dict[str, CoreObject | PreviewedCaseReference | VultronActivity]
+    | dict[str, PreviewedCaseReference | VultronActivity],
+    slot: str,
+) -> None:
     """An event whose Invite names no case in its ``object`` refuses it, as
     it requires its case (ARCH-10-001)."""
     with pytest.raises(ValidationError, match="missing its required case_id"):
@@ -696,7 +720,7 @@ def _received_stub_invite(
 @pytest.mark.spec("CM-17-010")
 @pytest.mark.spec("CM-17-002")
 @pytest.mark.spec("CM-17-013")
-def test_the_stub_invite_event_carries_the_case_preview():
+def test_the_stub_invite_event_carries_the_case_preview() -> None:
     """The preview's content reaches core with the case its reference names
     (ADR-0205): no embargo, then an embargo in force."""
     bare = make(
@@ -749,7 +773,7 @@ def test_the_stub_invite_event_carries_the_case_preview():
     [(-1, ""), (3, "b" * 64)],
     ids=["empty-ledger", "an-entry"],
 )
-def test_a_stamped_events_accepted_hash(log_index, expected):
+def test_a_stamped_events_accepted_hash(log_index: int, expected: str) -> None:
     """Every stamped event names the last entry its sender accepted, ``""``
     when the sender holds none, as a ``Read`` of the ledger at -1 does
     (SYNC-16-027)."""

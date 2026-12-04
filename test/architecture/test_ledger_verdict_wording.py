@@ -154,7 +154,7 @@ def _offenders(rel: str, text: str) -> list[str]:
 
 @pytest.mark.spec("CLP-02-012")
 @pytest.mark.spec("DF-09-002")
-def test_ledger_verdict_is_admitted_or_refused_everywhere():
+def test_ledger_verdict_is_admitted_or_refused_everywhere() -> None:
     scanned = _scanned()
     offenders = [
         line for rel, text in scanned for line in _offenders(rel, text)
@@ -171,7 +171,7 @@ def test_ledger_verdict_is_admitted_or_refused_everywhere():
 
 @pytest.mark.spec("DF-09-009")
 @pytest.mark.parametrize("prefix", ["specs/", "notes/", "docs/", "vultron/"])
-def test_every_scanned_tree_has_files(prefix: str):
+def test_every_scanned_tree_has_files(prefix: str) -> None:
     """An empty tree would let the ratchet pass while checking nothing."""
     count = sum(1 for rel, _ in _scanned() if rel.startswith(prefix))
     assert count > 10, (
@@ -180,11 +180,11 @@ def test_every_scanned_tree_has_files(prefix: str):
     )
 
 
-def test_adr_bodies_are_not_scanned():
+def test_adr_bodies_are_not_scanned() -> None:
     assert not any(rel.startswith("docs/adr/") for rel, _ in _scanned())
 
 
-def test_glossary_aliases_cell_still_declares_the_phrases():
+def test_glossary_aliases_cell_still_declares_the_phrases() -> None:
     """The exemption covers a cell that really lists the banned phrases."""
     text = dict(_corpus.all_docs())[_ROOT / _GLOSSARY]
     assert _BANNED.search(text)
@@ -208,7 +208,7 @@ def test_glossary_aliases_cell_still_declares_the_phrases():
         '"the accepted "\n        f"assertion {x}"',
     ],
 )
-def test_matcher_catches_wrapped_and_cased_forms(sample: str):
+def test_matcher_catches_wrapped_and_cased_forms(sample: str) -> None:
     assert _BANNED.search(sample)
     assert _offenders("sample.md", sample), "the prefilter skipped it"
 
@@ -230,7 +230,7 @@ def test_matcher_catches_wrapped_and_cased_forms(sample: str):
         "last_accepted_hash and rejected_entry",
     ],
 )
-def test_matcher_ignores_the_admitted_refused_vocabulary(sample: str):
+def test_matcher_ignores_the_admitted_refused_vocabulary(sample: str) -> None:
     assert not _BANNED.search(sample)
     assert not _offenders("sample.md", sample)
 
@@ -246,12 +246,14 @@ def test_matcher_ignores_the_admitted_refused_vocabulary(sample: str):
         pytest.param(f"{_ALIAS_ROW_PREFIX} a | b", id="no-trailing-cell"),
     ],
 )
-def test_alias_cell_exemption_raises_when_row_is_gone_or_malformed(text: str):
+def test_alias_cell_exemption_raises_when_row_is_gone_or_malformed(
+    text: str,
+) -> None:
     with pytest.raises(AssertionError):
         _without_alias_cell(text)
 
 
-def test_definition_cell_is_still_scanned():
+def test_definition_cell_is_still_scanned() -> None:
     row = (
         f"{_ALIAS_ROW_PREFIX} a rejection outcome sneaks in here | "
         "Accepted assertion, rejected assertion, rejection outcome |"

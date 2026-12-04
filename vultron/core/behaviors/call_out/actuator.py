@@ -58,6 +58,7 @@ import py_trees
 from py_trees.common import Access
 from pydantic import BaseModel, ConfigDict
 
+from vultron.core.behaviors.blackboard_read import value_if_set
 from vultron.core.behaviors.call_out.answer import (
     CallOutAnswer,
     CallOutContract,
@@ -294,10 +295,7 @@ class ActuatorBackend(CallOutBackend):
         return self._minted_act_id
 
     def _read_run(self, key: str) -> object | None:
-        try:
-            value: object = self._run.get(key)
-        except KeyError:
-            return None
+        value: object = value_if_set(self._run, key)
         return value
 
 

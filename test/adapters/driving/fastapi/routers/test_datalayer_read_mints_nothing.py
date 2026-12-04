@@ -348,7 +348,8 @@ def test_a_bookkeeping_row_is_served_as_its_plain_dump() -> None:
 def test_an_as2_object_is_served_as_an_as2_document() -> None:
     report = make(as_VulnerabilityReport, name="Report", content="content")
 
-    assert report.published is not None and report.updated is not None
+    assert report.published is not None
+    assert report.updated is not None
 
     served = _serve_stored(report)
 

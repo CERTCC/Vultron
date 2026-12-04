@@ -31,8 +31,11 @@ failures starting at "Offer(CaseParticipant) for V2 arrived in C1's DataLayer"
 and ending with a 422 from ``accept-actor-recommendation``.
 """
 
+from collections.abc import Iterator
+
 import py_trees
 import pytest
+from py_trees.behaviour import Behaviour
 from py_trees.common import Status
 
 from test.support.act_runner import run_tree
@@ -64,7 +67,7 @@ RECOMMENDATION_ID = "https://example.org/activities/offer-actor-01"
 
 
 @pytest.fixture
-def case_actor_dl():
+def case_actor_dl() -> Iterator[SqliteDataLayer]:
     """The CaseActor's own store, closed explicitly.
 
     An unclosed sqlite3 connection is collected at an unpredictable moment and
@@ -122,7 +125,9 @@ def _seed_case_actor_store(
         dl.create(participant)
 
 
-def _run(dl: SqliteDataLayer, node) -> Status:
+def _run(
+    dl: SqliteDataLayer, node: EmitOfferCaseParticipantToOwnerNode | Behaviour
+) -> Status:
     """Execute *node* as the CaseActor against its own store."""
     bridge = BTBridge(
         datalayer=dl,
@@ -176,8 +181,8 @@ def _note_node() -> py_trees.behaviour.Behaviour:
 class TestOfferCaseParticipantAddressesTheCaseOwner:
     @pytest.mark.spec("CM-16-004")
     def test_offer_goes_to_the_owner_not_the_emitting_case_actor(
-        self, case_actor_dl
-    ):
+        self, case_actor_dl: SqliteDataLayer
+    ) -> None:
         """The regression, pinned: to=[owner], never to=[CaseActor].
 
         In CI this failed as "CHECK FAILED: Offer(CaseParticipant) for V2
@@ -201,8 +206,8 @@ class TestOfferCaseParticipantAddressesTheCaseOwner:
 
     @pytest.mark.spec("CM-16-004")
     def test_offer_names_the_recommendation_in_in_reply_to_not_origin(
-        self, case_actor_dl
-    ):
+        self, case_actor_dl: SqliteDataLayer
+    ) -> None:
         """The forward answers the recommender's ``Offer(Actor)``, so it names
         that Offer in ``inReplyTo`` and sets no ``origin``: ``origin`` says
         where something comes from, not what a message answers."""
@@ -226,8 +231,8 @@ class TestOfferCaseParticipantAddressesTheCaseOwner:
 
     @pytest.mark.spec("CM-16-004")
     def test_falls_back_to_attributed_to_when_no_owner_participant(
-        self, case_actor_dl
-    ):
+        self, case_actor_dl: SqliteDataLayer
+    ) -> None:
         """A store with no CASE_OWNER participant still resolves an owner.
 
         The Case Owner's *own* store is attributed to the owner (CM-02-008), so
@@ -247,8 +252,8 @@ class TestOfferCaseParticipantAddressesTheCaseOwner:
     @pytest.mark.spec("BT-17-016")
     @pytest.mark.spec("CM-16-004")
     def test_fails_when_the_only_candidate_is_the_emitting_actor(
-        self, case_actor_dl
-    ):
+        self, case_actor_dl: SqliteDataLayer
+    ) -> None:
         """No resolvable owner is a hard failure, not a self-addressed DM.
 
         Returning FAILURE surfaces the misconfiguration at the emitting node
@@ -268,7 +273,9 @@ class TestDuplicateRecommendationNoteAddressesTheCaseOwner:
     @pytest.mark.spec("CLP-10-001")
     @pytest.mark.spec("CLP-10-031")
     @pytest.mark.spec("CLP-10-071")
-    def test_note_is_recorded_and_announced_to_the_owner(self, case_actor_dl):
+    def test_note_is_recorded_and_announced_to_the_owner(
+        self, case_actor_dl: SqliteDataLayer
+    ) -> None:
         """The CaseActor records the note for the owner, never DMs itself.
 
         The note is its own ``add_note_to_case`` entry, so the Case Owner
@@ -288,7 +295,9 @@ class TestDuplicateRecommendationNoteAddressesTheCaseOwner:
 
     @pytest.mark.spec("CM-16-016")
     @pytest.mark.spec("VAM-01-015")
-    def test_note_travels_inline_on_the_add(self, case_actor_dl):
+    def test_note_travels_inline_on_the_add(
+        self, case_actor_dl: SqliteDataLayer
+    ) -> None:
         """The reinforcing-suggestion note rides inline on its Add(Note),
         naming the second recommender (CM-16-016, #4706)."""
         _seed_case_actor_store(case_actor_dl)
@@ -300,8 +309,8 @@ class TestDuplicateRecommendationNoteAddressesTheCaseOwner:
 
     @pytest.mark.spec("CM-16-016")
     def test_a_refused_note_commit_is_an_internal_error(
-        self, case_actor_dl, monkeypatch
-    ):
+        self, case_actor_dl: SqliteDataLayer, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         """The note is a MUST (CM-16-016), so a refused commit is not
         absorbed: the run fails as an internal error and nothing is attached.
         """
@@ -328,8 +337,8 @@ class TestDuplicateRecommendationNoteAddressesTheCaseOwner:
 
     @pytest.mark.spec("CM-16-008")
     def test_note_fails_when_the_only_candidate_is_the_emitting_actor(
-        self, case_actor_dl
-    ):
+        self, case_actor_dl: SqliteDataLayer
+    ) -> None:
         _seed_case_actor_store(case_actor_dl, with_owner_participant=False)
 
         status = _run(case_actor_dl, _note_node())

@@ -19,8 +19,6 @@ on receipt, with no further input.  An offer that is not admissible is
 still declined or held, never admitted.
 """
 
-from typing import Any
-
 import pytest
 
 from test.support.content_offer import (
@@ -42,9 +40,11 @@ from test.support.content_offer import (
     stored_item,
 )
 from test.support.objects import make
+from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.core.behaviors.call_out.bundles.case_content_offer import (
     CASE_CONTENT_OFFER_AUTO_ADMIT,
     CASE_CONTENT_OFFER_DETERMINISTIC,
+    CaseContentOfferCallOutBundle,
 )
 from vultron.core.models.actor import VultronOrganization
 from vultron.core.models.use_case_result import HandlerDisposition
@@ -53,14 +53,14 @@ each_offer = pytest.mark.parametrize("kind", ALL_KINDS, ids=lambda k: k.name)
 each_new_record = pytest.mark.parametrize("kind", KINDS, ids=lambda k: k.name)
 
 
-def _store(kind: OfferKind) -> Any:
+def _store(kind: OfferKind) -> SqliteDataLayer:
     dl = store(CASE_MANAGER_ID)
     if kind is ITEM_UPDATE:
         seed_held_item(dl)
     return dl
 
 
-def _changed(dl: Any, kind: OfferKind) -> bool:
+def _changed(dl: SqliteDataLayer, kind: OfferKind) -> bool:
     """Whether the admitted change is in the case."""
     if kind is ITEM_UPDATE:
         return CVE_ID in stored_item(dl).ids
@@ -71,7 +71,7 @@ def _changed(dl: Any, kind: OfferKind) -> bool:
 @each_offer
 def test_a_configured_auto_admit_admits_an_offer_with_no_further_input(
     kind: OfferKind,
-):
+) -> None:
     """Offer, Accept and change, all from the one delivery."""
     dl = _store(kind)
     offer = offer_of(kind)
@@ -99,8 +99,8 @@ def test_a_configured_auto_admit_admits_an_offer_with_no_further_input(
 )
 @each_offer
 def test_by_default_an_offer_is_held_for_the_case_manager(
-    kind: OfferKind, call_out: Any
-):
+    kind: OfferKind, call_out: CaseContentOfferCallOutBundle | None
+) -> None:
     """The default asks: the offer is recorded and nothing else happens."""
     dl = _store(kind)
 
@@ -114,7 +114,7 @@ def test_by_default_an_offer_is_held_for_the_case_manager(
 @each_new_record
 def test_auto_admit_holds_an_offer_whose_record_id_names_a_held_object(
     kind: OfferKind,
-):
+) -> None:
     """Not admissible, and not declined by any branch ahead: held, not
     failed, so the CASE_MANAGER can still decline it."""
     dl = _store(kind)
@@ -130,7 +130,7 @@ def test_auto_admit_holds_an_offer_whose_record_id_names_a_held_object(
     assert listed(dl, kind) == []
 
 
-def test_auto_admit_still_declines_an_update_of_an_item_not_held():
+def test_auto_admit_still_declines_an_update_of_an_item_not_held() -> None:
     """The declines come first: an inadmissible update is answered, not
     admitted (CM-34-008)."""
     dl = store(CASE_MANAGER_ID)
@@ -149,7 +149,7 @@ def test_auto_admit_still_declines_an_update_of_an_item_not_held():
     assert listed(dl, ITEM_UPDATE) == []
 
 
-def test_auto_admit_of_a_resent_answered_offer_answers_nothing_more():
+def test_auto_admit_of_a_resent_answered_offer_answers_nothing_more() -> None:
     """A run of an offer already admitted is SKIPPED (ASK-02-002)."""
     dl = _store(ITEM_UPDATE)
     offer = offer_of(ITEM_UPDATE)

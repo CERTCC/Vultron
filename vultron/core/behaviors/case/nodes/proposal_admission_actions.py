@@ -35,6 +35,7 @@ from typing import cast
 
 from py_trees.common import Status
 from py_trees.ports import PortInformation
+from pydantic import ValidationError
 
 from vultron.core.behaviors.helpers import (
     DataLayerAction,
@@ -122,19 +123,22 @@ class RecordProposalAdmissionNode(DataLayerActionWithPorts):
             self._set_output("admission_record_was_prior", True)
             return Status.SUCCESS
 
+        # Only the record's own validation is a refusal: its ids come from
+        # the received proposal.  A store fault in ``create`` leaves the
+        # tree (BTND-09-004).
         try:
             record = CaseProposalAdmissionRecord(
                 proposal_id=self._proposal_id,
                 case_actor_id=self.actor_id,
                 proposer_uri=self._proposer_uri,
             )
-            self.datalayer.create(record)
-        except ValueError as exc:
+        except ValidationError as exc:
             self.feedback_message = (
                 f"could not record admission of '{self._proposal_id}': {exc}"
             )
             logger.warning("%s: %s", self.name, self.feedback_message)
             return Status.FAILURE
+        self.datalayer.create(record)
         logger.info(
             "%s: recorded admission of proposal '%s'",
             self.name,

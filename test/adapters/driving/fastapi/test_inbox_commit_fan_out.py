@@ -109,8 +109,8 @@ def _announced(dl: SqliteDataLayer) -> dict[str, set[str]]:
 
 @pytest.mark.spec("SYNC-02-003")
 def test_owner_invite_dispatched_by_inbox_fans_out_every_commit(
-    monkeypatch,
-):
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """Every commit the owner's own Invite makes reaches the finder.
 
     The CASE_MANAGER ledgers the Owner's Invite and its own stub Invite

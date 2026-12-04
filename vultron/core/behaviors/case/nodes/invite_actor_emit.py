@@ -134,8 +134,8 @@ def commit_stub_invite(
 
     The recorded snapshot is the exact blob the port returned: the factory
     owns its completeness (``context``, inline objects), and this same text
-    is what the outbox delivers (VM-08-003).  Raises ``RuntimeError`` when
-    the commit does not succeed.
+    is what the outbox delivers (VM-08-003).  Raises
+    ``VultronLedgerCommitRefusedError`` when the ledger refuses the commit.
     """
     commit_emitted_activity(
         datalayer=datalayer,
@@ -220,7 +220,8 @@ class _StubInviteEmitBase(_EmitSingleActivityBase):
         """
         if self._in_reply_to is not None or not self._replaces_previous_stub:
             return self._in_reply_to
-        assert self.datalayer is not None and self.actor_id is not None
+        assert self.datalayer is not None
+        assert self.actor_id is not None
         earlier = recorded_stub_invites(
             self.datalayer, self.case_id, self.actor_id, self._invitee()
         )
@@ -235,7 +236,8 @@ class _StubInviteEmitBase(_EmitSingleActivityBase):
                 " — cannot emit stub Invite(<case>)[target=<invitee>]"
                 " without at least one role"
             )
-        assert self.datalayer is not None and self.actor_id is not None
+        assert self.datalayer is not None
+        assert self.actor_id is not None
         assert self.trigger_activity_factory is not None
         return build_stub_invite(
             datalayer=cast(CaseOutboxPersistence, self.datalayer),
@@ -252,7 +254,8 @@ class _StubInviteEmitBase(_EmitSingleActivityBase):
         )
 
     def _record_sent(self, activity_id: str, activity_blob: str) -> None:
-        assert self.datalayer is not None and self.actor_id is not None
+        assert self.datalayer is not None
+        assert self.actor_id is not None
         commit_stub_invite(
             datalayer=cast(CaseOutboxPersistence, self.datalayer),
             actor_id=self.actor_id,

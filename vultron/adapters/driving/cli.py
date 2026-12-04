@@ -13,6 +13,7 @@ Usage:
 import json
 import logging
 import sys
+from typing import TextIO
 
 import click
 
@@ -31,14 +32,14 @@ logger = logging.getLogger(__name__)
 
 
 @click.group()
-def cli():
+def cli() -> None:
     """Vultron CLI driving adapter — deliver activities directly to use cases."""
 
 
 @cli.command()
 @click.argument("actor_id")
 @click.argument("activity_json", type=click.File("r"), default="-")
-def deliver(actor_id: str, activity_json) -> None:
+def deliver(actor_id: str, activity_json: TextIO) -> None:
     """Deliver an AS2 activity JSON to an actor's inbox.
 
     Runs the same parse → rehydrate → extract → dispatch pipeline as

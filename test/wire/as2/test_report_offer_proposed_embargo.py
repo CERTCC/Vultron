@@ -87,7 +87,7 @@ def _offer(report: as_VulnerabilityReport | None = None) -> as_Offer:
     )
 
 
-def _wire(activity) -> dict[str, Any]:
+def _wire(activity: as_Offer | as_Create) -> dict[str, Any]:
     """The body *activity*'s sender delivers: dumped, then signed by its author.
 
     Every activity an actor sends carries its author's proof (SIG-01-001); a
@@ -232,7 +232,9 @@ def _case_proposal(offer: as_Offer | None = None) -> as_CaseProposal:
 
 
 @pytest.mark.spec("CP-01-008")
-def test_case_proposal_embeds_the_offer_and_round_trips_through_the_parser():
+def test_case_proposal_embeds_the_offer_and_round_trips_through_the_parser() -> (
+    None
+):
     """An activity nested inside an object: the first such shape in the vocab."""
     activity = make(
         as_Create,
@@ -258,7 +260,7 @@ def test_case_proposal_embeds_the_offer_and_round_trips_through_the_parser():
 
 
 @pytest.mark.spec("CP-01-007")
-def test_case_proposal_names_an_offer_it_does_not_hold_by_id():
+def test_case_proposal_names_an_offer_it_does_not_hold_by_id() -> None:
     """A proposer that knows the Offer but no longer holds it names it by id
     in ``inReplyTo``, and the parser keeps the id (#6419)."""
     offer_id = _offer().id_
@@ -284,7 +286,7 @@ def test_case_proposal_names_an_offer_it_does_not_hold_by_id():
 
 
 @pytest.mark.spec("CP-01-007")
-def test_case_proposal_has_no_offer_reference_besides_in_reply_to():
+def test_case_proposal_has_no_offer_reference_besides_in_reply_to() -> None:
     """``inReplyTo`` is the one name for the Offer: no Vultron ``offerId`` or
     ``offerActorId`` field is declared or serialized beside it (#6419)."""
     assert not {"offer_id", "offer_actor_id"} & set(
@@ -297,7 +299,7 @@ def test_case_proposal_has_no_offer_reference_besides_in_reply_to():
 
 
 @pytest.mark.spec("CP-01-008")
-def test_case_proposal_without_the_offer_still_validates():
+def test_case_proposal_without_the_offer_still_validates() -> None:
     proposal = make(
         as_CaseProposal,
         attributed_to=_VENDOR,
@@ -308,7 +310,7 @@ def test_case_proposal_without_the_offer_still_validates():
 
 
 @pytest.mark.spec("EP-04-004")
-def test_extraction_surfaces_the_proposal_on_the_case_proposal_event():
+def test_extraction_surfaces_the_proposal_on_the_case_proposal_event() -> None:
     activity = make(
         as_Create,
         actor=make(VultronOrganization, id_=_VENDOR),
@@ -322,7 +324,7 @@ def test_extraction_surfaces_the_proposal_on_the_case_proposal_event():
     assert event.proposed_embargo.end_time == _END
 
 
-def test_case_proposal_without_terms_extracts_none():
+def test_case_proposal_without_terms_extracts_none() -> None:
     offer = rm_submit_report_activity(
         _report(), to=_VENDOR, actor=_FINDER, at=authored_at()
     )
@@ -363,7 +365,7 @@ def test_a_plain_event_proposal_is_read_as_no_proposal(
 
 @pytest.mark.spec("CP-01-008")
 @pytest.mark.spec("EP-04-009")
-def test_case_proposal_refuses_an_offer_for_a_different_report():
+def test_case_proposal_refuses_an_offer_for_a_different_report() -> None:
     """The inline Offer must be the one that brought *this* report; otherwise
     the case-actor would read another report's proposed terms."""
     other = make(

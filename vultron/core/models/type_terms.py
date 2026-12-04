@@ -57,7 +57,9 @@ def first_named(value: object, names: Collection[str]) -> str | None:
     return next((t for t in type_terms(value) if t in names), None)
 
 
-def with_supertype_term(data: Any, own: str, supertype: str | None) -> Any:
+def with_supertype_term(
+    data: object, own: str, supertype: str | None
+) -> object:
     """*data* with ``type`` written as ``[own, supertype]`` when one is declared.
 
     The one place a sender writes an extension type with the AS2 core type it

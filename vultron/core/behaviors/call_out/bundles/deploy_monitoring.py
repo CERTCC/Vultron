@@ -56,16 +56,16 @@ class DeploymentMonitoringBundle(CallOutBundle):
     """
 
     prioritize_deployment_factory: CallOutBackendFactory = field(
-        default=always_succeed_as(PrioritizeDeploymentCapability)  # type: ignore[assignment]
+        default=always_succeed_as(PrioritizeDeploymentCapability)
     )
     monitoring_requirement_factory: CallOutBackendFactory = field(
-        default=always_succeed_as(MonitoringRequirementCapability)  # type: ignore[assignment]
+        default=always_succeed_as(MonitoringRequirementCapability)
     )
     monitor_deployment_factory: CallOutBackendFactory = field(
-        default=always_succeed_as(MonitorDeploymentCapability)  # type: ignore[assignment]
+        default=always_succeed_as(MonitorDeploymentCapability)
     )
     no_new_deployment_info_factory: CallOutBackendFactory = field(
-        default=always_succeed_as(NoNewDeploymentInfoCapability)  # type: ignore[assignment]
+        default=always_succeed_as(NoNewDeploymentInfoCapability)
     )
     """NoNewDeploymentInfo (Retriever): p=0.75 → AlwaysSucceed.
 

@@ -40,7 +40,7 @@ from vultron.wire.as2.vocab.objects.vulnerability_case import (  # noqa: F401
 class TestReadEmStateNodeInheritance:
     """ReadEmStateNode follows the DataLayerCondition base class pattern (AC-2)."""
 
-    def test_is_data_layer_condition(self):
+    def test_is_data_layer_condition(self) -> None:
         """ReadEmStateNode inherits from DataLayerConditionWithPorts."""
         node = ReadEmStateNode(
             case_id="https://example.org/cases/test",
@@ -52,7 +52,7 @@ class TestReadEmStateNodeInheritance:
 class TestReadEmStateNode:
     """ReadEmStateNode reads em_state from a case and stores it in result_out."""
 
-    def test_returns_success_and_populates_em_before(self):
+    def test_returns_success_and_populates_em_before(self) -> None:
         """SUCCESS when case found with valid em_state; stores EM in result_out."""
         dl = SqliteDataLayer(
             "sqlite:///:memory:",
@@ -71,7 +71,7 @@ class TestReadEmStateNode:
         assert node.status == py_trees.common.Status.SUCCESS
         assert result_out["em_before"] == EM.ACTIVE
 
-    def test_reads_revise_state(self):
+    def test_reads_revise_state(self) -> None:
         """SUCCESS when em_state is REVISE; returns EM.REVISE in result_out."""
         dl = SqliteDataLayer(
             "sqlite:///:memory:",
@@ -90,7 +90,7 @@ class TestReadEmStateNode:
         assert node.status == py_trees.common.Status.SUCCESS
         assert result_out["em_before"] == EM.REVISE
 
-    def test_reads_none_state(self):
+    def test_reads_none_state(self) -> None:
         """SUCCESS when em_state is NONE; returns EM.NONE in result_out."""
         dl = SqliteDataLayer(
             "sqlite:///:memory:",
@@ -109,7 +109,7 @@ class TestReadEmStateNode:
         assert node.status == py_trees.common.Status.SUCCESS
         assert result_out["em_before"] == EM.NONE
 
-    def test_returns_failure_when_case_missing(self):
+    def test_returns_failure_when_case_missing(self) -> None:
         """FAILURE when case_id is not in the DataLayer."""
         dl = SqliteDataLayer(
             "sqlite:///:memory:",
@@ -129,7 +129,7 @@ class TestReadEmStateNode:
         assert node.status == py_trees.common.Status.FAILURE
         assert "error" in result_out
 
-    def test_returns_failure_when_datalayer_not_set(self):
+    def test_returns_failure_when_datalayer_not_set(self) -> None:
         """FAILURE when datalayer is None (direct invocation without BTBridge)."""
         result_out: dict = {}
         node = ReadEmStateNode(
@@ -153,7 +153,7 @@ class TestReadCaseEmState:
             actor_id="https://test.example/api/v2/actors/test-actor",
         )
 
-    def test_returns_em_state_and_fills_result_out(self):
+    def test_returns_em_state_and_fills_result_out(self) -> None:
         dl = self._dl()
         case, _ = make_case_and_embargo("rces1", em_state=EM.REVISE)
         dl.create(case)
@@ -162,14 +162,14 @@ class TestReadCaseEmState:
         assert read_case_em_state(dl, case.id_, result_out) == EM.REVISE
         assert result_out["em_before"] == EM.REVISE
 
-    def test_result_out_is_optional(self):
+    def test_result_out_is_optional(self) -> None:
         dl = self._dl()
         case, _ = make_case_and_embargo("rces2", em_state=EM.EXITED)
         dl.create(case)
 
         assert read_case_em_state(dl, case.id_) == EM.EXITED
 
-    def test_missing_case_raises_and_records_error(self):
+    def test_missing_case_raises_and_records_error(self) -> None:
         dl = self._dl()
         absent = "https://example.org/cases/absent"
         result_out: dict[str, object] = {}
@@ -178,7 +178,7 @@ class TestReadCaseEmState:
             read_case_em_state(dl, absent, result_out)
         assert "error" in result_out
 
-    def test_stale_em_before_does_not_mask_a_failed_read(self):
+    def test_stale_em_before_does_not_mask_a_failed_read(self) -> None:
         """A shared dict still holding an earlier tick's state must not turn
         a failed read into a success."""
         dl = self._dl()
@@ -209,7 +209,7 @@ class TestReadEmStateNodeErrors:
         node.datalayer = mock_dl
         return node, result_out
 
-    def test_an_underivable_register_fails(self):
+    def test_an_underivable_register_fails(self) -> None:
         """``derive_em``'s refusal of a broken register is a FAILURE."""
         from vultron.errors import VultronInvalidStateTransitionError
 
@@ -229,7 +229,7 @@ class TestReadEmStateNodeErrors:
         ],
         ids=["type-error", "key-error"],
     )
-    def test_a_broken_read_leaves_the_node(self, bug: Exception):
+    def test_a_broken_read_leaves_the_node(self, bug: Exception) -> None:
         """A bug in the read escapes ``update()``, never a FAILURE.
 
         Escaping ``update()`` is what ``BTBridge`` classifies as internal.

@@ -63,7 +63,10 @@ from vultron.core.models.embargo_termination import (
 from vultron.core.models.events.embargo import (
     TerminateEmbargoOnCaseReceivedEvent,
 )
-from vultron.core.models.use_case_result import HandlerDisposition
+from vultron.core.models.use_case_result import (
+    HandlerDisposition,
+    HandlerResult,
+)
 from vultron.core.states.em import EM
 from vultron.core.states.embargo_register import EmbargoRegisterStatus
 from vultron.wire.as2.errors import VultronParseValidationError
@@ -71,6 +74,7 @@ from vultron.wire.as2.factories import (
     terminate_embargo_activity,
 )
 from vultron.wire.as2.parser import parse_activity
+from vultron.wire.as2.vocab.base.objects.activities.base import as_Activity
 from vultron.wire.as2.vocab.objects.embargo_event import as_EmbargoEvent
 
 from ._ledger_network import (
@@ -183,7 +187,7 @@ def test_a_termination_names_its_cause() -> None:
 # ---------------------------------------------------------------------------
 
 
-def _extract(activity: Any) -> TerminateEmbargoOnCaseReceivedEvent:
+def _extract(activity: as_Activity) -> TerminateEmbargoOnCaseReceivedEvent:
     event = extract_stamped(activity)
     assert isinstance(event, TerminateEmbargoOnCaseReceivedEvent)
     return event
@@ -326,7 +330,7 @@ def _owner_remove(
     cause: TerminationCause,
     *,
     embargo: as_EmbargoEvent | None = None,
-) -> Any:
+) -> HandlerResult:
     """Route the case owner's early termination ``Update`` naming *cause*
     to the CASE_MANAGER, carrying *embargo* (the held one by default)."""
     if embargo is None:
@@ -361,7 +365,8 @@ def test_case_manager_records_an_owner_cause_as_given(
     ended = net.case(MANAGER)
     assert ended.em_state is EM.EXITED
     recorded = ended.embargo_termination
-    assert recorded is not None and recorded.cause == cause
+    assert recorded is not None
+    assert recorded.cause == cause
     # The one entry is the owner's own Update, admitted with no act of the
     # CASE_MANAGER's own (ADR-0199); it carries the cause on the embargo,
     # and the stored termination names it as causedBy (EMB-13-010).
@@ -390,7 +395,8 @@ def test_an_owner_fix_ready_cause_is_not_checked_against_the_vendors() -> None:
 
     assert result.disposition is HandlerDisposition.APPLIED, result.reason
     recorded = net.case(MANAGER).embargo_termination
-    assert recorded is not None and recorded.cause == cause
+    assert recorded is not None
+    assert recorded.cause == cause
 
 
 @pytest.mark.spec("EMB-13-013")
@@ -415,7 +421,9 @@ def test_an_owner_update_that_changes_a_term_is_refused_before_the_commit() -> (
     result = _owner_remove(net, FixDeployedCause(), embargo=moved)
 
     assert result.disposition is HandlerDisposition.REFUSED
+    assert result.reason is not None
     assert "end_time" in result.reason
+
     assert net.case(MANAGER).em_state is EM.ACTIVE
     assert ledger_entries(net.stores[MANAGER], net.case_id) == before
 
@@ -430,6 +438,7 @@ def test_an_owner_threat_signal_cause_is_refused_before_the_commit() -> None:
 
     assert result.disposition is HandlerDisposition.REFUSED
     # The reason points the owner to the case status update route.
+    assert result.reason is not None
     assert "case status update" in result.reason
     assert "P, X or A" in result.reason
     assert net.case(MANAGER).em_state is EM.ACTIVE
@@ -449,7 +458,8 @@ def _assert_replicas_copy_the_termination(
     CASE_MANAGER's, the ``TERMINATED`` embargo's termination included, its
     ``causedBy`` and ``summary`` too (EMB-13-010)."""
     expected = net.case(MANAGER).embargo_termination
-    assert expected is not None and expected.cause == cause
+    assert expected is not None
+    assert expected.cause == cause
     assert expected.caused_by is not None
     for replica in REPLICAS:
         assert EMBARGO_TEARDOWN_SEMANTIC_TYPE in net.replay_ledger(replica)
@@ -607,7 +617,8 @@ def test_an_other_end_carries_its_cause() -> None:
 
     assert result.status == py_trees.common.Status.SUCCESS
     sent = _sent_terminations(net)
-    assert sent and all(_cause_of(body) == {"kind": "OTHER"} for body in sent)
+    assert sent
+    assert all(_cause_of(body) == {"kind": "OTHER"} for body in sent)
 
 
 def _owner_ask(

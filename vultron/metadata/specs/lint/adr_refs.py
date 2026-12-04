@@ -194,12 +194,12 @@ def _check_adr_references(
         if LintWarningCode.DANGLING_ADR_REF in suppressed:
             continue
         seen = set(_ADR_REF_RE.findall(spec.rationale))
-        for adr_number in seen:
-            if adr_number not in known:
-                warnings.append(
-                    f"[WARN] {spec_id}: rationale references "
-                    f"ADR-{adr_number} but no matching file found in "
-                    f"'{adr_dir}' "
-                    f"(suppress with lint_suppress: [dangling_adr_ref])"
-                )
+        warnings.extend(
+            f"[WARN] {spec_id}: rationale references "
+            f"ADR-{adr_number} but no matching file found in "
+            f"'{adr_dir}' "
+            f"(suppress with lint_suppress: [dangling_adr_ref])"
+            for adr_number in seen
+            if adr_number not in known
+        )
     return errors, warnings

@@ -27,11 +27,12 @@ held for it, as the inbox replay does, and delivering it.
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime
-from typing import Any, cast
+from typing import cast
 
 from test.support.act_clock import ACT_AT
 from test.support.objects import authored_at, with_times
 from test.support.received import delivered_body, received_event
+from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.adapters.inbox_holding import InboxHolding
 from vultron.core.models._helpers import now_utc
 from vultron.core.models.case_ledger_entry import CaseLedgerEntry
@@ -40,6 +41,8 @@ from vultron.core.models.received_activity_record import (
     ReceivedActivityRecord,
     ReceivedStage,
 )
+from vultron.core.ports.case_persistence import CasePersistence
+from vultron.core.ports.datalayer import DataLayer
 from vultron.core.services.held_ledger_announces import (
     held_ledger_announces,
     hold_ledger_announce,
@@ -93,7 +96,7 @@ class RecordingInboxReplay:
 
 
 def replayed_event(
-    dl: Any, activity_id: str, receiving_actor_id: str
+    dl: DataLayer, activity_id: str, receiving_actor_id: str
 ) -> AddLogEntryReceivedEvent:
     """The event the inbox routes when it replays the held *activity_id*.
 
@@ -109,7 +112,7 @@ def replayed_event(
 
 def deliver_replayed(
     port: RecordingInboxReplay,
-    dl: Any,
+    dl: DataLayer,
     receiving_actor_id: str,
     deliver: Callable[[AddLogEntryReceivedEvent], object],
 ) -> int:
@@ -125,7 +128,7 @@ def deliver_replayed(
     return count
 
 
-def archive_event(dl: Any, event: AddLogEntryReceivedEvent) -> None:
+def archive_event(dl: DataLayer, event: AddLogEntryReceivedEvent) -> None:
     """Record *event*'s ``Announce`` in *dl* as intake does (CLP-10-017).
 
     Intake writes a ``HELD`` record owing nothing; the outcome stage then
@@ -143,7 +146,9 @@ def archive_event(dl: Any, event: AddLogEntryReceivedEvent) -> None:
     )
 
 
-def hold_received(dl: Any, event: AddLogEntryReceivedEvent) -> None:
+def hold_received(
+    dl: SqliteDataLayer, event: AddLogEntryReceivedEvent
+) -> None:
     """Hold *event*'s ``Announce`` in *dl* as an earlier delivery would have.
 
     Records it as intake does, then holds it (SYNC-14-001).
@@ -154,13 +159,16 @@ def hold_received(dl: Any, event: AddLogEntryReceivedEvent) -> None:
     assert hold_ledger_announce(dl, entry, event.activity_id)
 
 
-def held_depth(dl: Any, case_id: str) -> int:
+def held_depth(dl: CasePersistence, case_id: str) -> int:
     """How many ``Announce``\\ s *dl* holds for *case_id*."""
     return len(held_ledger_announces(dl, case_id))
 
 
 def hold_activity(
-    dl: Any, activity: as_Activity, *, received_at: datetime | None = None
+    dl: DataLayer,
+    activity: as_Activity,
+    *,
+    received_at: datetime | None = None,
 ) -> bool:
     """Hold *activity* in *dl* for a replay through the inbox queue.
 

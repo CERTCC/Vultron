@@ -166,12 +166,12 @@ def _all_ids() -> list[str]:
 
 
 @pytest.fixture
-def checkout(tmp_path):
+def checkout(tmp_path: Path) -> Path:
     return _checkout(tmp_path)
 
 
 @pytest.fixture
-def repo(checkout, monkeypatch):
+def repo(checkout: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     """*checkout* as the repository the docs pages render, with empty caches."""
     monkeypatch.setattr(docs_pages, "repo_root", lambda: checkout)
     monkeypatch.setattr(docs_pages, "_registry_cache", {})
@@ -208,7 +208,9 @@ class TestNotYetImplementedMarker:
         )
 
     @pytest.mark.parametrize("render", ["_catalog", "_callout"])
-    def test_only_xfail_only_rows_carry_the_marker(self, checkout, render):
+    def test_only_xfail_only_rows_carry_the_marker(
+        self, checkout: Path, render: str
+    ) -> None:
         rows = getattr(self, render)(checkout)
         assert sorted(rows) == _all_ids()
         marked = sorted(
@@ -221,7 +223,9 @@ class TestNotYetImplementedMarker:
         assert marked == [_req(2), _req(5), _req(6)]
 
     @pytest.mark.parametrize("render", ["_catalog", "_callout"])
-    def test_marker_links_each_cited_issue(self, checkout, render):
+    def test_marker_links_each_cited_issue(
+        self, checkout: Path, render: str
+    ) -> None:
         rows = getattr(self, render)(checkout)
         assert (
             f"**{NOT_YET_IMPLEMENTED_LABEL}** "
@@ -233,12 +237,14 @@ class TestNotYetImplementedMarker:
         assert f"**{NOT_YET_IMPLEMENTED_LABEL}**<br><br>" in rows[_req(5)]
         assert "#13" not in rows[_req(3)]
 
-    def test_statement_keeps_its_keyword(self, checkout):
+    def test_statement_keeps_its_keyword(self, checkout: Path) -> None:
         row = self._catalog(checkout)[_req(2)]
         assert "| :material-check-all: **MUST** |" in row
         assert "A participant MUST do thing 2." in row
 
-    def test_marker_leaves_the_row_once_a_marked_test_runs(self, checkout):
+    def test_marker_leaves_the_row_once_a_marked_test_runs(
+        self, checkout: Path
+    ) -> None:
         (checkout / "test" / "test_markers.py").write_text(
             _without_the_hold_on_two(), encoding="utf-8"
         )
@@ -247,8 +253,8 @@ class TestNotYetImplementedMarker:
         )
 
     def test_a_registry_without_coverage_gets_no_marker(
-        self, repo, monkeypatch
-    ):
+        self, repo: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         # The repository default marks requirement 2, so an explicit
         # registry's unmarked page is not the repository's markers by chance.
         default = _rows(render_catalog_page("vp", page=_PAGE, pages=_PAGES))
@@ -269,7 +275,9 @@ class TestRepositoryDefault:
     """The docs pages pass no registry, and read the markers from the
     repository's ``specs/`` and ``test/`` trees."""
 
-    def test_catalog_and_callout_read_the_repository_tests(self, repo):
+    def test_catalog_and_callout_read_the_repository_tests(
+        self, repo: Path
+    ) -> None:
         catalog = _rows(render_catalog_page("vp", page=_PAGE, pages=_PAGES))
         callout = _rows(
             requirement_callout(_req(2), _req(3), page=_PAGE, pages=_PAGES)
@@ -279,7 +287,9 @@ class TestRepositoryDefault:
         assert NOT_YET_IMPLEMENTED_LABEL in callout[_req(2)]
         assert NOT_YET_IMPLEMENTED_LABEL not in callout[_req(3)]
 
-    def test_an_edited_test_drops_the_marker_on_the_next_render(self, repo):
+    def test_an_edited_test_drops_the_marker_on_the_next_render(
+        self, repo: Path
+    ) -> None:
         assert NOT_YET_IMPLEMENTED_LABEL in requirement_callout(
             _req(2), page=_PAGE, pages=_PAGES
         )
@@ -290,13 +300,17 @@ class TestRepositoryDefault:
             _req(2), page=_PAGE, pages=_PAGES
         )
 
-    def test_a_checkout_without_tests_fails_the_build(self, repo):
+    def test_a_checkout_without_tests_fails_the_build(
+        self, repo: Path
+    ) -> None:
         (repo / "test" / "test_markers.py").unlink()
         (repo / "test").rmdir()
         with pytest.raises(FileNotFoundError, match="DF-12-021"):
             requirement_callout(_req(2), page=_PAGE, pages=_PAGES)
 
-    def test_an_edited_requirement_file_recomputes_the_markers(self, repo):
+    def test_an_edited_requirement_file_recomputes_the_markers(
+        self, repo: Path
+    ) -> None:
         assert NOT_YET_IMPLEMENTED_LABEL in requirement_callout(
             _req(2), page=_PAGE, pages=_PAGES
         )
@@ -309,7 +323,9 @@ class TestRepositoryDefault:
         # refuses it (DF-12-012); the markers were recomputed without it.
         assert _req(2) not in docs_pages._docs_not_yet_implemented()
 
-    def test_one_build_computes_the_markers_once(self, repo, monkeypatch):
+    def test_one_build_computes_the_markers_once(
+        self, repo: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         """During a build the cache is keyed on the build id, so an edit
         reaches the next build, not the one in progress."""
         monkeypatch.setenv(EXEC_BUILD_ENV, "build-1")
@@ -321,11 +337,11 @@ class TestRepositoryDefault:
         monkeypatch.setenv(EXEC_BUILD_ENV, "build-2")
         assert _req(2) not in docs_pages._docs_not_yet_implemented()
 
-    def test_a_dangling_test_file_is_skipped(self, repo):
+    def test_a_dangling_test_file_is_skipped(self, repo: Path) -> None:
         os.symlink(repo / "nowhere.py", repo / "test" / ".#test_lock.py")
         assert _req(2) in docs_pages._docs_not_yet_implemented()
 
-    def test_the_tests_key_skips_pycache(self, repo):
+    def test_the_tests_key_skips_pycache(self, repo: Path) -> None:
         cache = repo / "test" / "__pycache__"
         cache.mkdir()
         (cache / "stale.py").write_text("", encoding="utf-8")

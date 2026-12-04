@@ -105,7 +105,7 @@ def _resumed_key(path: Path, segment: str) -> str:
     reason=f"ENC-01-001: an actor is given no key pair of its own when it is"
     f" provisioned. {_SEEDED}",
 )
-def test_each_provisioning_generates_a_unique_key_pair(tmp_path: Path):
+def test_each_provisioning_generates_a_unique_key_pair(tmp_path: Path) -> None:
     """Two independent provisionings of one actor id get distinct key pairs.
 
     A key computed from the actor id is the same in every deployment that
@@ -126,7 +126,9 @@ def test_each_provisioning_generates_a_unique_key_pair(tmp_path: Path):
     reason=f"ENC-01-004: no private key is stored, securely or at all; anyone"
     f" can compute it from the actor id. {_SEEDED}",
 )
-def test_the_private_key_cannot_be_computed_from_the_actor_id(tmp_path: Path):
+def test_the_private_key_cannot_be_computed_from_the_actor_id(
+    tmp_path: Path,
+) -> None:
     """The key an actor signs with is a secret its store keeps, not a derivation.
 
     A key pair anyone can compute from public information is not stored
@@ -153,7 +155,7 @@ def test_the_private_key_cannot_be_computed_from_the_actor_id(tmp_path: Path):
 )
 def test_the_key_pair_is_persisted_and_reused_across_a_restart(
     tmp_path: Path,
-):
+) -> None:
     """A restarted process serves the key its store persisted.
 
     The same key after a restart shows reuse only if it came from the store:
@@ -181,7 +183,7 @@ def test_the_key_pair_is_persisted_and_reused_across_a_restart(
     reason=f"ENC-01-006: resuming an actor computes its key pair afresh from"
     f" the actor id instead of loading the persisted one. {_SEEDED}",
 )
-def test_resuming_an_actor_makes_no_new_key_pair(tmp_path: Path):
+def test_resuming_an_actor_makes_no_new_key_pair(tmp_path: Path) -> None:
     """A resumed process loads the actor's key pair; it makes none.
 
     Two spies watch the ways a key pair is made: generating a fresh one,

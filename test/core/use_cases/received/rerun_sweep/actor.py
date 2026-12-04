@@ -28,7 +28,8 @@ from test.support.received import received_event, settle_as_the_inbox
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.adapters.outbox_sealed_body import read_sealed_body_dict
 from vultron.core.models.case import VulnerabilityCase
-from vultron.core.models.events.base import MessageSemantics
+from vultron.core.models.events import AnyReceivedEvent
+from vultron.core.models.events.base import MessageSemantics, VultronEvent
 from vultron.core.models.received_activity_record import (
     ReceivedActivityRecord,
 )
@@ -43,6 +44,8 @@ from vultron.wire.as2.factories import (
     reject_case_participant_role_activity,
 )
 from vultron.wire.as2.parser import parse_activity
+from vultron.wire.as2.vocab.base.objects.activities.base import as_Activity
+from vultron.wire.as2.vocab.base.objects.activities.transitive import as_Offer
 
 from .._ledger_network import BYSTANDER, MANAGER, OWNER, LedgerNetwork
 from ..actor import (
@@ -67,7 +70,7 @@ _RECOMMENDED = "https://example.org/users/rerun-sweep-recommended"
 _RECOMMENDER = BYSTANDER
 
 
-def _settle(dl: SqliteDataLayer, event: Any) -> None:
+def _settle(dl: SqliteDataLayer, event: VultronEvent) -> None:
     """Run *event* to its outcome, as an earlier delivery in the story."""
     verdict = run_use_case(dl, event)
     assert verdict.disposition is HandlerDisposition.APPLIED, verdict.reason
@@ -92,7 +95,7 @@ def _receipt_recorded(dl: SqliteDataLayer, activity_id: str) -> str | None:
 # --- the suggestion story (CM-16) ------------------------------------------
 
 
-def _recommendation(net: LedgerNetwork) -> Any:
+def _recommendation(net: LedgerNetwork) -> as_Offer:
     return recommend_actor_activity(
         _RECOMMENDED,
         target=net.case_id,
@@ -275,11 +278,15 @@ def reject_actor_recommendation() -> Scenario:
 # --- the role-offer story (CM-33) ------------------------------------------
 
 
-def _role_event(dl: SqliteDataLayer, activity: Any) -> Any:
+def _role_event(
+    dl: SqliteDataLayer, activity: as_Activity
+) -> AnyReceivedEvent:
     return received_event(activity, receiving_actor_id=dl.actor_id, at=dl)
 
 
-def _role_answer(dl: SqliteDataLayer, offer: Any, *, accept: bool) -> Any:
+def _role_answer(
+    dl: SqliteDataLayer, offer: as_Offer, *, accept: bool
+) -> AnyReceivedEvent:
     build = (
         accept_case_participant_role_activity
         if accept

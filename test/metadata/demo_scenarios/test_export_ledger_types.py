@@ -318,7 +318,7 @@ class _UnknownKind(CoreObject):
 class _Computed(CoreObject):
     """No ``type_``, so it is not registered in the core vocabulary."""
 
-    @computed_field  # type: ignore[prop-decorator]
+    @computed_field
     @property
     def derived(self) -> str:
         return "x"
@@ -535,8 +535,10 @@ def test_a_status_s_tracking_ids_are_a_set_keyed_on_value(
         "uniqueBy": "value",
     }
     entry = fields["ParticipantTrackingId"]
-    assert entry["value"].required and not entry["value"].nullable
-    assert not entry["tracker"].required and entry["tracker"].nullable
+    assert entry["value"].required
+    assert not entry["value"].nullable
+    assert not entry["tracker"].required
+    assert entry["tracker"].nullable
 
 
 def test_a_participant_record_refers_to_its_statuses_and_consent_rows(

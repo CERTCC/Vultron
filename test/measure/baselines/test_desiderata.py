@@ -27,6 +27,7 @@ from vultron.measure.baselines import (
     NEAR_EQUAL_RATIO,
     ONE_VENDOR_MODEL,
     ORIGINAL,
+    Desideratum,
     Group,
     ModelName,
     baseline,
@@ -37,6 +38,7 @@ from vultron.measure.baselines import (
     scope_desiderata,
 )
 from vultron.measure.baselines.desiderata import (
+    Implication,
     _candidates,
     count_once,
     weight,
@@ -54,20 +56,22 @@ _DOCS = (
 )
 
 
-def _named(notation: str):
+def _named(notation: str) -> Desideratum:
     (found,) = [d for d in EXTENDED if d.notation == notation]
     return found
 
 
 @pytest.mark.parametrize("desideratum", EXTENDED, ids=lambda d: d.notation)
-def test_each_extended_desideratum_has_an_exact_baseline(desideratum):
+def test_each_extended_desideratum_has_an_exact_baseline(
+    desideratum: baselines_package.Desideratum,
+) -> None:
     f_d = baseline(desideratum)
     assert isinstance(f_d, Fraction)
     # A desideratum that chance always meets or never meets measures nothing.
     assert 0 < f_d < 1
 
 
-def test_only_the_desideratum_relating_two_vendors_uses_two():
+def test_only_the_desideratum_relating_two_vendors_uses_two() -> None:
     two = [d for d in EXTENDED if d.model is ModelName.TWO_VENDOR]
     assert [d.notation for d in two] == [r"$\evV_i \prec \evF_j$"]
     assert all(
@@ -75,13 +79,13 @@ def test_only_the_desideratum_relating_two_vendors_uses_two():
     )
 
 
-def test_the_couplings_move_a_baseline_off_the_six_event_value():
+def test_the_couplings_move_a_baseline_off_the_six_event_value() -> None:
     # F ≺ P is 1/9 over six events; a fix needing the report accepted first
     # makes it rarer by chance.
     assert baseline(_named(r"$\evF_i \prec \evP$")) == Fraction(1, 24)
 
 
-def test_no_baseline_comes_from_sampling():
+def test_no_baseline_comes_from_sampling() -> None:
     root = Path(baselines_package.__file__).parent
     for path in root.glob("*.py"):
         tree = ast.parse(path.read_text(encoding="utf-8"))
@@ -113,11 +117,11 @@ def _pairs() -> set[tuple[str, str]]:
         (r"$\evF_i \prec \evExOwn$", r"$\evF_i \prec \evP$"),
     ],
 )
-def test_the_pages_implications_are_found(stronger, weaker):
+def test_the_pages_implications_are_found(stronger: str, weaker: str) -> None:
     assert (stronger, weaker) in _pairs()
 
 
-def test_each_listed_implication_holds_by_its_frequencies():
+def test_each_listed_implication_holds_by_its_frequencies() -> None:
     queries = dict((d.notation, q) for d, q in _candidates())
     assert implications()
     for item in implications():
@@ -132,14 +136,16 @@ def test_each_listed_implication_holds_by_its_frequencies():
         )
 
 
-def test_a_non_implication_is_not_listed():
+def test_a_non_implication_is_not_listed() -> None:
     pairs = _pairs()
     assert (r"$\evAc_i \prec \evA$", r"$\evAc_i \prec \evP$") not in pairs
     assert (r"$\evE \prec \evP$", r"$\evExOwn \prec \evP$") not in pairs
 
 
 @pytest.mark.parametrize("signal", ["X", "A"])
-def test_the_threat_signals_make_three_embargo_desiderata_one(signal):
+def test_the_threat_signals_make_three_embargo_desiderata_one(
+    signal: str,
+) -> None:
     # No embargo is active beside P, X or A (CSB-18-002 to CSB-18-004), so an
     # embargo that starts, or ends on its own terms, does so before all three.
     flagged = {
@@ -154,7 +160,7 @@ def test_the_threat_signals_make_three_embargo_desiderata_one(signal):
         ) in flagged
 
 
-def test_only_the_equivalent_pairs_count_twice():
+def test_only_the_equivalent_pairs_count_twice() -> None:
     flagged = [i for i in implications() if i.counts_twice]
     assert flagged
     assert all(i.equivalent and i.share == 1 for i in flagged)
@@ -163,12 +169,12 @@ def test_only_the_equivalent_pairs_count_twice():
     assert max(strict) < NEAR_EQUAL_RATIO
 
 
-def test_a_weight_is_one_less_the_baseline():
+def test_a_weight_is_one_less_the_baseline() -> None:
     for desideratum in EXTENDED:
         assert weight(desideratum) == 1 - baseline(desideratum)
 
 
-def test_counting_once_keeps_the_first_of_each_equivalent_group():
+def test_counting_once_keeps_the_first_of_each_equivalent_group() -> None:
     kept = [d.notation for d in count_once(EXTENDED)]
     for event in (r"\evE", r"\evExOwn"):
         assert rf"${event} \prec \evP$" in kept
@@ -180,7 +186,9 @@ def test_counting_once_keeps_the_first_of_each_equivalent_group():
     assert r"$\evE \prec \evA$" in [d.notation for d in later_first]
 
 
-def test_a_vendors_scope_is_the_catalog_less_the_multi_party_and_repeats():
+def test_a_vendors_scope_is_the_catalog_less_the_multi_party_and_repeats() -> (
+    None
+):
     """The one list move advice, the case scores and the case shadow tool
     read (#6669): the twelve, then the extended desiderata in page order,
     with no multi-party one and each equivalent group under its first."""
@@ -192,12 +200,12 @@ def test_a_vendors_scope_is_the_catalog_less_the_multi_party_and_repeats():
     assert not [d for d in scope if d.group is Group.MULTI_PARTY]
 
 
-def test_a_stronger_frequency_never_exceeds_the_weaker():
+def test_a_stronger_frequency_never_exceeds_the_weaker() -> None:
     for item in implications():
         assert item.stronger_frequency <= item.weaker_frequency
 
 
-def _implication(stronger: str, weaker: str):
+def _implication(stronger: str, weaker: str) -> Implication:
     (item,) = [
         i
         for i in implications()
@@ -206,7 +214,7 @@ def _implication(stronger: str, weaker: str):
     return item
 
 
-def test_the_frequencies_are_taken_in_the_scope_of_both():
+def test_the_frequencies_are_taken_in_the_scope_of_both() -> None:
     # Va_i ≺ P is scoped to vendors whose report reaches Valid, so F_i ≺ P is
     # taken there too, and falls below its own baseline of 1/24.
     item = _implication(r"$\evF_i \prec \evP$", r"$\evVa_i \prec \evP$")
@@ -218,7 +226,7 @@ def test_the_frequencies_are_taken_in_the_scope_of_both():
     assert item.share == Fraction(1, 6)
 
 
-def test_the_frequencies_are_taken_in_the_one_vendor_model():
+def test_the_frequencies_are_taken_in_the_one_vendor_model() -> None:
     # F ≺ X is an original desideratum (1/3 in the six-event model); in the
     # one-vendor model its frequency is 5/27.
     item = _implication(r"$\evF_i \prec \evP$", r"$\evF \prec \evX$")
@@ -227,7 +235,9 @@ def test_the_frequencies_are_taken_in_the_one_vendor_model():
     assert item.share == Fraction(1, 24) / Fraction(5, 27)
 
 
-def test_a_pair_whose_weaker_never_holds_in_scope_is_left_out(monkeypatch):
+def test_a_pair_whose_weaker_never_holds_in_scope_is_left_out(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     # No share is defined when the weaker never holds; such a pair is skipped
     # rather than divided by zero.
     monkeypatch.setattr(
@@ -236,13 +246,13 @@ def test_a_pair_whose_weaker_never_holds_in_scope_is_left_out(monkeypatch):
     assert desiderata_module.implications.__wrapped__() == ()
 
 
-def test_an_equivalent_pair_is_listed_once():
+def test_an_equivalent_pair_is_listed_once() -> None:
     pairs = _pairs()
     assert (r"$\evE \prec \evP$", r"$\evE \prec \evX$") in pairs
     assert (r"$\evE \prec \evX$", r"$\evE \prec \evP$") not in pairs
 
 
-def test_a_pair_whose_weaker_always_holds_in_scope_is_left_out():
+def test_a_pair_whose_weaker_always_holds_in_scope_is_left_out() -> None:
     # Among cases whose embargo ends on its own terms an embargo always
     # started, so F_i ≺ ExOwn implying E ≺ P says nothing about skill.
     queries = dict((d.notation, q) for d, q in _candidates())
@@ -252,7 +262,7 @@ def test_a_pair_whose_weaker_always_holds_in_scope_is_left_out():
     assert (r"$\evF_i \prec \evExOwn$", r"$\evE \prec \evP$") not in _pairs()
 
 
-def test_the_tables_print_every_desideratum():
+def test_the_tables_print_every_desideratum() -> None:
     table = extended_baseline_table()
     for d in EXTENDED:
         assert d.notation in table
@@ -260,7 +270,7 @@ def test_the_tables_print_every_desideratum():
     assert implication_table().count("\n") == len(implications()) + 2
 
 
-def test_the_groups_are_the_pages_groups():
+def test_the_groups_are_the_pages_groups() -> None:
     assert {d.group for d in EXTENDED} == {
         Group.EMBARGO,
         Group.REPORT_HANDLING,
@@ -276,7 +286,7 @@ def test_the_groups_are_the_pages_groups():
         ("random_walk.md", "original_baseline_table"),
     ],
 )
-def test_the_pages_print_the_computed_tables(page, renderer):
+def test_the_pages_print_the_computed_tables(page: str, renderer: str) -> None:
     text = (_DOCS / page).read_text(encoding="utf-8")
     assert f"print({renderer}())" in text
 
@@ -289,11 +299,13 @@ def test_the_pages_print_the_computed_tables(page, renderer):
         (Fraction(1, 10_007), "—"),
     ],
 )
-def test_a_baseline_prints_as_a_fraction_only_when_short(value, shown):
+def test_a_baseline_prints_as_a_fraction_only_when_short(
+    value: Fraction, shown: str
+) -> None:
     assert _exact(value) == shown
 
 
-def _by_notation(notation: str):
+def _by_notation(notation: str) -> Desideratum:
     (found,) = [d for d in (*ORIGINAL, *EXTENDED) if d.notation == notation]
     return found
 
@@ -308,6 +320,6 @@ def _by_notation(notation: str):
     ],
 )
 def test_a_desideratum_orders_the_case_state_events_its_ordering_names(
-    notation, events
-):
+    notation: str, events: set[CSEvent]
+) -> None:
     assert ordered_cs_events(_by_notation(notation)) == events

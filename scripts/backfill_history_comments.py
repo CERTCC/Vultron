@@ -112,9 +112,11 @@ def collect_targets() -> list[tuple[str, Path]]:
         d = _HISTORY_BASE / entry_type
         if not d.is_dir():
             continue
-        for p in sorted(d.glob("*.md")):
-            if _ISSUE_RE.match(p.name):
-                targets.append((entry_type, p))
+        targets.extend(
+            (entry_type, p)
+            for p in sorted(d.glob("*.md"))
+            if _ISSUE_RE.match(p.name)
+        )
     return targets
 
 
@@ -138,7 +140,10 @@ def main() -> None:
     errors: list[str] = []
 
     for entry_type, path in targets:
-        issue_number = int(_ISSUE_RE.match(path.name).group(1))  # type: ignore[union-attr]
+        # collect_targets() keeps only names that match _ISSUE_RE.
+        match = _ISSUE_RE.match(path.name)
+        assert match is not None
+        issue_number = int(match.group(1))
         text = path.read_text(encoding="utf-8")
         fm = _parse_frontmatter_fields(text)
         title = fm.get("title", path.stem)

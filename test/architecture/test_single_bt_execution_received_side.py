@@ -117,7 +117,7 @@ def _collect_violations() -> frozenset[str]:
 KNOWN_VIOLATIONS: frozenset[str] = frozenset()
 
 
-def test_received_use_cases_do_not_dispatch_guarded_commit_directly():
+def test_received_use_cases_do_not_dispatch_guarded_commit_directly() -> None:
     """vultron/core/use_cases/ must not import the guarded-commit factory.
 
     Spec: CLP-10-005. Decision record: ADR-0022.

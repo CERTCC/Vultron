@@ -11,7 +11,10 @@
 #  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 
+import re
 import unittest
+
+import pytest
 
 from vultron.bt.base.bt_node import ActionNode, BtNode, ConditionCheck
 from vultron.bt.base.composites import FallbackNode, ParallelNode, SequenceNode
@@ -31,7 +34,7 @@ from vultron.bt.base.fuzzer import FuzzerNode, WeightedSuccess
 
 
 class MyTestCase(unittest.TestCase):
-    def setUp(self):
+    def setUp(self) -> None:
         children = []
         for i in range(3):
             name = f"node{i}"
@@ -41,7 +44,7 @@ class MyTestCase(unittest.TestCase):
             children.append(child)
         self.children = children
 
-    def test_node_factory(self):
+    def test_node_factory(self) -> None:
         for node_cls in [
             BtNode,
             ActionNode,
@@ -61,49 +64,58 @@ class MyTestCase(unittest.TestCase):
             node = node_factory(node_cls, name, docstr, *children)
 
             # test that node is a subclass of node_cls
-            self.assertTrue(issubclass(node, node_cls))
-            self.assertEqual(name, node.__name__)
-            self.assertEqual(docstr, node.__doc__)
+            assert issubclass(node, node_cls)
+            assert name == node.__name__
+            assert docstr == node.__doc__
 
             # can't test for instantiation here because some classes have requirements
             # we haven't met yet. We'll do those in the individual tests below.
 
-    def test_sequence(self):
+    def test_sequence(self) -> None:
         for x in range(2):
             # throw an error if less than two children
-            self.assertRaises(
-                ValueError, sequence_node, "foo", "bar", *self.children[:x]
-            )
+            with pytest.raises(
+                ValueError,
+                match="SequenceNode should have at least two children",
+            ):
+                sequence_node("foo", "bar", *self.children[:x])
 
         node_cls = sequence_node("foo", "bar", *self.children)
 
-        self.assertTrue(issubclass(node_cls, SequenceNode))
-        self.assertEqual("foo", node_cls.__name__)
-        self.assertEqual("bar", node_cls.__doc__)
-        self.assertEqual(tuple(self.children), node_cls._children)
+        assert issubclass(node_cls, SequenceNode)
+        assert node_cls.__name__ == "foo"
+        assert node_cls.__doc__ == "bar"
+        assert tuple(self.children) == node_cls._children
 
-        self.assertIsInstance(node_cls(), node_cls)
+        assert isinstance(node_cls(), node_cls)
 
-    def test_fallback(self):
+    def test_fallback(self) -> None:
         for x in range(1):
             # throw an error if less than one child
-            self.assertRaises(
-                ValueError, fallback_node, "foo", "bar", *self.children[:x]
-            )
+            with pytest.raises(
+                ValueError,
+                match=re.escape(
+                    "FallbackNode should have at least one child (preferably 2)"
+                ),
+            ):
+                fallback_node("foo", "bar", *self.children[:x])
 
         node_cls = fallback_node("foo", "bar", *self.children)
 
-        self.assertTrue(issubclass(node_cls, FallbackNode))
-        self.assertEqual("foo", node_cls.__name__)
-        self.assertEqual("bar", node_cls.__doc__)
-        self.assertEqual(tuple(self.children), node_cls._children)
+        assert issubclass(node_cls, FallbackNode)
+        assert node_cls.__name__ == "foo"
+        assert node_cls.__doc__ == "bar"
+        assert tuple(self.children) == node_cls._children
 
-        self.assertIsInstance(node_cls(), node_cls)
+        assert isinstance(node_cls(), node_cls)
 
-    def test_invert(self):
+    def test_invert(self) -> None:
         # invert should only take one child
-        self.assertGreater(len(self.children), 1)
-        self.assertRaises(ValueError, invert, "foo", "bar", *self.children)
+        assert len(self.children) > 1
+        with pytest.raises(
+            ValueError, match="Invert decorator can only take one child"
+        ):
+            invert("foo", "bar", *self.children)
 
         # so let's just use the first child
         children = [
@@ -111,54 +123,55 @@ class MyTestCase(unittest.TestCase):
         ]
         node_cls = invert("foo", "bar", *children)
 
-        self.assertTrue(issubclass(node_cls, Invert))
-        self.assertEqual("foo", node_cls.__name__)
-        self.assertEqual("bar", node_cls.__doc__)
-        self.assertEqual(tuple(children), node_cls._children)
+        assert issubclass(node_cls, Invert)
+        assert node_cls.__name__ == "foo"
+        assert node_cls.__doc__ == "bar"
+        assert tuple(children) == node_cls._children
 
-        self.assertIsInstance(node_cls(), node_cls)
+        assert isinstance(node_cls(), node_cls)
 
-    def test_fuzzer(self):
+    def test_fuzzer(self) -> None:
         node_cls = fuzzer(WeightedSuccess, "foo", "bar")
 
-        self.assertTrue(issubclass(node_cls, FuzzerNode))
-        self.assertEqual("foo", node_cls.__name__)
-        self.assertEqual("bar", node_cls.__doc__)
+        assert issubclass(node_cls, FuzzerNode)
+        assert node_cls.__name__ == "foo"
+        assert node_cls.__doc__ == "bar"
 
-        self.assertIsInstance(node_cls(), node_cls)
+        assert isinstance(node_cls(), node_cls)
 
-    def test_condition_check(self):
+    def test_condition_check(self) -> None:
         def func(_: BtNode) -> bool:
             """bar"""
             return True
 
         node_cls = condition_check("foo", func)
 
-        self.assertTrue(issubclass(node_cls, ConditionCheck))
-        self.assertEqual("foo", node_cls.__name__)
-        self.assertEqual("bar", node_cls.__doc__)
-        self.assertEqual(func, node_cls.func)
+        assert issubclass(node_cls, ConditionCheck)
+        assert node_cls.__name__ == "foo"
+        assert node_cls.__doc__ == "bar"
+        assert func == node_cls.func
 
-        self.assertIsInstance(node_cls(), node_cls)
+        assert isinstance(node_cls(), node_cls)
 
-    def test_action_node(self):
+    def test_action_node(self) -> None:
         def func(_: BtNode) -> bool:
             """bar"""
             return True
 
         node_cls = action_node("foo", func)
 
-        self.assertTrue(issubclass(node_cls, ActionNode))
-        self.assertEqual("foo", node_cls.__name__)
-        self.assertEqual("bar", node_cls.__doc__)
+        assert issubclass(node_cls, ActionNode)
+        assert node_cls.__name__ == "foo"
+        assert node_cls.__doc__ == "bar"
 
-        self.assertIsInstance(node_cls(), node_cls)
+        assert isinstance(node_cls(), node_cls)
 
-    def test_repeat_until_fail(self):
-        self.assertGreater(len(self.children), 1)
-        self.assertRaises(
-            ValueError, repeat_until_fail, "foo", "bar", *self.children
-        )
+    def test_repeat_until_fail(self) -> None:
+        assert len(self.children) > 1
+        with pytest.raises(
+            ValueError, match="RepeatUntilFail can only take one child"
+        ):
+            repeat_until_fail("foo", "bar", *self.children)
 
         # so let's just use the first child
         children = [
@@ -166,44 +179,46 @@ class MyTestCase(unittest.TestCase):
         ]
         node_cls = repeat_until_fail("foo", "bar", *children)
 
-        self.assertTrue(issubclass(node_cls, RepeatUntilFail))
-        self.assertEqual("foo", node_cls.__name__)
-        self.assertEqual("bar", node_cls.__doc__)
-        self.assertEqual(tuple(children), node_cls._children)
+        assert issubclass(node_cls, RepeatUntilFail)
+        assert node_cls.__name__ == "foo"
+        assert node_cls.__doc__ == "bar"
+        assert tuple(children) == node_cls._children
 
-        self.assertIsInstance(node_cls(), node_cls)
+        assert isinstance(node_cls(), node_cls)
 
-    def test_parallel_node(self):
-        self.assertGreater(len(self.children), 1)
+    def test_parallel_node(self) -> None:
+        assert len(self.children) > 1
         for x in range(2):
             # throw an error if less than two children
-            self.assertRaises(
-                ValueError, parallel_node, "foo", "bar", 1, *self.children[:x]
-            )
+            with pytest.raises(
+                ValueError, match=r"at least two children|min_success must be"
+            ):
+                parallel_node("foo", "bar", 1, *self.children[:x])
 
         bad_values = [0, -1, None, "foo", len(self.children) + 1]
         for min_success in bad_values:
-            self.assertRaises(
+            with pytest.raises(
                 ValueError,
-                parallel_node,
-                "foo",
-                "bar",
-                min_success,
-                *self.children,
-            )
+                match="min_success must be a positive integer less than or equal",
+            ):
+                parallel_node("foo", "bar", min_success, *self.children)
 
         # no empty children
-        self.assertRaises(ValueError, parallel_node, "foo", "bar", 1, *[])
+        with pytest.raises(
+            ValueError,
+            match="min_success must be a positive integer less than or equal",
+        ):
+            parallel_node("foo", "bar", 1, *[])
 
         for m in range(1, len(self.children) + 1):
             node_cls = parallel_node("foo", "bar", m, *self.children)
 
-            self.assertTrue(issubclass(node_cls, ParallelNode))
-            self.assertEqual("foo", node_cls.__name__)
-            self.assertEqual("bar", node_cls.__doc__)
-            self.assertEqual(tuple(self.children), node_cls._children)
+            assert issubclass(node_cls, ParallelNode)
+            assert node_cls.__name__ == "foo"
+            assert node_cls.__doc__ == "bar"
+            assert tuple(self.children) == node_cls._children
 
-            self.assertIsInstance(node_cls(), node_cls)
+            assert isinstance(node_cls(), node_cls)
 
 
 if __name__ == "__main__":

@@ -238,7 +238,7 @@ class _BadAtDepth(ModelProfile):
 
 
 class _NoModel(ModelProfile):
-    profile_of: ClassVar[type[BaseModel]]  # type: ignore[misc]
+    profile_of: ClassVar[type[BaseModel]]
 
     id_: NonEmptyString
 
@@ -399,7 +399,7 @@ def test_a_profile_forbids_extra_fields_and_is_frozen() -> None:
         ReportProfile(id_=_REPORT, attachment=[])  # type: ignore[call-arg]
     profile = ReportProfile(id_=_REPORT)
     with pytest.raises(ValidationError):
-        profile.name = "changed"  # type: ignore[misc]
+        profile.name = "changed"
 
 
 # --- the suggestion -------------------------------------------------------

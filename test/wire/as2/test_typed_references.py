@@ -723,7 +723,9 @@ def test_a_proposed_embargo_by_reference_is_no_proposal(
 
 
 @pytest.mark.spec("VAM-06-008")
-def test_a_received_announce_with_a_mismatched_reply_is_taken_as_received():
+def test_a_received_announce_with_a_mismatched_reply_is_taken_as_received() -> (
+    None
+):
     """The receiver is lenient about the Announce's ``inReplyTo``: it acts on
     neither the field nor the Announce, so a mismatch is not refused."""
     import json

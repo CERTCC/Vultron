@@ -29,6 +29,7 @@ from vultron.measure.baselines.joint import (
     EmbargoEnd,
     Event,
     EventKind,
+    JointModel,
     JointState,
     VendorPath,
 )
@@ -92,44 +93,44 @@ _LOOP = _Graph(
 )
 
 
-def test_an_acyclic_fork_gives_each_order_half():
+def test_an_acyclic_fork_gives_each_order_half() -> None:
     assert frequency(_FORK, ordering("a", "b")) == Fraction(1, 2)
 
 
-def test_a_cycle_is_solved_exactly_not_sampled():
+def test_a_cycle_is_solved_exactly_not_sampled() -> None:
     # p = P(x before y) from s: p = 1/2 + 1/2 * (1/2 * p)  =>  p = 2/3.
     assert frequency(_LOOP, ordering("x", "y")) == Fraction(2, 3)
 
 
-def test_an_ordering_holds_when_its_later_event_never_comes():
+def test_an_ordering_holds_when_its_later_event_never_comes() -> None:
     # A walk leaving by y never meets x, and y ≺ x holds on it.
     assert frequency(_LOOP, ordering("y", "x")) == Fraction(1, 3)
 
 
-def test_an_ordering_fails_when_its_earlier_event_never_comes():
+def test_an_ordering_fails_when_its_earlier_event_never_comes() -> None:
     # "back" occurs only on walks that loop at least once (1/2 · 1/2); every
     # other walk fails back ≺ x, however it ends.
     assert frequency(_LOOP, ordering("back", "x")) == Fraction(1, 4)
 
 
-def test_events_of_one_step_are_simultaneous():
+def test_events_of_one_step_are_simultaneous() -> None:
     model = _Graph("s", {"s": (("a", "end", frozenset({"b"})),)})
     assert frequency(model, ordering("a", "b")) == 0
     assert frequency(model, ordering("b", "a")) == 0
 
 
-def test_given_scopes_the_frequency_to_walks_meeting_it():
+def test_given_scopes_the_frequency_to_walks_meeting_it() -> None:
     # Among walks where y occurs, x never comes first.
     assert frequency(_LOOP, ordering("x", "y", given=["y"])) == 0
     assert frequency(_LOOP, ordering("go", "y", given=["y"])) == 1
 
 
-def test_a_given_no_walk_meets_is_refused():
+def test_a_given_no_walk_meets_is_refused() -> None:
     with pytest.raises(ValueError, match="no walk"):
         frequency(_FORK, ordering("a", "b", given=["missing"]))
 
 
-def test_a_walk_that_never_ends_is_refused():
+def test_a_walk_that_never_ends_is_refused() -> None:
     model = _Graph(
         "s",
         {
@@ -142,17 +143,17 @@ def test_a_walk_that_never_ends_is_refused():
         frequency(model, ordering("x", "go"))
 
 
-def test_a_conjunction_needs_every_ordering():
+def test_a_conjunction_needs_every_ordering() -> None:
     query = OrderingQuery((Ordering("a", "b"), Ordering("b", "a")))
     assert frequency(_FORK, query) == 0
 
 
-def test_implies_finds_a_counterexample_or_none():
+def test_implies_finds_a_counterexample_or_none() -> None:
     assert implies(_LOOP, ordering("y", "x"), ordering("go", "x"))
     assert not implies(_LOOP, ordering("go", "x"), ordering("y", "x"))
 
 
-def test_a_state_that_steps_to_itself_is_a_cycle():
+def test_a_state_that_steps_to_itself_is_a_cycle() -> None:
     # From s, stay (back to s) or leave by x, each 1/2: "stay" happens on
     # every walk that stays at least once.
     model = _Graph("s", {"s": (("stay", "s", _NONE), ("x", "end", _NONE))})
@@ -171,7 +172,7 @@ def test_values_from_the_start_are_the_frequency() -> None:
         assert values.at(WalkPrefix("s")) == frequency(_LOOP, query)
 
 
-def test_a_value_from_inside_a_cycle_is_solved_there():
+def test_a_value_from_inside_a_cycle_is_solved_there() -> None:
     # From t: back to s (then 2/3 as from the start) or y, each 1/2.
     values = ChanceValues(_LOOP, ordering("x", "y"))
     assert values.at(replay(_LOOP, ["go"])) == Fraction(1, 3)
@@ -237,7 +238,7 @@ def test_a_cycle_whose_exit_was_solved_earlier_reads_it(
     assert from_start == frequency(_TWO_CYCLES, ordering("x", "y"))
 
 
-def test_a_value_reads_what_the_history_already_settled():
+def test_a_value_reads_what_the_history_already_settled() -> None:
     # Both walks stand at "end"; only the order the history took differs.
     values = ChanceValues(_FORK, ordering("a", "b"))
     assert values.at(replay(_FORK, ["a", "b"])) == 1
@@ -245,7 +246,7 @@ def test_a_value_reads_what_the_history_already_settled():
     assert values.at(replay(_FORK, ["a"])) == 1
 
 
-def test_an_ended_walk_has_its_own_outcome_or_none_outside_its_scope():
+def test_an_ended_walk_has_its_own_outcome_or_none_outside_its_scope() -> None:
     assert (
         ChanceValues(_LOOP, ordering("x", "y")).at(replay(_LOOP, ["x"])) == 1
     )
@@ -254,14 +255,14 @@ def test_an_ended_walk_has_its_own_outcome_or_none_outside_its_scope():
     assert scoped.at(replay(_LOOP, ["go", "y"])) == 0
 
 
-def test_a_steps_change_is_the_value_after_minus_the_value_before():
+def test_a_steps_change_is_the_value_after_minus_the_value_before() -> None:
     values = ChanceValues(_LOOP, ordering("x", "y"))
     start = WalkPrefix("s")
     assert values.change(start, "x") == 1 - Fraction(2, 3)
     assert values.change(start, "go") == Fraction(1, 3) - Fraction(2, 3)
 
 
-def test_a_change_is_none_where_a_value_is_undefined():
+def test_a_change_is_none_where_a_value_is_undefined() -> None:
     scoped = ChanceValues(_LOOP, ordering("x", "y", given=["y"]))
     assert scoped.change(WalkPrefix("s"), "x") is None
     assert difference(Fraction(1), None) is None
@@ -289,7 +290,7 @@ def test_values_are_kept_between_lookups(
     assert len(searches) == 1
 
 
-def test_a_step_not_allowed_is_refused():
+def test_a_step_not_allowed_is_refused() -> None:
     with pytest.raises(
         VultronInvalidStateTransitionError, match="not allowed"
     ):
@@ -300,20 +301,20 @@ def test_a_step_not_allowed_is_refused():
         ChanceValues(_FORK, ordering("a", "b")).change(WalkPrefix("A"), "a")
 
 
-def test_a_step_named_twice_is_refused_as_ambiguous():
+def test_a_step_named_twice_is_refused_as_ambiguous() -> None:
     model = _Graph("s", {"s": (("a", "t", _NONE), ("a", "u", _NONE))})
     with pytest.raises(VultronInvalidStateTransitionError, match="ambiguous"):
         replay(model, ["a"])
 
 
-def test_a_prefix_records_each_steps_events_together():
+def test_a_prefix_records_each_steps_events_together() -> None:
     model = _Graph("s", {"s": (("a", "end", frozenset({"b"})),)})
     prefix = replay(model, ["a"])
     assert prefix == WalkPrefix("end", (frozenset({"a", "b"}),))
     assert ChanceValues(model, ordering("a", "b")).at(prefix) == 0
 
 
-def test_a_step_given_whole_picks_one_of_an_ambiguous_event():
+def test_a_step_given_whole_picks_one_of_an_ambiguous_event() -> None:
     model = _Graph("s", {"s": (("a", "t", _NONE), ("a", "u", _NONE))})
     to_u = Step("a", "u")
     assert take_step(model, "s", to_u) is to_u
@@ -322,7 +323,7 @@ def test_a_step_given_whole_picks_one_of_an_ambiguous_event():
     assert values.change(WalkPrefix("s"), to_u) == 0
 
 
-def test_a_step_given_whole_must_be_allowed():
+def test_a_step_given_whole_must_be_allowed() -> None:
     with pytest.raises(
         VultronInvalidStateTransitionError, match="not allowed"
     ):
@@ -362,7 +363,7 @@ def test_an_expected_outcome_weighs_the_value_by_the_scope_chance() -> None:
 # ---------------------------------------------------------------------------
 
 
-def _end_states():
+def _end_states() -> tuple[JointModel, JointState, JointState, Event, Event]:
     done = VendorPath(RM.CLOSED, CS_vf.VF, CS_d.D)
     active = JointState((done,), CS_pxa.pxa, EM.ACTIVE)
     ended = JointState(
@@ -372,7 +373,7 @@ def _end_states():
     return ONE_VENDOR_MODEL, active, ended, ex_own, p
 
 
-def test_the_reachable_ends_are_found_from_a_prefix():
+def test_the_reachable_ends_are_found_from_a_prefix() -> None:
     model, active, ended, ex_own, p = _end_states()
     query = ordering(ex_own, p)
     met_sets = {
@@ -384,7 +385,9 @@ def test_the_reachable_ends_are_found_from_a_prefix():
     } == {frozenset()}
 
 
-def test_a_reachable_end_outside_the_scope_is_listed_with_what_it_saw():
+def test_a_reachable_end_outside_the_scope_is_listed_with_what_it_saw() -> (
+    None
+):
     """``given`` is not applied: the caller tells a scope never entered
     from an ordering broken."""
     model, _, ended, ex_own, p = _end_states()
@@ -395,7 +398,7 @@ def test_a_reachable_end_outside_the_scope_is_listed_with_what_it_saw():
     assert all(ex_own not in seen for seen, _ in ends)
 
 
-def test_reachable_ends_from_the_start_decide_implies():
+def test_reachable_ends_from_the_start_decide_implies() -> None:
     model, _, _, ex_own, p = _end_states()
     assert implies(model, ordering(ex_own, p), ordering(ex_own, p))
     assert not implies(model, ordering(p, ex_own), ordering(ex_own, p))

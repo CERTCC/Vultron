@@ -64,18 +64,20 @@ def _read(case_id: str) -> CaseReading:
     return VultronCaseReader(root=_FILESYSTEM).read_case(case_id)
 
 
-def test_there_are_committed_recordings_to_read():
+def test_there_are_committed_recordings_to_read() -> None:
     assert _RECORDING in _RECORDINGS
 
 
 @pytest.mark.spec("CRD-01-001")
-def test_the_vultron_case_reader_satisfies_the_port():
+def test_the_vultron_case_reader_satisfies_the_port() -> None:
     assert isinstance(VultronCaseReader(), CaseReader)
 
 
 @pytest.mark.spec("CRD-01-003")
 @pytest.mark.parametrize("path", _RECORDINGS, ids=lambda p: p.parent.name)
-def test_a_recording_reads_back_every_entry_unchanged_and_in_order(path):
+def test_a_recording_reads_back_every_entry_unchanged_and_in_order(
+    path: Path,
+) -> None:
     reading = _read(str(path))
     dumped = [
         entry.model_dump(by_alias=True, mode="json", exclude_none=True)
@@ -87,7 +89,9 @@ def test_a_recording_reads_back_every_entry_unchanged_and_in_order(path):
 @pytest.mark.spec("CRD-01-003")
 @pytest.mark.spec("CRD-01-005")
 @pytest.mark.spec("CRD-02-001")
-def test_a_recording_has_nothing_untranslated_inferred_or_unobservable():
+def test_a_recording_has_nothing_untranslated_inferred_or_unobservable() -> (
+    None
+):
     reading = _read(str(_RECORDING))
     assert reading.untranslated == ()
     assert reading.inferences == ()
@@ -95,7 +99,7 @@ def test_a_recording_has_nothing_untranslated_inferred_or_unobservable():
 
 
 @pytest.mark.spec("CRD-02-004")
-def test_the_reading_copies_the_readers_declaration():
+def test_the_reading_copies_the_readers_declaration() -> None:
     declared = (UnobservableFact(fact="f", why="w"),)
 
     class _Declaring(VultronCaseReader):
@@ -105,7 +109,7 @@ def test_the_reading_copies_the_readers_declaration():
 
 
 @pytest.mark.spec("CRD-01-003")
-def test_the_readings_ledger_is_one_the_projection_accepts():
+def test_the_readings_ledger_is_one_the_projection_accepts() -> None:
     history = projected_history(_read(str(_RECORDING)))
     assert history.unreadable_entries == []
     assert history.missing_log_indices == []
@@ -113,7 +117,7 @@ def test_the_readings_ledger_is_one_the_projection_accepts():
 
 
 @pytest.mark.spec("CRD-01-004")
-def test_each_entry_cites_itself_by_its_ledger_id():
+def test_each_entry_cites_itself_by_its_ledger_id() -> None:
     reading = _read(str(_RECORDING))
     assert [(c.entry_id, c.source_record) for c in reading.citations] == [
         (entry.id_, entry.id_) for entry in reading.ledger
@@ -123,7 +127,9 @@ def test_each_entry_cites_itself_by_its_ledger_id():
     ]
 
 
-def test_a_missing_file_raises_a_domain_error_naming_it(tmp_path):
+def test_a_missing_file_raises_a_domain_error_naming_it(
+    tmp_path: Path,
+) -> None:
     missing = str(tmp_path / "no-such-ledger.jsonl")
     with pytest.raises(CaseLedgerFileError) as caught:
         _read(missing)
@@ -132,27 +138,31 @@ def test_a_missing_file_raises_a_domain_error_naming_it(tmp_path):
     assert missing in str(caught.value)
 
 
-def test_an_unreadable_file_raises_a_domain_error_naming_it(tmp_path):
+def test_an_unreadable_file_raises_a_domain_error_naming_it(
+    tmp_path: Path,
+) -> None:
     path = tmp_path / "not-text.jsonl"
     path.write_bytes(b"\xff\xfe\x00not utf-8\n")
     with pytest.raises(CaseLedgerFileError, match=re.escape(str(path))):
         _read(str(path))
 
 
-def test_a_directory_raises_a_domain_error_naming_it(tmp_path):
+def test_a_directory_raises_a_domain_error_naming_it(tmp_path: Path) -> None:
     with pytest.raises(CaseLedgerFileError, match=re.escape(str(tmp_path))):
         _read(str(tmp_path))
 
 
-def test_an_empty_file_raises_rather_than_returning_no_case(tmp_path):
+def test_an_empty_file_raises_rather_than_returning_no_case(
+    tmp_path: Path,
+) -> None:
     path = _write(tmp_path / "empty.jsonl", [""])
     with pytest.raises(CaseLedgerFileError, match="no ledger entry"):
         _read(path)
 
 
 def test_every_malformed_row_is_named_and_no_partial_ledger_returns(
-    tmp_path,
-):
+    tmp_path: Path,
+) -> None:
     """Good rows around two bad ones: the whole file is refused, and the
     error names the file and both bad lines."""
     good = [json.dumps(row) for row in _rows(_RECORDING)]
@@ -170,7 +180,9 @@ def test_every_malformed_row_is_named_and_no_partial_ledger_returns(
     assert all(problem in str(caught.value) for problem in problems)
 
 
-def test_a_json_object_that_is_not_a_ledger_entry_is_refused(tmp_path):
+def test_a_json_object_that_is_not_a_ledger_entry_is_refused(
+    tmp_path: Path,
+) -> None:
     good = [json.dumps(row) for row in _rows(_RECORDING)]
     path = _write(
         tmp_path / "odd.jsonl", [good[0], json.dumps({"id": "x"}), good[1]]
@@ -181,7 +193,7 @@ def test_a_json_object_that_is_not_a_ledger_entry_is_refused(tmp_path):
     assert problem.startswith(f"{path} line 2: not a case ledger entry")
 
 
-def test_entries_out_of_log_index_order_are_refused(tmp_path):
+def test_entries_out_of_log_index_order_are_refused(tmp_path: Path) -> None:
     good = [json.dumps(row) for row in _rows(_RECORDING)]
     path = _write(tmp_path / "shuffled.jsonl", [good[1], good[0], *good[2:]])
     with pytest.raises(CaseLedgerFileError) as caught:
@@ -192,7 +204,7 @@ def test_entries_out_of_log_index_order_are_refused(tmp_path):
     ]
 
 
-def test_entries_of_two_cases_are_refused(tmp_path):
+def test_entries_of_two_cases_are_refused(tmp_path: Path) -> None:
     case_id = _rows(_RECORDING)[0]["context"]
     other = next(p for p in _RECORDINGS if _rows(p)[0]["context"] != case_id)
     rows = _rows(_RECORDING)[:2] + _rows(other)[2:3]
@@ -205,7 +217,9 @@ def _problems(error: CaseLedgerFileError) -> list[str]:
     return [violation.message for violation in error.violations]
 
 
-def test_both_kinds_of_bad_row_are_reported_in_line_order(tmp_path):
+def test_both_kinds_of_bad_row_are_reported_in_line_order(
+    tmp_path: Path,
+) -> None:
     good = [json.dumps(row) for row in _rows(_RECORDING)]
     path = _write(
         tmp_path / "both.jsonl",
@@ -222,7 +236,9 @@ def test_both_kinds_of_bad_row_are_reported_in_line_order(tmp_path):
     assert "Parse error" in problems[1]
 
 
-def test_a_bad_row_and_an_out_of_order_pair_are_both_reported(tmp_path):
+def test_a_bad_row_and_an_out_of_order_pair_are_both_reported(
+    tmp_path: Path,
+) -> None:
     good = [json.dumps(row) for row in _rows(_RECORDING)]
     path = _write(
         tmp_path / "worse.jsonl", ["{not json", good[1], good[0], *good[2:]]
@@ -235,7 +251,9 @@ def test_a_bad_row_and_an_out_of_order_pair_are_both_reported(tmp_path):
     assert problems[1].startswith("the ledger is not in log-index order")
 
 
-def test_a_path_outside_the_readers_root_is_refused_unopened(tmp_path):
+def test_a_path_outside_the_readers_root_is_refused_unopened(
+    tmp_path: Path,
+) -> None:
     root = tmp_path / "ledgers"
     root.mkdir()
     outside = tmp_path / "elsewhere.jsonl"
@@ -251,8 +269,8 @@ def test_a_path_outside_the_readers_root_is_refused_unopened(tmp_path):
 
 
 def test_with_no_root_the_working_directory_confines_every_read(
-    tmp_path, monkeypatch
-):
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     (tmp_path / "inside").mkdir()
     monkeypatch.chdir(tmp_path / "inside")
     reader = VultronCaseReader()
@@ -261,12 +279,14 @@ def test_with_no_root_the_working_directory_confines_every_read(
             reader.read_case(path)
 
 
-def test_a_path_inside_the_readers_root_is_read():
+def test_a_path_inside_the_readers_root_is_read() -> None:
     reader = VultronCaseReader(root=RECORDINGS_DIR)
     assert reader.read_case(str(_RECORDING)).ledger
 
 
-def test_a_symlink_inside_the_root_to_a_file_outside_it_is_refused(tmp_path):
+def test_a_symlink_inside_the_root_to_a_file_outside_it_is_refused(
+    tmp_path: Path,
+) -> None:
     root = tmp_path / "ledgers"
     root.mkdir()
     outside = tmp_path / "elsewhere.jsonl"
@@ -281,22 +301,24 @@ def test_a_symlink_inside_the_root_to_a_file_outside_it_is_refused(tmp_path):
 
 
 def test_a_relative_case_id_is_taken_relative_to_the_root(
-    tmp_path, monkeypatch
-):
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     monkeypatch.chdir(tmp_path)
     reader = VultronCaseReader(root=RECORDINGS_DIR)
     relative = str(_RECORDING.relative_to(RECORDINGS_DIR))
     assert reader.read_case(relative).ledger == _read(str(_RECORDING)).ledger
 
 
-def test_a_path_with_a_nul_byte_raises_the_domain_error(tmp_path):
+def test_a_path_with_a_nul_byte_raises_the_domain_error(
+    tmp_path: Path,
+) -> None:
     reader = VultronCaseReader(root=tmp_path)
     with pytest.raises(CaseLedgerFileError) as caught:
         reader.read_case("bad\x00name.jsonl")
     assert _problems(caught.value)[0].startswith("it is not a usable path")
 
 
-def test_a_repeated_row_is_reported_once(tmp_path):
+def test_a_repeated_row_is_reported_once(tmp_path: Path) -> None:
     good = [json.dumps(row) for row in _rows(_RECORDING)]
     path = _write(tmp_path / "repeat.jsonl", [good[0], good[0], *good[1:]])
     with pytest.raises(CaseLedgerFileError) as caught:
@@ -306,12 +328,12 @@ def test_a_repeated_row_is_reported_once(tmp_path):
     assert problems[0].startswith("the ledger repeats entries")
 
 
-def test_a_model_level_error_is_summarised_without_a_field():
+def test_a_model_level_error_is_summarised_without_a_field() -> None:
     with pytest.raises(ValidationError) as caught:
         CaseLedgerEntry.model_validate([1])
     assert _summary(caught.value) == caught.value.errors()[0]["msg"]
 
 
-def test_the_root_itself_is_refused_as_a_case(tmp_path):
+def test_the_root_itself_is_refused_as_a_case(tmp_path: Path) -> None:
     with pytest.raises(CaseLedgerFileError, match="outside the ledger"):
         VultronCaseReader(root=tmp_path).read_case(".")

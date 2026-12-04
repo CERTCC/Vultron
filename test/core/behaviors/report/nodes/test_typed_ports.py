@@ -24,6 +24,7 @@ Covers:
 
 import py_trees
 import pytest
+from py_trees.common import Status
 from py_trees.ports import NoDataAvailable
 
 from test.core.behaviors.bt_harness import BTTestScenario
@@ -101,7 +102,7 @@ class TestDataLayerConditionWithPortsContract:
         """NoDataAvailable raised when required port not on blackboard (BTND-03-011)."""
 
         class _MinimalNode(DataLayerConditionWithPorts):
-            def update(self):
+            def update(self) -> Status:
                 return py_trees.common.Status.SUCCESS
 
         node = _MinimalNode(name="MinimalTest")
@@ -115,7 +116,7 @@ class TestDataLayerConditionWithPortsContract:
         _write_btbridge_keys(dl)
 
         class _MinimalNodeWithRemapping(DataLayerConditionWithPorts):
-            def update(self):
+            def update(self) -> Status:
                 return py_trees.common.Status.SUCCESS
 
         node = _MinimalNodeWithRemapping(name="MinimalTest")

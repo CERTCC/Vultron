@@ -20,14 +20,20 @@ Tests for the propose-embargo trigger endpoint
 Verifies TB-01 through TB-07 requirements from specs/triggerable-behaviors.yaml.
 """
 
+from collections.abc import Iterator
 from unittest.mock import AsyncMock, patch
 
 import pytest
 from fastapi import status
+from fastapi.testclient import TestClient
 
 from test.support.embargo_register import activate, terminate
+from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.adapters.driven.db_record import object_to_record
+from vultron.core.models.case import VulnerabilityCase
+from vultron.core.models.embargo_event import EmbargoEvent
 from vultron.core.states.em import EM
+from vultron.wire.as2.vocab.base.objects.actors import as_Service
 
 from .conftest import make_case_manager
 
@@ -40,7 +46,7 @@ FUTURE_END_TIME = "2099-12-01T00:00:00Z"
 
 
 @pytest.fixture(autouse=True)
-def _no_outbox_delivery():
+def _no_outbox_delivery() -> Iterator[None]:
     """Suppress real outbox delivery for every test in this module.
 
     ``outbox_handler`` uses HTTP with exponential-backoff retries. When
@@ -64,8 +70,10 @@ def _no_outbox_delivery():
 
 
 def test_trigger_propose_embargo_returns_202(
-    client_triggers, actor, case_without_participant
-):
+    client_triggers: TestClient,
+    actor: as_Service,
+    case_without_participant: VulnerabilityCase,
+) -> None:
     """TB-01-002: POST /actors/{id}/trigger/propose-embargo returns HTTP 202."""
     resp = client_triggers.post(
         f"/actors/{actor.id_}/trigger/propose-embargo",
@@ -78,8 +86,10 @@ def test_trigger_propose_embargo_returns_202(
 
 
 def test_trigger_propose_embargo_response_contains_activity_key(
-    client_triggers, actor, case_without_participant
-):
+    client_triggers: TestClient,
+    actor: as_Service,
+    case_without_participant: VulnerabilityCase,
+) -> None:
     """TB-04-001: Successful trigger response body contains 'activity' key."""
     resp = client_triggers.post(
         f"/actors/{actor.id_}/trigger/propose-embargo",
@@ -95,8 +105,8 @@ def test_trigger_propose_embargo_response_contains_activity_key(
 
 
 def test_trigger_propose_embargo_missing_case_id_returns_422(
-    client_triggers, actor
-):
+    client_triggers: TestClient, actor: as_Service
+) -> None:
     """TB-03-001: Request missing case_id returns HTTP 422."""
     resp = client_triggers.post(
         f"/actors/{actor.id_}/trigger/propose-embargo",
@@ -106,8 +116,10 @@ def test_trigger_propose_embargo_missing_case_id_returns_422(
 
 
 def test_trigger_propose_embargo_missing_end_time_returns_422(
-    client_triggers, actor, case_without_participant
-):
+    client_triggers: TestClient,
+    actor: as_Service,
+    case_without_participant: VulnerabilityCase,
+) -> None:
     """propose-embargo without end_time returns HTTP 422."""
     resp = client_triggers.post(
         f"/actors/{actor.id_}/trigger/propose-embargo",
@@ -117,8 +129,10 @@ def test_trigger_propose_embargo_missing_end_time_returns_422(
 
 
 def test_trigger_propose_embargo_naive_end_time_returns_422(
-    client_triggers, actor, case_without_participant
-):
+    client_triggers: TestClient,
+    actor: as_Service,
+    case_without_participant: VulnerabilityCase,
+) -> None:
     """propose-embargo with timezone-naive end_time returns HTTP 422."""
     resp = client_triggers.post(
         f"/actors/{actor.id_}/trigger/propose-embargo",
@@ -131,8 +145,10 @@ def test_trigger_propose_embargo_naive_end_time_returns_422(
 
 
 def test_trigger_propose_embargo_past_end_time_returns_422(
-    client_triggers, actor, case_without_participant
-):
+    client_triggers: TestClient,
+    actor: as_Service,
+    case_without_participant: VulnerabilityCase,
+) -> None:
     """propose-embargo with a past end_time returns HTTP 422."""
     resp = client_triggers.post(
         f"/actors/{actor.id_}/trigger/propose-embargo",
@@ -145,8 +161,10 @@ def test_trigger_propose_embargo_past_end_time_returns_422(
 
 
 def test_trigger_propose_embargo_ignores_unknown_fields(
-    client_triggers, actor, case_without_participant
-):
+    client_triggers: TestClient,
+    actor: as_Service,
+    case_without_participant: VulnerabilityCase,
+) -> None:
     """TB-03-002: Unknown fields in request body are silently ignored."""
     resp = client_triggers.post(
         f"/actors/{actor.id_}/trigger/propose-embargo",
@@ -159,7 +177,9 @@ def test_trigger_propose_embargo_ignores_unknown_fields(
     assert resp.status_code == status.HTTP_202_ACCEPTED
 
 
-def test_trigger_propose_embargo_unknown_actor_returns_404(client_triggers):
+def test_trigger_propose_embargo_unknown_actor_returns_404(
+    client_triggers: TestClient,
+) -> None:
     """HTTP-03-005: Unknown actor_id returns HTTP 404 with structured body."""
     resp = client_triggers.post(
         "/actors/nonexistent-actor/trigger/propose-embargo",
@@ -171,8 +191,8 @@ def test_trigger_propose_embargo_unknown_actor_returns_404(client_triggers):
 
 
 def test_trigger_propose_embargo_unknown_case_returns_404(
-    client_triggers, actor
-):
+    client_triggers: TestClient, actor: as_Service
+) -> None:
     """HTTP-03-005: Unknown case_id returns HTTP 404."""
     resp = client_triggers.post(
         f"/actors/{actor.id_}/trigger/propose-embargo",
@@ -185,8 +205,8 @@ def test_trigger_propose_embargo_unknown_case_returns_404(
 
 
 def test_trigger_propose_embargo_invalid_case_id_returns_422(
-    client_triggers, actor
-):
+    client_triggers: TestClient, actor: as_Service
+) -> None:
     """propose-embargo with a non-URI case_id returns HTTP 422."""
     resp = client_triggers.post(
         f"/actors/{actor.id_}/trigger/propose-embargo",
@@ -196,8 +216,11 @@ def test_trigger_propose_embargo_invalid_case_id_returns_422(
 
 
 def test_trigger_propose_embargo_adds_activity_to_outbox(
-    client_triggers, dl, actor, case_without_participant
-):
+    client_triggers: TestClient,
+    dl: SqliteDataLayer,
+    actor: as_Service,
+    case_without_participant: VulnerabilityCase,
+) -> None:
     """TB-07-001: Successful trigger adds a new activity to actor's outbox."""
     outbox_before = set(dl.outbox_list())
 
@@ -215,8 +238,11 @@ def test_trigger_propose_embargo_adds_activity_to_outbox(
 
 
 def test_trigger_propose_embargo_updates_em_state_to_proposed(
-    client_triggers, dl, actor, case_without_participant
-):
+    client_triggers: TestClient,
+    dl: SqliteDataLayer,
+    actor: as_Service,
+    case_without_participant: VulnerabilityCase,
+) -> None:
     """propose-embargo transitions case EM state from N to P."""
     make_case_manager(case_without_participant.id_, actor.id_, dl)  # EP-09-008
     resp = client_triggers.post(
@@ -229,16 +255,22 @@ def test_trigger_propose_embargo_updates_em_state_to_proposed(
     assert resp.status_code == status.HTTP_202_ACCEPTED
 
     updated_case = dl.read(case_without_participant.id_)
+    assert isinstance(updated_case, VulnerabilityCase)
     assert updated_case.current_status.em.state == EM.PROPOSED
 
 
 @pytest.mark.spec("EP-09-008")
 def test_trigger_propose_embargo_as_non_manager_only_asks(
-    client_triggers, dl, actor, case_without_participant
-):
+    client_triggers: TestClient,
+    dl: SqliteDataLayer,
+    actor: as_Service,
+    case_without_participant: VulnerabilityCase,
+) -> None:
     """A non-manager's proposal goes to the CASE_MANAGER; EM is unchanged."""
     case_id = case_without_participant.id_
-    manager_id = next(iter(dl.read(case_id).actor_participant_index))
+    case = dl.read(case_id)
+    assert isinstance(case, VulnerabilityCase)
+    manager_id = next(iter(case.actor_participant_index))
 
     resp = client_triggers.post(
         f"/actors/{actor.id_}/trigger/propose-embargo",
@@ -247,12 +279,17 @@ def test_trigger_propose_embargo_as_non_manager_only_asks(
     assert resp.status_code == status.HTTP_202_ACCEPTED
 
     assert resp.json()["activity"]["to"] == [manager_id]
-    assert dl.read(case_id).current_status.em.state == EM.NONE
+    case = dl.read(case_id)
+    assert isinstance(case, VulnerabilityCase)
+    assert case.current_status.em.state == EM.NONE
 
 
 def test_trigger_propose_embargo_from_active_updates_em_state_to_revise(
-    client_triggers, dl, actor, case_with_embargo
-):
+    client_triggers: TestClient,
+    dl: SqliteDataLayer,
+    actor: as_Service,
+    case_with_embargo: tuple[VulnerabilityCase, EmbargoEvent],
+) -> None:
     """propose-embargo transitions case EM state from A to R when embargo is active."""
     case_obj, _ = case_with_embargo
     make_case_manager(case_obj.id_, actor.id_, dl)  # EP-09-008
@@ -264,14 +301,19 @@ def test_trigger_propose_embargo_from_active_updates_em_state_to_revise(
     assert resp.status_code == status.HTTP_202_ACCEPTED
 
     updated_case = dl.read(case_obj.id_)
+    assert isinstance(updated_case, VulnerabilityCase)
     assert updated_case.current_status.em.state == EM.REVISE
 
 
 def test_trigger_propose_embargo_exited_returns_409(
-    client_triggers, dl, actor, case_without_participant
-):
+    client_triggers: TestClient,
+    dl: SqliteDataLayer,
+    actor: as_Service,
+    case_without_participant: VulnerabilityCase,
+) -> None:
     """propose-embargo returns HTTP 409 when EM state is EXITED."""
     case_obj = dl.read(case_without_participant.id_)
+    assert isinstance(case_obj, VulnerabilityCase)
     activate(case_obj, f"{case_obj.id_}/embargo_events/ended")
     terminate(case_obj)
     dl.update(case_obj.id_, object_to_record(case_obj))

@@ -82,7 +82,7 @@ def entry0() -> CaseLedgerEntry:
 
 
 @pytest.fixture
-def entry1(entry0) -> CaseLedgerEntry:
+def entry1(entry0: CaseLedgerEntry) -> CaseLedgerEntry:
     return _make_entry(CASE_URI, 1, entry0.entry_hash)
 
 
@@ -114,7 +114,9 @@ class TestRejectLogEntryPattern:
     """Pattern matching for REJECT_CASE_LEDGER_ENTRY (SYNC-03-001)."""
 
     @pytest.mark.spec("SYNC-03-001")
-    def test_pattern_matches_reject_with_case_ledger_entry(self, entry0):
+    def test_pattern_matches_reject_with_case_ledger_entry(
+        self, entry0: CaseLedgerEntry
+    ) -> None:
         wire_entry = WireCaseLedgerEntry.model_validate(
             with_times(WireCaseLedgerEntry, entry0.model_dump(mode="json"))
         )
@@ -129,7 +131,7 @@ class TestRejectLogEntryPattern:
         assert event.semantic_type == MessageSemantics.REJECT_CASE_LEDGER_ENTRY
 
     @pytest.mark.spec("SYNC-03-001")
-    def test_rejected_entry_accessible(self, entry0):
+    def test_rejected_entry_accessible(self, entry0: CaseLedgerEntry) -> None:
         event = _make_reject_event(entry0, "a" * 64, PARTICIPANT_URI)
         assert event.semantic_type == MessageSemantics.REJECT_CASE_LEDGER_ENTRY
         from vultron.core.models.events.sync import RejectLogEntryReceivedEvent
@@ -141,7 +143,9 @@ class TestRejectLogEntryPattern:
     @pytest.mark.spec("SYNC-03-001")
     @pytest.mark.spec("SYNC-18-001")
     @pytest.mark.spec("CLP-08-005")
-    def test_last_accepted_hash_from_the_ledger_position(self, entry0):
+    def test_last_accepted_hash_from_the_ledger_position(
+        self, entry0: CaseLedgerEntry
+    ) -> None:
         """last_accepted_hash is the entry hash of the sender's position."""
         from vultron.core.models.events.sync import RejectLogEntryReceivedEvent
 
@@ -150,7 +154,9 @@ class TestRejectLogEntryPattern:
         assert event.last_accepted_hash == entry0.entry_hash
 
     @pytest.mark.spec("CLP-08-005")
-    def test_last_accepted_hash_defaults_to_empty_string(self, entry0):
+    def test_last_accepted_hash_defaults_to_empty_string(
+        self, entry0: CaseLedgerEntry
+    ) -> None:
         """A peer with no ledger states no position: '' (CLP-08-005)."""
         from vultron.core.models.events.sync import RejectLogEntryReceivedEvent
 
@@ -229,7 +235,12 @@ class TestRejectLedgerEntryReceivedUseCase:
         )
 
     @pytest.mark.spec("SYNC-04-001")
-    def test_updates_replication_state(self, manager_dl, entry0, entry1):
+    def test_updates_replication_state(
+        self,
+        manager_dl: SqliteDataLayer,
+        entry0: CaseLedgerEntry,
+        entry1: CaseLedgerEntry,
+    ) -> None:
         """Receiving a Reject updates ReplicationState (SYNC-04-001)."""
         manager_dl.save(entry0)
         manager_dl.save(entry1)
@@ -256,8 +267,11 @@ class TestRejectLedgerEntryReceivedUseCase:
     @pytest.mark.spec("SYNC-03-005")
     @pytest.mark.spec("HP-01-005")
     def test_refused_at_an_actor_that_is_not_the_case_manager(
-        self, dl, entry0, entry1
-    ):
+        self,
+        dl: SqliteDataLayer,
+        entry0: CaseLedgerEntry,
+        entry1: CaseLedgerEntry,
+    ) -> None:
         """Only the CASE_MANAGER answers a Reject; elsewhere it is REFUSED.
 
         ``dl`` belongs to an actor other than CASE_ACTOR_URI: it holds a copy
@@ -292,8 +306,11 @@ class TestRejectLedgerEntryReceivedUseCase:
     @pytest.mark.spec("SYNC-03-002")
     @pytest.mark.spec("CM-02-011")
     def test_replay_triggered_when_the_case_manager_is_resolvable(
-        self, manager_dl, entry0, entry1
-    ):
+        self,
+        manager_dl: SqliteDataLayer,
+        entry0: CaseLedgerEntry,
+        entry1: CaseLedgerEntry,
+    ) -> None:
         """Missing entries are replayed once the case's CASE_MANAGER resolves.
 
         The sender address comes from the role (ADR-0088, ARCH-24-004). This

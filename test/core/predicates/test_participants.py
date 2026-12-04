@@ -61,11 +61,11 @@ def _make_participant(
 
 
 class TestAllParticipantsRmClosed:
-    def test_empty_list_returns_true(self):
+    def test_empty_list_returns_true(self) -> None:
         assert all_participants_rm_closed([]) is True
 
     @pytest.mark.spec("CM-11-041")
-    def test_inert_invitee_is_not_counted(self):
+    def test_inert_invitee_is_not_counted(self) -> None:
         """An invitee that never accepted its stub Invite is skipped."""
         closed = _make_participant(RM.CLOSED, actor_id="urn:uuid:a")
         silent = _make_participant(RM.RECEIVED, actor_id="urn:uuid:b")
@@ -73,34 +73,34 @@ class TestAllParticipantsRmClosed:
         assert all_participants_rm_closed([closed, silent]) is True
 
     @pytest.mark.spec("CM-11-041")
-    def test_joined_participant_at_received_still_counts(self):
+    def test_joined_participant_at_received_still_counts(self) -> None:
         closed = _make_participant(RM.CLOSED, actor_id="urn:uuid:a")
         joined = _make_participant(RM.RECEIVED, actor_id="urn:uuid:b")
         assert all_participants_rm_closed([closed, joined]) is False
 
-    def test_single_closed_participant_returns_true(self):
+    def test_single_closed_participant_returns_true(self) -> None:
         p = _make_participant(RM.CLOSED)
         assert all_participants_rm_closed([p]) is True
 
-    def test_single_open_participant_returns_false(self):
+    def test_single_open_participant_returns_false(self) -> None:
         p = _make_participant(RM.ACCEPTED)
         assert all_participants_rm_closed([p]) is False
 
-    def test_all_closed_returns_true(self):
+    def test_all_closed_returns_true(self) -> None:
         participants = [
             _make_participant(RM.CLOSED, actor_id="urn:uuid:actor-1"),
             _make_participant(RM.CLOSED, actor_id="urn:uuid:actor-2"),
         ]
         assert all_participants_rm_closed(participants) is True
 
-    def test_one_not_closed_returns_false(self):
+    def test_one_not_closed_returns_false(self) -> None:
         participants = [
             _make_participant(RM.CLOSED, actor_id="urn:uuid:actor-1"),
             _make_participant(RM.ACCEPTED, actor_id="urn:uuid:actor-2"),
         ]
         assert all_participants_rm_closed(participants) is False
 
-    def test_open_case_manager_returns_false(self):
+    def test_open_case_manager_returns_false(self) -> None:
         """A CASE_MANAGER still at RM.ACCEPTED blocks convergence.
 
         The CASE_MANAGER used to be skipped here as "a coordinator". It has a
@@ -117,7 +117,7 @@ class TestAllParticipantsRmClosed:
         regular = _make_participant(RM.CLOSED)
         assert all_participants_rm_closed([case_manager, regular]) is False
 
-    def test_closed_case_manager_returns_true(self):
+    def test_closed_case_manager_returns_true(self) -> None:
         """A CASE_MANAGER at RM.CLOSED converges like any other participant."""
         case_manager = _make_participant(
             RM.CLOSED, roles=[CVDRole.CASE_MANAGER]
@@ -125,14 +125,14 @@ class TestAllParticipantsRmClosed:
         regular = _make_participant(RM.CLOSED)
         assert all_participants_rm_closed([case_manager, regular]) is True
 
-    def test_only_open_case_manager_returns_false(self):
+    def test_only_open_case_manager_returns_false(self) -> None:
         """A list of only an open CASE_MANAGER is not vacuously converged."""
         case_manager = _make_participant(
             RM.ACCEPTED, roles=[CVDRole.CASE_MANAGER]
         )
         assert all_participants_rm_closed([case_manager]) is False
 
-    def test_participant_no_status_returns_false(self):
+    def test_participant_no_status_returns_false(self) -> None:
         """A participant with no status records is treated as not converged."""
         p = make(
             CaseParticipant,
@@ -142,27 +142,27 @@ class TestAllParticipantsRmClosed:
         p.participant_statuses = []
         assert all_participants_rm_closed([p]) is False
 
-    def test_rm_start_returns_false(self):
+    def test_rm_start_returns_false(self) -> None:
         p = _make_participant(RM.START)
         assert all_participants_rm_closed([p]) is False
 
-    def test_rm_received_returns_false(self):
+    def test_rm_received_returns_false(self) -> None:
         p = _make_participant(RM.RECEIVED)
         assert all_participants_rm_closed([p]) is False
 
-    def test_rm_valid_returns_false(self):
+    def test_rm_valid_returns_false(self) -> None:
         p = _make_participant(RM.VALID)
         assert all_participants_rm_closed([p]) is False
 
-    def test_rm_deferred_returns_false(self):
+    def test_rm_deferred_returns_false(self) -> None:
         p = _make_participant(RM.DEFERRED)
         assert all_participants_rm_closed([p]) is False
 
-    def test_rm_invalid_returns_false(self):
+    def test_rm_invalid_returns_false(self) -> None:
         p = _make_participant(RM.INVALID)
         assert all_participants_rm_closed([p]) is False
 
-    def test_case_actor_participant_is_checked(self):
+    def test_case_actor_participant_is_checked(self) -> None:
         """CaseActorParticipant (COORDINATOR + CASE_MANAGER) is checked, not excluded.
 
         A freshly constructed one carries no ``RM.CLOSED`` status, so it fails
@@ -176,7 +176,7 @@ class TestAllParticipantsRmClosed:
         regular = _make_participant(RM.CLOSED)
         assert all_participants_rm_closed([ca, regular]) is False
 
-    def test_mixed_roles_including_case_manager_is_checked(self):
+    def test_mixed_roles_including_case_manager_is_checked(self) -> None:
         """CASE_MANAGER among multiple roles earns no exemption either."""
         p = _make_participant(
             RM.ACCEPTED,
@@ -189,28 +189,28 @@ class TestAllParticipantsRmClosed:
 class TestVendorVfInvariantOk:
     """vendor_vf_invariant_ok: VENDOR participant cannot hold CS_vf.vf (ADR-0121, PRM-06-002)."""
 
-    def test_none_vf_state_always_ok(self):
+    def test_none_vf_state_always_ok(self) -> None:
         assert vendor_vf_invariant_ok([CVDRole.VENDOR], None) is True
 
-    def test_vendor_with_vf_fails(self):
+    def test_vendor_with_vf_fails(self) -> None:
         assert vendor_vf_invariant_ok([CVDRole.VENDOR], CS_vf.vf) is False
 
-    def test_vendor_with_Vf_ok(self):
+    def test_vendor_with_Vf_ok(self) -> None:
         assert vendor_vf_invariant_ok([CVDRole.VENDOR], CS_vf.Vf) is True
 
-    def test_vendor_with_VF_ok(self):
+    def test_vendor_with_VF_ok(self) -> None:
         assert vendor_vf_invariant_ok([CVDRole.VENDOR], CS_vf.VF) is True
 
-    def test_non_vendor_with_vf_ok(self):
+    def test_non_vendor_with_vf_ok(self) -> None:
         assert vendor_vf_invariant_ok([CVDRole.COORDINATOR], CS_vf.vf) is True
 
-    def test_non_vendor_with_Vf_ok(self):
+    def test_non_vendor_with_Vf_ok(self) -> None:
         assert vendor_vf_invariant_ok([CVDRole.COORDINATOR], CS_vf.Vf) is True
 
-    def test_empty_roles_with_vf_ok(self):
+    def test_empty_roles_with_vf_ok(self) -> None:
         assert vendor_vf_invariant_ok([], CS_vf.vf) is True
 
-    def test_vendor_plus_coordinator_with_vf_fails(self):
+    def test_vendor_plus_coordinator_with_vf_fails(self) -> None:
         assert (
             vendor_vf_invariant_ok(
                 [CVDRole.VENDOR, CVDRole.COORDINATOR], CS_vf.vf

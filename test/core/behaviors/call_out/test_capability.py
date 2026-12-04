@@ -30,6 +30,8 @@ Covers:
 
 from __future__ import annotations
 
+from collections.abc import Iterator
+
 import py_trees
 import pytest
 from py_trees.common import Status
@@ -85,7 +87,7 @@ class _AnswersWrongType(_AnswersYes):
 
 
 @pytest.fixture(autouse=True)
-def _clean_blackboard():
+def _clean_blackboard() -> Iterator[None]:
     py_trees.blackboard.Blackboard.storage.clear()
     yield
     py_trees.blackboard.Blackboard.storage.clear()
@@ -173,7 +175,7 @@ def test_a_bound_class_cannot_restate_ports(attribute: str) -> None:
     [
         ({_OUT: str}, "not a PortInformation"),
         ({_OUT: _port(object)}, "concrete class"),
-        ({_OUT: _port(list[str])}, "concrete class"),  # type: ignore[arg-type]
+        ({_OUT: _port(list[str])}, "concrete class"),
         (
             {_OUT: PortInformation(data_type=str, default_value="x")},
             "declares a default",

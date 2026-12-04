@@ -40,7 +40,9 @@ _PARTICIPANT = "https://example.org/actors/participant-standing"
 _STRANGER = "https://example.org/actors/stranger-standing"
 
 
-def _node(dl: SqliteDataLayer | None, case_id: str | None):
+def _node(
+    dl: SqliteDataLayer | None, case_id: str | None
+) -> EmitStandingRefusalNoticeNode:
     node = EmitStandingRefusalNoticeNode()
     node.datalayer = dl
     node._case_id = case_id

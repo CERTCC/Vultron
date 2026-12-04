@@ -130,6 +130,6 @@ def state_change(
     return _state_change
 
 
-def show_graph(node_cls):
+def show_graph(node_cls: type[BtNode]) -> None:
     """Show the graph for the given node_cls"""
     nx.write_network_text(node_cls().to_graph(), ascii_only=True)

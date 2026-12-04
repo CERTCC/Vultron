@@ -33,7 +33,6 @@ import uuid
 from collections.abc import Mapping
 from contextlib import AbstractContextManager
 from typing import (
-    Any,
     Protocol,
 )
 
@@ -120,7 +119,7 @@ def new_object_id(prefix: str | None = None) -> str:
     return f"{prefix}/{minted}"
 
 
-def _as_id(obj: Any) -> str | None:
+def _as_id(obj: object) -> str | None:
     """Return the ActivityStreams id of *obj* as a plain string.
 
     - If *obj* is ``None``, returns ``None``.

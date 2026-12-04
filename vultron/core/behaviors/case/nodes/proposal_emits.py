@@ -43,10 +43,9 @@ from vultron.core.models.report import VulnerabilityReport
 from vultron.core.models.vulnerability_item import VulnerabilityItem
 from vultron.core.services.case_inline import inline_owned
 from vultron.errors import (
-    INTERNAL_FAULTS,
-    VultronError,
     VultronNotFoundError,
     VultronProtocolViolationError,
+    VultronRefusalError,
     VultronValidationError,
 )
 
@@ -142,9 +141,7 @@ class EmitAcceptCaseProposalNode(_EmitSingleActivityBase):
                     at=self._require_act_instant(),
                 )
             )
-        except INTERNAL_FAULTS:
-            raise  # our own fault, never a refusal (BTND-09-004)
-        except VultronError as exc:
+        except VultronRefusalError as exc:
             self.feedback_message = (
                 f"Accept(CaseProposal) activity creation failed: {exc}"
             )
@@ -434,9 +431,7 @@ class EmitCreateVulnerabilityCaseNode(_EmitSingleActivityBase):
                     payload
                 )
             )
-        except INTERNAL_FAULTS:
-            raise  # our own fault, never a refusal (BTND-09-004)
-        except VultronError as exc:
+        except VultronRefusalError as exc:
             self.feedback_message = (
                 f"Could not emit Create(VulnerabilityCase) for proposal"
                 f" '{self._proposal_id}': {exc}"

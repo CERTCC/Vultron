@@ -3,6 +3,7 @@
 import subprocess
 from datetime import date
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -19,7 +20,7 @@ from vultron.metadata.specs.retire import (
 )
 
 
-def _two_spec_file():
+def _two_spec_file() -> dict[str, Any]:
     data = _minimal_spec("TST-01-001")
     data["groups"][0]["specs"].append(
         _minimal_spec("TST-01-002")["groups"][0]["specs"][0]
@@ -71,7 +72,7 @@ def repo(tmp_path: Path) -> Path:
     return tmp_path
 
 
-def _retire(repo: Path, **kw):
+def _retire(repo: Path, **kw: Any) -> list[tuple[str, int, str]]:
     return retire_spec(
         "TST-01-001",
         why="superseded by a better rule",
@@ -171,7 +172,9 @@ def test_retire_restores_file_when_group_would_be_left_empty(
     assert not (tmp_path / "plan/retired-specs").exists()
 
 
-def test_lint_rejects_reusing_a_retired_id(tmp_path: Path, capsys) -> None:
+def test_lint_rejects_reusing_a_retired_id(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     specs = tmp_path / "specs"
     specs.mkdir()
     write_yaml(specs, _minimal_spec("TST-01-001"))
@@ -188,7 +191,7 @@ def test_lint_rejects_reusing_a_retired_id(tmp_path: Path, capsys) -> None:
     "extra", [{"deprecated": True}, {"superseded_by": "TST-01-002"}]
 )
 def test_lint_rejects_deprecated_in_place(
-    tmp_path: Path, capsys, extra: dict
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], extra: dict
 ) -> None:
     specs = tmp_path / "specs"
     specs.mkdir()
@@ -233,7 +236,7 @@ def test_retire_rolls_back_when_archive_write_fails(
     """
     real_write_text = Path.write_text
 
-    def partial_write(self: Path, data: str, *args, **kwargs) -> int:
+    def partial_write(self: Path, data: str, *args: Any, **kwargs: Any) -> int:
         written = real_write_text(self, data, *args, **kwargs)
         if self.name == "TST-01-001.md":
             raise OSError("disk full")
@@ -242,7 +245,7 @@ def test_retire_rolls_back_when_archive_write_fails(
     monkeypatch.setattr(Path, "write_text", partial_write)
     before = (repo / "specs/specs.yaml").read_text()
 
-    with pytest.raises(OSError):
+    with pytest.raises(OSError, match="disk full"):
         _retire(repo)
 
     assert (repo / "specs/specs.yaml").read_text() == before

@@ -27,8 +27,9 @@ pins the replay across per-actor stores); the sole-recipient invitee
 CM-28-013) with #3961.
 """
 
-from datetime import timedelta
-from typing import cast
+from collections.abc import Callable
+from datetime import datetime, timedelta
+from typing import Any, cast
 
 import pytest
 from py_trees.common import Status
@@ -63,12 +64,17 @@ from vultron.core.models.embargo_consent_semantic_types import (
     CREATE_EMBARGO_CONSENT_SEMANTIC_TYPE,
     UPDATE_EMBARGO_CONSENT_SEMANTIC_TYPE,
 )
+from vultron.core.models.embargo_event import EmbargoEvent
 from vultron.core.models.embargo_termination import (
     ThreatSignalCause,
     threat_signals_of,
 )
+from vultron.core.models.events.embargo import (
+    InviteToEmbargoOnCaseReceivedEvent,
+)
 from vultron.core.models.use_case_result import (
     HandlerDisposition,
+    HandlerResult,
 )
 from vultron.core.participants.authority import resolve_case_manager_id
 from vultron.core.predicates.addressing import normalise_actor_id
@@ -85,6 +91,7 @@ from vultron.core.use_cases.received.embargo import (
 from vultron.enums.roles import CVDRole
 from vultron.errors import VultronBTInternalError
 from vultron.wire.as2.factories import em_propose_embargo_activity
+from vultron.wire.as2.vocab.base.objects.activities.transitive import as_Invite
 from vultron.wire.as2.vocab.objects.embargo_event import as_EmbargoEvent
 
 from .conftest import make_embargo_case_with_actor
@@ -178,7 +185,12 @@ def _active_id(dl: SqliteDataLayer, case_id: str) -> str:
     return case.active_embargo_id
 
 
-def _deliver(dl: SqliteDataLayer, activity, make_payload, receiving_actor_id):
+def _deliver(
+    dl: SqliteDataLayer,
+    activity: as_Invite,
+    make_payload: Callable[..., Any],
+    receiving_actor_id: str,
+) -> HandlerResult:
     """Deliver *activity* into *dl* with the ports the inbox adapter injects.
 
     The CASE_MANAGER's commit renders the received activity through the wire
@@ -202,7 +214,9 @@ def _deliver(dl: SqliteDataLayer, activity, make_payload, receiving_actor_id):
 
 @pytest.mark.spec("EP-09-001")
 @pytest.mark.spec("EMB-03-001")
-def test_case_manager_moves_canonical_case_to_revise(make_payload):
+def test_case_manager_moves_canonical_case_to_revise(
+    make_payload: Callable[..., Any],
+) -> None:
     """The Participant receiving EV is the CASE_MANAGER: ACTIVE → REVISE.
 
     "Emit EK" is discharged by the commit of the received EV and its
@@ -230,8 +244,8 @@ def test_case_manager_moves_canonical_case_to_revise(make_payload):
 
 @pytest.mark.spec("EP-09-002")
 def test_case_manager_invites_every_participant_except_the_proposer(
-    make_payload,
-):
+    make_payload: Callable[..., Any],
+) -> None:
     """One relayed Invite per non-proposer, actor=CASE_MANAGER, attributedTo=proposer."""
     case_id = "https://example.org/cases/relay-fanout"
     dl, revision = _active_case_with_revision(
@@ -267,8 +281,8 @@ def test_case_manager_invites_every_participant_except_the_proposer(
 @pytest.mark.spec("EP-09-003")
 @pytest.mark.spec("EMB-15-001")
 def test_participant_writes_no_consent_on_receipt_of_relayed_invite(
-    make_payload,
-):
+    make_payload: Callable[..., Any],
+) -> None:
     """A relayed Invite is stored and answered; consent moves via the ledger."""
     case_id = "https://example.org/cases/relay-no-write"
     dl, revision = _active_case_with_revision(
@@ -301,8 +315,8 @@ def test_participant_writes_no_consent_on_receipt_of_relayed_invite(
 
 @pytest.mark.spec("EP-09-004")
 def test_revision_invite_to_a_signatory_succeeds_and_changes_nothing(
-    make_payload,
-):
+    make_payload: Callable[..., Any],
+) -> None:
     """A signatory is asked about the revision; its receiving side writes nothing."""
     case_id = "https://example.org/cases/relay-signatory"
     dl, revision = _active_case_with_revision(
@@ -361,7 +375,7 @@ def _unbound_case(
 
 def _deadline_of(
     dl: SqliteDataLayer, case_id: str, actor_id: str, embargo_id: str
-):
+) -> datetime | None:
     """The RSVP deadline on *actor_id*'s row for *embargo_id* (CM-28-013).
 
     ``None`` when the store's register holds no entry for the embargo.
@@ -436,7 +450,9 @@ def _assert_ek_discharged_by_commit(
 
 @pytest.mark.spec("EP-09-001")
 @pytest.mark.spec("EMB-01-001")
-def test_case_manager_moves_first_proposal_to_proposed(make_payload):
+def test_case_manager_moves_first_proposal_to_proposed(
+    make_payload: Callable[..., Any],
+) -> None:
     """The Participant receiving EP is the CASE_MANAGER: NONE → PROPOSED.
 
     "Emit EK" is discharged by the commit of the received EP and its
@@ -463,7 +479,9 @@ def test_case_manager_moves_first_proposal_to_proposed(make_payload):
 
 
 @pytest.mark.spec("CM-28-012")
-def test_relayed_invites_carry_the_managers_rsvp_deadline(make_payload):
+def test_relayed_invites_carry_the_managers_rsvp_deadline(
+    make_payload: Callable[..., Any],
+) -> None:
     """Each relayed Invite has end_time = its own published + the window."""
     case_id = "https://example.org/cases/relay-deadline-wire"
     dl, revision = _active_case_with_revision(
@@ -490,7 +508,9 @@ def test_relayed_invites_carry_the_managers_rsvp_deadline(make_payload):
 
 
 @pytest.mark.spec("CM-28-013")
-def test_manager_stores_invitee_deadline_at_its_commit(make_payload):
+def test_manager_stores_invitee_deadline_at_its_commit(
+    make_payload: Callable[..., Any],
+) -> None:
     """The invitee's deadline appears in the manager's store after the relay."""
     case_id = "https://example.org/cases/relay-deadline-store"
     dl, revision = _active_case_with_revision(
@@ -518,7 +538,9 @@ def test_manager_stores_invitee_deadline_at_its_commit(make_payload):
 
 @pytest.mark.spec("CM-28-024")
 @pytest.mark.spec("EP-09-003")
-def test_participant_stores_no_deadline_on_receipt(make_payload):
+def test_participant_stores_no_deadline_on_receipt(
+    make_payload: Callable[..., Any],
+) -> None:
     """A relayed Invite is stored; the deadline arrives by replay, not receipt."""
     case_id = "https://example.org/cases/relay-deadline-replica"
     dl, revision = _active_case_with_revision(
@@ -541,7 +563,9 @@ def test_participant_stores_no_deadline_on_receipt(make_payload):
 
 @pytest.mark.spec("EP-09-010")
 @pytest.mark.spec("EP-09-026")
-def test_invite_with_several_recipients_is_refused(make_payload):
+def test_invite_with_several_recipients_is_refused(
+    make_payload: Callable[..., Any],
+) -> None:
     """The invitee is the sole ``to`` recipient; several is a misrouting."""
     case_id = "https://example.org/cases/relay-two-recipients"
     dl, revision = _active_case_with_revision(
@@ -568,7 +592,9 @@ def test_invite_with_several_recipients_is_refused(make_payload):
 
 @pytest.mark.spec("EP-09-010")
 @pytest.mark.spec("EP-09-026")
-def test_invite_with_no_recipient_is_refused(make_payload):
+def test_invite_with_no_recipient_is_refused(
+    make_payload: Callable[..., Any],
+) -> None:
     """No ``to`` recipient means no invitee; refuse rather than guess."""
     case_id = "https://example.org/cases/relay-no-recipient"
     dl, revision = _active_case_with_revision(
@@ -595,7 +621,7 @@ def test_invite_with_no_recipient_is_refused(make_payload):
 
 
 @pytest.mark.spec("EP-09-009")
-def test_no_embargo_acknowledgement_message_exists():
+def test_no_embargo_acknowledgement_message_exists() -> None:
     """The CASE_MANAGER's commit is the EK; no ack semantic or pattern exists."""
     from vultron.core.models.events.base import MessageSemantics
     from vultron.wire.as2.extractor import _instances
@@ -638,9 +664,12 @@ def _participant_of(
     )
 
 
-def _proposer_of(event, dl: SqliteDataLayer) -> str:
+def _proposer_of(
+    event: InviteToEmbargoOnCaseReceivedEvent, dl: SqliteDataLayer
+) -> str:
     """The proposer the received Invite tree publishes for *event*."""
     attributed_to = event.activity.attributed_to
+    assert event.context_id is not None
     return attributed_proposer_id(
         dl,
         sender_id=event.actor_id,
@@ -652,7 +681,13 @@ def _proposer_of(event, dl: SqliteDataLayer) -> str:
     )
 
 
-def _proposal(revision, case_id: str, *, actor: str = PROPOSER, **kwargs):
+def _proposal(
+    revision: EmbargoEvent,
+    case_id: str,
+    *,
+    actor: str = PROPOSER,
+    **kwargs: Any,
+) -> as_Invite:
     return em_propose_embargo_activity(
         revision,
         context=case_id,
@@ -668,8 +703,8 @@ def _proposal(revision, case_id: str, *, actor: str = PROPOSER, **kwargs):
 @pytest.mark.spec("EMB-01-003")
 @pytest.mark.spec("EP-09-020")
 def test_counter_proposal_at_proposed_commits_without_a_transition(
-    make_payload,
-):
+    make_payload: Callable[..., Any],
+) -> None:
     """A second EP while PROPOSED is recorded; EM stays PROPOSED."""
     case_id = "https://example.org/cases/relay-counter-proposed"
     dl, first = _unbound_case(
@@ -711,7 +746,9 @@ def test_counter_proposal_at_proposed_commits_without_a_transition(
 @pytest.mark.spec("EP-09-001")
 @pytest.mark.spec("EMB-03-002")
 @pytest.mark.spec("EP-09-020")
-def test_counter_revision_at_revise_commits_without_a_transition(make_payload):
+def test_counter_revision_at_revise_commits_without_a_transition(
+    make_payload: Callable[..., Any],
+) -> None:
     """A second EV while REVISE is recorded; EM stays REVISE."""
     case_id = "https://example.org/cases/relay-counter-revise"
     dl, revision = _active_case_with_revision(
@@ -757,7 +794,9 @@ def test_counter_revision_at_revise_commits_without_a_transition(make_payload):
 
 
 @pytest.mark.spec("EP-09-001")
-def test_an_exited_case_refuses_a_proposal_before_committing(make_payload):
+def test_an_exited_case_refuses_a_proposal_before_committing(
+    make_payload: Callable[..., Any],
+) -> None:
     """EXITED admits no proposal; the refusal leaves no canonical entry."""
     case_id = "https://example.org/cases/relay-exited"
     dl, revision = _active_case_with_revision(
@@ -782,7 +821,9 @@ def test_an_exited_case_refuses_a_proposal_before_committing(make_payload):
 @pytest.mark.spec("EMB-03-003")
 @pytest.mark.spec("EMB-03-004")
 @pytest.mark.spec("EP-09-021")
-def test_a_revision_of_a_public_case_is_refused_with_a_reject(make_payload):
+def test_a_revision_of_a_public_case_is_refused_with_a_reject(
+    make_payload: Callable[..., Any],
+) -> None:
     """P/X/A set: the manager refuses the revision and the case stays ACTIVE.
 
     The CASE_MANAGER refuses a proposal on a public, exploited or attacked
@@ -829,8 +870,8 @@ def test_a_revision_of_a_public_case_is_refused_with_a_reject(make_payload):
     ids=["public", "exploit", "attacks"],
 )
 def test_a_racing_revision_is_refused_and_the_cascade_ends_the_embargo(
-    make_payload, pxa_state, em_at_race
-):
+    make_payload: Callable[..., Any], pxa_state: CS_pxa, em_at_race: EM
+) -> None:
     """A revision that races the cascade is refused; the cascade ends the embargo.
 
     The CASE_MANAGER has recorded P, X or A but the public-event cascade has
@@ -937,7 +978,9 @@ def test_a_racing_revision_is_refused_and_the_cascade_ends_the_embargo(
 
 @pytest.mark.spec("EP-09-002")
 @pytest.mark.spec("CLP-10-006")
-def test_each_relayed_invite_is_committed_after_the_proposal(make_payload):
+def test_each_relayed_invite_is_committed_after_the_proposal(
+    make_payload: Callable[..., Any],
+) -> None:
     """One entry for the received proposal, then one per relayed Invite."""
     case_id = "https://example.org/cases/relay-commits"
     dl, revision = _active_case_with_revision(
@@ -987,7 +1030,9 @@ def test_each_relayed_invite_is_committed_after_the_proposal(make_payload):
 
 @pytest.mark.spec("RF-08-005")
 @pytest.mark.spec("CM-24-023")
-def test_each_consent_row_entry_names_its_immediate_cause(make_payload):
+def test_each_consent_row_entry_names_its_immediate_cause(
+    make_payload: Callable[..., Any],
+) -> None:
     """The proposal (A) causes the rows it creates and the relayed Invites
     (B), each naming A; each Invite causes its invitee's ``INVITED`` row (C),
     which names that Invite, not A (RF-08-005, ADR-0204)."""
@@ -1013,7 +1058,9 @@ def test_each_consent_row_entry_names_its_immediate_cause(make_payload):
         if e.semantic_type == UPDATE_EMBARGO_CONSENT_SEMANTIC_TYPE
     ]
     relayed = {a.id_ for a in _relayed_invites(dl)}
-    assert created and updated and relayed
+    assert created
+    assert updated
+    assert relayed
     # Fan-out: A causes the created rows.
     assert {row["inReplyTo"] for row in created} == {proposal.id_}
     # Chain: each Invite B causes its INVITED row C.
@@ -1023,7 +1070,9 @@ def test_each_consent_row_entry_names_its_immediate_cause(make_payload):
 @pytest.mark.spec("EP-09-002")
 @pytest.mark.spec("MSM-07-002")
 @pytest.mark.spec("CM-18-003")
-def test_invitees_move_to_invited_at_the_managers_commit(make_payload):
+def test_invitees_move_to_invited_at_the_managers_commit(
+    make_payload: Callable[..., Any],
+) -> None:
     """AC-3: the invitee's INVITE is written where the manager commits the Invite."""
     case_id = "https://example.org/cases/relay-invited"
     dl, revision = _active_case_with_revision(
@@ -1061,7 +1110,9 @@ def test_invitees_move_to_invited_at_the_managers_commit(make_payload):
 
 @pytest.mark.spec("EP-09-004")
 @pytest.mark.spec("EP-05-002")
-def test_a_signatory_is_asked_but_keeps_its_state_at_the_manager(make_payload):
+def test_a_signatory_is_asked_but_keeps_its_state_at_the_manager(
+    make_payload: Callable[..., Any],
+) -> None:
     """The manager relays to a signatory, which keeps its AGREED row for the terms in force."""
     case_id = "https://example.org/cases/relay-signatory-manager"
     dl, revision = _active_case_with_revision(
@@ -1087,8 +1138,8 @@ def test_a_signatory_is_asked_but_keeps_its_state_at_the_manager(make_payload):
 
 @pytest.mark.spec("CM-24-002")
 def test_a_relayed_proposal_is_attributed_to_its_original_proposer(
-    make_payload,
-):
+    make_payload: Callable[..., Any],
+) -> None:
     """A relayed Invite — sent by the CASE_MANAGER — names its proposer in ``attributedTo``."""
     case_id = "https://example.org/cases/relay-attributed"
     dl, revision = _active_case_with_revision(
@@ -1117,8 +1168,8 @@ def test_a_relayed_proposal_is_attributed_to_its_original_proposer(
 
 @pytest.mark.spec("CLP-10-017")
 def test_the_manager_persists_the_proposed_embargo_from_the_message(
-    make_payload,
-):
+    make_payload: Callable[..., Any],
+) -> None:
     """The inline EmbargoEvent becomes a record in the manager's store."""
     case_id = "https://example.org/cases/relay-persist"
     dl, _ = _unbound_case(
@@ -1142,8 +1193,8 @@ def test_the_manager_persists_the_proposed_embargo_from_the_message(
 
 @pytest.mark.spec("BT-19-001")
 def test_a_missing_trigger_port_is_a_wiring_fault_that_moves_no_state(
-    make_payload,
-):
+    make_payload: Callable[..., Any],
+) -> None:
     """No factory, no relay — and the routing guard runs before the EM write."""
     case_id = "https://example.org/cases/relay-no-port"
     dl, revision = _active_case_with_revision(
@@ -1174,7 +1225,9 @@ def test_a_missing_trigger_port_is_a_wiring_fault_that_moves_no_state(
     assert _ledger_entries(dl, case_id) == []
 
 
-def test_an_invite_naming_no_embargo_is_refused(make_payload):
+def test_an_invite_naming_no_embargo_is_refused(
+    make_payload: Callable[..., Any],
+) -> None:
     """Nothing to adjudicate or relay without the proposed terms."""
     case_id = "https://example.org/cases/relay-no-embargo"
     dl, revision = _active_case_with_revision(
@@ -1206,8 +1259,8 @@ def test_an_invite_naming_no_embargo_is_refused(make_payload):
 
 @pytest.mark.spec("PCR-08-010")
 def test_a_participant_cannot_attribute_its_proposal_to_a_third_party(
-    make_payload,
-):
+    make_payload: Callable[..., Any],
+) -> None:
     """Only the CASE_MANAGER relays; anyone else's attributedTo is ignored."""
     case_id = "https://example.org/cases/relay-spoof"
     dl, revision = _active_case_with_revision(
@@ -1242,8 +1295,8 @@ def test_a_participant_cannot_attribute_its_proposal_to_a_third_party(
 @pytest.mark.spec("CLP-13-001")
 @pytest.mark.spec("HP-01-003")
 def test_a_redelivered_proposal_is_skipped_and_relays_nothing_twice(
-    make_payload,
-):
+    make_payload: Callable[..., Any],
+) -> None:
     """The same Invite again commits no entry and sends no second round."""
     case_id = "https://example.org/cases/relay-redelivered"
     dl, revision = _active_case_with_revision(
@@ -1319,8 +1372,8 @@ def _assert_relay_kept_nothing(
 @pytest.mark.spec("BT-14-001")
 @pytest.mark.spec("EP-09-002")
 def test_a_received_proposal_whose_relay_faults_keeps_no_consequence(
-    make_payload,
-):
+    make_payload: Callable[..., Any],
+) -> None:
     """A fault mid-fan-out undoes the whole received proposal.
 
     The first delivery raises while building the second Invite.  The
@@ -1390,8 +1443,8 @@ def test_a_received_proposal_whose_relay_faults_keeps_no_consequence(
 @pytest.mark.spec("EP-09-002")
 @pytest.mark.spec("EP-09-022")
 def test_a_received_proposal_whose_relay_commit_fails_keeps_no_consequence(
-    make_payload,
-):
+    make_payload: Callable[..., Any],
+) -> None:
     """Each relayed Invite is queued, then committed (ADR-0119); when the
     first Invite's commit fails, the act keeps nothing: that Invite is not
     stored, queued or recorded, and no row is written (ADR-0146)."""
@@ -1435,8 +1488,8 @@ def test_a_received_proposal_whose_relay_commit_fails_keeps_no_consequence(
 
 @pytest.mark.spec("CM-24-002")
 def test_attribution_without_a_local_case_falls_back_to_the_sender(
-    make_payload, caplog
-):
+    make_payload: Callable[..., Any], caplog: pytest.LogCaptureFixture
+) -> None:
     """No case to resolve the CASE_MANAGER from: the sender is the proposer.
 
     A store that does not hold the case cannot tell a relay from a spoof, and
@@ -1468,8 +1521,8 @@ def test_attribution_without_a_local_case_falls_back_to_the_sender(
 @pytest.mark.spec("OID-01-006")
 @pytest.mark.spec("CM-24-002")
 def test_a_slash_spelled_relay_attribution_names_the_stored_proposer(
-    make_payload,
-):
+    make_payload: Callable[..., Any],
+) -> None:
     """``attributedTo`` is extracted without its trailing slash, so the
     proposer is the stored participant: its row is agreed, it is left out of
     the relay and the relays attribute it canonically."""
@@ -1524,8 +1577,8 @@ def _add_second_manager(
     ids=["resolved-manager-relays", "second-holder-does-not"],
 )
 def test_only_the_resolved_manager_may_attribute_a_proposal(
-    make_payload, sender: str, proposer: str
-):
+    make_payload: Callable[..., Any], sender: str, proposer: str
+) -> None:
     """Two holders of the role on the roster: the resolver's answer is the
     one authority whose ``attributedTo`` is honoured (ARCH-24-001,
     ARCH-24-006); the other holder's Invite is its own proposal."""
@@ -1549,7 +1602,9 @@ def test_only_the_resolved_manager_may_attribute_a_proposal(
 
 
 @pytest.mark.spec("EP-09-032")
-def test_a_proposal_repeating_pending_terms_registers_nothing(make_payload):
+def test_a_proposal_repeating_pending_terms_registers_nothing(
+    make_payload: Callable[..., Any],
+) -> None:
     """A second proposal of the same end time, under new ids, is a duplicate.
 
     The participant's pending-assertion window only saves traffic; the
@@ -1602,8 +1657,8 @@ def test_a_proposal_repeating_pending_terms_registers_nothing(make_payload):
 
 @pytest.mark.spec("EP-09-032")
 def test_a_revision_repeating_the_embargo_in_force_registers_nothing(
-    make_payload,
-):
+    make_payload: Callable[..., Any],
+) -> None:
     """A revision with the active embargo's end time, under new ids, is a duplicate.
 
     With no revision pending, a proposal of the terms already in force changes

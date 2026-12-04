@@ -34,6 +34,7 @@ the entry omits the Offer when not given one, so
 the ledger lost the report's Offer provenance without a sound (#2548, rcvcv).
 """
 
+from collections.abc import Iterator
 from datetime import UTC, datetime
 from typing import Any
 
@@ -49,12 +50,14 @@ from vultron.adapters.driven.trigger_activity_adapter import (
     TriggerActivityAdapter,
 )
 from vultron.adapters.driven.wire_render.as2 import As2WireRenderAdapter
+from vultron.core.behaviors.bridge import BTBridge
 from vultron.core.behaviors.case.offer_provenance import (
     find_offer_for_report,
     offer_id_from_proposal,
 )
 from vultron.core.models.activity import VultronOffer
-from vultron.core.models.actor import VultronOrganization
+from vultron.core.models.actor import VultronOrganization, VultronService
+from vultron.core.models.case_proposal import CaseProposal
 from vultron.core.models.embargo_event import EmbargoEvent
 from vultron.core.models.offer_record import VultronOfferRecord
 from vultron.core.models.report import VulnerabilityReport
@@ -75,7 +78,9 @@ _PROPOSAL_URI = "https://example.org/proposals/p-001"
 
 
 @pytest.fixture(autouse=True)
-def configure_case_actor_url(monkeypatch):
+def configure_case_actor_url(
+    monkeypatch: pytest.MonkeyPatch,
+) -> Iterator[None]:
     """Configure ``VULTRON_ACTOR__CASE_ACTOR_SERVICE_URL`` for all tests."""
     monkeypatch.setenv(
         "VULTRON_ACTOR__CASE_ACTOR_SERVICE_URL", _CASE_ACTOR_SERVICE_URL
@@ -103,22 +108,28 @@ def _offer_record(report_id: str = _REPORT_URI) -> VultronOfferRecord:
 class TestFindOfferForReport:
     """The one lookup both sides of the round-trip use."""
 
-    def test_the_record_for_this_report_is_found(self, datalayer):
+    def test_the_record_for_this_report_is_found(
+        self, datalayer: SqliteDataLayer
+    ) -> None:
         datalayer.save(_offer_record())
         assert find_offer_for_report(datalayer, _REPORT_URI) == _OFFER_URI
 
-    def test_a_store_with_no_record_answers_none(self, datalayer):
+    def test_a_store_with_no_record_answers_none(
+        self, datalayer: SqliteDataLayer
+    ) -> None:
         """The normal answer for a co-located CaseActor, not an error."""
         assert find_offer_for_report(datalayer, _REPORT_URI) is None
 
-    def test_a_record_for_a_different_report_is_not_returned(self, datalayer):
+    def test_a_record_for_a_different_report_is_not_returned(
+        self, datalayer: SqliteDataLayer
+    ) -> None:
         datalayer.save(_offer_record("https://example.org/reports/other"))
         assert find_offer_for_report(datalayer, _REPORT_URI) is None
 
     @pytest.mark.parametrize("report_id", [None, ""])
     def test_no_report_id_is_answered_without_a_scan(
-        self, datalayer, report_id
-    ):
+        self, datalayer: SqliteDataLayer, report_id: str | None
+    ) -> None:
         """A missing report is a caller's normal state (``report_id: str | None``).
 
         Scanning for it would match the first record whose ``report_id`` happens
@@ -142,7 +153,9 @@ class TestOfferIdFromProposal:
         ],
         ids=["wire-id", "wire-inline", "python-inline", "python-id"],
     )
-    def test_the_offer_id_is_read_inline_or_by_id(self, proposal):
+    def test_the_offer_id_is_read_inline_or_by_id(
+        self, proposal: dict[str, dict[str, str]] | dict[str, str]
+    ) -> None:
         assert offer_id_from_proposal(proposal) == _OFFER_URI
 
     @pytest.mark.parametrize(
@@ -156,7 +169,9 @@ class TestOfferIdFromProposal:
         ],
         ids=["no-dump", "no-key", "blank", "inline-without-id", "old-key"],
     )
-    def test_no_named_offer_reads_as_none(self, proposal):
+    def test_no_named_offer_reads_as_none(
+        self, proposal: dict[str, dict[str, str]] | dict[str, str] | None
+    ) -> None:
         """Absent, never guessed: the retired ``offerId`` key names nothing
         (#6419), and an inline object without an id names no Offer."""
         assert offer_id_from_proposal(proposal) is None
@@ -166,20 +181,34 @@ class TestOfferIdFromProposal:
 class TestProposalCarriesTheProvenance:
     """Vendor side: the store that has the ``OfferRecord`` puts it on the wire."""
 
-    def _propose(self, bridge, datalayer, actor_id, report_id):
+    def _propose(
+        self,
+        bridge: BTBridge,
+        datalayer: SqliteDataLayer,
+        actor_id: str,
+        report_id: str,
+    ) -> CaseProposal:
         return propose_report_case(bridge, datalayer, actor_id, report_id)
 
     def test_the_offer_is_named_in_reply_to(
-        self, datalayer, actor, report, bridge
-    ):
+        self,
+        datalayer: SqliteDataLayer,
+        actor: VultronService,
+        report: VulnerabilityReport,
+        bridge: BTBridge,
+    ) -> None:
         """A record whose Offer this store does not hold names it by id."""
         datalayer.save(_offer_record(report.id_))
         proposal = self._propose(bridge, datalayer, actor.id_, report.id_)
         assert proposal.in_reply_to == _OFFER_URI
 
     def test_it_serialises_as_in_reply_to_only(
-        self, datalayer, actor, report, bridge
-    ):
+        self,
+        datalayer: SqliteDataLayer,
+        actor: VultronService,
+        report: VulnerabilityReport,
+        bridge: BTBridge,
+    ) -> None:
         """The CaseActor reads it out of a ``by_alias=True`` dump (#6419)."""
         datalayer.save(_offer_record(report.id_))
         proposal = self._propose(bridge, datalayer, actor.id_, report.id_)
@@ -187,7 +216,7 @@ class TestProposalCarriesTheProvenance:
         assert dumped["inReplyTo"] == _OFFER_URI
         assert not {"offerId", "offerActorId"} & set(dumped)
 
-    def test_it_survives_a_wire_round_trip(self):
+    def test_it_survives_a_wire_round_trip(self) -> None:
         """The receiving side validates the dump back into a model."""
         original = make(
             as_CaseProposal,
@@ -206,8 +235,12 @@ class TestProposalCarriesTheProvenance:
         assert restored.in_reply_to == _OFFER_URI
 
     def test_a_report_with_no_offer_record_still_proposes(
-        self, datalayer, actor, report, bridge
-    ):
+        self,
+        datalayer: SqliteDataLayer,
+        actor: VultronService,
+        report: VulnerabilityReport,
+        bridge: BTBridge,
+    ) -> None:
         """Provenance is best-effort at the source: a report can arrive by a
         path that mints no ``OfferRecord``, and that must not stop the case."""
         proposal = self._propose(bridge, datalayer, actor.id_, report.id_)
@@ -296,7 +329,7 @@ class TestCaseActorCommitsTheProvenance:
     """
 
     @pytest.mark.spec("AKM-02-007")
-    def test_the_snapshot_names_the_offer_the_proposal_carried(self):
+    def test_the_snapshot_names_the_offer_the_proposal_carried(self) -> None:
         dl = _case_actor_store()
         _run_received_bt(dl, in_reply_to=_OFFER_URI)
         snapshot = _add_report_snapshot(dl)
@@ -304,7 +337,7 @@ class TestCaseActorCommitsTheProvenance:
         assert not {"offerId", "offerActorId"} & set(snapshot)
 
     @pytest.mark.spec("AKM-02-007")
-    def test_the_snapshot_names_an_inline_offer_by_its_id(self):
+    def test_the_snapshot_names_an_inline_offer_by_its_id(self) -> None:
         """An inline Offer reaches the entry as its id only: the entry fans
         out to every participant, and the Offer is the Reporter's message to
         its receiver (#6419).  The Offer's sender is the report's
@@ -335,7 +368,7 @@ class TestCaseActorCommitsTheProvenance:
         assert snapshot["inReplyTo"] == offer.id_
         assert snapshot["object"]["attributedTo"] == _REPORTER_URI
 
-    def test_its_own_store_is_consulted_first(self):
+    def test_its_own_store_is_consulted_first(self) -> None:
         """A CaseActor that received the Offer itself trusts its own record.
 
         The proposal is a claim by a peer; a record in this store is this
@@ -349,7 +382,7 @@ class TestCaseActorCommitsTheProvenance:
         snapshot = _add_report_snapshot(dl)
         assert snapshot["inReplyTo"] == _OFFER_URI
 
-    def test_no_provenance_anywhere_leaves_the_key_absent(self):
+    def test_no_provenance_anywhere_leaves_the_key_absent(self) -> None:
         """The pre-fix state, kept explicit: absent, never invented.
 
         A missing ``inReplyTo`` reads as "no known Offer". A placeholder would
@@ -373,7 +406,13 @@ class TestProposalCarriesTheOfferItself:
 
     _END = datetime(2099, 6, 1, tzinfo=UTC)
 
-    def _stored_offer(self, datalayer, report, *, with_terms: bool) -> str:
+    def _stored_offer(
+        self,
+        datalayer: SqliteDataLayer,
+        report: VulnerabilityReport,
+        *,
+        with_terms: bool,
+    ) -> str:
         """Keep the Reporter's Offer as intake archives it, and its record.
 
         Nothing holds the Offer under the id its sender chose (DL-06-006).
@@ -413,15 +452,25 @@ class TestProposalCarriesTheOfferItself:
         )
         return offer.id_
 
-    def _propose(self, bridge, datalayer, actor_id, report_id):
+    def _propose(
+        self,
+        bridge: BTBridge,
+        datalayer: SqliteDataLayer,
+        actor_id: str,
+        report_id: str,
+    ) -> CaseProposal:
         return propose_report_case(bridge, datalayer, actor_id, report_id)
 
     @pytest.mark.spec("CP-01-008")
     @pytest.mark.spec("EP-04-004")
     @pytest.mark.spec("DL-06-006")
     def test_the_offer_and_its_proposed_terms_are_carried_inline(
-        self, datalayer, actor, report, bridge
-    ):
+        self,
+        datalayer: SqliteDataLayer,
+        actor: VultronService,
+        report: VulnerabilityReport,
+        bridge: BTBridge,
+    ) -> None:
         offer_id = self._stored_offer(datalayer, report, with_terms=True)
         proposal = self._propose(bridge, datalayer, actor.id_, report.id_)
 
@@ -435,8 +484,12 @@ class TestProposalCarriesTheOfferItself:
 
     @pytest.mark.spec("CP-01-008")
     def test_the_inline_offer_survives_the_wire_dump(
-        self, datalayer, actor, report, bridge
-    ):
+        self,
+        datalayer: SqliteDataLayer,
+        actor: VultronService,
+        report: VulnerabilityReport,
+        bridge: BTBridge,
+    ) -> None:
         offer_id = self._stored_offer(datalayer, report, with_terms=True)
         proposal = self._propose(bridge, datalayer, actor.id_, report.id_)
         dumped = proposal.model_dump(by_alias=True, serialize_as_any=True)
@@ -445,8 +498,12 @@ class TestProposalCarriesTheOfferItself:
         assert dumped["inReplyTo"]["proposedEmbargo"]["context"] == report.id_
 
     def test_a_record_without_its_offer_names_it_by_id_only(
-        self, datalayer, actor, report, bridge
-    ):
+        self,
+        datalayer: SqliteDataLayer,
+        actor: VultronService,
+        report: VulnerabilityReport,
+        bridge: BTBridge,
+    ) -> None:
         """The Offer can be absent (a record replicated from a ledger entry)."""
         datalayer.save(_offer_record(report.id_))
         proposal = self._propose(bridge, datalayer, actor.id_, report.id_)

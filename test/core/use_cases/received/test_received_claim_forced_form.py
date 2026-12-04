@@ -27,7 +27,7 @@ outbox would deliver (:class:`LedgerNetwork`).
 """
 
 import json
-from typing import Any, cast
+from typing import cast
 
 import pytest
 
@@ -54,6 +54,8 @@ from vultron.core.states.cs import CS_pxa, CS_vf
 from vultron.core.states.em import EM
 from vultron.enums.roles import CVDRole
 from vultron.wire.as2.factories import add_status_to_participant_activity
+from vultron.wire.as2.vocab.base.objects.activities.base import as_Activity
+from vultron.wire.as2.vocab.base.objects.activities.transitive import as_Add
 from vultron.wire.as2.vocab.objects.case_participant import (
     as_CaseParticipant,
 )
@@ -64,7 +66,7 @@ from ._ledger_network import MANAGER, OWNER, REPLICAS, LedgerNetwork
 _FORCED = [(CS_pxa.pXa, CS_pxa.PXa), (CS_pxa.pXA, CS_pxa.PXA)]
 
 
-def _send(net: LedgerNetwork, activity: Any) -> None:
+def _send(net: LedgerNetwork, activity: as_Activity) -> None:
     """Deliver *activity* to the CASE_MANAGER, as its sender's outbox would."""
     verdict = net.receive(MANAGER, json.loads(dump_outbound_body(activity)))
     assert verdict.disposition is HandlerDisposition.APPLIED, verdict.reason
@@ -109,7 +111,7 @@ def test_a_px_claim_is_recorded_as_sent_and_the_case_status_is_forced(
     assert case_status["pxaState"] == forced.name
 
 
-def _vendor_public_report(net: LedgerNetwork) -> Any:
+def _vendor_public_report(net: LedgerNetwork) -> as_Add:
     """The owner, seated as a VENDOR in every store, claims ``vP``: public
     aware (``P``) while it states its own ``vf`` (vendor unaware)."""
     for dl in net.stores.values():
@@ -221,7 +223,7 @@ def test_the_teardown_names_the_signals_of_the_forced_case_status() -> None:
     )
 
 
-def _no_threat_report(net: LedgerNetwork) -> Any:
+def _no_threat_report(net: LedgerNetwork) -> as_Add:
     """The owner's status restating its record with no embedded case
     status: a claim that names no P, X or A (RSH-09-003)."""
     record = net.record(MANAGER, OWNER)

@@ -121,13 +121,13 @@ class RMMove(BaseModel):
     source: RM
     destination: RM
 
-    @computed_field  # type: ignore[prop-decorator]
+    @computed_field
     @property
     def trigger(self) -> RM_Trigger:
         """The RM trigger of the move."""
         return rm_transition_trigger(self.source, self.destination)
 
-    @computed_field  # type: ignore[prop-decorator]
+    @computed_field
     @property
     def name(self) -> str:
         """The move's name: ``rm.`` and its RM trigger."""
@@ -160,13 +160,13 @@ class CSMove(BaseModel):
     source: CSName
     destination: CSName
 
-    @computed_field  # type: ignore[prop-decorator]
+    @computed_field
     @property
     def trigger(self) -> VF_Trigger | D_Trigger | PXA_Trigger:
         """The event's trigger in its own dimension's machine."""
         return CS_TRIGGERS[self.event]
 
-    @computed_field  # type: ignore[prop-decorator]
+    @computed_field
     @property
     def name(self) -> str:
         """The move's name: ``cs.`` and its dimension trigger."""
@@ -227,14 +227,14 @@ class EMMove(BaseModel):
     source: EM
     destination: EM
 
-    @computed_field  # type: ignore[prop-decorator]
+    @computed_field
     @property
     def role(self) -> CVDRole | None:
         """The case role that may make the move; ``None`` when any
         participant may (:data:`~vultron.core.states.em.EM_TRIGGER_ROLES`)."""
         return EM_TRIGGER_ROLES[self.trigger]
 
-    @computed_field  # type: ignore[prop-decorator]
+    @computed_field
     @property
     def name(self) -> str:
         """The move's name: ``em.`` and its EM trigger."""

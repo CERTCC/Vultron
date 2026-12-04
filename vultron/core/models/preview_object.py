@@ -73,6 +73,11 @@ from pydantic import (
     field_validator,
     model_validator,
 )
+from pydantic._internal._decorators import (
+    Decorator,
+    FieldSerializerDecoratorInfo,
+    FieldValidatorDecoratorInfo,
+)
 from pydantic.alias_generators import to_camel
 from pydantic.fields import FieldInfo
 
@@ -103,7 +108,7 @@ def _utc_unless_marked(value: object) -> object:
 
 def _timestamp_or(
     value: object, handler: SerializerFunctionWrapHandler
-) -> Any:
+) -> object:
     """A timestamp in the fixed wire form, or *value* as *handler* writes it."""
     if isinstance(value, datetime):
         return format_timestamp(value)
@@ -147,14 +152,14 @@ class _LooseForm(ValidatedAssignmentMixin, BaseModel):
 
     @field_validator("*")
     @classmethod
-    def _normalise_datetime_to_utc(cls, value: Any) -> Any:
+    def _normalise_datetime_to_utc(cls, value: object) -> object:
         """Read a naive timestamp as UTC, and any other value as itself."""
         return _utc_unless_marked(value)
 
     @field_serializer("*", mode="wrap", when_used="json")
     def _serialize_datetime(
-        self, value: Any, handler: SerializerFunctionWrapHandler
-    ) -> Any:
+        self, value: object, handler: SerializerFunctionWrapHandler
+    ) -> object:
         """Write a timestamp in the fixed wire form, any other value as its
         field would be written."""
         return _timestamp_or(value, handler)
@@ -183,7 +188,7 @@ class PreviewObject(_LooseForm, CoreObject):
 
     @model_validator(mode="before")
     @classmethod
-    def _set_type_from_class_name(cls, data: Any) -> Any:
+    def _set_type_from_class_name(cls, data: object) -> object:
         """Name a typeless object by its class, as ``CoreObject`` does, except
         on this base itself.
 
@@ -195,27 +200,27 @@ class PreviewObject(_LooseForm, CoreObject):
             return data
         return type_from_class_name(cls, data)
 
-    id_: Redactable[NonEmptyString] | None = Field(  # type: ignore[assignment]
+    id_: Redactable[NonEmptyString] | None = Field(
         default=None,
         validation_alias="id",
         serialization_alias="id",
     )
-    name: Redactable[NonEmptyString] | None = None  # type: ignore[assignment]
-    preview: Redactable[NonEmptyString] | None = None  # type: ignore[assignment]
-    media_type: Redactable[NonEmptyString] | None = None  # type: ignore[assignment]
-    url: Redactable[NonEmptyString] | None = None  # type: ignore[assignment]
-    replies: Redactable[CoreObjectOrIri] | None = None  # type: ignore[assignment]
-    duration: Redactable[timedelta] | None = None  # type: ignore[assignment]
-    start_time: Redactable[datetime] | None = None  # type: ignore[assignment]
-    end_time: Redactable[datetime] | None = None  # type: ignore[assignment]
-    published: Redactable[datetime] | None = None  # type: ignore[assignment]
-    updated: Redactable[datetime] | None = None  # type: ignore[assignment]
-    content: Redactable[NonEmptyString] | None = None  # type: ignore[assignment]
-    summary: Redactable[NonEmptyString] | None = None  # type: ignore[assignment]
-    attributed_to: Redactable[NonEmptyString] | None = None  # type: ignore[assignment]
-    content_map: Redactable[LanguageMap] = language_map_field()  # type: ignore[assignment]
-    name_map: Redactable[LanguageMap] = language_map_field()  # type: ignore[assignment]
-    summary_map: Redactable[LanguageMap] = language_map_field()  # type: ignore[assignment]
+    name: Redactable[NonEmptyString] | None = None
+    preview: Redactable[NonEmptyString] | None = None
+    media_type: Redactable[NonEmptyString] | None = None
+    url: Redactable[NonEmptyString] | None = None
+    replies: Redactable[CoreObjectOrIri] | None = None
+    duration: Redactable[timedelta] | None = None
+    start_time: Redactable[datetime] | None = None
+    end_time: Redactable[datetime] | None = None
+    published: Redactable[datetime] | None = None
+    updated: Redactable[datetime] | None = None
+    content: Redactable[NonEmptyString] | None = None
+    summary: Redactable[NonEmptyString] | None = None
+    attributed_to: Redactable[NonEmptyString] | None = None
+    content_map: Redactable[LanguageMap] = language_map_field()
+    name_map: Redactable[LanguageMap] = language_map_field()
+    summary_map: Redactable[LanguageMap] = language_map_field()
 
 
 class PreviewValue(_LooseForm):
@@ -286,7 +291,7 @@ def _is_marker(value: object) -> bool:
     )
 
 
-def _around_markers(value: Any, apply: Callable[[Any], Any]) -> Any:
+def _around_markers(value: object, apply: Callable[[Any], Any]) -> object:
     """*apply* to *value*, a marker in it, or the absence of it, kept as is.
 
     A full class's reading or writing rule knows nothing of markers.  A
@@ -324,7 +329,9 @@ def _takes_info(func: Callable[..., Any], *, skip: int) -> bool:
     return len(positional) - skip > 1
 
 
-def _carried_validator(decorator: Any) -> Any:
+def _carried_validator(
+    decorator: Decorator[FieldValidatorDecoratorInfo],
+) -> object:
     """The full class's ``before`` field validator *decorator*, for its loose
     form: what the sender showed is read as the full class reads it, a marker
     passed by.
@@ -337,7 +344,9 @@ def _carried_validator(decorator: Any) -> Any:
     read: Callable[..., Any] = decorator.func
     with_info = _takes_info(read, skip=0)
 
-    def carried(cls: type[BaseModel], value: Any, info: ValidationInfo) -> Any:
+    def carried(
+        cls: type[BaseModel], value: object, info: ValidationInfo
+    ) -> object:
         return _around_markers(
             value, (lambda v: read(v, info)) if with_info else read
         )
@@ -347,7 +356,9 @@ def _carried_validator(decorator: Any) -> Any:
     )(carried)
 
 
-def _carried_serializer(decorator: Any) -> Any:
+def _carried_serializer(
+    decorator: Decorator[FieldSerializerDecoratorInfo],
+) -> object:
     """The full class's ``plain`` field serializer *decorator*, for its loose
     form: a value shown is written as the full class writes it, so the
     receiver reads it back the same way, and a marker is written as itself.
@@ -355,7 +366,9 @@ def _carried_serializer(decorator: Any) -> Any:
     write: Callable[..., Any] = decorator.func
     with_info = _takes_info(write, skip=1)
 
-    def carried(self: BaseModel, value: Any, info: SerializationInfo) -> Any:
+    def carried(
+        self: BaseModel, value: object, info: SerializationInfo
+    ) -> object:
         return _around_markers(
             value,
             (lambda v: write(self, v, info))
@@ -393,10 +406,11 @@ def _carried_rules(cls: type[BaseModel]) -> dict[str, Any]:
 
 
 # The helpers below build annotations at run time.  An annotation is a type
-# form, which no static type describes, so they take and return ``Any``.
+# form, which no static type describes, so they take and return ``Any``
+# (each carries a ``noqa: ANN401`` for that reason).
 
 
-def _loose_inner(ann: Any) -> Any:
+def _loose_inner(ann: Any) -> Any:  # noqa: ANN401
     """*ann* with each model class it names replaced by its loose form."""
     if isinstance(ann, TypeAliasType):
         return _loose_inner(ann.__value__)
@@ -419,7 +433,7 @@ def _loose_inner(ann: Any) -> Any:
     return _loose_container(origin, ann)
 
 
-def _loose_annotated(ann: Any) -> Any:
+def _loose_annotated(ann: Any) -> Any:  # noqa: ANN401
     """``Annotated[T, ...]`` with *T* loosened and its metadata kept.
 
     A constrained scalar (``NonEmptyString``) and an already-built object
@@ -436,7 +450,7 @@ def _loose_annotated(ann: Any) -> Any:
     return Annotated[loosened, *metadata]
 
 
-def _form_or_reference(cls: type[BaseModel]) -> Any:
+def _form_or_reference(cls: type[BaseModel]) -> Any:  # noqa: ANN401
     """*cls*'s loose form, or a reference to it while it cannot yet be built.
 
     A class met while its own form is being derived (``as_Object.tag`` holds
@@ -452,29 +466,29 @@ def _form_or_reference(cls: type[BaseModel]) -> Any:
     return loose_form(cls)
 
 
-def _loose_container(origin: Any, ann: Any) -> Any:
+def _loose_container(origin: object, ann: Any) -> Any:  # noqa: ANN401
     """A collection annotation *ann* with each item loosened."""
     args = get_args(ann)
     item = _loose_value(args[0] if args else Any)
     if origin in (list, Sequence):
-        return list[item]  # type: ignore[valid-type]
+        return list[item]
     if origin is set:
-        return set[item]  # type: ignore[valid-type]
+        return set[item]
     if origin is frozenset:
-        return frozenset[item]  # type: ignore[valid-type]
+        return frozenset[item]
     if origin is tuple and len(args) == 2 and args[1] is ...:
-        return tuple[item, ...]  # type: ignore[valid-type]
+        return tuple[item, ...]
     if origin is dict:
         key, value = args or (Any, Any)
-        return dict[key, _loose_value(value)]  # type: ignore[misc,valid-type]
+        return dict[key, _loose_value(value)]
     return ann
 
 
-def _loose_value(ann: Any) -> Any:
+def _loose_value(ann: Any) -> Any:  # noqa: ANN401
     """*ann* loosened, with the marker admitted in its place."""
     if ann is type(None) or ann is Any:
         return ann
-    return Redactable[_loose_inner(ann)]  # type: ignore[misc]
+    return Redactable[_loose_inner(ann)]
 
 
 def _names_the_object(name: str, info: FieldInfo) -> bool:
@@ -495,7 +509,8 @@ def _loose_field(name: str, info: FieldInfo) -> tuple[Any, Any]:
     return annotation | None, _aliased(info, default=None)
 
 
-def _aliased(info: FieldInfo, *, default: object) -> Any:
+# ``Field()`` is typed ``Any`` so it can be the default of a field of any type.
+def _aliased(info: FieldInfo, *, default: object) -> Any:  # noqa: ANN401
     """A field with *default* under the aliases of the full field *info*, its
     description, so both name one Vultron property (VM-10-007), and its
     exclusion, so a loose form sends no field its full class keeps local."""
@@ -584,7 +599,7 @@ _HELD: set[type[BaseModel]] = set()
 
 
 @overload
-def loose_form(cls: type[CoreObject]) -> type[PreviewObject]: ...  # type: ignore[overload-overlap]
+def loose_form(cls: type[CoreObject]) -> type[PreviewObject]: ...
 
 
 @overload
@@ -667,7 +682,7 @@ def _derive(cls: type[BaseModel]) -> type[PreviewObject | PreviewValue]:
 
 
 @overload
-def to_loose(  # type: ignore[overload-overlap]
+def to_loose(
     obj: CoreObject, fields: Collection[str] | None = None
 ) -> PreviewObject: ...
 

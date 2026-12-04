@@ -34,7 +34,7 @@ A, B, C = "TST-01-001", "TST-01-002", "TST-01-003"
 
 @pytest.mark.spec("SR-13-020")
 @pytest.mark.spec("SR-13-014")
-def test_two_node_loop_is_reported_naming_both_members():
+def test_two_node_loop_is_reported_naming_both_members() -> None:
     registry = _registry((A, "depends_on", B), (B, "depends_on", A))
 
     errors = relation_graph.check_relationship_loops(registry)
@@ -45,7 +45,7 @@ def test_two_node_loop_is_reported_naming_both_members():
 
 @pytest.mark.spec("SR-13-020")
 @pytest.mark.spec("SR-13-014")
-def test_three_node_loop_is_reported_naming_every_member():
+def test_three_node_loop_is_reported_naming_every_member() -> None:
     registry = _registry(
         (A, "refines", B), (B, "depends_on", C), (C, "derives_from", A)
     )
@@ -63,7 +63,7 @@ def test_three_node_loop_is_reported_naming_every_member():
 
 
 @pytest.mark.spec("SR-13-014")
-def test_self_loop_is_reported():
+def test_self_loop_is_reported() -> None:
     registry = _registry((A, "refines", A))
 
     errors = relation_graph.check_relationship_loops(registry)
@@ -73,7 +73,7 @@ def test_self_loop_is_reported():
 
 
 @pytest.mark.spec("SR-13-014")
-def test_constrains_recorded_backwards_closes_a_loop():
+def test_constrains_recorded_backwards_closes_a_loop() -> None:
     # A refines B makes B upstream; A constrains B makes A upstream.
     registry = _registry((A, "refines", B), (A, "constrains", B))
 
@@ -84,7 +84,7 @@ def test_constrains_recorded_backwards_closes_a_loop():
 
 
 @pytest.mark.spec("SR-13-014")
-def test_loop_error_lists_every_link_sharing_an_arc():
+def test_loop_error_lists_every_link_sharing_an_arc() -> None:
     registry = _registry(
         (A, "refines", B), (A, "depends_on", B), (B, "depends_on", A)
     )
@@ -100,7 +100,7 @@ def test_loop_error_lists_every_link_sharing_an_arc():
 
 
 @pytest.mark.spec("SR-13-014")
-def test_chain_without_a_loop_passes():
+def test_chain_without_a_loop_passes() -> None:
     registry = _registry(
         (A, "refines", B), (B, "depends_on", C), (C, "constrains", A)
     )
@@ -109,7 +109,7 @@ def test_chain_without_a_loop_passes():
 
 
 @pytest.mark.spec("SR-13-014")
-def test_conflicts_adds_no_arc():
+def test_conflicts_adds_no_arc() -> None:
     registry = _registry((A, "refines", B), (B, "conflicts", A))
 
     assert relation_graph.check_relationship_loops(registry) == []
@@ -117,7 +117,7 @@ def test_conflicts_adds_no_arc():
 
 @pytest.mark.spec("SR-13-012")
 @pytest.mark.spec("SR-13-015")
-def test_both_ends_recorded_is_reported():
+def test_both_ends_recorded_is_reported() -> None:
     registry = _registry((A, "derives_from", B), (B, "satisfies", A))
 
     errors = relation_graph.check_both_ends_recorded(registry)
@@ -131,7 +131,7 @@ def test_both_ends_recorded_is_reported():
 
 @pytest.mark.spec("SR-13-013")
 @pytest.mark.spec("SR-13-015")
-def test_mirror_image_double_recording_is_reported():
+def test_mirror_image_double_recording_is_reported() -> None:
     # Both arcs point A -> B, so this is no loop: only the pair check sees it.
     registry = _registry((A, "refines", B), (B, "constrains", A))
 
@@ -142,21 +142,21 @@ def test_mirror_image_double_recording_is_reported():
 
 
 @pytest.mark.spec("SR-13-015")
-def test_conflicts_recorded_at_both_ends_is_reported():
+def test_conflicts_recorded_at_both_ends_is_reported() -> None:
     registry = _registry((A, "conflicts", B), (B, "conflicts", A))
 
     assert len(relation_graph.check_both_ends_recorded(registry)) == 1
 
 
 @pytest.mark.spec("SR-13-015")
-def test_one_end_recording_two_types_passes():
+def test_one_end_recording_two_types_passes() -> None:
     registry = _registry((A, "refines", B), (A, "depends_on", B))
 
     assert relation_graph.check_both_ends_recorded(registry) == []
 
 
 @pytest.mark.spec("SR-13-014")
-def test_upstream_graph_reverses_constrains_and_drops_conflicts():
+def test_upstream_graph_reverses_constrains_and_drops_conflicts() -> None:
     registry = _registry(
         (A, "refines", B), (C, "constrains", A), (B, "conflicts", C)
     )
@@ -168,13 +168,15 @@ def test_upstream_graph_reverses_constrains_and_drops_conflicts():
 
 @pytest.mark.spec_corpus
 @pytest.mark.spec("SR-13-014")
-def test_real_specs_have_no_relationship_loops(real_registry):
+def test_real_specs_have_no_relationship_loops(
+    real_registry: SpecRegistry,
+) -> None:
     assert relation_graph.check_relationship_loops(real_registry) == []
 
 
 @pytest.mark.spec_corpus
 @pytest.mark.spec("SR-13-015")
-def test_real_specs_record_each_link_once(real_registry):
+def test_real_specs_record_each_link_once(real_registry: SpecRegistry) -> None:
     assert relation_graph.check_both_ends_recorded(real_registry) == []
 
 
@@ -209,7 +211,7 @@ def _see(spec_id: str) -> dict[str, str]:
 
 
 @pytest.mark.spec("SR-13-023")
-def test_unlinked_unlisted_citation_is_reported_naming_both():
+def test_unlinked_unlisted_citation_is_reported_naming_both() -> None:
     registry = _citing_registry(f"{A} MUST do what {B} describes.")
 
     errors = relation_graph.check_statement_citations(registry)
@@ -224,14 +226,16 @@ def test_unlinked_unlisted_citation_is_reported_naming_both():
     [((A, "refines", B),), ((B, "constrains", A),)],
     ids=["recorded-on-the-citer", "recorded-on-the-cited"],
 )
-def test_citation_linked_at_either_end_passes(links):
+def test_citation_linked_at_either_end_passes(
+    links: tuple[tuple[str, str, str]],
+) -> None:
     registry = _citing_registry(f"{A} MUST do what {B} says.", links=links)
 
     assert relation_graph.check_statement_citations(registry) == []
 
 
 @pytest.mark.spec("SR-13-023")
-def test_citation_listed_in_see_also_passes():
+def test_citation_listed_in_see_also_passes() -> None:
     registry = _citing_registry(
         f"{A} MUST do this, except where {B} applies.", see_also=[_see(B)]
     )
@@ -240,14 +244,14 @@ def test_citation_listed_in_see_also_passes():
 
 
 @pytest.mark.spec("SR-13-023")
-def test_own_id_in_statement_needs_no_entry():
+def test_own_id_in_statement_needs_no_entry() -> None:
     registry = _citing_registry(f"{A} MUST do the thing.")
 
     assert relation_graph.check_statement_citations(registry) == []
 
 
 @pytest.mark.spec("SR-13-023")
-def test_slash_list_member_is_a_citation():
+def test_slash_list_member_is_a_citation() -> None:
     registry = _citing_registry(
         f"{A} MUST follow {B}/003.", see_also=[_see(B)]
     )
@@ -259,7 +263,7 @@ def test_slash_list_member_is_a_citation():
 
 
 @pytest.mark.spec("SR-13-023")
-def test_range_interior_is_not_a_citation():
+def test_range_interior_is_not_a_citation() -> None:
     # A range writes only its ends; TST-01-002 lies between them.
     registry = _citing_registry(
         f"{A} MUST hold for TST-01-001 through {C}.", see_also=[_see(C)]
@@ -270,7 +274,7 @@ def test_range_interior_is_not_a_citation():
 
 @pytest.mark.spec("SR-13-023")
 @pytest.mark.parametrize("mark", ["–", ".."], ids=["en-dash", "dots"])
-def test_short_range_end_is_a_citation(mark):
+def test_short_range_end_is_a_citation(mark: str) -> None:
     # A range writes its ends; "TST-01-001–003" writes TST-01-003.
     registry = _citing_registry(f"{A} MUST hold for {A}{mark}003.")
 
@@ -281,7 +285,7 @@ def test_short_range_end_is_a_citation(mark):
 
 
 @pytest.mark.spec("SR-13-023")
-def test_backward_short_range_end_is_not_a_citation():
+def test_backward_short_range_end_is_not_a_citation() -> None:
     registry = _citing_registry(
         f"{A} MUST hold for {C}–002.", see_also=[_see(C)]
     )
@@ -322,12 +326,14 @@ def test_backward_short_range_end_is_not_a_citation():
         "plural-reads-as-sub-item",
     ],
 )
-def test_written_spec_ids_reads_each_written_end(text, expected):
+def test_written_spec_ids_reads_each_written_end(
+    text: str, expected: set[str]
+) -> None:
     assert written_spec_ids(text) == expected
 
 
 @pytest.mark.spec("SR-13-023")
-def test_plural_id_is_reported_as_naming_no_requirement():
+def test_plural_id_is_reported_as_naming_no_requirement() -> None:
     registry = _citing_registry(f"{A} MUST hold for {B}s.")
 
     errors = relation_graph.check_statement_citations(registry)
@@ -340,7 +346,7 @@ def test_plural_id_is_reported_as_naming_no_requirement():
 
 @pytest.mark.spec("SR-13-023")
 @pytest.mark.spec("SR-13-024")
-def test_listing_an_unknown_cited_id_reports_both_faults():
+def test_listing_an_unknown_cited_id_reports_both_faults() -> None:
     registry = _citing_registry(
         f"{A} MUST follow TST-01-009.", see_also=[_see("TST-01-009")]
     )
@@ -353,7 +359,7 @@ def test_listing_an_unknown_cited_id_reports_both_faults():
 
 
 @pytest.mark.spec("SR-13-023")
-def test_cited_id_naming_no_requirement_is_reported():
+def test_cited_id_naming_no_requirement_is_reported() -> None:
     registry = _citing_registry(f"{A} MUST follow TST-01-009.")
 
     errors = relation_graph.check_statement_citations(registry)
@@ -414,7 +420,12 @@ def test_cited_id_naming_no_requirement_is_reported():
         "own-id",
     ],
 )
-def test_stale_see_also_entry_is_reported(statement, see_also, links, problem):
+def test_stale_see_also_entry_is_reported(
+    statement: str,
+    see_also: list[str],
+    links: tuple[()] | tuple[tuple[str, str, str]],
+    problem: str,
+) -> None:
     registry = _citing_registry(
         statement, see_also=[_see(s) for s in see_also], links=links
     )
@@ -429,5 +440,7 @@ def test_stale_see_also_entry_is_reported(statement, see_also, links, problem):
 
 @pytest.mark.spec_corpus
 @pytest.mark.spec("SR-13-022")
-def test_real_specs_link_or_list_every_cited_requirement(real_registry):
+def test_real_specs_link_or_list_every_cited_requirement(
+    real_registry: SpecRegistry,
+) -> None:
     assert relation_graph.check_statement_citations(real_registry) == []

@@ -34,6 +34,7 @@ does, and asserts the outbound ``object_`` is a fully-inline typed object.
 """
 
 import uuid
+from collections.abc import Iterator
 
 import pytest
 
@@ -48,6 +49,7 @@ from vultron.wire.as2.factories import (
     rm_validate_report_activity,
 )
 from vultron.wire.as2.vocab.base.links import as_Link
+from vultron.wire.as2.vocab.base.objects.activities.transitive import as_Accept
 from vultron.wire.as2.vocab.objects.vulnerability_report import (
     as_VulnerabilityReport,
 )
@@ -57,7 +59,7 @@ RECEIVER_ID = "https://example.org/actors/receiver"
 
 
 @pytest.fixture
-def dl():
+def dl() -> Iterator[SqliteDataLayer]:
     layer = SqliteDataLayer(
         "sqlite:///:memory:",
         actor_id="https://test.example/api/v2/actors/test-actor",
@@ -66,7 +68,7 @@ def dl():
     layer.close()
 
 
-def _build_validate_report_accept():
+def _build_validate_report_accept() -> tuple[as_Accept, str]:
     """Build the validate-report ``Accept(Offer)`` exactly as production does.
 
     Mirrors ``TriggerActivityAdapter.validate_report()``:
@@ -95,7 +97,9 @@ def _build_validate_report_accept():
     return accept, offer_id
 
 
-def test_validate_report_accept_is_inline_before_store(dl):
+def test_validate_report_accept_is_inline_before_store(
+    dl: SqliteDataLayer,
+) -> None:
     """Sanity control: the factory output IS a fully-inline typed object.
 
     Confirms the bug is introduced by the store/read cycle, not by the
@@ -107,7 +111,7 @@ def test_validate_report_accept_is_inline_before_store(dl):
     assert getattr(accept.object_, "id_", None) is not None
 
 
-def test_outbox_gate_rejects_bare_string_object():
+def test_outbox_gate_rejects_bare_string_object() -> None:
     """Control: a bare-string ``object_`` trips the AKM-03-003 outbox gate.
 
     Documents the downstream cause of the 422 TransitionParticipantRMtoAccepted
@@ -121,7 +125,9 @@ def test_outbox_gate_rejects_bare_string_object():
         )
 
 
-def test_stored_validate_report_accept_carries_inline_typed_object(dl):
+def test_stored_validate_report_accept_carries_inline_typed_object(
+    dl: SqliteDataLayer,
+) -> None:
     """Outbound validate-report ``Accept.object_`` must be a fully-inline typed
     object (not a bare ``str`` / ``as_Link``) so it passes the AKM-03-003 outbox
     gate without a DataLayer expansion round-trip.

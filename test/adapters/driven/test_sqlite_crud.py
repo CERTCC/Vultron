@@ -19,6 +19,8 @@ Fixtures (dl, record_factory, created_record, tmp_db_url) come from conftest.
 """
 
 import os
+from collections.abc import Callable
+from logging import LogRecord
 
 import pytest
 
@@ -28,6 +30,7 @@ from vultron.adapters.driven.datalayer_sqlite.engine import actor_db_url
 from vultron.adapters.driven.db_record import Record
 from vultron.core.models.participant_status import ParticipantStatus
 from vultron.core.states.rm import RM
+from vultron.errors import VultronAlreadyExistsError
 
 #: The author's time a raw stored row states (ADR-0176).
 _AT = authored_at().isoformat()
@@ -38,7 +41,7 @@ _AT = authored_at().isoformat()
 
 
 @pytest.mark.integration
-def test_database_initialization_creates_db_file(tmp_db_url):
+def test_database_initialization_creates_db_file(tmp_db_url: str) -> None:
     """Creating a file-backed SqliteDataLayer creates that actor's SQLite file.
 
     The configured URL is a *template*, not a location: under ADR-0073 each actor
@@ -54,7 +57,7 @@ def test_database_initialization_creates_db_file(tmp_db_url):
     instance.close()
 
 
-def test_database_initialization_in_memory():
+def test_database_initialization_in_memory() -> None:
     """In-memory DataLayer can be created and is operational."""
     instance = SqliteDataLayer(
         "sqlite:///:memory:",
@@ -69,49 +72,57 @@ def test_database_initialization_in_memory():
 # ---------------------------------------------------------------------------
 
 
-def test_create_inserts_record(dl, record_factory):
+def test_create_inserts_record(
+    dl: SqliteDataLayer, record_factory: Callable[..., Record]
+) -> None:
     record = record_factory()
     dl.create(record)
     got = dl.get(record.type_, record.id_)
-    assert got is not None
+    assert isinstance(got, dict)
     assert got["id_"] == record.id_
     assert got["type_"] == record.type_
     assert got["data_"] == record.data_
 
 
-def test_create_raises_on_duplicate_id(dl, record_factory):
+def test_create_raises_on_duplicate_id(
+    dl: SqliteDataLayer, record_factory: Callable[..., Record]
+) -> None:
     record = record_factory()
     dl.create(record)
-    with pytest.raises(ValueError):
+    with pytest.raises(VultronAlreadyExistsError):
         dl.create(record)
 
 
-def test_get_returns_none_for_nonexistent_type(dl):
+def test_get_returns_none_for_nonexistent_type(dl: SqliteDataLayer) -> None:
     assert dl.get("nonexistent_table", "no_id") is None
 
 
-def test_get_returns_none_for_missing_id(dl, record_factory):
+def test_get_returns_none_for_missing_id(
+    dl: SqliteDataLayer, record_factory: Callable[..., Record]
+) -> None:
     record = record_factory()
     dl.create(record)
     assert dl.get(record.type_, "no_such_id") is None
 
 
-def test_read_returns_object(dl, record_factory):
+def test_read_returns_object(
+    dl: SqliteDataLayer, record_factory: Callable[..., Record]
+) -> None:
     from vultron.wire.as2.vocab.base.objects.object_types import as_Note
 
     note = make(as_Note, content="Test Content")
     dl.save(note)
     result = dl.read(note.id_)
     assert result is not None
-    assert result.id_ == note.id_  # type: ignore[union-attr]
+    assert result.id_ == note.id_
 
 
-def test_read_returns_none_for_missing_id(dl):
+def test_read_returns_none_for_missing_id(dl: SqliteDataLayer) -> None:
     assert dl.read("urn:uuid:does-not-exist") is None
 
 
 @pytest.mark.spec("OID-02-004")
-def test_read_does_not_resolve_a_bare_uuid(dl):
+def test_read_does_not_resolve_a_bare_uuid(dl: SqliteDataLayer) -> None:
     """A bare UUID is not a key: the row under ``urn:uuid:<uuid>`` is not found."""
     from vultron.wire.as2.vocab.base.objects.object_types import as_Note
 
@@ -122,7 +133,7 @@ def test_read_does_not_resolve_a_bare_uuid(dl):
     assert dl.read(bare) is None
     found = dl.read(note.id_)
     assert found is not None
-    assert found.id_ == note.id_  # type: ignore[union-attr]
+    assert found.id_ == note.id_
 
 
 # ---------------------------------------------------------------------------
@@ -130,7 +141,9 @@ def test_read_does_not_resolve_a_bare_uuid(dl):
 # ---------------------------------------------------------------------------
 
 
-def test_update_updates_existing_record_data(dl, created_record):
+def test_update_updates_existing_record_data(
+    dl: SqliteDataLayer, created_record: Record
+) -> None:
     rec = created_record
     new_data = rec.data_.copy()
     new_data["field"] = "new_value"
@@ -139,11 +152,13 @@ def test_update_updates_existing_record_data(dl, created_record):
     updated = dl.update(id_=updated_record.id_, record=updated_record)
     assert updated
     got = dl.get(updated_record.type_, updated_record.id_)
-    assert got is not None
+    assert isinstance(got, dict)
     assert got["data_"]["field"] == "new_value"
 
 
-def test_update_returns_false_for_non_existing_id(dl, record_factory):
+def test_update_returns_false_for_non_existing_id(
+    dl: SqliteDataLayer, record_factory: Callable[..., Record]
+) -> None:
     non_existing = record_factory(id_="no_such_id")
     updated = dl.update(id_=non_existing.id_, record=non_existing)
     assert not updated
@@ -154,7 +169,9 @@ def test_update_returns_false_for_non_existing_id(dl, record_factory):
 # ---------------------------------------------------------------------------
 
 
-def test_create_wire_shaped_storable_record_reads_back_as_core(dl):
+def test_create_wire_shaped_storable_record_reads_back_as_core(
+    dl: SqliteDataLayer,
+) -> None:
     """A wire-shaped StorableRecord reads back as a core ParticipantStatus.
 
     Write-side normalisation was removed with extra="forbid" (#2940): the row
@@ -183,10 +200,13 @@ def test_create_wire_shaped_storable_record_reads_back_as_core(dl):
     stored = dl.read("urn:uuid:ps-wire-create-001")
 
     assert isinstance(stored, ParticipantStatus)
-    assert stored.rm is not None and stored.rm.state == RM.RECEIVED
+    assert stored.rm is not None
+    assert stored.rm.state == RM.RECEIVED
 
 
-def test_update_wire_shaped_storable_record_reads_back_as_core(dl):
+def test_update_wire_shaped_storable_record_reads_back_as_core(
+    dl: SqliteDataLayer,
+) -> None:
     """A wire-shaped update reads back as a core ParticipantStatus (#2940).
 
     Same class of concern as create() — the update path stores the record
@@ -224,12 +244,13 @@ def test_update_wire_shaped_storable_record_reads_back_as_core(dl):
 
     stored = dl.read("urn:uuid:ps-wire-update-001")
     assert isinstance(stored, ParticipantStatus)
-    assert stored.rm is not None and stored.rm.state == RM.RECEIVED
+    assert stored.rm is not None
+    assert stored.rm.state == RM.RECEIVED
 
 
 def test_retired_embargo_adherence_row_does_not_read_back_as_clean_core(
-    dl, caplog
-):
+    dl: SqliteDataLayer, caplog: pytest.LogCaptureFixture
+) -> None:
     """A stored row still carrying the retired embargo_adherence key does not
     read back as a clean core ParticipantStatus (ADR-0122, ARCH-12-003).
 
@@ -273,7 +294,7 @@ def test_retired_embargo_adherence_row_does_not_read_back_as_clean_core(
     assert "embargo_adherence" in warnings[0].getMessage()
 
 
-def test_save_inserts_new_object(dl):
+def test_save_inserts_new_object(dl: SqliteDataLayer) -> None:
     from vultron.wire.as2.vocab.base.objects.object_types import as_Note
 
     note = make(as_Note, content="Save test")
@@ -282,7 +303,7 @@ def test_save_inserts_new_object(dl):
     assert result is not None
 
 
-def test_save_overwrites_existing_object(dl):
+def test_save_overwrites_existing_object(dl: SqliteDataLayer) -> None:
     from vultron.wire.as2.vocab.base.objects.object_types import as_Note
 
     note = make(as_Note, content="Original content")
@@ -294,7 +315,9 @@ def test_save_overwrites_existing_object(dl):
     assert result.content == "Updated content"  # type: ignore[union-attr]
 
 
-def test_delete_removes_record_and_returns_true(dl, record_factory):
+def test_delete_removes_record_and_returns_true(
+    dl: SqliteDataLayer, record_factory: Callable[..., Record]
+) -> None:
     record = record_factory()
     dl.create(record)
     deleted = dl.delete(record.type_, record.id_)
@@ -302,7 +325,9 @@ def test_delete_removes_record_and_returns_true(dl, record_factory):
     assert dl.get(record.type_, record.id_) is None
 
 
-def test_delete_returns_false_for_nonexistent_record(dl, record_factory):
+def test_delete_returns_false_for_nonexistent_record(
+    dl: SqliteDataLayer, record_factory: Callable[..., Record]
+) -> None:
     record = record_factory()
     assert not dl.delete(record.type_, record.id_)
 
@@ -312,7 +337,9 @@ def test_delete_returns_false_for_nonexistent_record(dl, record_factory):
 # ---------------------------------------------------------------------------
 
 
-def test_all_returns_all_records_for_table(dl, record_factory):
+def test_all_returns_all_records_for_table(
+    dl: SqliteDataLayer, record_factory: Callable[..., Record]
+) -> None:
     record1 = record_factory(id_="id1", data_={"field": "value1"})
     record2 = record_factory(id_="id2", data_={"field": "value2"})
     dl.create(record1)
@@ -327,7 +354,9 @@ def test_all_returns_all_records_for_table(dl, record_factory):
         assert isinstance(rec, Record)
 
 
-def test_all_without_table_returns_dict_of_objects(dl):
+def test_all_without_table_returns_dict_of_objects(
+    dl: SqliteDataLayer,
+) -> None:
     from vultron.wire.as2.vocab.base.objects.object_types import as_Note
 
     note = make(as_Note, content="All test")
@@ -337,7 +366,9 @@ def test_all_without_table_returns_dict_of_objects(dl):
     assert note.id_ in result
 
 
-def test_get_all_returns_list_of_dicts(dl, record_factory):
+def test_get_all_returns_list_of_dicts(
+    dl: SqliteDataLayer, record_factory: Callable[..., Record]
+) -> None:
     rec = record_factory()
     dl.create(rec)
     result = dl.get_all("test_table")
@@ -346,7 +377,9 @@ def test_get_all_returns_list_of_dicts(dl, record_factory):
     assert result[0]["id_"] == rec.id_
 
 
-def test_by_type_returns_dict(dl, record_factory):
+def test_by_type_returns_dict(
+    dl: SqliteDataLayer, record_factory: Callable[..., Record]
+) -> None:
     rec = record_factory()
     dl.create(rec)
     result = dl.by_type("test_table")
@@ -354,7 +387,9 @@ def test_by_type_returns_dict(dl, record_factory):
     assert rec.id_ in result
 
 
-def test_count_all_returns_dict_with_counts(dl, record_factory):
+def test_count_all_returns_dict_with_counts(
+    dl: SqliteDataLayer, record_factory: Callable[..., Record]
+) -> None:
     rec = record_factory()
     dl.create(rec)
     counts = dl.count_all()
@@ -368,7 +403,9 @@ def test_count_all_returns_dict_with_counts(dl, record_factory):
 # ---------------------------------------------------------------------------
 
 
-def test_clear_table_removes_all_records(dl, record_factory):
+def test_clear_table_removes_all_records(
+    dl: SqliteDataLayer, record_factory: Callable[..., Record]
+) -> None:
     record = record_factory()
     dl.create(record)
     dl.clear_table(record.type_)
@@ -376,7 +413,9 @@ def test_clear_table_removes_all_records(dl, record_factory):
     assert len(dl.all(record.type_)) == 0
 
 
-def test_clear_all_removes_all_records(dl, record_factory):
+def test_clear_all_removes_all_records(
+    dl: SqliteDataLayer, record_factory: Callable[..., Record]
+) -> None:
     record1 = record_factory(id_="id1", type_="table1")
     record2 = record_factory(id_="id2", type_="table2")
     dl.create(record1)
@@ -391,30 +430,38 @@ def test_clear_all_removes_all_records(dl, record_factory):
 # ---------------------------------------------------------------------------
 
 
-def test_exists_returns_false_for_nonexistent_type(dl):
+def test_exists_returns_false_for_nonexistent_type(
+    dl: SqliteDataLayer,
+) -> None:
     assert not dl.exists("nonexistent_table", "no_id")
 
 
-def test_exists_returns_true_after_create(dl, record_factory):
+def test_exists_returns_true_after_create(
+    dl: SqliteDataLayer, record_factory: Callable[..., Record]
+) -> None:
     record = record_factory()
     dl.create(record)
     assert dl.exists(record.type_, record.id_)
 
 
-def test_exists_returns_false_for_missing_id(dl, record_factory):
+def test_exists_returns_false_for_missing_id(
+    dl: SqliteDataLayer, record_factory: Callable[..., Record]
+) -> None:
     record = record_factory()
     dl.create(record)
     assert not dl.exists(record.type_, "no_such_id")
 
 
-def test_exists_returns_false_after_delete(dl, record_factory):
+def test_exists_returns_false_after_delete(
+    dl: SqliteDataLayer, record_factory: Callable[..., Record]
+) -> None:
     record = record_factory()
     dl.create(record)
     dl.delete(record.type_, record.id_)
     assert not dl.exists(record.type_, record.id_)
 
 
-def test_ping_returns_true(dl):
+def test_ping_returns_true(dl: SqliteDataLayer) -> None:
     assert dl.ping() is True
 
 
@@ -433,14 +480,18 @@ class TestPersistenceLogLevels:
 
     _CRUD_LOGGER = "vultron.adapters.driven.datalayer_sqlite.crud"
 
-    def _datalayer_records(self, caplog):
+    def _datalayer_records(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> list[LogRecord]:
         return [
             r
             for r in caplog.records
             if r.getMessage().startswith("DataLayer ")
         ]
 
-    def test_create_logs_stored_at_debug(self, caplog):
+    def test_create_logs_stored_at_debug(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
         import logging
 
         instance = SqliteDataLayer(
@@ -457,7 +508,9 @@ class TestPersistenceLogLevels:
         assert records, "Expected a 'DataLayer stored' log entry"
         assert all(r.levelno == logging.DEBUG for r in records)
 
-    def test_save_logs_saved_at_debug(self, caplog):
+    def test_save_logs_saved_at_debug(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
         import logging
 
         instance = SqliteDataLayer(
@@ -474,7 +527,9 @@ class TestPersistenceLogLevels:
         assert records, "Expected a 'DataLayer saved' log entry"
         assert all(r.levelno == logging.DEBUG for r in records)
 
-    def test_no_datalayer_lines_reach_info(self, caplog):
+    def test_no_datalayer_lines_reach_info(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
         import logging
 
         instance = SqliteDataLayer(

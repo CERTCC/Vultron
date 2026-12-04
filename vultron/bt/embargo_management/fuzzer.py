@@ -200,7 +200,7 @@ CurrentEmbargoAcceptable = fuzzer(
 )
 
 
-def main():
+def main() -> None:
     # get all the classes in this module
     classes = inspect.getmembers(sys.modules[__name__], inspect.isclass)
 

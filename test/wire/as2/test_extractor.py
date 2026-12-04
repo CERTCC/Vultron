@@ -24,10 +24,16 @@ from vultron.semantic_registry import (
 from vultron.wire.as2.extractor import (
     ActivityPattern,
 )
+from vultron.wire.as2.vocab.base.objects.activities.transitive import (
+    as_Invite,
+    as_Offer,
+)
 
 
 @pytest.mark.spec("VAM-01-007")
-def test_find_matching_semantics_returns_unknown_for_unmatched_activity():
+def test_find_matching_semantics_returns_unknown_for_unmatched_activity() -> (
+    None
+):
     from vultron.wire.as2.vocab.base.objects.activities.transitive import (
         as_Create,
     )
@@ -48,7 +54,9 @@ def test_find_matching_semantics_returns_unknown_for_unmatched_activity():
 @pytest.mark.spec("SE-02-001")
 @pytest.mark.spec("SE-02-002")
 @pytest.mark.spec("VAM-02-001")
-def test_find_matching_semantics_returns_correct_semantics_for_create_report():
+def test_find_matching_semantics_returns_correct_semantics_for_create_report() -> (
+    None
+):
     from vultron.wire.as2.vocab.base.objects.activities.transitive import (
         as_Create,
     )
@@ -67,7 +75,7 @@ def test_find_matching_semantics_returns_correct_semantics_for_create_report():
 
 
 @pytest.mark.spec("SE-03-001")
-def test_all_message_semantics_except_unknown_have_patterns():
+def test_all_message_semantics_except_unknown_have_patterns() -> None:
     _no_pattern_sentinels = {
         MessageSemantics.UNKNOWN,
         MessageSemantics.UNKNOWN_UNRESOLVABLE_OBJECT,
@@ -81,7 +89,9 @@ def test_all_message_semantics_except_unknown_have_patterns():
 
 
 @pytest.mark.spec("SE-01-001")
-def test_activity_pattern_match_returns_false_for_wrong_activity_type():
+def test_activity_pattern_match_returns_false_for_wrong_activity_type() -> (
+    None
+):
     from vultron.wire.as2.enums import (
         as_ObjectType as AOtype,
         as_TransitiveActivityType as TAtype,
@@ -104,7 +114,7 @@ def test_activity_pattern_match_returns_false_for_wrong_activity_type():
 
 @pytest.mark.spec("VAM-02-001")
 @pytest.mark.spec("SE-01-002")
-def test_extract_intent_report_pass_through_fields():
+def test_extract_intent_report_pass_through_fields() -> None:
     """New VulnerabilityReport fields (summary, url, media_type, published, updated) survive extraction."""
     from vultron.wire.as2.vocab.base.objects.activities.transitive import (
         as_Create,
@@ -141,7 +151,7 @@ def test_extract_intent_report_pass_through_fields():
 
 
 @pytest.mark.spec("VAM-03-001")
-def test_extract_intent_case_pass_through_fields():
+def test_extract_intent_case_pass_through_fields() -> None:
     """New VulnerabilityCase fields (published, updated) survive extraction."""
     from vultron.wire.as2.vocab.base.objects.activities.transitive import (
         as_Create,
@@ -169,7 +179,7 @@ def test_extract_intent_case_pass_through_fields():
 
 
 @pytest.mark.spec("AKM-02-004")
-def test_extract_reads_inline_reports_from_their_wire_name():
+def test_extract_reads_inline_reports_from_their_wire_name() -> None:
     """A delivered case carrying its report inline under
     ``vulnerabilityReports`` names that report (#6046)."""
     from test.support.received import received_event
@@ -204,7 +214,7 @@ def test_extract_reads_inline_reports_from_their_wire_name():
     assert [_as_id(r) for r in c.vulnerability_reports] == [report.id_]
 
 
-def test_extract_refuses_a_case_object_naming_no_owner():
+def test_extract_refuses_a_case_object_naming_no_owner() -> None:
     """A case that reaches extraction without an owner is refused, not promoted.
 
     The parse edge already refuses one (ADR-0032); extraction names the fault
@@ -232,7 +242,7 @@ def test_extract_refuses_a_case_object_naming_no_owner():
 
 
 @pytest.mark.spec("SYNC-16-019")
-def test_extract_refuses_a_case_object_naming_no_ledger_position():
+def test_extract_refuses_a_case_object_naming_no_ledger_position() -> None:
     """A case that reaches extraction without a ledger position is refused.
 
     The parse edge already refuses one (SYNC-16-019); extraction names the
@@ -263,7 +273,7 @@ def test_extract_refuses_a_case_object_naming_no_ledger_position():
 
 
 @pytest.mark.spec("VAM-05-005")
-def test_extract_intent_embargo_pass_through_fields():
+def test_extract_intent_embargo_pass_through_fields() -> None:
     """New EmbargoEvent fields (published, updated) survive extraction."""
     from vultron.wire.as2.vocab.base.objects.activities.transitive import (
         as_Invite,
@@ -298,7 +308,7 @@ def test_extract_intent_embargo_pass_through_fields():
 
 
 @pytest.mark.spec("CM-23-016")
-def test_extract_intent_embargo_keeps_its_descriptive_fields():
+def test_extract_intent_embargo_keeps_its_descriptive_fields() -> None:
     """An embargo's content and summary survive extraction (#4782).
 
     The CASE_MANAGER stores the embargo it extracts, while replicas copy
@@ -332,7 +342,7 @@ def test_extract_intent_embargo_keeps_its_descriptive_fields():
 
 
 @pytest.mark.spec("VAM-07-002")
-def test_extract_intent_note_pass_through_fields():
+def test_extract_intent_note_pass_through_fields() -> None:
     """New VultronNote fields (summary, url) survive extraction."""
     from vultron.wire.as2.factories import add_note_to_case_activity
     from vultron.wire.as2.vocab.base.objects.object_types import as_Note
@@ -361,7 +371,7 @@ def test_extract_intent_note_pass_through_fields():
 
 
 @pytest.mark.spec("SE-01-002")
-def test_extract_intent_activity_origin_field():
+def test_extract_intent_activity_origin_field() -> None:
     """New VultronActivity.origin field is populated from the wire activity."""
     from vultron.wire.as2.vocab.base.objects.activities.transitive import (
         as_Create,
@@ -384,7 +394,7 @@ def test_extract_intent_activity_origin_field():
 
 
 @pytest.mark.spec("CLP-15-004")
-def test_extract_intent_preserves_sender_published_timestamp():
+def test_extract_intent_preserves_sender_published_timestamp() -> None:
     """The sender's claimed ``published`` survives the wire→core boundary.
 
     ``_build_activity_snapshot`` used to omit ``published``, so
@@ -416,7 +426,7 @@ def test_extract_intent_preserves_sender_published_timestamp():
 
 
 @pytest.mark.spec("VAM-06-005")
-def test_extract_intent_participant_case_roles():
+def test_extract_intent_participant_case_roles() -> None:
     """CaseParticipant.case_roles is populated from the wire as_CaseParticipant."""
     from vultron.enums.roles import CVDRole
     from vultron.wire.as2.vocab.base.objects.activities.transitive import (
@@ -447,7 +457,7 @@ def test_extract_intent_participant_case_roles():
 
 
 @pytest.mark.spec("VAM-08-002")
-def test_extract_intent_case_status_name():
+def test_extract_intent_case_status_name() -> None:
     """as_CaseStatus.name is populated from the wire as_CaseStatus."""
     from vultron.wire.as2.vocab.base.objects.activities.transitive import (
         as_Add,
@@ -472,7 +482,7 @@ def test_extract_intent_case_status_name():
 
 
 @pytest.mark.spec("VAM-08-004")
-def test_extract_intent_participant_status_vf_state():
+def test_extract_intent_participant_status_vf_state() -> None:
     """The vf dimension is extracted onto the core ParticipantStatus (ADR-0075)."""
     from vultron.core.states.cs import CS_vf
     from vultron.wire.as2.vocab.base.objects.activities.transitive import (
@@ -500,7 +510,7 @@ def test_extract_intent_participant_status_vf_state():
 
 
 @pytest.mark.spec("VAM-08-004")
-def test_extract_intent_participant_status_rm_and_d():
+def test_extract_intent_participant_status_rm_and_d() -> None:
     """The rm and d dimensions are extracted onto the core ParticipantStatus."""
     from vultron.core.models.dimensions import DDimension, RmDimension
     from vultron.core.states.cs import CS_d
@@ -536,7 +546,11 @@ def test_extract_intent_participant_status_rm_and_d():
 # ---------------------------------------------------------------------------
 
 
-def _make_embargo_invite(end_time=None, embargo_end=None, published=None):
+def _make_embargo_invite(
+    end_time: datetime | None = None,
+    embargo_end: datetime | None = None,
+    published: datetime | None = None,
+) -> as_Invite:
     """Build an Invite(EmbargoEvent) with optional activity-level end_time.
 
     The invited embargo ends *embargo_end* (default: 90 days out).
@@ -575,7 +589,7 @@ def _make_embargo_invite(end_time=None, embargo_end=None, published=None):
 
 
 @pytest.mark.spec("CM-28-001")
-def test_invite_rsvp_deadline_extracted_when_present():
+def test_invite_rsvp_deadline_extracted_when_present() -> None:
     """AC-2: activity-level end_time is extracted as rsvp_deadline on the event."""
     deadline = datetime.now(tz=UTC) + timedelta(days=5)
     invite = _make_embargo_invite(end_time=deadline)
@@ -589,7 +603,9 @@ def test_invite_rsvp_deadline_extracted_when_present():
 
 
 @pytest.mark.spec("EP-07-001")
-def test_invite_rsvp_deadline_defaults_to_policy_window_when_no_end_time():
+def test_invite_rsvp_deadline_defaults_to_policy_window_when_no_end_time() -> (
+    None
+):
     """No Invite.end_time → the 7-day policy window from ``published``."""
     published = datetime.now(tz=UTC)
     invite = _make_embargo_invite(end_time=None, published=published)
@@ -599,7 +615,7 @@ def test_invite_rsvp_deadline_defaults_to_policy_window_when_no_end_time():
 
 
 @pytest.mark.spec("EP-07-001")
-def test_extract_event_honours_custom_default_rsvp_window():
+def test_extract_event_honours_custom_default_rsvp_window() -> None:
     published = datetime.now(tz=UTC)
     invite = _make_embargo_invite(end_time=None, published=published)
     event = extract_stamped(invite, default_rsvp_window=timedelta(days=10))
@@ -609,7 +625,7 @@ def test_extract_event_honours_custom_default_rsvp_window():
 
 @pytest.mark.spec("CM-28-001")
 @pytest.mark.spec("CM-28-018")
-def test_invite_rsvp_deadline_distinct_from_embargo_end_time():
+def test_invite_rsvp_deadline_distinct_from_embargo_end_time() -> None:
     """AC-2: invite.end_time and invite.object_.end_time are distinct fields."""
     rsvp = datetime.now(tz=UTC) + timedelta(days=5)
     invite = _make_embargo_invite(end_time=rsvp)
@@ -627,7 +643,7 @@ def test_invite_rsvp_deadline_distinct_from_embargo_end_time():
 
 
 @pytest.mark.spec("EP-07-003")
-def test_invite_rsvp_deadline_clamped_when_below_floor():
+def test_invite_rsvp_deadline_clamped_when_below_floor() -> None:
     """AC-5: sub-floor rsvp_deadline is clamped up (not rejected)."""
     # end_time is in the past / far below the 72h floor
     past_deadline = datetime.now(tz=UTC) - timedelta(hours=1)
@@ -641,7 +657,7 @@ def test_invite_rsvp_deadline_clamped_when_below_floor():
 
 
 @pytest.mark.spec("CM-28-021")
-def test_invite_rsvp_deadline_normalized_when_naive_end_time():
+def test_invite_rsvp_deadline_normalized_when_naive_end_time() -> None:
     """CM-28-021: naive end_time is normalised to UTC at the wire edge (ADR-0032).
 
     Previously the extractor rejected naive end_time as malformed (→ rsvp_deadline=None).
@@ -665,7 +681,7 @@ def test_invite_rsvp_deadline_normalized_when_naive_end_time():
 
 
 @pytest.mark.spec("EP-07-003")
-def test_invite_rsvp_deadline_clamped_uses_custom_min_rsvp_window():
+def test_invite_rsvp_deadline_clamped_uses_custom_min_rsvp_window() -> None:
     """EP-07-003: extract_intent uses the caller-supplied min_rsvp_window for clamping."""
     from vultron.semantic_registry import find_matching_semantics, lookup_entry
     from vultron.wire.as2.extractor._extract import extract_intent
@@ -691,7 +707,7 @@ def test_invite_rsvp_deadline_clamped_uses_custom_min_rsvp_window():
 
 
 @pytest.mark.spec("EP-07-003")
-def test_extract_event_honours_custom_min_rsvp_window():
+def test_extract_event_honours_custom_min_rsvp_window() -> None:
     """AC-2 (#3045): extract_stamped() forwards min_rsvp_window to extract_intent.
 
     Before the fix extract_stamped() had no min_rsvp_window parameter and always
@@ -717,7 +733,9 @@ def test_extract_event_honours_custom_min_rsvp_window():
 
 @pytest.mark.spec("EP-07-006")
 @pytest.mark.spec("EP-07-011")
-def test_invite_on_day_28_of_30_day_embargo_gets_two_day_window(caplog):
+def test_invite_on_day_28_of_30_day_embargo_gets_two_day_window(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     """The 7-day policy window and the 72 h minimum both yield to the end."""
     published = datetime.now(tz=UTC)
     embargo_end = published + timedelta(days=2)
@@ -733,7 +751,9 @@ def test_invite_on_day_28_of_30_day_embargo_gets_two_day_window(caplog):
 
 
 @pytest.mark.spec("EP-07-006")
-def test_explicit_deadline_after_embargo_end_is_clamped_down(caplog):
+def test_explicit_deadline_after_embargo_end_is_clamped_down(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     published = datetime.now(tz=UTC)
     embargo_end = published + timedelta(days=10)
     invite = _make_embargo_invite(
@@ -757,7 +777,9 @@ def test_explicit_deadline_after_embargo_end_is_clamped_down(caplog):
 
 @pytest.mark.spec("EP-07-002")
 @pytest.mark.spec("EP-07-003")
-def test_minimum_is_the_remaining_embargo_when_shorter_than_72_hours(caplog):
+def test_minimum_is_the_remaining_embargo_when_shorter_than_72_hours(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     """A 12-hour embargo gets a 12-hour window, not a raise to 72 h."""
     published = datetime.now(tz=UTC)
     embargo_end = published + timedelta(hours=12)
@@ -776,7 +798,9 @@ def test_minimum_is_the_remaining_embargo_when_shorter_than_72_hours(caplog):
 
 @pytest.mark.spec("EP-07-003")
 @pytest.mark.spec("EP-07-005")
-def test_clamp_up_is_logged_with_both_values(caplog):
+def test_clamp_up_is_logged_with_both_values(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     published = datetime.now(tz=UTC)
     requested = published + timedelta(hours=1)
     invite = _make_embargo_invite(end_time=requested, published=published)
@@ -795,7 +819,9 @@ def test_clamp_up_is_logged_with_both_values(caplog):
 
 
 @pytest.mark.spec("EP-07-005")
-def test_unclamped_deadline_logs_nothing(caplog):
+def test_unclamped_deadline_logs_nothing(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     published = datetime.now(tz=UTC)
     invite = _make_embargo_invite(
         end_time=published + timedelta(days=5), published=published
@@ -808,7 +834,7 @@ def test_unclamped_deadline_logs_nothing(caplog):
 
 
 @pytest.mark.spec("EP-07-004")
-def test_sub_minimum_deadline_is_not_rejected():
+def test_sub_minimum_deadline_is_not_rejected() -> None:
     """A deadline already past is clamped, and the invite still extracts."""
     published = datetime.now(tz=UTC)
     invite = _make_embargo_invite(
@@ -823,7 +849,7 @@ def test_sub_minimum_deadline_is_not_rejected():
 
 @pytest.mark.spec("EP-07-004")
 @pytest.mark.spec("EP-07-006")
-def test_naive_embargo_end_is_read_as_utc_not_rejected():
+def test_naive_embargo_end_is_read_as_utc_not_rejected() -> None:
     """A nested embargo end without an offset is taken as UTC.
 
     The wire edge normalises the activity's own datetimes but not the nested
@@ -839,7 +865,9 @@ def test_naive_embargo_end_is_read_as_utc_not_rejected():
 
 
 @pytest.mark.spec("CS-13-002")
-def test_extracting_an_embargo_invite_reads_no_clock(monkeypatch):
+def test_extracting_an_embargo_invite_reads_no_clock(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """Extraction carries the sender's times and reads no clock (ADR-0176).
 
     A seeded clock steps on every read, so a read during extraction would
@@ -865,7 +893,7 @@ def test_extracting_an_embargo_invite_reads_no_clock(monkeypatch):
 
 
 @pytest.mark.spec("CLP-15-008")
-def test_embargo_invite_without_published_is_refused_at_extraction():
+def test_embargo_invite_without_published_is_refused_at_extraction() -> None:
     """No deadline is measured from a clock in place of ``published``."""
     from vultron.wire.as2.errors import VultronParseMissingPublishedError
 
@@ -881,7 +909,7 @@ def test_embargo_invite_without_published_is_refused_at_extraction():
 
 
 @pytest.mark.spec("CS-10-001")
-def test_extract_event_return_type_narrows_via_isinstance():
+def test_extract_event_return_type_narrows_via_isinstance() -> None:
     """extract_stamped() returns a discriminated union; isinstance narrows to the
     concrete subclass without any cast(Any, ...) workaround."""
     from vultron.core.models.events.report import CreateReportReceivedEvent
@@ -908,7 +936,7 @@ def test_extract_event_return_type_narrows_via_isinstance():
 
 
 @pytest.mark.spec("CS-10-001")
-def test_extract_intent_return_type_narrows_via_isinstance():
+def test_extract_intent_return_type_narrows_via_isinstance() -> None:
     """extract_intent() return annotation is AnyReceivedEvent; isinstance
     dispatch on the concrete subclass works after the call."""
     from vultron.core.models.events.report import SubmitReportReceivedEvent
@@ -942,7 +970,7 @@ def test_extract_intent_return_type_narrows_via_isinstance():
 
 
 @pytest.mark.spec("CS-10-001")
-def test_any_received_event_covers_all_registry_event_classes():
+def test_any_received_event_covers_all_registry_event_classes() -> None:
     """AnyReceivedEvent must include every event_class registered in SEMANTIC_REGISTRY.
 
     This locks in exhaustiveness: adding a new ReceivedEvent subclass without
@@ -967,7 +995,7 @@ def test_any_received_event_covers_all_registry_event_classes():
 # ---------------------------------------------------------------------------
 
 
-def _ownership_offer(attributed_to: Any) -> Any:
+def _ownership_offer(attributed_to: object) -> as_Offer:
     """Build a delegated ownership-transfer Offer carrying *attributed_to*.
 
     Goes through the factory (ARCH: tests must not reach into
@@ -1004,7 +1032,7 @@ def _ownership_offer(attributed_to: Any) -> Any:
 
 
 @pytest.mark.spec("CM-24-002")
-def test_activity_snapshot_carries_attributed_to():
+def test_activity_snapshot_carries_attributed_to() -> None:
     """The delegated author must survive extraction into `event.activity`.
 
     CM-24-002 puts the requesting participant in `attributed_to` "so that
@@ -1022,7 +1050,7 @@ def test_activity_snapshot_carries_attributed_to():
 
 @pytest.mark.spec("CLP-07-011")
 @pytest.mark.parametrize(
-    "raw, expected",
+    ("raw", "expected"),
     [
         pytest.param(
             {
@@ -1045,7 +1073,9 @@ def test_activity_snapshot_carries_attributed_to():
         pytest.param([], None, id="empty-array-resolves-to-absent"),
     ],
 )
-def test_activity_snapshot_never_reprs_a_non_uri_attributed_to(raw, expected):
+def test_activity_snapshot_never_reprs_a_non_uri_attributed_to(
+    raw: dict[str, str] | list[str], expected: str | None
+) -> None:
     """A non-URI `attributedTo` resolves to its id or to ``None`` — never a repr.
 
     AS2 permits `attributedTo` to be an object or an array.  `_get_id` used to
@@ -1062,7 +1092,9 @@ def test_activity_snapshot_never_reprs_a_non_uri_attributed_to(raw, expected):
         assert not event.activity.attributed_to.startswith(("{", "["))
 
 
-def test_activity_snapshot_carries_the_id_an_id_less_attributed_to_was_given():
+def test_activity_snapshot_carries_the_id_an_id_less_attributed_to_was_given() -> (
+    None
+):
     """An inline ``attributedTo`` with no id is built as an object, so it has one.
 
     ``attributedTo`` is typed AS2's ``Object | Link`` range (#3894), so an
@@ -1086,7 +1118,7 @@ def test_activity_snapshot_carries_the_id_an_id_less_attributed_to_was_given():
     assert attributed_to.startswith(URN_UUID_PREFIX)
 
 
-def test_consent_coercion_helpers_are_retired():
+def test_consent_coercion_helpers_are_retired() -> None:
     """The scalar-consent coercion helpers are gone with the scalar (ADR-0122, #4178).
 
     Consent is per-embargo rows on the core participant; neither the extractor
@@ -1104,7 +1136,7 @@ def test_consent_coercion_helpers_are_retired():
 # ---------------------------------------------------------------------------
 
 
-def _deadline_offer(end_time=None):
+def _deadline_offer(end_time: datetime | None = None) -> as_Offer:
     from vultron.wire.as2.factories import (
         offer_case_ownership_transfer_activity,
     )
@@ -1138,7 +1170,9 @@ def _deadline_offer(end_time=None):
     ],
 )
 @pytest.mark.spec("CM-21-042")
-def test_ownership_offer_deadline_is_normalised_to_utc_at_the_edge(end_time):
+def test_ownership_offer_deadline_is_normalised_to_utc_at_the_edge(
+    end_time: str,
+) -> None:
     """The event carries the Offer's end_time in UTC; the activity keeps the
     offset it arrived with (CS-13-005), since the entry records it."""
     from vultron.wire.as2.parser import parse_activity
@@ -1160,7 +1194,7 @@ def test_ownership_offer_deadline_is_normalised_to_utc_at_the_edge(end_time):
 
 
 @pytest.mark.spec("CM-21-016")
-def test_ownership_offer_without_end_time_has_no_deadline():
+def test_ownership_offer_without_end_time_has_no_deadline() -> None:
     event = cast(Any, extract_stamped(_deadline_offer()))
 
     assert event.answer_deadline is None
@@ -1169,7 +1203,7 @@ def test_ownership_offer_without_end_time_has_no_deadline():
 
 @pytest.mark.spec("OID-01-006")
 @pytest.mark.spec("OID-01-007")
-def test_extract_intent_normalises_slash_spelled_sender_id():
+def test_extract_intent_normalises_slash_spelled_sender_id() -> None:
     """The event's sender id loses its trailing slash; the snapshot keeps it.
 
     File the activity as received, normalise what is extracted from it: the
@@ -1198,7 +1232,7 @@ def test_extract_intent_normalises_slash_spelled_sender_id():
 
 
 @pytest.mark.spec("OID-01-010")
-def test_extract_intent_attributes_both_actor_spellings_to_one_actor():
+def test_extract_intent_attributes_both_actor_spellings_to_one_actor() -> None:
     """Two messages whose ``actor`` differs only by a trailing slash share a sender.
 
     Normalised as OID-01-006 normalises an extracted actor id, the two

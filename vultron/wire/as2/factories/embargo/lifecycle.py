@@ -86,7 +86,7 @@ def activate_embargo_activity(
     context: as_VulnerabilityCaseRef | None = None,
     *,
     at: datetime,
-    **kwargs,
+    **kwargs: Any,
 ) -> as_Update:
     """Build an Update(EmbargoEvent{status: ACTIVE})[context=VulnerabilityCase].
 
@@ -130,7 +130,7 @@ def reject_embargo_proposal_activity(
     context: as_VulnerabilityCaseRef | None = None,
     *,
     at: datetime,
-    **kwargs,
+    **kwargs: Any,
 ) -> as_Update:
     """Build an Update(EmbargoEvent{status: REJECTED})[context=VulnerabilityCase].
 
@@ -172,7 +172,7 @@ def withdraw_from_embargo_activity(
     context: as_VulnerabilityCaseRef | None = None,
     *,
     at: datetime,
-    **kwargs,
+    **kwargs: Any,
 ) -> as_Leave:
     """Build a Leave(EmbargoEvent)[context=VulnerabilityCase].
 
@@ -210,7 +210,7 @@ def terminate_embargo_activity(
     context: as_VulnerabilityCaseRef | None = None,
     *,
     at: datetime,
-    **kwargs,
+    **kwargs: Any,
 ) -> as_Update:
     """Build an Update(EmbargoEvent{status: TERMINATED})[context=VulnerabilityCase].
 

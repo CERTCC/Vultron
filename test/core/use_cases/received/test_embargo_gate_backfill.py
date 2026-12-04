@@ -18,8 +18,9 @@ CASE_MANAGER honors, EMB-17-001), or the embargo ends -- every entry withheld
 from it goes out in log order, the admitting entry included.
 """
 
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
-from typing import cast
+from typing import Any, cast
 
 import pytest
 from py_trees.common import Status
@@ -33,6 +34,7 @@ from test.support.embargo_register import (
 from test.support.future_dates import days_from_now
 from test.support.objects import authored_at, make
 from test.support.owner_decision import SEEDED_PROPOSAL_ID
+from test.support.received import MakePayload
 from vultron.adapters.driven.clock import SystemClock
 from vultron.adapters.driven.sync_activity_adapter import SyncActivityAdapter
 from vultron.adapters.driven.trigger_activity_adapter import (
@@ -69,6 +71,7 @@ from vultron.wire.as2.factories import (
     em_propose_embargo_activity,
     terminate_embargo_activity,
 )
+from vultron.wire.as2.vocab.base.objects.activities.transitive import as_Invite
 from vultron.wire.as2.vocab.objects.embargo_event import as_EmbargoEvent
 
 from .conftest import grant_case_owner_role, make_embargo_case_with_actor
@@ -85,7 +88,7 @@ CASE_ID = "https://example.org/cases/fanout-backfill"
 class _GateScenario:
     """A case under an active embargo that only the finder has not accepted."""
 
-    def __init__(self, make_payload) -> None:
+    def __init__(self, make_payload: MakePayload) -> None:
         self._make_payload = make_payload
         self.dl, _, case, embargo = make_embargo_case_with_actor(
             CASE_ID,
@@ -105,7 +108,7 @@ class _GateScenario:
         write_consent_rows(self.dl, stored)
         self.embargo = embargo
 
-    def _invite_to(self, actor_id: str):
+    def _invite_to(self, actor_id: str) -> as_Invite:
         """The Invite the CASE_MANAGER relayed to *actor_id* alone (EP-09-010)."""
         invite = em_propose_embargo_activity(
             self.embargo,
@@ -325,7 +328,7 @@ def _assert_backfilled(scenario: _GateScenario, withheld: list[str]) -> None:
 
 
 def test_signatory_accepts_commit_entries_before_the_finder_is_admitted(
-    make_payload,
+    make_payload: Callable[..., Any],
 ) -> None:
     """Precondition for the backfill tests: more than one entry is withheld.
 
@@ -339,7 +342,7 @@ def test_signatory_accepts_commit_entries_before_the_finder_is_admitted(
 
 @pytest.mark.spec("CM-10-006")
 def test_accepting_the_active_embargo_backfills_withheld_entries(
-    make_payload,
+    make_payload: Callable[..., Any],
 ) -> None:
     scenario = _GateScenario(make_payload)
     withheld = scenario.withhold_signatory_commits()
@@ -351,7 +354,7 @@ def test_accepting_the_active_embargo_backfills_withheld_entries(
 
 @pytest.mark.spec("CM-10-005")
 def test_withheld_participant_is_sent_nothing_before_admission(
-    make_payload,
+    make_payload: Callable[..., Any],
 ) -> None:
     """Control for the backfill tests: the gate really withheld the entries."""
     scenario = _GateScenario(make_payload)
@@ -364,7 +367,7 @@ def test_withheld_participant_is_sent_nothing_before_admission(
 
 @pytest.mark.spec("CM-10-006")
 def test_terminating_the_embargo_backfills_every_paused_participant(
-    make_payload,
+    make_payload: Callable[..., Any],
 ) -> None:
     """AC-4: the embargo ending admits the participant just as accepting does."""
     scenario = _GateScenario(make_payload)
@@ -384,7 +387,7 @@ def test_terminating_the_embargo_backfills_every_paused_participant(
     ids=["trigger", "cascade"],
 )
 def test_terminating_the_embargo_locally_backfills_paused_participant(
-    make_payload, terminate
+    make_payload: Callable[..., Any], terminate: Callable[..., Any]
 ) -> None:
     """Ending the embargo locally admits the finder at the next fan-out.
 
@@ -405,7 +408,7 @@ def test_terminating_the_embargo_locally_backfills_paused_participant(
 @pytest.mark.spec("CM-10-006")
 @pytest.mark.spec("EMB-17-001")
 def test_an_honored_late_accept_backfills_withheld_entries(
-    make_payload,
+    make_payload: Callable[..., Any],
 ) -> None:
     """A late Accept the CASE_MANAGER honors admits the participant too."""
     scenario = _GateScenario(make_payload)
@@ -422,7 +425,7 @@ def test_an_honored_late_accept_backfills_withheld_entries(
 
 @pytest.mark.spec("CM-10-006")
 def test_activating_a_revision_the_participant_accepted_backfills_it(
-    make_payload,
+    make_payload: Callable[..., Any],
 ) -> None:
     """A received Update(EmbargoEvent{status: ACTIVE}) that admits the finder backfills it.
 

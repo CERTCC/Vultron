@@ -41,6 +41,7 @@ the container's identity, not a per-case one derived from the report
 from collections.abc import Sequence
 
 from py_trees.common import Status
+from pydantic import ValidationError
 
 from vultron.config import get_config
 from vultron.core.behaviors.act_key_ports import (
@@ -71,9 +72,8 @@ from vultron.core.services.report_case_proposal import (
     used_claims,
 )
 from vultron.errors import (
-    INTERNAL_FAULTS,
-    VultronError,
     VultronNotFoundError,
+    VultronRefusalError,
 )
 
 #: Blackboard key for the receiver's core ``CaseProposal``, written by
@@ -159,7 +159,8 @@ class ConvertReportToCaseProposalNode(
     def update(self) -> Status:
         if (f := self._require_datalayer_and_actor()) is not None:
             return f
-        assert self.datalayer is not None and self.actor_id is not None
+        assert self.datalayer is not None
+        assert self.actor_id is not None
         report_id = act_value(self, REPORT_ID, str)
         case_actor_id = case_actor_identity()
         if case_actor_id is None:
@@ -183,9 +184,8 @@ class ConvertReportToCaseProposalNode(
                 proposer_case_roles=get_config().actor.default_case_roles,
                 at=self._require_act_instant(),
             )
-        except INTERNAL_FAULTS:
-            raise  # our own fault, never a refusal (BTND-09-004)
-        except (VultronError, ValueError) as exc:
+        except (VultronRefusalError, ValidationError) as exc:
+            # ValidationError: the report does not make a valid proposal.
             return fail_with_fault(
                 self,
                 f"cannot convert report '{report_id}' into a proposal, which"
@@ -244,7 +244,7 @@ class ProposeReportCaseToActorNode(_EmitSingleActivityBase):
 
     - DataLayer, ``actor_id``, or ``trigger_activity_factory`` is unavailable.
     - ``trigger_activity_factory.create_case_proposal()`` refuses the
-      proposal (a ``VultronError``).  Any other error leaves the tree
+      proposal (a ``VultronRefusalError``).  Any other error leaves the tree
       (BTND-09-004).
 
     Per specs/case-proposal.yaml CP-04-001, CP-04-002 and ADR-0041.
@@ -281,9 +281,7 @@ class ProposeReportCaseToActorNode(_EmitSingleActivityBase):
             )
             # Route through the shared emit seam (OX-14-001, ASK-04-008).
             self._emit_through_seam(activity_id, "")
-        except INTERNAL_FAULTS:
-            raise  # our own fault, never a refusal (BTND-09-004)
-        except VultronError as exc:
+        except VultronRefusalError as exc:
             self.feedback_message = f"create_case_proposal failed: {exc}"
             self.logger.warning("%s: %s", self.name, self.feedback_message)
             return Status.FAILURE

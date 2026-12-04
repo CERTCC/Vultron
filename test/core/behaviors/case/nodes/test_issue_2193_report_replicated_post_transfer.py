@@ -17,6 +17,7 @@ confirm that fix covers the post-ownership-transfer path.
 """
 
 import uuid
+from collections.abc import Iterator
 from datetime import UTC, datetime
 
 import pytest
@@ -36,6 +37,7 @@ from vultron.core.models.case_ledger import (
     HashChainLedgerRecord,
     compute_genesis_hash,
 )
+from vultron.core.models.case_ledger_entry import CaseLedgerEntry
 from vultron.core.models.offer_record import VultronOfferRecord
 from vultron.core.models.report import VulnerabilityReport
 from vultron.core.models.report_case_link import VultronReportCaseLink
@@ -55,7 +57,7 @@ CASE_GENESIS_HASH = compute_genesis_hash(
 
 
 @pytest.fixture
-def dl():
+def dl() -> Iterator[SqliteDataLayer]:
     datalayer = SqliteDataLayer(
         "sqlite:///:memory:",
         actor_id=NEW_OWNER_ACTOR_ID,
@@ -65,12 +67,12 @@ def dl():
 
 
 @pytest.fixture
-def bridge(dl):
+def bridge(dl: SqliteDataLayer) -> BTBridge:
     return BTBridge(datalayer=dl)
 
 
 @pytest.fixture
-def new_owner_case_actor(dl):
+def new_owner_case_actor(dl: SqliteDataLayer) -> VultronService:
     actor = make(
         VultronService,
         name="New Owner",
@@ -109,7 +111,7 @@ def _make_add_report_snapshot() -> dict:
     }
 
 
-def _make_add_report_ledger_entry():
+def _make_add_report_ledger_entry() -> CaseLedgerEntry:
     snapshot = _make_add_report_snapshot()
     return _to_persistable_entry(
         HashChainLedgerRecord(
@@ -134,7 +136,10 @@ class TestReportReplicatedToPostTransferParticipant:
     """
 
     def test_report_stored_from_add_report_to_case_ledger_entry(
-        self, bridge, dl, new_owner_case_actor
+        self,
+        bridge: BTBridge,
+        dl: SqliteDataLayer,
+        new_owner_case_actor: VultronService,
     ) -> None:
         """VulnerabilityReport is stored when new owner processes historical ledger.
 
@@ -176,7 +181,10 @@ class TestReportReplicatedToPostTransferParticipant:
         assert stored_report.id_ == REPORT_ID
 
     def test_no_offer_record_or_report_link_for_post_transfer_participant(
-        self, bridge, dl, new_owner_case_actor
+        self,
+        bridge: BTBridge,
+        dl: SqliteDataLayer,
+        new_owner_case_actor: VultronService,
     ) -> None:
         """No OfferRecord or report link is created for a joined participant.
 
@@ -204,7 +212,10 @@ class TestReportReplicatedToPostTransferParticipant:
         assert dl.read(VultronReportCaseLink.build_id(REPORT_ID)) is None
 
     def test_idempotent_on_repeated_ledger_replay(
-        self, bridge, dl, new_owner_case_actor
+        self,
+        bridge: BTBridge,
+        dl: SqliteDataLayer,
+        new_owner_case_actor: VultronService,
     ) -> None:
         """Repeated processing of the same ledger entry does not raise."""
         from vultron.core.behaviors.sync.nodes.offer_report_effect import (

@@ -46,7 +46,7 @@ def format_timestamp(value: datetime) -> str:
     return value.isoformat(timespec="microseconds")
 
 
-def timestamp_serializer(*fields: str) -> Any:
+def timestamp_serializer(*fields: str) -> object:
     """Return a ``field_serializer`` writing *fields* through :func:`format_timestamp`.
 
     Assign it in the body of every model that declares a ``datetime`` field,
@@ -75,8 +75,8 @@ def timestamp_serializer(*fields: str) -> Any:
     """
 
     def _serialize(
-        self: Any, value: Any, handler: SerializerFunctionWrapHandler
-    ) -> Any:
+        self: object, value: object, handler: SerializerFunctionWrapHandler
+    ) -> object:
         if isinstance(value, _datetime_type):
             return format_timestamp(value)
         return handler(value)
@@ -107,14 +107,14 @@ def as_utc(value: datetime | None) -> datetime | None:
     return value
 
 
-def blank_as_none(value: Any) -> Any:
+def blank_as_none[T](value: T) -> T | None:
     """*value*, or ``None`` when it is a blank string: absence (CS-08-001)."""
     if isinstance(value, str) and not value.strip():
         return None
     return value
 
 
-def parse_published(value: Any) -> datetime | None:
+def parse_published(value: object) -> datetime | None:
     """Return *value* as a timezone-aware UTC datetime, or ``None``.
 
     Accepts a ``datetime`` or an ISO 8601 string; anything else — including a

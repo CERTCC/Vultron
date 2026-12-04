@@ -1,5 +1,6 @@
 #!/usr/bin/env python
 
+from collections.abc import Iterator
 from unittest.mock import patch
 
 import py_trees
@@ -37,6 +38,8 @@ from vultron.core.behaviors.call_out.bundles.close_report import (
 from vultron.core.models.dimensions import (
     RmDimension,
 )
+from vultron.core.models.protocols import PersistableModel
+from vultron.core.models.use_case_result import ActivityResult
 from vultron.core.states.em import EM
 from vultron.core.states.rm import RM
 from vultron.core.use_cases.triggers.case import (
@@ -166,7 +169,7 @@ class TestLeaveCaseTriggersOutboxActivity:
     """
 
     @pytest.fixture(autouse=True)
-    def setup(self):
+    def setup(self) -> Iterator[None]:
         self.vendor, self.dl = _make_actor_dl("Vendor Co")
         self.finder, _ = _make_actor_dl("Finder Co")
         self.case_actor, _ = _make_actor_dl("Case Actor")
@@ -183,7 +186,7 @@ class TestLeaveCaseTriggersOutboxActivity:
         reset_datalayer(self.case_actor.id_)
 
     @pytest.mark.spec("CM-23-041")
-    def test_leave_case_queues_activity_in_outbox(self):
+    def test_leave_case_queues_activity_in_outbox(self) -> None:
         request = LeaveCaseTriggerRequest(
             actor_id=self.vendor.id_,
             case_id=self.case.id_,
@@ -200,7 +203,7 @@ class TestLeaveCaseTriggersOutboxActivity:
         after = set(self.dl.outbox_list())
         assert len(after - before) >= 1
 
-    def test_leave_case_outbox_activity_addressed_to_case_actor(self):
+    def test_leave_case_outbox_activity_addressed_to_case_actor(self) -> None:
         """Activity is routed exclusively to the Case Actor (PCR-08-001)."""
         request = LeaveCaseTriggerRequest(
             actor_id=self.vendor.id_,
@@ -240,7 +243,7 @@ class TestLeaveCaseTriggersOutboxActivity:
         assert self.finder.id_ not in to_ids
         assert len(to_ids) == 1, f"Expected exactly 1 recipient, got {to_ids}"
 
-    def test_leave_case_actor_not_found_raises_error(self):
+    def test_leave_case_actor_not_found_raises_error(self) -> None:
         request = LeaveCaseTriggerRequest(
             actor_id="urn:uuid:no-such-actor",
             case_id=self.case.id_,
@@ -255,7 +258,7 @@ class TestLeaveCaseTriggersOutboxActivity:
                 )
             )
 
-    def test_leave_case_not_found_raises_error(self):
+    def test_leave_case_not_found_raises_error(self) -> None:
         request = LeaveCaseTriggerRequest(
             actor_id=self.vendor.id_,
             case_id="urn:uuid:no-such-case",
@@ -270,7 +273,7 @@ class TestLeaveCaseTriggersOutboxActivity:
                 )
             )
 
-    def test_leave_case_no_case_manager_raises_validation_error(self):
+    def test_leave_case_no_case_manager_raises_validation_error(self) -> None:
         """VultronValidationError raised when case has no CASE_MANAGER."""
         case_solo = make(
             as_VulnerabilityCase, attributed_to=CASE_OWNER_ID, name="Solo Case"
@@ -333,7 +336,9 @@ class _PreCloseRecorder:
     ticked, so a test can assert the Leave was not queued before it ran.
     """
 
-    def __init__(self, dl: SqliteDataLayer, status: Status = Status.SUCCESS):
+    def __init__(
+        self, dl: SqliteDataLayer, status: Status = Status.SUCCESS
+    ) -> None:
         self.dl = dl
         self.status = status
         self.outbox_at_run: list[set[str]] = []
@@ -352,7 +357,7 @@ class _PreCloseRecorder:
         return CloseReportCallOutBundle(pre_close_action_factory=self.factory)
 
 
-def _recipients(activity) -> list[str]:
+def _recipients(activity: PersistableModel) -> list[str]:
     to = getattr(activity, "to", None) or []
     items = to if isinstance(to, list) else [to]
     return [i if isinstance(i, str) else i.id_ for i in items]
@@ -363,7 +368,7 @@ class TestLeaveCaseTrigger:
     step, and refuses the Case Owner under a live embargo (ADR-0145)."""
 
     @pytest.fixture(autouse=True)
-    def setup(self):
+    def setup(self) -> Iterator[None]:
         self.actor, self.dl = _make_actor_dl("Leaving Co")
         self.finder, _ = _make_actor_dl("Finder Co")
         self.case_actor, _ = _make_actor_dl("Case Actor")
@@ -390,7 +395,7 @@ class TestLeaveCaseTrigger:
         self,
         case: as_VulnerabilityCase,
         call_out: CloseReportCallOutBundle = CLOSE_REPORT_DETERMINISTIC,
-    ):
+    ) -> ActivityResult:
         return run_in_act(
             SvcLeaveCaseUseCase(
                 self.dl,
@@ -407,7 +412,9 @@ class TestLeaveCaseTrigger:
     @pytest.mark.parametrize(
         "roles", [_NON_OWNER, _OWNER], ids=["non-owner", "case-owner"]
     )
-    def test_any_participant_sends_leave_to_the_case_manager(self, roles):
+    def test_any_participant_sends_leave_to_the_case_manager(
+        self, roles: tuple[CVDRole, CVDRole] | tuple[CVDRole]
+    ) -> None:
         """A non-owner and the Case Owner each queue one Leave to the CM."""
         case = self._case(roles)
         before = set(self.dl.outbox_list())
@@ -427,7 +434,9 @@ class TestLeaveCaseTrigger:
     @pytest.mark.parametrize(
         "roles", [_NON_OWNER, _OWNER], ids=["non-owner", "case-owner"]
     )
-    def test_pre_close_action_runs_before_the_leave_is_queued(self, roles):
+    def test_pre_close_action_runs_before_the_leave_is_queued(
+        self, roles: tuple[CVDRole, CVDRole] | tuple[CVDRole]
+    ) -> None:
         """The call-out ticks once, with the Leave not yet in the outbox."""
         case = self._case(roles)
         before = set(self.dl.outbox_list())
@@ -441,7 +450,7 @@ class TestLeaveCaseTrigger:
     @pytest.mark.spec("TRIG-13-002")
     def test_failing_pre_close_action_fails_the_trigger_with_nothing_queued(
         self,
-    ):
+    ) -> None:
         """A failing backend fails the trigger before any Leave is built."""
         case = self._case(_OWNER)
         before = set(self.dl.outbox_list())
@@ -456,7 +465,9 @@ class TestLeaveCaseTrigger:
 
     @pytest.mark.spec("TRIG-13-003")
     @pytest.mark.parametrize("em_state", [EM.ACTIVE, EM.REVISE])
-    def test_case_owner_under_live_embargo_is_refused_first(self, em_state):
+    def test_case_owner_under_live_embargo_is_refused_first(
+        self, em_state: EM
+    ) -> None:
         """409-class refusal before the call-out runs; nothing queued."""
         case = self._case(_OWNER, em_state=em_state)
         before = set(self.dl.outbox_list())
@@ -472,7 +483,9 @@ class TestLeaveCaseTrigger:
 
     @pytest.mark.spec("TRIG-13-003")
     @pytest.mark.parametrize("em_state", [EM.ACTIVE, EM.REVISE])
-    def test_non_owner_under_live_embargo_is_not_blocked(self, em_state):
+    def test_non_owner_under_live_embargo_is_not_blocked(
+        self, em_state: EM
+    ) -> None:
         """Only the Case Owner's leave is blocked by the embargo."""
         case = self._case(_NON_OWNER, em_state=em_state)
         before = set(self.dl.outbox_list())
@@ -484,7 +497,7 @@ class TestLeaveCaseTrigger:
         assert len(set(self.dl.outbox_list()) - before) == 1
 
     @pytest.mark.spec("TRIG-13-003")
-    def test_case_owner_after_the_embargo_ends_is_not_blocked(self):
+    def test_case_owner_after_the_embargo_ends_is_not_blocked(self) -> None:
         """An exited embargo no longer blocks the owner (CM-23-011)."""
         case = self._case(_OWNER, em_state=EM.ACTIVE)
         terminate(case)
@@ -496,7 +509,9 @@ class TestLeaveCaseTrigger:
         assert len(set(self.dl.outbox_list()) - before) == 1
 
     @pytest.mark.spec("TRIG-13-003")
-    def test_an_owner_check_that_cannot_answer_fails_toward_refusal(self):
+    def test_an_owner_check_that_cannot_answer_fails_toward_refusal(
+        self,
+    ) -> None:
         """A store error in the owner check fails the trigger, sending nothing.
 
         The embargo check sits in a refusal arm, where a guard that cannot

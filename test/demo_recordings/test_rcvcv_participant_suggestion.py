@@ -26,6 +26,7 @@ protocol steps.
 """
 
 import json
+from typing import Any
 from unittest.mock import patch
 
 import pytest
@@ -46,11 +47,13 @@ pytestmark = pytest.mark.integration
 @pytest.mark.timeout(900)
 @pytest.mark.spec("BT-24-007")
 @pytest.mark.spec("DEMOMA-19-009")
-def test_rcvcv_suggests_vendor2_from_its_declared_table():
+def test_rcvcv_suggests_vendor2_from_its_declared_table() -> None:
     spec = next(s for s in discover_scenarios() if s.name == "rcvcv")
     answers: list[tuple[SuggestedActor, ...]] = []
 
-    def _recording_ask(*args, **kwargs):
+    def _recording_ask(
+        *args: Any, **kwargs: Any
+    ) -> tuple[SuggestedActor, ...]:
         answer = ask_who_else_belongs(*args, **kwargs)
         answers.append(answer)
         return answer
