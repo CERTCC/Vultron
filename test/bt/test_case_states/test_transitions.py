@@ -34,7 +34,7 @@ class MyTestCase(unittest.TestCase):
     def setUp(self) -> None:
         self.bb = ActorState()
 
-    def _test_q_cs_to_something(self):
+    def _test_q_cs_to_something(self) -> None:
         """
         Helper function to test the q_cs_to_* functions
 
@@ -60,35 +60,32 @@ class MyTestCase(unittest.TestCase):
 
                 self.bb.q_cs = state
 
-                self.assertEqual(state, node.bb.q_cs)
+                assert state == node.bb.q_cs
 
                 node.tick()
 
                 # should always succeed
-                self.assertEqual(NodeStatus.SUCCESS, node.status)
+                assert node.status == NodeStatus.SUCCESS
 
                 if node.target_state in state.name:
                     # shouldn't change if we're already there
-                    self.assertEqual(original_state, node.bb.q_cs)
+                    assert original_state == node.bb.q_cs
                     return
 
                 # if you got here, we're not already in the new state
                 if not valid_new_state:
                     # shouldn't change if new state is invalid
-                    self.assertEqual(original_state, node.bb.q_cs)
+                    assert original_state == node.bb.q_cs
                     return
 
                 # if you got here, the new state is valid
 
                 # should change if we're not already there
-                self.assertNotEqual(original_state, node.bb.q_cs)
+                assert original_state != node.bb.q_cs
 
                 # only diff should be the V
-                self.assertEqual(
-                    node.bb.q_cs.name,
-                    original_state.name.replace(
-                        node.target_state.lower(), node.target_state
-                    ),
+                assert node.bb.q_cs.name == original_state.name.replace(
+                    node.target_state.lower(), node.target_state
                 )
 
                 # dive in to find the actual state value we want to check
@@ -97,10 +94,10 @@ class MyTestCase(unittest.TestCase):
                     val2check = getattr(val2check, attr)
 
                 # make sure the actual state value is correct
-                self.assertEqual(self.expected_value, val2check)
+                assert self.expected_value == val2check
 
     @pytest.mark.spec("CSB-17-002")
-    def test_q_cs_to_V(self):
+    def test_q_cs_to_V(self) -> None:
         self.cls2test = cst.q_cs_to_V
         self.expected_value = CS_vf.Vf
         self.attrib2check = "vf_state"
@@ -108,14 +105,14 @@ class MyTestCase(unittest.TestCase):
         self._test_q_cs_to_something()
 
     @pytest.mark.spec("CSB-17-002")
-    def test__q_cs_to_F(self):
+    def test__q_cs_to_F(self) -> None:
         self.cls2test = cst._q_cs_to_F
         self.expected_value = CS_vf.VF
         self.attrib2check = "vf_state"
 
         self._test_q_cs_to_something()
 
-    def _test_q_cs_to_something_with_precondition(self):
+    def _test_q_cs_to_something_with_precondition(self) -> None:
         node = cast(Any, self.cls2test())
         node.bb = self.bb
 
@@ -125,18 +122,18 @@ class MyTestCase(unittest.TestCase):
 
             if self.expect_fail_when in state.name:
                 # should not work
-                self.assertEqual(NodeStatus.FAILURE, node.status)
+                assert node.status == NodeStatus.FAILURE
             else:
-                self.assertEqual(NodeStatus.SUCCESS, node.status)
+                assert node.status == NodeStatus.SUCCESS
 
         attrib2check = self.bb.q_cs.value
         for attr in self.attrib2check.split("."):
             attrib2check = getattr(attrib2check, attr)
 
-        self.assertEqual(self.expected_value, attrib2check)
+        assert self.expected_value == attrib2check
 
     @pytest.mark.spec("CSB-16-001")
-    def test_q_cs_to_F(self):
+    def test_q_cs_to_F(self) -> None:
         self.cls2test = cst.q_cs_to_F
         self.expected_value = CS_vf.VF
         self.attrib2check = "vf_state"
@@ -145,7 +142,7 @@ class MyTestCase(unittest.TestCase):
         self._test_q_cs_to_something_with_precondition()
 
     @pytest.mark.spec("CSB-17-002")
-    def test__q_cs_to_D(self):
+    def test__q_cs_to_D(self) -> None:
         self.cls2test = cst._q_cs_to_D
         self.expected_value = CS_d.D
         self.attrib2check = "d_state"
@@ -153,7 +150,7 @@ class MyTestCase(unittest.TestCase):
         self._test_q_cs_to_something()
 
     @pytest.mark.spec("CSB-16-001")
-    def test_q_cs_to_D(self):
+    def test_q_cs_to_D(self) -> None:
         self.cls2test = cst.q_cs_to_D
         self.expected_value = CS_d.D
         self.attrib2check = "d_state"
@@ -162,7 +159,7 @@ class MyTestCase(unittest.TestCase):
         self._test_q_cs_to_something_with_precondition()
 
     @pytest.mark.spec("CSB-17-002")
-    def test_q_cs_to_P(self):
+    def test_q_cs_to_P(self) -> None:
         self.cls2test = cst.q_cs_to_P
         self.expected_value = PublicAwareness.PUBLIC_AWARE
         self.attrib2check = "pxa_state.value.public_awareness"
@@ -170,7 +167,7 @@ class MyTestCase(unittest.TestCase):
         self._test_q_cs_to_something()
 
     @pytest.mark.spec("CSB-17-002")
-    def test_q_cs_to_X(self):
+    def test_q_cs_to_X(self) -> None:
         self.cls2test = cst.q_cs_to_X
         self.expected_value = ExploitPublication.EXPLOIT_PUBLIC
         self.attrib2check = "pxa_state.value.exploit_publication"
@@ -178,7 +175,7 @@ class MyTestCase(unittest.TestCase):
         self._test_q_cs_to_something()
 
     @pytest.mark.spec("CSB-17-002")
-    def test_q_cs_to_A(self):
+    def test_q_cs_to_A(self) -> None:
         self.cls2test = cst.q_cs_to_A
         self.expected_value = AttackObservation.ATTACKS_OBSERVED
         self.attrib2check = "pxa_state.value.attack_observation"

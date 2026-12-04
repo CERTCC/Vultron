@@ -39,7 +39,7 @@ def _row(rows: list[dict], period: str) -> dict:
     return next(r for r in rows if r["period"] == period)
 
 
-def test_opened_reason_reads_only_known_reasons():
+def test_opened_reason_reads_only_known_reasons() -> None:
     assert (
         issue_metrics.opened_reason(_issue("2026-09-01", reason="debt"))
         == "debt"
@@ -50,7 +50,7 @@ def test_opened_reason_reads_only_known_reasons():
     assert issue_metrics.opened_reason(bogus) is None
 
 
-def test_net_counts_completed_closes_minus_net_opened():
+def test_net_counts_completed_closes_minus_net_opened() -> None:
     issues = [
         _issue("2026-08-01", "2026-09-10"),  # closed, counts
         _issue("2026-08-01", "2026-09-11", issue_type="Epic"),  # epic: skipped
@@ -69,13 +69,13 @@ def test_net_counts_completed_closes_minus_net_opened():
     assert row["net"] == 1 - 2
 
 
-def test_current_month_is_a_period_early_in_the_month():
+def test_current_month_is_a_period_early_in_the_month() -> None:
     # Thu 2026-10-01: the week's Monday (09-28) falls in September.
     _, months = periods._period_keys(date(2026, 9, 14), date(2026, 10, 1))
     assert "2026-10" in months
 
 
-def test_manage_script_rejects_reason_flags_on_update():
+def test_manage_script_rejects_reason_flags_on_update() -> None:
     result = subprocess.run(
         [str(_MANAGE), "--issue-number", "1", "--opened-as", "debt"],
         capture_output=True,
@@ -86,7 +86,7 @@ def test_manage_script_rejects_reason_flags_on_update():
     assert "only when creating" in result.stderr
 
 
-def test_velocity_script_runs_by_path():
+def test_velocity_script_runs_by_path() -> None:
     # velocity-report runs ``python scripts/velocity.py``; the script finds
     # its helper package beside it, so it must load when run that way.
     result = subprocess.run(
@@ -99,7 +99,7 @@ def test_velocity_script_runs_by_path():
     assert "--no-pipeline-cost" in result.stdout
 
 
-def test_manage_script_create_does_not_require_milestone():
+def test_manage_script_create_does_not_require_milestone() -> None:
     # Every required create field except --milestone, and no --title, so the
     # run stops at the title check before any network call.
     result = subprocess.run(
@@ -113,7 +113,7 @@ def test_manage_script_create_does_not_require_milestone():
     assert "--title is required" in result.stderr
 
 
-def test_manage_script_create_still_accepts_explicit_milestone():
+def test_manage_script_create_still_accepts_explicit_milestone() -> None:
     # An explicit --milestone (e.g. a release milestone) is still a known
     # option: the run passes argument parsing and the guard, and stops at the
     # title check before any network call.
@@ -138,7 +138,7 @@ def test_manage_script_create_still_accepts_explicit_milestone():
     assert "--title is required" in result.stderr
 
 
-def test_manage_script_create_guard_does_not_list_milestone():
+def test_manage_script_create_guard_does_not_list_milestone() -> None:
     result = subprocess.run(
         [str(_MANAGE), "--title", "t"],
         capture_output=True,

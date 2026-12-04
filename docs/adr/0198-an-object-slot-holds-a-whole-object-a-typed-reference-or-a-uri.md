@@ -1,16 +1,17 @@
 ---
 status: accepted-provisional
 status_override: >-
-  Revision 3 edited in place in epoch 2, not superseded, with the maintainer's explicit
-  approval on 2026-11-18 (Idea #6615, PR #6646, ADR-0215): an embargo consent row is no
-  longer exempt, because consent is part of a participant status, which carries its time.
+  Revision 3 edited in place in epoch 2, not superseded, for Idea #6615 (PR #6646,
+  ADR-0215), whose decision the maintainer approved on 2026-11-18: the exemption for an
+  embargo consent row goes, because consent is part of a participant status, which
+  carries its time.
   Revision 2 edited in place in epoch 2, not superseded, with the maintainer's explicit
   approval on 2026-11-17 (Issue #6456, PR #6611). It records the maintainer's ruling that a
   case stub (until it travels only as a case reference's preview, ADR-0205) and an embargo
   consent row are exempt from the received-time rule, beside actor profiles and collections.
 date: 2026-11-13
 created: 2026-11-13
-updated: 2026-11-18
+updated: 2026-12-04
 revision: 3
 deciders: Allen D. Householder
 consulted: >-
@@ -111,7 +112,7 @@ It also widens ADR-0159: the id-and-type form is no longer an exception for acto
 - Good, because a receiver can classify an activity whose object it does not hold, and fetches only when a handler needs the content.
 - Good, because a partial inline object is refused rather than read as a reference or completed with invented state, which is the fix #5265 needs.
 - Good, because a reader of a received object's `published` no longer checks whether its type is one of the refused ones, and the core classes every author stamps can declare `published` as required.
-- Neutral, because the exempt kinds are three, not two: the case stub, whose keys the specs already fix without a time, is exempt as well.
+- Neutral, because revision 2 widened the exempt kinds from two to four, with the case stub and the embargo consent row, and revision 3 narrowed them to three: the case stub, whose keys the specs fix without a time, stays exempt.
 - Good, because the case stub can become the `preview` of a typed case reference (#6244) without a second shape rule.
 - Neutral, because the case stub keeps its own type and position rules until #6244 moves it.
 - Bad, because a peer that sends a whole object without `published`, which AS2 allows, is now refused.
@@ -128,6 +129,16 @@ Two more kinds of whole object carry no time by the specs already: a case stub, 
 Refusing them would refuse every conformant sender, so both are exempt; the stub only until it travels as a case reference's preview (ADR-0205).
 Idea #6615 would date consent rows and retire their exemption.
 The rest of the decision is unchanged.
+
+## Amendment — 2026-11-18
+
+Corrected in place by instruction of Allen D. Householder (Idea #6615, PR #6646).
+
+Replaced: "Four kinds of whole object are exempt: an actor profile, a collection, a case stub and an embargo consent row."
+A participant's embargo consent is part of its status (ADR-0215).
+A status carries the `published` time of the act that wrote it.
+Thus a received whole object that carries consent is a status with a time, and this revision removes the exemption for the embargo consent row.
+The rest of the decision stays as it was.
 
 ## Validation
 
@@ -165,12 +176,3 @@ ADR-0193 decides that only a preview may carry a `Redacted` marker.
 Issue #6257 tracks previews beyond the case stub, and #6244 moves the stub into a case reference's `preview`.
 
 Generated spec requirements: `message-validation.yaml` MV-10-009 (amended), MV-10-011 and MV-10-012; `case-ledger-processing.yaml` CLP-15-007 (amended) and CLP-15-011.
-
-## Amendment — 2026-11-18
-
-Corrected in place by instruction of Allen D. Householder (Idea #6615, PR #6646).
-
-Replaced: "Four kinds of whole object are exempt: an actor profile, a collection, a case stub and an embargo consent row."
-A participant's embargo consent is part of its status (ADR-0215), and a status carries the `published` time of the act that wrote it.
-No received whole object is a consent row, so the consent row's exemption is removed.
-The rest of the decision is unchanged.

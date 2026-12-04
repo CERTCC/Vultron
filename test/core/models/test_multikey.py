@@ -26,7 +26,9 @@ OTHER = "https://example.org/actors/other"
 PUBLIC = "z6MkrJVnaZkeFzdQyMZu1cgjg7k1pZZ6pvBQ7XJPt4swbTQ2"
 
 
-def _entry(key_id: str = f"{ACTOR}#main-key", controller: str = ACTOR):
+def _entry(
+    key_id: str = f"{ACTOR}#main-key", controller: str = ACTOR
+) -> dict[str, str]:
     return {
         "id": key_id,
         "type": "Multikey",
@@ -35,7 +37,8 @@ def _entry(key_id: str = f"{ACTOR}#main-key", controller: str = ACTOR):
     }
 
 
-def _profile(assertion_method: Any) -> dict[str, Any]:
+def _profile(assertion_method: object) -> dict[str, Any]:
+
     return {
         "id": ACTOR,
         "type": "Organization",
@@ -45,7 +48,7 @@ def _profile(assertion_method: Any) -> dict[str, Any]:
 
 
 @pytest.mark.spec("ENC-01-002")
-def test_a_profile_reads_its_keys_from_the_wire_spelling():
+def test_a_profile_reads_its_keys_from_the_wire_spelling() -> None:
     actor = VultronOrganization.model_validate(
         with_times(VultronOrganization, _profile([_entry()]))
     )
@@ -62,7 +65,7 @@ def test_a_profile_reads_its_keys_from_the_wire_spelling():
     ]
 
 
-def test_a_single_key_object_reads_as_a_one_key_list():
+def test_a_single_key_object_reads_as_a_one_key_list() -> None:
     actor = VultronOrganization.model_validate(
         with_times(VultronOrganization, _profile(_entry()))
     )
@@ -70,7 +73,7 @@ def test_a_single_key_object_reads_as_a_one_key_list():
     assert [key.id_ for key in actor.assertion_method] == [f"{ACTOR}#main-key"]
 
 
-def test_a_single_key_instance_reads_as_a_one_key_list():
+def test_a_single_key_instance_reads_as_a_one_key_list() -> None:
     key = Multikey.model_validate(_entry())
 
     actor = VultronOrganization.model_validate(
@@ -83,7 +86,7 @@ def test_a_single_key_instance_reads_as_a_one_key_list():
     assert actor.assertion_method == [key]
 
 
-def test_a_key_without_a_type_is_refused():
+def test_a_key_without_a_type_is_refused() -> None:
     entry = _entry()
     del entry["type"]
 
@@ -91,12 +94,12 @@ def test_a_key_without_a_type_is_refused():
         Multikey.model_validate(entry)
 
 
-def test_a_key_of_another_type_is_refused():
+def test_a_key_of_another_type_is_refused() -> None:
     with pytest.raises(ValidationError):
         Multikey.model_validate({**_entry(), "type": "JsonWebKey"})
 
 
-def test_a_profile_without_keys_dumps_no_assertion_method():
+def test_a_profile_without_keys_dumps_no_assertion_method() -> None:
     actor = make(VultronPerson, id_=ACTOR, name="Vendor")
 
     assert actor.assertion_method == []
@@ -113,24 +116,24 @@ def test_a_profile_without_keys_dumps_no_assertion_method():
         "path-not-fragment",
     ],
 )
-def test_a_key_id_must_be_a_fragment_of_its_controller(key_id: str):
+def test_a_key_id_must_be_a_fragment_of_its_controller(key_id: str) -> None:
     with pytest.raises(ValidationError, match="fragment of its controller"):
         Multikey.model_validate(_entry(key_id=key_id))
 
 
 @pytest.mark.parametrize("field", ["id", "controller", "publicKeyMultibase"])
-def test_a_key_field_may_not_be_blank(field: str):
+def test_a_key_field_may_not_be_blank(field: str) -> None:
     with pytest.raises(ValidationError):
         Multikey.model_validate({**_entry(), field: ""})
 
 
-def test_a_key_refuses_an_unknown_field():
+def test_a_key_refuses_an_unknown_field() -> None:
     with pytest.raises(ValidationError):
         Multikey.model_validate({**_entry(), "secretKeyMultibase": PUBLIC})
 
 
 @pytest.mark.spec("SIG-02-001")
-def test_a_profile_listing_another_actors_key_is_refused():
+def test_a_profile_listing_another_actors_key_is_refused() -> None:
     with pytest.raises(ValidationError, match="controlled by"):
         VultronOrganization.model_validate(
             with_times(
@@ -142,14 +145,14 @@ def test_a_profile_listing_another_actors_key_is_refused():
         )
 
 
-def test_a_profile_listing_one_key_twice_is_refused():
+def test_a_profile_listing_one_key_twice_is_refused() -> None:
     with pytest.raises(ValidationError, match="more than once"):
         VultronOrganization.model_validate(
             with_times(VultronOrganization, _profile([_entry(), _entry()]))
         )
 
 
-def test_every_violation_is_reported():
+def test_every_violation_is_reported() -> None:
     """A profile with a foreign key and a repeated key names both (EH-07-001)."""
     foreign = _entry(key_id=f"{OTHER}#main-key", controller=OTHER)
 

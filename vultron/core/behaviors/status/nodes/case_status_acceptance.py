@@ -15,7 +15,7 @@
 
 """Whole accept or reject for a received CaseStatus (RSH-09-005, ADR-0107).
 
-A received ``Add(CaseStatus)[target=VulnerabilityCase]`` is accepted as sent or
+A received ``Add(CaseStatus, target=<case>/statuses)`` is accepted as sent or
 refused whole, like a participant status (RSH-09-001): the EM it carries must
 be the EM the case derives from its embargo register, and its P/X/A must
 confirm or advance the case's.  :class:`CheckCaseStatusAcceptableNode` is the
@@ -50,7 +50,7 @@ class _CsStatusGuardBase(DataLayerConditionWithPorts):
         status_id: str,
         status_obj_fallback: PersistableModel | None = None,
         name: str | None = None,
-    ):
+    ) -> None:
         super().__init__(name=name or self.__class__.__name__)
         self.case_id = case_id
         self.status_id = status_id
@@ -134,10 +134,11 @@ class CheckCaseStatusAcceptableNode(_CsStatusGuardBase):
             )
             return Status.FAILURE
 
-        try:
-            current_pxa: CS_pxa | None = case.current_status.pxa.state
-        except ValueError:
-            current_pxa = None  # first CaseStatus ever: no P/X/A baseline
+        # The first CaseStatus ever has no P/X/A baseline.
+        current = case.current_status_or_none
+        current_pxa: CS_pxa | None = (
+            current.pxa.state if current is not None else None
+        )
 
         reasons = case_status_refusals(case.em_state, current_pxa, asserted)
         if not reasons:

@@ -148,7 +148,7 @@ class NotGMMessage(Invert):
     _children = (IsGMMessage,)
 
 
-def main():
+def main() -> None:
     for cls in [IsRMMessage, IsEMMessage, IsCSMessage, IsGMMessage]:
         show_graph(cls)
 

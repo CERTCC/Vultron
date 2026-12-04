@@ -25,6 +25,7 @@ Spec: SYNC-07-001 through SYNC-07-005.
 """
 
 import logging
+from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -66,7 +67,7 @@ ACTOR_B = "https://example.org/actors/bob"
 
 
 @pytest.fixture(autouse=True)
-def reset_registry():
+def reset_registry() -> Iterator[None]:
     """Prevent cross-test leakage in the module-level store registry."""
     reset_pending_assertion_stores()
     yield
@@ -96,7 +97,7 @@ def store_short() -> PendingAssertionStore:
 
 
 class TestPendingAssertionDataclass:
-    def test_default_status_is_pending(self):
+    def test_default_status_is_pending(self) -> None:
         entry = PendingAssertion(
             case_id=CASE_ID,
             semantic_type=SEMANTIC_TYPE,
@@ -105,7 +106,7 @@ class TestPendingAssertionDataclass:
         )
         assert entry.status == "pending"
 
-    def test_emitted_at_is_required(self):
+    def test_emitted_at_is_required(self) -> None:
         """No default reads the clock: the emitting act states it (ADR-0176)."""
         with pytest.raises(TypeError, match="emitted_at"):
             PendingAssertion(  # type: ignore[call-arg]
@@ -114,12 +115,14 @@ class TestPendingAssertionDataclass:
                 object_id=OBJECT_ID,
             )
 
-    def test_add_stamps_the_instant_it_is_given(self, store):
+    def test_add_stamps_the_instant_it_is_given(
+        self, store: PendingAssertionStore
+    ) -> None:
         with no_clock():
             store.add(CASE_ID, SEMANTIC_TYPE, OBJECT_ID, at=ACT_AT)
         assert store._store[_KEY].emitted_at == ACT_AT
 
-    def test_status_can_be_overridden(self):
+    def test_status_can_be_overridden(self) -> None:
         entry = PendingAssertion(
             case_id=CASE_ID,
             semantic_type=SEMANTIC_TYPE,
@@ -137,18 +140,24 @@ class TestPendingAssertionDataclass:
 
 @pytest.mark.spec("SYNC-07-004")
 class TestAddAndIsSuppress:
-    def test_new_store_does_not_suppress(self, store):
+    def test_new_store_does_not_suppress(
+        self, store: PendingAssertionStore
+    ) -> None:
         assert not store.is_suppressed(
             CASE_ID, SEMANTIC_TYPE, OBJECT_ID, at=ACT_AT
         )
 
-    def test_add_then_is_suppressed(self, store):
+    def test_add_then_is_suppressed(
+        self, store: PendingAssertionStore
+    ) -> None:
         store.add(CASE_ID, SEMANTIC_TYPE, OBJECT_ID, at=ACT_AT)
         assert store.is_suppressed(
             CASE_ID, SEMANTIC_TYPE, OBJECT_ID, at=ACT_AT
         )
 
-    def test_different_case_id_not_suppressed(self, store):
+    def test_different_case_id_not_suppressed(
+        self, store: PendingAssertionStore
+    ) -> None:
         store.add(CASE_ID, SEMANTIC_TYPE, OBJECT_ID, at=ACT_AT)
         assert not store.is_suppressed(
             "https://example.org/cases/case-002",
@@ -157,13 +166,17 @@ class TestAddAndIsSuppress:
             at=ACT_AT,
         )
 
-    def test_different_semantic_type_not_suppressed(self, store):
+    def test_different_semantic_type_not_suppressed(
+        self, store: PendingAssertionStore
+    ) -> None:
         store.add(CASE_ID, SEMANTIC_TYPE, OBJECT_ID, at=ACT_AT)
         assert not store.is_suppressed(
             CASE_ID, "engage_case", OBJECT_ID, at=ACT_AT
         )
 
-    def test_different_object_id_not_suppressed(self, store):
+    def test_different_object_id_not_suppressed(
+        self, store: PendingAssertionStore
+    ) -> None:
         store.add(CASE_ID, SEMANTIC_TYPE, OBJECT_ID, at=ACT_AT)
         assert not store.is_suppressed(
             CASE_ID,
@@ -172,7 +185,7 @@ class TestAddAndIsSuppress:
             at=ACT_AT,
         )
 
-    def test_len_increases_on_add(self, store):
+    def test_len_increases_on_add(self, store: PendingAssertionStore) -> None:
         assert len(store) == 0
         store.add(CASE_ID, SEMANTIC_TYPE, OBJECT_ID, at=ACT_AT)
         assert len(store) == 1
@@ -184,14 +197,18 @@ class TestAddAndIsSuppress:
 
 
 class TestClear:
-    def test_clear_prevents_suppression(self, store):
+    def test_clear_prevents_suppression(
+        self, store: PendingAssertionStore
+    ) -> None:
         store.add(CASE_ID, SEMANTIC_TYPE, OBJECT_ID, at=ACT_AT)
         store.clear(CASE_ID, SEMANTIC_TYPE, OBJECT_ID)
         assert not store.is_suppressed(
             CASE_ID, SEMANTIC_TYPE, OBJECT_ID, at=ACT_AT
         )
 
-    def test_clear_sets_status_cleared(self, store):
+    def test_clear_sets_status_cleared(
+        self, store: PendingAssertionStore
+    ) -> None:
         store.add(CASE_ID, SEMANTIC_TYPE, OBJECT_ID, at=ACT_AT)
         store.clear(CASE_ID, SEMANTIC_TYPE, OBJECT_ID)
         key = ProtocolPair(
@@ -201,11 +218,15 @@ class TestClear:
         )
         assert store._store[key].status == "cleared"
 
-    def test_clear_on_nonexistent_is_noop(self, store):
+    def test_clear_on_nonexistent_is_noop(
+        self, store: PendingAssertionStore
+    ) -> None:
         # Should not raise
         store.clear(CASE_ID, SEMANTIC_TYPE, OBJECT_ID)
 
-    def test_clear_on_already_cleared_is_noop(self, store):
+    def test_clear_on_already_cleared_is_noop(
+        self, store: PendingAssertionStore
+    ) -> None:
         store.add(CASE_ID, SEMANTIC_TYPE, OBJECT_ID, at=ACT_AT)
         store.clear(CASE_ID, SEMANTIC_TYPE, OBJECT_ID)
         store.clear(CASE_ID, SEMANTIC_TYPE, OBJECT_ID)  # second clear
@@ -216,7 +237,9 @@ class TestClear:
         )
         assert store._store[key].status == "cleared"
 
-    def test_cleared_entry_does_not_suppress_future_add(self, store):
+    def test_cleared_entry_does_not_suppress_future_add(
+        self, store: PendingAssertionStore
+    ) -> None:
         store.add(CASE_ID, SEMANTIC_TYPE, OBJECT_ID, at=ACT_AT)
         store.clear(CASE_ID, SEMANTIC_TYPE, OBJECT_ID)
         # A new add should reset suppression
@@ -241,7 +264,9 @@ class TestTimeout:
     aged out (SYNC-11-005) — no separate sweep is needed for that to happen.
     """
 
-    def test_a_lookup_stops_an_aged_out_entry_suppressing(self, store_short):
+    def test_a_lookup_stops_an_aged_out_entry_suppressing(
+        self, store_short: PendingAssertionStore
+    ) -> None:
         """is_suppressed returns False once the caller's instant is past it."""
         store_short.add(CASE_ID, SEMANTIC_TYPE, OBJECT_ID, at=ACT_AT)
 
@@ -253,7 +278,9 @@ class TestTimeout:
         )
 
     @pytest.mark.spec("CLP-06-004")
-    def test_a_lookup_marks_an_aged_out_entry_timed_out(self, store_short):
+    def test_a_lookup_marks_an_aged_out_entry_timed_out(
+        self, store_short: PendingAssertionStore
+    ) -> None:
         """SYNC-11-005's mark is applied by the lookup, not by a later sweep."""
         store_short.add(CASE_ID, SEMANTIC_TYPE, OBJECT_ID, at=ACT_AT)
         future = ACT_AT + timedelta(seconds=61)
@@ -262,7 +289,9 @@ class TestTimeout:
 
         assert store_short._store[_KEY].status == "timed_out"
 
-    def test_a_subject_lookup_marks_an_aged_out_entry_too(self, store_short):
+    def test_a_subject_lookup_marks_an_aged_out_entry_too(
+        self, store_short: PendingAssertionStore
+    ) -> None:
         store_short.add(
             CASE_ID, SEMANTIC_TYPE, OBJECT_ID, subject_id=SUBJECT_ID, at=ACT_AT
         )
@@ -276,7 +305,9 @@ class TestTimeout:
         )
         assert store_short._store[_KEY].status == "timed_out"
 
-    def test_an_activity_clear_marks_an_aged_out_entry_too(self, store_short):
+    def test_an_activity_clear_marks_an_aged_out_entry_too(
+        self, store_short: PendingAssertionStore
+    ) -> None:
         """The third lookup applies the mark against its own instant.
 
         ``clear_activity`` is a lookup like the other two: it judges the
@@ -292,8 +323,8 @@ class TestTimeout:
         assert store_short._store[_KEY].status == "timed_out"
 
     def test_a_later_write_also_stops_an_aged_out_entry_suppressing(
-        self, store_short
-    ):
+        self, store_short: PendingAssertionStore
+    ) -> None:
         """The instant a new entry carries expires the entries it outlived."""
         store_short.add(CASE_ID, SEMANTIC_TYPE, OBJECT_ID, at=ACT_AT)
 
@@ -302,7 +333,7 @@ class TestTimeout:
 
         assert store_short._store[_KEY].status == "timed_out"
 
-    def test_a_lookup_reads_no_clock(self):
+    def test_a_lookup_reads_no_clock(self) -> None:
         """Every lookup takes the act's instant and reads no clock (AC-1).
 
         A read path that read the clock would decide against a time no act
@@ -333,7 +364,9 @@ class TestTimeout:
                 )
         assert reads == []
 
-    def test_an_unexpired_entry_still_suppresses(self, store_short):
+    def test_an_unexpired_entry_still_suppresses(
+        self, store_short: PendingAssertionStore
+    ) -> None:
         store_short.add(CASE_ID, SEMANTIC_TYPE, OBJECT_ID, at=ACT_AT)
         soon = ACT_AT + timedelta(seconds=30)
 
@@ -343,7 +376,11 @@ class TestTimeout:
         assert store_short._store[_KEY].status == "pending"
 
     @pytest.mark.spec("CLP-06-008")
-    def test_timed_out_entry_logs_error(self, store_short, caplog):
+    def test_timed_out_entry_logs_error(
+        self,
+        store_short: PendingAssertionStore,
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
         store_short.add(CASE_ID, SEMANTIC_TYPE, OBJECT_ID, at=ACT_AT)
         future = ACT_AT + timedelta(seconds=61)
         with caplog.at_level(
@@ -356,7 +393,9 @@ class TestTimeout:
 
         assert any("timed out" in r.message for r in caplog.records)
 
-    def test_timed_out_entry_allows_subsequent_add(self, store_short):
+    def test_timed_out_entry_allows_subsequent_add(
+        self, store_short: PendingAssertionStore
+    ) -> None:
         store_short.add(CASE_ID, SEMANTIC_TYPE, OBJECT_ID, at=ACT_AT)
         future = ACT_AT + timedelta(seconds=61)
         store_short.is_suppressed(CASE_ID, SEMANTIC_TYPE, OBJECT_ID, at=future)
@@ -367,7 +406,9 @@ class TestTimeout:
             CASE_ID, SEMANTIC_TYPE, OBJECT_ID, at=ACT_AT
         )
 
-    def test_an_earlier_instant_does_not_un_expire_an_entry(self, store_short):
+    def test_an_earlier_instant_does_not_un_expire_an_entry(
+        self, store_short: PendingAssertionStore
+    ) -> None:
         """The mark is sticky, so two callers out of order still agree."""
         store_short.add(CASE_ID, SEMANTIC_TYPE, OBJECT_ID, at=ACT_AT)
         future = ACT_AT + timedelta(seconds=61)
@@ -380,7 +421,9 @@ class TestTimeout:
         )
         assert store_short._store[_KEY].status == "timed_out"
 
-    def test_a_write_after_a_future_lookup_suppresses_again(self, store_short):
+    def test_a_write_after_a_future_lookup_suppresses_again(
+        self, store_short: PendingAssertionStore
+    ) -> None:
         """An instant one caller gave does not age the next caller's entry.
 
         The store keeps no high-water mark: an instant ahead of the clock —
@@ -408,18 +451,24 @@ class TestTimeout:
 
 
 class TestZeroTimeout:
-    def test_add_then_not_suppressed_with_zero_timeout(self, store_zero):
+    def test_add_then_not_suppressed_with_zero_timeout(
+        self, store_zero: PendingAssertionStore
+    ) -> None:
         store_zero.add(CASE_ID, SEMANTIC_TYPE, OBJECT_ID, at=ACT_AT)
         assert not store_zero.is_suppressed(
             CASE_ID, SEMANTIC_TYPE, OBJECT_ID, at=ACT_AT
         )
 
-    def test_zero_timeout_always_returns_false(self, store_zero):
+    def test_zero_timeout_always_returns_false(
+        self, store_zero: PendingAssertionStore
+    ) -> None:
         assert not store_zero.is_suppressed(
             CASE_ID, SEMANTIC_TYPE, OBJECT_ID, at=ACT_AT
         )
 
-    def test_a_zero_timeout_sweep_times_nothing_out(self, store_zero):
+    def test_a_zero_timeout_sweep_times_nothing_out(
+        self, store_zero: PendingAssertionStore
+    ) -> None:
         """Zero disables suppression, so there is nothing to time out.
 
         Pinned because the sweep used to mark every pending entry here: with
@@ -438,11 +487,15 @@ class TestZeroTimeout:
 
 
 class TestExpireTimedOut:
-    def test_sweep_returns_zero_when_nothing_expired(self, store_short):
+    def test_sweep_returns_zero_when_nothing_expired(
+        self, store_short: PendingAssertionStore
+    ) -> None:
         store_short.add(CASE_ID, SEMANTIC_TYPE, OBJECT_ID, at=ACT_AT)
         assert store_short.expire_timed_out(ACT_AT) == 0
 
-    def test_sweep_returns_count_of_expired_entries(self, store_short):
+    def test_sweep_returns_count_of_expired_entries(
+        self, store_short: PendingAssertionStore
+    ) -> None:
         store_short.add(CASE_ID, SEMANTIC_TYPE, OBJECT_ID, at=ACT_AT)
         store_short.add(
             CASE_ID,
@@ -454,7 +507,9 @@ class TestExpireTimedOut:
         count = store_short.expire_timed_out(future)
         assert count == 2
 
-    def test_sweep_skips_already_cleared(self, store_short):
+    def test_sweep_skips_already_cleared(
+        self, store_short: PendingAssertionStore
+    ) -> None:
         store_short.add(CASE_ID, SEMANTIC_TYPE, OBJECT_ID, at=ACT_AT)
         store_short.clear(CASE_ID, SEMANTIC_TYPE, OBJECT_ID)
         future = ACT_AT + timedelta(seconds=61)
@@ -469,21 +524,21 @@ class TestExpireTimedOut:
 
 @pytest.mark.spec("SYNC-07-005")
 class TestRegistry:
-    def test_get_store_creates_new_for_new_actor(self):
+    def test_get_store_creates_new_for_new_actor(self) -> None:
         s = get_pending_assertion_store(ACTOR_A)
         assert isinstance(s, PendingAssertionStore)
 
-    def test_get_store_returns_same_instance(self):
+    def test_get_store_returns_same_instance(self) -> None:
         s1 = get_pending_assertion_store(ACTOR_A)
         s2 = get_pending_assertion_store(ACTOR_A)
         assert s1 is s2
 
-    def test_different_actors_get_different_stores(self):
+    def test_different_actors_get_different_stores(self) -> None:
         sa = get_pending_assertion_store(ACTOR_A)
         sb = get_pending_assertion_store(ACTOR_B)
         assert sa is not sb
 
-    def test_stores_are_isolated_per_actor(self):
+    def test_stores_are_isolated_per_actor(self) -> None:
         sa = get_pending_assertion_store(ACTOR_A)
         sa.add(CASE_ID, SEMANTIC_TYPE, OBJECT_ID, at=ACT_AT)
 
@@ -492,23 +547,23 @@ class TestRegistry:
             CASE_ID, SEMANTIC_TYPE, OBJECT_ID, at=ACT_AT
         )
 
-    def test_reset_stores_clears_registry(self):
+    def test_reset_stores_clears_registry(self) -> None:
         s1 = get_pending_assertion_store(ACTOR_A)
         reset_pending_assertion_stores()
         s2 = get_pending_assertion_store(ACTOR_A)
         assert s1 is not s2
 
     @pytest.mark.spec("CLP-06-007")
-    def test_default_timeout_matches_constant(self):
+    def test_default_timeout_matches_constant(self) -> None:
         s = get_pending_assertion_store(ACTOR_A)
         assert s.timeout_seconds == DEFAULT_PENDING_ASSERTION_TIMEOUT == 180.0
 
     @pytest.mark.spec("CLP-06-003")
-    def test_custom_timeout_applied_on_first_creation(self):
+    def test_custom_timeout_applied_on_first_creation(self) -> None:
         s = get_pending_assertion_store(ACTOR_A, timeout_seconds=30.0)
         assert s.timeout_seconds == 30.0
 
-    def test_timeout_not_overridden_on_subsequent_calls(self):
+    def test_timeout_not_overridden_on_subsequent_calls(self) -> None:
         get_pending_assertion_store(ACTOR_A, timeout_seconds=30.0)
         # Second call with different timeout should NOT override
         s = get_pending_assertion_store(ACTOR_A, timeout_seconds=999.0)
@@ -522,7 +577,9 @@ class TestRegistry:
 
 @pytest.mark.spec("SYNC-11-002")
 class TestPendingForSubject:
-    def test_pending_entry_matches_its_subject(self, store):
+    def test_pending_entry_matches_its_subject(
+        self, store: PendingAssertionStore
+    ) -> None:
         store.add(
             CASE_ID, SEMANTIC_TYPE, OBJECT_ID, subject_id=SUBJECT_ID, at=ACT_AT
         )
@@ -532,7 +589,9 @@ class TestPendingForSubject:
         assert entry is not None
         assert entry.object_id == OBJECT_ID
 
-    def test_zero_timeout_never_matches(self, store_zero):
+    def test_zero_timeout_never_matches(
+        self, store_zero: PendingAssertionStore
+    ) -> None:
         store_zero.add(
             CASE_ID, SEMANTIC_TYPE, OBJECT_ID, subject_id=SUBJECT_ID, at=ACT_AT
         )
@@ -543,7 +602,9 @@ class TestPendingForSubject:
             is None
         )
 
-    def test_a_swept_entry_times_out_and_no_longer_matches(self, store_short):
+    def test_a_swept_entry_times_out_and_no_longer_matches(
+        self, store_short: PendingAssertionStore
+    ) -> None:
         store_short.add(
             CASE_ID, SEMANTIC_TYPE, OBJECT_ID, subject_id=SUBJECT_ID, at=ACT_AT
         )
@@ -558,7 +619,9 @@ class TestPendingForSubject:
         )
         assert store_short._store[_KEY].status == "timed_out"
 
-    def test_cleared_entry_does_not_match(self, store):
+    def test_cleared_entry_does_not_match(
+        self, store: PendingAssertionStore
+    ) -> None:
         store.add(
             CASE_ID, SEMANTIC_TYPE, OBJECT_ID, subject_id=SUBJECT_ID, at=ACT_AT
         )
@@ -580,8 +643,12 @@ class TestPendingForSubject:
         ids=["other-case", "other-semantic-type", "other-subject"],
     )
     def test_mismatch_does_not_match(
-        self, store, case_id, semantic_type, subject_id
-    ):
+        self,
+        store: PendingAssertionStore,
+        case_id: str,
+        semantic_type: str,
+        subject_id: str,
+    ) -> None:
         store.add(
             CASE_ID, SEMANTIC_TYPE, OBJECT_ID, subject_id=SUBJECT_ID, at=ACT_AT
         )
@@ -594,7 +661,7 @@ class TestPendingForSubject:
 
 
 @pytest.mark.spec("SYNC-11-002")
-def test_record_pending_assertion_records_in_the_actors_store():
+def test_record_pending_assertion_records_in_the_actors_store() -> None:
     record_pending_assertion(
         ACTOR_A,
         CASE_ID,
@@ -618,7 +685,7 @@ class TestClearActivity:
     """A refusal notice names the activity, not its semantic type (CLP-06-006)."""
 
     @pytest.mark.spec("CLP-06-006")
-    def test_clears_the_pending_entry_for_the_activity(self):
+    def test_clears_the_pending_entry_for_the_activity(self) -> None:
         store = PendingAssertionStore()
         store.add(CASE_ID, SEMANTIC_TYPE, OBJECT_ID, at=ACT_AT)
 
@@ -629,7 +696,7 @@ class TestClearActivity:
             CASE_ID, SEMANTIC_TYPE, OBJECT_ID, at=ACT_AT
         )
 
-    def test_leaves_other_activities_and_cases_pending(self):
+    def test_leaves_other_activities_and_cases_pending(self) -> None:
         store = PendingAssertionStore()
         other = "https://example.org/activities/act-002"
         other_case = "https://example.org/cases/case-002"
@@ -642,14 +709,14 @@ class TestClearActivity:
             other_case, SEMANTIC_TYPE, OBJECT_ID, at=ACT_AT
         )
 
-    def test_an_already_cleared_entry_is_not_cleared_again(self):
+    def test_an_already_cleared_entry_is_not_cleared_again(self) -> None:
         store = PendingAssertionStore()
         store.add(CASE_ID, SEMANTIC_TYPE, OBJECT_ID, at=ACT_AT)
         store.clear_activity(CASE_ID, OBJECT_ID, at=ACT_AT)
 
         assert store.clear_activity(CASE_ID, OBJECT_ID, at=ACT_AT) == []
 
-    def test_a_timed_out_entry_is_not_cleared(self):
+    def test_a_timed_out_entry_is_not_cleared(self) -> None:
         store = PendingAssertionStore(timeout_seconds=10)
         store.add(CASE_ID, SEMANTIC_TYPE, OBJECT_ID, at=ACT_AT)
         later = ACT_AT + timedelta(seconds=11)
@@ -661,7 +728,9 @@ class TestClearActivity:
         entry = next(iter(store._store.values()))
         assert entry.status == "timed_out"
 
-    def test_a_zero_timeout_store_clears_its_entry(self, store_zero):
+    def test_a_zero_timeout_store_clears_its_entry(
+        self, store_zero: PendingAssertionStore
+    ) -> None:
         store_zero.add(CASE_ID, SEMANTIC_TYPE, OBJECT_ID, at=ACT_AT)
 
         cleared = store_zero.clear_activity(CASE_ID, OBJECT_ID, at=ACT_AT)

@@ -34,7 +34,7 @@ Submodules:
 - ``proposal_admission_conditions``: case-actor-side admission guards (CP-05-002)
 - ``proposal_admission_actions``: case-actor-side admission writes and the
   ``Reject`` emit (CP-05-002, CP-05-004)
-- ``invite_inert_participant``: Inert-participant lifecycle nodes (ADR-0114):
+- ``invite_inert_participant``: Inert-participant lifecycle nodes (ADR-0213):
   create at invite-send time, advance VF on reply, close on Reject
 - ``suggest_actor``: Suggest-actor workflow emit and duplicate-detection nodes
 
@@ -46,7 +46,6 @@ Import each composite from the ``*_tree.py`` module that defines it.
 """
 
 from vultron.core.behaviors.case.nodes.actor import (
-    EmitInviteActorToCaseNode,
     EvaluateDefaultRolesNode,
 )
 from vultron.core.behaviors.case.nodes.case_lookup import (
@@ -87,7 +86,6 @@ from vultron.core.behaviors.case.nodes.intake import (
 )
 from vultron.core.behaviors.case.nodes.invite_inert_participant import (
     AdvanceInviteeVFToVendorAwareNode,
-    CreateInertInviteeParticipantNode,
 )
 from vultron.core.behaviors.case.nodes.invite_ledger_backfill import (
     BackfillCanonicalLedgerToInviteeNode,
@@ -128,6 +126,7 @@ from vultron.core.behaviors.case.nodes.participant import (
     resolve_participant_state_from_dl,
 )
 from vultron.core.behaviors.case.nodes.proposal import (
+    ConvertReportToCaseProposalNode,
     ProposeReportCaseToActorNode,
 )
 from vultron.core.behaviors.case.nodes.proposal_admission_actions import (
@@ -201,9 +200,9 @@ __all__ = [
     "activity_names_proposal",
     "find_activity_for_proposal",
     # actor (leaf nodes)
-    "EmitInviteActorToCaseNode",
     "EmitAcceptCaseInviteNode",
     "EvaluateDefaultRolesNode",
+    "ConvertReportToCaseProposalNode",
     "ProposeReportCaseToActorNode",
     # conditions
     "CheckAutoCaseCreationEnabledNode",
@@ -275,10 +274,9 @@ __all__ = [
     # proposal_emits (leaf nodes)
     "EmitAcceptCaseProposalNode",
     "EmitCreateVulnerabilityCaseNode",
-    # invite_inert_participant (leaf nodes — ADR-0114)
+    # invite_inert_participant (leaf nodes — ADR-0213)
     "AdvanceInviteeVFToVendorAwareNode",
     "ApplyInviteRejectToParticipantNode",
-    "CreateInertInviteeParticipantNode",
     # invite_participant (leaf nodes)
     "CheckInviteeNotAlreadyParticipantNode",
     "InviteeHasParticipantRecordNode",

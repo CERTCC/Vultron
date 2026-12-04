@@ -19,7 +19,10 @@ from typing import ClassVar
 
 from pydantic import Field
 
-from vultron.wire.as2.vocab.activities.base import RepliesToObject
+from vultron.wire.as2.vocab.activities.base import (
+    DeferredBuild,
+    RepliesToObject,
+)
 from vultron.wire.as2.vocab.base.objects.activities.transitive import (
     as_Accept,
     as_Offer,
@@ -32,7 +35,7 @@ from vultron.wire.as2.vocab.objects.vulnerability_case import (
 )
 
 
-class _RecommendActorActivity(as_Offer):
+class _RecommendActorActivity(DeferredBuild, as_Offer):
     """The actor is recommending another actor to a case.
 
     Declares ``object_`` in :attr:`inline_required_refs` (DL-08-003) for the
@@ -46,13 +49,15 @@ class _RecommendActorActivity(as_Offer):
         ..., validation_alias="object", serialization_alias="object"
     )
     target: as_VulnerabilityCaseRef = None
-    # suggested_roles is inherited from as_Offer, aliased there; redeclaring it
-    # here would shadow the base field and drop the camelCase alias (#1990).
+    # roles is inherited from as_Offer, so the Offer and the Invite declare
+    # one field with one definition (VM-10-012); do not redeclare it here.
 
     inline_required_refs: ClassVar[frozenset[str]] = frozenset({"object_"})
 
 
-class _AcceptActorRecommendationActivity(RepliesToObject, as_Accept):
+class _AcceptActorRecommendationActivity(
+    DeferredBuild, RepliesToObject, as_Accept
+):
     """The case owner is accepting a recommendation to add an actor to the case.
 
     - object_: the _RecommendActorActivity offer being accepted (inline typed
@@ -66,7 +71,9 @@ class _AcceptActorRecommendationActivity(RepliesToObject, as_Accept):
     target: as_VulnerabilityCaseRef = None
 
 
-class _RejectActorRecommendationActivity(RepliesToObject, as_Reject):
+class _RejectActorRecommendationActivity(
+    DeferredBuild, RepliesToObject, as_Reject
+):
     """The case owner is rejecting a recommendation to add an actor to the case.
 
     - object_: the _RecommendActorActivity offer being rejected (inline typed
@@ -79,7 +86,7 @@ class _RejectActorRecommendationActivity(RepliesToObject, as_Reject):
     target: as_VulnerabilityCaseRef = None
 
 
-class _OfferCaseParticipantActivity(as_Offer):
+class _OfferCaseParticipantActivity(DeferredBuild, as_Offer):
     """CaseActor offers a CaseParticipant (with roles) to the Case Owner.
 
     Transforms the original ``Offer(Actor)[target=VulnerabilityCase]`` from a recommending
@@ -95,7 +102,9 @@ class _OfferCaseParticipantActivity(as_Offer):
     target: as_VulnerabilityCaseRef = None
 
 
-class _AcceptCaseParticipantOfferActivity(RepliesToObject, as_Accept):
+class _AcceptCaseParticipantOfferActivity(
+    DeferredBuild, RepliesToObject, as_Accept
+):
     """Case Owner accepts Offer(CaseParticipant) from the CaseActor.
 
     Routed to the CaseActor inbox (CM-16-006).
@@ -107,7 +116,9 @@ class _AcceptCaseParticipantOfferActivity(RepliesToObject, as_Accept):
     target: as_VulnerabilityCaseRef = None
 
 
-class _RejectCaseParticipantOfferActivity(RepliesToObject, as_Reject):
+class _RejectCaseParticipantOfferActivity(
+    DeferredBuild, RepliesToObject, as_Reject
+):
     """Case Owner rejects Offer(CaseParticipant) from the CaseActor.
 
     Routed to the CaseActor inbox (CM-16-007).

@@ -187,6 +187,7 @@ nav:
       - What a Case Records: 'topics/measuring_cvd/what_a_case_records.md'
       - Desiderata from the Process Models: 'topics/measuring_cvd/process_model_desiderata.md'
       - Move Bands Against Pathology Cases: 'topics/measuring_cvd/move_bands.md'
+      - Action Rules Against Move Advice: 'topics/measuring_cvd/action_rule_comparison.md'
       - Timing Metrics Within a Case: 'topics/measuring_cvd/timing_metrics.md'
       - Open Questions: 'topics/measuring_cvd/open_questions.md'
       - Foundations:
@@ -407,11 +408,16 @@ plugins:
         adr/0046-received-status-authorization.md: adr/archived/0046-received-status-authorization.md
         adr/0166-adopting-p-x-or-a-and-ending-the-embargo-are-one-authorized-step.md: adr/archived/0166-adopting-p-x-or-a-and-ending-the-embargo-are-one-authorized-step.md
         adr/0099-one-object-model-as2-is-a-serialization.md: adr/archived/0099-one-object-model-as2-is-a-serialization.md
+        adr/0094-ruff-replaces-flake8-isort-black.md: adr/archived/0094-ruff-replaces-flake8-isort-black.md
         adr/0122-per-embargo-participant-consent.md: adr/archived/0122-per-embargo-participant-consent.md
         adr/0130-em-is-computed-from-the-embargo-register-under-the-em-transition-table.md: adr/archived/0130-em-is-computed-from-the-embargo-register-under-the-em-transition-table.md
         adr/0180-the-case-owner-adds-an-embargo-to-the-case-and-answers-a-proposal-by-pointing-at-it.md: adr/archived/0180-the-case-owner-adds-an-embargo-to-the-case-and-answers-a-proposal-by-pointing-at-it.md
         adr/0202-an-embargo-stores-its-own-status-and-the-register-is-the-cases-ordered-list-of-embargoes.md: adr/archived/0202-an-embargo-stores-its-own-status-and-the-register-is-the-cases-ordered-list-of-embargoes.md
         adr/0203-an-embargos-end-is-an-update-of-the-embargo-announced-to-every-signatory.md: adr/archived/0203-an-embargos-end-is-an-update-of-the-embargo-announced-to-every-signatory.md
+        adr/0114-joining-a-case-stub-invite-inert-participant.md: adr/archived/0114-joining-a-case-stub-invite-inert-participant.md
+        adr/0116-removing-a-participant-withdraws-entitlement-not-membership.md: adr/archived/0116-removing-a-participant-withdraws-entitlement-not-membership.md
+        adr/0172-an-active-participant-is-not-closed.md: adr/archived/0172-an-active-participant-is-not-closed.md
+        adr/0209-which-checks-run-locally-which-run-only-in-ci-and-when-to-merge-the-base-branch.md: adr/archived/0209-which-checks-run-locally-which-run-only-in-ci-and-when-to-merge-the-base-branch.md
         # ADR-0146 was renamed when it widened from embargo acts to every
         # CASE_MANAGER act (#4983).
         adr/0146-one-atomic-commit-per-embargo-act.md: adr/0146-one-atomic-commit-per-case-manager-act.md
@@ -472,6 +478,9 @@ plugins:
         # ADR-0166 answered the embargo-termination-authority open question, so its
         # fragment was closed (#6012).
         reference/vultron-spec/_oq-embargo-termination-authority.md: reference/vultron-spec/interactions.md#113-status-adoption-one-authorization-gate
+        # ADR-0199 made activating an embargo the Case Owner's own act, so the
+        # delegated-activation open question was closed (#6625).
+        reference/vultron-spec/_oq-delegated-embargo-activation.md: reference/messages/em.md#the-case-owners-decision
         topics/background/notation.md: reference/vultron-spec/annex-c-notation.md
         topics/background/overview.md: topics/background/what-is-vultron.md
         # Terms and Definitions was merged into the glossary's roles section (#3624).

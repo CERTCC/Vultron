@@ -19,16 +19,20 @@ def _priority_line(spec: Spec) -> str:
 def _append_behavioral_markdown(
     lines: list[str], spec: BehavioralSpec
 ) -> None:
-    for precondition in spec.preconditions or []:
-        lines.append(f"  - *Precondition*: {precondition.description}")
+    lines.extend(
+        f"  - *Precondition*: {precondition.description}"
+        for precondition in spec.preconditions or []
+    )
 
     for step in spec.steps or []:
         lines.append(f"  - *Step {step.order}* [{step.actor}]: {step.action}")
         if step.expected:
             lines.append(f"    - *Expected*: {step.expected}")
 
-    for postcondition in spec.postconditions or []:
-        lines.append(f"  - *Postcondition*: {postcondition.description}")
+    lines.extend(
+        f"  - *Postcondition*: {postcondition.description}"
+        for postcondition in spec.postconditions or []
+    )
 
 
 def _append_relationship_markdown(lines: list[str], spec: Spec) -> None:
@@ -38,10 +42,10 @@ def _append_relationship_markdown(lines: list[str], spec: Spec) -> None:
             f"  - {spec.id} {relationship.rel_type.value} "
             f"{relationship.spec_id}{note}"
         )
-    for entry in spec.see_also:
-        lines.append(
-            f"  - {spec.id} see also {entry.spec_id} ({entry.reason})"
-        )
+    lines.extend(
+        f"  - {spec.id} see also {entry.spec_id} ({entry.reason})"
+        for entry in spec.see_also
+    )
 
 
 def _append_spec_markdown(lines: list[str], spec: Spec) -> None:

@@ -29,15 +29,6 @@ from vultron.core.models.base import (
 from vultron.core.models.dimensions import EmDimension, PxaDimension
 from vultron.core.states.em import EM
 
-#: The Vultron property ``caseStatus``, declared once because a participant
-#: status and a case stub carry it with one meaning in two shapes, an object
-#: or a link (VM-10-012).
-CASE_STATUS_PROPERTY = vultron_property(
-    "The case status a participant status or a case preview reports: a "
-    "CaseStatus object or its id",
-    PropertyValueKind.IRI,
-)
-
 
 class CaseStatus(CoreObject):
     """Domain representation of a case status snapshot.
@@ -82,7 +73,7 @@ class CaseStatus(CoreObject):
     # differ from ``published`` and claim a change that never happened
     # (CM-29-006).
     updated: datetime | None = None
-    attributed_to: NonEmptyString | None = None  # pyright: ignore[reportGeneralTypeIssues]
+    attributed_to: NonEmptyString | None = None
     # Each dimension serializes to its bare state value (ARCH-25-005, ADR-0099), so
     # the alias alone produces the flat wire shape the AS2 form has always used:
     # ``em`` -> ``{"emState": "NONE"}``.  Declared for the same reason

@@ -5,9 +5,9 @@ kind: guidance
 description: >
   How the Python lint and format gate is configured and why: ruff as the single
   linter and formatter, scope declared in config and never on the command line,
-  family-level `select` with a short annotated `ignore`, `RUF100` as the
-  baselining ratchet, how to tighten the ruleset, and how to break an import
-  cycle without an ADR.
+  family-level `select` with a short annotated `ignore`, what the `ANN`, `PT`
+  and `PERF` families require, `RUF100` as the baselining ratchet, how to
+  tighten the ruleset, and how to break an import cycle without an ADR.
 related_specs:
   - specs/tech-stack.yaml
   - specs/code-style.yaml
@@ -22,12 +22,11 @@ related_notes:
 
 # Lint Tooling Policy — Ruff Configuration, Exclusions, and Baselining
 
-Ruff is the sole Python linter and formatter (IMPLTS-07-017). `mypy` and
-`pyright` remain separate type-checking jobs. Do not reintroduce black, flake8 or
-isort alongside ruff: a superseded linter kept as a fallback is a duplicate gate
-(ADR-0094).
+Ruff is the sole Python linter and formatter (IMPLTS-07-017), and pyright the sole
+type checker (IMPLTS-07-002). Do not reintroduce black, flake8, isort or a second
+type checker: a superseded tool kept as a fallback is a duplicate gate (ADR-0221).
 
-ADR-0094 holds the measurements (timings, per-rule finding counts, rejected
+ADR-0094, archived and carried forward by ADR-0221, holds the measurements (timings,
 options). This note holds the operating policy and carries no counts (MS-16-001).
 
 ## Invoke with no path arguments
@@ -41,11 +40,11 @@ uv run ruff format         # or --check
 ```
 
 Scope lives in the config, never in the invocation (**IMPLTS-07-021**): a scope
-passed as arguments is duplicated at every call site and drifts. `mypy`
-(`.mypy.ini`) declares its own scope the same way, so invoke it bare too;
-naming a package narrows the gate by accident. `pyright`
-(`pyrightconfig.json`) does the same in CI's `lint-pyright` job, its only
-gate (PAD-18-027).
+passed as arguments is duplicated at every call site and drifts. `pyright`
+(`pyrightconfig.json`) declares its own scope the same way, and CI's
+`lint-pyright` job runs it bare (PAD-18-027). The local `pyright-changed`
+passes only changed files that lie inside that configured scope, so the scope
+is still written once (PAD-18-026).
 
 The pre-commit hook is the one caller that passes paths, and it does not choose
 them: pre-commit appends the staged filenames, and `force-exclude = true` makes
@@ -114,7 +113,7 @@ And a line a rename or module split only moved is not new: the guard counts line
 text across the changed files, so splitting a god module costs nothing.
 
 There is deliberately **no `lint.exclude`**: lint covers the whole tracked Python
-surface, including `scripts/` and `.agents/` (ADR-0094). Do not add a directory
+surface, including `scripts/` and `.agents/` (ADR-0221). Do not add a directory
 exclusion to make a finding go away; baseline it. Fix a `C901` finding by
 refactoring, not by raising the threshold, which weakens IMPLTS-07-008 tree-wide.
 
@@ -153,10 +152,56 @@ project-wide: excluding hides future violations too. Baseline instead.
   fails only when the cycle is entered at one particular module, so test
   collection order proves nothing.
   `test/architecture/test_every_module_imports_fresh.py` imports every
-  `vultron/` module as the first of its cycle to load.
+  `vultron/` module as the first of its cycle to load. It is `ci_only`, so run
+  it by hand with `-m ""` (#6855).
 - **`G004` (`logging-f-string`)** and the whole `G` family run with no `ignore`
   entry and no marker: log calls take a literal template plus positional args
   (SL-01-005). See [notes/structured-logging.md](structured-logging.md).
+
+## The `ANN`, `PT` and `PERF` families
+
+All three run on the whole tree, tests included, with no `ignore` entry.
+
+- **`ANN` (flake8-annotations)**: every parameter and return carries a type.
+  Pyright treats an unannotated parameter as unknown and checks nothing done
+  with it, so an unannotated test body is not type-checked; an annotated one is
+  checked like the code it tests (CS-11-001). A fixture parameter takes the
+  type the fixture returns; a yield fixture returns `Iterator[T]`.
+- **`ANN401` (`Any`) stays on.** Write the real type, or `object` for a value
+  the code only passes on or narrows itself. A remaining `Any` carries a line
+  `noqa: ANN401` that says why no narrower type fits.
+- **`allow-star-arg-any`**: `*args: Any` and `**kwargs: Any` pass, because a
+  star parameter forwarded to another callable takes whatever that callable
+  takes. A star parameter the body never reads is `object`.
+- **`PT` (flake8-pytest-style)**: one pytest idiom. Plain `assert`, never the
+  `unittest` methods; `pytest.raises` names the class the code raises, or a
+  `match=` for a builtin such as `ValueError`, because a broad `raises` also
+  passes on the wrong error; tuple `parametrize` names; `usefixtures` for a
+  fixture whose value a test does not read.
+- **`PT012`** allows one statement in a `pytest.raises` block. Where the block
+  must run inside a context manager under test (a transaction, the scenario
+  harness), a line `noqa: PT012` says so; move any other setup out of the block.
+- **`PERF` (perflint)**: build a list or dict with a comprehension, not an
+  `append` loop. It is the faster form and the shorter one. Check ruff's fix
+  for `PERF401` by hand: it puts an `await` inside a generator passed to
+  `extend()`, which makes an async generator that `extend()` cannot consume.
+- **Some tests read annotations at run time.**
+  `test/architecture/_received_tree_builds.py` builds each received-tree
+  factory from arguments it synthesizes from the parameter annotations, so
+  `case_obj: object` there builds a different tree than
+  `case_obj: VulnerabilityCase | object`. Run the architecture ratchets after
+  you change a factory's annotation.
+- **A FastAPI route reads its return annotation at run time** as the response
+  model. A route whose return type is not a `Response` class takes
+  `response_model=None`, so adding the annotation does not change the response.
+
+## `# type: ignore` comments
+
+Pyright reads `# type: ignore` as a blanket suppression of its line, so an
+ignore that suppresses nothing can hide a later error there. CI's pyright sets
+`reportUnnecessaryTypeIgnoreComment`: an ignore that suppresses nothing is an
+error, so delete it. Prefer a fix to an ignore; a needed one names its rule,
+`# pyright: ignore[reportX]`, and says why.
 
 ## Baselining: `RUF100` is the ratchet
 
@@ -181,10 +226,12 @@ is not a baseline store: being file-scoped, it gives no signal when one of
 several violations in a file is fixed.
 
 The endpoint of a drain is **zero unjustified suppressions, not zero markers**.
-CS-23-001 sanctions a broad `except` at a BT node's `update()`, at the `BTBridge`
-boundary, and in py_trees `setup()`/`initialise()`; each keeps a permanent marker
-whose comment states what it guards. Converting a `# ruff-baseline` marker into
-a justified permanent one clears the site.
+CS-23-001 sanctions a broad `except` at a genuine boundary, such as the `BTBridge`
+setup and tick loop and py_trees `setup()`/`initialise()`; each keeps a permanent
+marker whose comment states what it guards. A BT node's `update()` is not such a
+boundary (BTND-09-004): its catch is narrowed, never given a permanent marker.
+Converting a `# ruff-baseline` marker into a justified permanent one clears a
+boundary site.
 
 Before baselining, check whether the findings are already owned, and cite the
 **existing** issue: `BLE001`, `S110` and `S112` detect the broad-except work of
@@ -205,9 +252,8 @@ already clean; individual rules are the dial for taking on new debt.
 
 - The ruff pre-commit hook runs **directly**, not through
   `.agents/skills/shared/run-if-changed.sh`: a whole-tree run takes about a
-  second, so memoization costs a real share of the work it saves. `mypy` keeps
-  the wrapper. `pyright` has no local gate to memoize: CI's `lint-pyright` job
-  runs it (PAD-18-027).
+  second, so memoization costs a real share of the work it saves.
+  `pyright-changed` keeps the wrapper in `run-linters` and the pre-push mirror.
 - `ruff check` is cheap; run it repeatedly while editing.
 - **Read `ruff check` before you `--fix`.** The tree is held at zero findings, so
   a bare `--fix` normally rewrites only files you touched. When it reports a

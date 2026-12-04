@@ -42,28 +42,28 @@ class _ReaderWithWriteStub(FakeCaseReader):
 
 
 @pytest.mark.spec("ARCH-05-004")
-def test_connector_plugin_requires_only_a_name():
+def test_connector_plugin_requires_only_a_name() -> None:
     assert get_protocol_members(ConnectorPlugin) == {"name"}
 
 
 @pytest.mark.spec("ARCH-05-004")
-def test_case_reader_is_a_connector_port():
+def test_case_reader_is_a_connector_port() -> None:
     assert CaseReader in CONNECTOR_PORTS
 
 
 @pytest.mark.spec("ARCH-05-004")
-def test_a_plugin_with_a_name_and_no_port_implements_none():
+def test_a_plugin_with_a_name_and_no_port_implements_none() -> None:
     plugin = _NameOnly()
     assert isinstance(plugin, ConnectorPlugin)
     assert ports_implemented_by(plugin) == ()
 
 
 @pytest.mark.spec("ARCH-05-004")
-def test_a_case_reader_plugin_reports_the_case_reader_port():
+def test_a_case_reader_plugin_reports_the_case_reader_port() -> None:
     assert ports_implemented_by(FakeCaseReader({})) == (CaseReader,)
 
 
-def test_a_plugin_missing_one_member_of_a_port_does_not_implement_it():
+def test_a_plugin_missing_one_member_of_a_port_does_not_implement_it() -> None:
     class _ReadOnlyNoDeclaration:
         name = "partial"
 
@@ -74,10 +74,10 @@ def test_a_plugin_missing_one_member_of_a_port_does_not_implement_it():
 
 
 @pytest.mark.spec("ARCH-05-005")
-def test_a_plugin_exposing_only_its_ports_has_no_surplus():
+def test_a_plugin_exposing_only_its_ports_has_no_surplus() -> None:
     assert surplus_members(FakeCaseReader({})) == set()
 
 
 @pytest.mark.spec("ARCH-05-005")
-def test_a_write_stub_beside_a_read_port_is_surplus():
+def test_a_write_stub_beside_a_read_port_is_surplus() -> None:
     assert surplus_members(_ReaderWithWriteStub({})) == {"write_case"}

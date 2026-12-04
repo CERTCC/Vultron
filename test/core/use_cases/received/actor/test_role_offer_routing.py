@@ -19,7 +19,7 @@ which commits the answer and, on an Accept, grants the role.
 
 import json
 from collections.abc import Callable
-from typing import Any
+from typing import Any, Never
 from unittest.mock import MagicMock
 
 import pytest
@@ -42,6 +42,7 @@ from vultron.adapters.driven.trigger_activity_adapter import (
     TriggerActivityAdapter,
 )
 from vultron.adapters.driven.wire_render.as2 import As2WireRenderAdapter
+from vultron.adapters.outbox_sealed_body import read_sealed_body_dict
 from vultron.core.behaviors.sender_entitlement import (
     SenderEntitlementKind,
 )
@@ -55,8 +56,12 @@ from vultron.core.models.events.actor import (
 from vultron.core.models.received_activity_record import (
     ReceivedActivityRecord,
 )
-from vultron.core.models.use_case_result import HandlerDisposition
+from vultron.core.models.use_case_result import (
+    HandlerDisposition,
+    HandlerResult,
+)
 from vultron.core.participants.role_offer import role_offer_forward_id
+from vultron.core.services.received_activity import held_received_body
 from vultron.core.use_cases.received.actor.accept_reject_case_participant_role import (
     AcceptCaseParticipantRoleReceivedUseCase,
     RejectCaseParticipantRoleReceivedUseCase,
@@ -71,6 +76,7 @@ from vultron.wire.as2.factories import (
     offer_case_participant_role_activity,
     reject_case_participant_role_activity,
 )
+from vultron.wire.as2.vocab.base.objects.activities.transitive import as_Offer
 from vultron.wire.as2.vocab.base.objects.actors import as_Actor
 from vultron.wire.as2.vocab.objects.case_participant_role import (
     as_CaseParticipantRole,
@@ -115,7 +121,7 @@ def _offer(
     target: str = _TARGET_ID,
     to: str = _CASE_MANAGER_ID,
     offer_id: str = _OFFER_ID,
-) -> Any:
+) -> as_Offer:
     return offer_case_participant_role_activity(
         role=role,
         target_actor=make(as_Actor, id_=target),
@@ -127,7 +133,7 @@ def _offer(
     )
 
 
-def _forward() -> Any:
+def _forward() -> as_Offer:
     """The CASE_MANAGER's forward of the Case Owner's Offer to the target."""
     return offer_case_participant_role_activity(
         role=CVDRole.VENDOR,
@@ -152,8 +158,12 @@ def _ports(dl: SqliteDataLayer) -> dict[str, Any]:
 
 
 def _deliver_offer(
-    dl: SqliteDataLayer, make_payload, offer: Any, *, drop_role: bool = False
-) -> Any:
+    dl: SqliteDataLayer,
+    make_payload: Callable[..., Any],
+    offer: as_Offer,
+    *,
+    drop_role: bool = False,
+) -> HandlerResult:
     """Deliver *offer*; with *drop_role* its ``CaseParticipantRole`` has no role.
 
     Neither the factory nor the wire parser admits a role-less Offer (the
@@ -192,13 +202,13 @@ def _deliver_offer(
 
 def _deliver_answer(
     dl: SqliteDataLayer,
-    make_payload,
-    offer: Any,
+    make_payload: Callable[..., Any],
+    offer: as_Offer,
     *,
     accept: bool,
     sender: str,
     answer_id: str | None = None,
-) -> Any:
+) -> HandlerResult:
     build = (
         accept_case_participant_role_activity
         if accept
@@ -238,7 +248,7 @@ def _queued(dl: SqliteDataLayer) -> list[Any]:
     return [dl.read(i) for i in dl.outbox_list()]
 
 
-def _type_of(activity: Any) -> str | None:
+def _type_of(activity: object) -> str | None:
     return getattr(getattr(activity, "type_", None), "value", None)
 
 
@@ -277,7 +287,9 @@ def _forward_id() -> str:
     return role_offer_forward_id(_CASE_MANAGER_ID, _CASE_ID, _OFFER_ID)
 
 
-def _redeliver_archived_offer(dl: SqliteDataLayer, offer: Any) -> Any:
+def _redeliver_archived_offer(
+    dl: SqliteDataLayer, offer: as_Offer
+) -> HandlerResult:
     """Redeliver *offer* as the inbox routes it: the copy intake archived.
 
     A failed act keeps only intake's archive (CLP-07-015), and the inbox
@@ -310,7 +322,9 @@ def _assert_recorded_and_forwarded_once(dl: SqliteDataLayer) -> None:
 @pytest.mark.spec("CM-33-007")
 @pytest.mark.spec("CM-33-008")
 @pytest.mark.spec("CM-33-009")
-def test_case_manager_records_and_forwards_the_offer(make_payload):
+def test_case_manager_records_and_forwards_the_offer(
+    make_payload: Callable[..., Any],
+) -> None:
     """The Offer is ledgered and forwarded; nothing is granted until Accept."""
     dl = _store(_CASE_MANAGER_ID)
 
@@ -328,8 +342,8 @@ def test_case_manager_records_and_forwards_the_offer(make_payload):
 
 @pytest.mark.spec("CM-33-008")
 def test_case_manager_forwards_to_the_target_only_and_answers_nothing(
-    make_payload,
-):
+    make_payload: Callable[..., Any],
+) -> None:
     """The forward names the recorded Offer; the CM does not answer for it."""
     dl = _store(_CASE_MANAGER_ID)
 
@@ -350,8 +364,8 @@ def test_case_manager_forwards_to_the_target_only_and_answers_nothing(
 @pytest.mark.spec("OX-06-002")
 @pytest.mark.spec("CM-24-019")
 def test_redelivered_offer_is_skipped_with_no_second_entry_or_forward(
-    make_payload,
-):
+    make_payload: Callable[..., Any],
+) -> None:
     """Each delivery is built afresh, as a peer's retry would be.  While the
     forward is pending, a redelivery adds no second outbox entry."""
     dl = _store(_CASE_MANAGER_ID)
@@ -368,7 +382,9 @@ def test_redelivered_offer_is_skipped_with_no_second_entry_or_forward(
 
 @pytest.mark.spec("HP-01-003")
 @pytest.mark.spec("CM-24-019")
-def test_a_redelivery_after_the_forward_was_sent_sends_nothing(make_payload):
+def test_a_redelivery_after_the_forward_was_sent_sends_nothing(
+    make_payload: Callable[..., Any],
+) -> None:
     """Delivery drained the outbox; the forward is not sent again."""
     dl = _store(_CASE_MANAGER_ID)
     _deliver_offer(dl, make_payload, _offer())
@@ -394,8 +410,9 @@ def test_a_redelivery_after_the_forward_was_sent_sends_nothing(make_payload):
     ],
 )
 def test_an_offer_reusing_a_recorded_id_for_another_offer_is_refused(
-    make_payload, changed
-):
+    make_payload: Callable[..., Any],
+    changed: dict[str, Any],
+) -> None:
     """Only the same role and target make it a redelivery.
 
     Ingress refuses a reused id before routing it (IE-10-002); this drives
@@ -423,8 +440,8 @@ def test_an_offer_reusing_a_recorded_id_for_another_offer_is_refused(
 @pytest.mark.spec("CM-24-017")
 @pytest.mark.spec("CM-24-018")
 def test_a_forward_that_fails_keeps_nothing_and_redelivery_runs_afresh(
-    make_payload,
-):
+    make_payload: Callable[..., Any],
+) -> None:
     """The fault is ours, not a refusal.  The Offer's entry and its forward
     are one act, so the fault keeps neither.  The redelivery is routed as
     the inbox routes it, the copy intake archived (IE-10-001), and is a new
@@ -457,8 +474,8 @@ def test_a_forward_that_fails_keeps_nothing_and_redelivery_runs_afresh(
 @pytest.mark.spec("CM-24-016")
 @pytest.mark.spec("CM-24-018")
 def test_a_forward_stored_but_not_queued_is_queued_on_redelivery(
-    make_payload, monkeypatch
-):
+    make_payload: Callable[..., Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
     """The forward is built and stored, then queuing it fails.  A stored
     copy is not proof it was sent: the act keeps neither the entry nor the
     stored forward, and the redelivery queues the forward."""
@@ -493,8 +510,8 @@ def test_a_forward_stored_but_not_queued_is_queued_on_redelivery(
 @pytest.mark.spec("CM-24-007")
 @pytest.mark.spec("OX-06-002")
 def test_a_repeated_forward_is_answered_under_the_same_id_at_the_target(
-    make_payload,
-):
+    make_payload: Callable[..., Any],
+) -> None:
     """The CASE_MANAGER's forward carries one id on every attempt, so the
     target rebuilds its answer to a repeat under its first answer's id:
     queued once while it is pending, and only that answer again once it was
@@ -517,7 +534,9 @@ def test_a_repeated_forward_is_answered_under_the_same_id_at_the_target(
 
 @pytest.mark.spec("HP-01-017")
 @pytest.mark.spec("HP-01-005")
-def test_a_copy_not_addressed_to_the_receiver_is_refused(make_payload):
+def test_a_copy_not_addressed_to_the_receiver_is_refused(
+    make_payload: Callable[..., Any],
+) -> None:
     """The CASE_MANAGER holds a copy of an Offer sent to someone else."""
     dl = _store(_CASE_MANAGER_ID)
 
@@ -533,7 +552,9 @@ def test_a_copy_not_addressed_to_the_receiver_is_refused(make_payload):
 @pytest.mark.spec("CM-33-003")
 @pytest.mark.spec("BT-17-008")
 @pytest.mark.spec("CLP-02-005")
-def test_offer_naming_the_case_manager_as_target_is_refused(make_payload):
+def test_offer_naming_the_case_manager_as_target_is_refused(
+    make_payload: Callable[..., Any],
+) -> None:
     """The CASE_MANAGER would forward the Offer to itself; it answers instead."""
     dl = _store(_CASE_MANAGER_ID)
 
@@ -547,7 +568,9 @@ def test_offer_naming_the_case_manager_as_target_is_refused(make_payload):
 
 
 @pytest.mark.spec("CM-33-004")
-def test_an_addressee_that_is_not_the_target_does_not_answer(make_payload):
+def test_an_addressee_that_is_not_the_target_does_not_answer(
+    make_payload: Callable[..., Any],
+) -> None:
     """A CASE_MANAGER-sent Offer naming another target is not answered."""
     dl = _store(_BYSTANDER_ID)
     offer = offer_case_participant_role_activity(
@@ -581,8 +604,8 @@ def test_an_addressee_that_is_not_the_target_does_not_answer(make_payload):
     ],
 )
 def test_offer_naming_no_case_or_no_target_is_refused(
-    make_payload, dropped, answered
-):
+    make_payload: Callable[..., Any], dropped: str, answered: bool
+) -> None:
     """Only intake's archive keeps it: no entry, no forward (CLP-10-018).
 
     The guard's refusal of an Offer naming its case is answered with the
@@ -618,7 +641,7 @@ def _queued_offers(dl: SqliteDataLayer) -> list[Any]:
 
 @pytest.mark.spec("CM-33-010")
 @pytest.mark.spec("CM-33-011")
-def test_the_case_manager_originated_offer_path_is_omitted():
+def test_the_case_manager_originated_offer_path_is_omitted() -> None:
     """CM-33-010 permits a CASE_MANAGER-originated role Offer; CM-33-011 lets
     an implementation omit it, and this one does: at the CASE_MANAGER only
     the Case Owner is entitled to send a role Offer."""
@@ -631,16 +654,18 @@ def test_the_case_manager_originated_offer_path_is_omitted():
 
 @pytest.mark.spec("CM-33-002")
 def test_offer_from_a_participant_that_is_not_the_owner_is_refused(
-    make_payload,
-):
-    """Only the Case Owner hands out roles."""
+    make_payload: Callable[..., Any],
+) -> None:
+    """Only the Case Owner hands out roles; a participant that is not is
+    told why, and nothing else is sent (CLP-05-006)."""
     dl = _store(_CASE_MANAGER_ID)
 
     result = _deliver_offer(dl, make_payload, _offer(sender=_BYSTANDER_ID))
 
     assert result.disposition is HandlerDisposition.REFUSED
     assert _semantic_types(dl) == []
-    assert _queued(dl) == []
+    (notice,) = _queued(dl)
+    assert _notices_to(dl, [], _BYSTANDER_ID) == [notice]
 
 
 @pytest.mark.spec("CM-33-003")
@@ -661,7 +686,9 @@ def test_offer_from_a_participant_that_is_not_the_owner_is_refused(
         ),
     ],
 )
-def test_offer_the_case_manager_must_refuse(make_payload, role, target):
+def test_offer_the_case_manager_must_refuse(
+    make_payload: Callable[..., Any], role: CVDRole | None, target: str
+) -> None:
     """Each refused shape leaves no entry and is answered by the notice.
 
     A missing role must not be read as any default role, as the received use
@@ -688,7 +715,9 @@ def test_offer_the_case_manager_must_refuse(make_payload, role, target):
 
 
 @pytest.mark.spec("CM-33-004")
-def test_target_refuses_an_offer_not_sent_by_the_case_manager(make_payload):
+def test_target_refuses_an_offer_not_sent_by_the_case_manager(
+    make_payload: Callable[..., Any],
+) -> None:
     """The Case Owner's Offer reaches the target only as the CM's forward."""
     dl = _store(_TARGET_ID)
 
@@ -700,7 +729,9 @@ def test_target_refuses_an_offer_not_sent_by_the_case_manager(make_payload):
 
 @pytest.mark.spec("CM-33-004")
 @pytest.mark.spec("CM-33-015")
-def test_target_answers_the_forward_to_the_case_manager_only(make_payload):
+def test_target_answers_the_forward_to_the_case_manager_only(
+    make_payload: Callable[..., Any],
+) -> None:
     """The CASE_MANAGER's forward is acted on, and answered to it alone."""
     dl = _store(_TARGET_ID)
 
@@ -714,11 +745,33 @@ def test_target_answers_the_forward_to_the_case_manager_only(make_payload):
     assert getattr(answers[0], "to", None) == [_CASE_MANAGER_ID]
 
 
+@pytest.mark.spec("DL-06-004")
+@pytest.mark.spec("AKM-02-006")
+def test_target_answer_embeds_the_forward_as_received(
+    make_payload: Callable[..., Any],
+) -> None:
+    """The answer's Offer is the body intake held, ``published`` included."""
+    dl = _store(_TARGET_ID)
+
+    _deliver_offer(dl, make_payload, _forward())
+
+    held = held_received_body(dl, _FORWARD_ID)
+    (answer_id,) = [
+        item.id_
+        for item in _queued(dl)
+        if _type_of(item) in ("Accept", "Reject")
+    ]
+    sealed = read_sealed_body_dict(dl, answer_id)
+    assert sealed is not None
+    assert sealed["object"] == held
+    assert sealed["object"]["published"] == held["published"]
+
+
 @pytest.mark.spec("CM-33-005")
 @pytest.mark.spec("CM-33-016")
 def test_accept_from_a_participant_that_is_not_the_target_is_refused(
-    make_payload,
-):
+    make_payload: Callable[..., Any],
+) -> None:
     """Only the actor offered the role may accept it."""
     dl = _store(_CASE_MANAGER_ID)
     offer = _offer()
@@ -736,14 +789,18 @@ def test_accept_from_a_participant_that_is_not_the_target_is_refused(
     assert "is not the target" in (result.reason or "")
     assert _semantic_types(dl) == entries_before
     assert not _target_holds(dl, CVDRole.VENDOR)
-    # A sender with no standing is answered with nothing (CLP-05-006).
-    assert dl.outbox_list() == queued_before
+    # A participant with no standing is told why, and nothing else is sent
+    # (CLP-05-006).
+    assert len(_notices_to(dl, queued_before, _BYSTANDER_ID)) == 1
+    assert len(dl.outbox_list()) == len(queued_before) + 1
 
 
 @pytest.mark.spec("CM-33-005")
 @pytest.mark.spec("CM-33-016")
 @pytest.mark.spec("CLP-05-001")
-def test_answer_to_an_offer_that_is_not_open_is_refused(make_payload):
+def test_answer_to_an_offer_that_is_not_open_is_refused(
+    make_payload: Callable[..., Any],
+) -> None:
     """A Reject after the target's Accept closed the Offer changes nothing."""
     dl = _store(_CASE_MANAGER_ID)
     offer = _offer()
@@ -770,7 +827,9 @@ def test_answer_to_an_offer_that_is_not_open_is_refused(make_payload):
 
 @pytest.mark.spec("CM-33-018")
 @pytest.mark.spec("HP-01-003")
-def test_redelivered_closing_answer_is_skipped(make_payload):
+def test_redelivered_closing_answer_is_skipped(
+    make_payload: Callable[..., Any],
+) -> None:
     """The answer that closed the Offer, delivered again, is a duplicate."""
     dl = _store(_CASE_MANAGER_ID)
     offer = _offer()
@@ -806,8 +865,8 @@ def test_redelivered_closing_answer_is_skipped(make_payload):
 
 @pytest.mark.spec("CM-33-017")
 def test_answer_naming_the_forward_resolves_to_the_recorded_offer(
-    make_payload,
-):
+    make_payload: Callable[..., Any],
+) -> None:
     """The target answers the forward it received; it closes the Offer."""
     dl = _store(_CASE_MANAGER_ID)
     _deliver_offer(dl, make_payload, _offer())
@@ -834,7 +893,9 @@ class TestAdmittedAnswerIsLedgered:
     @pytest.mark.spec("CM-33-019")
     @pytest.mark.spec("CM-02-016")
     @pytest.mark.spec("CLP-02-016")
-    def test_accept_is_committed_granted_and_announced(self, make_payload):
+    def test_accept_is_committed_granted_and_announced(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         dl = _store(_CASE_MANAGER_ID)
         offer = _offer()
         _deliver_offer(dl, make_payload, offer)
@@ -851,7 +912,7 @@ class TestAdmittedAnswerIsLedgered:
         assert "accept_case_participant_role" in _semantic_types(dl)
         assert _target_holds(dl, CVDRole.VENDOR)
         assert any(
-            _type_of(dl.read(i)) == "Announce"
+            _type_of(dl.read(i)) == "Add"
             for i in dl.outbox_list()
             if i not in queued_before
         )
@@ -861,8 +922,8 @@ class TestAdmittedAnswerIsLedgered:
     @pytest.mark.spec("CM-33-021")
     @pytest.mark.spec("CLP-02-016")
     def test_reject_is_committed_and_announced_with_no_grant(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         dl = _store(_CASE_MANAGER_ID)
         offer = _offer()
         _deliver_offer(dl, make_payload, offer)
@@ -875,7 +936,7 @@ class TestAdmittedAnswerIsLedgered:
         assert "reject_case_participant_role" in _semantic_types(dl)
         assert not _target_holds(dl, CVDRole.VENDOR)
         assert any(
-            _type_of(dl.read(i)) == "Announce"
+            _type_of(dl.read(i)) == "Add"
             for i in dl.outbox_list()
             if i not in queued_before
         )
@@ -900,7 +961,9 @@ def _entries(dl: SqliteDataLayer, semantic_type: str) -> list[CaseLedgerEntry]:
 
 @pytest.mark.spec("CM-33-005")
 @pytest.mark.parametrize("accept", [True, False], ids=["accept", "reject"])
-def test_answer_to_an_offer_never_recorded_is_refused(make_payload, accept):
+def test_answer_to_an_offer_never_recorded_is_refused(
+    make_payload: Callable[..., Any], accept: bool
+) -> None:
     """No recorded Offer, so the sender has no standing to answer."""
     dl = _store(_CASE_MANAGER_ID)
 
@@ -916,8 +979,8 @@ def test_answer_to_an_offer_never_recorded_is_refused(make_payload, accept):
 
 @pytest.mark.spec("CM-33-005")
 def test_reject_from_a_participant_that_is_not_the_target_is_refused(
-    make_payload,
-):
+    make_payload: Callable[..., Any],
+) -> None:
     """The Reject takes the Accept's sender rule."""
     dl = _store(_CASE_MANAGER_ID)
     offer = _offer()
@@ -933,7 +996,9 @@ def test_reject_from_a_participant_that_is_not_the_target_is_refused(
 
 
 @pytest.mark.spec("CM-33-005")
-def test_accept_after_the_target_rejected_is_refused(make_payload):
+def test_accept_after_the_target_rejected_is_refused(
+    make_payload: Callable[..., Any],
+) -> None:
     """The Reject closed the Offer, so a later Accept grants nothing."""
     dl = _store(_CASE_MANAGER_ID)
     offer = _offer()
@@ -952,7 +1017,9 @@ def test_accept_after_the_target_rejected_is_refused(make_payload):
 
 @pytest.mark.spec("CM-33-018")
 @pytest.mark.spec("HP-01-003")
-def test_redelivered_closing_reject_is_skipped(make_payload):
+def test_redelivered_closing_reject_is_skipped(
+    make_payload: Callable[..., Any],
+) -> None:
     dl = _store(_CASE_MANAGER_ID)
     offer = _offer()
     _deliver_offer(dl, make_payload, offer)
@@ -983,7 +1050,9 @@ def test_redelivered_closing_reject_is_skipped(make_payload):
 
 
 @pytest.mark.spec("CM-33-005")
-def test_an_answer_closes_only_the_offer_it_answers(make_payload):
+def test_an_answer_closes_only_the_offer_it_answers(
+    make_payload: Callable[..., Any],
+) -> None:
     """Two role Offers are open at once; one answer leaves the other open."""
     dl = _store(_CASE_MANAGER_ID)
     first = _offer()
@@ -1008,7 +1077,9 @@ def test_an_answer_closes_only_the_offer_it_answers(make_payload):
 
 @pytest.mark.spec("CM-33-005")
 @pytest.mark.spec("CM-02-016")
-def test_answer_carrying_an_offer_for_another_role_is_refused(make_payload):
+def test_answer_carrying_an_offer_for_another_role_is_refused(
+    make_payload: Callable[..., Any],
+) -> None:
     """The entry is what replicas grant from, so its copy must match."""
     dl = _store(_CASE_MANAGER_ID)
     _deliver_offer(dl, make_payload, _offer())
@@ -1028,7 +1099,9 @@ def test_answer_carrying_an_offer_for_another_role_is_refused(make_payload):
 
 @pytest.mark.spec("CM-33-005")
 @pytest.mark.spec("CM-33-017")
-def test_answer_naming_an_offer_no_forward_links_is_refused(make_payload):
+def test_answer_naming_an_offer_no_forward_links_is_refused(
+    make_payload: Callable[..., Any],
+) -> None:
     """An Offer the target made up, linking itself to the recorded one,
     stands for nothing: only the CASE_MANAGER's stored forward resolves."""
     dl = _store(_CASE_MANAGER_ID)
@@ -1058,7 +1131,9 @@ def test_answer_naming_an_offer_no_forward_links_is_refused(make_payload):
 @pytest.mark.spec("CM-33-004")
 @pytest.mark.spec("CM-02-021")
 @pytest.mark.parametrize("accept", [True, False], ids=["accept", "reject"])
-def test_a_participant_refuses_an_answer_sent_to_it(make_payload, accept):
+def test_a_participant_refuses_an_answer_sent_to_it(
+    make_payload: Callable[..., Any], accept: bool
+) -> None:
     """The answer goes to the CASE_MANAGER only; no other store acts on it."""
     dl = _store(_OWNER_ID)
     answer = (
@@ -1089,7 +1164,9 @@ def test_a_participant_refuses_an_answer_sent_to_it(make_payload, accept):
 
 
 @pytest.mark.parametrize("accept", [True, False], ids=["accept", "reject"])
-def test_answer_naming_no_case_is_refused(make_payload, accept):
+def test_answer_naming_no_case_is_refused(
+    make_payload: Callable[..., Any], accept: bool
+) -> None:
     """Only intake's archive keeps it (CLP-10-018)."""
     dl = _store(_CASE_MANAGER_ID)
     answer = (
@@ -1127,7 +1204,9 @@ def test_answer_naming_no_case_is_refused(make_payload, accept):
 
 @pytest.mark.spec("CM-23-018")
 @pytest.mark.spec("CM-33-005")
-def test_a_target_that_left_the_case_cannot_answer(make_payload):
+def test_a_target_that_left_the_case_cannot_answer(
+    make_payload: Callable[..., Any],
+) -> None:
     """A target at RM CLOSED may answer nothing further."""
     from vultron.core.models.dimensions import RmDimension
     from vultron.core.models.participant_status import ParticipantStatus
@@ -1164,7 +1243,9 @@ def test_a_target_that_left_the_case_cannot_answer(make_payload):
 @pytest.mark.spec("CM-02-016")
 @pytest.mark.spec("CM-02-020")
 @pytest.mark.spec("CM-33-006")
-def test_the_committed_accept_carries_the_grant_replicas_apply(make_payload):
+def test_the_committed_accept_carries_the_grant_replicas_apply(
+    make_payload: Callable[..., Any],
+) -> None:
     """Replicas grant from the entry: it names the recorded role and target."""
     from vultron.core.behaviors.sync.nodes.role_grant_effect import (
         role_and_target_from_accept_snapshot,
@@ -1184,7 +1265,9 @@ def test_the_committed_accept_carries_the_grant_replicas_apply(make_payload):
 
 
 @pytest.mark.spec("CM-33-005")
-def test_open_offer_guard_flags_a_vanished_offer_as_internal(make_payload):
+def test_open_offer_guard_flags_a_vanished_offer_as_internal(
+    make_payload: Callable[..., Any],
+) -> None:
     """The sender check found the Offer, so its absence is a local fault."""
     from vultron.core.behaviors.bridge import BTBridge
     from vultron.core.behaviors.case.nodes.role_offer_guard import (
@@ -1213,8 +1296,8 @@ def test_open_offer_guard_flags_a_vanished_offer_as_internal(make_payload):
 @pytest.mark.spec("CLP-07-015")
 @pytest.mark.spec("CM-02-016")
 def test_a_grant_that_fails_keeps_nothing_and_redelivery_runs_afresh(
-    make_payload, monkeypatch
-):
+    make_payload: Callable[..., Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
     """The fault is ours.  The Accept's entry and its grant are one act, so
     the fault keeps neither, and the redelivered Accept, routed as the copy
     intake archived (IE-10-001), is a new answer (CLP-07-015)."""
@@ -1225,7 +1308,7 @@ def test_a_grant_that_fails_keeps_nothing_and_redelivery_runs_afresh(
     _deliver_offer(dl, make_payload, offer)
     answer_id = "https://example.org/activities/role-offer/accept"
 
-    def _down(*_args, **_kwargs):
+    def _down(*_args: object, **_kwargs: object) -> Never:
         raise RuntimeError("down")
 
     monkeypatch.setattr(delegation, "grant_role_to_target", _down)
@@ -1264,8 +1347,8 @@ def test_a_grant_that_fails_keeps_nothing_and_redelivery_runs_afresh(
 @pytest.mark.spec("OID-01-006")
 @pytest.mark.spec("CM-02-016")
 def test_accept_carrying_the_target_in_another_spelling_is_granted(
-    make_payload,
-):
+    make_payload: Callable[..., Any],
+) -> None:
     """The CASE_MANAGER grants the role as every replica does, whatever the
     spelling of the target the carried Offer names."""
     dl = _store(_CASE_MANAGER_ID)
@@ -1283,8 +1366,11 @@ def test_accept_carrying_the_target_in_another_spelling_is_granted(
 
 
 def _deliver_altered_answer(
-    dl: SqliteDataLayer, make_payload, *, update: dict[str, Any]
-) -> Any:
+    dl: SqliteDataLayer,
+    make_payload: Callable[..., Any],
+    *,
+    update: dict[str, Any],
+) -> HandlerResult:
     """Deliver the target's Accept of the Offer with *update* applied to it.
 
     The update is applied to the received event and its activity alike.
@@ -1314,21 +1400,28 @@ def _deliver_altered_answer(
 @pytest.mark.spec("CM-33-005")
 @pytest.mark.spec("CLP-05-001")
 @pytest.mark.parametrize(
-    ("update", "reason"),
+    ("update", "reason", "notices"),
     [
         (
             # This store is no CASE_MANAGER of a case it does not hold, so
-            # the path stage refuses it on the no-case path (HP-01-039).
+            # the path stage refuses it on the no-case path (HP-01-039),
+            # a door that answers nothing (CLP-05-006).
             {"context": "https://example.org/cases/not-held"},
             "holds no replica of case",
+            0,
         ),
-        ({"object_": None}, "names no role Offer"),
+        # The sender guard refuses it, and the sender is a participant of
+        # the case, so it is told why (CLP-05-006).
+        ({"object_": None}, "names no role Offer", 1),
     ],
     ids=["unheld-case", "no-offer"],
 )
-def test_answer_with_no_standing_is_refused_with_no_notice(
-    make_payload, update, reason
-):
+def test_answer_with_no_standing_is_refused(
+    make_payload: Callable[..., Any],
+    update: dict[str, None] | dict[str, str],
+    reason: str,
+    notices: int,
+) -> None:
     """An answer naming a case this store does not hold, or no Offer, has
     nothing to establish the sender's standing against."""
     dl = _store(_CASE_MANAGER_ID)
@@ -1342,13 +1435,13 @@ def test_answer_with_no_standing_is_refused_with_no_notice(
     assert reason in (result.reason or "")
     assert _semantic_types(dl) == entries_before
     assert not _target_holds(dl, CVDRole.VENDOR)
-    assert _notices_to(dl, queued_before, _TARGET_ID) == []
+    assert len(_notices_to(dl, queued_before, _TARGET_ID)) == notices
 
 
 @pytest.mark.spec("CM-33-005")
 def test_answer_carrying_an_offer_with_no_readable_role_is_refused(
-    make_payload,
-):
+    make_payload: Callable[..., Any],
+) -> None:
     """A carried copy with no role names no grant, so it never matches."""
     dl = _store(_CASE_MANAGER_ID)
     _deliver_offer(dl, make_payload, _offer())

@@ -17,7 +17,7 @@
 
 A participant's rejection is ``Reject(Invite(EmbargoEvent))``, its own
 consent.  The case owner's rejection is its decision for the case,
-``Reject(EmbargoEvent)[target=VulnerabilityCase]``, which rejects the proposal and writes
+``Update(EmbargoEvent{status: REJECTED})``, which rejects the proposal and writes
 no consent (ADR-0122).  A CASE_MANAGER that is not the owner builds no
 ``Reject``: a CASE_MANAGER-sent ``Reject(Invite(EmbargoEvent))`` is its
 abandonment of the proposal (EMB-16-001), so it records its own consent as
@@ -118,6 +118,7 @@ class SvcRejectEmbargoUseCase(SvcEmbargoTriggerBase):
                 embargo_id=self._embargo_id,
                 result_out=self._result_out,
                 activity_builder=_build_activity,
+                actor_config=self._actor_config,
             )
         # A participant sends its Reject(Invite); a non-owner CASE_MANAGER
         # instead commits its Update(EmbargoConsent) of the row, which the
@@ -128,6 +129,7 @@ class SvcRejectEmbargoUseCase(SvcEmbargoTriggerBase):
             result_out=self._result_out,
             activity_builder=_build_activity,
             own_consent_out=self._captured,
+            actor_config=self._actor_config,
         )
 
     def _log_lifecycle_result(self) -> None:

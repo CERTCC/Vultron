@@ -19,8 +19,10 @@ stores, rather than only on "no ERROR SUMMARY" (#2241).
 """
 
 import logging
+from collections.abc import Callable, Iterator
 
 import pytest
+from fastapi.testclient import TestClient
 
 from test.demo._helpers import (
     expect_no_inbox_refusals,
@@ -43,13 +45,15 @@ from vultron.demo.utils import (
 
 
 @pytest.fixture(scope="module")
-def demo_env(client):
+def demo_env(client: TestClient) -> Iterator[str]:
     """Route the demo's client at the in-process TestClient (DEMOMA-26-008)."""
     with route_exchange_demo_at_testclient(client, demo) as base:
         yield base
 
 
-def _run(base: str, demo_fn, caplog: pytest.LogCaptureFixture):
+def _run(
+    base: str, demo_fn: Callable[..., None], caplog: pytest.LogCaptureFixture
+) -> tuple[VultronReportCaseLink, RM | None, list[RM]]:
     """Run *demo_fn*; return ``(link, vendor_rm, vendor_rms)`` read before teardown.
 
     *link* is the vendor's report link; *vendor_rm* is the vendor's RM state as
@@ -91,7 +95,9 @@ def _run(base: str, demo_fn, caplog: pytest.LogCaptureFixture):
         return link, vendor_rm, vendor_rms
 
 
-def test_validate_and_engage_settles_on_an_accepted_case(demo_env, caplog):
+def test_validate_and_engage_settles_on_an_accepted_case(
+    demo_env: str, caplog: pytest.LogCaptureFixture
+) -> None:
     """Validate then engage: the vendor's record went VALID, then ACCEPTED.
 
     The validate trigger sends and writes nothing, its report link included
@@ -109,7 +115,9 @@ def test_validate_and_engage_settles_on_an_accepted_case(demo_env, caplog):
 
 
 @pytest.mark.spec("CM-23-019")
-def test_invalidate_and_close_settles_closed(demo_env, caplog):
+def test_invalidate_and_close_settles_closed(
+    demo_env: str, caplog: pytest.LogCaptureFixture
+) -> None:
     """Invalidate then close: the vendor leaves its case RM.CLOSED, never engaged.
 
     The CaseActor still creates the case when the report arrives (the vendor's
@@ -127,7 +135,7 @@ def test_invalidate_and_close_settles_closed(demo_env, caplog):
     assert vendor_rm == RM.CLOSED
 
 
-def test_every_run_is_registered():
+def test_every_run_is_registered() -> None:
     """Both outcomes run under ``vultron-demo trigger``."""
     assert [fn for _, fn in demo._ALL_DEMOS] == [
         demo.demo_validate_and_engage,

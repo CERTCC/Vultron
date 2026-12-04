@@ -17,7 +17,7 @@
 from __future__ import annotations
 
 import urllib.parse
-from typing import Any, Literal
+from typing import Literal
 
 from pydantic import Field, model_validator
 
@@ -51,7 +51,7 @@ class VultronReportCaseLink(CoreRecord):
     through protocol messages (PCR-01-003), never a shared link.
     """
 
-    type_: Literal["ReportCaseLink"] = Field(  # type: ignore[assignment]
+    type_: Literal["ReportCaseLink"] = Field(
         default="ReportCaseLink",
         validation_alias="type",
         serialization_alias="type",
@@ -113,7 +113,7 @@ class VultronReportCaseLink(CoreRecord):
 
     @model_validator(mode="before")
     @classmethod
-    def _set_id(cls, data: Any) -> Any:
+    def _set_id(cls, data: object) -> object:
         """Compute ``id_`` deterministically from ``report_id``."""
         if isinstance(data, dict):
             report_id = data.get("report_id")

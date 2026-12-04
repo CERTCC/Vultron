@@ -298,12 +298,16 @@ groups:
       sender clause names it per message (CM-11-017, CM-16-019, CM-21-011, CM-30-001,
       CM-30-002, CM-33-002, CM-33-004, CM-33-005, CP-06-005, HP-01-010, RMB-08-004,
       SYNC-03-005). A receiver role check, such as the CASE_MANAGER gate (BT-17-001),
-      never satisfies it.
+      never satisfies it. A sender it refuses is sent the refusal notice only when it
+      is a participant of the case that has not left it (CLP-05-010); any other sender
+      is sent nothing (CLP-05-006).
     rationale: >-
       A received activity is an assertion about the state of the sender (HP-00-001).
       Thus the first question is whether the sender has the right to assert it. A
       CASE_MANAGER gate checks only the receiver. If only that gate protected a handler,
       any actor could claim ownership, admit itself, or get the full ledger (ADR-0115).
+      An answer to an outsider would let anyone probe which cases exist; a
+      participant learns nothing new from it (#6784, ADR-0141).
     verification: >-
       A test marked `HP-01-006`
       drives a received handler with a sender that holds no entitlement and asserts
@@ -947,9 +951,12 @@ groups:
       A tree MUST declare the no-case path only for a message type the inbox
       delivers without its case being known, so every case-scoped type waits at the
       inbox's defer check instead of being refused at the HP-01-035 stage. A
-      report-scoped verdict built with no case for its report is such a type, and
-      its tree declares the no-case path alone, with a sender rule whose
-      `outside_case` side admits no sender.
+      report-scoped verdict is such a type: its tree finds the report's case at
+      run time (BT-25-009), so a receiver that holds none is on the no-case path.
+      A verdict the CASE_MANAGER applies (InvalidateReport) has a sender rule whose
+      `outside_case` side admits no sender there. A refused-entry ledger fault is
+      such a type too: it carries no case (ASK-07-006), and its tree finds the
+      case from the refused entry at run time.
     rationale: >-
       A case-scoped message that arrives before its case is not an error: the inbox
       holds it until the case is known (IO-02-001). Declaring the no-case branch for
@@ -963,12 +970,16 @@ groups:
       `::test_the_type_that_precedes_its_case_declares_the_no_case_branch` asserts
       the Invite tree declares the no-case path and resolves it at an invitee with
       no replica.
-      `test/core/behaviors/test_declared_received_paths.py::test_a_conditional_site_with_no_case_judges_the_outside_case_side`
-      asserts the InvalidateReport tree with no case declares the no-case path
-      alone and composes the empty side, and
+      `test/core/behaviors/test_declared_received_paths.py::test_a_report_verdict_judges_the_outside_case_side_with_no_case`
+      asserts the InvalidateReport tree declares the manager and no-case paths
+      and composes the empty side for the no-case path, and
       `test/core/behaviors/case/test_received_path_stage.py::test_a_no_case_declaration_on_a_run_time_case_must_admit_no_sender`
       asserts the factory refuses that declaration with a side that admits a
       sender.
+      `test/core/behaviors/test_declared_received_paths.py::test_the_declared_paths_are_pinned`
+      pins the two ledger-fault trees to the manager and no-case paths, and
+      `test/core/use_cases/received/test_refused_entry_lookup.py` drives a fault
+      whose entry was found but whose case this store lacks to the empty side.
     relationships:
     - rel_type: depends_on
       spec_id: HP-01-038
@@ -977,6 +988,12 @@ groups:
     see_also:
     - spec_id: HP-01-035
       reason: 'a rationale: the refusal the declaration keeps a case-scoped type from'
+    - spec_id: BT-25-009
+      reason: 'an example: how a report-scoped tree learns its case, which puts a
+        receiver without one on the no-case path'
+    - spec_id: ASK-07-006
+      reason: 'an example: a ledger fault carries no case, so the inbox delivers
+        it without its case being known'
   - id: HP-01-042
     priority: MUST
     kind: architecture
@@ -1053,6 +1070,59 @@ groups:
       spec_id: HP-01-038
     adr:
     - ADR-0153
+  - id: HP-01-044
+    priority: MUST
+    kind: architecture
+    statement: >-
+      A received use case MUST only build its one tree and hand it, with the
+      store, to the received-tree runner. No code under
+      `vultron/core/use_cases/received/` may call the DataLayer, pass it to any
+      callable other than the runner, `super().__init__`, or a function or class
+      defined under that package, or reach `BTBridge`.
+    rationale: >-
+      A value the store holds is found by a lookup node in the tree (BT-25-009), so
+      the tree's shape is the same for every act and the lookup's miss is a node's
+      declared refusal (BT-25-010). A store read in the use case would pick the
+      tree's shape from data and decide a verdict no node declared. The runner is
+      the one place a received run reaches the store and the bridge (ADR-0195).
+    verification: >-
+      `test/architecture/test_received_use_cases_reach_no_store.py::test_no_received_use_case_reaches_the_store_or_the_bridge`
+      scans every module under `vultron/core/use_cases/received/` and fails on a
+      DataLayer call or attribute read, the store passed to any other callable or
+      aliased, and any reference to `BTBridge`; its detector self-tests pin each
+      case on synthetic sources.
+    relationships:
+    - rel_type: refines
+      spec_id: BT-25-009
+    adr:
+    - ADR-0195
+  - id: HP-01-045
+    priority: MUST
+    kind: architecture
+    statement: >-
+      A received use case's refusal MUST come from a door or a node's declared
+      refusal in its tree, never from a reader of the finished run, except a
+      listed reading of a run that has no failing node to declare it.
+    rationale: >-
+      A refusal names its condition and the requirement it cites, and the node
+      that tested the condition is the one that knows both (HP-01-005). A reader
+      that refuses after the run restates a node's condition from outside the
+      tree, where it can drift from what the node checked. The listed readings
+      refuse a run that succeeded, such as a decline arm that records the decline,
+      so no node failed to declare it.
+    verification: >-
+      `test/architecture/test_received_readers_return_no_refusal.py::test_received_readers_return_only_the_listed_refusals`
+      holds every reader refusal under `vultron/core/use_cases/received/` and in
+      the shared readers to an exact list, each with its reason, and
+      `test/architecture/test_received_use_cases_reach_no_store.py` keeps the store
+      out of the use case, so no verdict rests on a fact the tree did not record.
+    relationships:
+    - rel_type: refines
+      spec_id: HP-01-003
+    - rel_type: depends_on
+      spec_id: HP-01-044
+    adr:
+    - ADR-0195
   - id: HP-01-032
     priority: MUST
     kind: architecture
@@ -1236,9 +1306,12 @@ groups:
     verification: >-
       `test/test_behavior_dispatcher.py::test_dispatch_rejects_a_use_case_that_returns_no_handler_result`
       shows a contract breach raising `TypeError` rather than returning;
-      `test/architecture/test_no_broad_except_outside_bt_update.py` (CS-23-001)
-      fails on any `except Exception` outside a BT node's `update()` under
-      `vultron/core/behaviors/`, so a handler's tree cannot swallow an unexpected error.
+      `test/architecture/test_no_broad_except_outside_bt_update.py` (CS-23-001,
+      BTND-09-004) fails on any broad `except` under `vultron/core/behaviors/` that is
+      not a declared boundary, on a catch of the whole `VultronError` family there,
+      and on an undeclared catch of every `VultronRefusalError`, so neither a
+      blanket catch nor a domain catch in a handler's tree can swallow our own
+      fault.
   - id: HP-05-002
     priority: MUST
     kind: architecture
@@ -1251,9 +1324,9 @@ groups:
       `test/core/ports/test_use_case.py::TestUnknownUseCase::test_execute_logs_warning`,
       `test/core/use_cases/received/test_submit_report_received.py::TestOfferAddressingSemantics::test_receiving_actor_in_cc_logs_warning_no_case`,
       and
-      `test/adapters/driving/fastapi/test_inbox_outcome_chain.py::test_remove_embargo_naming_no_case_is_refused_at_extraction`
+      `test/adapters/driving/fastapi/test_inbox_outcome_chain.py::test_a_termination_naming_no_case_is_refused_before_dispatch`
       each drive an expected condition (unrecognised activity, `cc`-only addressing,
-      an activity that names no case, which extraction refuses before dispatch), assert
+      an activity that names no case, which is refused before dispatch), assert
       the log record or refusal it produces, and complete with no exception escaping the
       handler, `dispatch()` or the inbox pipeline.
 - id: HP-06
@@ -1436,11 +1509,11 @@ groups:
       entry.
     rationale: >-
       The handler stores each note and links it to its case, as the case management data
-      model requires. The refusal uses only the id. The inbox routing rebuild gives the
-      handler the stored note, not the carried note (IO-03-004). Thus a rule that
-      compares the two copies could never find a difference on the inbox path. Without
-      the refusal, an `Add` that names a note of a different case would attach it. Its
-      content would then go to the participants of the target case.
+      model requires. The refusal uses only the id. The inbox gives the handler the
+      carried note as sent (ADR-0224), so the guard reads the stored note by id and
+      keys on that alone, whatever the carried copy says. Without the refusal, an
+      `Add` that names a note of a different case would attach it. Its content would
+      then go to the participants of the target case.
     relationships:
     - rel_type: depends_on
       spec_id: IO-03-004
@@ -1455,14 +1528,16 @@ groups:
     kind: project
     statement: >-
       A received `Add(Note)` or `Add(CaseStatus)` whose object's `context` is not
-      the `Add`'s target case, or names no case, MUST be refused before the
-      commit. The object checked is the one the handler would attach: the record
+      the case the `Add` acts on, or names no case, MUST be refused before the
+      commit. That case is a note `Add`'s `target` and a case status `Add`'s
+      `context` (ADR-0204). The object checked is the one the handler would attach: the record
       stored under the object's id when one is held, else the carried copy.
     rationale: >-
       A note or status belongs to one case. If a handler attached an object of a
       different case, it would commit that object to the case ledger of the target case.
       It would also send the object to the participants of the target case. The check
-      uses the stored record, because the inbox routes the stored record (IO-03-004).
+      reads the stored record by id, because the inbox routes the carried copy as sent
+      (ADR-0224).
     relationships:
     - rel_type: extends
       spec_id: HP-08-006
@@ -1525,9 +1600,9 @@ groups:
       whatever the carried note says. The exception is a redelivery that HP-08-011
       covers.
     rationale: >-
-      An `Add(Note)` introduces a new note. The inbox routing rebuild gives the
-      handler the stored note, not the carried note (IO-03-004), so only the id can
-      show the clash. Without the refusal, an `Add` that names a note of a different
+      An `Add(Note)` introduces a new note. The inbox gives the handler the carried
+      note as sent (ADR-0224), so the guard reads the stored note by id, and the id
+      alone shows the clash. Without the refusal, an `Add` that names a note of a different
       case would attach it, and its content would go to the wrong participants.
     verification: >-
       In `test/core/use_cases/received/test_note.py::TestNoteUseCases`,

@@ -25,7 +25,8 @@ The clock is faked: ``time.sleep`` advances ``time.monotonic``, so each test
 is deterministic and runs instantly.
 """
 
-from typing import Any, NamedTuple
+from collections.abc import Callable
+from typing import Any, NamedTuple, Self
 from unittest.mock import MagicMock
 
 import pytest
@@ -52,6 +53,7 @@ from vultron.demo.helpers.polling import (
     wait_for_contiguous_ledger_coverage,
 )
 from vultron.wire.as2.factories import rm_invite_to_full_case_activity
+from vultron.wire.as2.vocab.base.objects.activities.transitive import as_Invite
 from vultron.wire.as2.vocab.objects.vulnerability_case import (
     as_VulnerabilityCase,
 )
@@ -64,7 +66,7 @@ INVITE_ID = "http://example.com/activities/full-invite-1"
 
 
 @pytest.fixture
-def clock(monkeypatch) -> list[float]:
+def clock(monkeypatch: pytest.MonkeyPatch) -> list[float]:
     """A fake monotonic clock that ``time.sleep`` advances."""
     now = [1000.0]
 
@@ -79,7 +81,7 @@ def clock(monkeypatch) -> list[float]:
 def _entry(index: int, case_id: str = CASE_ID) -> CaseLedgerEntry:
     return make(
         CaseLedgerEntry,
-        case_id=case_id,
+        context=case_id,
         log_index=index,
         log_object_id=f"http://example.com/activities/a{index}",
         semantic_type="test",
@@ -88,7 +90,7 @@ def _entry(index: int, case_id: str = CASE_ID) -> CaseLedgerEntry:
     )
 
 
-def _full_case_invite():
+def _full_case_invite() -> as_Invite:
     return rm_invite_to_full_case_activity(
         INVITEE,
         make(as_VulnerabilityCase, id_=CASE_ID, attributed_to=MANAGER),
@@ -110,12 +112,14 @@ class _Store:
     def __init__(self) -> None:
         self.dl = SqliteDataLayer("sqlite:///:memory:", actor_id=INVITEE)
 
-    def add_entries(self, start: int, stop: int, case_id: str = CASE_ID):
+    def add_entries(
+        self, start: int, stop: int, case_id: str = CASE_ID
+    ) -> Self:
         for index in range(start, stop):
             self.dl.save(_entry(index, case_id))
         return self
 
-    def add_invite(self):
+    def add_invite(self) -> Self:
         archive_received(self.dl, _full_case_invite())
         return self
 
@@ -145,7 +149,12 @@ class _PollReads(NamedTuple):
 
 
 def _backfill(
-    count: int, *, reads_per_entry: int, read, invite: bool = False
+    count: int,
+    *,
+    reads_per_entry: int,
+    read: Callable[[_Store], _PollReads]
+    | Callable[[_Store], dict[str, dict[Any, Any]]],
+    invite: bool = False,
 ) -> list[Any]:
     """Snapshots of a store applying *count* entries, one at a time.
 
@@ -210,7 +219,9 @@ def _invite_poll_client(polls: list[_PollReads]) -> MagicMock:
 
 
 class TestProgressDeadline:
-    def test_expires_after_the_stall_budget_without_progress(self, clock):
+    def test_expires_after_the_stall_budget_without_progress(
+        self, clock: list[float]
+    ) -> None:
         deadline = ProgressDeadline(stall_seconds=10.0, ceiling_seconds=100.0)
 
         clock[0] += 9.9
@@ -218,7 +229,7 @@ class TestProgressDeadline:
         clock[0] += 0.1
         assert deadline.expired()
 
-    def test_progress_moves_the_deadline(self, clock):
+    def test_progress_moves_the_deadline(self, clock: list[float]) -> None:
         deadline = ProgressDeadline(stall_seconds=10.0, ceiling_seconds=100.0)
         deadline.observe(0)
 
@@ -228,7 +239,9 @@ class TestProgressDeadline:
 
         assert not deadline.expired()
 
-    def test_a_repeated_or_lower_reading_is_not_progress(self, clock):
+    def test_a_repeated_or_lower_reading_is_not_progress(
+        self, clock: list[float]
+    ) -> None:
         deadline = ProgressDeadline(stall_seconds=10.0, ceiling_seconds=100.0)
         deadline.observe(5)
 
@@ -239,7 +252,9 @@ class TestProgressDeadline:
 
         assert deadline.expired()
 
-    def test_a_late_first_reading_only_sets_the_baseline(self, clock):
+    def test_a_late_first_reading_only_sets_the_baseline(
+        self, clock: list[float]
+    ) -> None:
         """Progress made before the first reading earns no extra time."""
         deadline = ProgressDeadline(stall_seconds=10.0, ceiling_seconds=100.0)
 
@@ -249,7 +264,9 @@ class TestProgressDeadline:
 
         assert deadline.expired()
 
-    def test_progress_never_moves_the_deadline_past_the_ceiling(self, clock):
+    def test_progress_never_moves_the_deadline_past_the_ceiling(
+        self, clock: list[float]
+    ) -> None:
         deadline = ProgressDeadline(stall_seconds=10.0, ceiling_seconds=25.0)
 
         for reading in range(5):
@@ -258,7 +275,9 @@ class TestProgressDeadline:
 
         assert deadline.expired()
 
-    def test_a_ceiling_below_the_stall_budget_is_raised_to_it(self, clock):
+    def test_a_ceiling_below_the_stall_budget_is_raised_to_it(
+        self, clock: list[float]
+    ) -> None:
         deadline = ProgressDeadline(stall_seconds=10.0, ceiling_seconds=4.0)
 
         clock[0] += 9.9
@@ -266,7 +285,9 @@ class TestProgressDeadline:
         clock[0] += 0.1
         assert deadline.expired()
 
-    def test_describe_says_the_measure_stalled(self, clock):
+    def test_describe_says_the_measure_stalled(
+        self, clock: list[float]
+    ) -> None:
         deadline = ProgressDeadline(stall_seconds=10.0, ceiling_seconds=25.0)
         deadline.observe(7)
 
@@ -276,7 +297,9 @@ class TestProgressDeadline:
         assert "did not advance for 10 s" in message
         assert "ceiling" not in message
 
-    def test_describe_says_the_wait_hit_the_ceiling(self, clock):
+    def test_describe_says_the_wait_hit_the_ceiling(
+        self, clock: list[float]
+    ) -> None:
         deadline = ProgressDeadline(stall_seconds=10.0, ceiling_seconds=25.0)
         for reading in range(5):
             deadline.observe(reading)
@@ -288,7 +311,7 @@ class TestProgressDeadline:
         assert "still advancing" in message
         assert "25 s ceiling" in message
 
-    def test_describe_without_a_reading(self, clock):
+    def test_describe_without_a_reading(self, clock: list[float]) -> None:
         deadline = ProgressDeadline(stall_seconds=10.0, ceiling_seconds=25.0)
 
         assert deadline.describe() == "no progress reading was taken"
@@ -297,14 +320,16 @@ class TestProgressDeadline:
 class TestPollUntilKeepsItsFixedDeadline:
     """Without a progress measure, ``_poll_until`` behaves as before."""
 
-    def test_a_zero_budget_still_tries_the_condition_once(self, clock):
+    def test_a_zero_budget_still_tries_the_condition_once(
+        self, clock: list[float]
+    ) -> None:
         calls: list[float] = []
 
         _poll._poll_until(lambda: calls.append(clock[0]) or True, 0.0)
 
         assert len(calls) == 1
 
-    def test_fails_after_the_fixed_budget(self, clock):
+    def test_fails_after_the_fixed_budget(self, clock: list[float]) -> None:
         start = clock[0]
 
         with pytest.raises(AssertionError, match=r"^never$"):
@@ -319,8 +344,8 @@ class TestFullCaseInviteWaitFollowsTheBackfill:
     @pytest.mark.spec("CM-11-010")
     @pytest.mark.spec("EDF-06-005")
     def test_waits_past_the_stall_budget_while_the_backfill_advances(
-        self, clock
-    ):
+        self, clock: list[float]
+    ) -> None:
         """A backfill longer than the budget no longer outruns the gate (#4424)."""
         # One entry applied every 2 s for 40 entries: 80 s, four times the
         # 20 s budget that failed in CI, with the Invite behind the last one.
@@ -340,7 +365,9 @@ class TestFullCaseInviteWaitFollowsTheBackfill:
         assert found == INVITE_ID
         assert clock[0] - start > FULL_CASE_REPLY_TIMEOUT
 
-    def test_fails_once_the_backfill_stops_advancing(self, clock):
+    def test_fails_once_the_backfill_stops_advancing(
+        self, clock: list[float]
+    ) -> None:
         client = _invite_poll_client(
             _backfill(3, reads_per_entry=1, read=_Store.invite_poll)
         )
@@ -353,7 +380,9 @@ class TestFullCaseInviteWaitFollowsTheBackfill:
 
         assert clock[0] - start < 10.0
 
-    def test_another_cases_ledger_is_not_progress(self, clock):
+    def test_another_cases_ledger_is_not_progress(
+        self, clock: list[float]
+    ) -> None:
         """Only the invited case's backfill delays its Invite."""
         store = _Store()
         polls = []
@@ -370,7 +399,9 @@ class TestFullCaseInviteWaitFollowsTheBackfill:
 
         assert clock[0] - start < 10.0
 
-    def test_a_backfill_that_never_ends_fails_at_the_ceiling(self, clock):
+    def test_a_backfill_that_never_ends_fails_at_the_ceiling(
+        self, clock: list[float]
+    ) -> None:
         # A new entry on every 0.5 s poll, for longer than the 30 s ceiling.
         client = _invite_poll_client(
             _backfill(100, reads_per_entry=1, read=_Store.invite_poll)
@@ -389,8 +420,8 @@ class TestFullCaseInviteWaitFollowsTheBackfill:
         assert 30.0 <= clock[0] - start < 31.0
 
     def test_a_progress_reading_that_raises_does_not_hide_the_invite(
-        self, clock, monkeypatch
-    ):
+        self, clock: list[float], monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         def _broken(_client: object, _case_id: str) -> int:
             raise RuntimeError("progress reading failed")
 
@@ -406,7 +437,7 @@ class TestFullCaseInviteWaitFollowsTheBackfill:
             == INVITE_ID
         )
 
-    def test_the_ceiling_defaults_to_the_backfill_ceiling(self):
+    def test_the_ceiling_defaults_to_the_backfill_ceiling(self) -> None:
 
         params = signature_of(find_full_case_invite_for_actor).parameters
         assert params["progress_ceiling"].default == BACKFILL_PROGRESS_CEILING
@@ -417,8 +448,8 @@ class TestContiguousCoverageFollowsTheBackfill:
 
     @pytest.mark.spec("SYNC-10-004")
     def test_waits_past_the_stall_budget_while_entries_keep_arriving(
-        self, clock
-    ):
+        self, clock: list[float]
+    ) -> None:
         dumps = _backfill(30, reads_per_entry=4, read=_Store.ledger_collection)
         client = _client(dumps)
         start = clock[0]
@@ -429,7 +460,9 @@ class TestContiguousCoverageFollowsTheBackfill:
 
         assert clock[0] - start > 10.0
 
-    def test_fails_once_entries_stop_arriving(self, clock):
+    def test_fails_once_entries_stop_arriving(
+        self, clock: list[float]
+    ) -> None:
         client = _client([_Store().add_entries(0, 3).ledger_collection()])
         start = clock[0]
 

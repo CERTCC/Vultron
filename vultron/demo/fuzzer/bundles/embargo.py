@@ -133,21 +133,21 @@ def _stochastic_embargo_exit_override(
 
 
 EMBARGO_STOCHASTIC = EmbargoCallOutBundle(
-    exit_embargo_when_deployed_factory=_stochastic_exit_when_deployed,  # type: ignore[arg-type]
-    exit_embargo_when_fix_ready_factory=_stochastic_exit_when_fix_ready,  # type: ignore[arg-type]
-    exit_embargo_for_other_reason_factory=_stochastic_exit_for_other_reason,  # type: ignore[arg-type]
-    stop_proposing_embargo_factory=_stochastic_stop_proposing,  # type: ignore[arg-type]
-    select_embargo_offer_terms_factory=_stochastic_select_terms,  # type: ignore[arg-type]
-    want_to_propose_embargo_factory=_stochastic_want_to_propose,  # type: ignore[arg-type]
-    willing_to_counter_factory=_stochastic_willing_to_counter,  # type: ignore[arg-type]
-    reason_to_propose_when_deployed_factory=_stochastic_reason_to_propose_when_deployed,  # type: ignore[arg-type]
-    evaluate_embargo_proposal_factory=_stochastic_evaluate_proposal,  # type: ignore[arg-type]
-    current_embargo_acceptable_factory=_stochastic_current_acceptable,  # type: ignore[arg-type]
-    on_embargo_exit_factory=_stochastic_on_exit,  # type: ignore[arg-type]
-    on_embargo_accept_factory=_stochastic_on_accept,  # type: ignore[arg-type]
-    on_embargo_reject_factory=_stochastic_on_reject,  # type: ignore[arg-type]
-    embargo_exit_policy_guard_factory=_stochastic_embargo_exit_policy_guard,  # type: ignore[arg-type]
-    embargo_exit_override_factory=_stochastic_embargo_exit_override,  # type: ignore[arg-type]
+    exit_embargo_when_deployed_factory=_stochastic_exit_when_deployed,
+    exit_embargo_when_fix_ready_factory=_stochastic_exit_when_fix_ready,
+    exit_embargo_for_other_reason_factory=_stochastic_exit_for_other_reason,
+    stop_proposing_embargo_factory=_stochastic_stop_proposing,
+    select_embargo_offer_terms_factory=_stochastic_select_terms,
+    want_to_propose_embargo_factory=_stochastic_want_to_propose,
+    willing_to_counter_factory=_stochastic_willing_to_counter,
+    reason_to_propose_when_deployed_factory=_stochastic_reason_to_propose_when_deployed,
+    evaluate_embargo_proposal_factory=_stochastic_evaluate_proposal,
+    current_embargo_acceptable_factory=_stochastic_current_acceptable,
+    on_embargo_exit_factory=_stochastic_on_exit,
+    on_embargo_accept_factory=_stochastic_on_accept,
+    on_embargo_reject_factory=_stochastic_on_reject,
+    embargo_exit_policy_guard_factory=_stochastic_embargo_exit_policy_guard,
+    embargo_exit_override_factory=_stochastic_embargo_exit_override,
 )
 """Stochastic bundle: all nodes use probabilistic fuzzer classes."""
 

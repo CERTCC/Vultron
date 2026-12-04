@@ -34,13 +34,13 @@ from test.measure.history.builders import (
     VENDOR_2,
     Ledger,
     embargo,
+    ended_embargo,
     participant,
     seat_vendor,
     stamp,
     status,
 )
 from vultron.core.models.events.base import MessageSemantics
-from vultron.core.states.embargo_register import TerminationReason
 from vultron.demo.recordings.layout import recording_path
 from vultron.measure.history import (
     CaseEvent,
@@ -86,7 +86,7 @@ def _at(second: int) -> datetime:
 @pytest.mark.spec("CM-23-014")
 @pytest.mark.spec("CEH-04-017")
 @pytest.mark.spec("CEH-04-018")
-def test_each_kind_of_invite_is_counted_its_own_way():
+def test_each_kind_of_invite_is_counted_its_own_way() -> None:
     """One Invite answered, one timed out at its deadline, and one the
     owner's close timed out before its deadline, which is left out."""
     ledger = Ledger()
@@ -109,7 +109,9 @@ def test_each_kind_of_invite_is_counted_its_own_way():
 
 
 @pytest.mark.spec("CM-23-014")
-def test_an_invite_already_overdue_at_the_close_timed_out_at_its_deadline():
+def test_an_invite_already_overdue_at_the_close_timed_out_at_its_deadline() -> (
+    None
+):
     """The close's sweep finds it past its deadline, which expiry evaluated
     lazily had already passed (CM-28-007): at or before the close counts."""
     ledger = Ledger()
@@ -125,7 +127,7 @@ def test_an_invite_already_overdue_at_the_close_timed_out_at_its_deadline():
     assert reporter.answered_ratio == Fraction(0)
 
 
-def test_each_invite_counts_once_by_how_it_first_ended():
+def test_each_invite_counts_once_by_how_it_first_ended() -> None:
     """A late answer and a changed answer add nothing; a row invited again
     after its timeout holds a second Invite (EMB-17-003)."""
     ledger = Ledger()
@@ -150,7 +152,9 @@ def test_each_invite_counts_once_by_how_it_first_ended():
     )
 
 
-def test_a_stub_invite_and_an_agreement_with_no_invite_are_not_counted():
+def test_a_stub_invite_and_an_agreement_with_no_invite_are_not_counted() -> (
+    None
+):
     """A stub Invite's row has no RSVP deadline (CM-23-014), and an owner's
     activation or a proposer's own row answers no Invite."""
     ledger = Ledger()
@@ -176,7 +180,7 @@ def test_a_stub_invite_and_an_agreement_with_no_invite_are_not_counted():
 
 
 @pytest.mark.spec("CM-23-014")
-def test_a_reporter_gets_its_counts():
+def test_a_reporter_gets_its_counts() -> None:
     """A participant with no vendor path still has counts (ADR-0182)."""
     ledger = Ledger()
     ledger.standard_genesis()
@@ -216,17 +220,16 @@ def _revised_case() -> Ledger:
         VENDOR, status("v-a", VENDOR, "ACCEPTED", vf="VF", roles=("VENDOR",))
     )
     exit_ = ledger.add(
-        "remove_embargo_event_from_case",
-        "Remove",
+        "terminate_embargo_on_case",
+        "Update",
         OWNER,
-        embargo(EMBARGO_3),
-        content="EARLY",
+        ended_embargo(EMBARGO_3, cause={"kind": "OTHER"}),
     )
     assert (fix, exit_) == (5, 6)
     return ledger
 
 
-def test_a_revised_case_is_counted_by_hand():
+def test_a_revised_case_is_counted_by_hand() -> None:
     """Duration: the default's start at second 1 to the exit at second 13;
     the fix at second 11.  So (13 - 1) / (11 - 1) = 6/5."""
     case = _counts(_revised_case()).case
@@ -242,7 +245,7 @@ def test_a_revised_case_is_counted_by_hand():
     assert duration.ratio == Fraction(6, 5)
 
 
-def test_an_activation_with_no_embargo_in_force_is_no_revision():
+def test_an_activation_with_no_embargo_in_force_is_no_revision() -> None:
     ledger = Ledger()
     ledger.genesis(
         [participant(CM, [status("cm-r", CM, "RECEIVED")])],
@@ -254,17 +257,16 @@ def test_an_activation_with_no_embargo_in_force_is_no_revision():
     assert case.duration.undefined is DurationUndefined.NOT_ENDED
 
 
-def test_an_embargo_that_reached_its_end_time_ended_at_it():
+def test_an_embargo_that_reached_its_end_time_ended_at_it() -> None:
     """The commit stamp is only the latest possible end (CEH-03-015)."""
     ledger = Ledger()
     ledger.standard_genesis()
     seat_vendor(ledger, VENDOR, "VF")
     ledger.add(
-        "remove_embargo_event_from_case",
-        "Remove",
+        "terminate_embargo_on_case",
+        "Update",
         CM,
-        embargo(),
-        content="END_TIME_REACHED",
+        ended_embargo(cause={"kind": "END_TIME_REACHED"}),
     )
     duration = _counts(ledger).case.duration
     assert duration.end == datetime.fromisoformat(EMBARGO_END)
@@ -276,11 +278,10 @@ def test_an_embargo_that_reached_its_end_time_ended_at_it():
 
 def _exit(ledger: Ledger, embargo_id: str = EMBARGO) -> int:
     return ledger.add(
-        "remove_embargo_event_from_case",
-        "Remove",
+        "terminate_embargo_on_case",
+        "Update",
         OWNER,
-        embargo(embargo_id),
-        content="EARLY",
+        ended_embargo(embargo_id, cause={"kind": "OTHER"}),
     )
 
 
@@ -298,7 +299,7 @@ def _valid_vendor(ledger: Ledger, actor: str, *, fixed: bool) -> None:
     )
 
 
-def test_no_embargo_has_no_ratio():
+def test_no_embargo_has_no_ratio() -> None:
     ledger = Ledger()
     ledger.genesis(
         [participant(CM, [status("cm-r", CM, "RECEIVED")])],
@@ -309,7 +310,7 @@ def test_no_embargo_has_no_ratio():
     assert duration.ratio is None
 
 
-def test_an_open_case_waiting_on_a_valid_vendors_fix_has_no_ratio():
+def test_an_open_case_waiting_on_a_valid_vendors_fix_has_no_ratio() -> None:
     ledger = Ledger()
     ledger.standard_genesis()
     _valid_vendor(ledger, VENDOR, fixed=False)
@@ -321,7 +322,9 @@ def test_an_open_case_waiting_on_a_valid_vendors_fix_has_no_ratio():
     assert duration.vendors_without_fix == ()
 
 
-def test_a_closed_case_reports_each_vendor_without_a_fix_beside_the_ratio():
+def test_a_closed_case_reports_each_vendor_without_a_fix_beside_the_ratio() -> (
+    None
+):
     """The ratio is over the vendors with a fix.  Indices: 0 genesis, 1 and
     2 the first vendor, 3 and 4 the second (fix at second 9), 5 the exit
     (second 11), 6 the close."""
@@ -336,7 +339,7 @@ def test_a_closed_case_reports_each_vendor_without_a_fix_beside_the_ratio():
     assert duration.ratio == Fraction(11 - 1, 9 - 1)
 
 
-def test_a_closed_case_with_no_fix_has_no_ratio_and_names_the_vendor():
+def test_a_closed_case_with_no_fix_has_no_ratio_and_names_the_vendor() -> None:
     ledger = Ledger()
     ledger.standard_genesis()
     _valid_vendor(ledger, VENDOR, fixed=False)
@@ -347,7 +350,7 @@ def test_a_closed_case_with_no_fix_has_no_ratio_and_names_the_vendor():
     assert duration.vendors_without_fix == (VENDOR,)
 
 
-def test_every_fix_ready_before_the_embargo_started_has_no_ratio():
+def test_every_fix_ready_before_the_embargo_started_has_no_ratio() -> None:
     ledger = Ledger()
     ledger.genesis(
         [participant(CM, [status("cm-r", CM, "RECEIVED")])],
@@ -407,13 +410,14 @@ _U = DurationUndefined
     ],
 )
 def test_a_duration_holds_exactly_the_times_its_reason_implies(
-    fields, message
-):
+    fields: dict[str, object],
+    message: str,
+) -> None:
     with pytest.raises(ValidationError, match=message):
-        EmbargoDuration(**fields)
+        EmbargoDuration.model_validate(fields)
 
 
-def test_a_participant_is_counted_once():
+def test_a_participant_is_counted_once() -> None:
     with pytest.raises(ValidationError, match="more than once"):
         PathPreferences(
             case_id="c",
@@ -425,7 +429,7 @@ def test_a_participant_is_counted_once():
         )
 
 
-def test_a_recorded_revision_replaces_the_default_and_is_answered():
+def test_a_recorded_revision_replaces_the_default_and_is_answered() -> None:
     """``rcv-embargo``: the reporter's proposal replaces the default embargo,
     and the vendor accepts its Invite (entries 31 and 32)."""
     (history,) = read_case_event_histories(
@@ -438,7 +442,7 @@ def test_a_recorded_revision_replaces_the_default_and_is_answered():
     assert counts.case.duration.ratio is not None
 
 
-def test_a_vendor_whose_report_never_reached_valid_is_not_waited_for():
+def test_a_vendor_whose_report_never_reached_valid_is_not_waited_for() -> None:
     """Only a vendor whose report reached Valid holds the ratio back, or is
     named without a fix.  Indices: 0 genesis, 1 the aware vendor, 2 and 3
     the fixed vendor (fix at second 7), 4 the exit (second 9)."""
@@ -473,7 +477,7 @@ def _history(*events: CaseEvent) -> CaseEventHistory:
     )
 
 
-def test_a_timeout_before_the_close_is_never_the_closes():
+def test_a_timeout_before_the_close_is_never_the_closes() -> None:
     """Even with its deadline after the close: the close's sweep follows it."""
     history = _history(
         _event(
@@ -496,7 +500,7 @@ def test_a_timeout_before_the_close_is_never_the_closes():
     assert (vendor.timed_out, vendor.timed_out_by_close) == (1, 0)
 
 
-def test_a_timeout_after_the_close_with_no_deadline_is_the_closes():
+def test_a_timeout_after_the_close_with_no_deadline_is_the_closes() -> None:
     """A merge can lose the deadline; nothing then shows it had passed."""
     history = _history(
         _event(
@@ -518,14 +522,13 @@ def test_a_timeout_after_the_close_with_no_deadline_is_the_closes():
     assert (vendor.timed_out, vendor.timed_out_by_close) == (0, 1)
 
 
-def test_an_exit_before_the_first_start_is_not_its_end():
+def test_an_exit_before_the_first_start_is_not_its_end() -> None:
     """A merge missing an activation can hold an exit with no start."""
     history = _history(
         _event(
             EventKind.EMBARGO_EXIT,
             1,
             embargo_id=EMBARGO,
-            exit_reason=TerminationReason.EARLY,
         ),
         _event(EventKind.EMBARGO_START, 2, embargo_id=EMBARGO_2),
     )

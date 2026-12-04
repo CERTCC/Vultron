@@ -165,7 +165,7 @@ def _collect_violations() -> frozenset[tuple[str, str]]:
     return frozenset(violations)
 
 
-def test_core_logic_types_no_as2_spelling():
+def test_core_logic_types_no_as2_spelling() -> None:
     """No module under vultron/core/ uses an AS2 spelling outside an alias.
 
     Spec: ARCH-25-002 (ADR-0099), ARCH-20-001.  Issue #3485 AC-1.
@@ -198,7 +198,7 @@ def test_core_logic_types_no_as2_spelling():
     assert actual == KNOWN_VIOLATIONS, "\n\n" + "\n".join(diff_lines)
 
 
-def test_alias_declarations_are_not_flagged():
+def test_alias_declarations_are_not_flagged() -> None:
     """A field declaring an AS2 alias is a declaration, not a violation.
 
     Guards the discriminator itself: without it the ratchet above could be
@@ -217,7 +217,7 @@ def test_alias_declarations_are_not_flagged():
     assert _spellings_used(tree) == set()
 
 
-def test_core_logic_use_is_flagged():
+def test_core_logic_use_is_flagged() -> None:
     """Each shape the fixed sites had is still caught.
 
     One case per repaired category: the subscript write, the ``.get()`` read,
@@ -241,7 +241,7 @@ def test_core_logic_use_is_flagged():
     }
 
 
-def test_prose_is_not_flagged():
+def test_prose_is_not_flagged() -> None:
     """A spelling inside a sentence is prose; a bare literal is not.
 
     The message string is how CLP-07 and RSH-09 diagnostics name the field they
@@ -259,7 +259,7 @@ def test_prose_is_not_flagged():
     assert _spellings_used(tree) == set()
 
 
-def test_scan_actually_reaches_core_modules():
+def test_scan_actually_reaches_core_modules() -> None:
     """The corpus walk sees the core tree, so a green result means something."""
     scanned = [path for path, _tree in _corpus.all_trees(under=_CORE_ROOT)]
     assert len(scanned) > 100
@@ -298,7 +298,7 @@ def test_scan_actually_reaches_core_modules():
 _AS2_NAMESPACE_HOME = "vultron/core/models/base/context.py"
 
 
-def test_core_does_not_reference_the_as2_namespace():
+def test_core_does_not_reference_the_as2_namespace() -> None:
     """No module under vultron/core/ spells the AS2 namespace URI.
 
     Spec: ARCH-01-001, ARCH-20-001.  Issue #3934 item 6.
@@ -321,7 +321,7 @@ def test_core_does_not_reference_the_as2_namespace():
     )
 
 
-def test_the_namespace_scan_can_see_a_violation():
+def test_the_namespace_scan_can_see_a_violation() -> None:
     """The needle is findable, so a green result above means something.
 
     Without this, a misspelled or renamed ``ACTIVITY_STREAMS_NS`` would make

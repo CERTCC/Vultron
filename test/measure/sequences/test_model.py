@@ -14,6 +14,7 @@
 """The per-vendor sequence refuses what the validator would not replay (CEH-05)."""
 
 from datetime import UTC, datetime
+from typing import Any
 
 import pytest
 from pydantic import ValidationError
@@ -53,7 +54,7 @@ def _event(
     )
 
 
-def _sequence(*kinds: CaseEventKind, **overrides) -> CaseStateSequence:
+def _sequence(*kinds: CaseEventKind, **overrides: Any) -> CaseStateSequence:
     events = [_event(kind, i) for i, kind in enumerate(kinds)]
     return CaseStateSequence(
         participant=overrides.get("participant", VENDOR),
@@ -66,7 +67,7 @@ def _sequence(*kinds: CaseEventKind, **overrides) -> CaseStateSequence:
 
 @pytest.mark.spec("CEH-05-004")
 @pytest.mark.spec("CEH-05-005")
-def test_an_incomplete_prefix_is_held():
+def test_an_incomplete_prefix_is_held() -> None:
     sequence = _sequence(CSEvent.V, CSEvent.F, CSEvent.P)
     assert sequence.kinds == (CSEvent.V, CSEvent.F, CSEvent.P)
 
@@ -82,19 +83,21 @@ def test_an_incomplete_prefix_is_held():
     ],
     ids=["PXV", "VD"],
 )
-def test_a_missing_event_before_a_later_one_is_refused(kinds):
+def test_a_missing_event_before_a_later_one_is_refused(
+    kinds: tuple[CSEvent, CSEvent, CSEvent] | tuple[CSEvent, CSEvent],
+) -> None:
     with pytest.raises(ValidationError, match="not a valid case-state"):
         _sequence(*kinds)
 
 
 @pytest.mark.spec("CEH-05-001")
-def test_a_sequence_with_no_vendor_awareness_is_refused():
+def test_a_sequence_with_no_vendor_awareness_is_refused() -> None:
     with pytest.raises(ValidationError, match="no vendor-awareness"):
         _sequence(CSEvent.P)
 
 
 @pytest.mark.spec("CEH-05-002")
-def test_a_report_or_embargo_event_is_refused():
+def test_a_report_or_embargo_event_is_refused() -> None:
     with pytest.raises(ValidationError, match="not a case-state event"):
         _sequence(CSEvent.V, EventKind.REPORT_RECEIVED)
     with pytest.raises(ValidationError, match="not a case-state event"):
@@ -114,24 +117,24 @@ def test_a_report_or_embargo_event_is_refused():
 
 
 @pytest.mark.spec("CEH-05-006")
-def test_another_vendors_event_is_refused():
+def test_another_vendors_event_is_refused() -> None:
     events = [_event(CSEvent.V, 0), _event(CSEvent.F, 1, VENDOR_2)]
     with pytest.raises(ValidationError, match="belongs to"):
         _sequence(events=events)
 
 
-def test_events_out_of_log_order_are_refused():
+def test_events_out_of_log_order_are_refused() -> None:
     events = [_event(CSEvent.V, 3), _event(CSEvent.F, 1)]
     with pytest.raises(ValidationError, match="log order"):
         _sequence(events=events)
 
 
-def test_an_event_repeated_is_refused():
+def test_an_event_repeated_is_refused() -> None:
     with pytest.raises(ValidationError, match="occurs more than once"):
         _sequence(CSEvent.V, CSEvent.V)
 
 
-def test_every_violation_is_named():
+def test_every_violation_is_named() -> None:
     events = [_event(CSEvent.F, 3), _event(EventKind.REPORT_VALID, 1)]
     with pytest.raises(ValidationError) as caught:
         _sequence(events=events)
@@ -144,13 +147,13 @@ def test_every_violation_is_named():
         assert problem in message
 
 
-def test_an_empty_sequence_is_refused():
+def test_an_empty_sequence_is_refused() -> None:
     with pytest.raises(ValidationError, match="at least 1 item"):
         _sequence(events=[])
 
 
 @pytest.mark.spec("CEH-05-007")
-def test_an_unprojectable_participant_states_its_reason():
+def test_an_unprojectable_participant_states_its_reason() -> None:
     with pytest.raises(ValidationError):
         UnprojectableParticipant(
             participant=VENDOR,
@@ -159,7 +162,7 @@ def test_an_unprojectable_participant_states_its_reason():
         )
 
 
-def test_for_participant_finds_only_a_projected_vendor():
+def test_for_participant_finds_only_a_projected_vendor() -> None:
     sequences = CaseStateSequences(
         case_id="urn:uuid:case-1", sequences=[_sequence(CSEvent.V)]
     )
@@ -211,8 +214,10 @@ def _unprojectable(participant: str) -> UnprojectableParticipant:
     ids=["projected-twice", "reported-twice", "both", "out-of-order"],
 )
 def test_the_sequences_answer_each_participant_once_in_order(
-    sequences, unprojectable, problem
-):
+    sequences: list[CaseStateSequence],
+    unprojectable: list[UnprojectableParticipant],
+    problem: str,
+) -> None:
     with pytest.raises(ValidationError, match=problem):
         CaseStateSequences(
             case_id="urn:uuid:case-1",
@@ -241,7 +246,7 @@ def _placed(
 
 
 @pytest.mark.spec("CEH-05-009")
-def test_a_vendor_awareness_moved_to_public_awareness_is_held():
+def test_a_vendor_awareness_moved_to_public_awareness_is_held() -> None:
     sequence = _placed(
         (CSEvent.P, 1, _R), (CSEvent.V, 5, _MOVED), (CSEvent.X, 3, _R)
     )
@@ -251,7 +256,7 @@ def test_a_vendor_awareness_moved_to_public_awareness_is_held():
 
 
 @pytest.mark.spec("CEH-05-009")
-def test_moved_and_implied_members_are_held_together():
+def test_moved_and_implied_members_are_held_together() -> None:
     """Recorded X, A, V: P implied at X, then V moved up past A."""
     sequence = _placed(
         (CSEvent.X, 1, _R),
@@ -319,13 +324,15 @@ def test_moved_and_implied_members_are_held_together():
         "moved-before-only-implied",
     ],
 )
-def test_a_misplaced_event_is_refused(members, problem):
+def test_a_misplaced_event_is_refused(
+    members: list[tuple[CSEvent, int, Placement]], problem: str
+) -> None:
     with pytest.raises(ValidationError, match=problem):
         _placed(*members)
 
 
 @pytest.mark.spec("CEH-05-009")
-def test_every_transient_state_has_exactly_one_way_out():
+def test_every_transient_state_has_exactly_one_way_out() -> None:
     """The projection takes a transient state's forced event; the model
     must name exactly one for each (CSB-17-003)."""
     forcing = {

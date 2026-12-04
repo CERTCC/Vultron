@@ -15,15 +15,13 @@
       "EmbargoPolicy": "vultron:EmbargoPolicy",
       "ParticipantStatus": "vultron:ParticipantStatus",
       "ProcessingFault": "vultron:ProcessingFault",
+      "Product": "vultron:Product",
+      "ProductStatus": "vultron:ProductStatus",
       "Redacted": "vultron:Redacted",
       "Refuse": "vultron:Refuse",
       "VulnerabilityCase": "vultron:VulnerabilityCase",
       "VulnerabilityItem": "vultron:VulnerabilityItem",
       "VulnerabilityReport": "vultron:VulnerabilityReport",
-      "activeEmbargo": {
-        "@id": "vultron:activeEmbargo",
-        "@type": "@id"
-      },
       "activeParticipants": {
         "@id": "vultron:activeParticipants",
         "@type": "@id",
@@ -34,12 +32,16 @@
         "@type": "@id",
         "@container": "@index"
       },
-      "caseActivity": {
-        "@id": "vultron:caseActivity",
-        "@type": "@id",
-        "@container": "@set"
+      "attacksObserved": "vultron:attacksObserved",
+      "beginningProductReference": {
+        "@id": "vultron:beginningProductReference",
+        "@type": "@id"
       },
-      "caseEngagement": "vultron:caseEngagement",
+      "branches": {
+        "@id": "vultron:branches",
+        "@type": "@json"
+      },
+      "caseInputs": "vultron:caseInputs",
       "caseParticipants": {
         "@id": "vultron:caseParticipants",
         "@type": "@id",
@@ -65,6 +67,10 @@
       },
       "category": "vultron:category",
       "cause": "vultron:cause",
+      "causedBy": {
+        "@id": "vultron:causedBy",
+        "@type": "@id"
+      },
       "childCases": {
         "@id": "vultron:childCases",
         "@type": "@id",
@@ -74,13 +80,9 @@
         "@id": "vultron:cvdRole",
         "@container": "@set"
       },
-      "cve": "vultron:cve",
       "dState": "vultron:dState",
+      "disclosureDate": "vultron:disclosureDate",
       "emState": "vultron:emState",
-      "embargo": {
-        "@id": "vultron:embargo",
-        "@type": "@id"
-      },
       "embargoConsents": {
         "@id": "vultron:embargoConsents",
         "@container": "@set"
@@ -96,17 +98,32 @@
       },
       "entryHash": "vultron:entryHash",
       "expectedSenderSequence": "vultron:expectedSenderSequence",
+      "exploitPublic": "vultron:exploitPublic",
       "failureClass": {
         "@id": "vultron:failureClass",
         "@type": "@id"
       },
+      "flags": {
+        "@id": "vultron:flags",
+        "@type": "@json"
+      },
       "genesisHash": "vultron:genesisHash",
+      "identifier": "vultron:identifier",
       "ids": {
         "@id": "vultron:ids",
         "@container": "@set"
       },
+      "intendedAudience": "vultron:intendedAudience",
+      "inviteeProducts": {
+        "@id": "vultron:inviteeProducts",
+        "@container": "@list"
+      },
       "joined": "vultron:joined",
       "kind": "vultron:kind",
+      "ledgerEntries": {
+        "@id": "vultron:ledgerEntries",
+        "@container": "@list"
+      },
       "ledgerPosition": "vultron:ledgerPosition",
       "logIndex": "vultron:logIndex",
       "logObjectId": {
@@ -118,6 +135,10 @@
       "notes": {
         "@id": "vultron:notes",
         "@type": "@id",
+        "@container": "@list"
+      },
+      "ownerProducts": {
+        "@id": "vultron:ownerProducts",
         "@container": "@list"
       },
       "parentCases": {
@@ -140,9 +161,34 @@
       },
       "preferredDuration": "vultron:preferredDuration",
       "prevLogHash": "vultron:prevLogHash",
+      "product": {
+        "@id": "vultron:product",
+        "@type": "@id"
+      },
+      "productIdentificationHelper": {
+        "@id": "vultron:productIdentificationHelper",
+        "@type": "@json"
+      },
+      "productKey": "vultron:productKey",
+      "productStatus": {
+        "@id": "vultron:productStatus",
+        "@container": "@set"
+      },
+      "productStatuses": {
+        "@id": "vultron:productStatuses",
+        "@container": "@list"
+      },
+      "products": {
+        "@id": "vultron:products",
+        "@container": "@list"
+      },
       "proposedEmbargo": {
         "@id": "vultron:proposedEmbargo",
         "@type": "@id"
+      },
+      "proposedItems": {
+        "@id": "vultron:proposedItems",
+        "@container": "@list"
       },
       "proposerCaseRoles": {
         "@id": "vultron:proposerCaseRoles",
@@ -150,10 +196,19 @@
       },
       "pxaState": "vultron:pxaState",
       "receivedAt": "vultron:receivedAt",
+      "referenceLinks": {
+        "@id": "vultron:referenceLinks",
+        "@type": "@id",
+        "@container": "@set"
+      },
       "references": {
         "@id": "vultron:references",
         "@type": "@id",
         "@container": "@set"
+      },
+      "remediations": {
+        "@id": "vultron:remediations",
+        "@type": "@json"
       },
       "removalActivity": {
         "@id": "vultron:removalActivity",
@@ -162,6 +217,11 @@
       "replaces": {
         "@id": "vultron:replaces",
         "@type": "@id"
+      },
+      "reportStatements": "vultron:reportStatements",
+      "reporterStatuses": {
+        "@id": "vultron:reporterStatuses",
+        "@container": "@list"
       },
       "rmState": "vultron:rmState",
       "role": "vultron:role",
@@ -184,22 +244,33 @@
       "state": "vultron:state",
       "status": "vultron:status",
       "stubSummary": "vultron:stubSummary",
-      "suggestedRoles": {
-        "@id": "vultron:suggestedRoles",
-        "@container": "@set"
+      "subpaths": {
+        "@id": "vultron:subpaths",
+        "@type": "@json"
       },
       "systemName": "vultron:systemName",
       "term": "vultron:term",
       "termination": "vultron:termination",
-      "terminationCause": "vultron:terminationCause",
-      "title": "vultron:title",
-      "trackingId": "vultron:trackingId",
+      "tracker": "vultron:tracker",
+      "trackingIds": {
+        "@id": "vultron:trackingIds",
+        "@container": "@set"
+      },
+      "value": "vultron:value",
       "vendors": {
         "@id": "vultron:vendors",
         "@type": "@id",
         "@container": "@set"
       },
       "vfState": "vultron:vfState",
+      "vulNotes": {
+        "@id": "vultron:vulNotes",
+        "@container": "@list"
+      },
+      "vulnerabilityItem": {
+        "@id": "vultron:vulnerabilityItem",
+        "@type": "@id"
+      },
       "vulnerabilityItems": {
         "@id": "vultron:vulnerabilityItems",
         "@type": "@id",
@@ -213,6 +284,12 @@
     }
   ],
   "@graph": [
+    {
+      "@id": "vultron:EmbargoEvent",
+      "http://www.w3.org/2000/01/rdf-schema#subClassOf": {
+        "@id": "as:Event"
+      }
+    },
     {
       "@id": "vultron:Refuse",
       "http://www.w3.org/2000/01/rdf-schema#subClassOf": {

@@ -28,7 +28,7 @@ import subprocess
 import sys
 import threading
 import time
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from unittest.mock import AsyncMock, patch
 
@@ -55,7 +55,7 @@ STREAM_PATH = (
 )
 
 
-def _wait_until(predicate, timeout: float = 10.0) -> None:
+def _wait_until(predicate: Callable[[], bool], timeout: float = 10.0) -> None:
     deadline = time.monotonic() + timeout
     while not predicate():
         if time.monotonic() > deadline:
@@ -120,7 +120,9 @@ def _commit(client: httpx.Client, label: str) -> int:
     return int(response.json()["log_index"])
 
 
-def test_connect_replay_commit_receive_disconnect(base_url: str, caplog):
+def test_connect_replay_commit_receive_disconnect(
+    base_url: str, caplog: pytest.LogCaptureFixture
+) -> None:
     """AC-4: connect → existing entries → commit → receive it → disconnect."""
     with httpx.Client(base_url=base_url, timeout=10) as client:
         first = _commit(client, "before_connect_0")
@@ -162,7 +164,7 @@ def test_connect_replay_commit_receive_disconnect(base_url: str, caplog):
 # Readiness gets 60s because the child's start-up passes 30s on a machine
 # saturated by a full xdist run (#5468).
 @pytest.mark.timeout(180)
-def test_sigterm_sends_close_and_lets_the_server_exit(tmp_path: Path):
+def test_sigterm_sends_close_and_lets_the_server_exit(tmp_path: Path) -> None:
     """A real SIGTERM ends an open stream with ``event: close``.
 
     uvicorn waits for open connections before running lifespan shutdown, so

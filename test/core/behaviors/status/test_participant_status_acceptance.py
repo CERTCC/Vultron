@@ -15,26 +15,32 @@
 
 """Whole accept or reject of a received ParticipantStatus (RSH-09, ADR-0107).
 
-An inbound ``Add(ParticipantStatus)[target=CaseParticipant]`` states the sender's whole
-status.  The CASE_MANAGER records it exactly as received, or refuses all of it
-and tells the sender every reason; it never records a status nobody sent.  This
-replaced the per-dimension partial accept of RSH-05 (#3741).
+An inbound ``Add(ParticipantStatus, target=<participant>/statuses)`` states the
+sender's whole status. The CASE_MANAGER records it exactly as received, or
+refuses all of it and tells the sender every reason; it never records a status
+nobody sent. This replaced the per-dimension partial accept of RSH-05 (#3741).
 
 Per specs/received-status-handling.yaml RSH-09.
 """
 
 import dataclasses
 import logging
+from collections.abc import Callable, Iterable
 from typing import Any, cast
 
 import pytest
+from py_trees.behaviour import Behaviour
 from py_trees.common import Status
 
 from test.support.act_clock import ACT_AT
 from test.support.act_runner import run_tree
 from test.support.case_owner import CASE_OWNER_ID
 from test.support.objects import authored_at, make, with_times
-from test.support.received import received_event
+from test.support.received import (
+    MakePayload,
+    delivered_body,
+    received_event,
+)
 from test.support.rm_declaration import (
     ACTOR_ID,
     CASE_ID,
@@ -49,13 +55,14 @@ from test.support.rm_declaration import (
     recorded_rm,
     seed_case as _seed_case,
 )
+from test.support.signing import resigned
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.adapters.driven.sync_activity_adapter import SyncActivityAdapter
 from vultron.adapters.driven.trigger_activity_adapter import (
     TriggerActivityAdapter,
 )
 from vultron.adapters.driven.wire_render.as2 import As2WireRenderAdapter
-from vultron.core.behaviors.bridge import BTBridge
+from vultron.core.behaviors.bridge import BTBridge, BTExecutionResult
 from vultron.core.behaviors.status.add_participant_status_tree import (
     add_participant_status_tree,
 )
@@ -78,8 +85,12 @@ from vultron.core.models.dimensions import (
     RmDimension,
     VfDimension,
 )
-from vultron.core.models.events.sync import AnnounceLogEntryReceivedEvent
-from vultron.core.models.participant_status import ParticipantStatus
+from vultron.core.models.events.sync import AddLogEntryReceivedEvent
+from vultron.core.models.participant_status import (
+    ParticipantStatus,
+    ParticipantTrackingId,
+)
+from vultron.core.states.composite_state_invariants import EntailmentViolation
 from vultron.core.states.cs import CS_d, CS_pxa, CS_vf
 from vultron.core.states.em import EM
 from vultron.core.states.rm import RM
@@ -87,10 +98,12 @@ from vultron.core.use_cases.received.status import (
     AddParticipantStatusToParticipantReceivedUseCase,
 )
 from vultron.enums.roles import CVDRole
+from vultron.wire.as2 import signing
 from vultron.wire.as2.factories import (
+    add_log_entry_activity,
     add_status_to_participant_activity,
-    announce_log_entry_activity,
 )
+from vultron.wire.as2.parser import parse_activity
 from vultron.wire.as2.vocab.objects.case_ledger_entry import (
     as_CaseLedgerEntry as WireCaseLedgerEntry,
 )
@@ -102,6 +115,9 @@ from vultron.wire.as2.vocab.objects.case_status import (
 from vultron.wire.as2.vocab.objects.vulnerability_case import (
     as_VulnerabilityCase,
 )
+
+#: The ``store_for`` fixture: opens the store of a given actor.
+StoreFor = Callable[[str], SqliteDataLayer]
 
 # The case, its participants and ``store_for`` are shared with the
 # activity-typed RM handler tests, so both paths run against one table of
@@ -124,13 +140,13 @@ _VENDOR_DEPLOYER = [CVDRole.VENDOR, CVDRole.DEPLOYER]
 # ---------------------------------------------------------------------------
 
 
-def _state_name(value: Any) -> str | None:
+def _state_name(value: object) -> str | None:
     if value is None:
         return None
     return getattr(value, "name", None) or str(value)
 
 
-def _dim_state(obj: Any, core_field: str, wire_field: str) -> str | None:
+def _dim_state(obj: object, core_field: str, wire_field: str) -> str | None:
     if isinstance(obj, dict):
         nested = obj.get(core_field)
         if isinstance(nested, dict):
@@ -142,26 +158,28 @@ def _dim_state(obj: Any, core_field: str, wire_field: str) -> str | None:
     return None
 
 
-def _rm_of(obj: Any) -> str | None:
+def _rm_of(obj: object) -> str | None:
     return _dim_state(obj, "rm", "rmState")
 
 
-def _vf_of(obj: Any) -> str | None:
+def _vf_of(obj: object) -> str | None:
     return _dim_state(obj, "vf", "vfState")
 
 
-def _case_status_of(obj: Any) -> Any:
+def _case_status_of(obj: object) -> object:
     if isinstance(obj, dict):
         return obj.get("case_status") or obj.get("caseStatus")
     return getattr(obj, "case_status", None)
 
 
-def _pxa_of(obj: Any) -> str | None:
+def _pxa_of(obj: object) -> str | None:
     cs = _case_status_of(obj)
     return None if cs is None else _dim_state(cs, "pxa", "pxaState")
 
 
-def _latest_status(dl: SqliteDataLayer, participant_id: str) -> Any:
+def _latest_status(
+    dl: SqliteDataLayer, participant_id: str
+) -> ParticipantStatus:
     participant = cast(CaseParticipant, dl.read(participant_id))
     assert participant is not None
     assert participant.participant_statuses
@@ -181,7 +199,7 @@ def _ledger_entries(dl: SqliteDataLayer) -> list[CaseLedgerEntry]:
         cast(CaseLedgerEntry, obj)
         for obj in dl.list_objects("CaseLedgerEntry")
         if isinstance(obj, CaseLedgerEntry)
-        and cast(CaseLedgerEntry, obj).case_id == CASE_ID
+        and cast(CaseLedgerEntry, obj).context == CASE_ID
     ]
     return sorted(entries, key=lambda e: e.log_index)
 
@@ -240,7 +258,9 @@ def _asserted_status(
     )
 
 
-def _with_d(status: as_ParticipantStatus, d_state: CS_d | None) -> Any:
+def _with_d(
+    status: as_ParticipantStatus, d_state: CS_d | None
+) -> as_ParticipantStatus:
     return status.model_copy(
         update={"d": None if d_state is None else DDimension(state=d_state)}
     )
@@ -250,18 +270,21 @@ def _run_tree(
     dl: SqliteDataLayer,
     asserted: as_ParticipantStatus,
     executing_actor_id: str,
-    make_payload: Any,
+    make_payload: MakePayload,
     anomaly: dict | None = None,
-) -> Any:
+    omitted: tuple[str, ...] = (),
+) -> BTExecutionResult:
     """Run the full ``add_participant_status_tree`` for *asserted*.
 
     When *anomaly* is provided, the tree is wrapped in an
     :class:`RMAnomalyProbe` that records the ``BB_RM_ANOMALY`` the run
-    published under ``anomaly["anomaly"]``.
+    published under ``anomaly["anomaly"]``.  *omitted* names keys the
+    delivered status leaves out of its wire form, as a sender that never
+    states them would (CM-35-004).
     """
     activity = add_status_to_participant_activity(
         status=asserted,
-        target=make(
+        participant=make(
             as_CaseParticipant,
             id_=PARTICIPANT_ID,
             context=CASE_ID,
@@ -277,7 +300,16 @@ def _run_tree(
         ),
         at=authored_at(),
     )
-    event = make_payload(activity, at=dl)
+    if omitted:
+
+        def _drop(body: dict[str, Any]) -> None:
+            for key in omitted:
+                del body["object"][key]
+
+        sent = resigned(delivered_body(activity, at=dl), alter=_drop)
+        event = make_payload(parse_activity(sent), as_sent=True)
+    else:
+        event = make_payload(activity, at=dl)
     bridge = BTBridge(
         datalayer=dl,
         trigger_activity=TriggerActivityAdapter(dl),
@@ -304,7 +336,11 @@ def _run_tree(
 
 
 def _refused(
-    current: Any, asserted: Any, roles: Any = (), *, history: Any = ()
+    current: ParticipantStatus,
+    asserted: ParticipantStatus,
+    roles: Iterable[CVDRole] = (),
+    *,
+    history: Iterable[ParticipantStatus] = (),
 ) -> list[str]:
     """Return the refused dimension names, in report order.
 
@@ -314,7 +350,7 @@ def _refused(
     return [
         r.dimension
         for r in participant_status_refusals(
-            [*history, current], asserted, roles=list(roles)
+            [*history, current], asserted, recorded_roles=list(roles)
         )
     ]
 
@@ -330,8 +366,8 @@ class TestAcceptedStatusIsRecordedAsSent:
     @pytest.mark.spec("RSH-09-001")
     @pytest.mark.spec("RSH-09-010")
     def test_the_participant_and_the_ledger_hold_the_received_status(
-        self, store_for, make_payload
-    ):
+        self, store_for: StoreFor, make_payload: Callable[..., Any]
+    ) -> None:
         dl = store_for(CASE_MANAGER_ID)
         current = _current_status(RM.ACCEPTED, CS_vf.Vf, CS_pxa.pxa)
         asserted = _asserted_status(RM.ACCEPTED, CS_vf.VF, CS_pxa.Pxa)
@@ -365,8 +401,8 @@ class TestAcceptedStatusIsRecordedAsSent:
 
     @pytest.mark.spec("RSH-09-010")
     def test_an_omitted_dimension_is_recorded_as_omitted(
-        self, store_for, make_payload
-    ):
+        self, store_for: StoreFor, make_payload: Callable[..., Any]
+    ) -> None:
         """The receiver's own values are not filled into what the sender left
         out: the recorded status is the one sent (ADR-0075, CLP-07-013)."""
         dl = store_for(CASE_MANAGER_ID)
@@ -388,10 +424,92 @@ class TestAcceptedStatusIsRecordedAsSent:
         assert "vfState" not in snap
         assert "caseStatus" not in snap
 
+    @pytest.mark.spec("RSH-09-010")
+    @pytest.mark.spec("CLP-07-011")
+    def test_an_omitted_tracking_id_list_is_recorded_as_received(
+        self, store_for: StoreFor, make_payload: Callable[..., Any]
+    ) -> None:
+        """A received status with no ``trackingIds`` is stored and ledgered
+        exactly as sent, so its sender's proof still verifies (SIG-04-002).
+
+        The CASE_MANAGER fills nothing in: the received-claim carry-over of
+        the previous set is #6654's, so until then the
+        stored status holds no tracking IDs."""
+        current = make(
+            as_ParticipantStatus,
+            id_=f"{PARTICIPANT_ID}/statuses/current-tracked",
+            context=CASE_ID,
+            rm=RmDimension(state=RM.ACCEPTED),
+            vf=VfDimension(state=CS_vf.Vf),
+            tracking_ids=[{"value": "SEC-1234", "tracker": "PSIRT"}],
+        )
+        asserted = _asserted_status(RM.ACCEPTED, CS_vf.VF, None)
+        dl = store_for(CASE_MANAGER_ID)
+        _seed_case(dl, current, asserted)
+
+        result = _run_tree(
+            dl,
+            asserted,
+            CASE_MANAGER_ID,
+            make_payload,
+            omitted=("trackingIds",),
+        )
+        assert result.status == Status.SUCCESS, result.feedback_message
+
+        latest = _latest_status(dl, PARTICIPANT_ID)
+        assert latest.id_ == ASSERTED_STATUS_ID
+        assert latest.tracking_ids == []
+        (entry,) = _receipt_entries(dl)
+        snapshot = entry.payload_snapshot
+        assert "trackingIds" not in snapshot["object"]
+        assert "proof" in snapshot
+        signing.verify(
+            snapshot,
+            signing.seeded_signing_key(ACTOR_ID).public_key_multibase,
+        )
+
+    @pytest.mark.spec("CM-35-005")
+    @pytest.mark.spec("RSH-09-010")
+    @pytest.mark.parametrize(
+        "sent_ids", [[{"value": "48812"}], []], ids=["replaced", "cleared"]
+    )
+    def test_a_sent_tracking_id_list_is_recorded_as_sent(
+        self,
+        store_for: StoreFor,
+        make_payload: Callable[..., Any],
+        sent_ids: list[dict[str, str]],
+    ) -> None:
+        """A sent list, ``[]`` included, replaces the set: nothing is filled."""
+        current = make(
+            as_ParticipantStatus,
+            id_=f"{PARTICIPANT_ID}/statuses/current-tracked",
+            context=CASE_ID,
+            rm=RmDimension(state=RM.ACCEPTED),
+            vf=VfDimension(state=CS_vf.Vf),
+            tracking_ids=[{"value": "SEC-1234", "tracker": "PSIRT"}],
+        )
+        asserted = _asserted_status(RM.ACCEPTED, CS_vf.VF, None)
+        asserted.tracking_ids = [
+            ParticipantTrackingId.model_validate(i) for i in sent_ids
+        ]
+        dl = store_for(CASE_MANAGER_ID)
+        _seed_case(dl, current, asserted)
+
+        result = _run_tree(dl, asserted, CASE_MANAGER_ID, make_payload)
+        assert result.status == Status.SUCCESS, result.feedback_message
+
+        latest = _latest_status(dl, PARTICIPANT_ID)
+        assert latest.id_ == ASSERTED_STATUS_ID
+        assert [
+            e.model_dump(exclude_none=True) for e in latest.tracking_ids
+        ] == sent_ids
+        (entry,) = _receipt_entries(dl)
+        assert entry.payload_snapshot["object"]["trackingIds"] == sent_ids
+
     @pytest.mark.spec("RSH-09-001")
     def test_a_status_reaching_closed_records_its_vf_advance(
-        self, store_for, make_payload
-    ):
+        self, store_for: StoreFor, make_payload: Callable[..., Any]
+    ) -> None:
         """A vendor whose fix is ready as it closes has both recorded."""
         dl = store_for(CASE_MANAGER_ID)
         current = _current_status(RM.ACCEPTED, CS_vf.Vf, CS_pxa.pxa)
@@ -431,8 +549,8 @@ class TestPxaReportFromAnyRole:
 
     @pytest.mark.spec("RSH-09-009")
     def test_an_observers_pxa_report_is_recorded(
-        self, store_for, make_payload
-    ):
+        self, store_for: StoreFor, make_payload: Callable[..., Any]
+    ) -> None:
         dl = store_for(CASE_MANAGER_ID)
         current = _current_status(RM.ACCEPTED, None, CS_pxa.pxa)
         asserted = _asserted_status(RM.ACCEPTED, None, CS_pxa.Pxa)
@@ -446,8 +564,8 @@ class TestPxaReportFromAnyRole:
 
     @pytest.mark.spec("RSH-09-009", "RSH-09-003")
     def test_the_same_observer_is_refused_a_fix_readiness_claim(
-        self, store_for, make_payload
-    ):
+        self, store_for: StoreFor, make_payload: Callable[..., Any]
+    ) -> None:
         """Control: the sender really is judged as an Observer."""
         dl = store_for(CASE_MANAGER_ID)
         current = _current_status(RM.ACCEPTED, CS_vf.Vf, CS_pxa.pxa)
@@ -474,8 +592,8 @@ class TestRefusedStatusIsRefusedWhole:
 
     @pytest.mark.spec("RSH-09-002")
     def test_a_regressive_rm_refuses_the_forward_vf_and_pxa_with_it(
-        self, store_for, make_payload
-    ):
+        self, store_for: StoreFor, make_payload: Callable[..., Any]
+    ) -> None:
         """No part of the update is appended, committed or adopted.  The one
         entry is the CASE_MANAGER's own RSH-06-004 note on the regression
         (CLP-10-022)."""
@@ -505,8 +623,8 @@ class TestRefusedStatusIsRefusedWhole:
 
     @pytest.mark.spec("RSH-09-011")
     def test_the_refusal_names_every_refused_dimension_and_why(
-        self, store_for, make_payload
-    ):
+        self, store_for: StoreFor, make_payload: Callable[..., Any]
+    ) -> None:
         dl = store_for(CASE_MANAGER_ID)
         current = _current_status(RM.ACCEPTED, CS_vf.VF, CS_pxa.Pxa)
         asserted = _asserted_status(RM.VALID, CS_vf.Vf, CS_pxa.pxa)
@@ -525,8 +643,11 @@ class TestRefusedStatusIsRefusedWhole:
 
     @pytest.mark.spec("SL-03-003", "SL-03-004")
     def test_the_refusal_is_one_debug_fact_from_the_check(
-        self, store_for, make_payload, caplog
-    ):
+        self,
+        store_for: StoreFor,
+        make_payload: Callable[..., Any],
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
         """The acceptance check logs the refused dimensions as a DEBUG fact;
         the received runner logs the refusal (#6477)."""
         dl = store_for(CASE_MANAGER_ID)
@@ -551,8 +672,8 @@ class TestRefusedStatusIsRefusedWhole:
 
     @pytest.mark.spec("RSH-09-002", "CM-23-018")
     def test_a_closed_participants_later_update_is_refused(
-        self, store_for, make_payload
-    ):
+        self, store_for: StoreFor, make_payload: Callable[..., Any]
+    ) -> None:
         dl = store_for(CASE_MANAGER_ID)
         current = _current_status(RM.CLOSED, CS_vf.Vf, CS_pxa.pxa)
         asserted = _asserted_status(RM.CLOSED, CS_vf.VF, CS_pxa.pxa)
@@ -567,8 +688,8 @@ class TestRefusedStatusIsRefusedWhole:
 
     @pytest.mark.spec("RSH-09-004", "CSB-18-001")
     def test_an_impossible_status_is_never_committed(
-        self, store_for, make_payload
-    ):
+        self, store_for: StoreFor, make_payload: Callable[..., Any]
+    ) -> None:
         """#2906 end-to-end: a ready fix before the report is accepted never
         reaches the hash-chained ledger, so no replica is asked to apply a
         state it would refuse (RSH-09-006)."""
@@ -595,7 +716,9 @@ class TestNothingToJudge:
     the append subtree reports a missing participant or status itself."""
 
     @staticmethod
-    def _node(fallback: Any = None) -> CheckParticipantStatusAcceptableNode:
+    def _node(
+        fallback: ParticipantStatus | None = None,
+    ) -> CheckParticipantStatusAcceptableNode:
         return CheckParticipantStatusAcceptableNode(
             participant_id=PARTICIPANT_ID,
             status_id=ASSERTED_STATUS_ID,
@@ -603,17 +726,17 @@ class TestNothingToJudge:
         )
 
     @staticmethod
-    def _tick(dl: SqliteDataLayer, node: Any) -> Status:
+    def _tick(dl: SqliteDataLayer, node: Behaviour) -> Status:
         bridge = BTBridge(datalayer=dl)
         return run_tree(bridge, tree=node, actor_id=CASE_MANAGER_ID).status
 
     @pytest.mark.spec("RSH-09-001")
-    def test_an_unknown_participant_passes(self, store_for):
+    def test_an_unknown_participant_passes(self, store_for: StoreFor) -> None:
         dl = store_for(CASE_MANAGER_ID)
         assert self._tick(dl, self._node()) == Status.SUCCESS
 
     @pytest.mark.spec("RSH-09-001")
-    def test_a_redelivered_status_passes(self, store_for):
+    def test_a_redelivered_status_passes(self, store_for: StoreFor) -> None:
         """Idempotent re-delivery: the status is already on the participant."""
         dl = store_for(CASE_MANAGER_ID)
         current = _current_status(RM.ACCEPTED, None, CS_pxa.pxa)
@@ -624,13 +747,17 @@ class TestNothingToJudge:
         assert self._tick(dl, node) == Status.SUCCESS
 
     @pytest.mark.spec("RSH-09-001")
-    def test_an_unresolvable_assertion_passes(self, store_for):
+    def test_an_unresolvable_assertion_passes(
+        self, store_for: StoreFor
+    ) -> None:
         dl = store_for(CASE_MANAGER_ID)
         _seed_case(dl, _current_status(RM.ACCEPTED, None, CS_pxa.pxa), None)
         assert self._tick(dl, self._node()) == Status.SUCCESS
 
     @pytest.mark.spec("RSH-09-003")
-    def test_the_inline_status_is_judged_when_not_stored(self, store_for):
+    def test_the_inline_status_is_judged_when_not_stored(
+        self, store_for: StoreFor
+    ) -> None:
         """The fallback object is what the activity carried inline."""
         dl = store_for(CASE_MANAGER_ID)
         _seed_case(dl, _current_status(RM.ACCEPTED, None, CS_pxa.pxa), None)
@@ -649,39 +776,39 @@ class TestAcceptanceRules:
     """Each rule refuses the whole status; an omission is not a claim."""
 
     @pytest.mark.spec("RSH-09-003")
-    def test_a_forward_status_is_accepted(self):
+    def test_a_forward_status_is_accepted(self) -> None:
         current = _current_status(RM.ACCEPTED, CS_vf.Vf, CS_pxa.pxa)
         asserted = _asserted_status(RM.ACCEPTED, CS_vf.VF, CS_pxa.PXa)
         assert _refused(current, asserted, _VENDOR) == []
 
     @pytest.mark.spec("RSH-09-003", "RSH-06-001")
-    def test_a_non_adjacent_forward_rm_move_is_accepted(self):
+    def test_a_non_adjacent_forward_rm_move_is_accepted(self) -> None:
         current = _current_status(RM.RECEIVED, None, CS_pxa.pxa)
         asserted = _asserted_status(RM.ACCEPTED, None, None)
         assert _refused(current, asserted) == []
 
     @pytest.mark.spec("RSH-09-003", "RSH-06-002")
-    def test_a_backward_rm_move_is_refused(self):
+    def test_a_backward_rm_move_is_refused(self) -> None:
         current = _current_status(RM.ACCEPTED, None, CS_pxa.pxa)
         asserted = _asserted_status(RM.VALID, None, None)
         assert _refused(current, asserted) == ["rm"]
 
     @pytest.mark.spec("RSH-09-003")
-    def test_any_status_from_a_closed_participant_is_refused(self):
+    def test_any_status_from_a_closed_participant_is_refused(self) -> None:
         """``CLOSED`` is terminal, a restated ``CLOSED`` included."""
         current = _current_status(RM.CLOSED, CS_vf.VF, CS_pxa.pxa)
         asserted = _asserted_status(RM.CLOSED, CS_vf.VF, CS_pxa.pxa)
         assert _refused(current, asserted, _VENDOR) == ["rm"]
 
     @pytest.mark.spec("RSH-09-003")
-    def test_a_vf_value_needs_the_vendor_role(self):
+    def test_a_vf_value_needs_the_vendor_role(self) -> None:
         current = _current_status(RM.ACCEPTED, CS_vf.Vf, CS_pxa.pxa)
         asserted = _asserted_status(RM.ACCEPTED, CS_vf.VF, CS_pxa.pxa)
         assert _refused(current, asserted, [CVDRole.COORDINATOR]) == ["vf"]
         assert _refused(current, asserted, _VENDOR) == []
 
     @pytest.mark.spec("RSH-09-003")
-    def test_a_d_value_needs_the_deployer_role(self):
+    def test_a_d_value_needs_the_deployer_role(self) -> None:
         current = _with_d(
             _current_status(RM.ACCEPTED, CS_vf.VF, CS_pxa.pxa), CS_d.d
         )
@@ -692,13 +819,13 @@ class TestAcceptanceRules:
         assert _refused(current, asserted, _VENDOR_DEPLOYER) == []
 
     @pytest.mark.spec("RSH-09-003")
-    def test_a_vf_regression_is_refused(self):
+    def test_a_vf_regression_is_refused(self) -> None:
         current = _current_status(RM.ACCEPTED, CS_vf.VF, CS_pxa.pxa)
         asserted = _asserted_status(RM.ACCEPTED, CS_vf.Vf, CS_pxa.pxa)
         assert _refused(current, asserted, _VENDOR) == ["vf"]
 
     @pytest.mark.spec("RSH-09-003")
-    def test_a_d_regression_is_refused(self):
+    def test_a_d_regression_is_refused(self) -> None:
         current = _with_d(
             _current_status(RM.ACCEPTED, CS_vf.VF, CS_pxa.pxa), CS_d.D
         )
@@ -708,7 +835,7 @@ class TestAcceptanceRules:
         assert _refused(current, asserted, _VENDOR_DEPLOYER) == ["d"]
 
     @pytest.mark.spec("RSH-09-003")
-    def test_a_pxa_regression_is_refused(self):
+    def test_a_pxa_regression_is_refused(self) -> None:
         current = _current_status(RM.ACCEPTED, None, CS_pxa.Pxa)
         asserted = _asserted_status(RM.ACCEPTED, None, CS_pxa.pxa)
         assert _refused(current, asserted) == ["pxa"]
@@ -724,20 +851,22 @@ class TestAcceptanceRules:
         [CS_pxa.Pxa, CS_pxa.pXa, CS_pxa.pxA],
         ids=["public", "exploit", "attacks"],
     )
-    def test_a_pxa_report_needs_no_role(self, roles, asserted_pxa):
+    def test_a_pxa_report_needs_no_role(
+        self, roles: list[CVDRole], asserted_pxa: CS_pxa
+    ) -> None:
         """P, X and A are world state: no role is needed to report them."""
         current = _current_status(RM.ACCEPTED, None, CS_pxa.pxa)
         asserted = _asserted_status(RM.ACCEPTED, None, asserted_pxa)
         assert _refused(current, asserted, roles) == []
 
     @pytest.mark.spec("RSH-09-003")
-    def test_a_multi_step_pxa_advance_is_accepted(self):
+    def test_a_multi_step_pxa_advance_is_accepted(self) -> None:
         current = _current_status(RM.ACCEPTED, None, CS_pxa.pxa)
         asserted = _asserted_status(RM.ACCEPTED, None, CS_pxa.PXA)
         assert _refused(current, asserted) == []
 
     @pytest.mark.spec("RSH-09-003")
-    def test_an_omitted_dimension_is_not_refused(self):
+    def test_an_omitted_dimension_is_not_refused(self) -> None:
         """A sender that says nothing about vf, d or the case makes no claim
         to refuse, whatever the receiver holds for them."""
         current = _with_d(
@@ -747,7 +876,7 @@ class TestAcceptanceRules:
         assert _refused(current, asserted, _VENDOR_DEPLOYER) == []
 
     @pytest.mark.spec("RSH-09-003")
-    def test_an_omission_does_not_reset_the_baseline(self):
+    def test_an_omission_does_not_reset_the_baseline(self) -> None:
         """``VF`` recorded, then a status without ``vf``: a later ``vf`` is
         still a backward move from the last recorded ``VF``, and a P/X/A
         regression likewise reaches past a status that omitted it."""
@@ -755,7 +884,8 @@ class TestAcceptanceRules:
         latest = _asserted_status(
             RM.ACCEPTED, None, None, status_id=f"{ASSERTED_STATUS_ID}-0"
         )
-        assert latest.vf is None and latest.case_status is None
+        assert latest.vf is None
+        assert latest.case_status is None
         asserted = _asserted_status(RM.ACCEPTED, CS_vf.Vf, CS_pxa.pxa)
         assert _refused(latest, asserted, _VENDOR, history=[earlier]) == [
             "vf",
@@ -763,7 +893,7 @@ class TestAcceptanceRules:
         ]
 
     @pytest.mark.spec("RSH-09-003")
-    def test_an_omitted_deployment_does_not_reset_the_baseline(self):
+    def test_an_omitted_deployment_does_not_reset_the_baseline(self) -> None:
         """``D`` recorded, then a status without ``d``: a later ``d`` is still
         a backward move from the last recorded ``D``."""
         earlier = _asserted_status(
@@ -788,7 +918,7 @@ class TestAcceptanceRules:
         ) == ["d"]
 
     @pytest.mark.spec("RSH-09-003", "RSH-06-002")
-    def test_a_status_without_rm_states_start_and_is_refused(self):
+    def test_a_status_without_rm_states_start_and_is_refused(self) -> None:
         """Every status carries an RM state: one that leaves ``rmState`` out
         states ``START``, so after acceptance it is a backward move.  Filling
         in the recorded RM instead would record a status nobody sent, and a
@@ -810,7 +940,7 @@ class TestAcceptanceRules:
         assert _refused(current, asserted, _VENDOR) == ["rm", "vf"]
 
     @pytest.mark.spec("RSH-09-003")
-    def test_a_first_observation_has_nothing_to_regress_from(self):
+    def test_a_first_observation_has_nothing_to_regress_from(self) -> None:
         current = _current_status(RM.ACCEPTED, None, CS_pxa.pxa)
         asserted = _asserted_status(
             RM.ACCEPTED, CS_vf.Vf, CS_pxa.pxa, d_state=CS_d.d
@@ -818,7 +948,7 @@ class TestAcceptanceRules:
         assert _refused(current, asserted, _VENDOR_DEPLOYER) == []
 
     @pytest.mark.spec("RSH-09-011", "RSH-09-003")
-    def test_every_failing_rule_is_reported(self):
+    def test_every_failing_rule_is_reported(self) -> None:
         current = _current_status(RM.ACCEPTED, CS_vf.VF, CS_pxa.Pxa)
         asserted = _asserted_status(RM.VALID, CS_vf.Vf, CS_pxa.pxa)
         assert _refused(current, asserted, _VENDOR) == ["rm", "vf", "pxa"]
@@ -833,7 +963,7 @@ class TestCrossMachineEntailments:
     """An impossible combination refuses the status, whichever side moved."""
 
     @pytest.mark.spec("RSH-09-004", "CSB-18-001")
-    def test_a_ready_fix_before_acceptance_is_refused(self):
+    def test_a_ready_fix_before_acceptance_is_refused(self) -> None:
         """Multi-step advances are legal (CSB-16-001), but a fix cannot be
         ready for a report the vendor has not accepted."""
         current = _current_status(RM.VALID, None, CS_pxa.pxa)
@@ -841,19 +971,19 @@ class TestCrossMachineEntailments:
         assert _refused(current, asserted, _VENDOR) == ["vf"]
 
     @pytest.mark.spec("RSH-09-004")
-    def test_a_ready_fix_after_acceptance_is_accepted(self):
+    def test_a_ready_fix_after_acceptance_is_accepted(self) -> None:
         current = _current_status(RM.ACCEPTED, None, CS_pxa.pxa)
         asserted = _asserted_status(RM.ACCEPTED, CS_vf.VF, CS_pxa.pxa)
         assert _refused(current, asserted, _VENDOR) == []
 
     @pytest.mark.spec("RSH-09-004", "CSB-18-001")
-    def test_a_deployed_fix_before_acceptance_is_refused(self):
+    def test_a_deployed_fix_before_acceptance_is_refused(self) -> None:
         current = _with_d(_current_status(RM.VALID, None, CS_pxa.pxa), CS_d.d)
         asserted = _asserted_status(RM.VALID, None, CS_pxa.pxa, d_state=CS_d.D)
         assert _refused(current, asserted, [CVDRole.DEPLOYER]) == ["d"]
 
     @pytest.mark.spec("RSH-09-004", "CSB-17-001")
-    def test_a_deployed_fix_that_is_not_ready_is_refused(self):
+    def test_a_deployed_fix_that_is_not_ready_is_refused(self) -> None:
         """Refused whether ``d`` moved or ``vf`` did: the status as received
         is impossible either way."""
         for current_d, asserted_d in ((CS_d.d, CS_d.D), (CS_d.D, CS_d.D)):
@@ -866,7 +996,7 @@ class TestCrossMachineEntailments:
             assert _refused(current, asserted, _VENDOR_DEPLOYER) == ["d"]
 
     @pytest.mark.spec("RSH-09-004", "CSB-18-001")
-    def test_a_batched_advance_through_acceptance_is_accepted(self):
+    def test_a_batched_advance_through_acceptance_is_accepted(self) -> None:
         """A peer advances ``VALID → ACCEPTED → DEFERRED`` and reports fix
         readiness in one message; ``DEFERRED`` is post-acceptance reachable,
         so the update is accepted (sound, not complete)."""
@@ -875,7 +1005,7 @@ class TestCrossMachineEntailments:
         assert _refused(current, asserted, _VENDOR) == []
 
     @pytest.mark.spec("RSH-09-004")
-    def test_an_absent_dimension_is_unconstrained(self):
+    def test_an_absent_dimension_is_unconstrained(self) -> None:
         """No entailment applies through a dimension the sender omitted."""
         current = _with_d(
             _current_status(RM.DEFERRED, None, CS_pxa.pxa), CS_d.D
@@ -886,7 +1016,7 @@ class TestCrossMachineEntailments:
     @pytest.mark.spec("RSH-09-012")
     def test_the_emit_and_receive_paths_evaluate_one_entailment_set(
         self, monkeypatch: pytest.MonkeyPatch
-    ):
+    ) -> None:
         """Both paths ask the one evaluator about the same state.
 
         The emit path (``participant_transition_violations``) and the receive
@@ -905,8 +1035,8 @@ class TestCrossMachineEntailments:
         real = composite_state_invariants.composite_state_violations
         asked: dict[str, list[tuple[Any, ...]]] = {"emit": [], "receive": []}
 
-        def spy(path: str) -> Any:
-            def _spy(*args: Any) -> Any:
+        def spy(path: str) -> Callable[..., list[EntailmentViolation]]:
+            def _spy(*args: Any) -> list[EntailmentViolation]:
                 asked[path].append(args)
                 return real(*args)
 
@@ -947,8 +1077,8 @@ class TestRMGapAnomalyFlag:
 
     @pytest.mark.spec("RSH-06-001")
     def test_nonadjacent_forward_jump_sets_gap_anomaly(
-        self, store_for, make_payload
-    ):
+        self, store_for: StoreFor, make_payload: Callable[..., Any]
+    ) -> None:
         """RECEIVED → ACCEPTED (non-adjacent) sets BB_RM_ANOMALY='gap' (RSH-06-001)."""
         dl = store_for(CASE_MANAGER_ID)
         current = _current_status(RM.RECEIVED, None, CS_pxa.pxa)
@@ -970,8 +1100,8 @@ class TestRMGapAnomalyFlag:
         assert anomaly["to_rm"] == RM.ACCEPTED
 
     def test_adjacent_forward_transition_no_anomaly(
-        self, store_for, make_payload
-    ):
+        self, store_for: StoreFor, make_payload: Callable[..., Any]
+    ) -> None:
         """RECEIVED → VALID (adjacent) sets no BB_RM_ANOMALY (happy path)."""
         dl = store_for(CASE_MANAGER_ID)
         current = _current_status(RM.RECEIVED, None, CS_pxa.pxa)
@@ -988,8 +1118,8 @@ class TestRMGapAnomalyFlag:
 
     @pytest.mark.spec("RSH-06-002")
     def test_backward_regression_refused_sets_regression_anomaly(
-        self, store_for, make_payload
-    ):
+        self, store_for: StoreFor, make_payload: Callable[..., Any]
+    ) -> None:
         """ACCEPTED → RECEIVED (backward) sets BB_RM_ANOMALY='regression' (RSH-06-002)."""
         dl = store_for(CASE_MANAGER_ID)
         current = _current_status(RM.ACCEPTED, None, CS_pxa.pxa)
@@ -1023,8 +1153,12 @@ class TestSharedRMAcceptanceRule:
     @pytest.mark.spec("RSH-06-006")
     @pytest.mark.parametrize("case", received_cases())
     def test_status_path_applies_the_shared_rule(
-        self, case: RMDeclarationCase, store_for, make_payload, caplog
-    ):
+        self,
+        case: RMDeclarationCase,
+        store_for: StoreFor,
+        make_payload: Callable[..., Any],
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
         dl = store_for(CASE_MANAGER_ID)
         current = _current_status(case.current, CS_vf.Vf, CS_pxa.pxa)
         asserted = _asserted_status(case.declared, CS_vf.Vf, None)
@@ -1058,6 +1192,7 @@ def _status_snapshot_entry(rm_state: str, vf_state: str) -> CaseLedgerEntry:
             object_id="https://example.org/activities/add-status-2235",
             semantic_type="add_participant_status_to_participant",
             payload_snapshot={
+                "id": "https://example.org/activities/add-status-2235",
                 "object": {
                     "id": ASSERTED_STATUS_ID,
                     "type": "ParticipantStatus",
@@ -1066,7 +1201,9 @@ def _status_snapshot_entry(rm_state: str, vf_state: str) -> CaseLedgerEntry:
                     "rmState": rm_state,
                     "vfState": vf_state,
                 },
-                "target": {"id": PARTICIPANT_ID},
+                # The participant's status history (ADR-0204).
+                "target": f"{PARTICIPANT_ID}/statuses",
+                "context": CASE_ID,
             },
             prev_log_hash=_ZERO_HASH,
             received_at=ACT_AT,
@@ -1076,22 +1213,27 @@ def _status_snapshot_entry(rm_state: str, vf_state: str) -> CaseLedgerEntry:
 
 def _announce_event(
     entry: CaseLedgerEntry,
-) -> AnnounceLogEntryReceivedEvent:
+) -> AddLogEntryReceivedEvent:
     wire_entry = WireCaseLedgerEntry.model_validate(
         with_times(WireCaseLedgerEntry, entry.model_dump(mode="json"))
     )
-    activity = announce_log_entry_activity(
+    activity = add_log_entry_activity(
         entry=wire_entry, actor=CASE_MANAGER_ID, at=authored_at()
     )
-    return cast(AnnounceLogEntryReceivedEvent, received_event(activity))
+    return cast(AddLogEntryReceivedEvent, received_event(activity))
 
 
 class TestLedgerApplyCopiesTheStatus:
     """A replicated entry's status is copied as carried (CM-23-016, ADR-0124)."""
 
     @staticmethod
-    def _apply(dl: Any, actor_id: str = ACTOR_ID) -> Status:
-        entry = _status_snapshot_entry(rm_state="VALID", vf_state="Vf")
+    def _apply(
+        dl: SqliteDataLayer,
+        actor_id: str = ACTOR_ID,
+        entry: CaseLedgerEntry | None = None,
+    ) -> Status:
+        if entry is None:
+            entry = _status_snapshot_entry(rm_state="VALID", vf_state="Vf")
         bridge = BTBridge(
             datalayer=dl,
             wire_render_port=As2WireRenderAdapter(),
@@ -1108,8 +1250,8 @@ class TestLedgerApplyCopiesTheStatus:
 
     @pytest.mark.spec("CM-23-016")
     def test_the_replicas_own_rm_is_never_carried_over_the_entrys(
-        self, store_for
-    ):
+        self, store_for: StoreFor
+    ) -> None:
         """Replica at ACCEPTED + VF; the entry records VALID + Vf.
 
         The replica writes what the entry carries.  Carrying its own RM
@@ -1130,7 +1272,9 @@ class TestLedgerApplyCopiesTheStatus:
 
     @pytest.mark.spec("CM-23-016")
     @pytest.mark.spec("CM-23-044")
-    def test_two_fresh_replicas_write_identical_records(self, store_for):
+    def test_two_fresh_replicas_write_identical_records(
+        self, store_for: StoreFor
+    ) -> None:
         """One entry applied to two replicas: the same record, ids and times.
 
         A minted id or a clock read in the apply would make them differ.
@@ -1152,10 +1296,64 @@ class TestLedgerApplyCopiesTheStatus:
         assert first == second
         assert first["id_"] == ASSERTED_STATUS_ID
 
+    @pytest.mark.spec("CM-35-006")
+    def test_an_admitted_statuss_tracking_ids_reach_another_replica(
+        self, store_for: StoreFor, make_payload: Callable[..., Any]
+    ) -> None:
+        """The CASE_MANAGER admits a status with tracking IDs; the entry it
+        commits carries them, and another participant's replica stores them."""
+        tracking_ids = [{"value": "SEC-1234", "tracker": "PSIRT"}]
+        current = _current_status(RM.ACCEPTED, CS_vf.Vf, CS_pxa.pxa)
+        asserted = make(
+            as_ParticipantStatus,
+            id_=ASSERTED_STATUS_ID,
+            context=CASE_ID,
+            rm=RmDimension(state=RM.ACCEPTED),
+            tracking_ids=tracking_ids,
+        )
+        manager_dl = store_for(CASE_MANAGER_ID)
+        _seed_case(manager_dl, current, asserted)
+        result = _run_tree(manager_dl, asserted, CASE_MANAGER_ID, make_payload)
+        assert result.status == Status.SUCCESS, result.feedback_message
+        (entry,) = _receipt_entries(manager_dl)
+
+        replica_dl = store_for(STRANGER_ID)
+        _seed_case(replica_dl, current.model_copy(deep=True), None)
+        assert self._apply(replica_dl, STRANGER_ID, entry) == Status.SUCCESS
+
+        latest = _latest_status(replica_dl, PARTICIPANT_ID)
+        assert latest.id_ == ASSERTED_STATUS_ID
+        wire = latest.model_dump(by_alias=True, exclude_none=True, mode="json")
+        assert wire["trackingIds"] == tracking_ids
+
+    @pytest.mark.spec("CM-23-044")
+    def test_a_replica_fills_no_tracking_ids_the_entry_omits(
+        self, store_for: StoreFor
+    ) -> None:
+        """A replica copies the status an entry carries and derives nothing,
+        so an entry without the key records an empty set, not the replica's
+        own previous set (CM-23-016)."""
+        dl = store_for(ACTOR_ID)
+        current = make(
+            as_ParticipantStatus,
+            id_=f"{PARTICIPANT_ID}/statuses/current-tracked",
+            context=CASE_ID,
+            rm=RmDimension(state=RM.RECEIVED),
+            vf=VfDimension(state=CS_vf.Vf),
+            tracking_ids=[{"value": "SEC-1234"}],
+        )
+        _seed_case(dl, current, None)
+
+        assert self._apply(dl) == Status.SUCCESS
+
+        latest = _latest_status(dl, PARTICIPANT_ID)
+        assert latest.id_ == ASSERTED_STATUS_ID
+        assert latest.tracking_ids == []
+
     @pytest.mark.spec("CM-23-016")
     def test_a_status_already_stored_locally_is_appended_as_carried(
-        self, store_for
-    ):
+        self, store_for: StoreFor
+    ) -> None:
         """A status object stored but not yet on the participant is attached.
 
         An out-of-order ``Announce`` of the object itself, or a replayed
@@ -1184,41 +1382,43 @@ class TestCompositeStateViolationsSharedHelper:
     """
 
     @staticmethod
-    def _violations(rm, vf, d):
+    def _violations(
+        rm: RM, vf: CS_vf | None, d: CS_d | None
+    ) -> list[EntailmentViolation]:
         from vultron.core.states.composite_state_invariants import (
             composite_state_violations,
         )
 
         return composite_state_violations(rm, vf, d)
 
-    def test_no_violations_for_a_consistent_state(self):
+    def test_no_violations_for_a_consistent_state(self) -> None:
 
         assert self._violations(RM.ACCEPTED, CS_vf.VF, CS_d.D) == []
 
-    def test_names_the_vf_dimension_for_an_rm_vf_violation(self):
+    def test_names_the_vf_dimension_for_an_rm_vf_violation(self) -> None:
         violations = self._violations(RM.VALID, CS_vf.VF, None)
 
         assert [v.dimension for v in violations] == ["vf"]
         assert "RM" in violations[0].message
 
-    def test_names_the_d_dimension_for_an_rm_d_violation(self):
+    def test_names_the_d_dimension_for_an_rm_d_violation(self) -> None:
 
         violations = self._violations(RM.VALID, None, CS_d.D)
 
         assert [v.dimension for v in violations] == ["d"]
 
-    def test_names_the_d_dimension_for_a_vf_d_violation(self):
+    def test_names_the_d_dimension_for_a_vf_d_violation(self) -> None:
         """VF↔D disqualifies D: deployment cannot precede readiness."""
 
         violations = self._violations(RM.ACCEPTED, CS_vf.Vf, CS_d.D)
 
         assert [v.dimension for v in violations] == ["d"]
 
-    def test_absent_dimensions_are_unconstrained(self):
+    def test_absent_dimensions_are_unconstrained(self) -> None:
         """An absent dimension carries no claim, so no rule can be violated."""
         assert self._violations(RM.START, None, None) == []
 
-    def test_reports_every_violated_rule_not_just_the_first(self):
+    def test_reports_every_violated_rule_not_just_the_first(self) -> None:
         """Every violated rule is reported, across distinct dimensions.
 
         Both paths refuse the whole status, and the receive path names every
@@ -1231,7 +1431,7 @@ class TestCompositeStateViolationsSharedHelper:
             f" (RM↔D): {violations}"
         )
 
-    def test_one_dimension_can_be_named_by_two_rules(self):
+    def test_one_dimension_can_be_named_by_two_rules(self) -> None:
         """``d`` violates RM↔D and VF↔D at once; both are reported."""
         violations = self._violations(RM.VALID, CS_vf.Vf, CS_d.D)
 
@@ -1241,7 +1441,7 @@ class TestCompositeStateViolationsSharedHelper:
             " each rule"
         )
 
-    def test_emit_path_uses_the_shared_helper(self):
+    def test_emit_path_uses_the_shared_helper(self) -> None:
         """Regression guard: the emit path must not re-implement the rules.
 
         Since ADR-0086 the emit path reaches the entailments one level further

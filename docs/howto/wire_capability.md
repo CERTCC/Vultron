@@ -137,6 +137,10 @@ Your backend never writes its declared keys itself and never chooses a `Status`.
 The seam, `SynchronousCallOut`, is the only place that turns an answer into tree behavior.
 The domain bundle puts every backend it hands out behind the seam, so you do not wire the seam yourself.
 
+What the seam writes lasts for one run of the tree.
+Later nodes of that run can read your outputs or your refusal reason, but the next run cannot.
+The bridge restores every key the seam writes when the run ends (BT-17-020).
+
 ### When to answer error instead of no
 
 Answer *no* only for a decision your backend made about this request.
@@ -368,12 +372,13 @@ from vultron.core.behaviors.report.validate_tree import (
 )
 
 tree = create_validate_report_tree(
-    report_id=report.id_,
     offer_id=offer.id_,
     call_out=my_bundle,
 )
 ```
 
+The tree's nodes read the report from the `/report_id` key.
+The validate-report trigger runs a lookup node ahead of this tree that finds the report the Offer carried and publishes that key.
 The tree builder uses `my_bundle.credibility_factory("EvaluateReportCredibility")`
 to create your node at tree-build time. No further wiring is needed.
 
@@ -491,7 +496,6 @@ from vultron.core.behaviors.report.validate_tree import (
 from myproject.behaviors.bundles import MY_VALIDATION_BUNDLE
 
 tree = create_validate_report_tree(
-    report_id=report.id_,
     offer_id=offer.id_,
     call_out=MY_VALIDATION_BUNDLE,
 )

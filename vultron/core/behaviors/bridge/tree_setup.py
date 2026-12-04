@@ -26,10 +26,12 @@ from typing import TYPE_CHECKING, Any
 
 import py_trees
 
+from vultron.core.behaviors.blackboard_scope import release_clients
 from vultron.core.behaviors.store_scope import port_for_store, store_for_actor
 from vultron.core.ports.case_persistence import CasePersistence
 
 if TYPE_CHECKING:
+    from vultron.core.ports.case_projection import CaseProjectionPort
     from vultron.core.ports.sync_activity import SyncActivityPort
     from vultron.core.ports.trigger_activity import TriggerActivityPort
     from vultron.core.ports.wire_render import WireRenderPort
@@ -48,6 +50,7 @@ class _BridgeSetup:
     trigger_activity: TriggerActivityPort | None
     sync_port: SyncActivityPort | None
     wire_render_port: WireRenderPort | None
+    case_projection_port: CaseProjectionPort | None
     logger: logging.Logger
 
     def _store_for_actor(self, actor_id: str) -> CasePersistence:
@@ -114,7 +117,7 @@ class _BridgeSetup:
         what persists an outbound activity.  Leaving it alone splits a single
         emit across two stores: ``TriggerActivityAdapter.invite_actor_to_case``
         creates the ``Invite`` in the *requesting* actor's store while
-        ``EmitInviteActorToCaseNode`` appends its id to the *executing* actor's
+        a stub Invite emit node appends its id to the *executing* actor's
         outbox.  Nothing raises; the outbox handler simply reports the activity
         "not found in DataLayer for actor …", skips delivery, and the invitee is
         never told it was invited (ISSUE-2548).
@@ -133,7 +136,7 @@ class _BridgeSetup:
         one request that inheritance is intended — the ports belong to the
         execution in progress.  Across requests it is a store leak: a node
         hosting several actors runs actor A's trigger, then actor B's, and B's
-        ``Announce(CaseLedgerEntry)`` is persisted through A's adapter into A's
+        ``Add(CaseLedgerEntry)`` is persisted through A's adapter into A's
         store (ADR-0073, CM-01-001).  Rebinding on the way through makes the
         inheritance safe by construction instead of safe by luck, so the port a
         nested tree reads always writes the store that tree runs in.
@@ -158,7 +161,9 @@ class _BridgeSetup:
         )
 
     @staticmethod
-    def _inherited_port(key: str) -> Any:
+    # The blackboard holds each key's value untyped; the caller knows its key's
+    # type, so only ``Any`` lets it use the value as that type.
+    def _inherited_port(key: str) -> Any:  # noqa: ANN401
         """Return the port currently on the blackboard under *key*, or ``None``.
 
         Read straight out of ``Blackboard.storage`` rather than through a
@@ -172,7 +177,7 @@ class _BridgeSetup:
         self,
         tree: py_trees.behaviour.Behaviour,
         actor_id: str,
-        activity: Any = None,
+        activity: object = None,
         **context_data: Any,
     ) -> py_trees.trees.BehaviourTree:
         """
@@ -198,65 +203,80 @@ class _BridgeSetup:
 
         # Populate blackboard with execution context
         blackboard = py_trees.blackboard.Client(name=f"BTBridge-{actor_id}")
-        blackboard.register_key(
-            key="datalayer", access=py_trees.common.Access.WRITE
-        )
-        blackboard.register_key(
-            key="actor_id", access=py_trees.common.Access.WRITE
-        )
-
-        store = self._store_for_actor(actor_id)
-        trigger_activity, sync_port, wire_render_port = self._ports_for_store(
-            store
-        )
-
-        blackboard.datalayer = store
-        blackboard.actor_id = actor_id
-
-        if trigger_activity is not None:
+        # The client only writes the run's context.  The values outlive it, so
+        # it is released here, on every outcome: py_trees keeps a client in
+        # its process-global registry until it is unregistered (#6727).
+        try:
             blackboard.register_key(
-                key="trigger_activity_factory",
-                access=py_trees.common.Access.WRITE,
+                key="datalayer", access=py_trees.common.Access.WRITE
             )
-            blackboard.trigger_activity_factory = trigger_activity
-
-        if sync_port is not None:
             blackboard.register_key(
-                key="sync_port",
-                access=py_trees.common.Access.WRITE,
+                key="actor_id", access=py_trees.common.Access.WRITE
             )
-            blackboard.sync_port = sync_port
 
-        if wire_render_port is not None:
-            blackboard.register_key(
-                key="wire_render_port",
-                access=py_trees.common.Access.WRITE,
+            store = self._store_for_actor(actor_id)
+            trigger_activity, sync_port, wire_render_port = (
+                self._ports_for_store(store)
             )
-            blackboard.wire_render_port = wire_render_port
 
-        # Write is_leader to the blackboard only when this bridge carries an
-        # explicit (non-default) guard.  Default bridges do NOT overwrite the
-        # key so that an outer explicit value is visible to grandchild bridges
-        # (prevents a 3-level-deep inner bridge from reading _default_is_leader
-        # instead of the outermost raft_fn — CLP-08-005, SYNC-09-003).
-        if self._is_leader_explicit:
-            blackboard.register_key(
-                key="is_leader", access=py_trees.common.Access.WRITE
-            )
-            blackboard.is_leader = self.is_leader
+            blackboard.datalayer = store
+            blackboard.actor_id = actor_id
 
-        if activity is not None:
-            blackboard.register_key(
-                key="activity", access=py_trees.common.Access.WRITE
-            )
-            blackboard.activity = activity
+            if trigger_activity is not None:
+                blackboard.register_key(
+                    key="trigger_activity_factory",
+                    access=py_trees.common.Access.WRITE,
+                )
+                blackboard.trigger_activity_factory = trigger_activity
 
-        # Register any additional context data
-        for key, value in context_data.items():
-            blackboard.register_key(
-                key=key, access=py_trees.common.Access.WRITE
-            )
-            setattr(blackboard, key, value)
+            if sync_port is not None:
+                blackboard.register_key(
+                    key="sync_port",
+                    access=py_trees.common.Access.WRITE,
+                )
+                blackboard.sync_port = sync_port
+
+            if wire_render_port is not None:
+                blackboard.register_key(
+                    key="wire_render_port",
+                    access=py_trees.common.Access.WRITE,
+                )
+                blackboard.wire_render_port = wire_render_port
+
+            # Holds no store, so nothing to rebind (DL-07-009); a bridge not
+            # given one leaves the key as the outer run set it.
+            if self.case_projection_port is not None:
+                blackboard.register_key(
+                    key="case_projection_port",
+                    access=py_trees.common.Access.WRITE,
+                )
+                blackboard.case_projection_port = self.case_projection_port
+
+            # Write is_leader to the blackboard only when this bridge carries an
+            # explicit (non-default) guard.  Default bridges do NOT overwrite the
+            # key so that an outer explicit value is visible to grandchild bridges
+            # (prevents a 3-level-deep inner bridge from reading _default_is_leader
+            # instead of the outermost raft_fn — CLP-08-005, SYNC-09-003).
+            if self._is_leader_explicit:
+                blackboard.register_key(
+                    key="is_leader", access=py_trees.common.Access.WRITE
+                )
+                blackboard.is_leader = self.is_leader
+
+            if activity is not None:
+                blackboard.register_key(
+                    key="activity", access=py_trees.common.Access.WRITE
+                )
+                blackboard.activity = activity
+
+            # Register any additional context data
+            for key, value in context_data.items():
+                blackboard.register_key(
+                    key=key, access=py_trees.common.Access.WRITE
+                )
+                setattr(blackboard, key, value)
+        finally:
+            release_clients([blackboard])
 
         self.logger.info("BT setup complete for actor %s", actor_id)
 

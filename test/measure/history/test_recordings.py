@@ -26,7 +26,6 @@ from datetime import datetime
 import pytest
 
 from vultron.core.states.cs_invariants import CSEvent
-from vultron.core.states.embargo_register import TerminationReason
 from vultron.demo.recordings.layout import RECORDINGS_DIR, recording_path
 from vultron.measure.history import (
     CaseEventHistory,
@@ -148,14 +147,16 @@ def _history(scenario: str) -> CaseEventHistory:
     return history
 
 
-def test_every_committed_recording_has_a_narrative():
+def test_every_committed_recording_has_a_narrative() -> None:
     committed = {
         p.parent.name for p in RECORDINGS_DIR.glob("*/case-actor.jsonl")
     }
     assert committed == set(_NARRATIVES)
 
 
-def _participants_with(history: CaseEventHistory, kind) -> list[str]:
+def _participants_with(
+    history: CaseEventHistory, kind: EventKind | CSEvent
+) -> list[str]:
     """The participants with an event of *kind*, in first-event order."""
     return list(
         dict.fromkeys(e.participant or "" for e in history.of_kind(kind))
@@ -164,7 +165,9 @@ def _participants_with(history: CaseEventHistory, kind) -> list[str]:
 
 @pytest.mark.spec("CEH-06-001")
 @pytest.mark.parametrize("scenario", sorted(_NARRATIVES))
-def test_a_recording_yields_the_events_its_narrative_requires(scenario):
+def test_a_recording_yields_the_events_its_narrative_requires(
+    scenario: str,
+) -> None:
     narrative = _NARRATIVES[scenario]
     history = _history(scenario)
 
@@ -198,7 +201,7 @@ def test_a_recording_yields_the_events_its_narrative_requires(scenario):
     # Every scenario ends with the embargo ended early, the vul public, and
     # every joined participant's report closed.
     (exit_,) = history.of_kind(EventKind.EMBARGO_EXIT)
-    assert exit_.exit_reason is TerminationReason.EARLY
+    assert not exit_.ended_at_end_time
     assert exit_.exit_cause is not None
     assert exit_.exit_cause["kind"] == narrative.exit_cause
     (public,) = history.of_kind(CSEvent.P)
@@ -238,7 +241,7 @@ def test_a_recording_yields_the_events_its_narrative_requires(scenario):
 
 
 @pytest.mark.spec("CEH-04-010")
-def test_the_refused_invitee_in_rcv_reject_never_joins():
+def test_the_refused_invitee_in_rcv_reject_never_joins() -> None:
     """Its inert record is seated two entries before the refusal."""
     history = _history("rcv-reject")
     invitee = _actor("actor1")
@@ -250,7 +253,9 @@ def test_the_refused_invitee_in_rcv_reject_never_joins():
 
 
 @pytest.mark.spec("CEH-04-014")
-def test_the_recommended_vendor_in_rccv_extension_is_dated_to_its_own_record():
+def test_the_recommended_vendor_in_rccv_extension_is_dated_to_its_own_record() -> (
+    None
+):
     """Entry 21 recommends the vendor at ``RM.START``; entry 25 seats it."""
     history = _history("rccv-extension")
     vendor = _actor("actor1")
@@ -260,7 +265,7 @@ def test_the_recommended_vendor_in_rccv_extension_is_dated_to_its_own_record():
 
 
 @pytest.mark.spec("CEH-03-011")
-def test_the_reporter_is_seated_at_accepted_by_the_creation_sequence():
+def test_the_reporter_is_seated_at_accepted_by_the_creation_sequence() -> None:
     history = _history("rcv")
     reporter_events = history.for_participant(_actor("actor0"))
     first = reporter_events[0]
@@ -269,7 +274,7 @@ def test_the_reporter_is_seated_at_accepted_by_the_creation_sequence():
 
 
 @pytest.mark.spec("CEH-03-012")
-def test_public_awareness_is_dated_to_adoption_not_the_first_report():
+def test_public_awareness_is_dated_to_adoption_not_the_first_report() -> None:
     """In rcv-embargo the owner reports P at entry 38; the CASE_MANAGER
     adopts it at 39."""
     history = _history("rcv-embargo")
@@ -284,7 +289,9 @@ def test_public_awareness_is_dated_to_adoption_not_the_first_report():
 @pytest.mark.spec("CEH-03-007")
 @pytest.mark.spec("CEH-03-009")
 @pytest.mark.parametrize("scenario", sorted(_NARRATIVES))
-def test_every_event_carries_its_entrys_index_type_and_clocks(scenario):
+def test_every_event_carries_its_entrys_index_type_and_clocks(
+    scenario: str,
+) -> None:
     path = recording_path(scenario)
     entries = {
         e["logIndex"]: e
@@ -305,7 +312,7 @@ def test_every_event_carries_its_entrys_index_type_and_clocks(scenario):
 
 
 @pytest.mark.spec("CEH-03-009")
-def test_one_kind_from_two_semantic_types_names_each():
+def test_one_kind_from_two_semantic_types_names_each() -> None:
     received = _history("rcv").of_kind(EventKind.REPORT_RECEIVED)
     assert {e.semantic_type.value for e in received} == {
         "create_case",
@@ -314,7 +321,7 @@ def test_one_kind_from_two_semantic_types_names_each():
 
 
 @pytest.mark.spec("CEH-04-005")
-def test_rcv_embargo_yields_each_embargo_step_at_its_own_entry():
+def test_rcv_embargo_yields_each_embargo_step_at_its_own_entry() -> None:
     history = _history("rcv-embargo")
     steps = [
         (e.kind, e.participant, e.log_index)
@@ -338,7 +345,7 @@ def test_rcv_embargo_yields_each_embargo_step_at_its_own_entry():
 
 
 @pytest.mark.spec("CEH-04-009")
-def test_rcvv_embargo_consents_name_the_embargo_each_answers():
+def test_rcvv_embargo_consents_name_the_embargo_each_answers() -> None:
     """An embargo and its revision: each answer names its own entry."""
     history = _history("rcvv-embargo")
     starts = [e.embargo_id for e in history.of_kind(EventKind.EMBARGO_START)]

@@ -14,6 +14,7 @@ pass vacuously.
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -28,7 +29,7 @@ from vultron.metadata.docs.withheld import (
 REPO_ROOT = Path(__file__).parents[3]
 
 
-def _artifact(**overrides) -> WithheldArtifact:
+def _artifact(**overrides: Any) -> WithheldArtifact:
     """Build a throwaway declaration, overriding only what a test cares about."""
     defaults = {
         "name": "Test artifact",
@@ -53,7 +54,9 @@ def _build_tree(
 # --- published_violations -------------------------------------------------
 
 
-def test_no_violation_when_withheld_artifact_is_absent_from_site(tmp_path):
+def test_no_violation_when_withheld_artifact_is_absent_from_site(
+    tmp_path: Path,
+) -> None:
     _build_tree(
         tmp_path,
         site_paths=["index.html", "reference/index.html"],
@@ -62,7 +65,7 @@ def test_no_violation_when_withheld_artifact_is_absent_from_site(tmp_path):
     assert published_violations(tmp_path, (_artifact(),)) == []
 
 
-def test_violation_when_withheld_page_is_built(tmp_path):
+def test_violation_when_withheld_page_is_built(tmp_path: Path) -> None:
     _build_tree(
         tmp_path,
         site_paths=["withheld/index.html"],
@@ -77,7 +80,9 @@ def test_violation_when_withheld_page_is_built(tmp_path):
     assert built == {"site/withheld", "site/withheld/index.html"}
 
 
-def test_violation_catches_a_static_file_not_only_a_page(tmp_path):
+def test_violation_catches_a_static_file_not_only_a_page(
+    tmp_path: Path,
+) -> None:
     """`draft_docs` withholds static files too, so the check must see them.
 
     `ns/context.jsonld` is the reason: it is the artifact that would actually
@@ -94,7 +99,9 @@ def test_violation_catches_a_static_file_not_only_a_page(tmp_path):
 
 
 @pytest.mark.spec("DOCBW-03-016")
-def test_absent_site_raises_rather_than_reporting_clean(tmp_path):
+def test_absent_site_raises_rather_than_reporting_clean(
+    tmp_path: Path,
+) -> None:
     """An unbuilt site cannot evidence the claim, so it fails (DF-09-009)."""
     (tmp_path / "docs/withheld").mkdir(parents=True)
     (tmp_path / "docs/withheld/index.md").write_text("x", encoding="utf-8")
@@ -103,13 +110,13 @@ def test_absent_site_raises_rather_than_reporting_clean(tmp_path):
 
 
 @pytest.mark.spec("DOCBW-03-016")
-def test_empty_site_raises_rather_than_reporting_clean(tmp_path):
+def test_empty_site_raises_rather_than_reporting_clean(tmp_path: Path) -> None:
     (tmp_path / "site").mkdir()
     with pytest.raises(FileNotFoundError, match="mkdocs build"):
         published_violations(tmp_path, (_artifact(),))
 
 
-def test_violations_are_sorted_for_stable_output(tmp_path):
+def test_violations_are_sorted_for_stable_output(tmp_path: Path) -> None:
     _build_tree(
         tmp_path,
         site_paths=["b/index.html", "a/index.html"],
@@ -141,7 +148,9 @@ def test_violations_are_sorted_for_stable_output(tmp_path):
 
 
 @pytest.mark.spec("DOCBW-03-016")
-def test_declaration_matching_no_source_file_is_reported(tmp_path):
+def test_declaration_matching_no_source_file_is_reported(
+    tmp_path: Path,
+) -> None:
     """A declaration describing nothing would pass forever while checking nothing."""
     _build_tree(tmp_path, site_paths=["index.html"], source_paths=[])
     assert [
@@ -149,7 +158,9 @@ def test_declaration_matching_no_source_file_is_reported(tmp_path):
     ] == ["Test artifact"]
 
 
-def test_declaration_matching_a_source_file_is_not_reported(tmp_path):
+def test_declaration_matching_a_source_file_is_not_reported(
+    tmp_path: Path,
+) -> None:
     _build_tree(
         tmp_path,
         site_paths=["index.html"],
@@ -158,7 +169,9 @@ def test_declaration_matching_a_source_file_is_not_reported(tmp_path):
     assert undeclared_artifacts(tmp_path, (_artifact(),)) == []
 
 
-def test_any_matching_source_glob_satisfies_the_declaration(tmp_path):
+def test_any_matching_source_glob_satisfies_the_declaration(
+    tmp_path: Path,
+) -> None:
     """The globs are alternatives: the ontology entry matches a TTL glob."""
     _build_tree(
         tmp_path, site_paths=["index.html"], source_paths=["docs/other.md"]
@@ -170,7 +183,7 @@ def test_any_matching_source_glob_satisfies_the_declaration(tmp_path):
 # --- the live declaration -------------------------------------------------
 
 
-def test_every_declared_artifact_exists_in_this_repo():
+def test_every_declared_artifact_exists_in_this_repo() -> None:
     """Guards the real declaration against a rename that would silently pass."""
     assert undeclared_artifacts(REPO_ROOT) == []
 
@@ -179,12 +192,12 @@ def test_every_declared_artifact_exists_in_this_repo():
     "name",
     ["JSON-LD vocabulary", "OWL/TTL ontology", "Ledger replication spec"],
 )
-def test_the_three_withheld_artifacts_are_declared(name):
+def test_the_three_withheld_artifacts_are_declared(name: str) -> None:
     """The publication axis #3555's manifest inherits; see that issue's table."""
     assert name in {a.name for a in WITHHELD_ARTIFACTS}
 
 
-def test_ontology_tombstone_is_not_itself_withheld():
+def test_ontology_tombstone_is_not_itself_withheld() -> None:
     """`reference/ontology/index.md` stays published; only the details went.
 
     #3551 keeps the tombstone answering the live URL, so a glob that swept the
@@ -198,7 +211,7 @@ def test_ontology_tombstone_is_not_itself_withheld():
     assert "reference/ontology" not in ontology.site_globs()
 
 
-def test_site_globs_pattern_matches_files_on_every_interpreter():
+def test_site_globs_pattern_matches_files_on_every_interpreter() -> None:
     """A prefix derives `<prefix>/**/*`, never a bare `<prefix>/**`.
 
     Before Python 3.13 a pattern ending in `**` matched directories only, so
@@ -211,7 +224,7 @@ def test_site_globs_pattern_matches_files_on_every_interpreter():
     assert not any(p.endswith("/**") for p in patterns)
 
 
-def test_every_real_artifact_derives_portable_patterns():
+def test_every_real_artifact_derives_portable_patterns() -> None:
     for artifact in WITHHELD_ARTIFACTS:
         assert not any(p.endswith("/**") for p in artifact.site_globs())
 
@@ -220,8 +233,8 @@ def test_every_real_artifact_derives_portable_patterns():
 
 
 def test_main_exits_nonzero_when_a_withheld_artifact_is_published(
-    tmp_path, capsys
-):
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     _build_tree(
         tmp_path,
         site_paths=["ns/context.jsonld"],
@@ -240,8 +253,8 @@ def test_main_exits_nonzero_when_a_withheld_artifact_is_published(
 
 
 def test_main_reports_an_unbuilt_site_as_an_error_not_a_traceback(
-    tmp_path, capsys
-):
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     """Error messages are this package's product; a traceback is not one."""
     (tmp_path / "pyproject.toml").write_text("", encoding="utf-8")
     with pytest.raises(SystemExit) as exc:
@@ -252,7 +265,9 @@ def test_main_reports_an_unbuilt_site_as_an_error_not_a_traceback(
     assert "mkdocs build" in err
 
 
-def test_main_succeeds_when_nothing_withheld_is_published(tmp_path, capsys):
+def test_main_succeeds_when_nothing_withheld_is_published(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     _build_tree(
         tmp_path,
         site_paths=["index.html"],
@@ -271,7 +286,7 @@ def test_main_succeeds_when_nothing_withheld_is_published(tmp_path, capsys):
 
 
 @pytest.mark.parametrize(
-    "site_path,covered",
+    ("site_path", "covered"),
     [
         ("withheld", True),
         ("withheld/index.html", True),
@@ -280,7 +295,9 @@ def test_main_succeeds_when_nothing_withheld_is_published(tmp_path, capsys):
         ("other/withheld", False),
     ],
 )
-def test_covers_matches_a_prefix_and_what_is_beneath_it(site_path, covered):
+def test_covers_matches_a_prefix_and_what_is_beneath_it(
+    site_path: str, covered: bool
+) -> None:
     """The continuity check (#3556) leans on this to skip withdrawn URLs."""
     assert _artifact().covers(site_path) is covered
 
@@ -313,7 +330,7 @@ def _mkdocs_draft_docs_block() -> str:
     return block
 
 
-def test_json_ld_gate_names_its_unblock_issue():
+def test_json_ld_gate_names_its_unblock_issue() -> None:
     """The declaration's gate names the issue that lifts it, not a resolved one.
 
     #3549 gated the artifact on ADR-0099 graduating, and that gate outlived the
@@ -325,7 +342,7 @@ def test_json_ld_gate_names_its_unblock_issue():
     assert "provisional" not in gate.lower()
 
 
-def test_mkdocs_and_note_state_the_same_unblock_condition():
+def test_mkdocs_and_note_state_the_same_unblock_condition() -> None:
     """``mkdocs.yml``, the vocabulary note and ADR-0106 state one condition.
 
     Copies of one condition drift independently unless something reads them

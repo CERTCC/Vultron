@@ -24,6 +24,17 @@ from py_trees.common import Status
 from py_trees.ports import NoDataAvailable
 
 from vultron.config.app import get_config
+from vultron.core.behaviors.act_key_ports import (
+    act_key_ports,
+    act_key_remappings,
+    act_value,
+    optional_act_value,
+)
+from vultron.core.behaviors.act_keys import (
+    CASE_ID,
+    OBJECT_ID,
+    PAYLOAD_SNAPSHOT,
+)
 from vultron.core.behaviors.helpers import (
     DataLayerActionWithPorts,
     PortInformation,
@@ -52,7 +63,6 @@ from vultron.core.sync_helpers.recorded_entries import (
     _find_prev_actor_published,
 )
 from vultron.errors import (
-    VultronError,
     VultronNotFoundError,
     VultronValidationError,
 )
@@ -60,15 +70,17 @@ from vultron.errors import (
 logger = logging.getLogger(__name__)
 
 
-def require_case_id_from_activity(activity: Any, node_name: str) -> str:
+def require_case_id_from_activity(activity: object, node_name: str) -> str:
     entry = getattr(activity, "log_entry", None)
     if entry is None:
         entry = getattr(activity, "rejected_entry", None)
     if entry is None:
         entry = getattr(activity, "object_", None)
     if isinstance(entry, CaseLedgerEntry):
-        return entry.case_id
-    raise VultronError(f"{node_name}: could not resolve case_id from activity")
+        return entry.context
+    raise VultronValidationError(
+        f"{node_name}: could not resolve case_id from activity"
+    )
 
 
 def _to_persistable_entry(
@@ -78,14 +90,20 @@ def _to_persistable_entry(
 
 
 class ReconstructChainTailNode(DataLayerActionWithPorts):
-    def __init__(
-        self, case_id: str | None = None, name: str | None = None
-    ) -> None:
+    """Publish the local chain tail of the case, for the entry built next.
+
+    The case is ``/case_id`` when the run holds one (the commit tree seeds
+    it), else the case of the ``CaseLedgerEntry`` the received ``/activity``
+    carries.
+    """
+
+    def __init__(self, name: str | None = None) -> None:
         super().__init__(name=name or self.__class__.__name__)
-        self._case_id = case_id
+        self._case_id: str | None = None
 
     INPUT_PORTS: dict[str, PortInformation] = {
         **DataLayerActionWithPorts.INPUT_PORTS,
+        **act_key_ports(CASE_ID),
         "activity": PortInformation(data_type=object, required=False),
     }
 
@@ -97,6 +115,7 @@ class ReconstructChainTailNode(DataLayerActionWithPorts):
     @classmethod
     def _domain_port_remappings(cls) -> dict[str, str]:
         return {
+            **act_key_remappings(CASE_ID),
             "activity": "/activity",
             "tail_hash": "/tail_hash",
             "tail_index": "/tail_index",
@@ -104,6 +123,7 @@ class ReconstructChainTailNode(DataLayerActionWithPorts):
 
     def initialise(self) -> None:
         super().initialise()
+        self._case_id = optional_act_value(self, CASE_ID, str)
         if self._case_id is None:
             try:
                 self.activity = self.get_input("activity")
@@ -131,11 +151,11 @@ class ReconstructChainTailNode(DataLayerActionWithPorts):
         except VultronValidationError as exc:
             # reconstruct_tail_hash raises here for exactly one condition:
             # an empty local ledger with no per-case genesis hash yet — the
-            # pre-genesis bootstrap window where an Announce(CaseLedgerEntry)
+            # pre-genesis bootstrap window where an Add(CaseLedgerEntry)
             # arrived before the Create(VulnerabilityCase) that seeds genesis.
             # This is an expected, self-healing situation, NOT a fault: the
             # downstream ReconstructOrRejectOnMissingCase selector holds the
-            # Announce and, at most once per case per interval, sends a
+            # Add and, at most once per case per interval, sends a
             # Reject(CaseLedgerEntry) carrying the empty tail_hash sentinel,
             # prompting the CaseActor to replay from genesis (SYNC-15-001,
             # SYNC-15-016, CLP-08-005).  Log at WARNING so this designed recovery does not
@@ -193,8 +213,8 @@ class UpdateReplicationStateNode(CaseNamedReplayNode):
 
     The position is the activity's ``last_accepted_hash``: the one a
     ``Reject(CaseLedgerEntry)`` reports (SYNC-04-001), a
-    ``Read(CaseLedgerEntry)`` states (SYNC-17-003), or any case activity
-    stamps (SYNC-18-007).  The case is *case_id* when the tree names it,
+    ``Read(<case>/ledger)`` states (SYNC-17-003), or any case activity
+    stamps (SYNC-18-007).  The case is ``/case_id`` when the tree seeds it,
     else the activity's ``replay_case_id``.  The ``published`` time the
     sender claims for the statement is kept beside it, the earliest claim
     for a restated position, so a fault the sender sent before reaching the
@@ -207,7 +227,7 @@ class UpdateReplicationStateNode(CaseNamedReplayNode):
     }
 
     @classmethod
-    def _domain_port_remappings(cls) -> dict[str, str]:
+    def _replay_port_remappings(cls) -> dict[str, str]:
         return {"activity": "/activity"}
 
     def initialise(self) -> None:
@@ -223,7 +243,7 @@ class UpdateReplicationStateNode(CaseNamedReplayNode):
 
         peer_id = activity.actor_id
         if not peer_id:
-            raise VultronError(
+            raise VultronValidationError(
                 f"{self.name}: replication position missing peer actor_id"
             )
 
@@ -251,25 +271,29 @@ class UpdateReplicationStateNode(CaseNamedReplayNode):
 
 
 class CreateLogEntryNode(DataLayerActionWithPorts):
+    """Build the next ledger entry of ``/case_id`` recording ``/object_id``.
+
+    Both are read from their keys, and the entry's payload from
+    ``/payload_snapshot``, which a commit with no payload leaves unset
+    (BTND-01-008); the commit tree seeds them.
+    """
+
     def __init__(
         self,
-        case_id: str,
-        object_id: str,
         semantic_type: str,
         *,
-        payload_snapshot: dict[str, Any] | None = None,
         term: int | None = None,
         name: str | None = None,
     ) -> None:
         super().__init__(name=name or self.__class__.__name__)
-        self.case_id = case_id
-        self.object_id = object_id
         self.semantic_type = semantic_type
-        self.payload_snapshot = dict(payload_snapshot or {})
+        self.payload_snapshot: dict[str, Any] = {}
+        """The payload the last run recorded; empty when none was seeded."""
         self.term = term
 
     INPUT_PORTS: dict[str, PortInformation] = {
         **DataLayerActionWithPorts.INPUT_PORTS,
+        **act_key_ports(CASE_ID, OBJECT_ID, PAYLOAD_SNAPSHOT),
         "tail_hash": PortInformation(data_type=object, required=True),
         "tail_index": PortInformation(data_type=object, required=True),
     }
@@ -284,6 +308,7 @@ class CreateLogEntryNode(DataLayerActionWithPorts):
     @classmethod
     def _domain_port_remappings(cls) -> dict[str, str]:
         return {
+            **act_key_remappings(CASE_ID, OBJECT_ID, PAYLOAD_SNAPSHOT),
             "tail_hash": "/tail_hash",
             "tail_index": "/tail_index",
             "log_entry": "/log_entry",
@@ -299,6 +324,11 @@ class CreateLogEntryNode(DataLayerActionWithPorts):
         if (f := self._require_datalayer()) is not None:
             return f
         assert self.datalayer is not None
+        self.case_id = act_value(self, CASE_ID, str)
+        self.object_id = act_value(self, OBJECT_ID, str)
+        self.payload_snapshot = dict(
+            optional_act_value(self, PAYLOAD_SNAPSHOT, dict) or {}
+        )
 
         # One scan of this case's entries, shared by the
         # claimed-timestamp guard's predecessor lookup and the idempotency
@@ -329,7 +359,7 @@ class CreateLogEntryNode(DataLayerActionWithPorts):
                 "%s: reusing existing log entry case_id=%s semantic_type=%s "
                 "log_index=%d",
                 self.name,
-                entry.case_id,
+                entry.context,
                 entry.semantic_type,
                 entry.log_index,
             )
@@ -419,7 +449,7 @@ class PersistLogEntryNode(DataLayerActionWithPorts):
                 "%s: log entry already exists for case_id=%s semantic_type=%s "
                 "log_index=%d actor_id=%s",
                 self.name,
-                entry.case_id,
+                entry.context,
                 entry.semantic_type,
                 entry.log_index,
                 self.actor_id,
@@ -433,7 +463,7 @@ class PersistLogEntryNode(DataLayerActionWithPorts):
             # moves (SYNC-16-005); nothing was written.
             self.feedback_message = (
                 f"cannot commit log entry {entry.log_index} for case"
-                f" '{entry.case_id}': {exc}"
+                f" '{entry.context}': {exc}"
             )
             self.logger.exception(
                 "%s: %s (actor_id=%s)",
@@ -445,7 +475,7 @@ class PersistLogEntryNode(DataLayerActionWithPorts):
         self.logger.info(
             "%s: committed log entry case_id=%s semantic_type=%s log_index=%d actor_id=%s",
             self.name,
-            entry.case_id,
+            entry.context,
             entry.semantic_type,
             entry.log_index,
             self.actor_id,

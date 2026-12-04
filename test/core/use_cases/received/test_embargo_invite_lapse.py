@@ -15,11 +15,14 @@ compatibility (#2213)."""
 
 import json
 import logging
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
-from typing import Any, Literal, cast
+from typing import Any, Literal, Never, cast
 
 import py_trees
 import pytest
+from _pytest.monkeypatch import MonkeyPatch
+from py_trees.common import Status
 
 from test.core.use_cases.received.conftest import (
     seed_case_manager_participant,
@@ -43,6 +46,7 @@ from test.support.ledger import (
 from test.support.misrouted_invite import readdressed
 from test.support.objects import authored_at, make
 from test.support.owner_decision import SEEDED_PROPOSAL_ID
+from test.support.received import MakePayload
 from test.support.refusal_notice import (
     assert_refusal_notice,
     refusal_notice_id,
@@ -61,7 +65,7 @@ from vultron.adapters.driven.trigger_activity_adapter import (
 )
 from vultron.adapters.driven.wire_render.as2 import As2WireRenderAdapter
 from vultron.adapters.outbox_sealed_body import read_sealed_body_dict
-from vultron.core.behaviors.bridge import BTBridge
+from vultron.core.behaviors.bridge import BTBridge, BTExecutionResult
 from vultron.core.behaviors.embargo.expiry_tree import (
     create_commit_and_record_expiry_tree,
 )
@@ -70,9 +74,16 @@ from vultron.core.models._helpers import now_utc
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_ledger_entry import CaseLedgerEntry
 from vultron.core.models.case_participant import CaseParticipant
+from vultron.core.models.embargo_apply import ConsentRowChange
+from vultron.core.models.embargo_apply.apply import EmbargoCaseFile
 from vultron.core.models.embargo_consent import EmbargoConsent
 from vultron.core.models.embargo_consent_semantic_types import (
     UPDATE_EMBARGO_CONSENT_SEMANTIC_TYPE,
+)
+from vultron.core.models.embargo_event import EmbargoEvent
+from vultron.core.models.events.embargo import (
+    AcceptInviteToEmbargoOnCaseReceivedEvent,
+    InviteToEmbargoOnCaseReceivedEvent,
 )
 from vultron.core.models.use_case_result import HandlerDisposition
 from vultron.core.services.embargo_lifecycle import EmbargoLifecycle
@@ -99,6 +110,8 @@ from vultron.wire.as2.factories import (
     em_propose_embargo_activity,
     em_reject_embargo_activity,
 )
+from vultron.wire.as2.vocab.base.objects.activities.transitive import as_Invite
+from vultron.wire.as2.vocab.base.registry import resolved_wire_type_name
 from vultron.wire.as2.vocab.objects.case_participant import (
     as_CaseParticipant as WireCP,
 )
@@ -136,7 +149,7 @@ def _case_entries(dl: SqliteDataLayer, case_id: str) -> list[str]:
     return sorted(
         obj.id_
         for obj in dl.list_objects("CaseLedgerEntry")
-        if isinstance(obj, CaseLedgerEntry) and obj.case_id == case_id
+        if isinstance(obj, CaseLedgerEntry) and obj.context == case_id
     )
 
 
@@ -184,7 +197,9 @@ def _make_dl(actor_id: str = _COORD) -> SqliteDataLayer:
     return SqliteDataLayer("sqlite:///:memory:", actor_id=actor_id)
 
 
-def _run_as_manager(dl: SqliteDataLayer, tree: Any) -> Any:
+def _run_as_manager(
+    dl: SqliteDataLayer, tree: py_trees.behaviour.Behaviour
+) -> BTExecutionResult:
     """Run *tree* as the CASE_MANAGER with the ports production wires."""
     return run_tree(
         BTBridge(
@@ -221,7 +236,7 @@ def _make_active_embargo_case(
     invitee_deadline: datetime | None = None,
     *,
     em_active: bool = True,
-):
+) -> tuple[VulnerabilityCase, EmbargoEvent, str]:
     """Create and persist a case with an active embargo and one invitee participant.
 
     With ``em_active=False`` the embargo record is stored but the case's
@@ -283,7 +298,7 @@ class TestDetectAndApplyExpiry:
     @pytest.mark.spec("CM-18-002")
     @pytest.mark.spec("CM-28-005")
     @pytest.mark.spec("CM-18-022")
-    def test_expiry_invited_past_deadline(self):
+    def test_expiry_invited_past_deadline(self) -> None:
         """INVITED times out to TIMED_OUT, not DECLINED, past its deadline."""
         dl = _make_dl()
         case_id = "https://example.org/cases/lapse1"
@@ -322,7 +337,7 @@ class TestDetectAndApplyExpiry:
             == EmbargoConsentState.TIMED_OUT
         )
 
-    def test_no_expiry_future_deadline(self):
+    def test_no_expiry_future_deadline(self) -> None:
         """Participant does NOT expire when deadline is in the future."""
         dl = _make_dl()
         case_id = "https://example.org/cases/lapse2"
@@ -355,7 +370,7 @@ class TestDetectAndApplyExpiry:
             participant.consent_for(embargo_id) == EmbargoConsentState.INVITED
         )
 
-    def test_no_expiry_no_deadline(self):
+    def test_no_expiry_no_deadline(self) -> None:
         """Participant never times out when its INVITED row has no deadline."""
         dl = _make_dl()
         case_id = "https://example.org/cases/lapse3"
@@ -383,7 +398,9 @@ class TestDetectAndApplyExpiry:
         "settled",
         [EmbargoConsentState.DECLINED, EmbargoConsentState.TIMED_OUT],
     )
-    def test_expiry_idempotent_once_settled(self, settled):
+    def test_expiry_idempotent_once_settled(
+        self, settled: EmbargoConsentState
+    ) -> None:
         """detect_and_apply_expiry changes nothing once DECLINED or TIMED_OUT.
 
         The deadline belongs to the INVITED row and leaves with it
@@ -414,7 +431,7 @@ class TestDetectAndApplyExpiry:
         assert result.is_expired is True
         assert result.participant_changes == []
 
-    def test_expiry_no_background_task(self):
+    def test_expiry_no_background_task(self) -> None:
         """Expiry is derived on read without any background scheduler (AC-6)."""
         dl = _make_dl()
         case_id = "https://example.org/cases/lapse5"
@@ -453,7 +470,7 @@ _RECEIPT_CASE = "https://example.org/cases/store1"
 
 
 def _receive_invite_at_invitee(
-    make_payload: Any, published: datetime, at: datetime | None = None
+    make_payload: MakePayload, published: datetime, at: datetime | None = None
 ) -> SqliteDataLayer:
     """Deliver a relayed Invite with an RSVP deadline to the invitee's store.
 
@@ -533,7 +550,9 @@ class TestInviteReceiptStoresNoDeadline:
     """
 
     @pytest.mark.spec("CM-28-024")
-    def test_invite_with_deadline_stores_no_rsvp_deadline(self, make_payload):
+    def test_invite_with_deadline_stores_no_rsvp_deadline(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """An Invite carrying ``endTime`` leaves the invitee's record bare."""
         dl = _receive_invite_at_invitee(
             make_payload, published=_published_now()
@@ -564,8 +583,12 @@ class TestPastDeadlineIsWarnedByTheHandler:
         ids=["past", "at-the-deadline", "open"],
     )
     def test_warning_follows_the_act_instant(
-        self, make_payload, caplog, days_after_published, warned
-    ):
+        self,
+        make_payload: Callable[..., Any],
+        caplog: pytest.LogCaptureFixture,
+        days_after_published: int,
+        warned: bool,
+    ) -> None:
         """The deadline is a week after ``published``; the act decides."""
         published = _published_now()
         with caplog.at_level(logging.WARNING):
@@ -596,7 +619,7 @@ class TestInviteeIsTheAddressee:
 
     def _seed_case(
         self,
-        dl,
+        dl: SqliteDataLayer,
         case_id: str,
         embargo_id: str,
         invitee_consent: EmbargoConsentState | None = None,
@@ -604,7 +627,7 @@ class TestInviteeIsTheAddressee:
         *,
         embargo_is: Literal["proposed", "active", "unknown"] = "proposed",
         invitee_accepted: tuple[str, ...] = (),
-    ):
+    ) -> tuple[VulnerabilityCase, EmbargoEvent, str, str]:
         """Case with the coordinator as CASE_MANAGER and a separate invitee.
 
         ``extra_actors`` seeds additional VENDOR participants with
@@ -659,7 +682,7 @@ class TestInviteeIsTheAddressee:
             case_roles=[CVDRole.VENDOR],
         )
         # Every participant holds a row for every register entry (ADR-0122).
-        register_ids = [e.embargo_id for e in case.embargo_register]
+        register_ids = [e.id_ for e in case.embargo_register]
         coord_cp.write_uninvited_rows(register_ids)
 
         dl.create(case)
@@ -687,12 +710,16 @@ class TestInviteeIsTheAddressee:
         dl.save(case)
         return case, embargo, coord_cp.id_, invitee_cp.id_
 
-    def _read_participant(self, dl, participant_id: str) -> CaseParticipant:
+    def _read_participant(
+        self, dl: SqliteDataLayer, participant_id: str
+    ) -> CaseParticipant:
         participant = dl.read(participant_id)
         assert isinstance(participant, CaseParticipant)
         return participant
 
-    def test_case_actor_receipt_targets_the_addressee(self, make_payload):
+    def test_case_actor_receipt_targets_the_addressee(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """CaseActor processing an Invite addressed to someone else."""
         dl = _make_dl(actor_id=_COORD)
         case_id = "https://example.org/cases/addressee1"
@@ -739,7 +766,9 @@ class TestInviteeIsTheAddressee:
         assert coord.consent_for(embargo_id) == EmbargoConsentState.AGREED
         assert all(r.rsvp_deadline is None for r in coord.embargo_consents)
 
-    def test_absent_receiving_actor_targets_the_addressee(self, make_payload):
+    def test_absent_receiving_actor_targets_the_addressee(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """CLI/replay dispatch: no receiving_actor_id, store owned by CaseActor."""
         dl = _make_dl(actor_id=_COORD)
         case_id = "https://example.org/cases/addressee2"
@@ -781,7 +810,9 @@ class TestInviteeIsTheAddressee:
 
     @pytest.mark.spec("EP-09-010")
     @pytest.mark.spec("HP-01-005")
-    def test_missing_to_field_is_refused(self, make_payload):
+    def test_missing_to_field_is_refused(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """An Invite with no ``to:`` names no invitee and is refused.
 
         It is malformed upstream (OX-08-001); the receiving actor is not a
@@ -827,8 +858,8 @@ class TestInviteeIsTheAddressee:
         assert answers_in_outbox(dl, _INVITEE) == []
 
     def test_reject_declines_the_rejecting_actor_not_the_receiver(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """The DECLINE lands on the actor who rejected, not the CaseActor.
 
         ``reject_invite_to_embargo_tree`` takes ``rejecting_actor_id`` but only
@@ -884,8 +915,8 @@ class TestInviteeIsTheAddressee:
     @pytest.mark.spec("HP-01-005")
     @pytest.mark.spec("CLP-10-016")
     def test_multi_recipient_invite_is_refused_at_a_recipient(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """An Invite naming several recipients is refused, even at one of them.
 
         Every emitter sends a single-recipient Invite (EP-09-002), so several
@@ -941,8 +972,8 @@ class TestInviteeIsTheAddressee:
 
     @pytest.mark.spec("EP-09-026")
     def test_invite_whose_target_is_not_its_recipient_is_refused(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """An Invite delivered to an actor it does not invite is a misrouting.
 
         Its ``target`` names the invitee (ADR-0205), which is its sole
@@ -994,7 +1025,9 @@ class TestInviteeIsTheAddressee:
                 == EmbargoConsentState.UNINVITED
             )
 
-    def test_trailing_slash_recipient_is_this_replica(self, make_payload):
+    def test_trailing_slash_recipient_is_this_replica(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """A recipient spelled with a trailing slash still names this replica.
 
         The sole recipient resolves in its canonical spelling (#2667), so the
@@ -1038,8 +1071,8 @@ class TestInviteeIsTheAddressee:
     @pytest.mark.spec("PCR-08-001")
     @pytest.mark.spec("HP-01-005")
     def test_multi_recipient_invite_is_refused_at_the_case_manager(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """The CASE_MANAGER refuses a several-recipient Invite and relays none.
 
         A proposal goes to the CASE_MANAGER alone (PCR-08-001); one naming
@@ -1096,8 +1129,8 @@ class TestInviteeIsTheAddressee:
     @pytest.mark.spec("EP-09-010")
     @pytest.mark.spec("CM-28-003")
     def test_proposal_to_the_case_manager_puts_no_deadline_on_its_record(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """The CASE_MANAGER adjudicates a proposal addressed to it; it is no invitee.
 
         Its record never carries the proposal's RSVP deadline: the enforcer
@@ -1136,8 +1169,10 @@ class TestInviteeIsTheAddressee:
     @pytest.mark.spec("HP-01-005")
     @pytest.mark.spec("EMB-01-002")
     def test_unaddressed_copy_is_refused_at_the_door(
-        self, make_payload, caplog
-    ):
+        self,
+        make_payload: Callable[..., Any],
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
         """A misrouted copy in a third store is refused before any tree runs.
 
         The third participant is neither the sender nor named in ``to`` or
@@ -1178,7 +1213,8 @@ class TestInviteeIsTheAddressee:
         assert result.disposition is HandlerDisposition.REFUSED
         reason = result.reason or ""
         assert "neither the sender nor a recipient" in reason
-        assert _OTHER in reason and _INVITEE in reason
+        assert _OTHER in reason
+        assert _INVITEE in reason
         assert not any(
             "is not the invitee" in record.message for record in caplog.records
         )
@@ -1195,7 +1231,7 @@ class TestInviteeIsTheAddressee:
         other = self._read_participant(dl, self.extra_participant_ids[_OTHER])
         assert other.consent_for(embargo_id) == EmbargoConsentState.UNINVITED
 
-    def test_reject_tree_threads_subject_to_participant_lookup(self):
+    def test_reject_tree_threads_subject_to_participant_lookup(self) -> None:
         """``reject_invite_to_embargo_tree`` wires its subject to the node.
 
         Guards the tree factory directly: the original defect was a
@@ -1232,8 +1268,8 @@ class TestInviteeIsTheAddressee:
     @pytest.mark.spec("MSM-07-014")
     @pytest.mark.spec("CM-18-003")
     def test_reject_from_signatory_of_the_embargo_in_force_is_refused(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """A signatory's Reject of the *active* embargo does not withdraw it.
 
         Withdrawal is ``Leave(EmbargoEvent)`` (MSM-07-010), so the Reject is
@@ -1296,8 +1332,8 @@ class TestInviteeIsTheAddressee:
     @pytest.mark.spec("MSM-07-004")
     @pytest.mark.spec("MSM-07-015")
     def test_reject_of_a_proposed_revision_leaves_a_signatory_bound(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """The received tree applies the same rule as the trigger side.
 
         A signatory to active embargo A rejecting proposed revision B refuses
@@ -1322,7 +1358,7 @@ class TestInviteeIsTheAddressee:
         )
         dl.create(revision)
         case_obj = cast(VulnerabilityCase, dl.read(case_id))
-        propose(case_obj, revision.id_)
+        propose(case_obj, revision)
         dl.save(case_obj)
         write_consent_rows(dl, case_obj)
         invitee = self._read_participant(dl, invitee_p_id)
@@ -1375,15 +1411,15 @@ class TestInviteeIsTheAddressee:
     @pytest.mark.spec("MSM-07-004")
     @pytest.mark.spec("MSM-07-013")
     def test_owner_reject_of_an_invite_is_only_its_own_consent(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """The owner's Reject(Invite) declines its own row and decides nothing.
 
         The coordinator owns the case (``attributed_to``), but
         ``Reject(Invite(EmbargoEvent))`` is always the sender's consent
         (ADR-0122): its row for proposed B becomes DECLINED, its row for the
         embargo in force is untouched, and B stays open — rejecting it for
-        the case is ``Reject(EmbargoEvent)[target=VulnerabilityCase]``.
+        the case is ``Update(EmbargoEvent{status: REJECTED})``.
         """
         dl = _make_dl(actor_id=_COORD)
         case_id = "https://example.org/cases/addressee11"
@@ -1405,7 +1441,7 @@ class TestInviteeIsTheAddressee:
         dl.create(revision)
         case_obj = cast(VulnerabilityCase, dl.read(case_id))
         # An open revision of the active embargo puts the case in REVISE.
-        propose(case_obj, revision.id_)
+        propose(case_obj, revision)
         case_obj.pending_embargo_proposal_index = {
             revision.id_: f"{case_id}/proposals/revision"
         }
@@ -1479,7 +1515,9 @@ class TestInviteeIsTheAddressee:
         assert case_after.active_embargo_id == active_id
         assert case_after.current_status.em.state == EM.REVISE
 
-    def test_reject_naming_an_unknown_embargo_is_refused(self, make_payload):
+    def test_reject_naming_an_unknown_embargo_is_refused(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """A Reject of an embargo the case has never seen is a protocol error.
 
         Neither active nor proposed: no consent changes and the handler
@@ -1531,8 +1569,8 @@ class TestInviteeIsTheAddressee:
 
     @pytest.mark.spec("HP-01-003")
     def test_reject_of_an_unknown_embargo_from_a_declined_invitee_is_still_refused(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """SKIPPED is keyed on the node's repeat verdict, not on the store.
 
         A DECLINED invitee's Reject of an embargo the case has never seen is
@@ -1583,7 +1621,9 @@ class TestInviteeIsTheAddressee:
         assert invitee.consent_for(embargo_id) == EmbargoConsentState.DECLINED
 
     @pytest.mark.spec("HP-01-003")
-    def test_reject_from_declined_is_skipped(self, make_payload):
+    def test_reject_from_declined_is_skipped(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """A second Reject from an already-DECLINED invitee changes nothing.
 
         DECLINE is not a legal consent trigger from DECLINED, so the tree fails.
@@ -1635,8 +1675,8 @@ class TestInviteeIsTheAddressee:
     @pytest.mark.spec("HP-01-003")
     @pytest.mark.spec("EP-09-003")
     def test_a_second_invite_to_an_invited_participant_is_answered(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """A new Invite to an already-INVITED invitee is answered, not skipped.
 
         The replica writes no consent on receipt (EP-09-003), so there is no
@@ -1698,7 +1738,13 @@ class TestInviteeIsTheAddressee:
 class TestInviteeIdProperty:
     """Unit tests for the invitee accessors: ``target``, checked against ``to``."""
 
-    def _event(self, make_payload, to, *, built_to=None):
+    def _event(
+        self,
+        make_payload: Callable[..., Any],
+        to: list[str] | None,
+        *,
+        built_to: list[str] | None = None,
+    ) -> InviteToEmbargoOnCaseReceivedEvent:
         """The received Invite delivered to *to*.
 
         It is built addressed to *built_to* (default: *to*), so its
@@ -1723,14 +1769,18 @@ class TestInviteeIdProperty:
         return make_payload(invite)
 
     @pytest.mark.spec("EP-09-010")
-    def test_the_invitee_is_the_target(self, make_payload):
+    def test_the_invitee_is_the_target(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """The invitee is the actor the Invite's ``target`` names (ADR-0205)."""
         event = self._event(make_payload, [_INVITEE])
         assert event.target_invitee_id == _INVITEE
         assert event.invitee_id == _INVITEE
 
     @pytest.mark.spec("EP-09-026")
-    def test_an_event_with_no_target_names_no_invitee(self, make_payload):
+    def test_an_event_with_no_target_names_no_invitee(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """No ``target`` is no invitee, even with one recipient.
 
         The embargo Invite pattern does not match such an Invite
@@ -1750,8 +1800,8 @@ class TestInviteeIdProperty:
 
     @pytest.mark.spec("EP-09-026")
     def test_a_target_that_is_not_the_recipient_is_a_misrouting(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         event = self._event(make_payload, [_OTHER], built_to=[_INVITEE])
         assert event.target_invitee_id == _INVITEE
         assert event.to_recipients == [_OTHER]
@@ -1763,13 +1813,17 @@ class TestInviteeIdProperty:
             resolve_invitee_id(event, "invite")
 
     @pytest.mark.spec("EP-09-010")
-    def test_sole_recipient_is_the_invitee(self, make_payload):
+    def test_sole_recipient_is_the_invitee(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """The invitee is the Invite's sole ``to`` recipient (EP-09-010)."""
         event = self._event(make_payload, [_INVITEE])
         assert event.to_recipients == [_INVITEE]
         assert event.invitee_id == _INVITEE
 
-    def test_multiple_recipients_are_a_misrouting(self, make_payload):
+    def test_multiple_recipients_are_a_misrouting(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         event = self._event(
             make_payload, [_INVITEE, _OTHER], built_to=[_INVITEE]
         )
@@ -1777,7 +1831,9 @@ class TestInviteeIdProperty:
         # A misrouting (EP-09-026): no invitee, never a guess.
         assert event.invitee_id is None
 
-    def test_no_recipient_yields_none(self, make_payload):
+    def test_no_recipient_yields_none(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         event = self._event(make_payload, None, built_to=[_INVITEE])
         assert event.to_recipients == []
         assert event.invitee_id is None
@@ -1788,7 +1844,9 @@ class TestInviteeIdProperty:
         [[_INVITEE, _INVITEE], [_INVITEE, _INVITEE + "/"]],
         ids=["repeated", "two-spellings"],
     )
-    def test_one_actor_named_twice_is_one_recipient(self, make_payload, to):
+    def test_one_actor_named_twice_is_one_recipient(
+        self, make_payload: Callable[..., Any], to: list[str]
+    ) -> None:
         """Two entries naming one actor are one recipient, not a misrouting."""
         event = self._event(make_payload, to)
         assert event.to_recipients == [_INVITEE]
@@ -1797,14 +1855,16 @@ class TestInviteeIdProperty:
 
     @pytest.mark.spec("CS-08-001")
     def test_a_blank_recipient_is_refused_when_the_invite_is_built(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """A blank ``to`` entry names nobody, so the Invite is never built (#3894)."""
         with pytest.raises(VultronActivityConstructionError):
             self._event(make_payload, ["", _INVITEE])
 
     @pytest.mark.spec("EP-09-010")
-    def test_resolver_returns_the_canonical_sole_recipient(self, make_payload):
+    def test_resolver_returns_the_canonical_sole_recipient(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         event = self._event(make_payload, [_INVITEE + "/"])
         assert resolve_invitee_id(event, "invite") == _INVITEE
 
@@ -1815,8 +1875,11 @@ class TestInviteeIdProperty:
         ids=["no-recipient", "two-recipients"],
     )
     def test_resolver_raises_naming_the_recipient_count(
-        self, make_payload, to, count
-    ):
+        self,
+        make_payload: Callable[..., Any],
+        to: list[str] | None,
+        count: int,
+    ) -> None:
         event = self._event(make_payload, to, built_to=[_INVITEE])
         with pytest.raises(
             VultronProtocolViolationError,
@@ -1831,8 +1894,12 @@ class TestInviteeIdProperty:
 
 
 def _make_accept_event(
-    proposal, case, accepting_actor_id: str, make_payload, at=None
-):
+    proposal: as_Invite,
+    case: VulnerabilityCase,
+    accepting_actor_id: str,
+    make_payload: Callable[..., Any],
+    at: SqliteDataLayer | None = None,
+) -> AcceptInviteToEmbargoOnCaseReceivedEvent:
     accept = em_accept_embargo_activity(
         proposal=proposal,
         context=case.id_,
@@ -1849,10 +1916,12 @@ class TestActivationWhenTheReplacedEmbargoIsUnreadable:
     @pytest.mark.spec("HP-01-003")
     @pytest.mark.spec("EMB-18-003")
     @pytest.mark.spec("EP-05-001")
-    def test_owner_activation_of_a_revision_is_refused(self, make_payload):
+    def test_owner_activation_of_a_revision_is_refused(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """No path may leave a case naming an unreadable embargo (EMB-18-003).
 
-        The owner's ``Add(EmbargoEvent)[target=VulnerabilityCase]`` must read the
+        The owner's ``Update(EmbargoEvent{status: ACTIVE})`` must read the
         embargo it replaces to settle consent (EP-05-001); the read fails
         closed, so the handler refuses (never DEFERRED) and EM and the active
         embargo are left as they were.
@@ -1873,7 +1942,7 @@ class TestActivationWhenTheReplacedEmbargoIsUnreadable:
             context=case_id,
             end_time=days_from_now(90),
         )
-        propose(case, revision.id_)
+        propose(case, revision)
         coord_cp = make(
             WireCP,
             attributed_to=_COORD,
@@ -1895,7 +1964,7 @@ class TestActivationWhenTheReplacedEmbargoIsUnreadable:
         activation = activate_embargo_activity(
             revision,
             in_reply_to=SEEDED_PROPOSAL_ID,
-            target=case_id,
+            context=case_id,
             actor=_COORD,
             to=[_COORD],
             at=authored_at(),
@@ -1930,7 +1999,7 @@ class TestAssessAndRecordInviteExpiry:
     @pytest.mark.spec("CLP-10-006", "BT-06-006")
     def test_assess_returns_is_expired_needs_apply_for_invited_past_deadline(
         self,
-    ):
+    ) -> None:
         """assess_invite_expiry returns (True, True) for an INVITED invitee past deadline."""
         dl = _make_dl()
         case_id = "https://example.org/cases/assess1"
@@ -1962,7 +2031,9 @@ class TestAssessAndRecordInviteExpiry:
         )  # unchanged
 
     @pytest.mark.spec("CLP-10-006", "BT-06-006")
-    def test_assess_returns_is_expired_false_for_invited_future_deadline(self):
+    def test_assess_returns_is_expired_false_for_invited_future_deadline(
+        self,
+    ) -> None:
         """assess_invite_expiry returns (False, False) when deadline is in the future."""
         dl = _make_dl()
         case_id = "https://example.org/cases/assess2"
@@ -1991,8 +2062,8 @@ class TestAssessAndRecordInviteExpiry:
         [EmbargoConsentState.DECLINED, EmbargoConsentState.TIMED_OUT],
     )
     def test_assess_reads_a_settled_row_as_expired_with_nothing_to_apply(
-        self, settled
-    ):
+        self, settled: EmbargoConsentState
+    ) -> None:
         """assess_invite_expiry returns (True, False) for a TIMED_OUT or DECLINED row.
 
         The deadline is dropped when the row leaves INVITED (CM-28-013,
@@ -2021,7 +2092,7 @@ class TestAssessAndRecordInviteExpiry:
         assert needs_apply is False  # already settled, nothing to apply
 
     @pytest.mark.spec("CLP-10-006", "BT-06-006", "CM-28-009", "CLP-07-013")
-    def test_the_expiry_commits_then_times_the_row_out(self):
+    def test_the_expiry_commits_then_times_the_row_out(self) -> None:
         """The commit node moves INVITED → TIMED_OUT once its entry commits.
 
         The CASE_MANAGER's ``Update(EmbargoConsent)`` carrying the row is the
@@ -2058,8 +2129,40 @@ class TestAssessAndRecordInviteExpiry:
             EmbargoConsentState.TIMED_OUT
         )
 
+    @pytest.mark.spec("RF-08-005")
+    def test_the_expired_row_names_the_expired_invite(self) -> None:
+        """The row continues the expired invitation's thread (ADR-0204)."""
+        dl = _make_dl()
+        case_id = "https://example.org/cases/record-thread"
+        embargo_id = f"{case_id}/embargos/e1"
+        invite_id = f"{case_id}/invites/i1"
+        _make_active_embargo_case(
+            dl,
+            case_id,
+            embargo_id,
+            invitee_consent=EmbargoConsentState.INVITED,
+            invitee_deadline=_PAST,
+        )
+        result = _run_as_manager(
+            dl,
+            create_commit_and_record_expiry_tree(
+                case_id=case_id,
+                invitee_id=_INVITEE,
+                invite_id=invite_id,
+                embargo_id=embargo_id,
+            ),
+        )
+
+        assert result.status is py_trees.common.Status.SUCCESS
+        (expiry,) = consent_row_updates(
+            dl, case_id, EmbargoConsentState.TIMED_OUT, _INVITEE
+        )
+        assert expiry.payload_snapshot["inReplyTo"] == invite_id
+
     @pytest.mark.spec("CLP-10-006", "BT-06-006")
-    def test_failed_commit_leaves_invitee_invited(self, monkeypatch):
+    def test_failed_commit_leaves_invitee_invited(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         """A failed commit in the expiry decision leaves the invitee INVITED.
 
         The decision uses guard → commit → effect.  If the commit fails, the
@@ -2111,8 +2214,8 @@ class TestAssessAndRecordInviteExpiry:
 
     @pytest.mark.spec("CLP-10-025")
     def test_a_crash_in_the_commit_ends_the_decision_as_an_internal_error(
-        self, monkeypatch
-    ):
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         """A nested commit's internal error is never absorbed as a refusal.
 
         The commit runs through a nested bridge; its ``internal_error`` must
@@ -2158,7 +2261,7 @@ class TestAssessAndRecordInviteExpiry:
 
     @pytest.mark.spec("CLP-10-025")
     @pytest.mark.spec("CM-18-005")
-    def test_a_missing_consent_row_raises_out_of_the_commit(self):
+    def test_a_missing_consent_row_raises_out_of_the_commit(self) -> None:
         """A participant missing a register entry's row is a broken invariant.
 
         Every register entry has a row on every participant (ADR-0122), so
@@ -2199,7 +2302,9 @@ class TestAssessAndRecordInviteExpiry:
 class TestLateAcceptHandling:
     """EMB-17: late-Accept compatibility routing."""
 
-    def test_late_accept_honored_when_embargo_current(self, make_payload):
+    def test_late_accept_honored_when_embargo_current(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """Late Accept with matching active embargo → the invitee a signatory (AC-2 #2213)."""
         dl = _make_dl(actor_id=_COORD)
         case_id = "https://example.org/cases/ea1"
@@ -2246,8 +2351,18 @@ class TestLateAcceptHandling:
         )
 
     def _late_accept_with_expiry_commit(
-        self, make_payload, monkeypatch, case_slug, commit_node
-    ):
+        self,
+        make_payload: Callable[..., Any],
+        monkeypatch: MonkeyPatch,
+        case_slug: str,
+        commit_node: py_trees.behaviour.Behaviour,
+    ) -> tuple[
+        SqliteDataLayer,
+        str,
+        str,
+        list[str],
+        AcceptInviteToEmbargoOnCaseReceivedUseCase,
+    ]:
         """Run a late Accept whose expiry commit-and-apply is *commit_node*.
 
         Returns the store, the case and embargo ids, the list that records
@@ -2292,7 +2407,7 @@ class TestLateAcceptHandling:
         judged: list[str] = []
         original = EmbargoAvailabilityIsNode.update
 
-        def _spy(self):
+        def _spy(self: EmbargoAvailabilityIsNode) -> Status:
             judged.append(self._case_id)
             return original(self)
 
@@ -2310,8 +2425,11 @@ class TestLateAcceptHandling:
 
     @pytest.mark.spec("CLP-10-025", "EMB-17-001", "EMB-17-002")
     def test_late_accept_is_judged_when_the_expiry_commit_is_refused(
-        self, make_payload, monkeypatch, caplog
-    ):
+        self,
+        make_payload: Callable[..., Any],
+        monkeypatch: pytest.MonkeyPatch,
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
         """A refused expiry commit warns; the late Accept is still judged.
 
         The clock decision's FAILURE does not end the tree (CLP-10-025), and
@@ -2323,7 +2441,7 @@ class TestLateAcceptHandling:
         import py_trees
 
         class _Refused(py_trees.behaviour.Behaviour):
-            def update(self):
+            def update(self) -> Status:
                 self.feedback_message = "ledger refused the expiry entry"
                 return py_trees.common.Status.FAILURE
 
@@ -2340,7 +2458,8 @@ class TestLateAcceptHandling:
             result = run_in_act(use_case)
 
         assert result.disposition is HandlerDisposition.APPLIED
-        assert judged and set(judged) == {case_id}
+        assert judged
+        assert set(judged) == {case_id}
         assert any(
             r.levelname == "WARNING"
             and "ledger refused the expiry entry" in r.getMessage()
@@ -2363,8 +2482,8 @@ class TestLateAcceptHandling:
 
     @pytest.mark.spec("CLP-10-025")
     def test_late_accept_with_an_internal_error_raises_and_is_not_judged(
-        self, make_payload, monkeypatch
-    ):
+        self, make_payload: Callable[..., Any], monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         """An internal error in the expiry decision ends the handler (ADR-0095).
 
         The Accept must not be judged on a tree that crashed: the handler
@@ -2375,7 +2494,7 @@ class TestLateAcceptHandling:
         from vultron.errors import VultronBTInternalError
 
         class _Crashing(py_trees.behaviour.Behaviour):
-            def update(self):
+            def update(self) -> Never:
                 raise KeyError("bug")
 
         _, _, _, judged, use_case = self._late_accept_with_expiry_commit(
@@ -2391,7 +2510,7 @@ class TestLateAcceptHandling:
 
     @pytest.mark.spec("EMB-17-002", "CM-18-003")
     @pytest.mark.parametrize(
-        "start, triggers",
+        ("start", "triggers"),
         [
             (EmbargoConsentState.TIMED_OUT, [PEC_Trigger.AGREE]),
             (EmbargoConsentState.DECLINED, [PEC_Trigger.AGREE]),
@@ -2399,8 +2518,12 @@ class TestLateAcceptHandling:
         ids=["timed-out-agrees-directly", "declined-agrees-directly"],
     )
     def test_late_accept_reaches_signatory_by_the_legal_path(
-        self, make_payload, monkeypatch, start, triggers
-    ):
+        self,
+        make_payload: Callable[..., Any],
+        monkeypatch: pytest.MonkeyPatch,
+        start: EmbargoConsentState,
+        triggers: list[PEC_Trigger],
+    ) -> None:
         """A late Accept of the current embargo reaches AGREED by a legal path.
 
         ``AGREE`` is legal from ``TIMED_OUT`` (ADR-0118) and from
@@ -2417,7 +2540,13 @@ class TestLateAcceptHandling:
         applied: list[PEC_Trigger] = []
         original = _CoreParticipant.apply_pec_transition
 
-        def _spy(self, embargo_id, trigger, *args, **kwargs):
+        def _spy(
+            self: _CoreParticipant,
+            embargo_id: str,
+            trigger: PEC_Trigger,
+            *args: Any,
+            **kwargs: Any,
+        ) -> None:
             applied.append(trigger)
             return original(self, embargo_id, trigger, *args, **kwargs)
 
@@ -2426,7 +2555,12 @@ class TestLateAcceptHandling:
         # through the one apply function (ADR-0124).
         original_move = expiry_commit.consent_row_move
 
-        def _move_spy(case_file, actor_id, embargo_id, trigger):
+        def _move_spy(
+            case_file: EmbargoCaseFile,
+            actor_id: str,
+            embargo_id: str,
+            trigger: PEC_Trigger,
+        ) -> ConsentRowChange | None:
             applied.append(trigger)
             return original_move(case_file, actor_id, embargo_id, trigger)
 
@@ -2491,8 +2625,8 @@ class TestLateAcceptHandling:
         ids=["deadline-passed", "deadline-open"],
     )
     def test_late_accept_reinvite_when_stale_embargo(
-        self, make_payload, stale_deadline
-    ):
+        self, make_payload: Callable[..., Any], stale_deadline: datetime
+    ) -> None:
         """An Accept of stale terms → refused, and re-invited to the current one.
 
         AC-3 of #2213, and AC-5 of #4291: the stale entry is final, so the
@@ -2625,7 +2759,9 @@ class TestLateAcceptHandling:
     @pytest.mark.spec("EMB-17-008")
     @pytest.mark.spec("EMB-17-015")
     @pytest.mark.spec("EMB-17-016")
-    def test_late_accept_refused_when_em_exited(self, make_payload):
+    def test_late_accept_refused_when_em_exited(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """Late Accept after EM EXITED → refused, actor stays in case (AC-4 #2213).
 
         Termination writes no consent (ADR-0122) and, with no embargo in
@@ -2713,8 +2849,8 @@ class TestLateAcceptHandling:
     @pytest.mark.spec("EMB-17-017")
     @pytest.mark.spec("MSM-07-012")
     def test_late_accept_with_no_embargo_leaves_the_invitee_row_frozen(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """Late Accept with EM NONE → refused, and the frozen row is kept.
 
         The invitee was invited to a proposal the owner then rejected, so EM
@@ -2793,8 +2929,8 @@ class TestLateAcceptHandling:
         )
 
     def test_late_accept_honored_when_em_revise_with_matching_embargo(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """Late Accept with matching embargo in EM.REVISE → the invitee a signatory (EMB-17-001/issue #2875).
 
         When the active embargo ID matches and EM is REVISE (renegotiation in
@@ -2820,7 +2956,7 @@ class TestLateAcceptHandling:
             end_time=days_from_now(90),
         )
         dl.create(revision)
-        propose(case, revision.id_)
+        propose(case, revision)
         assert case.em_state == EM.REVISE
         dl.save(case)
 
@@ -2856,7 +2992,9 @@ class TestLateAcceptHandling:
             participant.consent_for(embargo_id) == EmbargoConsentState.AGREED
         )
 
-    def test_accept_within_deadline_uses_normal_path(self, make_payload):
+    def test_accept_within_deadline_uses_normal_path(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """Accept before deadline → normal BT path, signatory without expiry."""
         dl = _make_dl(actor_id=_COORD)
         case_id = "https://example.org/cases/ea4"
@@ -2928,7 +3066,9 @@ class TestLateAcceptHandling:
         assert isinstance(coord, CaseParticipant)
         assert coord.consent_for(embargo_id) == EmbargoConsentState.AGREED
 
-    def test_accept_no_deadline_uses_normal_path(self, make_payload):
+    def test_accept_no_deadline_uses_normal_path(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """Accept with no deadline → policy window fallback, normal path."""
         dl = _make_dl(actor_id=_COORD)
         case_id = "https://example.org/cases/ea5"
@@ -2998,7 +3138,9 @@ class TestLateAcceptHandling:
         assert isinstance(coord, CaseParticipant)
         assert coord.consent_for(embargo_id) == EmbargoConsentState.AGREED
 
-    def test_expiry_creates_distinct_ledger_entry(self, make_payload):
+    def test_expiry_creates_distinct_ledger_entry(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """Late Accept after expiry creates a ledger entry distinct from Reject (CM-28-009)."""
 
         dl = _make_dl(actor_id=_COORD)
@@ -3049,8 +3191,8 @@ class TestLateAcceptHandling:
         assert expiry_entry.payload_snapshot["actor"] == dl.actor_id
 
     def test_late_accept_ac2_signatory_participant_no_crash(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """AC-2: late Accept for current embargo on an AGREED participant must not crash.
 
         If the participant is already AGREED (reached that state without
@@ -3108,8 +3250,8 @@ class TestLateAcceptHandling:
         )
 
     def test_late_accept_ac3_signatory_participant_no_crash(
-        self, make_payload
-    ):
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """AC-3: late Accept for stale embargo on an AGREED participant must not crash.
 
         When the participant is already AGREED for the current active embargo
@@ -3194,7 +3336,9 @@ class TestExpiryIsTheManagersAlone:
     """CM-28-014: only the CASE_MANAGER evaluates expiry and commits its entry."""
 
     @pytest.mark.spec("CM-28-014", "CM-28-016")
-    def test_non_manager_commits_no_expiry_entry(self, make_payload):
+    def test_non_manager_commits_no_expiry_entry(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """A replica that sees a late Accept writes no expiry entry."""
 
         dl = _make_dl(actor_id=_OTHER)
@@ -3266,7 +3410,9 @@ class TestLapseIsDerived:
     """
 
     @staticmethod
-    def _case_with_signatory(dl: SqliteDataLayer, active_id: str, a_id: str):
+    def _case_with_signatory(
+        dl: SqliteDataLayer, active_id: str, a_id: str
+    ) -> tuple[VulnerabilityCase, str]:
         case_id = "https://example.org/cases/derived-lapse"
         case = make(
             VulnerabilityCase,
@@ -3291,7 +3437,9 @@ class TestLapseIsDerived:
 
     @pytest.mark.spec("CM-18-001")
     @pytest.mark.spec("CM-18-016")
-    def test_activating_a_longer_embargo_lapses_the_silent_signatory(self):
+    def test_activating_a_longer_embargo_lapses_the_silent_signatory(
+        self,
+    ) -> None:
         """No row for B is written, yet the signatory to A has lapsed and is inert."""
         dl = _make_dl()
         a_id = "https://example.org/cases/derived-lapse/embargos/a"
@@ -3318,7 +3466,7 @@ class TestLapseIsDerived:
     @pytest.mark.spec("EP-09-004")
     def test_reinvite_keeps_the_old_row_and_accept_makes_it_signatory_again(
         self,
-    ):
+    ) -> None:
         """INVITE to B keeps AGREED(A); AGREE of B ends the lapse."""
         dl = _make_dl()
         a_id = "https://example.org/cases/derived-lapse/embargos/a"
@@ -3358,7 +3506,9 @@ class TestLapseIsDerived:
         assert participant.consent_for(a_id) == EmbargoConsentState.AGREED
 
     @pytest.mark.spec("CM-18-001")
-    def test_declining_the_longer_embargo_is_a_refusal_not_a_lapse(self):
+    def test_declining_the_longer_embargo_is_a_refusal_not_a_lapse(
+        self,
+    ) -> None:
         """A DECLINED row for B is an answer: not lapsed, but inert all the same."""
         dl = _make_dl()
         a_id = "https://example.org/cases/derived-lapse/embargos/a"
@@ -3397,8 +3547,8 @@ class TestOwnerAnswerToRelayedInvite:
             (EM.ACTIVE, [CVDRole.CASE_OWNER], 10, 30, []),
             (EM.REVISE, [CVDRole.CASE_OWNER], 10, 30, []),
             # The bounded auto-accept: no embargo yet, within own policy.
-            # The owner's acceptance is its activation (ADR-0180).
-            (EM.NONE, [CVDRole.CASE_OWNER], 10, 30, ["Add"]),
+            # The owner's acceptance is its activation (ADR-0199).
+            (EM.NONE, [CVDRole.CASE_OWNER], 10, 30, ["Update"]),
             # Beyond the owner's policy, or no policy to bound against.
             (EM.NONE, [CVDRole.CASE_OWNER], 60, 30, []),
             (EM.NONE, [CVDRole.CASE_OWNER], 10, None, []),
@@ -3418,13 +3568,13 @@ class TestOwnerAnswerToRelayedInvite:
     @pytest.mark.spec("EP-09-005", "EP-09-006")
     def test_owner_answer_is_bounded(
         self,
-        make_payload,
-        em_state,
-        roles,
-        proposal_days,
-        policy_days,
-        answers,
-    ):
+        make_payload: Callable[..., Any],
+        em_state: EM,
+        roles: list[CVDRole],
+        proposal_days: int,
+        policy_days: int | None,
+        answers: list[str],
+    ) -> None:
         dl = _make_dl(actor_id=_INVITEE)
         case, embargo = seed_invitee_case(
             dl,
@@ -3441,7 +3591,9 @@ class TestOwnerAnswerToRelayedInvite:
         assert answers_in_outbox(dl, _INVITEE) == answers
 
     @pytest.mark.spec("EP-09-005", "SYNC-19-001")
-    def test_owner_holds_while_another_proposal_is_open(self, make_payload):
+    def test_owner_holds_while_another_proposal_is_open(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """Only the Invite's own entry is set aside, never another's (#5199)."""
         dl = _make_dl(actor_id=_INVITEE)
         case, embargo = seed_invitee_case(
@@ -3480,8 +3632,11 @@ class TestOwnerAnswerToRelayedInvite:
     )
     @pytest.mark.spec("EP-09-005", "SYNC-19-001")
     def test_owner_holds_a_late_invite_for_a_decided_proposal(
-        self, make_payload, em_state, decide
-    ):
+        self,
+        make_payload: Callable[..., Any],
+        em_state: EM,
+        decide: Callable[..., Any],
+    ) -> None:
         """A proposal the register already decided is not answered again.
 
         Only the proposal's own *open* entry is set aside; a late relayed
@@ -3496,7 +3651,7 @@ class TestOwnerAnswerToRelayedInvite:
             proposal_days=10,
             policy_days=30,
         )
-        propose(case, embargo.id_)
+        propose(case, embargo)
         decide(case, embargo.id_)
         dl.save(case)
 
@@ -3506,23 +3661,29 @@ class TestOwnerAnswerToRelayedInvite:
         assert answers_in_outbox(dl, _INVITEE) == []
 
     @pytest.mark.parametrize(
-        ("roles", "verb", "object_type", "has_target"),
+        ("roles", "verb", "object_type", "is_decision"),
         [
-            ([CVDRole.CASE_OWNER], "Add", "EmbargoEvent", True),
+            ([CVDRole.CASE_OWNER], "Update", "EmbargoEvent", True),
             ([CVDRole.VENDOR], "Accept", "Invite", False),
         ],
         ids=["owner-sends-its-decision", "participant-sends-its-consent"],
     )
     @pytest.mark.spec("EP-09-005", "MSM-07-003", "MSM-07-008", "RF-08-001")
     def test_the_owners_auto_answer_is_its_decision_for_the_case(
-        self, make_payload, roles, verb, object_type, has_target
-    ):
-        """The owner adds the embargo to the case; a participant accepts the Invite.
+        self,
+        make_payload: Callable[..., Any],
+        roles: list[CVDRole],
+        verb: str,
+        object_type: str,
+        is_decision: bool,
+    ) -> None:
+        """The owner sets the embargo's status; a participant accepts the Invite.
 
-        ADR-0180: the owner's answer decides the proposal, so it is
-        ``Add(EmbargoEvent)[target=VulnerabilityCase]`` naming the Invite it
-        received in ``inReplyTo``; anyone else's is
-        ``Accept(Invite(EmbargoEvent))``, its own consent.
+        ADR-0199: the owner's answer decides the proposal, so it is
+        ``Update(EmbargoEvent{status: ACTIVE})`` naming the proposer's own
+        Invite in ``inReplyTo`` (here the CASE_MANAGER proposed, so the Invite
+        it received); anyone else's is ``Accept(Invite(EmbargoEvent))``, its
+        own consent.
         """
         from vultron.adapters.outbox_sealed_body import read_sealed_body_dict
 
@@ -3549,10 +3710,58 @@ class TestOwnerAnswerToRelayedInvite:
         ]
         body = read_sealed_body_dict(dl, answer_id)
         assert body is not None
-        assert body["object"]["type"] == object_type
-        if has_target:
+        assert resolved_wire_type_name(body["object"]["type"]) == object_type
+        if is_decision:
             assert body["inReplyTo"] == invite_id
             assert body["object"]["id"] == embargo.id_
-            assert body["target"] == case.id_
+            assert body["object"]["status"] == "ACTIVE"
+            assert body["context"] == case.id_
+            assert "target" not in body
         else:
             assert body["object"]["object"]["id"] == embargo.id_
+
+    @pytest.mark.spec("RF-08-001")
+    def test_the_owners_decision_names_the_proposers_invite_not_the_relay(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
+        """The owner answers a relay; its decision names the proposal (#6626).
+
+        The CASE_MANAGER relayed another participant's proposal, so the
+        Invite the owner received names that proposer in ``attributedTo``
+        and the proposer's own Invite in ``inReplyTo``.  The owner's
+        activation names the proposer's Invite, not the relay (ADR-0199).
+        """
+        from vultron.adapters.outbox_sealed_body import read_sealed_body_dict
+
+        dl = _make_dl(actor_id=_INVITEE)
+        case, embargo = seed_invitee_case(
+            dl,
+            "https://example.org/cases/owner-answer-relay",
+            em_state=EM.NONE,
+            roles=[CVDRole.CASE_OWNER],
+            proposal_days=10,
+            policy_days=30,
+        )
+        proposers_invite = f"{case.id_}/embargo_proposals/finder"
+
+        result = deliver_relayed_invite(
+            dl,
+            case,
+            embargo,
+            make_payload,
+            invite_id=f"{case.id_}/embargo_proposals/relayed",
+            relayed_from=(
+                "https://example.org/users/finder",
+                proposers_invite,
+            ),
+        )
+
+        assert result.disposition is HandlerDisposition.APPLIED
+        (answer_id,) = [
+            activity_id
+            for activity_id in dl.outbox_list()
+            if getattr(dl.read(activity_id), "type_", None) == "Update"
+        ]
+        body = read_sealed_body_dict(dl, answer_id)
+        assert body is not None
+        assert body["inReplyTo"] == proposers_invite

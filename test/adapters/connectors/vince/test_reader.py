@@ -160,14 +160,18 @@ def _read(stem: str, **kwargs: Any) -> tuple[CaseReading, FakeVince]:
 
 @pytest.mark.spec("CRD-01-003")
 @pytest.mark.parametrize("stem", CASES)
-def test_the_reader_returns_the_translation_of_the_fetched_reads(stem):
+def test_the_reader_returns_the_translation_of_the_fetched_reads(
+    stem: str,
+) -> None:
     reading, _ = _read(stem)
 
     assert reading == translate(stem)
 
 
 @pytest.mark.parametrize("stem", CASES)
-def test_the_reader_sends_one_get_per_read_with_the_credential(stem):
+def test_the_reader_sends_one_get_per_read_with_the_credential(
+    stem: str,
+) -> None:
     _, vince = _read(stem)
 
     assert vince.reads_requested == list(READS)
@@ -178,7 +182,7 @@ def test_the_reader_sends_one_get_per_read_with_the_credential(stem):
         assert request.url.path.endswith("/")
 
 
-def test_a_vu_prefixed_case_id_reads_the_same_case():
+def test_a_vu_prefixed_case_id_reads_the_same_case() -> None:
     vince = FakeVince(reads(ACTIVE))
 
     reading = _reader(vince, AS_OF[ACTIVE]).read_case(f"VU#{vince.vuid}")
@@ -186,7 +190,7 @@ def test_a_vu_prefixed_case_id_reads_the_same_case():
     assert reading == translate(ACTIVE)
 
 
-def test_a_read_vince_answers_404_reaches_the_translation_as_absent():
+def test_a_read_vince_answers_404_reaches_the_translation_as_absent() -> None:
     def no_note(_request: httpx.Request, read: str) -> httpx.Response | None:
         return httpx.Response(404) if read == "note" else None
 
@@ -200,7 +204,7 @@ def test_a_read_vince_answers_404_reaches_the_translation_as_absent():
 
 
 @pytest.mark.spec("CRD-02-006")
-def test_the_clock_is_read_once_and_is_the_time_of_reading():
+def test_the_clock_is_read_once_and_is_the_time_of_reading() -> None:
     """The embargo of 999901 ends at its due_date only when the reader's
     clock says the case is read at or after it (VINCE-EM-03)."""
     vince = FakeVince(reads(ACTIVE))
@@ -214,7 +218,7 @@ def test_the_clock_is_read_once_and_is_the_time_of_reading():
     assert reading != translate(ACTIVE)
 
 
-def test_the_reader_keeps_nothing_between_requests():
+def test_the_reader_keeps_nothing_between_requests() -> None:
     vince = FakeVince(reads(ACTIVE))
     reader = _reader(vince, AS_OF[ACTIVE])
 
@@ -228,7 +232,9 @@ def test_the_reader_keeps_nothing_between_requests():
 @pytest.mark.spec("CRD-01-004")
 @pytest.mark.spec("CRD-01-006")
 @pytest.mark.parametrize("stem", CASES)
-def test_every_entry_cites_a_vince_record_and_names_a_participant(stem):
+def test_every_entry_cites_a_vince_record_and_names_a_participant(
+    stem: str,
+) -> None:
     reading, vince = _read(stem)
 
     cited = {c.entry_id: c.source_record for c in reading.citations}
@@ -249,7 +255,7 @@ def test_every_entry_cites_a_vince_record_and_names_a_participant(stem):
 
 
 @pytest.mark.spec("CRD-01-005")
-def test_an_untranslatable_fixture_record_is_returned_not_dropped():
+def test_an_untranslatable_fixture_record_is_returned_not_dropped() -> None:
     reading, _ = _read(UNKNOWN)
 
     assert reading.untranslated
@@ -257,7 +263,7 @@ def test_an_untranslatable_fixture_record_is_returned_not_dropped():
 
 
 @pytest.mark.spec("CRD-02-004")
-def test_every_reading_carries_the_vince_unobservable_declaration():
+def test_every_reading_carries_the_vince_unobservable_declaration() -> None:
     reading, _ = _read(ACTIVE)
 
     assert VinceCaseReader().unobservable == VINCE_UNOBSERVABLE
@@ -268,13 +274,13 @@ def test_every_reading_carries_the_vince_unobservable_declaration():
 
 
 @pytest.mark.spec("ARCH-05-004")
-def test_the_reader_implements_the_case_reader_port_only():
+def test_the_reader_implements_the_case_reader_port_only() -> None:
     assert ports_implemented_by(VinceCaseReader()) == (CaseReader,)
 
 
 @pytest.mark.spec("CRD-01-002")
 @pytest.mark.spec("ARCH-05-005")
-def test_the_reader_exposes_no_member_beyond_its_name_and_the_port():
+def test_the_reader_exposes_no_member_beyond_its_name_and_the_port() -> None:
     """A write method, even a raising stub, would be a surplus member."""
     assert surplus_members(VinceCaseReader()) == set()
 
@@ -291,7 +297,9 @@ def test_the_reader_exposes_no_member_beyond_its_name_and_the_port():
         "\u0661\u0662\u0663",
     ],
 )
-def test_a_case_id_that_is_not_a_vince_number_is_refused_unsent(case_id):
+def test_a_case_id_that_is_not_a_vince_number_is_refused_unsent(
+    case_id: str,
+) -> None:
     """Only digits reach a URL, so no case id reaches a write endpoint."""
     vince = FakeVince(reads(ACTIVE))
 
@@ -335,8 +343,8 @@ def _failing_at(read: str, response: httpx.Response) -> Respond:
     ],
 )
 def test_a_failed_read_raises_its_named_error_after_one_attempt(
-    read, response, error
-):
+    read: str, response: httpx.Response, error: type[VinceReadError]
+) -> None:
     vince = FakeVince(reads(ACTIVE), respond=_failing_at(read, response))
 
     with pytest.raises(error) as excinfo:
@@ -365,7 +373,9 @@ def test_a_failed_read_raises_its_named_error_after_one_attempt(
         ({"Retry-After": "1_000"}, None),
     ],
 )
-def test_a_rate_limit_carries_the_wait_vince_asked_for(headers, retry_after):
+def test_a_rate_limit_carries_the_wait_vince_asked_for(
+    headers: dict[str, str], retry_after: float | None
+) -> None:
     response = httpx.Response(429, headers=headers)
     vince = FakeVince(reads(ACTIVE), respond=_failing_at("case", response))
 
@@ -377,7 +387,7 @@ def test_a_rate_limit_carries_the_wait_vince_asked_for(headers, retry_after):
 
 
 @pytest.mark.parametrize("timeout", [None, 4.5])
-def test_every_read_carries_the_readers_timeout(timeout):
+def test_every_read_carries_the_readers_timeout(timeout: float | None) -> None:
     vince = FakeVince(reads(ACTIVE))
     kwargs = {} if timeout is None else {"timeout": timeout}
     reader = VinceCaseReader(
@@ -406,7 +416,9 @@ def test_every_read_carries_the_readers_timeout(timeout):
         (httpx.ReadTimeout("slow"), "timed out"),
     ],
 )
-def test_an_unreachable_vince_is_named_after_one_attempt(raised, reason):
+def test_an_unreachable_vince_is_named_after_one_attempt(
+    raised: httpx.ConnectError | httpx.ReadTimeout, reason: str
+) -> None:
     calls: list[httpx.Request] = []
 
     def handle(request: httpx.Request) -> httpx.Response:
@@ -446,8 +458,10 @@ def test_an_unreachable_vince_is_named_after_one_attempt(raised, reason):
     ],
 )
 def test_a_missing_or_unusable_setting_refuses_the_read_unsent(
-    config, error, names
-):
+    config: VinceConfig,
+    error: type[VultronConfigError | VultronMissingCredentialError],
+    names: str,
+) -> None:
     vince = FakeVince(reads(ACTIVE))
 
     with pytest.raises(error, match=names):
@@ -469,8 +483,8 @@ def test_a_missing_or_unusable_setting_refuses_the_read_unsent(
     ],
 )
 def test_an_http_url_to_a_host_that_is_not_loopback_is_refused_unsent(
-    base_url, caplog: pytest.LogCaptureFixture
-):
+    base_url: str, caplog: pytest.LogCaptureFixture
+) -> None:
     """The credential never crosses a network in cleartext (maintainer
     decision, Epic run #5954)."""
     vince = FakeVince(reads(ACTIVE))
@@ -500,7 +514,7 @@ def test_an_http_url_to_a_host_that_is_not_loopback_is_refused_unsent(
         "[::ffff:127.0.0.1]",
     ],
 )
-def test_an_http_url_to_a_loopback_host_is_read(host):
+def test_an_http_url_to_a_loopback_host_is_read(host: str) -> None:
     base_url = f"http://{host}:8000/api"
     vince = FakeVince(reads(ACTIVE), prefix="/api")
 
@@ -525,8 +539,8 @@ def test_an_http_url_to_a_loopback_host_is_read(host):
     ],
 )
 def test_a_plain_http_read_ignores_environment_proxies(
-    base_url, trusts_env, monkeypatch: pytest.MonkeyPatch
-):
+    base_url: str, trusts_env: bool, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """An environment proxy would carry a loopback ``http`` read, and its
     credential, across the network in cleartext; ``https`` keeps them."""
     monkeypatch.setenv("HTTP_PROXY", "http://proxy.example.net:3128")
@@ -551,7 +565,7 @@ def test_a_plain_http_read_ignores_environment_proxies(
 
 
 @pytest.mark.spec("VSD-01-004")
-def test_the_reader_reads_its_settings_when_a_case_is_requested():
+def test_the_reader_reads_its_settings_when_a_case_is_requested() -> None:
     """Built with no arguments, as the loader builds it, the reader takes
     its endpoint and credential from the configuration at request time."""
     vince = FakeVince(reads(ACTIVE))
@@ -573,7 +587,7 @@ def test_the_reader_reads_its_settings_when_a_case_is_requested():
 @pytest.mark.spec("VSD-01-005")
 def test_no_log_error_or_repr_carries_the_credential_or_case_content(
     caplog: pytest.LogCaptureFixture,
-):
+) -> None:
     case = reads(ACTIVE)["case"]
     content = [case["title"], case["summary"]]
     vince = FakeVince(

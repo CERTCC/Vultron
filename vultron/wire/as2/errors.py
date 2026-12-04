@@ -1,10 +1,10 @@
 """AS2 wire layer errors for the Vultron Protocol."""
 
-from vultron.errors import VultronProofVerificationError
+from vultron.errors import VultronProofVerificationError, VultronRefusalError
 from vultron.wire.errors import VultronWireError
 
 
-class VultronParseError(VultronWireError):
+class VultronParseError(VultronRefusalError, VultronWireError):
     """Raised when AS2 activity parsing fails."""
 
 
@@ -49,7 +49,9 @@ class VultronProofInvalidError(
     """
 
 
-class VultronUnsignableJsonError(VultronProofError, ValueError):
+class VultronUnsignableJsonError(
+    VultronRefusalError, VultronProofError, ValueError
+):
     """Raised when JSON is refused rather than signed or verified.
 
     Duplicate object keys, non-finite numbers and integers outside
@@ -89,5 +91,5 @@ class VultronForeignAuthorError(VultronProofError):
     """
 
 
-class VultronMultikeyError(VultronProofError, ValueError):
+class VultronMultikeyError(VultronRefusalError, VultronProofError, ValueError):
     """Raised when a ``Multikey`` value is not a base58btc Ed25519 key."""

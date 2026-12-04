@@ -20,10 +20,10 @@ committed (CLP-04-007), so the participant would never learn its assertion
 had no effect.  :class:`EmitRefusalNoticeNode` tells it: one ``Refuse`` of the
 refused activity, inline, threaded by ``inReplyTo``, addressed to the asserter
 alone and carrying the refusing guard's reason in ``summary`` (CLP-02-005,
-CLP-05-001).  :class:`ClearRefusedAssertionNode` is the participant's side:
-it closes the pending assertion the notice answers (CLP-06-006), and
-:class:`ResumeOutboundSequenceNode` moves its sender sequence up to the number
-a notice names (SYNC-21-007).
+CLP-05-001).  The participant's side, which closes the pending assertion
+the notice answers and resumes its sender sequence, is
+:mod:`~vultron.core.behaviors.case.nodes.refusal_notice_participant`
+(CLP-06-006, SYNC-21-007); its nodes are re-exported here.
 
 The node is a refusal effect, and the factory adds it itself:
 :func:`~vultron.core.behaviors.case.receive_activity_tree.create_receive_activity_tree`
@@ -34,9 +34,11 @@ registered :class:`RefusalNoticeExemption` that says what answers its
 refusals instead: :data:`REFUSAL_NOTICE_EXEMPTIONS` is the whole list, and
 ``test/architecture/test_received_tree_refusal_notice.py`` pins which tree
 uses each one.
-The factory runs the notice only when a precondition guard refuses, only at
-the case's CASE_MANAGER, never for a sender-guard refusal, a repeat reported
-``SKIPPED`` or a redelivery (CLP-10-042, CLP-10-044).  The close-case tree
+The factory runs the notice when a precondition guard refuses, only at the
+case's CASE_MANAGER, never for a repeat reported ``SKIPPED`` or a redelivery
+(CLP-10-042, CLP-10-044).  A sender-guard refusal is answered by the
+subclass in :mod:`~vultron.core.behaviors.case.nodes.standing_refusal_notice`,
+to a participant only (CLP-05-010).  The close-case tree
 also passes :func:`refusal_notice` as its optional ``post_close_reply``,
 which the post-close stage runs ahead of intake (CM-23-057); the notice then
 embeds the received event's own body.  It writes no state: the notice's
@@ -64,6 +66,10 @@ from vultron.core.behaviors.case.nodes.case_lookup import (
 )
 from vultron.core.behaviors.case.nodes.diversion_stage import Diversion
 from vultron.core.behaviors.case.nodes.path_branch import OnPaths
+from vultron.core.behaviors.case.nodes.refusal_notice_participant import (
+    ClearRefusedAssertionNode,
+    ResumeOutboundSequenceNode,
+)
 from vultron.core.behaviors.case.nodes.refusal_stage import (
     enclosing_refusal_reason,
     enclosing_refusal_stage,
@@ -76,14 +82,9 @@ from vultron.core.behaviors.helpers import (
 )
 from vultron.core.behaviors.helpers.emit import _EmitSingleActivityBase
 from vultron.core.models.events.base import VultronEvent
-from vultron.core.models.pending_assertion import (
-    PendingAssertion,
-    get_pending_assertion_store,
-)
 from vultron.core.models.refusal_wording import without_refusal_group
 from vultron.core.services.received_activity import held_received_body
-from vultron.core.sync_helpers import resume_sender_sequence_at
-from vultron.errors import VultronWiringError
+from vultron.errors import VultronActivityConstructionError, VultronWiringError
 from vultron.primitives import NonEmptyString
 
 __all__ = [
@@ -129,6 +130,8 @@ def refusal_effects_with_notice(
     guards: Sequence[py_trees.behaviour.Behaviour | Diversion | OnPaths],
     refusal_effects: list[py_trees.behaviour.Behaviour],
     exemption: RefusalNoticeExemption | None,
+    *,
+    run_time_case: bool = False,
 ) -> list[py_trees.behaviour.Behaviour]:
     """A received tree's refusal effects, the refusal notice first (CLP-02-005).
 
@@ -150,8 +153,11 @@ def refusal_effects_with_notice(
     """
     where = f"create_receive_activity_tree({name})"
     guarded = bool(guards)
+    # A case the tree's lookup publishes is the tree's case too; the notice
+    # then reads it from ``/case_id`` (BT-25-009).
+    commits = case_id is not None or run_time_case
     if exemption is None:
-        if case_id is None or not guarded:
+        if not commits or not guarded:
             return refusal_effects
         return [refusal_notice(case_id), *refusal_effects]
     require_registered(
@@ -162,7 +168,7 @@ def refusal_effects_with_notice(
         registry_name="REFUSAL_NOTICE_EXEMPTIONS",
         spec_id="CLP-02-005",
     )
-    if case_id is None or not guarded:
+    if not commits or not guarded:
         raise VultronWiringError(
             f"{where}: refusal-notice exemption {exemption.name!r} exempts"
             " nothing — the tree has no precondition guards or no case to"
@@ -195,6 +201,11 @@ class EmitRefusalNoticeNode(CaseIdInputPortMixin, _EmitSingleActivityBase):
         **DataLayerActionWithPorts.INPUT_PORTS,
         "activity": PortInformation(data_type=object, required=True),
     }
+
+    #: The refused body is the sender's, and one the refusal turned away may
+    #: not rebuild as the notice's inline activity: the notice then fails,
+    #: and the delivery is still refused for the guard's reason (CLP-10-022).
+    _EXPECTED_BUILD_ERRORS = (VultronActivityConstructionError,)
 
     @classmethod
     def _domain_port_remappings(cls) -> dict[str, str]:
@@ -328,124 +339,3 @@ def refusal_notice(case_id: str | None) -> py_trees.behaviour.Behaviour:
     return with_case_id(
         EmitRefusalNoticeNode(name="EmitRefusalNotice"), case_id
     )
-
-
-class ClearRefusedAssertionNode(DataLayerActionWithPorts):
-    """Close the pending assertion a refusal notice answers (CLP-06-006).
-
-    Runs at the participant that sent the refused activity, after the sender
-    guard established that the notice came from the case's CASE_MANAGER
-    (HP-01-006).  The assertion had no effect, so the participant marks its
-    pending entry cleared and logs the refusal at WARNING with the refused
-    activity, this actor and the reason.  It writes no case state and sends
-    nothing: what to do next is for later behavior to decide (CLP-05-008,
-    CLP-06-005).  A notice for an activity this actor holds no pending entry
-    for clears nothing and still succeeds.
-
-    Pending-assertion state is this actor's own in-memory record, not case
-    state (CLP-06-002), so the node is not a state writer.
-    """
-
-    def __init__(
-        self,
-        case_id: str,
-        refused_activity_id: str,
-        reason: str | None,
-        sender_id: str,
-        name: str | None = None,
-    ) -> None:
-        super().__init__(name=name or self.__class__.__name__)
-        self.case_id = case_id
-        self.refused_activity_id = refused_activity_id
-        self.reason = reason
-        self.sender_id = sender_id
-        self.cleared: list[PendingAssertion] = []
-        """The pending entries the last run cleared."""
-
-    def update(self) -> Status:
-        self.cleared = []
-        if (f := self._require_datalayer_and_actor()) is not None:
-            return f
-        assert self.actor_id is not None
-        # The store's lookups read no clock (#5591); the clear is stamped
-        # with the act's instant (ADR-0176).
-        self.cleared = get_pending_assertion_store(
-            self.actor_id
-        ).clear_activity(
-            self.case_id,
-            self.refused_activity_id,
-            at=self._require_act_instant(),
-        )
-        self.logger.warning(
-            "CASE_MANAGER '%s' refused activity '%s' from actor '%s' on case"
-            " '%s': %s; %d pending assertion(s) cleared, nothing re-sent"
-            " (CLP-05-001, CLP-06-006)",
-            self.sender_id,
-            self.refused_activity_id,
-            self.actor_id,
-            self.case_id,
-            # The refusal is the CASE_MANAGER's, logged by its runner; here
-            # it is a fact the notice carried (SL-03-004).
-            without_refusal_group(self.reason or "no reason given"),
-            len(self.cleared),
-        )
-        return Status.SUCCESS
-
-
-class ResumeOutboundSequenceNode(DataLayerActionWithPorts):
-    """Resume the sender sequence at the number a refusal notice names.
-
-    A CASE_MANAGER that refuses an activity for its ``senderSequence`` names
-    the number it expects next as ``expectedSenderSequence`` (SYNC-21-015).
-    Runs at the participant, after the sender guard established that the
-    notice came from the case's CASE_MANAGER (HP-01-006), and moves this
-    actor's counter for the case so its next activity is numbered no lower
-    (SYNC-21-007).  It never moves the counter down, re-sends nothing and
-    writes no case state (CLP-05-008): asserting the refused content again
-    is the participant's own later act (SYNC-21-019).
-
-    The counter is this actor's own bookkeeping (SYNC-21-020), not case
-    state, so the node is not a state writer.
-    """
-
-    def __init__(
-        self,
-        case_id: str,
-        expected: int,
-        sender_id: str,
-        name: str | None = None,
-    ) -> None:
-        super().__init__(name=name or self.__class__.__name__)
-        self.case_id = case_id
-        self.expected = expected
-        self.sender_id = sender_id
-        self.moved = False
-        """Whether the last run moved the counter."""
-
-    def update(self) -> Status:
-        self.moved = False
-        if (f := self._require_datalayer_and_actor()) is not None:
-            return f
-        assert self.actor_id is not None
-        assert self.datalayer is not None
-        self.moved = resume_sender_sequence_at(
-            self.datalayer, self.case_id, self.actor_id, self.expected
-        )
-        if self.moved:
-            self.logger.info(
-                "Actor '%s' resumes its sender sequence for case '%s' at %d,"
-                " as CASE_MANAGER '%s' expects (SYNC-21-007)",
-                self.actor_id,
-                self.case_id,
-                self.expected,
-                self.sender_id,
-            )
-        else:
-            self.logger.debug(
-                "Actor '%s' is already at or past sender sequence %d for"
-                " case '%s' (SYNC-21-007)",
-                self.actor_id,
-                self.expected,
-                self.case_id,
-            )
-        return Status.SUCCESS

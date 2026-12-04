@@ -176,7 +176,7 @@ def _sealed_class() -> type[CoreObject]:
         type_: Literal["_Sealed"] = "_Sealed"
         sealed_by: str | None = None
 
-        @computed_field  # type: ignore[misc]
+        @computed_field
         @property
         def is_sealed(self) -> bool:
             return self.sealed_by is not None
@@ -184,7 +184,9 @@ def _sealed_class() -> type[CoreObject]:
     return _Sealed
 
 
-def test_true_computed_bool_round_trips(isolated_core_registries) -> None:
+def test_true_computed_bool_round_trips(
+    isolated_core_registries: None,
+) -> None:
     """A computed bool that is True round-trips exactly (ARCH-23-005).
 
     Exercises the True side so the comparison inside
@@ -215,7 +217,7 @@ def test_true_computed_bool_round_trips(isolated_core_registries) -> None:
 
 
 def test_computed_field_is_published_by_alias_and_never_stored(
-    isolated_core_registries,
+    isolated_core_registries: None,
 ) -> None:
     """A computed field is on the AS2 path only (CM-31-003, ARCH-23-005).
 
@@ -234,7 +236,7 @@ def test_computed_field_is_published_by_alias_and_never_stored(
 
 
 def test_contradicted_computed_bool_raises_protocol_violation(
-    isolated_core_registries,
+    isolated_core_registries: None,
 ) -> None:
     """AC-2: a supplied computed value that contradicts the derived value
     raises VultronProtocolViolationError for both snake_case and camelCase
@@ -272,7 +274,9 @@ def _protocol_violation(exc: ValidationError) -> VultronProtocolViolationError:
     ],
 )
 def test_disagreeing_duplicate_spellings_cannot_mask_a_contradiction(
-    data: dict[str, bool], expected_spelling: str, isolated_core_registries
+    data: dict[str, bool],
+    expected_spelling: str,
+    isolated_core_registries: None,
 ) -> None:
     """Both spellings supplied with different values: the contradicting one is
     refused whichever spelling carries it (ARCH-23-005, EH-07-001).
@@ -289,7 +293,7 @@ def test_disagreeing_duplicate_spellings_cannot_mask_a_contradiction(
 
 
 def test_all_computed_field_contradictions_named_in_one_error(
-    isolated_core_registries,
+    isolated_core_registries: None,
 ) -> None:
     """AC-2: every contradicted computed field is carried in one error as
     structured ``Violation`` data (EH-07-001, EH-07-003).
@@ -306,12 +310,12 @@ def test_all_computed_field_contradictions_named_in_one_error(
         type_: Literal["_TwoComputedFields"] = "_TwoComputedFields"
         base_val: int = 3
 
-        @computed_field  # type: ignore[misc]
+        @computed_field
         @property
         def doubled(self) -> int:
             return self.base_val * 2
 
-        @computed_field  # type: ignore[misc]
+        @computed_field
         @property
         def tripled(self) -> int:
             return self.base_val * 3
@@ -333,7 +337,7 @@ def test_all_computed_field_contradictions_named_in_one_error(
 
 
 def test_json_mode_dump_round_trips_for_non_bool_computed_field(
-    isolated_core_registries,
+    isolated_core_registries: None,
 ) -> None:
     """A ``mode="json"`` dump of a computed field of any type round-trips
     (ARCH-23-005).
@@ -350,7 +354,7 @@ def test_json_mode_dump_round_trips_for_non_bool_computed_field(
     class _DatetimeComputed(CoreObject):
         type_: Literal["_DatetimeComputed"] = "_DatetimeComputed"
 
-        @computed_field  # type: ignore[misc]
+        @computed_field
         @property
         def when(self) -> datetime:
             return datetime(2026, 1, 1, tzinfo=UTC)
@@ -390,9 +394,11 @@ def test_retired_wire_normalisation_mechanisms_are_not_reintroduced() -> None:
     for path, source in _corpus.sources_mentioning(
         *banned, under=vultron_root
     ):
-        for token in banned:
-            if token in source:
-                offenders.append(f"{path.relative_to(repo_root())}: {token}")
+        offenders.extend(
+            f"{path.relative_to(repo_root())}: {token}"
+            for token in banned
+            if token in source
+        )
     ratchet = "test_normalize_wire_to_core" + "_ratchet.py"
     offenders.extend(
         str(path.relative_to(repo_root()))

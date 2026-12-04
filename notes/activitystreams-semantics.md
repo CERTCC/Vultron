@@ -106,8 +106,13 @@ The changes these rules imply for today's code are tracked in
   actor sends a decision it has the authority to make as the act itself, and the
   CASE_MANAGER admits it as the ledger entry or refuses it with a refusal notice,
   never re-making it (ADR-0199). Only when another actor decides is the act sent as
-  `Offer(<the act>)`. An admitted act that someone outside the fan-out must see or
-  answer is delivered as the CASE_MANAGER's `Announce(<the act>)`.
+  `Offer(<the act>)`.
+- **An `Announce` informs and asks nothing; an `Offer` or `Invite` asks.** An
+  admitted act that someone outside the fan-out must only see is delivered as the
+  CASE_MANAGER's `Announce(<the act>)`, and no one answers it. When the act needs an
+  answer, the CASE_MANAGER sends its own `Offer` or `Invite` with the act's `object`
+  and `target`, `attributedTo` the decider and `inReplyTo` the decider's act, and
+  that is what is answered (ADR-0199 revision 3, #6626).
 
 ## Responses Reference the Request Twice
 
@@ -133,7 +138,7 @@ type or message semantic.
 the CASE_MANAGER. So the invitee's `CaseParticipant` is created on the sending
 side when the CASE_MANAGER issues the stub Invite (inert, at `RM.RECEIVED`), and
 the CASE_MANAGER's reply handlers update it; the invitee's handler never creates
-it (ADR-0114, CM-11-006). Embargo invitations follow the same shape. The
+it (ADR-0213, CM-11-006). Embargo invitations follow the same shape. The
 full-case Invite that follows a stub Accept is described in
 [case-joining.md](case-joining.md).
 
@@ -150,10 +155,10 @@ anywhere else, call `rehydrate()` before `find_matching_semantics()`.
   and the activity is `UNKNOWN_UNRESOLVABLE_OBJECT`, which the inbox fetches for
   (SE-01-006, AKM-05-007). Otherwise the first pattern of the verb wins: a bare
   `Announce` of an embargo read as `Announce(VulnerabilityCase)` (#5243).
-- **`accepts_bare_object=True` is the one opt-in**, for a pattern a field other
-  than the object's type tells apart: only `LedgerPositionReadPattern`
-  (`ledgerPosition`). `test_only_read_case_ledger_entry_accepts_a_bare_object`
-  pins the set.
+- **No pattern opts out.** `ActivityPattern` forbids unknown fields, so no
+  `accepts_bare_object` can be declared; the ledger position statement names the
+  case's ledger, not an entry by id (ADR-0204).
+  `test_bare_object_satisfies_no_object_type_constraint` pins the empty set.
 - **`target_`, `context_` and `to_` are lenient**: a case there travels as its URI
   (SE-01-007). `strict=True` tightens `target_` alone, on a pattern whose
   `target_` is its sole discriminator (SE-08-004); a pattern with no `target_`

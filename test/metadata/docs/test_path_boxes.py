@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-import markdown  # type: ignore[import-untyped]  # Python-Markdown ships no stubs
+import markdown  # Python-Markdown ships no stubs
 import pytest
 import yaml
 
@@ -164,14 +164,14 @@ def _faults(root: Path) -> list[str]:
 
 @pytest.mark.spec("DF-11-045", "DF-11-049", "DF-11-050", "DF-11-051")
 class TestBuiltSiteCheck:
-    def test_every_box_in_place_passes(self, site):
+    def test_every_box_in_place_passes(self, site: Path) -> None:
         report = check_boxes(site)
         assert report.faults == []
         assert report.boxes == 6
         assert report.pages == 6
 
     @pytest.mark.spec("DOCBW-08-036")
-    def test_frozen_draft_pages_are_not_judged(self, site):
+    def test_frozen_draft_pages_are_not_judged(self, site: Path) -> None:
         """A frozen copy of ``a.md`` with no box, and one of ``off.md``
         rendering another page's box, sit below ``site/spec/`` and break
         reading-path rules; the check judges only the pages ``docs/``
@@ -187,7 +187,9 @@ class TestBuiltSiteCheck:
         assert report.faults == []
         assert report.pages == 6
 
-    def test_a_member_page_with_no_box_names_the_line_to_add(self, site):
+    def test_a_member_page_with_no_box_names_the_line_to_add(
+        self, site: Path
+    ) -> None:
         _build(site, {"a.md": []})
         (fault,) = _faults(site)
         assert fault == (
@@ -195,7 +197,7 @@ class TestBuiltSiteCheck:
             'path; add {% include-markdown "./start/_paths/practice/a.md" %}'
         )
 
-    def test_a_start_page_with_no_box_fails(self, site):
+    def test_a_start_page_with_no_box_fails(self, site: Path) -> None:
         _build(site, {"start/study.md": []})
         (fault,) = _faults(site)
         assert fault.startswith("docs/start/study.md: does not render its box")
@@ -203,14 +205,18 @@ class TestBuiltSiteCheck:
             '{% include-markdown "./_paths/study/start__study.md" %}' in fault
         )
 
-    def test_a_page_on_two_threads_with_one_box_fails(self, site):
+    def test_a_page_on_two_threads_with_one_box_fails(
+        self, site: Path
+    ) -> None:
         _build(site, {"shared.md": [("practice", "shared.md")]})
         (fault,) = _faults(site)
         assert fault.startswith("docs/shared.md: does not render its box for")
         assert "the study reading path" in fault
         assert "./start/_paths/study/shared.md" in fault
 
-    def test_a_page_including_another_pages_box_fails(self, site):
+    def test_a_page_including_another_pages_box_fails(
+        self, site: Path
+    ) -> None:
         _build(site, {"off.md": [("practice", "a.md")]})
         (fault,) = _faults(site)
         assert fault == (
@@ -220,7 +226,7 @@ class TestBuiltSiteCheck:
         )
 
     @pytest.mark.spec("DF-11-043")
-    def test_a_section_box_outside_its_section_fails(self, site):
+    def test_a_section_box_outside_its_section_fails(self, site: Path) -> None:
         _build(site, misplace=True)
         (fault,) = _faults(site)
         assert fault.startswith(
@@ -232,7 +238,7 @@ class TestBuiltSiteCheck:
         )
 
     @pytest.mark.spec("DF-11-043")
-    def test_a_section_box_before_its_heading_fails(self, site):
+    def test_a_section_box_before_its_heading_fails(self, site: Path) -> None:
         html = site / "site/g/index.html"
         text = html.read_text()
         box_start = text.index("<div class")
@@ -246,13 +252,15 @@ class TestBuiltSiteCheck:
         assert "outside that section" in fault
 
     @pytest.mark.spec("DF-11-043")
-    def test_a_section_box_whose_anchor_is_gone_fails(self, site):
+    def test_a_section_box_whose_anchor_is_gone_fails(
+        self, site: Path
+    ) -> None:
         html = site / "site/g/index.html"
         html.write_text(html.read_text().replace('id="later"', 'id="renamed"'))
         (fault,) = _faults(site)
         assert "no element carries that id" in fault
 
-    def test_a_box_made_for_no_target_is_foreign(self, site):
+    def test_a_box_made_for_no_target_is_foreign(self, site: Path) -> None:
         html = site / "site/off/index.html"
         html.write_text(
             html.read_text().replace(
@@ -268,8 +276,8 @@ class TestBuiltSiteCheck:
         )
 
     def test_a_non_heading_anchor_bounds_the_section_at_any_heading(
-        self, site
-    ):
+        self, site: Path
+    ) -> None:
         html = site / "site/g/index.html"
         text = html.read_text().replace(
             '<h2 id="later">Later</h2><p>Text.</p>',
@@ -280,7 +288,7 @@ class TestBuiltSiteCheck:
         assert "outside that section" in fault
 
     @pytest.mark.spec("DF-11-044")
-    def test_a_box_with_no_include_directive_fails(self, site):
+    def test_a_box_with_no_include_directive_fails(self, site: Path) -> None:
         _build(site, sourced=False)
         faults = _faults(site)
         assert len(faults) == 6
@@ -293,29 +301,32 @@ class TestBuiltSiteCheck:
             in (faults[0])
         )
 
-    def test_a_box_rendered_twice_fails(self, site):
+    def test_a_box_rendered_twice_fails(self, site: Path) -> None:
         _build(site, {"a.md": [("practice", "a.md"), ("practice", "a.md")]})
         (fault,) = _faults(site)
         assert fault.startswith("docs/a.md: renders its practice box 2 times")
 
-    def test_an_unbuilt_member_page_fails(self, site):
+    def test_an_unbuilt_member_page_fails(self, site: Path) -> None:
         (site / "site/a/index.html").unlink()
         (fault,) = _faults(site)
         assert fault.startswith("docs/a.md: is on a reading path but was not")
 
-    def test_no_threads_fails(self, tmp_path):
+    def test_no_threads_fails(self, tmp_path: Path) -> None:
         root = tree(tmp_path, {"a.md": page("A")})
         _write(root, "site/index.html", "<html></html>")
         with pytest.raises(MetadataLoadError, match="no reading-path boxes"):
             check_boxes(root)
 
-    def test_an_unbuilt_site_fails(self, tmp_path):
+    def test_an_unbuilt_site_fails(self, tmp_path: Path) -> None:
         with pytest.raises(FileNotFoundError, match="reading-path boxes"):
             check_boxes(_docs(tmp_path))
 
     def test_cli_exits_nonzero_and_names_each_fault(
-        self, site, monkeypatch, capsys
-    ):
+        self,
+        site: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
         _build(site, {"a.md": []})
         monkeypatch.setattr(path_boxes, "repo_root", lambda: site)
         with pytest.raises(SystemExit) as exc:
@@ -323,7 +334,12 @@ class TestBuiltSiteCheck:
         assert exc.value.code == 1
         assert "[ERROR] docs/a.md: does not render" in capsys.readouterr().err
 
-    def test_cli_reports_what_it_checked(self, site, monkeypatch, capsys):
+    def test_cli_reports_what_it_checked(
+        self,
+        site: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
         monkeypatch.setattr(path_boxes, "repo_root", lambda: site)
         path_boxes.main([])
         assert "Checked 6 reading-path box(es) over 6 built page(s)." in (
@@ -333,7 +349,7 @@ class TestBuiltSiteCheck:
 
 @pytest.mark.spec("DF-11-045")
 class TestScan:
-    def test_only_the_article_is_read(self):
+    def test_only_the_article_is_read(self) -> None:
         scan = scan_page(
             '<nav><h2 id="x">X</h2><div class="reading-path"></div></nav>'
             '<article><h2 id="y">Y</h2></article>'
@@ -342,13 +358,13 @@ class TestScan:
         assert scan.boxes == []
         assert list(scan.ids) == ["y"]
 
-    def test_a_class_merely_containing_the_name_is_not_a_box(self):
+    def test_a_class_merely_containing_the_name_is_not_a_box(self) -> None:
         scan = scan_page('<article><div class="reading-path-tile">')
         assert scan.boxes == []
 
 
 @pytest.mark.spec("DF-11-045")
-def test_the_check_runs_in_ci_beside_the_built_site_checks():
+def test_the_check_runs_in_ci_beside_the_built_site_checks() -> None:
     action = yaml.safe_load(
         (
             repo_root() / ".github/actions/check-site-publication/action.yml"

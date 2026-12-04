@@ -40,10 +40,15 @@ if [ -z "$EXPECTED_SHA" ]; then
   fi
 fi
 
+# gh writes notices (e.g. a `hint:` block for every open PR) to stderr, so only
+# stdout is parsed; stderr is kept apart and shown only when gh fails (#6847).
+GH_ERR=$(mktemp)
+trap 'rm -f "$GH_ERR"' EXIT
+
 for i in $(seq 1 "$MAX_ATTEMPTS"); do
   if [ -n "$EXPECTED_SHA" ]; then
-    if ! HEAD_OID=$(gh pr view "${PR_ARG[@]+"${PR_ARG[@]}"}" --json headRefOid --jq .headRefOid 2>&1); then
-      echo "❌ wait-for-ci: gh pr view failed: $HEAD_OID" >&2
+    if ! HEAD_OID=$(gh pr view "${PR_ARG[@]+"${PR_ARG[@]}"}" --json headRefOid --jq .headRefOid 2>"$GH_ERR"); then
+      echo "❌ wait-for-ci: gh pr view failed: $(cat "$GH_ERR")" >&2
       exit 2
     fi
     if [ "$HEAD_OID" != "$EXPECTED_SHA" ]; then
@@ -53,8 +58,8 @@ for i in $(seq 1 "$MAX_ATTEMPTS"); do
     fi
   fi
 
-  if ! JSON=$(gh pr checks "${PR_ARG[@]+"${PR_ARG[@]}"}" --json name,bucket,state,startedAt,completedAt 2>&1); then
-    echo "❌ wait-for-ci: gh pr checks failed: $JSON" >&2
+  if ! JSON=$(gh pr checks "${PR_ARG[@]+"${PR_ARG[@]}"}" --json name,bucket,state,startedAt,completedAt 2>"$GH_ERR"); then
+    echo "❌ wait-for-ci: gh pr checks failed: $(cat "$GH_ERR")" >&2
     exit 2
   fi
 

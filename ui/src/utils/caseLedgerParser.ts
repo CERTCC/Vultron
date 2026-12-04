@@ -44,7 +44,8 @@ import { ledgerLineProblems } from './ledgerShape'
  * A few retired types are still handled so older uploaded logs replay:
  * `offer_case_manager_role` (now `create_case`), `submit_report` as a ledger verb
  * (now `add_report_to_case`), `create_note` (now `add_note_to_case`),
- * `add_case_participant` (now `create_case_participant`) and
+ * `add_case_participant` and `create_case_participant` (both now
+ * `add_case_participant_to_case`) and
  * `accept_case_manager_role`.
  */
 export type LedgerSemanticType = string
@@ -103,7 +104,8 @@ export interface As2Object
     Pick<CaseStatusSnapshot, 'emState' | 'pxaState'>,
     Pick<CaseParticipantSnapshot, 'caseRoles'> {
   id?: string
-  type?: string
+  /** One type, or an extension type's list (`["EmbargoEvent", "Event"]`, ADR-0201). */
+  type?: string | string[]
   name?: string | null
   content?: string | null
   inReplyTo?: string | null
@@ -122,7 +124,8 @@ export interface As2Object
 /** An AS2 activity (the `payloadSnapshot`). */
 export interface As2Activity {
   id?: string
-  type?: string
+  /** One type, or an extension type's list (`["Refuse", "Reject"]`, ADR-0196). */
+  type?: string | string[]
   actor?: string
   /** Who asked for an act the CASE_MANAGER sends on another's behalf (CM-24-002). */
   attributedTo?: string

@@ -23,7 +23,20 @@ from dataclasses import dataclass
 from typing import ClassVar
 
 from py_trees.common import Status
+from py_trees.ports import PortInformation
 
+from vultron.core.behaviors.act_key_ports import (
+    act_key_ports,
+    act_key_remappings,
+    act_value,
+    optional_act_value,
+)
+from vultron.core.behaviors.act_keys import (
+    CASE_ID,
+    OFFER_ID,
+    REPORT_ID,
+    SENDER_ID,
+)
 from vultron.core.behaviors.sender_entitlement.base import (
     SenderEntitlementConditionNode,
 )
@@ -44,7 +57,7 @@ from vultron.core.predicates.addressing import (
     is_addressed_to,
 )
 from vultron.core.services.case_replica_seeding import expected_case_creators
-from vultron.errors import VultronError
+from vultron.errors import VultronRefusalError
 
 # ---------------------------------------------------------------------------
 # Condition nodes: NAMED_ACTOR (the addressee of a recorded request)
@@ -79,7 +92,7 @@ class NothingToProtect:
     reason: str
 
 
-class NoStandingError(VultronError):
+class NoStandingError(VultronRefusalError):
     """The sender's standing cannot be established; the message says why."""
 
 
@@ -101,6 +114,10 @@ class SenderIsRequestAddresseeNode(SenderEntitlementConditionNode):
     - :class:`NothingToProtect`: ``SUCCESS``; a subclass returns it only
       where an unrecorded request has nothing to protect.
 
+    The sender is read from ``/sender_id`` when the node ticks, never taken
+    by the constructor (BTND-01-008, BTND-01-009).  A subclass reads any
+    further per-act value it needs from its own key.
+
     Spec: HP-01-006, HP-01-009.
     """
 
@@ -111,13 +128,26 @@ class SenderIsRequestAddresseeNode(SenderEntitlementConditionNode):
     _spec: ClassVar[str]
     """The requirement a refusal cites; each subclass names its own."""
 
-    def __init__(
-        self,
-        sender_actor_id: str,
-        name: str | None = None,
-    ) -> None:
+    INPUT_PORTS: dict[str, PortInformation] = {
+        **SenderEntitlementConditionNode.INPUT_PORTS,
+        **act_key_ports(SENDER_ID),
+    }
+
+    @classmethod
+    def _domain_port_remappings(cls) -> dict[str, str]:
+        return {
+            **super()._domain_port_remappings(),
+            **act_key_remappings(SENDER_ID),
+        }
+
+    def __init__(self, name: str | None = None) -> None:
         super().__init__(name=name or self.__class__.__name__)
-        self.sender_actor_id = sender_actor_id
+        self.sender_actor_id = ""
+        """The sender, read from ``/sender_id`` in :meth:`initialise`."""
+
+    def initialise(self) -> None:
+        super().initialise()
+        self.sender_actor_id = act_value(self, SENDER_ID, str)
 
     def _recorded_request(self) -> RecordedRequest | NothingToProtect:
         """The request as this store recorded it.
@@ -157,10 +187,20 @@ class SenderIsRequestAddresseeNode(SenderEntitlementConditionNode):
         sender = self.sender_actor_id
         if is_addressed_to(sender, request.addressees):
             return
-        shown = ", ".join(f"'{a}'" for a in request.addressees) or "nobody"
+        # The reason may reach a refused participant as a refusal notice,
+        # so it names only the sender's own standing; the addressees are
+        # logged here (CLP-05-010, ADR-0141).
+        self.logger.debug(
+            "%s: %s is addressed to %s",
+            self.name,
+            request.description,
+            ", ".join(f"'{a}'" for a in request.addressees) or "nobody",
+        )
+        # "nobody" names no one, so it may stay in the reason.
+        nobody = "" if request.addressees else " (nobody)"
         raise NoStandingError(
             f"Sender '{sender}' is not {request.position} of"
-            f" {request.description} ({shown})"
+            f" {request.description}{nobody}"
         )
 
     def update(self) -> Status:
@@ -193,19 +233,28 @@ class SenderIsProposalAddresseeNode(SenderIsRequestAddresseeNode):
     - Any other sender: ``FAILURE``, so the tree ends ``REFUSED`` with the
       link unchanged.
 
+    The report is read from ``/report_id`` (BTND-01-008).
+
     Spec: CP-06-005, HP-01-006.
     """
 
     _spec = "CP-06-005"
 
-    def __init__(
-        self,
-        report_id: str,
-        sender_actor_id: str,
-        name: str | None = None,
-    ) -> None:
-        super().__init__(sender_actor_id=sender_actor_id, name=name)
-        self.report_id = report_id
+    INPUT_PORTS: dict[str, PortInformation] = {
+        **SenderIsRequestAddresseeNode.INPUT_PORTS,
+        **act_key_ports(REPORT_ID),
+    }
+
+    @classmethod
+    def _domain_port_remappings(cls) -> dict[str, str]:
+        return {
+            **super()._domain_port_remappings(),
+            **act_key_remappings(REPORT_ID),
+        }
+
+    def initialise(self) -> None:
+        super().initialise()
+        self.report_id: str = act_value(self, REPORT_ID, str)
 
     def _recorded_request(self) -> RecordedRequest | NothingToProtect:
         assert self.datalayer is not None
@@ -240,19 +289,28 @@ class SenderIsExpectedCaseCreatorNode(SenderIsRequestAddresseeNode):
     Which of the two the sender is, and whether its case references the
     report, are the received tree's to decide after admission.
 
+    The case is read from ``/case_id`` (BTND-01-008).
+
     Spec: CBT-01-005, CBT-01-011, HP-01-006, HP-01-009.
     """
 
     _spec = "CBT-01-011"
 
-    def __init__(
-        self,
-        case_id: str,
-        sender_actor_id: str,
-        name: str | None = None,
-    ) -> None:
-        super().__init__(sender_actor_id=sender_actor_id, name=name)
-        self.case_id = case_id
+    INPUT_PORTS: dict[str, PortInformation] = {
+        **SenderIsRequestAddresseeNode.INPUT_PORTS,
+        **act_key_ports(CASE_ID),
+    }
+
+    @classmethod
+    def _domain_port_remappings(cls) -> dict[str, str]:
+        return {
+            **super()._domain_port_remappings(),
+            **act_key_remappings(CASE_ID),
+        }
+
+    def initialise(self) -> None:
+        super().initialise()
+        self.case_id: str = act_value(self, CASE_ID, str)
 
     def _recorded_request(self) -> RecordedRequest:
         assert self.datalayer is not None
@@ -278,27 +336,30 @@ class SenderIsOfferAddresseeNode(SenderIsRequestAddresseeNode):
     A store that holds no record of the Offer has nothing to establish the
     sender's standing against, so the sender is refused.
 
+    The Offer the acknowledgement names is read from ``/offer_id``; an
+    acknowledgement that names none leaves it unseeded, which refuses
+    (BTND-01-008).
+
     Spec: RMB-08-004, HP-01-006.
     """
 
     _spec = "RMB-08-004"
 
-    def __init__(
-        self,
-        offer_id: str | None,
-        sender_actor_id: str,
-        name: str | None = None,
-    ) -> None:
-        """Create the guard.
+    INPUT_PORTS: dict[str, PortInformation] = {
+        **SenderIsRequestAddresseeNode.INPUT_PORTS,
+        **act_key_ports(OFFER_ID),
+    }
 
-        Args:
-            offer_id: The Offer the acknowledgement names (``None`` when it
-                names none, which refuses).
-            sender_actor_id: The acknowledgement's sender.
-            name: Optional node name.
-        """
-        super().__init__(sender_actor_id=sender_actor_id, name=name)
-        self.offer_id = offer_id
+    @classmethod
+    def _domain_port_remappings(cls) -> dict[str, str]:
+        return {
+            **super()._domain_port_remappings(),
+            **act_key_remappings(OFFER_ID),
+        }
+
+    def initialise(self) -> None:
+        super().initialise()
+        self.offer_id: str | None = optional_act_value(self, OFFER_ID, str)
 
     def _recorded_request(self) -> RecordedRequest:
         assert self.datalayer is not None
@@ -353,15 +414,18 @@ def _case_and_manager(
 
 
 def _refuse_if_closed(
-    dl: CasePersistence, case: VulnerabilityCase, sender: str, position: str
+    dl: CasePersistence, case: VulnerabilityCase, sender: str, answerer: str
 ) -> None:
     """Refuse an answerer whose closure the case records (CM-23-018).
+
+    *answerer* names what the sender answers as (``"Target"``,
+    ``"Transferee"``) in the refusal reason.
 
     Raises:
         NoStandingError: *sender* has left the case (RM ``CLOSED``).
     """
     if closure_recorded(case, dl, sender):
         raise NoStandingError(
-            f"{position} '{sender}' has left case '{case.id_}' (RM CLOSED)"
+            f"{answerer} '{sender}' has left case '{case.id_}' (RM CLOSED)"
             " and may answer nothing further (CM-23-018)"
         )

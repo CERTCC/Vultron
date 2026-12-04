@@ -19,7 +19,7 @@ for a peer the gate admits.
 """
 
 from datetime import UTC, datetime
-from typing import cast
+from typing import Any, cast
 from unittest.mock import MagicMock
 
 import pytest
@@ -29,8 +29,10 @@ from test.core.behaviors.sync.nodes.conftest import CASE_ID
 from test.support.act_runner import run_tree
 from test.support.objects import authored_at, with_times
 from test.support.received import received_event
-from vultron.core.behaviors.bridge import BTBridge
+from vultron.adapters.driven.datalayer_sqlite.datalayer import SqliteDataLayer
+from vultron.core.behaviors.bridge import BTBridge, BTExecutionResult
 from vultron.core.behaviors.case.nodes.role_gates import (
+    CaseManagerGate,
     create_case_manager_gated_tree,
 )
 from vultron.core.behaviors.embargo.admission_backfill_tree import (
@@ -72,12 +74,12 @@ from ._embargo_gate_support import (
 
 
 @pytest.fixture
-def datalayer():
+def datalayer() -> SqliteDataLayer:
     """The CASE_MANAGER's store, shadowing the package's participant store."""
     return manager_datalayer()
 
 
-def embargo_admission_backfill_tree(case_id: str):
+def embargo_admission_backfill_tree(case_id: str) -> CaseManagerGate:
     """The backfill nodes behind the CASE_MANAGER gate, as a received tree's
     ``manager_effects`` or the late-Accept honour arm run them (CM-10-006)."""
     return create_case_manager_gated_tree(
@@ -87,7 +89,7 @@ def embargo_admission_backfill_tree(case_id: str):
     )
 
 
-def _admitted_paused_finder(datalayer) -> None:
+def _admitted_paused_finder(datalayer: SqliteDataLayer) -> None:
     """A case whose finder was paused from entry 1 and has since accepted."""
     seed_case(datalayer, embargo_active=True)
     seed_ledger(datalayer, 3)
@@ -103,7 +105,7 @@ def _admitted_paused_finder(datalayer) -> None:
 
 @pytest.mark.spec("CM-10-006")
 def test_admission_backfill_sends_the_withheld_suffix_as_case_manager(
-    bridge, datalayer
+    bridge: BTBridge, datalayer: SqliteDataLayer
 ) -> None:
     """Control for the two tests below: the manager with a port backfills."""
     _admitted_paused_finder(datalayer)
@@ -127,7 +129,7 @@ def test_admission_backfill_sends_the_withheld_suffix_as_case_manager(
 @pytest.mark.spec("BT-17-005")
 @pytest.mark.spec("CM-10-006")
 def test_admission_backfill_does_nothing_for_a_non_case_manager(
-    bridge, datalayer
+    bridge: BTBridge, datalayer: SqliteDataLayer
 ) -> None:
     """The gate turns a non-manager away: nothing is sent, the pause stands."""
     _admitted_paused_finder(datalayer)
@@ -140,7 +142,7 @@ def test_admission_backfill_does_nothing_for_a_non_case_manager(
         sync_port=sync_port,
     )
 
-    sync_port.send_announce_log_entry.assert_not_called()
+    sync_port.send_add_log_entry.assert_not_called()
     assert paused_from(datalayer) == 1
 
 
@@ -148,7 +150,7 @@ def test_admission_backfill_does_nothing_for_a_non_case_manager(
 @pytest.mark.spec("SYNC-02-003")
 @pytest.mark.spec("BT-14-001")
 def test_admission_backfill_without_a_sync_port_is_a_wiring_fault(
-    bridge, datalayer
+    bridge: BTBridge, datalayer: SqliteDataLayer
 ) -> None:
     """No port fails loudly and keeps the pause, never a silent SUCCESS (#4126)."""
     _admitted_paused_finder(datalayer)
@@ -167,7 +169,7 @@ def test_admission_backfill_without_a_sync_port_is_a_wiring_fault(
 
 @pytest.mark.spec("CM-10-005")
 def test_fanout_send_fails_without_sending_when_the_case_is_missing(
-    bridge, datalayer
+    bridge: BTBridge, datalayer: SqliteDataLayer
 ) -> None:
     """Without the case the gate cannot be decided, so the entry goes nowhere."""
     (entry,) = seed_ledger(datalayer, 1)
@@ -184,10 +186,12 @@ def test_fanout_send_fails_without_sending_when_the_case_is_missing(
     )
 
     assert result.status == Status.FAILURE
-    sync_port.send_announce_log_entry.assert_not_called()
+    sync_port.send_add_log_entry.assert_not_called()
 
 
-def _fan_out_withheld(bridge, datalayer, **kwargs):
+def _fan_out_withheld(
+    bridge: BTBridge, datalayer: SqliteDataLayer, **kwargs: Any
+) -> BTExecutionResult:
     """Fan an entry out to the signatory while withholding the finder."""
     seed_case(datalayer, embargo_active=True)
     (entry,) = seed_ledger(datalayer, 1)
@@ -206,7 +210,7 @@ def _fan_out_withheld(bridge, datalayer, **kwargs):
 @pytest.mark.spec("CM-10-005")
 @pytest.mark.spec("CS-13-002")
 def test_fanout_stamps_a_withheld_peers_pause_with_the_acts_instant(
-    bridge, datalayer
+    bridge: BTBridge, datalayer: SqliteDataLayer
 ) -> None:
     at = datetime(2026, 11, 10, 12, 0, tzinfo=UTC)
 
@@ -223,7 +227,9 @@ def test_fanout_stamps_a_withheld_peers_pause_with_the_acts_instant(
 
 @pytest.mark.spec("ARCH-10-001")
 def test_fanout_without_an_act_instant_is_an_internal_error(
-    bridge, datalayer, monkeypatch: pytest.MonkeyPatch
+    bridge: BTBridge,
+    datalayer: SqliteDataLayer,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """A missing instant is a wiring fault, never an undecidable gate."""
 
@@ -244,7 +250,7 @@ def test_fanout_without_an_act_instant_is_an_internal_error(
 @pytest.mark.spec("CM-10-004")
 @pytest.mark.spec("SYNC-15-015")
 def test_genesis_reject_from_an_admitted_peer_seeds_the_case(
-    datalayer,
+    datalayer: SqliteDataLayer,
 ) -> None:
     """Once the finder accepts, its genesis Reject gets the case, then the log."""
     seed_case(datalayer, embargo_active=True)

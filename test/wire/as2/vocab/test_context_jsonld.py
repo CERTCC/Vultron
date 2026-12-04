@@ -30,7 +30,6 @@ from vultron.core.models.case_reference import (
     CVE_REFERENCE_TAG_RELS,
 )
 from vultron.core.models.dimensions import EmDimension
-from vultron.core.models.embargo_register.entry import EmbargoRegisterEntry
 from vultron.core.models.embargo_termination import (
     EmbargoTermination,
     FixReadyCause,
@@ -186,11 +185,13 @@ def test_non_as2_wire_types_are_annotated_vultron() -> None:
     annotated_terms = len(vultron_context_terms()) - len(
         _core_registered_vultron_terms()
     )
-    assert annotated_terms > 0 and reached >= annotated_terms, (
+    failure = (
         f"only {reached} Vultron-typed classes reached the annotation check, "
         f"fewer than the {annotated_terms} annotation-sourced terms — the "
         "AS2 term set is over-broad and the guard is silently vacuous"
     )
+    assert annotated_terms > 0, failure
+    assert reached >= annotated_terms, failure
 
 
 def _core_registered_vultron_terms() -> set[str]:
@@ -291,11 +292,13 @@ def test_refuse_is_declared_a_subclass_of_reject() -> None:
 
 
 def test_every_declared_supertype_has_one_subclass_statement() -> None:
-    """Each class's ``_as2_core_supertype`` is one ``@graph`` statement.
+    """Each class's supertype declaration is one ``@graph`` statement.
 
-    Enumerated straight from the class declarations, independently of the
-    generator, so a subclass that inherits ``as_Refuse``'s declaration and
-    type (the refusal notice's shape) adds no second statement.
+    A wire class's ``_as2_core_supertype`` and a core class's
+    ``_as2_core_supertype_term`` (``EmbargoEvent``, ADR-0201).  Enumerated
+    straight from the class declarations, independently of the generator, so
+    a subclass that inherits ``as_Refuse``'s declaration and type (the
+    refusal notice's shape) adds no second statement.
     """
     declared = {
         value: _concrete_type_value(supertype)
@@ -303,6 +306,15 @@ def test_every_declared_supertype_has_one_subclass_statement() -> None:
         if (supertype := getattr(cls, "_as2_core_supertype", None))
         and (value := _concrete_type_value(cls)) is not None
     }
+    declared |= {
+        value: term
+        for cls in WIRE_TYPE_MAP.values()
+        if isinstance(
+            term := getattr(cls, "_as2_core_supertype_term", None), str
+        )
+        and (value := _concrete_type_value(cls)) is not None
+    }
+    assert declared["EmbargoEvent"] == "Event"
     graph = build_context_document()["@graph"]
     assert isinstance(graph, list)
 
@@ -313,21 +325,24 @@ def test_every_declared_supertype_has_one_subclass_statement() -> None:
     } == {f"vultron:{k}": f"as:{v}" for k, v in declared.items()}
 
 
-@pytest.mark.spec("EMB-13-005")
-def test_termination_cause_is_a_declared_vultron_property() -> None:
-    """The termination ``Remove``'s ``terminationCause`` resolves (#4857).
+@pytest.mark.spec("EMB-13-010")
+def test_an_embargos_termination_is_a_declared_vultron_property() -> None:
+    """The ended embargo's ``termination`` resolves, and the retired
+    ``Remove``'s ``terminationCause`` no longer does (ADR-0203, #4857).
 
-    It is a Vultron property, not an AS2 one, so a receiver resolves it only
-    through the Vultron context.
+    Each is a Vultron property, not an AS2 one, so a receiver resolves it
+    only through the Vultron context.
     """
     terms = vultron_property_terms()
-    assert terms["terminationCause"] == "vultron:terminationCause"
-    # Keyed by the wire name, never the Python field name.
-    assert "termination_cause" not in terms
+    assert terms["termination"] == "vultron:termination"
+    assert terms["cause"] == "vultron:cause"
+    assert terms["causedBy"] == {"@id": "vultron:causedBy", "@type": "@id"}
+    assert "terminationCause" not in terms
     committed = _term_block(_committed_context())
-    assert committed["terminationCause"] == "vultron:terminationCause"
+    assert committed["termination"] == "vultron:termination"
+    assert "terminationCause" not in committed
     # A property is not a type, so the type-term guards above do not see it.
-    assert "terminationCause" not in vultron_context_terms()
+    assert "termination" not in vultron_context_terms()
 
 
 @pytest.mark.parametrize(
@@ -472,7 +487,6 @@ def test_the_walk_reaches_nested_models() -> None:
     """Nested models count: their fields reach the wire inside a wire class."""
     reached = set(wire_field_classes())
     nested = {
-        EmbargoRegisterEntry,
         EmbargoTermination,
         ThreatSignalCause,
         FixReadyCause,
@@ -491,7 +505,7 @@ def test_the_walk_leaves_out_a_model_that_serializes_as_one_value() -> None:
 @pytest.mark.spec("VM-10-010")
 @pytest.mark.parametrize(
     "term",
-    ["proposedEmbargo", "suggestedRoles", "roles", "logIndex", "kind"],
+    ["proposedEmbargo", "roles", "logIndex", "kind"],
 )
 def test_review_table_terms_are_declared(term: str) -> None:
     """Fields the #6253 review left Vultron terms carry the marker,
@@ -587,7 +601,7 @@ class _ProbePaddedDefinition(BaseModel):
 
 
 @pytest.mark.parametrize(
-    "probe, field",
+    ("probe", "field"),
     [
         (_ProbeUnknownKind, "counted"),
         (_ProbePaddedDefinition, "padded"),

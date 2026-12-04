@@ -35,7 +35,7 @@ _SUBMODULES = (
     "invite",
     "owner_decision",
     "reject",
-    "remove",
+    "terminate",
     "withdraw",
 )
 
@@ -43,10 +43,11 @@ _SUBMODULES = (
 #: one private helper a test imports by that path.
 _FORMER_EXPORTS = (
     "AcceptInviteToEmbargoOnCaseReceivedUseCase",
-    "AnnounceEmbargoEventToCaseReceivedUseCase",
+    "AnnounceEmbargoActivationReceivedUseCase",
+    "AnnounceEmbargoTerminationReceivedUseCase",
     "InviteToEmbargoOnCaseReceivedUseCase",
     "RejectInviteToEmbargoOnCaseReceivedUseCase",
-    "RemoveEmbargoEventFromCaseReceivedUseCase",
+    "TerminateEmbargoOnCaseReceivedUseCase",
     "resolve_invitee_id",
 )
 

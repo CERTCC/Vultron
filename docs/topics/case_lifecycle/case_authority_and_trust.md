@@ -121,7 +121,7 @@ title: The path of every case-scoped message
 flowchart LR
     P[Participant] -->|assertion| M[CASE_MANAGER]
     M -->|judges and records| L[(Case ledger)]
-    L -->|"Announce(CaseLedgerEntry)"| R[Every active participant]
+    L -->|"Add(CaseLedgerEntry)"| R[Every active participant]
 ```
 
 The diagram shows the one path: a participant sends to the CASE_MANAGER, the CASE_MANAGER records, and the ledger entry goes out to every active participant.
@@ -155,7 +155,9 @@ An invitation to join the case is the main example ([PCR-08-007](../../reference
 The Case Owner asks, and the CASE_MANAGER sends.
 
 A message sent this way names the CASE_MANAGER as its `actor` and the participant who asked as its `attributedTo` ([CM-24-001](../../reference/vultron-spec/requirements/case-management.md#cm-24-001), [CM-24-002](../../reference/vultron-spec/requirements/case-management.md#cm-24-002)).
-A receiver then knows both who sent the message and who wanted it sent.
+Its `inReplyTo` names the request the CASE_MANAGER received ([CM-24-020](../../reference/vultron-spec/requirements/case-management.md#cm-24-020)).
+A receiver then knows who sent the message, who wanted it sent, and which request it carries out.
+A CASE_MANAGER that sends a message for itself sets neither field.
 
 A node sends only as the actors it hosts ([ADR-0109](../../adr/0109-a-container-emits-only-as-actors-it-hosts.md)).
 A Case Owner whose node does not host the CASE_MANAGER does not build the invitation itself.
@@ -164,7 +166,7 @@ It sends its own request to the CASE_MANAGER, and the CASE_MANAGER sends the inv
 ### Who receives a broadcast
 
 Being on the participant list does not entitle a participant to the case content.
-The CASE_MANAGER sends case content only to **active participants** ([CM-10-004](../../reference/vultron-spec/requirements/case-management.md#cm-10-004), [ADR-0114](../../adr/0114-joining-a-case-stub-invite-inert-participant.md)).
+The CASE_MANAGER sends case content only to **active participants** ([CM-10-004](../../reference/vultron-spec/requirements/case-management.md#cm-10-004), [ADR-0213](../../adr/0213-how-a-participant-joins-becomes-active-and-is-removed.md)).
 
 An active participant was seated when the case was created or accepted its invitation, and has not been removed.
 While an embargo is active, it has also agreed to that embargo.
@@ -287,7 +289,7 @@ sequenceDiagram
     participant M as CASE_MANAGER
     participant J as Invitee
     O->>M: Request to invite the actor
-    M->>J: Invite (actor = CASE_MANAGER, attributedTo = Case Owner)
+    M->>J: Invite (actor = CASE_MANAGER, attributedTo = Case Owner, inReplyTo = the request)
     Note over J: Records the CASE_MANAGER the Invite names
     J->>M: Accept(Invite)
     M->>J: Announce(VulnerabilityCase)

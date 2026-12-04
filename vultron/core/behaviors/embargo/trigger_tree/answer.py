@@ -27,6 +27,10 @@ from vultron.config.actor import ActorConfig
 from vultron.core.behaviors.case.nodes.stub_reissue import (
     ReissueStubInvitesNode,
 )
+from vultron.core.behaviors.case_id_scope import with_case_id
+from vultron.core.behaviors.case_manager_commit import (
+    _CommitCaseManagerActivityBase,
+)
 from vultron.core.behaviors.embargo.nodes import (
     EMBARGO_PROPOSAL_REJECTION_SEMANTIC_TYPE,
     AcceptEmbargoLifecycleNode,
@@ -71,10 +75,9 @@ def _answer_arms(
     """Manager: decide, commit, apply, declare; otherwise: ask the manager.
 
     The manager's Accept or Reject of an Invite (the sender's consent), or
-    its Add or Reject of the embargo itself as the case owner (ADR-0180), is
+    its Update of the embargo's status as the case owner (ADR-0199), is
     addressed to nobody: every replica learns it from the committed entry
-    (EP-09-007).  An Add that activates a shorter revision is announced to the bound
-    signatories the ledger no longer reaches (CM-31-009).
+    (EP-09-007).
 
     The manager arm commits before it writes (ADR-0124, CLP-07-013): the
     lifecycle node only decides, on a staged store, and the commit node
@@ -84,21 +87,22 @@ def _answer_arms(
     the decision.  *ends_embargo_after_disclosure* is passed to
     :func:`_decision_arms`.
     """
+    commit = CommitEmbargoDecisionNode(
+        semantic_type=semantic_type,
+        builder=activity_builder,
+        decision_from=result_out,
+    )
     return _decision_arms(
         name,
         case_id,
         [
             lifecycle_node.deciding(),
-            CommitEmbargoDecisionNode(
-                case_id=case_id,
-                semantic_type=semantic_type,
-                builder=activity_builder,
-                decision_from=result_out,
-            ),
+            with_case_id(commit, case_id),
         ],
         result_out,
         activity_builder,
         actor_config,
+        act_of=commit,
         ends_embargo_after_disclosure=ends_embargo_after_disclosure,
     )
 
@@ -111,15 +115,19 @@ def _decision_arms(
     activity_builder: EmbargoActivityBuilder,
     actor_config: ActorConfig | None = None,
     *,
+    act_of: _CommitCaseManagerActivityBase | None = None,
     ends_embargo_after_disclosure: bool = False,
 ) -> list[py_trees.behaviour.Behaviour]:
     """The two arms of an answer or decision, around *decide_and_commit*.
 
-    As the manager: capture the signatories bound before the change, run
-    *decide_and_commit*, declare the ``Add(CaseStatus)``, announce a shorter
-    revision to the bound signatories the ledger no longer reaches
-    (CM-31-009), and re-issue stale stub Invites (CM-11-016).  Otherwise:
-    ask the manager.  Shared by :func:`_answer_arms` and the activation arm;
+    As the manager: capture the embargo in force before the change, run
+    *decide_and_commit*, declare the ``Add(CaseStatus)``, announce the act
+    *act_of* commits when it put a shorter revision in force, to the bound
+    signatories the ledger no longer reaches (CM-31-030, ADR-0203), and
+    re-issue stale stub Invites (CM-11-016).  Otherwise: ask the manager.
+    *act_of* is ``None`` for a decision that commits no act of its own
+    (the CASE_MANAGER's own consent row), which changes no embargo in
+    force.  Shared by :func:`_answer_arms` and the activation arm;
     each decides before it commits and commits before it writes (ADR-0124).
 
     With *ends_embargo_after_disclosure* (the owner's rejection), a decision
@@ -128,7 +136,7 @@ def _decision_arms(
     EMB-04-002), which declares, notifies and re-issues in place of the
     usual tail.
     """
-    capture, notices = embargo_ending_notice_nodes(case_id)
+    capture, notices = embargo_ending_notice_nodes(case_id, act_of=act_of)
     tail: list[py_trees.behaviour.Behaviour] = [
         _make_emit_node(case_id),
         notices,
@@ -137,7 +145,9 @@ def _decision_arms(
         # each stub's terms with the embargo in force and does nothing
         # while a proposal is open, so a reject or a participant's accept
         # re-issues nothing.
-        ReissueStubInvitesNode(case_id=case_id, actor_config=actor_config),
+        with_case_id(
+            ReissueStubInvitesNode(actor_config=actor_config), case_id
+        ),
     ]
     if ends_embargo_after_disclosure:
         tail = [
@@ -164,6 +174,7 @@ def accept_embargo_trigger_bt(
     embargo_id: str,
     result_out: dict[str, object],
     activity_builder: EmbargoActivityBuilder,
+    actor_config: ActorConfig | None = None,
 ) -> py_trees.behaviour.Behaviour:
     """Build trigger-side BT for accepting an embargo invite (EP-09-008).
 
@@ -184,6 +195,7 @@ def accept_embargo_trigger_bt(
             _ACCEPT_SEMANTIC_TYPE,
             result_out,
             activity_builder,
+            actor_config,
         ),
     )
 
@@ -195,6 +207,7 @@ def reject_embargo_trigger_bt(
     result_out: dict[str, object],
     activity_builder: EmbargoActivityBuilder,
     own_consent_out: dict[str, object] | None = None,
+    actor_config: ActorConfig | None = None,
 ) -> py_trees.behaviour.Behaviour:
     """Build trigger-side BT for rejecting an embargo invite (EP-09-008).
 
@@ -228,6 +241,7 @@ def reject_embargo_trigger_bt(
             ],
             result_out,
             activity_builder,
+            actor_config,
         ),
     )
 
@@ -238,6 +252,7 @@ def withdraw_embargo_trigger_bt(
     embargo_id: str,
     result_out: dict[str, object],
     activity_builder: EmbargoActivityBuilder,
+    actor_config: ActorConfig | None = None,
 ) -> py_trees.behaviour.Behaviour:
     """Build trigger-side BT for withdrawing from the embargo in force (EP-09-013).
 
@@ -261,6 +276,7 @@ def withdraw_embargo_trigger_bt(
             _WITHDRAW_SEMANTIC_TYPE,
             result_out,
             activity_builder,
+            actor_config,
         ),
     )
 
@@ -271,34 +287,36 @@ def activate_embargo_trigger_bt(
     embargo_id: str,
     result_out: dict[str, object],
     activity_builder: EmbargoActivityBuilder,
+    actor_config: ActorConfig | None = None,
 ) -> py_trees.behaviour.Behaviour:
     """Build trigger-side BT for the case owner's activation (EP-09-008).
 
-    ``Add(EmbargoEvent)[target=VulnerabilityCase]`` (ADR-0180): as the CASE_MANAGER the
-    owner decides the activation ``STRICT``, commits the ``Add`` (the
+    ``Update(EmbargoEvent{status: ACTIVE})`` (ADR-0199): as the CASE_MANAGER the
+    owner decides the activation ``STRICT``, commits the ``Update`` (the
     whole ``ACTIVATE`` step and its own agreement) and then one
     ``Update(EmbargoConsent)`` per ``CARRY_OVER`` row, and only then writes
     the case file (:class:`CommitAndApplyEmbargoActivationNode`, ADR-0124);
     any other owner asks the CASE_MANAGER.  The rest of both arms is
     :func:`_decision_arms`, shared with :func:`_answer_arms`; the ``Accept``
-    is addressed to nobody.
+    is addressed to nobody.  A shorter revision is announced as that
+    ``Update`` (CM-31-030, ADR-0203).
     """
+    activation = CommitAndApplyEmbargoActivationNode(
+        embargo_id=embargo_id,
+        result_out=result_out,
+        builder=activity_builder,
+    )
     return py_trees.composites.Sequence(
         name="ActivateEmbargoTriggerBT",
         memory=False,
         children=_decision_arms(
             "ActivateEmbargo",
             case_id,
-            [
-                CommitAndApplyEmbargoActivationNode(
-                    case_id=case_id,
-                    embargo_id=embargo_id,
-                    result_out=result_out,
-                    builder=activity_builder,
-                )
-            ],
+            [with_case_id(activation, case_id)],
             result_out,
             activity_builder,
+            actor_config,
+            act_of=activation,
         ),
     )
 
@@ -309,10 +327,11 @@ def reject_embargo_proposal_trigger_bt(
     embargo_id: str,
     result_out: dict[str, object],
     activity_builder: EmbargoActivityBuilder,
+    actor_config: ActorConfig | None = None,
 ) -> py_trees.behaviour.Behaviour:
     """Build trigger-side BT for the case owner's rejection (EP-09-008).
 
-    ``Reject(EmbargoEvent)[target=VulnerabilityCase]`` (ADR-0122): as the CASE_MANAGER the
+    ``Update(EmbargoEvent{status: REJECTED})`` (ADR-0122): as the CASE_MANAGER the
     owner rejects the proposal ``STRICT`` and commits its decision; any other
     owner asks the CASE_MANAGER.  A rejection of the last revision after
     disclosure is followed, in the same act, by the CASE_MANAGER's
@@ -333,6 +352,7 @@ def reject_embargo_proposal_trigger_bt(
             EMBARGO_PROPOSAL_REJECTION_SEMANTIC_TYPE,
             result_out,
             activity_builder,
+            actor_config,
             ends_embargo_after_disclosure=True,
         ),
     )

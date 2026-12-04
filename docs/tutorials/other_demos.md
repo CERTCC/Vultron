@@ -169,8 +169,9 @@ See [How to Suggest an Actor for a Case](../howto/activitypub/activities/suggest
 
 This demo combines the full participant lifecycle.
 The steps are invite, accept, record a participant status, remove the participant from active participation, and reinstate it.
-Here the vendor is both Case Owner and CASE_MANAGER, so the owner sends the removal and the reinstatement requests to itself.
-The participant receives a direct notice of each from the CASE_MANAGER, and its record stays on the case during all of these steps.
+The vendor, as Case Owner, removes and reinstates the participant with its own acts, sent through the `remove-participant` and `reinstate-participant` triggers.
+Here the vendor is also the CASE_MANAGER, so each act goes to its own inbox, which admits it as the ledger entry.
+The CASE_MANAGER then announces each admitted act to the participant, and the participant's record stays on the case during all of these steps.
 
 A second path shows the participant as it declines the invitation.
 Its `Reject` is a case event, and the CASE_MANAGER ledgers it just as it ledgers an `Accept`.
@@ -189,10 +190,10 @@ sequenceDiagram
         P-->>O: Accept Invite to Case<br/>Accept(Invite)
         Note over O: Accept ledgered<br/>participant seated
         P->>P: Add(ParticipantStatus)
-        Note over O: Remove(CaseParticipant), ledgered<br/>record kept, removal fact set
-        O->>P: Removal notice<br/>Remove(CaseParticipant)
-        Note over O: Add(CaseParticipant), ledgered<br/>removal fact cleared
-        O->>P: Missed ledger entries, then reinstatement notice<br/>Add(CaseParticipant)
+        Note over O: Owner's Remove(Actor), ledgered<br/>record kept, removal fact set
+        O->>P: Announce of the Owner's Remove
+        Note over O: Owner's Add(Actor), ledgered<br/>removal fact cleared
+        O->>P: Missed ledger entries, and Announce of the Owner's Add
     else Participant rejects
         P-->>O: Reject Invite to Case<br/>Reject(Invite)
         Note over O: Reject ledgered<br/>no participant seated
@@ -233,7 +234,7 @@ sequenceDiagram
     participant CA as Case Actor
     participant C as Coordinator
 
-    V->>CA: Propose Case Ownership Transfer<br/>Offer(Offer(VulnerabilityCase))
+    V->>CA: Case Owner offers case ownership<br/>Offer(VulnerabilityCase)
     CA->>C: Offer Case Ownership Transfer<br/>Offer(VulnerabilityCase)
     alt Coordinator accepts
         C-->>CA: Accept Case Ownership Transfer<br/>Accept(Offer)
@@ -242,7 +243,7 @@ sequenceDiagram
         C-->>CA: Reject Case Ownership Transfer<br/>Reject(Offer)
         Note over CA: Ledgers the Reject, ownership unchanged
     else Vendor withdraws
-        V-->>CA: Withdraw Case Ownership Transfer<br/>Undo(Offer(Offer))
+        V-->>CA: Withdraw Case Ownership Transfer<br/>Undo(Offer(VulnerabilityCase))
         Note over CA: Ledgers the withdrawal, ownership unchanged
     end
 ```
@@ -262,7 +263,8 @@ A coordinator proposes embargo terms with an Embargo Proposal (EP), `Invite(Emba
 The vendor then does one of two things:
 
 - The vendor **accepts** with `Accept(Invite(EmbargoEvent))`, its own consent to the terms.
-  Then, as Case Owner, it activates the embargo on the case with an Embargo Proposal Acceptance (EA), `Add(EmbargoEvent)[target=VulnerabilityCase]`, and announces it with `Announce(EmbargoEvent)`.
+  Then, as Case Owner, it activates the embargo on the case with an Embargo Proposal Acceptance (EA), `Update(EmbargoEvent{status: ACTIVE})`.
+  The CASE_MANAGER commits that `Update` to the case ledger, which carries the terms to every participant.
   The Embargo Management (EM) state becomes `ACTIVE`.
 - The vendor **rejects** with `Reject(Invite(EmbargoEvent))`, its own refusal of the terms.
   The EM state does not change.
@@ -278,8 +280,7 @@ sequenceDiagram
     C->>V: Embargo Proposal (EP)<br/>Invite(EmbargoEvent)
     alt Vendor accepts
         V-->>C: Agree to the terms<br/>Accept(Invite(EmbargoEvent))
-        V->>V: Embargo Proposal Acceptance (EA)<br/>Add(EmbargoEvent)[target=VulnerabilityCase]
-        V->>C: Announce(EmbargoEvent)
+        V->>V: Embargo Proposal Acceptance (EA)<br/>Update(EmbargoEvent{status: ACTIVE})
         Note over C,V: EM state = ACTIVE
     else Vendor rejects
         V-->>C: Refuse the terms<br/>Reject(Invite(EmbargoEvent))
@@ -376,7 +377,7 @@ This demo continues from an active embargo.
 Two paths are shown:
 
 1. **Activate and terminate**: the coordinator proposes, and the vendor accepts and activates.
-   Then the vendor ends the embargo with an Embargo Termination (ET), `Remove(EmbargoEvent)`.
+   Then the vendor ends the embargo with an Embargo Termination (ET), `Update(EmbargoEvent{status: TERMINATED})`.
    This moves the EM state to `EXITED`.
 2. **Reject and repropose**: the coordinator proposes 45-day terms, and the vendor rejects them.
    The coordinator proposes 90-day terms as a new proposal, and the vendor accepts and activates.
@@ -392,9 +393,9 @@ sequenceDiagram
     alt Path 1 — Activate then terminate
         C->>V: Embargo Proposal (EP)<br/>Invite(EmbargoEvent)
         V-->>C: Agree to the terms<br/>Accept(Invite(EmbargoEvent))
-        V->>V: Embargo Proposal Acceptance (EA)<br/>Add(EmbargoEvent)[target=VulnerabilityCase],<br/>then Announce(EmbargoEvent)
+        V->>V: Embargo Proposal Acceptance (EA)<br/>Update(EmbargoEvent{status: ACTIVE})
         Note over C,V: EM state = ACTIVE
-        V->>C: Embargo Termination (ET)<br/>Remove(EmbargoEvent)
+        V->>C: Embargo Termination (ET)<br/>Update(EmbargoEvent{status: TERMINATED})
         Note over C,V: EM state = EXITED
     end
 
@@ -403,7 +404,7 @@ sequenceDiagram
         V-->>C: Refuse the terms<br/>Reject(Invite(EmbargoEvent))
         C->>V: Embargo Proposal (EP), 90 days<br/>Invite(EmbargoEvent)
         V-->>C: Agree to the terms<br/>Accept(Invite(EmbargoEvent))
-        V->>V: Embargo Proposal Acceptance (EA)<br/>Add(EmbargoEvent)[target=VulnerabilityCase]
+        V->>V: Embargo Proposal Acceptance (EA)<br/>Update(EmbargoEvent{status: ACTIVE})
         Note over C,V: EM state = ACTIVE
     end
 ```

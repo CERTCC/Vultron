@@ -1,15 +1,19 @@
-"""Shared module-level source + AST corpus for test/architecture/ ratchet tests.
+"""Shared source + AST corpus for test/architecture/ ratchet tests.
 
-Reads all ``*.py`` source strings from ``vultron/`` and ``test/`` at import
-time (module-level — outside the per-test timeout window).  ASTs are
-cached lazily on first demand so only the files actually needed by each ratchet
-are ever parsed.
+Lists the ``*.py`` files under ``vultron/`` and ``test/`` and reads each one's
+text on first demand, never at import: a run that selects no ratchet reads
+none of it (#6959).  ASTs are parsed lazily on first demand too, so only the
+files actually needed by each ratchet are ever parsed, and released when each
+test module ends (:func:`release_trees`).
 
-Also caches ``docs/**/*.md`` text for ratchets that assert documentation prose
+Also reads ``docs/**/*.md`` text for ratchets that assert documentation prose
 against code (:func:`docs_mentioning`, :func:`all_docs`), and the Markdown, YAML
 and text files under ``specs/``, ``notes/`` and ``vultron/`` for terminology
-ratchets (:func:`all_prose`).  Text has no parse tier because these ratchets
-match on text.
+ratchets (:func:`all_prose`), each tier in one pass on its first query.  Text
+has no parse tier because these ratchets match on text.
+
+``_fact_record.py`` holds the compact per-file summary of the same Python
+files, built once per run.
 
 See ``notes/architecture-ratchet-corpus.md`` for the full design rationale and
 performance measurements.
@@ -24,27 +28,30 @@ import gc
 import inspect
 import os
 import re
-from collections.abc import Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from pathlib import Path
 
 #: Repository root (two levels above ``test/architecture/``).
 REPO_ROOT = Path(__file__).parents[2]
 
-_SCAN_ROOTS = [REPO_ROOT / "vultron", REPO_ROOT / "test"]
+#: The trees the Python tier lists.
+SCAN_ROOTS = (REPO_ROOT / "vultron", REPO_ROOT / "test")
 
 _DOCS_ROOT = REPO_ROOT / "docs"
 
 
 # ---------------------------------------------------------------------------
-# Module-level source cache — populated at import time.
-# Import-time I/O is not subject to the pytest-timeout 5 s per-test budget
-# (verified experimentally; see notes/architecture-ratchet-corpus.md).
+# Text caches -- each file is read on first demand and kept for the process.
 #
-# ``UnicodeDecodeError`` is not an ``OSError``, and every cache below fills at
-# import time, so letting one escape would error out every ratchet module at
-# collection rather than skipping a single file.  All three caches therefore
-# read through :func:`_read_into`, which skips an unreadable file of either
-# kind.
+# Nothing is read at import (#6959): the root ``conftest.py`` and every
+# ratchet module import this one, and reading ~100 MiB of text in each xdist
+# worker was paid by every run, needed or not.  A first query reads inside the
+# test that makes it; the whole Python corpus reads in well under a second.
+#
+# ``UnicodeDecodeError`` is not an ``OSError``, so letting one escape would
+# error out the ratchet that asked rather than skipping a single file.  Every
+# read therefore goes through :func:`_read_into`, which skips an unreadable
+# file of either kind.
 # ---------------------------------------------------------------------------
 def _read_into(cache: dict[Path, str], path: Path) -> None:
     """Cache *path*'s UTF-8 text, or skip it if it cannot be read as such."""
@@ -54,35 +61,107 @@ def _read_into(cache: dict[Path, str], path: Path) -> None:
         pass
 
 
+#: Python source read so far, by path.
 _source_cache: dict[Path, str] = {}
+#: Listed Python files whose text cannot be read, so they are tried once.
+_unreadable: set[Path] = set()
 
-for _root in _SCAN_ROOTS:
-    for _py_file in sorted(_root.rglob("*.py")):
-        if "__pycache__" in _py_file.parts:
-            continue
-        _read_into(_source_cache, _py_file)
+
+def _source(path: Path) -> str | None:
+    """The text of listed Python file *path*, read on first demand.
+
+    ``None`` for a path the corpus does not list, or a file that cannot be
+    read as UTF-8: both are left out of every text and tree query.
+    """
+    text = _source_cache.get(path)
+    if text is None and path not in _unreadable and path in _listed():
+        _read_into(_source_cache, path)
+        text = _source_cache.get(path)
+        if text is None:
+            _unreadable.add(path)
+    return text
+
+
+def read_once(path: Path) -> str | None:
+    """The text of *path* without caching it, or the cached text if held.
+
+    For a one-pass scan over every file, such as the fact-record build,
+    which must not leave the whole corpus's text behind in its process.
+    """
+    held = _source_cache.get(path)
+    if held is not None:
+        return held
+    scratch: dict[Path, str] = {}
+    _read_into(scratch, path)
+    return scratch.get(path)
+
+
+@functools.cache
+def _listing() -> tuple[tuple[str, Path], ...]:
+    """The corpus's Python paths in ``Path`` order, each with its string.
+
+    Listed on first demand and computed once: sorting ``Path`` objects and
+    calling ``Path.relative_to`` per file on every query cost ~0.1 s per
+    call, which a ratchet with several queries pays inside its time budget.
+    Listing reads no file text.
+    """
+    paths = sorted(
+        py_file
+        for root in SCAN_ROOTS
+        for py_file in root.rglob("*.py")
+        if "__pycache__" not in py_file.parts
+    )
+    return tuple((str(path), path) for path in paths)
+
+
+@functools.cache
+def _listed() -> frozenset[Path]:
+    """The listed paths, for a membership test."""
+    return frozenset(path for _, path in _listing())
+
+
+def _paths_under(under: Path) -> Iterator[Path]:
+    """Listed paths at or below *under*, in sorted order (string prefix test)."""
+    root = str(under)
+    prefix = root.rstrip(os.sep) + os.sep
+    for text, path in _listing():
+        if text == root or text.startswith(prefix):
+            yield path
+
+
+def _readable_under(under: Path) -> Iterator[tuple[Path, str]]:
+    """``(path, source)`` for each readable listed file at or below *under*."""
+    for path in _paths_under(under):
+        source = _source(path)
+        if source is not None:
+            yield path, source
+
 
 # ---------------------------------------------------------------------------
-# Module-level markdown cache for ``docs/`` — also populated at import time,
-# for ratchets that assert docs prose against code. Markdown needs no parse
-# step, so there is no lazy tier: ~556 files / 2.8 MB read in ~0.03 s.
+# Markdown text for ``docs/``, for ratchets that assert docs prose against
+# code.  Markdown needs no parse step, so the tier reads in one pass on its
+# first query: ~556 files / 2.8 MB in ~0.03 s.
 #
 # No directory is excluded.  The ``*.md`` glob already skips the only
-# non-authored content under ``docs/`` — the gitignored ``.codebase-scan.txt``
-# artifacts — while ``docs/reference/codebase/`` holds eight tracked, authored
+# non-authored content under ``docs/`` -- the gitignored ``.codebase-scan.txt``
+# artifacts -- while ``docs/reference/codebase/`` holds eight tracked, authored
 # reference pages that docs ratchets must be able to see.
 # ---------------------------------------------------------------------------
-_docs_cache: dict[Path, str] = {}
+@functools.cache
+def _docs() -> dict[Path, str]:
+    """Every ``docs/**/*.md`` file's text, read on the first docs query."""
+    cache: dict[Path, str] = {}
+    for md_file in sorted(_DOCS_ROOT.rglob("*.md")):
+        _read_into(cache, md_file)
+    return cache
 
-for _md_file in sorted(_DOCS_ROOT.rglob("*.md")):
-    _read_into(_docs_cache, _md_file)
 
 # ---------------------------------------------------------------------------
-# Module-level prose cache — the authored, non-Python text outside ``docs/``
-# that terminology ratchets scan: ``specs/`` (YAML), ``notes/`` (Markdown), and
+# Prose text -- the authored, non-Python text outside ``docs/`` that
+# terminology ratchets scan: ``specs/`` (YAML), ``notes/`` (Markdown), and
 # the Markdown, YAML and text files that live beside the code in ``vultron/``
 # (per-directory ``AGENTS.md``, the message-semantics occasion registry).
-# Read once at import time, like the caches above.
+# Read in one pass on the first prose query, like the docs tier.
 # ---------------------------------------------------------------------------
 _PROSE_ROOTS = [
     REPO_ROOT / "specs",
@@ -92,52 +171,97 @@ _PROSE_ROOTS = [
 
 _PROSE_SUFFIXES = frozenset({".md", ".yaml", ".yml", ".txt"})
 
-_prose_cache: dict[Path, str] = {}
 
-for _root in _PROSE_ROOTS:
-    for _prose_file in sorted(_root.rglob("*")):
-        if (
-            _prose_file.suffix not in _PROSE_SUFFIXES
-            or "__pycache__" in _prose_file.relative_to(_root).parts
-            or not _prose_file.is_file()
-        ):
-            continue
-        _read_into(_prose_cache, _prose_file)
-
-#: The cached paths in ``Path`` order with their strings, computed once: sorting ``Path`` objects
-#: and calling ``Path.relative_to`` per file on every query cost ~0.1 s per
-#: call, which a ratchet with several queries pays inside its time budget.
-_sorted_paths: list[tuple[str, Path]] = [
-    (str(path), path) for path in sorted(_source_cache)
-]
-
-
-def _paths_under(under: Path) -> Iterator[Path]:
-    """Cached paths at or below *under*, in sorted order (string prefix test)."""
-    root = str(under)
-    prefix = root.rstrip(os.sep) + os.sep
-    for text, path in _sorted_paths:
-        if text == root or text.startswith(prefix):
-            yield path
+@functools.cache
+def _prose() -> dict[Path, str]:
+    """Every prose file's text, read on the first prose query."""
+    cache: dict[Path, str] = {}
+    for root in _PROSE_ROOTS:
+        for prose_file in sorted(root.rglob("*")):
+            if (
+                prose_file.suffix not in _PROSE_SUFFIXES
+                or "__pycache__" in prose_file.relative_to(root).parts
+                or not prose_file.is_file()
+            ):
+                continue
+            _read_into(cache, prose_file)
+    return cache
 
 
 # ---------------------------------------------------------------------------
-# Lazy AST cache — trees are parsed and stored on first demand.
+# Lazy AST cache — trees are parsed on first demand and held until
+# :func:`release_trees`.
+#
+# Scope: one test module.  The root ``conftest.py`` releases the trees when
+# each test module finishes, because an xdist worker lives for the whole run
+# and ``--dist loadgroup`` hands it tests from nearly every module.  Held for
+# the session, the cache reached 2,214 trees in a one-process run of
+# ``test/architecture``, and the process peaked at 1,710 MiB, over the
+# worker's 1,536 MiB budget (#6944).  Each module still parses
+# a file once however many of its tests read it (TB-13-004); a later module
+# parses it again, which costs about a second per 7 MB of source.  Keep a
+# summary, not a tree, in any cache that outlives the module.
 # ---------------------------------------------------------------------------
 _ast_cache: dict[Path, ast.AST] = {}
 
 
-def _get_tree(path: Path) -> ast.AST | None:
-    """Return the cached AST for *path*, parsing on first access."""
-    if path not in _ast_cache:
-        source = _source_cache.get(path)
-        if source is None:
-            return None
-        try:
-            _ast_cache[path] = ast.parse(source, filename=str(path))
-        except SyntaxError:
-            return None
-    return _ast_cache[path]
+def release_trees() -> None:
+    """Drop every cached tree and the definition index built from them.
+
+    The source, docs and prose text stay: each file is read once per
+    process, on first demand.  The next query parses again.
+    """
+    _ast_cache.clear()
+    _definitions.clear()
+
+
+def _parse(
+    path: Path, read: Callable[[Path], str | None], *, keep: bool
+) -> ast.AST | None:
+    """The tree of *path*: the cached one, or a parse of what *read* gives.
+
+    ``None`` for a file *read* gives no text for, or that does not parse.
+    With *keep* a new tree is cached until :func:`release_trees`.
+    """
+    tree = _ast_cache.get(path)
+    if tree is not None:
+        return tree
+    source = read(path)
+    if source is None:
+        return None
+    try:
+        tree = ast.parse(source, filename=str(path))
+    except SyntaxError:
+        return None
+    if keep:
+        _ast_cache[path] = tree
+    return tree
+
+
+def _get_tree(path: Path, *, keep: bool = True) -> ast.AST | None:
+    """Return the cached AST for *path*, parsing on first access.
+
+    With ``keep=False`` a tree not yet cached is parsed and returned without
+    being cached, for a one-pass scan (see :func:`all_trees`).
+    """
+    return _parse(path, _source, keep=keep)
+
+
+def _read_listed_once(path: Path) -> str | None:
+    """:func:`read_once` for a listed path, ``None`` for any other."""
+    return read_once(path) if path in _listed() else None
+
+
+def parse_once(path: Path) -> ast.AST | None:
+    """Parse listed file *path* holding neither its text nor its tree.
+
+    A tree or text the process already holds is reused.  For a one-pass
+    scan over every file that keeps only a summary, such as the fact-record
+    build (``_fact_record.py``): it leaves no corpus behind in its process.
+    ``None`` for a file that is not listed, cannot be read, or does not
+    parse.
+    """
+    return _parse(path, _read_listed_once, keep=False)
 
 
 # ---------------------------------------------------------------------------
@@ -146,8 +270,23 @@ def _get_tree(path: Path) -> ast.AST | None:
 
 
 def paths_under(under: Path) -> Iterator[Path]:
-    """Cached ``.py`` paths at or below *under*, in sorted order, unparsed."""
+    """Listed ``.py`` paths at or below *under*, in sorted order, unread.
+
+    Listing reads no text, so a file that cannot be read as UTF-8 is listed
+    here though every text and tree query leaves it out.
+    """
     return _paths_under(under)
+
+
+def modules_under(under: Path) -> tuple[Path, ...]:
+    """:func:`paths_under` without package ``__init__.py`` files.
+
+    A tuple of paths, not trees, so a ratchet can keep it as a module global
+    or a ``parametrize`` value (#6944).
+    """
+    return tuple(
+        path for path in _paths_under(under) if path.name != "__init__.py"
+    )
 
 
 def in_repo(paths: Iterable[Path]) -> tuple[Path, ...]:
@@ -166,42 +305,51 @@ def in_repo(paths: Iterable[Path]) -> tuple[Path, ...]:
     return found
 
 
-def tree_of(path: Path) -> ast.AST:
+def tree_of(path: Path, *, keep: bool = True) -> ast.AST:
     """The cached parse of corpus file *path*, for a ratchet that has already
-    chosen it by its text (``KeyError`` if absent, ``SyntaxError`` if it does
-    not parse)."""
-    tree = _get_tree(path)
+    chosen it by its text (``SyntaxError`` if it is absent or does not
+    parse).  *keep* is as for :func:`all_trees`."""
+    tree = _get_tree(path, keep=keep)
     if tree is None:
         raise SyntaxError(f"{path} does not parse")
     return tree
 
 
 def files_mentioning(
-    *fragments: str, under: Path
+    *fragments: str, under: Path, keep: bool = True
 ) -> Iterator[tuple[Path, ast.AST]]:
-    """Yield ``(path, tree)`` for cached files under *under* containing any fragment.
+    """Yield ``(path, tree)`` for each readable listed file under *under*
+    containing any fragment.
 
     Applies a plain substring prefilter before parsing — O(n) over source
     bytes, keeping per-ratchet cost proportional to match count rather than
-    total file count (TB-13-001, TB-13-002, TB-13-008).
+    total file count (TB-13-001, TB-13-002, TB-13-008).  *keep* is as for
+    :func:`all_trees`.
     """
-    for path in _paths_under(under):
-        source = _source_cache[path]
+    for path, source in _readable_under(under):
         if not any(fragment in source for fragment in fragments):
             continue
-        tree = _get_tree(path)
+        tree = _get_tree(path, keep=keep)
         if tree is not None:
             yield path, tree
 
 
-def all_trees(under: Path) -> Iterator[tuple[Path, ast.AST]]:
+def all_trees(
+    under: Path, *, keep: bool = True
+) -> Iterator[tuple[Path, ast.AST]]:
     """Yield ``(path, tree)`` for every cached ``.py`` file under *under*.
 
     Escape hatch for ratchets that have no useful prefilter fragment.
     TB-13-002.
+
+    ``keep=False`` is for a one-pass scan over more files than a module
+    should hold at once, such as a ``functools.cache`` derivation that keeps
+    only a summary: each tree not already cached is parsed, yielded and
+    dropped, so the scan holds one tree at a time, not hundreds (#6944).
+    Take each tree's summary before asking for the next.
     """
     for path in _paths_under(under):
-        tree = _get_tree(path)
+        tree = _get_tree(path, keep=keep)
         if tree is not None:
             yield path, tree
 
@@ -213,16 +361,14 @@ def sources_mentioning(
 
     For ratchets that scan source lines rather than AST nodes.
     """
-    for path in _paths_under(under):
-        source = _source_cache[path]
+    for path, source in _readable_under(under):
         if any(fragment in source for fragment in fragments):
             yield path, source
 
 
 def all_sources(under: Path) -> Iterator[tuple[Path, str]]:
-    """Yield ``(path, source)`` for every cached ``.py`` file under *under*."""
-    for path in _paths_under(under):
-        yield path, _source_cache[path]
+    """Yield ``(path, source)`` for every readable listed ``.py`` file under *under*."""
+    yield from _readable_under(under)
 
 
 def docs_mentioning(*fragments: str) -> Iterator[tuple[Path, str]]:
@@ -230,18 +376,20 @@ def docs_mentioning(*fragments: str) -> Iterator[tuple[Path, str]]:
 
     The markdown counterpart to :func:`sources_mentioning`. Use this rather than
     globbing ``docs/`` directly, so docs ratchets route through the shared
-    import-time cache like their Python siblings (TB-13-003).
+    cache like their Python siblings (TB-13-003).
     """
-    for path in sorted(_docs_cache.keys()):
-        text = _docs_cache[path]
+    docs = _docs()
+    for path in sorted(docs):
+        text = docs[path]
         if any(fragment in text for fragment in fragments):
             yield path, text
 
 
 def all_docs() -> Iterator[tuple[Path, str]]:
     """Yield ``(path, text)`` for every cached ``docs/**/*.md`` file."""
-    for path in sorted(_docs_cache.keys()):
-        yield path, _docs_cache[path]
+    docs = _docs()
+    for path in sorted(docs):
+        yield path, docs[path]
 
 
 def all_prose() -> Iterator[tuple[Path, str]]:
@@ -252,8 +400,9 @@ def all_prose() -> Iterator[tuple[Path, str]]:
     (:func:`all_docs`) and Python source has :func:`all_sources`, so a ratchet
     that scans every authored word combines the three.
     """
-    for path in sorted(_prose_cache.keys()):
-        yield path, _prose_cache[path]
+    prose = _prose()
+    for path in sorted(prose):
+        yield path, prose[path]
 
 
 @contextlib.contextmanager
@@ -285,7 +434,10 @@ def source_of(path: Path) -> str:
     :func:`files_mentioning` and needs the text too — to find the lines a
     fragment sits on, say — without reading the file again (TB-13-001).
     """
-    return _source_cache[path]
+    source = _source(path)
+    if source is None:
+        raise KeyError(path)
+    return source
 
 
 def parse_inline(source: str, filename: str = "<inline>") -> ast.AST:
@@ -335,6 +487,24 @@ def _string_arg(call: ast.Call, position: int, keyword: str) -> str | None:
     return None
 
 
+def node_import_names(node: ast.AST, package: str) -> list[str]:
+    """The absolute module names one node imports, as :func:`import_sites`
+    reads them (empty for a node that imports nothing)."""
+    if isinstance(node, ast.Import):
+        return [alias.name for alias in node.names]
+    if isinstance(node, ast.ImportFrom):
+        module = resolve_import(node.module or "", node.level, package)
+        return [module, *(f"{module}.{alias.name}" for alias in node.names)]
+    if isinstance(node, ast.Call):
+        name = _string_arg(node, 0, "name")
+        if name is None:
+            return []
+        anchor = _string_arg(node, 1, "package") or package
+        level = len(name) - len(name.lstrip("."))
+        return [resolve_import(name.lstrip("."), level, anchor)]
+    return []
+
+
 def import_sites(tree: ast.AST, package: str) -> list[tuple[str, int]]:
     """Every absolute module name an import anywhere in *tree* names, by line.
 
@@ -346,31 +516,42 @@ def import_sites(tree: ast.AST, package: str) -> list[tuple[str, int]]:
     and ``__import__``, aliased or not, do not slip through; its ``package``
     argument anchors a relative name.
     """
-    sites: list[tuple[str, int]] = []
-    for node in ast.walk(tree):
-        if isinstance(node, ast.Import):
-            sites.extend((alias.name, node.lineno) for alias in node.names)
-        elif isinstance(node, ast.ImportFrom):
-            module = resolve_import(node.module or "", node.level, package)
-            sites.append((module, node.lineno))
-            sites.extend(
-                (f"{module}.{alias.name}", node.lineno) for alias in node.names
-            )
-        elif isinstance(node, ast.Call):
-            name = _string_arg(node, 0, "name")
-            if name is None:
-                continue
-            anchor = _string_arg(node, 1, "package") or package
-            level = len(name) - len(name.lstrip("."))
-            sites.append(
-                (resolve_import(name.lstrip("."), level, anchor), node.lineno)
-            )
-    return sites
+    return [
+        (name, node_line(node))
+        for node in ast.walk(tree)
+        for name in node_import_names(node, package)
+    ]
 
 
 def imported_modules(tree: ast.AST, package: str) -> frozenset[str]:
     """The names :func:`import_sites` finds in *tree*, without their lines."""
     return frozenset(name for name, _line in import_sites(tree, package))
+
+
+def walk(tree: ast.AST) -> Iterator[ast.AST]:
+    """Every node in *tree*, each one before its children; sibling order is
+    not promised.
+
+    ``_fact_record.facts_of_tree`` relies on the parent-first order: it marks
+    a docstring when it sees the holder, before it reaches the constant.
+    ``ast.walk`` without its breadth-first queue and per-node
+    ``iter_child_nodes`` generator, which the fact-record build pays for
+    every node of the corpus once per run (``_fact_record.py``).
+    """
+    pending = [tree]
+    pop = pending.pop
+    push = pending.append
+    while pending:
+        node = pop()
+        yield node
+        for field in node._fields:
+            value = getattr(node, field, None)
+            if type(value) is list:
+                for child in value:
+                    if isinstance(child, ast.AST):
+                        push(child)
+            elif isinstance(value, ast.AST):
+                push(value)
 
 
 def callee_name(func: ast.expr) -> str | None:
@@ -528,7 +709,6 @@ def defaulted_parameters(
 # ---------------------------------------------------------------------------
 # Definition lookup — the cached AST node for a live function object.
 # ---------------------------------------------------------------------------
-_paths_by_text: dict[str, Path] = {text: path for text, path in _sorted_paths}
 _definitions: dict[
     Path, dict[int, ast.FunctionDef | ast.AsyncFunctionDef]
 ] = {}
@@ -538,15 +718,15 @@ _definitions: dict[
 def _cached_path(source_file: str) -> Path | None:
     """The corpus key for *source_file*, resolving symlinks only on a miss.
 
-    Cached: a miss resolves every corpus path, and the corpus never changes
-    after import.
+    Cached: a miss resolves every corpus path, and the listing never
+    changes once made.
     """
-    found = _paths_by_text.get(source_file)
-    if found is not None:
+    found = Path(source_file)
+    if found in _listed():
         return found
-    resolved = Path(source_file).resolve()
+    resolved = found.resolve()
     return next(
-        (path for path in _source_cache if path.resolve() == resolved), None
+        (path for _, path in _listing() if path.resolve() == resolved), None
     )
 
 
@@ -578,6 +758,19 @@ def _definitions_in(
     return _definitions[path]
 
 
+def definition_at(
+    path: Path, line: int
+) -> ast.FunctionDef | ast.AsyncFunctionDef:
+    """The function definition in corpus file *path* that starts on *line*.
+
+    For a ratchet that names a definition by place (a module global or a
+    ``parametrize`` value, which must not hold a node, #6944) and reads the
+    node in the test.  *line* is the ``def`` line or the first decorator's.
+    ``KeyError`` if no definition starts there.
+    """
+    return _definitions_in(path)[line]
+
+
 def function_definition(
     fn: object, mentioning: tuple[str, ...] = ()
 ) -> ast.FunctionDef | ast.AsyncFunctionDef | None:
@@ -601,7 +794,10 @@ def function_definition(
     path = _cached_path(code.co_filename)
     if path is None:
         return None
-    if mentioning and not any(f in _source_cache[path] for f in mentioning):
+    source = _source(path)
+    if source is None:
+        return None
+    if mentioning and not any(f in source for f in mentioning):
         return None
     return _definitions_in(path).get(code.co_firstlineno)
 

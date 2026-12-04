@@ -27,7 +27,7 @@ class TestTypedEventDispatch:
 
     @pytest.mark.spec("SE-03-001")
     @pytest.mark.spec("CS-10-006")
-    def test_create_report_returns_create_report_received_event(self):
+    def test_create_report_returns_create_report_received_event(self) -> None:
         from vultron.core.models.events.report import CreateReportReceivedEvent
 
         activity = rm_create_report_activity(
@@ -41,7 +41,7 @@ class TestTypedEventDispatch:
     @pytest.mark.spec("CS-10-006")
     def test_accept_case_proposal_returns_accept_case_proposal_received_event(
         self,
-    ):
+    ) -> None:
         from vultron.core.models.events.case_proposal import (
             AcceptCaseProposalReceivedEvent,
         )
@@ -66,7 +66,7 @@ class TestTypedEventDispatch:
     @pytest.mark.spec("CS-10-006")
     def test_offer_actor_to_case_returns_offer_actor_to_case_received_event(
         self,
-    ):
+    ) -> None:
         from vultron.core.models.events.actor import (
             OfferActorToCaseReceivedEvent,
         )
@@ -87,7 +87,7 @@ class TestTypedEventDispatch:
 
     @pytest.mark.spec("SE-03-001")
     @pytest.mark.spec("CS-10-006")
-    def test_event_semantic_type_matches_subclass_literal(self):
+    def test_event_semantic_type_matches_subclass_literal(self) -> None:
         """semantic_type on the returned event matches the subclass's narrowed Literal."""
         from vultron.core.models.events.base import MessageSemantics
         from vultron.core.models.events.report import CreateReportReceivedEvent

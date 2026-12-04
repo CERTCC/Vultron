@@ -21,6 +21,9 @@ from vultron.adapters.driven.trigger_activity_adapter import (
 )
 from vultron.adapters.driven.wire_render.as2 import As2WireRenderAdapter
 from vultron.core.behaviors.bridge import BTBridge, BTExecutionResult
+from vultron.core.behaviors.case.nodes.announce_admitted_act import (
+    EmitAnnounceAdmittedActNode,
+)
 from vultron.core.behaviors.embargo.nodes import (
     EMBARGO_TEARDOWN_SEMANTIC_TYPE,
     ask_case_manager_to_terminate_once,
@@ -30,6 +33,7 @@ from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.embargo_consent import EmbargoConsent
 from vultron.core.models.embargo_termination import (
     EmbargoTermination,
+    EndTimeReachedCause,
     FixDeployedCause,
     FixReadyCause,
     OtherCause,
@@ -37,8 +41,8 @@ from vultron.core.models.embargo_termination import (
     ThreatSignal,
     ThreatSignalCause,
 )
+from vultron.core.models.use_case_result import ActivityResult
 from vultron.core.states.em import EM
-from vultron.core.states.embargo_register import TerminationReason
 from vultron.core.states.participant_embargo_consent import (
     EmbargoConsentState,
 )
@@ -225,8 +229,9 @@ def test_terminate_embargo_queues_the_announce_in_the_outbox(
 def test_manager_terminate_queues_nothing_addressed_to_itself(
     owner_actor_and_dl: tuple[as_Service, SqliteDataLayer],
 ) -> None:
-    """The managing owner's ``Remove`` goes to the finder only (#4112).
+    """The managing owner's ``Announce`` goes to the finder only (#4112).
 
+    Its ``Update`` is addressed to nobody: the entry carries it (EP-09-007).
     Addressed to itself, the manager would deliver its own teardown back to
     its inbox (CLP-10-001, ADR-0109).
     """
@@ -248,20 +253,22 @@ def test_manager_terminate_queues_nothing_addressed_to_itself(
     )
 
     queued = [cast(VultronActivity, dl.read(i)) for i in dl.outbox_list()]
-    assert [a.to for a in queued if a.type_ == "Remove"] == [[finder.id_]]
+    assert [a.type_ for a in queued if a.type_ == "Update"] == []
+    assert [a.to for a in queued if a.type_ == "Announce"] == [[finder.id_]]
     assert not any(
         owner.id_ in [*(a.to or []), *(a.cc or [])] for a in queued
     ), "the CASE_MANAGER must not address its own outbox to itself"
 
 
-@pytest.mark.spec("SYNC-09-002")
-def test_manager_teardown_is_queued_before_it_is_committed(
+@pytest.mark.spec("EMB-19-001")
+def test_manager_teardown_is_announced_after_it_is_committed(
     owner_actor_and_dl: tuple[as_Service, SqliteDataLayer],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The ``Remove`` reaches the outbox before the entry that records it.
+    """The ``Update`` is committed, then its ``Announce`` is queued.
 
-    A ledger entry records a completed act (ADR-0119).
+    The ``Update`` is addressed to nobody, so it is never queued; the
+    ``Announce`` its commit causes follows the entry (ADR-0203, ADR-0204).
     """
     from test.support.ledger import record_sends_and_commits
 
@@ -288,9 +295,13 @@ def test_manager_teardown_is_queued_before_it_is_committed(
         for kind, object_id in events
         if kind == EMBARGO_TEARDOWN_SEMANTIC_TYPE
     ]
-    assert events.index(("queued", remove_id)) < events.index(
-        (EMBARGO_TEARDOWN_SEMANTIC_TYPE, remove_id)
+    assert ("queued", remove_id) not in events
+    announce_id = EmitAnnounceAdmittedActNode.announce_id(
+        remove_id, finder.id_
     )
+    assert events.index(
+        (EMBARGO_TEARDOWN_SEMANTIC_TYPE, remove_id)
+    ) < events.index(("queued", announce_id))
 
 
 @pytest.mark.spec("EP-09-008")
@@ -324,7 +335,7 @@ def test_non_manager_terminate_asks_the_case_manager(
         actor_id=finder.id_,
         case_id=case.id_,
         manager_id=owner.id_,
-        activity_type="Remove",
+        activity_type="Update",
         semantic_type=EMBARGO_TEARDOWN_SEMANTIC_TYPE,
     )
 
@@ -337,8 +348,10 @@ def _run_cascade_ask(
 ) -> BTExecutionResult:
     """Run the received P/X/A cascade's ask, as ThreatTerminationBranchNode
     does for a non-manager receiver."""
-    py_trees.blackboard.Blackboard.storage["/embargo_id"] = case.active_embargo
-    py_trees.blackboard.Blackboard.storage["/case_manager_id"] = manager_id
+    py_trees.blackboard.Blackboard.storage["/embargo_id"] = (
+        case.active_embargo_id
+    )
+    py_trees.blackboard.Blackboard.storage["/case_actor_id"] = manager_id
     return run_tree(
         BTBridge(
             datalayer=dl,
@@ -346,13 +359,15 @@ def _run_cascade_ask(
             wire_render_port=As2WireRenderAdapter(),
         ),
         tree=ask_case_manager_to_terminate_once(
-            case.id_, TerminationReason.EARLY
+            case.id_, EmbargoTermination.other()
         ),
         actor_id=actor_id,
     )
 
 
-def _terminate(dl: SqliteDataLayer, actor_id: str, case_id: str):
+def _terminate(
+    dl: SqliteDataLayer, actor_id: str, case_id: str
+) -> ActivityResult:
     return run_in_act(
         SvcTerminateEmbargoUseCase(
             dl,
@@ -432,7 +447,7 @@ _VENDOR_ID = "https://example.org/actors/vendor-co"
 @pytest.mark.spec("EMB-14-001")
 @pytest.mark.spec("EMB-13-005")
 @pytest.mark.parametrize(
-    "cause,recorded",
+    ("cause", "recorded"),
     [
         (None, OtherCause()),
         (FixDeployedCause(), FixDeployedCause()),
@@ -448,8 +463,8 @@ def test_an_early_request_records_its_cause_or_other(
     cause: TerminationCause | None,
     recorded: TerminationCause,
 ) -> None:
-    """The requested cause reaches the Remove and the TERMINATED entry; an
-    EARLY request naming none is recorded as OTHER."""
+    """The requested cause reaches the Update and the TERMINATED entry;
+    a request naming none is recorded as OTHER."""
     owner, owner_dl = owner_actor_and_dl
     finder = _persist_actor(owner_dl, "Finder Co")
     case, _, _ = _build_active_embargo_case(owner_dl, owner.id_, finder.id_)
@@ -469,17 +484,16 @@ def test_an_early_request_records_its_cause_or_other(
         )
     )
 
-    expected = EmbargoTermination(
-        reason=TerminationReason.EARLY, cause=recorded
-    )
     updated = cast(VulnerabilityCase, owner_dl.read(case.id_))
-    entry = updated.embargo_register_entry(embargo_id)
+    entry = updated.registered_embargo(embargo_id)
     assert entry is not None
-    assert entry.termination == expected
     assert result.activity is not None
-    assert result.activity["terminationCause"] == recorded.model_dump(
-        mode="json", by_alias=True
-    )
+    # Stored as the Update states it (EMB-13-010).
+    expected = EmbargoTermination(cause=recorded).stated(result.activity["id"])
+    assert entry.termination == expected
+    assert result.activity["object"]["termination"][
+        "cause"
+    ] == recorded.model_dump(mode="json", by_alias=True)
 
 
 @pytest.mark.spec("EMB-13-005")
@@ -492,21 +506,23 @@ def test_a_request_naming_a_threat_signal_is_refused() -> None:
         )
 
 
-@pytest.mark.spec("EMB-13-004")
-def test_an_end_time_request_naming_a_cause_is_refused() -> None:
-    with pytest.raises(ValidationError, match="END_TIME_REACHED"):
-        TerminateEmbargoTriggerRequest(
-            actor_id=_VENDOR_ID,
-            case_id="https://example.org/cases/c1",
-            reason=TerminationReason.END_TIME_REACHED,
-            cause=FixDeployedCause(),
-        )
+@pytest.mark.spec("EMB-13-010")
+def test_an_end_time_request_names_the_end_time_cause() -> None:
+    """End time reached is a cause like the others (ADR-0203): the request
+    has no separate reason to name it with."""
+    request = TerminateEmbargoTriggerRequest(
+        actor_id=_VENDOR_ID,
+        case_id="https://example.org/cases/c1",
+        cause=EndTimeReachedCause(),
+    )
+    assert request.cause == EndTimeReachedCause()
+    assert "reason" not in TerminateEmbargoTriggerRequest.model_fields
 
 
 @pytest.mark.spec("EMB-14-001")
 @pytest.mark.spec("EMB-13-005")
 @pytest.mark.parametrize(
-    "cause,carried",
+    ("cause", "carried"),
     [(None, OtherCause()), (FixDeployedCause(), FixDeployedCause())],
 )
 def test_a_participant_ask_carries_the_requested_cause_or_other(
@@ -534,6 +550,6 @@ def test_a_participant_ask_carries_the_requested_cause_or_other(
 
     assert result.activity is not None
     assert result.activity["to"] == [owner.id_]
-    assert result.activity["terminationCause"] == carried.model_dump(
-        mode="json", by_alias=True
-    )
+    assert result.activity["object"]["termination"][
+        "cause"
+    ] == carried.model_dump(mode="json", by_alias=True)

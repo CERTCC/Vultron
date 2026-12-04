@@ -146,7 +146,10 @@ groups:
       `test_startup_replay_reads_its_own_apps_retry_budget` do the same for each path
       run outside a request, and
       `test_lifespan_work_that_lost_its_scope_raises_at_shutdown` shows a path that
-      lost its scope raises.
+      lost its scope raises. `test/demo/test_container_configs.py` runs the reporter,
+      vendor and case-actor containers in process, each with its compose service's
+      config, and shows a CaseActor that seats the proposer from its own
+      `default_case_roles` fails there (#1876).
     relationships:
     - rel_type: extends
       spec_id: DEMOMA-01-004
@@ -526,7 +529,7 @@ groups:
     rationale: >-
       A demo step must wait for its cause, not for a fixed time or a fixed order
       (ADR-0058). A VFD change reaches each container through
-      `Announce(CaseLedgerEntry)`, at a time that nobody can predict. `verify_fix_ready`
+      `Add(CaseLedgerEntry)`, at a time that nobody can predict. `verify_fix_ready`
       and `verify_fix_deployed` check each container once and do not retry. Thus a check
       on a container that has not yet received the change fails, although the protocol
       is correct. A wait on every container that the helper checks makes the check
@@ -572,7 +575,8 @@ groups:
     verification_debt: '#2573'
     statement: >-
       CS state transitions (fix-ready, fix-deployed, published) MUST be driven through
-      participant status updates via Add(ParticipantStatus)[target=CaseParticipant]
+      participant status updates via Add(ParticipantStatus,
+      target=<participant>/statuses)
       sent to the Case
       Actor inbox, not through dedicated low-level state-machine endpoints.
       RM case closure is explicitly excluded from this requirement: RM.CLOSED MUST be
@@ -617,7 +621,7 @@ groups:
       (1) It verifies that the activity actor is a known case participant (precondition
       guard).
       (2) It updates the participant status record.
-      (3) It propagates the update with Announce(CaseLedgerEntry) fan-out (ADR-0019,
+      (3) It propagates the update with Add(CaseLedgerEntry) fan-out (ADR-0019,
       SYNC-02-001, SYNC-02-003), never a re-broadcast of a direct raw
       Add(ParticipantStatus). It sends it to the other participants that receive case
       content (CM-10-004, CM-23-004).
@@ -632,7 +636,7 @@ groups:
       reordered without notice.
     verification: >-
       Unit tests on the received tree confirm the status entry is committed and fanned
-      out as Announce(CaseLedgerEntry) with no raw Add(ParticipantStatus)
+      out as Add(CaseLedgerEntry) with no raw Add(ParticipantStatus)
       re-broadcast.  Unit tests on the shared recipient selection
       (`test/core/participants/test_recipients.py`) and the fan-out
       (`test/core/behaviors/sync/nodes/test_fanout_embargo_gate.py`) confirm the
@@ -659,7 +663,7 @@ groups:
     - order: 3
       actor: case_actor
       action: >-
-        Commit a canonical CaseLedgerEntry and fan-out Announce(CaseLedgerEntry)
+        Commit a canonical CaseLedgerEntry and fan-out Add(CaseLedgerEntry)
         to the case's content recipients (CM-10-004, CM-23-004)
       expected: >-
         Every active peer not at RM.CLOSED receives the status update via the
@@ -708,7 +712,7 @@ groups:
     see_also:
     - spec_id: SYNC-02-001
       reason: >-
-        provenance for the fan-out's envelope; the step names the Announce it sends and
+        provenance for the fan-out's envelope; the step names the Add it sends and
         neither narrows nor needs SYNC-02-001's rule
     - spec_id: SYNC-02-003
       reason: >-
@@ -787,11 +791,11 @@ groups:
     statement: >-
       The Case Actor received handler for ADD_PARTICIPANT_STATUS_TO_PARTICIPANT MUST NOT
       send a raw Add(ParticipantStatus) re-broadcast directly to peer participants after
-      updating the local participant record. Announce(CaseLedgerEntry) fan-out is the sole
+      updating the local participant record. Add(CaseLedgerEntry) fan-out is the sole
       canonical propagation path for status updates to peers (DEMOMA-07-003 step 3); a
       parallel raw re-broadcast causes every peer to receive and process the same status
       update twice — once as a raw Add(ParticipantStatus) and once wrapped in
-      Announce(CaseLedgerEntry) — producing duplicate state transitions and non-canonical
+      Add(CaseLedgerEntry) — producing duplicate state transitions and non-canonical
       messages in peer inboxes. This artefact is superseded by ADR-0019.
     rationale: >-
       Each status update must reach a peer once, through the case ledger. A second raw
@@ -2255,10 +2259,10 @@ groups:
     kind: project
     verification_debt: '#2573'
     statement: >-
-      The P-set CS state MUST be visible in all replicas via Announce(CaseLedgerEntry)
+      The P-set CS state MUST be visible in all replicas via Add(CaseLedgerEntry)
       fan-out after the Coordinator triggers CS.P.
     rationale: >-
-      Announce(CaseLedgerEntry) is the sole canonical propagation path for status
+      Add(CaseLedgerEntry) is the sole canonical propagation path for status
       updates to peers (SYNC-02-001, SYNC-02-003); this invariant confirms the fan-out
       fired.
   - id: DEMOMA-12-017
@@ -3589,7 +3593,7 @@ groups:
       The RCV-embargo scenario expected-semantic-types list MUST include
       `invite_actor_to_case`, `accept_invite_actor_to_case`,
       `invite_to_embargo_on_case`, `accept_invite_to_embargo_on_case`,
-      `activate_embargo_on_case` and `remove_embargo_event_from_case` in
+      `activate_embargo_on_case` and `terminate_embargo_on_case` in
       addition to the universal types (DEMOMA-16-001), because the Coordinator
       invites the Vendor and the Vendor accepts, the Reporter's embargo proposal
       and its relayed invitations are committed, the Vendor accepts it, the
@@ -3614,7 +3618,7 @@ groups:
       The RCVV-embargo scenario expected-semantic-types list MUST include
       `invite_actor_to_case`, `accept_invite_actor_to_case`,
       `invite_to_embargo_on_case`, `accept_invite_to_embargo_on_case`,
-      `activate_embargo_on_case` and `remove_embargo_event_from_case` in
+      `activate_embargo_on_case` and `terminate_embargo_on_case` in
       addition to the universal types (DEMOMA-16-001), because the Coordinator
       invites both Vendors and they accept, the Reporter's and Vendor1's
       embargo proposals and their relayed invitations are committed, the other
@@ -3639,7 +3643,7 @@ groups:
     statement: >-
       The RV-CSAF scenario expected-semantic-types list MUST include
       `invite_to_embargo_on_case`, `accept_invite_to_embargo_on_case` and
-      `remove_embargo_event_from_case`, besides the universal types
+      `terminate_embargo_on_case`, besides the universal types
       (DEMOMA-16-001). They record the relayed revision of the Vendor's longer
       default, its acceptance, and the end of the embargo.
     rationale: >-
@@ -6819,11 +6823,11 @@ groups:
       `narrate: bool = True`.
     rationale: >-
       The frozen constraint prevents callers from drifting the `(client, actor)`
-      pairing after construction. Typed fields let mypy catch a wrong argument at the
+      pairing after construction. Typed fields let pyright catch a wrong argument at the
       call site.
     verification: >-
       `test_is_frozen` in `test/test_actor_session.py` asserts that a field of a
-      constructed session cannot be assigned. Mypy reports the four fields at their
+      constructed session cannot be assigned. pyright reports the four fields at their
       declared types with no `Any` escapes.
     tags:
     - demo
@@ -7116,7 +7120,7 @@ groups:
     - rel_type: extends
       spec_id: DEMOMA-27-001
     adr:
-    - ADR-0114
+    - ADR-0213
     tags:
     - demo
   - id: DEMOMA-27-006
@@ -7133,7 +7137,7 @@ groups:
     - rel_type: extends
       spec_id: DEMOMA-27-002
     adr:
-    - ADR-0114
+    - ADR-0213
     tags:
     - demo
   - id: DEMOMA-27-007
@@ -7151,7 +7155,7 @@ groups:
     - rel_type: extends
       spec_id: DEMOMA-27-002
     adr:
-    - ADR-0114
+    - ADR-0213
     tags:
     - demo
   - id: DEMOMA-27-008
@@ -7168,7 +7172,7 @@ groups:
     - rel_type: extends
       spec_id: DEMOMA-27-002
     adr:
-    - ADR-0114
+    - ADR-0213
     tags:
     - demo
   - id: DEMOMA-27-009
@@ -7185,7 +7189,7 @@ groups:
     - rel_type: extends
       spec_id: DEMOMA-27-002
     adr:
-    - ADR-0114
+    - ADR-0213
     tags:
     - demo
   - id: DEMOMA-27-010
@@ -7203,7 +7207,7 @@ groups:
     - rel_type: extends
       spec_id: DEMOMA-27-002
     adr:
-    - ADR-0114
+    - ADR-0213
     tags:
     - demo
   - id: DEMOMA-27-003

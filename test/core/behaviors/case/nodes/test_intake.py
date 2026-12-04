@@ -21,7 +21,8 @@ and shows the archive survives the refusal (CLP-10-018).
 """
 
 import json
-from typing import cast
+from collections.abc import Callable
+from typing import Any, cast
 
 import pytest
 from py_trees.behaviours import Failure
@@ -158,7 +159,9 @@ def scenario() -> BTTestScenario:
 
 
 @pytest.mark.spec("CLP-10-036")
-def test_intake_archives_the_received_activity(scenario):
+def test_intake_archives_the_received_activity(
+    scenario: BTTestScenario,
+) -> None:
     event = _note_event(_rich_note())
     node = IntakeReceivedActivityNode()
 
@@ -184,7 +187,9 @@ def test_intake_archives_the_received_activity(scenario):
 
 
 @pytest.mark.spec("CLP-10-078")
-def test_intake_keeps_nothing_for_a_later_stage(scenario):
+def test_intake_keeps_nothing_for_a_later_stage(
+    scenario: BTTestScenario,
+) -> None:
     """Whether a delivery is new is the record's, not intake's memory.
 
     After a run the node holds only what it was given: no list or flag of
@@ -208,7 +213,9 @@ def test_intake_keeps_nothing_for_a_later_stage(scenario):
 
 @pytest.mark.spec("VM-08-002")
 @pytest.mark.spec("CLP-10-036")
-def test_the_archive_is_the_body_the_parser_sealed(scenario):
+def test_the_archive_is_the_body_the_parser_sealed(
+    scenario: BTTestScenario,
+) -> None:
     """The archive holds the decoded body re-serialized, as the parser
     sealed it: the sender's keys, key order and values, not the request's
     bytes (VM-08-002, ADR-0107)."""
@@ -248,7 +255,9 @@ def test_the_archive_is_the_body_the_parser_sealed(scenario):
 
 @pytest.mark.spec("CLP-10-038")
 @pytest.mark.spec("PCR-03-004")
-def test_intake_writes_no_core_record_from_the_letter(scenario):
+def test_intake_writes_no_core_record_from_the_letter(
+    scenario: BTTestScenario,
+) -> None:
     """The note inlined in the activity is a message, not core's note record.
 
     Core writes its records from a copy, in an effect node, after the guards.
@@ -266,7 +275,9 @@ def test_intake_writes_no_core_record_from_the_letter(scenario):
 
 @pytest.mark.spec("PCR-03-004")
 @pytest.mark.spec("CLP-10-038")
-def test_inlined_case_does_not_become_a_replica(scenario):
+def test_inlined_case_does_not_become_a_replica(
+    scenario: BTTestScenario,
+) -> None:
     case = make(
         VulnerabilityCase,
         attributed_to=CASE_OWNER_ID,
@@ -302,8 +313,8 @@ def test_inlined_case_does_not_become_a_replica(scenario):
 @pytest.mark.spec("CLP-10-080")
 @pytest.mark.spec("CLP-10-036")
 def test_second_intake_of_the_same_activity_marks_the_record_handled(
-    scenario,
-):
+    scenario: BTTestScenario,
+) -> None:
     """The record a run left in holding is the one the re-run uses.
 
     Intake keeps it, body and all (CLP-10-074), and moves it to ``HANDLED``,
@@ -331,7 +342,9 @@ def test_second_intake_of_the_same_activity_marks_the_record_handled(
 
 
 @pytest.mark.spec("CLP-10-036")
-def test_sender_chosen_id_cannot_squat_a_receiver_derived_record(scenario):
+def test_sender_chosen_id_cannot_squat_a_receiver_derived_record(
+    scenario: BTTestScenario,
+) -> None:
     """An activity named after a record this actor derives blocks nothing.
 
     The archive row is keyed by the receiver, so a sender who picks the id of
@@ -373,7 +386,9 @@ def test_sender_chosen_id_cannot_squat_a_receiver_derived_record(scenario):
 
 @pytest.mark.spec("ARCH-15-001")
 @pytest.mark.spec("CLP-10-037")
-def test_an_event_with_no_body_is_a_wiring_fault(scenario):
+def test_an_event_with_no_body_is_a_wiring_fault(
+    scenario: BTTestScenario,
+) -> None:
     """No received evidence: there is nothing to record, so intake fails and
     writes nothing (ARCH-15-001).  A resend routed without its own body is
     answered by the seen-before door before intake (ADR-0154)."""
@@ -441,8 +456,8 @@ def _stub(dl: SqliteDataLayer) -> None:
     ids=["waiting", "archived", "receipt-stub"],
 )
 def test_a_record_the_seen_before_door_answers_is_a_wiring_fault(
-    scenario, seed
-):
+    scenario: BTTestScenario, seed: Callable[..., Any]
+) -> None:
     """Intake never writes over a record already at its outcome or waiting.
 
     The seen-before door answers each of them before intake (ADR-0154), so
@@ -467,7 +482,7 @@ def test_a_record_the_seen_before_door_answers_is_a_wiring_fault(
 
 
 @pytest.mark.spec("ARCH-15-001")
-def test_datalayer_unavailable_returns_failure():
+def test_datalayer_unavailable_returns_failure() -> None:
     node = IntakeReceivedActivityNode()
     node.datalayer = None
     node.activity = _note_event(_rich_note())
@@ -477,7 +492,9 @@ def test_datalayer_unavailable_returns_failure():
 
 
 @pytest.mark.spec("ARCH-15-001")
-def test_missing_activity_on_blackboard_returns_failure(scenario):
+def test_missing_activity_on_blackboard_returns_failure(
+    scenario: BTTestScenario,
+) -> None:
     """No received event on the blackboard: FAILURE with the wiring reason.
 
     ``read_outcome`` raises on this reason rather than refusing the sender
@@ -492,7 +509,9 @@ def test_missing_activity_on_blackboard_returns_failure(scenario):
 
 
 @pytest.mark.spec("ARCH-15-001")
-def test_non_event_activity_returns_failure_with_wiring_reason(scenario):
+def test_non_event_activity_returns_failure_with_wiring_reason(
+    scenario: BTTestScenario,
+) -> None:
     """A bare wire activity on the blackboard is not a received event."""
     node = IntakeReceivedActivityNode()
     bare = make(
@@ -513,7 +532,9 @@ def test_non_event_activity_returns_failure_with_wiring_reason(scenario):
 
 @pytest.mark.spec("CLP-10-017")
 @pytest.mark.spec("CLP-10-010")
-def test_shared_factory_records_after_the_doors_before_the_guards(scenario):
+def test_shared_factory_records_after_the_doors_before_the_guards(
+    scenario: BTTestScenario,
+) -> None:
     """A precondition guard's refusal leaves the record for the outcome stage;
     a door's leaves nothing at all (ADR-0154)."""
     event = _note_event(_rich_note())
@@ -538,7 +559,7 @@ def test_shared_factory_records_after_the_doors_before_the_guards(scenario):
 
 @pytest.mark.spec("CLP-10-017")
 @pytest.mark.spec("HP-01-005")
-def test_a_door_refusal_records_nothing(scenario):
+def test_a_door_refusal_records_nothing(scenario: BTTestScenario) -> None:
     """A copy not addressed to the receiver is never held in full."""
     event = _note_event(_rich_note())
     assert event.activity is not None
@@ -566,7 +587,7 @@ def test_a_door_refusal_records_nothing(scenario):
 
 @pytest.mark.spec("CLP-10-017")
 @pytest.mark.spec("HP-01-006")
-def test_a_sender_guard_refusal_records_nothing():
+def test_a_sender_guard_refusal_records_nothing() -> None:
     """``Add(ParticipantStatus)`` from a stranger is REFUSED by the sender guard.
 
     The receiver is not the CASE_MANAGER, so the guard takes the update from
@@ -611,7 +632,11 @@ def test_a_sender_guard_refusal_records_nothing():
         attributed_to=stranger,
     )
     activity = add_status_to_participant_activity(
-        status, target=target, actor=stranger, context=case, at=authored_at()
+        status,
+        participant=target,
+        actor=stranger,
+        context=case,
+        at=authored_at(),
     )
     event = cast(
         AddParticipantStatusToParticipantReceivedEvent,

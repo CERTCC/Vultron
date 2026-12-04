@@ -39,11 +39,20 @@ from typing import Any, ClassVar, cast
 
 from py_trees.common import Status
 
+from vultron.core.behaviors.act_key_ports import (
+    act_key_ports,
+    act_key_remappings,
+    act_value,
+)
+from vultron.core.behaviors.act_keys import CASE_ID
 from vultron.core.behaviors.bridge import BTBridge
 from vultron.core.behaviors.embargo.expiry_tree import (
     create_commit_and_record_expiry_tree,
 )
-from vultron.core.behaviors.helpers import DataLayerActionWithPorts
+from vultron.core.behaviors.helpers import (
+    DataLayerActionWithPorts,
+    PortInformation,
+)
 from vultron.core.behaviors.state_write_capable import StateWriteCapable
 from vultron.core.behaviors.sync.nodes._helpers import _extract_id_from_field
 from vultron.core.models.case_ledger_entry import CaseLedgerEntry
@@ -52,7 +61,6 @@ from vultron.core.models.events.base import MessageSemantics
 from vultron.core.ports.case_outbox import CaseOutboxPersistence
 from vultron.core.services.embargo_lifecycle import EmbargoLifecycle
 from vultron.core.sync_helpers import recorded_entries_for_case
-from vultron.errors import VultronBTInternalError
 
 _INVITE_EMISSION_SEMANTIC_TYPE = (
     MessageSemantics.INVITE_TO_EMBARGO_ON_CASE.value
@@ -65,7 +73,7 @@ The CASE_MANAGER's relay (EP-09-002), its EMB-17-003 re-invite among them
 """
 
 
-def _snapshot_value(snapshot: dict[str, Any], key: str) -> Any:
+def _snapshot_value(snapshot: dict[str, Any], key: str) -> object:
     """*key* in *snapshot*, under its wire or its trailing-underscore spelling."""
     value = snapshot.get(key)
     return value if value is not None else snapshot.get(f"{key}_")
@@ -122,14 +130,28 @@ class ExpireInvitationsNode(DataLayerActionWithPorts, StateWriteCapable, ABC):
     holds no change the ledger lacks (CLP-07-013).  A refusal is logged as a
     WARNING and the next invitation is tried, and the node still succeeds.
     An internal error is not a refusal and is raised (ADR-0095, #4113).
+
+    The case is read from ``/case_id`` (BTND-01-008).
     """
 
     #: The requirement whose expiries the subclass commits, for the log.
     _SPEC: ClassVar[str]
 
-    def __init__(self, case_id: str, name: str | None = None) -> None:
+    INPUT_PORTS: dict[str, PortInformation] = {
+        **DataLayerActionWithPorts.INPUT_PORTS,
+        **act_key_ports(CASE_ID),
+    }
+
+    def __init__(self, name: str | None = None) -> None:
         super().__init__(name=name or self.__class__.__name__)
-        self._case_id = case_id
+
+    @classmethod
+    def _domain_port_remappings(cls) -> dict[str, str]:
+        return act_key_remappings(CASE_ID)
+
+    def initialise(self) -> None:
+        super().initialise()
+        self._case_id: str = act_value(self, CASE_ID, str)
 
     @abstractmethod
     def _invitations(
@@ -215,11 +237,10 @@ class ExpireInvitationsNode(DataLayerActionWithPorts, StateWriteCapable, ABC):
         result = BTBridge(
             datalayer=cast(CaseOutboxPersistence, self.datalayer)
         ).execute_with_setup(tree=tree, actor_id=self.actor_id)
-        if result.internal_error:
-            raise VultronBTInternalError(
-                f"{self.name}: nested expiry commit for '{invitee_id}' on"
-                f" case '{self._case_id}' failed: {result.feedback_message}"
-            )
+        result.raise_if_internal(
+            f"{self.name}: nested expiry commit for '{invitee_id}' on"
+            f" case '{self._case_id}'"
+        )
         if result.status != Status.SUCCESS:
             reason = (
                 f"could not expire the Invite to embargo '{embargo_id}' for"

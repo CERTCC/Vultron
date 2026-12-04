@@ -27,6 +27,7 @@ from test.core.behaviors.embargo.nodes.conftest import (
     make_case_with_manager,
 )
 from test.support.act_runner import run_tree
+from test.support.error_sides import NON_REFUSAL_VULTRON_ERRORS
 from test.support.future_dates import days_from_now
 from test.support.ledger import committed_semantic_types
 from test.support.objects import authored_at, make
@@ -50,13 +51,14 @@ from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_participant import CaseParticipant
 from vultron.core.models.embargo_termination import EmbargoTermination
 from vultron.core.models.pending_assertion import ASSERTED_ACTIVITY_KEY
+from vultron.core.models.protocols import PersistableModel
 from vultron.core.states.em import EM
-from vultron.core.states.embargo_register import TerminationReason
+from vultron.core.states.embargo_register import EmbargoRegisterStatus
 from vultron.core.states.participant_embargo_consent import (
     EmbargoConsentState,
 )
 from vultron.enums.roles import CVDRole
-from vultron.errors import INTERNAL_FAULTS, VultronError
+from vultron.errors import VultronError
 from vultron.wire.as2.vocab.objects.case_participant import as_CaseParticipant
 from vultron.wire.as2.vocab.objects.embargo_event import as_EmbargoEvent
 
@@ -121,6 +123,15 @@ def _make_factory() -> MagicMock:
 # ---------------------------------------------------------------------------
 
 
+def _is_termination(activity: VultronActivity) -> bool:
+    """Whether *activity* is a termination ``Update(EmbargoEvent)``."""
+    return (
+        activity.type_ == "Update"
+        and getattr(activity.object_, "status", None)
+        == EmbargoRegisterStatus.TERMINATED
+    )
+
+
 class TestTerminateEmbargoBT:
     """Tests for the shared terminate_embargo_bt factory (BT-19-001).
 
@@ -146,10 +157,11 @@ class TestTerminateEmbargoBT:
                 tuple[str, str],
                 factory.terminate_embargo(
                     embargo_id=_embargo_id(case),
+                    termination=EmbargoTermination.other(),
                     case_id=case.id_,
                     actor=CASE_MANAGER_ACTOR,
                     to=to,
-                    reason=TerminationReason.EARLY,
+                    in_reply_to=None,
                     at=authored_at(),
                 ),
             )
@@ -163,7 +175,7 @@ class TestTerminateEmbargoBT:
         tree = terminate_embargo_bt(
             case_id=case.id_,
             result_out={},
-            termination=EmbargoTermination.early(),
+            termination=EmbargoTermination.other(),
             activity_builder=builder if use_builder else None,
         )
         result = run_tree(bridge, tree, actor_id=CASE_MANAGER_ACTOR)
@@ -172,7 +184,7 @@ class TestTerminateEmbargoBT:
 
     @pytest.mark.spec("EMB-07-001")
     @pytest.mark.spec("EP-09-008")
-    def test_terminates_active_embargo(self):
+    def test_terminates_active_embargo(self) -> None:
         """As the CASE_MANAGER: ACTIVE → EXITED, committed as an entry."""
         case, dl, factory = self._run_as_manager("teb1", em_state=EM.ACTIVE)
 
@@ -185,7 +197,7 @@ class TestTerminateEmbargoBT:
         )
 
     @pytest.mark.spec("EMB-07-002")
-    def test_terminates_revise_embargo(self):
+    def test_terminates_revise_embargo(self) -> None:
         """As the CASE_MANAGER: REVISE → EXITED."""
         case, dl, _factory = self._run_as_manager("teb2", em_state=EM.REVISE)
 
@@ -196,22 +208,21 @@ class TestTerminateEmbargoBT:
     @pytest.mark.parametrize("use_builder", [True, False])
     def test_manager_teardown_is_addressed_to_the_others_only(
         self, use_builder: bool
-    ):
-        """The manager's ``Remove`` reaches every other participant and never
-        the manager itself (CLP-10-032, #4112) — trigger and cascade alike."""
+    ) -> None:
+        """The manager's termination is announced to every other participant and
+        never to the manager itself (CLP-10-032, #4112) — trigger and cascade
+        alike.  The ``Update`` itself is addressed to nobody (EP-09-007)."""
         _case, dl, _factory = self._run_as_manager(
             f"teb9{int(use_builder)}", use_builder=use_builder
         )
 
-        removes = [
-            cast(VultronActivity, dl.read(i))
-            for i in dl.outbox_list()
-            if cast(VultronActivity, dl.read(i)).type_ == "Remove"
-        ]
-        assert [r.to for r in removes] == [[OTHER_PARTICIPANT_ACTOR]]
+        queued = [cast(VultronActivity, dl.read(i)) for i in dl.outbox_list()]
+        assert not [a for a in queued if _is_termination(a)]
+        announces = [a for a in queued if a.type_ == "Announce"]
+        assert [a.to for a in announces] == [[OTHER_PARTICIPANT_ACTOR]]
         assert not any(
-            CASE_MANAGER_ACTOR in [*(r.to or []), *cast(list[str], r.cc or [])]
-            for r in removes
+            CASE_MANAGER_ACTOR in [*(a.to or []), *cast(list[str], a.cc or [])]
+            for a in announces
         )
 
     @pytest.mark.spec("SYNC-09-002")
@@ -219,10 +230,10 @@ class TestTerminateEmbargoBT:
     @pytest.mark.parametrize("use_builder", [True, False])
     def test_a_teardown_whose_commit_fails_leaves_nothing_in_the_outbox(
         self, monkeypatch: pytest.MonkeyPatch, use_builder: bool
-    ):
-        """No ``Remove`` reaches a participant without the entry recording it.
+    ) -> None:
+        """No termination ``Update`` reaches a participant unrecorded.
 
-        The ``Remove`` is queued before it is committed (ADR-0119), in the
+        The ``Update`` is queued before it is committed (ADR-0119), in the
         same act, so a failed commit rolls it back out of the outbox —
         trigger and cascade alike (OX-03-002, ADR-0146).
         """
@@ -246,15 +257,15 @@ class TestTerminateEmbargoBT:
         assert not [
             i
             for i in dl.outbox_list()
-            if cast(VultronActivity, dl.read(i)).type_ == "Remove"
-        ], "an unrecorded Remove was left in the outbox"
+            if _is_termination(cast(VultronActivity, dl.read(i)))
+        ], "an unrecorded termination Update was left in the outbox"
         assert EMBARGO_TEARDOWN_SEMANTIC_TYPE not in committed_semantic_types(
             dl, case.id_
         )
 
     @pytest.mark.spec("EP-09-008")
-    def test_non_manager_asks_and_writes_nothing(self):
-        """A non-manager's terminate queues the ``Remove`` to the CASE_MANAGER
+    def test_non_manager_asks_and_writes_nothing(self) -> None:
+        """A non-manager's terminate queues its ``Update`` to the CASE_MANAGER
         and leaves the embargo in force (PCR-08-001, #4112)."""
         case, _cm, manager_dl = make_case_with_manager("teb10")
         # A BT's store follows its executing actor (BT-05-005): the
@@ -275,10 +286,11 @@ class TestTerminateEmbargoBT:
                 tuple[str, str],
                 factory.terminate_embargo(
                     embargo_id=_embargo_id(case),
+                    termination=EmbargoTermination.other(),
                     case_id=case.id_,
                     actor=OTHER_PARTICIPANT_ACTOR,
                     to=to,
-                    reason=TerminationReason.EARLY,
+                    in_reply_to=None,
                     at=authored_at(),
                 ),
             )
@@ -292,7 +304,7 @@ class TestTerminateEmbargoBT:
         tree = terminate_embargo_bt(
             case_id=case.id_,
             result_out=result_out,
-            termination=EmbargoTermination.early(),
+            termination=EmbargoTermination.other(),
             activity_builder=builder,
         )
         result = run_tree(bridge, tree, actor_id=OTHER_PARTICIPANT_ACTOR)
@@ -303,12 +315,14 @@ class TestTerminateEmbargoBT:
         assert updated.active_embargo is not None
         queued = [cast(VultronActivity, dl.read(i)) for i in dl.outbox_list()]
         assert [(a.type_, a.to) for a in queued] == [
-            ("Remove", [CASE_MANAGER_ACTOR])
+            ("Update", [CASE_MANAGER_ACTOR])
         ]
         assert result_out[ASSERTED_ACTIVITY_KEY] == queued[0].id_
         assert committed_semantic_types(dl, case.id_) == []
 
-    def test_missing_case_manager_returns_failure_before_state_change(self):
+    def test_missing_case_manager_returns_failure_before_state_change(
+        self,
+    ) -> None:
         """AC-5: Missing CASE_MANAGER → FAILURE; EM state and active_embargo unchanged."""
         dl = SqliteDataLayer(
             "sqlite:///:memory:",
@@ -325,10 +339,11 @@ class TestTerminateEmbargoBT:
                 tuple[str, str],
                 factory.terminate_embargo(
                     embargo_id=embargo.id_,
+                    termination=EmbargoTermination.other(),
                     case_id=case.id_,
                     actor=ACTOR_ID,
                     to=to,
-                    reason=TerminationReason.EARLY,
+                    in_reply_to=None,
                     at=authored_at(),
                 ),
             )
@@ -342,7 +357,7 @@ class TestTerminateEmbargoBT:
         tree = terminate_embargo_bt(
             case_id=case.id_,
             result_out=result_out,
-            termination=EmbargoTermination.early(),
+            termination=EmbargoTermination.other(),
             activity_builder=builder,
         )
         result = run_tree(bridge, tree, actor_id=ACTOR_ID)
@@ -354,7 +369,7 @@ class TestTerminateEmbargoBT:
         assert updated.active_embargo is not None  # unchanged
         factory.terminate_embargo.assert_not_called()
 
-    def test_no_active_embargo_returns_failure(self):
+    def test_no_active_embargo_returns_failure(self) -> None:
         """BT returns FAILURE when the case has no active embargo."""
         case, _, dl = _make_case_with_manager("teb4", em_state=EM.NONE)
 
@@ -370,7 +385,7 @@ class TestTerminateEmbargoBT:
         tree = terminate_embargo_bt(
             case_id=case.id_,
             result_out=result_out,
-            termination=EmbargoTermination.early(),
+            termination=EmbargoTermination.other(),
             activity_builder=lambda _to: ("", ""),
         )
         result = run_tree(bridge, tree, actor_id=ACTOR_ID)
@@ -379,7 +394,9 @@ class TestTerminateEmbargoBT:
         factory.terminate_embargo.assert_not_called()
 
     @pytest.mark.spec("EMB-13-001")
-    def test_leaves_consent_rows_untouched_and_nobody_a_signatory(self):
+    def test_leaves_consent_rows_untouched_and_nobody_a_signatory(
+        self,
+    ) -> None:
         """Termination writes no consent; with no active embargo nobody signs."""
         case, dl, _factory = self._run_as_manager("teb5", em_state=EM.ACTIVE)
 
@@ -393,7 +410,9 @@ class TestTerminateEmbargoBT:
             )
             assert not updated_p.is_signatory(updated_case.active_embargo_id)
 
-    def test_cascade_path_no_builder_returns_failure_when_no_factory(self):
+    def test_cascade_path_no_builder_returns_failure_when_no_factory(
+        self,
+    ) -> None:
         """Without activity_builder, FAILURE when no trigger_activity_factory set.
 
         This is the cascade path used by ThreatTerminationBranchNode (BT-14-001).
@@ -410,13 +429,13 @@ class TestTerminateEmbargoBT:
         tree = terminate_embargo_bt(
             case_id=case.id_,
             result_out=result_out,
-            termination=EmbargoTermination.early(),
+            termination=EmbargoTermination.other(),
         )
         result = run_tree(bridge, tree, actor_id=ACTOR_ID)
 
         assert result.status == py_trees.common.Status.FAILURE
 
-    def test_cascade_path_terminates_when_factory_present(self):
+    def test_cascade_path_terminates_when_factory_present(self) -> None:
         """Without activity_builder, SUCCESS when factory resolves from blackboard."""
         case, dl, factory = self._run_as_manager("teb7", use_builder=False)
 
@@ -429,7 +448,7 @@ class TestTerminateEmbargoBT:
 
     def test_cascade_path_missing_case_manager_failure_before_state_change(
         self,
-    ):
+    ) -> None:
         """AC-5 (cascade path): Missing CASE_MANAGER → FAILURE; no state mutation."""
         dl = SqliteDataLayer(
             "sqlite:///:memory:",
@@ -450,7 +469,7 @@ class TestTerminateEmbargoBT:
         tree = terminate_embargo_bt(
             case_id=case.id_,
             result_out=result_out,
-            termination=EmbargoTermination.early(),
+            termination=EmbargoTermination.other(),
         )
         result = run_tree(bridge, tree, actor_id=ACTOR_ID)
 
@@ -494,7 +513,7 @@ class TestValidateEmbargoRevisionStateNode:
         bt.tick()
         return node.status, result_out
 
-    def test_returns_success_when_em_state_is_active(self):
+    def test_returns_success_when_em_state_is_active(self) -> None:
         """SUCCESS when case EM state is ACTIVE."""
         dl = SqliteDataLayer(
             "sqlite:///:memory:",
@@ -508,7 +527,7 @@ class TestValidateEmbargoRevisionStateNode:
         assert status == py_trees.common.Status.SUCCESS
         assert "error" not in result_out
 
-    def test_returns_success_when_em_state_is_revise(self):
+    def test_returns_success_when_em_state_is_revise(self) -> None:
         """SUCCESS when case EM state is REVISE."""
         dl = SqliteDataLayer(
             "sqlite:///:memory:",
@@ -522,7 +541,7 @@ class TestValidateEmbargoRevisionStateNode:
         assert status == py_trees.common.Status.SUCCESS
         assert "error" not in result_out
 
-    def test_returns_failure_when_em_state_is_none(self):
+    def test_returns_failure_when_em_state_is_none(self) -> None:
         """FAILURE when case EM state is NONE (no active embargo)."""
         dl = SqliteDataLayer(
             "sqlite:///:memory:",
@@ -536,7 +555,7 @@ class TestValidateEmbargoRevisionStateNode:
         assert status == py_trees.common.Status.FAILURE
         assert "error" in result_out
 
-    def test_returns_failure_when_em_state_is_proposed(self):
+    def test_returns_failure_when_em_state_is_proposed(self) -> None:
         """FAILURE when case EM state is PROPOSED (initial proposal, not revision)."""
         dl = SqliteDataLayer(
             "sqlite:///:memory:",
@@ -550,7 +569,7 @@ class TestValidateEmbargoRevisionStateNode:
         assert status == py_trees.common.Status.FAILURE
         assert "error" in result_out
 
-    def test_returns_failure_when_em_state_is_exited(self):
+    def test_returns_failure_when_em_state_is_exited(self) -> None:
         """FAILURE when case EM state is EXITED."""
         dl = SqliteDataLayer(
             "sqlite:///:memory:",
@@ -564,7 +583,7 @@ class TestValidateEmbargoRevisionStateNode:
         assert status == py_trees.common.Status.FAILURE
         assert "error" in result_out
 
-    def test_error_is_invalid_state_transition(self):
+    def test_error_is_invalid_state_transition(self) -> None:
         """Error in result_out is VultronInvalidStateTransitionError for bad state."""
         from vultron.errors import VultronInvalidStateTransitionError
 
@@ -581,7 +600,7 @@ class TestValidateEmbargoRevisionStateNode:
             result_out["error"], VultronInvalidStateTransitionError
         )
 
-    def test_returns_failure_when_case_not_found(self):
+    def test_returns_failure_when_case_not_found(self) -> None:
         """FAILURE when the case ID does not exist in the DataLayer."""
         dl = SqliteDataLayer(
             "sqlite:///:memory:",
@@ -596,7 +615,7 @@ class TestValidateEmbargoRevisionStateNode:
         assert status == py_trees.common.Status.FAILURE
         assert "error" in result_out
 
-    def test_reads_em_state_via_read_em_state_node(self):
+    def test_reads_em_state_via_read_em_state_node(self) -> None:
         """AC-1: em_before in result_out is populated by ReadEmStateNode."""
         dl = SqliteDataLayer(
             "sqlite:///:memory:",
@@ -617,21 +636,25 @@ class TestValidateEmbargoRevisionStateNode:
         assert node.status == py_trees.common.Status.SUCCESS
         assert result_out.get("em_before") == EM.ACTIVE
 
-    def test_returns_failure_when_em_state_raises_value_error(self):
-        """FAILURE when ``case.em_state`` raises ValueError (no derivable EM).
+    def test_returns_failure_when_em_state_is_not_derivable(self) -> None:
+        """FAILURE when ``case.em_state`` cannot be derived (ADR-0122).
 
-        AC-3 guard: the try/except ValueError around the ``case.em_state``
-        read must map to FAILURE so that callers do not attempt a revision
-        proposal when the case's EM state cannot be derived (ADR-0122).
+        AC-3 guard: a register that breaks its invariants, which
+        ``derive_em`` refuses with ``VultronInvalidStateTransitionError``,
+        maps to FAILURE so that callers do not attempt a revision proposal.
+        Any other error is a bug and leaves the tree (BTND-09-004).
         """
         from unittest.mock import MagicMock, PropertyMock
 
         from vultron.core.models.case import VulnerabilityCase
+        from vultron.errors import VultronInvalidStateTransitionError
 
         mock_case = MagicMock(spec=VulnerabilityCase)
         object.__setattr__(mock_case, "case_participants", [])
         type(mock_case).em_state = PropertyMock(
-            side_effect=ValueError("no derivable EM state")
+            side_effect=VultronInvalidStateTransitionError(
+                "no derivable EM state"
+            )
         )
 
         mock_dl = MagicMock()
@@ -698,7 +721,9 @@ class TestProposeEmbargoLifecycleNodeOnBehalfOfAProposer:
             **context,
         )
 
-    def _accepted(self, dl: SqliteDataLayer, case_id: str, actor: str):
+    def _accepted(
+        self, dl: SqliteDataLayer, case_id: str, actor: str
+    ) -> list[str]:
         case = cast(VulnerabilityCase, dl.read(case_id))
         participant = dl.read(case.actor_participant_index[actor])
         assert isinstance(participant, CaseParticipant)
@@ -712,7 +737,7 @@ class TestProposeEmbargoLifecycleNodeOnBehalfOfAProposer:
         ]
 
     @pytest.mark.spec("EP-09-001")
-    def test_the_proposers_consent_is_recorded_not_the_managers(self):
+    def test_the_proposers_consent_is_recorded_not_the_managers(self) -> None:
         dl, case, revision_id = self._case()
         result_out: dict[str, object] = {}
         status = self._run(
@@ -729,7 +754,9 @@ class TestProposeEmbargoLifecycleNodeOnBehalfOfAProposer:
             dl, case.id_, CASE_MANAGER_ACTOR
         )
 
-    def test_the_executing_actor_proposes_when_it_publishes_itself(self):
+    def test_the_executing_actor_proposes_when_it_publishes_itself(
+        self,
+    ) -> None:
         """The trigger side: the manager proposes its own terms."""
         dl, case, revision_id = self._case()
         status = self._run(
@@ -743,7 +770,7 @@ class TestProposeEmbargoLifecycleNodeOnBehalfOfAProposer:
         assert revision_id in self._accepted(dl, case.id_, CASE_MANAGER_ACTOR)
 
     @pytest.mark.spec("CM-24-002")
-    def test_a_run_that_published_no_proposer_is_a_wiring_fault(self):
+    def test_a_run_that_published_no_proposer_is_a_wiring_fault(self) -> None:
         """No node published the proposer: an internal error, nothing
         recorded, never the executing actor guessed in its place."""
         dl, case, revision_id = self._case()
@@ -759,6 +786,43 @@ class TestProposeEmbargoLifecycleNodeOnBehalfOfAProposer:
             dl, case.id_, CASE_MANAGER_ACTOR
         )
 
+    def test_an_embargo_the_store_lacks_is_refused(self) -> None:
+        """No embargo given and none stored: FAILURE, nothing proposed."""
+        dl, case, _ = self._case()
+        missing = f"{case.id_}/embargo_events/missing"
+        result = self._run(
+            dl,
+            ProposeEmbargoLifecycleNode(
+                case_id=case.id_, embargo_id=missing, result_out={}
+            ),
+            embargo_proposer_id=CASE_MANAGER_ACTOR,
+        )
+        assert result.status is py_trees.common.Status.FAILURE
+        stored = cast(VulnerabilityCase, dl.read(case.id_))
+        assert missing not in [e.id_ for e in stored.embargo_register]
+
+    def test_the_stored_embargo_is_read_once(self) -> None:
+        """The register step and the transition share one store read."""
+        dl, case, revision_id = self._case()
+        reads: list[str] = []
+        read = dl.read
+
+        def counting_read(
+            object_id: str, *args: Any, **kwargs: Any
+        ) -> PersistableModel | None:
+            if object_id == revision_id:
+                reads.append(object_id)
+            return read(object_id, *args, **kwargs)
+
+        node = ProposeEmbargoLifecycleNode(
+            case_id=case.id_, embargo_id=revision_id, result_out={}
+        )
+        node.datalayer = dl
+        dl.read = counting_read
+        node._register_step()
+        node._proposed_embargo()
+        assert reads == [revision_id]
+
 
 class TestLifecycleNodeInternalFaults:
     """A composition fault in a lifecycle node is no lifecycle refusal."""
@@ -768,14 +832,14 @@ class TestLifecycleNodeInternalFaults:
         "deciding", [False, True], ids=["write", "decide"]
     )
     @pytest.mark.parametrize(
-        "fault", INTERNAL_FAULTS, ids=lambda f: f.__name__
+        "fault", NON_REFUSAL_VULTRON_ERRORS, ids=lambda f: f.__name__
     )
     def test_an_internal_fault_is_raised_not_refused(
         self,
         monkeypatch: pytest.MonkeyPatch,
         deciding: bool,
         fault: type[VultronError],
-    ):
+    ) -> None:
         def _raise(*_args: object, **_kwargs: object) -> None:
             raise fault("a fault of ours")
 

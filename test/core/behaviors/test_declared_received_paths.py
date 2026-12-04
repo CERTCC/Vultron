@@ -75,7 +75,7 @@ from vultron.core.behaviors.report.received_report_trees.verdicts import (
     create_invalidate_report_received_tree,
 )
 from vultron.core.behaviors.sender_entitlement import NoSenderAdmittedNode
-from vultron.core.behaviors.sender_guard import is_composed_sender_guard
+from vultron.core.behaviors.sender_guard import composed_sender_guard_in
 from vultron.core.behaviors.status.add_participant_status_tree import (
     add_participant_status_tree,
 )
@@ -152,16 +152,25 @@ DECLARED_PATHS: dict[Site, frozenset[ReceivedPath]] = {
         0,
     ): frozenset({CM}),
     # --- case: participants and roles -----------------------------------
+    # The Case Owner sends its removal or reinstatement to the CASE_MANAGER
+    # alone; a replica takes the move from the ledger entry (ADR-0199).
     (
         f"{_C}/case_participant_received_tree.py",
         "create_add_case_participant_received_tree",
         0,
-    ): frozenset({CM, PR}),
+    ): frozenset({CM}),
     (
         f"{_C}/case_participant_received_tree.py",
         "create_remove_case_participant_received_tree",
         0,
-    ): frozenset({CM, PR}),
+    ): frozenset({CM}),
+    # The CASE_MANAGER announces an admitted act to an actor the fan-out does
+    # not reach; only that actor's replica receives it (ADR-0199).
+    (
+        f"{_C}/announce_admitted_act_received_tree.py",
+        "announce_admitted_act_received_tree",
+        0,
+    ): frozenset({PR}),
     (
         f"{_C}/offer_case_participant_role_received_tree.py",
         "create_offer_case_participant_role_received_tree",
@@ -198,11 +207,30 @@ DECLARED_PATHS: dict[Site, frozenset[ReceivedPath]] = {
         "create_reject_actor_recommendation_received_tree",
         0,
     ): frozenset({CM}),
+    # An answer only the CASE_MANAGER sends, to the participant that asked:
+    # the recommender (CM-16-006/007) or a content offerer (CM-34-004).  The
+    # CASE_MANAGER ledgered it when it sent it and never receives it.
     (
-        f"{_C}/suggest_actor_tree/answer.py",
-        "create_recommendation_answer_received_tree",
+        f"{_C}/case_manager_answer_tree.py",
+        "create_case_manager_answer_received_tree",
         0,
     ): frozenset({PR}),
+    # Offer(Add(<item or reference>)): the offerer addresses the CASE_MANAGER
+    # alone (PCR-08-001), which records and decides it; a replica learns of
+    # it and of any change from the ledger (CM-34-001, CM-34-003).
+    (
+        f"{_C}/content_offer_tree.py",
+        "create_case_content_offer_received_tree",
+        0,
+    ): frozenset({CM}),
+    # Add(ProductStatus)[target=CaseParticipant]: the author addresses the
+    # CASE_MANAGER alone (CM-37-007), which admits it whole or refuses it
+    # whole; a replica takes the status from the ledger (PCR-03-001).
+    (
+        f"{_C}/add_product_status_tree.py",
+        "create_add_product_status_received_tree",
+        0,
+    ): frozenset({CM}),
     # Offer(Actor)[target=VulnerabilityCase]: the recommending participant
     # addresses it to the case's CASE_MANAGER alone (PCR-08-001), which
     # admits, commits and forwards an Offer(CaseParticipant) to the Case
@@ -218,12 +246,7 @@ DECLARED_PATHS: dict[Site, frozenset[ReceivedPath]] = {
         f"{_C}/ownership_transfer_tree/proposal.py",
         "create_propose_ownership_transfer_tree",
         0,
-    ): frozenset({CM}),
-    (
-        f"{_C}/ownership_transfer_tree/proposal.py",
-        "create_offer_ownership_transfer_tree",
-        0,
-    ): frozenset({PR}),
+    ): frozenset({CM, PR}),
     # Each reply goes to the CASE_MANAGER alone (TRIG-11-002/005, CM-21-015);
     # a replica takes the change from the ledger (#6394).
     (
@@ -310,11 +333,14 @@ DECLARED_PATHS: dict[Site, frozenset[ReceivedPath]] = {
         "create_validate_report_received_tree",
         0,
     ): frozenset({CM}),
+    # The tree finds its case at run time, so a receiver with no case for
+    # the report is on the no-case path, where the tree refuses an unknown
+    # case (#2255, HP-01-041, BT-25-009).
     (
         f"{_R}/received_report_trees/verdicts.py",
         "create_invalidate_report_received_tree",
         0,
-    ): frozenset({CM}),
+    ): frozenset({CM, NC}),
     (
         f"{_R}/received_report_trees/receipt.py",
         "create_report_received_tree",
@@ -372,11 +398,15 @@ DECLARED_PATHS: dict[Site, frozenset[ReceivedPath]] = {
         "invite_to_embargo_on_case_tree",
         0,
     ): frozenset({CM, PR}),
+    # Only the CASE_MANAGER receives a termination Update: the Case Owner
+    # sends its early end there, and the CASE_MANAGER's own is addressed to
+    # nobody; a replica takes the end from the entry or the Announce of it
+    # (ADR-0203).
     (
         f"{_E}/announce_teardown_tree/teardown.py",
-        "remove_embargo_from_case_tree",
+        "terminate_embargo_on_case_tree",
         0,
-    ): frozenset({CM, PR}),
+    ): frozenset({CM}),
     # A Reject(Invite(EmbargoEvent)) is also what the CASE_MANAGER sends the
     # participant whose proposal or Accept it refuses (EMB-02-004,
     # EP-09-017).  That delivery records nothing, but past the doors the
@@ -388,20 +418,25 @@ DECLARED_PATHS: dict[Site, frozenset[ReceivedPath]] = {
         "reject_invite_to_embargo_tree",
         0,
     ): frozenset({CM, PR}),
-    # The ending notice goes to every bound signatory, and an owner that is
-    # its own case's CASE_MANAGER is one of them, so the manager path is
-    # declared beside the replica path.  A replica-only declaration refused
-    # that owner, which the demo suite caught and no unit test could
-    # (CM-31-010).
+    # The CASE_MANAGER's Announce of an embargo's end or shorter revision
+    # goes to everyone but itself (EMB-19-004), so only a replica receives
+    # it.  The manager path was declared while the exchange demos had the
+    # owner that is its own CASE_MANAGER send itself Announce(EmbargoEvent);
+    # that message is retired with those demo steps (ADR-0203).
     (
-        f"{_E}/announce_received_tree.py",
-        "announce_embargo_received_tree",
+        f"{_E}/announce_activation_tree.py",
+        "announce_embargo_activation_received_tree",
         0,
-    ): frozenset({CM, PR}),
+    ): frozenset({PR}),
+    (
+        f"{_E}/announce_termination_tree.py",
+        "announce_embargo_termination_received_tree",
+        0,
+    ): frozenset({PR}),
     # --- note (#5785) ----------------------------------------------------
     # A directed type: the trigger side resolves the CASE_MANAGER and
     # addresses the one activity to it (PCR-08-001), and no one relays it, so
-    # a note reaches a replica only as the entry's Announce fan-out
+    # a note reaches a replica only as the entry's Add fan-out
     # (SYNC-02-001, SYNC-02-003).  The manager path alone (#6394).
     # Remove(Note) is addressed the same way; its tree then refuses every
     # one at the CASE_MANAGER (CM-30-003, #6430).
@@ -416,7 +451,7 @@ DECLARED_PATHS: dict[Site, frozenset[ReceivedPath]] = {
         0,
     ): frozenset({CM}),
     # --- sync: the ledger replication envelopes (#5044) ------------------
-    # Announce(CaseLedgerEntry) is the one replication message every
+    # Add(CaseLedgerEntry) is the one replication message every
     # receiver takes: the CASE_MANAGER gets its own announcement echoed
     # back, a replica applies the entry to its chain, and a receiver that
     # holds no replica yet is in the pre-genesis window, where the entry is
@@ -424,8 +459,8 @@ DECLARED_PATHS: dict[Site, frozenset[ReceivedPath]] = {
     # is a ledger-activity guard with no side split, so the no-case path
     # costs nothing there (HP-01-024).
     (
-        f"{_SY}/announce_tree/factory.py",
-        "create_announce_log_entry_tree",
+        f"{_SY}/add_log_entry_tree/factory.py",
+        "create_add_log_entry_tree",
         0,
     ): frozenset({CM, PR, NC}),
     # The remaining four are directed at the holder of the canonical ledger
@@ -434,21 +469,24 @@ DECLARED_PATHS: dict[Site, frozenset[ReceivedPath]] = {
     # faults answer an Announce this store sent, as replication signalling
     # that is never ledgered and never relayed (SYNC-16-002).  Every effect
     # of all four is the CASE_MANAGER's, so no receiver off that path does
-    # anything with them.
+    # anything with them.  A fault carries no case (ASK-07-006), so its tree
+    # finds the case with a lookup and declares the no-case path too, where
+    # a fault whose entry is not found is refused by the lookup's miss guard
+    # (BT-25-010, HP-01-041).
     (f"{_SY}/reject_tree.py", "create_reject_log_entry_tree", 0): frozenset(
         {CM}
     ),
-    (f"{_SY}/read_tree.py", "create_read_log_entry_tree", 0): frozenset({CM}),
+    (f"{_SY}/read_tree.py", "create_read_ledger_tree", 0): frozenset({CM}),
     (
         f"{_SY}/divergence_tree.py",
         "create_case_diverged_fault_tree",
         0,
-    ): frozenset({CM}),
+    ): frozenset({CM, NC}),
     (
         f"{_SY}/hash_mismatch_tree.py",
         "create_hash_mismatch_fault_tree",
         0,
-    ): frozenset({CM}),
+    ): frozenset({CM, NC}),
 }
 
 #: Sites whose declaration is conditional on the tree naming a case at build
@@ -459,15 +497,7 @@ DECLARED_PATHS: dict[Site, frozenset[ReceivedPath]] = {
 #: is still one declaration per message type (HP-01-038).
 # permanent: HP-01-036 (a tree that names no case can be on the no-case path
 # alone; a tree in this set is not waiting for a migration)
-CONDITIONAL_DECLARATION_EXEMPTIONS: frozenset[Site] = frozenset(
-    {
-        (
-            f"{_R}/received_report_trees/verdicts.py",
-            "create_invalidate_report_received_tree",
-            0,
-        ),
-    }
-)
+CONDITIONAL_DECLARATION_EXEMPTIONS: frozenset[Site] = frozenset()
 
 #: Sites that declare no paths by decision, each with the reason.  The
 #: discriminator is not whether a delivery runs the tree — several of these run
@@ -780,26 +810,30 @@ def test_a_conditional_declaration_is_listed_with_its_reason() -> None:
 
 
 @pytest.mark.spec("HP-01-036", "HP-01-041")
-def test_a_conditional_site_with_no_case_judges_the_outside_case_side() -> (
-    None
-):
-    """InvalidateReport with no case declares the no-case path alone, and its
-    guard is the rule's empty ``outside_case`` side, which admits no
-    sender."""
+def test_a_report_verdict_judges_the_outside_case_side_with_no_case() -> None:
+    """InvalidateReport finds its case at run time, so it declares the
+    manager path and the no-case path, and on the no-case path its guard is
+    the rule's empty ``outside_case`` side, which admits no sender."""
     report_event = MagicMock(name="request")
     report_event.report_id = "https://example.org/reports/no-case"
     report_event.actor_id = "https://example.org/actors/sender"
     tree = create_invalidate_report_received_tree(
         report_event,
-        case_id=None,
         sender_rule=InvalidateReportReceivedUseCase.sender_entitlement,
     )
     assert isinstance(tree, ReceivedActivityTree)
     stage = next(n for n in tree.iterate() if isinstance(n, ReceivedPathNode))
-    guard = next(n for n in tree.door_guards if is_composed_sender_guard(n))
+    guard = next(
+        g
+        for n in tree.door_guards
+        if (g := composed_sender_guard_in(n)) is not None
+    )
 
-    assert stage.declared == frozenset({NC})
-    assert isinstance(guard, NoSenderAdmittedNode)
+    assert stage.declared == frozenset({CM, NC})
+    outside_case = next(n for n in guard.children if n.name == "OutsideCase")
+    assert any(
+        isinstance(n, NoSenderAdmittedNode) for n in outside_case.iterate()
+    )
 
 
 @pytest.mark.spec("HP-08-014", "HP-01-038")
@@ -830,7 +864,9 @@ VENDOR_ID = "https://example.org/actors/vendor"
 OWNER_ID = "https://example.org/actors/owner"
 
 
-def _participant(suffix: str, actor_id: str, *roles: CVDRole):
+def _participant(
+    suffix: str, actor_id: str, *roles: CVDRole
+) -> CaseParticipant:
     return make(
         CaseParticipant,
         id_=f"{CASE_ID}/participants/{suffix}",
@@ -844,7 +880,7 @@ def _stage_at(
     actor_id: str,
     declared: frozenset[ReceivedPath],
     case_id: str | None = CASE_ID,
-):
+) -> ReceivedPathNode:
     """The path stage of a tree declaring *declared*, run in *actor_id*'s store.
 
     *case_id* is what the factory hands the stage: the tree's case, or

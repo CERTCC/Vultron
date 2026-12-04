@@ -81,8 +81,9 @@ def _table(header: Iterable[str], rows: Iterable[Iterable[str]]) -> str:
         "| " + " | ".join(columns) + " |",
         "|" + "|".join(["---"] * len(columns)) + "|",
     ]
-    for row in rows:
-        lines.append("| " + " | ".join(_cell(cell) for cell in row) + " |")
+    lines.extend(
+        "| " + " | ".join(_cell(cell) for cell in row) + " |" for row in rows
+    )
     return "\n".join(lines)
 
 

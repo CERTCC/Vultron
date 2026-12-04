@@ -15,7 +15,7 @@
 
 ADR-0053's stated validation criterion is that an actor *outside* the
 ownership negotiation learns of the completed transfer from
-``Announce(CaseLedgerEntry)`` alone.  Verifying ``attributed_to`` on the old and
+``Add(CaseLedgerEntry)`` alone.  Verifying ``attributed_to`` on the old and
 new owners' replicas does **not** establish that: both are parties to the
 transfer and would see the change through the offer/accept exchange itself.
 
@@ -38,6 +38,7 @@ EDF-06-002.
 """
 
 import ast
+from pathlib import Path
 
 import pytest
 
@@ -87,18 +88,26 @@ def _called_name(node: ast.Call) -> str | None:
     return getattr(fn, "id", None)
 
 
-def _handoff_functions() -> list[tuple[str, ast.FunctionDef]]:
-    """Return ``(<module>::<function>, node)`` for every handoff written.
+#: A handoff by place: its ``<module>::<function>`` name, its file and the
+#: line its ``def`` starts on.
+_Handoff = tuple[str, Path, int]
 
-    Uses the shared corpus so the sources and ASTs are read once at import time
-    rather than per ratchet (TB-13-001 through TB-13-003).  A handoff is a
+
+def _handoff_functions() -> list[_Handoff]:
+    """Return ``(<module>::<function>, path, line)`` for every handoff written.
+
+    Uses the shared corpus so the sources and ASTs are read once per process
+    rather than per ratchet (TB-13-001 through TB-13-003).  The result names
+    each handoff by place, not by node: it is a module global and a
+    ``parametrize`` value, which live for the process, and the corpus holds a
+    tree only for the test module that parsed it (#6944).  A handoff is a
     function that calls the offer trigger: that is what the ADR-0053 criterion
     attaches to, and it holds whether the handoff is a scenario's phase or a
     story fragment shared by several (#5535).  Only the modules that drive a
     demo are scanned, so the trigger's own definition and the session method
     that posts it are out of scope.
     """
-    found: list[tuple[str, ast.FunctionDef]] = []
+    found: list[_Handoff] = []
     for directory in HANDOFF_DIRS:
         for path, tree in _corpus.files_mentioning(
             f".{OFFER_TRIGGER}(", under=directory
@@ -115,7 +124,8 @@ def _handoff_functions() -> list[tuple[str, ast.FunctionDef]]:
                         (
                             f"{path.relative_to(_corpus.REPO_ROOT).as_posix()}"
                             f"::{node.name}",
-                            node,
+                            path,
+                            node.lineno,
                         )
                     )
     assert found, (
@@ -149,7 +159,9 @@ def _identifiers(node: ast.expr | None) -> set[str]:
     return names
 
 
-def _transfer_ledger_waits(phase: ast.FunctionDef) -> list[ast.Call]:
+def _transfer_ledger_waits(
+    phase: ast.FunctionDef | ast.AsyncFunctionDef,
+) -> list[ast.Call]:
     """Return the ledger waits in *phase* that name the transfer semantic type."""
     calls = []
     for node in ast.walk(phase):
@@ -179,7 +191,7 @@ def test_every_handoff_is_a_shared_story_fragment() -> None:
     (``notes/architecture-ratchet-corpus.md`` § "Key a Ratchet on the Act, Not
     on the Name of What Performs It").
     """
-    modules = {name.split("::", 1)[0] for name, _ in _HANDOFF_FUNCTIONS}
+    modules = {name.split("::", 1)[0] for name, _, _ in _HANDOFF_FUNCTIONS}
     # Every file of every scenario, a package scenario's submodules included,
     # so a handoff written in `<name_>_demo/story.py` is a scenario's own.
     files_of = {
@@ -199,10 +211,12 @@ def test_every_handoff_is_a_shared_story_fragment() -> None:
         if not paths
         or not all(path.startswith(demo_path.rstrip("/")) for path in paths)
     }
-    assert files_of and not misspelled, (
+    failure = (
         "the scenario files are not spelled as repo-relative paths, so no "
         f"handoff could match one: {misspelled or 'no scenarios'}"
     )
+    assert files_of, failure
+    assert not misspelled, failure
     assert any(name not in scenario_files for name in modules), (
         "no shared helper performs a handoff, so the ratchet checks nothing."
         " Found: " + repr(sorted(modules))
@@ -217,16 +231,16 @@ def test_every_handoff_is_a_shared_story_fragment() -> None:
 
 @pytest.mark.spec("CM-21-007")
 @pytest.mark.parametrize(
-    "handoff_name, handoff",
+    ("handoff_name", "path", "line"),
     _HANDOFF_FUNCTIONS,
     ids=lambda v: v if isinstance(v, str) else "",
 )
 @pytest.mark.spec("CM-21-030")
 def test_a_handoff_verifies_the_transfer_reached_a_non_party_replica(
-    handoff_name: str, handoff: ast.FunctionDef
+    handoff_name: str, path: Path, line: int
 ) -> None:
     """A handoff must gate on a non-party actor's own ledger replica."""
-    waits = _transfer_ledger_waits(handoff)
+    waits = _transfer_ledger_waits(_corpus.definition_at(path, line))
     assert waits, (
         f"{handoff_name} never waits for a {TRANSFER_SEMANTIC_TYPE!r} ledger"
         " entry. ADR-0053's validation criterion is that an actor outside the"

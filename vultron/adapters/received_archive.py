@@ -22,24 +22,26 @@ skipped) or still held while the inbox waits on its case, keyed by the receiver
 (DL-06-006).  Every reader loads that body, through one of two loads:
 
 - :func:`load_received_view` is core's.  It runs the body through what the
-  inbox ran at delivery: the parse, the staged rebuild that resolves its
-  references, and the semantic extraction.  Core gets the extracted activity
+  inbox ran at delivery: the parse, the step that resolves its references
+  and keeps its inline objects as sent (ADR-0224), and the semantic
+  extraction.  Core gets the extracted activity
   as a read-only view (``ReceivedActivityView``), through
   the ``ReceivedActivityLoader`` port.
 - :func:`read_received_as_received` and :func:`read_held_as_received` are the
   reply seam's (DL-06-004).  They parse the body and return the parsed AS2
   activity, sealed with that body as its received evidence, so a reply
-  embeds the activity as its sender sent it (``as_answered``).
+  embeds the activity as its sender sent it, its author's proof included
+  (``as_answered``, SIG-01-004).  An activity this actor sent is parsed the
+  same way from the body its outbox sealed, its own proof included, so it
+  too is embedded exactly as it went out.
 
-Nothing here writes: the staged rebuild happens in a throwaway store, as at
-delivery, and the archive is left as it was.
+Nothing here writes: references are only read, as at delivery, and the
+archive is left as it was.
 """
 
 from typing import cast
 
-from vultron.adapters.inbox_staging import (
-    InlineObjectStaging,
-)
+from vultron.adapters.outbox_sealed_body import read_sealed_body
 from vultron.core.models.protocols import PersistableModel
 from vultron.core.models.received_activity_view import ReceivedActivityView
 from vultron.core.ports.case_persistence import CasePersistence
@@ -51,6 +53,7 @@ from vultron.core.services.received_activity import (
 from vultron.errors import VultronNotFoundError
 from vultron.semantic_registry import extract_received_activity
 from vultron.wire.as2.parser import parse_received_body
+from vultron.wire.as2.rehydration import resolve_received_references
 from vultron.wire.as2.vocab.base.objects.activities.base import as_Activity
 
 __all__ = [
@@ -75,17 +78,16 @@ def load_received_view(
 ) -> ReceivedActivityView | None:
     """Core's read-only view of the received *activity_id*, or ``None``.
 
-    The held body is parsed, rebuilt with its inline objects staged in a
-    throwaway store that reads through to *dl*, and extracted, as the inbox
-    did at delivery (ADR-0149).  The view is built fresh on every call, so
+    The held body is parsed, its references resolved through *dl* with its
+    inline objects kept as sent, and extracted, as the inbox did at delivery
+    (ADR-0149, ADR-0224).  The view is built fresh on every call, so
     nothing a reader does to one reaches the next.
     """
     record = held_received_record(dl, activity_id)
     if record is None or record.is_receipt_stub:
         return None
-    staging = InlineObjectStaging(cast(DataLayer, dl))
     parsed = parse_received_body(sealed_body_of(record))
-    routed = staging.rehydrate_parsed(parsed) or parsed
+    routed = resolve_received_references(parsed, cast(DataLayer, dl))
     return ReceivedActivityView(extract_received_activity(routed))
 
 
@@ -111,15 +113,26 @@ def read_held_as_received(
     """The activity *activity_id* as this actor holds it, received or sent.
 
     A received activity is parsed from its body
-    (:func:`read_received_as_received`).  Anything else is read under its own
-    id: an activity this actor sent (DL-06-006).
+    (:func:`read_received_as_received`).  An activity this actor sent is
+    parsed from the body its outbox sealed, so it carries that body, its own
+    proof included, as its evidence, and a reply embeds it exactly as it was
+    sent (SIG-01-004), never a dump of the stored record.  Anything else is
+    read under its own id (DL-06-006): a record this actor holds that no
+    outbox sealed.
 
     Raises:
         VultronNotFoundError: When this store holds no such activity.
+        VultronParseError: When a held body no longer parses.  A body the
+            outbox sealed is the one its receivers parse, so this is a
+            defect in this actor's own store, raised rather than answered
+            with the stored record in its place.
     """
     parsed = _parsed(dl, activity_id)
     if parsed is not None:
         return parsed
+    sealed = read_sealed_body(dl, activity_id)
+    if sealed is not None:
+        return parse_received_body(sealed.body)
     held = dl.read(activity_id)
     if held is None:
         raise VultronNotFoundError(resource_type, activity_id)

@@ -15,6 +15,7 @@
 import json
 import logging
 import sys
+from collections.abc import Callable
 from datetime import UTC, datetime
 from typing import Any
 
@@ -27,15 +28,16 @@ from test.wire.csaf._documents import (
     vulnerability_report_document,
 )
 from vultron.core.models.attached_document import AttachedDocument
+from vultron.core.models.csaf import CommonSecurityAdvisoryFramework
 from vultron.core.models.report_claims import (
     ClaimedAcknowledgment,
     ClaimedNote,
     ClaimedReference,
     ClaimedVulnerabilityId,
+    ClaimsReading,
     SchemaVerdict,
 )
 from vultron.core.models.vulnerability_item import NoteCategory
-from vultron.wire.csaf.models import CommonSecurityAdvisoryFramework
 from vultron.wire.csaf.reader import (
     CSAF_21_FORMAT,
     MAX_CSAF_CONTENT_CHARS,
@@ -62,7 +64,7 @@ def _attachment(
     )
 
 
-def _read(*attachments: AttachedDocument):
+def _read(*attachments: AttachedDocument) -> list[ClaimsReading]:
     return read_report_attachments(
         list(attachments), activity_id=_ACTIVITY_ID, actor_id=_ACTOR_ID
     )
@@ -100,7 +102,9 @@ def test_a_csaf_21_document_is_recognized_by_its_schema_and_version() -> None:
         "document-not-object",
     ],
 )
-def test_a_document_that_does_not_say_csaf_21_is_not_recognized(edit) -> None:
+def test_a_document_that_does_not_say_csaf_21_is_not_recognized(
+    edit: Callable[..., Any],
+) -> None:
     data = minimal_csaf_document()
     edit(data)
 
@@ -375,6 +379,12 @@ def test_a_schema_invalid_document_is_read_field_by_field() -> None:
             "$.vulnerabilities[0].cve",
         ),
         (
+            lambda d: _vul(d).update(
+                {"ids": [{"system_name": "CVE", "text": "CVE-26-1"}]}
+            ),
+            "$.vulnerabilities[0].ids[0].text",
+        ),
+        (
             lambda d: _vul(d).update({"ids": [{"text": "EX-17"}]}),
             "$.vulnerabilities[0].ids[0]",
         ),
@@ -410,6 +420,7 @@ def test_a_schema_invalid_document_is_read_field_by_field() -> None:
         "acknowledgment-naming-no-one",
         "tlp-not-object",
         "cve-not-a-cve-id",
+        "cve-id-entry-not-a-cve-id",
         "id-without-system-name",
         "id-text-not-string",
         "note-without-text",
@@ -417,7 +428,7 @@ def test_a_schema_invalid_document_is_read_field_by_field() -> None:
     ],
 )
 def test_each_unreadable_field_is_skipped_and_named(
-    edit, skipped_path
+    edit: Callable[..., Any], skipped_path: str
 ) -> None:
     data = vulnerability_report_document()
     edit(data)
@@ -456,12 +467,15 @@ def test_a_selection_other_than_ssvc_exploitation_is_not_read() -> None:
     assert reading.claims.vulnerabilities[0].exploitation is None
 
 
-@pytest.mark.spec("CM-05-008")
+@pytest.mark.spec("CM-05-008", "CM-05-019")
 def test_the_tracking_ids_are_read_as_written_each_once() -> None:
+    """Only a ``CVE`` entry's text is checked; any other system's is opaque."""
     data = vulnerability_report_document()
     _vul(data)["ids"] = [
         {"system_name": "Example tracker", "text": "EX-17"},
         {"system_name": "CVE", "text": "not a cve at all"},
+        {"system_name": "cve mirror", "text": "not a cve at all"},
+        {"system_name": "CVE", "text": "CVE-2026-0002"},
         {"system_name": "Example tracker", "text": "EX-17"},
     ]
 
@@ -469,7 +483,8 @@ def test_the_tracking_ids_are_read_as_written_each_once() -> None:
 
     assert [(i.system_name, i.text) for i in vul.ids] == [
         ("Example tracker", "EX-17"),
-        ("CVE", "not a cve at all"),
+        ("cve mirror", "not a cve at all"),
+        ("CVE", "CVE-2026-0002"),
     ]
 
 

@@ -56,6 +56,7 @@ from vultron.core.behaviors.helpers import (
     DataLayerConditionWithPorts,
     PortInformation,
 )
+from vultron.core.behaviors.received_request import ReceivedRequestInputMixin
 from vultron.core.behaviors.sender_entitlement import is_case_owner
 from vultron.core.behaviors.state_write_capable import StateWriteCapable
 from vultron.core.models.case_participant import CaseParticipant
@@ -155,7 +156,7 @@ class ManagerHoldsUndecidedEmbargoStakeNode(DataLayerConditionWithPorts):
 
 
 class RecordManagerEmbargoConsentNode(
-    DataLayerActionWithPorts, StateWriteCapable
+    ReceivedRequestInputMixin, DataLayerActionWithPorts, StateWriteCapable
 ):
     """Commit and write the executing CASE_MANAGER's own consent row.
 
@@ -168,7 +169,8 @@ class RecordManagerEmbargoConsentNode(
     ``Update(EmbargoConsent)`` entry before it is written, and written by
     copying the entry (ADR-0124, CLP-07-013); every replica copies it from
     the same entry.  *cause_id* is the proposal the manager answers, which
-    the entry's id derives from.
+    the entry's id derives from, and which it names in ``inReplyTo``: the
+    consent answers it (RF-08-005, CM-24-023).
     """
 
     def __init__(
@@ -210,6 +212,8 @@ class RecordManagerEmbargoConsentNode(
             trigger_activity=self._require_trigger_activity_port(),
             actor_id=actor_id,
             cause_id=self._cause_id,
+            # Consenting answers the proposal: the row names it (RF-08-005).
+            in_reply_to=self._cause_id,
             at=self._require_act_instant(),
         )
         self.feedback_message = (

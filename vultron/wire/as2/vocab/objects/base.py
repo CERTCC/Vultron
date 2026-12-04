@@ -18,12 +18,14 @@ Provides a base class for all Vultron ActivityStreams Objects.
 
 from typing import Any, ClassVar, TypeAlias
 
+from pydantic import BaseModel
+
 from vultron.wire.as2.vocab.base.enums import VocabNamespace
 from vultron.wire.as2.vocab.base.links import ActivityStreamRef
 from vultron.wire.as2.vocab.base.objects.base import as_Object
 
 
-def _ref_id_or_value(value: Any) -> Any:
+def _ref_id_or_value(value: object) -> object:
     """Return a reference's ``id`` when present, otherwise the original value."""
     if isinstance(value, list):
         return [_ref_id_or_value(item) for item in value]
@@ -32,7 +34,7 @@ def _ref_id_or_value(value: Any) -> Any:
     return getattr(value, "id_", value)
 
 
-def _scalar_ref_id_or_value(value: Any) -> Any:
+def _scalar_ref_id_or_value(value: object) -> object:
     """Collapse a scalar-or-list reference to a single ``id`` string when possible."""
     if isinstance(value, list):
         if not value:
@@ -81,13 +83,14 @@ class as_VultronObject(as_Object):
     override.
 
     **``inline_required_refs`` contract**: Some AS2 ref fields are *required* by
-    the protocol to carry a whole object rather than a URI — ``as_CaseProposal``
-    must inline its ``as_VulnerabilityReport`` (CP-01-004, AKM-03-003). The type
-    annotation cannot express that: ``ActivityStreamRequiredRef[T]`` is
+    the protocol to carry a whole object rather than a URI — an Invite to a
+    case carries its invitee whole in ``target`` (DL-08-003). The
+    type annotation cannot express that: ``ActivityStreamRequiredRef[T]`` is
     ``T | as_Link | NonEmptyString``, so a URI type-checks. Name such fields
-    here::
+    here (a core class, such as ``CaseProposal``, declares the same
+    attribute)::
 
-        inline_required_refs: ClassVar[frozenset[str]] = frozenset({"object_"})
+        inline_required_refs: ClassVar[frozenset[str]] = frozenset({"target"})
 
     Persistence reads this declaration and skips dehydration for those fields,
     so the invariant survives a store round-trip. Without it the id is stored
@@ -109,7 +112,7 @@ class as_VultronObject(as_Object):
     inline_required_refs: ClassVar[frozenset[str]] = frozenset()
 
     @classmethod
-    def from_core(cls, core_obj: Any) -> as_VultronObject:
+    def from_core(cls, core_obj: BaseModel) -> as_VultronObject:
         """Create a wire object from a core domain object.
 
         The default implementation performs a JSON round-trip::
@@ -136,7 +139,7 @@ class as_VultronObject(as_Object):
                 data[wire_field] = data.pop(domain_field)
         return cls.model_validate(data)
 
-    def to_core(self) -> Any:
+    def to_core(self) -> BaseModel:
         """Convert this wire object to a core domain object.
 
         Subclasses that have a well-defined reverse mapping SHOULD override

@@ -16,7 +16,8 @@ ADR-0041: SubmitReportReceivedUseCase no longer creates a VulnerabilityCase.
 Instead it writes a pending VultronReportCaseLink and sends Create(CaseProposal).
 """
 
-from typing import cast
+from collections.abc import Callable
+from typing import Any, cast
 
 import pytest
 
@@ -74,7 +75,7 @@ class TestAckReportNoStandaloneStatus:
     Per IDEA-260408-01-6: RM history lives in CaseParticipant.participant_statuses.
     """
 
-    def test_ack_report_does_not_persist_participant_status(self):
+    def test_ack_report_does_not_persist_participant_status(self) -> None:
         """AckReportReceivedUseCase stores the activity only, not a status."""
         offer_activity = make(
             VultronActivity,
@@ -147,7 +148,7 @@ class TestFullReportFlow:
     OFFER_ID = "https://example.org/activities/offer-flow-1"
     ACCEPT_ID = "https://example.org/activities/accept-flow-1"
 
-    def _setup_dl(self):
+    def _setup_dl(self) -> SqliteDataLayer:
         """Create a DataLayer pre-seeded with the report, vendor, and offer."""
         from vultron.core.models.activity import VultronOffer
         from vultron.core.models.actor import VultronService
@@ -173,7 +174,9 @@ class TestFullReportFlow:
     CASE_ID = "https://example.org/cases/c-flow-1"
     CASE_ACTOR_ID = f"{CASE_ACTOR_SERVICE_URL}/actors/case-actor"
 
-    def _deliver_case_replica(self, dl, make_payload):
+    def _deliver_case_replica(
+        self, dl: SqliteDataLayer, make_payload: Callable[..., Any]
+    ) -> None:
         """Deliver the CaseActor's ``Create(VulnerabilityCase)`` to the vendor.
 
         Per ADR-0041 the vendor does *not* create the case at RM.RECEIVED — it
@@ -246,7 +249,7 @@ class TestFullReportFlow:
             name="Flow test case",
             vulnerability_reports=[self.REPORT_ID],
             case_participants=[case_manager, vendor_participant],
-            embargo_register=register(active=embargo.id_),
+            embargo_register=register(active=embargo),
             # The index travels on the wire alongside the inline participants
             # (CM-19-003): participants are resolved through it, never by
             # scanning inline snapshots.
@@ -269,7 +272,7 @@ class TestFullReportFlow:
             )
         )
 
-    def _make_submit_event(self):
+    def _make_submit_event(self) -> SubmitReportReceivedEvent:
         """Build a SubmitReportReceivedEvent.
 
         It is an Offer(VulnerabilityReport) from finder to vendor.
@@ -293,7 +296,7 @@ class TestFullReportFlow:
             )
         )
 
-    def _make_validate_event(self):
+    def _make_validate_event(self) -> ValidateReportReceivedEvent:
         """Build a ValidateReportReceivedEvent.
 
         It is an Accept(Offer(VulnerabilityReport)) from the vendor.
@@ -318,7 +321,7 @@ class TestFullReportFlow:
             )
         )
 
-    def test_full_flow_case_created_at_received(self):
+    def test_full_flow_case_created_at_received(self) -> None:
         """SubmitReportReceivedUseCase writes a pending VultronReportCaseLink (ADR-0041).
 
         Per ADR-0041, the vendor no longer creates a VulnerabilityCase at
@@ -342,7 +345,7 @@ class TestFullReportFlow:
         )
         assert link.case_id is None
 
-    def test_full_flow_validate_does_not_recreate_case(self):
+    def test_full_flow_validate_does_not_recreate_case(self) -> None:
         """validate-report does NOT create a new case after
         Offer(VulnerabilityReport) receipt.
 
@@ -375,7 +378,9 @@ class TestFullReportFlow:
         )
 
     @pytest.mark.spec("HP-01-005")
-    def test_full_flow_validate_at_a_replica_is_gated(self, make_payload):
+    def test_full_flow_validate_at_a_replica_is_gated(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """RSH-08-003 (#3814): the vendor is the CASE_OWNER, not the case's
         CASE_MANAGER (the CaseActor is), so processing its own validate-report
         in its own store writes no RM.VALID — the CASE_MANAGER commits
@@ -431,7 +436,7 @@ class TestFullReportFlow:
         assert status is not None
         assert status.rm.state == RM.RECEIVED
 
-    def test_full_flow_no_rm_valid_before_case_replica_arrives(self):
+    def test_full_flow_no_rm_valid_before_case_replica_arrives(self) -> None:
         """Without the case replica, validate-report writes no RM.VALID latch.
 
         Regression test for ISSUE-2548.  The vendor's store holds only a pending
@@ -474,7 +479,7 @@ class TestFullReportFlow:
             " in this actor's own store (ISSUE-2548, ID-04-005)"
         )
 
-    def test_full_flow_finder_remains_rm_accepted(self):
+    def test_full_flow_finder_remains_rm_accepted(self) -> None:
         """ADR-0041: finder RM.ACCEPTED status is not written by the vendor tree.
 
         Per ADR-0041, the vendor tree only writes a pending VultronReportCaseLink.
@@ -502,7 +507,9 @@ class TestFullReportFlow:
             " (only RECEIVED is expected at this stage)"
         )
 
-    def test_full_flow_produces_correct_final_state(self, make_payload):
+    def test_full_flow_produces_correct_final_state(
+        self, make_payload: Callable[..., Any]
+    ) -> None:
         """ADR-0041: submit + replica + validate produces the pending link.
 
         After ADR-0041:
@@ -541,10 +548,9 @@ class TestFullReportFlow:
         )
 
         link = dl.read(VultronReportCaseLink.build_id(self.REPORT_ID))
-        assert (
-            isinstance(link, VultronReportCaseLink)
-            and link.rm_state == RM.RECEIVED
-        ), "a replica writes no RM.VALID; it converges from the ledger (#3814)"
+        failure = "a replica writes no RM.VALID; it converges from the ledger (#3814)"
+        assert isinstance(link, VultronReportCaseLink), failure
+        assert link.rm_state == RM.RECEIVED, failure
 
 
 class TestValidateReportReceivedGuardedCommit:
@@ -588,7 +594,7 @@ class TestValidateReportReceivedGuardedCommit:
             )
         )
 
-    def test_store_owner_fallback_when_no_receiving_actor(self):
+    def test_store_owner_fallback_when_no_receiving_actor(self) -> None:
         """ValidateReportReceivedUseCase uses store owner when receiving_actor_id is None.
 
         The BT runs under the store owner's identity (CLP-10-005 fallback).
@@ -610,7 +616,9 @@ class TestValidateReportReceivedGuardedCommit:
         # No assertion on ledger (case lookup returns None in this minimal
         # fixture), but the use case must NOT raise VultronValidationError.
 
-    def test_skip_commit_when_no_case_found(self, caplog):
+    def test_skip_commit_when_no_case_found(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
         """ValidateReportReceivedUseCase skips commit when no case for report.
 
         Per CLP-10-003: when no case is linked to the report,
@@ -638,7 +646,9 @@ class TestValidateReportReceivedGuardedCommit:
         ), "Expected debug log indicating skip due to missing case"
 
     @pytest.mark.spec("HP-01-006")
-    def test_refuses_when_this_store_holds_no_case_for_the_report(self):
+    def test_refuses_when_this_store_holds_no_case_for_the_report(
+        self,
+    ) -> None:
         """No case for the report: REFUSED, with the reason naming why.
 
         The declaration names the manager and participant-replica paths, so
@@ -663,7 +673,7 @@ class TestValidateReportReceivedGuardedCommit:
         assert result.reason is not None
         assert "holds no replica of" in result.reason
 
-    def test_skip_commit_when_receiving_actor_not_case_actor(self):
+    def test_skip_commit_when_receiving_actor_not_case_actor(self) -> None:
         """ValidateReportReceivedUseCase skips commit when receiving_actor != CaseActor.
 
         Per CLP-10-003: the guarded commit BT MUST skip the canonical commit
@@ -734,17 +744,19 @@ class TestValidateReportReceivedGuardedCommit:
             f" (CLP-10-003); found: {entries}"
         )
 
-    def test_calls_commit_bt_when_receiving_actor_is_case_actor(
-        self, monkeypatch
-    ):
-        """Guarded commit BT runs when receiving_actor_id == case_actor_id (CLP-09-001).
+    def test_the_lookups_case_reaches_the_sender_guard_at_the_case_manager(
+        self,
+    ) -> None:
+        """The case the lookup found is the one the sender is judged against.
 
-        When all pre-flight guards pass — receiving_actor_id is set and a case
-        is linked to the report with the receiving actor holding CASE_MANAGER
-        role — the guarded commit BT MUST execute, resulting in a persisted
-        CaseLedgerEntry.
+        When a case is linked to the report and the receiving actor holds the
+        CASE_MANAGER role, the tree's lookup finds that case and the path
+        stage admits the receiver on the manager path, so the sender guard
+        judges the sender against that case (BT-25-009, BT-25-011).  The
+        commit on a hit is pinned by
+        ``test_validate_report_ledger_routing.py``
+        (``test_ledger_has_validate_report_entry``).
         """
-        import vultron.core.behaviors.report.received_report_trees.validate as rrt_module
         from vultron.core.models.report_case_link import VultronReportCaseLink
         from vultron.enums.roles import CVDRole
         from vultron.wire.as2.vocab.objects.case_participant import (
@@ -796,38 +808,16 @@ class TestValidateReportReceivedGuardedCommit:
             receiving_actor_id=self.CASE_ACTOR_ID
         )
 
-        # Track calls to create_receive_activity_tree in
-        # received_report_trees.validate (where it is called in the ADR-0022 pattern).
-        original_create = rrt_module.create_receive_activity_tree
-        commit_tree_calls: list[str | None] = []
-
-        def tracking_create(
-            name: str,
-            case_id: str | None = None,
-            precondition_guards: list | None = None,
-            **kwargs,
-        ):
-            commit_tree_calls.append(case_id)
-            return original_create(
-                name=name,
-                case_id=case_id,
-                precondition_guards=precondition_guards or [],
-                **kwargs,
-            )
-
-        monkeypatch.setattr(
-            rrt_module,
-            "create_receive_activity_tree",
-            tracking_create,
-        )
-
+        # The tree finds the case with its own lookup (BT-25-009), so the
+        # commit is read from the store the run wrote, not from a build-time
+        # argument.
         from vultron.adapters.driven.sync_activity_adapter import (
             SyncActivityAdapter,
         )
 
         # The commit tree refuses to mint without a sync port, and that
         # wiring fault now reaches the handler as an internal error (#4113).
-        run_in_act(
+        result = run_in_act(
             ValidateReportReceivedUseCase(
                 dl,
                 event,
@@ -835,12 +825,8 @@ class TestValidateReportReceivedGuardedCommit:
                 sync_port=SyncActivityAdapter(dl),
             )
         )
-
-        assert commit_tree_calls, (
-            "Expected create_receive_activity_tree to be "
-            "called when receiving_actor_id == case_actor_id (CLP-09-001)"
-        )
-        assert commit_tree_calls[0] == CASE_ID, (
-            f"Expected guarded commit called for case {CASE_ID!r}, "
-            f"got {commit_tree_calls[0]!r}"
-        )
+        # The lookup found the case and the receiver is its CASE_MANAGER, so
+        # the run reaches the sender guard, which judges the sender against
+        # that case: this fixture's sender is not a participant of it.
+        assert result.reason is not None
+        assert f"is not a participant of case '{CASE_ID}'" in result.reason

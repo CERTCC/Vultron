@@ -34,7 +34,7 @@ from vultron.core.behaviors.case.nodes.received_path import (
     ReceivedPath,
 )
 from vultron.core.behaviors.case.offer_provenance import (
-    offer_provenance_from_proposal,
+    offer_id_from_proposal,
 )
 from vultron.core.behaviors.case.receive_activity_tree import (
     create_receive_activity_tree,
@@ -45,6 +45,7 @@ from vultron.core.behaviors.sender_guard import (
     AuthoredCaseProposal,
     SenderCheckContext,
 )
+from vultron.core.models.case_proposal import ProposedCaseInputs
 from vultron.core.models.report import VulnerabilityReport
 from vultron.core.models.report_claims import ClaimsReading
 from vultron.core.predicates.addressing import normalise_actor_id
@@ -75,7 +76,7 @@ def create_case_proposal_received_tree(
     sender_rule: SenderRule,
     claims_readings: Sequence[ClaimsReading] = (),
     stated_report_fields: StatedReportFields | None = None,
-    activity_id: str | None = None,
+    case_inputs: ProposedCaseInputs | None = None,
 ) -> py_trees.behaviour.Behaviour:
     """Return the received-side BT for processing a ``Create(CaseProposal)``.
 
@@ -178,7 +179,7 @@ def create_case_proposal_received_tree(
       10. ``CommitNativeLedgerEntriesNode`` — canonical ledger entries
          committed (ADR-0041 AC-4).  Each commit fans out through the FIFO
          outbox, so it runs after the Create: every recipient must hold the
-         case object before its first ``Announce(CaseLedgerEntry)`` arrives
+         case object before its first ``Add(CaseLedgerEntry)`` arrives
          (CM-14-011, CP-09-009), or it enters the SYNC-15 pre-genesis
          reject/replay path on the normal case-creation route (#3033, #2898).
       11. ``RelayCreationTimeRevisionNode`` — relays the revision step 6
@@ -204,7 +205,7 @@ def create_case_proposal_received_tree(
         report_id: URI of the VulnerabilityReport embedded in the proposal
             (CP-01-004). Pass ``None`` if the report URI could not be
             extracted — the case will be created without a report link.
-        proposal_id: URI of the ``as_CaseProposal`` object; ``None`` when
+        proposal_id: URI of the ``CaseProposal`` object; ``None`` when
             the proposal names none.
         proposer_uri: URI of the proposing actor — the report receiver — to
             whom the responses are sent.  It is normalised with
@@ -218,9 +219,9 @@ def create_case_proposal_received_tree(
         proposal_dict: The proposal's AS2 rendering (from ``WireRenderPort``).
             When supplied, the Accept's ``object_`` carries the full inline proposal,
             satisfying CP-05-009 and the AKM-03-003 outbox requirement. Falls back
-            to bare URI when ``None``. It is also where the report's offer
-            provenance arrives (``offerId``/``offerActorId``, CP-01-007), which
-            the ``add_report_to_case`` ledger entry needs and this CaseActor
+            to bare URI when ``None``. It is also where the report's Offer
+            arrives (its ``inReplyTo``, CP-01-007), which the
+            ``add_report_to_case`` ledger entry names and this CaseActor
             cannot look up for itself.
         actor_config: Optional configuration of the CaseActor itself.  Its
             ``protocol_default_embargo_duration`` is the fallback embargo
@@ -244,7 +245,9 @@ def create_case_proposal_received_tree(
             report the carried Offer offered (CSAF-02-001).
         stated_report_fields: What that Offer and its report state for the
             values a CSAF document can fill; they win (CSAF-02-003).
-        activity_id: The ``Create(CaseProposal)`` the claims records name.
+        case_inputs: The proposal's ``caseInputs``; when given, a new case
+            is built from them and *claims_readings* are not read
+            (CP-01-024).
 
     Returns:
         The root ``Sequence`` (intake, then the idempotency Selector), ready
@@ -263,7 +266,7 @@ def create_case_proposal_received_tree(
     # lookups agree on who the proposer is (#4772).
     proposer_uri = normalise_actor_id(proposer_uri)
 
-    offer_id, offer_actor_id = offer_provenance_from_proposal(proposal_dict)
+    offer_id = offer_id_from_proposal(proposal_dict)
 
     creation_act = create_case_from_proposal_act(
         report_id=report_id,
@@ -274,10 +277,9 @@ def create_case_proposal_received_tree(
         inline_report=inline_report,
         proposer_case_roles=proposer_case_roles,
         offer_id=offer_id,
-        offer_actor_id=offer_actor_id,
         claims_readings=claims_readings,
         stated_report_fields=stated_report_fields,
-        activity_id=activity_id,
+        case_inputs=case_inputs,
     )
     closed_case_arm = decline_closed_case_proposal_arm(
         report_id=report_id,

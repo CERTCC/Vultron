@@ -18,6 +18,7 @@ from typing import cast
 from unittest.mock import MagicMock
 
 import pytest
+from pydantic import ValidationError as PydanticValidationError
 
 from test.support.act_clock import ACT_AT
 from test.support.act_runner import run_in_act
@@ -47,13 +48,16 @@ from vultron.core.models.case_ledger import (
 )
 from vultron.core.models.case_ledger_entry import CaseLedgerEntry
 from vultron.core.models.events import MessageSemantics
-from vultron.core.models.events.sync import AnnounceLogEntryReceivedEvent
+from vultron.core.models.events.sync import AddLogEntryReceivedEvent
 from vultron.core.models.pending_assertion import PendingAssertionStore
 from vultron.core.models.received_activity_record import (
     ReceivedActivityRecord,
     ReceivedStage,
 )
-from vultron.core.models.use_case_result import HandlerDisposition
+from vultron.core.models.use_case_result import (
+    HandlerDisposition,
+    HandlerResult,
+)
 from vultron.core.ports.sync_activity import SyncActivityPort
 from vultron.core.services.held_ledger_announces import (
     held_ledger_announces,
@@ -62,10 +66,11 @@ from vultron.core.services.held_ledger_announces import (
 from vultron.core.services.received_holding import owes_replay
 from vultron.core.sync_helpers import reconstruct_tail_hash
 from vultron.core.use_cases.received.sync import (
-    AnnounceLedgerEntryReceivedUseCase,
+    AddLedgerEntryReceivedUseCase,
 )
 from vultron.errors import VultronBTInternalError, VultronWiringError
-from vultron.wire.as2.factories import announce_log_entry_activity
+from vultron.wire.as2.errors import VultronParseValidationError
+from vultron.wire.as2.factories import add_log_entry_activity
 from vultron.wire.as2.parser import parse_activity
 from vultron.wire.as2.vocab.objects.case_ledger_entry import (
     as_CaseLedgerEntry as WireCaseLedgerEntry,
@@ -84,7 +89,10 @@ def _make_entry(
         log_index=log_index,
         object_id="https://example.org/activities/act1",
         semantic_type="test_event",
-        payload_snapshot={"key": "value"},
+        payload_snapshot={
+            "id": "https://example.org/activities/act1",
+            "key": "value",
+        },
         prev_log_hash=prev_hash,
         received_at=ACT_AT,
     )
@@ -121,7 +129,7 @@ def first_entry() -> CaseLedgerEntry:
 
 
 @pytest.fixture
-def case_with_genesis(dl) -> VulnerabilityCase:
+def case_with_genesis(dl: SqliteDataLayer) -> VulnerabilityCase:
     """Create and store a VulnerabilityCase so genesis hash is known.
 
     Its roster names ``ACTOR_URI`` as CASE_MANAGER, the sender whose
@@ -133,7 +141,7 @@ def case_with_genesis(dl) -> VulnerabilityCase:
 
 
 @pytest.fixture
-def genesis_entry(case_with_genesis) -> CaseLedgerEntry:
+def genesis_entry(case_with_genesis: VulnerabilityCase) -> CaseLedgerEntry:
     """First entry whose prev_log_hash matches the per-case genesis hash."""
     return _make_entry(CASE_URI, 0, case_with_genesis.genesis_hash)
 
@@ -149,7 +157,7 @@ def _make_case(case_id: str = CASE_URI) -> VulnerabilityCase:
 
 class TestReconstructTailHash:
     @pytest.mark.spec("CLP-08-004")
-    def test_empty_log_returns_genesis(self, dl):
+    def test_empty_log_returns_genesis(self, dl: SqliteDataLayer) -> None:
         case = _make_case()
         dl.save(case)
         tail_hash, tail_index = reconstruct_tail_hash(CASE_URI, dl)
@@ -158,7 +166,7 @@ class TestReconstructTailHash:
         assert tail_index == -1
 
     @pytest.mark.spec("CLP-08-005")
-    def test_empty_log_no_case_raises(self, dl):
+    def test_empty_log_no_case_raises(self, dl: SqliteDataLayer) -> None:
         """Without a case in DataLayer, empty ledger raises VultronValidationError.
 
         Fail-closed: the ledger cannot be safely bootstrapped without a known
@@ -172,14 +180,18 @@ class TestReconstructTailHash:
             reconstruct_tail_hash(CASE_URI, dl)
 
     @pytest.mark.spec("SYNC-01-002")
-    def test_one_entry_returns_its_hash(self, dl, first_entry):
+    def test_one_entry_returns_its_hash(
+        self, dl: SqliteDataLayer, first_entry: CaseLedgerEntry
+    ) -> None:
         dl.save(first_entry)
         tail_hash, tail_index = reconstruct_tail_hash(CASE_URI, dl)
         assert tail_hash == first_entry.entry_hash
         assert tail_index == 0
 
     @pytest.mark.spec("SYNC-01-002")
-    def test_two_entries_returns_last_hash(self, dl, first_entry):
+    def test_two_entries_returns_last_hash(
+        self, dl: SqliteDataLayer, first_entry: CaseLedgerEntry
+    ) -> None:
         dl.save(first_entry)
         second = _make_entry(CASE_URI, 1, first_entry.entry_hash)
         dl.save(second)
@@ -188,7 +200,9 @@ class TestReconstructTailHash:
         assert tail_index == 1
 
     @pytest.mark.spec("SYNC-01-002")
-    def test_ignores_other_case_entries(self, dl, first_entry):
+    def test_ignores_other_case_entries(
+        self, dl: SqliteDataLayer, first_entry: CaseLedgerEntry
+    ) -> None:
         dl.save(first_entry)
         other = _make_entry("https://example.org/cases/other", 0, _ZERO_HASH)
         dl.save(other)
@@ -200,76 +214,87 @@ class TestReconstructTailHash:
 RECEIVER_URI = "https://example.org/actors/reporter"
 
 
-class TestAnnounceLedgerEntryReceivedUseCase:
-    def _make_event(
-        self, entry: CaseLedgerEntry
-    ) -> AnnounceLogEntryReceivedEvent:
+class TestAddLedgerEntryReceivedUseCase:
+    def _make_event(self, entry: CaseLedgerEntry) -> AddLogEntryReceivedEvent:
         wire_entry = WireCaseLedgerEntry.model_validate(
             with_times(WireCaseLedgerEntry, entry.model_dump(mode="json"))
         )
-        activity = announce_log_entry_activity(
+        activity = add_log_entry_activity(
             wire_entry, actor=ACTOR_URI, to=[RECEIVER_URI], at=authored_at()
         )
-        event = cast(AnnounceLogEntryReceivedEvent, received_event(activity))
+        event = cast(AddLogEntryReceivedEvent, received_event(activity))
         # The inbox adapter always sets receiving_actor_id in production; set
         # it here so the reject is enqueued against the receiving actor's
-        # outbox (matching send_announce_log_entry's explicit-actor queueing).
+        # outbox (matching send_add_log_entry's explicit-actor queueing).
         return event.model_copy(update={"receiving_actor_id": RECEIVER_URI})
 
     @pytest.mark.spec("SYNC-02-005")
     @pytest.mark.spec("CLP-02-002")
     @pytest.mark.spec("SYNC-02-004")
-    def test_inline_case_ledger_entry_round_trip(self, first_entry):
+    def test_inline_case_ledger_entry_round_trip(
+        self, first_entry: CaseLedgerEntry
+    ) -> None:
         """parse_activity must preserve inline as_CaseLedgerEntry fields (BUG-26041501).
 
-        Simulates the Finder receiving an Announce activity with a full inline
+        Simulates the Finder receiving an Add activity with a full inline
         as_CaseLedgerEntry dict via HTTP, and verifies the event's log_entry has all
         domain fields intact after the parse → extract pipeline.
         """
         body = {
-            "type": "Announce",
-            "id": "urn:uuid:test-announce-rt",
+            "type": "Add",
+            "id": "urn:uuid:test-add-rt",
             "actor": ACTOR_URI,
+            "target": f"{first_entry.context}/ledger",
+            "context": first_entry.context,
+            "inReplyTo": first_entry.payload_snapshot["id"],
             # Required on every inbound activity: the parser refuses one
             # without a sender-supplied claimed time (ISSUE-3149).
             "published": "2026-03-04T05:06:07+00:00",
             "object": first_entry.model_dump(mode="json", by_alias=True),
         }
         parsed = parse_activity(signed_body(body))
-        event = cast(AnnounceLogEntryReceivedEvent, received_event(parsed))
+        event = cast(AddLogEntryReceivedEvent, received_event(parsed))
         assert (
-            event.semantic_type == MessageSemantics.ANNOUNCE_CASE_LEDGER_ENTRY
+            event.semantic_type
+            == MessageSemantics.ADD_CASE_LEDGER_ENTRY_TO_LEDGER
         )
         assert event.log_entry is not None
-        assert event.log_entry.case_id == CASE_URI
+        assert event.log_entry.context == CASE_URI
 
     @pytest.mark.spec("SYNC-01-001")
     @pytest.mark.spec("SYNC-01-002")
-    def test_accepts_valid_first_entry(self, dl, genesis_entry):
+    def test_accepts_valid_first_entry(
+        self, dl: SqliteDataLayer, genesis_entry: CaseLedgerEntry
+    ) -> None:
         event = self._make_event(genesis_entry)
         assert (
-            event.semantic_type == MessageSemantics.ANNOUNCE_CASE_LEDGER_ENTRY
+            event.semantic_type
+            == MessageSemantics.ADD_CASE_LEDGER_ENTRY_TO_LEDGER
         )
 
-        uc = AnnounceLedgerEntryReceivedUseCase(dl, event)
+        uc = AddLedgerEntryReceivedUseCase(dl, event)
         run_in_act(uc)
 
         stored = dl.read(genesis_entry.id_)
         assert stored is not None
 
     @pytest.mark.spec("SYNC-03-001")
-    def test_rejects_entry_with_wrong_prev_hash(self, dl, first_entry):
+    def test_rejects_entry_with_wrong_prev_hash(
+        self, dl: SqliteDataLayer, first_entry: CaseLedgerEntry
+    ) -> None:
         """Entry whose prev_log_hash does not match local tail is rejected."""
         bad_entry = _make_entry(CASE_URI, 0, "deadbeef" * 8)
         event = self._make_event(bad_entry)
         sync_port = MagicMock(spec=SyncActivityPort)
-        uc = AnnounceLedgerEntryReceivedUseCase(dl, event, sync_port=sync_port)
+        uc = AddLedgerEntryReceivedUseCase(dl, event, sync_port=sync_port)
         run_in_act(uc)
         # Entry not stored
         assert dl.read(bad_entry.id_) is None
 
     @pytest.mark.spec("SYNC-03-001")
-    def test_mismatch_queues_reject_activity(self, dl, first_entry):
+    def test_mismatch_queues_reject_activity(
+        self, dl: SqliteDataLayer, first_entry: CaseLedgerEntry
+    ) -> None:
         """Hash mismatch causes a RejectLogEntryActivity to be queued (SYNC-03-001)."""
         # Pre-seed a good entry so tail_hash != the genesis hash
         dl.save(first_entry)
@@ -277,7 +302,7 @@ class TestAnnounceLedgerEntryReceivedUseCase:
         bad_entry = _make_entry(CASE_URI, 1, "badbadbadbadbad0" * 4)
         event = self._make_event(bad_entry)
         sync_port = SyncActivityAdapter(dl)
-        uc = AnnounceLedgerEntryReceivedUseCase(dl, event, sync_port=sync_port)
+        uc = AddLedgerEntryReceivedUseCase(dl, event, sync_port=sync_port)
         run_in_act(uc)
 
         # Bad entry still not stored
@@ -299,14 +324,16 @@ class TestAnnounceLedgerEntryReceivedUseCase:
 
     @pytest.mark.spec("SYNC-03-001")
     @pytest.mark.spec("SYNC-18-001")
-    def test_mismatch_reject_carries_tail_hash(self, dl, first_entry):
+    def test_mismatch_reject_carries_tail_hash(
+        self, dl: SqliteDataLayer, first_entry: CaseLedgerEntry
+    ) -> None:
         """The queued Reject states the local tail as its position (SYNC-18-001)."""
         dl.save(first_entry)
         bad_entry = _make_entry(CASE_URI, 1, "badbadbadbadbad0" * 4)
         event = self._make_event(bad_entry)
         sync_port = SyncActivityAdapter(dl)
         run_in_act(
-            AnnounceLedgerEntryReceivedUseCase(dl, event, sync_port=sync_port)
+            AddLedgerEntryReceivedUseCase(dl, event, sync_port=sync_port)
         )
 
         queued = dl.outbox_list()
@@ -317,14 +344,16 @@ class TestAnnounceLedgerEntryReceivedUseCase:
         assert position.log_index == first_entry.log_index
 
     @pytest.mark.spec("SYNC-03-001")
-    def test_mismatch_reject_addressed_to_sender(self, dl, first_entry):
+    def test_mismatch_reject_addressed_to_sender(
+        self, dl: SqliteDataLayer, first_entry: CaseLedgerEntry
+    ) -> None:
         """The queued Reject is addressed to the CaseActor who sent the Announce."""
         dl.save(first_entry)
         bad_entry = _make_entry(CASE_URI, 1, "badbadbadbadbad0" * 4)
         event = self._make_event(bad_entry)
         sync_port = SyncActivityAdapter(dl)
         run_in_act(
-            AnnounceLedgerEntryReceivedUseCase(dl, event, sync_port=sync_port)
+            AddLedgerEntryReceivedUseCase(dl, event, sync_port=sync_port)
         )
 
         queued = dl.outbox_list()
@@ -335,7 +364,9 @@ class TestAnnounceLedgerEntryReceivedUseCase:
     @pytest.mark.spec("SYNC-15-001")
     @pytest.mark.spec("SYNC-15-002")
     @pytest.mark.spec("CLP-08-005")
-    def test_missing_case_queues_reject_with_empty_tail_hash(self, dl):
+    def test_missing_case_queues_reject_with_empty_tail_hash(
+        self, dl: SqliteDataLayer
+    ) -> None:
         """Announce before VulnerabilityCase is seeded MUST send Reject (SYNC-15-001).
 
         When no VulnerabilityCase exists in the DataLayer, ReconstructChainTailNode
@@ -349,7 +380,7 @@ class TestAnnounceLedgerEntryReceivedUseCase:
         event = event.model_copy(update={"receiving_actor_id": RECEIVER_URI})
         sync_port = SyncActivityAdapter(dl)
         run_in_act(
-            AnnounceLedgerEntryReceivedUseCase(dl, event, sync_port=sync_port)
+            AddLedgerEntryReceivedUseCase(dl, event, sync_port=sync_port)
         )
 
         # Entry must NOT be stored (no case → cannot validate genesis)
@@ -373,55 +404,62 @@ class TestAnnounceLedgerEntryReceivedUseCase:
         assert getattr(reject_obj, "ledger_position", None) is None
 
     @pytest.mark.spec("SYNC-03-003")
-    def test_idempotent_second_accept(self, dl, first_entry):
+    def test_idempotent_second_accept(
+        self, dl: SqliteDataLayer, first_entry: CaseLedgerEntry
+    ) -> None:
         """Calling execute twice with the same entry stores it only once."""
         dl.save(first_entry)  # pre-store
         event = self._make_event(first_entry)
-        uc = AnnounceLedgerEntryReceivedUseCase(dl, event)
+        uc = AddLedgerEntryReceivedUseCase(dl, event)
         run_in_act(uc)  # should skip silently
         # Still exactly one entry for this case
         case_entries = [
             obj
             for obj in dl.list_objects("CaseLedgerEntry")
-            if getattr(obj, "case_id", None) == CASE_URI
+            if getattr(obj, "context", None) == CASE_URI
         ]
         assert len(case_entries) == 1
 
     @pytest.mark.spec("SYNC-01-007")
     @pytest.mark.spec("SYNC-01-002")
-    def test_sequential_chain(self, dl, genesis_entry):
+    def test_sequential_chain(
+        self, dl: SqliteDataLayer, genesis_entry: CaseLedgerEntry
+    ) -> None:
         """Accept two sequential entries; chain is maintained."""
         event0 = self._make_event(genesis_entry)
-        run_in_act(AnnounceLedgerEntryReceivedUseCase(dl, event0))
+        run_in_act(AddLedgerEntryReceivedUseCase(dl, event0))
 
         second = _make_entry(CASE_URI, 1, genesis_entry.entry_hash)
         event1 = self._make_event(second)
-        run_in_act(AnnounceLedgerEntryReceivedUseCase(dl, event1))
+        run_in_act(AddLedgerEntryReceivedUseCase(dl, event1))
 
         assert dl.read(genesis_entry.id_) is not None
         assert dl.read(second.id_) is not None
 
     @pytest.mark.spec("SYNC-13-007")
     @pytest.mark.spec("SYNC-13-004")
-    def test_semantic_type_is_correct(self, dl, first_entry):
+    def test_semantic_type_is_correct(
+        self, dl: SqliteDataLayer, first_entry: CaseLedgerEntry
+    ) -> None:
         event = self._make_event(first_entry)
         assert (
-            event.semantic_type == MessageSemantics.ANNOUNCE_CASE_LEDGER_ENTRY
+            event.semantic_type
+            == MessageSemantics.ADD_CASE_LEDGER_ENTRY_TO_LEDGER
         )
         assert event.log_entry is not None
-        assert event.log_entry.case_id == CASE_URI
+        assert event.log_entry.context == CASE_URI
 
 
 def _announce_event(
     entry: CaseLedgerEntry, actor: str = ACTOR_URI, to: str = RECEIVER_URI
-) -> AnnounceLogEntryReceivedEvent:
-    """The received ``Announce`` of *entry* from *actor*, as delivered."""
+) -> AddLogEntryReceivedEvent:
+    """The received ``Add`` of *entry* from *actor*, as delivered."""
     event = ledger_announce_event(entry, actor=actor, to=to)
     return event.model_copy(update={"receiving_actor_id": RECEIVER_URI})
 
 
 class TestOutOfOrderAnnounceBuffering:
-    """Out-of-order ``Announce(CaseLedgerEntry)`` must not permanently drop
+    """Out-of-order ``Add(CaseLedgerEntry)`` must not permanently drop
     entries; the replica converges to a contiguous prefix regardless of
     delivery order (issue #1556, SYNC-10-004).  What is held and replayed is
     the ``Announce`` that was received (SYNC-14-009).
@@ -446,11 +484,11 @@ class TestOutOfOrderAnnounceBuffering:
         sync_port: SyncActivityPort,
         replay: RecordingInboxReplay,
     ) -> None:
-        """Deliver *entry*, then each held Announce its tree replays."""
+        """Deliver *entry*, then each held Add its tree replays."""
 
-        def run(event: AnnounceLogEntryReceivedEvent) -> None:
+        def run(event: AddLogEntryReceivedEvent) -> None:
             run_in_act(
-                AnnounceLedgerEntryReceivedUseCase(
+                AddLedgerEntryReceivedUseCase(
                     dl, event, sync_port=sync_port, inbox_replay=replay
                 )
             )
@@ -462,7 +500,7 @@ class TestOutOfOrderAnnounceBuffering:
         return {
             obj.log_index
             for obj in dl.list_objects("CaseLedgerEntry")
-            if getattr(obj, "case_id", None) == CASE_URI
+            if getattr(obj, "context", None) == CASE_URI
             and isinstance(obj, CaseLedgerEntry)
         }
 
@@ -470,15 +508,15 @@ class TestOutOfOrderAnnounceBuffering:
     @pytest.mark.spec("SYNC-14-001")
     @pytest.mark.spec("SYNC-14-005")
     def test_forward_gap_holds_the_received_announce(
-        self, dl, case_with_genesis
-    ):
-        """A forward-gap entry is held as the ``Announce`` that arrived, its
+        self, dl: SqliteDataLayer, case_with_genesis: VulnerabilityCase
+    ) -> None:
+        """A forward-gap entry is held as the ``Add`` that arrived, its
         body as intake recorded it, and no ledger entry is stored."""
         _, e1 = self._chain(case_with_genesis, 2)
         event = _announce_event(e1)
 
         run_in_act(
-            AnnounceLedgerEntryReceivedUseCase(
+            AddLedgerEntryReceivedUseCase(
                 dl, event, sync_port=MagicMock(spec=SyncActivityPort)
             )
         )
@@ -497,8 +535,8 @@ class TestOutOfOrderAnnounceBuffering:
 
     @pytest.mark.spec("SYNC-14-009")
     def test_commit_replays_the_held_announce_without_running_it(
-        self, dl, case_with_genesis
-    ):
+        self, dl: SqliteDataLayer, case_with_genesis: VulnerabilityCase
+    ) -> None:
         """Committing e0 with e1's Announce held replays that Announce, by
         its own id, and runs no second tree in the same ``execute()``
         (SYNC-14-009, CLP-10-005)."""
@@ -508,7 +546,7 @@ class TestOutOfOrderAnnounceBuffering:
         replay = RecordingInboxReplay()
 
         result = run_in_act(
-            AnnounceLedgerEntryReceivedUseCase(
+            AddLedgerEntryReceivedUseCase(
                 dl,
                 _announce_event(e0),
                 sync_port=MagicMock(spec=SyncActivityPort),
@@ -528,8 +566,8 @@ class TestOutOfOrderAnnounceBuffering:
     @pytest.mark.spec("SYNC-14-009")
     @pytest.mark.spec("VM-08-002")
     def test_the_replay_is_the_announce_that_was_received(
-        self, dl, case_with_genesis
-    ):
+        self, dl: SqliteDataLayer, case_with_genesis: VulnerabilityCase
+    ) -> None:
         """The replayed delivery is the received Announce: same id, same
         sender, and the first delivery's body as its evidence.  Nothing is
         built or attributed to the CASE_MANAGER."""
@@ -538,7 +576,7 @@ class TestOutOfOrderAnnounceBuffering:
         hold_received(dl, e1_event)
         replay = RecordingInboxReplay()
         run_in_act(
-            AnnounceLedgerEntryReceivedUseCase(
+            AddLedgerEntryReceivedUseCase(
                 dl,
                 _announce_event(e0),
                 sync_port=MagicMock(spec=SyncActivityPort),
@@ -553,7 +591,9 @@ class TestOutOfOrderAnnounceBuffering:
         assert replayed.received_evidence == e1_event.received_evidence
 
     @pytest.mark.spec("SYNC-14-009")
-    def test_only_the_next_successor_is_replayed(self, dl, case_with_genesis):
+    def test_only_the_next_successor_is_replayed(
+        self, dl: SqliteDataLayer, case_with_genesis: VulnerabilityCase
+    ) -> None:
         """With e1 and e2 held, committing e0 replays e1 alone: e1's own
         delivery replays e2, so the use case has no drain loop."""
         e0, e1, e2 = self._chain(case_with_genesis, 3)
@@ -563,7 +603,7 @@ class TestOutOfOrderAnnounceBuffering:
         replay = RecordingInboxReplay()
 
         run_in_act(
-            AnnounceLedgerEntryReceivedUseCase(
+            AddLedgerEntryReceivedUseCase(
                 dl,
                 _announce_event(e0),
                 sync_port=MagicMock(spec=SyncActivityPort),
@@ -578,8 +618,8 @@ class TestOutOfOrderAnnounceBuffering:
 
     @pytest.mark.spec("SYNC-14-009")
     def test_missing_replay_port_is_a_wiring_error(
-        self, dl, case_with_genesis
-    ):
+        self, dl: SqliteDataLayer, case_with_genesis: VulnerabilityCase
+    ) -> None:
         """No port with a successor waiting is a composition fault: the
         handler raises and the Announce stays held, never applied inline."""
         e0, e1 = self._chain(case_with_genesis, 2)
@@ -587,7 +627,7 @@ class TestOutOfOrderAnnounceBuffering:
 
         with pytest.raises(VultronBTInternalError, match="inbox_replay"):
             run_in_act(
-                AnnounceLedgerEntryReceivedUseCase(
+                AddLedgerEntryReceivedUseCase(
                     dl,
                     _announce_event(e0),
                     sync_port=MagicMock(spec=SyncActivityPort),
@@ -599,7 +639,9 @@ class TestOutOfOrderAnnounceBuffering:
 
     @pytest.mark.spec("CSB-19-001")
     @pytest.mark.spec("CSB-19-003")
-    def test_cascade_replays_in_log_index_order(self, dl, case_with_genesis):
+    def test_cascade_replays_in_log_index_order(
+        self, dl: SqliteDataLayer, case_with_genesis: VulnerabilityCase
+    ) -> None:
         """A held run replays one Announce at a time, in ``log_index`` order,
         whatever order it arrived in, so CS guards see the entries in causal
         order (CSB-19-001) and a P-state entry precedes the ET entry after it
@@ -616,7 +658,9 @@ class TestOutOfOrderAnnounceBuffering:
         assert self._present_indices(dl) == {0, 1, 2, 3, 4}
 
     @pytest.mark.spec("CSB-19-002")
-    def test_holding_evaluates_no_cs_invariant(self, dl, case_with_genesis):
+    def test_holding_evaluates_no_cs_invariant(
+        self, dl: SqliteDataLayer, case_with_genesis: VulnerabilityCase
+    ) -> None:
         """An out-of-order CS entry is held, not checked: a status entry whose
         payload would fail its apply is DEFERRED, not refused, at receipt."""
         e0 = _make_entry(CASE_URI, 0, case_with_genesis.genesis_hash)
@@ -625,13 +669,16 @@ class TestOutOfOrderAnnounceBuffering:
             log_index=2,
             object_id="https://example.org/activities/status-2",
             semantic_type="add_case_status_to_case",
-            payload_snapshot={"not": "a case status"},
+            payload_snapshot={
+                "id": "https://example.org/activities/status-2",
+                "not": "a case status",
+            },
             prev_log_hash=e0.entry_hash,
             received_at=ACT_AT,
         ).to_ledger_entry()
 
         result = run_in_act(
-            AnnounceLedgerEntryReceivedUseCase(
+            AddLedgerEntryReceivedUseCase(
                 dl,
                 _announce_event(status_entry),
                 sync_port=MagicMock(spec=SyncActivityPort),
@@ -644,8 +691,8 @@ class TestOutOfOrderAnnounceBuffering:
     @pytest.mark.spec("SYNC-14-001")
     @pytest.mark.spec("SYNC-14-003")
     def test_reversed_delivery_converges_to_contiguous_prefix(
-        self, dl, case_with_genesis
-    ):
+        self, dl: SqliteDataLayer, case_with_genesis: VulnerabilityCase
+    ) -> None:
         """Delivering a 3-entry chain fully reversed (2, 1, 0) must leave all
         three entries stored — no entry is permanently dropped.
         """
@@ -662,8 +709,8 @@ class TestOutOfOrderAnnounceBuffering:
     @pytest.mark.spec("SYNC-14-001")
     @pytest.mark.spec("SYNC-14-003")
     def test_single_gap_then_predecessor_clicks_into_place(
-        self, dl, case_with_genesis
-    ):
+        self, dl: SqliteDataLayer, case_with_genesis: VulnerabilityCase
+    ) -> None:
         """Index 1 arriving before index 0 must be held and applied once
         index 0 lands (the minimal out-of-order case).
         """
@@ -687,8 +734,8 @@ class TestOutOfOrderAnnounceBuffering:
 
     @pytest.mark.spec("SYNC-14-003")
     def test_multi_gap_cascade_drains_all_successors(
-        self, dl, case_with_genesis
-    ):
+        self, dl: SqliteDataLayer, case_with_genesis: VulnerabilityCase
+    ) -> None:
         """With 4, 5 and 6 held, delivering 3 must cascade-drain all of
         them once the gap at index 3 is closed.
 
@@ -719,8 +766,8 @@ class TestOutOfOrderAnnounceBuffering:
     @pytest.mark.spec("SYNC-14-003")
     @pytest.mark.spec("SYNC-03-002")
     def test_replayed_entries_out_of_order_still_converge(
-        self, dl, case_with_genesis
-    ):
+        self, dl: SqliteDataLayer, case_with_genesis: VulnerabilityCase
+    ) -> None:
         """The CaseActor replay path (SYNC-03-002) sends each missing entry as
         a separate ``Announce`` over an unordered transport.  Those replays flow
         through the *same* receive path, so out-of-order replays are held
@@ -745,13 +792,16 @@ class TestOutOfOrderAnnounceBuffering:
 class TestHeldAnnounceBound:
     """The holding area is bounded per case (SYNC-14-006)."""
 
-    def _held_event(self, index: int) -> AnnounceLogEntryReceivedEvent:
+    def _held_event(self, index: int) -> AddLogEntryReceivedEvent:
         return _announce_event(_make_entry(CASE_URI, index, f"{index:064x}"))
 
     @pytest.mark.spec("SYNC-14-006")
     def test_full_area_drops_the_farthest_ahead_announce(
-        self, dl, case_with_genesis, caplog
-    ):
+        self,
+        dl: SqliteDataLayer,
+        case_with_genesis: VulnerabilityCase,
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
         near, far = (
             self._held_event(3),
             self._held_event(9),
@@ -776,12 +826,12 @@ class TestHeldAnnounceBound:
         # it leaves no archive (SYNC-14-013, ADR-0154).
         assert far.activity_id not in _replays_owed(dl)
         assert received_record(dl, far.activity_id) is None
-        assert "dropped the Announce" in caplog.text
+        assert "dropped the Add" in caplog.text
 
     @pytest.mark.spec("SYNC-14-006")
     def test_full_area_does_not_hold_a_farther_announce(
-        self, dl, case_with_genesis
-    ):
+        self, dl: SqliteDataLayer, case_with_genesis: VulnerabilityCase
+    ) -> None:
         for index in (3, 5):
             hold_received(dl, self._held_event(index))
         farther = self._held_event(9)
@@ -800,9 +850,9 @@ class TestHeldAnnounceBound:
 
     @pytest.mark.spec("SYNC-14-001")
     def test_a_second_announce_of_a_held_entry_is_not_held_again(
-        self, dl, case_with_genesis
-    ):
-        """A redelivered entry under another Announce id leaves the first
+        self, dl: SqliteDataLayer, case_with_genesis: VulnerabilityCase
+    ) -> None:
+        """A redelivered entry under another Add id leaves the first
         Announce held, alone."""
         entry = _make_entry(CASE_URI, 4, "4" * 64)
         first, second = _announce_event(entry), _announce_event(entry)
@@ -815,7 +865,9 @@ class TestHeldAnnounceBound:
         assert _replays_owed(dl) == [first.activity_id]
 
     @pytest.mark.spec("SYNC-14-001")
-    def test_a_fork_replaces_the_held_announce(self, dl, case_with_genesis):
+    def test_a_fork_replaces_the_held_announce(
+        self, dl: SqliteDataLayer, case_with_genesis: VulnerabilityCase
+    ) -> None:
         """A different entry under the same predecessor replaces the held
         Announce, replay claim included."""
         entry = _make_entry(CASE_URI, 4, "4" * 64)
@@ -824,7 +876,10 @@ class TestHeldAnnounceBound:
             log_index=4,
             object_id="https://example.org/activities/fork",
             semantic_type="test_event",
-            payload_snapshot={"fork": True},
+            payload_snapshot={
+                "id": "https://example.org/activities/fork",
+                "fork": True,
+            },
             prev_log_hash="4" * 64,
             received_at=ACT_AT,
         ).to_ledger_entry()
@@ -838,7 +893,9 @@ class TestHeldAnnounceBound:
         assert _replays_owed(dl) == [forked.activity_id]
 
     @pytest.mark.spec("CLP-10-017")
-    def test_holding_an_unrecorded_announce_is_a_wiring_error(self, dl):
+    def test_holding_an_unrecorded_announce_is_a_wiring_error(
+        self, dl: SqliteDataLayer
+    ) -> None:
         """Intake records every activity its doors admit; holding one it did
         not record would hold nothing."""
         entry = _make_entry(CASE_URI, 4, "4" * 64)
@@ -850,7 +907,7 @@ class TestHeldAnnounceBound:
 
 
 class TestPreGenesisAnnounceBuffering:
-    """A pre-genesis ``Announce(CaseLedgerEntry)`` — one that arrives before the
+    """A pre-genesis ``Add(CaseLedgerEntry)`` — one that arrives before the
     ``VulnerabilityCase`` is seeded, so the per-case genesis hash is unavailable
     (CLP-08-005) — MUST be held rather than permanently dropped, and MUST
     drain into the local ledger once the case is seeded (issue #2186, #2180,
@@ -864,7 +921,9 @@ class TestPreGenesisAnnounceBuffering:
 
     @pytest.mark.spec("SYNC-15-001")
     @pytest.mark.spec("SYNC-15-004")
-    def test_pre_genesis_entry_is_held_not_dropped(self, dl):
+    def test_pre_genesis_entry_is_held_not_dropped(
+        self, dl: SqliteDataLayer
+    ) -> None:
         """With no case seeded, the Announce is held (not dropped) and a
         Reject is still sent as the loss backstop (SYNC-15-001)."""
         case = _make_case()  # deliberately NOT saved — pre-genesis window
@@ -872,7 +931,7 @@ class TestPreGenesisAnnounceBuffering:
         sync_port = SyncActivityAdapter(dl)
 
         run_in_act(
-            AnnounceLedgerEntryReceivedUseCase(
+            AddLedgerEntryReceivedUseCase(
                 dl, _announce_event(entry), sync_port=sync_port
             )
         )
@@ -885,7 +944,9 @@ class TestPreGenesisAnnounceBuffering:
         assert len(dl.outbox_list()) == 1
 
     @pytest.mark.spec("SYNC-15-001")
-    def test_pre_genesis_entry_logs_no_error(self, dl, caplog):
+    def test_pre_genesis_entry_logs_no_error(
+        self, dl: SqliteDataLayer, caplog: pytest.LogCaptureFixture
+    ) -> None:
         """The pre-genesis window is self-healing, so it logs no ERROR.
 
         A replica that does not hold the case cannot be its CASE_MANAGER
@@ -898,7 +959,7 @@ class TestPreGenesisAnnounceBuffering:
 
         with caplog.at_level(logging.DEBUG):
             run_in_act(
-                AnnounceLedgerEntryReceivedUseCase(
+                AddLedgerEntryReceivedUseCase(
                     dl,
                     _announce_event(entry),
                     sync_port=SyncActivityAdapter(dl),
@@ -914,14 +975,16 @@ class TestPreGenesisAnnounceBuffering:
         assert errors == []
 
     @pytest.mark.spec("SYNC-15-001")
-    def test_own_echo_for_missing_case_is_refused_at_error(self, dl, caplog):
-        """The CASE_MANAGER's own echoed Announce still needs its case.
+    def test_own_echo_for_missing_case_is_refused_at_error(
+        self, dl: SqliteDataLayer, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        """The CASE_MANAGER's own echoed Add still needs its case.
 
-        Its sender is the receiving actor, and the actor that announces an
+        Its sender is the receiving actor, and the actor that adds an
         entry holds the case's canonical ledger, so a case it does not hold
         is a Regime 1 anomaly (ADR-0087, #5513).  The path stage reads the
-        absent case as the no-case path, which for a peer's Announce is the
-        self-healing pre-genesis window; ``AnnouncedEntryIsNotOwnEchoNode``
+        absent case as the no-case path, which for a peer's Add is the
+        self-healing pre-genesis window; ``AddedEntryIsNotOwnEchoNode``
         is what keeps this delivery out of it, reporting the anomaly at ERROR
         and refusing it rather than letting the store buffer its own entry
         and ask itself for the case.
@@ -931,7 +994,7 @@ class TestPreGenesisAnnounceBuffering:
 
         with caplog.at_level(logging.DEBUG):
             result = run_in_act(
-                AnnounceLedgerEntryReceivedUseCase(
+                AddLedgerEntryReceivedUseCase(
                     dl,
                     _announce_event(entry, actor=RECEIVER_URI),
                     sync_port=SyncActivityAdapter(dl),
@@ -944,7 +1007,7 @@ class TestPreGenesisAnnounceBuffering:
             for r in caplog.records
             if r.levelno >= logging.ERROR
         ]
-        assert any("AnnouncedEntryIsNotOwnEcho:" in m for m in errors), errors
+        assert any("AddedEntryIsNotOwnEcho:" in m for m in errors), errors
         # The entry is neither stored nor held, and nothing is asked for.
         assert dl.read(entry.id_) is None
         assert held_depth(dl, CASE_URI) == 0
@@ -952,15 +1015,22 @@ class TestPreGenesisAnnounceBuffering:
 
     @pytest.mark.spec("SYNC-03-006")
     @pytest.mark.spec("SYNC-15-004")
-    def test_pre_genesis_entry_with_bad_hash_is_not_held(self, dl):
+    def test_pre_genesis_entry_with_bad_hash_is_not_held(
+        self, dl: SqliteDataLayer
+    ) -> None:
         """A tampered entry for an unseeded case is refused, not held."""
         case = _make_case()  # deliberately NOT saved — pre-genesis window
         entry = _make_entry(CASE_URI, 0, case.genesis_hash).model_copy(
-            update={"payload_snapshot": {"tampered": True}}
+            update={
+                "payload_snapshot": {
+                    "id": "https://example.org/activities/act1",
+                    "tampered": True,
+                }
+            }
         )
 
         result = run_in_act(
-            AnnounceLedgerEntryReceivedUseCase(
+            AddLedgerEntryReceivedUseCase(
                 dl,
                 _announce_event(entry),
                 sync_port=SyncActivityAdapter(dl),
@@ -977,8 +1047,8 @@ class TestPreGenesisAnnounceBuffering:
         assert dl.outbox_list() == []
 
 
-class TestAnnounceLedgerEntryDisposition:
-    """Each ``Announce(CaseLedgerEntry)`` exit reports what happened (#2255).
+class TestAddLedgerEntryDisposition:
+    """Each ``Add(CaseLedgerEntry)`` exit reports what happened (#2255).
 
     APPLIED reads as "processed" in the InboxOutcome.  A duplicate or a
     self-echo is a no-op (SKIPPED), a held entry is DEFERRED, and an entry
@@ -989,10 +1059,12 @@ class TestAnnounceLedgerEntryDisposition:
 
     def _make_event(
         self, entry: CaseLedgerEntry, actor: str = ACTOR_URI
-    ) -> AnnounceLogEntryReceivedEvent:
+    ) -> AddLogEntryReceivedEvent:
         return _announce_event(entry, actor=actor)
 
-    def _seed_case_managed_by(self, dl, manager_id: str) -> None:
+    def _seed_case_managed_by(
+        self, dl: SqliteDataLayer, manager_id: str
+    ) -> None:
         from vultron.enums.roles import CVDRole
         from vultron.wire.as2.vocab.objects.case_participant import (
             as_CaseParticipant,
@@ -1019,9 +1091,14 @@ class TestAnnounceLedgerEntryDisposition:
         case.actor_participant_index[manager_id] = manager.id_
         dl.create(case)
 
-    def _run(self, dl, event, replay=None):
+    def _run(
+        self,
+        dl: SqliteDataLayer,
+        event: AddLogEntryReceivedEvent,
+        replay: RecordingInboxReplay | None = None,
+    ) -> HandlerResult:
         return run_in_act(
-            AnnounceLedgerEntryReceivedUseCase(
+            AddLedgerEntryReceivedUseCase(
                 dl,
                 event,
                 sync_port=SyncActivityAdapter(dl),
@@ -1031,7 +1108,9 @@ class TestAnnounceLedgerEntryDisposition:
         )
 
     @pytest.mark.spec("HP-01-003")
-    def test_chain_extending_entry_is_applied(self, dl, genesis_entry):
+    def test_chain_extending_entry_is_applied(
+        self, dl: SqliteDataLayer, genesis_entry: CaseLedgerEntry
+    ) -> None:
         result = self._run(dl, self._make_event(genesis_entry))
 
         assert result.disposition == HandlerDisposition.APPLIED
@@ -1039,7 +1118,9 @@ class TestAnnounceLedgerEntryDisposition:
     @pytest.mark.spec("SYNC-13-009")
     @pytest.mark.spec("HP-01-003")
     @pytest.mark.spec("SYNC-03-003")
-    def test_already_stored_entry_is_skipped(self, dl, genesis_entry):
+    def test_already_stored_entry_is_skipped(
+        self, dl: SqliteDataLayer, genesis_entry: CaseLedgerEntry
+    ) -> None:
         dl.save(genesis_entry)
 
         result = self._run(dl, self._make_event(genesis_entry))
@@ -1048,7 +1129,9 @@ class TestAnnounceLedgerEntryDisposition:
 
     @pytest.mark.spec("HP-01-003")
     @pytest.mark.spec("SYNC-03-001")
-    def test_hash_mismatch_is_refused(self, dl, first_entry):
+    def test_hash_mismatch_is_refused(
+        self, dl: SqliteDataLayer, first_entry: CaseLedgerEntry
+    ) -> None:
         """A stale or forked entry is answered with Reject, so it is REFUSED."""
         dl.save(first_entry)
         bad_entry = _make_entry(CASE_URI, 1, "badbadbadbadbad0" * 4)
@@ -1067,10 +1150,17 @@ class TestAnnounceLedgerEntryDisposition:
     @pytest.mark.spec("SYNC-03-012")
     @pytest.mark.spec("HP-01-003")
     @pytest.mark.spec("SYNC-03-006")
-    def test_entry_failing_its_own_hash_is_refused(self, dl, genesis_entry):
+    def test_entry_failing_its_own_hash_is_refused(
+        self, dl: SqliteDataLayer, genesis_entry: CaseLedgerEntry
+    ) -> None:
         """A tampered entry is REFUSED with the integrity reason, not stored."""
         tampered = genesis_entry.model_copy(
-            update={"payload_snapshot": {"tampered": True}}
+            update={
+                "payload_snapshot": {
+                    **genesis_entry.payload_snapshot,
+                    "tampered": True,
+                }
+            }
         )
 
         result = self._run(dl, self._make_event(tampered))
@@ -1088,12 +1178,17 @@ class TestAnnounceLedgerEntryDisposition:
     @pytest.mark.spec("HP-01-003")
     @pytest.mark.spec("SYNC-03-006")
     def test_tampered_copy_of_stored_entry_is_refused_not_skipped(
-        self, dl, genesis_entry
-    ):
+        self, dl: SqliteDataLayer, genesis_entry: CaseLedgerEntry
+    ) -> None:
         """The already-stored shortcut does not hide a failed hash check."""
         dl.save(genesis_entry)
         tampered = genesis_entry.model_copy(
-            update={"payload_snapshot": {"tampered": True}}
+            update={
+                "payload_snapshot": {
+                    **genesis_entry.payload_snapshot,
+                    "tampered": True,
+                }
+            }
         )
 
         result = self._run(dl, self._make_event(tampered))
@@ -1102,13 +1197,15 @@ class TestAnnounceLedgerEntryDisposition:
         assert result.reason is not None
         assert "SYNC-03-006" in result.reason
         stored = dl.read(genesis_entry.id_)
-        assert stored is not None
+        assert isinstance(stored, CaseLedgerEntry)
         assert stored.payload_snapshot == genesis_entry.payload_snapshot
 
     @pytest.mark.spec("HP-01-016")
     @pytest.mark.spec("HP-01-003")
     @pytest.mark.spec("SYNC-14-001")
-    def test_forward_gap_entry_is_deferred(self, dl, case_with_genesis):
+    def test_forward_gap_entry_is_deferred(
+        self, dl: SqliteDataLayer, case_with_genesis: VulnerabilityCase
+    ) -> None:
         e0 = _make_entry(CASE_URI, 0, case_with_genesis.genesis_hash)
         e1 = _make_entry(CASE_URI, 1, e0.entry_hash)
 
@@ -1119,7 +1216,9 @@ class TestAnnounceLedgerEntryDisposition:
 
     @pytest.mark.spec("HP-01-003")
     @pytest.mark.spec("SYNC-14-003")
-    def test_entry_that_closes_a_gap_is_applied(self, dl, case_with_genesis):
+    def test_entry_that_closes_a_gap_is_applied(
+        self, dl: SqliteDataLayer, case_with_genesis: VulnerabilityCase
+    ) -> None:
         e0 = _make_entry(CASE_URI, 0, case_with_genesis.genesis_hash)
         e1 = _make_entry(CASE_URI, 1, e0.entry_hash)
         replay = RecordingInboxReplay()
@@ -1137,7 +1236,7 @@ class TestAnnounceLedgerEntryDisposition:
 
     @pytest.mark.spec("HP-01-003")
     @pytest.mark.spec("SYNC-15-004")
-    def test_pre_genesis_entry_is_deferred(self, dl):
+    def test_pre_genesis_entry_is_deferred(self, dl: SqliteDataLayer) -> None:
         case = _make_case()  # deliberately NOT saved — pre-genesis window
         entry = _make_entry(CASE_URI, 0, case.genesis_hash)
 
@@ -1148,7 +1247,9 @@ class TestAnnounceLedgerEntryDisposition:
     @pytest.mark.spec("HP-01-003")
     @pytest.mark.spec("SYNC-15-001")
     @pytest.mark.spec("SYNC-14-006")
-    def test_unheld_pre_genesis_entry_is_refused(self, dl, monkeypatch):
+    def test_unheld_pre_genesis_entry_is_refused(
+        self, dl: SqliteDataLayer, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         """With the holding area full and the entry the farthest ahead, the
         entry is only answered with Reject."""
         from vultron.core.services import held_ledger_announces as held_mod
@@ -1163,7 +1264,9 @@ class TestAnnounceLedgerEntryDisposition:
 
     @pytest.mark.spec("HP-01-003")
     @pytest.mark.spec("SYNC-13-006")
-    def test_announce_from_non_case_actor_is_refused(self, dl, first_entry):
+    def test_announce_from_non_case_actor_is_refused(
+        self, dl: SqliteDataLayer, first_entry: CaseLedgerEntry
+    ) -> None:
         self._seed_case_managed_by(dl, ACTOR_URI)
 
         result = self._run(
@@ -1177,7 +1280,9 @@ class TestAnnounceLedgerEntryDisposition:
         assert dl.read(first_entry.id_) is None
 
     @pytest.mark.spec("HP-01-003")
-    def test_case_manager_self_echo_is_skipped(self, dl, first_entry):
+    def test_case_manager_self_echo_is_skipped(
+        self, dl: SqliteDataLayer, first_entry: CaseLedgerEntry
+    ) -> None:
         """The CaseActor's own fan-out echoing back is a delivery receipt."""
         self._seed_case_managed_by(dl, RECEIVER_URI)
 
@@ -1187,8 +1292,8 @@ class TestAnnounceLedgerEntryDisposition:
 
     @pytest.mark.spec("HP-01-003")
     def test_case_manager_refuses_announce_from_another_actor(
-        self, dl, first_entry
-    ):
+        self, dl: SqliteDataLayer, first_entry: CaseLedgerEntry
+    ) -> None:
         self._seed_case_managed_by(dl, RECEIVER_URI)
 
         result = self._run(
@@ -1208,14 +1313,14 @@ class TestUnaddressedAnnounceActsOnNothing:
     @pytest.mark.spec("HP-01-005")
     @pytest.mark.spec("HP-01-012")
     def test_refused_copy_replays_nothing_and_clears_no_assertion(
-        self, dl, case_with_genesis
-    ):
+        self, dl: SqliteDataLayer, case_with_genesis: VulnerabilityCase
+    ) -> None:
         """The same delivery addressed to the receiver commits e0 and replays
         e1 (``test_commit_replays_the_held_announce_without_running_it``);
         unaddressed, the door refuses it before either happens."""
         genesis = _make_entry(CASE_URI, 0, case_with_genesis.genesis_hash)
         successor = _make_entry(CASE_URI, 1, genesis.entry_hash)
-        # The successor's Announce waits for the genesis entry the copy
+        # The successor's Add waits for the genesis entry the copy
         # announces, so an admitted copy would replay it.
         hold_received(dl, _announce_event(successor))
         pending = PendingAssertionStore()
@@ -1230,7 +1335,7 @@ class TestUnaddressedAnnounceActsOnNothing:
         )
 
         result = run_in_act(
-            AnnounceLedgerEntryReceivedUseCase(
+            AddLedgerEntryReceivedUseCase(
                 dl,
                 copy,
                 sync_port=sync_port,
@@ -1253,3 +1358,82 @@ class TestUnaddressedAnnounceActsOnNothing:
         )
         assert sync_port.mock_calls == []
         assert dl.list_objects("CaseLedgerEntry") == []
+
+
+class TestAddLedgerEntryShapeAtTheEdge:
+    """An ``Add(CaseLedgerEntry)`` misnaming its ledger, case or act is refused.
+
+    The ``Add`` names the case's ledger in ``target``, the case in
+    ``context`` and the committed act in ``inReplyTo`` (ADR-0204), so a
+    replica reads all three from the message.  One that contradicts its own
+    entry fails extraction, before any tree runs (ADR-0032).
+    """
+
+    _ACT_ID = "https://example.org/activities/act1"
+
+    def _body(self) -> dict:
+        entry = _make_entry(CASE_URI, 0, _ZERO_HASH)
+        activity = add_log_entry_activity(
+            entry=WireCaseLedgerEntry.model_validate(
+                with_times(WireCaseLedgerEntry, entry.model_dump(mode="json"))
+            ),
+            actor="https://example.org/actors/case-actor",
+            to=["https://example.org/actors/replica"],
+            at=authored_at(),
+        )
+        return activity.model_dump(
+            by_alias=True, exclude_none=True, mode="json"
+        )
+
+    @pytest.mark.spec("SYNC-02-006")
+    @pytest.mark.spec("SYNC-02-007")
+    def test_a_well_formed_add_reads_its_ledger_and_act(self) -> None:
+        event = cast(
+            AddLogEntryReceivedEvent,
+            received_event(parse_activity(self._body())),
+        )
+        assert event.ledger_id == f"{CASE_URI}/ledger"
+        assert event.context_id == CASE_URI
+        assert event.acknowledged_act_id == self._ACT_ID
+
+    @pytest.mark.spec("SYNC-02-008")
+    @pytest.mark.spec("SYNC-02-010")
+    @pytest.mark.parametrize(
+        ("key", "value", "slot"),
+        [
+            ("target", "https://example.org/cases/other/ledger", "target"),
+            ("target", None, "ledger_id"),
+            ("inReplyTo", "https://example.org/activities/other", "inReplyTo"),
+            ("inReplyTo", None, "acknowledged_act_id"),
+        ],
+        ids=[
+            "other-ledger",
+            "no-ledger",
+            "other-act",
+            "no-act",
+        ],
+    )
+    def test_a_misnamed_add_is_refused_at_extraction(
+        self, key: str, value: str | None, slot: str
+    ) -> None:
+        body = self._body()
+        if value is None:
+            del body[key]
+        else:
+            body[key] = value
+        with pytest.raises(PydanticValidationError, match=slot):
+            received_event(parse_activity(body))
+
+    @pytest.mark.spec("SYNC-02-008")
+    @pytest.mark.spec("CLP-14-012")
+    @pytest.mark.spec("HP-08-015")
+    def test_an_add_naming_another_case_is_refused_at_the_parse_edge(
+        self,
+    ) -> None:
+        """The entry names its case in ``context``, so the Add's own
+        ``context`` naming another case is two cases on one act, refused
+        before extraction (HP-08-015)."""
+        body = self._body()
+        body["context"] = "https://example.org/cases/other"
+        with pytest.raises(VultronParseValidationError, match="HP-08-015"):
+            parse_activity(body)

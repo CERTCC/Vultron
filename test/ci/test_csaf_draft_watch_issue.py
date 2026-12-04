@@ -23,6 +23,7 @@ from test.ci._fake_gh import UNTHEMED_ISSUE, FakeGh, install_fake_gh
 from test.ci._workflows import REPO_ROOT, WORKFLOWS_DIR
 from vultron.metadata.csaf.draft_watch import (
     EXIT_CHANGED,
+    FRONTMATTER_FILE,
     PROFILES_FILE,
     TESTCASES_FILE,
     WATCHED_SCHEMA_DIRS,
@@ -197,7 +198,10 @@ def test_the_workflow_checks_out_what_the_comparison_reads() -> None:
     for watched in WATCHED_SCHEMA_DIRS:
         assert f"{watched}**" in head
     for path in (str(PROFILES_FILE), str(TESTCASES_FILE)):
-        assert path in head and path in pinned
+        assert path in head
+        assert path in pinned
+    # The stage is compared with the pin record, so only the head needs it.
+    assert str(FRONTMATTER_FILE) in head
 
 
 def test_the_workflow_opens_the_issue_only_on_a_reported_change() -> None:

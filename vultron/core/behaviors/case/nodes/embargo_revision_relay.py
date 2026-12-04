@@ -54,7 +54,10 @@ from vultron.core.behaviors.helpers import (
 )
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.participants.recipients import invitation_recipients
-from vultron.errors import BtNodePreconditionError, VultronError
+from vultron.errors import (
+    BtNodePreconditionError,
+    VultronError,
+)
 
 if TYPE_CHECKING:
     from vultron.config.actor import ActorConfig
@@ -83,6 +86,12 @@ class RelayCreationTimeRevisionNode(RelayEmbargoInviteToEachNode):
     revision from the case: the registration left it as the case's one open
     proposal.  A redelivered proposal whose case was already created skips
     the initialization, publishes no candidate, and relays nothing.
+
+    **The Invite names the case proposal in ``inReplyTo``** (CM-24-020):
+    both parties' terms reached the CASE_MANAGER in it — the owner's actor
+    default and the reporter's proposed embargo it carries (EP-04-003,
+    CP-01-010) — so it is the request the relay carries out whichever party
+    lost.
 
     **The Invite's id is derived** from the proposal that created the case
     (*answers*), the case, the revision and the invitee, never minted
@@ -143,7 +152,7 @@ class RelayCreationTimeRevisionNode(RelayEmbargoInviteToEachNode):
     }
 
     @classmethod
-    def _domain_port_remappings(cls) -> dict[str, str]:
+    def _relay_input_remappings(cls) -> dict[str, str]:
         return {
             "case_id": "/case_id",
             CANDIDATE_KEY: f"/{CANDIDATE_KEY}",
@@ -178,10 +187,11 @@ class RelayCreationTimeRevisionNode(RelayEmbargoInviteToEachNode):
         except VultronError as exc:
             # The proposal was already accepted and the case initialized, so
             # this is a fault in the manager's own records, never the
-            # sender's.  BTBridge reads a VultronError as a protocol outcome,
-            # so it is re-raised as the internal error it is, which the
-            # handler raises rather than refusing (ADR-0095), as the base
-            # relay does for its own store's anomalies.
+            # sender's.  BTBridge reads an escaping VultronRefusalError as a
+            # refusal, so every domain error here is re-raised as the internal
+            # error it is, which the handler raises rather than refusing
+            # (ADR-0095, BTND-09-004), as the base relay does for its own
+            # store's anomalies.
             raise RuntimeError(
                 f"{self.name}: cannot relay the creation-time revision on"
                 f" case '{self._case_id}': {exc}"

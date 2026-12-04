@@ -131,8 +131,10 @@ Invoke the `orient-agent` skill.
      line and has no comment from the user confirming or overriding it: ask
      that decision now, with the recommended answer as the recommended option
      (`issue-creation-requirements.md`). Record the answer as an issue
-     comment and proceed with it. Unattended, or on silence: stop, with the
-     decision stated.
+     comment and proceed with it. Unattended, or on silence: when the
+     behavior is outside what agents may build, or a "no" would throw away
+     most of the work, stop with the decision stated; otherwise build the
+     recommended answer and queue it (`shared/deciding-and-queuing.md` § 6).
 
 6. **Pre-claim AC verification gate** — fetch the issue body and verify
    each acceptance criterion against `origin/main` HEAD before claiming:
@@ -254,8 +256,10 @@ focus hints, notes and glossary sections `deepen-context` read.
       through `create-issue` (type `Task`, reason `opened-as separate-defect`,
       a `size:` from its AC count, `blocks` the current issue, the current
       issue's Epic as the suggested parent, a `Governing specs:` line), and
-      stop. Unattended, or on silence: stop, with the open question stated
-      on the current issue.
+      stop. Unattended, or on silence: when the behavior is outside what
+      agents may build, or a "no" would throw away most of the work, stop
+      with the open question stated on the current issue; otherwise build
+      your choice and queue it (`shared/deciding-and-queuing.md` § 6).
 
    Never stop at "can't do X until someone writes the test". Writing the test
    is the move that unblocks it. A learning file is not a substitute for any
@@ -333,9 +337,10 @@ later) are separate decisions. Apply
   way to get the PR merged, and do not park the rationale in a learning file as a
   substitute for doing the work. Only second-order findings are eligible, apart
   from the missing check of Phase 4 step 4, tier 2.
-- Inverts a premise the issue or its specs/ADRs rested on → Gate 2: explain the
-  overturned premise, ask if/what to file. On silence (unattended), **halt** —
-  leave the PR blocked rather than acting on the new premise unreviewed.
+- Inverts a premise the issue or its specs/ADRs rested on → Gate 2: rewrite the
+  premise where it is written, build on it, and queue it with the overturned
+  premise explained (`shared/deciding-and-queuing.md` § 4). The PR stays in
+  draft until the maintainer answers, on silence too.
 
 ### Phase 6 — Validate
 
@@ -344,10 +349,11 @@ later) are separate decisions. Apply
    ```bash
    G=.agents/skills/shared/run-if-changed.sh
    uv run ruff check --fix && uv run ruff format
-   uv run ruff check && "$G" mypy vultron/ test/ .mypy.ini uv.lock -- uv run mypy
+   uv run ruff check && "$G" pyright-changed-main vultron/ test/ pyrightconfig.json uv.lock -- uv run pyright-changed
    ```
 
-   ruff and mypy, never pyright: CI owns it (PAD-18-026, PAD-18-027).
+   ruff over the repository and pyright on the changed files; the
+   whole-project pyright run is CI's (PAD-18-026, PAD-18-027).
 
    Do **not** run `pytest` here. The local gate — the linters plus the
    branch diff's targeted test set — runs once before the first push, in

@@ -99,7 +99,7 @@ the CaseActor here?". Conflating any two has produced bugs.
 The canonical object is a neutral `CaseLedgerEntry`, not a renamed copy of the
 activity and not the transport envelope. It carries the asserted activity (or a
 deterministic snapshot of it) plus the CASE_MANAGER's recording metadata
-(`log_index`, `entry_hash`, `received_at`, `prev_log_hash`, `term`). `Announce`
+(`log_index`, `entry_hash`, `received_at`, `prev_log_hash`, `term`). `Add`
 is only the replication wrapper around it.
 
 Replicas need the asserted content to rebuild state, so the hash chain is
@@ -146,13 +146,18 @@ Only admitted assertions enter the ledger; there is no disposition field.
   needs an answer of its own: the close-case tree's CM-23-011 refusal takes the
   notice too. A tree whose refusals must be answered otherwise names a
   registered `RefusalNoticeExemption` (`case/nodes/refusal_notice.py`) that says
-  how, pinned by `test_received_tree_refusal_notice.py`. A sender-guard refusal and a
-  `SKIPPED` repeat get none, and neither does a CASE_MANAGER's refusal of its own
-  activity (`EmitRefusalNoticeNode` skips it): a notice to itself is refused on
-  arrival (CLP-02-005). A guard that can fail as a repeat implements
+  how, pinned by `test_received_tree_refusal_notice.py`. A `SKIPPED` repeat gets
+  none, and neither does a CASE_MANAGER's refusal of its own activity
+  (`EmitRefusalNoticeNode` skips it): a notice to itself is refused on arrival
+  (CLP-02-005). A guard that can fail as a repeat implements
   `ReportsIdempotentRepeat` (`behaviors/idempotency.py`), or the stage reads its
   repeat as a refusal and answers it. The reason is read by the sender, so it
   names the sender's own standing only.
+- A sender-guard refusal is answered by the sender guard's own door stage, which
+  the factory builds around every guard (CLP-10-085): a participant of the case
+  that has not left it is sent the notice, and any other sender nothing, because
+  an answer would tell an outsider the case exists (CLP-05-006, CLP-05-010). The
+  door's stage reads the path stage's answer, never a second role check.
 - A refusal notice is a `Refuse`, never a plain `Reject`, so a refusal of an
   `Invite` or an `Offer` reaches the refusal-notice use case, not the decline's;
   a participant's `Reject` of a request stays a decline (ADR-0196). Reason: the
@@ -266,7 +271,7 @@ has the verbatim asserted AS2 activity (or a deterministic normalization) as its
 `payloadSnapshot`, followed by its consequence entries (CLP-07-021).
 
 **Belongs:** `Offer(VulnerabilityReport)`, `Add(Note)`, `Add(ParticipantStatus)`,
-`Offer`/`Add`/`Reject(EmbargoEvent)`, the stub and full-case `Invite`s with
+`Offer`/`Update(EmbargoEvent)`, the stub and full-case `Invite`s with
 their `Accept`/`Reject` (routed through the CASE_MANAGER, PCR-08),
 `Announce(VulnerabilityCase)`, and any other activity that changes
 protocol-visible state.
@@ -281,9 +286,9 @@ events, and anything whose `payloadSnapshot` would be empty or whose
 force replicas to filter it, make the chain sensitive to runtime timing, and stop
 operators adding log detail freely.
 
-### `Announce` Envelope vs. `payloadSnapshot` Actor
+### `Add` Envelope vs. `payloadSnapshot` Actor
 
-The `Announce` envelope's `actor` is always the CASE_MANAGER. The
+The `Add` envelope's `actor` is always the CASE_MANAGER. The
 `payloadSnapshot.actor` keeps the original asserter, and replicas apply the
 snapshot's asserter. Never rewrite `payloadSnapshot.actor` to the CASE_MANAGER;
 it erases provenance (CLP-07-003).
@@ -308,7 +313,7 @@ CLP-07-013); the act's own entry changes nothing on a replica.
 ### A Sent Message Is Committed After Its Outbox Write (SYNC-09-002)
 
 Queue the activity, then commit the entry that records it; only
-`Announce(CaseLedgerEntry)` follows its commit, because it delivers the record
+`Add(CaseLedgerEntry)` follows its commit, because it delivers the record
 (SYNC-09-002, SBT-04-004, ADR-0119). A retry must rebuild the activity under its
 first id or it sends it twice; see
 [outbox-delivery-reliability](outbox-delivery-reliability.md) § "A Response to an
@@ -366,8 +371,9 @@ Rules:
    value stays a schema fault. A nested whole object without `published` is
    refused too, at any depth, except an actor profile, a collection or an
    `EmbargoConsent` row; a typed reference, a URI and a `Link` carry no time,
-   and a case preview is a projection of the object it names (CLP-15-011,
-   ADR-0198, ADR-0205). An omitted `updated` is carried as
+   and a case preview is a projection of the object it names, read with its
+   contents as its sender showed them (CLP-15-011, MV-12-006, ADR-0198,
+   ADR-0205). An omitted `updated` is carried as
    absent (CLP-15-007). Rebuild core
    objects from a snapshot through `project_wire_snapshot_to_core`, never
    `Model.model_validate(snapshot)`,
@@ -454,7 +460,7 @@ A computable hash still leaves a targeted-DoS gap; the planned fix is in
 
 ## Snapshots Are the Body Sent
 
-- `EmitInviteActorToCaseNode` commits its entry through
+- The stub Invite emit (`_StubInviteEmitBase`) commits its entry through
   `create_commit_log_entry_tree`, and every entry passes
   `_validate_canonical_entry`; there is no bypass (CLP-04-007).
 - The `payloadSnapshot` is `json.loads(activity_blob)`, the exact blob the outbox

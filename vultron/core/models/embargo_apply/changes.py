@@ -53,12 +53,12 @@ class RegisterStepKind(StrEnum):
 
     #: The ``Invite(EmbargoEvent)`` that proposes a new embargo.
     PROPOSE = auto()
-    #: The owner's ``Add(EmbargoEvent)[target=VulnerabilityCase]``; supersedes the
+    #: The owner's ``Update(EmbargoEvent{status: ACTIVE})``; supersedes the
     #: embargo in force, if any.
     ACTIVATE = auto()
-    #: The owner's ``Reject(EmbargoEvent)[target=VulnerabilityCase]``.
+    #: The owner's ``Update(EmbargoEvent{status: REJECTED})``.
     REJECT = auto()
-    #: ``Remove(EmbargoEvent)``; cancels every open proposal.
+    #: termination ``Update(EmbargoEvent)``; cancels every open proposal.
     TERMINATE = auto()
     #: A threat signal (CS ``P``, ``X`` or ``A``) abandoning one open proposal
     #: while no embargo is in force (EMB-16-001).
@@ -75,7 +75,7 @@ class RegisterStep(ValidatedAssignmentMixin, BaseModel):
     ``TERMINATE`` ends that embargo and refuses a register whose embargo in
     force is another one, so a replica never ends "whatever is active
     locally".  ``termination`` is required on ``TERMINATE`` and refused
-    otherwise: the what and, when recorded, the why the ``TERMINATED`` entry
+    otherwise: the cause, when recorded, that the ``TERMINATED`` entry
     stores.
     """
 
@@ -134,6 +134,7 @@ class RegisterStep(ValidatedAssignmentMixin, BaseModel):
         register = case.embargo_register
         match self.kind:
             case RegisterStepKind.PROPOSE:
+                assert isinstance(self.embargo, EmbargoEvent)  # checked above
                 return proposal_changes(self.embargo)
             case RegisterStepKind.ACTIVATE:
                 return activation_changes(register, self.embargo_id)

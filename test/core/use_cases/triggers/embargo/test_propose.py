@@ -105,6 +105,51 @@ def test_propose_embargo_updates_case_state_via_bt_path(
     assert not activity_of(result).get("to")
 
 
+@pytest.mark.spec("RF-08-005")
+@pytest.mark.spec("CM-24-023")
+@pytest.mark.spec("RF-08-006")
+def test_the_case_managers_own_proposal_starts_the_thread_its_entries_follow(
+    finder_actor_and_dl: tuple[as_Service, SqliteDataLayer],
+) -> None:
+    """The CASE_MANAGER's own proposal starts a thread; what follows names it.
+
+    The proposal names nothing, and the consent rows and the case-status
+    snapshot that follow it name it in ``inReplyTo`` (RF-08-005, ADR-0204).
+    """
+    finder, finder_dl = finder_actor_and_dl
+    case = _build_unbound_case_with_case_manager(finder_dl, finder.id_)
+    before = len(ledger_entries(finder_dl, case.id_))
+
+    run_in_act(
+        SvcProposeEmbargoUseCase(
+            finder_dl,
+            ProposeEmbargoTriggerRequest(
+                actor_id=finder.id_,
+                case_id=case.id_,
+                end_time=datetime.now(tz=UTC) + timedelta(days=7),
+            ),
+            trigger_activity=TriggerActivityAdapter(finder_dl),
+            sync_port=SyncActivityAdapter(finder_dl),
+            wire_render_port=As2WireRenderAdapter(),
+            clock=SystemClock(),
+        )
+    )
+
+    new = ledger_entries(finder_dl, case.id_)[before:]
+    (proposal,) = [
+        e for e in new if e.semantic_type == EMBARGO_INVITE_SEMANTIC_TYPE
+    ]
+    caused = [e for e in new if e is not proposal]
+    assert "inReplyTo" not in proposal.payload_snapshot
+    assert {e.semantic_type for e in caused} >= {
+        "add_case_status_to_case",
+        "create_embargo_consent",
+    }
+    assert {e.payload_snapshot.get("inReplyTo") for e in caused} == {
+        proposal.payload_snapshot["id"]
+    }
+
+
 @pytest.mark.spec("EP-09-010")
 @pytest.mark.spec("VAM-05-005")
 def test_the_case_managers_own_proposal_names_it_in_target(
@@ -153,7 +198,7 @@ def test_the_case_managers_own_proposal_names_it_in_target(
 
 @pytest.mark.spec("CS-13-002")
 @pytest.mark.parametrize(
-    "offset, refused",
+    ("offset", "refused"),
     [
         (-timedelta(days=1), True),
         (timedelta(0), True),

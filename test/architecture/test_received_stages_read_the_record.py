@@ -34,7 +34,7 @@ keyed on the shape, never on a class name:
    ``lambda: seen_door.rerun`` the seen-before door's retired ``rerun`` flag
    was read through.
 2. **A blackboard key.**  A handling node reads a key whose last writer, in
-   tick order, is a door node.  A ``CaseIdScope`` seeds ``/case_id`` for its
+   tick order, is a door node.  An ``ActKeyScope`` seeds ``/case_id`` for its
    own subtree, so a read inside one is the scope's.
 
 The one reference admitted is the path answer (:data:`PATH_ANSWER_READS`),
@@ -55,12 +55,13 @@ from collections.abc import Iterator
 
 import py_trees
 import pytest
+from py_trees.behaviour import Behaviour
 
 from test.architecture._received_tree_builds import built_received_trees
+from vultron.core.behaviors.act_key_scope import ActKeyScope
 from vultron.core.behaviors.case.receive_stages.tree import (
     ReceivedActivityTree,
 )
-from vultron.core.behaviors.case_id_scope import CaseIdScope
 
 _Finding = tuple[str, str, str]
 """(handling node class, what it reads through, door node class)."""
@@ -85,6 +86,14 @@ _STRUCTURE = frozenset(
 PATH_ANSWER_READS: frozenset[_Finding] = frozenset(
     {("CheckReceivedPathNode", "stage", "ReceivedPathNode")}
 )
+
+
+#: The handling-node reads of a door-written key that predate this check,
+#: each owned by the open issue that removes it.  Shrink-only: the test
+#: fails on a new finding and on a listed one that is gone, so delete an
+#: entry when its finding goes.  Empty since the report trees moved their
+#: case lookup into the tree, ahead of the doors (#6476).
+KNOWN_DOOR_KEY_READS: frozenset[tuple[tuple[str, str], _Finding]] = frozenset()
 
 
 def _nodes_in(value: object, depth: int = 0) -> Iterator[object]:
@@ -162,9 +171,17 @@ def reference_findings(tree: ReceivedActivityTree) -> set[_Finding]:
 
 
 def _keys(node: py_trees.behaviour.Behaviour, *, written: bool) -> set[str]:
+    """The blackboard paths *node* reads or writes, after port remapping.
+
+    A port is registered under its own name and remapped to the path it
+    reads or writes, so the path is the remapped one: a port named
+    ``case_id`` remapped to ``/ledger_position/case_id`` writes no
+    ``/case_id``.
+    """
     keys: set[str] = set()
     for client in getattr(node, "blackboards", []):
-        keys |= (client.write | client.exclusive) if written else client.read
+        names = (client.write | client.exclusive) if written else client.read
+        keys |= {client.remappings.get(name, name) for name in names}
     return keys
 
 
@@ -186,9 +203,10 @@ def key_findings(tree: ReceivedActivityTree) -> set[_Finding]:
                     )
         for key in _keys(node, written=True):
             last[key] = node
-        if isinstance(node, CaseIdScope):
+        if isinstance(node, ActKeyScope):
             scoped = dict(last)
-            scoped["/case_id"] = node
+            for seeded in node.seeds:
+                scoped[seeded.path] = node
             for child in node.children:
                 walk(child, scoped)
             return
@@ -217,7 +235,9 @@ def set_up_trees() -> dict[tuple[str, str], py_trees.behaviour.Behaviour]:
 @pytest.mark.spec("CLP-10-082")
 @pytest.mark.spec("CLP-10-073")
 @pytest.mark.spec("CLP-10-074")
-def test_no_handling_node_holds_a_door_node(set_up_trees) -> None:
+def test_no_handling_node_holds_a_door_node(
+    set_up_trees: dict[tuple[str, str], Behaviour],
+) -> None:
     found = {
         finding: site
         for site, root in set_up_trees.items()
@@ -235,7 +255,9 @@ def test_no_handling_node_holds_a_door_node(set_up_trees) -> None:
 @pytest.mark.spec("CLP-10-082")
 @pytest.mark.spec("CLP-10-073")
 @pytest.mark.spec("CLP-10-074")
-def test_no_handling_node_reads_a_key_a_door_wrote(set_up_trees) -> None:
+def test_no_handling_node_reads_a_key_a_door_wrote(
+    set_up_trees: dict[tuple[str, str], Behaviour],
+) -> None:
     keys_seen = {
         key
         for root in set_up_trees.values()
@@ -243,14 +265,20 @@ def test_no_handling_node_reads_a_key_a_door_wrote(set_up_trees) -> None:
         for key in _keys(node, written=False)
     }
     # Non-vacuous: the trees were set up, so their nodes' keys are known.
-    assert "/case_id" in keys_seen and "/activity" in keys_seen
+    assert "/case_id" in keys_seen
+    assert "/activity" in keys_seen
     found = {
         (site, finding)
         for site, root in set_up_trees.items()
         for tree in _received_trees(root)
         for finding in key_findings(tree)
     }
-    assert found == set(), sorted(found)
+    assert found == KNOWN_DOOR_KEY_READS, (
+        "a handling-tree node reads a key a door wrote; read the record or"
+        " the store instead (ADR-0154): new"
+        f" {sorted(found - KNOWN_DOOR_KEY_READS)}; listed but no longer"
+        f" found (delete the entry): {sorted(KNOWN_DOOR_KEY_READS - found)}"
+    )
 
 
 class _Leaf(py_trees.behaviour.Behaviour):

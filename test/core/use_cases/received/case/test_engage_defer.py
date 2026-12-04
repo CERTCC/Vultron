@@ -46,7 +46,10 @@ from vultron.core.models.events.case import (
 )
 from vultron.core.models.participant_status import ParticipantStatus
 from vultron.core.models.refusal_wording import with_refusal_group
-from vultron.core.models.use_case_result import HandlerDisposition
+from vultron.core.models.use_case_result import (
+    HandlerDisposition,
+    HandlerResult,
+)
 from vultron.core.states.rm import RM
 from vultron.core.use_cases.received.case.engage_defer import (
     DeferCaseReceivedUseCase,
@@ -87,11 +90,11 @@ class TestEngageDeferCaseBTFailureReason:
     _CASE_MANAGER_ID = "https://example.org/actors/coordinator-failreason"
 
     @pytest.fixture
-    def case_id(self):
+    def case_id(self) -> str:
         return "urn:uuid:338a1bc3-0000-0000-0000-000000000001"
 
     @pytest.fixture
-    def dl(self, case_id):
+    def dl(self, case_id: str) -> SqliteDataLayer:
         """The receiver's store, holding the case but no sender record."""
         dl = SqliteDataLayer(
             "sqlite:///:memory:",
@@ -103,7 +106,7 @@ class TestEngageDeferCaseBTFailureReason:
         return dl
 
     @pytest.fixture
-    def actor_id(self):
+    def actor_id(self) -> str:
         return "https://example.org/actors/vendor"
 
     def _engage_event(
@@ -139,8 +142,12 @@ class TestEngageDeferCaseBTFailureReason:
         )
 
     def test_engage_case_failure_reason_is_nonempty(
-        self, dl, actor_id, case_id, caplog
-    ):
+        self,
+        dl: SqliteDataLayer,
+        actor_id: str,
+        case_id: str,
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
         """EngageCaseBT WARNING includes a non-empty failure reason.
 
         When SenderIsParticipantNode fails (no participant record),
@@ -178,8 +185,12 @@ class TestEngageDeferCaseBTFailureReason:
         )
 
     def test_defer_case_failure_reason_is_nonempty(
-        self, dl, actor_id, case_id, caplog
-    ):
+        self,
+        dl: SqliteDataLayer,
+        actor_id: str,
+        case_id: str,
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
         """DeferCaseBT WARNING includes a non-empty failure reason.
 
         When SenderIsParticipantNode fails (no participant record),
@@ -238,14 +249,14 @@ class TestEngageCaseStoresNoEmbeddedParticipants:
     _OTHER_PARTICIPANT_ID = f"{_CASE_ID}/participants/finder"
 
     @pytest.fixture
-    def dl(self):
+    def dl(self) -> SqliteDataLayer:
         return SqliteDataLayer(
             "sqlite:///:memory:",
             actor_id=self._CASE_MANAGER_ID,
         )
 
     @pytest.fixture
-    def dl_holding_the_sender(self, dl):
+    def dl_holding_the_sender(self, dl: SqliteDataLayer) -> SqliteDataLayer:
         """The receiver's case, listing the sender's own participant."""
         dl.create(
             make(
@@ -266,7 +277,7 @@ class TestEngageCaseStoresNoEmbeddedParticipants:
         return dl
 
     @pytest.fixture
-    def case_with_inline_participant(self):
+    def case_with_inline_participant(self) -> VulnerabilityCase:
         """VulnerabilityCase carrying the sender's and another participant
         inline; the receiver holds no record of the other one."""
         participants = [
@@ -290,7 +301,9 @@ class TestEngageCaseStoresNoEmbeddedParticipants:
         return case
 
     @pytest.fixture
-    def engage_event_with_inline_case(self, case_with_inline_participant):
+    def engage_event_with_inline_case(
+        self, case_with_inline_participant: VulnerabilityCase
+    ) -> EngageCaseReceivedEvent:
         return with_evidence(
             EngageCaseReceivedEvent(
                 ledger_position=TEST_SENDER_POSITION,
@@ -307,7 +320,9 @@ class TestEngageCaseStoresNoEmbeddedParticipants:
             )
         )
 
-    def _execute(self, dl, event):
+    def _execute(
+        self, dl: SqliteDataLayer, event: EngageCaseReceivedEvent
+    ) -> HandlerResult:
         return run_in_act(
             EngageCaseReceivedUseCase(
                 dl,
@@ -320,8 +335,10 @@ class TestEngageCaseStoresNoEmbeddedParticipants:
 
     @pytest.mark.spec("CLP-07-013")
     def test_an_admitted_senders_snapshot_records_are_not_stored(
-        self, dl_holding_the_sender, engage_event_with_inline_case
-    ):
+        self,
+        dl_holding_the_sender: SqliteDataLayer,
+        engage_event_with_inline_case: EngageCaseReceivedEvent,
+    ) -> None:
         """Only the records the case file already holds stay; none is added."""
         self._execute(dl_holding_the_sender, engage_event_with_inline_case)
 
@@ -329,8 +346,10 @@ class TestEngageCaseStoresNoEmbeddedParticipants:
 
     @pytest.mark.spec("HP-01-006")
     def test_a_refused_senders_snapshot_stores_nothing(
-        self, dl, engage_event_with_inline_case
-    ):
+        self,
+        dl: SqliteDataLayer,
+        engage_event_with_inline_case: EngageCaseReceivedEvent,
+    ) -> None:
         """The sender guard runs before the snapshot steps: an Engage from a
         sender the receiver cannot place in the case writes nothing (#4696).
         """
@@ -341,7 +360,9 @@ class TestEngageCaseStoresNoEmbeddedParticipants:
         assert dl.read(self._OTHER_PARTICIPANT_ID) is None
         assert dl.list_objects("CaseParticipant") == []
 
-    def test_bare_string_participant_is_not_stored(self, dl):
+    def test_bare_string_participant_is_not_stored(
+        self, dl: SqliteDataLayer
+    ) -> None:
         """When case_participants contains bare strings, nothing is stored.
 
         store_embedded_participants is idempotent on strings; no error and
@@ -395,14 +416,14 @@ class TestEngageCaseLedgerCommit:
     _CM_PARTICIPANT_ID = f"{_CASE_ID}/participants/coordinator"
 
     @pytest.fixture
-    def dl(self):
+    def dl(self) -> SqliteDataLayer:
         return SqliteDataLayer(
             "sqlite:///:memory:",
             actor_id=self._CASE_MANAGER_ID,
         )
 
     @pytest.fixture
-    def seeded_dl(self, dl):
+    def seeded_dl(self, dl: SqliteDataLayer) -> SqliteDataLayer:
         return self._seed(dl)
 
     @classmethod
@@ -493,8 +514,8 @@ class TestEngageCaseLedgerCommit:
         )
 
     def test_engage_case_commits_ledger_entry_when_receiving_actor_is_case_manager(
-        self, seeded_dl
-    ):
+        self, seeded_dl: SqliteDataLayer
+    ) -> None:
         """EngageCaseReceivedUseCase commits an engage_case ledger entry.
 
         The receiving actor (CaseManager) must be the executing actor so
@@ -529,30 +550,30 @@ class TestEngageCaseLedgerCommit:
 
     @staticmethod
     def _queued_announces(dl: SqliteDataLayer) -> list[as_Announce]:
-        """Queued case-update Announces, minus the ledger fan-out.
+        """Queued case-update Announces.
 
-        Each committed entry is also announced to the participants
-        (SYNC-02-003); that replication is not the case broadcast checked here.
+        Each committed entry also goes to the participants as an
+        ``Add(CaseLedgerEntry)`` (SYNC-02-003, ADR-0204); that replication is
+        not an ``Announce``, so it is not counted with the case broadcast.
         """
         queued = [dl.read(activity_id) for activity_id in dl.outbox_list()]
-        return [
-            a
-            for a in queued
-            if isinstance(a, as_Announce)
-            and not isinstance(a.object_, CaseLedgerEntry)
-        ]
+        return [a for a in queued if isinstance(a, as_Announce)]
 
     @pytest.mark.spec("CM-06-003")
-    def test_engage_received_by_case_manager_broadcasts(self, seeded_dl):
+    @pytest.mark.spec("RF-08-005")
+    def test_engage_received_by_case_manager_broadcasts(
+        self, seeded_dl: SqliteDataLayer
+    ) -> None:
         """The CASE_MANAGER announces the updated case under its own URL.
 
         The ``Announce``'s ``actor`` is the CASE_MANAGER, so a recipient knows
         whom to fetch current case state from (CM-06-001, CM-06-003).
         """
+        event = self._engage_event(seeded_dl)
         run_in_act(
             EngageCaseReceivedUseCase(
                 seeded_dl,
-                self._engage_event(seeded_dl),
+                event,
                 trigger_activity=TriggerActivityAdapter(seeded_dl),
                 wire_render_port=As2WireRenderAdapter(),
                 sync_port=SyncActivityAdapter(seeded_dl),
@@ -562,12 +583,14 @@ class TestEngageCaseLedgerCommit:
         announces = self._queued_announces(seeded_dl)
         assert len(announces) == 1
         assert announces[0].actor == self._CASE_MANAGER_ID
+        # The case copy names the received Join it follows (RF-08-005).
+        assert announces[0].in_reply_to == event.activity_id
 
     @pytest.mark.spec("CM-10-004")
     @pytest.mark.spec("PCR-02-006")
     def test_engage_broadcast_withholds_the_case_from_an_inert_participant(
-        self, seeded_dl, caplog
-    ):
+        self, seeded_dl: SqliteDataLayer, caplog: pytest.LogCaptureFixture
+    ) -> None:
         """An invited-but-not-joined participant gets no case announcement.
 
         The exclusions node names it in one operator-visible line, and the
@@ -621,7 +644,7 @@ class TestEngageCaseLedgerCommit:
         assert "CM-10-004" in withheld[0]
 
     @pytest.mark.spec("HP-01-005")
-    def test_engage_received_by_non_case_manager_is_refused(self):
+    def test_engage_received_by_non_case_manager_is_refused(self) -> None:
         """A participant that is not the CASE_MANAGER refuses the Join.
 
         ``BroadcastCaseUpdateNode`` authors the ``Announce`` as the executing
@@ -664,8 +687,8 @@ class TestEngageCaseLedgerCommit:
         assert dl.list_objects("CaseLedgerEntry") == []
 
     def test_engage_without_receiving_actor_executes_as_store_owner(
-        self, seeded_dl
-    ):
+        self, seeded_dl: SqliteDataLayer
+    ) -> None:
         """No ``receiving_actor_id`` → the store's owner, never the sender.
 
         The fallback used to be ``request.actor_id``, so the CASE_MANAGER's own
@@ -687,10 +710,14 @@ class TestEngageCaseLedgerCommit:
 
         # The act, then the status it wrote as its own entry (CLP-07-013).
         assert [
-            e.semantic_type for e in seeded_dl.list_objects("CaseLedgerEntry")
+            e.semantic_type
+            for e in seeded_dl.list_objects("CaseLedgerEntry")
+            if isinstance(e, CaseLedgerEntry)
         ] == ["engage_case", "add_participant_status_to_participant"]
 
-    def test_engage_case_transitions_vendor_rm_to_accepted(self, seeded_dl):
+    def test_engage_case_transitions_vendor_rm_to_accepted(
+        self, seeded_dl: SqliteDataLayer
+    ) -> None:
         """EngageCaseReceivedUseCase still transitions the engaging actor's RM to ACCEPTED.
 
         Verifies that fixing the receiving_actor_id does not break the RM
@@ -732,7 +759,9 @@ class TestEngageCaseLedgerCommit:
         )
         return self._engage_event(dl).model_copy(update={"object_": snapshot})
 
-    def _execute(self, dl: SqliteDataLayer, event: EngageCaseReceivedEvent):
+    def _execute(
+        self, dl: SqliteDataLayer, event: EngageCaseReceivedEvent
+    ) -> HandlerResult:
         return run_in_act(
             EngageCaseReceivedUseCase(
                 dl,
@@ -745,7 +774,7 @@ class TestEngageCaseLedgerCommit:
 
     @pytest.mark.spec("CLP-10-006")
     @pytest.mark.spec("CLP-10-010")
-    def test_a_refused_engage_stores_no_carried_embargo(self):
+    def test_a_refused_engage_stores_no_carried_embargo(self) -> None:
         """A refusal writes nothing: the carried embargo is stored only as an
         effect of the committed act, never among the guards (#5395).
 
@@ -775,7 +804,9 @@ class TestEngageCaseLedgerCommit:
         assert dl.read(embargo.id_) is None
 
     @pytest.mark.spec("AKM-03-005")
-    def test_an_admitted_engage_stores_no_carried_embargo(self, seeded_dl):
+    def test_an_admitted_engage_stores_no_carried_embargo(
+        self, seeded_dl: SqliteDataLayer
+    ) -> None:
         """A Join names its case, so the admitted act stores nothing of a
         case another sender still carries in it (ADR-0165)."""
         embargo = self._carried_embargo()
@@ -801,14 +832,14 @@ class TestDeferCaseLedgerCommit:
     _CM_PARTICIPANT_ID = f"{_CASE_ID}/participants/coordinator"
 
     @pytest.fixture
-    def dl(self):
+    def dl(self) -> SqliteDataLayer:
         return SqliteDataLayer(
             "sqlite:///:memory:",
             actor_id=self._CASE_MANAGER_ID,
         )
 
     @pytest.fixture
-    def seeded_dl(self, dl):
+    def seeded_dl(self, dl: SqliteDataLayer) -> SqliteDataLayer:
         return self._seed(dl)
 
     @classmethod
@@ -891,8 +922,8 @@ class TestDeferCaseLedgerCommit:
         )
 
     def test_defer_without_receiving_actor_executes_as_store_owner(
-        self, seeded_dl
-    ):
+        self, seeded_dl: SqliteDataLayer
+    ) -> None:
         """No ``receiving_actor_id`` → the store's owner, never the sender."""
         event = self._defer_event().model_copy(
             update={"receiving_actor_id": None}
@@ -910,12 +941,14 @@ class TestDeferCaseLedgerCommit:
 
         # The act, then the status it wrote as its own entry (CLP-07-013).
         assert [
-            e.semantic_type for e in seeded_dl.list_objects("CaseLedgerEntry")
+            e.semantic_type
+            for e in seeded_dl.list_objects("CaseLedgerEntry")
+            if isinstance(e, CaseLedgerEntry)
         ] == ["defer_case", "add_participant_status_to_participant"]
 
     def test_defer_case_commits_ledger_entry_when_receiving_actor_is_case_manager(
-        self, seeded_dl
-    ):
+        self, seeded_dl: SqliteDataLayer
+    ) -> None:
         """DeferCaseReceivedUseCase commits a defer_case ledger entry.
 
         Symmetric regression test to TestEngageCaseLedgerCommit for the
@@ -948,7 +981,7 @@ class TestDeferCaseLedgerCommit:
         )
 
     @pytest.mark.spec("HP-01-005")
-    def test_defer_received_by_non_case_manager_is_refused(self):
+    def test_defer_received_by_non_case_manager_is_refused(self) -> None:
         """A participant that is not the CASE_MANAGER refuses the Ignore.
 
         The RM write, the commit and the effects all sit behind the
@@ -990,7 +1023,9 @@ class TestDeferCaseLedgerCommit:
         assert dl.list_objects("CaseLedgerEntry") == []
         assert dl.read(self._VENDOR_PARTICIPANT_ID) == participant_before
 
-    def test_defer_case_transitions_vendor_rm_to_deferred(self, seeded_dl):
+    def test_defer_case_transitions_vendor_rm_to_deferred(
+        self, seeded_dl: SqliteDataLayer
+    ) -> None:
         """DeferCaseReceivedUseCase still transitions the deferring actor's RM to DEFERRED."""
         result = run_in_act(
             DeferCaseReceivedUseCase(
@@ -1028,7 +1063,7 @@ class TestRegistrySuppliesTheTriggeringActivity:
     _CASE_ID = "https://example.org/cases/registry-activity-1"
     _SENDER_ID = "https://example.org/actors/vendor"
 
-    def _wire_case(self):
+    def _wire_case(self) -> VulnerabilityCase:
         from vultron.wire.as2.vocab.objects.vulnerability_case import (
             as_VulnerabilityCase,
         )
@@ -1047,8 +1082,8 @@ class TestRegistrySuppliesTheTriggeringActivity:
         ],
     )
     def test_extract_event_populates_activity(
-        self, factory_name, expected_semantics
-    ):
+        self, factory_name: str, expected_semantics: MessageSemantics
+    ) -> None:
         from test.support.received import received_event
         from vultron.wire.as2 import factories
 

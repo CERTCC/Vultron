@@ -44,10 +44,9 @@ Return `SUCCESS` with a `WARNING` instead when **all** of these hold:
 reads as "the guard never matched" although the mutation is already written.
 Teardown must not be blocked by a notification gap.
 
-Examples: `SendAnnounceEmbargoEventNode`
-(`vultron/core/behaviors/embargo/nodes/teardown.py`) and `EmitCloseCaseNode`
-(`vultron/core/behaviors/status/nodes/lifecycle.py`). Both still fail on hard data
-errors. A node directly in a `Sequence` with no such Selector parent fails fast.
+Example: `EmitCloseCaseNode` (`vultron/core/behaviors/status/nodes/lifecycle.py`).
+It still fails on hard data errors. A node directly in a `Sequence` with no such
+Selector parent fails fast.
 
 ## Held-Back Catch-Up Exception (BT-14-003)
 

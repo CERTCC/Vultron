@@ -13,18 +13,19 @@
 #  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 
-"""A replica's Announce of the ownership-transfer Offer entry writes nothing.
+"""A replica's Add of an ownership-transfer Offer entry writes nothing.
 
-The CASE_MANAGER makes the one ownership-transfer Offer and ledgers it
-(ADR-0148).  The transferee answers that Offer from its intake archive, the
-owner holds its own proposal, and a bystander never answers, so no replica
-keeps a record of the Offer: the ``offer_case_ownership_transfer`` entry has
-no effect to apply.  The entry itself is still persisted (SYNC-12-001), and
+The CASE_MANAGER ledgers the Case Owner's own Offer, then the Offer it makes
+from it (ADR-0199).  The transferee answers the CASE_MANAGER's Offer from its
+intake archive, the owner holds its own, and a bystander never answers, so no
+replica keeps a record of either: an ``offer_case_ownership_transfer`` entry
+has no effect to apply.  The entry itself is still persisted (SYNC-12-001), and
 nothing is written under the Offer's id, an id its sender chose (DL-06-006).
 """
 
 import importlib
 import uuid
+from collections.abc import Iterator
 from unittest.mock import MagicMock
 
 import pytest
@@ -39,10 +40,11 @@ from test.support.act_runner import run_tree
 from test.support.objects import make
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.core.behaviors.bridge import BTBridge
-from vultron.core.behaviors.sync.announce_tree import (
-    create_announce_log_entry_tree,
+from vultron.core.behaviors.sync.add_log_entry_tree import (
+    create_add_log_entry_tree,
 )
 from vultron.core.models.actor import VultronService
+from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_ledger import HashChainLedgerRecord
 from vultron.core.models.protocol_pair import (
     OFFER_CASE_OWNERSHIP_TRANSFER_SEMANTIC_TYPE,
@@ -50,7 +52,7 @@ from vultron.core.models.protocol_pair import (
 from vultron.core.models.registry import CORE_TYPE_MAP, CORE_VOCABULARY
 from vultron.core.ports.sync_activity import SyncActivityPort
 from vultron.core.use_cases.received.sync import (
-    AnnounceLedgerEntryReceivedUseCase,
+    AddLedgerEntryReceivedUseCase,
 )
 from vultron.wire.as2.vocab.objects.vulnerability_case import (
     as_VulnerabilityCase,
@@ -63,15 +65,15 @@ CASE_ID = "https://example.org/cases/ownership-offer-replay"
 
 
 @pytest.fixture
-def datalayer():
+def datalayer() -> Iterator[SqliteDataLayer]:
     dl = SqliteDataLayer("sqlite:///:memory:", actor_id=REPLICA_ID)
     yield dl
     dl.close()
 
 
 @pytest.fixture
-def case_actor(datalayer) -> VultronService:
-    """The CaseActor that signs the replicated Announce(CaseLedgerEntry)."""
+def case_actor(datalayer: SqliteDataLayer) -> VultronService:
+    """The CaseActor that signs the replicated Add(CaseLedgerEntry)."""
     actor = make(
         VultronService,
         name="Case Actor",
@@ -83,21 +85,26 @@ def case_actor(datalayer) -> VultronService:
 
 
 @pytest.fixture
-def case_replica(datalayer) -> as_VulnerabilityCase:
+def case_replica(datalayer: SqliteDataLayer) -> as_VulnerabilityCase:
     case = make(as_VulnerabilityCase, id_=CASE_ID, attributed_to=OWNER_ID)
     datalayer.save(case)
     return case
 
 
 def _offer_entry(
-    offer_id: str, case_manager_id: str, prev_hash: str
+    offer_id: str, case_manager_id: str, prev_hash: str, *, owners: bool
 ) -> HashChainLedgerRecord:
-    """The CASE_MANAGER's ``offer_case_ownership_transfer`` entry.
+    """An ``offer_case_ownership_transfer`` entry.
 
-    The Offer is the CASE_MANAGER's own, made on the owner's behalf
-    (ADR-0148): its ``actor`` is the CASE_MANAGER, its ``attributedTo`` the
-    owner.
+    With *owners*, the Case Owner's own Offer, its ``actor`` the owner;
+    otherwise the CASE_MANAGER's, made on the owner's behalf: its ``actor``
+    is the CASE_MANAGER, its ``attributedTo`` the owner (ADR-0199).
     """
+    authorship = (
+        {"actor": OWNER_ID}
+        if owners
+        else {"actor": case_manager_id, "attributedTo": OWNER_ID}
+    )
     return HashChainLedgerRecord(
         case_id=CASE_ID,
         log_index=0,
@@ -106,8 +113,7 @@ def _offer_entry(
         payload_snapshot={
             "type": "Offer",
             "id": offer_id,
-            "actor": case_manager_id,
-            "attributedTo": OWNER_ID,
+            **authorship,
             "context": CASE_ID,
             "object": {"id": CASE_ID, "type": "VulnerabilityCase"},
             "target": {"id": TRANSFEREE_ID, "type": "Actor"},
@@ -119,20 +125,30 @@ def _offer_entry(
 
 @pytest.mark.spec("SYNC-12-001")
 @pytest.mark.spec("DL-06-006")
+@pytest.mark.parametrize("owners", [False, True], ids=["managers", "owners"])
 def test_offer_entry_persists_and_writes_nothing_else(
-    datalayer, case_actor, case_replica
-):
+    datalayer: SqliteDataLayer,
+    case_actor: VultronService,
+    case_replica: VulnerabilityCase,
+    owners: bool,
+) -> None:
+    """A bystander's replica holds no record of either Offer (#4911)."""
     offer_id = f"urn:uuid:{uuid.uuid4()}"
     entry = _to_persistable_entry(
-        _offer_entry(offer_id, case_actor.id_, case_replica.genesis_hash)
+        _offer_entry(
+            offer_id,
+            case_actor.id_,
+            case_replica.genesis_hash,
+            owners=owners,
+        )
     )
     event = _make_event(entry, actor_id=case_actor.id_, to=[REPLICA_ID])
     before = datalayer.count_all()
 
     result = run_tree(
         BTBridge(datalayer=datalayer),
-        tree=create_announce_log_entry_tree(
-            sender_rule=AnnounceLedgerEntryReceivedUseCase.sender_entitlement
+        tree=create_add_log_entry_tree(
+            sender_rule=AddLedgerEntryReceivedUseCase.sender_entitlement
         ),
         actor_id=REPLICA_ID,
         activity=event,
@@ -144,7 +160,7 @@ def test_offer_entry_persists_and_writes_nothing_else(
     (stored,) = datalayer.list_objects("CaseLedgerEntry")
     assert getattr(stored, "log_object_id", None) == offer_id
     # ... and nothing is written for the Offer, under its id or any other:
-    # the only other new row is intake's archive of the Announce itself
+    # the only other new row is intake's archive of the Add itself
     # (CLP-10-017).
     assert datalayer.read(offer_id) is None
     after = datalayer.count_all()
@@ -156,7 +172,7 @@ def test_offer_entry_persists_and_writes_nothing_else(
     assert grown == {"CaseLedgerEntry": 1, "ReceivedActivityRecord": 1}
 
 
-def test_no_replica_record_of_the_offer_exists():
+def test_no_replica_record_of_the_offer_exists() -> None:
     """The ledger-replayed Offer record is gone (ADR-0148, #4911)."""
     assert "VultronOwnershipTransferOfferRecord" not in CORE_VOCABULARY
     assert "VultronOwnershipTransferOfferRecord" not in CORE_TYPE_MAP

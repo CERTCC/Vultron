@@ -8,6 +8,7 @@ Pattern ordering does **not** matter here — ordering is enforced by the
 registry in ``vultron/semantic_registry/``.
 """
 
+from vultron.core.states.embargo_register import EmbargoRegisterStatus
 from vultron.enums.object_types import VultronObjectType as VOtype
 from vultron.wire.as2.enums import (
     as_ObjectType as AOtype,
@@ -16,7 +17,6 @@ from vultron.wire.as2.enums import (
 from vultron.wire.as2.extractor._pattern import (
     ActivityPattern,
     InlineActivityObjectPattern,
-    LedgerEntryRejectPattern,
     LedgerPositionReadPattern,
     ObjectForm,
 )
@@ -25,24 +25,17 @@ from vultron.wire.as2.extractor._pattern import (
 # Embargo patterns
 # ---------------------------------------------------------------------------
 
-RemoveEmbargoEventFromCasePattern = ActivityPattern(
+TerminateEmbargoOnCasePattern = ActivityPattern(
     description=(
-        "Remove an embargo event from a vulnerability case. This is typically "
-        "observed as a REMOVE activity where the object is an EVENT. The "
-        "origin field of the activity contains the VulnerabilityCase from "
-        "which the embargo is removed."
+        "The embargo in force on a vulnerability case ends: an UPDATE of the "
+        "EmbargoEvent setting its status to TERMINATED and carrying its "
+        "termination, whose context is the VulnerabilityCase (ADR-0203).  The "
+        "CASE_MANAGER sends it for an end it makes; the Case Owner sends it "
+        "for its own early end (ADR-0199)."
     ),
-    activity_=TAtype.REMOVE,
-    object_=AOtype.EVENT,
-)
-AnnounceEmbargoEventToCasePattern = ActivityPattern(
-    description=(
-        "Announce an embargo event to a vulnerability case. This is typically "
-        "observed as an ANNOUNCE activity where the object is an EVENT and the "
-        "context is a VULNERABILITY_CASE."
-    ),
-    activity_=TAtype.ANNOUNCE,
-    object_=AOtype.EVENT,
+    activity_=TAtype.UPDATE,
+    object_=VOtype.EMBARGO_EVENT,
+    object_status=EmbargoRegisterStatus.TERMINATED,
     context_=VOtype.VULNERABILITY_CASE,
 )
 InviteToEmbargoOnCasePattern = ActivityPattern(
@@ -54,7 +47,7 @@ InviteToEmbargoOnCasePattern = ActivityPattern(
         "Corresponds to EmProposeEmbargoActivity."
     ),
     activity_=TAtype.INVITE,
-    object_=AOtype.EVENT,
+    object_=VOtype.EMBARGO_EVENT,
     target_=AOtype.ACTOR,
     context_=VOtype.VULNERABILITY_CASE,
 )
@@ -109,31 +102,51 @@ UndoInviteToEmbargoOnCasePattern = ActivityPattern(
 ActivateEmbargoOnCasePattern = ActivityPattern(
     description=(
         "The case owner activates a proposed embargo on a vulnerability "
-        "case: an ADD whose object is the EmbargoEvent itself and whose "
-        "target is the VulnerabilityCase, the pair of the REMOVE that ends "
-        "an embargo (ADR-0180)."
+        "case: an UPDATE of the EmbargoEvent setting its status to ACTIVE, "
+        "whose context is the VulnerabilityCase and whose inReplyTo names "
+        "the proposer's Invite (ADR-0199)."
     ),
-    activity_=TAtype.ADD,
-    object_=AOtype.EVENT,
-    target_=VOtype.VULNERABILITY_CASE,
-    # target_ is lenient: the case target is a bare URI by design (the
-    # recipient holds the case, so ``case_target_ref`` reduces it,
-    # MV-10-001).  The ADD verb tells this activity from a participant's
-    # ``Accept(Invite(EmbargoEvent))`` by type alone (ADR-0180); an embargo
-    # the receiver cannot resolve is left a bare URI, which no object_ type
-    # accepts (SE-01-006).
+    activity_=TAtype.UPDATE,
+    object_=VOtype.EMBARGO_EVENT,
+    # The status tells the owner's activation, its rejection and an
+    # embargo's end apart: all three are Update(EmbargoEvent) (ADR-0199).
+    object_status=EmbargoRegisterStatus.ACTIVE,
+    context_=VOtype.VULNERABILITY_CASE,
+)
+AnnounceEmbargoTerminationPattern = ActivityPattern(
+    description=(
+        "The CASE_MANAGER announces the end of an embargo: an ANNOUNCE whose "
+        "object is the ledgered termination UPDATE of the EmbargoEvent, "
+        "inline, and whose context is the VulnerabilityCase, sent to every "
+        "participant the embargo may have bound (ADR-0203)."
+    ),
+    activity_=TAtype.ANNOUNCE,
+    object_=TerminateEmbargoOnCasePattern,
+    context_=VOtype.VULNERABILITY_CASE,
+)
+AnnounceEmbargoActivationPattern = ActivityPattern(
+    description=(
+        "The CASE_MANAGER announces a shorter revision now in force: an "
+        "ANNOUNCE whose object is the ledgered activating UPDATE of the "
+        "EmbargoEvent, inline, and whose context is the VulnerabilityCase, "
+        "sent to each signatory the ledger fan-out no longer reaches "
+        "(CM-31-030, ADR-0203)."
+    ),
+    activity_=TAtype.ANNOUNCE,
+    object_=ActivateEmbargoOnCasePattern,
+    context_=VOtype.VULNERABILITY_CASE,
 )
 RejectEmbargoProposalOnCasePattern = ActivityPattern(
     description=(
         "The case owner rejects a proposed embargo on a vulnerability case: "
-        "a REJECT whose object is the EmbargoEvent itself (not the Invite "
-        "that proposed it, which it names in inReplyTo) and whose target "
-        "is the VulnerabilityCase (ADR-0122, ADR-0180)."
+        "an UPDATE of the EmbargoEvent setting its status to REJECTED, "
+        "whose context is the VulnerabilityCase and whose inReplyTo names "
+        "the proposer's Invite (ADR-0199)."
     ),
-    activity_=TAtype.REJECT,
-    object_=AOtype.EVENT,
-    target_=VOtype.VULNERABILITY_CASE,
-    # target_ lenient, for the same reason as the activation pattern above.
+    activity_=TAtype.UPDATE,
+    object_=VOtype.EMBARGO_EVENT,
+    object_status=EmbargoRegisterStatus.REJECTED,
+    context_=VOtype.VULNERABILITY_CASE,
 )
 
 WithdrawFromEmbargoOnCasePattern = ActivityPattern(
@@ -144,7 +157,7 @@ WithdrawFromEmbargoOnCasePattern = ActivityPattern(
         "Leave(VulnerabilityCase), which leaves the case."
     ),
     activity_=TAtype.LEAVE,
-    object_=AOtype.EVENT,
+    object_=VOtype.EMBARGO_EVENT,
     context_=VOtype.VULNERABILITY_CASE,
 )
 
@@ -357,7 +370,14 @@ RejectCaseParticipantRolePattern = ActivityPattern(
 # ---------------------------------------------------------------------------
 
 OfferCaseOwnershipTransferActivityPattern = ActivityPattern(
-    activity_=TAtype.OFFER, object_=VOtype.VULNERABILITY_CASE
+    description=(
+        "Offer(VulnerabilityCase), target the transferee — the Case Owner's "
+        "own Offer, sent to the CASE_MANAGER, and the Offer the CASE_MANAGER "
+        "makes from it, sent to the transferee, share this shape; the "
+        "receiver's path tells them apart (ADR-0199, CM-21-028)."
+    ),
+    activity_=TAtype.OFFER,
+    object_=VOtype.VULNERABILITY_CASE,
 )
 AcceptCaseOwnershipTransferActivityPattern = ActivityPattern(
     activity_=TAtype.ACCEPT, object_=OfferCaseOwnershipTransferActivityPattern
@@ -365,25 +385,14 @@ AcceptCaseOwnershipTransferActivityPattern = ActivityPattern(
 RejectCaseOwnershipTransferActivityPattern = ActivityPattern(
     activity_=TAtype.REJECT, object_=OfferCaseOwnershipTransferActivityPattern
 )
-ProposeCaseOwnershipTransferActivityPattern = ActivityPattern(
-    description=(
-        "Offer(Offer(VulnerabilityCase)) — the Case Owner proposes an "
-        "ownership transfer to the CASE_MANAGER, which makes the one "
-        "Offer(VulnerabilityCase) the transferee answers (ADR-0148, "
-        "CM-21-005).  Told apart from that Offer by its shape: its object "
-        "is an Offer, not a case."
-    ),
-    activity_=TAtype.OFFER,
-    object_=OfferCaseOwnershipTransferActivityPattern,
-)
 UndoCaseOwnershipTransferActivityPattern = ActivityPattern(
     description=(
-        "Undo(Offer(Offer(VulnerabilityCase))) — the Case Owner withdraws "
-        "its ownership-transfer proposal, and with it the Offer the "
-        "CASE_MANAGER made from it (CM-21-015, ADR-0148)."
+        "Undo(Offer(VulnerabilityCase)) — the Case Owner withdraws its own "
+        "ownership-transfer Offer, and with it the Offer the CASE_MANAGER "
+        "made from it (CM-21-015, CM-21-037, ADR-0199)."
     ),
     activity_=TAtype.UNDO,
-    object_=ProposeCaseOwnershipTransferActivityPattern,
+    object_=OfferCaseOwnershipTransferActivityPattern,
 )
 
 # ---------------------------------------------------------------------------
@@ -465,13 +474,17 @@ CloseCasePattern = ActivityPattern(
 # Case log / announcement patterns
 # ---------------------------------------------------------------------------
 
-AnnounceLogEntryPattern = ActivityPattern(
+AddLogEntryToLedgerPattern = ActivityPattern(
     description=(
-        "Announce a canonical CaseLedgerEntry to a participant for log "
-        "replication. The object is a CaseLedgerEntry object."
+        "The CASE_MANAGER adds a committed CaseLedgerEntry to the case's "
+        "ledger, <case>/ledger, for log replication (ADR-0204). The object is "
+        "a CaseLedgerEntry object; the target is the ledger's id."
     ),
-    activity_=TAtype.ANNOUNCE,
+    activity_=TAtype.ADD,
     object_=VOtype.CASE_LEDGER_ENTRY,
+    # No target_ constraint: the ledger is an identity only, a bare IRI no
+    # vocabulary type describes, and no other Add carries a CaseLedgerEntry.
+    # The event checks the target names the entry's own ledger (SYNC-02-006).
 )
 AnnounceVulnerabilityCasePattern = ActivityPattern(
     description=(
@@ -481,25 +494,25 @@ AnnounceVulnerabilityCasePattern = ActivityPattern(
     activity_=TAtype.ANNOUNCE,
     object_=VOtype.VULNERABILITY_CASE,
 )
-RejectLogEntryPattern = LedgerEntryRejectPattern(
+RejectLogEntryPattern = ActivityPattern(
     description=(
         "Participant rejects a CaseLedgerEntry announcement due to "
-        "hash-chain mismatch. The object is the rejected CaseLedgerEntry, or "
-        "absent when the participant holds no entry and asks for a replay "
-        "from genesis, naming the case as its target (SYNC-16-027)."
+        "hash-chain mismatch: the object is the rejected CaseLedgerEntry, and "
+        "inReplyTo names the Add that carried it (SYNC-03-001, ADR-0204)."
     ),
     activity_=TAtype.REJECT,
     object_=VOtype.CASE_LEDGER_ENTRY,
 )
-ReadLogEntryPattern = LedgerPositionReadPattern(
+ReadLedgerPattern = LedgerPositionReadPattern(
     description=(
         "Participant states its ledger position: a Read whose object is the "
-        "last CaseLedgerEntry it has applied, by reference, whose context is "
-        "the case and whose ledgerPosition is the entry's position "
-        "(SYNC-17-001)."
+        "case's ledger, the OrderedCollection <case>/ledger, whose context is "
+        "the case and whose ledgerPosition is the sender's tail, at index -1 "
+        "when it holds no entry (SYNC-17-001, ADR-0204)."
     ),
     activity_=TAtype.READ,
-    object_=VOtype.CASE_LEDGER_ENTRY,
+    object_=AOtype.ORDERED_COLLECTION,
+    context_=VOtype.VULNERABILITY_CASE,
 )
 RefusalNoticePattern = InlineActivityObjectPattern(
     description=(
@@ -521,32 +534,67 @@ AddNoteToCaseActivityPattern = ActivityPattern(
     target_=VOtype.VULNERABILITY_CASE,
 )
 RemoveNoteFromCasePattern = ActivityPattern(
+    description=(
+        "Remove a note from a vulnerability case. A Remove names the "
+        "collection it takes its object from in origin, so the case is the "
+        "activity's origin, not its target."
+    ),
     activity_=TAtype.REMOVE,
     object_=AOtype.NOTE,
-    target_=VOtype.VULNERABILITY_CASE,
+    origin_=VOtype.VULNERABILITY_CASE,
 )
 
 # ---------------------------------------------------------------------------
 # Case participant patterns
 # ---------------------------------------------------------------------------
 
+RemoveParticipantFromCasePattern = ActivityPattern(
+    description=(
+        "The Case Owner's removal of an actor from active participation: a "
+        "Remove whose object is the actor, as a typed reference, and whose "
+        "origin is the case it is removed from (CM-31-004, ADR-0199)."
+    ),
+    activity_=TAtype.REMOVE,
+    object_=AOtype.ACTOR,
+    origin_=VOtype.VULNERABILITY_CASE,
+)
+ReinstateParticipantInCasePattern = ActivityPattern(
+    description=(
+        "The Case Owner's reinstatement of a removed actor: an Add whose "
+        "object is the actor, as a typed reference, and whose target is the "
+        "case (CM-31-011, ADR-0199)."
+    ),
+    activity_=TAtype.ADD,
+    object_=AOtype.ACTOR,
+    target_=VOtype.VULNERABILITY_CASE,
+)
+AnnounceAdmittedActPattern = InlineActivityObjectPattern(
+    description=(
+        "The CASE_MANAGER's Announce of an act it admitted: an Announce whose "
+        "object is the act, inline, and whose context is the case, sent to an "
+        "actor the act concerns that the entry's fan-out does not reach "
+        "(ADR-0199).  Any verb, so it is the most general Announce of an "
+        "activity."
+    ),
+    activity_=TAtype.ANNOUNCE,
+    context_=VOtype.VULNERABILITY_CASE,
+    # The CASE_MANAGER's Announce of an embargo's end or activation is the
+    # embargo announcement's alone (ADR-0203, SE-08-001).
+    excluded_objects=(
+        TerminateEmbargoOnCasePattern,
+        ActivateEmbargoOnCasePattern,
+    ),
+)
 AddCaseParticipantToCasePattern = ActivityPattern(
+    description=(
+        "The CASE_MANAGER adds a new participant record to the case: an ADD "
+        "of the CaseParticipant, carrying the record in full, whose target "
+        "is the case (VAM-06-004, ADR-0213, CLP-07-021).  The object type "
+        "tells it apart from the Case Owner's Add(<Actor>) reinstatement."
+    ),
     activity_=TAtype.ADD,
     object_=VOtype.CASE_PARTICIPANT,
     target_=VOtype.VULNERABILITY_CASE,
-)
-RemoveCaseParticipantFromCasePattern = ActivityPattern(
-    activity_=TAtype.REMOVE,
-    object_=VOtype.CASE_PARTICIPANT,
-    target_=VOtype.VULNERABILITY_CASE,
-)
-CreateCaseParticipantPattern = ActivityPattern(
-    description=(
-        "The CASE_MANAGER creates a participant record: a CREATE of the "
-        "CaseParticipant carrying the record in full (ADR-0114, CLP-07-021)."
-    ),
-    activity_=TAtype.CREATE,
-    object_=VOtype.CASE_PARTICIPANT,
 )
 UpdateCaseParticipantPattern = ActivityPattern(
     description=(
@@ -576,9 +624,16 @@ CreateProcessingFaultPattern = ActivityPattern(
 # ---------------------------------------------------------------------------
 
 AddCaseStatusToCasePattern = ActivityPattern(
+    description=(
+        "The CASE_MANAGER adds a case status to the case's status history: "
+        "an ADD whose target is <case>/statuses, an ordered collection whose "
+        "newest item is the current status, and whose context is the case "
+        "(ADR-0204)."
+    ),
     activity_=TAtype.ADD,
     object_=VOtype.CASE_STATUS,
-    target_=VOtype.VULNERABILITY_CASE,
+    target_=AOtype.ORDERED_COLLECTION,
+    context_=VOtype.VULNERABILITY_CASE,
 )
 AddVulnerabilityItemToCasePattern = ActivityPattern(
     description=(
@@ -600,8 +655,195 @@ AddCaseReferenceToCasePattern = ActivityPattern(
     object_=VOtype.CASE_REFERENCE,
     target_=VOtype.VULNERABILITY_CASE,
 )
+UpdateVulnerabilityItemPattern = ActivityPattern(
+    description=(
+        "A change to a case's vulnerability item: an UPDATE of the item "
+        "whose context is the case.  The CASE_MANAGER's own record of a "
+        "change it admitted carries the revised item in full (CM-34-005, "
+        "CLP-07-021); inside a participant's Offer it is the change the "
+        "participant proposes (CM-34-002)."
+    ),
+    activity_=TAtype.UPDATE,
+    object_=VOtype.VULNERABILITY_ITEM,
+)
+AddProductToParticipantPattern = ActivityPattern(
+    description=(
+        "A product added to its vendor's participant record: an ADD of the "
+        "product, carried in full, whose target is the record and whose "
+        "context is the case (CM-36-001).  The CASE_MANAGER's own record of "
+        "a product it admitted (CLP-07-021); inside a participant's Offer it "
+        "is the product the participant proposes (CM-36-005)."
+    ),
+    activity_=TAtype.ADD,
+    object_=VOtype.PRODUCT,
+    target_=VOtype.CASE_PARTICIPANT,
+)
+AddProductStatusToParticipantPattern = ActivityPattern(
+    description=(
+        "A product status added to its vendor's participant record: an ADD "
+        "of the status, carried in full, whose target is the record and "
+        "whose context is the case (CM-37-007).  The author sends it to the "
+        "CASE_MANAGER, which admits it whole or refuses it whole."
+    ),
+    activity_=TAtype.ADD,
+    object_=VOtype.PRODUCT_STATUS,
+    target_=VOtype.CASE_PARTICIPANT,
+)
+UpdateProductPattern = ActivityPattern(
+    description=(
+        "A change to a product a vendor's participant record holds: an "
+        "UPDATE of the product whose context is the case.  The "
+        "CASE_MANAGER's own record of a change it admitted carries the "
+        "revised product in full (CM-34-005, CLP-07-021); inside a "
+        "participant's Offer it is the change the participant proposes "
+        "(CM-36-005)."
+    ),
+    activity_=TAtype.UPDATE,
+    object_=VOtype.PRODUCT,
+)
+# A participant's offer of case content, the act itself (CM-34-001,
+# CM-34-003), and the CASE_MANAGER's answers to it (CM-34-004).
+OfferVulnerabilityItemToCasePattern = ActivityPattern(
+    description=(
+        "A participant offers the CASE_MANAGER a new vulnerability item: an "
+        "OFFER whose object is the ADD of the item, carried in full, with "
+        "the case as the ADD's target (CM-34-001, ADR-0187)."
+    ),
+    activity_=TAtype.OFFER,
+    object_=AddVulnerabilityItemToCasePattern,
+)
+OfferCaseReferenceToCasePattern = ActivityPattern(
+    description=(
+        "A participant offers the CASE_MANAGER a new case reference: an "
+        "OFFER whose object is the ADD of the reference, carried in full, "
+        "with the case as the ADD's target (CM-34-003, ADR-0187)."
+    ),
+    activity_=TAtype.OFFER,
+    object_=AddCaseReferenceToCasePattern,
+)
+OfferVulnerabilityItemUpdatePattern = ActivityPattern(
+    description=(
+        "A participant offers the CASE_MANAGER a change to one of a case's "
+        "vulnerability items: an OFFER whose object is the UPDATE of the "
+        "item, carrying only the fields it changes, with the case as the "
+        "OFFER's target (CM-34-002, ADR-0187)."
+    ),
+    activity_=TAtype.OFFER,
+    object_=UpdateVulnerabilityItemPattern,
+    target_=VOtype.VULNERABILITY_CASE,
+)
+OfferProductToParticipantPattern = ActivityPattern(
+    description=(
+        "A participant offers the CASE_MANAGER a new product for a vendor: "
+        "an OFFER whose object is the ADD of the product, carried in full, "
+        "with the vendor's participant record as the ADD's target and the "
+        "case as the OFFER's target (CM-36-005, ADR-0220)."
+    ),
+    activity_=TAtype.OFFER,
+    object_=AddProductToParticipantPattern,
+    target_=VOtype.VULNERABILITY_CASE,
+)
+OfferProductUpdatePattern = ActivityPattern(
+    description=(
+        "A participant offers the CASE_MANAGER a change to a product a "
+        "vendor's participant record holds: an OFFER whose object is the "
+        "UPDATE of the product, carrying its id, its name and only the "
+        "other fields it changes, with the case as the OFFER's target "
+        "(CM-36-005, ADR-0220)."
+    ),
+    activity_=TAtype.OFFER,
+    object_=UpdateProductPattern,
+    target_=VOtype.VULNERABILITY_CASE,
+)
+AcceptVulnerabilityItemOfferPattern = ActivityPattern(
+    description=(
+        "The CASE_MANAGER admits a participant's vulnerability item offer, "
+        "received on the offering participant's inbox (CM-34-004)."
+    ),
+    activity_=TAtype.ACCEPT,
+    object_=OfferVulnerabilityItemToCasePattern,
+)
+RejectVulnerabilityItemOfferPattern = ActivityPattern(
+    description=(
+        "The CASE_MANAGER declines a participant's vulnerability item offer, "
+        "received on the offering participant's inbox (CM-34-004)."
+    ),
+    activity_=TAtype.REJECT,
+    object_=OfferVulnerabilityItemToCasePattern,
+)
+AcceptCaseReferenceOfferPattern = ActivityPattern(
+    description=(
+        "The CASE_MANAGER admits a participant's case reference offer, "
+        "received on the offering participant's inbox (CM-34-004)."
+    ),
+    activity_=TAtype.ACCEPT,
+    object_=OfferCaseReferenceToCasePattern,
+)
+RejectCaseReferenceOfferPattern = ActivityPattern(
+    description=(
+        "The CASE_MANAGER declines a participant's case reference offer, "
+        "received on the offering participant's inbox (CM-34-004)."
+    ),
+    activity_=TAtype.REJECT,
+    object_=OfferCaseReferenceToCasePattern,
+)
+AcceptVulnerabilityItemUpdateOfferPattern = ActivityPattern(
+    description=(
+        "The CASE_MANAGER admits a participant's vulnerability item update, "
+        "received on the offering participant's inbox (CM-34-004)."
+    ),
+    activity_=TAtype.ACCEPT,
+    object_=OfferVulnerabilityItemUpdatePattern,
+)
+RejectVulnerabilityItemUpdateOfferPattern = ActivityPattern(
+    description=(
+        "The CASE_MANAGER declines a participant's vulnerability item update, "
+        "received on the offering participant's inbox (CM-34-004)."
+    ),
+    activity_=TAtype.REJECT,
+    object_=OfferVulnerabilityItemUpdatePattern,
+)
+AcceptProductOfferPattern = ActivityPattern(
+    description=(
+        "The CASE_MANAGER admits a participant's product offer, received on "
+        "the offering participant's inbox (CM-34-004, CM-36-005)."
+    ),
+    activity_=TAtype.ACCEPT,
+    object_=OfferProductToParticipantPattern,
+)
+RejectProductOfferPattern = ActivityPattern(
+    description=(
+        "The CASE_MANAGER declines a participant's product offer, received "
+        "on the offering participant's inbox (CM-34-004, CM-36-005)."
+    ),
+    activity_=TAtype.REJECT,
+    object_=OfferProductToParticipantPattern,
+)
+AcceptProductUpdateOfferPattern = ActivityPattern(
+    description=(
+        "The CASE_MANAGER admits a participant's product update, received on "
+        "the offering participant's inbox (CM-34-004, CM-36-005)."
+    ),
+    activity_=TAtype.ACCEPT,
+    object_=OfferProductUpdatePattern,
+)
+RejectProductUpdateOfferPattern = ActivityPattern(
+    description=(
+        "The CASE_MANAGER declines a participant's product update, received "
+        "on the offering participant's inbox (CM-34-004, CM-36-005)."
+    ),
+    activity_=TAtype.REJECT,
+    object_=OfferProductUpdatePattern,
+)
 AddParticipantStatusToParticipantPattern = ActivityPattern(
+    description=(
+        "A participant status is added to the participant's status history: "
+        "an ADD whose target is <participant>/statuses, an ordered collection "
+        "whose newest item is the current status, and whose context is the "
+        "case (ADR-0204)."
+    ),
     activity_=TAtype.ADD,
     object_=VOtype.PARTICIPANT_STATUS,
-    target_=VOtype.CASE_PARTICIPANT,
+    target_=AOtype.ORDERED_COLLECTION,
+    context_=VOtype.VULNERABILITY_CASE,
 )

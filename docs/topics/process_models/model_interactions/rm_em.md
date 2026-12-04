@@ -166,9 +166,10 @@ The diagram below shows the revision cycle running while the report is valid yet
 Accepting a revision returns the case to *Active* under the new terms.
 Rejecting a revision normally keeps the prior terms in force and returns to *Active*.
 
-Sometimes the CS is already public, exploited, or attacked when the Case Owner rejects the last open revision.
+Sometimes the CS is already public, or its exploit public, when the Case Owner rejects the last open revision.
 In that condition, the CASE_MANAGER follows the rejection with a termination in the same act.
 EM then ends in *eXited*, not in *Active* (MSM-07-032, EMB-04-002).
+With only attacks observed, the general rule applies: the embargo should end (VP-09-003), and the reference implementation ends it.
 
 ```mermaid
 ---

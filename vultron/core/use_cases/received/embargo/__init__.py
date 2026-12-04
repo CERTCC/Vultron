@@ -2,16 +2,17 @@
 
 One module per verb family (CS-18-001):
 
-- :mod:`.remove` — ``Remove`` of an
-  ``EmbargoEvent``;
-- :mod:`.announce` — ``Announce(EmbargoEvent)``;
+- :mod:`.terminate` — the end of an embargo,
+  ``Update(EmbargoEvent{status: TERMINATED})``;
+- :mod:`.announce` — the CASE_MANAGER's ``Announce`` of the act that ended
+  or shortened an embargo (ADR-0203);
 - :mod:`.invite` — ``Invite(EmbargoEvent)`` and the resolution of its
   invitee;
 - :mod:`.accept` — ``Accept(Invite(EmbargoEvent))``, answered by the
   named embargo's availability, on time or late (MSM-07-012, EMB-17);
 - :mod:`.reject` — ``Reject(Invite(EmbargoEvent))``;
-- :mod:`.owner_decision` — the case owner's ``Add`` and ``Reject`` of the
-  ``EmbargoEvent`` itself (ADR-0122, ADR-0180);
+- :mod:`.owner_decision` — the case owner's ``Update`` of the
+  ``EmbargoEvent`` itself, setting its status (ADR-0122, ADR-0199);
 - :mod:`.withdraw` — ``Leave(EmbargoEvent)``, a signatory's withdrawal from
   the embargo in force (MSM-07-010).
 
@@ -23,7 +24,8 @@ from vultron.core.use_cases.received.embargo.accept import (
     AcceptInviteToEmbargoOnCaseReceivedUseCase,
 )
 from vultron.core.use_cases.received.embargo.announce import (
-    AnnounceEmbargoEventToCaseReceivedUseCase,
+    AnnounceEmbargoActivationReceivedUseCase,
+    AnnounceEmbargoTerminationReceivedUseCase,
 )
 from vultron.core.use_cases.received.embargo.invite import (
     InviteToEmbargoOnCaseReceivedUseCase,
@@ -36,8 +38,8 @@ from vultron.core.use_cases.received.embargo.owner_decision import (
 from vultron.core.use_cases.received.embargo.reject import (
     RejectInviteToEmbargoOnCaseReceivedUseCase,
 )
-from vultron.core.use_cases.received.embargo.remove import (
-    RemoveEmbargoEventFromCaseReceivedUseCase,
+from vultron.core.use_cases.received.embargo.terminate import (
+    TerminateEmbargoOnCaseReceivedUseCase,
 )
 from vultron.core.use_cases.received.embargo.withdraw import (
     WithdrawFromEmbargoOnCaseReceivedUseCase,
@@ -46,11 +48,12 @@ from vultron.core.use_cases.received.embargo.withdraw import (
 __all__ = [
     "AcceptInviteToEmbargoOnCaseReceivedUseCase",
     "ActivateEmbargoOnCaseReceivedUseCase",
-    "AnnounceEmbargoEventToCaseReceivedUseCase",
+    "AnnounceEmbargoActivationReceivedUseCase",
+    "AnnounceEmbargoTerminationReceivedUseCase",
     "InviteToEmbargoOnCaseReceivedUseCase",
     "RejectEmbargoProposalOnCaseReceivedUseCase",
     "RejectInviteToEmbargoOnCaseReceivedUseCase",
-    "RemoveEmbargoEventFromCaseReceivedUseCase",
+    "TerminateEmbargoOnCaseReceivedUseCase",
     "WithdrawFromEmbargoOnCaseReceivedUseCase",
     "resolve_invitee_id",
 ]

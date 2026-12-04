@@ -1,0 +1,63 @@
+{
+  "@context": [
+    "https://www.w3.org/ns/activitystreams",
+    "https://certcc.github.io/Vultron/ns/context.jsonld",
+    "https://w3id.org/security/data-integrity/v2"
+  ],
+  "type": "Announce",
+  "id": "urn:uuid:3d6ee618-6202-5b8a-8498-bbdd28f23503",
+  "name": "https://vultron.example/case-actors/vendorco-case-actor Announce https://vultron.example/organizations/vendorco Remove https://vultron.example/organizations/coordinator from urn:uuid:e54656f1-e9c8-4ec5-9a69-6cbf725e510a",
+  "context": "urn:uuid:e54656f1-e9c8-4ec5-9a69-6cbf725e510a",
+  "inReplyTo": "urn:uuid:b4d38a29-fadf-45dd-a56c-704bce1c85ed",
+  "published": "2026-06-01T19:12:00.000000+00:00",
+  "updated": "2026-06-01T19:12:00.000000+00:00",
+  "to": [
+    "https://vultron.example/organizations/coordinator"
+  ],
+  "actor": "https://vultron.example/case-actors/vendorco-case-actor",
+  "object": {
+    "type": "Remove",
+    "id": "urn:uuid:b4d38a29-fadf-45dd-a56c-704bce1c85ed",
+    "name": "https://vultron.example/organizations/vendorco Remove https://vultron.example/organizations/coordinator from urn:uuid:e54656f1-e9c8-4ec5-9a69-6cbf725e510a",
+    "context": "urn:uuid:e54656f1-e9c8-4ec5-9a69-6cbf725e510a",
+    "published": "2026-06-01T19:12:00.000000+00:00",
+    "updated": "2026-06-01T19:12:00.000000+00:00",
+    "summary": "Vendor is removing the coordinator from the case.",
+    "to": [
+      "https://vultron.example/case-actors/vendorco-case-actor"
+    ],
+    "actor": "https://vultron.example/organizations/vendorco",
+    "origin": "urn:uuid:e54656f1-e9c8-4ec5-9a69-6cbf725e510a",
+    "object": {
+      "type": "Actor",
+      "id": "https://vultron.example/organizations/coordinator"
+    },
+    "@context": [
+      "https://w3id.org/security/data-integrity/v2"
+    ],
+    "proof": {
+      "@context": [
+        "https://w3id.org/security/data-integrity/v2"
+      ],
+      "type": "DataIntegrityProof",
+      "cryptosuite": "eddsa-jcs-2022",
+      "verificationMethod": "https://vultron.example/organizations/vendorco#main-key",
+      "proofPurpose": "assertionMethod",
+      "created": "2026-06-01T19:12:00.000000+00:00",
+      "proofValue": "z2pGaikdKRXX6J4Cym7m27Adv5Srt9h8jotKRmRqoFizhUqKZdt6o4HsCQLr7r6ihHeKLMLDKdcxb2ggiyLLdBJrR"
+    }
+  },
+  "proof": {
+    "@context": [
+      "https://www.w3.org/ns/activitystreams",
+      "https://certcc.github.io/Vultron/ns/context.jsonld",
+      "https://w3id.org/security/data-integrity/v2"
+    ],
+    "type": "DataIntegrityProof",
+    "cryptosuite": "eddsa-jcs-2022",
+    "verificationMethod": "https://vultron.example/case-actors/vendorco-case-actor#main-key",
+    "proofPurpose": "assertionMethod",
+    "created": "2026-06-01T19:12:00.000000+00:00",
+    "proofValue": "z21Rprh1nkd9Di62UBKokqRmzv8LgR1MqBprCrcenPknKgqXYK49a1WF1MYQJVmV46ZxK3esnZWfwG85Pkgr2pFyT"
+  }
+}

@@ -20,7 +20,7 @@ related_specs:
   - specs/participant-role-management.yaml (PRM-03-003)
   - specs/error-handling.yaml (EH-05-002 through EH-05-005, EH-07-001 through EH-07-004)
   - specs/code-style.yaml (CS-23-001)
-  - specs/behavior-tree-node-design.yaml (BTND-10-001 through BTND-10-003)
+  - specs/behavior-tree-node-design.yaml (BTND-09-004, BTND-10-001 through BTND-10-003)
   - specs/received-status-handling.yaml (RSH-09-001 through RSH-09-004)
   - specs/message-validation.yaml (MV-11-001 through MV-11-005)
 related_notes:
@@ -214,9 +214,11 @@ refusal notice names every reason, so the sender corrects and resends
 (RSH-09-002). A refused receive returns `HandlerResult.refused`, written as a
 `rejected` `InboxOutcome` (ADR-0095).
 
-On the emit side, `ParticipantStatus(previous_rm_state=...)` refuses a backward
-RM step at construction; `force_rm_state=True` is the bootstrap-only override
-(RMB-14-005).
+On the emit side, the write node checks the RM step through
+`validate_participant_status_write`, given the previous state and the
+bootstrap-only `force_rm_state` override as arguments (RMB-14-005). The model
+carries neither: a validation argument stored as a field can be set by any
+input, a peer's included (#6566).
 
 ### Root vs. derived violations
 
@@ -295,7 +297,7 @@ its role does not license, you reopen this.**
 
 ### RM closure walks the table; only the CASE_MANAGER walks it
 
-- **Closure goes through the RM table, never an override** (ADR-0114,
+- **Closure goes through the RM table, never an override** (ADR-0213,
   RMB-14-004/005/008/009). RM closes from *Received* (`R → C`); from *Valid* it is
   written as `V → D → C`. CASE_MANAGER closure sites use `RMClosureWriter`
   (`case/nodes/participant/rm_closure.py`), which walks `rm_closure_path()` with
@@ -343,13 +345,16 @@ For every broad catch outside the sanctioned boundary, do **one** of:
 3. **Justify** it, only at a genuine framework boundary: narrowest covering type
    plus an inline comment stating what it guards and why.
 
-**The one sanctioned broad-catch boundary is a BT node's `update()`**, which
-converts an unexpected error into `Status.FAILURE` (BT-HELPER-01,
-[bt-pitfalls.md](bt-pitfalls.md)). Even that can defeat the bridge's
-`internal_error` detection ([bt-integration.md](bt-integration.md)). Other
-boundaries (`BTBridge` execution, py_trees `setup()`/`initialise()`) are listed
+**A BT node's `update()` is not a broad-catch boundary.** It catches only the
+errors that say its condition is unmet and lets every other error leave the tree,
+because a received verdict reads a plain `FAILURE` as a refusal of the sender's
+message (BTND-09-004, HP-01-003, ADR-0223; BT-HELPER-01 in
+[bt-pitfalls.md](bt-pitfalls.md)). The genuine boundaries (`BTBridge` setup and
+ticks, the inbox orchestrator's tick loop, dispatch and outcome stage) are listed
 in the enforcing test's `_DECLARED_EXCLUSIONS`, one reason each, as a pinned
-exemption set (ARCH-18-005). Ratchet:
+exemption set (ARCH-18-005); no node site is listed. A narrow catch of a bare
+built-in type, or of all of `VultronError`, masks the same way, so the test also
+fails on one anywhere in `vultron/core/behaviors/` (BT-HELPER-01). Test:
 `test/architecture/test_no_broad_except_outside_bt_update.py`.
 
 ### When you cannot tell whether a fallback is load-bearing

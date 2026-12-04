@@ -42,7 +42,7 @@ from vultron.core.models.events.case_proposal import (
     CreateCaseProposalReceivedEvent,
 )
 from vultron.core.models.events.embargo import (
-    AnnounceEmbargoEventToCaseReceivedEvent,
+    AnnounceEmbargoActivationReceivedEvent,
 )
 from vultron.core.models.events.unknown import UnresolvableObjectReceivedEvent
 from vultron.core.models.object_fetch import (
@@ -130,7 +130,7 @@ def _unresolvable_object_references(
     When the ``object`` is an inline activity, the bare id ends its
     ``object`` chain, at whatever depth: the event's
     ``unresolved_object_id`` (VAM-01-009).
-    A replication ``Announce`` of a ledger entry is never fetched: it carries
+    A replication ``Add`` of a ledger entry is never fetched: it carries
     its entry inline (SYNC-02-005), and replay needs no fetch (AKM-05-007).
     """
     object_id = event.unresolved_object_id
@@ -167,7 +167,7 @@ def _proposer_profile_references(
 
 
 def _replaced_embargo_references(
-    event: AnnounceEmbargoEventToCaseReceivedEvent,
+    event: AnnounceEmbargoActivationReceivedEvent,
     dl: CasePersistence,
     receiving_actor_id: str,
 ) -> list[ObjectReference]:
@@ -211,7 +211,7 @@ def references_to_fetch(
     """
     if isinstance(event, CreateCaseProposalReceivedEvent):
         return _proposer_profile_references(event)
-    if isinstance(event, AnnounceEmbargoEventToCaseReceivedEvent):
+    if isinstance(event, AnnounceEmbargoActivationReceivedEvent):
         return _replaced_embargo_references(event, dl, receiving_actor_id)
     if isinstance(event, UnresolvableObjectReceivedEvent):
         return _unresolvable_object_references(
@@ -258,7 +258,7 @@ def with_fetched_object(
 def _case_names(case: VulnerabilityCase, object_id: str) -> bool:
     """True when *case*'s own file names *object_id*."""
     named = [
-        *(entry.embargo_id for entry in case.embargo_register),
+        *(embargo.id_ for embargo in case.embargo_register),
         *(_id_of(p) for p in case.case_participants),
         *(_id_of(r) for r in case.vulnerability_reports),
         *(_id_of(i) for i in case.vulnerability_items),
@@ -283,7 +283,7 @@ def case_object_for_participant(
     an active participant of the case (CM-10-004) that has not closed, as
     case content is sent only to one (CM-23-004, :func:`may_act_on_case`),
     and only an object the case names, or one scoped to it by its
-    ``context`` (AKM-05-006).
+    ``context`` other than a ledger entry (AKM-05-006).
     *requester_id* is the actor the request claims to be: a fetch request
     carries no proof, so the prototype does not authenticate it (HTTP-level
     request authentication is #509).
@@ -307,6 +307,11 @@ def case_object_for_participant(
         raise VultronNotACaseParticipantError(case.id_, requester)
     if object_id == case.id_:
         return case
+    # A ledger entry names its case in ``context`` (CLP-14-012), but it is
+    # not a case object: no route serves the ledger (AKM-05-006,
+    # SYNC-02-006), so entries reach a participant only by replication.
+    if _is_ledger_entry_id(case.id_, object_id):
+        raise VultronNotFoundError("Object", object_id)
     found = dl.read(object_id)
     if found is None:
         raise VultronNotFoundError("Object", object_id)

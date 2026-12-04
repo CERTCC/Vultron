@@ -20,6 +20,7 @@ which the joiner answers in turn with its own ledger position (CM-11-011).
 The two Invites are also delivered to the joiner's own store.
 """
 
+from collections.abc import Callable
 from typing import Any, cast
 
 from test.support.ledger_rebuild import run_use_case
@@ -29,6 +30,7 @@ from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.adapters.outbox_sealed_body import read_sealed_body_dict
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_ledger_entry import CaseLedgerEntry
+from vultron.core.models.events import AnyReceivedEvent
 from vultron.core.models.events.base import MessageSemantics
 from vultron.core.models.ledger_position import LedgerPosition
 from vultron.core.models.use_case_result import HandlerDisposition
@@ -51,7 +53,7 @@ from vultron.wire.as2.vocab.base.objects.activities.transitive import (
 )
 from vultron.wire.as2.vocab.base.objects.actors import as_Actor
 
-from .._ledger_network import MANAGER, LedgerNetwork
+from .._ledger_network import BROADCAST, MANAGER, OWNER, LedgerNetwork
 from ..conftest import seed_inert_invitee
 from . import Scenario, applied, refused
 from ._net import deliver, send_applied
@@ -82,7 +84,7 @@ def _invited(name: str) -> tuple[LedgerNetwork, as_Invite]:
     return net, invite
 
 
-def _at_joiner(net: LedgerNetwork, activity_id: str) -> Any:
+def _at_joiner(net: LedgerNetwork, activity_id: str) -> AnyReceivedEvent:
     """The CASE_MANAGER's queued *activity_id*, as JOINER's inbox extracts it."""
     body = read_sealed_body_dict(net.stores[MANAGER], activity_id)
     assert body is not None, f"'{activity_id}' was never sealed"
@@ -117,14 +119,14 @@ def _joined(name: str) -> tuple[LedgerNetwork, as_Invite]:
     return net, invites[0]
 
 
-def _recorded(activity_id: str):
+def _recorded(activity_id: str) -> Callable[[Any], str | None]:
     """JOINER's intake recorded *activity_id*.
 
     The joiner's trees commit nothing (only the CASE_MANAGER does,
     CLP-09-001), so the record is what a re-run could write again.
     """
 
-    def _check(dl: Any) -> str | None:
+    def _check(dl: SqliteDataLayer) -> str | None:
         if held_received_record(dl, activity_id) is None:
             return f"the joiner holds no record of '{activity_id}'"
         return None
@@ -141,6 +143,22 @@ def invite_actor_to_case() -> Scenario:
         event=received_event(stub, receiving_actor_id=JOINER),
         reached=_recorded(stub.id_),
     )
+
+
+@refused(MessageSemantics.INVITE_ACTOR_TO_CASE)
+def invite_actor_to_case_naming_the_manager() -> Scenario:
+    """An Owner's Invite naming the CASE_MANAGER as invitee: refused (CM-17-015)."""
+    net = LedgerNetwork(f"{_BASE}/owner-invite-refused", em_state=EM.NONE)
+    owner_invite = rm_invite_to_case_activity(
+        make(as_Actor, id_=MANAGER),
+        to=[MANAGER],
+        case=case_stub(net.case_id),
+        actor=OWNER,
+        roles=[CVDRole.VENDOR],
+        id_=f"{net.case_id}/owner-invitations/manager",
+        at=authored_at(),
+    )
+    return deliver(net, owner_invite)
 
 
 @refused(MessageSemantics.ACCEPT_INVITE_ACTOR_TO_CASE)
@@ -208,7 +226,7 @@ def invite_actor_to_full_case() -> Scenario:
     assert anchored.disposition is HandlerDisposition.APPLIED, anchored.reason
     (announce,) = [
         a
-        for a in net.queued(MANAGER, to=JOINER, type_="Announce")
+        for a in net.queued(MANAGER, to=JOINER, type_=BROADCAST)
         if (read_sealed_body_dict(net.stores[MANAGER], a.id_) or {})
         .get("object", {})
         .get("type")
@@ -244,7 +262,7 @@ def _full_reply(kind: str, name: str, *, behind: bool = False) -> Scenario:
             (
                 e
                 for e in dl.list_objects("CaseLedgerEntry")
-                if isinstance(e, CaseLedgerEntry) and e.case_id == net.case_id
+                if isinstance(e, CaseLedgerEntry) and e.context == net.case_id
             ),
             key=lambda e: e.log_index,
         )

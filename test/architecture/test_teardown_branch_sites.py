@@ -59,9 +59,17 @@ def _calls_node(call: ast.Call, names: set[str]) -> bool:
 
 
 def _call_sites() -> set[str]:
+    """Each module under ``vultron/`` that calls the node, by any spelling.
+
+    Every spelling — the bare name, an alias's import, an attribute — holds
+    the node's name as text, so only the files that mention it are parsed
+    (TB-13-002).  Parsing all of ``vultron/`` held about 260 MiB of trees
+    (#6944).
+    """
     sites: set[str] = set()
-    for path in _corpus.paths_under(_corpus.REPO_ROOT / "vultron"):
-        tree = _corpus.tree_of(path)
+    for path, tree in _corpus.files_mentioning(
+        _NODE, under=_corpus.REPO_ROOT / "vultron"
+    ):
         names = {_NODE} | _aliases(tree)
         if any(
             isinstance(node, ast.Call) and _calls_node(node, names)
@@ -72,7 +80,7 @@ def _call_sites() -> set[str]:
 
 
 @pytest.mark.spec("RSH-03-004")
-def test_only_the_participant_status_tree_builds_the_teardown_branch():
+def test_only_the_participant_status_tree_builds_the_teardown_branch() -> None:
     assert _call_sites() == _ALLOWED
 
 
@@ -84,7 +92,7 @@ def test_only_the_participant_status_tree_builds_the_teardown_branch():
         "from x import ThreatTerminationBranchNode as T\nT(case_id=None)",
     ],
 )
-def test_every_call_form_is_counted(source: str):
+def test_every_call_form_is_counted(source: str) -> None:
     tree = _corpus.parse_inline(source)
     names = {_NODE} | _aliases(tree)
     assert any(

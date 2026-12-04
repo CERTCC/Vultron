@@ -69,7 +69,6 @@ import shutil
 from collections.abc import Container, Iterable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
 
 from vultron.demo.utils.check_tree import (
     CheckNode,
@@ -116,7 +115,6 @@ TIMESTAMP_PLACEHOLDER = "<timestamp>"
 VERDICT_FIELDS: frozenset[str] = frozenset(
     {
         # The entry: which act, at which position in the case's ledger.
-        "caseId",
         "id",
         "logIndex",
         "logObjectId",
@@ -149,7 +147,6 @@ VERDICT_FIELDS: frozenset[str] = frozenset(
         "closed",
         "content",
         "contentMap",
-        "cve",
         "describes",
         "failureClass",
         "formerType",
@@ -158,8 +155,10 @@ VERDICT_FIELDS: frozenset[str] = frozenset(
         "href",
         "hreflang",
         "icon",
+        "identifier",
         "ids",
         "image",
+        "intendedAudience",
         "latitude",
         "location",
         "longitude",
@@ -178,51 +177,100 @@ VERDICT_FIELDS: frozenset[str] = frozenset(
         "summaryMap",
         "systemName",
         "tag",
-        "text",
-        "title",
         "units",
         "url",
+        "vulNotes",
         "width",
         # Who an actor is, and the embargo terms it states.
-        "actorId",
         "embargoPolicy",
         "maximumDuration",
         "minimumDuration",
         "preferredDuration",
         "preferredUsername",
         # The case and who takes part in it.
-        "activeEmbargo",
         "activeParticipants",
-        "caseActivity",
         "caseParticipants",
         "caseReferences",
         "childCases",
         "notes",
         "parentCases",
-        "participantCaseName",
         "removalActivity",
         "siblingCases",
         "stubSummary",
-        "trackingId",
+        # A participant's own tracking IDs for the case (CM-35-001).
+        "tracker",
+        "trackingIds",
+        "value",
         "vulnerabilityItems",
         "vulnerabilityReports",
+        # A vendor's products (CM-36-001), and the CSAF full product name
+        # fields they hold, in CSAF's own spelling inside the helpers and
+        # paths (CM-36-003, CM-36-004).
+        "products",
+        "branches",
+        "productIdentificationHelper",
+        "beginningProductReference",
+        "subpaths",
+        "next_product_reference",
+        "cpe",
+        "purls",
+        "hashes",
+        "file_hashes",
+        "algorithm",
+        "filename",
+        "model_numbers",
+        "sbom_urls",
+        "serial_numbers",
+        "skus",
+        "x_generic_uris",
+        "namespace",
+        "uri",
+        # The marks on a version range read from a report (CSAF-02-015,
+        # CSAF-02-016): snake case inside a path, camel case in a preview.
+        "as_written",
+        "asWritten",
+        "parsed",
+        # Every author's product statuses (CM-37-002), and the CSAF lists,
+        # remediations and flags each states, in CSAF's own spelling inside
+        # the remediations and flags (CM-37-004).
+        "productStatuses",
+        "product",
+        "vulnerabilityItem",
+        "productStatus",
+        "remediations",
+        "flags",
+        # The case inputs a proposal states (CP-01-022).  A stated
+        # disclosure date is the proposer's, not the clock's, so it is kept
+        # and its presence compared; its value reads as a placeholder like
+        # any timestamp.
+        "attacksObserved",
+        "caseInputs",
+        "disclosureDate",
+        "exploitPublic",
+        "proposedItems",
+        "referenceLinks",
+        # The Case Owner's products and the reporter's statuses a proposal
+        # states, keyed by a proposal-local product key, and the report
+        # statements a Case Owner's Invite carries for its invitee
+        # (CSAF-02-009, CSAF-02-010, ADR-0220).
+        "ownerProducts",
+        "reporterStatuses",
+        "productKey",
+        "reportStatements",
+        "inviteeProducts",
         # Roles.
         "caseRoles",
         "cvdRole",
         "proposerCaseRoles",
         "role",
         "roles",
-        "suggestedRoles",
         # States.
-        "caseEngagement",
         "caseStatus",
         "caseStatuses",
         "dState",
         "emState",
-        "forceRmState",
         "joined",
         "participantStatuses",
-        "previousRmState",
         "pxaState",
         "rmState",
         "state",
@@ -230,20 +278,18 @@ VERDICT_FIELDS: frozenset[str] = frozenset(
         "vfState",
         # Embargoes, consent to them, and how they end.
         "cause",
+        "causedBy",
         "duration",
         "embargo",
         "embargoConsents",
         "embargoId",
         "embargoRegister",
         "kind",
-        "offerActorId",
-        "offerId",
         "proposedEmbargo",
         "reason",
         "replaces",
         "signals",
         "termination",
-        "terminationCause",
         "vendors",
     }
 )
@@ -316,7 +362,7 @@ DATA_KEYED_MAPPINGS: frozenset[str] = frozenset(
 )
 
 
-def _project_data_keyed(value: Any, ids: _IdLabels) -> Any:
+def _project_data_keyed(value: object, ids: _IdLabels) -> object:
     """Project a :data:`DATA_KEYED_MAPPINGS` value: every key, each value."""
     if not isinstance(value, Mapping):
         return _project(value, ids)
@@ -326,7 +372,7 @@ def _project_data_keyed(value: Any, ids: _IdLabels) -> Any:
     }
 
 
-def _project(value: Any, ids: _IdLabels) -> Any:
+def _project(value: object, ids: _IdLabels) -> object:
     """Return *value* projected onto :data:`VERDICT_FIELDS`, at every depth.
 
     A mapping keeps only its verdict fields, in name order: the order a

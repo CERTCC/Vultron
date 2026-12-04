@@ -44,9 +44,9 @@
       "https://www.w3.org/ns/activitystreams",
       "https://certcc.github.io/Vultron/ns/context.jsonld"
     ],
-    "caseId": "urn:test:case_id:1",
+    "context": "urn:test:context:1",
     "entryHash": "",
-    "id": "urn:test:case_id:1/log/-1",
+    "id": "urn:test:context:1/log/-1",
     "logIndex": -1,
     "logObjectId": "urn:test:log_object_id:1",
     "payloadSnapshot": {},
@@ -68,7 +68,6 @@
     "joined": true,
     "participantStatuses": [
       {
-        "caseEngagement": true,
         "context": "urn:test:caseparticipant:golden",
         "cvdRole": [
           "OBSERVER"
@@ -77,10 +76,13 @@
         "name": "START",
         "published": "2026-01-02T03:04:05.000000+00:00",
         "rmState": "START",
+        "trackingIds": [],
         "type": "ParticipantStatus",
         "updated": "2026-01-02T03:04:05.000000+00:00"
       }
     ],
+    "productStatuses": [],
+    "products": [],
     "published": "2026-01-02T03:04:05.000000+00:00",
     "type": "CaseParticipant",
     "updated": "2026-01-02T03:04:05.000000+00:00"
@@ -93,6 +95,20 @@
     "id": "urn:test:casepreview:golden",
     "published": "2026-01-02T03:04:05.000000+00:00",
     "type": "CasePreview",
+    "updated": "2026-01-02T03:04:05.000000+00:00"
+  },
+  "CaseProposal": {
+    "@context": [
+      "https://www.w3.org/ns/activitystreams",
+      "https://certcc.github.io/Vultron/ns/context.jsonld"
+    ],
+    "attributedTo": "urn:test:attributed_to:1",
+    "id": "urn:test:caseproposal:golden",
+    "object": "urn:test:object_:1",
+    "proposerCaseRoles": [],
+    "published": "2026-01-02T03:04:05.000000+00:00",
+    "target": "urn:test:target:1",
+    "type": "CaseProposal",
     "updated": "2026-01-02T03:04:05.000000+00:00"
   },
   "CaseReference": {
@@ -158,7 +174,11 @@
     "name": "Embargo for urn:test:context:1 start: 2026-01-02T03:04:05+00:00 end: 2026-01-02T03:04:05+00:00",
     "published": "2026-01-02T03:04:05.000000+00:00",
     "startTime": "2026-01-02T03:04:05.000000+00:00",
-    "type": "EmbargoEvent",
+    "status": "PROPOSED",
+    "type": [
+      "EmbargoEvent",
+      "Event"
+    ],
     "updated": "2026-01-02T03:04:05.000000+00:00"
   },
   "EmbargoPolicy": {
@@ -166,9 +186,8 @@
       "https://www.w3.org/ns/activitystreams",
       "https://certcc.github.io/Vultron/ns/context.jsonld"
     ],
-    "actorId": "urn:test:actor_id:1",
+    "attributedTo": "urn:test:attributed_to:1",
     "id": "urn:test:embargopolicy:golden",
-    "inbox": "urn:test:inbox:1",
     "preferredDuration": "P90D",
     "published": "2026-01-02T03:04:05.000000+00:00",
     "type": "EmbargoPolicy",
@@ -190,7 +209,6 @@
       "https://www.w3.org/ns/activitystreams",
       "https://certcc.github.io/Vultron/ns/context.jsonld"
     ],
-    "caseEngagement": true,
     "context": "urn:test:context:1",
     "cvdRole": [
       "OBSERVER"
@@ -199,8 +217,41 @@
     "name": "START",
     "published": "2026-01-02T03:04:05.000000+00:00",
     "rmState": "START",
+    "trackingIds": [],
     "type": "ParticipantStatus",
     "updated": "2026-01-02T03:04:05.000000+00:00"
+  },
+  "Product": {
+    "@context": [
+      "https://www.w3.org/ns/activitystreams",
+      "https://certcc.github.io/Vultron/ns/context.jsonld"
+    ],
+    "branches": [],
+    "id": "urn:test:product:golden",
+    "name": "urn:test:name:1",
+    "published": "2026-01-02T03:04:05.000000+00:00",
+    "subpaths": [],
+    "type": "Product",
+    "updated": "2026-01-02T03:04:05.000000+00:00"
+  },
+  "ProductStatus": {
+    "@context": [
+      "https://www.w3.org/ns/activitystreams",
+      "https://certcc.github.io/Vultron/ns/context.jsonld"
+    ],
+    "attributedTo": "urn:test:attributed_to:1",
+    "context": "urn:test:context:1",
+    "flags": [],
+    "id": "urn:test:productstatus:golden",
+    "product": "urn:test:product:1",
+    "productStatus": [
+      "unknown"
+    ],
+    "published": "2026-01-02T03:04:05.000000+00:00",
+    "remediations": [],
+    "type": "ProductStatus",
+    "updated": "2026-01-02T03:04:05.000000+00:00",
+    "vulnerabilityItem": "urn:test:vulnerability_item:1"
   },
   "VulnerabilityCase": {
     "@context": [
@@ -210,7 +261,6 @@
     "activeParticipants": [],
     "actorParticipantIndex": {},
     "attributedTo": "urn:test:attributed_to:1",
-    "caseActivity": [],
     "caseParticipants": [],
     "caseReferences": [],
     "caseStatuses": [
@@ -250,11 +300,11 @@
     ],
     "id": "urn:test:vulnerabilityitem:golden",
     "ids": [],
-    "notes": [],
     "published": "2026-01-02T03:04:05.000000+00:00",
     "references": [],
     "type": "VulnerabilityItem",
-    "updated": "2026-01-02T03:04:05.000000+00:00"
+    "updated": "2026-01-02T03:04:05.000000+00:00",
+    "vulNotes": []
   },
   "VulnerabilityReport": {
     "@context": [

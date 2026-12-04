@@ -14,70 +14,20 @@
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 
 import logging
-from typing import Any, cast, cast as typing_cast
+from typing import Any, cast
 
 import py_trees.behaviour
 
 from vultron.core.behaviors.case.add_participant_status_trigger_tree import (
     add_participant_status_trigger_bt,
 )
-from vultron.core.behaviors.case.nodes.participant import (
-    resolve_participant_state_from_dl,
-)
 from vultron.core.models.use_case_result import StatusResult
-from vultron.core.ports.case_outbox import CaseOutboxPersistence
-from vultron.core.ports.case_persistence import CasePersistence
-from vultron.core.states.cs import CS_d, CS_vf
-from vultron.core.states.rm import RM
 from vultron.core.use_cases.triggers._base import SvcBTTriggerBase
-from vultron.core.use_cases.triggers._helpers import (
-    resolve_actor,
-    resolve_case,
-)
 from vultron.core.use_cases.triggers.requests import (
     AddParticipantStatusTriggerRequest,
 )
-from vultron.errors import VultronNotFoundError
 
 logger = logging.getLogger(__name__)
-
-
-def vf_steps_to(
-    dl: CasePersistence, *, actor_id: str, case_id: str, target: CS_vf
-) -> list[CS_vf]:
-    """The VF steps *actor_id* still takes to reach *target*, in order.
-
-    Each step is one adjacent move on the ``vf → Vf → VF`` ladder, measured
-    from the actor's current ``vf`` in *dl*, so a step the actor has already
-    taken is not sent again as a no-change confirmation (#5125).  The list
-    never starts with ``vf``, the ladder's initial state, and is empty when
-    the actor is already at or past *target*.
-
-    An actor, case or participant record *dl* does not hold gets the whole
-    ladder: the trigger that sends the first step is the one that refuses it
-    and says why, as it does for any other request (ADR-0087).
-
-    Raises:
-        VultronValidationError: the actor's latest status is not core-shaped
-            (ARCH-15-001).
-    """
-    ladder = list(CS_vf)
-    current_vf: CS_vf | None = None
-    try:
-        actor = resolve_actor(actor_id, dl)
-        case = resolve_case(case_id, dl)
-    except VultronNotFoundError:
-        actor = case = None
-    participant_id = (
-        case.actor_participant_index.get(actor.id_)
-        if actor is not None and case is not None
-        else None
-    )
-    if participant_id is not None:
-        current_vf = resolve_participant_state_from_dl(dl, participant_id)[1]
-    # A participant with no ``vf`` has no step to leave; its first is ``Vf``.
-    start = ladder.index(current_vf if current_vf is not None else CS_vf.vf)
-    return ladder[start + 1 : ladder.index(target) + 1]
 
 
 class SvcAddParticipantStatusUseCase(SvcBTTriggerBase[StatusResult]):
@@ -86,7 +36,7 @@ class SvcAddParticipantStatusUseCase(SvcBTTriggerBase[StatusResult]):
     Delegates validating and storing the ParticipantStatus snapshot to
     :class:`~vultron.core.behaviors.case.nodes.participant\
 .CreateParticipantStatusNode` via BTBridge (BT-15-001), then emits an
-    ``Add(ParticipantStatus)[target=CaseParticipant]`` activity addressed
+    ``Add(ParticipantStatus, target=<participant>/statuses)`` activity addressed
     to the Case Manager (DEMOMA-07-001).  The snapshot is not appended to the
     actor's record: the CASE_MANAGER appends it, and the actor's replica
     copies that from the ledger (RSH-08-003, CM-23-016).
@@ -98,9 +48,8 @@ class SvcAddParticipantStatusUseCase(SvcBTTriggerBase[StatusResult]):
 
     def _prepare(self) -> None:
         request = cast(AddParticipantStatusTriggerRequest, self._request)
-        actor = resolve_actor(request.actor_id, self._dl)
-        self._actor_id = actor.id_
-        self._case_id = resolve_case(request.case_id, self._dl).id_
+        self._actor_id = request.actor_id
+        self._case_id = request.case_id
         self._rm_state = request.rm_state
         self._vf_state = request.vf_state
         self._d_state = request.d_state
@@ -108,6 +57,10 @@ class SvcAddParticipantStatusUseCase(SvcBTTriggerBase[StatusResult]):
         self._follows = (
             [request.follows_status_id] if request.follows_status_id else None
         )
+        self._tracking_ids = request.tracking_ids
+
+    def _input_lookups(self) -> list[py_trees.behaviour.Behaviour]:
+        return self._case_trigger_lookups()
 
     def _build_tree(self) -> py_trees.behaviour.Behaviour:
         def _build_activities(case_manager_id: str) -> list[str]:
@@ -140,6 +93,7 @@ class SvcAddParticipantStatusUseCase(SvcBTTriggerBase[StatusResult]):
             result_out=self._result_out,
             activity_builder=_build_activities,
             follows=self._follows,
+            tracking_ids=self._tracking_ids,
         )
 
     def _extra_execute_kwargs(self) -> dict[str, Any]:
@@ -157,14 +111,4 @@ class SvcAddParticipantStatusUseCase(SvcBTTriggerBase[StatusResult]):
         return StatusResult(
             activity_id=self._output_id("activity_id"),
             status_id=self._output_id("status_id"),
-        )
-
-    def _resolve_current_participant_state(
-        self,
-        dl: CaseOutboxPersistence,
-        participant_id: str,
-    ) -> tuple[RM, CS_vf | None, CS_d | None]:
-        """Return (current_rm, current_vf, current_d) from the participant's latest status."""
-        return resolve_participant_state_from_dl(
-            typing_cast(CasePersistence, dl), participant_id
         )

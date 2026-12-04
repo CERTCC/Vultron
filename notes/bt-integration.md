@@ -13,9 +13,12 @@ description: >
   gets, why the authority boolean has one source and the two ingredient
   spellings that are forbidden, why a tree's shape is fixed by its act and a
   node never runs a tree of its own, how a tree declares its per-act inputs and
-  where each is seeded or looked up, and how to translate a simulator tree.
+  where each is seeded or looked up, how a trigger finds what its request names
+  with lookup nodes ahead of its clock decisions, and how to translate a
+  simulator tree.
 related_specs:
   - specs/behavior-tree-integration.yaml
+  - specs/behavior-tree-node-design.yaml
   - specs/handler-protocol.yaml
   - specs/inbox-endpoint.yaml
   - specs/case-ledger-processing.yaml
@@ -55,6 +58,7 @@ related_notes:
   - notes/domain-validation.md
   - notes/protocol-asks.md
   - notes/structured-logging.md
+  - notes/embargo-ending-basis.md
 relevant_packages:
   - py_trees
   - vultron/bt
@@ -240,7 +244,7 @@ Two shapes look like a second tree and are not:
 - **A CASE_MANAGER clock decision** (an expiry) is a stage of the one tree,
   between the door guards and the precondition guards (CLP-10-025).
 - **A drained out-of-order entry** is another delivery: replay the held
-  `Announce` that carried it through the receiving actor's inbox, never run its
+  `Add` that carried it through the receiving actor's inbox, never run its
   tree inline or from a node — a bridge run nested in a node hides the inner
   tree's internal error (SYNC-14-009). `ReplayHeldSuccessorNode` does this
   through `InboxReplayPort`, passed to the bridge as the `inbox_replay` context
@@ -256,8 +260,9 @@ leaves subtrees no walk can reach.
 
 - **Per-act values travel on named keys** (BTND-01-008, BTND-03-022). A node
   constructor and a tree factory take configuration only: a name, a port name, a
-  role, a declared state, a child. A case, report, embargo or actor id, or a
-  carried object, is a key in the one key vocabulary.
+  role the node is built to check, a declared state, a child. A case, report,
+  embargo or actor id, a carried object, or a role the act carries (the roles an
+  Invite offers, a role Offer's role), is a key in the one key vocabulary.
 - **A tree declares its inputs** (BT-25-006). The declaration is the tree's
   behavior contract, "given these values, this logic completes the act", and is
   what a published behavior spec renders. The runner raises a wiring error rather
@@ -270,6 +275,80 @@ leaves subtrees no walk can reach.
   put a store call back in the use case (ADR-0195).
 - **One source per key per tree** (BT-25-011). A key is seeded or published, never
   both, so tick order cannot decide which value a node reads.
+- **Where the pieces live.** Name a new key in `behaviors/act_keys.py`, reusing a
+  key whose value means the same thing. Declare a tree's keys with
+  `declare_inputs` (`behaviors/act_inputs.py`) on the node its factory returns;
+  `tree_inputs` collects a composed tree's declarations. A key is seeded from the
+  act's same-named attribute unless `declare_seeds` maps or withholds it. Reason:
+  one checker, `seed_act_inputs`, serves both runners, so the rules cannot drift.
+  A seeder that writes a key outside an output port implements
+  `published_act_keys()` so the BT-25-011 check counts it, as `ActKeyScope` does.
+  Bind ports only through the `PortRemappingHooks` hooks, never in `setup()`:
+  the publisher check and the vocabulary ratchet read the hooks, not setup.
+- **A received tree whose case only the store holds names it at run time**
+  (BT-25-009, BT-25-011). Pass `case_lookup` to `create_receive_activity_tree`
+  with `case_id=None`: the factory builds every case-scoped stage (commit,
+  CASE_MANAGER gates, ledger position, sender sequence, clock decisions,
+  refusal notice) to read `/case_id`, declares every key the lookup
+  publishes, and refuses a lookup beside a build-time case. A tree that
+  ledgers nothing (the ledger faults' `FindRefusedLedgerEntry`, SYNC-16-002)
+  passes `commits_lookup_case=False`, so the case only gates and guards, as a
+  build-time `manager_case_id` does. Reason: one shape whatever case the act
+  is about, and no store read in the use case (ADR-0195).
+- **A received use case only builds and runs its tree** (HP-01-044), and its
+  refusals come from doors and node declarations, never a reader (HP-01-045).
+  Reason: a store read or a reader refusal in the use case decides what no
+  node declared (ADR-0195). Pinned by
+  `test/architecture/test_received_use_cases_reach_no_store.py` and
+  `test_received_readers_return_no_refusal.py`.
+- **A trigger use case only sets up and starts its tree** (BT-25-009).
+  `_prepare()` copies the request. Each value it names by id (the actor, the
+  case, a stored object, an Offer's report) is found by a `TriggerLookupNode`
+  (`behaviors/trigger_lookups.py`) from `_input_lookups()`, run ahead of the
+  clock decisions; a miss records the trigger's own error and logs at DEBUG.
+  An arm that answers with nothing run, such as a pending repeat, goes in
+  `_with_early_answer()`, behind the lookups and ahead of the clock decisions.
+  Reason: a pre-run read puts a store call in the use case, and a check behind
+  the clock decisions lets them commit for a request that is then refused.
+  Pinned by `test/architecture/test_trigger_use_cases_reach_no_store.py`;
+  delete an entry when its trigger moves, never add one.
+- **Declare a key only once the composed tree has one source for it**
+  (BT-25-011). The check counts every publisher in the tree, scopes included.
+  So a case trigger cannot declare `/case_id` seeded while the clock-decision
+  stage still wraps its nodes in `with_case_id`, and a received tree cannot
+  while its shared stages use `with_case_id`. A key declared published needs
+  exactly one lookup node, so a guard repeated across stages, such as
+  `CheckIsCaseManagerNode` publishing `/case_actor_id` beside the path stage and
+  `ResolveCaseManagerNode`, is folded first. Until then a reader of an
+  undeclared multi-publisher key follows its own publisher in its own arm, as
+  `terminate_embargo_bt`'s ask re-resolves the manager.
+  Reason: a scoped copy and the seed can differ (a resolved case id against a
+  short id), and tick order would choose between them. Pinned by
+  `test_a_seeded_case_id_under_the_clock_decision_stage_has_two_sources`.
+- **A node moves to its keys before its factory does** (BTND-01-008/009). The
+  factory still holds the value, so it seeds the moved node with
+  `with_act_keys(node, {KEY: value})` (`behaviors/act_key_scope.py`) until its
+  own Task removes the parameter; #6593 deletes the seeder. Reason: one PR per
+  family stays reviewable. `test_per_act_parameter_ratchet.py` lists each
+  remaining per-act parameter, tagged with its Task; delete an entry when its
+  site moves, never add one.
+- **A moved node declares and reads its keys through `behaviors/act_key_ports.py`**
+  (`act_key_ports`, `act_key_remappings`, `act_value`, `optional_act_value`).
+  Reason: one read gives every node the same answer to an unseeded key, a
+  `VultronWiringError` naming it (BT-25-008). Read a key a later sibling inspects
+  in `initialise()` and keep it on the node, since the seeding scope has ended by
+  then (`ClassifySequenceNumberNode`). An optional read sees any `/case_id` on the
+  blackboard, a seed or an earlier node's write, before it falls back.
+- **A case trigger tree may declare `/case_id` seeded.** Reason: `run_trigger`
+  resolves a short case id to the full id at the edge and refuses an unknown
+  case there (ADR-0032, `adapters/driving/fastapi/case_reference.py`), so a
+  request's `case_id` is a stored case's full id. Pinned by
+  `test_trigger_routes_contract.py`.
+- **Review every attribute-name seed.** `test/architecture/_act_seeding_table.py`
+  records each act type's seeds, so a new property that matches a key is a
+  reviewed diff. Withhold a match whose value means something else with
+  `declare_seeds(type, {KEY: None})`, as the actor-recommendation answers do for
+  their client-claimed `case_actor_id`.
 
 - **A node never runs a tree** (BT-25-001). Compose the subtree as a child, and
   turn the parent's "branch on the nested result" into a Selector or Sequence.
@@ -280,6 +359,11 @@ leaves subtrees no walk can reach.
   tree carries node attributes across acts; py_trees releases no blackboard
   client, so the runner unregisters every client the tree registered with
   `clear=False`, leaving key restore to the bridge (BT-17-007).
+- **A subtree a node re-runs attaches its clients in `setup()`** (BT-25-004,
+  until BT-25-001 lands). Reason: the release ends every client the run held,
+  and `setup()` re-attaches only its own, so a build-time client (a call-out
+  seam, a `Capability`, an `Actuator`) reads as released on the second run.
+  See `release_tree_clients` in `core/behaviors/blackboard_scope.py`.
 
 ### The Received-Side Stages (ADR-0214)
 
@@ -405,7 +489,7 @@ nothing is written before the last one admits the message (ADR-0214).
    beside the no-case one. Each declared path is judged by its own side of the
    sender rule — `at_case_manager`, `at_participant`, `outside_case` — so a
    widened declaration states that side in the rule too (`SenderRule.on_every_path`
-   for the stub Invite and the first `Announce`), or the path refuses every
+   for the stub Invite and the first `Add`), or the path refuses every
    sender (HP-01-036). Every declaration in the
    migrated areas, and the disposition each gives a non-manager receiver, is
    pinned in `test/core/behaviors/test_declared_received_paths.py`.
@@ -514,21 +598,30 @@ nothing is written before the last one admits the message (ADR-0214).
 
    A tree whose sender may already be closed on the case and whose answer must
    be told apart (a `Leave`, a stub or full-case Invite reply) passes
-   `closed_sender=ClosedSenderCheck(...)`: the factory places the door after the
-   addressee check, so a sender the case records as closed stops the tree with
-   nothing committed or sent. The handler passes the runner
-   `reader=closed_sender_reader(closes=...)` (`behaviors/case/received_run/`):
-   `SKIPPED` for a repeat of a closing act, `REFUSED` for anything else
+   `closed_sender=ClosedSenderCheck(sender_id=..., closes=...)`: the factory
+   places the door after the addressee check, so a sender the case records as
+   closed stops the tree with nothing committed or sent. For an act that does
+   not close its sender (`closes=False`) the door declares the refusal itself;
+   a tree whose act closes it passes `reader=closed_sender_reader`
+   (`behaviors/case/received_run/`), which reads the repeat as `SKIPPED`
    (CM-23-018, ID-05-003). Declare it on the tree; never run the check as a
    tree of its own or write it per handler.
 
    When the case the sender is checked against is resolved at run time, the
    guard still comes from the factory (HP-01-025). Pass the read-only
    `CaseResolving` steps that resolve it as `case_resolution`; they run just
-   before the guard, so an unknown case is refused as such (#2255). The report
-   verdicts pass `RequireCaseForReport`. A ledger activity's tree passes a
+   before the guard, so an unknown case is refused as such (#2255). A tree
+   whose case only the store holds passes `case_lookup` too (the report
+   verdicts' `FindCaseForReport`): it runs ahead of the path stage, publishes
+   `/case_id` and never refuses, so the path stage reads the role in the case
+   it found, and the tree's miss guard (`CaseFoundForReport`) declares the
+   refusal where the declaration puts it (BT-25-009, BT-25-010). Reason: the
+   path stage needs the case, and a lookup that refused would replace the
+   path stage's and the sender guard's reasons. The lookup is no door
+   (ADR-0154): it decides nothing, so handling nodes may read its key. A
+   ledger activity's tree passes a
    `LedgerActivityContext` instead: its nodes read the case from the entry the
-   activity carries (`Announce` and `Reject` of a `CaseLedgerEntry`). Never
+   activity carries (`Add` and `Reject` of a `CaseLedgerEntry`). Never
    place a sender check after a write: a snapshot an activity carries is
    stored only once its sender is admitted (HP-01-006). Nor store it among the
    guards: a guard checks what the activity carries and writes nothing, and the
@@ -578,11 +671,12 @@ nothing is written before the last one admits the message (ADR-0214).
    needs, never the received activity's — and reads only the clock, policy and the
    case's ledger and file. The end-time check is about the case, so the factory adds it
    to every tree with a case and both door guards (`case_clock_decisions`), and a
-   case-scoped trigger runs the same gated stage first in its own tree (BT-15-003). A
-   commit the ledger refuses logs a warning and does not end the tree; an internal error
-   does. A decision built from CASE_MANAGER commit nodes, which raise on a failed
-   commit, must judge the ledger's refusal (a gapped prefix, SYNC-10-001) as FAILURE
-   before it commits, as `end_time_clock_decision` does with `CheckLedgerFreshnessNode`.
+   case-scoped trigger runs the same gated stage in its own tree, after its input
+   lookups and ahead of its effects (BT-15-003). A commit the ledger refuses logs a
+   warning and does not end the tree; an internal error does. A decision built from
+   CASE_MANAGER commit nodes, which raise on a failed commit, must judge the ledger's
+   refusal (a gapped prefix, SYNC-10-001) as FAILURE before it commits, as
+   `end_time_clock_decision` does with `CheckLedgerFreshnessNode`.
    Pass the decision as `clock_decisions`: the factory wraps each in a `ClockDecision`
    inside a `ClockDecisionStage` (`case/nodes/clock_decision_stage.py`) behind a
    CASE_MANAGER gate, and refuses one that holds the received activity's commit, or a
@@ -598,7 +692,9 @@ nothing is written before the last one admits the message (ADR-0214).
    received runner reports `REFUSED` with that reason and no handler reader
    names it; a local fault stays a plain FAILURE. A `Diversion` that answers
    a delivery it refuses sets `refuses=True`, so its `DiversionStage`
-   declares the condition's reason once the answer completes (MSM-07-012).
+   declares the condition's reason once the answer completes (MSM-07-012);
+   one whose answer only notifies a refusal that stands without it also sets
+   `refuses_unanswered=True` (the P/X/A `Reject`, EMB-01-002).
    A refusal goes to the process log and, where the protocol calls for an
    answer, back to the sender — never to the ledger (CLP-04-007).
    The factory adds that answer, the refusal notice, to every tree that commits
@@ -617,10 +713,9 @@ nothing is written before the last one admits the message (ADR-0214).
    record (CLP-10-044): the first run may have answered. The RSH-06-004 note's
    id is derived from the CASE_MANAGER, the received activity and the note's
    kind, so a re-run that reached the effects would record nothing twice. A
-   guard that turns a
-   `VultronError` into a refusal re-raises `INTERNAL_FAULTS` first
-   (`vultron/errors.py`): an internal failure is never answered with a
-   notice. The stage then fails with the guard's reason, so nothing
+   guard turns only a `VultronRefusalError` into a refusal
+   (`vultron/errors.py`): any other error is internal and is never answered
+   with a notice. The stage then fails with the guard's reason, so nothing
    of the assertion commits and the handler reads `REFUSED`. A refusal effect
    must be `EmitCapable` and hold no `StateWriteCapable` node, except the
    CASE_MANAGER's own note (`_CommitCaseManagerNoteBase`, RSH-06-004), which

@@ -24,8 +24,17 @@ from vultron.adapters.driving.fastapi.responses import AS2JSONResponse
 from vultron.core.models._helpers import authored_times
 from vultron.wire.as2.vocab.base.objects.actors import as_Actor
 from vultron.wire.as2.vocab.base.objects.object_types import as_Note
-from vultron.wire.as2.vocab.examples import vocab_examples
-from vultron.wire.as2.vocab.examples._base import EXAMPLE_TIMESTAMP
+
+# Each example module, never the ``vocab_examples`` aggregate: that one
+# imports ``sync``, whose ledger chain builds wire activities at import, and
+# the app builds none until it uses one (#6958).
+from vultron.wire.as2.vocab.examples import (
+    _base as base_examples,
+    embargo as embargo_examples,
+    note as note_examples,
+    participant as participant_examples,
+    status as status_examples,
+)
 from vultron.wire.as2.vocab.objects.case_participant import as_CaseParticipant
 from vultron.wire.as2.vocab.objects.case_status import (
     as_CaseStatus,
@@ -51,14 +60,13 @@ _ACTORS_BASE = "https://example.org/actors"
 _PREFERRED_DURATION = timedelta(days=90)
 #: The fixed author time every example states, so an example never reads the
 #: clock and is the same on every request (ADR-0176).
-_EXAMPLE_TIMES = authored_times(EXAMPLE_TIMESTAMP)
+_EXAMPLE_TIMES = authored_times(base_examples.EXAMPLE_TIMESTAMP)
 
 
 def _embargo_policy(actor_id: str) -> as_EmbargoPolicy:
     """Build a minimal as_EmbargoPolicy for the given actor ID."""
     return as_EmbargoPolicy(
-        actor_id=actor_id,
-        inbox=f"{actor_id}/inbox",
+        attributed_to=actor_id,
         preferred_duration=_PREFERRED_DURATION,
         **_EXAMPLE_TIMES,
     )
@@ -81,9 +89,9 @@ def get_example_actor() -> AS2JSONResponse:
     Get an example Actor object
     """
     options = [
-        vocab_examples.finder,
-        vocab_examples.vendor,
-        vocab_examples.coordinator,
+        base_examples.finder,
+        base_examples.vendor,
+        base_examples.coordinator,
     ]
     # Picks a sample document to display; nothing depends on it being secret.
     func = random.choice(options)  # noqa: S311
@@ -205,7 +213,7 @@ def get_example_actor_group() -> AS2JSONResponse:
 )
 def get_example_report() -> AS2JSONResponse:
     """Returns an example as_VulnerabilityReport object."""
-    return AS2JSONResponse(vocab_examples.gen_report())
+    return AS2JSONResponse(base_examples.gen_report())
 
 
 @router.post(
@@ -228,7 +236,7 @@ def validate_report(report: as_VulnerabilityReport) -> AS2JSONResponse:
 )
 def get_example_case() -> AS2JSONResponse:
     """Returns an example as_VulnerabilityCase object."""
-    return AS2JSONResponse(vocab_examples.case())
+    return AS2JSONResponse(base_examples.case())
 
 
 @router.post(
@@ -251,7 +259,7 @@ def validate_case(case: as_VulnerabilityCase) -> AS2JSONResponse:
 )
 def get_example_case_status() -> AS2JSONResponse:
     """Returns an example as_CaseStatus object."""
-    return AS2JSONResponse(vocab_examples.case_status())
+    return AS2JSONResponse(status_examples.case_status())
 
 
 @router.post(
@@ -273,7 +281,7 @@ def validate_case_status(case_status: as_CaseStatus) -> AS2JSONResponse:
 )
 def get_example_participant() -> AS2JSONResponse:
     """Returns an example as_CaseParticipant object."""
-    return AS2JSONResponse(vocab_examples.case_participant())
+    return AS2JSONResponse(participant_examples.case_participant())
 
 
 @router.post(
@@ -296,7 +304,7 @@ def validate_participant(participant: as_CaseParticipant) -> AS2JSONResponse:
 )
 def get_example_participant_status() -> AS2JSONResponse:
     """Returns an example as_ParticipantStatus object."""
-    return AS2JSONResponse(vocab_examples.participant_status())
+    return AS2JSONResponse(status_examples.participant_status())
 
 
 @router.post(
@@ -320,7 +328,7 @@ def validate_participant_status(
 )
 def get_example_embargo() -> AS2JSONResponse:
     """Returns an example as_EmbargoEvent object."""
-    return AS2JSONResponse(vocab_examples.embargo_event())
+    return AS2JSONResponse(embargo_examples.embargo_event())
 
 
 @router.post(
@@ -345,7 +353,7 @@ def get_example_note() -> AS2JSONResponse:
     """
     Get an example Note object
     """
-    return AS2JSONResponse(vocab_examples.note())
+    return AS2JSONResponse(note_examples.note())
 
 
 @router.post(

@@ -1,15 +1,20 @@
 ---
 status: accepted-provisional
 status_override: >-
-  Revision 3 edited in place in epoch 2, not superseded, with the maintainer's explicit
-  approval on 2026-11-18 (Idea #6615, PR #6646, ADR-0215): an act's own entry is a record,
-  and a replica changes state only from the CASE_MANAGER's entries.
   Revision 2 rewritten in place by the maintainer's #4425 planning interview while the
-  ADR was unreleased, rather than superseded.
+  ADR was unreleased, rather than superseded. Revision 3 edited in place with the
+  decider's approval (Allen D. Householder, Epic #6509 run, issue #6295,
+  2026-11-30): a record that joins a case list, the inert invitee's participant
+  record included, is an Add of the record with the case as its target
+  (CLP-07-021); Create stays the form for any other record. Revision 4 edited in
+  place in epoch 2, not superseded, for Idea #6615 (PR #6646, ADR-0215), whose
+  decision the maintainer approved on 2026-11-18: an entry that a participant or the
+  Case Owner authored is a record, and a replica changes its state only from the
+  CASE_MANAGER's entries.
 date: 2026-10-07
 created: 2026-10-07
-updated: 2026-11-18
-revision: 3
+updated: 2026-12-04
+revision: 4
 deciders: Allen D. Householder
 consulted: >-
   Claude Opus 5.5; Concern #4284, Issue #4178, Concern #4425; ADR-0107, ADR-0111,
@@ -74,11 +79,15 @@ Each entry's payload is an AS2 activity (CLP-07-011).
 
 An act and the changes it causes are different facts (CLP-07-002).
 The act's entry comes first: the message as received, or the message the CASE_MANAGER sent.
-An entry that a participant or the Case Owner authored is a record of what its author said, and a replica changes nothing because of it (ADR-0215).
-Consent and a participant's own status claims follow this rule; the Case Owner's decisions, case Invite answers, role grants and the content participants add adopt it in later work, and until then their own entries carry their changes as ADR-0212 and CLP-07-021 describe.
+An entry that a participant or the Case Owner authored records what its author said.
+A replica changes its state only from the CASE_MANAGER's entries (ADR-0215).
+Consent and a participant's own status claims follow this rule.
+The Case Owner's decisions, case Invite answers, role grants and the content that participants add will follow it in later work (#6656, #6657, #6658).
+Until then, the act's own entry for each of these carries its change, as ADR-0212 and CLP-07-021 describe.
+Applying such an entry writes only what the activity states, and takes any time from the entry.
 Each change the act causes follows as its own CASE_MANAGER-authored entry, in the order the CASE_MANAGER writes them, and carries the changed object in full (CLP-07-006):
 
-- a record the CASE_MANAGER brings into existence is `Create(Object)`, such as the inert invitee's `Create(CaseParticipant)` (`create_case_participant`) after a stub Invite;
+- a record that joins one of the case's lists is an `Add` of the record with the case as its `target`, such as the inert invitee's `Add(CaseParticipant, target=<case>)` (`add_case_participant_to_case`) after a stub Invite, and any other record the CASE_MANAGER brings into existence is `Create(Object)`;
 - a changed record is `Update(Object)`, such as the old and new owners' `Update(CaseParticipant)` after an ownership transfer, or a status entry for each RM step a Leave causes (CM-23-001).
 
 The CASE_MANAGER's records of clock-driven acts, such as an expired invitation (CM-28-009), and its decisions from local policy, such as agreeing to a proposal by its own embargo policy, are entries too: attributed to the CASE_MANAGER and committed like any other message.
@@ -194,6 +203,8 @@ This was revision 1 of this ADR.
 
 Revision 1 was decided in the maintainer's design session of 2026-10-07, recorded in Concern #4284.
 Revision 2, the copy model, was decided in the planning of Concern #4425 on 2026-10-09.
-Revision 3, that an act's own entry is a record and a replica changes state only from the CASE_MANAGER's entries, was decided in the planning of Idea #6615 on 2026-11-18 (ADR-0215); its adoption is tracked under epic #6653.
+Revision 3, the `Add` form for a record that joins a case list, was approved by the maintainer on 2026-11-30 (Epic #6509, issue #6295), following the participant-record decision recorded on Concern #6330.
+Revision 4, that an act's own entry is a record and a replica changes its state only from the CASE_MANAGER's entries, was decided in the planning of Idea #6615 on 2026-11-18 (ADR-0215).
+Epic #6653 tracks its adoption.
 Implementation is tracked under epic #4283: embargo and consent in #4294, RM and participant records in #4295, and the remaining gaps in #4439, #4440, #4441, #4442, #4443 and #4444.
 ADR-0122 is the first domain designed against this rule; its activation consequences become consequence entries under #4294.

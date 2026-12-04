@@ -66,7 +66,7 @@ class SenderEntitlementConditionNode(DataLayerConditionWithPorts):
 
         Not named ``_refuse``: a subclass that composes its own citation
         wants a name of its own (``_refuse_citing``), and a base ``_refuse``
-        would be silently overridden on those branches, which neither mypy
-        nor pyright reports (#5786).
+        would be silently overridden on those branches, which pyright does
+        not report (#5786).
         """
         return fail_with_reason(self, reason)

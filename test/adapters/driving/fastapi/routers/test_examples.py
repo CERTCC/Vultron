@@ -25,7 +25,7 @@ from vultron.adapters.driving.fastapi.routers import (
 
 
 @pytest.fixture
-def client_examples():
+def client_examples() -> TestClient:
     app = FastAPI()
     app.include_router(examples_router.router)
     return TestClient(app)
@@ -37,7 +37,7 @@ class TestActorSubtypeExampleEndpoints:
     _BASE = "https://example.org/actors"
 
     @pytest.mark.parametrize(
-        "path, expected_type, slug",
+        ("path", "expected_type", "slug"),
         [
             ("/examples/actors/person", "Person", "alice"),
             ("/examples/actors/organization", "Organization", "acme-inc"),
@@ -46,12 +46,18 @@ class TestActorSubtypeExampleEndpoints:
             ("/examples/actors/group", "Group", "security-team"),
         ],
     )
-    def test_status_ok(self, client_examples, path, expected_type, slug):
+    def test_status_ok(
+        self,
+        client_examples: TestClient,
+        path: str,
+        expected_type: str,
+        slug: str,
+    ) -> None:
         resp = client_examples.get(path)
         assert resp.status_code == 200
 
     @pytest.mark.parametrize(
-        "path, expected_type, slug",
+        ("path", "expected_type", "slug"),
         [
             ("/examples/actors/person", "Person", "alice"),
             ("/examples/actors/organization", "Organization", "acme-inc"),
@@ -61,15 +67,19 @@ class TestActorSubtypeExampleEndpoints:
         ],
     )
     def test_correct_actor_type(
-        self, client_examples, path, expected_type, slug
-    ):
+        self,
+        client_examples: TestClient,
+        path: str,
+        expected_type: str,
+        slug: str,
+    ) -> None:
         data = client_examples.get(path).json()
         assert data["type"] == expected_type, (
             f"Expected type={expected_type!r}, got {data.get('type')!r}"
         )
 
     @pytest.mark.parametrize(
-        "path, expected_type, slug",
+        ("path", "expected_type", "slug"),
         [
             ("/examples/actors/person", "Person", "alice"),
             ("/examples/actors/organization", "Organization", "acme-inc"),
@@ -79,15 +89,19 @@ class TestActorSubtypeExampleEndpoints:
         ],
     )
     def test_embargo_policy_present(
-        self, client_examples, path, expected_type, slug
-    ):
+        self,
+        client_examples: TestClient,
+        path: str,
+        expected_type: str,
+        slug: str,
+    ) -> None:
         data = client_examples.get(path).json()
         policy = data.get("embargoPolicy")
         assert policy is not None, "embargoPolicy should be present"
         assert policy["type"] == "EmbargoPolicy"
 
     @pytest.mark.parametrize(
-        "path, expected_type, slug",
+        ("path", "expected_type", "slug"),
         [
             ("/examples/actors/person", "Person", "alice"),
             ("/examples/actors/organization", "Organization", "acme-inc"),
@@ -96,16 +110,20 @@ class TestActorSubtypeExampleEndpoints:
             ("/examples/actors/group", "Group", "security-team"),
         ],
     )
-    def test_embargo_policy_actor_id_matches(
-        self, client_examples, path, expected_type, slug
-    ):
+    def test_embargo_policy_attributed_to_matches(
+        self,
+        client_examples: TestClient,
+        path: str,
+        expected_type: str,
+        slug: str,
+    ) -> None:
         data = client_examples.get(path).json()
         actor_id = data.get("id")
         policy = data.get("embargoPolicy", {})
         assert actor_id is not None
-        assert policy.get("actorId") == actor_id, (
-            f"embargoPolicy.actorId {policy.get('actorId')!r} "
+        assert policy.get("attributedTo") == actor_id, (
+            f"embargoPolicy.attributedTo {policy.get('attributedTo')!r} "
             f"should match actor id {actor_id!r}"
         )
-        assert policy.get("inbox") == f"{actor_id}/inbox"
+        assert "inbox" not in policy
         assert "preferredDuration" in policy

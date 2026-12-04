@@ -55,7 +55,6 @@ from vultron.core.states.cs_invariants import (
     replay_cs_history,
 )
 from vultron.core.states.em import EM
-from vultron.core.states.embargo_register import TerminationReason
 from vultron.core.states.rm import RM
 from vultron.measure.baselines import (
     RM_EVENTS,
@@ -140,7 +139,7 @@ def _keyed_sequence(
     return keyed
 
 
-def _embargo_end(exit_: CaseEvent | None) -> EmbargoEnd:
+def embargo_end(exit_: CaseEvent | None) -> EmbargoEnd:
     """Why the case's embargo exited, from its exit event.
 
     An embargo that reached its end time ends on its own terms.  An early
@@ -150,7 +149,7 @@ def _embargo_end(exit_: CaseEvent | None) -> EmbargoEnd:
     """
     if exit_ is None:
         return EmbargoEnd.OTHER
-    if exit_.exit_reason is TerminationReason.END_TIME_REACHED:
+    if exit_.ended_at_end_time:
         return EmbargoEnd.OWN_TERMS
     kind = (exit_.exit_cause or {}).get("kind")
     for cause, end in _END_OF_CAUSE.items():
@@ -292,7 +291,7 @@ def case_prefix(
     if em is EM.EXITED:
         exits = history.of_kind(HistoryKind.EMBARGO_EXIT)
         exit_ = exits[-1] if exits else None
-        end = _embargo_end(exit_)
+        end = embargo_end(exit_)
         if exit_ is not None:
             position = history.events.index(exit_)
             key = (exit_.log_index, position, 0)

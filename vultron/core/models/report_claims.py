@@ -19,9 +19,12 @@ A sender may attach a structured document to a ``VulnerabilityReport``, such as
 a CSAF 2.1 document (CSAF-01-001).  The wire edge reads it (for CSAF,
 :mod:`vultron.wire.csaf.reader`) and hands core a :class:`ClaimsReading`:
 the schema verdict, the values the document states, and the fields it could
-not read.  Core keeps that reading in a :class:`ReportClaimsRecord`, stored
-apart from the report, which stays exactly as received (VM-08-002,
-CSAF-04-004).
+not read.  Core stores no copy of a reading: the report stays exactly as
+received (VM-08-002), so a reader that needs the claims reads its attachment
+again (CSAF-04-014, CSAF-04-015).  Receipt logs what was read
+(CSAF-04-011); the side that turns the document into case inputs, the
+receiver's conversion or else case creation, logs what became of each value
+(CSAF-04-012).
 
 The models name what a value *means* to a case, not where a format keeps it,
 so a reader for another format (CVE JSON, OSV) fills the same types.  Every
@@ -32,11 +35,9 @@ list is empty.
 """
 
 import json
-import urllib.parse
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from datetime import datetime
 from enum import StrEnum
-from typing import Any, Literal
 
 from pydantic import (
     AwareDatetime,
@@ -47,6 +48,7 @@ from pydantic import (
     field_serializer,
     model_validator,
 )
+from pydantic_core import to_json
 
 from vultron.core.models._helpers import (
     format_timestamp,
@@ -54,13 +56,24 @@ from vultron.core.models._helpers import (
 )
 from vultron.core.models.attached_document import AttachedDocument
 from vultron.core.models.base import (
-    CoreRecord,
     NonEmptyString,
-    UriString,
     ValidatedAssignmentMixin,
-    with_record_id,
 )
-from vultron.core.models.vulnerability_item import CveId, NoteCategory
+from vultron.core.models.csaf import Flag, Remediation
+from vultron.core.models.product import (
+    ProductHelper,
+    ProductPathStep,
+    require_branch_path,
+)
+from vultron.core.models.product_status import (
+    ProductStatusList,
+    require_one_statement,
+)
+from vultron.core.models.vulnerability_item import (
+    CveId,
+    NoteCategory,
+    require_cve_entry_format,
+)
 from vultron.errors import VultronValidationError
 
 
@@ -77,12 +90,12 @@ class SchemaVerdict(StrEnum):
 
 
 class ClaimOutcome(StrEnum):
-    """What became of one value a document claimed (CSAF-04-004).
+    """What became of one value a document claimed (CSAF-04-012).
 
-    Every value starts as ``DISPLAY_ONLY``: reading a document changes no case
-    data.  Case creation marks a value ``APPLIED`` when it fills a case input,
-    or ``OVERRIDDEN`` when a Vultron field states the same thing and wins
-    (CSAF-02-003).
+    A value is ``DISPLAY_ONLY`` until a case input uses it: reading a document
+    changes no case data.  Case creation makes a value ``APPLIED`` when it
+    fills a case input, or ``OVERRIDDEN`` when a Vultron field states the same
+    thing and wins (CSAF-02-003).
     """
 
     APPLIED = "applied"
@@ -143,11 +156,18 @@ class ClaimedAcknowledgment(_ClaimsModel):
 class ClaimedVulnerabilityId(_ClaimsModel):
     """One tracking ID the document states: a named system and its label.
 
-    ``text`` is copied as written and never parsed (CM-05-008).
+    ``text`` is copied as written and never parsed (CM-05-008), except that a
+    ``CVE`` entry's must be a CVE ID, as the item it becomes requires
+    (CM-05-019).
     """
 
     system_name: NonEmptyString
     text: NonEmptyString
+
+    @model_validator(mode="after")
+    def _cve_entry_has_the_cve_id_format(self) -> ClaimedVulnerabilityId:
+        require_cve_entry_format(self.system_name, self.text)
+        return self
 
 
 class ClaimedNote(_ClaimsModel):
@@ -163,19 +183,83 @@ class ClaimedNote(_ClaimsModel):
     audience: NonEmptyString | None = None
 
 
+def same_party_name(left: str, right: str) -> bool:
+    """Whether two party names are the same, ignoring case and outer space.
+
+    How a vendor name a document states is compared with an actor's
+    ``name`` (CSAF-04-007): the name is the link, and no other spelling of
+    it is guessed at.
+    """
+    return left.strip().casefold() == right.strip().casefold()
+
+
+class ClaimedProduct(_ClaimsModel):
+    """A product the document's product tree names below a vendor branch.
+
+    ``product_id`` is the CSAF token that names the product inside this one
+    document, by which its product statuses name it; it is not part of a
+    product (CM-36-003).  ``vendor`` is the name of the nearest ``vendor``
+    branch above it, and ``branches`` its path below that vendor, each step
+    one CSAF branch with its ``category`` and ``name``.  ``name`` and
+    ``product_identification_helper`` are the full product name's.  A
+    product with no vendor branch above it is not read as one: no vendor's
+    record could hold it (CM-36-001).
+    """
+
+    product_id: NonEmptyString
+    vendor: NonEmptyString
+    name: NonEmptyString
+    branches: list[ProductPathStep] = Field(default_factory=list)
+    product_identification_helper: ProductHelper | None = None
+
+    @model_validator(mode="after")
+    def _a_branch_path(self) -> ClaimedProduct:
+        require_branch_path(self.branches)
+        return self
+
+
+class ClaimedProductStatus(_ClaimsModel):
+    """What one vulnerability's entry states of one product.
+
+    ``product_status`` names the CSAF product status lists the entry puts
+    the product in, by their field names; ``remediations`` and ``flags`` are
+    those of the entry that name the product among their ``product_ids``,
+    with no ``product_ids`` or ``group_ids`` of their own, since a status is
+    about its one product (CM-37-004).  A product the entry puts in lists
+    that contradict each other (CSAF test 6.1.6) states nothing the case can
+    hold, and the reader skips it (CM-37-005, CSAF-04-003).
+    """
+
+    product_id: NonEmptyString
+    product_status: list[ProductStatusList] = Field(default_factory=list)
+    remediations: list[Remediation] = Field(default_factory=list)
+    flags: list[Flag] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def _one_statement(self) -> ClaimedProductStatus:
+        require_one_statement(
+            self.product_status, self.remediations, self.flags
+        )
+        return self
+
+
 class VulnerabilityClaims(_ClaimsModel):
     """What the document states about one vulnerability.
 
     ``cve``, ``ids``, ``title``, ``notes`` and ``references`` are the
     vulnerability's identity fields, the ones a vulnerability item takes
-    (CM-05-018, CSAF-03-008): ``cve`` is its CVE ID, in the format CSAF
-    gives it (CM-05-019), and ``ids`` its other tracking IDs, each with the
-    system that names it.  ``exploitation`` is the SSVC Exploitation value
-    key as written (``N``, ``P`` or ``A`` in SSVC v2): the wire edge copies
+    (CM-05-018, CSAF-03-008), as the document states them: ``cve`` is its
+    CVE ID, in the format CSAF gives it (CM-05-019), and ``ids`` its other
+    tracking IDs, each with the system that names it.  The item keeps the
+    CVE ID among its ``ids`` (:func:`ids_from_csaf`).  ``exploitation`` is
+    the SSVC Exploitation value key as written (``N``, ``P`` or ``A`` in
+    SSVC v2): the wire edge copies
     it as a string, and core maps it onto its own SSVC type, because wire
     code may not import the scoring package (ARCH-22-001).
     ``first_known_exploitation_dates`` lists the exploitation dates of the
-    document's entries, in order.
+    document's entries, in order.  ``product_statuses`` holds what the entry
+    states of each product of the document's product tree, one per product,
+    in the order the product is first named (ADR-0220).
     """
 
     cve: CveId | None = None
@@ -188,6 +272,7 @@ class VulnerabilityClaims(_ClaimsModel):
         default_factory=list
     )
     references: list[ClaimedReference] = Field(default_factory=list)
+    product_statuses: list[ClaimedProductStatus] = Field(default_factory=list)
 
     _serialize_disclosure_date = timestamp_serializer("disclosure_date")
 
@@ -195,8 +280,8 @@ class VulnerabilityClaims(_ClaimsModel):
         "first_known_exploitation_dates", mode="wrap", when_used="json"
     )
     def _serialize_exploitation_dates(
-        self, value: Any, handler: SerializerFunctionWrapHandler
-    ) -> Any:
+        self, value: object, handler: SerializerFunctionWrapHandler
+    ) -> object:
         """Write each date in the one fixed form (CS-13-007)."""
         # A lone datetime reaches here only through ``model_construct``, as
         # the CS-13-007 ratchet builds one; validated data is always a list.
@@ -215,12 +300,13 @@ class ReportClaims(_ClaimsModel):
     ``document_category`` is the kind of document the format says it is (for
     CSAF, ``document.category``).  ``known_affected_vendors`` names the vendors
     of the products the document lists as known affected, each once, in the
-    order first found (CSAF-04-007).
+    order first found (CSAF-04-007).  ``products`` are the products its
+    product tree names below a vendor branch, in tree order (ADR-0220).
 
     ``distribution_label`` (the TLP label), ``acknowledgments`` and
     ``involved_parties`` (the parties the document says are involved) set no
-    case input; they are kept so a human who validates the report sees them
-    (CSAF-04-004).
+    case input; they are read so a human who validates the report sees them
+    in the receipt's log (CSAF-04-011).
     """
 
     document_category: NonEmptyString | None = None
@@ -232,33 +318,71 @@ class ReportClaims(_ClaimsModel):
     references: list[ClaimedReference] = Field(default_factory=list)
     vulnerabilities: list[VulnerabilityClaims] = Field(default_factory=list)
     known_affected_vendors: list[NonEmptyString] = Field(default_factory=list)
+    products: list[ClaimedProduct] = Field(default_factory=list)
+
+    def products_of(self, vendor_names: Sequence[str]) -> list[ClaimedProduct]:
+        """The products whose vendor is one of *vendor_names*, in tree order.
+
+        A vendor name matches by :func:`same_party_name`; no other spelling
+        is guessed at, so an actor's link to a vendor branch is a name it
+        states (ADR-0220).
+        """
+        return [
+            product
+            for product in self.products
+            if any(same_party_name(product.vendor, n) for n in vendor_names)
+        ]
 
     def value_paths(self) -> list[str]:
         """Return the path of every value these claims hold, in field order.
 
         A path names one claimed value, such as ``name``,
-        ``references[0]`` or ``vulnerabilities[1].disclosure_date``; a
-        :class:`ReportClaimsRecord` records one outcome per path
-        (CSAF-04-004).  A list contributes one path per item.
+        ``references[0]`` or ``vulnerabilities[1].disclosure_date``; an
+        outcome names its value by path (CSAF-04-012).  A list contributes
+        one path per item.
         """
-        paths = _model_value_paths(self, "")
+        return list(self.stated_values())
+
+    def stated_values(self) -> dict[str, object]:
+        """Return every value these claims hold, keyed on its path.
+
+        In the order of :meth:`value_paths`; each value is the claim as read,
+        a scalar or one list item.  Receipt logs each one (CSAF-04-011).
+        """
+        values = _model_values(self, "")
         for index, vul in enumerate(self.vulnerabilities):
-            paths.extend(_model_value_paths(vul, f"vulnerabilities[{index}]."))
-        return paths
+            values.update(_model_values(vul, f"vulnerabilities[{index}]."))
+        return values
 
 
-def _model_value_paths(model: BaseModel, prefix: str) -> list[str]:
-    """The paths of *model*'s own stated values, nested claims excluded."""
-    paths: list[str] = []
+def claim_text(value: object) -> str:
+    """*value*, one of :meth:`ReportClaims.stated_values`, as JSON text.
+
+    The form a log line shows a claimed value in (CSAF-04-011, CSAF-04-012):
+    a string quoted, a date in its JSON form, a claimed object with only the
+    fields the document states, since an unstated one is no claim
+    (CSAF-02-005).
+    """
+    if isinstance(value, datetime):
+        # The one fixed form of a timestamp (CS-13-007), as a model dumps it.
+        return json.dumps(format_timestamp(value))
+    return to_json(value, exclude_none=True).decode()
+
+
+def _model_values(model: BaseModel, prefix: str) -> dict[str, object]:
+    """*model*'s own stated values by path, nested claims excluded."""
+    values: dict[str, object] = {}
     for name in type(model).model_fields:
         value = getattr(model, name)
         if name == "vulnerabilities" or value is None:
             continue
         if isinstance(value, list):
-            paths.extend(f"{prefix}{name}[{i}]" for i in range(len(value)))
+            values.update(
+                (f"{prefix}{name}[{i}]", item) for i, item in enumerate(value)
+            )
         else:
-            paths.append(f"{prefix}{name}")
-    return paths
+            values[f"{prefix}{name}"] = value
+    return values
 
 
 class CaseSplitDifference(StrEnum):
@@ -415,145 +539,6 @@ class SubmittedCsafDocument(_ClaimsModel):
         return self
 
 
-class ReportClaimsRecord(CoreRecord):
-    """The receiver's record of what a report's attached document claimed.
-
-    One per attached document a reader recognized, stored with the report it
-    came on and kept apart from it, so the report stays as received
-    (VM-08-002).  It holds the reading, the receiver's time of receipt and
-    one :class:`ClaimOutcome` for every value read (CSAF-04-004), with the
-    case-split and candidate-parties signals the document raised, each
-    ``None`` when it raised none (CSAF-04-006, CSAF-04-007).  It is
-    receiver-local and is never sent to another actor (CSAF-04-005).
-
-    ``received_at`` is the instant of the act that read the document, so no
-    clock is read below the act's edge (ADR-0176).  It is not the Offer's
-    ``published``, which is the sender's claimed time (CLP-15-003); a date the
-    document states is compared with it.  ``case_id`` names the case the
-    document filled, on the record of the side that created that case;
-    ``None`` on a record that shaped no case.  The id is derived from the
-    report id, the document's content digest and ``case_id``
-    (:meth:`build_id`), so a resent Offer
-    finds the record it already wrote even when the parser minted the
-    document a new id, and two different documents never share a record.
-    """
-
-    type_: Literal["ReportClaimsRecord"] = Field(
-        default="ReportClaimsRecord",
-        validation_alias="type",
-        serialization_alias="type",
-    )
-    report_id: UriString
-    activity_id: NonEmptyString
-    received_at: datetime
-    case_id: UriString | None = None
-    reading: ClaimsReading
-    outcomes: dict[NonEmptyString, ClaimOutcome] = Field(default_factory=dict)
-    case_split_signal: CaseSplitSignal | None = None
-    candidate_parties_signal: CandidatePartiesSignal | None = None
-
-    _serialize_received_at = timestamp_serializer("received_at")
-
-    @classmethod
-    def build_id(
-        cls, report_id: str, document_digest: str, case_id: str | None = None
-    ) -> str:
-        """Return the stable DataLayer id for a document on *report_id*.
-
-        *document_digest* is the document's content digest
-        (:attr:`ClaimsReading.document_digest`).  *case_id* names the case
-        the document filled, for the record of the side that created it: two
-        cases made from one report each keep what became of the claims in
-        their own record.
-        """
-        report = urllib.parse.quote(report_id, safe="")
-        document = urllib.parse.quote(document_digest, safe="")
-        record_id = f"report-claims/{report}/{document}"
-        if case_id is None:
-            return record_id
-        return f"{record_id}/{urllib.parse.quote(case_id, safe='')}"
-
-    @model_validator(mode="before")
-    @classmethod
-    def _derive_id_and_outcomes(cls, data: Any) -> Any:
-        """Derive the id, and give every value read an outcome.
-
-        The id comes from the report id and the document's content digest.  A value the document
-        claimed with no outcome given starts ``DISPLAY_ONLY``, and an outcome
-        for a path the document claimed nothing at is refused (CSAF-04-004).
-        Both are derived before validation, so a validated assignment never
-        re-enters them (ARCH-21-004).
-        """
-        if not isinstance(data, dict) or "reading" not in data:
-            return data
-        raw = data["reading"]
-        reading = (
-            raw if isinstance(raw, ClaimsReading) else ClaimsReading(**raw)
-        )
-        data = dict(data)
-        report_id = data.get("report_id")
-        if isinstance(report_id, str):
-            case_id = data.get("case_id")
-            data = with_record_id(
-                data,
-                cls.build_id(
-                    report_id,
-                    reading.document_digest,
-                    case_id if isinstance(case_id, str) else None,
-                ),
-            )
-        given = data.get("outcomes") or {}
-        if not isinstance(given, dict):
-            return data
-        paths = reading.claims.value_paths()
-        unknown = sorted(set(given) - set(paths))
-        if unknown:
-            raise ValueError(
-                f"outcomes name values the document did not claim: {unknown}"
-                " (CSAF-04-004)"
-            )
-        data["outcomes"] = {
-            path: given.get(path, ClaimOutcome.DISPLAY_ONLY) for path in paths
-        }
-        return data
-
-    def with_outcome(
-        self, path: str, outcome: ClaimOutcome
-    ) -> ReportClaimsRecord:
-        """Return a copy recording *outcome* for the value at *path*."""
-        return self.with_outcomes({path: outcome})
-
-    def with_outcomes(
-        self, outcomes: Mapping[str, ClaimOutcome]
-    ) -> ReportClaimsRecord:
-        """Return a copy recording each outcome of *outcomes* at its path.
-
-        Raises:
-            KeyError: when a path names no value the document claimed.
-        """
-        unknown = sorted(set(outcomes) - set(self.outcomes))
-        if unknown:
-            raise KeyError(
-                f"{unknown} name no value the document claimed (CSAF-04-004)"
-            )
-        return self._copy_with(outcomes={**self.outcomes, **outcomes})
-
-    def with_signals(
-        self,
-        case_split: CaseSplitSignal | None,
-        candidate_parties: CandidatePartiesSignal | None,
-    ) -> ReportClaimsRecord:
-        """Return a copy holding *case_split* and *candidate_parties*."""
-        return self._copy_with(
-            case_split_signal=case_split,
-            candidate_parties_signal=candidate_parties,
-        )
-
-    def _copy_with(self, **changes: object) -> ReportClaimsRecord:
-        """A validated copy with *changes*, so no assignment skips validation."""
-        return type(self)(**{**self.model_dump(), **changes})
-
-
 __all__ = [
     "CandidatePartiesSignal",
     "CaseSplitDifference",
@@ -561,16 +546,19 @@ __all__ = [
     "ClaimOutcome",
     "ClaimedAcknowledgment",
     "ClaimedNote",
+    "ClaimedProduct",
+    "ClaimedProductStatus",
     "ClaimedReference",
     "ClaimedVulnerabilityId",
     "ClaimsReading",
     "MAX_CSAF_CONTENT_CHARS",
     "ReportClaims",
-    "ReportClaimsRecord",
     "SchemaError",
     "SchemaVerdict",
     "SkippedClaim",
     "SubmittedCsafDocument",
     "VulnerabilityClaims",
+    "claim_text",
     "csaf_document_text",
+    "same_party_name",
 ]

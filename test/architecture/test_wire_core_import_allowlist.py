@@ -204,9 +204,11 @@ def _collect_violations() -> list[str]:
         _CORE_MODULE, "vultron import core", under=_WIRE_ROOT
     ):
         rel = py_file.relative_to(_corpus.REPO_ROOT).as_posix()
-        for module in sorted(_core_modules_imported(tree)):
-            if not _is_allowed(module):
-                violations.append(f"{rel}: imports {module}")
+        violations.extend(
+            f"{rel}: imports {module}"
+            for module in sorted(_core_modules_imported(tree))
+            if not _is_allowed(module)
+        )
     return violations
 
 

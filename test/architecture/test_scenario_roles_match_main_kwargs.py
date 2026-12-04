@@ -40,8 +40,8 @@ consolidation this one follows.
 """
 
 import importlib
-from collections.abc import Sequence
-from typing import cast
+from collections.abc import Callable, Sequence
+from typing import Any, cast
 
 import pytest
 
@@ -53,7 +53,7 @@ from vultron.demo.scenario.registry import ScenarioSpec, discover_scenarios
 _NON_ROLE_KWARGS = frozenset({"skip_health_check"})
 
 
-def _scenario_main_kwargs(main) -> tuple[str, ...]:
+def _scenario_main_kwargs(main: Callable[..., Any]) -> tuple[str, ...]:
     """Role-contributed keyword parameters of a scenario ``main()``, in order."""
     return tuple(
         name

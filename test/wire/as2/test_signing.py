@@ -26,16 +26,17 @@ import copy
 import hashlib
 import inspect
 import json
+from collections.abc import Callable
 from datetime import UTC, datetime
 from types import SimpleNamespace
-from typing import Any
+from typing import Any, NoReturn
 
 import base58
 import pytest
 
+from test.support.embargo_register import registered
 from test.support.signatures import signature_of
 from vultron.core.models.case_ledger import HashChainLedgerRecord
-from vultron.core.models.embargo_register.entry import EmbargoRegisterEntry
 from vultron.core.states.embargo_register import EmbargoRegisterStatus
 from vultron.wire.as2 import signing
 from vultron.wire.as2.errors import (
@@ -45,7 +46,7 @@ from vultron.wire.as2.errors import (
     VultronRefusedJsonError,
     VultronUnsignableJsonError,
 )
-from vultron.wire.as2.factories.sync import announce_log_entry_activity
+from vultron.wire.as2.factories.sync import add_log_entry_activity
 from vultron.wire.as2.vocab.examples import (
     _base as examples,
     case as case_examples,
@@ -201,7 +202,7 @@ def _signed_note() -> dict[str, Any]:
 # --- Published vectors -------------------------------------------------------
 
 
-def test_a_secret_key_vector_gives_the_published_public_key():
+def test_a_secret_key_vector_gives_the_published_public_key() -> None:
     key = signing.SigningKey.from_secret_multibase(
         VECTOR_PRIVATE_KEY, FEP_KEY_ID
     )
@@ -209,7 +210,7 @@ def test_a_secret_key_vector_gives_the_published_public_key():
     assert key.public_key_multibase == VECTOR_PUBLIC_KEY
 
 
-def test_the_w3c_canonical_forms_and_hashes_are_reproduced():
+def test_the_w3c_canonical_forms_and_hashes_are_reproduced() -> None:
     credential = signing.canonicalize(W3C_CREDENTIAL)
     options = signing.canonicalize(W3C_PROOF_OPTIONS)
 
@@ -220,7 +221,7 @@ def test_the_w3c_canonical_forms_and_hashes_are_reproduced():
 
 
 @pytest.mark.spec("SIG-01-002")
-def test_the_w3c_signed_credential_verifies():
+def test_the_w3c_signed_credential_verifies() -> None:
     signed = {
         **W3C_CREDENTIAL,
         "proof": {**W3C_PROOF_OPTIONS, "proofValue": W3C_PROOF_VALUE},
@@ -229,7 +230,7 @@ def test_the_w3c_signed_credential_verifies():
     signing.verify(signed, VECTOR_PUBLIC_KEY)
 
 
-def test_the_fep_canonical_forms_and_combined_hash_are_reproduced():
+def test_the_fep_canonical_forms_and_combined_hash_are_reproduced() -> None:
     document = signing.canonicalize(FEP_DOCUMENT)
     config = signing.canonicalize(
         {
@@ -248,7 +249,9 @@ def test_the_fep_canonical_forms_and_combined_hash_are_reproduced():
 
 
 @pytest.mark.spec("SIG-01-002")
-def test_signing_the_fep_document_gives_the_published_signed_document():
+def test_signing_the_fep_document_gives_the_published_signed_document() -> (
+    None
+):
     key = signing.SigningKey.from_secret_multibase(
         VECTOR_PRIVATE_KEY, FEP_KEY_ID
     )
@@ -258,7 +261,7 @@ def test_signing_the_fep_document_gives_the_published_signed_document():
     assert signed == FEP_SIGNED_DOCUMENT
 
 
-def test_the_fep_signed_document_verifies():
+def test_the_fep_signed_document_verifies() -> None:
     signing.verify(FEP_SIGNED_DOCUMENT, VECTOR_PUBLIC_KEY)
 
 
@@ -266,7 +269,9 @@ def test_the_fep_signed_document_verifies():
 
 
 @pytest.mark.spec("SIG-05-001")
-def test_a_seeded_key_is_the_same_for_one_actor_id_and_differs_across_ids():
+def test_a_seeded_key_is_the_same_for_one_actor_id_and_differs_across_ids() -> (
+    None
+):
     first = signing.seeded_signing_key(ACTOR)
     again = signing.seeded_signing_key(ACTOR)
     other = signing.seeded_signing_key(OTHER_ACTOR)
@@ -276,17 +281,21 @@ def test_a_seeded_key_is_the_same_for_one_actor_id_and_differs_across_ids():
     assert first.key_id == f"{ACTOR}#main-key" == signing.key_id_for(ACTOR)
 
 
-def test_a_seeded_key_needs_an_actor_id():
-    with pytest.raises(ValueError):
+def test_a_seeded_key_needs_an_actor_id() -> None:
+    with pytest.raises(
+        ValueError, match="a seeded key needs a non-empty actor id"
+    ):
         signing.seeded_signing_key("")
 
 
-def test_a_signing_key_needs_a_key_id():
-    with pytest.raises(ValueError):
+def test_a_signing_key_needs_a_key_id() -> None:
+    with pytest.raises(
+        ValueError, match="a signing key needs a non-empty key id"
+    ):
         signing.SigningKey.from_secret_multibase(VECTOR_PRIVATE_KEY, "")
 
 
-def test_a_secret_key_with_the_public_codec_is_refused():
+def test_a_secret_key_with_the_public_codec_is_refused() -> None:
     with pytest.raises(VultronMultikeyError, match="multicodec prefix"):
         signing.SigningKey.from_secret_multibase(VECTOR_PUBLIC_KEY, FEP_KEY_ID)
 
@@ -295,7 +304,7 @@ def test_a_secret_key_with_the_public_codec_is_refused():
 
 
 @pytest.mark.spec("SIG-01-002")
-def test_a_proof_names_the_cryptosuite_purpose_and_key():
+def test_a_proof_names_the_cryptosuite_purpose_and_key() -> None:
     proof = _signed_note()["proof"]
 
     assert proof["type"] == "DataIntegrityProof"
@@ -329,8 +338,8 @@ def test_a_proof_names_the_cryptosuite_purpose_and_key():
     ],
 )
 def test_signing_adds_the_data_integrity_context_once(
-    context: Any, expected: list[Any]
-):
+    context: object, expected: list[Any]
+) -> None:
     document: dict[str, Any] = {"id": "urn:x:1", "type": "Note"}
     if context is not None:
         document["@context"] = context
@@ -343,7 +352,7 @@ def test_signing_adds_the_data_integrity_context_once(
     signing.verify(signed, key.public_key_multibase)
 
 
-def test_signing_leaves_the_input_unchanged():
+def test_signing_leaves_the_input_unchanged() -> None:
     document = copy.deepcopy(FEP_DOCUMENT)
     document["@context"] = "https://www.w3.org/ns/activitystreams"
     before = copy.deepcopy(document)
@@ -353,7 +362,7 @@ def test_signing_leaves_the_input_unchanged():
     assert document == before
 
 
-def test_a_datetime_created_is_written_in_the_one_timestamp_form():
+def test_a_datetime_created_is_written_in_the_one_timestamp_form() -> None:
     created = datetime(2026, 11, 5, 12, 0, tzinfo=UTC)
 
     signed = signing.sign(
@@ -364,7 +373,7 @@ def test_a_datetime_created_is_written_in_the_one_timestamp_form():
 
 
 @pytest.mark.spec("CS-13-002")
-def test_a_proof_takes_its_created_time_and_never_reads_a_clock():
+def test_a_proof_takes_its_created_time_and_never_reads_a_clock() -> None:
     """``created`` is required: signing has no clock fallback (ADR-0176)."""
     created = signature_of(signing.sign).parameters["created"]
 
@@ -383,21 +392,24 @@ def test_a_proof_takes_its_created_time_and_never_reads_a_clock():
     ],
     ids=["has-a-proof", "not-an-object", "big-int", "big-negative-int", "nan"],
 )
-def test_signing_refuses_what_cannot_be_signed(document: Any):
+def test_signing_refuses_what_cannot_be_signed(document: object) -> None:
     with pytest.raises(VultronUnsignableJsonError):
         signing.sign(
-            document, signing.seeded_signing_key(ACTOR), created=CREATED
+            # A list is not a document: the refusal is what is tested.
+            document,  # pyright: ignore[reportArgumentType]
+            signing.seeded_signing_key(ACTOR),
+            created=CREATED,
         )
 
 
-def test_an_empty_created_time_is_refused():
+def test_an_empty_created_time_is_refused() -> None:
     with pytest.raises(VultronUnsignableJsonError, match="created"):
         signing.sign(
             {"id": "urn:x:1"}, signing.seeded_signing_key(ACTOR), created=""
         )
 
 
-def test_only_an_object_carries_a_proof():
+def test_only_an_object_carries_a_proof() -> None:
     with pytest.raises(VultronProofInvalidError, match="JSON object"):
         signing.verify(
             ["not", "an", "object"],  # type: ignore[arg-type]
@@ -405,7 +417,7 @@ def test_only_an_object_carries_a_proof():
         )
 
 
-def test_the_largest_safe_integer_is_signed():
+def test_the_largest_safe_integer_is_signed() -> None:
     key = signing.seeded_signing_key(ACTOR)
     signed = signing.sign(
         {"id": "urn:x:1", "count": 2**53 - 1, "low": -(2**53) + 1},
@@ -419,13 +431,13 @@ def test_the_largest_safe_integer_is_signed():
 # --- Verification ----------------------------------------------------------------
 
 
-def test_a_signed_note_verifies_with_its_authors_key():
+def test_a_signed_note_verifies_with_its_authors_key() -> None:
     signing.verify(
         _signed_note(), signing.seeded_signing_key(ACTOR).public_key_multibase
     )
 
 
-def test_the_verification_method_is_read_before_verifying():
+def test_the_verification_method_is_read_before_verifying() -> None:
     assert signing.proof_verification_method(_signed_note()) == (
         f"{ACTOR}#main-key"
     )
@@ -463,7 +475,9 @@ def _tamper_added_key(doc: dict[str, Any]) -> None:
     ],
     ids=["nested", "top-level", "created", "method", "added-key"],
 )
-def test_a_document_changed_after_signing_does_not_verify(tamper: Any):
+def test_a_document_changed_after_signing_does_not_verify(
+    tamper: Callable[[dict[str, Any]], None],
+) -> None:
     signed = _signed_note()
     tamper(signed)
 
@@ -473,7 +487,7 @@ def test_a_document_changed_after_signing_does_not_verify(tamper: Any):
         )
 
 
-def test_another_actors_key_does_not_verify():
+def test_another_actors_key_does_not_verify() -> None:
     with pytest.raises(VultronProofInvalidError, match="does not verify"):
         signing.verify(
             _signed_note(),
@@ -489,7 +503,9 @@ def _proof_set(doc: dict[str, Any]) -> None:
     doc["proof"] = [doc["proof"]]
 
 
-def _proof_field(field: str, value: Any) -> Any:
+def _proof_field(
+    field: str, value: object
+) -> Callable[[dict[str, Any]], None]:
     def tamper(doc: dict[str, Any]) -> None:
         if value is None:
             del doc["proof"][field]
@@ -537,7 +553,9 @@ def _context_mismatch(doc: dict[str, Any]) -> None:
     ],
 )
 @pytest.mark.spec("SIG-03-002")
-def test_a_malformed_proof_is_refused(tamper: Any, message: str):
+def test_a_malformed_proof_is_refused(
+    tamper: Callable[[dict[str, Any]], None], message: str
+) -> None:
     signed = _signed_note()
     tamper(signed)
 
@@ -547,7 +565,7 @@ def test_a_malformed_proof_is_refused(tamper: Any, message: str):
         )
 
 
-def test_verification_refuses_an_integer_outside_the_safe_range():
+def test_verification_refuses_an_integer_outside_the_safe_range() -> None:
     signed = _signed_note()
     signed["object"]["count"] = 2**53
 
@@ -570,23 +588,23 @@ def test_verification_refuses_an_integer_outside_the_safe_range():
     ],
     ids=["no-multibase-prefix", "bad-base58", "secret-key-codec", "short"],
 )
-def test_a_malformed_public_key_is_refused(value: str, message: str):
+def test_a_malformed_public_key_is_refused(value: str, message: str) -> None:
     with pytest.raises(VultronMultikeyError, match=message):
         signing.decode_public_key_multibase(value)
 
 
-def test_a_public_key_round_trips_through_multibase():
+def test_a_public_key_round_trips_through_multibase() -> None:
     decoded = signing.decode_public_key_multibase(VECTOR_PUBLIC_KEY)
 
     assert signing.encode_public_key_multibase(decoded) == VECTOR_PUBLIC_KEY
 
 
-def test_a_malformed_public_key_is_refused_at_verification():
+def test_a_malformed_public_key_is_refused_at_verification() -> None:
     with pytest.raises(VultronMultikeyError):
         signing.verify(_signed_note(), "not-a-key")
 
 
-def test_a_published_multikey_lists_the_keys_id_and_public_half():
+def test_a_published_multikey_lists_the_keys_id_and_public_half() -> None:
     actor_id = "https://example.org/actors/vendorco"
     key = signing.seeded_signing_key(actor_id)
 
@@ -600,7 +618,7 @@ def test_a_published_multikey_lists_the_keys_id_and_public_half():
     }
 
 
-def test_a_key_outside_its_controllers_document_is_not_published():
+def test_a_key_outside_its_controllers_document_is_not_published() -> None:
     key = signing.seeded_signing_key("https://example.org/actors/vendorco")
 
     with pytest.raises(ValueError, match="fragment of its controller"):
@@ -610,12 +628,13 @@ def test_a_key_outside_its_controllers_document_is_not_published():
 # --- Strict JSON ------------------------------------------------------------------
 
 
-def test_load_json_reads_a_signed_body():
+def test_load_json_reads_a_signed_body() -> None:
     signed = _signed_note()
 
     loaded = signing.load_json(json.dumps(signed).encode())
 
     assert loaded == signed
+    assert isinstance(loaded, dict)
     signing.verify(
         loaded, signing.seeded_signing_key(ACTOR).public_key_multibase
     )
@@ -646,7 +665,7 @@ def test_load_json_reads_a_signed_body():
 )
 def test_load_json_refuses_what_parsers_disagree_on(
     text: str, error: type[VultronUnsignableJsonError], message: str
-):
+) -> None:
     """RFC 8259 syntax faults and refused well-formed JSON raise apart.
 
     ``NaN``, ``Infinity`` and truncated text are not JSON by RFC 8259's
@@ -686,12 +705,12 @@ def test_load_json_refuses_what_parsers_disagree_on(
 )
 def test_load_json_refuses_text_python_cannot_read(
     text: str | bytes, error: type[VultronUnsignableJsonError], message: str
-):
+) -> None:
     with pytest.raises(error, match=message):
         signing.load_json(text)
 
 
-def test_a_value_nested_too_deeply_cannot_be_canonicalized():
+def test_a_value_nested_too_deeply_cannot_be_canonicalized() -> None:
     value: Any = []
     for _ in range(100_000):
         value = [value]
@@ -717,7 +736,7 @@ def _mixed(depth: int) -> str:
     return '[{"a":' * (pairs - 1) + "[{}]" + "}]" * (pairs - 1)
 
 
-def _depth(value: Any) -> int:
+def _depth(value: object) -> int:
     """The nesting depth of *value*: ``[]`` is 1, a scalar 0."""
     if isinstance(value, dict):
         return 1 + max(map(_depth, value.values()), default=0)
@@ -731,7 +750,7 @@ def _depth(value: Any) -> int:
     [_nested(LIMIT), _objects(LIMIT), _mixed(LIMIT)],
     ids=["arrays", "objects", "mixed"],
 )
-def test_load_json_reads_nesting_at_the_limit(text: str):
+def test_load_json_reads_nesting_at_the_limit(text: str) -> None:
     assert _depth(signing.load_json(text)) == LIMIT
 
 
@@ -745,7 +764,7 @@ def test_load_json_reads_nesting_at_the_limit(text: str):
     ],
     ids=["arrays", "objects", "mixed", "after-a-string"],
 )
-def test_load_json_refuses_nesting_past_the_limit(text: str):
+def test_load_json_refuses_nesting_past_the_limit(text: str) -> None:
     """The limit is the code's own, whatever the Python version or stack."""
     with pytest.raises(
         VultronRefusedJsonError, match=f"more than {LIMIT} levels"
@@ -768,30 +787,30 @@ def test_load_json_refuses_nesting_past_the_limit(text: str):
         "after-an-escape",
     ],
 )
-def test_brackets_in_a_string_are_not_nesting(text: str):
+def test_brackets_in_a_string_are_not_nesting(text: str) -> None:
     assert _depth(signing.load_json(text)) == 1
 
 
-def test_an_escaped_backslash_ends_before_the_closing_quote():
+def test_an_escaped_backslash_ends_before_the_closing_quote() -> None:
     """``"\\\\"`` is a whole string, so the brackets after it nest."""
     with pytest.raises(VultronRefusedJsonError, match="nested too deeply"):
         signing.load_json('["\\\\", ' + _nested(LIMIT) + "]")
 
 
-def test_wide_json_with_many_brackets_is_not_deep():
+def test_wide_json_with_many_brackets_is_not_deep() -> None:
     """More openers than the limit, side by side, is shallow nesting."""
     text = "[" + ", ".join(["[{}]"] * LIMIT) + "]"
 
     assert _depth(signing.load_json(text)) == 3
 
 
-def test_text_nested_past_the_limit_is_refused_even_when_not_json():
+def test_text_nested_past_the_limit_is_refused_even_when_not_json() -> None:
     """The check runs before the parse, so it does not wait for the syntax."""
     with pytest.raises(VultronRefusedJsonError, match="nested too deeply"):
         signing.load_json("[" * (LIMIT + 1))
 
 
-def test_unterminated_string_text_is_not_json():
+def test_unterminated_string_text_is_not_json() -> None:
     """A string that never closes hides no nesting and is not JSON."""
     with pytest.raises(VultronJsonSyntaxError, match="not JSON"):
         signing.load_json('["' + "[" * (LIMIT + 1))
@@ -799,10 +818,10 @@ def test_unterminated_string_text_is_not_json():
 
 def test_a_stack_that_runs_out_below_the_limit_is_still_a_refusal(
     monkeypatch: pytest.MonkeyPatch,
-):
+) -> None:
     """The ``RecursionError`` catch stays as the second line of defence."""
 
-    def overflow(*args: Any, **kwargs: Any) -> Any:
+    def overflow(*args: object, **kwargs: object) -> NoReturn:
         raise RecursionError("maximum recursion depth exceeded")
 
     # A namespace only signing sees, not the process-wide json module.
@@ -817,7 +836,7 @@ def test_a_stack_that_runs_out_below_the_limit_is_still_a_refusal(
 
 
 def _full_case_announcement() -> str:
-    """``Announce(CaseLedgerEntry(Create(VulnerabilityCase)))`` as JSON text.
+    """``Add(CaseLedgerEntry(Create(VulnerabilityCase)))`` as JSON text.
 
     The deepest body the demos deliver is a ledger entry announced to a
     participant, whose snapshot is an activity carrying the whole case.  This
@@ -838,9 +857,7 @@ def _full_case_announcement() -> str:
         actor_participant_index={p.attributed_to: p.id_ for p in participants},
         case_statuses=[status_examples.case_status()],
         embargo_register=[
-            EmbargoRegisterEntry(
-                embargo=embargo, status=EmbargoRegisterStatus.ACTIVE
-            )
+            registered(embargo, status=EmbargoRegisterStatus.ACTIVE)
         ],
     )
     create = case_examples.create_case().model_copy(update={"object_": case})
@@ -856,7 +873,7 @@ def _full_case_announcement() -> str:
         prev_log_hash=case.genesis_hash,
         received_at=examples.EXAMPLE_TIMESTAMP,
     )
-    announcement = announce_log_entry_activity(
+    announcement = add_log_entry_activity(
         record.to_ledger_entry(),
         actor=examples.case_actor().id_,
         at=examples.EXAMPLE_TIMESTAMP,
@@ -864,19 +881,20 @@ def _full_case_announcement() -> str:
     return announcement.model_dump_json(by_alias=True, exclude_none=True)
 
 
-def test_a_full_case_in_an_activity_nests_far_below_the_limit():
+def test_a_full_case_in_an_activity_nests_far_below_the_limit() -> None:
     """Real bodies keep wide headroom under the limit.
 
     A model change that nests a body much deeper fails here first, before
     a real body nears the limit and is refused.
     """
     body = signing.load_json(_full_case_announcement())
+    assert isinstance(body, dict)
 
     assert body["object"]["payloadSnapshot"]["object"]["caseParticipants"]
     assert _depth(body) < LIMIT // 4
 
 
-def test_base58_with_whitespace_is_refused():
+def test_base58_with_whitespace_is_refused() -> None:
     signed = _signed_note()
     signed["proof"]["proofValue"] += " "
 
@@ -916,20 +934,21 @@ NOT_TIMESTAMP_IDS = [
     "created", [5, *NOT_TIMESTAMPS], ids=["int", *NOT_TIMESTAMP_IDS]
 )
 def test_a_created_time_that_is_not_a_time_is_refused_when_signing(
-    created: Any,
-):
+    created: object,
+) -> None:
     with pytest.raises(VultronUnsignableJsonError, match="created"):
         signing.sign(
             {"id": "urn:x:1"},
             signing.seeded_signing_key(ACTOR),
-            created=created,
+            # Not a time: the refusal is what is tested.
+            created=created,  # pyright: ignore[reportArgumentType]
         )
 
 
 @pytest.mark.parametrize("created", NOT_TIMESTAMPS, ids=NOT_TIMESTAMP_IDS)
 def test_a_created_time_that_is_not_a_time_is_refused_when_verifying(
     created: str,
-):
+) -> None:
     signed = _signed_note()
     signed["proof"]["created"] = created
 
@@ -948,7 +967,7 @@ def test_a_created_time_that_is_not_a_time_is_refused_when_verifying(
     ],
     ids=["utc", "fraction", "offset"],
 )
-def test_a_created_string_that_sign_accepts_verifies(created: str):
+def test_a_created_string_that_sign_accepts_verifies(created: str) -> None:
     """Signer and verifier agree on what a created time is (SIG-05-003)."""
     key = signing.seeded_signing_key(ACTOR)
     signed = signing.sign({"id": "urn:x:1"}, key, created=created)
@@ -957,7 +976,7 @@ def test_a_created_string_that_sign_accepts_verifies(created: str):
     signing.verify(signed, key.public_key_multibase)
 
 
-def test_a_bare_multibase_prefix_is_refused():
+def test_a_bare_multibase_prefix_is_refused() -> None:
     signed = _signed_note()
     signed["proof"]["proofValue"] = "z"
 
@@ -974,7 +993,9 @@ def test_a_bare_multibase_prefix_is_refused():
     ['{"id": "a", "id": "b"}', '{"ratio": NaN}', '{"ratio": 1e400}'],
     ids=["duplicate-key", "nan", "overflow"],
 )
-def test_a_refused_kind_of_json_is_not_reported_as_unreadable(text: str):
+def test_a_refused_kind_of_json_is_not_reported_as_unreadable(
+    text: str,
+) -> None:
     """The refusal names its reason; it is not re-wrapped as "not JSON"."""
     with pytest.raises(VultronUnsignableJsonError) as refused:
         signing.load_json(text)
@@ -983,7 +1004,7 @@ def test_a_refused_kind_of_json_is_not_reported_as_unreadable(text: str):
 
 
 @pytest.mark.spec("SIG-01-003")
-def test_a_context_appended_after_signing_does_not_verify():
+def test_a_context_appended_after_signing_does_not_verify() -> None:
     """Stricter than W3C eddsa-jcs-2022, which would admit it (SIG-01-003)."""
     signed = _signed_note()
     signed["@context"] = [*signed["@context"], {"content": "urn:x:other"}]

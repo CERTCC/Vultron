@@ -8,7 +8,9 @@ Use this guide when you've encountered a bug in Vultron and want to fix it follo
 
 ## Overview
 
-Vultron provides a `bugfix` skill that gates implementation on **shared understanding**. You and the maintainers agree on what the bug is and why before any code changes happen. This guide walks you through the workflow.
+Vultron provides a `bugfix` skill that investigates a bug before it changes any code.
+It posts what it found and the fix it will make, then proceeds, so you can correct it while it works.
+This guide walks you through the workflow.
 
 **When to use the bugfix skill**: Whenever you encounter reproducible misbehavior in the running system (tests, demo, protocol handling).
 
@@ -17,7 +19,7 @@ Vultron provides a `bugfix` skill that gates implementation on **shared understa
 ## The workflow at a glance
 
 1. **Identify** — Find or create an issue, claim it
-2. **Clarify** — Answer mandatory questions until understanding is shared
+2. **Investigate and brief** — The skill investigates, posts its plan, and proceeds
 3. **Test-first** — Write a failing test that reproduces the bug
 4. **Implement** — Fix the bug with minimal scope
 5. **Validate** — Run linting, formatting, and full tests
@@ -45,21 +47,29 @@ The skill will:
 
 Skim the summary to confirm you're fixing the right bug. If it doesn't match what you expected, tell the skill to pick a different one.
 
-## Phase 2: Clarify (mandatory — answer the skill's questions)
+## Phase 2: Investigate and brief (the skill does this)
 
-**Do not skip this phase.** The skill will ask you:
+The skill investigates before it asks you anything.
+It reproduces the symptom, traces the root cause, and searches nearby files for the same bug.
 
-1. **Is this the right bug?** Confirm the issue title and description match what you're seeing.
+It then posts a briefing in the session and as a comment on the issue:
 
-2. **How do you reproduce it?** Describe the steps (e.g., "Run scenario M6 and watch for timeout" or "Load a case with 50 participants and create an embargo update").
+- what is broken, and where it reproduced the problem
+- why it happens
+- other places with the same bug
+- the fix it will make, and the test that proves it
+- the requirements that apply
+- anything it queued for you
 
-3. **What's the expected behavior?** What should happen instead?
+The skill does not wait for you to approve the briefing.
+It starts on the fix straight away.
+Read the briefing while it works, and interrupt if it is wrong.
+You can point it at a different area, or narrow the scope so that some places are filed as separate bugs.
 
-4. **What's the scope?** Are we fixing just one file, or are there related areas?
-
-5. **Is this isolated, or a symptom?** Does fixing this file address the root, or might there be deeper issues? If deeper issues exist, the skill will file them as separate bugs and narrow the scope for this one.
-
-**Do not proceed to writing code until every answer is confirmed.**
+The skill asks you only about a gap in its plan that the issue does not settle.
+For example, a fix that does more than the issue asks, or that changes what other participants receive.
+It builds its recommended choice and lists the gap under "Decisions I made" in the pull request.
+It waits for your answer only when a "no" would throw away most of the fix.
 
 ## Deciding where the bug is
 
@@ -164,7 +174,7 @@ def test_inbox_post_accept_activity():
 uv run pytest -m "" -n auto --tb=short > /tmp/last-test-run.log 2>&1; rc=$?; tail -5 /tmp/last-test-run.log; echo "exit: $rc"; (exit $rc)
 ```
 
-The `-m ""` flag includes integration tests (CI runs both).
+The `-m ""` flag includes integration and `ci_only` tests (CI runs all of them).
 
 ## Write your failing test first
 
@@ -188,7 +198,7 @@ Do **not** implement the fix before the test exists.
 
 ## Implement the fix
 
-Once the test fails and you've clarified scope with the skill:
+Once the test fails and the skill has posted its briefing:
 
 1. Modify **only** the code needed to make the test pass.
 2. Follow all Vultron conventions for naming and layer-specific rules. See [How to find your way around the codebase](find-your-way-around.md) for guidance on architecture layers and file organization.
@@ -208,11 +218,11 @@ uv run ruff format
 
 ```bash
 uv run ruff check
-uv run mypy
+uv run pyright-changed
 ```
 
 If any checks fail, fix them and reformat.
-pyright is not in this list: CI's `Lint (pyright)` job runs it, and no local gate does (PAD-18-027).
+`pyright-changed` type-checks the files you changed; CI's `Lint (pyright)` job checks the whole project (PAD-18-027).
 
 ### 3. Run the test gate
 
@@ -232,7 +242,7 @@ A failed fetch must stop the gate rather than let it run against a stale base, a
 
 No local gate runs the whole unit or integration suite (PAD-18-003, PAD-18-008).
 CI runs both on your pull request, and the `CI gate` check that GitHub requires before a merge waits for them.
-That holds for a change under `vultron/demo/` or `test/demo/` too: CI runs those tests — `demo-integration.yml` and `demo-verdict.yml` for the first, `python-app.yml`'s `rest` part for the second — and the gate's `-m ""` keeps a selected integration test in (PAD-18-011).
+That holds for a change under `vultron/demo/` or `test/demo/` too: CI runs those tests — `demo-integration.yml` and `demo-verdict.yml` for the first, `python-app.yml`'s `rest` part for the second — and the gate's `-m 'not ci_only'` keeps a selected integration test in (PAD-18-011).
 `demo-verdict.yml` is the one that fails when your change moved what a scenario records or checks; if the move is deliberate, it takes the `demo-verdict-change` label.
 If you want the whole suite anyway, by hand, see [How to run maintainer tests](run-tests.md).
 

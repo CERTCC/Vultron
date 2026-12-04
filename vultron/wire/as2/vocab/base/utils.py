@@ -16,14 +16,14 @@ Provides utilities for the ActivityStreams Vocabulary.
 #  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 
-from typing import Any
+from pydantic import BaseModel
 
 from vultron.core.models._helpers import new_object_id
 from vultron.primitives import is_blank_string
 from vultron.wire.as2.vocab import VOCABULARY
 
 
-def name_of(obj: Any) -> str:
+def name_of(obj: object) -> str:
     """Return a concise human-readable label for an AS2 object or reference.
 
     Resolution order:
@@ -54,7 +54,7 @@ def name_of(obj: Any) -> str:
     return str(obj)
 
 
-def is_blank(value: Any) -> bool:
+def is_blank(value: object) -> bool:
     """Return True when *value* carries no content: absent, null, or blank.
 
     A required field that is present but empty carries nothing, so it is
@@ -82,7 +82,7 @@ def is_blank(value: Any) -> bool:
     return value is None or (isinstance(value, str) and is_blank_string(value))
 
 
-def exclude_if_none(value: Any) -> bool:
+def exclude_if_none(value: object) -> bool:
     """Exclude a field if it is None
 
     Args:
@@ -103,13 +103,14 @@ is the ``as_Base.id_`` default factory (VM-04-001); it is the same function as
 """
 
 
-def _print_examples(d) -> None:
+def _print_examples(d: dict[str, type[BaseModel]]) -> None:
     """Print out empty examples of the classes in the given dictionary"""
 
     for k, v in d.items():
         print(f"Example of {k}:")
         # instantiate the class and print it out
-        print(v().to_json(indent=2))
+        # What ``as_Base.to_json`` writes; a core class has no ``to_json``.
+        print(v().model_dump_json(exclude_none=True, by_alias=True, indent=2))
         print()
 
 
@@ -118,11 +119,11 @@ def print_object_examples() -> None:
     _print_examples(VOCABULARY)
 
 
-def print_activity_examples():
+def print_activity_examples() -> None:
     """Print out empty examples of the classes in the given module"""
     _print_examples(VOCABULARY)
 
 
-def print_link_examples():
+def print_link_examples() -> None:
     """Print out empty examples of the classes in the given module"""
     _print_examples(VOCABULARY)

@@ -142,14 +142,16 @@ groups:
     kind: protocol
     statement: >
       The CASE_MANAGER MUST trigger embargo teardown when the canonical
-      CaseStatus carries CS.P (public awareness), CS.X (exploit public), or CS.A
-      (attacks observed).
+      CaseStatus carries CS.P (public awareness) or CS.X (exploit public).
     rationale: >
-      All three flags signal a breach of the conditions that justify an active
-      embargo. Covering only CS.P (as the prior `PublicDisclosureBranchNode`
-      did) leaves exploit and attack signals without a teardown trigger.
+      Public awareness makes an active embargo moot, because what it keeps from
+      the public is already public, and a public exploit implies public awareness
+      (CSB-17-003). Covering only CS.P (as the prior `PublicDisclosureBranchNode`
+      did) leaves exploit signals without a teardown trigger. Observed attacks do
+      not imply public awareness, so the protocol says only that they SHOULD end
+      an embargo (VP-09-003); this codebase's teardown at CS.A is RSH-03-007.
     verification: Unit tests in `test/core/behaviors/status/test_add_case_status_bt.py` confirm `ThreatTerminationBranchNode`
-      triggers embargo teardown when `CaseStatus` carries CS.P, CS.X, or CS.A.
+      triggers embargo teardown when `CaseStatus` carries CS.P or CS.X.
       `test/core/behaviors/status/test_add_participant_status_bt.py` drives it
       from an adopted report.
     stories:
@@ -231,10 +233,12 @@ groups:
       (RSH-03-001) was declared by the CASE_MANAGER; it waits for the CASE_MANAGER's
       committed teardown entry (EP-09-007).
     rationale: >-
-      The CASE_MANAGER does the teardown when it detects P, X or A itself. It commits
-      the teardown and records the new status, each as a ledger entry that it announces
-      to every participant. If a replica asks it to terminate an embargo that it
-      terminated already, the only result is a refusal and more messages. An open
+      The CASE_MANAGER does the teardown when it detects P, X or A itself; for A
+      the protocol only recommends it (VP-09-003), and this codebase does it
+      (RSH-03-007). It commits the teardown and records the new status, each as a
+      ledger entry that it announces to every participant. If a replica asks it to
+      terminate an embargo that it terminated already, the only result is a refusal
+      and more messages. An open
       proposal raises no ask in either case (EMB-16-002). The CSB-18 diagnostic note
       raises no such false alarm, because `PxaEmInvariantDiagnosticNode` runs only at
       the CASE_MANAGER.
@@ -263,6 +267,26 @@ groups:
     see_also:
     - spec_id: EP-09-007
       reason: 'context for the reader'
+  - id: RSH-03-007
+    priority: MUST
+    kind: project
+    statement: >
+      In this codebase, the CASE_MANAGER MUST trigger embargo teardown when the
+      canonical CaseStatus carries CS.A (attacks observed).
+    rationale: >-
+      Attacks can be observed while the vulnerability is not public, so CS.A does
+      not make an embargo moot, and the protocol says only that an embargo SHOULD
+      end when attacks are observed (VP-09-003). This codebase ends it as best
+      practice, stricter than the protocol: an embargo that stays active after
+      attacks holds back the information that defenders need while the attacks go
+      on (CSB-18-004, #6709).
+    verification: >
+      Unit tests in `test/core/behaviors/status/test_add_case_status_bt.py`
+      confirm `ThreatTerminationBranchNode` triggers embargo teardown when
+      `CaseStatus` carries CS.A.
+    relationships:
+    - rel_type: refines
+      spec_id: VP-09-003
 - id: RSH-04
   title: CaseStatus Emission Authority and Outbound Emit Invariant
   description: >
@@ -330,7 +354,7 @@ groups:
       a second `CaseStatus` entry for it would be a duplicate.
     rationale: >-
       Remote actors see EM state changes only through `CaseStatus` entries in
-      `Announce(CaseLedgerEntry)` messages. If a change has no ledger write after it,
+      `Add(CaseLedgerEntry)` messages. If a change has no ledger write after it,
       the replicas of the participants keep a stale EM state. If the committed entry
       records the activity that caused the change, and replicas replay the same
       transition, that entry carries the change. A second `CaseStatus` entry then only
@@ -372,7 +396,7 @@ groups:
     statement: >-
       The CASE_MANAGER MUST make the `CaseStatus` record of RSH-04-002 and RSH-04-003
       by committing a canonical `CaseLedgerEntry` that carries the new `CaseStatus`.
-      It then announces the entry with `Announce(CaseLedgerEntry)` for participant
+      It then announces the entry with `Add(CaseLedgerEntry)` for participant
       replica sync.
     rationale: >
       Replicas learn of the CASE_MANAGER's own EM or PXA change only from the
@@ -448,7 +472,7 @@ groups:
       In this implementation, one shared BT node, `EmitCaseStatusUpdateNode`, MUST make
       the `CaseStatus` record of RSH-01-003, RSH-04-002 and RSH-04-003. It writes the
       new `CaseStatus` directly to `case.case_statuses`, commits the `CaseLedgerEntry`
-      and emits `Announce(CaseLedgerEntry)`.
+      and emits `Add(CaseLedgerEntry)`.
     rationale: >
       One node keeps every tree that changes EM or PXA from carrying its own
       copy of the commit and announce.
@@ -496,7 +520,7 @@ groups:
     statement: >-
       `EmitCaseStatusUpdateNode` and `add_participant_status_tree` MUST NOT reach the
       canonical write indirectly. They never route through `add_case_status_tree`, and
-      never emit a self-addressed `Add(CaseStatus)[target=VulnerabilityCase]` to the
+      never emit a self-addressed `Add(CaseStatus, target=<case>/statuses)` to the
       CASE_MANAGER.
     rationale: >-
       A self-addressed message would make the announce trigger the ledger write instead
@@ -580,7 +604,8 @@ groups:
     priority: MUST
     kind: protocol
     statement: >
-      A CASE_MANAGER receiving an `Add(ParticipantStatus)[target=CaseParticipant]` that
+      A CASE_MANAGER receiving an
+      `Add(ParticipantStatus, target=<participant>/statuses)` that
       carries a non-adjacent forward RM jump (a move forward on the RM progress
       scale to a state that is not adjacent to the recorded one) MUST accept the
       reported `rm` state.
@@ -606,7 +631,8 @@ groups:
     priority: MUST
     kind: protocol
     statement: >
-      A CASE_MANAGER receiving an `Add(ParticipantStatus)[target=CaseParticipant]` that
+      A CASE_MANAGER receiving an
+      `Add(ParticipantStatus, target=<participant>/statuses)` that
       carries a backward RM regression (i.e. the reported `rm` state is earlier
       on the RM progress scale than the receiver's current value) MUST refuse
       the whole update (RSH-09-001, RSH-09-003).
@@ -708,7 +734,7 @@ groups:
     statement: >-
       The CASE_MANAGER MUST NOT send the RSH-06-004 note to the sender as a direct
       `Add(Note)`, which a participant refuses (HP-01-005). The sender learns of the
-      note from the entry's `Announce(CaseLedgerEntry)` fan-out (SYNC-02-001,
+      note from the entry's `Add(CaseLedgerEntry)` fan-out (SYNC-02-001,
       SYNC-02-003).
     rationale: >-
       The note is a case act of the CASE_MANAGER, so it goes to the sender through the
@@ -776,7 +802,8 @@ groups:
       `Reject(Invite(whole VulnerabilityCase)[target=Actor])` (CM-11-011). They include
       the
       case activities `Join(VulnerabilityCase)` and `Ignore(VulnerabilityCase)`, not
-      only `Add(ParticipantStatus)[target=CaseParticipant]`. A declaration from a sender
+      only `Add(ParticipantStatus, target=<participant>/statuses)`. A declaration from a
+      sender
       whose closure the case's ledger records is not adjudicated. It is refused before
       the rule applies, with no note (CM-23-018). A `Reject(Offer(VulnerabilityReport))`
       for a report that belongs to the case is not adjudicated either. It is refused
@@ -989,7 +1016,7 @@ groups:
       sender's participant reaches the target RM state and the receiving actor's participant is unchanged.
     adr:
     - ADR-0108
-    - ADR-0114
+    - ADR-0213
     stories:
     - story_2022_062
     see_also:
@@ -1098,9 +1125,9 @@ groups:
       participant whose ledger stream is paused. It applies an embargo-ending notice
       that the CASE_MANAGER sends it (CM-31-010).
     rationale: >-
-      If a received-side tree writes state at every inbox, `Add(EmbargoEvent)`,
-      `Remove(EmbargoEvent)` or `Add(CaseStatus)` from any sender can change the state
-      of a replica. The tree also applies an activity that gets to a replica by `cc` or
+      If a received-side tree writes state at every inbox, `Update(EmbargoEvent)` or
+      `Add(CaseStatus)` from any sender can change the state of a replica. The tree also
+      applies an activity that gets to a replica by `cc` or
       by incorrect routing, without the decision or the sender check of the CASE_MANAGER
       (PCR-03-001). A paused ledger stream cannot carry the end of an embargo, so the
       replica applies that one notice from the CASE_MANAGER directly (ADR-0116).
@@ -1122,7 +1149,7 @@ groups:
       carries the marker or is pinned as writing no case state.
     adr:
     - ADR-0108
-    - ADR-0116
+    - ADR-0213
     see_also:
     - spec_id: BT-17-001
       reason: 'context for the reader'
@@ -1133,7 +1160,7 @@ groups:
       A replica without the CASE_MANAGER role that receives such an activity directly
       MUST store it and write no participant or case state. The exception of RSH-08-003
       still applies. It takes the resulting state from the
-      `Announce(CaseLedgerEntry)` broadcast (PCR-03-001).
+      `Add(CaseLedgerEntry)` broadcast (PCR-03-001).
     rationale: >-
       The replica keeps the activity it received, so a later entry can name it, but its
       case state comes only from the CASE_MANAGER's committed entries. Otherwise its
@@ -1157,7 +1184,7 @@ groups:
     kind: project
     statement: >-
       Each ledger `semantic_type` the CASE_MANAGER commits MUST have a replica apply node
-      reachable from `create_announce_log_entry_tree`, or a recorded no-effect
+      reachable from `create_add_log_entry_tree`, or a recorded no-effect
       declaration. A no-effect declaration records that the event has no replica-side
       effect.
     rationale: >-
@@ -1169,7 +1196,7 @@ groups:
       committed `semantic_type` set from code (`_ledger_commit_inventory.py`: the
       receive-side commit path, plus every explicit `semantic_type=` commit under
       `vultron/core`) and asserts each member is matched by exactly one
-      effect-slot condition of `create_announce_log_entry_tree`, found by tree
+      effect-slot condition of `create_add_log_entry_tree`, found by tree
       position rather than by class or module, or is listed in the
       declared-no-effect set; the classification equals the committed set
       (ARCH-18-001). The types still violating this requirement are an exact
@@ -1285,12 +1312,12 @@ groups:
     priority: MUST
     kind: protocol
     statement: >-
-      Participant status is self-declared. The CASE_MANAGER MUST refuse, before the
-      commit, a received `Add(ParticipantStatus)` whose target participant record is not
-      the sender's own, whichever dimensions it carries. A record is the sender's own
-      when its `attributedTo` is the sender. The dimensions are RM, VF, D and the P, X
-      and A of its case status. The only exceptions are the on-behalf assertions of
-      RSH-08-014.
+      Participant status is self-declared. The CASE_MANAGER MUST refuse, before
+      the commit, a received `Add(ParticipantStatus)` that targets the status
+      history of a participant record that is not the sender's own, whichever
+      dimensions it carries. A record is the sender's own when its `attributedTo`
+      is the sender. The dimensions are RM, VF, D and the P, X and A of its case
+      status. The only exceptions are the on-behalf assertions of RSH-08-014.
     rationale: >-
       A received activity is a statement about the state of the sender (HP-00-001), and
       RSH-08-001 makes the sender the subject of an RM declaration. With no subject
@@ -1353,8 +1380,8 @@ groups:
 - id: RSH-09
   title: Whole Accept or Reject of a Received Status
   description: >
-    A received `Add(ParticipantStatus)[target=CaseParticipant]` or
-    `Add(CaseStatus)[target=VulnerabilityCase]` states a whole status, so the
+    A received `Add(ParticipantStatus, target=<participant>/statuses)` or
+    `Add(CaseStatus, target=<case>/statuses)` states a whole status, so the
     CASE_MANAGER accepts it
     as sent or refuses all of it. It never records a status the sender did
     not send. Derived from ADR-0107 and ISSUE-3741.
@@ -1363,13 +1390,15 @@ groups:
     priority: MUST
     kind: protocol
     statement: >-
-      A CASE_MANAGER receiving an `Add(ParticipantStatus)[target=CaseParticipant]` MUST
-      either accept the status whole, recording exactly the status it received, or
-      refuse the whole update.
+      A CASE_MANAGER receiving an
+      `Add(ParticipantStatus, target=<participant>/statuses)` MUST
+      either accept the status whole, recording the status it received, or refuse the
+      whole update.
     rationale: >
       The case ledger records what each participant asserted, and every
       replica copies what it records (CLP-07-013, CM-23-016). A status
-      partly accepted is one nobody sent (ADR-0107).
+      partly accepted is one nobody sent (ADR-0107). The status is recorded as
+      received (RSH-09-010).
     verification: >
       Tests in `test/core/behaviors/status/test_participant_status_acceptance.py`
       confirm an accepted status is appended as received and that a refused one
@@ -1382,23 +1411,27 @@ groups:
     priority: MUST_NOT
     kind: protocol
     statement: >-
-      The CASE_MANAGER MUST NOT record, commit or replicate a status that differs from the
-      `ParticipantStatus` it received. Filling a dimension the sender omitted with a
-      value of its own is one such difference.
+      The CASE_MANAGER MUST NOT record, commit or replicate a status other than the
+      `ParticipantStatus` it received. Filling an omitted dimension or an omitted
+      tracking-ID list is one such difference.
     rationale: >
       A status rewritten before it is recorded is one nobody sent: the ledger could
       then neither show what the sender claimed nor let a replica verify it
-      (ADR-0107). An omitted dimension is absent from the status the sender
-      sent (ADR-0075), so recording it as absent is recording the status as
-      sent.
+      (ADR-0107). An omitted dimension is absent from the status sent (ADR-0075),
+      so recording it as absent is recording the status as sent. Omitted tracking
+      IDs are no exception: a filled snapshot would break the sender's proof
+      (CLP-07-011, SIG-04-002). Their carry-over comes with the CASE_MANAGER's own
+      status for each claim (#6654).
     relationships:
     - rel_type: refines
       spec_id: RSH-09-001
     verification: >
       `TestAcceptedStatusIsRecordedAsSent` in
       `test/core/behaviors/status/test_participant_status_acceptance.py` confirms the
-      ledger entry records an object identical to the status sent, and that an omitted
-      dimension is recorded as omitted.
+      ledger entry records an object identical to the status sent, that an omitted
+      dimension is recorded as omitted, and that an omitted tracking-ID list is
+      recorded as omitted with the sender's proof still verifying over the snapshot
+      (`test_an_omitted_tracking_id_list_is_recorded_as_received`).
     stories:
     - story_2026_040
     adr:
@@ -1548,7 +1581,7 @@ groups:
     priority: MUST
     kind: protocol
     statement: >-
-      A participant that receives `Add(CaseStatus)[target=VulnerabilityCase]` from the
+      A participant that receives `Add(CaseStatus, target=<case>/statuses)` from the
       case's CASE_MANAGER MUST accept it whole if two conditions hold, and refuse the
       whole update if either fails. Its EM state must be identical to the EM
       state the case derives from its embargo register. Its P/X/A state must be the
@@ -1590,7 +1623,7 @@ groups:
     priority: MUST_NOT
     kind: protocol
     statement: >-
-      A receiver MUST NOT apply the participant status that an `Announce(CaseLedgerEntry)`
+      A receiver MUST NOT apply the participant status that an `Add(CaseLedgerEntry)`
       entry adds if that status violates any composite-state entailment. It judges the
       participant state the entry carries. The entailments are
       RM↔VF and RM↔D (CSB-18-001), and VF↔D (CSB-17-001).
@@ -1600,7 +1633,7 @@ groups:
       enforce (RSH-09-004). Without this check every replica silently adopts an
       impossible combination it would have refused to emit.
     verification: >
-      `test/core/behaviors/sync/test_announce_tree.py::TestAnnounceTreeEmitImpossibleStateFault::test_impossible_composite_state_emits_fault_and_blocks_persist`
+      `test/core/behaviors/sync/test_add_log_entry_tree.py::TestAnnounceTreeEmitImpossibleStateFault::test_impossible_composite_state_emits_fault_and_blocks_persist`
       confirms an entailment violation blocks the status update and emits
       `Create(ProcessingFault)` to the CASE_MANAGER.
     note: >
@@ -1642,7 +1675,7 @@ groups:
     - rel_type: extends
       spec_id: RSH-09-006
     verification: >-
-      `test/core/behaviors/sync/test_announce_tree.py::TestAnnounceTreeEmitImpossibleStateFault::test_impossible_composite_state_emits_fault_and_blocks_persist`
+      `test/core/behaviors/sync/test_add_log_entry_tree.py::TestAnnounceTreeEmitImpossibleStateFault::test_impossible_composite_state_emits_fault_and_blocks_persist`
       confirms an entailment violation emits `Create(ProcessingFault)` to the
       CASE_MANAGER.
     stories:
@@ -1662,7 +1695,7 @@ groups:
       emission a composable side-effect, consistent with protocol-significant
       behavior living in the tree (BTND-01).
     verification: >
-      Inspection of `vultron/core/behaviors/sync/announce_tree/` confirms the
+      Inspection of `vultron/core/behaviors/sync/add_log_entry_tree/` confirms the
       fault is emitted by `EmitImpossibleStateFaultNode`, the fallback child of
       the `ApplyOrFault` Selector whose first child is
       `ApplyParticipantStatusFromLedgerNode`, so the apply node only returns
@@ -1675,7 +1708,8 @@ groups:
     kind: project
     statement: >
       When `CheckParticipantStatusAcceptableNode` refuses an
-      `Add(ParticipantStatus)[target=CaseParticipant]`, the received use case MUST
+      `Add(ParticipantStatus, target=<participant>/statuses)`, the received use case
+      MUST
       return `HandlerResult.refused`, which the inbox maps to a `rejected`
       `InboxOutcome` rather than `202 Accepted / processed`.
     rationale: >-

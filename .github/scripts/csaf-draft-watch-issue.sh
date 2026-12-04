@@ -4,10 +4,10 @@
 # Usage: csaf-draft-watch-issue.sh <owner/repo> <body-file>
 #
 # The CSAF Draft Watch workflow calls this when `csaf-draft-watch` reports
-# that upstream changed what the CSAF models depend on (CSAF-05-005). The
-# issue's marker is the `csaf-draft-watch` label. While an issue carrying it
-# is open, this script creates, edits and comments on nothing (CSAF-05-006):
-# one open issue already says the pin is behind.
+# that upstream changed the draft stage or what the CSAF models depend on
+# (CSAF-05-005). The issue's marker is the `csaf-draft-watch` label. While an
+# issue carrying it is open, this script creates, edits and comments on
+# nothing (CSAF-05-006): one open issue already says the pin is behind.
 #
 # It only repairs that open issue when an earlier run stopped before typing
 # or theming it (CISEC-05-018, PAD-02-026). Both helpers leave a typed,

@@ -225,13 +225,13 @@ def judge(
             green.append(label)
     # A run can fail with no red job to name it: a workflow that fails to
     # start has no check runs at all.
-    for run in latest:
-        if (
-            run.get("status") == "completed"
-            and _is_red(run)
-            and run.get("check_suite_id") not in red_suites
-        ):
-            red.append(f"{run['name']} (workflow): {run.get('conclusion')}")
+    red.extend(
+        f"{run['name']} (workflow): {run.get('conclusion')}"
+        for run in latest
+        if run.get("status") == "completed"
+        and _is_red(run)
+        and run.get("check_suite_id") not in red_suites
+    )
     if not (latest or checks):
         pending.append("no other check has started on this commit")
     return Verdict(pending=pending, red=red, green=green)
@@ -306,8 +306,7 @@ def report(verdict: Verdict, timed_out: bool) -> int:
     for name in verdict.red:
         print(f"::error::Red check: {name}")
         lines.append(f"- ❌ {name}")
-    for name in verdict.green:
-        lines.append(f"- ✅ {name}")
+    lines.extend(f"- ✅ {name}" for name in verdict.green)
     write_github_file("GITHUB_STEP_SUMMARY", "\n".join(lines) + "\n")
     if timed_out or verdict.red:
         print(

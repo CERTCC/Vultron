@@ -33,6 +33,7 @@ from vultron.core.models.registry import CORE_VOCABULARY
 from vultron.core.states.cs import CS_pxa
 from vultron.core.states.em import EM
 from vultron.errors import VultronValidationError
+from vultron.primitives import NonEmptyString
 
 _ACTOR = "https://example.org/actor"
 _CASE_ID = "urn:uuid:case-test"
@@ -50,27 +51,26 @@ def case() -> VulnerabilityCase:
 class TestVulnerabilityCaseBasics:
     """VulnerabilityCase is a CoreObject with the canonical type."""
 
-    def test_inherits_core_object(self):
+    def test_inherits_core_object(self) -> None:
         assert issubclass(VulnerabilityCase, CoreObject)
 
-    def test_type_literal(self, case: VulnerabilityCase):
+    def test_type_literal(self, case: VulnerabilityCase) -> None:
         assert case.type_ == "VulnerabilityCase"
 
-    def test_id_preserved(self, case: VulnerabilityCase):
+    def test_id_preserved(self, case: VulnerabilityCase) -> None:
         assert case.id_ == _CASE_ID
 
-    def test_id_auto_generated_when_not_given(self):
+    def test_id_auto_generated_when_not_given(self) -> None:
         c = make(VulnerabilityCase, attributed_to=CASE_OWNER_ID)
         assert c.id_.startswith("urn:uuid:")
 
-    def test_attributed_to_stored(self, case: VulnerabilityCase):
+    def test_attributed_to_stored(self, case: VulnerabilityCase) -> None:
         assert case.attributed_to == _ACTOR
 
-    def test_default_fields_empty(self, case: VulnerabilityCase):
+    def test_default_fields_empty(self, case: VulnerabilityCase) -> None:
         assert case.case_participants == []
         assert case.vulnerability_reports == []
         assert case.notes == []
-        assert case.case_activity == []
         assert case.parent_cases == []
         assert case.child_cases == []
         assert case.sibling_cases == []
@@ -81,18 +81,20 @@ class TestVulnerabilityCaseInitialStatus:
 
     def test_case_statuses_seeded_with_attributed_to(
         self, case: VulnerabilityCase
-    ):
+    ) -> None:
         assert len(case.case_statuses) == 1
         assert isinstance(case.case_statuses[0], CaseStatus)
 
-    def test_initial_status_context_is_case_id(self, case: VulnerabilityCase):
+    def test_initial_status_context_is_case_id(
+        self, case: VulnerabilityCase
+    ) -> None:
         status = case.case_statuses[0]
         assert isinstance(status, CaseStatus)
         assert status.context == _CASE_ID
 
     def test_initial_status_attributed_to_is_actor(
         self, case: VulnerabilityCase
-    ):
+    ) -> None:
         status = case.case_statuses[0]
         assert isinstance(status, CaseStatus)
         assert status.attributed_to == _ACTOR
@@ -105,18 +107,20 @@ class TestVulnerabilityCaseRequiresOwner:
     owner (CLP-08-002/003), so an ownerless case is refused (ARCH-10-001).
     """
 
-    def test_construction_without_attributed_to_raises(self):
+    def test_construction_without_attributed_to_raises(self) -> None:
         with pytest.raises(ValidationError, match="attributedTo"):
             make(VulnerabilityCase, id_=_CASE_ID)
 
     @pytest.mark.parametrize("blank", ["", "   "])
-    def test_construction_with_blank_attributed_to_raises(self, blank: str):
+    def test_construction_with_blank_attributed_to_raises(
+        self, blank: str
+    ) -> None:
         with pytest.raises(ValidationError, match=r"attributed_?[tT]o"):
             make(VulnerabilityCase, id_=_CASE_ID, attributed_to=blank)
 
     def test_loading_stored_case_without_owner_raises(
         self, case: VulnerabilityCase
-    ):
+    ) -> None:
         stored = case.model_dump(mode="json")
         del stored["attributed_to"]
         with pytest.raises(ValidationError, match="attributedTo"):
@@ -124,14 +128,18 @@ class TestVulnerabilityCaseRequiresOwner:
                 with_times(VulnerabilityCase, stored)
             )
 
-    def test_assigning_none_owner_raises(self, case: VulnerabilityCase):
+    def test_assigning_none_owner_raises(
+        self, case: VulnerabilityCase
+    ) -> None:
         with pytest.raises(ValidationError):
             case.attributed_to = None  # type: ignore[assignment]
 
-    def test_genesis_hash_always_computed(self, case: VulnerabilityCase):
+    def test_genesis_hash_always_computed(
+        self, case: VulnerabilityCase
+    ) -> None:
         assert case.genesis_hash
 
-    def test_blank_carried_genesis_hash_is_recomputed(self):
+    def test_blank_carried_genesis_hash_is_recomputed(self) -> None:
         c = make(
             VulnerabilityCase,
             id_=_CASE_ID,
@@ -141,7 +149,7 @@ class TestVulnerabilityCaseRequiresOwner:
         assert c.genesis_hash
 
     @pytest.mark.parametrize("by_alias", [True, False])
-    def test_schema_shows_no_stand_in_default(self, by_alias: bool):
+    def test_schema_shows_no_stand_in_default(self, by_alias: bool) -> None:
         """The refused stand-in defaults stay out of the published schema."""
         properties = VulnerabilityCase.model_json_schema(by_alias=by_alias)[
             "properties"
@@ -160,7 +168,7 @@ class TestVulnerabilityCaseRequiresOwner:
 class TestVulnerabilityCaseRegistration:
     """VulnerabilityCase auto-registers in CORE_VOCABULARY — ADR-0017."""
 
-    def test_registered_in_core_vocabulary(self):
+    def test_registered_in_core_vocabulary(self) -> None:
         assert "VulnerabilityCase" in CORE_VOCABULARY
         assert CORE_VOCABULARY["VulnerabilityCase"] is VulnerabilityCase
 
@@ -168,26 +176,45 @@ class TestVulnerabilityCaseRegistration:
 class TestVulnerabilityCaseCurrentStatus:
     """current_status returns the most recent materialized CaseStatus."""
 
-    def test_current_status_returns_case_status(self, case: VulnerabilityCase):
+    def test_current_status_returns_case_status(
+        self, case: VulnerabilityCase
+    ) -> None:
         assert isinstance(case.current_status, CaseStatus)
 
-    def test_case_status_property_alias(self, case: VulnerabilityCase):
+    def test_case_status_property_alias(self, case: VulnerabilityCase) -> None:
         assert case.case_status is case.current_status
 
-    def test_current_status_raises_when_no_materialized(self):
+    def test_current_status_raises_when_no_materialized(self) -> None:
         c = make(VulnerabilityCase, attributed_to=CASE_OWNER_ID, id_=_CASE_ID)
         c.case_statuses = ["urn:uuid:some-id"]  # only str refs
         with pytest.raises(ValueError, match="no materialized CaseStatus"):
             _ = c.current_status
 
-    def test_current_status_raises_when_empty(self):
+    def test_current_status_raises_when_empty(self) -> None:
         c = make(VulnerabilityCase, attributed_to=CASE_OWNER_ID, id_=_CASE_ID)
         c.case_statuses = []
-        with pytest.raises(ValueError):
+        with pytest.raises(
+            ValueError,
+            match="VulnerabilityCase has no materialized CaseStatus",
+        ):
             _ = c.current_status
 
+    @pytest.mark.parametrize("statuses", [[], ["urn:uuid:some-id"]])
+    def test_current_status_or_none_is_none_before_the_first(
+        self, statuses: list[NonEmptyString | CaseStatus]
+    ) -> None:
+        """No materialized status reads as ``None``, never a raise."""
+        c = make(VulnerabilityCase, attributed_to=CASE_OWNER_ID, id_=_CASE_ID)
+        c.case_statuses = statuses
+        assert c.current_status_or_none is None
+
+    def test_current_status_or_none_is_the_current_status(
+        self, case: VulnerabilityCase
+    ) -> None:
+        assert case.current_status_or_none is case.current_status
+
     @pytest.mark.spec("CM-29-001")
-    def test_current_status_is_the_last_appended(self):
+    def test_current_status_is_the_last_appended(self) -> None:
         """The last appended status is current even when an earlier one is later.
 
         Append order, not time, decides (CM-29-001): a clock that stepped
@@ -213,7 +240,7 @@ class TestVulnerabilityCaseCurrentStatus:
         assert c.current_status is last_appended
 
     @pytest.mark.spec("CM-29-001")
-    def test_current_status_skips_a_trailing_reference(self):
+    def test_current_status_skips_a_trailing_reference(self) -> None:
         """A bare id after the last materialized status is not a status."""
         status = make(CaseStatus, context=_CASE_ID)
         c = make(VulnerabilityCase, attributed_to=CASE_OWNER_ID, id_=_CASE_ID)
@@ -221,12 +248,14 @@ class TestVulnerabilityCaseCurrentStatus:
         assert c.current_status is status
 
     @pytest.mark.spec("CM-29-001")
-    def test_em_stamp_with_no_materialized_status_changes_nothing(self):
+    def test_em_stamp_with_no_materialized_status_changes_nothing(
+        self,
+    ) -> None:
         c = make(VulnerabilityCase, attributed_to=CASE_OWNER_ID, id_=_CASE_ID)
         c.case_statuses = ["urn:uuid:some-id"]
         assert c._em_stamped_statuses() is None
 
-    def test_em_stamp_lands_on_the_last_appended_status(self):
+    def test_em_stamp_lands_on_the_last_appended_status(self) -> None:
         """The register's EM is stamped on the status ``current_status`` picks.
 
         The last appended status disagrees with the (empty) register, and the
@@ -256,12 +285,12 @@ class TestVulnerabilityCaseCurrentStatus:
 class TestVulnerabilityCaseAddReport:
     """add_report appends a report ID to vulnerability_reports."""
 
-    def test_add_report_appends_id(self, case: VulnerabilityCase):
+    def test_add_report_appends_id(self, case: VulnerabilityCase) -> None:
         report_id = "urn:uuid:report-1"
         case.add_report(report_id)
         assert report_id in case.vulnerability_reports
 
-    def test_add_multiple_reports(self, case: VulnerabilityCase):
+    def test_add_multiple_reports(self, case: VulnerabilityCase) -> None:
         case.add_report("urn:uuid:report-1")
         case.add_report("urn:uuid:report-2")
         assert len(case.vulnerability_reports) == 2
@@ -270,7 +299,7 @@ class TestVulnerabilityCaseAddReport:
 class TestVulnerabilityCaseAddParticipant:
     """add_participant updates case_participants and actor_participant_index."""
 
-    def test_add_participant_appends(self, case: VulnerabilityCase):
+    def test_add_participant_appends(self, case: VulnerabilityCase) -> None:
         p = make(
             ReporterParticipant,
             id_="urn:uuid:part-1",
@@ -279,7 +308,9 @@ class TestVulnerabilityCaseAddParticipant:
         case.add_participant(p)
         assert p.id_ in case.case_participants
 
-    def test_add_participant_updates_index(self, case: VulnerabilityCase):
+    def test_add_participant_updates_index(
+        self, case: VulnerabilityCase
+    ) -> None:
         p = make(
             ReporterParticipant,
             id_="urn:uuid:part-1",
@@ -293,14 +324,14 @@ class TestVulnerabilityCaseAddParticipant:
 
     def test_add_participant_without_attributed_to_no_index(
         self, case: VulnerabilityCase
-    ):
+    ) -> None:
         p = make(ReporterParticipant, id_="urn:uuid:part-2")
         case.add_participant(p)
         assert "urn:uuid:part-2" not in case.actor_participant_index
 
     def test_add_participant_raises_on_actor_index_divergence(
         self, case: VulnerabilityCase
-    ):
+    ) -> None:
         actor_id = "https://example.org/finder"
         case.actor_participant_index[actor_id] = "urn:uuid:part-existing"
         participant = make(
@@ -317,43 +348,25 @@ class TestVulnerabilityCaseActiveEmbargoView:
 
     def test_activation_makes_the_embargo_active(
         self, case: VulnerabilityCase
-    ):
+    ) -> None:
         activate(case, "urn:uuid:embargo-1")
-        assert case.active_embargo == "urn:uuid:embargo-1"
+        assert case.active_embargo is not None
         assert case.active_embargo_id == "urn:uuid:embargo-1"
         assert case.em_state == EM.ACTIVE
 
     def test_termination_leaves_no_active_embargo(
         self, case: VulnerabilityCase
-    ):
+    ) -> None:
         activate(case, "urn:uuid:embargo-1")
         terminate(case)
         assert case.active_embargo is None
         assert case.em_state == EM.EXITED
 
 
-class TestVulnerabilityCaseRecordActivity:
-    """record_activity appends activity IDs idempotently."""
-
-    def test_record_activity_appends(self, case: VulnerabilityCase):
-        case.record_activity("urn:uuid:activity-1")
-        assert "urn:uuid:activity-1" in case.case_activity
-
-    def test_record_activity_is_idempotent(self, case: VulnerabilityCase):
-        case.record_activity("urn:uuid:activity-1")
-        case.record_activity("urn:uuid:activity-1")
-        assert case.case_activity.count("urn:uuid:activity-1") == 1
-
-    def test_record_multiple_activities(self, case: VulnerabilityCase):
-        case.record_activity("urn:uuid:activity-1")
-        case.record_activity("urn:uuid:activity-2")
-        assert len(case.case_activity) == 2
-
-
 class TestVulnerabilityCaseAddCaseStatus:
     """add_case_status validates shape and appends to case_statuses (CM-27-003)."""
 
-    def test_add_case_status_appends(self, case: VulnerabilityCase):
+    def test_add_case_status_appends(self, case: VulnerabilityCase) -> None:
         initial_len = len(case.case_statuses)
         status = make(CaseStatus, context=_CASE_ID, attributed_to=_ACTOR)
         case.add_case_status(status)
@@ -362,7 +375,7 @@ class TestVulnerabilityCaseAddCaseStatus:
 
     def test_add_case_status_rejects_wire_shaped(
         self, case: VulnerabilityCase
-    ):
+    ) -> None:
         from vultron.wire.as2.vocab.objects.case_status import (
             as_CaseStatus,
         )
@@ -377,7 +390,7 @@ class TestVulnerabilityCaseAddCaseStatus:
 
     def test_add_case_status_rejects_non_case_status(
         self, case: VulnerabilityCase
-    ):
+    ) -> None:
         with pytest.raises(VultronValidationError):
             case.add_case_status("not-a-status")  # type: ignore[arg-type]
 
@@ -390,7 +403,7 @@ class TestWireVulnerabilityCaseFieldParity:
     violation; extra core-only fields are permitted and expected.
     """
 
-    def test_wire_vulnerability_case_field_names_match_core(self):
+    def test_wire_vulnerability_case_field_names_match_core(self) -> None:
         from vultron.wire.as2.vocab.objects.vulnerability_case import (
             as_VulnerabilityCase as WireVC,
         )
@@ -408,7 +421,7 @@ class TestWireVulnerabilityCaseFieldParity:
 class TestVulnerabilityCaseWireRoundTrip:
     """as_VulnerabilityCase IS VulnerabilityCase (ARCH-25-003, ADR-0099, issue #3487)."""
 
-    def test_to_core_produces_vulnerability_case(self):
+    def test_to_core_produces_vulnerability_case(self) -> None:
         from vultron.wire.as2.vocab.objects.vulnerability_case import (
             as_VulnerabilityCase as WireVC,
         )
@@ -422,7 +435,7 @@ class TestVulnerabilityCaseWireRoundTrip:
         assert isinstance(wire_case, VulnerabilityCase)
         assert wire_case.id_ == "urn:uuid:vc-roundtrip"
 
-    def test_from_core_preserves_id(self):
+    def test_from_core_preserves_id(self) -> None:
         from vultron.wire.as2.vocab.objects.vulnerability_case import (
             as_VulnerabilityCase as WireVC,
         )
@@ -435,7 +448,7 @@ class TestVulnerabilityCaseWireRoundTrip:
         )
         assert core_case.id_ == "urn:uuid:vc-fromcore"
 
-    def test_round_trip_preserves_active_embargo(self):
+    def test_round_trip_preserves_active_embargo(self) -> None:
         from vultron.wire.as2.vocab.objects.vulnerability_case import (
             as_VulnerabilityCase as WireVC,
         )
@@ -447,7 +460,7 @@ class TestVulnerabilityCaseWireRoundTrip:
             attributed_to="https://example.org/actor",
         )
         activate(core_case, "urn:uuid:embargo-1")
-        assert core_case.active_embargo == "urn:uuid:embargo-1"
+        assert core_case.active_embargo_id == "urn:uuid:embargo-1"
         restored = VulnerabilityCase.model_validate(
             with_times(VulnerabilityCase, core_case.model_dump(by_alias=True))
         )

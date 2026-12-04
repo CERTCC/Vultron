@@ -55,11 +55,10 @@ from vultron.core.services.embargo_lifecycle.staged_persistence import (
     StagedCasePersistence,
 )
 from vultron.errors import (
-    INTERNAL_FAULTS,
     BtNodePreconditionError,
     VultronEntryRefusedError,
-    VultronError,
     VultronNotFoundError,
+    VultronRefusalError,
 )
 
 
@@ -104,7 +103,11 @@ class _EmbargoLifecycleNode(DataLayerActionWithPorts, StateWriteCapable):
         return self
 
     def applying_after(self, cause_id: str) -> Self:
-        """Decide, commit the rows, apply; *cause_id* is the committed act."""
+        """Decide, commit the rows, apply; *cause_id* is the committed act.
+
+        The act is a received one, so each row's entry also names it in
+        ``inReplyTo`` (ADR-0204, CM-24-023).
+        """
         self._copy_mode = _CopyMode.APPLY
         self._cause_id = cause_id
         return self
@@ -157,9 +160,7 @@ class _EmbargoLifecycleNode(DataLayerActionWithPorts, StateWriteCapable):
         lifecycle = EmbargoLifecycle(persistence=self.datalayer)
         try:
             result = self._transition(lifecycle, self.actor_id)
-        except INTERNAL_FAULTS:
-            raise  # a composition fault is never a lifecycle refusal
-        except VultronError as exc:
+        except VultronRefusalError as exc:
             self._result_out["error"] = exc
             self.feedback_message = str(exc)
             return Status.FAILURE
@@ -185,9 +186,7 @@ class _EmbargoLifecycleNode(DataLayerActionWithPorts, StateWriteCapable):
                 self._register_step(),
                 self._answer(self.actor_id),
             )
-        except INTERNAL_FAULTS:
-            raise  # a composition fault is never a lifecycle refusal
-        except VultronError as exc:
+        except VultronRefusalError as exc:
             self._result_out["error"] = exc
             self.feedback_message = str(exc)
             return Status.FAILURE
@@ -208,6 +207,9 @@ class _EmbargoLifecycleNode(DataLayerActionWithPorts, StateWriteCapable):
                 trigger_activity=self._require_trigger_activity_port(),
                 actor_id=self.actor_id,
                 cause_id=self._cause_id,
+                # Applying after is for a received act: each row names it
+                # (ADR-0204, CM-24-023).
+                in_reply_to=self._cause_id,
                 at=self._require_act_instant(),
             )
         except VultronEntryRefusedError as exc:
@@ -256,20 +258,33 @@ class ProposeEmbargoLifecycleNode(_EmbargoLifecycleNode):
         self._embargo_id = embargo_id
         self._embargo = embargo
 
-    def _register_step(self) -> RegisterStep:
-        """``PROPOSE`` with the embargo inline: *embargo*, or the stored one.
+    def _proposed_embargo(self) -> EmbargoEvent:
+        """The proposed embargo: *embargo*, or the stored one, read once.
+
+        The register step and the transition both carry it, so the stored
+        record is read on the first call and kept for the second.
 
         Raises:
             VultronNotFoundError: no embargo to carry; the proposal is refused.
         """
-        embargo = self._embargo
-        if embargo is None:
-            assert self.datalayer is not None
-            stored = self.datalayer.read(self._embargo_id)
-            if not isinstance(stored, EmbargoEvent):
-                raise VultronNotFoundError("EmbargoEvent", self._embargo_id)
-            embargo = stored
-        return RegisterStep(kind=RegisterStepKind.PROPOSE, embargo=embargo)
+        if self._embargo is not None:
+            return self._embargo
+        assert self.datalayer is not None
+        stored = self.datalayer.read(self._embargo_id)
+        if not isinstance(stored, EmbargoEvent):
+            raise VultronNotFoundError("EmbargoEvent", self._embargo_id)
+        self._embargo = stored
+        return stored
+
+    def _register_step(self) -> RegisterStep:
+        """``PROPOSE`` with the embargo inline (:meth:`_proposed_embargo`).
+
+        Raises:
+            VultronNotFoundError: no embargo to carry; the proposal is refused.
+        """
+        return RegisterStep(
+            kind=RegisterStepKind.PROPOSE, embargo=self._proposed_embargo()
+        )
 
     def _case_id(self) -> str:
         return self._case_id_value
@@ -284,6 +299,7 @@ class ProposeEmbargoLifecycleNode(_EmbargoLifecycleNode):
             embargo_id=self._embargo_id,
             actor_id=read_embargo_proposer(self),
             transition_mode=TransitionMode.STRICT,
+            embargo=self._proposed_embargo(),
         )
 
 

@@ -50,9 +50,11 @@ acceptance test runnable via::
 import contextlib
 import json
 import logging
+from collections.abc import Iterator
+from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, cast
-from unittest.mock import MagicMock, patch
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import httpx2 as httpx
 import pytest
@@ -74,7 +76,10 @@ from test.demo._helpers import (
 )
 from test.support.case_owner import CASE_OWNER_ID
 from test.support.objects import make, with_times
+from test.support.peak_memory import peak_rss_growth_within
+from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.adapters.utils import strip_id_prefix
+from vultron.core.models.case import VulnerabilityCase
 from vultron.core.states.cs import CS_vf
 from vultron.core.states.em import EM
 from vultron.core.states.rm import RM
@@ -113,6 +118,7 @@ from vultron.demo.helpers.polling import (
 from vultron.demo.helpers.seeding import get_actor_by_id, seed_containers
 from vultron.demo.helpers.story import (
     Choose,
+    StoryState,
     choose,
     run_story,
     runner as story_runner,
@@ -138,7 +144,9 @@ from vultron.demo.helpers.workflow import (
     receiver_validates_report,
     reporter_submits_report,
 )
+from vultron.demo.in_process import IsolatedActorApp
 from vultron.demo.scenario.registry import registered_scenarios
+from vultron.demo.scenario.registry.spec import ScenarioSpec
 from vultron.demo.utils import (
     DataLayerClient,
     case_actor_id_on,
@@ -173,6 +181,42 @@ _PREFIX_LEN = len(REPORTER_TELLS_THE_VENDOR.items)
 # ---------------------------------------------------------------------------
 
 
+#: How far this module may raise its worker's peak memory, in MiB (#6727).
+#: Run alone, it rose at least 253 MiB while every tree run left its
+#: blackboard clients registered, 165-193 MiB once they were released, and
+#: about 125 MiB once the root conftest capped glibc's malloc arenas.  Since
+#: wire activity classes build their schemas on first use (#6958), the
+#: module also pays, once, for the classes its scenario uses, which import
+#: had paid before the module started: it rises 221-224 MiB while the
+#: process's peak falls from 1,111 MiB to 759 MiB.  The leaked clients'
+#: 90-130 MiB on top would still cross the budget.  It bounds growth only,
+#: and only when the module runs alone; the margin to the uncapped growth is
+#: too thin to detect a lost cap, which ``test/support/test_malloc_arenas.py``
+#: does.
+_PEAK_RSS_GROWTH_BUDGET_MIB = 260
+
+
+@pytest.fixture(scope="module", autouse=True)
+def peak_memory_stays_within_budget() -> Iterator[None]:
+    """This module's runs raise the worker's peak by a bounded amount (#6727).
+
+    Defined first, so it wraps the module's app and its every test.  The
+    in-process demo grows its worker as it runs; a loaded gate's memory
+    killer took the worker running this module three times when each run's
+    blackboard clients stayed registered, and three more times when each
+    delivery thread's malloc arena kept the pages it freed.
+
+    A single-file guard: it holds exactly when this module runs alone in its
+    process.  Under ``-n`` the module is not pinned to one worker
+    (``--dist loadgroup``, no ``xdist_group``), so each worker sees only part
+    of it, after other modules may have raised the peak, and the guard reads
+    low.  The per-test ``no_blackboard_client_outlives_the_test`` guard is the
+    one that catches the leak under load.
+    """
+    with peak_rss_growth_within(_PEAK_RSS_GROWTH_BUDGET_MIB, __name__):
+        yield
+
+
 @pytest.fixture(scope="module")
 def base(client: TestClient) -> str:
     """The base URL of the single TestClient, with the /api/v2 prefix."""
@@ -180,7 +224,7 @@ def base(client: TestClient) -> str:
 
 
 @pytest.fixture(scope="module", autouse=True)
-def configure_vendor_default_roles():
+def configure_vendor_default_roles() -> Iterator[None]:
     """Set ``VULTRON_ACTOR__DEFAULT_CASE_ROLES=["vendor"]`` for this module.
 
     In Docker the vendor container is started with this env var so the Case
@@ -202,7 +246,7 @@ def configure_vendor_default_roles():
 
 
 @pytest.fixture(scope="module", autouse=True)
-def patch_datalayer_call(client: TestClient, base: str):
+def patch_datalayer_call(client: TestClient, base: str) -> Iterator[None]:
     """Route every ``DataLayerClient`` call through the one TestClient.
 
     Patched on the class, so every client a helper builds for itself routes
@@ -218,13 +262,13 @@ def patch_datalayer_call(client: TestClient, base: str):
 
 
 @contextlib.contextmanager
-def _no_banners():
+def _no_banners() -> Iterator[None]:
     """Every module a fragment of this scenario reaches, patched once."""
     with no_demo_banners(demo, coordinated_story, vendor_story):
         yield
 
 
-def _two_party_state(*, roster_confirmed: bool = True):
+def _two_party_state(*, roster_confirmed: bool = True) -> StoryState:
     """A story state seating the Reporter and the Vendor, on an open case.
 
     Args:
@@ -238,7 +282,7 @@ def _two_party_state(*, roster_confirmed: bool = True):
     return state
 
 
-def _answered_thread(state) -> tuple[as_Note, as_Note]:
+def _answered_thread(state: StoryState) -> tuple[as_Note, as_Note]:
     """Keep the two notes the shared opening's thread posts, and return them."""
     question = make(
         as_Note,
@@ -274,7 +318,9 @@ class TestRvStoryShape:
         ("vendor-after-answer", "report-fix-ready"),
     )
 
-    def test_the_story_walks_the_path_the_scenario_used_to_declare(self):
+    def test_the_story_walks_the_path_the_scenario_used_to_declare(
+        self,
+    ) -> None:
         """The path is read off the choices, not typed beside them."""
         assert demo.STORY.path == self.DECLARED_PATH, (
             "the composed rv story must walk the path the scenario declared"
@@ -282,7 +328,9 @@ class TestRvStoryShape:
         )
 
     @pytest.mark.spec("DEMOMA-06-007")
-    def test_the_story_begins_with_the_shared_vendor_first_opening(self):
+    def test_the_story_begins_with_the_shared_vendor_first_opening(
+        self,
+    ) -> None:
         """``rv`` starts with the family's prefix object itself.
 
         DEMOMA-06-007's named verification.  Identity of the shared stretch,
@@ -308,7 +356,7 @@ class TestRvStoryShape:
                 " rv's story (DEMOMA-06-007, DEMOCI-11-018)"
             )
 
-    def test_the_opening_ends_with_the_vendor_holding_the_roster(self):
+    def test_the_opening_ends_with_the_vendor_holding_the_roster(self) -> None:
         """The Reporter's choice, then the submission and the triage.
 
         Nothing of ``rv``'s own runs before the Vendor holds the case and its
@@ -319,7 +367,7 @@ class TestRvStoryShape:
             vendor_story.the_reporter_tells_the_vendor,
         )
 
-    def test_the_continuation_runs_in_the_declared_order(self):
+    def test_the_continuation_runs_in_the_declared_order(self) -> None:
         """One assertion for the whole continuation, so a reordering shows.
 
         The order is load-bearing: the M1 roster check and the M2 replica
@@ -338,7 +386,7 @@ class TestRvStoryShape:
             demo.both_close,
         )
 
-    def test_the_vendors_decision_follows_its_own_answer(self):
+    def test_the_vendors_decision_follows_its_own_answer(self) -> None:
         """The branch point falls after the thread, and the Vendor decides."""
         branch = demo.STORY.items[_PREFIX_LEN + 4]
         assert branch == Choose(
@@ -354,7 +402,7 @@ class TestRvStoryShape:
             " in the thread (DEMOMA-06-007)"
         )
 
-    def test_the_two_are_seated_under_the_family_cast_names(self):
+    def test_the_two_are_seated_under_the_family_cast_names(self) -> None:
         """One copy of the vendor-first opening serves all four scenarios."""
         assert demo.REPORTER == REPORTER
         assert demo.VENDOR == vendor_story.VENDOR
@@ -377,7 +425,14 @@ class TestRvStoryShape:
 class TestRvCast:
     """Every container is reset; the opening seeds the Reporter and Vendor."""
 
-    def _open_the_cast(self, clients, case_actor_client):
+    def _open_the_cast(
+        self, clients: dict[str, MagicMock], case_actor_client: MagicMock
+    ) -> tuple[
+        SimpleNamespace,
+        MagicMock | AsyncMock,
+        MagicMock | AsyncMock,
+        MagicMock | AsyncMock,
+    ]:
         """Run the orchestrator and open its cast, collaborators stubbed.
 
         ``run_story()`` is what plays the story; the cast opening is the
@@ -415,7 +470,9 @@ class TestRvCast:
         return captured, reset, reseed, seed_two
 
     @pytest.mark.spec("DEMOMA-01-003")
-    def test_every_container_is_reset_and_the_case_actor_re_seeded(self):
+    def test_every_container_is_reset_and_the_case_actor_re_seeded(
+        self,
+    ) -> None:
         """A run starts from a clean baseline on every container it touches.
 
         The reset wipes the CaseActor identity the Vendor proposes the case
@@ -435,7 +492,9 @@ class TestRvCast:
         reseed.assert_called_once_with(case_actor_client)
 
     @pytest.mark.spec("DEMOCI-11-018")
-    def test_the_opening_seeds_only_the_reporter_and_vendor_containers(self):
+    def test_the_opening_seeds_only_the_reporter_and_vendor_containers(
+        self,
+    ) -> None:
         """Two seats, which is what makes the four recordings match.
 
         Every actor and peer record the opening writes before the case exists
@@ -469,7 +528,9 @@ class TestRvCast:
         )
         assert state.case_actor_client is case_actor_client
 
-    def test_the_run_plays_this_scenarios_story_under_its_own_name(self):
+    def test_the_run_plays_this_scenarios_story_under_its_own_name(
+        self,
+    ) -> None:
         """``run_story(name, plot, open_cast)`` names the registered demo."""
         clients = {name: mock_client() for name in _CAST}
 
@@ -479,7 +540,7 @@ class TestRvCast:
         assert run_story.call_args.args[0] == "rv"
         assert run_story.call_args.args[1] is demo.STORY
 
-    def test_the_cast_opening_arms_this_scenarios_ledger_dump(self):
+    def test_the_cast_opening_arms_this_scenarios_ledger_dump(self) -> None:
         """DEMOMA-23-003: armed when the case opens, and exactly once."""
         clients = {name: mock_client() for name in _CAST}
 
@@ -502,7 +563,7 @@ class TestRvCast:
 class TestTheCaseIsActive:
     """``rv`` numbers the shared roster check M1 and names its participants."""
 
-    def test_the_fragment_numbers_the_milestone_m1(self):
+    def test_the_fragment_numbers_the_milestone_m1(self) -> None:
         """The reads are the family's; the milestone number is rv's."""
         state = _two_party_state()
 
@@ -518,7 +579,7 @@ class TestTheCaseIsActive:
         assert "EM.ACTIVE" in check
         assert "reporter has case replica" in check
 
-    def test_the_check_reads_the_vendor_and_reporter_replicas(self):
+    def test_the_check_reads_the_vendor_and_reporter_replicas(self) -> None:
         """The real shared continuation runs, so the clients are checked."""
         state = _two_party_state()
 
@@ -556,7 +617,7 @@ class TestTheReporterReplicaConverges:
 
     def test_the_vendor_is_the_authority_and_the_reporter_the_one_replica(
         self,
-    ):
+    ) -> None:
         """One replica, state-checked against the Vendor's own container."""
         state = _two_party_state()
 
@@ -585,7 +646,9 @@ class TestTheReporterReplicaConverges:
         assert "late_joiners" not in kwargs
 
     @pytest.mark.spec("DEMOMA-06-004")
-    def test_the_canonical_records_are_read_on_the_dedicated_container(self):
+    def test_the_canonical_records_are_read_on_the_dedicated_container(
+        self,
+    ) -> None:
         """No participant replica holds them, so the read goes there.
 
         The case-actor read comes after the sync phase: a replica that never
@@ -626,7 +689,9 @@ class TestTheReporterReplicaConverges:
 class TestTheVendorHoldsTheFinalCase:
     """The check names the question and the answer, never ``None`` twice."""
 
-    def test_both_notes_of_the_shared_thread_reach_the_case_check(self):
+    def test_both_notes_of_the_shared_thread_reach_the_case_check(
+        self,
+    ) -> None:
         """The point of the fragment: two kept props, two note ids.
 
         An earlier version of this check passed ``None`` for both note ids,
@@ -650,11 +715,14 @@ class TestTheVendorHoldsTheFinalCase:
         # note assertions entirely (#5643).  The props carry real `as_Note`s,
         # so a non-None id is what each equality below asserts
         # (DEMOCI-11-017).
-        assert question.id_ and answer.id_
+        assert question.id_
+        assert answer.id_
         assert kwargs["question_note_id"] == question.id_
         assert kwargs["reply_note_id"] == answer.id_
 
-    def test_the_authoritative_case_is_read_on_the_vendors_container(self):
+    def test_the_authoritative_case_is_read_on_the_vendors_container(
+        self,
+    ) -> None:
         """The Vendor is CASE_OWNER throughout (DEMOMA-06-002)."""
         state = _two_party_state()
         _answered_thread(state)
@@ -672,7 +740,7 @@ class TestTheVendorHoldsTheFinalCase:
         assert kwargs["receiver_actor_id"] == state.actor_id(VENDOR)
         assert kwargs["reporter_actor_id"] == state.actor_id(REPORTER)
 
-    def test_a_thread_that_never_landed_stops_the_story_here(self):
+    def test_a_thread_that_never_landed_stops_the_story_here(self) -> None:
         """DEMOCI-01-011: no note to name means no M3 claim to make."""
         state = _two_party_state()
 
@@ -695,7 +763,7 @@ class TestTheVendorHoldsTheFinalCase:
 class TestTheVendorReportsTheFixReady:
     """The Vendor reports fix ready and stops at VFd."""
 
-    def test_the_fragment_names_the_vendor_and_a_follow_on(self):
+    def test_the_fragment_names_the_vendor_and_a_follow_on(self) -> None:
         """The trigger and its gate are the family's; the casting is rv's."""
         state = _two_party_state()
 
@@ -711,7 +779,9 @@ class TestTheVendorReportsTheFixReady:
             " refused trigger skips them (CSB-18-001, DEMOCI-01-011)"
         )
 
-    def test_the_reporter_replica_is_polled_before_the_milestones(self):
+    def test_the_reporter_replica_is_polled_before_the_milestones(
+        self,
+    ) -> None:
         """The milestones nest inside a gate on the Reporter's replica.
 
         Both milestone labels are this scenario's; the pair itself is the
@@ -765,7 +835,9 @@ class TestTheVendorReportsTheFixReady:
             " fix-deployed transition"
         )
 
-    def test_a_replica_that_never_catches_up_skips_the_milestones(self):
+    def test_a_replica_that_never_catches_up_skips_the_milestones(
+        self,
+    ) -> None:
         """One GATE FAILED, not two CHECK FAILEDs (#2361, ADR-0058).
 
         The real ``demo_gate`` runs: the milestones read state the Reporter's
@@ -809,7 +881,9 @@ class TestTheVendorReportsTheFixReady:
 class TestBothPublish:
     """The Vendor, as CASE_OWNER, publishes first; then the Reporter."""
 
-    def test_the_owner_publishes_then_the_reporter_and_the_embargo_ends(self):
+    def test_the_owner_publishes_then_the_reporter_and_the_embargo_ends(
+        self,
+    ) -> None:
         """DEMOMA-07-003(4): the Case Owner's notify-published ends it.
 
         The embargo termination is read on the Vendor's replica between the
@@ -850,7 +924,7 @@ class TestBothPublish:
         assert "EM.EXITED" in embargo.call_args.kwargs["check"]
         assert disclosed.call_args.kwargs["check"].startswith("M6: ")
 
-    def test_the_real_order_is_the_vendor_then_the_reporter(self):
+    def test_the_real_order_is_the_vendor_then_the_reporter(self) -> None:
         """The shared steps run for real, so the casting is checked by effect.
 
         A swapped owner would publish the Reporter first and the embargo
@@ -892,7 +966,9 @@ class TestBothPublish:
 class TestBothClose:
     """The Reporter leaves; the Vendor, the Case Owner, leaves last."""
 
-    def test_the_vendor_is_the_owner_and_leaves_after_the_reporter(self):
+    def test_the_vendor_is_the_owner_and_leaves_after_the_reporter(
+        self,
+    ) -> None:
         """A Leave after the case is fully closed records nothing (CM-23-013)."""
         state = _two_party_state()
 
@@ -907,7 +983,7 @@ class TestBothClose:
             "milestone": "M7",
         }
 
-    def test_the_departures_are_read_on_the_dedicated_case_actor(self):
+    def test_the_departures_are_read_on_the_dedicated_case_actor(self) -> None:
         """The owner's ``Leave`` is gated on the CASE_MANAGER's store.
 
         That store lives on the dedicated case-actor container
@@ -954,14 +1030,14 @@ class TestARosterThatNeverFillsStopsTheStory:
     """
 
     @pytest.fixture
-    def marks(self, monkeypatch: MonkeyPatch):
+    def marks(self, monkeypatch: MonkeyPatch) -> Iterator[MagicMock]:
         """Stand in for ``scenario_harness``, which needs a real case."""
         reset_demo_failures()
         harness = MagicMock()
         harness.demo_name = "rv"
 
         @contextlib.contextmanager
-        def stub(_demo_name: str):
+        def stub(_demo_name: str) -> Iterator[MagicMock]:
             yield harness
 
         monkeypatch.setattr(story_runner, "scenario_harness", stub)
@@ -969,7 +1045,9 @@ class TestARosterThatNeverFillsStopsTheStory:
         reset_demo_failures()
 
     @contextlib.contextmanager
-    def _roster(self, case, *, fills: bool):
+    def _roster(
+        self, case: MagicMock, *, fills: bool
+    ) -> Iterator[MagicMock | AsyncMock]:
         """Run the opening with its roster filling or timing out.
 
         The roster gate in ``vendor_story.opening`` and the prop read in
@@ -1004,7 +1082,7 @@ class TestARosterThatNeverFillsStopsTheStory:
             mock_vc.model_validate.return_value = case
             yield active
 
-    def _play(self, state) -> None:
+    def _play(self, state: StoryState) -> None:
         run_story(
             "rv",
             story(
@@ -1014,7 +1092,9 @@ class TestARosterThatNeverFillsStopsTheStory:
             lambda _harness: state,
         )
 
-    def test_a_timed_out_roster_leaves_the_m1_check_unmade(self, marks):
+    def test_a_timed_out_roster_leaves_the_m1_check_unmade(
+        self, marks: MagicMock
+    ) -> None:
         """The M1 check never runs, and the roster is the one failure."""
         state = story_state(*_CAST)
         case = mock_case()
@@ -1032,7 +1112,9 @@ class TestARosterThatNeverFillsStopsTheStory:
             " records the stop; a third is a cascade (DEMOCI-01-011)"
         )
 
-    def test_a_filled_roster_lets_the_m1_check_run(self, marks):
+    def test_a_filled_roster_lets_the_m1_check_run(
+        self, marks: MagicMock
+    ) -> None:
         """The counterpart, so the test above is not vacuous."""
         state = story_state(*_CAST)
         case = mock_case()
@@ -1071,7 +1153,7 @@ def _bound_client(slug: str) -> MagicMock:
 class TestRvLedgerDump:
     """Each replica is dumped under this scenario's own name for it."""
 
-    def _state_for_dump(self, case):
+    def _state_for_dump(self, case: VulnerabilityCase) -> StoryState:
         """A story state whose clients are dump-ready, on *case*.
 
         Built rather than adapted: an ``ActorSession`` is frozen, so a bound
@@ -1093,7 +1175,7 @@ class TestRvLedgerDump:
         state.open_case(case=case, report=MagicMock(), offer=MagicMock())
         return state
 
-    def test_the_dump_names_the_two_replicas_in_order(self):
+    def test_the_dump_names_the_two_replicas_in_order(self) -> None:
         """DEMOMA-23-002: the fragment only says whose ledgers to dump."""
         state = _two_party_state()
 
@@ -1105,8 +1187,8 @@ class TestRvLedgerDump:
         assert dump.call_args.kwargs["replicas"] == [REPORTER, VENDOR]
 
     def test_the_dump_writes_one_file_per_actor_under_the_demo_name(
-        self, tmp_path, monkeypatch
-    ):
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         """Three devlogs directories, each keyed on its client's actor id."""
         case = make(
             as_VulnerabilityCase,
@@ -1144,8 +1226,8 @@ class TestRvLedgerDump:
     @pytest.mark.spec("DEMOMA-06-005")
     @pytest.mark.spec("DEMOMA-06-009")
     def test_the_canonical_ledger_is_read_on_the_dedicated_container(
-        self, tmp_path, monkeypatch
-    ):
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         """The CaseActor is not a sub-actor of the Vendor's container.
 
         No fallback to a participant's container: a participant holds a
@@ -1180,8 +1262,8 @@ class TestRvLedgerDump:
         )
 
     def test_an_empty_canonical_ledger_is_not_replaced_by_a_replica(
-        self, tmp_path, monkeypatch
-    ):
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         """It is recorded as not captured instead of filled from a replica."""
         case = make(
             as_VulnerabilityCase,
@@ -1232,15 +1314,17 @@ class TestRvCliCommand:
             "--vendor-id",
         ],
     )
-    def test_the_option_is_offered(self, help_text: str, option: str):
+    def test_the_option_is_offered(self, help_text: str, option: str) -> None:
         """One URL and one id option per actor, plus the health skip."""
         assert option in help_text
 
-    def test_the_case_actor_carries_no_id_option(self, help_text: str):
+    def test_the_case_actor_carries_no_id_option(self, help_text: str) -> None:
         """Only ``rccv-handoff`` exposes one (DEMOMA-14-023)."""
         assert "--case-actor-id" not in help_text
 
-    def test_main_builds_one_client_per_container_and_runs_the_story(self):
+    def test_main_builds_one_client_per_container_and_runs_the_story(
+        self,
+    ) -> None:
         """``main()`` names its containers and passes their clients on."""
         clients = {
             name: MagicMock(name=name, base_url=f"http://{name}:7999/api/v2")
@@ -1284,7 +1368,7 @@ class TestRvCliCommand:
 
     def test_the_cli_runs_the_demo_with_the_case_actor_override(
         self, base: str
-    ):
+    ) -> None:
         """End to end through click, so the option wiring is checked."""
         case_actor_url = f"{base}/case-actor"
         patched_run = MagicMock()
@@ -1317,7 +1401,7 @@ class TestRvCliCommand:
 
 
 @pytest.fixture
-def spec():
+def spec() -> ScenarioSpec:
     """The one registry entry named ``rv``."""
     entries = [s for s in registered_scenarios() if s.name == "rv"]
     assert len(entries) == 1, entries
@@ -1327,14 +1411,16 @@ def spec():
 class TestRvRegistryEntry:
     """The registry is the sole declaration that ``rv`` exists."""
 
-    def test_the_entry_describes_the_baseline_two_actor_scenario(self, spec):
+    def test_the_entry_describes_the_baseline_two_actor_scenario(
+        self, spec: ScenarioSpec
+    ) -> None:
         """Every field is rendered into the generated scenario tables."""
         assert spec.label == "rv"
         assert spec.participants == "Reporter + Vendor"
         assert spec.feature == "Baseline two-actor CVD"
         assert spec.in_pr_set is True
 
-    def test_the_path_is_read_off_the_story(self, spec):
+    def test_the_path_is_read_off_the_story(self, spec: ScenarioSpec) -> None:
         """The registry holds the path this scenario's story chooses.
 
         Compared against the story object rather than against a literal, which
@@ -1344,8 +1430,8 @@ class TestRvRegistryEntry:
         assert spec.path == demo.STORY.path
 
     def test_the_derived_paths_point_at_this_module_and_its_harness(
-        self, spec
-    ):
+        self, spec: ScenarioSpec
+    ) -> None:
         """Every artifact path derives from the name (DEMOCI-11-003)."""
         assert spec.demo_path == "vultron/demo/scenario/rv_demo.py"
         assert spec.harness_path == (
@@ -1431,7 +1517,7 @@ def _create_case_from_offer(
     client: DataLayerClient,
     actor: as_Actor,
     offer: as_Offer,
-    dl=None,
+    dl: SqliteDataLayer | None = None,
 ) -> as_VulnerabilityCase:
     """Return a case with *actor* as its CASE_OWNER + VENDOR participant.
 
@@ -1444,9 +1530,9 @@ def _create_case_from_offer(
 
     This docstring used to blame "nested ASGI delivery is blocked at depth > 0
     to prevent deadlocks".  That is not so: nothing implements such a guard,
-    and ``InProcessRouter`` dispatches each POST via
-    ``anyio.to_thread.run_sync`` precisely so nested sends cannot deadlock —
-    multi-hop deliveries are observably completing with 202s.  What actually
+    and ``InProcessRouter`` posts each delivery off the loop on a thread of its
+    own so nested sends do not deadlock (#6190) — multi-hop deliveries are
+    observably completing with 202s.  What actually
     stops the round-trip is ordinary bugs in what the sender queues, so do not
     treat the incompleteness here as a fixed property of the harness.
 
@@ -1541,7 +1627,7 @@ class TestSeedContainers:
 
     def test_seed_containers_creates_reporter_actor(
         self, client: TestClient, base: str
-    ):
+    ) -> None:
         reporter, _vendor = seed_containers(
             reporter_client=make_client(base),
             vendor_client=make_client(base),
@@ -1551,7 +1637,7 @@ class TestSeedContainers:
 
     def test_seed_containers_creates_vendor_actor(
         self, client: TestClient, base: str
-    ):
+    ) -> None:
         _reporter, vendor = seed_containers(
             reporter_client=make_client(base),
             vendor_client=make_client(base),
@@ -1561,7 +1647,7 @@ class TestSeedContainers:
 
     def test_seed_containers_registers_peers(
         self, client: TestClient, base: str
-    ):
+    ) -> None:
         reporter_client = make_client(base)
 
         _reporter, vendor = seed_containers(
@@ -1574,7 +1660,9 @@ class TestSeedContainers:
         assert "Reporter" in actor_names
         assert vendor.name in actor_names
 
-    def test_seed_with_deterministic_ids(self, client: TestClient, base: str):
+    def test_seed_with_deterministic_ids(
+        self, client: TestClient, base: str
+    ) -> None:
         """The recordings need the same ids on every run (DEMOCI-11-025)."""
         reporter_id = f"{base}/actors/reporter-det-test"
         vendor_id = f"{base}/actors/vendor-det-test"
@@ -1595,7 +1683,7 @@ class TestGetActorById:
 
     def test_returns_actor_with_matching_id(
         self, client: TestClient, base: str
-    ):
+    ) -> None:
         dc = make_client(base)
         created = seed_actor(
             client=dc,
@@ -1605,7 +1693,9 @@ class TestGetActorById:
         )
         assert get_actor_by_id(dc, created.id_).id_ == created.id_
 
-    def test_raises_when_actor_not_found(self, client: TestClient, base: str):
+    def test_raises_when_actor_not_found(
+        self, client: TestClient, base: str
+    ) -> None:
         dc = make_client(base)
         with pytest.raises(ValueError, match="not found"):
             get_actor_by_id(dc, "http://nonexistent.example/actors/xyz")
@@ -1614,7 +1704,9 @@ class TestGetActorById:
 class TestReporterSubmitsReport:
     """``reporter_submits_report`` stores the report and offer on the Vendor."""
 
-    def test_report_and_offer_stored(self, client: TestClient, base: str):
+    def test_report_and_offer_stored(
+        self, client: TestClient, base: str
+    ) -> None:
         reporter_client = make_client(base)
         vendor_client = make_client(base)
 
@@ -1642,7 +1734,9 @@ class TestReporterSubmitsReport:
 class TestReceiverValidatesReport:
     """``receiver_validates_report`` runs the Vendor's validate-report."""
 
-    def test_validate_report_succeeds(self, client: TestClient, base: str):
+    def test_validate_report_succeeds(
+        self, client: TestClient, base: str
+    ) -> None:
         reporter_client = make_client(base)
         vendor_client = make_client(base)
 
@@ -1670,7 +1764,7 @@ class TestReceiverValidatesReport:
 
     def test_case_link_written_after_validation(
         self, client: TestClient, base: str
-    ):
+    ) -> None:
         """ADR-0041: validate-report writes a pending ``ReportCaseLink``.
 
         The Vendor defers case creation to the CaseActor, so what proves the
@@ -1712,17 +1806,23 @@ class TestReceiverValidatesReport:
 
         encoded = quote(quote(link_id, safe=""), safe="")
         link = vendor_client.get(vendor_client.dl_path(encoded))
-        assert isinstance(link, dict) and link.get("id") == link_id, (
+        failure = (
             f"Expected a VultronReportCaseLink at '{link_id}' after"
             " validate-report (ADR-0041 pending proposal marker, CP-04-001),"
             f" got {link!r}"
         )
+        assert isinstance(link, dict), failure
+        assert link.get("id") == link_id, failure
 
 
 class TestParticipantAddsNoteToCase:
     """The note thread the shared opening posts, helper by helper."""
 
-    def _setup_case_with_two_participants(self, base: str, suffix: str):
+    def _setup_case_with_two_participants(
+        self, base: str, suffix: str
+    ) -> tuple[
+        DataLayerClient, DataLayerClient, VulnerabilityCase, as_Actor, as_Actor
+    ]:
         """Seed, submit, validate and open a case; return the pieces."""
         reporter_client = make_client(base)
         vendor_client = make_client(base)
@@ -1753,7 +1853,7 @@ class TestParticipantAddsNoteToCase:
 
     def test_question_note_stored_in_vendor(
         self, client: TestClient, base: str
-    ):
+    ) -> None:
         reporter_client, vendor_client, case, reporter, _vendor = (
             self._setup_case_with_two_participants(base, "qnote-test")
         )
@@ -1771,7 +1871,9 @@ class TestParticipantAddsNoteToCase:
         assert question_note.id_ is not None
         verify_object_stored(vendor_client, question_note.id_)
 
-    def test_vendor_reply_note_stored(self, client: TestClient, base: str):
+    def test_vendor_reply_note_stored(
+        self, client: TestClient, base: str
+    ) -> None:
         reporter_client, vendor_client, case, reporter, vendor = (
             self._setup_case_with_two_participants(base, "rreply-test")
         )
@@ -1807,7 +1909,11 @@ class TestParticipantAddsNoteToCase:
 # ---------------------------------------------------------------------------
 
 
-def _setup_case_with_3_participants(base: str):
+def _setup_case_with_3_participants(
+    base: str,
+) -> tuple[
+    DataLayerClient, DataLayerClient, as_Actor, as_Actor, VulnerabilityCase
+]:
     """Seed, submit, create the case and run the RM triage.
 
     Returns ``(reporter_client, vendor_client, reporter, vendor, case)`` with
@@ -1850,7 +1956,7 @@ class TestWaitForReporterCase:
 
     def test_succeeds_when_case_already_present(
         self, client: TestClient, base: str
-    ):
+    ) -> None:
         """Returns at once when the case id is already in the DataLayer.
 
         In single-server tests both actors share the one node, so after the
@@ -1868,7 +1974,7 @@ class TestWaitForReporterCase:
 
     def test_raises_when_case_never_arrives(
         self, client: TestClient, base: str
-    ):
+    ) -> None:
         """Raises when the case does not appear within the timeout."""
         with pytest.raises(AssertionError, match="Timed out"):
             wait_for_reporter_case(
@@ -1882,7 +1988,9 @@ class TestWaitForReporterCase:
 class TestTriggerLogCommit:
     """``trigger_log_commit``, the ledger-replication probe."""
 
-    def test_returns_entry_hash_string(self, client: TestClient, base: str):
+    def test_returns_entry_hash_string(
+        self, client: TestClient, base: str
+    ) -> None:
         _reporter_client, vendor_client, _reporter, vendor, case = (
             _setup_case_with_3_participants(base)
         )
@@ -1898,7 +2006,7 @@ class TestTriggerLogCommit:
 
     def test_sequential_commits_return_different_hashes(
         self, client: TestClient, base: str
-    ):
+    ) -> None:
         _reporter_client, vendor_client, _reporter, vendor, case = (
             _setup_case_with_3_participants(base)
         )
@@ -1922,7 +2030,9 @@ class TestTriggerLogCommit:
 class TestWaitForReporterLogEntry:
     """``wait_for_reporter_log_entry``, the per-entry replication wait."""
 
-    def test_returns_when_entry_present(self, client: TestClient, base: str):
+    def test_returns_when_entry_present(
+        self, client: TestClient, base: str
+    ) -> None:
         _reporter_client, vendor_client, _reporter, vendor, case = (
             _setup_case_with_3_participants(base)
         )
@@ -1942,7 +2052,7 @@ class TestWaitForReporterLogEntry:
 
     def test_raises_when_entry_never_arrives(
         self, client: TestClient, base: str
-    ):
+    ) -> None:
         with pytest.raises(AssertionError, match="Timed out"):
             wait_for_reporter_log_entry(
                 reporter_client=make_client(base),
@@ -1956,7 +2066,9 @@ class TestWaitForReporterLogEntry:
 class TestVerifyReplicaState:
     """``verify_replica_state`` against a live TestClient."""
 
-    def test_passes_when_replica_matches(self, client: TestClient, base: str):
+    def test_passes_when_replica_matches(
+        self, client: TestClient, base: str
+    ) -> None:
         """Passes when authority and replica share the one node."""
         _reporter_client, vendor_client, reporter, vendor, case = (
             _setup_case_with_3_participants(base)
@@ -1978,7 +2090,7 @@ class TestVerifyReplicaState:
 
     def test_raises_when_replica_case_missing(
         self, client: TestClient, base: str
-    ):
+    ) -> None:
         """Raises naming the *replica*, not the authority.
 
         The two clients are distinct here — the authority holds the case, the
@@ -2003,7 +2115,7 @@ class TestVerifyReplicaState:
 
     def test_raises_when_vendor_case_missing(
         self, client: TestClient, base: str
-    ):
+    ) -> None:
         """Raises when the authority has no record of the given case id."""
         # The client needs an actor for the read to be *addressable* at all;
         # the point is that the case is absent from that actor's store, not
@@ -2026,7 +2138,7 @@ class TestActorSessionFixAndPublicationVerbs:
 
     def test_notify_fix_ready_returns_a_response(
         self, client: TestClient, base: str
-    ):
+    ) -> None:
         _reporter_client, vendor_client, _reporter, vendor, case = (
             _setup_case_with_3_participants(base)
         )
@@ -2039,7 +2151,7 @@ class TestActorSessionFixAndPublicationVerbs:
 
     def test_notify_fix_ready_on_a_missing_case_records_a_failure(
         self, client: TestClient, base: str
-    ):
+    ) -> None:
         """Accumulate, never re-raise (DEMOCI-01-003)."""
         _reporter_client, vendor_client, _reporter, vendor, _case = (
             _setup_case_with_3_participants(base)
@@ -2062,7 +2174,7 @@ class TestActorSessionFixAndPublicationVerbs:
     @pytest.mark.spec("CSB-15-002")
     def test_a_vendor_only_actor_is_blocked_from_vfd(
         self, client: TestClient, base: str
-    ):
+    ) -> None:
         """``CheckDeployerRoleNode`` refuses d→D for a non-DEPLOYER."""
         from vultron.demo.utils import post_to_trigger
 
@@ -2094,7 +2206,7 @@ class TestActorSessionFixAndPublicationVerbs:
 
     def test_notify_published_returns_a_response(
         self, client: TestClient, base: str
-    ):
+    ) -> None:
         _reporter_client, vendor_client, _reporter, vendor, case = (
             _setup_case_with_3_participants(base)
         )
@@ -2107,7 +2219,7 @@ class TestActorSessionFixAndPublicationVerbs:
 
     def test_leave_case_returns_a_leave_once_the_embargo_ends(
         self, client: TestClient, base: str
-    ):
+    ) -> None:
         _reporter_client, vendor_client, _reporter, vendor, case = (
             _setup_case_with_3_participants(base)
         )
@@ -2125,7 +2237,7 @@ class TestActorSessionFixAndPublicationVerbs:
     @pytest.mark.spec("TRIG-13-003")
     def test_the_case_owner_under_embargo_is_refused(
         self, client: TestClient, base: str
-    ):
+    ) -> None:
         """While the embargo is active the Case Owner's leave-case is a 409."""
         _reporter_client, vendor_client, _reporter, vendor, case = (
             _setup_case_with_3_participants(base)
@@ -2139,7 +2251,9 @@ class TestActorSessionFixAndPublicationVerbs:
 class TestWaitForParticipantVfState:
     """``wait_for_participant_vf_state``, the fix-ready replica wait."""
 
-    def test_times_out_for_unknown_actor(self, client: TestClient, base: str):
+    def test_times_out_for_unknown_actor(
+        self, client: TestClient, base: str
+    ) -> None:
         _reporter_client, vendor_client, _reporter, _vendor, case = (
             _setup_case_with_3_participants(base)
         )
@@ -2160,7 +2274,7 @@ class TestWaitForCaseEmTerminated:
 
     def test_times_out_when_not_terminated(
         self, client: TestClient, base: str
-    ):
+    ) -> None:
         _, vendor_client, _, _vendor, case = _setup_case_with_3_participants(
             base
         )
@@ -2179,7 +2293,7 @@ class TestWaitForAllParticipantsRmClosed:
 
     def test_times_out_when_participants_not_closed(
         self, client: TestClient, base: str
-    ):
+    ) -> None:
         _, vendor_client, _, _vendor, case = _setup_case_with_3_participants(
             base
         )
@@ -2194,7 +2308,7 @@ class TestWaitForAllParticipantsRmClosed:
 
     def test_case_manager_does_not_block_rm_closure_check(
         self, client: TestClient, base: str
-    ):
+    ) -> None:
         """The CASE_MANAGER does not block the check in its own store.
 
         Close Vendor and Reporter; the Case Actor (CASE_MANAGER role) closes
@@ -2238,7 +2352,7 @@ class TestWaitForAllParticipantsRmClosed:
 
     def test_url_based_actor_keys_handled_gracefully(
         self, client: TestClient, base: str
-    ):
+    ) -> None:
         """URL-based keys in ``actor_participant_index`` stay fetchable.
 
         Regression test for #610.  The Case Actor's actor id (index key) is an
@@ -2270,10 +2384,12 @@ class TestWaitForAllParticipantsRmClosed:
         actor_id = url_based_actor_ids[0]
         encoded = quote(actor_id, safe="")
         result = vendor_client.get(vendor_client.dl_path(encoded))
-        assert isinstance(result, dict) and result.get("id") == actor_id, (
+        failure = (
             f"Expected Service record for URL-format ID {actor_id!r}, got"
             f" {result!r}"
         )
+        assert isinstance(result, dict), failure
+        assert result.get("id") == actor_id, failure
 
         try:
             _all_fetchable_participants_rm_closed(vendor_client, fetched_case)
@@ -2287,7 +2403,9 @@ class TestWaitForAllParticipantsRmClosed:
 class TestVerifyCaseActive:
     """``verify_case_active``, the milestone ``the_case_is_active`` names."""
 
-    def test_passes_with_3_participants(self, client: TestClient, base: str):
+    def test_passes_with_3_participants(
+        self, client: TestClient, base: str
+    ) -> None:
         """Passes when both DataLayers share 3 participants and EM.ACTIVE."""
         reporter_client, vendor_client, reporter, vendor, case = (
             _setup_case_with_3_participants(base)
@@ -2312,7 +2430,7 @@ class TestVerifyCaseActive:
 
     def test_raises_when_participant_missing(
         self, client: TestClient, base: str
-    ):
+    ) -> None:
         _, vendor_client, _, vendor, case = _setup_case_with_3_participants(
             base
         )
@@ -2335,18 +2453,20 @@ class TestVerifyCaseActive:
 
 
 # The full rv workflow runs every fragment through report submission, case
-# activation, embargo, fix development and case closure — including several
-# polling waits on asynchronous background-task replication.  It takes ~50 s
-# locally, so a 30 s bound expired mid-run and presented as a hang rather than
-# a failure.  180 s leaves headroom for slower CI runners without masking a
-# genuine deadlock.
-@pytest.mark.timeout(180)
+# activation, embargo, fix development and case closure.  It takes about 9 s
+# idle, well inside the integration tier (TB-14-001), so it carries no timeout
+# of its own (TB-14-011, #6190).
 class TestRunRvDemo:
     """The complete rv workflow through ``run_rv_demo``."""
 
     def test_full_workflow_succeeds(
-        self, client: TestClient, base: str, caplog, tmp_path, monkeypatch
-    ):
+        self,
+        client: TestClient,
+        base: str,
+        caplog: pytest.LogCaptureFixture,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
         reporter_client = make_client(base)
         vendor_client = make_client(base)
         # In process the CaseActor shares the one TestClient node; the Docker
@@ -2435,7 +2555,11 @@ class TestDeliveryIsolation:
     """
 
     @pytest.fixture
-    def delivery_setup(self):
+    def delivery_setup(
+        self,
+    ) -> Iterator[
+        tuple[IsolatedActorApp, IsolatedActorApp, TestClient, TestClient]
+    ]:
         """Two isolated actor apps wired with cross-app TestClient delivery.
 
         Patches ``VULTRON_SERVER__BASE_URL`` and
@@ -2481,7 +2605,7 @@ class TestDeliveryIsolation:
         router.register(config_base_url, vendor_isolated.client)
 
         previous_emitter = get_default_emitter()
-        configure_default_emitter(router)  # type: ignore[arg-type]
+        configure_default_emitter(router)
 
         with reporter_isolated.client as reporter_tc:
             with vendor_isolated.client as vendor_tc:
@@ -2492,13 +2616,18 @@ class TestDeliveryIsolation:
                     vendor_tc,
                 )
 
-        configure_default_emitter(previous_emitter)  # type: ignore[arg-type]
+        configure_default_emitter(previous_emitter)
         reporter_isolated.close()
         vendor_isolated.close()
         mp.undo()
         reload_config()
 
-    def test_reporter_dl_empty_before_delivery(self, delivery_setup):
+    def test_reporter_dl_empty_before_delivery(
+        self,
+        delivery_setup: tuple[
+            IsolatedActorApp, IsolatedActorApp, TestClient, TestClient
+        ],
+    ) -> None:
         """The Reporter holds no case before any delivery occurs."""
         reporter_isolated, _vendor_isolated, reporter_tc, _vendor_tc = (
             delivery_setup
@@ -2529,7 +2658,12 @@ class TestDeliveryIsolation:
         )
 
     @pytest.mark.spec("PCR-01-005")
-    def test_vendor_dl_isolated_from_reporter(self, delivery_setup):
+    def test_vendor_dl_isolated_from_reporter(
+        self,
+        delivery_setup: tuple[
+            IsolatedActorApp, IsolatedActorApp, TestClient, TestClient
+        ],
+    ) -> None:
         """Objects in the Vendor's store are not visible in the Reporter's."""
         reporter_isolated, vendor_isolated, _reporter_tc, vendor_tc = (
             delivery_setup
@@ -2568,7 +2702,12 @@ class TestDeliveryIsolation:
         )
 
     @pytest.mark.spec("PCR-01-006")
-    def test_case_delivered_to_reporter_via_inbox(self, delivery_setup):
+    def test_case_delivered_to_reporter_via_inbox(
+        self,
+        delivery_setup: tuple[
+            IsolatedActorApp, IsolatedActorApp, TestClient, TestClient
+        ],
+    ) -> None:
         """The Reporter receives the case via the delivery path.
 
         The core delivery-path test for #530.  Without the fix the Reporter's

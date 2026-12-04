@@ -58,21 +58,6 @@ def _already_valid_reader(report_id: str) -> OutcomeReader:
     return read
 
 
-def _case_id_for_report(
-    dl: CasePersistence, report_id: str | None
-) -> str | None:
-    """Return the id of this store's case for *report_id*, or ``None``.
-
-    A pre-flight read for the tree factories, not a domain mutation
-    (CLP-10-005).  ``None`` is a real answer: the receiver may not hold the
-    case yet, and the tree then refuses the activity itself.
-    """
-    if report_id is None:
-        return None
-    case = dl.find_case_by_report_id(report_id)
-    return case.id_ if case is not None else None
-
-
 class ValidateReportReceivedUseCase:
     # The sender declares its own RM state to the CASE_MANAGER; only a
     # participant of the case may (HP-01-006, RSH-06-006, PCR-08-001).
@@ -106,21 +91,14 @@ class ValidateReportReceivedUseCase:
             report_id,
         )
 
+        # The tree finds the report's case with its own lookup node, so no
+        # store is read here (BT-25-009, ADR-0195).
         def build(_receiving_actor_id: str) -> py_trees.behaviour.Behaviour:
-            # Read once the runner resolved the receiver (BT-17-009); the
-            # lookup moves into the tree in #6476.
-            case_id = _case_id_for_report(self._dl, report_id)
-            if case_id is None:
-                logger.debug(
-                    "ValidateReportReceivedUseCase: no case found for report"
-                    " '%s' — the path stage will refuse the activity",
-                    report_id,
-                )
+            # Built once the runner resolved the receiver (BT-17-009).
             return create_validate_report_received_tree(
                 report_id=report_id,
                 offer_id=offer_id,
                 sender_actor_id=sender_actor_id,
-                case_id=case_id,
                 sender_rule=self.sender_entitlement,
             )
 
@@ -166,15 +144,12 @@ class InvalidateReportReceivedUseCase:
         # *executes* in the receiving actor's store, but the RM write is about
         # the *sender*, ``request.actor_id`` — the activity is an assertion
         # about the sender's state (HP-00-001), which the tree factory reads
-        # from the request.
+        # from the request.  The tree finds the report's case with its own
+        # lookup node, so no store is read here (BT-25-009, ADR-0195).
         def build(_receiving_actor_id: str) -> py_trees.behaviour.Behaviour:
-            # The case the sender guard and the RM adjudication read, once
-            # the runner resolved the receiver (BT-17-009); the lookup moves
-            # into the tree in #6476.
+            # Built once the runner resolved the receiver (BT-17-009).
             return create_invalidate_report_received_tree(
-                request,
-                case_id=_case_id_for_report(self._dl, request.report_id),
-                sender_rule=self.sender_entitlement,
+                request, sender_rule=self.sender_entitlement
             )
 
         # A restated declaration changes nothing: its repeat guard says so,
@@ -240,9 +215,9 @@ class CloseReportReceivedUseCase:
     and the Case Owner closes the case by ``Leave(VulnerabilityCase)``
     (CM-23-001).  A ``Reject(Offer(VulnerabilityReport))`` for it is the wrong
     closing act from the owner and a message no other sender has a report to
-    send, so the declared rule admits no sender on either case side: the
-    tree's sender guard refuses every one, and nothing is written, committed
-    or sent.
+    send, so the type addresses no receiver that holds the case: the path
+    stage refuses every one, a door that sends no notice, and nothing is
+    written, committed or sent (CM-23-051, HP-01-039).
     Before any case exists the receiver holds no case to apply the sender's
     closure to, so the tree refuses the activity as one about a case it does
     not hold (#2255), as it always has.  Either way the outcome stage leaves
@@ -251,8 +226,9 @@ class CloseReportReceivedUseCase:
 
     # Before any case, the report's receiver closes it to the reporter (the
     # Offer's addressee, RMB-14-004).  Once a case holds the report, no
-    # sender may send one to a case actor (CM-23-019): an empty side admits
-    # no one, and a sender-guard refusal is owed no answer (HP-01-006).
+    # sender may send one to a case actor (CM-23-019): the type declares only
+    # the no-case path, so the path stage refuses it, with no notice
+    # (CM-23-051, HP-01-039).
     sender_entitlement: ClassVar[SenderRule] = SenderRule.before_case(
         SenderEntitlementKind.NAMED_ACTOR
     )
@@ -274,13 +250,12 @@ class CloseReportReceivedUseCase:
     def execute(self) -> HandlerResult:
         request = self._request
 
+        # The tree finds the report's case with its own lookup node, so no
+        # store is read here (BT-25-009, ADR-0195).
         def build(_receiving_actor_id: str) -> py_trees.behaviour.Behaviour:
-            # Read once the runner resolved the receiver (BT-17-009); the
-            # lookup moves into the tree in #6476.
+            # Built once the runner resolved the receiver (BT-17-009).
             return create_close_report_received_tree(
-                request,
-                case_id=_case_id_for_report(self._dl, request.report_id),
-                sender_rule=self.sender_entitlement,
+                request, sender_rule=self.sender_entitlement
             )
 
         return run_received_tree(

@@ -167,11 +167,14 @@ def _make_pr(
     """Build a minimal PR dict for fixture-based testing.
 
     The suite line, when given, sits in a PR review, which is where
-    pr-execute posts its summary (``gh pr review --comment``).
+    pr-execute posted its summary before #6098 (``gh pr review --comment``);
+    the reader still searches reviews for those PRs.
     """
     commits = [_commit("Add feature")]
-    for _ in range(merge_commit_count):
-        commits.append(_commit(f"Merge branch 'main' into {branch}", 2))
+    commits.extend(
+        _commit(f"Merge branch 'main' into {branch}", 2)
+        for _ in range(merge_commit_count)
+    )
     reviews = []
     if suite_line is not None:
         reviews.append(

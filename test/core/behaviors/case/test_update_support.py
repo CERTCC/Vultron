@@ -26,6 +26,7 @@ from vultron.core.ports.case_persistence import CasePersistence
 
 CASE_ID = "https://example.org/cases/broadcast-1"
 MANAGER_ID = "https://example.org/actors/manager"
+JOIN_ID = "https://example.org/activities/join-1"
 PARTICIPANT_ID = "https://example.org/actors/vendor"
 
 
@@ -49,7 +50,10 @@ def _stub_recipients(
 
 
 @pytest.mark.spec("CM-06-001")
-def test_announces_to_the_selected_recipients_and_queues_it(monkeypatch):
+@pytest.mark.spec("RF-08-005")
+def test_announces_to_the_selected_recipients_and_queues_it(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     _stub_recipients(monkeypatch, [PARTICIPANT_ID])
     dl = MagicMock()
     port = MagicMock()
@@ -61,21 +65,26 @@ def test_announces_to_the_selected_recipients_and_queues_it(monkeypatch):
         make(VulnerabilityCase, attributed_to=CASE_OWNER_ID, id_=CASE_ID),
         MANAGER_ID,
         port,
+        in_reply_to=JOIN_ID,
         at=authored_at(),
     )
 
+    # The case copy names the received act it follows from (ADR-0204).
     port.announce_vulnerability_case.assert_called_once_with(
         case_id=CASE_ID,
         actor=MANAGER_ID,
         context_id=CASE_ID,
         to=[PARTICIPANT_ID],
+        in_reply_to=JOIN_ID,
         at=ANY,
     )
     dl.outbox_append.assert_called_once_with("urn:uuid:announce-1")
 
 
 @pytest.mark.spec("CM-10-004")
-def test_no_active_participant_means_no_announce(monkeypatch):
+def test_no_active_participant_means_no_announce(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     _stub_recipients(monkeypatch, [])
     dl = MagicMock()
     port = MagicMock()
@@ -86,6 +95,7 @@ def test_no_active_participant_means_no_announce(monkeypatch):
         make(VulnerabilityCase, attributed_to=CASE_OWNER_ID, id_=CASE_ID),
         MANAGER_ID,
         port,
+        in_reply_to=None,
         at=authored_at(),
     )
 
@@ -93,7 +103,9 @@ def test_no_active_participant_means_no_announce(monkeypatch):
     dl.outbox_append.assert_not_called()
 
 
-def test_omitted_exclusions_exclude_nobody(monkeypatch):
+def test_omitted_exclusions_exclude_nobody(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """CS-21: an omitted ``excluded_actor_ids`` is the empty set, not ``None``."""
     seen = _stub_recipients(monkeypatch, [])
 
@@ -103,13 +115,16 @@ def test_omitted_exclusions_exclude_nobody(monkeypatch):
         make(VulnerabilityCase, attributed_to=CASE_OWNER_ID, id_=CASE_ID),
         MANAGER_ID,
         MagicMock(),
+        in_reply_to=None,
         at=authored_at(),
     )
 
     assert seen == [set()]
 
 
-def test_given_exclusions_reach_the_selection(monkeypatch):
+def test_given_exclusions_reach_the_selection(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     seen = _stub_recipients(monkeypatch, [])
 
     broadcast_case_update(
@@ -119,6 +134,7 @@ def test_given_exclusions_reach_the_selection(monkeypatch):
         MANAGER_ID,
         MagicMock(),
         excluded_actor_ids={PARTICIPANT_ID},
+        in_reply_to=None,
         at=authored_at(),
     )
 

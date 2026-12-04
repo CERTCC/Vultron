@@ -58,6 +58,7 @@ import {
   vfdLadderToken,
 } from './caseLedgerParser'
 import { buildLanes, type LaneDirectory, type ReplayLane } from './replayLanes'
+import { ownType } from './typeTerms'
 import { isRegisteredSemanticType, renderPhrase, wireForm, type PhraseSlots } from '../semanticRegistry'
 
 
@@ -292,23 +293,23 @@ function referentLabel(ctx: ReplayContext, ref: As2Object | string | null | unde
   if (typeof ref === 'string') return nameOf(ctx, laneOf(ctx, ref))
   return (
     lanedName(ctx, ref) ??
-    ref.type?.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase()
+    ownType(ref.type)?.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase()
   )
 }
 
 /**
  * The entry's summary in the semantic registry's phrasing, rendered as the
- * Python demo report's `CaseTimelineEvent.summary` renders it (DRPT-03-002): the
- * actor slot is the acting lane's name, and the object and target slots both
- * take the label of the activity's object. An unfilled slot renders as `—`.
+ * Python demo report's `CaseTimelineEvent.summary` renders it (DRPT-03-002,
+ * DRPT-03-004): the actor slot is the acting lane's name, the object slot the
+ * label of the activity's object, and the target slot the label of its target.
+ * An unfilled slot renders as `—`.
  */
 function entryPhrase(ctx: ReplayContext, entry: CaseLedgerEntry): string {
   const snapshot = entry.payloadSnapshot
-  const objectLabel = referentLabel(ctx, snapshot?.object)
   return renderPhrase(entry.semanticType, {
     actor: actorSlot(ctx, snapshot?.actor),
-    object: objectLabel,
-    target: objectLabel,
+    object: referentLabel(ctx, snapshot?.object),
+    target: referentLabel(ctx, snapshot?.target),
   })
 }
 
@@ -670,8 +671,8 @@ function handleEntry(ctx: ReplayContext, entry: CaseLedgerEntry): MapResult {
       return handleParticipantStatus(ctx, entry)
     case 'add_case_status_to_case':
       return handleCaseStatus(ctx, entry)
-    case 'remove_embargo_event_from_case':
-      return handleRemoveEmbargo(ctx, entry)
+    case 'terminate_embargo_on_case':
+      return handleTerminateEmbargo(ctx, entry)
     case 'close_case':
       return handleCloseCase(ctx, entry)
     case 'invite_actor_to_case':
@@ -699,13 +700,14 @@ function handleEntry(ctx: ReplayContext, entry: CaseLedgerEntry): MapResult {
       return handleOfferActorToCase(ctx, entry)
     case 'accept_case_manager_role':
     case 'add_case_participant':
-      // Retired verbs (the CASE_MANAGER role offer, and the roster entry now
-      // `create_case_participant`), kept so older uploaded logs replay: roster
+    case 'create_case_participant':
+      // Retired verbs (the CASE_MANAGER role offer, and the roster entries now
+      // `add_case_participant_to_case`), kept so older uploaded logs replay: roster
       // bookkeeping, log-only like their current counterparts.
       return logOnly(ctx, entry)
     default:
       // A registered type with no visual handler (roster bookkeeping such as
-      // `create_case_participant`, `engage_case`, the suggest-actor legs) is
+      // `add_case_participant_to_case`, `engage_case`, the suggest-actor legs) is
       // recorded in the event log in the registry's own phrasing. A type the
       // registry does not list is from another protocol version (or a corrupt
       // line) and is drawn as an unrecognized node, so it is never only a line.
@@ -732,7 +734,7 @@ function handleUnrecognized(ctx: ReplayContext, entry: CaseLedgerEntry): MapResu
     entry,
     laneId,
     `Unrecognized: ${renderPhrase(entry.semanticType)}`,
-    [`semanticType: ${entry.semanticType}`, ...(entry.payloadSnapshot?.type ? [`payload type: ${entry.payloadSnapshot.type}`] : [])],
+    [`semanticType: ${entry.semanticType}`, ...(ownType(entry.payloadSnapshot?.type) ? [`payload type: ${ownType(entry.payloadSnapshot?.type)}`] : [])],
     () => [],
     { unrecognized: note }
   )
@@ -997,7 +999,7 @@ function handleOfferOwnershipTransfer(ctx: ReplayContext, entry: CaseLedgerEntry
   const outgoingLane = laneOf(ctx, snapshot?.actor)
   if (outgoingLane === undefined) return logOnly(ctx, entry)
   const incoming = lanedName(ctx, snapshot?.target) ?? snapshot?.target?.name ?? undefined
-  const nodes = phrasedCluster(ctx, entry, outgoingLane, { actor: nameOf(ctx, outgoingLane), object: incoming })
+  const nodes = phrasedCluster(ctx, entry, outgoingLane, { actor: nameOf(ctx, outgoingLane), target: incoming })
   return { nodes, logLines: [] }
 }
 
@@ -1260,7 +1262,7 @@ function handleParticipantStatus(ctx: ReplayContext, entry: CaseLedgerEntry): Ma
     ctx,
     entry,
     decisionLane,
-    { actor: actorSlot(ctx, snapshot?.actor), object: subject },
+    { actor: actorSlot(ctx, snapshot?.actor), target: subject },
     changes.map(changeDetail),
     () => changes.map((c) => changeConsequence(c, subject)),
     { violation: violations.join(' ') || undefined, inferred: inferences.join(' ') || undefined }
@@ -1307,9 +1309,9 @@ function handleCaseStatus(ctx: ReplayContext, entry: CaseLedgerEntry): MapResult
   return { nodes, logLines }
 }
 
-// --- remove_embargo_event_from_case → em terminate --------------------------
+// --- terminate_embargo_on_case → em terminate ------------------------------
 
-function handleRemoveEmbargo(ctx: ReplayContext, entry: CaseLedgerEntry): MapResult {
+function handleTerminateEmbargo(ctx: ReplayContext, entry: CaseLedgerEntry): MapResult {
   const { shadow } = ctx
   const logLines: string[] = []
   const src = shadow.emState

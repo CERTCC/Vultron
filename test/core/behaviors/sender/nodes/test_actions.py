@@ -27,6 +27,8 @@ from vultron.adapters.driven.datalayer_sqlite import (
     SqliteDataLayer,
     reset_datalayer,
 )
+from vultron.core.behaviors.act_key_scope import with_act_keys
+from vultron.core.behaviors.act_keys import CASE_ID as CASE_KEY
 from vultron.core.behaviors.bridge import BTBridge
 from vultron.core.behaviors.sender.nodes.actions import (
     ConstructActivitiesNode,
@@ -49,7 +51,7 @@ ACTIVITY_ID = "https://example.org/activities/act-01"
 
 
 @pytest.fixture
-def dl():
+def dl() -> tuple[SqliteDataLayer, as_Service]:
     actor = make(as_Service, name="finder")
     reset_datalayer(actor.id_)
     store = SqliteDataLayer("sqlite:///:memory:", actor_id=actor.id_)
@@ -59,7 +61,7 @@ def dl():
 
 
 @pytest.fixture
-def bridge(dl):
+def bridge(dl: tuple[SqliteDataLayer, as_Service]) -> BTBridge:
     store, _ = dl
     return BTBridge(datalayer=store)
 
@@ -107,34 +109,46 @@ def _make_case_with_case_manager(
 
 @pytest.mark.spec("CM-24-001")
 class TestResolveCaseManagerNode:
-    def test_success_when_case_manager_found(self, dl, bridge):
+    def test_success_when_case_manager_found(
+        self, dl: tuple[SqliteDataLayer, as_Service], bridge: BTBridge
+    ) -> None:
         store, actor = dl
         case, _ = _make_case_with_case_manager(store, actor.id_, CASE_ACTOR_ID)
-        node = ResolveCaseManagerNode(case_id=case.id_)
+        node = with_act_keys(ResolveCaseManagerNode(), {CASE_KEY: case.id_})
         result = run_tree(bridge, tree=node, actor_id=actor.id_)
         assert result.status == Status.SUCCESS
 
-    def test_writes_case_manager_id_to_blackboard(self, dl, bridge):
-        """``/case_manager_id`` is published for later nodes of the same
+    def test_writes_case_manager_id_to_blackboard(
+        self, dl: tuple[SqliteDataLayer, as_Service], bridge: BTBridge
+    ) -> None:
+        """``/case_actor_id`` is published for later nodes of the same
         execution and does not outlive it (#5803).
         """
         store, actor = dl
         case, _ = _make_case_with_case_manager(store, actor.id_, CASE_ACTOR_ID)
         tree, probe = BlackboardKeyProbe.after(
-            ResolveCaseManagerNode(case_id=case.id_), "case_manager_id"
+            with_act_keys(ResolveCaseManagerNode(), {CASE_KEY: case.id_}),
+            "case_actor_id",
         )
         result = run_tree(bridge, tree=tree, actor_id=actor.id_)
         assert result.status == Status.SUCCESS
         assert probe.value == CASE_ACTOR_ID
-        assert "/case_manager_id" not in py_trees.blackboard.Blackboard.storage
+        assert "/case_actor_id" not in py_trees.blackboard.Blackboard.storage
 
-    def test_failure_when_case_not_found(self, dl, bridge):
+    def test_failure_when_case_not_found(
+        self, dl: tuple[SqliteDataLayer, as_Service], bridge: BTBridge
+    ) -> None:
         _, actor = dl
-        node = ResolveCaseManagerNode(case_id="https://missing.example/case")
+        node = with_act_keys(
+            ResolveCaseManagerNode(),
+            {CASE_KEY: "https://missing.example/case"},
+        )
         result = run_tree(bridge, tree=node, actor_id=actor.id_)
         assert result.status == Status.FAILURE
 
-    def test_failure_when_no_case_manager(self, dl, bridge):
+    def test_failure_when_no_case_manager(
+        self, dl: tuple[SqliteDataLayer, as_Service], bridge: BTBridge
+    ) -> None:
         store, actor = dl
         case = make(
             as_VulnerabilityCase,
@@ -152,14 +166,16 @@ class TestResolveCaseManagerNode:
         )
         store.create(case)
         store.create(participant)
-        node = ResolveCaseManagerNode(case_id=case.id_)
+        node = with_act_keys(ResolveCaseManagerNode(), {CASE_KEY: case.id_})
         result = run_tree(bridge, tree=node, actor_id=actor.id_)
         assert result.status == Status.FAILURE
         assert "CASE_MANAGER" in node.feedback_message
 
 
 class TestConstructActivitiesNode:
-    def test_success_calls_builder_with_case_manager_id(self, dl, bridge):
+    def test_success_calls_builder_with_case_manager_id(
+        self, dl: tuple[SqliteDataLayer, as_Service], bridge: BTBridge
+    ) -> None:
         store, actor = dl
         case, _ = _make_case_with_case_manager(store, actor.id_, CASE_ACTOR_ID)
         received_ids: list[str] = []
@@ -172,7 +188,7 @@ class TestConstructActivitiesNode:
             name="test-seq",
             memory=False,
             children=[
-                ResolveCaseManagerNode(case_id=case.id_),
+                with_act_keys(ResolveCaseManagerNode(), {CASE_KEY: case.id_}),
                 ConstructActivitiesNode(activity_builder=_builder),
             ],
         )
@@ -180,7 +196,9 @@ class TestConstructActivitiesNode:
         assert result.status == Status.SUCCESS
         assert received_ids == [CASE_ACTOR_ID]
 
-    def test_failure_when_builder_raises(self, dl, bridge):
+    def test_failure_when_builder_raises(
+        self, dl: tuple[SqliteDataLayer, as_Service], bridge: BTBridge
+    ) -> None:
         store, actor = dl
         case, _ = _make_case_with_case_manager(store, actor.id_, CASE_ACTOR_ID)
 
@@ -191,14 +209,16 @@ class TestConstructActivitiesNode:
             name="test-seq",
             memory=False,
             children=[
-                ResolveCaseManagerNode(case_id=case.id_),
+                with_act_keys(ResolveCaseManagerNode(), {CASE_KEY: case.id_}),
                 ConstructActivitiesNode(activity_builder=_failing_builder),
             ],
         )
         result = run_tree(bridge, tree=seq, actor_id=actor.id_)
         assert result.status == Status.FAILURE
 
-    def test_failure_without_resolve_first(self, dl, bridge):
+    def test_failure_without_resolve_first(
+        self, dl: tuple[SqliteDataLayer, as_Service], bridge: BTBridge
+    ) -> None:
         _, actor = dl
         node = ConstructActivitiesNode(activity_builder=lambda _: [])
         result = run_tree(bridge, tree=node, actor_id=actor.id_)
@@ -207,7 +227,9 @@ class TestConstructActivitiesNode:
 
 @pytest.mark.spec("CM-06-001")
 class TestQueueToOutboxNode:
-    def test_queues_activities_to_outbox(self, dl, bridge):
+    def test_queues_activities_to_outbox(
+        self, dl: tuple[SqliteDataLayer, as_Service], bridge: BTBridge
+    ) -> None:
         store, actor = dl
         case, _ = _make_case_with_case_manager(store, actor.id_, CASE_ACTOR_ID)
 
@@ -218,7 +240,7 @@ class TestQueueToOutboxNode:
             name="test-seq",
             memory=False,
             children=[
-                ResolveCaseManagerNode(case_id=case.id_),
+                with_act_keys(ResolveCaseManagerNode(), {CASE_KEY: case.id_}),
                 ConstructActivitiesNode(activity_builder=_builder),
                 QueueToOutboxNode(),
             ],

@@ -20,6 +20,8 @@ imported from the consolidated sender_entitlement module.
 Per DEMOMA-07-003 step 1.
 """
 
+from typing import Any
+
 import py_trees
 import pytest
 from py_trees.common import Status
@@ -27,8 +29,12 @@ from py_trees.common import Status
 from test.support.act_runner import run_tree
 from test.support.objects import make
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
+from vultron.core.behaviors.act_key_scope import with_act_keys
+from vultron.core.behaviors.act_keys import (
+    CASE_ID as CASE_KEY,
+    SENDER_ID as SENDER_KEY,
+)
 from vultron.core.behaviors.bridge import BTBridge
-from vultron.core.behaviors.case_id_scope import with_case_id
 from vultron.core.behaviors.sender_entitlement import (
     SenderIsActiveParticipantNode,
     SenderIsParticipantNode,
@@ -55,7 +61,7 @@ STATUS_ID = "https://example.org/cases/case-01/statuses/s1"
 
 
 @pytest.fixture
-def dl():
+def dl() -> SqliteDataLayer:
     return SqliteDataLayer(
         "sqlite:///:memory:",
         actor_id=CASE_MANAGER_ID,
@@ -63,12 +69,12 @@ def dl():
 
 
 @pytest.fixture
-def bridge(dl):
+def bridge(dl: SqliteDataLayer) -> BTBridge:
     return BTBridge(datalayer=dl)
 
 
 @pytest.fixture
-def participant():
+def participant() -> CaseParticipant:
     return make(
         as_CaseParticipant,
         id_=PARTICIPANT_ID,
@@ -79,7 +85,7 @@ def participant():
 
 
 @pytest.fixture
-def case_manager_participant():
+def case_manager_participant() -> CaseParticipant:
     return make(
         as_CaseParticipant,
         id_=CM_PARTICIPANT_ID,
@@ -90,12 +96,17 @@ def case_manager_participant():
 
 
 @pytest.fixture
-def status_obj():
+def status_obj() -> ParticipantStatus:
     return make(as_ParticipantStatus, id_=STATUS_ID, context=CASE_ID)
 
 
 @pytest.fixture
-def populated_dl(dl, participant, case_manager_participant, status_obj):
+def populated_dl(
+    dl: SqliteDataLayer,
+    participant: CaseParticipant,
+    case_manager_participant: CaseParticipant,
+    status_obj: ParticipantStatus,
+) -> SqliteDataLayer:
     case = make(
         VulnerabilityCase,
         id_=CASE_ID,
@@ -112,14 +123,15 @@ def populated_dl(dl, participant, case_manager_participant, status_obj):
 
 
 @pytest.fixture
-def populated_bridge(populated_dl):
+def populated_bridge(populated_dl: SqliteDataLayer) -> BTBridge:
     return BTBridge(datalayer=populated_dl)
 
 
 class TestSenderIsParticipantNode:
-    def test_known_sender_succeeds(self, populated_bridge):
-        node = with_case_id(
-            SenderIsParticipantNode(sender_actor_id=ACTOR_ID), CASE_ID
+    def test_known_sender_succeeds(self, populated_bridge: BTBridge) -> None:
+        node = with_act_keys(
+            SenderIsParticipantNode(),
+            {CASE_KEY: CASE_ID, SENDER_KEY: ACTOR_ID},
         )
         result = run_tree(
             populated_bridge, tree=node, actor_id=CASE_MANAGER_ID
@@ -128,8 +140,8 @@ class TestSenderIsParticipantNode:
 
     @pytest.mark.spec("BTND-01-006")
     def test_an_unseeded_node_reads_the_case_an_earlier_node_published(
-        self, populated_bridge
-    ):
+        self, populated_bridge: BTBridge
+    ) -> None:
         """No seed, so the node reads the ``/case_id`` an earlier node of
         the run published, as a tree that finds its case at run time
         publishes it (BTND-01-006)."""
@@ -143,7 +155,9 @@ class TestSenderIsParticipantNode:
                     variable_value=CASE_ID,
                     overwrite=True,
                 ),
-                SenderIsParticipantNode(sender_actor_id=ACTOR_ID),
+                with_act_keys(
+                    SenderIsParticipantNode(), {SENDER_KEY: ACTOR_ID}
+                ),
             ],
         )
         result = run_tree(
@@ -151,32 +165,36 @@ class TestSenderIsParticipantNode:
         )
         assert result.status == Status.SUCCESS
 
-    def test_unknown_sender_fails(self, populated_bridge):
-        node = with_case_id(
-            SenderIsParticipantNode(sender_actor_id=OUTSIDER_ID), CASE_ID
+    def test_unknown_sender_fails(self, populated_bridge: BTBridge) -> None:
+        node = with_act_keys(
+            SenderIsParticipantNode(),
+            {CASE_KEY: CASE_ID, SENDER_KEY: OUTSIDER_ID},
         )
         result = run_tree(
             populated_bridge, tree=node, actor_id=CASE_MANAGER_ID
         )
         assert result.status == Status.FAILURE
 
-    def test_no_case_id_fails(self, populated_bridge):
-        node = SenderIsParticipantNode(sender_actor_id=ACTOR_ID)
+    def test_no_case_id_fails(self, populated_bridge: BTBridge) -> None:
+        node = with_act_keys(SenderIsParticipantNode(), {SENDER_KEY: ACTOR_ID})
         result = run_tree(
             populated_bridge, tree=node, actor_id=CASE_MANAGER_ID
         )
         assert result.status == Status.FAILURE
 
-    def test_missing_case_fails(self, bridge):
-        node = with_case_id(
-            SenderIsParticipantNode(sender_actor_id=ACTOR_ID),
-            "https://example.org/cases/nonexistent",
+    def test_missing_case_fails(self, bridge: BTBridge) -> None:
+        node = with_act_keys(
+            SenderIsParticipantNode(),
+            {
+                CASE_KEY: "https://example.org/cases/nonexistent",
+                SENDER_KEY: ACTOR_ID,
+            },
         )
         result = run_tree(bridge, tree=node, actor_id=ACTOR_ID)
         assert result.status == Status.FAILURE
 
 
-def _save_vendor(dl, **fields):
+def _save_vendor(dl: SqliteDataLayer, **fields: Any) -> BTBridge:
     """Re-save the vendor's participant record with *fields* changed."""
     dl.save(
         make(
@@ -203,11 +221,12 @@ class TestParticipantKindsDiffer:
     @pytest.mark.spec("HP-01-009")
     @pytest.mark.parametrize("state", sorted(_INACTIVE))
     def test_participant_kind_admits_an_inactive_record(
-        self, populated_dl, state
-    ):
+        self, populated_dl: SqliteDataLayer, state: str
+    ) -> None:
         bridge = _save_vendor(populated_dl, **_INACTIVE[state])
-        node = with_case_id(
-            SenderIsParticipantNode(sender_actor_id=ACTOR_ID), CASE_ID
+        node = with_act_keys(
+            SenderIsParticipantNode(),
+            {CASE_KEY: CASE_ID, SENDER_KEY: ACTOR_ID},
         )
         result = run_tree(bridge, tree=node, actor_id=CASE_MANAGER_ID)
         assert result.status == Status.SUCCESS
@@ -215,11 +234,12 @@ class TestParticipantKindsDiffer:
     @pytest.mark.spec("CM-10-004")
     @pytest.mark.parametrize("state", sorted(_INACTIVE))
     def test_active_participant_kind_refuses_an_inactive_record(
-        self, populated_dl, state
-    ):
+        self, populated_dl: SqliteDataLayer, state: str
+    ) -> None:
         bridge = _save_vendor(populated_dl, **_INACTIVE[state])
-        node = with_case_id(
-            SenderIsActiveParticipantNode(sender_actor_id=ACTOR_ID), CASE_ID
+        node = with_act_keys(
+            SenderIsActiveParticipantNode(),
+            {CASE_KEY: CASE_ID, SENDER_KEY: ACTOR_ID},
         )
         result = run_tree(bridge, tree=node, actor_id=CASE_MANAGER_ID)
         assert result.status == Status.FAILURE
@@ -227,10 +247,11 @@ class TestParticipantKindsDiffer:
 
     @pytest.mark.spec("CM-10-004")
     def test_active_participant_kind_admits_an_active_record(
-        self, populated_bridge
-    ):
-        node = with_case_id(
-            SenderIsActiveParticipantNode(sender_actor_id=ACTOR_ID), CASE_ID
+        self, populated_bridge: BTBridge
+    ) -> None:
+        node = with_act_keys(
+            SenderIsActiveParticipantNode(),
+            {CASE_KEY: CASE_ID, SENDER_KEY: ACTOR_ID},
         )
         result = run_tree(
             populated_bridge, tree=node, actor_id=CASE_MANAGER_ID
@@ -239,15 +260,16 @@ class TestParticipantKindsDiffer:
 
     @pytest.mark.spec("HP-01-006")
     @pytest.mark.parametrize(
-        "sender, case_id",
+        ("sender", "case_id"),
         [(OUTSIDER_ID, CASE_ID), (ACTOR_ID, None)],
         ids=["unlisted", "no-case"],
     )
     def test_active_participant_kind_refuses_without_standing(
-        self, populated_bridge, sender, case_id
-    ):
-        node = with_case_id(
-            SenderIsActiveParticipantNode(sender_actor_id=sender), case_id
+        self, populated_bridge: BTBridge, sender: str, case_id: str | None
+    ) -> None:
+        node = with_act_keys(
+            SenderIsActiveParticipantNode(),
+            {CASE_KEY: case_id, SENDER_KEY: sender},
         )
         result = run_tree(
             populated_bridge, tree=node, actor_id=CASE_MANAGER_ID
@@ -256,8 +278,8 @@ class TestParticipantKindsDiffer:
 
     @pytest.mark.spec("HP-01-006")
     def test_both_kinds_report_a_missing_case_the_same_way(
-        self, populated_bridge, caplog
-    ):
+        self, populated_bridge: BTBridge, caplog: pytest.LogCaptureFixture
+    ) -> None:
         """With no case to check against, each kind refuses with a WARNING
         naming the sender, not a Regime 1 ERROR."""
         for node_cls in (
@@ -265,7 +287,7 @@ class TestParticipantKindsDiffer:
             SenderIsActiveParticipantNode,
         ):
             caplog.clear()
-            node = node_cls(sender_actor_id=ACTOR_ID)
+            node = with_act_keys(node_cls(), {SENDER_KEY: ACTOR_ID})
             with caplog.at_level("WARNING"):
                 result = run_tree(
                     populated_bridge, tree=node, actor_id=CASE_MANAGER_ID
@@ -279,7 +301,7 @@ class TestParticipantKindsDiffer:
 
 
 @pytest.fixture
-def closed_sender_dl(populated_dl):
+def closed_sender_dl(populated_dl: SqliteDataLayer) -> SqliteDataLayer:
     """The vendor's closure recorded: its RM is ``CLOSED`` (CM-23-001)."""
     closed = make(
         CaseParticipant,
@@ -300,7 +322,7 @@ def closed_sender_dl(populated_dl):
 
 
 @pytest.fixture
-def inert_sender_dl(populated_dl):
+def inert_sender_dl(populated_dl: SqliteDataLayer) -> SqliteDataLayer:
     """The vendor is invited but has not joined, so it is inert (CM-10-004)."""
     inert = make(
         CaseParticipant,
@@ -314,7 +336,7 @@ def inert_sender_dl(populated_dl):
 
 
 @pytest.fixture
-def removed_sender_dl(populated_dl):
+def removed_sender_dl(populated_dl: SqliteDataLayer) -> SqliteDataLayer:
     """The vendor carries the removal fact (CM-31-001)."""
     removed = make(
         CaseParticipant,
@@ -334,9 +356,12 @@ class TestClosedSenderRefused:
     @pytest.mark.parametrize(
         "store", ["closed_sender_dl", "inert_sender_dl", "removed_sender_dl"]
     )
-    def test_sender_that_may_not_act_fails(self, store, request):
-        node = with_case_id(
-            SenderIsActiveParticipantNode(sender_actor_id=ACTOR_ID), CASE_ID
+    def test_sender_that_may_not_act_fails(
+        self, store: str, request: pytest.FixtureRequest
+    ) -> None:
+        node = with_act_keys(
+            SenderIsActiveParticipantNode(),
+            {CASE_KEY: CASE_ID, SENDER_KEY: ACTOR_ID},
         )
         result = run_tree(
             BTBridge(datalayer=request.getfixturevalue(store)),

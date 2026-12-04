@@ -56,6 +56,7 @@ from vultron.core.models.events.base import MessageSemantics
 from vultron.core.ports.case_outbox import CaseOutboxPersistence
 from vultron.core.ports.case_persistence import CasePersistence
 from vultron.enums.roles import CVDRole
+from vultron.errors import VultronValidationError
 
 #: Ledger ``semantic_type`` of the forwarded ``Offer(CaseParticipant)``, and the
 #: kind label of its derived id.
@@ -208,17 +209,24 @@ class EmitOfferCaseParticipantToOwnerNode(_EmitSingleActivityBase):
         "suggested_roles": PortInformation(data_type=list, required=False),
     }
 
-    def setup(self, **kwargs) -> None:
+    def setup(self, **kwargs: object) -> None:
         self.setup_ports(
             port_remappings={
                 "datalayer": "/datalayer",
                 "actor_id": "/actor_id",
                 "trigger_activity_factory": "/trigger_activity_factory",
                 ACT_INSTANT_KEY: f"/{ACT_INSTANT_KEY}",
-                "suggested_roles": f"/{suggested_roles_key(self.recommendation_id)}",
+                **self.bound_port_remappings(),
             },
             logger=port_wiring_logger(),
         )
+
+    def _instance_port_remappings(self) -> dict[str, str]:
+        """Read this recommendation's roles key (BTND-03-004)."""
+        return {
+            **super()._instance_port_remappings(),
+            "suggested_roles": f"/{suggested_roles_key(self.recommendation_id)}",
+        }
 
     def initialise(self) -> None:
         super().initialise()
@@ -236,15 +244,16 @@ class EmitOfferCaseParticipantToOwnerNode(_EmitSingleActivityBase):
     def _call_factory(self) -> tuple[str, str]:
         """Build the ``Offer(CaseParticipant)`` addressed to the Case Owner.
 
-        Raises ``ValueError`` when no role is suggested or the case names no
+        Raises ``VultronValidationError`` when no role is suggested or the case names no
         Case Owner but this actor; the base ``update()`` reports it as
         ``FAILURE`` with nothing queued.
         """
-        assert self.datalayer is not None and self.actor_id is not None
+        assert self.datalayer is not None
+        assert self.actor_id is not None
         assert self.trigger_activity_factory is not None
         roles = self._read_suggested_roles()
         if not roles:
-            raise ValueError(
+            raise VultronValidationError(
                 f"suggested_roles for actor '{self.recommended_id}' is empty "
                 "— cannot emit Offer(CaseParticipant) without at least one role"
             )
@@ -252,7 +261,7 @@ class EmitOfferCaseParticipantToOwnerNode(_EmitSingleActivityBase):
             self.datalayer, self.case_id, self.actor_id
         )
         if not owner_id:
-            raise ValueError(
+            raise VultronValidationError(
                 f"case '{self.case_id}' names no Case Owner other than "
                 f"'{self.actor_id}' — cannot address Offer(CaseParticipant)"
             )
@@ -264,7 +273,7 @@ class EmitOfferCaseParticipantToOwnerNode(_EmitSingleActivityBase):
             recommended_id=self.recommended_id,
             case_id=self.case_id,
             actor=self.actor_id,
-            origin=self.recommendation_id,
+            in_reply_to=self.recommendation_id,
             to=[owner_id],
             roles=roles,
             content=self.offer_content,
@@ -318,6 +327,8 @@ class EmitNoteDuplicateRecommendationToOwnerNode(_CommitCaseManagerNoteBase):
 
     Fails when the case names no Case Owner other than the executing actor:
     there is nobody the note is for.
+
+    The case is read from ``/case_id`` (BTND-01-008).
     """
 
     _NOTE_KIND = "duplicate-recommendation"
@@ -327,15 +338,13 @@ class EmitNoteDuplicateRecommendationToOwnerNode(_CommitCaseManagerNoteBase):
         recommendation_id: str,
         recommender_id: str,
         recommended_id: str,
-        case_id: str,
         offer_content: str | None = None,
         name: str | None = None,
     ) -> None:
-        super().__init__(case_id=case_id, name=name)
+        super().__init__(name=name)
         self.recommendation_id = recommendation_id
         self.recommender_id = recommender_id
         self.recommended_id = recommended_id
-        self.case_id = case_id
         self.offer_content = (
             (offer_content.strip() or None) if offer_content else None
         )
@@ -346,12 +355,13 @@ class EmitNoteDuplicateRecommendationToOwnerNode(_CommitCaseManagerNoteBase):
             return f
         assert self.datalayer is not None
         assert self.actor_id is not None
+        case_id = self._act_case_id()
         self._owner_id = _resolve_owner_recipient(
-            self.datalayer, self.case_id, self.actor_id
+            self.datalayer, case_id, self.actor_id
         )
         if not self._owner_id:
             self.feedback_message = (
-                f"case '{self.case_id}' names no Case Owner other than "
+                f"case '{case_id}' names no Case Owner other than "
                 f"'{self.actor_id}' — nobody to record the "
                 "duplicate-recommendation Note for"
             )
@@ -364,7 +374,7 @@ class EmitNoteDuplicateRecommendationToOwnerNode(_CommitCaseManagerNoteBase):
         content = (
             f"Duplicate actor recommendation for the Case Owner "
             f"'{self._owner_id}': '{self.recommender_id}' also recommends "
-            f"actor '{actor_segment}' for case '{self.case_id}'.  An "
+            f"actor '{actor_segment}' for case '{self._act_case_id()}'.  An "
             f"Offer(CaseParticipant) is already pending your decision (no "
             f"second offer sent)."
         )

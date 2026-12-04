@@ -1,7 +1,7 @@
 ---
 description: >
   Each Vultron concept with its counterpart in the Common Security Advisory
-  Framework (CSAF) 2.1 draft, the granularity of the match, and the type of
+  Framework (CSAF) 2.1, the granularity of the match, and the type of
   mapping in each direction.
 stakeholder_type: [cvd-practitioner, platform-developer]
 level: 400
@@ -13,7 +13,7 @@ subject: neutral
 
 {% include-markdown "../../includes/not_normative.md" %}
 
-This page maps each Vultron concept to its counterpart in the Common Security Advisory Framework (CSAF) 2.1 draft.
+This page maps each Vultron concept to its counterpart in the Common Security Advisory Framework (CSAF) 2.1.
 It is for readers who convert between the two models, or who need to know how much meaning a conversion keeps.
 A Vultron concept can map to any part of a CSAF document, not only to `document.involvement`.
 The [overview](overview.md) explains how a CSAF document relates to a Vultron case, and the [coverage differences](coverage.md) page lists the concepts with no counterpart.
@@ -363,7 +363,7 @@ In the reading of this crosswalk, the two agree when the participant is the acto
 ## Embargo
 
 Vultron Embargo Management (EM) keeps each embargo in the case's [embargo register](../../topics/process_models/em/index.md#the-embargo-register), one entry for each version ([§7.1.1 The Embargo Register](../vultron-spec/tracking-models.md#711-the-embargo-register)).
-Each participant gives its own [embargo consent](../../topics/behavior_logic/use-cases/embargo-lifecycle.md#which-messages-move-consent) to each version ([ADR-0212](../../adr/0212-each-embargo-carries-its-own-status-each-participant-holds-a-consent-row-per-embargo-and-em-is-computed-from-them.md)).
+Each participant gives its own [embargo consent](../../topics/behavior_logic/use-cases/embargo-lifecycle.md#which-messages-move-consent) to each version ([ADR-0212](../../adr/0212-how-embargo-status-and-participant-consent-are-recorded.md)).
 The active embargo has one end time.
 CSAF records an embargo as an `embargo` action: "the actor and the receiving entities agree to not disclose the information before the intended disclosure date."
 The date is not on the action: "The agreed date is the `disclosure_date` of each vulnerability that `dl_vuln_ids` names."
@@ -493,7 +493,7 @@ The [SSVC crosswalk](../ssvc_crosswalk.md#exploitation) gives the mapping betwee
 <td markdown="span">One to one</td>
 <td markdown="span">Mechanical</td>
 <td markdown="span">Mechanical</td>
-<td markdown="span">No change proposed for the mapping. Details of the fix go in `vulnerabilities[].remediations`, which Vultron does not model. CSAF records a fix for each product, and Vultron records F once for each participant. Concern [#5140](https://github.com/CERTCC/Vultron/issues/5140){:target="_blank"} asks whether Vultron could track F for each vendor and product.</td>
+<td markdown="span">No change proposed for the mapping. Details of the fix go in `vulnerabilities[].remediations`, which Vultron holds as each author's product status of a vendor's product ([ADR-0220](../../adr/0220-affected-products-live-on-the-vendors-participant-record-as-authored-status-claims-and-fix-readiness-stays-binary.md)). CSAF records a fix for each product, and Vultron records F once for each participant. Concern [#5140](https://github.com/CERTCC/Vultron/issues/5140){:target="_blank"} asks whether Vultron could track F for each vendor and product.</td>
 </tr>
 <tr markdown="1">
 <td markdown="span">Fix Deployed (D)</td>
@@ -572,7 +572,7 @@ A CSAF document holds its vulnerabilities in `vulnerabilities[]`, each with iden
 <td markdown="span">One to one</td>
 <td markdown="span">Mechanical</td>
 <td markdown="span">Interpretive</td>
-<td markdown="span">Partly built ([ADR-0184](../../adr/0184-a-csaf-document-travels-as-a-report-attachment-and-speaks-for-the-sender-only-at-the-first-report.md)). The report carries the CSAF document as an attached `Document` with the media type `application/json`, and the receiver identifies it by its `$schema` and `document.csaf_version` and records whether it passes the CSAF 2.1 schema and what it claims. When the report is first offered, the receiver can fill the inputs of the new case from it: a future `disclosure_date` proposes the embargo end, and a past one or an SSVC exploitation value sets P, X or A. Each vulnerability with a `cve` or an `ids` entry becomes a `VulnerabilityItem`, and each `document.references[]` entry a `CaseReference`. A Vultron field always counts before the CSAF value. Epic [#5911](https://github.com/CERTCC/Vultron/issues/5911){:target="_blank"} tracks the implementation.</td>
+<td markdown="span">Partly built ([ADR-0184](../../adr/0184-a-csaf-document-travels-as-a-report-attachment-and-speaks-for-the-sender-only-at-the-first-report.md)). The report carries the CSAF document as an attached `Document` with the media type `application/json`, and the receiver identifies it by its `$schema` and `document.csaf_version` and records whether it passes the CSAF 2.1 schema and what it claims. When the report is first offered, the receiver can fill the inputs of the new case from it. The report receiver converts the document into the `caseInputs` of its `CaseProposal`, with the earliest `disclosure_date` as the document states it, and can change them before it sends the proposal. The CASE_MANAGER builds the case from `caseInputs`: a future `disclosure_date` proposes the embargo end, and a past one or an SSVC exploitation value sets P, X or A. When a proposal carries no `caseInputs`, the CASE_MANAGER reads the document on the carried `Offer` itself, by the same mapping. Each vulnerability with a `cve` or an `ids` entry becomes a `VulnerabilityItem`, and each `document.references[]` entry a `CaseReference`. A Vultron field always counts before the CSAF value. Epic [#5911](https://github.com/CERTCC/Vultron/issues/5911){:target="_blank"} tracks the implementation.</td>
 </tr>
 <tr markdown="1">
 <td markdown="span">`VulnerabilityItem` on a case</td>
@@ -580,15 +580,39 @@ A CSAF document holds its vulnerabilities in `vulnerabilities[]`, each with iden
 <td markdown="span">Many to one</td>
 <td markdown="span">Interpretive</td>
 <td markdown="span">Mechanical</td>
-<td markdown="span">The case holds a list of `VulnerabilityItem` objects (`vulnerability_items`), each in the shape of the identity fields of a CSAF 2.1 vulnerability entry: `cve`, `ids`, `title`, `notes` and `references` (CM-05-018, CM-05-021). An item holds none of the per-vulnerability state of a CSAF entry, such as product status, metrics or remediations (CM-05-020). Vultron could later let a `VulnerabilityItem` carry a CSAF document or a CVE record as its content, with a `mediaType` that identifies the format. That content would be a projection of the case, not a source of case data. A CSAF document for one vulnerability must also define the products that it refers to (mandatory test 6.1.1, Missing Definition of Product ID), so this change could include a CSAF profile for one vulnerability, without `involvement`, because the case holds the coordination history. A projection can now set `dl_vuln_ids` from the items. Issue [#5132](https://github.com/CERTCC/Vultron/issues/5132){:target="_blank"} tracks the rest of this change.</td>
+<td markdown="span">The case holds a list of `VulnerabilityItem` objects (`vulnerability_items`), each in the shape of the identity fields of a CSAF 2.1 vulnerability entry: `ids`, `vulNotes` and `references` (CM-05-018, CM-05-021). The item has no `cve` field: its CVE ID is an `ids` entry whose `systemName` is `CVE`. The item holds the CSAF entry's `title` as its `name`, the AS2 property that means the same, and the entry's `notes` as its `vulNotes`, because a case's `notes` are the ids of its AS2 `Note` objects. An item holds none of the per-vulnerability state of a CSAF entry, such as product status, metrics or remediations (CM-05-020). An item carries no content document: it holds no CSAF document and no CVE record ([#6241](https://github.com/CERTCC/Vultron/issues/6241){:target="_blank"}). A CSAF document or a CVE record drafted from the case is a projection of the case, not item content. A CSAF document for one vulnerability must still define the products that it refers to (mandatory test 6.1.1, Missing Definition of Product ID). A projection can now set `dl_vuln_ids` from the items. Issue [#5132](https://github.com/CERTCC/Vultron/issues/5132){:target="_blank"} tracks the rest of this change.</td>
 </tr>
 <tr markdown="1">
-<td markdown="span">`VulnerabilityItem` `cve` and `ids`</td>
+<td markdown="span">`VulnerabilityItem` `ids`</td>
 <td markdown="span">`vulnerabilities[].cve` and `vulnerabilities[].ids[]`</td>
 <td markdown="span">One to one</td>
 <td markdown="span">Mechanical</td>
 <td markdown="span">Mechanical</td>
-<td markdown="span">The item copies CSAF's field names, so an entry maps in and out by name. Both models treat identifiers from different systems as aliases for one vulnerability (CM-05-009), and `ids[].text` is never parsed (CM-05-008).</td>
+<td markdown="span">The item keeps every identifier in `ids`, so a reader finds all of a vulnerability's identifiers in one place. CSAF's `cve` maps to an `ids` entry whose `systemName` is `CVE`, placed first, and the CSAF `ids[]` entries follow in order. The first `CVE` entry maps back to CSAF's `cve`, and every other entry maps back to `ids[]`. Each entry holds CSAF's `system_name` as its `systemName` and CSAF's `text` as its `identifier`, because a note's body is also CSAF `text`. A `CVE` entry's `identifier` must have the CVE ID format CSAF gives `cve` (CM-05-019). Both models treat identifiers from different systems as aliases for one vulnerability (CM-05-009), and the `identifier` of an entry of any other system is never parsed (CM-05-008).</td>
+</tr>
+<tr markdown="1">
+<td markdown="span">`VulnerabilityItem` `vulNotes`</td>
+<td markdown="span">`vulnerabilities[].notes[]`</td>
+<td markdown="span">One to one</td>
+<td markdown="span">Mechanical</td>
+<td markdown="span">Mechanical</td>
+<td markdown="span">Each CSAF note becomes one entry of the item's `vulNotes`, in order (CM-05-018). The note keeps CSAF's `category`. It holds CSAF's `text` as `content` and CSAF's `title` as `name`, the AS2 properties that mean the same. It holds CSAF's `audience` as `intendedAudience`, because AS2 `audience` names an object or a link, and CSAF's `audience` is free text. A note's `product_ids` and `group_ids` are per-vulnerability state, so the item refuses them (CM-05-020).</td>
+</tr>
+<tr markdown="1">
+<td markdown="span">`Product` on a vendor's `CaseParticipant` record</td>
+<td markdown="span">A full product name in `product_tree`, below a `vendor` branch</td>
+<td markdown="span">One to one</td>
+<td markdown="span">Mechanical</td>
+<td markdown="span">Mechanical</td>
+<td markdown="span">Built for CSAF → Vultron ([ADR-0220](../../adr/0220-affected-products-live-on-the-vendors-participant-record-as-authored-status-claims-and-fix-readiness-stays-binary.md)). A vendor's record holds its products, each with the CSAF `name`, the branch path below the `vendor` branch, and the `product_identification_helper` (CM-36-003). A product has no CSAF `product_id` of its own, because that token names a product inside one document. A case created from a CSAF report gives the Case Owner, when it is a vendor, the products below the `vendor` branch whose name is its own `name` (CSAF-02-009). Another vendor's products stay in the report until the Case Owner invites that vendor and names its vendor branches (CSAF-02-010). The projection that renders products back into `product_tree` is planned ([#6785](https://github.com/CERTCC/Vultron/issues/6785){:target="_blank"}).</td>
+</tr>
+<tr markdown="1">
+<td markdown="span">`ProductStatus` on a vendor's `CaseParticipant` record, with an author</td>
+<td markdown="span">`vulnerabilities[].product_status`, and the `remediations[]` and `flags[]` that name a product</td>
+<td markdown="span">Many to one</td>
+<td markdown="span">Interpretive</td>
+<td markdown="span">Mechanical</td>
+<td markdown="span">Built for CSAF → Vultron ([ADR-0220](../../adr/0220-affected-products-live-on-the-vendors-participant-record-as-authored-status-claims-and-fix-readiness-stays-binary.md)). One status holds what one author states about one product for one vulnerability item: the CSAF status lists the product is in, and the remediations and flags that name it by `product_ids`, without their `product_ids` and `group_ids` (CM-37-004, CM-37-005). A remediation or flag that names only `group_ids` is not read. Each status from a report is authored by the report's sender, so it stays the reporter's statement when it reaches a vendor's record (CSAF-02-008). The Case Owner reads the original report again when it invites a vendor, and the CASE_MANAGER checks the statuses its Invite carries before it puts them on the new record (CSAF-02-011). The CASE_MANAGER reads no CSAF document for an Invite: an Invite that carries no statuses gives the invitee none (CSAF-02-012).</td>
 </tr>
 <tr markdown="1">
 <td markdown="span">`CaseReference`, whose `url` Link carries CVE reference tags as `rel` values</td>
@@ -608,7 +632,7 @@ A CSAF document holds its vulnerabilities in `vulnerabilities[]`, each with iden
 </tr>
 <tr markdown="1">
 <td markdown="span">Advisory draft from the [publication pipeline](../../adr/0030-publish-leaf-draft-review-submit-pipeline.md) (ADR-0030)</td>
-<td markdown="span">A CSAF document with the Security Advisory or Vulnerability Exploitability eXchange (VEX) profile</td>
+<td markdown="span">A CSAF document with the Security Advisory or Vulnerability Report profile when the projection meets its requirements, else CSAF Base. A projection does not use the Vulnerability Exploitability eXchange (VEX) profile. See the [overview](overview.md#a-case-can-produce-a-csaf-document).</td>
 <td markdown="span">One to one</td>
 <td markdown="span">Derived</td>
 <td markdown="span">None</td>
@@ -662,11 +686,11 @@ Vultron controls who sees the case through entitlement and the embargo, and the 
 </tr>
 <tr markdown="1">
 <td markdown="span">Ledger position of a projection</td>
-<td markdown="span">`document.tracking.version` and `revision_history[]`</td>
+<td markdown="span">`document.tracking.id`, `document.tracking.version` and `revision_history[]`</td>
 <td markdown="span">One to one</td>
 <td markdown="span">Derived</td>
 <td markdown="span">None</td>
-<td markdown="span">No change proposed: each new projection of the same case is a new revision of one CSAF document, and its revision history names the ledger position.</td>
+<td markdown="span">No change proposed: the ledger position is part of the identity of a projection ([ADR-0219](../../adr/0219-a-csaf-projection-is-a-case-preview-cut-by-its-call-sites-profile-then-rendered-to-csaf.md)). `document.tracking.id` comes from the case ID, the versioned profile name and the log index of the position. Every projection has version `1` and one revision, so a projection at a later position is a different document, not a new revision of the same document.</td>
 </tr>
 <tr markdown="1">
 <td markdown="span">Case state at the ledger position</td>

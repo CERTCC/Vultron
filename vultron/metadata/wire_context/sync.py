@@ -80,6 +80,7 @@ from vultron.wire.as2.vocab.base.enums import VocabNamespace
 from vultron.wire.as2.vocab.base.objects.base import as_Object
 from vultron.wire.as2.vocab.base.registry import (
     WIRE_TYPE_MAP,
+    core_supertype_term,
     declared_wire_type,
     wire_type_value,
 )
@@ -251,8 +252,8 @@ def vultron_property_terms() -> dict[str, str | dict[str, str]]:
     """Map each Vultron-namespace wire property to its typed JSON-LD term.
 
     A property is a field marked with
-    :func:`~vultron.core.models.base.vultron_property`, such as a termination
-    ``Remove``'s ``terminationCause`` (EMB-13-005) or a case's
+    :func:`~vultron.core.models.base.vultron_property`, such as an embargo's
+    ``termination`` (EMB-13-010) or a case's
     ``ledgerPosition`` (SYNC-16-005).  The fields walked are those of every
     class whose fields travel on the wire (:func:`wire_field_classes`).  The
     term is keyed by the field's wire name, and typed by its declared value
@@ -354,7 +355,7 @@ def _nested_models(annotation: object) -> Iterator[type[BaseModel]]:
     """Yield every Pydantic model a field annotation can hold.
 
     Walks type aliases, unions, ``Annotated``, lists and dict values, so a
-    case's ``embargoRegister`` yields ``EmbargoRegisterEntry``.  It answers
+    case's ``embargoRegister`` yields ``EmbargoEvent``.  It answers
     "which models can this field hold", so unlike the parse edge's
     ``_model_candidates`` (``vultron.wire.as2.unknown_keys``), which asks
     which model *decides* a dict's keys and so gives up on a union that also
@@ -386,20 +387,28 @@ def wire_field_classes() -> list[type[BaseModel]]:
 
     Starts from :func:`_wire_object_classes` and follows each field's
     annotation into the models it holds, so the fields of an
-    ``EmbargoRegisterEntry``, a ``LedgerPosition`` or an embargo termination's
-    cause count (VM-10-007), however deep.  An excluded field is not
+    ``EmbargoEvent`` in a case's register, a ``LedgerPosition`` or an
+    embargo termination's cause count (VM-10-007), however deep.  An excluded field is not
     followed, since nothing under it is sent, and a model that serializes as
-    one value is left out (:func:`_serializes_its_fields`).  Ordered by
+    one value is left out (:func:`_serializes_its_fields`).  Nor is a field
+    whose Vultron property is a JSON literal (``"@type": "@json"``): a
+    JSON-LD reader expands none of its keys, so they need no term, as a
+    product's CSAF structures do not (ADR-0225).  Ordered by
     qualified name so the walk, and any error it raises, is deterministic.
     """
     seen: set[type[BaseModel]] = set()
     pending = list(_wire_object_classes())
     while pending:
-        cls = pending.pop()
+        # A preview's loose form has its full class's fields and terms
+        # (ADR-0217), so it is judged as that class.
+        popped = pending.pop()
+        cls = getattr(popped, "full_form", None) or popped
         if cls in seen or not _serializes_its_fields(cls):
             continue
         seen.add(cls)
-        for _, info in serialized_fields(cls):
+        for name, info in serialized_fields(cls):
+            if _is_json_literal(cls, name, info):
+                continue
             pending.extend(
                 _nested_models(
                     info.annotation
@@ -408,6 +417,14 @@ def wire_field_classes() -> list[type[BaseModel]]:
                 )
             )
     return sorted(seen, key=lambda c: f"{c.__module__}.{c.__qualname__}")
+
+
+def _is_json_literal(cls: type[BaseModel], name: str, info: WireField) -> bool:
+    """Whether field *name* of *cls* is a Vultron property kept as JSON."""
+    declaration = field_declaration(cls, name, info)
+    return (
+        declaration is not None and declaration.kind is PropertyValueKind.JSON
+    )
 
 
 def _wire_object_classes() -> list[type[BaseModel]]:
@@ -434,11 +451,13 @@ def _wire_object_classes() -> list[type[BaseModel]]:
 def vultron_subtype_statements() -> dict[str, str]:
     """Map each Vultron type that refines an AS2 type to that AS2 type.
 
-    The source is the class's one supertype declaration,
+    The source is the class's one supertype declaration, which also makes
+    the serializer write the ``type`` list: a wire class's
     ``_as2_core_supertype`` (``as_Refuse`` declares ``as_Reject``, so
-    ``Refuse`` maps to ``Reject``), which also makes the serializer write the
-    ``type`` list (ADR-0196).  A subclass that inherits the declaration and
-    its supertype's ``type`` adds nothing.  Keyed and sorted by the Vultron
+    ``Refuse`` maps to ``Reject``, ADR-0196), or a core class's
+    ``_as2_core_supertype_term`` (``EmbargoEvent`` declares ``Event``,
+    ADR-0201).  A subclass that inherits the declaration and its
+    supertype's ``type`` adds nothing.  Keyed and sorted by the Vultron
     type's wire value.
     """
     statements: dict[str, str] = {}
@@ -449,6 +468,12 @@ def vultron_subtype_statements() -> dict[str, str]:
         if supertype is None or value is None:
             continue
         statements[value] = wire_type_value(supertype)
+    for cls in WIRE_TYPE_MAP.values():
+        term = core_supertype_term(cls)
+        value = _concrete_type_value(cls)
+        if term is None or value is None:
+            continue
+        statements[value] = term
     return dict(sorted(statements.items()))
 
 

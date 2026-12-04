@@ -88,7 +88,9 @@ def test_each_schema_error_is_a_fault_at_its_path() -> None:
     ("category", "named"),
     [("csaf_base", "'csaf_base'"), (None, "states no document.category")],
 )
-def test_any_other_category_is_a_fault(category, named) -> None:
+def test_any_other_category_is_a_fault(
+    category: str | None, named: str
+) -> None:
     (violation,) = submitted_csaf_violations(_submission(category=category))
 
     assert named in violation.message
@@ -117,7 +119,9 @@ def test_content_at_the_limit_is_no_fault() -> None:
     ],
     ids=["lone-surrogate", "too-long"],
 )
-def test_unsendable_document_text_is_refused(document, match) -> None:
+def test_unsendable_document_text_is_refused(
+    document: dict[str, str], match: str
+) -> None:
     with pytest.raises(VultronValidationError, match=match):
         csaf_document_text(document)
 
@@ -156,7 +160,9 @@ def test_the_reading_must_be_of_the_attachment() -> None:
         ("application/json", None, "JSON text"),
     ],
 )
-def test_the_attachment_must_be_json_text(media_type, content, match) -> None:
+def test_the_attachment_must_be_json_text(
+    media_type: str, content: str | None, match: str
+) -> None:
     attachment = make(AttachedDocument, media_type=media_type, content=content)
     reading = _submission().reading.model_copy(
         update={"document_id": attachment.id_}

@@ -20,18 +20,20 @@ Covers CM-23-002 (owner Leave) and CM-23-003 (non-owner Leave) across:
 1. The Case Actor's direct receive path (``create_close_case_received_tree``),
    which commits ``close_case`` and then one status entry per RM step it
    writes for each closing actor (CM-23-022, CM-23-002, CM-23-033).
-2. The replica path: the announce tree applies those status entries, and the
+2. The replica path: the add-log-entry tree applies those status entries, and the
    ``close_case`` entry alone changes no RM state (CM-23-024, CM-23-023).
 """
 
 from __future__ import annotations
 
 import logging
-from typing import cast
+from typing import Any, cast
 from unittest.mock import MagicMock
 
 import py_trees
 import pytest
+from _pytest.monkeypatch import MonkeyPatch
+from py_trees.common import Status
 
 from test.core.use_cases.received._archived_redelivery import (
     archived_redelivery,
@@ -64,8 +66,8 @@ from vultron.adapters.driven.wire_render.as2 import As2WireRenderAdapter
 from vultron.config.actor import ActorConfig, PostCloseReply
 from vultron.core.behaviors.bridge import BTBridge
 from vultron.core.behaviors.case.received_run import runner as received_runner
-from vultron.core.behaviors.sync.announce_tree import (
-    create_announce_log_entry_tree,
+from vultron.core.behaviors.sync.add_log_entry_tree import (
+    create_add_log_entry_tree,
 )
 from vultron.core.behaviors.sync.nodes.chain import _to_persistable_entry
 from vultron.core.models.activity import VultronActivity
@@ -81,7 +83,8 @@ from vultron.core.models.embargo_consent_semantic_types import (
 from vultron.core.models.embargo_event import EmbargoEvent
 from vultron.core.models.events.base import MessageSemantics
 from vultron.core.models.events.case import CloseCaseReceivedEvent
-from vultron.core.models.events.sync import AnnounceLogEntryReceivedEvent
+from vultron.core.models.events.note import AddNoteToCaseReceivedEvent
+from vultron.core.models.events.sync import AddLogEntryReceivedEvent
 from vultron.core.models.participant_status import ParticipantStatus
 from vultron.core.models.refusal_wording import carries_refusal_group
 from vultron.core.models.use_case_result import (
@@ -104,11 +107,12 @@ from vultron.core.use_cases.received.case.lifecycle import (
     CloseCaseReceivedUseCase,
 )
 from vultron.core.use_cases.received.sync import (
-    AnnounceLedgerEntryReceivedUseCase,
+    AddLedgerEntryReceivedUseCase,
 )
 from vultron.enums.roles import CVDRole
 from vultron.errors import VultronBTInternalError
-from vultron.wire.as2.factories import announce_log_entry_activity
+from vultron.wire.as2.factories import add_log_entry_activity
+from vultron.wire.as2.vocab.base.objects.object_types import as_Note
 from vultron.wire.as2.vocab.objects.case_ledger_entry import (
     as_CaseLedgerEntry as WireCaseLedgerEntry,
 )
@@ -277,10 +281,10 @@ def _participant_id_for(dl: SqliteDataLayer, actor_id: str) -> str:
 def _announced(
     sync_mock: MagicMock,
 ) -> list[tuple[CaseLedgerEntry, list[str]]]:
-    """``(entry, to)`` for each ``send_announce_log_entry`` call, in order."""
+    """``(entry, to)`` for each ``send_add_log_entry`` call, in order."""
     return [
         (c.kwargs["entry"], list(c.kwargs["to"]))
-        for c in sync_mock.send_announce_log_entry.call_args_list
+        for c in sync_mock.send_add_log_entry.call_args_list
     ]
 
 
@@ -338,7 +342,7 @@ def _case_ledger(dl: SqliteDataLayer) -> list[CaseLedgerEntry]:
         (
             e
             for e in dl.list_objects("CaseLedgerEntry")
-            if isinstance(e, CaseLedgerEntry) and e.case_id == CASE_ID
+            if isinstance(e, CaseLedgerEntry) and e.context == CASE_ID
         ),
         key=lambda e: e.log_index,
     )
@@ -361,7 +365,7 @@ class TestOwnerLeaveReceivePath:
     """CM-23-002: Owner Leave advances leaving participant + CaseActor to RM.CLOSED."""
 
     @pytest.mark.spec("CM-23-002")
-    def test_owner_leave_advances_owner_to_rm_closed(self):
+    def test_owner_leave_advances_owner_to_rm_closed(self) -> None:
         """Owner Leave: the leaving owner actor is advanced to RM.CLOSED."""
         dl = _make_full_dl()
         result = run_in_act(
@@ -382,7 +386,7 @@ class TestOwnerLeaveReceivePath:
         )
 
     @pytest.mark.spec("CM-23-002")
-    def test_owner_leave_advances_case_actor_to_rm_closed(self):
+    def test_owner_leave_advances_case_actor_to_rm_closed(self) -> None:
         """Owner Leave: the CaseActor is also advanced to RM.CLOSED (CM-23-002 step 2)."""
         dl = _make_full_dl()
         run_in_act(
@@ -402,11 +406,13 @@ class TestOwnerLeaveReceivePath:
         )
 
     @pytest.mark.spec("CM-23-002")
-    def test_owner_leave_does_not_close_non_departed_participants(self):
+    def test_owner_leave_does_not_close_non_departed_participants(
+        self,
+    ) -> None:
         """Owner Leave: the remaining non-leaving vendor participant is NOT changed.
 
         The Case Actor only closes the owner + itself in the receive path.
-        Non-leaving participants learn via Announce(CaseLedgerEntry) fan-out.
+        Non-leaving participants learn via Add(CaseLedgerEntry) fan-out.
         """
         dl = _make_full_dl()
         run_in_act(
@@ -427,7 +433,7 @@ class TestOwnerLeaveReceivePath:
 
     @pytest.mark.spec("CM-23-002")
     @pytest.mark.spec("CM-23-013")
-    def test_owner_leave_ends_at_the_case_managers_closure(self):
+    def test_owner_leave_ends_at_the_case_managers_closure(self) -> None:
         """Owner Leave: the CASE_MANAGER's own RM.CLOSED entry is last, and
         no closure marker or ``Update(VulnerabilityCase)`` is committed."""
         dl = _make_full_dl()
@@ -454,7 +460,9 @@ class TestOwnerLeaveReceivePath:
         ]
 
     @pytest.mark.spec("CM-23-033")
-    def test_owner_leave_records_case_actor_rm_closed_as_ledger_entry(self):
+    def test_owner_leave_records_case_actor_rm_closed_as_ledger_entry(
+        self,
+    ) -> None:
         """Owner Leave: the CaseActor's own RM.CLOSED becomes a ledger entry.
 
         Regression test for ISSUE-2505. ``AdvanceCaseActorToRMClosedNode`` wrote
@@ -486,7 +494,7 @@ class TestOwnerLeaveReceivePath:
             e
             for e in dl.list_objects("CaseLedgerEntry")
             if isinstance(e, CaseLedgerEntry)
-            and getattr(e, "case_id", None) == CASE_ID
+            and getattr(e, "context", None) == CASE_ID
             and getattr(e, "semantic_type", None)
             == "add_participant_status_to_participant"
         ]
@@ -506,8 +514,38 @@ class TestOwnerLeaveReceivePath:
             f" {[(e.payload_snapshot or {}).get('object', {}).get('attributedTo') for e in status_entries]}"
         )
 
+    @pytest.mark.spec("RF-08-005")
+    @pytest.mark.spec("CM-24-023")
+    def test_each_closure_step_names_the_leave(self) -> None:
+        """Every RM closure step the Leave causes names it (ADR-0204)."""
+        dl = _make_full_dl()
+        event = _make_close_case_event(sender_actor_id=OWNER_ID)
+        run_in_act(
+            CloseCaseReceivedUseCase(
+                dl=dl,
+                trigger_activity=TriggerActivityAdapter(dl),
+                request=event,
+                sync_port=SyncActivityAdapter(dl),
+                wire_render_port=As2WireRenderAdapter(),
+            )
+        )
+
+        causes = [
+            e.payload_snapshot.get("inReplyTo")
+            for e in _case_ledger(dl)
+            if e.semantic_type == "add_participant_status_to_participant"
+            and e.payload_snapshot.get("actor") == CASE_ACTOR_ID
+            and str(e.payload_snapshot["object"].get("rmState", "")).endswith(
+                "CLOSED"
+            )
+        ]
+        assert causes
+        assert set(causes) == {event.activity_id}
+
     @pytest.mark.spec("CM-23-002")
-    def test_case_actor_rm_closed_entry_follows_the_owners_closure(self):
+    def test_case_actor_rm_closed_entry_follows_the_owners_closure(
+        self,
+    ) -> None:
         """The CaseActor's RM.CLOSED entry follows every owner closure entry.
 
         CM-23-002 orders the sequence: the owner's closure is step 1 and the
@@ -550,7 +588,7 @@ class TestOwnerLeaveReceivePath:
     @pytest.mark.spec("CM-23-002", "CM-23-004")
     def test_owner_leave_boundary_fanout_skips_closed_participants(
         self,
-    ):
+    ) -> None:
         """Owner Leave: the boundary entry reaches only participants not CLOSED.
 
         The Case Owner is at ``RM.CLOSED`` once its own status entries are
@@ -580,7 +618,9 @@ class TestOwnerLeaveReceivePath:
 
     @pytest.mark.spec("CM-23-004", "CM-23-001")
     @pytest.mark.spec("CM-23-031")
-    def test_closed_owner_receives_its_own_closure_and_nothing_after(self):
+    def test_closed_owner_receives_its_own_closure_and_nothing_after(
+        self,
+    ) -> None:
         """The owner gets close_case and its own steps, then nothing.
 
         Ledger order: close_case(owner) → owner steps → CASE_MANAGER steps,
@@ -615,16 +655,18 @@ class TestOwnerLeaveReceivePath:
         ), [(e.semantic_type, e.log_object_id) for e in own_steps]
         last_own = max(e.log_index for e in to_owner)
         later = [entry for entry, _ in sent if entry.log_index > last_own]
-        assert later and _is_boundary(later[-1]), (
+        failure = (
             "the CASE_MANAGER's steps, its RM.CLOSED last, follow the owner's"
         )
+        assert later, failure
+        assert _is_boundary(later[-1]), failure
 
 
 class TestNonOwnerLeaveReceivePath:
     """CM-23-003: Non-owner Leave advances only the leaving participant."""
 
     @pytest.mark.spec("CM-23-003")
-    def test_non_owner_leave_advances_only_leaving_participant(self):
+    def test_non_owner_leave_advances_only_leaving_participant(self) -> None:
         """Non-owner Leave: the leaving vendor actor is advanced to RM.CLOSED."""
         dl = _make_full_dl()
         result = run_in_act(
@@ -645,7 +687,7 @@ class TestNonOwnerLeaveReceivePath:
         )
 
     @pytest.mark.spec("CM-23-030")
-    def test_non_owner_leave_does_not_close_owner(self):
+    def test_non_owner_leave_does_not_close_owner(self) -> None:
         """Non-owner Leave: the case owner remains open (CM-23-030)."""
         dl = _make_full_dl()
         run_in_act(
@@ -665,7 +707,7 @@ class TestNonOwnerLeaveReceivePath:
         )
 
     @pytest.mark.spec("CM-23-030")
-    def test_non_owner_leave_does_not_close_case_actor(self):
+    def test_non_owner_leave_does_not_close_case_actor(self) -> None:
         """Non-owner Leave: the CaseActor remains open (CM-23-030)."""
         dl = _make_full_dl()
         run_in_act(
@@ -685,7 +727,7 @@ class TestNonOwnerLeaveReceivePath:
         )
 
     @pytest.mark.spec("CM-23-010")
-    def test_a_case_manager_that_is_not_the_owner_cannot_leave(self):
+    def test_a_case_manager_that_is_not_the_owner_cannot_leave(self) -> None:
         """The CASE_MANAGER's RM.CLOSED is the write boundary, so its own
         Leave, when it is not the Case Owner, is refused before the receipt
         commit: nothing is committed and the case is not fully closed."""
@@ -696,7 +738,8 @@ class TestNonOwnerLeaveReceivePath:
         )
 
         assert result.disposition is HandlerDisposition.REFUSED
-        assert result.reason is not None and "CM-23-010" in result.reason
+        assert result.reason is not None
+        assert "CM-23-010" in result.reason
         assert _case_ledger(dl) == []
         assert RM.CLOSED not in _participant_rm_states(dl, CASE_ACTOR_ID)
         assert not _case_is_fully_closed(dl)
@@ -704,7 +747,7 @@ class TestNonOwnerLeaveReceivePath:
     @pytest.mark.spec("CM-23-010", "CM-23-011", "SL-03-002", "SL-03-004")
     def test_every_refusal_line_of_the_non_owner_leave_cites_cm_23_010(
         self, caplog: pytest.LogCaptureFixture
-    ):
+    ) -> None:
         """The CM-23-010 guard refuses the Leave, so the run's one refusal
         line — the received runner's — cites it (#6477).  The CM-23-011
         embargo check then ticks and reads the sender's CASE_OWNER role to
@@ -744,7 +787,7 @@ class TestNonOwnerLeaveReceivePath:
     @pytest.mark.spec("CM-23-010", "CLP-05-001", "CLP-02-005")
     def test_a_case_manager_refusing_its_own_leave_sends_itself_no_notice(
         self, caplog: pytest.LogCaptureFixture
-    ):
+    ) -> None:
         """The CM-23-010 refusal is of the CASE_MANAGER's own Leave, so the
         refusal notice, which would go to itself, is not sent.  The notice
         node skips on purpose: no refusal effect failed."""
@@ -819,7 +862,7 @@ def _seed_pending_invite(
         end_time=days_from_now(45),
     )
     dl.create(embargo)
-    propose(case, embargo.id_)
+    propose(case, embargo)
     dl.save(case)
     write_consent_rows(dl, case)
     invitee = dl.read(case.actor_participant_index[invitee_id])
@@ -834,7 +877,9 @@ def _seed_pending_invite(
     return embargo.id_
 
 
-def _consent(dl: SqliteDataLayer, actor_id: str, embargo_id: str):
+def _consent(
+    dl: SqliteDataLayer, actor_id: str, embargo_id: str
+) -> EmbargoConsentState:
     case = dl.read_case(CASE_ID)
     assert isinstance(case, VulnerabilityCase)
     participant = dl.read(case.actor_participant_index[actor_id])
@@ -856,7 +901,7 @@ class TestPostCloseBoundary:
 
     @pytest.mark.spec("CM-23-013")
     @pytest.mark.spec("CM-23-039")
-    def test_bystander_leave_after_owner_close_is_refused(self):
+    def test_bystander_leave_after_owner_close_is_refused(self) -> None:
         """A bystander Leave after owner close commits nothing and closes no one.
 
         Regression for CONCERN-3400: every demo closed the owner first, so a
@@ -906,7 +951,7 @@ class TestPostCloseBoundary:
 
     @pytest.mark.spec("CM-23-014")
     @pytest.mark.spec("CM-23-043")
-    def test_owner_close_expires_pending_invite_before_boundary(self):
+    def test_owner_close_expires_pending_invite_before_boundary(self) -> None:
         """An unanswered Invite is expired at close, not left waiting on its deadline."""
         dl = _make_full_dl()
         embargo_id = _seed_pending_invite(dl)
@@ -932,10 +977,12 @@ class TestPostCloseBoundary:
             if is_consent_row_update(e, EmbargoConsentState.TIMED_OUT)
         ]
         assert _is_boundary(ledger[-1]), types
-        assert rm_closed_idx and lapse_idx, (
+        failure = (
             "owner close must commit the CASE_MANAGER's RM.CLOSED entry and"
             f" a TIMED_OUT consent Update (CM-23-014); got {types}"
         )
+        assert rm_closed_idx, failure
+        assert lapse_idx, failure
         assert max(lapse_idx) < min(rm_closed_idx), (
             "the TIMED_OUT consent Update must precede the CASE_MANAGER's"
             f" RM.CLOSED entry, the boundary (CM-23-014); got {types}"
@@ -949,7 +996,7 @@ class TestOwnerCloseSettlesPendingInvites:
     @pytest.mark.spec("CM-23-013")
     def test_a_case_owner_holding_case_manager_settles_before_its_closure(
         self,
-    ):
+    ) -> None:
         """When the Case Owner is the CASE_MANAGER, its own closure is the
         boundary, so the pending Invite's expiry must come before it."""
         dl = _make_full_dl()
@@ -980,10 +1027,13 @@ class TestOwnerCloseSettlesPendingInvites:
         ]
         assert len(boundaries) == 1, types
         assert boundaries == [len(ledger) - 1], types
-        assert lapses and max(lapses) < boundaries[0], types
+        assert lapses, types
+        assert max(lapses) < boundaries[0], types
 
     @pytest.mark.spec("CM-23-014")
-    def test_close_without_pending_invite_commits_no_expiry_entry(self):
+    def test_close_without_pending_invite_commits_no_expiry_entry(
+        self,
+    ) -> None:
         """A case with no pending Invite closes exactly as before (AC-4)."""
         dl = _make_full_dl()
 
@@ -993,7 +1043,7 @@ class TestOwnerCloseSettlesPendingInvites:
         assert _expiry_entries(dl) == []
 
     @pytest.mark.spec("CM-23-043")
-    def test_every_pending_invite_gets_one_entry(self):
+    def test_every_pending_invite_gets_one_entry(self) -> None:
         """Two pending Invites, two expiry entries, both before the boundary."""
         dl = _make_full_dl()
         first = _seed_pending_invite(dl, "first")
@@ -1019,7 +1069,7 @@ class TestOwnerCloseSettlesPendingInvites:
         assert all(e.log_index < ledger[-1].log_index for e in expired)
 
     @pytest.mark.spec("CM-23-014")
-    def test_row_on_a_final_entry_is_not_settled(self):
+    def test_row_on_a_final_entry_is_not_settled(self) -> None:
         """A row frozen by a final register entry is not pending (ADR-0122)."""
         dl = _make_full_dl()
         embargo_id = _seed_pending_invite(dl)
@@ -1037,7 +1087,9 @@ class TestOwnerCloseSettlesPendingInvites:
         )
 
     @pytest.mark.spec("CM-23-014")
-    def test_stub_invitee_row_on_the_ended_embargo_is_not_settled(self):
+    def test_stub_invitee_row_on_the_ended_embargo_is_not_settled(
+        self,
+    ) -> None:
         """A stub Invite's INVITED row needs no settling (CM-23-014, CM-11-026).
 
         A stub Invite leaves its invitee ``INVITED`` on the embargo in force.
@@ -1054,7 +1106,7 @@ class TestOwnerCloseSettlesPendingInvites:
             end_time=days_from_now(45),
         )
         dl.create(embargo)
-        activate(case, embargo.id_)
+        activate(case, embargo)
         dl.save(case)
         write_consent_rows(dl, case)
         invitee = dl.read(case.actor_participant_index[VENDOR_ID])
@@ -1081,8 +1133,8 @@ class TestOwnerCloseSettlesPendingInvites:
 
     @pytest.mark.spec("CM-23-014")
     def test_failed_expiry_commit_still_closes_the_case(
-        self, monkeypatch, caplog
-    ):
+        self, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+    ) -> None:
         """A refused expiry commit is logged, and the case still closes."""
         dl = _make_full_dl()
         embargo_id = _seed_pending_invite(dl)
@@ -1106,7 +1158,7 @@ class TestOwnerCloseSettlesPendingInvites:
         )
 
     @pytest.mark.spec("CM-23-043")
-    def test_entry_names_the_invite_the_ledger_recorded(self):
+    def test_entry_names_the_invite_the_ledger_recorded(self) -> None:
         """The expiry entry's object is the last Invite sent to that invitee."""
         from vultron.core.behaviors.case.nodes.leave.settle import (
             latest_invite_id,
@@ -1117,7 +1169,9 @@ class TestOwnerCloseSettlesPendingInvites:
 
         embargo_id = f"{CASE_ID}/embargo_events/proposed"
 
-        def entry(index: int, semantic_type: str, to: str, invite: str):
+        def entry(
+            index: int, semantic_type: str, to: str, invite: str
+        ) -> CaseLedgerEntry:
             return _to_persistable_entry(
                 HashChainLedgerRecord(
                     case_id=CASE_ID,
@@ -1125,6 +1179,7 @@ class TestOwnerCloseSettlesPendingInvites:
                     object_id=invite,
                     semantic_type=semantic_type,
                     payload_snapshot={
+                        "id": invite,
                         "type": "Invite",
                         "actor": CASE_ACTOR_ID,
                         "to": [to],
@@ -1152,8 +1207,8 @@ class TestOwnerCloseSettlesPendingInvites:
         assert latest_invite_id(entries, VENDOR_ID, "urn:other") is None
 
     @pytest.mark.spec("CM-23-014")
-    def test_a_replica_applies_the_settled_expiry(self):
-        """The settle entry replays on a replica through the announce tree (AC-2)."""
+    def test_a_replica_applies_the_settled_expiry(self) -> None:
+        """A replica replays the settle entry via the add-log-entry tree (AC-2)."""
         manager = _make_full_dl()
         embargo_id = _seed_pending_invite(manager)
         _close(manager, OWNER_ID, "https://example.org/activities/leave-owner")
@@ -1172,7 +1227,10 @@ class TestOwnerCloseSettlesPendingInvites:
                     log_index=log_index,
                     object_id=source.log_object_id,
                     semantic_type=source.semantic_type,
-                    payload_snapshot=source.payload_snapshot,
+                    payload_snapshot={
+                        "id": source.log_object_id,
+                        **source.payload_snapshot,
+                    },
                     prev_log_hash=prev_hash,
                     received_at=ACT_AT,
                 )
@@ -1182,8 +1240,8 @@ class TestOwnerCloseSettlesPendingInvites:
                 BTBridge(
                     datalayer=replica, wire_render_port=As2WireRenderAdapter()
                 ),
-                tree=create_announce_log_entry_tree(
-                    sender_rule=AnnounceLedgerEntryReceivedUseCase.sender_entitlement
+                tree=create_add_log_entry_tree(
+                    sender_rule=AddLedgerEntryReceivedUseCase.sender_entitlement
                 ),
                 actor_id=VENDOR_ID,
                 activity=_make_announce_event(
@@ -1231,7 +1289,7 @@ def _add_note_event(
     note_id: str,
     sender_id: str = VENDOR_ID,
     at: SqliteDataLayer | None = None,
-):
+) -> tuple[as_Note, AddNoteToCaseReceivedEvent]:
     from vultron.core.models.events.note import AddNoteToCaseReceivedEvent
     from vultron.wire.as2.factories import add_note_to_case_activity
     from vultron.wire.as2.vocab.base.objects.object_types import as_Note
@@ -1253,7 +1311,9 @@ def _add_note_event(
     return note, event
 
 
-def _add_note(dl: SqliteDataLayer, note_id: str, sync_port=None):
+def _add_note(
+    dl: SqliteDataLayer, note_id: str, sync_port: MagicMock | None = None
+) -> HandlerResult:
     from vultron.core.use_cases.received.note import (
         AddNoteToCaseReceivedUseCase,
     )
@@ -1282,7 +1342,9 @@ class TestPostCloseWriteBoundary:
     @pytest.mark.spec("CM-23-046")
     @pytest.mark.spec("CM-23-056")
     @pytest.mark.spec("CM-23-057")
-    def test_late_leave_follows_the_reply_policy(self, policy, replies):
+    def test_late_leave_follows_the_reply_policy(
+        self, policy: PostCloseReply, replies: int
+    ) -> None:
         """A late Leave is REFUSED and records nothing; only REFUSE replies,
         with the refusal notice, a ``Refuse`` of the Leave (ADR-0196)."""
         dl = _closed_dl()
@@ -1313,7 +1375,7 @@ class TestPostCloseWriteBoundary:
 
     @pytest.mark.spec("CM-23-056")
     @pytest.mark.spec("CM-23-057")
-    def test_the_old_reject_value_is_refused_on_load(self):
+    def test_the_old_reject_value_is_refused_on_load(self) -> None:
         """``reject`` was renamed ``refuse`` with no alias (ADR-0196): a
         config that still names it fails to load, from the model and from
         the environment."""
@@ -1331,7 +1393,7 @@ class TestPostCloseWriteBoundary:
     @pytest.mark.spec("CM-23-013")
     @pytest.mark.spec("CM-23-017")
     @pytest.mark.spec("CM-23-056")
-    def test_default_policy_drops_a_late_leave(self):
+    def test_default_policy_drops_a_late_leave(self) -> None:
         """The default ActorConfig drops a late Leave with no reply (ADR-0131)."""
         assert ActorConfig().post_close_reply is PostCloseReply.DROP
         dl = _closed_dl()
@@ -1347,7 +1409,7 @@ class TestPostCloseWriteBoundary:
     @pytest.mark.spec("CM-23-013")
     @pytest.mark.spec("CM-23-018")
     @pytest.mark.spec("CM-23-039")
-    def test_a_repeat_owner_leave_after_full_close_is_refused(self):
+    def test_a_repeat_owner_leave_after_full_close_is_refused(self) -> None:
         """After full closure, a repeat owner Leave with a new id is
         REFUSED and changes nothing (CM-23-018 owner exception ends here)."""
         dl = _closed_dl()
@@ -1369,7 +1431,9 @@ class TestPostCloseWriteBoundary:
 
     @pytest.mark.spec("CM-23-013")
     @pytest.mark.spec("CM-23-047")
-    def test_late_leave_drop_is_logged_with_activity_and_actor(self, caplog):
+    def test_late_leave_drop_is_logged_with_activity_and_actor(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
         """The drop names the activity id and the sender at INFO (SL-01)."""
         dl = _closed_dl()
         activity_id = "https://example.org/activities/leave-late-logged"
@@ -1386,7 +1450,7 @@ class TestPostCloseWriteBoundary:
 
     @pytest.mark.spec("CM-23-013")
     @pytest.mark.spec("CM-23-057")
-    def test_a_late_reply_is_answered_at_most_once(self):
+    def test_a_late_reply_is_answered_at_most_once(self) -> None:
         """A redelivered late Leave is not answered again under REFUSE.
 
         The first refusal leaves a receipt stub (the inbox's outcome stage),
@@ -1409,7 +1473,9 @@ class TestPostCloseWriteBoundary:
 
     @pytest.mark.spec("CM-23-013")
     @pytest.mark.spec("VP-03-013")
-    def test_post_close_add_note_is_refused_with_no_ledger_append(self):
+    def test_post_close_add_note_is_refused_with_no_ledger_append(
+        self,
+    ) -> None:
         """#3060 AC-1: a post-close Add(Note)[target=VulnerabilityCase] appends nothing.
 
         The note is not attached to the case and no entry is committed or
@@ -1431,7 +1497,7 @@ class TestPostCloseWriteBoundary:
         assert set(dl.outbox_list()) == outbox_before
 
     @pytest.mark.spec("CM-23-013")
-    def test_add_note_before_close_is_still_recorded(self):
+    def test_add_note_before_close_is_still_recorded(self) -> None:
         """Control: the same Add(Note) on an open case is committed."""
         dl = _make_full_dl()
         entries_before = len(_case_ledger(dl))
@@ -1443,7 +1509,9 @@ class TestPostCloseWriteBoundary:
 
     @pytest.mark.spec("CM-23-002")
     @pytest.mark.spec("CM-23-013")
-    def test_closure_announce_is_emitted_before_external_writes_cease(self):
+    def test_closure_announce_is_emitted_before_external_writes_cease(
+        self,
+    ) -> None:
         """#3060 AC-4: the boundary is announced, then nothing more is."""
         dl = _make_full_dl()
         sync = MagicMock(wraps=SyncActivityAdapter(dl))
@@ -1458,20 +1526,20 @@ class TestPostCloseWriteBoundary:
         )
         announced = [
             c.kwargs.get("entry") or c.args[0]
-            for c in sync.send_announce_log_entry.call_args_list
+            for c in sync.send_add_log_entry.call_args_list
         ]
         assert any(_is_boundary(e) for e in announced), announced
-        calls_at_close = sync.send_announce_log_entry.call_count
+        calls_at_close = sync.send_add_log_entry.call_count
 
         result = _add_note(
             dl, "https://example.org/notes/after-announce", sync_port=sync
         )
 
         assert result.disposition is HandlerDisposition.REFUSED
-        assert sync.send_announce_log_entry.call_count == calls_at_close
+        assert sync.send_add_log_entry.call_count == calls_at_close
 
     @pytest.mark.spec("CM-23-013")
-    def test_a_replica_still_processes_after_close(self):
+    def test_a_replica_still_processes_after_close(self) -> None:
         """The guard binds only the CASE_MANAGER: a replica's store passes it."""
         from vultron.core.behaviors.bridge import BTBridge
         from vultron.core.behaviors.case.nodes.post_close import (
@@ -1493,7 +1561,7 @@ class TestPostCloseWriteBoundary:
 
     @pytest.mark.spec("CM-23-013")
     @pytest.mark.spec("CM-23-045")
-    def test_a_late_participant_status_gets_no_processing_fault(self):
+    def test_a_late_participant_status_gets_no_processing_fault(self) -> None:
         """A refused status claim is normally answered; after close it is not."""
         from vultron.core.models.events.status import (
             AddParticipantStatusToParticipantReceivedEvent,
@@ -1522,7 +1590,7 @@ class TestPostCloseWriteBoundary:
         )
         activity = add_status_to_participant_activity(
             status,
-            target=participant,
+            participant=participant,
             actor=VENDOR_ID,
             to=[CASE_ACTOR_ID],
             context=make(
@@ -1559,7 +1627,7 @@ class TestPostCloseWriteBoundary:
     @pytest.mark.spec("CM-23-017")
     @pytest.mark.spec("CM-23-045")
     @pytest.mark.spec("CM-23-046")
-    def test_dispatcher_wires_the_policy_point(self, policy):
+    def test_dispatcher_wires_the_policy_point(self, policy: str) -> None:
         """End to end: the configured policy reaches the late-Leave reply.
 
         Through the inbox dispatcher, a late Leave is answered only under
@@ -1595,7 +1663,7 @@ class TestPostCloseWriteBoundary:
 
 
 # ---------------------------------------------------------------------------
-# Replica path: the announce tree applies the closure step entries
+# Replica path: the add-log-entry tree applies the closure step entries
 # ---------------------------------------------------------------------------
 
 
@@ -1616,7 +1684,10 @@ def _make_close_case_ledger_entry(
             log_index=0,
             object_id="https://example.org/activities/leave-for-fanout",
             semantic_type="close_case",
-            payload_snapshot={"actor": departing_actor_id},
+            payload_snapshot={
+                "id": "https://example.org/activities/leave-for-fanout",
+                "actor": departing_actor_id,
+            },
             prev_log_hash=genesis_hash,
             received_at=ACT_AT,
         )
@@ -1627,21 +1698,23 @@ def _make_announce_event(
     entry: CaseLedgerEntry,
     sender_actor_id: str,
     receiver_id: str = VENDOR_ID,
-) -> AnnounceLogEntryReceivedEvent:
+) -> AddLogEntryReceivedEvent:
 
     wire_entry = WireCaseLedgerEntry.model_validate(
         with_times(WireCaseLedgerEntry, entry.model_dump(mode="json"))
     )
-    activity = announce_log_entry_activity(
+    activity = add_log_entry_activity(
         entry=wire_entry,
         actor=sender_actor_id,
         to=[receiver_id],
         at=authored_at(),
     )
-    return cast(AnnounceLogEntryReceivedEvent, received_event(activity))
+    return cast(AddLogEntryReceivedEvent, received_event(activity))
 
 
-def _replica_of(manager: SqliteDataLayer, actor_id: str = VENDOR_ID):
+def _replica_of(
+    manager: SqliteDataLayer, actor_id: str = VENDOR_ID
+) -> SqliteDataLayer:
     """*actor_id*'s replica, seeded with the case exactly as *manager* holds it.
 
     A replica is the case as seeded plus the ledger entries since
@@ -1661,19 +1734,19 @@ def _replica_of(manager: SqliteDataLayer, actor_id: str = VENDOR_ID):
 
 
 def _replay(manager: SqliteDataLayer, replica: SqliteDataLayer) -> None:
-    """Announce every entry of *manager*'s ledger to *replica*, in order."""
+    """Deliver every entry of *manager*'s ledger to *replica* as an Add, in order."""
     _deliver(replica, _case_ledger(manager))
 
 
-def _deliver(replica: SqliteDataLayer, entries) -> None:
-    """Announce each of *entries* to *replica*, in order."""
+def _deliver(replica: SqliteDataLayer, entries: list[CaseLedgerEntry]) -> None:
+    """Deliver each of *entries* to *replica* as an Add, in order."""
     for entry in entries:
         result = run_tree(
             BTBridge(
                 datalayer=replica, wire_render_port=As2WireRenderAdapter()
             ),
-            tree=create_announce_log_entry_tree(
-                sender_rule=AnnounceLedgerEntryReceivedUseCase.sender_entitlement
+            tree=create_add_log_entry_tree(
+                sender_rule=AddLedgerEntryReceivedUseCase.sender_entitlement
             ),
             actor_id=replica.actor_id,
             activity=_make_announce_event(
@@ -1751,7 +1824,7 @@ class TestLeaveCommitsEachClosureStep:
     @pytest.mark.spec("CM-23-021")
     @pytest.mark.spec("CM-23-022")
     @pytest.mark.spec("RMB-14-009")
-    def test_non_owner_leave_from_valid_commits_two_steps(self):
+    def test_non_owner_leave_from_valid_commits_two_steps(self) -> None:
         """A non-owner Leave from Valid commits close_case, V → D, D → C."""
         dl = _make_full_dl()
         _seed_rm(dl, VENDOR_ID, RM.VALID)
@@ -1768,7 +1841,7 @@ class TestLeaveCommitsEachClosureStep:
     @pytest.mark.spec("CM-23-005")
     @pytest.mark.spec("CM-23-014")
     @pytest.mark.spec("CM-23-022")
-    def test_owner_leave_orders_every_entry_before_the_boundary(self):
+    def test_owner_leave_orders_every_entry_before_the_boundary(self) -> None:
         """Owner Leave: close_case, settle, owner steps, CASE_MANAGER's steps.
 
         The owner leaves from Valid (V → D → C) with an embargo Invite still
@@ -1803,7 +1876,9 @@ class TestLeaveCommitsEachClosureStep:
         "leaver_id", [OWNER_ID, VENDOR_ID], ids=["owner", "non-owner"]
     )
     @pytest.mark.spec("CM-23-031")
-    def test_the_leaver_receives_every_step_entry(self, leaver_id: str):
+    def test_the_leaver_receives_every_step_entry(
+        self, leaver_id: str
+    ) -> None:
         """Each of the leaver's status entries is announced to the leaver.
 
         The step that reaches RM.CLOSED included: the leaver is already
@@ -1825,7 +1900,7 @@ class TestLeaveCommitsEachClosureStep:
 
         sent_to_leaver = {
             call.kwargs["entry"].log_object_id
-            for call in sync_port.send_announce_log_entry.call_args_list
+            for call in sync_port.send_add_log_entry.call_args_list
             if call.kwargs["to"] == [leaver_id]
         }
         steps = _ledger_rm_steps(dl, leaver_id)
@@ -1838,7 +1913,9 @@ class TestLeaveCommitsEachClosureStep:
     @pytest.mark.spec("CLP-07-015")
     @pytest.mark.spec("RMB-14-005")
     @pytest.mark.spec("CM-23-026")
-    def test_a_refused_step_keeps_none_of_the_closure(self, monkeypatch):
+    def test_a_refused_step_keeps_none_of_the_closure(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         """V → D written, D → C refused: the act keeps nothing (CLP-07-015).
 
         The Leave's own entry and every closure step are one act, so a step
@@ -1850,7 +1927,7 @@ class TestLeaveCommitsEachClosureStep:
 
         original = CreateParticipantStatusNode.update
 
-        def _refuse_closed(node):
+        def _refuse_closed(node: CreateParticipantStatusNode) -> Status:
             if node._rm_state is RM.CLOSED:
                 return py_trees.common.Status.FAILURE
             return original(node)
@@ -1875,8 +1952,8 @@ class TestLeaveCommitsEachClosureStep:
     @pytest.mark.spec("CM-23-025")
     @pytest.mark.spec("CM-23-026")
     def test_failed_step_commit_leaves_the_case_file_unchanged(
-        self, monkeypatch
-    ):
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         """A step entry that cannot be committed takes the act back (AC-3).
 
         The leaver's participant record and the store's statuses are exactly
@@ -1905,8 +1982,8 @@ class TestLeaveCommitsEachClosureStep:
     @pytest.mark.spec("CLP-07-015")
     @pytest.mark.spec("CM-23-025")
     def test_a_later_step_failing_takes_back_the_committed_one(
-        self, monkeypatch
-    ):
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         """V → D commits, D → C does not: the act keeps neither step."""
         from vultron.core.behaviors.case.nodes.participant import (
             status_entries,
@@ -1925,8 +2002,8 @@ class TestLeaveCommitsEachClosureStep:
 
     @pytest.mark.spec("CM-23-026")
     def test_a_redelivered_leave_completes_the_withdrawn_closure(
-        self, monkeypatch
-    ):
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         """The Leave is not lost: a redelivery walks the closure again."""
         dl = _make_full_dl()
         with monkeypatch.context() as patch:
@@ -1949,8 +2026,8 @@ class TestLeaveCommitsEachClosureStep:
 
     @pytest.mark.spec("CM-23-025")
     def test_crash_in_step_commit_is_an_internal_error_not_a_warning(
-        self, monkeypatch
-    ):
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         """A refused commit fails the node; a bug in the commit raises.
 
         A crash inside the nested commit tree is carried across the hop as
@@ -1982,8 +2059,8 @@ class TestLeaveCommitsEachClosureStep:
     @pytest.mark.spec("CLP-07-013")
     @pytest.mark.spec("CM-23-025")
     def test_a_raise_while_building_a_step_entry_takes_the_steps_back(
-        self, monkeypatch
-    ):
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         """Any raise part-way through the commits takes the act back.
 
         The V -> D entry commits; building the D -> C activity then raises.
@@ -1993,7 +2070,9 @@ class TestLeaveCommitsEachClosureStep:
         original = TriggerActivityAdapter.record_participant_status_added
         built: list[str] = []
 
-        def _raise_on_second(self, *args, **kwargs):
+        def _raise_on_second(
+            self: TriggerActivityAdapter, *args: Any, **kwargs: Any
+        ) -> tuple[str, str]:
             built.append(kwargs["status"].id_)
             if len(built) == 2:
                 raise RuntimeError("simulated factory fault")
@@ -2034,7 +2113,7 @@ class TestTheBoundaryIsTheCaseManagersOwnClosure:
 
     @pytest.mark.spec("CLP-07-013")
     @pytest.mark.spec("CM-23-005")
-    def test_the_boundary_is_the_case_managers_own_status(self):
+    def test_the_boundary_is_the_case_managers_own_status(self) -> None:
         dl = _make_full_dl()
         _close(dl, OWNER_ID, "https://example.org/activities/leave-owner")
 
@@ -2047,7 +2126,7 @@ class TestTheBoundaryIsTheCaseManagersOwnClosure:
         assert snapshot["object"]["rmState"] == RM.CLOSED.value
 
     @pytest.mark.spec("CLP-07-013")
-    def test_the_boundary_follows_the_leaves_own_entry(self):
+    def test_the_boundary_follows_the_leaves_own_entry(self) -> None:
         dl = _make_full_dl()
         _close(dl, OWNER_ID, "https://example.org/activities/leave-owner")
 
@@ -2058,7 +2137,7 @@ class TestTheBoundaryIsTheCaseManagersOwnClosure:
 
     @pytest.mark.spec("CM-23-016")
     @pytest.mark.spec("RSH-08-004")
-    def test_a_replica_closes_the_case_manager_from_the_boundary(self):
+    def test_a_replica_closes_the_case_manager_from_the_boundary(self) -> None:
         """A replica copies the CASE_MANAGER's closure from the boundary
         entry, as it copies any status entry (CM-23-016)."""
         manager = _make_full_dl()
@@ -2075,7 +2154,9 @@ class TestTheBoundaryIsTheCaseManagersOwnClosure:
         assert _latest_rm(replica, CASE_ACTOR_ID) == RM.CLOSED
 
     @pytest.mark.spec("CM-23-002")
-    def test_a_close_with_no_factory_raises_rather_than_half_closing(self):
+    def test_a_close_with_no_factory_raises_rather_than_half_closing(
+        self,
+    ) -> None:
         """No trigger-activity factory is a wiring fault, not a non-owner Leave.
 
         A FAILURE would send the owner arm's Selector down the non-owner path
@@ -2108,7 +2189,9 @@ class TestReplicaAppliesTheClosureSteps:
         "leaver_id", [OWNER_ID, VENDOR_ID], ids=["owner", "non-owner"]
     )
     @pytest.mark.spec("CM-23-023")
-    def test_replica_closes_the_leaver_from_the_ledger(self, leaver_id: str):
+    def test_replica_closes_the_leaver_from_the_ledger(
+        self, leaver_id: str
+    ) -> None:
         """Replaying the CASE_MANAGER's ledger closes the leaver on a replica."""
         manager = _make_full_dl()
         _seed_rm(manager, leaver_id, RM.ACCEPTED)
@@ -2126,7 +2209,7 @@ class TestReplicaAppliesTheClosureSteps:
     @pytest.mark.spec("CM-23-032")
     def test_leavers_replica_closes_only_from_what_it_is_sent(
         self, leaver_id: str
-    ):
+    ) -> None:
         """The leaver's own replica closes on the CASE_MANAGER's entries only.
 
         It writes no ``CLOSED`` of its own when it leaves (the sender side
@@ -2169,7 +2252,9 @@ class TestReplicaAppliesTheClosureSteps:
             assert _case_ledger(manager)[-1].log_index > last_sent
 
     @pytest.mark.spec("CM-23-004")
-    def test_an_earlier_leaver_is_sent_nothing_of_the_owner_close(self):
+    def test_an_earlier_leaver_is_sent_nothing_of_the_owner_close(
+        self,
+    ) -> None:
         """A participant that left first receives no entry of the owner close."""
         manager = _make_full_dl()
         _close(manager, VENDOR_ID, "https://example.org/activities/leave-v")
@@ -2198,7 +2283,7 @@ class TestReplicaAppliesTheClosureSteps:
 
     @pytest.mark.spec("CM-23-016")
     @pytest.mark.spec("CM-23-024")
-    def test_close_case_entry_alone_changes_no_rm_state(self):
+    def test_close_case_entry_alone_changes_no_rm_state(self) -> None:
         """Applying only the close_case entry leaves every RM state as it was."""
         dl = _make_full_dl(store_owner_id=VENDOR_ID)
         _seed_rm(dl, OWNER_ID, RM.VALID)
@@ -2207,8 +2292,8 @@ class TestReplicaAppliesTheClosureSteps:
 
         run_tree(
             BTBridge(datalayer=dl, wire_render_port=As2WireRenderAdapter()),
-            tree=create_announce_log_entry_tree(
-                sender_rule=AnnounceLedgerEntryReceivedUseCase.sender_entitlement
+            tree=create_add_log_entry_tree(
+                sender_rule=AddLedgerEntryReceivedUseCase.sender_entitlement
             ),
             actor_id=VENDOR_ID,
             activity=_make_announce_event(
@@ -2239,7 +2324,7 @@ class TestReplicaAppliesTheClosureSteps:
     @pytest.mark.spec("CM-23-038")
     def test_replica_history_equals_the_case_managers(
         self, leaver_id: str, source: RM | None
-    ):
+    ) -> None:
         """Every closure step the CASE_MANAGER wrote reaches the replica.
 
         The replica's per-actor status history ends identical to the
@@ -2265,8 +2350,8 @@ class TestReplicaAppliesTheClosureSteps:
     @pytest.mark.spec("RSH-09-006")
     @pytest.mark.spec("CM-23-023")
     def test_replica_refusing_a_step_writes_no_step_of_its_own(
-        self, monkeypatch, caplog
-    ):
+        self, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+    ) -> None:
         """A refused step entry is logged and the replica invents nothing.
 
         The replica's participant-status effect refuses the CLOSED entry (a
@@ -2300,8 +2385,8 @@ class TestReplicaAppliesTheClosureSteps:
                         datalayer=replica,
                         wire_render_port=As2WireRenderAdapter(),
                     ),
-                    tree=create_announce_log_entry_tree(
-                        sender_rule=AnnounceLedgerEntryReceivedUseCase.sender_entitlement
+                    tree=create_add_log_entry_tree(
+                        sender_rule=AddLedgerEntryReceivedUseCase.sender_entitlement
                     ),
                     actor_id=VENDOR_ID,
                     activity=_make_announce_event(
@@ -2322,7 +2407,7 @@ class TestReplicaAppliesTheClosureSteps:
 
     @pytest.mark.spec("CM-23-016")
     @pytest.mark.spec("CM-23-023")
-    def test_lagging_replica_writes_no_step_the_ledger_lacks(self):
+    def test_lagging_replica_writes_no_step_the_ledger_lacks(self) -> None:
         """The #4091 case: the replica still has the leaver at VALID.
 
         The CASE_MANAGER has the leaver at DEFERRED, so it writes and records
@@ -2374,7 +2459,7 @@ class TestClosureRMBoundary:
     @pytest.mark.spec("CM-23-038")
     def test_leave_from_closable_rung_records_one_transition(
         self, leaver_id: str, source: RM
-    ):
+    ) -> None:
         """A Leave from R, I, A or D records the single transition to CLOSED.
 
         ``R → C`` is an ordinary RM transition (RMB-14-004), as are ``I → C``,
@@ -2410,7 +2495,7 @@ class TestClosureRMBoundary:
     @pytest.mark.spec("RMB-14-009")
     def test_leave_from_valid_is_recorded_through_deferred(
         self, leaver_id: str
-    ):
+    ) -> None:
         """A Leave from VALID records VALID → DEFERRED, then DEFERRED → CLOSED.
 
         *Valid* has no close edge (VP-02-004), so the closure walks the RM
@@ -2438,7 +2523,7 @@ class TestClosureRMBoundary:
 
     @pytest.mark.spec("RMB-14-005")
     @pytest.mark.spec("CM-23-038")
-    def test_leave_from_start_receives_then_closes(self):
+    def test_leave_from_start_receives_then_closes(self) -> None:
         """A leaver still at RM.START records START → RECEIVED → CLOSED.
 
         ``S → C`` is not in the RM table; the leaver has received the case it
@@ -2474,7 +2559,7 @@ class TestClosureRMBoundary:
     @pytest.mark.spec("CM-23-033")
     def test_case_manager_closure_records_every_rung(
         self, source: RM, path: list[RM]
-    ):
+    ) -> None:
         """Owner Leave records each CASE_MANAGER closure rung on the ledger.
 
         CM-23-005 requires every CASE_MANAGER RM transition to be a
@@ -2504,7 +2589,7 @@ class TestClosureRMBoundary:
         )
 
     @pytest.mark.spec("CM-23-012")
-    def test_owner_leave_leaves_bystander_at_prior_rung(self):
+    def test_owner_leave_leaves_bystander_at_prior_rung(self) -> None:
         """Owner Leave must leave a bystander at exactly its prior RM rung.
 
         Stronger than 'not CLOSED': a vendor seeded at RM.VALID must remain at
@@ -2529,7 +2614,7 @@ class TestClosureRMBoundary:
         )
 
     @pytest.mark.spec("CM-23-012")
-    def test_fanout_leaves_bystander_at_prior_rung(self):
+    def test_fanout_leaves_bystander_at_prior_rung(self) -> None:
         """Fan-out of a close_case entry for OWNER must leave the replica's own
         VENDOR participant at its prior rung (RM.ACCEPTED), not advance it."""
         dl = _make_full_dl(store_owner_id=VENDOR_ID)
@@ -2540,8 +2625,8 @@ class TestClosureRMBoundary:
             entry=entry, sender_actor_id=CASE_ACTOR_ID
         )
 
-        tree = create_announce_log_entry_tree(
-            sender_rule=AnnounceLedgerEntryReceivedUseCase.sender_entitlement
+        tree = create_add_log_entry_tree(
+            sender_rule=AddLedgerEntryReceivedUseCase.sender_entitlement
         )
         run_tree(
             BTBridge(datalayer=dl, wire_render_port=As2WireRenderAdapter()),
@@ -2581,7 +2666,7 @@ def _seed_active_embargo(
         end_time=days_from_now(45),
     )
     dl.save(embargo)
-    activate(case, embargo.id_)
+    activate(case, embargo)
     if em_state == EM.REVISE:
         revision = make(
             EmbargoEvent,
@@ -2590,7 +2675,7 @@ def _seed_active_embargo(
             end_time=days_from_now(60),
         )
         dl.save(revision)
-        propose(case, revision.id_)
+        propose(case, revision)
     assert case.em_state == em_state
     dl.save(case)
     write_consent_rows(dl, case)
@@ -2614,7 +2699,9 @@ class TestOwnerLeaveDuringActiveEmbargo:
 
     @pytest.mark.parametrize("em_state", [EM.ACTIVE, EM.REVISE])
     @pytest.mark.spec("CM-23-034")
-    def test_owner_leave_during_embargo_runs_no_closure(self, em_state):
+    def test_owner_leave_during_embargo_runs_no_closure(
+        self, em_state: EM
+    ) -> None:
         """Owner Leave under an active/revise embargo advances no one to
         RM.CLOSED, so the case is not fully closed (AC-1)."""
         dl = _make_full_dl()
@@ -2632,7 +2719,8 @@ class TestOwnerLeaveDuringActiveEmbargo:
 
         # HP-01-003: a refused close is a refusal, not "processed".
         assert result.disposition == HandlerDisposition.REFUSED
-        assert result.reason is not None and "embargo" in result.reason
+        assert result.reason is not None
+        assert "embargo" in result.reason
 
         assert RM.CLOSED not in _participant_rm_states(dl, OWNER_ID), (
             "Owner must NOT reach RM.CLOSED while an embargo is live"
@@ -2649,7 +2737,7 @@ class TestOwnerLeaveDuringActiveEmbargo:
     @pytest.mark.spec("HP-01-003")
     def test_owner_leave_during_embargo_is_refused_for_the_guards_reason(
         self,
-    ):
+    ) -> None:
         """The runner reads the close's refusal from the failing guard, with
         the tree's label ahead of it; no handler reading decides it
         (ADR-0195)."""
@@ -2674,7 +2762,9 @@ class TestOwnerLeaveDuringActiveEmbargo:
         )
 
     @pytest.mark.spec("HP-01-003")
-    def test_a_run_failing_before_the_close_is_refused_for_its_leaf(self):
+    def test_a_run_failing_before_the_close_is_refused_for_its_leaf(
+        self,
+    ) -> None:
         """A run that fails at intake, before the close arm runs, is refused
         for the failing node's reason; no handler reading names the close
         that never ran (ADR-0195)."""
@@ -2702,7 +2792,7 @@ class TestOwnerLeaveDuringActiveEmbargo:
     @pytest.mark.spec("CM-23-011")
     @pytest.mark.spec("CLP-02-005")
     @pytest.mark.spec("CLP-05-001")
-    def test_owner_leave_during_embargo_sends_refuse_to_owner(self):
+    def test_owner_leave_during_embargo_sends_refuse_to_owner(self) -> None:
         """The refusal is answered with the refusal notice, a ``Refuse`` of
         the Leave, addressed back to the owner (CM-23-011, ADR-0196).
 
@@ -2750,7 +2840,9 @@ class TestOwnerLeaveDuringActiveEmbargo:
 
     @pytest.mark.spec("CM-23-035")
     @pytest.mark.spec("CM-23-037")
-    def test_refused_owner_leave_commits_nothing_and_keeps_the_embargo(self):
+    def test_refused_owner_leave_commits_nothing_and_keeps_the_embargo(
+        self,
+    ) -> None:
         """The refusal commits no close_case entry and ends no embargo."""
         dl = _make_full_dl()
         _seed_active_embargo(dl, em_state=EM.ACTIVE)
@@ -2766,7 +2858,8 @@ class TestOwnerLeaveDuringActiveEmbargo:
         )
 
         assert result.disposition == HandlerDisposition.REFUSED
-        assert result.reason is not None and "embargo" in result.reason
+        assert result.reason is not None
+        assert "embargo" in result.reason
         assert _case_ledger(dl) == [], (
             "A refused owner-close commits no close_case entry (CM-23-035)"
         )
@@ -2777,7 +2870,7 @@ class TestOwnerLeaveDuringActiveEmbargo:
         )
 
     @pytest.mark.spec("CM-23-036")
-    def test_close_proceeds_after_embargo_terminated(self):
+    def test_close_proceeds_after_embargo_terminated(self) -> None:
         """After the embargo is terminated, re-issuing the owner Leave runs the
         full CM-23-002 closure sequence (AC-3)."""
         dl = _make_full_dl()
@@ -2821,7 +2914,7 @@ class TestOwnerLeaveDuringActiveEmbargo:
         )
 
     @pytest.mark.spec("CM-23-034")
-    def test_owner_close_not_closed_when_refuse_emit_cannot_run(self):
+    def test_owner_close_not_closed_when_refuse_emit_cannot_run(self) -> None:
         """If the refusal notice cannot be sent (no trigger_activity port),
         the embargoed owner close must still NOT close the case.
 
@@ -2844,7 +2937,8 @@ class TestOwnerLeaveDuringActiveEmbargo:
             )
         )
         assert result.disposition == HandlerDisposition.REFUSED
-        assert result.reason is not None and "embargo" in result.reason
+        assert result.reason is not None
+        assert "embargo" in result.reason
 
         assert RM.CLOSED not in _participant_rm_states(dl, OWNER_ID), (
             "Owner must NOT reach RM.CLOSED when the notice could not be sent"
@@ -2869,7 +2963,7 @@ class TestOwnerCloseRefusalIsCaseManagerGated:
     @pytest.mark.spec("BT-17-001")
     @pytest.mark.spec("CM-23-011")
     @pytest.mark.spec("HP-01-005")
-    def test_non_manager_replica_emits_no_refuse_during_embargo(self):
+    def test_non_manager_replica_emits_no_refuse_during_embargo(self) -> None:
         """A non-manager replica answers nothing: no Refuse is queued.
 
         Runs the receive tree in the VENDOR's own store (``store_owner_id``)
@@ -2905,7 +2999,7 @@ class TestOwnerCloseRefusalIsCaseManagerGated:
 
     @pytest.mark.spec("BT-17-001")
     @pytest.mark.spec("CM-23-011")
-    def test_non_manager_replica_closes_nothing_during_embargo(self):
+    def test_non_manager_replica_closes_nothing_during_embargo(self) -> None:
         """The replica also writes no closure state and no closure entry.
 
         The whole close is CASE_MANAGER business; a replica
@@ -2931,7 +3025,9 @@ class TestOwnerCloseRefusalIsCaseManagerGated:
         assert not _case_is_fully_closed(dl)
 
     @pytest.mark.spec("HP-01-005")
-    def test_non_manager_replica_refuses_a_leave_from_the_case_manager(self):
+    def test_non_manager_replica_refuses_a_leave_from_the_case_manager(
+        self,
+    ) -> None:
         """A Leave the sender guard admits at a replica is still refused.
 
         The Case Owner's Leave above never reaches the gate: the replica's
@@ -2970,7 +3066,7 @@ def _case_actor_rm_entry_states(dl: SqliteDataLayer) -> list[RM]:
             e
             for e in dl.list_objects("CaseLedgerEntry")
             if isinstance(e, CaseLedgerEntry)
-            and e.case_id == CASE_ID
+            and e.context == CASE_ID
             and e.semantic_type == "add_participant_status_to_participant"
             and (e.payload_snapshot or {})
             .get("object", {})
@@ -2994,7 +3090,7 @@ def _case_actor_rm_closed_entries(dl: SqliteDataLayer) -> list:
         e
         for e in dl.list_objects("CaseLedgerEntry")
         if isinstance(e, CaseLedgerEntry)
-        and getattr(e, "case_id", None) == CASE_ID
+        and getattr(e, "context", None) == CASE_ID
         and getattr(e, "semantic_type", None)
         == "add_participant_status_to_participant"
         and (e.payload_snapshot or {}).get("object", {}).get("attributedTo")
@@ -3018,7 +3114,9 @@ class TestCaseActorRMClosedRecordingFailsClosed:
     """
 
     @staticmethod
-    def _fail_case_actor_commits(monkeypatch, dl: SqliteDataLayer) -> None:
+    def _fail_case_actor_commits(
+        monkeypatch: MonkeyPatch, dl: SqliteDataLayer
+    ) -> None:
         """Fail only the commits of the CaseActor's own closure steps."""
         from vultron.core.behaviors.case.nodes.participant import (
             status_entries,
@@ -3034,7 +3132,9 @@ class TestCaseActorRMClosedRecordingFailsClosed:
         fail_commits(monkeypatch, status_entries, when=_case_actors)
 
     @pytest.fixture
-    def rm_closed_node_without_port(self, monkeypatch):
+    def rm_closed_node_without_port(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         """Blind only the RM closure recording nodes to the trigger port."""
         from vultron.core.behaviors.case.nodes.leave.record import (
             CommitRMClosureEntriesNode,
@@ -3042,7 +3142,7 @@ class TestCaseActorRMClosedRecordingFailsClosed:
 
         original = CommitRMClosureEntriesNode.initialise
 
-        def _initialise_without_port(node) -> None:
+        def _initialise_without_port(node: CommitRMClosureEntriesNode) -> None:
             original(node)
             node.trigger_activity_factory = None
 
@@ -3054,7 +3154,9 @@ class TestCaseActorRMClosedRecordingFailsClosed:
 
     @pytest.mark.spec("CM-23-005")
     @pytest.mark.spec("CLP-07-013")
-    def test_failed_commit_leaves_the_case_actor_unchanged(self, monkeypatch):
+    def test_failed_commit_leaves_the_case_actor_unchanged(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         """AC-3: the CaseActor's record is as it was, and the case stays open."""
         dl = _make_full_dl()
         before = _case_file(dl, CASE_ACTOR_ID)
@@ -3080,7 +3182,9 @@ class TestCaseActorRMClosedRecordingFailsClosed:
 
     @pytest.mark.spec("CM-23-005")
     @pytest.mark.spec("CLP-07-015")
-    def test_failed_commit_keeps_none_of_the_owners_steps(self, monkeypatch):
+    def test_failed_commit_keeps_none_of_the_owners_steps(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         """The owner's steps and the CaseActor's are one act: none stays."""
         dl = _make_full_dl()
         self._fail_case_actor_commits(monkeypatch, dl)
@@ -3093,8 +3197,8 @@ class TestCaseActorRMClosedRecordingFailsClosed:
 
     @pytest.mark.spec("CM-23-002")
     def test_a_redelivered_owner_leave_completes_the_closure(
-        self, monkeypatch
-    ):
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         """The failed closure heals on redelivery, through the owner arm."""
         dl = _make_full_dl()
         with monkeypatch.context() as patch:
@@ -3111,7 +3215,9 @@ class TestCaseActorRMClosedRecordingFailsClosed:
 
     @pytest.mark.spec("CM-23-014")
     @pytest.mark.spec("CLP-07-015")
-    def test_a_failed_closure_keeps_no_invite_expiry(self, monkeypatch):
+    def test_a_failed_closure_keeps_no_invite_expiry(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         """Settling runs before the closure steps, but it is part of the same
         act: a closure step that does not commit keeps none of the expiries,
         and the redelivered Leave expires each Invite exactly once."""
@@ -3140,7 +3246,7 @@ class TestCaseActorRMClosedRecordingFailsClosed:
 
     @pytest.mark.spec("CM-23-002")
     @pytest.mark.spec("CM-23-050")
-    def test_a_closed_owners_leave_closes_the_open_case(self):
+    def test_a_closed_owners_leave_closes_the_open_case(self) -> None:
         """A Case Owner whose own closure is recorded on a case that is not
         fully closed is not repeating its Leave: the Leave closes the case
         (CM-23-018 exception), committing only the steps still owed."""
@@ -3161,8 +3267,8 @@ class TestCaseActorRMClosedRecordingFailsClosed:
     @pytest.mark.spec("CM-23-005")
     @pytest.mark.spec("ARCH-15-001")
     def test_missing_port_raises_and_writes_nothing(
-        self, rm_closed_node_without_port
-    ):
+        self, rm_closed_node_without_port: None
+    ) -> None:
         """No TriggerActivityPort is a wiring fault: raise, keep no step."""
         dl = _make_full_dl()
         before = _case_file(dl, OWNER_ID)
@@ -3189,7 +3295,9 @@ class TestCaseActorRMClosedRecordingIsRoleGated:
 
     @pytest.mark.spec("CLP-09-001")
     @pytest.mark.spec("VP-17-001")
-    def test_non_case_manager_receiver_commits_no_canonical_entry(self):
+    def test_non_case_manager_receiver_commits_no_canonical_entry(
+        self,
+    ) -> None:
         """A receiver without the CASE_MANAGER role authors nothing."""
         dl = _make_full_dl()
         case = dl.read(CASE_ID)
@@ -3216,7 +3324,7 @@ class TestCaseActorRMClosedRecordingIsRoleGated:
         )
 
     @pytest.mark.spec("CM-23-005")
-    def test_case_manager_receiver_still_commits_the_entry(self):
+    def test_case_manager_receiver_still_commits_the_entry(self) -> None:
         """Control: the gate does not block the CASE_MANAGER itself."""
         dl = _make_full_dl()
         run_in_act(

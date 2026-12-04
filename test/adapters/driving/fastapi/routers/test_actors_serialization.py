@@ -20,18 +20,27 @@ class (HTTP-08-001).
 #  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 
+from collections.abc import Iterator
+
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from test.support.objects import make
 from vultron.adapters.driven.actor_hosts import canonical_actor_uri
+from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.adapters.driven.db_record import object_to_record
 from vultron.adapters.driving.fastapi.routers import (
     actors as actors_router,
     datalayer as datalayer_router,
 )
 from vultron.adapters.utils import strip_id_prefix
+from vultron.core.models.actor import (
+    CoreActor,
+    VultronOrganization,
+    VultronPerson,
+    VultronService,
+)
 from vultron.wire.as2.vocab.objects.embargo_policy import as_EmbargoPolicy
 from vultron.wire.as2.vocab.objects.vultron_actor import (
     as_VultronApplication,
@@ -46,7 +55,7 @@ def _route_key(object_id: str) -> str:
     return strip_id_prefix(object_id)
 
 
-def _host_actor(actor):
+def _host_actor(actor: CoreActor) -> SqliteDataLayer:
     """Make the node *host* *actor*, then seed its record in its own store.
 
     ``GET /actors/`` enumerates the actors this node hosts, and under ADR-0073
@@ -66,13 +75,15 @@ def _host_actor(actor):
 
 
 @pytest.fixture
-def client_actors(datalayer):
+def client_actors(datalayer: SqliteDataLayer) -> Iterator[TestClient]:
     from fastapi import Path as FastAPIPath
 
     from vultron.adapters.driven.datalayer_sqlite import get_datalayer
     from vultron.adapters.driving.fastapi.deps import get_actor_dl
 
-    def _in_memory_actor_dl(actor_id: str = FastAPIPath(...)):
+    def _in_memory_actor_dl(
+        actor_id: str = FastAPIPath(...),
+    ) -> SqliteDataLayer:
         """Per-actor override: the addressed actor's own in-memory store.
 
         Overriding with a single fixed DataLayer would defeat the routing this
@@ -95,13 +106,15 @@ def client_actors(datalayer):
 
 
 @pytest.fixture
-def client_datalayer(datalayer):
+def client_datalayer(datalayer: SqliteDataLayer) -> Iterator[TestClient]:
     from fastapi import Path as FastAPIPath
 
     from vultron.adapters.driven.datalayer_sqlite import get_datalayer
     from vultron.adapters.driving.fastapi.deps import get_actor_dl
 
-    def _in_memory_actor_dl(actor_id: str = FastAPIPath(...)):
+    def _in_memory_actor_dl(
+        actor_id: str = FastAPIPath(...),
+    ) -> SqliteDataLayer:
         return get_datalayer(
             canonical_actor_uri(actor_id), db_url="sqlite:///:memory:"
         )
@@ -123,8 +136,7 @@ def _embargo_policy(actor_id: str) -> as_EmbargoPolicy:
 
     return make(
         as_EmbargoPolicy,
-        actor_id=actor_id,
-        inbox=f"{actor_id}/inbox",
+        attributed_to=actor_id,
         preferred_duration=timedelta(days=90),
     )
 
@@ -135,7 +147,7 @@ def _embargo_policy(actor_id: str) -> as_EmbargoPolicy:
 # store for an id ending in that segment, so an id under some other authority
 # can never be addressed on this node — it is not an actor this node hosts.
 @pytest.fixture
-def vultron_person():
+def vultron_person() -> VultronPerson:
     return make(
         as_VultronPerson,
         name="Alice",
@@ -145,7 +157,7 @@ def vultron_person():
 
 
 @pytest.fixture
-def vultron_organization():
+def vultron_organization() -> VultronOrganization:
     return make(
         as_VultronOrganization,
         name="ACME Corp",
@@ -155,7 +167,7 @@ def vultron_organization():
 
 
 @pytest.fixture
-def vultron_service():
+def vultron_service() -> VultronService:
     return make(
         as_VultronService,
         name="VulnBot",
@@ -165,7 +177,7 @@ def vultron_service():
 
 
 @pytest.fixture
-def vultron_application():
+def vultron_application() -> as_VultronApplication:
     return make(
         as_VultronApplication,
         name="VulnApp",
@@ -175,7 +187,7 @@ def vultron_application():
 
 
 @pytest.fixture
-def vultron_group():
+def vultron_group() -> as_VultronGroup:
     return make(
         as_VultronGroup,
         name="VulnGroup",
@@ -190,7 +202,7 @@ def vultron_group():
 
 
 @pytest.mark.parametrize(
-    "fixture_name,actor_type",
+    ("fixture_name", "actor_type"),
     [
         ("vultron_person", "Person"),
         ("vultron_organization", "Organization"),
@@ -200,8 +212,12 @@ def vultron_group():
     ],
 )
 def test_get_actors_list_includes_embargo_policy(
-    client_actors, datalayer, request, fixture_name, actor_type
-):
+    client_actors: TestClient,
+    datalayer: SqliteDataLayer,
+    request: pytest.FixtureRequest,
+    fixture_name: str,
+    actor_type: str,
+) -> None:
     """GET /actors/ MUST include embargo_policy for Vultron actor subtypes.
 
     Regression test for HTTP-08-001 violation where response_model=list[as_Actor]
@@ -237,7 +253,7 @@ def test_get_actors_list_includes_embargo_policy(
 
 
 @pytest.mark.parametrize(
-    "fixture_name,actor_type",
+    ("fixture_name", "actor_type"),
     [
         ("vultron_person", "Person"),
         ("vultron_organization", "Organization"),
@@ -247,8 +263,12 @@ def test_get_actors_list_includes_embargo_policy(
     ],
 )
 def test_get_actor_by_id_includes_embargo_policy(
-    client_actors, datalayer, request, fixture_name, actor_type
-):
+    client_actors: TestClient,
+    datalayer: SqliteDataLayer,
+    request: pytest.FixtureRequest,
+    fixture_name: str,
+    actor_type: str,
+) -> None:
     """GET /actors/{actor_id} MUST include embargo_policy for Vultron actor subtypes.
 
     Regression test for HTTP-08-001 violation where response_model=as_Actor +
@@ -267,7 +287,7 @@ def test_get_actor_by_id_includes_embargo_policy(
 
 
 @pytest.mark.parametrize(
-    "fixture_name,actor_type",
+    ("fixture_name", "actor_type"),
     [
         ("vultron_person", "Person"),
         ("vultron_organization", "Organization"),
@@ -277,8 +297,12 @@ def test_get_actor_by_id_includes_embargo_policy(
     ],
 )
 def test_get_actor_profile_includes_embargo_policy(
-    client_actors, datalayer, request, fixture_name, actor_type
-):
+    client_actors: TestClient,
+    datalayer: SqliteDataLayer,
+    request: pytest.FixtureRequest,
+    fixture_name: str,
+    actor_type: str,
+) -> None:
     """GET /actors/{actor_id}/profile MUST preserve subtype fields."""
     actor = request.getfixturevalue(fixture_name)
     _host_actor(actor)
@@ -301,7 +325,9 @@ def test_get_actor_profile_includes_embargo_policy(
     "actor_type",
     ["Person", "Organization", "Service", "Application", "Group"],
 )
-def test_post_actors_create_returns_actor_type(client_actors, actor_type):
+def test_post_actors_create_returns_actor_type(
+    client_actors: TestClient, actor_type: str
+) -> None:
     """POST /actors/ MUST return the concrete actor type field.
 
     Regression test for HTTP-08-001 violation where -> as_Actor return
@@ -319,8 +345,10 @@ def test_post_actors_create_returns_actor_type(client_actors, actor_type):
 
 
 def test_post_actors_idempotency_returns_full_actor(
-    client_actors, datalayer, vultron_person
-):
+    client_actors: TestClient,
+    datalayer: SqliteDataLayer,
+    vultron_person: VultronPerson,
+) -> None:
     """POST /actors/ idempotency path MUST return all subclass fields.
 
     Regression test for HTTP-08-001 violation where the idempotency branch used
@@ -349,8 +377,10 @@ def test_post_actors_idempotency_returns_full_actor(
 
 
 def test_datalayer_get_actors_includes_embargo_policy(
-    client_datalayer, datalayer, vultron_person
-):
+    client_datalayer: TestClient,
+    datalayer: SqliteDataLayer,
+    vultron_person: VultronPerson,
+) -> None:
     """GET /datalayer/Actors/ MUST include embargo_policy for Vultron actor subtypes.
 
     Regression test for HTTP-08-001 violation where -> dict[str, as_Actor]

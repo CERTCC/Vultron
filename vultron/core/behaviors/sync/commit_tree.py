@@ -6,10 +6,15 @@ from typing import TYPE_CHECKING, Any
 
 import py_trees
 
+from vultron.core.behaviors.act_key_scope import with_act_keys
+from vultron.core.behaviors.act_keys import (
+    CASE_ID,
+    OBJECT_ID,
+    PAYLOAD_SNAPSHOT,
+)
 from vultron.core.behaviors.act_transaction import ActTransaction
 from vultron.core.behaviors.bridge import BTBridge
 from vultron.core.behaviors.case_id_scope import with_case_id
-from vultron.errors import VultronBTInternalError
 
 if TYPE_CHECKING:
     from vultron.core.ports.case_outbox import CaseOutboxPersistence
@@ -24,6 +29,7 @@ from vultron.core.behaviors.sync.nodes import (
     ReconstructChainTailNode,
     RequireSyncPortNode,
 )
+from vultron.errors import VultronLedgerCommitRefusedError
 
 
 def create_commit_log_entry_tree(
@@ -91,18 +97,25 @@ def create_commit_log_entry_tree(
                     # that cannot be announced is a silent fork (#4113).
                     RequireSyncPortNode(name="RequireSyncPort"),
                     *freshness,
-                    ReconstructChainTailNode(
-                        case_id=case_id, name="ReconstructChainTail"
+                    with_case_id(
+                        ReconstructChainTailNode(name="ReconstructChainTail"),
+                        case_id,
                     ),
-                    CreateLogEntryNode(
-                        case_id=case_id,
-                        object_id=object_id,
-                        semantic_type=semantic_type,
-                        payload_snapshot=payload_snapshot,
-                        name="CreateLogEntry",
+                    with_act_keys(
+                        CreateLogEntryNode(
+                            semantic_type=semantic_type,
+                            name="CreateLogEntry",
+                        ),
+                        {
+                            CASE_ID: case_id,
+                            OBJECT_ID: object_id,
+                            PAYLOAD_SNAPSHOT: payload_snapshot,
+                        },
                     ),
                     PersistLogEntryNode(name="PersistLogEntry"),
-                    FanOutLogEntryNode(case_id=case_id, name="FanOutLogEntry"),
+                    with_case_id(
+                        FanOutLogEntryNode(name="FanOutLogEntry"), case_id
+                    ),
                 ],
             ),
         ],
@@ -130,9 +143,9 @@ def commit_emitted_activity(
     (SYNC-09-002, ADR-0119).  The caller runs the queue write and this
     commit in one transaction, so the activity is not delivered before the
     entry commits (OX-03-002, ADR-0146).  Returns the decoded snapshot;
-    raises ``RuntimeError`` when the ledger refused the commit, so a caller
-    that is itself a BT node fails and its act rolls the queued activity
-    back, and
+    raises :class:`~vultron.errors.VultronLedgerCommitRefusedError` when the
+    ledger refused the commit, so a caller that is itself a BT node fails
+    and its act rolls the queued activity back, and
     :class:`~vultron.errors.VultronBTInternalError` when the nested commit
     failed on an internal error, so no caller absorbs it as a refusal
     (ADR-0095).
@@ -160,16 +173,14 @@ def commit_emitted_activity(
         actor_id=actor_id,
         **context,
     )
-    if result.internal_error:
-        # Carry the nested bridge's classification across the hop: a missing
-        # sync port or a crash in the commit tree is our fault, never a
-        # refusal a caller may absorb (ADR-0095, #4113).
-        raise VultronBTInternalError(
-            f"nested ledger commit for {semantic_type}/{activity_id} failed:"
-            f" {result.feedback_message}"
-        )
+    # Carry the nested bridge's classification across the hop: a missing sync
+    # port or a crash in the commit tree is our fault, never a refusal a
+    # caller may absorb (ADR-0095, #4113).
+    result.raise_if_internal(
+        f"nested ledger commit for {semantic_type}/{activity_id}"
+    )
     if result.status != py_trees.common.Status.SUCCESS:
-        raise RuntimeError(
+        raise VultronLedgerCommitRefusedError(
             f"ledger commit failed for {semantic_type}/{activity_id}:"
             f" {result.feedback_message}"
         )

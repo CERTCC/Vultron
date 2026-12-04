@@ -368,7 +368,7 @@ groups:
       again. The dead-letter store keeps the item and its last error, so an operator
       can find the cause.
     verification: >-
-      `test_a_replay_that_does_not_rebuild_is_retried_then_dead_lettered` and
+      `test_a_replay_whose_reparse_raises_is_retried_then_dead_lettered` and
       `test_a_failing_replay_is_answered_only_when_dead_lettered` in
       `test/adapters/driving/fastapi/test_inbox_queue_drain.py` show that an item
       that reaches the attempt limit appears in the dead-letter store with its last
@@ -404,7 +404,7 @@ groups:
       failure.
     verification: >-
       `test_a_protocol_violation_is_dropped_and_answered_at_once` and
-      `test_a_protocol_violation_in_the_rebuild_is_dropped` in
+      `test_a_protocol_violation_in_the_reparse_is_dropped` in
       `test/adapters/driving/fastapi/test_inbox_queue_drain.py` show that such an
       item is dropped on the first attempt.
     relationships:
@@ -744,15 +744,15 @@ groups:
       (IE-10-001). The endpoint MUST refuse the delivery when its sealed received body
       (VM-08-002) is not exactly the body held for that id. The held body is the
       deferred record's while the first delivery is still deferred, else the body intake
-      recorded. This applies to every activity type, including an
-      `Announce(CaseLedgerEntry)` that ingress hydrates in place (SYNC-13-004).
+      recorded. This applies to every activity type, `Add(CaseLedgerEntry)` included
+      (SYNC-13-004).
     rationale: >-
       An activity id names one activity (ID-01-001). A second body under a held id is a
       sender bug or a changed version of what was said. The comparison uses the exact
       sealed text of each body (a SHA-256 digest), so no rule decides which differences
       count. The inbox answers 202 before it processes the activity (IE-05-002), so the
       refusal is the inbox outcome, not an HTTP status. The already-stored gate
-      (SYNC-12-003) still answers a same-body repeat of an `Announce(CaseLedgerEntry)`.
+      (SYNC-12-003) still answers a same-body repeat of an `Add(CaseLedgerEntry)`.
     note: >-
       Known limitation: the sealed text is the body as the parser decoded and
       re-serialized it, so two bodies that differ only in how they are written, such
@@ -765,11 +765,11 @@ groups:
       and `::test_a_different_body_under_an_archived_id_is_refused` assert that a
       different body under a deferred id, and under an archived id, is refused
       through `process_payload`;
-      `::test_a_different_body_under_an_archived_ledger_announce_id_is_refused` and
-      `::test_a_different_body_under_a_held_ledger_announce_id_is_refused` assert the
-      same for an `Announce(CaseLedgerEntry)`, and
-      `::test_a_repeat_of_an_archived_ledger_announce_is_hydrated_in_place` that its
-      same-body repeat still takes the in-place path to the SYNC-12-003 gate;
+      `::test_a_different_body_under_an_archived_ledger_add_id_is_refused` and
+      `::test_a_different_body_under_a_held_ledger_add_id_is_refused` assert the
+      same for an `Add(CaseLedgerEntry)`, and
+      `::test_a_repeat_of_an_archived_ledger_add_reaches_the_stored_gate` that its
+      same-body repeat still reaches the SYNC-12-003 gate;
       `::test_a_body_that_differs_only_in_key_order_is_refused` pins the exact match.
     relationships:
     - rel_type: extends
@@ -830,6 +830,32 @@ groups:
       the sender.
     relationships:
     - rel_type: extends
+      spec_id: IE-10-002
+  - id: IE-10-006
+    priority: MUST
+    kind: project
+    statement: >-
+      The endpoint MUST refuse a delivery that embeds an act under an id the receiving
+      actor holds as an act of a different actor.
+    rationale: >-
+      An activity id names one act (ID-01-001), so an embedded act naming another
+      actor than the held act under its id is not that act. Only the two actors are
+      compared, never the content, so no held record stands in for the carried one
+      (ADR-0224). This closes the forgery SIG-03-006 cannot see: an answer that
+      embeds the other side's act under its id but as the sender's own, which the
+      sender's proof covers.
+    verification: >-
+      `test/adapters/driving/fastapi/test_received_routed_as_sent.py` delivers an
+      `Accept` embedding the receiver's own `Invite` id as another actor's act through
+      the inbox and asserts that it is refused before any handler runs and that
+      nothing is stored, and the same for one embedding it as the sender's own
+      act, and that the same `Accept` embedding the `Invite` as its actor made it
+      routes. The same file asserts the rule where the receiver holds the act
+      only as a received record: the actor is read from the record's sealed body,
+      or from a receipt stub's recorded sender, and an embedded act naming
+      another actor is refused while one naming that actor routes.
+    relationships:
+    - rel_type: refines
       spec_id: IE-10-002
 - id: IE-11
   title: Activity Addressing

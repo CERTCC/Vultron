@@ -29,6 +29,7 @@ import logging
 from py_trees.common import Status
 from py_trees.ports import NoDataAvailable
 
+from vultron.core.behaviors.act_keys import CASE_ACTOR_ID
 from vultron.core.behaviors.helpers import (
     DataLayerActionWithPorts,
     PortInformation,
@@ -40,6 +41,7 @@ from vultron.core.behaviors.status.nodes.threat_termination import (  # noqa: F4
     pxa_embargo_teardown_bt,
     read_pxa_state,
 )
+from vultron.errors import VultronRefusalError
 
 logger = logging.getLogger(__name__)
 
@@ -47,7 +49,7 @@ logger = logging.getLogger(__name__)
 class EmitCloseCaseNode(_EmitSingleActivityBase):
     """Step 5 emit: Queue a ``Leave(VulnerabilityCase)`` to the Case Manager.
 
-    Reads ``case_manager_id`` from the blackboard (written by the preceding
+    Reads ``case_actor_id`` from the blackboard (written by the preceding
     :class:`~vultron.core.behaviors.sender.nodes.actions.ResolveCaseManagerNode`)
     and calls ``trigger_activity_factory.close_case(...)`` to create and queue
     the activity.
@@ -55,7 +57,8 @@ class EmitCloseCaseNode(_EmitSingleActivityBase):
     Returns SUCCESS when the activity is queued successfully or when
     ``trigger_activity_factory`` is absent (best-effort: receive-side paths
     intentionally omit the factory).
-    Returns FAILURE only on an unexpected exception during activity creation.
+    Returns FAILURE when the factory refuses the activity (a
+    ``VultronError``); any other error leaves the tree (BTND-09-004).
 
     Per DEMOMA-07-003 step 5, DEMOMA-07-006.
     """
@@ -64,24 +67,24 @@ class EmitCloseCaseNode(_EmitSingleActivityBase):
         self,
         case_id: str | None,
         name: str | None = None,
-    ):
+    ) -> None:
         super().__init__(name=name or self.__class__.__name__)
         self.case_id = case_id
 
     INPUT_PORTS: dict[str, PortInformation] = {
         **DataLayerActionWithPorts.INPUT_PORTS,
-        "case_manager_id": PortInformation(data_type=str, required=False),
+        CASE_ACTOR_ID.name: PortInformation(data_type=str, required=False),
     }
 
     @classmethod
     def _domain_port_remappings(cls) -> dict[str, str]:
-        return {"case_manager_id": "/case_manager_id"}
+        return {CASE_ACTOR_ID.name: CASE_ACTOR_ID.path}
 
     def initialise(self) -> None:
         super().initialise()
         try:
             self.case_manager_id: str | None = self.get_input(
-                "case_manager_id"
+                CASE_ACTOR_ID.name
             )
         except NoDataAvailable, NotImplementedError:
             self.case_manager_id = None
@@ -101,7 +104,7 @@ class EmitCloseCaseNode(_EmitSingleActivityBase):
         case_manager_id = self.case_manager_id
         if not case_manager_id:
             self.feedback_message = (
-                f"EmitCloseCase: case_manager_id not set on blackboard"
+                f"EmitCloseCase: case_actor_id not set on blackboard"
                 f" for case '{self.case_id}' — cannot emit"
             )
             self.logger.warning("%s", self.feedback_message)
@@ -122,7 +125,7 @@ class EmitCloseCaseNode(_EmitSingleActivityBase):
                 activity_id,
                 case_manager_id,
             )
-        except Exception as e:  # noqa: BLE001  # ruff-baseline #3768
+        except VultronRefusalError as e:
             self.feedback_message = (
                 f"EmitCloseCase: failed to emit close_case: {e}"
             )

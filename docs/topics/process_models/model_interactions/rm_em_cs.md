@@ -213,7 +213,7 @@ stateDiagram-v2
 
     In multi-party cases, where some Vendors are likely to reach $q^{cs} \in VF\cdot\cdot\cdot\cdot$ before others,
 
-    - Participants MAY propose an embargo extension to allow trailing Vendors to catch up before publication.
+    - Participants MAY propose an embargo extension to allow Vendors whose fixes are not ready yet to catch up before publication.
     - Participants SHOULD accept reasonable extension proposals for such purposes when possible (e.g., when other constraints could still be met by the extended deadline).
 
 ## Fix Deployed

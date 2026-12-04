@@ -145,7 +145,7 @@ ProcessRMMessagesBt = sequence_node(
 )
 
 
-def main():
+def main() -> None:
     show_graph(ProcessRMMessagesBt)
 
 

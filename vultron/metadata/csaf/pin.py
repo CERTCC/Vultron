@@ -10,10 +10,10 @@
 #  ("Third Party Software"). See LICENSE.md for more details.
 #  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
-"""The one record of the CSAF 2.1 draft revision this codebase follows (CSAF-05-001).
+"""The one record of the CSAF 2.1 revision this codebase follows (CSAF-05-001).
 
-Every CSAF 2.1 draft uses the same ``$schema`` value, so a document cannot say
-which draft it follows. ``third_party/csaf/pin.json`` names the revision once,
+Every revision of CSAF 2.1 uses the same ``$schema`` value, so a document cannot
+say which revision it follows. ``third_party/csaf/pin.json`` names the revision once,
 and the pinned local copy, the generated models and the crosswalk pages all
 read it. The copy and the record are third-party files outside ``vultron/``;
 only the regeneration script, the corpus script and the tests read them, never
@@ -48,11 +48,11 @@ PINNED_COPY_DIR = THIRD_PARTY_CSAF_DIR / "schemas"
 #: They are not schemas, so the pin record does not list them.
 LICENCE_FILE_NAMES = frozenset({"LICENSE", "NOTICE"})
 #: The package the models generated from the pinned local copy live in.
-MODELS_DIR = _REPO_ROOT / "vultron" / "wire" / "csaf" / "models"
+MODELS_DIR = _REPO_ROOT / "vultron" / "core" / "models" / "csaf"
 
 
 class CsafPin(PinRecord):
-    """One revision of the CSAF 2.1 draft, and where its schemas sit locally."""
+    """One revision of CSAF 2.1, and where its schemas sit locally."""
 
     repository: NonEmptyString = Field(
         description="The repository of the CSAF Technical Committee."
@@ -61,7 +61,7 @@ class CsafPin(PinRecord):
         description="The full commit hash the pinned local copy was taken from."
     )
     draft_stage: NonEmptyString = Field(
-        description="The draft stage of that commit, such as ``CSD04``."
+        description="The stage of that commit, such as ``CSD04`` or ``CS01``."
     )
     root: RelativePath = Field(
         description="The path of the CSAF schema inside the pinned local copy."

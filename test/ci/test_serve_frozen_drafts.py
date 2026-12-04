@@ -95,7 +95,7 @@ def releases(monkeypatch: pytest.MonkeyPatch) -> _FlakyReleases:
     return fake
 
 
-def _register(*released: tuple[str, str]) -> Any:
+def _register(*released: tuple[str, str]) -> object:
     return _rel.Register(
         None,
         tuple(
@@ -130,7 +130,7 @@ def _publish_pair(
     )
 
 
-def _serve_into(site: Path, register: Any) -> list[str]:
+def _serve_into(site: Path, register: object) -> list[str]:
     """The summary lines of a serve that must succeed; its faults raise."""
     lines, faults = _serve.serve(register, site, "O/R")
     if faults:
@@ -332,7 +332,8 @@ def test_an_unpublished_release_gets_a_placeholder_and_a_summary_line(
     site = _built_site(tmp_path)
     lines = _serve_into(site, _register(("draft-1", RELEASE)))
     page = (site / "spec/draft-1/index.html").read_text()
-    assert RELEASE in page and "not published yet" in page
+    assert RELEASE in page
+    assert "not published yet" in page
     assert [p.name for p in (site / "spec/draft-1").iterdir()] == [
         "index.html"
     ]
@@ -705,7 +706,8 @@ _OTHER_REF = re.compile(r"\bgit\s+(?:checkout|switch|worktree\s+add)\b")
 @pytest.mark.spec("DOCBW-08-031")
 def test_no_site_build_renders_a_commit_it_did_not_check_out() -> None:
     workflows = site_building_workflows()
-    assert DEPLOY in workflows and REVIEW in workflows
+    assert DEPLOY in workflows
+    assert REVIEW in workflows
     for path in workflows:
         for name, job in load_workflow(path)["jobs"].items():
             job_steps = job.get("steps") or []

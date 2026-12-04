@@ -19,8 +19,8 @@
     `as_VulnerabilityCaseRef`, `as_CaseParticipantRef`, etc. See ARCH-14-003.
   - **IMPORTANT — this changed with ADR-0211 (ARCH-25-003).** For a *domain* type
     there is now only one class, and `as_X` is a `TypeAlias` onto it:
-    `as_VulnerabilityCase is VulnerabilityCase` is `True`. All 27 paired
-    classes were collapsed (#3487, #3488), so an `as_` prefix on a domain name
+    `as_VulnerabilityCase is VulnerabilityCase` is `True`. Every paired
+    class is collapsed (#3487, #3488), so an `as_` prefix on a domain name
     no longer means "the wire twin" — it means the same class under its
     historical name, kept so existing imports resolve.
     - Consequence worth knowing before you debug something: `isinstance(x,
@@ -70,7 +70,7 @@ come before general ones:
 
 | # | Group | Example semantics |
 |---|---|---|
-| 1 | Embargo events | `INVITE_TO_EMBARGO`, `ACCEPT_INVITE_TO_EMBARGO`, `REMOVE_EMBARGO_EVENT_FROM_CASE` |
+| 1 | Embargo events | `INVITE_TO_EMBARGO`, `ACCEPT_INVITE_TO_EMBARGO`, `TERMINATE_EMBARGO_ON_CASE` |
 | 2 | Reports | `CREATE_REPORT`, `SUBMIT_REPORT`, `ACK_REPORT`, `VALIDATE_REPORT`, ... |
 | 3 | Cases | `CREATE_CASE`, `ENGAGE_CASE`, `DEFER_CASE`, ... |
 | 4 | Case membership | `INVITE_ACTOR_TO_CASE`, `ACCEPT_INVITE_ACTOR_TO_CASE`, ... |
@@ -79,7 +79,7 @@ come before general ones:
 | 7 | Case log entries | `ANNOUNCE_LOG_ENTRY`, `REJECT_LOG_ENTRY` |
 | 8 | Vulnerability case announcements | `ANNOUNCE_VULNERABILITY_CASE` |
 | 9 | Notes | `ADD_NOTE_TO_CASE`, `REMOVE_NOTE_FROM_CASE` |
-| 10 | Participants | `ADD_CASE_PARTICIPANT_TO_CASE`, `REMOVE_CASE_PARTICIPANT_FROM_CASE` |
+| 10 | Participants | `REMOVE_PARTICIPANT_FROM_CASE`, `REINSTATE_PARTICIPANT_IN_CASE`, `ANNOUNCE_ADMITTED_ACT` |
 | 11 | Fallback sentinels | `UNKNOWN_UNRESOLVABLE_OBJECT`, `UNKNOWN` |
 
 When adding a new pattern, place it in the correct group. If it is more
@@ -90,7 +90,8 @@ specific than an existing entry in the same `activity_` group, place it
 
 `_validate_registry_order()` is called at module load — a mis-ordered registry
 **prevents the module from loading**. An `InlineActivityObjectPattern` catch-all
-(`RefusalNoticePattern`) is checked by `_check_inline_activity_order()` instead. Also run
+(`RefusalNoticePattern`, `AnnounceAdmittedActPattern`) is checked by
+`_check_inline_activity_order()` instead. Also run
 `test/test_semantic_activity_patterns.py` after any registry edit (belt-and-
 suspenders for edge cases the runtime guard might miss).
 
@@ -117,9 +118,10 @@ suspenders for edge cases the runtime guard might miss).
 
 ### A Committed Example Must Be Dispatchable
 
-`ActivityPattern` declares `activity_`, `strict`, `accepts_bare_object`,
-`object_form`, `to_`, `object_`, `target_` and `context_` — and **no `origin_`
-field**, so `origin` is never consulted for dispatch however well it reads (#3438).
+`ActivityPattern` declares `activity_`, `strict`, `object_form`, `to_`, `object_`,
+`target_`, `origin_` and `context_`. `origin_`
+matches as `target_` does — a bare URI satisfies it unless `strict` — so a `Remove`
+pattern that asks for its case in `origin_` refuses a case only in `target` (#6463).
 Set the discriminator fields the pattern actually requires. Bare ids:
 `notes/activitystreams-semantics.md` § "Bare References". A well-formed example is not
 necessarily a dispatchable one: an example that matches no pattern is silently dropped

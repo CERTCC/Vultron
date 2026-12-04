@@ -35,6 +35,11 @@ These describe unbuilt work. Each one ends when the issues it tracks close.
 - **`act-instant.md`** · `plan`
   One clock read per act: tree-run instant, no clock in core, recordings via the port (ADR-0176).
   **Load when**: adding or changing code that reads the clock or stamps a time.
+- **`affected-products.md`** · `plan`
+  A vendor's products and authored product statuses, in CSAF's record format, on
+  its participant record; fix readiness stays binary (ADR-0220).
+  **Load when**: building products, product statuses, the fix-readiness check, or
+  the CSAF projection's product tree.
 - **`as2-vocabulary-alignment.md`** · `plan`
   Wire changes from the AS2 vocabulary review: Move/Add in splits, Invite slots,
   ledger as a collection, Refuse, embargo end as Update, JSON-LD terms.
@@ -45,6 +50,15 @@ These describe unbuilt work. Each one ends when the issues it tracks close.
 - **`case-actor-cluster.md`** · `plan`
   A Raft-replicated CaseActor cluster for high-availability CASE_MANAGER writes.
   **Load when**: working on CASE_MANAGER availability or multi-node ledger writes.
+- **`case-completion.md`** · `plan`
+  When a close is good: each closer's completion events, no time limit, attacks
+  after a close as a fact, and the "breaks no goal" rule claim (ADR-0229).
+  **Load when**: building the completion goal, the close rules or the hindsight
+  indicators of attacks after a close.
+- **`case-event-intervals.md`** · `plan`
+  The time between two case events on demand: done, open, cut off by a close, unknown.
+  **Load when**: building case timing measures, their display or a service-level
+  expectation.
 - **`case-ledger-genesis-hardening.md`** · `plan`
   Closing the targeted-DoS gap of a computable genesis hash: nonce or manager key.
   **Load when**: changing how the per-case genesis hash is computed or verified.
@@ -52,19 +66,41 @@ These describe unbuilt work. Each one ends when the issues it tracks close.
   Unbuilt capability-shape work: typed ports, latency budget, composites, Sentinel.
   **Load when**: designing a capability or call-out point, or routing a question to
   a capability, an ask, or a call-in monitor.
-- **`csaf-report-content.md`** · `plan`
-  Carrying, checking and reading a CSAF 2.1 attachment on a report (ADR-0184).
-  **Load when**: building the CSAF reader, its models, the claims record or the
-  draft-watch job.
+- **`csaf-case-inputs-on-proposal.md`** · `plan`
+  The receiver converts a CSAF report into its proposal's `caseInputs`; the
+  CASE_MANAGER applies them, judges embargo dates at creation (ADR-0184).
+  **Load when**: building `caseInputs`, the receiver's conversion, the
+  CASE_MANAGER's fallback, or the handling of a passed proposed embargo end.
+- **`csaf-projection.md`** · `plan`
+  Producing a CSAF 2.1 document from a case replica: a call site's profile cuts
+  the case and its ledger into a preview, and a renderer translates it (ADR-0219).
+  **Load when**: building the CSAF projection profiles, the renderer, the
+  publication draft-step backend or the operator CSAF endpoint.
 - **`cvd-recipe-injects.md`** · `plan`
   CERT Guide to CVD recipes classified as demo injects, by implementability tier.
   **Load when**: designing a failure-path demo or checking whether a recipe is tracked.
+- **`defensive-case-facts.md`** · `plan`
+  Mitigation, detection and fix-published facts from tagged case references, and
+  every desideratum read as "B does not come first" (ADR-0227, ADR-0228).
+  **Load when**: building the defensive facts, their desiderata, or the ordering reading.
 - **`demo-future-ideas.md`** · `plan`
   The planned-scenario register (DEMOCI-11-010) and unspecified scenario ideas.
   **Load when**: adding or retiring a planned demo scenario, or designing a new one.
 - **`demo-interactive-ui.md`** · `plan`
   The React dashboard that watches live case ledgers over a prototype SSE stream.
   **Load when**: working on `ui/`, the ledger stream endpoint, or presentation demos.
+- **`embargo-ending-basis.md`** · `plan`
+  A public-state claim states who made it public; measures of breaches and of an
+  embargo outliving P, X or A (ADR-0226).
+  **Load when**: building the status basis, the teardown's caused-by link, the
+  embargo-ending measures, or a demo's publish step.
+- **`embargo-terms.md`** · `plan`
+  Marking the Case Owner's decision on an embargo proposal, and each proposal,
+  by its terms when it is made: the marks table, `VF` as "every fix ready", the
+  one-year limit and the 30-day extension threshold (ADR-0230). Not a
+  participant's consent answer.
+  **Load when**: building the terms check, the proposal events it reads, or the
+  Case Owner's reject rules' reason.
 - **`encryption.md`** · `plan`
   How to build actor signing (ADR-0164), plus open options for message encryption.
   **Load when**: building signing or verification (#1156), or designing encryption.
@@ -82,8 +118,10 @@ These describe unbuilt work. Each one ends when the issues it tracks close.
   **Load when**: touching `CVDRole`, a participant's role fields, or where a case
   owner's roles come from.
 - **`selective-disclosure.md`** · `plan`
-  Referencing objects without inlining them, and the preview-only `Redacted` marker.
-  **Load when**: scoping privacy, redaction, or by-reference payload features.
+  Referencing objects without inlining them, and previews beyond the case's, which
+  reuse the preview-only `Redacted` marker and the field-by-field profile (ADR-0217).
+  **Load when**: scoping privacy, redaction, by-reference payloads, or a new kind of
+  preview.
 - **`vulnerability-items.md`** · `plan`
   A case's CSAF-shaped vulnerability items and references, and the offers that
   change them (ADR-0187).
@@ -149,6 +187,10 @@ These describe unbuilt work. Each one ends when the issues it tracks close.
 - **`activity-factories.md`** · `guidance`
   Design rules for the outbound activity factory layer.
   **Load when**: adding or changing an outbound activity factory.
+- **`csaf-report-content.md`** · `guidance`
+  Carrying, checking and reading a CSAF 2.1 attachment on a report (ADR-0184).
+  **Load when**: building the CSAF reader, its models, a reader of a report's
+  claims or signals, or the draft-watch job.
 - **`vocabulary-registry.md`** · `guidance`
   Auto-registration, the generated JSON-LD context, and disjoint registry keys.
   **Load when**: adding a vocabulary class or debugging a type-resolution failure.
@@ -156,8 +198,10 @@ These describe unbuilt work. Each one ends when the issues it tracks close.
   Received and emitted wire bodies are sealed evidence; delivery is a dumb relay.
   **Load when**: touching the inbox freeze point, a delivery port, or a sealed body.
 - **`stub-objects.md`** · `guidance`
-  The VulnerabilityCase stub, the only stub type the protocol permits.
-  **Load when**: deciding whether an outbound object may be sent as a stub.
+  The VulnerabilityCase stub, the only stub type the protocol permits: the profile
+  that cuts it from the case, its loose forms and the receiver's envelope check.
+  **Load when**: deciding whether an outbound object may be sent as a stub, or
+  changing what a case preview shows.
 - **`message-occasion-table.md`** · `guidance`
   Occasion-table rules: derived "Sent by"/"Send to", "When…" grammar, distinguishers.
   **Load when**: adding or changing a message occasion or its generated fragments.
@@ -239,7 +283,7 @@ These describe unbuilt work. Each one ends when the issues it tracks close.
 - **`case-ledger-parsing.md`** · `guidance`
   Reading case-ledger JSONL: every nesting layer, tolerant rows, per-case partition.
   **Load when**: writing any consumer of case-ledger JSONL.
-- **`case-event-history.md`** · `plan`
+- **`case-event-history.md`** · `guidance`
   Deriving CVD events from a ledger: state comparison, two clocks, four gap labels.
   **Load when**: building or consuming the case event history for measurement.
 - **`sync-ledger-replication.md`** · `guidance`

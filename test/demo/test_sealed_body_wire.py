@@ -17,17 +17,17 @@
 
 Three containers, as ``test_remote_case_actor_invite`` arranges them, with the
 in-process router instrumented to keep every body it POSTs.  The owner
-triggers ``invite-actor-to-case``, which sends the owner's Offer to the
-CaseActor; the CaseActor emits the Invite (ADR-0109).  Then:
+triggers ``invite-actor-to-case``, which sends the owner's own Invite to the
+CaseActor; the CaseActor emits its stub Invite (ADR-0109, ADR-0199).  Then:
 
 - the body the router delivered to the invitee is the body the adapter
   sealed, byte for byte — the ledger snapshot on the emitting side is that
   same body decoded (pinned at unit level in
   ``test_actor_and_announce_nodes``), so the two agree;
 - every delivered body carries its sender's proof, which verifies (SIG-01-001);
-- the wire carries the enriched case stub — the ``activeEmbargo`` CM-17-002
-  requires for informed consent, which the old re-read-and-dehydrate delivery
-  path collapsed to a bare URI (#2624).
+- the wire carries the enriched case stub — the in-force ``embargoRegister``
+  entry CM-17-002 requires for informed consent, which the old
+  re-read-and-dehydrate delivery path collapsed to a bare URI (#2624).
 
 What this deliberately does not assert is a received entry: the invitee is no
 CASE_MANAGER and commits none, and a received entry recording the received
@@ -45,18 +45,24 @@ from typing import Any
 from urllib.parse import urlparse
 
 import pytest
+from _pytest.monkeypatch import MonkeyPatch
 
 from test.demo._helpers import make_testclient_call
+from test.demo.conftest import node_config
 from test.demo.test_remote_case_actor_invite import (
     _bootstrap,
     _invite,
     _Topology,
 )
+from test.support.case_preview import current_em_state, in_force_embargo
 from test.support.objects import make
 from vultron.adapters.outbox_sealed_body import read_sealed_body
+from vultron.config import app_config_scope
+from vultron.core.models.type_terms import names_type
 from vultron.demo.helpers.seeding import seed_case_actor_peers
 from vultron.demo.in_process import (
     InProcessRouter,
+    IsolatedActorApp,
     create_isolated_actor_app,
 )
 from vultron.demo.utils import DataLayerClient, seed_peer
@@ -110,7 +116,9 @@ class _RecordingRouter(InProcessRouter):
 
 
 @pytest.fixture
-def recorded_topology(request):
+def recorded_topology(
+    request: pytest.FixtureRequest,
+) -> Iterator[tuple[_Topology, _RecordingRouter]]:
     from vultron.adapters.driving.fastapi.outbox_handler import (
         configure_default_emitter,
         get_default_emitter,
@@ -118,28 +126,35 @@ def recorded_topology(request):
 
     tag = _UNSAFE_IN_HOST.sub("-", request.node.name.lower()).strip("-")
     router = _RecordingRouter()
+    ca_base = f"http://ca-host-{tag}.test"
+
+    def node(base: str, slug: str) -> IsolatedActorApp:
+        # Each node holds its own config, with the CaseActor's host as the
+        # CaseActor service (ADR-0206, ``node_config``).
+        return create_isolated_actor_app(
+            base_url=base,
+            router=router,
+            actor_slug=slug,
+            config=node_config(base, ca_base),
+            background_work=False,
+        )
+
     topo = _Topology(
-        ca_host=create_isolated_actor_app(
-            base_url=f"http://ca-host-{tag}.test",
-            router=router,
-            actor_slug="case-actor",
-        ),
-        owner=create_isolated_actor_app(
-            base_url=f"http://owner-{tag}.test",
-            router=router,
-            actor_slug="owner",
-        ),
-        invitee=create_isolated_actor_app(
-            base_url=f"http://invitee-{tag}.test",
-            router=router,
-            actor_slug="invitee",
-        ),
+        ca_host=node(ca_base, "case-actor"),
+        owner=node(f"http://owner-{tag}.test", "owner"),
+        invitee=node(f"http://invitee-{tag}.test", "invitee"),
     )
     previous_emitter = get_default_emitter()
-    configure_default_emitter(router)  # type: ignore[arg-type]
-    with topo.ca_host.client, topo.owner.client, topo.invitee.client:
+    configure_default_emitter(router)
+    # The body drives the scenario in the CaseActor host's config scope.
+    with (
+        app_config_scope(topo.ca_host.config),
+        topo.ca_host.client,
+        topo.owner.client,
+        topo.invitee.client,
+    ):
         yield topo, router
-    configure_default_emitter(previous_emitter)  # type: ignore[arg-type]
+    configure_default_emitter(previous_emitter)
 
 
 @pytest.mark.integration
@@ -147,8 +162,8 @@ def recorded_topology(request):
 @pytest.mark.spec("CM-17-002")
 class TestTheWireCarriesTheSealedBody:
     def test_delivered_body_is_the_sealed_body_byte_for_byte(
-        self, recorded_topology
-    ):
+        self, recorded_topology: tuple[_Topology, _RecordingRouter]
+    ) -> None:
         topo, router = recorded_topology
         case_id = "urn:uuid:sealed-body-wire"
         _, ca_dl, _ = _bootstrap(topo, case_id)
@@ -177,11 +192,11 @@ class TestTheWireCarriesTheSealedBody:
 
     @pytest.mark.spec("SIG-01-001")
     def test_every_delivered_body_carries_its_senders_proof(
-        self, recorded_topology
-    ):
+        self, recorded_topology: tuple[_Topology, _RecordingRouter]
+    ) -> None:
         """The router relays the sealed body, so the proof crosses with it.
 
-        The owner's Offer and the CaseActor's Invite both arrive signed, each
+        The owner's Invite and the CaseActor's stub Invite both arrive signed, each
         verifying by its sender's published key (#5382).
         """
         topo, router = recorded_topology
@@ -197,8 +212,8 @@ class TestTheWireCarriesTheSealedBody:
             signing.verify(body, _served_key(topo, body))
 
     def test_the_wire_carries_the_enriched_case_preview(
-        self, recorded_topology
-    ):
+        self, recorded_topology: tuple[_Topology, _RecordingRouter]
+    ) -> None:
         """CM-17-002 reaches the wire: the collapsed-stub defect (#2624) is gone."""
         topo, router = recorded_topology
         case_id = "urn:uuid:sealed-body-stub-arrives"
@@ -221,11 +236,11 @@ class TestTheWireCarriesTheSealedBody:
         preview = reference["preview"]
         assert preview["type"] == "CasePreview"
         assert "caseId" not in preview
-        assert "activeEmbargo" in preview, (
+        assert in_force_embargo(preview) is not None, (
             "the invitee was not sent the embargo terms it is asked to consent"
             f" to (CM-17-002). preview={preview!r}"
         )
-        assert "caseStatus" in preview
+        assert current_em_state(preview) == "ACTIVE"
 
 
 #: The ActivityStreams actor types an inline actor carries.
@@ -234,10 +249,10 @@ _ACTOR_TYPES = frozenset(
 )
 
 
-def _inline_actors(value: Any) -> Iterator[dict[str, Any]]:
+def _inline_actors(value: object) -> Iterator[dict[str, Any]]:
     """Every inline actor object anywhere in a decoded body."""
     if isinstance(value, dict):
-        if value.get("type") in _ACTOR_TYPES and "id" in value:
+        if names_type(value.get("type"), _ACTOR_TYPES) and "id" in value:
             yield value
         for nested in value.values():
             yield from _inline_actors(nested)
@@ -246,7 +261,7 @@ def _inline_actors(value: Any) -> Iterator[dict[str, Any]]:
             yield from _inline_actors(nested)
 
 
-def _seed_like_the_demos(topo, monkeypatch) -> None:
+def _seed_like_the_demos(topo: _Topology, monkeypatch: MonkeyPatch) -> None:
     """Register every actor as a peer on every other node, as the demos do.
 
     The demo seeders register each actor on each other actor's node
@@ -286,8 +301,9 @@ def _seed_like_the_demos(topo, monkeypatch) -> None:
 @pytest.mark.integration
 @pytest.mark.spec("AKM-05-005")
 def test_every_actor_a_seeded_demo_names_travels_as_its_profile(
-    recorded_topology, monkeypatch
-):
+    recorded_topology: tuple[_Topology, _RecordingRouter],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """No actor in a seeded demo's traffic travels as a bare reference.
 
     The demos seed every peer they name, the CaseActor's address book among

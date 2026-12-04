@@ -82,16 +82,16 @@ def the_owner_hands_the_case_over(
 ) -> None:
     """*owner* offers case ownership to *new_owner*, which accepts.
 
-    TRIG-11-001 then TRIG-11-002: the owner's proposal,
-    ``Offer(Offer(VulnerabilityCase))``, is addressed to the CaseActor, which
-    makes the one Offer of the transfer under an id of its own and sends it to
-    *new_owner* (CM-21-028, ADR-0148) — so polling for the proposal's id would
-    never match.  The delivery gate and the accept nest inside the offer step,
+    TRIG-11-001 then TRIG-11-002: the owner's own
+    ``Offer(VulnerabilityCase)`` is addressed to the CaseActor, which makes
+    its own Offer from it under an id it derives and sends that to
+    *new_owner* (CM-21-028, ADR-0199) — so polling for the owner's Offer's
+    id would never match.  The delivery gate and the accept nest inside the offer step,
     so a failed trigger or lookup skips them instead of accepting an offer
     that was never made (ADR-0058, EDF-06-005, #3038).
 
     The transfer reaches a replica in two hops: Accept → CaseActor inbox →
-    commit (CM-21-007), then CaseActor outbox → ``Announce(CaseLedgerEntry)``
+    commit (CM-21-007), then CaseActor outbox → ``Add(CaseLedgerEntry)``
     of the ``update_case_participant`` and ``update_case_owner`` entries that
     follow it (CLP-07-021) → each participant copies them.  Nothing else
     updates a replica, so the old owner learns of its own loss of ownership
@@ -227,7 +227,7 @@ def the_owner_hands_the_case_over(
 
         with demo_check(
             f"{witness.label} replica received the ownership-transfer ledger"
-            " entry via Announce(CaseLedgerEntry) (CM-21-030, ADR-0053)"
+            " entry via Add(CaseLedgerEntry) (CM-21-030, ADR-0053)"
         ):
             wait_for_semantic_type_in_ledger(
                 client=state.client(witness.name),

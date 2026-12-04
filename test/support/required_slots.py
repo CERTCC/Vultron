@@ -13,23 +13,29 @@
 """Messages that each carry every slot their event requires, and their cuts.
 
 Shared by the tests that pin where a message missing a required slot is
-refused (#6493): one :class:`SlotCase` per slot a received ``execute()``
-used to test for, a builder of each complete message from the production
-factories, and :func:`without_slot`, which cuts the wire field that holds
-the slot (ARCH-10-001, ADR-0032).
+refused (#6493): one :class:`SlotCase` per required slot an event declares,
+a builder of each complete message from the production factories, and
+:func:`without_slot`, which cuts the wire field that holds the slot
+(ARCH-10-001, ADR-0032).
 """
 
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
+from pydantic import BaseModel
+
 from test.support.future_dates import days_from_now
 from test.support.objects import authored_at, make
 from test.support.received import stamped
 from vultron.core.models.case_ledger import HashChainLedgerRecord
+from vultron.core.models.case_ledger_entry import CaseLedgerEntry
+from vultron.core.models.case_reference import CaseReference, CaseReferenceLink
+from vultron.core.models.embargo_termination import EmbargoTermination
 from vultron.core.models.events import MessageSemantics
 from vultron.core.models.ledger_position import LedgerPosition
-from vultron.core.states.embargo_register import TerminationReason
+from vultron.core.models.product import Product
+from vultron.core.models.vulnerability_item import VulnerabilityItem
 from vultron.wire.as2 import factories as F
 from vultron.wire.as2.vocab.base.objects.activities.base import as_Activity
 from vultron.wire.as2.vocab.base.objects.activities.transitive import (
@@ -50,6 +56,7 @@ from vultron.wire.as2.vocab.objects.vulnerability_report import (
 SENDER = "https://example.org/actors/slot-sender"
 RECEIVER = "https://example.org/actors/slot-receiver"
 CASE_ID = "https://example.org/cases/slot-case"
+_PARTICIPANT_ID = f"{CASE_ID}/participants/slot-vendor"
 _TAIL = LedgerPosition(log_index=-1, entry_hash="0" * 64)
 _HELD_TAIL = LedgerPosition(log_index=0, entry_hash="1" * 64)
 
@@ -122,13 +129,43 @@ def _participant_offer() -> as_Offer:
     )
 
 
-def _ledger_entry() -> Any:
+def _item() -> VulnerabilityItem:
+    return make(
+        VulnerabilityItem,
+        id_=f"{CASE_ID}/items/slot-item",
+        name="slot item",
+        context=CASE_ID,
+    )
+
+
+def _product() -> Product:
+    return make(
+        Product,
+        id_=f"{_PARTICIPANT_ID}/products/slot-product",
+        name="slot product",
+        context=CASE_ID,
+    )
+
+
+def _reference() -> CaseReference:
+    return make(
+        CaseReference,
+        id_=f"{CASE_ID}/references/slot-reference",
+        url=CaseReferenceLink(href="https://example.org/patches/slot"),
+        context=CASE_ID,
+    )
+
+
+def _ledger_entry() -> CaseLedgerEntry:
     return HashChainLedgerRecord(
         case_id=CASE_ID,
         log_index=0,
         object_id="https://example.org/activities/slot-entry",
         semantic_type="test_event",
-        payload_snapshot={"key": "value"},
+        payload_snapshot={
+            "id": "https://example.org/activities/slot-entry",
+            "key": "value",
+        },
         prev_log_hash="0" * 64,
         received_at=authored_at(),
     ).to_ledger_entry()
@@ -192,17 +229,21 @@ BUILDERS: dict[str, Callable[[], as_Activity]] = {
     "Reject(CaseProposal)": lambda: F.reject_case_proposal_activity(
         RECEIVER, _proposal(), [SENDER], at=authored_at()
     ),
-    "Add(EmbargoEvent)": lambda: F.activate_embargo_activity(
-        _embargo(),
-        "https://example.org/invites/slot",
-        target=_case(),
-        **_sent(),
+    "Update(EmbargoEvent{status: ACTIVE})": lambda: (
+        F.activate_embargo_activity(
+            _embargo(),
+            "https://example.org/invites/slot",
+            context=_case(),
+            **_sent(),
+        )
     ),
-    "Reject(EmbargoEvent)": lambda: F.reject_embargo_proposal_activity(
-        _embargo(),
-        "https://example.org/invites/slot",
-        target=_case(),
-        **_sent(),
+    "Update(EmbargoEvent{status: REJECTED})": lambda: (
+        F.reject_embargo_proposal_activity(
+            _embargo(),
+            "https://example.org/invites/slot",
+            context=_case(),
+            **_sent(),
+        )
     ),
     "Leave(EmbargoEvent)": lambda: F.withdraw_from_embargo_activity(
         _embargo(), context=_case(), **_sent()
@@ -213,11 +254,13 @@ BUILDERS: dict[str, Callable[[], as_Activity]] = {
     "Reject(Invite(EmbargoEvent))": lambda: F.em_reject_embargo_activity(
         _embargo_invite(), context=_case(), **_answered()
     ),
-    "Remove(EmbargoEvent)": lambda: F.remove_embargo_from_case_activity(
-        _embargo(),
-        origin=_case(),
-        reason=TerminationReason.END_TIME_REACHED,
-        **_sent(),
+    "Update(EmbargoEvent{status: TERMINATED})": lambda: (
+        F.terminate_embargo_activity(
+            _embargo(),
+            EmbargoTermination.other(),
+            context=_case(),
+            **_sent(),
+        )
     ),
     "Add(Note)": lambda: F.add_note_to_case_activity(
         make(
@@ -237,13 +280,34 @@ BUILDERS: dict[str, Callable[[], as_Activity]] = {
             **_answered(),
         )
     ),
-    "Announce(CaseLedgerEntry)": lambda: F.announce_log_entry_activity(
+    "Offer(Add(VulnerabilityItem))": lambda: (
+        F.offer_vulnerability_item_to_case_activity(
+            _item(), target=_case(), **_sent()
+        )
+    ),
+    "Offer(Add(CaseReference))": lambda: (
+        F.offer_case_reference_to_case_activity(
+            _reference(), target=_case(), **_sent()
+        )
+    ),
+    "Offer(Update(VulnerabilityItem))": lambda: (
+        F.offer_vulnerability_item_update_activity(
+            _item(), target=_case(), **_sent()
+        )
+    ),
+    "Offer(Add(Product))": lambda: F.offer_product_to_participant_activity(
+        _product(), _PARTICIPANT_ID, target=_case(), **_sent()
+    ),
+    "Offer(Update(Product))": lambda: F.offer_product_update_activity(
+        _product(), target=_case(), **_sent()
+    ),
+    "Add(CaseLedgerEntry)": lambda: F.add_log_entry_activity(
         _ledger_entry(), **_sent()
     ),
-    "Reject(CaseLedgerEntry)": lambda: F.genesis_replay_reject_activity(
-        CASE_ID, _TAIL, "https://example.org/announces/slot", **_sent()
+    "Reject(CaseLedgerEntry)": lambda: F.reject_log_entry_activity(
+        _ledger_entry(), "https://example.org/adds/slot", **_sent()
     ),
-    "Read(CaseLedgerEntry)": lambda: F.read_ledger_position_activity(
+    "Read(<case>/ledger)": lambda: F.read_ledger_position_activity(
         CASE_ID, _HELD_TAIL, **_sent()
     ),
 }
@@ -270,7 +334,8 @@ class SlotCase:
 _S = MessageSemantics
 _OBJ = ("object_",)
 
-#: Every slot one of #6493's 28 removed ``execute()`` checks tested.
+#: Every declared required slot: those #6493's removed ``execute()`` checks
+#: tested, and each one an event has declared since.
 CASES: tuple[SlotCase, ...] = (
     SlotCase(
         "Invite(full case)",
@@ -400,18 +465,22 @@ CASES: tuple[SlotCase, ...] = (
         row
         for message, semantics, case_field, objectless in (
             (
-                "Add(EmbargoEvent)",
+                "Update(EmbargoEvent{status: ACTIVE})",
                 _S.ACTIVATE_EMBARGO_ON_CASE,
-                "target",
+                "context",
                 _S.UNKNOWN,
             ),
             (
-                "Reject(EmbargoEvent)",
+                "Update(EmbargoEvent{status: REJECTED})",
                 _S.REJECT_EMBARGO_PROPOSAL_ON_CASE,
-                "target",
-                # A Reject naming a case and no object is the genesis
-                # replay request (SYNC-16-027).
-                _S.REJECT_CASE_LEDGER_ENTRY,
+                "context",
+                _S.UNKNOWN,
+            ),
+            (
+                "Update(EmbargoEvent{status: TERMINATED})",
+                _S.TERMINATE_EMBARGO_ON_CASE,
+                "context",
+                _S.UNKNOWN,
             ),
             (
                 "Leave(EmbargoEvent)",
@@ -455,19 +524,6 @@ CASES: tuple[SlotCase, ...] = (
         "case_id",
         (("object_", "context"),),
     ),
-    SlotCase(
-        "Remove(EmbargoEvent)",
-        _S.REMOVE_EMBARGO_EVENT_FROM_CASE,
-        "embargo_id",
-        (_OBJ,),
-    ),
-    SlotCase(
-        "Remove(EmbargoEvent)",
-        _S.REMOVE_EMBARGO_EVENT_FROM_CASE,
-        "case_id",
-        (("origin",),),
-        cut_matches=_S.REMOVE_EMBARGO_EVENT_FROM_CASE,
-    ),
     SlotCase("Add(Note)", _S.ADD_NOTE_TO_CASE, "note", (_OBJ,)),
     SlotCase("Add(Note)", _S.ADD_NOTE_TO_CASE, "case_id", (("target",),)),
     SlotCase(
@@ -482,24 +538,94 @@ CASES: tuple[SlotCase, ...] = (
         "report_id",
         (("object_", "object_"),),
     ),
+    # The offered record is the Add's object, and the case the Add's target
+    # (CM-34-001, CM-34-003).
+    *(
+        SlotCase(message, semantics, slot, (("object_", field),))
+        for message, semantics in (
+            (
+                "Offer(Add(VulnerabilityItem))",
+                _S.OFFER_VULNERABILITY_ITEM_TO_CASE,
+            ),
+            ("Offer(Add(CaseReference))", _S.OFFER_CASE_REFERENCE_TO_CASE),
+        )
+        for slot, field in (("record_id", "object_"), ("case_id", "target"))
+    ),
+    # The updated item is the Update's object; an Update has no target, so
+    # the case is the Offer's (CM-34-002).
     SlotCase(
-        "Announce(CaseLedgerEntry)",
-        _S.ANNOUNCE_CASE_LEDGER_ENTRY,
+        "Offer(Update(VulnerabilityItem))",
+        _S.OFFER_VULNERABILITY_ITEM_UPDATE,
+        "record_id",
+        (("object_", "object_"),),
+    ),
+    SlotCase(
+        "Offer(Update(VulnerabilityItem))",
+        _S.OFFER_VULNERABILITY_ITEM_UPDATE,
+        "case_id",
+        (("target",),),
+    ),
+    # The offered product is the Add's object and the vendor's record the
+    # Add's target; the record is not the case, so the case is the Offer's
+    # target (CM-36-005).
+    *(
+        SlotCase(
+            "Offer(Add(Product))", _S.OFFER_PRODUCT_TO_PARTICIPANT, slot, cuts
+        )
+        for slot, cuts in (
+            ("record_id", (("object_", "object_"),)),
+            ("participant_id", (("object_", "target"),)),
+            ("case_id", (("target",),)),
+        )
+    ),
+    # The updated product is the Update's object, and the case the Offer's
+    # target (CM-36-005).
+    *(
+        SlotCase("Offer(Update(Product))", _S.OFFER_PRODUCT_UPDATE, slot, cuts)
+        for slot, cuts in (
+            ("record_id", (("object_", "object_"),)),
+            ("case_id", (("target",),)),
+        )
+    ),
+    SlotCase(
+        "Add(CaseLedgerEntry)",
+        _S.ADD_CASE_LEDGER_ENTRY_TO_LEDGER,
         "log_entry",
         (_OBJ,),
+    ),
+    # The ledger and the committed act are not in the pattern (SYNC-02-006,
+    # SYNC-02-007), so the cut message still matches and its event refuses it.
+    SlotCase(
+        "Add(CaseLedgerEntry)",
+        _S.ADD_CASE_LEDGER_ENTRY_TO_LEDGER,
+        "ledger_id",
+        (("target",),),
+        cut_matches=_S.ADD_CASE_LEDGER_ENTRY_TO_LEDGER,
+    ),
+    SlotCase(
+        "Add(CaseLedgerEntry)",
+        _S.ADD_CASE_LEDGER_ENTRY_TO_LEDGER,
+        "acknowledged_act_id",
+        (("in_reply_to",),),
+        cut_matches=_S.ADD_CASE_LEDGER_ENTRY_TO_LEDGER,
     ),
     SlotCase(
         "Reject(CaseLedgerEntry)",
         _S.REJECT_CASE_LEDGER_ENTRY,
-        "rejected_case_id",
-        (("target",),),
+        "rejected_entry",
+        (("object_",),),
     ),
     SlotCase(
-        "Read(CaseLedgerEntry)",
-        _S.READ_CASE_LEDGER_ENTRY,
+        "Read(<case>/ledger)",
+        _S.READ_CASE_LEDGER,
         "replay_case_id",
         (("context",),),
-        cut_matches=_S.READ_CASE_LEDGER_ENTRY,
+    ),
+    SlotCase(
+        "Read(<case>/ledger)",
+        _S.READ_CASE_LEDGER,
+        "ledger_id",
+        (("object_",),),
     ),
 )
 
@@ -512,7 +638,7 @@ def complete(message: str) -> as_Activity:
     return stamped(BUILDERS[message]())
 
 
-def _cut(activity: Any, path: tuple[str, ...]) -> Any:
+def _cut[M: BaseModel](activity: M, path: tuple[str, ...]) -> M:
     head, *rest = path
     value = None if not rest else _cut(getattr(activity, head), tuple(rest))
     return activity.model_copy(update={head: value})

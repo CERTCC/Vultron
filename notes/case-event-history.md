@@ -5,8 +5,9 @@ kind: guidance
 description: >
   Rules for changing the read-only layer that turns a case ledger into CVD event
   histories and per-vendor scores (`vultron/measure/`): what the derivation reads,
-  which entry points a measure scores through, the ledger shapes the recorded test
-  corpus does not cover, and where the shared JSONL walker lives.
+  which entry points a measure scores through, how action rules are compared with
+  case advice and their docs rebuilt, the ledger shapes the recorded test corpus
+  does not cover, and where the shared JSONL walker lives.
 related_specs:
   - specs/case-event-history.yaml
   - specs/demo-report.yaml
@@ -14,15 +15,20 @@ related_specs:
   - specs/cs-behavior.yaml
   - specs/em-behavior.yaml
   - specs/case-management.yaml
+  - specs/case-shadow.yaml (SHD-05)
 related_notes:
   - notes/case-ledger-parsing.md
   - notes/case-ledger-authority.md
   - notes/case-state-model.md
+  - notes/embargo-ending-basis.md
+  - notes/embargo-terms.md
+  - notes/case-event-intervals.md
 related_adrs:
   - docs/adr/0174-cvd-measures-read-a-case-ledger-through-a-read-only-event-history.md
   - docs/adr/0182-cvd-measures-take-chance-from-the-smallest-model-holding-each-desideratum.md
   - docs/adr/0190-shadow-mode-is-a-standalone-read-only-advisor-that-translates-a-case-on-request.md
   - docs/adr/0200-move-advice-puts-moves-in-bands-by-outcome-shift-not-by-one-case-score.md
+  - docs/adr/0216-action-rules-span-cs-rm-em-and-pec-and-authored-rules-are-compared-with-rules-generated-from-move-advice.md
   - docs/adr/0075-split-vfd-state-machine.md
   - docs/adr/0060-re-express-legacy-cs-invariants.md
 relevant_packages:
@@ -56,14 +62,16 @@ These rules live in `vultron/measure/history/` (`derive.py`, `snapshot.py`).
 - **Read the case's public state from case statuses only.** A case status nested in
   a participant status is that participant's report; adoption is the event
   (CEH-03-012).
-- **Activation is the owner's consent.** The Case Owner's `Add(EmbargoEvent)` makes
-  its own row `AGREED`, and a revision ending no later carries every signatory over,
-  so derive both from the activation entry rather than from a later snapshot that
-  shows the row (CM-10-001, `EmbargoLifecycle` activation).
+- **Activation is the owner's consent.** The Case Owner's activating
+  `Update(EmbargoEvent)` makes its own row `AGREED`, and a revision ending no
+  later carries every signatory over, so derive both from the activation entry
+  rather than from a later snapshot that shows the row (CM-10-001,
+  `EmbargoLifecycle` activation).
 - **The creation sequence is genesis plus the CASE_MANAGER's unbroken run after it.**
   Its events carry the seated-at-creation label (CM-14-001, CEH-03-011).
 - **Read the case's EM from the register the walk rebuilds.** The walk keeps each
   embargo register entry's status from the steps the ledger records (`derive_case`,
+  or `derive_case_steps` for the state after each entry,
   `vultron/measure/history/reached.py`), and a measure that needs EM derives it from
   those statuses with `derive_em`, not from the stamped `CaseStatus.em`. Reason: EM
   is derived from the register, and the stamp is only a copy written when a case
@@ -98,7 +106,7 @@ evenness across vendors, not across users (ADR-0182).
 Score each one-vendor extended desideratum in every vendor's scope, on that vendor's
 one-vendor walk, in two parts: the end part (the original twelve and report handling)
 and the embargo part (the embargo desiderata, `F_i ≺ Ex_own` included)
-(`vultron/measure/scoring/extended.py`). Reason: a scope is one vendor and move
+(`vultron/measure/scoring/extended.py`). Reason: a scope is one vendor and case
 advice compares the end part first (ADR-0200), and a walk that reads one vendor
 never combines the vendors (CEH-05-006). Leave the multi-party desiderata out:
 `F_i ≺ P` is the twelve's `F ≺ P`, and `V_i ≺ F_j` is contested (#6502). Read a best
@@ -110,10 +118,16 @@ Reason: `E ≺ P`, `E ≺ X` and `E ≺ A` hold together, and so do the three `E
 ones, so counting each adds the same skill three times (`process_model_desiderata.md`
 § "The desiderata are not independent").
 
+Read a vendor's scope list from `vultron.measure.baselines.scope_desiderata()`, not
+from a filter of the catalog in the consumer: case advice sums it, the case score's
+parts are cut from it, and the case shadow tool's Desiderata table shows it. Reason:
+two lists built apart drift, and the table then shows a different set from the one
+the advice weighs (#6669).
+
 Score a case term whose scope the case never enters as met: it adds its full
 `1 − f_d`, and an open term adds `1 − f_d` times its `ChanceReading.outcome`. Reason:
-the move-advice rule below, and one combining function, `expected_outcome`, serves
-both case scoring and move advice.
+the case-advice rule below, and one combining function, `expected_outcome`, serves
+both case scoring and case advice.
 
 Score through `vultron.measure.baselines`, never a second walk: its
 `completion_probabilities(prefix)` weights each six-event completion from where the
@@ -130,7 +144,7 @@ walk over a real case's vendors would not finish (#6449). The value depends on t
 history as well as the state, because an ordering already met stays met, so pass a
 `WalkPrefix`, not a bare `JointState`.
 
-Score a move's advice on `expected_outcomes` and `outcome_change`, never on
+Score an option's advice on `expected_outcomes` and `outcome_change`, never on
 `desiderata_values` alone or a hand-made mix of it with `scope_chances`: a desideratum
 whose scope the case never enters counts as met (1), so the expected outcome is
 P(not entered) × 1 + P(entered) × the conditional value. Reason: a case should not
@@ -141,11 +155,37 @@ value from the start is still the baseline.
 
 A step that takes a desideratum's scope out of reach (the chance it is entered is
 above 0 before the step and 0 after it) changes that desideratum by 0 in
-`outcome_change`; the rule lives there and nowhere else, so every move-advice reader
-gets it. Reason: counting the closed scope as met would credit the move for leaving
+`outcome_change`; the rule lives there and nowhere else, so every case-advice reader
+gets it. Reason: counting the closed scope as met would credit the option for leaving
 it, so closing a report from RM Received came out harm-free and top (user decision
 on #6369; ADR-0200). Case scoring of a history is unchanged: a scope never entered
 still counts as met there.
+
+Read a generated action rule's verdict from case advice's own shift, as the option's
+band for one vendor: harm-free when that vendor's deciding part (its end part, or its
+embargo part when the end part is zero) is positive, unhelpful otherwise. Never score
+the option a second time. Compare the verdicts with the authored rules position by
+position, never pattern by pattern; show each rule disagreement and leave both tables
+as they are. Reason: the generated rules are the evidence an authored rule is checked
+against, so a second scorer could drift from the advice, and a disagreement marks a
+wrong rule or a chance-model blind spot only a person can tell apart (ADR-0216).
+
+Read a one-vendor position's verdict once for each set of desiderata a history can
+leave open there, and state a band that differs between those sets as a conditional
+verdict, never one history's band. Reason: a desideratum already met or broken changes
+by nothing, so accepting a report deferred straight away is harm-free and accepting one
+accepted before is not, at the same states (user decision on #6676, D6; SHD-05-029).
+
+Give an authored rule joined to a step the position forces next (`vfdP..` forces V,
+`pX` forces P) an unscored result, "not measured: this step happens anyway", never a
+band. Reason: a forced step's shift is zero, so every rule on it would read as a rule
+disagreement that says nothing about the rule (user decision on #6676, D19;
+SHD-05-030).
+
+Rebuild the action rules' docs fragments with `uv run action-rules-docs --write`, and
+let the docs build only include them. Reason: building them walks the one-vendor
+model for seconds, and `test_pages.py` fails when a committed fragment is stale
+(SHD-05-008, SHD-05-009).
 
 Score a complete history with `vultron.measure.scoring.history_score`, never
 `CVDmodel.score_hist`: it is the same `Σ (1 − f_d)` over the twelve original

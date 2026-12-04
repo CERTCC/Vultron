@@ -351,8 +351,9 @@ def format_cluster(cluster: Cluster) -> str:
     """Render one cluster: its kind, then each wording with its hosts."""
     lines = [f"{cluster.kind} copy across {len(cluster.files)} pages:"]
     for variant in cluster.variants:
-        for host in variant.hosts:
-            lines.append(f"  docs/{host.path}:{host.line}")
+        lines.extend(
+            f"  docs/{host.path}:{host.line}" for host in variant.hosts
+        )
         lines.append(f"    > {variant.text}")
     return "\n".join(lines)
 

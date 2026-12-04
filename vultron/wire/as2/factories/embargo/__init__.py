@@ -25,9 +25,8 @@ Spec: ``specs/activity-factories.yaml`` AF-01-001 through AF-04-003.
 
 from vultron.wire.as2.factories.embargo.lifecycle import (
     activate_embargo_activity,
-    announce_embargo_activity,
     reject_embargo_proposal_activity,
-    remove_embargo_from_case_activity,
+    terminate_embargo_activity,
     withdraw_from_embargo_activity,
 )
 from vultron.wire.as2.factories.embargo.negotiation import (
@@ -44,7 +43,6 @@ from vultron.wire.as2.factories.embargo.records import (
 
 __all__ = [
     "activate_embargo_activity",
-    "announce_embargo_activity",
     "create_embargo_consent_activity",
     "create_embargo_event_activity",
     "em_accept_embargo_activity",
@@ -52,7 +50,7 @@ __all__ = [
     "em_reject_embargo_activity",
     "em_undo_embargo_invite_activity",
     "reject_embargo_proposal_activity",
-    "remove_embargo_from_case_activity",
+    "terminate_embargo_activity",
     "update_embargo_consent_activity",
     "withdraw_from_embargo_activity",
 ]

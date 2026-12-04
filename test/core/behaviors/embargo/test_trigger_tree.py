@@ -22,11 +22,15 @@ ledger commit (#4085) and the declaration all sit in the CASE_MANAGER arm,
 in that order, and the other arm declares nothing.
 """
 
+from collections.abc import Callable
+from typing import Any
+
 import py_trees
 import pytest
 
 from test.support.future_dates import days_from_now
 from test.support.objects import make
+from vultron.core.behaviors.case.nodes.conditions import CheckIsCaseManagerNode
 from vultron.core.behaviors.case_manager_commit import (
     _CommitCaseManagerActivityBase,
 )
@@ -44,6 +48,7 @@ from vultron.core.behaviors.embargo.nodes import (
     ProposeEmbargoLifecycleNode,
     ReadOpenEmbargoProposalsNode,
     RejectEmbargoLifecycleNode,
+    SendTerminateEmbargoActivityNode,
 )
 from vultron.core.behaviors.embargo.nodes.lifecycle import (
     _EmbargoLifecycleNode,
@@ -57,6 +62,11 @@ from vultron.core.behaviors.embargo.trigger_tree import (
     reject_proposed_embargo_bt,
     terminate_embargo_bt,
 )
+from vultron.core.behaviors.sender.nodes import (
+    ConstructActivitiesNode,
+    ResolveCaseManagerNode,
+)
+from vultron.core.models.embargo_event import EmbargoEvent
 from vultron.core.models.embargo_termination import EmbargoTermination
 from vultron.wire.as2.vocab.objects.embargo_event import as_EmbargoEvent
 
@@ -102,7 +112,7 @@ def result_out() -> dict:
 
 
 @pytest.fixture
-def activity_builder():
+def activity_builder() -> Callable[[Any], tuple[str, str]]:
     return lambda _to: ("", "")
 
 
@@ -142,8 +152,11 @@ def _assert_manager_arm_order(
 @pytest.mark.spec("EP-09-008")
 class TestProposeEmbargoTriggerBt:
     def test_manager_arm_writes_commits_then_declares(
-        self, dummy_embargo, result_out, activity_builder
-    ):
+        self,
+        dummy_embargo: EmbargoEvent,
+        result_out: dict[Any, Any],
+        activity_builder: Callable[[Any], tuple[str, str]],
+    ) -> None:
         tree = propose_embargo_trigger_bt(
             case_id=CASE_ID,
             actor_id=ACTOR_ID,
@@ -162,8 +175,11 @@ class TestProposeEmbargoTriggerBt:
 @pytest.mark.spec("EP-09-008")
 class TestProposeEmbargoRevisionTriggerBt:
     def test_manager_arm_writes_commits_then_declares(
-        self, dummy_embargo, result_out, activity_builder
-    ):
+        self,
+        dummy_embargo: EmbargoEvent,
+        result_out: dict[Any, Any],
+        activity_builder: Callable[[Any], tuple[str, str]],
+    ) -> None:
         tree = propose_embargo_revision_trigger_bt(
             case_id=CASE_ID,
             actor_id=ACTOR_ID,
@@ -182,8 +198,10 @@ class TestProposeEmbargoRevisionTriggerBt:
 @pytest.mark.spec("EP-09-008")
 class TestAcceptEmbargoTriggerBt:
     def test_manager_arm_writes_commits_then_declares(
-        self, result_out, activity_builder
-    ):
+        self,
+        result_out: dict[Any, Any],
+        activity_builder: Callable[[Any], tuple[str, str]],
+    ) -> None:
         tree = accept_embargo_trigger_bt(
             case_id=CASE_ID,
             embargo_id=EMBARGO_ID,
@@ -197,8 +215,10 @@ class TestAcceptEmbargoTriggerBt:
 @pytest.mark.spec("EP-09-008")
 class TestRejectEmbargoTriggerBt:
     def test_manager_arm_writes_commits_then_declares(
-        self, result_out, activity_builder
-    ):
+        self,
+        result_out: dict[Any, Any],
+        activity_builder: Callable[[Any], tuple[str, str]],
+    ) -> None:
         tree = reject_embargo_trigger_bt(
             case_id=CASE_ID,
             embargo_id=EMBARGO_ID,
@@ -220,8 +240,8 @@ class TestRejectEmbargoTriggerBt:
 class TestRejectProposedEmbargoBt:
     @pytest.mark.spec("CLP-07-013")
     def test_manager_arm_commits_and_writes_in_one_node_then_declares(
-        self, result_out
-    ):
+        self, result_out: dict[Any, Any]
+    ) -> None:
         """Each ER commits before its cancel, inside one node (#4442).
 
         The commit and the write interleave per proposal, so there is no
@@ -253,7 +273,9 @@ class TestRejectProposedEmbargoBt:
         ), "a non-manager writes, commits and declares nothing (EP-09-008)"
 
     @pytest.mark.spec("EMB-16-002")
-    def test_non_manager_arm_neither_writes_nor_asks(self, result_out):
+    def test_non_manager_arm_neither_writes_nor_asks(
+        self, result_out: dict[Any, Any]
+    ) -> None:
         tree = reject_proposed_embargo_bt(
             case_id=CASE_ID,
             result_out=result_out,
@@ -280,14 +302,17 @@ class TestTerminateEmbargoBt:
     @pytest.mark.spec("CLP-07-013")
     @pytest.mark.parametrize("use_builder", [True, False])
     def test_manager_arm_commits_and_applies_in_one_node_then_declares(
-        self, result_out, activity_builder, use_builder
-    ):
+        self,
+        result_out: dict[Any, Any],
+        activity_builder: Callable[[Any], tuple[str, str]],
+        use_builder: bool,
+    ) -> None:
         """The ``Remove`` commits before its step applies, inside one node
         (ADR-0124, #4714): no lifecycle write runs ahead of the commit."""
         tree = terminate_embargo_bt(
             case_id=CASE_ID,
             result_out=result_out,
-            termination=EmbargoTermination.early(),
+            termination=EmbargoTermination.other(),
             activity_builder=activity_builder if use_builder else None,
         )
         manager = _arm(tree, "AsCaseManager")
@@ -305,11 +330,44 @@ class TestTerminateEmbargoBt:
         ], "the termination is the arm's only commit"
         assert not any(isinstance(n, _EmbargoLifecycleNode) for n in manager)
 
-    def test_emit_node_present_without_activity_builder(self, result_out):
+    @pytest.mark.parametrize("use_builder", [True, False])
+    def test_the_ask_resolves_the_manager_it_addresses(
+        self,
+        result_out: dict[Any, Any],
+        activity_builder: Callable[[Any], tuple[str, str]],
+        use_builder: bool,
+    ) -> None:
+        """The ask's reader of ``/case_actor_id`` follows a resolve in its
+        own arm, with no role guard between them: a reader of an undeclared
+        multi-publisher key follows its own publisher
+        (``notes/bt-integration.md``, #6667)."""
         tree = terminate_embargo_bt(
             case_id=CASE_ID,
             result_out=result_out,
-            termination=EmbargoTermination.early(),
+            termination=EmbargoTermination.other(),
+            activity_builder=activity_builder if use_builder else None,
+        )
+        ask = _arm(tree, "AskCaseManager")
+        reader = (
+            ConstructActivitiesNode
+            if use_builder
+            else SendTerminateEmbargoActivityNode
+        )
+        types = [type(n) for n in ask]
+        assert ResolveCaseManagerNode in types
+        assert types.index(ResolveCaseManagerNode) < types.index(reader)
+        between = ask[
+            types.index(ResolveCaseManagerNode) + 1 : types.index(reader)
+        ]
+        assert not any(isinstance(n, CheckIsCaseManagerNode) for n in between)
+
+    def test_emit_node_present_without_activity_builder(
+        self, result_out: dict[Any, Any]
+    ) -> None:
+        tree = terminate_embargo_bt(
+            case_id=CASE_ID,
+            result_out=result_out,
+            termination=EmbargoTermination.other(),
         )
         all_nodes = _collect_nodes(tree)
         node_types = [type(n).__name__ for n in all_nodes]

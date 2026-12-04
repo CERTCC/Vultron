@@ -673,7 +673,7 @@ groups:
     - rel_type: extends
       spec_id: CM-11-006
     adr:
-    - ADR-0114
+    - ADR-0213
     - ADR-0121
     verification: >-
       `test_seats_inert_vendor_invitee_at_rm_received` in
@@ -963,11 +963,12 @@ groups:
     kind: project
     statement: >-
       A BT-backed trigger whose request names a case MUST run the case-wide
-      clock decisions (the embargo end-time check, EMB-13-003) as the leading,
-      CASE_MANAGER-gated step of its own one tree, the same clock-decision
-      stage a received tree runs (CLP-10-025), and never as a separate tree
-      run before it. The terminate-embargo trigger is the one exception: its
-      own tree takes the end-time path once the end time has passed and
+      clock decisions (the embargo end-time check, EMB-13-003) as a
+      CASE_MANAGER-gated stage of its own one tree, after the trigger's input
+      lookups (BT-25-009) and ahead of the trigger's effects, the same
+      clock-decision stage a received tree runs (CLP-10-025), and never as a
+      separate tree run before it. The terminate-embargo trigger is the one
+      exception: its own tree takes the end-time path once the end time has passed and
       answers for it. An embargo trigger also takes the overdue-invitation
       sweep (CM-28-015) in that stage, after the case-wide decisions;
       terminate-embargo takes the sweep alone. A trigger that runs no tree
@@ -975,12 +976,14 @@ groups:
     rationale: >-
       An overdue embargo is a fact about the case, at every entry point. Without the
       check, a trigger can extend an embargo whose end time has passed, for example when
-      it accepts a pending revision. The check runs as the first stage of the trigger
-      tree. Thus each request has one tree, and the check and the trigger effects have
-      one run and one outcome (ADR-0214).
+      it accepts a pending revision. The check prepares the act, as the input lookups
+      do: it needs the case they find, and it runs before any effect acts on the
+      embargo. It runs inside the trigger tree, so each request has one tree, and the
+      check and the effects have one run and one outcome (ADR-0214).
     verification: >-
       `test/core/use_cases/triggers/test_base.py` asserts a case-scoped
-      trigger's tree leads with the gated clock-decision stage, that a trigger
+      trigger's composed tree runs its input lookups, then the gated
+      clock-decision stage, then the trigger's own tree, that a trigger
       naming no case or an unknown one runs its own tree alone, that every
       case-scoped trigger in the registry takes the case-wide decisions
       except terminate-embargo and the one trigger that runs no tree, and
@@ -1000,6 +1003,8 @@ groups:
       spec_id: EMB-13-003
     - rel_type: uses_definition
       spec_id: CM-28-015
+    - rel_type: depends_on
+      spec_id: BT-25-009
     adr:
     - ADR-0214
 - id: BT-17
@@ -1315,8 +1320,9 @@ groups:
       that another actor authored.
     rationale: >-
       If an actor sends the act of a different actor again under its own name, it claims
-      an act that it did not author. An on-behalf send names the doer in `actor` and the
-      requester in `attributedTo` (CM-24-001, CM-24-002).
+      an act that it did not author. An on-behalf send names the doer in `actor`, the
+      requester in `attributedTo` and the request in `inReplyTo` (CM-24-001,
+      CM-24-002, CM-24-020).
     verification: >-
       `test_attributed_to_on_factory_calls_comes_from_the_helper` in
       `test/architecture/test_delegated_attribution_uses_helper.py` fails an on-behalf
@@ -1412,6 +1418,46 @@ groups:
       spec_id: BT-17-008
     adr:
     - ADR-0109
+  - id: BT-17-020
+    priority: MUST
+    kind: project
+    statement: >-
+      Every absolute key a tree node publishes MUST be restored when its run ends,
+      unless an exemption records why no later run can read it. A node publishes
+      a key through an output port, as an act-key scope, or through its own
+      blackboard client, as a call-out seam does. The
+      tree's runner restores the key, or the publisher does. The runner is
+      `BTBridge.execute_with_setup`, or the inbox pipeline for its own nodes.
+    rationale: >-
+      A published key that nothing restores outlives its run. A later act whose
+      writer does not tick reads the earlier act's value, and nothing ties a new
+      publishing node to the list of keys the bridge restores.
+    verification: >-
+      `test_every_key_a_node_class_publishes_is_restored` and
+      `test_every_key_a_built_received_tree_publishes_is_restored` in
+      `test/architecture/test_bridge_managed_keys_cover_published_keys.py` fail on a
+      published key that is neither restored nor exempt; the probes there show that
+      they can fail. The tree scan reads each node's own blackboard clients too,
+      and `test_every_key_a_call_out_contract_writes_is_restored` there builds one
+      seam per capability declaration and asserts `call_out_written_keys`
+      returns exactly that contract's keys;
+      `test_a_call_out_whose_written_keys_are_not_restored_fails_the_check` and
+      `test_a_backend_writing_its_own_key_fails_the_check` are its probes.
+      `test_the_bridge_restores_every_seams_written_keys` fails if
+      `execute_with_setup` stops adding those keys to its restore set before the
+      snapshot, and
+      `test_a_bridge_that_does_not_restore_the_seams_keys_fails_the_check` is
+      its probe.
+      `test_one_runs_answer_is_not_visible_to_the_next_run` in
+      `test/core/behaviors/call_out/test_run_scoped_answers.py` runs a call-out's
+      answer through the bridge and shows the next run does not see it.
+      `test_every_key_an_inbox_node_publishes_is_restored_by_the_pipeline` in the
+      first file holds the inbox nodes to `ALL_INBOX_KEYS`.
+    relationships:
+    - rel_type: extends
+      spec_id: BT-17-013
+    adr:
+    - ADR-0087
 - id: BT-16
   title: Simulation Fuzzer Node Layout
   specs:
@@ -3020,7 +3066,7 @@ groups:
       The CallOutBackendFactory type MUST be defined as a typing.Protocol, not as a bare
       Callable type alias.
     rationale: >
-      A Protocol produces IDE completion and pyright/mypy enforcement of the
+      A Protocol produces IDE completion and pyright enforcement of the
       factory signature without requiring runtime registration overhead. Duck-
       typing via Protocol is consistent with how other ports in the codebase are
       typed (vultron/core/ports/use_case.py), and avoids the coupling risk of a
@@ -3040,7 +3086,7 @@ groups:
       name: str and returning py_trees.behaviour.Behaviour.
     rationale: >-
       One fixed call signature lets every tree builder construct any backend the same
-      way. Static type checking (mypy/pyright) validates that signature, so no central
+      way. Static type checking (pyright) validates that signature, so no central
       registration or base class inheritance is required.
     relationships:
     - rel_type: extends
@@ -3502,11 +3548,15 @@ groups:
       not-found or refused result; BT-25-010 covers received trees only.
     verification: >-
       Two architecture tests under `test/architecture/` check that no store read
-      happens before a run. The test #6499 adds fails on any DataLayer or `BTBridge`
-      call in a received use case. The test #6605 adds lists the trigger use cases
-      that still read the store before their tree runs; it fails on a new one, and
-      its list only shrinks and ends empty (#6606 empties it). Lookup-node tests
-      assert that each lookup node publishes the key it found.
+      happens before a run.
+      `test/architecture/test_received_use_cases_reach_no_store.py` fails on any
+      DataLayer or `BTBridge` call or argument in a received use case
+      (HP-01-044). `test/architecture/test_trigger_use_cases_reach_no_store.py`
+      lists the trigger use cases that still read the store outside their tree,
+      each tagged with the Task that converts it (#6606, #6701, #6939); it fails on
+      a new one and on a converted one still listed, so its list only shrinks and
+      ends empty. Lookup-node tests assert that each lookup node publishes the key
+      it found or refuses with the trigger's result.
     relationships:
     - rel_type: refines
       spec_id: BT-25-007
@@ -3517,20 +3567,38 @@ groups:
     priority: MUST
     kind: project
     statement: >-
-      In a received tree, a lookup node (BT-25-009) that finds no value MUST declare
-      a refusal whose reason names the missing object and the requirement it cites.
+      In a received tree, a lookup (BT-25-009) that finds no value MUST end in a
+      declared refusal. A lookup node that refuses declares it, with a reason that
+      names the missing object and the requirement it cites. A lookup the path stage
+      reads publishes nothing on a miss instead: a tree that declares the no-case
+      path refuses the miss with a guard whose reason names the missing object and
+      the requirement it cites, and a tree that does not declare it is refused by
+      its path stage (HP-01-039). A door that refuses the delivery before that guard
+      ends it with the door's own reason.
     rationale: >-
       The runner reads a refusal only from a node's declaration (ADR-0195). A lookup
-      that fails without one would be read as an unexplained failure.
+      that fails without one would be read as an unexplained failure. A lookup the
+      path stage depends on runs ahead of it, so a refusal there would replace the
+      path stage's and the sender guard's reasons; the guard placed after them keeps
+      both, and a tree with no no-case path keeps the path stage's reason for a
+      receiver that holds no case.
     verification: >-
       Lookup-node tests run each received lookup against a store without the object
-      and assert a `REFUSED` verdict whose reason names it.
+      and assert a `REFUSED` verdict whose reason names it. The report lookup's
+      tests run each report verdict at a store without the report's case and
+      assert the `REFUSED` verdict: the miss guard's reason, naming the report and
+      BT-25-010, for InvalidateReport and CloseReport, and the path stage's for
+      ValidateReport.
     relationships:
     - rel_type: refines
       spec_id: BT-25-009
     adr:
     - ADR-0207
     - ADR-0195
+    see_also:
+    - spec_id: HP-01-039
+      reason: 'a rationale: the path stage refusal that ends a miss in a tree that
+        does not declare the no-case path'
   - id: BT-25-011
     priority: MUST
     kind: project

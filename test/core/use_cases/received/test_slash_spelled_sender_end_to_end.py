@@ -51,6 +51,7 @@ from vultron.wire.as2.factories import (
     reject_embargo_proposal_activity,
     withdraw_from_embargo_activity,
 )
+from vultron.wire.as2.vocab.base.objects.activities.base import as_Activity
 from vultron.wire.as2.vocab.base.objects.activities.transitive import (
     as_Create,
 )
@@ -71,7 +72,11 @@ def _ports(dl: SqliteDataLayer) -> dict:
     }
 
 
-def _event(activity: Any, dl: SqliteDataLayer) -> Any:
+# One helper for several event types, so ``Any``, as MakePayload is.
+def _event(
+    activity: as_Activity,
+    dl: SqliteDataLayer,
+) -> Any:  # noqa: ANN401 - as above
     """The received event, as the inbox hands it to the use case."""
     return received_event(activity, at=dl).model_copy(
         update={"receiving_actor_id": _CASE_ACTOR}
@@ -118,7 +123,7 @@ def _seed_revision(dl: SqliteDataLayer, case: VulnerabilityCase) -> str:
         end_time=days_from_now(30),
     )
     dl.create(revision)
-    propose(case, revision.id_)
+    propose(case, revision)
     dl.save(case)
     return revision.id_
 
@@ -135,7 +140,7 @@ def _ledger(dl: SqliteDataLayer) -> list[CaseLedgerEntry]:
 @pytest.mark.spec("OID-01-007")
 @pytest.mark.spec("OID-01-008")
 @pytest.mark.spec("CLP-07-003")
-def test_a_slash_spelled_owner_reaches_its_case_owner_records():
+def test_a_slash_spelled_owner_reaches_its_case_owner_records() -> None:
     dl = SqliteDataLayer("sqlite:///:memory:", actor_id=_CASE_ACTOR)
 
     case = _propose_case(dl)
@@ -154,7 +159,7 @@ def test_a_slash_spelled_owner_reaches_its_case_owner_records():
     reject = reject_embargo_proposal_activity(
         cast(as_EmbargoEvent, dl.read(revision_id)),
         in_reply_to=SEEDED_PROPOSAL_ID,
-        target=case.id_,
+        context=case.id_,
         actor=_VENDOR_AS_WRITTEN,
         to=[_CASE_ACTOR],
         at=authored_at(),

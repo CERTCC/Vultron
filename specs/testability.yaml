@@ -129,8 +129,9 @@ groups:
     rationale: >-
       Integration tests are slower and need more setup than unit tests. The
       `integration` marker lets the default options in `pyproject.toml` leave them out
-      (`-m 'not integration'`), so the unit suite stays fast. A run with `-m ""`
-      includes both.
+      (`-m 'not integration and not ci_only'`), so the unit suite stays
+      fast. A run with `-m ""`
+      includes the integration and `ci_only` tiers too.
 - id: TB-05
   title: Test Data Management
   specs:
@@ -558,9 +559,9 @@ groups:
     rationale: >-
       Each architecture test scans the source tree. If each test reads and parses the
       files itself, the suite pays that cost once per test, and the cost grows with
-      each new test. `test/architecture/_corpus.py` reads the files once, when the
-      module is imported, and every test uses that copy. Module import happens at
-      collection, outside the per-test timeout (TB-14-001).
+      each new test. `test/architecture/_corpus.py` reads each file once per
+      process, on the first query that needs it, and every test uses that copy
+      (TB-13-010).
   - id: TB-13-002
     priority: MUST
     kind: project
@@ -657,6 +658,86 @@ groups:
     relationships:
     - rel_type: refines
       spec_id: TB-13-002
+  - id: TB-13-010
+    priority: MUST_NOT
+    kind: project
+    statement: >-
+      Importing `test/architecture/_corpus.py` MUST NOT read the text of any
+      Python source, docs or prose file.
+    rationale: >-
+      The root `conftest.py` and every ratchet module import the corpus, so text read
+      at import is paid by every xdist worker of every run, whether or not it runs a
+      ratchet: about 100 MiB per worker. Each text tier reads on the first query that
+      needs it instead, and the whole Python corpus reads in well under a second,
+      which fits the ratchet that asks.
+    verification: >-
+      `test_importing_the_corpus_reads_no_text` in
+      `test/architecture/test_fact_record.py` imports the corpus in a fresh
+      interpreter under an audit hook and fails on any text file opened that is not
+      an imported module. Its counter-case, in the same process, sees the reads that
+      the first queries make.
+    relationships:
+    - rel_type: refines
+      spec_id: TB-13-001
+  - id: TB-13-011
+    priority: MUST
+    kind: project
+    statement: >-
+      The corpus's fact record (`test/architecture/_fact_record.py`) MUST be built
+      at most once per run, by one process, and read by the run's other processes.
+    rationale: >-
+      A parsed syntax tree is large, and every xdist worker parsed the corpus for
+      itself, so the parse and its memory were paid once per worker. The record keeps
+      only the facts the ratchets ask about, and one build serves the whole run.
+    verification: >-
+      `test_one_process_builds_the_record_for_every_xdist_worker` in
+      `test/architecture/test_fact_record.py` runs a three-worker session whose
+      workers ask for the record at the same moment, and fails unless exactly one
+      builds it and every worker reads the same record.
+    relationships:
+    - rel_type: extends
+      spec_id: TB-13-001
+  - id: TB-13-012
+    priority: MUST
+    kind: project
+    statement: >-
+      The fact record MUST be written into the test run's shared temporary
+      directory through an atomic rename.
+    rationale: >-
+      A worker that reads while another writes must see the whole record or none
+      of it, and the rename gives that. The run's shared directory is
+      `tmp_path_factory.getbasetemp().parent` under xdist. Pytest prunes it, so the
+      record needs no cleanup, version stamp or staleness check.
+    verification: >-
+      `test_one_process_builds_the_record_for_every_xdist_worker` in
+      `test/architecture/test_fact_record.py` fails unless the record is in the
+      session's own base temp directory. `test_the_record_appears_only_by_its_rename`
+      fails unless no file has the record's name until one rename moves the finished
+      partial file onto it, and
+      `test_a_failed_build_leaves_nothing_and_releases_the_lock` fails on a partial
+      file left by a build or a rename that raises.
+    relationships:
+    - rel_type: refines
+      spec_id: TB-13-011
+  - id: TB-13-013
+    priority: MUST_NOT
+    kind: project
+    statement: >-
+      Building the fact record MUST NOT leave any file other than the record.
+    rationale: >-
+      Anything else written would outlive the build in the run directory, or
+      outside it, where no pruning removes it. The lock is taken on the directory
+      itself, so it needs no lock file. A builder killed mid-build leaves its
+      partial file, and the next builder removes it under the lock.
+    verification: >-
+      `test_a_record_is_built_once_and_is_its_directory_s_one_file` and
+      `test_one_process_builds_the_record_for_every_xdist_worker` in
+      `test/architecture/test_fact_record.py` fail unless the record is the
+      directory's one file. `test_a_builder_killed_mid_build_leaves_only_the_next_record`
+      fails unless the next build removes the partial file a killed builder left.
+    relationships:
+    - rel_type: refines
+      spec_id: TB-13-011
 - id: TB-14
   title: Test Run Timeouts
   specs:
@@ -811,7 +892,8 @@ groups:
       such a run waits until the agent's tool timeout or GitHub's job default.
       Agents run in the Linux devcontainer. Human how-to pages under
       `docs/developer/` keep the bare command, because stock macOS has no
-      `timeout`.
+      `timeout`. The `echo` that `targeted-tests --pytest` prints for an empty
+      selection runs no test and cannot hang, so it carries no ceiling.
     verification: >-
       `test/metadata/test_targeted_tests.py` checks that the printed gate command
       runs under `GATE_CEILING`, after the heavy-check slot wrapper.
@@ -842,6 +924,97 @@ groups:
     relationships:
     - rel_type: refines
       spec_id: TB-14-005
+  - id: TB-14-012
+    priority: MUST
+    kind: project
+    statement: >-
+      Each test MUST fit its tier's time budget and the memory budget that
+      `test/support/budgets.py` names, or carry the `ci_only` marker with a
+      reason. The time budget is half the tier's per-test timeout.
+    rationale: >-
+      A test that needs a minute or a gigabyte is the test a loaded local gate
+      times out or loses to the memory killer, whoever runs it. Half the
+      timeout leaves room for the twofold stretch a loaded host gives a test.
+      The cheap fix comes first: a shared setup, one render, an in-process
+      call. A test that still cannot fit leaves the local gates and stays in
+      CI, so no check is lost. The per-test report is advisory, never a red
+      build: a time varies with load, so a time check would fail at random. The
+      one red check is a worker's starting memory (TB-14-015), which does not.
+      A test is judged on its file run alone under `-n 0`, and an agent that
+      meets an `OVER` line for a test confirms it that way, then fixes the
+      test or files an issue for it.
+    verification: >-
+      `test/support/test_budgets.py` checks each budget against its tier's
+      timeout, the report's verdict for a test over each budget, the figures
+      the report measures in a real session with and without xdist, and that
+      a `ci_only` test without a reason errors when it runs. Inspection: CI's
+      test parts run with `--budget-report`, so each CI log names every test
+      over budget.
+    relationships:
+    - rel_type: refines
+      spec_id: TB-14-011
+  - id: TB-14-013
+    priority: MUST
+    kind: project
+    statement: >-
+      The default `pytest` run and every local gate command MUST deselect the
+      `ci_only` marker.
+    rationale: >-
+      The marker exists to take a test too costly for a local gate out of
+      it. A run that kept the test would pay the cost the marker removes. A
+      reader who re-runs one such test by hand passes `-m ""`, which is
+      outside this rule. A run whose every selected test is `ci_only` passes,
+      as an empty selection does, rather than exit 5.
+    verification: >-
+      `test/support/test_budgets.py` runs one plain, one `integration` and one
+      `ci_only` test under the `-m` expression of `addopts` and of the printed
+      gate command (`GATE_MARKERS`), and checks which of the three each
+      selects. It also checks that a run of only `ci_only` tests exits 0.
+    relationships:
+    - rel_type: refines
+      spec_id: TB-14-012
+  - id: TB-14-014
+    priority: MUST
+    kind: project
+    statement: >-
+      The CI test job MUST run every `ci_only` test.
+    rationale: >-
+      A test leaves the local gates only because it still runs somewhere that
+      GitHub requires before a merge. A CI run that dropped the marker would
+      lose the check in silence.
+    verification: >-
+      `test/support/test_budgets.py` runs one plain, one `integration` and one
+      `ci_only` test under the `-m` expression of `python-app.yml`'s test
+      parts, and checks that it selects all three.
+    relationships:
+    - rel_type: refines
+      spec_id: TB-14-012
+  - id: TB-14-015
+    priority: MUST
+    kind: project
+    statement: >-
+      A CI test part MUST fail when any test process's peak resident memory before its
+      first test exceeds the worker-start ceiling that `test/support/budgets.py` names.
+    rationale: >-
+      A worker's peak before its first test is what importing the collected modules
+      cost it. Unlike a test's time it does not vary with load, so a ceiling on it fails
+      only on a real regression, such as a model built at import compiling copies of
+      its nested models again (ADR-0233); classes built on first use are ARCH-26-001's.
+      The ceiling sits well above the highest CI part's figure and is raised on purpose
+      when the vocabulary or a part's tests grow.
+    verification: >-
+      `test/support/test_worker_start_budget.py` checks that the report names each
+      worker's starting peak, that a session whose starting peak exceeds a lowered
+      ceiling exits non-zero while one under it passes, and that every CI test part in
+      `.github/workflows/python-app.yml` passes `--budget-report`, without which the
+      check does not run.
+    relationships:
+    - rel_type: refines
+      spec_id: TB-14-012
+    lint_suppress:
+    - phantom_path_ref
+    adr:
+    - ADR-0233
 - id: TB-15
   title: Test Starting Points on the Scenario Tree
   specs:

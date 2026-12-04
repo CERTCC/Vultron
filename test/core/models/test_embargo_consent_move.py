@@ -19,6 +19,8 @@ and :func:`joiner_agreement` are what an owner's activation and an invitee's
 stub ``Accept`` state, decided the same way on every node (CM-23-016).
 """
 
+from typing import Any
+
 import pytest
 
 from test.support.embargo_register import activate, propose
@@ -57,7 +59,7 @@ _S = EmbargoConsentState
 
 
 def _case_file(
-    *, active: str | None = E1, proposed: tuple[str, ...] = (E2,), **rows
+    *, active: str | None = E1, proposed: tuple[str, ...] = (E2,), **rows: Any
 ) -> EmbargoCaseFile:
     """A case owned by OWNER with JOINER on the roster.
 
@@ -81,7 +83,7 @@ def _case_file(
                     embargo_id=e,
                     state=held.get(e, _S.UNINVITED),
                 )
-                for e in (e.embargo_id for e in case.embargo_register)
+                for e in (e.id_ for e in case.embargo_register)
             ],
         )
         case.actor_participant_index[actor_id] = record.id_
@@ -91,7 +93,7 @@ def _case_file(
 
 class TestConsentRowMove:
     @pytest.mark.spec("CM-18-003")
-    def test_names_the_row_the_trigger_leaves(self):
+    def test_names_the_row_the_trigger_leaves(self) -> None:
         case_file = _case_file(joiner={E2: _S.INVITED})
 
         change = consent_row_move(case_file, JOINER, E2, PEC_Trigger.AGREE)
@@ -105,7 +107,7 @@ class TestConsentRowMove:
         after = apply_embargo_change(case_file, change)
         assert after.participants[JOINER].consent_for(E2) is _S.AGREED
 
-    def test_writes_nothing(self):
+    def test_writes_nothing(self) -> None:
         case_file = _case_file(joiner={E2: _S.INVITED})
         before = case_file.participants[JOINER].model_dump()
 
@@ -114,7 +116,7 @@ class TestConsentRowMove:
         assert case_file.participants[JOINER].model_dump() == before
 
     @pytest.mark.spec("CM-18-003")
-    def test_an_illegal_trigger_moves_nothing(self):
+    def test_an_illegal_trigger_moves_nothing(self) -> None:
         case_file = _case_file(joiner={E2: _S.AGREED})
 
         assert (
@@ -123,7 +125,7 @@ class TestConsentRowMove:
         )
 
     @pytest.mark.spec("CM-18-003")
-    def test_a_final_entry_moves_nothing(self):
+    def test_a_final_entry_moves_nothing(self) -> None:
         """E1 is superseded once E2 is activated: its rows are frozen."""
         case_file = _case_file(proposed=(E2,))
         activate(case_file.case, E2)
@@ -132,7 +134,7 @@ class TestConsentRowMove:
             consent_row_move(case_file, JOINER, E1, PEC_Trigger.AGREE) is None
         )
 
-    def test_an_unknown_actor_or_embargo_moves_nothing(self):
+    def test_an_unknown_actor_or_embargo_moves_nothing(self) -> None:
         case_file = _case_file()
 
         assert (
@@ -152,7 +154,7 @@ class TestConsentRowMove:
         )
 
     @pytest.mark.spec("CM-18-005", "CM-18-017")
-    def test_a_missing_row_for_a_register_entry_raises(self):
+    def test_a_missing_row_for_a_register_entry_raises(self) -> None:
         """Every entry has a row on every participant (ADR-0122)."""
         case_file = _case_file()
         joiner = case_file.participants[JOINER]
@@ -172,7 +174,7 @@ class TestConsentRowMove:
             consent_row_move(case_file, JOINER, E2, PEC_Trigger.AGREE)
 
     @pytest.mark.spec("CM-28-013")
-    def test_a_move_out_of_invited_drops_the_deadline(self):
+    def test_a_move_out_of_invited_drops_the_deadline(self) -> None:
         case_file = _case_file(joiner={E2: _S.INVITED})
 
         change = consent_row_move(case_file, JOINER, E2, PEC_Trigger.TIME_OUT)
@@ -186,7 +188,7 @@ class TestOwnerAgreement:
     @pytest.mark.spec("MSM-07-008")
     @pytest.mark.parametrize("held", [_S.UNINVITED, _S.INVITED, _S.TIMED_OUT])
     @pytest.mark.spec("MSM-07-028")
-    def test_the_owners_row_is_agreed(self, held):
+    def test_the_owners_row_is_agreed(self, held: EmbargoConsentState) -> None:
         """A row that holds no answer the owner gave becomes AGREED.
 
         A DECLINED row is an answer the owner gave, so an activation from it
@@ -202,10 +204,10 @@ class TestOwnerAgreement:
 
     @pytest.mark.spec("MSM-07-008")
     @pytest.mark.spec("MSM-07-028")
-    def test_an_agreed_owner_moves_nothing(self):
+    def test_an_agreed_owner_moves_nothing(self) -> None:
         assert owner_agreement(_case_file(owner={E2: _S.AGREED}), E2) is None
 
-    def test_an_owner_off_the_roster_moves_nothing(self):
+    def test_an_owner_off_the_roster_moves_nothing(self) -> None:
         """A partial replica that holds no owner record (ADR-0087)."""
         case_file = _case_file()
         case_file = EmbargoCaseFile(
@@ -218,7 +220,9 @@ class TestOwnerAgreement:
     @pytest.mark.spec("MSM-07-028")
     @pytest.mark.spec("CM-18-003")
     @pytest.mark.spec("CM-23-016")
-    def test_a_copy_agrees_for_a_declined_owner_as_the_entry_states(self):
+    def test_a_copy_agrees_for_a_declined_owner_as_the_entry_states(
+        self,
+    ) -> None:
         """A replica copies what the committed Add states (CM-23-016).
 
         The CASE_MANAGER never decides an activation from a DECLINED row
@@ -232,7 +236,9 @@ class TestOwnerAgreement:
 
 class TestAssertOwnerHasNotDeclined:
     @pytest.mark.spec("MSM-07-037")
-    def test_a_declined_owner_is_refused_and_told_to_accept_first(self):
+    def test_a_declined_owner_is_refused_and_told_to_accept_first(
+        self,
+    ) -> None:
         case_file = _case_file(owner={E2: _S.DECLINED})
 
         with pytest.raises(
@@ -245,13 +251,17 @@ class TestAssertOwnerHasNotDeclined:
     @pytest.mark.parametrize(
         "held", [_S.UNINVITED, _S.INVITED, _S.TIMED_OUT, _S.AGREED]
     )
-    def test_an_owner_with_no_decline_is_admitted(self, held):
+    def test_an_owner_with_no_decline_is_admitted(
+        self, held: EmbargoConsentState
+    ) -> None:
         assert_owner_has_not_declined(_case_file(owner={E2: held}), E2)
 
-    def test_another_participants_decline_does_not_refuse(self):
+    def test_another_participants_decline_does_not_refuse(self) -> None:
         assert_owner_has_not_declined(_case_file(joiner={E2: _S.DECLINED}), E2)
 
-    def test_an_owner_off_the_roster_or_an_unregistered_embargo_passes(self):
+    def test_an_owner_off_the_roster_or_an_unregistered_embargo_passes(
+        self,
+    ) -> None:
         """Nothing to read: the register refuses the activation itself."""
         case_file = _case_file(owner={E2: _S.DECLINED})
         off_roster = EmbargoCaseFile(
@@ -266,7 +276,9 @@ class TestAssertOwnerHasNotDeclined:
 class TestJoinerAgreement:
     @pytest.mark.spec("CM-10-001")
     @pytest.mark.parametrize("held", [_S.UNINVITED, _S.INVITED, _S.TIMED_OUT])
-    def test_the_joiner_agrees_to_the_embargo_in_force(self, held):
+    def test_the_joiner_agrees_to_the_embargo_in_force(
+        self, held: EmbargoConsentState
+    ) -> None:
         change = joiner_agreement(_case_file(joiner={E1: held}), JOINER)
 
         assert change is not None
@@ -275,7 +287,9 @@ class TestJoinerAgreement:
 
     @pytest.mark.spec("CM-18-003", "CM-11-001")
     @pytest.mark.parametrize("held", [_S.AGREED, _S.DECLINED])
-    def test_an_answered_row_is_left_as_it_is(self, held):
+    def test_an_answered_row_is_left_as_it_is(
+        self, held: EmbargoConsentState
+    ) -> None:
         """Seeding never overrides an answer the participant gave.
 
         A DECLINED row stays DECLINED when the joiner accepts the stub
@@ -284,13 +298,13 @@ class TestJoinerAgreement:
         """
         assert joiner_agreement(_case_file(joiner={E1: held}), JOINER) is None
 
-    def test_no_embargo_in_force_moves_nothing(self):
+    def test_no_embargo_in_force_moves_nothing(self) -> None:
         case_file = _case_file(active=None)
 
         assert joiner_agreement(case_file, JOINER) is None
 
     @pytest.mark.spec("CM-18-005", "CM-18-017")
-    def test_a_missing_row_for_the_embargo_in_force_raises(self):
+    def test_a_missing_row_for_the_embargo_in_force_raises(self) -> None:
         """Every entry has a row on every participant (ADR-0122)."""
         case_file = _case_file()
         joiner = case_file.participants[JOINER]
@@ -315,7 +329,9 @@ class TestJoinerDecline:
     @pytest.mark.parametrize(
         "held", [_S.UNINVITED, _S.INVITED, _S.AGREED, _S.TIMED_OUT]
     )
-    def test_the_joiner_declines_the_embargo_in_force(self, held):
+    def test_the_joiner_declines_the_embargo_in_force(
+        self, held: EmbargoConsentState
+    ) -> None:
         change = joiner_decline(_case_file(joiner={E1: held}), JOINER)
 
         assert change is not None
@@ -324,16 +340,16 @@ class TestJoinerDecline:
         assert change.row.state is _S.DECLINED
 
     @pytest.mark.spec("CM-18-003")
-    def test_a_declined_row_moves_nothing(self):
+    def test_a_declined_row_moves_nothing(self) -> None:
         assert (
             joiner_decline(_case_file(joiner={E1: _S.DECLINED}), JOINER)
             is None
         )
 
-    def test_no_embargo_in_force_moves_nothing(self):
+    def test_no_embargo_in_force_moves_nothing(self) -> None:
         assert joiner_decline(_case_file(active=None), JOINER) is None
 
-    def test_the_row_is_written_by_copying(self):
+    def test_the_row_is_written_by_copying(self) -> None:
         """The change applies through the one apply function (ADR-0124)."""
         case_file = _case_file(joiner={E1: _S.INVITED})
         change = joiner_decline(case_file, JOINER)

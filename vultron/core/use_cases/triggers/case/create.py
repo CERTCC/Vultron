@@ -21,12 +21,14 @@ import py_trees.behaviour
 from vultron.core.behaviors.case.create_case_trigger_tree import (
     create_case_trigger_bt,
 )
+from vultron.core.behaviors.trigger_lookups import (
+    RequireExecutingActorNode,
+    RequireStoredReportNode,
+)
 from vultron.core.models.activity_ids import derived_activity_id
 from vultron.core.models.use_case_result import CaseResult
 from vultron.core.use_cases.triggers._base import SvcBTTriggerBase
-from vultron.core.use_cases.triggers._helpers import resolve_actor
 from vultron.core.use_cases.triggers.requests import CreateCaseTriggerRequest
-from vultron.errors import VultronNotFoundError, VultronValidationError
 
 logger = logging.getLogger(__name__)
 
@@ -49,23 +51,20 @@ class SvcCreateCaseUseCase(SvcBTTriggerBase[CaseResult]):
 
     def _prepare(self) -> None:
         request = cast(CreateCaseTriggerRequest, self._request)
-        actor = resolve_actor(request.actor_id, self._dl)
-        self._actor_id = actor.id_
+        self._actor_id = request.actor_id
         self._case_name: str = request.name
         self._case_content: str = request.content
-
-        report_id = request.report_id
-        if report_id is not None:
-            raw = self._dl.read(report_id)
-            if raw is None:
-                raise VultronNotFoundError("VulnerabilityReport", report_id)
-            if getattr(raw, "type_", "") != "VulnerabilityReport":
-                raise VultronValidationError(
-                    f"'{report_id}' is not a VulnerabilityReport"
-                )
-            report_id = getattr(raw, "id_", None) or report_id
-        self._report_id: str | None = report_id
+        self._report_id: str | None = request.report_id
         self._to: list[str] | None = request.to
+
+    def _input_lookups(self) -> list[py_trees.behaviour.Behaviour]:
+        # A report the new case links must already be stored here.
+        lookups: list[py_trees.behaviour.Behaviour] = [
+            RequireExecutingActorNode(self._result_out)
+        ]
+        if self._report_id is not None:
+            lookups.append(RequireStoredReportNode(self._result_out))
+        return lookups
 
     def _build_tree(self) -> py_trees.behaviour.Behaviour:
         to = self._to

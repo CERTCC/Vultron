@@ -79,12 +79,13 @@ groups:
     priority: MUST
     kind: project
     verification: >-
-      For `case_id`, the value every current BTND-01-006 node reads at tick time:
-      `test_no_node_reads_case_id_from_both_a_port_and_its_constructor` in
-      `test/architecture/test_case_id_one_channel.py` imports every `PortsMixin`
-      class under `vultron/core/behaviors/` and fails when a class that declares a
-      `case_id` input port also accepts a `case_id` constructor parameter or
-      `**kwargs`.
+      For every key of the act-key vocabulary:
+      `test_no_node_reads_an_act_key_from_both_a_port_and_its_constructor` in
+      `test/architecture/test_act_key_one_channel.py` imports every `PortsMixin`
+      class under `vultron/core/behaviors/` and fails when a class that declares an
+      input port named for a vocabulary key, or bound to one by its class's port
+      remappings, also accepts a constructor parameter named for that port or key,
+      or `**kwargs`.
     statement: >-
       A node that reads an input value from a blackboard input port under
       BTND-01-006 MUST NOT also take that value as a constructor parameter.
@@ -109,9 +110,11 @@ groups:
       unchanged, and a reader can state its logic as "given these inputs, do this"
       (ADR-0207).
     verification: >-
-      An architecture ratchet imports every node class under `vultron/core/behaviors/`
-      and fails on a constructor parameter that names a per-act value. Its list of
-      known sites only shrinks and ends empty.
+      `test/architecture/test_per_act_parameter_ratchet.py` reads the `__init__`
+      of every top-level class under `vultron/core/behaviors/` and fails on a
+      parameter that names a per-act value and is not in its list of known
+      sites, each tagged with the Task that removes it. The list only shrinks
+      and ends empty.
     relationships:
     - rel_type: extends
       spec_id: BTND-01-006
@@ -122,17 +125,23 @@ groups:
     kind: project
     statement: >-
       A BT node constructor, and a tree factory, MUST NOT take a per-act value
-      (BTND-01-008) as a parameter. A constructor takes only configuration, such as
-      a name, a port name, a CVD role, a declared state or a child node.
+      (BTND-01-008) as a parameter. A CVD role that the act carries or that its
+      content decides is a per-act value, such as the roles an Invite offers or the
+      role a role Offer offers. A constructor takes only configuration, such as a
+      name, a port name, a CVD role the node is built to check, a declared state or
+      a child node.
     rationale: >-
       A per-act value baked in at build time makes the tree's shape depend on its
       data. Such a tree must be rebuilt for each item, which pushed nodes into
       nested runs (ADR-0207). A value fixed at build time also forces a store read
-      before the tree runs whenever the value is found in the store (ADR-0195).
+      before the tree runs whenever the value is found in the store (ADR-0195). A
+      role from the message changes with each act; a role a node checks, such as
+      "is the sender the Coordinator?", does not (maintainer, 2026-11-20, #6792).
     verification: >-
-      The BTND-01-008 ratchet also reads the parameters of every module-level tree
-      factory under `vultron/core/behaviors/` and fails on one that names a per-act
-      value. Its list of known sites only shrinks and ends empty.
+      The BTND-01-008 ratchet, `test/architecture/test_per_act_parameter_ratchet.py`,
+      also reads the parameters of every module-level function under
+      `vultron/core/behaviors/` and fails on one that names a per-act value. Its
+      list of known sites only shrinks and ends empty.
     relationships:
     - rel_type: implements
       spec_id: BTND-01-008
@@ -266,11 +275,15 @@ groups:
     kind: project
     verification_debt: '#2574'
     statement: >-
-      A decomposed BT leaf node that meets a domain-layer error MUST write the error to
-      the `result_out["error"]` blackboard key before it returns `FAILURE`.
-    rationale: Without a written error key the bridge layer sees only `FAILURE` with no diagnostic context; the error is silently
-      swallowed. Writing to `result_out["error"]` ensures the error propagates to the caller via the result channel even when
-      the BT stops traversal at the failing leaf.
+      A decomposed BT leaf node that catches a domain-layer error MUST write the error
+      to the `result_out["error"]` blackboard key before it returns `FAILURE`.
+    rationale: >-
+      Without a written error key the bridge layer sees only `FAILURE` with no
+      diagnostic context; the error is silently swallowed. Writing to
+      `result_out["error"]` ensures the error propagates to the caller via the result
+      channel even when the BT stops traversal at the failing leaf. An error the node
+      does not catch needs no result channel: it leaves the tree and reaches the
+      caller as a raise (BTND-09-004).
   - id: BTND-03-007
     priority: MUST
     kind: project
@@ -652,7 +665,7 @@ groups:
       participant-creation subclasses or alias names (e.g.,
       `CreateReporterParticipantNode`) are present.
     adr:
-    - ADR-0114
+    - ADR-0213
     stories:
     - story_2022_013
     - story_2022_052
@@ -1068,18 +1081,63 @@ groups:
     kind: project
     verification_debt: '#2574'
     statement: >-
-      The `update()` method of the owning leaf node MUST be the sole try/except
-      boundary for its helpers. It catches what they raise, writes the error result
-      channel (BTND-03-006) and returns `FAILURE`.
+      The owning leaf node's `update()` MUST be the sole try/except boundary for the
+      errors its helpers raise when the node's condition is unmet. It catches those
+      errors, writes the error result channel (BTND-03-006) and returns `FAILURE`.
     rationale: >-
       One boundary gives one place with full diagnostic context, which writes the
       error and sets the node status. Nested handlers split that work and can swallow
       an error.
+    adr:
+    - ADR-0223
     relationships:
     - rel_type: extends
       spec_id: BTND-09-001
     - rel_type: uses_definition
       spec_id: BTND-03-006
+  - id: BTND-09-004
+    priority: MUST_NOT
+    kind: project
+    statement: >-
+      A BT node MUST NOT catch an error type it does not expect: only the specific
+      types that say its condition is unmet, or, at a node that validates received
+      data, its parser's validation error. An uncaught `VultronRefusalError` is the
+      only error that refuses the sender's message; every other error that leaves
+      the tree is internal.
+    rationale: >-
+      A handler reports `REFUSED` only when it rejected the inbound message
+      (HP-01-003), but the verdict reading takes a plain `FAILURE` as a refusal. A
+      node that turns a store fault into `FAILURE` therefore blames the sender, and
+      a `Selector` then tries its next branch on a false premise. An error that
+      leaves the tree stops it at the fault, and the received verdict and the
+      trigger base raise on it (ADR-0223).
+    adr:
+    - ADR-0223
+    verification: >-
+      `test/architecture/test_no_broad_except_outside_bt_update.py` fails, for any
+      function in `vultron/core/behaviors/`, on a broad `except` that is not a
+      declared boundary, on a catch of the whole `VultronError` or
+      `VultronRefusalError` family outside a per-file declared list with reasons,
+      and on a catch of a bare `RuntimeError`, `ValueError`, `TypeError`,
+      `IndexError`, `KeyError` or `AttributeError` outside an exact-match declared
+      list, a handler that re-raises or raises an internal error excepted;
+      `test/architecture/test_error_sides.py` fails on a `VultronError` subclass
+      whose side, refusal or internal, is not recorded with a reason;
+      `test/core/behaviors/test_bridge_error_sides.py` checks that an escaping
+      refusal is a refusal and an escaping non-refusal `VultronError` is internal;
+      `test/core/use_cases/received/test_node_internal_error_not_refusal.py` checks
+      that a store fault while saving a received note raises
+      `VultronBTInternalError` instead of a refusal,
+      `test/core/use_cases/received/actor/test_invite.py` checks the same for a
+      plain `RuntimeError` raised while committing a received Reject's ledger
+      entry, while the ledger's own refusal still refuses it, and each handler
+      area's node tests check that a store or outbox fault inside a node reaches
+      the bridge as an internal error.
+    relationships:
+    - rel_type: refines
+      spec_id: BTND-09-003
+    - rel_type: refines
+      spec_id: CS-23-001
 
 - id: BTND-10
   title: BT Status-Write Node Transition Validation

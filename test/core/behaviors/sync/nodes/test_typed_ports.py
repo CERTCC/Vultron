@@ -28,10 +28,10 @@ from typing import Any
 
 import py_trees
 import pytest
-from py_trees.ports import NoDataAvailable
+from py_trees.ports import BehaviourWithPorts, NoDataAvailable
 
 import vultron.core.behaviors.sync.nodes as sync_nodes_pkg
-from test.core.behaviors.bt_harness import BTTestScenario
+from test.core.behaviors.bt_harness import BlackboardKeyWatch, BTTestScenario
 from test.core.behaviors.port_contract import (
     PortDecl,
     decl_id,
@@ -39,6 +39,9 @@ from test.core.behaviors.port_contract import (
 )
 from test.support.act_clock import ACT_AT
 from test.support.objects import make
+from vultron.core.behaviors import act_keys
+from vultron.core.behaviors.act_key_scope import with_act_keys
+from vultron.core.behaviors.case_id_scope import with_case_id
 from vultron.core.behaviors.sync.nodes.chain import (
     PersistLogEntryNode,
     UpdateReplicationStateNode,
@@ -61,8 +64,8 @@ LEDGER_CASE_ID = "https://example.org/cases/case-ledger"
 
 #: The ledger-entry handoff key, with the physical blackboard key its
 #: logical port is remapped to (static, not execution-scoped).  The replay
-#: hands off the case id instead (``replay_case_id``): the Reject that names
-#: no entry has none to hand off (SYNC-16-027).
+#: hands off the case id instead (``replay_case_id``): a position statement,
+#: ``Read(<case>/ledger)``, names no entry to hand off (SYNC-17-001).
 LEDGER_PORTS: dict[str, str] = {
     "log_entry": "/log_entry",
 }
@@ -71,12 +74,8 @@ LEDGER_PORTS: dict[str, str] = {
 #: new node must be registered here; the coverage test below fails otherwise,
 #: so it cannot be silently dropped from the enforcement tests.
 LEDGER_NODE_KWARGS: dict[str, dict[str, Any]] = {
-    "CollectLogEntryRecipientsNode": {"case_id": LEDGER_CASE_ID},
-    "CreateLogEntryNode": {
-        "case_id": LEDGER_CASE_ID,
-        "object_id": "https://example.org/activities/act-001",
-        "semantic_type": "close_case",
-    },
+    "CollectLogEntryRecipientsNode": {},
+    "CreateLogEntryNode": {"semantic_type": "close_case"},
     "PersistLogEntryNode": {"name": "PersistLogEntry"},
     "SendLogEntryToEachNode": {},
 }
@@ -91,8 +90,10 @@ LEDGER_READERS, LEDGER_WRITERS = discover_port_declarations(
 )
 
 
-def _build_ledger_node(node_cls: type) -> Any:
-    return node_cls(**LEDGER_NODE_KWARGS[node_cls.__name__])
+def _build_ledger_node(node_cls: type) -> BehaviourWithPorts:
+    node = node_cls(**LEDGER_NODE_KWARGS[node_cls.__name__])
+    assert isinstance(node, BehaviourWithPorts)
+    return node
 
 
 # ---------------------------------------------------------------------------
@@ -266,21 +267,21 @@ class TestCollectLogEntryRecipientsNodeOutputPorts:
         bt_scenario.seed(case)
         entry = make(
             CaseLedgerEntry,
-            case_id=case_id,
+            context=case_id,
             log_object_id="https://example.org/activities/act-001",
             semantic_type="close_case",
             received_at=ACT_AT,
             published=ACT_AT,
         )
-        result = bt_scenario.run(
-            CollectLogEntryRecipientsNode(case_id=case_id),
+        result, written = bt_scenario.run_capturing(
+            with_act_keys(
+                CollectLogEntryRecipientsNode(), {act_keys.CASE_ID: case_id}
+            ),
+            "/fanout_recipients",
             actor_id=ACTOR_ID,
             log_entry=entry,
         )
         bt_scenario.assert_success(result)
-        written = py_trees.blackboard.Blackboard.storage.get(
-            "/fanout_recipients"
-        )
         assert written is not None
         assert isinstance(written, list)
 
@@ -310,26 +311,23 @@ class TestFanoutCollectorsRequireCase:
         # from the unresolved case, not from a missing hand-off value.
         entry = make(
             CaseLedgerEntry,
-            case_id=case_id,
+            context=case_id,
             log_object_id="https://example.org/activities/act-001",
             semantic_type="close_case",
             received_at=ACT_AT,
             published=ACT_AT,
         )
-        result = bt_scenario.run(
-            node_cls(case_id=case_id),
-            actor_id=ACTOR_ID,
-            log_entry=entry,
+        watch = BlackboardKeyWatch(
+            with_case_id(node_cls(), case_id), "/fanout_recipients"
         )
+        result = bt_scenario.run(watch, actor_id=ACTOR_ID, log_entry=entry)
         bt_scenario.assert_failure(result)
         assert result.feedback_message == (
             f"case '{case_id}' not found in DataLayer"
         )
         # No recipients written: the flip is a hard fail, not a silent [].
-        assert (
-            py_trees.blackboard.Blackboard.storage.get("/fanout_recipients")
-            is None
-        )
+        assert watch.ran
+        assert watch.value is None
 
 
 # ---------------------------------------------------------------------------
@@ -340,7 +338,7 @@ class TestFanoutCollectorsRequireCase:
 def _make_ledger_entry() -> CaseLedgerEntry:
     return make(
         CaseLedgerEntry,
-        case_id=LEDGER_CASE_ID,
+        context=LEDGER_CASE_ID,
         log_object_id="https://example.org/activities/act-001",
         semantic_type="close_case",
         received_at=ACT_AT,
@@ -386,14 +384,14 @@ class TestLedgerPortDeclarations:
     @pytest.mark.parametrize("decl", LEDGER_READERS, ids=decl_id)
     def test_reader_declares_ledger_entry(self, decl: PortDecl) -> None:
         node_cls, port_name = decl
-        port = node_cls.input_ports()[port_name]  # type: ignore[attr-defined]
+        port = node_cls.input_ports()[port_name]
         assert port.data_type is CaseLedgerEntry
         assert port.required is True
 
     @pytest.mark.parametrize("decl", LEDGER_WRITERS, ids=decl_id)
     def test_writer_declares_ledger_entry(self, decl: PortDecl) -> None:
         node_cls, port_name = decl
-        port = node_cls.output_ports()[port_name]  # type: ignore[attr-defined]
+        port = node_cls.output_ports()[port_name]
         assert port.data_type is CaseLedgerEntry
         assert port.required is True
 

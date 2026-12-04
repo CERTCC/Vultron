@@ -46,7 +46,7 @@ def _make_entry(
         "entryHash": entry_hash,
         "prevLogHash": prev_log_hash,
         "semanticType": semantic_type,
-        "case_id": case_id,
+        "context": case_id,
         "payloadSnapshot": payload_snapshot or {},
         "disposition": disposition,
     }
@@ -185,17 +185,17 @@ class _AllSkipGuard:
     def __init__(self) -> None:
         self._outcomes: list[str] = []
 
-    def pytest_runtest_logreport(self, report) -> None:
+    def pytest_runtest_logreport(self, report: pytest.TestReport) -> None:
         if report.when == "call" and not getattr(report, "wasxfail", None):
             self._outcomes.append(report.outcome)
         elif report.when == "setup" and report.outcome == "skipped":
             # Fixture-level skip: no "call" phase follows.
             self._outcomes.append("skipped")
 
-    def pytest_sessionfinish(self, session) -> None:
+    def pytest_sessionfinish(self, session: pytest.Session) -> None:
         if self._outcomes and all(o == "skipped" for o in self._outcomes):
             session.exitstatus = 1
 
 
-def pytest_configure(config) -> None:
+def pytest_configure(config: pytest.Config) -> None:
     config.pluginmanager.register(_AllSkipGuard(), "_all_skip_guard")

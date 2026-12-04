@@ -27,14 +27,16 @@ Usage
 .. code-block:: python
 
     def test_example(bt_scenario, report, offer):
-        result = bt_scenario.run(TransitionRMtoValid(report_id=report.id_, offer_id=offer.id_))
+        result = bt_scenario.run(
+            TransitionRMtoValid(offer_id=offer.id_), report_id=report.id_
+        )
         bt_scenario.assert_success(result)
         bt_scenario.assert_rm_state(report.id_, RM.VALID, actor_id=actor.id_)
 """
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from typing import Any, cast
 
 import py_trees
@@ -49,6 +51,8 @@ from vultron.adapters.driven.trigger_activity_adapter import (
 )
 from vultron.adapters.driven.wire_render.as2 import As2WireRenderAdapter
 from vultron.core.behaviors.bridge import BTBridge, BTExecutionResult
+from vultron.core.models.case import VulnerabilityCase
+from vultron.core.models.protocols import PersistableModel
 from vultron.core.models.report_case_link import VultronReportCaseLink
 from vultron.core.states.rm import RM
 
@@ -88,6 +92,37 @@ class BlackboardKeyProbe(py_trees.behaviour.Behaviour):
             children=[tree, probe],
         )
         return probed, probe
+
+
+class BlackboardKeyWatch(py_trees.decorators.Decorator):
+    """Record blackboard *key* as *child*'s tick leaves it, on every outcome.
+
+    :class:`BlackboardKeyProbe` reads a key after its sibling succeeds; this
+    reads it when the child's tick ends, even when the child fails or
+    raises, so a test can see the sentinel a node writes before it fails
+    (BT-17-003).  The bridge restores the key once the run returns
+    (BT-17-020), so it cannot be read afterwards.  ``value`` is ``None``
+    when the key is absent; ``ran`` tells whether the child ticked.
+    """
+
+    def __init__(self, child: py_trees.behaviour.Behaviour, key: str) -> None:
+        super().__init__(name=f"{child.name}Watch", child=child)
+        bare = key.lstrip("/")
+        self._keys = (f"/{bare}", bare)
+        self.ran = False
+        self.value: Any = None
+
+    def tick(self) -> Iterator[py_trees.behaviour.Behaviour]:
+        try:
+            yield from super().tick()
+        finally:
+            storage = py_trees.blackboard.Blackboard.storage
+            self.ran = True
+            self.value = storage.get(self._keys[0], storage.get(self._keys[1]))
+
+    def update(self) -> py_trees.common.Status:
+        self.feedback_message = self.decorated.feedback_message
+        return self.decorated.status
 
 
 class BTTestScenario:
@@ -155,7 +190,7 @@ class BTTestScenario:
         self,
         tree: py_trees.behaviour.Behaviour,
         actor_id: str | None = None,
-        activity: Any = None,
+        activity: object = None,
         **context_data: Any,
     ) -> BTExecutionResult:
         """Execute a node or tree through BTBridge; clears blackboard first.
@@ -303,7 +338,7 @@ class BTTestScenario:
 
     def assert_object_in_dl(
         self, obj_id: str, type_key: str | None = None
-    ) -> Any:
+    ) -> PersistableModel:
         """Assert object exists in the DataLayer; return it.
 
         Args:
@@ -381,7 +416,7 @@ class BTTestScenario:
         """
         self.assert_type_count("VulnerabilityCase", expected)
 
-    def assert_case_exists(self) -> Any:
+    def assert_case_exists(self) -> VulnerabilityCase:
         """Assert exactly one VulnerabilityCase in DataLayer and return it.
 
         Returns:
@@ -401,7 +436,8 @@ class BTTestScenario:
             f"{case_id!r} from DataLayer.by_type('VulnerabilityCase') "
             "to be readable, but DataLayer.read() returned None"
         )
-        return cast(Any, case)
+        assert isinstance(case, VulnerabilityCase)
+        return case
 
     def assert_note_attached_to_case(self, note_id: str, case_id: str) -> None:
         """Assert that ``note_id`` appears in the case's notes list.
@@ -436,7 +472,7 @@ class BTTestScenario:
 
 
 @pytest.fixture
-def bt_scenario(request) -> BTTestScenario:
+def bt_scenario(request: pytest.FixtureRequest) -> BTTestScenario:
     """Return a BTTestScenario whose store belongs to the acting actor.
 
     A test that runs its tree as somebody other than the default declares it with

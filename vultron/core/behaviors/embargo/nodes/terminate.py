@@ -25,11 +25,25 @@ of the ask clears it (SYNC-11-003).  BTND-07-005.
 import py_trees
 from py_trees.common import Status
 
-from vultron.core.behaviors.bridge.act_instant import read_act_instant
-from vultron.core.behaviors.embargo.nodes.chosen_cause import (
-    ChosenTermination,
+from vultron.core.behaviors.act_key_ports import (
+    act_key_ports,
+    act_key_remappings,
+    act_value,
 )
-from vultron.core.behaviors.embargo.nodes.emit import _SendEmbargoActivityBase
+from vultron.core.behaviors.act_key_scope import with_act_keys
+from vultron.core.behaviors.act_keys import (
+    CASE_ACTOR_ID,
+    CASE_ID,
+    EMBARGO_ID,
+    TERMINATION,
+)
+from vultron.core.behaviors.bridge.act_instant import read_act_instant
+from vultron.core.behaviors.case_id_scope import with_case_id
+from vultron.core.behaviors.chosen_termination import ChosenTermination
+from vultron.core.behaviors.embargo.nodes.chosen_cause import act_termination
+from vultron.core.behaviors.embargo.nodes.emit import (
+    _SendEmbargoActivityForCaseKey,
+)
 from vultron.core.behaviors.embargo.nodes.manager_commit import (
     EMBARGO_TEARDOWN_SEMANTIC_TYPE,
 )
@@ -37,12 +51,14 @@ from vultron.core.behaviors.helpers import (
     DataLayerConditionWithPorts,
     PortInformation,
 )
-from vultron.core.models.embargo_termination import TerminationCause
+from vultron.core.models.embargo_termination import (
+    EmbargoTermination,
+    TerminationRequest,
+)
 from vultron.core.models.pending_assertion import (
     record_pending_assertion,
     suppressed_repeat_reason,
 )
-from vultron.core.states.embargo_register import TerminationReason
 from vultron.errors import VultronWiringError
 
 
@@ -53,7 +69,7 @@ class TeardownAskPendingNode(DataLayerConditionWithPorts):
     received-side ask (``terminate_embargo_bt`` with no activity builder):
     a P/X/A signal repeated inside the pending window — the same status
     arriving twice, or a second threat dimension — would otherwise queue a
-    second ``Remove(EmbargoEvent)`` for an embargo the CASE_MANAGER has not
+    second termination ``Update(EmbargoEvent)`` for an embargo the CASE_MANAGER has not
     answered yet (SYNC-11-002).  The trigger path makes the same check in
     ``SvcEmbargoTriggerBase._suppressed_duplicate()``; both go through
     ``suppressed_repeat_reason()``, so an ask from either path suppresses a
@@ -63,24 +79,26 @@ class TeardownAskPendingNode(DataLayerConditionWithPorts):
     manager's announced commit (SYNC-11-003), or it timed out (SYNC-11-005).
     Raises :class:`VultronWiringError` when the executing actor is unknown:
     a FAILURE there would read as "not pending" and send the ask anyway.
+
+    The case is read from ``/case_id`` (BTND-01-008).
     """
 
     INPUT_PORTS: dict[str, PortInformation] = {
         **DataLayerConditionWithPorts.INPUT_PORTS,
-        "embargo_id": PortInformation(data_type=str, required=True),
+        **act_key_ports(CASE_ID, EMBARGO_ID),
     }
 
-    def __init__(self, case_id: str, name: str | None = None) -> None:
+    def __init__(self, name: str | None = None) -> None:
         super().__init__(name=name or self.__class__.__name__)
-        self._case_id = case_id
 
     @classmethod
     def _domain_port_remappings(cls) -> dict[str, str]:
-        return {"embargo_id": "/embargo_id"}
+        return act_key_remappings(CASE_ID, EMBARGO_ID)
 
     def initialise(self) -> None:
         super().initialise()
-        self.embargo_id: str = self.get_input("embargo_id")
+        self._case_id: str = act_value(self, CASE_ID, str)
+        self.embargo_id: str = act_value(self, EMBARGO_ID, str)
 
     def update(self) -> Status:
         if not self.actor_id:
@@ -105,12 +123,12 @@ class TeardownAskPendingNode(DataLayerConditionWithPorts):
         return Status.SUCCESS
 
 
-class SendTerminateEmbargoActivityNode(_SendEmbargoActivityBase):
-    """Ask the CASE_MANAGER to end the embargo: queue ``Remove(EmbargoEvent)``.
+class SendTerminateEmbargoActivityNode(_SendEmbargoActivityForCaseKey):
+    """Ask the CASE_MANAGER to end the embargo: queue its termination ``Update``.
 
     The non-manager arm of ``terminate_embargo_bt`` on the cascades, where no
     use case builds the activity.  Reads ``embargo_id`` and
-    ``case_manager_id`` from the blackboard, builds the activity through
+    ``case_actor_id`` from the blackboard, builds the activity through
     ``trigger_activity_factory`` addressed to the manager alone (PCR-08-001),
     and once it is queued records the ask in this actor's pending-assertion
     store, keyed by the embargo it ends (EP-09-018, SYNC-11-002).
@@ -123,46 +141,46 @@ class SendTerminateEmbargoActivityNode(_SendEmbargoActivityBase):
     itself.
 
     Returns FAILURE (BT-14-001) when the factory is unavailable, a required
-    blackboard key is missing, the outbox write fails, or dispatch raises an
-    exception.  Returns SUCCESS when the activity is created, queued and
-    recorded.
+    blackboard key is missing, or the factory refuses the activity.  A
+    failed outbox write is a store fault and leaves the tree (BTND-09-004).
+    Returns SUCCESS when the activity is created, queued and recorded.
 
     Raises :class:`VultronWiringError` when the executing actor is the
     manager; the bridge reports it by type.  A failure to record the queued
     ask also escapes ``update()`` rather than reporting a success the next
     repeat would not be suppressed by (BT-HELPER-01).
+
+    The ask is the participant's own
+    ``Update(EmbargoEvent{status: TERMINATED})`` carrying the cause a
+    participant may name (``participant_cause``, ADR-0203): a threat-signal
+    termination's ask names ``OTHER``, since a ``THREAT_SIGNAL`` cause from
+    anyone but the CASE_MANAGER is refused (EMB-13-014).
+
+    The case is read from ``/case_id`` and the termination from
+    ``/termination`` (BTND-01-008); a ``ChosenTermination`` is read when the
+    ask is sent (EMB-14-001).
     """
 
-    def __init__(
-        self,
-        case_id: str,
-        reason: TerminationReason,
-        name: str | None = None,
-        *,
-        cause: TerminationCause | ChosenTermination | None = None,
-    ) -> None:
-        super().__init__(case_id=case_id, name=name)
-        self._reason = reason
-        self._cause = cause
-        self._resolved_cause: TerminationCause | None = None
+    def __init__(self, name: str | None = None) -> None:
+        super().__init__(name=name)
+        self._resolved: TerminationRequest | None = None
 
     INPUT_PORTS: dict[str, PortInformation] = {
-        **_SendEmbargoActivityBase.INPUT_PORTS,
-        "embargo_id": PortInformation(data_type=str, required=True),
-        "case_manager_id": PortInformation(data_type=str, required=True),
+        **_SendEmbargoActivityForCaseKey.INPUT_PORTS,
+        **act_key_ports(EMBARGO_ID, CASE_ACTOR_ID, TERMINATION),
     }
 
     @classmethod
     def _domain_port_remappings(cls) -> dict[str, str]:
         return {
-            "embargo_id": "/embargo_id",
-            "case_manager_id": "/case_manager_id",
+            **super()._domain_port_remappings(),
+            **act_key_remappings(EMBARGO_ID, CASE_ACTOR_ID, TERMINATION),
         }
 
     def initialise(self) -> None:
         super().initialise()
-        self.embargo_id: str = self.get_input("embargo_id")
-        self.case_manager_id: str = self.get_input("case_manager_id")
+        self.embargo_id: str = act_value(self, EMBARGO_ID, str)
+        self.case_manager_id: str = act_value(self, CASE_ACTOR_ID, str)
 
     def _on_factory_unavailable(self) -> Status:
         self.feedback_message = (
@@ -181,26 +199,27 @@ class SendTerminateEmbargoActivityNode(_SendEmbargoActivityBase):
             )
         # Read here, outside the factory call's failure handler: an unchosen
         # cause is a wiring fault that escapes update(), never a FAILURE.
-        self._resolved_cause = self._ask_cause()
+        self._resolved = act_termination(self)
         return self.embargo_id, self.case_manager_id
-
-    def _ask_cause(self) -> TerminationCause | None:
-        """The cause the ask carries; a chosen one is read now (EMB-14-001)."""
-        if isinstance(self._cause, ChosenTermination):
-            return self._cause.termination.participant_cause
-        return self._cause
 
     def _call_factory(
         self, actor_id: str, embargo_id: str, case_manager_id: str
     ) -> tuple[str, object]:
         assert self.trigger_activity_factory is not None
+        assert self._resolved is not None  # read before the factory runs
         return self.trigger_activity_factory.terminate_embargo(
             embargo_id=embargo_id,
             case_id=self._case_id,
             actor=actor_id,
-            reason=self._reason,
-            cause=self._resolved_cause,
+            # A threat-signal termination's ask names OTHER: only the
+            # CASE_MANAGER names THREAT_SIGNAL (EMB-13-014).
+            termination=EmbargoTermination(
+                cause=self._resolved.participant_cause
+            ),
             to=[case_manager_id],
+            # The participant's own ask, by its trigger: nothing it answers
+            # (ADR-0204, CM-24-023).
+            in_reply_to=None,
             at=self._require_act_instant(),
         )
 
@@ -215,23 +234,12 @@ class SendTerminateEmbargoActivityNode(_SendEmbargoActivityBase):
             at=read_act_instant(),
         )
 
-    def _on_outbox_write_failure(
-        self, activity_id: str, exc: Exception
-    ) -> Status:
-        self.feedback_message = (
-            f"Outbox write failed for Remove(EmbargoEvent)"
-            f" '{activity_id}': {exc}"
-        )
-        self.logger.warning("%s: %s", self.name, self.feedback_message)
-        return Status.FAILURE
-
 
 def ask_case_manager_to_terminate_once(
-    case_id: str,
-    reason: TerminationReason,
-    cause: TerminationCause | ChosenTermination | None = None,
+    case_id: str | None,
+    termination: TerminationRequest | ChosenTermination,
 ) -> py_trees.behaviour.Behaviour:
-    """The cascades' ask: queue ``Remove(EmbargoEvent)`` unless already asked.
+    """The cascades' ask: queue the termination ``Update`` unless already asked.
 
     The non-manager arm of ``terminate_embargo_bt`` when no trigger use case
     builds the activity (the CS.P/X/A cascade in
@@ -239,9 +247,10 @@ def ask_case_manager_to_terminate_once(
     or suppress a repeat, so this subtree does both (EP-09-018, SYNC-11-002):
     SUCCESS without sending when the ask is still pending, else the send
     node's result, whose FAILURE still fails the tree (BT-14-001).  The ask
-    carries *reason*, the termination's what (ADR-0122), and *cause*, its
-    why, when given (EMB-13-005); a :class:`ChosenTermination` is read when
-    the ask is sent (EMB-14-001).
+    carries *termination*'s cause a participant may name, ``END_TIME_REACHED``
+    included, and ``OTHER`` for a threat signal (EMB-13-005, ADR-0203), seeded on
+    ``/termination`` for the send node; a
+    :class:`ChosenTermination` is read when the ask is sent (EMB-14-001).
 
     The pending-ask check judges the ask's age against the act's instant,
     read from the tree run when it ticks (SYNC-11-005, ADR-0176).
@@ -250,9 +259,10 @@ def ask_case_manager_to_terminate_once(
         name="AskCaseManagerToTerminateOnce",
         memory=False,
         children=[
-            TeardownAskPendingNode(case_id=case_id),
-            SendTerminateEmbargoActivityNode(
-                case_id=case_id, reason=reason, cause=cause
+            with_case_id(TeardownAskPendingNode(), case_id),
+            with_act_keys(
+                SendTerminateEmbargoActivityNode(),
+                {CASE_ID: case_id, TERMINATION: termination},
             ),
         ],
     )

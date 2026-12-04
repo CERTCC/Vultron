@@ -18,7 +18,11 @@
 Per specs/configuration.yaml CFG-06-001 through CFG-06-005.
 """
 
+from collections.abc import Iterator
+from pathlib import Path
+
 import pytest
+from pydantic import ValidationError
 
 from vultron.config import (
     RunMode,
@@ -32,7 +36,9 @@ from vultron.enums.roles import CVDRole
 
 
 @pytest.fixture(autouse=True)
-def reset_config(monkeypatch, tmp_path):
+def reset_config(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> Iterator[None]:
     """Ensure each test starts with a clean config cache (CFG-06-003).
 
     Changes the working directory to a temporary path so that no real
@@ -66,23 +72,23 @@ def reset_config(monkeypatch, tmp_path):
 # ---------------------------------------------------------------------------
 
 
-def test_defaults_server_base_url():
+def test_defaults_server_base_url() -> None:
     cfg = get_config()
     assert cfg.server.base_url == "http://localhost:7999/api/v2"
 
 
-def test_defaults_server_log_level():
+def test_defaults_server_log_level() -> None:
     cfg = get_config()
     assert cfg.server.log_level == "INFO"
 
 
-def test_defaults_database_db_url():
+def test_defaults_database_db_url() -> None:
     cfg = get_config()
     assert cfg.database.db_url == "sqlite:///vultron.db"
 
 
 @pytest.mark.spec("TRIG-08-005")
-def test_defaults_mode():
+def test_defaults_mode() -> None:
     cfg = get_config()
     assert cfg.mode == RunMode.PROTOTYPE
 
@@ -92,7 +98,7 @@ def test_defaults_mode():
 # ---------------------------------------------------------------------------
 
 
-def test_get_config_returns_same_instance():
+def test_get_config_returns_same_instance() -> None:
     cfg1 = get_config()
     cfg2 = get_config()
     assert cfg1 is cfg2
@@ -103,7 +109,7 @@ def test_get_config_returns_same_instance():
 # ---------------------------------------------------------------------------
 
 
-def test_reload_config_returns_new_instance():
+def test_reload_config_returns_new_instance() -> None:
     cfg1 = get_config()
     cfg2 = reload_config()
     assert cfg1 is not cfg2
@@ -115,7 +121,9 @@ def test_reload_config_returns_new_instance():
 # ---------------------------------------------------------------------------
 
 
-def test_clear_config_cache_defers_the_reload(monkeypatch):
+def test_clear_config_cache_defers_the_reload(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """Clearing reads nothing; the next ``get_config()`` sees the env then."""
     cfg1 = get_config()
     clear_config_cache()
@@ -132,7 +140,7 @@ def test_clear_config_cache_defers_the_reload(monkeypatch):
 # ---------------------------------------------------------------------------
 
 
-def test_get_config_is_injectable_with_depends():
+def test_get_config_is_injectable_with_depends() -> None:
     """The cached ``get_config`` still works as a FastAPI dependency."""
     from fastapi import Depends, FastAPI
     from fastapi.testclient import TestClient
@@ -156,26 +164,26 @@ def test_get_config_is_injectable_with_depends():
 
 
 @pytest.mark.spec("OID-01-003")
-def test_env_override_base_url(monkeypatch):
+def test_env_override_base_url(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("VULTRON_SERVER__BASE_URL", "http://myserver:8080")
     reload_config()
     assert get_config().server.base_url == "http://myserver:8080"
 
 
-def test_env_override_log_level(monkeypatch):
+def test_env_override_log_level(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("VULTRON_SERVER__LOG_LEVEL", "DEBUG")
     reload_config()
     assert get_config().server.log_level == "DEBUG"
 
 
-def test_env_override_db_url(monkeypatch):
+def test_env_override_db_url(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("VULTRON_DATABASE__DB_URL", "sqlite:///:memory:")
     reload_config()
     assert get_config().database.db_url == "sqlite:///:memory:"
 
 
 @pytest.mark.spec("TRIG-08-005")
-def test_env_override_mode(monkeypatch):
+def test_env_override_mode(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("VULTRON_MODE", "prod")
     reload_config()
     assert get_config().mode == RunMode.PROD
@@ -186,7 +194,9 @@ def test_env_override_mode(monkeypatch):
 # ---------------------------------------------------------------------------
 
 
-def test_yaml_file_sets_log_level(tmp_path, monkeypatch):
+def test_yaml_file_sets_log_level(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     cfg_file = tmp_path / "config.yaml"
     cfg_file.write_text("server:\n  log_level: DEBUG\n")
     monkeypatch.setenv("VULTRON_CONFIG", str(cfg_file))
@@ -194,7 +204,9 @@ def test_yaml_file_sets_log_level(tmp_path, monkeypatch):
     assert get_config().server.log_level == "DEBUG"
 
 
-def test_yaml_file_sets_base_url(tmp_path, monkeypatch):
+def test_yaml_file_sets_base_url(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     cfg_file = tmp_path / "config.yaml"
     cfg_file.write_text("server:\n  base_url: http://yaml-host:9000\n")
     monkeypatch.setenv("VULTRON_CONFIG", str(cfg_file))
@@ -202,7 +214,9 @@ def test_yaml_file_sets_base_url(tmp_path, monkeypatch):
     assert get_config().server.base_url == "http://yaml-host:9000"
 
 
-def test_yaml_file_sets_db_url(tmp_path, monkeypatch):
+def test_yaml_file_sets_db_url(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     cfg_file = tmp_path / "config.yaml"
     cfg_file.write_text("database:\n  db_url: sqlite:///yaml.db\n")
     monkeypatch.setenv("VULTRON_CONFIG", str(cfg_file))
@@ -215,7 +229,9 @@ def test_yaml_file_sets_db_url(tmp_path, monkeypatch):
 # ---------------------------------------------------------------------------
 
 
-def test_env_overrides_yaml_log_level(tmp_path, monkeypatch):
+def test_env_overrides_yaml_log_level(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     cfg_file = tmp_path / "config.yaml"
     cfg_file.write_text("server:\n  log_level: DEBUG\n")
     monkeypatch.setenv("VULTRON_CONFIG", str(cfg_file))
@@ -224,7 +240,9 @@ def test_env_overrides_yaml_log_level(tmp_path, monkeypatch):
     assert get_config().server.log_level == "ERROR"
 
 
-def test_env_overrides_yaml_base_url(tmp_path, monkeypatch):
+def test_env_overrides_yaml_base_url(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     cfg_file = tmp_path / "config.yaml"
     cfg_file.write_text("server:\n  base_url: http://yaml-host:9000\n")
     monkeypatch.setenv("VULTRON_CONFIG", str(cfg_file))
@@ -238,7 +256,9 @@ def test_env_overrides_yaml_base_url(tmp_path, monkeypatch):
 # ---------------------------------------------------------------------------
 
 
-def test_missing_config_file_raises_when_vultron_config_set(monkeypatch):
+def test_missing_config_file_raises_when_vultron_config_set(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     monkeypatch.setenv("VULTRON_CONFIG", "/nonexistent/path/config.yaml")
     with pytest.raises(FileNotFoundError, match="VULTRON_CONFIG"):
         reload_config()
@@ -249,7 +269,7 @@ def test_missing_config_file_raises_when_vultron_config_set(monkeypatch):
 # ---------------------------------------------------------------------------
 
 
-def test_no_config_file_no_env_uses_defaults():
+def test_no_config_file_no_env_uses_defaults() -> None:
     # tmp_path + no VULTRON_CONFIG → defaults only
     cfg = get_config()
     assert cfg.server.base_url == "http://localhost:7999/api/v2"
@@ -261,18 +281,18 @@ def test_no_config_file_no_env_uses_defaults():
 # ---------------------------------------------------------------------------
 
 
-def test_server_config_rejects_invalid_base_url():
-    with pytest.raises(Exception):  # noqa: B017  # ruff-baseline #3353
+def test_server_config_rejects_invalid_base_url() -> None:
+    with pytest.raises(ValidationError):  # ruff-baseline #3353
         ServerConfig(base_url="not-a-url")
 
 
-def test_server_config_normalises_log_level_to_uppercase():
+def test_server_config_normalises_log_level_to_uppercase() -> None:
     cfg = ServerConfig(log_level="debug")  # type: ignore[arg-type]
     assert cfg.log_level == "DEBUG"
 
 
-def test_server_config_rejects_invalid_log_level():
-    with pytest.raises(Exception):  # noqa: B017  # ruff-baseline #3353
+def test_server_config_rejects_invalid_log_level() -> None:
+    with pytest.raises(ValidationError):  # ruff-baseline #3353
         ServerConfig(log_level="VERBOSE")  # type: ignore[arg-type]
 
 
@@ -281,11 +301,11 @@ def test_server_config_rejects_invalid_log_level():
 # ---------------------------------------------------------------------------
 
 
-def test_run_mode_prototype_value():
+def test_run_mode_prototype_value() -> None:
     assert RunMode.PROTOTYPE == "prototype"
 
 
-def test_run_mode_prod_value():
+def test_run_mode_prod_value() -> None:
     assert RunMode.PROD == "prod"
 
 
@@ -294,23 +314,27 @@ def test_run_mode_prod_value():
 # ---------------------------------------------------------------------------
 
 
-def test_defaults_actor_auto_create_case():
+def test_defaults_actor_auto_create_case() -> None:
     cfg = get_config()
     assert cfg.actor.auto_create_case is True
 
 
-def test_defaults_actor_default_case_roles_empty():
+def test_defaults_actor_default_case_roles_empty() -> None:
     cfg = get_config()
     assert cfg.actor.default_case_roles == []
 
 
-def test_env_override_actor_auto_create_case(monkeypatch):
+def test_env_override_actor_auto_create_case(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     monkeypatch.setenv("VULTRON_ACTOR__AUTO_CREATE_CASE", "false")
     reload_config()
     assert get_config().actor.auto_create_case is False
 
 
-def test_yaml_file_sets_actor_auto_create_case(tmp_path, monkeypatch):
+def test_yaml_file_sets_actor_auto_create_case(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     cfg_file = tmp_path / "config.yaml"
     cfg_file.write_text("actor:\n  auto_create_case: false\n")
     monkeypatch.setenv("VULTRON_CONFIG", str(cfg_file))
@@ -318,7 +342,9 @@ def test_yaml_file_sets_actor_auto_create_case(tmp_path, monkeypatch):
     assert get_config().actor.auto_create_case is False
 
 
-def test_yaml_file_sets_actor_default_case_roles(tmp_path, monkeypatch):
+def test_yaml_file_sets_actor_default_case_roles(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     cfg_file = tmp_path / "config.yaml"
     cfg_file.write_text("actor:\n  default_case_roles:\n    - coordinator\n")
     monkeypatch.setenv("VULTRON_CONFIG", str(cfg_file))
@@ -331,7 +357,7 @@ def test_yaml_file_sets_actor_default_case_roles(tmp_path, monkeypatch):
 # ---------------------------------------------------------------------------
 
 
-def test_config_override_yields_updated_config():
+def test_config_override_yields_updated_config() -> None:
     """config_override sets env var and yields a config reflecting the change."""
     with config_override(
         VULTRON_SERVER__BASE_URL="http://override.test"
@@ -339,7 +365,7 @@ def test_config_override_yields_updated_config():
         assert cfg.server.base_url == "http://override.test"
 
 
-def test_config_override_restores_env_on_exit():
+def test_config_override_restores_env_on_exit() -> None:
     """config_override restores the original env var value after exit."""
     import os
 
@@ -349,7 +375,7 @@ def test_config_override_restores_env_on_exit():
     assert os.environ.get("VULTRON_SERVER__BASE_URL") == original
 
 
-def test_config_override_removes_new_key_on_exit():
+def test_config_override_removes_new_key_on_exit() -> None:
     """config_override removes env vars it introduced (were absent before)."""
     import os
 
@@ -359,7 +385,7 @@ def test_config_override_removes_new_key_on_exit():
     assert "VULTRON_SERVER__BASE_URL" not in os.environ
 
 
-def test_config_override_restores_on_exception():
+def test_config_override_restores_on_exception() -> None:
     """config_override restores env and reloads config even when body raises."""
     import os
 
@@ -373,13 +399,13 @@ def test_config_override_restores_on_exception():
     assert get_config().server.base_url == "http://localhost:7999/api/v2"
 
 
-def test_config_override_nested_key():
+def test_config_override_nested_key() -> None:
     """config_override correctly maps __ delimiter to nested config fields."""
     with config_override(VULTRON_SERVER__BASE_URL="http://nested.test") as cfg:
         assert cfg.server.base_url == "http://nested.test"
 
 
-def test_config_override_cache_restored_after_exit():
+def test_config_override_cache_restored_after_exit() -> None:
     """Config cache reflects restored state after config_override block exits."""
     with config_override(VULTRON_SERVER__BASE_URL="http://inside.test"):
         pass
@@ -392,19 +418,23 @@ def test_config_override_cache_restored_after_exit():
 
 
 @pytest.mark.spec("CBT-03-005")
-def test_defaults_pre_bootstrap_queue_timeout_seconds():
+def test_defaults_pre_bootstrap_queue_timeout_seconds() -> None:
     assert get_config().pre_bootstrap_queue_timeout_seconds == 300
 
 
 @pytest.mark.spec("CBT-03-005")
-def test_env_override_pre_bootstrap_queue_timeout_seconds(monkeypatch):
+def test_env_override_pre_bootstrap_queue_timeout_seconds(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     monkeypatch.setenv("VULTRON_PRE_BOOTSTRAP_QUEUE_TIMEOUT_SECONDS", "45")
     reload_config()
     assert get_config().pre_bootstrap_queue_timeout_seconds == 45
 
 
 @pytest.mark.spec("AKM-05-008")
-def test_object_fetch_limits_have_documented_defaults_and_env_overrides():
+def test_object_fetch_limits_have_documented_defaults_and_env_overrides() -> (
+    None
+):
     from vultron.config.app import AppConfig, config_override
 
     defaults = AppConfig()

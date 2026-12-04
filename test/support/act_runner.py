@@ -55,6 +55,9 @@ from vultron.core.behaviors.bridge.act_instant import (
 from vultron.core.behaviors.bridge.bt_bridge import BTBridge
 from vultron.core.behaviors.bridge.lock import _BT_GLOBAL_LOCK
 from vultron.core.behaviors.bridge.result import BTExecutionResult
+from vultron.core.models.events.base import VultronEvent
+from vultron.core.models.use_case_result import HandlerResult
+from vultron.core.ports.datalayer import DataLayer
 
 R_co = TypeVar("R_co", covariant=True)
 
@@ -163,14 +166,22 @@ def run_tree(
             return bridge.execute_with_setup(tree, *args, at=instant, **kwargs)
 
 
+class _Dispatches(Protocol):
+    """Anything with ``dispatch(event, dl, ...)`` returning the verdict."""
+
+    def dispatch(
+        self, event: VultronEvent, dl: DataLayer, /, *args: Any, **kwargs: Any
+    ) -> HandlerResult: ...
+
+
 def run_dispatch(
-    target: Any,
-    event: Any,
-    dl: Any,
+    target: _Dispatches,
+    event: VultronEvent,
+    dl: DataLayer,
     *args: Any,
     at: datetime | None = None,
     **kwargs: Any,
-) -> Any:
+) -> HandlerResult:
     """Dispatch *event* as one act at *at*, as ``process_payload`` does.
 
     *target* is anything with ``dispatch(event, dl, ...)``: the core

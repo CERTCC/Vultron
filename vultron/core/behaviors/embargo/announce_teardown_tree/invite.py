@@ -32,6 +32,8 @@ import logging
 import py_trees
 
 from vultron.config.actor import ActorConfig
+from vultron.core.behaviors.act_key_scope import with_act_keys
+from vultron.core.behaviors.act_keys import CASE_ID, EMBARGO, EMBARGO_ID
 from vultron.core.behaviors.case.nodes.path_branch import OnPaths
 from vultron.core.behaviors.case.nodes.received_path import ReceivedPath
 from vultron.core.behaviors.case.receive_activity_tree import (
@@ -48,6 +50,7 @@ from vultron.core.behaviors.embargo.nodes import (
     IndexReceivedEmbargoProposalNode,
     OwnerMayAutoAcceptEmbargoNode,
     PersistEmbargoEventNode,
+    ProposedEmbargoIsTheCasesNode,
     ProposeEmbargoLifecycleNode,
     RelayEmbargoInviteToEachNode,
     SendEmbargoInviteAnswerNode,
@@ -163,13 +166,13 @@ def invite_to_embargo_on_case_tree(
     (``create_embargo_response_decision_tree``) queues an ``Accept`` or
     ``Reject`` of it to the CASE_MANAGER (``SendEmbargoInviteAnswerNode``).
     When the addressee is the case owner its answer is its decision for the
-    case, so it is queued as ``Add`` or ``Reject`` of the embargo itself,
-    naming the Invite in ``inReplyTo`` (``SendOwnerEmbargoDecisionNode``,
-    ADR-0180) — and only inside the
+    case, so it is queued as an ``Update`` of the embargo's status,
+    naming the proposer's Invite in ``inReplyTo``
+    (``SendOwnerEmbargoDecisionNode``, ADR-0199) — and only inside the
     prototype's auto-accept bound; otherwise the owner holds its answer.
     No EM state and no consent state moves here: the replica learns the
     proposal, the relayed Invite and every answer from the CASE_MANAGER's
-    committed entries, which ``create_announce_log_entry_tree`` replays
+    committed entries, which ``create_add_log_entry_tree`` replays
     (EP-09-007, RSH-08-004).  An Invite that reached a store other than its
     addressee's is archived and left unanswered.
 
@@ -206,7 +209,9 @@ def invite_to_embargo_on_case_tree(
     # (EP-09-003).
     intake: list[py_trees.behaviour.Behaviour] = []
     if embargo is not None:
-        intake.append(PersistEmbargoEventNode(embargo=embargo))
+        intake.append(
+            with_act_keys(PersistEmbargoEventNode(), {EMBARGO: embargo})
+        )
     adjudication: list[py_trees.behaviour.Behaviour] = [
         # Whose terms these are, which every node below reads (CM-24-002):
         # only a relay by the CASE_MANAGER may attribute them to another.
@@ -275,6 +280,13 @@ def invite_to_embargo_on_case_tree(
             invitee_not_yet_answered_guard(
                 invitee_id=invitee_id, invite_id=invite_id
             ),
+            # The inline embargo routes as sent (ADR-0224), so the record
+            # held under its id is read here: both must be the case's
+            # (EMB-18-004, HP-08-006).
+            with_act_keys(
+                ProposedEmbargoIsTheCasesNode(),
+                {CASE_ID: case_id, EMBARGO_ID: embargo_id, EMBARGO: embargo},
+            ),
             # EM admits the proposal, and its terms are new: a proposal of
             # terms the case already holds, under whatever ids and from
             # whichever sender, is a repeat (EP-09-032).
@@ -323,8 +335,8 @@ def invite_to_embargo_on_case_tree(
                             ],
                         ),
                         # The owner's answer is its decision for the
-                        # case, sent as Add/Reject of the embargo itself,
-                        # naming this Invite in inReplyTo (ADR-0180).
+                        # case, sent as an Update of the embargo's status,
+                        # naming the proposer's Invite in inReplyTo (ADR-0199).
                         py_trees.composites.Sequence(
                             name="OwnerDecides",
                             memory=False,

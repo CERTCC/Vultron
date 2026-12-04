@@ -1,0 +1,52 @@
+{
+  "@context": [
+    "https://www.w3.org/ns/activitystreams",
+    "https://certcc.github.io/Vultron/ns/context.jsonld",
+    "https://w3id.org/security/data-integrity/v2"
+  ],
+  "type": "Update",
+  "id": "urn:uuid:4a6c1e39-2a7a-493c-8d53-3330b3ae1c1e",
+  "name": "https://vultron.example/organizations/vendorco Update Embargo for VendorCo Case #20260601",
+  "context": "urn:uuid:e54656f1-e9c8-4ec5-9a69-6cbf725e510a",
+  "published": "2026-06-01T19:12:00.000000+00:00",
+  "updated": "2026-06-01T19:12:00.000000+00:00",
+  "to": [
+    "https://vultron.example/case-actors/vendorco-case-actor"
+  ],
+  "actor": "https://vultron.example/organizations/vendorco",
+  "object": {
+    "id": "urn:uuid:e54656f1-e9c8-4ec5-9a69-6cbf725e510a/embargo_events/2026-08-30T00:00:00+00:00",
+    "type": [
+      "EmbargoEvent",
+      "Event"
+    ],
+    "name": "Embargo for VendorCo Case #20260601",
+    "context": "urn:uuid:e54656f1-e9c8-4ec5-9a69-6cbf725e510a",
+    "startTime": "2026-06-01T19:12:00.000000+00:00",
+    "endTime": "2026-08-30T00:00:00.000000+00:00",
+    "published": "2026-06-01T19:12:00.000000+00:00",
+    "updated": "2026-06-01T19:12:00.000000+00:00",
+    "content": "We propose to embargo VendorCo Case #20260601 for 90 days.",
+    "status": "TERMINATED",
+    "termination": {
+      "cause": {
+        "kind": "FIX_DEPLOYED"
+      },
+      "causedBy": "urn:uuid:4a6c1e39-2a7a-493c-8d53-3330b3ae1c1e",
+      "summary": "The embargo ended early: the fix is deployed."
+    }
+  },
+  "proof": {
+    "@context": [
+      "https://www.w3.org/ns/activitystreams",
+      "https://certcc.github.io/Vultron/ns/context.jsonld",
+      "https://w3id.org/security/data-integrity/v2"
+    ],
+    "type": "DataIntegrityProof",
+    "cryptosuite": "eddsa-jcs-2022",
+    "verificationMethod": "https://vultron.example/organizations/vendorco#main-key",
+    "proofPurpose": "assertionMethod",
+    "created": "2026-06-01T19:12:00.000000+00:00",
+    "proofValue": "z3tQ3rTKxd4S5VnUc2h2XwPDA7GgJRbdz5MURvjnfESQRNbr6MPv3RJpZwQqJBE5psHTgs8L6P77hXyLECPXb48S4"
+  }
+}

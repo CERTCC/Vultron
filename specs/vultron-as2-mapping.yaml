@@ -139,7 +139,7 @@ groups:
       `object_` is a bare string URI that no pattern matches, for an
       `Accept(Invite)` whose Invite's `object_` is one, and for an
       `Undo(Offer(Offer))` and an `Undo(Accept(Invite))` whose innermost
-      `object_` is one; `test_a_bare_object_two_activities_deep_is_the_one_fetched`
+      `object_` is one, whether or not a pattern of that depth is registered; `test_a_bare_object_two_activities_deep_is_the_one_fetched`
       confirms the fetch names that innermost id.
     relationships:
     - rel_type: supersedes
@@ -149,16 +149,15 @@ groups:
     kind: project
     statement: >-
       A scalar `object_` constraint MUST NOT match a bare URI still unresolved after
-      rehydration, unless its `ActivityPattern` sets `accepts_bare_object=True`.
+      rehydration, and no `ActivityPattern` field may opt a pattern out of that rule.
     rationale: >-
-      `accepts_bare_object` is how this codebase marks the exception SE-01-006
-      allows: a pattern that a field other than the object's type tells apart, as
-      `ledgerPosition` tells apart the `Read(CaseLedgerEntry)` position statement of
-      SYNC-17-001, which names its entry by id.
+      SE-01-006 allows no exception: the position statement that once named its entry
+      by id is a `Read` of the case's ledger (SYNC-17-001, ADR-0204). A pattern that
+      could opt out would route an object of unknown type.
     verification: >-
       Unit tests marked `VAM-01-012` confirm that a default `Offer(VulnerabilityCase)`
       pattern does not match an `Offer` whose `object_` is an unresolved bare string
-      URI, and that the same pattern with `accepts_bare_object=True` does.
+      URI, and that a pattern given `accepts_bare_object` is refused when it is built.
     relationships:
     - rel_type: implements
       spec_id: SE-01-006
@@ -166,16 +165,19 @@ groups:
     priority: MUST
     kind: project
     statement: >-
-      `ActivityPattern.strict` MUST govern only the `target_` constraint, leaving how
-      the pattern matches `object_` unchanged.
+      `ActivityPattern.strict` MUST govern only the `target_` and `origin_`
+      constraints, leaving how the pattern matches `object_` unchanged.
     rationale: >-
       Once `object_` is strict by default (SE-01-006), `strict` is the tool SE-08-004
-      names for a pattern whose `target_` is its sole discriminator. Building a
-      strict pattern with no `target_` raises, since the flag would tighten nothing.
+      names for a pattern whose `target_` or `origin_` is its sole discriminator.
+      `origin` names where the object comes from as `target` names where it goes, so
+      the two fields take a bare URI alike and tighten alike. Building a strict
+      pattern with neither raises, since the flag would tighten nothing.
     verification: >-
       Unit tests marked `VAM-01-013` confirm that a strict pattern refuses a bare
-      `target` that a lenient one accepts, that `strict` leaves the `object_` match
-      unchanged, and that building a strict pattern with no `target_` raises.
+      `target` or `origin` that a lenient one accepts, that `strict` leaves the
+      `object_` match unchanged, and that building a strict pattern with neither
+      `target_` nor `origin_` raises.
     relationships:
     - rel_type: implements
       spec_id: SE-08-004
@@ -305,7 +307,7 @@ groups:
       `test_received_create_of_a_case_record_is_refused_case_unchanged` in
       `test/adapters/driving/fastapi/test_inbox_outcome_chain.py` confirms that each
       of these received `Create` activities, including `Create(Note)` with and without
-      a case `context`, `Create(CaseParticipant)` (#6295) and a `Create` of a plain
+      a case `context`, `Create(CaseParticipant)` and a `Create` of a plain
       `Event`, resolves to `UNKNOWN` and is
       refused, and that the case, the ledger and the outbox stay unchanged.
     relationships:
@@ -328,7 +330,7 @@ groups:
     verification: >-
       `test_a_received_case_manager_act_is_recognized_and_unhandled` in
       `test/adapters/driving/fastapi/test_inbox_outcome_chain.py` confirms that a
-      received `Add(CaseParticipant)[target=VulnerabilityCase]` (#6295) or
+      received `Add(CaseParticipant)[target=VulnerabilityCase]` or
       `Create(EmbargoEvent)` is recognized, reported unhandled, and changes nothing.
     adr:
     - ADR-0137
@@ -402,7 +404,7 @@ groups:
       `test/adapters/driving/fastapi/test_inbox_outcome_chain.py` sends each of the
       `Create` activities, including `Create(Note)` with and without a case
       `context`, to an inbox and confirms that the case, the ledger and the outbox
-      stay unchanged, `Create(CaseParticipant)` included (#6295).
+      stay unchanged, `Create(CaseParticipant)` included.
       `test_a_received_case_manager_act_is_recognized_and_unhandled` in the same file
       confirms that a received `Create(EmbargoEvent)` changes nothing.
     relationships:
@@ -428,7 +430,7 @@ groups:
       received `Add(CaseParticipant)[target=VulnerabilityCase]` is recognized,
       reported unhandled, and creates no participant, and
       `test_received_create_of_a_case_record_is_refused_case_unchanged` confirms the
-      same for a received `Create(CaseParticipant)` (#6295).
+      same for a received `Create(CaseParticipant)`.
 - id: VAM-02
   title: Report Management Messages
   specs:
@@ -751,7 +753,7 @@ groups:
       previewed reference matches the stub Invite pattern.
     adr:
     - ADR-0205
-    - ADR-0114
+    - ADR-0213
     stories:
     - story_2022_013
     - story_2022_052
@@ -777,7 +779,7 @@ groups:
       Invite maps to `ACCEPT_INVITE_ACTOR_TO_CASE`.
     adr:
     - ADR-0205
-    - ADR-0114
+    - ADR-0213
     stories:
     - story_2022_013
     - story_2022_054
@@ -802,7 +804,7 @@ groups:
       Invite maps to `REJECT_INVITE_ACTOR_TO_CASE`.
     adr:
     - ADR-0205
-    - ADR-0114
+    - ADR-0213
     stories:
     - story_2022_006
   - id: VAM-04-007
@@ -810,14 +812,15 @@ groups:
     kind: protocol
     statement: >-
       `OFFER_CASE_OWNERSHIP_TRANSFER` MUST be represented as
-      `Offer(VulnerabilityCase)`: the one Offer of a transfer, which the
-      CASE_MANAGER makes from the Case Owner's proposal (CM-21-005).
+      `Offer(VulnerabilityCase)`, with the transferee as `target`: the Case Owner's own
+      Offer to the CASE_MANAGER, and the Offer the CASE_MANAGER makes from it to the
+      transferee (CM-21-005).
     rationale: >-
-      The Offer asks the transferee to become the Case Owner, and an AS2 `Offer` gives
-      an object to a receiver for a decision. The CASE_MANAGER makes the Offer, so the
-      transfer goes through the actor that records it in the case ledger (CM-21-005). An
-      `Offer` of the case differs by shape from the Case Owner's proposal, an `Offer` of
-      an `Offer` (VAM-04-018).
+      An AS2 `Offer` gives an object to the actor named by `target` for a decision. The
+      Owner offers the case and the CASE_MANAGER makes the ask the transferee answers, so
+      the transfer goes through the actor that records it in the case ledger (CM-21-005,
+      ADR-0199). Both Offers have one shape; the receiver's path tells them apart
+      (VAM-04-018).
     verification: Inspection of `vultron/wire/as2/extractor/_instances.py` confirms that
       `OfferCaseOwnershipTransferActivityPattern` uses `TAtype.OFFER` and
       `AOtype.VULNERABILITY_CASE`; a test marked `VAM-04-007` in
@@ -828,6 +831,8 @@ groups:
     relationships:
     - rel_type: uses_definition
       spec_id: CM-21-005
+    adr:
+    - ADR-0199
   - id: VAM-04-008
     priority: MUST
     kind: protocol
@@ -918,7 +923,7 @@ groups:
       missing or non-parsing `ledgerPosition` is refused at the parse edge.
     adr:
     - ADR-0121
-    - ADR-0114
+    - ADR-0213
     - ADR-0156
     - ADR-0205
     stories:
@@ -1036,18 +1041,17 @@ groups:
     kind: protocol
     statement: >-
       `UNDO_CASE_OWNERSHIP_TRANSFER` MUST be represented as
-      `Undo(Offer(Offer(VulnerabilityCase)))`: the Case Owner's withdrawal of its
-      own proposal, and with it of the open Offer the CASE_MANAGER made from it
-      (CM-21-015).
+      `Undo(Offer(VulnerabilityCase))`: the Case Owner's withdrawal of its own Offer,
+      and with it of the open Offer the CASE_MANAGER made from it (CM-21-015).
     rationale: >-
       An actor undoes only an activity that it performed, so the Case Owner withdraws
-      its own proposal with an `Undo` of that proposal. The withdrawal also ends the
-      Offer that the CASE_MANAGER made from the proposal (CM-21-015), so no transferee
-      can accept an Offer that the Case Owner withdrew.
+      its own Offer with an `Undo` of that Offer. The withdrawal also ends the Offer
+      that the CASE_MANAGER made from it (CM-21-015), so no transferee can accept an
+      Offer that the Case Owner withdrew.
     verification: >-
-      A unit test confirms that `Undo(Offer(Offer(VulnerabilityCase)))` matches
+      A unit test confirms that `Undo(Offer(VulnerabilityCase))` matches
       `UndoCaseOwnershipTransferActivityPattern`, which wraps
-      `ProposeCaseOwnershipTransferActivityPattern` inside an `Undo` outer
+      `OfferCaseOwnershipTransferActivityPattern` inside an `Undo` outer
       pattern, and resolves to `UNDO_CASE_OWNERSHIP_TRANSFER`.
     stories:
     - story_2022_050
@@ -1105,27 +1109,27 @@ groups:
     priority: MUST
     kind: protocol
     statement: >-
-      `PROPOSE_CASE_OWNERSHIP_TRANSFER` MUST be represented as
-      `Offer(Offer(VulnerabilityCase))` with the case as the proposal's
-      `context`: the Case Owner's proposal to the CASE_MANAGER, whose inner Offer
-      is the template of the Offer the CASE_MANAGER makes (CM-21-005).
+      The Case Owner's ownership-transfer proposal MUST be represented as its own
+      `Offer(VulnerabilityCase)`, with the transferee as `target`, addressed to the
+      CASE_MANAGER: the shape of the CASE_MANAGER's Offer, matched by the same
+      pattern, and told apart from it by the path the receiver is on (CM-21-005).
     rationale: >-
-      The proposal and the CASE_MANAGER's `Offer(VulnerabilityCase)` (VAM-04-007)
-      are told apart by shape, an Offer of an Offer against an Offer of a case,
-      so neither pattern needs a sender check and no new vocabulary type is
-      needed (ADR-0148).
+      The Owner offers the case to the transferee, so the Owner's act is an `Offer` of
+      the case with the transferee as `target` (ADR-0199). The CASE_MANAGER receives
+      only the Owner's, and the transferee only the CASE_MANAGER's, so the receiver's
+      path, not a second shape, tells them apart, and no new vocabulary type is
+      needed.
     verification: >-
-      A unit test confirms that a proposal matches
-      `ProposeCaseOwnershipTransferActivityPattern`, which wraps
-      `OfferCaseOwnershipTransferActivityPattern` inside an `Offer` outer
-      pattern, and resolves to `PROPOSE_CASE_OWNERSHIP_TRANSFER`, while its inner
-      Offer alone resolves to `OFFER_CASE_OWNERSHIP_TRANSFER` and neither matches
-      the other's pattern.
+      A unit test confirms that the Owner's Offer is an
+      `_OfferCaseOwnershipTransferActivity`, matches
+      `OfferCaseOwnershipTransferActivityPattern` and resolves to
+      `OFFER_CASE_OWNERSHIP_TRANSFER`.
     relationships:
     - rel_type: derives_from
       spec_id: CM-21-005
     adr:
     - ADR-0148
+    - ADR-0199
     stories:
     - story_2022_050
 - id: VAM-05
@@ -1134,35 +1138,57 @@ groups:
   - id: VAM-05-003
     priority: MUST
     kind: protocol
-    statement: '`REMOVE_EMBARGO_EVENT_FROM_CASE` MUST be represented as `Remove(EmbargoEvent)`'
+    statement: >-
+      `TERMINATE_EMBARGO_ON_CASE` MUST be represented as
+      `Update(EmbargoEvent{status: TERMINATED,
+      termination})[context=VulnerabilityCase]`.
+      Its object is the embargo with its terms unchanged, its `status` set to
+      `TERMINATED`, and its `termination` (EMB-13-010).
     rationale: >-
-      A removal takes the embargo out of the case, which is what AS2 `Remove` means. The
-      sender and every receiver must use the same wire form, or a receiver classifies
-      the activity as unknown.
-    verification: Inspection of `vultron/wire/as2/extractor/_instances.py` confirms that
-      `RemoveEmbargoEventFromCasePattern` uses `TAtype.REMOVE` and `AOtype.EVENT` with no target constraint;
+      An embargo stays on the case's register when it ends and stores its own
+      termination (ADR-0202), so its end is a change of its status, which AS2 sends as
+      an `Update`, as the activation and the rejection are (ADR-0203). The sender and
+      every receiver must use the same wire form, or a receiver classifies the
+      activity as unknown.
+    verification: >-
+      Inspection of `vultron/wire/as2/extractor/_instances.py` confirms that
+      `TerminateEmbargoOnCasePattern` uses `TAtype.UPDATE`, `VOtype.EMBARGO_EVENT`,
+      `object_status=TERMINATED` and `context_=VULNERABILITY_CASE`;
       integration tests in `test/demo/test_manage_embargo_demo.py` exercise this flow.
       `test/test_semantic_activity_patterns.py::test_wire_form_examples_map_to_their_semantics`
-      asserts that the `remove_embargo` vocabulary example extracts as this semantic type.
+      asserts that the `terminate_embargo` vocabulary example extracts as this
+      semantic type.
+    adr:
+    - ADR-0212
+    relationships:
+    - rel_type: uses_definition
+      spec_id: EMB-13-010
     stories:
     - story_2026_095
     - story_2022_023
   - id: VAM-05-004
     priority: MUST
     kind: protocol
-    statement: '`ANNOUNCE_EMBARGO_EVENT_TO_CASE` MUST be represented as `Announce(EmbargoEvent)[context=VulnerabilityCase]`'
+    statement: >-
+      `ANNOUNCE_EMBARGO_TERMINATION` MUST be represented as
+      `Announce(Update(EmbargoEvent{status: TERMINATED}))[context=VulnerabilityCase]`, and
+      `ANNOUNCE_EMBARGO_ACTIVATION` as
+      `Announce(Update(EmbargoEvent{status: ACTIVE}))[context=VulnerabilityCase]`, each
+      carrying the ledgered `Update` inline and naming it in `inReplyTo`.
     rationale: >-
-      An announcement tells participants about an embargo event and asks for no answer,
-      which is what AS2 `Announce` means. The case in `context` names the case that the
-      embargo belongs to.
+      An announcement tells participants about an embargo change and asks for no answer,
+      which is what AS2 `Announce` means. It carries the act that made the change, so a
+      receiver matches it to the ledger entry by the act's id (ADR-0203). The case in
+      `context` names the case that the embargo belongs to.
     verification: >-
-      Inspection of `vultron/wire/as2/extractor/_instances.py` confirms that
-      `AnnounceEmbargoEventToCasePattern` uses `TAtype.ANNOUNCE`, `AOtype.EVENT`, and
-      `context_=VULNERABILITY_CASE`; integration tests in
-      `test/demo/test_manage_embargo_demo.py` exercise this flow.
-      `test_wire_form_examples_map_to_their_semantics` in
-      `test/test_semantic_activity_patterns.py` confirms that the `announce_embargo`
-      vocabulary example maps to `ANNOUNCE_EMBARGO_EVENT_TO_CASE`.
+      `AnnounceEmbargoTerminationPattern` and `AnnounceEmbargoActivationPattern` in
+      `vultron/wire/as2/extractor/_instances.py` nest the termination and activation
+      `Update` patterns. `test_wire_form_examples_map_to_their_semantics` in
+      `test/test_semantic_activity_patterns.py` confirms that the
+      `announce_embargo_termination` and `announce_embargo_revision` vocabulary examples
+      map to `ANNOUNCE_EMBARGO_TERMINATION` and `ANNOUNCE_EMBARGO_ACTIVATION`.
+    adr:
+    - ADR-0212
     stories:
     - story_2022_010
     - story_2022_081
@@ -1181,7 +1207,7 @@ groups:
       separate from the Invite of an actor to a case.
     verification: >-
       Inspection of `vultron/wire/as2/extractor/_instances.py` confirms that
-      `InviteToEmbargoOnCasePattern` uses `TAtype.INVITE`, `AOtype.EVENT`,
+      `InviteToEmbargoOnCasePattern` uses `TAtype.INVITE`, `VOtype.EMBARGO_EVENT`,
       `target_=ACTOR` and `context_=VULNERABILITY_CASE`; integration tests in
       `test/demo/test_establish_embargo_demo.py` exercise this flow.
       `test/test_semantic_activity_patterns.py::test_wire_form_examples_map_to_their_semantics`
@@ -1241,25 +1267,32 @@ groups:
     kind: protocol
     statement: >-
       `ACTIVATE_EMBARGO_ON_CASE` MUST be represented as
-      `Add(EmbargoEvent)[target=VulnerabilityCase]`, whose object is the proposed `EmbargoEvent`
-      itself, carried inline or by reference, and whose `inReplyTo` names the
-      `Invite(EmbargoEvent)` that proposed it (ADR-0180).
+      `Update(EmbargoEvent{status: ACTIVE})[context=VulnerabilityCase]`. Its object is the
+      proposed `EmbargoEvent` with its `status` set to `ACTIVE`. Its `inReplyTo` names
+      the proposer's own `Invite(EmbargoEvent)`, not an Invite the CASE_MANAGER relayed
+      from it (ADR-0199).
     rationale: >-
-      The Case Owner's activation is a change to the case: the case gains the embargo, as
-      `Remove(EmbargoEvent)` ends it (VAM-05-003). An `Accept` of the `Invite` is each
-      sender's own consent (VAM-05-006), so the two differ by verb, and a receiver tells
-      them apart by type alone. `inReplyTo` links the decision to the proposal it decides
+      The Case Owner decides whether a proposed embargo goes into force, so it sends the
+      act (ADR-0199). The proposal already put the embargo on the case's register
+      (ADR-0202), so its activation is a change of its status, which AS2 sends as an
+      `Update`. An `Accept` of the `Invite` is each sender's own consent (VAM-05-006), so
+      the two differ by verb. `inReplyTo` links the decision to the proposal it decides
       (RF-08-001).
-    verification: A unit test in `test/test_semantic_activity_patterns.py` confirms that
-      `Add(EmbargoEvent)[target=VulnerabilityCase]` maps to
-      `ACTIVATE_EMBARGO_ON_CASE` and no other semantics, and that neither it nor
-      `Accept(Invite(EmbargoEvent))` matches the other's pattern. Inspection of
-      `_instances.py` confirms `ActivateEmbargoOnCasePattern` uses `TAtype.ADD`,
-      `AOtype.EVENT`, and `target_=VULNERABILITY_CASE`.
+    verification: >-
+      A unit test in `test/test_semantic_activity_patterns.py` confirms that
+      `Update(EmbargoEvent{status: ACTIVE})` maps to `ACTIVATE_EMBARGO_ON_CASE` and no
+      other semantics, that neither it nor `Accept(Invite(EmbargoEvent))` matches the
+      other's pattern, and that the retired `Add(EmbargoEvent)[target=VulnerabilityCase]`
+      matches nothing. Inspection of `_instances.py` confirms
+      `ActivateEmbargoOnCasePattern` uses `TAtype.UPDATE`, `VOtype.EMBARGO_EVENT`,
+      `object_status=ACTIVE` and `context_=VULNERABILITY_CASE`.
       `test/architecture/test_response_in_reply_to.py` confirms the activity cannot be
-      built without `inReplyTo`.
+      built without `inReplyTo`, and `TestOwnerEmbargoDecision` in
+      `test/adapters/driven/trigger_activity_adapter/test_embargo.py` confirms it names
+      the proposer's own Invite, not the CASE_MANAGER's relay.
     adr:
     - ADR-0212
+    - ADR-0199
     stories:
     - story_2026_087
   - id: VAM-05-009
@@ -1267,55 +1300,68 @@ groups:
     kind: protocol
     statement: >-
       `REJECT_EMBARGO_PROPOSAL_ON_CASE` MUST be represented as
-      `Reject(EmbargoEvent)[target=VulnerabilityCase]`, whose object is the proposed `EmbargoEvent`
-      itself, carried inline or by reference, and not the `Invite` that proposed it, which
-      its `inReplyTo` names (ADR-0122, ADR-0180).
+      `Update(EmbargoEvent{status: REJECTED})[context=VulnerabilityCase]`. Its object is
+      the proposed `EmbargoEvent` with its `status` set to `REJECTED`, not the `Invite`
+      that proposed it. Its `inReplyTo` names the proposer's own `Invite(EmbargoEvent)`
+      (ADR-0199).
     rationale: >-
-      The Case Owner's rejection is a decision about the embargo for the case; a
-      `Reject` of the `Invite` is each sender's own consent (VAM-05-007). `inReplyTo`
-      links the decision to the proposal it decides (RF-08-001).
-    verification: A unit test in `test/test_semantic_activity_patterns.py` confirms that
-      `Reject(EmbargoEvent)[target=VulnerabilityCase]` maps to
-      `REJECT_EMBARGO_PROPOSAL_ON_CASE` and no other semantics, and inspection of
-      `_instances.py` confirms `RejectEmbargoProposalOnCasePattern` uses `TAtype.REJECT`,
-      `AOtype.EVENT`, and `target_=VULNERABILITY_CASE`.
-      `test/architecture/test_response_in_reply_to.py` confirms the activity cannot be
-      built without `inReplyTo`.
+      The Case Owner's rejection is a decision about the embargo for the case, a change
+      of its status, so it is an `Update` as the activation is (ADR-0199). A `Reject`
+      from the Case Owner then only ever means its own consent,
+      `Reject(Invite(EmbargoEvent))` (VAM-05-007). `inReplyTo` links the decision to
+      the proposal it decides (RF-08-001).
+    verification: >-
+      A unit test in `test/test_semantic_activity_patterns.py` confirms that
+      `Update(EmbargoEvent{status: REJECTED})` maps to `REJECT_EMBARGO_PROPOSAL_ON_CASE`
+      and no other semantics, that an `Update(EmbargoEvent)` stating no status or a
+      status no pattern names matches nothing, and that the retired
+      `Reject(EmbargoEvent)[target=VulnerabilityCase]` matches nothing. Inspection of
+      `_instances.py` confirms `RejectEmbargoProposalOnCasePattern` uses
+      `TAtype.UPDATE`, `VOtype.EMBARGO_EVENT`, `object_status=REJECTED` and
+      `context_=VULNERABILITY_CASE`. `test/architecture/test_response_in_reply_to.py`
+      confirms the activity cannot be built without `inReplyTo`, and
+      `TestOwnerEmbargoDecision` in
+      `test/adapters/driven/trigger_activity_adapter/test_embargo.py` confirms it names
+      the proposer's own Invite.
     adr:
     - ADR-0212
+    - ADR-0199
     stories:
     - story_2026_087
   - id: VAM-05-010
     priority: MUST
     kind: project
     statement: >-
-      This codebase MUST carry the proposed `EmbargoEvent` inline as the object of the
-      `Add(EmbargoEvent)[target=VulnerabilityCase]` of VAM-05-008 and of the
-      `Reject(EmbargoEvent)[target=VulnerabilityCase]` of VAM-05-009.
+      This codebase MUST carry the `EmbargoEvent` inline, with its `status` set, as the
+      object of the `Update(EmbargoEvent{status: ACTIVE})` of VAM-05-008, of the
+      `Update(EmbargoEvent{status: REJECTED})` of VAM-05-009, and of the
+      `Update(EmbargoEvent{status: TERMINATED})` of VAM-05-003.
     rationale: >-
       This is how this codebase meets VAM-05-008 and VAM-05-009, kept apart from them so
       that they state only what other participants observe (MS-12-010). This codebase
-      matches the semantic type on the type of the object. An inline event lets the
-      pattern read that type without depending on what the receiver's store holds. The
-      vocabulary class types the object as `as_EmbargoEvent` with no reference form, so
-      a reference that the receiver cannot resolve is refused (VM-06-009) and not
-      deferred. That is a choice of this prototype reference implementation, not a
-      protocol rule.
+      matches on the object's type and the `status` it sets, which an inline event
+      carries whatever the receiver's store holds; the CASE_MANAGER also compares its
+      terms (ADR-0199). The vocabulary class has no reference form, so an unresolvable
+      reference is refused (VM-06-009), not deferred. That is a choice of this
+      prototype, not a protocol rule.
     verification: >-
-      Inspection of `_ActivateEmbargoActivity` and `_RejectEmbargoProposalActivity` in
+      Inspection of `_ActivateEmbargoActivity`, `_RejectEmbargoProposalActivity` and
+      `_TerminateEmbargoActivity` in
       `vultron/wire/as2/vocab/activities/embargo.py` confirms each types `object_` as
-      `as_EmbargoEvent`, not a reference union, so this codebase cannot build either with
+      `as_EmbargoEvent`, not a reference union, so this codebase cannot build any with
       a bare URI. Unit tests in `test/test_semantic_activity_patterns.py` confirm that
-      `Add(EmbargoEvent)[target=VulnerabilityCase]` and
-      `Reject(EmbargoEvent)[target=VulnerabilityCase]`, each carrying the typed inline
-      `EmbargoEvent`, map to `ACTIVATE_EMBARGO_ON_CASE` and
-      `REJECT_EMBARGO_PROPOSAL_ON_CASE`.
+      each `Update`, carrying the typed inline `EmbargoEvent` with its status set, maps
+      to `ACTIVATE_EMBARGO_ON_CASE` or `REJECT_EMBARGO_PROPOSAL_ON_CASE`, and that a bare
+      embargo id matches neither.
     relationships:
     - rel_type: implements
       spec_id: VAM-05-008
     - rel_type: implements
       spec_id: VAM-05-009
+    - rel_type: implements
+      spec_id: VAM-05-003
     adr:
+    - ADR-0199
     - ADR-0212
   - id: VAM-05-011
     priority: MUST
@@ -1331,7 +1377,8 @@ groups:
       `Leave(EmbargoEvent)[context=VulnerabilityCase]` maps to
       `WITHDRAW_FROM_EMBARGO_ON_CASE` and `Leave(VulnerabilityCase)` still maps to
       `CLOSE_CASE`, and inspection of `_instances.py` confirms
-      `WithdrawFromEmbargoOnCasePattern` uses `TAtype.LEAVE`, `AOtype.EVENT`, and
+      `WithdrawFromEmbargoOnCasePattern` uses `TAtype.LEAVE`,
+      `VOtype.EMBARGO_EVENT`, and
       `context_=VULNERABILITY_CASE`.
     adr:
     - ADR-0212
@@ -1488,28 +1535,6 @@ groups:
 - id: VAM-06
   title: Case Participant Management Messages
   specs:
-  - id: VAM-06-003
-    priority: MUST
-    kind: protocol
-    statement: '`REMOVE_CASE_PARTICIPANT_FROM_CASE` MUST be represented as `Remove(CaseParticipant)[target=VulnerabilityCase]`'
-    rationale: >-
-      The message removes a participant from the case's `activeParticipants`, not from
-      `caseParticipants`: the record stays and the participant stops receiving case content
-      (CM-31-001, CM-31-004, ADR-0116).
-    verification: >-
-      Inspection of `vultron/wire/as2/extractor/_instances.py` confirms that
-      `RemoveCaseParticipantFromCasePattern` uses `TAtype.REMOVE`,
-      `AOtype.CASE_PARTICIPANT`, and `target_=VULNERABILITY_CASE`; integration tests in
-      `test/demo/test_manage_participants_demo.py` exercise this flow.
-      `test_wire_form_examples_map_to_their_semantics` in
-      `test/test_semantic_activity_patterns.py` confirms that the
-      `remove_participant_from_case` vocabulary example maps to
-      `REMOVE_CASE_PARTICIPANT_FROM_CASE`.
-    adr:
-    - ADR-0116
-    stories:
-    - story_2022_066
-    - story_2022_067
   - id: VAM-06-004
     priority: MUST
     kind: protocol
@@ -1530,9 +1555,12 @@ groups:
     verification: >-
       `test_case_manager_acts_map_to_their_semantics` in
       `test/test_semantic_activity_patterns.py` confirms that the participant-seating
-      example maps to `ADD_CASE_PARTICIPANT_TO_CASE`, and a pattern test confirms
-      that `Create(CaseParticipant)` matches no participant-seating pattern (#6295).
+      example maps to `ADD_CASE_PARTICIPANT_TO_CASE`, and
+      `test_received_create_of_a_case_record_is_refused_case_unchanged` in
+      `test/adapters/driving/fastapi/test_inbox_outcome_chain.py` confirms that
+      `Create(CaseParticipant)` matches no pattern.
     adr:
+    - ADR-0213
     - ADR-0140
     - ADR-0199
     stories:
@@ -1572,6 +1600,95 @@ groups:
       reason: >-
         an example; sending `Update(CaseParticipant)` is not sufficient for the role
         change
+  - id: VAM-06-006
+    priority: MUST
+    kind: protocol
+    statement: >-
+      `REMOVE_PARTICIPANT_FROM_CASE` MUST be represented as
+      `Remove(<Actor>, origin=VulnerabilityCase)`: the Case Owner's own act, whose
+      `object` is the removed actor as a typed reference and whose `origin` is the
+      case.
+    rationale: >-
+      The Case Owner decides the removal, so the act is its own (ADR-0199). A
+      `Remove` names the collection it takes its object from in `origin` (VOC
+      Remove). The act names the actor, not the participant record: the case holds
+      one record per actor, so the actor identifies it (CM-19-003), and the record
+      stays on the roster (CM-31-015).
+    verification: >-
+      `test_wire_form_examples_map_to_their_semantics` in
+      `test/test_semantic_activity_patterns.py` confirms that the
+      `remove_participant_from_case` example maps to `REMOVE_PARTICIPANT_FROM_CASE`,
+      and `test_remove_participant_is_a_remove_of_the_actor_from_the_case` in
+      `test/wire/as2/factories/test_case_participant_factories.py` confirms the
+      factory names the actor as a typed reference and the case in `origin`.
+    adr:
+    - ADR-0213
+    - ADR-0199
+    stories:
+    - story_2022_066
+    - story_2022_067
+    relationships:
+    - rel_type: uses_definition
+      spec_id: CM-31-004
+  - id: VAM-06-007
+    priority: MUST
+    kind: protocol
+    statement: >-
+      `REINSTATE_PARTICIPANT_IN_CASE` MUST be represented as
+      `Add(<Actor>, target=VulnerabilityCase)`: the Case Owner's own act, whose
+      `object` is the reinstated actor as a typed reference and whose `target` is
+      the case.
+    rationale: >-
+      The Case Owner decides the reinstatement, so the act is its own (ADR-0199). The
+      act names the actor, not the participant record, which a reinstatement reuses
+      (CM-31-034). It leaves `Add(CaseParticipant)` to the CASE_MANAGER's own
+      record-keeping (VAM-06-004).
+    verification: >-
+      `test_wire_form_examples_map_to_their_semantics` in
+      `test/test_semantic_activity_patterns.py` confirms that the
+      `reinstate_participant_in_case` example maps to
+      `REINSTATE_PARTICIPANT_IN_CASE`, and
+      `test_reinstate_participant_is_an_add_of_the_actor_to_the_case` in
+      `test/wire/as2/factories/test_case_participant_factories.py` confirms the
+      factory names the actor as a typed reference and the case in `target`.
+    adr:
+    - ADR-0213
+    - ADR-0199
+    stories:
+    - story_2022_052
+    relationships:
+    - rel_type: uses_definition
+      spec_id: CM-31-011
+  - id: VAM-06-008
+    priority: MUST
+    kind: protocol
+    statement: >-
+      `ANNOUNCE_ADMITTED_ACT` MUST be represented as `Announce(<the admitted act>)`
+      with `context` the case: the CASE_MANAGER's own act, whose `object` is the act
+      it admitted, inline, and whose `inReplyTo` names that act.
+    rationale: >-
+      An actor the admitted act concerns that the ledger fan-out does not reach
+      learns of it from the CASE_MANAGER, whose `actor` the receiver's trust check
+      reads, while the act keeps its own author and id (ADR-0199). The act's commit
+      caused the `Announce`, so it names the act in `inReplyTo` (ADR-0204). It
+      informs and asks nothing.
+    verification: >-
+      `test_wire_form_examples_map_to_their_semantics` in
+      `test/test_semantic_activity_patterns.py` confirms that the
+      `announce_participant_removal` and `announce_participant_reinstatement`
+      examples map to `ANNOUNCE_ADMITTED_ACT`, and
+      `test_announce_carries_the_act_and_names_it_in_reply_to` in
+      `test/wire/as2/factories/test_case_participant_factories.py` confirms the
+      factory carries the act and names it in `inReplyTo`.
+    adr:
+    - ADR-0199
+    - ADR-0204
+    stories:
+    - story_2022_066
+    - story_2022_067
+    relationships:
+    - rel_type: uses_definition
+      spec_id: CM-31-006
 - id: VAM-07
   title: Note Management Messages
   specs:
@@ -1594,14 +1711,19 @@ groups:
   - id: VAM-07-003
     priority: MUST
     kind: protocol
-    statement: '`REMOVE_NOTE_FROM_CASE` MUST be represented as `Remove(Note)[target=VulnerabilityCase]`'
+    statement: >-
+      `REMOVE_NOTE_FROM_CASE` MUST be represented as
+      `Remove(Note)[origin=VulnerabilityCase]`
     rationale: >-
-      A removal takes the note out of the case named in `target`, which is what AS2
-      `Remove` means. The `Note` object tells it apart from the other `Remove` forms,
-      such as the removal of a participant (VAM-06-003).
+      A removal takes the note out of the case named in `origin`: AS2 `Remove` names
+      the collection the actor removes the object from in `origin` (VOC Remove), and
+      `target` names where something goes. The `Note` object tells it apart from the
+      other `Remove` forms, such as the removal of a participant (VAM-06-006).
     verification: Inspection of `vultron/wire/as2/extractor/_instances.py` confirms that `RemoveNoteFromCasePattern`
-      uses `TAtype.REMOVE`, `AOtype.NOTE`, and `target_=VULNERABILITY_CASE`; integration tests in `test/demo/`
-      exercise the full remove-note flow.
+      uses `TAtype.REMOVE`, `AOtype.NOTE`, and `origin_=VULNERABILITY_CASE`;
+      `test_origin_constraint_refuses_a_case_only_in_target` in
+      `test/test_semantic_activity_patterns.py` shows that a case only in `target`
+      does not match.
     stories:
     - story_2022_074
 - id: VAM-08
@@ -1610,19 +1732,29 @@ groups:
   - id: VAM-08-002
     priority: MUST
     kind: protocol
-    statement: '`ADD_CASE_STATUS_TO_CASE` MUST be represented as `Add(CaseStatus)[target=VulnerabilityCase]`'
+    statement: >-
+      `ADD_CASE_STATUS_TO_CASE` MUST be represented as `Add(CaseStatus,
+      target=<case>/statuses)`, with `context` the case. The `target` is the case's
+      status history, an ordered collection whose newest item is the case's current
+      status (ADR-0204).
     rationale: >-
       A case status means nothing apart from its case, so it enters the case only by the
-      `Add` that attaches it (VAM-01-011, ADR-0137). The case in `target` names the case
-      that the status belongs to.
-    verification: Inspection of `vultron/wire/as2/extractor/_instances.py` confirms that
-      `AddCaseStatusToCasePattern` uses `TAtype.ADD`, `AOtype.CASE_STATUS`, and `target_=VULNERABILITY_CASE`;
-      integration tests in `test/demo/test_status_updates_demo.py` exercise this flow.
+      `Add` that attaches it (VAM-01-011, ADR-0137). AS2 `Add` names the collection the
+      object joins in `target`, so the `target` is the case's status history and the
+      case is in `context` (ADR-0204). A status is never updated; the newest one in the
+      history is the case's current status.
+    verification: >-
+      Inspection of `vultron/wire/as2/extractor/_instances.py` confirms that
+      `AddCaseStatusToCasePattern` uses `TAtype.ADD`, `VOtype.CASE_STATUS`,
+      `target_=AOtype.ORDERED_COLLECTION` and `context_=VOtype.VULNERABILITY_CASE`.
+      `test/wire/as2/factories/test_case_factories.py::test_add_status_to_case_targets_its_status_history`
+      asserts the factory names `<case>/statuses` in `target` and the case in `context`.
       `test/test_semantic_activity_patterns.py::test_wire_form_examples_map_to_their_semantics`
       asserts that the `add_status_to_case` vocabulary example extracts as this
       semantic type.
     adr:
     - ADR-0137
+    - ADR-0204
     stories:
     - story_2022_062
     - story_2022_081
@@ -1630,16 +1762,28 @@ groups:
   - id: VAM-08-004
     priority: MUST
     kind: protocol
-    statement: '`ADD_PARTICIPANT_STATUS_TO_PARTICIPANT` MUST be represented as `Add(ParticipantStatus)[target=CaseParticipant]`'
+    statement: >-
+      `ADD_PARTICIPANT_STATUS_TO_PARTICIPANT` MUST be represented as
+      `Add(ParticipantStatus, target=<participant>/statuses)`, with `context` the case.
+      The `target` is the participant's status history, an ordered collection whose
+      newest item is the participant's current status (ADR-0204).
     rationale: >-
-      A participant status belongs to one participant in one case, so its `target` is
-      that `CaseParticipant` and not the case. The `Add` is the only way the status
-      enters the case (VAM-01-011, ADR-0137).
-    verification: Inspection of `vultron/wire/as2/extractor/_instances.py` confirms that
-      `AddParticipantStatusToParticipantPattern` uses `TAtype.ADD`, `AOtype.PARTICIPANT_STATUS`, and
-      `target_=CASE_PARTICIPANT`; integration tests in `test/demo/` exercise this flow.
+      A participant status belongs to one participant in one case, so it joins that
+      participant's status history and not the case's. The `Add` is the only way the
+      status enters the case (VAM-01-011, ADR-0137), and it names the history in
+      `target` and the case in `context` (ADR-0204). A status is never updated; the
+      newest one in the history is the participant's current status.
+    verification: >-
+      Inspection of `vultron/wire/as2/extractor/_instances.py` confirms that
+      `AddParticipantStatusToParticipantPattern` uses `TAtype.ADD`,
+      `VOtype.PARTICIPANT_STATUS`, `target_=AOtype.ORDERED_COLLECTION` and
+      `context_=VOtype.VULNERABILITY_CASE`.
+      `test/wire/as2/factories/test_case_participant_factories.py::test_add_status_to_participant_targets_its_status_history`
+      asserts the factory names `<participant>/statuses` in `target` and the case in
+      `context`; integration tests in `test/demo/` exercise this flow.
     adr:
     - ADR-0137
+    - ADR-0204
     stories:
     - story_2022_062
     - story_2022_075

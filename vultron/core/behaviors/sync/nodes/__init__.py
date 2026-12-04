@@ -23,14 +23,14 @@ continue to work without modification.
 Submodules:
 - ``conditions``: Idempotency guard and sender verification condition nodes
 - ``receive``: Log entry delivery and validation action nodes
-- ``replay_held``: Replay the held Announce of a ledger successor (SYNC-14-009)
+- ``replay_held``: Replay the held Add of a ledger successor (SYNC-14-009)
 - ``chain``: Chain reconstruction and log entry creation action nodes
 - ``canonical_entry``: Canonical ``payloadSnapshot`` validation (CLP-07)
 - ``replay``: Reject- and Read-driven replay action nodes for replication
 - ``replay_case``: the case a replay or position statement is about
 - ``ledger_position``: the CASE_MANAGER's answer to the ``ledgerPosition``
   every case activity stamps: lag, split, inert sender (SYNC-18)
-- ``position_statement``: the ``Read(CaseLedgerEntry)`` position check and
+- ``position_statement``: the ``Read(<case>/ledger)`` position check and
   the participant's position statements (SYNC-17)
 - ``invite_resend``: the resend of each Invite a participant that states its
   position still owes an answer to (SYNC-20)
@@ -40,7 +40,7 @@ Submodules:
   peer acknowledged that re-seed's position, WARNING before (SYNC-16)
 - ``hash_mismatch``: the CASE_MANAGER's ERROR report of a replica's
   hash-mismatch fault, with a re-check of its own copy (SYNC-03-010)
-- ``verified_send``: the one ``send_announce_log_entry`` call, behind the
+- ``verified_send``: the one ``send_add_log_entry`` call, behind the
   CASE_MANAGER's send-side hash check (SYNC-03-009)
 - ``embargo_pause``: the CM-10-005/006 embargo pause and backfill helpers
 - ``embargo_backfill``: ``BackfillAdmittedParticipantsNode`` (CM-10-006)
@@ -71,9 +71,17 @@ a module here that imported ``case.nodes`` would close an import cycle
 
 from vultron.core.behaviors.sync.nodes.case_content_effect import (
     ApplyCaseReferenceFromLedgerNode,
+    ApplyProductFromLedgerNode,
+    ApplyProductStatusFromLedgerNode,
+    ApplyProductUpdateFromLedgerNode,
     ApplyVulnerabilityItemFromLedgerNode,
+    ApplyVulnerabilityItemUpdateFromLedgerNode,
     IsAddCaseReferenceEventNode,
+    IsAddProductEventNode,
+    IsAddProductStatusEventNode,
     IsAddVulnerabilityItemEventNode,
+    IsUpdateProductEventNode,
+    IsUpdateVulnerabilityItemEventNode,
 )
 from vultron.core.behaviors.sync.nodes.case_status_effect import (
     ApplyCaseStatusFromLedgerNode,
@@ -96,8 +104,8 @@ from vultron.core.behaviors.sync.nodes.embargo_backfill import (
 )
 from vultron.core.behaviors.sync.nodes.event_conditions import (
     IsAcceptEmbargoInviteEventNode,
+    IsAddCaseParticipantToCaseEventNode,
     IsAddNoteEventNode,
-    IsCreateCaseParticipantEventNode,
     IsCreateEmbargoEventNode,
     IsEmbargoAbandonmentEventNode,
     IsEmbargoInviteRelayEventNode,
@@ -107,9 +115,9 @@ from vultron.core.behaviors.sync.nodes.event_conditions import (
     IsOwnershipTransferEventNode,
     IsParticipantStatusEventNode,
     IsRejectEmbargoInviteEventNode,
-    IsRemoveEmbargoEventNode,
     IsRemoveNoteEventNode,
     IsSubmitReportEventNode,
+    IsTerminateEmbargoEventNode,
     IsUndoEmbargoInviteEventNode,
     IsWithdrawFromEmbargoEventNode,
 )
@@ -149,8 +157,8 @@ from vultron.core.behaviors.sync.nodes.ownership_effects import (
     ApplyOwnershipTransferFromLedgerNode,
 )
 from vultron.core.behaviors.sync.nodes.participant_record_effect import (
+    ApplyAddCaseParticipantToCaseFromLedgerNode,
     ApplyCaseParticipantUpdateFromLedgerNode,
-    ApplyCreateCaseParticipantFromLedgerNode,
     IsUpdateCaseParticipantEventNode,
 )
 from vultron.core.behaviors.sync.nodes.participant_removal_effect import (
@@ -210,13 +218,17 @@ __all__ = [
     "CheckLedgerEntryAlreadyStoredNode",
     "CheckLedgerFreshnessNode",
     "EntryReflectedByCaseCopyNode",
-    "IsRemoveEmbargoEventNode",
+    "IsTerminateEmbargoEventNode",
     "IsParticipantStatusEventNode",
     "IsAddNoteEventNode",
     "IsAddVulnerabilityItemEventNode",
+    "IsUpdateVulnerabilityItemEventNode",
+    "IsAddProductEventNode",
+    "IsAddProductStatusEventNode",
+    "IsUpdateProductEventNode",
     "IsAddCaseReferenceEventNode",
     "IsRemoveNoteEventNode",
-    "IsCreateCaseParticipantEventNode",
+    "IsAddCaseParticipantToCaseEventNode",
     "IsCreateEmbargoEventNode",
     "IsUpdateCaseParticipantEventNode",
     "IsInviteAcceptEventNode",
@@ -233,10 +245,14 @@ __all__ = [
     # effects
     "ApplyNoteFromLedgerNode",
     "ApplyVulnerabilityItemFromLedgerNode",
+    "ApplyVulnerabilityItemUpdateFromLedgerNode",
+    "ApplyProductFromLedgerNode",
+    "ApplyProductStatusFromLedgerNode",
+    "ApplyProductUpdateFromLedgerNode",
     "ApplyCaseReferenceFromLedgerNode",
     "ApplyCaseParticipantRoleGrantFromLedgerNode",
     "ApplyRemoveNoteFromLedgerNode",
-    "ApplyCreateCaseParticipantFromLedgerNode",
+    "ApplyAddCaseParticipantToCaseFromLedgerNode",
     "ApplyCaseParticipantUpdateFromLedgerNode",
     "ApplyInviteAcceptFromLedgerNode",
     "ApplyInviteRejectFromLedgerNode",

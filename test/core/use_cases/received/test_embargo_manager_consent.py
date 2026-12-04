@@ -17,12 +17,14 @@ EP-09-023, EP-09-024 (#4180): committing a proposal records the proposer's row
 is itself a stakeholder, its own row too, with no Invite to the manager.
 """
 
-from typing import cast
+from collections.abc import Callable
+from typing import Any, cast
 
 import pytest
 
 from test.support.act_runner import run_in_act
 from test.support.objects import authored_at
+from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.adapters.driven.sync_activity_adapter import SyncActivityAdapter
 from vultron.adapters.driven.trigger_activity_adapter import (
     TriggerActivityAdapter,
@@ -31,6 +33,7 @@ from vultron.adapters.driven.wire_render.as2 import As2WireRenderAdapter
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_ledger_entry import CaseLedgerEntry
 from vultron.core.models.case_participant import CaseParticipant
+from vultron.core.models.embargo_event import EmbargoEvent
 from vultron.core.models.use_case_result import HandlerDisposition
 from vultron.core.states.participant_embargo_consent import (
     EmbargoConsentState,
@@ -43,6 +46,7 @@ from vultron.wire.as2.factories import (
     em_propose_embargo_activity,
     em_reject_embargo_activity,
 )
+from vultron.wire.as2.vocab.base.objects.activities.transitive import as_Invite
 
 from .test_embargo_revision_relay import (
     MANAGER,
@@ -55,7 +59,7 @@ from .test_embargo_revision_relay import (
 )
 
 
-def _make_manager_a_stakeholder(dl, case_id: str) -> None:
+def _make_manager_a_stakeholder(dl: SqliteDataLayer, case_id: str) -> None:
     """The manager stops owning the case and gains a vendor stake."""
     case = cast(VulnerabilityCase, dl.read(case_id))
     case.attributed_to = PROPOSER
@@ -67,7 +71,9 @@ def _make_manager_a_stakeholder(dl, case_id: str) -> None:
     dl.save(manager)
 
 
-def _proposal(revision, case_id: str, proposer: str):
+def _proposal(
+    revision: EmbargoEvent, case_id: str, proposer: str
+) -> as_Invite:
     return em_propose_embargo_activity(
         revision,
         context=case_id,
@@ -81,8 +87,8 @@ def _proposal(revision, case_id: str, proposer: str):
 @pytest.mark.spec("EP-09-002")
 @pytest.mark.spec("EP-09-023")
 def test_committing_a_proposal_records_the_proposers_row_agreed(
-    make_payload,
-):
+    make_payload: Callable[..., Any],
+) -> None:
     case_id = "https://example.org/cases/mc-proposer"
     dl, revision = _active_case_with_revision(
         case_id, store_actor=MANAGER, participants=[PROPOSER, OTHER_A]
@@ -109,8 +115,8 @@ def test_committing_a_proposal_records_the_proposers_row_agreed(
 @pytest.mark.spec("EP-09-002")
 @pytest.mark.spec("EP-09-024")
 def test_a_stakeholder_manager_records_its_own_row_with_no_invite(
-    make_payload,
-):
+    make_payload: Callable[..., Any],
+) -> None:
     case_id = "https://example.org/cases/mc-stakeholder"
     dl, revision = _active_case_with_revision(
         case_id, store_actor=MANAGER, participants=[PROPOSER, OTHER_A]
@@ -133,7 +139,9 @@ def test_a_stakeholder_manager_records_its_own_row_with_no_invite(
 
 @pytest.mark.spec("EP-09-002")
 @pytest.mark.spec("EP-09-024")
-def test_a_manager_that_is_the_proposer_is_recorded_agreed(make_payload):
+def test_a_manager_that_is_the_proposer_is_recorded_agreed(
+    make_payload: Callable[..., Any],
+) -> None:
     case_id = "https://example.org/cases/mc-manager-proposer"
     dl, revision = _active_case_with_revision(
         case_id, store_actor=MANAGER, participants=[PROPOSER, OTHER_A]
@@ -156,7 +164,9 @@ def test_a_manager_that_is_the_proposer_is_recorded_agreed(make_payload):
 
 @pytest.mark.spec("EP-09-002")
 @pytest.mark.spec("EP-09-024")
-def test_a_bare_container_manager_records_nothing(make_payload):
+def test_a_bare_container_manager_records_nothing(
+    make_payload: Callable[..., Any],
+) -> None:
     case_id = "https://example.org/cases/mc-container"
     dl, revision = _active_case_with_revision(
         case_id, store_actor=MANAGER, participants=[PROPOSER, OTHER_A]
@@ -182,8 +192,8 @@ def test_a_bare_container_manager_records_nothing(make_payload):
 @pytest.mark.spec("MSM-07-038")
 @pytest.mark.spec("EP-09-010")
 def test_a_proposers_reject_of_its_own_proposal_is_refused_uncommitted(
-    make_payload,
-):
+    make_payload: Callable[..., Any],
+) -> None:
     """A proposer withdraws with ``Undo(Invite)``; it has no Invite to reject.
 
     The proposal is relayed to every participant but its proposer, so the

@@ -307,7 +307,7 @@ class _PecEffectsMixin(_ActivationArmMixin):
         if resolved is None:
             return []
         participant_id, participant = resolved
-        if case.embargo_register_entry(embargo_id) is None:
+        if case.registered_embargo(embargo_id) is None:
             logger.info(
                 "Embargo '%s' is not in the register of case '%s'; actor"
                 " '%s' agreement records nothing (ADR-0122)",
@@ -423,7 +423,7 @@ class _PecEffectsMixin(_ActivationArmMixin):
 
         A ``Reject(Invite(EmbargoEvent))`` is always the sender's own consent,
         the case owner's included (ADR-0122): the owner's decision for the
-        case is a separate ``Reject(EmbargoEvent)[target=VulnerabilityCase]`` that writes
+        case is a separate ``Update(EmbargoEvent{status: REJECTED})`` that writes
         no consent.  It declines the named embargo's row only, whether that
         embargo is in force or proposed, and with *no* embargo in force a
         Reject of one proposal declines that proposal's row only (CM-18-001).

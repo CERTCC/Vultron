@@ -7,6 +7,8 @@ backing base property.  Multi-alias classes are checked as a unit so a
 copy/paste mistake in any property on the same class cannot pass undetected.
 """
 
+from typing import Any
+
 import pytest
 from pydantic import ValidationError
 
@@ -28,21 +30,24 @@ from vultron.core.models.case_preview import (
     CasePreview,
     PreviewedCaseReference,
     preview_em_state,
+    preview_embargo_id,
 )
 from vultron.core.models.case_status import CaseStatus
 from vultron.core.models.dimensions import EmDimension
 from vultron.core.models.embargo_event import EmbargoEvent
+from vultron.core.models.embargo_termination import EmbargoTermination
 from vultron.core.models.events.actor import (
     AcceptCaseOwnershipTransferReceivedEvent,
     AcceptInviteActorToCaseReceivedEvent,
     InviteActorToCaseReceivedEvent,
-    ProposeCaseOwnershipTransferReceivedEvent,
+    OfferCaseOwnershipTransferReceivedEvent,
     RejectCaseOwnershipTransferReceivedEvent,
     RejectInviteActorToCaseReceivedEvent,
     UndoCaseOwnershipTransferReceivedEvent,
 )
 from vultron.core.models.events.base import (
     MessageSemantics,
+    VultronEvent,
 )
 from vultron.core.models.events.case import (
     AddReportToCaseReceivedEvent,
@@ -53,15 +58,18 @@ from vultron.core.models.events.case import (
 )
 from vultron.core.models.events.case_participant import (
     AddCaseParticipantToCaseReceivedEvent,
-    RemoveCaseParticipantFromCaseReceivedEvent,
+    AnnounceAdmittedActReceivedEvent,
+    ReinstateParticipantInCaseReceivedEvent,
+    RemoveParticipantFromCaseReceivedEvent,
 )
 from vultron.core.models.events.embargo import (
     AcceptInviteToEmbargoOnCaseReceivedEvent,
     ActivateEmbargoOnCaseReceivedEvent,
-    AnnounceEmbargoEventToCaseReceivedEvent,
+    AnnounceEmbargoActivationReceivedEvent,
+    AnnounceEmbargoTerminationReceivedEvent,
     RejectEmbargoProposalOnCaseReceivedEvent,
     RejectInviteToEmbargoOnCaseReceivedEvent,
-    RemoveEmbargoEventFromCaseReceivedEvent,
+    TerminateEmbargoOnCaseReceivedEvent,
 )
 from vultron.core.models.events.note import (
     AddNoteToCaseReceivedEvent,
@@ -81,9 +89,10 @@ from vultron.core.models.events.status import (
 )
 from vultron.core.models.note import VultronNote
 from vultron.core.models.participant_status import ParticipantStatus
+from vultron.core.models.preview_object import is_loose_form_of
 from vultron.core.models.report import VulnerabilityReport
 from vultron.core.states.em import EM
-from vultron.core.states.embargo_register import TerminationReason
+from vultron.core.states.embargo_register import EmbargoRegisterStatus
 from vultron.wire.as2.factories import rm_invite_to_case_activity
 from vultron.wire.as2.vocab.base.objects.actors import as_Organization
 
@@ -126,6 +135,12 @@ _embargo = make(
     context=_CASE_URI,
     end_time=days_from_now(45),
 )
+#: The embargo an ending ``Update`` carries: terminated, with its
+#: termination (ADR-0203).
+_terminated_embargo = _embargo.with_register_state(
+    EmbargoRegisterStatus.TERMINATED,
+    termination=EmbargoTermination.other(),
+)
 _activity = make(
     VultronActivity,
     id_="https://example.org/activities/offer-1",
@@ -133,6 +148,12 @@ _activity = make(
     actor=_ACTOR_URI,
 )
 _obj = make(CoreObject, id_="https://example.org/objects/o1")
+#: The act an embargo Announce carries, as the extractor reaches core with it.
+_announced_act = make(
+    CoreObject, id_="https://example.org/activities/update-1", type_="Update"
+)
+#: The actor a Case Owner's removal or reinstatement names (ADR-0199).
+_actor = make(CoreObject, id_="https://example.org/actors/carol")
 
 
 #: The stub Invite's object as core receives it: the case's reference
@@ -150,7 +171,9 @@ _previewed = make(
 )
 
 
-def _mk(cls, semantic, **fields):
+def _mk[E: VultronEvent](
+    cls: type[E], semantic: MessageSemantics, **fields: Any
+) -> E:
     """Construct an event with the required base fields and extra field overrides."""
     if "ledger_position" in cls.model_fields:
         fields.setdefault("ledger_position", TEST_SENDER_POSITION)
@@ -282,26 +305,24 @@ _CASES = [
     (
         UndoCaseOwnershipTransferReceivedEvent,
         MessageSemantics.UNDO_CASE_OWNERSHIP_TRANSFER,
-        {"object_": _activity, "inner_context": _case},
+        {"object_": _activity, "inner_object": _case},
         [
             ("proposal_id", "object_id"),
             ("proposal", "object_"),
-            ("case_id", "inner_context_id"),
+            ("case_id", "inner_object_id"),
         ],
     ),
     (
-        ProposeCaseOwnershipTransferReceivedEvent,
-        MessageSemantics.PROPOSE_CASE_OWNERSHIP_TRANSFER,
+        OfferCaseOwnershipTransferReceivedEvent,
+        MessageSemantics.OFFER_CASE_OWNERSHIP_TRANSFER,
         {
             "activity": _activity,
-            "context": _case,
-            "inner_object": _case,
-            "inner_target": _obj,
+            "object_": _case,
+            "target": _obj,
         },
         [
-            ("case_id", "context_id"),
-            ("proposed_case_id", "inner_object_id"),
-            ("transferee_id", "inner_target_id"),
+            ("case_id", "object_id"),
+            ("transferee_id", "target_id"),
         ],
     ),
     (
@@ -331,71 +352,109 @@ _CASES = [
         ],
     ),
     # ── case_participant.py ───────────────────────────────────────────────────
+    # The record joins the list of the case its target names (CM-11-025).
     (
         AddCaseParticipantToCaseReceivedEvent,
         MessageSemantics.ADD_CASE_PARTICIPANT_TO_CASE,
-        {"object_": _participant, "target": _case},
+        {"object_": _participant, "target": _case, "context": _obj},
         [
             ("participant_id", "object_id"),
-            ("participant", "object_"),
+            ("case_id", "target_id"),
+        ],
+    ),
+    (
+        ReinstateParticipantInCaseReceivedEvent,
+        MessageSemantics.REINSTATE_PARTICIPANT_IN_CASE,
+        {"object_": _actor, "target": _case},
+        [
+            ("participant_actor_id", "object_id"),
             ("case_id", "target_id"),
             ("case", "target"),
         ],
     ),
     (
-        RemoveCaseParticipantFromCaseReceivedEvent,
-        MessageSemantics.REMOVE_CASE_PARTICIPANT_FROM_CASE,
-        {"object_": _participant, "target": _case},
+        RemoveParticipantFromCaseReceivedEvent,
+        MessageSemantics.REMOVE_PARTICIPANT_FROM_CASE,
+        {"object_": _actor, "origin": _case},
         [
-            ("participant_id", "object_id"),
-            ("participant", "object_"),
-            ("case_id", "target_id"),
-            ("case", "target"),
+            ("participant_actor_id", "object_id"),
+            ("case_id", "origin_id"),
+            ("case", "origin"),
+        ],
+    ),
+    (
+        AnnounceAdmittedActReceivedEvent,
+        MessageSemantics.ANNOUNCE_ADMITTED_ACT,
+        {"object_": _activity, "context": _case},
+        [
+            ("admitted_act_id", "object_id"),
+            ("case_id", "context_id"),
         ],
     ),
     # ── embargo.py ────────────────────────────────────────────────────────────
     (
         ActivateEmbargoOnCaseReceivedEvent,
         MessageSemantics.ACTIVATE_EMBARGO_ON_CASE,
-        {"object_": _embargo, "target": _case},
+        {"object_": _embargo, "context": _case},
         [
             ("embargo_id", "object_id"),
             ("embargo", "object_"),
-            ("case_id", "target_id"),
-            ("case", "target"),
+            ("case_id", "context_id"),
+            ("case", "context"),
         ],
     ),
     (
         RejectEmbargoProposalOnCaseReceivedEvent,
         MessageSemantics.REJECT_EMBARGO_PROPOSAL_ON_CASE,
-        {"object_": _embargo, "target": _case},
+        {"object_": _embargo, "context": _case},
         [
             ("embargo_id", "object_id"),
             ("embargo", "object_"),
-            ("case_id", "target_id"),
-            ("case", "target"),
+            ("case_id", "context_id"),
+            ("case", "context"),
         ],
     ),
     (
-        RemoveEmbargoEventFromCaseReceivedEvent,
-        MessageSemantics.REMOVE_EMBARGO_EVENT_FROM_CASE,
+        TerminateEmbargoOnCaseReceivedEvent,
+        MessageSemantics.TERMINATE_EMBARGO_ON_CASE,
+        {"object_": _terminated_embargo, "context": _case},
+        [
+            ("embargo_id", "object_id"),
+            ("embargo", "object_"),
+            ("case_id", "context_id"),
+            ("case", "context"),
+        ],
+    ),
+    (
+        AnnounceEmbargoActivationReceivedEvent,
+        MessageSemantics.ANNOUNCE_EMBARGO_ACTIVATION,
         {
-            "object_": _embargo,
-            "origin": _case,
-            "termination_reason": TerminationReason.EARLY,
+            "object_": _announced_act,
+            "inner_object": _embargo,
+            "context": _case,
         },
         [
-            ("embargo_id", "object_id"),
-            ("embargo", "object_"),
-            ("case_id", "origin_id"),
-            ("case", "origin"),
+            ("announced_act_id", "object_id"),
+            ("embargo_id", "inner_object_id"),
+            ("embargo", "inner_object"),
+            ("case_id", "context_id"),
+            ("case", "context"),
         ],
     ),
     (
-        AnnounceEmbargoEventToCaseReceivedEvent,
-        MessageSemantics.ANNOUNCE_EMBARGO_EVENT_TO_CASE,
-        {"context": _case},
-        [("case_id", "context_id"), ("case", "context")],
+        AnnounceEmbargoTerminationReceivedEvent,
+        MessageSemantics.ANNOUNCE_EMBARGO_TERMINATION,
+        {
+            "object_": _announced_act,
+            "inner_object": _terminated_embargo,
+            "context": _case,
+        },
+        [
+            ("announced_act_id", "object_id"),
+            ("embargo_id", "inner_object_id"),
+            ("embargo", "inner_object"),
+            ("case_id", "context_id"),
+        ],
     ),
     (
         AcceptInviteToEmbargoOnCaseReceivedEvent,
@@ -439,48 +498,95 @@ _CASES = [
     (
         RemoveNoteFromCaseReceivedEvent,
         MessageSemantics.REMOVE_NOTE_FROM_CASE,
-        {"object_": _note, "target": _case},
+        {"object_": _note, "origin": _case},
         [
             ("note_id", "object_id"),
             ("note", "object_"),
-            ("case_id", "target_id"),
-            ("case", "target"),
+            ("case_id", "origin_id"),
+            ("case", "origin"),
         ],
     ),
     # ── status.py ─────────────────────────────────────────────────────────────
+    # A status Add names its case in context and its history in target
+    # (ADR-0204); the history's owner is tested below.
     (
         AddCaseStatusToCaseReceivedEvent,
         MessageSemantics.ADD_CASE_STATUS_TO_CASE,
-        {"object_": _case_status, "target": _case},
+        {"object_": _case_status, "context": _case},
         [
             ("status_id", "object_id"),
             ("status", "object_"),
-            ("case_id", "target_id"),
-            ("case", "target"),
+            ("case_id", "context_id"),
         ],
     ),
     (
         AddParticipantStatusToParticipantReceivedEvent,
         MessageSemantics.ADD_PARTICIPANT_STATUS_TO_PARTICIPANT,
-        {"object_": _participant_status, "target": _participant},
+        {"object_": _participant_status, "context": _case},
         [
             ("status_id", "object_id"),
             ("status", "object_"),
-            ("participant_id", "target_id"),
-            ("participant", "target"),
+            ("case_id", "context_id"),
         ],
     ),
 ]
 
 
+@pytest.mark.spec("VAM-08-004")
+def test_a_participant_status_names_the_owner_of_its_history() -> None:
+    """ADR-0204: the participant is the owner of the target history."""
+    history = make(CoreObject, id_=f"{_participant.id_}/statuses")
+    event = _mk(
+        AddParticipantStatusToParticipantReceivedEvent,
+        MessageSemantics.ADD_PARTICIPANT_STATUS_TO_PARTICIPANT,
+        object_=_participant_status,
+        target=history,
+        context=_case,
+    )
+    assert event.participant_id == _participant.id_
+    record = _mk(
+        AddParticipantStatusToParticipantReceivedEvent,
+        MessageSemantics.ADD_PARTICIPANT_STATUS_TO_PARTICIPANT,
+        object_=_participant_status,
+        target=_participant,
+        context=_case,
+    )
+    assert record.participant_id is None
+
+
+@pytest.mark.spec("VAM-08-002")
+def test_a_case_status_names_the_owner_of_its_history() -> None:
+    history = make(CoreObject, id_=f"{_case.id_}/statuses")
+    event = _mk(
+        AddCaseStatusToCaseReceivedEvent,
+        MessageSemantics.ADD_CASE_STATUS_TO_CASE,
+        object_=_case_status,
+        target=history,
+        context=_case,
+    )
+    assert event.history_owner_id == event.case_id == _case.id_
+    assert event.extends_its_case_history
+    other = _mk(
+        AddCaseStatusToCaseReceivedEvent,
+        MessageSemantics.ADD_CASE_STATUS_TO_CASE,
+        object_=_case_status,
+        target=make(CoreObject, id_="https://example.org/cases/x/statuses"),
+        context=_case,
+    )
+    assert not other.extends_its_case_history
+
+
 @pytest.mark.parametrize(
-    "cls,semantic,fields,alias_pairs",
+    ("cls", "semantic", "fields", "alias_pairs"),
     _CASES,
     ids=[c[0].__name__ for c in _CASES],
 )
 def test_named_aliases_resolve_to_correct_base_fields(
-    cls, semantic, fields, alias_pairs
-):
+    cls: type[VultronEvent],
+    semantic: MessageSemantics,
+    fields: dict,
+    alias_pairs: list[tuple[str, str]],
+) -> None:
     """Each named alias must return the same value as its backing base field."""
     event = _mk(cls, semantic, **fields)
     for alias, base in alias_pairs:
@@ -493,7 +599,7 @@ def test_named_aliases_resolve_to_correct_base_fields(
 
 
 @pytest.mark.parametrize(
-    "cls,semantic,alias_names",
+    ("cls", "semantic", "alias_names"),
     [
         (
             CreateReportReceivedEvent,
@@ -509,8 +615,8 @@ def test_named_aliases_resolve_to_correct_base_fields(
     ids=lambda x: x.__name__ if hasattr(x, "__name__") else str(x),
 )
 def test_aliases_return_none_when_backing_field_is_absent(
-    cls, semantic, alias_names
-):
+    cls: type[VultronEvent], semantic: MessageSemantics, alias_names: list[str]
+) -> None:
     """Named aliases must return None when the backing VultronEvent field is not set."""
     event = _mk(cls, semantic)
     for alias in alias_names:
@@ -518,6 +624,12 @@ def test_aliases_return_none_when_backing_field_is_absent(
             f"{cls.__name__}.{alias} should be None when backing field is absent"
         )
 
+
+type _StubInviteEvent = type[
+    InviteActorToCaseReceivedEvent
+    | AcceptInviteActorToCaseReceivedEvent
+    | RejectInviteActorToCaseReceivedEvent
+]
 
 _STUB_CASES = [
     (
@@ -551,13 +663,17 @@ _STUB_CASES = [
 
 @pytest.mark.spec("CM-11-003")
 @pytest.mark.parametrize(
-    "cls,semantic,fields,slot",
+    ("cls", "semantic", "fields", "slot"),
     _STUB_CASES,
     ids=[c[0].__name__ for c in _STUB_CASES],
 )
 def test_stub_invite_case_id_is_the_id_its_object_names(
-    cls, semantic, fields, slot
-):
+    cls: _StubInviteEvent,
+    semantic: MessageSemantics,
+    fields: dict[str, CoreObject | PreviewedCaseReference | VultronActivity]
+    | dict[str, PreviewedCaseReference | VultronActivity],
+    slot: str,
+) -> None:
     """``case_id`` is the id of the (nested) Invite's ``object``, the case's
     previewed reference (ADR-0205)."""
     event = _mk(cls, semantic, **fields)
@@ -567,11 +683,17 @@ def test_stub_invite_case_id_is_the_id_its_object_names(
 
 @pytest.mark.spec("CM-11-003")
 @pytest.mark.parametrize(
-    "cls,semantic,fields,slot",
+    ("cls", "semantic", "fields", "slot"),
     _STUB_CASES,
     ids=[c[0].__name__ for c in _STUB_CASES],
 )
-def test_an_invite_naming_no_case_is_refused(cls, semantic, fields, slot):
+def test_an_invite_naming_no_case_is_refused(
+    cls: _StubInviteEvent,
+    semantic: MessageSemantics,
+    fields: dict[str, CoreObject | PreviewedCaseReference | VultronActivity]
+    | dict[str, PreviewedCaseReference | VultronActivity],
+    slot: str,
+) -> None:
     """An event whose Invite names no case in its ``object`` refuses it, as
     it requires its case (ARCH-10-001)."""
     with pytest.raises(ValidationError, match="missing its required case_id"):
@@ -598,7 +720,7 @@ def _received_stub_invite(
 @pytest.mark.spec("CM-17-010")
 @pytest.mark.spec("CM-17-002")
 @pytest.mark.spec("CM-17-013")
-def test_the_stub_invite_event_carries_the_case_preview():
+def test_the_stub_invite_event_carries_the_case_preview() -> None:
     """The preview's content reaches core with the case its reference names
     (ADR-0205): no embargo, then an embargo in force."""
     bare = make(
@@ -613,8 +735,9 @@ def test_the_stub_invite_event_carries_the_case_preview():
     assert event.invitee_id == _INVITEE_URI
     assert event.preview is not None
     assert event.preview.summary == "A case to join"
-    assert event.preview.active_embargo is None
-    assert preview_em_state(event.preview) is None
+    assert event.preview.attributed_to == _ACTOR_URI
+    assert event.preview.embargo_register is None
+    assert preview_em_state(event.preview) is EM.NONE
 
     embargo = make(EmbargoEvent, context=_CASE_URI, end_time=days_from_now(30))
     embargoed = make(
@@ -635,8 +758,12 @@ def test_the_stub_invite_event_carries_the_case_preview():
     )
     preview = _received_stub_invite(embargoed).preview
     assert preview is not None
-    assert isinstance(preview.active_embargo, EmbargoEvent)
-    assert preview.active_embargo.id_ == embargo.id_
+    # A preview holds what it shows in loose forms (ADR-0217).
+    shown_register = preview.embargo_register
+    assert isinstance(shown_register, list)
+    (entry,) = shown_register
+    assert is_loose_form_of(entry, EmbargoEvent)
+    assert preview_embargo_id(preview) == embargo.id_
     assert preview_em_state(preview) is EM.ACTIVE
 
 
@@ -646,9 +773,10 @@ def test_the_stub_invite_event_carries_the_case_preview():
     [(-1, ""), (3, "b" * 64)],
     ids=["empty-ledger", "an-entry"],
 )
-def test_a_stamped_events_accepted_hash(log_index, expected):
+def test_a_stamped_events_accepted_hash(log_index: int, expected: str) -> None:
     """Every stamped event names the last entry its sender accepted, ``""``
-    when the sender holds none, as a ``Reject`` does (SYNC-16-027)."""
+    when the sender holds none, as a ``Read`` of the ledger at -1 does
+    (SYNC-16-027)."""
     from vultron.core.models.events.note import AddNoteToCaseReceivedEvent
     from vultron.core.models.ledger_position import LedgerPosition
 

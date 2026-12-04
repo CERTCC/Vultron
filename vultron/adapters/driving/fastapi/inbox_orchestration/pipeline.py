@@ -49,8 +49,8 @@ from vultron.adapters.driving.fastapi.verified_proofs import (
     VerifiedProofs,
     payload_activity_id,
 )
-from vultron.adapters.inbox_staging import (
-    InlineObjectStaging,
+from vultron.adapters.inbox_holding import (
+    InboxHolding,
 )
 from vultron.config import get_config
 from vultron.core.behaviors.inbox import process_payload
@@ -81,7 +81,7 @@ def _get_actor_lock(actor_id: str) -> asyncio.Lock:
 class _InboxRun:
     """The adapters one inbox run of an actor shares (IO-03-003).
 
-    The ingress adapter and the queue port share one staging, so a delivery
+    The ingress adapter and the queue port share one holding, so a delivery
     the queue defers is held whole for its replay.
     """
 
@@ -93,12 +93,12 @@ class _InboxRun:
     ) -> None:
         self.actor_dl = actor_dl
         self.actor_id = actor_id
-        self.staging = InlineObjectStaging(actor_dl)
+        self.holding = InboxHolding(actor_dl)
         # The proofs the inbox route verified on each delivery, sealed on
         # the parsed activity so intake records them (SIG-03-004).
         self.verified = VerifiedProofs()
         self.ingress = FastAPIIngressAdapter(
-            dl=actor_dl, staging=self.staging, verified_proofs=self.verified
+            dl=actor_dl, holding=self.holding, verified_proofs=self.verified
         )
         self.dispatch = FastAPIDispatchAdapter(
             dl=actor_dl, actor_id=actor_id, dispatcher=dispatcher
@@ -106,12 +106,12 @@ class _InboxRun:
         self.queue = FastAPIQueuePort(
             dl=actor_dl,
             actor_dl=cast(DataLayer, actor_dl),
-            staging=self.staging,
+            holding=self.holding,
         )
-        # Shares the staging too: an activity waiting on a fetch is held
+        # Shares the holding too: an activity waiting on a fetch is held
         # whole for its replay, as a deferred one is (AKM-05-007).
         self.dereference = FastAPIDereferencePort(
-            actor_dl, actor_id, self.staging
+            actor_dl, actor_id, self.holding
         )
         # The final outcome stage's one write: a refused delivery's body is
         # given up for a receipt stub (CLP-10-018, ADR-0154).
@@ -128,7 +128,7 @@ class _InboxRun:
             self.actor_id,
             self.dispatch,
             self.queue,
-            self.staging,
+            self.holding,
             self.actor_config,
             self.max_attempts,
             self.dereference,
@@ -269,7 +269,7 @@ async def run_inbox_pipeline(
 
         # Replay what this delivery, or an earlier one, queued: activities
         # pushed back by the post-bootstrap replay, and held ledger
-        # Announces replayed once their entry applies (SYNC-14-009).
+        # Adds replayed once their entry applies (SYNC-14-009).
         run.drain_queue()
 
     await _run_serialised(actor_dl, actor_id, emitter, _process_and_replay)
@@ -325,7 +325,7 @@ async def run_delivery_without_replay(
     queue and makes the fetches.  *arrived_at* is the arrival stamp the
     record carries, so the re-run judges the message when it arrived
     (ADR-0176).  It passes no verified proofs: the held record already
-    keeps them from its first save, and the copy the staging rebuilds from
+    keeps them from its first save, and the copy the holding routes from
     that record carries them again (SIG-03-004).
     """
     run = _InboxRun(actor_dl, actor_id, dispatcher)

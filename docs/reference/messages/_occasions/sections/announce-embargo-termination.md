@@ -2,19 +2,18 @@
 
 ## Announce embargo termination { #announce-embargo-termination }
 
-Tells the active participants other than the CASE_MANAGER and any Closed Participant that the embargo it names is terminated. It proposes nothing.
+Tells every active participant, and every signatory the ledger no longer reaches, that the embargo has ended. It carries the ledgered Update inline and names it in `inReplyTo`. It proposes nothing.
 
 === "Details"
 
-    - **When…** the CASE_MANAGER has applied an Embargo Termination a Case Owner sent before the end time
-    - **Send:** `Announce(EmbargoEvent)[context=VulnerabilityCase]`
+    - **When…** the CASE_MANAGER has committed the Update that ended the active embargo
+    - **Send:** `Announce(Update(EmbargoEvent{status: TERMINATED})[context=VulnerabilityCase])[context=VulnerabilityCase]`
     - **Send to:** a participant
     - **Sent by:** the CASE_MANAGER
-    - **Distinguished by:** register status of the named embargo `TERMINATED`
     - **Seen in:** [How to Revise or Terminate an Embargo](../../../../howto/activitypub/activities/manage_embargo.md)
     - **Mapping status:** [none](../../index.md#mapping-status)
 
-    A termination the CASE_MANAGER starts itself, or one at the end time, sends no announcement: after the end time, the CASE_MANAGER's own end-time check ends the embargo before it applies a Case Owner's termination.
+    It is sent on every termination, the end time included. A participant whose ledger stream is paused, because it was removed or has closed the case, applies the end from it; any other participant takes the end from the ledger entry.
 
 === "Example activity"
 

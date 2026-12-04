@@ -14,8 +14,10 @@
 #  See LICENSE for details
 
 import unittest
+from collections.abc import Sequence
 
 import vultron.bt.report_management.transitions as rmt
+from vultron.bt.base.composites import FallbackNode
 from vultron.bt.base.node_status import NodeStatus
 from vultron.core.states.rm import RM
 
@@ -26,15 +28,22 @@ class MockState:
 
 
 class TestRMTransitions(unittest.TestCase):
-    def setUp(self):
+    def setUp(self) -> None:
         pass
 
-    def tearDown(self):
+    def tearDown(self) -> None:
         pass
 
-    def _test_rm_transition_factory(self, expect_success, end_state, factory):
+    def _test_rm_transition_factory(
+        self,
+        expect_success: Sequence[RM],
+        end_state: RM,
+        factory: type[FallbackNode],
+    ) -> None:
         # Make sure the end state is in the list of expected success states
         if end_state not in expect_success:
+            # The transitions hold their start states in a list.
+            assert isinstance(expect_success, list)
             expect_success.append(end_state)
 
         # Expect failure for all other states
@@ -46,57 +55,57 @@ class TestRMTransitions(unittest.TestCase):
             # set up the node
             node = factory()
             node.bb = MockState()
-            self.assertIsNotNone(node.bb)
-            self.assertIsNone(node.bb.q_rm)
+            assert node.bb is not None
+            assert node.bb.q_rm is None
             node.bb.q_rm = state
             node.setup()
-            self.assertIsNotNone(node.bb.q_rm)
+            assert node.bb.q_rm is not None
 
-            self.assertEqual(NodeStatus.SUCCESS, node.tick())
+            assert node.tick() == NodeStatus.SUCCESS
 
         for state in expect_fail:
             # set up the node
             node = factory()
             node.bb = MockState()
-            self.assertIsNotNone(node.bb)
-            self.assertIsNone(node.bb.q_rm)
+            assert node.bb is not None
+            assert node.bb.q_rm is None
             node.bb.q_rm = state
             node.setup()
-            self.assertIsNotNone(node.bb.q_rm)
+            assert node.bb.q_rm is not None
 
-            self.assertEqual(NodeStatus.FAILURE, node.tick())
+            assert node.tick() == NodeStatus.FAILURE
 
-    def test_q_rm_to_R(self):
+    def test_q_rm_to_R(self) -> None:
         expect_success = rmt._to_R.start_states
         end_state = rmt._to_R.end_state
         factory = rmt.q_rm_to_R
         self._test_rm_transition_factory(expect_success, end_state, factory)
 
-    def test_q_rm_to_I(self):
+    def test_q_rm_to_I(self) -> None:
         expect_success = rmt._to_I.start_states
         end_state = rmt._to_I.end_state
         factory = rmt.q_rm_to_I
         self._test_rm_transition_factory(expect_success, end_state, factory)
 
-    def test_q_rm_to_V(self):
+    def test_q_rm_to_V(self) -> None:
         expect_success = rmt._to_V.start_states
         end_state = rmt._to_V.end_state
         factory = rmt.q_rm_to_V
         self._test_rm_transition_factory(expect_success, end_state, factory)
 
-    def test_q_rm_to_D(self):
+    def test_q_rm_to_D(self) -> None:
         expect_success = rmt._to_D.start_states
         end_state = rmt._to_D.end_state
         factory = rmt.q_rm_to_D
         self._test_rm_transition_factory(expect_success, end_state, factory)
 
-    def test_q_rm_to_A(self):
+    def test_q_rm_to_A(self) -> None:
         expect_success = rmt._to_A.start_states
         end_state = rmt._to_A.end_state
         factory = rmt.q_rm_to_A
         self._test_rm_transition_factory(expect_success, end_state, factory)
 
-    def test_q_rm_to_C(self):
+    def test_q_rm_to_C(self) -> None:
         expect_success = rmt._to_C.start_states
         end_state = rmt._to_C.end_state
         factory = rmt.q_rm_to_C

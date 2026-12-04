@@ -35,6 +35,8 @@ from test.core.behaviors.bt_harness import BTTestScenario
 from test.support.call_out import tick_call_out
 from test.support.case_owner import CASE_OWNER_ID
 from test.support.objects import make
+from vultron.core.behaviors.act_key_scope import with_act_keys
+from vultron.core.behaviors.act_keys import CASE_ID as CASE_KEY
 from vultron.core.behaviors.call_out import unwrap_call_out
 from vultron.core.behaviors.call_out.answer import CallOutAnswer
 from vultron.core.behaviors.call_out.backend import CallOutBackend
@@ -74,7 +76,7 @@ COORDINATOR_ACTOR_ID = "https://example.org/actors/coordinator-001"
 
 
 @pytest.fixture
-def bt_scenario():
+def bt_scenario() -> BTTestScenario:
     """Scenario scoped to VENDOR_ACTOR_ID — the vendor, who develops the fix.
 
     Shadows the harness default so the store belongs to the actor these trees
@@ -128,7 +130,7 @@ def case_with_vendor(
 
 
 @pytest.fixture
-def coordinator_scenario():
+def coordinator_scenario() -> BTTestScenario:
     """Scenario scoped to COORDINATOR_ACTOR_ID.
 
     The two non-vendor tests execute as the coordinator, so the case they read
@@ -241,12 +243,12 @@ def _seed_vf_state(
 # ---------------------------------------------------------------------------
 
 
-def test_create_develop_fix_tree_returns_behaviour():
+def test_create_develop_fix_tree_returns_behaviour() -> None:
     tree = create_develop_fix_tree(case_id=CASE_ID, actor_id=VENDOR_ACTOR_ID)
     assert isinstance(tree, py_trees.behaviour.Behaviour)
 
 
-def test_create_develop_fix_tree_root_name():
+def test_create_develop_fix_tree_root_name() -> None:
     tree = create_develop_fix_tree(case_id=CASE_ID, actor_id=VENDOR_ACTOR_ID)
     assert tree.name == "DevelopFixBT"
 
@@ -256,7 +258,7 @@ def test_create_develop_fix_tree_root_name():
 # ---------------------------------------------------------------------------
 
 
-def test_create_fix_output_key_mechanism():
+def test_create_fix_output_key_mechanism() -> None:
     """Mechanism test: output_keys["fix_artifact"] is str (AC-2, BT-18-001)."""
     from vultron.demo.fuzzer.report_management.develop_fix import CreateFix
 
@@ -264,7 +266,7 @@ def test_create_fix_output_key_mechanism():
     assert CreateFix.contract.outputs["fix_artifact"] is str
 
 
-def test_create_fix_is_composer_call_out_point():
+def test_create_fix_is_composer_call_out_point() -> None:
     """CreateFix must subclass ComposerCallOutPoint (AC-2, BT-18-002)."""
     from vultron.demo.fuzzer.call_out_point import ComposerCallOutPoint
     from vultron.demo.fuzzer.report_management.develop_fix import CreateFix
@@ -277,7 +279,7 @@ def test_create_fix_is_composer_call_out_point():
 # ---------------------------------------------------------------------------
 
 
-def test_default_child_is_always_succeed():
+def test_default_child_is_always_succeed() -> None:
     """DETERMINISTIC: create_fix_factory → AlwaysSucceed (p=0.90 ceiling)."""
     tree = create_develop_fix_tree(case_id=CASE_ID, actor_id=VENDOR_ACTOR_ID)
     # root = Fallback with 3 children; child[2] is the inner Sequence
@@ -292,7 +294,7 @@ def test_default_child_is_always_succeed():
     assert create_fix_node.name == "CreateFix"
 
 
-def test_bundle_parameter_accepted():
+def test_bundle_parameter_accepted() -> None:
     """create_develop_fix_tree accepts an explicit DevelopFixCallOutBundle."""
     tree = create_develop_fix_tree(
         case_id=CASE_ID,
@@ -302,7 +304,7 @@ def test_bundle_parameter_accepted():
     assert isinstance(tree, py_trees.behaviour.Behaviour)
 
 
-def test_custom_factory_is_wired():
+def test_custom_factory_is_wired() -> None:
     """Custom factory replaces the CreateFix node in the inner Sequence."""
     sentinel = {"called": False}
 
@@ -316,7 +318,7 @@ def test_custom_factory_is_wired():
         return _Marker(name="CustomCreateFix")
 
     bundle = DevelopFixCallOutBundle(
-        create_fix_factory=custom_factory,  # type: ignore[arg-type]
+        create_fix_factory=custom_factory,
     )
     tree = create_develop_fix_tree(
         case_id=CASE_ID, actor_id=VENDOR_ACTOR_ID, call_out=bundle
@@ -331,7 +333,7 @@ def test_custom_factory_is_wired():
 # ---------------------------------------------------------------------------
 
 
-def test_create_fix_behavior_contract_stochastic():
+def test_create_fix_behavior_contract_stochastic() -> None:
     """Tick STOCHASTIC CreateFix; on SUCCESS assert fix_artifact is str in Blackboard.
 
     Since CreateFix has p=0.90 we retry to ensure at least one SUCCESS path.
@@ -368,7 +370,7 @@ def test_create_fix_behavior_contract_stochastic():
 # ---------------------------------------------------------------------------
 
 
-def test_core_bundle_init_exports_develop_fix():
+def test_core_bundle_init_exports_develop_fix() -> None:
     """DevelopFixCallOutBundle and DEVELOP_FIX_DETERMINISTIC in core bundles."""
     from vultron.core.behaviors.call_out import bundles
 
@@ -376,7 +378,7 @@ def test_core_bundle_init_exports_develop_fix():
     assert hasattr(bundles, "DEVELOP_FIX_DETERMINISTIC")
 
 
-def test_develop_fix_deterministic_is_instance_of_bundle():
+def test_develop_fix_deterministic_is_instance_of_bundle() -> None:
     assert isinstance(DEVELOP_FIX_DETERMINISTIC, DevelopFixCallOutBundle)
 
 
@@ -385,7 +387,7 @@ def test_develop_fix_deterministic_is_instance_of_bundle():
 # ---------------------------------------------------------------------------
 
 
-def test_demo_bundle_init_exports_develop_fix_stochastic():
+def test_demo_bundle_init_exports_develop_fix_stochastic() -> None:
     from vultron.demo.fuzzer.bundles import develop_fix as dfb
 
     assert hasattr(dfb, "DEVELOP_FIX_STOCHASTIC")
@@ -393,7 +395,7 @@ def test_demo_bundle_init_exports_develop_fix_stochastic():
     assert hasattr(dfb, "DevelopFixCallOutBundle")
 
 
-def test_stochastic_bundle_wires_create_fix_fuzzer_node():
+def test_stochastic_bundle_wires_create_fix_fuzzer_node() -> None:
     from vultron.demo.fuzzer.bundles.develop_fix import DEVELOP_FIX_STOCHASTIC
     from vultron.demo.fuzzer.report_management.develop_fix import CreateFix
 
@@ -511,7 +513,7 @@ class TestCheckRMStateAccepted:
     ) -> None:
         _seed_rm_state(bt_scenario, CASE_ID, VENDOR_ACTOR_ID, RM.ACCEPTED)
         result = bt_scenario.run(
-            CheckRMStateAccepted(case_id=CASE_ID, actor_id=VENDOR_ACTOR_ID),
+            with_act_keys(CheckRMStateAccepted(), {CASE_KEY: CASE_ID}),
             actor_id=VENDOR_ACTOR_ID,
         )
         assert result.status == Status.SUCCESS
@@ -524,7 +526,7 @@ class TestCheckRMStateAccepted:
     ) -> None:
         _seed_rm_state(bt_scenario, CASE_ID, VENDOR_ACTOR_ID, RM.RECEIVED)
         result = bt_scenario.run(
-            CheckRMStateAccepted(case_id=CASE_ID, actor_id=VENDOR_ACTOR_ID),
+            with_act_keys(CheckRMStateAccepted(), {CASE_KEY: CASE_ID}),
             actor_id=VENDOR_ACTOR_ID,
         )
         assert result.status == Status.FAILURE
@@ -533,7 +535,7 @@ class TestCheckRMStateAccepted:
         self, bt_scenario: BTTestScenario
     ) -> None:
         result = bt_scenario.run(
-            CheckRMStateAccepted(case_id=CASE_ID, actor_id=VENDOR_ACTOR_ID),
+            with_act_keys(CheckRMStateAccepted(), {CASE_KEY: CASE_ID}),
             actor_id=VENDOR_ACTOR_ID,
         )
         assert result.status == Status.FAILURE
@@ -611,12 +613,48 @@ class TestTransitionCStoFixReady:
         )
         assert result.status == Status.FAILURE
 
+    @pytest.mark.spec("BTND-09-004")
+    @pytest.mark.parametrize(
+        ("nested", "step"),
+        [("_vendor_aware_node", "vf → Vf"), ("_fix_ready_node", "Vf → VF")],
+    )
+    def test_a_crash_in_a_nested_status_write_is_internal(
+        self,
+        bt_scenario: BTTestScenario,
+        case_with_vendor: VulnerabilityCase,
+        monkeypatch: pytest.MonkeyPatch,
+        nested: str,
+        step: str,
+    ) -> None:
+        """A crash inside either nested write reaches the outer bridge as internal.
+
+        The node passes the nested run's internal error on rather than
+        returning its bare ``FAILURE``, so a caller never reads the crash as
+        a protocol outcome (BTND-09-004, ADR-0223).
+        """
+        _seed_rm_state(bt_scenario, CASE_ID, VENDOR_ACTOR_ID, RM.ACCEPTED)
+        node = TransitionCStoFixReady(
+            case_id=CASE_ID, actor_id=VENDOR_ACTOR_ID, result_out={}
+        )
+
+        def crash() -> Status:
+            raise RuntimeError("store is gone")
+
+        monkeypatch.setattr(getattr(node, nested), "update", crash)
+
+        result = bt_scenario.run(node, actor_id=VENDOR_ACTOR_ID)
+
+        assert result.status == Status.FAILURE
+        assert result.internal_error is True
+        assert f"nested {step} status write" in result.feedback_message
+        assert "store is gone" in result.feedback_message
+
     @pytest.mark.spec("BT-07-003")
     def test_fix_ready_logged_in_narrative_form(
         self,
         bt_scenario: BTTestScenario,
         case_with_vendor: VulnerabilityCase,
-        caplog,
+        caplog: pytest.LogCaptureFixture,
     ) -> None:
         """AC-13: the f→F transition reads as a CVD milestone at INFO.
 
@@ -669,11 +707,11 @@ class TestTransitionCStoFixReady:
 # ---------------------------------------------------------------------------
 
 
-def test_emit_cf_activity_subclasses_base():
+def test_emit_cf_activity_subclasses_base() -> None:
     assert issubclass(EmitCFActivity, _EmitParticipantStatusActivityBase)
 
 
-def test_emit_participant_status_base_in_all():
+def test_emit_participant_status_base_in_all() -> None:
     import vultron.core.behaviors.report.nodes.develop_fix as mod
 
     assert "_EmitParticipantStatusActivityBase" in mod.__all__
@@ -875,18 +913,18 @@ class TestEmitCFActivity:
 # ---------------------------------------------------------------------------
 
 
-def test_tree_root_is_fallback():
+def test_tree_root_is_fallback() -> None:
     tree = create_develop_fix_tree(case_id=CASE_ID, actor_id=VENDOR_ACTOR_ID)
     assert isinstance(tree, py_trees.composites.Selector)
 
 
-def test_tree_has_three_top_level_children():
+def test_tree_has_three_top_level_children() -> None:
     """Fallback has exactly 3 children: two guards + inner Sequence."""
     tree = create_develop_fix_tree(case_id=CASE_ID, actor_id=VENDOR_ACTOR_ID)
     assert len(tree.children) == 3
 
 
-def test_inner_sequence_has_four_children():
+def test_inner_sequence_has_four_children() -> None:
     """_CreateFixForAcceptedReports Sequence has 4 children."""
     tree = create_develop_fix_tree(case_id=CASE_ID, actor_id=VENDOR_ACTOR_ID)
     inner = tree.children[2]

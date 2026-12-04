@@ -30,7 +30,7 @@ mapper now makes: a snapshot reachable *backward* from the current state is stal
 (flagged). PXA is monotonic, so `pxA` (attacks, not public) and `Pxa` (public, no
 attacks) are mutually unreachable — a perfect "neither-direction" test case. (EM
 has no such incomparable pair — it funnels toward the EXITED sink — so EM illegal
-jumps surface via the `remove_embargo` handler instead, as at logIndex 5.)
+jumps surface via the `terminate_embargo` handler instead, as at logIndex 5.)
 
 ## How to load it
 
@@ -86,8 +86,8 @@ annotation and the tooltip explains each inferred path.
 | 1 | validate_report | rm `validate` | RECEIVED → VALID | ✅ legal |
 | 2 | validate_report | rm `validate` | VALID | ❌ **VIOLATION** (no `validate` from VALID) |
 | 3 | add_participant_status | rm `accept` + vfd `fix_is_ready` | VALID→ACCEPTED, vfd→VFd | ✅ legal (multi-advance; the VFD path is inferred) |
-| 4 | remove_embargo_event_from_case | em `terminate` | ACTIVE → EXITED | ✅ legal |
-| 5 | remove_embargo_event_from_case | em `terminate` | EXITED | ❌ **VIOLATION** (no `terminate` from EXITED) |
+| 4 | terminate_embargo_on_case | em `terminate` | ACTIVE → EXITED | ✅ legal |
+| 5 | terminate_embargo_on_case | em `terminate` | EXITED | ❌ **VIOLATION** (no `terminate` from EXITED) |
 | 6 | add_participant_status | pxa `attacks_are_observed` | pxa → pxA | ✅ legal (case-level PXA advance) |
 | 7 | add_participant_status | pxa (illegal) | pxA → Pxa | ❌ **VIOLATION** (pxA and Pxa mutually unreachable) |
 

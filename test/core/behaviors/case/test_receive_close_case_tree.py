@@ -55,7 +55,7 @@ def _owner_tree() -> py_trees.behaviour.Behaviour:
 
 @pytest.mark.spec("CM-23-002")
 @pytest.mark.spec("CM-23-014")
-def test_the_owner_arm_closes_the_case_manager_last():
+def test_the_owner_arm_closes_the_case_manager_last() -> None:
     owner_arm = _find(_owner_tree(), "OwnerLeaveSeq")
 
     # Settling first keeps every closure entry, the boundary included,
@@ -70,14 +70,14 @@ def test_the_owner_arm_closes_the_case_manager_last():
 
 
 @pytest.mark.spec("CM-23-027")
-def test_no_node_commits_a_closure_marker():
+def test_no_node_commits_a_closure_marker() -> None:
     names = {node.name for node in _owner_tree().iterate()}
 
     assert not {n for n in names if "FullyClosed" in n}
 
 
 @pytest.mark.spec("HP-01-008")
-def test_a_leave_with_a_sender_and_no_sender_rule_is_a_wiring_error():
+def test_a_leave_with_a_sender_and_no_sender_rule_is_a_wiring_error() -> None:
     """The factory composes the sender guard from the declared rule; a tree
     built without one would run the closure for any sender."""
     with pytest.raises(VultronWiringError, match="HP-01-008"):

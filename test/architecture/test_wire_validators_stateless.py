@@ -15,7 +15,7 @@
 
 ARCH-12-004 forbids a wire-branch validator a rule that depends on case state
 or stored data; ARCH-12-021 permits one that checks the form of the message
-itself, such as CP-01-012 or SYNC-16-028.  A validator can reach stored data
+itself, such as CP-01-012 or SYNC-17-001.  A validator can reach stored data
 or case state only through the DataLayer ports, the adapters, or the core
 code that runs on them, so two structural checks hold the line:
 
@@ -115,7 +115,7 @@ def _names_in(func: object) -> set[str]:
 def test_discovery_finds_the_parse_edge_validators() -> None:
     """Guard the guard: the walk reaches the form checks ARCH-12-021 permits."""
     names = {cls.__name__ for cls in _wire_classes_with_validators()}
-    assert {"as_CaseProposal", "as_Reject", "as_Question"} <= names
+    assert {"as_CaseParticipantRole", "as_Reject", "as_Question"} <= names
 
 
 @pytest.mark.spec("ARCH-12-004")

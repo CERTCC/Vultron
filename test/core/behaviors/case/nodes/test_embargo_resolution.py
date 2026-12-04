@@ -35,6 +35,7 @@ from test.support.embargo_register import activate, propose, terminate
 from test.support.future_dates import from_now
 from test.support.objects import make
 from vultron.config.actor import ActorConfig
+from vultron.core.behaviors.bridge.result import BTExecutionResult
 from vultron.core.behaviors.case.embargo_tree import (
     InitializeDefaultEmbargoNode,
 )
@@ -59,7 +60,9 @@ from vultron.core.models.embargo_event import EmbargoEvent
 from vultron.core.models.embargo_policy import EmbargoPolicy
 from vultron.core.models.embargo_register import RegisterChange
 from vultron.core.models.embargo_termination import EmbargoTermination
+from vultron.core.models.protocols import PersistableModel
 from vultron.core.models.report import VulnerabilityReport
+from vultron.core.ports.datalayer import StorableRecord
 from vultron.core.services.embargo_lifecycle import EmbargoLifecycle
 from vultron.core.states.cs import CS_pxa
 from vultron.core.states.em import EM
@@ -125,8 +128,7 @@ def _profile(
         id_=actor_id,
         embargo_policy=make(
             EmbargoPolicy,
-            actor_id=actor_id,
-            inbox=f"{actor_id}/inbox",
+            attributed_to=actor_id,
             preferred_duration=duration,
         ),
     )
@@ -139,8 +141,7 @@ def _store_policy_record(
     bt_scenario.dl.create(
         make(
             EmbargoPolicy,
-            actor_id=actor_id,
-            inbox=f"{actor_id}/inbox",
+            attributed_to=actor_id,
             preferred_duration=duration,
         )
     )
@@ -162,6 +163,14 @@ def _accepted_ids(participant: CaseParticipant) -> list[str]:
 
 
 def _run(
+    bt_scenario: BTTestScenario, **kwargs: Any
+) -> tuple[Status, datetime, datetime]:
+    """Run ``InitializeDefaultEmbargoNode`` (:func:`_execute`); its status."""
+    result, before, after = _execute(bt_scenario, **kwargs)
+    return result.status, before, after
+
+
+def _execute(
     bt_scenario: BTTestScenario,
     *,
     sender_proposal: timedelta | None = None,
@@ -170,7 +179,7 @@ def _run(
     with_sender_event: bool = True,
     report_id: str | None = REPORT_ID,
     **context: Any,
-) -> tuple[Status, datetime, datetime]:
+) -> tuple[BTExecutionResult, datetime, datetime]:
     """Run ``InitializeDefaultEmbargoNode`` on the fixture case.
 
     A *sender_proposal* is handed over the way the received use case hands it
@@ -201,7 +210,17 @@ def _run(
         report_id=report_id,
     )
     result = bt_scenario.run(node, actor_id=ACTOR_ID, case_id=CASE_ID, **extra)
-    return result.status, before, datetime.now(tz=UTC)
+    return result, before, datetime.now(tz=UTC)
+
+
+def _assert_refused(result: BTExecutionResult) -> None:
+    """The run failed as a refusal, not as an internal error.
+
+    A colliding embargo id is the sender's (EP-04-004): the message is
+    refused once, not held for a retry that meets the same collision.
+    """
+    assert result.status == Status.FAILURE
+    assert result.internal_error is False, result.feedback_message
 
 
 def _active_embargo(bt_scenario: BTTestScenario) -> EmbargoEvent | None:
@@ -389,7 +408,9 @@ def test_protocol_default_is_not_a_minimum(
     ids=["absent", "another-actors-profile", "not-an-actor"],
 )
 def test_no_inline_profile_for_the_owner_fails_and_creates_nothing(
-    bt_scenario: BTTestScenario, case_obj: VulnerabilityCase, profile: Any
+    bt_scenario: BTTestScenario,
+    case_obj: VulnerabilityCase,
+    profile: str | None,
 ) -> None:
     """Without the CASE_OWNER's own inline profile there is no actor default
     to read, and the node fetches none: it fails before creating anything."""
@@ -740,13 +761,13 @@ def test_a_sender_id_already_held_by_another_embargo_is_refused(
     )
     stated_end = datetime.now(tz=UTC) + timedelta(days=5)
 
-    status, _, _ = _run(
+    result, _, _ = _execute(
         bt_scenario,
         sender_proposal=timedelta(days=5),
         sender_proposed_embargo=_sender_event(stated_end, event_id=foreign_id),
     )
 
-    assert status == Status.FAILURE
+    _assert_refused(result)
     assert _active_embargo(bt_scenario) is None
     stored = bt_scenario.dl.read(foreign_id)
     assert isinstance(stored, EmbargoEvent)
@@ -775,7 +796,8 @@ def test_a_replay_of_the_same_sender_embargo_is_idempotent(
 
     assert status == Status.SUCCESS
     active = _active_embargo(bt_scenario)
-    assert active is not None and active.id_ == event_id
+    assert active is not None
+    assert active.id_ == event_id
 
 
 @pytest.mark.spec("EP-04-003")
@@ -861,7 +883,7 @@ def test_a_rerun_after_the_embargo_exited_initializes_nothing(
     assert _em_state(bt_scenario) == EM.ACTIVE
 
     _case = cast(VulnerabilityCase, bt_scenario.dl.read(CASE_ID))
-    terminate(_case, EmbargoTermination.early())
+    terminate(_case, EmbargoTermination.other())
     bt_scenario.dl.save(_case)
     assert _em_state(bt_scenario) == EM.EXITED
     events_before = len(list(bt_scenario.dl.list_objects("EmbargoEvent")))
@@ -1109,7 +1131,7 @@ class TestCaseEmbargoAlreadyInitializedNode:
             )
         )
 
-        status, _, _ = _run(
+        result, _, _ = _execute(
             bt_scenario,
             sender_proposal=SENDER_PROPOSAL,
             sender_proposed_embargo=_sender_event(
@@ -1117,7 +1139,7 @@ class TestCaseEmbargoAlreadyInitializedNode:
             ),
         )
 
-        assert status == Status.FAILURE
+        _assert_refused(result)
         assert _em_state(bt_scenario) == EM.NONE
         assert _active_embargo(bt_scenario) is None
         stored = bt_scenario.dl.read(event_id)
@@ -1140,9 +1162,9 @@ class TestCaseEmbargoAlreadyInitializedNode:
             )
         )
 
-        status, _, _ = _run(bt_scenario)
+        result, _, _ = _execute(bt_scenario)
 
-        assert status == Status.FAILURE
+        _assert_refused(result)
         assert _em_state(bt_scenario) == EM.NONE
         assert _active_embargo(bt_scenario) is None
         stored = bt_scenario.dl.read(embargo_id)
@@ -1377,7 +1399,7 @@ class TestCreationTimeEmbargoCommitsItsEffectsWithIt:
             if any(faulty(obj) for obj in objs):
                 raise VultronError("forced store fault")
 
-        def failing_save(obj: Any) -> None:
+        def failing_save(obj: PersistableModel) -> None:
             check([obj])
             save(obj)
 
@@ -1385,7 +1407,7 @@ class TestCreationTimeEmbargoCommitsItsEffectsWithIt:
             check(objs)
             save_many(objs)
 
-        def failing_create(obj: Any) -> None:
+        def failing_create(obj: StorableRecord | PersistableModel) -> None:
             check([obj])
             create(obj)
 
@@ -1536,7 +1558,7 @@ class TestCreationTimeEmbargoCommitsItsEffectsWithIt:
         save, save_many = dl.save, dl.save_many
         writes: list[list[str]] = []
 
-        def recording_save(obj: Any) -> None:
+        def recording_save(obj: PersistableModel) -> None:
             writes.append([type(obj).__name__])
             save(obj)
 

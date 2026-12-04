@@ -79,7 +79,9 @@ def test_no_pull_request_checkout_fetches_the_whole_history(
             )
 
 
-@pytest.mark.parametrize("workflow,job_name", sorted(MERGE_BASE_JOBS), ids=str)
+@pytest.mark.parametrize(
+    ("workflow", "job_name"), sorted(MERGE_BASE_JOBS), ids=str
+)
 def test_a_merge_base_job_fetches_the_merge_base_after_checkout(
     workflow: str, job_name: str
 ) -> None:

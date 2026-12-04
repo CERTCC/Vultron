@@ -29,7 +29,8 @@ The stub rows here use test-local request models bound to real result types;
 the end-to-end case runs the real registry against a real in-memory store.
 """
 
-from typing import assert_type
+from collections.abc import Iterator
+from typing import Any, assert_type
 
 import py_trees.behaviour
 import pytest
@@ -46,6 +47,7 @@ from vultron.adapters.driven.trigger_activity_adapter import (
     TriggerActivityAdapter,
 )
 from vultron.adapters.driven.wire_render.as2 import As2WireRenderAdapter
+from vultron.config.actor import ActorConfig
 from vultron.core.models.case_participant import CaseParticipant
 from vultron.core.models.dimensions import RmDimension, VfDimension
 from vultron.core.models.use_case_result import (
@@ -169,6 +171,26 @@ class _SvcPlainStubUseCase:
         )
 
 
+class _ConfigStubRequest(TriggerRequest[RoleOfferResult], CaseTriggerRequest):
+    pass
+
+
+class _SvcConfigStubUseCase(_SvcPlainStubUseCase):
+    """A ``takes_actor_config`` row's use case: records the config it got."""
+
+    def __init__(
+        self,
+        dl: CaseOutboxPersistence,
+        request: object,
+        trigger_activity: TriggerActivityPort | None = None,
+        *,
+        clock: ClockPort,
+        actor_config: ActorConfig | None,
+    ) -> None:
+        super().__init__(dl, request, trigger_activity, clock=clock)
+        self.actor_config = actor_config
+
+
 class _SvcWrongResultStubUseCase(_SvcBtStubUseCase):
     def execute(self) -> StatusResult:
         return OfferResult(offer=None)  # type: ignore[return-value]
@@ -195,6 +217,16 @@ def _stub_rows() -> list[TriggerEntry]:
             spec_ids=("TRIG-12-004",),
         ),
         TriggerEntry(
+            verb="stub-config",
+            request_model=_ConfigStubRequest,
+            use_case_class=_SvcConfigStubUseCase,
+            result_type=RoleOfferResult,
+            exposure=TriggerExposure.GENERAL_PURPOSE,
+            bt_backed=False,
+            spec_ids=("TRIG-12-004",),
+            takes_actor_config=True,
+        ),
+        TriggerEntry(
             verb="stub-wrong",
             request_model=_WrongStubRequest,
             use_case_class=_SvcWrongResultStubUseCase,
@@ -207,7 +239,7 @@ def _stub_rows() -> list[TriggerEntry]:
 
 
 @pytest.fixture
-def actor_and_dl():
+def actor_and_dl() -> Iterator[tuple[as_Service, SqliteDataLayer]]:
     actor = make(as_Service, name="Case Manager Co")
     reset_datalayer(actor.id_)
     dl = SqliteDataLayer("sqlite:///:memory:", actor_id=actor.id_)
@@ -219,7 +251,7 @@ def actor_and_dl():
 
 
 @pytest.fixture
-def ports(actor_and_dl):
+def ports(actor_and_dl: tuple[as_Service, SqliteDataLayer]) -> dict[str, Any]:
     _, dl = actor_and_dl
     return {
         "trigger_activity": TriggerActivityAdapter(dl),
@@ -229,7 +261,7 @@ def ports(actor_and_dl):
 
 
 @pytest.fixture(autouse=True)
-def _reset_stub_records():
+def _reset_stub_records() -> Iterator[None]:
     _SvcBtStubUseCase.built.clear()
     _SvcPlainStubUseCase.built.clear()
     yield
@@ -239,7 +271,7 @@ def _reset_stub_records():
 
 @pytest.mark.spec("TRIG-12-004")
 def test_bt_backed_row_is_built_with_the_whole_port_bundle(
-    actor_and_dl, ports
+    actor_and_dl: tuple[as_Service, SqliteDataLayer], ports: dict[str, Any]
 ) -> None:
     actor, dl = actor_and_dl
     clock = SystemClock()
@@ -257,9 +289,42 @@ def test_bt_backed_row_is_built_with_the_whole_port_bundle(
     assert built._dl is dl
 
 
+@pytest.mark.spec("TRIG-12-004", "CM-11-014")
+@pytest.mark.parametrize("configured", [True, False])
+def test_a_takes_actor_config_row_is_built_with_the_local_actor_config(
+    actor_and_dl: tuple[as_Service, SqliteDataLayer],
+    ports: dict[str, Any],
+    configured: bool,
+) -> None:
+    """The dispatcher hands its ``ActorConfig`` to a flagged row only.
+
+    An unconfigured dispatcher hands the flagged row ``None`` (the
+    ``ActorConfig`` defaults); the unflagged rows' constructors take no
+    ``actor_config`` at all, so handing them one would raise.
+    """
+    actor, dl = actor_and_dl
+    config = ActorConfig() if configured else None
+    dispatcher = RegistryTriggerDispatcher(
+        _stub_rows(), **ports, clock=SystemClock(), actor_config=config
+    )
+
+    dispatcher.trigger(
+        _ConfigStubRequest(actor_id=actor.id_, case_id=_CASE), dl
+    )
+    dispatcher.trigger(
+        _StatusStubRequest(actor_id=actor.id_, case_id=_CASE), dl
+    )
+    dispatcher.trigger(_RoleStubRequest(actor_id=actor.id_, case_id=_CASE), dl)
+
+    flagged, unflagged = _SvcPlainStubUseCase.built
+    assert isinstance(flagged, _SvcConfigStubUseCase)
+    assert flagged.actor_config is config
+    assert not hasattr(unflagged, "actor_config")
+
+
 @pytest.mark.spec("TRIG-12-004")
 def test_non_bt_backed_row_is_built_with_trigger_activity_and_the_clock(
-    actor_and_dl, ports
+    actor_and_dl: tuple[as_Service, SqliteDataLayer], ports: dict[str, Any]
 ) -> None:
     actor, dl = actor_and_dl
     clock = SystemClock()
@@ -279,7 +344,7 @@ def test_non_bt_backed_row_is_built_with_trigger_activity_and_the_clock(
 
 @pytest.mark.spec("TRIG-12-004")
 def test_request_type_with_no_row_is_a_lookup_failure(
-    actor_and_dl, ports
+    actor_and_dl: tuple[as_Service, SqliteDataLayer], ports: dict[str, Any]
 ) -> None:
     actor, dl = actor_and_dl
     dispatcher = RegistryTriggerDispatcher(
@@ -294,7 +359,7 @@ def test_request_type_with_no_row_is_a_lookup_failure(
 
 @pytest.mark.spec("UCORG-05-007")
 def test_result_of_the_wrong_type_is_a_contract_breach(
-    actor_and_dl, ports
+    actor_and_dl: tuple[as_Service, SqliteDataLayer], ports: dict[str, Any]
 ) -> None:
     actor, dl = actor_and_dl
     dispatcher = RegistryTriggerDispatcher(
@@ -308,7 +373,9 @@ def test_result_of_the_wrong_type_is_a_contract_breach(
 
 
 @pytest.mark.spec("UCORG-05-006")
-def test_conforms_to_the_trigger_dispatcher_port(actor_and_dl, ports) -> None:
+def test_conforms_to_the_trigger_dispatcher_port(
+    actor_and_dl: tuple[as_Service, SqliteDataLayer], ports: dict[str, Any]
+) -> None:
     """Assignment to the Protocol type is the static conformance check; the
     call through the Protocol-typed name still resolves the bound subtype."""
     actor, dl = actor_and_dl
@@ -330,7 +397,7 @@ def test_conforms_to_the_trigger_dispatcher_port(actor_and_dl, ports) -> None:
 @pytest.mark.spec("UCORG-05-006")
 @pytest.mark.spec("PRM-06-003")
 def test_real_registry_runs_add_on_behalf_status_to_a_status_result(
-    actor_and_dl, ports
+    actor_and_dl: tuple[as_Service, SqliteDataLayer], ports: dict[str, Any]
 ) -> None:
     """The real rows, a real store, a real BT: ``StatusResult`` comes back
     typed and the vendor's participant carries the asserted ``Vf``.
@@ -383,7 +450,8 @@ def test_real_registry_runs_add_on_behalf_status_to_a_status_result(
     )
 
     assert_type(result, StatusResult)
-    assert result.status_id is not None and result.activity_id is not None
+    assert result.status_id is not None
+    assert result.activity_id is not None
     updated = dl.read_case(case.id_)
     assert updated is not None
     participant = dl.read(updated.actor_participant_index[vendor_id])
@@ -391,7 +459,9 @@ def test_real_registry_runs_add_on_behalf_status_to_a_status_result(
     # The asserted status is stored for the activity to carry; the record
     # moves only when the CASE_MANAGER's entry is copied (RSH-08-006).
     last = participant.participant_statuses[-1]
-    assert last.vf is not None and last.vf.state == CS_vf.vf
+    assert last.vf is not None
+    assert last.vf.state == CS_vf.vf
     stored = dl.read(result.status_id)
-    assert stored is not None and stored.vf is not None
+    assert isinstance(stored, as_ParticipantStatus)
+    assert stored.vf is not None
     assert stored.vf.state == CS_vf.Vf

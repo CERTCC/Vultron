@@ -16,8 +16,9 @@
 """Probabilistic fuzzer nodes for the Case Management workflow.
 
 This module provides probabilistic stub ``py_trees`` behaviour nodes for
-case-management call-out points — currently the admission decision a case actor
-service makes on an inbound ``Create(CaseProposal)``.
+case-management call-out points: the admission decision a case actor service
+makes on an inbound ``Create(CaseProposal)``, and a CASE_MANAGER's choice to
+admit a participant's content offer at once.
 
 Nodes are built on the probabilistic base types in
 ``vultron.demo.fuzzer.base`` and satisfy BT-16-003 and BT-16-007 (named
@@ -27,15 +28,17 @@ categorization).
 References
 ----------
 - Spec: ``specs/case-proposal.yaml`` CP-05-002
+- Spec: ``specs/case-management.yaml`` CM-34-010
 - Spec: ``specs/behavior-tree-integration.yaml`` BT-16-003, BT-16-005, BT-18-001
 """
 
 from __future__ import annotations
 
 from vultron.core.behaviors.call_out.capabilities.case_management import (
+    AdmitCaseContentOfferCapability,
     EvaluateCaseProposalCapability,
 )
-from vultron.demo.fuzzer.base import AlmostAlwaysSucceed
+from vultron.demo.fuzzer.base import AlmostAlwaysFail, AlmostAlwaysSucceed
 
 
 class EvaluateCaseProposal(
@@ -66,4 +69,28 @@ class EvaluateCaseProposal(
     """
 
 
-__all__ = ["EvaluateCaseProposal"]
+class AdmitCaseContentOffer(AdmitCaseContentOfferCapability, AlmostAlwaysFail):
+    """Decide whether to admit a participant's content offer at once.
+
+    Simulates :class:`AdmitCaseContentOfferCapability`,
+    whose ports are its blackboard contract (BT-18-021).
+
+    Semantic function:
+        Condition — a CASE_MANAGER's deployment decides whether to admit an
+        offered vulnerability item, case reference, product or update with
+        no review (CM-34-010, CM-36-005).  Modeled as almost always failing, because the
+        default asks: most deployments review what participants claim about
+        a case, and only some trust their participants' identifiers and
+        references enough to skip it.
+
+    Input category: Human decision / policy evaluation.
+
+    Success probability: 0.10 (``AlmostAlwaysFail``).
+
+    Automation potential: **High** — a trust list of participants, or of
+    identifier systems such as ``CVE``, decides most offers; the rest need
+    human review.
+    """
+
+
+__all__ = ["AdmitCaseContentOffer", "EvaluateCaseProposal"]

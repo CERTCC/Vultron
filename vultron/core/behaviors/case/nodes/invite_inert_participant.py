@@ -15,15 +15,15 @@
 
 """Invite-time inert-participant creation and reply-effect nodes (AC-1, AC-2, AC-3).
 
-Nodes in this module handle the three lifecycle steps that ADR-0114 adds to
+Nodes in this module handle the three lifecycle steps that ADR-0213 gives
 the stub-Invite workflow:
 
-- :class:`CreateInertInviteeParticipantNode` — at invite-send time, records
+- :class:`_SeatInertInviteeBase` — at invite-send time, records
   the invitee at RM ``RECEIVED``, VF ``vf`` (VENDOR), and PEC ``INVITED``
   (when an embargo is in force).  Sets ``joined=False`` so the participant is
   inert and does not receive case content until it accepts (CM-11-006).
   Creating the record is the CASE_MANAGER's own act, with no wire message of
-  its own, so it commits its own ``create_case_participant`` entry carrying the
+  its own, so it commits its own ``add_case_participant_to_case`` entry carrying the
   record as stored; replicas store it as received (ADR-0114, CM-31-012).  The
   status a later node adds (VF ``Vf``, an RM closure) has its own entry; the
   invitee's Accept and Reject messages are the entries for their consent and
@@ -43,38 +43,42 @@ import logging
 from typing import cast
 
 from py_trees.common import Status
-from py_trees.ports import NoDataAvailable
 
 from vultron.core.behaviors.bridge import BTBridge
 from vultron.core.behaviors.case.nodes.participant.common import (
     _create_and_attach_participant,
 )
-from vultron.core.behaviors.case.nodes.participant.roles import (
-    suggested_roles_key,
-)
 from vultron.core.behaviors.case.nodes.participant.status import (
     CreateParticipantStatusNode,
 )
 from vultron.core.behaviors.case.participant_ledger import (
-    commit_case_participant_created,
+    commit_case_participant_added,
 )
 from vultron.core.behaviors.case.stub_invite_lifetime import invitee_record
 from vultron.core.behaviors.helpers import (
     DataLayerActionWithPorts,
     PortInformation,
 )
+from vultron.core.behaviors.received_request import ReceivedRequestInputMixin
 from vultron.core.behaviors.state_write_capable import StateWriteCapable
 from vultron.core.models._helpers import authored_times
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_participant import CaseParticipant
 from vultron.core.models.dimensions import RmDimension, VfDimension
-from vultron.core.models.participant_status import ParticipantStatus
+from vultron.core.models.participant_status import (
+    ParticipantStatus,
+    carried_tracking_ids,
+)
+from vultron.core.models.report_statements import ReportStatements
 from vultron.core.ports.case_outbox import CaseOutboxPersistence
 from vultron.core.states.cs import CS_vf
 from vultron.core.states.participant_embargo_consent import PEC_Trigger
 from vultron.core.states.rm import RM
 from vultron.enums.roles import CVDRole, validate_roles
-from vultron.primitives import normalise_actor_id
+from vultron.errors import (
+    VultronLedgerCommitRefusedError,
+    VultronValidationError,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -90,14 +94,16 @@ def validated_invitee_roles(raw: list | tuple | None) -> list[CVDRole]:
         return list(raw)
     try:
         return validate_roles(list(raw))
-    except TypeError, ValueError, KeyError:
+    except VultronValidationError:
         return []
 
 
-class _SeatInertInviteeBase(DataLayerActionWithPorts, StateWriteCapable):
+class _SeatInertInviteeBase(
+    ReceivedRequestInputMixin, DataLayerActionWithPorts, StateWriteCapable
+):
     """Create the invitee's inert participant record at invite-send time.
 
-    ADR-0114 / CM-11-006: the CASE_MANAGER records the invitee the moment it
+    ADR-0213 / CM-11-006: the CASE_MANAGER records the invitee the moment it
     sends the stub Invite, before the invitee has had a chance to reply.  The
     record is *inert* (``joined=False``) so it does not receive case content
     through the active-participant filter (CM-10-004).
@@ -115,14 +121,18 @@ class _SeatInertInviteeBase(DataLayerActionWithPorts, StateWriteCapable):
     The record is built and attached through the shared
     ``_create_and_attach_participant`` helper (BTND-05-003); this node
     supplies only the seating policy (roles, birth status, consent row).
+    Its ``Add(CaseParticipant)`` names the act the seating follows in
+    ``inReplyTo`` (RF-08-005, CM-24-023): the received act (the Owner's
+    Invite, or the Owner's Accept of a recorded Offer), or on the
+    CASE_MANAGER's own direct-invite trigger the act that started the run.
     An invitee that already has a record is decided before anything is
     built (:meth:`_existing_record_outcome`): a re-invite keeps the same
     record (CM-11-015), so the node never resets or re-seats it.
 
     A subclass names the invitee (:meth:`_invitee`) and its roles
-    (:meth:`_resolve_roles`): fixed at construction
-    (:class:`CreateInertInviteeParticipantNode`), or read from the recorded
-    Offer the Case Owner accepted.
+    (:meth:`_resolve_roles`): the roles the Case Owner's Invite named
+    (:class:`~vultron.core.behaviors.case.nodes.owner_invite_stub.SeatOwnerInvitedInviteeNode`),
+    or those of the recorded Offer the Case Owner accepted.
     """
 
     def __init__(self, case_id: str, name: str | None = None) -> None:
@@ -137,6 +147,15 @@ class _SeatInertInviteeBase(DataLayerActionWithPorts, StateWriteCapable):
         """The roles the record is seated with; empty refuses (CM-11-049)."""
         raise NotImplementedError
 
+    def _report_statements(self) -> ReportStatements | None:
+        """What the original report states about the invitee, if carried.
+
+        The record is seated with its products and the reporter's statuses
+        of them (ADR-0220).  ``None`` by default: only the Case Owner's own
+        Invite carries them.
+        """
+        return None
+
     def _build_initial_status(
         self, roles: list[CVDRole], case_id: str
     ) -> ParticipantStatus:
@@ -150,6 +169,9 @@ class _SeatInertInviteeBase(DataLayerActionWithPorts, StateWriteCapable):
             rm=RmDimension(state=RM.RECEIVED),
             vf=vf,
             cvd_role=roles,
+            # A birth status follows none, so it starts with no tracking IDs;
+            # the one rule says so for every writer (CM-35-004).
+            tracking_ids=carried_tracking_ids(None),
             **authored_times(self._require_act_instant()),
         )
 
@@ -163,8 +185,9 @@ class _SeatInertInviteeBase(DataLayerActionWithPorts, StateWriteCapable):
         has no record and must be seated.
 
         A record at ``RM.CLOSED`` is terminal, joined or not, and refused
-        (FAILURE, CM-11-015, ADR-0085), as ``ReinviteNotToClosedParticipantNode``
-        refuses it.  Any other record is kept: a joined one is never
+        (FAILURE, CM-11-015, ADR-0085), as the CASE_MANAGER's admission
+        guards refuse it (``not_invitable_refusal``).  Any other record is
+        kept: a joined one is never
         re-seated, and a re-invite keeps the same inert record (CM-11-015).
         Both are left unchanged.
         """
@@ -222,6 +245,7 @@ class _SeatInertInviteeBase(DataLayerActionWithPorts, StateWriteCapable):
         participant_id = (
             f"{self.case_id}/participants/{invitee_id.split('/')[-1]}"
         )
+        statements = self._report_statements()
         participant = CaseParticipant(
             id_=participant_id,
             attributed_to=invitee_id,
@@ -229,6 +253,12 @@ class _SeatInertInviteeBase(DataLayerActionWithPorts, StateWriteCapable):
             case_roles=roles,
             participant_statuses=[status],
             joined=False,
+            # ADR-0220: born with the report's statements about it, so the
+            # entry that carries the record carries them (CLP-07-021).
+            products=(list(statements.invitee_products) if statements else []),
+            product_statuses=(
+                list(statements.reporter_statuses) if statements else []
+            ),
             **authored_times(self._require_act_instant()),
         )
 
@@ -274,87 +304,32 @@ class _SeatInertInviteeBase(DataLayerActionWithPorts, StateWriteCapable):
             )
             return Status.FAILURE
         try:
-            commit_case_participant_created(
+            commit_case_participant_added(
                 datalayer=cast(CaseOutboxPersistence, self.datalayer),
                 actor_id=cast(str, self.actor_id),
                 case_id=self.case_id,
                 participant=stored,
                 trigger_activity=self._require_trigger_activity_port(),
+                in_reply_to=self._followed_act_id(),
                 at=self._require_act_instant(),
             )
-        except RuntimeError as exc:
+        except VultronLedgerCommitRefusedError as exc:
             self.feedback_message = f"{self.name}: {exc}"
             self.logger.exception("%s", self.feedback_message)
             return Status.FAILURE
 
         self.logger.info(
             "%s: seated inert participant '%s' for invitee '%s' in case '%s'"
-            " (RM.RECEIVED, joined=False, CM-11-026)",
+            " (RM.RECEIVED, joined=False, CM-11-026), with %d product(s) and"
+            " %d reporter status(es) from the original report (ADR-0220)",
             self.name,
             participant_id,
             invitee_id,
             self.case_id,
+            len(participant.products),
+            len(participant.product_statuses),
         )
         return Status.SUCCESS
-
-
-class CreateInertInviteeParticipantNode(_SeatInertInviteeBase):
-    """Seat the inert record of an invitee fixed at construction.
-
-    Roles are the injected ones, else those ``EvaluateDefaultRolesNode``
-    wrote for *recommendation_id*; see :class:`_SeatInertInviteeBase`.
-    """
-
-    def __init__(
-        self,
-        invitee_id: str,
-        case_id: str,
-        recommendation_id: str | None = None,
-        roles: list[str] | None = None,
-        name: str | None = None,
-    ) -> None:
-        super().__init__(case_id=case_id, name=name)
-        # The invitee id is the inviter's spelling; the record and its roster
-        # key take the canonical one (OID-01-006, #5919).
-        self.invitee_id = normalise_actor_id(invitee_id)
-        self._injected_roles = roles
-        self._roles_key = (
-            f"/{suggested_roles_key(recommendation_id)}"
-            if recommendation_id is not None
-            else None
-        )
-        self._suggested_roles_bb: list | None = None
-
-    INPUT_PORTS: dict[str, PortInformation] = {
-        **DataLayerActionWithPorts.INPUT_PORTS,
-        "suggested_roles": PortInformation(data_type=list, required=False),
-    }
-
-    def _instance_port_remappings(self) -> dict[str, str]:
-        if self._roles_key is None:
-            return {}
-        return {"suggested_roles": self._roles_key}
-
-    def initialise(self) -> None:
-        super().initialise()
-        self._suggested_roles_bb = None
-        if self._roles_key is None:
-            return
-        try:
-            self._suggested_roles_bb = self.get_input("suggested_roles")
-        except NoDataAvailable, NotImplementedError:
-            pass
-
-    def _invitee(self) -> str:
-        return self.invitee_id
-
-    def _resolve_roles(self) -> list[CVDRole]:
-        """Resolve roles: injected > blackboard > none."""
-        if roles := validated_invitee_roles(self._injected_roles):
-            return roles
-        if isinstance(self._suggested_roles_bb, list):
-            return validated_invitee_roles(self._suggested_roles_bb)
-        return []
 
 
 class AdvanceInviteeVFToVendorAwareNode(
@@ -474,6 +449,5 @@ class AdvanceInviteeVFToVendorAwareNode(
 
 __all__ = [
     "AdvanceInviteeVFToVendorAwareNode",
-    "CreateInertInviteeParticipantNode",
     "validated_invitee_roles",
 ]

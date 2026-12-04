@@ -19,6 +19,12 @@ from collections.abc import Callable
 
 from py_trees.common import Status
 
+from vultron.core.behaviors.act_key_ports import (
+    act_key_ports,
+    act_key_remappings,
+    act_value,
+)
+from vultron.core.behaviors.act_keys import CASE_ACTOR_ID, CASE_ID
 from vultron.core.behaviors.emit_capable import EmitCapable
 from vultron.core.behaviors.helpers import (
     DataLayerActionWithPorts,
@@ -26,28 +32,44 @@ from vultron.core.behaviors.helpers import (
 )
 from vultron.core.participants.authority import resolve_case_manager_id
 from vultron.core.use_cases._helpers import add_activity_to_outbox
+from vultron.errors import VultronRefusalError
 
 
 class ResolveCaseManagerNode(DataLayerActionWithPorts):
-    """Look up the CASE_MANAGER actor ID and write it to the blackboard."""
+    """Look up the CASE_MANAGER actor ID and write it to the blackboard.
 
-    def __init__(self, case_id: str, name: str | None = None) -> None:
+    The case is read from ``/case_id`` (BTND-01-008), and the manager's id
+    is published on ``/case_actor_id``, the one key for it (BTND-03-022).
+    """
+
+    def __init__(self, name: str | None = None) -> None:
         super().__init__(name=name or self.__class__.__name__)
-        self.case_id = case_id
+        self.case_id = ""
 
+    INPUT_PORTS: dict[str, PortInformation] = {
+        **DataLayerActionWithPorts.INPUT_PORTS,
+        **act_key_ports(CASE_ID),
+    }
     OUTPUT_PORTS: dict[str, PortInformation] = {
-        "case_manager_id": PortInformation(
+        CASE_ACTOR_ID.name: PortInformation(
             data_type=str | None, required=True
         ),
     }
 
     @classmethod
     def _domain_port_remappings(cls) -> dict[str, str]:
-        return {"case_manager_id": "/case_manager_id"}
+        return {
+            CASE_ACTOR_ID.name: CASE_ACTOR_ID.path,
+            **act_key_remappings(CASE_ID),
+        }
+
+    def initialise(self) -> None:
+        super().initialise()
+        self.case_id = act_value(self, CASE_ID, str)
 
     def update(self) -> Status:
         if (f := self._require_datalayer_and_actor()) is not None:
-            self._set_output("case_manager_id", None)  # BT-17-003
+            self._set_output(CASE_ACTOR_ID.name, None)  # BT-17-003
             return f
         assert self.datalayer is not None
         assert self.actor_id is not None
@@ -57,7 +79,7 @@ class ResolveCaseManagerNode(DataLayerActionWithPorts):
         # FAILURE from _require_case.
         case, failure = self._require_case(self.case_id)
         if failure is not None:
-            self._set_output("case_manager_id", None)  # BT-17-003
+            self._set_output(CASE_ACTOR_ID.name, None)  # BT-17-003
             return failure
 
         case_manager_id = resolve_case_manager_id(case, self.datalayer)
@@ -65,10 +87,10 @@ class ResolveCaseManagerNode(DataLayerActionWithPorts):
             self.feedback_message = (
                 f"No CASE_MANAGER participant found in case '{self.case_id}'"
             )
-            self._set_output("case_manager_id", None)  # BT-17-003
+            self._set_output(CASE_ACTOR_ID.name, None)  # BT-17-003
             return Status.FAILURE
 
-        self._set_output("case_manager_id", case_manager_id)
+        self._set_output(CASE_ACTOR_ID.name, case_manager_id)
         self.logger.debug(
             "Resolved CASE_MANAGER actor for case '%s'", self.case_id
         )
@@ -76,7 +98,11 @@ class ResolveCaseManagerNode(DataLayerActionWithPorts):
 
 
 class ConstructActivitiesNode(DataLayerActionWithPorts):
-    """Build outbound AS2 activities and write their IDs to the blackboard."""
+    """Build outbound AS2 activities and write their IDs to the blackboard.
+
+    The builder is called with the CASE_MANAGER's id, read from
+    ``/case_actor_id`` (BTND-03-022).
+    """
 
     def __init__(
         self,
@@ -88,7 +114,7 @@ class ConstructActivitiesNode(DataLayerActionWithPorts):
 
     INPUT_PORTS: dict[str, PortInformation] = {
         **DataLayerActionWithPorts.INPUT_PORTS,
-        "case_manager_id": PortInformation(data_type=str, required=True),
+        CASE_ACTOR_ID.name: PortInformation(data_type=str, required=True),
     }
 
     OUTPUT_PORTS: dict[str, PortInformation] = {
@@ -98,27 +124,28 @@ class ConstructActivitiesNode(DataLayerActionWithPorts):
     @classmethod
     def _domain_port_remappings(cls) -> dict[str, str]:
         return {
-            "case_manager_id": "/case_manager_id",
+            CASE_ACTOR_ID.name: CASE_ACTOR_ID.path,
             "activity_ids": "/activity_ids",
         }
 
     def initialise(self) -> None:
         super().initialise()
-        self.case_manager_id_bb: str = self.get_input("case_manager_id")
+        self.case_manager_id_bb: str = self.get_input(CASE_ACTOR_ID.name)
 
     def update(self) -> Status:
+        # Cleared first, so no path out of this node, an error that leaves
+        # the tree included, leaves an earlier run's ids behind (BT-17-003).
+        self._set_output("activity_ids", None)
         case_manager_id = self.case_manager_id_bb
         if not case_manager_id:
             self.feedback_message = "case_manager_id not in blackboard"
-            self._set_output("activity_ids", None)  # BT-17-003
             return Status.FAILURE
 
         try:
             activity_ids = self._activity_builder(case_manager_id)
-        except Exception as exc:  # noqa: BLE001  # ruff-baseline #3768
+        except VultronRefusalError as exc:
             self.feedback_message = f"Activity construction failed: {exc}"
             self.logger.error("%s", self.feedback_message)  # noqa: TRY400  # ruff-baseline #3353
-            self._set_output("activity_ids", None)  # BT-17-003
             return Status.FAILURE
 
         self._set_output("activity_ids", activity_ids)
@@ -158,20 +185,13 @@ class QueueToOutboxNode(DataLayerActionWithPorts, EmitCapable):
             self.feedback_message = "activity_ids not in blackboard"
             return Status.FAILURE
 
-        try:
-            dl = self.datalayer
-            for activity_id in activity_ids:
-                add_activity_to_outbox(
-                    self.actor_id,
-                    activity_id,
-                    dl,  # type: ignore[arg-type]
-                )
-        except Exception as exc:  # noqa: BLE001  # ruff-baseline #3768
-            self.feedback_message = (
-                f"Failed to queue activity to outbox: {exc}"
+        dl = self.datalayer
+        for activity_id in activity_ids:
+            add_activity_to_outbox(
+                self.actor_id,
+                activity_id,
+                dl,  # type: ignore[arg-type]
             )
-            self.logger.error("%s", self.feedback_message)  # noqa: TRY400  # ruff-baseline #3353
-            return Status.FAILURE
 
         self.logger.info(
             "Queued %d activity/activities to outbox for actor '%s'",

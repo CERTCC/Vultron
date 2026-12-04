@@ -4,8 +4,9 @@
 
 ### One Gate, Always Targeted
 
-The gate is the test files `targeted-tests` derives from the diff, plus
-`test/architecture/` and `test/metadata/` (PAD-18-002). No scope escalates it
+The gate is the test files `targeted-tests` derives from the diff: the
+change's own tests, with no directory selected whole (PAD-18-002). No scope
+escalates it
 to the whole suite (PAD-18-003), and no local gate runs one (PAD-18-008,
 PAD-18-015): CI runs both suites on every push, and GitHub's required
 `CI gate` refuses the merge until that run passes.
@@ -14,7 +15,7 @@ PAD-18-015): CI runs both suites on every push, and GitHub's required
 
 ```bash
 logs="/tmp/vultron-$(basename "$(git rev-parse --show-toplevel)")"
-git fetch origin <base> || { echo "fetch failed — stop and report"; exit 1; }
+git fetch -q origin <base> || { echo "fetch failed — stop and report"; exit 1; }
 gate=$(PYTHONPATH= uv run targeted-tests --base origin/<base> --pytest); rc=$?
 [ "$rc" -eq 0 ] && { eval "$gate" > "$logs-gate.log" 2>&1; rc=$?; tail -20 "$logs-gate.log"; }; echo "exit: $rc"; (exit $rc)
 ```
@@ -106,7 +107,7 @@ structured blockers, and explicit blocked/unblocked status.
 
 The file-change detection this section used to describe — demo, adapters,
 behavior trees, use cases, the extractor — decided nothing after
-2026-10-16 (ADR-0209), and decides nothing now: those paths are gated by their
+2026-10-16 (ADR-0221), and decides nothing now: those paths are gated by their
 importers like any other (PAD-18-012). `pr-triage` still records
 `needs_integration_tests`, but only as information for a reader; no gate
 reads it (`pr-execute/REFERENCE.md`).

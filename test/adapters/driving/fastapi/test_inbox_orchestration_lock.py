@@ -28,6 +28,7 @@ forcing a scheduling inversion and confirming both entries are stored.
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Iterator
 from typing import Any
 from unittest.mock import AsyncMock
 
@@ -49,7 +50,7 @@ from vultron.core.models.case_ledger import (
     HashChainLedgerRecord,
 )
 from vultron.core.models.case_ledger_entry import CaseLedgerEntry
-from vultron.wire.as2.factories import announce_log_entry_activity
+from vultron.wire.as2.factories import add_log_entry_activity
 from vultron.wire.as2.vocab.objects.case_ledger_entry import (
     as_CaseLedgerEntry as WireCaseLedgerEntry,
 )
@@ -65,7 +66,7 @@ _OWNER_ID = "https://example.org/actors/owner-lock-test"
 
 
 @pytest.fixture(autouse=True)
-def clear_actor_locks():
+def clear_actor_locks() -> Iterator[None]:
     """Remove any cached per-actor locks between tests."""
     from vultron.adapters.driving.fastapi.inbox_orchestration import pipeline
 
@@ -75,7 +76,7 @@ def clear_actor_locks():
 
 
 @pytest.fixture
-def dl():
+def dl() -> Iterator[SqliteDataLayer]:
     """The *receiving* actor's own store.
 
     The pipeline under test runs as ``_PEER_ID``, and a BT's store follows its
@@ -90,7 +91,9 @@ def dl():
 
 
 @pytest.fixture
-def seeded_dl(dl):
+def seeded_dl(
+    dl: SqliteDataLayer,
+) -> tuple[SqliteDataLayer, list[CaseLedgerEntry]]:
     """DataLayer seeded with a case, genesis hash, and two chained entries."""
     case = make(
         as_VulnerabilityCase,
@@ -135,7 +138,7 @@ def seeded_dl(dl):
             log_index=0,
             object_id=_CASE_ID,
             semantic_type="test_event_0",
-            payload_snapshot=_snapshot,
+            payload_snapshot={"id": _CASE_ID, **_snapshot},
             prev_log_hash=genesis_hash,
             received_at=ACT_AT,
         )
@@ -146,7 +149,7 @@ def seeded_dl(dl):
             log_index=1,
             object_id=_CASE_ID,
             semantic_type="test_event_1",
-            payload_snapshot=_snapshot,
+            payload_snapshot={"id": _CASE_ID, **_snapshot},
             prev_log_hash=entry0.entry_hash,
             received_at=ACT_AT,
         )
@@ -159,7 +162,7 @@ def _make_announce_body(entry: CaseLedgerEntry) -> dict[str, Any]:
     wire_entry = WireCaseLedgerEntry.model_validate(
         with_times(WireCaseLedgerEntry, entry.model_dump(mode="json"))
     )
-    activity = announce_log_entry_activity(
+    activity = add_log_entry_activity(
         entry=wire_entry,
         actor=_CASE_ACTOR_ID,
         to=[_PEER_ID],
@@ -170,10 +173,10 @@ def _make_announce_body(entry: CaseLedgerEntry) -> dict[str, Any]:
     )
 
 
-def test_get_actor_lock_returns_same_lock_for_same_actor():
+def test_get_actor_lock_returns_same_lock_for_same_actor() -> None:
     """_get_actor_lock returns the same asyncio.Lock for the same actor_id."""
 
-    async def _run():
+    async def _run() -> None:
         lock_a = _get_actor_lock("actor-1")
         lock_b = _get_actor_lock("actor-1")
         lock_c = _get_actor_lock("actor-2")
@@ -184,10 +187,10 @@ def test_get_actor_lock_returns_same_lock_for_same_actor():
     asyncio.run(_run())
 
 
-def test_get_actor_lock_different_actors_do_not_share_lock():
+def test_get_actor_lock_different_actors_do_not_share_lock() -> None:
     """_get_actor_lock returns distinct locks for different actor IDs."""
 
-    async def _run():
+    async def _run() -> None:
         lock_a = _get_actor_lock("actor-alpha")
         lock_b = _get_actor_lock("actor-beta")
         assert lock_a is not lock_b
@@ -195,7 +198,9 @@ def test_get_actor_lock_different_actors_do_not_share_lock():
     asyncio.run(_run())
 
 
-def test_concurrent_inbox_tasks_serialize_processing(seeded_dl) -> None:
+def test_concurrent_inbox_tasks_serialize_processing(
+    seeded_dl: tuple[SqliteDataLayer, list[CaseLedgerEntry]],
+) -> None:
     """Concurrent run_inbox_pipeline calls for the same actor serialize correctly.
 
     Without the per-actor lock, if the asyncio event loop schedules the
@@ -221,7 +226,7 @@ def test_concurrent_inbox_tasks_serialize_processing(seeded_dl) -> None:
 
     dispatcher = make_dispatcher()
 
-    async def _run():
+    async def _run() -> None:
         await asyncio.gather(
             run_inbox_pipeline(
                 body0,

@@ -29,8 +29,8 @@ This demo script showcases the participant initialization process:
    the ledger entries the CaseActor commits for it
 
 A participant is only ever initialized this way (ADR-0114):
-``Add(CaseParticipant)`` is the Case Owner's request to reinstate a removed
-participant, not a way to seat a new one (CM-31-011, ADR-0116).  Compare with
+the Case Owner's ``Add(<Actor>)`` reinstates a removed participant and is not
+a way to seat a new one (CM-31-011, ADR-0199).  Compare with
 invite_actor_demo.py, which drives the same join through the triggers.
 
 When run as a script, this module will:
@@ -113,7 +113,7 @@ def demo_initialize_participant(
     reporter: as_Actor,
     vendor: as_Actor,
     coordinator: as_Actor,
-):
+) -> None:
     """Demonstrate the standalone CaseParticipant initialization workflow.
 
     Precondition: A canonical VulnerabilityCase exists with vendor
@@ -164,7 +164,7 @@ def demo_initialize_participant(
     ):
         # No Add(CaseParticipant) follows the acceptance (CM-31-012): the
         # vendor's replica stores the new member's record from the
-        # create_case_participant entry and the Accept(Invite) entry the
+        # add_case_participant_to_case entry and the Accept(Invite) entry the
         # CaseActor fans out to it (ADR-0114).
         with demo_gate("Coordinator is a participant on the vendor's replica"):
             wait_for_case_participants(

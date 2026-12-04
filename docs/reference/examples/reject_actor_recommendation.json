@@ -42,6 +42,20 @@
         "type": "OrderedCollection",
         "items": []
       }
+    },
+    "@context": [
+      "https://w3id.org/security/data-integrity/v2"
+    ],
+    "proof": {
+      "@context": [
+        "https://w3id.org/security/data-integrity/v2"
+      ],
+      "type": "DataIntegrityProof",
+      "cryptosuite": "eddsa-jcs-2022",
+      "verificationMethod": "https://vultron.example/users/finndervul#main-key",
+      "proofPurpose": "assertionMethod",
+      "created": "2026-06-01T19:12:00.000000+00:00",
+      "proofValue": "z4WwG3GTsYeVpKBY2fjcvGuzYCvzYSkA6wpdoeJBYaQiQLWd7zEsbF5P6Nf1RrZTWhtgRojPS2Rq1btZDDUiai91E"
     }
   },
   "proof": {
@@ -55,6 +69,6 @@
     "verificationMethod": "https://vultron.example/case-actors/vendorco-case-actor#main-key",
     "proofPurpose": "assertionMethod",
     "created": "2026-06-01T19:12:00.000000+00:00",
-    "proofValue": "z3zXTctWzNHZuGc9tzRKpBDk9qrCTAiKUhH3MyAo4ZNgpiK1n8aNRKm3YzDDsdgzyAK8YpCnQYzY1dnFd5VN9jVgB"
+    "proofValue": "z38nPEYDbwT5hMHKWcnT58Z1tBq1inuqRNctc4LAdoogBJuoveBEhZUnc3YKS4GHFdSs11v5yU7sJ5VXyVrwD7aMi"
   }
 }

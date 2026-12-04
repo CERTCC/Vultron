@@ -287,16 +287,14 @@ def partition_problems(
     planned = planned_scenarios(root)
     planned_names = [entry.name for entry in planned]
 
-    problems: list[str] = []
-
     duplicates = sorted(
         {name for name in planned_names if planned_names.count(name) > 1}
     )
-    for name in duplicates:
-        problems.append(
-            f"{name!r} appears more than once in the planned-scenario "
-            f"register in {PLANNED_REGISTER}."
-        )
+    problems: list[str] = [
+        f"{name!r} appears more than once in the planned-scenario "
+        f"register in {PLANNED_REGISTER}."
+        for name in duplicates
+    ]
     planned_set = set(planned_names)
 
     for name, group_id in sorted(groups.items()):
@@ -317,15 +315,15 @@ def partition_problems(
                 "(DEMOCI-11-010)."
             )
 
-    for name in sorted(planned_set - set(groups)):
-        problems.append(
-            f"{name!r} is in the {PLANNED_REGISTER} planned-scenario register "
-            "but no spec group specifies it. Add "
-            "'trigger: {type: scenario_start, value: " + name + "}' to its "
-            "group (MS-13-003), or remove the row — a planned scenario is "
-            "declared by its spec group plus the register, not the register "
-            "alone (DEMOCI-11-010)."
-        )
+    problems.extend(
+        f"{name!r} is in the {PLANNED_REGISTER} planned-scenario register "
+        "but no spec group specifies it. Add "
+        "'trigger: {type: scenario_start, value: " + name + "}' to its "
+        "group (MS-13-003), or remove the row — a planned scenario is "
+        "declared by its spec group plus the register, not the register "
+        "alone (DEMOCI-11-010)."
+        for name in sorted(planned_set - set(groups))
+    )
 
     for entry in planned:
         if not entry.issues:

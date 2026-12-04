@@ -1,0 +1,210 @@
+---
+title: "How an Embargo Ends: Public-State Basis and Embargo-Ending Measures"
+status: draft
+kind: plan
+tracks:
+  - "#6895"   # the public-state basis on a status update
+  - "#6896"   # evidence becomes case references at the Case Owner's choice
+  - "#6897"   # the threat-signal termination names its cause
+  - "#6898"   # breach path preferences
+  - "#6899"   # the embargo does not outlive P, X or A (24-hour default)
+  - "#6900"   # demos publish only after a normal end
+  - "#6901"   # the allowance is configurable
+  - "#6721"   # epic: the measures judge how each embargo ended
+  - "#5562"   # epic: demos show an embargo ending on schedule
+description: >
+  The plan for ADR-0226: a status update that raises P, X or A states its
+  basis (who made it public, with CVE-format evidence); the threat-signal
+  teardown names the status that caused it; the Case Owner decides whether
+  evidence becomes case references; the measures record embargo breaches and
+  whether the embargo outlived a public signal, within a 24-hour protocol
+  default; and the demos publish only after a normal end. Holds each ruling
+  with its reason, the order of the work, and the requirement text each part
+  adds.
+related_specs:
+  - specs/status-dimension-objects.yaml
+  - specs/received-status-handling.yaml
+  - specs/em-behavior.yaml
+  - specs/case-management.yaml
+  - specs/case-event-history.yaml
+  - specs/case-shadow.yaml
+  - specs/case-ledger-processing.yaml
+  - specs/cs-behavior.yaml
+  - specs/vultron-protocol-spec.yaml
+related_notes:
+  - notes/embargo-lifecycle.md
+  - notes/case-event-history.md
+  - notes/bt-integration.md
+  - notes/case-event-intervals.md
+related_adrs:
+  - docs/adr/0226-how-an-embargo-ends-is-judged-by-what-made-it-end-and-a-public-state-claim-states-its-basis.md
+  - docs/adr/0182-cvd-measures-take-chance-from-the-smallest-model-holding-each-desideratum.md
+  - docs/adr/0216-action-rules-span-cs-rm-em-and-pec-and-authored-rules-are-compared-with-rules-generated-from-move-advice.md
+relevant_packages:
+  - vultron.core.models
+  - vultron.core.behaviors
+  - vultron.wire.as2
+  - vultron.measure
+  - vultron.demo
+---
+
+# How an Embargo Ends: Public-State Basis and Embargo-Ending Measures
+
+The measures judge an embargo by what made it end (ADR-0226). A planned
+disclosure follows a normal end; a P, X or A that arrives while the embargo is
+active is a bad end, and the status that raised it says why. None of this is
+built yet.
+
+## Rulings and Their Reasons
+
+- **A planned disclosure follows a normal end.** A publication counts as planned
+  only at or after the end time, or after an early end on the embargo's own terms
+  (fixes ready or deployed). Reason: the Case Owner tracks the case but does not
+  dictate others' behavior, so its publication is not planned by fiat; and a
+  participant can break an embargo of its own free will and still report that it
+  published, so "any participant's publication" would score a breach as planned.
+  The CASE_MANAGER runs its end-time check before it judges a received status
+  (a clock decision, CLP-10-025), so a publication received at or after the end
+  time follows the end on the ledger and needs no tie rule.
+- **The cause of a teardown is on the ledger.** An automatic teardown is a
+  cascade of CASE_MANAGER entries started by the status update that set P, X or
+  A. Reason: the reason for the teardown therefore belongs on that status update,
+  not on a new act.
+- **The basis is structured, with text and evidence beside it.** Reason: a
+  measure reads only a value from a fixed list (EMB-13-004 sets the same rule for
+  a termination's `summary`), and a status update has room to share evidence for
+  whatever state it asserts.
+- **Evidence uses the case's reference format** (`CaseReference`, whose link
+  carries the CVE data model's reference tags), written by the status's sender.
+  Reason: it already matches the needed shape and the case already holds it.
+- **Who made it public:** the sender, another participant it names, someone
+  outside the case, or unknown. A carries evidence only, because attacks are
+  observed, not published. Reason: the measures split bad endings by who, so a
+  participant's breach is told apart from an outside leak.
+- **A breach is a path preference, not a desideratum.** Reason: case advice
+  already penalizes publishing during an embargo through "the embargo ends on its
+  own terms before P", so the new fact adds attribution, which needs no chance
+  model.
+- **"The embargo does not outlive P, X or A" is a measured goal**, read from the
+  ledger as it happened. Reason: the protocol's rule is instantaneous logic (a
+  public vul makes the embargo moot, so it ends, VP-09-001), but a case lags the
+  world. A participant notices and sends a status, which the CASE_MANAGER records
+  on receipt; adopting a non-owner's P, X or A into the case, which starts the
+  teardown, waits for the Case Owner's authorization by default (RSH-07-001),
+  automatic or by a person. So P and an active embargo can hold together for a
+  while, in the world and possibly in the case, and the measure reads that lag.
+- **The rule centers on P.** Reason: X implies P, so it ends the embargo the same
+  way, while A does not imply P (attacks can be seen without the vul being
+  public), so A SHOULD end the embargo but is not required to (VP-09-003).
+- **The SHOULD for A applies after adoption** (VP-09-003, ADR-0226). A case may
+  declare A and keep its embargo; this codebase ends it in the adopting act as
+  best practice (CSB-18-004, RSH-03-007, both `project`). Reason: A does not
+  make the embargo moot, so declaring it does not contradict an active embargo.
+- **Open: how much embargo is left at A matters.** Keeping an embargo three months
+  after attacks is worse than keeping it a few days; how to measure that is not
+  decided (#6899).
+- **The goal is met within an allowance**, a documented **protocol default of 24
+  hours**, made configurable later. Reason: a small gap between the signal and
+  the end is close enough.
+- **Lifting evidence into the case's references is the Case Owner's choice.** It
+  may delegate the choice to the CASE_MANAGER and set "add automatically" as a
+  default policy; this codebase implements that default as a project choice. The
+  protocol says only that the choice is the Case Owner's.
+- **Demos publish only after a normal end.** Reason: a demo that publishes during
+  its embargo looks like a rogue publication, which none of them intends.
+
+## Means Decided Without a Ruling
+
+- **A basis is optional.** A raised flag with none reads as unknown, so a peer
+  that sends none is not refused (receive liberally, as RSH-09-003 does for an
+  omitted dimension).
+- **The CASE_MANAGER carries the basis as received** on the status it records
+  (RSH-09-010). On the case status it adopts from it, "the sender" becomes the
+  sender's actor id, so the case status does not read as the CASE_MANAGER's own
+  publication.
+- **The allowance starts at the first status reporting the signal**, by its
+  commit stamp, and ends at the embargo's exit, on the CASE_MANAGER's clock, which
+  does not decrease (CLP-14-003). Reason: a true record that a message arrived
+  ("I received this status") is ledgered on receipt and not held back; any delay
+  sits in its consequences (adoption into the case, then the teardown), which is
+  what the allowance measures.
+- **The outlive goal measures its own interval.** It runs from the entry above
+  to the embargo's exit, so it does not call the case event interval query,
+  whose ends are events of the history: the case-level P, X or A is stamped at
+  adoption (CEH-03-012). It shares that query's clock rule and its open and
+  cut-off forms, and the 24-hour allowance stays a limit of this goal, not of
+  the query (`notes/case-event-intervals.md`).
+
+## Order
+
+- **Basis first** (#6895, #6897). The status basis and the caused-by link are
+  the facts the measures read; the breach record (#6898), the lifted references
+  (#6896) and the demos wait for the basis.
+- **The outlive goal needs only the ledger** (#6899). It reads the commit stamps
+  of the first status reporting the signal and of the exit, so it can land beside
+  the basis; its configurability (#6901) follows it.
+- **Demos last** (#6900). They send a basis, so they follow #6895.
+
+## Requirement Text the Work Adds
+
+IDs are proposals; each Task takes the next free ID in the named group.
+
+### The basis (status-dimension-objects, received-status-handling)
+
+- A `CaseStatus` that raises P, X or A MAY carry a basis for each raised flag. A
+  basis names its signal and MAY carry a `summary` and evidence references in the
+  `CaseReference` format.
+- A basis for P or X MUST state who made the information public: the sender,
+  another participant of the case that it names, someone outside the case, or
+  unknown. A basis that names a participant MUST name it by actor id, and MUST
+  NOT name the sender; any other basis MUST NOT name a participant.
+- A basis for A MUST NOT state who made it public.
+- At the parse edge a receiver MUST refuse a malformed basis: an unknown value,
+  a participant named or missing against its value, or a basis for a flag the
+  status does not raise.
+- A receiver MUST read a raised flag with no basis as made public by an unknown
+  party.
+- The CASE_MANAGER MUST record and replicate a received status's basis as
+  received, and MUST carry it on the case status it adopts from that status,
+  naming the sender by actor id where the basis states the sender.
+
+### Lifting evidence (case-management, beside CM-34)
+
+- Whether a basis's evidence references become case references MUST be the Case
+  Owner's choice. The Case Owner MAY delegate it to the CASE_MANAGER and MAY set
+  adding them automatically as a default policy.
+- In this codebase the default policy MUST add them automatically, through the
+  reference-offer path (CM-34-003, CM-34-005).
+
+### The caused-by link (em-behavior, EMB-13)
+
+- A `THREAT_SIGNAL` termination the CASE_MANAGER commits MUST set `causedBy` to
+  the id of the status update whose P, X or A started the teardown (EMB-13-010).
+- A replica MUST store that `causedBy` as the termination's ledger entry carries
+  it (EMB-13-016).
+
+### The measures (case-event-history)
+
+- A public awareness, public exploit or observed attacks event MUST carry the
+  basis its status stated, or record that it stated none (beside CEH-04-007).
+- The path preferences MUST count, for each participant, each P or X it made
+  public while an embargo was active, by its own basis or another participant's
+  naming it; and for the case, its breaches, outside leaks and unknown causes.
+- The path preferences MUST record, for each embargo active when P, X or A
+  arrived, whether it ended within the allowance after the signal, measured on
+  commit stamps from the ledger as it happened: from the entry that records the
+  first status reporting the signal to the embargo's exit.
+- The allowance MUST be a documented protocol default of 24 hours.
+
+### The action rules (case-shadow, SHD-05)
+
+- The authored rules that end the embargo once P, X or A is seen MUST name the
+  outlive goal as their reason. It is not a case-advice desideratum, so the
+  comparison still gives them an unscored-rule result (SHD-05-004, SHD-05-028).
+
+## Where the Folded Step Stays
+
+`vultron/measure/scoring/record.py` ends an embargo in force at a threat signal
+"even before the ledger records the exit", to match the chance model's one step.
+That stays for the walk's state; only the outlive goal reads the ledger's own
+order and times.

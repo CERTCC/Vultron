@@ -12,6 +12,7 @@
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 """An act reads the clock once, and its tree runs carry that instant (ADR-0176)."""
 
+from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
 from typing import cast
 
@@ -95,7 +96,7 @@ class _RunsNested(py_trees.behaviour.Behaviour):
 
 
 @pytest.fixture
-def dl():
+def dl() -> Iterator[SqliteDataLayer]:
     store = SqliteDataLayer("sqlite:///:memory:", actor_id=_ACTOR)
     yield store
     store.close()
@@ -110,7 +111,7 @@ def _at_on_blackboard() -> bool:
 
 class TestOpenAct:
     @pytest.mark.spec("CS-13-002")
-    def test_reads_the_clock_once_after_taking_the_tree_lock(self):
+    def test_reads_the_clock_once_after_taking_the_tree_lock(self) -> None:
         clock = CountingClock()
 
         with open_act(clock) as at:
@@ -122,7 +123,7 @@ class TestOpenAct:
         assert not tree_lock_held()
 
     @pytest.mark.spec("CS-13-001")
-    def test_a_naive_instant_is_a_wiring_fault(self):
+    def test_a_naive_instant_is_a_wiring_fault(self) -> None:
         class _Naive:
             def now(self) -> datetime:
                 return datetime.fromisoformat("2026-03-01T00:00:00")
@@ -132,7 +133,7 @@ class TestOpenAct:
                 pass  # pragma: no cover
 
     @pytest.mark.spec("CS-13-002")
-    def test_a_nested_act_reads_its_own_instant(self):
+    def test_a_nested_act_reads_its_own_instant(self) -> None:
         later = _AT + timedelta(seconds=5)
         clock = CountingClock(_AT, later)
 
@@ -145,7 +146,9 @@ class TestOpenAct:
 
 class TestTreeRunInstant:
     @pytest.mark.spec("CS-13-002")
-    def test_the_outermost_run_carries_the_instant_it_is_given(self, dl):
+    def test_the_outermost_run_carries_the_instant_it_is_given(
+        self, dl: SqliteDataLayer
+    ) -> None:
         seen: list[datetime] = []
 
         result = BTBridge(datalayer=dl).execute_with_setup(
@@ -158,7 +161,9 @@ class TestTreeRunInstant:
         assert not _at_on_blackboard()
 
     @pytest.mark.spec("CS-13-002")
-    def test_a_nested_run_inherits_the_acts_instant(self, dl):
+    def test_a_nested_run_inherits_the_acts_instant(
+        self, dl: SqliteDataLayer
+    ) -> None:
         seen: list[datetime] = []
         nested = _RunsNested(dl, seen)
 
@@ -170,7 +175,9 @@ class TestTreeRunInstant:
         assert seen == [_AT]
 
     @pytest.mark.spec("CS-13-002")
-    def test_a_nested_run_may_restate_the_same_instant(self, dl):
+    def test_a_nested_run_may_restate_the_same_instant(
+        self, dl: SqliteDataLayer
+    ) -> None:
         seen: list[datetime] = []
 
         result = BTBridge(datalayer=dl).execute_with_setup(
@@ -181,7 +188,9 @@ class TestTreeRunInstant:
         assert seen == [_AT]
 
     @pytest.mark.spec("CS-13-002")
-    def test_a_nested_run_handed_another_instant_fails(self, dl):
+    def test_a_nested_run_handed_another_instant_fails(
+        self, dl: SqliteDataLayer
+    ) -> None:
         seen: list[datetime] = []
         nested = _RunsNested(dl, seen, at=_AT + timedelta(seconds=1))
 
@@ -199,8 +208,8 @@ class TestTreeRunInstant:
 
     @pytest.mark.spec("ARCH-10-001")
     def test_a_node_in_a_run_without_an_instant_fails_and_reads_no_clock(
-        self, dl, monkeypatch
-    ):
+        self, dl: SqliteDataLayer, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         stepping = SteppingClock(_AT)
         monkeypatch.setattr(helpers_clock, "datetime", stepping)
         seen: list[datetime] = []
@@ -219,11 +228,11 @@ class TestTreeRunInstant:
         assert stepping.now() == _AT + timedelta(seconds=1)
 
     @pytest.mark.spec("ARCH-10-001")
-    def test_reading_outside_any_run_raises(self):
+    def test_reading_outside_any_run_raises(self) -> None:
         with pytest.raises(VultronMissingActInstantError):
             read_act_instant()
 
-    def test_act_instant_in_tree_run_restores_what_was_there(self):
+    def test_act_instant_in_tree_run_restores_what_was_there(self) -> None:
         later = _AT + timedelta(seconds=1)
         with act_instant_in_tree_run(_AT):
             with act_instant_in_tree_run(later):
@@ -231,7 +240,7 @@ class TestTreeRunInstant:
             assert read_act_instant() == _AT
         assert not _at_on_blackboard()
 
-    def test_act_instant_in_tree_run_refuses_a_naive_instant(self):
+    def test_act_instant_in_tree_run_refuses_a_naive_instant(self) -> None:
         with pytest.raises(VultronWiringError, match="naive"):
             with act_instant_in_tree_run(
                 datetime.fromisoformat("2026-03-01T00:00:00")
@@ -240,14 +249,18 @@ class TestTreeRunInstant:
 
 
 class TestSystemClocks:
-    def test_the_system_clocks_satisfy_their_ports_and_not_each_other(self):
+    def test_the_system_clocks_satisfy_their_ports_and_not_each_other(
+        self,
+    ) -> None:
         assert isinstance(SystemClock(), ClockPort)
         assert isinstance(SystemBookkeepingClock(), BookkeepingClockPort)
         # Distinct operations, so neither clock is accepted for the other.
         assert not isinstance(SystemClock(), BookkeepingClockPort)
         assert not isinstance(SystemBookkeepingClock(), ClockPort)
 
-    def test_the_act_clock_follows_a_recording_clock(self, monkeypatch):
+    def test_the_act_clock_follows_a_recording_clock(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         monkeypatch.setattr(
             helpers_clock, "datetime", SteppingClock(_AT, timedelta(0))
         )
@@ -255,8 +268,8 @@ class TestSystemClocks:
         assert SystemClock().now() == _AT
 
     def test_the_bookkeeping_clock_is_unseen_by_a_recording_clock(
-        self, monkeypatch
-    ):
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         stepping = SteppingClock(_AT)
         monkeypatch.setattr(helpers_clock, "datetime", stepping)
 
@@ -298,7 +311,11 @@ class _ActionNodeReadsInstant(DataLayerActionWithPorts):
 class TestPortsNodeReadsTheInstant:
     @pytest.mark.spec("BTND-03-001")
     @pytest.mark.spec("CS-13-002")
-    def test_reads_the_runs_instant_through_its_port(self, dl, node_type):
+    def test_reads_the_runs_instant_through_its_port(
+        self,
+        dl: SqliteDataLayer,
+        node_type: type[_ActionNodeReadsInstant | _PortsNodeReadsInstant],
+    ) -> None:
         seen: list[datetime] = []
 
         result = BTBridge(datalayer=dl).execute_with_setup(
@@ -309,7 +326,11 @@ class TestPortsNodeReadsTheInstant:
         assert seen == [_AT]
 
     @pytest.mark.spec("ARCH-10-001")
-    def test_fails_as_an_internal_error_without_one(self, dl, node_type):
+    def test_fails_as_an_internal_error_without_one(
+        self,
+        dl: SqliteDataLayer,
+        node_type: type[_ActionNodeReadsInstant | _PortsNodeReadsInstant],
+    ) -> None:
         seen: list[datetime] = []
 
         result = BTBridge(datalayer=dl).execute_with_setup(
@@ -343,7 +364,7 @@ def test_a_clock_decision_outside_an_act_is_an_internal_error() -> None:
         )
     )
     stored = cast(VulnerabilityCase, store.read(case.id_))
-    activate(stored, embargo.id_)
+    activate(stored, embargo)
     store.save(stored)
     gate = create_clock_decision_gate(_CASE, case_clock_decisions(_CASE))
     tree = py_trees.composites.Sequence(

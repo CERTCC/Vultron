@@ -36,15 +36,24 @@ from typing import cast
 
 from py_trees.common import Status
 
+from vultron.core.behaviors.act_key_ports import (
+    act_key_ports,
+    act_key_remappings,
+    act_value,
+    optional_act_value,
+)
+from vultron.core.behaviors.act_keys import CASE_ID, SENDER_ID
 from vultron.core.behaviors.bridge import BTBridge
 from vultron.core.behaviors.helpers import (
     TRIGGER_FACTORY_UNAVAILABLE,
     DataLayerActionWithPorts,
+    PortInformation,
 )
 from vultron.core.behaviors.node_logger import (
     fail_with_fault,
     fail_with_reason,
 )
+from vultron.core.behaviors.received_request import ReceivedRequestInputMixin
 from vultron.core.behaviors.state_write_capable import StateWriteCapable
 from vultron.core.behaviors.sync.commit_tree import (
     create_commit_log_entry_tree,
@@ -67,7 +76,7 @@ ADD_PARTICIPANT_STATUS_SEMANTIC_TYPE = (
 
 
 class CommitParticipantStatusEntriesNode(
-    DataLayerActionWithPorts, StateWriteCapable
+    ReceivedRequestInputMixin, DataLayerActionWithPorts, StateWriteCapable
 ):
     """Commit one ledger entry per status the writer before it wrote.
 
@@ -96,6 +105,9 @@ class CommitParticipantStatusEntriesNode(
     Authority: the receiver must hold ``CVDRole.CASE_MANAGER`` on the case at
     invocation time (CLP-09-001, BT-17-005); otherwise the node fails.
 
+    Each entry names the act it follows in its thread in ``inReplyTo``
+    (RF-08-005, CM-24-023).
+
     Per CLP-07-013, CM-23-016, ADR-0124.
     """
 
@@ -103,29 +115,62 @@ class CommitParticipantStatusEntriesNode(
     #: case-closure commits turn it off (CM-23-002, SYNC-10-001/002).
     check_freshness: bool = True
 
+    INPUT_PORTS: dict[str, PortInformation] = {
+        **DataLayerActionWithPorts.INPUT_PORTS,
+        **act_key_ports(CASE_ID, SENDER_ID),
+    }
+
+    @classmethod
+    def _domain_port_remappings(cls) -> dict[str, str]:
+        # The received-request reader's ``/activity`` always; a subclass
+        # that reads other keys overrides :meth:`_subject_key_remappings`.
+        return {
+            **super()._domain_port_remappings(),
+            **cls._subject_key_remappings(),
+        }
+
+    @classmethod
+    def _subject_key_remappings(cls) -> dict[str, str]:
+        """The act keys naming the subject and the case."""
+        return act_key_remappings(CASE_ID, SENDER_ID)
+
     def __init__(
         self,
-        subject_actor_id: str,
-        case_id: str | None,
         status_ids: list[str],
         name: str | None = None,
     ) -> None:
         """Create the node.
 
+        The subject, the actor whose statuses are recorded, is the sender
+        on ``/sender_id`` (RSH-08-001); the case is the one on ``/case_id``,
+        or, with none there, the case the first written status names as its
+        ``context`` (the writer resolved it from ``/case_id``).  Both are read
+        when the node ticks (BTND-01-008).
+
         Args:
-            subject_actor_id: The actor whose statuses are recorded.
-            case_id: The case, or ``None`` for the case the first written
-                status names as its ``context`` (the writer resolved it from
-                ``/case_id``).
             status_ids: The list the paired writer fills with the id of each
                 status it wrote, in order.
             name: Node name.
         """
         super().__init__(name=name or self.__class__.__name__)
-        self._subject_actor_id = subject_actor_id
-        self._given_case_id = case_id
-        self._case_id = case_id or ""
+        self._subject_actor_id = ""
+        self._given_case_id: str | None = None
+        self._case_id = ""
         self._status_ids = status_ids
+
+    def initialise(self) -> None:
+        super().initialise()
+        self._subject_actor_id = self._subject()
+        self._given_case_id = self._given_case()
+        self._case_id = self._given_case_id or ""
+
+    def _subject(self) -> str:
+        """The actor whose statuses are recorded: the sender."""
+        return act_value(self, SENDER_ID, str)
+
+    def _given_case(self) -> str | None:
+        """The case the statuses are recorded on, when the tree names one."""
+        return optional_act_value(self, CASE_ID, str)
 
     def _refuse(self, reason: str) -> Status:
         """Fail with *reason*; the act's transaction takes the statuses back."""
@@ -274,6 +319,7 @@ class CommitParticipantStatusEntriesNode(
                 participant=participant,
                 case_id=self._case_id,
                 actor=self.actor_id,
+                in_reply_to=self._followed_act_id(),
                 at=self._require_act_instant(),
             )
         )
@@ -289,14 +335,12 @@ class CommitParticipantStatusEntriesNode(
             ),
             actor_id=self.actor_id,
         )
-        if result.internal_error:
-            # A crash in the nested commit is our fault, not a refusal: carry
-            # the nested bridge's classification across the hop (#4113).
-            raise VultronBTInternalError(
-                f"{self.name}: nested commit of the RM.{rm_name} entry of"
-                f" '{self._subject_actor_id}' for case '{self._case_id}'"
-                f" failed: {result.feedback_message}"
-            )
+        # A crash in the nested commit is our fault, not a refusal: carry the
+        # nested bridge's classification across the hop (#4113).
+        result.raise_if_internal(
+            f"{self.name}: nested commit of the RM.{rm_name} entry of"
+            f" '{self._subject_actor_id}' for case '{self._case_id}'"
+        )
         if result.status != Status.SUCCESS:
             return (
                 f"could not commit the RM.{rm_name} entry of"

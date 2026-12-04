@@ -24,7 +24,8 @@ date: {YYYY-MM-DD the ADR was first written; never changed}
 # test) or day 14 after updated; then `accepted-provisional` (ask the human: edit
 # or supersede) to day 28; then `accepted` (supersede; one detail changed with
 # the option intact is a dated Amendment quoting the replaced text). The PR that
-# creates the first dependent flips the status. Status only moves forward.
+# creates the first dependent flips the status. Status moves back only with a
+# status_override the change adds or changes.
 # Editorial edits and append-only annotations are allowed in any epoch without
 # bumping updated.
 created: {YYYY-MM-DD}
@@ -33,8 +34,8 @@ revision: 1
 # status_override: {the reason a human set a status that disagrees with the epoch}
 # All three lifecycle fields are required. The adr-lifecycle-check hook and its
 # pull-request twin refuse: a material edit leaving status off its epoch, a
-# status moved back, a status moved ahead of its epoch without a status_override
-# the change adds or changes, a first test-verified dependent of a proposed ADR without the
+# status moved back or ahead of its epoch without a status_override the change
+# adds or changes, a first test-verified dependent of a proposed ADR without the
 # flip, a bump of updated past epoch 1 without status_override, and an epoch-3
 # Decision Outcome or Considered Options edit without a dated Amendment heading.
 # A status behind its epoch is reported on a schedule, never failed.

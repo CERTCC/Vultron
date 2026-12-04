@@ -37,6 +37,9 @@ from vultron.adapters.driven.trigger_activity_adapter import (
 from vultron.adapters.driven.wire_render.as2 import As2WireRenderAdapter
 from vultron.config.actor import ActorConfig
 from vultron.config.app import load_actor_config
+from vultron.core.behaviors.call_out.bundles.case_content_offer import (
+    CASE_CONTENT_OFFER_DETERMINISTIC,
+)
 from vultron.core.behaviors.call_out.bundles.case_proposal import (
     CASE_PROPOSAL_DETERMINISTIC,
 )
@@ -111,7 +114,7 @@ def with_received_baseline_ports(factory: PortFactory) -> PortFactory:
     CASE_MANAGER announces the entry to every active participant, which needs
     the ``SyncActivityPort`` (SYNC-02-003).  Every received tree with a case
     and a sender guard also takes the case-wide clock decisions, and the
-    embargo end-time termination builds its ``Remove``, ``Add(CaseStatus)``
+    embargo end-time termination builds its ``Update``, ``Add(CaseStatus)``
     and re-issued stub ``Invite`` through the ``TriggerActivityPort``
     (EMB-13-003, CLP-10-025).  All three are given to every use case rather
     than to a hand-kept list of those whose trees need them: a list that
@@ -125,7 +128,7 @@ def with_received_baseline_ports(factory: PortFactory) -> PortFactory:
     value wins.  Some semantics use the sync port for more than their
     commit, and still take it from here:
 
-    - ``ANNOUNCE_CASE_LEDGER_ENTRY`` sends a ``Reject(CaseLedgerEntry)`` on a
+    - ``ADD_CASE_LEDGER_ENTRY_TO_LEDGER`` sends a ``Reject(CaseLedgerEntry)`` on a
       hash-chain mismatch or a pre-genesis arrival (SYNC-03-001, SYNC-15-001).
     - ``CREATE_CASE_PROPOSAL``'s accept path commits the genesis entries
       natively and fans them out (``CommitNativeLedgerEntriesNode``, ADR-0041
@@ -258,9 +261,10 @@ _EMBARGO_INVITE_SEMANTICS = frozenset(
     {
         MessageSemantics.ACCEPT_INVITE_TO_EMBARGO_ON_CASE,
         MessageSemantics.INVITE_TO_EMBARGO_ON_CASE,
-        # OFFER_ACTOR_TO_CASE: the CASE_MANAGER's stub Invite, first or
-        # re-invite, is stamped with the same RSVP window (CM-11-014).
-        MessageSemantics.OFFER_ACTOR_TO_CASE,
+        # INVITE_ACTOR_TO_CASE: at the CASE_MANAGER, the Case Owner's
+        # Invite makes the CASE_MANAGER's stub Invite, first or re-invite,
+        # stamped with the same RSVP window (CM-11-014, CM-17-007).
+        MessageSemantics.INVITE_ACTOR_TO_CASE,
         # The case owner's decision for the case (ADR-0122): activating a
         # revision re-issues the CASE_MANAGER's outstanding stub Invites
         # (CM-11-016), each stamped with the same RSVP window (CM-11-014), and
@@ -270,8 +274,8 @@ _EMBARGO_INVITE_SEMANTICS = frozenset(
         # (EMB-19-001).
         MessageSemantics.ACTIVATE_EMBARGO_ON_CASE,
         MessageSemantics.REJECT_EMBARGO_PROPOSAL_ON_CASE,
-        # REMOVE_EMBARGO_EVENT: the teardown announces itself (EMB-19-001).
-        MessageSemantics.REMOVE_EMBARGO_EVENT_FROM_CASE,
+        # TERMINATE_EMBARGO_ON_CASE: the teardown announces itself (EMB-19-001).
+        MessageSemantics.TERMINATE_EMBARGO_ON_CASE,
     }
 )
 
@@ -294,15 +298,15 @@ _STATUS_AUTH_TRIGGER_SEMANTICS = frozenset(
 )
 
 
-# ANNOUNCE_CASE_LEDGER_ENTRY commits a replica entry, and ANNOUNCE_VULNERABILITY_CASE
+# ADD_CASE_LEDGER_ENTRY_TO_LEDGER commits a replica entry, and ANNOUNCE_VULNERABILITY_CASE
 # and CREATE_CASE seed the case (anchoring its genesis hash); any of them can
-# make a held Announce(CaseLedgerEntry) appliable.  That Announce, as it was
+# make a held Add(CaseLedgerEntry) appliable.  That Add, as it was
 # received, is replayed through the receiving actor's own inbox as a delivery of its own,
 # through the InboxReplayPort (SYNC-14-009, SYNC-15-005, ADR-0135).  See
 # _inbox_replay_port_factory.
 _LEDGER_REPLAY_SEMANTICS = frozenset(
     {
-        MessageSemantics.ANNOUNCE_CASE_LEDGER_ENTRY,
+        MessageSemantics.ADD_CASE_LEDGER_ENTRY_TO_LEDGER,
         MessageSemantics.ANNOUNCE_VULNERABILITY_CASE,
         MessageSemantics.CREATE_CASE,
     }
@@ -313,7 +317,7 @@ def _inbox_replay_port_factory(dl: DataLayer) -> dict[str, Any]:
     """Inject the ``InboxReplayPort`` that queues to *dl*'s own inbox.
 
     *dl* is the receiving actor's store (ADR-0073), so the replayed
-    ``Announce(CaseLedgerEntry)`` lands in the queue the same inbox loop
+    ``Add(CaseLedgerEntry)`` lands in the queue the same inbox loop
     drains after the current delivery (SYNC-14-009).
     """
     return {INBOX_REPLAY_KEY: InboxReplayAdapter(dl)}
@@ -331,3 +335,32 @@ def _status_auth_trigger_port_factory(dl: DataLayer) -> dict[str, Any]:
         **_trigger_activity_port_factory(dl),
         "call_out": STATUS_AUTHORIZATION_PERMISSIVE,
     }
+
+
+# The content offers a participant sends its CASE_MANAGER (CM-34-001 to
+# CM-34-003, CM-36-005) share one auto-admit call-out point (CM-34-010), injected
+# as a CaseContentOfferCallOutBundle.  See _content_offer_port_factory.
+_CONTENT_OFFER_SEMANTICS = frozenset(
+    {
+        MessageSemantics.OFFER_VULNERABILITY_ITEM_TO_CASE,
+        MessageSemantics.OFFER_CASE_REFERENCE_TO_CASE,
+        MessageSemantics.OFFER_VULNERABILITY_ITEM_UPDATE,
+        MessageSemantics.OFFER_PRODUCT_TO_PARTICIPANT,
+        MessageSemantics.OFFER_PRODUCT_UPDATE,
+    }
+)
+
+
+def _content_offer_port_factory(dl: DataLayer) -> dict[str, Any]:
+    """Inject the content offers' admission policy, the ``call_out`` bundle.
+
+    ``call_out`` is the injection point of the auto-admit call-out point
+    (CM-34-010).  This adapter wires the core DETERMINISTIC bundle, which
+    holds every offer for the CASE_MANAGER to decide: admission is a
+    deployment's choice, and the default asks (ADR-0187).  A deployment
+    that trusts its participants' offers substitutes
+    ``CASE_CONTENT_OFFER_AUTO_ADMIT`` here, the same way this module wires
+    ``STATUS_AUTHORIZATION_PERMISSIVE``; the trigger port and the other
+    baseline ports come from :func:`with_received_baseline_ports`.
+    """
+    return {"call_out": CASE_CONTENT_OFFER_DETERMINISTIC}

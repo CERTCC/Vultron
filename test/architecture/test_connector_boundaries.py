@@ -99,7 +99,7 @@ def _violations(
 
 
 @pytest.mark.spec("ARCH-05-001")
-def test_core_imports_no_connector_module():
+def test_core_imports_no_connector_module() -> None:
     found: list[str] = []
     for path, tree in _corpus.files_mentioning("connectors", under=_CORE_ROOT):
         found += _violations(path, tree, _core_violation)
@@ -107,14 +107,14 @@ def test_core_imports_no_connector_module():
 
 
 @pytest.mark.spec("ARCH-05-002")
-def test_connectors_import_only_what_translation_needs():
+def test_connectors_import_only_what_translation_needs() -> None:
     found: list[str] = []
     for path, tree in _corpus.all_trees(_CONNECTORS_ROOT):
         found += _violations(path, tree, _connector_violation)
     assert found == []
 
 
-def test_the_connector_scan_reads_the_connector_modules():
+def test_the_connector_scan_reads_the_connector_modules() -> None:
     scanned = {
         path.name for path, _tree in _corpus.all_trees(_CONNECTORS_ROOT)
     }
@@ -141,7 +141,7 @@ def _flags(
         "importlib.import_module('vultron.adapters.connectors.loader')",
     ],
 )
-def test_the_core_check_flags_a_connector_import(source: str):
+def test_the_core_check_flags_a_connector_import(source: str) -> None:
     assert _flags(source, _CORE_PROBE, _core_violation)
 
 
@@ -164,11 +164,11 @@ def test_the_core_check_flags_a_connector_import(source: str):
         "import importlib\nimportlib.import_module('vultron.core.behaviors')",
     ],
 )
-def test_the_connector_check_flags_a_case_handling_import(source: str):
+def test_the_connector_check_flags_a_case_handling_import(source: str) -> None:
     assert _flags(source, _CONNECTOR_PROBE, _connector_violation)
 
 
-def test_the_connector_check_admits_what_translation_needs():
+def test_the_connector_check_admits_what_translation_needs() -> None:
     source = (
         "import json\n"
         "from pydantic import BaseModel\n"

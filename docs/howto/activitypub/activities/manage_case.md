@@ -140,7 +140,7 @@ Do not write `RM.CLOSED` to your own replica in their place.
 
 Those entries are the last case content you receive.
 After your closure, the CASE_MANAGER sends you no further ledger entries, case announcements, status broadcasts, or embargo announcements (CM-23-004).
-If you are bound by an embargo that later ends early or gets shorter, the CASE_MANAGER still sends you a direct notice of that change (CM-31-009, CM-31-030).
+If you are bound by an embargo that later ends early or gets shorter, the CASE_MANAGER still sends you an `Announce` of the act that made that change (CM-31-009, CM-31-030).
 
 What your closure does to the case depends on whether you are the Case Owner.
 

@@ -25,7 +25,7 @@ def _write(tmp_path: Path, text: str) -> Path:
     return tmp_path
 
 
-def test_matches_what_mkdocs_matches_on_the_committed_tree():
+def test_matches_what_mkdocs_matches_on_the_committed_tree() -> None:
     """A hand-rolled glob would drift from the build; this one must not."""
     root = repo_root()
     ours = not_in_nav_spec(root)
@@ -39,18 +39,20 @@ def test_matches_what_mkdocs_matches_on_the_committed_tree():
     assert disagree == []
 
 
-def test_absent_key_matches_nothing(tmp_path):
+def test_absent_key_matches_nothing(tmp_path: Path) -> None:
     root = _write(tmp_path, "nav:\n  - index.md\n")
     assert not not_in_nav_spec(root).match_file("adr/0001-x.md")
 
 
-def test_comment_lines_are_not_patterns(tmp_path):
+def test_comment_lines_are_not_patterns(tmp_path: Path) -> None:
     root = _write(tmp_path, "not_in_nav: |\n  # adr/*.md\n")
     assert not not_in_nav_spec(root).match_file("adr/0001-x.md")
 
 
 class TestNavExclusionFault:
-    def test_unnavved_and_matched_is_placed_correctly(self, tmp_path):
+    def test_unnavved_and_matched_is_placed_correctly(
+        self, tmp_path: Path
+    ) -> None:
         root = _write(
             tmp_path, "nav:\n  - index.md\nnot_in_nav: |\n  adr/*.md\n"
         )
@@ -59,7 +61,9 @@ class TestNavExclusionFault:
         )
         assert fault is None
 
-    def test_navved_page_is_reported_even_when_matched(self, tmp_path):
+    def test_navved_page_is_reported_even_when_matched(
+        self, tmp_path: Path
+    ) -> None:
         """A nav entry wins over ``not_in_nav``, so the page is still navved."""
         root = _write(
             tmp_path,
@@ -68,11 +72,13 @@ class TestNavExclusionFault:
         fault = nav_exclusion_fault(
             "adr/0001-x.md", nav_paths(root), not_in_nav_spec(root)
         )
-        assert fault is not None and "listed in the mkdocs.yml nav" in fault
+        assert fault is not None
+        assert "listed in the mkdocs.yml nav" in fault
 
-    def test_unmatched_page_is_reported(self, tmp_path):
+    def test_unmatched_page_is_reported(self, tmp_path: Path) -> None:
         root = _write(tmp_path, "nav:\n  - index.md\n")
         fault = nav_exclusion_fault(
             "adr/0001-x.md", nav_paths(root), not_in_nav_spec(root)
         )
-        assert fault is not None and "not matched by not_in_nav" in fault
+        assert fault is not None
+        assert "not matched by not_in_nav" in fault

@@ -19,7 +19,8 @@ activated longer terms.  The admission therefore ends by relaying every open
 proposal to the joiner.
 """
 
-from typing import cast
+from collections.abc import Callable
+from typing import Any, cast
 
 import pytest
 from py_trees.common import Status
@@ -50,12 +51,20 @@ from vultron.adapters.driven.trigger_activity_adapter import (
     TriggerActivityAdapter,
 )
 from vultron.adapters.driven.wire_render.as2 import As2WireRenderAdapter
+from vultron.core.behaviors.bridge import BTExecutionResult
 from vultron.core.models._helpers import _as_id
 from vultron.core.models.activity import VultronActivity
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_ledger_entry import CaseLedgerEntry
 from vultron.core.models.case_participant import CaseParticipant
-from vultron.core.models.use_case_result import HandlerDisposition
+from vultron.core.models.embargo_event import EmbargoEvent
+from vultron.core.models.events.actor import (
+    AcceptInviteActorToCaseReceivedEvent,
+)
+from vultron.core.models.use_case_result import (
+    HandlerDisposition,
+    HandlerResult,
+)
 from vultron.core.states.em import EM
 from vultron.core.states.participant_embargo_consent import (
     EmbargoConsentState,
@@ -94,11 +103,15 @@ def _relayed_to(dl: SqliteDataLayer, actor_id: str) -> list[VultronActivity]:
     ]
 
 
-def _join(dl: SqliteDataLayer, case_id: str, make_payload):
+def _join(
+    dl: SqliteDataLayer, case_id: str, make_payload: Callable[..., Any]
+) -> HandlerResult:
     return _accept(dl, _invited_joiner(dl, case_id, make_payload))
 
 
-def _accept(dl: SqliteDataLayer, event):
+def _accept(
+    dl: SqliteDataLayer, event: AcceptInviteActorToCaseReceivedEvent
+) -> HandlerResult:
     """The CASE_MANAGER processes the joiner's Accept *event*."""
     return run_in_act(
         AcceptInviteActorToCaseReceivedUseCase(
@@ -111,7 +124,9 @@ def _accept(dl: SqliteDataLayer, event):
     )
 
 
-def _invited_joiner(dl: SqliteDataLayer, case_id: str, make_payload):
+def _invited_joiner(
+    dl: SqliteDataLayer, case_id: str, make_payload: Callable[..., Any]
+) -> AcceptInviteActorToCaseReceivedEvent:
     """Seat the joiner inert under a stub Invite; return its Accept event."""
     invite = rm_invite_to_case_activity(
         make(as_Actor, id_=JOINER),
@@ -137,7 +152,9 @@ def _invited_joiner(dl: SqliteDataLayer, case_id: str, make_payload):
     )
 
 
-def _open_revision(case_id: str, make_payload, proposer: str = PROPOSER):
+def _open_revision(
+    case_id: str, make_payload: Callable[..., Any], proposer: str = PROPOSER
+) -> tuple[SqliteDataLayer, EmbargoEvent]:
     dl, revision = _active_case_with_revision(
         case_id, store_actor=MANAGER, participants=[PROPOSER]
     )
@@ -154,7 +171,10 @@ def _open_revision(case_id: str, make_payload, proposer: str = PROPOSER):
 
 
 @pytest.mark.spec("EP-09-011")
-def test_joiner_during_revise_is_invited_to_the_open_revision(make_payload):
+@pytest.mark.spec("CM-24-020")
+def test_joiner_during_revise_is_invited_to_the_open_revision(
+    make_payload: Callable[..., Any],
+) -> None:
     """AC-1: one committed Invite for the revision, attributed to its proposer."""
     case_id = "https://example.org/cases/joiner-relay"
     dl, revision = _open_revision(case_id, make_payload)
@@ -169,6 +189,9 @@ def test_joiner_during_revise_is_invited_to_the_open_revision(make_payload):
     assert len(invites) == 1
     assert invites[0].actor == MANAGER
     assert invites[0].attributed_to == PROPOSER
+    # It names the proposer's own proposal, never the joiner's Accept or the
+    # stub Invite (CM-24-020).
+    assert invites[0].in_reply_to == f"{case_id}/embargo_proposals/revision"
     committed = [
         e
         for e in dl.list_objects("CaseLedgerEntry")
@@ -189,8 +212,8 @@ def test_joiner_during_revise_is_invited_to_the_open_revision(make_payload):
 @pytest.mark.spec("EP-09-011")
 @pytest.mark.spec("OID-01-006")
 def test_a_slash_spelled_proposer_is_relayed_to_the_joiner_canonically(
-    make_payload,
-):
+    make_payload: Callable[..., Any],
+) -> None:
     """The proposal entry's snapshot keeps the proposer's trailing slash; the
     relay to the joiner names the proposer as the case stores it."""
     case_id = "https://example.org/cases/joiner-relay-slash"
@@ -205,7 +228,9 @@ def test_a_slash_spelled_proposer_is_relayed_to_the_joiner_canonically(
 
 
 @pytest.mark.spec("EP-09-011")
-def test_joiner_without_an_open_proposal_gets_no_embargo_invite(make_payload):
+def test_joiner_without_an_open_proposal_gets_no_embargo_invite(
+    make_payload: Callable[..., Any],
+) -> None:
     """No proposal on the table, so nothing is relayed."""
     case_id = "https://example.org/cases/joiner-no-relay"
     dl, _ = _active_case_with_revision(
@@ -221,8 +246,8 @@ def test_joiner_without_an_open_proposal_gets_no_embargo_invite(make_payload):
 @pytest.mark.spec("EP-09-011")
 @pytest.mark.spec("EP-09-004")
 def test_joiner_that_accepts_the_relayed_revision_holds_its_consent(
-    make_payload,
-):
+    make_payload: Callable[..., Any],
+) -> None:
     """AC-2: the joiner's Accept lands on the revision's row, A's row is kept.
 
     A row ``AGREED`` for the revision is what makes the joiner a signatory of
@@ -270,8 +295,8 @@ def test_joiner_that_accepts_the_relayed_revision_holds_its_consent(
 @pytest.mark.spec("CM-17-004")
 @pytest.mark.spec("EP-09-011")
 def test_a_failed_relay_keeps_nothing_of_the_join_and_redelivery_runs_afresh(
-    make_payload, monkeypatch
-):
+    make_payload: Callable[..., Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
     """The join and its relay are one act (CLP-07-015).
 
     The relay fails after the Accept's entry, the join, the consent row, the
@@ -312,14 +337,13 @@ def test_a_failed_relay_keeps_nothing_of_the_join_and_redelivery_runs_afresh(
 
     # The inbox routes the redelivery as the copy intake archived
     # (IE-10-001), not as the resent body.
-    result = _accept(
+    redelivery = archived_redelivery(
         dl,
-        archived_redelivery(
-            dl,
-            accept.activity_id,
-            receiving_actor_id=accept.receiving_actor_id,
-        ),
+        accept.activity_id,
+        receiving_actor_id=accept.receiving_actor_id,
     )
+    assert isinstance(redelivery, AcceptInviteActorToCaseReceivedEvent)
+    result = _accept(dl, redelivery)
 
     assert result.disposition is HandlerDisposition.APPLIED, result.reason
     assert len(_relayed_to(dl, JOINER)) == 1
@@ -329,7 +353,7 @@ def test_a_failed_relay_keeps_nothing_of_the_join_and_redelivery_runs_afresh(
     )
 
 
-def _run_relay_again(dl: SqliteDataLayer, case_id: str):
+def _run_relay_again(dl: SqliteDataLayer, case_id: str) -> BTExecutionResult:
     from test.core.behaviors.bt_harness import BTTestScenario
     from vultron.core.behaviors.case.nodes.invite_revision_relay import (
         RelayOpenProposalsToJoinerNode,
@@ -342,7 +366,9 @@ def _run_relay_again(dl: SqliteDataLayer, case_id: str):
 
 
 @pytest.mark.spec("EP-09-011")
-def test_a_rerun_of_the_relay_does_not_invite_the_joiner_twice(make_payload):
+def test_a_rerun_of_the_relay_does_not_invite_the_joiner_twice(
+    make_payload: Callable[..., Any],
+) -> None:
     """The joiner's row for the proposal is the latch: a re-run sends nothing."""
     case_id = "https://example.org/cases/joiner-rerun"
     dl, _ = _open_revision(case_id, make_payload)
@@ -356,7 +382,9 @@ def test_a_rerun_of_the_relay_does_not_invite_the_joiner_twice(make_payload):
 
 
 @pytest.mark.spec("EP-09-011")
-def test_every_open_proposal_is_relayed_to_the_joiner(make_payload):
+def test_every_open_proposal_is_relayed_to_the_joiner(
+    make_payload: Callable[..., Any],
+) -> None:
     """Two counter-proposals are open, so the joiner gets two Invites."""
     case_id = "https://example.org/cases/joiner-two-proposals"
     dl, _ = _open_revision(case_id, make_payload)
@@ -392,8 +420,8 @@ def test_every_open_proposal_is_relayed_to_the_joiner(make_payload):
 
 @pytest.mark.spec("EP-09-011")
 def test_an_open_proposal_with_no_committed_entry_is_an_internal_error(
-    make_payload,
-):
+    make_payload: Callable[..., Any],
+) -> None:
     """The manager cannot name the proposer, so it raises instead of skipping."""
     case_id = "https://example.org/cases/joiner-unknown-proposer"
     dl, _ = _active_case_with_revision(
@@ -428,8 +456,8 @@ def _rows_by_participant(
 @pytest.mark.spec("CM-18-001")
 @pytest.mark.spec("CM-10-001")
 def test_every_participant_holds_one_row_per_register_entry_after_a_join(
-    make_payload,
-):
+    make_payload: Callable[..., Any],
+) -> None:
     """AC-2 of #4291: setup, a received proposal and a join write every row.
 
     The case starts with an active embargo and a received revision proposal;
@@ -446,8 +474,9 @@ def test_every_participant_holds_one_row_per_register_entry_after_a_join(
     )
 
     case = cast(VulnerabilityCase, dl.read_case(case_id))
-    register_ids = [e.embargo_id for e in case.embargo_register]
-    assert revision.id_ in register_ids and len(register_ids) == 2
+    register_ids = [e.id_ for e in case.embargo_register]
+    assert revision.id_ in register_ids
+    assert len(register_ids) == 2
     rows = _rows_by_participant(dl, case_id)
     assert JOINER in case.actor_participant_index
     assert len(rows) >= 3
@@ -497,8 +526,8 @@ def _full_case_invite_to_joiner(dl: SqliteDataLayer) -> VultronActivity:
 @pytest.mark.spec("CM-18-001")
 @pytest.mark.spec("CM-11-011")
 def test_one_row_per_register_entry_after_the_joiner_accepts_the_full_case_invite(
-    make_payload,
-):
+    make_payload: Callable[..., Any],
+) -> None:
     """AC-2 of #4291 on the full-case Invite path (CM-11-010, CM-11-011).
 
     The stub Accept seats the joiner and the CASE_MANAGER sends it the
@@ -549,7 +578,7 @@ def test_one_row_per_register_entry_after_the_joiner_accepts_the_full_case_invit
 
     assert result.disposition is HandlerDisposition.APPLIED, result.reason
     case = cast(VulnerabilityCase, dl.read_case(case_id))
-    register_ids = [e.embargo_id for e in case.embargo_register]
+    register_ids = [e.id_ for e in case.embargo_register]
     assert len(register_ids) == 2
     rows = _rows_by_participant(dl, case_id)
     assert len(rows) >= 3
@@ -566,8 +595,8 @@ def test_one_row_per_register_entry_after_the_joiner_accepts_the_full_case_invit
 @pytest.mark.spec("EP-09-011")
 @pytest.mark.spec("CM-18-020")
 def test_a_late_joiner_holds_an_uninvited_row_for_every_final_entry(
-    make_payload,
-):
+    make_payload: Callable[..., Any],
+) -> None:
     """AC-3 of #4291: a joiner gets a row for every entry, final ones included.
 
     The register holds embargo A ``SUPERSEDED`` by D1 (``ACTIVE``), D2
@@ -596,8 +625,8 @@ def test_a_late_joiner_holds_an_uninvited_row_for_every_final_entry(
     )
     for embargo in (d1, d2):
         dl.create(embargo)
-    activate(case, d1.id_)
-    propose(case, d2.id_)
+    activate(case, d1)
+    propose(case, d2)
     reject(case, d2.id_)
     dl.save(case)
     write_consent_rows(dl, case)
@@ -617,7 +646,7 @@ def test_a_late_joiner_holds_an_uninvited_row_for_every_final_entry(
     )
     _deliver(dl, proposal, make_payload, receiving_actor_id=MANAGER)
     case = cast(VulnerabilityCase, dl.read_case(case_id))
-    assert [(e.embargo_id, e.status) for e in case.embargo_register] == [
+    assert [(e.id_, e.status) for e in case.embargo_register] == [
         (superseded, EmbargoRegisterStatus.SUPERSEDED),
         (d1.id_, EmbargoRegisterStatus.ACTIVE),
         (d2.id_, EmbargoRegisterStatus.REJECTED),
@@ -638,7 +667,7 @@ def test_a_late_joiner_holds_an_uninvited_row_for_every_final_entry(
     )
     _assert_one_row_per_entry(
         _rows_by_participant(dl, case_id),
-        [e.embargo_id for e in case.embargo_register],
+        [e.id_ for e in case.embargo_register],
     )
     (relayed,) = _relayed_to(dl, JOINER)
     assert relayed.attributed_to == PROPOSER

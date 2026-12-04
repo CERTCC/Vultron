@@ -16,6 +16,7 @@ related_specs:
   - specs/received-status-handling.yaml
   - specs/em-behavior.yaml
   - specs/case-proposal.yaml
+  - specs/case-management.yaml
   - specs/prototype-shortcuts.yaml
 related_notes:
   - notes/as2-vocabulary-alignment.md
@@ -143,6 +144,13 @@ acquisition, fix/mitigation deployment and monitoring, closure, publication,
 actor resolution, the remaining embargo evaluators) is a local operational
 decision with no way to impose case state or an embargo consequence on another
 party. The ceiling/floor rule governs them (BT-23-002/006/007).
+
+`CaseContentOfferCallOutBundle.admit_offer_factory` (`AdmitCaseContentOffer`,
+CM-34-010, product offers too per CM-36-005) does not qualify either: it admits
+case content, never a case state or an embargo consequence, and the admission it
+opens still refuses an offer that is not admissible. It defaults to the floor
+(hold) for another reason: CM-34-010 makes asking the default, so
+`CASE_CONTENT_OFFER_AUTO_ADMIT` is an explicit opt-in.
 
 ---
 
@@ -287,7 +295,10 @@ names stay as they were, while the seam alone writes the blackboard. A backend
 ticked anywhere but under the seam raises, so no tree can read an answer
 (BT-18-033). Default refusal reasons go to `call_out_refusal_reason`, which any
 refusal overwrites; a capability whose reason a tree or record reads names its
-own `refusal_reason_key` (`answer.py`). Tests inject backends from
+own `refusal_reason_key` (`answer.py`). Everything a seam writes lasts for one
+run: the bridge restores every key of every seam in the tree it runs, so a
+caller that needs an answer after the run copies it out while the tree runs
+(`KeepResolvedActorNode`; BT-17-020). Tests inject backends from
 `test/support/call_out.py`, never a raw `py_trees.behaviours.Success`.
 
 **A late answer is an error answer.** `TimeBoundedCallOut`, the seam every bundle

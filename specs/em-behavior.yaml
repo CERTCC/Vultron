@@ -36,7 +36,7 @@ groups:
       A Participant in EM None (q^em ∈ N) with CS not yet public/exploit/attack
       (q^cs ∈ ···pxa) receiving EP MUST transition their EM state to Proposed
       (q^em N → P). "Emit EK" is discharged by the CASE_MANAGER's commit of the
-      received activity, fanned out as `Announce(CaseLedgerEntry)`; no EK message
+      received activity, fanned out as `Add(CaseLedgerEntry)`; no EK message
       is emitted (EP-09-009).
     rationale: >-
       EP is the EM message that initiates embargo negotiation. When no embargo
@@ -62,7 +62,7 @@ groups:
     - order: 2
       actor: receiver
       action: >-
-        CASE_MANAGER commits the received EP and announces the ledger entry
+        CASE_MANAGER commits the received EP and adds the entry to the ledger
         (discharges EK)
       expected: Ledger entry committed and fanned out; no EK message exists
     postconditions:
@@ -158,7 +158,7 @@ groups:
       public/exploit/attack (q^cs ∈ ···pxa) receiving a second or counter EP MUST stay
       in Proposed with no additional state transition. "Emit EK" is discharged by the
       CASE_MANAGER's commit of the received activity, fanned out as
-      `Announce(CaseLedgerEntry)`; no EK message is emitted (EP-09-009, MSM-02-009).
+      `Add(CaseLedgerEntry)`; no EK message is emitted (EP-09-009, MSM-02-009).
     rationale: >-
       Multiple EP messages can arrive during negotiation. When already in
       Proposed, no additional state transition is needed. The receiver evaluates
@@ -317,7 +317,7 @@ groups:
       proposal was the last one open, and to Revise (q^em P → R) while another
       proposal stays open.
       "Emit EK" is discharged by the CASE_MANAGER's commit of the
-      received activity, fanned out as `Announce(CaseLedgerEntry)`; no EK message
+      received activity, fanned out as `Add(CaseLedgerEntry)`; no EK message
       is emitted (EP-09-009, MSM-02-009).
     rationale: >-
       Every participant must agree on whether an embargo is in force. If the receiver
@@ -382,7 +382,7 @@ groups:
       in the owner's decision), so X or A set refuses the activation as P does.
     statement: >-
       A Participant MUST NOT apply EA's transition to Active when the case is at P/X/A
-      (q^cs ∉ ···pxa). EA is the Case Owner's `Add(EmbargoEvent)[target=VulnerabilityCase]`
+      (q^cs ∉ ···pxa). EA is the Case Owner's `Update(EmbargoEvent{status: ACTIVE})`
       (MSM-07-008). The CASE_MANAGER refuses that activation before committing it to the
       case ledger, and sends no `Reject` of the Invite for it.
     rationale: >-
@@ -416,6 +416,7 @@ groups:
       note: 'EA shorthand wire-type mapping'
     adr:
     - ADR-0212
+    - ADR-0199
     stories:
     - story_2026_033
     see_also:
@@ -522,7 +523,7 @@ groups:
       A Participant in EM Active (q^em ∈ A) with CS not yet public/exploit/attack
       (q^cs ∈ ···pxa) receiving EV MUST transition their EM state to Revise
       (q^em A → R). "Emit EK" is discharged by the CASE_MANAGER's commit of the
-      received activity, fanned out as `Announce(CaseLedgerEntry)`; no EK message
+      received activity, fanned out as `Add(CaseLedgerEntry)`; no EK message
       is emitted (EP-09-009, MSM-02-009).
     rationale: >-
       A participant must know that a change to the embargo is open while the current
@@ -552,7 +553,7 @@ groups:
       expected: Receiver EM state is REVISE
     - order: 2
       actor: receiver
-      action: CASE_MANAGER commits the received EV and announces the ledger entry (discharges EK)
+      action: CASE_MANAGER commits the received EV and fans out its entry (discharges EK)
       expected: Ledger entry committed and fanned out; no EK message exists
     postconditions:
     - description: >-
@@ -578,7 +579,7 @@ groups:
       public/exploit/attack (q^cs ∈ ···pxa) receiving a counter EV
       (counter-revision) MUST stay in Revise with no additional state
       transition. "Emit EK" is discharged by the CASE_MANAGER's commit of the
-      received activity, fanned out as `Announce(CaseLedgerEntry)`; no EK message
+      received activity, fanned out as `Add(CaseLedgerEntry)`; no EK message
       is emitted (EP-09-009, MSM-02-009).
     rationale: >-
       Multiple revision proposals can arrive. When already in Revise, no further
@@ -769,7 +770,7 @@ groups:
       When it receives EJ for the last open proposal, it MUST move its EM state back to
       Active (q^em R → A).
       The CASE_MANAGER's commit of the received activity, fanned out as
-      `Announce(CaseLedgerEntry)`, discharges "Emit EK".
+      `Add(CaseLedgerEntry)`, discharges "Emit EK".
       No EK message is emitted (EP-09-009, MSM-02-009).
     rationale: >-
       EJ says that a revision proposal is rejected. A rejected revision leaves the
@@ -799,7 +800,7 @@ groups:
       expected: Receiver EM state is ACTIVE
     - order: 2
       actor: receiver
-      action: CASE_MANAGER commits the received EJ and announces the ledger entry (discharges EK)
+      action: CASE_MANAGER commits the received EJ and fans out its entry (discharges EK)
       expected: Ledger entry committed and fanned out; no EK message exists
     postconditions:
     - description: >-
@@ -850,13 +851,14 @@ groups:
     priority: MUST
     kind: protocol
     statement: >-
-      The CASE_MANAGER in EM Revise (q^em ∈ R) with CS in a public/exploit/attack
-      state (q^cs ∉ ···pxa) that commits the Case Owner's EJ of the last open
-      revision MUST emit ET in the same act to terminate the embargo, rather than
-      reverting to Active.
+      This rule covers the CASE_MANAGER in EM Revise (q^em ∈ R) with CS public or
+      exploit-public (q^cs ∈ ···P·· or ····X·). When it commits the Case Owner's
+      EJ of the last open revision, it MUST emit ET in the same act, not revert to
+      Active.
     rationale: >-
       Reverting to Active is not viable once public disclosure has occurred.
-      VP-09-001 requires termination in these states. "Rather than reverting"
+      VP-09-001 requires termination in these states. With only A, the general
+      teardown rules apply (VP-09-003, RSH-03-007). "Not revert"
       describes where the act ends: EM ends EXITED, never back in Active. Inside
       the act, the CASE_MANAGER records the rejection as decided (the revision
       REJECTED) and then terminates the embargo, as two entries a replica copies
@@ -867,16 +869,16 @@ groups:
       Case Owner itself. A Participant that does not hold the CASE_MANAGER role
       emits no ET (EP-09-008, EMB-03-003, ADR-0118). While another revision is
       open, the rejection leaves EM in Revise and ends nothing (EP-08-001).
-      Adopting P, X or A ends the embargo and cancels its proposals in the same
+      Adopting P or X ends the embargo and cancels its proposals in the same
       act (ADR-0210, EP-08-004), so this rule's start state follows only a
-      failed teardown (CSB-18-004).
+      failed teardown (CSB-18-002, CSB-18-003).
     verification: >-
       `test/core/use_cases/received/test_embargo_ending_notices.py`
-      (`test_owner_ej_after_disclosure_sends_et_crediting_the_owner`) and
+      (`test_owner_ej_after_disclosure_announces_the_managers_update`) and
       `test/core/use_cases/triggers/embargo/test_reject.py`
       (`test_manager_reject_after_disclosure_rejects_then_terminates`) confirm
       that the CASE_MANAGER commits the Case Owner's EJ of the last revision
-      after P/X/A and then emits ET, so EM ends EXITED, not ACTIVE.
+      after P and then emits ET, so EM ends EXITED, not ACTIVE.
       `test/core/services/embargo_lifecycle/test_reject_with_other_proposals_open.py`
       confirms that while another revision is open the rejection leaves EM in
       REVISE, and
@@ -892,10 +894,6 @@ groups:
         - REVISE
       cs_pattern: "....X."
       description: EM state is Revise; CS matches pattern ....X.
-    - em_state:
-        - REVISE
-      cs_pattern: ".....A"
-      description: EM state is Revise; CS matches pattern .....A
     steps:
     - order: 1
       actor: CASE_MANAGER
@@ -931,24 +929,25 @@ groups:
       public/exploit/attack (q^cs ∈ ···pxa).
       When it receives EC for the last open proposal, it MUST move its EM state back to
       Active (q^em R → A) with the revised terms.
-      The CASE_MANAGER's commit of the Case Owner's `Add(EmbargoEvent)[target=VulnerabilityCase]`,
-      fanned out as `Announce(CaseLedgerEntry)`, discharges "Emit EK".
+      The CASE_MANAGER's commit of the Case Owner's `Update(EmbargoEvent{status: ACTIVE})`,
+      fanned out as `Add(CaseLedgerEntry)`, discharges "Emit EK".
       No EK message is emitted (EP-09-009, MSM-02-009).
     rationale: >-
       EC says that the Case Owner activates a revision. The revised terms replace the
       terms in force, so when no other proposal is open, EM returns to Active under the
-      revised terms. The CASE_MANAGER's commit and fan-out of the owner's Add tell
+      revised terms. The CASE_MANAGER's commit and fan-out of the owner's Update tell
       every participant of the change, so no separate EK message is necessary
       (ADR-0113).
     adr:
     - ADR-0113
     - ADR-0212
+    - ADR-0199
     verification: >-
       Integration tests in `test/demo/` confirm that receiving EC in EM REVISE
       with CS matching ...pxa and no other open proposal transitions EM back to
       ACTIVE with revised terms, and that the
       CASE_MANAGER's commit of the Case Owner's
-      `Add(EmbargoEvent)[target=VulnerabilityCase]` and its announcement
+      `Update(EmbargoEvent{status: ACTIVE})` and its announcement
       discharge EK with no EK message queued.
     testable: true
     preconditions:
@@ -965,7 +964,7 @@ groups:
       actor: receiver
       action: >-
         CASE_MANAGER commits the Case Owner's
-        `Add(EmbargoEvent)[target=VulnerabilityCase]` and announces the ledger entry
+        `Update(EmbargoEvent{status: ACTIVE})` and adds the entry to the ledger
         (discharges EK)
       expected: Ledger entry committed and fanned out; no EK message exists
     postconditions:
@@ -1027,8 +1026,9 @@ groups:
       (VP-06-001). EC activates a revision, so it is refused as EA is
       (EMB-02-002), before the commit (CLP-10-009). A refusal is not an act,
       so it carries no ET. The P/X/A fact causes the termination, not the EC
-      (EMB-03-003): the act that adopts P, X or A ends the embargo (RSH-03-001,
-      ADR-0210). EJ differs (EMB-04-002): it is committed, so its act can end
+      (EMB-03-003): the act that adopts P or X ends the embargo (RSH-03-001,
+      ADR-0210), and in this codebase so does the act that adopts A (RSH-03-007).
+      EJ differs (EMB-04-002): it is committed, so its act can end
       the embargo.
     note: >-
       Restated to match the received EC tree, which refuses the activation in
@@ -1090,7 +1090,7 @@ groups:
       along the reject transition of EMB-18-005: back to None (q^em P → N) when the
       rejected proposal was the last one open, and staying in Proposed (q^em P → P)
       while another proposal is open. "Emit EK" is discharged by the CASE_MANAGER's
-      commit of the received activity, fanned out as `Announce(CaseLedgerEntry)`; no EK
+      commit of the received activity, fanned out as `Add(CaseLedgerEntry)`; no EK
       message is emitted (EP-09-009, MSM-02-009).
     rationale: >-
       If the receiver stayed in Proposed after the last open proposal is rejected, it
@@ -1142,7 +1142,11 @@ groups:
       reason: 'context for the reader'
 - id: EMB-07
   title: Receive ET (Embargo Terminated)
-  description: Behaviors triggered when a participant receives an ET (Embargo Terminated) message, transitioning EM state to Terminated and acknowledging receipt.
+  description: >-
+    Behaviors triggered when a participant receives an ET (Embargo Terminated)
+    message,
+    `Update(EmbargoEvent{status: TERMINATED, termination})[context=VulnerabilityCase]`
+    (ADR-0203), transitioning EM state to Exited and acknowledging receipt.
   trigger:
     type: message_received
     value: ET
@@ -1151,10 +1155,11 @@ groups:
     priority: MUST
     kind: protocol
     statement: >-
-      A Participant in EM Active (q^em ∈ A) receiving ET MUST transition their
-      EM state to Exited (q^em A → X). "Emit EK" is discharged by the
+      A Participant in EM Active (q^em ∈ A) receiving ET, the `Update(EmbargoEvent)`
+      whose embargo is `TERMINATED` (ADR-0203), MUST transition their EM state
+      to Exited (q^em A → X). "Emit EK" is discharged by the
       CASE_MANAGER's commit of the received activity, fanned out as
-      `Announce(CaseLedgerEntry)`; no EK message is emitted (EP-09-009,
+      `Add(CaseLedgerEntry)`; no EK message is emitted (EP-09-009,
       MSM-02-009).
     rationale: >-
       ET is the message that terminates an active embargo. The receiver records
@@ -1164,6 +1169,8 @@ groups:
       Integration tests in `test/demo/` confirm that receiving ET in EM ACTIVE
       transitions EM to EXITED with no EK message queued.
     testable: true
+    adr:
+    - ADR-0212
     preconditions:
     - em_state:
         - ACTIVE
@@ -1198,10 +1205,11 @@ groups:
     priority: MUST
     kind: protocol
     statement: >-
-      A Participant in EM Revise (q^em ∈ R) receiving ET MUST transition their
-      EM state to Exited (q^em R → X). "Emit EK" is discharged by the
+      A Participant in EM Revise (q^em ∈ R) receiving ET, the `Update(EmbargoEvent)`
+      whose embargo is `TERMINATED` (ADR-0203), MUST transition their EM state
+      to Exited (q^em R → X). "Emit EK" is discharged by the
       CASE_MANAGER's commit of the received activity, fanned out as
-      `Announce(CaseLedgerEntry)`; no EK message is emitted (EP-09-009,
+      `Add(CaseLedgerEntry)`; no EK message is emitted (EP-09-009,
       MSM-02-009).
     rationale: >-
       ET terminates the embargo regardless of whether a revision is pending.
@@ -1211,6 +1219,8 @@ groups:
       transitions EM to EXITED and abandons any pending revision, with no EK
       message queued.
     testable: true
+    adr:
+    - ADR-0212
     preconditions:
     - em_state:
         - REVISE
@@ -1247,10 +1257,11 @@ groups:
     priority: MUST
     kind: protocol
     statement: >-
-      A Participant already in EM Exited (q^em ∈ X) receiving ET MUST remain in Exited
-      with no state transition. "Emit EK" is discharged by the CASE_MANAGER's commit of
-      the received activity, fanned out as `Announce(CaseLedgerEntry)`; no EK message is
-      emitted (EP-09-009, MSM-02-009).
+      A Participant already in EM Exited (q^em ∈ X) receiving ET, the
+      `Update(EmbargoEvent)` whose embargo is `TERMINATED` (ADR-0203), MUST remain
+      in Exited with no state transition. "Emit EK" is discharged by the
+      CASE_MANAGER's commit of the received activity, fanned out as
+      `Add(CaseLedgerEntry)`; no EK message is emitted (EP-09-009, MSM-02-009).
     rationale: >-
       Exited is already the terminal state, so a duplicate termination message
       needs no additional transition and no acknowledgment of its own.
@@ -1258,6 +1269,8 @@ groups:
       Integration tests in `test/demo/` confirm that receiving ET while already in
       EM EXITED leaves EM state unchanged, with no EK message queued.
     testable: true
+    adr:
+    - ADR-0212
     preconditions:
     - em_state:
         - EXITED
@@ -1332,7 +1345,7 @@ groups:
   description: >-
     Behaviors triggered when a participant receives the acknowledgment (EK) of an embargo
     activity it sent. No EK message exists (EP-09-009): the acknowledgment is the
-    CASE_MANAGER's commit of the activity, fanned out as `Announce(CaseLedgerEntry)`.
+    CASE_MANAGER's commit of the activity, fanned out as `Add(CaseLedgerEntry)`.
   trigger:
     type: message_received
     value: EK
@@ -1341,7 +1354,7 @@ groups:
     priority: MAY
     kind: protocol
     statement: >-
-      A Participant that receives the CASE_MANAGER's `Announce(CaseLedgerEntry)` for an
+      A Participant that receives the CASE_MANAGER's `Add(CaseLedgerEntry)` for an
       embargo activity it sent MAY treat that entry as the acknowledgment (EK) of the
       activity, with no further state transition and no required response. No EK message
       exists (EP-09-009, MSM-02-009).
@@ -1468,7 +1481,7 @@ groups:
       A Participant entering EM Active SHOULD maintain the embargo by not
       publishing information about the vulnerability until the embargo is
       terminated, whether on reaching its end time or early. An embargo whose
-      end time has passed is ended by the CASE_MANAGER with the reason
+      end time has passed is ended by the CASE_MANAGER with the cause
       `END_TIME_REACHED` (EMB-13-003); until that termination reaches a
       Participant, its end time still bounds what it withholds.
     rationale: >-
@@ -1714,7 +1727,7 @@ groups:
     kind: protocol
     statement: >-
       When the end time of the embargo in force has passed, the CASE_MANAGER
-      MUST end it with the reason `END_TIME_REACHED`, through one idempotent
+      MUST end it with the cause `END_TIME_REACHED`, through one idempotent
       termination path.
       Two ways reach that path. One is the CASE_MANAGER's own lazy check when it
       next handles the case, for an inbound activity or one of its own triggers.
@@ -1722,10 +1735,12 @@ groups:
       from a Sentinel that monitors embargo timers.
       A request to end the embargo early, made after its end time, takes the same
       path.
-      Each way commits the CASE_MANAGER's `Remove(EmbargoEvent)` with `content`
-      `END_TIME_REACHED` and runs the full termination cascade.
-      The outside request is made to the CASE_MANAGER itself. A `Remove` from the
-      Case Owner is the owner's own message, ledgered on receipt like any other.
+      Each way commits the CASE_MANAGER's own
+      `Update(EmbargoEvent{status: TERMINATED})` whose termination's cause is
+      `END_TIME_REACHED`, and runs the full termination cascade.
+      The outside request is made to the CASE_MANAGER itself. An `Update` from the
+      Case Owner is the owner's own message, ledgered on receipt like any other
+      (ADR-0199).
     rationale: >-
       VP-04-001 requires every accepted embargo to have an end time, so every
       embargo reaches one; recording the end as a termination keeps EM derived
@@ -1744,7 +1759,7 @@ groups:
       accept of a pending revision that cannot extend the expired embargo;
       `test/core/use_cases/received/test_termination_reason.py`
       covers the refusal of an early `END_TIME_REACHED` at the CASE_MANAGER and
-      at a replica, and a Case Owner's `Remove` after the termination.
+      at a replica, and a Case Owner's `Update` after the termination.
     testable: true
     lint_suppress:
     - testable_without_steps
@@ -1755,11 +1770,12 @@ groups:
       description: An embargo is in force and its end time has passed
     postconditions:
     - description: >-
-        The register's ACTIVE entry is TERMINATED with reason
+        The register's ACTIVE entry is TERMINATED with the cause
         END_TIME_REACHED, every open proposal CANCELLED, EM EXITED, and the
         teardown announced
     adr:
     - ADR-0212
+    - ADR-0199
     stories:
     - story_2022_010
     - story_2022_026
@@ -1821,21 +1837,21 @@ groups:
       refused, by the CASE_MANAGER before it commits and by a replica that replays
       it.
     rationale: >-
-      An `END_TIME_REACHED` reason claims the end time has passed. A claim made before
+      An `END_TIME_REACHED` cause claims the end time has passed. A claim made before
       then is false, and the content gate would stop withholding content under an
       embargo that is still in force.
     verification: >-
       `test/core/use_cases/triggers/embargo/test_end_time_termination.py`
       (`test_sentinel_request_before_the_end_time_is_refused`) and
       `test/core/use_cases/received/test_termination_reason.py`
-      (`test_case_manager_refuses_an_end_time_remove_before_the_end_time`,
-      `test_case_manager_judges_an_end_time_remove_by_the_embargo_in_force`,
+      (`test_case_manager_refuses_an_end_time_termination_before_the_end_time`,
+      `test_case_manager_judges_an_end_time_termination_by_the_embargo_in_force`,
       `test_replica_replay_refuses_an_end_time_entry_before_the_end_time`) confirm
       the refusal at the CASE_MANAGER and at a replica;
       `test/core/use_cases/received/test_embargo_ending_notices.py`
-      (`test_paused_replica_refuses_an_early_expiry_remove_of_a_revision`,
+      (`test_paused_replica_refuses_an_early_expiry_update_of_a_revision`,
       `test_paused_replica_refuses_expiry_of_a_longer_revision`) confirms it at a
-      paused replica, judged by the revision the `Remove` names.
+      paused replica, judged by the revision the `Update` carries.
     testable: true
     lint_suppress:
     - testable_without_steps
@@ -1852,45 +1868,51 @@ groups:
     priority: MUST
     kind: protocol
     statement: >-
-      A termination `Remove(EmbargoEvent)` MUST carry what ended the embargo in
-      `content`, exactly `END_TIME_REACHED` or `EARLY`. Its `summary` carries a
-      human-readable account the protocol does not read.
+      A receiver MUST read whether a termination `Update(EmbargoEvent)` ended the
+      embargo at its end time from its termination's cause alone (EMB-13-005):
+      `END_TIME_REACHED` when it did, and any other cause when it ended early.
+      The termination's `summary` carries a human-readable account the protocol
+      does not read.
     rationale: >-
-      The what is all a receiver needs to apply a termination and to check it
-      against the end time; the why records the decision. A cause is a kind
-      with its own details, so a new cause (adversary awareness, exploit code
-      held by adversaries, a participant's leak) is a new kind rather than a
-      change to a closed list (ADR-0122).
+      End time reached is a cause like the others, so a separate
+      `END_TIME_REACHED`/`EARLY` value beside the cause would say the same thing
+      twice and could disagree with it (ADR-0203). A cause is a kind with its own
+      details, so a new cause (adversary awareness, exploit code held by
+      adversaries, a participant's leak) is a new kind rather than a change to a
+      closed list (ADR-0122).
     verification: >-
       `test/core/use_cases/received/test_termination_reason.py`
-      (`test_parse_edge_promotes_the_reason_onto_the_event`) and
+      (`test_parse_edge_promotes_the_end_time_cause_onto_the_event`) and
       `test/core/models/test_embargo_termination.py`
-      (`test_the_wire_what_has_exactly_two_values`) cover the two values of the
-      what.
+      (`test_end_time_reached_is_a_cause_kind_like_the_others`,
+      `test_a_termination_declares_no_separate_reason`) cover the end-time cause
+      and the absence of a separate what.
     testable: true
     lint_suppress:
     - testable_without_steps
     adr:
     - ADR-0212
+    see_also:
+    - spec_id: EMB-13-005
+      reason: 'carries the cause this reads; EMB-13-010 already extends this one'
     stories:
     - story_2022_080
     - story_2022_026
   - id: EMB-13-009
-    priority: MUST
+    priority: MUST_NOT
     kind: protocol
     statement: >-
-      A receiver MUST refuse, at the parse edge, a termination `Remove(EmbargoEvent)`
-      whose `content` is anything other than `END_TIME_REACHED` or `EARLY`
-      (EMB-13-004).
+      A receiver MUST NOT read a termination `Update(EmbargoEvent)`'s own
+      `content` or `summary` as what ended the embargo (EMB-13-004).
     rationale: >-
-      The what is all a receiver needs to apply a termination and to check it against
-      the end time, so a termination without a valid what cannot be applied.
+      The termination's cause says what ended the embargo, so reading the
+      activity's `content` or `summary` would give two answers that can disagree
+      (ADR-0203).
     verification: >-
       `test/core/use_cases/received/test_termination_reason.py`
-      (`test_parse_edge_refuses_a_remove_without_a_termination_reason`) and
-      `test/core/models/test_embargo_termination.py`
-      (`test_content_that_is_not_a_reason_is_refused`) cover the parse-edge
-      check.
+      (`test_parse_edge_reads_no_termination_reason_from_content`) parses a
+      termination `Update` whose `content` carries each retired value and asserts
+      its cause is read from the termination alone.
     testable: true
     lint_suppress:
     - testable_without_steps
@@ -1906,27 +1928,39 @@ groups:
     priority: MUST
     kind: protocol
     statement: >-
-      The `TERMINATED` register entry MUST record the termination's reason (the what)
-      and, when known, a structured cause (the why).
-      The cause is an object discriminated on `kind`, whose details depend on the
-      kind.
-      One kind is `THREAT_SIGNAL`, with the signals (`P`, `X`, `A`) that ended the
+      A `TERMINATED` embargo MUST store its termination on the embargo itself,
+      with its structured cause.
+      Beside the cause, the termination holds the id of the act that caused it
+      (`causedBy`), which is the id of the ledgered `Update(EmbargoEvent)` that
+      ended the embargo, and a human reason (`summary`) when one is given.
+      The cause is required, an object discriminated on `kind`, whose details
+      depend on the kind.
+      One kind is `END_TIME_REACHED`: the embargo reached its end time.
+      Another is `THREAT_SIGNAL`, with the signals (`P`, `X`, `A`) that ended the
       embargo, distinct and in that order.
       Another, `FIX_READY`, has the vendor participants whose readiness made the
       quorum (VP-09-007).
       The other kinds are `FIX_DEPLOYED`, and `OTHER`, whose account is the
       `summary`.
     rationale: >-
-      The why records the decision. A cause is a kind with its own details, so a new
-      cause (adversary awareness, exploit code held by adversaries, a participant's
-      leak) is a new kind rather than a change to a closed list (ADR-0122).
+      The cause records the decision. A cause is a kind with its own details, so a
+      new cause (adversary awareness, exploit code held by adversaries, a
+      participant's leak) is a new kind rather than a change to a closed list
+      (ADR-0122). End time reached is one of them, so no separate what is recorded
+      beside it (ADR-0203). Every fact about an embargo is stored on the embargo,
+      so a message about its end can be an `Update` of the embargo (ADR-0202).
     verification: >-
       `test/core/use_cases/received/test_termination_reason.py`
-      (`test_case_manager_records_an_early_remove_as_early`) and
-      `test/core/models/test_embargo_termination.py` cover the recorded what and the
-      why for `THREAT_SIGNAL`;
+      (`test_case_manager_records_an_early_termination_as_early`,
+      `test_case_manager_records_an_end_time_termination_after_the_end_time`) and
+      `test/core/models/test_embargo_termination.py` cover the recorded cause and
+      `causedBy` for
+      `END_TIME_REACHED`, `THREAT_SIGNAL` and `OTHER`;
+      `test/core/models/test_embargo_register.py`
+      (`test_an_embargo_stores_its_termination_only_when_terminated`) refuses a
+      termination on an embargo that is not `TERMINATED`;
       `test/core/use_cases/received/test_termination_cause.py`
-      (`test_an_early_termination_records_each_new_cause_kind`) builds an `EARLY`
+      (`test_an_early_termination_records_each_new_cause_kind`) builds an early
       termination with each of `FIX_READY`, `FIX_DEPLOYED` and `OTHER`.
     testable: true
     lint_suppress:
@@ -1943,21 +1977,24 @@ groups:
     - spec_id: VP-09-007
       reason: 'context for the reader'
   - id: EMB-13-011
-    priority: MUST_NOT
+    priority: MUST
     kind: protocol
     statement: >-
-      An `END_TIME_REACHED` termination MUST NOT record a cause (EMB-13-010). Every
-      cause kind is `EARLY`, and an `EARLY` termination with no cause is valid and
-      records the what alone.
+      A receiver MUST read every cause kind but `END_TIME_REACHED` as an early
+      termination (EMB-13-010). A termination `Update(EmbargoEvent)` always
+      carries its cause; one without a cause is refused at the parse edge
+      (EMB-13-012).
     rationale: >-
-      A cause explains why an embargo ended before its end time. An embargo that ran
-      to its end time has no such cause.
+      Every cause but the end time explains why an embargo ended before its end
+      time, and the end time is a cause of its own (ADR-0203). The termination,
+      and so its cause, is required by the `TERMINATED` embargo itself
+      (ADR-0202), so a sender that ends an embargo without naming why names
+      `OTHER`, the kind for a reason no other kind names.
     verification: >-
       `test/core/use_cases/received/test_termination_cause.py`
-      (`test_every_cause_kind_is_early_and_end_time_has_none`,
-      `test_an_early_termination_with_no_cause_records_the_what_alone`) refuses each
-      cause on `END_TIME_REACHED` and records an `EARLY` termination with no
-      cause.
+      (`test_end_time_reached_is_the_one_cause_kind_that_is_not_early`) reads each
+      cause kind, and the parse-edge tests of EMB-13-012 refuse a termination
+      `Update` that carries no cause.
     testable: true
     lint_suppress:
     - testable_without_steps
@@ -1969,26 +2006,29 @@ groups:
     stories:
     - story_2022_080
     - story_2022_026
+    see_also:
+    - spec_id: EMB-13-012
+      reason: 'the parse-edge refusal of an Update that carries no cause'
 
   - id: EMB-13-005
     priority: MUST
     kind: protocol
     statement: >-
-      A termination `Remove(EmbargoEvent)` whose termination has a cause
-      (EMB-13-010) MUST carry it as `terminationCause`.
+      A termination `Update(EmbargoEvent)` MUST carry its termination's cause
+      (EMB-13-010), `END_TIME_REACHED` included, in the `termination` of the
+      `TERMINATED` embargo it carries inline.
     rationale: >-
       One ledger entry is one activity, and the termination's entry is the
       whole `TERMINATE` register step (ADR-0124), so the why reaches a replica
-      replaying the ledger only if the `Remove` carries it. A threat signal is
-      a fact about the case that every participant learns from a status
-      entry; naming it on a `Remove` while the case status does not show it
-      would leave the register and the status disagreeing, and reading the
-      `Remove` as a status change would commit one no participant sent
-      (ADR-0122).
+      replaying the ledger only if the `Update` carries it. The embargo stores
+      its termination (ADR-0202), so the `Update` that ends it carries that
+      termination with the rest of the embargo (ADR-0203).
     verification: >-
       `test/core/use_cases/received/test_termination_cause.py`
       (`test_parse_edge_promotes_a_carried_cause_onto_the_event`,
-      `test_the_factory_carries_the_cause_as_termination_cause`) parses a `Remove`
+      `test_parse_edge_promotes_an_end_time_cause_onto_the_event`,
+      `test_the_factory_carries_the_cause_on_the_embargo`,
+      `test_the_factory_carries_the_end_time_as_its_cause`) parses an `Update`
       carrying each cause kind.
     testable: true
     lint_suppress:
@@ -2006,18 +2046,17 @@ groups:
     priority: MUST
     kind: protocol
     statement: >-
-      At the parse edge, a receiver MUST refuse a bad `terminationCause` (EMB-13-005).
-      A cause is bad when its `kind` is unknown, when a detail is missing or malformed,
-      or when the termination is `END_TIME_REACHED`.
+      At the parse edge, a receiver MUST refuse a termination `Update` whose
+      termination's cause is missing or bad (EMB-13-005).
+      A cause is bad when its `kind` is unknown, or when a detail is missing or
+      malformed.
     rationale: >-
-      A cause the receiver cannot read, or one on a termination that can have none
-      (EMB-13-011), would put a `TERMINATED` entry in the register that no other
-      node can reproduce.
+      A cause the receiver cannot read would put a `TERMINATED` entry in the
+      register that no other node can reproduce.
     verification: >-
       `test/core/use_cases/received/test_termination_cause.py`
-      (`test_parse_edge_refuses_a_malformed_cause`,
-      `test_parse_edge_refuses_a_cause_on_an_end_time_termination`) refuses each
-      malformed cause and a cause on `END_TIME_REACHED`.
+      (`test_parse_edge_refuses_a_malformed_cause`) refuses each malformed
+      cause.
     testable: true
     lint_suppress:
     - testable_without_steps
@@ -2033,8 +2072,9 @@ groups:
     priority: MUST
     kind: protocol
     statement: >-
-      A `FIX_READY`, `FIX_DEPLOYED` or `OTHER` cause on the Case Owner's `Remove` to the
-      CASE_MANAGER is the owner's claim.
+      A `FIX_READY`, `FIX_DEPLOYED` or `OTHER` cause on the Case Owner's
+      `Update(EmbargoEvent{status: TERMINATED})` to the CASE_MANAGER is the
+      owner's claim.
       The CASE_MANAGER MUST record it as given.
     rationale: >-
       These causes are the owner's account of its own decision, which the
@@ -2049,6 +2089,7 @@ groups:
     - testable_without_steps
     adr:
     - ADR-0212
+    - ADR-0199
     relationships:
     - rel_type: extends
       spec_id: EMB-13-005
@@ -2059,14 +2100,15 @@ groups:
     priority: MUST
     kind: protocol
     statement: >-
-      The CASE_MANAGER MUST refuse a `THREAT_SIGNAL` cause on the Case Owner's `Remove`
-      before it is committed. The refusal's reason directs the sender to a case
+      The CASE_MANAGER MUST refuse a `THREAT_SIGNAL` cause on the Case Owner's
+      termination `Update(EmbargoEvent)` before it is committed. The refusal's reason
+      directs the sender to a case
       status update that sets `P`, `X` or `A`, the way a threat signal ends an
       embargo.
     rationale: >-
       A threat signal is a fact about the case that every participant learns from a
-      status entry. Naming it on a `Remove` while the case status does not show it
-      would leave the register and the status disagreeing, and reading the `Remove`
+      status entry. Naming it on an `Update` while the case status does not show it
+      would leave the register and the status disagreeing, and reading the `Update`
       as a status change would commit one no participant sent (ADR-0122).
     verification: >-
       `test/core/use_cases/received/test_termination_cause.py`
@@ -2087,15 +2129,16 @@ groups:
     priority: MAY
     kind: protocol
     statement: >-
-      A `Remove` that the CASE_MANAGER sends MAY name `THREAT_SIGNAL` as its cause.
-      No other `Remove` names it (EMB-13-014).
+      A termination `Update(EmbargoEvent)` that the CASE_MANAGER sends MAY name
+      `THREAT_SIGNAL` as its cause.
+      No other termination `Update` names it (EMB-13-014).
     rationale: >-
       The CASE_MANAGER ends an embargo on a threat signal it has adopted into the case
-      status, so its `Remove` and the status agree.
+      status, so its `Update` and the status agree.
     verification: >-
       `test/core/use_cases/received/test_termination_cause.py`
-      (`test_the_threat_cascade_remove_carries_the_signals_it_records`) confirms the
-      CASE_MANAGER's threat cascade `Remove` carries the signals it records.
+      (`test_the_threat_cascade_update_carries_the_signals_it_records`) confirms the
+      CASE_MANAGER's threat cascade `Update` carries the signals it records.
     testable: true
     lint_suppress:
     - testable_without_steps
@@ -2111,18 +2154,20 @@ groups:
     priority: MUST
     kind: protocol
     statement: >-
-      A replica MUST record, on its `TERMINATED` entry, the cause that the
-      termination's ledger entry carries.
+      A replica MUST store, on its `TERMINATED` embargo, the termination that the
+      termination's ledgered `Update(EmbargoEvent)` carries: its cause as given,
+      its `summary` as given or else the cause kind's default reason, and as
+      `causedBy` the id of that ledgered `Update`.
     rationale: >-
       One ledger entry is one activity, and the termination's entry is the whole
       `TERMINATE` register step (ADR-0124), so the why reaches a replica replaying the
-      ledger only if the `Remove` carries it.
+      ledger only if the `Update` carries it.
     verification: >-
       `test/core/use_cases/received/test_termination_reason.py`
       (`test_replica_replay_copies_the_cause_the_entry_carries`) and
       `test/core/use_cases/received/test_termination_cause.py`
       (`test_a_replica_copies_an_owner_fix_ready_cause`) assert the replica's
-      `TERMINATED` entry equals the CASE_MANAGER's.
+      `TERMINATED` embargo equals the CASE_MANAGER's.
     testable: true
     lint_suppress:
     - testable_without_steps
@@ -2142,12 +2187,12 @@ groups:
     rationale: >-
       A replica's own view can differ from the CASE_MANAGER's, such as threat signals
       its PXA does not carry. A cause it worked out would then disagree with the
-      CASE_MANAGER's `TERMINATED` entry (CM-23-016).
+      CASE_MANAGER's `TERMINATED` embargo (CM-23-016).
     verification: >-
       `test/core/use_cases/received/test_termination_cause.py`
       (`test_a_replica_copies_signals_its_own_pxa_does_not_carry`) replays a
       termination whose threat signals differ from the replica's PXA and asserts the
-      two `TERMINATED` entries are equal.
+      two `TERMINATED` embargoes are equal.
     testable: true
     lint_suppress:
     - testable_without_steps
@@ -2274,11 +2319,11 @@ groups:
     statement: >-
       An actor that ends an active embargo early of its own accord MUST record its
       reason as the termination's cause (EMB-13-010).
-      The cause is `FIX_DEPLOYED`, `FIX_READY` or `OTHER` respectively, never an `EARLY`
+      The cause is `FIX_DEPLOYED`, `FIX_READY` or `OTHER` respectively, never a
       termination with no cause.
     rationale: >-
       Recording the chosen reason as the cause carries it to every participant through
-      the termination's ledger entry, where a cause-less `EARLY` termination would tell
+      the termination's ledger entry, where a termination with no cause would tell
       them only that the embargo ended.
     verification: >-
       Tests in `test/core/behaviors/embargo/test_terminate_active_embargo_tree.py` run
@@ -2552,8 +2597,9 @@ groups:
       row (CM-18, ADR-0122), so the Case Owner has nothing to approve. A gate
       that asks another actor for a decision is a protocol ask, not a call-out
       point (BT-18-014). The CASE_MANAGER never runs this seam for its own
-      consent. A gate where the Case Owner delegates activation to the
-      CASE_MANAGER belongs on the CASE_MANAGER's activation path (#6045).
+      consent. Activation is the Case Owner's own act, its
+      `Update(EmbargoEvent{status: ACTIVE})`, so no gate here delegates it
+      (ADR-0199).
     verification: >-
       In `test/core/behaviors/embargo/test_response_decision_tree.py`,
       `TestAcceptArm::test_accept_arm_has_two_children` and
@@ -2664,7 +2710,7 @@ groups:
     statement: >-
       An actor that rejects an embargo overture MUST answer with the activity that
       matches what it rejects. The Case Owner deciding a proposal for the case sends ER,
-      its `Reject(EmbargoEvent)[target=VulnerabilityCase]`, which returns the shared EM
+      its `Update(EmbargoEvent{status: REJECTED})`, which returns the shared EM
       to NONE
       (EMB-06, MSM-07-009). A participant answering an embargo Invite sends a `Reject`
       of the Invite, which records only its own consent (MSM-07-004). That Reject marks
@@ -2679,7 +2725,7 @@ groups:
       `test/core/use_cases/triggers/embargo/test_reject.py`
       (`test_non_manager_owner_reject_asks_the_manager_to_reject`) confirms the Case
       Owner's rejection of a proposal is
-      `Reject(EmbargoEvent)[target=VulnerabilityCase]`, and
+      `Update(EmbargoEvent{status: REJECTED})`, and
       `test/core/behaviors/embargo/nodes/test_invite_answer.py`
       (`test_queues_the_answer_to_the_case_manager`) confirms an invitee's rejection of
       an embargo Invite is a `Reject` of it, addressed to the CASE_MANAGER.
@@ -3847,6 +3893,10 @@ groups:
       proposal about the case's own report is accepted on the case and entry paths, and
       one about another case's report is refused
       (`test_a_held_proposal_about_the_cases_own_report_is_accepted` and its neighbours).
+      An `Invite(EmbargoEvent)` whose inline embargo is another case's, or reuses the
+      id of an embargo the receiver holds for another case, is refused by the Invite
+      tree's precondition guard (`TestProposedEmbargoIsTheCasesNode` in
+      `test/core/behaviors/embargo/nodes/test_relay.py`).
     stories:
     - story_2026_082
     testable: true
@@ -3970,6 +4020,33 @@ groups:
     relationships:
     - rel_type: extends
       spec_id: EMB-18-013
+  - id: EMB-18-015
+    priority: MUST
+    kind: protocol
+    statement: >-
+      A receiver MUST refuse an `Invite(EmbargoEvent)` whose inline embargo takes
+      the id of an embargo it holds for the same case with other terms, its
+      register state aside.
+    rationale: >-
+      One id names one embargo (ID-01-001), and a revision gets its own id
+      (EP-09-004). Other terms under a held id are a second embargo, so a proposal
+      of them would leave the register and the held record disagreeing. The
+      Invite routes as sent (ADR-0224), so the guard reads the held record by id
+      (HP-08-006). Only the terms are compared: the status, the replaced embargo
+      and the termination change by register steps, not by the sender.
+    verification: >-
+      `test_an_inline_embargo_reusing_a_held_id_with_other_terms_is_refused` in
+      `test/core/behaviors/embargo/nodes/test_relay.py` asserts that the guard
+      refuses it, and `test_an_inline_embargo_repeating_a_held_one_passes` that
+      the same terms under the held id, in another register state, pass.
+    adr:
+    - ADR-0224
+    stories:
+    - story_2026_082
+    testable: true
+    relationships:
+    - rel_type: refines
+      spec_id: EMB-18-004
 
 - id: EMB-19
   title: Embargo Teardown Announcement
@@ -3987,47 +4064,37 @@ groups:
     statement: >-
       The actor that holds the `CASE_MANAGER` role for the case MUST author the
       activity that tells the other participants of an embargo teardown. That
-      activity is an `Announce(EmbargoEvent)` after a received `Remove(EmbargoEvent)`,
-      and the CASE_MANAGER's own `Remove(EmbargoEvent)` for a teardown it starts.
+      activity is `Announce(<the termination Update(EmbargoEvent)>)`, sent after
+      the `Update` commits, whether the `Update` is the Case Owner's admitted act
+      or the CASE_MANAGER's own (ADR-0203).
     rationale: >-
       The teardown changes canonical case state, so the actor that holds the
       CASE_MANAGER role announces it, and the participants are its audience. The tree
       that commits the teardown runs as the CASE_MANAGER, because the ledger commit is
       gated on that role. An announcement addressed to the CASE_MANAGER would therefore
       go to the announcing actor itself, and the teardown would reach nobody.
+      Announcing the act lets a receiver match the notice to its ledger entry by the
+      act's id.
     note: >-
       This is the general rule of CLP-10-001 as amended by ADR-0109, not an exception to it: the
       CASE_MANAGER commits its own emissions in the emitting tree and never addresses a copy to itself.
-      `remove_embargo_from_case_tree` passes the announce to `create_receive_activity_tree` as
-      `manager_effects`, which the factory gates on `CVDRole.CASE_MANAGER` after the guarded commit
-      (CLP-10-013, BT-17-008); a participant replica tears down its own copy and announces nothing. The
-      ledger entry therefore already exists when the announce is queued, and a self-addressed copy would
-      loop an activity back to the actor that just emitted it for no additional
-      record. A teardown the CASE_MANAGER starts (its own decision, the end time,
-      or a P/X/A cascade) runs `terminate_embargo_bt`, whose
-      `CommitAndApplyEmbargoTerminationNode` commits the CASE_MANAGER's own
-      `Remove(EmbargoEvent)` addressed to every other active participant (the same
-      `case_content_recipients` audience as the announce), and no announce
-      follows.
+      `terminate_embargo_on_case_tree` and `terminate_embargo_bt` place
+      `AnnounceEmbargoChangeNode` after the guarded commit, in the CASE_MANAGER's arm
+      (CLP-10-013, BT-17-008). The CASE_MANAGER's own termination `Update` is addressed to
+      nobody (EP-09-007): every replica learns of it from the committed entry, and the
+      `Announce` embeds it from the body the CASE_MANAGER's outbox sealed. The Case
+      Owner's `Update` is embedded as it was received, its author's proof included
+      (SIG-01-004, ADR-0222).
     verification: >-
-      `test/core/behaviors/embargo/test_announce_teardown_tree.py` asserts the
-      announce is authored by the CASE_MANAGER, and, with each actor in its own
-      store, that a participant replica receiving the same `Remove(EmbargoEvent)`
-      queues nothing. `test/core/behaviors/embargo/nodes/test_lifecycle.py`
-      (`test_manager_teardown_is_addressed_to_the_others_only`, trigger and
-      cascade), `test/core/use_cases/triggers/embargo/test_terminate.py`
-      (`test_manager_terminate_queues_nothing_addressed_to_itself`) and
-      `test/core/use_cases/triggers/embargo/test_end_time_termination.py`
-      (`test_lazy_check_ends_an_embargo_whose_end_time_has_passed`,
-      `test_sentinel_request_ends_the_embargo_at_its_end_time`,
-      `test_racing_lazy_check_and_sentinel_commit_one_termination` and
-      `test_an_early_request_after_the_end_time_ends_it_at_its_end_time`, each
-      through `_assert_full_cascade`) assert that a teardown the
-      CASE_MANAGER starts sends its own `Remove(EmbargoEvent)` to the other
-      participants and never to itself.
+      `test/core/use_cases/received/test_embargo_ending_notices.py` asserts that the
+      Case Owner's received termination, and a termination the CASE_MANAGER starts
+      (trigger, end time, P/X/A), are each followed by one `Announce` embedding the
+      ledgered `Update`, authored by the CASE_MANAGER, and that the CASE_MANAGER's own
+      `Update` is addressed to nobody.
     adr:
     - ADR-0109
-    - ADR-0114
+    - ADR-0213
+    - ADR-0212
     stories:
     - story_2026_075
     - story_2022_046
@@ -4038,20 +4105,30 @@ groups:
     priority: MUST
     kind: protocol
     statement: >-
-      The CASE_MANAGER MUST address the teardown `Announce(EmbargoEvent)` (EMB-19-001)
-      to every active participant (CM-10-004) except itself.
+      The CASE_MANAGER MUST send the teardown `Announce` (EMB-19-001) to every
+      active participant (CM-10-004) and to every signatory of the ended embargo
+      that the ledger fan-out does not reach (CM-31-009), except itself, as one
+      `Announce` to each recipient, addressed to that recipient alone in `to`.
     rationale: >-
-      The teardown changes canonical case state, and the participants are the
-      audience of that change.
+      Everyone the embargo may have bound learns, explicitly, that it ended. An
+      active participant also learns it from the ledger entry; a removed or closed
+      signatory has no other channel. Every Vultron message is point to point, with
+      the CASE_MANAGER as the hub (maintainer ruling, 2026-12-04): one `Announce`
+      to many addressees would show a removed signatory who else was told.
     verification: >-
-      `test/core/behaviors/embargo/test_announce_teardown_tree.py`
-      (`test_emits_announce_when_active_embargo_removed`) asserts the announce is
-      addressed to the case's other active participants.
+      `test/core/use_cases/received/test_embargo_ending_notices.py` asserts one
+      `Announce` reaches each of the case's other active participants and a removed
+      and a closed signatory, each addressed to that recipient alone, under an id
+      derived from the act and the recipient, and that no one else is sent one.
     relationships:
     - rel_type: extends
       spec_id: EMB-19-001
     - rel_type: uses_definition
       spec_id: CM-10-004
+    - rel_type: uses_definition
+      spec_id: CM-31-009
+    adr:
+    - ADR-0212
     tags:
     - protocol
     - messaging
@@ -4062,16 +4139,15 @@ groups:
     priority: MUST_NOT
     kind: protocol
     statement: >-
-      The CASE_MANAGER MUST NOT address the teardown `Announce(EmbargoEvent)`
-      (EMB-19-001) to the CASE_MANAGER.
+      The CASE_MANAGER MUST NOT address the teardown `Announce` (EMB-19-001) to the
+      CASE_MANAGER.
     rationale: >-
       The tree that commits the teardown runs as the CASE_MANAGER, because the ledger
       commit is gated on that role. An announcement addressed to the CASE_MANAGER
       would go to the announcing actor itself and loop back for no additional record.
     verification: >-
-      `test/core/behaviors/embargo/test_announce_teardown_tree.py`
-      (`test_emits_announce_when_active_embargo_removed`) asserts the announce is
-      not addressed to the CASE_MANAGER.
+      `test/core/use_cases/received/test_embargo_ending_notices.py` asserts the
+      `Announce` is not addressed to the CASE_MANAGER.
     relationships:
     - rel_type: extends
       spec_id: EMB-19-001

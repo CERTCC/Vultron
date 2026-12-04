@@ -15,6 +15,8 @@ on:
       - '**/*.py'
       # Named explicitly in case ** does not descend into dot-directories.
       - '.agents/**/*.py'
+      # The ask-check hooks it wires are pinned by test/metadata/ask_check/.
+      - .claude/settings.json
       - pyproject.toml
       # The committed vocab examples are an input to
       # test/architecture/test_vocab_examples_current.py, which compares each
@@ -37,10 +39,9 @@ on:
       # lockfile; demo-integration.yml skips Dependabot PRs on the premise that
       # this workflow still tests them (DEMOCI-02-004, #3610).
       - uv.lock
+      # pyright's config, which also declares the requires-python floor that
+      # test/ci/test_python_version_floor.py checks (IMPLTS-01-009).
       - pyrightconfig.json
-      # The mypy job's config, which also declares the requires-python floor
-      # that test/ci/test_python_version_floor.py checks (IMPLTS-01-009).
-      - .mypy.ini
       # test/ci reads every workflow and the pre-commit config, so the pull
       # request that drops a gate's CI step, or adds a hook no workflow runs,
       # fails (DOCBW-03-015). The glob includes this file.
@@ -77,6 +78,12 @@ on:
       # service (SHD-02-002, SHD-02-003), so a pull request that edits only
       # the Compose file must run it.
       - docker/docker-compose.yml
+      # test/measure/action_rules/test_pages.py compares the committed action
+      # rule fragments with a fresh build and reads the pages that include
+      # them (SHD-05-009), so a pull request that hand-edits only a fragment
+      # or one of those pages must run it.
+      - 'docs/topics/measuring_cvd/*action_rule*.md'
+      - 'docs/topics/other_uses/*action_rules*.md'
   pull_request:
     branches: [ "main" ]
     paths:
@@ -87,6 +94,8 @@ on:
       - '**/*.py'
       # Named explicitly in case ** does not descend into dot-directories.
       - '.agents/**/*.py'
+      # The ask-check hooks it wires are pinned by test/metadata/ask_check/.
+      - .claude/settings.json
       - pyproject.toml
       # The committed vocab examples are an input to
       # test/architecture/test_vocab_examples_current.py; see the push filter.
@@ -96,9 +105,8 @@ on:
       # The pinned local copy and its pin record; see the push filter.
       - third_party/**
       - uv.lock
+      # pyright's config; see the push filter.
       - pyrightconfig.json
-      # mypy's config; see the push filter.
-      - .mypy.ini
       # test/ci reads every workflow and the pre-commit config, so the pull
       # request that drops a gate's CI step, or adds a hook no workflow runs,
       # fails (DOCBW-03-015). The glob includes this file.
@@ -129,6 +137,9 @@ on:
       - docker/Dockerfile
       # The case shadow tool's Compose service; see the push filter.
       - docker/docker-compose.yml
+      # The action rule fragments and their pages; see the push filter.
+      - 'docs/topics/measuring_cvd/*action_rule*.md'
+      - 'docs/topics/other_uses/*action_rules*.md'
   workflow_dispatch:
 
 permissions:
@@ -225,16 +236,21 @@ jobs:
       - name: Set up Python and uv
         uses: ./.github/actions/setup-python-uv
       - name: Run this part of the pytest suite
-        # -m "": unit and integration tiers both, so the parts together run
-        # every collected test (TB-11-002).
+        # -m "": the unit, integration and ci_only tiers all, so the parts
+        # together run every collected test (TB-11-002). Local gates deselect
+        # ci_only, the tests that cannot fit their time or memory budget, so
+        # they run here only (#6855).
         # -n auto: one xdist worker per runner CPU, sized by test/conftest.py
         # from the cgroup limits (test/support/xdist_workers.py).
-        run: uv run pytest -m "" -n auto --tb=short ${{ matrix.select }}
+        # --budget-report: the log ends with every test over the time or
+        # memory budget in test/support/budgets.py, and the costliest under
+        # it; it selects nothing.
+        run: uv run pytest -m "" -n auto --tb=short --budget-report ${{ matrix.select }}
 
   # ── Stage 1b: Linters (run in parallel with tests) ────────────────────────
 
   # ruff reads its scope from [tool.ruff] in pyproject.toml, so neither command
-  # takes a path argument (IMPLTS-07-021, ADR-0094).
+  # takes a path argument (IMPLTS-07-021, ADR-0221).
   lint-ruff:
     name: Lint (ruff)
     runs-on: ubuntu-latest
@@ -254,19 +270,8 @@ jobs:
         if: ${{ !cancelled() }}
         run: uv run ruff format --check
 
-  lint-mypy:
-    name: Lint (mypy)
-    runs-on: ubuntu-latest
-    # Observed: 28–114 s over the 15 latest runs (2026-10-29; TB-14-006).
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: ./.github/actions/debounce-main-push
-      - name: Set up Python and uv
-        uses: ./.github/actions/setup-python-uv
-      - name: Type-check with mypy
-        run: uv run mypy
-
+  # The whole project, on every push: the local linter step checks only the
+  # branch's changed files (PAD-18-026, PAD-18-027, ADR-0221).
   lint-pyright:
     name: Lint (pyright)
     runs-on: ubuntu-latest
@@ -285,7 +290,7 @@ jobs:
   build:
     name: Build
     runs-on: ubuntu-latest
-    needs: [test, lint-ruff, lint-mypy, lint-pyright]
+    needs: [test, lint-ruff, lint-pyright]
     # Observed: 24–33 s over the latest runs (2026-10-29; TB-14-006).
     timeout-minutes: 10
     steps:
@@ -313,7 +318,7 @@ jobs:
   notify:
     name: Notify CI failure
     runs-on: ubuntu-latest
-    needs: [test, lint-ruff, lint-mypy, lint-pyright, build]
+    needs: [test, lint-ruff, lint-pyright, build]
     if: always() && github.event_name == 'push' && github.ref == 'refs/heads/main'
     # Observed: 5–10 s over the latest runs (2026-10-29; TB-14-006).
     timeout-minutes: 5

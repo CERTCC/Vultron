@@ -60,7 +60,6 @@ _GATE_COMMANDS = (
     "pytest",
     "mkdocs build",
     "ruff",
-    "mypy",
     "pyright",
     "markdownlint",
 )
@@ -160,13 +159,14 @@ def test_masking_pipe_regex_matches_the_forms_that_regressed() -> None:
         "uv run pytest integration_tests/ -v 2>&1 | tee /tmp/x.log",
         "UV_NO_SYNC=1 uv run mkdocs build --strict 2>&1 | tee /tmp/b.log | tail -20",
         "uv run pytest -m integration --tb=short 2>&1 | head -30",
+        "uv run pyright-changed 2>&1 | tail -5",
     )
     for command in should_match:
         assert _MASKING_PIPE.search(command), f"detector missed: {command}"
 
     should_not_match = (
         'uv run pytest --tb=short > /tmp/x.log 2>&1; rc=$?; tail -5 /tmp/x.log; echo "exit: $rc"; (exit $rc)',
-        "uv run ruff check && uv run mypy && uv run pyright",
+        "uv run ruff check && uv run pyright-changed",
         "uv run ruff format",
         # grep's own status is the intended signal here, not a masked gate.
         'git merge-tree $(git merge-base HEAD main) HEAD main | grep -i "^CONFLICT" || true',

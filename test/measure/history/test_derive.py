@@ -18,6 +18,7 @@ declined or timed-out invitation, a public exploit, a backward state, a
 deployer with no Vendor role.
 """
 
+from collections.abc import Iterable
 from datetime import datetime
 
 import pytest
@@ -38,14 +39,19 @@ from test.measure.history.builders import (
     case_status,
     consent,
     embargo,
+    ended_embargo,
     participant,
     stamp,
     status,
 )
 from vultron.core.models.events.base import MessageSemantics
 from vultron.core.states.cs_invariants import CSEvent
-from vultron.core.states.embargo_register import TerminationReason
-from vultron.measure.history import EventKind, GapLabel
+from vultron.measure.history import (
+    CaseEvent,
+    CaseEventKind,
+    EventKind,
+    GapLabel,
+)
 from vultron.measure.ledger import Dimension, LedgerSource
 
 _RM_KINDS = (
@@ -77,7 +83,7 @@ def _vendor_ledger() -> Ledger:
     return ledger
 
 
-def _kinds(events) -> list:
+def _kinds(events: Iterable[CaseEvent]) -> list[CaseEventKind]:
     return [event.kind for event in events]
 
 
@@ -88,7 +94,7 @@ def _kinds(events) -> list:
 
 @pytest.mark.spec("CEH-03-006")
 @pytest.mark.spec("CEH-03-007")
-def test_each_clock_is_read_from_its_own_field():
+def test_each_clock_is_read_from_its_own_field() -> None:
     ledger = _vendor_ledger()
     index = ledger.add_status(
         VENDOR, status("vendor-v", VENDOR, "VALID", vf="vf")
@@ -99,7 +105,7 @@ def test_each_clock_is_read_from_its_own_field():
 
 
 @pytest.mark.spec("CEH-03-008")
-def test_an_entry_with_no_claimed_time_leaves_the_field_empty():
+def test_an_entry_with_no_claimed_time_leaves_the_field_empty() -> None:
     ledger = _vendor_ledger()
     index = ledger.add(
         "add_participant_status_to_participant",
@@ -114,7 +120,7 @@ def test_an_entry_with_no_claimed_time_leaves_the_field_empty():
 
 
 @pytest.mark.spec("CEH-04-011")
-def test_the_history_follows_log_order_not_claimed_times():
+def test_the_history_follows_log_order_not_claimed_times() -> None:
     ledger = _vendor_ledger()
     first = ledger.add(
         "add_participant_status_to_participant",
@@ -136,7 +142,8 @@ def test_the_history_follows_log_order_not_claimed_times():
         (EventKind.REPORT_ACCEPTED, second),
     ]
     first_claim, second_claim = events[0].claimed_at, events[1].claimed_at
-    assert first_claim is not None and second_claim is not None
+    assert first_claim is not None
+    assert second_claim is not None
     assert first_claim > second_claim
 
 
@@ -147,7 +154,7 @@ def test_the_history_follows_log_order_not_claimed_times():
 
 @pytest.mark.spec("CEH-04-001")
 @pytest.mark.spec("CEH-04-013")
-def test_a_status_restating_the_state_reached_yields_no_event():
+def test_a_status_restating_the_state_reached_yields_no_event() -> None:
     ledger = _vendor_ledger()
     first = ledger.add_status(VENDOR, status("v-1", VENDOR, "VALID", vf="vf"))
     again = ledger.add_status(VENDOR, status("v-2", VENDOR, "VALID", vf="vf"))
@@ -160,7 +167,7 @@ def test_a_status_restating_the_state_reached_yields_no_event():
 
 
 @pytest.mark.spec("CEH-04-002")
-def test_every_report_management_state_entered_is_one_event():
+def test_every_report_management_state_entered_is_one_event() -> None:
     """Including the deferred and invalid verdicts, in the order entered."""
     ledger = _vendor_ledger()
     ledger.add_status(VENDOR, status("v-i", VENDOR, "INVALID", vf="vf"))
@@ -173,7 +180,7 @@ def test_every_report_management_state_entered_is_one_event():
 
 
 @pytest.mark.spec("CEH-04-003")
-def test_awareness_and_readiness_are_separate_events_for_each_vendor():
+def test_awareness_and_readiness_are_separate_events_for_each_vendor() -> None:
     ledger = _vendor_ledger()
     ledger.seat(
         participant(
@@ -207,7 +214,9 @@ def test_awareness_and_readiness_are_separate_events_for_each_vendor():
 
 
 @pytest.mark.spec("CEH-04-003")
-def test_a_fix_path_on_a_participant_without_the_vendor_role_is_no_event():
+def test_a_fix_path_on_a_participant_without_the_vendor_role_is_no_event() -> (
+    None
+):
     ledger = Ledger()
     ledger.standard_genesis()
     ledger.add_status(
@@ -219,7 +228,7 @@ def test_a_fix_path_on_a_participant_without_the_vendor_role_is_no_event():
 
 @pytest.mark.spec("CEH-04-004")
 @pytest.mark.spec("CEH-06-006")
-def test_a_vendorless_deployer_yields_its_fix_deployed_event():
+def test_a_vendorless_deployer_yields_its_fix_deployed_event() -> None:
     ledger = Ledger()
     ledger.standard_genesis()
     ledger.add_status(
@@ -243,7 +252,9 @@ def test_a_vendorless_deployer_yields_its_fix_deployed_event():
 
 @pytest.mark.spec("CEH-04-012")
 @pytest.mark.spec("CEH-04-011")
-def test_a_genesis_seating_several_states_yields_one_event_each_in_order():
+def test_a_genesis_seating_several_states_yields_one_event_each_in_order() -> (
+    None
+):
     history = _vendor_ledger().history()
     cm_events = history.for_participant(CM)
     assert [(e.kind, e.log_index) for e in cm_events[:3]] == [
@@ -257,7 +268,7 @@ def test_a_genesis_seating_several_states_yields_one_event_each_in_order():
 
 
 @pytest.mark.spec("CEH-04-013")
-def test_a_note_and_an_ownership_transfer_yield_no_event():
+def test_a_note_and_an_ownership_transfer_yield_no_event() -> None:
     ledger = _vendor_ledger()
     note = ledger.add(
         "add_note_to_case",
@@ -306,7 +317,9 @@ def test_a_note_and_an_ownership_transfer_yield_no_event():
 
 
 @pytest.mark.spec("CEH-04-014")
-def test_a_recommended_participant_yields_no_event_before_its_own_record():
+def test_a_recommended_participant_yields_no_event_before_its_own_record() -> (
+    None
+):
     ledger = Ledger()
     ledger.standard_genesis()
     recommended = participant(
@@ -338,7 +351,7 @@ def test_a_recommended_participant_yields_no_event_before_its_own_record():
 
 @pytest.mark.spec("CEH-04-015")
 @pytest.mark.spec("CEH-04-016")
-def test_a_state_behind_the_one_reached_is_excluded_and_reported():
+def test_a_state_behind_the_one_reached_is_excluded_and_reported() -> None:
     ledger = _vendor_ledger()
     ledger.add_status(VENDOR, status("v-a", VENDOR, "ACCEPTED", vf="VF"))
     backward = ledger.add_status(
@@ -364,7 +377,7 @@ def test_a_state_behind_the_one_reached_is_excluded_and_reported():
 
 
 @pytest.mark.spec("CEH-04-015")
-def test_a_public_state_behind_the_case_state_is_excluded():
+def test_a_public_state_behind_the_case_state_is_excluded() -> None:
     ledger = Ledger()
     ledger.standard_genesis()
     ledger.add(
@@ -408,7 +421,7 @@ def _invited(ledger: Ledger) -> int:
 
 
 @pytest.mark.spec("CEH-04-010")
-def test_joining_is_derived_from_the_acceptance_entry():
+def test_joining_is_derived_from_the_acceptance_entry() -> None:
     ledger = Ledger()
     ledger.standard_genesis()
     ledger.add_status(OWNER, status("owner-v", OWNER, "VALID"))
@@ -430,7 +443,7 @@ def test_joining_is_derived_from_the_acceptance_entry():
 
 
 @pytest.mark.spec("CEH-04-010")
-def test_an_expired_invitation_yields_no_joining_event():
+def test_an_expired_invitation_yields_no_joining_event() -> None:
     """The stub Invite's deadline passes; its expiry changes no record, so
     no entry records it (CM-11-039, CM-11-040)."""
     ledger = Ledger()
@@ -463,7 +476,7 @@ def test_an_expired_invitation_yields_no_joining_event():
 @pytest.mark.spec("CEH-04-010")
 @pytest.mark.spec("CEH-04-008")
 @pytest.mark.spec("CEH-06-006")
-def test_a_refused_invitation_yields_only_the_declined_consent():
+def test_a_refused_invitation_yields_only_the_declined_consent() -> None:
     ledger = Ledger()
     ledger.standard_genesis()
     ledger.add_status(OWNER, status("owner-v", OWNER, "VALID"))
@@ -521,7 +534,7 @@ def _proposal(
 @pytest.mark.spec("CEH-04-005")
 @pytest.mark.spec("CEH-04-008")
 @pytest.mark.spec("CEH-04-009")
-def test_agreeing_declining_and_timing_out_are_distinct_named_events():
+def test_agreeing_declining_and_timing_out_are_distinct_named_events() -> None:
     """Three invitees of one proposal answer it three ways, on one ledger."""
     ledger = Ledger()
     ledger.standard_genesis()
@@ -566,7 +579,7 @@ def test_agreeing_declining_and_timing_out_are_distinct_named_events():
 @pytest.mark.spec("CEH-03-013")
 @pytest.mark.spec("CEH-03-015")
 @pytest.mark.spec("CEH-06-006")
-def test_a_timed_out_invitation_carries_the_earlier_rsvp_deadline():
+def test_a_timed_out_invitation_carries_the_earlier_rsvp_deadline() -> None:
     ledger = Ledger()
     ledger.standard_genesis()
     ledger.add_status(OWNER, status("owner-v", OWNER, "VALID"))
@@ -580,7 +593,7 @@ def test_a_timed_out_invitation_carries_the_earlier_rsvp_deadline():
 
 
 @pytest.mark.spec("CEH-04-017")
-def test_an_embargo_invite_is_an_event_carrying_its_rsvp_deadline():
+def test_an_embargo_invite_is_an_event_carrying_its_rsvp_deadline() -> None:
     """Each invitation of a row is one event, a re-invitation after a
     timeout included (EMB-17-003); a restated row is none."""
     ledger = Ledger()
@@ -603,7 +616,7 @@ def test_an_embargo_invite_is_an_event_carrying_its_rsvp_deadline():
 
 
 @pytest.mark.spec("CEH-04-017")
-def test_a_row_invited_again_with_no_deadline_keeps_none_from_before():
+def test_a_row_invited_again_with_no_deadline_keeps_none_from_before() -> None:
     """A new invitation takes its own deadline, never the earlier one."""
     ledger = Ledger()
     ledger.standard_genesis()
@@ -620,7 +633,7 @@ def test_a_row_invited_again_with_no_deadline_keeps_none_from_before():
 
 
 @pytest.mark.spec("CEH-04-017")
-def test_a_stub_invites_row_is_no_invitation_event():
+def test_a_stub_invites_row_is_no_invitation_event() -> None:
     """A first stub Invite's ``INVITED`` row carries no RSVP deadline
     (CM-23-014)."""
     ledger = Ledger()
@@ -630,7 +643,7 @@ def test_a_stub_invites_row_is_no_invitation_event():
 
 
 @pytest.mark.spec("CEH-04-017")
-def test_a_reissued_stub_invites_row_is_an_invitation_event():
+def test_a_reissued_stub_invites_row_is_an_invitation_event() -> None:
     """A stub Invite re-issued after the embargo changed records its deadline
     on the inert invitee's row for the embargo now in force (CM-11-016)."""
     ledger = Ledger()
@@ -647,7 +660,7 @@ def test_a_reissued_stub_invites_row_is_an_invitation_event():
 
 
 @pytest.mark.spec("CEH-04-018")
-def test_the_case_owners_leave_closes_the_case_once():
+def test_the_case_owners_leave_closes_the_case_once() -> None:
     """A participant's ``Leave`` closes only its own report, and one from an
     actor the history never seated closes nothing; the Case Owner's closes
     the case, and a repeat of it is no second close."""
@@ -663,7 +676,7 @@ def test_the_case_owners_leave_closes_the_case_once():
 
 
 @pytest.mark.spec("CEH-04-018")
-def test_the_case_close_follows_an_ownership_transfer():
+def test_the_case_close_follows_an_ownership_transfer() -> None:
     """The owner is read when the ``Leave`` is: the new one closes the case."""
     ledger = Ledger()
     ledger.standard_genesis()
@@ -687,7 +700,7 @@ def test_the_case_close_follows_an_ownership_transfer():
 
 
 @pytest.mark.spec("CEH-04-005")
-def test_activation_starts_the_embargo_and_the_owner_agrees():
+def test_activation_starts_the_embargo_and_the_owner_agrees() -> None:
     ledger = Ledger()
     ledger.standard_genesis()
     ledger.add_status(OWNER, status("owner-v", OWNER, "VALID"))
@@ -713,7 +726,7 @@ def test_activation_starts_the_embargo_and_the_owner_agrees():
 
 
 @pytest.mark.spec("CEH-04-005")
-def test_a_shorter_revision_carries_every_signatory_over():
+def test_a_shorter_revision_carries_every_signatory_over() -> None:
     """A revision ending no later is agreed by containment (CM-10-001)."""
     ledger = Ledger()
     ledger.standard_genesis()
@@ -734,63 +747,83 @@ def test_a_shorter_revision_carries_every_signatory_over():
 @pytest.mark.spec("CEH-04-007")
 @pytest.mark.spec("CEH-03-015")
 @pytest.mark.spec("CEH-06-006")
-def test_an_end_time_exit_carries_its_reason_and_deadline_and_no_cause():
+def test_an_end_time_exit_carries_its_cause_and_deadline() -> None:
     ledger = Ledger()
     ledger.standard_genesis()
     ledger.add_status(OWNER, status("owner-v", OWNER, "VALID"))
     ledger.add(
-        "remove_embargo_event_from_case",
-        "Remove",
+        "terminate_embargo_on_case",
+        "Update",
         CM,
-        embargo(),
-        content="END_TIME_REACHED",
+        ended_embargo(cause={"kind": "END_TIME_REACHED"}),
     )
     (event,) = ledger.history().of_kind(EventKind.EMBARGO_EXIT)
-    assert event.exit_reason is TerminationReason.END_TIME_REACHED
-    assert event.exit_cause is None
+    assert event.ended_at_end_time
+    assert event.exit_cause == {"kind": "END_TIME_REACHED"}
     assert event.deadline == datetime.fromisoformat(EMBARGO_END)
     assert event.embargo_id == EMBARGO
-    assert (
-        event.semantic_type is MessageSemantics.REMOVE_EMBARGO_EVENT_FROM_CASE
-    )
+    assert event.semantic_type is MessageSemantics.TERMINATE_EMBARGO_ON_CASE
 
 
 @pytest.mark.spec("CEH-04-006")
 @pytest.mark.spec("CEH-04-007")
-def test_an_early_exit_carries_its_cause_as_recorded():
+def test_an_early_exit_carries_its_cause_as_recorded() -> None:
     cause = {"kind": "THREAT_SIGNAL", "signals": ["P", "X"]}
     ledger = Ledger()
     ledger.standard_genesis()
     ledger.add_status(OWNER, status("owner-v", OWNER, "VALID"))
     ledger.add(
-        "remove_embargo_event_from_case",
-        "Remove",
+        "terminate_embargo_on_case",
+        "Update",
         OWNER,
-        embargo(),
-        content="EARLY",
-        terminationCause=cause,
+        ended_embargo(cause=cause),
     )
-    # The CASE_MANAGER's own Remove of the same embargo is not a second exit.
+    # The CASE_MANAGER's own Update of the same embargo is not a second exit.
     ledger.add(
-        "remove_embargo_event_from_case",
-        "Remove",
+        "terminate_embargo_on_case",
+        "Update",
         CM,
-        embargo(),
-        content="EARLY",
-        terminationCause=cause,
+        ended_embargo(cause=cause),
     )
     (event,) = ledger.history().of_kind(EventKind.EMBARGO_EXIT)
-    assert event.exit_reason is TerminationReason.EARLY
+    assert not event.ended_at_end_time
     assert event.exit_cause == cause
     assert event.deadline is None
     assert GapLabel.STAMPED_WHEN_NEXT_HANDLED not in event.gaps
 
 
-def test_an_exit_with_no_reason_is_reported_unreadable():
+@pytest.mark.spec("CEH-04-006")
+@pytest.mark.parametrize(
+    "ended",
+    [ended_embargo(), ended_embargo(cause=None)],
+    ids=["termination-naming-no-cause", "no-termination"],
+)
+def test_an_exit_with_no_cause_is_reported_unreadable(
+    ended: dict[str, object],
+) -> None:
+    """Every termination Update names its cause (ADR-0203), so an exit
+    that names none is no reading of an end, early or not."""
+    ledger = Ledger()
+    ledger.standard_genesis()
+    index = ledger.add("terminate_embargo_on_case", "Update", CM, ended)
+    history = ledger.history()
+    assert history.of_kind(EventKind.EMBARGO_EXIT) == []
+    assert [u.log_index for u in history.unreadable_entries] == [index]
+
+
+@pytest.mark.parametrize(
+    "cause", ["END_TIME_REACHED", {"signals": ["P"]}, {"kind": ["OTHER"]}]
+)
+def test_an_exit_whose_cause_names_no_kind_is_reported_unreadable(
+    cause: dict[str, list[str]] | str,
+) -> None:
     ledger = Ledger()
     ledger.standard_genesis()
     index = ledger.add(
-        "remove_embargo_event_from_case", "Remove", CM, embargo()
+        "terminate_embargo_on_case",
+        "Update",
+        CM,
+        ended_embargo(cause=cause),
     )
     history = ledger.history()
     assert history.of_kind(EventKind.EMBARGO_EXIT) == []
@@ -807,7 +840,7 @@ class TestGapLabels:
 
     @pytest.mark.spec("CEH-03-011")
     @pytest.mark.spec("CEH-06-005")
-    def test_events_seated_by_the_creation_sequence_are_labelled(self):
+    def test_events_seated_by_the_creation_sequence_are_labelled(self) -> None:
         history = _vendor_ledger().history()
         owner_r, reporter_a = (
             history.for_participant(OWNER)[0],
@@ -828,7 +861,9 @@ class TestGapLabels:
     @pytest.mark.spec("CEH-03-012")
     @pytest.mark.spec("CEH-03-014")
     @pytest.mark.spec("CEH-06-005")
-    def test_public_state_is_stamped_at_adoption_and_x_and_a_out_of_band(self):
+    def test_public_state_is_stamped_at_adoption_and_x_and_a_out_of_band(
+        self,
+    ) -> None:
         ledger = _vendor_ledger()
         # The vendor's own report of P, X and A is not the case's public state.
         reported = ledger.add_status(
@@ -871,19 +906,18 @@ class TestGapLabels:
         ],
     )
     def test_an_end_time_exit_by_the_case_manager_is_stamped_when_next_handled(
-        self, claimed
-    ):
+        self, claimed: str
+    ) -> None:
         """Every CASE_MANAGER end-time exit, whichever path: the stamp may lag
         the deadline, which the event carries (CEH-03-013, CEH-03-015)."""
         ledger = Ledger()
         ledger.standard_genesis()
         ledger.add_status(OWNER, status("owner-v", OWNER, "VALID"))
         ledger.add(
-            "remove_embargo_event_from_case",
-            "Remove",
+            "terminate_embargo_on_case",
+            "Update",
             CM,
-            embargo(),
-            content="END_TIME_REACHED",
+            ended_embargo(cause={"kind": "END_TIME_REACHED"}),
             claimed=claimed,
         )
         (event,) = ledger.history().of_kind(EventKind.EMBARGO_EXIT)
@@ -896,7 +930,7 @@ class TestGapLabels:
 # ---------------------------------------------------------------------------
 
 
-def test_an_unknown_semantic_type_is_reported_and_the_rest_derived():
+def test_an_unknown_semantic_type_is_reported_and_the_rest_derived() -> None:
     ledger = _vendor_ledger()
     odd = ledger.add(
         "frobnicate_case", "Add", VENDOR, status("x", VENDOR, "VALID")
@@ -909,18 +943,17 @@ def test_an_unknown_semantic_type_is_reported_and_the_rest_derived():
 
 
 @pytest.mark.spec("CEH-04-010")
-def test_joining_after_the_embargo_ended_implies_no_consent():
+def test_joining_after_the_embargo_ended_implies_no_consent() -> None:
     """The Invite named the embargo, but it ended before the answer."""
     ledger = Ledger()
     ledger.standard_genesis()
     ledger.add_status(OWNER, status("owner-v", OWNER, "VALID"))
     _invited(ledger)
     ledger.add(
-        "remove_embargo_event_from_case",
-        "Remove",
+        "terminate_embargo_on_case",
+        "Update",
         OWNER,
-        embargo(),
-        content="EARLY",
+        ended_embargo(cause={"kind": "OTHER"}),
     )
     ledger.add(
         "accept_invite_actor_to_case",
@@ -933,7 +966,7 @@ def test_joining_after_the_embargo_ended_implies_no_consent():
 
 
 @pytest.mark.spec("CEH-04-010")
-def test_a_joined_record_with_no_acceptance_releases_the_held_state():
+def test_a_joined_record_with_no_acceptance_releases_the_held_state() -> None:
     """A merge hole hid the acceptance: no joining event, the state stays."""
     ledger = Ledger()
     ledger.standard_genesis()
@@ -957,7 +990,9 @@ def test_a_joined_record_with_no_acceptance_releases_the_held_state():
 
 
 @pytest.mark.spec("CEH-04-010")
-def test_with_no_embargo_seen_joining_agrees_to_the_one_the_invite_names():
+def test_with_no_embargo_seen_joining_agrees_to_the_one_the_invite_names() -> (
+    None
+):
     """A merge missing the genesis: the Invite's embargo is the evidence."""
     ledger = Ledger()
     ledger.genesis(
@@ -984,7 +1019,7 @@ def test_with_no_embargo_seen_joining_agrees_to_the_one_the_invite_names():
 
 
 @pytest.mark.spec("CEH-03-006")
-def test_an_entry_with_no_commit_stamp_is_reported_unreadable():
+def test_an_entry_with_no_commit_stamp_is_reported_unreadable() -> None:
     ledger = _vendor_ledger()
     index = ledger.add_status(VENDOR, status("v-v", VENDOR, "VALID", vf="vf"))
     del ledger.entries[index]["published"]
@@ -995,12 +1030,10 @@ def test_an_entry_with_no_commit_stamp_is_reported_unreadable():
     assert not any(e.log_index == index for e in history.events)
 
 
-def test_an_exit_naming_no_embargo_with_none_in_force_is_unreadable():
+def test_an_exit_naming_no_embargo_with_none_in_force_is_unreadable() -> None:
     ledger = Ledger()
     ledger.genesis([], with_embargo=False)
-    index = ledger.add(
-        "remove_embargo_event_from_case", "Remove", CM, None, content="EARLY"
-    )
+    index = ledger.add("terminate_embargo_on_case", "Update", CM, None)
     history = ledger.history()
     assert history.of_kind(EventKind.EMBARGO_EXIT) == []
     assert [u.log_index for u in history.unreadable_entries] == [index]
@@ -1011,17 +1044,18 @@ def test_an_exit_naming_no_embargo_with_none_in_force_is_unreadable():
 # ---------------------------------------------------------------------------
 
 
-def test_an_end_time_exit_not_committed_by_the_case_manager_is_unlabelled():
+def test_an_end_time_exit_not_committed_by_the_case_manager_is_unlabelled() -> (
+    None
+):
     """Only the CASE_MANAGER's own exit is a deadline it found late."""
     ledger = Ledger()
     ledger.standard_genesis()
     ledger.add_status(OWNER, status("owner-v", OWNER, "VALID"))
     ledger.add(
-        "remove_embargo_event_from_case",
-        "Remove",
+        "terminate_embargo_on_case",
+        "Update",
         OWNER,
-        embargo(),
-        content="END_TIME_REACHED",
+        ended_embargo(cause={"kind": "END_TIME_REACHED"}),
     )
     (event,) = ledger.history().of_kind(EventKind.EMBARGO_EXIT)
     assert event.gaps == []
@@ -1029,7 +1063,7 @@ def test_an_end_time_exit_not_committed_by_the_case_manager_is_unlabelled():
 
 
 @pytest.mark.spec("CEH-04-008")
-def test_an_implied_agreement_never_overrides_a_refusal():
+def test_an_implied_agreement_never_overrides_a_refusal() -> None:
     """A joiner that declined the embargo first stays declined (CM-11-001)."""
     ledger = Ledger()
     ledger.standard_genesis()
@@ -1053,7 +1087,9 @@ def test_an_implied_agreement_never_overrides_a_refusal():
 
 
 @pytest.mark.spec("CEH-04-005")
-def test_an_activation_with_none_in_force_replaces_nothing_and_starts_once():
+def test_an_activation_with_none_in_force_replaces_nothing_and_starts_once() -> (
+    None
+):
     ledger = Ledger()
     ledger.genesis(
         [
@@ -1075,16 +1111,15 @@ def test_an_activation_with_none_in_force_replaces_nothing_and_starts_once():
 
 
 @pytest.mark.spec("CEH-04-005")
-def test_ending_an_embargo_not_in_force_leaves_the_one_in_force():
+def test_ending_an_embargo_not_in_force_leaves_the_one_in_force() -> None:
     ledger = Ledger()
     ledger.standard_genesis()
     ledger.add_status(OWNER, status("owner-v", OWNER, "VALID"))
     ledger.add(
-        "remove_embargo_event_from_case",
-        "Remove",
+        "terminate_embargo_on_case",
+        "Update",
         OWNER,
-        embargo(EMBARGO_2),
-        content="EARLY",
+        ended_embargo(EMBARGO_2, cause={"kind": "OTHER"}),
     )
     _invited(ledger)
     ledger.add(
@@ -1106,7 +1141,7 @@ def test_ending_an_embargo_not_in_force_leaves_the_one_in_force():
 
 
 @pytest.mark.spec("CEH-03-008")
-def test_an_unparseable_claimed_time_reads_as_absent():
+def test_an_unparseable_claimed_time_reads_as_absent() -> None:
     ledger = _vendor_ledger()
     index = ledger.add(
         "add_participant_status_to_participant",
@@ -1119,7 +1154,7 @@ def test_an_unparseable_claimed_time_reads_as_absent():
     assert event.claimed_at is None
 
 
-def test_times_with_no_offset_read_as_utc_and_compare():
+def test_times_with_no_offset_read_as_utc_and_compare() -> None:
     """A revision whose end time has no offset is compared, not a crash."""
     ledger = Ledger()
     ledger.standard_genesis()
@@ -1173,7 +1208,9 @@ def test_times_with_no_offset_read_as_utc_and_compare():
         ),
     ],
 )
-def test_an_unreadable_record_is_reported_and_the_rest_derived(record, reason):
+def test_an_unreadable_record_is_reported_and_the_rest_derived(
+    record: dict[str, list | str] | dict[str, str], reason: str
+) -> None:
     ledger = _vendor_ledger()
     odd = ledger.add(
         "add_participant_status_to_participant", "Add", VENDOR, record
@@ -1189,12 +1226,12 @@ def test_an_unreadable_record_is_reported_and_the_rest_derived(record, reason):
     assert any(e.log_index == later for e in history.events)
 
 
-def test_each_nameless_participant_record_is_reported():
+def test_each_nameless_participant_record_is_reported() -> None:
     ledger = _vendor_ledger()
     nameless = {"type": "CaseParticipant", "participantStatuses": []}
     odd = ledger.add(
         "add_case_participant_to_case",
-        "Add",
+        "Create",
         CM,
         {"type": "Collection", "items": [nameless, dict(nameless)]},
     )
@@ -1206,7 +1243,7 @@ def test_each_nameless_participant_record_is_reported():
     assert reported == [odd, odd]
 
 
-def test_an_embargo_reply_naming_no_embargo_is_reported():
+def test_an_embargo_reply_naming_no_embargo_is_reported() -> None:
     ledger = _vendor_ledger()
     odd = ledger.add(
         "accept_invite_to_embargo_on_case",
@@ -1219,16 +1256,15 @@ def test_an_embargo_reply_naming_no_embargo_is_reported():
     assert history.of_kind(EventKind.CONSENT_AGREED)[-1].log_index != odd
 
 
-def test_a_refusal_with_no_embargo_in_force_records_no_consent():
+def test_a_refusal_with_no_embargo_in_force_records_no_consent() -> None:
     ledger = Ledger()
     ledger.standard_genesis()
     ledger.add_status(OWNER, status("owner-v", OWNER, "VALID"))
     ledger.add(
-        "remove_embargo_event_from_case",
-        "Remove",
+        "terminate_embargo_on_case",
+        "Update",
         OWNER,
-        embargo(),
-        content="EARLY",
+        ended_embargo(cause={"kind": "OTHER"}),
     )
     _invited(ledger)
     ledger.add(
@@ -1243,7 +1279,9 @@ def test_a_refusal_with_no_embargo_in_force_records_no_consent():
 
 
 @pytest.mark.parametrize("place", ["target", "origin"])
-def test_a_stub_case_status_in_an_invite_target_is_not_the_cases(place):
+def test_a_stub_case_status_in_an_invite_target_is_not_the_cases(
+    place: str,
+) -> None:
     """A record under an Invite's target or origin is no public state."""
     ledger = _vendor_ledger()
     ledger.add(
@@ -1255,3 +1293,42 @@ def test_a_stub_case_status_in_an_invite_target_is_not_the_cases(place):
     history = ledger.history()
     assert history.excluded == []
     assert len(history.of_kind(CSEvent.P)) == 1
+
+
+@pytest.mark.spec("CEH-04-010")
+@pytest.mark.parametrize(
+    ("preview", "expected"),
+    [
+        (
+            {"embargoRegister": [{"id": "urn:uuid:e1", "status": "ACTIVE"}]},
+            "urn:uuid:e1",
+        ),
+        (
+            {"embargoRegister": [{"id": "urn:uuid:e2", "status": "ACTIVE"}]},
+            "urn:uuid:e2",
+        ),
+        ({"embargoRegister": {"type": "Redacted"}}, None),
+        ({"embargoRegister": ["urn:uuid:not-an-entry"]}, None),
+        (
+            {"embargoRegister": [{"id": "urn:uuid:e3", "status": "PROPOSED"}]},
+            None,
+        ),
+        ({}, None),
+    ],
+    ids=[
+        "entry whole",
+        "entry by id",
+        "register marked",
+        "item not an entry",
+        "no ACTIVE entry",
+        "no register",
+    ],
+)
+def test_a_stub_preview_names_the_embargo_of_its_in_force_entry(
+    preview: dict, expected: str | None
+) -> None:
+    """The Invite's preview is read for the in-force entry alone; anything
+    else names no embargo (CM-17-002)."""
+    from vultron.measure.history.derive import _in_force_embargo_of
+
+    assert _in_force_embargo_of(preview) == expected

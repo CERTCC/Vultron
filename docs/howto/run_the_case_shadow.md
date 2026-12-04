@@ -43,16 +43,31 @@ To run the tool without Docker, run `uv run vultron-shadow` from the repository 
 It listens on `127.0.0.1:8501`; `--port` changes the port.
 
 The tool writes its log to standard error, at `INFO` and above; `--log-level DEBUG` adds a record for each ledger entry it reads.
-A log record names the case, its activity and actor ids, and the case's tracker reference, such as its VINCE case URL.
+A log record names the case, its activity and actor ids, and the case's tracker reference, such as its Vulnerability Information and Coordination Environment (VINCE) case URL.
 The tool removes the case's content, such as a title, a description, or a contact name, from each log record.
 It removes a whole value, or a whole line of a value, wherever a record quotes it.
 You can share the log records to report a problem.
 
 ---
 
-## Step 2: Read a Vultron case
+## Step 2: Choose a source
 
-With no connector set, the tool reads Vultron case-ledger files: the JSON Lines files a Case Manager's case ledger is written to.
+The **Source** menu at the side of the page sets where the tool reads a case from.
+The page opens on **Recorded demo cases**.
+Choose another source at any time; the tool does not restart.
+When you choose another source, or type another node, the page drops the case you entered and its standing, so a case from one source never shows as if another source sent it.
+
+| Source | What the tool reads |
+|---|---|
+| **Recorded demo cases** | Vultron case-ledger files, such as the committed demo recordings. |
+| **VINCE** | Cases in VINCE, through its connector. See [Step 5](#step-5-read-a-case-from-vince). |
+| **A running Vultron node** | A case's ledger on a running Vultron node, followed live. See [Read a case from a running Vultron node](#read-a-case-from-a-running-vultron-node). |
+
+---
+
+## Step 3: Read a recorded case
+
+The recorded demo cases are Vultron case-ledger files: the JSON Lines files a Case Manager's case ledger is written to.
 The Compose service reads the committed demo recordings under `ui/src/recordings/`, and the **Case** box lists them.
 Pick one, such as `rcvv-embargo/case-actor.jsonl`.
 
@@ -65,16 +80,19 @@ A Vultron ledger needs no translation, so its **Not translated**, **Inferred**, 
 ### Read a case from a running Vultron node
 
 The tool can also read a case's ledger from a running Vultron node in prototype run mode.
-Set these environment variables in the shell that starts the tool:
+Choose **A running Vultron node** in the **Source** menu, then fill in two fields:
 
-| Variable | Value |
+| Field | Value |
 |---|---|
-| `VULTRON_SHADOW__NODE_URL` | The node's API root, such as `http://case-actor:7999/api/v2`. The tool refuses a URL that has a user name, a password, a query, or a fragment. |
-| `VULTRON_SHADOW__NODE_ACTOR_ID` | The Case Manager on that node whose ledger the tool reads, such as `case-actor`. The tool refuses an id that names no actor. |
+| **Node API root** | The node's API root, such as `http://case-actor:7999/api/v2`. The tool refuses a URL that has a user name, a password, a query, or a fragment. |
+| **Case Manager actor id** | The Case Manager on that node whose ledger the tool reads, such as `case-actor`. The tool refuses an id that names no actor. |
 
-Set both variables, or neither.
-With both set and no connector set, type the case's id on that node in the **Case** box.
+The tool fills in both fields from `VULTRON_SHADOW__NODE_URL` and `VULTRON_SHADOW__NODE_ACTOR_ID` when they are set, and you can type other values.
+If the tool refuses a value, the menu shows why, and the tool sends no request.
+Type the case's id on that node in the **Case** box.
 The tool then follows the case live: the page shows the case's new standing each time the node adds an entry to the case's ledger.
+The case narrative gains a line for that entry and keeps every line before it.
+When you have picked an earlier point of the case, as Step 4 describes, a new entry adds its line and the scoreboard stays at the point you picked.
 The tool sends the node only `GET` requests of the case's demo ledger event-stream endpoint.
 When the connection drops, the tool connects again and asks only for the entries after the last one it received.
 A node that is not in prototype run mode does not serve that endpoint, so the tool shows an error that names the node and the case.
@@ -84,61 +102,123 @@ The page keeps the case's last accepted standing below the error.
 When the node stops, or the tool cannot connect to it again, the page marks that standing as no longer live.
 
 To follow a case on the demo stack, start the stack in `docker/docker-compose-multi-actor.yml` as `docker/README.md` describes.
-Then, from the `docker/` directory, start the tool with the node variables set:
-
-```bash
-VULTRON_SHADOW__NODE_URL=http://case-actor:7999/api/v2 \
-VULTRON_SHADOW__NODE_ACTOR_ID=case-actor \
-docker compose up shadow
-```
-
+Then start the tool with `docker compose up shadow`, choose **A running Vultron node**, and type `http://case-actor:7999/api/v2` and `case-actor`.
 The `shadow` service joins the demo stack's network, so it reaches the Case Manager by its service name.
 It still has no volume, and it still publishes its port on the loopback interface only.
 
 ---
 
-## Step 3: Read the scoreboard
+## Step 4: Read the scoreboard
 
-The page shows the case as it stands at its last ledger entry.
+The page shows the case as it stands at its last ledger entry, unless you pick an earlier point, as the end of this step describes.
 
 - The top row shows the case's embargo state and its public state: whether the public is aware, whether an exploit is public, and whether attacks are observed.
-- **Participants** lists each participant with its roles, its report state, and, for a Vendor, its case state and a count of the desiderata met (✅), broken (❌), and still open (⏳), and of those it cannot know (❔) when the source cannot observe an event.
-- **Desiderata** lists each of the twelve desiderata in words, with one column for each Vendor.
+  Below it, each of the two states is marked on a small map of its state machine, so you can see where the case could go next.
+- **Participants** lists each participant with its roles and its report state.
+  For a Vendor, it also shows the [Vendor Fix Path](../reference/glossary.md#cs-model-details) (vendor aware, fix ready, fix deployed) and a count of the desiderata met (✅), broken (❌), and still open (⏳).
+  The count also shows the desiderata it cannot know (❔) when the source cannot observe an event, and those it cannot score (▫️) when the Vendor's case stands in no state of the chance model.
+  For a Vendor with desiderata it cannot score, **Not scored because** names the rule of the chance model that the Vendor's case breaks.
+  Below the table, one tab for each participant marks its report state and its vendor fix path on the maps of their state machines.
+  Hover over a state or an arrow on a map to read it in words.
+  When the source cannot observe an event, such as a fix being ready, the page reads it as unknown (❔) and marks every state the case could be in with a dashed border.
+- **Desiderata** lists in words each desideratum that move advice weighs, with one column for each Vendor.
+  These are the twelve original desiderata, the report-handling desiderata, and the embargo desiderata of [Desiderata from the Process Models](../topics/measuring_cvd/process_model_desiderata.md).
+  Each group of equivalent desiderata shows once, under its first: Embargo Start before Public Awareness also stands for Embargo Start before Exploit Public and before Attacks Observed.
+  A desideratum that applies only on some paths shows as met when the case can no longer take such a path, as the case score counts it.
+  For example, Report Acceptance before Public Awareness applies only to a report that reaches Valid, so it shows as met for a report that the Vendor closes before it reaches Valid.
+  Of the multi-party desiderata, every Vendor's fix before public awareness is each Vendor's Fix Ready before Public Awareness row.
+  The table leaves out the other one, that every Vendor is aware before any fix is ready, because move advice does not use it.
 - **Move advice** puts each open move in one of three bands, by the method that [Move Bands Against Pathology Cases](../topics/measuring_cvd/move_bands.md) tests.
   A move's band is set by its end desiderata, or by its embargo desiderata when it changes no end desideratum.
   A **Harm-free** move raises at least one Vendor above the chance value and lowers none.
   A **Trade-off** move raises one Vendor at another's cost.
   An **Unhelpful** move raises no Vendor; its band is closed until you open it.
-- In the harm-free and trade-off bands, each move's row is shaded by its layer, with layer 1 the darkest.
-  Layer 1 holds the moves that no other open move beats, and each move in a lighter layer is beaten by a move in a darker one.
+- In the harm-free and trade-off bands, each move's row is shaded by its layer.
+  Above its rows, each band shows a color legend labeled from better (layer 1) to dominated (deeper layers).
+  The legend has one numbered cell per layer, in the shade that layer's rows take.
+  The two bands use different color maps, so compare a row only with its own band's legend.
+  Layer 1 holds the moves that no other open move beats, and each move in a deeper layer is beaten by a move in layer 1.
   A ⭐ marks a top move: a harm-free or trade-off move in layer 1.
   A 👉 marks a coordinator's move that none of the coordinator's other moves beats.
-  Choose the darkest move in the highest band that has one.
+  Prefer the harm-free band; inside a band, moves at the 'better' end are dominated by no other move.
 - **Harms by vendor** lists each Vendor that a move leaves below the chance value, in its end or its embargo desiderata, with how far below.
   A harm-free move can still harm a Vendor's embargo desiderata when its end desiderata decide its band.
   A negative value means worse than the chance value, not a broken desideratum.
   A trade-off move that a harm-free move beats says so under **Dominated by**.
 - **Moves with no band** lists each other move a participant can make, with the reason it has no band.
   The tool never adds the Vendors' values into one score, and never ranks the moves by one.
+- **Action rules** lists, for each Vendor, the authored action rules that match the Vendor's position, as [Recommended Action Rules for CVD](../topics/other_uses/action_rules.md) numbers them.
+  Each rule is compared with its move's band for that Vendor: an agreement (✅) when the move is harm-free for it, a rule disagreement (⚠️) when the move is unhelpful for it.
+  A misplaced rule (⚠️) names a move that the state machines do not allow there, or one that the rule's roles may not make.
+  An unclaimed move (💡) is harm-free for the Vendor, and no matching rule names it.
+  A warning above the table counts the flagged rows; neither the rule nor the band is ground truth, so you judge which one is wrong.
+- **Rules with no number**, a closed group below the action rules, lists the rules that no band can check, with the reason: an action that changes no state, a step that happens anyway, or a rule that names no desideratum.
+  A rule that reads a Vendor's consent to an embargo, which the reading does not hold, shows as undecided (❔).
+  A rule never removes a move from the bands.
+  [Action Rules Against Move Advice](../topics/measuring_cvd/action_rule_comparison.md) gives the same comparison at every position of one Vendor.
 
 A ledger with a missing entry shows the missing entry instead of a standing, because a measure over a history with a gap is wrong.
 
+Below the scoreboard, **Case narrative** tells who did what, when, and which states it changed, with one line for each ledger entry in ledger order.
+The tool reads each line from the ledger; nobody writes it by hand.
+
+- **#** is the entry's log index.
+- **Hindsight** grades the step the entry took against the move advice that was open just before it, as the table after this list shows.
+- **Hindsight note** names the move the mark graded, and says why a line is not graded.
+  A sub-optimal move that a harm-free move beats says that a harm-free move did as well.
+- **Time** is the time the actor's activity claims, and **Committed** shows the Case Manager's commit stamp only where it differs.
+- **Actor**, **Activity** and **Object** name who acted, the phrase for the entry's semantic type, and what the activity names.
+- **State changes** lists each state the entry moved: a participant's report state (RM) and its fix path and deployment (VFD), and the case's embargo state (EM) and public state (PXA).
+  A `?` in a VFD or PXA state is an event the source never records, which the page reads as unknown.
+- **Notes**, when shown, says what the tool could not read in an entry.
+
+| Mark | The step the entry took |
+|---|---|
+| ⭐ best | A layer-1 move of the first band, harm-free then trade-off, that holds any move, so a trade-off move is best when no harm-free move was open. |
+| 👍 good | Any other harm-free move. |
+| ⚠️ sub-optimal | Any other trade-off move. |
+| ➖ neutral | An unhelpful move that changes no Vendor's values, or a move that keeps every state, such as a second embargo proposal. |
+| 👎 bad | An unhelpful move that leaves a Vendor below the chance value. |
+| 🎲 not graded | An event no participant chooses: an exploit made public, attacks observed, or the public becoming aware of the vul, unless an embargo ended on its own terms before that. |
+| 💬 not graded | An act that is not a move, such as a note, or a participant's answer to an embargo invitation. |
+
+The icons differ in shape, so you can read them without color.
+A best, good or sub-optimal mark also takes the shade its layer has on its band's legend.
+The ledger records that the public became aware of the vul, but not whether a participant published it or it leaked.
+So the entry that makes the case public is 🎲, except after an embargo that ended on its own terms, at its end time or because a fix was ready or deployed.
+That entry is graded as a participant's publication.
+A public exploit always makes the public aware, so the entry where the public becomes aware after a public exploit, or together with one, is 🎲.
+A later publication changes no state, so it is 💬.
+
+To see whether a better move was open earlier, pick a narrative line in **Show the case as it stood just after**, above the scoreboard.
+The scoreboard then shows the case as it stood just after that entry: its states and their maps, its participants and their tabs, its desiderata, its move bands with their color legends, and its action rules, worked out from the entries up to that line only.
+A note above the scoreboard names the entry, and the case narrative still lists every entry.
+A point before a missing entry has a standing, even when the whole ledger shows the missing entry instead.
+Pick **Now** to see where the case stands at its last entry again.
+The tool keeps one pick at a time.
+Another case shows where it stands now, and coming back to the first case shows its pick again.
+Picking a point in another case, or choosing another source, drops the pick.
+
 ---
 
-## Step 4: Read a case from an outside system
+## Step 5: Read a case from VINCE
 
-An outside system, such as the Vulnerability Information and Coordination Environment (VINCE), reaches the tool through a connector: an installed package that implements a case reader.
-To read through one, install its package and set these environment variables in the shell that starts the tool:
+VINCE reaches the tool through a connector: an installed package that implements a case reader.
+The VINCE connector is installed with the tool.
+The **Source** menu always lists **VINCE**, and you can choose it only when these environment variables are set in the shell that starts the tool:
 
 | Variable | Value |
 |---|---|
-| `VULTRON_SHADOW__CONNECTOR` | The connector's entry-point name. |
 | `VULTRON_VINCE__BASE_URL` | Your own VINCE API base URL. |
 | `VULTRON_VINCE__API_TOKEN` | Your own VINCE API credential. |
 
-The Compose service passes each of these variables through from your shell by name, so no value is written to any file.
-The credential is read only from the environment, never from a configuration file.
+Without them, the menu marks **VINCE** as not set up, and choosing it says which variables to set.
+The page has no field for the credential: the tool reads it only from the environment, never from the page or a configuration file.
+The Compose service passes each variable through from your shell by name, so no value is written to any file.
 You see only the cases your own credential can see in VINCE.
+
+To read another outside system instead, install its connector package and set `VULTRON_SHADOW__CONNECTOR` to the connector's entry-point name.
+The **Source** menu then offers that system in place of VINCE.
 
 Development work, including Coding Agent sessions, uses a test VINCE instance with test credentials, never production VINCE.
 

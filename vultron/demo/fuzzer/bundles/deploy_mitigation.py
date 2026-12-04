@@ -85,13 +85,13 @@ def _stochastic_deploy_mitigation(name: str) -> py_trees.behaviour.Behaviour:
 
 
 DEPLOY_MITIGATION_STOCHASTIC = DeployMitigationCallOutBundle(
-    prioritize_deployment_factory=_stochastic_prioritize_deployment,  # type: ignore[arg-type]
-    monitoring_requirement_factory=_stochastic_monitoring_requirement,  # type: ignore[arg-type]
-    monitor_deployment_factory=_stochastic_monitor_deployment,  # type: ignore[arg-type]
-    no_new_deployment_info_factory=_stochastic_no_new_deployment_info,  # type: ignore[arg-type]
-    mitigation_deployed_factory=_stochastic_mitigation_deployed,  # type: ignore[arg-type]
-    mitigation_available_factory=_stochastic_mitigation_available,  # type: ignore[arg-type]
-    deploy_mitigation_factory=_stochastic_deploy_mitigation,  # type: ignore[arg-type]
+    prioritize_deployment_factory=_stochastic_prioritize_deployment,
+    monitoring_requirement_factory=_stochastic_monitoring_requirement,
+    monitor_deployment_factory=_stochastic_monitor_deployment,
+    no_new_deployment_info_factory=_stochastic_no_new_deployment_info,
+    mitigation_deployed_factory=_stochastic_mitigation_deployed,
+    mitigation_available_factory=_stochastic_mitigation_available,
+    deploy_mitigation_factory=_stochastic_deploy_mitigation,
 )
 """Stochastic bundle: all nodes use probabilistic fuzzer classes."""
 

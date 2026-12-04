@@ -60,7 +60,7 @@ class CallOutBackendFactory(Protocol):
     Any callable satisfying this signature is a valid backend — plain lambda
     functions, module-level functions, and classes with ``__call__`` all
     qualify.  No central registration, inheritance, or decorator is required.
-    Static type checking via pyright/mypy is the validation mechanism.
+    Static type checking via pyright is the validation mechanism.
 
     This is the single contract that keeps the core DETERMINISTIC backends
     (:class:`~vultron.core.behaviors.call_out.nodes.AlwaysSucceed` /

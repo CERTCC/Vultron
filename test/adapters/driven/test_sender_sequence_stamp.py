@@ -47,6 +47,7 @@ from vultron.wire.as2.factories import (
     add_note_to_case_activity,
     refusal_notice_activity,
 )
+from vultron.wire.as2.vocab.base.objects.activities.transitive import as_Add
 from vultron.wire.as2.vocab.base.objects.object_types import as_Note
 
 
@@ -110,7 +111,8 @@ def test_a_number_whose_body_is_never_sealed_is_given_back() -> None:
         at=authored_at(),
     )
 
-    with pytest.raises(_Abort):
+    # PT012: the body runs in the context manager under test.
+    with pytest.raises(_Abort):  # noqa: PT012
         with dl.transaction():
             assert with_outbound_stamps(dl, note).sender_sequence == 1
             raise _Abort
@@ -166,7 +168,7 @@ def test_a_stale_expected_number_never_moves_the_count_down() -> None:
     assert allocate_sender_sequence(dl, net.case_id, OWNER) == 4
 
 
-def _bare_note(net: LedgerNetwork, tag: str, *, to: object) -> Any:
+def _bare_note(net: LedgerNetwork, tag: str, *, to: object) -> as_Add:
     return add_note_to_case_activity(
         make(as_Note, id_=f"{net.case_id}/notes/{tag}", context=net.case_id),
         target=net.case_id,
@@ -200,7 +202,9 @@ def test_an_activity_to_the_participants_collection_is_numbered() -> None:
 
 
 @pytest.mark.spec("SYNC-21-003")
-def test_a_trigger_whose_seal_fails_gives_its_number_back(monkeypatch) -> None:
+def test_a_trigger_whose_seal_fails_gives_its_number_back(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     net = _network("seal-fails")
 
     def _fail(*_args: object, **_kwargs: object) -> str:

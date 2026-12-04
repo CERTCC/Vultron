@@ -13,6 +13,7 @@ import logging
 import os
 import subprocess
 from pathlib import Path
+from typing import Any
 
 import pytest
 import yaml
@@ -68,7 +69,7 @@ def _git(repo: Path, *args: str) -> str:
     ).stdout
 
 
-def _spec(spec_id: str, kind: str = "protocol", **extra) -> dict:
+def _spec(spec_id: str, kind: str = "protocol", **extra: Any) -> dict:
     return {
         "id": spec_id,
         "priority": "MUST",
@@ -113,20 +114,20 @@ def _repo(tmp_path: Path, specs: list[dict], markers: list[str]) -> Path:
     return repo
 
 
-def _coverage(repo: Path):
+def _coverage(repo: Path) -> GrowthCheck:
     return added_since_base(
         uncovered_implementer_ids, repo_root=repo, paths=("specs", "test")
     )
 
 
-def _suppressions(repo: Path):
+def _suppressions(repo: Path) -> GrowthCheck:
     return added_since_base(
         missing_story_suppression_carriers, repo_root=repo, paths=("specs",)
     )
 
 
 @pytest.fixture(autouse=True)
-def _no_ci_base_ref(monkeypatch):
+def _no_ci_base_ref(monkeypatch: pytest.MonkeyPatch) -> None:
     """Run as a local checkout would, even when the suite runs in CI."""
     monkeypatch.delenv(BASE_REF_ENV, raising=False)
     monkeypatch.delenv(CI_ENV, raising=False)
@@ -145,7 +146,7 @@ def _kind_change_drops(repo: Path) -> frozenset[str] | None:
 
 
 @pytest.fixture
-def coverage_repo(tmp_path):
+def coverage_repo(tmp_path: Path) -> Path:
     """Base: TST-01-001 covered, TST-01-002 uncovered, TST-01-003 project."""
     return _repo(
         tmp_path,
@@ -159,7 +160,7 @@ def coverage_repo(tmp_path):
 
 
 @pytest.mark.spec("SR-05-005")
-def test_coverage_unchanged_adds_nothing(coverage_repo):
+def test_coverage_unchanged_adds_nothing(coverage_repo: Path) -> None:
     check = _coverage(coverage_repo)
     assert check.skipped is None
     assert check.added == frozenset()
@@ -168,7 +169,9 @@ def test_coverage_unchanged_adds_nothing(coverage_repo):
 
 @pytest.mark.spec("SR-05-009")
 @pytest.mark.spec("SR-05-005")
-def test_coverage_new_protocol_spec_without_marker_is_added(coverage_repo):
+def test_coverage_new_protocol_spec_without_marker_is_added(
+    coverage_repo: Path,
+) -> None:
     _write_specs(
         coverage_repo,
         _spec("TST-01-001"),
@@ -181,13 +184,13 @@ def test_coverage_new_protocol_spec_without_marker_is_added(coverage_repo):
 
 @pytest.mark.spec("SR-05-009")
 @pytest.mark.spec("SR-05-005")
-def test_coverage_removing_last_marker_is_added(coverage_repo):
+def test_coverage_removing_last_marker_is_added(coverage_repo: Path) -> None:
     _write_markers(coverage_repo)
     assert _coverage(coverage_repo).added == {"TST-01-001"}
 
 
 @pytest.mark.spec("SR-05-005")
-def test_coverage_new_marker_is_not_an_addition(coverage_repo):
+def test_coverage_new_marker_is_not_an_addition(coverage_repo: Path) -> None:
     _write_markers(coverage_repo, "TST-01-001", "TST-01-002")
     check = _coverage(coverage_repo)
     assert check.added == frozenset()
@@ -195,7 +198,9 @@ def test_coverage_new_marker_is_not_an_addition(coverage_repo):
 
 
 @pytest.mark.spec("SR-05-005")
-def test_coverage_relabel_into_protocol_without_marker_is_added(coverage_repo):
+def test_coverage_relabel_into_protocol_without_marker_is_added(
+    coverage_repo: Path,
+) -> None:
     _write_specs(
         coverage_repo,
         _spec("TST-01-001"),
@@ -206,7 +211,9 @@ def test_coverage_relabel_into_protocol_without_marker_is_added(coverage_repo):
 
 
 @pytest.mark.spec("SR-05-005")
-def test_coverage_relabel_out_of_protocol_is_not_an_addition(coverage_repo):
+def test_coverage_relabel_out_of_protocol_is_not_an_addition(
+    coverage_repo: Path,
+) -> None:
     _write_specs(
         coverage_repo,
         _spec("TST-01-001"),
@@ -219,7 +226,9 @@ def test_coverage_relabel_out_of_protocol_is_not_an_addition(coverage_repo):
 
 
 @pytest.mark.spec("SR-05-005")
-def test_coverage_new_foundation_spec_without_marker_is_added(coverage_repo):
+def test_coverage_new_foundation_spec_without_marker_is_added(
+    coverage_repo: Path,
+) -> None:
     """foundation is guarded with protocol (ADR-0134)."""
     _write_specs(
         coverage_repo,
@@ -233,8 +242,8 @@ def test_coverage_new_foundation_spec_without_marker_is_added(coverage_repo):
 
 @pytest.mark.spec("SR-05-005")
 def test_coverage_relabel_protocol_to_foundation_keeps_its_marker(
-    coverage_repo,
-):
+    coverage_repo: Path,
+) -> None:
     """A covered protocol spec relabeled to foundation stays covered."""
     _write_specs(
         coverage_repo,
@@ -249,8 +258,8 @@ def test_coverage_relabel_protocol_to_foundation_keeps_its_marker(
 
 @pytest.mark.spec("SR-05-005")
 def test_coverage_relabel_uncovered_protocol_to_foundation_is_not_an_addition(
-    coverage_repo,
-):
+    coverage_repo: Path,
+) -> None:
     """An uncovered protocol spec relabeled to foundation was already owed."""
     _write_specs(
         coverage_repo,
@@ -264,7 +273,7 @@ def test_coverage_relabel_uncovered_protocol_to_foundation_is_not_an_addition(
 
 
 @pytest.mark.spec("SR-05-005")
-def test_coverage_retired_spec_is_not_an_addition(coverage_repo):
+def test_coverage_retired_spec_is_not_an_addition(coverage_repo: Path) -> None:
     _write_specs(
         coverage_repo, _spec("TST-01-001"), _spec("TST-01-003", "project")
     )
@@ -273,7 +282,9 @@ def test_coverage_retired_spec_is_not_an_addition(coverage_repo):
 
 @pytest.mark.spec("SR-05-010")
 @pytest.mark.spec("SR-05-005")
-def test_coverage_committed_change_is_compared_from_merge_base(coverage_repo):
+def test_coverage_committed_change_is_compared_from_merge_base(
+    coverage_repo: Path,
+) -> None:
     """A committed branch change is caught, not only an uncommitted one."""
     _git(coverage_repo, "checkout", "-q", "-b", "feature")
     _write_markers(coverage_repo)
@@ -283,8 +294,8 @@ def test_coverage_committed_change_is_compared_from_merge_base(coverage_repo):
 
 @pytest.mark.spec("SR-05-005")
 def test_coverage_without_base_ref_skips_with_logged_reason(
-    coverage_repo, caplog
-):
+    coverage_repo: Path, caplog: pytest.LogCaptureFixture
+) -> None:
     _git(coverage_repo, "update-ref", "-d", "refs/remotes/origin/main")
     _write_markers(coverage_repo)
     with caplog.at_level(logging.WARNING):
@@ -299,7 +310,9 @@ def test_coverage_without_base_ref_skips_with_logged_reason(
 
 
 @pytest.mark.spec("MS-12-011")
-def test_kind_change_dropping_its_marker_is_reported(coverage_repo):
+def test_kind_change_dropping_its_marker_is_reported(
+    coverage_repo: Path,
+) -> None:
     """protocol -> project still keeps the marker it had."""
     _write_specs(
         coverage_repo,
@@ -312,7 +325,9 @@ def test_kind_change_dropping_its_marker_is_reported(coverage_repo):
 
 
 @pytest.mark.spec("MS-12-011")
-def test_kind_change_keeping_its_marker_is_not_reported(coverage_repo):
+def test_kind_change_keeping_its_marker_is_not_reported(
+    coverage_repo: Path,
+) -> None:
     _write_specs(
         coverage_repo,
         _spec("TST-01-001", "project"),
@@ -323,7 +338,9 @@ def test_kind_change_keeping_its_marker_is_not_reported(coverage_repo):
 
 
 @pytest.mark.spec("MS-12-011")
-def test_marker_dropped_without_kind_change_is_not_this_guards(tmp_path):
+def test_marker_dropped_without_kind_change_is_not_this_guards(
+    tmp_path: Path,
+) -> None:
     """Dropping a project spec's marker with no relabel is not MS-12-011."""
     repo = _repo(tmp_path, [_spec("TST-01-001", "project")], ["TST-01-001"])
     _write_markers(repo)
@@ -331,7 +348,9 @@ def test_marker_dropped_without_kind_change_is_not_this_guards(tmp_path):
 
 
 @pytest.mark.spec("MS-12-011")
-def test_kind_change_of_unmarked_spec_is_not_reported(coverage_repo):
+def test_kind_change_of_unmarked_spec_is_not_reported(
+    coverage_repo: Path,
+) -> None:
     _write_specs(
         coverage_repo,
         _spec("TST-01-001"),
@@ -342,7 +361,7 @@ def test_kind_change_of_unmarked_spec_is_not_reported(coverage_repo):
 
 
 @pytest.mark.spec("MS-12-011")
-def test_retired_marked_spec_is_not_a_kind_change(coverage_repo):
+def test_retired_marked_spec_is_not_a_kind_change(coverage_repo: Path) -> None:
     _write_specs(
         coverage_repo, _spec("TST-01-002"), _spec("TST-01-003", "project")
     )
@@ -351,7 +370,7 @@ def test_retired_marked_spec_is_not_a_kind_change(coverage_repo):
 
 
 @pytest.mark.spec("MS-12-011")
-def test_kind_change_guard_without_base_ref_skips(coverage_repo):
+def test_kind_change_guard_without_base_ref_skips(coverage_repo: Path) -> None:
     _git(coverage_repo, "update-ref", "-d", "refs/remotes/origin/main")
     assert _kind_change_drops(coverage_repo) is None
 
@@ -360,7 +379,7 @@ def test_kind_change_guard_without_base_ref_skips(coverage_repo):
 
 
 @pytest.fixture
-def suppression_repo(tmp_path):
+def suppression_repo(tmp_path: Path) -> Path:
     """Base: TST-01-001 carries the suppression, TST-01-002 and -003 do not."""
     return _repo(
         tmp_path,
@@ -374,7 +393,7 @@ def suppression_repo(tmp_path):
 
 
 @pytest.mark.spec("MS-12-007")
-def test_suppression_unchanged_adds_nothing(suppression_repo):
+def test_suppression_unchanged_adds_nothing(suppression_repo: Path) -> None:
     check = _suppressions(suppression_repo)
     assert check.skipped is None
     assert check.added == frozenset()
@@ -382,7 +401,7 @@ def test_suppression_unchanged_adds_nothing(suppression_repo):
 
 
 @pytest.mark.spec("MS-12-007")
-def test_suppression_gained_is_added(suppression_repo):
+def test_suppression_gained_is_added(suppression_repo: Path) -> None:
     _write_specs(
         suppression_repo,
         _spec("TST-01-001", lint_suppress=_SUPPRESS),
@@ -393,7 +412,7 @@ def test_suppression_gained_is_added(suppression_repo):
 
 
 @pytest.mark.spec("MS-12-007")
-def test_suppression_on_new_spec_is_added(suppression_repo):
+def test_suppression_on_new_spec_is_added(suppression_repo: Path) -> None:
     _write_specs(
         suppression_repo,
         _spec("TST-01-001", lint_suppress=_SUPPRESS),
@@ -405,7 +424,9 @@ def test_suppression_on_new_spec_is_added(suppression_repo):
 
 
 @pytest.mark.spec("MS-12-016")
-def test_suppression_removed_is_not_an_addition(suppression_repo):
+def test_suppression_removed_is_not_an_addition(
+    suppression_repo: Path,
+) -> None:
     _write_specs(
         suppression_repo,
         _spec("TST-01-001"),
@@ -418,7 +439,9 @@ def test_suppression_removed_is_not_an_addition(suppression_repo):
 
 
 @pytest.mark.spec("MS-12-007")
-def test_suppression_relabel_in_with_suppression_is_added(suppression_repo):
+def test_suppression_relabel_in_with_suppression_is_added(
+    suppression_repo: Path,
+) -> None:
     _write_specs(
         suppression_repo,
         _spec("TST-01-001", lint_suppress=_SUPPRESS),
@@ -429,7 +452,9 @@ def test_suppression_relabel_in_with_suppression_is_added(suppression_repo):
 
 
 @pytest.mark.spec("MS-12-016")
-def test_suppression_relabel_out_is_not_an_addition(suppression_repo):
+def test_suppression_relabel_out_is_not_an_addition(
+    suppression_repo: Path,
+) -> None:
     """``relabel_spec_kinds.py`` strips the suppression with the old kind."""
     _write_specs(
         suppression_repo,
@@ -442,8 +467,8 @@ def test_suppression_relabel_out_is_not_an_addition(suppression_repo):
 
 @pytest.mark.spec("MS-12-007")
 def test_suppression_kept_through_relabel_in_is_not_an_addition(
-    suppression_repo,
-):
+    suppression_repo: Path,
+) -> None:
     """A carrier that already had the code is not new because its kind is."""
     _git(suppression_repo, "checkout", "-q", "-b", "base-project")
     _write_specs(
@@ -467,8 +492,8 @@ def test_suppression_kept_through_relabel_in_is_not_an_addition(
 
 @pytest.mark.spec("MS-12-007")
 def test_suppression_kept_through_relabel_out_is_not_an_addition(
-    suppression_repo,
-):
+    suppression_repo: Path,
+) -> None:
     """A carrier relabelled out of protocol still counts, and is not new."""
     _write_specs(
         suppression_repo,
@@ -483,8 +508,8 @@ def test_suppression_kept_through_relabel_out_is_not_an_addition(
 
 @pytest.mark.spec("MS-12-007")
 def test_suppression_without_base_ref_skips_with_logged_reason(
-    suppression_repo, caplog
-):
+    suppression_repo: Path, caplog: pytest.LogCaptureFixture
+) -> None:
     _git(suppression_repo, "update-ref", "-d", "refs/remotes/origin/main")
     _write_specs(
         suppression_repo, _spec("TST-01-001", lint_suppress=_SUPPRESS)
@@ -500,16 +525,16 @@ def test_suppression_without_base_ref_skips_with_logged_reason(
 
 
 def _marked(
-    spec_id: str, marker: str = "#1", kind: str = "project", **extra
+    spec_id: str, marker: str = "#1", kind: str = "project", **extra: Any
 ) -> dict:
     return _spec(spec_id, kind, verification_debt=marker, **extra)
 
 
-def _verified(spec_id: str, kind: str = "project", **extra) -> dict:
+def _verified(spec_id: str, kind: str = "project", **extra: Any) -> dict:
     return _spec(spec_id, kind, verification="A test proves it.", **extra)
 
 
-def _debt(repo: Path):
+def _debt(repo: Path) -> GrowthCheck:
     return debt_added_since_base(repo)
 
 
@@ -525,7 +550,7 @@ def _split_off(
 
 
 @pytest.fixture
-def debt_repo(tmp_path):
+def debt_repo(tmp_path: Path) -> Path:
     """Base: TST-01-001 carries a marker, TST-01-002 is verified."""
     return _repo(
         tmp_path, [_marked("TST-01-001"), _verified("TST-01-002")], []
@@ -533,7 +558,7 @@ def debt_repo(tmp_path):
 
 
 @pytest.mark.spec("MS-10-016")
-def test_debt_unchanged_adds_nothing(debt_repo):
+def test_debt_unchanged_adds_nothing(debt_repo: Path) -> None:
     check = _debt(debt_repo)
     assert check.skipped is None
     assert check.added == frozenset()
@@ -541,7 +566,7 @@ def test_debt_unchanged_adds_nothing(debt_repo):
 
 
 @pytest.mark.spec("MS-10-016")
-def test_debt_marker_on_new_requirement_is_added(debt_repo):
+def test_debt_marker_on_new_requirement_is_added(debt_repo: Path) -> None:
     _write_specs(
         debt_repo,
         _marked("TST-01-001"),
@@ -552,13 +577,13 @@ def test_debt_marker_on_new_requirement_is_added(debt_repo):
 
 
 @pytest.mark.spec("MS-10-016")
-def test_debt_marker_replacing_verification_is_added(debt_repo):
+def test_debt_marker_replacing_verification_is_added(debt_repo: Path) -> None:
     _write_specs(debt_repo, _marked("TST-01-001"), _marked("TST-01-002"))
     assert _debt(debt_repo).added == {"TST-01-002 verification_debt: '#1'"}
 
 
 @pytest.mark.spec("MS-10-016")
-def test_debt_marker_removed_is_not_an_addition(debt_repo):
+def test_debt_marker_removed_is_not_an_addition(debt_repo: Path) -> None:
     _write_specs(debt_repo, _verified("TST-01-001"), _verified("TST-01-002"))
     check = _debt(debt_repo)
     assert check.added == frozenset()
@@ -566,7 +591,9 @@ def test_debt_marker_removed_is_not_an_addition(debt_repo):
 
 
 @pytest.mark.spec("MS-10-016")
-def test_debt_marked_requirement_edited_is_not_an_addition(debt_repo):
+def test_debt_marked_requirement_edited_is_not_an_addition(
+    debt_repo: Path,
+) -> None:
     """Rewording a marked requirement keeps the debt the base already had."""
     edited = _marked("TST-01-001")
     edited["statement"] = "TST-01-001 MUST do another thing"
@@ -575,7 +602,9 @@ def test_debt_marked_requirement_edited_is_not_an_addition(debt_repo):
 
 
 @pytest.mark.spec("MS-10-016")
-def test_debt_marker_moved_to_another_file_is_not_an_addition(debt_repo):
+def test_debt_marker_moved_to_another_file_is_not_an_addition(
+    debt_repo: Path,
+) -> None:
     """A marker that moves with its requirement is the same item."""
     _write_specs(debt_repo, _verified("TST-01-002"))
     moved = {
@@ -598,14 +627,16 @@ def test_debt_marker_moved_to_another_file_is_not_an_addition(debt_repo):
 
 
 @pytest.mark.spec("MS-10-016")
-def test_debt_marked_requirement_renamed_is_added(debt_repo):
+def test_debt_marked_requirement_renamed_is_added(debt_repo: Path) -> None:
     """A new ID is a new requirement, so its marker is new debt."""
     _write_specs(debt_repo, _marked("TST-01-003"), _verified("TST-01-002"))
     assert _debt(debt_repo).added == {"TST-01-003 verification_debt: '#1'"}
 
 
 @pytest.mark.spec("MS-10-016")
-def test_debt_relabel_keeping_its_marker_is_not_an_addition(debt_repo):
+def test_debt_relabel_keeping_its_marker_is_not_an_addition(
+    debt_repo: Path,
+) -> None:
     """spec-lint, not this guard, fails a marker its new kind does not own."""
     _write_specs(
         debt_repo,
@@ -616,7 +647,7 @@ def test_debt_relabel_keeping_its_marker_is_not_an_addition(debt_repo):
 
 
 @pytest.mark.spec("MS-10-016")
-def test_debt_relabel_repointing_its_marker_is_added(debt_repo):
+def test_debt_relabel_repointing_its_marker_is_added(debt_repo: Path) -> None:
     """Swapping in the destination kind's owner adds debt to its backlog."""
     _write_specs(
         debt_repo,
@@ -628,8 +659,8 @@ def test_debt_relabel_repointing_its_marker_is_added(debt_repo):
 
 @pytest.mark.spec("MS-10-016")
 def test_debt_split_child_keeping_its_parents_marker_is_not_an_addition(
-    debt_repo,
-):
+    debt_repo: Path,
+) -> None:
     """Splitting a compound requirement moves its debt, it adds none."""
     _write_specs(
         debt_repo,
@@ -643,7 +674,7 @@ def test_debt_split_child_keeping_its_parents_marker_is_not_an_addition(
 
 
 @pytest.mark.spec("MS-10-016")
-def test_debt_split_grandchild_is_not_an_addition(debt_repo):
+def test_debt_split_grandchild_is_not_an_addition(debt_repo: Path) -> None:
     _write_specs(
         debt_repo,
         _marked("TST-01-001"),
@@ -656,8 +687,8 @@ def test_debt_split_grandchild_is_not_an_addition(debt_repo):
 
 @pytest.mark.spec("MS-10-016")
 def test_debt_split_grandchild_sorted_before_its_parent_is_not_an_addition(
-    debt_repo,
-):
+    debt_repo: Path,
+) -> None:
     # The grandchild's ID sorts first, so it is judged before the child it
     # names is known to be a split child; the second pass must exempt it.
     _write_specs(
@@ -672,8 +703,8 @@ def test_debt_split_grandchild_sorted_before_its_parent_is_not_an_addition(
 
 @pytest.mark.spec("MS-10-016")
 def test_debt_split_child_of_a_verified_parent_is_added(
-    debt_repo,
-):
+    debt_repo: Path,
+) -> None:
     """Only a parent's existing debt can be split; a verified one has none."""
     _write_specs(
         debt_repo,
@@ -689,7 +720,7 @@ def _should(spec_id: str, statement: str) -> dict:
 
 
 @pytest.fixture
-def unmarked_parent_repo(tmp_path):
+def unmarked_parent_repo(tmp_path: Path) -> Path:
     """Base: TST-01-001 is a SHOULD-plus-MUST compound with no marker."""
     return _repo(
         tmp_path,
@@ -709,8 +740,8 @@ def _trimmed_parent() -> dict:
 
 @pytest.mark.spec("MS-10-016")
 def test_debt_split_child_of_an_unmarked_parent_is_added(
-    unmarked_parent_repo,
-):
+    unmarked_parent_repo: Path,
+) -> None:
     """A parent with no marker has no debt to pass on, even when trimmed."""
     _write_specs(
         unmarked_parent_repo,
@@ -724,8 +755,8 @@ def test_debt_split_child_of_an_unmarked_parent_is_added(
 
 @pytest.mark.spec("MS-10-016")
 def test_debt_split_child_of_an_unmarked_parent_with_its_check_is_not_added(
-    unmarked_parent_repo,
-):
+    unmarked_parent_repo: Path,
+) -> None:
     """A split child that names its own check carries no marker, so no debt.
 
     This is the path MS-10-016 leaves open; it never reaches the split
@@ -745,7 +776,9 @@ def test_debt_split_child_of_an_unmarked_parent_with_its_check_is_not_added(
 
 
 @pytest.mark.spec("MS-10-016")
-def test_debt_split_child_repointing_its_parents_marker_is_added(debt_repo):
+def test_debt_split_child_repointing_its_parents_marker_is_added(
+    debt_repo: Path,
+) -> None:
     _write_specs(
         debt_repo,
         _marked("TST-01-001"),
@@ -756,7 +789,7 @@ def test_debt_split_child_repointing_its_parents_marker_is_added(debt_repo):
 
 
 @pytest.mark.spec("MS-10-016")
-def test_debt_child_of_a_newly_marked_parent_is_added(debt_repo):
+def test_debt_child_of_a_newly_marked_parent_is_added(debt_repo: Path) -> None:
     """A parent whose marker is itself new passes no exemption down."""
     _write_specs(
         debt_repo,
@@ -772,8 +805,8 @@ def test_debt_child_of_a_newly_marked_parent_is_added(debt_repo):
 
 @pytest.mark.spec("MS-10-016")
 def test_debt_existing_requirement_linking_to_a_marked_one_is_added(
-    debt_repo,
-):
+    debt_repo: Path,
+) -> None:
     """An ID the base already had is not a split child, whatever it links to."""
     _write_specs(
         debt_repo,
@@ -785,8 +818,8 @@ def test_debt_existing_requirement_linking_to_a_marked_one_is_added(
 
 @pytest.mark.spec("MS-10-016")
 def test_debt_split_child_of_a_parent_verified_in_the_same_change(
-    debt_repo,
-):
+    debt_repo: Path,
+) -> None:
     """The parent's debt at the base is what the child inherits."""
     _write_specs(
         debt_repo,
@@ -798,7 +831,9 @@ def test_debt_split_child_of_a_parent_verified_in_the_same_change(
 
 
 @pytest.mark.spec("MS-10-016")
-def test_debt_without_base_ref_skips_with_logged_reason(debt_repo, caplog):
+def test_debt_without_base_ref_skips_with_logged_reason(
+    debt_repo: Path, caplog: pytest.LogCaptureFixture
+) -> None:
     _git(debt_repo, "update-ref", "-d", "refs/remotes/origin/main")
     _write_specs(debt_repo, _marked("TST-01-001"), _marked("TST-01-002"))
     with caplog.at_level(logging.WARNING):
@@ -811,19 +846,19 @@ def test_debt_without_base_ref_skips_with_logged_reason(debt_repo, caplog):
 # --- base resolution ---------------------------------------------------------
 
 
-def test_base_ref_defaults_to_origin_main():
+def test_base_ref_defaults_to_origin_main() -> None:
     assert base_ref_name({}) == DEFAULT_BASE_REF == "origin/main"
 
 
 @pytest.mark.parametrize("value", ["", "  "])
-def test_blank_github_base_ref_falls_through_to_default(value):
+def test_blank_github_base_ref_falls_through_to_default(value: str) -> None:
     """A ``push`` run sets ``GITHUB_BASE_REF`` to the empty string."""
     assert base_ref_name({BASE_REF_ENV: value}) == DEFAULT_BASE_REF
 
 
 def test_github_base_ref_names_the_remote_branch(
-    suppression_repo, monkeypatch
-):
+    suppression_repo: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     _git(suppression_repo, "update-ref", "refs/remotes/origin/release", "HEAD")
     _git(suppression_repo, "update-ref", "-d", "refs/remotes/origin/main")
     monkeypatch.setenv(BASE_REF_ENV, "release")
@@ -836,7 +871,9 @@ def test_github_base_ref_names_the_remote_branch(
     assert check.added == {"TST-01-002"}
 
 
-def test_unrelated_history_skips(suppression_repo, tmp_path):
+def test_unrelated_history_skips(
+    suppression_repo: Path, tmp_path: Path
+) -> None:
     """A base sharing no history with HEAD (a shallow clone) is no base."""
     other = tmp_path / "other"
     other.mkdir()
@@ -856,7 +893,7 @@ def test_unrelated_history_skips(suppression_repo, tmp_path):
     assert "merge base" in check.skipped
 
 
-def test_guarded_path_absent_at_base_reads_as_empty(tmp_path):
+def test_guarded_path_absent_at_base_reads_as_empty(tmp_path: Path) -> None:
     """A guarded tree that is new on the branch has an empty base set."""
     repo = tmp_path / "repo"
     repo.mkdir()
@@ -869,7 +906,9 @@ def test_guarded_path_absent_at_base_reads_as_empty(tmp_path):
     assert _suppressions(repo).added == {"TST-01-001"}
 
 
-def test_extractor_error_on_base_tree_names_the_merge_base(suppression_repo):
+def test_extractor_error_on_base_tree_names_the_merge_base(
+    suppression_repo: Path,
+) -> None:
     """A guard that cannot read the base must not read as a pass."""
     base = _git(suppression_repo, "rev-parse", "HEAD").strip()
     (suppression_repo / "specs" / "notes.txt").write_text("a change to read")
@@ -889,8 +928,8 @@ def test_extractor_error_on_base_tree_names_the_merge_base(suppression_repo):
 
 
 def test_extractor_error_on_working_tree_propagates_unchanged(
-    suppression_repo,
-):
+    suppression_repo: Path,
+) -> None:
     def extract(root: Path) -> frozenset[str]:
         raise ValueError("bad head")
 
@@ -898,7 +937,7 @@ def test_extractor_error_on_working_tree_propagates_unchanged(
         added_since_base(extract, repo_root=suppression_repo, paths=("specs",))
 
 
-def test_missing_base_raises_when_required(suppression_repo):
+def test_missing_base_raises_when_required(suppression_repo: Path) -> None:
     _git(suppression_repo, "update-ref", "-d", "refs/remotes/origin/main")
     with pytest.raises(BaseUnavailableError, match="origin/main"):
         added_since_base(
@@ -910,8 +949,8 @@ def test_missing_base_raises_when_required(suppression_repo):
 
 
 def test_missing_base_raises_under_github_actions(
-    suppression_repo, monkeypatch
-):
+    suppression_repo: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """In CI a lost checkout history fails the guard rather than skipping."""
     _git(suppression_repo, "update-ref", "-d", "refs/remotes/origin/main")
     monkeypatch.setenv(CI_ENV, "true")
@@ -923,13 +962,17 @@ def test_missing_base_raises_under_github_actions(
     ("env", "expected"),
     [({}, False), ({CI_ENV: ""}, False), ({CI_ENV: "true"}, True)],
 )
-def test_running_in_ci_reads_github_actions(env, expected):
+def test_running_in_ci_reads_github_actions(
+    env: dict[str, str], expected: bool
+) -> None:
     assert running_in_ci(env) is expected
 
 
 def test_missing_git_binary_is_an_unavailable_base(
-    suppression_repo, monkeypatch, caplog
-):
+    suppression_repo: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     monkeypatch.setenv("PATH", str(suppression_repo / "no-such-bin"))
     with caplog.at_level(logging.WARNING):
         check = added_since_base(
@@ -941,7 +984,9 @@ def test_missing_git_binary_is_an_unavailable_base(
     assert "git is not available" in check.skipped
 
 
-def test_precomputed_head_is_used_instead_of_extracting(suppression_repo):
+def test_precomputed_head_is_used_instead_of_extracting(
+    suppression_repo: Path,
+) -> None:
     """A caller may pass the head set it built from an in-memory corpus."""
     (suppression_repo / "specs" / "notes.txt").write_text("a change to read")
     check = added_since_base(
@@ -954,7 +999,9 @@ def test_precomputed_head_is_used_instead_of_extracting(suppression_repo):
     assert check.head_total == 2
 
 
-def test_in_memory_test_sources_match_the_tree_scan(coverage_repo):
+def test_in_memory_test_sources_match_the_tree_scan(
+    coverage_repo: Path,
+) -> None:
     """``test_sources`` yields the same set as reading ``test/`` from disk."""
     sources = [p.read_text() for p in (coverage_repo / "test").rglob("*.py")]
     assert uncovered_implementer_ids(
@@ -962,7 +1009,7 @@ def test_in_memory_test_sources_match_the_tree_scan(coverage_repo):
     ) == uncovered_implementer_ids(coverage_repo)
 
 
-def test_failure_message_lists_each_added_item(suppression_repo):
+def test_failure_message_lists_each_added_item(suppression_repo: Path) -> None:
     _write_specs(
         suppression_repo,
         _spec("TST-01-001", lint_suppress=_SUPPRESS),
@@ -978,7 +1025,7 @@ def test_failure_message_lists_each_added_item(suppression_repo):
     assert "git fetch origin" in message
 
 
-def test_failure_message_without_a_head_total_omits_the_count():
+def test_failure_message_without_a_head_total_omits_the_count() -> None:
     check = GrowthCheck("a" * 40, frozenset({"X"}), None)
     message = check.failure_message("item(s)", "Fix it.")
     assert "1 item(s) added since the merge base aaaaaaaaaaaa:\n" in message
@@ -1001,7 +1048,7 @@ def files_repo(tmp_path: Path) -> Path:
     return repo
 
 
-def test_changed_files_lists_each_kind_of_change(files_repo):
+def test_changed_files_lists_each_kind_of_change(files_repo: Path) -> None:
     base = _git(files_repo, "rev-parse", "HEAD").strip()
     (files_repo / "d" / "edited").write_text("edited again")
     (files_repo / "d" / "gone").unlink()
@@ -1015,7 +1062,7 @@ def test_changed_files_lists_each_kind_of_change(files_repo):
     assert sorted(changed.at_head) == ["d/edited", "d/staged", "d/untracked"]
 
 
-def test_changed_files_lists_both_names_of_a_rename(files_repo):
+def test_changed_files_lists_both_names_of_a_rename(files_repo: Path) -> None:
     base = _git(files_repo, "rev-parse", "HEAD").strip()
     _git(files_repo, "mv", "d/kept", "d/moved")
     _git(files_repo, "commit", "-q", "-m", "rename")
@@ -1024,7 +1071,7 @@ def test_changed_files_lists_both_names_of_a_rename(files_repo):
     assert changed.at_head == ("d/moved",)
 
 
-def test_changed_files_with_no_paths_is_empty(files_repo):
+def test_changed_files_with_no_paths_is_empty(files_repo: Path) -> None:
     base = _git(files_repo, "rev-parse", "HEAD").strip()
     assert changed_files(files_repo, base, ()) == ChangedFiles((), ())
 
@@ -1035,7 +1082,9 @@ def _file_names(root: Path) -> frozenset[str]:
     )
 
 
-def test_compare_changed_reads_only_the_changed_files(files_repo):
+def test_compare_changed_reads_only_the_changed_files(
+    files_repo: Path,
+) -> None:
     (files_repo / "d" / "edited").write_text("edited again")
     (files_repo / "d" / "new").write_text("new")
     seen = compare_changed_with_base(
@@ -1046,7 +1095,9 @@ def test_compare_changed_reads_only_the_changed_files(files_repo):
     assert seen.skipped is None
 
 
-def test_compare_changed_with_nothing_changed_reads_empty_trees(files_repo):
+def test_compare_changed_with_nothing_changed_reads_empty_trees(
+    files_repo: Path,
+) -> None:
     seen = compare_changed_with_base(
         _file_names, repo_root=files_repo, paths=("d",)
     )
@@ -1054,7 +1105,9 @@ def test_compare_changed_with_nothing_changed_reads_empty_trees(files_repo):
     assert seen.head_value == frozenset()
 
 
-def test_compare_changed_without_base_reads_the_whole_tree(files_repo):
+def test_compare_changed_without_base_reads_the_whole_tree(
+    files_repo: Path,
+) -> None:
     _git(files_repo, "update-ref", "-d", "refs/remotes/origin/main")
     seen = compare_changed_with_base(
         _file_names, repo_root=files_repo, paths=("d",)
@@ -1064,7 +1117,9 @@ def test_compare_changed_without_base_reads_the_whole_tree(files_repo):
     assert {"d/kept", "d/edited", "d/gone"} <= seen.head_value
 
 
-def test_compare_changed_without_base_raises_when_required(files_repo):
+def test_compare_changed_without_base_raises_when_required(
+    files_repo: Path,
+) -> None:
     _git(files_repo, "update-ref", "-d", "refs/remotes/origin/main")
     with pytest.raises(BaseUnavailableError):
         compare_changed_with_base(
@@ -1072,7 +1127,9 @@ def test_compare_changed_without_base_raises_when_required(files_repo):
         )
 
 
-def test_compare_changed_names_the_merge_base_on_a_base_error(files_repo):
+def test_compare_changed_names_the_merge_base_on_a_base_error(
+    files_repo: Path,
+) -> None:
     base = _git(files_repo, "rev-parse", "HEAD").strip()
     (files_repo / "d" / "edited").write_text("edited again")
 
@@ -1085,7 +1142,9 @@ def test_compare_changed_names_the_merge_base_on_a_base_error(files_repo):
         compare_changed_with_base(read, repo_root=files_repo, paths=("d",))
 
 
-def test_an_unchanged_tree_is_not_read_at_the_base(suppression_repo):
+def test_an_unchanged_tree_is_not_read_at_the_base(
+    suppression_repo: Path,
+) -> None:
     """With nothing under the paths changed, the head result is the base's."""
     reads: list[Path] = []
 
@@ -1101,7 +1160,9 @@ def test_an_unchanged_tree_is_not_read_at_the_base(suppression_repo):
     assert seen.base == _git(suppression_repo, "rev-parse", "HEAD").strip()
 
 
-def test_a_change_outside_the_paths_does_not_read_the_base(suppression_repo):
+def test_a_change_outside_the_paths_does_not_read_the_base(
+    suppression_repo: Path,
+) -> None:
     (suppression_repo / "elsewhere.txt").write_text("not a guarded path")
     reads: list[Path] = []
 
@@ -1114,8 +1175,8 @@ def test_a_change_outside_the_paths_does_not_read_the_base(suppression_repo):
 
 
 def test_changed_files_against_an_unknown_commit_is_an_unavailable_base(
-    files_repo,
-):
+    files_repo: Path,
+) -> None:
     with pytest.raises(BaseUnavailableError, match="could not list"):
         changed_files(files_repo, "0" * 40, ("d",))
 
@@ -1137,7 +1198,9 @@ def _write_or_skip(path: Path, text: str) -> None:
         pytest.skip(f"filesystem refuses the name {path.name!r}: {exc}")
 
 
-def test_write_or_skip_skips_when_the_filesystem_refuses_the_name(tmp_path):
+def test_write_or_skip_skips_when_the_filesystem_refuses_the_name(
+    tmp_path: Path,
+) -> None:
     """The helper's skip arm runs on a real refusal, on every host (#5449).
 
     The non-UTF-8 name itself is accepted on Linux, so the arm is exercised
@@ -1148,7 +1211,7 @@ def test_write_or_skip_skips_when_the_filesystem_refuses_the_name(tmp_path):
         _write_or_skip(tmp_path / "no-such-dir" / "f", "new")
 
 
-def test_changed_files_keeps_a_non_utf8_name(files_repo):
+def test_changed_files_keeps_a_non_utf8_name(files_repo: Path) -> None:
     base = _git(files_repo, "rev-parse", "HEAD").strip()
     name = os.fsdecode(b"bad\xff")
     _write_or_skip(files_repo / "d" / name, "new")
@@ -1156,7 +1219,9 @@ def test_changed_files_keeps_a_non_utf8_name(files_repo):
     assert changed.at_head == (f"d/{name}",)
 
 
-def test_compare_changed_skips_a_listed_path_that_is_not_a_file(files_repo):
+def test_compare_changed_skips_a_listed_path_that_is_not_a_file(
+    files_repo: Path,
+) -> None:
     """An untracked nested repository is listed as a directory, ``d/sub/``."""
     nested = files_repo / "d" / "sub"
     nested.mkdir()
@@ -1184,7 +1249,7 @@ def _write_stories(repo: Path, *stories: str) -> None:
 
 
 @pytest.fixture
-def story_repo(tmp_path):
+def story_repo(tmp_path: Path) -> Path:
     """Base: a catalog of two story pages, at ``origin/main``."""
     repo = tmp_path / "repo"
     repo.mkdir()
@@ -1197,14 +1262,14 @@ def story_repo(tmp_path):
 
 
 @pytest.mark.spec("TRACE-03-002")
-def test_story_catalog_unchanged_removes_nothing(story_repo):
+def test_story_catalog_unchanged_removes_nothing(story_repo: Path) -> None:
     check = removed_story_pages(story_repo)
     assert check.skipped is None
     assert check.removed == frozenset()
 
 
 @pytest.mark.spec("TRACE-03-002")
-def test_a_deleted_story_page_is_a_removal(story_repo):
+def test_a_deleted_story_page_is_a_removal(story_repo: Path) -> None:
     (story_repo / STORY_ROOT / "story_2022_002.md").unlink()
     check = removed_story_pages(story_repo)
     assert check.removed == frozenset({"story_2022_002"})
@@ -1213,13 +1278,13 @@ def test_a_deleted_story_page_is_a_removal(story_repo):
 
 
 @pytest.mark.spec("TRACE-03-002")
-def test_a_new_story_page_is_not_a_removal(story_repo):
+def test_a_new_story_page_is_not_a_removal(story_repo: Path) -> None:
     _write_stories(story_repo, "story_2026_010")
     assert removed_story_pages(story_repo).removed == frozenset()
 
 
 @pytest.mark.spec("TRACE-03-002")
-def test_a_renamed_story_page_is_a_removal(story_repo):
+def test_a_renamed_story_page_is_a_removal(story_repo: Path) -> None:
     """Renaming frees the old ID, so it is the removal TRACE-03-002 forbids."""
     catalog = story_repo / STORY_ROOT
     (catalog / "story_2022_002.md").rename(catalog / "story_2026_010.md")
@@ -1229,7 +1294,9 @@ def test_a_renamed_story_page_is_a_removal(story_repo):
 
 
 @pytest.mark.spec("TRACE-03-002")
-def test_story_catalog_guard_without_base_ref_skips(story_repo, monkeypatch):
+def test_story_catalog_guard_without_base_ref_skips(
+    story_repo: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     monkeypatch.setattr(
         "vultron.metadata.specs.growth_guard.base_tree.DEFAULT_BASE_REF",
         "origin/nope",

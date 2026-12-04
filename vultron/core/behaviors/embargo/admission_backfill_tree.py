@@ -18,8 +18,8 @@
 :func:`embargo_admission_backfill_nodes` sends what the ledger fan-out
 withheld once the embargo gate admits a participant, then re-issues the stub
 Invites that carry stale terms.  A received tree runs them behind the
-CASE_MANAGER gate it takes from the factory: the ``Add(EmbargoEvent)`` and
-``Remove(EmbargoEvent)`` trees in their ``manager_effects`` (CLP-10-026).  An
+CASE_MANAGER gate it takes from the factory: the activating ``Update(EmbargoEvent)`` and
+termination ``Update(EmbargoEvent)`` trees in their ``manager_effects`` (CLP-10-026).  An
 Invite ``Accept``, on time or a late one the case honours, runs the backfill
 alone: it never changes the embargo in force, so it leaves no stub Invite
 stale (CM-11-016, ADR-0152).
@@ -31,6 +31,7 @@ from vultron.config.actor import ActorConfig
 from vultron.core.behaviors.case.nodes.stub_reissue import (
     ReissueStubInvitesNode,
 )
+from vultron.core.behaviors.case_id_scope import with_case_id
 from vultron.core.behaviors.sync.nodes.embargo_backfill import (
     BackfillAdmittedParticipantsNode,
 )
@@ -52,8 +53,10 @@ def embargo_admission_backfill_nodes(
     RSVP window; ``None`` applies the ``ActorConfig`` defaults.
     """
     return [
-        BackfillAdmittedParticipantsNode(case_id=case_id),
-        ReissueStubInvitesNode(case_id=case_id, actor_config=actor_config),
+        with_case_id(BackfillAdmittedParticipantsNode(), case_id),
+        with_case_id(
+            ReissueStubInvitesNode(actor_config=actor_config), case_id
+        ),
     ]
 
 

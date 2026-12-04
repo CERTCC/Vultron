@@ -59,7 +59,7 @@ export function handleOfferCaseOwnership(
     timestamp: now + offset,
     consequences: [
       `${offerer.name} offers to transfer case ownership to ${target.name}`,
-      'Offer(Offer(VulnerabilityCase)) → CASE_MANAGER, which offers the case to the transferee (ADR-0148)',
+      'Offer(VulnerabilityCase) → CASE_MANAGER, which makes its own Offer to the transferee (ADR-0199)',
       `Awaiting ${target.name}'s acceptance`,
     ],
   })
@@ -142,7 +142,7 @@ export function handleAcceptCaseOwnership(state: DemoState, accepterId: string):
       p.id === previousOwnerId
         ? [`CASE_OWNER moved to ${accepter.name}`, 'You retain your other roles (CM-21-008)']
         : p.id === 'caseactor'
-        ? ['Case Actor committed the ownership change to the ledger', 'Announce(CaseLedgerEntry) → all participants (CM-21-030)']
+        ? ['Case Actor committed the ownership change to the ledger', 'Add(CaseLedgerEntry) → all participants (CM-21-030)']
         : [`${accepter.name} is now the CASE_OWNER`]
     events.push({
       id: `${eventId}-${p.id}-consequence`,

@@ -50,6 +50,8 @@ from vultron.core.models.participant_status import (
     coerce_cvd_roles,
     participant_status_rm_state,
 )
+from vultron.core.models.product import Product
+from vultron.core.models.product_status import ProductStatus
 from vultron.core.models.wire_keys import first_input, input_keys
 from vultron.core.states.rm import RM
 from vultron.enums.roles import CVDRole, serialize_roles, validate_roles
@@ -61,7 +63,7 @@ from vultron.primitives import NormalisedActorId, normalise_actor_id
 logger = logging.getLogger(__name__)
 
 
-def _canonical_actor(value: Any) -> Any:
+def _canonical_actor[T](value: T) -> T | str:
     """*value* in the spelling the participant's ``attributed_to`` will hold.
 
     The model before-validators that derive ``name`` and the first status run
@@ -95,6 +97,8 @@ def first_status(
     dimensions, such as a reporter's ``RM.ACCEPTED``.
     """
     published = blank_as_none(first_input(data, cls, "published"))
+    # Each caller seeds a status only when carries_published(cls, data).
+    assert published is not None
     return ParticipantStatus(
         context=first_input(data, cls, "context") or id_val,
         attributed_to=_canonical_actor(
@@ -137,7 +141,7 @@ class CaseParticipant(CoreObject, EmbargoConsentRowsMixin):
     # so one spelling here is one key there (OID-01-006).  A received record
     # is normalised at its parse; any other construction with a trailing
     # slash is refused (ARCH-10-001, #5919).
-    attributed_to: NormalisedActorId | None = None  # pyright: ignore[reportIncompatibleVariableOverride]
+    attributed_to: NormalisedActorId | None = None
     case_roles: list[CVDRole] = Field(
         default_factory=list,
         json_schema_extra=vultron_property(
@@ -151,6 +155,29 @@ class CaseParticipant(CoreObject, EmbargoConsentRowsMixin):
             (
                 "A participant's statuses in a case, oldest first; the last "
                 "is its current status"
+            ),
+            PropertyValueKind.LIST,
+        ),
+    )
+    # A vendor's products (CM-36-001, ADR-0220): on its vendor's record, so a
+    # product names its vendor by where it sits.  VENDOR only (CM-36-002).
+    products: list[Product] = Field(
+        default_factory=list,
+        json_schema_extra=vultron_property(
+            "The products of a vendor participant, in the order they were admitted",
+            PropertyValueKind.LIST,
+        ),
+    )
+    # Every author's statuses of those products (CM-37-002, ADR-0220), oldest
+    # first.  An author's last status for a (product, vulnerability item)
+    # is its current one; another author's statuses sit beside it.
+    product_statuses: list[ProductStatus] = Field(
+        default_factory=list,
+        json_schema_extra=vultron_property(
+            (
+                "Every author's statuses of a vendor participant's products, "
+                "oldest first; an author's last for a product and "
+                "vulnerability item is its current one"
             ),
             PropertyValueKind.LIST,
         ),
@@ -194,8 +221,8 @@ class CaseParticipant(CoreObject, EmbargoConsentRowsMixin):
     # it is not removed.  Removal keeps the record on the roster; this fact is
     # the second input to the case-level active check
     # (``VulnerabilityCase.is_active_participant``), never the answer itself.
-    # The Case Owner's ``Remove(CaseParticipant)`` sets it (#4080) and
-    # its ``Add(CaseParticipant)`` clears it (#4081).  Storing the activity id
+    # The Case Owner's ``Remove(<Actor>)`` sets it and its ``Add(<Actor>)``
+    # clears it (ADR-0199).  Storing the activity id
     # rather than a flag keeps the fact replicable from the ledger entry
     # that records it, and names that entry for the reinstatement backfill
     # (CM-10-006).  ``NonEmptyString | None`` follows "if present, then
@@ -211,7 +238,6 @@ class CaseParticipant(CoreObject, EmbargoConsentRowsMixin):
             PropertyValueKind.IRI,
         ),
     )
-    participant_case_name: NonEmptyString | None = None
 
     @field_validator("embargo_consents", mode="after")
     @classmethod
@@ -243,9 +269,70 @@ class CaseParticipant(CoreObject, EmbargoConsentRowsMixin):
     def _validate_case_roles(cls, value: object) -> list[CVDRole]:
         return validate_roles(value, field_name="case_roles")
 
+    @model_validator(mode="after")
+    def _products_are_a_vendors(self) -> CaseParticipant:
+        """Refuse products on a record that is not a VENDOR's (CM-36-002).
+
+        Also refuses two products with one id: a product is one object, and
+        statements about it point at it by id (ADR-0220).
+        """
+        if not self.products:
+            return self
+        if CVDRole.VENDOR not in self.case_roles:
+            raise ValueError(
+                "only the participant record of a VENDOR holds products"
+                f" (CM-36-002); '{self.id_}' holds"
+                f" {[p.id_ for p in self.products]}"
+            )
+        ids = [p.id_ for p in self.products]
+        if len(ids) != len(set(ids)):
+            raise ValueError(
+                f"participant record '{self.id_}' holds a product id twice:"
+                f" {ids}"
+            )
+        return self
+
+    @model_validator(mode="after")
+    def _product_statuses_are_of_held_products(self) -> CaseParticipant:
+        """Refuse a status of a product this record does not hold (CM-37-006).
+
+        A product status sits on the record of the vendor whose product it
+        is about, so the case holds no status of a vendor that is not a
+        participant.  Also refuses two statuses with one id.
+        """
+        if not self.product_statuses:
+            return self
+        held = {p.id_ for p in self.products}
+        if unheld := sorted({s.product for s in self.product_statuses} - held):
+            raise ValueError(
+                f"participant record '{self.id_}' holds product statuses of"
+                f" products it does not hold: {unheld} (CM-37-006)"
+            )
+        ids = [s.id_ for s in self.product_statuses]
+        if len(ids) != len(set(ids)):
+            raise ValueError(
+                f"participant record '{self.id_}' holds a product status id"
+                f" twice: {ids}"
+            )
+        return self
+
+    def product_status_history(
+        self, author: str, product: str, vulnerability_item: str
+    ) -> list[ProductStatus]:
+        """*author*'s statuses of *product* for that item, oldest first.
+
+        The last is the author's current status (CM-37-002); another
+        author's statuses are not in it.
+        """
+        return [
+            s
+            for s in self.product_statuses
+            if s.states_about(author, product, vulnerability_item)
+        ]
+
     @model_validator(mode="before")
     @classmethod
-    def _set_name_if_empty(cls, data: Any) -> Any:
+    def _set_name_if_empty(cls, data: object) -> object:
         """If ``name`` is unset, derive it from ``attributed_to``.
 
         Reads every input spelling (ARCH-25-002), so AS2 input derives the
@@ -262,7 +349,7 @@ class CaseParticipant(CoreObject, EmbargoConsentRowsMixin):
 
     @model_validator(mode="before")
     @classmethod
-    def _init_participant_status_if_empty(cls, data: Any) -> Any:
+    def _init_participant_status_if_empty(cls, data: object) -> object:
         """Seed ``participant_statuses`` with a default entry when absent.
 
         Reads every input spelling of each field it uses (ARCH-25-002,
@@ -307,7 +394,7 @@ class CaseParticipant(CoreObject, EmbargoConsentRowsMixin):
 
         The one write of :attr:`removal_activity` for a removal (CM-31-001):
         the CASE_MANAGER calls it for the Case Owner's received
-        ``Remove(CaseParticipant)``, and a replica calls it when it replays
+        ``Remove(<Actor>)``, and a replica calls it when it replays
         that activity's ledger entry (CM-31-007), so both record the same
         fact.  The record stays on the roster, and its status history and
         embargo consent rows are untouched (CM-31-008).  A participant that
@@ -326,7 +413,7 @@ class CaseParticipant(CoreObject, EmbargoConsentRowsMixin):
         """Clear the removal fact: the participant is reinstated (CM-31-034).
 
         The one write that reverses :meth:`record_removal`.  The CASE_MANAGER
-        calls it for the Case Owner's received ``Add(CaseParticipant)``, and a
+        calls it for the Case Owner's received ``Add(<Actor>)``, and a
         replica calls it when it replays that activity's ledger entry, so both
         hold the same record.  Nothing else changes: the participant does not
         accept again, and its status history and embargo consent rows stay as

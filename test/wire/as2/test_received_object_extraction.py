@@ -132,8 +132,8 @@ def _held_object(dl: SqliteDataLayer, case_id: str, type_: str) -> CoreObject:
 _ROWS: list[tuple[str, str, MessageSemantics]] = [
     (
         "CaseParticipant",
-        "Remove",
-        MessageSemantics.REMOVE_CASE_PARTICIPANT_FROM_CASE,
+        "Update",
+        MessageSemantics.UPDATE_CASE_PARTICIPANT,
     ),
     ("Note", "Add", MessageSemantics.ADD_NOTE_TO_CASE),
     ("Event", "Invite", MessageSemantics.INVITE_TO_EMBARGO_ON_CASE),
@@ -144,7 +144,7 @@ _ROWS: list[tuple[str, str, MessageSemantics]] = [
 def _row_body(
     activity_type: str, reference: dict[str, Any], case_id: str
 ) -> dict[str, Any]:
-    if activity_type == "Offer":
+    if activity_type in ("Offer", "Update"):
         return _activity(activity_type, reference, case_id)
     return _activity(activity_type, reference, case_id, target=case_id)
 
@@ -225,10 +225,10 @@ def test_a_reference_to_an_object_not_held_is_fetched_not_filled_in(
 @pytest.mark.parametrize(
     "named_by", ["typed reference", "bare id"], ids=["reference", "bare-id"]
 )
-def test_a_held_participant_reaches_the_remove_event_as_held(
+def test_a_held_participant_reaches_the_update_event_as_held(
     store: tuple[SqliteDataLayer, str, CaseParticipant], named_by: str
 ) -> None:
-    """``Remove`` of a held participant carries the participant's own
+    """``Update`` of a held participant carries the participant's own
     record: its statuses, membership and removal fact, with no fresh
     ``START`` status minted for it (#5265)."""
     dl, case_id, participant = store
@@ -238,14 +238,9 @@ def test_a_held_participant_reaches_the_remove_event_as_held(
         else participant.id_
     )
 
-    event = extract_event(
-        _received(_activity("Remove", name, case_id, target=case_id), dl)
-    )
+    event = extract_event(_received(_activity("Update", name, case_id), dl))
 
-    assert (
-        event.semantic_type
-        is MessageSemantics.REMOVE_CASE_PARTICIPANT_FROM_CASE
-    )
+    assert event.semantic_type is MessageSemantics.UPDATE_CASE_PARTICIPANT
     received = event.object_
     assert isinstance(received, CaseParticipant)
     assert received.model_dump() == participant.model_dump()
@@ -274,7 +269,9 @@ def test_a_whole_participant_reaches_core_with_the_statuses_it_carries(
                 ParticipantStatus,
                 context=case_id,
                 rm=RM.ACCEPTED,
-                case_engagement=False,
+                # A field off the model's default, so a status rebuilt
+                # with defaults would differ from the one sent (#5265).
+                tracking_ids=[{"value": "VND-7", "tracker": "Vendor Jira"}],
             )
         ],
     )
@@ -292,6 +289,8 @@ def test_a_whole_participant_reaches_core_with_the_statuses_it_carries(
 
     received = event.object_
     assert isinstance(received, CaseParticipant)
+    # Not the default, so the comparison below can catch a rebuilt status.
+    assert sent.participant_statuses[0].tracking_ids
     assert received.participant_statuses == sent.participant_statuses
     assert received.joined is False
     assert received.removal_activity == sent.removal_activity
@@ -299,19 +298,18 @@ def test_a_whole_participant_reaches_core_with_the_statuses_it_carries(
 
 
 @pytest.mark.spec("AKM-02-006")
-def test_a_received_participant_status_keeps_its_engagement(
+def test_a_received_participant_status_keeps_its_tracking_ids(
     store: tuple[SqliteDataLayer, str, CaseParticipant],
 ) -> None:
-    """A status saying the participant is not engaged is not read back as
-    engaged by the status model's default (#5265)."""
+    """A status carrying the participant's tracking IDs is not read back
+    with the status model's default in their place (#5265)."""
     _, case_id, participant = store
     status = make(
         ParticipantStatus,
         context=case_id,
         attributed_to=participant.attributed_to,
         rm=RM.DEFERRED,
-        case_engagement=False,
-        tracking_id="VND-42",
+        tracking_ids=[{"value": "VND-42"}, {"value": "7", "tracker": "Eng"}],
     )
 
     event = extract_event(

@@ -42,8 +42,9 @@ flow and are stubbed to ``nullcontext`` only where it is about call shape
 """
 
 import contextlib
+from collections.abc import Iterator
 from types import SimpleNamespace
-from unittest.mock import MagicMock, patch
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from click.testing import CliRunner
@@ -85,6 +86,7 @@ from vultron.demo.helpers.owner_decision_story import (
 )
 from vultron.demo.helpers.story import (
     Choose,
+    StoryState,
     UnseatedContainer,
     choose,
     run_story,
@@ -96,7 +98,8 @@ from vultron.demo.helpers.two_coordinator_story import (
     SECOND_COORDINATOR_JOINED,
 )
 from vultron.demo.scenario.registry import registered_scenarios
-from vultron.demo.utils import reset_demo_failures
+from vultron.demo.scenario.registry.spec import ScenarioSpec
+from vultron.demo.utils import DataLayerClient, reset_demo_failures
 from vultron.demo.utils.failures import _demo_failures
 from vultron.enums.roles import CVDRole
 from vultron.errors import DemoStoryError
@@ -112,7 +115,7 @@ _PREFIX_LEN = len(C1_INVITES_C2.items)
 
 
 @contextlib.contextmanager
-def _no_banners():
+def _no_banners() -> Iterator[None]:
     """Every module a fragment of this scenario reaches, patched once."""
     with no_demo_banners(
         demo, coordinated_story, two_coordinator_story, owner_decision_story
@@ -120,7 +123,7 @@ def _no_banners():
         yield
 
 
-def _four_party_state(joined: bool = True):
+def _four_party_state(joined: bool = True) -> StoryState:
     """A story state seating all four, on an open case."""
     state = story_state(*_CAST, case=mock_case())
     if joined:
@@ -148,11 +151,13 @@ class TestRccvExtensionStoryShape:
         ("owner-keep-case", "keep"),
     )
 
-    def test_the_story_walks_the_path_the_scenario_used_to_declare(self):
+    def test_the_story_walks_the_path_the_scenario_used_to_declare(
+        self,
+    ) -> None:
         """The path is read off the choices, not typed beside them."""
         assert demo.STORY.path == self.DECLARED_PATH
 
-    def test_the_opening_is_the_shared_prefix_itself(self):
+    def test_the_opening_is_the_shared_prefix_itself(self) -> None:
         """``rccv-extension`` starts with the pair's prefix object.
 
         Identity of the shared stretch, not merely a matching sequence: the
@@ -174,7 +179,9 @@ class TestRccvExtensionStoryShape:
             assert mine is theirs
 
     @pytest.mark.spec("DEMOMA-13-012")
-    def test_the_prefix_itself_starts_with_the_rcv_familys_opening(self):
+    def test_the_prefix_itself_starts_with_the_rcv_familys_opening(
+        self,
+    ) -> None:
         """The nesting DEMOMA-13-012 names, asserted end to end.
 
         Every coordinator-first scenario shares the report submission and
@@ -186,7 +193,7 @@ class TestRccvExtensionStoryShape:
             demo.STORY.items[:shared] == REPORTER_TELLS_THE_COORDINATOR.items
         )
 
-    def test_the_siblings_part_at_the_owners_decision(self):
+    def test_the_siblings_part_at_the_owners_decision(self) -> None:
         """The first item after the prefix is the choice, and it differs."""
         import vultron.demo.scenario.rccv_handoff_demo as handoff
 
@@ -201,11 +208,11 @@ class TestRccvExtensionStoryShape:
             " owner-keep-case, or they are the same scenario"
         )
 
-    def test_the_prefix_ends_with_c2_joining(self):
+    def test_the_prefix_ends_with_c2_joining(self) -> None:
         """C1 decides only once C2 is a participant (DEMOMA-13-003)."""
         assert C1_INVITES_C2.items[-1] is two_coordinator_story.c1_invites_c2
 
-    def test_the_continuation_runs_in_the_declared_order(self):
+    def test_the_continuation_runs_in_the_declared_order(self) -> None:
         """One assertion for the whole continuation, so a reordering shows.
 
         The order is load-bearing: the M1 milestone and the drain both read
@@ -224,7 +231,9 @@ class TestRccvExtensionStoryShape:
             demo.everyone_closes,
         )
 
-    def test_c1_and_the_vendor_are_seated_under_the_family_role_names(self):
+    def test_c1_and_the_vendor_are_seated_under_the_family_role_names(
+        self,
+    ) -> None:
         """One copy of the rcv opening serves ``rcv`` and this pair alike."""
         assert demo.C1 == COORDINATOR
         assert demo.VENDOR_PART.name == VENDOR
@@ -248,7 +257,7 @@ class TestRccvExtensionStoryShape:
 class TestC2SuggestsTheVendor:
     """The ADR-0026 suggest-actor flow, with C1 as the approving owner."""
 
-    def test_the_fragment_names_the_parts_and_the_vendor_role(self):
+    def test_the_fragment_names_the_parts_and_the_vendor_role(self) -> None:
         """The shared continuation takes this scenario's cast as data.
 
         AC-2 of #5535: the continuation is not hard-wired to the
@@ -273,7 +282,9 @@ class TestC2SuggestsTheVendor:
         assert kwargs["roles"] == [CVDRole.VENDOR]
         assert kwargs["seated"] == (REPORTER, demo.C1, demo.C2, VENDOR)
 
-    def test_the_chain_runs_suggest_then_approve_then_invite_and_triage(self):
+    def test_the_chain_runs_suggest_then_approve_then_invite_and_triage(
+        self,
+    ) -> None:
         """One ordered pass of the flow, the real continuation running."""
         state = _four_party_state()
         order: list[str] = []
@@ -349,17 +360,21 @@ class TestC2SuggestsTheVendor:
         )
 
     @pytest.mark.spec("CLP-08-005")
-    def test_the_reporter_holds_the_case_before_the_vendors_triage(self):
+    def test_the_reporter_holds_the_case_before_the_vendors_triage(
+        self,
+    ) -> None:
         """Bug #2120: the Vendor's triage broadcasts to the Reporter too.
 
-        The triage cycle broadcasts ``Announce(CaseLedgerEntry)`` to all
+        The triage cycle broadcasts ``Add(CaseLedgerEntry)`` to all
         participants, so a Reporter without the case replica has no genesis
         hash to anchor the chain on.
         """
         state = _four_party_state()
         order: list[str] = []
 
-        def _wait_for_case(client, case_id, **_kwargs):
+        def _wait_for_case(
+            client: DataLayerClient, case_id: str, **_kwargs: object
+        ) -> None:
             if client is state.client(REPORTER):
                 order.append("reporter_wait")
 
@@ -418,7 +433,7 @@ class TestC2SuggestsTheVendor:
 class TestTheFourExchangeNotes:
     """C2 and the Vendor follow the Reporter's question and C1's answer."""
 
-    def test_the_updates_follow_the_shared_question_and_answer(self):
+    def test_the_updates_follow_the_shared_question_and_answer(self) -> None:
         """One thread of four, with this scenario's own two updates.
 
         The Reporter's question and C1's answer are the pair's shared half
@@ -463,7 +478,7 @@ class TestTheFourExchangeNotes:
 class TestEveryonePublishes:
     """C1 never hands the case over, so C1 publishes first."""
 
-    def test_c1_is_the_owner_and_c2_is_the_other_coordinator(self):
+    def test_c1_is_the_owner_and_c2_is_the_other_coordinator(self) -> None:
         """The shared step takes who owns the case as data (#5535 AC-2)."""
         state = _four_party_state()
 
@@ -477,7 +492,7 @@ class TestEveryonePublishes:
         }
 
     @pytest.mark.spec("DEMOMA-07-003")
-    def test_c1_publishes_before_every_other_participant(self):
+    def test_c1_publishes_before_every_other_participant(self) -> None:
         """The real shared step runs, so the whole order is checked."""
         state = _four_party_state()
         published: list[str] = []
@@ -514,7 +529,7 @@ class TestEveryoneCloses:
 
     def test_c1_leaves_last_and_the_departures_are_read_on_the_case_actor(
         self,
-    ):
+    ) -> None:
         """The owner's ``Leave`` is gated on the CASE_MANAGER's store.
 
         That store lives on the dedicated case-actor container
@@ -557,7 +572,15 @@ class TestRccvExtensionDedicatedCaseActor:
     it (DEMOMA-13-001, DEMOMA-13-010).
     """
 
-    def _open_the_cast(self, clients, case_actor_client):
+    def _open_the_cast(
+        self, clients: dict[str, MagicMock], case_actor_client: MagicMock
+    ) -> tuple[
+        SimpleNamespace,
+        MagicMock | AsyncMock,
+        MagicMock | AsyncMock,
+        MagicMock | AsyncMock,
+        MagicMock | AsyncMock,
+    ]:
         """Run the scenario's ``open_cast`` with the seeding patched out.
 
         ``run_story()`` is what plays the story; the cast opening is the
@@ -607,7 +630,9 @@ class TestRccvExtensionDedicatedCaseActor:
         return captured, reset, reseed, seed_three, seed_four
 
     @pytest.mark.spec("DEMOMA-01-003")
-    def test_reset_clears_every_container_and_reseeds_the_case_actor(self):
+    def test_reset_clears_every_container_and_reseeds_the_case_actor(
+        self,
+    ) -> None:
         """C2's container is reset with the rest, then left unseeded.
 
         A run must start from a clean baseline on every container it will
@@ -631,7 +656,9 @@ class TestRccvExtensionDedicatedCaseActor:
         reseed.assert_called_once_with(case_actor_client)
 
     @pytest.mark.spec("DEMOCI-11-018")
-    def test_the_opening_seeds_only_the_three_the_rcv_family_seeds(self):
+    def test_the_opening_seeds_only_the_three_the_rcv_family_seeds(
+        self,
+    ) -> None:
         """C2 is left as an unseated container for its own fragment.
 
         Every actor and peer record the opening writes before the case exists
@@ -658,7 +685,9 @@ class TestRccvExtensionDedicatedCaseActor:
         assert state.container(demo.C2).client is clients[demo.C2]
         assert state.container(demo.C2).actor_id == "urn:test:c2"
 
-    def test_the_run_plays_this_scenarios_story_under_its_own_name(self):
+    def test_the_run_plays_this_scenarios_story_under_its_own_name(
+        self,
+    ) -> None:
         """``run_story(name, plot, open_cast)`` names the registered demo."""
         clients = {name: mock_client() for name in _CAST}
 
@@ -668,7 +697,9 @@ class TestRccvExtensionDedicatedCaseActor:
         assert run_story.call_args.args[0] == "rccv-extension"
         assert run_story.call_args.args[1] is demo.STORY
 
-    def test_the_unseated_container_is_declared_through_the_pair_helper(self):
+    def test_the_unseated_container_is_declared_through_the_pair_helper(
+        self,
+    ) -> None:
         """The cast opening is told which container to wait on.
 
         Patched on ``coordinated_story.cast``, where the shared
@@ -700,7 +731,7 @@ class TestRccvExtensionDedicatedCaseActor:
 
     def test_the_dump_reads_the_canonical_ledger_on_the_dedicated_container(
         self,
-    ):
+    ) -> None:
         """The scenario's dump is the pair's, which the harness loads."""
         state = _four_party_state()
         for name in state.cast:
@@ -752,15 +783,17 @@ class TestRccvExtensionCliCommand:
             "--vendor-id",
         ],
     )
-    def test_the_option_is_offered(self, help_text: str, option: str):
+    def test_the_option_is_offered(self, help_text: str, option: str) -> None:
         """One URL and one id option per container, plus the health skip."""
         assert option in help_text
 
-    def test_the_case_actor_carries_no_id_option(self, help_text: str):
+    def test_the_case_actor_carries_no_id_option(self, help_text: str) -> None:
         """Only ``rccv-handoff`` exposes one (DEMOMA-14-023)."""
         assert "--case-actor-id" not in help_text
 
-    def test_main_builds_one_client_per_container_and_runs_the_story(self):
+    def test_main_builds_one_client_per_container_and_runs_the_story(
+        self,
+    ) -> None:
         """``main()`` names its containers and passes their clients on."""
         clients = {
             name: MagicMock(name=name, base_url=f"http://{name}:7999/api/v2")
@@ -811,7 +844,7 @@ class TestRccvExtensionCliCommand:
 
 
 @pytest.fixture
-def spec():
+def spec() -> ScenarioSpec:
     """The one registry entry named ``rccv-extension``."""
     entries = [s for s in registered_scenarios() if s.name == "rccv-extension"]
     assert len(entries) == 1, entries
@@ -821,14 +854,16 @@ def spec():
 class TestRccvExtensionRegistryEntry:
     """The registry is the sole declaration that the scenario exists."""
 
-    def test_the_entry_describes_the_second_coordinator_scenario(self, spec):
+    def test_the_entry_describes_the_second_coordinator_scenario(
+        self, spec: ScenarioSpec
+    ) -> None:
         """Every field is rendered into the generated scenario tables."""
         assert spec.label == "RCCV-extension"
         assert spec.participants == "Reporter + C1 + C2 + Vendor"
         assert spec.feature == "Second coordinator suggests vendor"
         assert spec.in_pr_set is False
 
-    def test_the_path_is_read_off_the_story(self, spec):
+    def test_the_path_is_read_off_the_story(self, spec: ScenarioSpec) -> None:
         """The registry holds the path this scenario's story chooses.
 
         Compared against the story object rather than against a literal, which
@@ -838,8 +873,8 @@ class TestRccvExtensionRegistryEntry:
         assert spec.path == demo.STORY.path
 
     def test_the_derived_paths_point_at_this_module_and_its_harness(
-        self, spec
-    ):
+        self, spec: ScenarioSpec
+    ) -> None:
         """Every artifact path derives from the name (DEMOCI-11-003)."""
         assert spec.demo_path == "vultron/demo/scenario/rccv_extension_demo.py"
         assert spec.harness_path == (
@@ -860,7 +895,9 @@ class TestReplicasDrainBeforeTheVendor:
     ``vultron/demo/helpers/sync/`` and nowhere else (#3906).
     """
 
-    def test_the_drain_names_c1_as_authority_and_the_joined_replicas(self):
+    def test_the_drain_names_c1_as_authority_and_the_joined_replicas(
+        self,
+    ) -> None:
         """Only the Reporter and C2 hold a replica before the Vendor joins."""
         state = _four_party_state()
 
@@ -885,7 +922,7 @@ class TestReplicasDrainBeforeTheVendor:
 
     def test_an_empty_authority_ledger_is_one_failure_naming_the_authority(
         self,
-    ):
+    ) -> None:
         """The fault is the writer's, not the fan-out's (EDF-06-005).
 
         The real ``wait_for_replica_ledger_coverage`` and the real
@@ -933,14 +970,14 @@ class TestARosterThatNeverFillsSkipsTheSuggestion:
     """
 
     @pytest.fixture
-    def marks(self, monkeypatch):
+    def marks(self, monkeypatch: pytest.MonkeyPatch) -> Iterator[MagicMock]:
         """Stand in for ``scenario_harness``, which needs a real case."""
         reset_demo_failures()
         harness = MagicMock()
         harness.demo_name = "rccv-extension"
 
         @contextlib.contextmanager
-        def stub(_demo_name: str):
+        def stub(_demo_name: str) -> Iterator[MagicMock]:
             yield harness
 
         monkeypatch.setattr(story_runner, "scenario_harness", stub)
@@ -948,7 +985,7 @@ class TestARosterThatNeverFillsSkipsTheSuggestion:
         reset_demo_failures()
 
     @contextlib.contextmanager
-    def _roster(self, *, fills: bool):
+    def _roster(self, *, fills: bool) -> Iterator[MagicMock | AsyncMock]:
         """Run the join with its roster filling or timing out.
 
         The roster gate in ``coordinated_story.joining`` and the prop read in
@@ -984,7 +1021,7 @@ class TestARosterThatNeverFillsSkipsTheSuggestion:
         ):
             yield suggest
 
-    def _play(self, state) -> None:
+    def _play(self, state: StoryState) -> None:
         run_story(
             "rccv-extension",
             story(
@@ -994,7 +1031,9 @@ class TestARosterThatNeverFillsSkipsTheSuggestion:
             lambda _harness: state,
         )
 
-    def test_a_timed_out_roster_leaves_the_vendor_unsuggested(self, marks):
+    def test_a_timed_out_roster_leaves_the_vendor_unsuggested(
+        self, marks: MagicMock
+    ) -> None:
         """The suggest trigger never runs, and the roster is the one failure."""
         state = story_state(
             REPORTER, demo.C1, demo.C2, VENDOR, case=mock_case()
@@ -1009,7 +1048,9 @@ class TestARosterThatNeverFillsSkipsTheSuggestion:
         ):
             state.kept(SECOND_COORDINATOR_JOINED)
 
-    def test_a_filled_roster_lets_the_suggestion_run(self, marks):
+    def test_a_filled_roster_lets_the_suggestion_run(
+        self, marks: MagicMock
+    ) -> None:
         """The counterpart, so the test above is not vacuous."""
         state = story_state(
             REPORTER, demo.C1, demo.C2, VENDOR, case=mock_case()

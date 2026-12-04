@@ -22,6 +22,7 @@ real inbox, an activity the scan would match, and asserts it is not counted.
 #  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 
+from collections.abc import Iterator
 from typing import Any
 
 import pytest
@@ -38,8 +39,8 @@ from vultron.adapters.driving.fastapi.inbox_orchestration import (
     FastAPIQueuePort,
     FastAPIReceivedOutcomePort,
 )
-from vultron.adapters.inbox_staging import (
-    InlineObjectStaging,
+from vultron.adapters.inbox_holding import (
+    InboxHolding,
 )
 from vultron.core.behaviors.case.nodes.proposal_announcement import (
     announced_case_id,
@@ -73,7 +74,7 @@ _PROPOSAL_ID = "https://example.org/activities/proposal-1"
 
 
 @pytest.fixture
-def receiver_dl():
+def receiver_dl() -> Iterator[SqliteDataLayer]:
     """The receiving actor's own store (ADR-0073)."""
     dl = SqliteDataLayer("sqlite:///:memory:", actor_id=_RECEIVER_URI)
     yield dl
@@ -107,17 +108,17 @@ def _body(activity: as_Activity) -> dict[str, Any]:
 def _deliver(dl: SqliteDataLayer, activity: as_Activity) -> InboxOutcome:
     """Deliver *activity* through the real inbox, as a sender would.
 
-    Production wiring throughout (IBP-04-002): parse, staged rebuild,
+    Production wiring throughout (IBP-04-002): parse, reference resolution,
     extraction, deferral and dispatch to the real use case.
     """
-    staging = InlineObjectStaging(dl)
+    holding = InboxHolding(dl)
     return process_payload(
         _body(activity),
-        FastAPIIngressAdapter(dl=dl, staging=staging),
+        FastAPIIngressAdapter(dl=dl, holding=holding),
         FastAPIDispatchAdapter(
             dl=dl, actor_id=_RECEIVER_URI, dispatcher=make_dispatcher()
         ),
-        FastAPIQueuePort(dl=dl, actor_dl=dl, staging=staging),
+        FastAPIQueuePort(dl=dl, actor_dl=dl, holding=holding),
         received_outcome_port=FastAPIReceivedOutcomePort(dl),
         arrived_at=SystemClock().now(),
     )
@@ -130,14 +131,18 @@ def _assert_not_under_its_id(dl: SqliteDataLayer, activity_id: str) -> None:
 
 
 @pytest.mark.spec("DL-06-006")
-def test_the_receivers_own_create_is_an_announcement(receiver_dl):
+def test_the_receivers_own_create_is_an_announcement(
+    receiver_dl: SqliteDataLayer,
+) -> None:
     """Control: the scans do count what the receiver itself stored."""
     receiver_dl.create(_create_case(_RECEIVER_URI))
     assert case_is_announced(receiver_dl, _CASE_ID) is True
 
 
 @pytest.mark.spec("DL-06-006", "IO-03-004")
-def test_ingress_holds_nothing_under_the_senders_id(receiver_dl):
+def test_ingress_holds_nothing_under_the_senders_id(
+    receiver_dl: SqliteDataLayer,
+) -> None:
     """AC-1: parsing and rebuilding a delivery writes nothing at all."""
     activity = _create_case(_SENDER_URI)
     ingress = FastAPIIngressAdapter(receiver_dl)
@@ -152,7 +157,9 @@ def test_ingress_holds_nothing_under_the_senders_id(receiver_dl):
 
 @pytest.mark.spec("DL-06-006")
 @pytest.mark.spec("SIG-03-003")
-def test_ingress_refuses_a_parsed_activity_and_holds_nothing(receiver_dl):
+def test_ingress_refuses_a_parsed_activity_and_holds_nothing(
+    receiver_dl: SqliteDataLayer,
+) -> None:
     """An inbox run starts only from a body, never from a parsed activity.
 
     The route hands ingress the body its verification stage checked; a
@@ -167,8 +174,8 @@ def test_ingress_refuses_a_parsed_activity_and_holds_nothing(receiver_dl):
 
 @pytest.mark.spec("DL-06-006")
 def test_a_received_create_naming_the_case_is_not_an_announcement(
-    receiver_dl,
-):
+    receiver_dl: SqliteDataLayer,
+) -> None:
     """``case_is_announced`` scans Creates whose ``context`` names the case."""
     activity = _create_case(_SENDER_URI)
 
@@ -180,8 +187,8 @@ def test_a_received_create_naming_the_case_is_not_an_announcement(
 
 @pytest.mark.spec("DL-06-006")
 def test_a_received_create_under_the_proposal_derived_id_is_not_one_sent(
-    receiver_dl,
-):
+    receiver_dl: SqliteDataLayer,
+) -> None:
     """``announced_case_id`` reads the Create under the proposal's derived id.
 
     A sender that names its Create after the id the receiver derives from a
@@ -199,8 +206,8 @@ def test_a_received_create_under_the_proposal_derived_id_is_not_one_sent(
 
 @pytest.mark.spec("DL-06-006")
 def test_a_received_create_whose_actor_names_the_receiver_is_not_one_sent(
-    receiver_dl,
-):
+    receiver_dl: SqliteDataLayer,
+) -> None:
     """``find_case_create_sent_by`` matches on the unsigned ``actor`` (#2841)."""
     activity = _create_case(_RECEIVER_URI)
 
@@ -214,8 +221,8 @@ def test_a_received_create_whose_actor_names_the_receiver_is_not_one_sent(
 
 @pytest.mark.spec("DL-06-006", "CM-11-017")
 def test_a_received_stub_invite_whose_actor_names_the_receiver_is_not_one_sent(
-    receiver_dl,
-):
+    receiver_dl: SqliteDataLayer,
+) -> None:
     """``recorded_stub_invites`` matches on the unsigned ``actor`` (#2841).
 
     A copy counted here would let its invitee be admitted as if this
@@ -241,7 +248,9 @@ def test_a_received_stub_invite_whose_actor_names_the_receiver_is_not_one_sent(
 
 
 @pytest.mark.spec("DL-06-006", "CLP-10-017")
-def test_a_delivered_activity_is_held_only_as_received(receiver_dl):
+def test_a_delivered_activity_is_held_only_as_received(
+    receiver_dl: SqliteDataLayer,
+) -> None:
     """What a delivery that reaches its use case leaves: the archive alone."""
     activity = _create_case(_SENDER_URI)
 

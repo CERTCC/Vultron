@@ -18,13 +18,13 @@ from vultron.wire.as2.vocab.base.objects.activities.transitive import as_Create
 
 
 class MyTestCase(unittest.TestCase):
-    def setUp(self):
+    def setUp(self) -> None:
         pass
 
-    def tearDown(self):
+    def tearDown(self) -> None:
         pass
 
-    def test_something(self):
+    def test_something(self) -> None:
         data = {
             "@context": "https://www.w3.org/ns/activitystreams",
             "type": "Create",

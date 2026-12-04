@@ -21,6 +21,8 @@ duplicate of the ``vultron.wire.as2.parser`` line that follows it.
 
 import logging
 
+import pytest
+
 from test.support.objects import authored_at, make
 from test.support.signing import signed_body
 from vultron.adapters.driving.fastapi.routers.actors import _inbox
@@ -50,7 +52,9 @@ def _body() -> dict:
     )
 
 
-def _parsing_records(caplog) -> list[logging.LogRecord]:
+def _parsing_records(
+    caplog: pytest.LogCaptureFixture,
+) -> list[logging.LogRecord]:
     return [
         r
         for r in caplog.records
@@ -58,7 +62,9 @@ def _parsing_records(caplog) -> list[logging.LogRecord]:
     ]
 
 
-def test_parse_activity_logs_body_dump_at_debug(caplog):
+def test_parse_activity_logs_body_dump_at_debug(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     """The request-body dump is emitted at DEBUG."""
     with caplog.at_level(logging.DEBUG, logger=_INBOX_LOGGER):
         _inbox.parse_activity(_body())
@@ -68,7 +74,9 @@ def test_parse_activity_logs_body_dump_at_debug(caplog):
     assert all(r.levelno == logging.DEBUG for r in records)
 
 
-def test_parse_activity_body_dump_not_emitted_at_info(caplog):
+def test_parse_activity_body_dump_not_emitted_at_info(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     """No request-body dump reaches an INFO-only handler."""
     with caplog.at_level(logging.INFO, logger=_INBOX_LOGGER):
         _inbox.parse_activity(_body())

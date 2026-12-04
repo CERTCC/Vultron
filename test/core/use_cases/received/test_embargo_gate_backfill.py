@@ -18,8 +18,9 @@ CASE_MANAGER honors, EMB-17-001), or the embargo ends -- every entry withheld
 from it goes out in log order, the admitting entry included.
 """
 
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
-from typing import cast
+from typing import Any, cast
 
 import pytest
 from py_trees.common import Status
@@ -33,6 +34,7 @@ from test.support.embargo_register import (
 from test.support.future_dates import days_from_now
 from test.support.objects import authored_at, make
 from test.support.owner_decision import SEEDED_PROPOSAL_ID
+from test.support.received import MakePayload
 from vultron.adapters.driven.clock import SystemClock
 from vultron.adapters.driven.sync_activity_adapter import SyncActivityAdapter
 from vultron.adapters.driven.trigger_activity_adapter import (
@@ -49,7 +51,6 @@ from vultron.core.models.embargo_termination import EmbargoTermination
 from vultron.core.states.em import EM
 from vultron.core.states.embargo_register import (
     EmbargoRegisterStatus,
-    TerminationReason,
 )
 from vultron.core.states.participant_embargo_consent import (
     EmbargoConsentState,
@@ -58,7 +59,7 @@ from vultron.core.states.participant_embargo_consent import (
 from vultron.core.use_cases.received.embargo import (
     AcceptInviteToEmbargoOnCaseReceivedUseCase,
     ActivateEmbargoOnCaseReceivedUseCase,
-    RemoveEmbargoEventFromCaseReceivedUseCase,
+    TerminateEmbargoOnCaseReceivedUseCase,
 )
 from vultron.core.use_cases.triggers.embargo import SvcTerminateEmbargoUseCase
 from vultron.core.use_cases.triggers.requests import (
@@ -68,8 +69,9 @@ from vultron.wire.as2.factories import (
     activate_embargo_activity,
     em_accept_embargo_activity,
     em_propose_embargo_activity,
-    remove_embargo_from_case_activity,
+    terminate_embargo_activity,
 )
+from vultron.wire.as2.vocab.base.objects.activities.transitive import as_Invite
 from vultron.wire.as2.vocab.objects.embargo_event import as_EmbargoEvent
 
 from .conftest import grant_case_owner_role, make_embargo_case_with_actor
@@ -86,7 +88,7 @@ CASE_ID = "https://example.org/cases/fanout-backfill"
 class _GateScenario:
     """A case under an active embargo that only the finder has not accepted."""
 
-    def __init__(self, make_payload) -> None:
+    def __init__(self, make_payload: MakePayload) -> None:
         self._make_payload = make_payload
         self.dl, _, case, embargo = make_embargo_case_with_actor(
             CASE_ID,
@@ -101,12 +103,12 @@ class _GateScenario:
         for participant_id in stored.actor_participant_index.values():
             if participant_id not in stored.case_participants:
                 stored.case_participants.append(participant_id)
-        activate(stored, embargo.id_)
+        activate(stored, embargo)
         self.dl.save(stored)
         write_consent_rows(self.dl, stored)
         self.embargo = embargo
 
-    def _invite_to(self, actor_id: str):
+    def _invite_to(self, actor_id: str) -> as_Invite:
         """The Invite the CASE_MANAGER relayed to *actor_id* alone (EP-09-010)."""
         invite = em_propose_embargo_activity(
             self.embargo,
@@ -140,18 +142,19 @@ class _GateScenario:
 
     def receive_remove(self) -> None:
         """The CASE_MANAGER receives the embargo's termination (EM -> EXITED)."""
-        remove = remove_embargo_from_case_activity(
+        remove = terminate_embargo_activity(
             self.embargo,
-            origin=CASE_ID,
+            EmbargoTermination.other(),
+            context=CASE_ID,
             actor=MANAGER_ID,
-            reason=TerminationReason.EARLY,
             at=authored_at(),
         )
         run_in_act(
-            RemoveEmbargoEventFromCaseReceivedUseCase(
+            TerminateEmbargoOnCaseReceivedUseCase(
                 self.dl,
                 self._make_payload(remove, receiving_actor_id=MANAGER_ID),
                 sync_port=SyncActivityAdapter(self.dl),
+                trigger_activity=TriggerActivityAdapter(self.dl),
                 wire_render_port=As2WireRenderAdapter(),
             )
         )
@@ -161,7 +164,7 @@ class _GateScenario:
 
         The case is in REVISE with the revision proposed, and *actor_id*'s
         participant lists the revision, so the CASE_MANAGER's receipt of the
-        owner's ``Add(EmbargoEvent)[target=VulnerabilityCase]`` admits it (CM-10-004).
+        owner's ``Update(EmbargoEvent{status: ACTIVE})`` admits it (CM-10-004).
         The revision ends sooner than the active terms, so the signatories
         (AGREED rows for the active terms) carry over by containment and stay
         admitted (EP-05-003).
@@ -175,7 +178,7 @@ class _GateScenario:
         )
         self.dl.create(revision)
         stored = cast(VulnerabilityCase, self.dl.read(CASE_ID))
-        propose(stored, revision.id_)
+        propose(stored, revision)
         assert stored.em_state == EM.REVISE
         self.dl.save(stored)
         write_consent_rows(self.dl, stored)
@@ -195,7 +198,7 @@ class _GateScenario:
         activation = activate_embargo_activity(
             revision,
             in_reply_to=SEEDED_PROPOSAL_ID,
-            target=CASE_ID,
+            context=CASE_ID,
             actor=MANAGER_ID,
             at=authored_at(),
         )
@@ -245,7 +248,7 @@ class _GateScenario:
             ),
             tree=terminate_embargo_bt(
                 case_id=CASE_ID,
-                termination=EmbargoTermination.early(),
+                termination=EmbargoTermination.other(),
                 result_out={},
             ),
             actor_id=MANAGER_ID,
@@ -276,7 +279,7 @@ class _GateScenario:
         entries = [
             e
             for e in self.dl.list_objects("CaseLedgerEntry")
-            if isinstance(e, CaseLedgerEntry) and e.case_id == CASE_ID
+            if isinstance(e, CaseLedgerEntry) and e.context == CASE_ID
         ]
         return sorted(entries, key=lambda e: e.log_index)
 
@@ -297,7 +300,7 @@ class _GateScenario:
         """Entry ids announced to *actor_id*, in outbox order."""
         announced = []
         for activity in (self.dl.read(i) for i in self.dl.outbox_list()):
-            if getattr(activity, "type_", None) != "Announce":
+            if getattr(activity, "type_", None) != "Add":
                 continue
             if actor_id not in (getattr(activity, "to", None) or []):
                 continue
@@ -325,7 +328,7 @@ def _assert_backfilled(scenario: _GateScenario, withheld: list[str]) -> None:
 
 
 def test_signatory_accepts_commit_entries_before_the_finder_is_admitted(
-    make_payload,
+    make_payload: Callable[..., Any],
 ) -> None:
     """Precondition for the backfill tests: more than one entry is withheld.
 
@@ -339,7 +342,7 @@ def test_signatory_accepts_commit_entries_before_the_finder_is_admitted(
 
 @pytest.mark.spec("CM-10-006")
 def test_accepting_the_active_embargo_backfills_withheld_entries(
-    make_payload,
+    make_payload: Callable[..., Any],
 ) -> None:
     scenario = _GateScenario(make_payload)
     withheld = scenario.withhold_signatory_commits()
@@ -351,7 +354,7 @@ def test_accepting_the_active_embargo_backfills_withheld_entries(
 
 @pytest.mark.spec("CM-10-005")
 def test_withheld_participant_is_sent_nothing_before_admission(
-    make_payload,
+    make_payload: Callable[..., Any],
 ) -> None:
     """Control for the backfill tests: the gate really withheld the entries."""
     scenario = _GateScenario(make_payload)
@@ -364,7 +367,7 @@ def test_withheld_participant_is_sent_nothing_before_admission(
 
 @pytest.mark.spec("CM-10-006")
 def test_terminating_the_embargo_backfills_every_paused_participant(
-    make_payload,
+    make_payload: Callable[..., Any],
 ) -> None:
     """AC-4: the embargo ending admits the participant just as accepting does."""
     scenario = _GateScenario(make_payload)
@@ -384,7 +387,7 @@ def test_terminating_the_embargo_backfills_every_paused_participant(
     ids=["trigger", "cascade"],
 )
 def test_terminating_the_embargo_locally_backfills_paused_participant(
-    make_payload, terminate
+    make_payload: Callable[..., Any], terminate: Callable[..., Any]
 ) -> None:
     """Ending the embargo locally admits the finder at the next fan-out.
 
@@ -405,7 +408,7 @@ def test_terminating_the_embargo_locally_backfills_paused_participant(
 @pytest.mark.spec("CM-10-006")
 @pytest.mark.spec("EMB-17-001")
 def test_an_honored_late_accept_backfills_withheld_entries(
-    make_payload,
+    make_payload: Callable[..., Any],
 ) -> None:
     """A late Accept the CASE_MANAGER honors admits the participant too."""
     scenario = _GateScenario(make_payload)
@@ -422,9 +425,9 @@ def test_an_honored_late_accept_backfills_withheld_entries(
 
 @pytest.mark.spec("CM-10-006")
 def test_activating_a_revision_the_participant_accepted_backfills_it(
-    make_payload,
+    make_payload: Callable[..., Any],
 ) -> None:
-    """A received Add(EmbargoEvent) that admits the finder backfills it.
+    """A received Update(EmbargoEvent{status: ACTIVE}) that admits the finder backfills it.
 
     The Add entry is committed and fanned out while the old embargo is still
     active, so its fan-out withholds the finder; the backfill after the

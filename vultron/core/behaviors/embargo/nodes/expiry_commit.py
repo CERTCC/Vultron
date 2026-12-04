@@ -37,17 +37,35 @@ from typing import ClassVar, cast
 
 from py_trees.common import Status
 
+from vultron.core.behaviors.act_key_ports import (
+    act_key_ports,
+    act_key_remappings,
+    act_value,
+)
+from vultron.core.behaviors.act_keys import (
+    CASE_ID,
+    CAUSE_ID,
+    EMBARGO_ID,
+    INVITEE_ID,
+)
 from vultron.core.behaviors.embargo.copy_commit import (
     commit_and_apply_embargo_entries,
     consent_row_entry,
     read_embargo_case_file,
 )
-from vultron.core.behaviors.helpers import DataLayerActionWithPorts
+from vultron.core.behaviors.helpers import (
+    DataLayerActionWithPorts,
+    PortInformation,
+)
 from vultron.core.behaviors.state_write_capable import StateWriteCapable
 from vultron.core.models.embargo_consent_move import consent_row_move
 from vultron.core.ports.case_outbox import CaseOutboxPersistence
 from vultron.core.states.participant_embargo_consent import PEC_Trigger
-from vultron.errors import VultronEntryRefusedError, VultronNotFoundError
+from vultron.errors import (
+    VultronEntryRefusedError,
+    VultronLedgerCommitRefusedError,
+    VultronNotFoundError,
+)
 
 
 class _CommitConsentRowDecisionNode(
@@ -64,11 +82,20 @@ class _CommitConsentRowDecisionNode(
        built through the trigger-activity port and committed from its sealed
        blob, and only then is the row written.
 
-    *cause_object_id* is what the decision is about (the Invite answered, or
-    the case when it cannot be named); with :attr:`_CAUSE` it seeds the
+    The case, the invitee and the embargo are read from ``/case_id``,
+    ``/invitee_id`` and ``/embargo_id``, and what the decision is about (the
+    Invite answered, or the case when it cannot be named) from
+    ``/cause_id`` (BTND-01-008); with :attr:`_CAUSE` the last seeds the
     ``Update``'s derived id, so a re-run after a failure commits the same
-    entry (ID-04-004).
+    entry (ID-04-004).  When the cause is the expired Invite, the ``Update``
+    names it in ``inReplyTo``: the row continues that invitation's thread
+    (RF-08-005).
     """
+
+    INPUT_PORTS: dict[str, PortInformation] = {
+        **DataLayerActionWithPorts.INPUT_PORTS,
+        **act_key_ports(CASE_ID, INVITEE_ID, EMBARGO_ID, CAUSE_ID),
+    }
 
     #: Names the occasion in the ``Update``'s derived id.
     _CAUSE: ClassVar[str]
@@ -78,20 +105,26 @@ class _CommitConsentRowDecisionNode(
     #: no-op.
     _REQUIRES_PARTICIPANT: ClassVar[bool] = False
 
-    def __init__(
-        self,
-        *,
-        case_id: str,
-        invitee_id: str,
-        embargo_id: str,
-        cause_object_id: str,
-        name: str | None = None,
-    ) -> None:
+    def __init__(self, *, name: str | None = None) -> None:
         super().__init__(name=name or self.__class__.__name__)
-        self._case_id = case_id
-        self._invitee_id = invitee_id
-        self._embargo_id = embargo_id
-        self._cause_object_id = cause_object_id
+
+    @classmethod
+    def _domain_port_remappings(cls) -> dict[str, str]:
+        return act_key_remappings(CASE_ID, INVITEE_ID, EMBARGO_ID, CAUSE_ID)
+
+    def initialise(self) -> None:
+        super().initialise()
+        self._case_id: str = act_value(self, CASE_ID, str)
+        self._invitee_id: str = act_value(self, INVITEE_ID, str)
+        self._embargo_id: str = act_value(self, EMBARGO_ID, str)
+        self._cause_object_id: str = act_value(self, CAUSE_ID, str)
+        # The cause is the expired Invite, or the case when the ledger names
+        # none; only an Invite is an act the row can follow.
+        self._expired_invite_id: str | None = (
+            None
+            if self._cause_object_id == self._case_id
+            else self._cause_object_id
+        )
 
     def _fail(self, message: str) -> Status:
         self.feedback_message = message
@@ -134,15 +167,16 @@ class _CommitConsentRowDecisionNode(
             case_id=self._case_id,
             change=change,
             cause_id=f"{self._CAUSE}:{self._cause_object_id}",
+            # The row continues the expired invitation's thread, so it names
+            # that Invite; none when the caller cannot name it (RF-08-005).
+            in_reply_to=self._expired_invite_id,
             at=self._require_act_instant(),
         )
         try:
             commit_and_apply_embargo_entries(dl, self._case_id, [planned])
         except VultronEntryRefusedError as exc:
             return self._fail(str(exc))
-        except NotImplementedError:
-            raise  # a stub port is a composition fault, not a refusal
-        except RuntimeError as exc:
+        except VultronLedgerCommitRefusedError as exc:
             # The ledger refused the entry (commit_emitted_activity): the row
             # is unwritten, and the decision fails as a guard would, so a
             # clock-decision stage logs it and goes on (CLP-10-025).

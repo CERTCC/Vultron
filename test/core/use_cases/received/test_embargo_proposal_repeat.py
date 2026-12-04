@@ -21,7 +21,9 @@ the guard's own reading of the register.
 """
 
 import logging
-from typing import cast
+from collections.abc import Callable
+from datetime import datetime
+from typing import Any, cast
 
 import pytest
 from py_trees.common import Status
@@ -40,9 +42,9 @@ from test.core.use_cases.received.test_embargo_revision_relay import (
     _relayed_invites,
     _unbound_case,
 )
-from test.support.embargo_register import propose
 from test.support.future_dates import days_from_now
 from test.support.objects import authored_at, make
+from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.core.behaviors.case.nodes.received_path import ReceivedPath
 from vultron.core.behaviors.embargo.nodes.proposal_repeat import (
     EmbargoTermsNotHeldNode,
@@ -51,18 +53,23 @@ from vultron.core.behaviors.embargo.nodes.relay_guards import (
     case_manager_admits_proposal_guard,
 )
 from vultron.core.models.case import VulnerabilityCase
+from vultron.core.models.embargo_event import EmbargoEvent
 from vultron.core.models.use_case_result import HandlerDisposition
 from vultron.core.states.em import EM
 from vultron.wire.as2.factories import em_propose_embargo_activity
 from vultron.wire.as2.vocab.objects.embargo_event import as_EmbargoEvent
 
 
-def run_node(node, dl, *, actor_id: str) -> Status:
+def run_node(
+    node: EmbargoTermsNotHeldNode, dl: SqliteDataLayer, *, actor_id: str
+) -> Status:
     """Run *node* alone against *dl* as *actor_id*."""
     return BTTestScenario(actor_id, dl=dl).run(node).status
 
 
-def _terms(dl, case_id: str, slug: str, end_time) -> as_EmbargoEvent:
+def _terms(
+    dl: SqliteDataLayer, case_id: str, slug: str, end_time: datetime
+) -> as_EmbargoEvent:
     """Fresh terms under a fresh id, stored like a received proposal's."""
     terms = make(
         as_EmbargoEvent,
@@ -75,7 +82,7 @@ def _terms(dl, case_id: str, slug: str, end_time) -> as_EmbargoEvent:
     return terms
 
 
-def _sign_active(dl, case_id: str, actor_id: str) -> None:
+def _sign_active(dl: SqliteDataLayer, case_id: str, actor_id: str) -> None:
     """Bind *actor_id* to the embargo in force, making it an active
     participant whose proposal is acted on (CM-10-004, ADR-0115)."""
     participant = _participant_of(dl, case_id, actor_id)
@@ -85,8 +92,8 @@ def _sign_active(dl, case_id: str, actor_id: str) -> None:
 
 @pytest.mark.spec("EP-09-032")
 def test_an_initial_proposal_repeating_pending_terms_registers_nothing(
-    make_payload,
-):
+    make_payload: Callable[..., Any],
+) -> None:
     """At EM ``PROPOSED`` a second first proposal of the same end time is a
     duplicate: nothing is registered, committed or relayed."""
     case_id = "https://example.org/cases/repeat-initial"
@@ -117,8 +124,8 @@ def test_an_initial_proposal_repeating_pending_terms_registers_nothing(
 
 @pytest.mark.spec("EP-09-032")
 def test_a_duplicate_proposal_is_logged_at_info_not_warning(
-    make_payload, caplog
-):
+    make_payload: Callable[..., Any], caplog: pytest.LogCaptureFixture
+) -> None:
     """A duplicate is a benign no-op, so its handler logs no WARNING."""
     case_id = "https://example.org/cases/repeat-log-level"
     dl, first = _unbound_case(
@@ -151,8 +158,8 @@ def test_a_duplicate_proposal_is_logged_at_info_not_warning(
 
 @pytest.mark.spec("EP-09-032")
 def test_the_same_terms_from_another_participant_are_a_duplicate(
-    make_payload,
-):
+    make_payload: Callable[..., Any],
+) -> None:
     """Whoever proposes them, terms already pending are not proposed again.
 
     The other participant holds the relayed Invite to those terms and agrees
@@ -188,7 +195,9 @@ def test_the_same_terms_from_another_participant_are_a_duplicate(
 
 
 @pytest.mark.spec("EP-09-032")
-def test_different_terms_are_still_registered_and_relayed(make_payload):
+def test_different_terms_are_still_registered_and_relayed(
+    make_payload: Callable[..., Any],
+) -> None:
     """A proposal one day off the pending terms is new: committed, relayed."""
     case_id = "https://example.org/cases/repeat-different-terms"
     dl, revision = _active_case_with_revision(
@@ -220,8 +229,8 @@ def test_different_terms_are_still_registered_and_relayed(make_payload):
 @pytest.mark.spec("EP-09-032")
 @pytest.mark.spec("EP-09-020")
 def test_the_in_force_terms_during_a_revision_are_a_counter_proposal(
-    make_payload,
-):
+    make_payload: Callable[..., Any],
+) -> None:
     """While a revision is pending, proposing the in-force end time is a
     counter-proposal to keep the current terms, so it is committed."""
     case_id = "https://example.org/cases/repeat-keep-current"
@@ -261,7 +270,9 @@ def test_the_in_force_terms_during_a_revision_are_a_counter_proposal(
 # ---------------------------------------------------------------------------
 
 
-def _guard_status(dl, case_id: str, terms) -> tuple[Status, bool]:
+def _guard_status(
+    dl: SqliteDataLayer, case_id: str, terms: EmbargoEvent
+) -> tuple[Status, bool]:
     node = EmbargoTermsNotHeldNode(
         case_id=case_id, embargo_id=terms.id_, embargo=terms
     )
@@ -270,7 +281,7 @@ def _guard_status(dl, case_id: str, terms) -> tuple[Status, bool]:
 
 
 @pytest.mark.spec("EP-09-032")
-def test_the_guard_admits_new_terms_and_flags_held_ones():
+def test_the_guard_admits_new_terms_and_flags_held_ones() -> None:
     """New terms SUCCEED; the in-force end time with nothing pending FAILS
     as a repeat, not as a refusal."""
     case_id = "https://example.org/cases/repeat-guard"
@@ -288,7 +299,7 @@ def test_the_guard_admits_new_terms_and_flags_held_ones():
 
 
 @pytest.mark.spec("EP-09-032")
-def test_the_guard_admits_a_proposal_on_a_case_this_store_lacks():
+def test_the_guard_admits_a_proposal_on_a_case_this_store_lacks() -> None:
     """With no case to compare against, nothing is a repeat."""
     case_id = "https://example.org/cases/repeat-guard-no-case"
     dl, revision = _active_case_with_revision(
@@ -305,7 +316,7 @@ def test_the_guard_admits_a_proposal_on_a_case_this_store_lacks():
 
 
 @pytest.mark.spec("EP-09-032")
-def test_the_guard_reads_stored_terms_when_none_are_inline():
+def test_the_guard_reads_stored_terms_when_none_are_inline() -> None:
     """A proposal named by bare id is compared by its stored terms; one that
     does not resolve is admitted, as there is nothing to compare."""
     case_id = "https://example.org/cases/repeat-guard-stored"
@@ -327,7 +338,9 @@ def test_the_guard_reads_stored_terms_when_none_are_inline():
 
 
 @pytest.mark.spec("EP-09-032")
-def test_a_participant_replica_is_not_asked_about_held_terms(make_payload):
+def test_a_participant_replica_is_not_asked_about_held_terms(
+    make_payload: Callable[..., Any],
+) -> None:
     """Only the CASE_MANAGER decides a repeat: the terms check is declared on
     its path alone, so a replica's relayed Invite to terms the replica
     already holds is still applied and answered."""
@@ -356,7 +369,7 @@ def test_a_participant_replica_is_not_asked_about_held_terms(make_payload):
 
 
 @pytest.mark.spec("EP-09-032")
-def test_the_guard_does_not_match_a_proposal_against_its_own_entry():
+def test_the_guard_does_not_match_a_proposal_against_its_own_entry() -> None:
     """An Invite naming the embargo in force itself repeats no *other*
     proposal's terms, so the terms guard leaves it to the id-keyed checks."""
     case_id = "https://example.org/cases/repeat-guard-own-entry"
@@ -366,26 +379,3 @@ def test_the_guard_does_not_match_a_proposal_against_its_own_entry():
     in_force = cast(as_EmbargoEvent, dl.read(_active_id(dl, case_id)))
 
     assert _guard_status(dl, case_id, in_force) == (Status.SUCCESS, False)
-
-
-@pytest.mark.spec("EP-09-032")
-def test_an_unreadable_pending_entry_is_left_out_with_a_warning(caplog):
-    """A pending entry whose terms do not resolve cannot be compared, so it
-    is skipped with a WARNING and the proposal is judged by the rest."""
-    case_id = "https://example.org/cases/repeat-guard-unreadable"
-    dl, _ = _active_case_with_revision(
-        case_id, store_actor=MANAGER, participants=[PROPOSER]
-    )
-    case = cast(VulnerabilityCase, dl.read(case_id))
-    missing_id = f"{case_id}/embargo_events/never-stored"
-    propose(case, missing_id)
-    dl.save(case)
-    terms = _terms(dl, case_id, "judged", days_from_now(60))
-
-    with caplog.at_level(logging.WARNING):
-        assert _guard_status(dl, case_id, terms) == (Status.SUCCESS, False)
-
-    assert any(
-        missing_id in r.getMessage() and r.levelno == logging.WARNING
-        for r in caplog.records
-    )

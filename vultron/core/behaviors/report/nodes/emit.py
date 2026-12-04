@@ -21,6 +21,9 @@ from typing import cast
 from py_trees.common import Status
 
 from vultron.core.behaviors.helpers.emit import _EmitSingleActivityBase
+from vultron.core.behaviors.report.nodes.report_key import (
+    ReportIdInputPortMixin,
+)
 from vultron.core.models.offer_record import VultronOfferRecord
 from vultron.core.participants.authority import (
     case_manager_address,
@@ -28,9 +31,12 @@ from vultron.core.participants.authority import (
 )
 from vultron.core.ports.case_outbox import CaseOutboxPersistence
 from vultron.core.predicates.addressing import same_actor_id
+from vultron.errors import VultronRefusalError
 
 
-class _EmitCaseActorReportActivityBase(_EmitSingleActivityBase):
+class _EmitCaseActorReportActivityBase(
+    ReportIdInputPortMixin, _EmitSingleActivityBase
+):
     """Base class for emit nodes that route report-phase activities to the CaseActor.
 
     Per ADR-0021 CLP-10-027: trigger trees MUST emit an outbound activity
@@ -43,12 +49,14 @@ class _EmitCaseActorReportActivityBase(_EmitSingleActivityBase):
     When *captured* is provided, the activity dict is stored as
     ``captured["activity"]`` on success, eliminating any need for a
     follow-up ``dl.read(activity_id)`` call (AC-1, AC-2, DL-06-001).
+
+    The report, for address resolution, is read from ``/report_id``
+    (:class:`ReportIdInputPortMixin`, BTND-01-008).
     """
 
     def __init__(
         self,
         offer_id: str,
-        report_id: str,
         captured: dict | None = None,
         name: str | None = None,
     ) -> None:
@@ -56,7 +64,6 @@ class _EmitCaseActorReportActivityBase(_EmitSingleActivityBase):
 
         Args:
             offer_id: ID of the Offer activity being acted upon.
-            report_id: ID of the VulnerabilityReport (for address resolution).
             captured: Optional dict; ``captured["activity"]`` is set to the
                 serialised activity dict on success.
             name: Optional custom node name.
@@ -65,7 +72,6 @@ class _EmitCaseActorReportActivityBase(_EmitSingleActivityBase):
             captured=captured, name=name or self.__class__.__name__
         )
         self.offer_id = offer_id
-        self.report_id = report_id
 
     def _call_report_factory(
         self, actor_id: str, addressees: list[str]
@@ -86,7 +92,8 @@ class _EmitCaseActorReportActivityBase(_EmitSingleActivityBase):
 
     def _compute_addressees(self) -> list[str] | None:
         """Resolve and validate outbound recipients; return None to fail."""
-        assert self.datalayer is not None and self.actor_id is not None
+        assert self.datalayer is not None
+        assert self.actor_id is not None
         record_id = VultronOfferRecord.build_id(self.offer_id)
         offer_record = self.datalayer.read(record_id)
         if not isinstance(offer_record, VultronOfferRecord):
@@ -141,7 +148,7 @@ class _EmitCaseActorReportActivityBase(_EmitSingleActivityBase):
                 self.offer_id,
             )
             return Status.SUCCESS
-        except Exception as e:  # noqa: BLE001  # ruff-baseline #3768
+        except VultronRefusalError as e:
             self.logger.error("%s: Error emitting activity: %s", self.name, e)  # noqa: TRY400  # ruff-baseline #3353
             return Status.FAILURE
 
@@ -160,20 +167,6 @@ class EmitValidateReportActivity(_EmitCaseActorReportActivityBase):
     Per issue #1029 AC-1: validate_tree.py transitions from
     ``_requires_trigger_activity = False`` to having a proper emit node.
     """
-
-    def __init__(
-        self,
-        offer_id: str,
-        report_id: str,
-        captured: dict | None = None,
-        name: str | None = None,
-    ) -> None:
-        super().__init__(
-            offer_id=offer_id,
-            report_id=report_id,
-            captured=captured,
-            name=name,
-        )
 
     def _call_report_factory(
         self, actor_id: str, addressees: list[str]
@@ -261,20 +254,6 @@ class EmitInvalidateReportActivity(_EmitCaseActorReportActivityBase):
     procedural calls in ``execute()``.
     """
 
-    def __init__(
-        self,
-        offer_id: str,
-        report_id: str,
-        captured: dict | None = None,
-        name: str | None = None,
-    ) -> None:
-        super().__init__(
-            offer_id=offer_id,
-            report_id=report_id,
-            captured=captured,
-            name=name,
-        )
-
     def _call_report_factory(
         self, actor_id: str, addressees: list[str]
     ) -> tuple[str, str]:
@@ -299,20 +278,6 @@ class EmitCloseReportActivity(_EmitCaseActorReportActivityBase):
     Per issue #849 AC-1, AC-2: emit nodes must be BT leaf nodes, not inline
     procedural calls in ``execute()``.
     """
-
-    def __init__(
-        self,
-        offer_id: str,
-        report_id: str,
-        captured: dict | None = None,
-        name: str | None = None,
-    ) -> None:
-        super().__init__(
-            offer_id=offer_id,
-            report_id=report_id,
-            captured=captured,
-            name=name,
-        )
 
     def _call_report_factory(
         self, actor_id: str, addressees: list[str]
@@ -343,17 +308,11 @@ class EmitAckReportActivity(_EmitCaseActorReportActivityBase):
     def __init__(
         self,
         offer_id: str,
-        report_id: str,
         content: str | None = None,
         captured: dict | None = None,
         name: str | None = None,
     ) -> None:
-        super().__init__(
-            offer_id=offer_id,
-            report_id=report_id,
-            captured=captured,
-            name=name,
-        )
+        super().__init__(offer_id=offer_id, captured=captured, name=name)
         self.content = content
 
     def _compute_addressees(self) -> list[str] | None:
@@ -364,7 +323,8 @@ class EmitAckReportActivity(_EmitCaseActorReportActivityBase):
         the base's failure signal, returned when this store holds no record
         of the Offer or when the executing actor is itself the reporter.
         """
-        assert self.datalayer is not None and self.actor_id is not None
+        assert self.datalayer is not None
+        assert self.actor_id is not None
         offer_record = self.datalayer.read(
             VultronOfferRecord.build_id(self.offer_id)
         )

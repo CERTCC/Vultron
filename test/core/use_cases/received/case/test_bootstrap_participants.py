@@ -22,7 +22,8 @@ Covers:
               bootstrap (regression for #563 — M4 timeout in two-actor demo).
 """
 
-from typing import cast
+from collections.abc import Callable
+from typing import Any, cast
 
 import pytest
 
@@ -31,10 +32,14 @@ from test.support.objects import authored_at, make
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.adapters.driven.sync_activity_adapter import SyncActivityAdapter
 from vultron.adapters.driven.wire_render.as2 import As2WireRenderAdapter
+from vultron.core.models.case import VulnerabilityCase
+from vultron.core.models.case_participant import CaseParticipant
 from vultron.core.models.dimensions import (
     RmDimension,
     VfDimension,
 )
+from vultron.core.models.events.case import CreateCaseReceivedEvent
+from vultron.core.models.protocols import PersistableModel
 from vultron.core.models.report_case_link import VultronReportCaseLink
 from vultron.core.states.cs import CS_vf
 from vultron.core.states.rm import RM
@@ -97,16 +102,18 @@ def _build_link(
 # ---------------------------------------------------------------------------
 
 
-@pytest.fixture()
-def dl():
+@pytest.fixture
+def dl() -> SqliteDataLayer:
     return SqliteDataLayer(
         "sqlite:///:memory:",
         actor_id=_CASE_ACTOR_ID,
     )
 
 
-@pytest.fixture()
-def case_with_two_participants():
+@pytest.fixture
+def case_with_two_participants() -> tuple[
+    VulnerabilityCase, CaseParticipant, CaseParticipant
+]:
     """as_VulnerabilityCase with CASE_MANAGER and vendor participants inline."""
     case_actor_p = make(
         as_CaseParticipant,
@@ -137,8 +144,13 @@ def case_with_two_participants():
     return case, case_actor_p, vendor_p
 
 
-@pytest.fixture()
-def create_event(make_payload, case_with_two_participants):
+@pytest.fixture
+def create_event(
+    make_payload: Callable[..., Any],
+    case_with_two_participants: tuple[
+        VulnerabilityCase, CaseParticipant, CaseParticipant
+    ],
+) -> CreateCaseReceivedEvent:
     case, _, _ = case_with_two_participants
     activity = create_case_activity(
         case, actor=_CREATOR_ID, to=[_CASE_ACTOR_ID], at=authored_at()
@@ -162,8 +174,8 @@ class TestBootstrapParticipantStorage:
     """
 
     def test_embedded_participant_stored_after_bootstrap(
-        self, dl, create_event
-    ):
+        self, dl: SqliteDataLayer, create_event: CreateCaseReceivedEvent
+    ) -> None:
         """Embedded as_CaseParticipant is stored as an independent DataLayer
         record after a valid bootstrap (CBT-05-005, fixes #561 and #562).
         """
@@ -185,7 +197,12 @@ class TestBootstrapParticipantStorage:
             "DataLayer record after bootstrap so BT nodes can look it up by ID"
         )
 
-    def test_stored_participant_line_is_debug(self, dl, create_event, caplog):
+    def test_stored_participant_line_is_debug(
+        self,
+        dl: SqliteDataLayer,
+        create_event: CreateCaseReceivedEvent,
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
         """Per-participant storage chatter is DEBUG, not INFO (SL-04-007).
 
         This fires once per participant on every case announcement, so it
@@ -216,8 +233,13 @@ class TestBootstrapParticipantStorage:
         assert all(r.levelno == logging.DEBUG for r in stored_records)
 
     def test_participant_stored_when_case_already_existed(
-        self, dl, create_event, case_with_two_participants
-    ):
+        self,
+        dl: SqliteDataLayer,
+        create_event: CreateCaseReceivedEvent,
+        case_with_two_participants: tuple[
+            VulnerabilityCase, CaseParticipant, CaseParticipant
+        ],
+    ) -> None:
         """Participants are stored even when the case replica was already seeded
         (e.g. by an earlier delivery of the same bootstrap) — #561, #562.
         """
@@ -244,8 +266,8 @@ class TestBootstrapParticipantStorage:
         )
 
     def test_save_failure_propagates_from_store_embedded_participants(
-        self, dl, create_event
-    ):
+        self, dl: SqliteDataLayer, create_event: CreateCaseReceivedEvent
+    ) -> None:
         """A DataLayer failure in store_embedded_participants propagates as an
         exception rather than being silently swallowed (leaves replica
         consistent — fail loudly instead of leaving participants missing).
@@ -262,7 +284,7 @@ class TestBootstrapParticipantStorage:
         original_save = dl.save
         call_count = {"n": 0}
 
-        def _patched_save(obj):
+        def _patched_save(obj: PersistableModel) -> None:
             call_count["n"] += 1
             if call_count["n"] > 1:
                 raise RuntimeError("storage failure")
@@ -311,8 +333,13 @@ class TestM4AddParticipantStatusAfterBootstrap:
     """
 
     def test_add_participant_status_succeeds_after_bootstrap(
-        self, dl, make_payload, case_with_two_participants
-    ):
+        self,
+        dl: SqliteDataLayer,
+        make_payload: Callable[..., Any],
+        case_with_two_participants: tuple[
+            VulnerabilityCase, CaseParticipant, CaseParticipant
+        ],
+    ) -> None:
         """AddParticipantStatusBT appends VFd status on finder's replica.
 
         Full M4 path: bootstrap → verify participant stored → receive
@@ -365,7 +392,7 @@ class TestM4AddParticipantStatusAfterBootstrap:
         )
         activity = add_status_to_participant_activity(
             status,
-            target=vendor_p,
+            participant=vendor_p,
             actor=_VENDOR_ID,
             to=[_CASE_ACTOR_ID],
             at=authored_at(),

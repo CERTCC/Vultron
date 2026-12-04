@@ -20,6 +20,9 @@ URI (CLP-07-007), and the snapshot is the factory's exact blob (VM-08-003).
 So the factory, not the emitting node, fills ``context`` in.
 """
 
+from collections.abc import Callable
+from typing import Any
+
 import pytest
 
 from test.support.case_owner import CASE_OWNER_ID
@@ -29,13 +32,13 @@ from vultron.wire.as2.factories import (
     accept_actor_recommendation_activity,
     accept_case_participant_role_activity,
     add_note_to_case_activity,
-    add_participant_to_case_activity,
     offer_case_participant_activity,
     offer_case_participant_role_activity,
     recommend_actor_activity,
+    reinstate_participant_activity,
     reject_actor_recommendation_activity,
     reject_case_participant_role_activity,
-    remove_participant_from_case_activity,
+    remove_participant_activity,
     rm_invite_to_case_activity,
     update_case_activity,
 )
@@ -48,6 +51,7 @@ from vultron.wire.as2.factories.actor import (
     accept_case_participant_offer_activity,
     reject_case_participant_offer_activity,
 )
+from vultron.wire.as2.vocab.base.objects.activities.transitive import as_Offer
 from vultron.wire.as2.vocab.base.objects.actors import as_Actor
 from vultron.wire.as2.vocab.base.objects.object_types import as_Note
 from vultron.wire.as2.vocab.objects.case_participant import as_CaseParticipant
@@ -66,7 +70,7 @@ _CASE_ID = "https://example.org/cases/case-ctx"
 # ---------------------------------------------------------------------------
 
 
-def test_case_uri_of_reads_a_string_or_an_object_id():
+def test_case_uri_of_reads_a_string_or_an_object_id() -> None:
     assert case_uri_of(_CASE_ID) == _CASE_ID
     assert (
         case_uri_of(
@@ -80,7 +84,7 @@ def test_case_uri_of_reads_a_string_or_an_object_id():
     assert case_uri_of(None) is None
 
 
-def test_with_case_context_fills_only_a_missing_context():
+def test_with_case_context_fills_only_a_missing_context() -> None:
     assert with_case_context({}, _CASE_ID) == {"context": _CASE_ID}
     assert with_case_context({"context": "urn:x"}, _CASE_ID) == {
         "context": "urn:x"
@@ -97,7 +101,7 @@ def _participant() -> as_CaseParticipant:
     return make(as_CaseParticipant, attributed_to=_VENDOR, context=_CASE_ID)
 
 
-def _recommendation():
+def _recommendation() -> as_Offer:
     return recommend_actor_activity(
         recommended=make(as_Actor, id_=_VENDOR),
         target=_CASE_ID,
@@ -106,13 +110,13 @@ def _recommendation():
     )
 
 
-def _cp_offer():
+def _cp_offer() -> as_Offer:
     return offer_case_participant_activity(
         recommended=_VENDOR, target=_CASE_ID, actor=_ACTOR, at=authored_at()
     )
 
 
-def _role_offer():
+def _role_offer() -> as_Offer:
     return offer_case_participant_role_activity(
         role=CVDRole.CASE_MANAGER,
         target_actor=make(as_Actor, id_=_VENDOR),
@@ -199,13 +203,10 @@ def _role_offer():
             id="reject_case_participant_offer",
         ),
         pytest.param(
-            lambda: add_participant_to_case_activity(
-                participant=_participant(),
-                target=_CASE_ID,
-                actor=_ACTOR,
-                at=authored_at(),
+            lambda: reinstate_participant_activity(
+                _VENDOR, _CASE_ID, actor=_ACTOR, at=authored_at()
             ),
-            id="add_participant_to_case",
+            id="reinstate_participant",
         ),
         pytest.param(
             lambda: add_note_to_case_activity(
@@ -217,13 +218,10 @@ def _role_offer():
             id="add_note_to_case",
         ),
         pytest.param(
-            lambda: remove_participant_from_case_activity(
-                participant=_participant(),
-                target=_CASE_ID,
-                actor=_ACTOR,
-                at=authored_at(),
+            lambda: remove_participant_activity(
+                _VENDOR, _CASE_ID, actor=_ACTOR, at=authored_at()
             ),
-            id="remove_participant_from_case",
+            id="remove_participant",
         ),
         pytest.param(
             lambda: accept_case_participant_role_activity(
@@ -239,15 +237,17 @@ def _role_offer():
         ),
     ],
 )
-def test_case_scoped_factories_default_context_to_the_case_uri(build):
+def test_case_scoped_factories_default_context_to_the_case_uri(
+    build: Callable[..., Any],
+) -> None:
     activity = build()
     assert case_uri_of(activity.context) == _CASE_ID
 
 
-def test_an_explicit_context_is_left_alone():
-    activity = add_participant_to_case_activity(
-        participant=_participant(),
-        target=_CASE_ID,
+def test_an_explicit_context_is_left_alone() -> None:
+    activity = reinstate_participant_activity(
+        _VENDOR,
+        _CASE_ID,
         actor=_ACTOR,
         context="https://example.org/cases/explicit",
         at=authored_at(),
@@ -255,7 +255,7 @@ def test_an_explicit_context_is_left_alone():
     assert activity.context == "https://example.org/cases/explicit"
 
 
-def test_no_case_means_no_context():
+def test_no_case_means_no_context() -> None:
     activity = offer_case_participant_activity(
         recommended=_VENDOR, actor=_ACTOR, at=authored_at()
     )
@@ -267,7 +267,7 @@ def test_no_case_means_no_context():
 # ---------------------------------------------------------------------------
 
 
-def test_case_target_ref_reduces_a_full_case_to_its_uri():
+def test_case_target_ref_reduces_a_full_case_to_its_uri() -> None:
     case = make(
         as_VulnerabilityCase,
         attributed_to=CASE_OWNER_ID,
@@ -277,7 +277,7 @@ def test_case_target_ref_reduces_a_full_case_to_its_uri():
     assert case_target_ref(case) == _CASE_ID
 
 
-def test_case_target_ref_leaves_a_uri_a_stub_and_none_alone():
+def test_case_target_ref_leaves_a_uri_a_stub_and_none_alone() -> None:
     stub = as_CasePreview(summary="A case to join")
     assert case_target_ref(_CASE_ID) == _CASE_ID
     assert case_target_ref(stub) is stub
@@ -287,15 +287,15 @@ def test_case_target_ref_leaves_a_uri_a_stub_and_none_alone():
 @pytest.mark.spec("AKM-02-005")
 @pytest.mark.spec("AKM-02-003")
 @pytest.mark.spec("AKM-02-008")
-def test_factories_given_a_full_case_target_send_its_uri():
+def test_factories_given_a_full_case_target_send_its_uri() -> None:
     case = make(
         as_VulnerabilityCase,
         attributed_to=CASE_OWNER_ID,
         id_=_CASE_ID,
         name="full",
     )
-    activity = add_participant_to_case_activity(
-        participant=_participant(), target=case, actor=_ACTOR, at=authored_at()
+    activity = reinstate_participant_activity(
+        _VENDOR, case, actor=_ACTOR, at=authored_at()
     )
     dumped = activity.model_dump(by_alias=True, exclude_none=True)
     assert dumped["target"] == _CASE_ID
@@ -304,7 +304,7 @@ def test_factories_given_a_full_case_target_send_its_uri():
 
 @pytest.mark.spec("AKM-02-002")
 @pytest.mark.spec("AKM-02-003")
-def test_role_offer_context_is_the_case_uri_not_the_case():
+def test_role_offer_context_is_the_case_uri_not_the_case() -> None:
     """The role offer goes to a participant, who holds the case; the blob is
     delivered and recorded as built, so a case object in ``context`` would
     travel whole (2 KB of participants and reports).  Only the URI goes."""
@@ -324,7 +324,7 @@ def test_role_offer_context_is_the_case_uri_not_the_case():
     assert accept.model_dump(by_alias=True)["object"]["context"] == _CASE_ID
 
 
-def test_role_offer_accepts_the_case_uri_directly():
+def test_role_offer_accepts_the_case_uri_directly() -> None:
     activity = offer_case_participant_role_activity(
         role=CVDRole.VENDOR,
         target_actor=make(as_Actor, id_=_VENDOR),

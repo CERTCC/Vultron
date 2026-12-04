@@ -30,16 +30,18 @@ These tests assert causal ordering (x happens THEREFORE y happens), not mere
 sequence, so the fix cannot silently regress to a case-object-presence proxy.
 """
 
+from typing import Any
 from unittest.mock import MagicMock, patch
 
 import pytest
 
 from vultron.core.states.rm import RM
 from vultron.demo.helpers.workflow import case_lookup, triage
+from vultron.demo.utils import DataLayerClient
 
 
 @pytest.fixture
-def actors():
+def actors() -> tuple[MagicMock, MagicMock, MagicMock, MagicMock]:
     """A receiver actor, its client, and the submit-report offer."""
     receiver = MagicMock()
     receiver.id_ = "http://coordinator:7999/api/v2/actors/coordinator"
@@ -51,16 +53,25 @@ def actors():
     return receiver, receiver_client, offer, case
 
 
-def test_engage_gated_on_receivers_own_rm_valid(actors):
+def test_engage_gated_on_receivers_own_rm_valid(
+    actors: tuple[MagicMock, MagicMock, MagicMock, MagicMock],
+) -> None:
     """engage-case fires only AFTER a wait for the receiver's own RM.VALID."""
     receiver, receiver_client, offer, case = actors
     call_order: list[str] = []
 
-    def _validate(**_kwargs):
+    def _validate(**_kwargs: object) -> dict[Any, Any]:
         call_order.append("validate")
         return {}
 
-    def _wait_rm(*, client, case_id, actor_id, expected_states, **_kwargs):
+    def _wait_rm(
+        *,
+        client: DataLayerClient,
+        case_id: str,
+        actor_id: str,
+        expected_states: set[object],
+        **_kwargs: object,
+    ) -> None:
         # Record each RM-state wait with the state set it gated on.
         if RM.ACCEPTED in expected_states and RM.VALID not in expected_states:
             call_order.append("wait_accepted")
@@ -71,7 +82,7 @@ def test_engage_gated_on_receivers_own_rm_valid(actors):
         assert client is receiver_client
         assert actor_id == receiver.id_
 
-    def _engage(**_kwargs):
+    def _engage(**_kwargs: object) -> dict[Any, Any]:
         call_order.append("engage")
         return {}
 
@@ -99,7 +110,9 @@ def test_engage_gated_on_receivers_own_rm_valid(actors):
 
 
 @pytest.mark.spec("PCR-01-007")
-def test_validate_gated_on_local_case_replica(actors):
+def test_validate_gated_on_local_case_replica(
+    actors: tuple[MagicMock, MagicMock, MagicMock, MagicMock],
+) -> None:
     """validate-report fires only AFTER the case replica is in the local store.
 
     Regression test for ISSUE-2548.  The old flow triggered validate-report
@@ -112,7 +125,7 @@ def test_validate_gated_on_local_case_replica(actors):
     receiver, receiver_client, offer, case = actors
     call_order: list[str] = []
 
-    def _find_case(client, offer_id):
+    def _find_case(client: DataLayerClient, offer_id: str) -> MagicMock:
         call_order.append("find_case")
         assert client is receiver_client
         return case
@@ -143,7 +156,9 @@ def test_validate_gated_on_local_case_replica(actors):
 
 
 @pytest.mark.spec("PCR-01-007")
-def test_validate_not_called_when_case_replica_never_arrives(actors):
+def test_validate_not_called_when_case_replica_never_arrives(
+    actors: tuple[MagicMock, MagicMock, MagicMock, MagicMock],
+) -> None:
     """No replica in the local store → validate-report must never fire.
 
     Absence of the case is a legitimate transient state, not a condition to
@@ -178,12 +193,14 @@ def test_validate_not_called_when_case_replica_never_arrives(actors):
     engage_called.assert_not_called()
 
 
-def test_engage_not_called_when_rm_valid_never_commits(actors):
+def test_engage_not_called_when_rm_valid_never_commits(
+    actors: tuple[MagicMock, MagicMock, MagicMock, MagicMock],
+) -> None:
     """If the receiver's RM.VALID never commits, engage-case must never fire."""
     receiver, receiver_client, offer, case = actors
     engage_called = MagicMock()
 
-    def _wait_rm(*, expected_states, **_kwargs):
+    def _wait_rm(*, expected_states: set[object], **_kwargs: object) -> None:
         # Simulate the async RM.VALID commit never landing: the VALID gate
         # times out.  engage-case must not be reached.
         if RM.VALID in expected_states:
@@ -214,7 +231,16 @@ def test_engage_not_called_when_rm_valid_never_commits(actors):
 
 
 @pytest.fixture
-def invite_actors():
+def invite_actors() -> tuple[
+    MagicMock,
+    MagicMock,
+    MagicMock,
+    MagicMock,
+    MagicMock,
+    MagicMock,
+    MagicMock,
+    MagicMock,
+]:
     """Actors, clients, and objects needed by run_invite_path_rm_triage."""
     invited_client = MagicMock(name="invited_client")
     invited_actor = MagicMock()
@@ -241,7 +267,18 @@ def invite_actors():
     )
 
 
-def test_invite_path_engage_gated_on_own_rm_valid(invite_actors):
+def test_invite_path_engage_gated_on_own_rm_valid(
+    invite_actors: tuple[
+        MagicMock,
+        MagicMock,
+        MagicMock,
+        MagicMock,
+        MagicMock,
+        MagicMock,
+        MagicMock,
+        MagicMock,
+    ],
+) -> None:
     """engage-case fires only AFTER the invited actor's own RM.VALID commits."""
     (
         invited_client,
@@ -255,7 +292,14 @@ def test_invite_path_engage_gated_on_own_rm_valid(invite_actors):
     ) = invite_actors
     call_order: list[str] = []
 
-    def _wait_rm(*, client, case_id, actor_id, expected_states, **_kwargs):
+    def _wait_rm(
+        *,
+        client: DataLayerClient,
+        case_id: str,
+        actor_id: str,
+        expected_states: set[object],
+        **_kwargs: object,
+    ) -> None:
         if client is auth_client:
             call_order.append("wait_caseactor_valid")
         elif (
@@ -270,7 +314,7 @@ def test_invite_path_engage_gated_on_own_rm_valid(invite_actors):
             assert client is invited_client
             assert actor_id == invited_obj.id_
 
-    def _engage(**_kwargs):
+    def _engage(**_kwargs: object) -> dict[Any, Any]:
         call_order.append("engage")
         return {}
 
@@ -298,8 +342,17 @@ def test_invite_path_engage_gated_on_own_rm_valid(invite_actors):
 
 
 def test_invite_path_caseactor_checks_read_the_case_actors_own_store(
-    invite_actors,
-):
+    invite_actors: tuple[
+        MagicMock,
+        MagicMock,
+        MagicMock,
+        MagicMock,
+        MagicMock,
+        MagicMock,
+        MagicMock,
+        MagicMock,
+    ],
+) -> None:
     """The "CaseActor reflects …" checks must read the CaseActor's own store.
 
     ``auth_client`` addresses the *container* that hosts the CaseActor, and its
@@ -324,7 +377,12 @@ def test_invite_path_caseactor_checks_read_the_case_actors_own_store(
     case_actor_id = "http://coordinator:7999/api/v2/actors/case-actor"
     scopes: list[str | None] = []
 
-    def _wait_rm(*, client, dl_actor_id=None, **_kwargs):
+    def _wait_rm(
+        *,
+        client: DataLayerClient,
+        dl_actor_id: str | None = None,
+        **_kwargs: object,
+    ) -> None:
         if client is auth_client:
             scopes.append(dl_actor_id)
 
@@ -355,8 +413,17 @@ def test_invite_path_caseactor_checks_read_the_case_actors_own_store(
 
 
 def test_invite_path_engage_not_called_when_own_rm_valid_never_commits(
-    invite_actors,
-):
+    invite_actors: tuple[
+        MagicMock,
+        MagicMock,
+        MagicMock,
+        MagicMock,
+        MagicMock,
+        MagicMock,
+        MagicMock,
+        MagicMock,
+    ],
+) -> None:
     """If the invited actor's own RM.VALID never commits, engage-case must not fire."""
     (
         invited_client,
@@ -370,7 +437,12 @@ def test_invite_path_engage_not_called_when_own_rm_valid_never_commits(
     ) = invite_actors
     engage_called = MagicMock()
 
-    def _wait_rm(*, client, expected_states, **_kwargs):
+    def _wait_rm(
+        *,
+        client: DataLayerClient,
+        expected_states: set[object],
+        **_kwargs: object,
+    ) -> None:
         # Simulate own-container RM.VALID never landing on the invited client.
         if client is invited_client and RM.VALID in expected_states:
             raise AssertionError("timed out waiting for own RM.VALID")
@@ -399,7 +471,18 @@ def test_invite_path_engage_not_called_when_own_rm_valid_never_commits(
 
 @pytest.mark.spec("CM-11-051")
 @pytest.mark.spec("CM-11-020")
-def test_invite_path_never_validates_the_original_report(invite_actors):
+def test_invite_path_never_validates_the_original_report(
+    invite_actors: tuple[
+        MagicMock,
+        MagicMock,
+        MagicMock,
+        MagicMock,
+        MagicMock,
+        MagicMock,
+        MagicMock,
+        MagicMock,
+    ],
+) -> None:
     """The invited participant judges the case by the full-case Invite, not validate-report."""
     (
         invited_client,

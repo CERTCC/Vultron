@@ -98,6 +98,32 @@ BT node helper methods MUST complete or raise a domain exception (e.g.
 returns `FAILURE`. A helper returning `None` fails silently with no
 `feedback_message` (ADR-0032).
 
+`update()` catches only the specific error types that say its condition is
+unmet, plus the parser's validation error at a node that validates received data.
+Every other error leaves the tree. Only an escaping `VultronRefusalError` is a
+refusal; `BTBridge` marks any other exception, a `VultronError` that is not a
+refusal included, as internal (BTND-09-004, ADR-0223). The reason: a received
+verdict reads a plain `FAILURE` as a refusal, so a node that catches a store fault
+blames the sender for it (HP-01-003), and a `Selector` then tries its next branch
+on a false premise. Model: `note/nodes/creation.py` (`CreateNoteNode`); a node with
+nothing to catch, such as `SaveNoteNode`, has no `try` at all. An optional send (a
+pre-seed, an Announce beside a backfill) catches only refusals too: a store fault
+queuing it still fails the act. A new error class declares its side by inheriting
+`VultronRefusalError` or not, recorded in `test/architecture/test_error_sides.py`.
+`test/architecture/test_no_broad_except_outside_bt_update.py` fails on any broad
+catch in a node, on a catch of all of `VultronError`, and on an undeclared catch of
+every refusal.
+
+A bare built-in (`RuntimeError`, `ValueError`, `TypeError`, `IndexError`, `KeyError`,
+`AttributeError`) never says the condition is unmet, in a node or any helper under
+`vultron/core/behaviors/`: our own bug or store fault raises the same type, and the
+catch reads it as a refusal or a skip. A check that means "refused" raises a
+`VultronRefusalError` subtype at its source (`VultronValidationError` where Pydantic
+must absorb it); the ledger refusing our own commit is
+`VultronLedgerCommitRefusedError`, internal unless caught by name; "no status yet" is
+`current_status_or_none`; an optional blackboard key is read with `value_if_set`.
+The same test fails on any such catch outside its declared list (BTND-09-004).
+
 Call `_on_success()` (or any success-path side effect) **after** the `try` block,
 not inside it: inside, an unexpected error from the side effect is caught by the
 precondition handler and reported as a misleading precondition failure.
@@ -186,7 +212,7 @@ the node names (`test_engage_tree_node_names`).
 active path MUST clear it on every no-op path (`None` for a scalar, the empty
 collection for a collection port), or the next execution reads a stale value
 (BT-17-003). Example: `ResolveCaseManagerNode`
-(`sender/nodes/actions.py`) writes `case_manager_id` as `None` on every path
+(`sender/nodes/actions.py`) writes `case_actor_id` as `None` on every path
 that finds no CASE_MANAGER.
 
 - A key the *caller* passes as a `context_data` kwarg is managed and restored; a
@@ -225,6 +251,10 @@ producer; *lifetime* is the bridge's.
   at the start of `execute_with_setup`, so a nested call restores the outer
   value. Consequently none of them can carry a result out: pass a mutable
   `result_out` dict instead.
+- A call-out seam's answer is a hand-off key too, written through the seam's own
+  blackboard client for a later sibling, so the seam cannot restore it. The
+  bridge adds `call_out_written_keys(tree)`, every key of every seam's contract,
+  to `managed_keys`; never list a contract's keys by hand (BT-17-020, #6789).
 - The snapshot/restore lives in `vultron/core/behaviors/blackboard_scope.py`,
   shared with the inbox pipeline. Use it rather than re-implementing: a key absent
   before the call must be *removed* afterwards (not set to `None`, which reads as
@@ -247,9 +277,9 @@ is whether any **node** re-reads it, and when. Guards:
 `managed_keys` picks up every `context_data` key automatically, so a key a use
 case *passes in* is scoped for free. A key a **node publishes through an output
 port** is not `context_data` and gets no entry, so its value outlives the
-execution that wrote it. Ask of any shared port key: does a node write it, and
-does another execution read it? If both, it belongs in the fixed `managed_keys`
-list.
+execution that wrote it. Every key a node publishes therefore goes in the fixed
+`managed_keys` list by default, and an architecture test fails on one that is in
+neither that list nor the exemption list below (BT-17-020).
 
 `case_id` is the worked example. Six nodes declare it as an output port
 (`CaseLookupNode`, the two `proposal_case_resolution` resolvers, the replay node
@@ -262,8 +292,8 @@ no-case path alone, resolved a leaked case the reporter held a replica of and
 was refused at the path stage as a replica of a case it never named
 (RMB-08-003, HP-01-040). In a single-process run — every demo, every in-process
 integration test — the writer can be a *different actor's* execution, so the
-leak crosses the actor isolation BT-09 asks for. `case_manager_id` and
-`case_actor_id` share the shape and are scoped the same way (#5803). Guards:
+leak crosses the actor isolation BT-09 asks for. `case_actor_id` shares the
+shape and is scoped the same way (#5803). Guards:
 `test_execute_with_setup_does_not_leak_a_published_output_port_key` and
 `test_execute_with_setup_restores_a_preexisting_output_port_key` in
 `test_bridge.py`, one case per scoped key.
@@ -272,9 +302,10 @@ A multi-writer key may stay unscoped only when, on every path that reaches a
 reader, a writer in the same execution ticks first and writes the key or a
 sentinel. A failed writer does not end every path: a Selector arm after it
 still runs, which is why `ReconstructChainTailNode` writes its `""` / `-1`
-sentinel before failing. Record each such key and its reason beside the fixed
-list in `BTBridge.execute_with_setup`; a new reader that a writer does not
-precede on every path moves the key into the list.
+sentinel before failing. Record each such key and its reason in `_NOT_RESTORED`
+of `test/architecture/test_bridge_managed_keys_cover_published_keys.py`, which
+fails on a published key that is neither managed nor listed (BT-17-020); a new
+reader that a writer does not precede on every path moves the key into the list.
 
 The fix is the key's lifetime, never the reader: widening the declaration of the
 tree that tripped over it would have masked the leak and left
@@ -328,11 +359,13 @@ failed subtree.
 never "no bug occurred". The idiom above converts a nested failure into the outer
 node's own `FAILURE`, and most nodes running a subtree discard the inner
 `internal_error`, so a crash inside a subtree is invisible in the outer result.
-`CommitCaseLedgerEntryNode` is the exception: it raises `VultronBTInternalError`
-when its nested commit reports `internal_error`, which the bridge classifies as
-internal (ADR-0095). Reuse that idiom at any other nested site; until the flag is
-propagated everywhere (CONCERN-3019), do not branch on `internal_error is False`
-as proof a failure was deliberate. Test-side mirror:
+A node that runs a subtree calls `result.raise_if_internal(what)` on the nested
+result, which raises `VultronBTInternalError` that the bridge classifies as
+internal (ADR-0095); `CommitCaseLedgerEntryNode` and `TransitionCStoFixReady` do.
+Call it at any other nested site, and never wrap the nested run in a catch: the
+bridge already returns every error as a result. Until the flag is propagated
+everywhere (CONCERN-3019), do not branch on `internal_error is False` as proof a
+failure was deliberate. Test-side mirror:
 [testing-pitfalls.md](testing-pitfalls.md) § "A FAILURE Test Must Prove the
 Harness Can Produce Its Named Reason".
 
@@ -471,25 +504,29 @@ enforced by `test/architecture/test_participant_status_validation.py`.
 
 ## A Tick-Time `case_id` Comes Only Through the Port
 
-A node that declares a `case_id` input port reads it from that port in every
-tree, never also from a constructor argument (BTND-01-006, BTND-01-007): a
-constructor value with a port fallback is the dual channel that let a stale
-`/case_id` decide a later delivery above. Ratchet:
-`test/architecture/test_case_id_one_channel.py`. A per-act value is never a
-constructor argument, even one every tree knows at build time (BTND-01-008,
-BTND-01-009): the migration to named keys is planned in
-[bt-integration](bt-integration.md) § "One Fixed-Shape Tree per Act", and
-`with_case_id` below is the interim seeding it removes.
+A node that declares an input port for a key of the act-key vocabulary, such as
+`case_id`, reads it from that port in every tree, never also from a constructor
+argument (BTND-01-006, BTND-01-007): a constructor value with a port fallback is
+the dual channel that let a stale `/case_id` decide a later delivery above.
+Ratchet: `test/architecture/test_act_key_one_channel.py`. A per-act value is
+never a constructor argument, even one every tree knows at build time
+(BTND-01-008, BTND-01-009): the migration to named keys is planned in
+[bt-integration](bt-integration.md) § "One Fixed-Shape Tree per Act", and the
+interim seeder below is what it removes. Ratchet:
+`test/architecture/test_per_act_parameter_ratchet.py`, whose known sites are
+each tagged with the Task that removes them.
 
-A tree that knows the case at build time seeds the port, two ways:
+A tree that knows a value at build time seeds the port, two ways:
 
-- **Inside a tree**, wrap the node: `with_case_id(node, case_id)`
-  (`vultron/core/behaviors/case_id_scope.py`). The `CaseIdScope` it returns
-  writes `/case_id` for the node's own tick and restores the key's previous
-  state on every outcome, so a later sibling still reads what an earlier node
-  published and nothing outlives the execution (#5803, BT-09). Seeding the key
-  for the whole tree instead would hand every other `/case_id` reader the
-  build-time case in place of the one a resolver publishes.
+- **Inside a tree**, wrap the node: `with_act_keys(node, {INVITEE_ID: …})`
+  (`vultron/core/behaviors/act_key_scope.py`), or `with_case_id(node, case_id)`
+  for `/case_id` alone. The `ActKeyScope` it returns writes each key for the
+  node's own tick and restores its previous state on every outcome, so a later
+  sibling still reads what an earlier node published and nothing outlives the
+  execution (#5803, BT-09). Seeding the key for the whole tree instead would
+  hand every other reader the build-time value in place of the one a resolver
+  publishes. Seed a node's keys in one call, or wrap a scope again (its seeds
+  merge): a seeded node then sits exactly one level down.
 - **A node run alone**, as in a test or a nested call, takes
   `execute_with_setup(node, case_id=...)`, which scopes the key per execution.
 
@@ -497,11 +534,17 @@ A tree that knows the case at build time seeds the port, two ways:
 case leaves the port to an earlier node of the same execution. Only
 `ReceivedPathNode`, `CheckIsCaseManagerNode` and the post-close door
 `CaseOpenToExternalWritesNode` then fall back to the case the activity names,
-as their documented resolution step.
+and `SenderIsCaseManagerNode` to the case its ledger entry names, as their
+documented resolution step. The lenient CASE_MANAGER notes
+(`EmitRMGapNoteNode`, `PxaEmInvariantDiagnosticNode`) commit nothing when no
+`/case_id` is on the blackboard. Reason: an unseeded optional read sees an
+earlier node's write, so a tree that must not act on a published case seeds
+none and publishes none before the node.
 
 A seeded node sits one level below where it used to. Code that reads a tree's
-shape sees through the scope with `unscoped(node)`, and reads the seeded case
-with `seeded_case_id(node)`; never re-add a `_case_id` attribute for it.
+shape sees through the scope with `unscoped(node)`, and reads a seeded value
+with `seeded_value(node, KEY)` or `seeded_case_id(node)`; never re-add a
+`_case_id` attribute for it.
 
 `CreateParticipantStatusNode` is the worked case: `case_id` comes only through
 `CaseIdInputPortMixin`, and the subject actor is today an explicit constructor

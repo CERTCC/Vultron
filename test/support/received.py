@@ -50,6 +50,7 @@ it: in the order the test builds them, one up per sender and case
 """
 
 import json
+from collections.abc import Callable
 from typing import Any, TypeVar, cast
 
 from test.support.act_clock import ACT_AT
@@ -62,8 +63,8 @@ from vultron.adapters.driven.wire_render.as2 import As2WireRenderAdapter
 from vultron.adapters.driving.fastapi.inbox_orchestration import (
     FastAPIReceivedOutcomePort,
 )
-from vultron.adapters.inbox_staging import (
-    InlineObjectStaging,
+from vultron.adapters.inbox_holding import (
+    InboxHolding,
 )
 from vultron.adapters.received_archive import (
     load_received_view,
@@ -88,8 +89,10 @@ from vultron.core.models.received_activity_record import (
     ReceivedStage,
 )
 from vultron.core.models.received_activity_view import ReceivedActivityView
+from vultron.core.models.use_case_result import HandlerResult
 from vultron.core.participants.role_predicate import has_role
 from vultron.core.ports.case_persistence import CasePersistence
+from vultron.core.ports.datalayer import DataLayer
 from vultron.core.services.received_activity import sealed_body_of
 from vultron.core.services.sender_sequence_order import sender_sequence_order
 from vultron.core.sync_helpers import (
@@ -446,6 +449,13 @@ def extract_stamped(
     return extract_event(stamped(activity, at=at), **kwargs)
 
 
+# What a ``make_payload`` fixture hands a test: :func:`received_event`. The
+# result is ``Any`` on purpose. Each test reads the fields of the one event
+# type its activity yields, and ``AnyReceivedEvent`` is the union of every
+# event type, so it would make every such read a type error.
+MakePayload = Callable[..., Any]
+
+
 def received_event(
     activity: as_Activity,
     *,
@@ -480,7 +490,7 @@ def case_stub(case_id: str) -> as_VulnerabilityCase:
     )
 
 
-def body_of(activity: Any) -> str:
+def body_of(activity: as_Activity | CoreObject) -> str:
     """The received evidence a sender's delivery of *activity* would carry.
 
     A wire activity is dumped as a sender delivers it and sealed by the parser
@@ -499,7 +509,9 @@ def body_of(activity: Any) -> str:
     return evidence_for(activity)
 
 
-def archive_received(dl: Any, activity: Any) -> ReceivedActivityRecord:
+def archive_received(
+    dl: DataLayer, activity: as_Activity | CoreObject
+) -> ReceivedActivityRecord:
     """Store *activity* in *dl* as the archive of an applied message.
 
     The outcome stage archives the body an applied or skipped message
@@ -516,7 +528,9 @@ def archive_received(dl: Any, activity: Any) -> ReceivedActivityRecord:
     return record
 
 
-def settle_as_the_inbox(dl: Any, event: Any, result: Any) -> None:
+def settle_as_the_inbox(
+    dl: DataLayer, event: VultronEvent, result: HandlerResult
+) -> None:
     """Record *result*'s outcome on *event*'s record, as the inbox does.
 
     For a test that runs a use case directly, without the inbox's outcome
@@ -535,7 +549,9 @@ def settle_as_the_inbox(dl: Any, event: Any, result: Any) -> None:
     )
 
 
-def intake_received(dl: Any, activity: Any) -> ReceivedActivityRecord:
+def intake_received(
+    dl: DataLayer, activity: as_Activity | CoreObject
+) -> ReceivedActivityRecord:
     """Store *activity* in *dl* as intake records it, before its outcome.
 
     Intake writes the body that arrived as a ``HELD`` record owing no
@@ -554,7 +570,7 @@ def intake_received(dl: Any, activity: Any) -> ReceivedActivityRecord:
 
 
 def archive_delivered(
-    dl: Any, body: str | dict[str, Any]
+    dl: DataLayer, body: str | dict[str, Any]
 ) -> ReceivedActivityRecord:
     """Archive in *dl* the activity a sender delivered as *body*.
 
@@ -574,32 +590,37 @@ def archive_delivered(
 
 
 def hold_deferred(
-    dl: Any, activity: Any, *, awaiting_case_id: str | None = None
+    dl: DataLayer,
+    activity: as_Activity,
+    *,
+    awaiting_case_id: str | None = None,
 ) -> ReceivedActivityRecord:
     """Hold *activity* in *dl* as the inbox holds one it defers.
 
     An activity waiting on its case has not reached intake, so its one
     ``ReceivedActivityRecord`` is in the ``HELD`` stage and owes a replay,
     under the receiver's key (DL-06-006, IO-03-009, ADR-0154).  *activity* is
-    delivered as a sender would send it: its body is parsed, staged and held
-    through the inbox's own staging.  *awaiting_case_id* names the case it
+    delivered as a sender would send it: its body is parsed, routed and held
+    through the inbox's own holding.  *awaiting_case_id* names the case it
     waits on, when the test needs the wait to be findable by case.  The
     body is signed by its author, as :func:`body_of` signs an archived one,
     so a signed resend matches the held body (IE-10-001).
     """
     parsed = parse_activity(delivered_body(activity))
-    staging = InlineObjectStaging(dl)
-    staging.rehydrate_parsed(parsed)
-    staging.hold_for_replay(
+    holding = InboxHolding(dl)
+    holding.rehydrate_parsed(parsed)
+    holding.hold_for_replay(
         parsed.id_, awaiting_case_id=awaiting_case_id, received_at=now_utc()
     )
-    held = staging.held(parsed.id_)
+    held = holding.held(parsed.id_)
     if held is None:
         raise AssertionError(f"{parsed.id_!r} was not held for replay")
     return held
 
 
-def received_view(dl: Any, activity_id: str) -> ReceivedActivityView:
+def received_view(
+    dl: CasePersistence, activity_id: str
+) -> ReceivedActivityView:
     """Core's read-only view of the received *activity_id* in *dl*.
 
     Loaded as production loads it (ADR-0149); fails when nothing is held.
@@ -609,12 +630,12 @@ def received_view(dl: Any, activity_id: str) -> ReceivedActivityView:
     return view
 
 
-def received_activity(dl: Any, activity_id: str) -> Any:
+def received_activity(dl: CasePersistence, activity_id: str) -> as_Activity:
     """The received *activity_id* in *dl*, parsed from its archived body."""
     return read_received_as_received(dl, activity_id)
 
 
-def received_activities(dl: CasePersistence) -> list[Any]:
+def received_activities(dl: CasePersistence) -> list[as_Activity]:
     """Every activity *dl* holds as received, whatever its type.
 
     A receiver keeps a received activity only in its ``ReceivedActivityRecord``

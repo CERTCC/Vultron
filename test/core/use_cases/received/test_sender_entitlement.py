@@ -26,6 +26,7 @@ applies the change.  The implementation issue that adds a handler's sender
 check removes that test's ``xfail`` marker (tracked by #3733).
 """
 
+from collections.abc import Callable
 from typing import Any, cast
 from unittest.mock import MagicMock
 
@@ -60,6 +61,7 @@ from test.core.use_cases.received.test_reject_sync import (
 from test.support.act_clock import ACT_AT
 from test.support.act_runner import run_in_act
 from test.support.case_owner import CASE_OWNER_ID
+from test.support.embargo_announce import announced_activation
 from test.support.embargo_register import (
     activate,
     propose,
@@ -79,8 +81,11 @@ from vultron.adapters.driven.trigger_activity_adapter import (
 )
 from vultron.adapters.driven.wire_render.as2 import As2WireRenderAdapter
 from vultron.core.behaviors.sender_entitlement import SenderEntitlementKind
+from vultron.core.models._helpers import _as_id
+from vultron.core.models.base import CoreObject
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_participant import CaseParticipant
+from vultron.core.models.embargo_termination import EmbargoTermination
 from vultron.core.models.events.actor import (
     AcceptOfferCaseParticipantReceivedEvent,
     OfferCaseParticipantReceivedEvent,
@@ -88,11 +93,13 @@ from vultron.core.models.events.actor import (
 )
 from vultron.core.models.replication_state import VultronReplicationState
 from vultron.core.models.report_case_link import VultronReportCaseLink
-from vultron.core.models.use_case_result import HandlerDisposition
+from vultron.core.models.use_case_result import (
+    HandlerDisposition,
+    HandlerResult,
+)
 from vultron.core.participants.ownership_offer import ownership_offer_id
 from vultron.core.states.cs import CS_pxa
 from vultron.core.states.em import EM
-from vultron.core.states.embargo_register import TerminationReason
 from vultron.core.states.participant_embargo_consent import EmbargoConsentState
 from vultron.core.use_cases.received.actor.invite import (
     AcceptInviteActorToCaseReceivedUseCase,
@@ -105,7 +112,7 @@ from vultron.core.use_cases.received.actor.offer_case_participant import (
 )
 from vultron.core.use_cases.received.actor.ownership import (
     AcceptCaseOwnershipTransferReceivedUseCase,
-    ProposeCaseOwnershipTransferReceivedUseCase,
+    OfferCaseOwnershipTransferReceivedUseCase,
     RejectCaseOwnershipTransferReceivedUseCase,
 )
 from vultron.core.use_cases.received.case.lifecycle import (
@@ -118,11 +125,11 @@ from vultron.core.use_cases.received.case_proposal import (
 from vultron.core.use_cases.received.embargo import (
     AcceptInviteToEmbargoOnCaseReceivedUseCase,
     ActivateEmbargoOnCaseReceivedUseCase,
-    AnnounceEmbargoEventToCaseReceivedUseCase,
+    AnnounceEmbargoActivationReceivedUseCase,
     InviteToEmbargoOnCaseReceivedUseCase,
     RejectEmbargoProposalOnCaseReceivedUseCase,
     RejectInviteToEmbargoOnCaseReceivedUseCase,
-    RemoveEmbargoEventFromCaseReceivedUseCase,
+    TerminateEmbargoOnCaseReceivedUseCase,
 )
 from vultron.core.use_cases.received.note import (
     RemoveNoteFromCaseReceivedUseCase,
@@ -135,20 +142,21 @@ from vultron.wire.as2.factories import (
     accept_case_ownership_transfer_activity,
     accept_case_participant_offer_activity,
     add_report_to_case_activity,
-    announce_embargo_activity,
     em_accept_embargo_activity,
     em_propose_embargo_activity,
     em_reject_embargo_activity,
-    propose_case_ownership_transfer_activity,
+    offer_case_ownership_transfer_activity,
     reject_case_ownership_transfer_activity,
     reject_case_participant_offer_activity,
-    remove_embargo_from_case_activity,
     rm_accept_invite_to_case_activity,
     rm_invite_to_case_activity,
     rm_reject_invite_to_case_activity,
+    terminate_embargo_activity,
 )
 from vultron.wire.as2.vocab.base.objects.activities.transitive import (
     as_Accept,
+    as_Invite,
+    as_Offer,
     as_Reject,
     as_Remove,
 )
@@ -196,11 +204,11 @@ def _reload_case(dl: SqliteDataLayer, case_id: str) -> VulnerabilityCase:
     return case
 
 
-def _ref_id(ref: Any) -> str:
+def _ref_id(ref: str | CoreObject) -> str:
     return ref if isinstance(ref, str) else ref.id_
 
 
-def _report_id(report: Any) -> str:
+def _report_id(report: object) -> str:
     report_id = getattr(report, "id_", None)
     assert isinstance(report_id, str)
     return report_id
@@ -209,7 +217,12 @@ def _report_id(report: Any) -> str:
 _TRANSFEREE_ID = "https://example.org/actors/transferee"
 
 
-def _record_ownership_offer(cm_store, owned_case, make_payload, offer_id):
+def _record_ownership_offer(
+    cm_store: SqliteDataLayer,
+    owned_case: VulnerabilityCase,
+    make_payload: Callable[..., Any],
+    offer_id: str,
+) -> as_Offer:
     """The CASE_MANAGER makes and ledgers an Offer naming ``_TRANSFEREE_ID``.
 
     The owner proposes it (ADR-0148); the owner holds ``CASE_OWNER`` on the
@@ -220,7 +233,7 @@ def _record_ownership_offer(cm_store, owned_case, make_payload, offer_id):
     seed_case_owner_participant(cm_store, owned_case, _OWNER_ID)
     seed_case_participant(cm_store, owned_case, _TRANSFEREE_ID)
     cm_store.create(owned_case)
-    proposal = propose_case_ownership_transfer_activity(
+    proposal = offer_case_ownership_transfer_activity(
         owned_case,
         target=make(as_Actor, id_=_TRANSFEREE_ID),
         actor=_OWNER_ID,
@@ -229,7 +242,7 @@ def _record_ownership_offer(cm_store, owned_case, make_payload, offer_id):
         at=authored_at(),
     )
     recorded = run_in_act(
-        ProposeCaseOwnershipTransferReceivedUseCase(
+        OfferCaseOwnershipTransferReceivedUseCase(
             cm_store,
             make_payload(
                 proposal, receiving_actor_id=_CASE_MANAGER_ID, at=cm_store
@@ -245,11 +258,16 @@ def _record_ownership_offer(cm_store, owned_case, make_payload, offer_id):
             _CASE_MANAGER_ID, owned_case.id_, offer_id, _OWNER_ID
         )
     )
-    assert offer is not None
+    assert isinstance(offer, as_Offer)
     return offer
 
 
-def _reject_ownership_offer(cm_store, make_payload, offer, sender):
+def _reject_ownership_offer(
+    cm_store: SqliteDataLayer,
+    make_payload: Callable[..., Any],
+    offer: as_Offer,
+    sender: str,
+) -> HandlerResult:
     """*sender* declines *offer* at the CASE_MANAGER."""
     event = make_payload(
         reject_case_ownership_transfer_activity(
@@ -272,8 +290,10 @@ def _reject_ownership_offer(cm_store, make_payload, offer, sender):
 @pytest.mark.spec("HP-01-006")
 @pytest.mark.spec("HP-01-018")
 def test_ownership_accept_from_non_transferee_is_refused(
-    cm_store, owned_case, make_payload
-):
+    cm_store: SqliteDataLayer,
+    owned_case: VulnerabilityCase,
+    make_payload: Callable[..., Any],
+) -> None:
     """The recorded Offer names another transferee; the impostor accepts it."""
     offer = _record_ownership_offer(
         cm_store,
@@ -301,9 +321,8 @@ def test_ownership_accept_from_non_transferee_is_refused(
     )
 
     assert result.disposition is HandlerDisposition.REFUSED
-    assert (
-        result.reason is not None and "is not the transferee" in result.reason
-    )
+    assert result.reason is not None
+    assert "is not the transferee" in result.reason
     assert _reload_case(cm_store, owned_case.id_).attributed_to == _OWNER_ID
     # No ledger commit and nothing sent for the refused Accept.
     assert list(cm_store.list_objects("CaseLedgerEntry")) == entries_before
@@ -316,8 +335,10 @@ _REJECTED_OFFER_ID = "https://example.org/activities/offer-ownership-se-reject"
 @pytest.mark.spec("CM-21-013")
 @pytest.mark.spec("HP-01-006")
 def test_ownership_reject_from_non_transferee_is_refused(
-    cm_store, owned_case, make_payload
-):
+    cm_store: SqliteDataLayer,
+    owned_case: VulnerabilityCase,
+    make_payload: Callable[..., Any],
+) -> None:
     """The recorded Offer names another transferee; the impostor declines it."""
     offer = _record_ownership_offer(
         cm_store, owned_case, make_payload, _REJECTED_OFFER_ID
@@ -330,9 +351,8 @@ def test_ownership_reject_from_non_transferee_is_refused(
     )
 
     assert result.disposition is HandlerDisposition.REFUSED
-    assert (
-        result.reason is not None and "is not the transferee" in result.reason
-    )
+    assert result.reason is not None
+    assert "is not the transferee" in result.reason
     # No ledger commit and nothing sent for the refused Reject: the Offer
     # stays open.
     assert cm_store.outbox_list() == outbox_before
@@ -341,8 +361,10 @@ def test_ownership_reject_from_non_transferee_is_refused(
 
 @pytest.mark.spec("CM-21-013")
 def test_ownership_reject_from_the_named_transferee_is_not_refused(
-    cm_store, owned_case, make_payload
-):
+    cm_store: SqliteDataLayer,
+    owned_case: VulnerabilityCase,
+    make_payload: Callable[..., Any],
+) -> None:
     """The sender check refuses impostors only, not the transferee it names."""
     offer = _record_ownership_offer(
         cm_store, owned_case, make_payload, _REJECTED_OFFER_ID
@@ -357,8 +379,10 @@ def test_ownership_reject_from_the_named_transferee_is_not_refused(
 
 @pytest.mark.spec("CM-11-017")
 def test_accept_of_unrecorded_invite_is_refused(
-    cm_store, owned_case, make_payload
-):
+    cm_store: SqliteDataLayer,
+    owned_case: VulnerabilityCase,
+    make_payload: Callable[..., Any],
+) -> None:
     """The CASE_MANAGER never sent or recorded the Invite being accepted."""
     cm_store.create(owned_case)
     invite = rm_invite_to_case_activity(
@@ -395,8 +419,10 @@ def test_accept_of_unrecorded_invite_is_refused(
 
 @pytest.mark.spec("CM-11-047")
 def test_accept_of_invite_takes_roles_from_recorded_invite(
-    cm_store, owned_case, make_payload
-):
+    cm_store: SqliteDataLayer,
+    owned_case: VulnerabilityCase,
+    make_payload: Callable[..., Any],
+) -> None:
     """The invitee's reply embeds a copy of its Invite with a forged role."""
     invitee_id = "https://example.org/actors/invitee"
     invite_id = f"{owned_case.id_}/invitations/recorded"
@@ -449,7 +475,12 @@ def test_accept_of_invite_takes_roles_from_recorded_invite(
 _INVITEE_ID = "https://example.org/actors/invitee"
 
 
-def _record_stub_invite(cm_store, case, invitee_id=_INVITEE_ID, suffix="rec"):
+def _record_stub_invite(
+    cm_store: SqliteDataLayer,
+    case: VulnerabilityCase,
+    invitee_id: str = _INVITEE_ID,
+    suffix: str = "rec",
+) -> as_Invite:
     """The stub Invite the CASE_MANAGER sent and recorded, addressed to the invitee."""
     invite = rm_invite_to_case_activity(
         make(as_Actor, id_=invitee_id),
@@ -468,8 +499,11 @@ def _record_stub_invite(cm_store, case, invitee_id=_INVITEE_ID, suffix="rec"):
 @pytest.mark.spec("HP-01-006")
 @pytest.mark.parametrize("sender", [_IMPOSTOR_ID, _OWNER_ID])
 def test_accept_from_a_sender_that_is_not_the_recorded_invitee_is_refused(
-    cm_store, owned_case, make_payload, sender
-):
+    cm_store: SqliteDataLayer,
+    owned_case: VulnerabilityCase,
+    make_payload: Callable[..., Any],
+    sender: str,
+) -> None:
     """A third party echoes the real Invite; nobody is admitted."""
     cm_store.create(owned_case)
     invite = _record_stub_invite(cm_store, owned_case)
@@ -493,6 +527,10 @@ def test_accept_from_a_sender_that_is_not_the_recorded_invitee_is_refused(
 
     assert result.disposition is HandlerDisposition.REFUSED
     assert "is not the invitee" in (result.reason or "")
+    # The reason names only the sender's own standing, never the invitee,
+    # since it may reach a participant sender as a refusal notice
+    # (CLP-05-006, ADR-0141).
+    assert _INVITEE_ID not in (result.reason or "")
     case = _reload_case(cm_store, owned_case.id_)
     assert sender not in case.actor_participant_index
     assert _INVITEE_ID not in case.actor_participant_index
@@ -503,8 +541,10 @@ def test_accept_from_a_sender_that_is_not_the_recorded_invitee_is_refused(
 @pytest.mark.spec("CM-11-017")
 @pytest.mark.spec("HP-01-006")
 def test_accept_of_an_invite_recorded_for_another_case_is_refused(
-    cm_store, owned_case, make_payload
-):
+    cm_store: SqliteDataLayer,
+    owned_case: VulnerabilityCase,
+    make_payload: Callable[..., Any],
+) -> None:
     """The invitee cannot carry a recorded Invite's roles into another case."""
     cm_store.create(owned_case)
     other_case_id = "https://example.org/cases/another-case"
@@ -554,8 +594,10 @@ def test_accept_of_an_invite_recorded_for_another_case_is_refused(
 @pytest.mark.spec("CM-11-017")
 @pytest.mark.spec("HP-01-006")
 def test_accept_of_an_invite_the_case_manager_did_not_issue_is_refused(
-    cm_store, owned_case, make_payload
-):
+    cm_store: SqliteDataLayer,
+    owned_case: VulnerabilityCase,
+    make_payload: Callable[..., Any],
+) -> None:
     """A stored Invite the CASE_MANAGER did not send admits no one."""
     cm_store.create(owned_case)
     invite = rm_invite_to_case_activity(
@@ -587,7 +629,7 @@ def test_accept_of_an_invite_the_case_manager_did_not_issue_is_refused(
     )
 
     assert result.disposition is HandlerDisposition.REFUSED
-    assert "not by this CASE_MANAGER" in (result.reason or "")
+    assert "was not issued by this CASE_MANAGER" in (result.reason or "")
     case = _reload_case(cm_store, owned_case.id_)
     assert _IMPOSTOR_ID not in case.actor_participant_index
     assert cm_store.outbox_list() == []
@@ -595,11 +637,56 @@ def test_accept_of_an_invite_the_case_manager_did_not_issue_is_refused(
 
 
 @pytest.mark.spec("CM-11-017")
+@pytest.mark.spec("CLP-05-010")
+def test_the_refusal_of_another_actors_invite_does_not_name_its_issuer(
+    cm_store: SqliteDataLayer,
+    owned_case: VulnerabilityCase,
+    make_payload: Callable[..., Any],
+) -> None:
+    """The reason may reach the invitee as a notice, so it names no issuer."""
+    issuer_id = "https://example.org/actors/former-case-manager"
+    cm_store.create(owned_case)
+    invite = rm_invite_to_case_activity(
+        make(as_Actor, id_=_IMPOSTOR_ID),
+        case=case_stub(owned_case.id_),
+        roles=[CVDRole.VENDOR],
+        to=[_IMPOSTOR_ID],
+        actor=issuer_id,
+        id_=f"{owned_case.id_}/invitations/other-issuer",
+        at=authored_at(),
+    )
+    cm_store.create(invite)
+    event = make_payload(
+        rm_accept_invite_to_case_activity(
+            invite, actor=_IMPOSTOR_ID, to=[_CASE_MANAGER_ID], at=authored_at()
+        ),
+        at=cm_store,
+    )
+
+    result = run_in_act(
+        AcceptInviteActorToCaseReceivedUseCase(
+            cm_store,
+            event,
+            sync_port=MagicMock(),
+            wire_render_port=As2WireRenderAdapter(),
+            trigger_activity=TriggerActivityAdapter(cm_store),
+        )
+    )
+
+    assert result.disposition is HandlerDisposition.REFUSED
+    assert "was not issued by this CASE_MANAGER" in (result.reason or "")
+    assert issuer_id not in (result.reason or "")
+
+
+@pytest.mark.spec("CM-11-017")
 @pytest.mark.spec("HP-01-006")
 @pytest.mark.parametrize("recorded", [True, False])
 def test_reject_from_a_sender_that_is_not_the_recorded_invitee_is_refused(
-    cm_store, owned_case, make_payload, recorded
-):
+    cm_store: SqliteDataLayer,
+    owned_case: VulnerabilityCase,
+    make_payload: Callable[..., Any],
+    recorded: bool,
+) -> None:
     """The same sender check applies to
     Reject(Invite(VulnerabilityCase preview)[target=Actor]).
     """
@@ -642,7 +729,7 @@ def test_reject_from_a_sender_that_is_not_the_recorded_invitee_is_refused(
 
 @pytest.mark.spec("CM-16-019")
 @pytest.mark.spec("HP-01-006")
-def test_recommendation_accept_from_non_owner_is_refused():
+def test_recommendation_accept_from_non_owner_is_refused() -> None:
     """The Accept comes from a participant that is not the Case Owner.
 
     Seeding the sender as a participant shows the check is about ownership,
@@ -673,7 +760,8 @@ def test_recommendation_accept_from_non_owner_is_refused():
 
     assert result.disposition is HandlerDisposition.REFUSED
     assert "Case Owner" in (result.reason or "")
-    assert dl.outbox_list() == []
+    # A participant is told why, and nothing else is sent (CLP-05-006).
+    _assert_notified_only(dl, _IMPOSTOR_ID)
 
 
 def _seed_impostor_participant(dl: SqliteDataLayer) -> None:
@@ -685,7 +773,7 @@ def _seed_impostor_participant(dl: SqliteDataLayer) -> None:
 
 @pytest.mark.spec("CM-16-019")
 @pytest.mark.spec("HP-01-006")
-def test_recommendation_reject_from_non_owner_is_refused():
+def test_recommendation_reject_from_non_owner_is_refused() -> None:
     """The Reject comes from a participant that is not the Case Owner.
 
     The recommender must not be told the recommendation was rejected by
@@ -716,13 +804,15 @@ def test_recommendation_reject_from_non_owner_is_refused():
 
     assert result.disposition is HandlerDisposition.REFUSED
     assert "Case Owner" in (result.reason or "")
-    assert dl.outbox_list() == []
+    # Only the impostor, a participant, is told why; the recommender is not
+    # (CLP-05-006).
+    _assert_notified_only(dl, _IMPOSTOR_ID)
     assert dl.list_objects("CaseLedgerEntry") == []
 
 
 @pytest.mark.spec("CM-16-004")
 @pytest.mark.spec("HP-01-006")
-def test_offer_case_participant_from_non_case_manager_is_refused():
+def test_offer_case_participant_from_non_case_manager_is_refused() -> None:
     """The Case Owner receives an Offer(CaseParticipant) a stranger sent.
 
     Only the CASE_MANAGER forwards a recommendation to the owner (CM-16-004),
@@ -763,7 +853,9 @@ def test_offer_case_participant_from_non_case_manager_is_refused():
 
 @pytest.mark.spec("CP-06-005")
 @pytest.mark.spec("CP-06-008")
-def test_case_proposal_accept_from_non_addressee_is_refused(make_payload):
+def test_case_proposal_accept_from_non_addressee_is_refused(
+    make_payload: Callable[..., Any],
+) -> None:
     """The vendor addressed the proposal to another case actor."""
     dl = SqliteDataLayer("sqlite:///:memory:", actor_id=_VENDOR_URI)
     proposal = _make_proposal()
@@ -790,7 +882,9 @@ def test_case_proposal_accept_from_non_addressee_is_refused(make_payload):
 
 @pytest.mark.spec("CP-06-005")
 @pytest.mark.spec("CP-06-008")
-def test_case_proposal_reject_from_non_addressee_is_refused(make_payload):
+def test_case_proposal_reject_from_non_addressee_is_refused(
+    make_payload: Callable[..., Any],
+) -> None:
     """A Reject from an actor the proposal was not addressed to is refused."""
     dl = SqliteDataLayer("sqlite:///:memory:", actor_id=_VENDOR_URI)
     proposal = _make_proposal()
@@ -818,8 +912,8 @@ def test_case_proposal_reject_from_non_addressee_is_refused(make_payload):
 
 @pytest.mark.spec("CP-06-005")
 def test_case_proposal_reply_with_no_recorded_addressee_is_refused(
-    make_payload,
-):
+    make_payload: Callable[..., Any],
+) -> None:
     """A link that records nobody entitles nobody."""
     dl = SqliteDataLayer("sqlite:///:memory:", actor_id=_VENDOR_URI)
     proposal = _make_proposal()
@@ -846,8 +940,8 @@ def test_case_proposal_reply_with_no_recorded_addressee_is_refused(
 @pytest.mark.spec("CP-06-005")
 @pytest.mark.spec("CP-06-007")
 def test_case_proposal_accept_after_case_established_keeps_case_manager(
-    make_payload,
-):
+    make_payload: Callable[..., Any],
+) -> None:
     """Once a case is established, even the addressee's reply replaces nothing."""
     dl = SqliteDataLayer("sqlite:///:memory:", actor_id=_VENDOR_URI)
     proposal = _make_proposal()
@@ -881,8 +975,8 @@ def test_case_proposal_accept_after_case_established_keeps_case_manager(
 @pytest.mark.spec("CP-06-005")
 @pytest.mark.spec("CP-06-007")
 def test_case_proposal_reject_after_case_established_leaves_link_unchanged(
-    make_payload,
-):
+    make_payload: Callable[..., Any],
+) -> None:
     """A late Reject from the addressee must not re-open the proposal."""
     dl = SqliteDataLayer("sqlite:///:memory:", actor_id=_VENDOR_URI)
     proposal = _make_proposal()
@@ -916,8 +1010,8 @@ def test_case_proposal_reject_after_case_established_leaves_link_unchanged(
 @pytest.mark.spec("CP-06-005")
 @pytest.mark.spec("OID-01-006")
 def test_case_proposal_accept_from_addressee_with_trailing_slash_is_applied(
-    make_payload,
-):
+    make_payload: Callable[..., Any],
+) -> None:
     """The addressee is recognised whichever way the id is written, and the
     CASE_MANAGER is recorded in the canonical spelling (OID-01-006)."""
     dl = SqliteDataLayer("sqlite:///:memory:", actor_id=_VENDOR_URI)
@@ -947,8 +1041,10 @@ def test_case_proposal_accept_from_addressee_with_trailing_slash_is_applied(
 @pytest.mark.spec("CM-30-001")
 @pytest.mark.spec("CM-30-004")
 def test_note_removal_by_stranger_is_refused(
-    cm_store, owned_case, make_payload
-):
+    cm_store: SqliteDataLayer,
+    owned_case: VulnerabilityCase,
+    make_payload: Callable[..., Any],
+) -> None:
     """The note's author and the case owner are both somebody else."""
     note = make(
         as_Note,
@@ -964,7 +1060,7 @@ def test_note_removal_by_stranger_is_refused(
             as_Remove,
             actor=_IMPOSTOR_ID,
             object_=note,
-            target=owned_case.id_,
+            origin=owned_case.id_,
             to=[_CASE_MANAGER_ID],
         ),
         at=cm_store,
@@ -988,8 +1084,10 @@ def test_note_removal_by_stranger_is_refused(
 @pytest.mark.spec("CM-30-002")
 @pytest.mark.spec("CM-30-006")
 def test_report_addition_by_non_owner_is_refused(
-    cm_store, owned_case, make_payload
-):
+    cm_store: SqliteDataLayer,
+    owned_case: VulnerabilityCase,
+    make_payload: Callable[..., Any],
+) -> None:
     """Only the Case Owner may add a report to the case."""
     cm_store.create(owned_case)
     report = gen_report()
@@ -1015,7 +1113,7 @@ def test_report_addition_by_non_owner_is_refused(
 
 @pytest.mark.spec("SYNC-03-011")
 @pytest.mark.spec("SYNC-03-005")
-def test_ledger_reject_from_non_participant_is_refused():
+def test_ledger_reject_from_non_participant_is_refused() -> None:
     """A stranger claims an empty ledger, asking for a replay from genesis."""
     dl = SqliteDataLayer("sqlite:///:memory:", actor_id=SYNC_CASE_MANAGER_ID)
     entry0 = _make_entry(SYNC_CASE_ID, 0, "0" * 64)
@@ -1038,7 +1136,7 @@ def test_ledger_reject_from_non_participant_is_refused():
 
     assert result.disposition is HandlerDisposition.REFUSED
     assert dl.outbox_list() == []
-    assert not dl.by_type("Announce")
+    assert not dl.by_type("Add")
     state_id = VultronReplicationState(
         case_id=SYNC_CASE_ID, peer_id=_IMPOSTOR_ID, updated_at=ACT_AT
     ).id_
@@ -1046,7 +1144,7 @@ def test_ledger_reject_from_non_participant_is_refused():
 
 
 @pytest.mark.spec("SYNC-03-005")
-def test_ledger_reject_for_unknown_case_is_refused():
+def test_ledger_reject_for_unknown_case_is_refused() -> None:
     """With no case there is no participant, so nothing is written or sent."""
     dl = SqliteDataLayer("sqlite:///:memory:", actor_id=SYNC_CASE_MANAGER_ID)
     entry0 = _make_entry(SYNC_CASE_ID, 0, "0" * 64)
@@ -1069,7 +1167,9 @@ def test_ledger_reject_for_unknown_case_is_refused():
 
 @pytest.mark.spec("CM-23-018", "CM-23-020", "HP-01-009")
 @pytest.mark.spec("CM-23-055")
-def test_ledger_reject_does_not_declare_the_active_participant_standing():
+def test_ledger_reject_does_not_declare_the_active_participant_standing() -> (
+    None
+):
     """A closed participant keeps its resync request, so its kind is its own.
 
     ``ACTIVE_PARTICIPANT`` refuses a sender at RM ``CLOSED`` (CM-23-018); the
@@ -1112,9 +1212,9 @@ def _embargo_case(
     # The register derives *em_state*: the embargo in force when *active*,
     # an open proposal at PROPOSED, and no entry at all at NONE.
     if active:
-        activate(case, embargo.id_)
+        activate(case, embargo)
     elif em_state == EM.PROPOSED:
-        propose(case, embargo.id_)
+        propose(case, embargo)
     assert case.em_state == em_state
     cm_store.create(case)
     cm_store.create(embargo)
@@ -1129,8 +1229,13 @@ def _assert_embargo_untouched(
     em_state: EM,
     embargo_id: str,
     active: bool,
+    notified: str | None = None,
 ) -> None:
-    """The refused activity changed no EM, consent or ledger state."""
+    """The refused activity changed no EM, consent or ledger state.
+
+    Nothing is sent, except one refusal notice to *notified*: a participant
+    the sender guard refused is told why (CLP-05-006).
+    """
     case = _reload_case(store, case_id)
     assert case.current_status.em.state == em_state
     if active:
@@ -1145,7 +1250,20 @@ def _assert_embargo_untouched(
             participant.consent_for(embargo_id) != EmbargoConsentState.AGREED
         )
     assert store.list_objects("CaseLedgerEntry") == []
-    assert store.outbox_list() == []
+    _assert_notified_only(store, notified)
+
+
+def _assert_notified_only(
+    store: SqliteDataLayer, notified: str | None
+) -> None:
+    """The outbox holds nothing, or one refusal notice to *notified* alone."""
+    queued = [store.read(i) for i in store.outbox_list()]
+    if notified is None:
+        assert queued == []
+        return
+    (notice,) = queued
+    assert getattr(notice, "type_", None) == "Refuse"
+    assert [_as_id(t) for t in getattr(notice, "to", None) or []] == [notified]
 
 
 def _embargo_ports(store: SqliteDataLayer) -> dict[str, Any]:
@@ -1158,11 +1276,15 @@ def _embargo_ports(store: SqliteDataLayer) -> dict[str, Any]:
 @pytest.mark.spec("CM-10-004")
 @pytest.mark.spec("HP-01-006")
 def test_embargo_invite_from_a_stranger_is_refused(
-    cm_store, owned_case, make_payload
-):
+    cm_store: SqliteDataLayer,
+    owned_case: VulnerabilityCase,
+    make_payload: Callable[..., Any],
+) -> None:
     """A proposal from an actor on no roster is not adjudicated or relayed."""
     embargo = _embargo_case(cm_store, owned_case, em_state=EM.NONE)
-    cm_store.save(cm_store.read(owned_case.id_))
+    stored_case = cm_store.read(owned_case.id_)
+    assert stored_case is not None
+    cm_store.save(stored_case)
     proposal = em_propose_embargo_activity(
         embargo,
         context=owned_case.id_,
@@ -1197,8 +1319,8 @@ def test_embargo_invite_from_a_stranger_is_refused(
 @pytest.mark.spec("PCR-08-001")
 @pytest.mark.spec("HP-01-006")
 def test_embargo_invite_at_a_participant_from_a_peer_is_refused(
-    make_payload,
-):
+    make_payload: Callable[..., Any],
+) -> None:
     """A participant takes an Invite from the CASE_MANAGER alone."""
     replica = SqliteDataLayer("sqlite:///:memory:", actor_id=_INVITEE_ID)
     case = make(
@@ -1246,8 +1368,10 @@ def test_embargo_invite_at_a_participant_from_a_peer_is_refused(
 @pytest.mark.spec("EP-09-010")
 @pytest.mark.spec("HP-01-006")
 def test_embargo_accept_from_a_non_invitee_is_refused(
-    cm_store, owned_case, make_payload
-):
+    cm_store: SqliteDataLayer,
+    owned_case: VulnerabilityCase,
+    make_payload: Callable[..., Any],
+) -> None:
     """An Accept of an Invite addressed to another actor records no consent."""
     embargo = _embargo_case(cm_store, owned_case, em_state=EM.PROPOSED)
     invite = em_propose_embargo_activity(
@@ -1289,14 +1413,17 @@ def test_embargo_accept_from_a_non_invitee_is_refused(
         em_state=EM.PROPOSED,
         embargo_id=embargo.id_,
         active=False,
+        notified=_BYSTANDER_ID,
     )
 
 
 @pytest.mark.spec("EP-09-010")
 @pytest.mark.spec("HP-01-006")
 def test_embargo_accept_of_an_unrecorded_invite_is_refused(
-    cm_store, owned_case, make_payload
-):
+    cm_store: SqliteDataLayer,
+    owned_case: VulnerabilityCase,
+    make_payload: Callable[..., Any],
+) -> None:
     """No recorded Invite names no invitee, so the sender is refused."""
     embargo = _embargo_case(cm_store, owned_case, em_state=EM.PROPOSED)
     forged = em_propose_embargo_activity(
@@ -1336,14 +1463,17 @@ def test_embargo_accept_of_an_unrecorded_invite_is_refused(
         em_state=EM.PROPOSED,
         embargo_id=embargo.id_,
         active=False,
+        notified=_BYSTANDER_ID,
     )
 
 
 @pytest.mark.spec("EP-09-010")
 @pytest.mark.spec("HP-01-006")
 def test_embargo_reject_from_a_non_invitee_is_refused(
-    cm_store, owned_case, make_payload
-):
+    cm_store: SqliteDataLayer,
+    owned_case: VulnerabilityCase,
+    make_payload: Callable[..., Any],
+) -> None:
     """A Reject of another actor's Invite declines nothing and closes nothing."""
     embargo = _embargo_case(cm_store, owned_case, em_state=EM.PROPOSED)
     invite = em_propose_embargo_activity(
@@ -1388,7 +1518,7 @@ def test_embargo_reject_from_a_non_invitee_is_refused(
 @pytest.mark.spec("EP-09-005")
 @pytest.mark.spec("HP-01-006")
 @pytest.mark.parametrize(
-    "factory, use_case",
+    ("factory", "use_case"),
     [
         (seeded_activation, ActivateEmbargoOnCaseReceivedUseCase),
         (
@@ -1401,14 +1531,21 @@ def test_embargo_reject_from_a_non_invitee_is_refused(
 @pytest.mark.spec("MSM-07-027")
 @pytest.mark.spec("MSM-07-030")
 def test_owner_embargo_decision_from_a_non_owner_is_refused(
-    cm_store, owned_case, make_payload, factory, use_case
-):
+    cm_store: SqliteDataLayer,
+    owned_case: VulnerabilityCase,
+    make_payload: Callable[..., Any],
+    factory: Callable[..., Any],
+    use_case: type[
+        ActivateEmbargoOnCaseReceivedUseCase
+        | RejectEmbargoProposalOnCaseReceivedUseCase
+    ],
+) -> None:
     """Only the Case Owner decides a proposal for the case (ADR-0122)."""
     embargo = _embargo_case(cm_store, owned_case, em_state=EM.PROPOSED)
     event = make_payload(
         factory(
             embargo,
-            target=make(
+            context=make(
                 as_VulnerabilityCase,
                 attributed_to=CASE_OWNER_ID,
                 id_=owned_case.id_,
@@ -1446,21 +1583,24 @@ _ATTACKS_UNKNOWN_AND_KNOWN = pytest.mark.parametrize(
 @pytest.mark.spec("VP-11-006")
 @pytest.mark.spec("VP-11-012")
 @_ATTACKS_UNKNOWN_AND_KNOWN
-def test_embargo_remove_from_a_non_owner_is_refused(
-    cm_store, owned_case, make_payload, pxa
-):
+def test_embargo_termination_from_a_non_owner_is_refused(
+    cm_store: SqliteDataLayer,
+    owned_case: VulnerabilityCase,
+    make_payload: Callable[..., Any],
+    pxa: CS_pxa,
+) -> None:
     """A participant that is not the Case Owner cannot terminate the embargo."""
     owned_case.current_status.pxa.state = pxa
     embargo = _embargo_case(
         cm_store, owned_case, em_state=EM.ACTIVE, active=True
     )
     event = make_payload(
-        remove_embargo_from_case_activity(
+        terminate_embargo_activity(
             embargo,
-            origin=owned_case.id_,
+            EmbargoTermination.other(),
+            context=owned_case.id_,
             actor=_BYSTANDER_ID,
             to=[_CASE_MANAGER_ID],
-            reason=TerminationReason.EARLY,
             at=authored_at(),
         ),
         receiving_actor_id=_CASE_MANAGER_ID,
@@ -1468,8 +1608,10 @@ def test_embargo_remove_from_a_non_owner_is_refused(
     )
 
     result = run_in_act(
-        RemoveEmbargoEventFromCaseReceivedUseCase(
-            cm_store, event, **_embargo_ports(cm_store)
+        TerminateEmbargoOnCaseReceivedUseCase(
+            cm_store,
+            event,
+            **_embargo_ports(cm_store),
         )
     )
 
@@ -1489,22 +1631,24 @@ def test_embargo_remove_from_a_non_owner_is_refused(
 @pytest.mark.spec("VP-11-006")
 @pytest.mark.spec("VP-11-011")
 @_ATTACKS_UNKNOWN_AND_KNOWN
-def test_embargo_remove_from_the_owner_is_applied(
-    cm_store, owned_case, make_payload, pxa
-):
+def test_embargo_termination_from_the_owner_is_applied(
+    cm_store: SqliteDataLayer,
+    owned_case: VulnerabilityCase,
+    make_payload: Callable[..., Any],
+    pxa: CS_pxa,
+) -> None:
     """The Case Owner's termination still reaches the CASE_MANAGER's tree."""
     owned_case.current_status.pxa.state = pxa
     embargo = _embargo_case(
         cm_store, owned_case, em_state=EM.ACTIVE, active=True
     )
     event = make_payload(
-        remove_embargo_from_case_activity(
+        terminate_embargo_activity(
             embargo,
-            origin=owned_case.id_,
+            EmbargoTermination.other(),
             context=owned_case.id_,
             actor=_OWNER_ID,
             to=[_CASE_MANAGER_ID],
-            reason=TerminationReason.EARLY,
             at=authored_at(),
         ),
         receiving_actor_id=_CASE_MANAGER_ID,
@@ -1512,8 +1656,12 @@ def test_embargo_remove_from_the_owner_is_applied(
     )
 
     result = run_in_act(
-        RemoveEmbargoEventFromCaseReceivedUseCase(
-            cm_store, event, **_embargo_ports(cm_store)
+        TerminateEmbargoOnCaseReceivedUseCase(
+            cm_store,
+            event,
+            # The CASE_MANAGER announces the end (ADR-0203), so it can emit.
+            trigger_activity=TriggerActivityAdapter(cm_store),
+            **_embargo_ports(cm_store),
         )
     )
 
@@ -1527,14 +1675,16 @@ def test_embargo_remove_from_the_owner_is_applied(
 @pytest.mark.spec("EP-09-003")
 @pytest.mark.spec("HP-01-006")
 def test_embargo_announce_from_a_non_manager_is_refused(
-    cm_store, owned_case, make_payload
-):
+    cm_store: SqliteDataLayer,
+    owned_case: VulnerabilityCase,
+    make_payload: Callable[..., Any],
+) -> None:
     """Only the CASE_MANAGER announces canonical embargo state."""
     embargo = _embargo_case(
         cm_store, owned_case, em_state=EM.ACTIVE, active=True
     )
     event = make_payload(
-        announce_embargo_activity(
+        announced_activation(
             embargo=embargo,
             context=owned_case.id_,
             actor=_OWNER_ID,
@@ -1546,7 +1696,7 @@ def test_embargo_announce_from_a_non_manager_is_refused(
     )
 
     result = run_in_act(
-        AnnounceEmbargoEventToCaseReceivedUseCase(
+        AnnounceEmbargoActivationReceivedUseCase(
             cm_store, event, sync_port=SyncActivityAdapter(cm_store)
         )
     )
@@ -1556,21 +1706,22 @@ def test_embargo_announce_from_a_non_manager_is_refused(
 
 
 @pytest.mark.spec("HP-01-006")
-def test_embargo_remove_from_the_owner_with_trailing_slash_is_applied(
-    cm_store, owned_case, make_payload
-):
+def test_embargo_termination_from_the_owner_with_trailing_slash_is_applied(
+    cm_store: SqliteDataLayer,
+    owned_case: VulnerabilityCase,
+    make_payload: Callable[..., Any],
+) -> None:
     """The owner's id is compared as an actor id, so a trailing slash holds."""
     embargo = _embargo_case(
         cm_store, owned_case, em_state=EM.ACTIVE, active=True
     )
     event = make_payload(
-        remove_embargo_from_case_activity(
+        terminate_embargo_activity(
             embargo,
-            origin=owned_case.id_,
+            EmbargoTermination.other(),
             context=owned_case.id_,
             actor=f"{_OWNER_ID}/",
             to=[_CASE_MANAGER_ID],
-            reason=TerminationReason.EARLY,
             at=authored_at(),
         ),
         receiving_actor_id=_CASE_MANAGER_ID,
@@ -1578,8 +1729,12 @@ def test_embargo_remove_from_the_owner_with_trailing_slash_is_applied(
     )
 
     result = run_in_act(
-        RemoveEmbargoEventFromCaseReceivedUseCase(
-            cm_store, event, **_embargo_ports(cm_store)
+        TerminateEmbargoOnCaseReceivedUseCase(
+            cm_store,
+            event,
+            # The CASE_MANAGER announces the end (ADR-0203), so it can emit.
+            trigger_activity=TriggerActivityAdapter(cm_store),
+            **_embargo_ports(cm_store),
         )
     )
 
@@ -1590,8 +1745,8 @@ def test_embargo_remove_from_the_owner_with_trailing_slash_is_applied(
 @pytest.mark.spec("PCR-08-001")
 @pytest.mark.spec("HP-01-006")
 def test_embargo_announce_at_a_participant_from_a_peer_is_refused(
-    make_payload,
-):
+    make_payload: Callable[..., Any],
+) -> None:
     """A participant replica takes an Announce from the CASE_MANAGER alone."""
     replica = SqliteDataLayer("sqlite:///:memory:", actor_id=_INVITEE_ID)
     case = make(
@@ -1612,7 +1767,7 @@ def test_embargo_announce_at_a_participant_from_a_peer_is_refused(
     )
     replica.create(embargo)
     event = make_payload(
-        announce_embargo_activity(
+        announced_activation(
             embargo=embargo,
             context=case.id_,
             actor=_BYSTANDER_ID,
@@ -1623,7 +1778,7 @@ def test_embargo_announce_at_a_participant_from_a_peer_is_refused(
     )
 
     result = run_in_act(
-        AnnounceEmbargoEventToCaseReceivedUseCase(
+        AnnounceEmbargoActivationReceivedUseCase(
             replica, event, sync_port=SyncActivityAdapter(replica)
         )
     )
@@ -1662,8 +1817,10 @@ def _close_owner(store: SqliteDataLayer, case_id: str) -> None:
 @pytest.mark.spec("CM-23-018")
 @pytest.mark.spec("CM-30-002")
 def test_report_addition_by_a_closed_owner_is_refused(
-    cm_store, owned_case, make_payload
-):
+    cm_store: SqliteDataLayer,
+    owned_case: VulnerabilityCase,
+    make_payload: Callable[..., Any],
+) -> None:
     """An owner that has left the case may add no report to it."""
     seed_case_owner_participant(cm_store, owned_case, _OWNER_ID)
     cm_store.create(owned_case)
@@ -1693,7 +1850,7 @@ def test_report_addition_by_a_closed_owner_is_refused(
 @pytest.mark.spec("CM-23-018")
 @pytest.mark.spec("EP-09-005")
 @pytest.mark.parametrize(
-    "factory, use_case",
+    ("factory", "use_case"),
     [
         (seeded_activation, ActivateEmbargoOnCaseReceivedUseCase),
         (
@@ -1704,15 +1861,22 @@ def test_report_addition_by_a_closed_owner_is_refused(
     ids=["activate", "reject-proposal"],
 )
 def test_owner_embargo_decision_from_a_closed_owner_is_refused(
-    cm_store, owned_case, make_payload, factory, use_case
-):
+    cm_store: SqliteDataLayer,
+    owned_case: VulnerabilityCase,
+    make_payload: Callable[..., Any],
+    factory: Callable[..., Any],
+    use_case: type[
+        ActivateEmbargoOnCaseReceivedUseCase
+        | RejectEmbargoProposalOnCaseReceivedUseCase
+    ],
+) -> None:
     """An owner that has left the case decides no embargo proposal."""
     embargo = _embargo_case(cm_store, owned_case, em_state=EM.PROPOSED)
     _close_owner(cm_store, owned_case.id_)
     event = make_payload(
         factory(
             embargo,
-            target=make(
+            context=make(
                 as_VulnerabilityCase,
                 attributed_to=CASE_OWNER_ID,
                 id_=owned_case.id_,
@@ -1739,22 +1903,23 @@ def test_owner_embargo_decision_from_a_closed_owner_is_refused(
 
 @pytest.mark.spec("CM-23-018")
 @pytest.mark.spec("EP-09-005")
-def test_embargo_remove_from_a_closed_owner_is_refused(
-    cm_store, owned_case, make_payload
-):
+def test_embargo_termination_from_a_closed_owner_is_refused(
+    cm_store: SqliteDataLayer,
+    owned_case: VulnerabilityCase,
+    make_payload: Callable[..., Any],
+) -> None:
     """An owner that has left the case cannot terminate its embargo."""
     embargo = _embargo_case(
         cm_store, owned_case, em_state=EM.ACTIVE, active=True
     )
     _close_owner(cm_store, owned_case.id_)
     event = make_payload(
-        remove_embargo_from_case_activity(
+        terminate_embargo_activity(
             embargo,
-            origin=owned_case.id_,
+            EmbargoTermination.other(),
             context=owned_case.id_,
             actor=_OWNER_ID,
             to=[_CASE_MANAGER_ID],
-            reason=TerminationReason.EARLY,
             at=authored_at(),
         ),
         receiving_actor_id=_CASE_MANAGER_ID,
@@ -1762,8 +1927,12 @@ def test_embargo_remove_from_a_closed_owner_is_refused(
     )
 
     result = run_in_act(
-        RemoveEmbargoEventFromCaseReceivedUseCase(
-            cm_store, event, **_embargo_ports(cm_store)
+        TerminateEmbargoOnCaseReceivedUseCase(
+            cm_store,
+            event,
+            # The CASE_MANAGER announces the end (ADR-0203), so it can emit.
+            trigger_activity=TriggerActivityAdapter(cm_store),
+            **_embargo_ports(cm_store),
         )
     )
 

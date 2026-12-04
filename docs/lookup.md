@@ -27,7 +27,7 @@ If this is your first visit, start from the [home page](index.md) instead: it se
 
 ## Coordinate Cases
 
-- [Standards Crosswalks](reference/iso_crosswalks/index.md) — Crosswalks of the Vultron Protocol against the International Organization for Standardization (ISO) standards on vulnerability handling and disclosure, against Stakeholder-Specific Vulnerability Categorization (SSVC), and against the Common Security Advisory Framework (CSAF) 2.1 draft, each routed to the explanation that covers it and to the specification section that governs it.
+- [Standards Crosswalks](reference/iso_crosswalks/index.md) — Crosswalks of the Vultron Protocol against the International Organization for Standardization (ISO) standards on vulnerability handling and disclosure, against Stakeholder-Specific Vulnerability Categorization (SSVC), and against the Common Security Advisory Framework (CSAF) 2.1, each routed to the explanation that covers it and to the specification section that governs it.
 
 ## Implement the Protocol
 
@@ -47,6 +47,10 @@ If this is your first visit, start from the [home page](index.md) instead: it se
 - [Node Configuration](reference/configuration.md) — The settings a Vultron reference implementation node reads from config.yaml and VULTRON_* environment variables, generated from the configuration model.
 - [Architecture](reference/specs/architecture.md) — The architecture requirements of the reference implementation: structure that carries over to other languages but that Vultron compliance does not require.
 - [User Stories](reference/user_stories/index.md) — Requirements captured as user stories.
+
+## Research
+
+- [Measuring CVD](topics/measuring_cvd/index.md) — How to turn what a Vultron case records into desiderata and metrics that show how well CVD works.
 
 ## Project
 

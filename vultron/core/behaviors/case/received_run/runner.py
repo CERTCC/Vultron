@@ -21,9 +21,8 @@ the bridge and the ports, runs the tree once as that actor (BT-17-005,
 BT-17-009), and reads the ``HandlerResult`` from what the tree's nodes
 recorded (:func:`~vultron.core.behaviors.case.received_run.reading.read_outcome`).
 Nothing in it reads or writes the DataLayer around the run: a verdict that
-needs a fact the tree did not record needs a node, not code here.  (A
-handler's builder may still read the store to pick its tree until #6476
-moves the last such reads into the trees.)
+needs a fact the tree did not record needs a node, not code here, and no
+handler's builder reads the store either (BT-25-009).
 
 The runner is the one place a received use case's receiver is resolved, so
 no handler resolves it.  A tree whose shape names the receiver is handed
@@ -38,6 +37,7 @@ from typing import TYPE_CHECKING, Any
 
 import py_trees
 
+from vultron.core.behaviors.act_inputs import seed_act_inputs
 from vultron.core.behaviors.bridge import BTBridge
 from vultron.core.behaviors.case.received_run.reading import (
     OutcomeReader,
@@ -97,10 +97,16 @@ def run_received_tree(
             handler accepted; a failure no door, reader or declared repeat
             answers then raises.  A callable is asked once the tree is
             built, for a builder that chooses the tree.
-        **context: Further blackboard keys for the run.
+        **context: Further blackboard keys for the run.  None may name a
+            key the tree declares (BT-25-011).
+
+    The tree's declared per-act keys are seeded from *request* before the
+    first tick (BT-25-007, :func:`~vultron.core.behaviors.act_inputs.seed_act_inputs`).
 
     Raises:
         VultronValidationError: No receiving actor can be resolved.
+        VultronWiringError: A key the tree declares has no value, no source
+            or two sources; nothing ran (BT-25-008, BT-25-011).
         VultronBTInternalError: The run failed on an internal error.
     """
     receiving_actor_id = resolve_receiving_actor_id(
@@ -108,6 +114,7 @@ def run_received_tree(
     )
     if not isinstance(tree, py_trees.behaviour.Behaviour):
         tree = tree(receiving_actor_id)
+    seeds = seed_act_inputs(tree, request, context=context)
     result = BTBridge(
         datalayer=dl,
         trigger_activity=trigger_activity,
@@ -118,6 +125,7 @@ def run_received_tree(
         actor_id=receiving_actor_id,
         activity=request,
         **context,
+        **seeds,
     )
     verdict = read_outcome(
         ReceivedOutcome.of(

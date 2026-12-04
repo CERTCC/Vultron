@@ -30,6 +30,12 @@ from typing import cast
 from py_trees.common import Status
 
 from vultron.config.actor import ActorConfig
+from vultron.core.behaviors.act_key_ports import (
+    act_key_ports,
+    act_key_remappings,
+    act_value,
+)
+from vultron.core.behaviors.act_keys import CASE_ID
 from vultron.core.behaviors.case.nodes.invite_actor_emit import (
     build_stub_invite,
     commit_stub_invite,
@@ -39,11 +45,17 @@ from vultron.core.behaviors.case.stub_invite_lifetime import (
     current_preview_embargo_id,
     outstanding_stale_stubs,
 )
+from vultron.core.behaviors.delegated_authorship import delegated_authorship
 from vultron.core.behaviors.embargo.decided_entries import (
     decide_commit_and_apply,
 )
 from vultron.core.behaviors.embargo.rsvp_stamp import invite_rsvp_deadline
+from vultron.core.behaviors.helpers import (
+    DataLayerActionWithPorts,
+    PortInformation,
+)
 from vultron.core.behaviors.helpers.emit import _EmitSingleActivityBase
+from vultron.core.behaviors.received_request import ReceivedRequestInputMixin
 from vultron.core.behaviors.state_write_capable import StateWriteCapable
 from vultron.core.models.activity_ids import derived_activity_id
 from vultron.core.ports.case_outbox import CaseOutboxPersistence
@@ -55,7 +67,9 @@ from vultron.core.services.embargo_lifecycle import EmbargoLifecycle
 REISSUED_INVITE_ID_KIND = "reissue-invite-actor-to-case"
 
 
-class ReissueStubInvitesNode(_EmitSingleActivityBase, StateWriteCapable):
+class ReissueStubInvitesNode(
+    ReceivedRequestInputMixin, _EmitSingleActivityBase, StateWriteCapable
+):
     """Re-issue every outstanding stub Invite the active embargo's change staled.
 
     Accepting a stub consents to the terms it carried, so when the active
@@ -87,23 +101,40 @@ class ReissueStubInvitesNode(_EmitSingleActivityBase, StateWriteCapable):
     replacement, queued Invite or row change, so nothing is left for a later
     run.
 
-    Succeeds with nothing emitted when no stub is stale.
+    Succeeds with nothing emitted when no stub is stale.  The case is read
+    from ``/case_id`` (BTND-01-008).
     """
+
+    INPUT_PORTS: dict[str, PortInformation] = {
+        **DataLayerActionWithPorts.INPUT_PORTS,
+        **act_key_ports(CASE_ID),
+    }
+
+    @classmethod
+    def _domain_port_remappings(cls) -> dict[str, str]:
+        return {
+            **super()._domain_port_remappings(),
+            **act_key_remappings(CASE_ID),
+        }
 
     def __init__(
         self,
-        case_id: str,
         actor_config: ActorConfig | None = None,
         name: str | None = None,
     ) -> None:
         super().__init__(name=name)
-        self.case_id = case_id
+        self.case_id = ""
         self._actor_config = actor_config
+
+    def initialise(self) -> None:
+        super().initialise()
+        self.case_id = act_value(self, CASE_ID, str)
 
     def update(self) -> Status:
         if (f := self._require_datalayer_and_actor()) is not None:
             return f
-        assert self.datalayer is not None and self.actor_id is not None
+        assert self.datalayer is not None
+        assert self.actor_id is not None
         case, failure = self._require_case(self.case_id)
         if failure is not None:
             return failure  # Regime 1 (ADR-0087)
@@ -180,8 +211,21 @@ class ReissueStubInvitesNode(_EmitSingleActivityBase, StateWriteCapable):
             actor_id=self.actor_id,
             case_id=self.case_id,
             invitee_id=stale.invitee_id,
-            roles=list(stale.roles) or None,
-            attributed_to=stale.attributed_to,
+            offered_roles=list(stale.roles) or None,
+            # The replacement is made for whoever asked for the Invite it
+            # replaces, and carries out what that Invite carried out: the
+            # request, or the Invite before it in the thread.  On the wire it
+            # names the Invite it supersedes (CM-11-044), so the request
+            # stays reachable along the thread (CM-24-020).
+            authorship=(
+                delegated_authorship(
+                    doing_actor_id=self.actor_id,
+                    requesting_actor_id=stale.attributed_to,
+                    request_id=stale.in_reply_to,
+                )
+                if stale.attributed_to is not None
+                else None
+            ),
             in_reply_to=stale.invite_id,
             actor_config=self._actor_config,
             activity_id=self._replacement_id(stale),
@@ -229,7 +273,9 @@ class ReissueStubInvitesNode(_EmitSingleActivityBase, StateWriteCapable):
         ``Update(EmbargoConsent)`` entry after the replacement's, and written
         by copying (ADR-0124, CLP-07-013).  With no embargo in force
         (*embargo_id* ``None``, the re-issue after a termination) no row
-        changes and none is committed.  *send_and_commit* queues and
+        changes and none is committed.  The row's entry names the
+        replacement Invite, its immediate cause (RF-08-005, CM-24-023).
+        *send_and_commit* queues and
         commits the replacement *activity_id*.
         """
         assert self.actor_id is not None
@@ -253,6 +299,8 @@ class ReissueStubInvitesNode(_EmitSingleActivityBase, StateWriteCapable):
             trigger_activity=self.trigger_activity_factory,
             actor_id=self.actor_id,
             cause_id=activity_id,
+            # The row follows the replacement Invite (RF-08-005).
+            in_reply_to=activity_id,
             act_commit=send_and_commit,
             at=self._require_act_instant(),
         )

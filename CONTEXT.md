@@ -78,16 +78,16 @@ Manager role
 
 **Active participant / inert participant**:
 A participant is *active* — entitled to case content — when it was seated by case
-initialization or has accepted its stub Invite, and, only while an embargo is active, is
-SIGNATORY to it. Every other participant record is *inert*: tracked, but sent no case
-content (ADR-0114).
+initialization or has accepted its stub Invite, has not been removed, and, only while an
+embargo is active, is a signatory to it. Every other participant record is *inert*:
+tracked, but sent no case content (ADR-0213).
 *Avoid*: treating roster membership as entitlement to case content
 
 **Stub Invite / full-case Invite**:
 The stub Invite (`Invite(VulnerabilityCase preview)[target=Actor]`) asks an actor
 to join and creates its inert record; the full-case Invite
 (`Invite(whole VulnerabilityCase)[target=Actor]`) later asks a joined participant
-to judge the case (ADR-0114, ADR-0121, ADR-0205).
+to judge the case (ADR-0213, ADR-0121, ADR-0205).
 *Avoid*: "the case Invite" without saying which
 
 **Embargo**:
@@ -266,7 +266,7 @@ cases reach the core through a `CaseReader`, which translates one into a case re
 **Case shadow tool**:
 A standalone, read-only tool that reads one case through a case reader on request and
 shows Vultron's analysis of it as a dashboard: where the case stands, which desiderata
-it meets or breaks, and which moves are open. It knows only case ledgers, never the
+it meets or breaks, and which options are open. It knows only case ledgers, never the
 source behind them, and can follow a live Vultron case as its ledger grows. It advises:
 this version does not act in the case, write to the source, or send to participants.
 It holds a case in memory, writes it to no persistent storage, and leaves none of it
@@ -293,6 +293,39 @@ facts, each with a reason; and the facts the source can never observe, which a c
 reads as unknown, never as false (ADR-0197).
 *Avoid*: translated case, seeded case
 
+**Case narrative**:
+Who did what in a case, when, and which states it changed: one line per case ledger
+entry, in ledger order, read from the ledger and never written by hand. A line names the
+time the activity claims (and the commit stamp only where it differs), the actor by
+display name, the semantic type's registry phrase, the object, and every state change
+the entry caused in each state machine the ledger records. Each line is tied to its
+entry's log index, so a reader can point at one point of the case's history.
+*Avoid*: case story, case timeline (a demo story is written by hand; a narrative is not),
+case log (the case ledger is the log the narrative reads)
+
+**Hindsight mark**:
+How good the step a case narrative line's entry took was, judged by the case advice open
+just before that entry: best (layer 1 of the first band, harm-free then trade-off, that
+holds any option), good (harm-free, not best), sub-optimal (trade-off, not best),
+neutral (unhelpful with every shift zero, or an entry that changes no state) or bad
+(unhelpful with some vendor's shift negative). Two marks grade nothing: chance, an event
+no participant chooses, such as a public exploit; and not graded, a state change this
+version of the advice does not grade, such as a consent answer, or one with no advice
+open before it, each with its reason. Every narrative line has a mark. The vul becoming
+public is chance, since the ledger cannot tell a publication from a leak, except after
+an embargo that ended on its own terms, when it is graded as a participant's
+publication.
+*Avoid*: rating, score, verdict (a mark grades one step, never the case); not a move
+(every line is an activity the ledger records)
+
+**Margin**:
+The time from the event a desideratum names first to the one it names second, by the
+CASE_MANAGER's commit stamps: positive when the desideratum was met, negative when it
+was broken, and by how much. It says how long, never whether that was good. A
+desideratum with only one of its events seen has a bound instead: at least, or at most
+minus, the time from that event to the last entry the reading holds.
+*Avoid*: delta-t, lead time, gap
+
 **VINCE gateway**:
 A component in front of VINCE that speaks Vultron wire activities, such as
 `Offer(VulnerabilityReport)`, on one side and the VINCE API on the other, so VINCE takes
@@ -303,9 +336,16 @@ which direction)
 
 ---
 
-## Move Advice
+## Case Advice
 
-**Scope** (move advice sense):
+**Case advice**:
+What each participant of a case could do next from one point in its history: the
+open options, each with its outcome shift in every scope, set in option bands. It
+advises and never acts; a hindsight mark grades a step by the case advice open before
+it.
+*Avoid*: move advice, recommendation
+
+**Scope** (case advice sense):
 One vendor in the case, notified or not, holding the desiderata about that vendor,
 each group of equivalent desiderata once.
 There is no case-wide scope.
@@ -316,61 +356,104 @@ The expected desiderata outcome of a scope if the case is left to chance from wh
 it stands: for each desideratum, the mean over every allowed next step in its
 smallest model, including events no participant chooses, such as the vul becoming
 public.
-*Avoid*: baseline, do-nothing value (chance can still pick any participant's move)
+*Avoid*: baseline, do-nothing value (chance can still pick any participant's option)
 
 **Outcome shift**:
-A move's expected outcome minus the chance value, for each scope, in an end part and
-an embargo part. A desideratum whose scope the move takes out of reach adds nothing.
+An option's expected outcome minus the chance value, for each scope, in an end part and
+an embargo part. A desideratum whose scope the option takes out of reach adds nothing.
 The embargo parts decide a band only when every end part is zero,
 and dominance only when the end parts are equal.
 *Avoid*: lift, gain, score delta
 
 **Dominates**:
-Move X dominates move Y when X's end parts are at least as good as Y's in every scope
-and better in one, or, with equal end parts, when its embargo parts are. Two moves
+Option X dominates option Y when X's end parts are at least as good as Y's in every scope
+and better in one, or, with equal end parts, when its embargo parts are. Two options
 that trade off against each other do not dominate each other.
 *Avoid*: beats, outranks
 
-**Open move**:
-An allowed move that is a step a participant chooses in the case's joint model, so it
-has an outcome shift for each scope. A move that keeps every state, a move that moves
-no vendor's state, and an event no participant chooses, such as a public exploit, are
-allowed moves but not open moves.
-*Avoid*: candidate move, option
+**Open option**:
+An allowed step that a participant chooses in the case's joint model, so it has an
+outcome shift for each scope. A step that keeps every state, a step that changes no
+vendor's state, and an event no participant chooses, such as a public exploit, are
+allowed steps but not open options.
+*Avoid*: candidate option, move, open move
 
-**Move band**:
-The band an open move falls in, set only by its own outcome shifts, end parts first:
+**Option band**:
+The band an open option falls in, set only by its own outcome shifts, end parts first:
 harm-free, trade-off or unhelpful. Any band can be empty.
 *Avoid*: rank, rating, grade
 
-**Harm-free move**:
-An open move whose deciding parts (end parts, or embargo parts when every end part is
+**Harm-free option**:
+An open option whose deciding parts (end parts, or embargo parts when every end part is
 zero) are positive in at least one scope and negative in none.
-*Avoid*: safe move, good move, leading move
+*Avoid*: safe option, good option, leading option, harm-free move
 
-**Trade-off move**:
-An open move whose deciding parts are positive in at least one scope and negative in
+**Trade-off option**:
+An open option whose deciding parts are positive in at least one scope and negative in
 at least one.
-*Avoid*: mixed move, compromise
+*Avoid*: mixed option, compromise, trade-off move
 
-**Unhelpful move**:
-An open move whose deciding parts are positive in no scope.
-*Avoid*: bad move, harmful move
+**Unhelpful option**:
+An open option whose deciding parts are positive in no scope.
+*Avoid*: bad option, harmful option, unhelpful move
 
 **Layer**:
-A move's depth in the dominance order: layer 1 holds the moves no open move
-dominates, layer 2 those only layer-1 moves dominate, and so on. Inside a band it
-sets the move's shade, layer 1 darkest, never an order.
+An option's depth in the dominance order: layer 1 holds the options no open option
+dominates, layer 2 those only layer-1 options dominate, and so on. Inside a band it
+sets the option's shade, layer 1 darkest, never an order.
 *Avoid*: rank, tier
 
-**Top move**:
-A harm-free or trade-off move in layer 1: no open move dominates it.
-*Avoid*: best move, optimal move, recommended move
+**Top option**:
+A harm-free or trade-off option in layer 1: no open option dominates it.
+*Avoid*: best option, optimal option, recommended option, top move
 
 **Leading among yours**:
-A mark on a coordinator's harm-free or trade-off move that none of the coordinator's
-other open moves dominates, shown inside its band.
-*Avoid*: your best move, your strongest move
+A mark on a coordinator's harm-free or trade-off option that none of the coordinator's
+other open options dominates, shown inside its band.
+*Avoid*: your best option, your strongest option
+
+**Action rule**:
+A pattern over one vendor's position (its RM, CS and PEC states and the case's EM
+state), the CVD role that takes an action there, the action, and the desiderata the
+action serves. It names a possibility, not a duty. An action is a CVD practice, and
+it makes no option, one option, or several (such as an EM and a PEC option).
+*Avoid*: potential action, policy, heuristic, option rule (an action is not an option)
+
+**Authored action rule**:
+An action rule a person writes: the claim that its action serves the desiderata it
+names.
+*Avoid*: manual rule, hand rule
+
+**Generated action rule**:
+An action rule read off case advice: the positions of one vendor in which an option gets
+the same band for that vendor, grouped into one or more patterns. It is the evidence,
+rebuilt by a command and not edited by hand.
+*Avoid*: computed rule, learned rule
+
+**Rule disagreement**:
+A position at which an authored action rule claims an action serves the vendor and the
+band of an option it makes, for that vendor, is unhelpful: the band its deciding part
+(the vendor's end part, or its embargo part when the end part is zero) gives in that
+vendor's scope alone. It marks a wrong rule or a chance-model blind spot, and it is
+shown, not resolved.
+*Avoid*: conflict, rule error
+
+**Misplaced rule**:
+A position at which an authored action rule names an action whose option the state
+machines do not allow there, or that the rule's role may not take. It marks an authoring
+error.
+*Avoid*: invalid rule, broken rule
+
+**Unclaimed option**:
+An option that is harm-free for a vendor at a position where no authored action rule
+names an action that makes it: advice the authored rules miss.
+*Avoid*: missing rule, orphan option, unclaimed move
+
+**Unscored rule**:
+An authored action rule whose action is allowed but has no band, such as a CVD action
+that changes no state, or an action whose options case advice does not score. It is
+shown with no number, never as an agreement.
+*Avoid*: unrated rule
 
 ---
 
@@ -411,7 +494,7 @@ branch point.
 One of the triggers the role at a branch point may call; an edge of the scenario
 tree. Only authored choices are offered, never every action the protocol would
 allow.
-*Avoid*: option, action
+*Avoid*: option (a case advice term), action
 
 **Ending**:
 A leaf of the scenario tree.

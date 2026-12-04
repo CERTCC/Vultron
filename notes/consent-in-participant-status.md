@@ -34,6 +34,7 @@ related_notes:
   - notes/participant-embargo-consent.md
   - notes/case-ledger-authority.md
   - notes/lifecycle-staged-types.md
+  - notes/as2-vocabulary-alignment.md
 ---
 
 # Consent in Participant Status, and Replicas That Copy Only the Case Manager
@@ -49,7 +50,7 @@ that meets the new ones. Until then, they describe the code as it is.
   A participant's or Case Owner's entry is a record: a replica keeps it and
   changes nothing because of it. This rule already holds for RM verdicts,
   case closure and ownership transfer (the comments in
-  `vultron/core/behaviors/sync/announce_tree/effect_slots.py`). Consent and
+  `vultron/core/behaviors/sync/add_log_entry_tree/effect_slots.py`). Consent and
   status claims adopt it next.
 - **Each `ParticipantStatus` carries the whole consent table,** copied forward
   as the other state is. An embargo that is in the register but not in the
@@ -80,7 +81,8 @@ that meets the new ones. Until then, they describe the code as it is.
 ## Traps
 
 - **The old "omitted `rmState` means START" reading** lives in the received
-  status checks (`participant_status_acceptance.py`). In a claim, a missing
+  status checks (`vultron/core/behaviors/status/nodes/participant_status_acceptance.py`).
+  In a claim, a missing
   RM field is unchanged. Each check judges only the fields that the claim
   sets.
 - **Two writers of consent.** The consent rows, their write methods on
@@ -88,7 +90,8 @@ that meets the new ones. Until then, they describe the code as it is.
   `Update(EmbargoConsent)` entries are removed in the same change that moves
   consent into the status, so the two records never exist side by side.
 - **Replica nodes that apply an answer** (`ApplyEmbargoAcceptanceFromLedgerNode`
-  and its siblings in `relay_effect.py`) are removed, not left as dead
+  and its siblings in `vultron/core/behaviors/embargo/nodes/relay_effect.py`)
+  are removed, not left as dead
   effect slots. The status entry after the answer carries the change.
 - **Notes that state today's consent entries.** `notes/as2-vocabulary-alignment.md`
   § "`Update` is partial" says the CASE_MANAGER sends `Update` for consent rows.
@@ -181,10 +184,14 @@ A claim cannot clear a field, so VM-07-001 and ARCH-20-002, which drop
 
 ### Later work
 
-- #6656: MSM-07-008, MSM-07-009, MSM-07-016, EMB-15-009, and the register
-  half of MSM-07-023 and MSM-07-028.
+- #6656: the Case Owner's activating and rejecting `Update(EmbargoEvent)`
+  (ADR-0212 detail 5): MSM-07-008, MSM-07-009, MSM-07-016, EMB-15-009, and
+  the register half of MSM-07-023 and MSM-07-028.
 - #6657: the `joined` and replica-apply parts of CM-11-001, CM-11-027,
-  CM-31-012, CM-31-037, CM-31-039, and CEH-04-010, PCR-08-012.
+  CM-31-012, CM-31-037, CM-31-039, and CEH-04-010, PCR-08-012 (ADR-0213).
+- No change: the `Announce` that tells each recipient an embargo ended or a
+  shorter revision took effect (EMB-19, CM-31-030) carries the act and writes
+  no consent, so it stays as it is.
 - #6658: the `Add(Note)` example in CLP-07-013.
 
 ### Term only: no change while CM-18-001 keeps "consent row"
@@ -212,7 +219,7 @@ after the change.
    participant's own status claim (#6654).
 2. Consent moves into the status, replicas copy the statuses only, and the
    consent-row exemption from the received-time rule goes with the consent
-   rows (#6655). It starts after #6512 and #6510 land.
+   rows (#6655). #6512 has landed; it starts after #6510 lands.
 3. The reader-facing docs pages describe consent as part of each status
    (#6680).
 

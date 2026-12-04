@@ -29,7 +29,7 @@ Considered, skipped: PAD-04 — claiming unchanged
 """
 
 
-@pytest.fixture()
+@pytest.fixture
 def repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     """A task branch fresh off origin/main, with one note and a glossary."""
     for name in [n for n in os.environ if n.startswith("GIT_")]:

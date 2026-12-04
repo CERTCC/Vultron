@@ -28,6 +28,9 @@ from test.core.behaviors.bt_harness import BTTestScenario
 from test.support.act_runner import run_tree
 from test.support.case_owner import CASE_OWNER_ID
 from test.support.objects import make
+from vultron.core.behaviors.act_key_scope import with_act_keys
+from vultron.core.behaviors.act_keys import REPORT_ID
+from vultron.core.behaviors.bridge import BTExecutionResult
 from vultron.core.behaviors.report.trigger_report_trees import (
     create_invalidate_report_trigger_tree,
     create_reject_report_trigger_tree,
@@ -172,14 +175,17 @@ class TestInvalidateReportTriggerTree:
     def test_success_emits_activity_and_sets_rm_invalid(
         self,
         scenario: BTTestScenario,
-        actor,
-        report,
-        offer,
+        actor: VultronService,
+        report: VulnerabilityReport,
+        offer: VultronOffer,
         report_case_link: VultronReportCaseLink,
-    ):
+    ) -> None:
         """SUCCESS: emits activity and persists RM.INVALID ParticipantStatus."""
-        tree = create_invalidate_report_trigger_tree(
-            offer_id=offer.id_, report_id=report.id_, sender_actor_id=ACTOR_ID
+        tree = with_act_keys(
+            create_invalidate_report_trigger_tree(
+                offer_id=offer.id_, sender_actor_id=ACTOR_ID
+            ),
+            {REPORT_ID: report.id_},
         )
         result = scenario.run(tree)
         scenario.assert_success(result)
@@ -189,15 +195,16 @@ class TestInvalidateReportTriggerTree:
     def test_success_adds_to_outbox(
         self,
         scenario: BTTestScenario,
-        actor,
-        report,
-        offer,
+        actor: VultronService,
+        report: VulnerabilityReport,
+        offer: VultronOffer,
         report_case_link: VultronReportCaseLink,
-    ):
+    ) -> None:
         """SUCCESS: activity is added to the actor's outbox."""
         before = set(scenario.dl.outbox_list())
-        tree = create_invalidate_report_trigger_tree(
-            offer_id=offer.id_, report_id=report.id_
+        tree = with_act_keys(
+            create_invalidate_report_trigger_tree(offer_id=offer.id_),
+            {REPORT_ID: report.id_},
         )
         scenario.run(tree)
         after = set(scenario.dl.outbox_list())
@@ -205,16 +212,21 @@ class TestInvalidateReportTriggerTree:
 
     @pytest.mark.spec("BT-15-002")
     def test_failure_no_trigger_activity_factory(
-        self, scenario: BTTestScenario, actor, report, offer
-    ):
+        self,
+        scenario: BTTestScenario,
+        actor: VultronService,
+        report: VulnerabilityReport,
+        offer: VultronOffer,
+    ) -> None:
         """FAILURE: no TriggerActivityPort on the blackboard → tree fails."""
 
         from vultron.core.behaviors.bridge import BTBridge
 
         # Build a bridge without trigger_activity
         bridge_no_factory = BTBridge(datalayer=scenario.dl)
-        tree = create_invalidate_report_trigger_tree(
-            offer_id=offer.id_, report_id=report.id_
+        tree = with_act_keys(
+            create_invalidate_report_trigger_tree(offer_id=offer.id_),
+            {REPORT_ID: report.id_},
         )
         py_trees.blackboard.Blackboard.storage.clear()
         result = run_tree(bridge_no_factory, tree, actor_id=ACTOR_ID)
@@ -224,17 +236,18 @@ class TestInvalidateReportTriggerTree:
     def test_idempotent_second_run(
         self,
         scenario: BTTestScenario,
-        actor,
-        report,
-        offer,
+        actor: VultronService,
+        report: VulnerabilityReport,
+        offer: VultronOffer,
         report_case_link: VultronReportCaseLink,
-    ):
+    ) -> None:
         """Running the tree twice must not raise — idempotent create guard."""
         for _ in range(2):
             py_trees_module = pytest.importorskip("py_trees")
             py_trees_module.blackboard.Blackboard.storage.clear()
-            tree = create_invalidate_report_trigger_tree(
-                offer_id=offer.id_, report_id=report.id_
+            tree = with_act_keys(
+                create_invalidate_report_trigger_tree(offer_id=offer.id_),
+                {REPORT_ID: report.id_},
             )
             result = scenario.run(tree)
         # Second run should succeed (idempotent) or at minimum not raise
@@ -253,14 +266,17 @@ class TestRejectReportTriggerTree:
     def test_success_emits_activity_and_sets_rm_closed(
         self,
         scenario: BTTestScenario,
-        actor,
-        report,
-        offer,
+        actor: VultronService,
+        report: VulnerabilityReport,
+        offer: VultronOffer,
         invalid_status: VultronReportCaseLink,
-    ):
+    ) -> None:
         """SUCCESS: emits activity and persists RM.CLOSED from RM.INVALID."""
-        tree = create_reject_report_trigger_tree(
-            offer_id=offer.id_, report_id=report.id_, sender_actor_id=ACTOR_ID
+        tree = with_act_keys(
+            create_reject_report_trigger_tree(
+                offer_id=offer.id_, sender_actor_id=ACTOR_ID
+            ),
+            {REPORT_ID: report.id_},
         )
         result = scenario.run(tree)
         scenario.assert_success(result)
@@ -270,15 +286,16 @@ class TestRejectReportTriggerTree:
     def test_success_adds_to_outbox(
         self,
         scenario: BTTestScenario,
-        actor,
-        report,
-        offer,
+        actor: VultronService,
+        report: VulnerabilityReport,
+        offer: VultronOffer,
         invalid_status: VultronReportCaseLink,
-    ):
+    ) -> None:
         """SUCCESS: activity is added to the actor's outbox."""
         before = set(scenario.dl.outbox_list())
-        tree = create_reject_report_trigger_tree(
-            offer_id=offer.id_, report_id=report.id_
+        tree = with_act_keys(
+            create_reject_report_trigger_tree(offer_id=offer.id_),
+            {REPORT_ID: report.id_},
         )
         scenario.run(tree)
         after = set(scenario.dl.outbox_list())
@@ -288,14 +305,17 @@ class TestRejectReportTriggerTree:
     def test_no_pre_close_guard(
         self,
         scenario: BTTestScenario,
-        actor,
-        report,
-        offer,
+        actor: VultronService,
+        report: VulnerabilityReport,
+        offer: VultronOffer,
         closed_status: VultronReportCaseLink,
-    ):
+    ) -> None:
         """Reject does NOT guard against already-closed — hard-close always allowed."""
-        tree = create_reject_report_trigger_tree(
-            offer_id=offer.id_, report_id=report.id_, sender_actor_id=ACTOR_ID
+        tree = with_act_keys(
+            create_reject_report_trigger_tree(
+                offer_id=offer.id_, sender_actor_id=ACTOR_ID
+            ),
+            {REPORT_ID: report.id_},
         )
         result = scenario.run(tree)
         # Should still succeed (idempotent create) — no guard node in this tree
@@ -305,19 +325,22 @@ class TestRejectReportTriggerTree:
     def test_success_from_received_is_an_ordinary_transition(
         self,
         scenario: BTTestScenario,
-        actor,
-        report,
-        offer,
+        actor: VultronService,
+        report: VulnerabilityReport,
+        offer: VultronOffer,
         report_case_link: VultronReportCaseLink,
-    ):
+    ) -> None:
         """A hard reject from RM.RECEIVED is the ``R → C`` transition.
 
         No INVALID detour is needed: ``R → C`` is in the RM table (ADR-0114),
         so the Reject is sent and RM.CLOSED is recorded.
         """
         before = set(scenario.dl.outbox_list())
-        tree = create_reject_report_trigger_tree(
-            offer_id=offer.id_, report_id=report.id_, sender_actor_id=ACTOR_ID
+        tree = with_act_keys(
+            create_reject_report_trigger_tree(
+                offer_id=offer.id_, sender_actor_id=ACTOR_ID
+            ),
+            {REPORT_ID: report.id_},
         )
         result = scenario.run(tree)
         scenario.assert_success(result)
@@ -329,10 +352,10 @@ class TestRejectReportTriggerTree:
     def test_reject_from_valid_is_refused_before_emit(
         self,
         scenario: BTTestScenario,
-        actor,
-        report,
-        offer,
-    ):
+        actor: VultronService,
+        report: VulnerabilityReport,
+        offer: VultronOffer,
+    ) -> None:
         """A hard reject from RM.VALID is refused and sends nothing.
 
         *Valid* has no close edge, so ``CheckReportClosable`` fails the tree
@@ -343,8 +366,11 @@ class TestRejectReportTriggerTree:
             VultronReportCaseLink(report_id=report.id_, rm_state=RM.VALID)
         )
         before = set(scenario.dl.outbox_list())
-        tree = create_reject_report_trigger_tree(
-            offer_id=offer.id_, report_id=report.id_, sender_actor_id=ACTOR_ID
+        tree = with_act_keys(
+            create_reject_report_trigger_tree(
+                offer_id=offer.id_, sender_actor_id=ACTOR_ID
+            ),
+            {REPORT_ID: report.id_},
         )
         result = scenario.run(tree)
         scenario.assert_failure(result)
@@ -353,15 +379,20 @@ class TestRejectReportTriggerTree:
 
     @pytest.mark.spec("BT-15-002")
     def test_failure_no_trigger_activity_factory(
-        self, scenario: BTTestScenario, actor, report, offer
-    ):
+        self,
+        scenario: BTTestScenario,
+        actor: VultronService,
+        report: VulnerabilityReport,
+        offer: VultronOffer,
+    ) -> None:
         """FAILURE: no TriggerActivityPort on the blackboard → tree fails."""
 
         from vultron.core.behaviors.bridge import BTBridge
 
         bridge_no_factory = BTBridge(datalayer=scenario.dl)
-        tree = create_reject_report_trigger_tree(
-            offer_id=offer.id_, report_id=report.id_
+        tree = with_act_keys(
+            create_reject_report_trigger_tree(offer_id=offer.id_),
+            {REPORT_ID: report.id_},
         )
         py_trees.blackboard.Blackboard.storage.clear()
         result = run_tree(bridge_no_factory, tree, actor_id=ACTOR_ID)
@@ -370,7 +401,7 @@ class TestRejectReportTriggerTree:
 
 def _assert_failed_closed(
     scenario: BTTestScenario,
-    result,
+    result: BTExecutionResult,
     result_out: dict,
     report_id: str,
     rm_before: RM,
@@ -391,23 +422,25 @@ class TestRejectReportOnACase:
     def test_reject_of_a_report_a_case_holds_fails_closed(
         self,
         scenario: BTTestScenario,
-        actor,
-        report,
-        offer,
+        actor: VultronService,
+        report: VulnerabilityReport,
+        offer: VultronOffer,
         case_with_owner: VulnerabilityCase,
         report_case_link: VultronReportCaseLink,
-    ):
+    ) -> None:
         """Once a case holds the report, no Reject(Offer(VulnerabilityReport)) is sent.
 
         No actor sends one for a report that a case holds.
         """
         before = set(scenario.dl.outbox_list())
         result_out: dict = {}
-        tree = create_reject_report_trigger_tree(
-            offer_id=offer.id_,
-            report_id=report.id_,
-            sender_actor_id=ACTOR_ID,
-            result_out=result_out,
+        tree = with_act_keys(
+            create_reject_report_trigger_tree(
+                offer_id=offer.id_,
+                sender_actor_id=ACTOR_ID,
+                result_out=result_out,
+            ),
+            {REPORT_ID: report.id_},
         )
         result = scenario.run(tree)
         _assert_failed_closed(

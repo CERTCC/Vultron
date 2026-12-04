@@ -194,12 +194,12 @@ def _wrapper_reaches() -> dict[str, set[str]]:
         "import vultron.wire.as2 as w\nw.signing.sign(d, k)\n",
     ],
 )
-def test_the_scan_sees_each_call_form(source: str):
+def test_the_scan_sees_each_call_form(source: str) -> None:
     """The scan finds every form, so a pass is not vacuous."""
     assert _called(_corpus.parse_inline(source), _PROOF_MAKERS)
 
 
-def test_the_scan_ignores_other_calls():
+def test_the_scan_ignores_other_calls() -> None:
     tree = _corpus.parse_inline(
         "from vultron.wire.as2 import signing\nsigning.verify(d, k)\n"
         "key.sign(b'x')\n"
@@ -208,12 +208,12 @@ def test_the_scan_ignores_other_calls():
 
 
 @pytest.mark.spec("SIG-05-004")
-def test_only_the_outbox_and_the_example_renderers_sign():
+def test_only_the_outbox_and_the_example_renderers_sign() -> None:
     assert _callers(_PROOF_MAKERS) == _ALLOWED_SIGNERS
 
 
 @pytest.mark.spec("SIG-05-004")
-def test_only_the_profile_route_computes_a_seeded_key():
+def test_only_the_profile_route_computes_a_seeded_key() -> None:
     assert _callers(frozenset({_KEY_DERIVER})) == _ALLOWED_KEY_DERIVERS
 
 
@@ -227,7 +227,7 @@ def test_only_the_profile_route_computes_a_seeded_key():
         "from vultron.wire.as2.vocab.examples import _base\nf = _base._example_json\n",
     ],
 )
-def test_the_wrapper_scan_sees_each_form(source: str):
+def test_the_wrapper_scan_sees_each_form(source: str) -> None:
     """The wrapper scan finds every form, so a pass is not vacuous."""
     assert _references(
         _corpus.parse_inline(source), frozenset(_SIGNING_WRAPPERS)
@@ -235,6 +235,6 @@ def test_the_wrapper_scan_sees_each_form(source: str):
 
 
 @pytest.mark.spec("SIG-05-004")
-def test_no_module_wraps_an_allowed_signer():
+def test_no_module_wraps_an_allowed_signer() -> None:
     """Only the signers' own homes reach the functions that sign as any actor."""
     assert _wrapper_reaches() == {}

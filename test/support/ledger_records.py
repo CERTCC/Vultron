@@ -34,11 +34,15 @@ LEDGER_RECORD_METHODS: tuple[str, ...] = (
     "record_report_added_to_case",
     "record_participant_status_added",
     "record_case_status_added",
-    "record_case_participant_created",
+    "record_case_participant_added",
     "record_case_announced",
     # The CASE_MANAGER's own note, committed as ``add_note_to_case`` (#4829).
     "create_note",
     "add_note_to_case",
+    # The refusal notice every guarded received tree sends (CLP-05-001): a
+    # mock's return value does not unpack, and the emit node lets that error
+    # leave the tree as an internal one (BTND-09-004).
+    "refusal_notice",
 )
 
 
