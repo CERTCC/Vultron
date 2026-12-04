@@ -20,7 +20,10 @@ from typing import ClassVar
 from pydantic import Field
 
 from vultron.primitives import NonEmptyString
-from vultron.wire.as2.vocab.activities.base import RepliesToObject
+from vultron.wire.as2.vocab.activities.base import (
+    DeferredBuild,
+    RepliesToObject,
+)
 from vultron.wire.as2.vocab.base.objects.activities.transitive import (
     as_Accept,
     as_Announce,
@@ -42,7 +45,7 @@ from vultron.wire.as2.vocab.objects.vulnerability_case import (
 )
 
 
-class _EmProposeEmbargoActivity(as_Invite):
+class _EmProposeEmbargoActivity(DeferredBuild, as_Invite):
     """The actor is proposing an embargo on the case.
     This corresponds to the Vultron Message Types EP and EV
     object_: as_EmbargoEvent, or its URI when the sender named the terms by
@@ -57,7 +60,7 @@ class _EmProposeEmbargoActivity(as_Invite):
     context: as_VulnerabilityCaseRef = None
 
 
-class _EmAcceptEmbargoActivity(RepliesToObject, as_Accept):
+class _EmAcceptEmbargoActivity(DeferredBuild, RepliesToObject, as_Accept):
     """The actor is accepting an embargo proposal.
     It is the sender's own consent to those terms and carries no protocol
     shorthand: EA and EC are the Case Owner's decision,
@@ -76,7 +79,7 @@ class _EmAcceptEmbargoActivity(RepliesToObject, as_Accept):
     context: as_VulnerabilityCaseRef = None
 
 
-class _EmRejectEmbargoActivity(RepliesToObject, as_Reject):
+class _EmRejectEmbargoActivity(DeferredBuild, RepliesToObject, as_Reject):
     """The actor is rejecting an embargo proposal.
     A Participant's Reject is its own consent, declining those terms, and
     carries no protocol shorthand: ER and EJ are the Case Owner's decision,
@@ -97,7 +100,7 @@ class _EmRejectEmbargoActivity(RepliesToObject, as_Reject):
     context: as_VulnerabilityCaseRef = None
 
 
-class _EmUndoEmbargoInviteActivity(as_Undo):
+class _EmUndoEmbargoInviteActivity(DeferredBuild, as_Undo):
     """The CASE_MANAGER withdraws an embargo Invite it sent (EMB-16-001).
 
     ``Undo(Invite(EmbargoEvent)[target=Actor, context=VulnerabilityCase])``: an actor
@@ -118,7 +121,7 @@ class _EmUndoEmbargoInviteActivity(as_Undo):
     context: as_VulnerabilityCaseRef = None
 
 
-class _OwnerEmbargoDecisionMixin(as_Update):
+class _OwnerEmbargoDecisionMixin(DeferredBuild, as_Update):
     """The Case Owner's decision on a proposed embargo (ADR-0199).
 
     ``Update(EmbargoEvent)[context=VulnerabilityCase]`` setting the
@@ -169,7 +172,7 @@ class _RejectEmbargoProposalActivity(_OwnerEmbargoDecisionMixin, as_Update):
     """
 
 
-class _WithdrawFromEmbargoActivity(as_Leave):
+class _WithdrawFromEmbargoActivity(DeferredBuild, as_Leave):
     """A signatory withdraws from the embargo in force (MSM-07-010).
 
     ``Leave(EmbargoEvent)[context=VulnerabilityCase]``: the sender ends its
@@ -187,7 +190,7 @@ class _WithdrawFromEmbargoActivity(as_Leave):
     context: as_VulnerabilityCaseRef = None
 
 
-class _TerminateEmbargoActivity(as_Update):
+class _TerminateEmbargoActivity(DeferredBuild, as_Update):
     """The embargo in force on a case ends (ET; ADR-0203).
 
     ``Update(EmbargoEvent{status: TERMINATED, termination})[context=
@@ -218,7 +221,7 @@ class _TerminateEmbargoActivity(as_Update):
     inline_required_refs: ClassVar[frozenset[str]] = frozenset({"object_"})
 
 
-class _AnnounceEmbargoTerminationActivity(as_Announce):
+class _AnnounceEmbargoTerminationActivity(DeferredBuild, as_Announce):
     """The CASE_MANAGER announces the end of an embargo (ADR-0203).
 
     ``Announce(<the termination Update>)``: sent after the ``Update``
@@ -243,7 +246,7 @@ class _AnnounceEmbargoTerminationActivity(as_Announce):
     inline_required_refs: ClassVar[frozenset[str]] = frozenset({"object_"})
 
 
-class _AnnounceEmbargoActivationActivity(as_Announce):
+class _AnnounceEmbargoActivationActivity(DeferredBuild, as_Announce):
     """The CASE_MANAGER announces a shorter revision now in force (CM-31-030).
 
     ``Announce(<the activating Update>)``: sent to each signatory the ledger
@@ -266,7 +269,7 @@ class _AnnounceEmbargoActivationActivity(as_Announce):
     inline_required_refs: ClassVar[frozenset[str]] = frozenset({"object_"})
 
 
-class _CreateEmbargoEventActivity(as_Create):
+class _CreateEmbargoEventActivity(DeferredBuild, as_Create):
     """The CASE_MANAGER brought an embargo into existence with its case.
 
     The snapshot shape of a CASE_MANAGER-authored ledger entry carrying, in
@@ -284,7 +287,7 @@ class _CreateEmbargoEventActivity(as_Create):
     )
 
 
-class _CreateEmbargoConsentActivity(as_Create):
+class _CreateEmbargoConsentActivity(DeferredBuild, as_Create):
     """The CASE_MANAGER brought a consent row into existence (ADR-0122).
 
     The snapshot shape of a CASE_MANAGER-authored ledger entry carrying the
@@ -300,7 +303,7 @@ class _CreateEmbargoConsentActivity(as_Create):
     )
 
 
-class _UpdateEmbargoConsentActivity(as_Update):
+class _UpdateEmbargoConsentActivity(DeferredBuild, as_Update):
     """The CASE_MANAGER changed a consent row (ADR-0122).
 
     The snapshot shape of a CASE_MANAGER-authored ledger entry carrying the

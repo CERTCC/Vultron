@@ -18,7 +18,10 @@ from typing import ClassVar
 
 from pydantic import Field
 
-from vultron.wire.as2.vocab.activities.base import RepliesToObject
+from vultron.wire.as2.vocab.activities.base import (
+    DeferredBuild,
+    RepliesToObject,
+)
 from vultron.wire.as2.vocab.activities.case.named_case import NamedCase
 from vultron.wire.as2.vocab.base.objects.activities.transitive import (
     as_Accept,
@@ -32,7 +35,7 @@ from vultron.wire.as2.vocab.base.objects.actors import (
 )
 
 
-class _OfferCaseOwnershipTransferActivity(as_Offer):
+class _OfferCaseOwnershipTransferActivity(DeferredBuild, as_Offer):
     """The actor is offering to transfer ownership of the case to another actor.
 
     One wire shape, two senders (ADR-0199): the Case Owner's own Offer, sent
@@ -69,7 +72,9 @@ class _OfferCaseOwnershipTransferActivity(as_Offer):
     inline_required_refs: ClassVar[frozenset[str]] = frozenset({"target"})
 
 
-class _AcceptCaseOwnershipTransferActivity(RepliesToObject, as_Accept):
+class _AcceptCaseOwnershipTransferActivity(
+    DeferredBuild, RepliesToObject, as_Accept
+):
     """The actor is accepting an offer to transfer ownership of the case.
 
     - object_: the _OfferCaseOwnershipTransferActivity being accepted (inline
@@ -81,7 +86,9 @@ class _AcceptCaseOwnershipTransferActivity(RepliesToObject, as_Accept):
     )
 
 
-class _RejectCaseOwnershipTransferActivity(RepliesToObject, as_Reject):
+class _RejectCaseOwnershipTransferActivity(
+    DeferredBuild, RepliesToObject, as_Reject
+):
     """The actor is rejecting an offer to transfer ownership of the case.
 
     - object_: the _OfferCaseOwnershipTransferActivity being rejected (inline
@@ -93,7 +100,7 @@ class _RejectCaseOwnershipTransferActivity(RepliesToObject, as_Reject):
     )
 
 
-class _UndoCaseOwnershipTransferActivity(as_Undo):
+class _UndoCaseOwnershipTransferActivity(DeferredBuild, as_Undo):
     """The Case Owner is withdrawing its own ownership-transfer Offer.
 
     Sent by the Case Owner that made the Offer, addressed to the

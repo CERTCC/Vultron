@@ -22,6 +22,7 @@ SYNC-09-002, SYNC-03-001, SYNC-03-002, SYNC-17-001.
 import json
 from collections.abc import Callable
 from datetime import UTC, datetime
+from functools import cache
 from typing import Any
 
 from vultron.core.models.case_ledger import HashChainLedgerRecord
@@ -96,24 +97,33 @@ def _example_record(
     )
 
 
-# The example chain: the case's first three entries, each recording the act
-# its own example shows.  Built once, at import, outside any example's scope.
-_ENTRY_0 = _example_record(
-    0, "create_case", _committed_act(create_case), _GENESIS_HASH
-)
-_ENTRY_1 = _example_record(
-    1,
-    "add_report_to_case",
-    _committed_act(add_report_to_case),
-    _ENTRY_0.entry_hash,
-)
-_ENTRY_2 = _example_record(
-    2, "engage_case", _committed_act(engage_case), _ENTRY_1.entry_hash
-)
+@cache
+def _example_chain() -> tuple[
+    HashChainLedgerRecord, HashChainLedgerRecord, HashChainLedgerRecord
+]:
+    """The example chain: the case's first three entries.
+
+    Each records the act its own example shows.  Built once, on first use,
+    outside any example's scope, so importing this module builds no wire
+    activity class (#6958).
+    """
+    entry_0 = _example_record(
+        0, "create_case", _committed_act(create_case), _GENESIS_HASH
+    )
+    entry_1 = _example_record(
+        1,
+        "add_report_to_case",
+        _committed_act(add_report_to_case),
+        entry_0.entry_hash,
+    )
+    entry_2 = _example_record(
+        2, "engage_case", _committed_act(engage_case), entry_1.entry_hash
+    )
+    return entry_0, entry_1, entry_2
 
 
 def _example_ledger_entry() -> as_CaseLedgerEntry:
-    return _ENTRY_0.to_ledger_entry()
+    return _example_chain()[0].to_ledger_entry()
 
 
 def add_case_ledger_entry() -> as_Add:
@@ -144,7 +154,8 @@ def reject_case_ledger_entry() -> as_Reject:
     and its ``ledgerPosition`` names the first entry.  Its ``inReplyTo``
     names the ``Add`` that carried the third entry (RF-08-004).
     """
-    entry = _ENTRY_2.to_ledger_entry()
+    first, _, third = _example_chain()
+    entry = third.to_ledger_entry()
     add = add_log_entry_activity(
         entry, actor=_CASE_ACTOR.id_, at=EXAMPLE_TIMESTAMP
     )
@@ -152,7 +163,7 @@ def reject_case_ledger_entry() -> as_Reject:
         entry,
         in_reply_to=add.id_,
         ledger_position=LedgerPosition(
-            log_index=_ENTRY_0.log_index, entry_hash=_ENTRY_0.entry_hash
+            log_index=first.log_index, entry_hash=first.entry_hash
         ),
         actor=_VENDOR.id_,
         at=EXAMPLE_TIMESTAMP,
@@ -169,7 +180,7 @@ def read_case_ledger() -> as_Read:
     holds no entry states index -1 and the case's genesis hash, which asks
     for the whole ledger (SYNC-16-027).
     """
-    entry = _ENTRY_1.to_ledger_entry()
+    entry = _example_chain()[1].to_ledger_entry()
     return read_ledger_at_entry_activity(
         entry, actor=_VENDOR.id_, to=[_CASE_ACTOR.id_], at=EXAMPLE_TIMESTAMP
     )
