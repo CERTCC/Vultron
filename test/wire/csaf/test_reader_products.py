@@ -355,8 +355,18 @@ def test_a_non_canonical_vers_is_held_rewritten_with_what_was_written() -> (
 @pytest.mark.spec("CSAF-02-016")
 @pytest.mark.parametrize(
     "written",
-    ["vers:npm/>=1.0.0|<=1.0.0", "vers:npm/>=one", "vers:npm/<<2.0.0"],
-    ids=["contradictory", "unreadable-version", "unknown-comparator"],
+    [
+        "vers:npm/>=1.0.0|<=1.0.0",
+        "vers:npm/>=one",
+        "vers:npm/<<2.0.0",
+        "vers:NUGET/abc",
+    ],
+    ids=[
+        "contradictory",
+        "unreadable-version",
+        "unknown-comparator",
+        "unreadable-nuget-version",
+    ],
 )
 def test_an_unreadable_vers_is_held_as_written_and_marked_unparsed(
     written: str,

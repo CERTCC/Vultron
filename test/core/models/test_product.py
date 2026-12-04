@@ -260,8 +260,14 @@ def test_a_product_refuses_an_invalid_purl_naming_the_field(
 
 @pytest.mark.spec("CM-36-008")
 @_HOLDERS
+@pytest.mark.parametrize(
+    "vers",
+    # nuget's unreadable version raises an error that is not a ValueError.
+    [_UNSORTED_VERS, "vers:nuget/abc"],
+    ids=["unsorted", "unreadable-nuget-version"],
+)
 def test_a_product_refuses_a_non_canonical_vers_naming_the_field(
-    build: Callable[..., BaseModel],
+    build: Callable[..., BaseModel], vers: str
 ) -> None:
     """Every model that holds a product's content shares one definition of
     a canonical VERS (CSAF 2.1 test 6.1.50)."""
@@ -269,7 +275,7 @@ def test_a_product_refuses_a_non_canonical_vers_naming_the_field(
         build(
             branches=[
                 {"category": "product_name", "name": "Widget"},
-                {"category": "product_version_range", "name": _UNSORTED_VERS},
+                {"category": "product_version_range", "name": vers},
             ]
         )
 

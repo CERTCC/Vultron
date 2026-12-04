@@ -121,6 +121,9 @@ def test_a_canonical_vers_passes(vers: str) -> None:
         ("vers:foo/a<b", "comparator or separator"),
         ("vers:npm/<<2.0.0", "unknown comparator"),
         ("vers:tomee/8.0.1|8.0.1", "twice"),
+        # nuget's version error is not a ValueError; it is still a refusal.
+        ("vers:nuget/abc", "not a valid nuget version"),
+        ("vers:nuget/>=1.0|<abc", "not a valid nuget version"),
     ],
 )
 def test_a_vers_not_in_canonical_form_is_refused_with_its_reason(
@@ -188,6 +191,11 @@ def test_a_range_is_a_vers_by_its_scheme_in_any_case(
         ("vers:npm/>=1.0.0|", "vers:npm/>=1.0.0"),
         # Each version stays as written, never as the parser renders it.
         ("vers:pypi/2.0pre1|1.0", "vers:pypi/1.0|2.0pre1"),
+        # Types whose versions are not hashable are simplified too.
+        ("vers:apk/ 1.0", "vers:apk/1.0"),
+        ("vers:intdot/<2.0|>=1.0", "vers:intdot/>=1.0|<2.0"),
+        ("vers:intdot/>=1.0|>=1.5|<2.0|<3.0", "vers:intdot/>=1.0|<3.0"),
+        ("vers:EBUILD/<2.0|>=1.0", "vers:ebuild/>=1.0|<2.0"),
         # An unsupported type keeps its order.
         ("vers:tomee/=8.0.1", "vers:tomee/8.0.1"),
         # Already canonical: unchanged.
@@ -206,6 +214,7 @@ def test_a_readable_vers_is_rewritten_into_canonical_form(
     "written",
     [
         "vers:npm/>=abc",
+        "vers:NUGET/abc",
         "vers:npm/>=1.0.0|<=1.0.0",
         "vers:npm/<<2.0.0",
         "vers:npm/a<b",

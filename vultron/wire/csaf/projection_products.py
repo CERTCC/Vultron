@@ -31,7 +31,8 @@ reads the vendor records the preview shows and gives a projection its
   in the order the preview shows the records and their products.
 - **A product the document cannot define conformantly is left out**: one
   whose path is withheld, holds a reporter's version range kept unparsed
-  (CSAF-02-016), or fails a mandatory test on branch paths or names (:func:`~vultron.wire.csaf.conformance.path_faults`,
+  (CSAF-02-016), or fails a mandatory test on branch paths or names
+  (:func:`~vultron.wire.csaf.conformance.path_faults`,
   :func:`~vultron.wire.csaf.conformance.branch_name_faults`).  A helper
   field that fails a mandatory test
   (:func:`~vultron.wire.csaf.conformance.helper_faults`) is left out of

@@ -38,6 +38,7 @@ from itertools import pairwise
 
 from packageurl import PackageURL, ValidationSeverity
 from packageurl.validate import DEFINITIONS_BY_TYPE
+from univers.nuget import InvalidNuGetVersion
 from univers.version_constraint import (
     VersionConstraint,
     validate_comparators,
@@ -58,6 +59,9 @@ VERS_ALL = "vers:all/*"
 PRODUCT_VERSION_RANGE = "product_version_range"
 #: A VERS versioning type: lowercase letters, digits, ``.``, ``+``, ``-``.
 _VERS_TYPE = re.compile(r"[a-z0-9][a-z0-9.+\-]*")
+#: What ``univers`` raises for a version it cannot read: a ``ValueError``
+#: (``InvalidVersion``) for most types, but nuget's own error is not one.
+_UNREADABLE_VERSION = (ValueError, InvalidNuGetVersion)
 
 
 def purl_refusal(value: str) -> str | None:
@@ -217,9 +221,7 @@ def _ordered_refusal(
             parsed.append(
                 (VersionConstraint.from_string(text, version_class), text)
             )
-        # A version string ``univers`` cannot read raises
-        # ``InvalidVersion``, a ``ValueError``.
-        except ValueError:
+        except _UNREADABLE_VERSION:
             return f"{version!r} is not a valid {vers_type} version"
     ordered = sorted(parsed, key=lambda pair: pair[0])
     if any(a.version == b.version for (a, _), (b, _) in pairwise(ordered)):
@@ -275,6 +277,34 @@ def canonical_vers(value: str) -> str:
     return candidate
 
 
+class _Hashable:
+    """A version constraint ``VersionConstraint.simplify`` can put in a set.
+
+    ``simplify`` deduplicates through a set, and the version classes of
+    some types (such as ``apk``, ``ebuild`` and ``intdot``) are not
+    hashable.  Each constraint's hash is its comparator alone, which equal
+    constraints share; equality and order are the constraint's own.
+    """
+
+    __slots__ = ("comparator", "constraint")
+
+    def __init__(self, constraint: VersionConstraint) -> None:
+        self.constraint = constraint
+        self.comparator = constraint.comparator
+
+    def __eq__(self, other: object) -> bool:
+        return (
+            isinstance(other, _Hashable)
+            and self.constraint == other.constraint
+        )
+
+    def __hash__(self) -> int:
+        return hash(self.comparator)
+
+    def __lt__(self, other: _Hashable) -> bool:
+        return self.constraint < other.constraint
+
+
 def _simplified(value: str, version_class: type) -> str:
     """The VERS *value* with its constraints in version order and none
     redundant, each kept as written; *value* when one cannot be read."""
@@ -283,10 +313,10 @@ def _simplified(value: str, version_class: type) -> str:
             (VersionConstraint.from_string(c, version_class), c)
             for c in value.partition("/")[2].split("|")
         ]
-        kept = VersionConstraint.simplify(sorted(c for c, _ in held))
-    except ValueError:
+    except _UNREADABLE_VERSION:
         return value
-    texts = [next(t for c, t in held if c == k) for k in kept]
+    kept = VersionConstraint.simplify(sorted(_Hashable(c) for c, _ in held))
+    texts = [next(t for c, t in held if c == k.constraint) for k in kept]
     return f"{value.partition('/')[0]}/{'|'.join(texts)}"
 
 
