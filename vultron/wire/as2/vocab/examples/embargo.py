@@ -432,7 +432,7 @@ def announce_embargo_termination() -> as_Announce:
     the CASE_MANAGER sends ``Announce(<the Update>)`` to every active
     participant and every signatory the ledger no longer reaches, never
     itself (EMB-19-003, CM-31-009): one ``Announce`` to each, addressed to
-    it alone.  This is the vendor's.  The ``Update`` travels inline as it
+    it alone.  This is the finder's.  The ``Update`` travels inline as it
     was ledgered, keeping its own author and id, and ``inReplyTo`` names it.
     The ``Announce``'s id is derived from the ``Update`` and the recipient
     (ID-04-004).
@@ -442,9 +442,9 @@ def announce_embargo_termination() -> as_Announce:
         ended_by,
         case().id_,
         actor=case_actor().id_,
-        to=[vendor().id_],
+        to=[finder().id_],
         id_=derived_activity_id(
-            "announce-admitted-act", ended_by.id_, vendor().id_
+            "announce-admitted-act", ended_by.id_, finder().id_
         ),
         at=EXAMPLE_TIMESTAMP,
     )

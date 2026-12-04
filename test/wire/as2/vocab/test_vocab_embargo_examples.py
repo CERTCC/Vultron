@@ -137,14 +137,9 @@ class TestVocabEmbargoExamples(unittest.TestCase):
         self.assertIsInstance(activity, as_Announce)
 
         self.assertEqual(activity.actor, examples.case_actor().id_)
-        self.assertEqual(
-            activity.to,
-            [
-                examples.vendor().id_,
-                examples.coordinator().id_,
-                examples.finder().id_,
-            ],
-        )
+        # Point to point: one Announce to each recipient, this one the
+        # finder's (EMB-19-003).
+        self.assertEqual(activity.to, [examples.finder().id_])
         self.assertEqual(activity.context, examples.case().id_)
         act = activity.object_
         assert isinstance(act, as_Update)
