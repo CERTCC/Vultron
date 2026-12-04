@@ -45,10 +45,10 @@ from vultron.errors import VultronInvalidStateTransitionError
 
 S = EmbargoRegisterStatus
 
-# ADR-0130's table as the ADR writes it: trigger -> {(source, destination)}.
-# Only EMB-18-006 reads it, to pin the production table to the ADR; every
-# other test reads ``vultron.core.states.em.EM_TRANSITIONS``.
-ADR_0130_TABLE: dict[str, frozenset[tuple[EM, EM]]] = {
+# The EM transitions as EMB-18-005 states them: trigger -> {(source,
+# destination)}. Only EMB-18-006 reads it, to pin the production table to the
+# requirement; every other test reads ``vultron.core.states.em.EM_TRANSITIONS``.
+EMB_18_005_TABLE: dict[str, frozenset[tuple[EM, EM]]] = {
     "propose": frozenset(
         {
             (EM.NONE, EM.PROPOSED),
@@ -229,7 +229,7 @@ def test_em_transition_table_is_declared_and_enforced(
     assert {
         str(trigger): frozenset(moves)
         for trigger, moves in EM_TRANSITIONS.items()
-    } == ADR_0130_TABLE
+    } == EMB_18_005_TABLE
 
     # With ``propose: NONE -> PROPOSED`` withdrawn, the register refuses the
     # first proposal: the step is checked against the table, not just tested.

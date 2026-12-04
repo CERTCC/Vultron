@@ -26,7 +26,7 @@ In that example, the row is `INVITED` because the participant has been invited t
 
 A case keeps an ordered list of every embargo ever proposed on it, its **embargo register**.
 Each embargo in the register is one **embargo register entry**.
-The embargo stores its own status, and, for an activated revision, the embargo it replaced ([ADR-0202](../../adr/0202-an-embargo-stores-its-own-status-and-the-register-is-the-cases-ordered-list-of-embargoes.md)).
+The embargo stores its own status, and, for an activated revision, the embargo it replaced ([ADR-0212](../../adr/0212-how-embargo-status-and-participant-consent-are-recorded.md)).
 Entries are appended and never removed, so the register is the whole embargo history of the case, including rejected and canceled proposals.
 
 | Status | Meaning |

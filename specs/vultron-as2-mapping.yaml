@@ -1159,8 +1159,7 @@ groups:
       asserts that the `terminate_embargo` vocabulary example extracts as this
       semantic type.
     adr:
-    - ADR-0202
-    - ADR-0203
+    - ADR-0212
     relationships:
     - rel_type: uses_definition
       spec_id: EMB-13-010
@@ -1189,7 +1188,7 @@ groups:
       `announce_embargo_termination` and `announce_embargo_revision` vocabulary examples
       map to `ANNOUNCE_EMBARGO_TERMINATION` and `ANNOUNCE_EMBARGO_ACTIVATION`.
     adr:
-    - ADR-0203
+    - ADR-0212
     stories:
     - story_2022_010
     - story_2022_081
@@ -1292,7 +1291,7 @@ groups:
       `test/adapters/driven/trigger_activity_adapter/test_embargo.py` confirms it names
       the proposer's own Invite, not the CASE_MANAGER's relay.
     adr:
-    - ADR-0122
+    - ADR-0212
     - ADR-0199
     stories:
     - story_2026_087
@@ -1325,7 +1324,7 @@ groups:
       `test/adapters/driven/trigger_activity_adapter/test_embargo.py` confirms it names
       the proposer's own Invite.
     adr:
-    - ADR-0122
+    - ADR-0212
     - ADR-0199
     stories:
     - story_2026_087
@@ -1363,7 +1362,7 @@ groups:
       spec_id: VAM-05-003
     adr:
     - ADR-0199
-    - ADR-0203
+    - ADR-0212
   - id: VAM-05-011
     priority: MUST
     kind: protocol
@@ -1382,7 +1381,7 @@ groups:
       `VOtype.EMBARGO_EVENT`, and
       `context_=VULNERABILITY_CASE`.
     adr:
-    - ADR-0122
+    - ADR-0212
     stories:
     - story_2026_090
     - story_2022_080

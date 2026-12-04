@@ -71,7 +71,7 @@ converts, and the CASE_MANAGER's own reading stays for a proposal with no
   Leaving the embargo out would let the owner's default, or a later proposal,
   start an embargo after the date that ended it.
 - **Three register steps, one transaction.** PROPOSE, ACTIVATE, then TERMINATE
-  with `END_TIME_REACHED`: each moves EM along one transition, so ADR-0130 needs
+  with `END_TIME_REACHED`: each moves EM along one transition, so ADR-0212 needs
   no change. They run inside the case-creation act, as the default embargo's
   PROPOSE and ACCEPT do (EP-04-031), so no intermediate state is visible
   (EP-04-002). One step of PROPOSE with CANCEL is refused by the register's step

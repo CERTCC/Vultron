@@ -177,7 +177,7 @@ The CASE_MANAGER commits the termination to the case ledger and sends the entry 
 Your own copy of the case moves to `EM.EXITED` when the CASE_MANAGER's ledger entry for the termination reaches you.
 Your copy does not move when you send.
 
-After the termination commits, the CASE_MANAGER sends `Announce(Update(EmbargoEvent{status: TERMINATED}))`, with the ledgered `Update` inline (EMB-19-001, ADR-0203).
+After the termination commits, the CASE_MANAGER sends `Announce(Update(EmbargoEvent{status: TERMINATED}))`, with the ledgered `Update` inline (EMB-19-001, ADR-0212).
 It sends this announcement to every active participant and to every signatory the ledger no longer reaches, such as a removed participant or a Closed Participant (EMB-19-003, CM-31-009).
 It never sends the announcement to itself.
 It sends the announcement on every termination, the end time included.

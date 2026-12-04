@@ -121,7 +121,7 @@ from vultron.metadata.specs.docs_render import requirement_callout; print(requir
 **After a teardown.**
 The termination's own ledger entry, fanned out as `Add(CaseLedgerEntry)`, records the end.
 The CASE_MANAGER's own termination `Update` is addressed to nobody, because the entry carries it.
-After any teardown commits, the CASE_MANAGER sends `Announce(<the termination Update>)`, with the ledgered `Update` inline ([ADR-0203](../../adr/0203-an-embargos-end-is-an-update-of-the-embargo-announced-to-every-signatory.md)):
+After any teardown commits, the CASE_MANAGER sends `Announce(<the termination Update>)`, with the ledgered `Update` inline ([ADR-0212](../../adr/0212-how-embargo-status-and-participant-consent-are-recorded.md)):
 
 - **A received termination `Update(EmbargoEvent)`.** The Case Owner sends the CASE_MANAGER its own `Update(EmbargoEvent{status: TERMINATED, termination})` before the embargo's end time.
   The CASE_MANAGER admits that `Update` as the ledger entry, tears the embargo down, and then announces the Case Owner's `Update`.

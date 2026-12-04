@@ -20,7 +20,7 @@ The authored action rule "the Case Owner rejects a proposed embargo or revision"
 The comparison therefore shows it as an unscored rule.
 
 Two different actors answer a proposal.
-The Case Owner decides whether the embargo enters the case at all (`em.accept` or `em.reject`), which changes the case's EM state for every participant ([ADR-0180](0180-the-case-owner-adds-an-embargo-to-the-case-and-answers-a-proposal-by-pointing-at-it.md)).
+The Case Owner decides whether the embargo enters the case at all (`em.accept` or `em.reject`), which changes the case's EM state for every participant ([ADR-0180](archived/0180-the-case-owner-adds-an-embargo-to-the-case-and-answers-a-proposal-by-pointing-at-it.md)).
 Each participant answers its own Invite (`pec.agree` or `pec.decline`), which decides only whether that participant is bound; the embargo stays in the case for everyone else.
 The CASE_MANAGER relays the proposals and answers and records them, and decides neither.
 
