@@ -104,6 +104,8 @@ def test_an_allowed_or_discouraged_statement_has_no_fault(
         ("product_version_range", "*", "6.1.50"),
         ("product_version_range", "vers:intdot/4.2.0", "6.1.59"),
         ("product_version_range", "vers:intdot/=4.2.0", "6.1.59"),
+        # A version the vls syntax cannot read is still one version.
+        ("product_version_range", "vers:pypi/1!2.0", "6.1.59"),
         ("product_version_range", "4.2.0", "6.1.59"),
     ],
 )

@@ -33,8 +33,8 @@ the pinned CSAF 2.1 CS01.
   no category twice but ``product_family`` (6.1.57), not both
   ``product_version`` and ``product_version_range`` (6.1.58), and at most
   30 levels of ``branches`` (6.1.34).
-- A **branch name**: a ``product_version`` names no range (6.1.31, by the
-  draft's "deemed sufficient" operators and keywords), and a
+- A **branch name**: a ``product_version`` names no range (6.1.31, by
+  CS01's "deemed sufficient" operators and keywords), and a
   ``product_version_range`` that is a vls, not a VERS string, is a vls by
   its syntax (6.1.50), and names more than one version (6.1.59).
 - A **product identification helper**: no hash algorithm twice in one item
@@ -55,7 +55,11 @@ from itertools import combinations
 from pydantic import JsonValue
 
 from vultron.core.models.csaf import Label1
-from vultron.core.models.package_identifiers import VERS_ALL, is_vers
+from vultron.core.models.package_identifiers import (
+    VERS_ALL,
+    is_vers,
+    vers_constraints,
+)
 from vultron.core.models.product_status import CONTRADICTING_STATUS_GROUPS
 
 #: The branch category a path may repeat (6.1.57).
@@ -68,11 +72,11 @@ EXCLUSIVE_VERSION_CATEGORIES = frozenset(
 MAX_BRANCH_DEPTH = 30
 
 #: The flag labels that are VEX justification codes: every label of the
-#: pinned draft (6.1.33).
+#: pinned CS01 (6.1.33).
 VEX_JUSTIFICATIONS = frozenset(label.value for label in Label1)
 
 #: The remediation categories one product may not have together (6.1.35,
-#: the draft's "Remediation Combinations" table).
+#: CS01's "Remediation Combinations" table).
 PROHIBITED_REMEDIATION_PAIRS: frozenset[frozenset[str]] = frozenset(
     frozenset(pair)
     for pair in (
@@ -94,7 +98,7 @@ PROHIBITED_REMEDIATION_PAIRS: frozenset[frozenset[str]] = frozenset(
 )
 
 #: The remediation categories each status group prohibits for a product in
-#: it (6.1.36, the draft's "Product Status Remediation Category
+#: it (6.1.36, CS01's "Product Status Remediation Category
 #: Combinations" table).  ``recommended`` and the groups not listed
 #: prohibit none.
 PROHIBITED_STATUS_REMEDIATIONS: dict[str, frozenset[str]] = {
@@ -145,9 +149,9 @@ _CONSTRAINT = re.compile(
 )
 
 #: The value length, in hexadecimal digits, of each fixed-length hash
-#: algorithm the pinned draft lists (6.1.63).  ``shake128`` and
+#: algorithm the pinned CS01 lists (6.1.63).  ``shake128`` and
 #: ``shake256`` are of variable length and are not checked, nor is an
-#: algorithm the draft does not list.
+#: algorithm CS01 does not list.
 HASH_VALUE_LENGTHS: dict[str, int] = {
     "blake2b512": 128,
     "blake2s256": 64,
@@ -188,24 +192,19 @@ def _version_range_faults(name: str) -> list[str]:
     """Each test the ``product_version_range`` *name* fails.
 
     A VERS string's form is the product model's to check (6.1.50, CM-36-008),
-    so it is read here only for 6.1.59; a vls is checked by its syntax too.
+    so it is read here, by the model's own parser, only for 6.1.59; a vls is
+    checked by its syntax too.
     """
     if name == VERS_ALL:
         return []
-    vers = is_vers(name)
-    constraints = (name.partition("/")[2] if vers else name).split("|")
-    parsed = [_CONSTRAINT.fullmatch(c) for c in constraints]
-    if not vers and not all(parsed):
-        return [f"{name!r} is no vls string (6.1.50)"]
-    if (
-        len(parsed) == 1
-        and parsed[0]
-        and parsed[0].group("comparator")
-        in (
-            None,
-            "=",
-        )
-    ):
+    if is_vers(name):
+        comparators = [comparator for comparator, _ in vers_constraints(name)]
+    else:
+        parsed = [_CONSTRAINT.fullmatch(c) for c in name.split("|")]
+        if not all(parsed):
+            return [f"{name!r} is no vls string (6.1.50)"]
+        comparators = [m.group("comparator") or "=" for m in parsed if m]
+    if comparators == ["="]:
         return [f"{name!r} names a single version (6.1.59)"]
     return []
 

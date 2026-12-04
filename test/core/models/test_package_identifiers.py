@@ -103,7 +103,7 @@ def test_a_canonical_vers_passes(vers: str) -> None:
     ("vers", "reason"),
     [
         ("vers:npm/<5.0.0|>=2.0.0", "'>=2.0.0|<5.0.0'"),
-        ("vers:npm/>=1.0.0|>=2.0.0", "cannot be followed by"),
+        ("vers:npm/>=1.0.0|>=2.0.0", "do not alternate"),
         ("vers:npm/1.0.0|1.0.0", "twice"),
         ("vers:npm/>=1.0.0|<=1.0.0", "twice"),
         ("vers:intdot/=4.2.0", "'='"),
@@ -115,8 +115,10 @@ def test_a_canonical_vers_passes(vers: str) -> None:
         ("vers:npm/>=1.0.0|", "no version"),
         ("vers:npm/*", VERS_ALL),
         ("vers:all/>=1.0.0", VERS_ALL),
-        ("vers:npm/>=abc", "not a valid"),
-        ("vers:npm/<<2.0.0", "comparator"),
+        ("vers:npm/>=abc", "not a valid npm version"),
+        ("vers:pypi/1.0|1.0.0", "twice"),
+        ("vers:foo/a<b", "comparator or separator"),
+        ("vers:npm/<<2.0.0", "unknown comparator"),
         ("vers:tomee/8.0.1|8.0.1", "twice"),
     ],
 )
@@ -126,6 +128,7 @@ def test_a_vers_not_in_canonical_form_is_refused_with_its_reason(
     refusal = vers_refusal(vers)
     assert refusal is not None
     assert reason in refusal
+    assert "VersionConstraint" not in refusal  # our words, not the parser's
     with pytest.raises(ValueError, match=r"6\.1\.50") as raised:
         require_vers_range(vers)
     assert repr(vers) in str(raised.value)
@@ -136,12 +139,15 @@ def test_an_unsupported_vers_type_is_a_warning_naming_the_type(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     """CS01 6.1.50: a VERS type the implementation does not support gives a
-    warning that names it, and every other rule is still checked."""
+    warning that names it, once, and every other rule is still checked."""
+    # A type no other test names: the warning is logged once per type.
+    vers = "vers:warnedtype/>=8.0.0-M1|<=8.0.1"
     with caplog.at_level(logging.WARNING):
-        assert vers_refusal("vers:tomee/>=8.0.0-M1|<=8.0.1") is None
+        assert vers_refusal(vers) is None
+        assert vers_refusal(vers) is None
 
     [warning] = [r for r in caplog.records if r.levelno == logging.WARNING]
-    assert "'tomee'" in warning.getMessage()
+    assert "'warnedtype'" in warning.getMessage()
 
 
 def test_supported_vers_types_give_no_warning(

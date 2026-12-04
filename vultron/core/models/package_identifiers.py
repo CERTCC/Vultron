@@ -33,6 +33,7 @@ stay with the projection's other branch name tests
 
 import logging
 import re
+from functools import cache
 from itertools import pairwise
 
 from packageurl import PackageURL, ValidationSeverity
@@ -53,6 +54,8 @@ _CSAF_PURL_MIN_LENGTH = 7
 
 #: The VERS string that conveys "all versions", the one VERS with a ``*``.
 VERS_ALL = "vers:all/*"
+#: The branch category whose name is a version range.
+PRODUCT_VERSION_RANGE = "product_version_range"
 #: A VERS versioning type: lowercase letters, digits, ``.``, ``+``, ``-``.
 _VERS_TYPE = re.compile(r"[a-z0-9][a-z0-9.+\-]*")
 
@@ -106,20 +109,49 @@ def is_vers(name: str) -> bool:
     return name[:5].lower() == "vers:"
 
 
-def vers_refusal(value: str) -> str | None:
-    """Why the VERS *value* is not in normalised canonical form (6.1.50),
-    or ``None`` when it is.
+def is_vers_range(category: str, name: str) -> bool:
+    """Whether a branch of *category* named *name* is a VERS range, the
+    one kind of branch whose name :func:`require_vers_range` checks."""
+    return category == PRODUCT_VERSION_RANGE and is_vers(name)
 
-    Canonical form, as CSAF 2.1 reads the VERS specification: a lowercase
-    ``vers`` scheme and versioning type, no space, ``vers:all/*`` the one
-    way to say "all versions", no ``=`` comparator written, no version
-    twice, the constraints in version order and their comparators in the
-    alternation that leaves none redundant.  A versioning type ``univers``
-    does not support is logged as a warning naming the type, as 6.1.50
-    asks, and checked for all but the order of its versions.
+
+#: The characters a VERS version may not hold unencoded: they would read
+#: as a comparator or a separator.
+_VERS_RESERVED = frozenset("<>=!|*")
+
+
+def vers_constraints(value: str) -> list[tuple[str, str]]:
+    """Each constraint of the VERS *value*, as its comparator (``=`` when
+    none is written) and its version as written.
+
+    Raises:
+        ValueError: a constraint starts with a comparator VERS does not
+            have, such as ``<<``.
     """
-    if value == VERS_ALL:
-        return None
+    constraints = value.partition("/")[2]
+    try:
+        return [VersionConstraint.split(c) for c in constraints.split("|")]
+    except ValueError as exc:
+        raise ValueError(
+            f"a constraint of {value!r} has an unknown comparator"
+        ) from exc
+
+
+@cache
+def _warn_unsupported(vers_type: str) -> None:
+    """Log, once per versioning type, that its version order is not
+    checked: 6.1.50 asks for a warning that names the type, and a product
+    is validated each time it is read."""
+    logger.warning(
+        "VERS versioning type %r is not supported, so the order of its"
+        " versions is not checked (CSAF 2.1 test 6.1.50)",
+        vers_type,
+    )
+
+
+def _form_refusal(value: str) -> str | None:
+    """Why the VERS *value*'s scheme, type and characters are not
+    canonical, or ``None``."""
     scheme, _, rest = value.partition(":")
     vers_type, slash, constraints = rest.partition("/")
     if scheme != "vers" or not slash or not _VERS_TYPE.fullmatch(vers_type):
@@ -131,48 +163,76 @@ def vers_refusal(value: str) -> str | None:
         return "it holds a space or a character that is not printable ASCII"
     if vers_type == "all" or "*" in constraints:
         return f"'{VERS_ALL}' is the one way to state all versions"
+    return None
+
+
+def vers_refusal(value: str) -> str | None:
+    """Why the VERS *value* is not in normalised canonical form (6.1.50),
+    or ``None`` when it is.
+
+    Canonical form, as CSAF 2.1 reads the VERS specification: a lowercase
+    ``vers`` scheme and versioning type, no space, ``vers:all/*`` the one
+    way to say "all versions", no ``=`` comparator written, no reserved
+    character in a version, no version twice, the constraints in version
+    order and their comparators in the alternation that leaves none
+    redundant.  A versioning type ``univers`` does not support is logged as
+    a warning naming the type, as 6.1.50 asks, and checked for all but the
+    order of its versions.
+    """
+    if value == VERS_ALL:
+        return None
+    if (reason := _form_refusal(value)) is not None:
+        return reason
+    vers_type, _, constraints = value.removeprefix("vers:").partition("/")
     written = constraints.split("|")
     try:
-        split = [VersionConstraint.split(c) for c in written]
+        split = vers_constraints(value)
     except ValueError as exc:
         return str(exc)
     if any(not version for _, version in split):
         return "a constraint states no version"
     if any(constraint.startswith("=") for constraint in written):
         return "the canonical form writes no '=' comparator"
+    if any(_VERS_RESERVED & set(version) for _, version in split):
+        return "a version holds a comparator or separator character"
+    versions = [version for _, version in split]
+    if len(set(versions)) != len(versions):
+        return "it states a version twice"
     range_class = RANGE_CLASS_BY_SCHEMES.get(vers_type)
     if range_class is None:
-        logger.warning(
-            "VERS versioning type %r is not supported, so the order of the"
-            " versions in %r is not checked (CSAF 2.1 test 6.1.50)",
-            vers_type,
-            value,
-        )
-        versions = [version for _, version in split]
-        if len(set(versions)) != len(versions):
-            return "it states a version twice"
+        _warn_unsupported(vers_type)
         return None
-    return _ordered_refusal(range_class.version_class, written)
+    return _ordered_refusal(vers_type, range_class.version_class, split)
 
 
-def _ordered_refusal(version_class: type, written: list[str]) -> str | None:
-    """Why the constraints *written*, of a supported versioning type, are
-    not unique, in version order and alternating, or ``None``."""
+def _ordered_refusal(
+    vers_type: str, version_class: type, split: list[tuple[str, str]]
+) -> str | None:
+    """Why the constraints *split*, of the supported *vers_type*, are not
+    unique, in version order and alternating, or ``None``."""
+    parsed: list[tuple[VersionConstraint, str]] = []
+    for comparator, version in split:
+        text = version if comparator == "=" else f"{comparator}{version}"
+        try:
+            parsed.append(
+                (VersionConstraint.from_string(text, version_class), text)
+            )
+        # A version string ``univers`` cannot read raises
+        # ``InvalidVersion``, a ``ValueError``.
+        except ValueError:
+            return f"{version!r} is not a valid {vers_type} version"
+    ordered = sorted(parsed, key=lambda pair: pair[0])
+    if any(a.version == b.version for (a, _), (b, _) in pairwise(ordered)):
+        return "it states a version twice"
     try:
-        parsed = [
-            VersionConstraint.from_string(constraint, version_class)
-            for constraint in written
-        ]
-        ordered = sorted(zip(parsed, written, strict=True), key=lambda p: p[0])
-        if any(a.version == b.version for (a, _), (b, _) in pairwise(ordered)):
-            return "it states a version twice"
         validate_comparators([constraint for constraint, _ in ordered])
-    # A version string ``univers`` cannot read raises ``InvalidVersion``, a
-    # ``ValueError``, as does a comparator sequence it refuses.
-    except ValueError as exc:
-        return str(exc)
+    except ValueError:
+        return (
+            "its comparators do not alternate between lower and upper"
+            " bounds, so a constraint is redundant or contradictory"
+        )
     canonical = [text for _, text in ordered]
-    if canonical != written:
+    if canonical != [text for _, text in parsed]:
         return (
             "its constraints are not in version order; in canonical form"
             f" they are {'|'.join(canonical)!r}"
@@ -196,10 +256,13 @@ def require_vers_range(value: str) -> str:
 
 
 __all__ = [
+    "PRODUCT_VERSION_RANGE",
     "VERS_ALL",
     "is_vers",
+    "is_vers_range",
     "purl_refusal",
     "require_purl",
     "require_vers_range",
+    "vers_constraints",
     "vers_refusal",
 ]

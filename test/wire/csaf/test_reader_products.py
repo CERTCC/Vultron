@@ -280,6 +280,10 @@ def test_a_helper_of_only_invalid_purls_is_left_out() -> None:
     ]
     assert widget.product_identification_helper is None
     assert widget.name == "Example Vendor Example Widget"
+    assert (
+        f"{_WIDGET}.product.product_identification_helper.purls[0]"
+        in _skipped(reading)
+    )
 
 
 def test_valid_purls_are_held_as_written() -> None:

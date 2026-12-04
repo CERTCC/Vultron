@@ -52,7 +52,7 @@ from vultron.core.models.csaf import (
     SubpathT,
 )
 from vultron.core.models.package_identifiers import (
-    is_vers,
+    is_vers_range,
     require_purl,
     require_vers_range,
 )
@@ -68,9 +68,7 @@ def require_canonical_vers(branch: BranchesTItem) -> BranchesTItem:
     Raises:
         ValueError: naming the VERS and why it is not canonical.
     """
-    if branch.category is Category6.product_version_range and is_vers(
-        branch.name
-    ):
+    if is_vers_range(branch.category.value, branch.name):
         require_vers_range(branch.name)
     return branch
 

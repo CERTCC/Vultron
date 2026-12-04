@@ -59,7 +59,7 @@ from vultron.core.models.csaf import (
     Remediation,
 )
 from vultron.core.models.package_identifiers import (
-    is_vers,
+    is_vers_range,
     require_purl,
     require_vers_range,
 )
@@ -884,9 +884,11 @@ class _FieldReader:
         """Whether *step*, the branch at *path*, is a VERS range that is not
         in canonical form (6.1.50); one is named as skipped, and the
         products below it are read without the step."""
-        name = step.get("name")
-        if step.get("category") != "product_version_range" or not (
-            isinstance(name, str) and is_vers(name)
+        category, name = step.get("category"), step.get("name")
+        if not (
+            isinstance(category, str)
+            and isinstance(name, str)
+            and is_vers_range(category, name)
         ):
             return False
         try:
