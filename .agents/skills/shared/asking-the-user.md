@@ -167,10 +167,9 @@ on is false or only half true, and cites what it found. A `PreToolUse` hook runs
 both on every `AskUserQuestion` call, before the dialog opens. The `Stop` hook
 runs them on a reply that ends with a question; that reply is already on
 screen, so a failure makes the agent post a rewrite before its turn ends
-(`.claude/settings.json`). A queue item is checked when you queue it:
-`uv run review-queue enqueue` stores it only if both readers pass it, and
-otherwise prints the findings and exits 1 (#6838). To check any other text,
-such as a group brief, run `uv run ask-check check --kind item|brief FILE`. A
-check that cannot run lets the text through with a warning. The hook is a
-backstop, not a replacement: run the list above yourself first, because each
-rewrite costs a minute or two of model time.
+(`.claude/settings.json`). To check any other
+text, such as a queue item or a group brief, run
+`uv run ask-check check --kind item|brief FILE`. A check that cannot run lets
+the text through with a warning. The hook is a backstop, not a replacement:
+run the list above yourself first, because each rewrite costs a minute or two
+of model time.
