@@ -66,7 +66,7 @@ A CSAF document can relate to a Vultron case in three ways:
 | Relation | In Vultron |
 |---|---|
 | [A CSAF document replaces the case](#a-csaf-document-does-not-replace-the-case) | Not used. |
-| [A CSAF document travels inside the case](#a-csaf-document-can-travel-inside-a-case) | Partly built. A report carries a CSAF document as an attachment, and the receiver records whether the document passes the CSAF 2.1 schema and what it claims. When the report is first offered, the receiver can fill the inputs of the new case from it, and a CSAF document that arrives later changes no case data. |
+| [A CSAF document travels inside the case](#a-csaf-document-can-travel-inside-a-case) | Partly built. A report carries a CSAF document as an attachment, and the receiver records whether the document passes the CSAF 2.1 schema and what it claims. When the report is first offered, the receiver can fill the inputs of the new case from it, and a CSAF document that arrives later changes no case data. The original report can be read again later, so a vendor that joins the case gets the reporter's statements about its products. |
 | [The case produces a CSAF document](#a-case-can-produce-a-csaf-document) | Built. The draft step of the publication pipeline drafts the public projection of the case, and an operator endpoint returns the joined projection. |
 
 ### A CSAF document does not replace the case
@@ -100,6 +100,7 @@ Some fields of such a document describe the process, for example `disclosure_dat
 1. The receiver reads the document as the statement of the sender only when it arrives with the first offer of a report, before a case exists for the report, and only when its category is `csaf_vulnerability_report`.
 2. A value in a Vultron field of the offer or the report counts before the value for the same thing in the CSAF document.
 3. A CSAF document that arrives at any other time changes no case data, because it can be a projection or a draft advisory that describes the case.
+   The document on the first report is still the sender's statement later, so an actor can read it again when it becomes relevant, for example when a vendor that the report names joins the case ([ADR-0220](../../adr/0220-affected-products-live-on-the-vendors-participant-record-as-authored-status-claims-and-fix-readiness-stays-binary.md)).
 4. The receiver does not refuse a report because of its CSAF document.
 
 For example, a future `disclosure_date` in the first report becomes the proposed end of the embargo when the offer proposes none.

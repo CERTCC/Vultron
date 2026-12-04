@@ -82,7 +82,7 @@ SEEDING_TABLE: dict[str, str] = {
     "EngageCaseTriggerRequest": "case_id",
     "InvalidateReportReceivedEvent": "object_id offer_id report_id sender_id<-actor_id",
     "InvalidateReportTriggerRequest": "offer_id",
-    "InviteActorToCaseReceivedEvent": "case_id invitee_id object_id sender_id<-actor_id",
+    "InviteActorToCaseReceivedEvent": "case_id invitee_id object_id report_statements sender_id<-actor_id",
     "InviteActorToCaseTriggerRequest": "case_id invitee_id",
     "InviteActorToFullCaseReceivedEvent": "case_id invitee_id object_id sender_id<-actor_id",
     "InviteToEmbargoOnCaseReceivedEvent": "case_id invitee_id object_id sender_id<-actor_id",

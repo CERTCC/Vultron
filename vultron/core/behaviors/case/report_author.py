@@ -23,16 +23,17 @@ what a missing reporter costs; the lookup is shared.
 
 from vultron.core.models.report import VulnerabilityReport
 from vultron.core.ports.case_persistence import CasePersistence
-from vultron.core.predicates.addressing import normalise_actor_id
+from vultron.core.services.report_statements import report_sender_id
 from vultron.errors import BtNodePreconditionError, VultronNotFoundError
 
 
 def report_author_id(dl: CasePersistence, report_id: str) -> str:
     """Return the actor id the stored report *report_id* is attributed to.
 
-    The id is the report author's spelling, so it is returned normalised with
-    :func:`normalise_actor_id`: the reporter is then the same participant key
-    as a proposer that names the same actor (#4772).
+    The id is the report author's spelling, so it is returned normalised
+    (:func:`~vultron.core.services.report_statements.report_sender_id`): the
+    reporter is then the same participant key as a proposer that names the
+    same actor (#4772).
 
     Raises:
         VultronNotFoundError: If no ``VulnerabilityReport`` is stored under
@@ -42,12 +43,12 @@ def report_author_id(dl: CasePersistence, report_id: str) -> str:
     report = dl.read(report_id)
     if not isinstance(report, VulnerabilityReport):
         raise VultronNotFoundError("VulnerabilityReport", report_id)
-    author = report.attributed_to
-    if not isinstance(author, str) or not author:
+    author = report_sender_id(report)
+    if author is None:
         raise BtNodePreconditionError(
             f"report '{report_id}' has no attributed_to"
         )
-    return normalise_actor_id(author)
+    return author
 
 
 __all__ = ["report_author_id"]

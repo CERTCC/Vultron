@@ -29,7 +29,8 @@ CLP-10-022):
 - :class:`InviteeIsInvitableNode` — the invitee has not joined and is not at
   ``RM.CLOSED`` (CM-11-015, CM-11-043).
 - :class:`OwnerInviteRolesAreGrantableNode` — the Invite offers at least one
-  role, and neither authority role (CM-11-048, CM-20-008).
+  role, and neither authority role (CM-11-048, CM-20-008), and the record
+  those roles seat may hold the report statements it carries (ADR-0220).
 
 :class:`RecommenderIsNotCaseOwnerNode` is the other half of the one wire
 form: the recommend-actor tree refuses the Owner's ``Offer(Actor)``, because
@@ -50,6 +51,9 @@ from collections.abc import Iterable
 import py_trees
 from py_trees.common import Status
 
+from vultron.core.behaviors.case.nodes.invite_inert_participant import (
+    validated_invitee_roles,
+)
 from vultron.core.behaviors.case.nodes.owner_invite_stub import (
     EmitOwnerDecidedStubInviteNode,
     InviteeAwaitsReplyNode,
@@ -65,6 +69,9 @@ from vultron.core.behaviors.case.nodes.suggest_actor.admission import (
 )
 from vultron.core.behaviors.helpers import DataLayerConditionWithPorts
 from vultron.core.participants.role_predicate import has_role
+from vultron.core.services.report_statements import (
+    report_statement_refusals,
+)
 from vultron.enums.roles import CVDRole
 from vultron.primitives import same_actor_id
 
@@ -220,7 +227,11 @@ class OwnerInviteRolesAreGrantableNode(
     The Owner names the invitee's roles and the CASE_MANAGER guesses none
     (CM-11-019, CM-11-050): an Invite with no role is refused rather than
     defaulted, and one naming ``CASE_MANAGER`` or ``CASE_OWNER`` is refused
-    whole rather than stripped (CM-20-008).
+    whole rather than stripped (CM-20-008).  The report statements the
+    Invite carries (``/report_statements``) are judged here too, once the
+    roles pass, since one of their checks is of these roles: one refusal
+    then names every reason the statements cannot be held (RSH-09-011,
+    ADR-0220).  A role refusal, checked first, names only the roles.
     """
 
     def __init__(
@@ -240,7 +251,42 @@ class OwnerInviteRolesAreGrantableNode(
                 " no role; the CASE_MANAGER assigns none in its place —"
                 " REFUSED (CM-11-019, CM-11-048, CM-11-050)",
             )
-        return super().update()
+        if (status := super().update()) is not Status.SUCCESS:
+            return status
+        return self._report_statements_status()
+
+    def _report_statements_status(self) -> Status:
+        """Refuse report statements the record these roles seat cannot hold.
+
+        Every reason at once (RSH-09-011): the roles must offer VENDOR, and
+        the products and statuses meet the checks an offered product and
+        status meet (:func:`~vultron.core.services.report_statements.\
+report_statement_refusals`).  An Invite that carries none passes; the
+        CASE_MANAGER extracts none itself (ADR-0220).
+        """
+        statements = self._act_report_statements()
+        if statements is None:
+            return Status.SUCCESS
+        if (f := self._require_datalayer()) is not None:
+            return f
+        assert self.datalayer is not None
+        case, failure = self._require_case(self._act_case())
+        if failure is not None:
+            return failure  # Regime 1: the CASE_MANAGER holds its case
+        refusals = report_statement_refusals(
+            self.datalayer,
+            case,
+            statements,
+            invitee_roles=validated_invitee_roles(self.roles),
+        )
+        if not refusals:
+            return Status.SUCCESS
+        return refusal_status(
+            self,
+            f"The Case Owner's Invite of '{self._act_invitee()}' carries"
+            f" report statements the case cannot hold: {'; '.join(refusals)}"
+            " — REFUSED (ADR-0220)",
+        )
 
 
 def case_manager_admits_owner_invite_guard(
@@ -250,10 +296,10 @@ def case_manager_admits_owner_invite_guard(
 
     Runs :class:`InviterHoldsCaseOwnerNode`,
     :class:`InviteeIsNotCaseAuthorityNode`, :class:`InviteeIsNotRemovedNode`,
-    :class:`InviteeIsInvitableNode` and
-    :class:`OwnerInviteRolesAreGrantableNode`, in that order, so a refused
-    Invite leaves no ledger entry and its refusal notice names the first
-    failed check.  Every node is read-only (CLP-10-009).
+    :class:`InviteeIsInvitableNode`,
+    and :class:`OwnerInviteRolesAreGrantableNode`, in that order, so a
+    refused Invite leaves no ledger entry and its refusal notice names the
+    first failed check.  Every node is read-only (CLP-10-009).
     """
     return py_trees.composites.Sequence(
         name="OwnerInviteAdmissible",

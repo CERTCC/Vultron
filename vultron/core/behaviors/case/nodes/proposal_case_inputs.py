@@ -58,8 +58,12 @@ from vultron.core.behaviors.helpers import (
 from vultron.core.behaviors.received_request import ReceivedRequestInputMixin
 from vultron.core.models._helpers import embargo_authored_times
 from vultron.core.models.activity_ids import derived_object_id
+from vultron.core.models.actor import CoreActor
 from vultron.core.models.case_proposal import ProposedCaseInputs
 from vultron.core.models.embargo_event import EmbargoEvent
+from vultron.core.models.events.case_proposal import (
+    CreateCaseProposalReceivedEvent,
+)
 from vultron.core.models.report_claims import (
     ClaimOutcome,
     ClaimsReading,
@@ -72,6 +76,7 @@ from vultron.core.services.report_case_inputs import (
     case_inputs_from_proposal,
     filling_reading,
 )
+from vultron.core.services.report_case_proposal import owner_vendor
 
 #: Blackboard key for the resolved :class:`ReportCaseInputs`.
 REPORT_CASE_INPUTS_KEY = "report_case_inputs"
@@ -86,17 +91,21 @@ def csaf_proposed_embargo_id(proposal_id: str) -> str:
     return derived_object_id(f"{proposal_id}#csaf-proposed-embargo")
 
 
-class ResolveReportCaseInputsNode(DataLayerActionWithPorts):
+class ResolveReportCaseInputsNode(
+    ReceivedRequestInputMixin, DataLayerActionWithPorts
+):
     """Resolve a new case's inputs: the proposal's, else its CSAF report's.
 
     Writes the :class:`ReportCaseInputs` to ``report_case_inputs`` for
     ``CreateCaseFromProposalNode``.  *proposed*, the proposal's
     ``caseInputs``, is taken whole when given, and no document is read
     (CP-01-024); otherwise the first ``csaf_vulnerability_report`` reading
-    fills them (CP-01-025).  Either way the disclosure date is judged at the
-    act's instant (CP-01-023).  When the carried Offer has no
-    ``proposedEmbargo`` and the inputs give a proposed end, that end becomes
-    the sender's proposal the embargo resolution reads
+    fills them (CP-01-025), the products named under the Case Owner's
+    ``name`` included when it holds VENDOR (:meth:`_owner_vendor`,
+    ADR-0220).  Either way the disclosure date is judged at the act's
+    instant (CP-01-023).  When the carried Offer has no ``proposedEmbargo``
+    and the inputs give a proposed end, that end becomes the sender's
+    proposal the embargo resolution reads
     (``sender_proposed_embargo_duration`` and ``sender_proposed_embargo``),
     so it competes with the owner's actor default like any sender proposal
     (CSAF-03-001, EP-04-003).
@@ -124,12 +133,15 @@ class ResolveReportCaseInputsNode(DataLayerActionWithPorts):
     @classmethod
     def _domain_port_remappings(cls) -> dict[str, str]:
         return {
-            key: f"/{key}"
-            for key in (
-                REPORT_CASE_INPUTS_KEY,
-                "sender_proposed_embargo_duration",
-                "sender_proposed_embargo",
-            )
+            **super()._domain_port_remappings(),
+            **{
+                key: f"/{key}"
+                for key in (
+                    REPORT_CASE_INPUTS_KEY,
+                    "sender_proposed_embargo_duration",
+                    "sender_proposed_embargo",
+                )
+            },
         }
 
     def __init__(
@@ -148,6 +160,22 @@ class ResolveReportCaseInputsNode(DataLayerActionWithPorts):
         self._reading = filling_reading(readings)
         self._stated = stated
         self._proposed = proposed
+
+    def _owner_vendor(self) -> str | None:
+        """The Case Owner's vendor name, read from the received proposal.
+
+        Its inline profile's ``name`` when the roles it states hold VENDOR,
+        else ``None`` (ADR-0220): the profile is the one source of what the
+        Case Owner says of itself (CP-01-016), as for its actor default.
+        """
+        received = self._received
+        if not isinstance(received, CreateCaseProposalReceivedEvent):
+            return None
+        profile = received.proposer_profile
+        return owner_vendor(
+            profile.name if isinstance(profile, CoreActor) else None,
+            received.proposer_case_roles,
+        )
 
     def update(self) -> Status:
         # The caller passes no readings with *proposed* (CP-01-024); given
@@ -172,6 +200,7 @@ class ResolveReportCaseInputsNode(DataLayerActionWithPorts):
                 self._reading.claims,
                 reference_time=received_at,
                 stated=self._stated,
+                owner_vendor=self._owner_vendor(),
             )
             source = (
                 f"{self._reading.document_format} document"
@@ -182,7 +211,8 @@ class ResolveReportCaseInputsNode(DataLayerActionWithPorts):
         self.logger.info(
             "%s: proposal '%s' fills its new case from %s:"
             " name %s, summary %s, P/X/A %s/%s/%s, %d item(s),"
-            " %d reference(s), proposed embargo end %s",
+            " %d reference(s), %d Case Owner product(s), proposed embargo"
+            " end %s",
             self.name,
             self._proposal_id,
             source,
@@ -193,6 +223,7 @@ class ResolveReportCaseInputsNode(DataLayerActionWithPorts):
             inputs.attacks_observed,
             len(inputs.proposed_items),
             len(inputs.reference_links),
+            len(inputs.owner_products),
             (
                 inputs.proposed_embargo_end.isoformat()
                 if inputs.proposed_embargo_end

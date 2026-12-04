@@ -22,7 +22,7 @@ admitted offer (CM-34-005), and a replica's, as it copies the same entry
 from the ledger (CM-23-044).
 """
 
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 
 from vultron.core.models.case import VulnerabilityCase
 from vultron.core.models.case_participant import CaseParticipant
@@ -115,16 +115,22 @@ def combination_holder_id(
 
 
 def combines_itself(
-    dl: CasePersistence, case: VulnerabilityCase, product: Product
+    dl: CasePersistence,
+    case: VulnerabilityCase,
+    product: Product,
+    also: Iterable[Product] = (),
 ) -> bool:
     """Whether *product*'s parts lead back to *product* (CM-36-004).
 
     A combined product names other products, so following its parts, and
     the parts of each held combined product among them, never reaches it
     again.  *product* stands in for the held copy of its own id, so a
-    revision is judged as it would be held.
+    revision is judged as it would be held.  *also* are products about to
+    be held with it, such as those one record is seated with, judged as if
+    held already.
     """
     held = {p.id_: p for _record, p in _held(dl, case)}
+    held.update({p.id_: p for p in also})
     held[product.id_] = product
     seen: set[str] = set()
     pending = product.part_ids()
