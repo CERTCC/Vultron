@@ -1,6 +1,6 @@
 ---
 description: >
-  Changes that the Common Security Advisory Framework (CSAF) 2.1 draft and
+  Changes that the Common Security Advisory Framework (CSAF) 2.1 and
   the Vultron Protocol could make, each with its reason and its cost if
   nothing changes.
 stakeholder_type: [cvd-practitioner, platform-developer]
@@ -13,7 +13,7 @@ subject: neutral
 
 {% include-markdown "../../includes/not_normative.md" %}
 
-This page gives the changes that a comparison of the Common Security Advisory Framework (CSAF) 2.1 draft with the Vultron Protocol suggests.
+This page gives the changes that a comparison of the Common Security Advisory Framework (CSAF) 2.1 with the Vultron Protocol suggests.
 It is for members of the CSAF Technical Committee (TC) of the Organization for the Advancement of Structured Information Standards (OASIS) and for Vultron contributors.
 Each proposal gives the problem, the evidence, the change, and what occurs if nothing changes.
 The CSAF proposals are suggestions from the Vultron project, and the TC decides on them.
@@ -45,9 +45,9 @@ The third comes from carrying CSAF documents inside Vultron messages.
 
 **Problem.**
 A CSAF `embargo` action has no date for the end of the embargo.
-The draft says: "The agreed date is the `disclosure_date` of each vulnerability that `dl_vuln_ids` names."
+CS01 says: "The agreed date is the `disclosure_date` of each vulnerability that `dl_vuln_ids` names."
 A document holds one `disclosure_date` for each vulnerability.
-When an embargo is revised, the draft says that the issuing party "SHOULD produce an updated CSAF document to confirm that the vulnerability was in fact disclosed to the public at that time or update the `disclosure_date` with the new intended date in the future."
+When an embargo is revised, CS01 says that the issuing party "SHOULD produce an updated CSAF document to confirm that the vulnerability was in fact disclosed to the public at that time or update the `disclosure_date` with the new intended date in the future."
 The new date replaces the old date.
 
 **Consequences.**
@@ -82,7 +82,7 @@ Earlier dates appear only in the `summary` text of the `embargo` actions, where 
 
 **Problem.**
 CSAF has no way to record that an embargo ended before its date.
-The action categories have no value for it, and the draft does not say what the status of an `embargo` action means after the embargo ends.
+The action categories have no value for it, and CS01 does not say what the status of an `embargo` action means after the embargo ends.
 
 **Consequences.**
 An early end is an important event in a disclosure.
@@ -92,8 +92,8 @@ A reader of the timeline cannot tell an embargo that ran to its date from one th
 **Proposed change.**
 CSAF could state how a document records the early end of an embargo.
 One way that needs no change to the schema is the status lifecycle from the design discussion: "`planned` for an agreement that starts later, `in_progress` while it is in force, `completed` when it ran to its date, and `discontinued` when it ended early" ([#1486, 6 October 2026](https://github.com/oasis-tcs/csaf/issues/1486#issuecomment-6016287102){:target="_blank"}).
-CSD04 does not include that lifecycle, and CSAF could add it to the normative text.
-The draft already defines `discontinued` as an action that "started the work and then stopped it before it was complete."
+CS01 does not include that lifecycle, and CSAF could add it to the normative text.
+CS01 already defines `discontinued` as an action that "started the work and then stopped it before it was complete."
 A second way is a new action that refers to the `embargo` action and records the end, with its date and the party that ended it.
 
 **Benefit.**
@@ -106,7 +106,7 @@ A projection from Vultron records the early end as a `coordination` action, and 
 
 **Problem.**
 CSAF registers no media type.
-The distribution feeds that the draft defines label each CSAF document `application/json`, and they name the CSAF schema in a separate field.
+The distribution feeds that CS01 defines label each CSAF document `application/json`, and they name the CSAF schema in a separate field.
 
 **Consequences.**
 A message that carries a CSAF document beside other files can label it only `application/json`.

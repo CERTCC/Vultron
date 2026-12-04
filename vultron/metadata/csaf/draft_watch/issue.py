@@ -86,7 +86,7 @@ def _compose(
     )
     lines = [
         f"{head} changes what Vultron's CSAF models depend on, compared with "
-        f"the pinned revision `{pin.short_commit}` (draft {pin.draft_stage}) "
+        f"the pinned revision `{pin.short_commit}` ({pin.draft_stage}) "
         "in `third_party/csaf/pin.json`.",
         "",
         *_fields_section(change),

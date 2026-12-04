@@ -1,7 +1,7 @@
 ---
 description: >
   What the comparison of the Common Security Advisory Framework (CSAF) 2.1
-  draft with Vultron shows, and the follow-up work it opens on each side.
+  with Vultron shows, and the follow-up work it opens on each side.
 stakeholder_type: [cvd-practitioner, platform-developer]
 level: 300
 page_type: explanation
@@ -12,7 +12,7 @@ subject: neutral
 
 {% include-markdown "../../includes/not_normative.md" %}
 
-This page gives the conclusions of the comparison between the Common Security Advisory Framework (CSAF) 2.1 draft and the Vultron Protocol.
+This page gives the conclusions of the comparison between the Common Security Advisory Framework (CSAF) 2.1 and the Vultron Protocol.
 It is for readers who want the result of the crosswalk without its detail, and for readers who want to follow the work that comes next.
 Each follow-up item links to the issue that tracks it.
 The [overview](overview.md), the [concept mapping](concept_mapping.md), the [coverage differences](coverage.md), and the [proposals](proposals.md) give the detail.
@@ -47,7 +47,7 @@ The comparison gives three relations between a CSAF document and a Vultron case:
 ## Where each side can improve
 
 The largest gap on the CSAF side is the embargo.
-A CSAF document cannot show the date that each earlier version of an embargo set, and the draft does not say how to record an early end of an embargo.
+A CSAF document cannot show the date that each earlier version of an embargo set, and CS01 does not say how to record an early end of an embargo.
 The [proposals](proposals.md) page gives two changes that would close this gap.
 
 The largest gap on the Vultron side is depth in the object model.
@@ -80,7 +80,7 @@ All follow-up items are part of the Vultron Epic [#5130 CSAF 2.1 crosswalk and i
 ### Changes CSAF could make
 
 The TC decides on changes to CSAF.
-Issue [#5137](https://github.com/CERTCC/Vultron/issues/5137){:target="_blank"} tracks the decision whether to send the [proposals](proposals.md) to the TC, for example as comments in the public review of the draft.
+Issue [#5137](https://github.com/CERTCC/Vultron/issues/5137){:target="_blank"} tracks the decision whether to send the [proposals](proposals.md) to the TC, for example as comments in a public review.
 
 ---
 

@@ -61,7 +61,7 @@ class CsafPin(PinRecord):
         description="The full commit hash the pinned local copy was taken from."
     )
     draft_stage: NonEmptyString = Field(
-        description="The draft stage of that commit, such as ``CSD04``."
+        description="The stage of that commit, such as ``CSD04`` or ``CS01``."
     )
     root: RelativePath = Field(
         description="The path of the CSAF schema inside the pinned local copy."
