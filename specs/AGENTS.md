@@ -170,10 +170,12 @@ that bite most often:
   carries the *action* half of an ECA rule, so a single step is correct and
   asserts no ordering. Read the format off the fields — never off `isinstance`,
   and never off the `behavioral` tag.
-- **Adding or modifying a `kind: protocol` entry** requires a same-PR
-  `@pytest.mark.spec("<ID>")` marker (SR-05-004, SR-05-005): a PR-only growth
-  guard fails on each protocol ID the branch leaves uncovered. If the
-  implementation does not exist yet, use the strict-`xfail` pattern.
+- **Adding a `kind: protocol` or `kind: foundation` entry, or editing an
+  untested one's statement, priority or verification,** requires a same-PR
+  `@pytest.mark.spec("<ID>")` marker (SR-05-004, SR-05-005, SR-05-019): a
+  PR-only growth guard fails on each ID the branch adds uncovered or edits
+  and leaves untested. If the implementation does not exist yet, use the
+  strict-`xfail` pattern.
 
 After adding any new key to a spec YAML, verify it appears in
 `PYTHONPATH= uv run spec-dump --ids <ID>` output before treating it as persisted.

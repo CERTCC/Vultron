@@ -48,7 +48,8 @@ Consumers: the marker-coverage guard (SR-05-005), the
 ``test/architecture/``. A guard that must see both trees at once, rather than
 a set difference, uses :func:`compare_with_base` directly: the kind-change
 marker guard (MS-12-011) compares each ID's kind and marker at the base with
-the working tree.
+the working tree, and the untested-edit guard (SR-05-019) compares each
+untested requirement's obligation there.
 
 Submodules, by concern: ``base_tree`` (resolving the merge base, the changed
 files and materializing the base tree from git) and ``compare`` (running an

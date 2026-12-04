@@ -153,9 +153,11 @@ def lint(
         changed_since: Also run the branch-scoped checks against the merge
             base with this ref (``--changed-since REF`` on the CLI): the
             MS-10-027 marker check on each requirement the branch changed,
-            the PD-10-002 limit on each spec YAML line it added, and the
+            the PD-10-002 limit on each spec YAML line it added, the
             MS-03-007 statement check on each requirement whose statement it
-            added or changed. See :mod:`vultron.metadata.specs.branch_checks`.
+            added or changed, and the SR-05-019 marker check on each untested
+            implementer-kind requirement it edited. See
+            :mod:`vultron.metadata.specs.branch_checks`.
         list_compound: Run only the backlog listing: print every compound
             requirement in the corpus, grouped by spec file, and return ``0``
             (MS-03-001; ``--list-compound`` on the CLI).
@@ -311,10 +313,12 @@ def main() -> None:
             "REF: a protocol or foundation requirement it changed whose "
             "verification names test files carries its marker in one "
             "(MS-10-011), no spec YAML line it added is over 88 "
-            "characters (PD-10-002), and each requirement whose statement it "
+            "characters (PD-10-002), each requirement whose statement it "
             "added or changed holds one RFC 2119 keyword, with a warning for "
-            "a sentence over 25 words (MS-03-007). Exit 2 when REF does not "
-            "resolve"
+            "a sentence over 25 words (MS-03-007), and a protocol or "
+            "foundation requirement untested at the merge base whose "
+            "statement, priority or verification it changed has a marker "
+            "(SR-05-019). Exit 2 when REF does not resolve"
         ),
     )
     parser.add_argument(
