@@ -50,6 +50,7 @@ a new entry fails, and so does a stale one.  Entries are
 """
 
 import ast
+import functools
 import importlib
 import inspect
 from collections.abc import Iterator
@@ -57,7 +58,7 @@ from pathlib import Path
 
 import pytest
 
-from test.architecture import _corpus
+from test.architecture import _corpus, _fact_record
 from vultron.core.behaviors.case.nodes.path_branch import (
     PathBranch,
     path_branch_stage,
@@ -334,11 +335,20 @@ def _rel(path: Path) -> str:
     return path.relative_to(_corpus.REPO_ROOT).as_posix()
 
 
+@functools.cache
 def _gate_callers() -> tuple[frozenset[_Site], frozenset[_Site]]:
-    """(received-tree sites, other sites) that call the gate directly."""
+    """(received-tree sites, other sites) that call the gate directly.
+
+    Only the files the fact record shows calling the gate are parsed: a
+    site is a scope that calls it, by its trailing name as the record keeps
+    it.  Found once per process, a summary three tests read.
+    """
     received: set[_Site] = set()
     other: set[_Site] = set()
-    for path, tree in _corpus.files_mentioning(_GATE, under=_VULTRON_ROOT):
+    callers = _fact_record.callers_of(
+        [_GATE], _fact_record.facts_under(_VULTRON_ROOT)
+    )
+    for path, tree in _corpus.trees_of(callers):
         rel = _rel(path)
         if rel == _FACTORY_MODULE or rel.startswith(_FACTORY_STAGES):
             continue

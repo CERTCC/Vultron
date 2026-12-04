@@ -66,6 +66,7 @@ that has stopped seeing anything fails instead of passing vacuously.
 """
 
 import ast
+import functools
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -200,8 +201,10 @@ def _fragments() -> tuple[str, ...]:
 
 
 @_corpus.gc_paused()
+@functools.cache
 def _role_question_sites() -> frozenset[_Site]:
-    """Every ``(module, shape)`` site in the received-side scan scope."""
+    """Every ``(module, shape)`` site in the received-side scan scope, found
+    once per process: a summary four tests read (#6959)."""
     sites: set[_Site] = set()
     for root in _ROOTS:
         for path, tree in _corpus.files_mentioning(*_fragments(), under=root):

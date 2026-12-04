@@ -10,9 +10,9 @@ description: >
   invent one (and trading an inventing reading for a missing one), for the
   two meta-ratchets that police the gates themselves — one corpus, and every
   `xfail` strict — for baselines: owner markers, the closing-PR guard and the
-  ratchet-versus-pinned-exemption-set split — for holding a parsed tree
-  for one test module only, for reading text on first demand, and for the
-  fact record built once per run.
+  ratchet-versus-pinned-exemption-set split — for keeping no parsed tree
+  past its call, for reading text on first demand, and for the fact record
+  built once per run at collection and asked before any parse.
 related_specs:
   - specs/architecture.yaml
   - specs/testability.yaml
@@ -60,12 +60,22 @@ ask builds it under an `flock` on the run's shared directory
 (`test/support/run_directory.py`: `getbasetemp().parent` under xdist) and
 renames it into place; every other worker reads that file (TB-13-011 to TB-13-013).
 
+- **The build runs at collection, in parallel.** A one-process build of all of
+  `vultron/` and `test/` takes 11 to 13.5 s of CPU, over TB-13-004's 10 s
+  tier, so it must not run inside a test. The first ask in a run builds it:
+  a ratchet module that takes a `parametrize` value from the record, while
+  it is imported for collection, or else the root `conftest.py`'s
+  `pytest_collection_finish`, when a selected test's module reaches
+  `_fact_record` through its module-level bindings (`any_uses_record`). A
+  run that does neither builds nothing (TB-13-015, TB-13-016). Bind the
+  record at module level: an import inside a function is not seen, so that
+  module's first ask builds inside a test. The other workers wait on its lock while they
+  would wait for collection anyway, so every on-disk build deals its files
+  out to `child_process_budget()` spawned children: measured 2026-12-04,
+  11.0 s serial and 3.7 s wall with four. The file is 9.7 MB; it takes 0.5 s
+  and about 15 MiB per process to load.
 - **The build is a one-pass scan.** `_corpus.parse_once` holds neither text nor
-  tree, so the builder's process ends the build at about 80 MiB. Measured
-  2026-12-04 over all of `vultron/` and `test/`: 13.5 s of CPU to build, a
-  9.7 MB file, 0.5 s and about 15 MiB per process to load. The build is
-  longer than TB-13-004's 10 s tier for a shared analysis, so it must not run
-  inside an ordinary ratchet's time budget.
+  tree, so a builder ends at about 80 MiB.
 - **A killed build leaves nothing a reader trusts.** Readers open only the
   renamed record, and the kernel drops a dead builder's `flock`; the next
   builder removes its partial file under the lock (TB-13-013).
@@ -73,26 +83,37 @@ renames it into place; every other worker reads that file (TB-13-011 to TB-13-01
   the loaded record; a ratchet that reports a site parses the few files the
   record names.
 - **No cache across runs.** The record lives in the run directory, which pytest
-  prunes, so it needs no version stamp or staleness check.
+  prunes, so it needs no version stamp or staleness check. At 3.7 s of wall
+  time, paid only by a run that selects a ratchet using it, a cross-run cache
+  would save less than it costs to keep correct (#6959).
 
-## A Parsed Tree Lives for One Test Module
+## No Parsed Tree Outlives Its Call
 
-The text caches live for the process; the parsed trees do not. The root
-`conftest.py` calls `_corpus.release_trees()` when each test module ends, so the
-tests of one module share a parse and the next module parses again. The reason
-is memory: an xdist worker lives for the whole run and gets tests from nearly
-every module, and trees held for the session took one worker past its memory
-budget (#6944; [testing-pitfalls](testing-pitfalls.md) § "A Worker Over Its
-Budget Releases What Tests Cache").
+The corpus keeps no tree: `tree_of`, `files_mentioning`, `all_trees`,
+`trees_of`, `definition_at` and `function_definition` parse on demand and keep
+nothing, so a tree lives only while its caller holds it (TB-13-014). A tree
+cache, even one held for one test module, was most of a busy worker's peak,
+because an xdist worker lives for the whole run and gets tests from nearly
+every module (#6944, #6959).
 
-- **A cache that outlives the module holds a summary or a path, never a tree**
-  or a node from one. This covers a `functools.cache` derivation, a module
-  global and a `parametrize` value, which pytest keeps for the whole session.
-  Parametrize on `_corpus.paths_under(...)` or on `sources_mentioning` paths,
-  and read the tree in the test with `_corpus.tree_of(path)`.
-- **The cost is one parse per module that reads a file**, about a second for
-  each 7 MB of source. A shared derivation still pays it once per process,
-  because its result is a summary.
+- **Ask the record first.** A question about imports, calls, classes and their
+  bases, decorators or string literals is answered from `_fact_record` with no
+  parse (`relative_importers`, `importers_of`, `callers_of`, `facts_under`).
+  A ratchet that reports lines or walks bodies parses only the files the
+  record picks (`chosen`, `trees_where`, `importers_where`).
+- **A narrowing states a condition every flagged file meets**, in its
+  predicate's docstring, and has a control: a `facts_of_source` sample of each
+  shape the walk flags, which the narrowing must pick, and a near miss it must
+  not. A condition that only most flagged files meet makes the ratchet miss.
+- **A cache that outlives a call holds a summary or a path**, never a tree or a
+  node: a `functools.cache` derivation, a module global, a `parametrize`
+  value. A module whose tests read the same files caches the summary once per
+  process; a walk over many functions of one file places each with
+  `_corpus.function_place` and parses the file once
+  (`_ledger_commit_inventory._named_calls_in`).
+- **Collection reads the record, not the text.** A `parametrize` value is a
+  set of paths the record picks, so collecting a ratchet module parses nothing
+  in each worker; the tree is read in the test.
 
 ## Meta-Ratchets
 
@@ -142,12 +163,15 @@ TB-13 entry governs these tiers yet; they are convention.
 Some ratchets start from a live object — a routed use case, a tree factory —
 rather than from a file scan. Two rules keep them inside TB-13:
 
-- **Get the definition from the shared parse.**
-  `_corpus.function_definition(fn, mentioning=...)` returns the cached AST node
-  that defines `fn`; `inspect.getsource` plus `parse_inline` re-reads the file
-  and parses each function a second time. With `mentioning`, a module that
-  contains none of the fragments is skipped unparsed (TB-13-008).
-  `_corpus.source_of(path)` gives a `(path, tree)` holder the cached text.
+- **Get the definition from the corpus.**
+  `_corpus.function_definition(fn, mentioning=...)` parses the file that
+  defines `fn` from the corpus's text and returns the node;
+  `inspect.getsource` plus `parse_inline` re-reads the file. Each call parses
+  the file again, so a walk over many functions places each with
+  `_corpus.function_place` (no parse), groups them by file, and keeps a
+  per-file summary. With `mentioning`, a module that contains none of the
+  fragments is skipped unparsed (TB-13-008). `_corpus.source_of(path)` gives a
+  `(path, tree)` holder the cached text.
 - **Pause the collector around an AST-heavy derivation.** Each allocation
   threshold during a large parse triggers a collection that walks the whole
   pytest heap. `@_corpus.gc_paused()` on the derivation, plus a per-process
@@ -301,7 +325,7 @@ the one marker parser `vultron/metadata/ratchet_markers.py`:
   (even on a terminal baseline); `# permanent:` whose line cites no `#N`,
   `ADR-NNNN` or spec ID; both markers on one constant (ARCH-18-005).
 
-Read the markers through `ratchet_markers` (`baselines_in` for a cached parse,
+Read the markers through `ratchet_markers` (`baselines_in` for a held parse,
 `baselines_in_source` or `scan_paths` without one). The marker check runs offline
 in the unit suite, so it gives the same answer every run.
 

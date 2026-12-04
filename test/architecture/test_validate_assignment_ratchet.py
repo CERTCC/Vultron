@@ -299,10 +299,9 @@ def test_each_source_scan_completes_within_one_second(
     """Each scan stays cheap enough to run in every test run (ARCH-21-009).
 
     CPU time, not wall time, so a busy xdist worker does not trip it.  The
-    scan's own work is timed, not the corpus parse it shares with the rest
-    of the module (TB-13-004): the corpus holds a tree for one test module
-    only (#6944), so an untimed first call parses the files and the timed
-    second call reads them.
+    corpus keeps no tree (#6959), so the timed call parses the files it
+    reads; the untimed first call reads their text, which the corpus keeps
+    for the process, so a cold read is not timed.
     """
     scan()
     start = time.process_time()

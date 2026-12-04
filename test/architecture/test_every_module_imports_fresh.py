@@ -118,12 +118,12 @@ def _import_graph() -> dict[str, list[str]]:
     (#5932).
 
     Cached for the process: the graph is a summary.  The scan holds one tree
-    at a time (``keep=False``), because the whole package's trees are about
-    260 MiB (#6944); callers read the graph and never change it.
+    at a time, because the whole package's trees are about 260 MiB (#6944);
+    callers read the graph and never change it.
     """
     modules = {_module_name(path)[0] for path in _corpus.paths_under(_VULTRON)}
     graph: dict[str, list[str]] = {}
-    for path, tree in _corpus.all_trees(_VULTRON, keep=False):
+    for path, tree in _corpus.all_trees(_VULTRON):
         name, is_package = _module_name(path)
         assert isinstance(tree, ast.Module)
         parent = name.rpartition(".")[0]
