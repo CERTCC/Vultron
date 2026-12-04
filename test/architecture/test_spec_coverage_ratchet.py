@@ -43,7 +43,13 @@ names test files has its marker in one of them. The corpus has a backlog, so
 the guard fails only on a requirement a PR adds to the set; ``spec-lint
 --changed-since`` reports the same rule for each requirement a branch touches.
 
-Specs: SR-05-005, MS-12-011, MS-10-011.
+A fourth, :func:`test_no_pr_edits_an_untested_implementer_spec`, holds the
+SR-05-019 rule: a protocol or foundation requirement untested at the merge base
+whose statement, priority or verification the PR changes has a marker in the
+working tree. An edit to its rationale alone, or its retirement, passes.
+``spec-lint --changed-since`` reports the same requirements (SR-05-021).
+
+Specs: SR-05-005, MS-12-011, MS-10-011, SR-05-019.
 """
 
 import pytest
@@ -58,12 +64,16 @@ from vultron.metadata.specs.growth_guard import (
     added_since_base,
     compare_with_base,
 )
+from vultron.metadata.specs.untested_edits import (
+    untested_edits_since,
+    untested_obligations,
+)
 from vultron.metadata.specs.verification_refs import (
     TEST_ROOTS,
     unmarked_named_test_ids,
 )
 
-# One worker runs all three guards, so they share its in-memory cache of the
+# One worker runs all four guards, so they share its in-memory cache of the
 # test tree's marker reads. The reads are also kept on disk across runs
 # (``vultron.metadata.text_cache``), so a warm host parses nothing (#5880).
 pytestmark = pytest.mark.xdist_group("spec_coverage_ratchet")
@@ -149,3 +159,19 @@ def test_no_pr_adds_a_named_test_without_its_marker() -> None:
         'Add @pytest.mark.spec("<ID>") to the named test that verifies each '
         "one, or name the test file that carries it (MS-10-011).",
     )
+
+
+@pytest.mark.spec_corpus
+@pytest.mark.spec("SR-05-019")
+def test_no_pr_edits_an_untested_implementer_spec() -> None:
+    """No requirement untested at base has a changed obligation and no marker."""
+    head = untested_obligations(
+        _corpus.REPO_ROOT,
+        test_sources=(
+            source for _, source in _corpus.all_sources(under=_TEST_ROOT)
+        ),
+    )
+    edits = untested_edits_since(_corpus.REPO_ROOT, head=head)
+    if edits.skipped:
+        pytest.skip(edits.skipped)
+    assert not edits.ids, edits.failure_message()
