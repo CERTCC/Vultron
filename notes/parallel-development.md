@@ -301,8 +301,8 @@ progress, and `needs-planning` marks one that still needs planning. It
 closes when its last sub-issue closes (PAD-01-008).
 
 An assigned Epic is claimed by an epic run (`work-epic-tasks`, PAD-19):
-`claim-epic.sh` after plan approval, `release-epic.sh` with the summary at every
-stop. The run's plan stays in its gitignored status file; the assignee is the
+`claim-epic.sh` once it posts its plan, `release-epic.sh` with the summary at
+every stop. The run's plan stays in its gitignored status file; the assignee is the
 only part other sessions need to see.
 
 ### Triage

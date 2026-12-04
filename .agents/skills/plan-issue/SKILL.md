@@ -174,18 +174,25 @@ from the discussion rather than being asked as structured questions.
 
 3. **Conversation** — Walk through the problem bottom-up. Ask clarifying
    questions as understanding builds. Do not impose a predetermined question
-   structure. Scope, ACs, and ADR applicability are conclusions to confirm,
+   structure. Scope, ACs, and ADR applicability are conclusions to post,
    not questions to ask.
 
 4. **Signal the transition** — When understanding is forming, say so:
    "I think we're almost there — here's what I have so far. Got more?"
    Do not declare done unilaterally.
 
-5. **Confirm conclusions** — After the user closes the conversation, list the
-   plan as a short numbered list, one plain-language line per decision: what
-   to implement, what docs to update, whether an ADR is warranted. Write every
-   item out in full — never refer back by number or bare ID. The user says
-   which lines are wrong; this is not a new round of questions.
+5. **Post conclusions and proceed** — After the user closes the
+   conversation, post the final plan as a short numbered list, one
+   plain-language line per decision: what to implement, what docs to update,
+   whether an ADR is warranted. Write every item out in full — never refer
+   back by number or bare ID. Then start Phase 5 without waiting: the docs PR
+   is the review (`deciding-and-queuing.md` § 6). This step replaces
+   `grill-me`'s "Confirm conclusions". The user can still interrupt, and a
+   line they correct changes the docs before the PR opens. A choice the plan
+   makes that the conversation did not settle goes through the queue test
+   (`deciding-and-queuing.md` § 2). A queued gap that changes a spec, note or
+   ADR holds the docs PR in draft (§ 7). Stop and wait only when a "no" would
+   throw away most of the plan.
 
 Every question follows `.agents/skills/shared/asking-the-user.md` (one at a
 time, problem before decision, behavior not wording, plain language, no bare
@@ -395,8 +402,8 @@ See the loaded companion file for the type-specific completion step:
 - [ ] Issue claimed via `claim-issue.sh` (`plan/<N>-<slug>`) — always (Phase 1b)
 - [ ] `orient-agent` invoked
 - [ ] `deepen-context` invoked with focus hints from the issue
-- [ ] Grill-me conversation complete — conclusions confirmed as proposals (scope, ACs,
-      ADR, options)
+- [ ] Grill-me conversation complete — conclusions posted as the final plan (scope,
+      ACs, ADR, options); work proceeded without waiting
 - [ ] `deepen-context` re-invoked if new focus areas emerged during grilling
 - [ ] Planning docs (specs, notes, ADRs, AGENTS.md) updated — optional for all
       types (or consciously skipped with a note). This covers the plan's own

@@ -24,9 +24,10 @@ questions:
 Signal the transition with "I think we're almost there — here's what I
 have so far. Got more?" rather than declaring done unilaterally.
 
-**Confirm conclusions** — After the conversation closes, propose the full
-plan: what to implement, which docs to update, whether an ADR is warranted.
-These are proposals to confirm, not new questions.
+**Post conclusions** — After the conversation closes, post the full plan
+(what to implement, which docs to update, whether an ADR is warranted) and
+proceed without waiting (`SKILL.md` Phase 4, step 5). The docs PR is the
+review.
 
 ## Docs Output
 
