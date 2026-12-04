@@ -83,10 +83,13 @@ def _show_standing(analysis: CaseAnalysis, past_point: bool) -> None:
     _table(view.participant_rows(standing.participants, names), "None.")
     _show_participant_minimaps(standing.participants, names)
     st.subheader("Desiderata")
-    desiderata = view.desiderata_rows(standing.participants, names)
+    desiderata = view.desiderata_rows(
+        standing.participants, names, analysis.margins
+    )
     _table(desiderata, "No vendor has a case-state history to score yet.")
     if desiderata:
         st.caption(view.DESIDERATA_NOTE)
+        st.caption(view.MARGIN_NOTE)
     _show_advice(case_advice(standing), names)
     _show_action_rules(standing, names)
 

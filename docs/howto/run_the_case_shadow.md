@@ -121,13 +121,20 @@ The page shows the case as it stands at its last ledger entry, unless you pick a
   Below the table, one tab for each participant marks its report state and its vendor fix path on the maps of their state machines.
   Hover over a state or an arrow on a map to read it in words.
   When the source cannot observe an event, such as a fix being ready, the page reads it as unknown (❔) and marks every state the case could be in with a dashed border.
-- **Desiderata** lists in words each desideratum that case advice weighs, with one column for each Vendor.
+- **Desiderata** lists in words each desideratum that case advice weighs, with a status column and a margin column for each Vendor.
   These are the twelve original desiderata, the report-handling desiderata, and the embargo desiderata of [Desiderata from the Process Models](../topics/measuring_cvd/process_model_desiderata.md).
   Each group of equivalent desiderata shows once, under its first: Embargo Start before Public Awareness also stands for Embargo Start before Exploit Public and before Attacks Observed.
   A desideratum that applies only on some paths shows as met when the case can no longer take such a path, as the case score counts it.
   For example, Report Acceptance before Public Awareness applies only to a report that reaches Valid, so it shows as met for a report that the Vendor closes before it reaches Valid.
   Of the multi-party desiderata, every Vendor's fix before public awareness is each Vendor's Fix Ready before Public Awareness row.
   The table leaves out the other one, that every Vendor is aware before any fix is ready, because case advice does not use it.
+  The margin column shows how long from the desideratum's first event to its second, by each ledger entry's commit stamp, as [Timing Metrics Within a Case](../topics/measuring_cvd/timing_metrics.md) defines the margin.
+  The margin is positive when the first event came first and negative when the second did.
+  When only one event is seen, the column shows a bound instead: at least (≥) the time since the first event, or at most minus (≤ −) the time since the second.
+  A bound runs to the commit stamp of the last entry that the page shows, or to the report close or case close that stopped the other event from being recorded, which the cell names.
+  A dash (—) means that neither event is seen, and a question mark (?) means that the source cannot observe an event.
+  A margin says how long, not whether that was good.
+  At a picked narrative line, the margins are those of the case just after that entry.
 - **Case advice** puts each open option in one of three option bands, by the method that [Move Bands Against Pathology Cases](../topics/measuring_cvd/move_bands.md) tests.
   An option's band is set by its end desiderata, or by its embargo desiderata when it changes no end desideratum.
   A **Harm-free** option raises at least one Vendor above the chance value and lowers none.
