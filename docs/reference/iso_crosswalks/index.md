@@ -3,8 +3,8 @@ description: >
   Crosswalks of the Vultron Protocol against the International Organization
   for Standardization (ISO) standards on vulnerability handling and
   disclosure, against Stakeholder-Specific Vulnerability Categorization
-  (SSVC), and against the Common Security Advisory Framework (CSAF) 2.1
-  draft, each routed to the explanation that covers it and to the
+  (SSVC), and against the Common Security Advisory Framework (CSAF) 2.1,
+  each routed to the explanation that covers it and to the
   specification section that governs it.
 stakeholder_type: [cvd-practitioner]
 level: 200
