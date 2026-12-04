@@ -254,3 +254,58 @@ def test_a_margin_refuses_fields_foreign_to_its_form() -> None:
         )
     with pytest.raises(ValidationError):
         DesideratumMargin(notation="x", form=MarginForm.MARGIN)
+
+
+def _stamped(event: CaseEvent, hours: float) -> CaseEvent:
+    """*event* with its commit stamp moved to *hours* into day 0."""
+    return event.model_copy(update={"committed_at": _at(hours)})
+
+
+def test_a_margin_over_stamps_that_go_back_is_reported_as_it_is() -> None:
+    """A later entry with an earlier stamp gives a negative length, never
+    a refused margin."""
+    done = _margin([_fix(1), _stamped(_public(2), 0)])
+    assert (done.form, done.length) == (MarginForm.MARGIN, -timedelta(hours=1))
+    closed = _stamped(_event(EventKind.CASE_CLOSED, 3), 0)
+    at_least = _margin([_fix(1), closed])
+    assert (at_least.form, at_least.length) == (
+        MarginForm.AT_LEAST,
+        -timedelta(hours=1),
+    )
+    report_closed = _stamped(
+        _event(EventKind.REPORT_CLOSED, 3, participant=VENDOR), 0
+    )
+    at_most = _margin([_public(1), report_closed])
+    assert (at_most.form, at_most.length) == (
+        MarginForm.AT_MOST,
+        timedelta(hours=1),
+    )
+
+
+def test_a_margin_reads_only_recorded_events() -> None:
+    """An exploit going public with no public awareness recorded: the
+    scoring places P at X, but the margin reads P as not seen."""
+    p_x = desideratum_by_notation(r"$\evP \prec \evX$")
+    margin = _margin([_event(CSEvent.X, 2)], p_x, as_of_hours=5)
+    assert (margin.form, margin.length) == (
+        MarginForm.AT_MOST,
+        -timedelta(hours=3),
+    )
+
+
+def test_two_exit_ends_are_refused() -> None:
+    exits = Desideratum(
+        notation="Ex before ExOwn",
+        group=Group.EMBARGO,
+        model=ModelName.ONE_VENDOR,
+        query=OrderingQuery(
+            (
+                Ordering(
+                    Event(JointKind.EXIT), Event(JointKind.EXIT_OWN_TERMS)
+                ),
+            ),
+            frozenset(),
+        ),
+    )
+    with pytest.raises(ValueError, match="two different ends"):
+        _margin([], exits)

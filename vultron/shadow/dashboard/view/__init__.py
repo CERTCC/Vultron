@@ -90,6 +90,7 @@ from vultron.shadow.dashboard.view.desiderata import (
     desideratum_label,
     duration_text,
     margin_cell,
+    signed_text,
 )
 from vultron.shadow.dashboard.view.labels import (
     EM_BADGES,
@@ -204,6 +205,7 @@ __all__ = [
     "marked_narrative_rows",
     "move_label",
     "shade",
+    "signed_text",
     "unbanded_rows",
     "participant_rows",
     "public_badges",

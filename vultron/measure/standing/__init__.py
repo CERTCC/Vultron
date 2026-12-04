@@ -54,6 +54,7 @@ from vultron.measure.standing.margins import (
     MarginForm,
     desiderata_margins,
     desideratum_margin,
+    scored_vendors,
 )
 from vultron.measure.standing.model import (
     ActionAdvice,
@@ -103,5 +104,6 @@ __all__ = [
     "joint_step",
     "rm_moves",
     "scored_move",
+    "scored_vendors",
     "vendor_numbers",
 ]

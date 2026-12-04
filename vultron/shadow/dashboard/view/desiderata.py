@@ -36,6 +36,7 @@ from vultron.measure.standing import (
     DesideratumStatus,
     MarginForm,
     ParticipantStanding,
+    scored_vendors,
 )
 from vultron.shadow.dashboard.view.labels import (
     EVENT_LABELS,
@@ -141,6 +142,20 @@ def duration_text(length: timedelta) -> str:
     return " ".join(p for p in parts if not p.startswith("0"))
 
 
+def signed_text(length: timedelta, *, plus: bool = False) -> str:
+    """*length* with its sign: ``−5m``, and ``+5m`` with *plus*.
+
+    A length that reads as ``0s`` takes no sign, so a margin under a
+    millisecond never reads as a signed zero.
+    """
+    text = duration_text(abs(length))
+    if text == "0s":
+        return text
+    if length < timedelta(0):
+        return f"−{text}"
+    return f"+{text}" if plus else text
+
+
 def margin_cell(margin: DesideratumMargin) -> str:
     """*margin* as its cell: ``+2d 3h``, ``≥ 5m``, ``≤ −1h``, ``—`` or ``?``.
 
@@ -150,20 +165,10 @@ def margin_cell(margin: DesideratumMargin) -> str:
         return NOT_SEEN_CELL
     if margin.form is MarginForm.UNKNOWN or margin.length is None:
         return UNKNOWN_CELL
-    size = duration_text(abs(margin.length))
     if margin.form is MarginForm.MARGIN:
-        sign = (
-            "+"
-            if margin.length > timedelta(0)
-            else "−"
-            if margin.length < timedelta(0)
-            else ""
-        )
-        return f"{sign}{size}"
-    if margin.form is MarginForm.AT_LEAST:
-        cell = f"≥ {size}"
-    else:
-        cell = f"≤ −{size}" if margin.length else f"≤ {size}"
+        return signed_text(margin.length, plus=True)
+    relation = "≥" if margin.form is MarginForm.AT_LEAST else "≤"
+    cell = f"{relation} {signed_text(margin.length)}"
     if margin.close is not None:
         cell += f", cut off by {CLOSE_LABELS[RecordKind(margin.close.kind)]}"
     return cell
@@ -258,7 +263,7 @@ def desiderata_rows(
         ValueError: A scored vendor has no margin for each desideratum of
             its standing.
     """
-    scored = [p for p in participants if p.desiderata]
+    scored = scored_vendors(participants)
     if not scored:
         return []
     columns = _vendor_columns(scored, names)
@@ -297,4 +302,5 @@ __all__ = [
     "desideratum_label",
     "duration_text",
     "margin_cell",
+    "signed_text",
 ]

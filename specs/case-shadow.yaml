@@ -1023,9 +1023,9 @@ groups:
     priority: MUST
     kind: project
     statement: >-
-      The case shadow tool's Desiderata table MUST show, for each scored vendor,
-      the signed margin of each ordering desideratum both of whose events the
-      reading holds, by the CASE_MANAGER's commit stamps.
+      For each scored vendor, the Desiderata table MUST show the signed margin
+      of each ordering desideratum whose two events the reading holds. The
+      margin is read on the CASE_MANAGER's commit stamps.
     rationale: >-
       The status says whether a desideratum was met or broken; the margin says by
       how long. Commit stamps come from one clock for every entry, while the two
@@ -1045,9 +1045,9 @@ groups:
     adr:
     - ADR-0176
     statement: >-
-      A desideratum with only one of its events seen MUST show a bound, at least or
-      at most minus the time from that event to the commit stamp of the last entry
-      the reading holds, never to the wall clock.
+      A desideratum with only one of its events seen MUST show a bound. The bound
+      runs from that event to the commit stamp of the last entry the reading
+      holds, never to the wall clock.
     rationale: >-
       An interval to an event that has not happened is censored, not missing. A
       bound to the last entry moves only when an entry arrives, so a recorded case
@@ -1064,9 +1064,8 @@ groups:
     priority: MUST
     kind: project
     statement: >-
-      A bound whose interval a close cut off MUST show the close that cut it off, a
-      report close or the case close, measured to that close, not to the last
-      entry.
+      A bound whose interval a close cut off MUST name that close and run to it,
+      not to the last entry. The close is a report close or the case close.
     rationale: >-
       Once a close has stopped the other event from being recorded, the bound no
       longer grows, and naming the close says which close ended the wait.
@@ -1080,17 +1079,25 @@ groups:
     priority: MUST
     kind: project
     statement: >-
-      A desideratum with neither event seen MUST show no length, and one that
-      orders an event the source cannot observe MUST show its margin as unknown.
+      A desideratum with neither event seen MUST show no length.
     rationale: >-
-      With neither event seen there is no time to measure from, and a number for an
-      event the source cannot observe would read as a measurement.
+      With neither event seen there is no time to measure from.
+    verification: >-
+      `test/shadow/dashboard/view/test_desiderata.py::test_each_margin_reads_as_its_own_cell`
+      asserts the not-seen cell.
+  - id: SHD-07-008
+    priority: MUST
+    kind: project
+    statement: >-
+      A desideratum that orders an event the source cannot observe MUST show its
+      margin as unknown.
+    rationale: >-
+      A number for an event the source cannot observe would read as a
+      measurement.
     relationships:
     - rel_type: depends_on
       spec_id: CRD-02-005
     verification: >-
-      `test/shadow/dashboard/view/test_desiderata.py::test_each_margin_reads_as_its_own_cell`
-      asserts the not-seen cell, and
       `test/shadow/dashboard/view/test_desiderata.py::test_an_unobservable_event_reads_as_unknown`
       asserts the unknown cell, seen or not.
   - id: SHD-07-005
@@ -1114,19 +1121,29 @@ groups:
     priority: MUST_NOT
     kind: project
     statement: >-
-      A margin cell MUST NOT judge its margin good or bad, and the Desiderata
-      table's caption MUST state the clock the margins are read on.
+      A margin cell MUST NOT judge its margin good or bad.
     rationale: >-
       No service-level expectation is declared yet, so a judgment would ship
-      numbers cases are judged by. Commit stamps can differ from subtracting the
-      claimed times the narrative shows, so the caption says which clock it is.
+      numbers cases are judged by.
     relationships:
     - rel_type: depends_on
       spec_id: CEH-07-010
     verification: >-
       `test/shadow/dashboard/view/test_desiderata.py::test_no_margin_cell_judges_the_margin`
-      asserts no margin cell holds a status or a judgment and the caption names
-      commit stamps.
+      asserts no margin cell holds a status or a judgment.
+  - id: SHD-07-009
+    priority: MUST
+    kind: project
+    statement: >-
+      The Desiderata table's caption MUST state the clock the margins are read on.
+    rationale: >-
+      Commit stamps can differ from subtracting the claimed times the narrative
+      shows, so the caption says which clock it is.
+    verification: >-
+      `test/shadow/dashboard/view/test_desiderata.py::test_no_margin_cell_judges_the_margin`
+      asserts the caption names commit stamps, and
+      `test/shadow/dashboard/page/test_scoreboard.py::test_a_recorded_case_shows_its_states_desiderata_and_moves`
+      that the page shows it.
   - id: SHD-07-007
     priority: MUST
     kind: project

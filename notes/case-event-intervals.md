@@ -113,6 +113,11 @@ SHD-07).
   reading declares (`CaseReading.unobservable_events`). Reason: a VINCE export
   cannot show some events, and the shadow tool already marks their desiderata
   unknown, not met or broken.
+- **A margin reads only recorded events**, never where the scoring places an
+  event the ledger does not record, such as P at an X that arrives without it;
+  so a margin can read P as not seen beside a status scored as if P had
+  happened. Reason: the interval query reads the events it is passed and
+  infers none (CEH-07-005).
 - **The shadow tool's as-of time is the commit stamp of the last entry the
   reading holds**, for a followed node, a recorded file and a past step alike,
   never the wall clock (#6891, `CONTEXT.md` § Margin). Reason: a followed case's

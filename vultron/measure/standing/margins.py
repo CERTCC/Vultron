@@ -51,6 +51,7 @@ from vultron.measure.history import (
     scope_of,
 )
 from vultron.measure.scoring import exit_end
+from vultron.measure.standing.model import ParticipantStanding
 from vultron.primitives import NonEmptyString
 
 
@@ -79,8 +80,9 @@ class DesideratumMargin(BaseModel):
         length: The margin, signed: positive when the first event came
             first, negative when the second did, 0 when one entry recorded
             both.  For a bound, the bound itself: at least *length*, or at
-            most *length*, which is then 0 or less.  ``None`` exactly when
-            the form is not seen or unknown.
+            most *length*, which is 0 or less unless the commit stamps go
+            back between the two entries, which the margin reports as it
+            is.  ``None`` exactly when the form is not seen or unknown.
         close: The close that cut a bound off, the vendor's report close or
             the case close; the bound is measured to it, not to the as-of
             time.  Set only on a bound.
@@ -110,12 +112,6 @@ class DesideratumMargin(BaseModel):
             problems.append("a margin with neither event seen has no interval")
         if measured and self.interval is None:
             problems.append(f"a {self.form} is read from an interval")
-        if (
-            self.form is MarginForm.AT_MOST
-            and self.length is not None
-            and self.length > timedelta(0)
-        ):
-            problems.append("an at-most bound is 0 or less")
         if problems:
             raise ValueError("; ".join(problems))
         return self
@@ -185,7 +181,8 @@ def _with_cause(
 
     An exit by cause is the first embargo exit of that cause, so the exits
     of the other causes are not occurrences of it.  Without such an end the
-    events are passed whole.
+    events are passed whole.  Two exit ends are one recorded end, which the
+    interval query refuses, so no other end loses an exit here.
     """
     causes = {end.cause for end in ends if end.cause is not None}
     if not causes:
@@ -210,7 +207,10 @@ def desideratum_margin(
 
     *events* is the event history the reading holds, or its prefix ending
     at a past entry; *as_of* is the commit stamp an open bound is measured
-    to, the last entry's, never a clock read (ADR-0176).  *unobservable* is
+    to, the last entry's, never a clock read (ADR-0176).  Only recorded
+    events count: where the scoring places an event the ledger does not
+    record, such as public awareness at an exploit going public, the
+    margin still reads that event as not seen.  *unobservable* is
     the set of kinds the source cannot observe: an end of one is unknown,
     seen or not.  The interval is on commit stamps (CEH-07-007).
 
@@ -266,6 +266,14 @@ def _signed(notation: str, interval: CaseEventInterval) -> DesideratumMargin:
     )
 
 
+def scored_vendors(
+    participants: Sequence[ParticipantStanding],
+) -> list[ParticipantStanding]:
+    """The participants with a desiderata standing, the scored vendors, in
+    order: the ones the Desiderata table has columns for."""
+    return [p for p in participants if p.desiderata]
+
+
 def desiderata_margins(
     events: Sequence[CaseEvent],
     participant: str,
@@ -293,4 +301,5 @@ __all__ = [
     "MarginForm",
     "desiderata_margins",
     "desideratum_margin",
+    "scored_vendors",
 ]

@@ -13,7 +13,7 @@ from test.shadow.dashboard._support import (
     reading_with_d_unobservable,
     recording_analysis,
 )
-from test.shadow.dashboard.view._support import NAMES, VENDOR
+from test.shadow.dashboard.view._support import NAMES, VENDOR, narrative_line
 from vultron.core.models.events.base import MessageSemantics
 from vultron.core.states.cs import CS_pxa
 from vultron.core.states.cs_invariants import CSEvent
@@ -260,9 +260,21 @@ def _public(log_index: int) -> CaseEvent:
         ([_fix(2), _public(2)], "0s"),
         ([_fix(6)], "≥ 1d"),
         ([_public(5)], "≤ −1d 1h"),
+        (
+            [_public(5), _event(EventKind.REPORT_CLOSED, 2, VENDOR)],
+            "≤ 0s, cut off by the report close",
+        ),
         ([], view.NOT_SEEN_CELL),
     ],
-    ids=["met", "broken", "tie", "at least", "at most", "neither seen"],
+    ids=[
+        "met",
+        "broken",
+        "tie",
+        "at least",
+        "at most",
+        "closed before",
+        "neither seen",
+    ],
 )
 def test_each_margin_reads_as_its_own_cell(
     events: list[CaseEvent], cell: str
@@ -272,7 +284,7 @@ def test_each_margin_reads_as_its_own_cell(
     assert _cell(events) == cell
 
 
-@pytest.mark.spec("SHD-07-004")
+@pytest.mark.spec("SHD-07-008")
 @pytest.mark.parametrize(
     "events", [[], [_fix(1)]], ids=["neither seen", "one seen"]
 )
@@ -357,7 +369,7 @@ def test_an_earlier_point_shows_its_own_margins() -> None:
     assert by_code["V ≺ P"] == "≥ 0.54s"
 
 
-@pytest.mark.spec("SHD-07-006")
+@pytest.mark.spec("SHD-07-006", "SHD-07-009")
 def test_no_margin_cell_judges_the_margin() -> None:
     """#6891 AC-4: a cell says how long, not whether that was good."""
     analysis = recording_analysis()
@@ -410,3 +422,47 @@ def test_every_margin_cell_form_is_reachable() -> None:
     forms = {m.form for m in [*margins, unknown]}
     assert forms == set(MarginForm)
     assert len({view.margin_cell(m)[0] for m in [*margins, unknown]}) == 5
+
+
+@pytest.mark.parametrize(
+    ("length", "plus", "text"),
+    [
+        (timedelta(minutes=5), True, "+5m"),
+        (timedelta(minutes=5), False, "5m"),
+        (-timedelta(minutes=5), False, "−5m"),
+        (timedelta(microseconds=10), True, "0s"),
+        (-timedelta(microseconds=10), True, "0s"),
+    ],
+)
+def test_a_length_reads_with_its_sign_but_zero_with_none(
+    length: timedelta, plus: bool, text: str
+) -> None:
+    assert view.signed_text(length, plus=plus) == text
+
+
+def test_a_bound_over_stamps_that_go_back_keeps_its_sign() -> None:
+    """A close later in the log with an earlier stamp than the start."""
+    early_close = _event(EventKind.CASE_CLOSED, 3).model_copy(
+        update={"committed_at": _AS_OF}
+    )
+    assert _cell([_fix(1), early_close]) == (
+        "≥ −1h, cut off by the case close"
+    )
+
+
+def test_margins_for_other_desiderata_are_refused() -> None:
+    analysis = recording_analysis()
+    assert analysis.standing is not None
+    shuffled = {
+        vendor: tuple(reversed(margins))
+        for vendor, margins in analysis.margins.items()
+    }
+    with pytest.raises(ValueError, match="no margin for each desideratum"):
+        view.desiderata_rows(
+            analysis.standing.participants, analysis.actor_names, shuffled
+        )
+
+
+def test_the_as_of_time_needs_a_stamped_entry() -> None:
+    with pytest.raises(ValueError, match="no entry of the reading"):
+        margin_as_of([narrative_line()])

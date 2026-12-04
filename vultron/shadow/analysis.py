@@ -84,6 +84,7 @@ from vultron.measure.standing import (
     StandingRecord,
     case_standing,
     desiderata_margins,
+    scored_vendors,
 )
 
 #: The name a reading's rows carry as their source.  No file is opened: the
@@ -172,7 +173,7 @@ def _margins(
 ) -> dict[str, tuple[DesideratumMargin, ...]]:
     """Each scored vendor's desiderata margins, read from the interval
     query over the events the reading holds (CEH-07)."""
-    scored = [p.participant for p in standing.participants if p.desiderata]
+    scored = [p.participant for p in scored_vendors(standing.participants)]
     if not scored:
         return {}
     as_of = margin_as_of(narrative)
