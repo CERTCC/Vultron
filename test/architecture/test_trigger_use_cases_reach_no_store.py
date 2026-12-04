@@ -102,12 +102,8 @@ KNOWN_TRIGGER_STORE_REACHES: Mapping[str, int] = MappingProxyType(
         "vultron/core/use_cases/triggers/embargo/reject.py::SvcRejectEmbargoUseCase._prepare::dl = self._dl": 6606,
         "vultron/core/use_cases/triggers/embargo/terminate.py::SvcTerminateEmbargoUseCase._prepare::dl = self._dl": 6606,
         "vultron/core/use_cases/triggers/embargo/withdraw.py::SvcWithdrawEmbargoUseCase._prepare::dl = self._dl": 6606,
-        "vultron/core/use_cases/triggers/sync_log_entry.py::SvcSyncLogEntryUseCase._prepare::resolve_actor(request.actor_id, self._dl)": 6606,
         "vultron/core/use_cases/triggers/sync_log_entry.py::SvcSyncLogEntryUseCase._prepare::_find_case_actor_id(self._dl, self._case_id)": 6606,
         "vultron/core/use_cases/triggers/sync_log_entry.py::SvcSyncLogEntryUseCase._prepare::hosts_actor(self._dl, self._actor_id)": 6606,
-        "vultron/core/use_cases/triggers/sync_log_entry.py::SvcSyncLogEntryUseCase._handle_result::commit_dl: CasePersistence = self._dl": 6606,
-        "vultron/core/use_cases/triggers/sync_log_entry.py::SvcSyncLogEntryUseCase._handle_result::self._dl.actor_id": 6606,
-        "vultron/core/use_cases/triggers/sync_log_entry.py::SvcSyncLogEntryUseCase._handle_result::self._dl.clone_for_actor": 6606,
         # #6701: the ownership and recommendation triggers (rewritten by #6466, #6697).
         "vultron/core/use_cases/triggers/actor/ownership.py::SvcOfferCaseOwnershipTransferUseCase._prepare::resolve_actor(request.actor_id, self._dl)": 6701,
         "vultron/core/use_cases/triggers/actor/ownership.py::SvcOfferCaseOwnershipTransferUseCase._prepare::resolve_case(request.case_id, self._dl)": 6701,

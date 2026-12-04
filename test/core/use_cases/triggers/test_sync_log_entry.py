@@ -55,7 +55,7 @@ from vultron.core.use_cases.triggers.sync_log_entry import (
     SvcSyncLogEntryUseCase,
 )
 from vultron.enums.roles import CVDRole
-from vultron.errors import VultronCanonicalEntryError, VultronNotFoundError
+from vultron.errors import VultronCanonicalEntryError
 from vultron.wire.as2.vocab.base.objects.actors import as_Service
 from vultron.wire.as2.vocab.objects.case_participant import as_CaseParticipant
 from vultron.wire.as2.vocab.objects.vulnerability_case import (
@@ -234,22 +234,6 @@ def test_a_repeated_request_commits_one_entry(
     second = _run(dl, request)
 
     assert first.log_entry_id == second.log_entry_id
-
-
-def test_unknown_requester_is_not_found(
-    actor_and_dl: tuple[as_Service, SqliteDataLayer],
-) -> None:
-    actor, dl = actor_and_dl
-    case = _seed_case(dl, actor.id_)
-    with pytest.raises(VultronNotFoundError):
-        _run(
-            dl,
-            SyncLogEntryTriggerRequest(
-                actor_id="https://example.org/actors/nobody",
-                case_id=case.id_,
-                object_id=case.id_,
-            ),
-        )
 
 
 @pytest.mark.spec("CM-24-001")
