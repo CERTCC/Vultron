@@ -33,6 +33,8 @@ relevant_packages:
   - vultron.core.models
   - vultron.core.behaviors
   - vultron.core.use_cases
+  - vultron.core.services
+  - vultron.adapters
   - vultron.wire.as2
   - vultron.wire.csaf
 ---
@@ -42,8 +44,9 @@ relevant_packages:
 A vendor's participant record holds its products, and every participant's
 statements about them, as authored product statuses (ADR-0220). The product and
 its offers are built (CM-36, `vultron/core/models/product.py`), and so are product
-statuses (CM-37, `vultron/core/models/product_status.py`), and so is the CSAF
-projection of them (CSAF-06-014 to CSAF-06-018); the rest is not.
+statuses (CM-37, `vultron/core/models/product_status.py`), the original
+report's statements (CSAF-02-008 to CSAF-02-013), and the CSAF projection of
+them (CSAF-06-014 to CSAF-06-018); the rest is not.
 
 ## Order
 
@@ -98,45 +101,38 @@ The product status, its declaration and its ledger entry are built (CM-37,
   (`vultron/core/services/case_product_statuses.py`) is every reason the
   CASE_MANAGER refuses a status; the trigger asks it too (RSH-09). A new check
   for a status, such as one that reads fix readiness, is a line there.
-- **Report statements arrive by the same write.** A status the CASE_MANAGER puts
-  on a record from the original report (#6783) is appended with
-  `attach_product_status`, authored by the reporter, so a replica copies it as it
-  copies any other.
+- **Report statements arrive on the record they belong to.** A status from the
+  original report is on the record when it is seated, authored by the reporter,
+  so the entry that adds the record carries it and a replica copies it with the
+  record; no `attach_product_status` write follows.
 
 ## Statements From the Original Report
 
-- **At case creation, the reporter's statements about the Case Owner's products.**
-  When the case comes from a report with a CSAF document and the Case Owner holds
-  `VENDOR`, the products the document names under a vendor branch equal to the Case
-  Owner's `name` become products on its record, and each `product_status` entry
-  becomes a status authored by the reporter. Build it into the case inputs the
-  receiver converts (`notes/csaf-case-inputs-on-proposal.md`), beside the
-  vulnerability items of CSAF-03-008.
-- **At invitation, the Case Owner lists the reporter's statements about the
-  invitee.** The Case Owner's trigger reads the original report's CSAF document for
-  the vendor names the operator says the invitee is, converts their products and
-  `product_status` entries with the case-input conversion, and carries them on the
-  Case Owner's Invite (CM-17-007); the Case Owner may change them before sending.
-  When the stub Invite creates the invitee's record (CM-11-006), the CASE_MANAGER
-  checks them as it checks offered products and statuses and puts them on the
-  record, authored by the reporter, reading no document. The Case Owner reads the
-  CSAF, as for the case inputs, so CSAF is read in one place. No vendor name is
-  matched to an invitee by spelling; the Case Owner states the link. At case
-  creation the comparison is with the Case Owner's own `name`, the one CSAF-04-007
-  already makes. Reuse the reader's vendor-by-product map
-  (`vultron/wire/csaf/reader.py`, `_vendors_by_product`); the stored claims reading
-  (`ReportClaims`) holds only `known_affected_vendors` today.
-- **The CASE_MANAGER's fallback is protocol, not code.** The requirement lets the
-  CASE_MANAGER extract the invitee's statements from the original report when the
-  Case Owner's Invite carries none (MAY), so another implementation can serve a
-  Case Owner that does not convert. This codebase does not build it: an Invite that
-  carries none gives the invitee none (#6783).
-- **CSAF-02-002 changes with this code.** One of its clauses forbids changing case
-  data from a CSAF document on a report that already belongs to a case. The general
-  rule replacing that clause: an actor may read the original report again, CSAF or
-  not, when its information becomes relevant. This is still the first report's
-  statement, the one ADR-0184 admits, so the clauses on a document on another
-  activity or of another category stay.
+Built (#6783; CSAF-02-008 to CSAF-02-013). What later work needs from it:
+
+- **One conversion, keyed on the CSAF `product_id`.** The reader holds each full
+  product name below a vendor branch (`ReportClaims.products`) and each
+  vulnerability's statements by product (`VulnerabilityClaims.product_statuses`).
+  Both paths below convert them through `vultron/core/services/report_case_inputs.py`
+  and build them with `vultron/core/services/report_statements.py`, so a new kind
+  of report statement is a field there, not a second conversion.
+- **At case creation, the Case Owner's own `name`.** When the Case Owner holds
+  `VENDOR`, `caseInputs.ownerProducts` and each item's `reporterStatuses` carry
+  the products below the vendor branch equal to its `name`, and the CASE_MANAGER
+  builds them on the Case Owner's record as it creates it, authored by the
+  reporter. `caseInputs` stays all or nothing (CP-01-024): none stated, none
+  given, even when the document names some.
+- **At invitation, the vendor names the operator gives.** The invite route reads
+  the original report again at the edge (`csaf_vendor_names`), the trigger
+  carries the result as the Invite's `reportStatements`, and the CASE_MANAGER
+  asks `report_statement_refusals` before the stub Invite seats the record with
+  them, reading them from the `/report_statements` act key. The CASE_MANAGER
+  reads no CSAF; an Invite with none gives none.
+- **A record is born with them.** The record that adds a participant carries its
+  products and statuses, so the ledger entry and every replica hold them with no
+  separate write. A re-invite keeps the record as it is (CM-11-015).
+- **Matching a name is `same_party_name`.** Case and edge spaces are ignored and
+  nothing else is guessed (`vultron/core/models/report_claims.py`).
 
 ## Fix Readiness Reads Product Statuses
 
@@ -211,9 +207,6 @@ from it:
 Each lands with the code that tests it, citing ADR-0220. The product's own
 requirements are CM-36, and the product status's are CM-37.
 
-- MAY: An actor MAY read a case's original report again when its information
-  becomes relevant, and take the sender's statements in it as that sender's
-  (replaces CSAF-02-002's clause on a report that already belongs to a case).
 - MUST_NOT: A vendor participant MUST NOT declare `VF` while its own current product
   statuses hold an affected product with neither a `vendor_fix` nor a
   `no_fix_planned` remediation.

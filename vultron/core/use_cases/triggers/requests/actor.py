@@ -17,8 +17,11 @@
 participant roles and case ownership transfer.
 """
 
+from pydantic import Field
+
 from vultron.core.behaviors.act_inputs import declare_seeds
 from vultron.core.behaviors.act_keys import CASE_ACTOR_ID
+from vultron.core.models.report_claims import ClaimsReading
 from vultron.core.models.use_case_result import (
     ActivityResult,
     RoleOfferResult,
@@ -139,7 +142,14 @@ class InviteActorToCaseTriggerRequest(
     addressed to the CASE_MANAGER, which sends the stub Invite to the invitee
     (CM-17-007, ADR-0199); an Owner that is the CASE_MANAGER sends the stub
     Invite itself.
+
+    ``claims_readings`` are the edge's readings of the CSAF documents on the
+    case's original report, read again from the stored report when
+    ``csaf_vendor_names`` names a vendor (CSAF-02-008, CSAF-04-015), so core
+    reads them without importing wire (ARCH-01-001, ADR-0032).
     """
+
+    claims_readings: list[ClaimsReading] = Field(default_factory=list)
 
 
 class OfferCaseParticipantRoleTriggerRequest(

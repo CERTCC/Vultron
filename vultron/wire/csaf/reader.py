@@ -46,12 +46,21 @@ from typing import TypeGuard
 from pydantic import AwareDatetime, JsonValue, TypeAdapter, ValidationError
 
 from vultron.core.models.attached_document import AttachedDocument
-from vultron.core.models.csaf import CommonSecurityAdvisoryFramework
+from vultron.core.models.csaf import (
+    BranchesTItem,
+    CommonSecurityAdvisoryFramework,
+    Flag,
+    ProductIdentificationHelper,
+    ProductStatus,
+    Remediation,
+)
 from vultron.core.models.report import ReportAttachment
 from vultron.core.models.report_claims import (
     MAX_CSAF_CONTENT_CHARS,
     ClaimedAcknowledgment,
     ClaimedNote,
+    ClaimedProduct,
+    ClaimedProductStatus,
     ClaimedReference,
     ClaimedVulnerabilityId,
     ClaimsReading,
@@ -85,6 +94,12 @@ _SSVC_EXPLOITATION_KEY = "E"
 _SUMMARY_NOTE_CATEGORIES = ("summary", "description")
 
 _AWARE_DATETIME: TypeAdapter[datetime] = TypeAdapter(AwareDatetime)
+#: The CSAF product status lists, in the order the schema declares them.
+_STATUS_LIST_ORDER = tuple(ProductStatus.model_fields)
+#: A branch below a node: its path, the branch, its vendor and its steps.
+type _Branch = tuple[
+    str, dict[str, JsonValue], str | None, list[dict[str, JsonValue]]
+]
 _NOTE_CATEGORIES = frozenset(category.value for category in NoteCategory)
 
 
@@ -367,12 +382,13 @@ class _FieldReader:
     def read(self, data: dict[str, JsonValue]) -> ReportClaims:
         """Read the claims of the whole document *data*."""
         document = self._object(data, "document", "$") or {}
-        vendors_by_product = self._vendors_by_product(data)
+        vendors_by_product, products = self._product_tree(data)
         vulnerabilities: list[VulnerabilityClaims] = []
         affected: list[str] = []
         for path, vul in self._items(data, "vulnerabilities", "$"):
-            vulnerabilities.append(self._vulnerability(vul, path))
-            affected.extend(self._known_affected(vul, path))
+            lists = self._status_lists(vul, path)
+            vulnerabilities.append(self._vulnerability(vul, path, lists))
+            affected.extend(lists.get("known_affected", []))
         vendors = [
             vendors_by_product[product]
             for product in affected
@@ -388,6 +404,7 @@ class _FieldReader:
             references=self._references(document, "$.document"),
             vulnerabilities=vulnerabilities,
             known_affected_vendors=list(dict.fromkeys(vendors)),
+            products=products,
         )
 
     def _summary(self, document: dict[str, JsonValue]) -> str | None:
@@ -486,7 +503,10 @@ class _FieldReader:
         return references
 
     def _vulnerability(
-        self, vul: dict[str, JsonValue], path: str
+        self,
+        vul: dict[str, JsonValue],
+        path: str,
+        lists: dict[str, list[str]],
     ) -> VulnerabilityClaims:
         dates = [
             date
@@ -505,6 +525,7 @@ class _FieldReader:
             exploitation=self._exploitation(vul, path),
             first_known_exploitation_dates=dates,
             references=self._references(vul, path),
+            product_statuses=self._product_statuses(vul, path, lists),
         )
 
     def _cve(self, vul: dict[str, JsonValue], path: str) -> str | None:
@@ -607,61 +628,225 @@ class _FieldReader:
             return None
         return distinct[0] if distinct else None
 
-    def _known_affected(
+    def _status_lists(
         self, vul: dict[str, JsonValue], path: str
-    ) -> list[str]:
-        status = self._object(vul, "product_status", path) or {}
-        return self._text_list(
-            status, "known_affected", f"{path}.product_status"
-        )
+    ) -> dict[str, list[str]]:
+        """The product ids of each CSAF product status list the entry states.
 
-    def _vendors_by_product(
-        self, data: dict[str, JsonValue]
-    ) -> dict[str, str]:
-        """Map each product id to the vendor branch nearest above it."""
-        tree = self._object(data, "product_tree", "$") or {}
-        found: dict[str, str] = {}
-        self._walk_branches(tree, "$.product_tree", found)
+        Read once, by list name in the schema's order, so a list that cannot
+        be read is skipped once (CSAF-04-003).
+        """
+        status = self._object(vul, "product_status", path) or {}
+        here = f"{path}.product_status"
+        return {
+            name: ids
+            for name in _STATUS_LIST_ORDER
+            if (ids := self._text_list(status, name, here))
+        }
+
+    def _product_statuses(
+        self,
+        vul: dict[str, JsonValue],
+        path: str,
+        status_lists: dict[str, list[str]],
+    ) -> list[ClaimedProductStatus]:
+        """What the entry states of each product it names, one per product.
+
+        Each product's CSAF product status lists, and the remediations and
+        flags whose ``product_ids`` name it, without those ids (CM-37-004).
+        A remediation or flag that names products only through
+        ``group_ids`` is about no product this reader names, so it is not
+        read for one.  A product whose statement cannot be held, such as
+        one in contradicting lists (CSAF test 6.1.6), is skipped
+        (CSAF-04-003).
+        """
+        here = f"{path}.product_status"
+        lists: dict[str, list[str]] = {}
+        order: list[str] = []
+        for name, product_ids in status_lists.items():
+            for product_id in product_ids:
+                lists.setdefault(product_id, []).append(name)
+                order.append(product_id)
+        remediations = self._per_product(
+            vul, "remediations", path, Remediation, order
+        )
+        flags = self._per_product(vul, "flags", path, Flag, order)
+        statuses: list[ClaimedProductStatus] = []
+        for product_id in dict.fromkeys(order):
+            try:
+                statuses.append(
+                    ClaimedProductStatus(
+                        product_id=product_id,
+                        product_status=list(
+                            dict.fromkeys(lists.get(product_id, []))
+                        ),
+                        remediations=remediations.get(product_id, []),
+                        flags=flags.get(product_id, []),
+                    )
+                )
+            except ValueError as exc:
+                self._skip(
+                    here,
+                    f"product '{product_id}' states nothing a product status"
+                    f" can hold: {_first_error(exc)}",
+                )
+        return statuses
+
+    def _per_product[T: (Remediation, Flag)](
+        self,
+        vul: dict[str, JsonValue],
+        key: str,
+        path: str,
+        model: type[T],
+        order: list[str],
+    ) -> dict[str, list[T]]:
+        """Each entry of the list at *key*, by each product it names.
+
+        The entry is read without its ``product_ids`` and ``group_ids``, as
+        *model*; one that *model* refuses is skipped.  Each product it names
+        is added to *order* after those already named.
+        """
+        found: dict[str, list[T]] = {}
+        for here, item in self._items(vul, key, path):
+            product_ids = self._text_list(item, "product_ids", here)
+            if not product_ids:
+                continue
+            content = {
+                k: v
+                for k, v in item.items()
+                if k not in ("product_ids", "group_ids")
+            }
+            try:
+                entry = model.model_validate(content)
+            except ValidationError as exc:
+                self._skip(here, _first_error(exc))
+                continue
+            for product_id in dict.fromkeys(product_ids):
+                found.setdefault(product_id, []).append(entry)
+                order.append(product_id)
         return found
 
-    def _walk_branches(
-        self,
-        tree: dict[str, JsonValue],
-        path: str,
-        found: dict[str, str],
-    ) -> None:
-        """Walk the branch tree depth first, with a stack, not recursion.
+    def _product_tree(
+        self, data: dict[str, JsonValue]
+    ) -> tuple[dict[str, str], list[ClaimedProduct]]:
+        """Map each product id to its nearest vendor branch, and read products.
 
-        A sender controls the depth, and nesting ``json.loads`` accepts can
-        exceed the interpreter's recursion limit, so recursion here would
-        raise on document content and refuse the report (CSAF-02-006).
+        The map names every product a vendor branch is above, by its
+        ``product_id``, and serves CSAF-04-007.  The products are those of
+        them whose full product name can be read (ADR-0220), each once, in
+        tree order; one that cannot is skipped (CSAF-04-003).
         """
-        stack: list[Iterator[tuple[str, dict[str, JsonValue], str | None]]]
-        stack = [self._children(tree, path, None)]
+        tree = self._object(data, "product_tree", "$") or {}
+        found: dict[str, str] = {}
+        products: list[ClaimedProduct] = []
+        for here, product, vendor, steps in self._walk_branches(
+            tree, "$.product_tree"
+        ):
+            product_id = self._text(product, "product_id", f"{here}.product")
+            if product_id is None or product_id in found:
+                continue
+            found[product_id] = vendor
+            claimed = self._product(
+                product, f"{here}.product", product_id, vendor, steps
+            )
+            if claimed is not None:
+                products.append(claimed)
+        return found, products
+
+    def _product(
+        self,
+        product: dict[str, JsonValue],
+        path: str,
+        product_id: str,
+        vendor: str,
+        steps: list[dict[str, JsonValue]],
+    ) -> ClaimedProduct | None:
+        """The full product name at *path*, below *vendor* by *steps*."""
+        name = self._text(product, "name", path)
+        if name is None:
+            if "name" not in product:
+                self._skip(path, "a full product name without a name")
+            return None
+        helper = None
+        raw = self._object(product, "product_identification_helper", path)
+        if raw is not None:
+            try:
+                helper = ProductIdentificationHelper.model_validate(raw)
+            except ValidationError as exc:
+                self._skip(
+                    f"{path}.product_identification_helper", _first_error(exc)
+                )
+        try:
+            return ClaimedProduct(
+                product_id=product_id,
+                vendor=vendor,
+                name=name,
+                branches=[BranchesTItem.model_validate(s) for s in steps],
+                product_identification_helper=helper,
+            )
+        except ValueError as exc:
+            self._skip(path, _first_error(exc))
+            return None
+
+    def _walk_branches(
+        self, tree: dict[str, JsonValue], path: str
+    ) -> Iterator[
+        tuple[str, dict[str, JsonValue], str, list[dict[str, JsonValue]]]
+    ]:
+        """Yield each product below a vendor branch, depth first.
+
+        Each with its path, the name of the nearest vendor branch above it,
+        and the branch steps from below that vendor down to the branch that
+        holds it.  Walked with a stack, not recursion: a sender controls the
+        depth, and nesting ``json.loads`` accepts can exceed the
+        interpreter's recursion limit, so recursion here would raise on
+        document content and refuse the report (CSAF-02-006).
+        """
+        stack: list[Iterator[_Branch]]
+        stack = [self._children(tree, path, None, [])]
         while stack:
             child = next(stack[-1], None)
             if child is None:
                 stack.pop()
                 continue
-            here, branch, name = child
+            here, branch, vendor, steps = child
             product = self._object(branch, "product", here)
-            if product is not None and name is not None:
-                product_id = self._text(
-                    product, "product_id", f"{here}.product"
-                )
-                if product_id is not None:
-                    found.setdefault(product_id, name)
-            stack.append(self._children(branch, here, name))
+            if product is not None and vendor is not None:
+                yield here, product, vendor, steps
+            stack.append(self._children(branch, here, vendor, steps))
 
     def _children(
-        self, node: dict[str, JsonValue], path: str, vendor: str | None
-    ) -> Iterator[tuple[str, dict[str, JsonValue], str | None]]:
-        """Yield each branch below *node*, with its path and its vendor."""
+        self,
+        node: dict[str, JsonValue],
+        path: str,
+        vendor: str | None,
+        steps: list[dict[str, JsonValue]],
+    ) -> Iterator[_Branch]:
+        """Yield each branch below *node*, with its path, vendor and steps.
+
+        A ``vendor`` branch starts a new path below it; any other branch is
+        one more step, its ``category`` and ``name``.
+        """
         for here, branch in self._items(node, "branches", path):
-            name = vendor
             if branch.get("category") == "vendor":
-                name = self._text(branch, "name", here) or vendor
-            yield here, branch, name
+                name = self._text(branch, "name", here)
+                yield here, branch, name or vendor, [] if name else steps
+                continue
+            step = {
+                key: branch[key]
+                for key in ("category", "name")
+                if key in branch
+            }
+            yield here, branch, vendor, [*steps, step]
+
+
+def _first_error(exc: ValueError) -> str:
+    """The first reason a model gave for refusing a field, for a skip."""
+    if isinstance(exc, ValidationError):
+        errors = exc.errors(include_url=False, include_input=False)
+        if errors:
+            return str(errors[0]["msg"])
+    return str(exc)
 
 
 __all__ = [

@@ -39,9 +39,11 @@ from datetime import datetime
 from pydantic import BaseModel, ConfigDict
 
 from vultron.core.models._helpers import authored_times
+from vultron.core.models.actor import CoreActor
 from vultron.core.models.case_proposal import CaseProposal
 from vultron.core.models.report import VulnerabilityReport
 from vultron.core.models.report_claims import ClaimOutcome, ClaimsReading
+from vultron.core.ports.case_persistence import CasePersistence
 from vultron.core.services.report_case_inputs import (
     StatedReportFields,
     filling_reading,
@@ -75,6 +77,7 @@ def case_proposal_from_report(
     readings: Sequence[ClaimsReading] = (),
     offer_id: str | None = None,
     proposer_case_roles: Sequence[CVDRole] = (),
+    proposer_name: str | None = None,
     at: datetime,
 ) -> ConvertedCaseProposal:
     """Convert a received *report* into the proposal its receiver sends.
@@ -94,6 +97,10 @@ def case_proposal_from_report(
             when its store holds it (CP-01-008).
         proposer_case_roles: The receiver's own ``default_case_roles``
             (CP-01-013).
+        proposer_name: The receiver's own ``name``.  When it holds VENDOR,
+            the products the document names under that vendor name, and the
+            reporter's statuses of them, are ``caseInputs`` too
+            (:func:`owner_vendor`, ADR-0220).
         at: The act's instant, the proposal's author time (ADR-0176).
 
     The report's own name and summary beat the document's (CSAF-02-003);
@@ -109,7 +116,9 @@ def case_proposal_from_report(
         proposer_case_roles=list(proposer_case_roles),
         case_inputs=(
             proposed_case_inputs_from_claims(
-                reading.claims, stated=_stated(report)
+                reading.claims,
+                stated=_stated(report),
+                owner_vendor=owner_vendor(proposer_name, proposer_case_roles),
             )
             if reading is not None
             else None
@@ -119,31 +128,60 @@ def case_proposal_from_report(
     return ConvertedCaseProposal(proposal=proposal, reading=reading)
 
 
+def receiver_name(dl: CasePersistence, actor_id: str) -> str | None:
+    """The receiving actor's ``name``, which a vendor name is compared with.
+
+    Compared by CSAF-04-007's signal and by the receiver's conversion of a
+    report into the case inputs of its own products (ADR-0220); ``None``
+    when its record names none.
+    """
+    actor = dl.read(actor_id)
+    return actor.name if isinstance(actor, CoreActor) else None
+
+
+def owner_vendor(
+    name: str | None, case_roles: Sequence[CVDRole]
+) -> str | None:
+    """The vendor name a Case Owner's products are named under, if any.
+
+    The Case Owner's own ``name`` when it holds VENDOR, the comparison
+    CSAF-04-007 already makes; ``None`` when it is no vendor or names
+    itself nothing, so no product becomes its own (ADR-0220).
+    """
+    return name if name and CVDRole.VENDOR in case_roles else None
+
+
 def _stated(report: VulnerabilityReport) -> StatedReportFields:
     """What *report* states for the values a document can fill."""
     return StatedReportFields(name=report.name, summary=report.summary)
 
 
 def used_claims(
-    report: VulnerabilityReport, readings: Sequence[ClaimsReading]
+    report: VulnerabilityReport,
+    readings: Sequence[ClaimsReading],
+    *,
+    owner_vendor: str | None = None,
 ) -> tuple[ClaimsReading | None, dict[str, ClaimOutcome]]:
     """The reading the conversion fills ``caseInputs`` from, and its outcomes.
 
     The outcomes of the values :func:`case_proposal_from_report` takes
     from that reading (CSAF-04-012); ``(None, {})`` when no reading fills
     case inputs.  Pure, so a reader can compute them again from the stored
-    report at any time (CSAF-04-015).
+    report at any time (CSAF-04-015).  *owner_vendor* is the one the
+    conversion used (:func:`owner_vendor`).
     """
     reading = filling_reading(readings)
     if reading is None:
         return None, {}
     return reading, proposed_claim_outcomes(
-        reading.claims, stated=_stated(report)
+        reading.claims, stated=_stated(report), owner_vendor=owner_vendor
     )
 
 
 __all__ = [
     "ConvertedCaseProposal",
     "case_proposal_from_report",
+    "owner_vendor",
+    "receiver_name",
     "used_claims",
 ]

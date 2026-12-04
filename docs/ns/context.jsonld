@@ -114,6 +114,10 @@
         "@container": "@set"
       },
       "intendedAudience": "vultron:intendedAudience",
+      "inviteeProducts": {
+        "@id": "vultron:inviteeProducts",
+        "@container": "@list"
+      },
       "joined": "vultron:joined",
       "kind": "vultron:kind",
       "ledgerEntries": {
@@ -131,6 +135,10 @@
       "notes": {
         "@id": "vultron:notes",
         "@type": "@id",
+        "@container": "@list"
+      },
+      "ownerProducts": {
+        "@id": "vultron:ownerProducts",
         "@container": "@list"
       },
       "parentCases": {
@@ -161,6 +169,7 @@
         "@id": "vultron:productIdentificationHelper",
         "@type": "@json"
       },
+      "productKey": "vultron:productKey",
       "productStatus": {
         "@id": "vultron:productStatus",
         "@container": "@set"
@@ -208,6 +217,11 @@
       "replaces": {
         "@id": "vultron:replaces",
         "@type": "@id"
+      },
+      "reportStatements": "vultron:reportStatements",
+      "reporterStatuses": {
+        "@id": "vultron:reporterStatuses",
+        "@container": "@list"
       },
       "rmState": "vultron:rmState",
       "role": "vultron:role",

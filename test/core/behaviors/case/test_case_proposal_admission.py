@@ -65,7 +65,6 @@ from vultron.core.behaviors.call_out.bundles.case_proposal import (
     CASE_PROPOSAL_DETERMINISTIC,
     CaseProposalCallOutBundle,
 )
-from vultron.core.behaviors.case import report_author
 from vultron.core.behaviors.case.case_proposal_received_tree import (
     CLOSED_CASE_DECLINE_REASON,
     create_case_proposal_received_tree,
@@ -98,6 +97,7 @@ from vultron.core.models.protocols import PersistableModel
 from vultron.core.models.report import VulnerabilityReport
 from vultron.core.ports.case_persistence import CasePersistence
 from vultron.core.ports.datalayer import StorableRecord
+from vultron.core.services import report_statements
 from vultron.core.use_cases.received.case_proposal import (
     CreateCaseProposalReceivedUseCase,
 )
@@ -2068,7 +2068,8 @@ def test_a_proposal_cannot_store_the_slash_spelling_unnormalised(
     monkeypatch.setattr(
         case_proposal_factory, "normalise_actor_id", lambda a: a
     )
-    monkeypatch.setattr(report_author, "normalise_actor_id", lambda a: a)
+    # The reporter lookup normalises in one place (report_sender_id).
+    monkeypatch.setattr(report_statements, "normalise_actor_id", lambda a: a)
 
     result = _run_tree_result(
         dl, proposer_uri=proposer_uri, reporter_uri=reporter_uri

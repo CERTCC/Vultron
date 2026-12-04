@@ -93,11 +93,6 @@ def product_status_refusals(
             f"the status names '{status.attributed_to}' as its author, not"
             f" its sender '{sender_id}' (CM-37-001)"
         )
-    if status.context != case.id_:
-        refusals.append(
-            f"the status names case '{status.context}', not '{case.id_}'"
-            " (CM-37-001)"
-        )
     record = vendor_record(dl, case, participant_id)
     if record is None:
         refusals.append(
@@ -119,6 +114,25 @@ def product_status_refusals(
         refusals.append(
             f"participant record '{participant_id}' already holds a product"
             f" status '{status.id_}'; a new status needs a new id (CM-37-002)"
+        )
+    refusals.extend(status_placement_refusals(dl, case, status))
+    return refusals
+
+
+def status_placement_refusals(
+    dl: CasePersistence, case: VulnerabilityCase, status: ProductStatus
+) -> list[str]:
+    """Why *status* does not belong to *case*: its case, and its item.
+
+    A status names the case it is stated in and a vulnerability item that
+    case holds (CM-37-001).  Every status the CASE_MANAGER admits is asked
+    this, an offered one and one an Invite carries alike.
+    """
+    refusals: list[str] = []
+    if status.context != case.id_:
+        refusals.append(
+            f"the status names case '{status.context}', not '{case.id_}'"
+            " (CM-37-001)"
         )
     if listed_item(dl, case, status.vulnerability_item) is None:
         refusals.append(
@@ -173,4 +187,5 @@ __all__ = [
     "attach_product_status",
     "holds_product_status",
     "product_status_refusals",
+    "status_placement_refusals",
 ]

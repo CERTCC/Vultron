@@ -24,6 +24,7 @@ from datetime import datetime
 from typing import Protocol
 
 from vultron.core.models.case import VulnerabilityCase
+from vultron.core.models.report_statements import ReportStatements
 
 
 class TriggerInvitesPort(Protocol):
@@ -41,6 +42,7 @@ class TriggerInvitesPort(Protocol):
         case: VulnerabilityCase | None = None,
         rsvp_deadline: datetime | None = None,
         in_reply_to: str | None = None,
+        report_statements: ReportStatements | None = None,
         *,
         at: datetime,
     ) -> tuple[str, str]:
@@ -63,7 +65,10 @@ class TriggerInvitesPort(Protocol):
         Invite's ``published``.  ``in_reply_to`` names the stub Invite this
         one replaces, in the
         standard AS2 ``inReplyTo`` property, after an embargo change or a
-        re-invite (CM-11-015, CM-11-016).  Each is forwarded only when given.
+        re-invite (CM-11-015, CM-11-016).  ``report_statements`` is what the
+        case's original report states about the invitee, which the Case
+        Owner's own Invite carries (``reportStatements``, ADR-0220).  Each is
+        forwarded only when given.
         Returns ``(activity_id, activity_dict)``.
         """
         ...

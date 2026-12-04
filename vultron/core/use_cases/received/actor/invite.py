@@ -120,6 +120,10 @@ class InviteActorToCaseReceivedUseCase:
             trigger_activity=self._trigger_activity,
             sync_port=self._sync_port,
             wire_render_port=self._wire_render_port,
+            # ADR-0220: the report statements the Owner's Invite carries,
+            # which the CASE_MANAGER checks and seats the record with, on
+            # the REPORT_STATEMENTS act key; ``None`` reads as "none".
+            report_statements=request.report_statements,
         )
 
 
