@@ -4093,7 +4093,7 @@ groups:
       `Update` is addressed to nobody.
     adr:
     - ADR-0109
-    - ADR-0114
+    - ADR-0213
     - ADR-0212
     stories:
     - story_2026_075

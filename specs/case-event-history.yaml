@@ -1232,3 +1232,307 @@ groups:
     relationships:
     - rel_type: depends_on
       spec_id: CEH-03-010
+- id: CEH-07
+  title: Intervals
+  specs:
+  - id: CEH-07-001
+    priority: MUST
+    kind: project
+    statement: >-
+      The layer MUST compute, on request, the interval between the first event of one
+      kind and the first event of another, scoped to a participant for a participant's
+      event, from the event times it records, storing no interval.
+    rationale: >-
+      The event times are the stored facts. Which pair of events to show is the
+      reader's choice, made when the data is displayed, so no pair is fixed in advance
+      and nothing is lost by not choosing one now. The desiderata order first
+      occurrences, so each end counts from its first.
+    verification: >-
+      `test/measure/history/test_intervals.py::test_each_end_counts_from_its_own_first_occurrence`
+      asserts each end reads its kind's first event,
+      `test/measure/history/test_intervals.py::test_a_participants_end_reads_only_that_participants_events`
+      that a participant's end ignores another participant's events, and
+      `test/measure/history/test_intervals.py::test_an_end_scoped_to_the_wrong_owner_is_refused`
+      that an end naming the wrong owner is refused.
+    relationships:
+    - rel_type: depends_on
+      spec_id: CEH-03-006
+  - id: CEH-07-002
+    priority: MUST
+    kind: project
+    statement: >-
+      An interval MUST be one of done, open at an as-of time the caller passes, cut
+      off by a close, or unknown.
+    rationale: >-
+      An interval to an event that has not happened is censored, not missing, and a
+      measure that treats it as missing biases every average toward the cases that
+      finished.
+    verification: >-
+      `test/measure/history/test_intervals.py::test_the_interval_runs_from_whichever_end_came_first`
+      asserts the done and open forms in both directions, and
+      `test/measure/history/test_intervals.py::test_a_vendors_f_after_its_own_close_is_cut_off_naming_the_close`
+      the cut-off form.
+    relationships:
+    - rel_type: extends
+      spec_id: CEH-07-001
+  - id: CEH-07-011
+    priority: MUST
+    kind: project
+    statement: >-
+      A cut-off interval MUST name the close that cut it off.
+    rationale: >-
+      Naming the close says which close ended the wait: the participant's own report
+      close or the case close.
+    verification: >-
+      `test/measure/history/test_intervals.py::test_a_vendors_f_after_its_own_close_is_cut_off_naming_the_close`
+      asserts the cut-off interval names the vendor's report close.
+    relationships:
+    - rel_type: refines
+      spec_id: CEH-07-002
+  - id: CEH-07-012
+    priority: MUST
+    kind: project
+    statement: >-
+      When neither event is recorded, the layer MUST return no interval, whatever
+      kinds the caller marks unobservable.
+    rationale: >-
+      With neither event recorded there is no first event to start an interval from,
+      so any form would invent one. An unobservable kind adds no event to start from.
+    verification: >-
+      `test/measure/history/test_intervals.py::test_with_neither_end_recorded_there_is_no_interval`
+      asserts neither end recorded gives no interval, and
+      `test/measure/history/test_intervals.py::test_with_neither_end_recorded_an_unobservable_end_gives_no_interval`
+      that an unobservable end does not change that.
+    relationships:
+    - rel_type: refines
+      spec_id: CEH-07-002
+  - id: CEH-07-003
+    priority: MUST
+    kind: project
+    statement: >-
+      A participant's event MUST be cut off by that participant's report close or the
+      case close, whichever is first; a case-level event only by the case close.
+    rationale: >-
+      The CASE_MANAGER refuses every later activity of a closed sender, so a closed
+      participant can no longer report its own fix or deployment, while the case still
+      records attacks until it closes.
+    verification: >-
+      `test/measure/history/test_intervals.py::test_a_vendors_f_after_its_own_close_is_cut_off_naming_the_close`
+      asserts a vendor's fix is cut off by its own close,
+      `test/measure/history/test_intervals.py::test_a_after_a_vendors_close_is_open`
+      that an attack after a vendor's close stays open, and
+      `test/measure/history/test_intervals.py::test_a_case_level_event_is_cut_off_by_the_case_close`
+      that the case close cuts off a case-level event.
+    relationships:
+    - rel_type: refines
+      spec_id: CEH-07-002
+  - id: CEH-07-013
+    priority: MUST
+    kind: project
+    statement: >-
+      A second event recorded after the close that would cut it off MUST make the
+      interval done.
+    rationale: >-
+      Another sender can still report for a closed participant, as the Case Owner can
+      report a deployment for a deployer, so a recorded event ends the interval
+      however late it comes.
+    verification: >-
+      `test/measure/history/test_intervals.py::test_a_deployers_d_reported_after_its_close_is_done`
+      asserts a deployment reported after the deployer's close makes the interval
+      done.
+    relationships:
+    - rel_type: refines
+      spec_id: CEH-07-003
+  - id: CEH-07-014
+    priority: MUST
+    kind: project
+    statement: >-
+      A close recorded before the first event MUST give a cut-off interval of 0.
+    rationale: >-
+      A close before the first event left the other event no time to be recorded in,
+      and a negative length would read as a broken order.
+    verification: >-
+      `test/measure/history/test_intervals.py::test_a_close_before_the_recorded_end_cuts_the_interval_off_at_zero`
+      asserts a close before the first event gives 0.
+    relationships:
+    - rel_type: refines
+      spec_id: CEH-07-003
+  - id: CEH-07-004
+    priority: MUST
+    kind: project
+    statement: >-
+      The interval MUST run from whichever of the two events came first by log index.
+    rationale: >-
+      Events of separate entries are ordered by log index however close their times.
+      Both directions are the same computation: for a fix before attacks, the fix
+      coming first gives the warning time and the attack coming first gives the
+      recovery time. On claimed times an interval is negative when its later time
+      comes before the start's claimed time, and the layer reports it as it is.
+    verification: >-
+      `test/measure/history/test_intervals.py::test_the_interval_runs_from_whichever_end_came_first`
+      asserts the length of each direction,
+      `test/measure/history/test_intervals.py::test_a_done_interval_on_claimed_times_can_be_negative`
+      that a done claimed-time interval keeps its sign, and
+      `test/measure/history/test_intervals.py::test_an_open_interval_on_claimed_times_can_be_negative`
+      that an open one does too.
+    relationships:
+    - rel_type: extends
+      spec_id: CEH-07-001
+  - id: CEH-07-015
+    priority: MUST
+    kind: project
+    statement: >-
+      The interval MUST state which of its two events came first by log index.
+    rationale: >-
+      The length alone cannot say whether a desideratum held: the same length reads
+      as a warning time or a recovery time depending on which event came first.
+    verification: >-
+      `test/measure/history/test_intervals.py::test_the_interval_runs_from_whichever_end_came_first`
+      asserts the stated order of each direction.
+    relationships:
+    - rel_type: refines
+      spec_id: CEH-07-004
+  - id: CEH-07-016
+    priority: MUST
+    kind: project
+    statement: >-
+      When one entry records both events, the interval MUST be 0 and stated as a tie.
+    rationale: >-
+      A tie is one entry, so neither event came first, whatever the two events'
+      claimed times say.
+    verification: >-
+      `test/measure/history/test_intervals.py::test_the_interval_runs_from_whichever_end_came_first`
+      asserts a tie's order and length, and
+      `test/measure/history/test_intervals.py::test_a_tie_is_zero_whatever_the_events_clocks_say`
+      that a tie is 0 on claimed times that disagree.
+    relationships:
+    - rel_type: refines
+      spec_id: CEH-07-004
+  - id: CEH-07-005
+    priority: MUST
+    kind: project
+    statement: >-
+      The layer MUST compute intervals over the event history the caller passes,
+      filtering no event by time.
+    rationale: >-
+      The caller passes the history ending at the entry its reading holds, a past
+      narrative step passing that step's prefix. Because the layer filters no event by
+      time, a reading and its intervals cannot disagree about which events exist.
+    verification: >-
+      `test/measure/history/test_intervals.py::test_the_query_reads_only_the_history_the_caller_passes`
+      asserts a prefix gives the prefix's interval, and
+      `test/measure/history/test_intervals.py::test_no_event_is_filtered_by_time`
+      that an event claiming a time after the as-of time still ends the interval.
+  - id: CEH-07-006
+    priority: MUST_NOT
+    kind: project
+    statement: >-
+      The layer MUST NOT read a clock to compute an interval.
+    rationale: >-
+      The caller passes the as-of time, so a recorded case gives the same intervals on
+      every run, as act times never come from a clock read elsewhere.
+    verification: >-
+      `test/measure/history/test_intervals.py::test_an_open_interval_runs_to_the_callers_as_of_time`
+      asserts an open interval runs to each as-of time passed, and
+      `test/measure/history/test_intervals.py::test_the_query_module_reads_no_clock`
+      that the query's module calls no clock.
+    adr:
+    - ADR-0176
+  - id: CEH-07-007
+    priority: MUST
+    kind: project
+    statement: >-
+      The caller MUST choose commit stamps or claimed times, commit stamps by default.
+    rationale: >-
+      All commit stamps come from one clock, so they are the default for an interval
+      spanning two senders. Claimed times suit an interval inside one sender.
+    verification: >-
+      `test/measure/history/test_intervals.py::test_commit_stamps_are_the_default_clock`
+      asserts the default clock, and
+      `test/measure/history/test_intervals.py::test_claimed_times_are_read_on_request`
+      the claimed clock on request.
+    relationships:
+    - rel_type: refines
+      spec_id: CEH-03-008
+  - id: CEH-07-017
+    priority: MUST_NOT
+    kind: project
+    statement: >-
+      The layer MUST NOT take the times an interval is measured between from
+      different clocks.
+    rationale: >-
+      Each sender has its own clock, and the commit stamps have the CASE_MANAGER's.
+      Falling back to an end's commit stamp would mix two clocks into one number.
+    verification: >-
+      `test/measure/history/test_intervals.py::test_claimed_times_are_read_on_request`
+      and
+      `test/measure/history/test_intervals.py::test_an_open_interval_on_claimed_times_reads_the_starts_claimed_time`
+      assert a claimed-time interval reads only claimed times, and
+      `test/measure/history/test_intervals.py::test_an_end_with_no_claimed_time_makes_a_claimed_interval_unknown`
+      that a missing claimed time never falls back to a commit stamp.
+    relationships:
+    - rel_type: refines
+      spec_id: CEH-07-007
+  - id: CEH-07-018
+    priority: MUST
+    kind: project
+    statement: >-
+      The layer MUST report an interval on claimed times as unknown when its start,
+      its second event or its close states no claimed time.
+    rationale: >-
+      A claimed time is optional on the wire, so a time to read can be missing, and
+      a number made without it would read as a measurement.
+    verification: >-
+      `test/measure/history/test_intervals.py::test_an_end_with_no_claimed_time_makes_a_claimed_interval_unknown`
+      asserts a done, an open and a cut-off interval with a missing claimed time are
+      unknown.
+    relationships:
+    - rel_type: refines
+      spec_id: CEH-07-007
+  - id: CEH-07-008
+    priority: MUST
+    kind: project
+    statement: >-
+      An interval MUST carry every gap label of the events it is measured between: its
+      start, and its second event or the close that cut it off.
+    rationale: >-
+      A metric that uses an event with a data gap has the same gap, and a cut-off
+      interval is measured to its close.
+    verification: >-
+      `test/measure/history/test_intervals.py::test_an_interval_carries_every_gap_label_of_its_ends`
+      asserts an interval carries the labels of both ends, and
+      `test/measure/history/test_intervals.py::test_an_open_interval_carries_its_start_events_gaps`
+      that an open interval carries its start's, and
+      `test/measure/history/test_intervals.py::test_a_cut_off_interval_carries_its_closes_gaps`
+      that a cut-off interval carries its close's.
+    relationships:
+    - rel_type: depends_on
+      spec_id: CEH-03-010
+  - id: CEH-07-009
+    priority: MUST
+    kind: project
+    statement: >-
+      An interval with an end in the caller's set of unobservable event kinds MUST be
+      unknown.
+    rationale: >-
+      Some sources, such as a VINCE export, cannot show some events. An interval to an
+      event the source cannot observe has no time to read, and a number would read as
+      a measurement.
+    verification: >-
+      `test/measure/history/test_intervals.py::test_an_unobservable_end_makes_the_interval_unknown`
+      asserts an unobservable end makes the interval unknown whether or not it is
+      recorded, and
+      `test/measure/history/test_intervals.py::test_an_unobservable_kind_on_neither_end_changes_nothing`
+      that an unobservable kind on neither end changes nothing.
+  - id: CEH-07-010
+    priority: MUST_NOT
+    kind: project
+    statement: >-
+      The layer MUST NOT judge an interval against a limit.
+    rationale: >-
+      Judging an interval acceptable is a service-level expectation, which the user
+      does not yet declare. Shipped values would become the numbers cases are judged
+      by.
+    verification: >-
+      `test/measure/history/test_intervals.py::test_the_query_takes_no_limit_and_returns_no_verdict`
+      asserts the query takes no limit and its result carries no verdict.

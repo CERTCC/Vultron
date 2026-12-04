@@ -92,7 +92,7 @@ def _select_with_actor(
             recipients.append((actor_id, record))
         else:
             logger.debug(
-                "case '%s': '%s' is not among the %s recipients (ADR-0114)",
+                "case '%s': '%s' is not among the %s recipients (ADR-0213)",
                 case.id_,
                 actor_id,
                 audience,
