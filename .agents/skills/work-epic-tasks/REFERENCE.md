@@ -3,8 +3,8 @@
 ## Status file
 
 `.claude/work-epic-<EPIC>.json` (gitignored). It records only what GitHub
-cannot: the approved plan, each task's model and wave, parked questions, and
-worktree paths. Update it at every state change. On re-invocation for the same
+cannot: the approved plan, each task's model and wave, parked and queued questions,
+and worktree paths. Update it at every state change. On re-invocation for the same
 Epic, load it and compare with GitHub (issue, PR, branch state). **GitHub
 wins**; tell the user about any mismatch and do not guess.
 
@@ -47,6 +47,7 @@ keep their worktrees until resolved.
 
 ## Report sections
 
-Completed · Parked (with the open question) · Excluded (with reason) · Taken
+Completed · Parked (with the open question) · Queued (each item with its PR,
+answered or not) · Excluded (with reason) · Taken
 elsewhere (planned Bugs another agent claimed first) · Plan changes · New issues
 (type, source task, blocking?) · Worktrees left behind.

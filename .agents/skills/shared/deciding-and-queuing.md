@@ -161,6 +161,19 @@ builder, or a main agent relaying a reviewer) is the first filter:
 - **Otherwise:** rewrite it one level up (§ 3) and queue it. Only that
   sub-agent's work waits, and only when a "no" would discard most of it (§ 6).
 
+A question is any choice a sub-agent hands up, whatever its form: a `Question:`
+block, a reviewer's "decision for you", or a finding that asks you to pick. When
+you do not own the PR body, send the answer back with its source, and the
+sub-agent writes it under "Decisions I made" as your choice, never as the
+maintainer's (§ 8).
+
+The brief that launches a sub-agent sets it up to filter too. It points to
+this file's queue test (§ 2), and it names the kind that briefs have gone wrong
+on: a reading of ambiguous rule wording that changes what actors receive is
+queued, not decided, even when the brief says to "decide from" that rule. It
+marks the maintainer's decisions with a quote or link, and everything else as
+your own choice (§ 8).
+
 ## 10. Where a queued item goes
 
 Every queued item goes in the PR body's "Decisions I made" list, marked
