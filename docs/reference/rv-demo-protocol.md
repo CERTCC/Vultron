@@ -107,7 +107,7 @@ sequenceDiagram
     note over F,CA: ✅ M7 — all participants RM.CLOSED in the Case Actor's store
 ```
 
-A run also contains `Announce(VulnerabilityCase)` from the Case Actor to every participant, which seeds a replica, and `Reject(CaseLedgerEntry)` from a replica to the Case Actor, which reports that an entry arrived before its predecessor and asks for replay.
+A run also contains `Announce(VulnerabilityCase)` from the Case Actor, one to each participant, which seeds a replica, and `Reject(CaseLedgerEntry)` from a replica to the Case Actor, which reports that an entry arrived before its predecessor and asks for replay.
 Both are part of ledger replication rather than of the CVD case, and [Ledger Replication Messages](messages/ledger_replication.md) documents them.
 
 ---
