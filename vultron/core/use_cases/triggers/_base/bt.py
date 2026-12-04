@@ -195,7 +195,9 @@ class SvcBTTriggerBase[TriggerResultT: TriggerResult](ABC):
             wire_render_port=self._wire_render_port,
         )
         tree = with_trigger_lookups(
-            self._with_case_clock_decisions(self._build_tree()),
+            self._with_early_answer(
+                self._with_case_clock_decisions(self._build_tree())
+            ),
             self._input_lookups(),
         )
         context = self._extra_execute_kwargs()
@@ -270,6 +272,19 @@ class SvcBTTriggerBase[TriggerResultT: TriggerResult](ABC):
         :meth:`_prepare` declares nothing here.
         """
         return []
+
+    def _with_early_answer(
+        self, tree: py_trees.behaviour.Behaviour
+    ) -> py_trees.behaviour.Behaviour:
+        """*tree*, behind an arm that may answer the request with nothing run.
+
+        Wraps the case clock decisions and the trigger's own tree, after the
+        lookups: an arm that answers here — a repeat still pending, say
+        (SYNC-11-002) — keeps the clock decisions from acting on the case
+        for a request that changes nothing.  The in-tree counterpart of
+        :meth:`_suppressed_duplicate`.  The default is *tree* itself.
+        """
+        return tree
 
     def _case_trigger_lookups(self) -> list[py_trees.behaviour.Behaviour]:
         """The lookups of a trigger that names a case: its actor, then the case.
@@ -414,7 +429,7 @@ class SvcBTTriggerBase[TriggerResultT: TriggerResult](ABC):
         """The two keys every :class:`ActivityResult` body carries.
 
         ``activity`` is what the tree captured (``None`` when it captured
-        nothing) and ``emitting_actor_id`` the actor ``_prepare()`` resolved.
+        nothing) and ``emitting_actor_id`` the actor ``_prepare()`` set.
         Subtypes that extend the activity body splat this into their result.
         """
         return {

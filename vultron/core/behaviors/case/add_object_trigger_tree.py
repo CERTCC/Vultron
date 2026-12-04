@@ -15,15 +15,18 @@
 
 """Trigger-side behavior tree for add-object-to-case workflows.
 
-The tree classifies the ``Add`` the way a receiver would, answers a repeat
-still pending at the CASE_MANAGER without re-emitting it (SYNC-11-002), and
+The trigger classifies the ``Add`` the way a receiver would among its
+lookups, answers a repeat still pending at the CASE_MANAGER without
+re-emitting it (SYNC-11-002) ahead of anything that acts on the case, and
 otherwise sends the ``Add`` to the CASE_MANAGER alone (PCR-08-005)::
 
-    AddObjectTriggerBT (Sequence)
+    LookupsThen… (Sequence)
+    ├─ … the actor, case and object lookups
     ├─ ClassifyAddedObjectNode       # refuse a type no receiver adds (422)
     └─ SendUnlessPendingRepeat (Selector)
        ├─ AddIsPendingRepeatNode     # SUCCESS: answered, nothing sent
-       └─ SenderSideBT               # Add(object) to the CASE_MANAGER
+       └─ … the case clock decisions, then
+          add_object_trigger_bt      # Add(object) to the CASE_MANAGER
 
 Both nodes read the case and the object from ``/case_id`` and ``/object_id``
 (BTND-01-008), which the trigger runner seeds from the request (BT-25-007).
@@ -47,7 +50,10 @@ from vultron.core.behaviors.helpers import (
     DataLayerActionWithPorts,
     DataLayerConditionWithPorts,
 )
-from vultron.core.behaviors.node_logger import fail_with_error, fail_with_fault
+from vultron.core.behaviors.node_logger import (
+    fail_with_fault,
+    fail_with_reason,
+)
 from vultron.core.behaviors.sender.send_tree import sender_side_bt
 from vultron.core.models.events.base import MessageSemantics
 from vultron.core.models.pending_assertion import suppressed_repeat_reason
@@ -116,8 +122,9 @@ class ClassifyAddedObjectNode(DataLayerActionWithPorts):
         else:
             self._result_out[SEMANTICS_KEY] = semantics
             return Status.SUCCESS
+        # The client's request refused: its facts log at DEBUG (SL-03-003).
         self._result_out["error"] = error
-        return fail_with_error(self, error)
+        return fail_with_reason(self, str(error))
 
 
 class AddIsPendingRepeatNode(DataLayerConditionWithPorts):
@@ -169,15 +176,37 @@ class AddIsPendingRepeatNode(DataLayerConditionWithPorts):
         return Status.SUCCESS
 
 
+def unless_pending_repeat(
+    tree: py_trees.behaviour.Behaviour, result_out: dict[str, object]
+) -> py_trees.behaviour.Behaviour:
+    """*tree*, unless :class:`AddIsPendingRepeatNode` answers first.
+
+    A pending repeat is answered with nothing run, so *tree* — the case
+    clock decisions and the send — acts on the case only for a new ``Add``
+    (SYNC-11-002).
+
+    Args:
+        tree: What a new ``Add`` runs.
+        result_out: The trigger's output dict, holding the semantics
+            :class:`ClassifyAddedObjectNode` recorded.
+
+    Returns:
+        The ``SendUnlessPendingRepeat`` Selector.
+    """
+    return py_trees.composites.Selector(
+        name="SendUnlessPendingRepeat",
+        memory=True,
+        children=[AddIsPendingRepeatNode(result_out), tree],
+    )
+
+
 def add_object_trigger_bt(
     case_id: str,
     activity_builder: Callable[[str], list[str]],
-    result_out: dict[str, object],
 ) -> py_trees.behaviour.Behaviour:
     """Return the trigger-side BT for ``Add(object)[target=VulnerabilityCase]``.
 
-    Classifies the ``Add``, answers a pending repeat with nothing sent, and
-    otherwise routes the ``Add`` to the CASE_MANAGER alone through
+    Routes the ``Add`` to the CASE_MANAGER alone through
     :func:`~vultron.core.behaviors.sender.send_tree.sender_side_bt`
     (PCR-08-001, PCR-08-005).  The tree fails before anything is built or
     queued when the case has no CASE_MANAGER.
@@ -186,26 +215,8 @@ def add_object_trigger_bt(
         case_id: ID of the VulnerabilityCase.
         activity_builder: Closure called with the resolved CASE_MANAGER ID;
             returns the list of outbound activity IDs.
-        result_out: The trigger's output dict: the classified semantics
-            under ``"semantics"``, a refusal under ``"error"``.
 
     Returns:
-        The ``AddObjectTriggerBT`` Sequence.
+        The sender-side tree.
     """
-    return py_trees.composites.Sequence(
-        name="AddObjectTriggerBT",
-        memory=True,
-        children=[
-            ClassifyAddedObjectNode(result_out),
-            py_trees.composites.Selector(
-                name="SendUnlessPendingRepeat",
-                memory=True,
-                children=[
-                    AddIsPendingRepeatNode(result_out),
-                    sender_side_bt(
-                        case_id=case_id, activity_builder=activity_builder
-                    ),
-                ],
-            ),
-        ],
-    )
+    return sender_side_bt(case_id=case_id, activity_builder=activity_builder)

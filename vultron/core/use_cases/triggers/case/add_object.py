@@ -21,7 +21,9 @@ import py_trees.behaviour
 
 from vultron.core.behaviors.case.add_object_trigger_tree import (
     SEMANTICS_KEY,
+    ClassifyAddedObjectNode,
     add_object_trigger_bt,
+    unless_pending_repeat,
 )
 from vultron.core.behaviors.trigger_lookups import RequireStoredObjectNode
 from vultron.core.models.events.base import MessageSemantics
@@ -31,6 +33,7 @@ from vultron.core.use_cases.triggers._base import SvcActivityTriggerBase
 from vultron.core.use_cases.triggers.requests import (
     AddObjectToCaseTriggerRequest,
 )
+from vultron.errors import VultronWiringError
 
 logger = logging.getLogger(__name__)
 
@@ -44,23 +47,22 @@ class SvcAddObjectToCaseUseCase(SvcActivityTriggerBase):
     CASE_MANAGER alone (PCR-08-005), and queues it in the actor's outbox.
     The object must already exist; this use case does not create it.
 
-    Before anything is built, the tree classifies the ``Add`` the way a
-    receiver would.  An object type no receive-side pattern routes as an
-    addition to the case, or one with its own flow (``EmbargoEvent``,
-    an actor, ``CaseStatus``), is refused with
-    ``VultronValidationError`` (422) and nothing is queued (TRIG-10-001).
-    A case with no CASE_MANAGER fails the same way, also before the outbox
-    is written.
+    The last lookup classifies the ``Add`` the way a receiver would.  An
+    object type no receive-side pattern routes as an addition to the case,
+    or one with its own flow (``EmbargoEvent``, an actor, ``CaseStatus``),
+    is refused with ``VultronValidationError`` (422) before anything acts on
+    the case, so nothing is committed or queued (TRIG-10-001).  A case with
+    no CASE_MANAGER fails before the outbox is written.
 
     After queueing, the ``Add`` is recorded in the actor's pending-assertion
     store under its semantics, the semantic type the CASE_MANAGER commits; the
     matching ``Add(CaseLedgerEntry)`` clears it (SYNC-11-002,
     SYNC-11-003).  Adding the same object to the same case again while that
-    assertion is pending is answered by the tree with no activity
-    (``AddIsPendingRepeatNode``).
+    assertion is pending is answered with no activity, ahead of the case
+    clock decisions (``AddIsPendingRepeatNode``, :meth:`_with_early_answer`).
 
     Type-specific wrappers (e.g., ``SvcAddReportToCaseUseCase``) subclass
-    this and replace only :meth:`_prepare` and :meth:`_input_lookups`
+    this and replace only :meth:`_prepare` and :meth:`_stored_object_lookup`
     (TRIG-10-002).
 
     Implements: TRIG-10-001.
@@ -78,8 +80,18 @@ class SvcAddObjectToCaseUseCase(SvcActivityTriggerBase):
     def _input_lookups(self) -> list[py_trees.behaviour.Behaviour]:
         return [
             *self._case_trigger_lookups(),
-            RequireStoredObjectNode(self._result_out),
+            self._stored_object_lookup(),
+            ClassifyAddedObjectNode(self._result_out),
         ]
+
+    def _stored_object_lookup(self) -> py_trees.behaviour.Behaviour:
+        """The lookup that finds the object to add; a wrapper narrows it."""
+        return RequireStoredObjectNode(self._result_out)
+
+    def _with_early_answer(
+        self, tree: py_trees.behaviour.Behaviour
+    ) -> py_trees.behaviour.Behaviour:
+        return unless_pending_repeat(tree, self._result_out)
 
     def _build_tree(self) -> py_trees.behaviour.Behaviour:
         def _build_activities(case_manager_id: str) -> list[str]:
@@ -98,9 +110,7 @@ class SvcAddObjectToCaseUseCase(SvcActivityTriggerBase):
             return [add_id]
 
         return add_object_trigger_bt(
-            case_id=self._case_id,
-            activity_builder=_build_activities,
-            result_out=self._result_out,
+            case_id=self._case_id, activity_builder=_build_activities
         )
 
     def _extra_execute_kwargs(self) -> dict[str, Any]:
@@ -109,8 +119,9 @@ class SvcAddObjectToCaseUseCase(SvcActivityTriggerBase):
     def _handle_result(self) -> None:
         semantics = self._result_out.get(SEMANTICS_KEY)
         if not isinstance(semantics, MessageSemantics):
-            raise TypeError(
-                f"{type(self).__name__}: the tree recorded no classified Add"
+            raise VultronWiringError(
+                f"{type(self).__name__}: the tree recorded no classified Add;"
+                " ClassifyAddedObjectNode runs among its lookups"
             )
         if self._captured.get("activity") is None:
             # A pending repeat, answered with nothing sent (SYNC-11-002).

@@ -20,6 +20,8 @@ fails, so the use case raises what it raised when it read the store before
 the run.
 """
 
+import logging
+
 import py_trees
 import pytest
 from py_trees.common import Status
@@ -30,7 +32,6 @@ from vultron.core.behaviors.act_inputs import tree_inputs
 from vultron.core.behaviors.act_keys import OBJECT_ID, OFFER_ID, REPORT_ID
 from vultron.core.behaviors.report.nodes.offer_lookup import (
     FindOfferedReportNode,
-    RequireOfferAddressedToActorNode,
 )
 from vultron.core.behaviors.trigger_lookups import (
     RecordExecutingActorRMStateNode,
@@ -259,20 +260,51 @@ def test_rm_state_is_the_participants_latest(
     assert out[RecordExecutingActorRMStateNode.RESULT_KEY] is RM.RECEIVED
 
 
+@pytest.mark.spec("SL-03-001")
 def test_rm_state_refuses_a_diverged_participant_index(
-    bt_scenario: BTTestScenario, case: VulnerabilityCase
+    bt_scenario: BTTestScenario,
+    case: VulnerabilityCase,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
-    """An index naming a participant the list lacks is refused, not read."""
+    """An index naming a participant the list lacks is refused, not read.
+
+    A store record that contradicts itself is a fault, logged at WARNING.
+    """
     case.actor_participant_index[ACTOR_ID] = "https://example.org/p/ghost"
     bt_scenario.dl.save(case)
     out: dict[str, object] = {}
 
-    result = bt_scenario.run(
-        RecordExecutingActorRMStateNode(out), case_id=case.id_
-    )
+    with caplog.at_level(logging.DEBUG, logger="vultron"):
+        result = bt_scenario.run(
+            RecordExecutingActorRMStateNode(out), case_id=case.id_
+        )
 
     bt_scenario.assert_failure(result)
     assert isinstance(out["error"], VultronValidationError)
+    assert _warnings_of(caplog, "RecordExecutingActorRMStateNode") == 1
+
+
+@pytest.mark.spec("SL-03-003")
+def test_a_lookup_miss_logs_its_facts_at_debug(
+    bt_scenario: BTTestScenario, caplog: pytest.LogCaptureFixture
+) -> None:
+    """A miss is the client's request refused, never a WARNING fault."""
+    with caplog.at_level(logging.DEBUG, logger="vultron"):
+        result = bt_scenario.run(RequireExecutingActorNode({}))
+
+    bt_scenario.assert_failure(result)
+    assert _warnings_of(caplog, "RequireExecutingActorNode") == 0
+    assert "not found" in caplog.text
+
+
+def _warnings_of(caplog: pytest.LogCaptureFixture, node_class: str) -> int:
+    """How many WARNING-or-above lines *node_class*'s logger wrote."""
+    return sum(
+        1
+        for record in caplog.records
+        if record.name.endswith(f".{node_class}")
+        and record.levelno >= logging.WARNING
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -328,7 +360,7 @@ def test_offered_report_is_published(
     record = _offer_record(report.id_)
     bt_scenario.seed(record)
     probed, probe = BlackboardKeyProbe.after(
-        FindOfferedReportNode({}), REPORT_ID.name
+        FindOfferedReportNode("ack-report", {}), REPORT_ID.name
     )
 
     result = bt_scenario.run(probed, offer_id=record.offer_id)
@@ -338,7 +370,7 @@ def test_offered_report_is_published(
 
 
 def test_offered_report_lookup_declares_offer_in_report_out() -> None:
-    sources = tree_inputs(FindOfferedReportNode({})).sources
+    sources = tree_inputs(FindOfferedReportNode("ack-report", {})).sources
     assert set(sources) == {OFFER_ID, REPORT_ID}
 
 
@@ -348,11 +380,36 @@ def test_an_offer_with_no_record_is_not_found(
 ) -> None:
     out: dict[str, object] = {}
     result = bt_scenario.run(
-        FindOfferedReportNode(out), offer_id="https://example.org/offers/x"
+        FindOfferedReportNode("ack-report", out),
+        offer_id="https://example.org/offers/x",
     )
     bt_scenario.assert_failure(result)
     assert isinstance(out["error"], VultronNotFoundError)
     assert "Offer" in str(out["error"])
+
+
+@pytest.mark.spec("BT-25-009")
+def test_another_type_under_the_record_id_is_refused(
+    bt_scenario: BTTestScenario,
+) -> None:
+    offer_id = "https://example.org/offers/o-1"
+    bt_scenario.seed(
+        make(
+            VulnerabilityReport,
+            id_=VultronOfferRecord.build_id(offer_id),
+            name="Not a record",
+            content="c",
+        )
+    )
+    out: dict[str, object] = {}
+
+    result = bt_scenario.run(
+        FindOfferedReportNode("ack-report", out), offer_id=offer_id
+    )
+
+    bt_scenario.assert_failure(result)
+    assert isinstance(out["error"], VultronValidationError)
+    assert "Expected VultronOfferRecord" in str(out["error"])
 
 
 @pytest.mark.spec("BT-25-009")
@@ -364,7 +421,7 @@ def test_a_record_naming_no_stored_report_is_not_found(
     out: dict[str, object] = {}
 
     result = bt_scenario.run(
-        FindOfferedReportNode(out), offer_id=record.offer_id
+        FindOfferedReportNode("ack-report", out), offer_id=record.offer_id
     )
 
     bt_scenario.assert_failure(result)
@@ -380,7 +437,7 @@ def test_a_record_naming_a_non_report_is_refused(
     out: dict[str, object] = {}
 
     result = bt_scenario.run(
-        FindOfferedReportNode(out), offer_id=record.offer_id
+        FindOfferedReportNode("ack-report", out), offer_id=record.offer_id
     )
 
     bt_scenario.assert_failure(result)
@@ -397,7 +454,7 @@ def test_an_actor_the_offer_was_sent_to_may_answer_it(
     out: dict[str, object] = {}
 
     result = bt_scenario.run(
-        RequireOfferAddressedToActorNode("ack-report", out),
+        FindOfferedReportNode("ack-report", out),
         offer_id=record.offer_id,
     )
 
@@ -414,7 +471,7 @@ def test_an_actor_the_offer_was_not_sent_to_is_refused(
     out: dict[str, object] = {}
 
     result = bt_scenario.run(
-        RequireOfferAddressedToActorNode("ack-report", out),
+        FindOfferedReportNode("ack-report", out),
         offer_id=record.offer_id,
     )
 
@@ -423,3 +480,21 @@ def test_an_actor_the_offer_was_not_sent_to_is_refused(
     assert isinstance(error, VultronValidationError)
     assert "ack-report refused" in str(error)
     assert "full-case Invite" in str(error)
+
+
+@pytest.mark.spec("CM-11-020")
+def test_a_missing_report_is_refused_before_the_addressee(
+    bt_scenario: BTTestScenario,
+) -> None:
+    """The record and its report are found first, then the addressee."""
+    record = _offer_record("https://example.org/reports/gone", to=[OTHER_ID])
+    bt_scenario.seed(record)
+    out: dict[str, object] = {}
+
+    result = bt_scenario.run(
+        FindOfferedReportNode("ack-report", out), offer_id=record.offer_id
+    )
+
+    bt_scenario.assert_failure(result)
+    assert isinstance(out["error"], VultronNotFoundError)
+    assert "VulnerabilityReport" in str(out["error"])

@@ -87,10 +87,11 @@ Trigger (actor-initiated action):
 HTTP POST /actors/{actor_id}/trigger/{verb}  (or /actors/{actor_id}/demo/{verb} for demo-only verbs)
   -> trigger router                `vultron/adapters/driving/fastapi/routers/trigger_*.py`, `demo_triggers.py`
   -> run_trigger()                 `vultron/adapters/driving/fastapi/trigger_runner.py`
+  -> with_full_actor_id()          `vultron/adapters/driving/fastapi/actor_reference.py` (short actor id -> full id; unknown actor -> 404)
   -> with_full_case_id()           `vultron/adapters/driving/fastapi/case_reference.py` (short case id -> full id; unknown case -> 404)
   -> TriggerDispatcher port        `vultron/core/ports/trigger_dispatcher.py`
   -> RegistryTriggerDispatcher     `vultron/core/trigger_dispatcher.py` (row from `TRIGGER_REGISTRY`)
-  -> Svc*UseCase.execute()         `vultron/core/use_cases/triggers/` (BT-backed via `SvcBTTriggerBase`)
+  -> Svc*UseCase.execute()         `vultron/core/use_cases/triggers/` (BT-backed via `SvcBTTriggerBase`; lookup nodes in `vultron/core/behaviors/trigger_lookups.py` find what the request names)
   -> TriggerResult subtype -> response model; outbox drain of the emitting actor scheduled
 ```
 

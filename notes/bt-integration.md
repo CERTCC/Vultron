@@ -13,7 +13,9 @@ description: >
   gets, why the authority boolean has one source and the two ingredient
   spellings that are forbidden, why a tree's shape is fixed by its act and a
   node never runs a tree of its own, how a tree declares its per-act inputs and
-  where each is seeded or looked up, and how to translate a simulator tree.
+  where each is seeded or looked up, how a trigger finds what its request names
+  with lookup nodes ahead of its clock decisions, and how to translate a
+  simulator tree.
 related_specs:
   - specs/behavior-tree-integration.yaml
   - specs/behavior-tree-node-design.yaml
@@ -299,6 +301,17 @@ leaves subtrees no walk can reach.
   node declared (ADR-0195). Pinned by
   `test/architecture/test_received_use_cases_reach_no_store.py` and
   `test_received_readers_return_no_refusal.py`.
+- **A trigger use case only sets up and starts its tree** (BT-25-009).
+  `_prepare()` copies the request. Each value it names by id (the actor, the
+  case, a stored object, an Offer's report) is found by a `TriggerLookupNode`
+  (`behaviors/trigger_lookups.py`) from `_input_lookups()`, run ahead of the
+  clock decisions; a miss records the trigger's own error and logs at DEBUG.
+  An arm that answers with nothing run, such as a pending repeat, goes in
+  `_with_early_answer()`, behind the lookups and ahead of the clock decisions.
+  Reason: a pre-run read puts a store call in the use case, and a check behind
+  the clock decisions lets them commit for a request that is then refused.
+  Pinned by `test/architecture/test_trigger_use_cases_reach_no_store.py`;
+  delete an entry when its trigger moves, never add one.
 - **Declare a key only once the composed tree has one source for it**
   (BT-25-011). The check counts every publisher in the tree, scopes included.
   So a case trigger cannot declare `/case_id` seeded while the clock-decision

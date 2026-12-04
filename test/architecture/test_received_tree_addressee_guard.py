@@ -100,7 +100,7 @@ OTHER_TO_COMPARISONS: frozenset[_Site] = frozenset(
         # no received copy, as the trigger use cases this scan skips do.
         (
             "vultron/core/behaviors/report/nodes/offer_lookup.py",
-            "update",
+            "_require_addressee",
         ),
     }
 )

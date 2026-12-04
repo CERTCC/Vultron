@@ -33,7 +33,6 @@ from pydantic import BaseModel
 
 from vultron.core.behaviors.report.nodes.offer_lookup import (
     FindOfferedReportNode,
-    RequireOfferAddressedToActorNode,
 )
 from vultron.core.behaviors.report.trigger_report_trees import (
     create_ack_report_trigger_tree,
@@ -85,13 +84,12 @@ def _report_lookups(
     """The lookups every Offer-answering report trigger runs first.
 
     The executing actor, then the report the named Offer carried, which the
-    tree's report nodes read from ``/report_id`` (BT-25-009), then the check
-    that the Offer was sent to this actor (CM-11-020).
+    tree's report nodes read from ``/report_id`` (BT-25-009), refusing an
+    actor the Offer was not sent to (CM-11-020).
     """
     return [
         RequireExecutingActorNode(result_out),
-        FindOfferedReportNode(result_out),
-        RequireOfferAddressedToActorNode(trigger, result_out),
+        FindOfferedReportNode(trigger, result_out),
     ]
 
 

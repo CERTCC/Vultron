@@ -55,7 +55,10 @@ from vultron.core.behaviors.act_keys import (
     ActKey,
 )
 from vultron.core.behaviors.helpers import DataLayerConditionWithPorts
-from vultron.core.behaviors.node_logger import fail_with_error
+from vultron.core.behaviors.node_logger import (
+    fail_with_fault,
+    fail_with_reason,
+)
 from vultron.core.services.participant_rm_state import (
     current_participant_rm_state,
 )
@@ -79,11 +82,14 @@ __all__ = [
 class TriggerLookupNode(DataLayerConditionWithPorts):
     """Base of a trigger's lookups: find a stored value or refuse the request.
 
-    A subclass names the per-act keys it reads in :attr:`SEEDED` and the keys
-    it publishes in :attr:`PUBLISHED`; the constructor declares both on the
-    node (BT-25-006), so a tree that holds the lookup is seeded and checked
-    for it (BT-25-007, BT-25-011).  A miss goes through :meth:`_refuse`,
-    which records the error for the trigger to re-raise.
+    A subclass names the per-act keys it reads in :attr:`READS`, those of
+    them the runner seeds in :attr:`SEEDED`, and the keys it publishes in
+    :attr:`PUBLISHED`.  The class gets one input port per read key and one
+    output port per published key, each bound to its key's path; the
+    constructor declares the seeded and published keys on the node
+    (BT-25-006), so a tree that holds the lookup is seeded and checked for
+    them (BT-25-007, BT-25-011).  A miss goes through :meth:`_refuse`, which
+    records the error for the trigger to re-raise.
 
     Args:
         result_out: The trigger's output dict; a refusal sets its
@@ -91,10 +97,23 @@ class TriggerLookupNode(DataLayerConditionWithPorts):
         name: Node name; defaults to the class name.
     """
 
-    #: The per-act keys this lookup reads, seeded from the trigger request.
+    #: The per-act keys this lookup reads.
+    READS: ClassVar[tuple[ActKey, ...]] = ()
+    #: The keys of :attr:`READS` the runner seeds from the trigger request.
     SEEDED: ClassVar[tuple[ActKey, ...]] = ()
     #: The per-act keys this lookup publishes for the rest of the tree.
     PUBLISHED: ClassVar[tuple[ActKey, ...]] = ()
+
+    def __init_subclass__(cls, **kwargs: Any) -> None:
+        super().__init_subclass__(**kwargs)
+        cls.INPUT_PORTS = {
+            **DataLayerConditionWithPorts.INPUT_PORTS,
+            **act_key_ports(*cls.READS),
+        }
+        cls.OUTPUT_PORTS = {
+            key.name: PortInformation(data_type=str, required=True)
+            for key in cls.PUBLISHED
+        }
 
     def __init__(
         self, result_out: dict[str, object], name: str | None = None
@@ -103,10 +122,21 @@ class TriggerLookupNode(DataLayerConditionWithPorts):
         self._result_out = result_out
         declare_inputs(self, seeded=self.SEEDED, published=self.PUBLISHED)
 
-    def _refuse(self, error: VultronError) -> Status:
-        """Record *error* for the trigger to re-raise, and fail."""
+    @classmethod
+    def _domain_port_remappings(cls) -> dict[str, str]:
+        return act_key_remappings(*cls.READS, *cls.PUBLISHED)
+
+    def _refuse(self, error: VultronError, *, fault: bool = False) -> Status:
+        """Record *error* for the trigger to re-raise, and fail.
+
+        A lookup's miss is the client's request refused, so its facts log
+        at DEBUG (SL-03-003); a *fault* — a store record that contradicts
+        itself — logs at WARNING (SL-03-001).
+        """
         self._result_out["error"] = error
-        return fail_with_error(self, error)
+        if fault:
+            return fail_with_fault(self, str(error))
+        return fail_with_reason(self, str(error))
 
 
 class RequireExecutingActorNode(TriggerLookupNode):
@@ -139,14 +169,7 @@ class RequireTriggerCaseNode(TriggerLookupNode):
     case parameter.
     """
 
-    INPUT_PORTS: dict[str, PortInformation] = {
-        **DataLayerConditionWithPorts.INPUT_PORTS,
-        **act_key_ports(CASE_ID),
-    }
-
-    @classmethod
-    def _domain_port_remappings(cls) -> dict[str, str]:
-        return act_key_remappings(CASE_ID)
+    READS = (CASE_ID,)
 
     def update(self) -> Status:
         if (f := self._require_datalayer()) is not None:
@@ -173,7 +196,7 @@ class _RequireStoredNode(TriggerLookupNode):
     """
 
     #: The key the object's id is read from; a subclass names it, and it
-    #: becomes the node's one input port and seeded key.
+    #: becomes the node's one read and seeded key.
     KEY: ClassVar[ActKey | None] = None
     #: The resource the not-found error names.
     RESOURCE: ClassVar[str]
@@ -181,17 +204,9 @@ class _RequireStoredNode(TriggerLookupNode):
     TYPE_NAME: ClassVar[str | None] = None
 
     def __init_subclass__(cls, **kwargs: Any) -> None:
-        super().__init_subclass__(**kwargs)
         if cls.KEY is not None:
-            cls.INPUT_PORTS = {
-                **DataLayerConditionWithPorts.INPUT_PORTS,
-                **act_key_ports(cls.KEY),
-            }
-            cls.SEEDED = (cls.KEY,)
-
-    @classmethod
-    def _domain_port_remappings(cls) -> dict[str, str]:
-        return act_key_remappings(cls.KEY) if cls.KEY is not None else {}
+            cls.READS = cls.SEEDED = (cls.KEY,)
+        super().__init_subclass__(**kwargs)
 
     def update(self) -> Status:
         if (f := self._require_datalayer()) is not None:
@@ -243,17 +258,10 @@ class RecordExecutingActorRMStateNode(TriggerLookupNode):
     ``/case_id`` is seeded as :class:`RequireTriggerCaseNode`'s is.
     """
 
-    INPUT_PORTS: dict[str, PortInformation] = {
-        **DataLayerConditionWithPorts.INPUT_PORTS,
-        **act_key_ports(CASE_ID),
-    }
+    READS = (CASE_ID,)
 
     #: The ``result_out`` key the state is recorded under.
     RESULT_KEY: ClassVar[str] = "rm_before"
-
-    @classmethod
-    def _domain_port_remappings(cls) -> dict[str, str]:
-        return act_key_remappings(CASE_ID)
 
     def update(self) -> Status:
         if (f := self._require_datalayer_and_actor()) is not None:
@@ -270,7 +278,7 @@ class RecordExecutingActorRMStateNode(TriggerLookupNode):
                 case, self.actor_id, self.datalayer
             )
         except VultronValidationError as exc:
-            return self._refuse(exc)
+            return self._refuse(exc, fault=True)
         self._result_out[self.RESULT_KEY] = state
         return Status.SUCCESS
 

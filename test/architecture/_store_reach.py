@@ -14,25 +14,15 @@
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 """Find each place a use case reaches the store instead of handing it on.
 
-The scan behind BT-25-009's two checks — a received use case, and a trigger
-use case, reads no store outside its tree (ADR-0195, ADR-0207).  A
-:class:`StoreRule` names what differs between them: the package a store may
-be handed into, the runner it is handed to, and whether the bridge itself is
-off limits.
-
-A *store* here is a parameter annotated with a persistence port
-(``...Persistence``, ``DataLayer``) or named ``dl`` / ``datalayer``, and any
-``self`` attribute assigned one.  Each use of a store must be one of:
-
-- the value of a ``self.<attr> = <store>`` assignment (the constructor
-  keeping it);
-- an argument of the rule's runner, of ``super().__init__``, or of a
-  function or class defined in the rule's package (a sibling use case or a
-  shared runner helper, whose own parameters the scan checks in turn).
-
-Every other use is a :class:`StoreUse`: a method call or attribute read on
-the store (``self._dl.read(...)``), or the store passed to any other
-callable (a reader such as ``announced_ledger_entry(self._dl, ...)``).
+The scan behind BT-25-009's checks that a received or trigger use case reads
+no store outside its tree (ADR-0195, ADR-0207); a :class:`StoreRule` names
+what differs between them.  A *store* is a parameter annotated with a
+persistence port or named ``dl`` / ``datalayer``, and any ``self`` attribute
+assigned one.  A use may keep it (``self.<attr> = <store>``) or hand it to
+the rule's runner, ``super().__init__``, or a callable defined in the rule's
+package, whose parameters are checked in turn.  Every other use — a call or
+attribute read on the store, or the store passed to any other callable — is
+a :class:`StoreUse`.
 """
 
 import ast

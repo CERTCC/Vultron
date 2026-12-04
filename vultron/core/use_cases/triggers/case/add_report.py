@@ -42,8 +42,5 @@ class SvcAddReportToCaseUseCase(SvcAddObjectToCaseUseCase):
         self._case_id = request.case_id
         self._object_id = request.report_id
 
-    def _input_lookups(self) -> list[py_trees.behaviour.Behaviour]:
-        return [
-            *self._case_trigger_lookups(),
-            RequireStoredReportNode(self._result_out),
-        ]
+    def _stored_object_lookup(self) -> py_trees.behaviour.Behaviour:
+        return RequireStoredReportNode(self._result_out)

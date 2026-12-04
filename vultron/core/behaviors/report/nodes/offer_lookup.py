@@ -12,122 +12,61 @@
 #  ("Third Party Software"). See LICENSE.md for more details.
 #  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
-"""The lookups a report trigger tree runs first: the Offer and its report.
+"""The lookup a report trigger tree runs first: the Offer and its report.
 
 A report trigger names the ``Offer(VulnerabilityReport)`` it answers, never
 the report, and only this store's ``VultronOfferRecord`` knows which report
 the Offer carried (ADR-0035, DL-06-001).  So the report is a per-act value a
 lookup node finds (BT-25-009): :class:`FindOfferedReportNode` reads the
-record by ``/offer_id`` and publishes ``/report_id`` for every report node
-after it (BTND-01-008).  :class:`RequireOfferAddressedToActorNode` then
-refuses an actor the Offer was not sent to (CM-11-020).
+record by ``/offer_id``, refuses an actor the Offer was not sent to
+(CM-11-020), and publishes ``/report_id`` for every report node after it
+(BTND-01-008).
 """
 
 from py_trees.common import Status
-from py_trees.ports import PortInformation
 
-from vultron.core.behaviors.act_key_ports import (
-    act_key_ports,
-    act_key_remappings,
-    act_value,
-)
+from vultron.core.behaviors.act_key_ports import act_value
 from vultron.core.behaviors.act_keys import OFFER_ID, REPORT_ID
-from vultron.core.behaviors.helpers import DataLayerConditionWithPorts
 from vultron.core.behaviors.trigger_lookups import TriggerLookupNode
 from vultron.core.models.offer_record import VultronOfferRecord
 from vultron.core.models.report import VulnerabilityReport
 from vultron.core.predicates.addressing import is_addressed_to
-from vultron.errors import VultronNotFoundError, VultronValidationError
+from vultron.errors import (
+    VultronError,
+    VultronNotFoundError,
+    VultronValidationError,
+)
 
-__all__ = ["FindOfferedReportNode", "RequireOfferAddressedToActorNode"]
+__all__ = ["FindOfferedReportNode"]
 
 
 class FindOfferedReportNode(TriggerLookupNode):
     """Find the report the named Offer carried, and publish ``/report_id``.
 
     Reads ``/offer_id``, seeded from the request, and refuses with the
-    trigger's not-found or validation result when this store holds no
-    ``VultronOfferRecord`` for the Offer (``VultronNotFoundError("Offer",
-    …)``), holds something else under the record's id, holds no report under
-    the id the record names (``VultronNotFoundError("VulnerabilityReport",
-    …)``), or holds something other than a report there.  The report is read
+    trigger's not-found or validation result, in this order, when this store
+    holds no ``VultronOfferRecord`` for the Offer (``VultronNotFoundError(
+    "Offer", …)``) or something else under the record's id, holds no report
+    under the id the record names (``VultronNotFoundError(
+    "VulnerabilityReport", …)``) or something other than a report there, or
+    the executing actor is not one the Offer was sent to.  The report is read
     from the core record, never by re-reading the stored wire Offer
     (ADR-0035, DL-06-001).
-    """
-
-    SEEDED = (OFFER_ID,)
-    PUBLISHED = (REPORT_ID,)
-    INPUT_PORTS: dict[str, PortInformation] = {
-        **DataLayerConditionWithPorts.INPUT_PORTS,
-        **act_key_ports(OFFER_ID),
-    }
-    OUTPUT_PORTS: dict[str, PortInformation] = {
-        REPORT_ID.name: PortInformation(data_type=str, required=True),
-    }
-
-    @classmethod
-    def _domain_port_remappings(cls) -> dict[str, str]:
-        return act_key_remappings(OFFER_ID, REPORT_ID)
-
-    def update(self) -> Status:
-        if (f := self._require_datalayer()) is not None:
-            return f
-        assert self.datalayer is not None
-        offer_id = act_value(self, OFFER_ID, str)
-        record = self.datalayer.read(VultronOfferRecord.build_id(offer_id))
-        if record is None:
-            return self._refuse(VultronNotFoundError("Offer", offer_id))
-        if not isinstance(record, VultronOfferRecord):
-            return self._refuse(
-                VultronValidationError(
-                    f"Expected VultronOfferRecord for offer '{offer_id}', "
-                    f"got type '{getattr(record, 'type_', 'unknown')}'."
-                )
-            )
-        report = self.datalayer.read(record.report_id)
-        if report is None:
-            return self._refuse(
-                VultronNotFoundError("VulnerabilityReport", record.report_id)
-            )
-        if not isinstance(report, VulnerabilityReport):
-            return self._refuse(
-                VultronValidationError(
-                    f"Expected VulnerabilityReport '{record.report_id}', "
-                    f"got type '{getattr(report, 'type_', 'unknown')}'."
-                )
-            )
-        self._set_output(REPORT_ID.name, report.id_)
-        self.logger.debug(
-            "%s: offer '%s' carried report '%s'",
-            self.name,
-            offer_id,
-            report.id_,
-        )
-        return Status.SUCCESS
-
-
-class RequireOfferAddressedToActorNode(TriggerLookupNode):
-    """Refuse a report trigger from an actor the Offer was not sent to.
 
     Only a ``to`` recipient of the ``Offer(VulnerabilityReport)`` answers it
     (HP-09-001).  A participant that joined through an Invite never received
     that Offer, so the record's ``offer_to`` does not name it; it judges the
     case by replying to the full-case Invite (CM-11-020, CM-11-011,
-    ADR-0121).  Refuses with ``VultronValidationError`` (HTTP 422).  Runs
-    after :class:`FindOfferedReportNode`, which refuses a missing record
-    first.
+    ADR-0121), and is refused with ``VultronValidationError`` (HTTP 422).
 
     Args:
-        trigger: The trigger's verb, for the refusal message.
+        trigger: The trigger's verb, for the addressee refusal's message.
         result_out: As :class:`TriggerLookupNode`.
         name: As :class:`TriggerLookupNode`.
     """
 
-    SEEDED = (OFFER_ID,)
-    INPUT_PORTS: dict[str, PortInformation] = {
-        **DataLayerConditionWithPorts.INPUT_PORTS,
-        **act_key_ports(OFFER_ID),
-    }
+    READS = SEEDED = (OFFER_ID,)
+    PUBLISHED = (REPORT_ID,)
 
     def __init__(
         self,
@@ -138,27 +77,65 @@ class RequireOfferAddressedToActorNode(TriggerLookupNode):
         super().__init__(result_out, name=name)
         self._trigger = trigger
 
-    @classmethod
-    def _domain_port_remappings(cls) -> dict[str, str]:
-        return act_key_remappings(OFFER_ID)
-
     def update(self) -> Status:
         if (f := self._require_datalayer_and_actor()) is not None:
             return f
-        assert self.datalayer is not None
-        assert self.actor_id is not None
         offer_id = act_value(self, OFFER_ID, str)
-        record = self.datalayer.read(VultronOfferRecord.build_id(offer_id))
-        if not isinstance(record, VultronOfferRecord):
-            return self._refuse(VultronNotFoundError("Offer", offer_id))
-        if is_addressed_to(self.actor_id, record.offer_to):
-            return Status.SUCCESS
-        return self._refuse(
-            VultronValidationError(
-                f"{self._trigger} refused: actor '{self.actor_id}' was not"
-                f" sent offer '{record.offer_id}'. A participant that joined"
-                " the case through an Invite judges the case by replying to"
-                " the full-case Invite, not by answering the original report"
-                " Offer (CM-11-020)."
-            )
+        try:
+            record = self._offer_record(offer_id)
+            report_id = self._offered_report_id(record)
+            self._require_addressee(record)
+        except (VultronNotFoundError, VultronValidationError) as exc:
+            return self._refuse(exc)
+        self._set_output(REPORT_ID.name, report_id)
+        self.logger.debug(
+            "%s: offer '%s' carried report '%s'",
+            self.name,
+            offer_id,
+            report_id,
         )
+        return Status.SUCCESS
+
+    def _read(self, object_id: str) -> object | None:
+        assert self.datalayer is not None
+        return self.datalayer.read(object_id)
+
+    def _offer_record(self, offer_id: str) -> VultronOfferRecord:
+        record = self._read(VultronOfferRecord.build_id(offer_id))
+        if record is None:
+            raise VultronNotFoundError("Offer", offer_id)
+        if not isinstance(record, VultronOfferRecord):
+            raise _wrong_type(
+                f"VultronOfferRecord for offer '{offer_id}'", record
+            )
+        return record
+
+    def _offered_report_id(self, record: VultronOfferRecord) -> str:
+        report = self._read(record.report_id)
+        if report is None:
+            raise VultronNotFoundError("VulnerabilityReport", record.report_id)
+        if not isinstance(report, VulnerabilityReport):
+            raise _wrong_type(
+                f"VulnerabilityReport '{record.report_id}'", report
+            )
+        return report.id_
+
+    def _require_addressee(self, record: VultronOfferRecord) -> None:
+        assert self.actor_id is not None
+        if is_addressed_to(self.actor_id, record.offer_to):
+            return
+        raise VultronValidationError(
+            f"{self._trigger} refused: actor '{self.actor_id}' was not"
+            f" sent offer '{record.offer_id}'. A participant that joined"
+            " the case through an Invite judges the case by replying to"
+            " the full-case Invite, not by answering the original report"
+            " Offer (CM-11-020)."
+        )
+
+
+def _wrong_type(expected: str, found: object) -> VultronError:
+    """The refusal for a stored record of another type than *expected*."""
+    return VultronValidationError(
+        f"Expected {expected}, "
+        f"got type '{getattr(found, 'type_', 'unknown')}'."
+    )
