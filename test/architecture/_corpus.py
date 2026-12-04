@@ -28,7 +28,7 @@ import gc
 import inspect
 import os
 import re
-from collections.abc import Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from pathlib import Path
 
 #: Repository root (two levels above ``test/architecture/``).
@@ -215,16 +215,18 @@ def release_trees() -> None:
     _definitions.clear()
 
 
-def _get_tree(path: Path, *, keep: bool = True) -> ast.AST | None:
-    """Return the cached AST for *path*, parsing on first access.
+def _parse(
+    path: Path, read: Callable[[Path], str | None], *, keep: bool
+) -> ast.AST | None:
+    """The tree of *path*: the cached one, or a parse of what *read* gives.
 
-    With ``keep=False`` a tree not yet cached is parsed and returned without
-    being cached, for a one-pass scan (see :func:`all_trees`).
+    ``None`` for a file *read* gives no text for, or that does not parse.
+    With *keep* a new tree is cached until :func:`release_trees`.
     """
     tree = _ast_cache.get(path)
     if tree is not None:
         return tree
-    source = _source(path)
+    source = read(path)
     if source is None:
         return None
     try:
@@ -236,6 +238,20 @@ def _get_tree(path: Path, *, keep: bool = True) -> ast.AST | None:
     return tree
 
 
+def _get_tree(path: Path, *, keep: bool = True) -> ast.AST | None:
+    """Return the cached AST for *path*, parsing on first access.
+
+    With ``keep=False`` a tree not yet cached is parsed and returned without
+    being cached, for a one-pass scan (see :func:`all_trees`).
+    """
+    return _parse(path, _source, keep=keep)
+
+
+def _read_listed_once(path: Path) -> str | None:
+    """:func:`read_once` for a listed path, ``None`` for any other."""
+    return read_once(path) if path in _listed() else None
+
+
 def parse_once(path: Path) -> ast.AST | None:
     """Parse listed file *path* holding neither its text nor its tree.
 
@@ -245,18 +261,7 @@ def parse_once(path: Path) -> ast.AST | None:
     ``None`` for a file that is not listed, cannot be read, or does not
     parse.
     """
-    tree = _ast_cache.get(path)
-    if tree is not None:
-        return tree
-    if path not in _listed():
-        return None
-    source = read_once(path)
-    if source is None:
-        return None
-    try:
-        return ast.parse(source, filename=str(path))
-    except SyntaxError:
-        return None
+    return _parse(path, _read_listed_once, keep=False)
 
 
 # ---------------------------------------------------------------------------

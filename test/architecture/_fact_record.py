@@ -57,7 +57,7 @@ import fcntl
 import functools
 import json
 import os
-from collections.abc import Iterable, Iterator, Mapping
+from collections.abc import Iterable, Iterator, Mapping, Sequence
 from pathlib import Path
 from typing import NamedTuple
 
@@ -237,20 +237,31 @@ def build(roots: Iterable[Path]) -> dict[Path, FileFacts]:
     return record
 
 
-def _encode(record: Mapping[Path, FileFacts]) -> str:
-    """*record* as compact JSON, keyed by absolute path."""
+def _encode(roots: Sequence[Path], record: Mapping[Path, FileFacts]) -> str:
+    """*record* of *roots* as compact JSON, keyed by absolute path."""
     return json.dumps(
-        {str(path): facts for path, facts in record.items()},
+        {
+            "roots": [str(root) for root in roots],
+            "files": {str(path): facts for path, facts in record.items()},
+        },
         separators=(",", ":"),
     )
 
 
-def _decode(text: str) -> dict[Path, FileFacts]:
-    """The record :func:`_encode` wrote, with each repeated name held once.
+def _decode(text: str, roots: Sequence[Path]) -> dict[Path, FileFacts]:
+    """The record of *roots* :func:`_encode` wrote, each repeated name held
+    once.
 
     JSON gives every occurrence of a name its own string; sharing one
-    object per distinct value halves the loaded record.
+    object per distinct value halves the loaded record.  A record of other
+    roots is refused: one run directory holds one record, so answering from
+    it would answer for files the caller did not ask about.
     """
+    stored = json.loads(text)
+    if stored["roots"] != [str(root) for root in roots]:
+        raise ValueError(
+            f"the record holds roots {stored['roots']}, not {list(roots)}"
+        )
     shared: dict[str, str] = {}
 
     def one(value: str) -> str:
@@ -260,9 +271,9 @@ def _decode(text: str) -> dict[Path, FileFacts]:
         return tuple(map(one, values))
 
     record: dict[Path, FileFacts] = {}
-    for path, (imports, calls, classes, decorated, strings) in json.loads(
-        text
-    ).items():
+    for path, (imports, calls, classes, decorated, strings) in stored[
+        "files"
+    ].items():
         record[Path(path)] = FileFacts(
             names(imports),
             names(calls),
@@ -279,7 +290,7 @@ def _decode(text: str) -> dict[Path, FileFacts]:
     return record
 
 
-def ensure_record(directory: Path, roots: Iterable[Path]) -> bool:
+def ensure_record(directory: Path, roots: Sequence[Path]) -> bool:
     """Build the record of *roots* in *directory* unless it is there.
 
     ``True`` when this call built it.  The lock is an ``flock`` on the
@@ -296,7 +307,7 @@ def ensure_record(directory: Path, roots: Iterable[Path]) -> bool:
             return False
         partial = directory / f".{RECORD_NAME}.{os.getpid()}.partial"
         try:
-            partial.write_text(_encode(build(roots)), encoding="utf-8")
+            partial.write_text(_encode(roots, build(roots)), encoding="utf-8")
             os.replace(partial, target)
         finally:
             partial.unlink(missing_ok=True)
@@ -306,14 +317,18 @@ def ensure_record(directory: Path, roots: Iterable[Path]) -> bool:
 
 
 def load_record(
-    directory: Path | None, roots: Iterable[Path]
+    directory: Path | None, roots: Sequence[Path]
 ) -> dict[Path, FileFacts]:
     """The record of *roots*: read from *directory*, built there first if
-    absent, or built in memory when *directory* is ``None``."""
+    absent, or built in memory when *directory* is ``None``.
+
+    ``ValueError`` when *directory* already holds a record of other roots.
+    """
     if directory is None:
         return build(roots)
     ensure_record(directory, roots)
-    return _decode((directory / RECORD_NAME).read_text(encoding="utf-8"))
+    text = (directory / RECORD_NAME).read_text(encoding="utf-8")
+    return _decode(text, roots)
 
 
 @functools.cache

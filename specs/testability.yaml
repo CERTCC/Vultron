@@ -712,9 +712,11 @@ groups:
     verification: >-
       `test_one_process_builds_the_record_for_every_xdist_worker` in
       `test/architecture/test_fact_record.py` fails unless the record is in the
-      session's own base temp directory, and
+      session's own base temp directory. `test_the_record_appears_only_by_its_rename`
+      fails unless no file has the record's name until one rename moves the finished
+      partial file onto it, and
       `test_a_failed_build_leaves_nothing_and_releases_the_lock` fails on a partial
-      file left by a build that raises.
+      file left by a build or a rename that raises.
     relationships:
     - rel_type: refines
       spec_id: TB-13-011

@@ -112,6 +112,13 @@ def test_a_listed_file_that_cannot_be_read_is_tried_once(
     assert calls == [_LISTED]
     with pytest.raises(KeyError):
         _corpus.source_of(_LISTED)
+    # Listing reads no text, so the file is listed, but every text and tree
+    # query leaves it out.
+    assert _LISTED in _corpus.paths_under(_LISTED.parent)
+    assert _LISTED not in dict(_corpus.all_sources(_LISTED.parent))
+    assert not list(_corpus.sources_mentioning("def ", under=_LISTED))
+    monkeypatch.delitem(_corpus._ast_cache, _LISTED, raising=False)
+    assert _corpus.function_definition(_corpus.release_trees) is None
 
 
 def test_an_unlisted_file_is_never_read(tmp_path: Path) -> None:

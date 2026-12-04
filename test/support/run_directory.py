@@ -32,10 +32,10 @@ from pathlib import Path
 
 import pytest
 
-#: One resolver per configured session, innermost last: a session run
-#: in-process inside another (``pytester.runpytest``) ends without taking
-#: the outer one's directory with it.
-_resolvers: list[Callable[[], Path]] = []
+#: One resolver per configured session, innermost last, with the config it
+#: serves: a session run in-process inside another (``pytester.runpytest``)
+#: ends without taking the outer one's directory with it.
+_resolvers: list[tuple[pytest.Config, Callable[[], Path]]] = []
 
 
 def run_directory(basetemp: Path, *, xdist_worker: bool) -> Path:
@@ -60,7 +60,7 @@ def _base_temp_factory(config: pytest.Config) -> pytest.TempPathFactory:
 
 def use(config: pytest.Config) -> None:
     """Make *config*'s run the one :func:`shared_run_directory` answers for,
-    until :func:`clear`."""
+    until :func:`clear` with the same *config*."""
 
     def resolve() -> Path:
         return run_directory(
@@ -68,15 +68,19 @@ def use(config: pytest.Config) -> None:
             xdist_worker=hasattr(config, "workerinput"),
         )
 
-    _resolvers.append(resolve)
+    _resolvers.append((config, resolve))
 
 
-def clear() -> None:
-    """Forget the innermost run, for ``pytest_unconfigure``."""
-    if _resolvers:
-        _resolvers.pop()
+def clear(config: pytest.Config) -> None:
+    """Forget *config*'s run, for ``pytest_unconfigure``.
+
+    A config that never reached :func:`use`, because an earlier step of
+    ``pytest_configure`` raised, forgets nothing, so an outer session's run
+    stands.
+    """
+    _resolvers[:] = [entry for entry in _resolvers if entry[0] is not config]
 
 
 def shared_run_directory() -> Path | None:
     """The current run's shared directory, or ``None`` outside a session."""
-    return _resolvers[-1]() if _resolvers else None
+    return _resolvers[-1][1]() if _resolvers else None

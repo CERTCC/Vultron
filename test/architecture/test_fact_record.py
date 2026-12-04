@@ -23,6 +23,7 @@ Spec: ``specs/testability.yaml`` TB-13-010 through TB-13-013.
 """
 
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -169,22 +170,59 @@ def test_a_run_s_record_is_loaded_once_per_process(
         _fact_record._record_for.cache_clear()
 
 
-@pytest.mark.spec("TB-13-012")
+@pytest.mark.spec("TB-13-012", "TB-13-013")
+@pytest.mark.parametrize("failing", ["build", "replace"])
 def test_a_failed_build_leaves_nothing_and_releases_the_lock(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    failing: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A build that raises writes no record, no partial file, and holds no
-    lock: the next call builds."""
+    """A build that raises, before or after its partial file is written,
+    leaves no record and no partial file, and holds no lock: the next call
+    builds."""
 
-    def broken(roots: object) -> dict[Path, _fact_record.FileFacts]:
+    def broken(*args: object) -> None:
         raise RuntimeError("build failed")
 
     with monkeypatch.context() as patched:
-        patched.setattr(_fact_record, "build", broken)
+        if failing == "build":
+            patched.setattr(_fact_record, "build", broken)
+        else:
+            patched.setattr(_fact_record.os, "replace", broken)
         with pytest.raises(RuntimeError, match="build failed"):
             _fact_record.ensure_record(tmp_path, _SMALL_ROOTS)
     assert list(tmp_path.iterdir()) == []
     assert _fact_record.ensure_record(tmp_path, _SMALL_ROOTS) is True
+
+
+@pytest.mark.spec("TB-13-012")
+def test_the_record_appears_only_by_its_rename(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """While the record is being written no file has its name, and the one
+    rename moves the finished partial file onto it."""
+    target = tmp_path / _fact_record.RECORD_NAME
+    renames: list[tuple[str, str, bool]] = []
+    real_replace = os.replace
+
+    def spying(source: str | Path, destination: str | Path) -> None:
+        renames.append((str(source), str(destination), Path(source).exists()))
+        assert not target.exists(), "the record existed before its rename"
+        real_replace(source, destination)
+
+    monkeypatch.setattr(_fact_record.os, "replace", spying)
+    assert _fact_record.ensure_record(tmp_path, _SMALL_ROOTS) is True
+    ((source, destination, existed),) = renames
+    assert destination == str(target)
+    assert source != destination
+    assert existed
+    assert target.is_file()
+
+
+def test_a_record_of_other_roots_is_refused(tmp_path: Path) -> None:
+    """One directory holds one record; asking it for other roots raises
+    rather than answering for files the caller did not ask about."""
+    _fact_record.ensure_record(tmp_path, _SMALL_ROOTS)
+    with pytest.raises(ValueError, match="roots"):
+        _fact_record.load_record(tmp_path, _SMALL_ROOTS[:1])
 
 
 def test_an_xdist_worker_shares_its_base_temp_directory_s_parent(
@@ -216,17 +254,21 @@ def test_a_config_without_a_temp_path_factory_is_refused(
 def test_a_cleared_run_leaves_the_outer_run_s_directory(
     monkeypatch: pytest.MonkeyPatch, request: pytest.FixtureRequest
 ) -> None:
-    """An inner session's end restores the outer one, and with no session
-    there is no directory."""
+    """An inner session's end restores the outer one, a config that never
+    named a run forgets nothing, and with no session there is no
+    directory."""
     monkeypatch.setattr(run_directory, "_resolvers", [])
     assert run_directory.shared_run_directory() is None
-    run_directory.clear()
     run_directory.use(request.config)
     outer = run_directory.shared_run_directory()
-    run_directory.use(_ConfigWithoutFactory())  # type: ignore[arg-type]
-    run_directory.clear()
+    assert outer is not None
+    run_directory.clear(_ConfigWithoutFactory())  # type: ignore[arg-type]
     assert run_directory.shared_run_directory() == outer
-    run_directory.clear()
+    inner = _ConfigWithoutFactory()
+    run_directory.use(inner)  # type: ignore[arg-type]
+    run_directory.clear(inner)  # type: ignore[arg-type]
+    assert run_directory.shared_run_directory() == outer
+    run_directory.clear(request.config)
     assert run_directory.shared_run_directory() is None
 
 
@@ -328,7 +370,21 @@ _WORKERS = 3
 _SESSION_CEILING_SECONDS = 120
 
 _CONFTEST = """
+import time
+
+from test.architecture import _fact_record
 from test.support import run_directory
+
+_real_build = _fact_record.build
+
+
+def _slow_build(roots):
+    # Long enough that the workers' builds overlap without the lock.
+    time.sleep(0.5)
+    return _real_build(roots)
+
+
+_fact_record.build = _slow_build
 
 
 def pytest_configure(config):
@@ -336,7 +392,7 @@ def pytest_configure(config):
 
 
 def pytest_unconfigure(config):
-    run_directory.clear()
+    run_directory.clear(config)
 """
 
 _ASKING_TEST = f"""
@@ -375,8 +431,9 @@ def test_one_process_builds_the_record_for_every_xdist_worker(
     directory, and every worker reads that one file (TB-13-011 through
     TB-13-013).
 
-    ``--dist each`` runs the one test on every worker, and a file barrier
-    makes them ask together, so a missing lock builds more than once.
+    ``--dist each`` runs the one test on every worker, a file barrier
+    makes them ask together, and the child conftest slows the build, so a
+    missing lock or a missing re-check under it builds more than once.
     """
     log = pytester.path / "record.log"
     barrier = pytester.path / "barrier"

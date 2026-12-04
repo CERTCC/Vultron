@@ -139,7 +139,7 @@ def pytest_configure(config: pytest.Config) -> None:
 
 def pytest_unconfigure(config: pytest.Config) -> None:
     """Forget the run directory :func:`pytest_configure` named."""
-    run_directory.clear()
+    run_directory.clear(config)
 
 
 def _require_agent_count() -> int:
