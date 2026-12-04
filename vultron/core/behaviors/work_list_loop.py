@@ -24,9 +24,13 @@ count, so no node builds or runs a tree while a tree runs (BT-25-001).
 
 The item key is a handoff from the loop to its subtree.  The loop puts it
 back to the state it found it in when its tick ends, on every outcome, as
-``BTBridge.execute_with_setup`` does for the keys it writes (BT-17-007): a loop nested in another loop's subtree, or in a nested run,
-leaves the outer item in place, and a run leaves no item behind for a later
-one to read.
+``BTBridge.execute_with_setup`` does for the keys it writes (BT-17-007): a
+loop nested in another loop's subtree, or in a nested run, leaves the outer
+item in place, and a run leaves no item behind for a later one to read.
+
+Like every node, the loop answers within one tick (BT-18-011, ADR-0080): a
+subtree that returns ``RUNNING`` on an item is a composition fault, raised as
+:class:`~vultron.errors.VultronWiringError`, never a state to resume from.
 """
 
 import logging
@@ -75,13 +79,15 @@ class WorkListLoop(py_trees.decorators.Decorator):
     - ``FAILURE`` at the first item whose *child* fails; later items are not
       visited.  *child* keeps its ``FAILURE``, so the run's failure reason
       is the failed item's (``BTBridge.get_failure_reason`` follows it).
-    - ``RUNNING`` while *child* is ``RUNNING`` on an item; the next tick
-      resumes that item and goes on from there.
+
+    It never returns ``RUNNING`` (BT-18-011): a *child* that does raises
+    :class:`~vultron.errors.VultronWiringError`, and later items are not
+    visited.
 
     *item_key* is put back to its state before the tick (absent, ``None`` or
-    another value) when each tick ends: on success, on failure, on
-    ``RUNNING``, when *child* raises, and when a parent stops the tick at
-    the loop.  It holds an item only while *child* ticks on it.
+    another value) when each tick ends: on success, on failure, when *child*
+    returns ``RUNNING`` or raises, and when a parent stops the tick at the
+    loop.  It holds an item only while *child* ticks on it.
 
     Args:
         child: The one fixed subtree; it reads each item from *item_key*.
@@ -95,6 +101,8 @@ class WorkListLoop(py_trees.decorators.Decorator):
     Raises:
         ValueError: A key is empty or ``/``-prefixed, or the two keys are the
             same key.
+        VultronWiringError: On a tick, the work list is missing or not a
+            list, the loop was not set up, or *child* returned ``RUNNING``.
     """
 
     # py_trees types ``Behaviour.logger`` as its own logger class; nodes
@@ -156,8 +164,7 @@ class WorkListLoop(py_trees.decorators.Decorator):
         )
 
     def tick(self) -> Iterator[py_trees.behaviour.Behaviour]:
-        if self.status != Status.RUNNING:
-            self.initialise()
+        self.initialise()
         storage = py_trees.blackboard.Blackboard.storage
         saved = snapshot_keys(storage, [self._item_key])
         try:
@@ -165,17 +172,27 @@ class WorkListLoop(py_trees.decorators.Decorator):
         finally:
             restore_keys(storage, saved)
         new_status = self.update()
-        if new_status != Status.RUNNING:
-            self.stop(new_status)
+        self.stop(new_status)
         self.status = new_status
         yield self
 
     def _tick_items(self) -> Iterator[py_trees.behaviour.Behaviour]:
-        """Tick *child* on each item from the current one until one stops."""
+        """Tick *child* on each item in turn until one fails.
+
+        Raises:
+            VultronWiringError: *child* returned ``RUNNING`` (BT-18-011).
+        """
         client = self._client()
         while self._index < len(self._items):
             client.set(self._item_key, self._items[self._index])
             yield from self.decorated.tick()
+            if self.decorated.status == Status.RUNNING:
+                raise VultronWiringError(
+                    f"{self.name}: '{self.decorated.name}' returned RUNNING"
+                    f" on item {self._index + 1} of {len(self._items)}; a"
+                    " node answers SUCCESS or FAILURE within one tick"
+                    " (BT-18-011, ADR-0080)"
+                )
             if self.decorated.status != Status.SUCCESS:
                 return
             self._index += 1
@@ -185,9 +202,6 @@ class WorkListLoop(py_trees.decorators.Decorator):
         if self._index >= len(self._items):
             self.feedback_message = ""
             return Status.SUCCESS
-        child_status = self.decorated.status
-        if child_status == Status.RUNNING:
-            return Status.RUNNING
         self.feedback_message = (
             f"item {self._index + 1} of {len(self._items)}:"
             f" {self.decorated.feedback_message or self.decorated.name}"

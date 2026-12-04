@@ -15,9 +15,10 @@
 """The work-list loop ticks one subtree per item and leaves no item behind.
 
 BT-25-002 (one tick per item, stop at the first failure, succeed on an
-empty list), BT-25-003 (the subtree reads its item from the blackboard) and
-BT-17-007 (the item key is restored on every outcome, as the bridge
-restores the keys it writes).
+empty list) and BT-25-003 (the subtree reads its item from the blackboard).
+The item key is also restored on every outcome, as the bridge restores the
+keys it writes under BT-17-007; that requirement governs the bridge, so
+those tests carry no spec marker.
 """
 
 from collections.abc import Callable, Iterator, Sequence
@@ -178,24 +179,20 @@ def test_the_list_is_fixed_when_the_run_starts() -> None:
 
 
 @pytest.mark.spec("BT-25-002")
-def test_a_running_item_is_resumed_on_the_next_tick() -> None:
-    answers = iter([Status.RUNNING, Status.SUCCESS])
-    child = _Recorder({"b": lambda: next(answers)})
+def test_a_running_item_is_a_wiring_error() -> None:
+    """A subtree that answers RUNNING is a composition fault, not resumed."""
+    child = _Recorder({"b": Status.RUNNING})
     loop = _loop(child, ["a", "b", "c"])
 
-    _tick(loop)
+    with pytest.raises(VultronWiringError, match="RUNNING on item 2 of 3"):
+        _tick(loop)
 
-    assert loop.status == Status.RUNNING
     assert child.seen == ["a", "b"]
+    assert loop.status != Status.RUNNING
     assert _item_now() == _ABSENT
 
-    _tick(loop)
 
-    assert loop.status == Status.SUCCESS
-    assert child.seen == ["a", "b", "b", "c"]
-
-
-# --- BT-17-007: the item key is restored on every outcome --------------------
+# --- the item key is restored on every outcome ------------------------------
 
 
 class _Raises(py_trees.behaviour.Behaviour):
@@ -219,8 +216,8 @@ def _run_to_failure() -> WorkListLoop:
 
 def _run_to_running() -> WorkListLoop:
     loop = _loop(_Recorder({"a": Status.RUNNING}), ["a", "b"])
-    _tick(loop)
-    assert loop.status == Status.RUNNING
+    with pytest.raises(VultronWiringError, match="RUNNING"):
+        _tick(loop)
     return loop
 
 
@@ -245,7 +242,6 @@ def _run_to_parent_stop() -> WorkListLoop:
     return loop
 
 
-@pytest.mark.spec("BT-17-007")
 @pytest.mark.parametrize(
     "outcome",
     [
@@ -273,7 +269,6 @@ def test_the_item_key_is_restored_on_every_outcome(
     assert _item_now() == before
 
 
-@pytest.mark.spec("BT-17-007")
 def test_a_nested_loop_on_the_same_key_leaves_the_outer_item() -> None:
     """An inner loop's items never replace the item its parent is on."""
     inner_child = _Recorder()
