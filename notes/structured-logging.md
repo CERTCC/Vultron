@@ -15,6 +15,7 @@ description: >
 related_specs:
   - specs/structured-logging.yaml
   - specs/behavior-tree-node-design.yaml (BTND-09-004)
+  - specs/behavior-tree-integration.yaml (BT-25-009)
   - specs/vince-shadow-data.yaml
 related_notes:
   - notes/codebase-structure.md
@@ -186,8 +187,10 @@ and at the **narrowest choke point that knows the before-state**:
   `TransitionCStoFixReady` / `TransitionCStoFixDeployed` delegate to it and log only at
   DEBUG, since they do not know the origin state.
 
-A trigger use case that needs the before-state captures it in `_prepare()` before the BT
-mutates anything (see `SvcEngageCaseUseCase`).
+A trigger that needs the before-state reads it in a lookup node at the front of its
+tree, before any node mutates anything: `RecordExecutingActorRMStateNode`, as
+`SvcEngageCaseUseCase` does. Reason: a trigger reads no store before its run
+(BT-25-009).
 
 ### Checklist before adding a "log the reason" AC
 

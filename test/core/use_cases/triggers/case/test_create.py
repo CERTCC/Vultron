@@ -295,7 +295,7 @@ class TestSvcCreateCaseUseCase:
     def test_create_case_raises_when_actor_not_found(self) -> None:
         """SvcCreateCaseUseCase raises VultronNotFoundError when actor not found."""
         request = CreateCaseTriggerRequest(
-            actor_id="https://example.org/nonexistent",
+            actor_id="urn:uuid:no-such-actor",
             name="Test Case",
             content="Test content",
         )

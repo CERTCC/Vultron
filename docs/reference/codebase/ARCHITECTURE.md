@@ -25,7 +25,7 @@ stakeholder_type: [project-contributor]
   5. Every received-side tree is built by `create_receive_activity_tree()` in the order door guards (addressee check, seen-before door, [path stage], post-close boundary, [closed-sender door], [case resolution], [sender guard]) → intake → [ledger-position answer] → [clock decisions] → precondition guards → commit → `replica_effects` → `manager_effects` (ADR-0115, ADR-0135, ADR-0154, CLP-10-006, CLP-10-010). Nothing is written before the last door except two emit-only answers at the CASE_MANAGER: the post-close reply, and the refusal notice the sender guard's own stage sends to a refused participant of the case, never to an outsider (CLP-05-010, CLP-10-085). The seen-before door answers a resend from the message's one record, so nothing runs again.
      The ledger-position answer is the CASE_MANAGER's answer to the sender's stamped `ledgerPosition` (SYNC-18-004, SYNC-18-005, SYNC-18-007): it records a held position, replays a lag and re-seeds a split, commits nothing and never decides the act.
      Clock decisions are the CASE_MANAGER's own decisions from its clock, such as an expiry; the factory runs them only at the CASE_MANAGER, and a refused commit there logs a warning and lets the tree continue (CLP-10-025).
-     The embargo end-time check is a clock decision of every tree with a case and both door guards, and the first, CASE_MANAGER-gated step of every case-scoped trigger's tree (EMB-13-003, BT-15-003); no dispatcher runs it as a hook.
+     The embargo end-time check is a clock decision of every tree with a case and both door guards, and a CASE_MANAGER-gated stage of every case-scoped trigger's tree, after its input lookups and ahead of its effects (EMB-13-003, BT-15-003); no dispatcher runs it as a hook.
      `refusal_effects`, when a tree passes them, run inside the guard stage only when a precondition guard refuses, and only at the CASE_MANAGER (CLP-10-042, CLP-10-043).
      They do not run for a redelivery, or for a guard failure that is an idempotent repeat the handler reports `SKIPPED` (`ReportsIdempotentRepeat` in `vultron/core/behaviors/idempotency.py`).
      The factory adds the refusal notice, `refusal_notice(case_id)` in `vultron/core/behaviors/case/nodes/refusal_notice.py`, as the first refusal effect of every tree that commits to a case and has precondition guards, to tell the asserting participant its assertion was refused (CLP-02-005, CLP-05-001).
@@ -87,10 +87,11 @@ Trigger (actor-initiated action):
 HTTP POST /actors/{actor_id}/trigger/{verb}  (or /actors/{actor_id}/demo/{verb} for demo-only verbs)
   -> trigger router                `vultron/adapters/driving/fastapi/routers/trigger_*.py`, `demo_triggers.py`
   -> run_trigger()                 `vultron/adapters/driving/fastapi/trigger_runner.py`
+  -> with_full_actor_id()          `vultron/adapters/driving/fastapi/actor_reference.py` (short actor id -> full id; unknown actor -> 404)
   -> with_full_case_id()           `vultron/adapters/driving/fastapi/case_reference.py` (short case id -> full id; unknown case -> 404)
   -> TriggerDispatcher port        `vultron/core/ports/trigger_dispatcher.py`
   -> RegistryTriggerDispatcher     `vultron/core/trigger_dispatcher.py` (row from `TRIGGER_REGISTRY`)
-  -> Svc*UseCase.execute()         `vultron/core/use_cases/triggers/` (BT-backed via `SvcBTTriggerBase`)
+  -> Svc*UseCase.execute()         `vultron/core/use_cases/triggers/` (BT-backed via `SvcBTTriggerBase`; lookup nodes in `vultron/core/behaviors/trigger_lookups.py` find what the request names)
   -> TriggerResult subtype -> response model; outbox drain of the emitting actor scheduled
 ```
 
