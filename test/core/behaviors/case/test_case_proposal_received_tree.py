@@ -1679,6 +1679,7 @@ class TestADR0041EmbargoInit:
         )
 
     @pytest.mark.spec("EP-04-005")
+    @pytest.mark.spec("VP-07-001")
     def test_configured_protocol_default_sets_the_embargo_end(
         self, make_payload: Callable[..., Any]
     ) -> None:
@@ -3933,6 +3934,7 @@ class TestEP04SenderProposalAtCaseCreation:
 
     @pytest.mark.spec("EP-04-003")
     @pytest.mark.spec("EP-04-016")
+    @pytest.mark.spec("VP-07-005")
     def test_shorter_sender_proposal_wins_and_the_actor_default_is_a_revision(
         self, make_payload: Callable[..., Any]
     ) -> None:
@@ -3989,6 +3991,7 @@ class TestEP04SenderProposalAtCaseCreation:
     @pytest.mark.spec("EP-04-003")
     @pytest.mark.spec("EP-04-004")
     @pytest.mark.spec("EP-04-016")
+    @pytest.mark.spec("VP-07-004")
     def test_shorter_actor_default_wins_and_the_sender_proposal_is_a_revision(
         self, make_payload: Callable[..., Any]
     ) -> None:
