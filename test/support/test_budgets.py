@@ -193,7 +193,8 @@ def test_the_report_measures_each_test_of_a_run(
     The child holds 64 MiB, well under the budget, so this test does not
     itself cost what it checks for; that a figure over the budget is named
     is :func:`test_the_report_names_each_test_over_budget_first`'s.  A
-    skipped test, whose setup the measuring hook never sees, still records.
+    skipped test still records.  The measuring hook runs before the skip, so
+    its rise is the few KiB the skip itself allocates, not exactly 0.
     """
     pytester.makepyfile(
         test_heavy="""
@@ -250,8 +251,34 @@ def test_the_report_measures_each_test_of_a_run(
     assert records["test_heavy"]["integration"] is False
     assert records["test_tiered"]["integration"] is True
     assert records["test_marked"]["ci_only"] is True
-    assert records["test_skipped"]["rss_growth_mib"] == 0
+    assert records["test_skipped"]["rss_growth_mib"] < 1
     assert records["test_light"]["ci_only"] is False
+
+
+def test_a_test_with_no_start_figure_records_no_memory(
+    pytester: pytest.Pytester,
+) -> None:
+    """A test whose setup the measuring hook never saw gets no memory figures.
+
+    That happens when another plugin's setup hook ends the test before the
+    collector's runs; its teardown report then carries no figures, and the
+    record reads 0 rather than a rise from an unknown start.
+    """
+    collector = BudgetCollector(pytester.parseconfig())
+    item = pytester.getitem("def test_func() -> None:\n    pass\n")
+    report = pytest.TestReport(
+        item.nodeid, item.location, {}, "passed", None, "teardown"
+    )
+    call = cast(Any, type("Call", (), {"when": "teardown"})())
+    hook = collector.pytest_runtest_makereport(item, call)
+    next(hook)
+    with pytest.raises(StopIteration) as done:
+        hook.send(report)
+    assert done.value.value is report
+    assert report.user_properties == []
+    collector.pytest_runtest_logreport(report)
+    (cost,) = collector.costs
+    assert (cost.rss_growth_mib, cost.rss_peak_mib) == (0.0, 0.0)
 
 
 def test_without_the_option_nothing_is_reported(
