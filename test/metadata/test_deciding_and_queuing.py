@@ -381,3 +381,110 @@ class TestEpicRunRelaysFilterFirst:
         reference = " ".join(_text(EPIC_RUN / "REFERENCE.md").split())
         assert "parked and queued questions" in reference
         assert "Queued (each item with its PR, answered or not)" in reference
+
+
+SKILLS = REPO_ROOT / ".agents" / "skills"
+
+
+def _between(text: str, start: str, end: str) -> str:
+    """The text from heading *start* up to heading *end*, whitespace collapsed."""
+    begin = text.index(start)
+    return " ".join(text[begin : text.index(end, begin)].split())
+
+
+@pytest.mark.spec("PAD-21-007")
+class TestPlansAreQueuedNotApproved:
+    """``work-epic-tasks``, ``bugfix`` and ``plan-issue`` post a plan and proceed.
+
+    A plan stop only asks permission to proceed, so each skill keeps working on
+    its plan and queues the plan's gaps instead (Epic #6832, decision 12; #6837).
+    """
+
+    #: Wording of the stops this change removed; none may come back.
+    _OLD_STOPS = [
+        "Always wait for approval",
+        "Start nothing before it",
+        "Do not begin implementation until the user confirms the plan",
+        "Implementation is blocked until the user confirms",
+        "These are proposals to confirm",
+        "conclusions to confirm",
+        "conclusions confirmed",
+    ]
+
+    @pytest.mark.parametrize(
+        "path",
+        [
+            "work-epic-tasks/SKILL.md",
+            "work-epic-tasks/REFERENCE.md",
+            "bugfix/SKILL.md",
+            "bugfix/REFERENCE.md",
+            "plan-issue/SKILL.md",
+            "plan-issue/idea.md",
+            "plan-issue/concern.md",
+        ],
+    )
+    def test_no_skill_waits_for_plan_approval(self, path: str) -> None:
+        text = " ".join(_text(SKILLS / path).split())
+        for stop in self._OLD_STOPS:
+            assert stop not in text, f"{path} still says {stop!r}"
+
+    def test_the_epic_run_posts_its_plan_and_starts(self) -> None:
+        step = _epic_run_steps()["3"]
+        assert "post it as a comment on the Epic" in step
+        assert "Then start. Do not wait for approval" in step
+        assert "`deciding-and-queuing.md` § 6" in step
+
+    @pytest.mark.parametrize(
+        "gap",
+        [
+            "an open Epic child left out of the plan",
+            "an issue added to the plan that is not a child of the Epic",
+            "a reworded criterion",
+        ],
+    )
+    def test_the_epic_run_queues_each_scope_departure(self, gap: str) -> None:
+        step = _epic_run_steps()["3"]
+        assert "queue test (`deciding-and-queuing.md` § 2)" in step
+        assert "departs from the Epic's scope, so it is queued" in step
+        assert gap in step
+        assert 'Park only the builds a "no" would throw away' in step
+
+    def test_a_mid_run_scope_change_is_queued_not_asked(self) -> None:
+        step = _epic_run_steps()["5"]
+        assert "queue it as in step 3 and keep going" in step
+        assert "Ask the user before any scope change" not in step
+
+    def test_bugfix_posts_its_briefing_and_proceeds(self) -> None:
+        phase = _between(
+            _text(SKILLS / "bugfix" / "SKILL.md"),
+            "## Phase 3",
+            "## Phase 4",
+        )
+        assert "then go on to Phase 4. Do not wait for a confirmation" in phase
+        assert "a comment on the issue" in phase
+        assert "fix that departs from the issue" in phase
+        assert (
+            "changes what other actors receive beyond what the issue asked"
+            in (phase)
+        )
+        assert (
+            'wait only when a "no" would throw away most of the fix' in phase
+        )
+
+    def test_plan_issue_posts_its_plan_and_the_docs_pr_is_the_review(
+        self,
+    ) -> None:
+        phase = _between(
+            _text(SKILLS / "plan-issue" / "SKILL.md"),
+            "### Phase 4",
+            "### Phase 5",
+        )
+        assert "**Post conclusions and proceed**" in phase
+        assert (
+            "start Phase 5 without waiting: the docs PR is the review" in phase
+        )
+        assert 'replaces `grill-me`\'s "Confirm conclusions"' in phase
+        for companion in ("idea.md", "concern.md"):
+            text = " ".join(_text(SKILLS / "plan-issue" / companion).split())
+            assert "**Post conclusions**" in text
+            assert "The docs PR is the review" in text

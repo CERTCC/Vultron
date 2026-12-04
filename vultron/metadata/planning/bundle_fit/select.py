@@ -50,7 +50,7 @@ def epic_hold_reason(
     """Why the Epic's Tasks and Features are held, or ``None`` if they are not.
 
     An assigned Epic is claimed by an epic run (PAD-19-001). Selection never
-    serves that run: it builds the issues its approved plan names, through
+    serves that run: it builds the issues its posted plan names, through
     ``claim-issue.sh --epic-run`` (PAD-19-003).
     """
     if not epic_assignees:

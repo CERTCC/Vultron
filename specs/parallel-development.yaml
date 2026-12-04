@@ -3383,8 +3383,8 @@ groups:
         priority: MUST
         kind: process
         statement: >-
-          An epic run MUST claim its Epic after plan approval and before any
-          build starts. It assigns the Epic and posts a claim comment.
+          An epic run MUST claim its Epic after it posts its plan and before
+          any build starts. It assigns the Epic and posts a claim comment.
         rationale: >-
           The run's plan lives in a gitignored local file. Until the run marks its Epic
           on GitHub, other agents see the Tasks of later waves as free.
@@ -3392,7 +3392,7 @@ groups:
           `test/metadata/test_claim_scripts.py::TestEpicClaim`: `claim-epic.sh`
           assigns and comments, and refuses a closed or non-Epic issue.
           `TestWorkEpicTasksSkill` pins that `work-epic-tasks` calls it at step 3
-          (approval), before step 4 starts any build.
+          (posting the plan), before step 4 starts any build.
       - id: PAD-19-007
         priority: MUST_NOT
         kind: process
@@ -3861,7 +3861,9 @@ groups:
         verification: >-
           `test_each_rule_is_stated_in_its_section` in
           `test/metadata/test_deciding_and_queuing.py` pins § 6 of the shared
-          document.
+          document. `TestPlansAreQueuedNotApproved` there pins that
+          `work-epic-tasks`, `bugfix` and `plan-issue` post a plan and proceed,
+          and queue its gaps.
         tags:
           - tooling
       - id: PAD-21-008

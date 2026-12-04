@@ -3,14 +3,15 @@ name: bugfix
 description: >
   Fix a bug using investigate-first discipline. The agent does all its
   homework before talking to the user — reproduces the symptom, forms a
-  root-cause hypothesis, scans peer files, and drafts a fix plan. The user
-  gets one structured briefing and confirms before any code is written.
+  root-cause hypothesis, scans peer files, and drafts a fix plan. It posts
+  one structured briefing and proceeds; only the plan's gaps are queued for
+  the user.
 ---
 
 # Skill: Bugfix
 
 No code is written until the agent has completed its own investigation and
-the user has confirmed the plan. The reporter is not omniscient — treat the
+posted the plan. The reporter is not omniscient — treat the
 issue as a symptom description and determine the facts independently before
 presenting findings.
 
@@ -162,18 +163,16 @@ reuse (`.agents/skills/shared/build-context.md` § "Writing it", PAD-07-015): sa
 the manifest to `/tmp/spec-manifest-<N>.txt` and run `build-context write` with
 the focus hints, notes and glossary sections `deepen-context` read.
 
-## Phase 3 — Present Findings (BLOCKING)
+## Phase 3 — Post the Briefing and Proceed
 
-Present the briefing as a **plain-text message** and end your turn — do
-**not** use `ask_user` here. The user often redirects or adds context at this
-step, and a plain reply in the normal prompt wraps where the `ask_user` notes
-field does not. With no question box open, nothing hides the briefing.
+Post the briefing as a **plain-text message** in the session and as a comment
+on the issue, then go on to Phase 4. Do not wait for a confirmation: a plan
+stop only asks permission to proceed (`deciding-and-queuing.md` § 6). Do not
+use `ask_user` here; nothing is asked.
 
 Write it per `.agents/skills/shared/asking-the-user.md`: plain language, no
-bare IDs, every option spelled out, and run its pre-ask check. When the bug is
-a spec-vs-code conflict, ask which behavior is right, not which text to change.
-Cover each item from Phase 2 with concrete evidence, in whatever order reads
-best:
+bare IDs, and every option spelled out. Cover each item from Phase 2 with
+concrete evidence, in whatever order reads best:
 
 - **What's broken** — the symptom, and where you reproduced it (`file:line`
   plus a few words on what that code does).
@@ -185,24 +184,30 @@ best:
 - **How the test proves it** — the test name, location, and what it checks.
 - **Requirements that apply** — from the Spec manifest in 2g, each ID with a
   short description of what it requires.
+- **Queued** — each gap in the plan that the queue test
+  (`deciding-and-queuing.md` § 2) sends to the user, or "none."
 
-End with one specific question, such as: **"Should I go ahead with this fix,
-including the other places listed?"** Tell the user they can also narrow the
-scope (fix only some places and file the rest as issues) or point you
-somewhere else.
+Two kinds of gap are queued. One is a fix that departs from the issue: it
+does more or less than the issue asks, or it fixes a different behavior. The
+other is a fix that changes what other actors receive beyond what the issue
+asked. When the bug is a spec-vs-code conflict, the gap is which behavior is
+right, not which text to change. Raise each one now
+(`completeness-doctrine.md` § "Ask, Then Finish"), build your recommended
+choice, and list it as queued under "Decisions I made" in the PR body. Stop and
+wait only when a "no" would throw away most of the fix, as when the
+spec-vs-code choice decides what the whole fix does.
 
-- **Confirms**: proceed to Phase 4.
-- **Redirects** to a different area: update understanding and return to
+The user can still interrupt at any point:
+
+- **Redirects** to a different area: update your understanding and return to
   Phase 2 for the redirected scope.
 - **Narrows scope**: the user is explicitly deferring specific sibling hits —
   this *is* Gate 1 approval, given directly. File each deferred hit as a Bug
   issue. Everything not narrowed out is still fixed now.
 
-**Do not begin implementation until the user confirms the plan.**
-
 ## Phase 4 — Implement
 
-Once the plan is confirmed:
+Once the briefing is posted:
 
 0. **Compose-before-create gate (blocking)**: before writing any new code,
    load `.agents/skills/shared/compose-before-create.md` and apply the
@@ -316,7 +321,9 @@ Once the plan is confirmed:
 
 ## Constraints
 
-- Implementation is blocked until the user confirms the Phase 3 plan.
+- Implementation waits for the Phase 3 briefing to be posted, not for a
+  reply to it. Only a queued gap whose "no" would throw away most of the fix
+  waits for an answer.
 - Follow test-first discipline; never fix before the failing test exists.
 - Several issue numbers is a bundle, not a menu: fix every member in one PR
   (`.agents/skills/shared/bundling.md`). Each member keeps its own failing test.

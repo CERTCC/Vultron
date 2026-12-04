@@ -437,7 +437,9 @@ class TestWorkEpicTasksSkill:
     """The epic run calls the claim scripts at the step its spec names."""
 
     @pytest.mark.spec("PAD-19-001")
-    def test_the_epic_is_claimed_at_approval_before_execute(self) -> None:
+    def test_the_epic_is_claimed_when_the_plan_is_posted_before_execute(
+        self,
+    ) -> None:
         steps = _skill_steps()
         assert "claim-epic.sh" in steps["3"]
         assert "before any build starts" in steps["3"]
