@@ -45,21 +45,29 @@ The skill will:
 
 Skim the summary to confirm you're fixing the right bug. If it doesn't match what you expected, tell the skill to pick a different one.
 
-## Phase 2: Clarify (mandatory — answer the skill's questions)
+## Phase 2: Investigate and brief (the skill does this)
 
-**Do not skip this phase.** The skill will ask you:
+The skill investigates before it asks you anything.
+It reproduces the symptom, traces the root cause, and searches nearby files for the same bug.
 
-1. **Is this the right bug?** Confirm the issue title and description match what you're seeing.
+It then posts a briefing in the session and as a comment on the issue:
 
-2. **How do you reproduce it?** Describe the steps (e.g., "Run scenario M6 and watch for timeout" or "Load a case with 50 participants and create an embargo update").
+- what is broken, and where it reproduced the problem
+- why it happens
+- other places with the same bug
+- the fix it will make, and the test that proves it
+- the requirements that apply
+- anything it queued for you
 
-3. **What's the expected behavior?** What should happen instead?
+The skill does not wait for you to approve the briefing.
+It starts on the fix straight away.
+Read the briefing while it works, and interrupt if it is wrong.
+You can point it at a different area, or narrow the scope so that some places are filed as separate bugs.
 
-4. **What's the scope?** Are we fixing just one file, or are there related areas?
-
-5. **Is this isolated, or a symptom?** Does fixing this file address the root, or might there be deeper issues? If deeper issues exist, the skill will file them as separate bugs and narrow the scope for this one.
-
-**Do not proceed to writing code until every answer is confirmed.**
+The skill stops to ask only about a gap in its plan that the issue does not settle.
+For example, a fix that does more than the issue asks, or that changes what other participants receive.
+It builds its recommended choice and lists the gap under "Decisions I made" in the pull request.
+It waits for your answer only when a "no" would throw away most of the fix.
 
 ## Deciding where the bug is
 
