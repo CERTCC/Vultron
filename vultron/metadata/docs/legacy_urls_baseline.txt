@@ -237,6 +237,7 @@ adr/0227-a-desideratum-a-before-b-holds-unless-b-comes-first.md
 adr/0228-mitigations-detections-and-published-fixes-are-case-facts-read-from-tagged-case-references.md
 adr/0229-a-close-is-judged-against-the-closers-completion-events.md
 adr/0230-an-embargo-proposal-and-its-answer-are-judged-by-their-terms.md
+adr/0231-agents-queue-only-the-decisions-they-filled-in.md
 adr/_adr-template.md
 adr/archived/0015-create-case-at-report-receipt.md
 adr/archived/0017-domain-wire-object-separation.md
