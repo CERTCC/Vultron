@@ -39,8 +39,10 @@ def _text(path: Path) -> str:
 def _section(text: str, heading: str, level: str = "##") -> str:
     """The body of the *level* section whose heading starts with *heading*.
 
-    The section ends at the next heading of the same level. Whitespace is
-    collapsed, so a phrase matches across a line wrap.
+    The section ends at the next heading of exactly the same level, so a
+    higher-level heading does not end it (a ``# comment`` line in a code
+    block would). Whitespace is collapsed, so a phrase matches across a line
+    wrap.
     """
     match = re.search(
         rf"^{level} {re.escape(heading)}.*?$(.*?)(?=^{level} |\Z)",
@@ -429,7 +431,8 @@ class TestPlansAreQueuedNotApproved:
     def test_the_epic_run_posts_its_plan_and_starts(self) -> None:
         step = _epic_run_steps()["3"]
         assert "post it as a comment on the Epic" in step
-        assert "Then start. Do not wait for approval" in step
+        assert "Then claim the Epic (below) and start" in step
+        assert "Do not wait for approval" in step
         assert "`deciding-and-queuing.md` § 6" in step
 
     @pytest.mark.parametrize(
@@ -441,10 +444,12 @@ class TestPlansAreQueuedNotApproved:
         ],
     )
     def test_the_epic_run_queues_each_scope_departure(self, gap: str) -> None:
+        assert gap in _epic_run_steps()["3"]
+
+    def test_the_epic_run_puts_its_gaps_through_the_queue_test(self) -> None:
         step = _epic_run_steps()["3"]
         assert "queue test (`deciding-and-queuing.md` § 2)" in step
         assert "departs from the Epic's scope, so it is queued" in step
-        assert gap in step
         assert 'Park only the builds a "no" would throw away' in step
 
     def test_an_exclusion_the_user_may_want_reversed_is_queued(self) -> None:
@@ -471,6 +476,8 @@ class TestPlansAreQueuedNotApproved:
             "fix that departs from the issue",
             "changes what other actors receive beyond what the issue asked",
             "also holds its PR in draft",
+            "The briefing itself asks nothing",
+            "with its pre-ask check run first",
             'wait only when a "no" would throw away most of the fix',
         ]:
             assert phrase in phase
@@ -491,6 +498,8 @@ class TestPlansAreQueuedNotApproved:
             'replaces `grill-me`\'s "Confirm conclusions"',
             "A choice the plan makes that the conversation did not settle goes "
             "through the queue test",
+            "holds the docs PR in draft (§ 7)",
+            'Stop and wait only when a "no" would throw away most of the plan',
         ]:
             assert phrase in phase
         for companion in ("idea.md", "concern.md"):

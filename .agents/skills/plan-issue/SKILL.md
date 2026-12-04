@@ -190,7 +190,9 @@ from the discussion rather than being asked as structured questions.
    `grill-me`'s "Confirm conclusions". The user can still interrupt, and a
    line they correct changes the docs before the PR opens. A choice the plan
    makes that the conversation did not settle goes through the queue test
-   (`deciding-and-queuing.md` § 2).
+   (`deciding-and-queuing.md` § 2). A queued gap that changes a spec, note or
+   ADR holds the docs PR in draft (§ 7). Stop and wait only when a "no" would
+   throw away most of the plan.
 
 Every question follows `.agents/skills/shared/asking-the-user.md` (one at a
 time, problem before decision, behavior not wording, plain language, no bare

@@ -70,9 +70,10 @@ Every `pr-ship` agent is **Opus**.
 
 Show the plan (waves, bundles, splits, reworded criteria, models, exclusions,
 expected open worktrees) in the session, and post it as a comment on the Epic.
-Then start. Do not wait for approval: a plan stop asks only permission to
-proceed (`deciding-and-queuing.md` § 6). The maintainer can still interrupt,
-and an interruption changes the plan from that point on.
+Then claim the Epic (below) and start. Do not wait for approval: a plan stop
+asks only permission to proceed (`deciding-and-queuing.md` § 6). The
+maintainer can still interrupt, and an interruption changes the plan from that
+point on.
 
 Put the plan's own gaps through the queue test (`deciding-and-queuing.md`
 § 2). Each of these departs from the Epic's scope, so it is queued:
