@@ -357,7 +357,8 @@ def test_class_verb_map_covers_every_activity_class() -> None:
 
     ``_CLASS_DECL`` matches an ``(as_X)`` base, last, after any mixins, on
     one line or wrapped by the formatter.  A mixin after it
-    (``class _FooActivity(as_Create, SomeMixin)``) would not match, dropping that activity from the map — and,
+    (``class _FooActivity(as_Create, SomeMixin)``) would not match, dropping
+    that activity from the map — and,
     because an unmapped name is skipped rather than reported, silently
     unchecking every pairing the docs assert for it.  Asserting equality rather
     than a floor makes that loss loud (DF-09-009 applies the same reasoning to
