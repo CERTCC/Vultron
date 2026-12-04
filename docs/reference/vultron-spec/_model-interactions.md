@@ -101,7 +101,8 @@ from vultron.metadata.specs.docs_render import requirement_callout; print(requir
 The register rejects the revision's entry.
 EM returns to `Active` once no other revision is open.
 No consent row changes, the owner's included, and the prior terms stand.
-One case differs: when the rejected revision is the last open one and the case is already public, exploited or attacked, the same act also terminates the embargo.
+One case differs: when the rejected revision is the last open one and the case is already public or its exploit is public, the same act also terminates the embargo.
+With only attacks observed, the general rule applies: the embargo is recommended to end (VP-09-003).
 
 ```python exec="true" idprefix=""
 from vultron.metadata.specs.docs_render import requirement_callout; print(requirement_callout("MSM-07-009", "MSM-07-030", "MSM-07-033", "MSM-07-031", "MSM-07-032", "EMB-04-002"))

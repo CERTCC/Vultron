@@ -878,7 +878,7 @@ groups:
       `test/core/use_cases/triggers/embargo/test_reject.py`
       (`test_manager_reject_after_disclosure_rejects_then_terminates`) confirm
       that the CASE_MANAGER commits the Case Owner's EJ of the last revision
-      after P/X/A and then emits ET, so EM ends EXITED, not ACTIVE.
+      after P and then emits ET, so EM ends EXITED, not ACTIVE.
       `test/core/services/embargo_lifecycle/test_reject_with_other_proposals_open.py`
       confirms that while another revision is open the rejection leaves EM in
       REVISE, and
