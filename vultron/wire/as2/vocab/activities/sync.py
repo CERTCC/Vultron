@@ -37,6 +37,7 @@ from vultron.core.models.ledger_position import (
 )
 from vultron.errors import VultronCanonicalEntryError
 from vultron.primitives import NonEmptyString
+from vultron.wire.as2.vocab.activities.base import DeferredBuild
 from vultron.wire.as2.vocab.base.objects.activities.transitive import (
     as_Add,
     as_Read,
@@ -50,7 +51,7 @@ from vultron.wire.as2.vocab.objects.case_ledger_entry import (
 )
 
 
-class _AddLogEntryActivity(as_Add):
+class _AddLogEntryActivity(DeferredBuild, as_Add):
     """The CASE_MANAGER commits an entry: ``Add(CaseLedgerEntry)`` to the ledger.
 
     Sent to each active participant after the entry is committed to the case
@@ -113,7 +114,7 @@ class _AddLogEntryActivity(as_Add):
         return self
 
 
-class _RejectLogEntryActivity(as_Reject):
+class _RejectLogEntryActivity(DeferredBuild, as_Reject):
     """Participant rejects an ``Add(CaseLedgerEntry)`` it cannot apply: the gap NAK.
 
     Sent by a participant actor to the CaseActor when the incoming
@@ -150,7 +151,7 @@ class _RejectLogEntryActivity(as_Reject):
     in_reply_to: NonEmptyString = Field(default=...)
 
 
-class _ReadLedgerActivity(as_Read):
+class _ReadLedgerActivity(DeferredBuild, as_Read):
     """Participant states its ledger position: ``Read(<case>/ledger)``.
 
     Sent by a participant to the case's CASE_MANAGER to state how far it

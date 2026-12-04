@@ -10,7 +10,7 @@ tracks:
   - "#6909"   # the defensive desiderata and their optional events
   - "#6910"   # move advice and the defensive action rules
   - "#6932"   # a public-state claim comes with evidence; unsupported may be declined
-  - "#6721"   # epic: desiderata beyond event order
+  - "#6968"   # epic: desiderata grade a fix above a mitigation above no defense
 description: >
   The plan for ADR-0227 and ADR-0228: every desideratum A ≺ B reads as "B does
   not come before A"; a case reference states whether its resource is public;
@@ -26,6 +26,7 @@ related_specs:
   - specs/received-status-handling.yaml
 related_notes:
   - notes/case-event-history.md
+  - notes/case-event-intervals.md
 related_adrs:
   - docs/adr/0227-a-desideratum-a-before-b-holds-unless-b-comes-first.md
   - docs/adr/0228-mitigations-detections-and-published-fixes-are-case-facts-read-from-tagged-case-references.md

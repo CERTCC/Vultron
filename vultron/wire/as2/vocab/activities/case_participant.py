@@ -28,6 +28,7 @@ from vultron.primitives import NonEmptyString
 from vultron.wire.as2.vocab.activities._status_history import (
     require_status_history_add,
 )
+from vultron.wire.as2.vocab.activities.base import DeferredBuild
 from vultron.wire.as2.vocab.base.objects.activities.base import as_Activity
 from vultron.wire.as2.vocab.base.objects.activities.transitive import (
     as_Add,
@@ -48,7 +49,7 @@ from vultron.wire.as2.vocab.objects.vulnerability_case import (
 )
 
 
-class _AddParticipantToCaseActivity(as_Add):
+class _AddParticipantToCaseActivity(DeferredBuild, as_Add):
     """The CASE_MANAGER adds a new participant record to a case (VAM-06-004).
 
     ``Add(CaseParticipant, target=<case>)``, with ``context`` the case: the
@@ -107,7 +108,7 @@ class _AddParticipantToCaseActivity(as_Add):
 
 
 # add ParticipantStatus to <participant>/statuses
-class _AddStatusToParticipantActivity(as_Add):
+class _AddStatusToParticipantActivity(DeferredBuild, as_Add):
     """Add a ParticipantStatus to a participant's status history (ADR-0204).
 
     ``target`` is ``<participant>/statuses``, the ordered history whose
@@ -126,7 +127,7 @@ class _AddStatusToParticipantActivity(as_Add):
         return self
 
 
-class _ReinstateParticipantActivity(as_Add):
+class _ReinstateParticipantActivity(DeferredBuild, as_Add):
     """The Case Owner reinstates a removed actor in a VulnerabilityCase.
 
     ``Add(<Actor>, target=<case>)``: the Case Owner's own act, sent to the
@@ -152,7 +153,7 @@ class _ReinstateParticipantActivity(as_Add):
         return self
 
 
-class _RemoveParticipantActivity(as_Remove):
+class _RemoveParticipantActivity(DeferredBuild, as_Remove):
     """The Case Owner removes an actor from active participation in a case.
 
     ``Remove(<Actor>, origin=<case>)``: the Case Owner's own act, sent to the
@@ -179,7 +180,7 @@ class _RemoveParticipantActivity(as_Remove):
         return self
 
 
-class _AnnounceAdmittedActActivity(as_Announce):
+class _AnnounceAdmittedActActivity(DeferredBuild, as_Announce):
     """The CASE_MANAGER announces an act it admitted (ADR-0199).
 
     ``Announce(<the admitted act>)``: sent to an actor the act concerns that
@@ -211,7 +212,7 @@ class _AnnounceAdmittedActActivity(as_Announce):
         return self
 
 
-class _UpdateParticipantActivity(as_Update):
+class _UpdateParticipantActivity(DeferredBuild, as_Update):
     """Update a as_CaseParticipant.
 
     The CASE_MANAGER's own act recording a change to a participant record,

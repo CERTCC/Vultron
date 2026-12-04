@@ -184,11 +184,16 @@ _PREFIX_LEN = len(REPORTER_TELLS_THE_VENDOR.items)
 #: How far this module may raise its worker's peak memory, in MiB (#6727).
 #: Run alone, it rose at least 253 MiB while every tree run left its
 #: blackboard clients registered, 165-193 MiB once they were released, and
-#: about 125 MiB once the root conftest capped glibc's malloc arenas.  It
-#: bounds growth only, and only when the module runs alone; the margin to the
-#: uncapped growth is too thin to detect a lost cap, which
-#: ``test/support/test_malloc_arenas.py`` does.
-_PEAK_RSS_GROWTH_BUDGET_MIB = 160
+#: about 125 MiB once the root conftest capped glibc's malloc arenas.  Since
+#: wire activity classes build their schemas on first use (#6958), the
+#: module also pays, once, for the classes its scenario uses, which import
+#: had paid before the module started: it rises 221-224 MiB while the
+#: process's peak falls from 1,111 MiB to 759 MiB.  The leaked clients'
+#: 90-130 MiB on top would still cross the budget.  It bounds growth only,
+#: and only when the module runs alone; the margin to the uncapped growth is
+#: too thin to detect a lost cap, which ``test/support/test_malloc_arenas.py``
+#: does.
+_PEAK_RSS_GROWTH_BUDGET_MIB = 260
 
 
 @pytest.fixture(scope="module", autouse=True)

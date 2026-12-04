@@ -19,6 +19,7 @@ from typing import ClassVar, Self
 from pydantic import Field, model_validator
 
 from vultron.wire.as2.vocab.activities.base import (
+    DeferredBuild,
     RepliesToObject,
     reply_to_object,
 )
@@ -38,7 +39,7 @@ from vultron.wire.as2.vocab.objects.vulnerability_case import (
 )
 
 
-class _RmInviteToCaseActivity(as_Invite):
+class _RmInviteToCaseActivity(DeferredBuild, as_Invite):
     """The CASE_MANAGER invites an actor to a case: the stub Invite.
 
     ``Invite(<case>)[target=<invitee>]`` (VAM-04-004, CM-17-001, ADR-0205).
@@ -69,7 +70,7 @@ class _RmInviteToCaseActivity(as_Invite):
     inline_required_refs: ClassVar[frozenset[str]] = frozenset({"target"})
 
 
-class _RmAcceptInviteToCaseActivity(RepliesToObject, as_Accept):
+class _RmAcceptInviteToCaseActivity(DeferredBuild, RepliesToObject, as_Accept):
     """The actor is accepting an invitation to a case.
     This corresponds to the Vultron Message Type RV when the case already exists.
     See also _RmValidateReportActivity for the scenario when the case does not exist yet.
@@ -83,7 +84,7 @@ class _RmAcceptInviteToCaseActivity(RepliesToObject, as_Accept):
     )
 
 
-class _RmRejectInviteToCaseActivity(RepliesToObject, as_Reject):
+class _RmRejectInviteToCaseActivity(DeferredBuild, RepliesToObject, as_Reject):
     """The actor is rejecting an invitation to a case.
     This corresponds to the Vultron Message Type RI when the case already exists.
     See also _RmInvalidateReportActivity for the scenario when the case does not exist yet.
@@ -108,7 +109,7 @@ def _check_ledger_position(activity: as_Activity, what: str) -> None:
         raise ValueError(f"{what} must carry its `ledgerPosition`")
 
 
-class _RmInviteToFullCaseActivity(as_Invite):
+class _RmInviteToFullCaseActivity(DeferredBuild, as_Invite):
     """The CASE_MANAGER asks a joined participant to judge the case.
 
     ``Invite(<case>)[target=<invitee>]`` — the full-case Invite (VAM-04-011,
@@ -148,7 +149,7 @@ def _check_full_case_reply(
     reply_to_object(reply)
 
 
-class _RmAcceptFullCaseInviteActivity(as_Accept):
+class _RmAcceptFullCaseInviteActivity(DeferredBuild, as_Accept):
     """The participant judges the case valid: RV, ``RECEIVED → VALID``.
 
     `object_`: the `_RmInviteToFullCaseActivity` being accepted.  Carries the
@@ -165,7 +166,9 @@ class _RmAcceptFullCaseInviteActivity(as_Accept):
         return self
 
 
-class _RmTentativeRejectFullCaseInviteActivity(as_TentativeReject):
+class _RmTentativeRejectFullCaseInviteActivity(
+    DeferredBuild, as_TentativeReject
+):
     """The participant judges the case invalid: RI, ``RECEIVED → INVALID``.
 
     Carries the replier's ledger position (VAM-04-013, CM-11-034).
@@ -181,7 +184,7 @@ class _RmTentativeRejectFullCaseInviteActivity(as_TentativeReject):
         return self
 
 
-class _RmRejectFullCaseInviteActivity(as_Reject):
+class _RmRejectFullCaseInviteActivity(DeferredBuild, as_Reject):
     """The participant closes the case: RC, ``RECEIVED → CLOSED``.
 
     Carries the replier's ledger position (VAM-04-014, CM-11-034).

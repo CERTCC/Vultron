@@ -8,7 +8,7 @@ tracks:
   - "#6918"   # published fix, mitigation and detection as completion events
   - "#6919"   # close rules claim that they break no goal
   - "#6920"   # attacks after a close, and after every case deployer deployed
-  - "#6721"   # epic: desiderata beyond event order
+  - "#6969"   # epic: the measures tell a close too early from one after the work
 description: >
   The plan for ADR-0229: a participant's close is judged against its own
   completion events, a Coordinator's against every participant's, and the Case
@@ -27,6 +27,7 @@ related_specs:
 related_notes:
   - notes/case-event-history.md
   - notes/embargo-ending-basis.md
+  - notes/case-event-intervals.md
 related_adrs:
   - docs/adr/0229-a-close-is-judged-against-the-closers-completion-events.md
   - docs/adr/0182-cvd-measures-take-chance-from-the-smallest-model-holding-each-desideratum.md
