@@ -110,19 +110,30 @@ A participant's consent answer is not judged here. None of this is built yet.
   before.** Proposing or accepting it is good then, and rejecting it is bad.
   Reason: it does what VP-14-008 asks. Before every fix is ready, an earlier end
   could cut a vendor's time, or the vendor may be nearly done.
-- **Several open proposals are worked through as the docs order them.** Sort
-  them by end date. The shortest is judged as a first proposal (or, with an
-  embargo in force, as an extension or shortening of it). Each later proposal is
-  judged as an extension of the current candidate, the latest one accepted, and
-  each accept moves the current end date. Reason: this is the procedure in
-  `docs/topics/process_models/em/defaults.md` § "Resolving Proposals and
-  Revisions" (EP-08-001, EP-08-005), so the existing rows mark every step and no
-  row is needed for several proposals. A Case Owner that accepts a longer
-  proposal before the shortest is judged as accepting an extension of the
-  shortest. The docs stop at the first rejected revision: a participant that
-  will not wait until Tuesday will not wait until next month either, so the
-  later, longer ones are rejected by implication. Only the first rejection is
-  marked; the later ones are its consequence, not decisions of their own.
+- **A proposal is judged on what its proposer could see.** A proposal that
+  names no embargo to replace is a first proposal, and one that names the
+  embargo in force is an extension or a shortening of it. Reason: the proposer
+  may be behind on the case. It may propose just after the CASE_MANAGER recorded
+  another acceptance it has not seen yet, so it is judged on its own view, which
+  the proposal states. A first proposal that joins other open first proposals is
+  still good: the Case Owner accepts the earliest, so another one cannot slow
+  the case down.
+- **With no embargo in force, the Case Owner should accept the earliest open
+  proposal.** Accepting it is the first-proposal row, and rejecting it is the
+  reject-the-only-proposal row. Accepting or rejecting any other open first
+  proposal gets no mark. Reason: any embargo is better than none, so the rule is
+  to leave the no-embargo state as soon as possible, by accepting the earliest,
+  and then to resolve the rest as extensions
+  (`docs/topics/process_models/em/defaults.md` § "Resolving Proposals and
+  Revisions", EP-08-001). Choosing which one is exactly right first is not
+  following the rule, but the longer one accepted is not wrong in itself.
+- **With an embargo in force, open revisions are decided one at a time,
+  earliest first (EP-08-005).** Each Case Owner decision is judged against the
+  embargo in force at that decision, and each acceptance moves it. Only the
+  first rejection is marked. Reason: the docs stop at the first rejected
+  revision. A participant that will not wait until Tuesday will not wait until
+  next month either, so the later, longer ones are rejected by implication, as
+  its consequence, not decisions of their own.
 - **Terms that end more than one year after the decision are bad at any time.**
   Proposing or accepting them is bad, and rejecting them is good. Reason:
   VP-05-002 states the limit, so the mark needs no context. The year counts from
@@ -139,11 +150,12 @@ any participant can do. "Not ready" means some vendor of the case is not at
 `VF` at the decision; "ready" means every vendor is. "Past one year" means the
 terms end more than one year after the decision. "The threshold" is the
 extension threshold, 30 days in this codebase.
-While several proposals are open, they are worked through as § "Rulings and
-Their Reasons" describes. The shortest is the "only" or "first" proposal of
-these rows (or, with an embargo in force, an extension or shortening of it).
-After the shortest, each later one is an extension of the current candidate,
-the latest one accepted, or the shortest when none is accepted yet.
+A proposal is judged against the embargo it names as the one it would
+replace, or as a first proposal when it names none. A Case Owner decision is
+judged against the embargo in force at the decision. With no embargo in force,
+"the only proposal" and "a first proposal" mean the earliest open one for the
+Case Owner's decision; its decision on any other open first proposal gets no
+mark.
 
 | Decision | Not ready | Ready |
 |---|---|---|
@@ -198,17 +210,19 @@ IDs are proposals; each Task takes the next free ID in the named group.
   Decision" gives it.
 - The terms check MUST treat a vendor's fix as not ready when the vendor is not
   at `VF` at the decision's log index.
-- The terms check MUST compare a proposal with its baseline: the current
-  candidate while several proposals are open, else the embargo in force.
+- The terms check MUST judge a proposal against the embargo it names as the one
+  it would replace, and as a first proposal when it names none.
+- The terms check MUST judge a Case Owner decision against the embargo in force
+  at the decision. With no embargo in force, it MUST judge the decision on the
+  earliest open proposal as a decision on a first proposal, and MUST give no
+  mark to the decision on any other open first proposal (EP-08-001).
 - The terms check MUST treat a proposal as an extension when it ends later than
-  its baseline and as a shortening when it ends earlier, and MUST take the time
-  an extension adds as its end time minus the baseline's end time.
-- While several proposals are open, the terms check MUST judge them in
-  earliest-to-latest end-time order (EP-08-001, EP-08-005): the shortest as a
-  first proposal, or against the embargo in force, and each later one against
-  the current candidate, the latest one accepted, or the shortest when none is.
-- After the first rejection in that order, the terms check MUST give no mark to
-  a rejection of a later, longer proposal.
+  the embargo it is judged against and as a shortening when it ends earlier,
+  and MUST take the time an extension adds as its end time minus that
+  embargo's end time.
+- While several revisions are open, the terms check MUST give no mark to a
+  Case Owner's rejection of a revision that ends later than one it already
+  rejected (EP-08-005).
 - The terms check MUST treat terms as past one year when they end more than one
   year after the decision's commit stamp (VP-05-002).
 - The terms check MUST read the extension threshold from a parameter, and this
