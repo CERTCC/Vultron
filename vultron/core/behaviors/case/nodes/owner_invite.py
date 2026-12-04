@@ -228,9 +228,10 @@ class OwnerInviteRolesAreGrantableNode(
     (CM-11-019, CM-11-050): an Invite with no role is refused rather than
     defaulted, and one naming ``CASE_MANAGER`` or ``CASE_OWNER`` is refused
     whole rather than stripped (CM-20-008).  The report statements the
-    Invite carries (``/report_statements``) are judged here too, since one
-    of their checks is of these roles: one refusal then names every reason
-    they cannot be held (RSH-09-011, ADR-0220).
+    Invite carries (``/report_statements``) are judged here too, once the
+    roles pass, since one of their checks is of these roles: one refusal
+    then names every reason the statements cannot be held (RSH-09-011,
+    ADR-0220).  A role refusal, checked first, names only the roles.
     """
 
     def __init__(

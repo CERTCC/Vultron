@@ -287,7 +287,10 @@ class AddOwnerParticipantNode(DataLayerActionWithPorts, StateWriteCapable):
             pass
 
     def _report_statements(
-        self, case: VulnerabilityCase, roles: Sequence[CVDRole]
+        self,
+        case: VulnerabilityCase,
+        roles: Sequence[CVDRole],
+        reporter_id: str | None,
     ) -> tuple[list[Product], list[ProductStatus]]:
         """The Case Owner's products and the reporter's statuses of them.
 
@@ -298,8 +301,12 @@ class AddOwnerParticipantNode(DataLayerActionWithPorts, StateWriteCapable):
         (ADR-0220, CM-37-001).  The case lists its items in the inputs'
         order (``CreateCaseFromProposalNode``), which pairs each status with
         its item's id.  Nothing for a Case Owner that is no vendor, whose
-        record holds no product (CM-36-002), or with no report to name the
-        reporter, whose statuses they are.
+        record holds no product (CM-36-002); no status with no
+        *reporter_id*, whose statuses they are.
+
+        Raises:
+            BtNodePreconditionError: The case lists a different number of
+                items than the inputs it was built from this run.
         """
         inputs = self._try_get_input(REPORT_CASE_INPUTS_KEY)
         if (
@@ -323,7 +330,6 @@ class AddOwnerParticipantNode(DataLayerActionWithPorts, StateWriteCapable):
                 f"case '{case.id_}' lists {len(item_ids)} item(s) but was"
                 f" built from {len(inputs.proposed_items)}"
             )
-        reporter_id = self._reporter_id()
         statuses = (
             [
                 (item_id, item.reporter_statuses)
@@ -416,19 +422,21 @@ class AddOwnerParticipantNode(DataLayerActionWithPorts, StateWriteCapable):
         product_statuses: list[ProductStatus] = []
         if stored_case is not None:
             try:
-                products, product_statuses = self._report_statements(
-                    stored_case, roles
-                )
+                reporter_id = self._reporter_id()
             except (VultronNotFoundError, BtNodePreconditionError) as exc:
-                # The statements are the reporter's; with no reporter to
-                # name, the record is seated without them (ADR-0220).
+                # The statuses are the reporter's; with no reporter to name,
+                # the record is seated without them (ADR-0220).
                 self.logger.warning(
-                    "%s: no reporter for the Case Owner's report statements"
+                    "%s: no reporter for the Case Owner's report statuses"
                     " in case '%s', which are not added: %s",
                     self.name,
                     case_id,
                     exc,
                 )
+                reporter_id = None
+            products, product_statuses = self._report_statements(
+                stored_case, roles, reporter_id
+            )
         participant = CaseParticipant(
             attributed_to=self._owner_uri,
             context=case_id,

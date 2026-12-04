@@ -183,7 +183,7 @@ The dedicated object type is preferred over a `target`-field discriminator ([SE-
   An `Offer(Actor)` from the Case Owner is refused too: the decision has one wire form ([CM-17-027](../specs/project.md#cm-17-027)).
 - **Report statements:** the Invite may carry `reportStatements`: the products the case's original CSAF report names for the invitee, and the reporter's statuses of them ([CSAF-02-010](../vultron-spec/requirements/messages.md#csaf-02-010), [ADR-0220](../../adr/0220-affected-products-live-on-the-vendors-participant-record-as-authored-status-claims-and-fix-readiness-stays-binary.md)).
   The CASE_MANAGER refuses the Invite whole, naming every failed check ([CSAF-02-011](../vultron-spec/requirements/messages.md#csaf-02-011)).
-  It refuses when the invitee is not offered VENDOR, a product is one the case already holds, or a status names another case, an item the case lacks, or an author other than the original report's sender.
+  It refuses when the invitee is not offered VENDOR, a product is one the case already holds, a combined product names a product not carried with it or reaches itself through its parts, or a status names another case, an item the case lacks, or an author other than the original report's sender.
   Admitted, the invitee's new record holds them from the start ([CSAF-02-013](../vultron-spec/requirements/messages.md#csaf-02-013)).
 - **Case Owner that is the CASE_MANAGER:** it sends the Stub Invite straight to the invitee, with neither `attributedTo` nor `inReplyTo` ([CM-17-017](../specs/project.md#cm-17-017)).
 - **Trigger:** `POST /actors/{actor_id}/trigger/invite-actor-to-case`, whose body names the `invitee_id` and the `roles` ([Trigger API Reference](../trigger-api.md#actor-participation)).

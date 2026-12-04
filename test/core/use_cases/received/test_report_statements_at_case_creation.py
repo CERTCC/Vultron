@@ -347,3 +347,67 @@ def test_products_stated_for_an_owner_that_is_no_vendor_are_not_held() -> None:
     record = owner_record(manager.case(), manager)
     assert record.products == []
     assert record.product_statuses == []
+
+
+@pytest.mark.usefixtures("vendor_roles")
+@pytest.mark.spec("CSAF-02-009")
+def test_an_unreadable_reporter_seats_the_owner_products_without_statuses(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    """The statuses are the reporter's: with no reporter to name, the
+    record is seated with its products and none of the statuses, and the
+    gap is logged (ADR-0220)."""
+    from vultron.core.behaviors.case.nodes.proposal_participants import (
+        AddOwnerParticipantNode,
+    )
+    from vultron.errors import VultronNotFoundError
+
+    def no_report(self: AddOwnerParticipantNode) -> str | None:
+        raise VultronNotFoundError("VulnerabilityReport", "missing")
+
+    monkeypatch.setattr(AddOwnerParticipantNode, "_reporter_id", no_report)
+    receipt = Receipt(csaf(two_vendor_document()), receiver_name=OWNER_NAME)
+    receipt.handle()
+    manager = CaseManager()
+    result = manager.receive(receipt.proposal_body())
+
+    assert result.disposition is HandlerDisposition.APPLIED, result.reason
+    record = owner_record(manager.case(), manager)
+    assert [p.name for p in record.products] == [
+        "Example Vendor Example Widget"
+    ]
+    assert record.product_statuses == []
+    assert "no reporter for the Case Owner's report statuses" in caplog.text
+
+
+@pytest.mark.usefixtures("vendor_roles")
+@pytest.mark.spec("CSAF-02-009")
+def test_a_case_whose_items_differ_from_its_inputs_raises(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    """Statuses pair with items by position, so a case listing other items
+    than the inputs it was built from is an invariant break: the node does
+    not pass it over as a missing reporter and seats no record."""
+    from vultron.core.behaviors.case.nodes.proposal_participants import (
+        AddOwnerParticipantNode,
+    )
+
+    original = AddOwnerParticipantNode._report_statements
+
+    def with_an_itemless_case(
+        self: AddOwnerParticipantNode, case: Any, roles: Any, reporter: Any
+    ) -> Any:
+        itemless = case.model_copy(update={"vulnerability_items": []})
+        return original(self, itemless, roles, reporter)
+
+    monkeypatch.setattr(
+        AddOwnerParticipantNode, "_report_statements", with_an_itemless_case
+    )
+    receipt = Receipt(csaf(two_vendor_document()), receiver_name=OWNER_NAME)
+    receipt.handle()
+    result = CaseManager().receive(receipt.proposal_body())
+
+    assert result.disposition is not HandlerDisposition.APPLIED
+    assert "BtNodePreconditionError" in (result.reason or "")
+    assert "lists 0 item(s)" in (result.reason or "")
+    assert "no reporter" not in caplog.text

@@ -526,3 +526,24 @@ def test_a_case_manager_invite_seats_the_invitee_with_its_statements() -> None:
     [status] = record.product_statuses
     assert status.attributed_to == FINDER
     assert status.product == product.id_
+
+
+@pytest.mark.spec("CSAF-02-010")
+def test_the_trigger_refuses_vendor_names_when_the_report_names_no_sender() -> (
+    None
+):
+    """The statuses are the reporter's, so a report that names no sender
+    gives the Invite none to carry, and the trigger refuses the names."""
+    from vultron.core.models.report import VulnerabilityReport
+    from vultron.core.services.report_statements import original_report
+
+    invitation = Invitation()
+    dl = invitation.receipt.dl
+    case = dl.read(invitation.case_id)
+    assert isinstance(case, VulnerabilityCase)
+    report = original_report(dl, case)
+    assert isinstance(report, VulnerabilityReport)
+    dl.save(report.model_copy(update={"attributed_to": None}))
+
+    with pytest.raises(VultronValidationError, match="names no sender"):
+        invitation.trigger([OTHER_NAME])

@@ -194,9 +194,20 @@ def original_reporter_id(
     or it names no sender.
     """
     report = original_report(dl, case)
-    if report is None or not isinstance(report.attributed_to, str):
+    return None if report is None else report_sender_id(report)
+
+
+def report_sender_id(report: VulnerabilityReport) -> str | None:
+    """The sender of *report*: its ``attributed_to`` (CP-01-004).
+
+    In its canonical spelling (OID-01-006), so the sender is the same
+    participant key as a proposer naming the same actor; ``None`` when the
+    report names no sender.
+    """
+    author = report.attributed_to
+    if not isinstance(author, str) or not author:
         return None
-    return normalise_actor_id(report.attributed_to) or None
+    return normalise_actor_id(author) or None
 
 
 def report_statements_role_refusal(
@@ -296,6 +307,7 @@ __all__ = [
     "invitee_report_statements",
     "original_report",
     "original_reporter_id",
+    "report_sender_id",
     "report_statement_refusals",
     "report_statements_role_refusal",
     "statements_from_proposed",

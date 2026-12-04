@@ -61,7 +61,7 @@ from vultron.core.services.report_case_inputs import (
 from vultron.core.services.report_statements import (
     invitee_report_statements,
     original_report,
-    original_reporter_id,
+    report_sender_id,
     report_statement_refusals,
 )
 from vultron.core.use_cases.triggers._base import SvcActivityTriggerBase
@@ -296,16 +296,17 @@ class SvcInviteActorToCaseUseCase(_SvcRecommendActorBase):
 
         Raises:
             VultronValidationError: A name is given, but the original report
-                carries no CSAF Vulnerability Report, or it names no product
-                under those names, or the statements fail a check the
-                CASE_MANAGER would refuse them for (RSH-09-001).
+                names no sender, or carries no CSAF Vulnerability Report, or
+                it names no product under those names, or the statements
+                fail a check the CASE_MANAGER would refuse them for
+                (RSH-09-001).
         """
         names = request.csaf_vendor_names
         if not names:
             return None
         case = self._case
         report = original_report(self._dl, case)
-        reporter_id = original_reporter_id(self._dl, case)
+        reporter_id = None if report is None else report_sender_id(report)
         reading = filling_reading(request.claims_readings)
         if report is not None and reporter_id is None:
             raise VultronValidationError(
