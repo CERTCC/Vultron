@@ -7,7 +7,7 @@ tracks:
   - "#6925"   # the history records rejections, cancellations and end times
   - "#6926"   # the terms check and its marks
   - "#6927"   # the Case Owner's reject rules name the terms goal
-  - "#6677"   # move advice scores a participant's consent answers
+  - "#6677"   # case advice scores a participant's consent answers
   - "#6928"   # idea: weigh an extension by size and consent
   - "#6559"   # the history records embargo proposals
   - "#5637"   # an embargo carries a justification
@@ -15,7 +15,7 @@ tracks:
 description: >
   The plan for ADR-0230: a terms check marks each Case Owner decision on an
   embargo proposal, and each proposal, good, bad or no mark when it is made,
-  from the end times the ledger records, as a path preference beside move
+  from the end times the ledger records, as a path preference beside case
   advice. Every fix is ready when every vendor is at VF. A decision that turns
   on why or how long gets no mark; terms past one year are bad; once every fix
   is ready, an extension longer than a parameter (30 days here) is bad. It
@@ -54,15 +54,15 @@ A participant's consent answer is not judged here. None of this is built yet.
   and never `pec.agree` or `pec.decline`. Reason: the Case Owner decides whether
   the embargo enters the case at all (ADR-0212), for everyone. A participant's
   answer to its own Invite decides only whether that participant is bound, so
-  the reasons below do not hold for it; move advice is to score it as a consent
-  move (#6677). The CASE_MANAGER relays and records, and decides neither.
+  the reasons below do not hold for it; case advice is to score it as a consent
+  option (#6677). The CASE_MANAGER relays and records, and decides neither.
 - **The check marks a decision when it is made: good, bad or no mark.** Reason:
   the after-the-case duration ratio judges the whole embargo, so no single
   decision gets a mark from it. The check does not recommend anything ahead of
   time.
-- **It is a path preference, not a move-advice desideratum.** Reason: the chance
+- **It is a path preference, not a case-advice desideratum.** Reason: the chance
   models hold event order and no time (ADR-0182), so every proposal looks the
-  same to move advice. Adding time to them is a research job, and they stay as
+  same to case advice. Adding time to them is a research job, and they stay as
   they are.
 - **The check reads the ledger's own dates.** Reason: each `EmbargoEvent` carries
   its `end_time`, and the ledger records every proposal, so nothing new is sent
@@ -152,11 +152,11 @@ A participant's consent answer is not judged here. None of this is built yet.
   justification past 90 days, but no record holds one until #5637 adds it.
 - **The rules that the check scores name the terms goal.** These are the Case
   Owner's reject rules and the "propose shorter terms" rule, an `em.propose` the
-  check marks. Their reasons name no move-advice desideratum today. The Case
-  Owner's accept rule keeps its move-advice desiderata. Reason: a rule must
+  check marks. Their reasons name no case-advice desideratum today. The Case
+  Owner's accept rule keeps its case-advice desiderata. Reason: a rule must
   have a reason a measure can check (ADR-0216).
 - **The vendor's `pec.decline` rule gets its own reason.** It stays unscored
-  until move advice scores consent moves (#6677). Reason: the reject reason
+  until case advice scores consent options (#6677). Reason: the reject reason
   will name the terms goal, which a consent answer must not claim, since the
   check never marks one.
 
@@ -258,12 +258,12 @@ IDs are proposals; each Task takes the next free ID in the named group.
 ### The action rules (case-shadow, SHD-05 and SHD-06)
 
 - An authored action rule MAY name a path preference as its reason, in place of
-  a desideratum from the move-advice list.
+  a desideratum from the case-advice list.
 - The comparison MUST judge a rule that names the terms goal on the terms
   mark of the decision the rule names, read from the case's own dates.
 - The generated page MUST show a rule that names the terms goal as undecided.
 - The carried-over Case Owner reject rules MUST name the terms goal.
 - The carried-over "propose shorter terms" rule MUST name the terms goal.
 - The vendor's `pec.decline` rule MUST NOT reuse the Case Owner's reject reason;
-  it gets its own reason and stays unscored until move advice scores consent
-  moves (#6677).
+  it gets its own reason and stays unscored until case advice scores consent
+  options (#6677).
