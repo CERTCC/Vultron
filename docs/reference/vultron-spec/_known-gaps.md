@@ -249,6 +249,15 @@ print(requirement_callout(
 ))
 ```
 
+### Tracked by [#6980](https://github.com/CERTCC/Vultron/issues/6980)
+
+```python exec="true" idprefix=""
+from vultron.metadata.specs.docs_render import requirement_callout
+print(requirement_callout(
+    "CM-12-002",
+))
+```
+
 ## Requirements a test shows `main` meets only in part
 
 Each requirement below has tests that pass and at least one test that is held by a strict expected failure (`xfail`) or a skip.
@@ -279,6 +288,24 @@ print(requirement_callout(
 from vultron.metadata.specs.docs_render import requirement_callout
 print(requirement_callout(
     "CM-24-014",
+))
+```
+
+### Tracked by [#6978](https://github.com/CERTCC/Vultron/issues/6978)
+
+```python exec="true" idprefix=""
+from vultron.metadata.specs.docs_render import requirement_callout
+print(requirement_callout(
+    "CM-04-007",
+))
+```
+
+### Tracked by [#6979](https://github.com/CERTCC/Vultron/issues/6979)
+
+```python exec="true" idprefix=""
+from vultron.metadata.specs.docs_render import requirement_callout
+print(requirement_callout(
+    "CM-05-002",
 ))
 ```
 
@@ -595,35 +622,13 @@ print(requirement_callout(
 ```python exec="true" idprefix=""
 from vultron.metadata.specs.docs_render import requirement_callout
 print(requirement_callout(
-    "CM-01-001",
-    "CM-01-002",
-    "CM-02-003",
-    "CM-02-006",
-    "CM-03-001",
-    "CM-03-002",
-    "CM-03-003",
-    "CM-03-004",
-    "CM-03-005",
-    "CM-03-007",
-    "CM-04-001",
-    "CM-04-002",
-    "CM-04-003",
-    "CM-04-004",
-    "CM-04-006",
-    "CM-04-007",
-    "CM-04-008",
-    "CM-05-002",
     "CM-05-003",
     "CM-05-006",
     "CM-05-007",
     "CM-05-011",
-    "CM-06-004",
     "CM-09-001",
     "CM-09-002",
     "CM-09-003",
-    "CM-10-002",
-    "CM-12-002",
-    "CM-12-004",
     "CM-14-001",
     "CM-14-004",
     "CM-14-008",
