@@ -113,7 +113,7 @@ def schema_refs(node: object) -> Iterator[str]:
 def _header(pin: CsafPin) -> str:
     return (
         f"{GENERATED_MARKER} from the pinned local copy of\n"
-        f"# CSAF 2.1 draft {pin.draft_stage}, commit {pin.short_commit} of\n"
+        f"# CSAF 2.1 {pin.draft_stage}, commit {pin.short_commit} of\n"
         f"# {pin.repository}.\n"
         "# Do not edit by hand (CSAF-05-003)."
     )
