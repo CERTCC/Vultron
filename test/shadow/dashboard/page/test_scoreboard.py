@@ -74,7 +74,7 @@ def test_a_recorded_case_shows_its_states_desiderata_and_moves(
     moves = page_table(at, "Harm-free")
     assert len(moves) > 0
     assert set(moves["Machine"]) <= {"RM", "CS", "EM"}
-    assert set(page_table(at, "Moves with no band")["Machine"]) <= {
+    assert set(page_table(at, "Options with no band")["Machine"]) <= {
         "RM",
         "CS",
         "EM",
@@ -249,7 +249,7 @@ def test_a_ledger_with_a_hole_shows_the_hole_not_a_standing(
     )
     at = page_over_file(tmp_path, "holed.jsonl")
     assert not at.exception
-    assert any("has a hole" in e for e in texts(at.error))
+    assert any("lacks an entry" in e for e in texts(at.error))
     assert "- Missing log indices: [2]" in texts(at.markdown)
     assert "Participants" not in texts(at.subheader)
     assert "Not translated" in texts(at.subheader)

@@ -40,6 +40,7 @@ from vultron.core.states.cs_invariants import CSEvent
 from vultron.demo.recordings.layout import RECORDINGS_DIR
 from vultron.measure.advice import CaseAdvice, HindsightMark, case_advice
 from vultron.measure.advice.hindsight import (
+    CONSENT_ONLY,
     NO_ADVICE,
     NO_KNOWN_PUBLISHER,
     NO_STATE_CHANGE,
@@ -400,7 +401,11 @@ def test_each_line_is_graded_by_the_advice_for_the_entries_before_it() -> None:
     assert [marks[i].note for i in unasked_changes] == [NO_KNOWN_PUBLISHER]
     assert marks[0].note == NO_ADVICE
     assert all(
-        marks[i].note == NO_STATE_CHANGE
+        (marks[i].mark, marks[i].note)
+        in {
+            (HindsightMark.NEUTRAL, NO_STATE_CHANGE),
+            (HindsightMark.NOT_GRADED, CONSENT_ONLY),
+        }
         for i in range(len(marks))
         if i not in changed
     )
@@ -434,21 +439,33 @@ def test_the_case_made_public_before_its_embargo_ended_is_chance() -> None:
     )
 
 
-def test_a_consent_answer_is_not_a_move() -> None:
-    """PEC moves are not in the move advice yet (#6677), so an embargo
-    consent answer changes no state the advice weighs."""
+def test_every_line_of_a_recorded_case_has_a_mark_with_its_reason() -> None:
+    """#6888 AC-1, AC-2: a note is neutral; a consent answer, which changes
+    only a consent state the advice does not weigh, and the first entry
+    that changes a state, with no advice before it, are not graded, each
+    with its reason."""
     reading = VultronCaseReader(root=RECORDINGS_DIR).read_case(str(_RECORDING))
     narrative = analyse(reading).narrative
-    marks = narrative_marks(reading, lambda entries, unobservable: None)
-    answers = [
+    marks = narrative_marks(reading)
+    by_type: dict[str | None, set[tuple[HindsightMark, str | None]]] = {}
+    for line, mark in zip(narrative, marks, strict=True):
+        by_type.setdefault(line.semantic_type, set()).add(
+            (mark.mark, mark.note)
+        )
+    assert by_type["add_note_to_case"] == {
+        (HindsightMark.NEUTRAL, NO_STATE_CHANGE)
+    }
+    assert by_type["accept_invite_to_embargo_on_case"] == {
+        (HindsightMark.NOT_GRADED, CONSENT_ONLY)
+    }
+    first_change = next(
         mark
         for line, mark in zip(narrative, marks, strict=True)
-        if line.semantic_type == "accept_invite_to_embargo_on_case"
-    ]
-    assert answers
-    assert all(
-        (m.mark, m.note) == (HindsightMark.NOT_A_MOVE, NO_STATE_CHANGE)
-        for m in answers
+        if line.changes
+    )
+    assert (first_change.mark, first_change.note) == (
+        HindsightMark.NOT_GRADED,
+        NO_ADVICE,
     )
 
 

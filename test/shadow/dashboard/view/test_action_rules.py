@@ -76,8 +76,8 @@ def test_a_checked_rule_shows_its_deciding_part_and_named_changes(
 ) -> None:
     (first, _) = _of_rule(_rows(standing, _publish()).checked)
     assert first["Rule"] == "Rule 1"
-    assert first["Move"] == "cs.public_becomes_aware"
-    assert first["Who moves"] == "Vendor One"
+    assert first["Option"] == "cs.public_becomes_aware"
+    assert first["Who"] == "Vendor One"
     assert str(first["Deciding part"]).startswith("end ")
     assert str(first["Named desiderata"]).startswith("P≺X ")
 
