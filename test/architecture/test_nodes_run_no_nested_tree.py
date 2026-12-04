@@ -414,6 +414,47 @@ def test_a_property_returning_another_behaviour_is_not_own() -> None:
     assert set(_sites(source)) == {f"{_PATH}::C.tick"}
 
 
+@pytest.mark.parametrize(
+    "source",
+    [
+        pytest.param(
+            "class C(Composite):\n"
+            "    @property\n"
+            "    def loop(self):\n"
+            "        return self.loop\n"
+            "    def tick(self):\n"
+            "        yield from self.loop.tick()\n",
+            id="self-returning-property",
+        ),
+        pytest.param(
+            "class C(Composite):\n"
+            "    def tick(self):\n"
+            "        first = self.children[0]\n"
+            "        first = self._elsewhere\n"
+            "        yield from first.tick()\n",
+            id="name-also-bound-elsewhere",
+        ),
+        pytest.param(
+            "class C(Composite):\n"
+            "    def tick(self):\n"
+            "        first = first\n"
+            "        yield from first.tick()\n",
+            id="name-bound-to-itself",
+        ),
+        pytest.param(
+            "class C(Composite):\n"
+            "    def held(self):\n"
+            "        return self.children[0]\n"
+            "    def tick(self):\n"
+            "        yield from self.held.tick()\n",
+            id="method-not-property",
+        ),
+    ],
+)
+def test_a_receiver_not_proven_own_is_a_run(source: str) -> None:
+    assert set(_sites(source)) == {f"{_PATH}::C.tick"}
+
+
 def test_a_helper_in_another_core_package_is_followed() -> None:
     sites = _sites(
         "from vultron.core.services.runs import run\n"

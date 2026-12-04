@@ -226,8 +226,8 @@ class NestedRunCorpus(_UseCaseCorpus):
         """``<path>::<qualname>`` of the definition *step* walks."""
         key = step[3]
         module, cls, name = key[0], key[1], key[2]
-        if not (isinstance(module, str) and isinstance(name, str)):
-            raise TypeError(f"not a definition key: {key!r}")
+        assert isinstance(module, str)
+        assert isinstance(name, str)
         path = self._paths[module].relative_to(_corpus.REPO_ROOT).as_posix()
         qualname = f"{cls}.{name}" if isinstance(cls, str) else name
         return f"{path}::{qualname}"

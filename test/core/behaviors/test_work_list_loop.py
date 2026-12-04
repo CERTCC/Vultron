@@ -117,6 +117,22 @@ def test_the_loop_stops_at_the_first_failed_item() -> None:
     assert BTBridge.get_failure_reason(loop) == "refused b"
 
 
+class _Silent(py_trees.behaviour.Behaviour):
+    """Fails with no feedback message."""
+
+    def update(self) -> Status:
+        return Status.FAILURE
+
+
+def test_a_failed_item_without_feedback_names_the_child() -> None:
+    loop = _loop(_Silent(name="Quiet"), ["a"])
+
+    _tick(loop)
+
+    assert loop.status == Status.FAILURE
+    assert loop.feedback_message == "item 1 of 1: Quiet"
+
+
 @pytest.mark.spec("BT-25-002")
 @pytest.mark.parametrize("empty", [[], ()], ids=["list", "tuple"])
 def test_an_empty_work_list_succeeds_without_ticking_the_child(
