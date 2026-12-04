@@ -59,6 +59,7 @@ from vultron.core.behaviors.node_logger import (
     fail_with_fault,
     fail_with_reason,
 )
+from vultron.core.models.report import VulnerabilityReport
 from vultron.core.services.participant_rm_state import (
     current_participant_rm_state,
 )
@@ -106,6 +107,18 @@ class TriggerLookupNode(DataLayerConditionWithPorts):
 
     def __init_subclass__(cls, **kwargs: Any) -> None:
         super().__init_subclass__(**kwargs)
+        # The ports come from the keys alone, so a subclass that declares
+        # its own would lose them here without a word (BTND-03-010).
+        if own := {"INPUT_PORTS", "OUTPUT_PORTS"} & set(vars(cls)):
+            raise TypeError(
+                f"{cls.__name__} declares {sorted(own)}; a trigger lookup"
+                " names its keys in READS, SEEDED and PUBLISHED instead"
+            )
+        if unread := set(cls.SEEDED) - set(cls.READS):
+            raise TypeError(
+                f"{cls.__name__} seeds {sorted(k.name for k in unread)},"
+                " which it does not read; list them in READS too"
+            )
         cls.INPUT_PORTS = {
             **DataLayerConditionWithPorts.INPUT_PORTS,
             **act_key_ports(*cls.READS),
@@ -125,6 +138,33 @@ class TriggerLookupNode(DataLayerConditionWithPorts):
     @classmethod
     def _domain_port_remappings(cls) -> dict[str, str]:
         return act_key_remappings(*cls.READS, *cls.PUBLISHED)
+
+    @staticmethod
+    def _stored_as[T](
+        stored: object | None, object_id: str, kind: type[T], resource: str
+    ) -> T:
+        """*stored*, the store's value under *object_id*, as a *kind*.
+
+        The one check a trigger lookup makes of a value it read.
+
+        Args:
+            stored: What the store returned for *object_id*.
+            object_id: The id the request or a record named, for the errors.
+            kind: The type the value must be.
+            resource: The resource the not-found error names.
+
+        Raises:
+            VultronNotFoundError: The store holds nothing there (HTTP 404).
+            VultronValidationError: It holds another type (HTTP 422).
+        """
+        if stored is None:
+            raise VultronNotFoundError(resource, object_id)
+        if not isinstance(stored, kind):
+            raise VultronValidationError(
+                f"'{object_id}' is not a {kind.__name__}"
+                f" (got type '{getattr(stored, 'type_', type(stored).__name__)}')."
+            )
+        return stored
 
     def _refuse(self, error: VultronError, *, fault: bool = False) -> Status:
         """Record *error* for the trigger to re-raise, and fail.
@@ -190,9 +230,8 @@ class _RequireStoredNode(TriggerLookupNode):
 
     Reads the object's id from :attr:`KEY` and refuses with
     ``VultronNotFoundError(RESOURCE, …)`` (HTTP 404) when the store holds
-    nothing under it, and, when :attr:`TYPE_NAME` is set, with
-    ``VultronValidationError`` (HTTP 422) when what it holds is of another
-    type.
+    nothing under it, and with ``VultronValidationError`` (HTTP 422) when
+    what it holds is not a :attr:`KIND` (:meth:`TriggerLookupNode._stored_as`).
     """
 
     #: The key the object's id is read from; a subclass names it, and it
@@ -200,8 +239,8 @@ class _RequireStoredNode(TriggerLookupNode):
     KEY: ClassVar[ActKey | None] = None
     #: The resource the not-found error names.
     RESOURCE: ClassVar[str]
-    #: The type the object must be, or ``None`` for any.
-    TYPE_NAME: ClassVar[str | None] = None
+    #: The type the object must be; ``object`` accepts any.
+    KIND: ClassVar[type] = object
 
     def __init_subclass__(cls, **kwargs: Any) -> None:
         if cls.KEY is not None:
@@ -214,18 +253,15 @@ class _RequireStoredNode(TriggerLookupNode):
         assert self.datalayer is not None
         assert self.KEY is not None
         object_id = act_value(self, self.KEY, str)
-        stored = self.datalayer.read(object_id)
-        if stored is None:
-            return self._refuse(VultronNotFoundError(self.RESOURCE, object_id))
-        if (
-            self.TYPE_NAME is not None
-            and getattr(stored, "type_", "") != self.TYPE_NAME
-        ):
-            return self._refuse(
-                VultronValidationError(
-                    f"'{object_id}' is not a {self.TYPE_NAME}"
-                )
+        try:
+            self._stored_as(
+                self.datalayer.read(object_id),
+                object_id,
+                self.KIND,
+                self.RESOURCE,
             )
+        except (VultronNotFoundError, VultronValidationError) as exc:
+            return self._refuse(exc)
         return Status.SUCCESS
 
 
@@ -241,7 +277,7 @@ class RequireStoredReportNode(_RequireStoredNode):
 
     KEY = REPORT_ID
     RESOURCE = "VulnerabilityReport"
-    TYPE_NAME = "VulnerabilityReport"
+    KIND = VulnerabilityReport
 
 
 class RecordExecutingActorRMStateNode(TriggerLookupNode):

@@ -31,11 +31,7 @@ from vultron.core.behaviors.trigger_lookups import TriggerLookupNode
 from vultron.core.models.offer_record import VultronOfferRecord
 from vultron.core.models.report import VulnerabilityReport
 from vultron.core.predicates.addressing import is_addressed_to
-from vultron.errors import (
-    VultronError,
-    VultronNotFoundError,
-    VultronValidationError,
-)
+from vultron.errors import VultronNotFoundError, VultronValidationError
 
 __all__ = ["FindOfferedReportNode"]
 
@@ -51,7 +47,10 @@ class FindOfferedReportNode(TriggerLookupNode):
     "VulnerabilityReport", …)``) or something other than a report there, or
     the executing actor is not one the Offer was sent to.  The report is read
     from the core record, never by re-reading the stored wire Offer
-    (ADR-0035, DL-06-001).
+    (ADR-0035, DL-06-001).  A missing Offer and the addressee refusal are
+    the client's, logged at DEBUG (SL-03-003); a record of another type, or
+    one naming no stored report, is this store contradicting itself, logged
+    at WARNING (SL-03-001).
 
     Only a ``to`` recipient of the ``Offer(VulnerabilityReport)`` answers it
     (HP-09-001).  A participant that joined through an Invite never received
@@ -83,10 +82,19 @@ class FindOfferedReportNode(TriggerLookupNode):
         offer_id = act_value(self, OFFER_ID, str)
         try:
             record = self._offer_record(offer_id)
-            report_id = self._offered_report_id(record)
-            self._require_addressee(record)
-        except (VultronNotFoundError, VultronValidationError) as exc:
+        except VultronNotFoundError as exc:
+            # An Offer this store never received: the client's miss.
             return self._refuse(exc)
+        except VultronValidationError as exc:
+            # Something else under the record's derived id (SL-03-001).
+            return self._refuse(exc, fault=True)
+        try:
+            report_id = self._offered_report_id(record)
+        except (VultronNotFoundError, VultronValidationError) as exc:
+            # Our own record names no stored report: a fault (SL-03-001).
+            return self._refuse(exc, fault=True)
+        if (refusal := self._addressee_refusal(record)) is not None:
+            return self._refuse(refusal)
         self._set_output(REPORT_ID.name, report_id)
         self.logger.debug(
             "%s: offer '%s' carried report '%s'",
@@ -101,41 +109,32 @@ class FindOfferedReportNode(TriggerLookupNode):
         return self.datalayer.read(object_id)
 
     def _offer_record(self, offer_id: str) -> VultronOfferRecord:
-        record = self._read(VultronOfferRecord.build_id(offer_id))
-        if record is None:
-            raise VultronNotFoundError("Offer", offer_id)
-        if not isinstance(record, VultronOfferRecord):
-            raise _wrong_type(
-                f"VultronOfferRecord for offer '{offer_id}'", record
-            )
-        return record
+        return self._stored_as(
+            self._read(VultronOfferRecord.build_id(offer_id)),
+            offer_id,
+            VultronOfferRecord,
+            "Offer",
+        )
 
     def _offered_report_id(self, record: VultronOfferRecord) -> str:
-        report = self._read(record.report_id)
-        if report is None:
-            raise VultronNotFoundError("VulnerabilityReport", record.report_id)
-        if not isinstance(report, VulnerabilityReport):
-            raise _wrong_type(
-                f"VulnerabilityReport '{record.report_id}'", report
-            )
-        return report.id_
+        return self._stored_as(
+            self._read(record.report_id),
+            record.report_id,
+            VulnerabilityReport,
+            "VulnerabilityReport",
+        ).id_
 
-    def _require_addressee(self, record: VultronOfferRecord) -> None:
+    def _addressee_refusal(
+        self, record: VultronOfferRecord
+    ) -> VultronValidationError | None:
+        """The CM-11-020 refusal, or ``None`` when the Offer was sent here."""
         assert self.actor_id is not None
         if is_addressed_to(self.actor_id, record.offer_to):
-            return
-        raise VultronValidationError(
+            return None
+        return VultronValidationError(
             f"{self._trigger} refused: actor '{self.actor_id}' was not"
             f" sent offer '{record.offer_id}'. A participant that joined"
             " the case through an Invite judges the case by replying to"
             " the full-case Invite, not by answering the original report"
             " Offer (CM-11-020)."
         )
-
-
-def _wrong_type(expected: str, found: object) -> VultronError:
-    """The refusal for a stored record of another type than *expected*."""
-    return VultronValidationError(
-        f"Expected {expected}, "
-        f"got type '{getattr(found, 'type_', 'unknown')}'."
-    )

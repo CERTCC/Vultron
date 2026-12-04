@@ -213,6 +213,34 @@ def test_a_case_named_as_the_report_is_refused(
 
 
 # ---------------------------------------------------------------------------
+# TriggerLookupNode: ports come from the class keys alone
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.spec("BTND-03-010")
+def test_a_lookup_declaring_its_own_ports_is_refused() -> None:
+    """Its ports would be replaced by the keys' without a word."""
+    from vultron.core.behaviors.helpers import DataLayerConditionWithPorts
+    from vultron.core.behaviors.trigger_lookups import TriggerLookupNode
+
+    with pytest.raises(TypeError, match="INPUT_PORTS"):
+
+        class _OwnPorts(TriggerLookupNode):  # pyright: ignore[reportUnusedClass]
+            INPUT_PORTS = dict(DataLayerConditionWithPorts.INPUT_PORTS)
+
+
+@pytest.mark.spec("BTND-03-010")
+def test_a_lookup_seeding_a_key_it_does_not_read_is_refused() -> None:
+    """A seeded key with no port would be seeded and never read."""
+    from vultron.core.behaviors.trigger_lookups import TriggerLookupNode
+
+    with pytest.raises(TypeError, match="does not read"):
+
+        class _SeedsUnread(TriggerLookupNode):  # pyright: ignore[reportUnusedClass]
+            SEEDED = (OBJECT_ID,)
+
+
+# ---------------------------------------------------------------------------
 # The executing actor's RM state before the act
 # ---------------------------------------------------------------------------
 
@@ -294,7 +322,20 @@ def test_a_lookup_miss_logs_its_facts_at_debug(
 
     bt_scenario.assert_failure(result)
     assert _warnings_of(caplog, "RequireExecutingActorNode") == 0
-    assert "not found" in caplog.text
+    assert _debug_lines_of(caplog, "RequireExecutingActorNode", "not found")
+
+
+def _debug_lines_of(
+    caplog: pytest.LogCaptureFixture, node_class: str, text: str
+) -> list[logging.LogRecord]:
+    """*node_class*'s DEBUG lines that carry *text*."""
+    return [
+        record
+        for record in caplog.records
+        if record.name.endswith(f".{node_class}")
+        and record.levelno == logging.DEBUG
+        and text in record.getMessage()
+    ]
 
 
 def _warnings_of(caplog: pytest.LogCaptureFixture, node_class: str) -> int:
@@ -376,22 +417,27 @@ def test_offered_report_lookup_declares_offer_in_report_out() -> None:
 
 @pytest.mark.spec("BT-25-009")
 def test_an_offer_with_no_record_is_not_found(
-    bt_scenario: BTTestScenario,
+    bt_scenario: BTTestScenario, caplog: pytest.LogCaptureFixture
 ) -> None:
+    """An Offer this store never received is the client's miss (DEBUG)."""
     out: dict[str, object] = {}
-    result = bt_scenario.run(
-        FindOfferedReportNode("ack-report", out),
-        offer_id="https://example.org/offers/x",
-    )
+    with caplog.at_level(logging.DEBUG, logger="vultron"):
+        result = bt_scenario.run(
+            FindOfferedReportNode("ack-report", out),
+            offer_id="https://example.org/offers/x",
+        )
     bt_scenario.assert_failure(result)
     assert isinstance(out["error"], VultronNotFoundError)
     assert "Offer" in str(out["error"])
+    assert _warnings_of(caplog, "FindOfferedReportNode") == 0
+    assert _debug_lines_of(caplog, "FindOfferedReportNode", str(out["error"]))
 
 
 @pytest.mark.spec("BT-25-009")
 def test_another_type_under_the_record_id_is_refused(
-    bt_scenario: BTTestScenario,
+    bt_scenario: BTTestScenario, caplog: pytest.LogCaptureFixture
 ) -> None:
+    """The record's id is derived, so another type there is a fault."""
     offer_id = "https://example.org/offers/o-1"
     bt_scenario.seed(
         make(
@@ -403,46 +449,56 @@ def test_another_type_under_the_record_id_is_refused(
     )
     out: dict[str, object] = {}
 
-    result = bt_scenario.run(
-        FindOfferedReportNode("ack-report", out), offer_id=offer_id
-    )
+    with caplog.at_level(logging.DEBUG, logger="vultron"):
+        result = bt_scenario.run(
+            FindOfferedReportNode("ack-report", out), offer_id=offer_id
+        )
 
     bt_scenario.assert_failure(result)
     assert isinstance(out["error"], VultronValidationError)
-    assert "Expected VultronOfferRecord" in str(out["error"])
+    assert "is not a VultronOfferRecord" in str(out["error"])
+    assert _warnings_of(caplog, "FindOfferedReportNode") == 1
 
 
 @pytest.mark.spec("BT-25-009")
 def test_a_record_naming_no_stored_report_is_not_found(
-    bt_scenario: BTTestScenario,
+    bt_scenario: BTTestScenario, caplog: pytest.LogCaptureFixture
 ) -> None:
+    """Our own record naming nothing stored is a fault, logged at WARNING."""
     record = _offer_record("https://example.org/reports/gone")
     bt_scenario.seed(record)
     out: dict[str, object] = {}
 
-    result = bt_scenario.run(
-        FindOfferedReportNode("ack-report", out), offer_id=record.offer_id
-    )
+    with caplog.at_level(logging.DEBUG, logger="vultron"):
+        result = bt_scenario.run(
+            FindOfferedReportNode("ack-report", out), offer_id=record.offer_id
+        )
 
     bt_scenario.assert_failure(result)
     assert isinstance(out["error"], VultronNotFoundError)
     assert "VulnerabilityReport" in str(out["error"])
+    assert _warnings_of(caplog, "FindOfferedReportNode") == 1
 
 
 def test_a_record_naming_a_non_report_is_refused(
-    bt_scenario: BTTestScenario, case: VulnerabilityCase
+    bt_scenario: BTTestScenario,
+    case: VulnerabilityCase,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
+    """Our own record naming a non-report is a fault, logged at WARNING."""
     record = _offer_record(case.id_)
     bt_scenario.seed(record)
     out: dict[str, object] = {}
 
-    result = bt_scenario.run(
-        FindOfferedReportNode("ack-report", out), offer_id=record.offer_id
-    )
+    with caplog.at_level(logging.DEBUG, logger="vultron"):
+        result = bt_scenario.run(
+            FindOfferedReportNode("ack-report", out), offer_id=record.offer_id
+        )
 
     bt_scenario.assert_failure(result)
     assert isinstance(out["error"], VultronValidationError)
-    assert "Expected VulnerabilityReport" in str(out["error"])
+    assert "is not a VulnerabilityReport" in str(out["error"])
+    assert _warnings_of(caplog, "FindOfferedReportNode") == 1
 
 
 @pytest.mark.spec("CM-11-020")
@@ -464,22 +520,30 @@ def test_an_actor_the_offer_was_sent_to_may_answer_it(
 
 @pytest.mark.spec("CM-11-020")
 def test_an_actor_the_offer_was_not_sent_to_is_refused(
-    bt_scenario: BTTestScenario, report: VulnerabilityReport
+    bt_scenario: BTTestScenario,
+    report: VulnerabilityReport,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
+    """A refusal of the client's request, logged at DEBUG (SL-03-003)."""
     record = _offer_record(report.id_, to=[OTHER_ID])
     bt_scenario.seed(record)
     out: dict[str, object] = {}
 
-    result = bt_scenario.run(
-        FindOfferedReportNode("ack-report", out),
-        offer_id=record.offer_id,
-    )
+    with caplog.at_level(logging.DEBUG, logger="vultron"):
+        result = bt_scenario.run(
+            FindOfferedReportNode("ack-report", out),
+            offer_id=record.offer_id,
+        )
 
     bt_scenario.assert_failure(result)
     error = out["error"]
     assert isinstance(error, VultronValidationError)
     assert "ack-report refused" in str(error)
     assert "full-case Invite" in str(error)
+    assert _warnings_of(caplog, "FindOfferedReportNode") == 0
+    assert _debug_lines_of(
+        caplog, "FindOfferedReportNode", "ack-report refused"
+    )
 
 
 @pytest.mark.spec("CM-11-020")

@@ -1064,7 +1064,6 @@ KNOWN_PER_ACT_PARAMETERS: Mapping[str, int] = MappingProxyType(
         "vultron/core/behaviors/case/actor_trigger_trees.py::suggest_actor_to_case_trigger_bt::case_id": 6587,
         "vultron/core/behaviors/case/actor_trigger_trees.py::withdraw_case_ownership_transfer_trigger_bt::case_id": 6587,
         "vultron/core/behaviors/case/actor_trigger_trees.py::withdraw_case_ownership_transfer_trigger_bt::offer_id": 6587,
-        "vultron/core/behaviors/case/add_object_trigger_tree.py::add_object_trigger_bt::case_id": 6587,
         "vultron/core/behaviors/case/add_on_behalf_status_trigger_tree.py::add_on_behalf_status_trigger_bt::asserting_actor_id": 6587,
         "vultron/core/behaviors/case/add_on_behalf_status_trigger_tree.py::add_on_behalf_status_trigger_bt::case_id": 6587,
         "vultron/core/behaviors/case/add_on_behalf_status_trigger_tree.py::add_on_behalf_status_trigger_bt::target_actor_id": 6587,

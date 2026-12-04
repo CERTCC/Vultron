@@ -22,9 +22,9 @@ import py_trees.behaviour
 from vultron.core.behaviors.case.add_object_trigger_tree import (
     SEMANTICS_KEY,
     ClassifyAddedObjectNode,
-    add_object_trigger_bt,
     unless_pending_repeat,
 )
+from vultron.core.behaviors.sender.send_tree import sender_side_bt
 from vultron.core.behaviors.trigger_lookups import RequireStoredObjectNode
 from vultron.core.models.events.base import MessageSemantics
 from vultron.core.models.pending_assertion import ASSERTED_ACTIVITY_KEY
@@ -109,7 +109,9 @@ class SvcAddObjectToCaseUseCase(SvcActivityTriggerBase):
                 self._result_out[ASSERTED_ACTIVITY_KEY] = add_id
             return [add_id]
 
-        return add_object_trigger_bt(
+        # The Add goes to the CASE_MANAGER alone, and the tree fails before
+        # anything is built or queued when the case has none (PCR-08-005).
+        return sender_side_bt(
             case_id=self._case_id, activity_builder=_build_activities
         )
 

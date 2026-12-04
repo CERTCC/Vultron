@@ -26,13 +26,14 @@ otherwise sends the ``Add`` to the CASE_MANAGER alone (PCR-08-005)::
     └─ SendUnlessPendingRepeat (Selector)
        ├─ AddIsPendingRepeatNode     # SUCCESS: answered, nothing sent
        └─ … the case clock decisions, then
-          add_object_trigger_bt      # Add(object) to the CASE_MANAGER
+          sender_side_bt             # Add(object) to the CASE_MANAGER
 
 Both nodes read the case and the object from ``/case_id`` and ``/object_id``
-(BTND-01-008), which the trigger runner seeds from the request (BT-25-007).
+(BTND-01-008).  ``/object_id`` is declared seeded by the classification and
+seeded from the request (BT-25-007); ``/case_id`` is a run context key the
+trigger places on every run.
 """
 
-from collections.abc import Callable
 from typing import ClassVar
 
 import py_trees
@@ -54,7 +55,6 @@ from vultron.core.behaviors.node_logger import (
     fail_with_fault,
     fail_with_reason,
 )
-from vultron.core.behaviors.sender.send_tree import sender_side_bt
 from vultron.core.models.events.base import MessageSemantics
 from vultron.core.models.pending_assertion import suppressed_repeat_reason
 from vultron.errors import (
@@ -198,25 +198,3 @@ def unless_pending_repeat(
         memory=True,
         children=[AddIsPendingRepeatNode(result_out), tree],
     )
-
-
-def add_object_trigger_bt(
-    case_id: str,
-    activity_builder: Callable[[str], list[str]],
-) -> py_trees.behaviour.Behaviour:
-    """Return the trigger-side BT for ``Add(object)[target=VulnerabilityCase]``.
-
-    Routes the ``Add`` to the CASE_MANAGER alone through
-    :func:`~vultron.core.behaviors.sender.send_tree.sender_side_bt`
-    (PCR-08-001, PCR-08-005).  The tree fails before anything is built or
-    queued when the case has no CASE_MANAGER.
-
-    Args:
-        case_id: ID of the VulnerabilityCase.
-        activity_builder: Closure called with the resolved CASE_MANAGER ID;
-            returns the list of outbound activity IDs.
-
-    Returns:
-        The sender-side tree.
-    """
-    return sender_side_bt(case_id=case_id, activity_builder=activity_builder)

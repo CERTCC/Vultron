@@ -97,11 +97,16 @@ def test_a_classification_refusal_is_the_trigger_error(
         out = _classify(bt_scenario, error)
 
     assert out["error"] is error
-    assert not [
+    lines = [
         record
         for record in caplog.records
         if record.name.endswith(".ClassifyAddedObjectNode")
-        and record.levelno >= logging.WARNING
+    ]
+    assert [r for r in lines if r.levelno >= logging.WARNING] == []
+    assert [
+        r
+        for r in lines
+        if r.levelno == logging.DEBUG and str(error) in r.getMessage()
     ]
 
 

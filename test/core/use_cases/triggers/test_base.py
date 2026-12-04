@@ -506,7 +506,8 @@ def test_wire_render_port_is_published_to_the_tree() -> None:
 
 # ---------------------------------------------------------------------------
 # SvcBTTriggerBase: a case-scoped trigger's tree takes the case-wide clock
-# decisions first (EMB-13-003, ADR-0135)
+# decisions after its input lookups, ahead of its own tree (EMB-13-003,
+# BT-15-003, ADR-0135)
 # ---------------------------------------------------------------------------
 
 
@@ -529,7 +530,9 @@ def _built_tree(uc: SvcBTTriggerBase) -> py_trees.behaviour.Behaviour:
 
 @pytest.mark.spec("EMB-13-003")
 @pytest.mark.spec("BT-15-001")
-def test_a_case_scoped_trigger_leads_with_the_gated_clock_decisions() -> None:
+def test_the_gated_clock_decisions_run_ahead_of_the_triggers_own_tree() -> (
+    None
+):
     from vultron.core.behaviors.case.nodes.clock_decision_stage import (
         CLOCK_DECISION_GATE_NAME,
         ClockDecisionStage,
@@ -554,6 +557,47 @@ def test_a_case_scoped_trigger_leads_with_the_gated_clock_decisions() -> None:
     assert own.name == "own-tree"
     (stage,) = [n for n in gate.iterate() if isinstance(n, ClockDecisionStage)]
     assert [d.name for d in stage.decisions] == ["EmbargoEndTimeDecision"]
+
+
+@pytest.mark.spec("BT-15-003")
+@pytest.mark.spec("BT-25-009")
+def test_the_input_lookups_run_before_the_gated_clock_decisions() -> None:
+    """The clock stage needs the case the lookups find, so the composed tree
+    runs the lookups, then the gated stage, then the trigger's own tree."""
+    from vultron.core.behaviors.act_key_scope import ActKeyScope
+    from vultron.core.behaviors.case.nodes.clock_decision_stage import (
+        CLOCK_DECISION_GATE_NAME,
+    )
+    from vultron.core.behaviors.trigger_lookups import (
+        RequireExecutingActorNode,
+        RequireTriggerCaseNode,
+    )
+    from vultron.core.use_cases.triggers.request_bodies import (
+        CaseTriggerRequest,
+    )
+
+    class _LooksUpItsCase(_MinimalTrigger):
+        def _input_lookups(self) -> list[py_trees.behaviour.Behaviour]:
+            return self._case_trigger_lookups()
+
+    uc = _LooksUpItsCase(
+        dl=_store_with_case(),
+        request=CaseTriggerRequest(case_id=_CASE_ID),
+        trigger_activity=MagicMock(),
+        clock=SystemClock(),
+    )
+    # execute() sets these before it builds the tree; built alone here.
+    uc._at = now_utc()
+    uc._result_out = {}
+
+    actor, case, rest = uc._composed_tree().children
+
+    assert isinstance(actor, RequireExecutingActorNode)
+    assert isinstance(case, ActKeyScope)
+    assert isinstance(case.decorated, RequireTriggerCaseNode)
+    gate, own = rest.children
+    assert gate.name == CLOCK_DECISION_GATE_NAME
+    assert own.name == "test-tree"
 
 
 def _stage_decisions(tree: py_trees.behaviour.Behaviour) -> list[str]:

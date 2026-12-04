@@ -671,11 +671,12 @@ nothing is written before the last one admits the message (ADR-0214).
    needs, never the received activity's — and reads only the clock, policy and the
    case's ledger and file. The end-time check is about the case, so the factory adds it
    to every tree with a case and both door guards (`case_clock_decisions`), and a
-   case-scoped trigger runs the same gated stage first in its own tree (BT-15-003). A
-   commit the ledger refuses logs a warning and does not end the tree; an internal error
-   does. A decision built from CASE_MANAGER commit nodes, which raise on a failed
-   commit, must judge the ledger's refusal (a gapped prefix, SYNC-10-001) as FAILURE
-   before it commits, as `end_time_clock_decision` does with `CheckLedgerFreshnessNode`.
+   case-scoped trigger runs the same gated stage in its own tree, after its input
+   lookups and ahead of its effects (BT-15-003). A commit the ledger refuses logs a
+   warning and does not end the tree; an internal error does. A decision built from
+   CASE_MANAGER commit nodes, which raise on a failed commit, must judge the ledger's
+   refusal (a gapped prefix, SYNC-10-001) as FAILURE before it commits, as
+   `end_time_clock_decision` does with `CheckLedgerFreshnessNode`.
    Pass the decision as `clock_decisions`: the factory wraps each in a `ClockDecision`
    inside a `ClockDecisionStage` (`case/nodes/clock_decision_stage.py`) behind a
    CASE_MANAGER gate, and refuses one that holds the received activity's commit, or a

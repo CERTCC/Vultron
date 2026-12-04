@@ -194,12 +194,7 @@ class SvcBTTriggerBase[TriggerResultT: TriggerResult](ABC):
             sync_port=self._sync_port,
             wire_render_port=self._wire_render_port,
         )
-        tree = with_trigger_lookups(
-            self._with_early_answer(
-                self._with_case_clock_decisions(self._build_tree())
-            ),
-            self._input_lookups(),
-        )
+        tree = self._composed_tree()
         context = self._extra_execute_kwargs()
         # The tree's declared per-act keys, from the request, before the
         # first tick; a key with no value or two sources raises here, with
@@ -243,6 +238,21 @@ class SvcBTTriggerBase[TriggerResultT: TriggerResult](ABC):
             raise RuntimeError(
                 f"{type(self).__name__} built an invalid result: {exc}"
             ) from exc
+
+    def _composed_tree(self) -> py_trees.behaviour.Behaviour:
+        """The one tree this trigger runs, in stage order.
+
+        The input lookups (BT-25-009), then any early answer, then the
+        CASE_MANAGER-gated case clock decisions (BT-15-003), then the
+        trigger's own tree: the clock decisions need the case the lookups
+        find, and run before any of the trigger's effects.
+        """
+        return with_trigger_lookups(
+            self._with_early_answer(
+                self._with_case_clock_decisions(self._build_tree())
+            ),
+            self._input_lookups(),
+        )
 
     @abstractmethod
     def _prepare(self) -> None:
@@ -380,8 +390,8 @@ class SvcBTTriggerBase[TriggerResultT: TriggerResult](ABC):
         pending revision would extend an embargo whose end time has passed
         (EMB-13-003, ADR-0135).  So a request that names a case runs the
         same CASE_MANAGER-gated clock-decision stage the received trees run
-        after their door guards, as the first step of its one tree
-        (BT-15-001, CLP-10-005).  A decision whose commit is refused is
+        after their door guards, in its one tree, after its input lookups and
+        ahead of its own tree (BT-15-001, BT-15-003, CLP-10-005).  A decision whose commit is refused is
         logged and the trigger's own tree still runs, and judges the case
         as it stands (CLP-10-025).  What :meth:`_prepare` read before the
         decision may be stale by then, so a trigger's tree re-reads the case
@@ -413,7 +423,7 @@ class SvcBTTriggerBase[TriggerResultT: TriggerResult](ABC):
     def _clock_decisions(
         self, case_id: str
     ) -> list[py_trees.behaviour.Behaviour]:
-        """The clock decisions this trigger's tree takes first for *case_id*.
+        """The clock decisions this trigger's tree takes for *case_id*.
 
         The case-wide decisions (the end-time check, EMB-13-003), unless the
         trigger opts out of them (:attr:`_takes_case_clock_decisions`); a
